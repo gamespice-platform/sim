@@ -1,5 +1,6 @@
 //! Prop Hunt's authority or offline turn. The movement pass sees the pending
 //! disguise requests before the guns, toys, reveals, taunts and match clock.
+pub(crate) mod requests;
 use super::tick::GSSimPropTick;
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;

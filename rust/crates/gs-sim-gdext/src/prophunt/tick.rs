@@ -43,7 +43,6 @@ names!(
     crouch_height,
     disguise,
     health,
-    is_disguised,
     marked,
     pitch,
     points,
@@ -88,7 +87,7 @@ impl Names {
 
     fn disguised(&self, player: &Obj) -> bool {
         self.object(player, &self.disguise)
-            .is_some_and(|mut disguise| disguise.call(&self.is_disguised, &[]).booleanize())
+            .is_some_and(|disguise| super::world::requests::hidden(&disguise))
     }
 
     /// How wide and how tall somebody is to a toy.

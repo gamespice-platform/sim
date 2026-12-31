@@ -1,5 +1,6 @@
 //! Admission sends the map before its objects and withholds disguises while hunters are blindfolded.
 use super::{GSSimPhNet, Obj, ask, broadcast, clock, events::session, flag, num, obj, tell, whole};
+use crate::prophunt::world::requests;
 use crate::{
     gs_net::{arena_roster as roster, game_io, spectate},
     net_bits::stream::{GSSimNetReader, write_text},
@@ -48,12 +49,12 @@ fn disguise(bridge: &mut Obj, id: i64) -> PackedByteArray {
     if BRIDGE.own(bridge) & 4 != 0 {
         return bridge.call("_disguise_body", vslice![roster::key(id)]).to();
     }
-    let Some(mut player) = obj(bridge, "game").and_then(|g| roster::player(&g, id)) else {
+    let Some(player) = obj(bridge, "game").and_then(|g| roster::player(&g, id)) else {
         return PackedByteArray::new();
     };
-    let hidden = player.call("is_disguised", &[]).booleanize();
+    let hidden = requests::disguised(&player);
     let wire = if hidden {
-        obj(&player, "disguise").map_or_else(Variant::nil, |mut d| d.call("to_wire", &[]))
+        obj(&player, "disguise").map_or_else(Variant::nil, |d| requests::wire(&d).to_variant())
     } else {
         Variant::nil()
     };
@@ -77,9 +78,8 @@ fn disguises(bridge: &mut Obj, peer: i64) {
         return;
     };
     for id in roster::ids(bridge, "_behaviours") {
-        if let Some(mut player) = roster::player(&game, id)
-            && (player.call("is_disguised", &[]).booleanize()
-                || obj(&player, "set_aside").is_some())
+        if let Some(player) = roster::player(&game, id)
+            && (requests::disguised(&player) || obj(&player, "set_aside").is_some())
         {
             let body = disguise(bridge, id);
             tell(bridge, peer, 13, &body);
@@ -254,26 +254,21 @@ pub(super) fn request(bridge: &mut Obj, message: &Obj) {
                 tell(bridge, peer, 10, &body);
             }
         }
-        3 | 4 => {
-            game.get("_pending_hide").call(
-                "append",
-                vslice![vdict! {"id"=>id,"reveal"=>whole(message,"kind")==4}],
-            );
-        }
+        3 | 4 => requests::queue(&mut game, &id, whole(message, "kind") == 4),
         7 => {
-            game.call("toggle_flashlight", vslice![id]);
+            requests::light(&mut game, &id);
         }
         5 => {
             let how = r.read_bits(4);
             if !r.exhausted {
-                game.call("turn", vslice![id, how]);
+                requests::turn(&mut game, &id, how);
             }
         }
         6 => {
             let taunt =
                 StringName::from(&PackedByteArray::from(r.read_bytes(64)).get_string_from_utf8());
             if !r.exhausted {
-                game.call("taunt", vslice![id, taunt]);
+                requests::taunt(&mut game, &id, &taunt);
             }
         }
         8 => {
@@ -306,7 +301,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
                     .unwrap_or_default()
             };
             let player = roster::player(game, id);
-            game.call("apply_disguise_wire", vslice![roster::key(id), wire]);
+            requests::apply(game, &roster::key(id), wire);
             if let Some(mut player) = player {
                 let disguise = if revealed {
                     roster::make(bridge, "_disguise_type")
