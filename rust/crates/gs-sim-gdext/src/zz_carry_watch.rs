@@ -7,6 +7,9 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 
 /// The settings the rules are made of.
+#[cfg(feature = "weapon")]
+pub(crate) mod wire;
+
 const RULES: [&str; 9] = [
     "weight_enabled",
     "weight_limit",
@@ -200,14 +203,23 @@ pub(crate) fn sync(watch: &GSSimZzCarryWatch, layer: &mut Obj, config: &Obj, eff
     let enabled = enable && !layer.get("mirror").booleanize();
     carry.set("enabled", &enabled.to_variant());
     let fallback = config.get("weight_limit");
-    let base = layer
-        .get_script()
-        .and_then(|script| script.get_script_constant_map().get("ZzClasses"))
-        .and_then(|class| class.try_to::<Obj>().ok())
-        .map_or_else(
-            || fallback.clone(),
-            |mut class| class.call("carry_limit", &[fallback.clone()]),
-        );
+    let base = if let Some(def) = crate::zz_asks::default_class() {
+        let value = def.get("carry_limit");
+        if !value.is_nil() && crate::game_frame::float(&value) >= 0. {
+            value
+        } else {
+            fallback.clone()
+        }
+    } else {
+        layer
+            .get_script()
+            .and_then(|script| script.get_script_constant_map().get("ZzClasses"))
+            .and_then(|class| class.try_to::<Obj>().ok())
+            .map_or_else(
+                || fallback.clone(),
+                |mut class| class.call("carry_limit", &[fallback.clone()]),
+            )
+    };
     carry.set("base_limit", &base);
     carry.set("multiplier", &config.get("weight_multiplier"));
     let capacity = if enable {

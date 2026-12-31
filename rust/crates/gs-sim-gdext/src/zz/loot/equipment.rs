@@ -5,7 +5,7 @@ use crate::{
     zz_tick::{GSSimZzTick, as_obj},
 };
 use godot::{
-    classes::{Engine, Node, ResourceLoader},
+    classes::{Node, ResourceLoader},
     prelude::*,
 };
 
@@ -30,26 +30,9 @@ fn immunity(game: &Obj, entity: i64) {
         resolver.set("immunity", &immune.to_variant());
         immune
     };
-    let engine = Engine::singleton();
-    let host = engine
-        .get_main_loop()
-        .map_or_else(|| engine.clone().upcast::<Object>(), |main| main.upcast());
-    let mut kinds = VarArray::new();
-    if host.has_meta("zz_classes_all") {
-        let classes = host.get_meta("zz_classes_all").to::<VarDictionary>();
-        let name = if engine.has_meta("zz_class_default") {
-            engine.get_meta("zz_class_default").stringify()
-        } else {
-            GString::from("survivor")
-        };
-        if let Some(def) = classes
-            .get(&name)
-            .or_else(|| classes.get("survivor"))
-            .and_then(|v| as_obj(&v))
-        {
-            kinds = def.get("immune_to").try_to().unwrap_or_default();
-        }
-    }
+    let kinds = crate::zz_asks::default_class().map_or_else(VarArray::new, |def| {
+        def.get("immune_to").try_to().unwrap_or_default()
+    });
     if !IMMUNITY.extends(&immune) || IMMUNITY.own(&immune) != 0 {
         immune.call("set_immune", vslice![entity, kinds]);
         return;

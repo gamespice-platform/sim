@@ -28,6 +28,26 @@ pub(crate) fn dict(of: &Obj, field: &str) -> AnyDictionary {
         .unwrap_or_else(|_| crate::any_dict::no_dict())
 }
 
+pub(crate) fn default_class() -> Option<Obj> {
+    let engine = godot::classes::Engine::singleton();
+    let host = engine
+        .get_main_loop()
+        .map_or_else(|| engine.clone().upcast::<Object>(), |main| main.upcast());
+    if !host.has_meta("zz_classes_all") {
+        return None;
+    }
+    let classes = host.get_meta("zz_classes_all").to::<VarDictionary>();
+    let name = if engine.has_meta("zz_class_default") {
+        engine.get_meta("zz_class_default").stringify()
+    } else {
+        GString::from("survivor")
+    };
+    classes
+        .get(&name)
+        .or_else(|| classes.get("survivor"))
+        .and_then(as_obj)
+}
+
 /// `ZzGame.now`.
 pub(crate) fn now(game: &Obj) -> f64 {
     int(game, "_tick") as f64 / int(game, "tick_rate").max(1) as f64

@@ -452,6 +452,19 @@ impl GSSimZzNetworkNode {
             && let Some(who) = player(&game, player_id)
             && let Some(mut carry) = obj(&game, "carry")
         {
+            #[cfg(all(feature = "weapon", feature = "survivors"))]
+            {
+                let json = crate::zz_carry_watch::wire::state_json(&mut carry, &who).to_string();
+                let mut writer = Writer::new();
+                writer.write_bytes(&json.as_bytes()[..json.len().min(2048)]);
+                tell(
+                    &mut bridge,
+                    peer_id,
+                    49,
+                    &PackedByteArray::from(writer.bytes),
+                );
+            }
+            #[cfg(not(all(feature = "weapon", feature = "survivors")))]
             tell(
                 &mut bridge,
                 peer_id,

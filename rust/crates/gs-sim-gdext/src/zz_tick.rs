@@ -687,6 +687,11 @@ fn carry(game: &mut Obj) {
         };
         if drops {
             for dropped in crate::gs_weapon::carry::enforce(&mut arsenal).iter_shared() {
+                #[cfg(all(feature = "weapon", feature = "survivors"))]
+                if let Some(who) = as_obj(&player) {
+                    crate::zz_carry_watch::wire::drop_overweight(game, &who, &dropped);
+                }
+                #[cfg(not(all(feature = "weapon", feature = "survivors")))]
                 game.call("_too_heavy", &[player.clone(), dropped.to_variant()]);
             }
         }

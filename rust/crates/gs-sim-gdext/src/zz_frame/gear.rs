@@ -34,7 +34,7 @@ fn strip(client: &mut Obj) {
     }
 }
 
-fn mirror(client: &Obj, game: &Obj, arsenal: &mut Obj) {
+pub(super) fn mirror(client: &Obj, game: &Obj, arsenal: &mut Obj) {
     let (Some(mut layer), Some(config)) = (obj(client, "_mirror"), obj(game, "config")) else {
         return;
     };
