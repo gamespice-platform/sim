@@ -234,7 +234,7 @@ pub struct GSSimFcSweepers {}
 impl GSSimFcSweepers {
     /// Fills [param into] with the living of [param players] (player by id) in the order of [param ids].
     #[func]
-    fn fill(&self, into: AnyDictionary, players: AnyDictionary, ids: PackedInt64Array) {
+    pub(crate) fn fill(&self, into: AnyDictionary, players: AnyDictionary, ids: PackedInt64Array) {
         crate::calls::hit("GSSimFcSweepers.fill");
         let target = into.to_variant();
         for &id in ids.as_slice() {

@@ -1,11 +1,10 @@
 //! `GSSimFcPosture`: what an idle weapon tick asks a player's arsenal (`GSWeaponArsenal.idle_posture` and `idle_still`),
 //! read from the simulated state the full weapon context uses, so an idle tick's spread matches a full tick's.
 
-use godot::classes::ClassDb;
 use godot::prelude::*;
 use gs_sim_players::{Config, OUT, PostIn, idle_row};
 
-use super::{as_object, float, global};
+use super::{float, global};
 use crate::names::{held, names, read, write};
 
 names!(Names {
@@ -76,15 +75,15 @@ pub(crate) fn row(player: &Gd<Object>) -> Option<([f64; OUT], bool)> {
 
 /// A configured `GSSimPlayerPost` for the batched loop, which fills every idle player's row in one call.
 pub(super) fn batch_post() -> Variant {
-    let made = ClassDb::singleton().instantiate("GSSimPlayerPost");
-    if let Some(mut post) = as_object(&made) {
+    #[cfg(feature = "players")]
+    {
+        let mut made = crate::players::GSSimPlayerPost::new_gd();
         let set = config();
-        post.call(
-            "configure",
-            &[set.ground_mode.to_variant(), set.flinch_sec.to_variant()],
-        );
+        made.bind_mut().configure(set.ground_mode, set.flinch_sec);
+        made.to_variant()
     }
-    made
+    #[cfg(not(feature = "players"))]
+    Variant::nil()
 }
 
 /// One player's answers to its arsenal. The player holds it: a callable does not.

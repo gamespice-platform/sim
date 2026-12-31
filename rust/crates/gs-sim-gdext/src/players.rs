@@ -19,7 +19,7 @@ impl GSSimPlayerPost {
     /// Sets `GSFpsState.Mode.GROUND` ([param ground_mode]) and `GSWeaponAccuracyClass.FLINCH_SEC`
     /// ([param flinch_sec]); until then 0 and 0.4.
     #[func]
-    fn configure(&mut self, ground_mode: i64, flinch_sec: f64) {
+    pub(crate) fn configure(&mut self, ground_mode: i64, flinch_sec: f64) {
         crate::calls::hit("GSSimPlayerPost.configure");
         self.cfg = Config {
             ground_mode,
@@ -67,7 +67,7 @@ impl GSSimPlayerPost {
     /// [method idle_row] over packed input rows (10 floats each: vel x, vel z, mode, crouch
     /// fraction, slide time, wall run time, sprinting, tick, last hurt, rate), 10 floats out per row.
     #[func]
-    fn run_rows(&self, input: PackedFloat64Array) -> PackedFloat64Array {
+    pub(crate) fn run_rows(&self, input: PackedFloat64Array) -> PackedFloat64Array {
         crate::calls::hit("GSSimPlayerPost.run_rows");
         let rows = input.len() / gs_sim_players::IN;
         let mut out = vec![0.0; rows * OUT];

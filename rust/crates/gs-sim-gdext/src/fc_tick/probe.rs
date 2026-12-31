@@ -167,21 +167,6 @@ impl Probe {
         }
         self.tally(section, spent);
     }
-
-    /// `of.name.tick(args)` when there is one, charged to `section`.
-    pub(crate) fn ticked(
-        &mut self,
-        of: &Gd<Object>,
-        name: &str,
-        args: &[Variant],
-        section: &str,
-        since: &mut i64,
-    ) {
-        if let Some(mut system) = object(of, name) {
-            system.call("tick", args);
-            *since = self.lap(section, *since);
-        }
-    }
 }
 
 /// The clock as the bots' world reads it, looked up once a tick; brains ask from worker threads too.

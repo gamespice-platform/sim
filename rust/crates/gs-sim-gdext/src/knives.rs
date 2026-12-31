@@ -792,7 +792,7 @@ impl GSSimKnives {
     /// One server tick of [param layer], after the players moved: flight, contacts, bounces, the Boomerang's return, the
     /// knives in bodies, expiry, pickups and the bare-handed waits.
     #[func(gd_self)]
-    fn tick(this: Gd<Self>, layer: Gd<Object>, delta: f64) {
+    pub(crate) fn tick(this: Gd<Self>, layer: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimKnives.tick");
         let names = this.bind().k.clone();
         Pass::new(layer, delta, &names).server();

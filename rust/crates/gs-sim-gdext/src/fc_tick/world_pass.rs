@@ -1,6 +1,7 @@
 //! The end of the server's tick: what follows the players and their shots, in the game's order. The systems are in
 //! systems.rs and horde.rs; the order, the match and the motor batch's close are here.
 
+use super::late::GSSimFcLate;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
@@ -43,14 +44,21 @@ pub(super) fn run(
         lap = probe.lap("w_grenades", lap);
     }
     let tick = game.get("_tick");
-    if authority {
-        probe.ticked(
-            &game,
-            "knives",
-            &[tick.clone(), delta.to_variant()],
-            "w_knives",
-            &mut lap,
-        );
+    if authority && let Some(mut knives) = object(&game, "knives") {
+        static KNIVES: Stock = Stock::new("gs_weapon_knives.gd", &["tick"]);
+        if !KNIVES.extends(&knives) || KNIVES.own(&knives) != 0 {
+            knives.call("tick", &[tick.clone(), delta.to_variant()]);
+        } else if knives.get("is_authority").booleanize() {
+            #[cfg(all(feature = "weapon", feature = "present"))]
+            if let Ok(native) = knives
+                .get("_native")
+                .try_to::<Gd<crate::knives::GSSimKnives>>()
+            {
+                knives.set("_tick", &tick);
+                crate::knives::GSSimKnives::tick(native, knives, delta);
+            }
+        }
+        lap = probe.lap("w_knives", lap);
     }
     if let Some(mut of) = object(&game, "props") {
         systems::props(&mut of, delta);
@@ -87,25 +95,26 @@ pub(super) fn run(
         && authority
     {
         let lap = probe.lap_start();
-        let sweepers = combat_walk(&game, "drop_sweepers");
+        let sweepers = combat_port(&game).map_or(Variant::nil(), |mut port| {
+            port.bind_mut().drop_sweepers(game.clone())
+        });
         let lap = probe.lap("d_sweepers", lap);
         systems::drops(&mut drops, &tick, sweepers);
         probe.lap("d_tick", lap);
     }
     probe.add("tick_drops", drops_start);
 
-    combat_walk(&game, "sweep_jail");
+    if let Some(mut port) = combat_port(&game) {
+        port.bind_mut().sweep_jail(game.clone());
+    }
 
     let rest_start = Probe::now();
     rest(probe, &game, &tick, &dt);
     probe.add("tick_rest", rest_start);
 }
 
-/// One of `GSSimFcLate`'s walks the game keeps for its combat, nil without it.
-fn combat_walk(game: &Gd<Object>, walk: &str) -> Variant {
-    object(game, "_port_combat").map_or(Variant::nil(), |mut port| {
-        port.call(walk, &[game.to_variant()])
-    })
+fn combat_port(game: &Gd<Object>) -> Option<Gd<GSSimFcLate>> {
+    object(game, "_port_combat")?.try_cast().ok()
 }
 
 /// The hurt volumes and the resupply lockers: a living player standing in one is served once an interval.
@@ -212,12 +221,23 @@ fn write_demo_stats(mut stats: Gd<Object>, delta: f64) {
     }
 }
 
+fn has_toys(toys: &mut Gd<Object>) -> bool {
+    static TOYS: Stock = Stock::new("gs_prop_toy_box.gd", &["count"]);
+    if TOYS.extends(toys) && TOYS.own(toys) == 0 {
+        return toys
+            .get("toys")
+            .try_to::<AnyArray>()
+            .is_ok_and(|a| !a.is_empty());
+    }
+    int(&toys.call("count", &[])) > 0
+}
+
 /// Everybody near a toy against the toys, after they moved, then the box's own tick.
 pub(super) fn advance_toys(game: Gd<Object>, delta: f64) {
     let Some(mut toys) = object(&game, "toys") else {
         return;
     };
-    if int(&toys.call("count", &[])) == 0 {
+    if !has_toys(&mut toys) {
         return;
     }
     horde::push_toys(&game, &mut toys);
@@ -229,7 +249,7 @@ pub(super) fn shoot_toys(game: Gd<Object>, shots: Variant) {
     let Some(mut toys) = object(&game, "toys") else {
         return;
     };
-    if int(&toys.call("count", &[])) == 0 || shots.call("is_empty", &[]).booleanize() {
+    if !has_toys(&mut toys) || shots.call("is_empty", &[]).booleanize() {
         return;
     }
     let layout = object(&game, "player_stack")

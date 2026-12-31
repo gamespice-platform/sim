@@ -375,13 +375,16 @@ pub(super) fn drops(drops: &mut Gd<Object>, tick: &Variant, takers: Variant) {
     if object(drops, "_tick_native").is_none() {
         drops.call("_native", &[]);
     }
-    let (Some(mut native), Some(mut reads)) =
-        (object(drops, "_tick_native"), object(drops, "_reads"))
+    let (Some(native), Some(mut reads)) = (object(drops, "_tick_native"), object(drops, "_reads"))
     else {
         return;
     };
-    let reads = super::bot_world::made(&mut reads).to_variant();
-    native.call("tick", &[drops.to_variant(), reads, tick.clone(), takers]);
+    let Some(reads) = super::bot_world::made(&mut reads) else {
+        return;
+    };
+    if let Ok(native) = native.try_cast::<super::drops::GSSimFcDrops>() {
+        native.bind().tick(drops.clone(), reads, int(tick), takers);
+    }
 }
 
 /// The mode's objectives, by the native half fc_objectives.gd keeps.

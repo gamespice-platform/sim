@@ -25,7 +25,13 @@ pub struct GSSimFcDrops {
 impl GSSimFcDrops {
     /// Respawns, the takers in reach sweeping, the old drops going. `reads` is the script's native roster reads.
     #[func]
-    fn tick(&self, drops: Gd<Object>, mut reads: Gd<Object>, tick: i64, players: Variant) {
+    pub(crate) fn tick(
+        &self,
+        drops: Gd<Object>,
+        mut reads: Gd<Object>,
+        tick: i64,
+        players: Variant,
+    ) {
         crate::calls::hit("GSSimFcDrops.tick");
         let Some(mut field) = object(&drops, "field") else {
             return;

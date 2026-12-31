@@ -74,7 +74,7 @@ impl GSSimFcTickGame {
     pub(super) fn flush_posts(
         &self,
         mut game: Gd<Object>,
-        mut posts: Gd<Object>,
+        posts: Gd<Object>,
         post_native: Variant,
         shots: Variant,
         outcome: Variant,
@@ -83,13 +83,38 @@ impl GSSimFcTickGame {
         mut census: Gd<Object>,
     ) {
         crate::calls::hit("GSSimFcTickGame.flush_posts");
-        if int(&posts.call("waiting", &[])) == 0 {
+        #[cfg(all(feature = "players", feature = "present"))]
+        let Ok(posts) = posts.try_cast::<crate::fatal_contact::posts::GSSimFcPosts>() else {
+            return;
+        };
+        #[cfg(all(feature = "players", feature = "present"))]
+        let waiting = posts.bind().waiting();
+        #[cfg(not(all(feature = "players", feature = "present")))]
+        let mut posts = posts;
+        #[cfg(not(all(feature = "players", feature = "present")))]
+        let waiting = int(&posts.call("waiting", &[]));
+        if waiting == 0 {
             return;
         }
         let flushes = int(&hull_grid.get("post_flushes"));
         hull_grid.set("post_flushes", &(flushes + 1).to_variant());
-        let posted = posts.call("flush", &[game.to_variant(), post_native, shots, outcome]);
-        let Ok(posted) = posted.try_to::<PackedInt64Array>() else {
+        #[cfg(all(feature = "players", feature = "present"))]
+        let posted = {
+            let Ok(native) = post_native.try_to::<Gd<Object>>() else {
+                return;
+            };
+            let Ok(shots) = shots.try_to::<AnyArray>() else {
+                return;
+            };
+            posts
+                .bind()
+                .flush(game.clone(), native, shots, outcome.booleanize())
+        };
+        #[cfg(not(all(feature = "players", feature = "present")))]
+        let Ok(posted) = posts
+            .call("flush", &[game.to_variant(), post_native, shots, outcome])
+            .try_to::<PackedInt64Array>()
+        else {
             return;
         };
         let posted = posted.as_slice();
@@ -116,10 +141,15 @@ impl GSSimFcTickGame {
             probe.add_spent(&"pwx_batch_run".into(), posted[6]);
             probe.count("wc_joined", (posted[3] - posted[4]).to_variant());
             probe.count("wc_declined", posted[4].to_variant());
-            if let Ok(declined) = posts.call("turned_down", &[]).try_to::<AnyArray>() {
-                for who in declined.iter_shared() {
-                    census.call("not_joined", &[who]);
-                }
+            #[cfg(all(feature = "players", feature = "present"))]
+            let declined = posts.bind().turned_down();
+            #[cfg(not(all(feature = "players", feature = "present")))]
+            let declined = posts
+                .call("turned_down", &[])
+                .try_to::<VarArray>()
+                .unwrap_or_default();
+            for who in declined.iter_shared() {
+                census.call("not_joined", &[who]);
             }
         }
     }

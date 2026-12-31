@@ -487,3 +487,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 482 | Run roster weapon turns, shot resolution, parachutes and regeneration natively. |
 | 483 | Move prop physics, field updates, transport and impact handling into Rust. |
 | 484 | Run Wipeout roster movement, replay, hazards and course poses natively. |
+| 485 | Run native idle posts, drop sweeps, jail checks and thrown knife ticks. |

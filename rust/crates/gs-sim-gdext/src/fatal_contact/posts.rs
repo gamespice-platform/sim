@@ -99,7 +99,7 @@ impl GSSimFcPosts {
 
     /// The players whose rigs the last flush could not step natively (the census names why).
     #[func]
-    fn turned_down(&self) -> VarArray {
+    pub(crate) fn turned_down(&self) -> VarArray {
         self.declined
             .borrow()
             .iter()
@@ -130,19 +130,26 @@ impl GSSimFcPosts {
     /// Runs the queue: postures in one call of `native`, every rig's idle step, then the outcomes in roster order.
     /// Answers fast posts, full posts, shots, rigs, rigs declined, and the microseconds of postures, rigs and posts.
     #[func]
-    fn flush(&self, game: Obj, mut native: Obj, shots: AnyArray, fast: bool) -> PackedInt64Array {
+    pub(crate) fn flush(
+        &self,
+        game: Obj,
+        native: Obj,
+        shots: AnyArray,
+        fast: bool,
+    ) -> PackedInt64Array {
         crate::calls::hit("GSSimFcPosts.flush");
         KEYS.with(|k| {
             let queue = self.waiting.take();
             let input = self.input.take();
             let began = clock();
-            let rows: PackedFloat64Array = native
-                .call(
-                    &k.run_rows,
-                    &[PackedFloat64Array::from(input.as_slice()).to_variant()],
-                )
-                .try_to()
-                .unwrap_or_default();
+            let rows = native
+                .try_cast::<crate::players::GSSimPlayerPost>()
+                .ok()
+                .map_or_else(PackedFloat64Array::new, |native| {
+                    native
+                        .bind()
+                        .run_rows(PackedFloat64Array::from(input.as_slice()))
+                });
             let rows = rows.as_slice();
             if rows.len() < queue.len() * ROW {
                 godot_error!(

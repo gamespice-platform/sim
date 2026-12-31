@@ -549,7 +549,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn drop_sweepers(&mut self, mut game: Gd<Object>) -> Variant {
+    pub(crate) fn drop_sweepers(&mut self, mut game: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.drop_sweepers");
         let out = game.get("_sweepers");
         out.clone().call("clear", &[]);
@@ -574,21 +574,24 @@ impl GSSimFcLate {
             }
             named = ids.to_variant();
         }
-        if let Some(mut rows) = object(&game, "_sweeper_rows") {
-            rows.call("fill", &[out.clone(), game.get("_players"), named]);
+        if let Some(rows) = object(&game, "_sweeper_rows")
+            .and_then(|r| r.try_cast::<crate::fc_near::GSSimFcSweepers>().ok())
+            && let Ok(target) = out.try_to::<AnyDictionary>()
+            && let Ok(players) = game.get("_players").try_to::<AnyDictionary>()
+            && let Ok(ids) = named.try_to::<PackedInt64Array>()
+        {
+            rows.bind().fill(target, players, ids);
         }
         out
     }
 
     #[func]
-    fn sweep_jail(&mut self, mut game: Gd<Object>) {
+    pub(crate) fn sweep_jail(&mut self, mut game: Gd<Object>) {
         crate::calls::hit("GSSimFcLate.sweep_jail");
         if !game.get("is_authority").booleanize() {
             return;
         }
-        let (Some(jail), Some(mut walks)) =
-            (path(&game, &["map", "jail"]), object(&game, "_tick_walks"))
-        else {
+        let Some(jail) = path(&game, &["map", "jail"]) else {
             return;
         };
         if !jail.get("enabled").booleanize() {
@@ -596,11 +599,7 @@ impl GSSimFcLate {
         }
         let table = super::table(&game);
         let tick = game.get("_tick");
-        // The game tick, which every player's pits are asked on and a client predicts on too.
-        let by = int(&walks.call(
-            "sweep_jail",
-            &[game.to_variant(), jail.to_variant(), table, tick.clone()],
-        ));
+        let by = super::game::GSSimFcTickGame {}.sweep_jail(game.clone(), jail, table, int(&tick));
         if by < 0 {
             return;
         }
