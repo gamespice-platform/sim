@@ -16,11 +16,11 @@ names!(Names {
     hands_covered, aim_held, sway_moves_aim, script,
     scope_prefs = "FcScopePrefs", scope_body_class = "FcScopeBody",
     // Its rig and view model.
-    _view, _drive_strafe, visible, _strafe_given, _look, _speed, _on_floor, _crouched, _aim_held, scope_body, scope_mode,
+    _view, visible, _aim_held, scope_body, scope_mode,
     // Its pose.
     _pose, breathing, _breath_time, rules, scope_sway, feel,
     // What the eye drew.
-    yaw, pitch, horizontal_speed, is_grounded, is_crouched, is_wall_running,
+    yaw, pitch, is_wall_running,
     // The scope scripts.
     body, tell_full_screen, mode, walk_clear, scope_walk_clear, ads_rules, _art, id,
 });
@@ -102,7 +102,7 @@ pub(crate) fn present(player: &Script, drawn: &Script) {
     put(&mut player, &k._aim_fov_scale, 1.0);
     put(&mut player, &k._view_fov_scale, 1.0);
     put(&mut player, &k._scope_breath, Vector2::ZERO);
-    let Some(mut rig) = field::<Script>(&player, &k.weapons) else {
+    let Some(rig) = field::<Script>(&player, &k.weapons) else {
         return;
     };
     let Some(mut hands) = field::<Script>(&rig, &k._view) else {
@@ -124,20 +124,28 @@ pub(crate) fn present(player: &Script, drawn: &Script) {
         field::<f64>(drawn, &k.pitch).unwrap_or(0.0) as f32,
     );
     // Not a number: the strafe speed is not told and the rig keeps its last.
-    let strafe = if ask(drawn, &k.is_wall_running).unwrap_or(false) {
-        put(&mut rig, &k._drive_strafe, 0.0);
-        0.0
+    static WALL: crate::stock::Stock =
+        crate::stock::Stock::new("gs_fps_state.gd", &["is_wall_running"]);
+    let wall = if WALL.extends(drawn) && WALL.own(drawn) == 0 {
+        drawn
+            .get("_f")
+            .try_to::<PackedFloat64Array>()
+            .ok()
+            .and_then(|row| row.get(22))
+            .is_some_and(|time| time >= 0.0)
     } else {
-        f64::NAN
+        ask(drawn, &k.is_wall_running).unwrap_or(false)
     };
-    put(&mut hands, &k._strafe_given, strafe);
-    put(&mut hands, &k._look, turned);
-    let speed: f64 = ask(drawn, &k.horizontal_speed).unwrap_or(0.0);
-    put(&mut hands, &k._speed, speed);
-    let grounded: bool = ask(drawn, &k.is_grounded).unwrap_or(false);
-    put(&mut hands, &k._on_floor, grounded);
-    let crouched: bool = ask(drawn, &k.is_crouched).unwrap_or(false);
-    put(&mut hands, &k._crouched, crouched);
+    let strafe = if wall { 0.0 } else { f64::NAN };
+    let stance = crate::script_answers::stance(drawn);
+    crate::gs_weapon::aw_view::drive_rig(
+        rig,
+        turned,
+        stance.speed,
+        stance.grounded,
+        stance.crouched,
+        strafe,
+    );
     // Dead or watching somebody else, nobody is aiming. The lens zooms from the player's own field of view, so a zoom
     // never compounds.
     let aiming = yes(&player, &k.aim_held) && alive && looking;

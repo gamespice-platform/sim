@@ -455,3 +455,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 450 | Configure and advance network clocks, snapshot sampling and clock notes natively. |
 | 451 | Move bot style selection, phase transfer, profile setup and resident brain state into Rust. |
 | 452 | Use native map entity inputs, reporting, timers and soundscape origins. |
+| 453 | Move game weapon view motion, camera punch, ADS and scope caching to Rust. |

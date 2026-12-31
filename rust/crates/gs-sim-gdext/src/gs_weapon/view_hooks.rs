@@ -7,10 +7,6 @@ fn float(of: &Gd<Object>, name: &str) -> f64 {
     of.get(name).try_to::<f64>().unwrap_or(0.0)
 }
 
-fn int(of: &Gd<Object>, name: &str) -> i64 {
-    of.get(name).try_to::<i64>().unwrap_or(0)
-}
-
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimWeaponViewHooks {}
@@ -21,59 +17,32 @@ impl GSSimWeaponViewHooks {
     #[func]
     pub(crate) fn value_for(mut rules: Gd<Object>, id: StringName, key: GString) -> Variant {
         crate::calls::hit("GSSimWeaponViewHooks.value_for");
-        let args = [id.to_variant(), key.to_variant()];
-        if !rules.get("cache_values").booleanize() {
-            return rules.call("_value_now", &args);
-        }
-        let revision = int(&rules, "revision");
-        let cache = rules.get("_cache");
-        if int(&rules, "_cache_rev") != revision {
-            cache.call("clear", &[]);
-            for name in ["_wall_cache", "_aim_rows", "_view_rows"] {
-                rules.get(name).call("clear", &[]);
-            }
-            rules.set("_cache_rev", &revision.to_variant());
-        }
-        let row = cache.call(
-            "get_or_add",
-            &[args[0].clone(), VarDictionary::new().to_variant()],
-        );
-        if row.call("has", &[args[1].clone()]).booleanize() {
-            return row.call("get", &[args[1].clone()]);
-        }
-        let value = rules.call("_value_now", &args);
-        row.call("set", &[args[1].clone(), value.clone()]);
-        value
+        super::ads::value(&mut rules, &id, &key)
     }
 
-    /// `AwAdsRules.view_row_for`: `[[aim time, sway, scope fade start], strafe]`, kept per revision and weapon.
     #[func]
-    fn view_row(mut rules: Gd<Object>, id: StringName) -> Variant {
+    fn view_row(rules: Gd<Object>, id: StringName) -> Variant {
         crate::calls::hit("GSSimWeaponViewHooks.view_row");
-        let key = id.to_variant();
-        let cached = rules.get("cache_values").booleanize();
-        let rows = rules.get("_view_rows");
-        if cached
-            && int(&rules, "_cache_rev") == int(&rules, "revision")
-            && rows.call("has", std::slice::from_ref(&key)).booleanize()
-        {
-            return rows.call("get", &[key]);
-        }
-        let aim = rules.call("aim_time_for", &[key.clone(), 0.0.to_variant()]);
-        let sway = rules.call("sway_for", std::slice::from_ref(&key));
-        let fade = rules.call("scope_fade_start_for", std::slice::from_ref(&key));
-        let numbers: Vec<f64> = [aim, sway, fade]
-            .iter()
-            .map(|v| v.try_to::<f64>().unwrap_or(0.0))
-            .collect();
-        let mut out = VarArray::new();
-        out.push(&PackedFloat64Array::from(numbers.as_slice()).to_variant());
-        out.push(&rules.call("strafe_for", std::slice::from_ref(&key)));
-        let out = out.to_variant();
-        if cached {
-            rows.call("set", &[key, out.clone()]);
-        }
-        out
+        super::ads::stock_view_row(&rules, &id)
+    }
+
+    #[func]
+    fn aim_row(rules: Gd<Object>, id: StringName) -> Variant {
+        super::ads::stock_aim_row(&rules, &id)
+    }
+
+    #[func]
+    fn wall_row(rules: Gd<Object>, id: StringName) -> Variant {
+        super::ads::stock_wall(&rules, &id)
+    }
+
+    #[func]
+    fn zoom_scales(view: Gd<Node3D>) -> PackedFloat32Array {
+        let Ok(art) = view.get("_art").try_to::<Gd<Object>>() else {
+            return PackedFloat32Array::new();
+        };
+        let rules = view.get("ads_rules").try_to::<Gd<Object>>().ok();
+        super::ads::stock_scales(&view, &art, rules.as_ref())
     }
 
     /// The ocular row `GSSimViewAim` reads: centre, radius and the lens circle's share; empty without an ocular.

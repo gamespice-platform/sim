@@ -33,7 +33,7 @@ static BALLISTICS: Stock = Stock::new("gs_weapon_ballistics.gd", &[]);
 names!(Keys {
     _player, _fx, _bash, _bash_ready_tick, _reload_started, _drive_strafe, _outcome_class, _slots, _reloading,
     _next_use_tick, _previous_command, _ads_move, _ads_progress, _aim_ticks, allow_bash, bash_damage, bashed, ads_button,
-    ads_rules, aim_row_for, authority, _sprint_rotation, pose,
+    ads_rules, authority, _sprint_rotation, pose,
     collision_mask, wall_shot_mask, wall_extra_mask, tick_rate, tick, sprinting, sprint_shot_follows_barrel,
     sprint_blocks_aim, origin, direction, speed, extra, strafe, id, params, tuning, buttons, sprint_rotation, aim_enabled,
     aim_time, aim_scoped, hip_muzzle, fitting_ref, current_art, is_idle_for, is_cooling_for, idle_tick_row,
@@ -103,10 +103,8 @@ struct Ads {
     wall: VarDictionary,
 }
 
-fn ads(rules: &Gd<Object>, id: &Variant, k: &Keys) -> Option<Ads> {
-    let row = rules
-        .clone()
-        .call(&k.aim_row_for, std::slice::from_ref(id))
+fn ads(rules: &Gd<Object>, id: &Variant) -> Option<Ads> {
+    let row = super::ads::aim_row(rules, &id.try_to::<StringName>().ok()?)
         .try_to::<AnyArray>()
         .ok()?;
     let n = row.get(0)?.try_to::<PackedFloat64Array>().ok()?;
@@ -181,7 +179,7 @@ impl<'a> Held<'a> {
     fn ads(&mut self) -> Option<&Ads> {
         let (def, rules, k) = (&self.def, &self.rules, self.k);
         self.ads
-            .get_or_insert_with(|| ads(rules.as_ref()?, &def.as_ref()?.get(&k.id), k))
+            .get_or_insert_with(|| ads(rules.as_ref()?, &def.as_ref()?.get(&k.id)))
             .as_ref()
     }
 

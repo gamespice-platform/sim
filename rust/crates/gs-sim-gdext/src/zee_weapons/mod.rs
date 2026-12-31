@@ -4,7 +4,7 @@ mod arm;
 mod arms;
 mod hands;
 mod magazine;
-mod pose;
+pub(crate) mod pose;
 mod view;
 mod wall;
 mod warm;

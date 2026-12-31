@@ -293,7 +293,7 @@ impl GSSimZeePose {
 
     /// The part of the kick the camera shares, in degrees.
     #[func]
-    fn view_punch(&self, pose: Gd<RefCounted>) -> Vector2 {
+    pub(crate) fn view_punch(&self, pose: Gd<RefCounted>) -> Vector2 {
         crate::calls::hit("GSSimZeePose.view_punch");
         let share: f64 = self
             .tunables(&pose)

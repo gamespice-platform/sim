@@ -202,7 +202,7 @@ impl GSSimZzFrame {
             .and_then(|p| obj(&p, "state"))
             .map_or(0.0, |s| num(&s, "yaw"));
         let punch: Vector2 = obj(&c, "weapons")
-            .map(|mut w| w.call("view_punch", &[]).try_to().unwrap_or_default())
+            .map(|w| crate::gs_weapon::aw_view::punch(&w))
             .unwrap_or_default();
         self.view_arms(
             &mut c,
@@ -745,7 +745,7 @@ impl GSSimZzFrame {
         let mut rig = node3d(c, "_arm").unwrap_or_else(|| camera.clone().upcast());
         let mut weapons = obj(c, "weapons");
         if let Some(w) = weapons.as_mut() {
-            let punch: Vector2 = w.call("view_punch", &[]).try_to().unwrap_or_default();
+            let punch = crate::gs_weapon::aw_view::punch(&w);
             pitch += f64::from(punch.x).to_radians();
             yaw += f64::from(punch.y).to_radians();
         }
@@ -800,18 +800,17 @@ impl GSSimZzFrame {
             drawn_at + Vector3::new(0.0, height as f32, 0.0),
         );
 
-        if let Some(mut w) = weapons {
+        if let Some(w) = weapons {
             let v = vec3(&state, "velocity");
             let speed = f64::from(Vector2::new(v.x, v.z).length());
-            w.call(
-                "drive_view",
-                &[
-                    Vector2::new(num(&state, "yaw") as f32, num(&state, "pitch") as f32)
-                        .to_variant(),
-                    speed.to_variant(),
-                    (int(&state, "mode") != self.s.air_mode).to_variant(),
-                    (num(&state, "crouch_fraction") > 0.5).to_variant(),
-                ],
+            let look = Vector2::new(num(&state, "yaw") as f32, num(&state, "pitch") as f32);
+            crate::gs_weapon::aw_view::drive_rig(
+                w,
+                look,
+                speed,
+                int(&state, "mode") != self.s.air_mode,
+                num(&state, "crouch_fraction") > 0.5,
+                f64::NAN,
             );
         }
         if let Some(mut model) = obj(c, "view_model") {

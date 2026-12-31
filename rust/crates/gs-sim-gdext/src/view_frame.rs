@@ -14,6 +14,7 @@ use godot::prelude::*;
 
 use crate::game_frame::{float, num, obj};
 use crate::gs_core::view_lens;
+use crate::gs_weapon::ads;
 use crate::names::{alive, names, read, read_array};
 use crate::scope_glass::{self, Dials};
 use crate::stock::Stock;
@@ -263,17 +264,37 @@ impl Look {
             lens_min: 0.3,
             zoom: base,
             scales: PackedFloat32Array::new(),
-            wall: self.ask("_wall_numbers"),
+            wall: Variant::nil(),
             row: VarArray::new().to_variant(),
         };
         let Some(art) = &self.art else {
+            made.wall = self.ask("_wall_numbers");
             return made;
         };
-        made.scales = self.ask("zoom_scales").try_to().unwrap_or_default();
+        made.scales = ads::scales(&self.view, art, self.rules.as_ref());
         let Some(rules) = &self.rules else {
+            made.wall = self.ask("_wall_numbers");
             return made;
         };
         let id = art.get("id");
+        let key = id.to::<StringName>();
+        made.wall = if ads::stock_wall(&self.view) {
+            ads::wall(rules, &key)
+        } else {
+            self.ask("_wall_numbers")
+        };
+        if ads::stock(rules) {
+            let rule = |name: &str| ads::rule(rules, &key, name);
+            made.enabled = truth(&rule("enabled"));
+            made.view_scale = float(&rule("view_scale"));
+            made.aim_zoom = float(&rule("aim_zoom"));
+            made.aim_arms = truth(&rule("aim_arms"));
+            made.fade_start = float(&rule("scope_fade_start"));
+            made.lens_min = float(&rule("scope_lens_min"));
+            made.row = ads::view_row(rules, &key);
+            made.zoom = ads::zoom(rules, &key, base);
+            return made;
+        }
         let mut rules = rules.clone();
         let mut rule = |name: &str| rules.call(name, std::slice::from_ref(&id));
         made.enabled = truth(&rule("enabled_for"));

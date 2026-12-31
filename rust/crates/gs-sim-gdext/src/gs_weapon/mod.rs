@@ -1,7 +1,8 @@
 //! GameSpice Weapon's per-tick and per-shot code.
 
+pub(crate) mod ads;
 mod arsenal;
-mod aw_view;
+pub(crate) mod aw_view;
 mod behaviour;
 mod bridge;
 pub(crate) mod carry;

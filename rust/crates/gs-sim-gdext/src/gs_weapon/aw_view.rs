@@ -38,12 +38,19 @@ static RIG: Stock = Stock::new(
         "_class_preset",
     ],
 );
+static ZEE_RIG: Stock = Stock::new("zee_weapon_rig.gd", &["drive_view", "view_punch"]);
+static ZEE_VIEW: Stock = Stock::new("zee_view_model.gd", &["drive", "view_punch"]);
+static PUNCH_RIG: Stock = Stock::new("aw_weapon_rig.gd", &["view_punch"]);
+static PUNCH_VIEW: Stock = Stock::new("aw_view_model.gd", &["view_punch"]);
 static ART: Stock = Stock::new(
     "aw_weapon_visual.gd",
     &["hip_muzzle", "view_transform", "orientation"],
 );
 
 pub(super) fn view_owns(view: &Obj, hook: u32) -> bool {
+    if hook == DRIVE && ZEE_VIEW.extends(view) {
+        return ZEE_VIEW.own(view) & 1 != 0;
+    }
     !VIEW.extends(view) || VIEW.own(view) & hook != 0
 }
 
@@ -72,6 +79,64 @@ pub(super) fn drive(
     view.set("_speed", &speed.to_variant());
     view.set("_on_floor", &floor.to_variant());
     view.set("_crouched", &crouch.to_variant());
+}
+
+pub(crate) fn drive_rig(
+    mut rig: Obj,
+    look: Vector2,
+    speed: f64,
+    floor: bool,
+    crouch: bool,
+    strafe: f64,
+) {
+    let stock = RIG.extends(&rig) && RIG.own(&rig) & 2 == 0
+        || ZEE_RIG.extends(&rig) && ZEE_RIG.own(&rig) & 1 == 0;
+    if stock {
+        GSSimRigPicture::drive_view(rig, look, speed, floor, crouch, strafe);
+    } else {
+        rig.call("drive_view", &vslice![look, speed, floor, crouch, strafe]);
+    }
+}
+
+pub(crate) fn punch(rig: &Obj) -> Vector2 {
+    let zee = ZEE_RIG.extends(rig) && ZEE_RIG.own(rig) & 2 == 0;
+    if !zee && (!PUNCH_RIG.extends(rig) || PUNCH_RIG.own(rig) != 0) {
+        return rig
+            .clone()
+            .call("view_punch", &[])
+            .try_to()
+            .unwrap_or_default();
+    }
+    let Ok(mut view) = rig.get("_view").try_to::<Obj>() else {
+        return Vector2::ZERO;
+    };
+    let stock = if zee {
+        ZEE_VIEW.extends(&view) && ZEE_VIEW.own(&view) & 2 == 0
+    } else {
+        PUNCH_VIEW.extends(&view) && PUNCH_VIEW.own(&view) == 0
+    };
+    if !stock {
+        return view.call("view_punch", &[]).try_to().unwrap_or_default();
+    }
+    let Ok(pose) = view.get("_pose").try_to::<Gd<RefCounted>>() else {
+        return Vector2::ZERO;
+    };
+    if zee {
+        #[cfg(feature = "world_hold")]
+        if let Ok(motion) = pose
+            .get("_motion")
+            .try_to::<Gd<crate::zee_weapons::pose::GSSimZeePose>>()
+        {
+            return motion.bind().view_punch(pose);
+        }
+        return Vector2::ZERO;
+    }
+    let kick = pose.get("_kick_rotation").to::<Vector3>();
+    let share = pose
+        .get("tunables")
+        .try_to::<Obj>()
+        .map_or(0.0, |t| t.get("camera_share").to::<f64>());
+    Vector2::new(kick.x, kick.y) * share as f32
 }
 
 fn finite(value: f64, otherwise: f64) -> f64 {

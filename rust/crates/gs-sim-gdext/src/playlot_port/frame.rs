@@ -35,15 +35,12 @@ names!(Keys {
     camera_shake,
     controller,
     downed,
-    drive_view,
     field_of_view,
     follow_hands,
     follow_roof,
     fx,
     get_int,
     hud,
-    is_crouched,
-    is_grounded,
     keep_walkers,
     layout,
     look_scale,
@@ -74,7 +71,6 @@ names!(Keys {
     sync,
     toy_view,
     view_id,
-    view_punch,
     visible,
     world,
     zee_rig,
@@ -345,17 +341,23 @@ fn eyes(
 fn carried(k: &Keys, player: &mut Gd<Object>, rig: &mut Gd<Object>) -> Vector2 {
     let state = held::<Object>(player, &k.controller)
         .and_then(|controller| held::<Object>(&controller, &k.state));
-    let Some(mut state) = state else {
+    let Some(state) = state else {
         return Vector2::ZERO;
     };
-    let with = [
-        Vector2::ZERO.to_variant(),
-        player.call(&k.speed, &[]),
-        state.call(&k.is_grounded, &[]),
-        state.call(&k.is_crouched, &[]),
-    ];
-    rig.call(&k.drive_view, &with);
-    rig.call(&k.view_punch, &[])
-        .try_to()
-        .unwrap_or(Vector2::ZERO)
+    let stance = crate::script_answers::stance(&state);
+    static PLAYER: Stock = Stock::new("playlot_player.gd", &["speed"]);
+    let speed = if PLAYER.own(player) != 0 {
+        player.call(&k.speed, &[]).try_to().unwrap_or(stance.speed)
+    } else {
+        stance.speed
+    };
+    crate::gs_weapon::aw_view::drive_rig(
+        rig.clone(),
+        Vector2::ZERO,
+        speed,
+        stance.grounded,
+        stance.crouched,
+        f64::NAN,
+    );
+    crate::gs_weapon::aw_view::punch(rig)
 }
