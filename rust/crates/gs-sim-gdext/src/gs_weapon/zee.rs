@@ -6,7 +6,7 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 pub(crate) mod aim;
 #[cfg(feature = "world_hold")]
-mod dress;
+pub(super) mod dress;
 #[cfg(feature = "world_hold")]
 pub(super) use dress::set as set_fit;
 pub(in crate::gs_weapon) mod audio;

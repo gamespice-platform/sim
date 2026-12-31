@@ -45,7 +45,7 @@ fn entry(id: &StringName) -> VarDictionary {
     table.call("attachment_art", &vslice![id]).to()
 }
 
-fn child(model: &Model, name: &str) -> Option<Model> {
+pub(in crate::gs_weapon) fn child(model: &Model, name: &str) -> Option<Model> {
     model
         .find_child_ex(name)
         .owned(false)
@@ -54,7 +54,7 @@ fn child(model: &Model, name: &str) -> Option<Model> {
         .ok()
 }
 
-fn socket(model: &Model, mount: &StringName) -> Option<Model> {
+pub(in crate::gs_weapon) fn socket(model: &Model, mount: &StringName) -> Option<Model> {
     child(model, format!("socket_{mount}").as_str())
 }
 
@@ -63,7 +63,7 @@ fn instance(path: &Variant) -> Option<Model> {
     cache.call("instantiate", &vslice![path]).try_to().ok()
 }
 
-fn bounds(root: &Model, weapon: &Model) -> Aabb {
+pub(in crate::gs_weapon) fn bounds(root: &Model, weapon: &Model) -> Aabb {
     let mut local = Transform3D::IDENTITY;
     let mut node = Some(root.clone().upcast::<Node>());
     while let Some(part) = node {
@@ -93,13 +93,13 @@ fn bounds(root: &Model, weapon: &Model) -> Aabb {
     bounds.unwrap_or_default()
 }
 
-fn ends(box_: Aabb, axis: Vector3) -> (f32, f32) {
+pub(in crate::gs_weapon) fn ends(box_: Aabb, axis: Vector3) -> (f32, f32) {
     let middle = box_.position + box_.size * 0.5;
     let radius = box_.size.dot(axis.abs()) * 0.5;
     (middle.dot(axis) - radius, middle.dot(axis) + radius)
 }
 
-fn mounted(fit: &Obj) -> Vec<(StringName, StringName)> {
+pub(in crate::gs_weapon) fn mounted(fit: &Obj) -> Vec<(StringName, StringName)> {
     let mut rows = fit
         .get("_fitted")
         .to::<VarDictionary>()
@@ -110,7 +110,7 @@ fn mounted(fit: &Obj) -> Vec<(StringName, StringName)> {
     rows
 }
 
-fn clear(state: &VarDictionary) {
+pub(in crate::gs_weapon) fn clear(state: &VarDictionary) {
     for key in ["parts", "hidden"] {
         if let Some(array) = state.get(key) {
             for part in array.to::<VarArray>().iter_shared() {

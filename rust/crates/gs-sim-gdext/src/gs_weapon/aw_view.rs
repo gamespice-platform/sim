@@ -390,7 +390,7 @@ pub(super) fn stock_fitting(rig: &mut Obj, arsenal: &Obj) {
         if super::zee::view(&view, 0) {
             super::zee::set_fit(&mut view, fit.clone(), false)
         } else {
-            view.call("set_fitting", &vslice![fit]);
+            super::aw_dress::set(&mut view, fit, false);
         }
         #[cfg(not(feature = "world_hold"))]
         view.call("set_fitting", &vslice![fit]);
@@ -400,7 +400,7 @@ pub(super) fn stock_fitting(rig: &mut Obj, arsenal: &Obj) {
         if super::zee::world(&model, 0) {
             super::zee::set_fit(&mut model, fit, true)
         } else {
-            model.call("set_fitting", &vslice![fit]);
+            super::aw_dress::set(&mut model, fit, true);
         }
         #[cfg(not(feature = "world_hold"))]
         model.call("set_fitting", &vslice![fit]);
@@ -598,6 +598,9 @@ pub(super) fn stock_model_fitting(world: &mut Obj, code: i64) {
         && super::fitting::bits(&mut attachments, &def) <= 32
         && let Some(fit) = super::fitting::decode(&mut attachments, &def, code)
     {
+        #[cfg(feature = "world_hold")]
+        super::aw_dress::set(world, fit, true);
+        #[cfg(not(feature = "world_hold"))]
         world.call("set_fitting", &vslice![fit]);
     }
 }

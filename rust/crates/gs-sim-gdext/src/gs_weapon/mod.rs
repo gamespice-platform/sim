@@ -4,6 +4,8 @@ mod action;
 pub(crate) mod ads;
 mod appearance;
 mod arsenal;
+#[cfg(feature = "world_hold")]
+mod aw_dress;
 pub(crate) mod aw_effects;
 #[cfg(feature = "world_hold")]
 pub(crate) mod aw_hold;
