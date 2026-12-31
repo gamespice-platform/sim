@@ -231,6 +231,13 @@ impl GSSimFcTickVehicles {
 
     /// The tick's shots against the hulls.
     #[func]
+    fn blast(&self, at: Vector3, spawn: Option<Gd<Object>>, owner: Gd<Object>) {
+        if let Some(spawn) = spawn {
+            super::vehicles_after::blast(owner, at, spawn);
+        }
+    }
+
+    #[func]
     fn shoot(&self, owner: Gd<Object>, shots: Variant) {
         crate::calls::hit("GSSimFcTickVehicles.shoot");
         super::vehicles_after::shoot(&owner, shots);

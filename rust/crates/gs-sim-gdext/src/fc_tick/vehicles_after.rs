@@ -7,7 +7,7 @@ use godot::prelude::*;
 use super::vehicles::GSSimFcTickVehicles;
 use super::{as_object, float, global, int, object};
 use crate::vehicle_match::GSSimVehicleMatch;
-use godot::classes::CollisionObject3D;
+use godot::classes::{CollisionObject3D, PhysicsRayQueryParameters3D, World3D};
 
 /// Ticks between two looks at the sky's edge, and between two at who left the map.
 const SKY_TICKS: i64 = 4;
@@ -101,8 +101,16 @@ pub(super) fn shoot(owner: &Gd<Object>, shots: Variant) {
     }
 }
 
-static HITS: crate::stock::Stock =
-    crate::stock::Stock::new("fc_vehicles.gd", &["_struck", "hurt", "_is_friendly"]);
+static HITS: crate::stock::Stock = crate::stock::Stock::new(
+    "fc_vehicles.gd",
+    &[
+        "_struck",
+        "hurt",
+        "_is_friendly",
+        "_blast_reaches",
+        "_open_shots",
+    ],
+);
 static LOOKUP: crate::stock::Stock =
     crate::stock::Stock::new("gs_vehicle_lookup.gd", &["vehicle_for_node"]);
 
@@ -159,7 +167,26 @@ fn struck(owner: &mut Gd<Object>, shot: Variant, collider: Variant) {
         .and_then(|meta| meta.get("bullet_scale"))
         .map_or(fallback, |v| float(&v));
     let amount = float(&shot.get("damage")) * scale;
-    let weapon = shot.get("weapon_id");
+    hurt(
+        owner,
+        &mut spawner,
+        vehicle,
+        amount,
+        attacker,
+        shot.get("weapon_id"),
+    );
+}
+
+fn hurt(
+    owner: &mut Gd<Object>,
+    spawner: &mut Gd<Object>,
+    vehicle: Gd<Object>,
+    amount: f64,
+    attacker: i64,
+    weapon: Variant,
+) {
+    let hooks = HITS.own(owner);
+    let id = int(&vehicle.get("instance_id"));
     if hooks & 2 != 0 {
         owner.call(
             "hurt",
@@ -191,12 +218,7 @@ fn struck(owner: &mut Gd<Object>, shot: Variant, collider: Variant) {
     owner
         .get("_last_hit")
         .call("set", &[id.to_variant(), hit.to_variant()]);
-    crate::vehicle_fleet::damage(
-        &mut spawner,
-        id,
-        amount,
-        StringName::from(&attacker.to_string()),
-    );
+    crate::vehicle_fleet::damage(spawner, id, amount, StringName::from(&attacker.to_string()));
 }
 
 fn friendly(owner: &Gd<Object>, vehicle: &Gd<Object>, attacker: i64) -> bool {
@@ -241,6 +263,149 @@ pub(super) fn watch_sky(owner: &mut Gd<Object>) {
         open = GSSimVehicleMatch::watch_sky(vehicles, sky, edge, int(&air.get("LAYER")));
     }
     if open != owner.get("sky_open").booleanize() {
-        owner.call("_open_shots", &[open.to_variant()]);
+        if HITS.own(owner) & 16 != 0 {
+            owner.call("_open_shots", &[open.to_variant()]);
+            return;
+        }
+        owner.set("sky_open", &open.to_variant());
+        if let Some(mut trace) = super::path(owner, &["game", "combat", "trace"]) {
+            sky_pass(&air, &mut trace, open);
+        }
     }
+}
+
+pub(crate) fn sky_pass(air: &Gd<Object>, trace: &mut Gd<Object>, open: bool) {
+    static AIR: crate::stock::Stock = crate::stock::Stock::new("fc_air_space.gd", &["shots_pass"]);
+    if !AIR.extends(air) || AIR.own(air) != 0 {
+        air.clone()
+            .call("shots_pass", &[trace.to_variant(), open.to_variant()]);
+        return;
+    }
+    if object(air, "_copy").is_none() {
+        return;
+    }
+    let Some(world) = object(air, "_world").and_then(|w| w.try_cast::<CollisionObject3D>().ok())
+    else {
+        return;
+    };
+    let Ok(excluded) = trace.get("exclude_rids").try_to::<Array<Rid>>() else {
+        return;
+    };
+    let mut excluded = excluded.duplicate_shallow();
+    let rid = world.get_rid();
+    excluded.erase(rid);
+    let layer = 1i64 << 22;
+    let mask = int(&trace.get("collision_mask"));
+    if open {
+        excluded.push(rid)
+    }
+    trace.set(
+        "collision_mask",
+        &(if open { mask | layer } else { mask & !layer }).to_variant(),
+    );
+    trace.set("exclude_rids", &excluded.to_variant());
+}
+
+pub(super) fn blast(mut owner: Gd<Object>, at: Vector3, spawn: Gd<Object>) {
+    let Some(mut spawner) = object(&owner, "spawner") else {
+        return;
+    };
+    let radius = float(&spawn.get("splash_radius"));
+    if radius <= 0.0 {
+        return;
+    }
+    let amount = float(&spawn.get("splash_damage")).max(float(&spawn.get("damage")));
+    let attacker = int(&spawn.get("owner_entity"));
+    let weapon = spawn.get("id");
+    let Ok(vehicles) = super::fleet::all(&mut owner).try_to::<AnyArray>() else {
+        return;
+    };
+    for row in vehicles.iter_shared() {
+        let Some(vehicle) = as_object(&row) else {
+            continue;
+        };
+        let Some(node) = object(&vehicle, "node").and_then(|n| n.try_cast::<Node3D>().ok()) else {
+            continue;
+        };
+        let (reach, dist) = if let Some(dist) = crate::vehicle_people::reach(&vehicle, &node, at) {
+            (radius, dist)
+        } else {
+            (
+                radius + 1.5,
+                at.distance_to(node.get_global_position()) as f64,
+            )
+        };
+        if dist < reach && reaches(&mut owner, at, &vehicle, &node) {
+            hurt(
+                &mut owner,
+                &mut spawner,
+                vehicle,
+                amount * (1.0 - dist / reach),
+                attacker,
+                weapon.clone(),
+            );
+        }
+    }
+}
+
+fn reaches(owner: &mut Gd<Object>, at: Vector3, vehicle: &Gd<Object>, node: &Gd<Node3D>) -> bool {
+    if HITS.own(owner) & 8 != 0 {
+        return owner
+            .call("_blast_reaches", &[at.to_variant(), vehicle.to_variant()])
+            .booleanize();
+    }
+    let Some(mut trace) = super::path(owner, &["game", "combat", "trace"]) else {
+        return true;
+    };
+    let kept = trace.get("exclude_rids");
+    let mut without = kept
+        .try_to::<Array<Rid>>()
+        .unwrap_or_default()
+        .duplicate_shallow();
+    if let Ok(rows) = super::fleet::all(owner).try_to::<AnyArray>() {
+        for row in rows.iter_shared() {
+            if let Some(body) = as_object(&row).and_then(|v| crate::vehicle_people::body(&v)) {
+                without.push(body.get_rid());
+            }
+        }
+    }
+    let (near, centre) = if vehicle.has_method("hull_centre") {
+        let bounds = crate::vehicle_people::hull(vehicle);
+        let frame = node.get_global_transform();
+        let edge =
+            (frame.affine_inverse() * at).clamp(bounds.position, bounds.position + bounds.size);
+        (frame * edge, frame * (bounds.position + bounds.size * 0.5))
+    } else {
+        let centre = node.get_global_position();
+        (centre, centre)
+    };
+    static TRACE: crate::stock::Stock =
+        crate::stock::Stock::new("gs_trace_physics.gd", &["line_of_sight", "_world_ray"]);
+    if TRACE.extends(&trace) && TRACE.own(&trace) == 0 {
+        let Some(mut space) = object(&trace, "_world")
+            .and_then(|w| w.try_cast::<World3D>().ok())
+            .and_then(|w| w.get_direct_space_state())
+        else {
+            return true;
+        };
+        let mut ray = PhysicsRayQueryParameters3D::new_gd();
+        ray.set_exclude(&without);
+        ray.set_collision_mask(int(&trace.get("collision_mask")) as u32);
+        ray.set_from(at);
+        return [near, centre].into_iter().any(|to| {
+            if to.distance_to(at) <= 0.0001 {
+                return true;
+            }
+            ray.set_to(to);
+            space.intersect_ray(&ray).is_empty()
+        });
+    }
+    trace.set("exclude_rids", &without.to_variant());
+    let reached = [near, centre].into_iter().any(|to| {
+        trace
+            .call("line_of_sight", &[at.to_variant(), to.to_variant()])
+            .booleanize()
+    });
+    trace.set("exclude_rids", &kept);
+    reached
 }
