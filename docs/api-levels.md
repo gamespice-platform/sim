@@ -1064,3 +1064,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1059 | Attach and release the death camera and resolve body break and drop timing natively. |
 | 1060 | Apply body constraints, collision exclusions and water rules in Rust. |
 | 1061 | Declare player, match and piece wire rows in Rust. |
+| 1062 | Drive spectator and respawn death camera pose and head restoration natively. |

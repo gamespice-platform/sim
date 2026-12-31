@@ -3,9 +3,11 @@
 //! prompt and the spectator cameras, the free one included. The client keeps the state other scripts read. Nothing is
 //! bound across a script call.
 
+use crate::death_eyes::GSSimDeathEyes;
 use crate::fc_tick::who;
 use crate::killview_roster::names;
 use crate::roster_tick::{field, put};
+use crate::stock::Stock;
 use godot::classes::{
     Camera3D, Input, InputMap, Node, Node3D, PhysicsDirectSpaceState3D, ResourceLoader, Time,
 };
@@ -48,6 +50,22 @@ const SPECTATOR_FADE_NEAR: f64 = 1.0;
 
 /// How often the use prompt's ray is cast, in milliseconds: a prompt 50 ms late reads the same.
 const PICKUP_HINT_MSEC: i64 = 50;
+
+pub(crate) fn stop_eyes(client: &mut Script) {
+    static CLIENT: Stock = Stock::new("fc_client_state.gd", &["_stop_death_eyes"]);
+    if !CLIENT.extends(client) || CLIENT.own(client) != 0 {
+        client.call("_stop_death_eyes", &[]);
+        return;
+    }
+    let Some(mut eyes) = crate::game_frame::obj(client, "_death_eyes") else {
+        return;
+    };
+    crate::death_eyes::anchor::stop(&mut eyes);
+    client.set("_death_eyes", &Variant::nil());
+    if let Some(mut hud) = crate::game_frame::obj(client, "hud") {
+        hud.set("blood_dead", &0f64.to_variant());
+    }
+}
 
 fn ask<T: FromGodot>(of: &Script, name: &StringName, args: &[Variant]) -> Option<T> {
     of.clone().call(name, args).try_to().ok()
@@ -363,21 +381,37 @@ impl GSSimFcSpectator {
         k: &Names,
     ) -> bool {
         let mut me: Script = client.clone().upcast();
-        let alive = yes(player, &k.is_alive, &[]).to_variant();
-        if in_replay_view(client, k) || !yes(eyes, &k.running, &[alive]) {
-            me.call(&k._stop_death_eyes, &[]);
+        let alive = who::living(&mut player.clone());
+        if in_replay_view(client, k)
+            || !crate::death_eyes::anchor::running(&mut eyes.clone(), alive)
+        {
+            stop_eyes(&mut me);
             return false;
         }
         let mask = who::level_mask(&me);
-        if let Some(pose) = ask::<Transform3D>(eyes, &k.pose, &[mask]) {
+        static EYES: Stock = Stock::new("fc_death_eyes.gd", &["pose"]);
+        let pose = if EYES.extends(eyes) && EYES.own(eyes) == 0 {
+            eyes.get("_native")
+                .try_to::<Gd<GSSimDeathEyes>>()
+                .ok()
+                .map(|native| native.bind().pose(eyes.clone(), mask))
+        } else {
+            ask::<Transform3D>(eyes, &k.pose, &[mask])
+        };
+        if let Some(pose) = pose {
             camera.set_global_transform(pose);
         }
         if !camera.is_current() {
             camera.set_current(true);
         }
-        if let Some(model) = field::<Script>(player, &k.weapons)
-            .and_then(|w| ask::<Gd<Node3D>>(&w, &k.view_model, &[]))
-        {
+        if let Some(model) = field::<Script>(player, &k.weapons).and_then(|w| {
+            static RIG: Stock = Stock::new("aw_weapon_rig.gd", &["view_model"]);
+            if RIG.extends(&w) && RIG.own(&w) == 0 {
+                w.get("_view").try_to().ok()
+            } else {
+                ask::<Gd<Node3D>>(&w, &k.view_model, &[])
+            }
+        }) {
             model.clone().set_visible(false);
         }
         let hud = field::<Script>(&me, &k.hud);
@@ -521,7 +555,7 @@ impl GSSimFcSpectator {
         let (Some(game), Some(spectate), Some(player), Some(mut camera)) =
             (game, spectate, player, camera)
         else {
-            me.call(&k._stop_death_eyes, &[]);
+            stop_eyes(&mut me);
             return;
         };
         let id: i64 = field(&player, &k.player_id).unwrap_or(0);

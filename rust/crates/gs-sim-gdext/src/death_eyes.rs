@@ -96,7 +96,7 @@ impl GSSimDeathEyes {
 
     /// [method eye] for `view` (fc_death_eyes.gd), a ragdoll's last two physics steps kept in it.
     #[func]
-    fn pose(&self, mut view: Gd<Object>, mask: i64) -> Transform3D {
+    pub(crate) fn pose(&self, mut view: Gd<Object>, mask: i64) -> Transform3D {
         crate::calls::hit("GSSimDeathEyes.pose");
         let get = |view: &Gd<Object>, name: &str| view.get(name);
         let mut query = get(&view, "_query").to::<Gd<PhysicsRayQueryParameters3D>>();
