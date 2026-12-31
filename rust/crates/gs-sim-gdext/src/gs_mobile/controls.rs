@@ -165,6 +165,28 @@ fn button(controls: &mut Obj, id: &StringName, down: bool) {
     );
 }
 
+/// The game's touch layer over the overlay, when gs-sim knows what its crosshair is on without a `crosshair_fn`.
+fn game_layer(controls: &Obj) -> Option<Obj> {
+    let parent = controls.clone().try_cast::<Node>().ok()?.get_parent()?;
+    let layer = parent.upcast::<Object>();
+    #[cfg(all(feature = "seek", feature = "brain"))]
+    if crate::prophunt::touch::asks(&layer) {
+        return Some(layer);
+    }
+    let _ = layer;
+    None
+}
+
+/// What the crosshair is on, for a layer [`game_layer`] found.
+fn game_crosshair(layer: &mut Obj) -> i64 {
+    #[cfg(all(feature = "seek", feature = "brain"))]
+    if crate::prophunt::touch::asks(layer) {
+        return crate::prophunt::touch::crosshair(layer);
+    }
+    let _ = layer;
+    0
+}
+
 fn frame(controls: &mut Gd<Control>, delta: f64) {
     let node = controls.upcast_mut::<Object>();
     let (Some(mut sampler), Some(prefs), Some(rules)) = (
@@ -232,11 +254,18 @@ fn frame(controls: &mut Gd<Control>, delta: f64) {
         return;
     };
     let crosshair = node.get("crosshair_fn").to::<Callable>();
-    let enabled = flag(&prefs, "autofire") && live && crosshair.is_valid();
-    let target = if enabled {
-        crosshair.call(&[]).to::<i64>()
+    let mut own = if crosshair.is_valid() {
+        None
     } else {
+        game_layer(node)
+    };
+    let enabled = flag(&prefs, "autofire") && live && (crosshair.is_valid() || own.is_some());
+    let target = if !enabled {
         0
+    } else if let Some(layer) = &mut own {
+        game_crosshair(layer)
+    } else {
+        crosshair.call(&[]).to::<i64>()
     };
     let was = flag(&fire, "firing");
     if !FIRE.extends(&fire) || FIRE.own(&fire) & 1 != 0 {

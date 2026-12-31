@@ -8,5 +8,6 @@ mod interest;
 pub(crate) mod minds;
 mod minds_run;
 pub(crate) mod tick;
+pub(crate) mod touch;
 pub(crate) mod view;
 pub(crate) mod world;
