@@ -42,6 +42,111 @@ static RIG: crate::stock::Stock = crate::stock::Stock::new("zee_weapon_rig.gd", 
 static ARSENAL: crate::stock::Stock =
     crate::stock::Stock::new("gs_weapon_arsenal.gd", &["charging_since"]);
 
+fn resolve_default(id: StringName) -> StringName {
+    let Ok(weapons) = godot::tools::try_load::<godot::classes::Script>("res://game/zz_weapons.gd")
+    else {
+        return id;
+    };
+    let constants = weapons.get_script_constant_map();
+    let Some(legacy) = constants
+        .get("LEGACY")
+        .and_then(|value| value.try_to::<VarDictionary>().ok())
+    else {
+        return id;
+    };
+    let rows = weapons.get("_by_id").to::<VarDictionary>();
+    if let Some(next) = legacy.get(&id)
+        && rows.contains_key(&next)
+        && let Some(packs) = constants
+            .get("ZzPackList")
+            .and_then(|v| v.try_to::<Gd<godot::classes::Script>>().ok())
+    {
+        let installed = packs
+            .get("providers")
+            .to::<VarDictionary>()
+            .contains_key("zz_modern_weapons");
+        let allow = packs
+            .get("config")
+            .to::<VarDictionary>()
+            .get("weapons")
+            .and_then(|v| v.to::<VarDictionary>().get("legacy"))
+            .is_some_and(|value| value.booleanize());
+        if installed && !allow {
+            return next.to();
+        }
+    }
+    if !rows.contains_key(&id) {
+        for (old, next) in legacy.iter_shared() {
+            if next == id.to_variant() && rows.contains_key(&old) {
+                return old.to();
+            }
+        }
+    }
+    id
+}
+
+pub(crate) fn downed_slot(
+    arsenal: &mut Gd<Object>,
+    rules: &mut Gd<Object>,
+    default_id: StringName,
+) -> i64 {
+    use crate::gs_weapon::{carry, inventory};
+    let current = crate::held_slot::current_slot(arsenal).to::<i64>();
+    let default_id = resolve_default(default_id);
+    let default = inventory::definition(arsenal, &default_id);
+    let mut primary = 0;
+    let mut secondary = 0;
+    let mut held = Vec::new();
+    carry::visit(arsenal, |number, slot| held.push((number, slot)));
+    held.sort_by_key(|(number, _)| *number);
+    for (number, slot) in held {
+        let Some(def) = get_object(&slot, "def") else {
+            continue;
+        };
+        let id = def.get("id").to::<StringName>();
+        let base = inventory::definition(arsenal, &id).unwrap_or(def);
+        let tags = base.get("tags").to::<Array<StringName>>();
+        if tags.contains(&StringName::from("sidearm")) {
+            if secondary == 0 && (default.is_none() || id != default_id) {
+                secondary = number
+            }
+        } else if (tags.contains(&StringName::from("primary"))
+            || tags.contains(&StringName::from("heavy")))
+            && (primary == 0 || number == current)
+        {
+            primary = number
+        }
+    }
+    let choice = if crate::zz_own::says_again(rules, &["choose_weapon"]) {
+        rules
+            .call("choose_weapon", &vslice![secondary != 0, primary != 0])
+            .to::<StringName>()
+    } else {
+        let mode = rules.get("weapon_mode").to::<StringName>();
+        if mode == "primary_in_place" && primary != 0 {
+            "primary".into()
+        } else if mode != "pistol_only" && secondary != 0 {
+            "secondary".into()
+        } else {
+            "pistol".into()
+        }
+    };
+    if choice == "primary" {
+        return primary;
+    }
+    if choice == "secondary" {
+        return secondary;
+    }
+    let Some(default) = default else {
+        return current;
+    };
+    let number = default.get("slot").to::<i64>();
+    if !inventory::carries(arsenal, &default_id) && !crate::held_slot::has_slot(arsenal, number) {
+        inventory::give(arsenal, &default_id, true);
+    }
+    number
+}
+
 pub(crate) fn cycle(arsenal: &mut Gd<Object>, tick: i64) -> bool {
     use crate::gs_weapon::carry;
     let slot = crate::held_slot::current_slot(arsenal).to::<i64>();
@@ -182,6 +287,16 @@ impl GSSimZzHands {
     }
 
     /// A held bot taps shove until it is free. True when a shove is all it can do.
+    #[func]
+    fn downed_slot(
+        mut arsenal: Option<Gd<Object>>,
+        mut rules: Gd<Object>,
+        default_id: StringName,
+    ) -> i64 {
+        arsenal
+            .as_mut()
+            .map_or(0, |arsenal| downed_slot(arsenal, &mut rules, default_id))
+    }
     #[func]
     fn cycle_slot(mut arsenal: Gd<Object>, tick: i64) -> bool {
         cycle(&mut arsenal, tick)

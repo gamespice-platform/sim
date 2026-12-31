@@ -571,3 +571,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 566 | Move tracer segments, Zombie Zone bullet mirrors and tracer setup to Rust. |
 | 567 | Own Zombie Zone keyboard, mouse, spectator input and slot selection in Rust. |
 | 568 | Move Zombie Zone sky, flight planning, strikes and meteor showers to Rust. |
+| 569 | Move downed selection, slot caching and drawn hand setup to Rust. |

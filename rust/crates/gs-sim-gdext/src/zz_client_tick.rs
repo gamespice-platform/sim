@@ -279,7 +279,12 @@ impl Turn {
 
 /// The slot the drawn gun is on: a survivor who is down keeps the one picked when he fell.
 fn slot_of(player: &mut Obj, wanted: i64) -> i64 {
-    let down = said(player, "is_down") && obj(player, "downed_rules").is_some();
+    let down = if says_again(player, &["is_down"]) {
+        said(player, "is_down")
+    } else {
+        int(player, "life") == 1
+    };
+    let down = down && obj(player, "downed_rules").is_some();
     let kept = int(player, "_view_down_slot");
     if !down {
         if kept != 0 {
@@ -290,6 +295,17 @@ fn slot_of(player: &mut Obj, wanted: i64) -> i64 {
     if kept != 0 {
         return kept;
     }
+    #[cfg(feature = "zombie")]
+    let picked = if !says_again(player, &["_pick_down_slot"])
+        && let Some(mut arsenal) = obj(player, "view_rig").and_then(|rig| obj(&rig, "arsenal"))
+        && let Some(mut rules) = obj(player, "downed_rules")
+    {
+        crate::zz_hands::downed_slot(&mut arsenal, &mut rules, player.get("downed_default").to())
+            .to_variant()
+    } else {
+        player.call("_pick_down_slot", &[])
+    };
+    #[cfg(not(feature = "zombie"))]
     let picked = player.call("_pick_down_slot", &[]);
     player.set("_view_down_slot", &picked);
     float(&picked) as i64
@@ -328,8 +344,16 @@ fn drive(player: &mut Obj, turn: &Turn) -> Variant {
         return Variant::nil();
     };
     let pressed = int(&command, "buttons");
-    let hands = obj(player, "_view_hands")
-        .or_else(|| crate::zz_tick::as_obj(&player.call("_load_view_hands", &[])));
+    let hands = obj(player, "_view_hands").or_else(|| {
+        if says_again(player, &["_load_view_hands"]) {
+            return crate::zz_tick::as_obj(&player.call("_load_view_hands", &[]));
+        }
+        let mut script =
+            godot::tools::try_load::<godot::classes::Script>("res://game/zz_hands.gd").ok()?;
+        let hands = script.call("create", &[]);
+        player.set("_view_hands", &hands);
+        crate::zz_tick::as_obj(&hands)
+    });
     let Some(hands) = hands else {
         return Variant::nil();
     };
