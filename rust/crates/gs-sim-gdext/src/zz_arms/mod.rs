@@ -232,6 +232,21 @@ impl GSSimZzArms {
 
     /// Idle weapon ticks taken off the full tick so far.
     #[func]
+    fn npc_damage(&self, damage: Gd<Object>, game: Gd<Object>) {
+        if damage.get("victim").to::<i64>() / 1_000_000_000_000 != 2 {
+            return;
+        }
+        let Ok(mut progress) = game.get("progress").try_to::<Gd<Object>>() else {
+            return;
+        };
+        if says_again(&progress, &["on_damage"]) {
+            progress.call("on_damage", &vslice![damage]);
+        } else {
+            Self::report_damage(progress, damage.to_variant())
+        }
+    }
+
+    #[func]
     fn report_shot(progress: Gd<Object>, shot: Variant) {
         report_shot(&progress, &shot)
     }
@@ -375,7 +390,6 @@ fn stand_in(player: &Gd<Object>, rig: &Gd<Object>, posture: &Callable, k: &Keys)
     }
 }
 
-/// The game's side of one walk, read once.
 #[cfg(feature = "rank")]
 fn feed(progress: &Gd<Object>) -> Option<Gd<crate::stat_feed::GSSimStatFeed>> {
     progress
@@ -397,6 +411,7 @@ fn report_shot(progress: &Gd<Object>, shot: &Variant) {
     }
 }
 
+/// The game's side of one walk, read once.
 struct Walk {
     game: Gd<Node>,
     tick: i64,
