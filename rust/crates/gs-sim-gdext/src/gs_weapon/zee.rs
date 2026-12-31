@@ -6,7 +6,7 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 pub(crate) mod aim;
 pub(in crate::gs_weapon) mod audio;
-pub(in crate::gs_weapon) mod fx;
+pub(crate) mod fx;
 pub(in crate::gs_weapon) mod shot;
 
 static RIG: Stock = Stock::new(
@@ -45,6 +45,9 @@ static WORLD: Stock = Stock::new(
         "_reset_slot",
         "_cycle_seconds",
         "_load_state",
+        "on_awake_lost",
+        "on_awake_shown",
+        "_show_in_hand",
     ],
 );
 static ART: Stock = Stock::new(
@@ -501,6 +504,35 @@ fn load_state(model: &mut Obj, awake: &crate::world_awake::GSSimWorldAwake, slot
     model.set("_sprint_was_on", &(row[13] > 0.0).to_variant());
     model.set("_wall_was", &(row[18] > 0.0).to_variant());
     model.set("_support_sent", &awake.support_sent(slot).to_variant());
+}
+
+pub(crate) fn awake_lost(model: &mut Obj) -> bool {
+    if !world(model, 512 | 64) {
+        return false;
+    }
+    reset(model, true);
+    true
+}
+
+pub(crate) fn awake_shown(model: &mut Obj, shown: bool) -> bool {
+    if !world(model, 1024 | 2048) {
+        return false;
+    }
+    if let Ok(mut gun) = model.get("_weapon").try_to::<Gd<Node3D>>()
+        && gun.is_visible() != shown
+    {
+        gun.set_visible(shown)
+    }
+    for mut part in model
+        .get("_attachments")
+        .to::<Array<Gd<Node3D>>>()
+        .iter_shared()
+    {
+        if part.is_visible() != shown {
+            part.set_visible(shown)
+        }
+    }
+    true
 }
 
 fn reset(model: &mut Obj, again: bool) {

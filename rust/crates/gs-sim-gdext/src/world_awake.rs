@@ -844,7 +844,7 @@ impl GSSimWorldAwake {
     /// Both halves of a frame at once. A gun that must wake calls `on_awake_lost()` on its model, one that is drawn
     /// or hidden by its throw `on_awake_shown(shown)`; nothing else is told. For guns with their own wall probe.
     #[func(gd_self)]
-    fn step(mut this: Gd<Self>, delta: f64) {
+    pub(crate) fn step(mut this: Gd<Self>, delta: f64) {
         crate::calls::hit("GSSimWorldAwake.step");
         if !delta.is_finite() || delta < 0.0 {
             return;
@@ -856,7 +856,9 @@ impl GSSimWorldAwake {
             }
             let model = this.bind_mut().slot(at[0] as i64).map(|s| s.model);
             if let Some(mut model) = model.and_then(node::<Node>) {
-                model.call("on_awake_lost", &[]);
+                if !crate::gs_weapon::zee::awake_lost(&mut model.clone().upcast()) {
+                    model.call("on_awake_lost", &[]);
+                }
             }
         }
         let done = this.bind_mut().finish(delta);
@@ -866,7 +868,10 @@ impl GSSimWorldAwake {
             }
             let model = this.bind_mut().slot(pair[0] as i64).map(|s| s.model);
             if let Some(mut model) = model.and_then(node::<Node>) {
-                model.call("on_awake_shown", &[(pair[1] & SHOW != 0).to_variant()]);
+                let shown = pair[1] & SHOW != 0;
+                if !crate::gs_weapon::zee::awake_shown(&mut model.clone().upcast(), shown) {
+                    model.call("on_awake_shown", &[shown.to_variant()]);
+                }
             }
         }
     }

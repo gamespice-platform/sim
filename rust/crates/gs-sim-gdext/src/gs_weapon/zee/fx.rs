@@ -338,7 +338,7 @@ fn probe(fx: &mut Gd<Node3D>, delta: f64) {
 }
 
 #[cfg(feature = "present")]
-fn advance(fx: &mut Gd<Node3D>, delta: f64) {
+pub(crate) fn advance(fx: &mut Gd<Node3D>, delta: f64) {
     use crate::shot_effects::GSSimShotEffects;
     probe(fx, delta);
     let own = if NATIVE.extends(fx) {

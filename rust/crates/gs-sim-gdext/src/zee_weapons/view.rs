@@ -167,7 +167,7 @@ impl GSSimZeeView {
 
     /// `ZeeViewModel.advance`: one whole frame of the view, `delta` seconds long.
     #[func(gd_self)]
-    fn frame(mut this: Gd<Self>, mut view: Gd<Node3D>, delta: f64) {
+    pub(super) fn frame(mut this: Gd<Self>, mut view: Gd<Node3D>, delta: f64) {
         crate::calls::hit("GSSimZeeView.frame");
         let k = &KEYS.with(Rc::clone);
         if Engine::singleton().is_editor_hint() || !read::<bool>(&view, &k.built) {
