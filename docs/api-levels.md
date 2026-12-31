@@ -518,3 +518,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 513 | Send match, map, projectile, kill and hit events through native network handlers. |
 | 514 | Route local vehicle keys, slot cycling, scope checks and prop requests through Rust. |
 | 515 | Run Wipeout server dispatch, match clock, stand-ins and hit events natively. |
+| 516 | Keep network send latency, ACKs, roster and budget accounting native. |

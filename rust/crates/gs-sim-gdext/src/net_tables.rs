@@ -626,3 +626,118 @@ impl GSSimNetTables {
         accumulate(&mut budget, &peer.to_variant(), &candidates, &scores)
     }
 }
+
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimNetBudget {}
+
+#[godot_api]
+impl GSSimNetBudget {
+    #[func(gd_self)]
+    fn for_peer(this: Gd<Self>, peer_id: i64) -> Variant {
+        for_peer(&mut this.upcast(), &peer_id.to_variant()).to_variant()
+    }
+
+    #[func(gd_self)]
+    fn record(this: Gd<Self>, peer_id: i64) -> Variant {
+        record(&mut this.upcast(), &peer_id.to_variant()).to_variant()
+    }
+
+    #[func(gd_self)]
+    fn release_ledger(this: Gd<Self>, peer_id: i64) {
+        let mut budget = this.upcast::<Object>();
+        let peer = peer_id.to_variant();
+        if budget
+            .get("_peers")
+            .call("has", std::slice::from_ref(&peer))
+            .booleanize()
+        {
+            record(&mut budget, &peer);
+        }
+    }
+
+    #[func(gd_self)]
+    fn forget_peer(this: Gd<Self>, peer_id: i64) {
+        this.upcast::<Object>()
+            .get("_peers")
+            .call("erase", &[peer_id.to_variant()]);
+    }
+
+    #[func(gd_self)]
+    fn accumulate(
+        this: Gd<Self>,
+        peer_id: i64,
+        candidates: Variant,
+        scores: VarDictionary,
+    ) -> Variant {
+        accumulate(
+            &mut this.upcast(),
+            &peer_id.to_variant(),
+            &candidates,
+            &scores,
+        )
+    }
+
+    #[func(gd_self)]
+    fn note_sent(this: Gd<Self>, peer_id: i64, net_id: i64, bytes: i64) {
+        let Some(mut row) = for_peer(&mut this.upcast(), &peer_id.to_variant()) else {
+            return;
+        };
+        row.get("accumulators")
+            .call("set", &[net_id.to_variant(), 0.0.to_variant()]);
+        row.get("starved_ticks")
+            .call("set", &[net_id.to_variant(), 0.to_variant()]);
+        crate::net_glue::add(&mut row, "bytes_this_second", bytes);
+    }
+
+    #[func(gd_self)]
+    fn note_starved(this: Gd<Self>, peer_id: i64) {
+        if let Some(mut row) = record(&mut this.upcast(), &peer_id.to_variant()) {
+            crate::net_glue::add(&mut row, "starved_this_tick", 1);
+            crate::net_glue::add(&mut row, "total_starved", 1);
+        }
+    }
+
+    #[func(gd_self)]
+    fn can_spend(this: Gd<Self>, peer_id: i64, bytes: i64) -> bool {
+        let mut budget = this.upcast::<Object>();
+        let most = limit(&budget, "per_client_budget");
+        if most <= 0 {
+            return true;
+        }
+        let Some(mut row) = record(&mut budget, &peer_id.to_variant()) else {
+            return false;
+        };
+        roll_window(&budget, &mut row);
+        whole(&row, "bytes_this_second") + bytes <= most
+    }
+
+    #[func(gd_self)]
+    fn remaining(this: Gd<Self>, peer_id: i64) -> i64 {
+        remaining(&mut this.upcast(), &peer_id.to_variant())
+    }
+
+    #[func(gd_self)]
+    fn can_send_packet(this: Gd<Self>, peer_id: i64) -> bool {
+        let mut budget = this.upcast::<Object>();
+        let most = limit(&budget, "per_client_packet_rate");
+        if most <= 0 {
+            return true;
+        }
+        let Some(mut row) = record(&mut budget, &peer_id.to_variant()) else {
+            return false;
+        };
+        roll_window(&budget, &mut row);
+        whole(&row, "packets_this_second") < most
+    }
+
+    #[func(gd_self)]
+    fn note_packet(this: Gd<Self>, peer_id: i64, bytes: i64) {
+        note_packet(&mut this.upcast(), &peer_id.to_variant(), bytes);
+    }
+
+    #[func(gd_self)]
+    fn begin_tick(this: Gd<Self>, peer_id: i64) {
+        begin_tick(&mut this.upcast(), &peer_id.to_variant());
+    }
+}

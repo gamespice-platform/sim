@@ -57,6 +57,15 @@ const OWN_RANKED: u32 = 1 << 9;
 #[class(base = Node, init)]
 pub struct GSSimNetManagerNode {
     base: Base<Node>,
+    #[var]
+    #[init(val=crate::gs_net::receive::GSSimNetReceive::new_gd())]
+    _receive: Gd<crate::gs_net::receive::GSSimNetReceive>,
+    #[var]
+    #[init(val=GSSimNetServerTick::new_gd())]
+    _roster: Gd<GSSimNetServerTick>,
+    #[var(get=get_send_fn,set=set_send_fn)]
+    #[init(val=Callable::invalid())]
+    send_fn: Callable,
 }
 
 #[godot_api]
@@ -73,6 +82,108 @@ impl INode for GSSimNetManagerNode {
 
 #[godot_api(secondary)]
 impl GSSimNetManagerNode {
+    #[func]
+    fn get_send_fn(&self) -> Callable {
+        let owner = self.to_gd();
+        if object(owner.upcast_ref(), "latency")
+            .is_some_and(|latency| number(&latency, "_effective") > 0.0)
+        {
+            owner.callable("_delayed_send")
+        } else {
+            self.send_fn.clone()
+        }
+    }
+
+    #[func]
+    fn set_send_fn(&mut self, value: Callable) {
+        if value != self.to_gd().callable("_delayed_send") {
+            self.send_fn = value;
+        }
+    }
+
+    #[func(gd_self)]
+    fn _delayed_send(this: Gd<Self>, peer_id: i64, payload: PackedByteArray, delivery: i64) {
+        let Some(latency) = object(this.upcast_ref(), "latency") else {
+            return;
+        };
+        let callback = this.callable("_deliver_held").bind(&[
+            peer_id.to_variant(),
+            payload.to_variant(),
+            delivery.to_variant(),
+        ]);
+        crate::net_latency::hold(&latency, &callback.to_variant());
+    }
+
+    #[func(gd_self)]
+    fn _deliver_held(this: Gd<Self>, peer_id: i64, payload: PackedByteArray, delivery: i64) {
+        let send = this.bind().send_fn.clone();
+        if send.is_valid() {
+            send.call(&[
+                peer_id.to_variant(),
+                payload.to_variant(),
+                delivery.to_variant(),
+            ]);
+        }
+    }
+
+    #[func(gd_self)]
+    fn _observer_for(this: Gd<Self>, peer_id: i64) -> Variant {
+        net_tables::observer(&this.upcast(), &peer_id.to_variant())
+    }
+
+    #[func(gd_self)]
+    fn acked_ring(this: Gd<Self>, peer_id: i64) -> PackedInt64Array {
+        this.upcast::<Object>()
+            .get("_acked_rings")
+            .call("get", &[peer_id.to_variant()])
+            .try_to()
+            .unwrap_or_default()
+    }
+
+    #[func(gd_self)]
+    fn _core_for_snapshot(this: Gd<Self>) -> Variant {
+        crate::net_glue::snapshot_core(&mut this.upcast())
+    }
+
+    #[func(gd_self)]
+    fn _note_unknown_entity(this: Gd<Self>, net_id: i64) {
+        if let Some(log) = object(&this.upcast(), "_packet_log") {
+            crate::net_glue::GSSimNetGlue::default().note_unknown_entity(
+                log,
+                GString::from("net"),
+                net_id,
+            );
+        }
+    }
+
+    #[func(gd_self)]
+    fn _failed_read(this: Gd<Self>, failed: Variant) -> Variant {
+        let manager = this.upcast::<Object>();
+        let (Some(stats), Some(result)) = (
+            object(&manager, "stats"),
+            object(&manager, "_packet_result"),
+        ) else {
+            return Variant::nil();
+        };
+        crate::net_glue::GSSimNetGlue::default().failed_read(
+            stats,
+            failed,
+            result,
+            "version".to_variant(),
+            "parse".to_variant(),
+        )
+    }
+
+    #[func(gd_self)]
+    fn _note_flush_cost(this: Gd<Self>, spent_usec: i64) {
+        crate::gs_net::receive::GSSimNetReceive {}.note_flush_cost(
+            this.upcast(),
+            spent_usec,
+            REPLAY_FREE_USEC,
+            REPLAY_HOLD_MAX_USEC,
+        );
+    }
+
     #[func(gd_self)]
     fn is_running(this: Gd<Self>) -> bool {
         flag(&this.upcast::<Object>(), "_running")

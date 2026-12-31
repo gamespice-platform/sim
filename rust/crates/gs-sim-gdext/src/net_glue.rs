@@ -412,7 +412,7 @@ impl GSSimNetGlue {
     }
 
     #[func]
-    fn note_unknown_entity(&self, mut log: Gd<Object>, channel: GString, net_id: i64) {
+    pub(crate) fn note_unknown_entity(&self, mut log: Gd<Object>, channel: GString, net_id: i64) {
         crate::calls::hit("GSSimNetGlue.note_unknown_entity");
         let mut context = VarDictionary::new();
         context.set("net_id", net_id);
