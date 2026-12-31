@@ -4,7 +4,9 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use godot::classes::{ClassDb, Node};
+#[cfg(not(feature = "survivors"))]
+use godot::classes::ClassDb;
+use godot::classes::Node;
 use godot::prelude::*;
 
 /// `ZzPlayer.Life.DOWN`.
@@ -123,6 +125,23 @@ pub fn level_at(
         let with = [feet.to_variant(), eye.to_variant()];
         return player.call("level_at", &with).try_to().unwrap_or(dry);
     }
+    #[cfg(feature = "survivors")]
+    {
+        use crate::survivors::GSSimWaterBoxes;
+        let native = player
+            .get("water_native")
+            .try_to::<Gd<GSSimWaterBoxes>>()
+            .unwrap_or_else(|_| {
+                let native = GSSimWaterBoxes::new_gd();
+                native.bind_mut().load(player.get("water").to());
+                player.set("water_native", &native.to_variant());
+                native
+            });
+        return native
+            .bind()
+            .level(feet, eye, swim.get("waist").to::<f64>());
+    }
+    #[cfg(not(feature = "survivors"))]
     let mut water = match object(player.get("water_native")) {
         Some(water) => water,
         None => {
@@ -135,6 +154,8 @@ pub fn level_at(
             water
         }
     };
+    #[cfg(not(feature = "survivors"))]
     let with = [feet.to_variant(), eye.to_variant(), swim.get("waist")];
+    #[cfg(not(feature = "survivors"))]
     water.call("level", &with).try_to().unwrap_or(dry)
 }

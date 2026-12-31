@@ -179,7 +179,7 @@ pub struct GSSimWaterBoxes {
 impl GSSimWaterBoxes {
     /// Replaces the water.
     #[func]
-    fn load(&mut self, boxes: Array<Aabb>) {
+    pub(crate) fn load(&mut self, boxes: Array<Aabb>) {
         crate::calls::hit("GSSimWaterBoxes.load");
         self.water
             .load(boxes.iter_shared().map(|b| (v3(b.position), v3(b.size))));
@@ -193,7 +193,7 @@ impl GSSimWaterBoxes {
 
     /// 3 with [param eye] under water, 2 with the point [param waist] over [param feet], 1 with the ankles, else 0.
     #[func]
-    fn level(&self, feet: Vector3, eye: Vector3, waist: f64) -> i64 {
+    pub(crate) fn level(&self, feet: Vector3, eye: Vector3, waist: f64) -> i64 {
         crate::calls::hit("GSSimWaterBoxes.level");
         self.water.level(v3(feet), v3(eye), waist) as i64
     }

@@ -242,7 +242,8 @@ impl Drive {
             return None;
         }
         let mut works = object(object(self.game.get("map"))?.get("mechanics"))?;
-        let boxes: godot::builtin::AnyArray = works.call("ladder_boxes", &[]).try_to().ok()?;
+        let boxes: godot::builtin::AnyArray =
+            crate::zz_asks::ladder_boxes(&mut works).try_to().ok()?;
         let ladder = boxes
             .iter_shared()
             .filter_map(|of| of.try_to::<Aabb>().ok())

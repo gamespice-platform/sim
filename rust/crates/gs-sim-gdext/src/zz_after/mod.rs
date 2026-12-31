@@ -60,6 +60,77 @@ impl Mechanics {
         }
     }
 
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "volumes"
+    ))]
+    fn core(&self) -> Option<Gd<crate::zz::mechanics::GSSimZzMechanics>> {
+        self.native.as_ref()?.clone().try_cast().ok()
+    }
+
+    fn carry(&mut self, ground: i64, from: Vector3, tick: i64) -> Vector3 {
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "volumes"
+        ))]
+        if let Some(native) = self.core() {
+            return crate::zz::mechanics::GSSimZzMechanics::carry(
+                native,
+                self.script.clone(),
+                ground,
+                from,
+                tick,
+            );
+        }
+        self.ask("carry", "carry", vslice![ground, from, tick])
+            .try_to()
+            .unwrap_or_default()
+    }
+
+    fn push(&mut self, at: Vector3, height: f64) -> Vector3 {
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "volumes"
+        ))]
+        if let Some(native) = self.core() {
+            return crate::zz::mechanics::GSSimZzMechanics::push_at(
+                native,
+                self.script.clone(),
+                at,
+                height,
+            );
+        }
+        self.ask("push_at", "push_at", vslice![at, height])
+            .try_to()
+            .unwrap_or_default()
+    }
+
+    fn gravity(&mut self, at: Vector3, height: f64) -> f64 {
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "volumes"
+        ))]
+        if let Some(native) = self.core() {
+            return crate::zz::mechanics::GSSimZzMechanics::gravity_at(
+                native,
+                self.script.clone(),
+                at,
+                height,
+            );
+        }
+        self.ask("gravity_at", "gravity_at", vslice![at, height])
+            .try_to()
+            .unwrap_or(1.)
+    }
+
     /// The method `named` of the script, or `method` of its twin with the script as the owner.
     fn ask(&mut self, named: &str, method: &str, with: &[Variant]) -> Variant {
         match self.native.as_mut() {
@@ -148,6 +219,10 @@ fn near(
         Vector3::new(side, up, side),
         Vector3::new(side, PAD as f32, side),
     );
+    #[cfg(feature = "volumes")]
+    if let Ok(native) = set.clone().try_cast::<crate::volumes::GSSimVolumes>() {
+        return native.bind().bits(at, high, low);
+    }
     set.call(
         "near_bits",
         &[at.to_variant(), high.to_variant(), low.to_variant()],
@@ -200,6 +275,16 @@ impl GSSimZzAfterMove {
         }
         self.read_mechanics(&player);
         if let Some(mech) = self.mechanics.as_mut() {
+            #[cfg(all(
+                feature = "zombie",
+                feature = "figure",
+                feature = "present",
+                feature = "volumes"
+            ))]
+            if let Some(native) = mech.core() {
+                crate::zz::mechanics::GSSimZzMechanics::pose(native, mech.script.clone(), tick);
+                return;
+            }
             mech.ask("pose_at", "pose", &[tick.to_variant()]);
         }
     }
@@ -269,11 +354,7 @@ impl GSSimZzAfterMove {
                     .get("position")
                     .try_to::<Vector3>()
                     .unwrap_or(at.position);
-                let with = [ground.to_variant(), from.to_variant(), tick.to_variant()];
-                let moved = mech
-                    .ask("carry", "carry", &with)
-                    .try_to::<Vector3>()
-                    .unwrap_or(Vector3::ZERO);
+                let moved = mech.carry(ground, from, tick);
                 if moved != Vector3::ZERO {
                     let to = at.position + moved;
                     state.clone().set("position", &to.to_variant());
@@ -291,6 +372,9 @@ impl GSSimZzAfterMove {
                 .map_or(true, |v| v.is_empty())
                 && !(mech.stock_ladders && mech.script.get("_ladders_built").booleanize());
             if seen != self.laddered || unread {
+                #[cfg(feature = "zombie")]
+                let boxes = crate::zz_asks::ladder_boxes(&mut mech.script);
+                #[cfg(not(feature = "zombie"))]
                 let boxes = mech.script.call("ladder_boxes", &[]);
                 ladder.set("volumes", &boxes);
             }
@@ -461,11 +545,7 @@ fn volume_forces(
         return;
     }
     let height = number(tunables, "stand_height");
-    let with = [at.position.to_variant(), height.to_variant()];
-    let push = mech
-        .ask("push_at", "push_at", &with)
-        .try_to::<Vector3>()
-        .unwrap_or(Vector3::ZERO);
+    let push = mech.push(at.position, height);
     let mut velocity = at.velocity;
     let mut mode = at.mode;
     let mut changed = false;
@@ -483,10 +563,7 @@ fn volume_forces(
             }
         }
     }
-    let scale = mech
-        .ask("gravity_at", "gravity_at", &with)
-        .try_to::<f64>()
-        .unwrap_or(1.0);
+    let scale = mech.gravity(at.position, height);
     if scale != 1.0 && mode == AIR {
         let rate = int(player, "tick_rate").max(1) as f64;
         velocity.y += (number(tunables, "gravity") * (1.0 - scale) / rate) as f32;
