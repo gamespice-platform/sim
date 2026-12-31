@@ -1180,6 +1180,7 @@ mod pack_factor;
 mod round_clock;
 #[cfg(feature = "survivors")]
 mod round_module;
+mod round_use;
 #[cfg(feature = "world_hold")]
 mod weapon_fx;
 #[cfg(feature = "world")]

@@ -92,7 +92,7 @@ impl GSSimDoorState {
     /// Door [param index]'s last use: which way, whether it swung the other way, the tick it set
     /// off (-1 at rest) and how many ticks it takes.
     #[func]
-    fn set_state(&mut self, index: i64, open: bool, flip: bool, since: i64, ticks: i64) {
+    pub(crate) fn set_state(&mut self, index: i64, open: bool, flip: bool, since: i64, ticks: i64) {
         crate::calls::hit("GSSimDoorState.set_state");
         let held = self.doors.len();
         let Some(door) = usize::try_from(index)
@@ -133,7 +133,7 @@ impl GSSimDoorState {
 
     /// `HsDoors.fraction`: 0 shut, 1 open.
     #[func]
-    fn fraction(&self, index: i64, tick: i64) -> f64 {
+    pub(crate) fn fraction(&self, index: i64, tick: i64) -> f64 {
         crate::calls::hit("GSSimDoorState.fraction");
         self.door(index, "fraction")
             .map_or(0.0, |d| d.swing.fraction(tick))
@@ -141,7 +141,7 @@ impl GSSimDoorState {
 
     /// `HsDoors.moving`.
     #[func]
-    fn moving(&self, index: i64, tick: i64) -> bool {
+    pub(crate) fn moving(&self, index: i64, tick: i64) -> bool {
         crate::calls::hit("GSSimDoorState.moving");
         self.door(index, "moving")
             .is_some_and(|d| d.swing.moving(tick))
@@ -149,7 +149,7 @@ impl GSSimDoorState {
 
     /// `HsDoors.flips_for`.
     #[func]
-    fn flips_for(&self, index: i64, user: Vector3) -> bool {
+    pub(crate) fn flips_for(&self, index: i64, user: Vector3) -> bool {
         crate::calls::hit("GSSimDoorState.flips_for");
         self.door(index, "flips_for")
             .is_some_and(|d| d.spec.flips_for(v3(user)))
@@ -168,7 +168,7 @@ impl GSSimDoorState {
     /// `HsDoors.sweeps`: whether a body at [param feet] is where the panel passes.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn sweeps(
+    pub(crate) fn sweeps(
         &self,
         index: i64,
         feet: Vector3,
@@ -188,7 +188,12 @@ impl GSSimDoorState {
     /// Every door that moved since it was last posed, put where it is at [param tick]: its node of [param bodies], its body
     /// in the physics server (a node's transform reaches it a frame late) and its panel in [param reach]. Returns how many.
     #[func]
-    fn pose(&mut self, tick: i64, bodies: AnyArray, reach: Option<Gd<GSSimDoorReach>>) -> i64 {
+    pub(crate) fn pose(
+        &mut self,
+        tick: i64,
+        bodies: AnyArray,
+        reach: Option<Gd<GSSimDoorReach>>,
+    ) -> i64 {
         crate::calls::hit("GSSimDoorState.pose");
         due(&mut self.doors, tick, &mut self.due);
         let mut reach = reach;

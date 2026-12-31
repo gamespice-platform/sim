@@ -86,35 +86,7 @@ fn uses(game: &mut Obj) {
     let pressed = native
         .bind()
         .uses(players(game), StringName::from("mm_hold"));
-    let Some(map) = obj(game, "map") else {
-        return;
-    };
-    for id in pressed.iter_shared() {
-        let Some(player) = players(game)
-            .get(&id)
-            .and_then(|value| value.try_to::<Obj>().ok())
-        else {
-            continue;
-        };
-        let toy = game.call("toy_aimed", &[player.to_variant()]).to::<i64>();
-        if toy >= 0 {
-            game.call("use_toy", &[toy.to_variant(), id]);
-            continue;
-        }
-        let Some(mut doors) = obj(&map, "doors") else {
-            continue;
-        };
-        if doors.call("count", &[]).to::<i64>() == 0 {
-            continue;
-        }
-        let mut player = player;
-        let eye = player.call("eye_position", &[]);
-        let aim = player.call("aim_direction", &[]);
-        let index = doors.call("door_for", &[eye, aim]).to::<i64>();
-        if index >= 0 {
-            game.call("use_door", &[index.to_variant(), id]);
-        }
-    }
+    crate::round_use::uses(game, pressed, false);
 }
 fn movement(game: &mut Obj, delta: f64) {
     #[cfg(feature = "deathrun")]
@@ -294,12 +266,10 @@ fn step(game: &mut Obj, delta: f64) {
     } else {
         uses(game);
     }
-    if own & 32 != 0
-        || obj(game, "map")
-            .and_then(|map| obj(&map, "doors"))
-            .is_some()
-    {
+    if own & 32 != 0 {
         game.call("_advance_doors", &[]);
+    } else {
+        crate::round_use::pose(game, false);
     }
     game.get("_pre_vy").to::<AnyDictionary>().clear();
     if own & 64 != 0 {
@@ -410,6 +380,10 @@ impl GSSimMmGame {
         step(&mut this.upcast(), delta);
     }
     #[func(gd_self)]
+    fn _advance_doors(this: Gd<Self>) {
+        crate::round_use::pose(&mut this.upcast(), false);
+    }
+    #[func(gd_self)]
     fn _advance_holds(this: Gd<Self>) {
         holds(&this.upcast());
     }
@@ -440,5 +414,22 @@ impl GSSimMmGame {
     #[func(gd_self)]
     fn _advance_pickups(this: Gd<Self>) {
         pickups(&mut this.upcast());
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimMmGame {
+    #[func(gd_self)]
+    fn toy_aimed(this: Gd<Self>, player: Option<Obj>) -> i64 {
+        crate::round_use::aimed(&this.upcast(), player, false)
+    }
+
+    #[func(gd_self)]
+    fn use_door(this: Gd<Self>, index: i64, by: StringName) -> bool {
+        crate::round_use::use_door(&mut this.upcast(), index, by, false)
+    }
+    #[func(gd_self)]
+    fn use_toy(this: Gd<Self>, index: i64, by: StringName) -> bool {
+        crate::round_use::use_toy(&this.upcast(), index, by, false)
     }
 }

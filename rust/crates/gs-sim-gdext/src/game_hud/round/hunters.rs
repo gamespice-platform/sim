@@ -441,11 +441,7 @@ fn door(f: &mut Frame, player: &Obj) -> String {
     let Some(state) = child(&controller, "state") else {
         return String::new();
     };
-    if !state.get("modifiers").call("is_empty", &[]).booleanize()
-        && controller
-            .call("has_modifier", &[held.to_variant()])
-            .booleanize()
-    {
+    if crate::round_use::has_modifier(&mut controller, &held) {
         return String::new();
     }
     let mut eye = state.get("position").to::<Vector3>();
@@ -463,28 +459,24 @@ fn door(f: &mut Frame, player: &Obj) -> String {
         } else {
             num(&f.config, "toy_reach")
         };
-        let index = toys.call("aimed", &vslice![eye, aim, reach]).to::<i64>();
+        let index = crate::round_use::toy_aim(&mut toys, eye, aim, reach);
         if index >= 0 {
-            return toys
-                .call("toy", &[index.to_variant()])
-                .try_to::<Obj>()
-                .ok()
-                .map_or_else(String::new, |mut toy| toy.call("prompt", &[]).to_string());
+            return crate::round_use::prompt(&mut toys, index);
         }
     }
     let Some(mut doors) = child(&map, "doors").filter(|_| flag(&f.config, "doors_enabled")) else {
         return String::new();
     };
-    let index = doors.call("door_for", &vslice![eye, aim]).to::<i64>();
+    let index = crate::round_use::door_index(&mut doors, eye, aim);
     if index < 0 {
         return String::new();
     }
     let data = doors
         .get("doors")
-        .call("get", &[index.to_variant()])
-        .to::<VarDictionary>();
+        .to::<Array<VarDictionary>>()
+        .at(index as usize);
     let name = data.at("spec").to::<VarDictionary>().at("name").to_string();
-    let verb = if doors.call("is_open", &[index.to_variant()]).booleanize() {
+    let verb = if crate::round_use::is_open(&mut doors, index, &data) {
         "Shut"
     } else {
         "Open"

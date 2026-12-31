@@ -275,6 +275,42 @@ fn light(game: &Obj) {
         round.bind().light_up(game.clone(), players(game));
     }
 }
+fn uses(game: &mut Obj) {
+    let Some(round) = round(game) else {
+        return;
+    };
+    let pressed = round
+        .bind()
+        .presses(players(game), StringName::from("hs_hold"));
+    crate::round_use::uses(game, pressed, true);
+}
+fn toys(game: &Obj, delta: f64) {
+    if !flag(game, "authoritative") {
+        return;
+    }
+    let Some(mut toys) = obj(game, "map").and_then(|m| obj(&m, "toys")) else {
+        return;
+    };
+    #[cfg(feature = "present")]
+    {
+        if let Ok(rows) = game
+            .get("_player_rows")
+            .try_to::<Gd<crate::player_rows::GSSimPlayerRows>>()
+        {
+            let script = try_load::<Script>("res://game/hs_player.gd").ok();
+            let rows = rows.bind().walkers(players(game), script, 0, false);
+            crate::toy_box::stand_all(&mut toys, &rows.at(4).to(), 70.);
+            crate::toy_box::push_all(
+                &mut toys,
+                &rows.at(0).to(),
+                &rows.at(1).to(),
+                &rows.at(2).to(),
+                &rows.at(3).to(),
+            );
+        }
+        crate::toy_box::advance(&mut toys, delta);
+    }
+}
 fn step(game: &mut Obj, delta: f64) {
     let own = GAME.own(game);
     if !game.get("_to_respawn").to::<AnyArray>().is_empty() {
@@ -299,13 +335,15 @@ fn step(game: &mut Obj, delta: f64) {
     } else {
         bots(game);
     }
-    game.call("_advance_use", &[]);
-    if own & 32 != 0
-        || obj(game, "map")
-            .and_then(|map| obj(&map, "doors"))
-            .is_some()
-    {
+    if own & 16 != 0 {
+        game.call("_advance_use", &[]);
+    } else {
+        uses(game);
+    }
+    if own & 32 != 0 {
         game.call("_advance_doors", &[]);
+    } else {
+        crate::round_use::pose(game, true);
     }
     if own & 64 != 0 {
         game.call("_move_players", &[delta.to_variant()]);
@@ -317,11 +355,10 @@ fn step(game: &mut Obj, delta: f64) {
     } else {
         stomps(game);
     }
-    if own & 256 != 0
-        || flag(game, "authoritative")
-            && obj(game, "map").and_then(|map| obj(&map, "toys")).is_some()
-    {
-        game.call("_advance_toys", &[delta.to_variant()]);
+    if own & 256 != 0 {
+        game.call("_advance_toys", vslice![delta]);
+    } else {
+        toys(game, delta);
     }
     game.call("_watch_world", &[]);
     if own & 1024 != 0 {
@@ -422,6 +459,18 @@ impl GSSimHsGame {
         step(&mut this.upcast(), delta);
     }
     #[func(gd_self)]
+    fn _advance_use(this: Gd<Self>) {
+        uses(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _advance_toys(this: Gd<Self>, delta: f64) {
+        toys(&this.upcast(), delta);
+    }
+    #[func(gd_self)]
+    fn _advance_doors(this: Gd<Self>) {
+        crate::round_use::pose(&mut this.upcast(), true);
+    }
+    #[func(gd_self)]
     fn _advance_holds(this: Gd<Self>) {
         holds(&this.upcast());
     }
@@ -448,5 +497,22 @@ impl GSSimHsGame {
     #[func(gd_self)]
     fn _advance_flashlights(this: Gd<Self>) {
         light(&this.upcast());
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimHsGame {
+    #[func(gd_self)]
+    fn toy_aimed(this: Gd<Self>, player: Option<Obj>) -> i64 {
+        crate::round_use::aimed(&this.upcast(), player, true)
+    }
+
+    #[func(gd_self)]
+    fn use_door(this: Gd<Self>, index: i64, by: StringName) -> bool {
+        crate::round_use::use_door(&mut this.upcast(), index, by, true)
+    }
+    #[func(gd_self)]
+    fn use_toy(this: Gd<Self>, index: i64, by: StringName) -> bool {
+        crate::round_use::use_toy(&this.upcast(), index, by, true)
     }
 }
