@@ -9,7 +9,7 @@ use gs_sim_panes::{Mover, Pane, sweep};
 
 /// At or under this squared speed a mover cannot be into any pane above the impact speed (6 m/s). 2% under it keeps
 /// the f32 rounding of a normal's length on the safe side. `GSPropPaneImpacts.FAST_SQ`.
-const FAST_SQ: f64 = 6.0 * 6.0 * 0.98;
+pub(crate) const FAST_SQ: f64 = 6.0 * 6.0 * 0.98;
 const BODY: u8 = 0;
 const WALKER: u8 = 1;
 

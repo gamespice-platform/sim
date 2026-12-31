@@ -361,7 +361,6 @@ fn hurt_native(damage: &mut Obj, id: i64, amount: f64, by: &StringName) -> f64 {
 }
 
 /// [`hurt_native`], a script's own `hurt` first: the health left, or below 0 when it was refused.
-#[allow(dead_code)] // for the games' ports: see cross-repo.md
 pub(crate) fn hurt_left(damage: &mut Obj, id: i64, amount: f64, by: &StringName) -> f64 {
     if DAMAGE.extends(damage) && DAMAGE.own(damage) & 8 == 0 {
         return hurt_native(damage, id, amount, by);

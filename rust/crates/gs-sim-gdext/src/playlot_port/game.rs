@@ -399,10 +399,27 @@ fn panes(game: &mut Obj, host: &Obj, ticks: &GSSimPlaylotTick, players: &AnyDict
     }
     static HITS: Stock = Stock::new(
         "gs_prop_pane_impacts.gd",
-        &["note_body", "note_walker", "place_walker"],
+        &[
+            "note_body",
+            "note_walker",
+            "place_walker",
+            "any_fast",
+            "sweep",
+            "begin",
+            "forget",
+        ],
     );
+    if HITS.extends(&hits)
+        && HITS.own(&hits) == 0
+        && let Ok(sweep) = hits
+            .get("_native")
+            .try_to::<Gd<crate::panes::GSSimPaneSweep>>()
+    {
+        stock_panes(game, host, sweep, &panes, players);
+        return;
+    }
     if hits.call("any_fast", &[]).booleanize() {
-        ticks.place_walkers(hits.clone(), players.clone(), HITS.own(&hits) != 0);
+        ticks.place_walkers(hits.clone(), players.clone(), HITS.own(&hits) & 7 != 0);
     }
     let due = crate::net_glue::int(&hits.call("sweep", &[panes]));
     let nodes = hits.get("hit_nodes");
@@ -419,24 +436,69 @@ fn panes(game: &mut Obj, host: &Obj, ticks: &GSSimPlaylotTick, players: &AnyDict
         return;
     };
     let live = crate::gs_props::live(&mut props);
-    if HITS.own(&hits) != 0 {
-        note_all(&mut hits, &live, players);
-        return;
+    // A mod's own pane impacts are shown every mover, fast or not.
+    note_all(&mut hits, &live, players);
+}
+
+/// [`panes`] with the stock impacts: last tick's fast movers against the panes, then this tick's noted.
+fn stock_panes(
+    game: &mut Obj,
+    host: &Obj,
+    mut sweep: Gd<crate::panes::GSSimPaneSweep>,
+    panes: &Variant,
+    players: &AnyDictionary,
+) {
+    if sweep.bind().any_fast() {
+        let noted = sweep.bind().walker_ids();
+        for id in noted.iter_shared() {
+            if let Some(state) = players
+                .get(&id)
+                .and_then(|player| object(&player))
+                .and_then(|player| super::state_of(&player))
+            {
+                sweep
+                    .bind_mut()
+                    .place_walker(id, super::vector(&state, "position"));
+            }
+        }
     }
-    let (Ok(native), Ok(live)) = (
+    let due = panes
+        .try_to::<AnyDictionary>()
+        .map_or(0, |panes| sweep.bind_mut().sweep(panes));
+    if due > 0 {
+        // Out of the sweep first: a pane that breaks may run anything.
+        let (nodes, damage) = (sweep.bind().hit_nodes(), sweep.bind().hit_damage());
+        for (node, amount) in nodes.iter_shared().zip(damage.as_slice()) {
+            if node.is_instance_valid() {
+                super::panes::hurt_pane(game, &node.upcast(), *amount, &StringName::default());
+            }
+        }
+    }
+    sweep.bind_mut().begin();
+    let Some(mut props) = child(game, "props") else {
+        return;
+    };
+    let live = crate::gs_props::live(&mut props);
+    let (Ok(mut native), Ok(live)) = (
         host.get("_native")
             .try_to::<Gd<crate::playlot::GSSimPlaylot>>(),
         live.try_to::<AnyArray>(),
     ) else {
         return;
     };
-    let limit = real(&hits, "FAST_SQ");
-    let bodies = native.bind_mut().fast_bodies(live.clone(), limit);
-    let walkers = native.bind_mut().fast_walkers(players.clone(), limit);
+    // `note_body` and `note_walker` drop the slow ones themselves; these lists only spare them the reads.
+    let bodies = native
+        .bind_mut()
+        .fast_bodies(live.clone(), crate::panes::FAST_SQ);
+    let walkers = native
+        .bind_mut()
+        .fast_walkers(players.clone(), crate::panes::FAST_SQ);
     for index in bodies.as_slice() {
-        if let Some(body) = object(&live.at(*index as usize)).and_then(|prop| child(&prop, "node"))
+        if let Some(body) = object(&live.at(*index as usize))
+            .and_then(|prop| child(&prop, "node"))
+            .and_then(|node| node.try_cast::<godot::classes::RigidBody3D>().ok())
         {
-            hits.call("note_body", &[body.to_variant()]);
+            sweep.bind_mut().note_body(body);
         }
     }
     let ids = players.keys_array();
@@ -446,8 +508,11 @@ fn panes(game: &mut Obj, host: &Obj, ticks: &GSSimPlaylotTick, players: &AnyDict
             .get(&id)
             .and_then(|player| object(&player))
             .and_then(|player| super::state_of(&player))
+            && let Ok(id) = id.try_to_relaxed::<StringName>()
         {
-            hits.call("note_walker", &[id, state.get("velocity")]);
+            sweep
+                .bind_mut()
+                .note_walker(id, super::vector(&state, "velocity"));
         }
     }
 }

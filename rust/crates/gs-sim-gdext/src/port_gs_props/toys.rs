@@ -336,7 +336,6 @@ fn stock_blast(toys: &mut Obj, at: Vector3, radius: f64, speed: f64) -> i64 {
 }
 
 /// `blast`, a box's own first: how many toys a detonation moved.
-#[allow(dead_code)] // for the games' ports: see cross-repo.md
 pub(crate) fn blast(toys: &mut Obj, at: Vector3, radius: f64, speed: f64) -> i64 {
     if own(toys, BLAST) {
         return toys

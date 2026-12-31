@@ -102,13 +102,10 @@ pub(super) fn hurt_prop(game: &Obj, node: &Gd<Node>, amount: f64, by: &StringNam
     };
     let before = number(&before).unwrap_or_default();
     let at = standing(&prop).map_or(Vector3::ZERO, |node| place(&node));
-    let Some(taken) = object(&health.call("hurt", vslice![id, amount, by])) else {
-        return false;
-    };
-    if !flag(&taken, "ok") {
+    let left = crate::gs_props::hurt_left(&mut health, id, amount, by);
+    if left < 0.0 {
         return false;
     }
-    let left = number(&taken.get("value")).unwrap_or_default();
     confirm_hit(
         game,
         by,
@@ -236,9 +233,7 @@ pub(super) fn blast_toys(game: &Obj, at: Vector3, radius: f64) -> i64 {
     let Some(mut toys) = child(game, "toys") else {
         return 0;
     };
-    toys.call("blast", vslice![at, radius, TOY_BLAST_SPEED])
-        .try_to()
-        .unwrap_or_default()
+    crate::port_gs_props::toys::blast(&mut toys, at, radius, TOY_BLAST_SPEED)
 }
 
 /// A barrel went up: players beside it are hurt through the arena (so only with it on), a pack's monsters and armed NPCs
