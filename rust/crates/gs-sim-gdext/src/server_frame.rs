@@ -1,6 +1,10 @@
 //! `GSSimServerFrame`: what GameSpice Server's nodes do every frame, one call each. The state stays the scripts' fields,
 //! and a script method runs only when a client, a line of input or a timer is due.
 
+mod boards;
+mod nodes;
+mod sessions;
+use crate::stock::Stock;
 use godot::builtin::AnyArray;
 use godot::classes::{TcpServer, Time};
 use godot::prelude::*;
@@ -113,11 +117,21 @@ impl GSSimServerFrame {
         put(&mut server, "_frame_dev_ms", spread);
         put(&mut server, "_frame_ms", ease(mean, ms));
         if due(&mut server, "_sweep_accum", delta, SWEEP_SEC) {
-            server.call("_sweep_timeouts", &[]);
+            static TICK: Stock = Stock::new("gs_server_tick.gd", &["_sweep_timeouts"]);
+            if TICK.extends(&server) && TICK.own(&server) == 0 {
+                sessions::sweep(&mut server);
+            } else {
+                server.call("_sweep_timeouts", &[]);
+            }
         }
         let every = num(&server, "scoreboard_interval_sec");
         if due(&mut server, "_scoreboard_accum", delta, every) {
-            server.call("_send_scoreboards", &[]);
+            static WIRE: Stock = Stock::new("gs_server_wire.gd", &["_send_scoreboards"]);
+            if WIRE.extends(&server) && WIRE.own(&server) == 0 {
+                boards::broadcast(&mut server);
+            } else {
+                server.call("_send_scoreboards", &[]);
+            }
         }
     }
 

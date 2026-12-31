@@ -471,3 +471,20 @@ impl GSSimVoteTick {
         }
     }
 }
+
+#[derive(GodotClass)]
+#[class(base=Node,init,tool)]
+pub struct GSSimVoteDirectorNode {
+    base: Base<Node>,
+}
+
+#[godot_api]
+impl INode for GSSimVoteDirectorNode {
+    fn physics_process(&mut self, delta: f64) {
+        let node = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        if let Ok(clock) = node.get("_native_tick").try_to::<Gd<GSSimVoteTick>>() {
+            GSSimVoteTick::advance(clock, node, delta);
+        }
+    }
+}
