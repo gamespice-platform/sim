@@ -34,6 +34,20 @@ impl Crowd {
         let count = self.speeds.len() as i64;
         let speeds = PackedFloat64Array::from(self.speeds.as_slice());
         let deltas = PackedFloat64Array::from(self.deltas.as_slice());
+        #[cfg(feature = "figure")]
+        if let Ok(driver) = batch
+            .get("_queue_driver")
+            .try_to::<Gd<crate::figure_batch::GSSimFigureBatch>>()
+        {
+            crate::figure_batch::GSSimFigureBatch::animate(
+                driver,
+                self.figures.upcast_any_array(),
+                speeds,
+                deltas,
+                count,
+            );
+            return;
+        }
         let with = [
             self.figures.to_variant(),
             speeds.to_variant(),

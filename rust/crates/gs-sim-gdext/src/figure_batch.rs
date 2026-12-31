@@ -412,3 +412,29 @@ impl GSSimFigureBatch {
         held
     }
 }
+
+/// The game's pose queue shares the driver with individually posed figures.
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimFigureQueue {}
+
+#[godot_api]
+impl GSSimFigureQueue {
+    #[func(gd_self)]
+    pub(crate) fn flush(this: Gd<Self>) -> i64 {
+        let mut batch = this.upcast::<Object>();
+        let count = batch.get("_count").to::<i64>();
+        if count == 0 {
+            return 0;
+        }
+        batch.set("_count", &0i64.to_variant());
+        let figures = batch.get("_figures").to::<godot::builtin::AnyArray>();
+        let speeds = batch.get("_speeds").to();
+        let deltas = batch.get("_deltas").to();
+        if let Ok(driver) = batch.get("_queue_driver").try_to::<Gd<GSSimFigureBatch>>() {
+            GSSimFigureBatch::animate(driver, figures.clone(), speeds, deltas, count);
+        }
+        figures.to_variant().call("fill", &[Variant::nil()]);
+        count
+    }
+}

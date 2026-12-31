@@ -389,7 +389,7 @@ impl GSSimHealthTag {
     /// One row of every array for each tag; one that is freed or out of the tree is passed over.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn present(
+    pub(crate) fn present(
         &self,
         tags: AnyArray,
         places: PackedVector3Array,
@@ -520,4 +520,35 @@ pub(crate) fn configure(tag: &mut Gd<Node3D>, width: f64, height: f64, modern: b
         "_label_gap",
         &(size.y * 0.5 + if modern { 0.16 } else { 0.175 }).to_variant(),
     );
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimHealthTagBatch {}
+
+#[godot_api]
+impl GSSimHealthTagBatch {
+    #[func(gd_self)]
+    pub(crate) fn flush(this: Gd<Self>, camera: Option<Gd<Camera3D>>, delta: f64) {
+        let mut batch = this.upcast::<Object>();
+        let mut tags = batch.get("_tags").to::<AnyArray>();
+        if let Some(camera) = camera.filter(|_| !tags.is_empty())
+            && let Ok(draw) = batch.get("_drawn").try_to::<Gd<GSSimHealthTag>>()
+        {
+            draw.bind().present(
+                tags.clone(),
+                batch.get("_places").to(),
+                batch.get("_fractions").to(),
+                batch.get("_names").to(),
+                batch.get("_friends").to(),
+                camera,
+                delta,
+            );
+        }
+        tags.clear();
+        batch.set("_places", &PackedVector3Array::new().to_variant());
+        batch.set("_fractions", &PackedFloat64Array::new().to_variant());
+        batch.set("_names", &PackedStringArray::new().to_variant());
+        batch.set("_friends", &PackedByteArray::new().to_variant());
+    }
 }

@@ -430,9 +430,24 @@ impl GSSimZzFrame {
             );
         }
         if let Some(mut tags) = tags {
-            tags.call("flush", &[camera.to_variant(), delta.to_variant()]);
+            if let Ok(queue) = tags
+                .clone()
+                .try_cast::<crate::health_tag::GSSimHealthTagBatch>()
+            {
+                crate::health_tag::GSSimHealthTagBatch::flush(queue, camera, delta);
+            } else {
+                tags.call("flush", &[camera.to_variant(), delta.to_variant()]);
+            }
         }
         if let Some(mut batch) = batch {
+            #[cfg(feature = "figure")]
+            if let Ok(queue) = batch
+                .clone()
+                .try_cast::<crate::figure_batch::GSSimFigureQueue>()
+            {
+                crate::figure_batch::GSSimFigureQueue::flush(queue);
+                return;
+            }
             batch.call("flush", &[]);
         }
     }
