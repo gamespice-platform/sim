@@ -22,6 +22,19 @@ pub(crate) fn render_state(mut controller: Gd<Object>) -> Variant {
     draw.bind().state(controller, -1.0, reuse).to_variant()
 }
 
+pub(crate) fn render_position(mut controller: Gd<Object>) -> Vector3 {
+    if !CONTROLLER.extends(&controller) || CONTROLLER.own(&controller) & 2 != 0 {
+        return controller
+            .call("render_position", &[])
+            .try_to()
+            .unwrap_or_default();
+    }
+    let Ok(draw) = controller.get("_native_draw").try_to::<Gd<GSSimFpsDraw>>() else {
+        return Vector3::ZERO;
+    };
+    draw.bind().position(controller, -1.0)
+}
+
 /// `GSFpsController.Drive.LOCAL` and `REMOTE`.
 const DRIVE_LOCAL: i64 = 0;
 const DRIVE_REMOTE: i64 = 2;

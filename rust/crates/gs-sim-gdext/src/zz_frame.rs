@@ -465,18 +465,14 @@ impl GSSimZzFrame {
         let (Some(game), Some(player)) = (obj(c, "game"), obj(c, "player")) else {
             return Variant::nil();
         };
-        let Some(mut spectate) = obj(&game, "spectate") else {
+        let Some(spectate) = obj(&game, "spectate") else {
             return Variant::nil();
         };
-        let id = player.get("player_id");
-        let mode = spectate
-            .call("mode_of", std::slice::from_ref(&id))
-            .try_to::<i64>()
-            .unwrap_or(-1);
+        let (mode, watching) =
+            crate::spectate_camera::host::watching(&spectate, &player.get("player_id").stringify());
         if mode != self.s.first_person_mode && mode != self.s.freeze_cam_mode {
             return Variant::nil();
         }
-        let watching = spectate.call("watching", &[id]).stringify();
         game.get("players")
             .try_to::<AnyDictionary>()
             .ok()
@@ -695,7 +691,7 @@ impl GSSimZzFrame {
         let Some(game) = obj(c, "game") else {
             return true;
         };
-        let Some(mut spectate) = obj(&game, "spectate") else {
+        let Some(spectate) = obj(&game, "spectate") else {
             return true;
         };
         if let Some(mut manager) = obj(&spectate, "manager")
@@ -706,16 +702,11 @@ impl GSSimZzFrame {
             let mask = crate::zz_asks::world_mask(&game);
             manager.set("camera_mask", &mask.to_variant());
         }
-        let id = player.get("player_id");
-        let at: Transform3D = spectate
-            .call("camera_for", std::slice::from_ref(&id))
-            .try_to()
-            .unwrap_or_default();
+        let id = player.get("player_id").stringify();
+        let at = crate::spectate_camera::host::camera(&spectate, id.clone());
+        let (_, target) = crate::spectate_camera::host::watching(&spectate, &id);
         if at != Transform3D::IDENTITY {
             camera.set_global_transform(at);
-            let target = spectate
-                .call("watching", std::slice::from_ref(&id))
-                .stringify();
             let mut focus = at.origin - at.basis.col_c() * 3.0;
             if !target.is_empty() {
                 let who = game
@@ -732,8 +723,14 @@ impl GSSimZzFrame {
             self.end_camera(c, camera.clone(), delta, focus);
         }
         if let Some(mut hud) = obj(c, "hud") {
-            let line = spectate.call("line_for", &[id]);
-            hud.call("set_watching", &[line]);
+            static HOST: crate::stock::Stock =
+                crate::stock::Stock::new("zz_spectate.gd", &["line_for"]);
+            let line = if HOST.own(&spectate) != 0 {
+                spectate.clone().call("line_for", &vslice![id]).stringify()
+            } else {
+                crate::spectate_camera::host::line(&spectate, &id)
+            };
+            hud.call("set_watching", &[line.to_variant()]);
         }
         true
     }

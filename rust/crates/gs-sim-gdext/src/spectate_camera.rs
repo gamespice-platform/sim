@@ -2,6 +2,7 @@
 //! call to it. The game's `pose_fn` and `body_fn` are asked from here, with nothing of this object borrowed; which way a
 //! death camera stands is `gs_sim_present::stand_back`, the pull out of the level `gs_sim_present::camera_arm`.
 
+pub(crate) mod host;
 use godot::builtin::VarDictionary;
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, Time, World3D};
 use godot::prelude::*;
@@ -294,6 +295,23 @@ impl Poses {
         }
         if !self.hook.is_valid() {
             return None;
+        }
+        #[cfg(all(
+            feature = "zombie",
+            feature = "survivors",
+            feature = "motor",
+            feature = "players",
+            feature = "killview",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        ))]
+        if let Some(host) = self.hook.object() {
+            static ZZ: crate::stock::Stock =
+                crate::stock::Stock::new("zz_spectate.gd", &["_pose_of"]);
+            if ZZ.extends(&host) && ZZ.own(&host) == 0 {
+                return Some(host::zz_pose(&host, key));
+            }
         }
         self.hook.call(&[key.to_variant()]).try_to().ok()
     }
