@@ -501,3 +501,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 496 | Handle registry dispatch, latency endpoints and network stats natively. |
 | 497 | Handle snapshot acknowledgements and network input buffers natively. |
 | 498 | Run player roster fill, head passes, walk lanes, motor returns and turn handoffs directly in Rust. |
+| 499 | Move network rewind, history sampling and restoration to native code. |

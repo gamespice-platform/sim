@@ -172,7 +172,7 @@ impl GSSimNetHistory {
 
     /// `sample_at` as a `kind.new(tick, position, rotation, extra)`; null when there is none.
     #[func]
-    fn sample(&self, mut kind: Gd<Object>, id: i64, tick: f64) -> Variant {
+    pub(crate) fn sample(&self, mut kind: Gd<Object>, id: i64, tick: f64) -> Variant {
         crate::calls::hit("GSSimNetHistory.sample");
         let row = self.sample_at(id, tick);
         if row.is_empty() {
@@ -183,7 +183,7 @@ impl GSSimNetHistory {
 
     /// Where entity [param id] was at fractional [param tick]; null when it was never recorded.
     #[func]
-    fn position_at(&self, id: i64, tick: f64) -> Variant {
+    pub(crate) fn position_at(&self, id: i64, tick: f64) -> Variant {
         crate::calls::hit("GSSimNetHistory.position_at");
         match self.history.sample_at(id, tick) {
             Some(s) => Vector3::new(s.position.x, s.position.y, s.position.z).to_variant(),
@@ -205,7 +205,7 @@ impl GSSimNetHistory {
 
     /// Puts every entity [method rewind] moved back, except one taken out of the tree since. Returns how many were held.
     #[func(gd_self)]
-    fn restore(mut this: Gd<Self>) -> i64 {
+    pub(crate) fn restore(mut this: Gd<Self>) -> i64 {
         crate::calls::hit("GSSimNetHistory.restore");
         let held = std::mem::take(&mut this.bind_mut().held);
         let count = held.len() as i64;
@@ -234,7 +234,7 @@ impl GSSimNetHistory {
 
     /// Drops every sample.
     #[func]
-    fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         crate::calls::hit("GSSimNetHistory.clear");
         self.history.clear();
     }

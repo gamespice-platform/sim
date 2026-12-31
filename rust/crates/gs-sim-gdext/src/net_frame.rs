@@ -623,22 +623,7 @@ fn record_and_send(
             history.call("record", &[identities.clone(), tick.to_variant()]);
         } else {
             #[cfg(feature = "net_history")]
-            if let Some(config) = object(&history, "config")
-                && flag(&config, "enable_lag_compensation")
-                && let Ok(native) = history
-                    .get("_native")
-                    .try_to::<Gd<crate::net_history::GSSimNetHistory>>()
-            {
-                let seconds = number(&config, "history_sec");
-                let capacity = ((seconds * number(&config, "tick_rate")).ceil() as i64 + 2).max(2);
-                crate::net_history::GSSimNetHistory::record_identities(
-                    native,
-                    history,
-                    identities.to(),
-                    tick,
-                    capacity,
-                );
-            }
+            crate::gs_net::history_roster::record(history, identities.to(), tick);
         }
     }
     let spent = usec() - since;

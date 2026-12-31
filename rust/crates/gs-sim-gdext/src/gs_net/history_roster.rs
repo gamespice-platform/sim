@@ -122,3 +122,199 @@ impl GSSimNetHistory {
         rewind_rows(this, rows.into_iter(), tick)
     }
 }
+
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimNetHistoryHost {}
+
+type Obj = Gd<Object>;
+
+fn native(history: &Obj) -> Option<Gd<GSSimNetHistory>> {
+    history.get("_native").try_to().ok()
+}
+
+pub(crate) fn record(history: Obj, identities: AnyArray, tick: i64) {
+    let Some(config) = crate::game_frame::obj(&history, "config") else {
+        return;
+    };
+    if !config.get("enable_lag_compensation").booleanize() {
+        return;
+    }
+    let Some(native) = native(&history) else {
+        return;
+    };
+    let seconds = crate::game_frame::num(&config, "history_sec");
+    let rate = crate::game_frame::num(&config, "tick_rate");
+    let capacity = ((seconds * rate).ceil() as i64 + 2).max(2);
+    GSSimNetHistory::record_identities(native, history, identities, tick, capacity);
+}
+
+fn rewind(
+    mut history: Obj,
+    identities: AnyArray,
+    target_tick: i64,
+    current_tick: i64,
+    exclude: i64,
+) -> Variant {
+    use crate::game_frame::{num, obj};
+    use crate::net_glue::{add, fail, fail_with, success};
+    let Some(mut result) = obj(&history, "_history_result") else {
+        return Variant::nil();
+    };
+    let Some((config, native)) = obj(&history, "config")
+        .zip(native(&history))
+        .filter(|(config, _)| config.get("enable_lag_compensation").booleanize())
+    else {
+        return fail(
+            &mut result,
+            &"unsupported".to_variant(),
+            "Lag compensation is disabled.",
+        );
+    };
+    if native.bind().is_holding() {
+        return fail_with(
+            &mut result,
+            &"state".to_variant(),
+            "The world is already rewound.",
+            "restore() before rewinding again",
+        );
+    }
+    let behind = current_tick - target_tick;
+    if behind < 0 {
+        return fail_with(
+            &mut result,
+            &"invalid".to_variant(),
+            "Cannot rewind to a future tick.",
+            &format!("target {target_tick}, current {current_tick}"),
+        );
+    }
+    let max = (num(&config, "max_rewind_sec") * num(&config, "tick_rate")) as i64;
+    let clamped = target_tick.max(current_tick - max);
+    if behind > max {
+        add(&mut history, "_refused", 1);
+        if let Some(mut log) = obj(&history, "_history_log") {
+            let mut detail = VarDictionary::new();
+            detail.set("asked", behind);
+            detail.set("max", max);
+            log.call(
+                "debug",
+                &vslice!["net.lagcomp", "rewind clamped to the maximum", detail],
+            );
+        }
+    }
+    let moved = GSSimNetHistory::rewind_identities(native, identities, clamped as f64, exclude);
+    add(&mut history, "_rewinds", 1);
+    let mut values = VarDictionary::new();
+    values.set("rewound", moved);
+    values.set("tick", clamped);
+    values.set("ticks_back", current_tick - clamped);
+    success(&mut result, &values.to_variant())
+}
+
+#[godot_api]
+impl GSSimNetHistoryHost {
+    #[func(gd_self)]
+    fn record(this: Gd<Self>, identities: AnyArray, tick: i64) {
+        record(this.upcast(), identities, tick);
+    }
+
+    #[func(gd_self)]
+    fn sample_at(this: Gd<Self>, net_id: i64, tick: f64) -> Variant {
+        let history = this.upcast::<Object>();
+        let Some((native, kind)) =
+            native(&history).zip(crate::game_frame::obj(&history, "_history_sample"))
+        else {
+            return Variant::nil();
+        };
+        let value = native.bind().sample(kind, net_id, tick);
+        value
+    }
+
+    #[func(gd_self)]
+    fn rewind(
+        this: Gd<Self>,
+        identities: AnyArray,
+        target_tick: i64,
+        current_tick: i64,
+        #[opt(default = 0)] exclude_net_id: i64,
+    ) -> Variant {
+        rewind(
+            this.upcast(),
+            identities,
+            target_tick,
+            current_tick,
+            exclude_net_id,
+        )
+    }
+
+    #[func(gd_self)]
+    fn restore(this: Gd<Self>) -> i64 {
+        native(&this.upcast()).map_or(0, GSSimNetHistory::restore)
+    }
+
+    #[func(gd_self)]
+    fn with_rewind(
+        this: Gd<Self>,
+        identities: AnyArray,
+        target_tick: i64,
+        current_tick: i64,
+        exclude_net_id: i64,
+        body: Callable,
+    ) -> Variant {
+        let history = this.upcast::<Object>();
+        let answer = rewind(
+            history.clone(),
+            identities,
+            target_tick,
+            current_tick,
+            exclude_net_id,
+        );
+        let moved = answer
+            .try_to::<Obj>()
+            .is_ok_and(|result| result.get("ok").booleanize());
+        let value = body.call(&[]);
+        if moved && let Some(native) = native(&history) {
+            GSSimNetHistory::restore(native);
+        }
+        value
+    }
+
+    #[func(gd_self)]
+    fn position_at(this: Gd<Self>, net_id: i64, tick: f64) -> Variant {
+        native(&this.upcast()).map_or(Variant::nil(), |native| {
+            native.bind().position_at(net_id, tick)
+        })
+    }
+
+    #[func(gd_self)]
+    fn client_view_tick(
+        this: Gd<Self>,
+        current_tick: i64,
+        rtt_ms: f64,
+        interpolation_delay_ticks: f64,
+    ) -> i64 {
+        let rate = crate::game_frame::obj(&this.upcast(), "config")
+            .map_or(0.0, |config| crate::game_frame::num(&config, "tick_rate"));
+        current_tick - (rtt_ms * 0.5 / 1000.0 * rate + interpolation_delay_ticks).round() as i64
+    }
+
+    #[func(gd_self)]
+    fn forget(this: Gd<Self>, net_id: i64) {
+        if let Some(mut native) = native(&this.upcast()) {
+            native.bind_mut().forget(net_id);
+        }
+    }
+
+    #[func(gd_self)]
+    fn clear(this: Gd<Self>) {
+        if let Some(mut native) = native(&this.upcast()) {
+            GSSimNetHistory::restore(native.clone());
+            native.bind_mut().clear();
+        }
+    }
+
+    #[func(gd_self)]
+    fn is_rewound(this: Gd<Self>) -> bool {
+        native(&this.upcast()).is_some_and(|native| native.bind().is_holding())
+    }
+}

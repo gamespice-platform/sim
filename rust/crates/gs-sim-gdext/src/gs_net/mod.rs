@@ -13,7 +13,7 @@ pub(crate) mod game_link;
 #[cfg(any(feature = "snapshot", feature = "predict"))]
 pub(crate) mod game_player_work;
 #[cfg(feature = "net_history")]
-mod history_roster;
+pub(crate) mod history_roster;
 #[cfg(feature = "net_bits")]
 pub(crate) mod input_path;
 #[cfg(any(feature = "buses", feature = "deathrun", feature = "witches"))]
