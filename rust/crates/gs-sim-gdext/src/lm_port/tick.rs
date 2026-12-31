@@ -124,7 +124,7 @@ fn callable(of: &Obj, name: &StringName) -> Callable {
         .unwrap_or_else(|_| Callable::invalid())
 }
 
-fn space(game: &Obj) -> Option<Gd<PhysicsDirectSpaceState3D>> {
+pub(super) fn space(game: &Obj) -> Option<Gd<PhysicsDirectSpaceState3D>> {
     let node = game.clone().try_cast::<Node3D>().ok()?;
     if !node.is_inside_tree() {
         return None;
@@ -166,6 +166,7 @@ pub struct GSSimLookAtMeTick {
     #[init(val = GSSimWitchDraw::new_gd())]
     draw: Gd<GSSimWitchDraw>,
     k: Keys,
+    ear: super::voice::EarKeys,
     _base: Base<RefCounted>,
 }
 
@@ -226,6 +227,13 @@ impl GSSimLookAtMeTick {
     pub(super) fn doors(&self, mut game: Gd<Object>, player: Gd<Object>) {
         crate::calls::hit("GSSimLookAtMeTick.doors");
         self.open(&mut game, varray![&player].upcast_any_array());
+    }
+
+    /// The stock `hear_voice`: the witches near `key` hear them for a moment.
+    #[func]
+    fn voice_heard(&self, game: Gd<Object>, key: Variant) {
+        crate::calls::hit("GSSimLookAtMeTick.voice_heard");
+        super::voice::speaks(&game, &key, &self.ear);
     }
 
     /// Every witch on [param player]'s level looks for them, and their meter moves; without [param fills] the witches

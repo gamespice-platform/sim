@@ -17,4 +17,5 @@ mod look;
 pub(crate) mod net;
 mod play;
 mod tick;
+mod voice;
 pub(crate) mod world;
