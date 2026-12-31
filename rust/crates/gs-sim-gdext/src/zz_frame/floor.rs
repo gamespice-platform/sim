@@ -141,10 +141,7 @@ fn weapon(view: &mut Obj, node: &mut Gd<Node3D>, item: &StringName) {
     }
 }
 
-fn crate_model(view: &Obj, node: &mut Gd<Node3D>, colour: Color) {
-    let mut pivot = Node3D::new_alloc();
-    pivot.set_name("Crate");
-    pivot.set_position(Vector3::UP * 0.225);
+pub(super) fn chest_model(view: &Obj, colour: Color) -> Gd<Node3D> {
     let mut chest = model(view, "gold_box").unwrap_or_else(Node3D::new_alloc);
     let mut accent = StandardMaterial3D::new_gd();
     accent.set_albedo(colour);
@@ -183,6 +180,14 @@ fn crate_model(view: &Obj, node: &mut Gd<Node3D>, colour: Color) {
     {
         glow.set_visible(false);
     }
+    chest
+}
+
+fn crate_model(view: &Obj, node: &mut Gd<Node3D>, colour: Color) {
+    let mut pivot = Node3D::new_alloc();
+    pivot.set_name("Crate");
+    pivot.set_position(Vector3::UP * 0.225);
+    let mut chest = chest_model(view, colour);
     chest.set_position(Vector3::DOWN * 0.225);
     pivot.add_child(&chest);
     node.add_child(&pivot);

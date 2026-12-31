@@ -975,3 +975,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 970 | Handle address and identity admission, ban expiry, peer registration and server sessions in Rust. |
 | 971 | Move Fatal Contact body break, fall, replay and respawn dispatch into Rust. |
 | 972 | Move server bot quotas, descriptor lookup and tick tiers into Rust. |
+| 973 | Move Zombie Zone event notices, killcam moments, chest and toast playback into Rust. |

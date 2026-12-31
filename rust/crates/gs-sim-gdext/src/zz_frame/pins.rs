@@ -12,7 +12,7 @@ use godot::{
 
 static VIEW: Stock = Stock::new("zz_world_view.gd", &["pin", "unpin", "_build_tongue"]);
 
-fn player(client: &Obj, session: i64) -> Option<Gd<Node3D>> {
+pub(super) fn player(client: &Obj, session: i64) -> Option<Gd<Node3D>> {
     if session == int(client, "_watch_id")
         && let Some(player) = node3d(client, "player")
     {
@@ -25,7 +25,7 @@ fn player(client: &Obj, session: i64) -> Option<Gd<Node3D>> {
         .ok()
 }
 
-fn session(client: &Obj, id: &StringName) -> i64 {
+pub(super) fn session(client: &Obj, id: &StringName) -> i64 {
     if id == "local" {
         int(client, "_watch_id")
     } else {
@@ -73,7 +73,7 @@ fn tongue(view: &mut Obj, victim: Gd<Node3D>, holder: Gd<Node3D>) {
     scene.bind_mut().tongue(victim, holder, pieces, knot);
 }
 
-fn unpin(view: &mut Obj, victim: &Gd<Node3D>) {
+pub(super) fn unpin(view: &mut Obj, victim: &Gd<Node3D>) {
     if VIEW.own(view) & 2 != 0 {
         view.call("unpin", vslice![victim]);
         return;

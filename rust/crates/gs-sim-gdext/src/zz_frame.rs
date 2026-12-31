@@ -3,6 +3,7 @@
 //! (`_make_*`), each called only when its node is missing.
 
 use std::cell::Cell;
+mod chest;
 mod flight;
 mod floor;
 mod gear;
@@ -10,6 +11,7 @@ mod grips;
 mod hands;
 mod hazard;
 mod hud;
+mod notices;
 mod pins;
 pub(crate) mod prompt;
 mod sentry;
