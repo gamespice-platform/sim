@@ -1,6 +1,6 @@
 //! `GSMatch.tick`: the state gates, the clocks and the stock rules' win check, off the script's own fields. The script runs
-//! for what happens: a changed state, a respawn that came due, the once a second idle look, and a mode's own
-//! `_round_outcome`.
+//! for what happens: a changed state, a respawn that came due, a player gone idle, and a `_round_outcome` that replaces a
+//! rule known here.
 
 use godot::builtin::AnyArray;
 use godot::prelude::*;
@@ -31,6 +31,7 @@ names! {
         tick, drain = "_drain_respawns", idle = "_check_idle", prepare = "_prepare_round", go_live = "_go_live",
         end_round = "_end_round", transition = "_transition", start, clear, round_number,
         reset_match = "_reset_match", round_outcome, is_team_mode, playing_team_ids, team_score,
+        indexed = "_indexed", by_id = "_by_id", is_spectator, last_active_tick, key,
         freeze = "freeze_during_countdown", last_winner = "_last_winner", net_state, net_round, net_winner, net_frozen,
         net_ends_at
     }
@@ -112,7 +113,7 @@ fn advance(k: &Keys, mut matched: Gd<Object>, at: i64) {
         spawn::drain(&mut matched, at);
     }
     if read::<i64>(&matched, &k.state) == LIVE && idle_look_due(k, &matched, at) {
-        matched.call(&k.idle, &now);
+        idle_look(k, &mut matched, at);
     }
     // Read again: a handler of either may have moved the match.
     let state = read::<i64>(&matched, &k.state);
@@ -187,6 +188,77 @@ fn idle_look_due(k: &Keys, matched: &Gd<Object>, at: i64) -> bool {
     })
 }
 
+/// Tells of each player who has done nothing for the idle time, and stamps them, so it is told once per idle period.
+fn idle_look(k: &Keys, matched: &mut Gd<Object>, at: i64) {
+    static IDLE_LOOK: Stock = Stock::new("gs_match.gd", &["_check_idle"]);
+    if IDLE_LOOK.own(matched) != 0 {
+        matched.call(&k.idle, &[at.to_variant()]);
+        return;
+    }
+    let (Some(config), Some(mut board)) = (
+        alive::<Object>(matched, &k.config),
+        alive::<Object>(matched, &k.scoreboard),
+    ) else {
+        return;
+    };
+    let threshold = (num(&config, &k.idle_seconds) * num(&config, &k.tick_rate)) as i64;
+    for mut record in spawn::present(&mut board) {
+        if at - read::<i64>(&record, &k.last_active_tick) < threshold {
+            continue;
+        }
+        write(&mut record, &k.last_active_tick, at);
+        let key = read::<GString>(&record, &k.key);
+        matched.emit_signal("player_idle", &[key.to_variant()]);
+    }
+}
+
+/// `GSTeamManager.playing_team_ids`: the sides that count for winning, in order.
+fn sides(teams: &Gd<Object>) -> Vec<i64> {
+    static TEAMS: Stock = Stock::new(
+        "gs_team_manager.gd",
+        &[
+            "playing_team_ids",
+            "team_ids",
+            "team",
+            "_ensure_indexed",
+            "reindex",
+        ],
+    );
+    KEYS.with(|k| {
+        let stock = TEAMS.extends(teams) && TEAMS.own(teams) == 0;
+        if !stock || !read::<bool>(teams, &k.indexed) {
+            let told = teams.clone().call(&k.playing_team_ids, &[]);
+            return told.try_to::<AnyArray>().map_or_else(
+                |_| Vec::new(),
+                |ids| {
+                    ids.iter_shared()
+                        .filter_map(|id| id.try_to().ok())
+                        .collect()
+                },
+            );
+        }
+        let mut ids: Vec<i64> = read_dict(teams, &k.by_id)
+            .iter_shared()
+            .filter(|(_, side)| {
+                side.try_to::<Gd<Object>>()
+                    .is_ok_and(|side| !read::<bool>(&side, &k.is_spectator))
+            })
+            .filter_map(|(id, _)| id.try_to().ok())
+            .collect();
+        ids.sort_unstable();
+        ids
+    })
+}
+
+/// `GSTeamManager.is_team_mode`, of the sides already gathered.
+fn team_mode(k: &Keys, teams: &mut Gd<Object>, sides: &[i64]) -> bool {
+    static MODE: Stock = Stock::new("gs_team_manager.gd", &["is_team_mode"]);
+    if MODE.own(teams) != 0 {
+        return teams.call(&k.is_team_mode, &[]).booleanize();
+    }
+    sides.len() >= 2
+}
+
 /// A live round's win check: each tick, and after each kill and objective.
 fn check_live(k: &Keys, mut matched: Gd<Object>, at: i64) {
     let Some(mut look) = Look::new(k, &matched, at) else {
@@ -234,15 +306,14 @@ fn stock_outcome(k: &Keys, look: &mut Look, teams: &Variant) -> i64 {
 fn limit_reached(k: &Keys, look: &mut Look, teams: &Variant, limit: i64) -> bool {
     if read::<bool>(&look.rules, &k.team_based)
         && let Ok(Some(mut teams)) = teams.try_to::<Option<Gd<Object>>>()
-        && teams.call(&k.is_team_mode, &[]).booleanize()
     {
-        let sides = teams.call(&k.playing_team_ids, &[]).try_to::<AnyArray>();
-        return sides.is_ok_and(|sides| {
-            sides.iter_shared().any(|side| {
-                let score = look.board.call(&k.team_score, &[side]);
+        let playing = sides(&teams);
+        if team_mode(k, &mut teams, &playing) {
+            return playing.iter().any(|side| {
+                let score = look.board.call(&k.team_score, &[side.to_variant()]);
                 score.try_to::<i64>().unwrap_or(0) >= limit
-            })
-        });
+            });
+        }
     }
     look.table.bind_mut().table.best_score() >= limit
 }
@@ -295,6 +366,16 @@ fn ends_at(k: &Keys, matched: &Gd<Object>, state: i64, at: i64) -> i64 {
     (at + (left * rate).round() as i64).max(0)
 }
 
+/// A [`Look`] from what a rules script is handed.
+fn handed(k: &Keys, rules: Gd<Object>, board: Gd<Object>, seconds: f64) -> Option<Look> {
+    Some(Look {
+        table: alive(&board, &k.table)?,
+        rules,
+        board,
+        seconds,
+    })
+}
+
 /// The match loop's tick and win check. Nothing is bound while a script runs.
 #[derive(GodotClass)]
 #[class(no_init, base = RefCounted)]
@@ -331,6 +412,33 @@ impl GSSimMatchTick {
     pub(crate) fn check_live(matched: Gd<Object>, at: i64) {
         crate::calls::hit("GSSimMatchTick.check_live");
         KEYS.with(|k| check_live(k, matched, at));
+    }
+
+    /// `GSMatchRules._round_outcome` of `rules`: the native rule its class has, else the score limit and the clock.
+    #[func]
+    fn rules_outcome(rules: Gd<Object>, board: Gd<Object>, teams: Variant, seconds: f64) -> i64 {
+        crate::calls::hit("GSSimMatchTick.rules_outcome");
+        KEYS.with(|k| {
+            handed(k, rules, board, seconds).map_or(NONE, |mut look| {
+                modes::outcome(k, &mut look, &teams)
+                    .unwrap_or_else(|| stock_outcome(k, &mut look, &teams))
+            })
+        })
+    }
+
+    /// `GSRulesElimination._round_outcome` of `rules`, for a script that adds to it.
+    #[func]
+    fn elimination_outcome(
+        rules: Gd<Object>,
+        board: Gd<Object>,
+        teams: Variant,
+        seconds: f64,
+    ) -> i64 {
+        crate::calls::hit("GSSimMatchTick.elimination_outcome");
+        KEYS.with(|k| {
+            handed(k, rules, board, seconds)
+                .map_or(NONE, |mut look| modes::elimination(k, &mut look, &teams))
+        })
     }
 
     /// For a suite: how `matched`'s round stands `seconds` in (`GSMatchRules.Outcome`).

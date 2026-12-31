@@ -118,11 +118,7 @@ fn feed(
     tick: i64,
     headshot: bool,
 ) -> Variant {
-    let class = feed
-        .get_script()
-        .and_then(|s| s.get_script_constant_map().get("Entry"))
-        .and_then(|v| v.try_to::<Obj>().ok());
-    let Some(mut class) = class.filter(|_| FEED.extends(feed) && FEED.own(feed) & 1 == 0) else {
+    if !FEED.extends(feed) || FEED.own(feed) & 1 != 0 {
         return feed.call(
             "add_kill",
             vslice![
@@ -133,6 +129,33 @@ fn feed(
                 headshot
             ],
         );
+    }
+    stock_feed(feed, killer, Some(victim), cause, tick, headshot)
+}
+
+/// `GSKillFeed.Entry`, from the feed's class or the one it extends.
+fn entry_class(feed: &Obj) -> Option<Obj> {
+    let mut at = feed.get_script();
+    while let Some(script) = at {
+        if let Some(entry) = script.get_script_constant_map().get("Entry") {
+            return entry.try_to().ok();
+        }
+        at = script.get_base_script();
+    }
+    None
+}
+
+/// `GSKillFeed.add_kill`. No killer, or the victim as their own, is a suicide.
+fn stock_feed(
+    feed: &mut Obj,
+    killer: Option<&Obj>,
+    victim: Option<&Obj>,
+    cause: &StringName,
+    tick: i64,
+    headshot: bool,
+) -> Variant {
+    let Some(mut class) = entry_class(feed) else {
+        return Variant::nil();
     };
     let Ok(mut entry) = class.call("new", &[]).try_to::<Obj>() else {
         return Variant::nil();
@@ -140,10 +163,13 @@ fn feed(
     entry.set("tick", &tick.to_variant());
     entry.set("cause", &cause.to_variant());
     entry.set("headshot", &headshot.to_variant());
-    entry.set("victim_key", &victim.get("key"));
-    entry.set("victim_name", &victim.get("display_name"));
-    entry.set("victim_team", &victim.get("team"));
-    if let Some(killer) = killer {
+    if let Some(victim) = victim {
+        entry.set("victim_key", &victim.get("key"));
+        entry.set("victim_name", &victim.get("display_name"));
+        entry.set("victim_team", &victim.get("team"));
+    }
+    let own = |killer: &Obj| victim.is_some_and(|v| v.get("key") == killer.get("key"));
+    if let Some(killer) = killer.filter(|killer| !own(killer)) {
         entry.set("killer_key", &killer.get("key"));
         entry.set("killer_name", &killer.get("display_name"));
         entry.set("killer_team", &killer.get("team"));
@@ -151,7 +177,7 @@ fn feed(
         let team = number(killer, "team");
         entry.set(
             "team_kill",
-            &(team > 0 && team == number(victim, "team")).to_variant(),
+            &(team > 0 && victim.is_some_and(|v| team == number(v, "team"))).to_variant(),
         );
     } else {
         entry.set("suicide", &true.to_variant());
@@ -359,6 +385,25 @@ impl GSSimMatchTick {
         points: i64,
     ) {
         stock_objective(&mut matched, key, counter, tick, points);
+    }
+
+    #[func]
+    fn add_kill(
+        mut feed: Obj,
+        killer: Option<Obj>,
+        victim: Option<Obj>,
+        cause: StringName,
+        tick: i64,
+        headshot: bool,
+    ) -> Variant {
+        stock_feed(
+            &mut feed,
+            killer.as_ref(),
+            victim.as_ref(),
+            &cause,
+            tick,
+            headshot,
+        )
     }
 
     #[func]

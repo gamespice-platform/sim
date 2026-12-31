@@ -1,4 +1,5 @@
 //! Match respawn queue and spawn selector, shared by warmup, live rounds and early release.
+use super::GSSimMatchTick;
 use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;
@@ -16,14 +17,21 @@ static MATCH: Stock = Stock::new(
     ],
 );
 static BOARD: Stock = Stock::new("gs_scoreboard.gd", &["find", "present_players"]);
+/// None of these is in the stock script: a point class that declares one replaces that part.
 static POINT: Stock = Stock::new(
     "gs_spawn_point.gd",
-    &["is_available", "has_tag", "mark_used", "spawn_transform"],
+    &["is_available", "has_tag", "mark_used"],
 );
+const IS_AVAILABLE: u32 = 1;
+const HAS_TAG: u32 = 2;
+const MARK_USED: u32 = 4;
 static SELECTOR: Stock = Stock::new(
     "gs_spawn_selector.gd",
     &["choose", "_danger_at", "_fallback"],
 );
+const CHOOSE: u32 = 1;
+const DANGER_AT: u32 = 2;
+const FALLBACK: u32 = 4;
 static QUEUE: Stock = Stock::new("gs_respawn_queue.gd", &["take_ready"]);
 
 fn stock(rule: &Stock, of: &Obj) -> bool {
@@ -34,24 +42,27 @@ pub(crate) fn ready(matched: &Obj, tick: i64) -> Vec<GString> {
     let Some(mut queue) = obj(matched, "respawns") else {
         return Vec::new();
     };
-    let keys = if stock(&QUEUE, &queue) {
-        let mut waiting = queue.get("_waiting").to::<VarDictionary>();
-        let mut keys: Vec<GString> = waiting
-            .iter_shared()
-            .filter_map(|(key, due)| (due.to::<i64>() <= tick).then(|| key.to::<GString>()))
-            .collect();
-        keys.sort_by_cached_key(|key| key.to_string());
-        for key in &keys {
-            waiting.remove(key);
-        }
-        keys
-    } else {
-        queue
-            .call("take_ready", vslice![tick])
-            .to::<Array<GString>>()
-            .iter_shared()
-            .collect()
-    };
+    if stock(&QUEUE, &queue) {
+        return take(&queue, tick);
+    }
+    queue
+        .call("take_ready", vslice![tick])
+        .to::<Array<GString>>()
+        .iter_shared()
+        .collect()
+}
+
+/// `GSRespawnQueue.take_ready`: who is due by `tick`, taken off the queue, in key order.
+fn take(queue: &Obj, tick: i64) -> Vec<GString> {
+    let mut waiting = queue.get("_waiting").to::<VarDictionary>();
+    let mut keys: Vec<GString> = waiting
+        .iter_shared()
+        .filter_map(|(key, due)| (due.to::<i64>() <= tick).then(|| key.to::<GString>()))
+        .collect();
+    keys.sort_by_cached_key(|key| key.to_string());
+    for key in &keys {
+        waiting.remove(key);
+    }
     keys
 }
 
@@ -90,6 +101,27 @@ pub(super) fn drain_stock(matched: &mut Obj, tick: i64) {
     }
 }
 
+/// `GSScoreboard.present_players`: everybody here who plays.
+pub(super) fn present(board: &mut Obj) -> Vec<Obj> {
+    if stock(&BOARD, board) {
+        return board
+            .get("_records")
+            .to::<VarDictionary>()
+            .iter_shared()
+            .filter_map(|(_, v)| v.try_to::<Obj>().ok())
+            .filter(|r| flag(r, "present") && !flag(r, "spectating"))
+            .collect();
+    }
+    board
+        .call("present_players", &[])
+        .to::<AnyArray>()
+        .iter_shared()
+        .filter_map(|v| v.try_to().ok())
+        .collect()
+}
+
+/// Where the enemies of `team` are. Enemies only: spawning people away from their own side scatters a squad across the
+/// map. With no team everybody but the one spawning is an enemy.
 fn enemies(matched: &Obj, key: &GString, team: i64) -> Array<Vector3> {
     let mut out = Array::new();
     let position = matched.get("position_fn").to::<Callable>();
@@ -99,23 +131,7 @@ fn enemies(matched: &Obj, key: &GString, team: i64) -> Array<Vector3> {
     let Some(mut board) = obj(matched, "scoreboard") else {
         return out;
     };
-    let records: Vec<Obj> = if stock(&BOARD, &board) {
-        board
-            .get("_records")
-            .to::<VarDictionary>()
-            .iter_shared()
-            .filter_map(|(_, v)| v.try_to::<Obj>().ok())
-            .filter(|r| flag(r, "present") && !flag(r, "spectating"))
-            .collect()
-    } else {
-        board
-            .call("present_players", &[])
-            .to::<AnyArray>()
-            .iter_shared()
-            .filter_map(|v| v.try_to().ok())
-            .collect()
-    };
-    for record in records {
+    for record in present(&mut board) {
         let other = record.get("key").to::<GString>();
         if other == *key || team > 0 && whole(&record, "team") == team {
             continue;
@@ -207,13 +223,13 @@ pub(super) fn choose_stock(
         enemies(matched, key, team)
     };
     selector.set("threats", &threats.to_variant());
-    if !stock(&SELECTOR, &selector) || live.iter().any(|p| !stock(&POINT, p)) {
+    if !SELECTOR.extends(&selector) || SELECTOR.own(&selector) & CHOOSE != 0 {
         return selector
             .call("choose", vslice![raw, tick, team, tag])
             .try_to()
             .ok();
     }
-    select(&mut selector, &live, &threats, tick, team, &tag)
+    select(&mut selector, &live, &raw, &threats, tick, team, &tag)
 }
 
 fn allowed(p: &Obj, team: i64) -> bool {
@@ -225,9 +241,33 @@ fn name(p: &Obj) -> String {
     p.get("name").stringify().to_string()
 }
 
+/// `is_available`: on, of the side, and past its cooldown.
+fn available(p: &mut Obj, tick: i64, team: i64) -> bool {
+    if POINT.own(p) & IS_AVAILABLE != 0 {
+        return p.call("is_available", vslice![tick, team]).booleanize();
+    }
+    let last = whole(p, "last_used_tick");
+    allowed(p, team) && (last < 0 || tick - last >= whole(p, "cooldown_ticks"))
+}
+
+fn tagged(p: &mut Obj, tag: &StringName) -> bool {
+    if *tag == StringName::default() {
+        return true;
+    }
+    if POINT.own(p) & HAS_TAG != 0 {
+        return p.call("has_tag", vslice![tag]).booleanize();
+    }
+    p.get("tags").to::<Array<StringName>>().contains(tag)
+}
+
+/// `GSSpawnSelector.choose` over `points`, the ones of `raw` that still exist.
+///
+/// It never answers "no spawn" while an enabled point is there: with every point blocked or cooling down it gives the
+/// least recently used one, preferring the player's own side.
 fn select(
     selector: &mut Obj,
     points: &[Obj],
+    raw: &Variant,
     threats: &Array<Vector3>,
     tick: i64,
     team: i64,
@@ -237,18 +277,18 @@ fn select(
     let danger = selector.get("danger_fn").to::<Callable>();
     let mut best = None;
     let mut score = f64::NEG_INFINITY;
+    let own = SELECTOR.own(selector);
     for p in points {
-        let last = whole(p, "last_used_tick");
-        if !allowed(p, team) || last >= 0 && tick - last < whole(p, "cooldown_ticks") {
-            continue;
-        }
-        if *tag != StringName::default() && !p.get("tags").to::<Array<StringName>>().contains(tag) {
+        let mut p = p.clone();
+        if !available(&mut p, tick, team) || !tagged(&mut p, tag) {
             continue;
         }
         if filter.is_valid() && !filter.call(&[p.to_variant()]).booleanize() {
             continue;
         }
-        let distance = if danger.is_valid() {
+        let distance = if own & DANGER_AT != 0 {
+            crate::game_frame::float(&selector.call("_danger_at", vslice![p]))
+        } else if danger.is_valid() {
             crate::game_frame::float(&danger.call(&[p.to_variant()]))
         } else if threats.is_empty() {
             0.0
@@ -266,12 +306,12 @@ fn select(
         if distance == f64::INFINITY {
             continue;
         }
-        let value = distance + num(p, "weight");
+        let value = distance + num(&p, "weight");
         if value > score {
             best = Some(p.clone());
             score = value;
         } else if (value - score).abs() < (value.abs() * 0.00001).max(0.00001)
-            && best.as_ref().is_some_and(|b| name(p) < name(b))
+            && best.as_ref().is_some_and(|b| name(&p) < name(b))
         {
             best = Some(p.clone());
         }
@@ -280,7 +320,12 @@ fn select(
         "_selections",
         &(whole(selector, "_selections") + 1).to_variant(),
     );
-    if best.is_none() {
+    if best.is_none() && own & FALLBACK != 0 {
+        best = selector
+            .call("_fallback", vslice![raw, tick, team])
+            .try_to()
+            .ok();
+    } else if best.is_none() {
         best = points
             .iter()
             .filter(|p| flag(p, "enabled"))
@@ -292,12 +337,56 @@ fn select(
                 &(whole(selector, "_fallbacks") + 1).to_variant(),
             );
         } else {
-            godot_warn!("match.spawn: no usable spawn point at tick {tick}");
+            unusable(tick);
         }
     }
     if let Some(p) = best.as_mut() {
-        p.set("last_used_tick", &tick.to_variant());
-        p.set("last_user", &GString::new().to_variant());
+        if POINT.own(p) & MARK_USED != 0 {
+            p.call("mark_used", vslice![tick]);
+        } else {
+            p.set("last_used_tick", &tick.to_variant());
+            p.set("last_user", &GString::new().to_variant());
+        }
     }
     best
+}
+
+fn unusable(tick: i64) {
+    if let Some(mut log) = crate::zz_tick::global("GSLog") {
+        let more = vdict! { "tick": tick };
+        log.call(
+            "warn",
+            vslice!["match.spawn", "no usable spawn point at all", more],
+        );
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimMatchTick {
+    /// `GSSpawnSelector.choose`, with the selector's own `threats`.
+    #[func]
+    fn select_spawn(
+        mut selector: Obj,
+        points: Variant,
+        tick: i64,
+        team: i64,
+        tag: StringName,
+    ) -> Option<Obj> {
+        crate::calls::hit("GSSimMatchTick.select_spawn");
+        let live: Vec<Obj> = points
+            .to::<AnyArray>()
+            .iter_shared()
+            .filter_map(|p| p.try_to::<Obj>().ok())
+            .filter(|p| p.is_instance_valid())
+            .collect();
+        let threats = selector.get("threats").to::<Array<Vector3>>();
+        select(&mut selector, &live, &points, &threats, tick, team, &tag)
+    }
+
+    /// `GSRespawnQueue.take_ready`.
+    #[func]
+    fn take_ready(queue: Obj, tick: i64) -> Array<GString> {
+        crate::calls::hit("GSSimMatchTick.take_ready");
+        take(&queue, tick).into_iter().collect()
+    }
 }
