@@ -42,7 +42,7 @@ fn decide(game: &mut Obj, winner: i64, why: &str) {
 }
 
 /// The config's seconds, shortened by the map's own ask unless the server's start set the cvar.
-fn limit(game: &Obj, doc: &str, key: &str, cvar: &str) -> f64 {
+pub(crate) fn limit(game: &Obj, doc: &str, key: &str, cvar: &str) -> f64 {
     let Some(config) = obj(game, "config") else {
         return f64::INFINITY;
     };
@@ -460,6 +460,10 @@ impl GSSimRoundClock {
             }
             HANDOVER => {
                 if elapsed >= read::<f64>(&config, "handover_seconds") {
+                    #[cfg(all(feature = "course", feature = "hazards"))]
+                    if crate::wipeout::phase::begin_finale(&mut game) {
+                        return;
+                    }
                     game.call("_begin_finale", &[]);
                 }
             }
@@ -541,7 +545,13 @@ fn finale(game: &mut Obj, mut watch: Obj, out_of_time: bool) {
             tied = true;
         }
     }
-    let name = |game: &mut Obj, side: i64| game.call("side_name", &[side.to_variant()]).stringify();
+    let name = |game: &mut Obj, side: i64| {
+        #[cfg(all(feature = "course", feature = "hazards"))]
+        if let Some(name) = crate::wipeout::phase::side_name(game, side) {
+            return name;
+        }
+        game.call("side_name", &[side.to_variant()]).stringify()
+    };
     if standing.len() == 1 {
         let why = format!("{} won the final death", name(game, best));
         decide(game, best, &why);

@@ -526,3 +526,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 521 | Draw name tags and health bars, sweep team glow and cycle sights in native frames. |
 | 522 | Resolve command targets, interpolation and unsent players in Rust. |
 | 523 | Move scope overlays, ocular caching and camera projection into native frames. |
+| 524 | Move Wipeout replay, phase entry, animation and announcer timing to Rust. |

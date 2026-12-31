@@ -90,7 +90,7 @@ impl GSSimKillcamRing {
 impl GSSimKillcamRing {
     /// Adds what was drawn at [param time]; a time not after the last frame's is refused.
     #[func]
-    fn push(&mut self, time: f64, frame: VarDictionary) -> bool {
+    pub(crate) fn push(&mut self, time: f64, frame: VarDictionary) -> bool {
         crate::calls::hit("GSSimKillcamRing.push");
         if self.frames.back().is_some_and(|f| time <= f.0) {
             self.refused += 1;
@@ -747,7 +747,7 @@ impl GSSimKillcamStage {
     /// The camera behind the killer's [param eye], as {transform, fov}: [param framing] is the `GSKillcamFraming`
     /// whose knobs and probe place it, [param target] the victim's chest or null.
     #[func]
-    fn behind(
+    pub(crate) fn behind(
         &self,
         framing: Gd<Object>,
         eye: Transform3D,

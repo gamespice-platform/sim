@@ -101,7 +101,7 @@ impl GSSimRoundReplay {
     /// transform or null]`, 2 Wipeout's `[feet, yaw, pitch, alive and running, ground speed]`, by the key `players` has.
     /// `own` is the player this client predicts, null when nobody is drawn from the network.
     #[func]
-    fn record(
+    pub(crate) fn record(
         &mut self,
         players: AnyDictionary,
         own: Option<Gd<Object>>,
@@ -166,7 +166,7 @@ impl GSSimRoundReplay {
     /// `eye` (when the subject is in the frame), `aux`, `target` (or null) and the figures to animate.
     #[func]
     #[allow(clippy::too_many_arguments)] // two frames, whose eyes, and what to put back
-    fn pose(
+    pub(crate) fn pose(
         &self,
         players: AnyDictionary,
         frame: VarDictionary,

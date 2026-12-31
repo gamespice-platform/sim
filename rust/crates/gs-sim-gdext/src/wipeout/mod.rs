@@ -1,6 +1,7 @@
 //! Wipeout's own tick work, over the game's script objects.
 
 mod after;
+mod announcer;
 mod bots;
 mod camera;
 mod client;
@@ -28,8 +29,11 @@ pub(crate) mod module;
     feature = "weapon_net"
 ))]
 pub(crate) mod net;
+pub(crate) mod phase;
 #[cfg(feature = "brain")]
 mod race;
+#[cfg(all(feature = "survivors", feature = "killview"))]
+mod replay;
 #[cfg(feature = "brain")]
 mod runners;
 mod stage;

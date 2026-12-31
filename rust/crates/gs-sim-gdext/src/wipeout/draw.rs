@@ -301,12 +301,17 @@ impl GSSimWipeoutView {
             }
         }
         if let Some(mut announcer) = child(client, "announcer") {
-            announcer.call("tick", &[]);
+            if let Some(game) = game.as_mut() {
+                super::announcer::tick(&mut announcer, game)
+            }
         }
         if let Some(mut killcam) = child(client, "killcam") {
             let mut hidden = VarArray::new();
             hidden.push(&client.get("hud"));
             killcam.set("hide_while_playing", &hidden.to_variant());
+            #[cfg(all(feature = "survivors", feature = "killview"))]
+            super::replay::capture(&mut killcam);
+            #[cfg(not(all(feature = "survivors", feature = "killview")))]
             killcam.call("frame", &[]);
         }
         let (Some(game), Some(player), Ok(camera)) =

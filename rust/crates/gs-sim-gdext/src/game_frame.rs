@@ -532,7 +532,14 @@ impl GSSimGameFrame {
         let shown = if own & SHOWN != 0 {
             told(client, "is_shown")
         } else {
-            obj(client, "gate").is_none_or(|mut gate| told(&mut gate, "is_open"))
+            static GATE: Stock = Stock::new("gs_load_gate.gd", &["is_open"]);
+            obj(client, "gate").is_none_or(|mut gate| {
+                if GATE.extends(&gate) && GATE.own(&gate) == 0 {
+                    int(&gate, "_state") == 2
+                } else {
+                    told(&mut gate, "is_open")
+                }
+            })
         };
         if !shown {
             return true;

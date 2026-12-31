@@ -260,6 +260,20 @@ impl GSSimRoundFrame {
         if moved.speeds.is_empty() {
             return;
         }
+        #[cfg(feature = "figure")]
+        if let Ok(native) = batch
+            .clone()
+            .try_cast::<crate::figure_batch::GSSimFigureBatch>()
+        {
+            crate::figure_batch::GSSimFigureBatch::animate(
+                native,
+                moved.persons.upcast_any_array(),
+                PackedFloat64Array::from(moved.speeds),
+                PackedFloat64Array::from(moved.deltas),
+                -1,
+            );
+            return;
+        }
         batch.call(
             &self.n.animate_all,
             &[
