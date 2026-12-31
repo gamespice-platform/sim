@@ -4,6 +4,10 @@
 use godot::prelude::*;
 use gs_sim_rank::stat_tally::{Fresh, Limit, Offer, Tally};
 
+/// `GSStatsDef.ValueType`: a whole number, a length of time.
+const WHOLE: i64 = 1;
+const DURATION: i64 = 2;
+
 /// Handles are the script's own small numbers; a negative one is no handle.
 fn at(handle: i64) -> usize {
     usize::try_from(handle).unwrap_or(usize::MAX)
@@ -38,7 +42,7 @@ impl GSSimStatTally {
 #[godot_api]
 impl GSSimStatTally {
     #[constant]
-    const API: i64 = 2;
+    const API: i64 = 3;
 
     #[func]
     fn add_player(&mut self) -> i64 {
@@ -58,6 +62,26 @@ impl GSSimStatTally {
         crate::calls::hit("GSSimStatTally.add_kind");
         let cells = cells.as_slice().iter().map(|&key| at(key)).collect();
         self.tally.add_kind(at(stat), cells) as i64
+    }
+
+    /// [method add_kind] that reads what [method offer] refuses off the stat's own `GSStatsDef`.
+    #[func]
+    fn add_stat(&mut self, def: Gd<Object>, stat: i64, cells: PackedInt64Array) -> i64 {
+        crate::calls::hit("GSSimStatTally.add_stat");
+        let on = |name: &str| def.get(name).booleanize();
+        let number = |name: &str| def.get(name).try_to::<f64>().unwrap_or(0.0);
+        let sort = def.get("value_type").try_to::<i64>().unwrap_or(0);
+        let limit = Limit {
+            min: on("has_min").then(|| number("min_value")),
+            max: on("has_max").then(|| number("max_value")),
+            rate: number("max_rate"),
+            whole: sort == WHOLE,
+            positive: sort == DURATION,
+        };
+        let cells = cells.as_slice().iter().map(|&key| at(key)).collect();
+        let kind = self.tally.add_kind(at(stat), cells);
+        self.tally.limit(kind, limit);
+        kind as i64
     }
 
     /// What [method offer] refuses for this sort of reading: `[least, most, rate, whole, positive]`, NAN for no bound,
@@ -87,6 +111,22 @@ impl GSSimStatTally {
             Offer::Ask => StringName::from("ask"),
             refused => StringName::from(refused.why()),
         }
+    }
+
+    /// [method prime], then [method offer].
+    #[func]
+    fn offer_from(
+        &mut self,
+        slot: i64,
+        kind: i64,
+        value: f64,
+        session: PackedFloat64Array,
+        delta: PackedFloat64Array,
+    ) -> StringName {
+        crate::calls::hit("GSSimStatTally.offer_from");
+        self.tally
+            .prime(at(slot), at(kind), session.as_slice(), delta.as_slice());
+        self.offer(slot, kind, value)
     }
 
     /// Forgets every kind and total. Settle the players first.
