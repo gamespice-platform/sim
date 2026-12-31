@@ -92,6 +92,26 @@ fn judge(game: &mut Obj, damage: &Obj, victim: &Obj, entry: &Obj, valid: bool) -
 #[godot_api(secondary)]
 impl GSSimFcWho {
     #[func]
+    fn died(&self, damage: Obj, mut player: Obj) {
+        if let Ok(before) = player.get("before_death").try_to::<Callable>()
+            && before.is_valid()
+        {
+            before.call(&[]);
+        }
+        if !PLAYER.extends(&player) || PLAYER.own(&player) != 0 {
+            player.call("make_dead", &[]);
+        } else {
+            Self::make_dead(player.clone());
+        }
+        player.emit_signal("died", &vslice![damage]);
+    }
+
+    #[func]
+    fn drop_for_death(&self, mut game: Obj, mut player: Obj) {
+        super::super::drop_input::death::drop_gear(&mut game, &mut player);
+    }
+
+    #[func]
     fn rewind_owner(&self, owner: i64, mut game: Obj) {
         game.set("_unlag_shooter", &owner.to_variant());
     }
@@ -204,14 +224,12 @@ impl GSSimFcWho {
             }
         }
         if authority && let Some(mut drops) = obj(&game, "drops") {
-            drops.call(
-                "on_kill",
-                &vslice![
-                    position(&victim),
-                    critical,
-                    tick,
-                    entity.wrapping_mul(7919).wrapping_add(tick)
-                ],
+            crate::fc_tick::drops::on_kill(
+                &mut drops,
+                position(&victim),
+                critical.booleanize(),
+                tick,
+                entity.wrapping_mul(7919).wrapping_add(tick),
             );
         }
         game.emit_signal("player_killed", &vslice![entry]);

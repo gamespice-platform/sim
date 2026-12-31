@@ -87,6 +87,21 @@ fn passes(combat: &mut Gd<Object>, spawn: &Gd<Object>) -> Option<AnyArray> {
         .ok()
 }
 
+/// Resolve the layer's inner class through its script inheritance chain.
+pub(super) fn flying(layer: &Gd<Object>) -> Option<Gd<Object>> {
+    let mut script = layer.get_script()?;
+    loop {
+        if let Some(class) = script
+            .get_script_constant_map()
+            .get("Flying")
+            .and_then(|v| v.try_to::<Gd<Object>>().ok())
+        {
+            return Some(class);
+        }
+        script = script.get_base_script()?;
+    }
+}
+
 /// Launches `spawn` as the new `flying`, for `layer` (fc_projectiles.gd).
 pub(crate) fn launch(layer: &mut Gd<Object>, spawn: &mut Gd<Object>, flying: &mut Gd<Object>) {
     let mut combat = object(layer, "_combat");

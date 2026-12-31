@@ -16,7 +16,7 @@ pub struct GSSimDeadlines {
 impl GSSimDeadlines {
     /// Sets or moves [param key]'s due tick; a held key keeps its place in the order.
     #[func]
-    fn set_due(&mut self, key: i64, due: i64) {
+    pub(crate) fn set_due(&mut self, key: i64, due: i64) {
         crate::calls::hit("GSSimDeadlines.set_due");
         self.held.set(key, due);
     }
@@ -109,7 +109,7 @@ impl GSSimDeadlines {
     }
 
     #[func]
-    fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         crate::calls::hit("GSSimDeadlines.reset");
         self.held.reset();
     }

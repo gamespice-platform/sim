@@ -6,9 +6,26 @@ use godot::classes::{INode, Node, Node3D};
 use godot::prelude::*;
 
 use super::{as_object, float, int, object};
+use crate::deadlines::GSSimDeadlines;
 #[cfg(feature = "present")]
 use crate::drop_rows::GSSimDropRows;
 use crate::pickup_field;
+mod scatter;
+
+pub(super) fn on_kill(
+    drops: &mut Gd<Object>,
+    origin: Vector3,
+    critical: bool,
+    tick: i64,
+    seed: i64,
+) {
+    static DROPS: Stock = Stock::new("fc_drops.gd", &["on_kill", "_spawn", "_on_floor"]);
+    if !DROPS.extends(drops) || DROPS.own(drops) != 0 {
+        drops.call("on_kill", &vslice![origin, critical, tick, seed]);
+        return;
+    }
+    scatter::stock(drops, origin, critical, tick, seed);
+}
 use crate::player_state::GSSimPlayerState;
 use crate::stock::Stock;
 
@@ -87,7 +104,11 @@ impl GSSimFcDrops {
             }
         }
         if let Some(mut deadlines) = object(&drops, "_deadlines") {
-            let due = deadlines.call("due", &[tick.to_variant()]);
+            let due = if let Ok(rows) = deadlines.clone().try_cast::<GSSimDeadlines>() {
+                rows.bind().due(tick).to_variant()
+            } else {
+                deadlines.call("due", &[tick.to_variant()])
+            };
             if let Ok(due) = due.try_to::<AnyArray>() {
                 for drop_id in due.iter_shared() {
                     forget(&mut drops, int(&drop_id), 0);
@@ -285,7 +306,7 @@ fn give(entry: &AnyDictionary, key: &str, amount: f64) -> bool {
     if key == "ammo" {
         player.call("refill_ammo", &[amount.to_variant()]);
     } else if let Some(mut health) = object(&player, "health") {
-        health.call("heal", &[amount.to_variant()]);
+        crate::gs_combat::healths::heal(&mut health, amount, 0);
     }
     true
 }
@@ -336,7 +357,11 @@ fn forget(drops: &mut Gd<Object>, id: i64, taker: i64) {
     }
     live.call("erase", std::slice::from_ref(&key));
     if let Some(mut deadlines) = object(drops, "_deadlines") {
-        deadlines.call("clear", std::slice::from_ref(&key));
+        if let Ok(mut rows) = deadlines.clone().try_cast::<GSSimDeadlines>() {
+            rows.bind_mut().clear(id);
+        } else {
+            deadlines.call("clear", std::slice::from_ref(&key));
+        }
     }
     if let Some(mut field) = object(drops, "field") {
         if let Some(mut pickup) = entry.get("pickup").and_then(|p| as_object(&p)) {
@@ -345,7 +370,7 @@ fn forget(drops: &mut Gd<Object>, id: i64, taker: i64) {
             field.call("remove_child", &[pickup.to_variant()]);
             pickup.call("queue_free", &[]);
         }
-        field.call("refresh", &[]);
+        pickup_field::refresh(&mut field);
     }
     drops.emit_signal("taken", &[key.clone(), taker.to_variant()]);
     mirror_taken(drops, id, taker);
@@ -520,6 +545,11 @@ pub struct GSSimFcDropsNode {
 }
 #[godot_api]
 impl GSSimFcDropsNode {
+    #[func(gd_self)]
+    fn on_kill(this: Gd<Self>, at: Vector3, critical: bool, tick: i64, seed: i64) -> i64 {
+        scatter::stock(&mut this.upcast::<Object>(), at, critical, tick, seed)
+    }
+
     #[func(gd_self)]
     fn mirror_drop(this: Gd<Self>, id: i64, kind: i64, at: Vector3, from: Vector3, value: i64) {
         mirror(&mut this.upcast(), id, kind, at, from, value);

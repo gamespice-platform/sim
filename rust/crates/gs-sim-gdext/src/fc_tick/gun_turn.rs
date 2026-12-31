@@ -748,21 +748,8 @@ pub(crate) fn launches(layer: &mut Obj, outcome: &Obj) {
     if spawns.is_empty() {
         return;
     }
-    let Some(mut script) = layer.get_script() else {
+    let Some(mut flying) = super::launch::flying(layer) else {
         return;
-    };
-    let mut flying = loop {
-        if let Some(class) = script
-            .get_script_constant_map()
-            .get("Flying")
-            .and_then(|v| v.try_to::<Obj>().ok())
-        {
-            break class;
-        }
-        let Some(base) = script.get_base_script() else {
-            return;
-        };
-        script = base;
     };
     for mut spawn in spawns.iter_shared().filter_map(|v| super::as_object(&v)) {
         if let Some(mut row) = super::as_object(&flying.call("new", &[])) {

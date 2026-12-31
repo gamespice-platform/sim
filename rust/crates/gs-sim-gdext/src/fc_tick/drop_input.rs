@@ -8,6 +8,7 @@ use super::input::{DROP, USE, drops_allowed};
 use super::{as_object, float, int, object, path, vec3};
 use crate::drop_reach::may_reach;
 use crate::stock::Stock;
+pub(super) mod death;
 
 #[cfg(feature = "weapon")]
 use crate::gs_weapon::keys::GSSimWeaponKeys;

@@ -22,7 +22,7 @@ fn stock(rule: &Stock, of: &Obj) -> bool {
     rule.extends(of) && rule.own(of) == 0
 }
 
-fn reset_drop(game: &mut Obj, id: i64) {
+pub(super) fn reset_drop(game: &mut Obj, id: i64) {
     if game.has_meta("drop_keys")
         && let Some(mut key) = game
             .get_meta("drop_keys")

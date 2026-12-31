@@ -911,3 +911,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 906 | Repair Zombie Zone barricades and probe survivor clearance in Rust. |
 | 907 | Dispatch Wipeout packets, voice and toy mirrors in Rust. |
 | 908 | Resolve Zombie Zone loot, supplies, backpacks and pickup limits in Rust. |
+| 909 | Resolve Fatal Contact death drops, grenades, scatter placement and pickup deadlines in Rust. |

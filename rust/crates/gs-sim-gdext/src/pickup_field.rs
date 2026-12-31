@@ -2,7 +2,7 @@
 //! The field keeps its list, its switches and its Callables; the script is called for a pickup taken or put back.
 
 use godot::builtin::AnyArray;
-use godot::classes::Node3D;
+use godot::classes::{Node, Node3D};
 use godot::prelude::*;
 
 use crate::deadlines::GSSimDeadlines;
@@ -147,6 +147,73 @@ pub(crate) fn takers(
             .try_to()
             .ok()
     })
+}
+
+/// Rebuild the field in tree order, handing each respawn wait its new index.
+pub(crate) fn refresh(field: &mut Gd<Object>) {
+    static REFRESH: Stock = Stock::new(
+        "gs_pickup_field.gd",
+        &["refresh", "_collect", "_watch_waits"],
+    );
+    static PICKUP: Stock = Stock::new("gs_pickup.gd", &["set_tick_rate", "watch_wait"]);
+    if !REFRESH.extends(field) || REFRESH.own(field) != 0 || !field.get("container_ref").is_nil() {
+        field.call("refresh", &[]);
+        return;
+    }
+    let Ok(root) = field.clone().try_cast::<Node>() else {
+        return;
+    };
+    let mut pickups = field.get("_pickups").to::<AnyArray>();
+    let old_waits = field.get("_waits");
+    for value in pickups.iter_shared() {
+        if let Ok(mut pickup) = value.try_to::<Gd<Object>>()
+            && pickup.get("_waits") == old_waits
+        {
+            if PICKUP.own(&pickup) & 2 != 0 {
+                pickup.call("watch_wait", &vslice![Variant::nil(), -1]);
+            } else {
+                pickup.set("_waits", &Variant::nil());
+                pickup.set("_wait_key", &(-1i64).to_variant());
+            }
+        }
+    }
+    pickups.clear();
+    field.set("_table_tick", &(-1i64).to_variant());
+    fn collect(node: &Gd<Node>, pickups: &mut AnyArray) {
+        for child in node.get_children().iter_shared() {
+            if PICKUP.extends(&child.clone().upcast::<Object>()) {
+                pickups.push(&child.to_variant());
+            }
+            collect(&child, pickups);
+        }
+    }
+    collect(&root, &mut pickups);
+    let mut waits = old_waits
+        .try_to::<Gd<GSSimDeadlines>>()
+        .unwrap_or_else(|_| GSSimDeadlines::new_gd());
+    waits.bind_mut().reset();
+    field.set("_waits", &waits.to_variant());
+    let rate = field.get("tick_rate").to::<i64>().max(1);
+    for (index, value) in pickups.iter_shared().enumerate() {
+        let mut pickup = value.to::<Gd<Object>>();
+        let hooks = PICKUP.own(&pickup);
+        if hooks & 1 != 0 {
+            pickup.call("set_tick_rate", &vslice![rate]);
+        } else {
+            pickup.set("_tick_rate", &rate.to_variant());
+        }
+        let key = index as i64;
+        if hooks & 2 != 0 {
+            pickup.call("watch_wait", &vslice![waits, key]);
+        } else {
+            pickup.set("_waits", &waits.to_variant());
+            pickup.set("_wait_key", &key.to_variant());
+            let due = pickup.get("respawn_tick").to::<i64>();
+            if due >= 0 {
+                waits.bind_mut().set_due(key, due);
+            }
+        }
+    }
 }
 
 /// The field's reach table, read again each tick or, with `static_pickups`, only after its list changed. A pickup freed
