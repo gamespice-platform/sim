@@ -318,6 +318,24 @@ pub(super) fn try_spawn(spawner: &mut Obj, site: &Variant, slot: &VarDictionary)
     true
 }
 
+pub(crate) fn take(spawner: &mut Obj, instance: i64, taker: &StringName) {
+    if crate::zz_own::says_again(spawner, &["take"]) {
+        spawner.call("take", vslice![instance, taker]);
+        return;
+    }
+    let Some(info) = spawner.get("_live").to::<VarDictionary>().get(instance) else {
+        return;
+    };
+    let info = info.to::<VarDictionary>();
+    let slot = info.at("slot").to::<VarDictionary>();
+    remove(spawner, instance, taker);
+    let site = spawner
+        .get("_sites")
+        .to::<VarDictionary>()
+        .at(info.at("site"));
+    schedule(spawner, &site, &slot);
+}
+
 pub(super) fn remove(spawner: &mut Obj, instance: i64, taker: &StringName) {
     if custom(spawner, 2) {
         spawner.call("_remove", &vslice![instance, taker]);

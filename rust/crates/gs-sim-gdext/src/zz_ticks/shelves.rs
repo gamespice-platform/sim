@@ -152,25 +152,10 @@ fn tier(spawners: &Obj, id: &StringName) -> &'static str {
         .unwrap_or("")
 }
 
-fn sold(
-    spawners: &mut Obj,
-    game: &Obj,
-    config: &Obj,
-    id: &StringName,
-    shop: &VarDictionary,
-) -> bool {
+fn sold(spawners: &mut Obj, config: &Obj, id: &StringName, shop: &VarDictionary) -> bool {
     if flag(config, "loot_sold_weapons")
         || !crate::zz_asks::trader(spawners, "trader_enabled", "enabled")
     {
-        return false;
-    }
-    if obj(game, "shop").is_some_and(|mut menu| {
-        crate::zz_own::says_again(&menu, &["menu_enabled"])
-            && !menu.call("menu_enabled", &[]).booleanize()
-    }) {
-        return false;
-    }
-    if shop.get("menu").is_some_and(|v| !v.booleanize()) {
         return false;
     }
     let id = weapon_table(spawners).map_or_else(
@@ -297,11 +282,14 @@ pub(super) fn stock(spawners: &mut Obj, id: &StringName, slot: i64) {
     if kind == "defib" && !data.contains_key("price") {
         cost = int(&config, "defib_price").max(0);
     }
-    if matches!(kind, "weapon" | "throwable") && sold(spawners, &game, &config, &item, &shop) {
-        return;
-    }
+    let lid = lay(&game, &mut loot, kind, item, at, cost);
+    dict(spawners, "_price_of").set(lid, cost);
+    dict(spawners, "_shelf").set(lid, vdict! {"site"=>id,"slot"=>slot});
+}
+
+fn lay(game: &Obj, loot: &mut Obj, kind: &str, item: StringName, at: Vector3, cost: i64) -> i64 {
     let kind = StringName::from(kind);
-    let floor = if crate::zz_own::says_again(&loot, &["rest"]) {
+    let floor = if crate::zz_own::says_again(loot, &["rest"]) {
         loot.call("rest", vslice![kind, at]).to::<Vector3>()
     } else if kind == StringName::from("box") {
         #[cfg(all(
@@ -311,7 +299,7 @@ pub(super) fn stock(spawners: &mut Obj, id: &StringName, slot: i64) {
             feature = "figure",
             feature = "volumes"
         ))]
-        let ground = crate::zz::loot::ray(&game, at + Vector3::UP * 0.3, at + Vector3::DOWN * 50.);
+        let ground = crate::zz::loot::ray(game, at + Vector3::UP * 0.3, at + Vector3::DOWN * 50.);
         #[cfg(not(all(
             feature = "survivors",
             feature = "zombie",
@@ -331,7 +319,7 @@ pub(super) fn stock(spawners: &mut Obj, id: &StringName, slot: i64) {
         feature = "figure",
         feature = "volumes"
     ))]
-    let lid = crate::zz::loot::add(&mut loot, kind, item, floor, -1., cost);
+    let lid = crate::zz::loot::add(loot, kind, item, floor, -1., cost);
     #[cfg(not(all(
         feature = "survivors",
         feature = "zombie",
@@ -342,12 +330,243 @@ pub(super) fn stock(spawners: &mut Obj, id: &StringName, slot: i64) {
     let lid = loot
         .call("add", vslice![kind, item, floor, -1., cost])
         .to::<i64>();
-    dict(spawners, "_price_of").set(lid, cost);
-    dict(spawners, "_shelf").set(lid, vdict! {"site"=>id,"slot"=>slot});
+    lid
+}
+
+fn point(v: Option<Variant>) -> Vector3 {
+    let Some(v) = v else { return Vector3::ZERO };
+    if let Ok(p) = v.try_to::<Vector3>() {
+        return p;
+    }
+    let a = super::list(v);
+    if a.len() < 3 {
+        return Vector3::ZERO;
+    }
+    Vector3::new(real(&a[0]) as f32, real(&a[1]) as f32, real(&a[2]) as f32)
+}
+
+fn in_place(game: &Obj, at: Vector3, radius: f32) -> bool {
+    let doc = crate::any_dict::read(dict(game, "map_doc"));
+    let areas = nested(&doc, "areas");
+    for side in ["start", "end"] {
+        for raw in super::list(areas.get(side).unwrap_or_default()) {
+            let row = raw.to::<VarDictionary>();
+            let lo = point(row.get("min"));
+            let hi = point(row.get("max"));
+            if Aabb::new(lo, hi - lo).grow(radius).contains_point(at) {
+                return true;
+            }
+        }
+    }
+    if super::list(doc.get("caches").unwrap_or_default())
+        .into_iter()
+        .any(|v| point(Some(v)).distance_to(at) <= radius)
+    {
+        return true;
+    }
+    for entries in [doc.get("traders"), nested(&doc, "spawns").get("survivors")] {
+        for raw in super::list(entries.unwrap_or_default()) {
+            let Ok(row) = raw.try_to::<VarDictionary>() else {
+                continue;
+            };
+            if row.contains_key("at") && point(row.get("at")).distance_to(at) <= radius {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn gun(kind: &Variant) -> bool {
+    matches!(
+        kind.stringify().to_string().as_str(),
+        "weapon" | "throwable"
+    )
+}
+
+fn keeps(
+    spawners: &mut Obj,
+    game: &Obj,
+    loot: &Obj,
+    config: &Obj,
+    item: &StringName,
+    kind: &str,
+    at: Vector3,
+    cost: i64,
+    shop: &VarDictionary,
+) -> bool {
+    let weapon = matches!(kind, "weapon" | "throwable");
+    if !weapon && kind != "ammo" {
+        return true;
+    }
+    if weapon
+        && !flag(config, "loot_sold_weapons")
+        && (cost > 0 || sold(spawners, config, item, shop))
+    {
+        return false;
+    }
+    if flag(config, "loot_sensible_places")
+        && !in_place(game, at, num(config, "loot_place_radius") as f32)
+    {
+        return false;
+    }
+    let cap = int(
+        config,
+        if weapon {
+            "loot_weapons"
+        } else {
+            "loot_ammo_piles"
+        },
+    );
+    cap <= 0
+        || (dict(loot, "entries")
+            .values_array()
+            .iter_shared()
+            .filter(|v| {
+                let e = v.to::<VarDictionary>();
+                e.contains_key("map") && gun(&e.at("kind")) == weapon
+            })
+            .count() as i64)
+            < cap
 }
 
 #[godot_api]
 impl GSSimZzTicks {
+    #[func]
+    fn spawned(
+        instance: i64,
+        _site: StringName,
+        item: StringName,
+        kind: StringName,
+        at: Vector3,
+        mut spawners: Obj,
+    ) {
+        let Some(game) = obj(&spawners, "game") else {
+            return;
+        };
+        let (Some(config), Some(mut loot), Some(source)) = (
+            obj(&game, "config"),
+            obj(&game, "loot"),
+            obj(&spawners, "spawner"),
+        ) else {
+            return;
+        };
+        let name = kind.to_string();
+        let kind = match name.as_str() {
+            "weapon" | "ammo" | "medkit" | "pills" | "throwable" | "box" | "defib" | "backpack" => {
+                name.as_str()
+            }
+            _ => "weapon",
+        };
+        if kind == "box" && !flag(&config, "boxes_enabled") {
+            return;
+        }
+        let live = dict(&source, "_live")
+            .get(instance)
+            .map(|v| v.to::<VarDictionary>())
+            .unwrap_or_default();
+        let mut data = nested(&live, "data");
+        if !data.contains_key("tier_price") {
+            data.set("tier_price", false);
+        }
+        let shop = shop(&mut spawners);
+        let cost = price(&mut spawners, &data, &item, &shop);
+        if !keeps(
+            &mut spawners,
+            &game,
+            &loot,
+            &config,
+            &item,
+            kind,
+            at,
+            cost,
+            &shop,
+        ) {
+            return;
+        }
+        let lid = lay(&game, &mut loot, kind, item, at, cost);
+        let mut price = 0;
+        if let Some(row) = dict(&loot, "entries").get(lid) {
+            let mut row = row.to::<VarDictionary>();
+            if matches!(kind, "weapon" | "throwable" | "ammo") {
+                row.set("map", true);
+            }
+            if kind == "ammo" {
+                row.set("fraction", config.get("loot_ammo_fraction"));
+            }
+            price = row.get("price").map_or(0, |v| v.to::<i64>());
+        }
+        dict(&spawners, "_price_of").set(lid, price);
+        dict(&spawners, "_loot_of").set(instance, lid);
+        dict(&spawners, "_inst_of").set(lid, instance);
+    }
+
+    #[func]
+    fn loot_removed(id: i64, by: StringName, spawners: Obj) {
+        let Some(game) = obj(&spawners, "game") else {
+            return;
+        };
+        let price = dict(&spawners, "_price_of")
+            .remove(id)
+            .map_or(0, |v| v.to::<i64>());
+        if price > 0 {
+            if let Some(mut player) = dict(&game, "players").get(&by).and_then(super::as_obj) {
+                let points = (int(&player, "points") - price).max(0);
+                player.set("points", &points.to_variant());
+            }
+        }
+        if let Some(row) = dict(&spawners, "_shelf").remove(id) {
+            let row = row.to::<VarDictionary>();
+            let site = row.at("site");
+            let wait = dict(&spawners, "_traders")
+                .get(&site)
+                .and_then(|v| v.to::<VarDictionary>().get("restock"))
+                .map_or(0., |v| real(&v));
+            if wait > 0. && !by.is_empty() {
+                list(&spawners, "_restock").push(
+                    &vdict! {"at"=>now(&game)+wait,"site"=>site,"slot"=>row.at("slot")}
+                        .to_variant(),
+                );
+            }
+        }
+        if let Some(instance) = dict(&spawners, "_inst_of").get(id) {
+            if let Some(mut source) = obj(&spawners, "spawner") {
+                crate::weapon_ticks::spawner::take(&mut source, instance.to(), &by);
+            }
+        }
+    }
+
+    #[func]
+    fn taken(instance: i64, _site: StringName, _item: StringName, by: StringName, spawners: Obj) {
+        let Some(id) = dict(&spawners, "_loot_of").remove(instance) else {
+            return;
+        };
+        let id = id.to::<i64>();
+        dict(&spawners, "_inst_of").remove(id);
+        if id < 0 {
+            return;
+        }
+        let Some(mut loot) = obj(&spawners, "game").and_then(|game| obj(&game, "loot")) else {
+            return;
+        };
+        #[cfg(all(
+            feature = "survivors",
+            feature = "zombie",
+            feature = "volumes",
+            feature = "figure",
+            feature = "present"
+        ))]
+        crate::zz::loot::remove(&mut loot, id, by);
+        #[cfg(not(all(
+            feature = "survivors",
+            feature = "zombie",
+            feature = "volumes",
+            feature = "figure",
+            feature = "present"
+        )))]
+        loot.call("remove", vslice![id, by]);
+    }
+
     #[func]
     fn stock_shelf(mut spawners: Obj, id: StringName, slot: i64) {
         stock(&mut spawners, &id, slot);
