@@ -244,7 +244,7 @@ impl GSSimCarryWords {
     }
 }
 
-pub(super) fn stock_style(kind: &StringName) -> Option<Obj> {
+pub(crate) fn stock_style(kind: &StringName) -> Option<Obj> {
     let mut script =
         godot::tools::try_load::<Script>("res://addons/gs_player_char/nodes/gs_humanoid_carry.gd")
             .ok()?;

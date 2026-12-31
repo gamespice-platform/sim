@@ -643,10 +643,8 @@ impl Drive {
 
     /// How whole a barricade is (0 broken .. 0.75), or none when it does not want mending.
     fn needs_mending(&mut self, id: &str) -> Option<f64> {
-        let held = self
-            .game
-            .get("barricades")
-            .call("get", &[id.to_variant(), VarDictionary::new().to_variant()])
+        let held = crate::zz_asks::dict(&self.game, "barricades")
+            .get(id)?
             .try_to::<VarDictionary>()
             .ok()
             .filter(|held| !held.is_empty())?;

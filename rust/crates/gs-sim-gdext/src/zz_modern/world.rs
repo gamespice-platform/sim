@@ -1,6 +1,8 @@
 //! `GSSimModernWorld`: a carried modern weapon's whole frame in one call: its pose, the sling onto the back and off it,
 //! the gun hand's grip meanwhile, the strap, a reload's magazine and the wait of a shot for the raised gun.
 
+mod equip;
+
 use godot::classes::{MeshInstance3D, Node, Node3D, RefCounted, Skeleton3D};
 use godot::prelude::*;
 use gs_sim_hold::pack_pose::smoothstep;

@@ -348,7 +348,18 @@ fn every(k: &Keys, b: &Gd<Object>) -> i64 {
                 dormant,
                 read(&config, &k.body_cheap_from),
             );
-            body.call(&k.set_stride, &[(packed & 255).to_variant()]);
+            let stride = (packed & 255).max(1);
+            static BODY: crate::stock::Stock =
+                crate::stock::Stock::new("zz_zombie_body.gd", &["set_stride"]);
+            if BODY.extends(&body) && BODY.own(&body) == 0 {
+                if body.get("stride").to::<i64>() != stride {
+                    body.set("stride", &stride.to_variant());
+                    let waited = body.get("variant").to::<i64>() % stride;
+                    body.set("_waited", &waited.to_variant());
+                }
+            } else {
+                body.call(&k.set_stride, &[stride.to_variant()]);
+            }
             write(&mut body, &k.cheap_step, (packed >> 8) != 0);
         }
     }

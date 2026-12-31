@@ -3,7 +3,7 @@ use super::rig_hooks::GSSimRigHooks;
 pub(super) mod merge;
 mod small;
 use godot::classes::{
-    ConfigFile, DisplayServer, FileAccess, MeshInstance3D, PackedScene, ProjectSettings,
+    ClassDb, ConfigFile, DisplayServer, FileAccess, MeshInstance3D, PackedScene, ProjectSettings,
     ResourceLoader, Script,
 };
 use godot::global::Error;
@@ -16,6 +16,12 @@ pub(crate) fn class(zee: bool) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(if zee { ZEE } else { AW }).ok()
 }
 fn imported(path: &str, zee: bool) -> bool {
+    if zee
+        && !path.to_ascii_lowercase().ends_with(".glb")
+        && !path.to_ascii_lowercase().ends_with(".gltf")
+    {
+        return true;
+    }
     let marker = format!("{path}.import");
     if !FileAccess::file_exists(&marker) {
         return true;
@@ -55,6 +61,39 @@ pub(crate) fn locate(cache: &Gd<Script>, path: &str, zee: bool) -> String {
     }
     real
 }
+/// External weapon packs and unimported project glTF scenes are packed in
+/// memory. All descendants must be owned by the root before packing.
+fn pack_file(path: &str) -> Option<Gd<PackedScene>> {
+    let db = ClassDb::singleton();
+    if !db.class_exists("GLTFDocument") || !db.class_exists("GLTFState") {
+        return None;
+    }
+    let mut document = db.instantiate("GLTFDocument").try_to::<Gd<Object>>().ok()?;
+    let state = db.instantiate("GLTFState").try_to::<Gd<Object>>().ok()?;
+    if document
+        .call("append_from_file", &vslice![path, state])
+        .to::<i64>()
+        != 0
+    {
+        return None;
+    }
+    let root = document
+        .call("generate_scene", &vslice![state])
+        .try_to::<Gd<Node>>()
+        .ok()?;
+    let mut pending = vec![root.clone()];
+    while let Some(node) = pending.pop() {
+        for mut child in node.get_children().iter_shared() {
+            child.set_owner(&root);
+            pending.push(child);
+        }
+    }
+    let mut packed = PackedScene::new_gd();
+    let ok = packed.pack(&root) == Error::OK;
+    root.free();
+    ok.then_some(packed)
+}
+
 pub(crate) fn scene(cache: &mut Gd<Script>, path: &GString, zee: bool) -> Option<Gd<PackedScene>> {
     let mut scenes = cache.get("_scenes").to::<VarDictionary>();
     if let Some(hit) = scenes.get(path) {
@@ -77,7 +116,14 @@ pub(crate) fn scene(cache: &mut Gd<Script>, path: &GString, zee: bool) -> Option
         let real = locate(cache, &path.to_string(), zee);
         let missing = !loader.exists(&real);
         let unimported = zee && real.starts_with("res://.deps/") || !imported(&real, zee);
-        if !missing && !unimported {
+        let file = real.to_ascii_lowercase();
+        let external = missing
+            && !real.starts_with("res://")
+            && (file.ends_with(".glb") || file.ends_with(".gltf"));
+        if zee && (external || unimported && !missing) && FileAccess::file_exists(&real) {
+            let absolute = ProjectSettings::singleton().globalize_path(&real);
+            scene = pack_file(&absolute.to_string());
+        } else if !missing && !unimported {
             scene = loader
                 .load(&real)
                 .and_then(|res| res.try_cast::<PackedScene>().ok());
@@ -87,25 +133,10 @@ pub(crate) fn scene(cache: &mut Gd<Script>, path: &GString, zee: bool) -> Option
                 && ProjectSettings::singleton()
                     .get_setting("gs_cloud/late_groups/pending")
                     .booleanize();
-            if pending && missing {
-                return None;
-            }
-            let result = cache
-                .call("scene", &vslice![path])
-                .try_to::<Gd<Object>>()
-                .ok()?;
-            if result.get("ok").booleanize() {
-                return result.get("value").try_to().ok();
-            }
             let mut complained = cache.get("_complained").to::<VarDictionary>();
             if !pending && !complained.contains_key(path) {
                 complained.set(path, true);
-                let message = result
-                    .get("error")
-                    .try_to::<Gd<Object>>()
-                    .ok()
-                    .map_or_else(GString::new, |v| v.get("message").stringify());
-                godot_warn!("could not load a weapon model at {path}: {message}");
+                godot_warn!("could not load a weapon model at {path} (resolved to {real})");
             }
             return None;
         }

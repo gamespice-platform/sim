@@ -1,3 +1,4 @@
+pub(super) mod art;
 pub(super) mod build;
 pub(super) mod dress;
 use super::{shot, view::GSSimModernView};

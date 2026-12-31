@@ -163,7 +163,48 @@ pub(super) fn slide_back(pose: &Pose) -> f64 {
     })
 }
 
-pub(super) fn action(pose: &mut Pose, name: &str, seconds: f64) {
+pub(super) fn set_weapon(
+    pose: &mut Gd<Object>,
+    id: &StringName,
+    source: &mut Gd<godot::classes::Script>,
+) {
+    use super::equip::art;
+    static POSE: crate::stock::Stock =
+        crate::stock::Stock::new("zz_weapon_pose.gd", &["set_weapon"]);
+    if !POSE.extends(pose) || POSE.own(pose) != 0 {
+        pose.call("set_weapon", &vslice![id]);
+        return;
+    }
+    let entry = art::row(source, id);
+    pose.set("weapon_id", &id.to_variant());
+    pose.set("profile", &art::profile(source, id).to_variant());
+    pose.set("motion", &art::motion(&entry).to_variant());
+    pose.set("_reload", &(-1.0f64).to_variant());
+    pose.set("slide_locked", &false.to_variant());
+    let name = match art::reload_class(source, id).to_string().as_str() {
+        "revolver" => "RELOAD_KEYS_REVOLVER",
+        "smg" => "RELOAD_KEYS_SMG",
+        "tube" => "RELOAD_KEYS_TUBE",
+        "bolt" => "RELOAD_KEYS_BOLT",
+        "pistol" => "RELOAD_KEYS_PISTOL",
+        "dmr" => "RELOAD_KEYS_DMR",
+        _ => "RELOAD_KEYS_GUN",
+    };
+    set_keys(pose, 1, name);
+    pose.set("_action", &(-1.0f64).to_variant());
+    for field in [
+        "_kick_pitch",
+        "_kick_pitch_v",
+        "_kick_back",
+        "_kick_back_v",
+        "_kick_yaw",
+        "_kick_yaw_v",
+    ] {
+        pose.set(field, &0.0f64.to_variant());
+    }
+}
+
+fn set_keys(pose: &Gd<impl Inherits<Object>>, index: i64, name: &str) {
     use godot::classes::Script;
     let Some(mut kernel) = pose.get("_kernel").try_to::<Gd<GSSimPackPose>>().ok() else {
         return;
@@ -186,7 +227,11 @@ pub(super) fn action(pose: &mut Pose, name: &str, seconds: f64) {
             rows.push(component.into());
         }
     }
-    kernel.bind_mut().set_keys(2, rows);
+    kernel.bind_mut().set_keys(index, rows);
+}
+
+pub(super) fn action(pose: &mut Pose, name: &str, seconds: f64) {
+    set_keys(pose, 2, name);
     pose.set("_action", &0.0.to_variant());
     pose.set("_action_seconds", &seconds.to_variant());
 }
@@ -271,6 +316,49 @@ pub struct GSSimModernPose {}
 
 #[godot_api]
 impl GSSimModernPose {
+    #[func]
+    fn model(id: StringName) -> Option<Gd<Node3D>> {
+        let source = super::equip::art::source()?;
+        super::equip::art::models::instantiate(&source, &id)
+    }
+    #[func]
+    fn muzzle(id: StringName) -> Vector3 {
+        super::equip::art::source().map_or(Vector3::ZERO, |mut source| {
+            super::equip::art::muzzle(&mut source, &id)
+        })
+    }
+    #[func]
+    fn sockets(id: StringName) -> VarDictionary {
+        super::equip::art::source().map_or_else(VarDictionary::new, |mut source| {
+            super::equip::art::sockets(&mut source, &id)
+        })
+    }
+    #[func]
+    fn parts(model: Option<Gd<Node3D>>, id: StringName) -> VarDictionary {
+        let Some((model, source)) = model.zip(super::equip::art::source()) else {
+            return VarDictionary::new();
+        };
+        super::equip::art::parts(&model, &super::equip::art::row(&source, &id))
+    }
+    #[func]
+    fn profile_for(id: StringName) -> VarDictionary {
+        super::equip::art::source().map_or_else(VarDictionary::new, |mut source| {
+            super::equip::art::profile(&mut source, &id)
+        })
+    }
+    #[func]
+    fn magazine(id: StringName) -> VarDictionary {
+        super::equip::art::source().map_or_else(VarDictionary::new, |mut source| {
+            super::equip::art::magazine(&mut source, &id)
+        })
+    }
+    #[func]
+    fn weapon(mut pose: Gd<Object>, id: StringName) {
+        if let Some(mut source) = super::equip::art::source() {
+            set_weapon(&mut pose, &id, &mut source);
+        }
+    }
+
     /// One frame of a `ZzModernWeaponPose`: its clocks, the aim and the kick springs. `speed` drives the walk bob.
     #[func]
     fn advance(mut pose: Pose, delta: f64, speed: f64) {

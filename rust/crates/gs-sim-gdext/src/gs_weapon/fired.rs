@@ -273,6 +273,20 @@ fn round_for(
     ammo_for(&mut types, weapon)
 }
 
+pub(crate) fn loaded_round(arsenal: &Gd<Object>, weapon: &StringName) -> Option<Gd<Object>> {
+    static STOCK: crate::stock::Stock =
+        crate::stock::Stock::new("gs_weapon_arsenal.gd", &["round_for", "ammo_of"]);
+    if !STOCK.extends(arsenal) || STOCK.own(arsenal) != 0 {
+        return object(&arsenal.clone().call("round_for", vslice![weapon]));
+    }
+    KEYS.with(|k| {
+        let loaded = entry(arsenal, &k.loaded_ammo, weapon)
+            .try_to::<StringName>()
+            .unwrap_or_default();
+        round_for(arsenal, weapon, &loaded, k)
+    })
+}
+
 /// [`stamp`] for a shot built elsewhere.
 pub(crate) fn load_round(
     shot: &mut Gd<Object>,

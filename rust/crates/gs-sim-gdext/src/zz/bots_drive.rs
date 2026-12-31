@@ -742,14 +742,30 @@ impl Drive {
         }
         bot.arsenal()
             .filter(|arsenal| arsenal.has_method("round_for"))
-            .and_then(|mut arsenal| object(arsenal.call("round_for", &[held.get("id")])))
+            .and_then(|arsenal| {
+                #[cfg(feature = "weapon")]
+                return crate::gs_weapon::fired::loaded_round(&arsenal, &held.get("id").to());
+                #[cfg(not(feature = "weapon"))]
+                object(arsenal.clone().call("round_for", &[held.get("id")]))
+            })
             .is_some_and(|round| field(&round, "penetration") > 0.0)
     }
 
     pub fn friend_in_way(&mut self, bot: &Bot, at: Vector3) -> bool {
         let level = object(self.game.get("combat"))
             .and_then(|combat| object(combat.get("rules")))
-            .and_then(|mut rules| rules.call("pass_through_level", &[]).try_to::<i64>().ok())
+            .and_then(|mut rules| {
+                static RULES: crate::stock::Stock =
+                    crate::stock::Stock::new("gs_damage_rules.gd", &["pass_through_level"]);
+                if !RULES.extends(&rules) || RULES.own(&rules) != 0 {
+                    return rules.call("pass_through_level", &[]).try_to::<i64>().ok();
+                }
+                Some(if rules.get("pass_through_team_mates").booleanize() {
+                    2
+                } else {
+                    i64::from(rules.get("pass_through_team_mate_at_muzzle").booleanize())
+                })
+            })
             .unwrap_or(1);
         if level >= 2 {
             return false;

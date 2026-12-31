@@ -74,7 +74,9 @@ fn pool(arsenal: &Gd<Object>, kind: &Variant) -> (i64, i64) {
         return (0, 0);
     };
     let of = |name: &str| {
-        let told = ammo.get(name).call("get", &[kind.clone(), 0.to_variant()]);
+        let told = crate::zz_asks::dict(&ammo, name)
+            .get(kind)
+            .unwrap_or_default();
         number(&told).unwrap_or(0.0) as i64
     };
     (of("_pools"), of("_caps"))
@@ -93,7 +95,7 @@ fn slots(arsenal: &Gd<Object>) -> Vec<(i64, Gd<Object>)> {
 }
 
 fn slot_def(arsenal: &Gd<Object>, slot: i64) -> Option<Gd<Object>> {
-    let slot = object(arsenal.get("_slots").call("get", &[slot.to_variant()]))?;
+    let slot = object(crate::zz_asks::dict(arsenal, "_slots").get(slot)?)?;
     object(slot.get("def"))
 }
 
@@ -130,12 +132,12 @@ impl Drive {
         let Some(arsenal) = bot.arsenal() else {
             return false;
         };
-        let held = arsenal.get("_slots");
+        let held = crate::zz_asks::dict(&arsenal, "_slots");
         self.kept
             .primary
             .iter()
             .flatten()
-            .any(|slot| held.call("has", &[slot.to_variant()]).booleanize())
+            .any(|slot| held.contains_key(*slot))
     }
 
     /// Picks the fire mode for the distance, and lets go of the trigger between single shots.
@@ -459,11 +461,9 @@ impl Drive {
         let Some(arsenal) = bot.arsenal() else {
             return false;
         };
-        let slot = object(
-            arsenal
-                .get("_slots")
-                .call("get", &[arsenal.get("_current")]),
-        );
+        let slot = crate::zz_asks::dict(&arsenal, "_slots")
+            .get(arsenal.get("_current"))
+            .and_then(object);
         let Some(slot) = slot else {
             return false;
         };

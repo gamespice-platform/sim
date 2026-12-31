@@ -1,4 +1,4 @@
-use super::{Obj, View, dress};
+use super::{Obj, View, art, dress};
 use crate::stock::Stock;
 use godot::classes::{MeshInstance3D, Script};
 use godot::prelude::*;
@@ -58,7 +58,7 @@ fn reload(
     art: &mut Gd<Script>,
 ) {
     arms.set("_reload_for", &id.to_variant());
-    let row = art.call("magazine_of", &vslice![id]).to::<VarDictionary>();
+    let row = art::magazine(art, id);
     if row.is_empty() {
         return;
     }
@@ -136,13 +136,12 @@ pub(in crate::zz_modern) fn show(mut view: View, id: StringName, draw: bool) {
     let Ok(mut art) = try_load::<Script>(&format!("{ROOT}zz_weapon_art.gd")) else {
         return;
     };
-    pose.call("set_weapon", &vslice![id]);
+    let entry = art::row(&art, &id);
+    super::super::pose::set_weapon(&mut pose, &id, &mut art);
     let profile = pose.get("profile").to::<VarDictionary>();
     view.set("_base_profile", &profile.duplicate_shallow().to_variant());
-    view.set("_base_muzzle", &art.call("muzzle_point", &vslice![id]));
-    let sockets = art
-        .call("socket_points", &vslice![id])
-        .to::<VarDictionary>();
+    view.set("_base_muzzle", &art::muzzle(&mut art, &id).to_variant());
+    let sockets = art::sockets(&mut art, &id);
     let palm = sockets
         .get("grip")
         .and_then(|v| v.try_to::<Vector3>().ok())
@@ -160,23 +159,20 @@ pub(in crate::zz_modern) fn show(mut view: View, id: StringName, draw: bool) {
     } else {
         Vector3::new(-0.02, y, z as f32)
     };
-    let Ok(mut hand) = try_load::<Script>(&format!("{ROOT}view/zz_view_arms.gd")) else {
-        return;
-    };
-    let kind = hand.call("kind_of", &vslice![id]).to::<StringName>();
+    let kind = art::kind(&entry, &id);
     let one =
         matches!(kind.to_string().as_str(), "knife" | "grenade" | "fists") || !support.is_finite();
     view.set("_palm", &palm.to_variant());
     view.set("_support", &support.to_variant());
     view.set("_hand_kind", &kind.to_variant());
     view.set("_one_handed", &one.to_variant());
-    view.set("_slide_travel", &art.call("slide_travel", &vslice![id]));
-    let Ok(model) = art.call("instantiate", &vslice![id]).try_to::<View>() else {
+    view.set("_slide_travel", &art::slide(&entry).to_variant());
+    let Some(model) = art::models::instantiate(&art, &id) else {
         return;
     };
     view.set("_model", &model.to_variant());
     holder.add_child(&model);
-    view.set("_parts", &art.call("make_parts", &vslice![model, id]));
+    view.set("_parts", &art::parts(&model, &entry).to_variant());
     let mag = try_load::<Script>(&format!("{ROOT}zz_magazine_cut.gd"))
         .ok()
         .and_then(|mut s| {
