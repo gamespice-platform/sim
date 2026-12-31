@@ -2,6 +2,7 @@
 //! how a sealed chunk's parts and records become the script's objects. The scripts whose static
 //! functions are needed are handed in, so no path into gs-replay is spelled here.
 
+use super::file;
 use super::log::GSSimReplayLog;
 use crate::names::{held, names, read, write};
 use godot::builtin::{VarArray, vdict};
@@ -67,7 +68,6 @@ pub struct GSSimReplayGlue {
     results: Option<Gd<Object>>,
     chunk_script: Option<Gd<Object>>,
     warn: Option<Callable>,
-    codes: Vector3i,
 }
 
 impl GSSimReplayGlue {
@@ -81,7 +81,7 @@ impl GSSimReplayGlue {
         })
     }
 
-    fn failed(&self, code: i32, message: &str, detail: &str) -> Variant {
+    fn failed(&self, code: &str, message: &str, detail: &str) -> Variant {
         self.results.clone().map_or(Variant::nil(), |mut r| {
             r.call(
                 &self.k.fail,
@@ -91,7 +91,7 @@ impl GSSimReplayGlue {
     }
 
     fn not_recording(&self) -> Variant {
-        self.failed(self.codes.x, "Not recording.", "")
+        self.failed("state", "Not recording.", "")
     }
 
     fn add(&self, of: &mut Gd<Object>, name: &StringName) {
@@ -99,7 +99,7 @@ impl GSSimReplayGlue {
         write(of, name, now + 1);
     }
 
-    fn refuse(&self, of: &mut Gd<Object>, code: i32, message: &str, detail: &str) -> Variant {
+    fn refuse(&self, of: &mut Gd<Object>, code: &str, message: &str, detail: &str) -> Variant {
         self.add(of, &self.k.refused);
         self.failed(code, message, detail)
     }
@@ -107,10 +107,19 @@ impl GSSimReplayGlue {
     fn backwards(&self, of: &mut Gd<Object>, tick: i64) -> Variant {
         let last = held::<GSSimReplayLog>(of, &self.k.log).map_or(-1, |log| log.bind().last_tick());
         let detail = format!("tick {tick} after {last}");
-        self.refuse(of, self.codes.y, "Replay ticks only move forward.", &detail)
+        self.refuse(of, "invalid", "Replay ticks only move forward.", &detail)
     }
 
-    /// Hands a freshly sealed chunk to the file and the ring. The log is not borrowed while the
+    /// Whether the writer still has its file open.
+    fn takes(&self, writer: &mut Gd<Object>) -> bool {
+        if file::is_stock_writer(writer) {
+            file::is_open(writer)
+        } else {
+            writer.call(&self.k.is_open, &[]).booleanize()
+        }
+    }
+
+    /// Hands a freshly sealed chunk to the file and the ring; a class of the game's own is called instead. The log is not borrowed while the
     /// script is called.
     fn deliver(&self, of: &mut Gd<Object>) -> Variant {
         let k = &self.k;
@@ -122,13 +131,18 @@ impl GSSimReplayGlue {
             return self.success(&Variant::nil());
         }
         let made = script.call(&k.create, &[]).to::<Gd<Object>>();
-        let chunk = fill(made, &parts).to_variant();
+        let mut sealed = fill(made, &parts);
+        let chunk = sealed.to_variant();
         self.add(of, &k.chunks);
         let mut result = self.success(&chunk);
         if let Some(mut writer) = held::<Object>(of, &k.writer)
-            && writer.call(&k.is_open, &[]).booleanize()
+            && self.takes(&mut writer)
         {
-            let wrote = writer.call(&k.write_chunk, std::slice::from_ref(&chunk));
+            let wrote = if file::is_stock_writer(&writer) {
+                file::append(&mut writer, &mut sealed)
+            } else {
+                writer.call(&k.write_chunk, std::slice::from_ref(&chunk))
+            };
             if !wrote.call("get", &[k.ok.to_variant()]).booleanize() {
                 // Finish what is there so the file on disk is complete and verifiable rather
                 // than a truncated one that reads like a crash.
@@ -150,14 +164,18 @@ impl GSSimReplayGlue {
             }
         }
         if let Some(mut ring) = held::<Object>(of, &k.ring) {
-            ring.call(&k.push, std::slice::from_ref(&chunk));
+            if file::is_stock_ring(&ring) {
+                file::keep(&mut ring, &sealed);
+            } else {
+                ring.call(&k.push, std::slice::from_ref(&chunk));
+            }
         }
         of.emit_signal(&k.chunk_sealed, &[chunk]);
         result
     }
 
     fn settle(&self, of: &mut Gd<Object>, status: i64, tick: i64, channel: &StringName) -> Variant {
-        let (quota, invalid) = (self.codes.z, self.codes.y);
+        let (quota, invalid) = ("quota", "invalid");
         match status {
             SEALED => self.deliver(of),
             BAD_CHANNEL => self.refuse(
@@ -199,7 +217,7 @@ impl GSSimReplayGlue {
             HOLDS_OBJECT => {
                 return self.refuse(
                     of,
-                    self.codes.y,
+                    "invalid",
                     "A keyframe holds plain data only.",
                     &format!("tick {tick}"),
                 );
@@ -222,7 +240,7 @@ impl GSSimReplayGlue {
                 }
                 return self.refuse(
                     of,
-                    self.codes.z,
+                    "quota",
                     "A replay record is larger than the limit.",
                     &why,
                 );
@@ -271,7 +289,7 @@ impl GSSimReplayGlue {
 
 #[godot_api]
 impl GSSimReplayGlue {
-    /// `codes` is (`CODE_STATE`, `CODE_INVALID`, `CODE_QUOTA`). The recorder is not kept alive from here.
+    /// The recorder is not kept alive from here.
     #[func]
     fn serve(
         &mut self,
@@ -279,13 +297,11 @@ impl GSSimReplayGlue {
         results: Gd<Object>,
         chunk_script: Gd<Object>,
         warn: Callable,
-        codes: Vector3i,
     ) {
         self.recorder = recorder.instance_id().to_i64();
         self.results = Some(results);
         self.chunk_script = Some(chunk_script);
         self.warn = Some(warn);
-        self.codes = codes;
     }
 
     /// `GSReplayRecorder.advance`.
@@ -354,16 +370,6 @@ impl GSSimReplayGlue {
         }
     }
 
-    /// The `GSResult` of a record the log answered `status` for.
-    #[func]
-    fn taken(&self, status: i64, tick: i64, channel: StringName) -> Variant {
-        crate::calls::hit("GSSimReplayGlue.taken");
-        match self.recorder() {
-            Some(mut of) => self.settle(&mut of, status, tick, &channel),
-            None => self.not_recording(),
-        }
-    }
-
     /// Seals what is pending and delivers it.
     #[func]
     fn seal(&self) -> Variant {
@@ -389,8 +395,7 @@ impl GSSimReplayGlue {
         fill(chunk, &parts)
     }
 
-    /// `GSReplayChunk.decode_records` as a `GSResult`. `codes` is (`CODE_QUOTA`, `CODE_VERSION`,
-    /// `CODE_PARSE`); `known` is whether this build reads the chunk's compression.
+    /// `GSReplayChunk.decode_records` as a `GSResult`; `known` is whether this build reads the chunk's compression.
     #[func]
     fn decode_chunk(
         chunk: Gd<Object>,
@@ -398,13 +403,12 @@ impl GSSimReplayGlue {
         known: bool,
         mut results: Gd<Object>,
         record_script: Gd<godot::classes::Script>,
-        codes: Vector3i,
     ) -> Variant {
         crate::calls::hit("GSSimReplayGlue.decode_chunk");
         let number = |name: &str| read::<i64>(&chunk, &StringName::from(name));
         let (seq, raw_size, compression) =
             (number("seq"), number("raw_size"), number("compression"));
-        let mut fail = |code: i32, message: &str, detail: String| {
+        let mut fail = |code: &str, message: &str, detail: String| {
             results.call(
                 "fail",
                 &[code.to_variant(), message.to_variant(), detail.to_variant()],
@@ -412,14 +416,14 @@ impl GSSimReplayGlue {
         };
         if raw_size > max_raw_bytes {
             return fail(
-                codes.x,
+                "quota",
                 "A chunk declares more data than this reader will unpack.",
                 format!("chunk {seq}: {raw_size} bytes, limit {max_raw_bytes}"),
             );
         }
         if !known {
             return fail(
-                codes.y,
+                "version",
                 "A chunk uses a compression this build does not know.",
                 format!("chunk {seq}: mode {compression}"),
             );
@@ -435,7 +439,7 @@ impl GSSimReplayGlue {
         );
         if decoded.get_type() == VariantType::STRING {
             return fail(
-                codes.z,
+                "parse",
                 "A chunk's records are malformed.",
                 format!("chunk {seq}: {decoded}"),
             );

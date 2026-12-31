@@ -107,7 +107,23 @@ crate::names::names!(Keys {
     ring,
     default_fov,
     history_seconds,
+    pending = "_pending",
+    held = "_held",
+    hold_fn,
+    lead_seconds,
+    post_seconds,
+    seconds,
+    slowmo_margin,
+    tick_rate,
 });
+
+static RING: crate::stock::Stock =
+    crate::stock::Stock::new("gs_killview_ring.gd", &["collect", "clip_for"]);
+static SERVER: crate::stock::Stock =
+    crate::stock::Stock::new("gs_killview_server.gd", &["_hold"]);
+/// `GSKillViewRing.VERSION`.
+const VERSION: i64 = 3;
+const CHANNEL: &str = "replay.killview";
 
 /// Every eye of a tick into its ring's track, in one call: gs-replay's `GSKillViewServer.record`.
 #[derive(GodotClass)]
@@ -234,9 +250,192 @@ impl GSSimKillViewEyes {
         }
         taken
     }
+
+    /// `GSKillViewRing.collect`: the clips of [param ring] ready at [param now], `[{victim, killer, clip}]`; one that
+    /// cannot be cut is dropped.
+    #[func]
+    pub(crate) fn collect(&self, mut ring: Gd<RefCounted>, now: f64) -> Array<VarDictionary> {
+        crate::calls::hit("GSSimKillViewEyes.collect");
+        let k = &self.n;
+        let mut out = Array::new();
+        let pending: Array<VarDictionary> = crate::names::read(&ring, &k.pending);
+        let Some(rules) = crate::names::held::<Object>(&ring, &k.rules) else {
+            return out;
+        };
+        if pending.is_empty() {
+            return out;
+        }
+        let post: f64 = crate::names::read(&rules, &k.post_seconds);
+        let own_cut = RING.own(&ring) & 2 != 0;
+        let mut keep: Array<VarDictionary> = Array::new();
+        for p in pending.iter_shared() {
+            let time: f64 = p.at("time").try_to_relaxed().unwrap_or_default();
+            if now < time + post {
+                keep.push(&p);
+                continue;
+            }
+            let (killer, info) = (p.at("killer"), p.at("info"));
+            let cut = if own_cut {
+                let res = ring.call("clip_for", &[killer.clone(), time.to_variant(), info]);
+                let of = |name: &str| res.call("get", &[name.to_variant()]);
+                if of("ok").booleanize() {
+                    Ok(of("value"))
+                } else {
+                    let why = of("error").call("get", &["message".to_variant()]);
+                    Err(why.stringify().to_string())
+                }
+            } else {
+                self.cut(&ring, &rules, &killer, time, &info)
+                    .map(|clip| clip.to_variant())
+                    .map_err(str::to_owned)
+            };
+            match cut {
+                Ok(clip) => {
+                    let mut row = VarDictionary::new();
+                    row.set("victim", &p.at("victim"));
+                    row.set("killer", &killer);
+                    row.set("clip", &clip);
+                    out.push(&row);
+                }
+                Err(why) => {
+                    let mut fields = VarDictionary::new();
+                    fields.set("killer", &killer.stringify());
+                    fields.set("why", why.as_str());
+                    crate::replay::file::debug(CHANNEL, "kill clip dropped", &fields);
+                }
+            }
+        }
+        if keep.len() != pending.len() {
+            crate::names::write(&mut ring, &k.pending, keep);
+        }
+        out
+    }
+
+    /// `GSKillViewRing.clip_for`: the clip, or the reason there is none as a `String`.
+    #[func]
+    fn clip_for(&self, ring: Gd<RefCounted>, killer: Variant, time: f64, info: Variant) -> Variant {
+        crate::calls::hit("GSSimKillViewEyes.clip_for");
+        let Some(rules) = crate::names::held::<Object>(&ring, &self.n.rules) else {
+            return NO_VIEW.to_variant();
+        };
+        match self.cut(&ring, &rules, &killer, time, &info) {
+            Ok(clip) => clip.to_variant(),
+            Err(why) => why.to_variant(),
+        }
+    }
+
+    /// `GSKillViewServer.collect`: the clips ready at [param time], `[{victim, clip, info}]`, each victim's respawn held
+    /// to its clip's end.
+    #[func]
+    pub(crate) fn deliver(
+        &self,
+        mut server: Gd<RefCounted>,
+        time: f64,
+        tick: i64,
+    ) -> Array<VarDictionary> {
+        crate::calls::hit("GSSimKillViewEyes.deliver");
+        let k = &self.n;
+        let mut out = Array::new();
+        let Some(mut ring) = crate::names::held::<RefCounted>(&server, &k.ring) else {
+            return out;
+        };
+        let ready = if RING.own(&ring) & 1 != 0 {
+            ring.call("collect", &[time.to_variant()])
+                .try_to::<Array<VarDictionary>>()
+                .unwrap_or_default()
+        } else {
+            self.collect(ring, time)
+        };
+        if ready.is_empty() {
+            return out;
+        }
+        let Some(rules) = crate::names::held::<Object>(&server, &k.rules) else {
+            return out;
+        };
+        let most: f64 = crate::names::read(&rules, &k.seconds);
+        let margin: f64 = crate::names::read(&server, &k.slowmo_margin);
+        let rate = crate::names::read::<i64>(&server, &k.tick_rate) as f64;
+        let own_hold = SERVER.own(&server) & 1 != 0;
+        for c in ready.iter_shared() {
+            let clip = crate::any_dict::element(&c.at("clip"));
+            let flat: PackedFloat32Array = clip
+                .get("f")
+                .and_then(|v| v.try_to().ok())
+                .unwrap_or_default();
+            let rows = flat.as_slice();
+            if rows.len() < STRIDE {
+                continue;
+            }
+            let span = f64::from(rows[rows.len() - STRIDE]) - f64::from(rows[0]);
+            let hold = most.min(span + margin);
+            let until = tick + (hold * rate).ceil() as i64;
+            let victim = c.at("victim");
+            if own_hold {
+                server.call("_hold", &[victim.clone(), until.to_variant()]);
+            } else {
+                let hold_fn: Option<Callable> = server.get(&k.hold_fn).try_to().ok();
+                if let Some(hold_fn) = hold_fn.filter(Callable::is_valid) {
+                    let target = hold_fn
+                        .call(&[victim.clone(), until.to_variant()])
+                        .try_to_relaxed::<i64>()
+                        .unwrap_or_default();
+                    if target >= 0 {
+                        let mut held: VarDictionary = crate::names::read(&server, &k.held);
+                        held.set(&victim, target);
+                    }
+                }
+            }
+            let mut fields = VarDictionary::new();
+            fields.set("victim", &victim);
+            fields.set("hold", hold);
+            crate::replay::file::debug(CHANNEL, "a kill view clip is ready", &fields);
+            let info = clip
+                .get("info")
+                .unwrap_or_else(|| VarDictionary::new().to_variant());
+            let mut row = VarDictionary::new();
+            row.set("victim", &victim);
+            row.set("clip", &clip);
+            row.set("info", &info);
+            out.push(&row);
+        }
+        out
+    }
 }
 
+const NO_VIEW: &str = "No recorded view for the killer.";
+
 impl GSSimKillViewEyes {
+    /// The wire form of a killer's view around a kill, or why there is none.
+    fn cut(
+        &self,
+        ring: &Gd<RefCounted>,
+        rules: &Gd<Object>,
+        killer: &Variant,
+        time: f64,
+        info: &Variant,
+    ) -> Result<VarDictionary, &'static str> {
+        let k = &self.n;
+        let tracks: VarDictionary = crate::names::read(ring, &k.tracks);
+        let track = tracks
+            .get(killer)
+            .and_then(|v| v.try_to::<Gd<GSSimKillViewTrack>>().ok())
+            .filter(|track| track.bind().ring.count > 0)
+            .ok_or(NO_VIEW)?;
+        let from = time - crate::names::read::<f64>(rules, &k.lead_seconds);
+        let to = time + crate::names::read::<f64>(rules, &k.post_seconds);
+        let flat = track.bind().clip(from, to, time);
+        if flat.is_empty() {
+            return Err("The killer's view does not cover the kill.");
+        }
+        let mut clip = VarDictionary::new();
+        clip.set("v", VERSION);
+        clip.set("killer", killer);
+        clip.set("cursor", crate::names::read::<bool>(rules, &k.include_cursor));
+        clip.set("f", &flat);
+        clip.set("info", info);
+        Ok(clip)
+    }
+
     fn open(&self, ring: Gd<RefCounted>) -> Option<Held> {
         let k = &self.n;
         let rules = crate::names::held::<Object>(&ring, &k.rules)?;
