@@ -1,7 +1,7 @@
 //! `GSSimGameFrame`: what GameSpice Game's own nodes do every frame or tick, whole in one call each. The state stays the
 //! scripts' fields, and a script method runs only when something changed, fell due or is overridden.
 
-use godot::classes::{Camera3D, Engine, Input, InputMap, Node, Time};
+use godot::classes::{Camera3D, Engine, INode, Input, InputMap, Node, Time};
 use godot::global::Key;
 use godot::prelude::*;
 
@@ -32,6 +32,32 @@ const MENU_OPEN: u32 = 4;
 const TYPING: u32 = 8;
 const BUSY: u32 = 16;
 const LIVE: u32 = 32;
+static GATE: Stock = Stock::new("gs_load_gate.gd", &["is_open"]);
+static CHAT: Stock = Stock::new("gs_game_chat_client.gd", &["is_typing"]);
+static LINK: Stock = Stock::new("gs_client_link_state.gd", &["is_connected_to_server"]);
+static SEALED: Stock = Stock::new("gs_net_message_registry.gd", &["is_sealed"]);
+fn shown(client: &Obj) -> bool {
+    obj(client, "gate").is_none_or(|mut gate| {
+        if GATE.extends(&gate) && GATE.own(&gate) == 0 {
+            int(&gate, "_state") == 2
+        } else {
+            told(&mut gate, "is_open")
+        }
+    })
+}
+fn chat_typing(chat: &Obj) -> bool {
+    if CHAT.own(chat) != 0 {
+        return told(&mut chat.clone(), "is_typing");
+    }
+    let Some(mut window) = obj(chat, "window") else {
+        return false;
+    };
+    static WINDOW: Stock = Stock::new("gs_chat_window.gd", &["is_open"]);
+    if WINDOW.extends(&window) && WINDOW.own(&window) == 0 {
+        return flag(&window, "_open");
+    }
+    told(&mut window, "is_open")
+}
 static FEEL: Stock = Stock::new("gs_game_combat_feel.gd", &["drive"]);
 static LOD: Stock = Stock::new("gs_game_npc_lod.gd", &["follow"]);
 
@@ -193,8 +219,13 @@ impl GSSimGameFrame {
                 feature = "weapon_net"
             )))]
             let handled = false;
-    #[cfg(all(feature="net_core",feature="net_bits",feature="snapshot",feature="coin_grab"))]
-            let handled=handled || crate::gs_net::template::server(&bridge,tick.to::<i64>());
+            #[cfg(all(
+                feature = "net_core",
+                feature = "net_bits",
+                feature = "snapshot",
+                feature = "coin_grab"
+            ))]
+            let handled = handled || crate::gs_net::template::server(&bridge, tick.to::<i64>());
             #[cfg(feature = "net_bits")]
             let handled =
                 handled || crate::zz_ticks::net::server_tick(&mut bridge, tick.to::<i64>());
@@ -485,7 +516,13 @@ impl GSSimGameFrame {
             match obj(&node, "net") {
                 Some(net) => {
                     let messages = obj(&net, "messages");
-                    if messages.is_some_and(|mut all| told(&mut all, "is_sealed")) {
+                    if messages.is_some_and(|mut all| {
+                        if SEALED.extends(&all) && SEALED.own(&all) == 0 {
+                            flag(&all, "_sealed")
+                        } else {
+                            told(&mut all, "is_sealed")
+                        }
+                    }) {
                         let wait = num(&node, "_ask_wait") - delta;
                         put(&mut node, "_ask_wait", wait);
                         if wait <= 0.0 {
@@ -539,7 +576,7 @@ impl GSSimGameFrame {
         } else {
             Input::singleton().is_physical_key_pressed(key)
         };
-        let wanted = held && !told(&mut chat, "is_typing");
+        let wanted = held && !chat_typing(&chat);
         if wanted != flag(&chat, "_talking") {
             chat.call("_talk", &[wanted.to_variant()]);
         }
@@ -588,6 +625,14 @@ impl GSSimGameFrame {
             let msec = Time::singleton().get_ticks_msec();
             i64::try_from(msec).unwrap_or(i64::MAX).to_variant()
         });
+        #[cfg(feature = "timer")]
+        if let Ok(due) = roster
+            .get("_due")
+            .try_to::<Gd<crate::deadlines::GSSimDeadlines>>()
+        {
+            crate::deadlines::GSSimDeadlines::poll(due, roster, loading.to(), now.to());
+        }
+        #[cfg(not(feature = "timer"))]
         if let Some(mut due) = obj(&roster, "_due") {
             due.call("poll", &[roster.to_variant(), loading, now]);
         }
@@ -671,14 +716,7 @@ impl GSSimGameFrame {
         let shown = if own & SHOWN != 0 {
             told(client, "is_shown")
         } else {
-            static GATE: Stock = Stock::new("gs_load_gate.gd", &["is_open"]);
-            obj(client, "gate").is_none_or(|mut gate| {
-                if GATE.extends(&gate) && GATE.own(&gate) == 0 {
-                    int(&gate, "_state") == 2
-                } else {
-                    told(&mut gate, "is_open")
-                }
-            })
+            shown(client)
         };
         if !shown {
             return true;
@@ -737,6 +775,9 @@ impl GSSimGameFrame {
         let Some(mut chat) = obj(client, "chat") else {
             return false;
         };
+        if CHAT.extends(&chat) {
+            return chat_typing(&chat);
+        }
         for method in ["is_typing", "is_open"] {
             if chat.has_method(method) {
                 return told(&mut chat, method);
@@ -761,8 +802,139 @@ impl GSSimGameFrame {
     fn connected(client: &Obj) -> bool {
         !flag(client, "offline")
             && obj(client, "link").is_some_and(|mut link| {
-                link.has_method("is_connected_to_server")
-                    && told(&mut link, "is_connected_to_server")
+                if LINK.extends(&link) && LINK.own(&link) == 0 {
+                    flag(&link, "_connected")
+                } else {
+                    link.has_method("is_connected_to_server")
+                        && told(&mut link, "is_connected_to_server")
+                }
             })
+    }
+}
+
+/// The module base also serves plugins outside gs-game. Only game modules
+/// have a world and the shared network clock.
+#[derive(GodotClass)]
+#[class(base=Node,init,tool)]
+pub struct GSSimGameModuleNode {
+    #[init(val=GSSimGameFrame::new_gd())]
+    frame: Gd<GSSimGameFrame>,
+    base: Base<Node>,
+}
+#[godot_api]
+impl INode for GSSimGameModuleNode {
+    fn physics_process(&mut self, delta: f64) {
+        let module = self.to_gd().upcast::<Object>();
+        if MODULE.extends(&module) {
+            GSSimGameFrame::module(self.frame.clone(), module, delta);
+        }
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimGameClientNode {
+    #[init(val=GSSimGameFrame::new_gd())]
+    frame: Gd<GSSimGameFrame>,
+    base: Base<Node>,
+}
+#[godot_api]
+impl INode for GSSimGameClientNode {
+    fn process(&mut self, _delta: f64) {
+        let client = self.to_gd().upcast::<Object>();
+        if CLIENT.extends(&client) {
+            GSSimGameFrame::client(self.frame.clone(), client);
+        }
+    }
+}
+#[godot_api]
+impl GSSimGameClientNode {
+    #[func(gd_self)]
+    fn is_input_blocked(this: Gd<Self>) -> bool {
+        GSSimGameFrame::blocks(&mut this.upcast())
+    }
+    #[func(gd_self)]
+    fn is_shown(this: Gd<Self>) -> bool {
+        shown(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn is_menu_open(this: Gd<Self>) -> bool {
+        GSSimGameFrame::menu(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn _chat_typing(this: Gd<Self>) -> bool {
+        GSSimGameFrame::types(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn _busy(this: Gd<Self>) -> bool {
+        GSSimGameFrame::holds(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn is_in_live_game(this: Gd<Self>) -> bool {
+        GSSimGameFrame::connected(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn _refresh_blocked(this: Gd<Self>, #[opt(default=Variant::nil())] _unused: Variant) {
+        GSSimGameFrame::refresh_blocked(&mut this.upcast());
+    }
+}
+
+/// These nodes each have one process callback, selected from their stock
+/// script the first time they enter the tree.
+#[derive(Clone, Copy)]
+enum Loop {
+    Loadouts,
+    Actions,
+    Chat,
+    Slides,
+    Host,
+}
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimGameFrameNode {
+    #[init(val=GSSimGameFrame::new_gd())]
+    frame: Gd<GSSimGameFrame>,
+    process: Option<Loop>,
+    base: Base<Node>,
+}
+#[godot_api]
+impl INode for GSSimGameFrameNode {
+    fn enter_tree(&mut self) {
+        static LOADOUTS: Stock = Stock::new("gs_game_avatar_loadouts.gd", &[]);
+        static ACTIONS: Stock = Stock::new("gs_game_avatar_action_client.gd", &[]);
+        static SLIDES: Stock = Stock::new("gs_game_slide_sounds.gd", &[]);
+        static HOST: Stock = Stock::new("gs_game_sim_server.gd", &[]);
+        let node = self.to_gd().upcast::<Object>();
+        self.process = [
+            (&LOADOUTS, Loop::Loadouts),
+            (&ACTIONS, Loop::Actions),
+            (&CHAT, Loop::Chat),
+            (&SLIDES, Loop::Slides),
+            (&HOST, Loop::Host),
+        ]
+        .into_iter()
+        .find_map(|(script, kind)| script.extends(&node).then_some(kind));
+    }
+    fn process(&mut self, delta: f64) {
+        let Some(kind) = self.process else {
+            return;
+        };
+        let frame = self.frame.clone();
+        let node = self.to_gd();
+        match kind {
+            Loop::Loadouts => GSSimGameFrame::loadouts(frame, node.upcast(), delta),
+            Loop::Actions => GSSimGameFrame::actions(frame, node.upcast(), delta),
+            Loop::Chat => GSSimGameFrame::talk(frame, node.upcast()),
+            Loop::Slides => GSSimGameFrame::slides(frame, node.upcast()),
+            Loop::Host => GSSimGameFrame::sim_host(frame, node.upcast(), delta),
+        }
+    }
+}
+#[godot_api]
+impl GSSimGameFrameNode {
+    #[func(gd_self)]
+    fn is_typing(this: Gd<Self>) -> bool {
+        let node = this.upcast::<Object>();
+        CHAT.extends(&node) && chat_typing(&node)
     }
 }
