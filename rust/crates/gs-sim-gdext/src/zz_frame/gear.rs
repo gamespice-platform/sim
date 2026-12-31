@@ -122,7 +122,7 @@ fn arm(client: &mut Obj, id: &StringName) {
         feel.call("attach", vslice![arsenal]);
     }
     if obj(&arsenal, "attachments").is_none() {
-        client.call("_wear_fittings", &[]);
+        crate::zz_client_fx::menus::inventory::fits::wear(client);
     }
     let def = inventory::definition(&arsenal, id);
     let wider = if def.as_ref().is_some_and(|def| int(def, "slot") == 5) {

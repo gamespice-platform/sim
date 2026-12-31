@@ -261,6 +261,19 @@ fn key(c: &mut Obj, event: &Gd<InputEvent>) -> bool {
     }
     if down("gs_menu_weapon_attach") {
         if !is_spectating(c) {
+            #[cfg(all(
+                feature = "present",
+                feature = "survivors",
+                feature = "weapon",
+                feature = "zombie"
+            ))]
+            crate::zz_client_fx::menus::inventory::fits::open(c);
+            #[cfg(not(all(
+                feature = "present",
+                feature = "survivors",
+                feature = "weapon",
+                feature = "zombie"
+            )))]
             c.call("open_fitting", &[]);
         }
     } else if down("zz_view") {

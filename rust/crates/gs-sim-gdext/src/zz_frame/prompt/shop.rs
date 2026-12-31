@@ -227,7 +227,7 @@ pub(super) fn follow(client: &mut Obj) {
     }
 }
 
-fn suspend(client: &mut Obj, held: bool) {
+pub(crate) fn suspend(client: &mut Obj, held: bool) {
     if FITTING.own(client) & 8 != 0 {
         client.call("_suspend_input", vslice![held]);
     } else {
@@ -246,7 +246,7 @@ fn suspend(client: &mut Obj, held: bool) {
     }
 }
 
-fn chat(client: &mut Obj, visible: bool) {
+pub(crate) fn chat(client: &mut Obj, visible: bool) {
     if FITTING.own(client) & 4 != 0 {
         client.call("_chat_shown", vslice![visible]);
     } else if let Some(mut window) = obj(client, "chat").and_then(|chat| obj(&chat, "window")) {

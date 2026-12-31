@@ -1,6 +1,8 @@
 //! The inventory timer only redraws when the owner, fit or display order
 //! changed. Its live preview and the HUD sample the same carried slots.
 use super::GSSimZzInventoryPreviewNode;
+pub(crate) mod fits;
+mod slots;
 use crate::{
     game_frame::{num, obj},
     gs_weapon::{carry, fitting},
@@ -62,7 +64,7 @@ fn fit(client: &mut Obj, id: &StringName, code: i64) -> Option<Obj> {
         return as_obj(&client.call("_fitting_of", vslice![id, code]));
     }
     if !flag(client, "_fittings_read") || CLIENT.own(client) & 4 != 0 {
-        client.call("_saved_fittings", &[]);
+        fits::saved(client);
     }
     if let Some(saved) = dict(client, "_fittings")
         .get(&id.to_variant())
@@ -221,7 +223,7 @@ fn state(client: &mut Obj) -> VarDictionary {
     out
 }
 
-fn refresh(menu: &mut Obj) {
+pub(crate) fn refresh(menu: &mut Obj) {
     if MENU.own(menu) & 1 != 0 {
         menu.call("refresh", &[]);
         return;

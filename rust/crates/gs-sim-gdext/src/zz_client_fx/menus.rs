@@ -1,6 +1,6 @@
 //! One model thumbnail at a time, and the inventory's live avatar.
 #[cfg(all(feature = "weapon", feature = "zombie"))]
-mod inventory;
+pub(crate) mod inventory;
 pub(crate) mod pictures;
 use godot::classes::{
     HBoxContainer, IHBoxContainer, INode, Node, ResourceLoader, resource_loader::ThreadLoadStatus,
