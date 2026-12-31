@@ -1019,3 +1019,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1014 | Move Zombie Zone camera placement, spectator controls, hands and flinches into Rust. |
 | 1015 | Bind gloves, repair weights and fit arms to the grip in Rust. |
 | 1016 | Deliver arena world, hunter, prop and toy state through native network routes. |
+| 1017 | Route shared chat and reliable game delivery through Rust. |

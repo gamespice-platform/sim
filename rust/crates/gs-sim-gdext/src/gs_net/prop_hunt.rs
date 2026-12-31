@@ -153,7 +153,7 @@ pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByt
     }
     true
 }
-fn tell(bridge: &Obj, peer: i64, kind: i64, body: &PackedByteArray) {
+pub(crate) fn tell(bridge: &Obj, peer: i64, kind: i64, body: &PackedByteArray) {
     if peer <= 0 || body.is_empty() {
         return;
     }

@@ -802,5 +802,9 @@ pub(crate) fn send_chat(bridge: &mut Obj, peer: i64, wire: &VarDictionary) -> bo
             return true;
         }
     }
+    #[cfg(feature = "net_bits")]
+    if super::chat::send(bridge, peer, wire) {
+        return true;
+    }
     false
 }

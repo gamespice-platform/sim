@@ -124,3 +124,65 @@ pub(crate) fn ask_say(bridge: &mut Obj, channel: &StringName, text: &GString) ->
     }
     false
 }
+
+/// A stock router can send the already addressed line directly to the game's
+/// reliable channel. A game overriding either the line or transport keeps its hook.
+#[cfg(feature = "net_core")]
+pub(super) fn send(bridge: &mut Obj, peer: i64, wire: &VarDictionary) -> bool {
+    use crate::stock::Stock;
+    macro_rules! arena {
+        ($file:literal,$kind:literal,$channel:path) => {{
+            static BRIDGE: Stock = Stock::new($file, &["send_chat", "_tell"]);
+            if BRIDGE.extends(bridge) && BRIDGE.own(bridge) == 0 {
+                $channel.tell(bridge, peer, $kind, &write(bridge, wire));
+                return true;
+            }
+        }};
+    }
+    #[cfg(all(
+        feature = "deathrun",
+        feature = "motor",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    arena!("dr_net_bridge.gd", 11, crate::deathrun_port::net::CHANNEL);
+    #[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]
+    arena!(
+        "hs_net_bridge_state.gd",
+        10,
+        crate::hide_seek_port::net::CHANNEL
+    );
+    #[cfg(all(feature = "brain", feature = "doors", feature = "crowd"))]
+    arena!("mm_net_bridge.gd", 10, crate::murder::net::CHANNEL);
+    #[cfg(all(feature = "seek", feature = "brain"))]
+    {
+        static PH: Stock = Stock::new("ph_net_bridge.gd", &["send_chat"]);
+        if PH.extends(bridge) && PH.own(bridge) == 0 {
+            super::prop_hunt::tell(bridge, peer, 11, &write(bridge, wire));
+            return true;
+        }
+    }
+    #[cfg(feature = "witches")]
+    {
+        static LM: Stock = Stock::new("lm_net_bridge_client.gd", &["send_chat", "_tell"]);
+        if LM.extends(bridge) && LM.own(bridge) == 0 {
+            crate::lm_port::net::events::tell(bridge, peer, 6, wire.to_variant());
+            return true;
+        }
+    }
+    static DD: Stock = Stock::new("dd_net_bridge.gd", &["send_chat", "_tell"]);
+    if DD.extends(bridge) && DD.own(bridge) == 0 {
+        if crate::game_frame::obj(bridge, "link").is_some() {
+            let field = |name: &str| wire.get(name).map_or_else(GString::new, |v| v.stringify());
+            let line = format!("{}: {}", field("from"), field("text"));
+            crate::delivery::net::tell(
+                bridge,
+                peer,
+                5,
+                &vdict! {"text"=>line,"tone"=>"chat","wire"=>wire}.to_variant(),
+            );
+        }
+        return true;
+    }
+    false
+}

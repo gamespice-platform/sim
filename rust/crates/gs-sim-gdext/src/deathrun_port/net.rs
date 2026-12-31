@@ -31,7 +31,7 @@ pub(crate) static BRIDGE: Stock = Stock::new(
 pub(crate) fn ask_view(bridge: &Gd<Object>, kind: i64, body: &PackedByteArray) {
     CHANNEL.ask(bridge, kind, body);
 }
-static CHANNEL: m::Channel = m::Channel {
+pub(crate) static CHANNEL: m::Channel = m::Channel {
     event: "_event_type",
     request: "_request_type",
     event_name: "dr.event",

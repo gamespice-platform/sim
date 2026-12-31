@@ -18,6 +18,7 @@ static LINK: Stock = Stock::new(
         "send_voice",
         "_live",
         "_cost",
+        "send_chat",
     ],
 );
 
@@ -197,6 +198,7 @@ fn cost(link: &Obj, kind: StringName, direction: i64, payload: &PackedByteArray)
     if LINK.own(link) & 64 != 0 {
         link.clone().call(
             "_cost",
+            "send_chat",
             &[args[0].clone(), args[1].clone(), payload.to_variant()],
         );
         return;
@@ -381,6 +383,14 @@ impl GSSimGameNetLink {
         cost(&this.upcast::<Object>(), kind, sent, &payload);
     }
 
+    #[func(gd_self)]
+    fn send_chat(this: Gd<Self>, peer_id: i64, wire: VarDictionary) {
+        if let Some(mut bridge) = obj(&this.upcast(), "bridge")
+            && !super::game_io::send_chat(&mut bridge, peer_id, &wire)
+        {
+            bridge.call("send_chat", vslice![peer_id, wire]);
+        }
+    }
     #[func(gd_self)]
     fn send_snapshot(this: Gd<Self>, peer_id: i64, payload: PackedByteArray) {
         send_stock(

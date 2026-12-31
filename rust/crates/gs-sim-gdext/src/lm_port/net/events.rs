@@ -46,7 +46,7 @@ fn read(bytes: &PackedByteArray) -> VarDictionary {
     }
     Json::parse_string(&text).try_to().unwrap_or_default()
 }
-fn tell(bridge: &Obj, peer: i64, kind: i64, data: Variant) {
+pub(crate) fn tell(bridge: &Obj, peer: i64, kind: i64, data: Variant) {
     if peer <= 0 || m::held(bridge, "net").is_none() {
         return;
     }
