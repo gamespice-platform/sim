@@ -122,7 +122,7 @@ fn object(v: &Variant) -> Option<Gd<Object>> {
     v.try_to::<Option<Gd<Object>>>().ok().flatten()
 }
 
-fn number(kind: &StringName) -> i64 {
+pub(crate) fn number(kind: &StringName) -> i64 {
     let at = KINDS.iter().position(|k| *kind == *k);
     at.map_or(SHOT, |at| at as i64)
 }

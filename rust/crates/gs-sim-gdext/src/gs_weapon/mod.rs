@@ -26,7 +26,7 @@ pub(crate) use net_pull::GSSimWeaponPull;
 mod outcome;
 mod picture;
 pub(crate) use picture::GSSimRigPicture;
-mod record;
+pub(crate) mod record;
 mod rig;
 pub(crate) use rig::GSSimRigIdle;
 #[cfg(all(feature = "motor", feature = "players", feature = "present"))]

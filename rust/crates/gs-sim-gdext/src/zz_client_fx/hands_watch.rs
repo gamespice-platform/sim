@@ -3,11 +3,13 @@
 use std::collections::HashMap;
 
 use godot::builtin::AnyDictionary;
-use godot::classes::Node;
+use godot::classes::{INode, Node, Script};
 use godot::prelude::*;
 
 use super::object;
+use crate::gs_weapon::sounds::{self, Handling};
 use crate::zz_own::says_again;
+type Obj = Gd<Object>;
 
 /// What `changed` says of a player.
 const DREW: i64 = 0;
@@ -92,18 +94,379 @@ impl Seen {
         let asked = Some((slot.try_to::<i64>().unwrap_or(0), dealt.hash_u32()));
         if self.asked != asked {
             self.asked = asked;
-            self.by_slot = player
-                .clone()
-                .call("held_by_slot", &[dealt, slot])
-                .try_to()
-                .unwrap_or_default();
+            self.by_slot = by_slot(player, &dealt, &slot);
         }
         self.by_slot.clone()
     }
 }
 
+fn weapon(id: &StringName) -> Option<Obj> {
+    let mut script = godot::tools::try_load::<Script>("res://game/zz_weapons.gd").ok()?;
+    let mut rows = script.get("_by_id").to::<VarDictionary>();
+    if rows.is_empty() {
+        script.call("all_defs", &[]);
+        rows = script.get("_by_id").to()
+    }
+    object(rows.get(id)?)
+}
+
+fn by_slot(player: &Obj, dealt: &Variant, slot: &Variant) -> StringName {
+    if says_again(player, &["held_by_slot"]) {
+        return player
+            .clone()
+            .call("held_by_slot", &[dealt.clone(), slot.clone()])
+            .to();
+    }
+    let number = slot.to::<i64>();
+    if number > 0
+        && let Ok(ids) = dealt.try_to::<Array<StringName>>()
+    {
+        for id in ids.iter_shared() {
+            if weapon(&id).is_some_and(|def| def.get("slot").to::<i64>() == number) {
+                return id;
+            }
+        }
+    }
+    StringName::default()
+}
+
+fn held(who: &Obj) -> StringName {
+    let id = held_id(who, object(who.get("weapons")).as_ref());
+    if id.is_empty() && flag(who, "mirrored") {
+        return by_slot(who, &who.get("dealt"), &who.get("mirror_slot"));
+    }
+    id
+}
+
+fn at(audio: &mut Obj, id: &StringName, where_: Vector3) -> bool {
+    if says_again(audio, &["at"]) {
+        return audio.call("at", &vslice![id, where_]).to::<i64>() != 0;
+    }
+    let Some(mut manager) = object(audio.get("manager")) else {
+        return false;
+    };
+    #[cfg(feature = "audio")]
+    if let Ok(node) = manager.clone().try_cast::<Node>()
+        && let Some(desk) = crate::shot_player::desk_of(&node)
+    {
+        return desk.bind().play_at(id, where_, 1.0, 1.0) != 0;
+    }
+    manager
+        .call("play_at", &vslice![id, where_, 1.0])
+        .to::<i64>()
+        != 0
+}
+
+fn shot(audio: &mut Obj, where_: Vector3, kind: i64, id: &StringName) {
+    if says_again(audio, &["on_weapon"]) {
+        audio.call("on_weapon", &vslice![where_, kind, id]);
+        return;
+    }
+    if kind != 2
+        && (id == "bow" || id == "crossbow")
+        && at(
+            audio,
+            &StringName::from(format!("zz_report_{id}").as_str()),
+            where_,
+        )
+    {
+        return;
+    }
+    if let Some(mut shots) = object(audio.get("shots"))
+        && layered(&mut shots, id, kind, where_)
+    {
+        return;
+    }
+    let name = match kind {
+        1 => "weapon_shot",
+        2 => "weapon_swing",
+        3 => "weapon_launch",
+        4 => "weapon_beam",
+        5 => "weapon_throw",
+        _ => return,
+    };
+    at(audio, &name.into(), where_);
+}
+
+fn layered(shots: &mut Obj, id: &StringName, kind: i64, at: Vector3) -> bool {
+    if says_again(shots, &["fire", "class_of"]) {
+        return shots.call("fire", &vslice![id, kind, at]).booleanize();
+    }
+    let Some(mut player) = object(shots.get("player")) else {
+        return false;
+    };
+    let Some(mut class) = shots.get_script() else {
+        return false;
+    };
+    let mut rows = class.get("_classes").to::<VarDictionary>();
+    if !class.get("_classes_read").booleanize() {
+        rows = class.call("_pack_classes", &[]).to()
+    }
+    let Ok(mut stock) =
+        godot::tools::try_load::<Script>("res://addons/gs_audio/core/gs_audio_shot_stock.gd")
+    else {
+        return false;
+    };
+    let counts = stock
+        .get_script_constant_map()
+        .get("COUNTS")
+        .map_or_else(VarDictionary::new, |v| v.to());
+    let mut named = rows.get(id).map_or_else(StringName::default, |v| v.to());
+    if named == "bash" {
+        named = "swing".into()
+    }
+    if !counts.contains_key(&named) {
+        named = match kind {
+            1 => "rifle",
+            2 => "swing",
+            3 => "launcher",
+            4 => "beam",
+            5 => "throw",
+            _ => return false,
+        }
+        .into()
+    }
+    let name = stock.call("id_of", &vslice![named]).to::<StringName>();
+    let suppressed = id == "zz_vss";
+    if !player.get("_native").is_nil() {
+        return crate::shot_report::fire_layers(&player, &name, at, suppressed, 0.0);
+    }
+    player
+        .call("fire", &vslice![name, at, suppressed])
+        .try_to::<Obj>()
+        .is_ok_and(|result| result.get("ok").booleanize() && result.get("value").to::<i64>() > 0)
+}
+
+fn report(node: &mut Obj, who: &Obj, kind: i64) {
+    if says_again(node, &["used_by"]) {
+        node.call("used_by", &vslice![who, kind]);
+        return;
+    }
+    let Some(mut audio) = object(node.get("audio")) else {
+        return;
+    };
+    let id = held(who);
+    shot(&mut audio, who.get("global_position").to(), kind, &id);
+    node.emit_signal(
+        "heard",
+        &vslice![who.get("player_id"), StringName::from("use")],
+    );
+}
+
+fn dry(node: &mut Obj, who: &Obj) {
+    if says_again(node, &["dry"]) {
+        node.call("dry", &vslice![who]);
+        return;
+    }
+    let Ok(mut fx) = node.get("_fx").try_to::<Gd<Node3D>>() else {
+        return;
+    };
+    sounds::play(
+        &mut fx,
+        &held(who),
+        who.get("global_position").to(),
+        Handling::Dry,
+    );
+    node.emit_signal(
+        "heard",
+        &vslice![who.get("player_id"), StringName::from("dry")],
+    );
+}
+
+fn change(node: &mut Obj, players: &AnyDictionary, id: Variant, held: StringName, what: i64) {
+    if says_again(node, &["_on_change"]) {
+        node.call("_on_change", &vslice![id, held, what]);
+        return;
+    }
+    let mine = node.get("mine").to::<Callable>();
+    if mine.is_valid() && mine.call(std::slice::from_ref(&id)).booleanize() {
+        return;
+    }
+    let Some(who) = players.get(&id).and_then(object) else {
+        return;
+    };
+    let Ok(mut fx) = node.get("_fx").try_to::<Gd<Node3D>>() else {
+        return;
+    };
+    let def = weapon(&held);
+    let stage = if what == DREW {
+        "draw"
+    } else if what == RELOAD_BEGAN {
+        "reload_out"
+    } else {
+        "reload_in"
+    };
+    let action = if what == DREW {
+        if held.is_empty() {
+            return;
+        }
+        if says_again(node, &["_draw"]) {
+            node.call("_draw", &vslice![id, who, held]);
+            return;
+        }
+        Handling::Equip(def.is_some_and(|def| {
+            def.get("tags")
+                .to::<Array<StringName>>()
+                .contains(&StringName::from("thrown"))
+        }))
+    } else {
+        if says_again(node, &["_reload"]) {
+            node.call("_reload", &vslice![id, who, held, what == RELOAD_BEGAN]);
+            return;
+        }
+        if def.is_some_and(|def| flag(&def, "reload_per_round")) {
+            if what == RELOAD_BEGAN {
+                return;
+            }
+            Handling::Shell
+        } else {
+            Handling::Reload(stage.into())
+        }
+    };
+    sounds::play(&mut fx, &held, who.get("global_position").to(), action);
+    node.emit_signal("heard", &vslice![id, StringName::from(stage)]);
+}
+
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimZzHandsSoundsNode {
+    base: Base<Node>,
+}
+
+#[godot_api]
+impl INode for GSSimZzHandsSoundsNode {
+    fn process(&mut self, _delta: f64) {
+        let mut node = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        if says_again(&node, &["watch"]) {
+            node.call("watch", &[]);
+            return;
+        }
+        if let Ok(watch) = node.get("_changes").try_to::<Gd<GSSimZzHandsWatch>>() {
+            GSSimZzHandsWatch::watch(watch, node)
+        }
+    }
+}
+
 #[godot_api]
 impl GSSimZzHandsWatch {
+    #[func(gd_self)]
+    fn watch(mut this: Gd<Self>, mut node: Obj) {
+        if node.get("_fx").is_nil() {
+            return;
+        }
+        let Some(game) = object(node.get("game")) else {
+            return;
+        };
+        let players = game.get("players").to::<AnyDictionary>();
+        let changed = this.bind_mut().changed(players.clone());
+        for index in (0..changed.len()).step_by(3) {
+            change(
+                &mut node,
+                &players,
+                changed.at(index),
+                changed.at(index + 1).to(),
+                changed.at(index + 2).to(),
+            );
+        }
+    }
+
+    #[func(gd_self)]
+    fn arm(this: Gd<Self>, node: Obj, mut rig: Obj, camera: Gd<Node3D>, own: Obj) {
+        if let Some(mut fx) = object(rig.get("_fx")) {
+            fx.set(
+                "shot_sound",
+                &this.callable("muted").bind(&vslice![node]).to_variant(),
+            )
+        }
+        let callback = if node.has_method("_on_own_used") {
+            node.callable("_on_own_used").bind(&vslice![camera, own])
+        } else {
+            this.callable("own_used").bind(&vslice![camera, own, node])
+        };
+        rig.connect("used", &callback);
+    }
+
+    #[func]
+    fn muted(
+        &self,
+        _id: StringName,
+        _kind: StringName,
+        _at: Vector3,
+        _indoors: bool,
+        node: Obj,
+    ) -> bool {
+        !node.get("audio").is_nil()
+    }
+
+    #[func]
+    fn own_used(&self, outcome: Obj, camera: Gd<Node3D>, own: Obj, node: Obj) {
+        if camera.is_instance_valid()
+            && own.is_instance_valid()
+            && let Some(mut audio) = object(node.get("audio"))
+        {
+            shot(
+                &mut audio,
+                camera.get_global_position(),
+                crate::gs_weapon::record::number(&outcome.get("kind").to()),
+                &held_id(&own, object(own.get("weapons")).as_ref()),
+            );
+        }
+    }
+
+    #[func(gd_self)]
+    fn listen(this: Gd<Self>, node: Obj, armed: Obj) {
+        let Some(mut rig) = object(armed.get("weapons")) else {
+            return;
+        };
+        let callback = if node.has_method("_on_rig_used") {
+            node.callable("_on_rig_used").bind(&vslice![armed])
+        } else {
+            this.callable("rig_used").bind(&vslice![armed, node])
+        };
+        if rig.is_connected("used", &callback) {
+            return;
+        }
+        rig.connect("used", &callback);
+        if let Some(mut arsenal) = object(rig.get("arsenal")) {
+            let callback = if node.has_method("_on_rig_dry") {
+                node.callable("_on_rig_dry").bind(&vslice![armed])
+            } else {
+                this.callable("rig_dry").bind(&vslice![armed, node])
+            };
+            arsenal.connect("dry_used", &callback);
+        }
+    }
+
+    #[func]
+    fn rig_used(&self, outcome: Obj, armed: Obj, mut node: Obj) {
+        if armed.is_instance_valid() {
+            report(
+                &mut node,
+                &armed,
+                crate::gs_weapon::record::number(&outcome.get("kind").to()),
+            )
+        }
+    }
+    #[func]
+    fn rig_dry(&self, _slot: i64, armed: Obj, mut node: Obj) {
+        if armed.is_instance_valid() {
+            dry(&mut node, &armed)
+        }
+    }
+    #[func]
+    fn fired(mut node: Obj, who: Obj, kind: i64) {
+        report(&mut node, &who, kind)
+    }
+    #[func]
+    fn click(mut node: Obj, who: Obj) {
+        dry(&mut node, &who)
+    }
+    #[func]
+    fn held_of(who: Obj) -> StringName {
+        held(&who)
+    }
+
     /// What changed since the last call, three entries a player: the id, the weapon now held, and what happened (0 drew,
     /// 1 a reload began, 2 it ended). The first sight of somebody says nothing.
     #[func]
