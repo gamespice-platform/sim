@@ -34,6 +34,30 @@ pub struct GSSimFcTickGame {}
 
 #[godot_api]
 impl GSSimFcTickGame {
+    #[cfg(feature = "weapon")]
+    #[func]
+    fn give_bot_loadout(mut game: Gd<Object>, mut player: Gd<Object>) -> bool {
+        super::kit::bot(&mut game, &mut player)
+    }
+
+    #[cfg(feature = "weapon")]
+    #[func]
+    fn give_loadout(mut player: Gd<Object>, entries: AnyArray) {
+        super::kit::give(&mut player, entries);
+    }
+
+    #[cfg(feature = "weapon")]
+    #[func]
+    fn give_default_loadout(mut player: Gd<Object>) {
+        super::kit::give_default(&mut player);
+    }
+
+    #[cfg(feature = "weapon")]
+    #[func]
+    fn hold_slot(mut player: Gd<Object>, slot: i64) {
+        super::kit::hold_stock(&mut player, slot);
+    }
+
     #[func]
     fn spawn_player(mut player: Gd<Object>, at: Transform3D, tick: i64, protection: i64) {
         super::respawn::spawn(&mut player, at, tick, protection);

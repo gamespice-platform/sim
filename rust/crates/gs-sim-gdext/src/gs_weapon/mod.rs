@@ -52,7 +52,7 @@ mod iron;
 pub(crate) mod keys;
 #[cfg(feature = "audio")]
 pub(crate) mod layered;
-mod loan;
+pub(crate) mod loan;
 #[cfg(feature = "world_hold")]
 pub(crate) mod materials;
 #[cfg(feature = "world_hold")]

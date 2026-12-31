@@ -100,7 +100,7 @@ fn take_back(arsenal: &mut Obj) {
     }
 }
 
-pub(super) fn back(arsenal: &mut Obj) {
+pub(crate) fn back(arsenal: &mut Obj) {
     if ARSENAL.own(arsenal) != 0 {
         arsenal.call("idle_recall", &[]);
     } else {

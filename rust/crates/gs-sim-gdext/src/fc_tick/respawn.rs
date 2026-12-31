@@ -189,13 +189,21 @@ fn loadout(game: &mut Obj, id: i64) {
                     .call("give_class_loadout", vslice![player])
                     .booleanize()
             }) {
-                let slot = obj(&player, "FcContent")
-                    .map_or(Variant::nil(), |content| content.get("DEFAULT_SLOT"));
-                player.call("hold", &[slot]);
+                #[cfg(feature = "weapon")]
+                super::kit::hold(&mut player, 3);
+                #[cfg(not(feature = "weapon"))]
+                player.call("hold", vslice![3i64]);
             } else {
+                #[cfg(feature = "weapon")]
+                super::kit::default_for(&mut player);
+                #[cfg(not(feature = "weapon"))]
                 player.call("give_default_loadout", &[]);
             }
         }
+    }
+    #[cfg(feature = "weapon")]
+    if super::kit::bot_spawn(game, &mut player, id) {
+        return;
     }
     game.call("apply_loadout", vslice![id, true]);
 }
