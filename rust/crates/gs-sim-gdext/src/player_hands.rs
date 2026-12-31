@@ -62,7 +62,7 @@ impl GSSimPlayerState {
     /// Player slot's arsenal changed since its row was written: [method run_lanes] answers -1 for it, and
     /// [method stale_lanes] names it, until [method write_lane]. The arsenal calls it once per row written (gs-weapon 88).
     #[func]
-    fn lane_stale(&mut self, slot: i64) {
+    pub(crate) fn lane_stale(&mut self, slot: i64) {
         crate::calls::hit("GSSimPlayerState.lane_stale");
         if let Some(s) = self.held(slot) {
             self.hands.set_stale(s);

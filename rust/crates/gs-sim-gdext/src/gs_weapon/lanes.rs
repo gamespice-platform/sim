@@ -12,6 +12,35 @@ static ARSENAL: Stock = Stock::new(
 );
 static RIG: Stock = Stock::new("aw_weapon_rig.gd", &["lane_for"]);
 
+pub(super) fn bump(mut box_: VarArray) {
+    if box_.is_empty() {
+        return;
+    }
+    box_.set(0, box_.at(0).to::<i64>() + 1);
+    if box_.len() < 4 || !box_.at(1).booleanize() {
+        return;
+    }
+    box_.set(1, false);
+    let Ok(mut table) = box_.at(2).try_to::<Obj>() else {
+        return;
+    };
+    let slot = box_.at(3).to::<i64>();
+    #[cfg(all(
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon"
+    ))]
+    if let Ok(mut native) = table
+        .clone()
+        .try_cast::<crate::player_state::GSSimPlayerState>()
+    {
+        native.bind_mut().lane_stale(slot);
+        return;
+    }
+    table.call("lane_stale", &[slot.to_variant()]);
+}
+
 fn revision(arsenal: &Obj) -> i64 {
     arsenal.get("_revision_box").to::<VarArray>().at(0).to()
 }

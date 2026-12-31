@@ -2,7 +2,7 @@
 //! The arsenal's fields stay its own; they are read and written here by name, so its setters keep its lane row current.
 //! Script runs only for a weapon's behaviour, a listener, and the event methods (select, begin_reload, cycle_fire_mode).
 
-use super::outcome;
+use super::{arsenal::GSSimArsenalTurn, outcome};
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 use godot::prelude::*;
@@ -28,11 +28,32 @@ const DRY: &str = "Nothing to spend.";
 /// What an arsenal's own class may define anew; a call that would change nothing is skipped only when it does not.
 static ARSENAL: Stock = Stock::new(
     "gs_weapon_arsenal.gd",
-    &["select", "begin_reload", "simulate_tick"],
+    &[
+        "select",
+        "begin_reload",
+        "simulate_tick",
+        "select_next",
+        "select_previous",
+        "select_last",
+        "slots",
+        "cycle_fire_mode",
+        "set_fire_mode",
+        "cancel_reload",
+        "ticks_for",
+    ],
 );
 const OWN_SELECT: u32 = 1;
 const OWN_RELOAD: u32 = 2;
 const OWN_TICK: u32 = 4;
+const OWN_NEXT: u32 = 8;
+const OWN_PREVIOUS: u32 = 16;
+const OWN_LAST: u32 = 32;
+const OWN_SLOTS: u32 = 64;
+const OWN_CYCLE: u32 = 128;
+const OWN_MODE: u32 = 256;
+const OWN_CANCEL: u32 = 512;
+const OWN_TICKS: u32 = 1024;
+static AMMO: Stock = Stock::new("gs_weapon_ammo.gd", &["take", "_bump", "count"]);
 static DEFINITION: Stock = Stock::new("gs_weapon_def.gd", &["fire_mode_at", "allowed_fire_modes"]);
 static SLOT: Stock = Stock::new("gs_weapon_slot.gd", &["fire_mode"]);
 
@@ -148,6 +169,13 @@ impl Turn<'_> {
 
     /// `authored` ticks of `def` at this arsenal's rate (`GSWeaponArsenal.ticks_for`).
     pub(super) fn ticks(&self, def: &Gd<Object>, authored: i64) -> i64 {
+        if ARSENAL.own(&self.a) & OWN_TICKS != 0 {
+            return self
+                .a
+                .clone()
+                .call("ticks_for", &vslice![def, authored])
+                .to();
+        }
         scaled(authored, read(def, &self.k.authored_tick_rate), self.rate)
     }
 
@@ -160,7 +188,6 @@ impl Turn<'_> {
         if SLOT.own(&hand.slot) != 0 {
             return hand.slot.clone().call("fire_mode", &[]).to();
         }
-        let named = read::<PackedStringArray>(&hand.def, &self.k.fire_modes);
         let index = read::<i64>(&hand.slot, &self.k.fire_mode_index);
         if DEFINITION.own(&hand.def) != 0 {
             return hand
@@ -169,15 +196,24 @@ impl Turn<'_> {
                 .call("fire_mode_at", &[index.to_variant()])
                 .to();
         }
-        if named.is_empty() {
-            return read(&hand.def, &self.k.fire_mode);
+        let modes = self.modes(&hand.def);
+        modes[(index.max(0) as usize).min(modes.len() - 1)]
+    }
+
+    fn modes(&self, def: &Gd<Object>) -> Array<i64> {
+        if DEFINITION.own(def) & 2 != 0 {
+            return def.clone().call("allowed_fire_modes", &[]).to();
         }
-        let cached = hand.def.get("_modes_cache").to::<Array<i64>>();
+        let named = read::<PackedStringArray>(def, &self.k.fire_modes);
+        if named.is_empty() {
+            return Array::from(&[read(def, &self.k.fire_mode)]);
+        }
+        let cached = def.get("_modes_cache").to::<Array<i64>>();
         if !cached.is_empty()
-            && hand.def.get("_modes_from_fire") == hand.def.get("fire_mode")
-            && hand.def.get("_modes_from") == named.to_variant()
+            && def.get("_modes_from_fire") == def.get("fire_mode")
+            && def.get("_modes_from") == named.to_variant()
         {
-            return cached.at((index.max(0) as usize).min(cached.len() - 1));
+            return cached;
         }
         let mut modes = [0; 3];
         let mut count = 0;
@@ -194,14 +230,14 @@ impl Turn<'_> {
             }
         }
         if count == 0 {
-            return read(&hand.def, &self.k.fire_mode);
+            return Array::from(&[read(def, &self.k.fire_mode)]);
         }
-        let mut def = hand.def.clone();
+        let mut def = def.clone();
         let kept = Array::<i64>::from(&modes[..count]);
         def.set("_modes_cache", &kept.to_variant());
         def.set("_modes_from", &named.to_variant());
         def.set("_modes_from_fire", &def.get("fire_mode"));
-        modes[(index.max(0) as usize).min(count - 1)]
+        kept
     }
 
     pub(super) fn reserve(&self, pool: &StringName) -> i64 {
@@ -214,7 +250,20 @@ impl Turn<'_> {
 
     fn take(&mut self, pool: &StringName, amount: i64) {
         if let Some(mut ammo) = held::<Object>(&self.a, &self.k._ammo) {
-            ammo.call(&self.k.take, &[pool.to_variant(), amount.to_variant()]);
+            if AMMO.own(&ammo) != 0 {
+                ammo.call(&self.k.take, &[pool.to_variant(), amount.to_variant()]);
+                return;
+            }
+            let mut pools = read::<VarDictionary>(&ammo, &self.k._pools);
+            let have = pools
+                .get(pool)
+                .and_then(|v| v.try_to::<i64>().ok())
+                .unwrap_or(0);
+            let took = have.min(amount);
+            pools.set(pool, have - took);
+            if took != 0 {
+                super::lanes::bump(ammo.get("revision_box").to());
+            }
         }
     }
 
@@ -417,7 +466,11 @@ impl Turn<'_> {
         };
         self.slot_request(buttons, read(command, &k.slot), tick);
         if buttons & FIRE_MODE != 0 && before & FIRE_MODE == 0 {
-            self.a.call(&k.cycle_fire_mode, &[]);
+            if ARSENAL.own(&self.a) & OWN_CYCLE != 0 {
+                self.a.call(&k.cycle_fire_mode, &[]);
+            } else {
+                self.cycle();
+            }
         }
         framed.clock.lap(0, &mut lap);
         self.behave(&mut hand, ctx, tick, framed.gate);
@@ -446,32 +499,176 @@ impl Turn<'_> {
         out
     }
 
-    fn slot_request(&mut self, buttons: i64, slot: i64, tick: i64) {
-        let k = self.k;
-        let at = tick.to_variant();
-        if slot > 0 {
-            // Asking for the slot already in hand changes nothing.
-            if slot != self.current() || ARSENAL.own(&self.a) & OWN_SELECT != 0 {
-                self.a.call(&k.select, &[slot.to_variant(), at]);
+    fn slots(&mut self) -> Array<i64> {
+        if ARSENAL.own(&self.a) & OWN_SLOTS != 0 {
+            return self.a.call(&self.k.slots, &[]).to();
+        }
+        let slots = read::<VarDictionary>(&self.a, &self.k._slots);
+        let mut keys = slots
+            .keys_array()
+            .iter_shared()
+            .filter_map(|v| v.try_to::<i64>().ok())
+            .collect::<Array<i64>>();
+        keys.sort_unstable_by(|a, b| a.cmp(&b));
+        keys
+    }
+
+    fn select(&mut self, number: i64, tick: i64) -> bool {
+        if ARSENAL.own(&self.a) & OWN_SELECT != 0 {
+            return self
+                .a
+                .call(&self.k.select, &vslice![number, tick])
+                .booleanize();
+        }
+        self.select_stock(number, tick)
+    }
+
+    fn select_stock(&mut self, number: i64, tick: i64) -> bool {
+        let slots = read::<VarDictionary>(&self.a, &self.k._slots);
+        if self.flag(|k| &k.disabled)
+            || number == self.current()
+            || !slots.contains_key(number)
+            || self.int(|k| &k._switch_done_tick) >= 0 && self.int(|k| &k._switch_to) == number
+        {
+            return false;
+        }
+        let holster = self.hand().map_or(0, |h| {
+            self.ticks(&h.def, read(&h.def, &StringName::from("holster_ticks")))
+        });
+        self.put(|k| &k._switch_to, number);
+        self.put(|k| &k._holstering, true);
+        self.put(|k| &k._switch_done_tick, tick + holster);
+        super::carry::cancel(&mut self.a);
+        true
+    }
+
+    fn relative(&mut self, direction: i64, tick: i64) -> bool {
+        if direction == 0 {
+            let prev = self.int(|k| &k._previous);
+            if !read::<VarDictionary>(&self.a, &self.k._slots).contains_key(prev) {
+                return false;
             }
-        } else if buttons & NEXT != 0 {
-            self.a.call(&k.select_next, &[at]);
+            return self.select(prev, tick);
+        }
+        let slots = self.slots();
+        if slots.len() < 2 {
+            return false;
+        }
+        let count = slots.len() as i64;
+        let at = slots.find(self.current(), None).map_or(-1, |i| i as i64);
+        self.select(slots.at((at + direction).rem_euclid(count) as usize), tick)
+    }
+
+    fn slot_request(&mut self, buttons: i64, slot: i64, tick: i64) {
+        if slot > 0 {
+            if slot != self.current() || ARSENAL.own(&self.a) & OWN_SELECT != 0 {
+                self.select(slot, tick);
+            }
+            return;
+        }
+        let k = self.k;
+        let (direction, method, bit) = if buttons & NEXT != 0 {
+            (1, &k.select_next, OWN_NEXT)
         } else if buttons & PREVIOUS != 0 {
-            self.a.call(&k.select_previous, &[at]);
+            (-1, &k.select_previous, OWN_PREVIOUS)
         } else if buttons & LAST != 0 {
-            self.a.call(&k.select_last, &[at]);
+            (0, &k.select_last, OWN_LAST)
+        } else {
+            return;
+        };
+        if ARSENAL.own(&self.a) & bit != 0 {
+            self.a.call(method, &[tick.to_variant()]);
+        } else {
+            self.relative(direction, tick);
         }
     }
 
-    /// Starts a reload; a held button on a full or already loading weapon asks for nothing.
-    fn ask_reload(&mut self, hand: &Hand, tick: i64) {
+    fn set_mode(&mut self, mode: i64) -> bool {
+        let Some(mut hand) = self.hand() else {
+            return false;
+        };
+        if self.int(|k| &k._burst_left) > 0 || self.int(|k| &k._charge_started) >= 0 {
+            return false;
+        }
+        let Some(index) = self.modes(&hand.def).find(mode, None) else {
+            return false;
+        };
+        let index = index as i64;
+        if index != read::<i64>(&hand.slot, &self.k.fire_mode_index) {
+            write(&mut hand.slot, &self.k.fire_mode_index, index);
+            let current = self.current();
+            self.a
+                .emit_signal("fire_mode_changed", &vslice![current, mode]);
+        }
+        true
+    }
+
+    fn cycle(&mut self) -> bool {
+        let Some(hand) = self.hand() else {
+            return false;
+        };
+        let modes = self.modes(&hand.def);
+        if modes.len() < 2 {
+            return false;
+        }
+        let index =
+            read::<i64>(&hand.slot, &self.k.fire_mode_index).clamp(0, modes.len() as i64 - 1);
+        let next = modes.at((index as usize + 1) % modes.len());
+        if ARSENAL.own(&self.a) & OWN_MODE != 0 {
+            return self
+                .a
+                .call("set_fire_mode", &[next.to_variant()])
+                .booleanize();
+        }
+        self.set_mode(next)
+    }
+
+    fn begin_reload(&mut self, tick: i64) -> bool {
+        let Some(hand) = self.hand() else {
+            return false;
+        };
         let k = self.k;
-        let size: i64 = read(&hand.def, &k.magazine);
-        let pointless = self.flag(|k| &k._reloading)
-            || size <= 0
-            || read::<i64>(&hand.slot, &k.magazine) >= size;
-        if !pointless || ARSENAL.own(&self.a) & OWN_RELOAD != 0 {
-            self.a.call(&k.begin_reload, &[tick.to_variant()]);
+        if self.flag(|k| &k.disabled)
+            || self.flag(|k| &k._reloading)
+            || self.int(|k| &k._switch_done_tick) >= 0
+        {
+            return false;
+        }
+        let size = read::<i64>(&hand.def, &k.magazine);
+        if size <= 0 || read::<i64>(&hand.slot, &k.magazine) >= size {
+            return false;
+        }
+        let pool = read::<StringName>(&hand.def, &k.ammo_type);
+        if !pool.is_empty() && self.reserve(&pool) < 1 {
+            return false;
+        }
+        let span = if read::<bool>(&hand.def, &k.reload_per_round) {
+            self.ticks(
+                &hand.def,
+                read(&hand.def, &StringName::from("reload_start_ticks")),
+            )
+        } else {
+            self.ticks_of(&hand.def, |k| &k.reload_ticks)
+        };
+        self.put(|k| &k._reloading, true);
+        self.put(|k| &k._reload_done_tick, tick + span);
+        let current = self.current();
+        self.a
+            .emit_signal("reload_started", &[current.to_variant()]);
+        true
+    }
+
+    fn ask_reload(&mut self, hand: &Hand, tick: i64) {
+        if ARSENAL.own(&self.a) & OWN_RELOAD != 0 {
+            self.a.call(&self.k.begin_reload, &[tick.to_variant()]);
+            return;
+        }
+        let size = read::<i64>(&hand.def, &self.k.magazine);
+        if !self.flag(|k| &k._reloading)
+            && size > 0
+            && read::<i64>(&hand.slot, &self.k.magazine) < size
+        {
+            self.begin_reload(tick);
         }
     }
 
@@ -713,7 +910,11 @@ impl Turn<'_> {
         }
         // Asked after paying: a trigger held on an empty weapon would cancel its own reload every cadence.
         if self.flag(|k| &k._reloading) {
-            self.a.call(&k.cancel_reload, &[]);
+            if ARSENAL.own(&self.a) & OWN_CANCEL != 0 {
+                self.a.call(&k.cancel_reload, &[]);
+            } else {
+                self.stop_reload();
+            }
         }
         let args = [ctx.to_variant()];
         if BEHAVIOUR.own(&hand.behaviour) != 0
@@ -775,19 +976,14 @@ impl Turn<'_> {
 
     fn switch_off_empty(&mut self, tick: i64) {
         let current = self.current();
-        let numbers = self
-            .a
-            .call(&self.k.slots, &[])
-            .try_to::<Array<i64>>()
-            .unwrap_or_default();
+        let numbers = self.slots();
         for number in numbers.iter_shared() {
             if number != current
                 && self
                     .slot_at(number)
                     .is_some_and(|other| self.can_pay(&other))
             {
-                self.a
-                    .call(&self.k.select, &[number.to_variant(), tick.to_variant()]);
+                self.select(number, tick);
                 return;
             }
         }
@@ -802,6 +998,34 @@ impl Turn<'_> {
             return self.dry();
         }
         self.idle()
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimArsenalTurn {
+    #[func]
+    fn select_slot(arsenal: Gd<Object>, slot: i64, tick: i64) -> bool {
+        with(arsenal, |t| t.select_stock(slot, tick))
+    }
+    #[func]
+    fn select_relative(arsenal: Gd<Object>, direction: i64, tick: i64) -> bool {
+        with(arsenal, |t| t.relative(direction, tick))
+    }
+    #[func]
+    fn begin_reload(arsenal: Gd<Object>, tick: i64) -> bool {
+        with(arsenal, |t| t.begin_reload(tick))
+    }
+    #[func]
+    fn cancel_reload(arsenal: Gd<Object>) {
+        with(arsenal, |t| t.stop_reload());
+    }
+    #[func]
+    fn cycle_fire_mode(arsenal: Gd<Object>) -> bool {
+        with(arsenal, |t| t.cycle())
+    }
+    #[func]
+    fn set_fire_mode(arsenal: Gd<Object>, mode: i64) -> bool {
+        with(arsenal, |t| t.set_mode(mode))
     }
 }
 

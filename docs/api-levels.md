@@ -441,3 +441,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 436 | Use native network readers, writers, bounded fields and snapshot framing. |
 | 437 | Run weapon lane decisions, resident roster updates and fire-mode refreshes natively. |
 | 438 | Use native lag-compensated hull views, body bindings and single-mover feet queries. |
+| 439 | Move weapon selection, reloads, fire selectors and ammo spending to Rust. |
