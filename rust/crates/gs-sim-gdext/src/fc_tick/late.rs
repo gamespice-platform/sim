@@ -176,7 +176,7 @@ impl GSSimFcLate {
             let on = script_of(&reads);
             let tunables = self.class(&on, "FcPlayerTunables");
             let mut made = crate::roster_reads::GSSimRosterReads::new_gd();
-            let plain = Callable::from_object_method(&reads, "is_plain");
+            let plain = Callable::invalid();
             made.bind_mut().setup(plain);
             if let Some(tunables) = tunables {
                 made.bind_mut().set_sizes(tunables);

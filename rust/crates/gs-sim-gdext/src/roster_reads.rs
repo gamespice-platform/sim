@@ -597,22 +597,13 @@ impl GSSimRosterReads {
 
     /// Whether `player` keeps the stock methods, asked once per script.
     fn stock(&mut self, player: &Gd<Object>) -> bool {
-        static PLAYER: Stock =
-            Stock::new("fc_player.gd", &["head_gate", "use_hull_world", "is_alive"]);
         let Some(script) = player.get_script() else {
             return false;
         };
         let ask = &self.is_plain;
         *self.plain.entry(script.instance_id()).or_insert_with(|| {
-            if PLAYER.extends(player)
-                && ask.method_name() == Some(StringName::from("is_plain"))
-                && ask.object().is_some_and(|owner| {
-                    owner
-                        .get_script()
-                        .is_some_and(|s| s.get_path().to_string().ends_with("/fc_roster_reads.gd"))
-                })
-            {
-                return PLAYER.own(player) == 0;
+            if ask.is_null() {
+                return crate::roster_hooks::reads(player);
             }
             ask.call(&[player.to_variant()])
                 .try_to::<bool>()

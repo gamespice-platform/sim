@@ -259,10 +259,7 @@ impl GSSimRosterLeave {
         };
         let plain = player.get_script().is_some_and(|s| {
             *self.plain.entry(s.instance_id()).or_insert_with(|| {
-                self.is_plain
-                    .call(&[player.to_variant()])
-                    .try_to()
-                    .unwrap_or(false)
+                crate::roster_hooks::accepts(&self.is_plain, &player, crate::roster_hooks::health)
             })
         });
         self.rows[i] = Some(Enrolled {

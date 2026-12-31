@@ -943,6 +943,8 @@ mod roster_bots;
 mod roster_fill;
 #[cfg(feature = "motor")]
 mod roster_guns;
+#[cfg(feature = "motor")]
+mod roster_hooks;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod roster_lane;
 #[cfg(all(
