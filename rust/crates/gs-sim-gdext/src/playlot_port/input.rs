@@ -1,5 +1,5 @@
 //! Input order matters: text entry, voice, recapture, selector, touch, look, then actions.
-use super::{child, client, flag};
+use super::{child, client, flag, selector};
 use crate::stock::Stock;
 use godot::classes::{
     InputEvent, InputEventJoypadMotion, InputEventKey, InputEventMouseButton,
@@ -138,7 +138,7 @@ fn button(client: &mut Obj, player: &Obj, event: &Event, button: MouseButton) {
                     },
                 );
             } else if pressed {
-                client.call("_wheel_cycle", &[event.to_variant()]);
+                selector::wheel(client, event);
             }
         }
         _ => {}
@@ -160,14 +160,11 @@ pub(super) fn multi(client: &mut Obj, event: &Event) -> bool {
     if let Ok(key) = event.clone().try_cast::<InputEventKey>() {
         if event.is_action("pg_reload") {
             if !event.is_echo() {
-                call(
-                    client,
-                    if event.is_pressed() {
-                        "_multi_press"
-                    } else {
-                        "_multi_release"
-                    },
-                );
+                if event.is_pressed() {
+                    selector::press(client);
+                } else {
+                    selector::release(client);
+                }
             }
             return true;
         }
@@ -178,7 +175,7 @@ pub(super) fn multi(client: &mut Obj, event: &Event) -> bool {
             return false;
         };
         if event.is_pressed() && !event.is_echo() {
-            client.call("_multi_pick", &[index.to_variant()]);
+            selector::pick(client, index);
         }
         return true;
     }
@@ -194,10 +191,7 @@ pub(super) fn multi(client: &mut Obj, event: &Event) -> bool {
     } else if let Ok(button) = event.clone().try_cast::<InputEventMouseButton>() {
         if open && button.is_pressed() {
             match button.get_button_index() {
-                MouseButton::LEFT => {
-                    let index = client.call("_multi_hover", &[]);
-                    client.call("_multi_commit", &[index]);
-                }
+                MouseButton::LEFT => selector::choose(client),
                 MouseButton::WHEEL_UP => move_rows = -1.0,
                 MouseButton::WHEEL_DOWN => move_rows = 1.0,
                 _ => {}
@@ -218,7 +212,7 @@ pub(super) fn multi(client: &mut Obj, event: &Event) -> bool {
         return false;
     }
     if move_rows != 0.0 {
-        client.call("_multi_move", &[move_rows.to_variant()]);
+        selector::shift(client, move_rows);
     }
     true
 }
@@ -274,7 +268,7 @@ pub(super) fn unhandled(client: &mut Obj, event: Event) {
         return;
     }
     if event.is_class("InputEventJoypadButton") {
-        client.call("_wheel_cycle", &[event.to_variant()]);
+        selector::wheel(client, &event);
         return;
     }
     if key.is_some()

@@ -32,7 +32,7 @@ fn rig_of(player: &Obj) -> Option<Obj> {
     child(player, "zee_rig").filter(|rig| RIG.extends(rig) || OLD_RIG.extends(rig))
 }
 
-fn rig(client: &Obj) -> Option<Obj> {
+pub(super) fn rig(client: &Obj) -> Option<Obj> {
     rig_of(&child(client, "player")?)
 }
 
@@ -40,6 +40,57 @@ fn press(client: &mut Obj, field: &str, bit: i64, down: bool) {
     let held = client.get(field).try_to::<i64>().unwrap_or(0);
     let now = if down { held | bit } else { held & !bit };
     client.set(field, &now.to_variant());
+}
+
+fn let_go(client: &mut Obj, bit: i64) -> bool {
+    press(client, "_zee_buttons", bit, false);
+    if child(client, "bridge").is_none() {
+        return true;
+    }
+    press(client, "_net_buttons", bit, false);
+    false
+}
+
+/// Fire let go. Connected, the server lets go of what the physics gun holds.
+pub(super) fn primary_up(client: &mut Obj) {
+    client.set("_spawn_firing", &false.to_variant());
+    if !let_go(client, FIRE)
+        || !flag(client, "_holding")
+        || client.get("tool").to_string() != "phys"
+    {
+        return;
+    }
+    if let (Some(mut game), Some(player)) = (child(client, "playlot"), child(client, "player")) {
+        game.call("phys_gun_release", &[player.to_variant()]);
+    }
+    client.set("_holding", &false.to_variant());
+}
+
+pub(super) fn secondary_up(client: &mut Obj) {
+    if !let_go(client, ALT)
+        || !flag(client, "_pulling")
+        || client.get("tool").to_string() != "grav"
+    {
+        return;
+    }
+    if let Some(mut gun) = child(client, "player").and_then(|player| child(&player, "grav_gun")) {
+        gun.call("drop", &[]);
+    }
+    client.set("_pulling", &false.to_variant());
+}
+
+/// Offline a toy's reload (the tool gun's third button) runs here, on the press. Connected it rides the bit the zee
+/// weapons' reload does, and the server runs it.
+pub(super) fn reload(client: &mut Obj, down: bool) {
+    if down
+        && child(client, "bridge").is_none()
+        && rig(client).is_none()
+        && let Some(mut weapon) = child(client, "weapon")
+    {
+        work(client, &mut weapon, "reload");
+    }
+    press(client, "_zee_buttons", RELOAD, down);
+    press(client, "_net_buttons", RELOAD, down);
 }
 
 struct Sight {
@@ -277,20 +328,19 @@ impl GSSimPlaylotClientNode {
         }
     }
 
-    /// Offline a toy's reload (the tool gun's third button) runs here, on the press. Connected it rides the bit the zee
-    /// weapons' reload does, and the server runs it.
+    #[func(gd_self)]
+    fn _primary_up(this: Gd<Self>) {
+        primary_up(&mut this.upcast());
+    }
+
+    #[func(gd_self)]
+    fn _secondary_up(this: Gd<Self>) {
+        secondary_up(&mut this.upcast());
+    }
+
     #[func(gd_self)]
     fn _set_reload(this: Gd<Self>, down: bool) {
-        let mut client = this.upcast::<Object>();
-        if down
-            && child(&client, "bridge").is_none()
-            && rig(&client).is_none()
-            && let Some(mut weapon) = child(&client, "weapon")
-        {
-            work(&mut client, &mut weapon, "reload");
-        }
-        press(&mut client, "_zee_buttons", RELOAD, down);
-        press(&mut client, "_net_buttons", RELOAD, down);
+        reload(&mut this.upcast(), down);
     }
 
     /// The gear class the local player's tool rattles as; empty (the usual gear) for any other body.

@@ -26,12 +26,10 @@ names!(Keys {
     _make_multi_mount,
     _menu_is_open,
     _mode,
-    _multi_cancel,
     _multi_held,
     _multi_held_for,
-    _multi_hold_seconds,
+    _multi_threshold,
     _multi_open,
-    _multi_open_selector,
     _multi_temp,
     _pick,
     _prop_nets,
@@ -221,15 +219,14 @@ impl GSSimPlaylotView {
             let down = read::<f64>(&client, &k._multi_held_for) + delta;
             write(&mut client, &k._multi_held_for, down);
             if super::client::menu(&client) {
-                client.call(&k._multi_cancel, &[]);
+                super::selector::cancel(&mut client);
                 return;
             }
             let waiting = !read::<bool>(&client, &k._multi_open)
                 && held::<Object>(&client, &k.player).is_some();
             if waiting {
-                let hold = number(&client.call(&k._multi_hold_seconds, &[]));
-                if hold.is_some_and(|hold| down >= hold) {
-                    client.call(&k._multi_open_selector, &[]);
+                if down >= read::<f64>(&client, &k._multi_threshold) {
+                    super::selector::open(&mut client);
                 }
             }
         }
