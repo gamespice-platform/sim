@@ -71,7 +71,7 @@ impl GSSimBotNavPrep {
     /// Works until all is done (true) or the clock passes [param until_usec] (false; 0 runs it out), looking at it
     /// every [param count] polygons. The edges are never begun in a slice that did something else first.
     #[func]
-    fn step(&mut self, count: i64, until_usec: i64) -> bool {
+    pub(crate) fn step(&mut self, count: i64, until_usec: i64) -> bool {
         crate::calls::hit("GSSimBotNavPrep.step");
         let chunk = usize::try_from(count).unwrap_or(0).max(1);
         let clock = godot::classes::Time::singleton();
@@ -93,40 +93,40 @@ impl GSSimBotNavPrep {
     }
 
     #[func]
-    fn vertices(&self) -> PackedVector3Array {
+    pub(crate) fn vertices(&self) -> PackedVector3Array {
         self.vertices.clone()
     }
 
     #[func]
-    fn polys(&self) -> PackedInt32Array {
+    pub(crate) fn polys(&self) -> PackedInt32Array {
         PackedInt32Array::from(self.polys.as_slice())
     }
 
     #[func]
-    fn offsets(&self) -> PackedInt32Array {
+    pub(crate) fn offsets(&self) -> PackedInt32Array {
         PackedInt32Array::from(self.offsets.as_slice())
     }
 
     /// Per corner slot: the polygon sides on the edge from that corner to the next. Empty on a mesh with bad corners.
     #[func]
-    fn uses(&self) -> PackedInt32Array {
+    pub(crate) fn uses(&self) -> PackedInt32Array {
         PackedInt32Array::from(self.uses.as_slice())
     }
 
     /// Per polygon: the lowest polygon of its island.
     #[func]
-    fn roots(&self) -> PackedInt32Array {
+    pub(crate) fn roots(&self) -> PackedInt32Array {
         PackedInt32Array::from(self.roots.as_slice())
     }
 
     #[func]
-    fn island_of(&self) -> PackedInt32Array {
+    pub(crate) fn island_of(&self) -> PackedInt32Array {
         PackedInt32Array::from(self.island_of.as_slice())
     }
 
     /// The islands, biggest first, as `GSBotNav.islands` hands them out.
     #[func]
-    fn islands(&self) -> Array<VarDictionary> {
+    pub(crate) fn islands(&self) -> Array<VarDictionary> {
         let v3 = |v: Vec3| Vector3::new(v.x, v.y, v.z);
         self.islands
             .iter()
@@ -148,7 +148,7 @@ impl GSSimBotNavPrep {
 
     /// The point queries over the same polygons, or null when the mesh has none.
     #[func]
-    fn index(&self) -> Option<Gd<GSSimNavPoly>> {
+    pub(crate) fn index(&self) -> Option<Gd<GSSimNavPoly>> {
         self.filed.clone()
     }
 }

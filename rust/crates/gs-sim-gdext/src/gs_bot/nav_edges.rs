@@ -172,7 +172,7 @@ impl GSSimBotNavEdges {
     /// `GSSimBotNavPrep`'s tables.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn over(
+    pub(crate) fn over(
         &mut self,
         map: Rid,
         index: Option<Gd<GSSimNavPoly>>,
@@ -200,7 +200,7 @@ impl GSSimBotNavEdges {
     /// metres out, looked for every [param spacing] metres. Past [param limit] (0 = none) only an edge that joins two
     /// islands nothing joined yet.
     #[func]
-    fn begin_falls(
+    pub(crate) fn begin_falls(
         &mut self,
         reaches: PackedFloat64Array,
         min_drop: f64,
@@ -228,7 +228,13 @@ impl GSSimBotNavEdges {
 
     /// Starts on the stitches: islands whose rims come within [param max_gap] metres sideways and [param max_rise] up.
     #[func]
-    fn begin_stitches(&mut self, max_gap: f64, max_rise: f64, cell_height: f64, limit: i64) {
+    pub(crate) fn begin_stitches(
+        &mut self,
+        max_gap: f64,
+        max_rise: f64,
+        cell_height: f64,
+        limit: i64,
+    ) {
         crate::calls::hit("GSSimBotNavEdges.begin_stitches");
         self.max_rise = max_rise;
         self.cell_height = cell_height;
@@ -244,7 +250,7 @@ impl GSSimBotNavEdges {
     /// Finds the way up of every lift in [param rows], three each: the middle of its top at rest, half its size, and its
     /// climb as `y`. From its shaft's floor to the floor at the top of each side that has one; [method take] has them.
     #[func]
-    fn begin_lifts(&mut self, rows: PackedVector3Array) {
+    pub(crate) fn begin_lifts(&mut self, rows: PackedVector3Array) {
         crate::calls::hit("GSSimBotNavEdges.begin_lifts");
         for &[top, half, climb] in rows.as_slice().as_chunks::<3>().0 {
             self.lift(v3(top), v3(half), climb.y);
@@ -254,7 +260,7 @@ impl GSSimBotNavEdges {
     /// Works until the search is over (true) or the clock passes [param until_usec] (false; 0 runs it out), at least
     /// one sample per call. [param space] null sees across everything; [param exclude] are bodies the rays ignore.
     #[func]
-    fn step(
+    pub(crate) fn step(
         &mut self,
         space: Option<Gd<PhysicsDirectSpaceState3D>>,
         exclude: Array<Rid>,
@@ -286,7 +292,7 @@ impl GSSimBotNavEdges {
 
     /// The edges found since the last call: from and to, end to end.
     #[func]
-    fn take(&mut self) -> PackedVector3Array {
+    pub(crate) fn take(&mut self) -> PackedVector3Array {
         crate::calls::hit("GSSimBotNavEdges.take");
         PackedVector3Array::from(std::mem::take(&mut self.found))
     }

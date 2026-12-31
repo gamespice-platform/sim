@@ -66,7 +66,7 @@ impl GSSimNavRoute {
     /// Takes the polygons `polys[offsets[i]..offsets[i + 1]]` over [param vertices], joined as a map with this cell
     /// size, cell height and merge scale joins them. False, and nothing kept, on input the script must answer itself.
     #[func]
-    fn begin(
+    pub(crate) fn begin(
         &mut self,
         vertices: PackedVector3Array,
         polys: PackedInt32Array,
@@ -90,7 +90,7 @@ impl GSSimNavRoute {
 
     /// Replaces the one-way ride links, in the order the server holds them. False on unequal lengths or no mesh.
     #[func]
-    fn links(
+    pub(crate) fn links(
         &mut self,
         from: PackedVector3Array,
         to: PackedVector3Array,
@@ -121,7 +121,12 @@ impl GSSimNavRoute {
     /// out of (none: it goes everywhere again). How many polygons it is kept off, -1 on input that is not taken. Like
     /// [method links] it must not run beside a query; the links hold for every side, whichever call comes first.
     #[func]
-    fn avoid(&mut self, side: i32, lows: PackedVector3Array, highs: PackedVector3Array) -> i64 {
+    pub(crate) fn avoid(
+        &mut self,
+        side: i32,
+        lows: PackedVector3Array,
+        highs: PackedVector3Array,
+    ) -> i64 {
         crate::calls::hit("GSSimNavRoute.avoid");
         let Some(mesh) = self.mesh.as_mut().filter(|_| lows.len() == highs.len()) else {
             return -1;

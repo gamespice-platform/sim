@@ -55,7 +55,7 @@ pub(crate) fn ready(nav: &Nav) -> bool {
     live(nav)
 }
 
-fn live(nav: &Nav) -> bool {
+pub(super) fn live(nav: &Nav) -> bool {
     if nav.get("_synced").booleanize() {
         return true;
     }
@@ -139,6 +139,10 @@ pub(crate) fn closest(nav: &Nav, at: Vector3) -> Vector3 {
     if !ready(nav) {
         return at;
     }
+    snap(nav, at)
+}
+
+pub(super) fn snap(nav: &Nav, at: Vector3) -> Vector3 {
     if POLYS.own(nav) & 3 != 0 {
         return nav
             .clone()
@@ -159,7 +163,7 @@ pub(crate) fn closest(nav: &Nav, at: Vector3) -> Vector3 {
     })
 }
 
-fn island(nav: &Nav, at: Vector3) -> i64 {
+pub(super) fn island(nav: &Nav, at: Vector3) -> i64 {
     if custom(nav, 384) || POLYS.own(nav) & 4 != 0 {
         return nav
             .clone()
@@ -167,7 +171,7 @@ fn island(nav: &Nav, at: Vector3) -> i64 {
             .try_to()
             .unwrap_or(-1);
     }
-    let at = closest(nav, at);
+    let at = snap(nav, at);
     let Some(index) = index(nav) else {
         return nav
             .clone()
