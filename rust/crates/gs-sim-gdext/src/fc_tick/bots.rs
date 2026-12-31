@@ -652,26 +652,14 @@ impl GSSimFcBotTick {
             let Some(mut brain) = object(&mind, "brain") else {
                 continue;
             };
-            let intent = brain.call(
-                "think",
-                &[mind.get("t_me"), mind.get("t_world"), now.to_variant()],
-            );
+            let intent = think_one(&mut brain, &mind, now);
             mind.set("t_intent", &intent);
         }
         self.probe("bot_brain", started);
         let part = self.phase_start();
         let mut brain = self.script("brain");
         if brain.get("phase_timers").booleanize() {
-            // The brain's own array type, filled only while the phase timers are on.
-            let think = self.script("think_all");
-            let brains = think.get("_brains").call("duplicate", &[]);
-            brains.call("clear", &[]);
-            for n in 0..size(pending) {
-                if let Some(mind) = as_object(&at(minds, int(&at(pending, n)))) {
-                    brains.call("append", &[mind.get("brain")]);
-                }
-            }
-            brain.call("merge_phases", &[brains]);
+            merge(&mut brain, pending, minds);
         }
         self.phase(MERGE, part);
     }
@@ -733,4 +721,65 @@ impl GSSimFcBotTick {
         });
         seats?.try_cast().ok()
     }
+}
+
+fn think_one(brain: &mut Gd<Object>, mind: &Gd<Object>, now: f64) -> Variant {
+    #[cfg(feature = "brain")]
+    {
+        static BRAIN: crate::stock::Stock = crate::stock::Stock::new("gs_bot_brain.gd", &["think"]);
+        if BRAIN.extends(brain) && BRAIN.own(brain) == 0 {
+            thread_local! {
+                static INTENT:Option<Gd<godot::classes::Script>>=try_load::<godot::classes::Script>("res://addons/gs_bot/core/gs_bot_intent.gd").ok();
+            }
+            let out = INTENT.with(|script| {
+                script
+                    .as_ref()?
+                    .clone()
+                    .call("new", &[])
+                    .try_to::<Gd<Object>>()
+                    .ok()
+            });
+            if let Some(mut out) = out {
+                return crate::gs_bot::think::think(
+                    brain,
+                    object(mind, "t_me"),
+                    object(mind, "t_world"),
+                    now,
+                    &mut out,
+                );
+            }
+        }
+    }
+    brain.call("think", vslice![mind.get("t_me"), mind.get("t_world"), now])
+}
+fn merge(script: &mut Gd<Object>, pending: &Variant, minds: &Variant) {
+    let mut us = script.get("phase_us").to::<PackedInt64Array>();
+    let mut calls = script.get("phase_calls").to::<PackedInt64Array>();
+    static CLOCK: crate::stock::Stock = crate::stock::Stock::new("gs_bot_clock.gd", &["fold"]);
+    for i in 0..size(pending) {
+        let Some(mut clock) = as_object(&at(minds, int(&at(pending, i))))
+            .and_then(|m| object(&m, "brain"))
+            .and_then(|b| object(&b, "_clock"))
+        else {
+            continue;
+        };
+        if CLOCK.own(&clock) != 0 {
+            clock.call("fold", vslice![us, calls]);
+            continue;
+        }
+        let elapsed = clock.get("us").to::<PackedInt64Array>();
+        if elapsed.is_empty() {
+            continue;
+        }
+        let hits = clock.get("calls").to::<PackedInt64Array>();
+        for j in 0..elapsed.len().min(us.len()).min(calls.len()).min(hits.len()) {
+            us[j] += elapsed[j];
+            calls[j] += hits[j];
+        }
+        let zeros = PackedInt64Array::from([0; 26]);
+        clock.set("us", &zeros.to_variant());
+        clock.set("calls", &zeros.to_variant());
+    }
+    script.set("phase_us", &us.to_variant());
+    script.set("phase_calls", &calls.to_variant());
 }

@@ -42,7 +42,7 @@ pub(crate) mod sync;
 #[cfg(feature = "brain")]
 pub(crate) mod take;
 #[cfg(feature = "brain")]
-mod think;
+pub(crate) mod think;
 #[cfg(feature = "brain")]
 mod unstick;
 #[cfg(feature = "brain")]

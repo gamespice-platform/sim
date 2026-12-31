@@ -225,14 +225,37 @@ fn started(k: &Names, brain: &Obj) -> Option<Obj> {
     if !read::<bool>(&script, &k.clock_on) {
         return None;
     }
-    clock.call(&k.start, &[]);
+    static CLOCK: crate::stock::Stock = crate::stock::Stock::new("gs_bot_clock.gd", &["start"]);
+    if CLOCK.own(&clock) != 0 {
+        clock.call(&k.start, &[]);
+    } else {
+        if clock.get("us").to::<PackedInt64Array>().is_empty() {
+            let empty = PackedInt64Array::from([0; 26]);
+            clock.set("us", &empty.to_variant());
+            clock.set("calls", &empty.to_variant());
+        }
+        let now = godot::classes::Time::singleton().get_ticks_usec() as i64;
+        clock.set("at", &now.to_variant());
+    }
     Some(clock)
 }
 
 /// Ends the think's phase `part` on the clock.
 fn lap(k: &Names, clock: &mut Option<Obj>, part: i64) {
     if let Some(clock) = clock {
-        clock.call(&k.lap, &[part.to_variant()]);
+        static CLOCK: crate::stock::Stock = crate::stock::Stock::new("gs_bot_clock.gd", &["lap"]);
+        if CLOCK.own(clock) != 0 {
+            clock.call(&k.lap, vslice![part]);
+            return;
+        }
+        let now = godot::classes::Time::singleton().get_ticks_usec() as i64;
+        let elapsed = now - clock.get("at").to::<i64>();
+        for (name, amount) in [("us", elapsed), ("calls", 1)] {
+            let mut values = clock.get(name).to::<PackedInt64Array>();
+            values[part as usize] += amount;
+            clock.set(name, &values.to_variant());
+        }
+        clock.set("at", &now.to_variant());
     }
 }
 

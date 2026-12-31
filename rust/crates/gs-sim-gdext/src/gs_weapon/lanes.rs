@@ -17,6 +17,10 @@ pub(super) fn bump(mut box_: VarArray) {
         return;
     }
     box_.set(0, box_.at(0).to::<i64>() + 1);
+    stale(box_);
+}
+
+fn stale(mut box_: VarArray) {
     if box_.len() < 4 || !box_.at(1).booleanize() {
         return;
     }
@@ -287,6 +291,22 @@ pub(crate) fn set_rules(arsenal: &Obj, state: &Gd<crate::player_state::GSSimPlay
 
 #[godot_api(secondary)]
 impl GSSimArsenalTurn {
+    #[func]
+    fn revision_changed(&self, mut arsenal: Obj) {
+        bump(arsenal.get("_revision_box").to());
+        arsenal.emit_signal("held_changed", &[]);
+    }
+
+    #[func]
+    fn stale_lane(box_: VarArray) {
+        stale(box_);
+    }
+
+    #[func]
+    fn advance_revision(box_: VarArray) {
+        bump(box_);
+    }
+
     #[cfg(feature = "weapon")]
     #[func]
     fn is_idle_for(arsenal: Obj, command: Obj, previous: Variant, tick: i64) -> bool {
