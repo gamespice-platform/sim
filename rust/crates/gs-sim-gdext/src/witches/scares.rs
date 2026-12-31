@@ -5,7 +5,9 @@
 //! director's own generator in the order the script did, so a seed still tells the same story.
 
 use godot::builtin::AnyDictionary;
-use godot::classes::RandomNumberGenerator;
+use godot::classes::{
+    Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, RandomNumberGenerator,
+};
 use godot::prelude::*;
 
 use crate::names::{held, names, read, write};
@@ -77,6 +79,47 @@ pub(super) fn place(of: &VarDictionary, key: &str) -> Option<Vector3> {
 }
 
 /// One frame of one director.
+/// How a frame asks for room: not at all, of whoever handed the view in, or of the world's own walls.
+pub(crate) enum Clear {
+    Unknown,
+    Asked(Callable),
+    Space(Gd<PhysicsDirectSpaceState3D>),
+}
+
+/// What the director is told of a frame: the eye, the view, the meter, and who is looking.
+pub(crate) struct View {
+    pub(crate) level: Option<i64>,
+    pub(crate) who: i64,
+    pub(crate) meter: f64,
+    pub(crate) eye: Vector3,
+    pub(crate) feet: Vector3,
+    pub(crate) forward: Vector3,
+    pub(crate) caught: bool,
+    pub(crate) clear: Clear,
+}
+
+/// `LmGame.LAYER_WORLD`.
+const WORLD: u32 = 1;
+
+/// How far from `from` along `way` is open, up to `reach`: a wall or a shut door ends it.
+fn room(
+    space: &mut Gd<PhysicsDirectSpaceState3D>,
+    from: Vector3,
+    way: Vector3,
+    reach: f64,
+) -> f64 {
+    let Some(mut query) = PhysicsRayQueryParameters3D::create(from, from + scaled(way, reach))
+    else {
+        return reach;
+    };
+    query.set_collision_mask(WORLD);
+    space
+        .intersect_ray(&query)
+        .get("position")
+        .and_then(|at| at.try_to::<Vector3>().ok())
+        .map_or(reach, |at| f64::from(from.distance_to(at)))
+}
+
 struct Night<'a> {
     k: &'a Keys,
     /// The script's `LmScares`.
@@ -88,7 +131,7 @@ struct Night<'a> {
     eye: Vector3,
     feet: Vector3,
     forward: Vector3,
-    clear: Option<Callable>,
+    clear: Clear,
     since_event: f64,
     charge: f64,
     events: Array<VarDictionary>,
@@ -168,12 +211,15 @@ impl Night<'_> {
 
     /// How far it is open from the eye that way, when the view can say.
     fn open(&self, way: Vector3, reach: f64) -> Option<f64> {
-        let clear = self.clear.as_ref()?;
-        Some(float(&clear.call(&[
-            self.eye.to_variant(),
-            way.to_variant(),
-            reach.to_variant(),
-        ])))
+        match &self.clear {
+            Clear::Unknown => None,
+            Clear::Asked(clear) => Some(float(&clear.call(&[
+                self.eye.to_variant(),
+                way.to_variant(),
+                reach.to_variant(),
+            ]))),
+            Clear::Space(space) => Some(room(&mut space.clone(), self.eye, way, reach)),
+        }
     }
 
     fn looking(&self, to: Vector3) -> bool {
@@ -473,32 +519,60 @@ impl GSSimWitchScares {
     #[func]
     pub(crate) fn tick(
         &self,
-        mut director: Gd<Object>,
+        director: Gd<Object>,
         delta: f64,
         view: AnyDictionary,
     ) -> VarArray {
         crate::calls::hit("GSSimWitchScares.tick");
+        let view = crate::any_dict::read(view);
+        let eye = place(&view, "eye").unwrap_or_default();
+        let int = |key: &str| view.get(key).and_then(|v| v.try_to::<i64>().ok());
+        self.run(
+            director,
+            delta,
+            View {
+                level: int("level"),
+                who: int("who").unwrap_or(0),
+                meter: number(&view, "meter"),
+                eye,
+                feet: place(&view, "feet").unwrap_or(eye),
+                forward: place(&view, "forward").unwrap_or(Vector3::FORWARD),
+                caught: view.get("caught").is_some_and(|v| v.booleanize()),
+                clear: view
+                    .get("clear")
+                    .and_then(|v| v.try_to::<Callable>().ok())
+                    .filter(Callable::is_valid)
+                    .map_or(Clear::Unknown, Clear::Asked),
+            },
+        )
+    }
+
+    /// How far it is open from `from` along `way`, for a director or a view that a script overrides.
+    #[func]
+    fn open_ahead(&self, from: Vector3, way: Vector3, reach: f64, camera: Gd<Node3D>) -> f64 {
+        camera
+            .get_world_3d()
+            .and_then(|world| world.get_direct_space_state())
+            .map_or(reach, |mut space| room(&mut space, from, way, reach))
+    }
+}
+
+impl GSSimWitchScares {
+    /// One frame of the director, told by `view`.
+    pub(crate) fn run(&self, mut director: Gd<Object>, delta: f64, view: View) -> VarArray {
         KEYS.with(|k| {
-            let view = crate::any_dict::read(view);
             let Some(cfg) = held::<Object>(&director, &k.config) else {
                 return varray![];
             };
             let level: i64 = read(&director, &k.level);
-            let asked = view
-                .get("level")
-                .and_then(|v| v.try_to::<i64>().ok())
-                .unwrap_or(level);
+            let asked = view.level.unwrap_or(level);
             if asked != level {
-                let who = view
-                    .get("who")
-                    .and_then(|v| v.try_to::<i64>().ok())
-                    .unwrap_or(0);
                 director.call(
                     &k.reseed,
-                    &[cfg.get(&k.seed_value), asked.to_variant(), who.to_variant()],
+                    &[cfg.get(&k.seed_value), asked.to_variant(), view.who.to_variant()],
                 );
             }
-            if view.get("caught").is_some_and(|v| v.booleanize()) {
+            if view.caught {
                 read::<Array<VarDictionary>>(&director, &k.demons).clear();
                 write(&mut director, &k.behind, VarDictionary::new());
                 write(&mut director, &k.clown, VarDictionary::new());
@@ -508,20 +582,16 @@ impl GSSimWitchScares {
             let Some(rng) = held::<RandomNumberGenerator>(&director, &k.rng) else {
                 return varray![];
             };
-            let eye = place(&view, "eye").unwrap_or_default();
             let mut night = Night {
                 k,
                 cfg,
                 rng,
                 delta,
-                meter: number(&view, "meter"),
-                eye,
-                feet: place(&view, "feet").unwrap_or(eye),
-                forward: flat(place(&view, "forward").unwrap_or(Vector3::FORWARD), 0.0001),
-                clear: view
-                    .get("clear")
-                    .and_then(|v| v.try_to::<Callable>().ok())
-                    .filter(Callable::is_valid),
+                meter: view.meter,
+                eye: view.eye,
+                feet: view.feet,
+                forward: flat(view.forward, 0.0001),
+                clear: view.clear,
                 since_event: read::<f64>(&director, &k.since_event) + delta,
                 charge: read(&director, &k.charge),
                 events: Array::new(),

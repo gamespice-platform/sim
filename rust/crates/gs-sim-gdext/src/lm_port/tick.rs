@@ -3,12 +3,13 @@
 //! for what happens to somebody, and where a game overrides a step.
 
 use godot::builtin::{AnyArray, VarArray, VarDictionary};
-use godot::classes::{Node3D, PhysicsDirectSpaceState3D};
+use godot::classes::{CollisionObject3D, Node3D, PhysicsDirectSpaceState3D};
 use godot::prelude::*;
 
 use super::housed::GSSimLookAtMeHoused;
-use super::play::GSSimLookAtMePlay;
+use super::play::{GSSimLookAtMePlay, PASSES, PLAYER};
 use crate::any_dict::{no_array, read as plain};
+use crate::game_frame::obj;
 use crate::names::{held, names, read, read_dict, write};
 use crate::witches::{GSSimWitchDraw, GSSimWitches};
 
@@ -379,7 +380,17 @@ impl GSSimLookAtMeTick {
         let here = self.gather(game, who, false);
         for mut player in here.outside.iter_shared().filter_map(|v| object(&v)) {
             write(&mut player, &k.lift_level, Variant::nil());
-            player.call(&k.set_open_doors, &[Array::<Rid>::new().to_variant()]);
+            if PLAYER.own(&player) & PASSES != 0 {
+                player.call(&k.set_open_doors, &[Array::<Rid>::new().to_variant()]);
+                continue;
+            }
+            let (Some(mut body), Ok(own)) = (
+                obj(&player, "controller").and_then(|controller| obj(&controller, "body")),
+                player.try_cast::<CollisionObject3D>(),
+            ) else {
+                continue;
+            };
+            body.set("exclude", &array![own.get_rid()].to_variant());
         }
         if here.players.is_empty() {
             return;

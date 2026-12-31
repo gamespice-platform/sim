@@ -40,8 +40,24 @@ const PLACES: u32 = 0b1_1111_0000;
 
 pub(super) static PLAYER: Stock = Stock::new(
     "lm_player.gd",
-    &["before_tick", "carry_lift", "simulate", "step_controller"],
+    &[
+        "before_tick",
+        "carry_lift",
+        "simulate",
+        "step_controller",
+        "eye_position",
+        "look_direction",
+        "is_crouching",
+        "set_open_doors",
+    ],
 );
+
+/// [`PLAYER`]'s hooks on a move.
+const MOVES: u32 = 0b1111;
+/// [`PLAYER`]'s hooks that say where its eye is and which way it looks.
+pub(super) const LOOKS: u32 = 0b111_0000;
+/// [`PLAYER`]'s `set_open_doors`.
+pub(super) const PASSES: u32 = 0b1000_0000;
 
 pub(super) static GAME: Stock = Stock::new(
     "lm_game.gd",
@@ -421,7 +437,7 @@ impl GSSimLookAtMePlay {
             }
             let lift: Option<Gd<Node3D>> = held(&player, &k.lift_level);
             let own_car = lift.as_ref().is_some_and(|l| LEVEL.own(l) & CARRIES != 0);
-            if own_car || PLAYER.own(&player) != 0 || held::<Object>(&player, &k.sampler).is_some()
+            if own_car || PLAYER.own(&player) & MOVES != 0 || held::<Object>(&player, &k.sampler).is_some()
             {
                 asked_at.push(on.len() as i32);
                 asked.push(&value);

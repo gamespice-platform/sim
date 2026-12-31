@@ -1,12 +1,12 @@
 //! `GSSimLookAtMeLook`: what one player of Look At Me sees each frame and rides each tick: which level is drawn, what
 //! they would use, the step they are on, and the lift car under them.
 
-use godot::builtin::AnyDictionary;
+use godot::builtin::{AnyDictionary, EulerOrder};
 use godot::classes::Node3D;
 use godot::prelude::*;
 
 use super::play::{
-    CARRIES, GAME, Here, Keys, LEVEL, Obj, carry, object, pose_level, table, text, vector,
+    CARRIES, GAME, Here, Keys, LEVEL, LOOKS, Obj, PLAYER, carry, object, pose_level, table, text, vector,
 };
 use crate::any_dict::element;
 use crate::names::{alive, names, read, write};
@@ -18,13 +18,19 @@ const SLACK: f64 = 0.6;
 /// Nearer than this, looking away does not matter.
 const CLOSE: f64 = 0.8;
 const FACING: f64 = 0.55;
+/// `LmPlayer.EYE_HEIGHT`, and how much of it is left crouched.
+const EYE_HEIGHT: f64 = 1.6;
+const EYE_CROUCHED: f64 = 0.6;
 
 names!(Own {
+    crouch_fraction,
     done = "_done",
     eye_position,
     items,
     lift_carry,
     look_direction,
+    pitch,
+    yaw,
 });
 
 #[derive(GodotClass)]
@@ -61,6 +67,25 @@ impl Nearest {
     fn put(&mut self, kind: &str, id: &Variant, line: &str) {
         self.found = vdict! { "kind": kind, "id": id, "text": line };
     }
+}
+
+/// Where `player`'s eye is in the simulation and which way it looks; none without a controller.
+fn eye_of(player: &mut Obj, k: &Keys, own: &Own) -> Option<(Vector3, Vector3)> {
+    if PLAYER.own(player) & LOOKS != 0 {
+        let eye = player.call(&own.eye_position, &[]).try_to().ok()?;
+        let look = player.call(&own.look_direction, &[]).try_to().ok()?;
+        return Some((eye, look));
+    }
+    let state = alive::<Object>(player, &k.controller).and_then(|c| alive::<Object>(&c, &k.state))?;
+    let crouching = read::<f64>(&state, &own.crouch_fraction) > 0.5;
+    let up = EYE_HEIGHT * if crouching { EYE_CROUCHED } else { 1.0 };
+    let turn = |name: &StringName| read::<f64>(&state, name).to_radians() as f32;
+    let view = Basis::from_euler(
+        EulerOrder::YXZ,
+        Vector3::new(turn(&own.pitch), turn(&own.yaw), 0.0),
+    );
+    let at: Vector3 = read(&state, &k.position);
+    Some((at + Vector3::new(0.0, up as f32, 0.0), -view.col_c()))
 }
 
 fn doc_of(row: &VarDictionary) -> VarDictionary {
@@ -135,14 +160,9 @@ impl GSSimLookAtMeLook {
         if read::<f64>(&player, &k.caught_left) > 0.0 {
             return VarDictionary::new();
         }
-        let eye: Vector3 = player
-            .call(&me.own.eye_position, &[])
-            .try_to()
-            .unwrap_or_default();
-        let look: Vector3 = player
-            .call(&me.own.look_direction, &[])
-            .try_to()
-            .unwrap_or_default();
+        let Some((eye, look)) = eye_of(&mut player, k, &me.own) else {
+            return VarDictionary::new();
+        };
         let mut near = Nearest {
             eye: eye - level.get_position(),
             look,

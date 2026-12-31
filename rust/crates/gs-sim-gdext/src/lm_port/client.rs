@@ -3,7 +3,7 @@
 use super::{look::GSSimLookAtMeLook, tick::GSSimLookAtMeTick, world};
 use crate::witches::{
     GSSimWitchDraw, people::GSSimWitchPeople, scare_view::GSSimWitchScareView,
-    scares::GSSimWitchScares,
+    scares::{Clear, GSSimWitchScares, View},
 };
 use crate::{
     game_frame::{num, obj},
@@ -122,43 +122,105 @@ fn hud(host: &mut Obj, game: &Obj, player: &Obj, level: &Obj) {
     };
     prompt.call("show_prompt", &[text, action]);
 }
-fn scare_view(host: &mut Obj, delta: f64) {
+fn scare_view(host: &mut Obj, player: &Obj, delta: f64) {
     let Some(mut view) = obj(host, "scare_view") else {
         return;
     };
     let Some(mut director) = obj(&view, "director") else {
         return;
     };
-    let state = host.call("scare_view_state", &[]);
-    if VIEW.own(&view) != 0 {
-        view.call("present", &[delta.to_variant(), state]);
-        return;
-    }
-    let events = if DIRECTOR.own(&director) != 0 {
-        director
-            .call("tick", &[delta.to_variant(), state.clone()])
-            .to::<godot::builtin::AnyArray>()
-    } else if let Ok(native) = director.get("_native").try_to::<Gd<GSSimWitchScares>>() {
-        native
-            .bind()
-            .tick(director, delta, state.to())
-            .upcast_any_array()
+    let scripted = VIEW.own(&view) != 0;
+    let asked = DIRECTOR.own(&director) != 0;
+    let (eye, forward, events) = if CLIENT.own(host) & 64 != 0 || scripted || asked {
+        let Some(state) = told(host, player, &director) else {
+            return;
+        };
+        if scripted {
+            view.call("present", &[delta.to_variant(), state.to_variant()]);
+            return;
+        }
+        let events = if asked {
+            director
+                .call("tick", &[delta.to_variant(), state.to_variant()])
+                .to::<godot::builtin::AnyArray>()
+        } else if let Ok(native) = director.get("_native").try_to::<Gd<GSSimWitchScares>>() {
+            native
+                .bind()
+                .tick(director, delta, state.clone())
+                .upcast_any_array()
+        } else {
+            return;
+        };
+        let at = |key: &str| {
+            state
+                .get(key)
+                .and_then(|v| v.try_to::<Vector3>().ok())
+                .unwrap_or_default()
+        };
+        (at("eye"), at("forward"), events)
     } else {
-        return;
+        let (Ok(native), Some(seen)) = (
+            director.get("_native").try_to::<Gd<GSSimWitchScares>>(),
+            seen(host, player),
+        ) else {
+            return;
+        };
+        let (eye, forward) = (seen.eye, seen.forward);
+        let events = native.bind().run(director, delta, seen);
+        (eye, forward, events.upcast_any_array())
     };
-    let state = state.to::<AnyDictionary>();
-    let eye = state.get("eye").unwrap_or_default();
     for event in events.iter_shared() {
-        view.call("_on_event", &[event, eye.clone()]);
+        view.call("_on_event", &[event, eye.to_variant()]);
     }
     if let Ok(draw) = view.get("_native").try_to::<Gd<GSSimWitchScareView>>() {
-        draw.bind().present(
-            view,
-            delta,
-            eye.to(),
-            state.get("forward").unwrap_or_default().to(),
-        );
+        draw.bind().present(view, delta, eye, forward);
     }
+}
+/// What the scare director is told of this frame: the eye, the view, the meter, and the walls about them.
+fn seen(host: &Obj, player: &Obj) -> Option<View> {
+    let camera = host.get("camera").try_to::<Gd<Node3D>>().ok()?;
+    let eye = camera.get_global_position();
+    let space = camera
+        .get_world_3d()
+        .and_then(|world| world.get_direct_space_state());
+    Some(View {
+        level: Some(player.get("level").to()),
+        who: i64::from(GString::from(&host.get("local_key").stringify()).hash_u32()),
+        meter: num(player, "meter"),
+        eye,
+        feet: player
+            .clone()
+            .try_cast::<Node3D>()
+            .map_or(eye, |body| body.get_global_position()),
+        forward: -camera.get_global_basis().col_c(),
+        caught: num(player, "caught_left") > 0.0,
+        clear: space.map_or(Clear::Unknown, Clear::Space),
+    })
+}
+/// The same as a dictionary, for a client, a view or a director whose script has its own say.
+fn told(host: &mut Obj, player: &Obj, director: &Obj) -> Option<AnyDictionary> {
+    if CLIENT.own(host) & 64 != 0 {
+        return host.call("scare_view_state", &[]).try_to().ok();
+    }
+    let view = seen(host, player)?;
+    let clear = director
+        .get("_native")
+        .try_to::<Gd<GSSimWitchScares>>()
+        .ok()
+        .map(|native| {
+            Callable::from_object_method(&native, "open_ahead").bindv(&varray![host.get("camera")])
+        });
+    let told = vdict! {
+        "meter": view.meter,
+        "level": view.level.unwrap_or(0),
+        "who": view.who,
+        "eye": view.eye,
+        "feet": view.feet,
+        "forward": view.forward,
+        "caught": view.caught,
+        "clear": clear.map_or_else(Variant::nil, |clear| clear.to_variant()),
+    };
+    Some(told.upcast_any_dictionary())
 }
 fn present(host: &mut Obj, player: &Obj, level: &Obj, delta: f64) {
     let own = CLIENT.own(host);
@@ -210,7 +272,7 @@ fn present(host: &mut Obj, player: &Obj, level: &Obj, delta: f64) {
             house.bind().scare(host.clone(), camera.clone(), delta);
         }
     }
-    scare_view(host, delta);
+    scare_view(host, player, delta);
     if own & 16 != 0 {
         host.call("_dread", &[delta.to_variant(), caught.to_variant()]);
     } else if let Some(house) = house {
