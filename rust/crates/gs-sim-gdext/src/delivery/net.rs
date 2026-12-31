@@ -3,6 +3,7 @@
 use super::game::dict;
 mod admission;
 mod bodies;
+mod client;
 mod drivers;
 mod garage;
 mod signals;

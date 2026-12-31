@@ -26,7 +26,7 @@ static CLIENT: Stock = Stock::new(
 );
 static GARAGE: Stock = Stock::new("dd_garage.gd", &["picked_route", "notice"]);
 static ROAD: Stock = Stock::new("dd_route_base.gd", &["transform_at"]);
-fn view(client: &mut Obj) {
+pub(super) fn view(client: &mut Obj) {
     let Some(game) = obj(client, "game") else {
         return;
     };
@@ -56,7 +56,7 @@ fn view(client: &mut Obj) {
     camera.set_global_position(at.origin + at.basis * Vector3::new(16., 9., 18.));
     camera.look_at(at.origin + at.basis * Vector3::new(0., 1., -30.));
 }
-fn show(client: &mut Obj, visible: bool) {
+pub(super) fn show(client: &mut Obj, visible: bool) {
     let hooks = CLIENT.own(client);
     if hooks & 2 != 0 {
         client.call("_show_garage", vslice![visible]);
@@ -79,7 +79,7 @@ fn show(client: &mut Obj, visible: bool) {
         }
     }
 }
-fn notice(garage: &mut Obj, text: &GString) {
+pub(super) fn notice(garage: &mut Obj, text: &GString) {
     if !GARAGE.extends(garage) || GARAGE.own(garage) & 2 != 0 {
         garage.call("notice", vslice![text]);
     } else if let Some(mut label) = obj(garage, "_notice").and_then(|n| n.try_cast::<Label>().ok())
