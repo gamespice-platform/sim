@@ -30,6 +30,8 @@ pub(crate) mod fitting;
 pub(crate) mod grenade;
 pub(crate) mod grenade_effects;
 #[cfg(feature = "world_hold")]
+mod hand_cache;
+#[cfg(feature = "world_hold")]
 pub(crate) mod hand_model;
 #[cfg(feature = "world_hold")]
 mod hip;

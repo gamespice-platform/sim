@@ -75,7 +75,7 @@ fn clear(view: &mut Obj, zee: bool) {
     if !zee {
         view.call("_forget_last_shot", &[]);
         if !view.get("_build_key").to::<GString>().is_empty() && !view.get("_weapon").is_nil() {
-            view.call("_stow", &[]);
+            super::hand_cache::stow(view);
         }
         view.set("_build_key", &GString::new().to_variant());
         view.set("_worn_key", &GString::new().to_variant());
@@ -254,8 +254,8 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
     }
     if !zee {
         let reused = if reuse && view.get("cache_equips").booleanize() {
-            let key = view.call("_equip_key", &vslice![art]);
-            view.call("_unstow", &[key]).booleanize()
+            let key = super::hand_cache::key(view, &art);
+            super::hand_cache::unstow(view, key)
         } else {
             false
         };
@@ -425,7 +425,7 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
                 }
             }
         }
-        view.call("_note_built", &vslice![art]);
+        super::hand_cache::note(view, art);
     }
     view.emit_signal("model_ready", &[view.get("_id"), view.get("_weapon")]);
 }
