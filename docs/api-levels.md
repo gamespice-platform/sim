@@ -1069,3 +1069,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1064 | Read floor weapon counts and apply Zee clip depth directly. |
 | 1065 | Resolve held uses, friendly fire, turret and prop sight natively. |
 | 1066 | Decode arena packets and register requests and movement rows through Rust. |
+| 1067 | Resolve vehicle gunfire, shell launches and wreck casualties in Rust. |

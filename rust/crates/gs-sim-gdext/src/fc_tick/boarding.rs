@@ -1,4 +1,5 @@
 //! The game owns its seated roster and restores the player's previous protection on exit.
+mod wreck;
 use crate::fc_tick::{fleet, who};
 use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
