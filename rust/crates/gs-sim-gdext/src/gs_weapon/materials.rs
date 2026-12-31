@@ -347,7 +347,7 @@ fn part(base: &Mat, colour: Color, grain: f64) -> Option<Mat> {
     script.get("_view_made").call("set", &vslice![own, true]);
     Some(own.upcast())
 }
-fn zclip(root: &Gd<Node>) {
+pub(super) fn zclip(root: &Gd<Node>) {
     let mut pending = vec![root.clone()];
     while let Some(node) = pending.pop() {
         pending.extend(node.get_children().iter_shared());

@@ -51,7 +51,11 @@ fn floor_waits(k: &Keys, game: &Gd<Object>) -> bool {
     let Some(mut drops) = held::<Object>(game, &k.weapon_drops) else {
         return false;
     };
-    int(&drops.call(&k.count, &[])) > 0
+    #[cfg(feature = "weapon")]
+    let count = crate::weapon_ticks::drops::count(&mut drops);
+    #[cfg(not(feature = "weapon"))]
+    let count = int(&drops.call(&k.count, &[]));
+    count > 0
         && held::<Object>(&drops, &k.rules).is_some_and(|rules| read(&rules, &k.auto_pickup))
         && drops_allowed(game)
 }

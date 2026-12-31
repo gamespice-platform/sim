@@ -392,10 +392,9 @@ fn stock(view: &mut Obj, art: &Obj, zee: bool) {
     place(view, zee);
     if zee
         && view.get("_zclip").booleanize()
-        && let Ok(mut script) =
-            godot::tools::try_load::<Script>("res://addons/zee_weapons/view/zee_view_zclip.gd")
+        && let Ok(node) = view.clone().try_cast::<godot::classes::Node>()
     {
-        script.call("apply", &vslice![view]);
+        super::materials::zclip(&node);
     }
 }
 #[godot_api(secondary)]

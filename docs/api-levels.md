@@ -1066,3 +1066,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1061 | Declare player, match and piece wire rows in Rust. |
 | 1062 | Drive spectator and respawn death camera pose and head restoration natively. |
 | 1063 | Move hull damage, deferred removal, evacuation and wreck cleanup into Rust. |
+| 1064 | Read floor weapon counts and apply Zee clip depth directly. |
