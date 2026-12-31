@@ -1057,3 +1057,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1052 | Resolve Zombie Zone team threat, occlusion and fallback vision in Rust. |
 | 1053 | Stage view weapons and transfer shared caches natively. |
 | 1054 | Aim, fire and reload vehicle mounts through Rust. |
+| 1055 | Choose classes and skins and update sprint and slide tuning in Rust. |

@@ -2,6 +2,7 @@
 //! small script methods of the same names, without a script call each.
 
 use godot::builtin::{AnyArray, AnyDictionary};
+pub(crate) mod classes;
 pub(crate) mod starts;
 use godot::prelude::*;
 

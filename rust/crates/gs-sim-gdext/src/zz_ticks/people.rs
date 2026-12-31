@@ -157,14 +157,10 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
             let class = name(r);
             let skin = name(r);
             if !r.exhausted
-                && let Some(who) = player(game, id)
+                && let Some(mut who) = player(game, id)
                 && let Some(mut classes) = obj(bridge, "ZzClasses")
             {
-                let def = classes.call("def_of", &[GString::from(&class).to_variant()]);
-                game.call(
-                    "set_class",
-                    &[who.to_variant(), class.to_variant(), skin.to_variant(), def],
-                );
+                crate::zz_asks::classes::receive(game, &mut who, &mut classes, &class, &skin);
             }
         }
         57 => {
