@@ -54,6 +54,10 @@ fn same(a: &Variant, b: &Variant) -> bool {
 impl Layout {
     fn write(&self, object: &mut Gd<Object>, prop: &StringName, value: &Variant) {
         if self.direct_writes {
+            #[cfg(feature = "vehicle")]
+            if crate::gs_net::vehicle::write(object, prop, value) {
+                return;
+            }
             object.set(prop, value);
         } else {
             object.call("_net_write_property", &[prop.to_variant(), value.clone()]);
@@ -275,6 +279,8 @@ impl GSSimSnapshotCodec {
     ) -> VarArray {
         crate::calls::hit("GSSimSnapshotCodec.encode_state");
         let l = &self.layout;
+        #[cfg(feature = "vehicle")]
+        let vehicle = crate::gs_net::vehicle::read(&behaviour);
         let mut recorded = VarDictionary::new();
         let mut rated: Array<StringName> = Array::new();
         let mut out = Writer::new();
@@ -289,6 +295,13 @@ impl GSSimSnapshotCodec {
             };
             let prop = &l.props[index];
             let value = if l.direct_reads {
+                #[cfg(feature = "vehicle")]
+                if let Some(values) = &vehicle {
+                    values.get(prop).unwrap_or_default()
+                } else {
+                    behaviour.get(prop)
+                }
+                #[cfg(not(feature = "vehicle"))]
                 behaviour.get(prop)
             } else {
                 behaviour.call("_net_read_property", &[prop.to_variant()])
@@ -339,6 +352,10 @@ impl GSSimSnapshotCodec {
     /// `GSNetBehaviour._net_read_property`; the script is asked only where it is overridden.
     pub(crate) fn property(&self, behaviour: &mut Gd<Object>, name: &Variant) -> Variant {
         if self.layout.direct_reads {
+            #[cfg(feature = "vehicle")]
+            if let Some(values) = crate::gs_net::vehicle::read(behaviour) {
+                return values.get(name).unwrap_or_default();
+            }
             behaviour.get(&name.to::<StringName>())
         } else {
             behaviour.call("_net_read_property", std::slice::from_ref(name))

@@ -613,6 +613,11 @@ impl GSSimSnapshotBatch {
                     if differs && let Some(&g) = part.groups.get(*index) {
                         changed_groups |= 1i64 << g;
                     }
+                    #[cfg(feature = "vehicle")]
+                    if !crate::gs_net::vehicle::write(&mut object, prop, &variant) {
+                        object.set(prop, &variant);
+                    }
+                    #[cfg(not(feature = "vehicle"))]
                     object.set(prop, &variant);
                     baseline.set(prop, &variant);
                     read_now.set(prop, true);

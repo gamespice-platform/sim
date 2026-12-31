@@ -27,3 +27,5 @@ pub(crate) mod receive;
 mod seat_behaviour;
 #[cfg(feature = "snapshot")]
 pub(crate) mod server_roster;
+#[cfg(feature = "vehicle")]
+pub(crate) mod vehicle;

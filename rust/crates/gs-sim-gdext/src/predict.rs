@@ -568,6 +568,9 @@ impl GSSimPredictor {
             if PREDICTS.extends(&p.object) && PREDICTS.own(&p.object) == 0 {
                 return true;
             }
+            if let Some(predicts) = crate::gs_net::player_work::predicts(&p.object) {
+                return predicts;
+            }
             p.object
                 .clone()
                 .call(&self.names.predicts, &[])

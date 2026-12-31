@@ -159,6 +159,10 @@ fn declared(script: &Gd<Script>) -> [usize; 4] {
 
 /// Whether a snapshot has to reach `behaviour` although its script has no `_net_state_applied`.
 pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
+    #[cfg(feature = "vehicle")]
+    if crate::gs_net::vehicle::handles(behaviour) {
+        return true;
+    }
     entry(behaviour).is_some()
 }
 
@@ -171,7 +175,15 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
             if crate::fc_tick::player_net::applied(behaviour, tick) {
                 return;
             }
-            behaviour.call("_net_state_applied", std::slice::from_ref(tick));
+            #[cfg(feature = "vehicle")]
+            if crate::gs_net::vehicle::draw(behaviour, false) {
+                return;
+            }
+            static HOOK: crate::stock::Stock =
+                crate::stock::Stock::new("gs_net_behaviour.gd", &["_net_state_applied"]);
+            if !HOOK.extends(behaviour) || HOOK.own(behaviour) != 0 {
+                behaviour.call("_net_state_applied", std::slice::from_ref(tick));
+            }
         }
     }
 }
@@ -185,7 +197,15 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
             if crate::fc_tick::player_net::interpolated(behaviour) {
                 return;
             }
-            behaviour.call("_net_interpolated", std::slice::from_ref(tick));
+            #[cfg(feature = "vehicle")]
+            if crate::gs_net::vehicle::draw(behaviour, true) {
+                return;
+            }
+            static HOOK: crate::stock::Stock =
+                crate::stock::Stock::new("gs_net_behaviour.gd", &["_net_interpolated"]);
+            if !HOOK.extends(behaviour) || HOOK.own(behaviour) != 0 {
+                behaviour.call("_net_interpolated", std::slice::from_ref(tick));
+            }
         }
     }
 }

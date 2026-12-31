@@ -473,3 +473,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 468 | Handle map shot rays, breakables, physical boxes and glass in Rust. |
 | 469 | Bind and settle humanoid poses, support grips, weapon changes and worn models in Rust. |
 | 470 | Run bash rays and weapon accuracy reads directly in Rust. |
+| 471 | Replicate vehicle mounts, pads and seat state through native tables. |

@@ -426,8 +426,211 @@ impl GSSimVehicleCrowd {
 #[class(base = RefCounted, init)]
 pub struct GSSimVehicleWire {}
 
+static PADS: crate::stock::Stock =
+    crate::stock::Stock::new("gs_vehicle_pads.gd", &["vehicle_of", "_vehicle"]);
+static SPAWNER: crate::stock::Stock =
+    crate::stock::Stock::new("gs_vehicle_lookup.gd", &["get_vehicle"]);
+static MOUNTS: crate::stock::Stock =
+    crate::stock::Stock::new("gs_vehicle_mounts.gd", &["pull", "apply", "_pose"]);
+
+fn pad_vehicle(mut pads: Gd<Object>, pad: Variant, hooks: bool) -> Option<Gd<Object>> {
+    if hooks && (!PADS.extends(&pads) || PADS.own(&pads) & 1 != 0) {
+        return pads.call("vehicle_of", &[pad]).try_to().ok();
+    }
+    let state = pads.get("_pads").call("get", std::slice::from_ref(&pad));
+    let id = if !state.is_nil() {
+        if PADS.own(&pads) & 2 != 0 {
+            return pads.call("_vehicle", &[state]).try_to().ok();
+        }
+        state
+            .call("get", &["vehicle".to_variant()])
+            .try_to::<i64>()
+            .ok()?
+    } else {
+        let text = pad.stringify().to_string();
+        let id = text.strip_prefix("stray:")?.parse::<i64>().ok()?;
+        if !pads
+            .get("_strays")
+            .call("has", &[id.to_variant()])
+            .booleanize()
+        {
+            return None;
+        }
+        id
+    };
+    if id == 0 {
+        return None;
+    }
+    let mut spawner = object(&pads, "spawner")?;
+    if SPAWNER.extends(&spawner) && SPAWNER.own(&spawner) == 0 {
+        spawner
+            .get("_vehicles")
+            .call("get", &[id.to_variant()])
+            .try_to()
+            .ok()
+    } else {
+        spawner
+            .call("get_vehicle", &[id.to_variant()])
+            .try_to()
+            .ok()
+    }
+}
+
+fn mount_data(
+    mounts: &Gd<Object>,
+) -> Option<(PackedFloat64Array, PackedInt32Array, Array<StringName>)> {
+    Some((
+        mounts.get("_rows").try_to().ok()?,
+        mounts.get("_ammo").try_to().ok()?,
+        mounts.get("_wire").try_to().ok()?,
+    ))
+}
+
+fn read_wire(net: &Gd<Object>, key: &StringName) -> Variant {
+    if let Some(values) = crate::gs_net::vehicle::read(net) {
+        return values.get(key).unwrap_or_default();
+    }
+    net.get(key)
+}
+
+fn write_wire(net: &mut Gd<Object>, key: &StringName, value: Variant) {
+    if !crate::gs_net::vehicle::write(net, key, &value) {
+        net.set(key, &value)
+    }
+}
+
+fn mount_state(mut mounts: Gd<Object>, net: &Gd<Object>, pull: bool, hooks: bool) {
+    let hook = if pull { 1 } else { 2 };
+    if hooks && (!MOUNTS.extends(&mounts) || MOUNTS.own(&mounts) & hook != 0) {
+        mounts.call(if pull { "pull" } else { "apply" }, &[net.to_variant()]);
+        return;
+    }
+    let Some((rows, ammo, names)) = mount_data(&mounts) else {
+        return;
+    };
+    if pull {
+        GSSimVehicleWire::mounts_pull(net.clone(), rows, ammo, names);
+        return;
+    }
+    let made = GSSimVehicleWire::mounts_apply(net.clone(), rows, ammo, names);
+    mounts.set("_rows", &made.at(0));
+    mounts.set("_ammo", &made.at(1));
+    if MOUNTS.own(&mounts) & 4 != 0 {
+        mounts.call("_pose", &[]);
+    } else if object(&mounts, "_native").is_some()
+        && let (Ok(rows), Ok(rest), Ok(yaws), Ok(pitches)) = (
+            made.at(0).try_to::<PackedFloat64Array>(),
+            mounts.get("_rest").try_to::<PackedVector2Array>(),
+            mounts.get("_yaw_nodes").try_to::<AnyArray>(),
+            mounts.get("_pitch_nodes").try_to::<AnyArray>(),
+        )
+    {
+        crate::vehicle::turn_mounts(rows.as_slice(), &rest, &yaws, &pitches);
+    }
+}
+
+fn seat(net: &mut Gd<Object>, vehicle: &Gd<Object>, vehicles: &Gd<Object>, present: bool) {
+    let Some(def) = object(vehicle, "def") else {
+        return;
+    };
+    let (Ok(seats), Ok(riders), Ok(mut seen), Ok(values), Ok(mut seated), Ok(mut occupants)) = (
+        def.get("seats").try_to::<AnyArray>(),
+        net.get("riders").try_to::<AnyArray>(),
+        net.get("seen").try_to::<PackedInt64Array>(),
+        net.get("values").try_to::<AnyDictionary>(),
+        vehicles.get("seated").try_to::<VarDictionary>(),
+        vehicle.get("occupants").try_to::<AnyDictionary>(),
+    ) else {
+        return;
+    };
+    let id = vehicle
+        .get("instance_id")
+        .try_to::<i64>()
+        .unwrap_or_default();
+    if !GSSimVehicleWire::stale(
+        id,
+        seats.clone(),
+        riders.clone(),
+        seen.clone(),
+        values.clone(),
+        seated.clone().upcast_any_dictionary(),
+        present,
+    ) {
+        return;
+    }
+    for key in seated.keys_array().iter_shared() {
+        if seated.get(&key).is_some_and(|entry| {
+            entry
+                .call("get", &["vehicle".to_variant()])
+                .try_to::<i64>()
+                .ok()
+                == Some(id)
+        }) {
+            seated.remove(&key);
+        }
+    }
+    occupants.clear();
+    let enclosed = def.get("meta").call("get", &["enclosed".to_variant()]);
+    let closed = if enclosed.is_nil() {
+        matches!(
+            def.get("id").stringify().to_string().as_str(),
+            "tank" | "jet"
+        )
+    } else {
+        enclosed.booleanize()
+    };
+    for (i, name) in riders.iter_shared().enumerate() {
+        let rider = if present {
+            values
+                .get(&name)
+                .and_then(|v| v.try_to::<i64>().ok())
+                .unwrap_or_default()
+        } else {
+            0
+        };
+        if i < seen.len() {
+            seen[i] = rider
+        }
+        if rider == 0 {
+            continue;
+        }
+        let Some(place) = seats
+            .get(i)
+            .and_then(|seat| seat.try_to::<Gd<Object>>().ok())
+        else {
+            continue;
+        };
+        let name = place.get("id");
+        occupants.to_variant().call(
+            "set",
+            &[
+                name.clone(),
+                StringName::from(rider.to_string().as_str()).to_variant(),
+            ],
+        );
+        let mut member = VarDictionary::new();
+        member.set("vehicle", id);
+        member.set("seat", &name);
+        member.set("yaw", 0.0);
+        member.set("pitch", 0.0);
+        member.set("closed", closed);
+        seated.set(rider, &member);
+    }
+    net.set("seen", &seen.to_variant());
+}
+
 #[godot_api]
 impl GSSimVehicleWire {
+    #[func]
+    fn vehicle_for(pads: Gd<Object>, pad_id: GString) -> Option<Gd<Object>> {
+        pad_vehicle(pads, pad_id.to_variant(), false)
+    }
+
+    #[func]
+    fn mount_rows(mounts: Gd<Object>, net: Gd<Object>, pull: bool) {
+        mount_state(mounts, &net, pull, false);
+    }
+
     /// The mounts' rows into their net properties (`net_aim_yaw_i`, `net_aim_pitch_i`, `net_ammo_i`).
     #[func]
     fn mounts_pull(
@@ -441,14 +644,20 @@ impl GSSimVehicleWire {
         for i in 0..ammo.len() {
             let yaw = wrap(rows[i * row], 0.0, TAU) / TAU * 4096.0;
             let pitch = (rows[i * row + 1] / PI + 0.5) * 4095.0;
-            into.set(&names.at(i * 3), &(yaw.round() as i64 % 4096).to_variant());
-            into.set(
-                &names.at(i * 3 + 1),
-                &(pitch.round() as i64).clamp(0, 4095).to_variant(),
+            write_wire(
+                &mut into,
+                &names.at(i * 3),
+                (yaw.round() as i64 % 4096).to_variant(),
             );
-            into.set(
+            write_wire(
+                &mut into,
+                &names.at(i * 3 + 1),
+                (pitch.round() as i64).clamp(0, 4095).to_variant(),
+            );
+            write_wire(
+                &mut into,
                 &names.at(i * 3 + 2),
-                &(i64::from(ammo[i]) + 1).clamp(0, 65535).to_variant(),
+                (i64::from(ammo[i]) + 1).clamp(0, 65535).to_variant(),
             );
         }
     }
@@ -464,13 +673,14 @@ impl GSSimVehicleWire {
         crate::calls::hit("GSSimVehicleWire.mounts_apply");
         let row = rows.len() / ammo.len().max(1);
         for i in 0..ammo.len() {
-            let Some(yaw) = num(&from.get(&names.at(i * 3))) else {
+            let Some(yaw) = num(&read_wire(&from, &names.at(i * 3))) else {
                 continue;
             };
-            let pitch = num(&from.get(&names.at(i * 3 + 1))).unwrap_or(0.0);
+            let pitch = num(&read_wire(&from, &names.at(i * 3 + 1))).unwrap_or(0.0);
             rows[i * row] = wrap(yaw / 4096.0 * TAU, -PI, PI);
             rows[i * row + 1] = (pitch / 4095.0 - 0.5) * PI;
-            ammo[i] = (num(&from.get(&names.at(i * 3 + 2))).unwrap_or(0.0) as i64 - 1) as i32;
+            ammo[i] =
+                (num(&read_wire(&from, &names.at(i * 3 + 2))).unwrap_or(0.0) as i64 - 1) as i32;
         }
         varray![&rows, &ammo]
     }
@@ -478,16 +688,13 @@ impl GSSimVehicleWire {
     /// One pad's vehicle into the `values` of its behaviour `net`, its mounts with it. An empty pad says so; after a wreck
     /// it says 0 health too, because clients blow that one up and not one its pad took back.
     #[func]
-    fn pull_pad(mut net: Gd<Object>) {
+    pub(crate) fn pull_pad(mut net: Gd<Object>) {
         crate::calls::hit("GSSimVehicleWire.pull_pad");
         let Ok(mut values) = net.get("values").try_to::<VarDictionary>() else {
             return;
         };
-        let live = alive_object(&net, "pads").and_then(|mut pads| {
-            let pad = net.get("pad_id");
-            let live = pads.call("vehicle_of", &[pad]);
-            live.try_to::<Option<Gd<Object>>>().ok().flatten()
-        });
+        let live =
+            alive_object(&net, "pads").and_then(|pads| pad_vehicle(pads, net.get("pad_id"), true));
         let live = live.filter(|live| {
             crate::vehicle_people::lives(live)
                 && alive_object(live, "node")
@@ -507,8 +714,8 @@ impl GSSimVehicleWire {
             .and_then(|owner| owner.get("mounts").try_to::<AnyDictionary>().ok())
             .and_then(|all| all.get(&live.get("instance_id")))
             .and_then(|held| held.try_to::<Option<Gd<Object>>>().ok().flatten());
-        if let Some(mut mounts) = mounts {
-            mounts.call("pull", &[net.to_variant()]);
+        if let Some(mounts) = mounts {
+            mount_state(mounts, &net, true, true);
         }
         if let Ok(riders) = net.get("riders").try_to::<AnyArray>() {
             Self::pull(live, values, riders);
@@ -587,6 +794,41 @@ impl GSSimVehicleWire {
             .and_then(|m| m.get("horn"))
             .unwrap_or_else(|| 0.to_variant());
         put(&mut values, "net_horn", horn);
+    }
+
+    /// Presents the last vehicle snapshot and keeps the client's seat and mount tables in step.
+    #[func]
+    pub(crate) fn mirror(mut net: Gd<Object>, owner: Gd<Object>) {
+        let Some(vehicles) = object(&owner, "bridge")
+            .and_then(|bridge| object(&bridge, "game"))
+            .and_then(|game| object(&game, "vehicles"))
+        else {
+            return;
+        };
+        let Some(vehicle) = object(&net, "vehicle") else {
+            return;
+        };
+        if alive_object(&vehicle, "node").is_none() {
+            return;
+        }
+        let Ok(values) = net.get("values").try_to::<AnyDictionary>() else {
+            return;
+        };
+        let field = |name: &str| values.get(&StringName::from(name));
+        if vehicle.get("alive").booleanize()
+            && !field("net_present").is_some_and(|v| v.booleanize())
+            && let Ok(mut meta) = vehicle.get("meta").try_to::<VarDictionary>()
+        {
+            let health = field("net_health")
+                .and_then(|v| v.try_to::<i64>().ok())
+                .unwrap_or_default();
+            meta.set("wrecked", health == 0);
+        }
+        let present = Self::draw(vehicle.clone(), values);
+        seat(&mut net, &vehicle, &vehicles, present);
+        if present && let Some(mounts) = object(&net, "mounts") {
+            mount_state(mounts, &net, false, true);
+        }
     }
 
     /// The mirror written from the wire: shown or hidden, and when present placed, with health, speed and horn.

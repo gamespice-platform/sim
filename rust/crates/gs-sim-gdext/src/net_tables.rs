@@ -172,10 +172,13 @@ pub(crate) fn simulated(registry: &mut Gd<Object>, everyone: &Variant) -> Varian
         let own = empty_like(&entity.get("simulate_behaviours"));
         for b in 0..len(&behaviours) {
             let behaviour = at(&behaviours, b);
-            if behaviour
-                .try_to::<Gd<Object>>()
-                .is_ok_and(|of| BEHAVIOUR.own(&of) != 0)
-            {
+            if behaviour.try_to::<Gd<Object>>().is_ok_and(|of| {
+                #[cfg(feature = "vehicle")]
+                if crate::gs_net::vehicle::handles(&of) {
+                    return true;
+                }
+                BEHAVIOUR.own(&of) != 0
+            }) {
                 own.call("append", &[behaviour]);
             }
         }

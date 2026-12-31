@@ -511,12 +511,18 @@ impl GSSimNetCore {
         let read_hook = self.brecs[bi]
             .as_ref()
             .is_some_and(|r| r.hooks & READ_PROPERTY != 0);
+        #[cfg(feature = "vehicle")]
+        let vehicle = crate::gs_net::vehicle::read(obj);
         let mut out: Vec<Variant> = props
             .iter()
             .map(|p| {
                 if read_hook {
                     obj.call("_net_read_property", &[p.to_variant()])
                 } else {
+                    #[cfg(feature = "vehicle")]
+                    if let Some(values) = &vehicle {
+                        return values.get(p).unwrap_or_default();
+                    }
                     obj.get(p)
                 }
             })

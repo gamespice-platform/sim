@@ -350,6 +350,24 @@ pub(crate) struct Direct {
     driven: Vec<InstanceId>,
 }
 
+static BEHAVIOUR: crate::stock::Stock = crate::stock::Stock::new(
+    "gs_net_behaviour.gd",
+    &["_net_apply_input", "_net_simulate"],
+);
+static FC_PLAYER: crate::stock::Stock =
+    crate::stock::Stock::new("fc_player_net.gd", &["_net_predicts"]);
+
+pub(crate) fn predicts(behaviour: &Gd<Object>) -> Option<bool> {
+    if !FC_PLAYER.extends(behaviour) || FC_PLAYER.own(behaviour) != 0 {
+        return None;
+    }
+    Some(
+        crate::game_frame::obj(behaviour, "player")
+            .and_then(|player| crate::game_frame::obj(&player, "health"))
+            .is_some_and(|health| health.get("alive").booleanize()),
+    )
+}
+
 impl Direct {
     fn work(&self, behaviour: &Gd<Object>) -> Option<Gd<GSSimNetPlayerWork>> {
         behaviour
@@ -361,7 +379,7 @@ impl Direct {
     /// Whether `behaviour` names its work, which then took `input`.
     pub(crate) fn apply_input(&self, behaviour: &Gd<Object>, input: &Variant, tick: i64) -> bool {
         let Some(work) = self.work(behaviour) else {
-            return false;
+            return BEHAVIOUR.extends(behaviour) && BEHAVIOUR.own(behaviour) & 1 == 0;
         };
         if let Ok(input) = input.try_to::<Gd<Object>>() {
             work.bind().apply_input_at(behaviour.clone(), input, tick);
@@ -372,7 +390,11 @@ impl Direct {
     /// Whether `behaviour` names its work, which then ran `tick`. On the authority a game is ticked once per pass.
     pub(crate) fn simulate(&mut self, behaviour: &Gd<Object>, tick: i64, delta: f64) -> bool {
         let Some(work) = self.work(behaviour) else {
-            return false;
+            #[cfg(feature = "vehicle")]
+            if super::vehicle::simulate(behaviour) {
+                return true;
+            }
+            return BEHAVIOUR.extends(behaviour) && BEHAVIOUR.own(behaviour) & 2 == 0;
         };
         work.bind().run(behaviour, tick, delta, &mut self.driven);
         true

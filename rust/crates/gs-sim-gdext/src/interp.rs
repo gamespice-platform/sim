@@ -310,6 +310,11 @@ impl GSSimInterpolator {
                 if part.hook {
                     behaviour.call("_net_write_property", &[name.to_variant(), value]);
                 } else {
+                    #[cfg(feature = "vehicle")]
+                    if crate::gs_net::vehicle::write(&mut behaviour, name, &value) {
+                        wrote = true;
+                        continue;
+                    }
                     behaviour.set(name, &value);
                 }
                 wrote = true;
