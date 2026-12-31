@@ -327,7 +327,7 @@ fn fall(
     let view = obj(client, "presentation");
     if own {
         if let Some(mut eyes) = obj(client, "_death_eyes") {
-            eyes.call("stop", &[]);
+            crate::death_eyes::anchor::stop(&mut eyes);
             client.set("_death_eyes", &Variant::nil());
             if let Some(mut hud) = obj(client, "hud") {
                 hud.set("blood_dead", &0.0.to_variant());
@@ -348,9 +348,9 @@ fn fall(
         None
     };
     if let Some(look) = &mut look {
-        look.call("ready_body", &vslice![victim]);
+        crate::death_eyes::anchor::ready(look, &mut victim);
     }
-    let rules = game.call("break_rules", &[]);
+    let rules = break_rules(&mut game);
     let seed = victim_id.wrapping_mul(7919).wrapping_add(killer_id);
     let broke = body::break_body(
         &mut victim,
@@ -364,7 +364,7 @@ fn fall(
         death.set("direction", &away.normalized().to_variant());
     }
     victim.set_meta("last_death", &death.to_variant());
-    let drop_prop = !game.call("drops_weapon_on_death", &[]).booleanize();
+    let drop_prop = !dropped(&mut game);
     let fell = body::fall_body(&mut victim, client.get("ragdolls"), &death, drop_prop);
     if let Some(view) = &view {
         let reaction = death.get("reaction").to::<StringName>();
@@ -389,11 +389,59 @@ fn fall(
     }
     if let Some(mut look) = look {
         let duration = (spectate.map_or(0.0, |s| num(&s, "killview_delay")) + 0.25).max(1.0);
-        if look
-            .call("start", &vslice![camera, broke, fell, duration, head])
-            .booleanize()
-        {
+        if crate::death_eyes::anchor::start(
+            &mut look,
+            camera.and_then(|v| v.try_cast().ok()),
+            broke.try_to().ok(),
+            fell.try_to().ok(),
+            duration,
+            head,
+        ) {
             client.set("_death_eyes", &look.to_variant());
         }
     }
+}
+
+fn break_rules(game: &mut Obj) -> Variant {
+    static GAME: Stock = Stock::new("fc_game.gd", &["break_rules", "rule"]);
+    if !GAME.extends(game) || GAME.own(game) != 0 {
+        return game.call("break_rules", &[]);
+    }
+    let Some(mut rules) = global("res://addons/gs_player_char/core/gs_player_break_rules.gd")
+        .and_then(|mut class| class.call("new", &[]).try_to::<Obj>().ok())
+    else {
+        return Variant::nil();
+    };
+    let values = game.get("movement_rules").to::<VarDictionary>();
+    let number = |key: &str, default: f64| {
+        values
+            .get(key)
+            .map_or(default, |v| crate::game_frame::float(&v))
+    };
+    rules.set(
+        "mode",
+        &(number("break_mode", 1.) as i64).clamp(0, 2).to_variant(),
+    );
+    rules.set(
+        "limbs",
+        &(number("break_limbs", 1.) as i64).max(1).to_variant(),
+    );
+    rules.set(
+        "criticals_only",
+        &(number("break_criticals_only", 0.) != 0.).to_variant(),
+    );
+    rules.set("min_power", &number("break_min_power", 0.6).to_variant());
+    rules.to_variant()
+}
+fn dropped(game: &mut Obj) -> bool {
+    static GAME: Stock = Stock::new(
+        "fc_game_state.gd",
+        &["drops_weapon_on_death", "weapon_drops_allowed"],
+    );
+    if !GAME.extends(game) || GAME.own(game) != 0 {
+        return game.call("drops_weapon_on_death", &[]).booleanize();
+    }
+    !game.get("weapon_drops").is_nil()
+        && crate::fc_tick::input::drops_allowed(game)
+        && obj(game, "weapon_drop_rules").is_some_and(|rules| rules.get("on_death").booleanize())
 }

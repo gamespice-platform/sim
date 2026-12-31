@@ -36,7 +36,7 @@ pub(super) fn activity_stride(game: &Gd<Object>) -> i64 {
 }
 
 /// Whether a dropped weapon may be picked up or thrown under the game's mode.
-pub(super) fn drops_allowed(game: &Gd<Object>) -> bool {
+pub(crate) fn drops_allowed(game: &Gd<Object>) -> bool {
     if !object(game, "weapon_drop_rules").is_some_and(|r| r.get("enabled").booleanize()) {
         return false;
     }

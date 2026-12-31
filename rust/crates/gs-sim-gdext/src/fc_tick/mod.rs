@@ -2,10 +2,10 @@
 //! still asked, by their own method names.
 
 mod activity;
-#[cfg(feature="vehicle")]
-pub(crate) mod boarding;
 pub(crate) mod asks;
 pub(crate) mod awards;
+#[cfg(feature = "vehicle")]
+pub(crate) mod boarding;
 mod bot_beat;
 mod bot_build;
 mod bot_commands;
@@ -39,7 +39,7 @@ pub(crate) mod glow;
 pub(crate) mod gun_turn;
 mod horde;
 pub(crate) mod hulls;
-mod input;
+pub(crate) mod input;
 pub(crate) mod killview;
 pub(crate) mod killview_clips;
 pub(crate) mod killview_solo;

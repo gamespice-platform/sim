@@ -1,5 +1,6 @@
 //! `GSSimDeathEyes`: the view from a dead body's eyes, one call a frame while its player looks through them.
 
+pub(crate) mod anchor;
 use godot::classes::{
     ISkeletonModifier3D, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
     Skeleton3D, SkeletonModifier3D,

@@ -53,7 +53,7 @@ impl GSSimFcRecoil {
     }
 }
 
-fn whole(player: &mut Obj) {
+pub(crate) fn whole(player: &mut Obj) {
     if PLAYER.own(player) & 4 != 0 {
         player.call("_show_whole_body", &[]);
         return;
