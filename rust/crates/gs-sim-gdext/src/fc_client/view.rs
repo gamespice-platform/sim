@@ -230,12 +230,12 @@ struct Lit {
 /// Places one beam by the crowd's own method, which remembers where.
 fn place_by_key(crowd: &Script, key: i64, player: &Script, k: &Names) {
     if let Some(from) = muzzle(player, k) {
-        let args = [
-            key.to_variant(),
-            from.to_variant(),
-            aim(player, k).to_variant(),
-        ];
-        crowd.clone().call(&k.place, &args);
+        crate::flashlight::crowd::place(
+            &mut crowd.clone(),
+            &key.to_variant(),
+            from,
+            aim(player, k),
+        );
     }
 }
 
@@ -304,9 +304,7 @@ impl GSSimFcView {
                 place_by_key(crowd, key, &other, k);
             }
             if before != Some(lit) {
-                crowd
-                    .clone()
-                    .call(&k.set_lit, &[key.to_variant(), lit.to_variant()]);
+                crate::flashlight::crowd::lit(&mut crowd.clone(), &key.to_variant(), lit);
                 was.set(key, lit);
                 if lit {
                     place_by_key(crowd, key, &other, k);
@@ -321,7 +319,7 @@ impl GSSimFcView {
             }
         }
         if was.len() > keys.len() {
-            crowd.clone().call(&k.retain, &[keys.to_variant()]);
+            crate::flashlight::crowd::retain(&mut crowd.clone(), &keys);
             let gone: Vec<Variant> = was
                 .keys_array()
                 .iter_shared()
@@ -332,8 +330,7 @@ impl GSSimFcView {
             }
         }
         let lit: VarArray = self.lit.iter().map(|l| l.key.to_variant()).collect();
-        let lights =
-            ask::<PackedInt64Array>(crowd, &k.beam_ids, &[lit.to_variant()]).unwrap_or_default();
+        let lights = crate::flashlight::crowd::beam_ids(&mut crowd.clone(), &lit);
         if lights.len() == self.lit.len() {
             for (lit, light) in self.lit.iter_mut().zip(lights.as_slice()) {
                 lit.light = Some(*light);
@@ -465,9 +462,13 @@ impl GSSimFcView {
             None
         };
         if let Some(on) = told {
-            let mut state = VarDictionary::new();
-            state.set("on", on);
-            flash.call(&k.apply_state, &[state.to_variant()]);
+            static LAMP: crate::stock::Stock =
+                crate::stock::Stock::new("gs_flashlight.gd", &["apply_state"]);
+            if LAMP.extends(&flash) && LAMP.own(&flash) == 0 {
+                crate::flashlight::nodes::apply(&mut flash.clone().upcast(), on, false);
+            } else {
+                flash.call(&k.apply_state, vslice![vdict! {"on"=>on}]);
+            }
         }
 
         if field::<Script>(&client, &k.flash_crowd).is_none() {
@@ -478,7 +479,13 @@ impl GSSimFcView {
             return;
         };
         if let Ok(eye) = camera.try_cast::<Node3D>() {
-            crowd.call(&k.set_viewer, &[eye.get_global_position().to_variant()]);
+            static CROWD: crate::stock::Stock =
+                crate::stock::Stock::new("gs_flashlight_crowd.gd", &["set_viewer"]);
+            if CROWD.extends(&crowd) && CROWD.own(&crowd) == 0 {
+                crowd.set("_viewer", &eye.get_global_position().to_variant());
+            } else {
+                crowd.call(&k.set_viewer, &[eye.get_global_position().to_variant()]);
+            }
         }
         let count = field::<godot::builtin::AnyDictionary>(&game, &k._players)
             .map_or(0, |p| p.len() as i64);
@@ -535,7 +542,14 @@ impl GSSimFcView {
         if !rig.has_method(&k.shot_fx) {
             return;
         }
-        let Ok(mut fx) = rig.call(&k.shot_fx, &[]).try_to::<Script>() else {
+        static RIG: crate::stock::Stock =
+            crate::stock::Stock::new("aw_weapon_rig.gd", &["shot_fx"]);
+        let value = if RIG.extends(&rig) && RIG.own(&rig) == 0 {
+            rig.get("_fx")
+        } else {
+            rig.call(&k.shot_fx, &[])
+        };
+        let Ok(mut fx) = value.try_to::<Script>() else {
             return;
         };
         if layout.is_some() {

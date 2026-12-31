@@ -41,7 +41,23 @@ pub(crate) fn apply(lamp: &mut Obj, next: bool, click: bool) {
         beam.set_visible(next)
     }
     if click {
-        lamp.call("_click", &vslice![next]);
+        static LAMP: crate::stock::Stock =
+            crate::stock::Stock::new("gs_flashlight.gd", &["_click"]);
+        if !LAMP.extends(lamp) || LAMP.own(lamp) != 0 {
+            lamp.call("_click", vslice![next]);
+        } else {
+            lamp.emit_signal("clicked", vslice![next]);
+            #[cfg(feature = "present")]
+            {
+                let at = lamp
+                    .get("beam")
+                    .try_to::<Gd<SpotLight3D>>()
+                    .ok()
+                    .filter(|b| b.is_inside_tree())
+                    .map_or(Vector3::ZERO, |b| b.get_global_position());
+                super::crowd::click(lamp, next, at);
+            }
+        }
     }
     lamp.emit_signal("toggled", &vslice![next]);
 }

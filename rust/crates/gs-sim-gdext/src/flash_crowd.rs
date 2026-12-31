@@ -37,7 +37,13 @@ impl GSSimFlashCrowd {
 impl GSSimFlashCrowd {
     /// A beam drawn by [param light]; [param origin] counts only when [param placed]. Returns its id, never used again.
     #[func]
-    fn add(&mut self, light: Gd<SpotLight3D>, lit: bool, placed: bool, origin: Vector3) -> i64 {
+    pub(crate) fn add(
+        &mut self,
+        light: Gd<SpotLight3D>,
+        lit: bool,
+        placed: bool,
+        origin: Vector3,
+    ) -> i64 {
         crate::calls::hit("GSSimFlashCrowd.add");
         self.lights.push(light);
         self.crowd.add(lit, placed.then(|| v(origin)))
@@ -45,7 +51,7 @@ impl GSSimFlashCrowd {
 
     /// Forgets beam [param id]; its light is the script's to free.
     #[func]
-    fn remove(&mut self, id: i64) {
+    pub(crate) fn remove(&mut self, id: i64) {
         crate::calls::hit("GSSimFlashCrowd.remove");
         if let Some(at) = self.crowd.remove(id) {
             self.lights.remove(at);
@@ -53,7 +59,7 @@ impl GSSimFlashCrowd {
     }
 
     #[func]
-    fn set_lit(&mut self, id: i64, lit: bool) {
+    pub(crate) fn set_lit(&mut self, id: i64, lit: bool) {
         crate::calls::hit("GSSimFlashCrowd.set_lit");
         self.crowd.set_lit(id, lit);
     }
@@ -82,7 +88,7 @@ impl GSSimFlashCrowd {
 
     /// Where beam [param id] was last placed, or [param fallback].
     #[func]
-    fn origin_of(&self, id: i64, fallback: Vector3) -> Vector3 {
+    pub(crate) fn origin_of(&self, id: i64, fallback: Vector3) -> Vector3 {
         crate::calls::hit("GSSimFlashCrowd.origin_of");
         self.crowd.origin(id).map_or(fallback, g)
     }
