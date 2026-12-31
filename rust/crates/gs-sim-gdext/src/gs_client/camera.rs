@@ -212,10 +212,17 @@ pub(super) fn buses_spectator(
         return false;
     };
     let id = own.get("player_id");
-    if !spectate
-        .call("is_spectating", std::slice::from_ref(&id))
-        .booleanize()
-    {
+    static HOST: crate::stock::Stock =
+        crate::stock::Stock::new("gs_spectator_host.gd", &["is_spectating", "camera_for"]);
+    let own = HOST.own(&spectate);
+    let watching = if HOST.extends(&spectate) && own & 1 == 0 {
+        crate::spectate_camera::host::watching(&spectate, &id.stringify()).0 != 0
+    } else {
+        spectate
+            .call("is_spectating", std::slice::from_ref(&id))
+            .booleanize()
+    };
+    if !watching {
         return false;
     }
     // The chase and death cameras pulled out of the bowl by gs-spectate, given the level.
@@ -228,10 +235,14 @@ pub(super) fn buses_spectator(
         manager.set("camera_world", &world);
         manager.set("camera_mask", &1i64.to_variant());
     }
-    let pose = spectate
-        .call("camera_for", &[id])
-        .try_to::<Transform3D>()
-        .unwrap_or(Transform3D::IDENTITY);
+    let pose = if HOST.extends(&spectate) && own & 2 == 0 {
+        crate::spectate_camera::host::camera(&spectate, id.stringify())
+    } else {
+        spectate
+            .call("camera_for", &[id])
+            .try_to()
+            .unwrap_or(Transform3D::IDENTITY)
+    };
     // Identity is "no pose to give" (a target not drawn yet): the last frame's is a better picture.
     if pose != Transform3D::IDENTITY {
         eye.set_global_transform(pose);
@@ -251,19 +262,73 @@ pub(super) fn buses_free(frame: &GSSimClientFrame, mut host: Gd<Object>) {
         .and_then(|s| held(&s, "manager"))
         .map_or(Variant::nil(), |m| m.get("rules"));
     cam.set("rules", &rules);
-    if !flag(&host, "_roam_seeded") {
+    static FREE: crate::stock::Stock =
+        crate::stock::Stock::new("gs_spectator_free_cam.gd", &["seed_from", "look", "step"]);
+    let native = FREE.extends(&cam) && FREE.own(&cam) == 0;
+    let seed = !flag(&host, "_roam_seeded");
+    if seed {
         // The camera still holds last frame's pose: where this spectator was looking.
-        cam.call("seed_from", &[camera.get_global_transform().to_variant()]);
+        if !native {
+            cam.call("seed_from", &[camera.get_global_transform().to_variant()]);
+        }
         host.set("_roam_seeded", &true.to_variant());
         host.set("_roam_look", &Vector2::ZERO.to_variant());
     }
-    cam.call("look", &[roam_look(&host).to_variant()]);
+    let movement = roam_look(&host);
+    if !native {
+        cam.call("look", &[movement.to_variant()]);
+    }
     host.set("_roam_look", &Vector2::ZERO.to_variant());
 
     let mut wish = Vector3::ZERO;
-    if !truth(&mut host, "_covered")
-        && (held(&host, "settings").is_none() || truth(&mut host, "_pointer_ours"))
-    {
+    #[cfg(all(
+        feature = "buses",
+        feature = "vehicle",
+        feature = "playlot",
+        feature = "motor",
+        feature = "volumes",
+        feature = "events",
+        feature = "players",
+        feature = "weapon",
+        feature = "present",
+        feature = "killview",
+        feature = "hull_view",
+        feature = "rank",
+        feature = "net_bits",
+        feature = "net_core",
+        feature = "snapshot",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    let covered = crate::buses_port::net::covered(&mut host);
+    #[cfg(not(all(
+        feature = "buses",
+        feature = "vehicle",
+        feature = "playlot",
+        feature = "motor",
+        feature = "volumes",
+        feature = "events",
+        feature = "players",
+        feature = "weapon",
+        feature = "present",
+        feature = "killview",
+        feature = "hull_view",
+        feature = "rank",
+        feature = "net_bits",
+        feature = "net_core",
+        feature = "snapshot",
+        feature = "net_pack",
+        feature = "weapon_net"
+    )))]
+    let covered = truth(&mut host, "_covered");
+    static POINTER: crate::stock::Stock =
+        crate::stock::Stock::new("bfh_client.gd", &["_pointer_ours"]);
+    let pointer = if POINTER.extends(&host) && POINTER.own(&host) == 0 {
+        Input::singleton().get_mouse_mode() == godot::classes::input::MouseMode::CAPTURED
+    } else {
+        truth(&mut host, "_pointer_ours")
+    };
+    if !covered && (held(&host, "settings").is_none() || pointer) {
         let input = Input::singleton();
         let axis = |from: &str, to: &str| input.get_axis(from, to) as real;
         wish = Vector3::new(
@@ -275,7 +340,52 @@ pub(super) fn buses_free(frame: &GSSimClientFrame, mut host: Gd<Object>) {
     let input = Input::singleton();
     let shift = input.is_physical_key_pressed(Key::SHIFT);
     let alt = input.is_physical_key_pressed(Key::ALT);
-    let delta = delta_of(&mut host);
+    let delta = host
+        .clone()
+        .try_cast::<Node>()
+        .ok()
+        .map_or(0.0, |node| node.get_process_delta_time());
+    if native && let Some(mut look) = held(&cam, "_look") {
+        let initial = camera.get_global_transform();
+        let (mut position, start) = if seed {
+            (initial.origin, initial.basis.orthonormalized().get_euler())
+        } else {
+            (
+                look.get("position").to::<Vector3>(),
+                Vector3::new(
+                    look.get("pitch").to::<f64>() as f32,
+                    look.get("yaw").to::<f64>() as f32,
+                    0.,
+                ),
+            )
+        };
+        let limit = 89.0f32.to_radians();
+        let pitch = (start.x.clamp(-limit, limit) + movement.y).clamp(-limit, limit);
+        let yaw = (start.y + movement.x + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+            - std::f32::consts::PI;
+        let basis = Basis::from_euler(EulerOrder::YXZ, Vector3::new(pitch, yaw, 0.));
+        let speed = |field: &str, default: f64| {
+            held(&cam, "rules").map_or(default, |rules| crate::game_frame::num(&rules, field))
+        };
+        let scale = if shift {
+            speed("roam_fast_scale", 3.0)
+        } else if alt {
+            speed("roam_slow_scale", 0.25)
+        } else {
+            1.0
+        };
+        let mut move_by = basis.col_a() * wish.x + Vector3::UP * wish.y - basis.col_c() * wish.z;
+        if move_by.length_squared() > 1.0 {
+            move_by = move_by.normalized()
+        }
+        position += move_by * (delta * speed("roam_speed", 12.0) * scale) as f32;
+        look.set("position", &position.to_variant());
+        look.set("pitch", &pitch.to_variant());
+        look.set("yaw", &yaw.to_variant());
+        camera.set_global_transform(Transform3D::new(basis, position));
+        return;
+    }
+    let delta = delta.to_variant();
     let pose = cam.call(
         "step",
         &[
@@ -298,9 +408,21 @@ pub(super) fn buses_third(
     bus_offset: Vector3,
     bus_rise: real,
 ) {
+    static PROBE: crate::stock::Stock =
+        crate::stock::Stock::new("gs_camera_probe.gd", &["reset", "resolve"]);
     if !flag(&host, "third_person") {
         if let Some(mut probe) = held(&host, "_probe") {
-            probe.call("reset", &[]);
+            if PROBE.extends(&probe) && PROBE.own(&probe) & 1 == 0 {
+                probe.set("_last_usec", &0i64.to_variant());
+                if let Ok(mut native) = probe
+                    .get("_native")
+                    .try_to::<Gd<crate::camera_probe::GSSimCameraProbe>>()
+                {
+                    native.bind_mut().reset()
+                }
+            } else {
+                probe.call("reset", &[]);
+            }
         }
         if let Some(mut fade) = held(&host, "_fade") {
             fade.set("focus", &Variant::nil());
@@ -330,13 +452,23 @@ pub(super) fn buses_third(
             Vector3::ZERO
         };
     let wanted = pivot + transform.basis * if riding { bus_offset } else { offset };
-    let at = probe.call(
-        "resolve",
-        &[pivot.to_variant(), wanted.to_variant(), delta.to_variant()],
-    );
-    if let Ok(at) = at.try_to::<Vector3>() {
-        camera.set_global_position(at);
-    }
+    let at = if PROBE.extends(&probe) && PROBE.own(&probe) & 2 == 0 {
+        probe
+            .get("_native")
+            .try_to::<Gd<crate::camera_probe::GSSimCameraProbe>>()
+            .ok()
+            .map_or(wanted, |mut native| {
+                native
+                    .bind_mut()
+                    .resolve(probe.clone().cast::<RefCounted>(), pivot, wanted, delta)
+            })
+    } else {
+        probe
+            .call("resolve", vslice![pivot, wanted, delta])
+            .try_to()
+            .unwrap_or(wanted)
+    };
+    camera.set_global_position(at);
     if let Some(mut fade) = held(&host, "_fade") {
         fade.set("focus", &player.to_variant());
     }

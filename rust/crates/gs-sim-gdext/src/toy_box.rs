@@ -858,6 +858,93 @@ fn native(of: &Gd<Object>, hooks: u32) -> Option<Gd<GSSimToyBox>> {
     read(of, "_native")
 }
 
+/// A hit on a gs-props toy, imparting a speed scaled by the toy's capped mass.
+pub(crate) fn shot(
+    toys: &mut Gd<Object>,
+    collider: &Gd<Object>,
+    point: Vector3,
+    direction: Vector3,
+    damage: f64,
+) -> i64 {
+    static BOX_SHOT: Stock = Stock::new("gs_prop_toy_box.gd", &["shot", "hit", "toy_of"]);
+    static TOY_SHOT: Stock = Stock::new(
+        "gs_prop_toy.gd",
+        &[
+            "hit",
+            "_wake",
+            "_nudge",
+            "_axes",
+            "_pivot_global",
+            "_bump_count",
+        ],
+    );
+    if !BOX_SHOT.extends(toys) || BOX_SHOT.own(toys) != 0 {
+        return toys
+            .call("shot", vslice![collider, point, direction, damage])
+            .try_to()
+            .unwrap_or(-1);
+    }
+    if damage <= 0.0
+        || !collider.has_meta("gs_prop_toy")
+        || !toys.get("authoritative").booleanize()
+        || obj(toys, "rules").is_none_or(|rule| !rule.get("enabled").booleanize())
+    {
+        return -1;
+    }
+    let Ok(mut toy) = collider.get_meta("gs_prop_toy").try_to::<Gd<Object>>() else {
+        return -1;
+    };
+    let mass = toy
+        .get("def")
+        .to::<VarDictionary>()
+        .get("mass")
+        .map_or(1.0, |v| float(&v));
+    let impulse = (damage * 0.2).clamp(1.5, 9.0) * mass.clamp(0.25, 3.0);
+    if !TOY_SHOT.extends(&toy) || TOY_SHOT.own(&toy) != 0 {
+        if !toy
+            .call("hit", vslice![point, direction, impulse])
+            .booleanize()
+        {
+            return -1;
+        }
+    } else if !toy.get("authoritative").booleanize() {
+        return -1;
+    } else if toy.get("kind").to::<StringName>() == "bell" {
+        let count = (toy.get("count").to::<i64>() + 1) % 256;
+        toy.set("count", &count.to_variant());
+    } else {
+        let Ok(mut body) = toy.get("body").try_to::<Gd<RigidBody3D>>() else {
+            return -1;
+        };
+        let push = direction.normalized_or_zero() * impulse as f32;
+        if toy.get("_driven").booleanize() {
+            let Ok(node) = toy.clone().try_cast::<Node3D>() else {
+                return -1;
+            };
+            let arm = point - node.get_global_transform() * toy.get("_pivot").to::<Vector3>();
+            let spin = arm.cross(push / mass.max(0.1) as f32) / arm.length_squared().max(0.04);
+            let axes = match toy.get("kind").to_string().as_str() {
+                "swing" => Vector3::RIGHT,
+                "seesaw" => Vector3::BACK,
+                "spinner" => Vector3::UP,
+                "bag" | "wobble" => Vector3::new(1.0, 0.0, 1.0),
+                _ => Vector3::ZERO,
+            };
+            let next = toy.get("_spin").to::<Vector3>()
+                + (node.get_global_basis().inverse() * spin) * axes;
+            toy.set("_spin", &next.to_variant());
+        } else {
+            if body.is_sleeping() {
+                body.set_sleeping(false)
+            }
+            let offset = point - body.get_global_position();
+            body.apply_impulse_ex(push).position(offset).done();
+        }
+    }
+    toy.set("touched_at", &toys.get("_now"));
+    toy.get("index").to()
+}
+
 /// `toy_box.advance(delta)`, without a script step.
 pub(crate) fn advance(toy_box: &mut Gd<Object>, delta: f64) {
     match native(toy_box, OWN_ADVANCE) {

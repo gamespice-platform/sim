@@ -272,6 +272,25 @@ impl GSSimBusPilot {
                 .clocks(buses.clone(), read_array(&game, &k.bus_ids), delta);
             for event in due.as_slice().chunks_exact(2) {
                 if let Some(bus) = buses.get(&event[0].to_variant()) {
+                    #[cfg(all(
+                        feature = "buses",
+                        feature = "vehicle",
+                        feature = "playlot",
+                        feature = "motor",
+                        feature = "volumes",
+                        feature = "events",
+                        feature = "players",
+                        feature = "weapon",
+                        feature = "present",
+                        feature = "killview",
+                        feature = "hull_view",
+                        feature = "rank"
+                    ))]
+                    if let Ok(bus) = bus.try_to::<Gd<Object>>()
+                        && super::hazards::freed(&mut game, bus, event[1])
+                    {
+                        continue;
+                    }
                     game.call(&k.freed, &[bus, event[1].to_variant()]);
                 }
             }
@@ -286,6 +305,35 @@ impl GSSimBusPilot {
         else {
             return;
         };
+        #[cfg(all(
+            feature = "buses",
+            feature = "vehicle",
+            feature = "playlot",
+            feature = "motor",
+            feature = "volumes",
+            feature = "events",
+            feature = "players",
+            feature = "weapon",
+            feature = "present",
+            feature = "killview",
+            feature = "hull_view",
+            feature = "rank"
+        ))]
+        let live = super::hazards::live(&mut props);
+        #[cfg(not(all(
+            feature = "buses",
+            feature = "vehicle",
+            feature = "playlot",
+            feature = "motor",
+            feature = "volumes",
+            feature = "events",
+            feature = "players",
+            feature = "weapon",
+            feature = "present",
+            feature = "killview",
+            feature = "hull_view",
+            feature = "rank"
+        )))]
         let live = props.call(&k.live_props, &[]);
         if is_same(&live, &self.live) {
             return;

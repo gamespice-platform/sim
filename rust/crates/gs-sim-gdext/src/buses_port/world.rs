@@ -549,3 +549,36 @@ impl GSSimBusPilot {
         toys(&game, delta)
     }
 }
+
+pub(crate) fn pose(host: &Obj, key: &GString) -> Transform3D {
+    let Some(player) = obj(host, "_world")
+        .and_then(|world| players(&world).get(StringName::from(key)))
+        .and_then(|v| v.try_to::<Obj>().ok())
+    else {
+        return Transform3D::IDENTITY;
+    };
+    let Some(state) = obj(&player, "controller").and_then(|c| obj(&c, "state")) else {
+        return Transform3D::IDENTITY;
+    };
+    if flag(&player, "riding")
+        && let Ok(bus) = player.get("ridden").try_to::<Gd<godot::classes::Node3D>>()
+        && bus.is_instance_valid()
+    {
+        let bus = bus.get_global_transform();
+        let z = bus.basis.col_c();
+        let angles = Vector3::new(-14.0f32.to_radians(), (-z.x).atan2(-z.z), 0.);
+        return Transform3D::new(
+            Basis::from_euler(godot::builtin::EulerOrder::YXZ, angles),
+            bus * Vector3::new(0., 3.8, -1.2),
+        );
+    }
+    let angles = Vector3::new(
+        num(&state, "pitch").to_radians() as f32,
+        num(&state, "yaw").to_radians() as f32,
+        0.,
+    );
+    Transform3D::new(
+        Basis::from_euler(godot::builtin::EulerOrder::YXZ, angles),
+        state.get("position").to::<Vector3>() + Vector3::UP * num(host, "eye_height") as f32,
+    )
+}

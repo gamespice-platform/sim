@@ -685,3 +685,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 680 | Run Look At Me bridge, lift prediction and wire dispatch in Rust. |
 | 681 | Drive Deathrun client physics, drawn gun, camera, course interpolation and lights in Rust. |
 | 682 | Plan magazine and pistol reload phases in Rust. |
+| 683 | Run Buses from Hell recovery, hammer, blast, shot impulses and spectator camera in Rust. |

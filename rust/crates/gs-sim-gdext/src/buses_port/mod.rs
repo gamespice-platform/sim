@@ -718,6 +718,36 @@ fn run_of(who: &Gd<Node3D>, k: &Keys) -> Spot {
     feature = "hull_view",
     feature = "rank"
 ))]
+mod hammer;
+#[cfg(all(
+    feature = "buses",
+    feature = "vehicle",
+    feature = "playlot",
+    feature = "motor",
+    feature = "volumes",
+    feature = "events",
+    feature = "players",
+    feature = "weapon",
+    feature = "present",
+    feature = "killview",
+    feature = "hull_view",
+    feature = "rank"
+))]
+pub(crate) mod hazards;
+#[cfg(all(
+    feature = "buses",
+    feature = "vehicle",
+    feature = "playlot",
+    feature = "motor",
+    feature = "volumes",
+    feature = "events",
+    feature = "players",
+    feature = "weapon",
+    feature = "present",
+    feature = "killview",
+    feature = "hull_view",
+    feature = "rank"
+))]
 pub(crate) mod world;
 
 #[cfg(all(

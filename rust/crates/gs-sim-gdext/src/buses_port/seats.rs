@@ -214,6 +214,24 @@ impl GSSimBusesSeats {
                     continue;
                 };
                 if read::<bool>(&player, &k.riding) {
+                    #[cfg(all(
+                        feature = "buses",
+                        feature = "vehicle",
+                        feature = "playlot",
+                        feature = "motor",
+                        feature = "volumes",
+                        feature = "events",
+                        feature = "players",
+                        feature = "weapon",
+                        feature = "present",
+                        feature = "killview",
+                        feature = "hull_view",
+                        feature = "rank"
+                    ))]
+                    if super::world::GAME.extends(&game) {
+                        super::world::horn(&mut game, &player);
+                        continue;
+                    }
                     game.call(&k.sound_horn, &[player.to_variant()]);
                     continue;
                 }
@@ -223,6 +241,23 @@ impl GSSimBusesSeats {
                 if held::<Object>(&player, &k.health).is_some_and(|h| !read::<bool>(&h, &k.alive))
                     || (HAMMERS.own(&hammer) == 0 && read::<f64>(&hammer, &k.cooldown) > 0.0)
                 {
+                    continue;
+                }
+                #[cfg(all(
+                    feature = "buses",
+                    feature = "vehicle",
+                    feature = "playlot",
+                    feature = "motor",
+                    feature = "volumes",
+                    feature = "events",
+                    feature = "players",
+                    feature = "weapon",
+                    feature = "present",
+                    feature = "killview",
+                    feature = "hull_view",
+                    feature = "rank"
+                ))]
+                if super::hammer::player_swing(&game, &player, &mut hammer, REACHED) {
                     continue;
                 }
                 let eye = player.call(&k.eye_position, &[]);

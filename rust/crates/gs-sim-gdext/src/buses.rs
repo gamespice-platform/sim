@@ -8,7 +8,7 @@ use godot::classes::{Node3D, RigidBody3D};
 use godot::prelude::*;
 use gs_sim_buses::Frame;
 
-mod turns;
+pub(crate) mod turns;
 
 fn point(v: Vector3) -> [f32; 3] {
     [v.x, v.y, v.z]

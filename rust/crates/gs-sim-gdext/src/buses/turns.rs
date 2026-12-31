@@ -205,21 +205,25 @@ fn hit(
     true
 }
 
-fn bus_hit(game: &Gd<Object>, player: &Gd<Node3D>, by: &StringName, closing: f64, offset: Vector3) {
-    use crate::game_frame::{num, obj};
-    let mut game = game.clone();
-    let body = player.clone().upcast::<Object>();
+pub(crate) fn loading(game: &mut Gd<Object>, body: &Gd<Object>) -> bool {
     let key = body.get("player_id");
     static LOADING: Stock = Stock::new("bfh_game.gd", &["is_loading"]);
-    let loading = if LOADING.own(&game) != 0 {
+    if LOADING.own(game) != 0 {
         game.call("is_loading", vslice![body]).booleanize()
     } else {
         game.get("loading_fn")
             .try_to::<Callable>()
             .ok()
             .is_some_and(|f| f.is_valid() && f.call(std::slice::from_ref(&key)).booleanize())
-    };
-    if loading {
+    }
+}
+
+fn bus_hit(game: &Gd<Object>, player: &Gd<Node3D>, by: &StringName, closing: f64, offset: Vector3) {
+    use crate::game_frame::{num, obj};
+    let mut game = game.clone();
+    let body = player.clone().upcast::<Object>();
+    let key = body.get("player_id");
+    if loading(&mut game, &body) {
         return;
     }
     let (Some(config), Some(mut combat)) = (obj(&game, "config"), obj(&game, "combat")) else {
@@ -396,7 +400,7 @@ impl GSSimBuses {
 
     /// Every prop in one bus's box broken, at any speed.
     #[func(gd_self)]
-    fn clear_under(this: Gd<Self>, game: Gd<Object>, bus: Gd<Object>, by: StringName) {
+    pub(crate) fn clear_under(this: Gd<Self>, game: Gd<Object>, bus: Gd<Object>, by: StringName) {
         crate::calls::hit("GSSimBuses.clear_under");
         KEYS.with(|k| strike(k, this, game, &bus, &by, None));
     }
@@ -437,6 +441,35 @@ fn strike(
     ) else {
         return;
     };
+    #[cfg(all(
+        feature = "buses",
+        feature = "vehicle",
+        feature = "playlot",
+        feature = "motor",
+        feature = "volumes",
+        feature = "events",
+        feature = "players",
+        feature = "weapon",
+        feature = "present",
+        feature = "killview",
+        feature = "hull_view",
+        feature = "rank"
+    ))]
+    let live = crate::buses_port::hazards::live(&mut spawner);
+    #[cfg(not(all(
+        feature = "buses",
+        feature = "vehicle",
+        feature = "playlot",
+        feature = "motor",
+        feature = "volumes",
+        feature = "events",
+        feature = "players",
+        feature = "weapon",
+        feature = "present",
+        feature = "killview",
+        feature = "hull_view",
+        feature = "rank"
+    )))]
     let live = spawner.call(&k.live_props, &[]);
     let Ok(props) = live.try_to::<AnyArray>() else {
         return;

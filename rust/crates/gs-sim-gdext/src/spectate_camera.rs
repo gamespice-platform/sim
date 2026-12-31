@@ -313,6 +313,29 @@ impl Poses {
                 return Some(host::zz_pose(&host, key));
             }
         }
+        #[cfg(all(
+            feature = "buses",
+            feature = "vehicle",
+            feature = "playlot",
+            feature = "motor",
+            feature = "volumes",
+            feature = "events",
+            feature = "players",
+            feature = "weapon",
+            feature = "present",
+            feature = "killview",
+            feature = "hull_view",
+            feature = "rank"
+        ))]
+        if let Some(host) = self.hook.object() {
+            static BFH: crate::stock::Stock = crate::stock::Stock::new(
+                "bfh_spectate.gd",
+                &["_pose_of", "pose_of", "_players", "eye_pose"],
+            );
+            if BFH.extends(&host) && BFH.own(&host) == 0 {
+                return Some(crate::buses_port::world::pose(&host, key));
+            }
+        }
         self.hook.call(&[key.to_variant()]).try_to().ok()
     }
 }
