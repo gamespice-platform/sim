@@ -47,6 +47,7 @@ mod events;
     feature = "senses"
 ))]
 pub(crate) mod ground;
+mod links;
 #[cfg(all(
     feature = "zombie",
     feature = "figure",
@@ -55,6 +56,7 @@ pub(crate) mod ground;
 ))]
 mod monster;
 mod navigation;
+mod notes;
 #[cfg(all(
     feature = "zombie",
     feature = "figure",
@@ -326,7 +328,7 @@ fn advance_notes(notes: &mut Obj) -> bool {
             }
             notes.call("_bake", &[]).booleanize()
         }
-        5 => notes.call("_bake_landed", &[]).booleanize(),
+        5 => notes::land_bake(notes),
         2 => {
             let Some(mut annotator) = obj(notes, "_annotator") else {
                 return false;
@@ -336,8 +338,7 @@ fn advance_notes(notes: &mut Obj) -> bool {
             while crate::gs_npc_ai::annotate::step(&mut annotator) && usec() - began <= 1500 {}
             #[cfg(not(feature = "npc_ai_think"))]
             while annotator.call("step", &[]).booleanize() && usec() - began <= 1500 {}
-            annotator.call("is_settled", &[]).booleanize()
-                && notes.call("_annotated", &[]).booleanize()
+            notes::settled(notes, &mut annotator)
         }
         _ => false,
     }

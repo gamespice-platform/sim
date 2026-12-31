@@ -22,7 +22,7 @@ impl GSSimZzNarrow {
     /// Sets `bit` in `graph.data.flags` for up to `budget_usec` (0 for all), true when the pass is whole.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn slice(
+    pub(crate) fn slice(
         &self,
         mut graph: Gd<Object>,
         mut space: Gd<PhysicsDirectSpaceState3D>,

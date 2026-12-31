@@ -46,9 +46,7 @@ names!(PartNames {
     state,
     wall_retract,
     wall_tilt,
-    wall_for,
     last_hands,
-    wall_cache = "_wall_cache",
 });
 
 /// One per view model.
@@ -160,23 +158,22 @@ impl GSSimZeeWallView {
     fn wall_numbers(&self, view: &Gd<Node3D>) -> VarDictionary {
         let rules = held::<Object>(view, &self.view.ads_rules);
         let art = held::<Object>(view, &self.view.art);
-        let (Some(mut rules), Some(art)) = (rules, art) else {
-            return view
-                .clone()
-                .call(&self.view.default_numbers, &[])
-                .try_to()
-                .unwrap_or_default();
+        let (Some(rules), Some(art)) = (rules, art) else {
+            static DEFAULT: crate::stock::Stock =
+                crate::stock::Stock::new("zee_view_model_wall.gd", &["_wall_numbers"]);
+            if !DEFAULT.extends(view) || DEFAULT.own(view) != 0 {
+                return view
+                    .clone()
+                    .call(&self.view.default_numbers, &[])
+                    .try_to()
+                    .unwrap_or_default();
+            }
+            return crate::gs_weapon::ads::default_wall(true);
         };
         let id: StringName = read(&art, &self.part.id);
-        let made: VarDictionary = read(&rules, &self.part.wall_cache);
-        made.get(&GString::from(&id))
-            .and_then(|row| row.try_to().ok())
-            .unwrap_or_else(|| {
-                rules
-                    .call(&self.part.wall_for, &[id.to_variant()])
-                    .try_to()
-                    .unwrap_or_default()
-            })
+        crate::gs_weapon::ads::wall(&rules, &id)
+            .try_to()
+            .unwrap_or_default()
     }
 
     /// The probe's row, or `None` for a gun with no length.

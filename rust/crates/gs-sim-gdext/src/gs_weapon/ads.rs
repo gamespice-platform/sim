@@ -380,21 +380,7 @@ pub(super) fn stock_wall(rules: &Obj, id: &StringName) -> Variant {
     let mut rules = rules.clone();
     rows(&mut rules, id, "_wall_cache", |rules| {
         let mut out = VarDictionary::new();
-        for key in [
-            "reach",
-            "margin",
-            "stiffness",
-            "damping",
-            "push",
-            "nudge",
-            "max",
-            "floor_look",
-            "lean",
-            "spread",
-            "lean_rate",
-            "cast",
-            "impulse",
-        ] {
+        for key in WALL_KEYS {
             out.set(key, number(rules, id, &format!("wall_{key}")));
         }
         if zee(rules) {
@@ -485,8 +471,54 @@ pub(crate) fn stock(rules: &Obj) -> bool {
     !owns(rules, NUMBERS | VALUE | NOW | WALL | VIEW_ROW)
 }
 
-pub(crate) fn stock_wall(view: &Gd<Node3D>) -> bool {
+pub(crate) fn stock_view_wall(view: &Gd<Node3D>) -> bool {
     VIEW.extends(view) && VIEW.own(view) & 2 == 0
+}
+
+const WALL_KEYS: [&str; 13] = [
+    "reach",
+    "margin",
+    "stiffness",
+    "damping",
+    "push",
+    "nudge",
+    "max",
+    "floor_look",
+    "lean",
+    "spread",
+    "lean_rate",
+    "cast",
+    "impulse",
+];
+
+fn defaults(path: &str) -> VarDictionary {
+    let specs = godot::tools::try_load::<godot::classes::Script>(path)
+        .ok()
+        .and_then(|s| s.get_script_constant_map().get("SPECS"))
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+        .unwrap_or_default();
+    let mut row = VarDictionary::new();
+    for key in WALL_KEYS {
+        let value = specs
+            .get(GString::from(format!("wall_{key}").as_str()))
+            .and_then(|v| v.try_to::<VarDictionary>().ok())
+            .and_then(|spec| spec.get("default"))
+            .map_or(0., |v| crate::game_frame::float(&v));
+        row.set(key, value);
+    }
+    row
+}
+
+pub(crate) fn default_wall(zee: bool) -> VarDictionary {
+    thread_local! {
+        static AW:VarDictionary=defaults("res://addons/fc_weapons/content/aw_ads_rules.gd");
+        static ZEE_WALL:VarDictionary=defaults("res://addons/zee_weapons/content/zee_ads_rules.gd");
+    }
+    if zee {
+        ZEE_WALL.with(Clone::clone)
+    } else {
+        AW.with(Clone::clone)
+    }
 }
 
 pub(crate) fn scales(view: &Gd<Node3D>, art: &Obj, rules: Option<&Obj>) -> PackedFloat32Array {

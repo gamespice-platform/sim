@@ -835,3 +835,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 830 | Move peer admission, snapshot binding, schema and navigation completion into Rust. |
 | 831 | Move bot enemy selection, pickup planning, floor sync and loadout queries into Rust. |
 | 832 | Move watched launchers, rounds, drums and reload props into Rust. |
+| 833 | Move navigation note polling, link planning and view wall checks into Rust. |

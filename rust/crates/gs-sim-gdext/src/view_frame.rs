@@ -280,17 +280,25 @@ impl Look {
             row: VarArray::new().to_variant(),
         };
         let Some(art) = &self.art else {
-            made.wall = self.ask("_wall_numbers");
+            made.wall = if ads::stock_view_wall(&self.view) {
+                ads::default_wall(false).to_variant()
+            } else {
+                self.ask("_wall_numbers")
+            };
             return made;
         };
         made.scales = ads::scales(&self.view, art, self.rules.as_ref());
         let Some(rules) = &self.rules else {
-            made.wall = self.ask("_wall_numbers");
+            made.wall = if ads::stock_view_wall(&self.view) {
+                ads::default_wall(false).to_variant()
+            } else {
+                self.ask("_wall_numbers")
+            };
             return made;
         };
         let id = art.get("id");
         let key = id.to::<StringName>();
-        made.wall = if ads::stock_wall(&self.view) {
+        made.wall = if ads::stock_view_wall(&self.view) {
             ads::wall(rules, &key)
         } else {
             self.ask("_wall_numbers")

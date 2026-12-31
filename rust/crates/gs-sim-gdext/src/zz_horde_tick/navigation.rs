@@ -46,14 +46,20 @@ fn advance(job: &mut Obj, budget: f64) -> bool {
     int(job, "_step") == DONE
 }
 
-fn warm(job: &mut Obj, budget: f64) -> bool {
+fn warm(job: &mut Obj, horde: &mut Obj, budget: f64) -> bool {
     if !WARM.extends(job) || WARM.own(job) != 0 {
         return job.call("advance", vslice![budget]).booleanize();
     }
     match int(job, "_stage") {
         -1 => {
             let narrow = job.get("_narrow").to::<Callable>();
-            if narrow.call(vslice![(budget * 1000.) as i64]).booleanize() {
+            let amount = (budget * 1000.) as i64;
+            let ready = if narrow == horde.callable("_mark_narrow") {
+                super::notes::narrow(horde, amount)
+            } else {
+                narrow.call(vslice![amount]).booleanize()
+            };
+            if ready {
                 job.call("_start", &[]);
             }
         }
@@ -207,7 +213,7 @@ pub(super) fn poll(horde: &mut Obj) {
     };
     let budget = num(&config, "nav_budget_ms");
     if let Some(mut job) = obj(horde, "_warming")
-        && warm(&mut job, budget)
+        && warm(&mut job, horde, budget)
     {
         let landed = job.call("land", vslice![horde.get("sections")]);
         horde.set("_warming", &landed);
@@ -297,7 +303,7 @@ pub(super) fn plan(horde: &mut Obj) {
             ));
         }
     }
-    horde.call("_mark_narrow", &[]);
+    super::notes::narrow(horde, 0);
     let graph = obj(horde, "spawner").and_then(|s| obj(&s, "nav"));
     notes.call("plan", vslice![graph, horde.get("spawn_ground"), posts]);
 }
