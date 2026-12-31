@@ -2,7 +2,7 @@
 //! Shot room sampling follows the active camera once the first shot has played.
 use super::{child, flag, object};
 use godot::builtin::AnyDictionary;
-use godot::classes::{IRigidBody3D, Node, RigidBody3D};
+use godot::classes::{ClassDb, IRigidBody3D, Node, RigidBody3D};
 use godot::prelude::*;
 
 #[derive(GodotClass)]
@@ -69,6 +69,59 @@ impl INode for GSSimPlaylotConstraintsNode {
 #[class(base=Node,init)]
 pub struct GSSimPlaylotShotSoundNode {
     base: Base<Node>,
+}
+
+/// zee's own sound code, reached by name because its feature may be off.
+fn zee(method: &str, args: &[Variant]) -> Variant {
+    ClassDb::singleton().class_call_static("GSSimRigHooks", method, args)
+}
+
+#[godot_api]
+impl GSSimPlaylotShotSoundNode {
+    /// `ZeeShotFx.shot_sound`, bound to its `fx`. False leaves the fx to play its own sound: a class with no
+    /// stock shot, layered shots off on the fx, or layers that could not be built.
+    #[func]
+    fn play_shot(
+        &self,
+        id: StringName,
+        kind: StringName,
+        at: Vector3,
+        _indoors: bool,
+        fx: Variant,
+    ) -> bool {
+        crate::calls::hit("GSSimPlaylotShotSoundNode.play_shot");
+        let mut node = self.to_gd();
+        let Some(mut fx) = object(&fx) else {
+            return false;
+        };
+        if !node.is_inside_tree() || !flag(&fx, "layered_shots") {
+            return false;
+        }
+        let class = zee("zee_sound_class", &vslice![&id, &kind]);
+        let stock = zee("zee_layer_class", std::slice::from_ref(&class));
+        if stock.stringify().is_empty() {
+            return false;
+        }
+        // The first shot builds the layers when the loading cover did not.
+        if node.get("_layers").is_nil() && !node.call("warm", &[]).booleanize() {
+            return false;
+        }
+        let Some(layers) = object(&node.get("_layers")) else {
+            return false;
+        };
+        let ear = node
+            .get_viewport()
+            .and_then(|view| view.get_camera_3d())
+            .map_or(at, |camera| camera.get_global_position());
+        if !zee("zee_layer_fire", &vslice![layers, class, at, ear]).booleanize() {
+            return false;
+        }
+        node.set("_heard", &true.to_variant());
+        let played = node.get("played").to::<i64>() + 1;
+        node.set("played", &played.to_variant());
+        fx.emit_signal("heard", &[zee("zee_stream", &vslice![&id, &kind])]);
+        true
+    }
 }
 
 #[godot_api]
