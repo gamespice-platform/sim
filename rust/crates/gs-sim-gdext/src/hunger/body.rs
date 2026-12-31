@@ -139,7 +139,7 @@ impl GSSimHungerBody {
 impl GSSimHungerBody {
     /// The total mass of `pieces`.
     #[func]
-    fn mass(&self, pieces: AnyArray) -> f64 {
+    pub(crate) fn mass(&self, pieces: AnyArray) -> f64 {
         crate::calls::hit("GSSimHungerBody.mass");
         let parts = self.parts(&pieces);
         parts
@@ -156,7 +156,7 @@ impl GSSimHungerBody {
 
     /// `centre` over where each piece is drawn `alpha` through its tick.
     #[func]
-    fn drawn_centre(&self, pieces: AnyArray, alpha: f64) -> Vector2 {
+    pub(crate) fn drawn_centre(&self, pieces: AnyArray, alpha: f64) -> Vector2 {
         crate::calls::hit("GSSimHungerBody.drawn_centre");
         let parts = self.parts(&pieces);
         centroid(parts.iter().map(|(piece, state)| Part {

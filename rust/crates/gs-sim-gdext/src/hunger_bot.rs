@@ -83,7 +83,7 @@ impl GSSimHungerBot {
     /// button_split, button_action]`. With `asks` the script asks its own `can_split` after, so nothing forbids a
     /// split here. Empty when something did not read.
     #[func]
-    fn rules(
+    pub(crate) fn rules(
         &self,
         mass_rules: Gd<Object>,
         skill: Gd<Object>,
@@ -137,7 +137,7 @@ impl GSSimHungerBot {
     /// emptied and then filled for the living monster of that id in `monsters` (id -> `HungryMonster`).
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn drive(
+    pub(crate) fn drive(
         &mut self,
         mut grid: Gd<GSSimGrid2D>,
         monsters: AnyDictionary,

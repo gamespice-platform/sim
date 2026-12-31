@@ -39,7 +39,7 @@ pub(super) fn sync_grid(world: &Obj) {
     }
 }
 
-fn grid(world: &Obj) -> Option<Gd<GSSimGrid2D>> {
+pub(super) fn grid(world: &Obj) -> Option<Gd<GSSimGrid2D>> {
     let mut grid = obj(&obj(world, "arena")?, "grid")?;
     if let Ok(native) = grid.get("_native").try_to::<Gd<GSSimGrid2D>>() {
         return Some(native);
