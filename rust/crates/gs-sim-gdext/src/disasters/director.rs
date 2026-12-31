@@ -79,6 +79,24 @@ fn setting(manager: &mut Gd<Object>, key: &str, fallback: Variant, k: &Keys) -> 
     }
 }
 
+/// `GSDisasterManager.value` of a number.
+pub(super) fn amount(manager: &mut Gd<Object>, key: &str, fallback: f64) -> f64 {
+    KEYS.with(|k| match setting(manager, key, fallback.to_variant(), k) {
+        Setting::Text(text) => number(&text).unwrap_or_default(),
+        Setting::Value(value) => value.try_to_relaxed().unwrap_or(fallback),
+        Setting::Unset => fallback,
+    })
+}
+
+/// `GSDisasterManager.value` of a switch.
+pub(super) fn switch(manager: &mut Gd<Object>, key: &str, fallback: bool) -> bool {
+    KEYS.with(|k| match setting(manager, key, fallback.to_variant(), k) {
+        Setting::Text(text) => truth(&text),
+        Setting::Value(value) => value.booleanize(),
+        Setting::Unset => fallback,
+    })
+}
+
 /// `GSDisasterDirector.effective_frequency`.
 fn frequency(director: &Gd<Object>, k: &Keys) -> f64 {
     let own = read::<f64>(director, &k.frequency).max(0.0);

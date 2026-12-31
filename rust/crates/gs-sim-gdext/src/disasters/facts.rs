@@ -42,7 +42,7 @@ struct Dice {
 }
 
 /// `GSDisasterEvent.rng(salt)`.
-fn stream(seed: i64, salt: i64) -> Gd<RandomNumberGenerator> {
+pub(super) fn stream(seed: i64, salt: i64) -> Gd<RandomNumberGenerator> {
     let mut rng = RandomNumberGenerator::new_gd();
     let hash = varray![&seed.to_variant(), &salt.to_variant()]
         .to_variant()
@@ -88,7 +88,7 @@ pub(super) fn flat(a: Vector3, b: Vector3) -> f64 {
 /// An event's record as it stands.
 pub(super) struct Event {
     pub node: Gd<Object>,
-    seed: i64,
+    pub seed: i64,
     pub origin: Vector3,
     pub radius: f64,
     pub intensity: f64,
