@@ -1,5 +1,6 @@
 //! Input shared by the minigame clients. Device events reach the local sampler
 //! once, after the cover, touch overlay and spectator controls have had them.
+pub(crate) mod hunt;
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
 use godot::classes::{
@@ -80,10 +81,15 @@ pub(crate) fn takes(host: &Obj, key: &str, event: &Event) -> bool {
     static SC_TOUCH: Stock = Stock::new("sc_touch.gd", &["takes"]);
     static BUS_TOUCH: Stock = Stock::new("bfh_touch.gd", &["takes"]);
     static LM_TOUCH: Stock = Stock::new("lm_touch.gd", &["takes"]);
+    static HS_TOUCH: Stock = Stock::new("hs_touch.gd", &["takes"]);
+    static PH_TOUCH: Stock = Stock::new("ph_touch.gd", &["takes"]);
+    static MM_TOUCH: Stock = Stock::new("mm_touch.gd", &["takes"]);
     if TOUCH.own(&controls) != 0
-        || [&WO_TOUCH, &SC_TOUCH, &BUS_TOUCH, &LM_TOUCH]
-            .iter()
-            .any(|s| s.extends(&touch) && s.own(&touch) != 0)
+        || [
+            &WO_TOUCH, &SC_TOUCH, &BUS_TOUCH, &LM_TOUCH, &HS_TOUCH, &PH_TOUCH, &MM_TOUCH,
+        ]
+        .iter()
+        .any(|s| s.extends(&touch) && s.own(&touch) != 0)
     {
         return touch.call("takes", &[event.to_variant()]).booleanize();
     }

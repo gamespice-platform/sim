@@ -92,6 +92,11 @@ fn camera(host: &mut Obj) {
 }
 #[godot_api]
 impl INode for GSSimHsClient {
+    fn unhandled_input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        crate::game_input::hunt::input(host, event, crate::game_input::hunt::Game::Hide);
+    }
     fn physics_process(&mut self, delta: f64) {
         #[cfg(any(
             feature = "interp",
