@@ -17,6 +17,14 @@ pub(crate) mod adjust;
 pub(crate) mod expiry;
 #[cfg(feature = "zombie")]
 pub(crate) mod summary;
+#[cfg(all(
+    feature = "survivors",
+    feature = "zombie",
+    feature = "present",
+    feature = "figure",
+    feature = "volumes"
+))]
+mod timing;
 use crate::stock::Stock;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -357,7 +365,7 @@ impl GSSimZzBoxRules {
         let player = player_of(&mut game, &name_of(&at(&fx, "who")));
         let mut data = data_of(&fx);
         let stacks = int(&at(&fx, "stacks"));
-        let player = match player {
+        let mut player = match player {
             Some(p) if int(&p.get("life")) == dead && stacks > 0 => p,
             _ => {
                 let _ = data.remove("due");
@@ -370,24 +378,54 @@ impl GSSimZzBoxRules {
             let due = time + number(&mut boxes, &box_id, "delay", &[2.0]);
             put(&mut data, "due", due);
         }
-        if time < real(&at(&data, "due"))
-            || !game.call("rescue", &[player.to_variant()]).booleanize()
-        {
+        if time < real(&at(&data, "due")) {
             return;
         }
-        let _ = data.remove("due");
-        effect.call(
-            "_scatter",
-            &[boxes.to_variant(), box_id, player.to_variant()],
-        );
+        #[cfg(all(
+            feature = "survivors",
+            feature = "zombie",
+            feature = "present",
+            feature = "figure",
+            feature = "volumes"
+        ))]
+        let rescued = crate::zz::life::rescue(&mut game, &mut player);
+        #[cfg(not(all(
+            feature = "survivors",
+            feature = "zombie",
+            feature = "present",
+            feature = "figure",
+            feature = "volumes"
+        )))]
+        let rescued = game.call("rescue", vslice![player]).booleanize();
+        if !rescued {
+            return;
+        }
+        data.remove("due");
+        #[cfg(all(
+            feature = "survivors",
+            feature = "zombie",
+            feature = "present",
+            feature = "figure",
+            feature = "volumes"
+        ))]
+        if !says_again(&effect, &["_scatter"]) {
+            timing::scatter(&mut boxes, &game, &box_id, &mut player);
+        } else {
+            effect.call("_scatter", vslice![boxes, box_id, player]);
+        }
+        #[cfg(not(all(
+            feature = "survivors",
+            feature = "zombie",
+            feature = "present",
+            feature = "figure",
+            feature = "volumes"
+        )))]
+        effect.call("_scatter", vslice![boxes, box_id, player]);
         put(&mut fx, "stacks", stacks - 1);
         if stacks <= 1 {
             put(&mut fx, "until", time);
         }
-        boxes.call(
-            "emit_signal",
-            &[StringName::from("effects_changed").to_variant()],
-        );
+        boxes.emit_signal("effects_changed", &[]);
     }
 
     /// Each survivor on any spot once.
@@ -498,6 +536,29 @@ impl GSSimZzBoxRules {
         let radius = number(&mut boxes, &id, "blast_radius", &[2.5, 4.0]);
         let damage = number(&mut boxes, &id, "damage", &[40.0, 90.0]);
         if let Some(mut crates) = obj(&game, "crates") {
+            #[cfg(all(
+                feature = "survivors",
+                feature = "zombie",
+                feature = "present",
+                feature = "figure",
+                feature = "volumes"
+            ))]
+            crate::zz_ticks::crates::bomb(
+                &mut crates,
+                from,
+                velocity,
+                boom - time,
+                radius,
+                damage,
+                int(&at(&data, "owner")),
+            );
+            #[cfg(not(all(
+                feature = "survivors",
+                feature = "zombie",
+                feature = "present",
+                feature = "figure",
+                feature = "volumes"
+            )))]
             crates.call(
                 "bomb",
                 &[
@@ -653,16 +714,29 @@ impl GSSimZzBoxRules {
             for name in COPIED {
                 own.set(name, &shared.get(name));
             }
-            own.set("_mods", &mods.call("duplicate", &[]));
-            own.call(
-                "set_modifier",
-                &[
-                    StringName::from("gym").to_variant(),
-                    1.0.to_variant(),
-                    at(&data, "factor"),
-                    0.0.to_variant(),
-                ],
-            );
+            let mut mods = mods.to::<VarDictionary>().duplicate_shallow();
+            if !says_again(&own, &["set_modifier"]) {
+                let key = StringName::from("gym");
+                let modifier =
+                    vdict! {"weight"=>1.,"limit"=>real(&at(&data,"factor")).max(0.),"add"=>0.};
+                let changed = mods.get(&key).is_none_or(|v| v != modifier.to_variant());
+                mods.set(key, modifier);
+                own.set("_mods", &mods.to_variant());
+                if changed {
+                    own.emit_signal("changed", &[]);
+                }
+            } else {
+                own.set("_mods", &mods.to_variant());
+                own.call(
+                    "set_modifier",
+                    &[
+                        StringName::from("gym").to_variant(),
+                        1.0.to_variant(),
+                        at(&data, "factor"),
+                        0.0.to_variant(),
+                    ],
+                );
+            }
             player.set("carry_dirty", &true.to_variant());
         }
         if as_obj(&arsenal.get("carry")).map(|c| c.instance_id()) != Some(own.instance_id()) {
@@ -820,6 +894,30 @@ impl GSSimZzBoxRules {
             };
         let feet = crate::zz_survivor::feet(&player);
         let flying = real(&at(&data, "flying"));
+        #[cfg(all(
+            feature = "survivors",
+            feature = "zombie",
+            feature = "present",
+            feature = "figure",
+            feature = "volumes"
+        ))]
+        if !says_again(&handler, &["_patch", "_rearm", "_explode", "_silence"]) {
+            timing::fuse(
+                &mut boxes.clone(),
+                &mut game,
+                &mut fx,
+                &mut data,
+                &player,
+                time,
+                ticking,
+                reach,
+                air,
+                off_ground,
+                fire_gap,
+                max_flight,
+            );
+            return;
+        }
         let args = |rest: &[Variant]| {
             let mut all = vec![boxes.to_variant(), fx.to_variant()];
             all.extend_from_slice(rest);
@@ -926,7 +1024,30 @@ impl GSSimZzBoxRules {
             return;
         }
         let data = data_of(&fx);
-        let held = player.call("held_id", &[]);
+        let held = if says_again(&player, &["held_id", "_rig"]) {
+            player.call("held_id", &[])
+        } else {
+            let rig = obj(&player, "weapons").or_else(|| {
+                player
+                    .clone()
+                    .try_cast::<godot::classes::Node>()
+                    .ok()
+                    .and_then(|n| n.get_node_or_null("Weapons"))
+                    .map(|n| n.upcast())
+            });
+            rig.and_then(|rig| obj(&rig, "arsenal"))
+                .and_then(|mut arsenal| {
+                    if says_again(&arsenal, &["current_def", "current"]) {
+                        return as_obj(&arsenal.call("current_def", &[]));
+                    }
+                    let slot = arsenal
+                        .get("_slots")
+                        .to::<VarDictionary>()
+                        .get(arsenal.get("_current"))?;
+                    obj(&as_obj(&slot)?, "def")
+                })
+                .map_or_else(|| StringName::new().to_variant(), |def| def.get("id"))
+        };
         let id = player.get("player_id");
         let Ok(mut seen) = at(&data, "held").try_to::<VarDictionary>() else {
             return;

@@ -131,6 +131,39 @@ pub(crate) fn launch(
     id
 }
 
+pub(crate) fn bomb(
+    crates: &mut Obj,
+    at: Vector3,
+    velocity: Vector3,
+    fuse: f64,
+    radius: f64,
+    damage: f64,
+    owner: i64,
+) -> i64 {
+    if crate::zz_own::says_again(crates, &["bomb", "launch"]) {
+        return crates
+            .call("bomb", vslice![at, velocity, fuse, radius, damage, owner])
+            .to();
+    }
+    let id = launch(
+        crates,
+        at,
+        velocity,
+        StringName::from("bomb"),
+        StringName::new(),
+        -1.,
+    );
+    if id >= 0
+        && let Some(game) = obj(crates, "game")
+    {
+        dict(crates, "_bombs").set(
+            id,
+            vdict! {"at_time"=>now(&game)+fuse,"radius"=>radius,"damage"=>damage,"owner"=>owner},
+        );
+    }
+    id
+}
+
 fn bombs(crates: &Obj, game: &mut Obj) {
     let bombs = dict(crates, "_bombs");
     if bombs.is_empty() {
@@ -141,10 +174,13 @@ fn bombs(crates: &Obj, game: &mut Obj) {
         return;
     };
     for id in bombs.keys_array().iter_shared() {
-        let Some(live) = bombs.get(&id).and_then(as_obj) else {
+        let Some(live) = bombs
+            .get(&id)
+            .and_then(|v| v.try_to::<VarDictionary>().ok())
+        else {
             continue;
         };
-        if num(&live, "at_time") > time {
+        if super::real(&live.at("at_time")) > time {
             continue;
         }
         let spot = dict(&loot, "entries")
@@ -154,9 +190,9 @@ fn bombs(crates: &Obj, game: &mut Obj) {
         crate::zz::hazards::explode(
             game,
             spot,
-            num(&live, "radius"),
-            num(&live, "damage"),
-            int(&live, "owner"),
+            super::real(&live.at("radius")),
+            super::real(&live.at("damage")),
+            live.at("owner").to(),
             StringName::from("box"),
             1.,
             false,
@@ -229,8 +265,16 @@ pub(super) fn tick(crates: &mut Obj, game: &mut Obj, delta: f64, epsilon: f64, l
 #[godot_api]
 impl GSSimZzTicks {
     #[func]
-    fn crate_time(crates: Obj) -> f64 {
-        obj(&crates, "game").map_or(0., |game| now(&game))
+    fn crate_bomb(
+        mut crates: Obj,
+        at: Vector3,
+        velocity: Vector3,
+        fuse: f64,
+        radius: f64,
+        damage: f64,
+        owner: i64,
+    ) -> i64 {
+        bomb(&mut crates, at, velocity, fuse, radius, damage, owner)
     }
 
     #[func]

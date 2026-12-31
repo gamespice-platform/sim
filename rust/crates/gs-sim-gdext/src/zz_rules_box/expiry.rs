@@ -85,7 +85,7 @@ pub(super) fn apply(boxes: &mut Obj, game: &Obj) {
     }
 }
 
-fn remove(game: &Obj, id: i64) {
+pub(super) fn remove(game: &Obj, id: i64) {
     let Some(mut hazards) = super::obj(game, "hazards") else {
         return;
     };
