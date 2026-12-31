@@ -206,7 +206,7 @@ fn names(bridge: &Obj, views: &[(GString, GString)], target: &GString) -> Packed
     names
 }
 
-fn lists(mut bridge: Obj, force: bool) {
+pub(super) fn lists(mut bridge: Obj, force: bool) {
     if !obj(&bridge, "net").is_some_and(|net| flag(&net, "is_server"))
         || obj(&bridge, "_watched_spectate").is_none()
     {

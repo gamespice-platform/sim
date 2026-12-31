@@ -138,7 +138,7 @@ fn remove(bridge: &mut Obj, id: i64) {
         .get("_peer_of_player")
         .to::<VarDictionary>()
         .remove(id);
-    bridge.call("_map_forget", vslice![peer]);
+    super::transfer::peer(bridge, peer, false);
     if let Some(mut zones) = obj(bridge, "zone_host") {
         zones.call("forget", vslice![peer]);
     }
@@ -146,7 +146,7 @@ fn remove(bridge: &mut Obj, id: i64) {
     if let Some(mut game) = obj(bridge, "game") {
         game.call("remove_player", vslice![key(id)]);
     }
-    bridge.call("_send_spectator_lists", &[]);
+    super::watch::lists(bridge.clone(), false);
     if peer > 0
         && let Some(mut net) = obj(bridge, "net")
     {

@@ -155,7 +155,7 @@ fn cycle(host: &Obj, key: &GString) -> Variant {
     }
     result
 }
-fn direction(host: &Obj, key: &GString, dir: i64) -> Variant {
+pub(crate) fn direction(host: &Obj, key: &GString, dir: i64) -> Variant {
     let Some(mut manager) = field(host, "manager") else {
         return unset(host);
     };

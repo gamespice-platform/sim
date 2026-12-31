@@ -522,7 +522,7 @@ pub(super) fn admit(bridge: &mut Obj, peer: i64) {
         }
     }
     if let Some(mut inventory) = obj(bridge, "inventory_net") {
-        inventory.call("admit", vslice![peer, id]);
+        super::inventory::admit(&mut inventory, peer, id);
     }
     if fresh {
         bridge.emit_signal("peer_admitted", vslice![peer]);

@@ -288,7 +288,7 @@ pub(super) fn event(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reader)
         3 => movement(bridge, game, r),
         4 => {
             let payload = json(r, 4096).try_to::<VarDictionary>().unwrap_or_default();
-            bridge.call("_on_map_message", vslice![payload]);
+            super::transfer::receive(bridge, payload);
         }
         14 => rules(bridge, r),
         15 => {
@@ -362,7 +362,7 @@ pub(super) fn request(
         }
         7 => {
             let data = json(r, 256).try_to::<VarDictionary>().unwrap_or_default();
-            bridge.call("_on_map_reply", vslice![peer, data]);
+            super::transfer::reply(bridge, peer, data);
         }
         _ => {}
     }
@@ -494,7 +494,7 @@ pub(super) fn admit(bridge: &mut Obj, peer: i64) {
             super::weapons::snapshot(&weapons, peer, obj(&game, "weapon_layer"));
         }
     }
-    bridge.call("_map_admit", vslice![peer]);
+    super::transfer::peer(bridge, peer, true);
     let ready = bridge.get("peer_ready_fn").to::<Callable>();
     if ready.is_valid() {
         ready.call(vslice![peer]);

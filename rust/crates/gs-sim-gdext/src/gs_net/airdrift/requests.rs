@@ -8,7 +8,7 @@ use crate::stock::Stock;
 use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 
-fn ask(bridge: &Obj, kind: i64, body: &PackedByteArray) {
+pub(super) fn ask(bridge: &Obj, kind: i64, body: &PackedByteArray) {
     if super::BRIDGE.own(bridge) & 4096 != 0 {
         bridge
             .clone()
@@ -103,7 +103,7 @@ pub(super) fn request(bridge: &mut Obj, message: &Obj) -> bool {
             }
         }
         6 => {
-            bridge.call("_checkpoint", &[id, r.read_varint().to_variant()]);
+            super::transfer::checkpoint(bridge, &game, &id, r.read_varint());
         }
         8 => {
             let map = text(&mut r, 64);
@@ -114,15 +114,7 @@ pub(super) fn request(bridge: &mut Obj, message: &Obj) -> bool {
             );
         }
         9 => {
-            bridge.call(
-                "_on_spectate_asked",
-                &[
-                    peer.to_variant(),
-                    session.to_variant(),
-                    id,
-                    r.read_varint().to_variant(),
-                ],
-            );
+            super::transfer::spectate(bridge, &game, peer, session, id.to(), r.read_varint());
         }
         10 => {
             if let Some(mut view) = obj(&bridge, "killview") {

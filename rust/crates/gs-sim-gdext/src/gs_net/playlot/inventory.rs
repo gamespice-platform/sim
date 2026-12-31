@@ -210,6 +210,72 @@ fn read_op(r: &mut Reader) -> VarDictionary {
     op
 }
 
+static KEYS: Stock = Stock::new("playlot_inventory_net.gd", &["bag_key", "admit", "release"]);
+pub(super) fn bag(inventory: &Obj, id: i64) -> StringName {
+    if KEYS.own(inventory) & 1 != 0 {
+        return inventory.clone().call("bag_key", vslice![id]).to();
+    }
+    if let Ok(key) = inventory.get("bag_key_fn").try_to::<Callable>()
+        && key.is_valid()
+    {
+        let name = key.call(vslice![id]).stringify();
+        if !name.is_empty() {
+            return StringName::from(&name);
+        }
+    }
+    super::events::key(id).to()
+}
+pub(super) fn admit(inventory: &mut Obj, peer: i64, id: i64) {
+    if KEYS.own(inventory) & 2 != 0 {
+        inventory.call("admit", vslice![peer, id]);
+        return;
+    }
+    if !flag(inventory, "is_server") || obj(inventory, "inventory").is_none() || peer <= 0 {
+        return;
+    }
+    let key = bag(inventory, id);
+    inventory
+        .get("_peer_of_bag")
+        .to::<VarDictionary>()
+        .set(&key, peer);
+    inventory
+        .get("_bag_of_peer")
+        .to::<VarDictionary>()
+        .set(peer, &key);
+    inventory
+        .get("_last_seq")
+        .to::<VarDictionary>()
+        .set(peer, 0i64);
+    document(inventory, peer, key.clone(), 0);
+    inventory.get("_dirty").to::<VarDictionary>().remove(&key);
+}
+pub(super) fn release(inventory: &mut Obj, peer: i64, id: i64) {
+    if KEYS.own(inventory) & 4 != 0 {
+        inventory.call("release", vslice![peer, id]);
+        return;
+    }
+    let Some(mut bags) = obj(inventory, "inventory").filter(|_| flag(inventory, "is_server"))
+    else {
+        return;
+    };
+    let key = inventory
+        .get("_bag_of_peer")
+        .to::<VarDictionary>()
+        .remove(peer)
+        .map_or_else(|| bag(inventory, id), |v| v.to::<StringName>());
+    let mut owners = inventory.get("_peer_of_bag").to::<VarDictionary>();
+    if owners.get(&key).is_some_and(|v| int(&v) == peer) {
+        owners.remove(&key);
+    }
+    inventory
+        .get("_last_seq")
+        .to::<VarDictionary>()
+        .remove(peer);
+    inventory.get("_dirty").to::<VarDictionary>().remove(&key);
+    if key.to_variant() == super::events::key(id) {
+        bags.call("forget", vslice![key]);
+    }
+}
 pub(super) fn asked(mut inventory: Obj, peer: i64, session: i64, r: &mut Reader) {
     if !flag(&inventory, "is_server")
         || obj(&inventory, "inventory").is_none()
@@ -222,7 +288,7 @@ pub(super) fn asked(mut inventory: Obj, peer: i64, session: i64, r: &mut Reader)
         .get("_bag_of_peer")
         .call("get", &[peer.to_variant()]);
     let key = if key.is_nil() {
-        inventory.call("bag_key", &[session.to_variant()])
+        bag(&inventory, session).to_variant()
     } else {
         key
     };
@@ -325,6 +391,18 @@ pub(super) fn hello(inventory: &mut Obj, id: i64) {
 }
 #[godot_api]
 impl GSSimPlaylotInventory {
+    #[func(gd_self)]
+    fn bag_key(this: Gd<Self>, session_id: i64) -> StringName {
+        bag(&this.upcast(), session_id)
+    }
+    #[func(gd_self)]
+    fn admit(this: Gd<Self>, peer_id: i64, session_id: i64) {
+        admit(&mut this.upcast(), peer_id, session_id)
+    }
+    #[func(gd_self)]
+    fn release(this: Gd<Self>, peer_id: i64, session_id: i64) {
+        release(&mut this.upcast(), peer_id, session_id)
+    }
     #[func(gd_self)]
     fn on_hello(this: Gd<Self>, session_id: i64) {
         hello(&mut this.upcast(), session_id);

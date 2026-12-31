@@ -138,10 +138,7 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
             let mode = r.read_bits(8);
             let name = text(r, 64);
             if !r.exhausted {
-                bridge.call(
-                    "_apply_spectate",
-                    &[target.to_variant(), mode.to_variant(), name.to_variant()],
-                );
+                super::transfer::mirror(&mut bridge, target, mode, name);
             }
         }
         17 => {

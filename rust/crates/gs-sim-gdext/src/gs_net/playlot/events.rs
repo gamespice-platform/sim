@@ -21,7 +21,7 @@ pub(super) fn put(w: &mut Writer, p: Vector3) {
     w.write_vec3_range([p.x, p.y, p.z], -8192., 8192., 26);
 }
 
-fn peer(bridge: &Obj, id: i64) -> i64 {
+pub(super) fn peer(bridge: &Obj, id: i64) -> i64 {
     int(&bridge
         .get("_peer_of_player")
         .call("get", &[id.to_variant()]))

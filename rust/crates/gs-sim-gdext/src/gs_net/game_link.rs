@@ -127,6 +127,19 @@ fn loopback(link: &Obj) -> Callable {
         .unwrap_or_else(|_| Callable::invalid())
 }
 
+pub(crate) fn reachable(link: &Obj, peer: i64) -> bool {
+    static REACH: Stock = Stock::new("playlot_net_link.gd", &["can_reach"]);
+    if REACH.own(link) != 0 {
+        return link.clone().call("can_reach", vslice![peer]).booleanize();
+    }
+    loopback(link).is_valid()
+        || link.clone().try_cast::<Node>().is_ok_and(|node| {
+            node.is_inside_tree()
+                && node.get_multiplayer().is_some_and(|mp| {
+                    mp.has_multiplayer_peer() && mp.get_peers().as_slice().contains(&(peer as i32))
+                })
+        })
+}
 fn live(link: &mut Obj, looped: bool) -> bool {
     let on = looped
         || link.clone().try_cast::<Node>().is_ok_and(|node| {
@@ -371,6 +384,10 @@ fn receive(mut link: Obj, route: Route, peer: i64, payload: PackedByteArray, loo
 
 #[godot_api]
 impl GSSimGameNetLink {
+    #[func(gd_self)]
+    fn can_reach(this: Gd<Self>, peer_id: i64) -> bool {
+        reachable(&this.upcast(), peer_id)
+    }
     #[func(gd_self)]
     fn _live(this: Gd<Self>) -> bool {
         let mut link = this.upcast::<Object>();

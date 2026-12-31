@@ -166,6 +166,7 @@ mod events;
 #[path = "playlot/inventory.rs"]
 mod inventory;
 mod joins;
+mod players;
 #[path = "playlot/props.rs"]
 mod props;
 #[path = "playlot/requests.rs"]

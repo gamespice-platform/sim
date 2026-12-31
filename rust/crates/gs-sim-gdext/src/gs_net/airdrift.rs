@@ -558,6 +558,7 @@ pub(crate) mod events;
 mod joins;
 mod scene;
 mod timers;
+pub(crate) mod transfer;
 #[path = "airdrift/weapons.rs"]
 mod weapons;
 

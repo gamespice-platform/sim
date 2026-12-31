@@ -261,7 +261,7 @@ fn frame(
     let bridge = obj(&client, "bridge");
     if let Some(mut bridge) = bridge.clone() {
         let text = if crate::gs_net::airdrift::in_transit(&bridge) {
-            bridge.call("transit_text", &[])
+            crate::gs_net::airdrift::transfer::cover(&bridge).to_variant()
         } else {
             GString::new().to_variant()
         };
