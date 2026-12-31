@@ -1,4 +1,5 @@
 //! Damage reactions and the synchronous aftermath of a zombie's death.
+use crate::any_dict::AnySet as _;
 use super::hazards::landing;
 use crate::gs_player::death;
 use crate::{

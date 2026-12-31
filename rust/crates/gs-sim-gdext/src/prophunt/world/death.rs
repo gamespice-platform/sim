@@ -1,4 +1,5 @@
 //! The authority picks one reaction and sends it with the death event.
+use crate::any_dict::AnySet as _;
 use super::{GSSimPhGame, Obj, flag, num, obj, players, sides, whole};
 use crate::{gs_player::death, stock::Stock};
 use godot::{builtin::AnyDictionary, classes::Node3D, prelude::*};
@@ -35,7 +36,7 @@ fn reaction(game: &Obj, player: &Obj, damage: &Obj, shooter: Option<&Obj>) -> Op
     )
 }
 fn attacker(game: &Obj, damage: &Obj) -> StringName {
-    obj(game, "entities").map_or_else(StringName::new, |mut table| {
+    obj(game, "entities").map_or_else(StringName::default, |mut table| {
         crate::gs_entity::key_for_id(&mut table, whole(damage, "attacker"))
     })
 }

@@ -1,4 +1,5 @@
 //! The body and its weapon on a break, ragdoll fall and subsequent respawn.
+use crate::any_dict::AnyPush as _;
 use super::{GSSimFcRecoil, Obj, Stock, global, obj, who};
 use godot::builtin::AnyArray;
 use godot::classes::{Node, Node3D, Time};

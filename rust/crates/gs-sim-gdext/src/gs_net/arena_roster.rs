@@ -427,7 +427,7 @@ pub(crate) fn level(game: &Obj) -> StringName {
     } else {
         "map"
     };
-    obj(game, world).map_or_else(StringName::new, |mut map| map.call("id", &[]).to())
+    obj(game, world).map_or_else(StringName::default, |mut map| map.call("id", &[]).to())
 }
 pub(crate) fn unlink(node: Obj) {
     if let Ok(mut node) = node.try_cast::<Node>()

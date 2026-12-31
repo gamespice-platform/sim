@@ -1,4 +1,5 @@
 //! Server crate placement, bomb fuses, physics and loot replication.
+use crate::any_dict::AnySet as _;
 use super::{GSSimZzTicks, Obj, as_obj, flag, int, num, obj};
 use crate::{
     zz::loot,
@@ -150,7 +151,7 @@ pub(crate) fn bomb(
         at,
         velocity,
         StringName::from("bomb"),
-        StringName::new(),
+        StringName::default(),
         -1.,
     );
     if id >= 0
@@ -158,7 +159,7 @@ pub(crate) fn bomb(
     {
         dict(crates, "_bombs").set(
             id,
-            vdict! {"at_time"=>now(&game)+fuse,"radius"=>radius,"damage"=>damage,"owner"=>owner},
+            &vdict! {"at_time"=>now(&game)+fuse,"radius"=>radius,"damage"=>damage,"owner"=>owner},
         );
     }
     id
@@ -186,7 +187,7 @@ fn bombs(crates: &Obj, game: &mut Obj) {
         let spot = dict(&loot, "entries")
             .get(&id)
             .map_or(Vector3::INF, |e| e.to::<VarDictionary>().at("at").to());
-        loot::remove(&mut loot, id.to(), StringName::new());
+        loot::remove(&mut loot, id.to(), StringName::default());
         crate::zz::hazards::explode(
             game,
             spot,
@@ -350,7 +351,7 @@ impl GSSimZzTicks {
             .is_finite();
         }
         if !keep && let Some(mut loot) = obj(&game, "loot") {
-            loot::remove(&mut loot, id, StringName::new());
+            loot::remove(&mut loot, id, StringName::default());
         }
     }
 

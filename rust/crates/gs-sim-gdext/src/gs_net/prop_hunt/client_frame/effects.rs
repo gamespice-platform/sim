@@ -82,8 +82,7 @@ pub(super) fn present(host: &mut Obj, delta: f64) {
         let bodies = game
             .get("players")
             .to::<AnyDictionary>()
-            .values_array()
-            .upcast_any_array();
+            .values_array();
         crate::audio_ear::walkers(&audio, &bodies, crate::any_dict::no_dict);
     }
     if let Some(mut fx) = obj(&game, "effects") {
@@ -135,22 +134,22 @@ impl GSSimPhClient {
     fn gear_for(&self, player: Gd<Node3D>) -> StringName {
         static PLAYER: Stock = Stock::new("ph_player.gd", &["held_id", "is_disguised"]);
         if !PLAYER.extends(&player) {
-            return StringName::new();
+            return StringName::default();
         }
-        if crate::prophunt::world::requests::disguised(player.upcast_ref()) {
+        if crate::prophunt::world::requests::disguised(&player.clone().upcast()) {
             return StringName::from("none");
         }
         let id = if PLAYER.own(&player) & 1 != 0 {
             player.clone().call("held_id", &[]).to()
         } else {
-            crate::prophunt::world::player::held(player.upcast_ref())
+            crate::prophunt::world::player::held(&player.clone().upcast())
         };
         let text = id.to_string().to_lowercase();
         let Ok(class) = try_load::<Script>("res://addons/gs_audio/core/gs_audio_stock.gd") else {
-            return StringName::new();
+            return StringName::default();
         };
         let Some(table) = class.get_script_constant_map().get("_WEAPON_GEAR") else {
-            return StringName::new();
+            return StringName::default();
         };
         for (kind, words) in table.to::<VarDictionary>().iter_shared() {
             let names = words.stringify().to_string();
@@ -161,6 +160,6 @@ impl GSSimPhClient {
                 return kind.to();
             }
         }
-        StringName::new()
+        StringName::default()
     }
 }

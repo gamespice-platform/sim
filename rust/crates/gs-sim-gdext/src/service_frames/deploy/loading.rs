@@ -310,7 +310,7 @@ impl ICanvasLayer for GSSimTmcLoadingScreen {
         }
         let mut screen = self.to_gd().upcast::<CanvasLayer>();
         let _free = self.base_mut();
-        if !flag(screen.upcast_ref(), "_visible") {
+        if !flag(&screen.clone().upcast(), "_visible") {
             return;
         }
         screen.call("toggle_mute", &[]);

@@ -1,4 +1,5 @@
 //! FC's network and local kill events share the body fall, voice and final killcam record.
+use crate::any_dict::AnyPush as _;
 use super::{GSSimFcRecoil, local};
 mod award;
 pub(crate) mod body;

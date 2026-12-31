@@ -1,4 +1,5 @@
 //! Key edges for weapon cycling, lights and medkits.
+use crate::any_dict::AnySet as _;
 use super::{CYCLE, FIRE_MODE, FLASHLIGHT, GIVE_KIT, GIVE_PILLS, HEAL, PILLS};
 use crate::{
     game_frame::{float, num, obj},
@@ -121,7 +122,7 @@ fn watch(consumables: &mut Obj, player: &Obj) {
     if crate::zz_own::says_again(consumables, &["watch"]) {
         consumables.call("watch", vslice![*player]);
     } else {
-        dict(consumables, "_health_at").set(player.get("player_id"), real_health(player));
+        dict(consumables, "_health_at").set(&player.get("player_id"), real_health(player));
     }
 }
 

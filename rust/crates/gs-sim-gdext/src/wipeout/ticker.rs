@@ -164,7 +164,7 @@ fn attach(mut parent: Gd<Node>, work: Work, physics: bool, process: bool) {
         state.work = Some(work);
     }
     parent.add_child(&ticker);
-    ticker.set_process_unhandled_input(matches!(work, Some(Work::Client)));
+    ticker.set_process_unhandled_input(matches!(work, Work::Client));
     ticker.set_physics_process(physics);
     ticker.set_process(process);
 }

@@ -1,5 +1,6 @@
 //! Zombie appearance and removal. The native scene owns the visible row and
 //! keeps a falling body after the server's collider is gone.
+use crate::any_dict::AnySet as _;
 use super::{GSSimZzFrame, Obj, floor, node3d, notices, obj, pins};
 use crate::{
     stock::Stock,
@@ -53,10 +54,10 @@ fn fade(world: &mut Obj, view: &mut Gd<Node3D>, kind: &StringName) {
     } else {
         1.
     };
-    if crate::zz_own::says_again(view.upcast_ref(), &["set_fade"]) {
+    if crate::zz_own::says_again(&view.clone().upcast(), &["set_fade"]) {
         view.call("set_fade", vslice![alpha]);
     } else {
-        crate::zz::world_view::set_fade(view.upcast_mut(), alpha);
+        crate::zz::world_view::set_fade(&mut view.clone().upcast(), alpha);
     }
 }
 
@@ -116,7 +117,7 @@ fn enter(world: &mut Obj, key: i64, kind: StringName, variant: i64, body: Option
                     .and_then(|v| v.try_to::<Obj>().ok())
             {
                 crate::npc_limbs::attach(
-                    body.upcast_mut(),
+                    &mut body.clone().upcast(),
                     &kind,
                     variant,
                     0.,
@@ -126,7 +127,7 @@ fn enter(world: &mut Obj, key: i64, kind: StringName, variant: i64, body: Option
                 );
             }
         }
-        crate::npc_limbs::bind_view(body.upcast_ref(), &view);
+        crate::npc_limbs::bind_view(&body.clone().upcast(), &view);
     }
     #[cfg(not(feature = "npc_limbs"))]
     if let Some(mut limbs) = floor::script(world, "ZzZombieLimbs") {
@@ -224,7 +225,7 @@ fn leave(world: &mut Obj, key: i64, killed: bool, body: Option<Gd<Node3D>>) {
             old.get_global_position(),
         );
     }
-    let death = old.as_ref().and_then(|old| obj(old.upcast_ref(), "death"));
+    let death = old.as_ref().and_then(|old| obj(&old.clone().upcast(), "death"));
     let rules = obj(world, "ragdolls").and_then(|r| obj(&r, "rules"));
     let hide = rules.as_ref().is_some_and(ragdoll::hidden);
     if hide
@@ -317,7 +318,7 @@ impl GSSimZzFrame {
     }
     #[func]
     fn npc_removed(key: i64, killed: bool, body: Option<Gd<Node3D>>, mut client: Obj) {
-        let kind = body.as_ref().map_or_else(StringName::new, |b| {
+        let kind = body.as_ref().map_or_else(StringName::default, |b| {
             StringName::from(&b.get("kind").stringify())
         });
         brute(&mut client, &kind, false);
@@ -329,7 +330,7 @@ impl GSSimZzFrame {
     fn local_npc_added(npc: Obj, client: Obj) {
         let Some(def) = obj(&npc, "def") else { return };
         let body = node3d(&npc, "node");
-        let variant = body.as_ref().map_or(0, |b| int(b.upcast_ref(), "variant"));
+        let variant = body.as_ref().map_or(0, |b| int(&b.clone().upcast(), "variant"));
         Self::npc_added(
             int(&npc, "instance_id"),
             def.get("id").to(),

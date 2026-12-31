@@ -205,8 +205,8 @@ pub(super) fn frame(panel: &mut Panel, delta: f64) {
     let people = panel.get("_people").to::<VarDictionary>();
     let mut textures = panel.get("_textures").to::<VarDictionary>();
     let avatar = panel.get("avatar_fn").to::<Callable>();
-    let size = num(panel.upcast_ref(), "avatar_size") as f32;
-    let rate = (1.0 - (-num(panel.upcast_ref(), "avatar_speed") * delta).exp()) as f32;
+    let size = num(&panel.clone().upcast(), "avatar_size") as f32;
+    let rate = (1.0 - (-num(&panel.clone().upcast(), "avatar_speed") * delta).exp()) as f32;
     let rows = panel.get("_row_rects").to::<Array<Rect2>>();
     let mut groups = vec![Vec::new(); rows.len()];
     for (voter, index) in voters.iter_shared() {
@@ -241,7 +241,7 @@ pub(super) fn frame(panel: &mut Panel, delta: f64) {
             let height = if hooks & 64 != 0 {
                 panel.call("_header_height", &[]).to::<f64>()
             } else {
-                obj(panel.upcast_ref(), "ui_theme").map_or(0.0, |t| {
+                obj(&panel.clone().upcast(), "ui_theme").map_or(0.0, |t| {
                     num(&t, "heading_size") + num(&t, "font_size") + 26.0
                 })
             };

@@ -78,7 +78,7 @@ fn eyes(host: &Obj) -> VarArray {
 }
 
 pub(crate) fn collect(host: &Obj, tick: i64) -> AnyArray {
-    let out = AnyArray::new();
+    let out = crate::any_dict::no_array();
     let (Some(game), Some(mut server)) = (obj(host, "_game"), obj(host, "server")) else {
         return out;
     };

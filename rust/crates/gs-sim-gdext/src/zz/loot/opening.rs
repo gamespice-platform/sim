@@ -36,7 +36,7 @@ pub(crate) fn sound(sounds: &mut Obj, kind: &StringName, event: &str, at: Vector
         .and_then(|v| v.try_to::<VarDictionary>().ok())
         .unwrap_or_default();
     let id = if slot.get("enabled").is_some_and(|v| !v.booleanize()) {
-        StringName::new()
+        StringName::default()
     } else {
         StringName::from(format!("boxslot_{kind}_{event}").as_str())
     };
@@ -110,7 +110,7 @@ fn chaos(boxes: &mut Obj, rng: &mut Rng) -> StringName {
         .filter(|id| drop_weight(boxes, id, &source) > 0. && !places(boxes, id))
         .collect::<Vec<_>>();
     if found.is_empty() {
-        return StringName::new();
+        return StringName::default();
     }
     found[rng.randi_range(0, found.len() as i32 - 1) as usize].clone()
 }
@@ -172,7 +172,7 @@ pub(crate) fn open(boxes: &mut Obj, mut id: StringName, player: &Obj, at: Vector
     boxes.set("_extreme", &extreme.to_variant());
     run(boxes, &outcome.at("actions").to(), &ctx);
     boxes.set("_extreme", &false.to_variant());
-    boxes.set("_open_box", &StringName::new().to_variant());
+    boxes.set("_open_box", &StringName::default().to_variant());
     if ctx.get("refused").is_some_and(|v| v.booleanize()) {
         sound(&mut sounds, &id, "deny", at);
         return;
@@ -213,7 +213,7 @@ fn drop_more(boxes: &mut Obj, action: &VarDictionary, at: Vector3, rng: &mut Rng
     };
     let id = action
         .get("type")
-        .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
+        .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
     let types = dict(boxes, "types");
     for _ in 0..count {
         let kind = if types.contains_key(&id) {
@@ -259,10 +259,10 @@ fn run(boxes: &mut Obj, actions: &VarArray, ctx: &VarDictionary) {
             "effect" => {
                 let effect = action
                     .get("name")
-                    .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
+                    .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
                 let id = ctx
                     .get("box")
-                    .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
+                    .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
                 crate::zz_rules_box::activate::activate(boxes, &effect, &id, ctx);
             }
             "drop_boxes" => drop_more(boxes, &action, ctx.at("at").to(), &mut rng),

@@ -301,7 +301,7 @@ impl GSSimZzTick {
     #[func]
     fn progress_player(entity: i64, mut game: Obj) -> StringName {
         crate::zz_asks::player_for_entity(&mut game, entity)
-            .map_or_else(StringName::new, |body| body.get("player_id").to())
+            .map_or_else(StringName::default, |body| body.get("player_id").to())
     }
     #[func]
     fn achievement_unlocked(player: GString, entry: Obj, mut progress: Obj) {

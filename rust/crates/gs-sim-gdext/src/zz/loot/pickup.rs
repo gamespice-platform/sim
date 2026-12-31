@@ -1,4 +1,5 @@
 //! Pickup results and the rule that a map station remains in place.
+use crate::any_dict::AnyPush as _;
 use crate::{
     game_frame::{num, obj},
     gs_weapon::{carry, inventory, turn},

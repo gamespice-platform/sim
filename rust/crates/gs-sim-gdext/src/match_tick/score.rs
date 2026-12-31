@@ -1,4 +1,5 @@
 //! Preserve the order of board changes, feed, kill notification, respawn and the win check.
+use crate::any_dict::AnyPush as _;
 use super::GSSimMatchTick;
 use crate::{
     game_frame::{num, obj},

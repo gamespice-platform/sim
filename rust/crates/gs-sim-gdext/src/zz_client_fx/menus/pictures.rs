@@ -75,7 +75,7 @@ fn finish(worker: &mut Gd<Node>, settled: bool) {
             .set(&worker.get("_id"), true);
     }
     worker.set("_held", &Variant::nil());
-    worker.set("_id", &StringName::new().to_variant());
+    worker.set("_id", &StringName::default().to_variant());
 }
 
 pub(super) fn request(worker: &mut Gd<Node>) {

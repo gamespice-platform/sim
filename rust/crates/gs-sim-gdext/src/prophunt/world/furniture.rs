@@ -191,7 +191,7 @@ fn debris(game: &Obj, index: i64, direction: Vector3) {
         for value in pieces.iter_shared() {
             let entry = value.to::<VarArray>();
             let mesh = entry.at(0).to::<Gd<MultiMesh>>();
-            parts.push(&varray![mesh.get_mesh(), &entry.at(2)].to_variant());
+            parts.push(&varray![&mesh.get_mesh().to_variant(), &entry.at(2)].to_variant());
         }
     }
     let mask = obj(game, "physics").map_or(1, |mut p| {

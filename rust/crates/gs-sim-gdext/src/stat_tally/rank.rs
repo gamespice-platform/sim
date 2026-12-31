@@ -140,6 +140,6 @@ impl GSSimStatTally {
     }
     #[func]
     fn publish_rank(mut rank: Obj, id: Variant, session: Obj, schema: Option<Obj>) -> Variant {
-        publish(&mut rank, &id, &session, schema).to_variant()
+        publish(&mut rank, &id, &session, schema).map_or_else(Variant::nil, |v| v.to_variant())
     }
 }

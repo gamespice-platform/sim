@@ -30,7 +30,7 @@ fn state(node: &mut Obj, body: &Gd<Node3D>) -> Option<Obj> {
             .call("has", vslice![child.instance_id().to_i64()])
             .booleanize()
         {
-            return obj(child.upcast_ref(), "state").filter(|s| s.has_method("is_sliding"));
+            return obj(&child.clone().upcast(), "state").filter(|s| s.has_method("is_sliding"));
         }
     }
     None
@@ -135,7 +135,7 @@ fn cvar(host: &mut Obj, name: &str, value: &str) {
         } else {
             v.to_variant()
         };
-        rules.set(&field, &value);
+        rules.set(&StringName::from(&field), &value);
         break;
     }
 }
@@ -204,7 +204,7 @@ impl GSSimGameFrameNode {
     #[func(gd_self)]
     fn _on_setting(this: Gd<Self>, key: StringName, value: Variant, _why: StringName) {
         if key == "slide_volume"
-            && let Some(mut slide) = obj(this.upcast_ref(), "slide")
+            && let Some(mut slide) = obj(&this.clone().upcast(), "slide")
         {
             slide.set("volume", &float(&value).to_variant());
         }

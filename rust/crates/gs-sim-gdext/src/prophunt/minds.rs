@@ -790,7 +790,7 @@ impl GSSimPropMinds {
         for who in hunters {
             if let Some(mut mind) = self.mind_of(who) {
                 (mind.view.yaw, mind.view.pitch) = (who.yaw, who.pitch);
-                minds.push((who, mind));
+                minds.push((*who, mind));
             }
         }
         let sensed = super::hunter::sense(scene, rules, &mut self.seek, &minds, &taunts);

@@ -193,7 +193,7 @@ pub(super) fn collapse(
         if cache.len() >= MAX_CUTS {
             cache.clear();
         }
-        cache.set(&key, cut);
+        cache.set(&key, &cut.to_variant());
     }
 }
 
@@ -425,7 +425,7 @@ pub(super) fn limb(
         }
     }
     let result = (mesh.get_surface_count() > 0).then_some(mesh);
-    cache.set(&key, &result);
+    cache.set(&key, &result.to_variant());
     result
 }
 

@@ -218,7 +218,7 @@ pub(crate) fn stand_ins(module: &mut Obj) {
         ids.push(&bot.get("player_id").to::<StringName>());
     }
     while ids.len() as i64 > target {
-        let Some(id) = ids.pop_back() else { break };
+        let Some(id) = ids.pop() else { break };
         let text = id.to_string();
         let session = text
             .strip_prefix('u')

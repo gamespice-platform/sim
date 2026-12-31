@@ -1,4 +1,5 @@
 //! Local hit, death and wall-movement feedback. Only the local player's health drives the camera and HUD.
+use crate::any_dict::AnyPush as _;
 use super::GSSimFcRecoil;
 use crate::fc_tick::who;
 use crate::game_frame::{num, obj};
@@ -111,7 +112,7 @@ impl GSSimFcRecoil {
         }
         let pending = client.get("_pending_killview").to::<AnyArray>();
         if let (Some(clip), Some(info)) = (pending.get(0), pending.get(1)) {
-            client.set("_pending_killview", &AnyArray::new().to_variant());
+            client.set("_pending_killview", &crate::any_dict::no_array().to_variant());
             if let (Ok(clip), Ok(info)) = (clip.try_to(), info.try_to()) {
                 self.killview(clip, info, client);
             }

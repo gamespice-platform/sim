@@ -491,7 +491,7 @@ impl Walk {
         }
         if let Ok(spawns) = outcome.get(&k.spawns).try_to::<AnyArray>() {
             for spawn in spawns.iter_shared() {
-                if says_again(&self.game, &["_throw"]) {
+                if says_again(&self.game.clone().upcast(), &["_throw"]) {
                     self.game.call(&k.throw, &[player.to_variant(), spawn]);
                 } else if let Ok(spawn) = spawn.try_to::<Gd<Object>>() {
                     thrown::throw(&mut self.game.clone().upcast(), player, &spawn);

@@ -241,7 +241,7 @@ fn open(model: &mut Gd<Node3D>, native: &mut Gd<GSSimWorldAwake>) {
     let rest = if REST.own(model) != 0 {
         model.call("_rest", &[]).to()
     } else {
-        hand_model::world_rest(model.upcast_ref())
+        hand_model::world_rest(&model.clone().upcast())
     };
     let (offset, degrees) = sprint(model, &art);
     let probe = wall.then(|| {
@@ -252,7 +252,7 @@ fn open(model: &mut Gd<Node3D>, native: &mut Gd<GSSimWorldAwake>) {
         let body = shot::body(model)
             .and_then(|b| b.try_cast::<CollisionObject3D>().ok())
             .map_or(Rid::Invalid, |b| b.get_rid());
-        let muzzle = shot::follow(model.upcast_ref())
+        let muzzle = shot::follow(&model.clone().upcast())
             .unwrap_or_else(|| model.call("muzzle_transform", &[]).to());
         let muzzle = weapon.get_global_transform().affine_inverse() * muzzle.origin;
         (facing, body, muzzle)

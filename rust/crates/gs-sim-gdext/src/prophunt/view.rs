@@ -66,7 +66,7 @@ fn present(mut view: Gd<Node3D>) {
     let Ok(flight) = view.get("_flight").try_to::<Gd<GSSimPropFlight>>() else {
         return;
     };
-    let live = obj(view.upcast_ref(), "projectiles").map(|mut shots| {
+    let live = obj(&view.clone().upcast(), "projectiles").map(|mut shots| {
         if SHOTS.own(&shots) != 0 {
             shots.call("flying", &[])
         } else {
@@ -132,8 +132,8 @@ impl INode3D for GSSimPropDebrisNode {
     fn process(&mut self, delta: f64) {
         let mut node = self.to_gd().upcast::<Node3D>();
         let _free = self.base_mut();
-        let age = num(node.upcast_ref(), "_age") + delta;
-        let pop = num(node.upcast_ref(), "pop_seconds");
+        let age = num(&node.clone().upcast(), "_age") + delta;
+        let pop = num(&node.clone().upcast(), "pop_seconds");
         node.set("_age", &age.to_variant());
         if pop > 0.0
             && let Ok(flight) = node.get("_flight").try_to::<Gd<GSSimPropFlight>>()
@@ -142,7 +142,7 @@ impl INode3D for GSSimPropDebrisNode {
                 .bind()
                 .shrink(node.get("_pieces").to(), 1.0 - age / pop);
         }
-        let left = num(node.upcast_ref(), "_left") - delta;
+        let left = num(&node.clone().upcast(), "_left") - delta;
         node.set("_left", &left.to_variant());
         if left <= 0.0 {
             node.queue_free();

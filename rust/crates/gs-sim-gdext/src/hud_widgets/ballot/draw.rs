@@ -155,7 +155,7 @@ pub(in crate::hud_widgets) fn draw(panel: &mut Panel) {
     let theme = if hooks & 256 != 0 {
         panel.call("_theme", &[]).try_to().ok()
     } else {
-        obj(panel.upcast_ref(), "ui_theme")
+        obj(&panel.clone().upcast(), "ui_theme")
     };
     let Some(theme) = theme else { return };
     let Some(font) = theme
@@ -184,7 +184,7 @@ pub(in crate::hud_widgets) fn draw(panel: &mut Panel) {
     let title = panel.get("_title").stringify();
     let options = panel.get("_options").to::<Array<VarDictionary>>();
     let size = theme.get("heading_size").to::<i32>();
-    let room = num(panel.upcast_ref(), "panel_width") as f32 - pad * 2.;
+    let room = num(&panel.clone().upcast(), "panel_width") as f32 - pad * 2.;
     let y = pad + size as f32;
     let mut available = room;
     if open {
@@ -262,7 +262,7 @@ pub(in crate::hud_widgets) fn draw(panel: &mut Panel) {
     } else {
         panel.get("_input_mode").to_string() != "pointer"
     };
-    let avatar_size = num(panel.upcast_ref(), "avatar_size") as f32;
+    let avatar_size = num(&panel.clone().upcast(), "avatar_size") as f32;
     let hover = panel.get("_hover").to::<i64>();
     let rows = panel.get("_row_rects").to::<Array<Rect2>>();
     let mut counts = vec![0; rows.len()];

@@ -33,6 +33,7 @@ fn separate(part: &Part) -> bool {
         || part.get_skin().is_some()
         || part
             .get_mesh()
+            .and_then(|m| m.try_cast::<godot::classes::ArrayMesh>().ok())
             .is_some_and(|m| m.get_blend_shape_count() > 0)
         || name.ends_with("_glass")
         || name.starts_with("reticle")
@@ -74,7 +75,7 @@ fn merge(source: &Model) -> Model {
         if !displayed(&part, source) {
             continue;
         }
-        let local = super::super::aw_dress::relative(part.upcast_ref(), source);
+        let local = super::super::aw_dress::relative(&part.clone().upcast(), source);
         if separate(&part) {
             keep(&mut root, &part, local);
             continue;

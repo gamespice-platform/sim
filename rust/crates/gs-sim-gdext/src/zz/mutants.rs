@@ -384,7 +384,7 @@ impl Special<'_> {
 
     pub(super) fn leap(&self, velocity: Vector3) {
         if let Some(mut body) = self.z.body.clone() {
-            brains_common::launch(&mut body, velocity);
+            brains_common::launch(&mut body.upcast(), velocity);
         }
     }
 

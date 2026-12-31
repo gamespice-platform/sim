@@ -128,8 +128,8 @@ fn reach(from: &VarArray, to: &mut VarArray, seconds: f64) {
     let allowed = 400.0 * dt;
     let a = from.at(2).to::<Vector3>();
     let b = to.at(2).to::<Vector3>();
-    let qa = crate::weapon_fx::aim::degrees(a).get_rotation_quaternion();
-    let qb = crate::weapon_fx::aim::degrees(b).get_rotation_quaternion();
+    let qa = crate::weapon_fx::aim::degrees(a).get_quaternion();
+    let qb = crate::weapon_fx::aim::degrees(b).get_quaternion();
     let turn = (2.0 * qa.dot(qb).abs().min(1.0).acos()).to_degrees() as f64;
     if turn > allowed && turn > 0.0 {
         let k = (allowed / turn) as f32;

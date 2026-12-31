@@ -272,7 +272,7 @@ fn speaker_position(host: &Obj, id: i64) -> Variant {
         .and_then(|game| item(&game, "_players", id))
         .as_ref()
         .and_then(at)
-        .to_variant()
+        .map_or_else(Variant::nil, |v| v.to_variant())
 }
 pub(super) fn speaker(callback: &Callable, id: i64) -> Variant {
     if let Some(host) = client(callback, "_speaker_position") {

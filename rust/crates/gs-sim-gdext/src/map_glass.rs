@@ -140,7 +140,7 @@ pub(crate) fn mend(pane: &mut Gd<Node3D>) {
 pub(crate) fn remove(pane: &mut Gd<Node3D>) {
     if GLASS.own(pane) & 0x150 != 0 || !GLASS.extends(pane) {
         pane.call("remove", &[]);
-    } else if !flag(pane.upcast_ref(), "_broken") {
+    } else if !flag(&pane.clone().upcast(), "_broken") {
         vanish(pane);
     }
 }
@@ -149,7 +149,7 @@ fn burst(pane: &Gd<Node3D>, at: Vector3) {
     let Some(mut parent) = pane.get_parent() else {
         return;
     };
-    let count = whole(pane.upcast_ref(), "shard_count");
+    let count = whole(&pane.clone().upcast(), "shard_count");
     if count > 0 {
         let mut particles = CpuParticles3D::new_alloc();
         let mut quad = QuadMesh::new_gd();
@@ -191,7 +191,7 @@ fn burst(pane: &Gd<Node3D>, at: Vector3) {
 }
 
 fn shatter(pane: &mut Gd<Node3D>, at: Vector3, by: StringName) {
-    if flag(pane.upcast_ref(), "_broken") {
+    if flag(&pane.clone().upcast(), "_broken") {
         return;
     }
     let at = if at == Vector3::ZERO {
@@ -215,7 +215,7 @@ pub(crate) fn broken(pane: &mut Gd<Node3D>, at: Vector3, by: StringName) {
 }
 
 fn hit(pane: &mut Gd<Node3D>, amount: f64, at: Vector3, by: StringName, attacker: Variant) -> bool {
-    if flag(pane.upcast_ref(), "_broken") {
+    if flag(&pane.clone().upcast(), "_broken") {
         return false;
     }
     if let Ok(send) = pane.get("hurt_fn").try_to::<Callable>()
@@ -223,11 +223,11 @@ fn hit(pane: &mut Gd<Node3D>, amount: f64, at: Vector3, by: StringName, attacker
     {
         return send.call(vslice![amount, at, attacker]).booleanize();
     }
-    if !flag(pane.upcast_ref(), "authoritative") || amount <= 0.0 {
+    if !flag(&pane.clone().upcast(), "authoritative") || amount <= 0.0 {
         return false;
     }
     remember(pane);
-    let hp = number(pane.upcast_ref(), "health") - amount;
+    let hp = number(&pane.clone().upcast(), "health") - amount;
     pane.set("health", &hp.to_variant());
     if hp > 0.0 {
         pane.emit_signal("damaged", vslice![hp, by]);
@@ -243,7 +243,7 @@ pub(crate) fn bullet(body: &Gd<Node>, amount: f64, point: Vector3, attacker: i64
         if let Ok(mut io) = body.get("io").try_to::<Obj>() {
             crate::map_shots::hurt(
                 &mut io,
-                whole(body.upcast_ref(), "index"),
+                whole(&body.clone().upcast(), "index"),
                 amount,
                 point,
                 attacker.to_variant(),
@@ -262,7 +262,7 @@ pub(crate) fn bullet(body: &Gd<Node>, amount: f64, point: Vector3, attacker: i64
         "bullet".into(),
         attacker.to_variant(),
     );
-    Some(!pane.is_instance_valid() || flag(pane.upcast_ref(), "_broken"))
+    Some(!pane.is_instance_valid() || flag(&pane.clone().upcast(), "_broken"))
 }
 
 #[godot_api(secondary)]
@@ -283,7 +283,7 @@ impl GSSimMapIo {
     }
     #[func]
     fn glass_remove(mut pane: Gd<Node3D>) {
-        if !flag(pane.upcast_ref(), "_broken") {
+        if !flag(&pane.clone().upcast(), "_broken") {
             vanish(&mut pane);
         }
     }

@@ -331,7 +331,7 @@ fn receive(bridge: &mut Obj, peer: i64, payload: PackedByteArray) -> Variant {
     else {
         return Variant::nil();
     };
-    input_path::take_ack(&net, peer, &payload, 4);
+    input_path::take_ack(&mut net, peer, &payload, 4);
     let make = bridge.get("_make_packet").to::<Callable>();
     let inputs = input_path::kept_on(bridge);
     let batch = inputs

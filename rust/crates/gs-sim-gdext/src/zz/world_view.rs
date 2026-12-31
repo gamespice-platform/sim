@@ -130,11 +130,11 @@ fn fade_meshes(view: &mut Obj, alpha: f64) {
 }
 
 pub(super) fn fade_parts(view: &mut Gd<Node3D>, limb: &StringName, joint: Vector3) {
-    let alpha = num(view.upcast_ref(), "_fade");
+    let alpha = num(&view.clone().upcast(), "_fade");
     if alpha >= 0.999 || view.get("_model").is_nil() {
         return;
     }
-    fade_meshes(view.upcast_mut(), alpha);
+    fade_meshes(&mut view.clone().upcast(), alpha);
     if !joint.is_finite() || view.get("_material").is_nil() {
         return;
     }
@@ -173,7 +173,7 @@ pub(super) fn fade_parts(view: &mut Gd<Node3D>, limb: &StringName, joint: Vector
             continue;
         };
         if let Some(source) = mesh.get_material_override().or_else(|| source.clone())
-            && let Some(material) = copy(view.upcast_ref(), &source)
+            && let Some(material) = copy(&view.clone().upcast(), &source)
         {
             mesh.set_material_override(&material);
             set_alpha(material, alpha);

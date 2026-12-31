@@ -111,7 +111,7 @@ fn tilt(hud: &Obj, blind: bool) {
         Color::from_rgba(0.92, 0.28, 0.26, 0.95)
     } else {
         Color::from_rgba(0.45, 0.82, 0.48, 0.9)
-            .lerp(Color::from_rgba(0.95, 0.76, 0.28, 0.92), fraction)
+            .lerp(Color::from_rgba(0.95, 0.76, 0.28, 0.92), f64::from(fraction))
     };
     fill.set_color(color);
 }
@@ -285,7 +285,7 @@ fn ammo(hud: &mut Obj, blind: bool) {
         if !hud.get("_last_weapon").to::<StringName>().is_empty() {
             counter.call("clear", &[]);
             icon.call("clear", &[]);
-            hud.set("_last_weapon", &StringName::new().to_variant());
+            hud.set("_last_weapon", &StringName::default().to_variant());
         }
         return;
     };

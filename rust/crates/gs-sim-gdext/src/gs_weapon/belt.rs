@@ -153,7 +153,7 @@ fn feed(root: &mut Model, from: Vector3, to: Vector3, zee: bool, layer: i64) {
         rounds.push(&node);
     }
     #[cfg(feature = "net_history")]
-    crate::view_frame::place_belt(root.upcast_ref());
+    crate::view_frame::place_belt(&root.clone().upcast());
     #[cfg(not(feature = "net_history"))]
     if !zee {
         root.call("_place", &[]);

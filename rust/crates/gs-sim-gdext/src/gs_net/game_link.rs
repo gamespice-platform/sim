@@ -211,8 +211,12 @@ fn cost(link: &Obj, kind: StringName, direction: i64, payload: &PackedByteArray)
     if LINK.own(link) & 64 != 0 {
         link.clone().call(
             "_cost",
-            "send_chat",
-            &[args[0].clone(), args[1].clone(), payload.to_variant()],
+            &[
+                "send_chat".to_variant(),
+                args[0].clone(),
+                args[1].clone(),
+                payload.to_variant(),
+            ],
         );
         return;
     }

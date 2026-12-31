@@ -63,7 +63,7 @@ fn decode(stream: Stream, rate: i32, mut out: VarArray) {
         if chunk.is_empty() {
             break;
         }
-        frames.extend_from_slice(chunk.as_slice());
+        frames.extend_array(&chunk);
     }
     playback.stop();
     if let Some(wav) = wav(&frames, rate) {
@@ -164,7 +164,7 @@ fn step(script: &mut Gd<Script>, slices: &mut VarDictionary) {
     playback.stop();
     let mut frames = PackedVector2Array::new();
     for chunk in chunks.iter_shared() {
-        frames.extend_from_slice(chunk.to::<PackedVector2Array>().as_slice());
+        frames.extend_array(&chunk.to::<PackedVector2Array>());
     }
     slices.remove(&key);
     finish(script, &key, job.at(4).to(), wav(&frames, job.at(3).to()));

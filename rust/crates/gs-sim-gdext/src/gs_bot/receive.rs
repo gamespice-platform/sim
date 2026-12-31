@@ -16,11 +16,11 @@ fn flag(o: &Obj, key: &str) -> f64 {
     i64::from(o.get(key).booleanize()) as f64
 }
 fn changed(o: &Obj, part: &Obj, keys: &[(&str, &str)]) -> bool {
-    keys.iter().any(|(a, b)| o.get(a) != part.get(b))
+    keys.iter().any(|(a, b)| o.get(*a) != part.get(*b))
 }
 fn record(o: &mut Obj, part: &Obj, keys: &[(&str, &str)]) {
     for (a, b) in keys {
-        o.set(a, &part.get(b));
+        o.set(*a, &part.get(*b));
     }
 }
 

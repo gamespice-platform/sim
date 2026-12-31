@@ -722,7 +722,7 @@ fn swing(owner: &mut Gd<Object>, mover: &Mover, live: &mut VarDictionary) {
                     a.distance_squared_to(center)
                         .total_cmp(&b.distance_squared_to(center))
                 });
-            at = nearest.to_variant();
+            at = nearest.map_or_else(Variant::nil, |v| v.to_variant());
         } else {
             at = opener.call(vslice![zone]);
         }

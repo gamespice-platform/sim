@@ -1,4 +1,5 @@
 //! A loadout picture needs one render after its model scene becomes available.
+use godot::builtin::math::ApproxEq;
 use super::*;
 use crate::gs_weapon::model_cache;
 use godot::classes::{
@@ -137,9 +138,9 @@ fn build(renders: &mut Obj, art: &Obj) {
         .get("model_forward")
         .to::<Vector3>()
         .normalized_or_zero();
-    let turn = if forward.is_equal_approx(Vector3::LEFT) {
+    let turn = if forward.approx_eq(&Vector3::LEFT) {
         Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI)
-    } else if forward == Vector3::ZERO || forward.is_equal_approx(Vector3::RIGHT) {
+    } else if forward == Vector3::ZERO || forward.approx_eq(&Vector3::RIGHT) {
         Basis::IDENTITY
     } else {
         Basis::from_quaternion(Quaternion::from_rotation_arc(forward, Vector3::RIGHT))

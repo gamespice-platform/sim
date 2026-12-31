@@ -197,7 +197,7 @@ fn covered(garage: &Gd<Control>) -> Rect2 {
         let Ok(other) = node.try_cast::<Control>() else {
             continue;
         };
-        if !other.is_visible_in_tree() || garage.is_ancestor_of(other.upcast_ref::<Node>()) {
+        if !other.is_visible_in_tree() || garage.is_ancestor_of(&other.clone().upcast::<Node>()) {
             continue;
         }
         let rect = local
@@ -216,22 +216,22 @@ fn covered(garage: &Gd<Control>) -> Rect2 {
 
 fn chat(garage: &Gd<Control>) -> Rect2 {
     let Some(mut log) =
-        obj(garage.upcast_ref(), "chat_window").and_then(|log| log.try_cast::<Control>().ok())
+        obj(&garage.clone().upcast(), "chat_window").and_then(|log| log.try_cast::<Control>().ok())
     else {
         return Rect2::default();
     };
     if !garage.is_inside_tree() || !log.is_visible_in_tree() || !log.has_method("line_count") {
         return Rect2::default();
     }
-    let rows = float(&log.call("line_count", &[])).min(num(log.upcast_ref(), "max_lines")) as f32;
+    let rows = float(&log.call("line_count", &[])).min(num(&log.clone().upcast(), "max_lines")) as f32;
     if rows <= 0. {
         return Rect2::default();
     }
     let local = garage.get_global_transform_with_canvas().affine_inverse();
     let bounds = local
         * (log.get_global_transform_with_canvas() * Rect2::new(Vector2::ZERO, log.get_size()));
-    let row = (num(log.upcast_ref(), "line_height") + num(log.upcast_ref(), "line_gap")) as f32;
-    let bottom = bounds.end().y - num(log.upcast_ref(), "entry_height") as f32;
+    let row = (num(&log.clone().upcast(), "line_height") + num(&log.clone().upcast(), "line_gap")) as f32;
+    let bottom = bounds.end().y - num(&log.clone().upcast(), "entry_height") as f32;
     Rect2::new(
         Vector2::new(bounds.position.x, bottom - row * rows),
         Vector2::new(bounds.size.x, row * rows),
@@ -240,7 +240,7 @@ fn chat(garage: &Gd<Control>) -> Rect2 {
 
 fn room(garage: &mut Gd<Control>, delta: f64) {
     let Some(mut frame) =
-        obj(garage.upcast_ref(), "_frame").and_then(|frame| frame.try_cast::<Control>().ok())
+        obj(&garage.clone().upcast(), "_frame").and_then(|frame| frame.try_cast::<Control>().ok())
     else {
         return;
     };

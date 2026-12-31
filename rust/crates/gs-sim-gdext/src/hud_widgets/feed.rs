@@ -7,7 +7,7 @@ pub(super) static FEED: Stock =
     Stock::new("gs_feed_view.gd", &["expire", "_is_fading", "opacity_of"]);
 
 pub(super) fn expire(feed: &mut Gd<Control>, now: i64) -> i64 {
-    let life = num(feed.upcast_ref(), "lifetime_sec");
+    let life = num(&feed.clone().upcast(), "lifetime_sec");
     if feed.get("hold").booleanize() || life <= 0.0 {
         return 0;
     }
@@ -42,8 +42,8 @@ pub(super) fn frame(feed: &mut Gd<Control>) {
     let fading = if hooks & 2 != 0 {
         feed.call("_is_fading", &[now.to_variant()]).booleanize()
     } else {
-        let life = num(feed.upcast_ref(), "lifetime_sec");
-        let fade = num(feed.upcast_ref(), "fade_sec");
+        let life = num(&feed.clone().upcast(), "lifetime_sec");
+        let fade = num(&feed.clone().upcast(), "fade_sec");
         !feed.get("hold").booleanize()
             && life > 0.0
             && fade > 0.0
@@ -71,10 +71,10 @@ pub(super) fn draw(feed: &mut Gd<Control>) {
     }
     let now = Time::singleton().get_ticks_msec() as i64;
     let size = feed.get_theme_default_font_size();
-    let height = num(feed.upcast_ref(), "line_height") as f32;
-    let step = height + num(feed.upcast_ref(), "line_gap") as f32;
-    let fade = num(feed.upcast_ref(), "fade_sec");
-    let life = num(feed.upcast_ref(), "lifetime_sec");
+    let height = num(&feed.clone().upcast(), "line_height") as f32;
+    let step = height + num(&feed.clone().upcast(), "line_gap") as f32;
+    let fade = num(&feed.clone().upcast(), "fade_sec");
+    let life = num(&feed.clone().upcast(), "lifetime_sec");
     let hold = feed.get("hold").booleanize();
     let newest = feed.get("newest_last").booleanize();
     let alignment = feed.get("alignment").to::<HorizontalAlignment>();

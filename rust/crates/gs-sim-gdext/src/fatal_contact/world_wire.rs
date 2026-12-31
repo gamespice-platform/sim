@@ -53,7 +53,7 @@ fn release(bridge: &Obj) {
         let Ok(behaviour) = at(&rows, i).try_to::<Gd<Node>>() else {
             continue;
         };
-        let identity = obj(behaviour.upcast_ref(), "identity");
+        let identity = obj(&behaviour.clone().upcast(), "identity");
         if let (Some(net), Some(identity)) = (net.as_ref(), identity.as_ref()) {
             let id = whole(identity, "net_id");
             if let Some(mut registry) = obj(net, "registry")
@@ -167,7 +167,7 @@ fn register_toys(bridge: &mut Obj) {
             }
         }
     }
-    let map = obj(&game, "map").map_or_else(StringName::new, |map| map.get("id").to());
+    let map = obj(&game, "map").map_or_else(StringName::default, |map| map.get("id").to());
     let body = Wire::write_toys(map, ids);
     bridge.set("_toys_body", &body.to_variant());
     event(bridge, 0, 16, body);
@@ -277,7 +277,7 @@ fn broken_stock(bridge: &mut Obj, reader: Gd<GSSimNetReader>, glass: bool) {
         #[cfg(feature = "movers")]
         if GLASS.extends(&pane) && GLASS.own(&pane) == 0 {
             if let Ok(mut glass) = pane.clone().try_cast::<Node3D>() {
-                crate::map_glass::broken(&mut glass, Vector3::ZERO, StringName::new());
+                crate::map_glass::broken(&mut glass, Vector3::ZERO, StringName::default());
             }
         } else {
             pane.call("apply_broken", &[]);

@@ -1,5 +1,6 @@
 //! The flight and damage of a strike, driven by the same random number
 //! stream as the shower clock. Only a game's own overrides go back to script.
+use crate::any_dict::AnyPush as _;
 use super::*;
 #[cfg(all(feature = "figure", feature = "present"))]
 use crate::zz::hazards::{explode, hazard_damage, survivors_within};

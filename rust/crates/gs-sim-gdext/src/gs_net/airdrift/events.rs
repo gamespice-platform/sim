@@ -199,7 +199,7 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
                 let killer = if killer > 0 {
                     key(killer)
                 } else {
-                    StringName::new().to_variant()
+                    StringName::default().to_variant()
                 };
                 bridge.emit_signal(
                     "kill_received",

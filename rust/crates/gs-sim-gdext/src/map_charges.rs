@@ -173,7 +173,7 @@ fn hold_stock(
     let mut by_user = node.get("_hold_of").to::<VarDictionary>();
     by_user.set(&user, n);
     let mut holds = node.get("_holds").to::<VarDictionary>();
-    let entry = vdict! {"user":&user,"team":team,"still":&still,"activator":&actor,
+    let entry = vdict! {"user":&user,"team":team,"still":&still,"activator":&actor.to_variant(),
     "state":&state(node,team),"fuse":&node.get("_fuse"),"near":near};
     holds.set(n, &entry);
     schedule(

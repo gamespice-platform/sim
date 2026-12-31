@@ -103,7 +103,7 @@ pub(crate) fn show(
         {
             let weapon = info
                 .get("weapon")
-                .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
+                .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
             let _ = burn(parent, tree, sound, weapon, at, seconds);
         }
         if !pooled {

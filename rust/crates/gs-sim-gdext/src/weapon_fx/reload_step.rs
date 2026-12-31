@@ -308,7 +308,7 @@ fn step(view: &mut Gd<Node3D>, f: f64, k: &StepNames) {
         if f > 0.0 {
             write(view, &k.seq_ran, true);
         } else if read::<bool>(view, &k.seq_ran) {
-            crate::gs_weapon::reload::end(view.upcast_mut());
+            crate::gs_weapon::reload::end(&mut view.clone().upcast());
         }
     }
     if let Some(mut pose) = alive::<Object>(view, &k.pose) {

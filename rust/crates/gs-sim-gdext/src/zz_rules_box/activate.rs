@@ -1,4 +1,5 @@
 //! Effect registration, holder selection, expiry merging and per-opening draws.
+use crate::any_dict::{AnyPush as _, AnySet as _};
 use super::{Obj, Stock, as_obj, at, data_of, expiry, int, obj, real};
 use crate::{
     zz::loot,
@@ -81,7 +82,7 @@ fn handler(boxes: &mut Obj, effect: &StringName) -> Option<Obj> {
     }
     let mut script = as_obj(&dict(boxes, "_scripts").get(&key)?)?;
     let made = script.call("new", &[]);
-    handlers.set(key, &made);
+    handlers.set(&key, &made);
     as_obj(&made)
 }
 
@@ -154,7 +155,7 @@ fn holders(
             .collect();
     }
     if impact != "everyone" && impact != "radius" {
-        return vec![StringName::new()];
+        return vec![StringName::default()];
     }
     let radius = if reach > 0. { reach } else { 8. };
     if BOXES.own(boxes) & 32 != 0 {
@@ -256,7 +257,7 @@ fn start(
             let player = ctx
                 .get("opener")
                 .and_then(|v| as_obj(&v))
-                .map_or_else(|| StringName::new().to_variant(), |p| p.get("player_id"));
+                .map_or_else(|| StringName::default().to_variant(), |p| p.get("player_id"));
             data.set("player", &player);
             data.set("boom", &at(fx, "until"));
             data.set("left", left);

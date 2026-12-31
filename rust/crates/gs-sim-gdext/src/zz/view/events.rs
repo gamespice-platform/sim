@@ -63,7 +63,7 @@ pub(super) fn flags(stock: bool, owner: &mut Gd<Node3D>, flags: i64) {
     let burning = flags & 1 != 0;
     let mut fire = owner.get("_fire").try_to::<Gd<CpuParticles3D>>().ok();
     if burning && fire.is_none() {
-        fire = if crate::zz_own::says_again(owner.upcast_ref(), &["_make_fire"]) {
+        fire = if crate::zz_own::says_again(&owner.clone().upcast(), &["_make_fire"]) {
             owner.call("_make_fire", &[]).try_to().ok()
         } else {
             Some(make_fire(owner))

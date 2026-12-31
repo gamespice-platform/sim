@@ -26,7 +26,7 @@ impl INode2D for GSSimTmcAvatarPart {
     fn draw(&mut self) {
         let mut canvas = self.to_gd().upcast::<Node2D>();
         let _free = self.base_mut();
-        let unit = num(canvas.upcast_ref(), "unit") as f32;
+        let unit = num(&canvas.clone().upcast(), "unit") as f32;
         let tint = canvas.get("tint_a").to::<Color>();
         let ink = canvas.get("tint_b").to::<Color>();
         let shape = canvas.get("shape").stringify().to_string();
@@ -107,11 +107,11 @@ fn seed(index: i64) -> f64 {
     (h % 10007) as f64 / 10007.
 }
 fn embers(canvas: &mut Gd<Control>, size: Vector2, t: f64) {
-    let speed = num(canvas.upcast_ref(), "ember_speed");
+    let speed = num(&canvas.clone().upcast(), "ember_speed");
     let travel = size.y as f64 + 40.;
     let hot = Color::from_rgb(1., 0.784, 0.239);
     let accent = Color::from_rgb(0.949, 0.329, 0.176);
-    for i in 0..whole(canvas.upcast_ref(), "embers") {
+    for i in 0..whole(&canvas.clone().upcast(), "embers") {
         let a = seed(i * 3 + 1);
         let b = seed(i * 3 + 2);
         let c = seed(i * 3 + 3);
@@ -120,7 +120,7 @@ fn embers(canvas: &mut Gd<Control>, size: Vector2, t: f64) {
         let x = a * size.x as f64 + (t * (0.4 + b) + c * std::f64::consts::TAU).sin() * 18.;
         let at = Vector2::new(x as f32, (size.y as f64 + 20. - risen) as f32);
         let fade = ((life * 6.).min(1.) * (1. - life).powi(2)) as f32;
-        let mut colour = hot.lerp(accent, b as f32);
+        let mut colour = hot.lerp(accent, b);
         for (scale, alpha) in [(4., 0.08), (1., 0.85)] {
             let side = Vector2::ONE * ((1.5 + 2. * c as f32) * scale);
             colour.a = alpha * fade;
@@ -146,7 +146,7 @@ impl IControl for GSSimTmcMenuBackdrop {
         if !canvas.is_visible_in_tree() {
             return;
         }
-        let at = num(canvas.upcast_ref(), "_time") + delta;
+        let at = num(&canvas.clone().upcast(), "_time") + delta;
         canvas.set("_time", &at.to_variant());
         canvas.queue_redraw();
     }
@@ -158,7 +158,7 @@ impl IControl for GSSimTmcMenuBackdrop {
             return;
         }
         let rect = Rect2::new(Vector2::ZERO, size);
-        let t = num(canvas.upcast_ref(), "_time");
+        let t = num(&canvas.clone().upcast(), "_time");
         let space = canvas.get("space").to::<Color>();
         canvas.draw_rect(rect, space);
         canvas

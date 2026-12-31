@@ -60,7 +60,7 @@ pub(super) fn reset(layer: &Obj, player: &Obj) {
     }
     key.set("_was_down", &false.to_variant());
     key.set("_holding", &false.to_variant());
-    key.set("_held_id", &StringName::new().to_variant());
+    key.set("_held_id", &StringName::default().to_variant());
 }
 
 pub(super) fn drop(layer: &Obj, player: &mut Obj, pressed: bool, delta: f64) -> bool {

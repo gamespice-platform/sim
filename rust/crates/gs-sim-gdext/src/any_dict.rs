@@ -3,7 +3,29 @@
 //! written to it lands there, through the engine's setter when it is typed.
 
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary, Variant};
-use godot::meta::ToGodot;
+use godot::meta::{AsArg, ToGodot};
+
+/// Writes to an [`AnyDictionary`] or [`AnyArray`], which have no `set` or `push` of their own. They land in the script's
+/// own container, through the engine's setter when it is typed.
+pub(crate) trait AnySet {
+    fn set(&self, key: impl AsArg<Variant>, value: impl AsArg<Variant>);
+}
+
+pub(crate) trait AnyPush {
+    fn push(&self, value: impl AsArg<Variant>);
+}
+
+impl AnySet for AnyDictionary {
+    fn set(&self, key: impl AsArg<Variant>, value: impl AsArg<Variant>) {
+        read(self.clone()).set(key, value);
+    }
+}
+
+impl AnyPush for AnyArray {
+    fn push(&self, value: impl AsArg<Variant>) {
+        array(self.clone()).push(value);
+    }
+}
 
 /// [param d] as the untyped dictionary the readers take.
 pub(crate) fn read(d: AnyDictionary) -> VarDictionary {

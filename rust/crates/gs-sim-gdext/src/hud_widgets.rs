@@ -80,12 +80,12 @@ pub(crate) fn commit(widget: &mut Gd<Control>, value: Variant) {
             .ok()
             .filter(Callable::is_valid)
             .map_or_else(
-                || num(widget.upcast_ref(), "max_value"),
+                || num(&widget.clone().upcast(), "max_value"),
                 |source| crate::game_frame::float(&read(&source)),
             );
         widget.set("_target", &target.to_variant());
         widget.set("_max", &limit.max(0.0001).to_variant());
-        if num(widget.upcast_ref(), "ease_sec") <= 0. {
+        if num(&widget.clone().upcast(), "ease_sec") <= 0. {
             widget.set("_shown", &target.to_variant());
         }
         widget.queue_redraw();
@@ -106,18 +106,18 @@ fn poll(widget: &mut Gd<Control>, delta: f64) {
     if !source.is_valid() {
         return;
     }
-    if flag(widget.upcast_ref(), "refresh_on_change") {
+    if flag(&widget.clone().upcast(), "refresh_on_change") {
         let value = read(&source);
-        if !flag(widget.upcast_ref(), "_has_value") || !same(&value, &widget.get("value")) {
+        if !flag(&widget.clone().upcast(), "_has_value") || !same(&value, &widget.get("value")) {
             commit(widget, value);
             return;
         }
     }
-    let rate = num(widget.upcast_ref(), "refresh_rate");
+    let rate = num(&widget.clone().upcast(), "refresh_rate");
     if rate <= 0. {
         return;
     }
-    let elapsed = num(widget.upcast_ref(), "_accumulator") + delta;
+    let elapsed = num(&widget.clone().upcast(), "_accumulator") + delta;
     if elapsed < 1. / rate {
         widget.set("_accumulator", &elapsed.to_variant());
         return;
@@ -132,13 +132,13 @@ fn poll(widget: &mut Gd<Control>, delta: f64) {
 fn draw_bar(widget: &mut Gd<Control>) {
     use crate::hud_piece::ink::themed;
     use godot::builtin::VariantOperator;
-    let max = num(widget.upcast_ref(), "_max");
-    let target = num(widget.upcast_ref(), "_target");
-    let low = (target / max).clamp(0., 1.) <= num(widget.upcast_ref(), "low_fraction");
+    let max = num(&widget.clone().upcast(), "_max");
+    let target = num(&widget.clone().upcast(), "_target");
+    let low = (target / max).clamp(0., 1.) <= num(&widget.clone().upcast(), "low_fraction");
     let size = widget.get_size();
-    if flag(widget.upcast_ref(), "show_bar") {
-        let height = num(widget.upcast_ref(), "bar_height") as f32;
-        let filled = (num(widget.upcast_ref(), "_shown") / max).clamp(0., 1.) as f32;
+    if flag(&widget.clone().upcast(), "show_bar") {
+        let height = num(&widget.clone().upcast(), "bar_height") as f32;
+        let filled = (num(&widget.clone().upcast(), "_shown") / max).clamp(0., 1.) as f32;
         let colour = if low {
             themed(widget, "low_colour", "low")
         } else {
@@ -154,7 +154,7 @@ fn draw_bar(widget: &mut Gd<Control>) {
             colour,
         );
     }
-    if !flag(widget.upcast_ref(), "show_text") {
+    if !flag(&widget.clone().upcast(), "show_text") {
         return;
     }
     let Some(font) = widget.get_theme_default_font() else {
@@ -177,12 +177,12 @@ fn draw_bar(widget: &mut Gd<Control>) {
 }
 
 fn bar(widget: &mut Gd<Control>, delta: f64) {
-    let shown = num(widget.upcast_ref(), "_shown");
-    let target = num(widget.upcast_ref(), "_target");
+    let shown = num(&widget.clone().upcast(), "_shown");
+    let target = num(&widget.clone().upcast(), "_target");
     if godot::global::is_equal_approx(shown, target) {
         return;
     }
-    let ease = num(widget.upcast_ref(), "ease_sec");
+    let ease = num(&widget.clone().upcast(), "ease_sec");
     let next = if ease <= 0. {
         target
     } else {

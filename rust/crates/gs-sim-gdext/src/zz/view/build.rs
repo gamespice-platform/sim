@@ -1,5 +1,6 @@
 //! Appearance, measured rest poses and binding a visible zombie to its native
 //! animation state. Scene, clip and material caches belong to the view class.
+use godot::builtin::math::ApproxEq;
 use super::GSSimZombieView;
 use crate::{
     game_frame::{float, num, obj},
@@ -136,7 +137,7 @@ fn pose(skeleton: &Gd<Skeleton3D>, shapes: &VarDictionary, dead: bool) -> VarDic
             Vector3::ONE
         };
         let scale = *own / above;
-        if !scale.is_equal_approx(Vector3::ONE) {
+        if !scale.approx_eq(&Vector3::ONE) {
             out.set(i as i64, scale)
         }
     }
@@ -404,7 +405,7 @@ fn stock(owner: &mut Gd<Node3D>, kind: &StringName, variant: i64) {
     let material = material::make(&mut view, &look).to_variant();
     mesh.set("material_override", &material);
     owner.set("_material", &material);
-    let range = if let Some(mut lod) = obj(owner.upcast_ref(), "lod") {
+    let range = if let Some(mut lod) = obj(&owner.clone().upcast(), "lod") {
         if LOD.extends(&lod) && LOD.own(&lod) == 0 {
             if flag(&lod, "enabled") {
                 num(&lod, "draw_until")

@@ -1,5 +1,6 @@
 //! Place the hip hold under the hands' lens. The fit changes the grip, then keeps the muzzle
 //! still while shrinking the gun to its screen and grip limits.
+use godot::builtin::math::ApproxEq;
 use super::{ads, aw_sound, rig_hooks::GSSimRigHooks};
 use godot::classes::{Resource, Script};
 use godot::prelude::*;
@@ -76,10 +77,10 @@ impl Fit {
         let mut hi = -Vector2::INF;
         for p in self.corners() {
             let screen = self.screen(p);
-            lo = lo.min(screen);
-            hi = hi.max(screen);
+            lo = lo.coord_min(screen);
+            hi = hi.coord_max(screen);
         }
-        hi.min(Vector2::ONE).max(Vector2::ZERO) - lo.min(Vector2::ONE).max(Vector2::ZERO)
+        hi.coord_min(Vector2::ONE).coord_max(Vector2::ZERO) - lo.coord_min(Vector2::ONE).coord_max(Vector2::ZERO)
     }
     fn nearer(&mut self) {
         let ahead = -self.offset.z - self.depth;
@@ -225,7 +226,7 @@ impl Fit {
                 1.0
             },
         );
-        let muzzle = self.screen(self.muzzle()).min(Vector2::new(0.53, 0.53));
+        let muzzle = self.screen(self.muzzle()).coord_min(Vector2::new(0.53, 0.53));
         let near = self.nearest().min(clear.max(NEAR));
         let (mut lo, mut hi) = (1.0, mag * ahead / self.scale);
         for _ in 0..12 {
@@ -284,7 +285,7 @@ pub(super) fn sized(art: &Obj, rules: Option<Obj>, depth: f32, fov: f32, zee: bo
         && (if zee {
             forward.z.abs() <= 0.9999
         } else {
-            !forward.is_equal_approx(Vector3::FORWARD)
+            !forward.approx_eq(&Vector3::FORWARD)
         })
     {
         return Some(art.clone());

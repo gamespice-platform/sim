@@ -688,7 +688,7 @@ pub(crate) fn late(view: &mut Model, art: Obj) {
         .and_then(|mut table| table.call("get_art", &[art.get("id")]).try_to::<Obj>().ok())
         .filter(|next| next.get("model_path") != art.get("model_path"));
     if next.is_some() || view.get("_late_failed").booleanize() {
-        equip(view.upcast_mut(), next.or(Some(art)), false);
+        equip(&mut view.clone().upcast(), next.or(Some(art)), false);
     }
 }
 

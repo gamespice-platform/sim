@@ -212,7 +212,7 @@ fn carve(
     } else {
         let mut entry = VarDictionary::new();
         for mesh in &meshes {
-            let xf = space * aw_dress::relative(mesh.upcast_ref(), holder);
+            let xf = space * aw_dress::relative(&mesh.clone().upcast(), holder);
             if let Some(pair) = split(&mesh.get_mesh()?, xf, box_, whole) {
                 let name = weapon.get_path_to(mesh).to_string();
                 entry.set(name.as_str(), &pair);

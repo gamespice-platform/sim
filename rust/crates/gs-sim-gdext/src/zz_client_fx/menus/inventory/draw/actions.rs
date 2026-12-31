@@ -235,7 +235,7 @@ pub(super) fn drag(menu: &Obj, control: &mut Gd<Control>, id: &StringName, on: &
 }
 
 pub(super) fn wire(menu: &Obj, button: &mut Gd<Button>, id: &StringName, target: &str) {
-    drag(menu, button.upcast_mut(), id, target);
+    drag(menu, &mut button.clone().upcast(), id, target);
     if id.is_empty() {
         return;
     }

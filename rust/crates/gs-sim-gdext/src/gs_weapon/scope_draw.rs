@@ -36,7 +36,7 @@ static ARENA: Stock = Stock::new(
 );
 static SHARED: Stock = Stock::new("gs_weapon_scope_overlay.gd", &["lens_active"]);
 fn value(p: &Overlay, key: &str) -> f32 {
-    num(p.upcast_ref(), key) as f32
+    num(&p.clone().upcast(), key) as f32
 }
 fn tint(p: &Overlay, key: &str, fade: f32) -> Color {
     let mut c = p.get(key).to::<Color>();
@@ -53,7 +53,7 @@ fn active(p: &Overlay) -> bool {
     stock_active(p)
 }
 fn stock_active(p: &Overlay) -> bool {
-    whole(p.upcast_ref(), "mode") == 1
+    whole(&p.clone().upcast(), "mode") == 1
         && value(p, "fraction") > 0.
         && value(p, "clear") < 1.
         && p.get("_source")
@@ -63,7 +63,7 @@ fn stock_active(p: &Overlay) -> bool {
 }
 
 pub(super) fn frame(p: &Overlay) -> i64 {
-    let held = obj(p.upcast_ref(), "_native_glass").map_or(-1, |glass| whole(&glass, "test_frame"));
+    let held = obj(&p.clone().upcast(), "_native_glass").map_or(-1, |glass| whole(&glass, "test_frame"));
     if held >= 0 {
         held
     } else {
@@ -83,7 +83,7 @@ fn stock_picture(p: &Overlay) -> Option<Gd<Texture2D>> {
         return None;
     }
     if ARENA.extends(p) {
-        let armed = whole(p.upcast_ref(), "_lens_armed");
+        let armed = whole(&p.clone().upcast(), "_lens_armed");
         if armed < 0 || frame(p) <= armed {
             return None;
         }
@@ -99,7 +99,7 @@ fn ocular(p: &Overlay) -> Option<(Vector2, f32)> {
             crate::game_frame::float(&row.get("radius")?) as f32,
         ));
     }
-    let view = obj(p.upcast_ref(), "_body_view")?;
+    let view = obj(&p.clone().upcast(), "_body_view")?;
     let camera = p.get("_source").try_to::<Gd<Camera3D>>().ok()?;
     if !camera.is_inside_tree() {
         return None;
@@ -152,7 +152,7 @@ fn stock_circle(p: &Overlay) -> Vector3 {
     if value(p, "fraction") <= 0. {
         return Vector3::ZERO;
     }
-    let lens = whole(p.upcast_ref(), "mode") == 1;
+    let lens = whole(&p.clone().upcast(), "mode") == 1;
     let (centre, r) =
         if lens { ocular(p) } else { None }.unwrap_or_else(|| flat(p, lens, ARENA.extends(p)));
     Vector3::new(centre.x, centre.y, r)
@@ -305,7 +305,7 @@ fn rim(p: &mut Overlay, centre: Vector2, r: f32, unit: f32, fade: f32) {
 fn duplex(p: &mut Overlay, c: Vector2, r: f32, unit: f32, line: Color) {
     let reach = r - (r * value(p, "rim_width")).max(2.);
     let thin = (value(p, "reticle_width") * unit).max(1.);
-    let ticks = flag(p.upcast_ref(), "mil_ticks");
+    let ticks = flag(&p.clone().upcast(), "mil_ticks");
     let mut mark = |a, b, w| {
         p.draw_line_ex(c + a, c + b, line)
             .width(w)
@@ -371,7 +371,7 @@ pub(crate) fn draw(p: &mut Overlay) {
         return;
     }
     let arena = ARENA.extends(p);
-    let lens_mode = whole(p.upcast_ref(), "mode") == 1;
+    let lens_mode = whole(&p.clone().upcast(), "mode") == 1;
     let body = if arena && lens_mode { ocular(p) } else { None };
     let (centre, r) = body.unwrap_or_else(|| flat(p, lens_mode, arena));
     if arena && lens_mode {

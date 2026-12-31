@@ -764,7 +764,7 @@ pub(super) mod weapons;
 pub(super) fn weapon_at(bridge: &Obj, index: i64) -> StringName {
     let ids = crate::fc_tick::bridge::weapon_ids(bridge);
     if index < 1 {
-        return StringName::new();
+        return StringName::default();
     }
     ids.get(index as usize - 1).unwrap_or_default()
 }

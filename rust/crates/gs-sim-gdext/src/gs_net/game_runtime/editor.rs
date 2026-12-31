@@ -1,4 +1,6 @@
 //! Editor viewport, free camera and one-at-a-time prop thumbnails.
+use godot::classes::object::ConnectFlags;
+use godot::builtin::math::ApproxEq;
 use crate::stock::Stock;
 use godot::classes::{
     Camera2D, Camera3D, DisplayServer, INode, ISubViewport, ImageTexture, MeshInstance3D, Node,
@@ -45,7 +47,7 @@ fn fit(host: &Obj) {
     let scale = Vector3::ONE * (cam.get_size() / 30.).max(1.);
     for child in markers.get_children().iter_shared() {
         if let Ok(mut node) = child.try_cast::<Node3D>()
-            && !node.get_scale().is_equal_approx(scale)
+            && !node.get_scale().approx_eq(&scale)
         {
             node.set_scale(scale);
         }
@@ -119,7 +121,7 @@ fn render(node: &mut Gd<SubViewport>, prop: GString) {
     };
     node.set("_busy", &true.to_variant());
     node.add_child(&model);
-    let box_ = bounds(model.upcast_ref(), model.get_transform());
+    let box_ = bounds(&model.clone().upcast(), model.get_transform());
     let reach = box_.size.length().max(0.05);
     let centre = box_.position + box_.size * 0.5;
     camera.set_size(reach * 1.05);
@@ -129,9 +131,7 @@ fn render(node: &mut Gd<SubViewport>, prop: GString) {
     node.set_update_mode(UpdateMode::ONCE);
     let next = node.callable("_finish_icon").bindv(&varray![&prop, &model]);
     RenderingServer::singleton()
-        .connect_ex("frame_post_draw", &next)
-        .flags(4)
-        .done();
+        .connect_flags("frame_post_draw", &next, ConnectFlags::ONE_SHOT);
 }
 #[derive(GodotClass)]
 #[class(base=SubViewport,init)]

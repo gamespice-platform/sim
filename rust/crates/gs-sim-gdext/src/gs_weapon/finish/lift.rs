@@ -28,9 +28,9 @@ fn mean(texture: &Gd<Texture2D>, colour: bool, channel: i64) -> f64 {
             let value = if colour {
                 pixel.srgb_to_linear().luminance()
             } else {
-                [pixel.r, pixel.g, pixel.b, pixel.a][channel.clamp(0, 3) as usize]
+                f64::from([pixel.r, pixel.g, pixel.b, pixel.a][channel.clamp(0, 3) as usize])
             };
-            total += f64::from(value);
+            total += value;
         }
     }
     let result = total / 1024.0;

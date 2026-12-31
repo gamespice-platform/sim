@@ -22,8 +22,8 @@ pub(crate) fn native_centre(widget: &Gd<Control>) -> bool {
 }
 
 pub(crate) fn centre(widget: &Gd<Control>, button: &VarDictionary) -> Vector2 {
-    let scale = num(widget.upcast_ref(), "button_scale") as f32;
-    let margin = num(widget.upcast_ref(), "margin") as f32;
+    let scale = num(&widget.clone().upcast(), "button_scale") as f32;
+    let margin = num(&widget.clone().upcast(), "margin") as f32;
     let mut at =
         widget.get_size() - Vector2::ONE * margin - button.at("offset").to::<Vector2>() * scale;
     if native_centre(widget) && widget.get("mirrored").booleanize() {
@@ -34,8 +34,8 @@ pub(crate) fn centre(widget: &Gd<Control>, button: &VarDictionary) -> Vector2 {
 
 fn hit(widget: &Gd<Control>, screen: Vector2) -> StringName {
     let local = widget.get_global_transform_with_canvas().affine_inverse() * screen;
-    let scale = num(widget.upcast_ref(), "button_scale") as f32;
-    let padding = 1.0 + num(widget.upcast_ref(), "slop") as f32;
+    let scale = num(&widget.clone().upcast(), "button_scale") as f32;
+    let padding = 1.0 + num(&widget.clone().upcast(), "slop") as f32;
     let mut best = StringName::default();
     let mut distance = f32::INFINITY;
     for button in widget

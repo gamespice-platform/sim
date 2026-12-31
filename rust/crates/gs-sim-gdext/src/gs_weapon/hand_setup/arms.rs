@@ -173,7 +173,7 @@ fn build(arms: &mut Obj, zee: bool) -> bool {
                     .try_to()
                     .ok()
             } else {
-                find(model.upcast_ref(), name)
+                find(&model.clone().upcast(), name)
             };
             if let Some(mut node) = part.clone()
                 && let Some(mut old) = node.get_parent()

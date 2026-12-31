@@ -83,7 +83,7 @@ fn box_of(host: &Obj, prop: &GString) -> Aabb {
     if let Some(layers) = field(host, "layers")
         && let Some(node) = super::super::props::instantiate(&layers, prop)
     {
-        let found = bounds(node.upcast_ref(), node.get_transform());
+        let found = bounds(&node.clone().upcast(), node.get_transform());
         if found.has_surface() {
             out = found;
         }

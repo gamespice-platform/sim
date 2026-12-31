@@ -399,7 +399,7 @@ fn rules_body(bridge: &mut Obj) -> PackedByteArray {
         .unwrap_or_default();
     let mut data = Json::stringify(&rules.to_variant()).to_string();
     while data.len() > 12288 && !commands.is_empty() {
-        commands.pop_back();
+        commands.pop();
         rules.set("commands", &commands);
         data = Json::stringify(&rules.to_variant()).to_string();
     }

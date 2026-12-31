@@ -1,4 +1,5 @@
 //! Copy a skinned figure at death and classify bones in parent-before-child order.
+use crate::any_dict::AnyPush as _;
 use super::{GSSimRagdollBodies, part, scan};
 use godot::builtin::AnyArray;
 use godot::classes::{MeshInstance3D, Node3D, Skeleton3D};

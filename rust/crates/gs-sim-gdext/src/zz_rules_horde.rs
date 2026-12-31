@@ -53,7 +53,7 @@ fn send_mob(horde: &mut Obj, panic: bool) {
         } else {
             size
         };
-        ground::mob(horde, size, &StringName::new());
+        ground::mob(horde, size, &StringName::default());
     }
     #[cfg(not(all(
         feature = "zombie",

@@ -95,7 +95,7 @@ impl GSSimRigHooks {
             return;
         }
         let at = part.get_global_transform();
-        let limit = rule(fx.upcast_ref(), "light_distance");
+        let limit = rule(&fx.clone().upcast(), "light_distance");
         let hooks = FX.own(&fx);
         let far = if hooks & 4 != 0 {
             fx.call("_too_far", vslice![at.origin, limit]).booleanize()

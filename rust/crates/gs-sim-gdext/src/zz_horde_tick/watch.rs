@@ -1,5 +1,6 @@
 //! The mover watch applies its verdicts immediately. Removing one NPC can
 //! release a maker slot and invalidate that NPC's combat and AI indexes.
+use crate::any_dict::AnyPush as _;
 use super::{GSSimZzHordeTick, Obj, int, npc, num, obj};
 use crate::{
     gs_npc::events,
@@ -259,7 +260,7 @@ pub(super) fn tidy(wcull: &mut Obj, npcs: &[Obj]) -> i64 {
     let far = obj(&watch, "rules").map_or(0., |rules| num(&rules, "far_sec"));
     let rows = npcs.iter().map(|npc| {
         let kind =
-            obj(npc, "def").map_or_else(|| StringName::new().to_variant(), |def| def.get("id"));
+            obj(npc, "def").map_or_else(|| StringName::default().to_variant(), |def| def.get("id"));
         [
             npc.get("instance_id"),
             kind,

@@ -53,7 +53,7 @@ fn release(possession: &mut Gd<Object>, player: &Variant) {
     if let Some(mut drive) = brain.and_then(|brain| object(&brain, "drive")) {
         if DRIVE.extends(&drive) && DRIVE.own(&drive) == 0 {
             drive.set("active", &false.to_variant());
-            drive.set("holder", &StringName::new().to_variant());
+            drive.set("holder", &StringName::default().to_variant());
             drive.set("move", &Vector2::ZERO.to_variant());
             drive.set("buttons", &0i64.to_variant());
             drive.set("_pressed", &0i64.to_variant());
@@ -90,7 +90,7 @@ pub(crate) fn body_lost(possession: &mut Gd<Object>, player: &Variant) {
     crate::spectate::zz_died(
         &mut spec,
         player,
-        &StringName::new(),
+        &StringName::default(),
         false,
         last,
         height,
@@ -99,7 +99,7 @@ pub(crate) fn body_lost(possession: &mut Gd<Object>, player: &Variant) {
     #[cfg(not(all(feature = "motor", feature = "players")))]
     spec.call(
         "on_died",
-        vslice![player, StringName::new(), false, last, height, tick],
+        vslice![player, StringName::default(), false, last, height, tick],
     );
 }
 

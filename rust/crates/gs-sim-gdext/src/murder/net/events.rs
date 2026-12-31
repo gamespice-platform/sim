@@ -272,7 +272,7 @@ pub(super) fn event(bridge: &mut Obj, kind: i64, r: &mut Reader) -> bool {
             if down {
                 let mut row = VarDictionary::new();
                 row.set("at", at);
-                row.set("dropped_by", StringName::new());
+                row.set("dropped_by", &StringName::default());
                 row.set("since", 0.0f64);
                 drops.call("set", &[id.to_variant(), row.to_variant()]);
             } else {
@@ -504,7 +504,7 @@ impl GSSimMmBridge {
         w.write_varint(session(&by).max(0));
         write_point(&mut w, from);
         write_point(&mut w, to);
-        w.write_bits(i64::from(hit != StringName::new()), 1);
+        w.write_bits(i64::from(hit != StringName::default()), 1);
         CHANNEL.broadcast(&this.upcast(), 13, &PackedByteArray::from(w.bytes));
     }
     #[func(gd_self)]

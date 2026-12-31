@@ -91,7 +91,7 @@ pub(super) fn weapons(game: &Obj) {
     ) else {
         return;
     };
-    let armed = rules.bind().armed(players(game), StringName::new());
+    let armed = rules.bind().armed(players(game), StringName::default());
     if armed.is_empty() {
         return;
     }

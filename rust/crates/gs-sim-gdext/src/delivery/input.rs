@@ -80,7 +80,7 @@ pub(super) fn speed(client: &mut Obj, me: &Obj) -> f64 {
     if !TRUCK_NET.extends(&net) || TRUCK_NET.own(&net) != 0 {
         return net.call("speed_ms", &[]).to();
     }
-    num(net.upcast_ref(), "net_speed") / 3.6
+    num(&net.clone().upcast(), "net_speed") / 3.6
 }
 
 fn held(action: &str, key: Key) -> f64 {

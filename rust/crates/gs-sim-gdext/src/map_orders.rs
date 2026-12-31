@@ -320,7 +320,7 @@ fn train(io: &mut Obj, node: &mut Obj, record: &Obj, order: &str, param: &GStrin
     let mut stopped_at_corner = false;
     if order == "__pass" {
         let text = param.to_string();
-        let (generation, index) = text.split_once(':').unwrap_or((&text, ""));
+        let (generation, index) = text.split_once(':').unwrap_or((text.as_str(), ""));
         if GString::from(generation).to_int() != whole(node, "_gen") || cum.is_empty() {
             return true;
         }

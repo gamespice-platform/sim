@@ -1,6 +1,7 @@
 //! What Zombie Zone's survivors hold of the motor's modifiers, put on and taken off without a script call: the insert,
 //! refresh and removal of `GSFpsMotorBase.add_modifier` and `remove_modifier` for the ones that push nobody.
 
+use crate::any_dict::AnySet as _;
 use crate::names::{held, names, read};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;

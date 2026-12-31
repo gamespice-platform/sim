@@ -293,7 +293,7 @@ pub(crate) fn hit(
 ) -> StringName {
     if key.is_empty() || damage <= 0. || limbs.get("_gone").to::<VarDictionary>().contains_key(key)
     {
-        return StringName::new();
+        return StringName::default();
     }
     let Some(def) = limbs
         .get("defs")
@@ -301,18 +301,18 @@ pub(crate) fn hit(
         .get(key)
         .and_then(|value| value.try_to::<VarDictionary>().ok())
     else {
-        return StringName::new();
+        return StringName::default();
     };
     let level = gore().map_or(0, |gore| gore.get("level").to::<i64>());
     if level < 1 {
-        return StringName::new();
+        return StringName::default();
     }
     let scale = number(def.get("damage_scale"), 1.) / if level >= 3 { 0.6 } else { 1. };
     let mut health = limbs.get("_health").to::<VarDictionary>();
     let left = number(health.get(key), 0.) - damage * scale;
     health.set(key, left);
     if left > 0. {
-        return StringName::new();
+        return StringName::default();
     }
     events::sever(limbs, key, point, impulse, false);
     key.clone()

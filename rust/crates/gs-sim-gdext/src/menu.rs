@@ -170,7 +170,7 @@ fn pointer(menu: &mut Obj) {
         && !busy(menu)
     {
         menu.set("_lock_seen", &false.to_variant());
-        overlays::show(menu, &StringName::new());
+        overlays::show(menu, &StringName::default());
     }
 }
 
@@ -197,7 +197,7 @@ fn closed(menu: &mut Obj, event: &Gd<InputEvent>, escape: bool, score: bool) -> 
         if let Some(mut board) = obj(menu, "scoreboard") {
             scoreboard::close(&mut board);
         }
-        overlays::show(menu, &StringName::new());
+        overlays::show(menu, &StringName::default());
         return true;
     }
     if action(menu, event, "help_action") {
@@ -368,7 +368,7 @@ impl ICanvasLayer for GSSimMenuNode {
 impl GSSimMenuNode {
     #[func(gd_self)]
     fn any_open(this: Gd<Self>) -> bool {
-        any(this.upcast_ref())
+        any(&this.clone().upcast())
     }
     /// One turn of the pointer watch the menu runs every frame.
     #[func(gd_self)]

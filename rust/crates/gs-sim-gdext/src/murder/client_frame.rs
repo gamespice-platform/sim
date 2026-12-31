@@ -242,8 +242,7 @@ fn present(host: &mut Obj, delta: f64) {
     frame.bind_mut().frame(
         game.get("players")
             .to::<godot::builtin::AnyDictionary>()
-            .values_array()
-            .upcast_any_array(),
+            .values_array(),
         VarDictionary::new(),
         player,
         watched,

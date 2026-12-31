@@ -331,7 +331,7 @@ impl GSSimNpcAiSched {
         }
         if let Some(npc) = npc
             && let Some(owner) = self.owner.borrow().as_ref()
-            && crate::game_frame::obj(owner.upcast_ref(), "config")
+            && crate::game_frame::obj(&owner.clone().upcast(), "config")
                 .is_some_and(|cfg| cfg.get("enabled").booleanize())
         {
             self.wake_npc(npc);

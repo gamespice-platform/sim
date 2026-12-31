@@ -264,12 +264,12 @@ fn draw(
     let shown = if hide && mode != 0 {
         StringName::from(&target)
     } else {
-        StringName::new()
+        StringName::default()
     };
     let inside = if mode == 4 {
         StringName::from(&target)
     } else {
-        StringName::new()
+        StringName::default()
     };
     crew.bind().show_others(
         players,

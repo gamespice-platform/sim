@@ -5,6 +5,7 @@
 pub(crate) mod actions;
 #[cfg(feature = "zombie")]
 mod explosion;
+use crate::any_dict::AnySet as _;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node3D, PhysicsRayQueryParameters3D, RigidBody3D};
 use godot::prelude::*;
@@ -306,7 +307,7 @@ impl GSSimZzPropCarry {
                 .get(&k.toys)
                 .try_to()
                 .unwrap_or_else(|_| crate::any_dict::no_array());
-            let now = clock(toy_box.upcast_ref());
+            let now = clock(&toy_box.clone().upcast());
             let mut space = toy_box
                 .get_world_3d()
                 .and_then(|w| w.clone().get_direct_space_state());

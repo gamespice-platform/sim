@@ -183,7 +183,7 @@ pub(crate) fn push_row(
         if ARSENAL.own(&arsenal) & 4 != 0 {
             call.call(vslice![*table, slot, true]);
         } else {
-            push(&mut arsenal, table.upcast_ref(), slot, true);
+            push(&mut arsenal, &table.clone().upcast(), slot, true);
         }
     } else {
         call.call(vslice![*table, slot, true]);

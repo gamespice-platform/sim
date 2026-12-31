@@ -28,7 +28,7 @@ pub(crate) fn stock(shelf: &mut Shelf, path: &Variant, want: i64) -> bool {
     if kept.as_ref().map_or(0, waiting) >= want {
         return false;
     }
-    let max = num(shelf.upcast_ref(), "max_total") as i64;
+    let max = num(&shelf.clone().upcast(), "max_total") as i64;
     if max > 0 && spares.values_array().iter_shared().map(|v| waiting(&v)).sum::<i64>() >= max {
         return false;
     }
@@ -41,7 +41,7 @@ pub(crate) fn stock(shelf: &mut Shelf, path: &Variant, want: i64) -> bool {
         .unwrap_or_default();
     list.push(&made.to_variant());
     spares.set(path, &list);
-    let built = num(shelf.upcast_ref(), "_built") as i64 + 1;
+    let built = num(&shelf.clone().upcast(), "_built") as i64 + 1;
     shelf.set("_built", &built.to_variant());
     true
 }
@@ -52,11 +52,11 @@ pub(crate) fn pump(shelf: &mut Shelf) -> bool {
     let wanted = shelf.get("enabled").booleanize() && !paths.is_empty();
     shelf.set("wanted", &wanted.to_variant());
     let frame = Engine::singleton().get_process_frames() as i64;
-    if !wanted || num(shelf.upcast_ref(), "_pumped_frame") as i64 == frame {
+    if !wanted || num(&shelf.clone().upcast(), "_pumped_frame") as i64 == frame {
         return false;
     }
     shelf.set("_pumped_frame", &frame.to_variant());
-    let depth = num(shelf.upcast_ref(), "depth") as i64;
+    let depth = num(&shelf.clone().upcast(), "depth") as i64;
     for path in paths.keys_array().iter_shared() {
         paths.remove(&path);
         if stock(shelf, &path, depth) {

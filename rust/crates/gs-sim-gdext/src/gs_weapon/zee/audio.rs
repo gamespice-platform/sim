@@ -131,7 +131,7 @@ fn voice(fx: &mut Gd<Node3D>) -> Option<Gd<AudioStreamPlayer3D>> {
         return fx.call("_make_voice", &[]).try_to().ok();
     }
     let mut voice = AudioStreamPlayer3D::new_alloc();
-    voice.set_name(&GString::from(format!("Voice{}", voices.len()).as_str()));
+    voice.set_name(&format!("Voice{}", voices.len()));
     voice.set_as_top_level(true);
     voice.set_unit_size(12.0);
     voice.set_max_distance(260.0);

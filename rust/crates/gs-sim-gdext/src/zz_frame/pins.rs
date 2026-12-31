@@ -70,7 +70,7 @@ fn tongue(view: &mut Obj, victim: Gd<Node3D>, holder: Gd<Node3D>) {
     knot.set_mesh(&mesh);
     knot.set_material_override(&flesh);
     parent.add_child(&knot);
-    scene.bind_mut().tongue(victim, holder, pieces, knot);
+    scene.bind_mut().tongue(victim, holder, pieces, knot.upcast());
 }
 
 pub(super) fn unpin(view: &mut Obj, victim: &Gd<Node3D>) {
@@ -130,14 +130,14 @@ fn pin(
         {
             node.reparent(&view.clone().cast::<godot::classes::Node>());
             let tall = if node.has_method("describe")
-                && crate::zz_own::says_again(node.upcast_ref(), &["describe"])
+                && crate::zz_own::says_again(&node.clone().upcast(), &["describe"])
             {
                 node.call("describe", &[])
                     .to::<VarDictionary>()
                     .get("height")
                     .map_or(1.6, |v| v.to())
             } else {
-                dict(node.upcast_ref(), "_look")
+                dict(&node.clone().upcast(), "_look")
                     .get("height")
                     .map_or(1.6, |v| v.to::<f64>())
             };

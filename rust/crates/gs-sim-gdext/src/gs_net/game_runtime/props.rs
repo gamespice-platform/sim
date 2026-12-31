@@ -94,7 +94,7 @@ pub(super) fn instantiate(host: &Obj, prop: &GString) -> Option<Gd<Node3D>> {
             } else {
                 None
             };
-            scenes.set(prop, scene);
+            scenes.set(prop, &scene.to_variant());
         }
         scenes.get(prop)?.try_to::<Gd<PackedScene>>().ok()?
     };

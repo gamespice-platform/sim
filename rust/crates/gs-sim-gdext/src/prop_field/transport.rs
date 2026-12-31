@@ -486,7 +486,7 @@ impl GSSimPropBody {
         this: Gd<Self>,
         damage: f64,
         #[opt(default=Vector3::ZERO)] _point: Vector3,
-        #[opt(default=StringName::new())] _kind: StringName,
+        #[opt(default=StringName::default())] _kind: StringName,
         #[opt(default = 0)] attacker: i64,
     ) {
         if let Some((mut core, id)) = body_core(&this.upcast()) {

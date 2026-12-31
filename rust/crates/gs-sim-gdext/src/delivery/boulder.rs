@@ -1,5 +1,6 @@
 //! A boulder enters the world once, above the cliff when the road
 //! has one on that side. Its life and bounds belong to the world tick.
+use crate::any_dict::AnySet as _;
 use super::game::{dict, int};
 use super::tick::GSSimDeliveryTick;
 use crate::game_frame::{float, num, obj};

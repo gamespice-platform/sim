@@ -107,7 +107,7 @@ fn make_crowd(fx: &Fx) -> Option<Gd<Node>> {
         return None;
     }
     let pool = if fx.is_inside_tree() {
-        shared(fx.upcast_ref())
+        shared(&fx.clone().upcast())
     } else {
         None
     };
@@ -296,7 +296,7 @@ pub(crate) fn unfade(fx: &mut Fx, flash: &Fx) {
     if !FLASH.extends(fx) || FLASH.own(fx) != 0 {
         fx.call("_unfade", vslice![*flash]);
     } else {
-        unlit(fx, flash.upcast_ref());
+        unlit(fx, &flash.clone().upcast());
     }
 }
 #[godot_api(secondary)]

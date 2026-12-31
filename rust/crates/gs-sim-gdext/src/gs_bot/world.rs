@@ -266,7 +266,7 @@ fn prune_stock(world: &Obj, now: f64) {
     KEYS.with(|k| {
         let blockers = read_dict(world, &k.sight_blockers);
         if !blockers.is_empty() {
-            GSSimBotLists::clear_ended(blockers, now);
+            GSSimBotLists::clear_ended(crate::any_dict::read(blockers), now);
         }
     });
 }

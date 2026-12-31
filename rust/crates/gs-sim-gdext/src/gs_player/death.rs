@@ -123,7 +123,7 @@ pub(crate) fn decide(
                     .to::<VarDictionary>()
                     .get(&StringName::from("death_reaction"))
             })
-            .map_or_else(StringName::new, |v| {
+            .map_or_else(StringName::default, |v| {
                 StringName::from(v.stringify().to_string().as_str())
             });
         let id = if RULES.extends(&reactions) {

@@ -120,7 +120,7 @@ fn key(module: &Obj, id: i64) -> StringName {
     }
     table(module, "_stat_keys")
         .get(id)
-        .map_or_else(StringName::new, |key| StringName::from(&key.stringify()))
+        .map_or_else(StringName::default, |key| StringName::from(&key.stringify()))
 }
 fn record(module: &mut Obj, id: i64, name: &str, mass: Option<f64>) -> bool {
     let key = key(module, id);

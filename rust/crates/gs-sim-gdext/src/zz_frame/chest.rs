@@ -30,13 +30,13 @@ impl GSSimZzFrame {
         let (Some(mut view), Some(who)) = (view, who) else {
             return;
         };
-        let facing = crate::zz_survivor::aim(who.upcast_ref()).unwrap_or_default();
+        let facing = crate::zz_survivor::aim(&who.clone().upcast()).unwrap_or_default();
         let feet = who.get_global_position();
         let mut at = feet + Vector3::new(facing.x, 0., facing.z).normalized_or_zero();
         if view.has_meta("gone_msec")
             && Time::singleton()
                 .get_ticks_msec()
-                .saturating_sub(view.get_meta("gone_msec").to::<u64>())
+                .saturating_sub(view.get_meta("gone_msec").to::<i64>() as u64)
                 <= 500
         {
             let gone = view.get_meta("gone_at").to::<Vector3>();
@@ -45,7 +45,7 @@ impl GSSimZzFrame {
                 view.remove_meta("gone_msec");
             }
         }
-        let mut chest = floor::chest_model(view.upcast_ref(), colour);
+        let mut chest = floor::chest_model(&view.clone().upcast(), colour);
         let mut lid = child(&mut chest, "Lid");
         let mut glow = child(&mut chest, "Glow");
         glow.set_visible(false);
@@ -131,7 +131,7 @@ impl GSSimZzFrame {
 
     #[func]
     fn toast(mut toasts: Gd<VBoxContainer>, title: GString, who: GString, colour: Color) {
-        if crate::zz_own::says_again(toasts.upcast_ref(), &["make_toast"]) {
+        if crate::zz_own::says_again(&toasts.clone().upcast(), &["make_toast"]) {
             toasts.call("make_toast", vslice![title, who, colour]);
             return;
         }

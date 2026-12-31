@@ -85,7 +85,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
             {
                 let optional = |id| {
                     if id == 0 {
-                        StringName::new().to_variant()
+                        StringName::default().to_variant()
                     } else {
                         key(id)
                     }

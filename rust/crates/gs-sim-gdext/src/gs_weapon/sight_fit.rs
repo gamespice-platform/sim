@@ -110,7 +110,7 @@ fn zee_key(weapon: &Model, holder: &Model, forward: Vector3) -> VarArray {
             continue;
         };
         out.push(&resource.to_variant());
-        out.push(&super::aw_dress::relative(mesh.upcast_ref(), holder).to_variant());
+        out.push(&super::aw_dress::relative(&mesh.clone().upcast(), holder).to_variant());
         for i in 0..resource.get_surface_count() {
             out.push(&mesh.get_active_material(i).to_variant());
         }
@@ -215,7 +215,7 @@ fn grow_window(weapon: &Model, holder: &Model, rear: Vector3, aim: Transform3D) 
             Basis::IDENTITY.scaled(Vector3::ONE * grow),
             rear * (1. - grow),
         );
-        let up = super::aw_dress::relative(node.upcast_ref(), holder)
+        let up = super::aw_dress::relative(&node.clone().upcast(), holder)
             * node.get_transform().affine_inverse();
         node.set_transform(up.affine_inverse() * about * up * node.get_transform());
         return;
@@ -443,7 +443,7 @@ pub(super) fn line(view: &mut Obj, art: &Obj, zee: bool) {
         view.get("_rear_rings").to::<Array<Gd<Node3D>>>().clear();
         let split = weapon.as_ref().and_then(|root| {
             super::stock_cut::split(
-                root.upcast_ref(),
+                &root.clone().upcast(),
                 &crate::any_dict::element(&art.get("ads_cut")),
             )
         });
@@ -537,7 +537,7 @@ fn degrees(roots: &VarArray, holder: &Model, aim: Transform3D) -> f64 {
             let Some(mesh) = glass.get_mesh() else {
                 continue;
             };
-            let bounds = super::aw_dress::relative(glass.upcast_ref(), holder) * mesh.get_aabb();
+            let bounds = super::aw_dress::relative(&glass.clone().upcast(), holder) * mesh.get_aabb();
             let away = (bounds.center() - inv.origin).dot(axis);
             if away > 0.0 {
                 let mut widths = bounds.size.to_array();

@@ -180,7 +180,7 @@ fn mount(view: &mut Obj) -> StringName {
 }
 fn on(view: &Obj, mount: &StringName) -> StringName {
     let Some(mut fit) = obj(view, "_fitting") else {
-        return StringName::new();
+        return StringName::default();
     };
     if FIT.own(&fit) != 0 {
         return fit.call("attachment_on", vslice![*mount]).to();
@@ -197,7 +197,7 @@ fn options(view: &mut Obj) -> Array<StringName> {
     }
     let mut list = view.get("_option_list").to::<Array<StringName>>();
     list.clear();
-    list.push(&StringName::new());
+    list.push(&StringName::default());
     let mount = mount(view);
     if let Some(data) = view.get("_choices").to::<VarDictionary>().get(&mount) {
         for id in data.to::<AnyArray>().iter_shared() {

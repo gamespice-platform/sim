@@ -1,4 +1,5 @@
 //! One-shot box outcomes. Draws share the opening's RNG and apply in profile order.
+use crate::any_dict::AnySet as _;
 use super::{
     Obj, Rng, Stock, as_obj, at, count, dict, int, loot, now, number, obj, real, span, zz_survivor,
 };
@@ -32,14 +33,14 @@ fn supplies(boxes: &Obj, game: &Obj, id: &StringName, at: Vector3) {
                     origin,
                     (along + Vector3::UP) * speed * 0.6,
                     kind,
-                    StringName::new(),
+                    StringName::default(),
                     -1.,
                 );
             } else {
                 loot::add(
                     &mut loot,
                     kind,
-                    StringName::new(),
+                    StringName::default(),
                     origin + along + Vector3::DOWN * 0.5,
                     -1.,
                     0,
@@ -123,7 +124,7 @@ fn meteor(
     }
     let run = int(&meteors.get("_next_id"));
     meteors.set("_next_id", &(run + 1).to_variant());
-    dict(&meteors,"_runs").set(run,vdict!{"center"=>&centre,"owner"=>owner,"params"=>&params,"falling"=>&VarArray::new(),"next"=>time+0.5,"radius"=>radius,"until"=>time+left});
+    dict(&meteors,"_runs").set(run,&vdict!{"center"=>&centre,"owner"=>owner,"params"=>&params,"falling"=>&VarArray::new(),"next"=>time+0.5,"radius"=>radius,"until"=>time+left});
     data.set("run", run);
 }
 
@@ -266,7 +267,7 @@ fn horde(boxes: &Obj, game: &Obj, id: &StringName) {
     );
     let until = now(game) + number(boxes, id, "rush_seconds", 15., 30.);
     horde.set("box_rush_until", &until.to_variant());
-    crate::zz_horde_tick::ground::mob(&mut horde, size, &StringName::new());
+    crate::zz_horde_tick::ground::mob(&mut horde, size, &StringName::default());
 }
 
 #[cfg(all(

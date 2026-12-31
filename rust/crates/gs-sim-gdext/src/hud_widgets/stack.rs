@@ -68,7 +68,7 @@ pub(super) fn input(panel: &mut Panel, event: Gd<InputEvent>) {
 }
 
 pub(super) fn unhandled(panel: &mut Panel, event: Gd<InputEvent>) {
-    if !obj(panel.upcast_ref(), "config")
+    if !obj(&panel.clone().upcast(), "config")
         .is_some_and(|config| config.get("back_pops_screen").booleanize())
         || !event.is_action_pressed("ui_cancel")
         || panel.get("_stack").to::<Array<StringName>>().is_empty()

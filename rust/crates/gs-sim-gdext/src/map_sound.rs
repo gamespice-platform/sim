@@ -86,7 +86,7 @@ pub(crate) fn hear(owner: &mut Obj, info: &AnyDictionary, best: Option<Obj>) {
     };
     let id = info.get(&"id".to_variant()).unwrap_or_default();
     let body = info.get(&"body".to_variant()).unwrap_or_default();
-    owner.get("_heard").to::<VarDictionary>().set(&id, &best);
+    owner.get("_heard").to::<VarDictionary>().set(&id, &best.to_variant());
     let data = if let Some(node) = best {
         output(&mut io, &node, "OnPlay", body.clone(), GString::new());
         vdict! {"body":&body,"name":&name(&mut io,&node),"entity":&node,"positions":&positions(&mut io,&node)}

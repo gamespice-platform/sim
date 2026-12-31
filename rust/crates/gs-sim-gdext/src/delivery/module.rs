@@ -105,7 +105,7 @@ fn roster(module: &mut Obj) {
         keys.push(&key);
     }
     while keys.len() as i64 > wanted {
-        let Some(key) = keys.pop_back() else { break };
+        let Some(key) = keys.pop() else { break };
         bridge.call("remove_bot", vslice![key]);
     }
 }

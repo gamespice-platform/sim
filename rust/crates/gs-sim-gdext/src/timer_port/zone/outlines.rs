@@ -99,7 +99,7 @@ impl Edges {
             let to = zone.get("to").to::<Vector3>();
             let size = (to - from).abs();
             if size != Vector3::ZERO {
-                self.box_edges(from.min(to), size, ink);
+                self.box_edges(from.coord_min(to), size, ink);
             }
         }
         if self.all && door != Vector3::ZERO {

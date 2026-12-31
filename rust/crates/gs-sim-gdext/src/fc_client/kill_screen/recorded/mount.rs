@@ -152,7 +152,7 @@ pub(crate) fn start(screen: &mut Script, mut camera: Gd<Camera3D>, weapon: Strin
     if hands.get("ads_rules") != screen.get("ads_rules") {
         hands.set("ads_rules", &screen.get("ads_rules"));
     }
-    detach(hands.upcast_ref());
+    detach(&hands.clone().upcast());
     camera.add_child(&hands);
     hands.set_process(false);
     #[cfg(feature = "arms")]
@@ -160,7 +160,7 @@ pub(crate) fn start(screen: &mut Script, mut camera: Gd<Camera3D>, weapon: Strin
     if let Some(fx) =
         spare(screen, "_spare_fx", "_new_fx").and_then(|fx| fx.try_cast::<Node3D>().ok())
     {
-        detach(fx.upcast_ref());
+        detach(&fx.clone().upcast());
         camera.add_child(&fx);
         screen.set("flashes", &fx.to_variant());
     }
@@ -205,7 +205,7 @@ pub(crate) fn end(screen: &mut Script) {
     screen.set("hands", &Variant::nil());
     #[cfg(feature = "arms")]
     if let Some(mut arms) = obj(screen, "arms").and_then(|arms| arms.try_cast::<Model>().ok()) {
-        detach(arms.upcast_ref());
+        detach(&arms.clone().upcast());
         arms.set_visible(false);
         crate::arms_tick::set_held(&mut arms, Variant::nil());
         super::pool::park(screen, screen.get("_arms_key").to(), arms);

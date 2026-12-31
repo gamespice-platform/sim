@@ -8,7 +8,7 @@ fn rim(p: &mut Piece, rings: &mut Piece) {
     let reach = half.x.min(half.y) - 3.;
     let line = theme(p, "text");
     let accent = theme(p, "highlight");
-    if flag(p.upcast_ref(), "rotate_map") {
+    if flag(&p.clone().upcast(), "rotate_map") {
         let mut wedge = PackedVector2Array::new();
         let mut shades = PackedColorArray::new();
         wedge.push(half);
@@ -110,7 +110,7 @@ impl GSSimFcRadarNode {
     #[func(gd_self)]
     fn _draw_rings(this: Gd<Self>) {
         let mut p = this.upcast::<Control>();
-        if let Some(mut rings) = child(p.upcast_ref(), "_rings") {
+        if let Some(mut rings) = child(&p.clone().upcast(), "_rings") {
             rim(&mut p, &mut rings);
         }
     }

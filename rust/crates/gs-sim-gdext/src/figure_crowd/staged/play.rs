@@ -360,7 +360,7 @@ pub(super) fn walk(
                     let path = NodePath::from(path.as_str());
                     Link {
                         at: rest.origin,
-                        turn: rest.basis.get_rotation_quaternion(),
+                        turn: rest.basis.get_quaternion(),
                         scale: rest.basis.get_scale(),
                         move_track: animation.find_track(&path, TrackType::POSITION_3D),
                         turn_track: animation.find_track(&path, TrackType::ROTATION_3D),

@@ -1,5 +1,6 @@
 //! The combat and spawner signals arrive in the middle of an attack. By the
 //! time the next pellet lands the dead NPC's combat indexes have gone.
+use crate::any_dict::AnySet as _;
 use super::{GSSimZzHordeTick, Obj, dict, int, npc, num, obj, zz_asks};
 use crate::{
     crowd::GSSimCrowdGrid, stock::Stock, threat::GSSimBotThreat, zz::deaths, zz_tick::GSSimZzTick,
@@ -20,7 +21,7 @@ fn attacker(game: &mut Obj, damage: &Obj) -> StringName {
     if !GAME.extends(game) || GAME.own(game) != 0 {
         return game.call("key_for_entity", vslice![id]).to();
     }
-    zz_asks::player_for_entity(game, id).map_or_else(StringName::new, |p| p.get("player_id").to())
+    zz_asks::player_for_entity(game, id).map_or_else(StringName::default, |p| p.get("player_id").to())
 }
 
 fn member(horde: &Obj, id: i64) -> Option<Obj> {

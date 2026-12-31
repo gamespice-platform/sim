@@ -28,8 +28,12 @@ pub(super) fn alpha(mut value: Color, a: f32) -> Color {
 }
 
 pub(crate) fn theme(piece: &Piece, key: &str) -> Color {
-    if piece.has_theme_color(key, THEME) {
-        return piece.get_theme_color(key, THEME);
+    if piece.has_theme_color_ex(key)
+        .theme_type(THEME)
+        .done() {
+        return piece.get_theme_color_ex(key)
+        .theme_type(THEME)
+        .done();
     }
     match key {
         "plate" => Color::from_rgba(0.025, 0.03, 0.05, 0.74),
@@ -75,8 +79,12 @@ pub(crate) fn themed(piece: &Piece, field: &str, key: &str) -> Color {
 }
 
 pub(super) fn constant(piece: &Piece, key: &str, default: i32) -> i32 {
-    if piece.has_theme_constant(key, THEME) {
-        piece.get_theme_constant(key, THEME)
+    if piece.has_theme_constant_ex(key)
+        .theme_type(THEME)
+        .done() {
+        piece.get_theme_constant_ex(key)
+        .theme_type(THEME)
+        .done()
     } else {
         default
     }
@@ -93,7 +101,7 @@ pub(super) fn font(piece: &Piece, italic: bool) -> Option<Gd<Font>> {
         if piece.is_inside_tree() {
             piece
                 .clone()
-                .set("_theme_font_known", &varray![found].to_variant());
+                .set("_theme_font_known", &varray![&found.to_variant()].to_variant());
         }
         found
     } else {

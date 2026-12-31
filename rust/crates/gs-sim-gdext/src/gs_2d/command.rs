@@ -1,4 +1,5 @@
 //! GS2DCommand's held buttons, edge transitions, pointer bounds and intent copies.
+use godot::builtin::math::ApproxEq;
 use godot::classes::RefCounted;
 use godot::prelude::*;
 type Obj = Gd<Object>;
@@ -109,7 +110,7 @@ impl GSSim2DCommand {
                 command
                     .get(key)
                     .to::<Vector2>()
-                    .is_equal_approx(other.get(key).to::<Vector2>())
+                    .approx_eq(&other.get(key).to::<Vector2>())
             })
             && (reach == other_reach || (reach - other_reach).abs() < 1e-5 * reach.abs().max(1.))
     }

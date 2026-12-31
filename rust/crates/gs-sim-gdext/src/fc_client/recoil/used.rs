@@ -392,7 +392,7 @@ impl Sky {
     }
 
     fn filter(&mut self, rows: AnyArray) -> AnyArray {
-        let mut kept = AnyArray::new();
+        let mut kept = crate::any_dict::no_array();
         for row in rows.iter_shared() {
             let mark = crate::any_dict::element(&row);
             let sky = ["entry", "exit", "point"]

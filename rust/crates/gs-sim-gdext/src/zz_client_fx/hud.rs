@@ -355,7 +355,7 @@ fn effects(hud: &mut Obj, me: &Obj, root: &Obj) {
         let Ok(mut item) = node.try_cast::<CanvasItem>() else {
             continue;
         };
-        if scope.as_ref() == Some(item.upcast_ref::<Object>()) {
+        if scope.as_ref() == Some(&item.clone().upcast::<Object>()) {
             continue;
         }
         if item.get_visibility_layer() != layer {

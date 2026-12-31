@@ -105,7 +105,7 @@ pub(super) fn attach(
     view: &Gd<Script>,
     name: &GString,
 ) {
-    let scale = num(owner.upcast_ref(), "_scale").max(0.01) as f32;
+    let scale = num(&owner.clone().upcast(), "_scale").max(0.01) as f32;
     let at = |bone: &str, item: Gd<Node3D>, offset: Vector3| {
         hang(skeleton, scale, bone, item, offset, Vector3::ZERO)
     };

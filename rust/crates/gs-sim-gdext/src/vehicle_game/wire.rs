@@ -53,7 +53,7 @@ fn watch_stock(mut side: Obj) {
         .as_ref()
         .and_then(|vehicles| object(vehicles, "pads"))
         .filter(|_| flag(&game, "vehicles_on"));
-    let map = object(&game, "map").map_or_else(StringName::new, |map| {
+    let map = object(&game, "map").map_or_else(StringName::default, |map| {
         map.get("id").try_to().unwrap_or_default()
     });
     let on = pads.is_some();

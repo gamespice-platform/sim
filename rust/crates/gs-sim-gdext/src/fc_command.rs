@@ -2,6 +2,7 @@
 //! sanitised here for each one a peer sends, so no command costs a script call. A class that overrides `_write` or
 //! `_sanitise` keeps its own.
 
+use godot::builtin::math::ApproxEq;
 use godot::global::wrapf;
 use godot::prelude::*;
 
@@ -179,7 +180,7 @@ fn same_command(left: &Obj, right: &Obj, field: &str) -> bool {
         first
             .get(field)
             .to::<Vector2>()
-            .is_equal_approx(second.get(field).to::<Vector2>())
+            .approx_eq(&second.get(field).to::<Vector2>())
     };
     let same_number = |field: &str| close(first.get(field).to(), second.get(field).to());
     if field == "command" {
@@ -198,7 +199,7 @@ pub(crate) fn equal(a: &Obj, b: &Obj) -> bool {
         return exact
             && a.get("move")
                 .to::<Vector2>()
-                .is_equal_approx(b.get("move").to::<Vector2>());
+                .approx_eq(&b.get("move").to::<Vector2>());
     }
     if HUNGRY.extends(a) {
         return HUNGRY.extends(b) && same_command(a, b, "command");

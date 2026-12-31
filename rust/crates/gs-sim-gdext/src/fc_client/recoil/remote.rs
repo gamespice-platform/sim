@@ -186,7 +186,7 @@ fn warm(player: &mut Gd<Node>, shot: &Obj) {
         }
         return;
     }
-    if obj(player.upcast_ref(), "manager")
+    if obj(&player.clone().upcast(), "manager")
         .and_then(|manager| obj(&manager, "sink"))
         .is_none()
     {

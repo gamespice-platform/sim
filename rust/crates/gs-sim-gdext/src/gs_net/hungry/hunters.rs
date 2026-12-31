@@ -171,7 +171,7 @@ pub(super) fn index(owner: &Obj, kind: &GString) -> i64 {
 pub(super) fn name(owner: &Obj, index: i64) -> StringName {
     let ids = owner.get("_wire_ids").to::<PackedStringArray>();
     ids.get(index as usize)
-        .map_or_else(StringName::new, |name| StringName::from(&name))
+        .map_or_else(StringName::default, |name| StringName::from(&name))
 }
 #[godot_api]
 impl GSSimHungryHunters {

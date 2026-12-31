@@ -106,7 +106,7 @@ pub(super) fn make(client: &mut Obj, shared: bool) {
     };
     rig.set_name("ViewArms");
     rig.set("hide_until_fitted", &true.to_variant());
-    tune(rig.upcast_mut::<Object>(), shared);
+    tune(&mut rig.clone().upcast(), shared);
     client.set("view_arms", &rig.to_variant());
     pivot.add_child(&rig);
     let colour = if !GAME.extends(&game) || GAME.own(&game) != 0 {

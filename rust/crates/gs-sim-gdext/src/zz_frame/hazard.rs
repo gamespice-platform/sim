@@ -1,4 +1,5 @@
 //! Hazard floor visuals, remote and local, including the lifetime of their lights and sounds.
+use crate::any_dict::AnySet as _;
 use super::{GSSimZzFrame, Obj, flight, floor, obj};
 use crate::{
     gs_fx::{self, body, desk::GSSimFxDesk},

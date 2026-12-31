@@ -1,5 +1,6 @@
 //! A delivery's payment and the physical changes when a truck is placed
 //! back at a checkpoint. The physics server sees the new transform now.
+use crate::any_dict::AnyPush as _;
 use super::game::{dict, int};
 use super::tick::GSSimDeliveryTick;
 use crate::game_frame::{float, num, obj};
@@ -197,14 +198,14 @@ pub(super) fn exceptions(game: &mut Obj) {
                 for two in second.iter().flatten() {
                     if collide {
                         one.clone()
-                            .remove_collision_exception_with(two.upcast_ref::<Node>());
+                            .remove_collision_exception_with(two);
                         two.clone()
-                            .remove_collision_exception_with(one.upcast_ref::<Node>());
+                            .remove_collision_exception_with(one);
                     } else {
                         one.clone()
-                            .add_collision_exception_with(two.upcast_ref::<Node>());
+                            .add_collision_exception_with(two);
                         two.clone()
-                            .add_collision_exception_with(one.upcast_ref::<Node>());
+                            .add_collision_exception_with(one);
                     }
                 }
             }

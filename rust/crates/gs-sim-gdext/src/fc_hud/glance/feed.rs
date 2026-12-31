@@ -48,7 +48,7 @@ fn halo(p: &mut Piece, style: &Obj, id: &StringName, at: Vector2, fade: f32) {
     }
 }
 fn paint(p: &mut Piece) -> Rect2 {
-    let style = obj(p.upcast_ref(), "_native_icons").and_then(|class| obj(&class, "shared"));
+    let style = obj(&p.clone().upcast(), "_native_icons").and_then(|class| obj(&class, "shared"));
     if let Some(style) = style.as_ref() {
         let filter = if style.get("style").stringify() == "silhouette" {
             TextureFilter::PARENT_NODE
@@ -60,8 +60,8 @@ fn paint(p: &mut Piece) -> Rect2 {
         }
     }
     let mut area = Rect2::default();
-    let life = num(p.upcast_ref(), "lifetime_sec");
-    let left = flag(p.upcast_ref(), "align_left");
+    let life = num(&p.clone().upcast(), "lifetime_sec");
+    let left = flag(&p.clone().upcast(), "align_left");
     for (idx, row) in p
         .get("entries")
         .to::<Array<VarDictionary>>()

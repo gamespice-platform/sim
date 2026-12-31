@@ -106,8 +106,8 @@ fn legacy(audio: &mut Obj, kind: &StringName, key: &StringName) -> StringName {
         "die" => StringName::from("zombie_die"),
         "voice" => constant(audio, "SPECIAL_VOICES")
             .and_then(|v| crate::any_dict::element(&v).get(kind))
-            .map_or_else(StringName::new, |v| v.to()),
-        _ => StringName::new(),
+            .map_or_else(StringName::default, |v| v.to()),
+        _ => StringName::default(),
     }
 }
 
@@ -121,7 +121,7 @@ fn cue(audio: &mut Obj, kind: &StringName, key: &StringName) -> StringName {
         .to::<VarDictionary>()
         .get(kind)
         .and_then(|v| crate::any_dict::element(&v).get(&GString::from(key)))
-        .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
+        .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
     if !current.is_empty()
         && let Some(mut catalogue) =
             obj(audio, "manager").and_then(|manager| obj(&manager, "catalogue"))

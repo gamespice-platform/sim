@@ -126,7 +126,7 @@ fn choose(lobby: &mut Obj, exclude: &StringName) -> StringName {
             best = Some((rank, id));
         }
     }
-    best.map_or_else(StringName::new, |(_, id)| id)
+    best.map_or_else(StringName::default, |(_, id)| id)
 }
 pub(super) fn elect(lobby: &mut Obj, exclude: &StringName) -> StringName {
     if LOBBY.own(lobby) & 32 != 0 {
@@ -138,7 +138,7 @@ pub(super) fn elect(lobby: &mut Obj, exclude: &StringName) -> StringName {
 fn apply(lobby: &mut Obj, gone: &StringName) -> StringName {
     let previous = lobby.get("host_id").to::<StringName>();
     remove(lobby, gone);
-    let next = elect(lobby, &StringName::new());
+    let next = elect(lobby, &StringName::default());
     lobby.set("host_id", &next.to_variant());
     if next != previous {
         lobby.emit_signal("host_changed", vslice![previous, next]);
@@ -200,7 +200,7 @@ impl GSSimP2PLobby {
     #[func(gd_self)]
     fn elect_host(
         this: Gd<Self>,
-        #[opt(default=StringName::new())] exclude: StringName,
+        #[opt(default=StringName::default())] exclude: StringName,
     ) -> StringName {
         choose(&mut this.upcast(), &exclude)
     }

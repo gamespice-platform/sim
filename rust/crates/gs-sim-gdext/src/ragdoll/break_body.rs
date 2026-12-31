@@ -336,7 +336,7 @@ fn add(made: &mut Body, source: &Mesh, centre: Vector3, along: Vector3, rng: &mu
     let bounds = resource.get_aabb();
     let mut shape = CollisionShape3D::new_alloc();
     let mut box_ = BoxShape3D::new_gd();
-    box_.set_size((bounds.size * scale).abs().max(Vector3::ONE * 0.05));
+    box_.set_size((bounds.size * scale).abs().coord_max(Vector3::ONE * 0.05));
     shape.set_shape(&box_);
     shape.set_position(bounds.center() * scale);
     part.add_child(&shape);

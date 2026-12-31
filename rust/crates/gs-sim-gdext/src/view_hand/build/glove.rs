@@ -56,7 +56,7 @@ fn source() -> Option<VarArray> {
         return hit.try_to().ok();
     }
     let loaded = read();
-    cache.set(&key, &loaded.to_variant());
+    cache.set(&key, &loaded.as_ref().map_or_else(Variant::nil, |l| l.to_variant()));
     loaded
 }
 

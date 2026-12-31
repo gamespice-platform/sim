@@ -22,7 +22,7 @@ fn named(id: &StringName) -> Option<&'static str> {
 }
 
 fn text(value: Option<Variant>) -> StringName {
-    value.map_or_else(StringName::new, |v| StringName::from(&v.stringify()))
+    value.map_or_else(StringName::default, |v| StringName::from(&v.stringify()))
 }
 fn table(state: &VarDictionary, key: &str) -> VarDictionary {
     state
@@ -51,7 +51,7 @@ impl Item {
             return GString::from(name);
         }
         let label = constant(menu, "ZzWeapons")
-            .and_then(|s| crate::zz_asks::dict(s.upcast_ref(), "_by_id").get(&self.id))
+            .and_then(|s| crate::zz_asks::dict(&s.clone().upcast(), "_by_id").get(&self.id))
             .and_then(|v| v.try_to::<Obj>().ok())
             .map(|def| def.get("display_name").stringify());
         label
@@ -202,7 +202,7 @@ fn slots(menu: &Obj, look: &Obj, items: &[Item], selected: &StringName, held: &S
             .or_else(|| there.first())
             .copied();
         let mut text = title.to_string();
-        let mut id = StringName::new();
+        let mut id = StringName::default();
         if let Some(item) = item {
             id = item.id.clone();
             text = item.title(menu).to_string();
@@ -343,7 +343,7 @@ fn chosen(menu: &mut Obj, look: &Obj, items: &[Item], selected: &StringName, hel
         let avatar = menu.get("avatar_fn").to::<Callable>();
         let who = rows(&avatar.call(&[]));
         if who.len() == 3 {
-            let id = shown.map_or_else(StringName::new, |row| row.id.clone());
+            let id = shown.map_or_else(StringName::default, |row| row.id.clone());
             #[cfg(feature = "world_hold")]
             super::super::show(
                 &mut preview,
@@ -426,7 +426,7 @@ fn chosen(menu: &mut Obj, look: &Obj, items: &[Item], selected: &StringName, hel
         let mut line = HFlowContainer::new_alloc();
         mounts.add_child(&line);
         let current = text(fitted.get(&mount));
-        for id in std::iter::once(StringName::new())
+        for id in std::iter::once(StringName::default())
             .chain(ids.iter().map(|v| StringName::from(&v.stringify())))
         {
             let att = attachments.get(&id).and_then(|v| v.try_to::<Obj>().ok());
@@ -489,7 +489,7 @@ pub(super) fn rebuild(menu: &mut Obj, state: &VarDictionary) {
             items
                 .iter()
                 .find(|row| row.count > 0)
-                .map_or_else(StringName::new, |row| row.id.clone())
+                .map_or_else(StringName::default, |row| row.id.clone())
         };
         menu.set("_selected", &selected.to_variant());
     }
@@ -542,6 +542,6 @@ impl GSSimZzInventoryPreviewNode {
     }
     #[func]
     fn pack_drag(menu: Obj, mut target: Gd<Control>) {
-        actions::drag(&menu, &mut target, &StringName::new(), "pack");
+        actions::drag(&menu, &mut target, &StringName::default(), "pack");
     }
 }

@@ -80,9 +80,9 @@ pub(in crate::zz) fn pinned(s: &Special) -> StringName {
             .unwrap_or_default();
     }
     let Some((game, owner)) = source(s) else {
-        return StringName::new();
+        return StringName::default();
     };
-    obj(&game, "pins").map_or_else(StringName::new, |mut pins| {
+    obj(&game, "pins").map_or_else(StringName::default, |mut pins| {
         zz_pins::victim_of(&mut pins, owner)
     })
 }
@@ -181,8 +181,8 @@ pub(in crate::zz) fn eaten(s: &Special, victim: &StringName) {
         let by = if GAME.own(&game) & 16 != 0 {
             game.call("key_for_entity", vslice![owner]).to()
         } else {
-            crate::zz_asks::player_for_entity(&game, owner)
-                .map_or_else(StringName::new, |p| p.get("player_id").to())
+            crate::zz_asks::player_for_entity(&mut game, owner)
+                .map_or_else(StringName::default, |p| p.get("player_id").to())
         };
         crate::zz::life::die(&mut game, &mut p, by, StringName::from("eaten"), None);
         return;

@@ -70,7 +70,7 @@ pub(crate) fn ready(view: &mut Obj, victim: &mut Obj) {
 
 fn hide(view: &Obj, body: &Body, only: Option<&Array<Gd<Mesh>>>) {
     let mut hidden = view.get("_hidden").to::<VarDictionary>();
-    for mut mesh in meshes(body.upcast_ref()) {
+    for mut mesh in meshes(&body.clone().upcast()) {
         if hidden.contains_key(&mesh)
             || !mesh.is_visible()
             || only.is_some_and(|list| mesh.get_mesh().is_none_or(|m| !list.contains(&m)))
@@ -180,7 +180,7 @@ pub(crate) fn start(
             hide(view, body, Some(&crest));
         }
     }
-    view.set("_bodies", &varray![broke, rag].to_variant());
+    view.set("_bodies", &varray![&broke.to_variant(), &rag.to_variant()].to_variant());
     view.set("_anchor", &anchor.to_variant());
     view.set("_bone", &bone.to_variant());
     view.set("_offset", &(at.affine_inverse() * eye).to_variant());

@@ -59,7 +59,7 @@ pub(super) fn drop(
     tween
         .parallel()
         .tween_property(&mag, "rotation", &turn.to_variant(), time);
-    effects::expire(mag.upcast_ref(), if local { 1.2 } else { 8. });
+    effects::expire(&mag.clone().upcast(), if local { 1.2 } else { 8. });
     Some(mag.upcast())
 }
 
@@ -79,7 +79,7 @@ pub(super) fn insert(
     mag.set_position(well + Vector3::DOWN * rise as f32);
     let mut tween = mag.create_tween();
     tween.tween_property(&mag, "position", &well.to_variant(), 0.3);
-    effects::expire(mag.upcast_ref(), 0.3);
+    effects::expire(&mag.clone().upcast(), 0.3);
     Some(mag.upcast())
 }
 

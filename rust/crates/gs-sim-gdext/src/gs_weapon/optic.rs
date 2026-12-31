@@ -360,9 +360,9 @@ fn toned(mat: &Mat) -> Option<Mat> {
         return Some(hit);
     }
     let mut copy = mat.duplicate()?.try_cast::<StandardMaterial3D>().ok()?;
-    let kind = finish::kind(copy.upcast_ref(), false);
+    let kind = finish::kind(&copy.clone().upcast(), false);
     let kept = if matches!(kind, "" | "mapped") {
-        let kept = (0.325 / paint(copy.upcast_ref()).max(0.001)).clamp(0.5, 1.0);
+        let kept = (0.325 / paint(&copy.clone().upcast()).max(0.001)).clamp(0.5, 1.0);
         copy.set_meta("kept", &kept.to_variant());
         if copy.get("metallic_texture").is_nil() {
             for (key, value) in [
@@ -444,7 +444,6 @@ pub(super) fn decorate(part: &Model, row: &VarDictionary) {
     light(part);
     let glass = part
         .find_child_ex("*_glass")
-        .type_("MeshInstance3D")
         .owned(false)
         .done()
         .and_then(|node| node.try_cast::<MeshInstance3D>().ok());

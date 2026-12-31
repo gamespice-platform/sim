@@ -234,7 +234,7 @@ impl GSSimShotFrame {
         let key = (id.clone(), kind == "spawn");
         let known = this.bind().reported.classes.get(&key).cloned();
         known.unwrap_or_else(|| {
-            let class = crate::gs_weapon::aw_sound::class(&sound, id, kind);
+            let class = crate::gs_weapon::aw_sound::class(&sound.clone().cast(), id, kind);
             this.bind_mut().reported.classes.insert(key, class.clone());
             class
         })
@@ -347,11 +347,11 @@ impl GSSimShotFrame {
 
     /// `AwWeaponSound.stream_for`: the gun's own recording, else its class's.
     fn single(this: &mut Gd<Self>, id: &StringName, class: &StringName) -> Option<Gd<AudioStream>> {
-        let mut sound = Self::script(this, SOUND)?;
+        let sound = Self::script(this, SOUND)?;
         if let Some(own) = read_dict(&sound, &"_overrides".into()).get(id) {
             return stream(&own);
         }
-        crate::gs_weapon::sounds::stream(&mut sound, class)
+        crate::gs_weapon::sounds::stream(&mut sound.cast(), class)
     }
 
     fn sound_of_use(
@@ -502,7 +502,7 @@ impl GSSimShotFrame {
         if kept.is_some() {
             return kept;
         }
-        let node = crate::gs_weapon::aw_effects::smoke(fx.upcast_ref())?;
+        let node = crate::gs_weapon::aw_effects::smoke(&fx.clone().upcast())?;
         if node.get_parent().map(|p| p.instance_id()) != Some(fx.instance_id()) {
             let id = node.instance_id();
             this.bind_mut().reported.smoke.insert(view, id);

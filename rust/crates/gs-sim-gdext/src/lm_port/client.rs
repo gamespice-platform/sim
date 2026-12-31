@@ -185,7 +185,7 @@ fn seen(host: &Obj, player: &Obj) -> Option<View> {
         .and_then(|world| world.get_direct_space_state());
     Some(View {
         level: Some(player.get("level").to()),
-        who: i64::from(GString::from(&host.get("local_key").stringify()).hash_u32()),
+        who: i64::from(host.get("local_key").stringify().hash_u32()),
         meter: num(player, "meter"),
         eye,
         feet: player

@@ -1,6 +1,7 @@
 //! The Rocketjump warhead's blast on its own shooter: the self-damage of its own and the throw. The launch's maths is
 //! arena-weapons' (`port_arena_weapons/rocket_jump.rs`).
 
+use godot::builtin::math::ApproxEq;
 use godot::prelude::*;
 
 use super::{as_object, float, int, object, vec3, who};
@@ -78,7 +79,7 @@ pub(super) fn throw(
         move_dir: move_direction(&controller, &state),
     };
     let after = launched(def, rules, &body, at)?;
-    if after.is_equal_approx(velocity) {
+    if after.approx_eq(&velocity) {
         return Some(false);
     }
     let push = after - velocity;

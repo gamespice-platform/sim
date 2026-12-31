@@ -150,7 +150,7 @@ pub(super) fn apply(horde: &mut Obj, npc: &Obj, act: VarArray) {
     else {
         return;
     };
-    if flag(body.upcast_ref(), "at_prop") {
+    if flag(&body.clone().upcast(), "at_prop") {
         forget(horde, npc);
         return;
     }
@@ -198,7 +198,7 @@ pub(super) fn apply(horde: &mut Obj, npc: &Obj, act: VarArray) {
             }
         }
         _ => {
-            let mut at = ground::point(horde, 14., 45., false, &StringName::new());
+            let mut at = ground::point(horde, 14., 45., false, &StringName::default());
             if at == Vector3::INF {
                 at = ground::origin(horde);
             }
@@ -211,7 +211,7 @@ pub(super) fn apply(horde: &mut Obj, npc: &Obj, act: VarArray) {
             let yaw = f64::from(rng.randf_range(0., 360.));
             if HORDE.own(horde) & 16 != 0 {
                 horde.call("warp", vslice![*npc, at, yaw]);
-            } else if !flag(body.upcast_ref(), "anchored") {
+            } else if !flag(&body.clone().upcast(), "anchored") {
                 volume_contacts::warp_npc(npc, body.upcast(), at, yaw);
             }
             force(npc, &target, false);

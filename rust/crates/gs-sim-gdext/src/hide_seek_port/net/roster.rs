@@ -402,7 +402,7 @@ impl GSSimHsBridge {
         roster::toys(&this.upcast()).len() as i64
     }
     #[func(gd_self)]
-    fn ask_taunt(this: Gd<Self>, #[opt(default=StringName::new())] taunt_id: StringName) {
+    fn ask_taunt(this: Gd<Self>, #[opt(default=StringName::default())] taunt_id: StringName) {
         let mut w = Writer::new();
         write_text(&mut w, &taunt_id.to_string(), 64);
         ask(&this.upcast(), 3, &PackedByteArray::from(w.bytes));

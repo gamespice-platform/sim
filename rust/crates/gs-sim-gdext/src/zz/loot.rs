@@ -1,5 +1,6 @@
 //! Floor loot and the random draws a kill makes. Draws use each layer's own
 //! generator, including the common chance draw before a special overrides it.
+use crate::any_dict::AnySet as _;
 use crate::zz_tick::GSSimZzTick;
 use crate::{
     game_frame::{float, num, obj},
@@ -171,7 +172,7 @@ pub(crate) fn add(
     };
     dict(loot, "entries").set(
         id,
-        vdict! {"kind"=>&kind,"item"=>&item,"at"=>at,"until"=>until,"price"=>price},
+        &vdict! {"kind"=>&kind,"item"=>&item,"at"=>at,"until"=>until,"price"=>price},
     );
     loot.emit_signal("added", vslice![id, kind, item, at]);
     id
@@ -386,7 +387,7 @@ fn random_type(boxes: &mut Obj, source: &StringName, rng: &mut Rng) -> StringNam
             return id;
         }
     }
-    StringName::new()
+    StringName::default()
 }
 
 pub(crate) fn limit_boxes(loot: &mut Obj, config: &Obj) {
@@ -414,7 +415,7 @@ pub(crate) fn limit_boxes(loot: &mut Obj, config: &Obj) {
             if count < cap || oldest < 0 || oldest == i64::MAX {
                 break;
             }
-            remove(loot, oldest, StringName::new());
+            remove(loot, oldest, StringName::default());
         }
     }
 }
@@ -673,8 +674,8 @@ fn lay(
     let Some(mut chosen) = rates.draw(rng) else {
         return -1;
     };
-    let mut item = StringName::new();
-    let mut box_id = StringName::new();
+    let mut item = StringName::default();
+    let mut box_id = StringName::default();
     let mut boxes = obj(game, "boxes");
     match chosen {
         "weapon" => {
@@ -718,7 +719,7 @@ fn lay(
     }
     while cap > 0 && lying.len() >= cap as usize {
         if let Some(id) = lying.pop_front() {
-            remove(loot, id, StringName::new());
+            remove(loot, id, StringName::default());
         }
     }
     let angle = index as f64 * 2.4 + f64::from(rng.randf()) * 0.6;

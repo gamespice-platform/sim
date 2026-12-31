@@ -238,7 +238,7 @@ pub(super) fn rescale(horde: &mut Obj, npc: &Obj, scale: f64) {
     if HORDE.own(horde) & 1024 != 0 {
         horde.call("_rescale_health", vslice![*npc, scale]);
     } else if let Some(health) = health(npc) {
-        set_health(horde, npc, num(health.upcast_ref(), "max_health") * scale);
+        set_health(horde, npc, num(&health.clone().upcast(), "max_health") * scale);
     }
 }
 
@@ -310,7 +310,7 @@ fn spawn(
         } else {
             (20., 45.)
         };
-        at = ground::point(horde, near, far, true, &StringName::new());
+        at = ground::point(horde, near, far, true, &StringName::default());
         if at == Vector3::INF && role == Kind::Brute && owner.to_string() == "wave" {
             at = ground::origin(horde);
         }

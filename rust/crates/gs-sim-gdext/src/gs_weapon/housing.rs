@@ -1,4 +1,5 @@
 //! Optical glass, housing and mount geometry.
+use godot::builtin::math::ApproxEq;
 use super::{hand_model, rig_hooks::GSSimRigHooks, zee};
 use godot::classes::{
     ArrayMesh, BoxMesh, Camera3D, CylinderMesh, DisplayServer, Image, ImageTexture, Mesh,
@@ -114,7 +115,7 @@ impl Surface {
         mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &arrays);
     }
     fn band(&mut self, a: Vector2, b: Vector2, start: f32, end: f32, sides: i32) {
-        if a.is_equal_approx(b) {
+        if a.approx_eq(&b) {
             return;
         }
         let d = (b - a).normalized();

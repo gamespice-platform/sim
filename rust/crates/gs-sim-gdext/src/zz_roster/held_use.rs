@@ -1,5 +1,6 @@
 //! What a survivor holds a key for: whether it may go on, how far it is, and its end.
 
+use crate::any_dict::AnySet as _;
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
@@ -192,7 +193,7 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, held: i64, fire_no
             if crate::zz_own::says_again(&consumables, &["lock"]) {
                 consumables.call("lock", &[player.to_variant()]);
             } else {
-                crate::zz_asks::dict(&consumables, "_locked").set(player.get("player_id"), true);
+                crate::zz_asks::dict(&consumables, "_locked").set(&player.get("player_id"), true);
             }
         }
         scene.cancel(&player);

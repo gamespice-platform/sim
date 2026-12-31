@@ -388,7 +388,7 @@ fn walk_bots(
         };
         let at = vec3(&bot.get("position"));
         let mut choose = |person: Variant| {
-            !fleet::is_bot(owner, game, person.stringify().parse().unwrap_or_default())
+            !fleet::is_bot(owner, game, person.stringify().to_string().parse().unwrap_or_default())
         };
         if let Ok(vehicles) = vehicles.try_to::<AnyArray>()
             && let Some((vehicle, seat)) =

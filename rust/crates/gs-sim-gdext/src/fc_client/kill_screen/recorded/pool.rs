@@ -95,14 +95,14 @@ fn decorate(screen: &Script, rig: &mut Rig, key: &GString, look: &Script) {
     };
     rig.set("hide_vertex_fn", &hide.to_variant());
     if let Some(script) = obj(screen, "_replay_arms") {
-        dress::dress(&script, rig.upcast_mut(), &look.get("body").to());
+        dress::dress(&script, &mut rig.clone().upcast(), &look.get("body").to());
     }
 }
 pub(super) fn new(screen: &Script, key: &GString, look: &Script) -> Option<Rig> {
     let mut cls = try_load::<godot::classes::Script>(ARMS).ok()?;
     let mut rig = cls.call("new", &[]).try_to::<Rig>().ok()?;
     if let Some(tuning) = obj(screen, "_replay_arms") {
-        crate::fc_client::arms::tune::tune(&tuning, rig.upcast_mut());
+        crate::fc_client::arms::tune::tune(&tuning, &mut rig.clone().upcast());
     }
     rig.set("hide_until_fitted", &true.to_variant());
     decorate(screen, &mut rig, key, look);
@@ -220,7 +220,7 @@ pub(super) fn mount(screen: &mut Script, mut cam: Gd<Camera3D>) {
     {
         follow
             .bind()
-            .size_hands(rig.upcast_ref(), hands.clone(), 0., &StringName::default());
+            .size_hands(&rig.clone().upcast(), hands.clone(), 0., &StringName::default());
     }
     let callback = screen.get("_replay_hands").to::<Callable>();
     if callback.is_valid() && !hands.is_connected("hands_reached", &callback) {

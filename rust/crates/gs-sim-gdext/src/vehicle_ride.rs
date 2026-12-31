@@ -63,7 +63,7 @@ pub(crate) fn driver(vehicle: &Obj) -> StringName {
 /// Who is in the first driving seat anybody is in, or empty.
 pub(crate) fn at_the_wheel(vehicle: &Obj) -> StringName {
     let Some(mut def) = obj(vehicle, "def") else {
-        return StringName::new();
+        return StringName::default();
     };
     let occupants = vehicle.get("occupants").to::<VarDictionary>();
     let custom = DEF.own(&def) & 1 != 0;
@@ -116,7 +116,7 @@ fn turn_away(ride: &mut Obj, rider: &StringName, vehicle: &Variant, reason: &GSt
 fn refusal(ride: &mut Obj, rider: &StringName, vehicle: Option<&Obj>, reason: &GString) -> Refused {
     let id = vehicle
         .and_then(|v| obj(v, "def"))
-        .map_or_else(|| StringName::new().to_variant(), |def| def.get("id"));
+        .map_or_else(|| StringName::default().to_variant(), |def| def.get("id"));
     if RIDE.own(ride) & 4 != 0 {
         let told = ride.call("_refuse", vslice![*rider, id, *reason]);
         let mut why = Refused::told(told.try_to::<Obj>().ok());

@@ -197,7 +197,7 @@ fn game_crosshair(layer: &mut Obj) -> i64 {
 }
 
 fn frame(controls: &mut Gd<Control>, delta: f64) {
-    let node = controls.upcast_mut::<Object>();
+    let node = &mut controls.clone().upcast::<Object>();
     let (Some(mut sampler), Some(prefs), Some(rules)) = (
         obj(node, "sampler"),
         obj(node, "effective"),

@@ -62,10 +62,10 @@ fn health(frame: &Frame) {
         ("max_armour", full.max(0.001)),
         ("bonus", 0.),
     ];
-    let primed = flag(vitals.upcast_ref(), "_primed");
+    let primed = flag(&vitals.clone().upcast(), "_primed");
     if primed
         && values.iter().all(|(key, value)| {
-            godot::global::is_equal_approx(num(vitals.upcast_ref(), key), *value)
+            godot::global::is_equal_approx(num(&vitals.clone().upcast(), key), *value)
         })
     {
         return;
@@ -151,10 +151,10 @@ fn ammo(frame: &mut Frame) {
         return;
     }
     if display.get("weapon_name").stringify() == name
-        && whole(display.upcast_ref(), "magazine") == mag
-        && whole(display.upcast_ref(), "reserve") == reserve
-        && flag(display.upcast_ref(), "low") == low
-        && !flag(display.upcast_ref(), "infinite")
+        && whole(&display.clone().upcast(), "magazine") == mag
+        && whole(&display.clone().upcast(), "reserve") == reserve
+        && flag(&display.clone().upcast(), "low") == low
+        && !flag(&display.clone().upcast(), "infinite")
     {
         return;
     }

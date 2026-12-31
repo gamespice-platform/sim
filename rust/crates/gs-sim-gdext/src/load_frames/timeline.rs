@@ -164,7 +164,7 @@ impl GSSimFcTimelineNode {
         let ticks = whole(&owner, "_ticks");
         let ms = whole(&owner, "_tick_usec") / 1000;
         mark(
-            script.upcast_ref(),
+            &script.clone().upcast(),
             &format!("frame: {ticks} ticks, nodes {ms} ms"),
             Variant::nil(),
         );
@@ -204,7 +204,7 @@ impl INode for GSSimFcTimelinePassNode {
             } else {
                 "process end"
             };
-            mark(script.upcast_ref(), label, Variant::nil());
+            mark(&script.clone().upcast(), label, Variant::nil());
         }
     }
 }

@@ -1,6 +1,7 @@
 //! gs-loadout's `GSPickupField` each tick: the pickups that come back, who stands in reach of one, and what a taker gets.
 //! The field keeps its list, its switches and its Callables; the script is called for a pickup taken or put back.
 
+use crate::any_dict::AnyPush as _;
 use godot::builtin::AnyArray;
 use godot::classes::{Node, Node3D};
 use godot::prelude::*;

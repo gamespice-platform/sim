@@ -43,7 +43,7 @@ impl INode for GSSimTmcGameCover {
                 rows.remove(&id);
                 if rows.is_empty()
                     && host.get("_gates").to::<VarDictionary>().is_empty()
-                    && let Some(mut loading) = obj(host.upcast_ref(), "loading")
+                    && let Some(mut loading) = obj(&host.clone().upcast(), "loading")
                 {
                     loading.call("end", vslice![StringName::from("warm")]);
                 }

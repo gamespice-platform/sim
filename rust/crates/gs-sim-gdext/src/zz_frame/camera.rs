@@ -37,7 +37,7 @@ fn place_camera(client: &mut Obj) {
     else {
         return;
     };
-    let Some(state) = obj(player.upcast_ref(), "controller").and_then(|c| obj(&c, "state")) else {
+    let Some(state) = obj(&player.clone().upcast(), "controller").and_then(|c| obj(&c, "state")) else {
         return;
     };
     if let Some(mut parent) = camera.get_parent() {
@@ -47,7 +47,7 @@ fn place_camera(client: &mut Obj) {
         arm.queue_free();
         client.set("_arm", &Variant::nil());
     }
-    let eye = crate::zz_own::eye_position(player.upcast_ref(), &state)
+    let eye = crate::zz_own::eye_position(&player.clone().upcast(), &state)
         - state.get("position").to::<Vector3>();
     client.set("_rig_height", &eye.y.to_variant());
     let third = flag(client, "third_person");
@@ -62,7 +62,7 @@ fn place_camera(client: &mut Obj) {
         let mask = obj(client, "game").map_or(1, |game| crate::zz_asks::world_mask(&game));
         arm.set("collision_mask", &mask.to_variant());
         if let Ok(body) = player.try_cast::<CollisionObject3D>()
-            && let Some(probe) = obj(arm.upcast_ref(), "probe")
+            && let Some(probe) = obj(&arm.clone().upcast(), "probe")
         {
             let rid = body.get_rid();
             let mut excluded = probe.get("_excluded").to::<Array<Rid>>();

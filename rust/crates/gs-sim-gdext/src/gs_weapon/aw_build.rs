@@ -400,7 +400,7 @@ fn assign(model: &mut Model, art: Option<&Obj>) {
     {
         old.disconnect("changed", &changed);
     }
-    model.set("_art", &art.to_variant());
+    model.set("_art", &art.cloned().to_variant());
     if let Some(art) = art {
         art.clone().connect("changed", &changed);
     }
@@ -502,7 +502,7 @@ pub(crate) fn deferred(model: &mut Model) {
     }
     build_noted(model, &art);
     if fit.is_some() {
-        aw_dress::set(model.upcast_mut(), fit, true);
+        aw_dress::set(&mut model.clone().upcast(), fit, true);
     }
 }
 
@@ -520,7 +520,7 @@ pub(crate) fn late(model: &mut Model) {
         .and_then(|mut table| table.call("get_art", vslice![id]).try_to::<Obj>().ok())
         .filter(|row| row.get("model_path") != art.get("model_path"));
     if next.is_some() {
-        equip(model.upcast_mut(), next);
+        equip(&mut model.clone().upcast(), next);
     } else if model.get("_late_failed").booleanize() {
         model.set("_deferred", &true.to_variant());
     }

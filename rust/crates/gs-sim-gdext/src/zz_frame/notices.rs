@@ -126,10 +126,10 @@ fn moment(
 
 fn killer(client: &Obj, by: &StringName) -> (i64, StringName) {
     if *by == "local" {
-        return (int(client, "_watch_id"), StringName::new());
+        return (int(client, "_watch_id"), StringName::default());
     }
     if by.to_string().starts_with('u') {
-        return (pins::session(client, by), StringName::new());
+        return (pins::session(client, by), StringName::default());
     }
     (0, by.clone())
 }
@@ -161,10 +161,10 @@ impl GSSimZzFrame {
             return;
         };
         pins::unpin(&mut view, &who);
-        if let Some(figure) = obj(who.upcast_ref(), "figure")
+        if let Some(figure) = obj(&who.clone().upcast(), "figure")
             && figure.get("visible").booleanize()
         {
-            let velocity = obj(who.upcast_ref(), "controller")
+            let velocity = obj(&who.clone().upcast(), "controller")
                 .and_then(|ctrl| obj(&ctrl, "state"))
                 .map_or(Vector3::ZERO, |s| s.get("velocity").to());
             view.call("drop_survivor", vslice![figure, who.get("death"), velocity]);
@@ -174,7 +174,7 @@ impl GSSimZzFrame {
     fn notice_down(id: i64, by: i64, why: StringName, kind: StringName, client: Obj) {
         let who = pins::player(&client, id);
         if let Some(who) = &who {
-            moment(&client, who, &kind, &StringName::new(), false);
+            moment(&client, who, &kind, &StringName::default(), false);
         }
         if id == int(&client, "_watch_id") {
             play(&client, "you_are_down");
@@ -204,8 +204,8 @@ impl GSSimZzFrame {
             id,
             0,
             "was picked up",
-            &StringName::new(),
-            &StringName::new(),
+            &StringName::default(),
+            &StringName::default(),
         );
         if by != 0 {
             text.push_str(&format!(" by {}", name(&client, by)));
@@ -221,8 +221,8 @@ impl GSSimZzFrame {
                 id,
                 0,
                 "is back",
-                &StringName::new(),
-                &StringName::new(),
+                &StringName::default(),
+                &StringName::default(),
             ),
             Color::from_rgb(0.6, 0.95, 0.6),
         );
@@ -232,7 +232,7 @@ impl GSSimZzFrame {
         if let Some(body) = pins::player(&client, id)
             && let Some(mut audio) = obj(&client, "audio")
         {
-            let point = crate::zz_survivor::feet(body.upcast_ref()) + Vector3::UP * 0.3;
+            let point = crate::zz_survivor::feet(&body.clone().upcast()) + Vector3::UP * 0.3;
             crate::zz_music::defib(&mut audio, &StringName::from("defib_zap"), point);
         }
         if id == int(&client, "_watch_id") {
@@ -343,7 +343,7 @@ impl GSSimZzFrame {
         let (by, kind) = killer(&client, &by);
         let weapon = obj(&client, "game")
             .and_then(|game| crate::zz_asks::player(&game, &id.to_variant()))
-            .map_or_else(StringName::new, |p| p.get("death_weapon").to());
+            .map_or_else(StringName::default, |p| p.get("death_weapon").to());
         Self::notice_death(who, by, why, kind, weapon, client);
     }
     #[func]

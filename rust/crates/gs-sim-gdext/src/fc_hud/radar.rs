@@ -14,10 +14,10 @@ fn sync(mesh: &mut Obj, map: Option<&Obj>) -> bool {
         return mesh.call("sync", vslice![map.cloned()]).booleanize();
     }
     let root = map.and_then(|map| obj(map, "collision_root"));
-    if mesh.get("_built_map") == map.to_variant() && mesh.get("_built_root") == root.to_variant() {
+    if mesh.get("_built_map") == map.cloned().to_variant() && mesh.get("_built_root") == root.to_variant() {
         return false;
     }
-    mesh.set("_built_map", &map.to_variant());
+    mesh.set("_built_map", &map.cloned().to_variant());
     mesh.set("_built_root", &root.to_variant());
     for field in ["_fill", "_lines"] {
         if let Some(mut part) = obj(mesh, field) {
@@ -71,7 +71,7 @@ pub(super) fn present(radar: &mut Gd<Control>, frame: &Frame) {
     let Some(mut game) = frame
         .game
         .clone()
-        .filter(|game| flag(radar.upcast_ref(), "wanted") && rule(game, "radar", 1.) != 0.)
+        .filter(|game| flag(&radar.clone().upcast(), "wanted") && rule(game, "radar", 1.) != 0.)
     else {
         radar.set_visible(false);
         return;
@@ -88,10 +88,10 @@ pub(super) fn present(radar: &mut Gd<Control>, frame: &Frame) {
         return;
     };
     radar.set_visible(true);
-    let Some(mut mesh) = obj(radar.upcast_ref(), "_map") else {
+    let Some(mut mesh) = obj(&radar.clone().upcast(), "_map") else {
         return;
     };
-    let Some(mut dots) = obj(radar.upcast_ref(), "dots") else {
+    let Some(mut dots) = obj(&radar.clone().upcast(), "dots") else {
         return;
     };
     let map = obj(&game, "map");
@@ -109,7 +109,7 @@ pub(super) fn present(radar: &mut Gd<Control>, frame: &Frame) {
     }
     let forward = -camera.get_global_transform().basis.col_c();
     let facing = f64::from((-forward.x).atan2(-forward.z));
-    let up = if flag(radar.upcast_ref(), "rotate_map") {
+    let up = if flag(&radar.clone().upcast(), "rotate_map") {
         facing
     } else {
         0.
@@ -129,7 +129,7 @@ pub(super) fn present(radar: &mut Gd<Control>, frame: &Frame) {
     } else {
         reach
     };
-    let ppm = f64::from(half.x.max(half.y) - 10.) * num(radar.upcast_ref(), "zoom") / reach;
+    let ppm = f64::from(half.x.max(half.y) - 10.) * num(&radar.clone().upcast(), "zoom") / reach;
     let buildings = map.is_some() && rule(&game, "radar_buildings", 1.) != 0.;
     mesh.set("visible", &buildings.to_variant());
     if buildings {
@@ -157,8 +157,8 @@ pub(super) fn present(radar: &mut Gd<Control>, frame: &Frame) {
         return;
     };
     let now = Time::singleton().get_ticks_usec() as f64 / 1_000_000.;
-    if now < num(radar.upcast_ref(), "_dots_due") {
-        instance.set_rotation((up - num(radar.upcast_ref(), "_dots_up")) as f32);
+    if now < num(&radar.clone().upcast(), "_dots_due") {
+        instance.set_rotation((up - num(&radar.clone().upcast(), "_dots_up")) as f32);
         return;
     }
     radar.set("_dots_due", &(now + 1. / 65.).to_variant());
@@ -249,8 +249,8 @@ pub(super) fn arrange(hud: &mut Obj, radar: &mut Gd<Control>) {
     let frame = hud
         .get("size")
         .to::<Vector2>()
-        .max(Vector2::new(1280., 720.));
-    let height = num(radar.upcast_ref(), "height") as f32;
+        .coord_max(Vector2::new(1280., 720.));
+    let height = num(&radar.clone().upcast(), "height") as f32;
     let width = if radar.get("shape").stringify() == "rectangle" {
         (height * 1.5).round()
     } else {
@@ -271,8 +271,8 @@ pub(super) fn arrange(hud: &mut Obj, radar: &mut Gd<Control>) {
     let delta = radar
         .get("offset")
         .to::<Vector2>()
-        .max(Vector2::ZERO)
-        .min(room.max(Vector2::ZERO));
+        .coord_max(Vector2::ZERO)
+        .coord_min(room.coord_max(Vector2::ZERO));
     let (preset, at) = match corner.as_str() {
         "top_left" => (0, delta),
         "bottom_left" => (2, Vector2::new(delta.x, -wide.y - 122. - delta.y)),
@@ -292,7 +292,7 @@ pub(super) fn arrange(hud: &mut Obj, radar: &mut Gd<Control>) {
             Vector2::new(460., 170.),
         );
         if left {
-            below = 31. * whole(feed.upcast_ref(), "max_lines") as f32;
+            below = 31. * whole(&feed.clone().upcast(), "max_lines") as f32;
         }
         feed.queue_redraw();
     }
@@ -334,7 +334,7 @@ fn restyle(radar: &mut Gd<Control>) {
     let size = radar.get_size();
     let half = size * 0.5;
     radar.set("_dots_due", &0f64.to_variant());
-    if let Some(mut rings) = child(radar.upcast_ref(), "_rings") {
+    if let Some(mut rings) = child(&radar.clone().upcast(), "_rings") {
         rings.set("size", &size.to_variant());
         rings.queue_redraw();
     }
@@ -343,7 +343,7 @@ fn restyle(radar: &mut Gd<Control>) {
         ("_arrow", half),
         ("_north", Vector2::new(half.x, 10.)),
     ] {
-        if let Some(mut layer) = obj(radar.upcast_ref(), key) {
+        if let Some(mut layer) = obj(&radar.clone().upcast(), key) {
             layer.set("position", &at.to_variant());
             if key != "_dots" {
                 layer.call("queue_redraw", &[]);
@@ -358,7 +358,7 @@ fn restyle(radar: &mut Gd<Control>) {
             }
         }
     }
-    if let Some(mut mesh) = obj(radar.upcast_ref(), "_map") {
+    if let Some(mut mesh) = obj(&radar.clone().upcast(), "_map") {
         let rect = Rect2::new(Vector2::ZERO, size);
         let ink = crate::hud_piece::ink::theme(radar, "text");
         let mut entries = vec![

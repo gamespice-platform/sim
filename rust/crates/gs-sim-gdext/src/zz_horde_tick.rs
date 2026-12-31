@@ -121,6 +121,7 @@ pub(crate) mod watch;
     feature = "spawn"
 ))]
 pub(crate) mod waves;
+use crate::any_dict::AnySet as _;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
@@ -835,7 +836,7 @@ fn enrol(horde: &mut Obj, table: &mut Gd<crate::horde_bodies::GSSimHordeBodies>,
             !kind.is_empty() && kind != "common"
         });
         flags.push(u8::from(plain) | u8::from(special) << 1);
-        bodies.push(&body);
+        bodies.push(body.as_ref());
         let roll = obj(npc, "brain")
             .and_then(|b| b.get("runner_roll").try_to::<f64>().ok())
             .unwrap_or(f64::NAN);

@@ -278,7 +278,7 @@ impl GSSimPhGame {
     }
     #[func(gd_self)]
     fn blast_draw(this: Gd<Self>, at: Vector3, spawn: Option<Obj>) {
-        let id = spawn.map_or_else(StringName::new, |s| s.get("id").to());
+        let id = spawn.map_or_else(StringName::default, |s| s.get("id").to());
         this.upcast::<Object>()
             .emit_signal("blast_drawn", vslice![at, id]);
     }

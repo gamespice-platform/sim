@@ -20,7 +20,7 @@ fn pose(r: &mut Reader) -> Transform3D {
 fn put(w: &mut Writer, at: Transform3D) {
     let p = at.origin;
     w.write_vec3_range([p.x, p.y, p.z], -512., 512., 20);
-    let q = at.basis.get_rotation_quaternion();
+    let q = at.basis.get_quaternion();
     w.write_quaternion([q.x, q.y, q.z, q.w], 9);
 }
 fn body(

@@ -1,5 +1,6 @@
 //! A menu preview shares one MSAA viewport across a warm run. The frame after
 //! a draw reads the image before the next model goes on the stage.
+use godot::builtin::math::ApproxEq;
 use super::{GSSimRigHooks, Model, Obj, TABLE, pending, script};
 use crate::gs_weapon::model_cache;
 use godot::classes::{
@@ -73,9 +74,9 @@ fn frame(preview: &Preview, art: &Obj, model: &mut Model, camera: &mut Gd<Camera
         .get("model_forward")
         .to::<Vector3>()
         .normalized_or_zero();
-    if forward.is_equal_approx(Vector3::LEFT) {
+    if forward.approx_eq(&Vector3::LEFT) {
         model.set_basis(Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI));
-    } else if forward != Vector3::ZERO && !forward.is_equal_approx(Vector3::RIGHT) {
+    } else if forward != Vector3::ZERO && !forward.approx_eq(&Vector3::RIGHT) {
         let turn = Quaternion::from_rotation_arc(forward, Vector3::RIGHT);
         model.set_basis(Basis::from_quaternion(turn));
     }

@@ -163,7 +163,7 @@ impl GSSimVehicleSpawnerNode {
         this: Gd<Self>,
         instance_id: i64,
         amount: f64,
-        #[opt(default=StringName::new())] by: StringName,
+        #[opt(default=StringName::default())] by: StringName,
     ) -> f64 {
         damage(&mut this.upcast(), instance_id, amount, &by)
     }
@@ -171,7 +171,7 @@ impl GSSimVehicleSpawnerNode {
     fn destroy(
         this: Gd<Self>,
         instance_id: i64,
-        #[opt(default=StringName::new())] by: StringName,
+        #[opt(default=StringName::default())] by: StringName,
     ) -> bool {
         remove(&mut this.upcast(), instance_id, &by, true)
     }

@@ -293,7 +293,7 @@ impl GSSimAirdriftNet {
         session_id: i64,
         display_name: GString,
         #[opt(default=None)] avatar: Option<Obj>,
-        #[opt(default=StringName::new())] record_key: StringName,
+        #[opt(default=StringName::default())] record_key: StringName,
     ) -> Option<Obj> {
         add(
             &mut this.upcast(),

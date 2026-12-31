@@ -257,7 +257,7 @@ pub(super) fn follow(game: &Obj, items: &[Obj]) {
         return;
     };
     let mut view = root.get_node_or_null("CpView");
-    if !cp(game) || obj(root.upcast_ref(), "manager").is_none() {
+    if !cp(game) || obj(&root.clone().upcast(), "manager").is_none() {
         if let Some(mut old) = view {
             old.set_name("CpViewGone");
             old.queue_free();

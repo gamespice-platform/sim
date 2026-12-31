@@ -385,7 +385,7 @@ pub(super) fn input(mut menu: Gd<godot::classes::Control>, event: Gd<godot::clas
         } else {
             menu.emit_signal("assign_requested", vslice![selected, number]);
             menu.set("_signature", &0i64.to_variant());
-            refresh(menu.upcast_mut());
+            refresh(&mut menu.clone().upcast());
         }
     }
     if let Some(mut viewport) = menu.get_viewport() {

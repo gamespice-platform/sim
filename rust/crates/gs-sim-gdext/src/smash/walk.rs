@@ -358,7 +358,7 @@ pub(super) fn run(game: &mut Obj, delta: f64, covered: bool) {
             let shared = obj(&view, "view");
             if !VIEW.extends(&view) || VIEW.own(&view) != 0 || shared.is_none() {
                 let work =
-                    Callable::from_object_method(&player, "simulate").bind(&varray![tick, delta]);
+                    Callable::from_object_method(&player, "simulate").bind(vslice![tick, delta]);
                 view.call("around", &[id, tick.to_variant(), work.to_variant()]);
                 continue;
             }

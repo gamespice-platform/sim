@@ -94,7 +94,7 @@ fn hold(screen: &mut Script, art: Script) -> bool {
         rig
     };
     prepare(screen, &mut rig);
-    crate::gs_weapon::hand_model::equip(rig.upcast_mut(), Some(art), false);
+    crate::gs_weapon::hand_model::equip(&mut rig.clone().upcast(), Some(art), false);
     true
 }
 
@@ -115,7 +115,7 @@ fn start(screen: &mut Script, art: Script) -> bool {
     };
     prepare(screen, &mut rig);
     screen.set("_stage_art", &art.to_variant());
-    crate::gs_weapon::hand_model::warm::begin(rig.upcast_mut(), Some(art));
+    crate::gs_weapon::hand_model::warm::begin(&mut rig.clone().upcast(), Some(art));
     true
 }
 pub(super) fn killer(screen: &mut Script, rules: &mut Script, id: i64) {
@@ -139,7 +139,7 @@ pub(super) fn killer(screen: &mut Script, rules: &mut Script, id: i64) {
 
 fn step(screen: &mut Script, art: Script) {
     if let Some(mut rig) = live(screen.get("_stage_rig"))
-        && crate::gs_weapon::hand_model::warm::step(rig.upcast_mut())
+        && crate::gs_weapon::hand_model::warm::step(&mut rig.clone().upcast())
     {
         return;
     }

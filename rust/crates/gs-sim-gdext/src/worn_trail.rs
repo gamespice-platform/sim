@@ -53,7 +53,7 @@ fn units_of(k: &Keys, emitter: &Gd<Node2D>) -> f64 {
         .filter(|figure| figure.has_method(&k.trail_units));
     let units = match figure {
         Some(figure) if RIDER.extends(&figure) && RIDER.own(&figure) == 0 => {
-            Some(crate::game_frame::num(figure.upcast_ref(), "scale_radius") * 2.)
+            Some(crate::game_frame::num(&figure.clone().upcast(), "scale_radius") * 2.)
         }
         Some(mut figure) => figure.call(&k.trail_units, &[]).try_to_relaxed().ok(),
         None => emitter.get(&k.units).try_to_relaxed().ok(),

@@ -1,4 +1,5 @@
 //! Authoritative loadouts for fresh spawns, rescues and defibrillation.
+use crate::any_dict::AnySet as _;
 use super::{Obj, dict, int, obj, pickup};
 use crate::{
     stock::Stock,
@@ -48,7 +49,7 @@ fn immunity(game: &Obj, entity: i64) {
     for item in kinds.iter_shared() {
         immune_to.set(&StringName::from(&item.stringify()), true);
     }
-    rows.set(entity, immune_to);
+    rows.set(entity, &immune_to);
 }
 
 fn disarm(game: &mut Obj, player: &mut Obj) {

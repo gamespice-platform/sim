@@ -42,7 +42,7 @@ fn gear(client: &mut Obj, id: &StringName, drop: bool) {
     }
     if !drop && let Some(def) = def {
         if let Some(mut items) = obj(client, "_items") {
-            items.set("held", &StringName::new().to_variant());
+            items.set("held", &StringName::default().to_variant());
         }
         client.set("_slot", &def.get("slot"));
     }
@@ -51,7 +51,7 @@ fn gear(client: &mut Obj, id: &StringName, drop: bool) {
 fn strip(client: &mut Obj) {
     client.set("_slot", &0i64.to_variant());
     if let Some(mut items) = obj(client, "_items") {
-        items.set("held", &StringName::new().to_variant());
+        items.set("held", &StringName::default().to_variant());
     }
     let Some(mut arsenal) = obj(client, "weapons").and_then(|rig| obj(&rig, "arsenal")) else {
         return;
@@ -183,7 +183,7 @@ fn ammo(client: &mut Obj) {
         floor::sound(
             client,
             &StringName::from("ammo"),
-            &StringName::new(),
+            &StringName::default(),
             true,
             player.get_global_position(),
         );
@@ -242,7 +242,7 @@ impl GSSimZzFrame {
     #[func]
     fn local_disarmed(id: StringName, client: Obj) {
         if id == "local" {
-            Self::arm_received(int(&client, "_watch_id"), StringName::new(), client);
+            Self::arm_received(int(&client, "_watch_id"), StringName::default(), client);
         }
     }
     #[func]

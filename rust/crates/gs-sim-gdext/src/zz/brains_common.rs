@@ -431,7 +431,7 @@ fn unstick(z: &Z, toward: Vector3) {
     z.note_unstick(&format!("hop {hops}"));
     let leap =
         forward.try_normalized().unwrap_or(Vector3::ZERO) * 3.0 + Vector3::new(0.0, 7.0, 0.0);
-    launch(&mut body, leap);
+    launch(&mut body.upcast(), leap);
     z.anim(anim::LEAP);
 }
 

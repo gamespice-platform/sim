@@ -101,7 +101,7 @@ impl GSSimAwRig {
         let target = Basis::from_cols(Vector3::FORWARD, Vector3::LEFT, Vector3::DOWN);
         let turn = target * rig.hand_frame.inverse();
         let wrist = Vector3::new(radius + 0.022, 0.0, 0.012) / scale - turn * rig.palm_offset;
-        let shoulder = inv.xform(shoulder);
+        let shoulder = inv * shoulder;
         let span = wrist - shoulder;
         let distance = span.length().clamp(0.001, reach * MAX_STRETCH);
         let direction = if span.length() > 0.0001 {

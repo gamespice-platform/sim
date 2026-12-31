@@ -1,5 +1,6 @@
 //! Shared entity indexes. A close removes all three keys before it emits;
 //! the handle still has its node when listeners receive it.
+use crate::any_dict::AnySet as _;
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
 use godot::classes::Node;
@@ -68,7 +69,7 @@ fn insert(
 }
 
 pub(crate) fn open_npc(table: &mut Obj, node: &Obj, now: f64) -> Option<i64> {
-    let empty = StringName::new();
+    let empty = StringName::default();
     let handle = if !TABLE.extends(table) || TABLE.own(table) & 1 != 0 {
         let result = table
             .call("open", vslice![2i64, *node, empty, empty, now])
@@ -125,7 +126,7 @@ pub(crate) fn key_for_id(table: &mut Obj, id: i64) -> StringName {
     if !TABLE.extends(table) || TABLE.own(table) & 8 != 0 {
         return table.call("key_for_id", vslice![id]).to();
     }
-    handle(table, id).map_or_else(StringName::new, |h| h.get("key").to())
+    handle(table, id).map_or_else(StringName::default, |h| h.get("key").to())
 }
 
 #[derive(GodotClass)]
@@ -161,6 +162,6 @@ impl GSSimEntityTable {
     }
     #[func]
     fn key_for_id(table: Obj, id: i64) -> StringName {
-        handle(&table, id).map_or_else(StringName::new, |h| h.get("key").to())
+        handle(&table, id).map_or_else(StringName::default, |h| h.get("key").to())
     }
 }

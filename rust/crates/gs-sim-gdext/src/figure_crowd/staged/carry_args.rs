@@ -135,7 +135,7 @@ fn tell(
     }
     let hand = field::<i64>(carry, &"_hand_bone".into()).unwrap_or(-1) as i32;
     let hand_rest = if hand >= 0 {
-        skeleton.get_bone_rest(hand).basis.get_rotation_quaternion()
+        skeleton.get_bone_rest(hand).basis.get_quaternion()
     } else {
         Quaternion::default()
     };

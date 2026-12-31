@@ -248,7 +248,7 @@ pub(crate) fn toggle(owner: &mut Obj, player: &mut Obj) {
             unseat(owner, id, owner.get("_put_out"));
         }
     } else if let Some(mut vehicle) = nearest(owner, player) {
-        board(owner, player, &mut vehicle, &StringName::new());
+        board(owner, player, &mut vehicle, &StringName::default());
     }
 }
 pub(crate) fn action(owner: &mut Obj, player: &mut Obj, verb: i64) {

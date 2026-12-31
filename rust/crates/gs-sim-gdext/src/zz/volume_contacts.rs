@@ -119,7 +119,7 @@ fn damage(game: &mut Obj, body: &Variant, amount: f64, kind: &str, entity: i64) 
             super::life::die(
                 game,
                 &mut body,
-                StringName::new(),
+                StringName::default(),
                 StringName::from("hazard"),
                 None,
             );

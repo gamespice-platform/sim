@@ -147,7 +147,7 @@ fn rebuild(hands: &mut Gd<Node3D>, colour: Color) {
     for mut child in hands.get_children().iter_shared() {
         child.queue_free();
     }
-    let mut chest = floor::chest_model(hands.upcast_ref(), colour);
+    let mut chest = floor::chest_model(&hands.clone().upcast(), colour);
     let lid = part(&mut chest, "Lid");
     let mut glow = part(&mut chest, "Glow");
     glow.set_visible(false);

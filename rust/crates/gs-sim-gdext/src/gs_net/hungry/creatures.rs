@@ -37,7 +37,7 @@ pub(super) fn carry(monster: &Obj, item: &StringName) -> bool {
 pub(super) fn spend(monster: &Obj) -> StringName {
     let mut carried = monster.get("carried").to::<Array<StringName>>();
     let Some(item) = carried.get(0) else {
-        return StringName::new();
+        return StringName::default();
     };
     carried.remove(0);
     item

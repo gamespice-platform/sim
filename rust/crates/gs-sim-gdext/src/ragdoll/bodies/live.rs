@@ -1,4 +1,5 @@
 //! Body cap, shot impulse and the handoff to the shared ragdoll tick.
+use crate::any_dict::AnyPush as _;
 use super::GSSimRagdollBodies;
 use crate::ragdoll::{GSSimRagdollPose, crossing, drop::cap, yard::GSSimRagdollYard};
 use crate::stock::Stock;

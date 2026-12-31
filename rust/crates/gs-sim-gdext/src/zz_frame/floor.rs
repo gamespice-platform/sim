@@ -1,4 +1,5 @@
 //! Loot on the floor: add, price, move and collect on both the local and remote paths.
+use crate::any_dict::AnySet as _;
 use super::{GSSimZzFrame, Obj, obj};
 use crate::{stock::Stock, zz::scene::GSSimZombieScene, zz_asks::dict};
 use godot::classes::{
@@ -70,7 +71,7 @@ pub(super) fn material(view: &Obj, colour: Color) -> Gd<StandardMaterial3D> {
         let mut m = StandardMaterial3D::new_gd();
         m.set_albedo(colour);
         m.set_roughness(0.6);
-        shapes.set(key, &m);
+        shapes.set(&key, &m);
         m
     }
 }
@@ -358,7 +359,7 @@ fn item(view: &mut Obj, id: i64, kind: StringName, item: StringName, at: Vector3
     node.set_meta("label", &label(view, &name, &item).to_variant());
     node.set_meta("kind", &kind.to_variant());
     node.set_meta("item", &item.to_variant());
-    dict(view, "_loot").set(id, node);
+    dict(view, "_loot").set(id, &node);
 }
 
 pub(super) fn sound(client: &Obj, kind: &StringName, item: &StringName, own: bool, at: Vector3) {

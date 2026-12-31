@@ -232,7 +232,7 @@ pub(super) fn splashes(client: &mut Obj) {
     let changed = !godot::global::is_same(&client.get("_wet_source"), &source)
         || client.get("_wet_size").to::<i64>() != liquids.len() as i64;
     if changed {
-        let mut boxes = AnyArray::new();
+        let mut boxes = crate::any_dict::no_array();
         let mut tops = PackedFloat32Array::new();
         for liquid in liquids.iter_shared() {
             let row: AnyDictionary = liquid.to();

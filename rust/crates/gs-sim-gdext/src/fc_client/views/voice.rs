@@ -19,7 +19,7 @@ pub(crate) fn part(avatar: &Obj, slot: &str) -> StringName {
         .get("parts")
         .to::<VarDictionary>()
         .get(&name)
-        .map_or_else(StringName::new, |v| {
+        .map_or_else(StringName::default, |v| {
             StringName::from(v.stringify().to_string().as_str())
         })
 }

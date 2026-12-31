@@ -57,7 +57,7 @@ pub(super) fn mesh(fx: &mut Fx, shape: &str, material: &str) -> Option<Mesh> {
     }
     let pool = fx.get("_pool").try_to::<Obj>().ok()?;
     let mut nodes = pool.get("_meshes").try_to::<Array<Mesh>>().ok()?;
-    let mut node = if let Some(mut existing) = nodes.pop_back() {
+    let mut node = if let Some(mut existing) = nodes.pop() {
         existing.set_transform(Transform3D::IDENTITY);
         existing.set_transparency(0.0);
         existing.set_visible(true);
@@ -378,7 +378,7 @@ pub(super) fn light(
         .get("_lights")
         .try_to::<Array<Gd<OmniLight3D>>>()
         .ok()?;
-    let mut light = if let Some(mut idle) = idle.pop_back() {
+    let mut light = if let Some(mut idle) = idle.pop() {
         idle.set_visible(true);
         idle
     } else {

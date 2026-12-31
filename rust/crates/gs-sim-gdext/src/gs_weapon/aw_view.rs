@@ -579,7 +579,7 @@ pub(super) fn stock_model_fitting(world: &mut Obj, code: i64) {
         && let Some(fit) = super::fitting::decode(&mut attachments, &def, code)
     {
         #[cfg(feature = "world_hold")]
-        super::aw_dress::set(world, fit, true);
+        super::aw_dress::set(world, Some(fit), true);
         #[cfg(not(feature = "world_hold"))]
         world.call("set_fitting", vslice![fit]);
     }

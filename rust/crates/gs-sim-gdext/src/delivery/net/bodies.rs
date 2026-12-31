@@ -143,7 +143,8 @@ pub(super) fn mirror_walker(bridge: &mut Obj, driver: &mut Obj, id: i64) {
         &name
             .to_variant()
             .call("validate_node_name", &[])
-            .stringify(),
+            .stringify()
+            .to_string(),
     );
     node(&game).add_child(&walker);
     let walker = walker.upcast::<Object>();

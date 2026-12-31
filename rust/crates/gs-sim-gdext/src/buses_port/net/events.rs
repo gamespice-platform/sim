@@ -133,7 +133,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
                 let killer = if by > 0 {
                     StringName::from(format!("u{by}").as_str())
                 } else {
-                    StringName::new()
+                    StringName::default()
                 };
                 game.emit_signal("player_died", vslice![key, killer]);
             }

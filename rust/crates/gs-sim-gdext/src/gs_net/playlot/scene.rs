@@ -142,7 +142,7 @@ fn release(bridge: &mut Obj) {
 fn map(game: &Obj) -> StringName {
     obj(game, "maps")
         .and_then(|m| obj(&m, "current"))
-        .map_or_else(StringName::new, |m| m.get("id").to())
+        .map_or_else(StringName::default, |m| m.get("id").to())
 }
 fn pair(bridge: &mut Obj) {
     if BASE.own(bridge) & 4 != 0 {

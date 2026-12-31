@@ -105,7 +105,7 @@ impl IScrollContainer for GSSimStartScrollNode {
         if !scroll.is_visible_in_tree() || scroll.get_size().y <= 1.0 {
             return;
         }
-        scroll.set_scroll_vertical(0);
+        scroll.set_v_scroll(0);
         let frames = scroll.get("_frames").to::<i64>() + 1;
         scroll.set("_frames", &frames.to_variant());
         if frames >= 3 {

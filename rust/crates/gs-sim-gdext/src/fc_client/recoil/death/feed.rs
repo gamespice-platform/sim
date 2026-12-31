@@ -128,7 +128,7 @@ fn add(
     head: bool,
     involved: bool,
 ) {
-    let mut entries = feed.get("entries").to::<AnyArray>();
+    let mut entries = feed.get("entries").to::<VarArray>();
     entries.push_front(
         &vdict! {"killer"=>&name,"killer_colour"=>by,"weapon"=>&cause,"weapon_text"=>&text,
         "victim"=>&target,"victim_colour"=>of,"headshot"=>head,"involved"=>involved,"age"=>0.0}
@@ -166,7 +166,7 @@ fn note_stock(hud: &mut Obj, info: &VarDictionary, own: i64, name: GString) {
     }
     let cause = info
         .get("weapon")
-        .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
+        .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
     let mut text = format!("Killed by {name}  ({})", label(hud, &cause));
     if hud
         .get("nemeses")

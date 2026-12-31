@@ -110,7 +110,8 @@ fn press(board: &mut Obj, players: &mut Obj, click: &Gd<InputEventMouseButton>) 
             } else {
                 60
             };
-            scroll.set_scroll_vertical(scroll.get_scroll_vertical() + offset);
+            let at = scroll.get_v_scroll() + offset;
+            scroll.set_v_scroll(at);
         }
         return;
     }

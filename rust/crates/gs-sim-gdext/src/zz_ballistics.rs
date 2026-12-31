@@ -587,7 +587,7 @@ fn build_mirrors(host: &mut Gd<Node>) {
     mirrors.connect("hit", &native.callable("forget_hit"));
     host.set("mirrors", &mirrors.to_variant());
     host.add_child(&mirrors);
-    trace(host, mirrors.upcast_ref());
+    trace(host, &mirrors.clone().upcast());
 }
 
 impl GSSimZzBallistics {

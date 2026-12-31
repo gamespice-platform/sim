@@ -1,5 +1,6 @@
 //! A filter's AStar and straight-line snapshot share the same point and
 //! edge order. The cached AStar also owns smoothing and connectivity data.
+use crate::any_dict::AnySet as _;
 use crate::{
     game_frame::{num, obj},
     navline::GSSimNavLine,

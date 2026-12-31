@@ -120,7 +120,7 @@ fn plate(p: &mut Piece, rect: Rect2, fill: Color, radius: i32, edge: Color, bord
 }
 
 pub(super) fn texture(p: &Piece, path: &str) -> Option<Gd<Texture2D>> {
-    let art = obj(p.upcast_ref(), "_native_ink")?;
+    let art = obj(&p.clone().upcast(), "_native_ink")?;
     let mut cache = art.get("_textures").to::<VarDictionary>();
     if let Some(v) = cache.get(path) {
         return v.try_to().ok();
@@ -180,6 +180,10 @@ fn accent(piece: &Piece) -> Color {
 }
 
 fn bright(piece: &Piece) -> bool {
-    piece.has_theme_constant("team_fill", "GSHudPiece")
-        && piece.get_theme_constant("team_fill", "GSHudPiece") >= 69
+    piece.has_theme_constant_ex("team_fill")
+        .theme_type("GSHudPiece")
+        .done()
+        && piece.get_theme_constant_ex("team_fill")
+        .theme_type("GSHudPiece")
+        .done() >= 69
 }

@@ -1,4 +1,5 @@
 //! Effects emitted by a Zee shot, and retirement of its marks, flashes and spent cases.
+use crate::any_dict::AnyPush as _;
 use super::{GSSimRigHooks, Obj, audio};
 use crate::stock::Stock;
 use godot::classes::{MeshInstance3D, PhysicsRayQueryParameters3D};
@@ -272,7 +273,7 @@ fn case(fx: &mut Gd<Node3D>, at: Transform3D, id: &StringName, speed: f64) {
     let mut pool = fx.get("_shell_pool").to::<Array<Gd<MeshInstance3D>>>();
     let mut shells = fx.get("_shells").to::<Array<VarDictionary>>();
     let Some(mut node) = (if !pool.is_empty() {
-        pool.pop_back()
+        pool.pop()
     } else if shells.len() < cap as usize {
         #[cfg(feature = "present")]
         {

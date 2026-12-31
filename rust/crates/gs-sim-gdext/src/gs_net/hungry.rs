@@ -265,7 +265,6 @@ fn monsters(world: &Obj) -> AnyArray {
         .get("_monsters")
         .to::<AnyDictionary>()
         .values_array()
-        .upcast_any_array()
 }
 fn mass(monster: &Obj) -> f64 {
     monster

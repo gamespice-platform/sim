@@ -223,7 +223,7 @@ pub(crate) fn settings(settings: &mut Obj) {
     if let Some(mut menu) = obj(settings, "menu")
         && !crate::input_gates::open(menu.clone())
     {
-        show(&mut menu, &StringName::new());
+        show(&mut menu, &StringName::default());
     }
 }
 

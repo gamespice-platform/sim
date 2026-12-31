@@ -1,5 +1,6 @@
 //! Shared 2D and 3D spawn path, using the spawner's resource cache and
 //! deterministic streams. Brains are attached after the NPC is indexed.
+use crate::any_dict::{AnyPush as _, AnySet as _};
 use super::{ticks::GSSimNpcSpawnerTick, turns::GSSimNpcPacing};
 use crate::{
     game_frame::{num, obj},
@@ -310,7 +311,7 @@ fn adopt(
         .and_then(|v| v.try_to::<AnyArray>().ok())
         .unwrap_or_else(|| {
             let entries = VarArray::new().upcast_any_array();
-            owners.set(owner, &entries);
+            owners.set(owner, entries.clone());
             entries
         });
     list.push(&instance.to_variant());

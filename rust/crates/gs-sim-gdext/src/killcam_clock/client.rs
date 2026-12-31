@@ -1,4 +1,5 @@
 //! Kill-view clip validation, camera handover and playback setup.
+use godot::classes::object::ConnectFlags;
 use super::{GSSimKillcam, GSSimKillcamRing, IDLE, WAITING};
 pub(crate) mod host;
 use crate::killcam_stage::GSSimKillcamStage;
@@ -180,9 +181,7 @@ fn start(cam: &mut Obj, buffer: Obj, kill: VarDictionary, info: VarDictionary) -
         }
         if let Some(mut banner) = child(cam, "banner") {
             banner
-                .connect_ex("skip_pressed", &cam.callable("request_skip"))
-                .flags(4)
-                .done();
+                .connect_flags("skip_pressed", &cam.callable("request_skip"), ConnectFlags::ONE_SHOT);
         }
     }
     if let Some(mut banner) = child(cam, "banner") {

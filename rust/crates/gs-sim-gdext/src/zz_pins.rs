@@ -106,7 +106,7 @@ pub(crate) fn victim_of(pins: &mut Gd<Object>, entity: i64) -> StringName {
             return id.to();
         }
     }
-    StringName::new()
+    StringName::default()
 }
 
 pub(crate) fn release_by(pins: &mut Gd<Object>, entity: i64, why: &str) {
@@ -181,7 +181,7 @@ pub(crate) fn pin(
     if let Some(controller) = object(player.get("controller")) {
         crate::zz_modifiers::ZzModifiers::default().change(&controller, "zz_pinned", true);
     }
-    player.set("using", &StringName::new().to_variant());
+    player.set("using", &StringName::default().to_variant());
     #[cfg(all(
         feature = "zombie",
         feature = "figure",
@@ -246,7 +246,7 @@ pub(crate) fn release(pins: &mut Gd<Object>, victim: &Variant, why: &str) {
         };
         if let Some(mut player) = player {
             player.set("pinned_by", &0i64.to_variant());
-            player.set("pin_kind", &StringName::new().to_variant());
+            player.set("pin_kind", &StringName::default().to_variant());
             if let Some(controller) = object(player.get("controller")) {
                 crate::zz_modifiers::ZzModifiers::default().change(&controller, "zz_pinned", false);
             }

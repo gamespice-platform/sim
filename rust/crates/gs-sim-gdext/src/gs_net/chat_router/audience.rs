@@ -56,7 +56,7 @@ fn team(host: &mut Obj, peer: i64) -> StringName {
     if AUDIENCE.own(host) & 8 != 0 {
         return host.call("_team_of", vslice![peer]).to();
     }
-    callable(host, "team_fn").map_or_else(StringName::new, |cb| {
+    callable(host, "team_fn").map_or_else(StringName::default, |cb| {
         StringName::from(&callback(&cb, vslice![peer]).stringify())
     })
 }
@@ -70,7 +70,7 @@ fn group(host: &mut Obj, peer: i64, channel: &StringName) -> StringName {
     if AUDIENCE.own(host) & 128 != 0 {
         return host.call("_group_of", vslice![peer, *channel]).to();
     }
-    callable(host, "group_fn").map_or_else(StringName::new, |cb| {
+    callable(host, "group_fn").map_or_else(StringName::default, |cb| {
         StringName::from(&callback(&cb, vslice![peer, *channel]).stringify())
     })
 }

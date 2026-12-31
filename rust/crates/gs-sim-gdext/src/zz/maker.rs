@@ -1,5 +1,6 @@
 //! The map's NPC maker. A failed placement and a death both return a live
 //! slot, but never reclaim one of the maker's lifetime spawn count.
+use crate::any_dict::AnySet as _;
 use crate::{
     game_frame::obj,
     map_entities::{event, key, origin, output},
@@ -209,7 +210,7 @@ fn command(node: &mut Obj, io: &mut Obj, name: &str, param: &GString, actor: &Va
         "addmaxchildren" => {
             let value = number(node, "maxnpccount", 1.)
                 + param.to_string().parse::<f64>().unwrap_or_default();
-            dict(node, "keys").set("maxnpccount", value.to_variant().stringify());
+            dict(node, "keys").set("maxnpccount", &value.to_variant().stringify());
         }
         "setspawnfrequency" => dict(node, "keys").set("spawnfrequency", param),
         "setmaxlivechildren" => dict(node, "keys").set("maxlivechildren", param),

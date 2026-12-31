@@ -88,7 +88,7 @@ fn draw(survival: &mut Obj, index: i64) -> StringName {
         return survival.call("_draw_twist", vslice![index]).to();
     }
     if index % 3 == 1 {
-        return StringName::new();
+        return StringName::default();
     }
     let last = survival.get("_last_twist");
     let names = twists(survival)
@@ -97,10 +97,10 @@ fn draw(survival: &mut Obj, index: i64) -> StringName {
         .filter(|name| name != &last)
         .collect::<Vec<_>>();
     let Ok(mut rng) = survival.get("_rng").try_to::<Gd<RandomNumberGenerator>>() else {
-        return StringName::new();
+        return StringName::default();
     };
     if names.is_empty() {
-        return StringName::new();
+        return StringName::default();
     }
     let chosen = &names[rng.randi_range(0, names.len() as i32 - 1) as usize];
     survival.set("_last_twist", chosen);
@@ -146,7 +146,7 @@ fn begin(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, clock: &mut Obj, i
     let twist = if flag(&cfg, "wave_twists") && index >= 3 && !brute {
         draw(survival, index)
     } else {
-        StringName::new()
+        StringName::default()
     };
     set_twist(survival, horde, twist.clone());
     let spec = twists(survival)
@@ -295,7 +295,7 @@ fn stage(survival: &mut Obj, stage: i64, index: i64) {
     let style = whole(&clock, "style");
     if stage == 1 || stage == 3 {
         waves::pace(&mut horde, false, false, false);
-        set_twist(survival, &mut horde, StringName::new());
+        set_twist(survival, &mut horde, StringName::default());
         if index > 1 || stage == 3 {
             survival.set("cleared", &(whole(survival, "cleared") + 1).to_variant());
         }

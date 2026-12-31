@@ -1,5 +1,6 @@
 //! Authoritative trader menu. The sale and the wire state use the same
 //! prices, availability, caps, item ordering and reach rules.
+use crate::any_dict::AnyPush as _;
 use super::{Obj, dict, flag, float, int, list, num, obj, pickup, useful};
 use crate::{
     gs_weapon::carry,

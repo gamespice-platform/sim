@@ -1,4 +1,5 @@
 //! Trader opening windows, deterministic stock rolls and delayed shelf replacement.
+use crate::any_dict::{AnyPush as _, AnySet as _};
 use super::{GSSimZzTicks, Obj, flag, int, num, obj, real};
 use crate::{
     stock::Stock,
@@ -284,7 +285,7 @@ pub(super) fn stock(spawners: &mut Obj, id: &StringName, slot: i64) {
     }
     let lid = lay(&game, &mut loot, kind, item, at, cost);
     dict(spawners, "_price_of").set(lid, cost);
-    dict(spawners, "_shelf").set(lid, vdict! {"site"=>id,"slot"=>slot});
+    dict(spawners, "_shelf").set(lid, &vdict! {"site"=>id,"slot"=>slot});
 }
 
 fn lay(game: &Obj, loot: &mut Obj, kind: &str, item: StringName, at: Vector3, cost: i64) -> i64 {

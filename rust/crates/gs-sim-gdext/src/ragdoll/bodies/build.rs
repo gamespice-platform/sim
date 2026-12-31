@@ -162,7 +162,7 @@ fn motion(script: &Gd<Script>, body: &mut Body, figure: &Body, mesh: &Gd<Node>) 
             );
             let native = FIGURE.extends(&node) && FIGURE.own(&node) == 0;
             let speeds = if native {
-                bone_speeds(node.upcast_ref()).to_variant()
+                bone_speeds(&node.clone().upcast()).to_variant()
             } else {
                 node.call("bone_speeds", &[])
             };

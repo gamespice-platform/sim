@@ -6,6 +6,7 @@
 pub(super) mod loadout;
 pub(super) mod paths;
 mod persona;
+use crate::any_dict::AnyPush as _;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Engine, Script};
 use godot::obj::Singleton;

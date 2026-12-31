@@ -43,7 +43,7 @@ pub(in crate::zz_modern) fn models(
         socket.set_position(inverse * point);
         model.add_child(&socket);
     }
-    crate::gs_weapon::aw_dress::models::dress(model.upcast_ref(), catalogue, fit)
+    crate::gs_weapon::aw_dress::models::dress(&model.clone().upcast(), catalogue, fit)
 }
 
 fn marker(model: &View, mount: &str, name: &str) -> Option<(Vector3, View)> {

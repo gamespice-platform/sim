@@ -93,7 +93,7 @@ fn glove(colours: &Array<Color>, base: Color, light: Color, gap: f64) -> Color {
         return base;
     }
     let mean = average(colours).luminance();
-    let contrast = |l: f32| f64::from((base.luminance() - l).abs()) < gap;
+    let contrast = |l: f64| (base.luminance() - l).abs() < gap;
     if !contrast(mean)
         && colours
             .iter_shared()

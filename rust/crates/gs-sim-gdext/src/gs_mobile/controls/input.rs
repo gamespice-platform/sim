@@ -61,12 +61,12 @@ fn press(widget: &mut Gd<Control>, event: Gd<InputEventScreenTouch>) {
     let mut shifts = widget.get("_shift").to::<VarDictionary>();
     if !event.is_pressed() {
         if let Some(shift) = shifts.get(index) {
-            forward(widget.upcast_mut(), event.upcast(), shift.to());
+            forward(&mut widget.clone().upcast(), event.upcast(), shift.to());
             shifts.remove(index);
-            if i64::from(index) == int(widget.upcast_ref(), "_move_finger") {
+            if i64::from(index) == int(&widget.clone().upcast(), "_move_finger") {
                 widget.set("_move_finger", &(-1i64).to_variant());
                 widget.queue_redraw();
-            } else if i64::from(index) == int(widget.upcast_ref(), "_look_finger") {
+            } else if i64::from(index) == int(&widget.clone().upcast(), "_look_finger") {
                 widget.set("_look_finger", &(-1i64).to_variant());
             }
         }
@@ -74,7 +74,7 @@ fn press(widget: &mut Gd<Control>, event: Gd<InputEventScreenTouch>) {
     }
     let at = event.get_position();
     if let Some(mut buttons) =
-        obj(widget.upcast_ref(), "buttons").and_then(|v| v.try_cast::<Control>().ok())
+        obj(&widget.clone().upcast(), "buttons").and_then(|v| v.try_cast::<Control>().ok())
         && touch::contains_point(&mut buttons, at)
     {
         return;
@@ -83,10 +83,10 @@ fn press(widget: &mut Gd<Control>, event: Gd<InputEventScreenTouch>) {
     if ignore.is_valid() && touch::contains(&ignore, at) {
         return;
     }
-    let Some(sampler) = obj(widget.upcast_ref(), "_touch_sampler") else {
+    let Some(sampler) = obj(&widget.clone().upcast(), "_touch_sampler") else {
         return;
     };
-    let Some(prefs) = obj(widget.upcast_ref(), "effective") else {
+    let Some(prefs) = obj(&widget.clone().upcast(), "effective") else {
         return;
     };
     let width = widget
@@ -110,19 +110,19 @@ fn press(widget: &mut Gd<Control>, event: Gd<InputEventScreenTouch>) {
         width * zone
     };
     shifts.set(index, shift);
-    if moving && int(widget.upcast_ref(), "_move_finger") == -1 {
+    if moving && int(&widget.clone().upcast(), "_move_finger") == -1 {
         widget.set("_move_finger", &index.to_variant());
         widget.set("_move_origin", &at.to_variant());
         widget.set("_move_now", &at.to_variant());
         widget.queue_redraw();
-    } else if !moving && int(widget.upcast_ref(), "_look_finger") == -1 {
+    } else if !moving && int(&widget.clone().upcast(), "_look_finger") == -1 {
         widget.set("_look_finger", &index.to_variant());
     }
-    forward(widget.upcast_mut(), event.upcast(), shift);
+    forward(&mut widget.clone().upcast(), event.upcast(), shift);
 }
 
 pub(crate) fn input(widget: &mut Gd<Control>, event: Gd<InputEvent>) {
-    if !flag(widget.upcast_ref(), "touch") || obj(widget.upcast_ref(), "_touch_sampler").is_none() {
+    if !flag(&widget.clone().upcast(), "touch") || obj(&widget.clone().upcast(), "_touch_sampler").is_none() {
         return;
     }
     if let Ok(touch) = event.clone().try_cast::<InputEventScreenTouch>() {
@@ -133,11 +133,11 @@ pub(crate) fn input(widget: &mut Gd<Control>, event: Gd<InputEvent>) {
             return;
         };
         let at = drag.get_position();
-        if i64::from(index) == int(widget.upcast_ref(), "_move_finger") && at.is_finite() {
+        if i64::from(index) == int(&widget.clone().upcast(), "_move_finger") && at.is_finite() {
             widget.set("_move_now", &at.to_variant());
             widget.queue_redraw();
         }
-        forward(widget.upcast_mut(), drag.upcast(), shift.to());
+        forward(&mut widget.clone().upcast(), drag.upcast(), shift.to());
     }
 }
 

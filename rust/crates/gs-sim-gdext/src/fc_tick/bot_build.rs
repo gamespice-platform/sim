@@ -1,6 +1,7 @@
 //! The bots' contact build around `GSSimBotContacts` (fc_bot_contacts.gd): the players gathered, the weapons in hand
 //! and the world's contact table, once a tick. What it keeps between ticks stays on the FcBotContacts object.
 
+use crate::any_dict::AnySet as _;
 use crate::bot_contact_table::GSSimBotContactTable;
 #[cfg(feature = "contacts")]
 use crate::contacts::GSSimBotContacts;

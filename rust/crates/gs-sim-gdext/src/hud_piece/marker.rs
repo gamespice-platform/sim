@@ -19,7 +19,7 @@ pub(crate) fn flash(marker: &mut Gd<Control>, kill: bool, headshot: bool) {
 fn flash_stock(marker: &mut Gd<Control>, kill: bool, headshot: bool) {
     if !kill
         && marker.get("kill").booleanize()
-        && num(marker.upcast_ref(), "age") < num(marker.upcast_ref(), "life") * 0.5
+        && num(&marker.clone().upcast(), "age") < num(&marker.clone().upcast(), "life") * 0.5
     {
         return;
     }
@@ -57,7 +57,7 @@ fn add_stock(
     headshot: bool,
 ) {
     let mut entries = numbers.get("entries").to::<Array<VarDictionary>>();
-    let merge = num(numbers.upcast_ref(), "merge_sec");
+    let merge = num(&numbers.clone().upcast(), "merge_sec");
     for mut entry in entries.iter_shared() {
         if entry.at("victim").to::<i64>() == victim && entry.at("age").to::<f64>() < merge {
             let total = entry.at("amount").to::<f64>() + amount;

@@ -32,11 +32,11 @@ impl Bounds {
 
     fn take(&mut self, face: &Face) {
         for point in face.vertices {
-            self.lo = self.lo.min(point);
-            self.hi = self.hi.max(point);
+            self.lo = self.lo.coord_min(point);
+            self.hi = self.hi.coord_max(point);
             let along = Vector2::new(point.dot(self.axis), point.dot(self.side));
-            self.start = self.start.min(along);
-            self.end = self.end.max(along);
+            self.start = self.start.coord_min(along);
+            self.end = self.end.coord_max(along);
         }
     }
 
@@ -69,8 +69,8 @@ impl Bounds {
 impl Grid {
     fn index_face(&mut self, index: usize) {
         let [a, b, c] = self.faces[index].vertices;
-        let min = a.min(b).min(c);
-        let max = a.max(b).max(c);
+        let min = a.coord_min(b).coord_min(c);
+        let max = a.coord_max(b).coord_max(c);
         let left = cell(min.x - 0.0001, self.x, self.size, self.width);
         let right = cell(max.x + 0.0001, self.x, self.size, self.width);
         let front = cell(min.z - 0.0001, self.z, self.size, self.height);

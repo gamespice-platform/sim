@@ -25,6 +25,7 @@ pub(crate) mod summary;
     feature = "volumes"
 ))]
 mod timing;
+use crate::any_dict::AnySet as _;
 use crate::stock::Stock;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -1046,7 +1047,7 @@ impl GSSimZzBoxRules {
                         .get(&arsenal.get("_current"))?;
                     obj(&as_obj(&slot)?, "def")
                 })
-                .map_or_else(|| StringName::new().to_variant(), |def| def.get("id"))
+                .map_or_else(|| StringName::default().to_variant(), |def| def.get("id"))
         };
         let id = player.get("player_id");
         let Ok(mut seen) = at(&data, "held").try_to::<VarDictionary>() else {

@@ -1,4 +1,5 @@
 //! Sentry placement, clearance, owner limits and refused box returns.
+use crate::any_dict::AnySet as _;
 use super::GSSimZzTurrets;
 use crate::{
     game_frame::obj,
@@ -159,7 +160,7 @@ fn place(turrets: &mut Obj, player: &Obj, params: &VarDictionary) -> Result<i64,
     room(turrets, &config, owner);
     let id = turrets.get("_next_id").to::<i64>();
     turrets.set("_next_id", &(id + 1).to_variant());
-    dict(turrets,"turrets").set(id,vdict!{"sentry"=>&sentry,"owner"=>owner,"owner_key"=>&player.get("player_id"),"damage"=>&read("damage")});
+    dict(turrets,"turrets").set(id,&vdict!{"sentry"=>&sentry,"owner"=>owner,"owner_key"=>&player.get("player_id"),"damage"=>&read("damage")});
     turrets.emit_signal("placed", vslice![id, at, yaw, seconds]);
     Ok(id)
 }
@@ -197,7 +198,7 @@ pub(crate) fn action(boxes: &mut Obj, game: &mut Obj, action: &VarDictionary, ct
     if let Err(message) = result
         && !ctx.get("bonus").is_some_and(|v| v.booleanize())
     {
-        crate::zz_asks::list(&player, "carried").push_front(&id.to_variant());
+        crate::any_dict::array(crate::zz_asks::list(&player, "carried")).push_front(&id.to_variant());
         ctx.clone().set("refused", true);
         game.emit_signal("refused", vslice![player.get("player_id"), message]);
     }

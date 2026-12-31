@@ -89,7 +89,7 @@ fn stock(
     if hooks & 8 != 0 {
         arm.call("_paint", vslice![model, layer]);
     } else {
-        material::paint(arm, model.upcast_ref(), layer);
+        material::paint(arm, &model.clone().upcast(), layer);
     }
     if !zee {
         arm.set("_ready_ok", &true.to_variant());
@@ -129,7 +129,7 @@ fn bind(arm: &mut Model, sk: Gd<Skeleton3D>, model: &Model) -> bool {
     if bones.iter_shared().any(|bone| bone < 0) {
         return false;
     }
-    slim::apply(model.upcast_ref(), &sk, 1.0);
+    slim::apply(&model.clone().upcast(), &sk, 1.0);
     if AW.own(arm) & 2 != 0 {
         arm.call("_measure_rest", &[]);
     } else if !measure(arm, &sk) {

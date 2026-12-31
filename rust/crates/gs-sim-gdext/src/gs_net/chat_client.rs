@@ -62,7 +62,7 @@ fn decode(wire: &VarDictionary) -> Option<Obj> {
     }
     let channel = wire
         .get("c")
-        .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
+        .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
     message.set("channel", &channel.to_variant());
     for (key, field) in [
         ("m", "text"),

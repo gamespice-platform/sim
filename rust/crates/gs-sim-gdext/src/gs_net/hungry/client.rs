@@ -349,7 +349,7 @@ impl INode2D for GSSimHungryClientNode {
     fn unhandled_input(&mut self, event: Gd<InputEvent>) {
         let host = self.to_gd();
         let _free = self.base_mut();
-        let Some(mut voice) = obj(host.upcast_ref(), "voice") else {
+        let Some(mut voice) = obj(&host.clone().upcast(), "voice") else {
             return;
         };
         let handled = if VOICE.extends(&voice) && VOICE.own(&voice) == 0 {

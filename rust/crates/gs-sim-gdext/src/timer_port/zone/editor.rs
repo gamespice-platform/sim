@@ -24,7 +24,7 @@ fn camera(editor: &Gd<Node>, mut view: VarDictionary) {
     view.set("origin", camera.get_global_position());
     view.set("direction", -camera.get_global_basis().col_c());
     view.set("yaw", camera.get_global_rotation().y.to_degrees());
-    view.set("world", camera.get_world_3d());
+    view.set("world", &camera.get_world_3d().to_variant());
 }
 fn snap(tool: &Obj, at: Vector3) -> Vector3 {
     let step = num(tool, "unit_metres") * num(tool, "snap_units");
@@ -109,7 +109,7 @@ fn zones(tool: &mut Obj) -> AnyArray {
     } else {
         None
     };
-    set.map_or_else(AnyArray::new, |set| set.get("zones").to())
+    set.map_or_else(crate::any_dict::no_array, |set| set.get("zones").to())
 }
 fn number(tool: &mut Obj, kind: i64, track: i64) -> f64 {
     let value = num(tool, "number");
@@ -172,8 +172,8 @@ fn draw(tool: &mut Obj, first: Vector3, at: Vector3, unit: f32) -> Option<Obj> {
         zone.set("from", &first.to_variant());
         zone.set("number", &radius(at, first, unit).to_variant());
     } else {
-        let lo = first.min(at);
-        let mut hi = first.max(at);
+        let lo = first.coord_min(at);
+        let mut hi = first.coord_max(at);
         hi.y = lo.y + num(tool, "height_units") as f32 * unit;
         zone.set("number", &number(tool, kind, track).to_variant());
         zone.set("from", &lo.to_variant());
@@ -256,8 +256,8 @@ fn preview(tool: &mut Obj) -> Option<Obj> {
     } else if sphere {
         copy.set("number", &radius(at, from, unit).to_variant());
     } else {
-        let mut low = first.min(at);
-        let mut high = first.max(at);
+        let mut low = first.coord_min(at);
+        let mut high = first.coord_max(at);
         low.y = from.y;
         high.y = (to.y + lift).max(from.y + unit);
         copy.set("from", &low.to_variant());

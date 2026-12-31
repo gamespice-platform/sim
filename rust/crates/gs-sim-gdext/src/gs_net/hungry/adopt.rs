@@ -1,4 +1,5 @@
 //! Client adoption of a round replacement and the first state before prediction.
+use godot::builtin::math::ApproxEq;
 use super::{Obj, num, obj, whole, world::GSSimHungryWorldNode};
 use crate::stock::Stock;
 use godot::prelude::*;
@@ -33,7 +34,7 @@ fn size(world: &mut Obj, size: Vector2) {
         world.call("adopt_world_size", vslice![size]);
         return;
     }
-    if size.x <= 1. || size.y <= 1. || size.is_equal_approx(world.get("world_size").to()) {
+    if size.x <= 1. || size.y <= 1. || size.approx_eq(&world.get("world_size").to::<Vector2>()) {
         return;
     }
     let Some(mut arena) = obj(world, "arena") else {

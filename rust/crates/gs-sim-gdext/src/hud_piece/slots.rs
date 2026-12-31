@@ -456,7 +456,7 @@ fn style(p: &Piece) -> Option<Gd<Object>> {
     if !FC.extends(p) || !p.has_method("weapon_slot_layout") {
         return None;
     }
-    let class = crate::game_frame::obj(p.upcast_ref(), "FcWeaponIcons")?;
+    let class = crate::game_frame::obj(&p.clone().upcast(), "FcWeaponIcons")?;
     crate::game_frame::obj(&class, "shared")
 }
 

@@ -1,4 +1,5 @@
 //! An award carries the server's final streak, medal list and popup points.
+use crate::any_dict::AnyPush as _;
 use super::{GSSimFcRecoil, Obj, Stock, name, obj, who};
 use crate::fc_announcer::GSSimFcAnnouncer;
 use crate::fc_tick::global;

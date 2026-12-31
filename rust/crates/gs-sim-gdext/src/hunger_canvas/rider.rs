@@ -105,7 +105,7 @@ pub(crate) fn resize(rider: &mut Gd<Node2D>, radius: f64) {
         rider.call("resize", &[radius.to_variant()]);
         return;
     }
-    if (num(rider.upcast_ref(), "scale_radius") - radius).abs() < 0.5 {
+    if (num(&rider.clone().upcast(), "scale_radius") - radius).abs() < 0.5 {
         return;
     }
     rider.set("scale_radius", &radius.to_variant());
@@ -137,7 +137,7 @@ impl INode2D for GSSimHungryRiderNode {
     fn draw(&mut self) {
         let mut view = self.to_gd().upcast::<Node2D>();
         let _free = self.base_mut();
-        let radius = num(view.upcast_ref(), "scale_radius") as f32;
+        let radius = num(&view.clone().upcast(), "scale_radius") as f32;
         let name = view.get("action").stringify();
         if !name.is_empty()
             && let Some(font) = ThemeDb::singleton().get_fallback_font()
@@ -187,6 +187,6 @@ impl GSSimHungryRiderNode {
     }
     #[func(gd_self)]
     fn trail_units(this: Gd<Self>) -> f64 {
-        num(this.upcast_ref(), "scale_radius") * 2.0
+        num(&this.clone().upcast(), "scale_radius") * 2.0
     }
 }

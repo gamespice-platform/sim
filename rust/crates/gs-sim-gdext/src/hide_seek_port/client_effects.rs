@@ -105,8 +105,7 @@ pub(super) fn present(host: &mut Obj, delta: f64) {
         let bodies = game
             .get("players")
             .to::<AnyDictionary>()
-            .values_array()
-            .upcast_any_array();
+            .values_array();
         crate::audio_ear::walkers(&audio, &bodies, crate::any_dict::no_dict);
     }
     if let Some(mut fx) = obj(&game, "effects") {

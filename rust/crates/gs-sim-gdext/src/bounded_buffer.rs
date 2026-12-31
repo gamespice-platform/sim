@@ -157,15 +157,15 @@ pub struct GSSimBoundedBuffer {
 impl GSSimBoundedBuffer {
     #[func(gd_self)]
     fn size(this: Gd<Self>) -> i64 {
-        size(this.upcast_ref())
+        size(&this.clone().upcast())
     }
     #[func(gd_self)]
     fn is_empty(this: Gd<Self>) -> bool {
-        size(this.upcast_ref()) == 0
+        size(&this.clone().upcast()) == 0
     }
     #[func(gd_self)]
     fn weight(this: Gd<Self>) -> i64 {
-        whole(this.upcast_ref(), "_weight")
+        whole(&this.clone().upcast(), "_weight")
     }
     #[func(gd_self)]
     fn push(this: Gd<Self>, item: Variant) -> bool {
@@ -184,7 +184,7 @@ impl GSSimBoundedBuffer {
     }
     #[func(gd_self)]
     fn peek(this: Gd<Self>, #[opt(default = 0)] n: i64) -> VarArray {
-        let (rows, head, count) = span(this.upcast_ref(), n);
+        let (rows, head, count) = span(&this.clone().upcast(), n);
         rows.iter_shared().skip(head).take(count).collect()
     }
     #[func(gd_self)]

@@ -277,7 +277,7 @@ fn draw_trap(stage: &Obj, trap: &mut AnyDictionary, lit: bool, ready: bool) {
             let mut found = VarArray::new();
             let parts = trap
                 .get("parts")
-                .map_or_else(AnyArray::new, |v| v.to::<AnyArray>());
+                .map_or_else(crate::any_dict::no_array, |v| v.to::<AnyArray>());
             for part in parts.iter_shared() {
                 let Some(node) = part
                     .to::<AnyDictionary>()
@@ -356,7 +356,7 @@ fn bots(game: &mut Obj, stage: &Obj, tick: i64, players: &AnyDictionary, sides: 
                 .get("doc")
                 .to::<AnyDictionary>()
                 .get("route")
-                .unwrap_or_else(|| AnyArray::new().to_variant());
+                .unwrap_or_else(|| crate::any_dict::no_array().to_variant());
             table.call("_build_route", &[route]);
             table.call("_build_course", &[stage.to_variant()]);
         }
@@ -592,7 +592,7 @@ fn sent(game: &mut Obj, doc: &AnyDictionary, id: &Variant, mut player: Obj, runs
     };
     let points = doc
         .get(if runs { "route" } else { "walkway" })
-        .map_or_else(AnyArray::new, |v| v.to::<AnyArray>());
+        .map_or_else(crate::any_dict::no_array, |v| v.to::<AnyArray>());
     let mut best = from;
     let mut nearest = f32::INFINITY;
     for index in from.max(0) as usize..points.len() {

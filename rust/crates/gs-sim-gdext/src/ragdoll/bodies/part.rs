@@ -1,4 +1,5 @@
 //! Allocate and dress the physical parts of a corpse in its current pose.
+use crate::any_dict::AnyPush as _;
 use super::GSSimRagdollBodies;
 use godot::builtin::AnyArray;
 use godot::classes::{
@@ -121,7 +122,7 @@ pub(super) fn give_box(body: &Body, part: &mut Obj, bounds: Aabb) {
     let mut holder = part.get("body").to::<Body>();
     let mut shape = CollisionShape3D::new_alloc();
     let mut box_ = BoxShape3D::new_gd();
-    let size = bounds.size.max(Vector3::ONE * 0.08);
+    let size = bounds.size.coord_max(Vector3::ONE * 0.08);
     box_.set_size(size);
     let ease = body
         .get_script()

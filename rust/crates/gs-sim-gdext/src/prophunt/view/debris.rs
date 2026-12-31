@@ -40,7 +40,7 @@ fn piece(
     body.set_mass(0.2);
     let mut shape = CollisionShape3D::new_alloc();
     let mut box_ = BoxShape3D::new_gd();
-    box_.set_size(size.max(Vector3::ONE * 0.02));
+    box_.set_size(size.coord_max(Vector3::ONE * 0.02));
     shape.set_shape(&box_);
     body.add_child(&shape);
     parent

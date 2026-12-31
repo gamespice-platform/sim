@@ -1,6 +1,7 @@
 //! `GSSimViewLights`: a view model's watch over the world's lights, fc-weapons' `aw_view_lights.gd`. The tree's
 //! `node_added` reaches it for every node a match adds; anything but a light is dropped here with no script run.
 
+use godot::classes::object::ConnectFlags;
 use godot::classes::{DirectionalLight3D, Light3D, Node, SceneTree};
 use godot::prelude::*;
 
@@ -59,7 +60,7 @@ impl GSSimViewLights {
                 .to_gd()
                 .callable("watch")
                 .bindv(&varray![&view, layer, &group]);
-            view.connect_ex("tree_entered", &added).flags(4).done();
+            view.connect_flags("tree_entered", &added, ConnectFlags::ONE_SHOT);
         }
     }
 

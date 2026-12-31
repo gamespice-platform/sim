@@ -427,7 +427,7 @@ pub(super) fn stock_wall(rules: &Obj, id: &StringName) -> Variant {
         }
         if zee(rules) {
             out.set("view_scale", number(rules, id, "view_scale"));
-            out.make_read_only();
+            return out.into_read_only().to_variant();
         }
         out.to_variant()
     })

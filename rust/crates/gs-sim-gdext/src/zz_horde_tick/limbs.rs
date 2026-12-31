@@ -1,4 +1,5 @@
 //! Limb damage and the lethal headshot it can cause on the server.
+use crate::any_dict::AnySet as _;
 use super::GSSimZzHordeTick;
 use crate::{
     game_frame::{float, num, obj},
@@ -136,7 +137,7 @@ fn land(body: &mut Gd<Node3D>, limb: &StringName, shot: &Obj, height: f64, amoun
         ),
         _ => (2, "chest"),
     };
-    dict(shot, "context").set(StringName::from("limb_zone"), StringName::from(zone));
+    dict(shot, "context").set(&StringName::from("limb_zone"), &StringName::from(zone));
     let side = if relative.dot(transform.basis.col_a()) >= 0. {
         8
     } else {

@@ -4,14 +4,14 @@ use godot::classes::{HBoxContainer, IHBoxContainer};
 use godot::global::HorizontalAlignment::CENTER;
 
 fn tag(p: &mut Piece) {
-    let reveal = num(p.upcast_ref(), "_reveal") as f32;
-    if flag(p.upcast_ref(), "_bright") || reveal <= 0. {
+    let reveal = num(&p.clone().upcast(), "_reveal") as f32;
+    if flag(&p.clone().upcast(), "_bright") || reveal <= 0. {
         return;
     }
-    let Some(points) = child(p.upcast_ref(), "_points") else {
+    let Some(points) = child(&p.clone().upcast(), "_points") else {
         return;
     };
-    let name = child(p.upcast_ref(), "_name");
+    let name = child(&p.clone().upcast(), "_name");
     let last = name.as_ref().unwrap_or(&points);
     let width = (last.get_position().x + last.get_size().x + 24.) * (1. - (1. - reveal).powi(3));
     let tint = accent(p);
@@ -260,7 +260,7 @@ impl IControl for GSSimFcMedalRow {
         let mut p = self.to_gd().upcast::<Control>();
         let _free = self.base_mut();
         let size = p.get_size();
-        let y = num(p.upcast_ref(), "centre_y") as f32;
+        let y = num(&p.clone().upcast(), "centre_y") as f32;
         let centre = Vector2::new(size.x * 0.5, if y < 0. { size.y * 0.27 } else { y });
         let arcade = bright(&p);
         for raw in p.get("shown").to::<AnyArray>().iter_shared() {
@@ -305,7 +305,7 @@ fn dress(row: &mut Piece) {
         accent(row)
     };
     for (key, color, size) in [("_points", tint, 20), ("_name", theme(row, "text"), 17)] {
-        if let Some(mut label) = child(row.upcast_ref(), key) {
+        if let Some(mut label) = child(&row.clone().upcast(), key) {
             label.add_theme_font_override("font", &font(if arcade { 2 } else { 4 }));
             label.add_theme_font_size_override("font_size", if arcade { 22 } else { size });
             label.add_theme_color_override("font_color", color);

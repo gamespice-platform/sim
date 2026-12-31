@@ -1,4 +1,5 @@
 //! Prop Hunt's reliable controls and the same disguise transition on both ends.
+use godot::builtin::math::ApproxEq;
 use super::{GSSimPhGame, Obj, flag, now, num, obj, whole};
 use crate::stock::Stock;
 use godot::{
@@ -114,7 +115,7 @@ fn from_wire(game: &Obj, wire: &VarDictionary) -> Option<Obj> {
         .ok()?;
     let key = wire
         .get("p")
-        .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
+        .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
     d.set("prop_id", &key.to_variant());
     if let Some(size) = wire
         .get("s")
@@ -348,7 +349,7 @@ pub(crate) fn turn(game: &mut Obj, id: &StringName, how: i64) -> bool {
         _ => return false,
     }
     if how != 0
-        && !hull(&d, &rules).is_equal_approx(hull(&previous, &rules))
+        && !hull(&d, &rules).approx_eq(&hull(&previous, &rules))
         && !room(game, &mut player, &d)
     {
         game.emit_signal(
@@ -423,7 +424,7 @@ impl GSSimPhGame {
     fn taunt(
         this: Gd<Self>,
         id: StringName,
-        #[opt(default=StringName::new())] taunt_id: StringName,
+        #[opt(default=StringName::default())] taunt_id: StringName,
     ) -> bool {
         taunt(&mut this.upcast(), &id, &taunt_id)
     }
@@ -440,7 +441,7 @@ impl GSSimPhGame {
 impl GSSimPhGame {
     #[func(gd_self)]
     fn _on_taunt_due(this: Gd<Self>, id: StringName, now: f64) {
-        crate::round_use::controls::taunt(&mut this.upcast(), &id, &StringName::new(), true, now);
+        crate::round_use::controls::taunt(&mut this.upcast(), &id, &StringName::default(), true, now);
     }
     #[func(gd_self)]
     fn _on_taunted_for_bots(this: Gd<Self>, id: StringName, _taunt_id: StringName, _forced: bool) {

@@ -95,7 +95,7 @@ fn time(seconds: f64, sign: bool) -> String {
     let hours = (total / 3600.) as i64;
     let minutes = (total % 3600. / 60.) as i64;
     let rest = total % 60.;
-    if hours > 0. {
+    if hours > 0 {
         format!("{prefix}{hours}:{minutes:02}:{rest:06.3}")
     } else {
         format!("{prefix}{minutes}:{rest:06.3}")

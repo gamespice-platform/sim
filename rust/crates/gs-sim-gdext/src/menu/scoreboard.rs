@@ -1,5 +1,6 @@
 mod cursor;
 mod update;
+use godot::classes::object::ConnectFlags;
 use super::*;
 use crate::game_frame::{float, num};
 use godot::builtin::AnyArray;
@@ -320,9 +321,7 @@ pub(super) fn press(board: &mut Obj) {
     };
     owner.add_child(&hold);
     board
-        .connect_ex("closed", &Callable::from_object_method(&hold, "queue_free"))
-        .flags(4)
-        .done();
+        .connect_flags("closed", &Callable::from_object_method(&hold, "queue_free"), ConnectFlags::ONE_SHOT);
 }
 
 #[derive(GodotClass)]

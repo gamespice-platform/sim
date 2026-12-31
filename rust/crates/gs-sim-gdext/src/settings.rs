@@ -123,17 +123,17 @@ impl GSSimSettingsNode {
     }
     #[func(gd_self)]
     fn get_bool(this: Gd<Self>, key: StringName, #[opt(default = false)] fallback: bool) -> bool {
-        let v = value(this.upcast_ref(), &key);
+        let v = value(&this.clone().upcast(), &key);
         if v.is_nil() { fallback } else { v.booleanize() }
     }
     #[func(gd_self)]
     fn get_int(this: Gd<Self>, key: StringName, #[opt(default = 0)] fallback: i64) -> i64 {
-        let v = value(this.upcast_ref(), &key);
+        let v = value(&this.clone().upcast(), &key);
         if v.is_nil() { fallback } else { int(&v) }
     }
     #[func(gd_self)]
     fn get_float(this: Gd<Self>, key: StringName, #[opt(default = 0.0)] fallback: f64) -> f64 {
-        let v = value(this.upcast_ref(), &key);
+        let v = value(&this.clone().upcast(), &key);
         if v.is_nil() { fallback } else { float(&v) }
     }
     #[func(gd_self)]
@@ -142,7 +142,7 @@ impl GSSimSettingsNode {
         key: StringName,
         #[opt(default=GString::default())] fallback: GString,
     ) -> GString {
-        let v = value(this.upcast_ref(), &key);
+        let v = value(&this.clone().upcast(), &key);
         if v.is_nil() { fallback } else { v.stringify() }
     }
 }

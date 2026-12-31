@@ -85,14 +85,14 @@ pub(crate) fn modal(tree: &Gd<SceneTree>) -> bool {
             .any(|mut node| {
                 static POINTER: Stock =
                     Stock::new("gs_menu_scoreboard_cursor.gd", &["is_pointer_mode"]);
-                if stock(&POINTER, node.upcast_ref()) {
+                if stock(&POINTER, &node.clone().upcast()) {
                     return true;
                 }
-                if stock(&PROFILER, node.upcast_ref()) {
+                if stock(&PROFILER, &node.clone().upcast()) {
                     node.get("_open").booleanize()
-                } else if stock(&BALLOT, node.upcast_ref()) {
+                } else if stock(&BALLOT, &node.clone().upcast()) {
                     node.get("_pointer").booleanize()
-                } else if stock(&EDIT, node.upcast_ref()) {
+                } else if stock(&EDIT, &node.clone().upcast()) {
                     node.get("frees_pointer").booleanize()
                         && (!node.get("looking").booleanize() || node.get("flying").booleanize())
                 } else {

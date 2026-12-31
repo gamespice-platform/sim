@@ -349,7 +349,7 @@ pub(super) fn origin(horde: &mut Obj) -> Vector3 {
         far = point;
         best = next;
     }
-    let preferred = point(horde, 15., 90., false, &StringName::new());
+    let preferred = point(horde, 15., 90., false, &StringName::default());
     if preferred != Vector3::INF {
         return preferred;
     }
@@ -405,7 +405,7 @@ pub(crate) fn mob(horde: &mut Obj, size: i64, target: &StringName) -> i64 {
     }
     let mut origins = Vec::new();
     for _ in 0..(1 + size / 12).min(3) {
-        let spot = point(horde, 18., 55., true, &StringName::new());
+        let spot = point(horde, 18., 55., true, &StringName::default());
         if spot != Vector3::INF {
             origins.push(spot);
         }

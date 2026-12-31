@@ -39,7 +39,7 @@ fn settle(session: &mut Obj) {
     if !previous.is_empty() && lobby::has(&mut lobby, &previous) {
         return;
     }
-    let elected = lobby::elect(&mut lobby, &StringName::new());
+    let elected = lobby::elect(&mut lobby, &StringName::default());
     if elected == previous {
         return;
     }
@@ -73,7 +73,7 @@ fn gone(session: &mut Obj, id: StringName) {
     {
         signals::send(
             &mut signaller,
-            StringName::new(),
+            StringName::default(),
             StringName::from("host"),
             VarDictionary::new(),
         );
@@ -89,7 +89,7 @@ fn departed(session: &mut Obj, id: StringName) {
 fn receive(session: &mut Obj, message: VarDictionary) {
     let id = message
         .get("from")
-        .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
+        .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
     let kind = message
         .get("kind")
         .map_or_else(String::new, |v| v.stringify().to_string());
@@ -119,7 +119,7 @@ fn receive(session: &mut Obj, message: VarDictionary) {
         }
         "left" => departed(session, id),
         "host" => {
-            if id != lobby::elect(&mut lobby, &StringName::new()) {
+            if id != lobby::elect(&mut lobby, &StringName::default()) {
                 return;
             }
             let previous = lobby.get("host_id").to::<StringName>();

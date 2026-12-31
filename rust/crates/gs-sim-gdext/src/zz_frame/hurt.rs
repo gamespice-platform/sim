@@ -103,11 +103,11 @@ fn grunt(client: &Obj, player: &mut Obj, own: bool) {
     };
     let time = Time::singleton().get_ticks_msec();
     if player.has_meta("zz_grunted")
-        && time.saturating_sub(player.get_meta("zz_grunted").to::<u64>()) < 900
+        && time.saturating_sub(player.get_meta("zz_grunted").to::<i64>() as u64) < 900
     {
         return;
     }
-    player.set_meta("zz_grunted", &time.to_variant());
+    player.set_meta("zz_grunted", &(time as i64).to_variant());
     let id = StringName::from(
         format!("grunt_{}{}", voice(player), if own { "_own" } else { "" }).as_str(),
     );

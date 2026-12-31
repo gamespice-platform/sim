@@ -70,7 +70,7 @@ fn blend(
             continue;
         };
         let value = if let (Ok(a), Ok(b)) = (a.try_to::<Color>(), b.try_to::<Color>()) {
-            a.lerp(b, amount as f32).to_variant()
+            a.lerp(b, amount).to_variant()
         } else if let (Ok(a), Ok(b)) = (a.try_to::<Vector3>(), b.try_to::<Vector3>()) {
             a.lerp(b, amount as f32).to_variant()
         } else {

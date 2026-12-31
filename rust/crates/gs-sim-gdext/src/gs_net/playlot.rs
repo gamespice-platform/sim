@@ -156,7 +156,7 @@ mod requests;
 mod scene;
 pub(crate) mod tools;
 pub(crate) fn drop_weapon(bridge: &Obj) {
-    requests::arm(bridge, 7, StringName::new(), "");
+    requests::arm(bridge, 7, StringName::default(), "");
 }
 #[path = "playlot/weapons.rs"]
 mod weapons;

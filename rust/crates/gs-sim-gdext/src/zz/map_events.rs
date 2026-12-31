@@ -317,7 +317,7 @@ fn spawn_object(objects: &mut Obj, object: i64, at: Vector3) -> i64 {
     let id = super::loot::add(
         &mut loot,
         kind,
-        StringName::new(),
+        StringName::default(),
         if ground == Vector3::INF { at } else { ground },
         120.,
         0,
@@ -598,7 +598,7 @@ pub(crate) fn body_event(game: &mut Obj, told: &[Variant]) {
             super::life::die(
                 game,
                 &mut player,
-                StringName::new(),
+                StringName::default(),
                 StringName::from("bled"),
                 None,
             );
@@ -610,7 +610,7 @@ pub(crate) fn body_event(game: &mut Obj, told: &[Variant]) {
             super::life::die(
                 game,
                 &mut player,
-                StringName::new(),
+                StringName::default(),
                 StringName::from("fell"),
                 None,
             );

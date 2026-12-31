@@ -189,7 +189,7 @@ impl Frame {
         let over = up
             && scope
                 .as_ref()
-                .is_some_and(|s| whole(s.upcast_ref(), "mode") == 2);
+                .is_some_and(|s| whole(&s.clone().upcast(), "mode") == 2);
         let fade = if over { 1. - fraction } else { 1. };
         let full = over && fade <= 0.01;
         self.hud.set("_scope_hud", &fade.to_variant());
@@ -225,7 +225,7 @@ impl Frame {
                         hands.clone(),
                     );
                 }
-                if whole(scope.upcast_ref(), "mode") == 1
+                if whole(&scope.clone().upcast(), "mode") == 1
                     && let Some(camera) = self.player.as_ref().and_then(|p| obj(p, "camera"))
                 {
                     let layer = whole(hands, "view_layer");
@@ -281,7 +281,7 @@ impl GSSimHudNode {
     #[func(gd_self)]
     fn present_body(this: Gd<Self>) {
         let control = this.upcast::<Control>();
-        let mut frame = Frame::read(control.upcast_ref());
+        let mut frame = Frame::read(&control.clone().upcast());
         frame.body(&control, control.get_process_delta_time());
     }
     /// The crosshair takes the player camera's field of view.
@@ -293,7 +293,7 @@ impl GSSimHudNode {
     #[func(gd_self)]
     fn present_blind(this: Gd<Self>, delta: f64) {
         let control = this.upcast::<Control>();
-        crate::game_hud::blind(&control, player(control.upcast_ref()).as_ref(), delta);
+        crate::game_hud::blind(&control, player(&control.clone().upcast()).as_ref(), delta);
     }
     #[func(gd_self)]
     fn present_gear(this: Gd<Self>) {

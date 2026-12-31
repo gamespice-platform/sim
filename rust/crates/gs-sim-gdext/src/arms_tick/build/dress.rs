@@ -1,4 +1,5 @@
 //! Keep the first-person body and its two hand rigs on the same atlas.
+use crate::any_dict::AnyPush as _;
 use super::{
     ASSETS, LOOK, Obj, Rig,
     strip::{self, Instance, Skel},

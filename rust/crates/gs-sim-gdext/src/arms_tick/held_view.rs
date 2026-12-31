@@ -191,7 +191,7 @@ impl GSSimViewArms {
                     .bindv(&varray![&host]);
                 model.connect("hands_reached", &callback);
             }
-            fit(model.upcast_mut(), arms.get("held_scale").to());
+            fit(&mut model.clone().upcast(), arms.get("held_scale").to());
             hide(model);
         }
     }

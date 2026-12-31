@@ -160,7 +160,7 @@ fn compose(model: &mut Gun, def: &Obj, weapon: &Gun, art: &Obj, mag: Option<&Gun
         Vector3::ZERO,
         support,
         muzzle,
-        well.to_variant(),
+        well.map_or_else(Variant::nil, |v| v.to_variant()),
         rows,
         Transform3D::IDENTITY,
         false,
@@ -295,7 +295,7 @@ pub(super) fn open(model: &mut Gun) -> bool {
 
 fn stock_open(model: &mut Gun) -> Option<()> {
     close(model);
-    let def = aw_view::model_definition(model.upcast_ref())?;
+    let def = aw_view::model_definition(&model.clone().upcast())?;
     let ticks = def.get("reload_ticks").to::<i64>();
     if ticks <= 0 || !model.is_inside_tree() {
         return None;
@@ -447,7 +447,7 @@ fn begin(heard: &mut Gd<Node>, model: &mut Gun, id: StringName, art: Variant) {
     for (name, value) in fields {
         heard.set(name, &value)
     }
-    let def = aw_view::model_definition(model.upcast_ref())
+    let def = aw_view::model_definition(&model.clone().upcast())
         .filter(|def| def.get("reload_ticks").to::<i64>() > 0);
     heard.set_process(def.is_some());
     let Some(def) = def else { return };

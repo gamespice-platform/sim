@@ -35,8 +35,8 @@ fn layout(bar: &mut Gd<Control>) -> (Array<VarDictionary>, f64) {
         return (layout.at("rows").to(), layout.at("pitch").to());
     }
     let rows = bar.get("rows").to::<Array<VarDictionary>>();
-    let bottom = num(bar.upcast_ref(), "cover_bottom");
-    if rows.is_empty() || bottom.is_infinite() || whole(bar.upcast_ref(), "layout_kind") == 0 {
+    let bottom = num(&bar.clone().upcast(), "cover_bottom");
+    if rows.is_empty() || bottom.is_infinite() || whole(&bar.clone().upcast(), "layout_kind") == 0 {
         return (rows, 40.);
     }
     let room = f64::from(bar.get_size().y) - 20. - bottom - 6.;
@@ -45,7 +45,7 @@ fn layout(bar: &mut Gd<Control>) -> (Array<VarDictionary>, f64) {
         return (rows, pitch);
     }
     let fit = (((room + 3.) / 30. + 0.5).floor() as usize).min(rows.len());
-    let selected = whole(bar.upcast_ref(), "current");
+    let selected = whole(&bar.clone().upcast(), "current");
     let at = rows
         .iter_shared()
         .position(|row| row.at("slot").to::<i64>() == selected)
@@ -68,7 +68,7 @@ fn picture(bar: &mut Gd<Control>, id: &StringName, horizontal: bool) -> (Variant
             bar.call("_load_slot_icon", vslice![*id])
         } else {
             let style =
-                obj(bar.upcast_ref(), "_native_icons").and_then(|class| obj(&class, "shared"));
+                obj(&bar.clone().upcast(), "_native_icons").and_then(|class| obj(&class, "shared"));
             style
                 .and_then(|mut style| crate::icon_sheet::weapon(&mut style, id))
                 .or_else(|| {
@@ -83,7 +83,7 @@ fn picture(bar: &mut Gd<Control>, id: &StringName, horizontal: bool) -> (Variant
     if !horizontal {
         return (icon, icon.is_nil());
     }
-    let Some(mut renders) = obj(bar.upcast_ref(), "_renders") else {
+    let Some(mut renders) = obj(&bar.clone().upcast(), "_renders") else {
         return (icon, false);
     };
     let model = paths
@@ -121,8 +121,8 @@ fn sync(bar: &mut Gd<Control>) {
         return;
     }
     let (rows, pitch) = layout(bar);
-    let horizontal = whole(bar.upcast_ref(), "layout_kind") == 0;
-    let current = whole(bar.upcast_ref(), "current");
+    let horizontal = whole(&bar.clone().upcast(), "layout_kind") == 0;
+    let current = whole(&bar.clone().upcast(), "current");
     let mut scratch = bar.get("_scratch").to::<VarArray>();
     scratch.clear();
     let mut pending = false;
@@ -134,7 +134,7 @@ fn sync(bar: &mut Gd<Control>) {
         scratch.push(&vdict!{"key"=>row.get("key").unwrap_or_else(||slot.clone()),"icon"=>&texture,"name"=>row.at("name"),"id"=>&id,"selected"=>slot.to::<i64>()==current}.to_variant());
     }
     bar.set("_icons_pending", &pending.to_variant());
-    if !godot::global::is_equal_approx(num(bar.upcast_ref(), "stack_pitch"), pitch) {
+    if !godot::global::is_equal_approx(num(&bar.clone().upcast(), "stack_pitch"), pitch) {
         if BAR.own(bar) & 2 != 0 {
             bar.call("set_stack_pitch", vslice![pitch]);
         } else {
@@ -197,7 +197,7 @@ pub(super) fn slots(frame: &mut Frame, bar: &mut Gd<Control>) {
         bar.call("show_slots", vslice![rows, current]);
         return;
     }
-    if bar.get("rows") != rows.to_variant() || whole(bar.upcast_ref(), "current") != current {
+    if bar.get("rows") != rows.to_variant() || whole(&bar.clone().upcast(), "current") != current {
         bar.set("rows", &rows.duplicate_shallow().to_variant());
         bar.set("current", &current.to_variant());
         sync(bar);

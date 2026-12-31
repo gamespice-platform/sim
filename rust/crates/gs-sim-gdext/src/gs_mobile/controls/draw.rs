@@ -25,7 +25,7 @@ fn stick(widget: &mut Gd<Control>, sampler: &Gd<Object>, left: bool) {
     let radius = num(sampler, "stick_radius") as f32 / scale;
     let plate = ink::theme(widget, "plate");
     let edge = ink::theme(widget, "plate_edge");
-    if int(widget.upcast_ref(), "_move_finger") == -1 {
+    if int(&widget.clone().upcast(), "_move_finger") == -1 {
         let size = widget.get_size();
         let x = size.x * num(sampler, "move_zone") as f32 * 0.45;
         let at = Vector2::new(if left { size.x - x } else { x }, size.y - radius - 48.);
@@ -50,12 +50,12 @@ fn stick(widget: &mut Gd<Control>, sampler: &Gd<Object>, left: bool) {
 }
 
 pub(crate) fn draw(widget: &mut Gd<Control>) {
-    if !flag(widget.upcast_ref(), "touch") {
+    if !flag(&widget.clone().upcast(), "touch") {
         return;
     }
     let (Some(sampler), Some(prefs)) = (
-        obj(widget.upcast_ref(), "_touch_sampler"),
-        obj(widget.upcast_ref(), "effective"),
+        obj(&widget.clone().upcast(), "_touch_sampler"),
+        obj(&widget.clone().upcast(), "effective"),
     ) else {
         return;
     };
@@ -66,7 +66,7 @@ pub(crate) fn draw(widget: &mut Gd<Control>) {
         return;
     }
     let Some(buttons) =
-        obj(widget.upcast_ref(), "buttons").and_then(|v| v.try_cast::<Control>().ok())
+        obj(&widget.clone().upcast(), "buttons").and_then(|v| v.try_cast::<Control>().ok())
     else {
         return;
     };
@@ -79,11 +79,11 @@ pub(crate) fn draw(widget: &mut Gd<Control>) {
         return;
     };
     let radius = crate::game_frame::float(&button.at("radius")) as f32
-        * num(buttons.upcast_ref(), "button_scale") as f32;
+        * num(&buttons.clone().upcast(), "button_scale") as f32;
     if radius <= 0. {
         return;
     }
-    let on = obj(widget.upcast_ref(), "autofire").is_some_and(|fire| flag(&fire, "firing"));
+    let on = obj(&widget.clone().upcast(), "autofire").is_some_and(|fire| flag(&fire, "firing"));
     let colour = if on {
         ink::theme(widget, "highlight")
     } else {

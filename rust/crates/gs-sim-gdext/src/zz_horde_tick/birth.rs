@@ -1,5 +1,6 @@
 //! The spawner emits synchronously. Attach health first so each hitbox
 //! resolves its owner to the zombie, then publish the completed NPC.
+use crate::any_dict::AnyPush as _;
 use super::{GSSimZzHordeTick, Obj, dict, int, npc, num, obj, zz_asks};
 use crate::{
     gs_combat,
@@ -204,7 +205,7 @@ fn boxes(horde: &Obj, body: &mut Gd<Node3D>, meta: &VarDictionary) -> Option<Gd<
     }
     set.set(
         "revision",
-        &(int(set.upcast_ref(), "revision") + 1).to_variant(),
+        &(int(&set.clone().upcast(), "revision") + 1).to_variant(),
     );
     set.set("_owner", &body.to_variant());
     Some(set)
@@ -219,12 +220,12 @@ fn health(horde: &Obj, body: &mut Gd<Node3D>, game: &Obj, def: &Obj) -> Option<G
     node.set("max_health", &def.get("max_health"));
     node.set("max_armour", &0.0f64.to_variant());
     node.set("regen_per_second", &0.0f64.to_variant());
-    gs_combat::direct::rate(node.upcast_mut(), int(game, "tick_rate"));
+    gs_combat::direct::rate(&mut node.clone().upcast(), int(game, "tick_rate"));
     body.add_child(&node);
-    let tick = zz_asks::now(game);
-    let rate = int(node.upcast_ref(), "_tick_rate");
-    let delay = (num(node.upcast_ref(), "regen_delay_sec") * rate as f64).round() as i64;
-    let protection = int(node.upcast_ref(), "spawn_protection_ticks");
+    let tick = int(game, "_tick");
+    let rate = int(&node.clone().upcast(), "_tick_rate");
+    let delay = (num(&node.clone().upcast(), "regen_delay_sec") * rate as f64).round() as i64;
+    let protection = int(&node.clone().upcast(), "spawn_protection_ticks");
     node.set("health", &def.get("max_health"));
     node.set("armour", &0.0f64.to_variant());
     node.set("alive", &true.to_variant());
@@ -255,7 +256,7 @@ fn register(horde: &mut Obj, npc: &mut Obj, game: &Obj, def: &Obj, meta: &VarDic
     let Some(mut entities) = obj(game, "entities") else {
         return;
     };
-    let Some(id) = crate::gs_entity::open_npc(&mut entities, body.upcast_ref(), zz_asks::now(game))
+    let Some(id) = crate::gs_entity::open_npc(&mut entities, &body.clone().upcast(), zz_asks::now(game))
         .filter(|&id| id != 0)
     else {
         return;
@@ -273,9 +274,9 @@ fn register(horde: &mut Obj, npc: &mut Obj, game: &Obj, def: &Obj, meta: &VarDic
     gs_combat::direct::register(
         &mut combat,
         id,
-        body.upcast_ref(),
-        set.upcast_mut(),
-        health.upcast_ref(),
+        &body.clone().upcast(),
+        &mut set.clone().upcast(),
+        &health.clone().upcast(),
     );
     gs_combat::set_origin(&mut combat, id, npc::position(npc));
     horde.get("_by_entity").call("set", vslice![id, *npc]);

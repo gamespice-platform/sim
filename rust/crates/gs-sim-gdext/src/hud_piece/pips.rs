@@ -13,7 +13,7 @@ fn theme_font(theme: Option<Gd<Theme>>) -> Option<Gd<Font>> {
     if !theme.get_font_list(THEME).contains(&GString::from("font")) {
         return None;
     }
-    theme.get_font_ex("font").theme_type(THEME).done()
+    theme.get_font("font", THEME)
 }
 
 pub(super) fn theme_font_walk(piece: &Gd<Control>) -> Option<Gd<Font>> {

@@ -1,4 +1,5 @@
 //! Prepare the pose solver once per body and once for each rebuilt set of parts.
+use crate::any_dict::AnyPush as _;
 use super::part::record_kind;
 use crate::ragdoll::GSSimRagdollPose;
 use godot::builtin::AnyArray;
@@ -188,7 +189,7 @@ fn turn(part: &Obj, bone: i32) -> Quaternion {
         .to::<Array<Transform3D>>()
         .at(index)
         .basis
-        .get_rotation_quaternion()
+        .get_quaternion()
 }
 
 pub(super) fn clip(body: &mut Body) {
@@ -292,7 +293,7 @@ pub(super) fn clip(body: &mut Body) {
             let mut q = Quaternion::IDENTITY;
             for &bone in &chain {
                 let local = tracks.get(&bone).map_or_else(
-                    || sk.get_bone_rest(bone).basis.get_rotation_quaternion(),
+                    || sk.get_bone_rest(bone).basis.get_quaternion(),
                     |&t| clip.rotation_track_interpolate(t, at),
                 );
                 q = local * q;

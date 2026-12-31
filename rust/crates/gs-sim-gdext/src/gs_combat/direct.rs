@@ -1,6 +1,7 @@
 //! Direct damage from a map, a landing, or another game rule. The same
 //! health, immunity and death decisions apply as for damage from a shot.
 
+use crate::any_dict::AnyPush as _;
 use super::resolve::{DAMAGE, GSSimCombatShots};
 use crate::stock::Stock;
 use godot::classes::GDScript;

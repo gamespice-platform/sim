@@ -407,7 +407,7 @@ fn taunts(game: &mut Obj) {
         crate::round_use::controls::taunt(
             game,
             &id.to::<StringName>(),
-            &StringName::new(),
+            &StringName::default(),
             true,
             time,
         );
@@ -714,13 +714,13 @@ impl GSSimHsGame {
 impl GSSimHsGame {
     #[func(gd_self)]
     fn _on_taunt_due(this: Gd<Self>, id: StringName, now: f64) {
-        crate::round_use::controls::taunt(&mut this.upcast(), &id, &StringName::new(), true, now);
+        crate::round_use::controls::taunt(&mut this.upcast(), &id, &StringName::default(), true, now);
     }
     #[func(gd_self)]
     fn taunt(
         this: Gd<Self>,
         id: StringName,
-        #[opt(default=StringName::new())] taunt_id: StringName,
+        #[opt(default=StringName::default())] taunt_id: StringName,
     ) -> bool {
         let mut game = this.upcast();
         let time = now(&game);

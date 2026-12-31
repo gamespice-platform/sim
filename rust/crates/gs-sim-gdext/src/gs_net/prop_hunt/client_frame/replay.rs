@@ -25,7 +25,6 @@ fn players(game: &Obj) -> AnyArray {
     game.get("players")
         .to::<AnyDictionary>()
         .values_array()
-        .upcast_any_array()
 }
 fn shot(client: &Obj) -> VarDictionary {
     let (Some(game), Some(native)) = (obj(client, "game"), native(client)) else {
@@ -111,7 +110,7 @@ pub(super) fn death(client: &Obj, victim: &Obj, by: Option<&Obj>, weapon: &Strin
             victim.get("player_id").to(),
             GString::from("out"),
             GString::new(),
-            StringName::new(),
+            StringName::default(),
         )
     };
     if !CAM.extends(&cam) || CAM.own(&cam) & 4 != 0 {

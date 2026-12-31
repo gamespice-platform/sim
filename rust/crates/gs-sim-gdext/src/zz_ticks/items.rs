@@ -1,4 +1,5 @@
 //! The item, round and map events sent at the point of change and applied on arrival.
+use crate::any_dict::AnySet as _;
 use super::signals::{broadcast, peer, session, tell};
 use super::{GSSimZzNetworkNode, Obj, at, int, num, obj, real};
 use crate::net_bits::stream::write_text;
@@ -217,7 +218,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
                 game.set(
                     "remote_next_map",
                     &(if began {
-                        StringName::new()
+                        StringName::default()
                     } else {
                         StringName::from(&map)
                     })

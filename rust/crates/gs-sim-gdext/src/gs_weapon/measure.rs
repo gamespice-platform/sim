@@ -23,7 +23,7 @@ fn gather(node: Gd<Node>, space: &Model) -> Vec<Face> {
         let Some(mesh) = model.get_mesh() else {
             continue;
         };
-        let xf = super::aw_dress::relative(model.upcast_ref(), space);
+        let xf = super::aw_dress::relative(&model.clone().upcast(), space);
         let array = mesh.clone().try_cast::<ArrayMesh>().ok();
         for surface in 0..mesh.get_surface_count() {
             if array
@@ -147,7 +147,7 @@ impl Grid {
 
     fn paint(&self, i: usize) -> VarDictionary {
         let face = &self.faces[i];
-        vdict! {"material"=>&face.material,"uv"=>face.uv}
+        vdict! {"material"=>&face.material.to_variant(),"uv"=>face.uv}
     }
 
     fn sight(&self) -> Option<VarDictionary> {

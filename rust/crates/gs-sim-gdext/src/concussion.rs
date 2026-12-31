@@ -119,7 +119,7 @@ impl GSSimFcHurtSwayNode {
     #[func(gd_self)]
     fn concuss(this: Gd<Self>, at: Vector3, mask: i64) -> f64 {
         let mut node = this.upcast::<Node>();
-        let Some(mut player) = crate::hurt_sway::local(node.upcast_ref()) else {
+        let Some(mut player) = crate::hurt_sway::local(&node.clone().upcast()) else {
             return 0.;
         };
         if !crate::fc_tick::who::living(&mut player) {

@@ -77,7 +77,7 @@ impl GSSimRosterTick {
                 }
                 out.force |= force;
                 out.grant |= grant;
-                out.effects.apply(self.definition(d)??);
+                out.effects.apply(&self.definition(d)??);
             }
         }
         Some(out)

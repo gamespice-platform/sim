@@ -194,7 +194,7 @@ pub(crate) fn cancel(game: &mut Obj, player: &mut Obj) {
     {
         other.set("helped_fraction", &0.0.to_variant());
     }
-    player.set("using", &StringName::new().to_variant());
+    player.set("using", &StringName::default().to_variant());
     player.set("use_target", &(-1i64).to_variant());
     player.set("use_fraction", &0.0.to_variant());
     if using != "deploy" {
@@ -277,7 +277,7 @@ fn blame(game: &mut Obj, damage: &Obj) -> StringName {
         return attacker.get("player_id").to();
     }
     let Some(mut horde) = obj(game, "horde") else {
-        return StringName::new();
+        return StringName::default();
     };
     static HORDE: Stock = Stock::new("zz_horde.gd", &["npc_for_entity"]);
     let npc = if !HORDE.extends(&horde) || HORDE.own(&horde) != 0 {
@@ -287,7 +287,7 @@ fn blame(game: &mut Obj, damage: &Obj) -> StringName {
     };
     crate::zz_tick::as_obj(&npc)
         .and_then(|n| obj(&n, "def"))
-        .map_or_else(StringName::new, |def| {
+        .map_or_else(StringName::default, |def| {
             StringName::from(def.get("id").to_string().as_str())
         })
 }
@@ -347,7 +347,7 @@ pub(crate) fn revive(game: &mut Obj, player: &mut Obj, by: Option<Obj>) {
     player.set("helped_fraction", &0.0.to_variant());
     modifier(player, "zz_down", false);
     fit(player);
-    let mut from = StringName::new();
+    let mut from = StringName::default();
     if let Some(mut by) = by {
         by.set("revives_done", &(int(&by, "revives_done") + 1).to_variant());
         by.set("points", &(int(&by, "points") + 3).to_variant());
@@ -458,7 +458,7 @@ pub(crate) fn die(
     player.set("death", &death);
     player.set(
         "death_weapon",
-        &damage.map_or_else(|| StringName::new().to_variant(), |d| d.get("weapon_id")),
+        &damage.map_or_else(|| StringName::default().to_variant(), |d| d.get("weapon_id")),
     );
     game.emit_signal("player_died", vslice![id, by, why]);
 }

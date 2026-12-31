@@ -173,7 +173,7 @@ pub(crate) fn instance(path: &Variant, zee: bool) -> Option<Model> {
         let mut lifted = cache.get("_lifted").to::<VarDictionary>();
         if !lifted.contains_key(&path) {
             lifted.set(&path, true);
-            super::finish::lift::lift(model.upcast_ref());
+            super::finish::lift::lift(&model.clone().upcast());
         }
     } else {
         super::optic::restyle(&model);

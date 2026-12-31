@@ -50,7 +50,7 @@ fn apply(effect: &Obj) {
         let size = r * 0.45 * (0.35 + 0.65 * ease(t / 0.22));
         let tint = Color::from_rgb(1.0, 0.42, 0.08).lerp(
             Color::from_rgb(0.55, 0.12, 0.05),
-            ((t - 0.1) / 0.5).clamp(0., 1.),
+            f64::from(((t - 0.1) / 0.5).clamp(0., 1.)),
         );
         fade(
             ball,

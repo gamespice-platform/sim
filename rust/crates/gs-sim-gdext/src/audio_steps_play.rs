@@ -326,7 +326,7 @@ impl StepPlay {
             } else {
                 let manager = self.manager.as_ref()?;
                 let ids = crate::audio_passes::stock::steps(
-                    manager.upcast_ref(),
+                    &manager.clone().upcast(),
                     of,
                     table == "_gear_ids",
                 );

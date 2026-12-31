@@ -34,14 +34,14 @@ fn show(node: &mut Gd<Node>, opening: bool, toggle: bool) {
     node.set("_open", &opening.to_variant());
     if own & 8 != 0 {
         node.call("_apply_pause", vslice![opening]);
-    } else if obj(node.upcast_ref(), "config").is_some_and(|c| !flag(&c, "runs_while_open"))
+    } else if obj(&node.clone().upcast(), "config").is_some_and(|c| !flag(&c, "runs_while_open"))
         && let Some(mut tree) = node.get_tree_or_null()
     {
         if opening && !tree.is_paused() {
-            tree.set_paused(true);
+            tree.set_pause(true);
             node.set("_paused_by_us", &true.to_variant());
         } else if !opening && node.get("_paused_by_us").booleanize() {
-            tree.set_paused(false);
+            tree.set_pause(false);
             node.set("_paused_by_us", &false.to_variant());
         }
     }
@@ -52,7 +52,7 @@ fn console(node: &mut Gd<Node>, event: Gd<InputEvent>) {
     if !node.get("enabled").booleanize() {
         return;
     }
-    let Some(config) = obj(node.upcast_ref(), "config") else {
+    let Some(config) = obj(&node.clone().upcast(), "config") else {
         return;
     };
     let action = config.get("open_action").to::<StringName>();
@@ -86,7 +86,7 @@ fn console(node: &mut Gd<Node>, event: Gd<InputEvent>) {
 
 fn panel(control: &mut Gd<Control>, delta: f64) {
     static PANEL: Stock = Stock::new("gs_console_panel.gd", &["_cfg", "_height", "_layout"]);
-    let root_obj = control.upcast_ref::<Object>();
+    let root_obj = &control.clone().upcast::<Object>();
     let own = PANEL.own(root_obj);
     let cfg = if own & 1 != 0 {
         control.call("_cfg", &[]).try_to::<Obj>().ok()
@@ -94,12 +94,12 @@ fn panel(control: &mut Gd<Control>, delta: f64) {
         crate::game_frame::obj(root_obj, "controller")
             .and_then(|c| crate::game_frame::obj(&c, "config"))
     };
-    let snap = whole(control.upcast_ref(), "_snap");
+    let snap = whole(&control.clone().upcast(), "_snap");
     if snap > 0
-        && let Some(mut bar) = crate::game_frame::obj(control.upcast_ref(), "_bar")
+        && let Some(mut bar) = crate::game_frame::obj(&control.clone().upcast(), "_bar")
     {
         let follow = control.get("_follow").booleanize();
-        let restore = num(control.upcast_ref(), "_restore_to");
+        let restore = num(&control.clone().upcast(), "_restore_to");
         let max = num(&bar, "max_value");
         if follow {
             bar.set("value", &max.to_variant());
@@ -114,8 +114,8 @@ fn panel(control: &mut Gd<Control>, delta: f64) {
             }
         }
     }
-    let y = num(control.upcast_ref(), "_current_y");
-    let target = num(control.upcast_ref(), "_target_y");
+    let y = num(&control.clone().upcast(), "_current_y");
+    let target = num(&control.clone().upcast(), "_target_y");
     let moving = (y - target).abs() >= (0.00001 * y.abs()).max(0.00001);
     if moving {
         let fraction = cfg
@@ -140,7 +140,7 @@ fn panel(control: &mut Gd<Control>, delta: f64) {
         control.set("_current_y", &next.to_variant());
         if own & 4 != 0 {
             control.call("_layout", &[]);
-        } else if let Some(mut root) = obj(control.upcast_ref(), "_root") {
+        } else if let Some(mut root) = obj(&control.clone().upcast(), "_root") {
             root.set("offset_top", &next.to_variant());
             root.set("offset_bottom", &(next + height).to_variant());
         }
@@ -148,7 +148,7 @@ fn panel(control: &mut Gd<Control>, delta: f64) {
     } else if !control.is_visible() || target < 0.0 {
         control.set_visible(target >= 0.0);
     }
-    if !moving && whole(control.upcast_ref(), "_snap") == 0 {
+    if !moving && whole(&control.clone().upcast(), "_snap") == 0 {
         control.set_process(false);
     }
 }
@@ -239,7 +239,7 @@ fn window(node: &mut Gd<CanvasLayer>, event: Gd<InputEvent>) {
     static WIN: Stock = Stock::new("gs_profiler_window.gd", &["_apply_opacity", "close_menu"]);
     if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>()
         && let Some(mut frame) =
-            obj(node.upcast_ref(), "_frame").and_then(|v| v.try_cast::<Control>().ok())
+            obj(&node.clone().upcast(), "_frame").and_then(|v| v.try_cast::<Control>().ok())
     {
         let over = frame
             .get_global_rect()
@@ -249,7 +249,7 @@ fn window(node: &mut Gd<CanvasLayer>, event: Gd<InputEvent>) {
             if WIN.own(node) & 1 != 0 {
                 node.call("_apply_opacity", &[]);
             } else if let Some(cfg) =
-                obj(node.upcast_ref(), "profiler").and_then(|p| obj(&p, "config"))
+                obj(&node.clone().upcast(), "profiler").and_then(|p| obj(&p, "config"))
             {
                 let alpha = num(&cfg, "window_opacity");
                 let mut color = frame.get_modulate();
@@ -263,7 +263,7 @@ fn window(node: &mut Gd<CanvasLayer>, event: Gd<InputEvent>) {
         }
     }
     if event.is_action_pressed("ui_cancel") {
-        handled(node.upcast_ref());
+        handled(&node.clone().upcast());
         if WIN.own(node) & 2 != 0 {
             node.call("close_menu", &[]);
             return;

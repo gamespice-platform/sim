@@ -2,6 +2,7 @@
 //! output can move or remove them. Their wire slots are never recycled.
 pub(crate) mod rounds;
 mod sound;
+use crate::any_dict::AnyPush as _;
 use super::{GSSimZzMechanics, entries, flag, object, point, read, whole};
 use crate::{
     game_frame::obj,
@@ -308,7 +309,7 @@ fn solid(owner: &mut Obj, copy: &mut VarDictionary) {
         feature = "volumes"
     ))]
     let placed = if let Some(physics) = obj(owner, "_copy_physics") {
-        crate::zz_horde_tick::birth::layer(physics, body.upcast_mut(), "world");
+        crate::zz_horde_tick::birth::layer(physics, &mut body.clone().upcast(), "world");
         true
     } else {
         false

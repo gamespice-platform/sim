@@ -279,7 +279,7 @@ fn height(character: &mut Gd<Object>) -> f64 {
                         let mount = root
                             .get_node_or_null(&NodePath::from(&path.to_string()))
                             .and_then(|n| n.try_cast::<Node3D>().ok());
-                        mounts.set(&slot, &mount);
+                        mounts.set(&slot, &mount.to_variant());
                         mount
                     };
                     let Some(mount) = mount.filter(Gd::is_instance_valid) else {

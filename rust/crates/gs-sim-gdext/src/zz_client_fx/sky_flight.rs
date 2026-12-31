@@ -56,7 +56,7 @@ fn arrived(view: &mut Gd<Node3D>, kind: i64, at: Vector3, size: f64) {
             let local = view.to_local(at) + Vector3::UP * 0.2;
             let amount = (size * 30.).round().clamp(8., 60.) as i64;
             crate::gs_fx::sparks::burst(
-                view.upcast_mut(),
+                &mut view.clone().upcast(),
                 local,
                 Color::from_rgb(1., 0.55, 0.15),
                 amount,

@@ -173,7 +173,7 @@ fn deal(source: &Resource, plane: &Plane) -> VarArray {
     if any && !rim.is_empty() {
         cap::add(&mut front, &rim, plane.z, plane.grip.x, plane.tube);
     }
-    varray![&front, any.then_some(back)]
+    varray![&front, &any.then_some(back).to_variant()]
 }
 fn part(
     root: &Gd<Node>,
@@ -251,7 +251,7 @@ pub(super) fn split(root: &Gd<Node>, cut: &VarDictionary) -> Option<Surface> {
         .map_or_else(|| GString::from("body"), |v| v.stringify());
     let plane = Plane::new(cut);
     let mut stock = part(root, &name, &plane, cache.clone())?;
-    let inv = under(root, stock.upcast_ref()).affine_inverse();
+    let inv = under(root, &stock.clone().upcast()).affine_inverse();
     if let Some(others) = cut.get("also") {
         for name in crate::any_dict::array(others.to()).iter_shared() {
             let name = name.stringify();
@@ -264,7 +264,7 @@ pub(super) fn split(root: &Gd<Node>, cut: &VarDictionary) -> Option<Surface> {
             else {
                 continue;
             };
-            let xf = inv * under(root, src.upcast_ref());
+            let xf = inv * under(root, &src.clone().upcast());
             src.remove_child(&extra);
             extra.set_name(&format!("{NAME}_{name}"));
             stock.add_child(&extra);

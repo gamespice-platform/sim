@@ -31,11 +31,11 @@ type Panel = Gd<Control>;
 pub(super) fn frame(panel: &mut Panel) {
     if panel.get("_open").booleanize()
         || !panel.get("hover_history").booleanize()
-        || num(panel.upcast_ref(), "history_limit") <= 0.0
+        || num(&panel.clone().upcast(), "history_limit") <= 0.0
     {
         return;
     }
-    let Some(feed) = obj(panel.upcast_ref(), "_feed").and_then(|f| f.try_cast::<Control>().ok())
+    let Some(feed) = obj(&panel.clone().upcast(), "_feed").and_then(|f| f.try_cast::<Control>().ok())
     else {
         return;
     };
@@ -161,7 +161,7 @@ fn link(panel: &mut Panel) {
     {
         return;
     }
-    let height = num(panel.upcast_ref(), "line_height") + num(panel.upcast_ref(), "line_gap");
+    let height = num(&panel.clone().upcast(), "line_height") + num(&panel.clone().upcast(), "line_gap");
     if height <= 0.0 {
         return;
     }
@@ -196,7 +196,7 @@ fn history(panel: &mut Panel) -> VarArray {
     if CHAT.own(panel) & 4096 != 0 {
         return panel.call("_rows", &[]).to();
     }
-    if num(panel.upcast_ref(), "history_limit") > 0. {
+    if num(&panel.clone().upcast(), "history_limit") > 0. {
         let rows = panel.get("_history").to::<VarArray>();
         let filter = panel.get("_filter").to::<StringName>();
         if filter.is_empty() {
@@ -215,7 +215,7 @@ fn history(panel: &mut Panel) -> VarArray {
         return kept;
     }
     let mut rows = VarArray::new();
-    if let Some(feed) = obj(panel.upcast_ref(), "_feed") {
+    if let Some(feed) = obj(&panel.clone().upcast(), "_feed") {
         for line in feed
             .get("_lines")
             .to::<Array<VarDictionary>>()
@@ -229,7 +229,7 @@ fn history(panel: &mut Panel) -> VarArray {
 
 fn show(panel: &mut Panel, rows: VarArray) {
     let Some(mut view) =
-        obj(panel.upcast_ref(), "_history_view").and_then(|v| v.try_cast::<Control>().ok())
+        obj(&panel.clone().upcast(), "_history_view").and_then(|v| v.try_cast::<Control>().ok())
     else {
         return;
     };
@@ -262,9 +262,9 @@ fn show(panel: &mut Panel, rows: VarArray) {
         );
     }
     let count = lines.len().max(1) as i64;
-    let height = (num(panel.upcast_ref(), "line_height") + num(panel.upcast_ref(), "line_gap"))
+    let height = (num(&panel.clone().upcast(), "line_height") + num(&panel.clone().upcast(), "line_gap"))
         * count as f64
-        + num(panel.upcast_ref(), "entry_height");
+        + num(&panel.clone().upcast(), "entry_height");
     view.set_offset(godot::builtin::Side::TOP, -height as f32);
     panel.call("place_tabs", vslice![count]);
     view.queue_redraw();
@@ -295,8 +295,8 @@ fn apply(panel: &mut Panel) {
     }
     let open = panel.get("_open").booleanize();
     let held = open || panel.get("_hover").booleanize();
-    let history_view = obj(panel.upcast_ref(), "_history_view");
-    if let Some(mut feed) = obj(panel.upcast_ref(), "_feed") {
+    let history_view = obj(&panel.clone().upcast(), "_history_view");
+    if let Some(mut feed) = obj(&panel.clone().upcast(), "_feed") {
         feed.set("hold", &held.to_variant());
         feed.set("visible", &(!held || history_view.is_none()).to_variant());
     }
@@ -307,8 +307,8 @@ fn apply(panel: &mut Panel) {
             show(panel, rows);
         }
     }
-    if let Some(mut assist) = obj(panel.upcast_ref(), "_assist") {
-        let emoji = if crate::zz_own::says_again(panel.upcast_ref(), &["emoji_allowed"]) {
+    if let Some(mut assist) = obj(&panel.clone().upcast(), "_assist") {
+        let emoji = if crate::zz_own::says_again(&panel.clone().upcast(), &["emoji_allowed"]) {
             panel.call("emoji_allowed", &[])
         } else {
             (panel.get("emoji_enabled").booleanize() && panel.get("_emoji_policy").booleanize())
@@ -319,12 +319,12 @@ fn apply(panel: &mut Panel) {
             "rebuild_tabs",
             &[panel.get("channels"), panel.get("_filter")],
         );
-        let count = obj(panel.upcast_ref(), "_history_view").map_or(1, |view| {
+        let count = obj(&panel.clone().upcast(), "_history_view").map_or(1, |view| {
             view.get("_lines").to::<Array<VarDictionary>>().len().max(1) as i64
         });
         panel.call("place_tabs", vslice![count]);
     }
-    if let Some(mut prompt) = obj(panel.upcast_ref(), "_prompt") {
+    if let Some(mut prompt) = obj(&panel.clone().upcast(), "_prompt") {
         let channel = panel.get("_channel");
         let channels = panel.get("channels").to::<Array<VarDictionary>>();
         let row = channels
@@ -342,7 +342,7 @@ fn apply(panel: &mut Panel) {
         if let Ok(mut node) = prompt.clone().try_cast::<godot::classes::Label>() {
             if !node.has_meta("label")
                 || node.get_meta("label") != label.to_variant()
-                || node.get_theme_color("font_color", "") != colour
+                || node.get_theme_color("font_color") != colour
             {
                 node.set_meta("label", &label.to_variant());
                 node.set_text(&format!("{label}: "));
@@ -351,7 +351,7 @@ fn apply(panel: &mut Panel) {
         }
         prompt.set("visible", &open.to_variant());
     }
-    if let Some(mut entry) = obj(panel.upcast_ref(), "_entry") {
+    if let Some(mut entry) = obj(&panel.clone().upcast(), "_entry") {
         entry.set("visible", &open.to_variant());
         entry.set("editable", &open.to_variant());
     }
@@ -427,7 +427,7 @@ impl GSSimHudNode {
     fn _draw_backdrop(this: Gd<Self>) {
         let mut window = this.upcast::<Control>();
         let Some(mut view) =
-            obj(window.upcast_ref(), "_history_view").and_then(|v| v.try_cast::<Control>().ok())
+            obj(&window.clone().upcast(), "_history_view").and_then(|v| v.try_cast::<Control>().ok())
         else {
             return;
         };
@@ -443,15 +443,19 @@ impl GSSimHudNode {
         ));
         shape.set_border_color(crate::hud_piece::ink::theme(&window, "plate_edge"));
         let n = |key: &str, default: i32| {
-            if window.has_theme_constant(key, "GSHudPiece") {
-                window.get_theme_constant(key, "GSHudPiece")
+            if window.has_theme_constant_ex(key)
+        .theme_type("GSHudPiece")
+        .done() {
+                window.get_theme_constant_ex(key)
+        .theme_type("GSHudPiece")
+        .done()
             } else {
                 default
             }
         };
         shape.set_border_width_all(n("plate_border", 1));
         shape.set_corner_radius_all(n("plate_radius", 6).max(0));
-        let top = -num(window.upcast_ref(), "line_gap") as f32 * 2. - 4.;
+        let top = -num(&window.clone().upcast(), "line_gap") as f32 * 2. - 4.;
         let size = view.get_size();
         view.draw_style_box(
             &shape,
@@ -459,7 +463,7 @@ impl GSSimHudNode {
                 Vector2::new(-8., top),
                 Vector2::new(
                     size.x + 16.,
-                    size.y - top + num(window.upcast_ref(), "entry_height") as f32 + 4.,
+                    size.y - top + num(&window.clone().upcast(), "entry_height") as f32 + 4.,
                 ),
             ),
         );
@@ -479,7 +483,7 @@ impl GSSimHudNode {
         let Ok(mut entry) = panel.get("_entry").try_to::<Gd<LineEdit>>() else {
             return;
         };
-        let assist = obj(panel.upcast_ref(), "_assist");
+        let assist = obj(&panel.clone().upcast(), "_assist");
         match key.get_keycode() {
             Key::ESCAPE => {
                 if let Some(mut assist) = assist

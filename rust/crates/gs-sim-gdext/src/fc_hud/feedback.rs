@@ -27,7 +27,7 @@ fn age(rows: &Variant, delta: f64, life: f64, fade: f64) -> bool {
     changed
 }
 pub(super) fn feed(control: &mut Gd<Control>, delta: f64) {
-    let life = num(control.upcast_ref(), "lifetime_sec");
+    let life = num(&control.clone().upcast(), "lifetime_sec");
     if life > 0. && age(&control.get("entries"), delta, life, 0.6) {
         control.queue_redraw();
     }
@@ -151,7 +151,7 @@ fn popups(hud: &mut Obj, delta: f64) {
         if POPUP.own(&row) != 0 {
             row.call("step", vslice![elapsed]);
         } else {
-            let bright = flag(row.upcast_ref(), "_bright");
+            let bright = flag(&row.clone().upcast(), "_bright");
             let reveal = if bright {
                 1.
             } else {
@@ -164,7 +164,7 @@ fn popups(hud: &mut Obj, delta: f64) {
                     ((elapsed - 0.08) / 0.16).clamp(0., 1.) as f32
                 });
             }
-            if !godot::global::is_equal_approx(reveal, num(row.upcast_ref(), "_reveal")) {
+            if !godot::global::is_equal_approx(reveal, num(&row.clone().upcast(), "_reveal")) {
                 row.set("_reveal", &reveal.to_variant());
                 row.queue_redraw();
             }
@@ -383,8 +383,8 @@ pub(super) fn present(frame: &mut Frame, delta: f64) {
         if VITALS.own(&vitals) != 0 {
             vitals.call("show_streak", vslice![count, 10i64]);
         } else {
-            let prior = whole(vitals.upcast_ref(), "streak");
-            let full = whole(vitals.upcast_ref(), "streak_full");
+            let prior = whole(&vitals.clone().upcast(), "streak");
+            let full = whole(&vitals.clone().upcast(), "streak_full");
             if prior != count || full != 10 {
                 if count > prior {
                     vitals.set("_since_streak", &0.0f64.to_variant());
@@ -425,7 +425,7 @@ pub(super) fn room(control: &Gd<Control>, hud: &mut Obj) {
                 bottom = f64::from(cover.position.y + cover.size.y - rect.position.y);
             }
         }
-        let before = num(slots.upcast_ref(), "cover_bottom");
+        let before = num(&slots.clone().upcast(), "cover_bottom");
         if before != bottom && !godot::global::is_equal_approx(before, bottom) {
             super::loadout::cover(&mut slots, bottom);
         }
@@ -435,9 +435,9 @@ pub(super) fn room(control: &Gd<Control>, hud: &mut Obj) {
     } else if let Some(mut radar) = child(hud, "radar") {
         let covered = cover.has_area()
             && cover.intersects(Rect2::new(radar.get_position(), radar.get_size()));
-        if covered != flag(radar.upcast_ref(), "_covered") {
+        if covered != flag(&radar.clone().upcast(), "_covered") {
             radar.set("_covered", &covered.to_variant());
-            let opacity = num(radar.upcast_ref(), "opacity");
+            let opacity = num(&radar.clone().upcast(), "opacity");
             alpha(&mut radar, opacity * if covered { 0.25 } else { 1. });
         }
     }
@@ -468,7 +468,7 @@ impl IControl for GSSimFcDamageDirections {
         let mut control = self.to_gd().upcast::<Control>();
         let _free = self.base_mut();
         let hits = control.get("_hits");
-        age(&hits, delta, num(control.upcast_ref(), "life_sec"), 0.);
+        age(&hits, delta, num(&control.clone().upcast(), "life_sec"), 0.);
         if crate::net_glue::len(&hits) == 0 {
             control.set_process(false);
         }
@@ -482,9 +482,9 @@ impl IControl for GSSimFcDamageDirections {
         };
         let inverse = camera.get_global_transform().affine_inverse();
         let centre = control.get_size() * 0.5;
-        let radius = num(control.upcast_ref(), "ring_radius") as f32;
-        let size = num(control.upcast_ref(), "chevron_size") as f32;
-        let life = num(control.upcast_ref(), "life_sec");
+        let radius = num(&control.clone().upcast(), "ring_radius") as f32;
+        let size = num(&control.clone().upcast(), "chevron_size") as f32;
+        let life = num(&control.clone().upcast(), "life_sec");
         let tint = control.get("colour").to::<Color>();
         for entry in control.get("_hits").to::<AnyArray>().iter_shared() {
             let row = entry.to::<VarDictionary>();
@@ -517,7 +517,7 @@ impl INode for GSSimFcPortraitCache {
     fn process(&mut self, _delta: f64) {
         let mut node = self.to_gd().upcast::<Node>();
         let _free = self.base_mut();
-        if Engine::singleton().get_process_frames() as i64 - whole(node.upcast_ref(), "_last_build")
+        if Engine::singleton().get_process_frames() as i64 - whole(&node.clone().upcast(), "_last_build")
             < 2
         {
             return;

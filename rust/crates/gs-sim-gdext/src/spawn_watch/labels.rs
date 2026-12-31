@@ -1,3 +1,4 @@
+use godot::builtin::math::ApproxEq;
 use crate::game_frame::num;
 use crate::net_glue::flag;
 use crate::stock::Stock;
@@ -263,7 +264,7 @@ impl INode3D for GSSimSpawnCheckViewNode {
         };
         let transform = camera.get_global_transform();
         if !flag(&view, "_spread_dirty")
-            && transform.is_equal_approx(view.get("_spread_cam").to::<Transform3D>())
+            && transform.approx_eq(&view.get("_spread_cam").to::<Transform3D>())
         {
             return;
         }
@@ -280,6 +281,6 @@ impl INode3D for GSSimSpawnCheckViewNode {
 impl GSSimSpawnCheckViewNode {
     #[func(gd_self)]
     fn spread_labels(this: Gd<Self>, cam: Gd<Camera3D>) -> i64 {
-        spread(this.upcast_ref(), &cam)
+        spread(&this.clone().upcast(), &cam)
     }
 }

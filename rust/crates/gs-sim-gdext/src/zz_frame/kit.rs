@@ -39,7 +39,7 @@ fn hand(at: Vector3, turn: f32) -> Gd<Node3D> {
 fn follow(view: &mut Gd<Node3D>) {
     let held = !view.get("_item").to::<StringName>().is_empty();
     let mut visible = false;
-    if let Some(mut gun) = node3d(view.upcast_ref(), "_gun") {
+    if let Some(mut gun) = node3d(&view.clone().upcast(), "_gun") {
         let mut rotation = gun.get_rotation();
         rotation.y = if held { std::f32::consts::PI } else { 0. };
         gun.set_rotation(rotation);
@@ -59,7 +59,7 @@ fn item(view: &mut Gd<Node3D>, item: &StringName) {
         return;
     }
     let kit = *item == "medkit";
-    let mut model = if let Some(mut model) = floor::model(view.upcast_ref(), &item.to_string()) {
+    let mut model = if let Some(mut model) = floor::model(&view.clone().upcast(), &item.to_string()) {
         model.set_scale(Vector3::ONE * if kit { 0.6 } else { 0.75 });
         model
     } else {
@@ -90,7 +90,7 @@ fn item(view: &mut Gd<Node3D>, item: &StringName) {
 }
 
 fn replace(view: &mut Gd<Node3D>, mut gun: Gd<Node3D>, id: &StringName) {
-    if let Some(mut previous) = node3d(view.upcast_ref(), "_gun")
+    if let Some(mut previous) = node3d(&view.clone().upcast(), "_gun")
         && previous != gun
         && previous.has_meta("zz_supply_follow")
     {
@@ -262,7 +262,7 @@ fn armed(client: &Obj, session: i64, on: bool) {
         let Some(mut other) = pins::player(client, session) else {
             return;
         };
-        let id = crate::zz_client_fx::hands_watch::held(other.upcast_ref());
+        let id = crate::zz_client_fx::hands_watch::held(&other.clone().upcast());
         show(&mut other, &id, on, Vector3::new(0.3, 1.3, -0.25));
         return;
     }
@@ -272,7 +272,7 @@ fn armed(client: &Obj, session: i64, on: bool) {
     let id = obj(client, "weapons")
         .and_then(|rig| obj(&rig, "arsenal"))
         .and_then(|arsenal| crate::held_slot::current_def(&arsenal).try_to::<Obj>().ok())
-        .map_or_else(StringName::new, |def| def.get("id").to());
+        .map_or_else(StringName::default, |def| def.get("id").to());
     show(&mut camera, &id, on, Vector3::new(0.24, -0.16, -0.5));
 }
 

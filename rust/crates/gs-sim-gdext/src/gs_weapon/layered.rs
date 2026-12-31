@@ -215,7 +215,7 @@ pub(super) fn setup_stock(layers: &mut Gd<Node>, bus: &StringName, first: bool) 
         crate::any_dict::element(&guns.get("dirs")),
     ] {
         for gun in ids.keys_array().iter_shared() {
-            register_gun(layers.upcast_mut(), &gun.to());
+            register_gun(&mut layers.clone().upcast(), &gun.to());
         }
     }
     layers.set("_ready_ok", &true.to_variant());
@@ -255,7 +255,7 @@ impl GSSimRigHooks {
     }
     #[func]
     fn aw_register_gun(mut layers: Gd<Node>, gun: StringName) {
-        register_gun(layers.upcast_mut(), &gun)
+        register_gun(&mut layers.clone().upcast(), &gun)
     }
     #[func]
     fn aw_shared_layers(pool: Gd<Node>, bus: StringName) -> Option<Gd<Node>> {

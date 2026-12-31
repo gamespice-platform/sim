@@ -33,7 +33,7 @@ static BELT: Stock = Stock::new("zee_belt_feed.gd", &["step"]);
 static CHARGE: Stock = Stock::new("zee_charge_fx.gd", &["note_fired"]);
 
 pub(in crate::gs_weapon) fn used(model: &mut Gd<Node3D>, outcome: &Obj) {
-    if !super::view(model.upcast_ref(), 1) {
+    if !super::view(&model.clone().upcast(), 1) {
         model.call("on_used", vslice![*outcome]);
         return;
     }
@@ -134,7 +134,7 @@ fn flash(model: &Gd<Node3D>) -> f64 {
     if !SIGHTS.extends(model) || SIGHTS.own(model) != 0 {
         return model.clone().call("flash_scale", &[]).to();
     }
-    let view = model.upcast_ref::<Object>();
+    let view = &model.clone().upcast::<Object>();
     if super::aim::is_scoped(view) {
         super::aim::aim_fov_scale(view).clamp(0.1, 1.0)
     } else {
@@ -244,12 +244,12 @@ pub(in crate::gs_weapon) fn draw(
 ) {
     fx.set("first_person_flash_scale", &flash(model).to_variant());
     fx.set("rail_charge", &rig.get("charge_shown"));
-    if super::view(model.upcast_ref(), 16) {
+    if super::view(&model.clone().upcast(), 16) {
         note(model)
     } else {
         model.clone().call("note_fired", &[]);
     }
-    let at = follow(model.upcast_ref())
+    let at = follow(&model.clone().upcast())
         .unwrap_or_else(|| model.clone().call("muzzle_transform", &[]).to());
     super::fx::local(fx, outcome, at, id);
     if kind != 1 {
@@ -315,7 +315,7 @@ pub(super) fn person(model: &mut Gd<Node3D>) -> Option<Obj> {
     }
     if let Ok(person) = model.get("_owner_cache").try_to::<Gd<Node>>()
         && person.is_instance_valid()
-        && person.is_ancestor_of(model)
+        && person.is_ancestor_of(&*model)
     {
         return Some(person.upcast());
     }
@@ -410,7 +410,7 @@ fn action(model: &mut Gd<Node3D>, throwing: bool) {
     if own & 16 != 0 {
         model.call("_start_action", vslice![keys, seconds, throwing]);
     } else {
-        if super::world(model.upcast_ref(), 64) {
+        if super::world(&model.clone().upcast(), 64) {
             super::reset(&mut model.clone().upcast::<Object>(), true)
         } else {
             model.call("_reset_slot", &[]);
@@ -458,7 +458,7 @@ pub(crate) fn fired(model: &mut Gd<Node3D>, recoil: Vector2, kind: i64, shown: b
     let Some(mut fx) = effects(model) else {
         return;
     };
-    let at = follow(model.upcast_ref()).unwrap_or_else(|| model.call("muzzle_transform", &[]).to());
+    let at = follow(&model.clone().upcast()).unwrap_or_else(|| model.call("muzzle_transform", &[]).to());
     let direction = if WORLD.own(model) & 2 != 0 {
         model.call("muzzle_direction", &[]).to()
     } else if let (Ok(gun), Ok(art)) = (

@@ -37,11 +37,11 @@ pub(super) fn cut(
             let name = if bone >= 0 {
                 skeleton.get_bone_name(bone)
             } else {
-                skin.get_bind_name(index)
+                GString::from(&skin.get_bind_name(index))
             };
             bones
                 .iter_shared()
-                .any(|b| b.stringify() == GString::from(&name))
+                .any(|b| b.stringify() == name)
         })
         .collect();
     let mut dst = ArrayMesh::new_gd();

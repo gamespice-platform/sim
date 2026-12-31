@@ -21,12 +21,12 @@ pub(crate) fn scatter(owner: &Obj) -> Scatter {
     Scatter::new(
         owner.get("seed_value").to::<i64>(),
         gs_sim_hunger::V2 {
-            x: f64::from(area.position.x),
-            y: f64::from(area.position.y),
+            x: area.position.x,
+            y: area.position.y,
         },
         gs_sim_hunger::V2 {
-            x: f64::from(area.size.x),
-            y: f64::from(area.size.y),
+            x: area.size.x,
+            y: area.size.y,
         },
         owner.get("margin").to::<f64>(),
     )

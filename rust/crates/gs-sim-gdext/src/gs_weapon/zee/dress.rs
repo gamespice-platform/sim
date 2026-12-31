@@ -222,7 +222,7 @@ pub(super) fn reach(art: &Obj, fit: &Obj) -> f64 {
         let mount = mount.to::<StringName>();
         if socket(&weapon, &mount).is_none() {
             let mut node = Node3D::new_alloc();
-            node.set_name(&GString::from(format!("socket_{mount}").as_str()));
+            node.set_name(&format!("socket_{mount}"));
             node.set_transform(at.to());
             weapon.add_child(&node);
         }

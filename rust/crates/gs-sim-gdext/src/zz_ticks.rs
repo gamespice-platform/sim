@@ -641,7 +641,7 @@ impl GSSimZzTicks {
                     feature = "figure",
                     feature = "present"
                 ))]
-                crate::zz::loot::remove(&mut loot, id.to(), StringName::new());
+                crate::zz::loot::remove(&mut loot, id.to(), StringName::default());
                 #[cfg(not(all(
                     feature = "survivors",
                     feature = "zombie",
@@ -713,7 +713,7 @@ impl GSSimZzTicks {
                             feature = "figure",
                             feature = "volumes"
                         ))]
-                        crate::zz::loot::remove(&mut loot, id.to(), StringName::new());
+                        crate::zz::loot::remove(&mut loot, id.to(), StringName::default());
                         #[cfg(not(all(
                             feature = "survivors",
                             feature = "zombie",

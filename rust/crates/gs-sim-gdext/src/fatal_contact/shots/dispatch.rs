@@ -1,5 +1,6 @@
 //! The combat world attached to a roster is kept between ticks. Only changed rules and
 //! surfaces cross into the world, and only a replacement hook asks a game script.
+use crate::any_dict::AnySet as _;
 use crate::gs_combat::{direct, seats::GSSimBodySeats, shot_rows::GSSimShotRows};
 use crate::gs_weapon::definitions;
 use crate::stock::Stock;
@@ -478,7 +479,7 @@ fn listen(shots: &mut Obj, name: &str, target: Option<&Obj>, signal: &str, hook:
     {
         old.disconnect(signal, hook);
     }
-    shots.set(name, &target.to_variant());
+    shots.set(name, &target.cloned().to_variant());
     if let Some(mut target) = target.cloned()
         && target.has_signal(signal)
         && !target.is_connected(signal, hook)

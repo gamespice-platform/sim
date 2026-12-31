@@ -251,7 +251,7 @@ fn taunts(game: &mut Obj) {
         crate::round_use::controls::taunt(
             game,
             &id.to::<StringName>(),
-            &StringName::new(),
+            &StringName::default(),
             true,
             now,
         );

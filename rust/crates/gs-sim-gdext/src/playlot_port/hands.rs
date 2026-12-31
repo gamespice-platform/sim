@@ -362,7 +362,7 @@ impl Pass<'_> {
         }
         let with = [
             gun.get(&k.wielder),
-            now.as_ref().or(before.as_ref()).to_variant(),
+            now.as_ref().or(before.as_ref()).cloned().to_variant(),
             now.is_some().to_variant(),
         ];
         self.bridge.call(&k.on_held_changed, &with);

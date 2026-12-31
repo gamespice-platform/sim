@@ -351,7 +351,7 @@ fn wall_barrel(rig: &mut Rig, ctx: &mut Gd<Object>, hand: &mut Held, bound: bool
     let other = if id == def.get(&k.id) {
         None
     } else {
-        ads(rules, &id, k)
+        ads(rules, &id)
     };
     let Some(row) = other
         .as_ref()
@@ -820,7 +820,7 @@ impl GSSimRigTurn {
     ) -> Basis {
         crate::calls::hit("GSSimRigTurn.wall_barrel");
         on(rig, |rig, k, _| {
-            let row = ads(&held::<Object>(&rig.me, &k.ads_rules)?, &art.get(&k.id), k)?;
+            let row = ads(&held::<Object>(&rig.me, &k.ads_rules)?, &art.get(&k.id))?;
             let gun = Barrel {
                 art: &art,
                 wall: &row.wall,

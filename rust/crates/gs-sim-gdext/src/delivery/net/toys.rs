@@ -41,7 +41,7 @@ fn entity(bridge: &mut Obj, toy: Option<Obj>, parent: &Obj, id: i64) -> Option<O
         parent.clone()
     } else {
         let mut holder = Node3D::new_alloc();
-        holder.set_name(&GString::from(&format!("Toy{}", nodes(bridge).len())));
+        holder.set_name(&format!("Toy{}", nodes(bridge).len()));
         parent.add_child(&holder);
         holder.upcast::<Node>()
     };

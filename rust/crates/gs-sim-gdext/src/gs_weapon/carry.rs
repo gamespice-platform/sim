@@ -1,4 +1,5 @@
 //! Inventory traversal, weight limits and forced removals for GSWeaponArsenal.
+use crate::any_dict::AnyPush as _;
 use super::arsenal::GSSimArsenalTurn;
 use crate::stock::Stock;
 use godot::builtin::AnyArray;

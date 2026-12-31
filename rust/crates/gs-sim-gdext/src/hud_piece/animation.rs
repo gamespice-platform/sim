@@ -48,8 +48,8 @@ pub(super) fn frame(piece: &mut Gd<Control>, delta: f64, editor: bool) {
 
 pub(super) fn vitals(piece: &mut Gd<Control>, delta: f64) {
     let hooks = VITALS.own(piece);
-    let since = num(piece.upcast_ref(), "_since_streak");
-    let ease = num(piece.upcast_ref(), "ease_sec");
+    let since = num(&piece.clone().upcast(), "_since_streak");
+    let ease = num(&piece.clone().upcast(), "ease_sec");
     let mut changed = since < 0.3;
     piece.set("_since_streak", &(since + delta).to_variant());
     let step = if ease <= 0.0 {
@@ -77,7 +77,7 @@ pub(super) fn vitals(piece: &mut Gd<Control>, delta: f64) {
         let target = if hooks & mask != 0 {
             piece.call(method, &[]).to::<f64>()
         } else {
-            let hud = piece.upcast_ref();
+            let hud = &piece.clone().upcast();
             let maximum = if mask == 8 {
                 num(hud, total).max(1.0)
             } else {
@@ -85,7 +85,7 @@ pub(super) fn vitals(piece: &mut Gd<Control>, delta: f64) {
             };
             (num(hud, amount) / maximum).clamp(0.0, 1.0)
         };
-        let before = num(piece.upcast_ref(), field);
+        let before = num(&piece.clone().upcast(), field);
         let next = before + (target - before) * step;
         let after = if ease <= 0.0 || (next - target).abs() < 0.001 {
             target
@@ -107,7 +107,7 @@ pub(super) fn damage(piece: &mut Gd<Control>, delta: f64) {
     if entries.is_empty() {
         return;
     }
-    let life = num(piece.upcast_ref(), "life_sec");
+    let life = num(&piece.clone().upcast(), "life_sec");
     for i in (0..entries.len()).rev() {
         let mut entry = entries.at(i);
         let age = entry.at("age").to::<f64>() + delta;
@@ -121,8 +121,8 @@ pub(super) fn damage(piece: &mut Gd<Control>, delta: f64) {
 }
 
 pub(super) fn hit(piece: &mut Gd<Control>, delta: f64) {
-    let age = num(piece.upcast_ref(), "age");
-    if age <= num(piece.upcast_ref(), "life") {
+    let age = num(&piece.clone().upcast(), "age");
+    if age <= num(&piece.clone().upcast(), "life") {
         piece.set("age", &(age + delta).to_variant());
         piece.queue_redraw();
     }
@@ -145,7 +145,7 @@ fn loadout(piece: &mut Gd<Control>, delta: f64) {
             moving = true;
         }
     }
-    let hud = piece.upcast_ref();
+    let hud = &piece.clone().upcast();
     let share = if piece.get("_weight_on").booleanize() {
         (num(hud, "_carried") / num(hud, "_limit")).min(1.0)
     } else {

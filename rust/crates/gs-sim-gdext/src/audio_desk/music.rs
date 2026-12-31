@@ -128,7 +128,7 @@ pub(crate) fn stop(manager: &mut Obj, seconds: f64) {
     if !MANAGER.extends(manager) || MANAGER.own(manager) & 2 != 0 {
         manager.call("stop_music", vslice![seconds]);
     } else {
-        play(manager, &StringName::new(), seconds);
+        play(manager, &StringName::default(), seconds);
     }
 }
 

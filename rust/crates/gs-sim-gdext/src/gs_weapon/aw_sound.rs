@@ -282,6 +282,6 @@ impl GSSimRigHooks {
     }
     #[func]
     fn aw_shove(def: Option<Gd<Object>>) -> Array<f64> {
-        Array::from(kick(def).to_vec())
+        Array::from(&kick(def))
     }
 }

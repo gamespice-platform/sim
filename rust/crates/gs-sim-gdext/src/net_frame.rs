@@ -85,7 +85,7 @@ impl GSSimNetManagerNode {
     #[func]
     fn get_send_fn(&self) -> Callable {
         let owner = self.to_gd();
-        if object(owner.upcast_ref(), "latency")
+        if object(&owner.clone().upcast(), "latency")
             .is_some_and(|latency| number(&latency, "_effective") > 0.0)
         {
             owner.callable("_delayed_send")
@@ -103,7 +103,7 @@ impl GSSimNetManagerNode {
 
     #[func(gd_self)]
     fn _delayed_send(this: Gd<Self>, peer_id: i64, payload: PackedByteArray, delivery: i64) {
-        let Some(latency) = object(this.upcast_ref(), "latency") else {
+        let Some(latency) = object(&this.clone().upcast(), "latency") else {
             return;
         };
         let callback = this.callable("_deliver_held").bind(&[

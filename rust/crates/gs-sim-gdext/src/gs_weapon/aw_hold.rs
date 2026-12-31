@@ -160,7 +160,7 @@ fn stock_tell(model: &mut Gun, owner: Option<Obj>) {
         if carry.has_method("set_kick") {
             kick(
                 &mut carry,
-                aw_sound::kick(aw_view::model_definition(model.upcast_ref())),
+                aw_sound::kick(aw_view::model_definition(&model.clone().upcast())),
             );
         }
     }

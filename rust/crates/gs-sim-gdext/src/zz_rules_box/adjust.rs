@@ -1,4 +1,5 @@
 //! Survivor damage gates, team damage windows and zombie-specific box modifiers.
+use crate::any_dict::AnySet as _;
 use super::{GSSimZzBoxRules, summary};
 use crate::{
     game_frame::{float, num, obj},
@@ -151,8 +152,8 @@ fn team_hit(game: &mut Obj, shot: &mut Obj) {
     if reflects(&mut team, &by) {
         shot.set("victim", &shot.get("attacker"));
         let mut context = dict(shot, "context");
-        context.set("why", StringName::from("reflected"));
-        context.set("reflected_from", victim.get("entity_id"));
+        context.set("why", &StringName::from("reflected"));
+        context.set("reflected_from", &victim.get("entity_id"));
     }
 }
 

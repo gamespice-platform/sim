@@ -229,7 +229,7 @@ fn clear(loot: &mut Obj, at: Vector3) {
             row.at("at").to::<Vector3>()
         };
         if place.distance_to(at) < 1.6 {
-            loot::remove(loot, id.to(), StringName::new());
+            loot::remove(loot, id.to(), StringName::default());
         }
     }
 }
@@ -270,8 +270,8 @@ pub(super) fn restock(survival: &mut Obj) -> i64 {
         let gun = weapons.draw(&tier, &mut rng);
         let heal = if rng.randf() < 0.5 { "medkit" } else { "pills" };
         let mut items = vec![
-            ("ammo", StringName::new(), Vector3::new(-0.45, 0., 0.)),
-            (heal, StringName::new(), Vector3::ZERO),
+            ("ammo", StringName::default(), Vector3::new(-0.45, 0., 0.)),
+            (heal, StringName::default(), Vector3::ZERO),
             ("weapon", gun, Vector3::new(0.45, 0., 0.)),
         ];
         if index >= 3 {

@@ -254,7 +254,7 @@ fn set_wheel(host: &mut Obj, index: usize, event: &mut VarDictionary) {
             wheeled::apply(&mut chassis);
         }
     } else {
-        let slip = num(wheel.upcast_ref(), "wheel_friction_slip") * grip;
+        let slip = num(&wheel.clone().upcast(), "wheel_friction_slip") * grip;
         wheel.set("wheel_friction_slip", &slip.to_variant());
     }
     let scale = if state == 1 { popped } else { 1.0 - 0.1 * wear };

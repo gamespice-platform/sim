@@ -174,7 +174,7 @@ pub(super) fn give(
                 .get("_armed_of")
                 .to::<VarDictionary>()
                 .get(id)
-                .unwrap_or_else(|| StringName::new().to_variant());
+                .unwrap_or_else(|| StringName::default().to_variant());
             toy.set("armed", &armed);
             if !toy.get("place_build").is_nil() {
                 bridge.call("_rig_spawn_toy", vslice![id, toy]);

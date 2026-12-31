@@ -306,7 +306,7 @@ impl ILabel for GSSimWipeoutBlurb {
     fn process(&mut self, delta: f64) {
         let mut label = self.to_gd().upcast::<Label>();
         let _free = self.base_mut();
-        let left = num(label.upcast_ref(), "_left");
+        let left = num(&label.clone().upcast(), "_left");
         if left <= 0.0 {
             return;
         }

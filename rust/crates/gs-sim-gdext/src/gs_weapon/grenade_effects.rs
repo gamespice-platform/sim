@@ -279,7 +279,7 @@ impl GSSimGrenade {
                     let mut ray = godot::classes::PhysicsRayQueryParameters3D::new_gd();
                     ray.set_from(from);
                     ray.set_to(to);
-                    ray.set_collision_mask(crate::zz_asks::world_mask(game.upcast_ref()) as u32);
+                    ray.set_collision_mask(crate::zz_asks::world_mask(&game.clone().upcast()) as u32);
                     return space.intersect_ray(&ray).is_empty();
                 }
             }

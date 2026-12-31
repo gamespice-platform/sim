@@ -126,23 +126,23 @@ impl GSSimRandomStream {
     }
     #[func(gd_self)]
     fn at(this: Gd<Self>, index: i64) -> i64 {
-        value(key(this.upcast_ref()), index)
+        value(key(&this.clone().upcast()), index)
     }
     #[func(gd_self)]
     fn unit_at(this: Gd<Self>, index: i64) -> f64 {
-        unit_at(key(this.upcast_ref()), index)
+        unit_at(key(&this.clone().upcast()), index)
     }
     #[func(gd_self)]
     fn range_i_at(this: Gd<Self>, index: i64, lo: i64, hi: i64) -> i64 {
-        range(key(this.upcast_ref()), index, lo, hi)
+        range(key(&this.clone().upcast()), index, lo, hi)
     }
     #[func(gd_self)]
     fn range_f_at(this: Gd<Self>, index: i64, lo: f64, hi: f64) -> f64 {
-        lo + unit_at(key(this.upcast_ref()), index) * (hi - lo)
+        lo + unit_at(key(&this.clone().upcast()), index) * (hi - lo)
     }
     #[func(gd_self)]
     fn chance_at(this: Gd<Self>, index: i64, p: f64) -> bool {
-        unit_at(key(this.upcast_ref()), index) < p
+        unit_at(key(&this.clone().upcast()), index) < p
     }
     #[func(gd_self)]
     fn next(this: Gd<Self>) -> i64 {

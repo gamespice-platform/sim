@@ -162,7 +162,7 @@ pub(super) fn roots(weapon: Option<Model>, dressed: &VarDictionary, zee: bool) -
     let mut roots = VarArray::new();
     if !zee && dressed.get("scoped").is_some_and(|v| v.booleanize()) {
         if let Some(weapon) = weapon {
-            for mut mesh in meshes(weapon.upcast_ref(), false, false) {
+            for mut mesh in meshes(&weapon.clone().upcast(), false, false) {
                 if let Some(resource) = mesh.get_mesh() {
                     wear(&mut mesh, &original(&resource));
                 }
@@ -215,7 +215,7 @@ pub(super) fn front(
             continue;
         };
         let mesh = original(&mesh);
-        let xf = aw_dress::relative(model.upcast_ref(), holder);
+        let xf = aw_dress::relative(&model.clone().upcast(), holder);
         if xf.basis.determinant().abs() <= 1e-12 {
             continue;
         }
@@ -304,7 +304,7 @@ fn register(script: &Gd<Script>, key: &GString, source: &Resource, row: &VarDict
             let entry = varray![
                 mesh.surface_get_primitive_type(i).ord(),
                 &mesh.surface_get_arrays(i),
-                mesh.surface_get_format(i).ord(),
+                mesh.surface_get_format(i).ord() as i64,
                 &plug.surface_get_arrays(i)
             ];
             surfaces.push(&entry.to_variant());
@@ -355,7 +355,7 @@ pub(super) fn apply(
                 }
                 continue;
             };
-            let xf = aw_dress::relative(mesh.upcast_ref(), holder);
+            let xf = aw_dress::relative(&mesh.clone().upcast(), holder);
             if xf.basis.determinant().abs() <= 1e-12 {
                 continue;
             }

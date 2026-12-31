@@ -1105,7 +1105,7 @@ impl GSSimZzFrame {
         if on != flag(c, "_arms_downed") {
             c.set("_arms_downed", &on.to_variant());
             #[cfg(feature = "arms")]
-            if !crate::zz_own::says_again(arms.upcast_ref(), &["set_downed"]) {
+            if !crate::zz_own::says_again(&arms.clone().upcast(), &["set_downed"]) {
                 arms.set("_downed", &on.to_variant());
                 crate::arms_tick::mode(&mut arms);
             } else {
@@ -1166,7 +1166,7 @@ impl GSSimZzFrame {
             else {
                 return;
             };
-            size_model(&mut script, arms.upcast_ref(), model, c.get("_held_pose"));
+            size_model(&mut script, &arms.clone().upcast(), model, c.get("_held_pose"));
         }
     }
 

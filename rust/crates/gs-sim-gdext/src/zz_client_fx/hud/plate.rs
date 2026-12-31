@@ -260,7 +260,7 @@ pub(super) fn hands(hud: &Obj, me: &Obj) {
         let colour = Color::from_rgb(0.95, 0.85, 0.35);
         let pulse = 0.5 + 0.5 * (Time::singleton().get_ticks_msec() as f32 / 90.0).sin();
         fill.set_color(if using == "deploy" {
-            colour.lerp(Color::from_rgb(1.0, 0.45, 0.2), pulse)
+            colour.lerp(Color::from_rgb(1.0, 0.45, 0.2), f64::from(pulse))
         } else {
             colour
         });

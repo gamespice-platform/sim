@@ -67,7 +67,7 @@ pub(in crate::fc_tick) fn kind(presentation: &mut Obj, player: &Obj) -> StringNa
         };
         let kit = presentation
             .get_script()
-            .and_then(|s| object(s.upcast_ref(), "FcStepGear"))
+            .and_then(|s| object(&s.clone().upcast(), "FcStepGear"))
             .and_then(|class| class.get("kit_bodies").try_to::<Array<StringName>>().ok());
         if kit.is_some_and(|parts| parts.contains(&StringName::from(&part))) {
             return StringName::from("tactical");

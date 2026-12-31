@@ -33,8 +33,8 @@ fn wound(piece: &mut Gd<Control>, rules: Option<&Obj>, fraction: f64, delta: f64
         piece.set("_last", &(-1.0f64).to_variant());
         return 0.;
     };
-    let last = num(piece.upcast_ref(), "_last");
-    let mut spatter = num(piece.upcast_ref(), "_spatter");
+    let last = num(&piece.clone().upcast(), "_last");
+    let mut spatter = num(&piece.clone().upcast(), "_spatter");
     let fade = num(rules, "blood_fade_sec");
     if fade <= 0. {
         spatter = 0.;

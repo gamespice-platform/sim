@@ -21,13 +21,13 @@ static ICON: Stock = Stock::new(
 static SCORE: Stock = Stock::new("gs_score_strip.gd", &["under_text", "_side", "footprint"]);
 
 pub(crate) fn n(p: &Piece, name: &str) -> f32 {
-    num(p.upcast_ref(), name) as f32
+    num(&p.clone().upcast(), name) as f32
 }
 pub(crate) fn i(p: &Piece, name: &str) -> i64 {
-    whole(p.upcast_ref(), name)
+    whole(&p.clone().upcast(), name)
 }
 pub(crate) fn on(p: &Piece, name: &str) -> bool {
-    flag(p.upcast_ref(), name)
+    flag(&p.clone().upcast(), name)
 }
 
 fn ammo(p: &mut Piece, draw: bool) -> Rect2 {
@@ -240,7 +240,7 @@ fn position(p: &mut Piece, row: &VarDictionary) -> Option<Vector2> {
     Some(p.get_global_transform().affine_inverse() * camera.unproject_position(point))
 }
 fn damage(p: &mut Piece, draw: bool) -> Rect2 {
-    let life = num(p.upcast_ref(), "life_sec");
+    let life = num(&p.clone().upcast(), "life_sec");
     let rise = n(p, "rise_px");
     let mut rect = Rect2::default();
     for row in p.get("entries").to::<Array<VarDictionary>>().iter_shared() {
@@ -266,7 +266,7 @@ fn damage(p: &mut Piece, draw: bool) -> Rect2 {
         let at = pos + Vector2::new(drift - 60., -rise * (1. - (1. - t).powi(2)) as f32);
         let pop = 1. + 0.6 * (1. - age / 0.1).max(0.);
         let size = (num(
-            p.upcast_ref(),
+            &p.clone().upcast(),
             if head { "headshot_size" } else { "font_size" },
         ) * pop)
             .round() as i32;

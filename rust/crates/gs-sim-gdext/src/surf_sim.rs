@@ -76,7 +76,7 @@ fn count(sim: &Obj, arr: &[f64], ticks: i64, flags: i64) {
     .enumerate()
     {
         if i == 15 {
-            motor.set(key, &arr[i].to_variant());
+            motor.set(*key, &arr[i].to_variant());
         } else if !(7..10).contains(&i) && arr[i] != 0.0 {
             add(&mut motor, key, arr[i] as i64);
         }

@@ -80,7 +80,7 @@ pub(crate) fn finish(cam: &mut Gd<Node>, skipped: bool) {
         return;
     }
     cam.set("state", &0i64.to_variant());
-    if let Some(mut banner) = obj(cam.upcast_ref(), "banner") {
+    if let Some(mut banner) = obj(&cam.clone().upcast(), "banner") {
         let skip = Callable::from_object_method(cam, "request_skip");
         if banner.is_connected("skip_pressed", &skip) {
             banner.disconnect("skip_pressed", &skip);
@@ -122,7 +122,7 @@ impl INode for GSSimKillcamNode {
         let mut cam = self.to_gd().upcast::<Node>();
         if cam.get("state").to::<i64>() == 0
             || event.is_echo()
-            || num(cam.upcast_ref(), "_shown") < num(cam.upcast_ref(), "skip_grace")
+            || num(&cam.clone().upcast(), "_shown") < num(&cam.clone().upcast(), "skip_grace")
         {
             return;
         }

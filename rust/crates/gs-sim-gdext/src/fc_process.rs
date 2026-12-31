@@ -86,7 +86,7 @@ pub struct GSSimFcProcessSpans {
 impl INode for GSSimFcProcessSpans {
     fn enter_tree(&mut self) {
         let node = self.to_gd();
-        self.cost = obj(node.upcast_ref(), "_cost");
+        self.cost = obj(&node.clone().upcast(), "_cost");
         let Some(mut tree) = node.get_tree_or_null() else {
             return;
         };
@@ -289,14 +289,14 @@ impl INode for GSSimFcOwnerNode {
     fn process(&mut self, _delta: f64) {
         let mut node = self.to_gd().upcast::<Node>();
         let _free = self.base_mut();
-        let Some(server) = obj(node.upcast_ref(), "server") else {
+        let Some(server) = obj(&node.clone().upcast(), "server") else {
             return;
         };
         if owner(&server) == 0 {
             return;
         }
         node.set_process(false);
-        let Some(module) = obj(node.upcast_ref(), "module") else {
+        let Some(module) = obj(&node.clone().upcast(), "module") else {
             return;
         };
         let Some(quota) = obj(&module, "_bot_quota") else {
@@ -322,7 +322,7 @@ impl INode for GSSimFcOwnerNode {
 impl GSSimFcOwnerNode {
     #[func(gd_self)]
     fn owner_peer(this: Gd<Self>) -> i64 {
-        obj(this.upcast_ref(), "server").as_ref().map_or(0, owner)
+        obj(&this.clone().upcast(), "server").as_ref().map_or(0, owner)
     }
 }
 
@@ -354,7 +354,7 @@ impl INode for GSSimFcLaunchNode {
         let _free = self.base_mut();
         let waited = node.get("_waited").try_to::<f64>().unwrap_or_default() + delta;
         node.set("_waited", &waited.to_variant());
-        let claimed = obj(node.upcast_ref(), "console").is_some_and(|console| {
+        let claimed = obj(&node.clone().upcast(), "console").is_some_and(|console| {
             let lines = node
                 .get("_pending")
                 .try_to::<Array<GString>>()

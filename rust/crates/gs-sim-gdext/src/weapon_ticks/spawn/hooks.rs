@@ -147,7 +147,7 @@ impl GSSimWeaponTicks {
             looked.set(&id, true);
         }
         #[cfg(feature = "world_hold")]
-        crate::gs_weapon::aw_build::equip(model.upcast_mut(), Some(art));
+        crate::gs_weapon::aw_build::equip(&mut model.clone().upcast(), Some(art));
         #[cfg(not(feature = "world_hold"))]
         model.call("equip", vslice![art]);
         script.set("equip_budget_usec", &budget);
@@ -168,7 +168,7 @@ impl GSSimWeaponTicks {
         .ok()?;
         let mut model = script.call("new", &[]).try_to::<Gd<Node3D>>().ok()?;
         #[cfg(feature = "world_hold")]
-        crate::gs_weapon::hand_model::zee_world(model.upcast_mut(), Some(art));
+        crate::gs_weapon::hand_model::zee_world(&mut model.clone().upcast(), Some(art));
         #[cfg(not(feature = "world_hold"))]
         model.call("equip", vslice![art]);
         Some(model)

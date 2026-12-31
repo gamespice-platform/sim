@@ -208,7 +208,7 @@ impl GSSimSnowCover {
     fn wake(&self, node: &mut Gd<Node3D>) {
         let on = node.is_inside_tree()
             && (read::<i64>(node, &self.k._phase) != IDLE || self.changing(node));
-        wake(node, on);
+        wake(&mut node.clone().upcast(), on);
     }
 
     fn phase(&self, node: &mut Gd<Node3D>, to: i64) {

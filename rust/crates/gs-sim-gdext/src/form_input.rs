@@ -474,7 +474,7 @@ impl godot::classes::IMarginContainer for GSSimFormRowNode {
     fn draw(&mut self) {
         let mut row = self.to_gd().upcast::<Control>();
         let _free = self.base_mut();
-        let amount = num(row.upcast_ref(), "bar") as f32;
+        let amount = num(&row.clone().upcast(), "bar") as f32;
         if amount <= 0.001 {
             return;
         }
@@ -486,12 +486,12 @@ impl godot::classes::IMarginContainer for GSSimFormRowNode {
             &tokens,
             alpha(accent, 0.09 * amount),
             radius,
-            Color::TRANSPARENT,
+            Color::TRANSPARENT_WHITE,
             0,
         );
         row.draw_style_box(&fill, Rect2::new(Vector2::ZERO, size));
         let height = size.y * 0.6;
-        let bar = style(&tokens, alpha(accent, amount), 4, Color::TRANSPARENT, 0);
+        let bar = style(&tokens, alpha(accent, amount), 4, Color::TRANSPARENT_WHITE, 0);
         row.draw_style_box(
             &bar,
             Rect2::new(
@@ -506,7 +506,7 @@ impl godot::classes::IMarginContainer for GSSimFormRowNode {
 impl GSSimFormRowNode {
     #[func(gd_self)]
     fn _draw_grip(this: Gd<Self>, mut grip: Gd<Control>) {
-        let Some(tokens) = tokens(this.upcast_ref()) else {
+        let Some(tokens) = tokens(&this.clone().upcast()) else {
             return;
         };
         let radius = px(&tokens, 1.6).max(1.5);
@@ -538,7 +538,7 @@ impl GSSimFormGroupNode {
         };
         let size = arrow.get_size().x;
         let centre = Vector2::ONE * (size * 0.5);
-        let angle = -std::f32::consts::FRAC_PI_2 * (1. - num(row.upcast_ref(), "chev") as f32);
+        let angle = -std::f32::consts::FRAC_PI_2 * (1. - num(&row.clone().upcast(), "chev") as f32);
         arrow.draw_set_transform_ex(centre).rotation(angle).done();
         let points = PackedVector2Array::from(
             &[

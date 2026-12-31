@@ -170,15 +170,15 @@ impl GSSimReloadSequence {
                 return;
             };
             let out = self.sequence.own_magazine_out(f);
-            let own = if crate::gs_weapon::zee::view(view.upcast_ref(), 32) {
-                crate::gs_weapon::zee::own_magazine(view.upcast_ref(), &art)
+            let own = if crate::gs_weapon::zee::view(&view.clone().upcast(), 32) {
+                crate::gs_weapon::zee::own_magazine(&view.clone().upcast(), &art)
             } else {
                 own_magazine(&mut view)
             };
             if let Some(mut magazine) = held::<Node3D>(&view, &k.magazine) {
                 let loose: bool = read(&art, &k.magazine_loose);
                 magazine.set_visible(!loose && !out && own.is_none());
-                let rest = if crate::gs_weapon::zee::view(view.upcast_ref(), 32) {
+                let rest = if crate::gs_weapon::zee::view(&view.clone().upcast(), 32) {
                     crate::gs_weapon::zee::magazine_transform(&mut art.clone())
                 } else {
                     magazine_rest(&art)

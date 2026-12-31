@@ -109,7 +109,7 @@ pub(super) fn receive(bridge: &mut Obj, payload: VarDictionary) {
             .map(|v| StringName::from(&v.stringify()))
             .unwrap_or_default()
     } else {
-        StringName::new()
+        StringName::default()
     };
     let unpublished = def
         .get("content_version")
@@ -117,7 +117,7 @@ pub(super) fn receive(bridge: &mut Obj, payload: VarDictionary) {
     bridge.set("_map_handling", &id.to_variant());
     bridge.set("_map_unpublished", &unpublished.to_variant());
     client.call("handle", vslice![payload]);
-    bridge.set("_map_handling", &StringName::new().to_variant());
+    bridge.set("_map_handling", &StringName::default().to_variant());
 }
 pub(crate) fn cover(bridge: &Obj) -> GString {
     if WIRE.own(bridge) != 0 {

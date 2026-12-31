@@ -234,7 +234,7 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn ask_flashlight(this: Gd<Self>) {
-        arm(&this.upcast(), 8, StringName::new(), "")
+        arm(&this.upcast(), 8, StringName::default(), "")
     }
     #[func(gd_self)]
     fn ask_multi_mode(this: Gd<Self>, mode: StringName) {
@@ -245,7 +245,7 @@ impl GSSimPlaylotNet {
         arm(
             &this.upcast(),
             10,
-            StringName::new(),
+            StringName::default(),
             if raised { "1" } else { "0" },
         )
     }
@@ -272,7 +272,7 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn ask_builds(this: Gd<Self>) {
-        arm(&this.upcast(), 4, StringName::new(), "")
+        arm(&this.upcast(), 4, StringName::default(), "")
     }
     #[func(gd_self)]
     fn say(this: Gd<Self>, channel_id: StringName, text: GString) {

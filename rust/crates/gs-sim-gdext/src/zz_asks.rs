@@ -49,7 +49,7 @@ pub(crate) fn default_class() -> Option<Obj> {
     classes
         .get(&name)
         .or_else(|| classes.get("survivor"))
-        .and_then(as_obj)
+        .and_then(|v| as_obj(&v))
 }
 
 /// `ZzGame.now`.
@@ -152,7 +152,7 @@ pub(crate) fn layer_mask(layout: &Obj, id: &str) -> i64 {
     let layers = dict(layout, "_by_id");
     layers
         .get(&name(id))
-        .and_then(as_obj)
+        .and_then(|v| as_obj(&v))
         .and_then(|layer| 1_i64.checked_shl(int(&layer, "bit") as u32))
         .unwrap_or_default()
 }
@@ -401,7 +401,7 @@ pub(crate) fn is_spectating(client: &Obj) -> bool {
     let (Some(player), Some(game)) = (obj(client, "player"), obj(client, "game")) else {
         return false;
     };
-    let id = GString::from(&player.get("player_id").stringify());
+    let id = player.get("player_id").stringify();
     obj(&game, "spectate")
         .and_then(|spectate| obj(&spectate, "manager"))
         .and_then(|manager| dict(&manager, "_views").get(&id.to_variant()))

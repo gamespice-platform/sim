@@ -188,7 +188,7 @@ fn room(hud: &mut Gd<Control>) {
     } else {
         -1
     };
-    if whole(hud.upcast_ref(), "_board_room") == rows {
+    if whole(&hud.clone().upcast(), "_board_room") == rows {
         return;
     }
     hud.set("_board_room", &rows.to_variant());
@@ -352,7 +352,7 @@ impl IControl for GSSimHungryMinimap {
             .filled(false)
             .width(1.)
             .done();
-        let Some(world) = obj(map.upcast_ref(), "world") else {
+        let Some(world) = obj(&map.clone().upcast(), "world") else {
             return;
         };
         let Some(arena) = obj(&world, "arena") else {
@@ -380,7 +380,7 @@ impl IControl for GSSimHungryMinimap {
                 map.draw_circle(local(at), 2., colours[kind]);
             }
         }
-        let me = whole(map.upcast_ref(), "player_id");
+        let me = whole(&map.clone().upcast(), "player_id");
         let t = (Time::singleton().get_ticks_msec() % 1000) as f32 / 1000.;
         let measure = crate::hunger::body::GSSimHungerBody::new_gd();
         for value in monsters(&world).iter_shared() {

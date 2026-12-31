@@ -323,7 +323,7 @@ pub(super) fn draw(hud: &mut Obj, me: &Obj) {
             ammo_row(&mut ammo, GString::new(), -1, -1, false, false);
         }
         if !crate::zz_asks::list(&modes, "available").is_empty() {
-            mode_rows(&mut modes, Array::new(), StringName::new());
+            mode_rows(&mut modes, Array::new(), StringName::default());
         }
         if int(hud, "_loadout_sig") != 0 {
             set_slots(&mut bar, VarArray::new());

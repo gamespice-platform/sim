@@ -412,7 +412,7 @@ impl Frame {
             vital.call("show_vitals", vslice![hp, max]);
             return;
         }
-        if !flag(vital.upcast_ref(), "_primed") {
+        if !flag(&vital.clone().upcast(), "_primed") {
             vital.set("_shown", &(hp / max).clamp(0.0, 1.0).to_variant());
             vital.set("_shown_armour", &0.0f64.to_variant());
             vital.set("_primed", &true.to_variant());

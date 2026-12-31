@@ -1512,7 +1512,7 @@ impl INode3D for GSSimAwViewNode {
     fn process(&mut self, delta: f64) {
         let mut view = self.to_gd().upcast::<Node3D>();
         let _free = self.base_mut();
-        if let Some(art) = obj(view.upcast_ref(), "_late_art") {
+        if let Some(art) = obj(&view.clone().upcast(), "_late_art") {
             let pending = ProjectSettings::singleton()
                 .get_setting("gs_cloud/late_groups/pending")
                 .try_to::<bool>()
@@ -1522,7 +1522,7 @@ impl INode3D for GSSimAwViewNode {
                 crate::gs_weapon::hand_model::late(&mut view, art);
             }
         }
-        if let Some(frame) = native(view.upcast_ref()) {
+        if let Some(frame) = native(&view.clone().upcast()) {
             GSSimViewModelFrame::frame(frame, view, delta);
         }
     }
@@ -1531,7 +1531,7 @@ impl INode3D for GSSimAwViewNode {
 pub(crate) fn set_reload_bolt(view: &mut Gd<Node3D>, back: f64, lift: f64) {
     if VIEW.own(view) & SET_BOLT != 0 || !VIEW.extends(view) {
         view.call("_set_bolt", &[back.to_variant(), lift.to_variant()]);
-    } else if let Some(frame) = native(view.upcast_ref()) {
+    } else if let Some(frame) = native(&view.clone().upcast()) {
         Look::new(&frame, view).set_bolt(back, lift);
     }
 }

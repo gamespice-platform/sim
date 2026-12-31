@@ -389,7 +389,7 @@ impl GSSimFcSpectator {
             eyes.get("_native")
                 .try_to::<Gd<GSSimDeathEyes>>()
                 .ok()
-                .map(|native| native.bind().pose(eyes.clone(), mask))
+                .map(|native| native.bind().pose(eyes.clone(), mask.to()))
         } else {
             ask::<Transform3D>(eyes, &k.pose, &[mask])
         };

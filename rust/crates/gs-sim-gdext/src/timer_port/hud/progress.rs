@@ -90,19 +90,19 @@ impl Cells {
         let cmp = self.comparison.as_slice()[k];
         let cumulative = run.line(k, total);
         if cumulative < 0. {
-            self.times.set(k, &fmt(cmp));
+            self.times[k] = fmt(cmp);
             self.time_col.set(k, self.dim);
-            self.delta.set(k, &GString::new());
+            self.delta[k] = GString::new();
             self.delta_col.set(k, self.dim);
             if k == current {
                 self.live(run, k);
             }
             return;
         }
-        self.times.set(k, &fmt(cumulative));
+        self.times[k] = fmt(cumulative);
         self.time_col.set(k, self.neutral);
         if cmp <= 0. {
-            self.delta.set(k, &GString::from("-"));
+            self.delta[k] = GString::from("-");
             self.delta_col.set(k, self.dim);
             return;
         }
@@ -121,7 +121,7 @@ impl Cells {
         } else {
             self.behind
         };
-        self.delta.set(k, &delta(diff));
+        self.delta[k] = delta(diff);
         self.delta_col.set(k, ink);
     }
     fn footer(
@@ -150,7 +150,7 @@ impl Cells {
             if i >= 0 {
                 let mut values = view.get("_footer_right").to::<PackedStringArray>();
                 let mut colours = view.get("_footer_col").to::<Array<Color>>();
-                values.set(i as usize, &segment);
+                values[i as usize] = segment;
                 colours.set(i as usize, ink);
                 put(view, "_footer_right", values);
             }

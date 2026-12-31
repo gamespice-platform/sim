@@ -163,8 +163,8 @@ pub(super) fn flash(
     light.set_shadow(false);
     burst.add_child(&light);
     muzzle.add_child(&root);
-    expire(burst.upcast_ref(), 0.05);
-    expire(root.upcast_ref(), 0.25);
+    expire(&burst.clone().upcast(), 0.05);
+    expire(&root.clone().upcast(), 0.25);
     let mut tween = smoke.create_tween();
     tween.tween_property(&smoke, "scale", &(Vector3::ONE * 3.).to_variant(), 0.25);
     Some(root)
@@ -219,7 +219,7 @@ pub(super) fn shell(
         &Vector3::new(FRAC_PI_2 + 9., 4., 0.).to_variant(),
         0.5,
     );
-    expire(case.upcast_ref(), 0.5);
+    expire(&case.clone().upcast(), 0.5);
     Some(case.upcast())
 }
 
@@ -247,7 +247,7 @@ pub(super) fn tracer(mut world: Gd<Node>, from: Vector3, to: Vector3) -> Option<
     fly.callv(&varray![start]);
     let mut tween = trail.create_tween();
     tween.tween_method(&fly, &start.to_variant(), &1.0.to_variant(), seconds);
-    expire(trail.upcast_ref(), seconds);
+    expire(&trail.clone().upcast(), seconds);
     Some(trail.upcast())
 }
 
@@ -263,6 +263,6 @@ pub(super) fn impact(mut world: Gd<Node>, point: Vector3, normal: Vector3) -> Op
     root.set_global_position(point + normal * 0.02);
     let mut tween = root.create_tween();
     tween.tween_property(&smoke, "scale", &(Vector3::ONE * 2.5).to_variant(), 0.25);
-    expire(root.upcast_ref(), 0.25);
+    expire(&root.clone().upcast(), 0.25);
     Some(root)
 }

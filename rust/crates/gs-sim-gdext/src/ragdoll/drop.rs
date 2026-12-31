@@ -1,4 +1,5 @@
 //! The gun dropped by a falling body, as a single rigid prop with its weapon meshes.
+use crate::any_dict::AnyPush as _;
 use super::bodies::{GSSimRagdollBodies, meshes};
 use godot::builtin::AnyArray;
 use godot::classes::{
@@ -101,7 +102,7 @@ impl GSSimRagdollBodies {
         body.set_global_transform(pose);
         let mut shape = CollisionShape3D::new_alloc();
         let mut box_ = BoxShape3D::new_gd();
-        box_.set_size(bounds.size.max(Vector3::ONE * 0.06));
+        box_.set_size(bounds.size.coord_max(Vector3::ONE * 0.06));
         shape.set_shape(&box_);
         shape.set_position(bounds.center());
         body.add_child(&shape);

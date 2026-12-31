@@ -20,8 +20,8 @@ pub(super) static CROSS: Stock = Stock::new(
 pub(super) fn value(widget: &mut Gd<Control>, current: &Variant) {
     let target = float(current);
     widget.set("_target_degrees", &target.to_variant());
-    if num(widget.upcast_ref(), "close_sec") <= 0.0
-        || target >= num(widget.upcast_ref(), "_spread_degrees")
+    if num(&widget.clone().upcast(), "close_sec") <= 0.0
+        || target >= num(&widget.clone().upcast(), "_spread_degrees")
     {
         widget.set("_spread_degrees", &target.to_variant());
     }
@@ -39,7 +39,7 @@ pub(super) fn frame(widget: &mut Gd<Control>, delta: f64) {
         let alive = value.booleanize();
         if hooks & 2 != 0 {
             widget.call("set_alive", &[alive.to_variant()]);
-        } else if flag(widget.upcast_ref(), "_alive") != alive {
+        } else if flag(&widget.clone().upcast(), "_alive") != alive {
             widget.set("_alive", &alive.to_variant());
             widget.queue_redraw();
         }
@@ -75,7 +75,7 @@ pub(super) fn aim(widget: &mut Gd<Control>, delta: f64) {
             widget.set("_aim", &aim.to_variant());
         }
     }
-    let hud = widget.upcast_ref();
+    let hud = &widget.clone().upcast();
     let x = (num(hud, "_aim") / num(hud, "aim_hide_by").max(0.001)).clamp(0.0, 1.0);
     let target = 1.0 - x * x * (3.0 - 2.0 * x);
     let old = num(hud, "aim_opacity");
@@ -92,12 +92,12 @@ pub(super) fn aim(widget: &mut Gd<Control>, delta: f64) {
 }
 
 pub(super) fn ease(widget: &mut Gd<Control>, delta: f64) {
-    let spread = num(widget.upcast_ref(), "_spread_degrees");
-    let target = num(widget.upcast_ref(), "_target_degrees");
+    let spread = num(&widget.clone().upcast(), "_spread_degrees");
+    let target = num(&widget.clone().upcast(), "_target_degrees");
     if spread <= target {
         return;
     }
-    let close = num(widget.upcast_ref(), "close_sec");
+    let close = num(&widget.clone().upcast(), "close_sec");
     let remaining = if close <= 0.0 {
         0.0
     } else {
@@ -116,8 +116,12 @@ fn tint(widget: &Gd<Control>, field: &str, key: &str, default: Color) -> Color {
     let own = widget.get(field).to::<Color>();
     if own.a > 0.0 {
         own
-    } else if widget.has_theme_color(key, "GSHudPiece") {
-        widget.get_theme_color(key, "GSHudPiece")
+    } else if widget.has_theme_color_ex(key)
+        .theme_type("GSHudPiece")
+        .done() {
+        widget.get_theme_color_ex(key)
+        .theme_type("GSHudPiece")
+        .done()
     } else {
         default
     }
@@ -125,11 +129,11 @@ fn tint(widget: &Gd<Control>, field: &str, key: &str, default: Color) -> Color {
 
 pub(super) fn draw(widget: &mut Gd<Control>) {
     let hooks = CROSS.own(widget);
-    let opacity = num(widget.upcast_ref(), "aim_opacity") as f32;
+    let opacity = num(&widget.clone().upcast(), "aim_opacity") as f32;
     let shown = if hooks & 32 != 0 {
         widget.call("is_shown", &[]).booleanize()
     } else {
-        let hud = widget.upcast_ref();
+        let hud = &widget.clone().upcast();
         !flag(hud, "suppressed")
             && opacity > 0.01
             && (flag(hud, "_alive") || !flag(hud, "hide_when_dead"))
@@ -141,7 +145,7 @@ pub(super) fn draw(widget: &mut Gd<Control>) {
     let gap = if hooks & 64 != 0 {
         widget.call("gap_pixels", &[]).to::<f64>()
     } else {
-        let hud = widget.upcast_ref();
+        let hud = &widget.clone().upcast();
         let scale = num(hud, "gap_scale");
         let base = num(hud, "base_gap");
         let spread = num(hud, "_spread_degrees");
@@ -165,11 +169,11 @@ pub(super) fn draw(widget: &mut Gd<Control>) {
         Color::from_rgba(0.0, 0.0, 0.0, 0.9),
     );
     edge.a *= 0.67 * opacity;
-    let length = num(widget.upcast_ref(), "length") as f32;
-    let width = num(widget.upcast_ref(), "thickness") as f32;
-    let outline = flag(widget.upcast_ref(), "outline");
+    let length = num(&widget.clone().upcast(), "length") as f32;
+    let width = num(&widget.clone().upcast(), "thickness") as f32;
+    let outline = flag(&widget.clone().upcast(), "outline");
     let arms = [Vector2::LEFT, Vector2::RIGHT, Vector2::DOWN, Vector2::UP];
-    let count = if flag(widget.upcast_ref(), "top_arm") {
+    let count = if flag(&widget.clone().upcast(), "top_arm") {
         4
     } else {
         3
@@ -188,7 +192,7 @@ pub(super) fn draw(widget: &mut Gd<Control>) {
             }
         }
     }
-    let hold = num(widget.upcast_ref(), "hold_progress") as f32;
+    let hold = num(&widget.clone().upcast(), "hold_progress") as f32;
     if hold > 0.0 {
         let radius = gap + length + 7.0;
         let start = -std::f32::consts::FRAC_PI_2;
@@ -204,8 +208,8 @@ pub(super) fn draw(widget: &mut Gd<Control>) {
             .antialiased(true)
             .done();
     }
-    if flag(widget.upcast_ref(), "centre_dot") {
-        let radius = num(widget.upcast_ref(), "dot_radius") as f32;
+    if flag(&widget.clone().upcast(), "centre_dot") {
+        let radius = num(&widget.clone().upcast(), "dot_radius") as f32;
         if outline {
             widget.draw_circle(center, radius + 1.0, edge);
         }

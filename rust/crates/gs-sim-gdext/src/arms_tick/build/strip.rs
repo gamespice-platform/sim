@@ -69,7 +69,8 @@ fn key(rig: &Rig, mesh: &Gd<Mesh>) -> VarArray {
     {
         varray![
             &StringName::from("not_arm"),
-            rig.get_script().map(|s| s.instance_id().to_i64())
+            rig.get_script()
+                .map_or(0, |s| s.instance_id().to_i64())
         ]
         .to_variant()
         .hash_u32()
@@ -319,10 +320,16 @@ fn cap(rig: &mut Rig, mesh: &Instance, sk: &Skel, source: &Gd<Mesh>, surface: i3
     let mut one = arrays.duplicate_shallow();
     let kept = keep(&arrays, sk, mesh.get_skin(), LEFT);
     one.set(ArrayType::INDEX.ord() as usize, &kept.to_variant());
+    let primitive = source
+        .clone()
+        .try_cast::<ArrayMesh>()
+        .map_or(godot::classes::mesh::PrimitiveType::TRIANGLES, |m| {
+            m.surface_get_primitive_type(surface)
+        });
     let format = ArrayFormat::from_ord(7u64 << ArrayFormat::CUSTOM0_SHIFT.ord());
     for (name, row) in [("_strip_out", arrays), ("_strip_one", one)] {
         let mut out = rig.get(name).to::<Gd<ArrayMesh>>();
-        out.add_surface_from_arrays_ex(source.surface_get_primitive_type(surface), &row)
+        out.add_surface_from_arrays_ex(primitive, &row)
             .flags(format)
             .done();
         out.surface_set_material(surface, source.surface_get_material(surface).as_ref());

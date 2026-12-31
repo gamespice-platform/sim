@@ -32,7 +32,7 @@ fn victim(z: &Z, forward: Vector3) -> StringName {
         return z.call("_victim_in_front", &[]).to();
     }
     let mut nearest = z.tune("reach", 1.5) as f32 + 0.3;
-    let mut best = StringName::new();
+    let mut best = StringName::default();
     let here = z.here();
     for (id, raw) in z.survivors().iter_shared() {
         let row = crate::any_dict::element(&raw);

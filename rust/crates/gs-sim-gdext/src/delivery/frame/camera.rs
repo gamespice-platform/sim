@@ -69,7 +69,7 @@ pub(super) fn walk(client: &mut Obj, camera: &mut Gd<Camera3D>, walker: &Gd<Node
     }
     client.set("_orbit", &Vector2::ZERO.to_variant());
     client.set("_orbit_held", &false.to_variant());
-    let Some(state) = obj(walker.upcast_ref(), "controller").and_then(|ctl| obj(&ctl, "state"))
+    let Some(state) = obj(&walker.clone().upcast(), "controller").and_then(|ctl| obj(&ctl, "state"))
     else {
         return;
     };
@@ -78,7 +78,7 @@ pub(super) fn walk(client: &mut Obj, camera: &mut Gd<Camera3D>, walker: &Gd<Node
     let eyes = walker.get_global_position() + Vector3::UP * 1.62;
     let look = Basis::from_euler(EulerOrder::YXZ, Vector3::new(pitch, yaw, 0.)) * Vector3::FORWARD;
     let first = first(client);
-    if let Some(mut figure) = obj(walker.upcast_ref(), "figure") {
+    if let Some(mut figure) = obj(&walker.clone().upcast(), "figure") {
         figure.set("visible", &(!first).to_variant());
     }
     if first {

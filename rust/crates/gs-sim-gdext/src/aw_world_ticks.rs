@@ -132,7 +132,7 @@ impl INode for GSSimAwWorldTicks {
             step_resting(&ticks, frame, k);
             let Some(awake) = core(&ticks) else { return };
             if let Ok(mut spares) = ticks.get("_spares").try_to::<Gd<godot::classes::Script>>() {
-                if spares.get("wanted").booleanize() && num(spares.upcast_ref(), "built_frame") as i64 != frame
+                if spares.get("wanted").booleanize() && num(&spares.clone().upcast(), "built_frame") as i64 != frame
                 {
                     crate::port_arena_weapons::spares::pump(&mut spares);
                 }
@@ -168,7 +168,7 @@ impl GSSimAwWorldTicks {
     fn hand_step(this: Gd<Self>, mut model: Gun) {
         let ticks = this.upcast();
         KEYS.with(|k| {
-            if obj(model.upcast_ref(), "_awake_by")
+            if obj(&model.clone().upcast(), "_awake_by")
                 .is_some_and(|owner| owner.instance_id() == ticks.instance_id())
             {
                 return;
@@ -481,7 +481,7 @@ fn bind_bipod(awake: &mut Awake, model: &mut Gun, weapon: &Gun, slot: i64) {
             .map_or(Vector3::INF, |mesh| {
                 let bounds = mesh.get_aabb();
                 let size = bounds.size;
-                rest.xform(bounds.position + Vector3::new(size.x * 0.5, size.y, size.z * 0.5))
+                rest * (bounds.position + Vector3::new(size.x * 0.5, size.y, size.z * 0.5))
             });
         model.set("_bipod", &bipod.to_variant());
         model.set("_bipod_rest", &rest.to_variant());

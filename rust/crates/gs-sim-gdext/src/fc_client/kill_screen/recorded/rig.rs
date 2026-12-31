@@ -14,7 +14,7 @@ fn reset(view: &mut Gd<Node3D>) {
         view.call("on_reset", &[]);
         return;
     }
-    if let Some(mut pose) = obj(view.upcast_ref(), "_pose") {
+    if let Some(mut pose) = obj(&view.clone().upcast(), "_pose") {
         if POSE_RESET.own(&pose) != 0 {
             pose.call("reset", &[]);
         } else {
@@ -50,7 +50,7 @@ fn reset(view: &mut Gd<Node3D>) {
             pose.set("_windup_target", &(-1.0f64).to_variant());
         }
     }
-    if let Some(mut wall) = obj(view.upcast_ref(), "_wall") {
+    if let Some(mut wall) = obj(&view.clone().upcast(), "_wall") {
         if WALL_RESET.own(&wall) != 0 {
             wall.call("reset", &[]);
         } else {

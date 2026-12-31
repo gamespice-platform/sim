@@ -1,5 +1,6 @@
 //! Remove all expired effects before notifying any handler. A second
 //! invulnerability effect can still be active when the first one ends.
+use crate::any_dict::{AnyPush as _, AnySet as _};
 use super::GSSimZzBoxRules;
 use super::{Obj, Stock};
 use crate::{
@@ -79,7 +80,7 @@ pub(super) fn apply(boxes: &mut Obj, game: &Obj) {
         ("zombie_speed_scale", "zombie_speed"),
     ] {
         let mut value = product(boxes, key);
-        if key == "zombie_speed" && has(boxes, &StringName::new(), "freeze") {
+        if key == "zombie_speed" && has(boxes, &StringName::default(), "freeze") {
             value = 0.;
         }
         horde.set(field, &value.to_variant());

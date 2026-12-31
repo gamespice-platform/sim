@@ -276,7 +276,7 @@ impl GSSimFcHeld {
         } else {
             field::<Script>(&player, &k.arsenal)
                 .and_then(|a| crate::held_slot::current_def(&a).try_to::<Script>().ok())
-                .map_or_else(StringName::new, |d| d.get("id").to::<StringName>())
+                .map_or_else(StringName::default, |d| d.get("id").to::<StringName>())
         };
         if id == current {
             fitting(&player, &id);
@@ -295,7 +295,7 @@ impl GSSimFcHeld {
         let Some(mut held) = field::<Script>(&player, &k.held) else {
             return;
         };
-        put(&mut player, &k._held_told_id, StringName::new());
+        put(&mut player, &k._held_told_id, StringName::default());
         let weapons = field::<Script>(&player, &k.weapons);
         let seq = if yes(&player, &k.mirrored) || weapons.is_none() {
             whole(&player, &k.mirror_fire_seq)

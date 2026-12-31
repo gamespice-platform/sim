@@ -1,4 +1,5 @@
 //! Skin samples, body proportions and bone offsets for a posed corpse.
+use crate::any_dict::AnyPush as _;
 use super::part;
 use crate::ragdoll::GSSimRagdollPose;
 use godot::builtin::AnyArray;

@@ -1,6 +1,7 @@
 //! `GSWeaponScopeOverlay`'s frame: the lens viewport and its camera follow the player's camera, and the overlay is
 //! redrawn while it is up. The view and the draw pass share the ocular projection.
 
+use godot::builtin::math::ApproxEq;
 use godot::classes::sub_viewport::UpdateMode;
 use godot::classes::viewport::Msaa;
 use godot::classes::{Camera3D, Control, DisplayServer, SubViewport};
@@ -250,7 +251,7 @@ fn arena(mut overlay: Gd<Control>, mut view: Gd<Object>) {
         overlay.queue_redraw()
     }
     let old = overlay.get("motion").to::<Vector2>();
-    if !row.offset.is_equal_approx(old) {
+    if !row.offset.approx_eq(&old) {
         overlay.set("motion", &row.offset.to_variant());
         overlay.queue_redraw()
     }

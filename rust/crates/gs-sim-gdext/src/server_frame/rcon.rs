@@ -243,7 +243,7 @@ fn accept(rcon: &mut Obj, mut listener: Gd<TcpServer>, web: bool) {
             continue;
         };
         let id = whole(rcon, "_next_client_id");
-        clients.push(&vdict!{"id"=>id,"tcp"=>&tcp,"ws"=>ws,"is_websocket"=>web,"authed"=>false,"address"=>&address,"buffer"=>&PackedByteArray::new(),"out"=>&out,"connected_at"=>ms()});
+        clients.push(&vdict!{"id"=>id,"tcp"=>&tcp,"ws"=>&ws.to_variant(),"is_websocket"=>web,"authed"=>false,"address"=>&address,"buffer"=>&PackedByteArray::new(),"out"=>&out,"connected_at"=>ms()});
         rcon.set("_next_client_id", &(id + 1).to_variant());
         rcon.call(
             "_rcon_log",

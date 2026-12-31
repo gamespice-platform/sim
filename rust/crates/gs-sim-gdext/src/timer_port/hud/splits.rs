@@ -77,7 +77,7 @@ pub(super) fn layout(view: &mut Control, draw: bool) -> Vector2 {
             Rect2::new(origin, plate),
             radius,
             panel,
-            Color::TRANSPARENT,
+            Color::TRANSPARENT_WHITE,
             0,
         );
     }
