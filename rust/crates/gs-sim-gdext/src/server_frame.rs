@@ -2,9 +2,13 @@
 //! and a script method runs only when a client, a line of input or a timer is due.
 
 mod boards;
+mod chat;
 mod client_packets;
+mod events;
 mod nodes;
+mod notice;
 mod packets;
+mod replicated;
 mod services;
 mod sessions;
 mod transport;

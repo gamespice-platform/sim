@@ -185,9 +185,6 @@ impl GSSimServerFrameNode {
             .get("text")
             .filter(|v| matches!(v.get_type(), VariantType::STRING | VariantType::STRING_NAME))
             .map_or_else(GString::new, |v| v.stringify());
-        chat.call(
-            "handle_message",
-            vslice![session, message, flag(&payload, "team", false)],
-        );
+        super::chat::handle(&mut chat, session, message, flag(&payload, "team", false));
     }
 }
