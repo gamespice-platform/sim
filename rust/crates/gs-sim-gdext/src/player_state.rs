@@ -161,14 +161,14 @@ impl GSSimPlayerState {
     /// A row for player [param id] (alive, 1 of 1 health, else zeros), or the one it has; its slot.
     /// A removed slot is given to a later player.
     #[func]
-    fn add(&mut self, id: i64) -> i64 {
+    pub(crate) fn add(&mut self, id: i64) -> i64 {
         crate::calls::hit("GSSimPlayerState.add");
         self.states.add(id) as i64
     }
 
     /// Drops a row, from the roster too; false when there was none.
     #[func]
-    fn remove(&mut self, slot: i64) -> bool {
+    pub(crate) fn remove(&mut self, slot: i64) -> bool {
         crate::calls::hit("GSSimPlayerState.remove");
         let Ok(slot) = usize::try_from(slot) else {
             return false;
@@ -207,7 +207,7 @@ impl GSSimPlayerState {
 
     /// Writes one value, when it changed; false when there is no such row or column.
     #[func]
-    fn write(&mut self, slot: i64, col: i64, value: f64) -> bool {
+    pub(crate) fn write(&mut self, slot: i64, col: i64, value: f64) -> bool {
         crate::calls::hit("GSSimPlayerState.write");
         self.put(slot, col, &[value])
     }
@@ -215,7 +215,7 @@ impl GSSimPlayerState {
     /// Writes a player's alive, health, max health, armour and last hurt tick, when any changed;
     /// false when there is no such row.
     #[func]
-    fn write_vitals(
+    pub(crate) fn write_vitals(
         &mut self,
         slot: i64,
         alive: bool,
@@ -270,7 +270,7 @@ impl GSSimPlayerState {
     /// The players' slots in the order the tick runs them, when the roster changes; false (roster
     /// unchanged) when a slot has no row.
     #[func]
-    fn set_roster(&mut self, slots: PackedInt64Array) -> bool {
+    pub(crate) fn set_roster(&mut self, slots: PackedInt64Array) -> bool {
         crate::calls::hit("GSSimPlayerState.set_roster");
         self.states.set_roster(slots.as_slice())
     }

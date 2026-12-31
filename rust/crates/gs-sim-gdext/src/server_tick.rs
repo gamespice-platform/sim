@@ -183,7 +183,7 @@ impl GSSimServerTick {
 
     /// [method begin] from [method state]'s roster, with no rows from the script; the rows begun.
     #[func]
-    fn begin_state(&mut self) -> i64 {
+    pub(crate) fn begin_state(&mut self) -> i64 {
         crate::calls::hit("GSSimServerTick.begin_state");
         let Some(state) = self.state.as_ref() else {
             return 0;
@@ -197,7 +197,7 @@ impl GSSimServerTick {
 
     /// The hull world whose feet [`Self::step`] takes as the table's origins (null: none).
     #[func]
-    fn bind_world(&mut self, world: Option<Gd<GSSimHullWorld>>) {
+    pub(crate) fn bind_world(&mut self, world: Option<Gd<GSSimHullWorld>>) {
         crate::calls::hit("GSSimServerTick.bind_world");
         self.world = world;
     }
@@ -421,7 +421,7 @@ impl GSSimServerTick {
     /// no [method derive] since the last step (no motor rows: everyone dead, or none ticked) ends
     /// with no events, never the last derived tick's.
     #[func]
-    fn step(&mut self, dt: f64) -> i64 {
+    pub(crate) fn step(&mut self, dt: f64) -> i64 {
         crate::calls::hit("GSSimServerTick.step");
         if !std::mem::take(&mut self.derived) {
             self.events.clear();

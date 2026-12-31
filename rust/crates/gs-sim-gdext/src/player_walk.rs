@@ -112,7 +112,7 @@ impl GSSimPlayerState {
 
     /// Player slot's protection, when it changed: always, or up to and on tick [param until].
     #[func]
-    fn write_guard(&mut self, slot: i64, always: bool, until: i64) -> bool {
+    pub(crate) fn write_guard(&mut self, slot: i64, always: bool, until: i64) -> bool {
         crate::calls::hit("GSSimPlayerState.write_guard");
         let held = self.held(slot);
         if let Some(s) = held {

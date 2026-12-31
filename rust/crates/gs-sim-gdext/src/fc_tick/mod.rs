@@ -42,6 +42,8 @@ mod map_clock;
 mod net;
 mod objectives;
 pub(crate) mod player_net;
+#[cfg(all(feature = "players", feature = "events"))]
+mod player_row;
 mod players_call;
 pub(crate) mod posture;
 pub(crate) mod probe;

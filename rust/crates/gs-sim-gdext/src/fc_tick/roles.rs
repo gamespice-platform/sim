@@ -35,7 +35,7 @@ impl GSSimFcRoles {
 
     /// Every id's place in [method wire_ids]. Read only.
     #[func]
-    fn wire_places(
+    pub(crate) fn wire_places(
         &mut self,
         pack_ids: Array<StringName>,
         all: Array<StringName>,

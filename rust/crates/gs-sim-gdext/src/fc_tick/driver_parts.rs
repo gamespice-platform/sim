@@ -152,17 +152,33 @@ pub(super) fn step_native(game: &Gd<Object>, world: &Gd<Object>, delta: f64) -> 
     let generation = game.get("_roster_gen");
     if int(&generation) != int(&tick.get("_state_gen")) || !tick.get("_state_ok").booleanize() {
         tick.set("_state_gen", &generation);
-        let whole = tick.call("_bind_rows", &[roster.clone(), game.get("_roster_ids")]);
+        #[cfg(all(feature = "players", feature = "events"))]
+        let whole =
+            super::player_row::bind_rows(&mut tick, &roster, &game.get("_roster_ids")).to_variant();
+        #[cfg(not(all(feature = "players", feature = "events")))]
+        let whole = false.to_variant();
         tick.set("_state_ok", &whole);
     }
-    let mut native = object(&tick, "native")?;
-    native.call("begin_state", &[]);
-    let moved = world.to_variant();
-    if tick.get("_world") != moved {
-        tick.set("_world", &moved);
-        native.call("bind_world", &[moved]);
+    #[cfg(all(feature = "players", feature = "events"))]
+    {
+        let mut native = tick
+            .get("native")
+            .try_to::<Gd<crate::server_tick::GSSimServerTick>>()
+            .ok()?;
+        let mut server = native.bind_mut();
+        server.begin_state();
+        let moved = world.to_variant();
+        if tick.get("_world") != moved {
+            tick.set("_world", &moved);
+            server.bind_world(
+                world
+                    .clone()
+                    .try_cast::<crate::hulls::GSSimHullWorld>()
+                    .ok(),
+            );
+        }
+        server.step(delta);
     }
-    native.call("step", &[delta.to_variant()]);
     let mut totals = object(game, "FcNativeTick")?;
     for name in ["state_steps", "steps"] {
         let sum = int(&totals.get(name)) + 1;

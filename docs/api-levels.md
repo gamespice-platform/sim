@@ -430,3 +430,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 425 | Weapon effect, sound, reload and world weapon ticker nodes. Rust owns frame callbacks, active and idle membership and state transfer. |
 | 426 | Native reload composition binding and direct frame sampling for hands, magazine, bolt, cover and drum. |
 | 427 | Fatal Contact process boundaries, launch commands and solo owner detection use native engine callbacks. |
+| 428 | Fatal Contact resident player row binding, health, team, weapon and gate updates run in Rust. |

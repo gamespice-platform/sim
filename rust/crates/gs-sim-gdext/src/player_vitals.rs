@@ -10,7 +10,13 @@ impl GSSimPlayerState {
     /// A player's regeneration as `GSHealth` has it, when it changed: health a second, the delay after damage in ticks,
     /// and the ceiling (0: max health). False when there is no such row.
     #[func]
-    fn write_regen(&mut self, slot: i64, per_second: f64, delay_ticks: i64, ceiling: f64) -> bool {
+    pub(crate) fn write_regen(
+        &mut self,
+        slot: i64,
+        per_second: f64,
+        delay_ticks: i64,
+        ceiling: f64,
+    ) -> bool {
         crate::calls::hit("GSSimPlayerState.write_regen");
         usize::try_from(slot).is_ok_and(|s| {
             self.states.set_regen(
@@ -27,7 +33,7 @@ impl GSSimPlayerState {
     /// The first tick [method step_regen] changes the player's health on, as its row stands; the largest int while it is
     /// dead, full or has no regeneration. Ask again after any write to its vitals or rules.
     #[func]
-    fn regen_at(&self, slot: i64) -> i64 {
+    pub(crate) fn regen_at(&self, slot: i64) -> i64 {
         crate::calls::hit("GSSimPlayerState.regen_at");
         usize::try_from(slot).map_or(NEVER, |s| self.states.regen_at(s))
     }
