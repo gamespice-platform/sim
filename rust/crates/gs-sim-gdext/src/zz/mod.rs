@@ -31,6 +31,13 @@ mod bots_loot;
 ))]
 mod bots_steer;
 // The generated pack brains.
+#[cfg(all(
+    feature = "survivors",
+    feature = "crowd",
+    feature = "threat",
+    feature = "brain"
+))]
+mod boards;
 mod bones;
 #[cfg(all(
     feature = "survivors",

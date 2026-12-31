@@ -33,7 +33,7 @@ pub struct GSSimAwRig {
 #[godot_api]
 impl GSSimAwRig {
     #[func]
-    fn bind_arm(
+    pub(crate) fn bind_arm(
         &mut self,
         skeleton: Gd<Skeleton3D>,
         bones: Array<i64>,

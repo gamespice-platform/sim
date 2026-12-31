@@ -63,7 +63,7 @@ fn touch(client: &Obj) {
     }
 }
 
-fn pointer(client: &mut Obj, me: &Option<Obj>, walking: bool) {
+pub(super) fn pointer(client: &mut Obj, me: &Option<Obj>, walking: bool) {
     if CLIENT.own(client) & 8 != 0 {
         client.call("_apply_pointer", &[]);
         return;

@@ -56,7 +56,8 @@ pub(super) fn dict(of: &Obj, key: &str) -> AnyDictionary {
         .try_to()
         .unwrap_or_else(|_| crate::any_dict::no_dict())
 }
-fn driver(game: &Obj, key: &Variant) -> Option<Obj> {
+pub(crate) use super::action::act;
+pub(super) fn driver(game: &Obj, key: &Variant) -> Option<Obj> {
     dict(game, "drivers").get(key)?.try_to().ok()
 }
 
@@ -195,7 +196,7 @@ fn stand_in(game: &mut Obj, row: &VarArray) {
     }
 }
 
-fn fall(game: &mut Obj, driver: &Obj, why: &Variant) {
+pub(super) fn fall(game: &mut Obj, driver: &Obj, why: &Variant) {
     if GAME.own(game) & 16 != 0 {
         game.call("_fall", vslice![driver, why]);
         return;

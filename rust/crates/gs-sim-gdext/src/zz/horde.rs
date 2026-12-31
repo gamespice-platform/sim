@@ -191,8 +191,7 @@ fn walks(horde: &mut Gd<Object>, zombie: &Gd<Object>, here: &[Vector3]) -> bool 
         return true;
     };
     let wish = body.get("wish");
-    let boards = horde.call("barricade_in_way", &[at.to_variant(), wish]);
-    boards.to_string().is_empty()
+    !super::boards::blocked(horde, at, wish.to())
 }
 
 #[godot_api]

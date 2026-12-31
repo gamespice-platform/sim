@@ -529,10 +529,7 @@ impl<'a> Z<'a> {
         self.horde
             .as_ref()
             .and_then(|horde| held::<Object>(horde, &self.k.game))
-            .is_none_or(|mut game| {
-                game.call(&self.k.clear_between, &[from.to_variant(), to.to_variant()])
-                    .booleanize()
-            })
+            .is_none_or(|mut game| super::boards::clear(&mut game, from, to))
     }
 
     pub(super) fn snap_to_nav(&self, at: Vector3) -> Vector3 {
@@ -540,6 +537,13 @@ impl<'a> Z<'a> {
             .as_ref()
             .and_then(|horde| held::<Object>(horde, &self.k.nav))
             .and_then(|mut nav| {
+                #[cfg(feature = "npc_ai_think")]
+                {
+                    static NAV: Stock = Stock::new("gs_npc_nav_data.gd", &["snap"]);
+                    if NAV.extends(&nav) && NAV.own(&nav) == 0 {
+                        return crate::gs_npc::spawning::nearest(&mut nav, at, 3.0);
+                    }
+                }
                 nav.call(&self.k.snap, &[at.to_variant(), 3.0f64.to_variant()])
                     .try_to()
                     .ok()
@@ -731,31 +735,9 @@ impl<'a> Z<'a> {
                 .config()
                 .map_or(1.0, |config| read::<f64>(&config, &k.down_attack_damage));
         }
-        #[cfg(feature = "motor")]
         if let Some(mut horde) = self.horde.clone() {
-            static HORDE: crate::stock::Stock = crate::stock::Stock::new("zz_horde.gd", &["melee"]);
-            static GAME: crate::stock::Stock =
-                crate::stock::Stock::new("zz_game.gd", &["zombie_hit"]);
-            if HORDE.own(&horde) == 0
-                && let Some(mut game) = horde.get("game").try_to::<Gd<Object>>().ok()
-                && GAME.own(&game) == 0
-            {
-                let entity = crate::zz_asks::npc_id(&game, &mut horde, &self.npc);
-                let scale = self.body.as_ref().map_or(1.0, |body| {
-                    crate::horde_bodies::limb_scale(body.upcast_ref(), true)
-                });
-                super::hazards::hits::strike(
-                    &mut game,
-                    Some(self.npc.clone()),
-                    entity,
-                    &victim.to_variant(),
-                    damage * scale,
-                    false,
-                );
-                return;
-            }
+            super::boards::melee(&mut horde, &self.npc, &victim, damage);
         }
-        self.ask(&k.melee, &vslice![self.npc, victim, damage]);
     }
 
     /// How long a swing takes against the stock one.
@@ -838,20 +820,14 @@ impl<'a> Z<'a> {
         else {
             return;
         };
-        let barred = StringName::from(&barred).to_variant();
         self.put(&k.bashing, true);
         self.halt();
-        if let Ok(centre) = self
-            .ask(&k.barricade_centre, std::slice::from_ref(&barred))
-            .try_to::<Vector3>()
-        {
+        if let Some(mut horde) = self.horde.clone() {
+            let centre = super::boards::centre(&mut horde, &barred);
             self.face(centre - here);
+            self.anim(anim::ATTACK);
+            super::boards::bash(&mut horde, &barred, &self.npc, delta);
         }
-        self.anim(anim::ATTACK);
-        self.ask(
-            &k.bash,
-            &[barred, self.npc.to_variant(), delta.to_variant()],
-        );
     }
 
     pub(super) fn note_unstick(&self, what: &str) {

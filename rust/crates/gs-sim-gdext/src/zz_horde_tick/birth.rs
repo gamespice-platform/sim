@@ -122,7 +122,7 @@ pub(crate) fn layer(mut physics: Obj, body: &mut Obj, id: &str) {
     }
 }
 
-fn arms(horde: &mut Obj, npc: &Obj, def: &Obj) -> f64 {
+pub(crate) fn arms(horde: &mut Obj, npc: &Obj, def: &Obj) -> f64 {
     if HORDE.own(horde) & 8 != 0 {
         return horde.call("arms_of", vslice![npc]).to();
     }

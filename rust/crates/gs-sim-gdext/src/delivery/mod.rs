@@ -1,8 +1,10 @@
 //! mg-dangerous-delivery's own tick: the trucks on the road, the ones roaming the depot, the boulders and the
 //! liquid in a tank.
 
+mod action;
 mod boulder;
 mod choice;
+mod controls;
 pub(crate) mod drive;
 mod frame;
 pub(crate) mod game;

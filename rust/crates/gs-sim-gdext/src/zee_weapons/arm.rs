@@ -322,7 +322,7 @@ pub struct GSSimZeeArm {
 impl GSSimZeeArm {
     /// Measures the arm at its rest pose. False when a bone the arm needs is missing.
     #[func]
-    fn measure(&mut self, skeleton: Gd<Skeleton3D>) -> bool {
+    pub(crate) fn measure(&mut self, skeleton: Gd<Skeleton3D>) -> bool {
         crate::calls::hit("GSSimZeeArm.measure");
         self.measured = Measured::of(skeleton);
         self.measured.is_some()

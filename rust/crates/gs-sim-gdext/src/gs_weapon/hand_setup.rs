@@ -1,5 +1,6 @@
 //! Equip-time geometry and holder setup.
 mod arms;
+mod rigged;
 use super::{aw_build, hand_model, materials, prop, rig_hooks::GSSimRigHooks, zee};
 use crate::view_lights::GSSimViewLights;
 use crate::{stock::Stock, weapon_fx::pull::GSSimViewPull};

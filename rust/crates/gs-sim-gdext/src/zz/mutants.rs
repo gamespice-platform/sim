@@ -377,14 +377,9 @@ impl Special<'_> {
     }
 
     pub(super) fn melee(&self, victim: &StringName, amount: f64) {
-        self.z.ask(
-            &self.m.melee,
-            &[
-                self.z.npc.to_variant(),
-                victim.to_variant(),
-                amount.to_variant(),
-            ],
-        );
+        if let Some(mut horde) = self.z.horde.clone() {
+            super::boards::melee(&mut horde, &self.z.npc, victim, amount);
+        }
     }
 
     pub(super) fn knock(&self, victim: &StringName, from: Vector3, amount: f64) {

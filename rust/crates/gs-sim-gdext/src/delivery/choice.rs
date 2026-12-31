@@ -30,7 +30,7 @@ static BANK: Stock = Stock::new("dd_bank.gd", &["money", "owns", "account"]);
 static TRUCKS: Stock = Stock::new("dd_trucks.gd", &["get_truck"]);
 static CARGO: Stock = Stock::new("dd_cargo.gd", &["get_load"]);
 
-fn position(node: &Obj) -> Vector3 {
+pub(super) fn position(node: &Obj) -> Vector3 {
     node.clone().cast::<Node3D>().get_global_position()
 }
 fn local(node: &Obj, p: Vector3) -> Vector3 {
@@ -86,7 +86,7 @@ fn seller(lot: &mut Obj, point: Vector3) -> StringName {
     }
     best
 }
-fn gate(game: &mut Obj, point: Vector3) -> Option<Obj> {
+pub(super) fn gate(game: &mut Obj, point: Vector3) -> Option<Obj> {
     if GAME.own(game) & 4 != 0 {
         return game.call("gate_at", vslice![point]).try_to().ok();
     }
@@ -252,7 +252,7 @@ fn choose(
     choice.set("truck", id.to_string());
     choice
 }
-fn account(game: &mut Obj, key: &Variant, at: Vector3) -> VarDictionary {
+pub(super) fn account(game: &mut Obj, key: &Variant, at: Vector3) -> VarDictionary {
     let Some(mut bank) = obj(game, "bank") else {
         return offer("", "");
     };
@@ -310,6 +310,30 @@ pub(super) fn prompt(host: &mut Obj) -> GString {
     }
     client(host).at("text").stringify()
 }
+fn on_lot(lot: &mut Obj, point: Vector3) -> bool {
+    if !LOT.extends(lot) || LOT.own(lot) & 2 != 0 {
+        return lot.call("contains", vslice![point, 2.]).booleanize();
+    }
+    let p = local(lot, point);
+    p.x.abs() <= 112. && p.z.abs() <= 77.
+}
+pub(super) fn in_lot(game: &mut Obj, key: &StringName) -> bool {
+    static LOT_RULE: Stock = Stock::new("dd_game.gd", &["in_lot"]);
+    if LOT_RULE.own(game) != 0 {
+        return game.call("in_lot", vslice![key]).booleanize();
+    }
+    let (Some(driver), Some(mut lot)) = (
+        super::game::driver(game, &key.to_variant()),
+        obj(game, "lot"),
+    ) else {
+        return false;
+    };
+    if driver.get("on_foot").booleanize() {
+        return on_lot(&mut lot, driver.get("walk_at").to());
+    }
+    obj(&driver, "trip").is_none()
+        && obj(&driver, "truck").is_some_and(|t| on_lot(&mut lot, position(&t)))
+}
 pub(super) fn location(host: &mut Obj) -> String {
     if CLIENT.own(host) & 2 != 0 {
         return host.call("_where_on_foot", &[]).stringify().to_string();
@@ -323,14 +347,7 @@ pub(super) fn location(host: &mut Obj) -> String {
             .or_else(|| obj(host, "walker"))
             .map_or_else(|| me.get("walk_at").to(), |node| position(&node))
     });
-    let lot = point.is_finite()
-        && obj(&game, "lot").is_some_and(|mut lot| {
-            if !LOT.extends(&lot) || LOT.own(&lot) & 2 != 0 {
-                return lot.call("contains", vslice![point, 2.0]).booleanize();
-            }
-            let p = local(&lot, point);
-            p.x.abs() <= 112. && p.z.abs() <= 77.
-        });
+    let lot = point.is_finite() && obj(&game, "lot").is_some_and(|mut lot| on_lot(&mut lot, point));
     let id = game.get("mountain_id").stringify();
     let mut title = id.to_string();
     let maps = game.get("maps").to::<AnyArray>();

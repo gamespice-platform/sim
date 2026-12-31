@@ -118,13 +118,10 @@ fn rigged(arms: &mut Obj, zee: bool) -> bool {
         part.set_name(name);
         part.set("detail", &arms.get("arm_detail"));
         root.add_child(&part);
-        let args = vslice![
-            model,
-            arms.get("glove_color"),
-            arms.get("sleeve_color"),
-            arms.get("view_layer")
-        ];
-        if !part.call("setup", &args).booleanize() {
+        let glove = arms.get("glove_color").to::<Color>();
+        let sleeve = arms.get("sleeve_color").to::<Color>();
+        let layer = arms.get("view_layer").to::<i64>();
+        if !super::rigged::setup(&mut part, model.clone(), glove, sleeve, layer, zee) {
             part.queue_free();
             model.queue_free();
             return false;

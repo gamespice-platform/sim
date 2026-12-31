@@ -45,7 +45,7 @@ pub(super) fn typing(client: &Obj) -> bool {
     })
 }
 
-fn walking(client: &mut Obj, me: &Option<Obj>) -> bool {
+pub(super) fn walking(client: &mut Obj, me: &Option<Obj>) -> bool {
     if CLIENT.own(client) & 1 != 0 {
         return client.call("_walking", &[]).booleanize();
     }
@@ -235,7 +235,7 @@ fn action(client: &mut Obj, me: &Option<Obj>, id: &str) {
                     || choice.at("action").stringify().len() != 0
             };
             if can {
-                client.call("_act", &["use".to_variant()]);
+                super::controls::act(client, "use", VarDictionary::new());
             }
         }
         "camera" => {
@@ -244,10 +244,10 @@ fn action(client: &mut Obj, me: &Option<Obj>, id: &str) {
         }
         "menu" => crate::game_input::settings(client),
         "flashlight" => {
-            client.call("_flash_pressed", &[]);
+            super::controls::flash(client, me);
         }
         _ => {
-            client.call("_act", &[id.to_variant()]);
+            super::controls::act(client, id, VarDictionary::new());
         }
     }
 }
