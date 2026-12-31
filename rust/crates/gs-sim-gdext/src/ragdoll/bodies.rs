@@ -2,8 +2,8 @@
 mod build;
 pub(crate) mod live;
 mod part;
-mod shape;
 mod scan;
+mod shape;
 mod skeleton;
 use crate::stock::Stock;
 use godot::classes::{MeshInstance3D, Node, Node3D};

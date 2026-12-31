@@ -921,7 +921,7 @@ impl GSSimRagdollPose {
 
     /// Seconds every part has been slower than the settle speed.
     #[func]
-    fn still_for(&self) -> f64 {
+    pub(super) fn still_for(&self) -> f64 {
         crate::calls::hit("GSSimRagdollPose.still_for");
         self.rested()
     }
@@ -945,7 +945,12 @@ impl GSSimRagdollPose {
     /// The box round [param points] moved by [param to_local], the outer 5 % (3 % in height)
     /// trimmed off unless [param whole]. Empty for no points.
     #[func]
-    fn trimmed(&self, points: PackedVector3Array, to_local: Transform3D, whole: bool) -> Aabb {
+    pub(super) fn trimmed(
+        &self,
+        points: PackedVector3Array,
+        to_local: Transform3D,
+        whole: bool,
+    ) -> Aabb {
         crate::calls::hit("GSSimRagdollPose.trimmed");
         let to_local = from_godot(&to_local);
         let local: Vec<Vec3> = points

@@ -30,7 +30,7 @@ pub(super) fn copy(source: &Mesh) -> Mesh {
     out
 }
 
-fn copies(body: &Body, part: &Obj, meshes: &Array<Mesh>, frame: Transform3D) -> Aabb {
+pub(super) fn copies(body: &Body, part: &Obj, meshes: &Array<Mesh>, frame: Transform3D) -> Aabb {
     let mut holder = part.get("body").to::<Body>();
     let inverse = frame.affine_inverse();
     let roles = body.get("_source_roles").to::<VarDictionary>();
@@ -73,7 +73,7 @@ fn record(role: i64) -> Option<Obj> {
     Some(part)
 }
 
-fn new_body(body: &mut Body, role: i64, frame: Transform3D, mass: f64) -> Option<Obj> {
+pub(super) fn new_body(body: &mut Body, role: i64, frame: Transform3D, mass: f64) -> Option<Obj> {
     let mut part = record(role)?;
     let rules = body.get("rules").to::<Obj>();
     let mut rb = RigidBody3D::new_alloc();
@@ -109,7 +109,7 @@ fn new_body(body: &mut Body, role: i64, frame: Transform3D, mass: f64) -> Option
     Some(part)
 }
 
-fn give_box(body: &Body, part: &mut Obj, bounds: Aabb) {
+pub(super) fn give_box(body: &Body, part: &mut Obj, bounds: Aabb) {
     let mut holder = part.get("body").to::<Body>();
     let mut shape = CollisionShape3D::new_alloc();
     let mut box_ = BoxShape3D::new_gd();
@@ -164,7 +164,7 @@ fn make(
 pub(super) fn one(body: &mut Body, meshes: &Array<Mesh>, figure: &Body, physical: bool) {
     let pose = frame(figure);
     let mass = body.get("rules").to::<Obj>().get("mass").to();
-    let part = if physical {
+    let mut part = if physical {
         let Some(part) = make(body, 0, meshes, pose, mass) else {
             return;
         };
@@ -183,21 +183,15 @@ pub(super) fn one(body: &mut Body, meshes: &Array<Mesh>, figure: &Body, physical
         part
     };
     if let Ok(skeleton) = body.get("_skel").try_to::<Gd<godot::classes::Skeleton3D>>() {
-        let mut bones = VarArray::new();
-        for i in 0..skeleton.get_bone_count() {
-            bones.push(&i.to_variant());
-        }
-        let points = body.call("_skeletal_points", &[]);
-        body.call(
-            "_carry_bones",
-            &vslice![part, bones, points, physical, physical],
-        );
+        let bones = (0..skeleton.get_bone_count()).collect::<Vec<_>>();
+        let found = super::shape::points(body, &skeleton);
+        super::shape::carry(body, &mut part, &bones, &found, physical, physical);
     }
 }
 
 pub(super) fn jointed(body: &mut Body, groups: &VarDictionary) {
     if !body.get("_skel").is_nil() {
-        body.call("_build_jointed_skeletal", &vslice![groups]);
+        super::shape::jointed(body, groups);
         return;
     }
     let shares = [0.46, 0.08, 0.055, 0.055, 0.175, 0.175];
@@ -224,22 +218,6 @@ pub(super) fn jointed(body: &mut Body, groups: &VarDictionary) {
 
 #[godot_api(secondary)]
 impl GSSimRagdollBodies {
-    #[func]
-    fn new_body(mut body: Body, role: i64, frame: Transform3D, mass: f64) -> Option<Obj> {
-        new_body(&mut body, role, frame, mass)
-    }
-    #[func]
-    fn give_box(body: Body, mut part: Obj, bounds: Aabb) {
-        give_box(&body, &mut part, bounds);
-    }
-    #[func]
-    fn copy_meshes(body: Body, part: Obj, meshes: Array<Mesh>, frame: Transform3D) -> Aabb {
-        copies(&body, &part, &meshes, frame)
-    }
-    #[func]
-    fn build_one(mut body: Body, meshes: Array<Mesh>, figure: Body, physical: bool) {
-        one(&mut body, &meshes, &figure, physical);
-    }
     #[func]
     fn build_jointed(mut body: Body, groups: VarDictionary) {
         jointed(&mut body, &groups);
