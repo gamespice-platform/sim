@@ -130,3 +130,33 @@ impl GSSimServerFrameNode {
         GString::from("unknown")
     }
 }
+
+pub(super) fn host(address: &GString) -> GString {
+    #[cfg(feature = "net_history")]
+    let host = crate::gs_core::transport::address(address, 0)
+        .at("host")
+        .stringify();
+    #[cfg(not(feature = "net_history"))]
+    let host = {
+        let raw = address.to_string();
+        let source = raw.trim();
+        let base = source
+            .split_once("://")
+            .map_or(source, |(_, part)| part)
+            .split('/')
+            .next()
+            .unwrap_or_default();
+        if let Some((host, _)) = base.strip_prefix('[').and_then(|text| text.split_once(']')) {
+            GString::from(host)
+        } else if base.matches(':').count() == 1 {
+            GString::from(base.split(':').next().unwrap_or_default())
+        } else {
+            GString::from(base)
+        }
+    };
+    if host.is_empty() {
+        address.clone()
+    } else {
+        host
+    }
+}

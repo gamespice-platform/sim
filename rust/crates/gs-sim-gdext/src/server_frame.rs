@@ -8,13 +8,15 @@ mod events;
 pub(crate) mod nodes;
 pub(crate) mod notice;
 mod packets;
+mod rcon;
 mod replicated;
 mod services;
+mod session_api;
 mod sessions;
 mod transport;
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
-use godot::classes::{TcpServer, Time};
+use godot::classes::Time;
 use godot::prelude::*;
 
 use crate::game_frame::{num, obj};
@@ -30,14 +32,6 @@ const EASE: f64 = 0.05;
 const SWEEP_SEC: f64 = 1.0;
 /// `gs_stdin_console.gd`: seconds between two reads of the helper's file.
 const TAP_POLL_SEC: f64 = 0.1;
-/// Milliseconds an RCON client may hold a slot without authenticating.
-const UNAUTHED_MS: i64 = 30_000;
-/// `StreamPeerTCP.Status` and `WebSocketPeer.State`.
-const TCP_CONNECTING: i64 = 1;
-const TCP_CONNECTED: i64 = 2;
-const WS_OPEN: i64 = 1;
-const WS_CLOSED: i64 = 3;
-
 fn whole(of: &Obj, name: &str) -> i64 {
     of.get(name).try_to::<i64>().unwrap_or_default()
 }
@@ -54,52 +48,6 @@ fn due(of: &mut Obj, clock: &str, delta: f64, every: f64) -> bool {
     put(of, clock, if due { 0.0 } else { at });
     due
 }
-fn asked(of: &mut Obj, method: &str) -> i64 {
-    let answer = of.call(method, &[]);
-    answer.try_to::<i64>().unwrap_or_default()
-}
-fn client_part(client: &VarDictionary, name: &str) -> Option<Obj> {
-    let held = client.get(name)?;
-    held.try_to::<Option<Obj>>().ok().flatten()
-}
-
-/// Whether nothing happened with one RCON client: no bytes, no unsent reply, not closed and not overdue. Its sockets are
-/// polled here.
-fn quiet(client: &VarDictionary, now_ms: i64) -> bool {
-    let authed = client.get("authed").is_some_and(|v| v.booleanize());
-    let since = client.get("connected_at").unwrap_or_default();
-    let since = since.try_to::<i64>().unwrap_or_default();
-    if !authed && now_ms - since > UNAUTHED_MS {
-        return false;
-    }
-    if client.get("is_websocket").is_some_and(|v| v.booleanize()) {
-        let Some(mut ws) = client_part(client, "ws") else {
-            return false;
-        };
-        ws.call("poll", &[]);
-        return match asked(&mut ws, "get_ready_state") {
-            WS_CLOSED => false,
-            WS_OPEN => asked(&mut ws, "get_available_packet_count") <= 0,
-            _ => true,
-        };
-    }
-    let Some(mut tcp) = client_part(client, "tcp") else {
-        return false;
-    };
-    tcp.call("poll", &[]);
-    match asked(&mut tcp, "get_status") {
-        TCP_CONNECTING => true,
-        TCP_CONNECTED => {
-            let unsent = client_part(client, "out").is_some_and(|out| {
-                let pending = out.get("_pending").try_to::<PackedByteArray>();
-                pending.is_ok_and(|p| !p.is_empty())
-            });
-            !unsent && asked(&mut tcp, "get_available_bytes") <= 0
-        }
-        _ => false,
-    }
-}
-
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
 pub struct GSSimServerFrame {
@@ -214,28 +162,6 @@ impl GSSimServerFrame {
     #[func(gd_self)]
     fn rcon(_this: Gd<Self>, mut rcon: Obj) {
         crate::calls::hit("GSSimServerFrame.rcon");
-        for (name, websocket) in [("_tcp", false), ("_ws", true)] {
-            let listener = obj(&rcon, name).and_then(|l| l.try_cast::<TcpServer>().ok());
-            if let Some(listener) = listener
-                && listener.is_connection_available()
-            {
-                let args = [listener.to_variant(), websocket.to_variant()];
-                rcon.call("_accept_from", &args);
-            }
-        }
-        let Ok(clients) = rcon.get("_clients").try_to::<Array<VarDictionary>>() else {
-            return;
-        };
-        if clients.is_empty() {
-            return;
-        }
-        let now_ms = Time::singleton().get_ticks_msec() as i64;
-        let mut idle = true;
-        for client in clients.iter_shared() {
-            idle &= quiet(&client, now_ms);
-        }
-        if !idle {
-            rcon.call("_poll_clients", &[]);
-        }
+        rcon::frame(&mut rcon);
     }
 }

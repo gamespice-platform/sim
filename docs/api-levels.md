@@ -937,3 +937,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 932 | Resolve moderation, voice mutes, admission and shared cache in Rust. |
 | 933 | Keep player footsteps, slide probes, surf bindings and controller changes in Rust. |
 | 934 | Resolve Zombie Zone sentries, flashbangs, plague and movement effects in Rust. |
+| 935 | Move session queries, adverts and RCON packet framing into Rust. |
