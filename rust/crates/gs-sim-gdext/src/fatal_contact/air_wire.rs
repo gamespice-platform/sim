@@ -161,7 +161,8 @@ fn apply(side: &Obj, mut reader: Gd<GSSimNetReader>, code: i64) {
     }
     let msg = bytes_to_var(&data);
     if msg.try_to::<VarDictionary>().is_ok()
-        && air.call("need_disasters", &[]).booleanize()
+        // The script makes the node once, for the first disaster packet.
+        && (obj(&air, "disasters").is_some() || air.call("need_disasters", &[]).booleanize())
         && let Some(mut manager) = obj(&air, "disasters").and_then(|d| obj(&d, "manager"))
     {
         manager.call("receive", &[msg]);

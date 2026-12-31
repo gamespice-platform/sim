@@ -4,12 +4,33 @@ use godot::classes::{INode, Node};
 use godot::prelude::*;
 use gs_sim_rank::goals::{Goals, PlayClock};
 
-use crate::names::{names, read};
+use crate::names::{names, read, read_dict};
 
 names!(Names {
     attached = "_attached",
     flush_playtime = "_flush_playtime",
+    ids = "_ids",
+    goals = "_goals",
+    stats,
+    seats = "_seats",
+    achievements,
+    players = "_players",
+    values,
+    game = "_game",
+    challenge,
+    challenge_value,
+    refresh_challenge,
 });
+
+/// Player ids from here up are bots, who have no goals (`FcProgress.BOT_SESSION_BASE`).
+const BOT_SESSION_BASE: i64 = 900_000_000;
+
+type Obj = Gd<Object>;
+
+/// An object property, `None` for null and for one that was freed.
+fn object(of: &Obj, name: &StringName) -> Option<Obj> {
+    crate::names::alive::<Object>(of, name)
+}
 
 /// Goals first ([method add_goal]), then players; a stat is a small number of the caller's.
 #[derive(GodotClass)]
@@ -17,6 +38,7 @@ names!(Names {
 pub struct GSSimGoals {
     goals: Goals,
     clock: PlayClock,
+    k: Names,
 }
 
 #[godot_api]
@@ -49,6 +71,79 @@ impl GSSimGoals {
     fn hold(&mut self, id: i64, stat: u16, value: f64) {
         crate::calls::hit("GSSimGoals.hold");
         self.goals.hold(id, stat.into(), value);
+    }
+
+    /// `GSStatsTracker.recorded`, bound to [param host] (`fc_progress.gd`): the stat's new lifetime value is held and the
+    /// player's challenge bar follows. A player whose progress is not the one seated goes through `refresh_challenge`.
+    #[func(gd_self)]
+    fn recorded(
+        mut this: Gd<Self>,
+        player: StringName,
+        stat: StringName,
+        _value: f64,
+        host: Gd<Object>,
+    ) {
+        crate::calls::hit("GSSimGoals.recorded");
+        let mut host = host;
+        let key = GString::from(&player).to_variant();
+        let (id, nearest) = {
+            let goals = this.bind();
+            let k = &goals.k;
+            let id = read_dict(&host, &k.ids)
+                .get(&key)
+                .and_then(|id| id.try_to::<i64>().ok())
+                .unwrap_or(0);
+            if id == 0 || id >= BOT_SESSION_BASE {
+                return;
+            }
+            let Some(table) = object(&host, &k.goals) else {
+                return;
+            };
+            let Some(index) = read_dict(&table, &k.stats)
+                .get(&stat.to_variant())
+                .and_then(|index| index.try_to::<u16>().ok())
+            else {
+                return;
+            };
+            let Some(progress) = object(&host, &k.achievements)
+                .and_then(|a| read_dict(&a, &k.players).get(&key))
+                .filter(|progress| !progress.is_nil())
+            else {
+                return;
+            };
+            let seated = read_dict(&table, &k.seats).get(&id.to_variant());
+            if seated.as_ref() == Some(&progress) {
+                let held = progress
+                    .try_to::<Obj>()
+                    .ok()
+                    .and_then(|progress| read_dict(&progress, &k.values).get(&stat.to_variant()))
+                    .map_or(0.0, |v| crate::game_frame::float(&v));
+                (id, Some((index, held)))
+            } else {
+                (id, None)
+            }
+        };
+        let Some((index, held)) = nearest else {
+            let refresh = this.bind().k.refresh_challenge.clone();
+            host.call(&refresh, &[id.to_variant()]);
+            return;
+        };
+        let (goal, whole) = {
+            let mut goals = this.bind_mut();
+            goals.goals.hold(id, index.into(), held);
+            goals.goals.nearest(id)
+        };
+        let goals = this.bind();
+        let k = &goals.k;
+        let shown = object(&host, &k.game)
+            .and_then(|game| read_dict(&game, &k.players).get(&id.to_variant()))
+            .and_then(|player| player.try_to::<Option<Obj>>().ok().flatten())
+            .filter(|player| player.is_instance_valid());
+        if let Some(mut player) = shown {
+            // `as i32` first: the same cut `nearest` makes.
+            crate::names::write(&mut player, &k.challenge, i64::from(goal as i32));
+            crate::names::write(&mut player, &k.challenge_value, i64::from(whole as i32));
+        }
     }
 
     /// Goal [param index] is unlocked for a player.
