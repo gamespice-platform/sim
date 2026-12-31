@@ -1,6 +1,5 @@
-//! `GSSimSpectate`: a tick of GameSpice Spectate's manager and of a client's host, whole ([method advance],
-//! [method client_step]): the script is asked who is there, and called for a viewer something happened to. The rules are
-//! `gs_sim_players::spectate`.
+//! GameSpice Spectate's manager and client host. The same rules drive death
+//! cameras, timed handovers, retargeting and returns to play.
 
 use crate::names::{alive, names, read, read_dict};
 use crate::roster_tick::{field, put};
@@ -13,9 +12,6 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 names!(Names {
-    _after_death_cam,
-    _hand_over,
-    _retarget,
     _ring,
     _swept,
     _tick,
@@ -23,19 +19,16 @@ names!(Names {
     _wake,
     alive_fn,
     authoritative,
-    bits,
     delay_ticks,
     history,
     key,
     native,
-    on_spawn,
     participants_fn,
     plain_fn,
     players_fn,
     pose_fn,
     recheck_ticks,
     rules,
-    stop,
     target_filter,
     team_fn,
     timed_out,
@@ -57,6 +50,7 @@ pub struct GSSimSpectate {
     k: [StringName; 5],
 }
 
+const FIXED: i64 = 3;
 const MODE: usize = 0;
 const UNTIL: usize = 1;
 const TARGET: usize = 2;
@@ -223,12 +217,12 @@ impl GSSimSpectate {
         for key in turns.as_slice() {
             let name = key.to_variant();
             if !present.contains(key) {
-                manager.call(&k.stop, std::slice::from_ref(&name));
+                stop(&mut manager, key, false);
                 seen.call("erase", &[name]);
             } else if this.bind().alive(key) {
                 if seen_dead.contains_key(&name) {
                     seen.call("erase", std::slice::from_ref(&name));
-                    manager.call(&k.on_spawn, &[name]);
+                    stop(&mut manager, key, true);
                 }
             } else if !seen_dead.contains_key(&name) {
                 seen.call("set", &[name, true.to_variant()]);
@@ -283,9 +277,7 @@ impl GSSimSpectate {
             return;
         }
         Self::refresh(this, manager, k);
-        let bits = alive::<Object>(manager, &k.native)
-            .and_then(|mut n| n.call(&k.bits, &[rules.to_variant()]).try_to().ok())
-            .unwrap_or(0);
+        let bits = policy(manager, rules);
         let filter = callable(manager, &k.target_filter);
         let due = this
             .bind()
@@ -302,25 +294,27 @@ impl GSSimSpectate {
             if was == spectate::NONE {
                 continue;
             }
-            let of = view.to_variant();
             match what {
                 1 => {
-                    if was == spectate::DEATH_CAM {
-                        manager.call(&k._after_death_cam, &[of, tick.to_variant()]);
-                    } else {
-                        manager.call(&k._hand_over, &[of]);
-                    }
+                    transition(
+                        this,
+                        manager,
+                        rules,
+                        &view,
+                        (was == spectate::DEATH_CAM).then_some(tick),
+                        None,
+                    );
                     manager.emit_signal(&k.timed_out, &[view.get(&k.key), was.to_variant()]);
                 }
                 // Roaming was turned off while somebody was out in the level: back onto a player.
                 2 => {
                     let why = StringName::from("roaming_off");
-                    manager.call(&k._retarget, &[of, why.to_variant()]);
+                    transition(this, manager, rules, &view, None, Some(why));
                 }
                 // The target left or died: a spectator of nothing reports it as a freeze.
                 _ => {
                     let why = StringName::from("unavailable");
-                    manager.call(&k._retarget, &[of, why.to_variant()]);
+                    transition(this, manager, rules, &view, None, Some(why));
                 }
             }
         }
@@ -407,4 +401,230 @@ impl GSSimSpectate {
             .try_to()
             .unwrap_or(0)
     }
+}
+
+static MANAGER: crate::stock::Stock = crate::stock::Stock::new(
+    "gs_spectator_manager.gd",
+    &[
+        "on_death",
+        "on_spawn",
+        "stop",
+        "view",
+        "_after_death_cam",
+        "_hand_over",
+        "_retarget",
+        "targets_for",
+        "may_watch",
+        "may_spectate",
+        "_exists",
+        "_permitted_mode",
+    ],
+);
+fn policy(manager: &Gd<Object>, rules: &Gd<Object>) -> i64 {
+    static RULES: crate::stock::Stock = crate::stock::Stock::new(
+        "gs_spectator_rules.gd",
+        &["roaming_permitted", "forbids_everything"],
+    );
+    if !RULES.extends(rules) || RULES.own(rules) != 0 {
+        return crate::game_frame::obj(manager, "native")
+            .map_or(0, |mut n| n.call("bits", vslice![rules]).to());
+    }
+    let force = rules.get("force_camera").to::<i64>();
+    let bit = |field: &str, mask: i64| {
+        if rules.get(field).booleanize() {
+            mask
+        } else {
+            0
+        }
+    };
+    bit("auto_retarget", 1)
+        | if force == 0 {
+            bit("allow_roaming", 2)
+        } else {
+            0
+        }
+        | bit("allow_while_alive", 4)
+        | bit("allow_while_dead", 8)
+        | bit("allow_unassigned", 16)
+        | bit("cycle_includes_dead", 32)
+        | if force == 1 { 64 } else { 0 }
+        | if force == 2 { 128 } else { 0 }
+}
+
+fn transition(
+    this: &Gd<GSSimSpectate>,
+    manager: &mut Gd<Object>,
+    rules: &Gd<Object>,
+    view: &Gd<Object>,
+    at: Option<i64>,
+    reason: Option<StringName>,
+) {
+    if !MANAGER.extends(manager) || MANAGER.own(manager) & 0xff0 != 0 {
+        if let Some(reason) = reason {
+            manager.call("_retarget", vslice![view, reason]);
+        } else if let Some(tick) = at {
+            manager.call("_after_death_cam", vslice![view, tick]);
+        } else {
+            manager.call("_hand_over", vslice![view]);
+        }
+        return;
+    }
+    let k = NAMES.with(Rc::clone);
+    let key = view.get("key").to::<GString>();
+    let mut participants = present(manager, &k);
+    if let Some(tick) = at {
+        let killer = view.get("killer").to::<GString>();
+        let freeze = rules.get("freeze_cam_ticks").to::<i64>();
+        if freeze > 0 && !killer.is_empty() && participants.contains(&killer) {
+            show(manager, view, spectate::FREEZE_CAM, killer, tick + freeze);
+            return;
+        }
+    }
+    participants.sort();
+    let bits = policy(manager, rules);
+    let filter = callable(manager, &k.target_filter);
+    let next = participants.as_slice().iter().find(|name| {
+        this.bind()
+            .may_watch(&key, name, &participants, bits, &filter)
+    });
+    let mut view = view.clone();
+    let from = view.get("target");
+    let target = next.cloned().unwrap_or_default();
+    view.set("target", &target.to_variant());
+    if next.is_none() {
+        view.set("mode", &FIXED.to_variant());
+    } else {
+        view.set("until_tick", &(-1i64).to_variant());
+        if reason.is_none() || view.get("mode").to::<i64>() != spectate::CHASE || bits & 64 != 0 {
+            view.set("mode", &spectate::FIRST_PERSON.to_variant());
+        }
+    }
+    if reason.is_none() {
+        view.set("until_tick", &(-1i64).to_variant());
+    }
+    if let Some(reason) = reason {
+        manager.emit_signal("retargeted", vslice![key, from, target, reason]);
+    } else {
+        manager.emit_signal("view_changed", vslice![key, view.get("mode"), target]);
+    }
+}
+
+fn show(manager: &mut Gd<Object>, view: &Gd<Object>, mode: i64, target: GString, until: i64) {
+    let mut view = view.clone();
+    view.set("mode", &mode.to_variant());
+    view.set("target", &target.to_variant());
+    view.set("until_tick", &until.to_variant());
+    manager.emit_signal("view_changed", vslice![view.get("key"), mode, target]);
+}
+
+fn stop(manager: &mut Gd<Object>, key: &GString, spawning: bool) {
+    if !MANAGER.extends(manager) || MANAGER.own(manager) & 6 != 0 {
+        manager.call(if spawning { "on_spawn" } else { "stop" }, vslice![key]);
+        return;
+    }
+    if spawning {
+        manager.set("_wake", &(-1i64).to_variant());
+    }
+    let views = manager.get("_views").to::<VarDictionary>();
+    if let Some(mut view) = views.get(key).and_then(|v| v.try_to::<Gd<Object>>().ok()) {
+        view.set("killer", &GString::new().to_variant());
+        show(manager, &view, spectate::NONE, GString::new(), -1);
+    }
+}
+
+pub(crate) fn zz_spawned(spec: &mut Gd<Object>, id: &Variant) {
+    static HOST: crate::stock::Stock =
+        crate::stock::Stock::new("zz_spectate.gd", &["on_spawned", "spawned"]);
+    let Some(mut manager) = crate::game_frame::obj(spec, "manager") else {
+        return;
+    };
+    if !HOST.extends(spec)
+        || HOST.own(spec) != 0
+        || !MANAGER.extends(&manager)
+        || MANAGER.own(&manager) & 6 != 0
+    {
+        spec.call("on_spawned", vslice![id]);
+        return;
+    }
+    let key = id.stringify();
+    stop(&mut manager, &key, true);
+    spec.get("_seen_dead").to::<VarDictionary>().remove(&key);
+}
+
+pub(crate) fn zz_died(
+    spec: &mut Gd<Object>,
+    id: &Variant,
+    by: &StringName,
+    fell: bool,
+    at: Vector3,
+    height: f64,
+    tick: i64,
+) {
+    static HOST: crate::stock::Stock =
+        crate::stock::Stock::new("zz_spectate.gd", &["on_died", "death"]);
+    let Some(mut manager) = crate::game_frame::obj(spec, "manager") else {
+        return;
+    };
+    if !spec.get("authoritative").booleanize() {
+        return;
+    }
+    if !HOST.extends(spec)
+        || HOST.own(spec) != 0
+        || !MANAGER.extends(&manager)
+        || MANAGER.own(&manager) & 9 != 0
+    {
+        spec.call("on_died", vslice![id, by, fell, at, height, tick]);
+        return;
+    }
+    let key = id.stringify();
+    let at = if fell {
+        Vector3::new(at.x, height as f32 + 4., at.z)
+    } else {
+        at
+    };
+    manager.set("_wake", &(-1i64).to_variant());
+    let mut views = manager.get("_views").to::<VarDictionary>();
+    let mut view = if let Some(view) = views.get(&key).and_then(|v| v.try_to::<Gd<Object>>().ok()) {
+        view
+    } else {
+        let Some(mut script) = crate::zz_tick::global("GSSpectatorView") else {
+            return;
+        };
+        let Ok(view) = script.call("new", vslice![key]).try_to::<Gd<Object>>() else {
+            return;
+        };
+        views.set(&key, &view);
+        view
+    };
+    view.set("death_position", &at.to_variant());
+    view.set("killer", &by.to_string().to_variant());
+    if let Ok(mut camera) = manager
+        .get("_camera")
+        .try_to::<Gd<crate::spectate_camera::GSSimSpectateCamera>>()
+    {
+        camera.bind_mut().reset(key);
+    }
+    let Some(rules) = crate::game_frame::obj(&manager, "rules") else {
+        return;
+    };
+    if policy(&manager, &rules) & 128 != 0 {
+        show(&mut manager, &view, FIXED, GString::new(), -1);
+        return;
+    }
+    let ticks = rules.get("death_cam_ticks").to::<i64>();
+    if ticks > 0 {
+        show(
+            &mut manager,
+            &view,
+            spectate::DEATH_CAM,
+            GString::new(),
+            tick + ticks,
+        );
+        return;
+    }
+    let walk = crate::game_frame::obj(&manager, "native")
+        .and_then(|native| native.get("_walk").try_to::<Gd<GSSimSpectate>>().ok())
+        .unwrap_or_else(GSSimSpectate::new_gd);
+    GSSimSpectate::refresh(&walk, &manager, &NAMES.with(Rc::clone));
+    transition(&walk, &mut manager, &rules, &view, Some(tick), None);
 }

@@ -468,23 +468,29 @@ pub(crate) fn body_event(game: &mut Obj, told: &[Variant]) {
     let what = event.to::<i64>();
     match what {
         0 => {
-            game.call(
-                "_die",
-                vslice![player, StringName::new(), StringName::from("bled")],
+            super::life::die(
+                game,
+                &mut player,
+                StringName::new(),
+                StringName::from("bled"),
+                None,
             );
             return;
         }
         1 if super::volume_contacts::vulnerable(game, &mut player)
             && obj(&player, "health").is_some_and(|health| !flag(&health, "invulnerable")) =>
         {
-            game.call(
-                "_die",
-                vslice![player, StringName::new(), StringName::from("fell")],
+            super::life::die(
+                game,
+                &mut player,
+                StringName::new(),
+                StringName::from("fell"),
+                None,
             );
             return;
         }
         2 => {
-            game.call("rescue", vslice![player]);
+            super::life::rescue(game, &mut player);
             return;
         }
         1 | 3 | 4 | 5 => {}

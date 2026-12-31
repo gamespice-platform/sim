@@ -149,7 +149,7 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, held: i64, fire_no
         {
             consumables.call("lock", &[player.to_variant()]);
         }
-        scene.tell("cancel_use", &[player.to_variant()]);
+        scene.cancel(&player);
         return;
     }
     let (target, done) = KEYS.with(|k| {
@@ -168,7 +168,7 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, held: i64, fire_no
     if done < 1.0 {
         return;
     }
-    scene.tell("cancel_use", &[player.to_variant()]);
+    scene.cancel(&player);
     let args = [
         player.to_variant(),
         StringName::from(what.as_str()).to_variant(),

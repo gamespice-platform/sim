@@ -350,7 +350,7 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, delta: f64) {
             .try_to()
             .unwrap_or(false)
         {
-            scene.tell("cancel_use", std::slice::from_ref(&me));
+            scene.cancel(&player);
         }
     }
     if ground.in_reach(scene, &player) {

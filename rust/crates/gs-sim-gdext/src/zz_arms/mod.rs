@@ -624,3 +624,114 @@ impl Walk {
         }
     }
 }
+
+fn drop_armed(game: &mut Gd<Object>, player: &Gd<Object>, arsenal: &mut Gd<Object>) {
+    use crate::gs_weapon::carry;
+    use crate::{game_frame::obj, zz_tick::int};
+    let started = if says_again(arsenal, &["charging_since"]) {
+        arsenal.call("charging_since", &[]).to::<i64>()
+    } else {
+        int(arsenal, "_charge_started")
+    };
+    if started < 0 {
+        return;
+    }
+    let Ok(def) = crate::held_slot::current_def(arsenal).try_to::<Gd<Object>>() else {
+        return;
+    };
+    if int(&def, "fire_mode") != 3
+        || !def
+            .get("tags")
+            .to::<Array<StringName>>()
+            .contains(&StringName::from("thrown"))
+        || def
+            .get("params")
+            .to::<VarDictionary>()
+            .get("fuse_ticks")
+            .is_none_or(|v| v.to::<i64>() <= 0)
+    {
+        return;
+    }
+    let left =
+        carry::ticks_for(arsenal, &def, int(&def, "charge_ticks")) - (int(game, "_tick") - started);
+    let Some(mut class) = crate::zz_tick::global("GSWeaponSpawn") else {
+        return;
+    };
+    let Ok(mut spawn) = class.call("new", &[]).try_to::<Gd<Object>>() else {
+        return;
+    };
+    spawn.set("id", &def.get("id"));
+    spawn.set(
+        "origin",
+        &(crate::zz_survivor::feet(player) + Vector3::UP).to_variant(),
+    );
+    spawn.set("velocity", &Vector3::DOWN.to_variant());
+    spawn.set("fuse_ticks", &left.max(1).to_variant());
+    if let Some(tuning) = obj(&def, "tuning") {
+        for key in ["splash_radius", "splash_damage", "gravity_scale"] {
+            spawn.set(key, &tuning.get(key));
+        }
+    }
+    if says_again(game, &["_throw"]) {
+        game.call("_throw", vslice![player, spawn]);
+    } else {
+        thrown::throw(game, player, &spawn);
+    }
+    let slot = crate::held_slot::current_slot(arsenal).to::<i64>();
+    if says_again(arsenal, &["take"]) {
+        arsenal.call("take", vslice![slot]);
+    } else {
+        carry::remove(arsenal, slot);
+    }
+    player.clone().set("cooking", &false.to_variant());
+    game.emit_signal("grenade_armed", vslice![player.get("player_id"), false]);
+}
+
+pub(crate) fn drop_dead(game: &mut Gd<Object>, player: &Gd<Object>) {
+    use crate::game_frame::obj;
+    let Some(mut layer) = obj(game, "weapon_layer") else {
+        return;
+    };
+    if says_again(&layer, &["drop_dead"]) {
+        layer.call("drop_dead", vslice![player]);
+        return;
+    }
+    let Some(mut arsenal) = obj(player, "weapons").and_then(|w| obj(&w, "arsenal")) else {
+        return;
+    };
+    drop_armed(game, player, &mut arsenal);
+    let Some(mut drops) = obj(&layer, "drops") else {
+        return;
+    };
+    if !drops.get("is_authority").booleanize() {
+        return;
+    }
+    let at = crate::zz_survivor::feet(player) + Vector3::UP;
+    let velocity = obj(player, "controller")
+        .and_then(|c| obj(&c, "state"))
+        .map_or(Vector3::ZERO, |s| s.get("velocity").to());
+    let aim = crate::zz_survivor::aim(player).unwrap_or_default();
+    crate::weapon_ticks::spawn::dead(
+        &mut drops,
+        arsenal,
+        at,
+        velocity * 0.5 + aim * 0.5 + Vector3::UP * 2.,
+        player.get("entity_id").to(),
+        &player.get("class_def"),
+    );
+}
+
+#[godot_api(secondary)]
+impl GSSimZzArms {
+    #[func]
+    fn drop_armed(mut game: Gd<Object>, player: Gd<Object>) {
+        use crate::game_frame::obj;
+        if let Some(mut arsenal) = obj(&player, "weapons").and_then(|w| obj(&w, "arsenal")) {
+            drop_armed(&mut game, &player, &mut arsenal);
+        }
+    }
+    #[func]
+    fn death_drop(mut game: Gd<Object>, player: Gd<Object>) {
+        drop_dead(&mut game, &player);
+    }
+}

@@ -149,6 +149,14 @@ impl Scene {
         })
     }
 
+    fn cancel(&mut self, player: &Gd<Object>) {
+        self.revision = None;
+        #[cfg(all(feature = "volumes", feature = "figure", feature = "present"))]
+        crate::zz::life::cancel(&mut self.game, &mut player.clone());
+        #[cfg(not(all(feature = "volumes", feature = "figure", feature = "present")))]
+        self.game.call("cancel_use", vslice![player]);
+    }
+
     /// Calls the game's script for something that happened.
     fn tell(&mut self, name: &str, args: &[Variant]) -> Variant {
         self.revision = None;
@@ -493,7 +501,7 @@ impl GSSimZzRoster {
 
     /// `ZzGame._sync_carry` for one survivor.
     #[func(gd_self)]
-    fn carry_of(this: Gd<Self>, game: Gd<Object>, player: Gd<Object>, tick: i64) {
+    pub(crate) fn carry_of(this: Gd<Self>, game: Gd<Object>, player: Gd<Object>, tick: i64) {
         crate::calls::hit("GSSimZzRoster.carry_of");
         hands::sync_carry(&Self::scene(&this, game, tick), &mut player.clone());
     }

@@ -1,5 +1,5 @@
 //! game-zombie-zone's pins (`zz_pins.gd`), a tick at a time: where a special takes the survivor it holds, where it
-//! sits on them, and what that costs them. Who is held and let go of, and the damage itself, stay in the script.
+//! sits on them, what that costs them, and how to release the hold.
 
 use godot::classes::Node3D;
 use godot::prelude::*;
@@ -91,10 +91,54 @@ fn ids(pins: &Gd<Object>) -> Vec<Variant> {
     pinned.keys_array().iter_shared().collect()
 }
 
-fn release(pins: &mut Gd<Object>, victim: &Variant, why: &str) {
-    pins.call(
-        "release",
-        &[victim.clone(), StringName::from(why).to_variant()],
+pub(crate) fn release(pins: &mut Gd<Object>, victim: &Variant, why: &str) {
+    static PINS: crate::stock::Stock = crate::stock::Stock::new("zz_pins.gd", &["release"]);
+    let why = StringName::from(why);
+    if !PINS.extends(pins) || PINS.own(pins) != 0 {
+        pins.call("release", vslice![victim, why]);
+        return;
+    }
+    let mut pinned: VarDictionary = read(pins, "pins");
+    let Some(held) = pinned
+        .remove(victim)
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+    else {
+        return;
+    };
+    if let Some(mut game) = object(pins.get("game")) {
+        let player = if says_again(&game, &["player_by_id"]) {
+            object(game.call("player_by_id", vslice![victim]))
+        } else {
+            read::<VarDictionary>(&game, "players")
+                .get(victim)
+                .and_then(object)
+        };
+        if let Some(mut player) = player {
+            player.set("pinned_by", &0i64.to_variant());
+            player.set("pin_kind", &StringName::new().to_variant());
+            if let Some(controller) = object(player.get("controller")) {
+                crate::zz_modifiers::ZzModifiers::default().change(&controller, "zz_pinned", false);
+            }
+        }
+    }
+    if let Some(npc) = held.get("npc").and_then(object) {
+        static BODY: crate::stock::Stock = crate::stock::Stock::new("zz_zombie_body.gd", &["leap"]);
+        if let Some(mut node) = object(npc.get("node"))
+            && node.is_instance_valid()
+            && BODY.extends(&node)
+        {
+            node.set("anchored", &false.to_variant());
+        }
+        if npc::is_alive(&npc)
+            && let Some(mut brain) = object(npc.get("brain"))
+            && brain.has_method("pin_released")
+        {
+            brain.call("pin_released", vslice![victim, why]);
+        }
+    }
+    pins.emit_signal(
+        "released",
+        vslice![victim, held.get("kind").unwrap_or_default(), why],
     );
 }
 

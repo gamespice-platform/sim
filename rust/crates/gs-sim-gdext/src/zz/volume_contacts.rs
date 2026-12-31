@@ -115,9 +115,12 @@ fn damage(game: &mut Obj, body: &Variant, amount: f64, kind: &str, entity: i64) 
             return;
         }
         if amount >= 500. {
-            game.call(
-                "_die",
-                vslice![body, StringName::new(), StringName::from("hazard")],
+            super::life::die(
+                game,
+                &mut body,
+                StringName::new(),
+                StringName::from("hazard"),
+                None,
             );
             return;
         }

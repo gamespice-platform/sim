@@ -145,6 +145,29 @@ impl ZzModifiers {
         }
     }
 
+    pub(crate) fn change(&self, controller: &Gd<Object>, key: &str, on: bool) {
+        let id = StringName::from(key);
+        if crate::zz_own::says_again(controller, &["add_modifier", "remove_modifier"]) {
+            controller.clone().call(
+                if on {
+                    "add_modifier"
+                } else {
+                    "remove_modifier"
+                },
+                vslice![id],
+            );
+            return;
+        }
+        let Some(mut worn) = self.worn(controller) else {
+            return;
+        };
+        if on {
+            self.put_on(&mut worn, &id);
+        } else {
+            self.take_off(&mut worn, &id);
+        }
+    }
+
     /// Limps from now on, or no longer.
     pub fn limp(&self, controller: &Gd<Object>, on: bool) {
         let Some(mut worn) = self.worn(controller) else {

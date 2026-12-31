@@ -71,6 +71,8 @@ pub(crate) mod hazards;
 ))]
 pub(crate) mod horde;
 #[cfg(all(feature = "survivors", feature = "volumes"))]
+pub(crate) mod life;
+#[cfg(all(feature = "survivors", feature = "volumes"))]
 pub(crate) mod map_events;
 #[cfg(feature = "volumes")]
 pub(crate) mod mechanics;

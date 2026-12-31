@@ -256,7 +256,7 @@ impl GSSimSpectateCamera {
 
     /// The next camera of [param key] starts where it belongs instead of easing there: a death is a cut.
     #[func]
-    fn reset(&mut self, key: GString) {
+    pub(crate) fn reset(&mut self, key: GString) {
         crate::calls::hit("GSSimSpectateCamera.reset");
         if let Some(viewer) = self.viewers.get_mut(&key) {
             viewer.arm.reset();
