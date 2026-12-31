@@ -675,3 +675,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 670 | Run Murder Mystery authority and offline round turns in Rust. |
 | 671 | Route Buses from Hell bridge, seat commands and snapshots through Rust. |
 | 672 | Move Murder Mystery camera, held and dropped gun presentation and client input to Rust. |
+| 673 | Run Deathrun course, round, bot, player, trap and combat ticks in Rust. |

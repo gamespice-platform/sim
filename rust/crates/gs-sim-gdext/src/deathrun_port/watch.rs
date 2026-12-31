@@ -69,7 +69,7 @@ impl GSSimDeathrunWatch {
     /// script answers for itself: everybody left to ask is an ASK row.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn look(
+    pub(crate) fn look(
         &mut self,
         players: AnyDictionary,
         sides: AnyDictionary,
@@ -138,7 +138,7 @@ impl GSSimDeathrunWatch {
 
     /// The trap a fall or a pit of `entity` is credited to: the last noted at most `window` ticks ago, or -1.
     #[func]
-    fn credited(&self, entity: i64, tick: i64, window: i64) -> i32 {
+    pub(crate) fn credited(&self, entity: i64, tick: i64, window: i64) -> i32 {
         match self.credit.get(&entity) {
             Some((trap, noted)) if tick - noted <= window => *trap,
             _ => -1,
@@ -160,7 +160,11 @@ impl GSSimDeathrunWatch {
 
     /// The seats of the activators whose use key went down this tick and who may press a button.
     #[func]
-    fn presses(&mut self, players: AnyDictionary, sides: AnyDictionary) -> PackedInt32Array {
+    pub(crate) fn presses(
+        &mut self,
+        players: AnyDictionary,
+        sides: AnyDictionary,
+    ) -> PackedInt32Array {
         crate::calls::hit("GSSimDeathrunWatch.presses");
         let mut out = PackedInt32Array::new();
         for (seat, (id, player)) in players.iter_shared().enumerate() {
@@ -185,7 +189,7 @@ impl GSSimDeathrunWatch {
 
     /// Gives everybody whose light is not set yet the course's own (`starts`); `again` sets everybody's.
     #[func]
-    fn light(&self, players: AnyDictionary, starts: bool, again: bool) {
+    pub(crate) fn light(&self, players: AnyDictionary, starts: bool, again: bool) {
         crate::calls::hit("GSSimDeathrunWatch.light");
         for (_, player) in players.iter_shared() {
             let Ok(mut player) = player.try_to::<Obj>() else {
@@ -200,7 +204,7 @@ impl GSSimDeathrunWatch {
 
     /// Everybody playing walks against the loose toys of `toys` (a `GSPropBodyBox`), in one push.
     #[func]
-    fn push_toys(&self, players: AnyDictionary, mut toys: Gd<Object>) {
+    pub(crate) fn push_toys(&self, players: AnyDictionary, mut toys: Gd<Object>) {
         crate::calls::hit("GSSimDeathrunWatch.push_toys");
         let (mut feet, mut velocities) = (PackedVector3Array::new(), PackedVector3Array::new());
         let (mut radii, mut heights) = (PackedFloat64Array::new(), PackedFloat64Array::new());

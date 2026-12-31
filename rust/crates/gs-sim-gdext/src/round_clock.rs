@@ -229,7 +229,7 @@ impl GSSimRoundClock {
 
     /// Deathrun: ends the grace of everybody whose arrival was long enough ago (`_grace`, player id to its last tick).
     #[func]
-    fn grace(game: Obj) {
+    pub(crate) fn grace(game: Obj) {
         crate::calls::hit("GSSimRoundClock.grace");
         let table = read::<VarDictionary>(&game, "_grace");
         if table.is_empty() {
@@ -297,7 +297,7 @@ impl GSSimRoundClock {
     }
 
     #[func]
-    fn deathrun(mut game: Obj, delta: f64, who: Option<Obj>) {
+    pub(crate) fn deathrun(mut game: Obj, delta: f64, who: Option<Obj>) {
         crate::calls::hit("GSSimRoundClock.deathrun");
         let phase = read::<i64>(&game, "phase");
         if phase == IDLE {

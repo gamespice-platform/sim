@@ -11,6 +11,15 @@ mod net;
 mod tick;
 #[cfg(feature = "course")]
 mod watch;
+#[cfg(all(
+    feature = "course",
+    feature = "motor",
+    feature = "rank",
+    feature = "present",
+    feature = "players",
+    feature = "survivors"
+))]
+pub(crate) mod world;
 
 use crate::roster_tick::field;
 use godot::prelude::*;

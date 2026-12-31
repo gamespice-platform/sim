@@ -52,7 +52,7 @@ impl GSSimDeathrunDrive {
     /// profile reacts against `usual`. Rays are cast in the world's own space.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn begin_for(
+    pub(crate) fn begin_for(
         &mut self,
         world: Gd<Node3D>,
         profile: Gd<Object>,

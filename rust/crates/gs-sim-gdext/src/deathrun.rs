@@ -134,7 +134,12 @@ impl GSSimCoursePose {
     /// Places every node for [param seconds] of the round, with [param fired] the press tick of each trap (negative:
     /// none). Pairs of a trap index and its lamp (1) and button (2) flags, for the traps whose flags changed.
     #[func]
-    fn pose(&mut self, seconds: f64, fired: PackedInt32Array, rate: i64) -> PackedInt32Array {
+    pub(crate) fn pose(
+        &mut self,
+        seconds: f64,
+        fired: PackedInt32Array,
+        rate: i64,
+    ) -> PackedInt32Array {
         crate::calls::hit("GSSimCoursePose.pose");
         let mut changed = PackedInt32Array::new();
         let Some(table) = &self.table else {

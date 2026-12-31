@@ -353,7 +353,7 @@ impl GSSimDeathrunDrive {
     /// while nobody moves, 1 in the countdown, 2 in the round; `own` what the script steers itself (runners 1,
     /// activators 2, the fight at the end 4). Answers the seats (places in `players`) left to the script.
     #[func]
-    fn drive(
+    pub(crate) fn drive(
         &mut self,
         players: AnyDictionary,
         sides: AnyDictionary,

@@ -42,7 +42,7 @@ impl GSSimDeathrunTick {
     /// told its body rules, hull view and players. Not with the native walk switched off, on a client that bumps
     /// others in their own view, or on a course whose script moves players itself.
     #[func]
-    fn can_step(&self, game: Gd<Object>, rows: Gd<Object>) -> bool {
+    pub(crate) fn can_step(&self, game: Gd<Object>, rows: Gd<Object>) -> bool {
         crate::calls::hit("GSSimDeathrunTick.can_step");
         let mut rows = rows;
         KEYS.with(|k| {
@@ -72,7 +72,7 @@ impl GSSimDeathrunTick {
     /// One tick for everybody of `game`, after [`Self::can_step`] said yes: the course is posed, [`Self::gather`] says who
     /// of `ids` (the rows' order) moves, `rows` walks them, and the course answers for where they came to rest.
     #[func(gd_self)]
-    fn step_rows(
+    pub(crate) fn step_rows(
         this: Gd<Self>,
         game: Gd<Object>,
         rows: Gd<Object>,
@@ -85,6 +85,21 @@ impl GSSimDeathrunTick {
         KEYS.with(|k| {
             let stage = course_of(&game, k);
             if let Some(mut stage) = stage.clone() {
+                #[cfg(all(
+                    feature = "motor",
+                    feature = "rank",
+                    feature = "present",
+                    feature = "players",
+                    feature = "survivors"
+                ))]
+                super::super::world::pose(&mut stage, tick);
+                #[cfg(not(all(
+                    feature = "motor",
+                    feature = "rank",
+                    feature = "present",
+                    feature = "players",
+                    feature = "survivors"
+                )))]
                 stage.call(&k.pose_at, &[tick.to_variant()]);
             }
             let unlagged = held::<Object>(&game, &k.body_rules)

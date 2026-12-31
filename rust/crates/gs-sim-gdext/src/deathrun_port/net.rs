@@ -75,6 +75,23 @@ impl GSSimDeathrunNet {
         if let Some(mut wire) = self.wire.clone() {
             wire.call("commands", &[bridge.get("_behaviours")]);
         }
+        #[cfg(all(
+            feature = "course",
+            feature = "motor",
+            feature = "rank",
+            feature = "present",
+            feature = "players",
+            feature = "survivors"
+        ))]
+        super::world::tick_once(game.clone(), tick);
+        #[cfg(not(all(
+            feature = "course",
+            feature = "motor",
+            feature = "rank",
+            feature = "present",
+            feature = "players",
+            feature = "survivors"
+        )))]
         game.call("tick_once", &[tick.to_variant()]);
         // Every player's feet after this tick, for the next ticks' rewinds.
         if let Some(mut hulls) = m::held(&game, "hull_view") {
