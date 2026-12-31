@@ -176,6 +176,11 @@ impl GSSimWeaponViewHooks {
     }
 
     #[func]
+    fn zee_view_row(rules: Gd<Object>, id: StringName) -> Variant {
+        super::ads::stock_view_row(&rules, &id)
+    }
+
+    #[func]
     fn aim_row(rules: Gd<Object>, id: StringName) -> Variant {
         super::ads::stock_aim_row(&rules, &id)
     }

@@ -55,7 +55,6 @@ names!(Keys {
     ads_rules,
     _def_row_from,
     _def_src,
-    set_def_row,
     _notice_holster,
     _notice_switch_end,
     _advance_charge,
@@ -328,7 +327,7 @@ impl<'a> Rig<'a> {
     /// `_context_for`: a new context for [param tick], from the carrier when the rig has one.
     pub(super) fn context(&mut self, tick: i64) -> Option<Gd<Object>> {
         let k = self.k;
-        if !self.aw || self.own & CONTEXT_FOR != 0 {
+        if self.own & CONTEXT_FOR != 0 {
             let made = self.me.call(&k._context_for, &[tick.to_variant()]);
             return made.try_to().ok();
         }
@@ -363,7 +362,7 @@ impl<'a> Rig<'a> {
     pub(super) fn holster(&mut self, tick: i64) {
         let now = read::<i64>(&self.a, &self.k._switch_done_tick) >= 0;
         let was = read::<bool>(&self.me, &self.k._was_switching);
-        if self.own & NOTICE_HOLSTER != 0 || (now && !was && !self.aw) {
+        if self.own & NOTICE_HOLSTER != 0 {
             self.me.call(&self.k._notice_holster, &[tick.to_variant()]);
         } else if now && !was {
             self.lower(tick);
@@ -511,11 +510,7 @@ pub(super) fn aim_row(rig: &Gd<Object>, def: &Gd<Object>, aw: bool, k: &Keys) {
     let from = if aw { &k._def_row_from } else { &k._def_src };
     let have = entry(&rules, from, &id.stringify().to_variant());
     if have.is_none_or(|h| h != ads) {
-        if aw {
-            super::ads::set_row(&rules, &id.to(), &ads)
-        } else {
-            rules.call(&k.set_def_row, &[id, ads]);
-        }
+        super::ads::set_row(&rules, &id.to(), &ads)
     }
 }
 

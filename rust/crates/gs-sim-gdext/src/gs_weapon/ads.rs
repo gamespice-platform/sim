@@ -30,6 +30,32 @@ static RULES: Stock = Stock::new(
         "set_def_row",
     ],
 );
+static ZEE: Stock = Stock::new(
+    "zee_ads_rules.gd",
+    &[
+        "value_for",
+        "aim_row_for",
+        "view_row_for",
+        "wall_for",
+        "strafe_for",
+        "set_def_row",
+        "enabled_for",
+        "aim_time_for",
+        "move_speed_for",
+        "spread_for",
+        "recoil_for",
+        "view_scale_for",
+        "quickscope_fire_min_for",
+        "wall_shot_for",
+        "sway_for",
+        "scope_fade_start_for",
+        "zoom_for",
+    ],
+);
+fn zee(rules: &Obj) -> bool {
+    ZEE.extends(rules)
+}
+
 static VIEW: Stock = Stock::new("aw_view_model.gd", &["zoom_scales", "_wall_numbers"]);
 const VALUE: u32 = 1;
 const NOW: u32 = 2;
@@ -45,8 +71,16 @@ fn owns(rules: &Obj, hook: u32) -> bool {
     !RULES.extends(rules) || RULES.own(rules) & hook != 0
 }
 
+fn custom(rules: &Obj, aw: u32, zee_mask: u32) -> bool {
+    if zee(rules) {
+        ZEE.own(rules) & zee_mask != 0
+    } else {
+        owns(rules, aw)
+    }
+}
+
 pub(crate) fn set_row(rules: &Obj, id: &StringName, row: &Variant) {
-    if owns(rules, 1 << 21) {
+    if custom(rules, 1 << 21, 32) {
         rules.clone().call("set_def_row", &vslice![id, row]);
         return;
     }
@@ -55,14 +89,35 @@ pub(crate) fn set_row(rules: &Obj, id: &StringName, row: &Variant) {
 
 pub(super) fn stock_set_row(rules: &Obj, id: &StringName, row: &Variant) {
     let key = GString::from(id);
-    let mut source = rules.get("_def_row_from").to::<VarDictionary>();
-    if source.get(&key).is_some_and(|value| value == *row) {
+    let zee = zee(rules);
+    let mut source = rules
+        .get(if zee { "_def_src" } else { "_def_row_from" })
+        .to::<VarDictionary>();
+    if source.get(&key).is_some_and(|value| {
+        if zee {
+            godot::global::is_same(&value, row)
+        } else {
+            value == *row
+        }
+    }) {
         return;
     }
     let mut clean = VarDictionary::new();
     if let Ok(row) = row.try_to::<VarDictionary>() {
-        source.set(&key, row.duplicate_deep());
-        let specs = rules.get("_specs").to::<VarDictionary>();
+        if zee {
+            source.set(&key, &row)
+        } else {
+            source.set(&key, row.duplicate_deep())
+        }
+        let specs = if zee {
+            rules
+                .get_script()
+                .and_then(|s| s.get_script_constant_map().get("SPECS"))
+                .and_then(|v| v.try_to::<VarDictionary>().ok())
+                .unwrap_or_default()
+        } else {
+            rules.get("_specs").to::<VarDictionary>()
+        };
         for (name, value) in row.iter_shared() {
             let Some(spec) = specs
                 .get(&name)
@@ -100,17 +155,28 @@ pub(super) fn stock_set_row(rules: &Obj, id: &StringName, row: &Variant) {
     } else {
         rows.set(&key, clean)
     }
+    if zee {
+        for key in ["_aim_rows", "_view_rows", "_wall_cache"] {
+            rules.get(key).to::<VarDictionary>().clear()
+        }
+        return;
+    }
     let rev = rules.get("revision").to::<i64>() + 1;
     rules.clone().set("revision", &rev.to_variant());
 }
 
 fn base(rules: &mut Obj, id: &StringName, key: &GString) -> Variant {
-    if owns(rules, NOW) {
+    let zee = zee(rules);
+    if !zee && owns(rules, NOW) {
         return rules.call("_value_now", &vslice![id, key]);
     }
     let name = GString::from(id);
-    let seeds = rules.get("_def_row_from").to::<VarDictionary>();
-    if !seeds.contains_key(&name) {
+    if !zee
+        && !rules
+            .get("_def_row_from")
+            .to::<VarDictionary>()
+            .contains_key(&name)
+    {
         rules.call("_seed_def_row", &[id.to_variant()]);
     }
     for store in ["weapons", "def_rows"] {
@@ -126,9 +192,16 @@ fn base(rules: &mut Obj, id: &StringName, key: &GString) -> Variant {
     if let Some(v) = rules.get("base").to::<VarDictionary>().get(key) {
         return v;
     }
-    rules
-        .get("_specs")
-        .to::<VarDictionary>()
+    let specs = if zee {
+        rules
+            .get_script()
+            .and_then(|s| s.get_script_constant_map().get("SPECS"))
+            .and_then(|v| v.try_to::<VarDictionary>().ok())
+            .unwrap_or_default()
+    } else {
+        rules.get("_specs").to::<VarDictionary>()
+    };
+    specs
         .get(key)
         .and_then(|entry| entry.try_to::<VarDictionary>().ok())
         .and_then(|spec| spec.get("default"))
@@ -136,6 +209,9 @@ fn base(rules: &mut Obj, id: &StringName, key: &GString) -> Variant {
 }
 
 fn keep(rules: &mut Obj) -> bool {
+    if zee(rules) {
+        return true;
+    }
     if !rules.get("cache_values").booleanize() {
         return false;
     }
@@ -150,7 +226,7 @@ fn keep(rules: &mut Obj) -> bool {
 }
 
 pub(super) fn value(rules: &mut Obj, id: &StringName, key: &GString) -> Variant {
-    if !keep(rules) {
+    if zee(rules) || !keep(rules) {
         return base(rules, id, key);
     }
     let cache = rules.get("_cache");
@@ -170,7 +246,7 @@ pub(super) fn value(rules: &mut Obj, id: &StringName, key: &GString) -> Variant 
 pub(crate) fn rule(rules: &Obj, id: &StringName, key: &str) -> Variant {
     let mut rules = rules.clone();
     let key = GString::from(key);
-    if owns(&rules, VALUE) {
+    if custom(&rules, VALUE, 1) {
         return rules.call("value_for", &vslice![id, key]);
     }
     value(&mut rules, id, &key)
@@ -189,18 +265,22 @@ fn rows(
     if !keep(rules) {
         return build(rules);
     }
-    let rows = rules.get(cache);
-    let key = id.to_variant();
-    if rows.call("has", std::slice::from_ref(&key)).booleanize() {
-        return rows.call("get", &[key]);
+    let mut rows = rules.get(cache).to::<VarDictionary>();
+    let key = if zee(rules) && cache == "_wall_cache" {
+        GString::from(id).to_variant()
+    } else {
+        id.to_variant()
+    };
+    if let Some(hit) = rows.get(&key) {
+        return hit;
     }
     let result = build(rules);
-    rows.call("set", &[key, result.clone()]);
+    rows.set(&key, &result);
     result
 }
 
 pub(crate) fn wall(rules: &Obj, id: &StringName) -> Variant {
-    if owns(rules, WALL) {
+    if custom(rules, WALL, 8) {
         return rules.clone().call("wall_for", &[id.to_variant()]);
     }
     stock_wall(rules, id)
@@ -227,12 +307,16 @@ pub(super) fn stock_wall(rules: &Obj, id: &StringName) -> Variant {
         ] {
             out.set(key, number(rules, id, &format!("wall_{key}")));
         }
+        if zee(rules) {
+            out.set("view_scale", number(rules, id, "view_scale"));
+            out.make_read_only();
+        }
         out.to_variant()
     })
 }
 
 fn strafe(rules: &Obj, id: &StringName) -> Variant {
-    if owns(rules, STRAFE) {
+    if custom(rules, STRAFE, 16) {
         return rules.clone().call("strafe_for", &[id.to_variant()]);
     }
     let mut out = VarDictionary::new();
@@ -246,7 +330,7 @@ fn strafe(rules: &Obj, id: &StringName) -> Variant {
 }
 
 pub(crate) fn aim_row(rules: &Obj, id: &StringName) -> Variant {
-    if owns(rules, AIM_ROW) {
+    if custom(rules, AIM_ROW, 16323) {
         return rules.clone().call("aim_row_for", &[id.to_variant()]);
     }
     stock_aim_row(rules, id)
@@ -275,7 +359,7 @@ pub(super) fn stock_aim_row(rules: &Obj, id: &StringName) -> Variant {
 }
 
 pub(crate) fn view_row(rules: &Obj, id: &StringName) -> Variant {
-    if owns(rules, VIEW_ROW) {
+    if custom(rules, VIEW_ROW, 49349) {
         return rules.clone().call("view_row_for", &[id.to_variant()]);
     }
     stock_view_row(rules, id)
@@ -292,12 +376,15 @@ pub(super) fn stock_view_row(rules: &Obj, id: &StringName) -> Variant {
         let mut out = VarArray::new();
         out.push(&values.to_variant());
         out.push(&strafe(rules, id));
+        if zee(rules) {
+            out.push(&rule(rules, id, "enabled"))
+        }
         out.to_variant()
     })
 }
 
 pub(crate) fn zoom(rules: &Obj, id: &StringName, base: f64) -> f64 {
-    if owns(rules, ZOOM) {
+    if custom(rules, ZOOM, 65536) {
         return rules.clone().call("zoom_for", &vslice![id, base]).to();
     }
     let value = number(rules, id, "zoom");
