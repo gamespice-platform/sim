@@ -331,7 +331,7 @@ impl GSSimFcHeld {
 
     /// Whether the held gun may be drawn: a live, standing body drawn near enough, whose own skin is drawn.
     #[func]
-    fn may_show(&self, player: Gd<Object>) -> bool {
+    pub(crate) fn may_show(&self, player: Gd<Object>) -> bool {
         crate::calls::hit("GSSimFcHeld.may_show");
         self.shows(&player)
     }

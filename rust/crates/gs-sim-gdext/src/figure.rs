@@ -1104,7 +1104,7 @@ impl GSSimTurnLimit {
     }
 
     #[func]
-    fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         crate::calls::hit("GSSimTurnLimit.clear");
         self.limit.clear();
     }

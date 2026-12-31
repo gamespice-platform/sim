@@ -687,7 +687,7 @@ impl GSSimRemoteRender {
 
     /// Whether body [param id] has work after its figure while alive, for [method rest]: told when it changes.
     #[func]
-    fn rest_set(&mut self, id: i64, wants: bool) {
+    pub(crate) fn rest_set(&mut self, id: i64, wants: bool) {
         crate::calls::hit("GSSimRemoteRender.rest_set");
         self.rest.set(id, wants);
     }

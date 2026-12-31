@@ -40,6 +40,14 @@ impl GSSimFcRecoil {
         down(&mut player);
     }
     #[func]
+    fn tail_changed(mut player: Obj) {
+        tail_changed(&mut player);
+    }
+    #[func]
+    fn tail_wanted(player: Obj) -> bool {
+        tail_wanted(&player)
+    }
+    #[func]
     fn mend_body(mut player: Obj) {
         mend_stock(&mut player);
     }
@@ -55,6 +63,9 @@ fn whole(player: &mut Obj) {
         figure.set("first_person", &0i64.to_variant());
     }
     if let Some(mut first) = obj(player, "_first_person") {
+        #[cfg(feature = "ragdoll")]
+        crate::ragdoll::break_body::first_person::restore(&mut first);
+        #[cfg(not(feature = "ragdoll"))]
         first.call("restore", &[]);
     }
 }
@@ -172,7 +183,7 @@ fn break_stock(
                 broken.push(&mesh);
             }
         }
-        player.call("_tail_changed", &[]);
+        tail_changed(player);
         if !body.get("visible").booleanize()
             && let Some(mut held) = obj(player, "held")
         {
@@ -264,7 +275,7 @@ fn mend_stock(player: &mut Obj) {
         && let Some(mut figure) = obj(player, "figure")
     {
         player.set("_severed", &false.to_variant());
-        figure.call("mend", &[]);
+        restore_figure(&mut figure);
         glow(player, true);
     }
     let Some(mut body) = obj(player, "body_mesh") else {
@@ -287,7 +298,7 @@ fn mend_stock(player: &mut Obj) {
         mesh.set_visible(true);
     }
     broken.clear();
-    player.call("_tail_changed", &[]);
+    tail_changed(player);
     body.set("visible", &true.to_variant());
     glow(player, true);
     show_gun(player);
@@ -295,7 +306,93 @@ fn mend_stock(player: &mut Obj) {
 
 fn show_gun(player: &mut Obj) {
     if let Some(mut held) = obj(player, "held") {
+        #[cfg(feature = "remote_render")]
+        let show = if let Ok(side) = player
+            .get("_held_side")
+            .try_to::<Gd<crate::fc_client::held::GSSimFcHeld>>()
+        {
+            side.bind().may_show(player.clone())
+        } else {
+            player.call("held_may_show", &[]).booleanize()
+        };
+        #[cfg(not(feature = "remote_render"))]
         let show = player.call("held_may_show", &[]).booleanize();
         held.set("visible", &show.to_variant());
     }
+}
+
+fn tail_wanted(player: &Obj) -> bool {
+    player.get("_crest_level").booleanize()
+        || player.get("respawn_at").to::<Vector3>().x != f32::INFINITY
+        || player.get("_respawn_hidden").booleanize()
+        || player.get("beacon").booleanize()
+        || !player.get("beacon_marker").is_nil()
+        || player.get("protected_view").booleanize()
+        || !player.get("protection_bubble").is_nil()
+        || player.get("_severed").booleanize()
+        || player.get("_fell").booleanize()
+        || !player.get("_broken").to::<AnyArray>().is_empty()
+}
+
+fn tail_changed(player: &mut Obj) {
+    if !player.get("_gate_native").booleanize() || player.get("_render").is_nil() {
+        return;
+    }
+    let want = tail_wanted(player);
+    if player.get("_tail_told").booleanize() == want {
+        return;
+    }
+    player.set("_tail_told", &want.to_variant());
+    #[cfg(feature = "remote_render")]
+    if let Ok(mut render) = player
+        .get("_render")
+        .try_to::<Gd<crate::remote_render::GSSimRemoteRender>>()
+    {
+        render
+            .bind_mut()
+            .rest_set(player.instance_id().to_i64(), want);
+        return;
+    }
+    if let Some(mut render) = obj(player, "_render") {
+        render.call("rest_set", &vslice![player.instance_id().to_i64(), want]);
+    }
+}
+
+fn restore_figure(figure: &mut Obj) {
+    #[cfg(feature = "figure")]
+    {
+        static FIGURE: Stock = Stock::new("gs_humanoid_figure_body.gd", &["mend"]);
+        if FIGURE.extends(figure) && FIGURE.own(figure) == 0 {
+            for name in ["_turn_limit", "_stride_limit"] {
+                if let Some(limit) = obj(figure, name)
+                    && let Ok(mut native) = limit
+                        .get("_n")
+                        .try_to::<Gd<crate::figure::GSSimTurnLimit>>()
+                {
+                    native.bind_mut().clear();
+                }
+            }
+            if let Some(secondary) = obj(figure, "secondary")
+                && let Ok(mut native) = secondary
+                    .get("_native")
+                    .try_to::<Gd<crate::secondary::GSSimSecondary>>()
+            {
+                native.bind_mut().forget();
+            }
+            if let Some(own) = obj(figure, "_own")
+                && let Ok(sk) = figure
+                    .get("_skeleton")
+                    .try_to::<Gd<godot::classes::Skeleton3D>>()
+            {
+                #[cfg(feature = "ragdoll")]
+                crate::ragdoll::bodies::GSSimRagdollBodies::clear_stumps(sk.clone());
+                let mesh = figure.get("_mesh").try_to().ok();
+                crate::figure_own::GSSimOwnView::new_gd()
+                    .bind()
+                    .mend(own, sk, mesh);
+            }
+            return;
+        }
+    }
+    figure.call("mend", &[]);
 }

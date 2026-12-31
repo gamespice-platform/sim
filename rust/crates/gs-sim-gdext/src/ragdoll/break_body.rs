@@ -1,6 +1,7 @@
 //! Break a rigid or skinned body with the server's part mask and seeded order.
 #[cfg(feature = "figure")]
 mod bake;
+pub(crate) mod first_person;
 use super::bodies::{GSSimRagdollBodies, meshes};
 use crate::stock::Stock;
 use godot::classes::{

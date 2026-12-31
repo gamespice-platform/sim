@@ -343,9 +343,36 @@ fn body_of(player: &Gd<Object>, k: &Names) -> Option<Gd<Node3D>> {
     field(player, &k.body_mesh)
 }
 
+fn first_person(player: &Gd<Object>, k: &Names) -> Option<Gd<Object>> {
+    #[cfg(feature = "ragdoll")]
+    {
+        static PLAYER: crate::stock::Stock =
+            crate::stock::Stock::new("fc_player_body.gd", &["_make_first_person"]);
+        if PLAYER.extends(player) && PLAYER.own(player) == 0 {
+            let mut script = try_load::<godot::classes::Script>(
+                "res://addons/gs_player_char/nodes/gs_player_first_person_body.gd",
+            )
+            .ok()?;
+            let mut made = script.call("new", &[]).try_to::<Gd<Object>>().ok()?;
+            made.set("back_offset", &0.0.to_variant());
+            let mut names = PackedStringArray::new();
+            for name in ["leg", "foot", "shoe", "boot"] {
+                names.push(&GString::from(name));
+            }
+            made.set("shown_names", &names.to_variant());
+            player.clone().set(&k._first_person, &made.to_variant());
+            return Some(made);
+        }
+    }
+    ask(player, &k._make_first_person, &[])
+}
+
 /// Makes a box avatar's cut body whole again.
 fn restore(player: &Gd<Object>, k: &Names) {
     if let Some(mut cut) = field::<Gd<Object>>(player, &k._first_person) {
+        #[cfg(feature = "ragdoll")]
+        crate::ragdoll::break_body::first_person::restore(&mut cut);
+        #[cfg(not(feature = "ragdoll"))]
         cut.call(&k.restore, &[]);
     }
 }
@@ -432,9 +459,12 @@ impl GSSimFcOwnView {
             }
             return;
         }
-        let cut = field::<Gd<Object>>(&player, &k._first_person)
-            .or_else(|| ask(&player, &k._make_first_person, &[]));
+        let cut =
+            field::<Gd<Object>>(&player, &k._first_person).or_else(|| first_person(&player, &k));
         if let Some(mut cut) = cut {
+            #[cfg(feature = "ragdoll")]
+            crate::ragdoll::break_body::first_person::apply(&mut cut, body);
+            #[cfg(not(feature = "ragdoll"))]
             cut.call(&k.apply, &[body.to_variant()]);
         }
     }

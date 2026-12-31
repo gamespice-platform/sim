@@ -173,7 +173,7 @@ impl GSSimRagdollBodies {
         attach(&from, &mut to);
     }
     #[func]
-    fn clear_stumps(mut skeleton: Skeleton) {
+    pub(crate) fn clear_stumps(mut skeleton: Skeleton) {
         for mut child in skeleton.get_children().iter_shared() {
             if child.has_meta("gs_stump") {
                 skeleton.remove_child(&child);

@@ -226,7 +226,7 @@ impl GSSimOwnView {
 
     /// Every bone at full size, then what `own` hides.
     #[func]
-    fn mend(
+    pub(crate) fn mend(
         &self,
         mut own: Gd<Object>,
         mut skeleton: Gd<Skeleton3D>,

@@ -1010,3 +1010,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1005 | Move bot hearing, hit reactions, ride resets and live ballistics lead updates into Rust. |
 | 1006 | Handle team glow, stencil passes, mesh traversal and death refresh in Rust. |
 | 1007 | Route Zombie Zone death and ragdoll dispatch through Rust. |
+| 1008 | Move first-person body cuts, restoration and respawn visibility into Rust. |

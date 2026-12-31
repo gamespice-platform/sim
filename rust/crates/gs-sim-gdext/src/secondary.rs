@@ -202,7 +202,7 @@ impl GSSimSecondary {
     }
 
     #[func]
-    fn forget(&mut self) {
+    pub(crate) fn forget(&mut self) {
         crate::calls::hit("GSSimSecondary.forget");
         self.state.forget();
     }
