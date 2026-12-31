@@ -988,6 +988,26 @@ impl GSSimZzBots {
                 bot.note("last_command", bot.cmd.on.clone());
                 bot.note("aiming", bot.aiming);
                 if let Some(mut controller) = object(bot.who.get("controller")) {
+                    #[cfg(all(
+                        feature = "killview",
+                        feature = "motor",
+                        feature = "players",
+                        feature = "events",
+                        feature = "weapon",
+                        feature = "present",
+                        feature = "volumes"
+                    ))]
+                    {
+                        static CONTROLLER: crate::stock::Stock =
+                            crate::stock::Stock::new("gs_fps_controller.gd", &["apply_command"]);
+                        if CONTROLLER.extends(&controller) && CONTROLLER.own(&controller) == 0 {
+                            crate::player_controller::drive::take_command(
+                                controller,
+                                Some(bot.cmd.on.clone()),
+                            );
+                            continue;
+                        }
+                    }
                     controller.call("apply_command", &[bot.cmd.on.to_variant()]);
                 }
             }
@@ -1205,9 +1225,11 @@ pub(crate) fn drive_team(game: &Gd<Object>, delta: f64) {
     let cost = global("GSFrameCost").filter(|script| flag(script, "enabled"));
     let start = cost.as_ref().map_or(0, |_| crate::zz_tick::usec());
     let roster = crate::zz_asks::survivors_array(game);
-    let held = owner.get("_roster");
-    held.call("clear", &[]);
-    held.call("append_array", &[roster.to_variant()]);
+    let mut held = owner.get("_roster").to::<AnyArray>();
+    held.clear();
+    for row in roster.iter_shared() {
+        held.push(&row);
+    }
     owner.set("_roster_live", &true.to_variant());
     let idle = int(game, "phase") == 0;
     let tick = int(game, "_tick");

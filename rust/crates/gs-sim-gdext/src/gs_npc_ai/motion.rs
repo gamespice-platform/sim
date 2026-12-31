@@ -712,7 +712,12 @@ fn avoider(k: &Keys, b: &Gd<Object>) -> Option<Gd<Object>> {
         return None;
     }
     write(&mut me, &k.avoid_probe, 60_i64);
-    let found = me.call(&k.avoid_find, &[]);
+    static FIND: Stock = Stock::new("gs_npc_ai_brain_motion.gd", &["_find_avoider"]);
+    let found = if FIND.extends(b) && FIND.own(b) == 0 {
+        super::think::service("npc_ai_avoidance", &AVOIDER)
+    } else {
+        me.call(&k.avoid_find, &[])
+    };
     me.set(&k.avoid_node, &found);
     held::<Object>(b, &k.avoid_node).filter(on)
 }

@@ -839,3 +839,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 834 | Keep bot trick state, wall probing, policy inference and timing in Rust. |
 | 835 | Move network entity lifecycle, behaviour declarations and encoding into Rust. |
 | 836 | Resolve weapon mounts, bash damage, mutant launches and crowd actions in Rust. |
+| 837 | Use native avoidance and movement filtering in Zombie Zone. |
