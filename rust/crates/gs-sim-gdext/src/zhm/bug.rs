@@ -78,6 +78,25 @@ impl GSSimBugBrain {
     }
 
     #[func]
+    fn enter_attack(&self, _context: Variant) {
+        let Some(m) = self.link.mind() else { return };
+        let mut brain = m.b.clone();
+        brain.set("_landed", &false.to_variant());
+        let count = brain.get("attacks_started").to::<i64>() + 1;
+        brain.set("attacks_started", &count.to_variant());
+        act(&m, 3);
+        motion::halt(&m.b);
+        m.face_target();
+    }
+
+    #[func]
+    fn exit_attack(&self, _context: Variant) {
+        if let Some(m) = self.link.mind() {
+            act(&m, -1);
+        }
+    }
+
+    #[func]
     fn tick_idle(&self, _context: Variant) {
         crate::calls::hit("GSSimBugBrain.tick_idle");
         if let Some(m) = self.link.mind() {

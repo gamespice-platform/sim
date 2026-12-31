@@ -15,6 +15,9 @@ names!(Keys {
     max_transitions_per_tick,
     thrash_count,
     go_to,
+    transition_count,
+    on_enter,
+    on_exit,
     warn_unknown = "_warn_unknown",
     warn_cap = "_warn_cap",
     next_state,
@@ -28,6 +31,10 @@ thread_local! {
     static KEYS: Keys = Keys::default();
 }
 
+static MACHINE: Stock = Stock::new(
+    "gs_npc_ai_machine.gd",
+    &["go_to", "current_state", "_warn_unknown", "_warn_cap"],
+);
 static STATE: Stock = Stock::new("gs_npc_ai_state.gd", &["next_state"]);
 
 /// Runs state machines. It keeps nothing, so every machine shares one.
@@ -81,22 +88,66 @@ fn tick(mut machine: Gd<RefCounted>, ctx: &Gd<RefCounted>, k: &Keys) {
             break;
         }
         if !read::<VarDictionary>(&machine, &k.states).contains_key(&to) {
-            machine.call(&k.warn_unknown, &[to.to_variant()]);
+            if MACHINE.own(&machine) & 4 != 0 {
+                machine.call(&k.warn_unknown, &[to.to_variant()]);
+            } else {
+                godot_warn!("A transition names an unknown state: {to}");
+            }
             break;
         }
-        machine.call(&k.go_to, &[ctx.to_variant(), to.to_variant()]);
+        transition(&mut machine, ctx, &to, k);
         taken += 1;
     }
     if taken >= read::<i64>(&machine, &k.max_transitions_per_tick) {
         let hits = read::<i64>(&machine, &k.thrash_count) + 1;
         write(&mut machine, &k.thrash_count, hits);
-        machine.call(&k.warn_cap, &[]);
+        if MACHINE.own(&machine) & 8 != 0 {
+            machine.call(&k.warn_cap, &[]);
+        } else {
+            godot_warn!("A state machine hit its transition cap");
+        }
     }
     if let Some(state) = current(&machine, k)
         && let Ok(run) = state.get(&k.on_tick).try_to::<Callable>()
         && run.is_valid()
     {
         run.call(&[ctx.to_variant()]);
+    }
+}
+
+/// The transition's result is discarded by a ticking brain. Run the same
+/// exit, state change, enter and notification sequence without a result object.
+fn transition(machine: &mut Gd<RefCounted>, ctx: &Gd<RefCounted>, to: &StringName, k: &Keys) {
+    if !MACHINE.extends(machine) || MACHINE.own(machine) & 3 != 0 {
+        machine.call(&k.go_to, vslice![ctx, to]);
+        return;
+    }
+    let from = read::<StringName>(machine, &k.current);
+    let invoke = |state: Gd<RefCounted>, hook: &StringName| {
+        let call = read::<Callable>(&state, hook);
+        if call.is_valid() {
+            call.call(vslice![ctx]);
+        }
+    };
+    if let Some(leaving) = current(machine, k) {
+        invoke(leaving, &k.on_exit);
+    }
+    write(machine, &k.current, to.clone());
+    write(machine, &k.entered_at, read::<f64>(ctx, &k.now));
+    let count = read::<i64>(machine, &k.transition_count) + 1;
+    write(machine, &k.transition_count, count);
+    if let Some(entering) = current(machine, k) {
+        invoke(entering, &k.on_enter);
+    }
+    machine.emit_signal("changed", vslice![from, to]);
+}
+
+pub(crate) fn go_to(machine: Gd<Object>, ctx: &Gd<Object>, to: &StringName) {
+    if let (Ok(mut machine), Ok(ctx)) = (
+        machine.try_cast::<RefCounted>(),
+        ctx.clone().try_cast::<RefCounted>(),
+    ) {
+        KEYS.with(|k| transition(&mut machine, &ctx, to, k));
     }
 }
 

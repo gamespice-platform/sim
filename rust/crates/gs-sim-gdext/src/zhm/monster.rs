@@ -169,6 +169,12 @@ fn shared(m: &Mind, name: &StringName) -> VarDictionary {
     read(&m.b, name)
 }
 
+fn started(m: &Mind, id: &StringName) {
+    let mut count = m.b.get("started").to::<VarDictionary>();
+    let old = count.get(id).map_or(0, |v| v.to::<i64>());
+    count.set(id, old + 1);
+}
+
 fn ready(m: &Mind, attack: &str) -> bool {
     let until = MONSTER.with(|k| number(&shared(m, &k.cooldown), attack, f64::NEG_INFINITY));
     m.now() >= until
@@ -188,6 +194,32 @@ fn land_once(m: &Mind) -> bool {
         }
         first
     })
+}
+
+/// The generated Zombie Zone body lands under gravity of its own. Its
+/// chosen victims and damage still come from the monster's live hooks.
+pub(crate) fn pack_landing(brain: &Gd<Object>, radius: f64, damage: f64) -> bool {
+    let Ok(native) = brain.get("_native").try_to::<Gd<GSSimMonsterBrain>>() else {
+        return false;
+    };
+    let native = native.bind();
+    let Some(m) = native.link.mind() else {
+        return false;
+    };
+    static CUSTOM: Stock = Stock::new("zhm_brain.gd", &["_impulse_to"]);
+    for victim in within(&m, radius, AROUND) {
+        let push = if CUSTOM.own(brain) != 0 {
+            brain
+                .clone()
+                .call("_impulse_to", vslice![victim.at, 3.0f64])
+                .to()
+        } else {
+            impulse(&m, victim.at, 3.)
+        };
+        hit(&m, &victim.id, damage, "pounce", push);
+        native.wound(&m, &victim.id);
+    }
+    true
 }
 
 fn impulse(m: &Mind, at: Vector3, strength: f64) -> Vector3 {
@@ -631,6 +663,11 @@ impl GSSimMonsterBrain {
             )
         });
         if let Some(mut machine) = machine {
+            #[cfg(feature = "npc_ai_tree")]
+            if let Some(context) = context {
+                MONSTER.with(|k| crate::gs_npc_ai::machine::go_to(machine, &context, &k.land));
+            }
+            #[cfg(not(feature = "npc_ai_tree"))]
             MONSTER.with(|k| machine.call(&k.go_to, &[context.to_variant(), k.land.to_variant()]));
         }
     }
@@ -660,6 +697,109 @@ impl GSSimMonsterBrain {
     fn begin(&self) {
         crate::calls::hit("GSSimMonsterBrain.begin");
         self.combo.set(0);
+    }
+
+    #[func(gd_self)]
+    fn leap_entry(this: Gd<Self>, brain: Gd<Object>) -> Callable {
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "crowd",
+            feature = "brain",
+            feature = "survivors",
+            feature = "threat"
+        ))]
+        if crate::zz::pack_brain::wrapper(&brain).is_some() {
+            return this.callable("enter_leap");
+        }
+        static ENTRY: Stock = Stock::new("zhm_brain.gd", &["_enter_leap"]);
+        if ENTRY.own(&brain) != 0 {
+            return brain.callable("_enter_leap");
+        }
+        this.callable("enter_leap")
+    }
+
+    #[func]
+    fn enter_action(&self, _context: Variant, id: StringName, anim: i64) {
+        let Some(m) = self.link.mind() else { return };
+        m.b.clone().set("_landed", &false.to_variant());
+        MONSTER.with(|k| shared(&m, &k.hit_victims).clear());
+        self.begin();
+        act(&m, anim);
+        started(&m, &id);
+        motion::halt(&m.b);
+        m.face_target();
+    }
+
+    #[func]
+    fn exit_action(&self, _context: Variant) {
+        if let Some(m) = self.link.mind() {
+            act(&m, -1);
+        }
+    }
+
+    #[func]
+    fn enter_wind(&self, _context: Variant, charge: bool) {
+        let Some(m) = self.link.mind() else { return };
+        let id = if charge { "charge" } else { "pounce" };
+        let group = self.link.group(id);
+        let cooldown = if charge {
+            number(&group, "cooldown", 13.) + number(&group, "windup", 1.1)
+        } else {
+            number(&group, "cooldown", 6.)
+        };
+        started(&m, &StringName::from(id));
+        rest(&m, id, cooldown);
+        act(&m, if charge { 6 } else { 10 });
+        motion::halt(&m.b);
+    }
+
+    #[func]
+    fn enter_charge(&self, _context: Variant) {
+        let Some(m) = self.link.mind() else { return };
+        MONSTER.with(|k| shared(&m, &k.hit_victims).clear());
+        m.b.clone()
+            .set("_locked_dir", &m.toward_target().to_variant());
+        act(&m, 7);
+    }
+
+    #[func]
+    fn enter_leap(&self, _context: Variant) {
+        let Some(m) = self.link.mind() else { return };
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "crowd",
+            feature = "brain",
+            feature = "survivors",
+            feature = "threat"
+        ))]
+        if crate::zz::pack_brain::launch(&m.b) {
+            return;
+        }
+        let mut brain = m.b.clone();
+        MONSTER.with(|k| shared(&m, &k.hit_victims).clear());
+        brain.set("_landed", &false.to_variant());
+        let target = m.target();
+        let toward = flat(target - m.at);
+        let direction = if toward.length() > 0.01 {
+            toward.normalized()
+        } else {
+            m.forward()
+        };
+        brain.set("_locked_target", &target.to_variant());
+        brain.set("_locked_dir", &direction.to_variant());
+        let speed = number(&self.link.group("pounce"), "speed", 17.);
+        let up = FALL * (f64::from(toward.length()) / speed).max(0.25) * 0.5;
+        brain.set("_vy", &up.to_variant());
+        act(&m, 11);
+        if let Some(mut body) = body(&m).and_then(|body| body.try_cast::<CharacterBody3D>().ok()) {
+            let mut velocity = body.get_velocity();
+            velocity.y = up as f32;
+            body.set_velocity(velocity);
+        }
     }
 
     #[func]

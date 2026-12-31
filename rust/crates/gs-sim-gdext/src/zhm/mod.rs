@@ -4,7 +4,7 @@
 //! state, dying, a limb lost). One native object per brain, which it knows by its instance id.
 
 mod bug;
-mod monster;
+pub(crate) mod monster;
 
 use std::cell::{Cell, RefCell};
 

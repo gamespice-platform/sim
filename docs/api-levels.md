@@ -815,3 +815,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 810 | Move medieval weapon, shield and stamina decisions into Rust. |
 | 811 | Compare packed game input commands natively. |
 | 812 | Move party polling, roster checks and reservation clocks into Rust. |
+| 813 | Move NPC pack attacks, state transitions and scheduler lookup into Rust. |

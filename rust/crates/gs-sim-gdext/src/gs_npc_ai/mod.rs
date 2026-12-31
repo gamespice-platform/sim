@@ -13,7 +13,7 @@ pub(crate) mod game_leaf;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod leaves;
 #[cfg(feature = "npc_ai_tree")]
-mod machine;
+pub(crate) mod machine;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod motion;
 pub(crate) mod npc;

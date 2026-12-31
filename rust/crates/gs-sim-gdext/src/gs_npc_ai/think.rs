@@ -231,6 +231,38 @@ pub(super) fn schedule(brain: &Gd<Object>) -> Option<Gd<Object>> {
     KEYS.with(|k| scheduler(k, brain))
 }
 
+fn scheduler_service() -> Variant {
+    use godot::classes::{ResourceLoader, Script};
+    thread_local! {
+        static REGISTRY:Option<Gd<Script>>=ResourceLoader::singleton()
+            .load("res://addons/gs_core/core/gs_registry.gd")
+            .and_then(|raw|raw.try_cast::<Script>().ok());
+    }
+    REGISTRY.with(|registry| {
+        let Some(registry) = registry else {
+            return Variant::nil();
+        };
+        let mut services = registry.get("_services").to::<VarDictionary>();
+        let name = StringName::from("npc_ai_scheduler");
+        let Some(raw) = services.get(&name) else {
+            return Variant::nil();
+        };
+        let Some(object) = raw
+            .try_to::<Gd<Object>>()
+            .ok()
+            .filter(|object| object.is_instance_valid())
+        else {
+            services.remove(&name);
+            return Variant::nil();
+        };
+        if SCHED.extends(&object) {
+            raw
+        } else {
+            Variant::nil()
+        }
+    })
+}
+
 fn scheduler(k: &Keys, b: &Gd<Object>) -> Option<Gd<Object>> {
     if let Some(s) = held::<Object>(b, &k.scheduler) {
         return Some(s);
@@ -242,7 +274,12 @@ fn scheduler(k: &Keys, b: &Gd<Object>) -> Option<Gd<Object>> {
         return None;
     }
     write(&mut me, &k.sched_probe, PROBE_EVERY);
-    let found = me.call(&k.find_scheduler, &[]);
+    static FIND: Stock = Stock::new("gs_npc_ai_brain_motion.gd", &["_find_scheduler"]);
+    let found = if FIND.extends(b) && FIND.own(b) == 0 {
+        scheduler_service()
+    } else {
+        me.call(&k.find_scheduler, &[])
+    };
     me.set(&k.scheduler, &found);
     let found = held::<Object>(b, &k.scheduler)?;
     static MOTION: Stock = Stock::new("gs_npc_ai_brain_motion.gd", &["_join_scheduler"]);

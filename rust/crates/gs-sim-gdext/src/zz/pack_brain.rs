@@ -70,7 +70,7 @@ const LEAP_POSE: i64 = 11;
 /// `_npc_think`. Shared: a hosted server's tick may run on another thread.
 static SCRIPTS: LazyLock<Mutex<HashMap<i64, Option<bool>>>> = LazyLock::new(Mutex::default);
 
-fn wrapper(brain: &Gd<Object>) -> Option<bool> {
+pub(crate) fn wrapper(brain: &Gd<Object>) -> Option<bool> {
     let script = brain.get_script()?;
     let id = script.instance_id().to_i64();
     if let Some(known) = SCRIPTS
@@ -338,10 +338,16 @@ fn leap_here(brain: &Gd<Object>, bleed: impl FnOnce()) {
             return;
         };
         let at: f64 = read(&context, &k.now);
-        let elapsed: f64 = machine
-            .call(&k.elapsed, &[at.to_variant()])
-            .try_to_relaxed()
-            .unwrap_or_default();
+        static MACHINE: crate::stock::Stock =
+            crate::stock::Stock::new("gs_npc_ai_machine.gd", &["elapsed"]);
+        let elapsed = if MACHINE.extends(&machine) && MACHINE.own(&machine) == 0 {
+            at - machine.get("_entered_at").to::<f64>()
+        } else {
+            machine
+                .call(&k.elapsed, vslice![at])
+                .try_to_relaxed()
+                .unwrap_or_default()
+        };
         let flying = KEYS.with(|zk| read::<bool>(&body, &zk.flying));
         if elapsed < 0.12 || flying {
             return;
@@ -355,22 +361,31 @@ fn leap_here(brain: &Gd<Object>, bleed: impl FnOnce()) {
                 .unwrap_or_default();
             let radius = number(&pounce, "hit_radius", 1.8);
             let damage = number(&pounce, "damage", 24.0);
-            let near: AnyArray = b
-                .call(&k.targets_within, &[radius.to_variant()])
-                .try_to()
-                .unwrap_or_else(|_| VarArray::new().upcast_any_array());
-            for row in near.iter_shared() {
-                let row = any_dict::element(&row);
-                let id = row.get("id").unwrap_or_default();
-                let position = row.get("position").unwrap_or_default();
-                let push = b.call(&k.impulse_to, &[position, 3.0.to_variant()]);
-                b.call(
-                    &k.hit,
-                    &[id.clone(), damage.to_variant(), k.pounce.to_variant(), push],
-                );
-                b.call(&k.add_bleed, &[id]);
+            #[cfg(all(feature = "npc_ai_think", feature = "creature"))]
+            let landed = crate::zhm::monster::pack_landing(&b, radius, damage);
+            #[cfg(not(all(feature = "npc_ai_think", feature = "creature")))]
+            let landed = false;
+            if !landed {
+                let near: AnyArray = b
+                    .call(&k.targets_within, &[radius.to_variant()])
+                    .try_to()
+                    .unwrap_or_else(|_| VarArray::new().upcast_any_array());
+                for row in near.iter_shared() {
+                    let row = any_dict::element(&row);
+                    let id = row.get("id").unwrap_or_default();
+                    let position = row.get("position").unwrap_or_default();
+                    let push = b.call(&k.impulse_to, &[position, 3.0.to_variant()]);
+                    b.call(
+                        &k.hit,
+                        &[id.clone(), damage.to_variant(), k.pounce.to_variant(), push],
+                    );
+                    b.call(&k.add_bleed, &[id]);
+                }
             }
         }
+        #[cfg(feature = "npc_ai_tree")]
+        crate::gs_npc_ai::machine::go_to(machine, &context, &k.land);
+        #[cfg(not(feature = "npc_ai_tree"))]
         machine.call(&k.go_to, &[context.to_variant(), k.land.to_variant()]);
     });
 }
@@ -397,6 +412,15 @@ pub(crate) fn steer_toward(brain: &Gd<Object>, to: Vector3, speed: f64) -> bool 
 pub(crate) fn body(brain: &Gd<Object>) -> Option<Gd<Node>> {
     wrapper(brain)?;
     PACK.with(|k| held::<Node>(brain, &k.pack_body))
+}
+
+/// Start the generated wrapper’s leap when it owns the body.
+pub(crate) fn launch(brain: &Gd<Object>) -> bool {
+    if wrapper(brain).is_none() {
+        return false;
+    }
+    GSSimZzPackBrain {}.enter_leap(brain.clone());
+    true
 }
 
 /// The generated `_tick_leap`; false for any other brain.
@@ -544,10 +568,7 @@ impl GSSimZzPackBrain {
             }
             write(&mut b, &k.landed, false);
             let here = npc::position(&npc);
-            let to: Vector3 = b
-                .call(&k.target_position, &[here.to_variant()])
-                .try_to()
-                .unwrap_or(here);
+            let to = think::target_position(&b, here);
             write(&mut b, &k.locked_target, to);
             let flat = Vector3::new(to.x - here.x, 0.0, to.z - here.z);
             let length = f64::from(flat.length());
