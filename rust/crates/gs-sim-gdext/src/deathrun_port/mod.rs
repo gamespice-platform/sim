@@ -6,7 +6,13 @@ pub(crate) mod draw;
 mod drive;
 #[cfg(feature = "course")]
 mod fight;
-mod net;
+#[cfg(all(
+    feature = "motor",
+    feature = "net_bits",
+    feature = "net_pack",
+    feature = "weapon_net"
+))]
+pub(crate) mod net;
 #[cfg(feature = "course")]
 mod tick;
 #[cfg(feature = "course")]

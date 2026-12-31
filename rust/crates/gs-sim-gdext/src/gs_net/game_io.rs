@@ -38,6 +38,16 @@ pub(crate) fn outgoing(bridge: &Obj, peer: i64, payload: PackedByteArray, delive
 }
 
 fn hooks(bridge: &Obj) -> Option<u32> {
+    #[cfg(all(
+        feature = "deathrun",
+        feature = "net_bits",
+        feature = "motor",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::deathrun_port::net::BRIDGE.extends(bridge) {
+        return Some(crate::deathrun_port::net::BRIDGE.own(bridge));
+    }
     if IO.extends(bridge) {
         return Some(IO.own(bridge));
     }
@@ -139,6 +149,19 @@ pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByt
         return false;
     };
     match route {
+        #[cfg(all(
+            feature = "deathrun",
+            feature = "net_bits",
+            feature = "motor",
+            feature = "net_pack",
+            feature = "weapon_net"
+        ))]
+        Route::Input | Route::Voice
+            if crate::deathrun_port::net::BRIDGE.extends(bridge)
+                && crate::deathrun_port::net::incoming(bridge, route, peer, payload.clone()) =>
+        {
+            return true;
+        }
         Route::Snapshot if hooks & 8 == 0 => snapshot(bridge, payload),
         Route::Event if hooks & 2 == 0 => message(bridge, 1, payload),
         Route::Request if hooks & 4 == 0 => message(bridge, peer, payload),

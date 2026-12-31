@@ -107,6 +107,16 @@ fn send(
         if crate::buses_port::net::client_tick(bridge, tick, command) {
             continue;
         }
+        #[cfg(all(
+            feature = "deathrun",
+            feature = "net_bits",
+            feature = "motor",
+            feature = "net_pack",
+            feature = "weapon_net"
+        ))]
+        if crate::deathrun_port::net::client(bridge, tick, command, extra) {
+            continue;
+        }
         let mut args = vec![tick.to_variant(), command.to_variant()];
         args.extend_from_slice(extra);
         bridge.call("client_tick", &args);

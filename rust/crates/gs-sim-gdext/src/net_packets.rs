@@ -70,6 +70,8 @@ static MM_EVENT: Stock = Stock::new("mm_event.gd", MESSAGE_HOOKS);
 static MM_REQUEST: Stock = Stock::new("mm_request.gd", MESSAGE_HOOKS);
 static HS_EVENT: Stock = Stock::new("hs_event.gd", MESSAGE_HOOKS);
 static HS_REQUEST: Stock = Stock::new("hs_request.gd", MESSAGE_HOOKS);
+static DR_EVENT: Stock = Stock::new("dr_event.gd", MESSAGE_HOOKS);
+static DR_REQUEST: Stock = Stock::new("dr_request.gd", MESSAGE_HOOKS);
 static PH_EVENT: Stock = Stock::new("ph_event.gd", MESSAGE_HOOKS);
 static PH_REQUEST: Stock = Stock::new("ph_request.gd", MESSAGE_HOOKS);
 static PG_EVENT: Stock = Stock::new("playlot_event.gd", MESSAGE_HOOKS);
@@ -90,6 +92,8 @@ fn arena(message: &Gd<Object>, mask: u32) -> Option<(&'static str, i64, i64)> {
         (&MM_REQUEST, "mm.request", 256, 4),
         (&HS_EVENT, "hs.event", 65536 + 16 + 8, 5),
         (&HS_REQUEST, "hs.request", 256, 4),
+        (&DR_EVENT, "dr.event", 65536 + 16 + 8, 5),
+        (&DR_REQUEST, "dr.request", 256, 4),
         (&PH_EVENT, "ph.event", 65536 + 16 + 8, 5),
         (&PH_REQUEST, "ph.request", 256, 4),
         (&PG_EVENT, "pg.event", 16384, 5),
@@ -788,6 +792,16 @@ impl GSSimNetPackets {
                 feature = "net_bits"
             ))]
             if crate::hide_seek_port::net::events::dispatch(&handler, &message) {
+                return;
+            }
+            #[cfg(all(
+                feature = "deathrun",
+                feature = "net_bits",
+                feature = "motor",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            if crate::deathrun_port::net::dispatch(&handler, &message) {
                 return;
             }
             #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]

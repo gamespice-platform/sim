@@ -678,3 +678,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 673 | Run Deathrun course, round, bot, player, trap and combat ticks in Rust. |
 | 674 | Move weapon reload completion, held rounds and clip ejection to Rust. |
 | 675 | Run Buses from Hell client, HUD, wheels, hammer and blast frames in Rust. |
+| 676 | Handle Deathrun bridge ticks, voice, commands, clocks and snapshot dispatch in Rust. |

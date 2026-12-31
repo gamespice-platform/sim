@@ -3,7 +3,171 @@
 
 use godot::prelude::*;
 
+use crate::gs_net::game_link::Route;
 use crate::gs_net::match_link::{self as m, MatchLink};
+use crate::stock::Stock;
+use godot::builtin::AnyDictionary;
+pub(crate) static BRIDGE: Stock = Stock::new(
+    "dr_net_bridge.gd",
+    &[
+        "_send",
+        "receive_event",
+        "receive_request",
+        "receive_snapshot",
+        "receive_input",
+        "receive_voice",
+        "server_tick",
+        "ensure_game_ticked",
+        "client_tick",
+        "_broadcast",
+        "_tell",
+        "_ask",
+        "_clock_body",
+        "_apply_clock",
+    ],
+);
+static CHANNEL: m::Channel = m::Channel {
+    event: "_event_type",
+    request: "_request_type",
+    event_name: "dr.event",
+    request_name: "dr.request",
+    request_bits: 4,
+};
+
+fn driver(bridge: &Gd<Object>) -> Option<Gd<GSSimDeathrunNet>> {
+    bridge.get("_dr_net").try_to().ok()
+}
+
+pub(crate) fn server(bridge: &Gd<Object>, tick: i64) -> bool {
+    if !BRIDGE.extends(bridge) || BRIDGE.own(bridge) & 64 != 0 {
+        return false;
+    }
+    if let Some(net) = driver(bridge) {
+        net.bind().server_tick(bridge.clone(), tick, 32, 5);
+    }
+    true
+}
+
+pub(crate) fn client(
+    bridge: &Gd<Object>,
+    tick: i64,
+    command: &Gd<Object>,
+    extra: &[Variant],
+) -> bool {
+    if !BRIDGE.extends(bridge) || BRIDGE.own(bridge) & 256 != 0 || extra.len() != 3 {
+        return false;
+    }
+    if let Some(net) = driver(bridge) {
+        let held = varray![&extra[0], &extra[1], &extra[2]];
+        net.bind().client_tick(
+            bridge.clone(),
+            tick,
+            command.clone(),
+            5,
+            held,
+            PackedInt64Array::from(&[2, 3][..]),
+        );
+    }
+    true
+}
+
+pub(crate) fn incoming(
+    bridge: &Gd<Object>,
+    route: Route,
+    peer: i64,
+    payload: PackedByteArray,
+) -> bool {
+    let own = BRIDGE.own(bridge);
+    match route {
+        Route::Input if own & 16 == 0 => {
+            if let Some(net) = driver(bridge) {
+                net.bind().receive_input(
+                    m::held(bridge, "net"),
+                    bridge.get("_player_of_peer").to(),
+                    peer,
+                    payload,
+                    4,
+                );
+            }
+        }
+        Route::Voice if own & 32 == 0 => {
+            m::voice(bridge, peer, payload);
+        }
+        _ => return false,
+    }
+    true
+}
+
+fn clock(bridge: &Gd<Object>) -> PackedByteArray {
+    let Some(game) = m::held(bridge, "game") else {
+        return PackedByteArray::new();
+    };
+    let mut writer = gs_sim_snapshot::Writer::new();
+    writer.write_varint(m::int(&game, "round_number"));
+    for key in ["phase_elapsed", "run_elapsed"] {
+        writer.write_varint((m::float(&game, key) * 1000.0).round().max(0.0) as i64);
+    }
+    writer.write_bits(m::int(&game, "phase").clamp(0, 7), 3);
+    let players: AnyDictionary = game.get("players").to();
+    let sides: AnyDictionary = game.get("sides").to();
+    let who = crate::sides::GSSimSides::new_gd();
+    for side in [1, 2] {
+        writer.write_bits(
+            who.bind()
+                .up_on(players.clone(), sides.clone(), side)
+                .clamp(0, 255),
+            8,
+        );
+    }
+    writer.write_bits(i64::from(players.len() >= 2), 1);
+    PackedByteArray::from(writer.bytes)
+}
+
+fn adopt(bridge: &Gd<Object>, body: &PackedByteArray) {
+    let Some(mut game) = m::held(bridge, "game") else {
+        return;
+    };
+    let mut reader = gs_sim_snapshot::Reader::new(body.as_slice());
+    let values = [
+        ("round_number", reader.read_varint().to_variant()),
+        (
+            "phase_elapsed",
+            (reader.read_varint() as f64 / 1000.0).to_variant(),
+        ),
+        (
+            "run_elapsed",
+            (reader.read_varint() as f64 / 1000.0).to_variant(),
+        ),
+        ("phase", reader.read_bits(3).to_variant()),
+        ("remote_runners", reader.read_bits(8).to_variant()),
+        ("remote_activators", reader.read_bits(8).to_variant()),
+        ("remote_playable", (reader.read_bits(1) != 0).to_variant()),
+    ];
+    if !reader.exhausted {
+        for (key, value) in values {
+            game.set(key, &value);
+        }
+    }
+}
+
+pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
+    let Some(bridge) = handler.object().filter(|obj| BRIDGE.extends(obj)) else {
+        return false;
+    };
+    let Some(event) = m::object(message) else {
+        return false;
+    };
+    if m::int(&event, "kind") != 5
+        || handler.method_name().is_none_or(|name| name != "_on_event")
+        || BRIDGE.own(&bridge) & 8192 != 0
+    {
+        return false;
+    }
+    if m::held(&bridge, "net").is_some_and(|net| !net.get("is_server").booleanize()) {
+        adopt(&bridge, &event.get("body").to());
+    }
+    true
+}
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -17,6 +181,22 @@ pub struct GSSimDeathrunNet {
 
 #[godot_api]
 impl GSSimDeathrunNet {
+    #[func]
+    fn receive_voice(&self, bridge: Gd<Object>, peer: i64, payload: PackedByteArray) -> Variant {
+        m::voice(&bridge, peer, payload)
+    }
+    #[func]
+    fn broadcast(&self, bridge: Gd<Object>, kind: i64, body: PackedByteArray) {
+        CHANNEL.broadcast(&bridge, kind, &body)
+    }
+    #[func]
+    fn tell(&self, bridge: Gd<Object>, peer: i64, kind: i64, body: PackedByteArray) {
+        CHANNEL.tell(&bridge, peer, kind, &body)
+    }
+    #[func]
+    fn ask(&self, bridge: Gd<Object>, kind: i64, body: PackedByteArray) {
+        CHANNEL.ask(&bridge, kind, &body)
+    }
     /// Once: the seat wire, [`MatchLink`]'s `kit` and the toy mirror's script.
     #[func]
     fn setup(&mut self, wire: Option<Gd<Object>>, kit: VarArray, toy_net: Option<Gd<Object>>) {
@@ -49,15 +229,27 @@ impl GSSimDeathrunNet {
         bridge.set("_game_ticked_for", &(-1).to_variant());
         if let Some(mut net) = m::held(&bridge, "net") {
             bridge.set("_in_server_tick", &true.to_variant());
-            net.call("server_tick", &[tick.to_variant()]);
+            crate::net_frame::server_tick(net.clone(), tick);
             bridge.set("_in_server_tick", &false.to_variant());
             m::forget_unregistered(&bridge, &net);
         }
         // Belt and braces: a server with nobody on it has no behaviours, and its round clock must still run.
-        bridge.call("ensure_game_ticked", &[tick.to_variant()]);
+        if BRIDGE.own(&bridge) & 128 != 0 {
+            bridge.call("ensure_game_ticked", &[tick.to_variant()]);
+        } else {
+            self.ensure_ticked(bridge.clone(), tick);
+        }
         if clock_every > 0 && tick % clock_every == 0 {
-            let body = bridge.call("_clock_body", &[]);
-            bridge.call("_broadcast", &[clock_kind.to_variant(), body]);
+            let body = if BRIDGE.own(&bridge) & 4096 != 0 {
+                bridge.call("_clock_body", &[]).to()
+            } else {
+                clock(&bridge)
+            };
+            if BRIDGE.own(&bridge) & 512 != 0 {
+                bridge.call("_broadcast", &vslice![clock_kind, body]);
+            } else {
+                CHANNEL.broadcast(&bridge, clock_kind, &body);
+            }
         }
     }
 
@@ -73,7 +265,11 @@ impl GSSimDeathrunNet {
         crate::calls::hit("GSSimDeathrunNet.ensure_ticked");
         bridge.set("_game_ticked_for", &tick.to_variant());
         if let Some(mut wire) = self.wire.clone() {
-            wire.call("commands", &[bridge.get("_behaviours")]);
+            if let Ok(native) = wire.clone().try_cast::<crate::seat::GSSimSeatWire>() {
+                native.bind().commands(bridge.get("_behaviours").to());
+            } else {
+                wire.call("commands", &[bridge.get("_behaviours")]);
+            }
         }
         #[cfg(all(
             feature = "course",
@@ -103,7 +299,14 @@ impl GSSimDeathrunNet {
             .clone()
             .and_then(|mut script| m::object(&script.call("mirror", &[])))
         {
-            mirror.call("pull_list", &[bridge.get("_toy_pull")]);
+            if let Ok(native) = mirror
+                .clone()
+                .try_cast::<crate::body_mirror::GSSimBodyMirror>()
+            {
+                native.bind().pull_list(bridge.get("_toy_pull").to());
+            } else {
+                mirror.call("pull_list", &[bridge.get("_toy_pull")]);
+            }
         }
     }
 
@@ -180,7 +383,7 @@ impl GSSimDeathrunNet {
 
     /// A replayed or fresh command onto the behaviour. An input that is not the game's command changes nothing.
     #[func]
-    fn apply_input(&self, mut behaviour: Gd<Object>, input: Gd<Object>) {
+    pub(crate) fn apply_input(&self, mut behaviour: Gd<Object>, input: Gd<Object>) {
         crate::calls::hit("GSSimDeathrunNet.apply_input");
         if m::held(&input, "move").is_none() {
             return;
@@ -203,17 +406,20 @@ impl GSSimDeathrunNet {
     /// One player's tick. On the authority the whole game ticks as one; a predicting client simulates its one player,
     /// and only while it is in the round: nobody out is simulated on the server.
     #[func]
-    fn simulate(&self, behaviour: Gd<Object>, tick: i64, delta: f64, timer_scale: f64) {
+    pub(crate) fn simulate(&self, behaviour: Gd<Object>, tick: i64, delta: f64, timer_scale: f64) {
         crate::calls::hit("GSSimDeathrunNet.simulate");
         let Some(mut player) = m::held(&behaviour, "player") else {
             return;
         };
         if m::held(&behaviour, "identity").is_some_and(|i| i.get("is_authoritative").booleanize()) {
             if let Some(mut bridge) = m::held(&behaviour, "bridge") {
-                bridge.call("ensure_game_ticked", &[tick.to_variant()]);
+                if BRIDGE.own(&bridge) & 128 != 0 {
+                    bridge.call("ensure_game_ticked", &[tick.to_variant()]);
+                } else {
+                    self.ensure_ticked(bridge, tick);
+                }
             }
-        } else if player.call("is_alive", &[]).booleanize() && !player.get("watching").booleanize()
-        {
+        } else if super::Names::new().plays(&player) {
             let Some(controller) = m::held(&player, "controller") else {
                 return;
             };
@@ -228,7 +434,11 @@ impl GSSimDeathrunNet {
             }
         }
         if let Some(mut wire) = self.wire.clone() {
-            wire.call("pull", &[behaviour.to_variant(), timer_scale.to_variant()]);
+            if let Ok(native) = wire.clone().try_cast::<crate::seat::GSSimSeatWire>() {
+                native.bind().pull(behaviour, timer_scale);
+            } else {
+                wire.call("pull", &vslice![behaviour, timer_scale]);
+            }
         }
     }
 }

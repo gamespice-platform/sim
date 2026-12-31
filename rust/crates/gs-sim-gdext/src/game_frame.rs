@@ -272,6 +272,14 @@ impl GSSimGameFrame {
                 feature = "weapon_net"
             ))]
             let handled = handled || crate::buses_port::net::server_tick(&bridge, tick.to::<i64>());
+            #[cfg(all(
+                feature = "deathrun",
+                feature = "net_bits",
+                feature = "motor",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            let handled = handled || crate::deathrun_port::net::server(&bridge, tick.to::<i64>());
             if !handled {
                 bridge.call("server_tick", std::slice::from_ref(&tick));
             }

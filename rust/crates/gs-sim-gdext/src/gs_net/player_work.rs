@@ -286,6 +286,25 @@ impl GSSimNetPlayerWork {
     fn run(&self, behaviour: &Gd<Object>, tick: i64, delta: f64, driven: &mut Vec<InstanceId>) {
         if let Some((native, method, scale)) = self.step_by.as_ref() {
             #[cfg(all(
+                feature = "deathrun",
+                feature = "net_bits",
+                feature = "motor",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            if let Ok(step) = native
+                .clone()
+                .try_cast::<crate::deathrun_port::net::GSSimDeathrunNet>()
+            {
+                step.bind().simulate(
+                    behaviour.clone(),
+                    tick,
+                    delta,
+                    scale.get("timer_scale").to(),
+                );
+                return;
+            }
+            #[cfg(all(
                 feature = "buses",
                 feature = "vehicle",
                 feature = "playlot",
@@ -480,6 +499,20 @@ impl GSSimNetPlayerWork {
             }
         }
         if let Some((native, method, with_tick)) = self.input_by.as_ref() {
+            #[cfg(all(
+                feature = "deathrun",
+                feature = "net_bits",
+                feature = "motor",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            if let Ok(work) = native
+                .clone()
+                .try_cast::<crate::deathrun_port::net::GSSimDeathrunNet>()
+            {
+                work.bind().apply_input(behaviour, input);
+                return;
+            }
             #[cfg(all(
                 feature = "buses",
                 feature = "vehicle",
