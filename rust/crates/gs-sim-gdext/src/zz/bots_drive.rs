@@ -485,6 +485,57 @@ pub(super) struct Area {
     pub radius: f64,
 }
 
+pub(super) fn part(owner: &mut Gd<Object>, npc: &Gd<Object>, head: bool) -> Vector3 {
+    let mask = if head { 128 } else { 64 };
+    if !super::bots::BOTS.extends(owner) || super::bots::BOTS.own(owner) & mask != 0 {
+        let name = if head { "_head_point" } else { "_aim_point" };
+        return read_point(owner.call(name, vslice![npc]));
+    }
+    let height = object(npc.get("def"))
+        .and_then(|def| def.get("meta").try_to::<VarDictionary>().ok())
+        .map_or(TALL, |meta| real(&meta, "height", TALL));
+    Drive::place_of(npc) + Vector3::UP * (height * LOOKS[usize::from(head)]) as f32
+}
+
+fn clear_world(game: &mut Gd<Object>, from: Vector3, to: Vector3) -> bool {
+    #[cfg(all(feature = "volumes", feature = "survivors"))]
+    return super::boards::clear(game, from, to);
+    #[cfg(not(all(feature = "volumes", feature = "survivors")))]
+    game.call("clear_between", vslice![from, to]).booleanize()
+}
+
+pub(super) fn visible(
+    owner: &mut Gd<Object>,
+    game: &Gd<Object>,
+    flashed: bool,
+    eye: Vector3,
+    at: Vector3,
+) -> bool {
+    static SENSES: crate::stock::Stock =
+        crate::stock::Stock::new("gs_npc_senses.gd", &["sight_blocked", "packed_blockers"]);
+    if !super::bots::BOTS.extends(owner) || super::bots::BOTS.own(owner) & 16 != 0 {
+        return owner
+            .call("_sees_from", vslice![flashed, eye, at])
+            .booleanize();
+    }
+    if flashed {
+        return false;
+    }
+    if let Some(mut senses) = object(game.get("horde")).and_then(|h| object(h.get("senses"))) {
+        let blocked = if !SENSES.extends(&senses) || SENSES.own(&senses) != 0 {
+            senses.call("sight_blocked", vslice![eye, at]).booleanize()
+        } else {
+            smoke(Some(senses))
+                .iter()
+                .any(|&cloud| smoked(cloud, eye, at))
+        };
+        if blocked {
+            return false;
+        }
+    }
+    clear_world(&mut game.clone(), eye, at)
+}
+
 impl Drive {
     /// `ray` is the world's walls, or null where a mod answers what a stand-in sees.
     pub fn gather(
@@ -629,7 +680,7 @@ impl Drive {
     pub fn threat(&mut self, bot: &Bot) -> Option<Gd<Object>> {
         if !self.looked || !bot.memory.contains_key("threat_until") {
             let one = varray![&bot.who];
-            self.ask("_look", &[one.to_variant()]);
+            super::bots::look_team(&mut self.owner, one.upcast_any_array(), self.ray.clone());
         }
         object(bot.memory.get("threat")?)
     }
@@ -650,15 +701,7 @@ impl Drive {
     }
 
     fn part(&mut self, npc: &Gd<Object>, head: bool) -> Vector3 {
-        if self.ray.is_none() {
-            let name = if head { "_head_point" } else { "_aim_point" };
-            return read_point(self.ask(name, &[npc.to_variant()]));
-        }
-        let height = object(npc.get("def"))
-            .and_then(|def| def.get("meta").try_to::<VarDictionary>().ok())
-            .map_or(TALL, |meta| real(&meta, "height", TALL));
-        let share = LOOKS[usize::from(head)];
-        Self::place_of(npc) + Vector3::new(0.0, (height * share) as f32, 0.0)
+        part(&mut self.owner, npc, head)
     }
 
     pub fn aim_point(&mut self, npc: &Gd<Object>) -> Vector3 {
@@ -668,8 +711,7 @@ impl Drive {
     pub fn sees(&mut self, bot: &Bot, at: Vector3) -> bool {
         let flashed = read::<bool>(&bot.who, "flashed");
         let Some(ray) = &self.ray else {
-            let with = [flashed.to_variant(), bot.eye.to_variant(), at.to_variant()];
-            return self.ask("_sees_from", &with).booleanize();
+            return visible(&mut self.owner, &self.game, flashed, bot.eye, at);
         };
         if flashed || self.clouds.iter().any(|&cloud| smoked(cloud, bot.eye, at)) {
             return false;
@@ -681,8 +723,7 @@ impl Drive {
     /// Whether nothing solid is between two places, smoke or not.
     pub fn clear(&mut self, from: Vector3, to: Vector3) -> bool {
         let Some(ray) = &self.ray else {
-            let with = [from.to_variant(), to.to_variant()];
-            return self.game.call("clear_between", &with).booleanize();
+            return clear_world(&mut self.game, from, to);
         };
         let conf = ray.bind().conf();
         conf.clear_to(&mut self.query, from, to)

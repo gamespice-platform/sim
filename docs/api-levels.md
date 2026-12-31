@@ -1054,3 +1054,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1049 | Move Hungario hunters, hazards, monsters, pieces and projectiles to Rust. |
 | 1050 | Handle attachment input, camera framing, model tracking and studio drawing in Rust. |
 | 1051 | Resolve live and replay arm tuning and weapon grip overrides in Rust. |
+| 1052 | Resolve Zombie Zone team threat, occlusion and fallback vision in Rust. |

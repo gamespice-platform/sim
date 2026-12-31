@@ -310,6 +310,10 @@ pub(super) fn clear(game: &mut Obj, from: Vector3, to: Vector3) -> bool {
         let conf = ray.bind().conf();
         return QUERY.with(|query| conf.clear_to(&mut query.borrow_mut(), from, to));
     }
+    static WORLD: Stock = Stock::new("zz_game.gd", &["clear_between"]);
+    if WORLD.extends(game) && WORLD.own(game) == 0 {
+        return super::loot::ray(game, from, to) == Vector3::INF;
+    }
     game.call("clear_between", vslice![from, to]).booleanize()
 }
 

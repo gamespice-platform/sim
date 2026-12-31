@@ -19,6 +19,7 @@ static BOTS: Stock = Stock::new(
         "_nudge",
         "_relocate",
         "_log_idle",
+        "_spawn_post",
     ],
 );
 static HORDE: Stock = Stock::new(
@@ -207,6 +208,23 @@ pub(super) fn hold(notes: &mut Obj, seat: i64) -> Vector3 {
     FAR
 }
 
+pub(super) fn post(owner: &mut Obj, seat: i64) -> Vector3 {
+    if !BOTS.extends(owner) || BOTS.own(owner) & 128 != 0 {
+        return owner.call("_spawn_post", vslice![seat]).to();
+    }
+    let Some(mut map) = obj(owner, "game").and_then(|game| obj(&game, "map")) else {
+        return Vector3::INF;
+    };
+    let mut kept = dict(owner, "_spawn_posts");
+    let key = varray![map.instance_id().to_i64(), seat];
+    if let Some(at) = kept.get(&key) {
+        return at.to();
+    }
+    let (at, _) = zz_asks::starts::start(&mut map, &GString::from("survivors"), seat);
+    kept.set(&key, at);
+    at
+}
+
 pub(super) fn bounds(owner: &mut Obj, game: &Obj, id: &str) -> Aabb {
     if BOTS.own(owner) & 4 != 0 {
         return owner.call("_barricade_box", vslice![id]).to();
@@ -284,6 +302,10 @@ pub(in crate::zz) fn escape(
 
 #[godot_api(secondary)]
 impl GSSimZzBots {
+    #[func]
+    fn spawn_post(mut owner: Obj, seat: i64) -> Vector3 {
+        post(&mut owner, seat)
+    }
     #[func]
     fn escape(mut owner: Obj, who: Obj, direction: Vector3, yaw: f64, relocate: bool) -> bool {
         escape(&mut owner, &who, direction, yaw, relocate)
