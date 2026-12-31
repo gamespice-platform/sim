@@ -7,6 +7,26 @@ use crate::stock::Stock;
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
+#[cfg(all(feature = "course", feature = "hazards", feature = "net_bits"))]
+static WO: Stock = Stock::new(
+    "wo_net_bridge.gd",
+    &[
+        "receive_input",
+        "receive_voice",
+        "_broadcast",
+        "_tell",
+        "_ask",
+        "send_voice",
+    ],
+);
+#[cfg(all(feature = "course", feature = "hazards", feature = "net_bits"))]
+pub(crate) const WO_CHANNEL: super::match_link::Channel = super::match_link::Channel {
+    event: "_event_type",
+    request: "WoRequest",
+    event_name: "wo.event",
+    request_name: "wo.request",
+    request_bits: 4,
+};
 static IO: Stock = Stock::new(
     "gs_game_net_io.gd",
     &[
@@ -257,6 +277,14 @@ pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByt
         return false;
     };
     match route {
+        #[cfg(all(feature = "course", feature = "hazards", feature = "net_bits"))]
+        Route::Input if WO.extends(bridge) && WO.own(bridge) & 1 == 0 => {
+            input(bridge.clone(), peer, payload)
+        }
+        #[cfg(all(feature = "course", feature = "hazards", feature = "net_bits"))]
+        Route::Voice if WO.extends(bridge) && WO.own(bridge) & 2 == 0 => {
+            super::match_link::voice(bridge, peer, payload)
+        }
         #[cfg(feature = "net_bits")]
         Route::Input | Route::Voice
             if crate::delivery::net::IO.extends(bridge)
@@ -398,6 +426,49 @@ pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByt
 
 #[godot_api]
 impl GSSimGameNetIo {
+    #[cfg(all(feature = "course", feature = "hazards", feature = "net_bits"))]
+    #[func(gd_self)]
+    fn _new_command(this: Gd<Self>) -> Option<Obj> {
+        obj(&this.upcast(), "_packet_type")?
+            .call("new", &[])
+            .try_to()
+            .ok()
+    }
+    #[cfg(all(feature = "course", feature = "hazards", feature = "net_bits"))]
+    #[func(gd_self)]
+    fn receive_input(this: Gd<Self>, peer_id: i64, payload: PackedByteArray) -> Variant {
+        input(this.upcast(), peer_id, payload)
+    }
+    #[cfg(all(feature = "course", feature = "hazards", feature = "net_bits"))]
+    #[func(gd_self)]
+    fn receive_voice(this: Gd<Self>, peer_id: i64, payload: PackedByteArray) -> Variant {
+        super::match_link::voice(&this.upcast(), peer_id, payload)
+    }
+    #[cfg(all(feature = "course", feature = "hazards", feature = "net_bits"))]
+    #[func(gd_self)]
+    fn _broadcast(this: Gd<Self>, kind: i64, body: PackedByteArray) {
+        WO_CHANNEL.broadcast(&this.upcast(), kind, &body)
+    }
+    #[cfg(all(feature = "course", feature = "hazards", feature = "net_bits"))]
+    #[func(gd_self)]
+    fn _tell(this: Gd<Self>, peer_id: i64, kind: i64, body: PackedByteArray) {
+        WO_CHANNEL.tell(&this.upcast(), peer_id, kind, &body)
+    }
+    #[cfg(all(feature = "course", feature = "hazards", feature = "net_bits"))]
+    #[func(gd_self)]
+    fn _ask(this: Gd<Self>, kind: i64, body: PackedByteArray) {
+        WO_CHANNEL.ask(&this.upcast(), kind, &body)
+    }
+    #[cfg(all(feature = "course", feature = "hazards", feature = "net_bits"))]
+    #[func(gd_self)]
+    fn send_voice(this: Gd<Self>, payload: PackedByteArray) {
+        let bridge = this.upcast::<Object>();
+        if obj(&bridge, "net").is_some_and(|n| !flag(&n, "is_server"))
+            && let Some(mut link) = obj(&bridge, "link")
+        {
+            send(&mut link, Route::Voice, 1, payload)
+        }
+    }
     #[func(gd_self)]
     fn _send(this: Gd<Self>, peer_id: i64, payload: PackedByteArray, delivery: i64) {
         outgoing(&this.upcast(), peer_id, payload, delivery)

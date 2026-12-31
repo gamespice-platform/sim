@@ -149,8 +149,6 @@ pub(crate) fn server_tick(bridge: &mut Obj, tick: i64) -> bool {
     true
 }
 
-static MANAGER: Stock = Stock::new("gs_net_manager.gd", &["send"]);
-
 fn tell(bridge: &mut Obj, peer: i64, kind: i64, body: &PackedByteArray) {
     if peer <= 0 || body.is_empty() {
         return;
@@ -159,29 +157,7 @@ fn tell(bridge: &mut Obj, peer: i64, kind: i64, body: &PackedByteArray) {
         bridge.call("_tell", vslice![peer, kind, body]);
         return;
     }
-    let Some(mut net) = child(bridge, "net") else {
-        return;
-    };
-    let Some(mut class) = child(bridge, "_event_type") else {
-        return;
-    };
-    let message = class.call("new", vslice![kind, body]);
-    if !MANAGER.extends(&net) || MANAGER.own(&net) != 0 {
-        net.call("send", vslice![message, peer]);
-        return;
-    }
-    let (Some(result), Some(probe)) = (child(&net, "_packet_result"), child(&net, "_packet_probe"))
-    else {
-        return;
-    };
-    crate::net_packets::GSSimNetPackets {}.send(
-        net,
-        message,
-        peer,
-        crate::net_bits::stream::GSSimNetWriter::new_gd().upcast(),
-        result,
-        probe,
-    );
+    crate::gs_net::game_io::WO_CHANNEL.tell(bridge, peer, kind, body);
 }
 
 fn broadcast(bridge: &mut Obj, kind: i64, body: PackedByteArray) {

@@ -35,6 +35,7 @@ pub(crate) mod hungry;
 pub(crate) mod input_path;
 #[cfg(any(
     feature = "buses",
+    all(feature = "course", feature = "hazards", feature = "net_bits"),
     feature = "deathrun",
     feature = "witches",
     all(

@@ -10,41 +10,15 @@ use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 
 static PLAYER: Stock = Stock::new("ph_player_net.gd", &[]);
-static TOY: Stock = Stock::new(
-    "ph_toy_net.gd",
-    &["_net_state_applied", "_net_interpolated", "_draw"],
-);
 pub(crate) fn listens(behaviour: &Obj) -> bool {
-    PLAYER.extends(behaviour) || TOY.extends(behaviour)
+    PLAYER.extends(behaviour)
 }
 pub(crate) fn update(behaviour: &mut Obj, tick: i64, hook: u32) -> bool {
     #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
     if super::player_update(behaviour, tick, hook) {
         return true;
     }
-    if !TOY.extends(behaviour) || TOY.own(behaviour) & (hook | 4) != 0 {
-        return false;
-    }
-    if hook == 1 {
-        behaviour.set("_seen", &true.to_variant());
-    }
-    if !flag(behaviour, "_seen")
-        || obj(behaviour, "identity").is_some_and(|id| flag(&id, "is_authoritative"))
-    {
-        return true;
-    }
-    if let Some(mut toy) = obj(behaviour, "toy") {
-        toy.call(
-            "show_state",
-            &[
-                behaviour.get("net_position"),
-                behaviour.get("net_rotation"),
-                behaviour.get("net_on"),
-                behaviour.get("net_count"),
-            ],
-        );
-    }
-    true
+    false
 }
 pub(super) fn session(id: &StringName) -> i64 {
     let text = id.to_string();
