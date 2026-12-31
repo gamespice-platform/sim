@@ -2,6 +2,7 @@
 //! binds a behaviour. Each row is a GSNetVar so custom codecs and the prediction tables see
 //! the same metadata as the snapshot writer.
 use super::behaviour::replicate;
+mod players;
 use super::codec_state::GSSimNetBehaviourNode;
 use crate::game_frame::obj;
 use crate::net_glue::{at, int, len, prop};
@@ -394,6 +395,9 @@ impl<'a> Layout<'a> {
     }
 }
 pub(super) fn register(behaviour: &mut Obj) {
+    if players::register(behaviour) {
+        return;
+    }
     if PLAYER.extends(behaviour) {
         Layout::new(behaviour).player();
     } else if let Some(stock) = TOYS.iter().find(|s| s.extends(behaviour)) {
@@ -432,10 +436,6 @@ impl GSSimNetBehaviourNode {
             );
         }
         net.get("net_position").to()
-    }
-    #[func(gd_self)]
-    fn _on_weapon_state(this: Gd<Self>) {
-        crate::body_mirror::playlot_prop::weapon_state(&mut this.upcast());
     }
     #[func(gd_self)]
     fn _drawable(this: Gd<Self>) -> bool {
