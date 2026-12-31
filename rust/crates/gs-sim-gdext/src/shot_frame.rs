@@ -180,10 +180,9 @@ fn probe(layers: &Obj, near: &Node, delta: f64) {
     }
 }
 
-/// Plays through the shot effects of whoever holds [param gun].
-fn say(gun: &mut Gd<Node3D>, what: &str, args: &[Variant]) {
-    if let Ok(mut fx) = gun.call("_shot_fx", &[]).try_to::<Obj>() {
-        fx.call(what, args);
+fn say(gun: &mut Gd<Node3D>, id: &Variant, action: crate::gs_weapon::sounds::Handling) {
+    if let Some(mut fx) = crate::gs_weapon::world_shot::world_fx(gun) {
+        crate::gs_weapon::sounds::play(&mut fx, &id.to(), gun.get_global_position(), action);
     }
 }
 
@@ -211,17 +210,18 @@ pub(crate) fn reload_frame(mut heard: Gd<Node>, delta: f64) {
         if clock >= shell_at {
             let every = num(&script, "_shell_every").max(SHELL_LEAST);
             while clock >= shell_at {
-                let at = gun.get_global_position().to_variant();
-                say(&mut gun, "play_reload_shell", &[at, id.clone()]);
+                say(&mut gun, &id, crate::gs_weapon::sounds::Handling::Shell);
                 shell_at += every;
             }
             heard.set(&k.shell_at, &shell_at.to_variant());
         }
         if clock >= read::<f64>(&script, &k.in_at) {
             heard.set(&k.in_at, &f64::INFINITY.to_variant());
-            let cue = StringName::from(RELOAD_IN).to_variant();
-            let at = gun.get_global_position().to_variant();
-            say(&mut gun, "play_reload", &[cue, at, id.clone()]);
+            say(
+                &mut gun,
+                &id,
+                crate::gs_weapon::sounds::Handling::Reload(RELOAD_IN.into()),
+            );
         }
         let first = read::<i64>(&script, &k.next).max(0) as usize;
         let plan = read_array(&script, &k.plan);
@@ -238,9 +238,11 @@ pub(crate) fn reload_frame(mut heard: Gd<Node>, delta: f64) {
             next += 1;
             heard.set(&k.next, &(next as i64).to_variant());
             let part = |key: &str| cue.get(key).unwrap_or_default();
-            let at = gun.get_global_position().to_variant();
-            let args = [part("cue"), at, part("db"), id.clone()];
-            say(&mut gun, "play_cue", &args);
+            say(
+                &mut gun,
+                &id,
+                crate::gs_weapon::sounds::Handling::Cue(part("cue").to(), float(&part("db"))),
+            );
         }
     });
 }

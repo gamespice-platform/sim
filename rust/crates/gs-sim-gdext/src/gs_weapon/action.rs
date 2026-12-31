@@ -11,6 +11,7 @@ static POSE: Stock = Stock::new(
         "_windup_sample",
         "_windup_shown",
         "_tap_keys",
+        "catch",
     ],
 );
 
@@ -93,6 +94,24 @@ fn swing_stock(pose: &mut Obj) {
         tuning.get("swing_seconds").to(),
         Vector2::ZERO,
     )
+}
+
+pub(super) fn catch(pose: &mut Obj) {
+    if !POSE.extends(pose) || POSE.own(pose) & 68 != 0 {
+        pose.call("catch", &[]);
+        return;
+    }
+    pose.set("_windup_target", &(-1.0f64).to_variant());
+    for key in ["_windup_w", "_windup_f", "_windup_hold"] {
+        pose.set(key, &0.0f64.to_variant())
+    }
+    let tuning = pose.get("tunables").to::<Obj>();
+    start(
+        pose,
+        tuning.get("catch_keys").to(),
+        tuning.get("catch_seconds").to(),
+        Vector2::ZERO,
+    );
 }
 
 pub(super) fn throw(pose: &mut Obj) {

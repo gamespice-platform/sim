@@ -226,6 +226,10 @@ impl GSSimShotFrame {
         })
     }
 
+    pub(crate) fn gun_name(this: &mut Gd<Self>, id: &StringName) -> StringName {
+        Self::gun(this, id).name
+    }
+
     fn gun(this: &mut Gd<Self>, id: &StringName) -> Gun {
         let packs = Self::script(this, PACK_GUNS)
             .map_or(0, |script| read_dict(&script, &"dirs".into()).len());

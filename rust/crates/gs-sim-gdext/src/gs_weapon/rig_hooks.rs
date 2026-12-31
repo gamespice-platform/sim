@@ -20,8 +20,6 @@ names!(Keys {
     equip,
     equipped,
     spin_stop,
-    stop_spin,
-    play_equip,
     with_overrides,
     id,
     params,
@@ -206,7 +204,16 @@ impl GSSimRigHooks {
                     .as_ref()
                     .is_some_and(|d| d.get(&k.tags).to::<Array<StringName>>().contains(&k.thrown));
                 let at = super::aw_view::listen(&mut rig);
-                fx.call(&k.play_equip, &[at, thrown.to_variant(), id.to_variant()]);
+                if let Ok(mut fx) = fx.clone().try_cast::<Node3D>() {
+                    super::sounds::play(
+                        &mut fx,
+                        &id,
+                        at.to(),
+                        super::sounds::Handling::Equip(thrown),
+                    );
+                } else {
+                    fx.call("play_equip", &vslice![at, thrown, id]);
+                }
             }
         });
     }
@@ -227,7 +234,7 @@ impl GSSimRigHooks {
                 }
             }
             if let Some(mut fx) = held::<Object>(&rig, &k._fx) {
-                fx.call(&k.stop_spin, &[]);
+                super::sounds::stop_spin(&mut fx);
             }
         });
     }

@@ -51,7 +51,6 @@ names!(Keys {
     on_switching,
     on_reloading,
     play_reload_shell,
-    play_spin,
     spin_up,
     spin_loop,
     spin_down,
@@ -368,7 +367,16 @@ impl GSSimRigPicture {
         {
             let at = aw_view::listen(rig);
             if aw {
-                fx.call(&k.play_reload_shell, &[at, hand.def.get(&k.id)]);
+                if let Ok(mut node) = fx.clone().try_cast::<Node3D>() {
+                    super::sounds::play(
+                        &mut node,
+                        &hand.def.get(&k.id).to(),
+                        at.to(),
+                        super::sounds::Handling::Shell,
+                    );
+                } else {
+                    fx.call(&k.play_reload_shell, &[at, hand.def.get(&k.id)]);
+                }
             } else {
                 fx.call(&k.play_reload_shell, &[at]);
             }
@@ -391,7 +399,7 @@ impl GSSimRigPicture {
         }
         if let Some(part) = self.turn_barrels(want, SPIN_DT, k) {
             let at = aw_view::listen(rig);
-            fx.call(&k.play_spin, &[part.to_variant(), at]);
+            super::sounds::spin(fx, part, at.to());
         }
     }
 

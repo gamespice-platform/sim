@@ -473,6 +473,10 @@ fn effects(model: &mut Gd<Node3D>, k: &Keys) -> Option<Gd<Node3D>> {
     model.call(&k._shot_fx, &[]).try_to().ok()
 }
 
+pub(crate) fn world_fx(model: &mut Gd<Node3D>) -> Option<Gd<Node3D>> {
+    KEYS.with(|k| effects(model, k))
+}
+
 /// The flash, tracer, report and spent case, from the gun in this hand.
 fn draw(model: &mut Gd<Node3D>, kind: i64, k: &Keys) {
     if let Some(mut ball) = alive::<Object>(model, &k._charge_fx) {
