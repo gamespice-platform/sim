@@ -629,6 +629,9 @@ impl GSSimDeliveryTick {
     /// The truck's own drive, then the liquid behind it.
     fn drive(&self, truck: &Gd<RigidBody3D>, command: &Variant, delta: f64) {
         if let Some(mut chassis) = held::<Object>(truck, &self.n.chassis) {
+            #[cfg(feature = "vehicle")]
+            crate::vehicle::wheeled::drive(&mut chassis, command.clone(), delta);
+            #[cfg(not(feature = "vehicle"))]
             chassis.call(&self.n.drive, &[command.clone(), delta.to_variant()]);
         }
         if let Some(mut slosh) = held::<GSSimTankSlosh>(truck, &self.n.slosh) {
@@ -940,6 +943,9 @@ impl GSSimDeliveryTick {
             decks.bind().bridge_report(local, mass + towed, speed);
         }
         if (read::<f64>(&truck, &k.grip) - grip).abs() > 1e-5 {
+            #[cfg(feature = "vehicle")]
+            super::game::grip(&mut truck.clone().upcast(), grip);
+            #[cfg(not(feature = "vehicle"))]
             truck.call(&k.set_grip, &[grip.to_variant()]);
         }
         if let Some(mut roll) = roll {

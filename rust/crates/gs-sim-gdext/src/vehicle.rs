@@ -5,6 +5,7 @@
 //! a hit or a landing breaks stays script: it is handed back.
 //! `GSSimVehicleCraft`: the tracked, bike, boat, jet and helicopter chassis' arithmetic and ray loops, and turret traverse.
 
+pub(crate) mod wheeled;
 use std::cell::OnceCell;
 
 use godot::builtin::AnyArray;

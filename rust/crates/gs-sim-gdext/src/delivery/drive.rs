@@ -86,7 +86,7 @@ pub struct GSSimDeliveryDrive {
 impl GSSimDeliveryDrive {
     /// What the HUD and the engine's sound read.
     #[func]
-    fn gauge(&self) -> VarDictionary {
+    pub(crate) fn gauge(&self) -> VarDictionary {
         crate::calls::hit("GSSimDeliveryDrive.gauge");
         let mut out = VarDictionary::new();
         out.set("gear", self.gear);
@@ -99,7 +99,13 @@ impl GSSimDeliveryDrive {
 
     /// One tick: shifts, lets the road and the air push back on `body`, and gives the drive force for the wheels.
     #[func]
-    fn step(&mut self, mut body: Gd<RigidBody3D>, forward: f64, throttle: f64, delta: f64) -> f64 {
+    pub(crate) fn step(
+        &mut self,
+        mut body: Gd<RigidBody3D>,
+        forward: f64,
+        throttle: f64,
+        delta: f64,
+    ) -> f64 {
         crate::calls::hit("GSSimDeliveryDrive.step");
         self.shifting = (self.shifting - delta).max(0.0);
         self.choose(forward, throttle, delta);
@@ -183,7 +189,7 @@ impl GSSimDeliveryDrive {
 
     /// First gear and an idling engine: a truck put down somewhere stands still.
     #[func]
-    fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         self.gear = 1;
         self.rpm = self.idle_rpm;
         self.shifting = 0.0;

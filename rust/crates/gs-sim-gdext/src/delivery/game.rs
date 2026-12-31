@@ -25,6 +25,29 @@ static GAME: Stock = Stock::new(
 static TOY: Stock = Stock::new("gs_prop_toy_box.gd", &["count"]);
 static HAZARDS: Stock = Stock::new("dd_disasters.gd", &["step_hazards"]);
 
+#[cfg(feature = "vehicle")]
+pub(super) fn grip(truck: &mut Obj, grip: f64) {
+    static TRUCK: Stock = Stock::new("dd_truck.gd", &["set_grip"]);
+    if !TRUCK.extends(truck) || TRUCK.own(truck) != 0 {
+        truck.call("set_grip", vslice![grip]);
+        return;
+    }
+    let Some(mut chassis) = obj(truck, "chassis") else {
+        return;
+    };
+    if (num(truck, "grip") - grip).abs() < 1e-5 {
+        return;
+    }
+    truck.set("grip", &grip.to_variant());
+    if let Some(mut tunables) = obj(&chassis, "tunables") {
+        tunables.set(
+            "friction_slip",
+            &(num(truck, "base_friction") * grip).to_variant(),
+        );
+        crate::vehicle::wheeled::apply(&mut chassis);
+    }
+}
+
 pub(super) fn int(of: &Obj, key: &str) -> i64 {
     of.get(key).try_to().unwrap_or_default()
 }
@@ -266,6 +289,12 @@ fn event(game: &mut Obj, row: &VarArray) {
 
 #[godot_api]
 impl GSSimDeliveryTick {
+    #[cfg(feature = "vehicle")]
+    #[func]
+    fn truck_grip(mut truck: Obj, value: f64) {
+        grip(&mut truck, value);
+    }
+
     #[func]
     fn run_world(mut game: Obj, delta: f64) {
         step(&mut game, delta);
