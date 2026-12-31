@@ -8,9 +8,7 @@ use std::collections::HashMap;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Script;
 use godot::prelude::*;
-use gs_sim_volumes::brushes::{
-    COLUMN_SLACK, Plane as Side, boxed, side, touches_body, touches_swept,
-};
+use gs_sim_volumes::brushes::{COLUMN_SLACK, Plane as Side, side, touches_body, touches_swept};
 use gs_sim_volumes::scapes::{Scape, nearest};
 use gs_sim_volumes::{Bounds, VolumeSet};
 
@@ -161,22 +159,15 @@ struct Volume {
 impl Volume {
     fn read(node: Gd<Object>, set: &mut VolumeSet) -> Self {
         let mut node = node;
-        let cull: Aabb = node.call("cull_box", &[]).try_to().unwrap_or_default();
+        let cull = crate::map_geometry::cull(&mut node);
         set.add(Bounds::from_position_size(v3(cull.position), v3(cull.size)));
-        let mut brushes = Vec::new();
-        if let Ok(volume) = node.get("volume").try_to::<Gd<Object>>()
-            && let Ok(list) = volume.get("_brushes").try_to::<AnyArray>()
-        {
-            for planes in list.iter_shared() {
-                let planes = planes.try_to::<AnyArray>().ok();
-                let sides = planes
-                    .iter()
-                    .flat_map(|p| p.iter_shared())
-                    .filter_map(|p| p.try_to::<Plane>().ok())
-                    .map(|p| [p.normal.x, p.normal.y, p.normal.z, p.d]);
-                brushes.push(boxed(sides.collect()));
-            }
-        }
+        let brushes = node
+            .get("volume")
+            .try_to::<Gd<Object>>()
+            .ok()
+            .map_or_else(Vec::new, |volume| {
+                crate::map_geometry::brushes(&volume, true)
+            });
         Self {
             rules: Rules::read(&node),
             boxed: node.get("_culls").try_to::<i64>().unwrap_or(0) == 1,
@@ -238,6 +229,16 @@ pub struct GSSimMapVolumes {
     /// Taken out while `step` runs: what an output does may come back in.
     #[init(val = Some(Box::default()))]
     all: Option<Box<Volumes>>,
+    boxes: HashMap<String, crate::map_geometry::BoxList>,
+}
+
+impl GSSimMapVolumes {
+    pub(crate) fn boxes(&mut self, owner: &Gd<Object>, kind: &str) -> Array<Aabb> {
+        self.boxes
+            .entry(kind.to_owned())
+            .or_default()
+            .current(owner, kind)
+    }
 }
 
 /// The script file `name` among the bases of `o`'s script.
@@ -467,7 +468,7 @@ impl Volumes {
             if best.as_ref().map(Gd::instance_id) == before {
                 continue;
             }
-            owner.call("_hear", &[info.to_variant(), best.to_variant()]);
+            crate::map_sound::hear(owner, info, best);
         }
     }
 
@@ -720,7 +721,7 @@ fn stock_world(world: &mut Gd<Object>, bodies: &Variant) {
     }
     if flag(world, "_boxes_dirty") {
         world.set("_boxes_dirty", &false.to_variant());
-        world.call("_push_boxes", &[]);
+        crate::map_geometry::push(world);
     }
 }
 

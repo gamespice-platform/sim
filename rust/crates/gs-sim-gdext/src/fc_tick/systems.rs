@@ -202,17 +202,14 @@ fn map_bodies(io: &mut Gd<Object>, game: &mut Gd<Object>) -> Variant {
     let Some(mut reads) = object(game, "_reads") else {
         return io.get("_nobody");
     };
-    let native = match object(&reads, "_native") {
-        Some(native) => {
-            let passes = int(&reads.get("passes")) + 1;
-            reads.set("passes", &passes.to_variant());
-            native.to_variant()
-        }
-        None => reads.call("ready", &[]),
-    };
-    let Ok(mut native) = native.try_to::<Gd<GSSimRosterReads>>() else {
+    let Some(native) =
+        object(&reads, "_native").and_then(|node| node.try_cast::<GSSimRosterReads>().ok())
+    else {
         return io.get("_nobody");
     };
+    let passes = int(&reads.get("passes")) + 1;
+    reads.set("passes", &passes.to_variant());
+    let mut native = native;
     let records = path(game, &["match_node", "teams", "scoreboard"])
         .map_or_else(|| io.get("_no_records"), |board| board.get("_records"));
     let (ids, sides) = (who::ids(game), who::sides(game));
@@ -249,7 +246,7 @@ pub(super) fn map_io(io: &mut Gd<Object>) {
     };
     let living = map_bodies(io, &mut game);
     step_world(&mut world, &living);
-    let Some(mut bombs) = path(io, &["rounds", "bombs", "_native"]) else {
+    let Some(bombs) = path(io, &["rounds", "bombs", "_native"]) else {
         return;
     };
     let (Some(clock), Some(using)) = (object(&world, "io"), object(io, "use")) else {
@@ -258,16 +255,36 @@ pub(super) fn map_io(io: &mut Gd<Object>) {
     /// Seconds between two looks at the bots near a target.
     const EVERY_SEC: f64 = 1.0;
     let every = (float(&clock.get("rate")) * EVERY_SEC).round() as i64;
-    let args = [
-        using.to_variant(),
-        living,
-        game.get("_players"),
-        game.get("BOT_SESSION_BASE"),
-        using.get("reach"),
-        clock.get("now"),
-        every.to_variant(),
-    ];
-    bombs.call("step", &args);
+    #[cfg(feature = "volumes")]
+    if let (Ok(bombs), Ok(bodies), Ok(players)) = (
+        bombs.try_cast::<crate::map_bombs::GSSimMapBombs>(),
+        living.try_to::<AnyArray>(),
+        game.get("_players").try_to::<AnyDictionary>(),
+    ) {
+        crate::map_bombs::GSSimMapBombs::step(
+            bombs,
+            using.clone(),
+            bodies,
+            players,
+            int(&game.get("BOT_SESSION_BASE")),
+            float(&using.get("reach")),
+            int(&clock.get("now")),
+            every,
+        );
+    }
+    #[cfg(not(feature = "volumes"))]
+    bombs.clone().call(
+        "step",
+        &[
+            using.to_variant(),
+            living,
+            game.get("_players"),
+            game.get("BOT_SESSION_BASE"),
+            using.get("reach"),
+            clock.get("now"),
+            every.to_variant(),
+        ],
+    );
 }
 
 /// gs-effects' clock, then the speeds it scales.

@@ -886,11 +886,14 @@ fn hurt_volumes(volumes: &Obj, k: &Keys) -> Vec<Hurt> {
         .iter_shared()
         .filter_map(|node| {
             let node: Obj = node.try_to().ok()?;
-            let mut volume = held::<Object>(&node, &k.volume)?;
+            let volume = held::<Object>(&node, &k.volume)?;
             if volume.get(&k.kind).stringify() != "hurt" {
                 return None;
             }
-            let room = volume.call(&k.bounds, &[]).try_to().ok()?;
+            #[cfg(all(feature = "volumes", feature = "movers"))]
+            let room = crate::map_geometry::bounds(&volume);
+            #[cfg(not(all(feature = "volumes", feature = "movers")))]
+            let room = volume.clone().call(&k.bounds, &[]).try_to().ok()?;
             Some(Hurt { node, room })
         })
         .collect()

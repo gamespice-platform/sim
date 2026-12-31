@@ -70,6 +70,7 @@ struct Names {
     is_alive: StringName,
     body: StringName,
     volume: StringName,
+    #[cfg(not(all(feature = "volumes", feature = "movers")))]
     touches_column: StringName,
 }
 
@@ -108,6 +109,7 @@ impl Names {
             is_alive: n("is_alive"),
             body: n("body"),
             volume: n("volume"),
+            #[cfg(not(all(feature = "volumes", feature = "movers")))]
             touches_column: n("touches_column"),
         }
     }
@@ -400,12 +402,16 @@ impl GSSimWipeoutHands {
                     .get(&entity)
                     .and_then(|n| n.try_to::<Obj>().ok())
                     .and_then(|n| field::<Obj>(&n, &self.n.volume))
-                    .is_some_and(|mut v| {
-                        v.call(
-                            &self.n.touches_column,
-                            &[feet.to_variant(), tall.to_variant()],
-                        )
-                        .booleanize()
+                    .is_some_and(|v| {
+                        #[cfg(all(feature = "volumes", feature = "movers"))]
+                        return crate::map_geometry::touches(&v, feet, tall);
+                        #[cfg(not(all(feature = "volumes", feature = "movers")))]
+                        v.clone()
+                            .call(
+                                &self.n.touches_column,
+                                &[feet.to_variant(), tall.to_variant()],
+                            )
+                            .booleanize()
                     });
                 if !touches {
                     held.remove(&entity);

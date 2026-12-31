@@ -1,6 +1,5 @@
 //! `GSSimMapBombs`: the bots at a Day of Defeat map's bomb targets. It says which target wins a control point, and once
-//! an interval holds the use key for each bot standing at one its side has a job at. The script is called only then:
-//! what planting and defusing do stays the map's rule (gs-map `GSMapUse`, `GSMapBombTarget`).
+//! an interval holds the use key for each bot standing at one its side has a job at.
 
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
@@ -143,7 +142,7 @@ impl GSSimMapBombs {
     /// "bot" or "offline_bot".
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn step(
+    pub(crate) fn step(
         mut this: Gd<Self>,
         r#use: Gd<Object>,
         bodies: AnyArray,
