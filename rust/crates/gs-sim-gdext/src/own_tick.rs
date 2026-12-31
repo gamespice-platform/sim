@@ -37,8 +37,8 @@ names! {
     _tick_start, _yaw_before_tick, _position_two_back, _hull_tick, solid_hulls_fn, player_id,
     body_last_tick, body_d, body_every, body_skipped,
     _command, _view_owed, late_fire_aim, _late_behind_now, late_fire_behind, rust_turn, flag_one_hand, nade_latch,
-    aiming, state_row, owns_regen, regen_at, _muzzle, muzzle_position, _combat,
-    set_authoritative_origin, _posture_tick, _idle_now, _cool_now, idle_row_lane,
+    aiming, state_row, owns_regen, regen_at, _muzzle, _combat,
+    _posture_tick, _idle_now, _cool_now, idle_row_lane,
     fire_weapon, fire_settle_slack_ticks, _switch_seen_tick, _switch_seen_from,
     weapon_cooling_row, cooling_lane, lane_verify, lane_told, lane_misses,
     // The controller, its state and its commands.
@@ -98,9 +98,8 @@ pub struct GSSimOwnTick {
     is_plain: Callable,
     #[init(val = Callable::invalid())]
     dead: Callable,
-    /// The weapon id of a wire index (`FcContent.weapon_at`), asked for a shot fired into a switch only.
-    #[init(val = Callable::invalid())]
-    weapon_at: Callable,
+    /// The game's weapon roles (`FcWeaponRoles`): a shot fired into a switch names its weapon by wire index.
+    roles: Option<Gd<Object>>,
     pub(crate) probe: Option<Gd<Object>>,
     vitals: Option<Gd<Object>>,
     ids: Option<Gd<Object>>,
@@ -120,8 +119,8 @@ pub struct GSSimOwnTick {
 #[godot_api]
 impl GSSimOwnTick {
     /// [param is_plain] is asked once per script whether a player ticks as the stock one does (else its own functions
-    /// are called); [param dead] answers a dead player's tick; [param weapon_at] names a
-    /// weapon index; [param probe], [param vitals] and [param ids] are the
+    /// are called); [param dead] answers a dead player's tick; [param roles] is the weapon roles
+    /// script; [param probe], [param vitals] and [param ids] are the
     /// game's frame probe, native vitals and weapon id scripts.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -129,7 +128,7 @@ impl GSSimOwnTick {
         &mut self,
         is_plain: Callable,
         dead: Callable,
-        weapon_at: Callable,
+        roles: Gd<Object>,
         probe: Gd<Object>,
         vitals: Gd<Object>,
         ids: Gd<Object>,
@@ -138,7 +137,7 @@ impl GSSimOwnTick {
         crate::calls::hit("GSSimOwnTick.setup");
         self.is_plain = is_plain;
         self.dead = dead;
-        self.weapon_at = weapon_at;
+        self.roles = Some(roles);
         self.probe = Some(probe);
         self.vitals = Some(vitals);
         self.ids = Some(ids);
@@ -583,11 +582,11 @@ impl GSSimOwnTick {
         }
         let part = lap(&k.pt_health, part);
 
-        let muzzle = p.call(&k.muzzle_position, &[]);
-        p.set(&k._muzzle, &muzzle);
+        let muzzle = crate::fc_tick::who::muzzle(p);
+        p.set(&k._muzzle, &muzzle.to_variant());
         if let Some(mut combat) = field::<Gd<Object>>(p, &k._combat) {
-            let id = p.get(&k.player_id);
-            combat.call(&k.set_authoritative_origin, &[id, muzzle]);
+            let id = field::<i64>(p, &k.player_id).unwrap_or(0);
+            crate::gs_combat::set_origin(&mut combat, id, muzzle);
         }
         let part = lap(&k.pt_muzzle, part);
 
@@ -624,7 +623,8 @@ impl GSSimOwnTick {
         {
             return None;
         }
-        let id: StringName = self.weapon_at.call(&[index.to_variant()]).try_to().ok()?;
+        let at = usize::try_from(index).ok()?.checked_sub(1)?;
+        let id = crate::fc_tick::weapon_wire_ids(&mut self.roles.clone()?).get(at)?;
         if id.is_empty() {
             return None;
         }

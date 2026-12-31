@@ -73,7 +73,7 @@ fn rules_stock(game: &mut Obj, rules: VarDictionary) {
         let Ok(mut player) = player.try_to::<Obj>() else {
             continue;
         };
-        player.call("apply_movement_rules", &[movement.to_variant()]);
+        crate::fc_tick::class_spawn::movement_rules(&mut player, &movement);
         if surf {
             let motion = game.call("map_movement", &[]);
             player.call("apply_map_movement", &[motion]);

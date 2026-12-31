@@ -86,14 +86,8 @@ fn pool(mode: &mut Obj, catalogue: &Obj, entries: &PackedStringArray) -> Array<S
     ids
 }
 
-fn better(player: &Obj, hand: i64, slot: i64, thrown: i64) -> i64 {
-    static PLAYER: Stock = Stock::new("fc_player_build.gd", &["_better_hand"]);
-    if PLAYER.own(player) != 0 {
-        return player
-            .clone()
-            .call("_better_hand", &vslice![hand, slot])
-            .to();
-    }
+/// Which of two slots to spawn holding: the heaviest gun, never the grenade.
+fn better(hand: i64, slot: i64, thrown: i64) -> i64 {
     if slot == thrown && hand > 0 {
         return hand;
     }
@@ -164,7 +158,7 @@ fn stock(game: &mut Obj, player: &mut Obj) {
             continue;
         };
         if flag(&inventory::give(&mut arsenal, &id, true), "ok") {
-            hand = better(player, hand, whole(&def, "slot"), thrown);
+            hand = better(hand, whole(&def, "slot"), thrown);
         }
     }
     if flag(&mode, "pool_keeps_melee")

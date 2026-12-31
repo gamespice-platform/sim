@@ -35,13 +35,13 @@ names! {
     // A player.
     controller, state_row, weapons, _command, health, hitboxes, _combat, player_id, rust_turn, ctl_usec, aiming,
     protected_view, _render, _settled_tick, _settled_at, _quiet_tick, _post_moved, _fit_k, _view_owed, _posture_tick,
-    _cool_now, _idle_now, _late_behind_now, _muzzle, muzzle_position,
+    _cool_now, _idle_now, _late_behind_now, _muzzle,
     _volumes_clear_tick, _tick_start, _aim_tick, global_position,
     // Its row, weapons and health.
     regen_at, owns_regen, hands_rev, _idle_rev, _idle_tick, _last_tick, invulnerable, invulnerable_until_tick,
     // A state and a command.
     state, _f, sprinting, slot, buttons, yaw, pitch,
-    set_authoritative_origin, erase,
+    erase,
 }
 
 /// What a player holds from tick to tick, kept while its objects stay the same.
@@ -333,10 +333,11 @@ impl GSSimRosterLeave {
             put(p, &k._cool_now, false);
         }
         put(p, &k._late_behind_now, 0_i64);
-        let muzzle = p.call(&k.muzzle_position, &[]);
-        p.set(&k._muzzle, &muzzle);
+        let muzzle = crate::fc_tick::who::muzzle(p);
+        p.set(&k._muzzle, &muzzle.to_variant());
         if let Some(mut combat) = field::<Gd<Object>>(p, &k._combat) {
-            combat.call(&k.set_authoritative_origin, &[p.get(&k.player_id), muzzle]);
+            let entity = field::<i64>(p, &k.player_id).unwrap_or(0);
+            crate::gs_combat::set_origin(&mut combat, entity, muzzle);
         }
         let id_now = id.try_to::<i64>().unwrap_or(0);
         let held = |name| field::<i64>(&r.command, name).unwrap_or(0) as f64;

@@ -19,7 +19,7 @@ mod bots;
 pub(crate) mod bridge;
 mod bridge_commands;
 pub(crate) mod bullets;
-mod class_spawn;
+pub(crate) mod class_spawn;
 pub(crate) mod client_bits;
 #[cfg(feature = "spawn")]
 mod director;
@@ -66,6 +66,7 @@ pub(crate) mod places;
 pub(crate) mod roster_passes;
 mod side_bits;
 mod systems;
+mod tick_rescale;
 mod turn_start;
 mod vehicle_sky;
 pub(crate) mod vehicle_view;
@@ -86,6 +87,11 @@ use godot::prelude::*;
 
 thread_local! {
     static GLOBALS: RefCell<HashMap<&'static str, Option<Gd<Object>>>> = RefCell::default();
+}
+
+/// `FcWeaponRoles.wire_ids()`: every weapon in wire order.
+pub(crate) fn weapon_wire_ids(roles: &mut Gd<Object>) -> Array<StringName> {
+    player_net::wire_ids(roles)
 }
 
 /// The object in property `name`, `None` when unset or freed.

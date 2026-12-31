@@ -108,15 +108,143 @@ fn immunity(game: &Obj, id: i64, def: Option<&Obj>) {
 }
 
 fn movement(player: &mut Obj, def: &Obj) {
+    static PLAYER: Stock = Stock::new("fc_player_build.gd", &["apply_class_movement"]);
+    if stock(&PLAYER, player) {
+        stock_movement(player, def);
+    } else {
+        player.call("apply_class_movement", vslice![def]);
+    }
+}
+
+/// The movement a player was built with, taken before the first class scales it.
+/// Tells the cached movement numbers that a player's speeds changed.
+fn speed_written(player: &Obj) {
+    if let Some(mut loops) = obj(player, "FcSideLoops") {
+        loops.set(
+            "speed_writes",
+            &(whole(&loops, "speed_writes") + 1).to_variant(),
+        );
+    }
+}
+
+/// Writes one movement rule in the type `tuning` holds it in: RULES carries every value as a float32.
+pub(super) fn set_rule(tuning: &mut Obj, key: &str, value: &Variant) {
+    let value = float(value);
+    let kind = tuning.get(key).get_type();
+    let typed = if key.ends_with("_enabled") || kind == VariantType::BOOL {
+        (value != 0.0).to_variant()
+    } else if kind == VariantType::INT {
+        (value.round() as i64).to_variant()
+    } else {
+        value.to_variant()
+    };
+    tuning.set(key, &typed);
+}
+
+/// RULES' movement numbers for one player; a class that overrides `apply_movement_rules` is asked in script.
+pub(crate) fn movement_rules(player: &mut Obj, rules: &VarDictionary) {
+    static PLAYER: Stock = Stock::new("fc_player_build.gd", &["apply_movement_rules"]);
+    if stock(&PLAYER, player) {
+        stock_movement_rules(player, rules);
+    } else {
+        player.call("apply_movement_rules", &[rules.to_variant()]);
+    }
+}
+
+/// Writes `rules` into the player's movement and into the class base it is re-derived from, or the next class change
+/// would put the old value back. A key not in `MOVEMENT_RULES` is ignored: RULES came over the wire.
+pub(super) fn stock_movement_rules(player: &mut Obj, rules: &VarDictionary) {
     let Some(mut tuning) = obj(player, "controller").and_then(|c| obj(&c, "tunables")) else {
         return;
     };
-    static PLAYER: Stock = Stock::new("fc_player_build.gd", &["apply_class_movement"]);
-    if !stock(&PLAYER, player) || obj(player, "_class_base").is_none() {
-        player.call("apply_class_movement", vslice![def]);
+    speed_written(player);
+    let (Ok(known), Ok(posed)) = (
+        player
+            .get("MOVEMENT_RULES")
+            .try_to::<PackedStringArray>(),
+        player.get("BODY_RULES").try_to::<VarDictionary>(),
+    ) else {
+        godot_error!("Fatal Contact's movement rule names are missing from the player");
+        return;
+    };
+    let mut base = obj(player, "_class_base");
+    let mut held = player
+        .get("_body_rules")
+        .try_to::<VarDictionary>()
+        .unwrap_or_default();
+    let mut reposed = false;
+    for (name, value) in rules.iter_shared() {
+        let key = name.stringify();
+        if !known.contains(&key) {
+            continue;
+        }
+        if posed.contains_key(&key) {
+            held.set(&key, float(&value));
+            reposed = true;
+            continue;
+        }
+        let key = key.to_string();
+        set_rule(&mut tuning, &key, &value);
+        if let Some(base) = &mut base {
+            set_rule(base, &key, &value);
+        }
+    }
+    if !reposed {
         return;
     }
-    let Some(base) = obj(player, "_class_base") else {
+    let Some(mut motion) = obj(player, "body_motion") else {
+        return;
+    };
+    if flag(player, "_row_armed") {
+        player.call("_row_drop", &[]);
+    }
+    for (key, value) in held.iter_shared() {
+        motion.set(&key.stringify().to_string(), &value);
+    }
+}
+
+fn class_base(player: &mut Obj, tuning: &Obj) -> Option<Obj> {
+    if let Some(base) = obj(player, "_class_base") {
+        return Some(base);
+    }
+    let mut base = obj(player, "ClassBase")?.call("new", &[]).try_to::<Obj>().ok()?;
+    for field in ["max_speed", "jump_height"] {
+        base.set(field, &tuning.get(field));
+    }
+    player.set("_class_base", &base.to_variant());
+    Some(base)
+}
+
+/// Writes the wall run numbers a class sets; one it leaves out keeps the server's value.
+pub(super) fn class_attributes(def: &Obj, tuning: &mut Obj) -> i64 {
+    let Ok(attributes) = def.get("attributes").try_to::<VarDictionary>() else {
+        return 0;
+    };
+    let mut written = 0;
+    for field in ["wall_run_min_height", "wall_run_min_length"] {
+        if let Some(value) = attributes.get(field) {
+            tuning.set(field, &float(&value).to_variant());
+            written += 1;
+        }
+    }
+    written
+}
+
+/// The class's `look_down_back` (metres your body trails back looking down), else `usual`.
+pub(super) fn look_down_back(def: &Obj, usual: f64) -> f64 {
+    def.get("attributes")
+        .try_to::<VarDictionary>()
+        .ok()
+        .and_then(|attributes| attributes.get("look_down_back"))
+        .map_or(usual, |value| float(&value).clamp(0.0, 2.0))
+}
+
+/// Scales a player's movement by their class, from the numbers the player was built with.
+pub(super) fn stock_movement(player: &mut Obj, def: &Obj) {
+    let Some(mut tuning) = obj(player, "controller").and_then(|c| obj(&c, "tunables")) else {
+        return;
+    };
+    let Some(base) = class_base(player, &tuning) else {
         return;
     };
     for (field, scale) in [
@@ -140,21 +268,9 @@ fn movement(player: &mut Obj, def: &Obj) {
             tuning.set(field, &value.to_variant());
         }
     }
-    let attributes = def.get("attributes").to::<VarDictionary>();
-    for field in ["wall_run_min_height", "wall_run_min_length"] {
-        if let Some(value) = attributes.get(field) {
-            tuning.set(field, &float(&value).to_variant());
-        }
-    }
-    if let Some(mut loops) = obj(player, "FcSideLoops") {
-        loops.set(
-            "speed_writes",
-            &(whole(&loops, "speed_writes") + 1).to_variant(),
-        );
-    }
-    let back = attributes
-        .get("look_down_back")
-        .map_or(num(player, "LOOK_DOWN_BACK"), |v| float(&v).clamp(0.0, 2.0));
+    class_attributes(def, &mut tuning);
+    speed_written(player);
+    let back = look_down_back(def, num(player, "LOOK_DOWN_BACK"));
     player.set("first_person_look_down_back", &back.to_variant());
 }
 

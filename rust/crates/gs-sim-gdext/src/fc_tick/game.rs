@@ -73,6 +73,44 @@ impl GSSimFcTickGame {
         super::kit::give_default(&mut player);
     }
 
+    /// The next life's kit for bot `id` from a pool of `fc_bot_loadouts.gd`; null when nothing can be drawn.
+    #[cfg(feature = "weapon")]
+    #[func]
+    fn draw_bot_kit(mut kits: Gd<Object>, id: i64, difficulty: GString) -> Option<Gd<Object>> {
+        super::kit::draw_kit(&mut kits, id, &difficulty)
+    }
+
+    /// `[loadout, entries]` of a kit, memoed in the pool.
+    #[cfg(feature = "weapon")]
+    #[func]
+    fn bot_kit_built(
+        mut kits: Gd<Object>,
+        kit: Gd<Object>,
+        mut manager: Gd<Object>,
+        key: GString,
+    ) -> VarArray {
+        super::kit::built_for(&mut kits, &kit, &mut manager, &key)
+    }
+
+    /// `GSLoadoutManager.resolve`'s entries in the order they are given, stably.
+    #[cfg(feature = "weapon")]
+    #[func]
+    fn in_give_order(entries: AnyArray) -> Array<VarDictionary> {
+        super::kit::give_order(&entries)
+    }
+
+    /// Moves every tick-counted value of a running game to a new tick rate, in place.
+    #[func]
+    fn rescale_ticks(
+        mut game: Gd<Object>,
+        old: i64,
+        rate: i64,
+        minds: Option<Gd<Object>>,
+        player_tick: i64,
+    ) {
+        super::tick_rescale::apply(&mut game, old, rate, minds, player_tick);
+    }
+
     #[cfg(feature = "weapon")]
     #[func]
     fn hold_slot(mut player: Gd<Object>, slot: i64) {

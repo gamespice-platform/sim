@@ -385,6 +385,44 @@ impl GSSimFcWho {
         crate::calls::hit("GSSimFcWho.hold");
         let _done = hold(&game, id, &player, on);
     }
+
+    /// Scales a player's movement by their class.
+    #[func]
+    fn apply_class_movement(&self, mut player: Gd<Object>, def: Gd<Object>) {
+        crate::calls::hit("GSSimFcWho.apply_class_movement");
+        super::class_spawn::stock_movement(&mut player, &def);
+    }
+
+    /// Writes RULES' movement numbers into one player.
+    #[func]
+    fn apply_movement_rules(&self, mut player: Gd<Object>, rules: VarDictionary) {
+        crate::calls::hit("GSSimFcWho.apply_movement_rules");
+        super::class_spawn::stock_movement_rules(&mut player, &rules);
+    }
+
+    /// Writes one movement rule onto `tunables`, in the type they hold it in.
+    #[func]
+    fn set_rule(&self, mut tunables: Gd<Object>, key: GString, value: Variant) {
+        super::class_spawn::set_rule(&mut tunables, &key.to_string(), &value);
+    }
+
+    /// `GSHealth.alive_changed`: a death or a return, which the drawn flash rows are rebuilt on.
+    #[func]
+    fn alive_changed(&self, _alive: bool, mut player: Gd<Object>) {
+        let seen = int(&player.get("flash_revision"));
+        player.set("flash_revision", &(seen + 1).to_variant());
+    }
+
+    /// Writes the wall run numbers a class sets onto `tunables`; answers how many it set.
+    #[func]
+    fn class_attributes(&self, def: Gd<Object>, mut tunables: Gd<Object>) -> i64 {
+        super::class_spawn::class_attributes(&def, &mut tunables)
+    }
+
+    #[func]
+    fn look_down_back(&self, def: Gd<Object>, usual: f64) -> f64 {
+        super::class_spawn::look_down_back(&def, usual)
+    }
 }
 
 /// Where a command looks (`aim_direction` of its yaw and pitch); a script that says it in its own way is asked.

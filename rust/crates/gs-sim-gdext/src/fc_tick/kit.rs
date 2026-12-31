@@ -31,6 +31,7 @@ static BOT: Stock = Stock::new(
         "weight_of",
         "pick",
         "_refresh_override",
+        "built_for",
     ],
 );
 static GAME: Stock = Stock::new(
@@ -231,54 +232,191 @@ fn weight(kit: &Obj, overrides: &VarDictionary) -> f64 {
         * num(kit, "share")
 }
 
+/// The kits a bot at `difficulty` can draw, with their weights; a difficulty no kit allows is ignored.
+fn candidates(kits: &mut Obj, difficulty: &GString) -> Vec<(Obj, f64)> {
+    let own = BOT.own(kits);
+    let asked = if own & 4 != 0 {
+        Some("candidates")
+    } else if own & 8 != 0 {
+        Some("_filter")
+    } else {
+        None
+    };
+    let overrides = kits.get("_override").to::<VarDictionary>();
+    let list = asked.map_or_else(
+        || kits.get("kits"),
+        |name| kits.call(name, vslice![difficulty]),
+    );
+    let mut all = Vec::new();
+    let mut fitting = Vec::new();
+    for raw in list.to::<AnyArray>().iter_shared() {
+        let Ok(kit) = raw.try_to::<Obj>() else {
+            continue;
+        };
+        let w = if own & 16 != 0 {
+            crate::game_frame::float(&kits.call("weight_of", vslice![kit]))
+        } else {
+            weight(&kit, &overrides)
+        };
+        if w <= 0.0 {
+            continue;
+        }
+        let levels = kit.get("difficulty").to::<PackedStringArray>();
+        if asked.is_some()
+            || difficulty.is_empty()
+            || levels.is_empty()
+            || levels.as_slice().contains(difficulty)
+        {
+            fitting.push((kit.clone(), w));
+        }
+        all.push((kit, w));
+    }
+    if fitting.is_empty() { all } else { fitting }
+}
+
+/// The next life's kit for bot `id`; `source` is the script that holds `seed` and `mode`.
 fn draw(kits: &mut Obj, source: &Obj, id: i64, difficulty: &GString) -> Option<Obj> {
     let mut lives = kits.get("_lives").to::<VarDictionary>();
     let life = lives.get(id).map_or(0, |v| v.to::<i64>());
     lives.set(id, life + 1);
     let seed = whole(source, "seed")
         .wrapping_mul(1_000_003)
-        .wrapping_add(id * 7919)
-        .wrapping_add(life * 104729);
+        .wrapping_add(id.wrapping_mul(7919))
+        .wrapping_add(life.wrapping_mul(104_729));
     let mut rng = RandomNumberGenerator::new_gd();
     rng.set_seed((seed & i64::MAX) as u64);
-    let mode = source.get("mode");
-    if mode != kits.get("_override_text") {
+    if source.get("mode") != kits.get("_override_text") {
         kits.call("_refresh_override", &[]);
     }
-    let overrides = kits.get("_override").to::<VarDictionary>();
-    let list = kits.get("kits").to::<AnyArray>();
-    let mut all = Vec::new();
-    let mut filtered = Vec::new();
-    for raw in list.iter_shared() {
-        let Ok(kit) = raw.try_to::<Obj>() else {
-            continue;
-        };
-        let w = weight(&kit, &overrides);
-        if w <= 0.0 {
-            continue;
+    let mut from = candidates(kits, difficulty);
+    let roll = f64::from(rng.randf());
+    if BOT.own(kits) & 32 != 0 {
+        // A copy of the pool, for its element type.
+        let list = kits.get("kits").call("duplicate", &[]);
+        list.call("clear", &[]);
+        for (kit, _) in &from {
+            list.call("append", vslice![kit]);
         }
-        let levels = kit.get("difficulty").to::<PackedStringArray>();
-        if difficulty.is_empty() || levels.is_empty() || levels.as_slice().contains(difficulty) {
-            filtered.push((kit.clone(), w));
-        }
-        all.push((kit, w));
+        return kits.call("pick", vslice![list, roll]).try_to().ok();
     }
-    if filtered.is_empty() {
-        filtered = all;
-    }
-    let total = filtered.iter().map(|(_, w)| *w).sum::<f64>();
-    let mut roll = f64::from(rng.randf()).clamp(0.0, 0.999999) * total;
-    for (kit, w) in &filtered {
-        roll -= w;
-        if roll < 0.0 {
+    let total = from.iter().map(|(_, w)| *w).sum::<f64>();
+    let mut at = roll.clamp(0.0, 0.999_999) * total;
+    for (kit, w) in &from {
+        at -= w;
+        if at < 0.0 {
             return Some(kit.clone());
         }
     }
-    filtered.pop().map(|(kit, _)| kit)
+    from.pop().map(|(kit, _)| kit)
+}
+
+/// `FcBotLoadouts.draw_kit`.
+pub(super) fn draw_kit(kits: &mut Obj, id: i64, difficulty: &GString) -> Option<Obj> {
+    let source = kits.get_script()?.upcast::<Object>();
+    draw(kits, &source, id, difficulty)
+}
+
+/// Resolved loadout entries in the order they are given: melee, primary, sidearm, thrown, the rest.
+pub(super) fn give_order(entries: &AnyArray) -> Array<VarDictionary> {
+    let rank = |entry: &VarDictionary| match entry.get("arsenal_slot").map_or(0, |v| super::int(&v))
+    {
+        1 => 0,
+        3 => 1,
+        2 => 2,
+        4 => 3,
+        _ => 4,
+    };
+    let mut rows: Vec<VarDictionary> = entries
+        .iter_shared()
+        .filter_map(|raw| raw.try_to().ok())
+        .collect();
+    rows.sort_by_key(rank);
+    let mut out = Array::new();
+    for row in &rows {
+        out.push(row);
+    }
+    out
+}
+
+/// What `key` may take: everything or not, the unlocks held (by text), and the object when one was made.
+fn entitled(manager: &mut Obj, key: &GString) -> (bool, Array<StringName>, Option<Obj>) {
+    static MANAGER: Stock = Stock::new("gs_loadout_manager.gd", &["entitlements_for"]);
+    static HELD: Stock = Stock::new("gs_loadout_entitlements.gd", &["to_list"]);
+    if stock(&MANAGER, manager)
+        && obj(manager, "config").is_some_and(|c| !flag(&c, "enforce_entitlements"))
+    {
+        return (true, Array::new(), None);
+    }
+    let Ok(mut held) = manager
+        .call("entitlements_for", vslice![key])
+        .try_to::<Obj>()
+    else {
+        return (false, Array::new(), None);
+    };
+    let ids = if stock(&HELD, &held) {
+        let mut names: Vec<(String, StringName)> = held
+            .get("_held")
+            .to::<VarDictionary>()
+            .keys_shared()
+            .map(|name| (name.stringify().to_string(), name.to::<StringName>()))
+            .collect();
+        names.sort_by(|a, b| a.0.cmp(&b.0));
+        names.into_iter().map(|(_, name)| name).collect()
+    } else {
+        held.call("to_list", &[]).to()
+    };
+    (flag(&held, "unrestricted"), ids, Some(held))
+}
+
+fn stock(rule: &Stock, of: &Obj) -> bool {
+    rule.extends(of) && rule.own(of) == 0
+}
+
+/// `[loadout, entries]` of `kit`, made once while the schema, catalogue, rules, entitlements and default loadout stay
+/// the same. The entries are read-only, so an edit fails instead of reaching other bots.
+pub(super) fn built_for(kits: &mut Obj, kit: &Obj, manager: &mut Obj, key: &GString) -> VarArray {
+    let Some(schema) = obj(manager, "schema") else {
+        return VarArray::new();
+    };
+    let (all, ids, held) = entitled(manager, key);
+    let defaults: Array<StringName> = defaults(kits).into_iter().collect();
+    let mut memo = VarArray::new();
+    for part in [
+        kit.to_variant(),
+        schema.to_variant(),
+        schema.get("catalogue"),
+        manager.get("rules"),
+        all.to_variant(),
+        ids.to_variant(),
+        defaults.to_variant(),
+    ] {
+        memo.push(&part);
+    }
+    let mut built = kits.get("_built").to::<VarDictionary>();
+    if let Some(hit) = built.get(&memo.to_variant()) {
+        return hit.to();
+    }
+    let held = held.map_or_else(
+        || manager.call("entitlements_for", vslice![key]),
+        |held| held.to_variant(),
+    );
+    let loadout = kits.call("_build", vslice![kit, manager, held, defaults]);
+    let resolved = manager.call("resolve", vslice![loadout]);
+    let entries = give_order(&resolved.to::<AnyArray>());
+    for entry in entries.iter_shared() {
+        entry.to_variant().call("make_read_only", &[]);
+    }
+    let entries = entries.to_variant();
+    entries.call("make_read_only", &[]);
+    let mut out = VarArray::new();
+    out.push(&loadout);
+    out.push(&entries);
+    built.set(&memo.to_variant(), &out.to_variant());
+    out
 }
 
 fn kit_entries(game: &mut Obj, player: &Obj) -> Option<(Obj, AnyArray)> {
-    let manager = obj(game, "loadouts")?;
+    let mut manager = obj(game, "loadouts")?;
     let class = obj(game, "FcBotLoadouts")?;
     if obj(game, "bot_loadouts").is_none() {
         let mut kits = class.clone().call("new", &[]).to::<Obj>();
@@ -308,7 +446,8 @@ fn kit_entries(game: &mut Obj, player: &Obj) -> Option<(Obj, AnyArray)> {
                 |v| v.to(),
             )
     };
-    if !BOT.extends(&kits) || BOT.own(&kits) != 0 {
+    let own = BOT.own(&kits);
+    if !BOT.extends(&kits) || own & 1 != 0 {
         let drawn = kits
             .call("draw", vslice![manager, key, id, difficulty])
             .try_to::<Obj>()
@@ -318,11 +457,19 @@ fn kit_entries(game: &mut Obj, player: &Obj) -> Option<(Obj, AnyArray)> {
     if obj(&manager, "schema").is_none() {
         return None;
     }
-    let kit = draw(&mut kits, &class, id, &difficulty)?;
-    let built = kits
-        .call("built_for", vslice![kit, manager, key])
-        .to::<VarArray>();
-    Some((kit, built.at(1).to()))
+    let kit = if own & 2 != 0 {
+        kits.call("draw_kit", vslice![id, difficulty])
+            .try_to::<Obj>()
+            .ok()?
+    } else {
+        draw(&mut kits, &class, id, &difficulty)?
+    };
+    let built = if own & 128 != 0 {
+        kits.call("built_for", vslice![kit, manager, key]).to()
+    } else {
+        built_for(&mut kits, &kit, &mut manager, &key)
+    };
+    Some((kit, built.get(1)?.to()))
 }
 
 pub(super) fn bot(game: &mut Obj, player: &mut Obj) -> bool {
