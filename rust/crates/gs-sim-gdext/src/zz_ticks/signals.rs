@@ -18,7 +18,7 @@ fn codec(bridge: &Obj) -> Option<Gd<GSSimZzEvents>> {
     bridge.get("_zz_codec").try_to().ok()
 }
 
-fn broadcast(mut bridge: Obj, kind: i64, body: PackedByteArray) {
+pub(super) fn broadcast(mut bridge: Obj, kind: i64, body: PackedByteArray) {
     if HOOKS.own(&bridge) & 1 != 0 {
         bridge.call("_broadcast", &[kind.to_variant(), body.to_variant()]);
     } else if let Some(mut factory) = obj(&bridge, "ZzEvent") {
@@ -26,7 +26,7 @@ fn broadcast(mut bridge: Obj, kind: i64, body: PackedByteArray) {
     }
 }
 
-fn tell(bridge: &mut Obj, peer: i64, kind: i64, body: &PackedByteArray) {
+pub(super) fn tell(bridge: &mut Obj, peer: i64, kind: i64, body: &PackedByteArray) {
     if peer <= 0 || body.is_empty() {
         return;
     }
@@ -41,7 +41,7 @@ fn tell(bridge: &mut Obj, peer: i64, kind: i64, body: &PackedByteArray) {
     }
 }
 
-fn session(id: &StringName) -> i64 {
+pub(super) fn session(id: &StringName) -> i64 {
     let text = id.to_string();
     text.strip_prefix("u")
         .unwrap_or(&text)
@@ -49,7 +49,7 @@ fn session(id: &StringName) -> i64 {
         .unwrap_or_default()
 }
 
-fn peer(bridge: &Obj, id: i64) -> i64 {
+pub(super) fn peer(bridge: &Obj, id: i64) -> i64 {
     at(&bridge.get("_peer_of_player"), &id.to_variant()).map_or(0, |v| real(&v) as i64)
 }
 
@@ -94,7 +94,7 @@ fn others(bridge: &mut Obj, except: i64, kind: i64, body: &PackedByteArray) {
     }
 }
 
-fn hand(bridge: &mut Obj, id: i64, code: i64, point: Vector3, except: i64) {
+pub(super) fn hand(bridge: &mut Obj, id: i64, code: i64, point: Vector3, except: i64) {
     let mut w = Writer::new();
     w.write_varint(id);
     w.write_bits(code, 3);
@@ -151,7 +151,7 @@ fn splat(bridge: &mut Obj, point: Vector3, from: Vector3, except: i64) -> bool {
     true
 }
 
-fn cue(bridge: &mut Obj, id: StringName, code: i64) {
+pub(super) fn cue(bridge: &mut Obj, id: StringName, code: i64) {
     let Some(game) = obj(bridge, "game") else {
         return;
     };

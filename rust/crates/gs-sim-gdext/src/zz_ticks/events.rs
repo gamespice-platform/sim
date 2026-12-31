@@ -49,6 +49,10 @@ fn event(mut bridge: Obj, message: Obj) {
         return;
     }
     let mut r = Reader::new(body.as_slice());
+    #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+    if super::items::receive(&mut bridge, &mut game, kind, &mut r) {
+        return;
+    }
     match kind {
         5 => apply_clock(&mut game, clock(&mut r)),
         7 => {
