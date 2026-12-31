@@ -332,6 +332,7 @@ mod gun_wall;
 #[cfg(feature = "hazards")]
 mod hazards;
 mod health_tag;
+mod hud_piece;
 #[cfg(feature = "present")]
 mod held_light;
 mod held_slot;

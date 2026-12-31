@@ -1,0 +1,122 @@
+//! The common HUD cover check with a native path for animated down markers.
+use godot::classes::{Control, Engine, IControl};
+use godot::prelude::*;
+
+const COVER: &str = "gs_hud_cover";
+
+fn covered(piece: &mut Gd<Control>) -> bool {
+    let Some(tree) = piece.get_tree() else {
+        return false;
+    };
+    if !tree.has_group(COVER) {
+        return false;
+    }
+    let mut mine = None;
+    let mut inverse = Transform2D::IDENTITY;
+    for node in tree.get_nodes_in_group(COVER).iter_shared() {
+        let Ok(other) = node.try_cast::<Control>() else {
+            continue;
+        };
+        if &other == piece || !other.is_visible_in_tree() || piece.is_ancestor_of(&other) {
+            continue;
+        }
+        if mine.is_none() {
+            inverse = piece.get_global_transform_with_canvas().affine_inverse();
+            let footprint = piece
+                .call("footprint", &[])
+                .try_to::<Rect2>()
+                .unwrap_or_default();
+            if !footprint.has_area() {
+                return false;
+            }
+            mine = Some(footprint);
+        }
+        let rect = inverse
+            * (other.get_global_transform_with_canvas()
+                * Rect2::new(Vector2::ZERO, other.get_size()));
+        if rect.has_area() && mine.is_some_and(|shape| shape.intersects(rect)) {
+            return true;
+        }
+    }
+    false
+}
+
+fn refresh(piece: &mut Gd<Control>) {
+    static STOCK: crate::stock::Stock =
+        crate::stock::Stock::new("gs_hud_piece.gd", &["refresh_cover"]);
+    if STOCK.own(piece) != 0 {
+        piece.call("refresh_cover", &[]);
+        return;
+    }
+    let mode = piece.get("cover_mode").to::<i64>();
+    let hidden = mode != 0 && covered(piece);
+    if piece.get("covered").booleanize() != hidden {
+        piece.set("covered", &hidden.to_variant())
+    }
+    let alpha = if !hidden {
+        1.0
+    } else if mode == 1 {
+        piece.get("cover_alpha").to::<f64>() as f32
+    } else {
+        0.0
+    };
+    let mut tint = piece.get_self_modulate();
+    if tint.a != alpha {
+        tint.a = alpha;
+        piece.set_self_modulate(tint);
+    }
+}
+
+fn downs(piece: &mut Gd<Control>, delta: f64) {
+    let total = piece.get("_total").to::<i64>().max(0) as usize;
+    let left = piece.get("_left").to::<i64>().max(0) as usize;
+    let mut fill = piece.get("_fill").to::<Array<f64>>();
+    while fill.len() < total {
+        fill.push(1.0)
+    }
+    if fill.len() > total {
+        fill.resize(total, 0.0)
+    }
+    let step = 1.0 - (-12.0 * delta).exp();
+    let mut moving = false;
+    for i in 0..total {
+        let goal = if i < left { 1.0 } else { 0.0 };
+        let old = fill.at(i);
+        if (old - goal).abs() > 0.01 {
+            fill.set(i, old + (goal - old) * step);
+            moving = true;
+        }
+    }
+    if moving {
+        piece.queue_redraw()
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=Control,init)]
+pub struct GSSimHudPiece {
+    base: Base<Control>,
+}
+
+#[godot_api]
+impl IControl for GSSimHudPiece {
+    fn process(&mut self, delta: f64) {
+        let mut piece = self.to_gd().upcast::<Control>();
+        let _free = self.base_mut();
+        if !Engine::singleton().is_editor_hint() {
+            refresh(&mut piece)
+        }
+        static DOWNS: crate::stock::Stock = crate::stock::Stock::new("zz_downs_pips.gd", &[]);
+        if DOWNS.extends(&piece) {
+            downs(&mut piece, delta)
+        }
+    }
+}
+
+#[godot_api]
+impl GSSimHudPiece {
+    #[func(gd_self)]
+    fn refresh_cover(this: Gd<Self>) {
+        refresh(&mut this.upcast())
+    }
+}

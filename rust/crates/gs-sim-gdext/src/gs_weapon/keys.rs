@@ -84,7 +84,13 @@ pub struct GSSimWeaponKeys {}
 impl GSSimWeaponKeys {
     /// `GSWeaponUseHold.step`: 0 nothing, 1 a tap, 2 a hold.
     #[func]
-    fn hold(&self, mut hold: Gd<Object>, pressed: bool, delta: f64, active: bool) -> i64 {
+    pub(crate) fn hold(
+        &self,
+        mut hold: Gd<Object>,
+        pressed: bool,
+        delta: f64,
+        active: bool,
+    ) -> i64 {
         crate::calls::hit("GSSimWeaponKeys.hold");
         KEYS.with(|k| hold_step(&mut hold, pressed, delta, active, k))
     }

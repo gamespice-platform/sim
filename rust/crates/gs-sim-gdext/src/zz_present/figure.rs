@@ -17,7 +17,7 @@ const AIM_LIMIT: f64 = 1.15;
 
 /// What a frame's figures are queued as, for one `GSHumanoidFigureBatch.animate_all`.
 #[derive(Default)]
-pub(super) struct Crowd {
+pub(crate) struct Crowd {
     figures: VarArray,
     speeds: Vec<f64>,
     deltas: Vec<f64>,
@@ -155,7 +155,7 @@ impl GSSimZzPresent {
 
     /// `GSPlayerFigure.pose`; with a crowd the person is queued on it.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn pose(
+    pub(crate) fn pose(
         &self,
         figure: &mut Gd<Object>,
         at: Vector3,
@@ -213,6 +213,20 @@ impl GSSimZzPresent {
                 );
             }
             (Err(_), _) => {
+                #[cfg(feature = "figure")]
+                if let Ok(driver) = person
+                    .get("_batch_driver")
+                    .try_to::<Gd<crate::figure_batch::GSSimFigureBatch>>()
+                {
+                    crate::figure_batch::GSSimFigureBatch::animate(
+                        driver,
+                        varray![person].upcast_any_array(),
+                        PackedFloat64Array::from(&[speed][..]),
+                        PackedFloat64Array::from(&[delta][..]),
+                        1,
+                    );
+                    return;
+                }
                 person.call("animate", &[speed.to_variant(), delta.to_variant()]);
             }
         }

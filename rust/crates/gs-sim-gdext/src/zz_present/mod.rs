@@ -13,7 +13,7 @@ use crate::fitting_code::FittingNames;
 use crate::player_present::crowd;
 
 pub(crate) mod box_pose;
-mod figure;
+pub(crate) mod figure;
 mod tags;
 use figure::{Crowd, Mirrored, Posed};
 use tags::TagRows;
