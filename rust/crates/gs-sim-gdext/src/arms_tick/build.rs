@@ -1,4 +1,5 @@
 //! First-person arms reserve a stage per frame while warm, or finish immediately on a live swap.
+mod strip;
 use super::GSSimViewArms;
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
@@ -179,10 +180,10 @@ fn next(rig: &mut Rig) -> bool {
         }
         2 => {
             if !rig.get("_strip_begun").booleanize() {
-                rig.call("_strip_begin", &vslice![rig.get("_arms")]);
+                strip::begin(rig);
                 rig.set("_strip_begun", &true.to_variant());
             }
-            if !rig.call("_strip_phase", &[]).booleanize() {
+            if !strip::step(rig) {
                 return false;
             }
             rig.set("_strip_begun", &false.to_variant());
