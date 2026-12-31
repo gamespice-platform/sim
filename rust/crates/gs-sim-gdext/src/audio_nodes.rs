@@ -249,7 +249,7 @@ impl INode for GSSimBodyAudioNode {
 }
 static AUDIO: Stock = Stock::new(
     "gs_audio_manager.gd",
-    &["is_playing", "play", "_start", "stop", "_release"],
+    &["is_playing", "play", "stop", "shape", "move"],
 );
 pub(crate) fn playing(manager: &mut Obj, handle: i64) -> bool {
     if !AUDIO.extends(manager) || AUDIO.own(manager) & 1 != 0 {
@@ -261,7 +261,7 @@ pub(crate) fn playing(manager: &mut Obj, handle: i64) -> bool {
         .contains_key(handle)
 }
 pub(crate) fn stop(manager: &mut Obj, handle: i64) {
-    if AUDIO.extends(manager) && AUDIO.own(manager) & 24 == 0 {
+    if AUDIO.extends(manager) && AUDIO.own(manager) & 4 == 0 {
         if let Ok(desk) = manager.get("desk").try_to::<Gd<GSSimAudioDesk>>() {
             desk.bind().stop_voice(handle);
         }
@@ -269,8 +269,17 @@ pub(crate) fn stop(manager: &mut Obj, handle: i64) {
         manager.call("stop", vslice![handle]);
     }
 }
+/// The voice a native pass may shape and carry itself; None when this manager, its sink or the player is not the stock one.
+pub(crate) fn voiced(manager: &Obj, handle: i64) -> Option<crate::audio_desk::pool::Voiced> {
+    if !AUDIO.extends(manager) || AUDIO.own(manager) & 24 != 0 {
+        return None;
+    }
+    let desk = manager.get("desk").try_to::<Gd<GSSimAudioDesk>>().ok()?;
+    let voice = desk.bind().voiced(handle);
+    voice
+}
 pub(crate) fn play(manager: &mut Obj, id: StringName, volume: f64) -> i64 {
-    if !AUDIO.extends(manager) || AUDIO.own(manager) & 6 != 0 {
+    if !AUDIO.extends(manager) || AUDIO.own(manager) & 2 != 0 {
         return manager.call("play", vslice![id, volume]).to();
     }
     manager

@@ -6,6 +6,7 @@
 //! may start another sound.
 
 pub(crate) mod music;
+pub(crate) mod pool;
 use godot::classes::{
     AudioStream, AudioStreamPlayer, AudioStreamPlayer2D, AudioStreamPlayer3D, Engine, Time,
 };
@@ -489,7 +490,7 @@ impl GSSimAudioDesk {
                     .and_then(|v| v.try_to::<Gd<Node>>().ok())
                     .and_then(Player::any)
             {
-                b.sink.clone().call("_note_ended", vslice![handle]);
+                pool::note_ended(&mut b.sink.clone(), handle);
                 player.stop();
                 let node = player.node();
                 if !b.free.contains(&node) {
@@ -550,7 +551,7 @@ impl GSSimAudioDesk {
         )
     }
 
-    /// `GSAudioManager.shape` through the stock sink, for the other natives: whether there was a voice to shape.
+    /// `GSAudioManager.shape`: whether there was a voice to shape.
     pub(crate) fn shape(&self, handle: i64, scale: f64, pitch: f64) -> bool {
         let n = &self.names;
         let Some(b) = self.bound.borrow().clone() else {
@@ -559,6 +560,9 @@ impl GSSimAudioDesk {
         let key = handle.to_variant();
         if !b.manager.is_instance_valid() || !b.playing.contains_key(&key) {
             return false;
+        }
+        if !b.pool {
+            return self.shape_other(&b, handle, scale, pitch);
         }
         let entry: Option<VarDictionary> = b.busy.get(&key).and_then(|v| v.try_to().ok());
         let player = entry
@@ -722,7 +726,7 @@ impl GSSimAudioDesk {
         let Some((stream, trim_db)) = self.stream(&mut sink, id, v) else {
             return 0;
         };
-        let Some(mut player) = take(n, b, &mut sink, v.kind, v.priority) else {
+        let Some(mut player) = take(n, &b.free, &b.busy, &mut sink, v.kind, v.priority) else {
             return 0;
         };
         let handle: i64 = sink.get(&n.next).try_to().unwrap_or(1);
@@ -838,12 +842,13 @@ fn handed(b: &Bound, id: &StringName, v: &Voice, at: Vector3) -> i64 {
 /// the kind below `priority`.
 fn take(
     n: &Names,
-    b: &Bound,
+    free: &Array<Gd<Node>>,
+    busy: &VarDictionary,
     sink: &mut Gd<RefCounted>,
     kind: i64,
     priority: i64,
 ) -> Option<Player> {
-    let mut free = b.free.clone();
+    let mut free = free.clone();
     for i in 0..free.len() {
         if let Some(player) = Player::of(free.at(i), kind) {
             free.remove(i);
@@ -851,17 +856,16 @@ fn take(
         }
     }
     let capacity: i64 = sink.get(&n.capacity).try_to().unwrap_or(0);
-    if (free.len() + b.busy.len()) as i64 >= capacity
+    if (free.len() + busy.len()) as i64 >= capacity
         && let Some(mut other) = free.pop()
     {
         other.queue_free();
     }
-    if ((free.len() + b.busy.len()) as i64) < capacity {
-        let made: Gd<Node> = sink.call("_make", &[kind.to_variant()]).try_to().ok()?;
-        return Player::of(made, kind);
+    if ((free.len() + busy.len()) as i64) < capacity {
+        return pool::make(sink, kind);
     }
     let mut worst: Option<(Variant, i64, Player)> = None;
-    for (handle, entry) in b.busy.iter_shared() {
+    for (handle, entry) in busy.iter_shared() {
         let Ok(entry) = entry.try_to::<VarDictionary>() else {
             continue;
         };
@@ -877,8 +881,10 @@ fn take(
         }
     }
     let (handle, _, mut player) = worst?;
-    b.busy.clone().remove(&handle);
-    sink.call("_note_ended", &[handle]);
+    busy.clone().remove(&handle);
+    if let Ok(handle) = handle.try_to() {
+        pool::note_ended(sink, handle);
+    }
     player.stop();
     Some(player)
 }

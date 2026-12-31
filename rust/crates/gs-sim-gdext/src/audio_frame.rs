@@ -9,7 +9,6 @@ use crate::names::{names, read_dict};
 
 names!(Names {
     prewarm_kinds = "_prewarm_kinds",
-    prewarm_step = "_prewarm_step",
 });
 
 /// One manager and the desk that starts its sounds.
@@ -32,7 +31,7 @@ impl Reaper {
     pub(crate) fn step(&mut self) {
         self.desk.bind().reap();
         if !read_dict(&self.manager, &self.k.prewarm_kinds).is_empty() {
-            self.manager.call(&self.k.prewarm_step, &[]);
+            crate::audio_desk::pool::prewarm_step(&self.manager);
         }
     }
 }

@@ -113,7 +113,7 @@ fn stopped(owner: &mut Gd<Node>, key: &Variant, st: &Variant, bits: u32) {
     if !st.call("get", vslice!["on", false]).booleanize() {
         return;
     }
-    if bits & 4 != 0 {
+    if bits & 2 != 0 {
         owner.call("_stop", std::slice::from_ref(key));
         return;
     }

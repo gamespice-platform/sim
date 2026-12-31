@@ -712,7 +712,7 @@ impl GSSimAudioSteps {
     }
 
     /// Shapes and carries `owner`'s (a `GSAudioSlide`) running loops here from now on: `slide_step` binds each through the
-    /// manager's `bind_native_voice` and answers its body only when it stops, its surface changes or the loop ended.
+    /// desk's `voiced` and answers its body only when it stops, its surface changes or the loop ended.
     /// `lookup` as in `ground_names`; `fixed` is a surface that is never asked of the ground (empty: it is).
     #[func]
     fn slide_voices(&mut self, owner: Gd<Object>, lookup: Callable, fixed: StringName) {
@@ -1023,18 +1023,13 @@ impl SlideVoice {
         if handle == 0 || handle == *refused {
             return None;
         }
-        let levels: Array<f64> = Array::new();
-        let player = manager.call(
-            "bind_native_voice",
-            &[handle.to_variant(), levels.to_variant()],
-        );
-        let bound = player.try_to().ok().and_then(|player| {
+        let bound = crate::audio_nodes::voiced(manager, handle).and_then(|voice| {
             Some(Self {
-                player,
+                player: voice.player,
                 handle,
-                trim_db: levels.get(0)?,
-                gain_db: levels.get(1)?,
-                pitch: levels.get(2)?,
+                trim_db: voice.trim_db,
+                gain_db: voice.gain_db,
+                pitch: voice.pitch,
                 surface: of(&state, &word("surface")).try_to().ok()?,
                 opts: of(&state, &word("opts")).try_to().ok()?,
             })
