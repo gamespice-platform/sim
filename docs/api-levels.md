@@ -1038,3 +1038,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1033 | Handle binding capture, keypad, slider and toggle input and painting in Rust. |
 | 1034 | Route Hungario roster, avatar and loadout updates through Rust. |
 | 1035 | Move arm mesh stripping, sleeve taper and girth into native build logic. |
+| 1036 | Resolve movement modifiers, bot routes and match activity directly in Rust. |

@@ -353,6 +353,7 @@ mod hud_widgets;
 mod icon_sheet;
 mod input_gates;
 mod menu;
+mod movement_modifiers;
 #[cfg(feature = "present")]
 mod held_light;
 mod held_slot;

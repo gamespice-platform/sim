@@ -212,8 +212,8 @@ fn noclip(game: &mut Obj, players: &AnyDictionary) {
     let mode = child(game, "config")
         .map(|cfg| cfg.get("noclip").stringify().to_string())
         .unwrap_or_default();
-    let permit = StringName::from("admin_noclip_permit").to_variant();
-    let noclip = StringName::from("admin_noclip").to_variant();
+    let permit = StringName::from("admin_noclip_permit");
+    let noclip = StringName::from("admin_noclip");
     for (id, player) in players.iter_shared() {
         let Some(mut controller) = object(&player).and_then(|player| child(&player, "controller"))
         else {
@@ -221,33 +221,20 @@ fn noclip(game: &mut Obj, players: &AnyDictionary) {
         };
         let wanted = mode != "off"
             && (mode == "everyone" || !policy.is_valid() || policy.call(&[id]).booleanize());
-        if controller
-            .call("has_modifier", std::slice::from_ref(&permit))
-            .booleanize()
-            == wanted
-        {
+        if crate::movement_modifiers::has(&mut controller, &permit) == wanted {
             continue;
         }
         let Some(mut motor) = child(&controller, "motor") else {
             continue;
         };
-        if crate::net_glue::int(&motor.call("modifier_index", std::slice::from_ref(&noclip))) < 0 {
+        if crate::movement_modifiers::index(&mut motor, &noclip) < 0 {
             continue;
         }
-        controller.call(
-            if wanted {
-                "add_modifier"
-            } else {
-                "remove_modifier"
-            },
-            std::slice::from_ref(&permit),
-        );
+        crate::movement_modifiers::change(&mut controller, &permit, wanted);
         if !wanted
             && let Some(mut state) = child(&controller, "state")
             && int(&state, "mode") == 2
-            && !controller
-                .call("has_modifier", std::slice::from_ref(&noclip))
-                .booleanize()
+            && !crate::movement_modifiers::has(&mut controller, &noclip)
         {
             state.set("mode", &1i64.to_variant());
             state.set("velocity", &Vector3::ZERO.to_variant());

@@ -24,36 +24,6 @@ static TOY: Stock = Stock::new(
         "flip",
     ],
 );
-static FPS: Stock = Stock::new("gs_fps_controller.gd", &["has_modifier"]);
-static MOTOR: Stock = Stock::new("gs_fps_motor_base.gd", &["has_modifier", "modifier_index"]);
-pub(crate) fn has_modifier(controller: &mut Obj, id: &StringName) -> bool {
-    if !FPS.extends(controller) || FPS.own(controller) != 0 {
-        return controller.call("has_modifier", vslice![id]).booleanize();
-    }
-    let (Some(mut motor), Some(state)) = (obj(controller, "motor"), obj(controller, "state"))
-    else {
-        return false;
-    };
-    let modifiers = state.get("modifiers").to::<Array<Vector2i>>();
-    if modifiers.is_empty() {
-        return false;
-    }
-    let hooks = MOTOR.own(&motor);
-    if hooks & 1 != 0 {
-        return motor.call("has_modifier", vslice![state, id]).booleanize();
-    }
-    let index = if hooks & 2 != 0 {
-        motor.call("modifier_index", vslice![id]).to::<i64>()
-    } else {
-        motor
-            .get("_modifier_order")
-            .to::<Array<StringName>>()
-            .iter_shared()
-            .position(|k| k == *id)
-            .map_or(-1, |i| i as i64)
-    };
-    modifiers.iter_shared().any(|m| i64::from(m.x) == index)
-}
 fn usable(toy: &mut Obj) -> bool {
     if TOY.own(toy) & 1 != 0 {
         return toy.call("usable", &[]).booleanize();

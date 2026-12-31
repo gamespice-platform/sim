@@ -488,7 +488,20 @@ impl GSSimFcBotNav {
         } else {
             let [from, to] = ends;
             let asked = [from, to, (-1.0).to_variant(), true.to_variant()];
-            self.graph_of(k, world)?.call(&k.find_smooth_path, &asked)
+            let mut graph = self.graph_of(k, world)?;
+            #[cfg(all(feature = "senses", feature = "npc_ai_think", feature = "navbuild"))]
+            if let Some(points) = crate::gs_npc::search::single(
+                &mut graph,
+                vec3(&asked[0]),
+                vec3(&asked[1]),
+                -1.,
+                true,
+                true,
+                0,
+            ) {
+                return Some(points);
+            }
+            graph.call(&k.find_smooth_path, &asked)
         };
         found.try_to().ok()
     }

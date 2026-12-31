@@ -21,15 +21,7 @@ fn object(of: &Gd<Object>, name: &str) -> Option<Gd<Object>> {
 /// Whether an admin, a countdown or a match end holds this controller. The controller's own rule is asked only for one
 /// with a modifier at all; nearly every player has none.
 fn held_still(controller: &mut Gd<Object>) -> bool {
-    let Some(state) = object(controller, "state") else {
-        return false;
-    };
-    let modifiers = state.get("modifiers");
-    !modifiers.is_nil()
-        && modifiers.call("is_empty", &[]).try_to::<bool>().ok() == Some(false)
-        && controller
-            .call("has_modifier", &[StringName::from(FREEZE).to_variant()])
-            .booleanize()
+    crate::movement_modifiers::has(controller, &StringName::from(FREEZE))
 }
 
 fn seated(owner: &Gd<Object>) -> VarDictionary {

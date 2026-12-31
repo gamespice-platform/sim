@@ -62,9 +62,23 @@ pub(super) fn hand_over(lane: &mut Gd<Object>, matched: &Gd<Object>, tick: i64) 
     let Some(mut board) = object(matched, "scoreboard") else {
         return;
     };
+    static BOARD: crate::stock::Stock = crate::stock::Stock::new("gs_scoreboard.gd", &["find"]);
+    let records = if BOARD.extends(&board) && BOARD.own(&board) == 0 {
+        board
+            .get("_records")
+            .try_to::<godot::builtin::AnyDictionary>()
+            .ok()
+    } else {
+        None
+    };
     for pair in pairs.as_slice().as_chunks::<2>().0 {
         let id = pair[0].to_string();
-        let Some(mut record) = as_object(&board.call("find", &[id.to_variant()])) else {
+        let found = if let Some(records) = &records {
+            records.get(&id.to_variant()).unwrap_or_default()
+        } else {
+            board.call("find", &[id.to_variant()])
+        };
+        let Some(mut record) = as_object(&found) else {
             continue;
         };
         let last = int(&record.get("last_active_tick"));

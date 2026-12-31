@@ -441,7 +441,7 @@ fn door(f: &mut Frame, player: &Obj) -> String {
     let Some(state) = child(&controller, "state") else {
         return String::new();
     };
-    if crate::round_use::has_modifier(&mut controller, &held) {
+    if crate::movement_modifiers::has(&mut controller, &held) {
         return String::new();
     }
     let mut eye = state.get("position").to::<Vector3>();

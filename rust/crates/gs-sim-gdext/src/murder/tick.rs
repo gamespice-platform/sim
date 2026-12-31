@@ -32,7 +32,6 @@ struct Names {
     flashlight_ready: StringName,
     gun_banned: StringName,
     has_gun: StringName,
-    has_modifier: StringName,
     health: StringName,
     held_until: StringName,
     holster_was_held: StringName,
@@ -41,7 +40,6 @@ struct Names {
     radius: StringName,
     ready_at: StringName,
     ready_in: StringName,
-    remove_modifier: StringName,
     stand_height: StringName,
     state: StringName,
     tunables: StringName,
@@ -66,7 +64,6 @@ impl Default for Names {
             flashlight_ready: n("flashlight_ready"),
             gun_banned: n("gun_banned"),
             has_gun: n("has_gun"),
-            has_modifier: n("has_modifier"),
             health: n("health"),
             held_until: n("held_until"),
             holster_was_held: n("holster_was_held"),
@@ -75,7 +72,6 @@ impl Default for Names {
             radius: n("radius"),
             ready_at: n("ready_at"),
             ready_in: n("ready_in"),
-            remove_modifier: n("remove_modifier"),
             stand_height: n("stand_height"),
             state: n("state"),
             tunables: n("tunables"),
@@ -163,7 +159,7 @@ impl GSSimMurderTick {
             }
             put(&mut player, &self.n.held_until, -1.0);
             if let Some(mut controller) = self.n.controller(&player) {
-                controller.call(&self.n.remove_modifier, &[hold.to_variant()]);
+                crate::movement_modifiers::change(&mut controller, &hold, false);
             }
         }
     }
@@ -184,9 +180,7 @@ impl GSSimMurderTick {
                 continue;
             }
             let stuck = self.n.controller(&player).is_some_and(|mut controller| {
-                controller
-                    .call(&self.n.has_modifier, &[hold.to_variant()])
-                    .booleanize()
+                crate::movement_modifiers::has(&mut controller, &hold)
             });
             if !stuck {
                 out.push(&id);

@@ -46,8 +46,6 @@ names!(Keys {
     phase,
     _decided,
     // Methods of the game, the controller, the taunts and the toys.
-    remove_modifier,
-    has_modifier,
     _on_caught_by,
     _judged_hiders,
     _judged_hunting,
@@ -121,7 +119,7 @@ impl GSSimHideRound {
                 continue;
             }
             if let Some(mut controller) = held::<Object>(&player, &self.names.controller) {
-                controller.call(&self.keys.remove_modifier, &[hold.to_variant()]);
+                crate::movement_modifiers::change(&mut controller, &hold, false);
             }
         }
     }
@@ -140,9 +138,8 @@ impl GSSimHideRound {
             if !wants || was || !self.names.plays(&player) {
                 continue;
             }
-            let free = held::<Object>(&player, &self.names.controller).is_some_and(|mut c| {
-                !truth(&c.call(&self.keys.has_modifier, &[hold.to_variant()]))
-            });
+            let free = held::<Object>(&player, &self.names.controller)
+                .is_some_and(|mut c| !crate::movement_modifiers::has(&mut c, &hold));
             if free {
                 pressed.push(&id);
             }
