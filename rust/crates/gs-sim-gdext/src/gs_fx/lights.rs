@@ -379,7 +379,7 @@ impl GSSimFxMeshPool {
     }
 
     #[func]
-    fn built(&self) -> i64 {
+    pub(crate) fn built(&self) -> i64 {
         crate::calls::hit("GSSimFxMeshPool.built");
         self.built
     }

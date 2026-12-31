@@ -102,6 +102,18 @@ pub(super) fn damage(
 }
 
 fn blast(g: &Obj, def: &Obj, rows: VarArray, los: &Callable) -> Array<VarDictionary> {
+    blast_seen(g, def, rows, |at, eye| {
+        !los.is_valid() || los.call(&vslice![at, eye]).booleanize()
+    })
+}
+
+/// [`blast`] with the line of sight asked in Rust: `sees(centre, eye)`.
+pub(crate) fn blast_seen(
+    g: &Obj,
+    def: &Obj,
+    rows: VarArray,
+    sees: impl Fn(Vector3, Vector3) -> bool,
+) -> Array<VarDictionary> {
     let params = def.get("params").to::<VarDictionary>();
     let tuning = def
         .get("tuning")
@@ -153,7 +165,7 @@ fn blast(g: &Obj, def: &Obj, rows: VarArray, los: &Callable) -> Array<VarDiction
         let feet = row.get("position").unwrap_or_default().to::<Vector3>();
         let dist = at.distance_to(feet) as f64;
         let eye = row.get("eye").unwrap_or_default().to::<Vector3>();
-        if dist >= radius || (los.is_valid() && !los.call(&vslice![at, eye]).booleanize()) {
+        if dist >= radius || !sees(at, eye) {
             continue;
         }
         let mut event = VarDictionary::new();
