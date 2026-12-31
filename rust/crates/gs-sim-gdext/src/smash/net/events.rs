@@ -12,7 +12,16 @@ fn point(r: &mut Reader) -> Vector3 {
 pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     static BRIDGE: Stock = Stock::new(
         "sc_net_bridge.gd",
-        &["_on_event", "_on_request", "_apply_clock", "_apply_effect"],
+        &[
+            "_on_event",
+            "_on_request",
+            "_apply_clock",
+            "_apply_effect",
+            "_apply_seat",
+            "_apply_round",
+            "_apply_death",
+            "_apply_armed",
+        ],
     );
     let Some((mut bridge, request, peer, kind, body)) = io::action(handler, message, &BRIDGE, "sc")
     else {
@@ -85,6 +94,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
         return false;
     }
     match kind {
+        8 if own & 16 == 0 => io::apply_seat(&mut bridge, &mut r, false),
         9 if own & 4 == 0 => {
             let number = r.read_varint();
             let elapsed = r.read_float_range(0., 1800., 15);
@@ -103,6 +113,18 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
             game.set("remote_alive", &alive.to_variant());
             game.set("remote_playable", &playable.to_variant());
         }
+        10 if own & 32 == 0 => {
+            let number = r.read_varint();
+            let began = r.read_bits(1) != 0;
+            let winner = r.read_varint();
+            if !r.exhausted {
+                game.set("round_number", &number.to_variant());
+                if began {
+                    game.set("round_elapsed", &0.0f64.to_variant());
+                }
+                bridge.emit_signal("round_changed", vslice![number, began, winner]);
+            }
+        }
         11 => {
             let phase = r.read_bits(2);
             if !r.exhausted {
@@ -119,6 +141,18 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
                 bridge.emit_signal("special_received", vslice![id, starting, blurb]);
             }
         }
+        13 if own & 64 == 0 => {
+            let player = r.read_varint();
+            let by = r.read_varint();
+            let why =
+                StringName::from(&PackedByteArray::from(r.read_bytes(64)).get_string_from_utf8());
+            let weapon =
+                StringName::from(&PackedByteArray::from(r.read_bytes(64)).get_string_from_utf8());
+            io::fall(&bridge, &game, player, &mut r);
+            if !r.exhausted {
+                bridge.emit_signal("death_received", vslice![player, by, why, weapon]);
+            }
+        }
         14 => {
             let at = point(&mut r);
             let radius = r.read_float_range(0., 64., 12);
@@ -133,6 +167,35 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
             if !r.exhausted {
                 bridge.emit_signal("collapse_received", vslice![index, why]);
             }
+        }
+        16 if own & 128 == 0 => {
+            let player = r.read_varint();
+            let weapon =
+                StringName::from(&PackedByteArray::from(r.read_bytes(64)).get_string_from_utf8());
+            if r.exhausted {
+                return true;
+            }
+            let key = StringName::from(format!("u{player}").as_str());
+            if let Some(mut who) = super::super::game::players(&game)
+                .get(key)
+                .and_then(|v| v.try_to::<Obj>().ok())
+            {
+                static PLAYER: Stock = Stock::new("sc_player.gd", &["note_dealt"]);
+                let round = game.get("round_number");
+                if PLAYER.own(&who) != 0 {
+                    who.call("note_dealt", vslice![weapon, round]);
+                } else {
+                    let mut dealt = who.get("dealt").to::<Array<StringName>>();
+                    if who.get("dealt_round") != round {
+                        dealt.clear();
+                        who.set("dealt_round", &round);
+                    }
+                    if !dealt.contains(&weapon) {
+                        dealt.push(&weapon);
+                    }
+                }
+            }
+            bridge.emit_signal("armed_received", vslice![player, weapon]);
         }
         17 => {
             let text = PackedByteArray::from(r.read_bytes(256)).get_string_from_utf8();

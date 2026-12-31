@@ -3,7 +3,7 @@ use crate::{game_frame::obj, gs_net::game_io as io, stock::Stock};
 use godot::prelude::*;
 use gs_sim_snapshot::Reader;
 type Obj = Gd<Object>;
-const NOISES: [&str; 7] = [
+pub(super) const NOISES: [&str; 7] = [
     "hammer_swing",
     "hammer_hit",
     "crate_shove",
@@ -22,6 +22,8 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
             "_apply_clock",
             "_apply_round",
             "_answer_watch",
+            "_apply_seat",
+            "_apply_death",
         ],
     );
     let Some((mut bridge, request, peer, kind, body)) =
@@ -84,6 +86,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     }
     let Some(mut game) = game else { return true };
     match kind {
+        6 if own & 32 == 0 => io::apply_seat(&mut bridge, &mut reader, true),
         7 if own & 4 == 0 => {
             let number = reader.read_varint();
             let elapsed = reader.read_float_range(0., 900., 14);
@@ -120,6 +123,21 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
                 game.emit_signal("round_began", vslice![number]);
             } else {
                 game.emit_signal("round_over", vslice![number, winner]);
+            }
+        }
+        9 if own & 64 == 0 => {
+            let session = reader.read_varint();
+            let by = reader.read_varint();
+            io::fall(&bridge, &game, session, &mut reader);
+            if !reader.exhausted {
+                bridge.emit_signal("death_received", vslice![session, by]);
+                let key = StringName::from(format!("u{session}").as_str());
+                let killer = if by > 0 {
+                    StringName::from(format!("u{by}").as_str())
+                } else {
+                    StringName::new()
+                };
+                game.emit_signal("player_died", vslice![key, killer]);
             }
         }
         10 => {

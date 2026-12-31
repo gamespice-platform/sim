@@ -28,7 +28,6 @@ static PLAYER: Stock = Stock::new(
     &["pull", "_net_state_applied", "_net_interpolated"],
 );
 static VIEW: Stock = Stock::new("sc_hull_view.gd", &["record", "fill"]);
-static MANAGER: Stock = Stock::new("gs_net_manager.gd", &["send"]);
 
 fn wire(owner: &Obj) -> Option<Gd<GSSimSeatWire>> {
     owner.get("_seat_wire").try_to().ok()
@@ -217,49 +216,9 @@ fn clock(game: &mut Obj) -> PackedByteArray {
     PackedByteArray::from(writer.bytes.as_slice())
 }
 
+mod outgoing;
 fn broadcast(bridge: &mut Obj, body: PackedByteArray) {
-    if BRIDGE.own(bridge) & 16 != 0 {
-        bridge.call("_broadcast", vslice![9i64, body]);
-        return;
-    }
-    let Some(mut net) = obj(bridge, "net").filter(|n| flag(n, "is_server")) else {
-        return;
-    };
-    let Some(mut events) = obj(bridge, "_event_type") else {
-        return;
-    };
-    for key in bridge
-        .get("_ready_peers")
-        .to::<VarDictionary>()
-        .keys_array()
-        .iter_shared()
-    {
-        let peer = key.try_to::<i64>().unwrap_or_default();
-        if peer <= 0 {
-            continue;
-        }
-        if BRIDGE.own(bridge) & 32 != 0 {
-            bridge.call("_tell", vslice![peer, 9i64, body]);
-            continue;
-        }
-        let msg = events.call("new", vslice![9i64, body]);
-        if MANAGER.own(&net) != 0 || !MANAGER.extends(&net) {
-            net.call("send", vslice![msg, peer]);
-            continue;
-        }
-        let (Some(result), Some(probe)) = (obj(&net, "_packet_result"), obj(&net, "_packet_probe"))
-        else {
-            continue;
-        };
-        crate::net_packets::GSSimNetPackets {}.send(
-            net.clone(),
-            msg,
-            peer,
-            crate::net_bits::stream::GSSimNetWriter::new_gd().upcast(),
-            result,
-            probe,
-        );
-    }
+    outgoing::send(bridge, 9, body);
 }
 
 pub(crate) fn server_tick(bridge: &mut Obj, tick: i64) -> bool {

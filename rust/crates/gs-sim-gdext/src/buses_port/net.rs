@@ -761,3 +761,24 @@ pub(crate) fn incoming(
     feature = "weapon_net"
 ))]
 pub(crate) mod events;
+
+#[cfg(all(
+    feature = "buses",
+    feature = "vehicle",
+    feature = "playlot",
+    feature = "motor",
+    feature = "volumes",
+    feature = "events",
+    feature = "players",
+    feature = "weapon",
+    feature = "present",
+    feature = "killview",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "net_bits",
+    feature = "net_core",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net"
+))]
+mod outgoing;

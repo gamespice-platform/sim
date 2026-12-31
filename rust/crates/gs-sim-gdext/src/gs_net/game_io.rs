@@ -34,10 +34,20 @@ pub(crate) fn outgoing(bridge: &Obj, peer: i64, payload: PackedByteArray, delive
     } else {
         Route::Request
     };
+
+    #[cfg(all(feature = "net_core", feature = "net_bits", feature = "snapshot"))]
+    if super::template::send(&mut link, route, peer, &payload) {
+        return;
+    }
     send(&mut link, route, peer, payload);
 }
 
 fn hooks(bridge: &Obj) -> Option<u32> {
+    #[cfg(all(feature = "net_core", feature = "net_bits", feature = "snapshot"))]
+    if super::template::BRIDGE.extends(bridge) {
+        return Some(super::template::BRIDGE.own(bridge));
+    }
+
     #[cfg(all(
         feature = "deathrun",
         feature = "net_bits",
@@ -539,4 +549,112 @@ pub(crate) fn light(game: &mut Obj, session: i64, id: GString, alive: bool) {
     if flag(&config, "enabled") && (allowed.is_empty() || allowed.as_slice().contains(&id)) {
         player.set("flashlight", &(!flag(&player, "flashlight")).to_variant());
     }
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn id(key: &GString) -> i64 {
+    let text = key.to_string();
+    GString::from(text.strip_prefix('u').unwrap_or(&text)).to_int()
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn death(bridge: &Obj, id: &StringName) -> Option<Obj> {
+    let game = obj(bridge, "game")?;
+    let player = game
+        .get("players")
+        .to::<godot::builtin::AnyDictionary>()
+        .get(id)?
+        .try_to::<Obj>()
+        .ok()?;
+    obj(&player, "death")
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn fall(bridge: &Obj, game: &Obj, session: i64, r: &mut gs_sim_snapshot::Reader) {
+    if r.end - r.bit_pos < 8 {
+        return;
+    }
+    let death = super::death::read_death(bridge, r);
+    let key = StringName::from(format!("u{session}").as_str());
+    if !r.exhausted
+        && let Some(mut player) = game
+            .get("players")
+            .to::<godot::builtin::AnyDictionary>()
+            .get(key)
+            .and_then(|v| v.try_to::<Obj>().ok())
+    {
+        player.set("death", &death);
+    }
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn seat(
+    bridge: &Obj,
+    vehicle: &Obj,
+    rider: &StringName,
+    seated: bool,
+) -> Option<gs_sim_snapshot::Writer> {
+    if !obj(bridge, "net").is_some_and(|net| flag(&net, "is_server")) {
+        return None;
+    }
+    let node = vehicle.get("node");
+    let bodies = bridge.get("_bodies").to::<godot::builtin::AnyDictionary>();
+    let id = bodies
+        .iter_shared()
+        .find_map(|(key, v)| {
+            let behaviour = v.try_to::<Obj>().ok()?;
+            (behaviour.get("prop") == node).then(|| key.to::<i64>())
+        })
+        .unwrap_or_default();
+    let mut w = gs_sim_snapshot::Writer::new();
+    w.write_varint(self::id(&GString::from(rider)));
+    w.write_varint(id);
+    w.write_bits(i64::from(seated), 1);
+    Some(w)
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn apply_seat(bridge: &mut Obj, r: &mut gs_sim_snapshot::Reader, buses: bool) {
+    let session = r.read_varint();
+    let body = r.read_varint();
+    let seated = r.read_bits(1) != 0;
+    if r.exhausted {
+        return;
+    }
+    let Some(mut player) = bridge
+        .get("_behaviours")
+        .to::<godot::builtin::AnyDictionary>()
+        .get(session)
+        .and_then(|v| v.try_to::<Obj>().ok())
+        .and_then(|behaviour| obj(&behaviour, "player"))
+    else {
+        return;
+    };
+    static BFH: Stock = Stock::new("bfh_player.gd", &["set_riding", "_on_riding_changed"]);
+    static SC: Stock = Stock::new("sc_player.gd", &["set_riding"]);
+    let stock = if buses { &BFH } else { &SC };
+    if stock.own(&player) != 0 {
+        player.call("set_riding", vslice![seated]);
+    } else if flag(&player, "riding") != seated {
+        player.set("riding", &seated.to_variant());
+        if let Some(mut state) = obj(&player, "controller").and_then(|c| obj(&c, "state")) {
+            state.set("velocity", &Vector3::ZERO.to_variant());
+            if !seated {
+                state.set("mode", &1i64.to_variant());
+            }
+        }
+        if buses && !seated {
+            player.set("ridden", &Variant::nil());
+        }
+    }
+    if buses && seated {
+        let ridden = bridge
+            .get("_bodies")
+            .to::<godot::builtin::AnyDictionary>()
+            .get(body)
+            .and_then(|v| v.try_to::<Obj>().ok())
+            .and_then(|b| obj(&b, "prop"));
+        player.set("ridden", &ridden.to_variant());
+    }
+    bridge.emit_signal("seat_changed", vslice![session, seated]);
 }
