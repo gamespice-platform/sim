@@ -1,5 +1,5 @@
 //! `GSSimFcRetier`: which tick rate a solo server should run for what its ticks cost (`game/fc_tick_retier.gd`, which
-//! holds the cvars, applies a change and reads the off-by-default tier table).
+//! holds the cvars and applies a change).
 
 use std::cell::RefCell;
 
@@ -306,6 +306,74 @@ fn parse(spec: &str, low: i64, high: i64) -> Vec<i64> {
     out
 }
 
+/// `solo_tick_tiers` as gs-server's `GSTickTiers` reads it: `players<=32:66,<=64:33,else:22`, first match wins.
+/// Anything that does not parse makes the whole table empty, which is "off".
+#[derive(Default)]
+struct Tiers {
+    rows: Vec<(i64, i64)>,
+    fallback: i64,
+}
+
+impl Tiers {
+    /// The slowest rate a table may name (`GSTickTiers.MIN_RATE`).
+    const MIN_RATE: i64 = 15;
+
+    fn of(spec: &str) -> Self {
+        Self::read(spec).unwrap_or_default()
+    }
+
+    fn read(spec: &str) -> Option<Self> {
+        let mut out = Tiers::default();
+        let mut last = -1;
+        for raw in spec.split(',').filter(|part| !part.is_empty()) {
+            let part = raw.trim().to_lowercase();
+            let part = part.strip_prefix("players").unwrap_or(&part).trim();
+            let (head, rate) = part
+                .split_once(':')
+                .map_or(("else", part), |(head, rate)| (head.trim(), rate.trim()));
+            let rate: i64 = rate.parse().ok()?;
+            if rate < Self::MIN_RATE {
+                return None;
+            }
+            if head == "else" || head == "*" {
+                if out.fallback != 0 {
+                    return None;
+                }
+                out.fallback = rate;
+                continue;
+            }
+            let limit: i64 = head.strip_prefix("<=")?.trim().parse().ok()?;
+            if limit <= last || out.fallback != 0 {
+                return None;
+            }
+            last = limit;
+            out.rows.push((limit, rate));
+        }
+        Some(out)
+    }
+
+    /// The rate for `players`; `stock` when the table is off, has no row for them or names a rate outside `runs`.
+    fn rate(&self, players: i64, stock: i64, runs: (i64, i64)) -> i64 {
+        let row = self.rows.iter().find(|(limit, _)| players <= *limit);
+        let rate = row.map_or(self.fallback, |(_, rate)| *rate);
+        if rate > 0 && (runs.0..=runs.1).contains(&rate) {
+            rate
+        } else {
+            stock
+        }
+    }
+
+    /// The next lower rate the table names under `current`, no lower than `low`; `current` when there is none.
+    fn lower(&self, current: i64, low: i64) -> i64 {
+        let rates = self.rows.iter().map(|(_, rate)| *rate);
+        rates
+            .chain([self.fallback])
+            .filter(|rate| *rate > 0 && *rate < current && *rate >= low)
+            .max()
+            .unwrap_or(current)
+    }
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimFcRetier {
@@ -361,7 +429,7 @@ impl GSSimFcRetier {
     #[func]
     pub(crate) fn step(
         &self,
-        mut retier: Gd<Object>,
+        retier: Gd<Object>,
         spec: Variant,
         asked: PackedFloat64Array,
     ) -> i64 {
@@ -383,19 +451,35 @@ impl GSSimFcRetier {
         if let Said::Rate(rate) = said {
             return rate;
         }
-        let args = [
-            spec.clone(),
-            (players as i64).to_variant(),
-            (default_rate as i64).to_variant(),
-        ];
-        let want = int(&retier.call("tier_rate", &args));
-        let lower = || int(&retier.call("lower_rate", &[spec, current.to_variant()]));
+        let tiers = Tiers::of(&spec.to_string());
+        let want = tiers.rate(players as i64, default_rate as i64, (low, high));
+        let lower = || tiers.lower(current, low);
         let want = self.state.borrow_mut().table(want, lower, current, &knobs);
         if want == current || want < low {
             0
         } else {
             want
         }
+    }
+
+    /// For a suite: the rate `spec` names for [param players] ([param default_rate] when it is off or names one the game
+    /// cannot run), and the next lower rate it names under [param current].
+    #[func]
+    fn tier_rates(
+        &self,
+        retier: Gd<Object>,
+        spec: GString,
+        players: i64,
+        default_rate: i64,
+        current: i64,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimFcRetier.tier_rates");
+        let (low, high) = limits(&retier);
+        let tiers = Tiers::of(&spec.to_string());
+        PackedInt64Array::from([
+            tiers.rate(players, default_rate, (low, high)),
+            tiers.lower(current, low),
+        ])
     }
 
     /// The rate just moved: the waits start over, and with [param forget] the old rate's ticks are dropped.
@@ -441,6 +525,17 @@ mod tests {
     fn a_rung_fits_under_its_headroom() {
         assert_eq!(knobs().rungs, [66, 44, 33, 22]);
         assert!(knobs().fits(0.012, 66) && !knobs().fits(0.013, 66));
+    }
+
+    #[test]
+    fn a_tier_table_is_read_whole_or_not_at_all() {
+        let tiers = Tiers::of("players<=32:66,<=64:33,else:22");
+        let rates = [4, 33, 65].map(|players| tiers.rate(players, 50, (10, 128)));
+        assert_eq!(rates, [66, 33, 22]);
+        assert_eq!([tiers.lower(66, 10), tiers.lower(22, 10)], [33, 22]);
+        for broken in ["", "garbage", "<=8:66,<=4:33", "<=8:5", "else:33,else:22"] {
+            assert_eq!(Tiers::of(broken).rate(65, 66, (10, 128)), 66);
+        }
     }
 
     #[test]

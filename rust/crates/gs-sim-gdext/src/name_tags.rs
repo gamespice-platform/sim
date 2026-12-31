@@ -372,7 +372,7 @@ impl GSSimNameTags {
 
     /// One frame of every tag, seen from [param camera] (null fades none and hovers on none) by player
     /// [param viewer_id] of [param viewer_team]; without [param live] (a replay) all hide. Bodies stand
-    /// [param height] tall. [param tell] is called for a tag that must be made or written, as `(body: Node3D,
+    /// as tall as the game's tunables say. [param tell] is called for a tag that must be made or written, as `(body: Node3D,
     /// fraction: float, bar: bool, named: bool, friend: bool, opacity: float, scale: float, delta: float)`, and
     /// returns the tag.
     #[func(gd_self)]
@@ -384,7 +384,6 @@ impl GSSimNameTags {
         live: bool,
         viewer_id: i64,
         viewer_team: i64,
-        height: f64,
         tell: Callable,
     ) {
         crate::calls::hit("GSSimNameTags.step");
@@ -412,7 +411,7 @@ impl GSSimNameTags {
             delta,
             viewer_id,
             viewer_team,
-            height,
+            height: crate::fc_tick::who::body()[1],
         };
         bodies.retain(|b| Gd::<Node3D>::try_from_instance_id(b.id).is_ok());
         let fc = this.bind().fc.clone();
@@ -512,11 +511,12 @@ impl GSSimNameTags {
         Vector2::new(bits as f32, shown.opacity as f32)
     }
 
-    /// Whether the crosshair of the last [method step] is on [param body], drawn standing at [param feet]
-    /// and [param height] tall, with no wall between.
+    /// Whether the crosshair of the last [method step] is on [param body], drawn standing at [param feet],
+    /// with no wall between.
     #[func]
-    fn under_cursor(&mut self, body: Gd<Node3D>, feet: Vector3, height: f64) -> bool {
+    fn under_cursor(&mut self, body: Gd<Node3D>, feet: Vector3) -> bool {
         crate::calls::hit("GSSimNameTags.under_cursor");
+        let height = crate::fc_tick::who::body()[1];
         self.view.borrow_mut().under_cursor(&body, feet, height)
     }
 

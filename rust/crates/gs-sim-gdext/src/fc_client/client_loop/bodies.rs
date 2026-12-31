@@ -248,8 +248,6 @@ impl Inner {
         let replay = camera
             .is_some_and(|c| c.has_meta(REPLAY_CAMERA) && c.get_meta(REPLAY_CAMERA).booleanize());
         let rules = &self.parts.tag_rules;
-        let height = read::<f64>(&self.parts.tunables, &k.avatar_height_units)
-            * read::<f64>(&self.parts.tunables, &k.avatar_unit_metres);
         crate::name_tags::GSSimNameTags::step(
             tags,
             delta,
@@ -257,7 +255,6 @@ impl Inner {
             !replay,
             read(rules, &k.viewer_id),
             read(rules, &k.viewer_team),
-            height,
             Callable::invalid(),
         );
         self.probe.lap("r_tag", lap);

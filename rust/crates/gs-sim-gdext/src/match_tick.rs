@@ -40,6 +40,7 @@ thread_local! {
     static KEYS: Keys = Keys::default();
 }
 
+mod modes;
 pub(crate) mod score;
 pub(crate) mod spawn;
 
@@ -195,17 +196,24 @@ fn check_live(k: &Keys, mut matched: Gd<Object>, at: i64) {
         ABANDONED
     } else {
         let teams = matched.get(&k.teams);
-        if RULES.own(&look.rules) == 0 {
-            stock_outcome(k, &mut look, &teams)
-        } else {
-            let with = [look.board.to_variant(), teams, look.seconds.to_variant()];
-            let told = look.rules.call(&k.round_outcome, &with);
-            told.try_to().unwrap_or(NONE)
-        }
+        outcome(k, &mut look, teams)
     };
     if outcome != NONE {
         matched.call(&k.end_round, &[at.to_variant(), outcome.to_variant()]);
     }
+}
+
+/// How the live round stands: a mode's own rule, the stock one, or a script's that replaces it.
+fn outcome(k: &Keys, look: &mut Look, teams: Variant) -> i64 {
+    if let Some(said) = modes::outcome(k, look, &teams) {
+        return said;
+    }
+    if RULES.own(&look.rules) == 0 {
+        return stock_outcome(k, look, &teams);
+    }
+    let with = [look.board.to_variant(), teams, look.seconds.to_variant()];
+    let told = look.rules.call(&k.round_outcome, &with);
+    told.try_to().unwrap_or(NONE)
 }
 
 /// `GSMatchRules._round_outcome`: the score limit, then the clock.
@@ -323,6 +331,19 @@ impl GSSimMatchTick {
     pub(crate) fn check_live(matched: Gd<Object>, at: i64) {
         crate::calls::hit("GSSimMatchTick.check_live");
         KEYS.with(|k| check_live(k, matched, at));
+    }
+
+    /// For a suite: how `matched`'s round stands `seconds` in (`GSMatchRules.Outcome`).
+    #[func]
+    fn outcome(matched: Gd<Object>, seconds: f64) -> i64 {
+        crate::calls::hit("GSSimMatchTick.outcome");
+        KEYS.with(|k| {
+            let Some(mut look) = Look::new(k, &matched, 0) else {
+                return NONE;
+            };
+            look.seconds = seconds;
+            outcome(k, &mut look, matched.get(&k.teams))
+        })
     }
 
     /// Copies what every client is told of `matched` onto `target`, a replicating object, for tick `at`.
