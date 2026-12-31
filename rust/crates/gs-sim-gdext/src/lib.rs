@@ -903,6 +903,7 @@ mod port_game_zombie_zone;
 #[cfg(feature = "audio")]
 mod port_gs_audio;
 mod port_gs_game;
+mod port_gs_logic;
 #[cfg(feature = "movers")]
 mod port_gs_map;
 #[cfg(all(feature = "navbuild", feature = "senses", feature = "npc_ai_think"))]
