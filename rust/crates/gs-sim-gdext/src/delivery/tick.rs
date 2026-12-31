@@ -94,7 +94,6 @@ names!(Keys {
     manager,
     active,
     wind_at,
-    road_native,
     decks,
     doc,
     segment_of,
@@ -384,7 +383,7 @@ impl GSSimDeliveryTick {
 
     /// Reads every road again when one was added, went or was rebuilt, or when the seed changed; asked once a tick.
     #[func]
-    fn follow_routes(&mut self, seed: i64, routes: AnyDictionary) {
+    pub(crate) fn follow_routes(&mut self, seed: i64, routes: AnyDictionary) {
         crate::calls::hit("GSSimDeliveryTick.follow_routes");
         let id_of = |value: &Variant| -> i64 {
             value
@@ -396,11 +395,11 @@ impl GSSimDeliveryTick {
         told.push(seed);
 
         for (id, road) in routes.iter_shared() {
-            let (Ok(id), Ok(mut road)) = (id.try_to::<StringName>(), road.try_to::<Gd<Node3D>>())
+            let (Ok(id), Ok(road)) = (id.try_to::<StringName>(), road.try_to::<Gd<Node3D>>())
             else {
                 continue;
             };
-            let sampled = road.call(&self.n.road_native, &[]);
+            let sampled = super::traffic::samples(&mut road.clone().upcast());
             let decks = road.get(&self.n.decks);
             told.push(road.instance_id().to_i64());
             told.push(id_of(&sampled));
@@ -468,7 +467,7 @@ impl GSSimDeliveryTick {
     /// with what one of `put_at`, `crash`, `stage`, `fall`, `deliver`, `unghost`, `respawn`, `boulder`,
     /// `boulder_gone` and `bridges`.
     #[func]
-    fn step(&mut self, game: Obj, delta: f64) -> VarArray {
+    pub(crate) fn step(&mut self, game: Obj, delta: f64) -> VarArray {
         crate::calls::hit("GSSimDeliveryTick.step");
         let mut out = VarArray::new();
         let k = &self.n;
@@ -532,7 +531,7 @@ impl GSSimDeliveryTick {
     /// The people on foot walk into `toys` (a `GSPropBodyBox`), all in one `push_all`. Somebody who has just stepped
     /// down starts at rest. How many toys it moved.
     #[func]
-    fn push_walkers(&mut self, game: Obj, delta: f64, mut toys: Obj) -> i64 {
+    pub(crate) fn push_walkers(&mut self, game: Obj, delta: f64, mut toys: Obj) -> i64 {
         crate::calls::hit("GSSimDeliveryTick.push_walkers");
         let mut feet = PackedVector3Array::new();
         let mut velocities = PackedVector3Array::new();

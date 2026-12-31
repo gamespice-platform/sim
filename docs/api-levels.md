@@ -599,3 +599,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 594 | Move Zee attachment dressing, optics bounds and muzzle reach into Rust. |
 | 595 | Move HUD timing, spectator labels, screen overlays, hurt and status effects into Rust. |
 | 596 | Move weight modifier updates and replication into Rust. |
+| 597 | Move Dangerous Delivery driver, traffic, weather and road samples into Rust. |

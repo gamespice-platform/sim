@@ -2,6 +2,7 @@
 //! liquid in a tank.
 
 pub(crate) mod drive;
+pub(crate) mod game;
 pub(crate) mod hazards;
 mod skill;
 pub(crate) mod slosh;
@@ -10,3 +11,4 @@ pub(crate) mod stand_in;
 pub(crate) mod tick;
 mod traffic;
 pub(crate) mod view;
+mod weather;

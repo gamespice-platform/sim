@@ -304,7 +304,7 @@ impl GSSimDeliveryStandIns {
     /// One tick of every stand-in and every assisted person. Returns rows for the script, `[what, key, ...]`, with
     /// what one of `start`, `end`, `walk` (a step the rules must judge), `board`, `planned`, `accept` and `lost`.
     #[func]
-    fn step(&mut self, game: Obj, delta: f64) -> VarArray {
+    pub(crate) fn step(&mut self, game: Obj, delta: f64) -> VarArray {
         crate::calls::hit("GSSimDeliveryStandIns.step");
         let mut out = VarArray::new();
         let Ok(drivers) = game.get(&self.k.drivers).try_to::<AnyDictionary>() else {

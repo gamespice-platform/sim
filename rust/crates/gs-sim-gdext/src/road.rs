@@ -27,7 +27,7 @@ impl GSSimRoad {
     /// sample. Counts that differ are an error and hold nothing (every ask then answers as an empty
     /// road).
     #[func]
-    fn set_samples(
+    pub(crate) fn set_samples(
         &mut self,
         points: PackedVector3Array,
         distances: PackedFloat32Array,
@@ -62,7 +62,7 @@ impl GSSimRoad {
     /// The yield rule: a car stops for a truck between [param behind] and [param ahead] metres
     /// ahead of it, nearer its lane's centre than [param lane].
     #[func]
-    fn set_yield(&mut self, behind: f64, ahead: f64, lane: f64) {
+    pub(crate) fn set_yield(&mut self, behind: f64, ahead: f64, lane: f64) {
         crate::calls::hit("GSSimRoad.set_yield");
         self.road.rule = Yield {
             behind,
@@ -90,7 +90,7 @@ impl GSSimRoad {
     /// seconds between two runs, how high ([param lift]) a car's middle rides and where it waits
     /// ([param parked]) between runs.
     #[func]
-    fn set_cars(
+    pub(crate) fn set_cars(
         &mut self,
         bodies: Array<Gd<AnimatableBody3D>>,
         rows: PackedFloat64Array,

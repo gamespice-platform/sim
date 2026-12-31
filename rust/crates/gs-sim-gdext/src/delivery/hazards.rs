@@ -67,7 +67,7 @@ impl GSSimDeliveryHazards {
     /// One tick of the stage hazards, server side, for `owner` (`DdDisasters`): `_strike` for each warning that has run
     /// out, `_setup_sites` when the settings, the seed or a road changed, and `_warn` for each site a truck came up to.
     #[func(gd_self)]
-    fn step(mut this: Gd<Self>, mut owner: Gd<Object>, delta: f64) {
+    pub(crate) fn step(mut this: Gd<Self>, mut owner: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimDeliveryHazards.step");
         // No borrow is held across the calls: they tell the sites here.
         let k = Keys::default();
