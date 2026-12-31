@@ -1,6 +1,7 @@
 //! The server module tick the round games share (prop hunt, murder mystery, deathrun, hide and seek, wipeout):
 //! the map vote's clock, the roster timer and the pings written to the players.
 
+use crate::stock::Stock;
 use godot::builtin::VarDictionary;
 use godot::prelude::*;
 
@@ -14,6 +15,23 @@ fn obj(of: &Obj, name: &str) -> Option<Obj> {
         .filter(|o| o.is_instance_valid())
 }
 
+static DEATHRUN: Stock = Stock::new("dr_module.gd", &["_game_tick", "_note_pings"]);
+static HIDE: Stock = Stock::new("hs_module.gd", &["_game_tick", "_note_pings"]);
+static MURDER: Stock = Stock::new("mm_module.gd", &["_game_tick", "_note_pings"]);
+static PROPS: Stock = Stock::new("ph_module.gd", &["_game_tick", "_note_pings"]);
+fn kind(module: &Obj) -> Option<&'static Stock> {
+    [&DEATHRUN, &HIDE, &MURDER, &PROPS]
+        .into_iter()
+        .find(|stock| stock.extends(module))
+}
+pub(crate) fn tick(module: &Obj, delta: f64) -> bool {
+    if kind(module).is_none_or(|stock| stock.own(module) & 1 != 0) {
+        return false;
+    }
+    GSSimRoundModule::game_tick(module.clone(), delta, 2.);
+    true
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimRoundModule {}
@@ -23,19 +41,8 @@ impl GSSimRoundModule {
     #[func]
     pub(crate) fn game_tick(mut module: Obj, delta: f64, roster_interval: f64) {
         crate::calls::hit("GSSimRoundModule.game_tick");
-        if let Some(mut vote) = obj(&module, "vote") {
-            static DIRECTOR: crate::stock::Stock =
-                crate::stock::Stock::new("gs_vote_director.gd", &["advance"]);
-            if DIRECTOR.extends(&vote) && DIRECTOR.own(&vote) == 0 {
-                if let Ok(native) = vote
-                    .get("_native_tick")
-                    .try_to::<Gd<crate::vote_tick::GSSimVoteTick>>()
-                {
-                    crate::vote_tick::GSSimVoteTick::advance(native, vote, delta);
-                }
-            } else {
-                vote.call("advance", &[delta.to_variant()]);
-            }
+        if let Some(vote) = obj(&module, "vote") {
+            crate::vote_tick::drive(vote, delta);
         }
         let since = module
             .get("_since_roster_check")
@@ -53,7 +60,11 @@ impl GSSimRoundModule {
                 return;
             }
             module.call("_keep_the_round_full", &[]);
-            module.call("_note_pings", &[]);
+            if kind(&module).is_some_and(|stock| stock.own(&module) & 2 == 0) {
+                Self::note_pings(module);
+            } else {
+                module.call("_note_pings", &[]);
+            }
         }
     }
 

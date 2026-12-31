@@ -319,59 +319,66 @@ impl GSSimGameFrame {
                 bridge.call("server_tick", std::slice::from_ref(&tick));
             }
         }
+        #[cfg(feature = "survivors")]
+        if crate::round_module::tick(&module, delta) {
+            return;
+        }
+        if crate::vote_tick::module(&module, delta) {
+            return;
+        }
+        #[cfg(all(
+            feature = "brain",
+            feature = "decks",
+            feature = "motor",
+            feature = "volumes",
+            feature = "players",
+            feature = "weapon",
+            feature = "killview",
+            feature = "events",
+            feature = "present",
+            feature = "hull_view",
+            feature = "rank",
+            feature = "doors",
+            feature = "crowd",
+            feature = "net_core",
+            feature = "net_bits",
+            feature = "snapshot",
+            feature = "net_pack",
+            feature = "weapon_net",
+            feature = "interp"
+        ))]
+        if crate::smash::module::tick(&mut module, delta) {
+            return;
+        }
+        #[cfg(all(
+            feature = "buses",
+            feature = "vehicle",
+            feature = "playlot",
+            feature = "motor",
+            feature = "volumes",
+            feature = "events",
+            feature = "players",
+            feature = "weapon",
+            feature = "present",
+            feature = "killview",
+            feature = "hull_view",
+            feature = "rank"
+        ))]
+        if crate::buses_port::module::tick(&mut module, delta) {
+            return;
+        }
+        if crate::delivery::module::tick(&mut module, delta) {
+            return;
+        }
+        #[cfg(all(feature = "course", feature = "hazards", feature = "survivors"))]
+        if crate::wipeout::module::tick(&mut module, delta) {
+            return;
+        }
+        #[cfg(feature = "survivors")]
+        if crate::zz_rules::module_tick(&mut module, delta) {
+            return;
+        }
         if own & GAME_TICK != 0 {
-            #[cfg(all(
-                feature = "brain",
-                feature = "decks",
-                feature = "motor",
-                feature = "volumes",
-                feature = "players",
-                feature = "weapon",
-                feature = "killview",
-                feature = "events",
-                feature = "present",
-                feature = "hull_view",
-                feature = "rank",
-                feature = "doors",
-                feature = "crowd",
-                feature = "net_core",
-                feature = "net_bits",
-                feature = "snapshot",
-                feature = "net_pack",
-                feature = "weapon_net",
-                feature = "interp"
-            ))]
-            if crate::smash::module::tick(&mut module, delta) {
-                return;
-            }
-            #[cfg(all(
-                feature = "buses",
-                feature = "vehicle",
-                feature = "playlot",
-                feature = "motor",
-                feature = "volumes",
-                feature = "events",
-                feature = "players",
-                feature = "weapon",
-                feature = "present",
-                feature = "killview",
-                feature = "hull_view",
-                feature = "rank"
-            ))]
-            if crate::buses_port::module::tick(&mut module, delta) {
-                return;
-            }
-            if crate::delivery::module::tick(&mut module, delta) {
-                return;
-            }
-            #[cfg(all(feature = "course", feature = "hazards", feature = "survivors"))]
-            if crate::wipeout::module::tick(&mut module, delta) {
-                return;
-            }
-            #[cfg(feature = "survivors")]
-            if crate::zz_rules::module_tick(&mut module, delta) {
-                return;
-            }
             module.call("_game_tick", &[tick, delta.to_variant()]);
         }
     }

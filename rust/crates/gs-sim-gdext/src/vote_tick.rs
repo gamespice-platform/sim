@@ -8,6 +8,48 @@ use crate::stock::Stock;
 
 type Obj = Gd<Object>;
 
+/// A stock director or game wrapper, with the native state kept by that director.
+pub(crate) fn drive(mut vote: Obj, delta: f64) {
+    static DIRECTOR: Stock = Stock::new("gs_vote_director.gd", &["advance"]);
+    static TIMED: Stock = Stock::new("gs_vote_timed_game.gd", &["advance"]);
+    static WRAPPED: Stock = Stock::new("gs_vote_round_game.gd", &["advance"]);
+    if DIRECTOR.extends(&vote) && DIRECTOR.own(&vote) == 0 {
+        if let Ok(native) = vote.get("_native_tick").try_to::<Gd<GSSimVoteTick>>() {
+            GSSimVoteTick::advance(native, vote, delta);
+        }
+        return;
+    }
+    let timed = TIMED.extends(&vote) && TIMED.own(&vote) == 0;
+    if timed || WRAPPED.extends(&vote) && WRAPPED.own(&vote) == 0 {
+        if let Some(director) = obj(&vote, "director")
+            && let Ok(native) = director.get("_native_tick").try_to::<Gd<GSSimVoteTick>>()
+        {
+            if timed {
+                GSSimVoteTick::timed_game(native, vote, delta);
+            } else {
+                GSSimVoteTick::round_game(native, vote, delta);
+            }
+        }
+        return;
+    }
+    vote.call("advance", &[delta.to_variant()]);
+}
+pub(crate) fn module(module: &Obj, delta: f64) -> bool {
+    static HOUSE: Stock = Stock::new("lm_module.gd", &["_game_tick"]);
+    static TEMPLATE: Stock = Stock::new("tpl_module.gd", &["_game_tick"]);
+    let key = if HOUSE.extends(module) && HOUSE.own(module) == 0 {
+        "vote"
+    } else if TEMPLATE.extends(module) && TEMPLATE.own(module) == 0 {
+        "director"
+    } else {
+        return false;
+    };
+    if let Some(vote) = obj(module, key) {
+        drive(vote, delta);
+    }
+    true
+}
+
 /// The hooks of a round game's vote that run every tick, called only when the game's class overrides them.
 static ROUND: Stock = Stock::new("gs_vote_round_game.gd", &["_ticked", "_ballot_may_open"]);
 const TICKED: u32 = 1;
