@@ -152,7 +152,7 @@ pub(crate) fn add(
     id
 }
 
-pub(super) fn near(horde: &Obj, at: Vector3, radius: f64) -> Vec<Obj> {
+pub(crate) fn near(horde: &Obj, at: Vector3, radius: f64) -> Vec<Obj> {
     let Some(mut spawner) = obj(horde, "spawner") else {
         return Vec::new();
     };
@@ -239,22 +239,35 @@ fn bile(horde: &mut Obj, at: Vector3, seconds: f64, radius: f64) {
     }
 }
 
-pub(super) fn bang(horde: &mut Obj, at: Vector3, radius: f64) {
+pub(crate) fn blast(horde: &mut Obj, at: Vector3, radius: f64) {
     if !HORDE.extends(horde) || HORDE.own(horde) & 8 != 0 {
-        horde.call("blast", vslice![at, radius * 1.2]);
-    } else {
-        for npc in near(horde, at, radius * 1.2) {
-            if obj(&npc, "def").is_some_and(|def| def.get("id").stringify() == "brute") {
+        horde.call("blast", vslice![at, radius]);
+        return;
+    }
+    for npc in near(horde, at, radius) {
+        if obj(&npc, "def").is_some_and(|def| def.get("id").stringify() == "brute") {
+            continue;
+        }
+        if let Some(mut brain) = obj(&npc, "brain")
+            && brain.has_method("stagger")
+        {
+            let away = crate::gs_npc_ai::npc::position(&npc) - at;
+            #[cfg(all(
+                feature = "survivors",
+                feature = "brain",
+                feature = "threat",
+                feature = "crowd"
+            ))]
+            if super::super::pack_brain::stagger_stock(&mut brain, away, 1.2, 9.0) {
                 continue;
             }
-            if let Some(mut brain) = obj(&npc, "brain")
-                && brain.has_method("stagger")
-            {
-                let away = crate::gs_npc_ai::npc::position(&npc) - at;
-                brain.call("stagger", vslice![away, 1.2, 9.0]);
-            }
+            brain.call("stagger", vslice![away, 1.2, 9.0]);
         }
     }
+}
+
+pub(super) fn bang(horde: &mut Obj, at: Vector3, radius: f64) {
+    blast(horde, at, radius * 1.2);
     if let Some(mut sounds) = obj(horde, "sounds") {
         let now = if HORDE.own(horde) & 16 != 0 {
             horde.call("now", &[]).to()

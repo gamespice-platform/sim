@@ -731,3 +731,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 726 | Drive Fatal Contact HUD frames, radar, scopes, abilities and damage feedback from Rust. |
 | 727 | Use native weapon drop mirrors and Prop Hunt weapon packet handling. |
 | 728 | Run thermal scope checks, shaders and relight callbacks in Rust. |
+| 729 | Move Zombie Zone death reactions, target forcing and infected state changes into Rust. |

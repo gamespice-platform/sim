@@ -493,7 +493,13 @@ impl GSSimZzPackBrain {
 
     /// The horde's shove or blast: knocked back, and it does not act for the length.
     #[func]
-    fn stagger(&self, brain: Gd<Object>, direction: Vector3, seconds: f64, strength: f64) {
+    pub(crate) fn stagger(
+        &self,
+        brain: Gd<Object>,
+        direction: Vector3,
+        seconds: f64,
+        strength: f64,
+    ) {
         crate::calls::hit("GSSimZzPackBrain.stagger");
         PACK.with(|k| {
             let npc = KEYS.with(|zk| held::<Object>(&brain, &zk.npc));
@@ -505,7 +511,12 @@ impl GSSimZzPackBrain {
             write(&mut brain.clone(), &k.stagger_until, until);
             let flat = Vector3::new(direction.x, 0.0, direction.z);
             let push = flat.try_normalized().unwrap_or(Vector3::ZERO) * strength as f32;
-            body.call(&k.shove, &[push.to_variant()]);
+            if crate::zz_own::says_again(&body, &["shove"]) {
+                body.call(&k.shove, &[push.to_variant()]);
+            } else {
+                let before = body.get("push").to::<Vector3>();
+                body.set("push", &(before + push).to_variant());
+            }
             // `ZzZombieBody.Anim.STAGGER`.
             write(&mut body, &k.anim, 4_i64);
         });
@@ -553,4 +564,59 @@ impl GSSimZzPackBrain {
             body.call(&k.leap, &[velocity.to_variant()]);
         });
     }
+}
+
+pub(crate) fn stagger_stock(
+    brain: &mut Gd<Object>,
+    direction: Vector3,
+    seconds: f64,
+    strength: f64,
+) -> bool {
+    static PACKED: crate::stock::Stock =
+        crate::stock::Stock::new("zz_pack_brains.gd", &["stagger"]);
+    static COMMON: crate::stock::Stock = crate::stock::Stock::new(
+        "zz_common_brain.gd",
+        &[
+            "stagger",
+            "_on_staggered",
+            "cancel_swing",
+            "pace_every",
+            "now",
+        ],
+    );
+    if PACKED.extends(brain)
+        && PACKED.own(brain) == 0
+        && let Ok(native) = brain.get("_pack_mind").try_to::<Gd<GSSimZzPackBrain>>()
+    {
+        native
+            .bind()
+            .stagger(brain.clone(), direction, seconds, strength);
+        return true;
+    }
+    if !COMMON.extends(brain) || COMMON.own(brain) != 0 {
+        return false;
+    }
+    let clock = crate::game_frame::obj(brain, "context")
+        .map_or(0., |c| crate::game_frame::num(&c, "now"))
+        .max(crate::game_frame::num(brain, "_driven_clock"));
+    let until = crate::game_frame::num(brain, "stagger_until").max(clock + seconds);
+    brain.set("stagger_until", &until.to_variant());
+    brain.set("_every", &1i64.to_variant());
+    brain.set("_swing_at", &f64::INFINITY.to_variant());
+    if let Some(mut body) =
+        crate::game_frame::obj(brain, "npc").and_then(|npc| crate::game_frame::obj(&npc, "node"))
+    {
+        let push = Vector3::new(direction.x, 0., direction.z)
+            .try_normalized()
+            .unwrap_or_default()
+            * strength as f32;
+        if crate::zz_own::says_again(&body, &["shove"]) {
+            body.call("shove", vslice![push]);
+        } else {
+            let before = body.get("push").to::<Vector3>();
+            body.set("push", &(before + push).to_variant());
+        }
+        body.set("anim", &4i64.to_variant());
+    }
+    true
 }

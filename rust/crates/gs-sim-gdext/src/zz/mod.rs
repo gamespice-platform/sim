@@ -61,6 +61,8 @@ pub(crate) mod brains_move;
 ))]
 mod brains_special;
 mod corpse_floor;
+#[cfg(all(feature = "survivors", feature = "volumes"))]
+mod deaths;
 pub(crate) mod events;
 pub(crate) mod hazards;
 #[cfg(all(

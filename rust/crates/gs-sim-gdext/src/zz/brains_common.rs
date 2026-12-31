@@ -42,6 +42,22 @@ fn enter(z: &Z, state: i64) {
     }
 }
 
+pub(crate) fn force_target(brain: &Gd<Object>, id: &StringName) -> bool {
+    super::brains::KEYS.with(|keys| {
+        let Some(z) = Z::of(keys, brain) else {
+            return false;
+        };
+        z.put(&keys.forced, id.clone());
+        if matches!(
+            z.state().to_string().as_str(),
+            "idle" | "investigate" | "lure"
+        ) {
+            begin_alert(&z, id, Vector3::INF, 0.15);
+        }
+        true
+    })
+}
+
 pub(crate) fn lure(brain: &Gd<Object>, at: Vector3) -> bool {
     super::brains::KEYS.with(|keys| {
         let Some(z) = Z::of(keys, brain) else {

@@ -356,7 +356,7 @@ pub(crate) fn usable_posts(horde: &Obj) -> Variant {
 }
 
 /// `ZzHorde._survivor_count`: the living the horde knows of, at least one.
-fn known_survivors(horde: &Obj) -> i64 {
+pub(crate) fn known_survivors(horde: &Obj) -> i64 {
     let standing = dict(horde, "_survivors")
         .values_array()
         .iter_shared()

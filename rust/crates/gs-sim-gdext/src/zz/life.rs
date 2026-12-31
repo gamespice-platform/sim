@@ -444,7 +444,7 @@ pub(crate) fn die(
             vslice![by.to_string(), id.to_string(), why, tick],
         );
     }
-    let death = game.call("decide_death", vslice![player, damage]);
+    let death = super::deaths::player_reaction(game, player, damage.as_ref());
     player.set("death", &death);
     player.set(
         "death_weapon",
