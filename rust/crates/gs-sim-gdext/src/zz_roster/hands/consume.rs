@@ -1,0 +1,217 @@
+//! Key edges for weapon cycling, lights and medkits.
+use super::{CYCLE, FIRE_MODE, FLASHLIGHT, GIVE_KIT, GIVE_PILLS, HEAL, PILLS};
+use crate::{
+    game_frame::{float, num, obj},
+    stock::Stock,
+    zz_asks::{dict, list, now},
+    zz_prop_carry::actions,
+    zz_survivor::{feet, real_health},
+    zz_tick::{Obj, flag, int},
+};
+use godot::prelude::*;
+
+static GAME: Stock = Stock::new(
+    "zz_game.gd",
+    &[
+        "_weapon_keys",
+        "_flashlight_hands",
+        "_share_keys",
+        "_begin_deploy",
+        "_begin_heal",
+    ],
+);
+
+pub(super) fn weapons(game: &mut Obj, player: &mut Obj, pressed: i64) {
+    if GAME.own(game) & 1 != 0 {
+        game.call("_weapon_keys", vslice![player, pressed]);
+        return;
+    }
+    let Some(mut arsenal) = obj(player, "weapons").and_then(|w| obj(&w, "arsenal")) else {
+        return;
+    };
+    if crate::zz_turn::hands_held(player) {
+        return;
+    }
+    if pressed & CYCLE != 0 && !flag(player, "cooking") {
+        crate::zz_hands::cycle(&mut arsenal, int(game, "_tick"));
+    }
+    if pressed & FIRE_MODE != 0 {
+        if crate::zz_own::says_again(&arsenal, &["cycle_fire_mode"]) {
+            arsenal.call("cycle_fire_mode", &[]);
+        } else {
+            crate::gs_weapon::turn::GSSimArsenalTurn::cycle_fire_mode(arsenal);
+        }
+    }
+}
+
+fn mood(game: &Obj, doc: &godot::builtin::AnyDictionary, id: &GString) -> GString {
+    if let Some(value) = doc.get("ambient").filter(|v| !v.is_nil()) {
+        let text = if let Ok(row) = value.try_to::<VarDictionary>() {
+            row.get("mood").map_or_else(GString::new, |v| v.stringify())
+        } else {
+            value.stringify()
+        };
+        if !text.is_empty() {
+            return text;
+        }
+    }
+    let mut script = game.get_script();
+    while let Some(class) = script {
+        if let Some(value) = class.get_script_constant_map().get("ZzFlashlight")
+            && let Ok(light) = value.try_to::<Gd<godot::classes::Script>>()
+            && let Some(value) = light.get_script_constant_map().get("ZzAudio")
+            && let Ok(audio) = value.try_to::<Gd<godot::classes::Script>>()
+        {
+            return audio
+                .get_script_constant_map()
+                .get("MAP_MOOD")
+                .and_then(|v| v.try_to::<VarDictionary>().ok())
+                .and_then(|row| row.get(StringName::from(id)))
+                .map_or_else(GString::new, |value| value.stringify());
+        }
+        script = class.get_base_script();
+    }
+    GString::new()
+}
+
+pub(super) fn light(game: &mut Obj, player: &mut Obj, pressed: i64) {
+    if GAME.own(game) & 2 != 0 {
+        game.call("_flashlight_hands", vslice![player, pressed]);
+        return;
+    }
+    let Some(cfg) =
+        obj(game, "flashlight_config").or_else(|| game.call("flashlight_conf", &[]).try_to().ok())
+    else {
+        return;
+    };
+    let doc = dict(game, "map_doc");
+    let id = doc.get("id").map_or_else(GString::new, |v| v.stringify());
+    let maps = cfg.get("allowed_maps").to::<PackedStringArray>();
+    let allowed = flag(&cfg, "enabled") && (maps.is_empty() || maps.as_slice().contains(&id));
+    if !flag(player, "flashlight_ready") {
+        player.set("flashlight_ready", &true.to_variant());
+        let on = allowed
+            && match int(&cfg, "default_state") {
+                1 => true,
+                2 => {
+                    let ambient = doc
+                        .get("environment")
+                        .and_then(|v| v.try_to::<VarDictionary>().ok())
+                        .and_then(|env| env.get("ambient_energy"))
+                        .map_or(0.55, |v| float(&v));
+                    let named = mood(game, &doc, &id);
+                    ambient < num(&cfg, "dark_ambient_floor")
+                        || !named.is_empty()
+                            && cfg
+                                .get("dark_moods")
+                                .to::<PackedStringArray>()
+                                .as_slice()
+                                .contains(&named)
+                }
+                _ => false,
+            };
+        player.set("flashlight", &on.to_variant());
+    }
+    if allowed && pressed & FLASHLIGHT != 0 {
+        player.set("flashlight", &(!flag(player, "flashlight")).to_variant());
+    }
+}
+
+fn watch(consumables: &mut Obj, player: &Obj) {
+    if crate::zz_own::says_again(consumables, &["watch"]) {
+        consumables.call("watch", vslice![player]);
+    } else {
+        dict(consumables, "_health_at").set(player.get("player_id"), real_health(player));
+    }
+}
+
+pub(super) fn share(game: &mut Obj, player: &mut Obj, pressed: i64) {
+    if GAME.own(game) & 4 != 0 {
+        game.call("_share_keys", vslice![player, pressed]);
+        return;
+    }
+    let Some(mut consumables) = obj(game, "consumables") else {
+        return;
+    };
+    if pressed & PILLS != 0 {
+        if crate::zz_own::says_again(&consumables, &["begin_pills"]) {
+            consumables.call("begin_pills", vslice![player]);
+        } else if int(player, "pills") > 0
+            && player.get("using").stringify().is_empty()
+            && let Some(health) = obj(player, "health")
+        {
+            let seconds = num(&consumables, "pills_seconds");
+            if num(&health, "health") >= num(&health, "max_health") - 1. {
+                game.emit_signal(
+                    "refused",
+                    vslice![player.get("player_id"), "You are not hurt."],
+                );
+            } else if seconds <= 0. {
+                game.call("_take_pills", vslice![player]);
+            } else {
+                actions::start(game, player, "pills", int(player, "entity_id"), seconds);
+                watch(&mut consumables, player);
+            }
+        }
+    }
+    for (key, item) in [(GIVE_PILLS, "pills"), (GIVE_KIT, "medkit")] {
+        if pressed & key != 0 {
+            consumables.call("give", vslice![player, StringName::from(item)]);
+        }
+    }
+}
+
+pub(super) fn deploy(game: &mut Obj, player: &mut Obj) {
+    if GAME.own(game) & 8 != 0 {
+        game.call("_begin_deploy", vslice![player]);
+        return;
+    }
+    if list(player, "carried").is_empty() {
+        game.emit_signal(
+            "refused",
+            vslice![player.get("player_id"), "You are not carrying a box."],
+        );
+        return;
+    }
+    let duration = obj(game, "config").map_or(0., |cfg| num(&cfg, "box_deploy_seconds"));
+    player.set("using", &StringName::from("deploy").to_variant());
+    player.set("use_target", &0i64.to_variant());
+    player.set("use_started", &now(game).to_variant());
+    player.set("use_needs", &duration.max(0.01).to_variant());
+    player.set("use_fraction", &0f64.to_variant());
+    player.set("use_origin", &feet(player).to_variant());
+}
+
+pub(super) fn heal(game: &mut Obj, player: &mut Obj) {
+    if GAME.own(game) & 16 != 0 {
+        game.call("_begin_heal", vslice![player]);
+        return;
+    }
+    let Some(mut kits) = obj(game, "consumables") else {
+        return;
+    };
+    let injured = |who: &Obj| {
+        obj(who, "health")
+            .is_some_and(|health| real_health(who) < num(&health, "max_health") * 0.95)
+    };
+    let friend = if flag(&kits, "heal_others") {
+        actions::aimed(game, player, num(&kits, "heal_range"), false).filter(injured)
+    } else {
+        None
+    };
+    if friend.is_none() && !injured(player) {
+        game.emit_signal(
+            "refused",
+            vslice![player.get("player_id"), "You are not hurt."],
+        );
+        player.set(
+            "previous_actions",
+            &(int(player, "previous_actions") & !HEAL).to_variant(),
+        );
+        return;
+    }
+    let duration = obj(game, "config").map_or(0., |cfg| num(&cfg, "medkit_seconds"));
+    let target = int(friend.as_ref().unwrap_or(player), "entity_id");
+    actions::start(game, player, "heal", target, duration);
+    watch(&mut kits, player);
+}

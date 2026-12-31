@@ -147,7 +147,11 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, held: i64, fire_no
             && let Some(mut consumables) =
                 KEYS.with(|k| alive::<Object>(&scene.game, &k.consumables))
         {
-            consumables.call("lock", &[player.to_variant()]);
+            if crate::zz_own::says_again(&consumables, &["lock"]) {
+                consumables.call("lock", &[player.to_variant()]);
+            } else {
+                crate::zz_asks::dict(&consumables, "_locked").set(player.get("player_id"), true);
+            }
         }
         scene.cancel(&player);
         return;

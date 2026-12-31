@@ -133,7 +133,7 @@ fn seconds(game: &Obj, config: &Obj, loot: &mut Obj, id: i64) -> f64 {
     }
 }
 
-fn downed(game: &mut Obj, player: &Obj, reach: f64) -> Option<Obj> {
+pub(crate) fn aimed(game: &mut Obj, player: &Obj, reach: f64, down: bool) -> Option<Obj> {
     #[cfg(all(
         feature = "brain",
         feature = "interp",
@@ -153,14 +153,14 @@ fn downed(game: &mut Obj, player: &Obj, reach: f64) -> Option<Obj> {
             dict(game, "sides"),
             1,
             player.clone(),
-            1,
+            i64::from(down),
             reach,
             0.82,
             ray(game),
             game.callable("clear_between"),
         );
     }
-    game.call("_looked_at_survivor", vslice![player, reach, true])
+    game.call("_looked_at_survivor", vslice![player, reach, down])
         .try_to()
         .ok()
 }
@@ -186,7 +186,7 @@ fn body(game: &mut Obj, player: &Obj, config: &Obj) -> Option<Obj> {
     game.call("_body_to_defib", vslice![player]).try_to().ok()
 }
 
-fn start(game: &mut Obj, player: &mut Obj, what: &str, target: i64, seconds: f64) {
+pub(crate) fn start(game: &mut Obj, player: &mut Obj, what: &str, target: i64, seconds: f64) {
     let name = StringName::from(what);
     if ACTIONS.own(game) & 16 != 0 {
         game.call("_start", vslice![player, name, target, seconds]);
@@ -298,6 +298,76 @@ fn mend(game: &mut Obj, map: &Obj, player: &Obj, eye: Vector3, reach: f64) -> i6
     game.call("barricade_to_mend", vslice![player]).to()
 }
 
+static DEFIB: Stock = Stock::new(
+    "zz_game.gd",
+    &[
+        "_defib_ready_for",
+        "_begin_defib",
+        "_defib_check",
+        "_defib_of",
+    ],
+);
+
+fn defib_problem(game: &mut Obj, player: &Obj, body: &Obj, config: &Obj) -> Option<GString> {
+    if DEFIB.own(game) & 12 != 0 {
+        let result = game
+            .call("_defib_check", vslice![player, body])
+            .try_to::<Obj>()
+            .ok()?;
+        if flag(&result, "ok") {
+            return None;
+        }
+        return obj(&result, "error").map(|error| error.get("message").stringify());
+    }
+    if int(player, "defibs") <= 0 {
+        return Some("The defibrillator is spent.".into());
+    }
+    let at = now(game);
+    if at < num(player, "defib_ready_at") {
+        return Some("The defibrillator is recharging.".into());
+    }
+    let distance = crate::zz_survivor::feet(player).distance_to(crate::zz_survivor::feet(body));
+    if f64::from(distance) > num(config, "defib_range") {
+        return Some("Too far from the body.".into());
+    }
+    let limit = num(config, "defib_max_body_age");
+    let death = num(body, "died_at");
+    if death >= 0. && limit > 0. && at - death > limit {
+        return Some("Too late: the body is past saving.".into());
+    }
+    None
+}
+
+pub(crate) fn ready(game: &mut Obj, player: &Obj) -> bool {
+    if DEFIB.own(game) & 1 != 0 {
+        return game.call("_defib_ready_for", vslice![player]).booleanize();
+    }
+    let Some(config) = obj(game, "config") else {
+        return false;
+    };
+    body(game, player, &config)
+        .is_some_and(|body| defib_problem(game, player, &body, &config).is_none())
+}
+
+fn can_take(game: &mut Obj, spawners: &mut Obj, id: i64, player: &Obj) -> bool {
+    static SPAWN: Stock = Stock::new("zz_spawners.gd", &["may_use", "refusal", "price_of"]);
+    if !SPAWN.extends(spawners) || SPAWN.own(spawners) != 0 {
+        return spawners.call("may_use", vslice![id, player]).booleanize();
+    }
+    let price = dict(spawners, "_price_of")
+        .get(id)
+        .map_or(0, |price| price.to::<i64>());
+    let reason = if dict(spawners, "_shelf").contains_key(id) && !flag(spawners, "_open") {
+        "The trader is closed.".to_owned()
+    } else if price > 0 && int(player, "points") < price {
+        format!("That costs {price} points.")
+    } else {
+        return true;
+    };
+    game.emit_signal("refused", vslice![player.get("player_id"), reason]);
+    false
+}
+
 pub(crate) fn begin_use(game: &mut Obj, player: &mut Obj) {
     if !ACTIONS.extends(game) || ACTIONS.own(game) & 2 != 0 {
         game.call("_begin_use", vslice![player]);
@@ -316,7 +386,7 @@ pub(crate) fn begin_use(game: &mut Obj, player: &mut Obj) {
     let Some(config) = obj(game, "config") else {
         return;
     };
-    if let Some(downed) = downed(game, player, num(&config, "revive_range") + 0.4) {
+    if let Some(downed) = aimed(game, player, num(&config, "revive_range") + 0.4, true) {
         start(
             game,
             player,
@@ -327,7 +397,20 @@ pub(crate) fn begin_use(game: &mut Obj, player: &mut Obj) {
         return;
     }
     if let Some(body) = body(game, player, &config) {
-        game.call("_begin_defib", vslice![player, body]);
+        if DEFIB.own(game) & 2 != 0 {
+            game.call("_begin_defib", vslice![player, body]);
+        } else if let Some(reason) = defib_problem(game, player, &body, &config) {
+            game.emit_signal("refused", vslice![player.get("player_id"), reason]);
+        } else {
+            start(
+                game,
+                player,
+                "defib",
+                int(&body, "entity_id"),
+                num(&config, "defib_charge_seconds"),
+            );
+            player.set("use_origin", &crate::zz_survivor::feet(player).to_variant());
+        }
         return;
     }
     let Some((eye, aim)) = sight(player) else {
@@ -339,9 +422,7 @@ pub(crate) fn begin_use(game: &mut Obj, player: &mut Obj) {
         if thing >= 0 {
             let needs = seconds(game, &config, &mut loot, thing);
             if let Some(mut spawners) = obj(game, "spawners")
-                && !spawners
-                    .call("may_use", vslice![thing, player])
-                    .booleanize()
+                && !can_take(game, &mut spawners, thing, player)
             {
                 return;
             }

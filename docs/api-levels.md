@@ -901,3 +901,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 896 | Handle Zombie Zone weapon pickup, throws and ground shot state in Rust. |
 | 897 | Route UDP, admission, server RPCs, heartbeat, scoreboard pages and chat through Rust. |
 | 898 | Resolve spread, loan recall, inventory clearing and fitted weapon behaviour in Rust. |
+| 899 | Resolve Zombie Zone defibrillation, healing, deployment and weapon transitions in Rust. |
