@@ -669,3 +669,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 664 | Handle Hide and Seek reliable events, door updates and snapshots in Rust. |
 | 665 | Run Buses from Hell world, movement, impacts, horns and player tools in Rust. |
 | 666 | Draw Airdrift HUD, timer, key display and spectator layout in Rust and share HUD timing with Playlot. |
+| 667 | Move Murder Mystery network bridge, command layout, packet routing and clock to Rust. |

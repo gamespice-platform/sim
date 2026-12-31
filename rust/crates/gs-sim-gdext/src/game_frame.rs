@@ -245,6 +245,13 @@ impl GSSimGameFrame {
             ))]
             let handled =
                 handled || crate::hide_seek_port::net::server_tick(&bridge, tick.to::<i64>());
+            #[cfg(all(
+                feature = "brain",
+                feature = "doors",
+                feature = "crowd",
+                feature = "net_bits"
+            ))]
+            let handled = handled || crate::murder::net::server_tick(&bridge, tick.to::<i64>());
             if !handled {
                 bridge.call("server_tick", std::slice::from_ref(&tick));
             }

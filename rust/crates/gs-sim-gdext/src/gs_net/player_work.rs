@@ -421,6 +421,15 @@ impl GSSimNetPlayerWork {
             if super::prop_hunt::ensure(&bridge, tick) {
                 return;
             }
+            #[cfg(all(
+                feature = "brain",
+                feature = "doors",
+                feature = "crowd",
+                feature = "net_bits"
+            ))]
+            if crate::murder::net::ensure(&bridge, tick) {
+                return;
+            }
             bridge.call("ensure_game_ticked", &[tick.to_variant()]);
         }
     }

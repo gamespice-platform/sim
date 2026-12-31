@@ -66,6 +66,15 @@ fn hooks(bridge: &Obj) -> Option<u32> {
     if crate::hide_seek_port::net::BRIDGE.extends(bridge) {
         return Some(crate::hide_seek_port::net::BRIDGE.own(bridge));
     }
+    #[cfg(all(
+        feature = "brain",
+        feature = "doors",
+        feature = "crowd",
+        feature = "net_bits"
+    ))]
+    if crate::murder::net::BRIDGE.extends(bridge) {
+        return Some(crate::murder::net::BRIDGE.own(bridge));
+    }
     None
 }
 
@@ -173,6 +182,18 @@ pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByt
         {
             return true;
         }
+        #[cfg(all(
+            feature = "brain",
+            feature = "doors",
+            feature = "crowd",
+            feature = "net_bits"
+        ))]
+        Route::Input | Route::Voice
+            if crate::murder::net::BRIDGE.extends(bridge)
+                && crate::murder::net::incoming(bridge, route, peer, payload.clone()) =>
+        {
+            return true;
+        }
         _ => return false,
     };
     true
@@ -256,6 +277,10 @@ pub(crate) fn input(mut bridge: Obj, peer: i64, payload: PackedByteArray) -> Var
 
 #[cfg(feature = "net_bits")]
 pub(crate) fn fill(packet: &mut Obj, net: &Obj, tick: i64) {
+    fill_view(packet, net, tick, ["view_lag_q", "view_back", "view_span"]);
+}
+#[cfg(feature = "net_bits")]
+pub(crate) fn fill_view(packet: &mut Obj, net: &Obj, tick: i64, fields: [&str; 3]) {
     let (Some(clock), Some(mut interp)) = (obj(net, "clock"), obj(net, "interpolator")) else {
         return;
     };
@@ -285,11 +310,11 @@ pub(crate) fn fill(packet: &mut Obj, net: &Obj, tick: i64) {
             .try_to()
             .unwrap_or(Vector2i::new(-1, -1))
     });
-    packet.set("view_lag_q", &lag.to_variant());
+    packet.set(fields[0], &lag.to_variant());
     let back = tick - i64::from(pair.x);
     let span = i64::from(pair.y) - i64::from(pair.x);
     if pair.x >= 0 && back < 1024 && span < 64 {
-        packet.set("view_back", &back.to_variant());
-        packet.set("view_span", &span.to_variant());
+        packet.set(fields[1], &back.to_variant());
+        packet.set(fields[2], &span.to_variant());
     }
 }

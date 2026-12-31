@@ -225,7 +225,7 @@ impl GSSimRoundFrame {
 
     /// Where every player stands, by id, for the hulls a debug view draws.
     #[func]
-    fn feet_of(&self, players: VarDictionary) -> VarDictionary {
+    pub(crate) fn feet_of(&self, players: VarDictionary) -> VarDictionary {
         crate::calls::hit("GSSimRoundFrame.feet_of");
         let mut feet = VarDictionary::new();
         for (key, body) in players.iter_shared() {

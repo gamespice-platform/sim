@@ -91,6 +91,15 @@ impl Wire {
         let mut get = |row: usize| {
             // A flag without a property asks for the row behind it, whose kind may be any.
             let value = input.get_indexed(command.paths[row].as_ref()?);
+            if row == 5
+                && crate::fc_command::shot_lag(input)
+                && input
+                    .get("move")
+                    .try_to::<Gd<Object>>()
+                    .is_ok_and(|movement| movement.get("buttons").to::<i64>() == 0)
+            {
+                return Some(FieldValue::Int(-1));
+            }
             field_value(&command.rows[row], &value)
         };
         fields_write::write(w, &command.rows, &self.named, &mut get).then_some(())

@@ -7,6 +7,8 @@ mod guns;
 mod hand;
 mod minds;
 mod minds_run;
+#[cfg(feature = "net_bits")]
+pub(crate) mod net;
 mod roles;
 pub(crate) mod tick;
 mod walk;

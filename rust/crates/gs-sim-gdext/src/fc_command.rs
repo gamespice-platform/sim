@@ -21,6 +21,17 @@ static PACKED: Stock = Stock::new(
         "_neutralise",
     ],
 );
+static MM: Stock = Stock::new(
+    "mm_net_command.gd",
+    &[
+        "_write",
+        "_read",
+        "_wire_layout",
+        "_wire_names",
+        "_neutralise",
+        "_sanitise",
+    ],
+);
 static HS: Stock = Stock::new(
     "hs_net_command.gd",
     &[
@@ -90,7 +101,7 @@ static AIRDRIFT: Stock = Stock::new(
 );
 
 fn lagged(input: &Obj, mask: u32) -> bool {
-    [&PLAYLOT, &AIRDRIFT, &HS]
+    [&PLAYLOT, &AIRDRIFT, &HS, &MM]
         .iter()
         .any(|stock| stock.extends(input) && stock.own(input) & mask == 0)
 }
@@ -100,6 +111,18 @@ pub(crate) fn reads_view(input: &Obj) -> bool {
 }
 
 pub(crate) fn clear_view(input: &mut Obj) {
+    if MM.extends(input) {
+        for (field, value) in [
+            ("view_lag_q", -1i64),
+            ("hull_lag_q", -1),
+            ("hull_back", -1),
+            ("hull_span", 0),
+        ] {
+            input.set(field, &value.to_variant());
+        }
+        return;
+    }
+
     KEYS.with(|k| {
         write(input, &k.view_lag_q, -1i64);
         write(input, &k.view_back, -1i64);
@@ -167,6 +190,27 @@ pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArr
             "command:aim",
             "command:reach",
             "command:buttons",
+        ];
+        return Some((rows, names.into_iter().map(GString::from).collect()));
+    }
+    if MM.extends(input) && MM.own(input) & 14 == 0 {
+        let rows = PackedFloat64Array::from([
+            15., 10., -1., 1., 9., 12., 0., 0., 4., 9., -90., 90., 0., 8., 0., 0., 14., 1., 0., 0.,
+            0., 10., 0., 0., 14., 4., 0., 0., 0., 12., 0., 0., 14., 2., 0., 0., 0., 10., 0., 0.,
+            0., 6., 0., 0.,
+        ]);
+        let names = [
+            "move:move",
+            "move:yaw",
+            "move:pitch",
+            "move:buttons",
+            "",
+            "view_lag_q",
+            "",
+            "hull_lag_q",
+            "",
+            "hull_back",
+            "hull_span",
         ];
         return Some((rows, names.into_iter().map(GString::from).collect()));
     }
@@ -437,6 +481,26 @@ pub(crate) fn sanitise(input: &mut Obj, rate: i64) -> bool {
             true
         });
     }
+    if MM.extends(input) && MM.own(input) & 32 == 0 {
+        return KEYS.with(|k| {
+            let Some(mut steps) = held::<Object>(input, &k.move_) else {
+                return false;
+            };
+            let delta = read::<f64>(input, &k.delta).clamp(0., 2. / rate.max(1) as f64);
+            write(input, &k.delta, delta);
+            movement(k, &mut steps);
+            for (field, min, max) in [
+                ("view_lag_q", -1, 1023),
+                ("hull_lag_q", -1, 4095),
+                ("hull_back", -1, 1023),
+                ("hull_span", 0, 63),
+            ] {
+                let value = input.get(field).to::<i64>().clamp(min, max);
+                input.set(field, &value.to_variant());
+            }
+            true
+        });
+    }
     if lagged(input, 32) {
         return KEYS.with(|k| {
             let Some(mut steps) = held::<Object>(input, &k.move_) else {
@@ -558,4 +622,9 @@ fn own(k: &Keys, input: &mut Obj, steps: &mut Obj, fire: &mut Obj) {
         let kept: VarArray = targets.iter_shared().filter(sound).collect();
         write(input, &k.view_targets, kept);
     }
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn shot_lag(input: &Obj) -> bool {
+    MM.extends(input) && MM.own(input) & 1 == 0
 }

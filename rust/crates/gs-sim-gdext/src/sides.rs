@@ -140,7 +140,7 @@ impl GSSimSides {
 
     /// How many on [param side] stand and are not watching.
     #[func]
-    fn up_on(&self, players: AnyDictionary, sides: AnyDictionary, side: i64) -> i64 {
+    pub(crate) fn up_on(&self, players: AnyDictionary, sides: AnyDictionary, side: i64) -> i64 {
         crate::calls::hit("GSSimSides.up_on");
         let sides = crate::any_dict::read(sides);
         roster(players)
