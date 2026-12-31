@@ -1394,7 +1394,7 @@ impl GSSimViewModelFrame {
     }
 
     #[func(gd_self)]
-    fn scope_body_active(this: Gd<Self>, view: Gd<Node3D>) -> bool {
+    pub(crate) fn scope_body_active(this: Gd<Self>, view: Gd<Node3D>) -> bool {
         crate::calls::hit("GSSimViewModelFrame.scope_body_active");
         Look::new(&this, &view).stock_body_active()
     }

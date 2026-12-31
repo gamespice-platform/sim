@@ -333,11 +333,11 @@ fn stock_set(model: &mut Obj, fit: Option<Obj>, world: bool) {
         sight.queue_free();
         model.set("_sight", &Variant::nil())
     }
-    model.call("_fit_sight", &vslice![art]);
+    crate::gs_weapon::sight_fit::sight(model, &art, true);
     let f = model.get("_aim_fraction").to::<f64>();
     let eased = f * f * (3.0 - 2.0 * f);
     if hooks & 16 != 0 {
-        model.call("_apply_aim", &vslice![eased]);
+        crate::gs_weapon::sight_fit::aim(model, eased, true);
     } else if let Ok(native) = model
         .get("_view")
         .try_to::<Gd<crate::zee_weapons::view::GSSimZeeView>>()

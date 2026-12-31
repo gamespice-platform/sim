@@ -497,9 +497,9 @@ fn stock(model: &mut Obj, fit: Option<Obj>, world: bool) {
         sight.queue_free();
         model.set("_sight", &Variant::nil());
     }
-    model.call("_fit_sight", &vslice![art]);
+    super::sight_fit::sight(model, &art, false);
     let aim = model.get("_aim_fraction").to::<f64>().clamp(0., 1.);
-    model.call("_apply_aim", &vslice![aim * aim * (3. - 2. * aim)]);
+    super::sight_fit::aim(model, aim * aim * (3. - 2. * aim), false);
 }
 
 pub(super) fn measure(model: &Obj, art: &Obj) -> Vector3 {

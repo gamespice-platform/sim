@@ -391,7 +391,7 @@ fn model_stage(view: &mut Obj, art: &Obj, zee: bool) {
 fn complete(view: &mut Obj, art: &Obj, zee: bool) {
     if zee {
         model_stage(view, art, true);
-        view.call("_fit_sight", &vslice![art]);
+        super::sight_fit::sight(view, art, true);
         magazine(view, art, true);
         add_art(view, art, true, false);
         view.call("_reach_for", &vslice![art]);
@@ -408,10 +408,10 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
                     view.call("_build_loaded_round", &vslice![art]);
                 }
                 2 => {
-                    view.call("_fit_sight_line", &vslice![art]);
+                    super::sight_fit::line(view, art, false);
                 }
                 3 => {
-                    view.call("_cut_sight", &vslice![art]);
+                    super::sight_fit::cut(view, art, false);
                 }
                 4 => magazine(view, art, false),
                 8 => {

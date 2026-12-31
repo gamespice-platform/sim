@@ -658,3 +658,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 653 | Draw Playlot timer, checkpoint, track and movement statistics in the native HUD. |
 | 654 | Run Smash Copter cannon, drops, specials, quakes and platform impacts in Rust. |
 | 655 | Handle Hide and Seek bridge, input, voice, clock and packet routing in Rust. |
+| 656 | Fit weapon sight lines and update model aim in Rust. |

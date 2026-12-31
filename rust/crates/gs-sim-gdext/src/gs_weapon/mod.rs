@@ -62,6 +62,8 @@ pub(crate) use rig_hooks::sprint_carry;
 pub(crate) mod rig_turn;
 pub(crate) mod scope_lens;
 pub(crate) mod seat;
+#[cfg(feature = "world_hold")]
+mod sight_fit;
 mod spread;
 pub(crate) use spread::spread_now;
 mod tuned;
