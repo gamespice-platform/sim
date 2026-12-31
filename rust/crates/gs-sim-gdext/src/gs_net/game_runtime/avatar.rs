@@ -41,6 +41,8 @@ static CLIENT: Stock = Stock::new(
         "_live_net",
         "_play",
         "_play_waiting",
+        "wear",
+        "wear_model",
     ],
 );
 

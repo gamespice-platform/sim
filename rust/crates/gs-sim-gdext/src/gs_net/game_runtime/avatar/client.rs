@@ -1,6 +1,9 @@
 //! Receives an avatar action and retains a pending loop until the figure or uploaded clip is ready.
 use super::*;
 
+/// Milliseconds before a model whose fetch failed is asked for again (`gs_game_avatar_models.gd` has the same).
+const REFETCH_MS: i64 = 60000;
+
 pub(crate) fn live_net(node: &mut Obj) -> Option<Obj> {
     if !CLIENT.extends(node) || CLIENT.own(node) & 64 != 0 {
         return node.call("_live_net", &[]).try_to().ok();
@@ -32,14 +35,119 @@ pub(crate) fn ask(node: &mut Obj) {
         ask_stock(node);
     }
 }
+/// The figure of `peer`, its bridge told who that is first. None while it is not drawn.
+fn figure_of(node: &mut Obj, peer: i64) -> Option<Obj> {
+    if has(node, "userids", peer) {
+        learn(node, peer);
+    }
+    let figure = node.get("figure_fn").try_to::<Callable>().ok()?;
+    if !figure.is_valid() {
+        return None;
+    }
+    figure.call(&[peer.to_variant()]).try_to().ok()
+}
+/// Whether `wear` has something to hang: the figure is drawn, and is not the one these wearables hang on.
+fn wear_wanted(node: &mut Obj, peer: i64) -> bool {
+    let Some(mut figure) = figure_of(node, peer).filter(|f| f.has_method("skeleton")) else {
+        return false;
+    };
+    if figure.call("skeleton", &[]).is_nil() {
+        return false;
+    }
+    let on = varray![figure.instance_id().to_i64(), get(node, "worn", peer)];
+    get(node, "_worn_on", peer) != on.to_variant()
+}
+/// Whether `wear_model` has something to do: a drawn figure without its model, whose file is here or may be asked for.
+fn model_wanted(node: &mut Obj, models: &Obj, peer: i64) -> bool {
+    let Some(figure) = figure_of(node, peer).filter(|f| f.has_method("wear_model")) else {
+        return false;
+    };
+    let id = get(models, "ids", peer);
+    let on = varray![figure.instance_id().to_i64(), id];
+    if get(models, "_on", peer) == on.to_variant() {
+        return false;
+    }
+    if id.stringify().is_empty() || !node.get("_scenes").call("get", &[id.clone()]).is_nil() {
+        return true;
+    }
+    let tried = models.get("_tried").call("get", &[id]);
+    tried.is_nil() || Time::singleton().get_ticks_msec() as i64 - int(&tried) > REFETCH_MS
+}
+/// A game's `figure_fn` maps peer to player through its bridge (`player_for_peer` or `key_of_peer`), whose map
+/// add_player fills on the server only; a client's is filled here from `userids`. A bridge with
+/// `learn_peer(peer, userid)` does it itself (userid 0: forget).
+fn learn(node: &mut Obj, peer: i64) {
+    if live_net(node).is_none_or(|net| flag(&net, "is_server")) {
+        return;
+    }
+    let figure = node.get("figure_fn").try_to::<Callable>();
+    let Some(owner) = figure
+        .ok()
+        .filter(Callable::is_valid)
+        .and_then(|figure| figure.object())
+    else {
+        return;
+    };
+    let Some(mut bridge) = obj(&owner, "bridge") else {
+        return;
+    };
+    let told = get(node, "userids", peer);
+    let userid = if told.is_nil() { 0 } else { int(&told) };
+    if bridge.has_method("learn_peer") {
+        bridge.call("learn_peer", vslice![peer, userid]);
+        return;
+    }
+    let keyed = bridge.has_method("key_of_peer");
+    if !keyed && !bridge.has_method("player_for_peer") {
+        return;
+    }
+    let table = |name: &str| {
+        let map = bridge.get(name);
+        (map.get_type() == VariantType::DICTIONARY).then_some(name.to_string())
+    };
+    let Some(table) = keyed
+        .then(|| table("_key_of_peer"))
+        .flatten()
+        .or_else(|| table("_player_of_peer"))
+    else {
+        return;
+    };
+    // The game's own entries are left alone: only what was written here is written again.
+    if has(&bridge, &table, peer)
+        && !(has(node, "_seeded", peer)
+            && get(&bridge, &table, peer) == get(node, "_seeded", peer))
+    {
+        return;
+    }
+    if userid <= 0 {
+        erase(&bridge, &table, peer);
+        erase(node, "_seeded", peer);
+        return;
+    }
+    let value = if !keyed {
+        userid.to_variant()
+    } else if bridge.has_method("session_key") {
+        bridge.call("session_key", &[userid.to_variant()])
+    } else {
+        get(node, "_keys", peer)
+    };
+    set(&bridge, &table, peer, &value);
+    set(node, "_seeded", peer, &value);
+}
 fn retry_stock(node: &mut Obj) {
     if let Some(models) = obj(node, "models") {
+        let own = CLIENT.own(node) & 1024 != 0;
         for peer in keys(&models, "ids") {
-            node.call("wear_model", &[peer.to_variant()]);
+            if own || model_wanted(node, &models, peer) {
+                node.call("wear_model", &[peer.to_variant()]);
+            }
         }
     }
+    let own = CLIENT.own(node) & 512 != 0;
     for peer in keys(node, "worn") {
-        node.call("wear", &[peer.to_variant()]);
+        if own || wear_wanted(node, peer) {
+            node.call("wear", &[peer.to_variant()]);
+        }
     }
     for peer in keys(node, "_waiting") {
         waiting(node, peer);
@@ -99,7 +207,7 @@ fn queue(node: &Obj, peer: i64, id: &GString, looping: bool, elapsed: f64) {
 fn play_stock(node: &mut Obj, peer: i64, id: GString, looping: bool, elapsed: f64) {
     erase(node, "_waiting", peer);
     if has(node, "userids", peer) {
-        node.call("_learn", &[peer.to_variant()]);
+        learn(node, peer);
     }
     let figure = node.get("figure_fn");
     let figure = if figure.call("is_valid", &[]).booleanize() {
@@ -214,7 +322,7 @@ fn peer(node: &mut Obj, message: &Obj) {
             models.call("forget", &[actor.to_variant()]);
         }
     }
-    node.call("_learn", &[actor.to_variant()]);
+    learn(node, actor);
 }
 fn model_rx(node: &mut Obj, message: &Obj) {
     let actor = whole(message, "actor");
@@ -295,6 +403,10 @@ impl GSSimGameFrameNode {
     #[func(gd_self)]
     fn _ask(this: Gd<Self>) {
         ask_stock(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _learn(this: Gd<Self>, peer_id: i64) {
+        learn(&mut this.upcast(), peer_id);
     }
     #[func(gd_self)]
     fn _live_net(this: Gd<Self>) -> Option<Obj> {

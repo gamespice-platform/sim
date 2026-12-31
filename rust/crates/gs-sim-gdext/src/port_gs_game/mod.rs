@@ -3,3 +3,4 @@
 #[cfg(feature = "present")]
 mod crowd_lod;
 pub(crate) mod loading;
+mod stats_board;
