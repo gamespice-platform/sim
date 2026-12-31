@@ -365,6 +365,11 @@ pub(super) fn report(fx: &mut Gd<Node3D>, id: &StringName, kind: &StringName, at
     }
 }
 
+pub(super) fn impact(fx: &mut Gd<Node3D>, at: Vector3, db: f64) {
+    let stream = sound().and_then(|mut sound| sounds::stream(&mut sound, &"impact".into()));
+    say(fx, stream, at, db)
+}
+
 pub(super) fn casing(fx: &mut Gd<Node3D>, at: Vector3, delay: f64) {
     if !stock(fx, 4096) {
         fx.call("_schedule_casing", &vslice![at, delay]);

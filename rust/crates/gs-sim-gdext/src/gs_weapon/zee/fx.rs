@@ -4,6 +4,8 @@ use crate::stock::Stock;
 use godot::classes::{MeshInstance3D, PhysicsRayQueryParameters3D};
 use godot::global::randf_range;
 use godot::prelude::*;
+#[cfg(feature = "present")]
+mod draw;
 static FX: Stock = Stock::new(
     "zee_shot_fx.gd",
     &[
@@ -14,6 +16,17 @@ static FX: Stock = Stock::new(
         "_flash",
         "advance",
         "_mesh",
+        "_tracer",
+        "_beam",
+        "_rail_beam",
+        "play_impact",
+        "_impact",
+        "_mark",
+        "_add",
+        "_pack_flash",
+        "_flash_light",
+        "_pack_flash_light",
+        "play_body_hit",
     ],
 );
 static NATIVE: Stock = Stock::new(
@@ -146,6 +159,11 @@ fn flash(
     id: &StringName,
     first: bool,
 ) {
+    #[cfg(feature = "present")]
+    if stock(fx, 16) {
+        draw::flash(fx, at, size, class, id, first);
+        return;
+    }
     fx.call("_flash", &vslice![at, size, class, id, first]);
 }
 
@@ -162,6 +180,18 @@ fn trace(
         fx.call("_trace", &vslice![muzzle, eye, dir, reach, beam, rail]);
         return;
     }
+    stock_trace(fx, muzzle, eye, dir, reach, beam, rail)
+}
+
+fn stock_trace(
+    fx: &mut Gd<Node3D>,
+    muzzle: Vector3,
+    eye: Vector3,
+    dir: Vector3,
+    reach: f64,
+    beam: bool,
+    rail: bool,
+) {
     let dir = dir.normalized_or_zero();
     if !dir.is_finite() || dir.is_zero_approx() {
         return;
@@ -179,23 +209,17 @@ fn trace(
             end = at.to()
         }
     }
-    let method = if rail {
-        "_rail_beam"
-    } else if beam {
-        "_beam"
-    } else {
-        "_tracer"
-    };
-    fx.call(method, &vslice![muzzle, end]);
-    if !found.is_empty() {
-        fx.call(
-            "play_impact",
-            &vslice![
+    #[cfg(feature = "present")]
+    {
+        draw::streak(fx, muzzle, end, beam, rail);
+        if !found.is_empty() {
+            draw::hit(
+                fx,
                 end,
-                found.at("normal"),
-                found.get("collider").unwrap_or_default()
-            ],
-        );
+                found.at("normal").to(),
+                found.get("collider").and_then(|v| v.try_to::<Obj>().ok()),
+            )
+        }
     }
 }
 
@@ -446,6 +470,55 @@ fn retire(pool: &mut Obj, row: VarDictionary, pooled: &Variant, max: &Variant) {
 
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    #[func]
+    fn zee_trace(
+        mut fx: Gd<Node3D>,
+        muzzle: Vector3,
+        eye: Vector3,
+        direction: Vector3,
+        reach: f64,
+        beam: bool,
+        rail: bool,
+    ) {
+        stock_trace(&mut fx, muzzle, eye, direction, reach, beam, rail)
+    }
+    #[func]
+    fn zee_streak(mut fx: Gd<Node3D>, from: Vector3, to: Vector3, beam: bool, rail: bool) {
+        #[cfg(feature = "present")]
+        draw::stock_streak(&mut fx, from, to, beam, rail)
+    }
+    #[func]
+    fn zee_flash(
+        mut fx: Gd<Node3D>,
+        at: Transform3D,
+        size: f64,
+        class: StringName,
+        id: StringName,
+        first: bool,
+    ) {
+        #[cfg(feature = "present")]
+        draw::flash(&mut fx, at, size, &class, &id, first)
+    }
+    #[func]
+    fn zee_burst(mut fx: Gd<Node3D>, at: Vector3, normal: Vector3, body: bool, mark: bool) {
+        #[cfg(feature = "present")]
+        draw::stock_burst(&mut fx, at, normal, body, mark)
+    }
+    #[func]
+    fn zee_mark(mut fx: Gd<Node3D>, at: Vector3, normal: Vector3) {
+        #[cfg(feature = "present")]
+        draw::stock_mark(&mut fx, at, normal)
+    }
+    #[func]
+    fn zee_body_hit(mut fx: Gd<Node3D>, at: Vector3, direction: Vector3) {
+        #[cfg(feature = "present")]
+        draw::body_hit(&mut fx, at, direction)
+    }
+    #[func]
+    fn zee_impact(mut fx: Gd<Node3D>, at: Vector3, normal: Vector3, collider: Option<Obj>) {
+        #[cfg(feature = "present")]
+        draw::impact(&mut fx, at, normal, collider)
+    }
     #[func]
     fn zee_shot(mut fx: Gd<Node3D>, outcome: Option<Obj>, at: Transform3D, id: StringName) {
         if let Some(outcome) = outcome {

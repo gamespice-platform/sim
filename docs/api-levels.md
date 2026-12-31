@@ -586,3 +586,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 581 | Move Playlot packet events and shared player death records into Rust. |
 | 582 | Move flashlight switches, beam ranking, touch controls and killcam recording into Rust. |
 | 583 | Move Playlot requests, weapon drop mirrors and shared chat encoding into Rust. |
+| 584 | Move Zee muzzle flashes, beams, tracers and impact effects into Rust. |

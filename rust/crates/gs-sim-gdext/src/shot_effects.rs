@@ -300,14 +300,14 @@ impl GSSimShotEffects {
 
     /// A bullet mark drawn by [param node], newest last.
     #[func]
-    fn push_mark(&mut self, node: Gd<Node3D>) {
+    pub(crate) fn push_mark(&mut self, node: Gd<Node3D>) {
         crate::calls::hit("GSSimShotEffects.push_mark");
         self.marks.push((node, self.clock));
     }
 
     /// Drops the oldest mark.
     #[func]
-    fn pop_mark(&mut self) {
+    pub(crate) fn pop_mark(&mut self) {
         crate::calls::hit("GSSimShotEffects.pop_mark");
         if !self.marks.is_empty() {
             self.marks.remove(0);
