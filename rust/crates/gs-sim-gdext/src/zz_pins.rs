@@ -194,7 +194,7 @@ impl GSSimZzPins {
     /// Before the survivors move: the velocity of everybody held in [param pins] (`ZzPins`), towards where they are
     /// being taken.
     #[func(gd_self)]
-    fn steer(_this: Gd<Self>, mut pins: Gd<Object>) {
+    pub(crate) fn steer(_this: Gd<Self>, mut pins: Gd<Object>) {
         crate::calls::hit("GSSimZzPins.steer");
         let victims = ids(&pins);
         if victims.is_empty() {
@@ -224,7 +224,7 @@ impl GSSimZzPins {
 
     /// After they moved: every special sits where it should on its victim, and does its damage.
     #[func(gd_self)]
-    fn advance(_this: Gd<Self>, mut pins: Gd<Object>, delta: f64) {
+    pub(crate) fn advance(_this: Gd<Self>, mut pins: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimZzPins.advance");
         let victims = ids(&pins);
         if victims.is_empty() {

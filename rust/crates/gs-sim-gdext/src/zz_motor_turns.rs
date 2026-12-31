@@ -99,7 +99,7 @@ impl GSSimZzMotorTurns {
     /// tick, and a far one (hands free, no zombie close, none of the people in `players` within `stride` metres) once in
     /// `every_far`. Whoever is down, pinned or using something decides every tick; with `every_far` 0 everybody does.
     #[func]
-    fn deciding(
+    pub(crate) fn deciding(
         &mut self,
         players: AnyDictionary,
         roster: AnyArray,
@@ -141,7 +141,7 @@ impl GSSimZzMotorTurns {
     /// Per entry of `players`, in order: the seconds its motor owes on top of this tick's `delta`, or -1 to skip the
     /// motor. A still stand-in runs one tick in `idle_every`; a far one (see `deciding`) every second tick.
     #[func]
-    fn turns(
+    pub(crate) fn turns(
         &mut self,
         players: AnyDictionary,
         memories: AnyDictionary,

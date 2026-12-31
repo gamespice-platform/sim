@@ -76,6 +76,15 @@ fn candidate() -> Option<Variant> {
     Some(found)
 }
 
+pub(crate) fn run(mut horde: Obj, delta: f64, ticks: i64) {
+    static HORDE: Stock = Stock::new("zz_horde.gd", &["tick"]);
+    if !HORDE.extends(&horde) || HORDE.own(&horde) != 0 {
+        horde.call("tick", &[delta.to_variant(), ticks.to_variant()]);
+        return;
+    }
+    tick(&mut horde, delta, ticks);
+}
+
 fn tick(horde: &mut Obj, step: f64, ticks: i64) {
     let Some(spawner) = obj(horde, "spawner") else {
         return;

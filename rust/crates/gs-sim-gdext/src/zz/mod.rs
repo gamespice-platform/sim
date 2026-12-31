@@ -8,7 +8,7 @@ mod around;
     feature = "threat",
     feature = "seek"
 ))]
-mod bots;
+pub(crate) mod bots;
 #[cfg(all(
     feature = "survivors",
     feature = "brain",

@@ -4,7 +4,9 @@
 
 mod hands;
 mod held_use;
+mod tick;
 mod upkeep;
+pub(crate) use tick::step_game;
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -317,6 +319,11 @@ pub struct GSSimZzRoster {
 
 #[godot_api]
 impl GSSimZzRoster {
+    #[func]
+    fn step_team(mut host: Gd<Object>, game: Gd<Object>, tick: i64, delta: f64, bodies_only: bool) {
+        tick::step(&mut host, &game, tick, delta, bodies_only);
+    }
+
     /// `fire` is the movement command's fire bit.
     #[func]
     fn setup(&mut self, fire: i64) {

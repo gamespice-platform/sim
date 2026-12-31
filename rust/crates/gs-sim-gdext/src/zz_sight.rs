@@ -90,7 +90,7 @@ impl GSSimZzSight {
     /// instead of the rays and the smoke, for a game that changed them.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn look(
+    pub(crate) fn look(
         mut this: Gd<Self>,
         horde: Gd<Object>,
         team: AnyArray,

@@ -538,3 +538,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 533 | Run Zombie Zone server entry, seat pulls and mirror updates through shared transport. |
 | 534 | Use native Zombie Zone seat pulls and server command dispatch. |
 | 535 | Move Zombie Zone shots, grenade clocks, knife release and bullet flight into Rust. |
+| 536 | Drive Zombie Zone survivor lanes, bot decisions, gait and sight in native roster passes. |

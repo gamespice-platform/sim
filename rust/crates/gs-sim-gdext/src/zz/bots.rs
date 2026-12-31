@@ -909,6 +909,13 @@ impl GSSimZzBots {
 
 #[godot_api]
 impl GSSimZzBots {
+    #[func]
+    fn drive_team(owner: Gd<Object>, delta: f64) {
+        if let Some(game) = object(owner.get("game")) {
+            drive_team(&game, delta)
+        }
+    }
+
     /// One tick of every stand-in in `team`: decides, aims, walks, and hands each command to its controller.
     /// `memories` is the owner's own table, player id to memory.
     #[func(gd_self)]
@@ -1131,4 +1138,164 @@ impl GSSimZzBots {
             |drive, bot| drive.persona_act(bot),
         )
     }
+}
+
+pub(crate) fn drive_team(game: &Gd<Object>, delta: f64) {
+    use crate::game_frame::{num, obj};
+    use crate::stock::Stock;
+    use crate::zz_motor_turns::GSSimZzMotorTurns;
+    use crate::zz_tick::{flag, global, int};
+    static BOTS: Stock = Stock::new(
+        "zz_bots.gd",
+        &[
+            "drive",
+            "_deciding",
+            "_look",
+            "_stock_ray",
+            "_sees_from",
+            "_sees_zombie",
+            "_aim_point",
+            "_head_point",
+        ],
+    );
+    let Some(mut owner) = obj(game, "bots") else {
+        return;
+    };
+    let hooks = BOTS.own(&owner);
+    if !BOTS.extends(&owner) || hooks & 1 != 0 {
+        owner.call("drive", &[delta.to_variant()]);
+        return;
+    }
+    let (Some(config), Ok(players), Ok(memory), Ok(bots), Ok(mut motors), Some(commands)) = (
+        obj(game, "config"),
+        game.get("players").try_to::<AnyDictionary>(),
+        owner.get("_state").try_to::<AnyDictionary>(),
+        owner.get("_bots").try_to::<Gd<GSSimZzBots>>(),
+        game.get("motor_turns").try_to::<Gd<GSSimZzMotorTurns>>(),
+        global("GSFpsCommand").and_then(|script| script.try_cast::<Script>().ok()),
+    ) else {
+        return;
+    };
+    let cost = global("GSFrameCost").filter(|script| flag(script, "enabled"));
+    let start = cost.as_ref().map_or(0, |_| crate::zz_tick::usec());
+    let roster = crate::zz_asks::survivors_array(game);
+    let held = owner.get("_roster");
+    held.call("clear", &[]);
+    held.call("append_array", &[roster.to_variant()]);
+    owner.set("_roster_live", &true.to_variant());
+    let idle = int(game, "phase") == 0;
+    let tick = int(game, "_tick");
+    let ray = if hooks & 8 != 0 {
+        owner.call("_stock_ray", &[]).try_to().ok()
+    } else if hooks & 240 != 0 {
+        None
+    } else {
+        wall_ray(game)
+    };
+    let team = if hooks & 2 != 0 {
+        owner
+            .call("_deciding", &[])
+            .try_to()
+            .unwrap_or_else(|_| crate::any_dict::no_array())
+    } else {
+        let every = if idle {
+            0
+        } else {
+            int(&config, "bot_decide_every_far").max(1)
+        };
+        let team = motors.bind_mut().deciding(
+            players,
+            roster.clone(),
+            memory.clone(),
+            tick,
+            num(&config, "bot_motor_stride_far"),
+            every,
+        );
+        if !idle {
+            if hooks & 4 != 0 {
+                owner.call("_look", &[team.to_variant()]);
+            } else if let Some(horde) = obj(game, "horde")
+                .filter(|h| flag(h, "crowd_native") && !h.get("threat_native").is_nil())
+                && let Ok(sight) = owner
+                    .get("_sight")
+                    .try_to::<Gd<crate::zz_sight::GSSimZzSight>>()
+            {
+                let hook = if ray.is_some() {
+                    Callable::invalid()
+                } else {
+                    owner.callable("_sees_zombie")
+                };
+                crate::zz_sight::GSSimZzSight::look(
+                    sight,
+                    horde,
+                    team.clone().upcast_any_array(),
+                    memory.clone(),
+                    tick,
+                    num(&config, "bot_sight"),
+                    num(&config, "bot_calm_radius"),
+                    ray.clone(),
+                    hook,
+                );
+            }
+        }
+        team.upcast_any_array()
+    };
+    GSSimZzBots::drive(bots, owner.clone(), team, ray, commands, memory.clone());
+    if let Ok(mut gait) = owner
+        .get("_gait")
+        .try_to::<Gd<crate::zz_gait::GSSimZzGait>>()
+    {
+        gait.bind_mut().drive(roster, crate::any_dict::read(memory));
+    }
+    owner.set("_roster_live", &false.to_variant());
+    if let Some(mut cost) = cost {
+        cost.call(
+            "add",
+            &[StringName::from("zz.bots").to_variant(), start.to_variant()],
+        );
+    }
+}
+
+pub(super) fn wall_ray(game: &Gd<Object>) -> Option<Gd<GSSimSightRay>> {
+    use crate::game_frame::obj;
+    use crate::stock::Stock;
+    static GAME: Stock = Stock::new("zz_game.gd", &["wall_ray", "clear_between"]);
+    if !GAME.extends(game) || GAME.own(game) & 1 != 0 {
+        return game.clone().call("wall_ray", &[]).try_to().ok();
+    }
+    if GAME.own(game) & 2 != 0 {
+        return None;
+    }
+    if let Some(senses) = obj(game, "horde").and_then(|h| obj(&h, "senses"))
+        && senses
+            .get_script()
+            .is_some_and(|script| !script.get_path().to_string().ends_with("/gs_npc_senses.gd"))
+    {
+        return None;
+    }
+    let mut rays = obj(game, "sight_rays")?;
+    let mut ray = rays.get("_native").try_to::<Gd<GSSimSightRay>>().ok()?;
+    let space = game
+        .clone()
+        .try_cast::<godot::classes::Node3D>()
+        .ok()?
+        .get_world_3d()?
+        .get_direct_space_state()?;
+    let mask = crate::zz_asks::world_mask(game);
+    if rays.get("_space") != space.to_variant() || crate::zz_tick::int(&rays, "_mask") != mask {
+        rays.set("_space", &space.to_variant());
+        rays.set("_mask", &mask.to_variant());
+        ray.bind_mut().bind(
+            Some(space),
+            mask,
+            Array::new(),
+            None,
+            None,
+            0,
+            Vector3::ZERO,
+            0.0,
+            0.0,
+        );
+    }
+    Some(ray)
 }

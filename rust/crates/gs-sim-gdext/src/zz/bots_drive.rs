@@ -754,10 +754,10 @@ impl Drive {
             }
             flies = object(held.get("tuning")).map_or(0.0, |tuning| field(&tuning, "max_range"));
         }
-        let ray = self.ray.clone().or_else(|| {
-            let walls = self.game.call("wall_ray", &[]);
-            walls.try_to().ok()
-        });
+        let ray = self
+            .ray
+            .clone()
+            .or_else(|| super::bots::wall_ray(&self.game));
         let clear = if ray.is_some() {
             Callable::invalid()
         } else {

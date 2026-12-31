@@ -26,7 +26,7 @@ impl GSSimZzGait {
 
     /// `roster` is the team, `memories` the bots' `player_id -> memory` with `last_command`, `goal` and `aiming`.
     #[func]
-    fn drive(&mut self, roster: AnyArray, memories: VarDictionary) {
+    pub(crate) fn drive(&mut self, roster: AnyArray, memories: VarDictionary) {
         crate::calls::hit("GSSimZzGait.drive");
         for entry in roster.iter_shared() {
             let Some(player) = object(entry) else {
