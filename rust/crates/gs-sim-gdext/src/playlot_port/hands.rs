@@ -422,20 +422,48 @@ pub(super) fn eye_at(
         let own = PLAYER.own(player);
         let from = if own & 1 != 0 && state == &controller.get("state").to::<Gd<Object>>() {
             player.clone().call(&k.eye_position, &[]).try_to().ok()?
-        } else if MOTOR.own(&motor) != 0 {
-            motor
-                .clone()
-                .call(&k.eye_position, &[state.to_variant()])
-                .to()
         } else {
-            let tunables = held::<Object>(&motor, &k.tunables)?;
-            let stand: f64 = read(&tunables, &k.stand_height);
-            let crouch: f64 = read(&tunables, &k.crouch_height);
-            let share = read::<f64>(state, &k.crouch_fraction).clamp(0.0, 1.0);
-            let up = stand + (crouch - stand) * share - read::<f64>(&tunables, &k.radius) * 0.5;
-            read::<Vector3>(state, &k.position) + Vector3::new(0.0, up as f32, 0.0)
+            motor_eye(k, &motor, state)?
         };
         Some(from)
+    })
+}
+
+/// `GSFpsMotor.eye_position` of `state`.
+fn motor_eye(k: &Keys, motor: &Gd<Object>, state: &Gd<Object>) -> Option<Vector3> {
+    if MOTOR.own(motor) != 0 {
+        let eye = motor
+            .clone()
+            .call(&k.eye_position, &[state.to_variant()]);
+        return eye.try_to().ok();
+    }
+    let tunables = held::<Object>(motor, &k.tunables)?;
+    let stand: f64 = read(&tunables, &k.stand_height);
+    let crouch: f64 = read(&tunables, &k.crouch_height);
+    let share = read::<f64>(state, &k.crouch_fraction).clamp(0.0, 1.0);
+    let up = stand + (crouch - stand) * share - read::<f64>(&tunables, &k.radius) * 0.5;
+    Some(read::<Vector3>(state, &k.position) + Vector3::new(0.0, up as f32, 0.0))
+}
+
+fn state_aim(k: &Keys, state: &Gd<Object>) -> Vector3 {
+    let [x, y, z] = aim_direction(read(state, &k.yaw), read(state, &k.pitch));
+    Vector3::new(x, y, z)
+}
+
+/// The stock eye of `player`, whatever its script overrides: an override's `super` call lands here.
+pub(super) fn stock_eye(player: &Gd<Object>) -> Option<Vector3> {
+    KEYS.with(|k| {
+        let controller = held::<Object>(player, &k.controller)?;
+        let state = held::<Object>(&controller, &k.state)?;
+        motor_eye(k, &held::<Object>(&controller, &k.motor)?, &state)
+    })
+}
+
+/// The stock aim of `player`, whatever its script overrides.
+pub(super) fn stock_aim(player: &Gd<Object>) -> Option<Vector3> {
+    KEYS.with(|k| {
+        let controller = held::<Object>(player, &k.controller)?;
+        Some(state_aim(k, &held::<Object>(&controller, &k.state)?))
     })
 }
 
@@ -448,8 +476,7 @@ fn eye(k: &Keys, player: &Gd<Object>) -> Option<(Vector3, Vector3)> {
     let aim = if own & 2 != 0 {
         player.clone().call(&k.aim_direction, &[]).try_to().ok()?
     } else {
-        let [x, y, z] = aim_direction(read(&state, &k.yaw), read(&state, &k.pitch));
-        Vector3::new(x, y, z)
+        state_aim(k, &state)
     };
     Some((from, aim))
 }

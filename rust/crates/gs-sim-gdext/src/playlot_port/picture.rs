@@ -1,5 +1,6 @@
 //! Camera, local and remote flashlights and liquid crossings. The client caches the map's
 //! expanded water boxes until the map replaces its liquid array or edits its length.
+use super::players::GSSimPlaylotPlayer;
 use super::{child, flag, object, vector};
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
@@ -9,13 +10,68 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 static PLAYER: Stock = Stock::new(
     "playlot_player_base.gd",
-    &["present_camera", "render_eye_position", "_kick_landing"],
+    &["present_camera", "render_eye_position"],
 );
 static CLIENT: Stock = Stock::new(
     "playlot_client_fx.gd",
     &["_splash_check", "_rebuild_wet_boxes", "_present_splashes"],
 );
 static PRESENT: Stock = Stock::new("playlot_presentation.gd", &["on_splash", "on_beacon"]);
+
+#[godot_api(secondary)]
+impl GSSimPlaylotPlayer {
+    /// Writes `camera` for this frame: the interpolated eye, the view's angles, and the motion cues on top, plus `shake`
+    /// (metres) and `punch` (degrees, x pitch y yaw: the recoil's camera half). `base_fov` is the lens before the
+    /// widening and `zoom` a gun's aim (1 at the hip). The one place the first-person camera is written.
+    #[func(gd_self)]
+    fn present_camera(
+        this: Gd<Self>,
+        camera: Gd<Camera3D>,
+        delta: f64,
+        base_fov: f64,
+        #[opt(default = Vector3::ZERO)] shake: Vector3,
+        #[opt(default = Vector2::ZERO)] punch: Vector2,
+        #[opt(default = 1.0)] zoom: f64,
+    ) {
+        let mut player = this.upcast();
+        draw(&mut player, &camera, delta, base_fov, shake, punch, zoom);
+    }
+
+    /// Where the eye is for aim, reach and every trace: the controller's last tick.
+    #[func(gd_self)]
+    fn eye_position(this: Gd<Self>) -> Vector3 {
+        super::hands::stock_eye(&this.upcast()).unwrap_or_default()
+    }
+
+    #[func(gd_self)]
+    fn aim_direction(this: Gd<Self>) -> Vector3 {
+        super::hands::stock_aim(&this.upcast()).unwrap_or_default()
+    }
+
+    /// Where the eye is DRAWN this frame: the last two ticks blended by how far this frame sits between them. This is the
+    /// camera's alone. Not blended while riding: the controller is not simulated in a vehicle, so its previous tick is
+    /// stale and the blend would drag the view backwards.
+    #[func(gd_self)]
+    fn render_eye_position(this: Gd<Self>) -> Vector3 {
+        let player = this.upcast();
+        drawn_eye(&player).unwrap_or_default()
+    }
+}
+
+fn drawn_eye(player: &Obj) -> Option<Vector3> {
+    let controller = child(player, "controller")?;
+    let state = child(&controller, "state")?;
+    let drawn = drawn_state(player, &controller, &state);
+    super::hands::eye_at(player, &controller, &drawn)
+}
+
+fn drawn_state(player: &Obj, controller: &Obj, state: &Obj) -> Obj {
+    use crate::player_controller::controller_draw::render_state;
+    if flag(player, "riding") {
+        return state.clone();
+    }
+    object(&render_state(controller.clone())).unwrap_or_else(|| state.clone())
+}
 
 pub(super) fn camera(
     player: &mut Obj,
@@ -26,15 +82,27 @@ pub(super) fn camera(
     punch: Vector2,
     zoom: f64,
 ) {
-    use crate::player_controller::{controller_draw, view_motion};
-    let overrides = PLAYER.own(player);
-    if overrides & 1 != 0 {
+    if PLAYER.own(player) & 1 != 0 {
         player.call(
             "present_camera",
             &vslice![camera, delta, fov, shake, punch, zoom],
         );
         return;
     }
+    draw(player, camera, delta, fov, shake, punch, zoom);
+}
+
+fn draw(
+    player: &mut Obj,
+    camera: &Gd<Camera3D>,
+    delta: f64,
+    fov: f64,
+    shake: Vector3,
+    punch: Vector2,
+    zoom: f64,
+) {
+    use crate::player_controller::view_motion;
+    let overrides = PLAYER.own(player);
     let Some(controller) = child(player, "controller") else {
         return;
     };
@@ -42,34 +110,27 @@ pub(super) fn camera(
         return;
     };
     let riding = flag(player, "riding");
-    let drawn = if riding {
-        state.clone()
-    } else {
-        object(&controller_draw::render_state(controller.clone())).unwrap_or_else(|| state.clone())
-    };
+    let drawn = drawn_state(player, &controller, &state);
     let mut extra = Vector3::ZERO;
     let mut widen = 0.0;
     if let Some(mut motion) = child(player, "camera_motion") {
         if !riding {
-            if overrides & 4 != 0 {
-                player.call("_kick_landing", &[drawn.to_variant()]);
-            } else {
-                let impact = player.get("_landing_impact").to::<f64>();
-                if impact > 0.0
-                    && (vector(&drawn, "position").y <= vector(&state, "position").y + 0.005
-                        || state.get("tick").to::<i64>()
-                            > player.get("_landing_tick").to::<i64>() + 1)
+            // A landing is held until the drawn eye reaches the floor: the signal comes from the tick that lands, and the
+            // frames after it still draw part of the fall.
+            let impact = player.get("_landing_impact").to::<f64>();
+            if impact > 0.0
+                && (vector(&drawn, "position").y <= vector(&state, "position").y + 0.005
+                    || state.get("tick").to::<i64>() > player.get("_landing_tick").to::<i64>() + 1)
+            {
+                if let Ok(mut native) = motion
+                    .get("native")
+                    .try_to::<Gd<view_motion::GSSimFpsViewMotion>>()
                 {
-                    if let Ok(mut native) = motion
-                        .get("native")
-                        .try_to::<Gd<view_motion::GSSimFpsViewMotion>>()
-                    {
-                        native.bind_mut().note_landing(motion.clone(), impact);
-                    } else {
-                        motion.call("note_landing", &[impact.to_variant()]);
-                    }
-                    player.set("_landing_impact", &0.0.to_variant());
+                    native.bind_mut().note_landing(motion.clone(), impact);
+                } else {
+                    motion.call("note_landing", &[impact.to_variant()]);
                 }
+                player.set("_landing_impact", &0.0.to_variant());
             }
         }
         (extra, widen) = view_motion::camera(motion, drawn.clone(), delta, riding);
