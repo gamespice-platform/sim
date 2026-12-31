@@ -366,8 +366,8 @@ impl GSSimZzFrame {
 
     #[func]
     fn buy_item(id: GString, mut client: Obj) {
-        if let Some(mut bridge) = obj(&client, "bridge").filter(|_| !flag(&client, "_offline")) {
-            bridge.call("ask_buy", vslice![id]);
+        if let Some(bridge) = obj(&client, "bridge").filter(|_| !flag(&client, "_offline")) {
+            crate::zz_ticks::net::ask_item(bridge, &id, None, false);
         } else if let (Some(mut shop), Some(mut player)) = (
             obj(&client, "game").and_then(|g| obj(&g, "shop")),
             obj(&client, "player"),

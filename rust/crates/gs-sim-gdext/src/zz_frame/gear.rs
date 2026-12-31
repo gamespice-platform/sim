@@ -26,12 +26,7 @@ fn gear(client: &mut Obj, id: &StringName, drop: bool) {
         return;
     }
     if let Some(bridge) = obj(client, "bridge").filter(|_| !flag(client, "_offline")) {
-        let mut w = gs_sim_snapshot::Writer::new();
-        crate::net_bits::stream::write_text(&mut w, &id.to_string(), 64);
-        w.write_varint(i64::from(drop));
-        bridge
-            .clone()
-            .call("_ask", vslice![5, PackedByteArray::from(w.bytes)]);
+        crate::zz_ticks::net::ask_item(bridge, &GString::from(id), Some(i64::from(drop)), true);
     } else {
         let Some(mut layer) = obj(&game, "weapon_layer") else {
             return;

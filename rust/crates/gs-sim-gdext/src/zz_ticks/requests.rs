@@ -85,18 +85,30 @@ fn request(mut bridge: Obj, message: Obj) {
                 asked.set("code", code);
                 asked.set("ok", true);
                 bridge.call("_fit_asked", &[peer.to_variant(), asked.to_variant()]);
-            } else if let Some(owner) = player(&bridge, peer)
+            } else if let Some(mut owner) = player(&bridge, peer)
                 && let Some(mut layer) =
                     obj(&bridge, "game").and_then(|game| obj(&game, "weapon_layer"))
             {
-                layer.call(
-                    "gear",
-                    &[
-                        owner.to_variant(),
-                        weapon.to_variant(),
-                        (code == 1).to_variant(),
-                    ],
-                );
+                #[cfg(all(
+                    feature = "motor",
+                    feature = "players",
+                    feature = "events",
+                    feature = "hull_view",
+                    feature = "survivors",
+                    feature = "zombie",
+                    feature = "weapon"
+                ))]
+                crate::zz_roster::gear(&mut layer, &mut owner, &weapon, code == 1);
+                #[cfg(not(all(
+                    feature = "motor",
+                    feature = "players",
+                    feature = "events",
+                    feature = "hull_view",
+                    feature = "survivors",
+                    feature = "zombie",
+                    feature = "weapon"
+                )))]
+                layer.call("gear", vslice![owner, weapon, code == 1]);
             }
         }
         _ => {}
@@ -132,17 +144,12 @@ impl GSSimZzNetworkNode {
 
     #[func(gd_self)]
     fn ask_buy(this: Gd<Self>, item_id: GString) {
-        let mut w = Writer::new();
-        write_text(&mut w, &item_id.to_string(), 64);
-        ask(this.upcast(), 3, PackedByteArray::from(w.bytes));
+        super::ask_item(this.upcast(), &item_id, None, false);
     }
 
     #[func(gd_self)]
     fn ask_fit(this: Gd<Self>, weapon_id: StringName, code: i64) {
-        let mut w = Writer::new();
-        write_text(&mut w, &weapon_id.to_string(), 64);
-        w.write_varint(code.max(0));
-        ask(this.upcast(), 4, PackedByteArray::from(w.bytes));
+        super::ask_item(this.upcast(), &GString::from(&weapon_id), Some(code), false);
     }
 
     #[func(gd_self)]

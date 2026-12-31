@@ -125,9 +125,9 @@ fn send(client: &Obj, fit: &mut Obj) {
     let Some((def, mut cat)) = base(client, &id) else {
         return;
     };
-    if let Some(mut bridge) = obj(client, "bridge").filter(|_| !flag(client, "_offline")) {
+    if let Some(bridge) = obj(client, "bridge").filter(|_| !flag(client, "_offline")) {
         let code = fitting::encode(&mut cat, &def, fit);
-        bridge.call("ask_fit", vslice![id, code]);
+        crate::zz_ticks::net::ask_item(bridge, &GString::from(&id), Some(code), false);
     } else if let (Some(mut game), Some(player)) = (
         obj(client, "game").filter(|game| flag(game, "authoritative")),
         obj(client, "player"),

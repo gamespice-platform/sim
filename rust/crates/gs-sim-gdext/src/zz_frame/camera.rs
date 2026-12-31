@@ -171,8 +171,8 @@ fn spectate(client: &mut Obj, direction: i64) {
     } else {
         notices::play(client, "ui_click");
     }
-    if let Some(mut bridge) = obj(client, "bridge") {
-        bridge.call("ask_spectate", vslice![direction]);
+    if let Some(bridge) = obj(client, "bridge") {
+        crate::zz_ticks::net::ask_spectate(bridge, direction);
         return;
     }
     let (Some(mut host), Some(player)) = (

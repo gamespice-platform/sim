@@ -537,6 +537,28 @@ fn receive_input(mut bridge: Obj, peer: i64, bytes: PackedByteArray) -> Variant 
     input_path::queue(&buffer, &commands, &result)
 }
 
+pub(crate) fn ask_spectate(bridge: Obj, direction: i64) {
+    let mut w = Writer::new();
+    w.write_bits(direction.clamp(-1, 1) + 1, 2);
+    ask(bridge, 2, PackedByteArray::from(w.bytes));
+}
+
+pub(crate) fn ask_item(bridge: Obj, id: &GString, code: Option<i64>, gear: bool) {
+    let mut w = Writer::new();
+    crate::net_bits::stream::write_text(&mut w, &id.to_string(), 64);
+    if let Some(code) = code {
+        w.write_varint(code.max(0));
+    }
+    let kind = if gear {
+        5
+    } else if code.is_some() {
+        4
+    } else {
+        3
+    };
+    ask(bridge, kind, PackedByteArray::from(w.bytes));
+}
+
 fn ask(mut bridge: Obj, kind: i64, body: PackedByteArray) {
     let Some(mut net) = obj(&bridge, "net").filter(|net| !flag(net, "is_server")) else {
         return;
@@ -656,9 +678,7 @@ impl GSSimZzNetworkNode {
 
     #[func(gd_self)]
     fn ask_spectate(this: Gd<Self>, direction: i64) {
-        let mut w = Writer::new();
-        w.write_bits(direction.clamp(-1, 1) + 1, 2);
-        ask(this.upcast(), 2, PackedByteArray::from(w.bytes));
+        ask_spectate(this.upcast(), direction);
     }
 
     #[func(gd_self)]
