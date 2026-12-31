@@ -47,7 +47,14 @@ impl GSSimFcBullets {
             && let Some(mut world) = global(WORLD)
         {
             let world = world.call("new", &[]);
-            bullets.call("use_world", &[world, cast]);
+            static BULLETS: crate::stock::Stock =
+                crate::stock::Stock::new("gs_weapon_bullets.gd", &["use_world"]);
+            if BULLETS.extends(&bullets) && BULLETS.own(&bullets) == 0 {
+                bullets.set("_world", &world);
+                bullets.set("_world_cast", &cast);
+            } else {
+                bullets.call("use_world", &[world, cast]);
+            }
         }
         bullets.connect("expired", &me.callable("expired"));
         bullets.connect("hit", &me.callable("struck"));
@@ -58,13 +65,7 @@ impl GSSimFcBullets {
 
     /// The game's tracers draw `bullets`.
     fn draw(game: &mut Gd<Object>, bullets: &Gd<Object>) {
-        let follows = |tracers: &Gd<Object>| {
-            bullets.is_connected("tracer", &Callable::from_object_method(tracers, "add"))
-        };
         let tracers = object(game, "tracers");
-        if tracers.as_ref().is_some_and(follows) {
-            return;
-        }
         let Some(mut tracers) = tracers.or_else(|| {
             let tracers = made("GSWeaponTracers", "Tracers")?;
             game.set("tracers", &tracers.to_variant());
@@ -73,7 +74,23 @@ impl GSSimFcBullets {
         }) else {
             return;
         };
-        tracers.call("follow", &[bullets.to_variant()]);
+        static TRACERS: crate::stock::Stock =
+            crate::stock::Stock::new("gs_weapon_tracers.gd", &["follow"]);
+        let mut bullets = bullets.clone();
+        let direct = TRACERS.extends(&tracers) && TRACERS.own(&tracers) == 0;
+        if direct && let Some(native) = object(&tracers, "_native") {
+            let add = native
+                .callable("segment")
+                .bindv(&varray![&tracers, &bullets]);
+            if !bullets.is_connected("tracer", &add) {
+                bullets.connect("tracer", &add);
+            }
+            return;
+        }
+        let add = tracers.callable("add").bindv(&varray![&bullets]);
+        if !bullets.is_connected("tracer", &add) {
+            tracers.call("follow", &[bullets.to_variant()]);
+        }
     }
 
     fn forget(&self, local: i64) {
@@ -131,13 +148,17 @@ impl GSSimFcBullets {
         };
         bullets.set("rules", &rules.to_variant());
         Self::draw(&mut game, &bullets);
-        let args = [
-            owner.to_variant(),
-            origin.to_variant(),
-            velocity.to_variant(),
-            tuning.to_variant(),
-        ];
-        let id = int(&bullets.call("spawn", &args));
+        #[cfg(feature = "weapon")]
+        let id = crate::gs_weapon::bullet_bridge::spawn(
+            &mut bullets,
+            owner,
+            origin,
+            velocity,
+            &tuning,
+            0.0,
+        );
+        #[cfg(not(feature = "weapon"))]
+        let id = int(&bullets.call("spawn", &vslice![owner, origin, velocity, tuning]));
         if id > 0 {
             game.get("_mirror_ids")
                 .call("set", &[server_id.to_variant(), id.to_variant()]);
@@ -155,6 +176,9 @@ impl GSSimFcBullets {
         if let Some(mut bullets) = object(&game, "bullet_mirrors")
             && !local.is_nil()
         {
+            #[cfg(feature = "weapon")]
+            crate::gs_weapon::bullet_bridge::remove(&mut bullets, int(&local));
+            #[cfg(not(feature = "weapon"))]
             bullets.call("despawn", &[local]);
         }
         ids.call("erase", &[key]);
@@ -171,22 +195,36 @@ impl GSSimFcBullets {
         let (true, Some(mut combat)) = (dist > 0.0, combat) else {
             return out;
         };
-        let Some(mut trace) = object(&combat, "trace") else {
-            return out;
-        };
-        let shooter = as_object(&crate::gs_combat::hitboxes_of(&mut combat, owner));
-        let skip: VarArray = shooter.iter().map(|shooter| shooter.to_variant()).collect();
-        trace.set("exclude", &skip.to_variant());
-        let args = [
-            from.to_variant(),
-            (reach / dist as f32).to_variant(),
-            dist.to_variant(),
-            crate::gs_combat::hitbox_sets(&mut combat),
-        ];
-        if let Some(mut hit) = as_object(&trace.call("ray", &args))
-            && hit.call("ok", &[]).booleanize()
+        #[cfg(feature = "weapon")]
+        if let Some(hit) = crate::gs_combat::resolve::bullets::knife(
+            &mut combat,
+            from,
+            reach / dist as f32,
+            dist,
+            owner,
+            true,
+        ) {
+            out.set("position", hit.get("point"));
+        }
+        #[cfg(not(feature = "weapon"))]
         {
-            out.set("position", &hit.get("point"));
+            let Some(mut trace) = object(&combat, "trace") else {
+                return out;
+            };
+            let shooter = as_object(&crate::gs_combat::hitboxes_of(&mut combat, owner));
+            let skip: VarArray = shooter.iter().map(|shooter| shooter.to_variant()).collect();
+            trace.set("exclude", &skip.to_variant());
+            let args = [
+                from.to_variant(),
+                (reach / dist as f32).to_variant(),
+                dist.to_variant(),
+                crate::gs_combat::hitbox_sets(&mut combat),
+            ];
+            if let Some(mut hit) = as_object(&trace.call("ray", &args))
+                && hit.call("ok", &[]).booleanize()
+            {
+                out.set("position", &hit.get("point"));
+            }
         }
         out
     }
@@ -215,7 +253,7 @@ impl GSSimFcBullets {
     /// The fitted def that fired `spawn`: its owner's weapon in hand when it came from that, which tells the layer of a
     /// Rocketjump warhead.
     #[func]
-    fn fired_def(&self, spawn: Gd<Object>, game: Gd<Object>) -> Option<Gd<Object>> {
+    pub(crate) fn fired_def(&self, spawn: Gd<Object>, game: Gd<Object>) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimFcBullets.fired_def");
         let shooter = player(&game.get("_players"), int(&spawn.get("owner_entity")))?;
         let def = as_object(&crate::held_slot::current_def(&object(

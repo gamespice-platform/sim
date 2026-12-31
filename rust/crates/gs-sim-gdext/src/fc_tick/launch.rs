@@ -57,8 +57,9 @@ fn trait_of(layer: &Gd<Object>, spawn: &Gd<Object>, key: &str, param: &str) -> b
     if let Some(said) = meta(spawn, key) {
         return said.booleanize();
     }
-    let def = object(layer, "catalogue")
-        .and_then(|mut all| as_object(&all.call("get_def", &[spawn.get("id")])));
+    let def = object(layer, "catalogue").and_then(|mut all| {
+        crate::gs_weapon::inventory::catalogue_def(&mut all, &spawn.get("id").to())
+    });
     def.and_then(|def| def.get("params").try_to::<AnyDictionary>().ok())
         .and_then(|params| params.get(StringName::from(param)))
         .is_some_and(|value| value.booleanize())
@@ -70,16 +71,20 @@ fn passes(combat: &mut Gd<Object>, spawn: &Gd<Object>) -> Option<AnyArray> {
     if !combat.has_method("pass_through_sets") {
         return None;
     }
-    let args = [
-        spawn.get("id"),
-        spawn.get("owner_entity"),
-        spawn.get("tick"),
-        0.to_variant(),
-    ];
-    let mut shot = as_object(&global("GSShot")?.call("make", &args))?;
+    let mut class = global("GSShot")?;
+    let mut shot = as_object(&class.call("new", &[]))?;
+    shot.set("weapon_id", &spawn.get("id"));
+    shot.set("attacker", &spawn.get("owner_entity"));
+    shot.set("tick", &spawn.get("tick"));
+    shot.set("index", &0i64.to_variant());
     shot.set("origin", &spawn.get("origin"));
-    let sets = combat.call("pass_through_sets", &[shot.to_variant()]);
-    sets.try_to::<AnyArray>().ok()
+    #[cfg(feature = "weapon")]
+    return crate::gs_combat::resolve::bullets::passes(combat, &shot);
+    #[cfg(not(feature = "weapon"))]
+    combat
+        .call("pass_through_sets", &vslice![shot])
+        .try_to()
+        .ok()
 }
 
 /// Launches `spawn` as the new `flying`, for `layer` (fc_projectiles.gd).
@@ -115,7 +120,18 @@ pub(super) fn launch(layer: &mut Gd<Object>, spawn: &mut Gd<Object>, flying: &mu
         && let Ok(def_of) = layer.get("def_of").try_to::<Callable>()
         && def_of.is_valid()
     {
-        flying.set("def", &def_of.call(&[spawn.to_variant()]));
+        let def = if def_of.method_name() == Some("fired_def".into())
+            && let Some(native) = def_of
+                .object()
+                .and_then(|o| o.try_cast::<super::bullets::GSSimFcBullets>().ok())
+            && let Some(game) = object(layer, "_origin_game")
+            && def_of.get_bound_arguments_count() == 1
+        {
+            native.bind().fired_def(spawn.clone(), game).to_variant()
+        } else {
+            def_of.call(&[spawn.to_variant()])
+        };
+        flying.set("def", &def);
     }
     if let Some(mut rows) = object(layer, "_rows") {
         let id = int(&rows.get("_next_id")) + 1;
