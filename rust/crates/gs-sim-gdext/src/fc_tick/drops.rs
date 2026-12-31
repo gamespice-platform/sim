@@ -6,8 +6,11 @@ use godot::classes::{INode, Node, Node3D};
 use godot::prelude::*;
 
 use super::{as_object, float, int, object};
+#[cfg(feature = "present")]
+use crate::drop_rows::GSSimDropRows;
 use crate::pickup_field;
 use crate::player_state::GSSimPlayerState;
+use crate::stock::Stock;
 
 /// `FcDrops.Kind.POINT`.
 const POINT: i64 = 0;
@@ -114,20 +117,7 @@ impl GSSimFcDrops {
     #[func]
     fn show(&self, mut drops: Gd<Node>, mut model: Gd<Node3D>, pack: bool, from: Vector3) {
         crate::calls::hit("GSSimFcDrops.show");
-        if pack {
-            model.set_scale(Vector3::ONE * 2.2);
-        }
-        if model.get_parent().is_none() {
-            drops.add_child(&model);
-        }
-        model.set_global_position(from + Vector3::UP);
-        if let Some(mut frame) = drops.get_node_or_null(DROP_FRAME) {
-            frame.set_process(true);
-            return;
-        }
-        let mut frame = GSSimFcDropFrame::new_alloc();
-        frame.set_name(DROP_FRAME);
-        drops.add_child(&frame);
+        show(&mut drops, &mut model, pack, from);
     }
 
     /// The field's wants_fn: whether `taker` wants `pickup`.
@@ -156,6 +146,22 @@ impl GSSimFcDrops {
     }
 }
 
+fn show(drops: &mut Gd<Node>, model: &mut Gd<Node3D>, pack: bool, from: Vector3) {
+    if pack {
+        model.set_scale(Vector3::ONE * 2.2);
+    }
+    if model.get_parent().is_none() {
+        drops.add_child(&*model);
+    }
+    model.set_global_position(from + Vector3::UP);
+    if let Some(mut frame) = drops.get_node_or_null(DROP_FRAME) {
+        frame.set_process(true);
+        return;
+    }
+    let mut frame = GSSimFcDropFrame::new_alloc();
+    frame.set_name(DROP_FRAME);
+    drops.add_child(&frame);
+}
 /// The name of the node that steps the drawn drops.
 const DROP_FRAME: &str = "DropFrame";
 
@@ -185,17 +191,34 @@ fn fly(drops: &Gd<Object>, delta: f64) -> bool {
     if drawn.call("is_empty", &[]).booleanize() {
         return false;
     }
+    #[cfg(feature = "present")]
+    let Some(mut rows) = rows(drops) else {
+        return true;
+    };
+    #[cfg(not(feature = "present"))]
     let Some(mut rows) = object(drops, "_rows") else {
         return true;
     };
-    let taken = rows.call("step", &[delta.to_variant()]);
-    let taken = taken.try_to::<PackedInt64Array>().unwrap_or_default();
+    #[cfg(feature = "present")]
+    let taken = rows.bind_mut().step(delta);
+    #[cfg(not(feature = "present"))]
+    let taken = rows
+        .call("step", &[delta.to_variant()])
+        .try_to::<PackedInt64Array>()
+        .unwrap_or_default();
     let position_of = drops.get("position_of").try_to::<Callable>().ok();
     for &[id, taker] in taken.as_slice().as_chunks::<2>().0 {
         let target = position_of
             .as_ref()
             .filter(|of| of.is_valid())
             .map_or(Variant::nil(), |of| of.call(&[taker.to_variant()]));
+        #[cfg(feature = "present")]
+        if let Ok(at) = target.try_to::<Vector3>()
+            && rows.bind_mut().fly(id, at)
+        {
+            continue;
+        }
+        #[cfg(not(feature = "present"))]
         if !target.is_nil() && rows.call("fly", &[id.to_variant(), target]).booleanize() {
             continue;
         }
@@ -205,6 +228,9 @@ fn fly(drops: &Gd<Object>, delta: f64) -> bool {
             give_back(drops, &entry);
         }
         drawn.call("erase", &[key]);
+        #[cfg(feature = "present")]
+        rows.bind_mut().remove(id);
+        #[cfg(not(feature = "present"))]
         rows.call("remove", &[id.to_variant()]);
     }
     true
@@ -350,11 +376,17 @@ fn mirror_taken(drops: &mut Gd<Object>, id: i64, taker: i64) {
     if entry.is_empty() {
         return;
     }
+    #[cfg(feature = "present")]
+    let rows = rows(drops);
+    #[cfg(not(feature = "present"))]
     let rows = object(drops, "_rows");
     if taker == 0 {
         give_back(drops, &entry);
         drawn.call("erase", std::slice::from_ref(&key));
         if let Some(mut rows) = rows {
+            #[cfg(feature = "present")]
+            rows.bind_mut().remove(id);
+            #[cfg(not(feature = "present"))]
             rows.call("remove", &[key]);
         }
         return;
@@ -362,6 +394,9 @@ fn mirror_taken(drops: &mut Gd<Object>, id: i64, taker: i64) {
     entry.set("taker", taker);
     entry.set("age", 0.0);
     if let Some(mut rows) = rows {
+        #[cfg(feature = "present")]
+        rows.bind_mut().take(id, taker);
+        #[cfg(not(feature = "present"))]
         rows.call("take", &[key, taker.to_variant()]);
     }
 }
@@ -395,5 +430,102 @@ fn give_back(drops: &Gd<Object>, entry: &VarDictionary) {
     } else {
         node.set_visible(false);
         spares.call("append", &[node.to_variant()]);
+    }
+}
+
+#[cfg(feature = "present")]
+fn rows(drops: &Gd<Object>) -> Option<Gd<GSSimDropRows>> {
+    drops.get("_rows").try_to().ok()
+}
+static DROPS: Stock = Stock::new(
+    "fc_drops.gd",
+    &["mirror_drop", "mirror_taken", "_take_model"],
+);
+pub(crate) fn received(
+    drops: &mut Gd<Object>,
+    id: i64,
+    kind: i64,
+    at: Vector3,
+    from: Vector3,
+    value: i64,
+) {
+    if !DROPS.extends(drops) || DROPS.own(drops) & 1 != 0 {
+        drops.call("mirror_drop", vslice![id, kind, at, from, value]);
+    } else {
+        mirror(drops, id, kind, at, from, value);
+    }
+}
+pub(crate) fn taken(drops: &mut Gd<Object>, id: i64, taker: i64) {
+    if !DROPS.extends(drops) || DROPS.own(drops) & 2 != 0 {
+        drops.call("mirror_taken", vslice![id, taker]);
+    } else {
+        mirror_taken(drops, id, taker);
+    }
+}
+fn model(drops: &mut Gd<Object>, kind: i64) -> Option<Gd<Node3D>> {
+    let pooled = drops
+        .get_script()
+        .and_then(|script| script.get_script_constant_map().get("FcHitchCvars"))
+        .and_then(|v| as_object(&v))
+        .is_some_and(|cvars| cvars.get("drop_pool").booleanize());
+    if pooled && DROPS.own(drops) & 4 == 0 {
+        let key = match kind {
+            HEALTH => "_spare_health",
+            AMMO => "_spare_ammo",
+            _ => "_spare_points",
+        };
+        let mut spares = drops.get(key);
+        while !spares.call("is_empty", &[]).booleanize() {
+            if let Ok(mut node) = spares.call("pop_back", &[]).try_to::<Gd<Node3D>>()
+                && node.is_instance_valid()
+            {
+                node.set_scale(Vector3::ONE);
+                node.set_rotation(Vector3::ZERO);
+                node.set_visible(true);
+                return Some(node);
+            }
+        }
+        return drops.call("_pooled_model", vslice![kind]).try_to().ok();
+    }
+    drops.call("_take_model", vslice![kind]).try_to().ok()
+}
+fn mirror(drops: &mut Gd<Object>, id: i64, kind: i64, at: Vector3, from: Vector3, value: i64) {
+    drops
+        .get("_known")
+        .call("set", vslice![id, vdict! {"kind"=>kind,"value"=>value}]);
+    let mut drawn = drops.get("_drawn").to::<VarDictionary>();
+    if !drops.get("draws").booleanize() || drawn.contains_key(id) {
+        return;
+    }
+    let Some(mut node) = model(drops, kind) else {
+        return;
+    };
+    if let Ok(mut host) = drops.clone().try_cast::<Node>() {
+        show(&mut host, &mut node, id >= 1_000_000, from);
+    }
+    drawn.set(id,vdict!{"node"=>&node,"kind"=>kind,"value"=>value,"from"=>from,"at"=>at,"age"=>0.0,"taker"=>0});
+    #[cfg(feature = "present")]
+    if let Some(mut rows) = rows(drops) {
+        rows.bind_mut().add(id, node, from, at);
+    }
+    #[cfg(not(feature = "present"))]
+    if let Some(mut rows) = object(drops, "_rows") {
+        rows.call("add", vslice![id, node, from, at]);
+    }
+}
+#[derive(GodotClass)]
+#[class(base=Node3D,init)]
+pub struct GSSimFcDropsNode {
+    base: Base<Node3D>,
+}
+#[godot_api]
+impl GSSimFcDropsNode {
+    #[func(gd_self)]
+    fn mirror_drop(this: Gd<Self>, id: i64, kind: i64, at: Vector3, from: Vector3, value: i64) {
+        mirror(&mut this.upcast(), id, kind, at, from, value);
+    }
+    #[func(gd_self)]
+    fn mirror_taken(this: Gd<Self>, id: i64, taker: i64) {
+        mirror_taken(&mut this.upcast(), id, taker);
     }
 }

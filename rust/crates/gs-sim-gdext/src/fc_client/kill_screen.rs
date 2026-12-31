@@ -1,8 +1,8 @@
 //! `GSSimFcKillScreen`: one frame of the killer's own screen over a replay camera (`game/fc_kill_pov_view.gd`): the
 //! lens held out of walls and kicked with the killer's recoil, their gun driven from the recorded floats, the arms
-//! fitted to it, crosshair and ammunition. The script keeps what makes or swaps things: `_hold_gun` (another gun),
-//! `_fire` (the rounds fired since the last frame) and `_say_ammo` (the text). Nothing is bound across a script call.
+//! fitted to it, crosshair and ammunition. No view or gun stays bound across a callback.
 
+mod recorded;
 use super::arms::Dress;
 use crate::kill_lens::{GSSimKillLens, kick};
 use crate::killview_roster::names;
@@ -16,17 +16,17 @@ names! {
     // The screen and its hooks.
     world_mask, visible, hands, arms, recoil, crosshair, kill_weapon,
     _depth, _pose, _own_lean, _has_min_depth, _has_draw_depth, _gun_id, _gun_other,
-    _hold_gun, _fire, _say_ammo, _camera, _start, _end, _weapon_in,
+    _camera, _start, _end,
     // The view a replay hands over each frame, and its camera's mark (`FcKillPov.REPLAY_META`).
     camera, aux, behind, fc_replay_camera,
     // The view model.
-    _id, aim, drive, _process, arms_hidden_by_scope, aim_fov_scale,
+    _id,
     // The arms.
-    tick, shown, _arms,
+    shown, _arms,
     // The recoil.
     _seq, _clock,
     // The crosshair.
-    fov_degrees, set_aim, set_spread, flash_hit,
+    fov_degrees,
 }
 
 thread_local! {
@@ -52,10 +52,6 @@ const CROUCHED: i64 = 2;
 const HOLD_CHECK: f64 = 0.5;
 /// Most ticks spent fitting one rig in a frame (GSPlayerViewArms shows one past its own FIT_TICKS).
 const FIT_TICKS_MOST: usize = 8;
-
-fn ask<T: FromGodot>(of: &Script, name: &StringName, args: &[Variant]) -> Option<T> {
-    of.clone().call(name, args).try_to().ok()
-}
 
 fn tell(of: &Script, name: &StringName, args: &[Variant]) {
     of.clone().call(name, args);
@@ -126,8 +122,7 @@ impl GSSimFcKillScreen {
             own.set_visible(false);
         }
         if field::<Gd<Camera3D>>(&script, &n._camera).as_ref() != Some(&cam) {
-            let weapon = aux.as_slice()[WEAPON].to_variant();
-            let weapon = script.clone().call(&n._weapon_in, &[weapon]);
+            let weapon = recorded::weapon(&script, aux.as_slice()[WEAPON]).to_variant();
             tell(&script, &n._start, &[cam.to_variant(), weapon]);
         }
         cam.set_meta(&n.fc_replay_camera, &true.to_variant());
@@ -175,11 +170,7 @@ impl GSSimFcKillScreen {
             }
             if shown {
                 let punch = settle(&n, &screen, delta);
-                kick(
-                    cam.clone(),
-                    punch,
-                    ask(&hands, &n.aim_fov_scale, &[]).unwrap_or(1.0),
-                );
+                kick(cam.clone(), punch, recorded::zoom(&hands));
             }
         }
         hud(&this, &n, &screen, a, f64::from(cam.get_fov()), other);
@@ -211,7 +202,7 @@ fn hold_gun(this: &Gd<GSSimFcKillScreen>, n: &Names, screen: &Script, a: &[f32],
         me.gun = Some(key);
         me.since_check = 0.0;
     }
-    tell(screen, &n._hold_gun, &[a[WEAPON].to_variant()]);
+    recorded::hold(screen, a[WEAPON]);
 }
 
 fn move_hands(
@@ -223,7 +214,6 @@ fn move_hands(
     delta: f64,
 ) {
     let a = aux.as_slice();
-    tell(hands, &n.aim, &[(a[ADS] > 0.5).to_variant()]);
     let flags = a[FLAGS] as i64;
     let look = cam.get_global_rotation();
     let turned = Vector2::new(
@@ -231,27 +221,24 @@ fn move_hands(
         f64::from(look.x).to_degrees() as f32,
     );
     let grounded = flags & GROUNDED != 0 || a[SPEED] == 0.0;
-    let args = [
-        turned.to_variant(),
-        a[SPEED].to_variant(),
-        grounded.to_variant(),
-        (flags & CROUCHED != 0).to_variant(),
-    ];
-    tell(hands, &n.drive, &args);
+    recorded::view(
+        hands,
+        a[ADS] > 0.5,
+        turned,
+        a[SPEED],
+        grounded,
+        flags & CROUCHED != 0,
+    );
     if let Some(mut recoil) = field::<Script>(screen, &n.recoil) {
         if field::<f64>(&recoil, &n._seq) == Some(f64::from(a[FIRE_SEQ])) {
             let clock = field::<f64>(&recoil, &n._clock).unwrap_or(0.0);
             put(&mut recoil, &n._clock, clock + delta.max(0.0));
         } else {
-            tell(
-                screen,
-                &n._fire,
-                &[aux.to_variant(), cam.to_variant(), delta.to_variant()],
-            );
+            recorded::fire(screen, aux, cam, delta);
         }
     }
     // Its whole frame, late art and smoothing included: its own processing is off, or the pose would step twice.
-    tell(hands, &n._process, &[delta.to_variant()]);
+    recorded::draw(hands, delta);
 }
 
 fn move_arms(
@@ -275,11 +262,9 @@ fn move_arms(
             field(screen, &n._has_draw_depth).unwrap_or(false),
         );
     }
-    let drawn = field(hands, &n.visible).unwrap_or(false)
-        && !ask(hands, &n.arms_hidden_by_scope, &[]).unwrap_or(false);
+    let drawn = field(hands, &n.visible).unwrap_or(false) && !recorded::hidden(hands);
     put(&mut arms.clone(), &n.visible, drawn);
-    let step = [speed.to_variant(), delta.to_variant()];
-    tell(arms, &n.tick, &step);
+    recorded::arms(arms, speed, delta);
     // The rig holds its sleeves back a few ticks from a new grip while the gun draws at once: those ticks are spent in
     // the frame the grip arrives.
     if let Some(figure) = field::<Script>(arms, &n._arms)
@@ -289,7 +274,7 @@ fn move_arms(
             if field(&figure, &n.visible).unwrap_or(true) {
                 break;
             }
-            tell(arms, &n.tick, &step);
+            recorded::arms(arms, speed, delta);
         }
     }
     this.clone().bind_mut().dress.follow_layer(arms, hands);
@@ -305,12 +290,13 @@ fn hud(this: &Gd<GSSimFcKillScreen>, n: &Names, screen: &Script, a: &[f32], fov:
     let mut this = this.clone();
     if let Some(mut cross) = field::<Script>(screen, &n.crosshair) {
         put(&mut cross, &n.fov_degrees, fov);
-        tell(&cross, &n.set_aim, &[a[ADS].to_variant()]);
-        tell(&cross, &n.set_spread, &[a[SPREAD].to_variant()]);
         let was = this.bind_mut().hits.replace(a[HITS]);
-        if was.is_some_and(|was| was >= 0.0 && was != a[HITS]) {
-            tell(&cross, &n.flash_hit, &[]);
-        }
+        recorded::cross(
+            &mut cross,
+            a[ADS],
+            a[SPREAD],
+            was.is_some_and(|was| was >= 0. && was != a[HITS]),
+        );
     }
     let any = (a[MAG] > 0.0 || a[RESERVE] > 0.0) && !other;
     let now = (a[MAG] as i64, a[RESERVE] as i64, any);
@@ -318,9 +304,5 @@ fn hud(this: &Gd<GSSimFcKillScreen>, n: &Names, screen: &Script, a: &[f32], fov:
         return;
     }
     this.bind_mut().said = Some(now);
-    tell(
-        screen,
-        &n._say_ammo,
-        &[now.0.to_variant(), now.1.to_variant(), any.to_variant()],
-    );
+    recorded::ammo(screen, now.0, now.1, any);
 }

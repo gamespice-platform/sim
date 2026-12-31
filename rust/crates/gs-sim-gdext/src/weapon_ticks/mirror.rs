@@ -15,7 +15,7 @@ static HOOKS: Stock = Stock::new(
         "_take_times",
     ],
 );
-fn overridden(host: &Obj, hook: u32) -> bool {
+pub(crate) fn overridden(host: &Obj, hook: u32) -> bool {
     !HOOKS.extends(host) || HOOKS.own(host) & hook != 0
 }
 fn settle(host: &mut Obj, id: i64, at: Transform3D) {
@@ -60,7 +60,7 @@ fn ammo(host: &mut Obj, id: i64, state: VarDictionary) {
         drops::bump(host, "_contents_revision");
     }
 }
-fn apply(
+pub(crate) fn apply(
     host: &mut Obj,
     id: i64,
     state: VarDictionary,

@@ -154,7 +154,7 @@ fn number(of: &Gd<impl Inherits<Object>>, name: &StringName) -> f64 {
 }
 
 /// `AwViewModel.on_used`.
-pub(super) fn on_used(view: &mut Gd<Node3D>, outcome: &Gd<Object>) {
+pub(crate) fn on_used(view: &mut Gd<Node3D>, outcome: &Gd<Object>) {
     KEYS.with(|k| {
         if own(view, ON_USED, &k.on_used, &[outcome.to_variant()]).is_none() {
             stock_used(view, outcome, k);

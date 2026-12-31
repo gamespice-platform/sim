@@ -1269,7 +1269,7 @@ impl GSSimViewModelFrame {
 
     /// `AwViewModel._process`: the reload and the switch between two ticks, then `advance`.
     #[func(gd_self)]
-    fn frame(this: Gd<Self>, view: Gd<Node3D>, delta: f64) {
+    pub(crate) fn frame(this: Gd<Self>, view: Gd<Node3D>, delta: f64) {
         crate::calls::hit("GSSimViewModelFrame.frame");
         GSSimViewReloadStep::smooth(view.clone());
         Self::advance(this, view, delta);

@@ -158,7 +158,7 @@ impl GSSimFcEventWire {
         })
     }
     #[func]
-    fn write_weapon_drop(
+    pub(crate) fn write_weapon_drop(
         id: i64,
         weapon_index: i64,
         magazine: i64,
@@ -183,7 +183,7 @@ impl GSSimFcEventWire {
     }
 
     #[func]
-    fn read_weapon_drop(mut reader: Gd<GSSimNetReader>) -> VarDictionary {
+    pub(crate) fn read_weapon_drop(mut reader: Gd<GSSimNetReader>) -> VarDictionary {
         reader.bind_mut().cursor(|r| {
             row(r, |r, out| {
                 out.set("id", r.read_varint());
@@ -200,7 +200,7 @@ impl GSSimFcEventWire {
     }
 
     #[func]
-    fn write_weapon_settled(id: i64, at: Transform3D) -> PackedByteArray {
+    pub(crate) fn write_weapon_settled(id: i64, at: Transform3D) -> PackedByteArray {
         let mut w = Writer::new();
         w.write_varint(id);
         write_at(&mut w, at);
@@ -208,7 +208,7 @@ impl GSSimFcEventWire {
     }
 
     #[func]
-    fn read_weapon_settled(mut reader: Gd<GSSimNetReader>) -> VarDictionary {
+    pub(crate) fn read_weapon_settled(mut reader: Gd<GSSimNetReader>) -> VarDictionary {
         reader.bind_mut().cursor(|r| {
             row(r, |r, out| {
                 out.set("id", r.read_varint());

@@ -10,7 +10,7 @@ fn emit(mut bridge: Obj, kind: i64, body: PackedByteArray) {
     crate::fatal_contact::send::event(&mut bridge, 0, kind, body);
 }
 
-fn weapon(bridge: &Obj, id: StringName) -> i64 {
+pub(super) fn weapon(bridge: &Obj, id: StringName) -> i64 {
     if id.is_empty() {
         return 0;
     }

@@ -44,7 +44,7 @@ impl GSSimFcWeaponNames {
 
     /// The weapon id `hash` names, or empty.
     #[func]
-    fn of(&self, hash: f64, roles: Gd<Object>, art: Gd<Object>) -> StringName {
+    pub(crate) fn of(&self, hash: f64, roles: Gd<Object>, art: Gd<Object>) -> StringName {
         crate::calls::hit("GSSimFcWeaponNames.of");
         self.ids(roles, art)
             .get(hash as i64)

@@ -734,3 +734,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 729 | Move Zombie Zone death reactions, target forcing and infected state changes into Rust. |
 | 730 | Build stock sight cuts and red dot parts natively. |
 | 731 | Move Zombie Zone loot placement, aging, boxes and kill drops into Rust. |
+| 732 | Move Fatal Contact weapon transfers and replay gun, recoil and camera updates to Rust. |

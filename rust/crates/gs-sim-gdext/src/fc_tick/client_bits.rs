@@ -83,23 +83,6 @@ impl GSSimFcClientBits {
         }
     }
 
-    /// fc_kill_pov_view.gd: the recorded shots of this frame on the killer's own gun.
-    #[func]
-    fn fire(&self, mut view: Gd<Object>, aux: PackedFloat32Array, cam: Variant, delta: f64) {
-        crate::calls::hit("GSSimFcClientBits.fire");
-        let Some(mut recoil) = object(&view, "recoil") else {
-            return;
-        };
-        let shots = recoil.call("shots", &[aux.to_variant(), delta.to_variant()]);
-        for i in 0..int(&shots.call("size", &[])) {
-            if !view.get("_gun_other").booleanize() {
-                let outcome = shots.call("get", &[i.to_variant()]);
-                let gun = view.get("_gun_id");
-                view.call("_fired", &[gun, outcome, cam.clone()]);
-            }
-        }
-    }
-
     /// fc_kill_pov_view.gd: the replayed screen torn down, its rig, arms and effects parked for the next kill.
     #[func]
     fn end_view(&self, mut view: Gd<Object>, kill_pov: Gd<Object>) {

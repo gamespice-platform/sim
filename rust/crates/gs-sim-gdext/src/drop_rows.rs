@@ -32,7 +32,7 @@ pub struct GSSimDropRows {
 impl GSSimDropRows {
     /// A drop drawn by [param node], out of the body at [param from], landing at [param at].
     #[func]
-    fn add(&mut self, id: i64, node: Gd<Node3D>, from: Vector3, at: Vector3) {
+    pub(crate) fn add(&mut self, id: i64, node: Gd<Node3D>, from: Vector3, at: Vector3) {
         crate::calls::hit("GSSimDropRows.add");
         self.rows.retain(|r| r.id != id);
         self.rows.push(Row {
@@ -47,7 +47,7 @@ impl GSSimDropRows {
 
     /// [param taker] has it: it flies to them from now.
     #[func]
-    fn take(&mut self, id: i64, taker: i64) {
+    pub(crate) fn take(&mut self, id: i64, taker: i64) {
         crate::calls::hit("GSSimDropRows.take");
         if let Some(r) = self.rows.iter_mut().find(|r| r.id == id) {
             r.taker = taker;
@@ -56,7 +56,7 @@ impl GSSimDropRows {
     }
 
     #[func]
-    fn remove(&mut self, id: i64) {
+    pub(crate) fn remove(&mut self, id: i64) {
         crate::calls::hit("GSSimDropRows.remove");
         self.rows.retain(|r| r.id != id);
     }
@@ -64,7 +64,7 @@ impl GSSimDropRows {
     /// Ages every row by [param delta] and moves the untaken ones. Returns (id, taker) pairs for the taken
     /// ones: the caller answers each with [method fly] or gives the drop up.
     #[func]
-    fn step(&mut self, delta: f64) -> PackedInt64Array {
+    pub(crate) fn step(&mut self, delta: f64) -> PackedInt64Array {
         crate::calls::hit("GSSimDropRows.step");
         let mut taken = PackedInt64Array::new();
         for r in &mut self.rows {
@@ -88,7 +88,7 @@ impl GSSimDropRows {
 
     /// Moves a taken drop towards [param target]; false once its flight is over (nothing moved).
     #[func]
-    fn fly(&mut self, id: i64, target: Vector3) -> bool {
+    pub(crate) fn fly(&mut self, id: i64, target: Vector3) -> bool {
         crate::calls::hit("GSSimDropRows.fly");
         let Some(r) = self.rows.iter_mut().find(|r| r.id == id) else {
             return false;

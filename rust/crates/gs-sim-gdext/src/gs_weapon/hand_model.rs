@@ -429,7 +429,7 @@ fn stock(view: &mut Obj, art: Option<Obj>, zee: bool) -> Option<Obj> {
     success(Variant::nil())
 }
 
-pub(super) fn equip(view: &mut Obj, art: Option<Obj>, zee: bool) {
+pub(crate) fn equip(view: &mut Obj, art: Option<Obj>, zee: bool) {
     let hooks = if zee { &ZEE } else { &AW };
     if !hooks.extends(view) || hooks.own(view) & 1 != 0 {
         view.call("equip", &vslice![art]);

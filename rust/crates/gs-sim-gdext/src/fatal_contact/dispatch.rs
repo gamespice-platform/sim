@@ -189,6 +189,16 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
             if ok(&drop)
                 && let Some(mut drops) = obj(&game, "drops")
             {
+                #[cfg(feature = "motor")]
+                crate::fc_tick::drops::received(
+                    &mut drops,
+                    int(&field(&drop, "id")),
+                    int(&field(&drop, "kind")),
+                    field(&drop, "at").to(),
+                    field(&drop, "from").to(),
+                    int(&field(&drop, "value")),
+                );
+                #[cfg(not(feature = "motor"))]
                 drops.call(
                     "mirror_drop",
                     &[
@@ -206,6 +216,13 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
             if ok(&taken)
                 && let Some(mut drops) = obj(&game, "drops")
             {
+                #[cfg(feature = "motor")]
+                crate::fc_tick::drops::taken(
+                    &mut drops,
+                    int(&field(&taken, "id")),
+                    int(&field(&taken, "taker")),
+                );
+                #[cfg(not(feature = "motor"))]
                 drops.call(
                     "mirror_taken",
                     &[field(&taken, "id"), field(&taken, "taker")],
@@ -256,6 +273,8 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
                 flights.call("end", &[game.to_variant(), field(&ended, "id")]);
             }
         }
+        #[cfg(feature = "motor")]
+        23..=25 if weapons::stock(&bridge) => weapons::receive(&bridge, kind, reader(&message)),
         23..=25 => {
             bridge.call(
                 "_apply_weapon_drop_event",
@@ -637,6 +656,9 @@ impl GSSimFcPropTransport {
 #[cfg(feature = "motor")]
 #[path = "outgoing.rs"]
 mod outgoing;
+#[cfg(feature = "motor")]
+#[path = "weapons.rs"]
+mod weapons;
 
 #[cfg(feature = "motor")]
 fn weapon_at(bridge: &Obj, index: i64) -> StringName {

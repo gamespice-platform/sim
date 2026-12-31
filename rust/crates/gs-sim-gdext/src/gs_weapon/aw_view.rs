@@ -76,7 +76,7 @@ pub(crate) fn sprint(view: &mut Obj, on: &Variant) {
     }
 }
 
-pub(super) fn drive(
+pub(crate) fn drive(
     view: &mut Obj,
     look: Vector2,
     speed: f64,
