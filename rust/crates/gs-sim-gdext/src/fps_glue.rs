@@ -18,6 +18,53 @@ static MOTOR: Stock = Stock::new(
 static SURFACES: Stock = Stock::new("gs_fps_surface_set.gd", &["get_surface", "_build"]);
 thread_local! {static KEYS:Names = Names::new();}
 
+static RESOLVER: Stock = Stock::new("gs_fps_controller.gd", &["_resolve_surface_id"]);
+/// The most colliders a controller remembers; past it all are asked again.
+const SURFACES_KEPT: usize = 512;
+
+/// `GSFpsSurfaceSet.resolve_from_node`: the node's metadata, its first group with the prefix, or its parent's metadata.
+fn surface_of(node: &Gd<Node>, metadata: &StringName, prefix: &str) -> StringName {
+    let marked = |node: &Gd<Node>| {
+        node.has_meta(metadata)
+            .then(|| StringName::from(&node.get_meta(metadata).stringify()))
+    };
+    marked(node)
+        .or_else(|| {
+            if prefix.is_empty() {
+                return None;
+            }
+            node.get_groups().iter_shared().find_map(|group| {
+                let group = group.to_string();
+                group.strip_prefix(prefix).map(StringName::from)
+            })
+        })
+        .or_else(|| marked(&node.get_parent()?))
+        .unwrap_or_default()
+}
+
+/// `GSFpsController._resolve_surface_id`: the surface of the collider with this instance id, remembered.
+fn scene_surface(controller: &Obj, id: i64) -> StringName {
+    let mut cache = controller.get("_surface_cache").to::<VarDictionary>();
+    if let Some(known) = cache.get(id) {
+        return known.try_to().unwrap_or_default();
+    }
+    let node = godot::obj::InstanceId::try_from_i64(id)
+        .and_then(|id| Gd::<Node>::try_from_instance_id(id).ok());
+    let name = node
+        .zip(controller.get("surfaces").try_to::<Obj>().ok())
+        .map(|(node, surfaces)| {
+            let metadata = StringName::from(&surfaces.get("metadata_key").stringify());
+            let prefix = surfaces.get("group_prefix").stringify().to_string();
+            surface_of(&node, &metadata, &prefix)
+        })
+        .unwrap_or_default();
+    if cache.len() > SURFACES_KEPT {
+        cache.clear();
+    }
+    cache.set(id, &name);
+    name
+}
+
 fn surface_id(m: &mut Obj, id: i64) -> StringName {
     if MOTOR.own(m) & 1 != 0 {
         return m.call("_surface_id_for", &[id.to_variant()]).to();
@@ -25,6 +72,13 @@ fn surface_id(m: &mut Obj, id: i64) -> StringName {
     let resolver = m.get("surface_resolver").to::<Callable>();
     if id == 0 || !resolver.is_valid() {
         return StringName::default();
+    }
+    if resolver.method_name().is_some_and(|n| n == StringName::from("_resolve_surface_id"))
+        && let Some(controller) = resolver.object()
+        && RESOLVER.extends(&controller)
+        && RESOLVER.own(&controller) == 0
+    {
+        return scene_surface(&controller, id);
     }
     let name = resolver.callv(&varray![id]);
     name.try_to()
@@ -358,6 +412,21 @@ impl GSSimFpsSettle {
         let id = a[8] as i64 | ((a[9] as i64) << 32);
         hit.set("collider_id", &id.to_variant());
         hit
+    }
+
+    /// `GSFpsController._resolve_surface_id`.
+    #[func]
+    fn resolve_surface(controller: Gd<Object>, id: i64) -> StringName {
+        crate::calls::hit("GSSimFpsSettle.resolve_surface");
+        scene_surface(&controller, id)
+    }
+
+    /// `GSFpsSurfaceSet.resolve_from_node`.
+    #[func]
+    fn surface_of(node: Option<Gd<Node>>, metadata: StringName, prefix: GString) -> StringName {
+        crate::calls::hit("GSSimFpsSettle.surface_of");
+        node.map(|node| surface_of(&node, &metadata, &prefix.to_string()))
+            .unwrap_or_default()
     }
 
     /// `GSFpsController._add_laps`: `laps` added onto `total`, phase by phase.

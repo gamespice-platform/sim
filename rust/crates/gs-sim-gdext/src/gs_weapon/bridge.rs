@@ -323,23 +323,7 @@ fn eye(
         .cloned()
     {
         if FPS.extends(&node) && FPS.own(&node) & 2 == 0 {
-            let state = node.get("state").try_to::<Gd<Object>>().ok()?;
-            let pos = state.get("position").to::<Vector3>();
-            let height = if let Ok(motor) = node.get("motor").try_to::<Gd<Object>>() {
-                crate::script_answers::eye(&motor, &state)?.y - pos.y
-            } else {
-                let tuning = node.get("tunables").try_to::<Gd<Object>>().ok()?;
-                (tuning.get("stand_height").to::<f64>() - tuning.get("radius").to::<f64>() * 0.5)
-                    as f32
-            };
-            let yaw = state.get("yaw").to::<f64>().to_radians() as f32;
-            let pitch = state.get("pitch").to::<f64>().to_radians() as f32;
-            let basis = Basis::from_axis_angle(Vector3::UP, yaw)
-                * Basis::from_axis_angle(Vector3::RIGHT, pitch);
-            return Some(Transform3D {
-                basis,
-                origin: pos + Vector3::UP * height,
-            });
+            return crate::player_controller::intent::eye_transform(&node);
         }
         if TPS.extends(&node) && TPS.own(&node) & 14 == 0 {
             if let Ok(mut rig) = node.get("rig").try_to::<Gd<Node3D>>() {

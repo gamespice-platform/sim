@@ -30,12 +30,18 @@ pub(crate) fn give(controller: &Obj, command: &Variant) {
 
 /// `controller.simulate_tick(tick, delta)`.
 pub(crate) fn tick(controller: &Obj, tick: i64, delta: f64) {
-    let args = [tick.to_variant(), delta.to_variant()];
-    let own = CONTROLLER.own(controller);
-    if own & TICK != 0 || !CONTROLLER.extends(controller) {
+    if CONTROLLER.own(controller) & TICK != 0 || !CONTROLLER.extends(controller) {
+        let args = [tick.to_variant(), delta.to_variant()];
         controller.clone().call("simulate_tick", &args);
         return;
     }
+    stock_tick(controller, tick, delta);
+}
+
+/// The stock `simulate_tick`, which a class's own may call: through the controller's walk, else its own tick.
+pub(crate) fn stock_tick(controller: &Obj, tick: i64, delta: f64) {
+    let args = [tick.to_variant(), delta.to_variant()];
+    let own = CONTROLLER.own(controller);
     let timers = controller.get("phase_timers").booleanize();
     if !timers
         && controller.get("own_walk").booleanize()

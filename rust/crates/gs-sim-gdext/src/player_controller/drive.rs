@@ -148,6 +148,50 @@ impl GSSimFpsDrive {
         walk_one(walker, controller, tick, delta)
     }
 
+    /// `simulate_tick` of [param controller], for one that is not in a roster's rows.
+    #[func]
+    fn tick(controller: Obj, tick: i64, delta: f64) {
+        crate::calls::hit("GSSimFpsDrive.tick");
+        controller_turn::stock_tick(&controller, tick, delta);
+    }
+
+    /// [param controller]'s tick through [param walker], else by itself; whether it was walked.
+    #[func]
+    fn turn(walker: Obj, controller: Obj, tick: i64, delta: f64) -> bool {
+        crate::calls::hit("GSSimFpsDrive.turn");
+        super::intent::turn(walker, controller, tick, delta)
+    }
+
+    /// `GSPlayerController.simulate`: a tick of [param controller] from a `GSPlayerIntent`; whether its input counted.
+    #[func]
+    fn simulate(controller: Obj, intent: Option<Obj>, delta: f64) -> bool {
+        crate::calls::hit("GSSimFpsDrive.simulate");
+        super::intent::simulate(controller, intent, delta)
+    }
+
+    /// `GSPlayerControllerSwitch.simulate`: the active controller's.
+    #[func]
+    fn simulate_active(switch: Obj, intent: Option<Obj>, delta: f64) -> bool {
+        crate::calls::hit("GSSimFpsDrive.simulate_active");
+        super::intent::switched(switch, intent, delta)
+    }
+
+    /// `GSFpsController._apply_intent`.
+    #[func]
+    fn apply_intent(mut controller: Obj, intent: Option<Obj>, delta: f64) {
+        crate::calls::hit("GSSimFpsDrive.apply_intent");
+        if let Some(intent) = intent {
+            super::intent::give(&mut controller, &intent, delta);
+        }
+    }
+
+    /// `GSFpsController.eye_transform`.
+    #[func]
+    fn eye_transform(controller: Obj) -> Transform3D {
+        crate::calls::hit("GSSimFpsDrive.eye_transform");
+        super::intent::eye_transform(&controller).unwrap_or_default()
+    }
+
     /// The script's part of a row the roster's lanes did not end: [param took] is `walk_row`'s answer, -1 for a controller
     /// that keeps its own tick.
     #[func(gd_self)]
@@ -166,7 +210,12 @@ impl GSSimFpsDrive {
         };
         if took < 0 {
             busy(&mut walker, false);
-            walker.call("tick", &[controller.to_variant(), at, by.clone()]);
+            static WALKER: Stock = Stock::new("gs_fps_roster_walk.gd", &["tick"]);
+            if WALKER.extends(&walker) && WALKER.own(&walker) == 0 {
+                super::intent::turn(walker.clone(), controller.clone(), tick, delta);
+            } else {
+                walker.call("tick", &[controller.to_variant(), at, by.clone()]);
+            }
             busy(&mut walker, true);
         } else if let Some(mut lane) = lane_of(&mut walker, &controller) {
             let ticked = took & LANE_ENDED != 0
