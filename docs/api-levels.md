@@ -672,3 +672,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 667 | Move Murder Mystery network bridge, command layout, packet routing and clock to Rust. |
 | 668 | Apply live weapon material finishes and matte overrides in Rust. |
 | 669 | Store and restore first-person weapon models with native cache eviction. |
+| 670 | Run Murder Mystery authority and offline round turns in Rust. |

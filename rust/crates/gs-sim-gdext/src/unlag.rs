@@ -120,7 +120,12 @@ impl GSSimUnlagRing {
     /// Records tick [param tick] for everybody in [param players], whatever the game keys them by, under their
     /// `entity_id`; standing, since a game that asks only for a position needs no crouch.
     #[func]
-    fn record_seated(&mut self, tick: i64, players: godot::builtin::AnyDictionary, cut: f64) {
+    pub(crate) fn record_seated(
+        &mut self,
+        tick: i64,
+        players: godot::builtin::AnyDictionary,
+        cut: f64,
+    ) {
         crate::calls::hit("GSSimUnlagRing.record_seated");
         let seat = [
             StringName::from("entity_id"),

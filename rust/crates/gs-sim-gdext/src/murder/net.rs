@@ -239,7 +239,11 @@ fn turn(mut bridge: Obj, tick: i64) {
         wire.bind()
             .commands(bridge.get("_behaviours").to::<AnyDictionary>());
     }
-    game.call("tick_once", &[tick.to_variant()]);
+    if GAME.own(&game) & 1 != 0 {
+        game.call("tick_once", &[tick.to_variant()]);
+    } else {
+        super::world::tick_once(&mut game, tick);
+    }
     record(&bridge, &game, tick);
     #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
     if let Some(wire) = wire {

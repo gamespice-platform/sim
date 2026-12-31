@@ -154,7 +154,7 @@ pub struct GSSimMurderTick {
 impl GSSimMurderTick {
     /// Lets go of everybody whose hold ran out by [param now]: the modifier [param hold] comes off.
     #[func]
-    fn holds(&self, players: AnyDictionary, now: f64, hold: StringName) {
+    pub(crate) fn holds(&self, players: AnyDictionary, now: f64, hold: StringName) {
         crate::calls::hit("GSSimMurderTick.holds");
         for (_, mut player) in everyone(&players) {
             let until: f64 = field(&player, &self.n.held_until).unwrap_or(-1.0);
@@ -170,7 +170,7 @@ impl GSSimMurderTick {
 
     /// Takes everybody's use key and answers who pressed it this tick and is free to: alive, playing, not held.
     #[func]
-    fn uses(&self, players: AnyDictionary, hold: StringName) -> VarArray {
+    pub(crate) fn uses(&self, players: AnyDictionary, hold: StringName) -> VarArray {
         crate::calls::hit("GSSimMurderTick.uses");
         let mut out = VarArray::new();
         for (id, mut player) in everyone(&players) {
@@ -227,7 +227,7 @@ impl GSSimMurderTick {
 
     /// Everybody pushes the loose toys of [param toys] they walk into, and weighs [param mass] on those they stand on.
     #[func]
-    fn toys(&mut self, players: AnyDictionary, mut toys: Gd<Object>, mass: f64) {
+    pub(crate) fn toys(&mut self, players: AnyDictionary, mut toys: Gd<Object>, mass: f64) {
         crate::calls::hit("GSSimMurderTick.toys");
         self.feet.clear();
         self.velocities.clear();
@@ -294,7 +294,7 @@ impl GSSimMurderTick {
 
     /// Who stands below [param floor].
     #[func]
-    fn fallen(&self, players: AnyDictionary, floor: f64) -> VarArray {
+    pub(crate) fn fallen(&self, players: AnyDictionary, floor: f64) -> VarArray {
         crate::calls::hit("GSSimMurderTick.fallen");
         let mut out = VarArray::new();
         for (id, player) in everyone(&players) {
@@ -312,7 +312,7 @@ impl GSSimMurderTick {
     /// Takes everybody's holster and attack keys and how long until their weapon is ready at [param now]. Answers
     /// `[id, marks, ...]` for whoever pressed one this tick while [param live]: 1 a murderer's holster, 2 an attack.
     #[func]
-    fn weapons(
+    pub(crate) fn weapons(
         &self,
         players: AnyDictionary,
         sides: AnyDictionary,
@@ -357,7 +357,7 @@ impl GSSimMurderTick {
     /// Whom each dropped gun goes to, `[drop, id, ...]`: the first who may take one within [param range] of it. Nobody
     /// takes two.
     #[func]
-    fn pickups(
+    pub(crate) fn pickups(
         &self,
         players: AnyDictionary,
         sides: AnyDictionary,

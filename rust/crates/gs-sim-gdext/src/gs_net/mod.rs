@@ -26,7 +26,17 @@ pub(crate) mod history_roster;
 pub(crate) mod hungry;
 #[cfg(feature = "net_bits")]
 pub(crate) mod input_path;
-#[cfg(any(feature = "buses", feature = "deathrun", feature = "witches"))]
+#[cfg(any(
+    feature = "buses",
+    feature = "deathrun",
+    feature = "witches",
+    all(
+        feature = "brain",
+        feature = "doors",
+        feature = "crowd",
+        feature = "net_bits"
+    )
+))]
 pub(crate) mod match_link;
 pub(crate) mod player_work;
 #[cfg(all(feature = "playlot", feature = "net_bits"))]

@@ -12,3 +12,4 @@ pub(crate) mod net;
 mod roles;
 pub(crate) mod tick;
 mod walk;
+mod world;

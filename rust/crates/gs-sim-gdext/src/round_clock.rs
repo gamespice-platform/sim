@@ -207,7 +207,7 @@ impl GSSimRoundClock {
 
     /// `who` is the game's `GSSimSides`.
     #[func]
-    fn mystery(mut game: Obj, delta: f64, who: Option<Obj>) {
+    pub(crate) fn mystery(mut game: Obj, delta: f64, who: Option<Obj>) {
         crate::calls::hit("GSSimRoundClock.mystery");
         let phase = read::<i64>(&game, "phase");
         if phase == IDLE {
