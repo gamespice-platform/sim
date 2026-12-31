@@ -168,17 +168,25 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     let Some(name) = crate::net_packets::stock_name(&message) else {
         return false;
     };
-    if name.stringify() != "lookatme.event"
-        || BRIDGE.own(&bridge) & 1 != 0
-        || handler.method_name().is_none_or(|name| name != "_on_event")
-    {
-        return false;
+    let method = handler.method_name().unwrap_or_default().to_string();
+    match (name.stringify().to_string().as_str(), method.as_str()) {
+        ("lookatme.event", "_on_event") if BRIDGE.own(&bridge) & 1 == 0 => {
+            told(&mut bridge, &message)
+        }
+        ("lookatme.request", "_on_request") if BRIDGE.own(&bridge) & 2 == 0 => {
+            asked(&mut bridge, &message);
+            true
+        }
+        _ => false,
     }
-    let kind = m::int(&message, "kind");
+}
+/// A client's PROGRESS, SAY, CHAT or SOUND. False for the kinds that build the world, which are the script's.
+fn told(bridge: &mut Obj, message: &Obj) -> bool {
+    let kind = m::int(message, "kind");
     if !(4..=7).contains(&kind) {
         return false;
     }
-    let (Some(game), Some(net)) = (m::held(&bridge, "game"), m::held(&bridge, "net")) else {
+    let (Some(game), Some(net)) = (m::held(bridge, "game"), m::held(bridge, "net")) else {
         return true;
     };
     if net.get("is_server").booleanize() {
@@ -186,37 +194,188 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     }
     let data = read(&message.get("body").to());
     match kind {
-        4 => apply(&mut bridge, &game, data),
+        4 => apply(bridge, &game, data),
         5 => {
             let signal = if data.get("notice").is_some_and(|v| v.booleanize()) {
                 "notice_received"
             } else {
                 "said"
             };
-            bridge.emit_signal(
-                signal,
-                &[data
-                    .get("text")
-                    .unwrap_or_default()
-                    .stringify()
-                    .to_variant()],
-            );
+            bridge.emit_signal(signal, &[text_of(&data, "text", "").to_variant()]);
         }
         6 => {
             bridge.emit_signal("chat_received", &[data.to_variant()]);
         }
-        7 => {
+        _ => {
             bridge.emit_signal(
                 "sound_received",
-                &[StringName::from(&data.get("id").unwrap_or_default().stringify()).to_variant()],
+                &[StringName::from(&text_of(&data, "id", "")).to_variant()],
+            );
+        }
+    }
+    true
+}
+fn text_of(data: &VarDictionary, key: &str, missing: &str) -> GString {
+    data.get(key)
+        .map_or_else(|| GString::from(missing), |v| v.stringify())
+}
+/// One request of a client, on the server: READY (0), ACT (1) or LEVELS (2).
+fn asked(bridge: &mut Obj, message: &Obj) {
+    if !m::held(bridge, "net").is_some_and(|net| net.get("is_server").booleanize()) {
+        return;
+    }
+    let peer = m::int(message, "sender_peer_id");
+    match m::int(message, "kind") {
+        0 => {
+            bridge.call("_admit", &[peer.to_variant()]);
+        }
+        1 => act(bridge, peer, &message.get("body").to()),
+        2 => acknowledged(bridge, peer, &read(&message.get("body").to())),
+        _ => {}
+    }
+}
+fn act(bridge: &mut Obj, peer: i64, bytes: &PackedByteArray) {
+    let Some(key) = bridge
+        .get("_key_of_peer")
+        .to::<AnyDictionary>()
+        .get(peer)
+        .map(|v| StringName::from(&v.stringify()))
+        .filter(|key| !key.is_empty())
+    else {
+        return;
+    };
+    let Some(mut game) = m::held(bridge, "game") else {
+        return;
+    };
+    let args = read(bytes);
+    let who = key.to_variant();
+    match text_of(&args, "action", "").to_string().as_str() {
+        // Offline the click is "E landed on something"; here only the server knows, so it tells the presser.
+        "use" => {
+            if !game.call("interact", &[who]).stringify().is_empty() {
+                tell(bridge, peer, 7, vdict! {"id"=>"click"}.to_variant());
+            }
+        }
+        "flashlight" => {
+            let on = args.get("on").is_none_or(|v| v.booleanize());
+            game.call("set_flashlight", &[who, on.to_variant()]);
+        }
+        "spook" => {
+            let amount = args
+                .get("amount")
+                .and_then(|v| v.try_to_relaxed::<f64>().ok())
+                .unwrap_or(0.0);
+            game.call("spook", &[who, amount.to_variant()]);
+        }
+        "command" => {
+            let mut reply = game
+                .call("command", &[who, text_of(&args, "text", "").to_variant()])
+                .stringify();
+            if reply.is_empty() {
+                reply = GString::from("Nothing called that");
+            }
+            tell(bridge, peer, 5, vdict! {"text"=>reply}.to_variant());
+            progress(bridge, &key);
+        }
+        "say" => {
+            let channel = StringName::from(&text_of(&args, "channel", "all"));
+            bridge.emit_signal(
+                "say_requested",
+                &[
+                    peer.to_variant(),
+                    channel.to_variant(),
+                    text_of(&args, "text", "").to_variant(),
+                ],
             );
         }
         _ => {}
     }
-    true
+}
+/// The most LEVEL bytes a peer may have been sent and not acknowledged (`LEVEL_WINDOW` in the script).
+const LEVEL_WINDOW: usize = 32768;
+fn house_out(bridge: &Obj, peer: i64) -> Option<VarDictionary> {
+    bridge
+        .get("_house_out")
+        .to::<AnyDictionary>()
+        .get(peer)
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+        .filter(|out| !out.is_empty())
+}
+fn count(data: &VarDictionary, key: &str, missing: i64) -> i64 {
+    data.get(key)
+        .map_or(missing, |v| v.try_to_relaxed::<i64>().unwrap_or(0))
+}
+/// How many LEVELs of the HELLO numbered `serial` a client holds. An ack for an older house, or a count it was never
+/// sent, moves nothing.
+fn acknowledged(bridge: &Obj, peer: i64, args: &VarDictionary) {
+    let Some(mut out) = house_out(bridge, peer) else {
+        return;
+    };
+    if count(args, "serial", -1) != count(&out, "serial", 0) {
+        return;
+    }
+    let (acked, sent) = (count(&out, "acked", 0), count(&out, "sent", 0));
+    out.set("acked", count(args, "got", 0).max(acked).min(sent));
+    pump(bridge, peer);
+}
+/// Sends the peer's next LEVELs while what it has not acknowledged stays under the window (one always goes when nothing
+/// is outstanding); after the last, what was held for it.
+fn pump(bridge: &Obj, peer: i64) {
+    let Some(mut out) = house_out(bridge, peer) else {
+        return;
+    };
+    let wires: Vec<PackedByteArray> = out
+        .get("wires")
+        .and_then(|v| v.try_to::<AnyArray>().ok())
+        .map(|wires| wires.iter_shared().map(|w| w.to()).collect())
+        .unwrap_or_default();
+    let acked = count(&out, "acked", 0).max(0) as usize;
+    let mut sent = count(&out, "sent", 0).max(0) as usize;
+    let mut outstanding: usize = wires
+        .iter()
+        .take(sent)
+        .skip(acked)
+        .map(PackedByteArray::len)
+        .sum();
+    while let Some(wire) = wires.get(sent) {
+        if sent > acked && outstanding + wire.len() > LEVEL_WINDOW {
+            return;
+        }
+        CHANNEL.tell(bridge, peer, 1, wire);
+        outstanding += wire.len();
+        sent += 1;
+        out.set("sent", sent as i64);
+    }
+    if let Ok(mut houses) = bridge.get("_house_out").try_to::<VarDictionary>() {
+        houses.remove(peer);
+    }
+    let Some(held) = out.get("held").and_then(|v| v.try_to::<AnyArray>().ok()) else {
+        return;
+    };
+    for item in held.iter_shared() {
+        let Ok(item) = item.try_to::<AnyArray>() else {
+            continue;
+        };
+        if let (Some(kind), Some(data)) = (item.get(0), item.get(1)) {
+            tell(bridge, peer, kind.to(), data);
+        }
+    }
 }
 #[godot_api(secondary)]
 impl GSSimLmBridge {
+    #[func(gd_self)]
+    fn _on_request(this: Gd<Self>, message: Obj) {
+        asked(&mut this.upcast(), &message);
+    }
+    /// What the client's `_on_event` leaves to native: PROGRESS, SAY, CHAT and SOUND.
+    #[func(gd_self)]
+    fn _on_told(this: Gd<Self>, message: Obj) {
+        told(&mut this.upcast(), &message);
+    }
+    #[func(gd_self)]
+    fn _pump_house(this: Gd<Self>, peer_id: i64) {
+        pump(&this.upcast(), peer_id);
+    }
     #[func(gd_self)]
     fn _send_progress(this: Gd<Self>, key: StringName) {
         progress(&this.upcast(), &key);
