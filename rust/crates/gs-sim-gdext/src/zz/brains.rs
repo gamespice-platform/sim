@@ -862,6 +862,23 @@ impl<'a> Z<'a> {
 
     /// `ZzUnstick.nudge` on its body.
     pub(super) fn nudge(&self, forward: Vector3) -> bool {
+        #[cfg(all(
+            feature = "npc_director",
+            feature = "npc_ai_think",
+            feature = "volumes",
+            feature = "spawn"
+        ))]
+        {
+            static BRAIN: crate::stock::Stock =
+                crate::stock::Stock::new("zz_zombie_brain.gd", &["_unstick_nudge", "body"]);
+            if BRAIN.extends(&self.b) && BRAIN.own(&self.b) == 0 {
+                return self
+                    .body
+                    .clone()
+                    .and_then(|body| body.try_cast::<godot::classes::CharacterBody3D>().ok())
+                    .is_some_and(|body| crate::zz_horde_tick::watch::nudge(body, forward));
+            }
+        }
         self.b
             .clone()
             .call(&self.k.unstick_nudge, &[forward.to_variant()])

@@ -471,7 +471,7 @@ fn count(watch: &mut Gd<Object>, t0: i64, due: i64) {
 
 /// A fresh array of the watch's own verdict type, filled with a `GSSpawnVerdict` per `[id, kind, category, seconds,
 /// position]` row.
-fn verdicts(watch: &Gd<Object>, rows: impl Iterator<Item = [Variant; 5]>) -> Variant {
+pub(crate) fn verdicts(watch: &Gd<Object>, rows: impl Iterator<Item = [Variant; 5]>) -> Variant {
     let out = watch.get("_none").call("duplicate", &[]);
     let Ok(mut script) = watch.get("_verdict_script").try_to::<Gd<Object>>() else {
         return out;

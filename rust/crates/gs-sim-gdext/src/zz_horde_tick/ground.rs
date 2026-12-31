@@ -204,7 +204,7 @@ fn first(horde: &mut Obj, spots: &PackedVector3Array) -> Vector3 {
         .unwrap_or(Vector3::INF)
 }
 
-fn survivors(horde: &mut Obj) -> Vec<(StringName, Vector3)> {
+pub(super) fn survivors(horde: &mut Obj) -> Vec<(StringName, Vector3)> {
     if HORDE.own(horde) & 768 != 0 {
         let ids = horde.call("survivor_ids", &[]).to::<Array<StringName>>();
         return ids

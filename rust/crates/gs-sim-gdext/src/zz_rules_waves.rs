@@ -31,10 +31,23 @@ fn whole(of: &Obj, name: &str) -> i64 {
     int(&of.get(name))
 }
 
+fn return_slots(waves: &mut Obj, n: i64) {
+    static WAVES: crate::stock::Stock =
+        crate::stock::Stock::new("gs_npc_director_waves.gd", &["give_back"]);
+    if !WAVES.extends(waves) || WAVES.own(waves) != 0 {
+        waves.call("give_back", vslice![n]);
+        return;
+    }
+    if n > 0 {
+        waves.set("sent", &(whole(waves, "sent") - n).max(0).to_variant());
+        waves.set("_owed", &(num(waves, "_owed") + n as f64).to_variant());
+    }
+}
+
 fn release(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, waves: &mut Obj) {
     let refused = whole(horde, "refused_wave");
     if refused > 0 {
-        waves.call("give_back", &[refused.to_variant()]);
+        return_slots(waves, refused);
         let total = whole(survival, "refused_spawns") + refused;
         survival.set("refused_spawns", &total.to_variant());
         horde.set("refused_wave", &0i64.to_variant());
@@ -93,7 +106,7 @@ fn release(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, waves: &mut Obj)
         )))]
         let queued = int(&horde.call("spawn_wave", &[n.to_variant()]));
         if queued < n {
-            waves.call("give_back", &[(n - queued).to_variant()]);
+            return_slots(waves, n - queued);
         }
     }
     let progress = num(waves, "sent") / num(waves, "budget").max(1.0);

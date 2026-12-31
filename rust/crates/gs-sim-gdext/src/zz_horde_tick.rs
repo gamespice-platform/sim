@@ -52,6 +52,34 @@ mod monster;
     feature = "npc_ai_think"
 ))]
 pub(crate) mod spawns;
+#[cfg(all(
+    feature = "zombie",
+    feature = "figure",
+    feature = "present",
+    feature = "survivors",
+    feature = "threat",
+    feature = "brain",
+    feature = "crowd",
+    feature = "npc_director",
+    feature = "npc_ai_think",
+    feature = "volumes",
+    feature = "spawn"
+))]
+pub(crate) mod watch;
+#[cfg(all(
+    feature = "zombie",
+    feature = "figure",
+    feature = "present",
+    feature = "survivors",
+    feature = "threat",
+    feature = "brain",
+    feature = "crowd",
+    feature = "npc_director",
+    feature = "npc_ai_think",
+    feature = "volumes",
+    feature = "spawn"
+))]
+pub(crate) mod waves;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
@@ -806,7 +834,7 @@ fn cull(horde: &Obj, of: &mut Obj, delta: &Variant) {
                 .bind_mut()
                 .judge_watch(watch, at.to(), goals.to(), kinds);
             if !is_empty(&verdicts) {
-                crate::spawn_watch::cull::run(&mut cull, verdicts)
+                crate::spawn_watch::cull::run(&mut cull, verdicts);
             }
             return;
         }

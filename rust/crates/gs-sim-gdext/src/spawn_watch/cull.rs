@@ -94,7 +94,7 @@ pub(crate) fn forget(cull: &mut Obj, id: &Variant) {
     cull.get("_state").to::<VarDictionary>().remove(id);
 }
 
-pub(crate) fn run(cull: &mut Obj, verdicts: Variant) {
+pub(crate) fn run(cull: &mut Obj, verdicts: Variant) -> i64 {
     static CULL: Stock = Stock::new("gs_spawn_cull.gd", &["process", "apply", "decide"]);
     static RULES: Stock = Stock::new("gs_spawn_cull_rules.gd", &["action_for", "after_for"]);
     let stock = cull
@@ -103,11 +103,10 @@ pub(crate) fn run(cull: &mut Obj, verdicts: Variant) {
         .is_ok_and(|rules| RULES.extends(&rules) && RULES.own(&rules) == 0);
     if !stock || !CULL.extends(cull) || CULL.own(cull) != 0 {
         let decisions = cull.call("process", &[verdicts]);
-        cull.call("apply", &[decisions]);
-        return;
+        return cull.call("apply", &[decisions]).to();
     }
     let Ok(verdicts) = verdicts.try_to::<AnyArray>() else {
-        return;
+        return 0;
     };
     let mut worst = VarDictionary::new();
     for row in verdicts.iter_shared() {
@@ -132,6 +131,7 @@ pub(crate) fn run(cull: &mut Obj, verdicts: Variant) {
             decisions.push((id, row, action))
         }
     }
+    let mut applied = 0;
     for (id, row, action) in decisions {
         let Some(name) = APPLY.get(action as usize) else {
             continue;
@@ -139,9 +139,11 @@ pub(crate) fn run(cull: &mut Obj, verdicts: Variant) {
         let handler = cull.get(*name).to::<Callable>();
         if handler.is_valid() {
             handler.call(&[id.clone(), row]);
+            applied += 1;
         }
         if matches!(action, 3 | 4) {
             forget(cull, &id)
         }
     }
+    applied
 }
