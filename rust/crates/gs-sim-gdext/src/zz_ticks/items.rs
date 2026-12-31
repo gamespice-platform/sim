@@ -346,16 +346,22 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
             if !r.exhausted
                 && let Some(mut map) = obj(game, "map")
             {
-                map.call(
-                    "apply_copy",
-                    &[
-                        id.to_variant(),
-                        model.to_variant(),
-                        offset.to_variant(),
-                        alive.to_variant(),
-                        mover.to_variant(),
-                    ],
-                );
+                #[cfg(all(
+                    feature = "zombie",
+                    feature = "figure",
+                    feature = "present",
+                    feature = "volumes",
+                    feature = "movers"
+                ))]
+                crate::zz::mechanics::events::map_copy(&mut map, id, model, offset, alive, mover);
+                #[cfg(not(all(
+                    feature = "zombie",
+                    feature = "figure",
+                    feature = "present",
+                    feature = "volumes",
+                    feature = "movers"
+                )))]
+                map.call("apply_copy", vslice![id, model, offset, alive, mover]);
             }
         }
         51 => {
@@ -592,6 +598,21 @@ impl GSSimZzNetworkNode {
             .and_then(|game| obj(&game, "map"))
             .and_then(|map| obj(&map, "mechanics"))
             .map_or(-1, |mut mechanics| {
+                #[cfg(all(
+                    feature = "zombie",
+                    feature = "figure",
+                    feature = "present",
+                    feature = "volumes",
+                    feature = "movers"
+                ))]
+                return crate::zz::mechanics::events::copy_index(&mut mechanics, id);
+                #[cfg(not(all(
+                    feature = "zombie",
+                    feature = "figure",
+                    feature = "present",
+                    feature = "volumes",
+                    feature = "movers"
+                )))]
                 real(&mechanics.call("copy_mover_index", &[id.to_variant()])) as i64
             });
         let mut w = Writer::new();

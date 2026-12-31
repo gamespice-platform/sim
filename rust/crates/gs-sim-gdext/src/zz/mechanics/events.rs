@@ -3,7 +3,7 @@
 use super::{GSSimZzMechanics, entries, flag, object, point, read, whole};
 use crate::{
     game_frame::obj,
-    map_entities::{key, origin, output},
+    map_entities::{key, origin},
     map_queue::resolve,
     stock::Stock,
     zz::hazards::table,
@@ -60,7 +60,7 @@ fn body(owner: &mut Obj, name: GString) -> Option<Gd<PhysicsBody3D>> {
             .collect()
     };
     for target in found {
-        let Some(mut node) = as_obj(&target)
+        let Some(node) = as_obj(&target)
             .and_then(|entity| obj(&entity, "node"))
             .and_then(|n| n.try_cast::<Node>().ok())
         else {
