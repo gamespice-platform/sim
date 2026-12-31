@@ -584,7 +584,7 @@ impl WorldTrace for Space {
         let (space, query) = self.direct.as_mut()?;
         let start = vector(from);
         if let Some(glass) = &self.glass {
-            let mask = glass_mask(glass, start, self.mask);
+            let mask = super::glass::mask_of(glass, start, self.mask);
             query.set_collision_mask(mask);
         }
         query.set_from(start);
@@ -2351,30 +2351,6 @@ impl Caster {
                 body: Some(self.bodies.nodes[set].clone()),
             },
         })
-    }
-}
-
-fn glass_mask(glass: &Obj, from: Vector3, mask: u32) -> u32 {
-    static GLASS: Stock = Stock::new("gs_map_glass_sight.gd", &["shot_mask", "from_inside"]);
-    let layer = glass.get("glass_mask").try_to::<u32>().unwrap_or_default();
-    if layer == 0 {
-        return mask;
-    }
-    if !GLASS.extends(glass) || GLASS.own(glass) != 0 {
-        return glass
-            .clone()
-            .call("shot_mask", vslice![from, mask])
-            .try_to()
-            .unwrap_or(mask);
-    }
-    let centre = glass.get("centre").try_to::<Vector3>().unwrap_or_default();
-    if glass.get("block_shots").booleanize()
-        && f64::from(from.distance_to(centre)) < crate::game_frame::num(glass, "radius")
-    {
-        mask | layer
-    } else {
-        let walls = glass.get("world_mask").try_to::<u32>().unwrap_or_default();
-        mask & !(layer & !walls)
     }
 }
 

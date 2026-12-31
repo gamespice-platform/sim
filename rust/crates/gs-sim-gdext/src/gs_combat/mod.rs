@@ -2,6 +2,7 @@
 
 pub(crate) mod body_ray;
 pub(crate) mod direct;
+pub(crate) mod glass;
 pub(crate) mod healths;
 pub(crate) mod resolve;
 pub(crate) mod seats;

@@ -71,6 +71,13 @@ impl GSSimMapVis {
         map_data(&map).is_some_and(|data| self.vis.load(data))
     }
 
+    /// `GSMapWorldShadow.mark`: [param visual] on or off for shadows, and its proxy with it.
+    #[func]
+    fn mark_shadow(mut visual: Gd<Node3D>, on: bool) {
+        crate::calls::hit("GSSimMapVis.mark_shadow");
+        mark(&mut visual, on);
+    }
+
     /// The drawn items, all shown: [param ends] is where each one's clusters stop in
     /// [param clusters], [param bounds] its position and size (6 floats).
     #[func]
