@@ -37,6 +37,7 @@ pub struct GSSimZzHands {
     holding: RefCell<HashSet<i64>>,
 }
 
+static KEY: crate::stock::Stock = crate::stock::Stock::new("gs_weapon_use_key.gd", &["step"]);
 static RIG: crate::stock::Stock = crate::stock::Stock::new("zee_weapon_rig.gd", &["simulate_tick"]);
 static ARSENAL: crate::stock::Stock =
     crate::stock::Stock::new("gs_weapon_arsenal.gd", &["charging_since"]);
@@ -205,39 +206,50 @@ impl GSSimZzHands {
             crate::drop_reach::may_reach(&drops, at, &team, false)
         };
         if down && near(&eye) {
+            #[cfg(feature = "weapon")]
+            let found = crate::weapon_ticks::pickup::prompt(
+                &mut drops,
+                Some(arsenal.clone()),
+                eye.to(),
+                aim.to(),
+                &team,
+                0,
+            );
+            #[cfg(not(feature = "weapon"))]
             let found: VarDictionary = drops
-                .call(
-                    "prompt_for",
-                    &[arsenal.to_variant(), eye.clone(), aim.clone(), team.clone()],
-                )
+                .call("prompt_for", &vslice![arsenal, eye, aim, team])
                 .try_to()
                 .unwrap_or_default();
             if let Some(weapon) = found.get("weapon") {
                 let catalogue = get_object(&arsenal, "catalogue");
                 let def: Option<Gd<Object>> = catalogue.and_then(|mut c| {
                     let name = StringName::from(&weapon.stringify());
-                    c.call("get_def", &[name.to_variant()]).try_to().ok()
+                    crate::gs_weapon::inventory::catalogue_def(&mut c, &name)
                 });
                 if def.is_some_and(|d| get_int(&d, "slot") == self.rules.slot) {
                     before = self.widen(&mut arsenal);
                 }
             }
         }
-        let used = key
-            .call(
-                "step",
-                &[
-                    drops.to_variant(),
-                    arsenal.to_variant(),
-                    eye,
-                    aim,
-                    id.to_variant(),
-                    held.to_variant(),
-                    delta.to_variant(),
-                    team,
-                ],
+        let used = if KEY.extends(&key) && KEY.own(&key) == 0 {
+            crate::gs_weapon::keys::GSSimWeaponKeys {}.use_key(
+                key,
+                drops,
+                Some(arsenal),
+                eye.to(),
+                aim.to(),
+                Vector2i::new(id as i32, 0),
+                held,
+                delta,
+                team.try_to().ok(),
             )
-            .booleanize();
+        } else {
+            key.call(
+                "step",
+                &vslice![drops, arsenal, eye, aim, id, held, delta, team],
+            )
+            .booleanize()
+        };
         if let Some((mut carry, was)) = before {
             carry.set("slot_capacity", &was.to_variant());
         }

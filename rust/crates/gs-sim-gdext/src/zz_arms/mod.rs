@@ -1,8 +1,9 @@
 //! One server tick of the survivors' weapons in Zombie Zone, in one walk: whose turn it is, the knives, the idle ones
 //! set aside for one batch, and for the rest the hands, their shots and what they throw. The game's scripts are called
-//! for a throw, a knife key, and a function a mod declares again.
+//! for a function a mod declares again.
 
 mod idle;
+mod thrown;
 #[cfg(feature = "present")]
 pub(crate) fn knives(game: &Gd<Object>, tick: i64, delta: f64) {
     let Ok(mut layer) = game.get("weapon_layer").try_to::<Gd<Object>>() else {
@@ -441,7 +442,11 @@ impl Walk {
         }
         if let Ok(spawns) = outcome.get(&k.spawns).try_to::<AnyArray>() {
             for spawn in spawns.iter_shared() {
-                self.game.call(&k.throw, &[player.to_variant(), spawn]);
+                if says_again(&self.game, &["_throw"]) {
+                    self.game.call(&k.throw, &[player.to_variant(), spawn]);
+                } else if let Ok(spawn) = spawn.try_to::<Gd<Object>>() {
+                    thrown::throw(&mut self.game.clone().upcast(), player, &spawn);
+                }
             }
         }
     }
@@ -506,9 +511,18 @@ impl Walk {
         let Some(mut sounds) = alive::<Object>(horde, &k.sounds) else {
             return;
         };
-        let now = *self
-            .now
-            .get_or_insert_with(|| horde.call(&k.now, &[]).try_to().unwrap_or_default());
+        let now = *self.now.get_or_insert_with(|| {
+            if says_again(horde, &["now"]) {
+                return horde.call(&k.now, &[]).try_to().unwrap_or_default();
+            }
+            if let Ok(mut spawner) = horde.get("spawner").try_to::<Gd<Object>>() {
+                if says_again(&spawner, &["now"]) {
+                    return spawner.call("now", &[]).to();
+                }
+                return spawner.get("_now").try_to().unwrap_or_default();
+            }
+            horde.get("_time").try_to().unwrap_or_default()
+        });
         let quiet = def
             .and_then(|def| def.get(&k.tags).try_to::<AnyArray>().ok())
             .is_some_and(|tags| tags.contains(&StringName::from("silenced").to_variant()));

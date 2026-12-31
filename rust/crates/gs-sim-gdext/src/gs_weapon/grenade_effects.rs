@@ -46,13 +46,14 @@ pub(crate) fn tick(zones: &mut Obj, delta: f64) {
         zones.call("tick", &vslice![delta]);
         return;
     }
-    let Ok(native) = zones.get("_native").try_to::<Gd<GSSimGrenade>>() else {
-        return;
-    };
-    native.bind().utility_tick(zones.clone(), delta);
+    GSSimGrenade {}.utility_tick(zones.clone(), delta);
 }
 
 pub(super) fn victims(call: &Callable) -> VarArray {
+    #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+    if let Some(victims) = crate::zz::hazards::grenade_victims(call) {
+        return victims;
+    }
     #[cfg(feature = "motor")]
     if call.method_name() == Some("_victims".into())
         && let Some(owner) = call.object()
@@ -78,6 +79,10 @@ pub(super) fn damage(
     kind: &Variant,
     weapon: &StringName,
 ) {
+    #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+    if crate::zz::hazards::grenade_damage(call, by, to, amount, kind, weapon) {
+        return;
+    }
     #[cfg(feature = "motor")]
     if call.method_name() == Some("_damage".into())
         && let Some(owner) = call.object()
@@ -237,7 +242,7 @@ impl GSSimGrenade {
     }
 
     #[func]
-    fn from_spawn(class: Obj, spawn: Obj, def: Obj, rules: Obj) -> Obj {
+    pub(crate) fn from_spawn(class: Obj, spawn: Obj, def: Obj, rules: Obj) -> Obj {
         let mut class = class;
         let mut g = class.call("new", &[]).to::<Obj>();
         let params = def.get("params").to::<VarDictionary>();
@@ -278,7 +283,7 @@ impl GSSimGrenade {
     }
 
     #[func]
-    fn detonate(mut zones: Obj, g: Obj, def: Obj) -> Array<VarDictionary> {
+    pub(crate) fn detonate(mut zones: Obj, g: Obj, def: Obj) -> Array<VarDictionary> {
         let gather = zones.get("victims").to::<Callable>();
         let rows = if gather.is_valid() {
             victims(&gather)

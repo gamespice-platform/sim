@@ -147,7 +147,7 @@ impl GSSimGrenade {
     /// [param pulse] seconds, up to [param height] above or below it. The damage is called once every zone is written,
     /// so the host may clear them from it.
     #[func]
-    pub(super) fn zones(
+    pub(crate) fn zones(
         &self,
         zones: Gd<Object>,
         delta: f64,
@@ -220,7 +220,7 @@ impl GSSimGrenade {
 
     /// `GSBlindLedger.tick`: drops who sees again at [param now] from both dictionaries.
     #[func]
-    pub(super) fn see_again(&self, ends: AnyDictionary, strengths: AnyDictionary, now: f64) {
+    pub(crate) fn see_again(&self, ends: AnyDictionary, strengths: AnyDictionary, now: f64) {
         crate::calls::hit("GSSimGrenade.see_again");
         let over: Vec<Variant> = crate::any_dict::read(ends.clone())
             .iter_shared()

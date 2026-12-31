@@ -13,7 +13,7 @@ pub(crate) mod definitions;
 mod events;
 pub(crate) mod fired;
 pub(crate) mod fitting;
-mod grenade;
+pub(crate) mod grenade;
 pub(crate) mod grenade_effects;
 pub(crate) mod keys;
 mod loan;
