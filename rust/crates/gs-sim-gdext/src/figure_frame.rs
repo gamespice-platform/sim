@@ -149,7 +149,7 @@ impl GSSimFigureSteps {
     /// the plan's bits that only the clip and the settings decide. False with no bound body, mind or hold.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn frame_arm(
+    pub(crate) fn frame_arm(
         &mut self,
         slot: i32,
         clips: Option<Gd<GSSimClipPlayer>>,
@@ -221,7 +221,7 @@ impl GSSimFigureSteps {
     /// Gives [param slot]'s armed frame the figure's stock `GSHumanoidBlend`, so a step also eases out of a clip cut.
     /// False when the slot is not armed.
     #[func]
-    fn frame_ease(&mut self, slot: i32, blend: Option<Gd<Object>>) -> bool {
+    pub(crate) fn frame_ease(&mut self, slot: i32, blend: Option<Gd<Object>>) -> bool {
         crate::calls::hit("GSSimFigureSteps.frame_ease");
         let Some(frame) = self.figure(slot).and_then(|f| f.frame.as_mut()) else {
             return false;

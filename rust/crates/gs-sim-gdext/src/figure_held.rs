@@ -306,7 +306,7 @@ impl GSSimFigureSteps {
     /// clip without strides), and the drawn fore-end. False when the slot has no body to hold it.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn hold_rig(
+    pub(crate) fn hold_rig(
         &mut self,
         slot: i32,
         rig: Option<Gd<GSSimFigureRig>>,

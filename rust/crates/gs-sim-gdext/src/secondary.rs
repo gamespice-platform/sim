@@ -186,7 +186,7 @@ impl GSSimSecondary {
 
     /// The carry whose elbows `arm_swing` moves; null for none.
     #[func]
-    fn elbows_of(&mut self, carry: Option<Gd<GSSimCarryState>>) {
+    pub(crate) fn elbows_of(&mut self, carry: Option<Gd<GSSimCarryState>>) {
         crate::calls::hit("GSSimSecondary.elbows_of");
         if let Some(old) = &mut self.carry {
             old.bind_mut().set_swing(0.0);

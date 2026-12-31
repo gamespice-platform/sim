@@ -384,7 +384,7 @@ impl GSSimLegs {
     /// `GSHumanoidLegs.apply` past its null and zero-twist checks: the root turned by [param twist]
     /// about [param up] (skeleton space), the hips back by as much.
     #[func]
-    fn apply(&mut self, skeleton: Option<Gd<Skeleton3D>>, up: Vector3, twist: f64) {
+    pub(crate) fn apply(&mut self, skeleton: Option<Gd<Skeleton3D>>, up: Vector3, twist: f64) {
         crate::calls::hit("GSSimLegs.apply");
         let Some(mut skeleton) = skeleton else { return };
         let Some((root, hips)) = self.twist_bones(&skeleton) else {
@@ -1066,7 +1066,7 @@ impl GSSimTurnLimit {
 
     /// `GSHumanoidTurnLimit.drawn_as`.
     #[func]
-    fn drawn_as(&mut self, skeleton: Option<Gd<Skeleton3D>>) {
+    pub(crate) fn drawn_as(&mut self, skeleton: Option<Gd<Skeleton3D>>) {
         crate::calls::hit("GSSimTurnLimit.drawn_as");
         let Some(mut skeleton) = skeleton else {
             return;
@@ -1139,7 +1139,7 @@ pub(crate) struct Blend {
 }
 
 impl Blend {
-    fn write(&self, s: &mut Skel) {
+    pub(crate) fn write(&self, s: &mut Skel) {
         for &(bone, from) in &self.rots {
             let now = s.rot(bone);
             s.set_rot(bone, gs_sim_math::quat_slerp(from, now, self.weight));
@@ -1236,7 +1236,7 @@ impl GSSimFigurePose {
     /// `GSHumanoidAim.apply_plan` with the plan flat (index, parent, share, 1 for an arm bone) and
     /// the sprint drop worked out: [param drop] is `-SPRINT_DROP * sprint_blend`.
     #[func]
-    fn aim(
+    pub(crate) fn aim(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         plan: PackedFloat64Array,

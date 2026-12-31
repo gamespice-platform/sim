@@ -7,8 +7,12 @@ use crate::carry_state::GSSimCarryState;
 use crate::clips::GSSimClipPlayer;
 use crate::figure_mind::GSSimFigureMind;
 
+mod bind;
 mod clip;
+mod grip;
 mod lower;
+mod pose;
+mod settle;
 pub(crate) mod upper;
 
 type Script = Gd<Object>;
@@ -196,16 +200,16 @@ fn owed(k: &Kit, f: &Script, notes: i64, bits: i64) {
         );
     }
     if notes & (NOTE_SPRINT | NOTE_CARRY) != 0 {
-        call(f, &k.n._tell_sprint, &[]);
+        pose::sprint(k, f);
     }
     if notes & NOTE_SUPPORT != 0 {
-        call(f, &k.n._apply_support, &[]);
+        grip::support(k, f, None);
     }
     if notes & NOTE_REGRIP != 0 {
-        call(f, &k.n._regrip, &[]);
+        pose::regrip(k, f);
     }
     if notes & NOTE_WORN != 0 {
-        call(f, &k.n._worn_step, &[]);
+        pose::worn(k, f);
     }
 }
 
@@ -217,7 +221,7 @@ fn count_action(k: &Kit, f: &mut Script, delta: f64) {
     }
     put(f, &k.b._action_left, left - delta);
     if left - delta <= 0.0 {
-        call(f, &k.n.stop_action, &[]);
+        pose::stop(k, f);
     }
 }
 
@@ -409,7 +413,7 @@ fn mind_done(
     }
     put(f, &b._sprint_clip, bits & SPRINT_CLIP != 0);
     if bits & STOP != 0 {
-        call(f, &n.stop_action, &[]);
+        pose::stop(k, f);
     }
 
     let mut carry = part(f, &b.carry)?;
@@ -425,7 +429,7 @@ fn mind_done(
     }
     let shown = out[4] * (1.0 - real(&carry, &b.weight)) > 0.0;
     if shown != yes(f, &b._sprint_shown) {
-        call(f, &n._tell_sprint, &[]);
+        pose::sprint(k, f);
     }
 
     let mut arms = part(f, &b.arms)?;
@@ -503,10 +507,12 @@ fn mind_done(
 fn shut(this: &Gd<GSSimFigureSteps>, k: &Kit, f: &mut Script) {
     let slot = field::<i64>(f, &k.b._step_slot).unwrap_or(-1) as i32;
     if slot < 0 {
-        call(f, &k.n._step_shut, &[]);
-        return;
+        put(f, &"_grip_stale".into(), false);
+        let age = field::<i64>(f, &"_grip_age".into()).unwrap_or_default();
+        put(f, &"_grip_age".into(), age + 1);
+    } else {
+        this.clone().bind_mut().shut_row(slot);
     }
-    this.clone().bind_mut().shut_row(slot);
     put(f, &k.b._frame_tf_on, false);
     put(f, &k.b._frame_tf_ok, false);
 }
@@ -595,7 +601,7 @@ fn settle(this: &Gd<GSSimFigureSteps>, k: &Kit, f: &mut Script, frame: &Script) 
         wrote: yes(f, &b._overlay_wrote),
     };
     if this.clone().bind_mut().asks(slot, now) {
-        call(frame, &k.n.settle, &[this.to_variant(), f.to_variant()]);
+        settle::arm(this, k, f, frame);
     }
 }
 
@@ -766,5 +772,40 @@ impl GSSimFigureSteps {
             clip::step(&this, &k, &mut posed, threads);
         }
         live
+    }
+}
+
+impl Kit {
+    fn hooks() -> Self {
+        Self {
+            b: BASE.with(Rc::clone),
+            n: OWN.with(Rc::clone),
+            clips: CLIP_NAMES.with(Rc::clone),
+            states: Vec::new(),
+        }
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimFigureSteps {
+    #[func]
+    fn figure_space(figure: Gd<Object>) -> Transform3D {
+        pose::space(&figure)
+    }
+    #[func]
+    fn figure_carry(figure: Gd<Object>) {
+        bind::replay(&Kit::hooks(), &figure);
+    }
+    #[func]
+    fn figure_support(figure: Gd<Object>) {
+        grip::support(&Kit::hooks(), &figure, None);
+    }
+    #[func]
+    fn figure_worn(figure: Gd<Object>) {
+        pose::worn(&Kit::hooks(), &figure);
+    }
+    #[func]
+    fn figure_stop(figure: Gd<Object>) {
+        pose::stop(&Kit::hooks(), &figure);
     }
 }

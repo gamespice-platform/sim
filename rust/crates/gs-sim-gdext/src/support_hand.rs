@@ -112,7 +112,7 @@ impl GSSimSupportHand {
 
     /// The carry whose elbow swing `hold` adds to its pole; null for none.
     #[func]
-    fn elbows_of(&mut self, carry: Option<Gd<GSSimCarryState>>) {
+    pub(crate) fn elbows_of(&mut self, carry: Option<Gd<GSSimCarryState>>) {
         crate::calls::hit("GSSimSupportHand.elbows_of");
         self.carry = carry;
     }

@@ -174,7 +174,7 @@ impl GSSimFigureSteps {
     /// An armed slot may be stepped by `crowd`: its `parts` (carry, arms, legs, secondary, wall run, move pose) are the
     /// ones no script overrides, `state` its state, `table` its clip's strides. False when the slot is not armed.
     #[func]
-    fn frame_crowd(
+    pub(crate) fn frame_crowd(
         &mut self,
         slot: i32,
         parts: AnyArray,

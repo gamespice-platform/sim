@@ -388,7 +388,7 @@ impl GSSimFigureRig {
 
     /// The figure's own objects, once per body. Drops the clip handed over before.
     #[func]
-    fn bind_to(
+    pub(crate) fn bind_to(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         pose: Option<Gd<GSSimFigurePose>>,
@@ -410,7 +410,7 @@ impl GSSimFigureRig {
     /// The clip drawn from now on: its instance id, the carry's arm bones and which fingers it keys, its
     /// aim plan, the support arm's bones and the bones above them. Told again only when one changes.
     #[func]
-    fn clip(
+    pub(crate) fn clip(
         &mut self,
         id: i64,
         arm: PackedInt32Array,

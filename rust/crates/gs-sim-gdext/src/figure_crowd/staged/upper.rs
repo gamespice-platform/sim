@@ -1,6 +1,5 @@
 //! The upper stage of the figures posed in stages: the overlay clip over the pose, the secondary motion, then the arms from
-//! what the figure's slot keeps of its hold. A hold not told yet, a cut still easing out and a change of weapon go through
-//! the script's own steps (`_upper_plain`), which also tell the slot.
+//! what the figure's slot keeps of its hold. A changed binding is rebuilt before the same frame is drawn.
 
 use super::lower::{on, said, set, state_at, vec};
 use super::*;
@@ -29,7 +28,7 @@ names! {
     _apply_support, _hold_n, _idle_gun, _keyed, _overlay_pairs, _st_held, _st_supported, _tell_wrap, _tune,
     _upper_plain, apply, hit, on_floor, switching, velocity, vertical,
 }
-thread_local! { static UPPER: Rc<Names> = Rc::new(Names::new()); }
+thread_local! { pub(super) static UPPER: Rc<Names> = Rc::new(Names::new()); }
 
 fn text(of: &Script, name: &StringName) -> StringName {
     field::<StringName>(of, name).unwrap_or_default()
@@ -249,7 +248,7 @@ fn springs(
 }
 
 /// Whether the figure's slot still keeps what the arms are made from, so only this frame's numbers are needed.
-fn is_told(k: &Kit, n: &Names, f: &Script, carry: &Script, near: bool) -> bool {
+pub(super) fn is_told(k: &Kit, n: &Names, f: &Script, carry: &Script, near: bool) -> bool {
     let b = &k.b;
     let slot = field::<i64>(f, &b._step_slot).unwrap_or(-1);
     let explicit_two = yes(carry, &b.explicit)
@@ -285,7 +284,7 @@ fn is_told(k: &Kit, n: &Names, f: &Script, carry: &Script, near: bool) -> bool {
     if near && real(carry, &b.weight) > 0.001 && unbound() {
         return false;
     }
-    yes(f, &b._told_hand) == (whole(f, &b.hold) != 0)
+    yes(f, &b._told_hand) == bind::hand_on_gun(k, f)
         && same(f, &b._told_clips, f, &b._clips)
         && real(f, &b._told_height) == real(f, &b.height)
         && same(f, &b._told_node, f, &b.support_node)
@@ -296,7 +295,7 @@ fn is_told(k: &Kit, n: &Names, f: &Script, carry: &Script, near: bool) -> bool {
 }
 
 /// The arms from the slot's hold and this frame's numbers, and what the rig answers written back.
-fn arms(
+pub(super) fn arms(
     this: &mut Gd<GSSimFigureSteps>,
     k: &Kit,
     n: &Names,
@@ -309,7 +308,7 @@ fn arms(
     let near = far <= ANIM_FAR;
     let given = vec(f, &b.support_point).is_finite();
     if given && seen && near && !yes(f, &b._told_wrap) {
-        call(f, &n._tell_wrap, &[true.to_variant()]);
+        bind::wrap(k, f, carry);
     }
     let twist = part(f, &b.legs).map_or(0.0, |legs| real(&legs, &b.twist));
     let resting = state.is_some_and(|at| at == DEAD || at == SWIM || at == CLIMB);
@@ -355,7 +354,7 @@ fn arms(
     set(f, &b._wrap_w, drawn[4]);
     set(f, &n._st_supported, supported);
     if carried && eased && supported && bits & rig::RESOLVED == 0 {
-        call(f, &n._apply_support, &[]);
+        grip::support(k, f, None);
     }
 }
 
@@ -377,7 +376,7 @@ pub(crate) fn finish_rig(f: &Script, row: &[f64]) {
     set(f, &b._wrap_w, row[4]);
     set(f, &n._st_supported, supported);
     if yes(f, &n._st_held) && eased && supported && bits & rig::RESOLVED == 0 {
-        call(f, &n._apply_support, &[]);
+        grip::support(k, f, None);
     }
 }
 
@@ -416,10 +415,13 @@ impl GSSimFigureSteps {
                 Some(mut carry) if is_told(&k, &n, &f, &carry, near) => {
                     arms(&mut this, &k, &n, &f, &mut carry, state)
                 }
-                _ => {
-                    call(&f, &n._upper_plain, &[]);
-                    plain = true;
+                Some(mut carry) => {
+                    if !bind::draw(&mut this, &k, &n, &f, &mut carry, state) {
+                        call(&f, &n._upper_plain, &[]);
+                        plain = true;
+                    }
                 }
+                None => {}
             }
         }
         plain

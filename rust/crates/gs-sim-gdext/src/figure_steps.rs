@@ -491,7 +491,7 @@ impl GSSimFigureSteps {
 
     /// Whether the figure in [param slot] still holds the foregrip last handed over.
     #[func]
-    fn grip_fresh(&mut self, slot: i32) -> bool {
+    pub(crate) fn grip_fresh(&mut self, slot: i32) -> bool {
         crate::calls::hit("GSSimFigureSteps.grip_fresh");
         self.figure(slot).is_some_and(|f| f.row.grip_fresh())
     }

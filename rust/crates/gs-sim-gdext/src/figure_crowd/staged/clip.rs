@@ -101,7 +101,7 @@ fn job(k: &Kit, n: &Names, f: &Script) -> Option<(Gd<GSSimClipPlayer>, Job)> {
 }
 
 /// The clip's stride table; script fills it once per body.
-fn stride_table(k: &Kit, f: &Script, clip: &StringName) -> PackedFloat32Array {
+pub(crate) fn stride_table(k: &Kit, f: &Script, clip: &StringName) -> PackedFloat32Array {
     let name = clip.to_variant();
     field::<AnyDictionary>(f, &k.n._strides)
         .and_then(|all| all.get(&name))

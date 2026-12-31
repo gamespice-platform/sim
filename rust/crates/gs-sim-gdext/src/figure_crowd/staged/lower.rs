@@ -256,7 +256,7 @@ fn poses(
             skeleton: field(f, &k.b._skeleton)?,
             model: field(f, &k.b._model)?,
             animation: field::<Gd<AnimationPlayer>>(f, &k.b._anim)?.get_animation(&clip)?,
-            to_figure: call(f, &n._to_figure, &[]).try_to().ok()?,
+            to_figure: pose::space(f),
         })
     };
     if let Some(arms) = arms.as_ref().filter(|_| near && hold != HOLD_GUN) {
@@ -297,7 +297,7 @@ fn poses(
         || part(f, &k.b._own)
             .is_some_and(|own| field::<i64>(&own, &k.b.mode).unwrap_or(OWN_THIRD) != OWN_THIRD);
     if swims {
-        call(f, &n._apply_swim, &[delta.to_variant()]);
+        pose::swim(k, f, delta);
     }
     crawl_feet(k, f, delta);
     let wall = on_wall(k, n, f, run, delta);
@@ -328,9 +328,7 @@ fn blow(k: &Kit, n: &Names, f: &Script, arms: &Option<Script>, near: bool, hold:
         false
     } else {
         let skeleton = field::<Gd<Skeleton3D>>(f, &k.b._skeleton).filter(|_| near);
-        let to_figure = call(f, &n._to_figure, &[])
-            .try_to()
-            .unwrap_or(Transform3D::IDENTITY);
+        let to_figure = pose::space(f);
         native.bind_mut().pose(skeleton, to_figure, delta)
     };
     set(f, &n._struck, struck);
@@ -405,9 +403,7 @@ fn wall_pose(k: &Kit, n: &Names, f: &Script, run: &Script, near: bool, weight: f
         .as_ref()
         .and_then(|carry| field::<Vector3>(carry, &k.b.support_grip))
         .unwrap_or(nowhere);
-    let to_figure = call(f, &n._to_figure, &[])
-        .try_to()
-        .unwrap_or(Transform3D::IDENTITY);
+    let to_figure = pose::space(f);
     let out = {
         let mut pose = native.bind_mut();
         pose.lean = real(run, &n.lean_deg);
@@ -501,9 +497,7 @@ fn move_pose(
         made
     });
     set(pose, &n.posed, true);
-    let to_figure = call(f, &n._to_figure, &[])
-        .try_to()
-        .unwrap_or(Transform3D::IDENTITY);
+    let to_figure = pose::space(f);
     let (time, way) = (real(pose, &n._time), vec(pose, &n.direction));
     native.bind_mut().apply(
         Some(skeleton),
@@ -760,7 +754,7 @@ fn planned(
                 .is_some_and(|run| yes(&run, &n.rides_grip) && real(&run, &k.b.weight) > 0.0)
         });
         if rides || turned.is_some_and(|turn| turn.bind().turned()) {
-            call(f, &k.n._regrip, &[]);
+            pose::regrip(k, f);
         }
     }
     if !shoes
@@ -812,9 +806,7 @@ fn close(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
             .clone()
             .try_cast::<Node3D>()
             .map_or(0.0, |node| f64::from(node.get_global_position().y));
-        let to_figure = call(f, &n._to_figure, &[])
-            .try_to::<Transform3D>()
-            .unwrap_or(Transform3D::IDENTITY);
+        let to_figure = pose::space(f);
         traverse.bind_mut().sling(slung);
         let weight = traverse.bind_mut().step(
             field::<Gd<Skeleton3D>>(f, &k.b._skeleton),
@@ -850,7 +842,7 @@ fn close(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
         }
     }
     if part(f, &k.b._worn).is_some() {
-        call(f, &k.n._worn_step, &[]);
+        pose::worn(k, f);
     }
     set(f, &k.b._frame_tf_on, false);
     set(f, &k.b._frame_tf_ok, false);
