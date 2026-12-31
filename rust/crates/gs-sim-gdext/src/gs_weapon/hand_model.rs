@@ -29,8 +29,6 @@ static PROVIDER: Stock = Stock::new(
 const RESULT: &str = "res://addons/gs_core/core/gs_result.gd";
 const AW_POSE: &str = "res://addons/fc_weapons/view/aw_weapon_pose.gd";
 const ZEE_POSE: &str = "res://addons/zee_weapons/view/zee_weapon_pose.gd";
-const AW_HIP: &str = "res://addons/fc_weapons/view/aw_hip_hold.gd";
-const ZEE_HIP: &str = "res://addons/zee_weapons/view/zee_hip_hold.gd";
 const AW_TABLE: &str = "res://addons/fc_weapons/art/aw_weapon_art_table.gd";
 const ZEE_CACHE: &str = "res://addons/zee_weapons/art/zee_model_cache.gd";
 const ZEE_DRESS: &str = "res://addons/zee_weapons/view/zee_attachment_dress.gd";
@@ -231,17 +229,17 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
         view.call("_end_sequence", &[]);
     }
     view.set("_source_art", &art.to_variant());
-    let rules = view.get("ads_rules");
-    let mut fit = script(if zee { ZEE_HIP } else { AW_HIP })?;
-    let sized = if zee {
-        let depth = view.clone().try_cast::<Node3D>().ok()?.get_position().z;
-        fit.call("sized", &vslice![art, rules, depth])
+    let rules = view.get("ads_rules").try_to::<Obj>().ok();
+    let lens = if zee {
+        Vector2::new(
+            90.0,
+            view.clone().try_cast::<Node3D>().ok()?.get_position().z,
+        )
     } else {
-        let lens = view.call("fit_lens", &[]).to::<Vector2>();
-        fit.call("sized", &vslice![art, rules, lens.y, lens.x])
+        view.call("fit_lens", &[]).to::<Vector2>()
     };
-    view.set("_art", &sized);
-    let art = sized.try_to::<Obj>().ok()?;
+    let art = super::hip::sized(&art, rules, lens.y, lens.x, zee)?;
+    view.set("_art", &art.to_variant());
     if !zee {
         view.set("_worked", &art.get("cycle_node"));
         view.call("_set_view_tints", &vslice![art]);
