@@ -37,11 +37,7 @@ impl Fit {
         self.at(self.muzzle)
     }
     fn screen(&self, point: Vector3) -> Vector2 {
-        let depth = (-point.z - self.depth).max(0.02);
-        Vector2::new(
-            0.5 + 0.5 * point.x / depth / (self.tangent * ASPECT),
-            0.5 - 0.5 * point.y / depth / self.tangent,
-        )
+        screen(point, self.depth, self.tangent)
     }
     fn turn(&mut self) {
         if self.zero <= 0.0 {
@@ -252,6 +248,14 @@ impl Fit {
     }
 }
 
+fn screen(point: Vector3, depth: f32, tangent: f32) -> Vector2 {
+    let ahead = (-point.z - depth).max(0.02);
+    Vector2::new(
+        0.5 + 0.5 * point.x / ahead / (tangent * ASPECT),
+        0.5 - 0.5 * point.y / ahead / tangent,
+    )
+}
+
 fn grip(art: &Obj, box_: Aabb) -> Vector3 {
     let point = art.get("grip_socket").to::<Vector3>();
     if point.is_finite() {
@@ -372,7 +376,10 @@ pub(super) fn sized(art: &Obj, rules: Option<Obj>, depth: f32, fov: f32, zee: bo
     frame.turn();
     if fit {
         let clear = num("hip_fit_clear");
-        let across = num("hip_fit_muzzle_x");
+        let across = rules.as_ref().map_or_else(
+            || num("hip_fit_muzzle_x"),
+            |rules| ads::muzzle_x(rules, &id) as f32,
+        );
         let cover = Vector2::new(num("hip_cover_w"), num("hip_cover_h"));
         let hand = grip(art, box_);
         frame.place(
@@ -407,5 +414,15 @@ impl GSSimRigHooks {
     #[func]
     fn hip_hold(art: Obj, rules: Option<Obj>, depth: f64, fov: f64, zee: bool) -> Option<Obj> {
         sized(&art, rules, depth as f32, fov as f32, zee)
+    }
+    /// Where a gun's firing hand closes, in the model's own space.
+    #[func]
+    fn hip_hand(art: Obj, bounds: Aabb) -> Vector3 {
+        grip(&art, bounds)
+    }
+    /// A point of the hands' space on a 0..1 screen, y down, through a `fov`-degree lens.
+    #[func]
+    fn hip_screen(point: Vector3, fov: f64, depth: f64) -> Vector2 {
+        screen(point, depth as f32, (fov as f32 * 0.5).to_radians().tan())
     }
 }

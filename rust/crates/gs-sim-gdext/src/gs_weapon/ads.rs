@@ -207,6 +207,56 @@ impl super::view_hooks::GSSimWeaponViewHooks {
     fn aw_seed_def(rules: Obj, id: StringName) {
         seed(&rules, &id)
     }
+    #[func]
+    fn aw_hip_muzzle_x(rules: Obj, id: StringName) -> f64 {
+        stock_muzzle_x(&rules, &id)
+    }
+}
+
+/// Where across the screen the hip muzzle is drawn, as an override answers it.
+pub(super) fn muzzle_x(rules: &Obj, id: &StringName) -> f64 {
+    static MUZZLE: Stock = Stock::new("aw_ads_rules.gd", &["hip_fit_muzzle_x_for"]);
+    if MUZZLE.extends(rules) && MUZZLE.own(rules) != 0 {
+        let across = rules
+            .clone()
+            .call("hip_fit_muzzle_x_for", &[id.to_variant()]);
+        return crate::game_frame::float(&across);
+    }
+    stock_muzzle_x(rules, id)
+}
+
+/// 0 when the config's row writes its own grip, or the weapon's own row does and the config's writes no muzzle.
+fn stock_muzzle_x(rules: &Obj, id: &StringName) -> f64 {
+    let name = GString::from(id);
+    let writes = |store: &str, key: &str| {
+        rules
+            .get(store)
+            .to::<VarDictionary>()
+            .get(&name)
+            .is_some_and(|row| crate::any_dict::element(&row).contains_key(key))
+    };
+    if writes("weapons", "hip_fit_grip_x") {
+        return 0.0;
+    }
+    seed_once(rules, id);
+    if !writes("weapons", "hip_fit_muzzle_x") && writes("def_rows", "hip_fit_grip_x") {
+        return 0.0;
+    }
+    number(rules, id, "hip_fit_muzzle_x")
+}
+
+/// A weapon no rig has handed its own row yet reads the pack's.
+fn seed_once(rules: &Obj, id: &StringName) {
+    let given = rules.get("_def_row_from").to::<VarDictionary>();
+    if given.contains_key(&GString::from(id)) {
+        return;
+    }
+    static SEED: Stock = Stock::new("aw_ads_rules.gd", &["_seed_def_row"]);
+    if SEED.own(rules) != 0 {
+        rules.clone().call("_seed_def_row", &[id.to_variant()]);
+    } else {
+        seed(rules, id);
+    }
 }
 
 fn base(rules: &mut Obj, id: &StringName, key: &GString) -> Variant {
@@ -215,18 +265,8 @@ fn base(rules: &mut Obj, id: &StringName, key: &GString) -> Variant {
         return rules.call("_value_now", &vslice![id, key]);
     }
     let name = GString::from(id);
-    if !zee
-        && !rules
-            .get("_def_row_from")
-            .to::<VarDictionary>()
-            .contains_key(&name)
-    {
-        static SEED: Stock = Stock::new("aw_ads_rules.gd", &["_seed_def_row"]);
-        if SEED.own(rules) != 0 {
-            rules.call("_seed_def_row", &[id.to_variant()]);
-        } else {
-            seed(rules, id);
-        }
+    if !zee {
+        seed_once(rules, id);
     }
     for store in ["weapons", "def_rows"] {
         let rows = rules.get(store).to::<VarDictionary>();

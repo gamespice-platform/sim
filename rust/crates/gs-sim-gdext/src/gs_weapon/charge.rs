@@ -137,7 +137,7 @@ fn build_stock(fx: &mut Fx) {
     }
 }
 
-fn spare() -> Option<Fx> {
+pub(super) fn spare() -> Option<Fx> {
     let mut pool = aw_effects::pool()?;
     let charges = pool.get("_charges");
     while !charges.call("is_empty", &[]).booleanize() {

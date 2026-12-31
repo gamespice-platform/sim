@@ -397,6 +397,15 @@ fn make_shot(model: &mut Gun) -> Option<Gun> {
 
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    /// A parked effects node of the pool in the tree, out of its parent; null with none left.
+    #[func]
+    fn aw_take_shot() -> Option<Gun> {
+        take()
+    }
+    #[func]
+    fn aw_take_charge() -> Option<Gun> {
+        super::charge::spare()
+    }
     #[func]
     fn aw_person_carry(mut model: Gun, any: bool, owner: Option<Obj>) -> Option<Obj> {
         carry(&mut model, any, owner)
