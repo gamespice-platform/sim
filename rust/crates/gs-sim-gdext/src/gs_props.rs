@@ -263,6 +263,10 @@ pub(crate) fn impact(damage: &mut Obj, id: i64, speed: Option<f64>, by: &StringN
                 .is_ok_and(|result| result.get("ok").booleanize())
         };
     }
+    impact_native(damage, id, speed, by)
+}
+
+fn impact_native(damage: &mut Obj, id: i64, speed: Option<f64>, by: &StringName) -> bool {
     let Some(prop) = target(damage, id, by) else {
         return false;
     };
@@ -325,7 +329,7 @@ impl GSSimPropsRuntime {
     }
     #[func]
     fn impact(&self, mut damage: Obj, id: i64, speed: f64, by: StringName) -> bool {
-        impact(&mut damage, id, Some(speed), &by)
+        impact_native(&mut damage, id, Some(speed), &by)
     }
     #[func]
     fn break_prop(&self, mut damage: Obj, prop: Obj, by: StringName) {

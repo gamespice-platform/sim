@@ -707,3 +707,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 702 | Resolve spectator participants, poses, team and life state natively. |
 | 703 | Use native message wire hooks for shared game, avatar, map and workbench traffic. |
 | 704 | Mount weapon attachments, scope visibility and watched rockets in Rust. |
+| 705 | Move platform collapse, parking, snapshot changes and blast damage into Rust. |

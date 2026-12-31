@@ -189,7 +189,7 @@ mod cannon;
     feature = "doors",
     feature = "crowd"
 ))]
-mod impacts;
+pub(crate) mod impacts;
 #[cfg(all(
     feature = "brain",
     feature = "decks",

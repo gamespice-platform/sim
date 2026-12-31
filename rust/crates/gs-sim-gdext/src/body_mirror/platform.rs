@@ -87,6 +87,26 @@ pub(super) fn draw(net: &mut Gd<Object>) {
                 pose(k, &mut deck, lean, sink);
                 return;
             }
+            #[cfg(all(
+                feature = "brain",
+                feature = "decks",
+                feature = "motor",
+                feature = "volumes",
+                feature = "players",
+                feature = "weapon",
+                feature = "killview",
+                feature = "events",
+                feature = "present",
+                feature = "hull_view",
+                feature = "rank",
+                feature = "doors",
+                feature = "crowd"
+            ))]
+            {
+                crate::smash::impacts::transition(&mut platforms, &mut deck, state);
+                pose(k, &mut deck, lean, sink);
+                return;
+            }
         }
         platforms.call(
             &k.adopt,

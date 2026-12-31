@@ -98,9 +98,21 @@ pub(super) fn weapons(game: &Obj) {
     let toys = flag(game, "authoritative")
         .then(|| obj(game, "toys"))
         .flatten();
-    let mask = physics
-        .call("layer_mask", vslice![StringName::from("world")])
-        .to();
+    static PHYSICS: Stock = Stock::new("gs_physics_layout.gd", &["layer_mask"]);
+    let world = StringName::from("world");
+    let mask = if PHYSICS.extends(&physics) && PHYSICS.own(&physics) == 0 {
+        physics
+            .get("_by_id")
+            .to::<AnyDictionary>()
+            .get(&world)
+            .and_then(|v| v.try_to::<Obj>().ok())
+            .map_or(0, |layer| {
+                1i64.checked_shl(int(&layer, "bit") as u32)
+                    .unwrap_or_default()
+            })
+    } else {
+        physics.call("layer_mask", vslice![world]).to()
+    };
     turn.bind().run(
         game.clone(),
         armed.upcast_any_array(),
@@ -208,9 +220,13 @@ pub(super) fn platforms(game: &Obj, delta: f64) {
         }
         if pair[1] == 0 || pair[1] == 1 {
             let why = StringName::from(if pair[1] == 0 { "lean" } else { "unsupported" });
-            platforms.call("_collapse", &[index.to_variant(), deck, why.to_variant()]);
+            if let Ok(deck) = deck.try_to::<Obj>() {
+                super::impacts::collapse(&mut platforms, index as i64, deck, why)
+            }
         } else {
-            platforms.call("_finish_fall", &[index.to_variant(), deck]);
+            if let Ok(deck) = deck.try_to::<Obj>() {
+                super::impacts::finish(&mut platforms, index as i64, deck)
+            }
         }
     }
 }
