@@ -78,6 +78,14 @@ mod rescue;
     feature = "figure",
     feature = "present",
     feature = "survivors",
+    feature = "volumes"
+))]
+mod script_calls;
+#[cfg(all(
+    feature = "zombie",
+    feature = "figure",
+    feature = "present",
+    feature = "survivors",
     feature = "threat",
     feature = "brain",
     feature = "crowd",
@@ -1130,7 +1138,9 @@ fn release(horde: &mut Obj, entry: &[Variant]) {
             feature = "npc_director",
             feature = "npc_ai_think"
         )))]
-        horde.call("_rescale_health", vslice![npc, scale]);
+        if horde.has_method("_rescale_health") {
+            horde.call("_rescale_health", vslice![npc, scale]);
+        }
     }
     if let Some(mut brain) = obj(&npc, "brain").filter(|_| !is_text(target, "")) {
         #[cfg(all(

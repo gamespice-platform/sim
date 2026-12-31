@@ -224,7 +224,7 @@ pub(crate) fn warp_npc(npc: &Obj, mut node: Gd<Node3D>, at: Vector3, yaw: f64) {
     }
 }
 
-fn throw(mut node: Gd<Node3D>, velocity: Vector3) {
+pub(crate) fn throw(mut node: Gd<Node3D>, velocity: Vector3) {
     let flying = node.get("flying").booleanize();
     if !flying
         && velocity.y.abs() < 0.5
