@@ -1,7 +1,6 @@
 //! `GSSimNavLine`: GameSpice NPC's `GSNpcNavLine.can_walk_straight` over one filter's snapshot of a nav
 //! graph. Loaded once on the main thread ([method load]); read-only after, so path smoothing on worker
-//! threads may share it. The script stays the fallback (no library, the web build, or `npc_native_nav`
-//! off) and Zombie Zone's parity run holds the two to the same answer over thousands of legs.
+//! threads may share it.
 
 use godot::prelude::*;
 use gs_sim_math::Vec3;
@@ -95,7 +94,7 @@ impl GSSimNavLine {
     /// `GSNpcNavLine.can_walk_straight` ([param corridor] below 0 is the point radius, [param ratio] the
     /// graph's `straight_width_ratio`). False with no snapshot.
     #[func]
-    fn walk(&self, a: Vector3, b: Vector3, corridor: f64, ratio: f64) -> bool {
+    pub(crate) fn walk(&self, a: Vector3, b: Vector3, corridor: f64, ratio: f64) -> bool {
         crate::calls::hit("GSSimNavLine.walk");
         self.graph
             .as_ref()
@@ -105,7 +104,7 @@ impl GSSimNavLine {
     /// [method walk] on the centre line and on both flanks [param flank] metres to each side in the ground
     /// plane; a leg under [param min_length] across tests the centre only.
     #[func]
-    fn walk_flanked(
+    pub(crate) fn walk_flanked(
         &self,
         a: Vector3,
         b: Vector3,
@@ -151,7 +150,7 @@ impl GSSimNavLine {
     /// `GSNpcNavLine._ready_for`: binds `line` to the walker of graph `g`'s filter when it holds none, another
     /// filter's, or (with the leg memo off) last frame's. False when the graph is not ready or nothing bound.
     #[func]
-    fn ready(line: Gd<Object>, mut g: Gd<Object>) -> bool {
+    pub(crate) fn ready(line: Gd<Object>, mut g: Gd<Object>) -> bool {
         crate::calls::hit("GSSimNavLine.ready");
         if !graph_ready(&mut g) {
             return false;
@@ -168,10 +167,10 @@ impl GSSimNavLine {
         !line.get("_native_line").is_nil()
     }
 
-    /// `GSNpcNavSmooth.leg_memo`: the leg memo kept on the current filter's `AStar3D` for `corridor`, or nil when
+    /// The leg memo kept on the current filter's `AStar3D` for `corridor`, or nil when
     /// graph `g` remembers none. A memo over `max` entries starts again.
     #[func]
-    fn leg_memo(mut g: Gd<Object>, corridor: f64, max: i64) -> Variant {
+    pub(crate) fn leg_memo(mut g: Gd<Object>, corridor: f64, max: i64) -> Variant {
         crate::calls::hit("GSSimNavLine.leg_memo");
         let ready = graph_ready(&mut g);
         if !g.get("memo_legs").booleanize() || !ready {

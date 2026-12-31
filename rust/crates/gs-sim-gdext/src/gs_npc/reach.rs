@@ -90,6 +90,16 @@ fn pieces_reached(graph: &mut Gd<Object>, label: i32) -> PackedInt32Array {
             i64::from(label),
         );
     }
+    static GRAPH: crate::stock::Stock =
+        crate::stock::Stock::new("gs_npc_nav_graph.gd", &["_pieces_reached", "connected"]);
+    if GRAPH.extends(graph) && GRAPH.own(graph) & 1 == 0 {
+        // A subclass with its own connected() that names no pieces is asked point by point.
+        return if GRAPH.own(graph) == 0 {
+            PackedInt32Array::from(&[label])
+        } else {
+            PackedInt32Array::new()
+        };
+    }
     graph
         .call("_pieces_reached", &[i64::from(label).to_variant()])
         .try_to()

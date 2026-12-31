@@ -39,7 +39,7 @@ static PACER: Stock = Stock::new("gs_npc_pacing.gd", &["added", "changed"]);
 static BRAIN: Stock = Stock::new("gs_npc_brain.gd", &["bind"]);
 static NAV: Stock = Stock::new(
     "gs_npc_nav_data.gd",
-    &["nearest_point", "nearest_point_where", "_ensure_index"],
+    &["nearest_point", "nearest_point_where"],
 );
 
 fn table(of: &Obj, key: &str) -> AnyDictionary {

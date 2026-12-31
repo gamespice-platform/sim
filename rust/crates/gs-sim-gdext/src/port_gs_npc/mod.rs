@@ -2,4 +2,5 @@
 //! scripts' fields.
 
 pub(crate) mod data;
+pub(crate) mod graph;
 pub(crate) mod prune;

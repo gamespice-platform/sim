@@ -1,8 +1,7 @@
-//! `GSSimNavSearch`: GameSpice NPC's native path search (`GSNpcNavGraph._find_native`) without the engine's
+//! `GSSimNavSearch`: GameSpice NPC's native path search without the engine's
 //! `AStar3D`. Loaded once per filter from that filter's `AStar3D` ([method load_astar], main thread); read-only
 //! after, so the path workers share one object, each thread with its own scratch. Answers what
-//! `AStar3D.get_id_path` answers (same scores, heap, tie-breaks and neighbour order). The `AStar3D` stays the
-//! fallback (no library, the web build, or `npc_native_nav` off), and gs-npc's parity run holds the two together.
+//! `AStar3D.get_id_path` answers (same scores, heap, tie-breaks and neighbour order).
 
 use godot::classes::AStar3D;
 use godot::prelude::*;
@@ -122,7 +121,8 @@ impl GSSimNavSearch {
     #[cfg(all(feature = "senses", feature = "npc_ai_think"))]
     #[func]
     fn find_paths(mut nav: Gd<Object>, queries: AnyArray, workers: i64) {
-        crate::gs_npc::search::paths(&mut nav, &queries, workers);
+        crate::calls::hit("GSSimNavSearch.find_paths");
+        crate::gs_npc::search::stock_paths(&mut nav, &queries, workers);
     }
 
     /// `GSNpcNavNativeSearch.prepare`: loads `astar`'s native copy the first time, kept as its `gs_search` meta, and

@@ -23,7 +23,7 @@ static FILTER: Stock = Stock::new(
     "gs_npc_nav_filter.gd",
     &["passes", "cost_multiplier", "area_cost"],
 );
-static LINE: Stock = Stock::new("gs_npc_nav_line.gd", &["bind", "_load_native"]);
+static LINE: Stock = Stock::new("gs_npc_nav_line.gd", &["bind"]);
 const NARROW: i64 = 1 << 12;
 
 fn table(node: &Obj, field: &str) -> AnyDictionary {
@@ -94,6 +94,11 @@ fn key(nav: &mut Obj, data: &Obj, filter: &Variant) -> GString {
     if GRAPH.own(nav) & 4 != 0 {
         return nav.call("_native_key", vslice![filter]).to();
     }
+    stock_key(data, filter)
+}
+
+/// `GSNpcNavGraph._native_key` itself.
+pub(crate) fn stock_key(data: &Obj, filter: &Variant) -> GString {
     let prefix = if let Ok(f) = filter.try_to::<Obj>() {
         format!(
             "{}|{}|{}|{}",
@@ -339,13 +344,18 @@ fn relax(nav: &Obj, filter: &Obj) -> Variant {
 }
 
 pub(crate) fn bind(nav: &mut Obj, data: &Obj, astar: &mut Gd<AStar3D>) {
-    let Some(mut line) = obj(nav, "_line") else {
+    let Some(line) = obj(nav, "_line") else {
         return;
     };
     if GRAPH.own(nav) & 8 != 0 || !LINE.extends(&line) || LINE.own(&line) != 0 {
         nav.call("_bind_line", vslice![astar]);
         return;
     }
+    stock_bind(line, nav, data, astar);
+}
+
+/// `GSNpcNavLine.bind` itself: points `line` at the walker for the graph's current filter.
+pub(crate) fn stock_bind(mut line: Obj, nav: &mut Obj, data: &Obj, astar: &mut Gd<AStar3D>) {
     let filter = nav.get("filter");
     let memo = nav.get("memo_legs").booleanize();
     let walker = if memo && astar.has_meta("gs_line") {
