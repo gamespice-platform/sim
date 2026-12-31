@@ -16,7 +16,6 @@ const BUSY_BUTTONS: i64 = 1 | (1 << 2);
 static TOY: Stock = Stock::new("playlot_weapon.gd", &["tick", "_tick"]);
 
 names!(Keys {
-    _aim_sent,
     _holding,
     _net_buttons,
     _pulling,
@@ -24,21 +23,17 @@ names!(Keys {
     _sampler,
     _synced,
     _zee_buttons,
-    advance,
     age,
     arsenal,
     bridge,
     buttons,
-    client_tick,
     clock,
     config,
     controller,
-    flush_reconcile,
     gate,
     grav_gun,
     is_authority,
     is_open,
-    is_running,
     link,
     net,
     phys_gun,
@@ -47,8 +42,6 @@ names!(Keys {
     player_id,
     playlot,
     predict_launches,
-    sample,
-    simulate_tick,
     spawns,
     state,
     tick,
@@ -73,7 +66,7 @@ pub struct GSSimPlaylotDrive {}
 impl GSSimPlaylotDrive {
     /// One physics tick of [param client], a `PlaylotClient`.
     #[func]
-    fn tick(&self, client: Gd<Object>, delta: f64) {
+    pub(crate) fn tick(&self, client: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimPlaylotDrive.tick");
         KEYS.with(|k| {
             if held::<Object>(&client, &k.link).is_some() {
@@ -102,32 +95,38 @@ impl GSSimPlaylotDrive {
 }
 
 /// `_covered`: the load gate is still shut.
+pub(super) fn is_covered(client: &Gd<Object>) -> bool {
+    KEYS.with(|k| covered(k, client))
+}
 fn covered(k: &Keys, client: &Gd<Object>) -> bool {
-    alive::<Object>(client, &k.gate)
-        .is_some_and(|mut gate| !gate.call(&k.is_open, &[]).booleanize())
+    alive::<Object>(client, &k.gate).is_some_and(|mut gate| {
+        static GATE: Stock = Stock::new("gs_load_gate.gd", &["is_open"]);
+        if GATE.extends(&gate) && GATE.own(&gate) == 0 {
+            gate.get("_state").to::<i64>() != 2
+        } else {
+            !gate.call(&k.is_open, &[]).booleanize()
+        }
+    })
 }
 
 /// The netcode clock drives, not the engine's frame: the engine's rate and the server's need not agree.
-fn linked(k: &Keys, mut client: Gd<Object>, delta: f64) {
+fn linked(k: &Keys, client: Gd<Object>, delta: f64) {
     let net = alive::<Object>(&client, &k.net);
     let (Some(mut net), Some(mut bridge)) = (net, alive::<Object>(&client, &k.bridge)) else {
         return;
     };
-    if !net.call(&k.is_running, &[]).booleanize() {
+    if !crate::net_frame::running(&net) {
         return;
     }
     // Snapshots read since the last frame are reconciled before the clock moves: the replay runs to the clock's tick,
     // and after `advance` that is a tick `predict_tick` has yet to simulate.
-    net.call(&k.flush_reconcile, &[]);
-    let Some(mut clock) = held::<Object>(&net, &k.clock) else {
+    crate::net_frame::flush_reconcile(&mut net);
+    let Some(clock) = held::<Object>(&net, &k.clock) else {
         return;
     };
-    let ticks: i64 = clock
-        .call(&k.advance, &[delta.to_variant()])
-        .try_to()
-        .unwrap_or(0);
+    let ticks = crate::net_clock_frame::advance(&clock, delta);
     // Only the sampling waits for the cover: the mouse does not pile up a turn behind it.
-    let Some(mut sampler) = held::<Object>(&client, &k._sampler) else {
+    let Some(sampler) = held::<Object>(&client, &k._sampler) else {
         return;
     };
     if covered(k, &client) {
@@ -142,15 +141,15 @@ fn linked(k: &Keys, mut client: Gd<Object>, delta: f64) {
         }
         // `advance` moved the clock by every pass at once, so the passes still to come are taken off.
         let tick = read::<i64>(&clock, &k.tick) - (ticks - 1 - i);
-        let sampled = sampler.call(&k.sample, &[delta.to_variant()]);
-        let Some(mut command) = object(&sampled) else {
+        let Some(mut command) =
+            crate::player_controller::sampler::sample_command(sampler.clone(), delta)
+        else {
             continue;
         };
         let buttons = read::<i64>(&command, &k.buttons) | read::<i64>(&client, &k._net_buttons);
         write(&mut command, &k.buttons, buttons);
-        let aim = client.call(&k._aim_sent, &[]).booleanize();
-        let with = [tick.to_variant(), command.to_variant(), aim.to_variant()];
-        bridge.call(&k.client_tick, &with);
+        let aim = super::client::aim(&client);
+        crate::gs_net::playlot::client_tick(bridge.clone(), tick, command.to_variant(), aim);
         let span = 1.0 / step as f64;
         drawn(k, &client, &mut bridge, &command, tick, aim, span);
     }
@@ -177,8 +176,8 @@ fn drawn(
     let Some(command) = hands::gun_command(&rig, buttons, &yaw, &pitch, aim) else {
         return;
     };
-    let with = [command.to_variant(), tick.to_variant()];
-    if let Some(outcome) = object(&rig.call(&k.simulate_tick, &with))
+
+    if let Some(outcome) = hands::simulate(&mut rig, command.clone(), tick)
         && !read_array(&outcome, &k.spawns).is_empty()
     {
         let with = [outcome.to_variant(), player.to_variant()];
@@ -209,7 +208,7 @@ fn quiet(
 }
 
 /// Offline the client is the server: its tools move props and its rig's shots shove and hurt.
-fn alone(k: &Keys, mut client: Gd<Object>, delta: f64) {
+fn alone(k: &Keys, client: Gd<Object>, delta: f64) {
     let Some(player) = alive::<Object>(&client, &k.player) else {
         return;
     };
@@ -241,15 +240,15 @@ fn alone(k: &Keys, mut client: Gd<Object>, delta: f64) {
     let Some(mut rig) = alive::<Object>(&player, &k.zee_rig) else {
         return;
     };
-    let aim = client.call(&k._aim_sent, &[]).booleanize();
+    let aim = super::client::aim(&client);
     let buttons = read(&client, &k._zee_buttons);
     let (yaw, pitch) = (state.get(&k.yaw), state.get(&k.pitch));
     let Some(command) = hands::gun_command(&rig, buttons, &yaw, &pitch, aim) else {
         return;
     };
     let tick = Engine::singleton().get_physics_frames() as i64;
-    let with = [command.to_variant(), tick.to_variant()];
-    let Some(outcome) = object(&rig.call(&k.simulate_tick, &with)) else {
+
+    let Some(outcome) = hands::simulate(&mut rig, command, tick) else {
         return;
     };
     let Some(game) = alive::<Object>(&client, &k.playlot) else {

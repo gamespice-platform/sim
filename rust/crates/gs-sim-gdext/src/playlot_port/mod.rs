@@ -1,6 +1,19 @@
 //! game-playlot's tick code ported on rust-all.
 
 pub(crate) mod after_move;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "volumes",
+    feature = "net_pull_batch",
+    feature = "net_bits",
+    feature = "figure"
+))]
+mod client;
 mod crowd;
 #[cfg(all(
     feature = "killview",
@@ -10,13 +23,27 @@ mod crowd;
     feature = "weapon",
     feature = "present",
     feature = "volumes",
-    feature = "net_pull_batch"
+    feature = "net_pull_batch",
+    feature = "net_bits",
+    feature = "figure"
 ))]
 mod drive;
 mod effects;
 mod entities;
 mod faces;
 mod flight;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "volumes",
+    feature = "net_pull_batch",
+    feature = "net_bits",
+    feature = "figure"
+))]
 mod frame;
 pub(crate) mod game;
 #[cfg(all(

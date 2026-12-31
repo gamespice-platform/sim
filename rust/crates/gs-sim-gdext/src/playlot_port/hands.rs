@@ -38,7 +38,7 @@ names!(Keys {
     motor, moves = "move", multi_fire, on_grab_pressed = "_on_grab_pressed",
     on_held_changed = "_on_held_changed", owner_peer_id, phys_gun, phys_gun_release,
     pickup, pitch, player, player_id, position, prev_buttons = "_prev_buttons", primary, pull, punt, radius, reload,
-    secondary, shot_fn, shots, simulate_tick, slot, stand_height, state, tick, tick_rate, tool_of = "_tool_of",
+    secondary, shot_fn, shots, slot, stand_height, state, tick, tick_rate, tool_of = "_tool_of",
     touch_others_props, toy_of = "_toy_of", toy_result = "_toy_result", tunables, wielder, yaw, zee_rig,
 });
 
@@ -229,12 +229,12 @@ impl Pass<'_> {
         let tick = match self.tick {
             Some(tick) => tick,
             None => {
-                let now = self.game.call(&k.current_tick, &[]);
+                let now = self.game.get("_tick");
                 *self.tick.insert(now.try_to().unwrap_or(0))
             }
         };
-        let with = [command.to_variant(), tick.to_variant()];
-        let Some(outcome) = object(&rig.call(&k.simulate_tick, &with)) else {
+
+        let Some(outcome) = simulate(&mut rig, command, tick) else {
             return;
         };
         shots::shove(&of.player, &outcome, self.may_touch);
@@ -465,4 +465,25 @@ pub(super) fn gun_command(
         write(&mut command, &k.slot, slot);
     });
     Some(command)
+}
+
+pub(super) fn simulate(rig: &mut Gd<Object>, command: Gd<Object>, tick: i64) -> Option<Gd<Object>> {
+    static RIG: Stock = Stock::new("zee_weapon_rig.gd", &["simulate_tick"]);
+    if RIG.extends(rig)
+        && RIG.own(rig) == 0
+        && rig.get("_ready_for_use").booleanize()
+        && !rig.get("_turn").is_nil()
+        && let Some(arsenal) = super::child(rig, "arsenal")
+    {
+        return crate::gs_weapon::rig_turn::GSSimRigTurn {}.tick(
+            rig.clone(),
+            command,
+            tick,
+            None,
+            crate::gs_weapon::lanes::gate(&arsenal),
+            true,
+            false,
+        );
+    }
+    object(&rig.call("simulate_tick", &vslice![command, tick]))
 }

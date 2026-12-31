@@ -18,10 +18,8 @@ names!(Keys {
     _drawn_view,
     _fit_selection_box,
     _input_busy,
-    _menu_is_open,
     _multi_present,
     _multi_tick,
-    _present_beacons,
     _present_flashlights,
     _present_splashes,
     _present_tool_beam,
@@ -29,7 +27,6 @@ names!(Keys {
     _sampler,
     _touch,
     _was_driving,
-    aim_fov_scale,
     aim_input,
     camera,
     camera_shake,
@@ -45,7 +42,6 @@ names!(Keys {
     layout,
     look_scale,
     mask_of,
-    mouse_drives_view,
     net,
     notice,
     physics,
@@ -56,7 +52,6 @@ names!(Keys {
     playlot,
     present,
     present_camera,
-    present_frame,
     presentation,
     roof,
     sampler,
@@ -70,7 +65,6 @@ names!(Keys {
     surf_rules,
     sync,
     toy_view,
-    view_id,
     visible,
     world,
     zee_rig,
@@ -116,7 +110,7 @@ pub struct GSSimPlaylotFrame {}
 impl GSSimPlaylotFrame {
     /// One drawn frame of [param client], a `PlaylotClient`.
     #[func]
-    fn run(&self, client: Gd<Object>, delta: f64) {
+    pub(crate) fn run(&self, client: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimPlaylotFrame.run");
         KEYS.with(|k| frame(k, client, delta));
     }
@@ -133,7 +127,7 @@ fn lens(k: &Keys, client: &Gd<Object>) -> Option<Gd<Camera3D>> {
 }
 
 fn frame(k: &Keys, mut client: Gd<Object>, delta: f64) {
-    let driving = asked(&mut client, &k.mouse_drives_view);
+    let driving = super::client::driving(&client);
     if read::<bool>(&client, &k._was_driving) && !driving {
         pointer_let_go(k, &mut client);
     }
@@ -149,19 +143,13 @@ fn frame(k: &Keys, mut client: Gd<Object>, delta: f64) {
         client.call(&k._multi_present, &[]);
     }
     if let Some(mut touch) = held::<Object>(&client, &k._touch) {
-        let busy = asked(&mut client, &k._menu_is_open) || asked(&mut client, &k._input_busy);
+        let busy = super::client::menu(&client) || asked(&mut client, &k._input_busy);
         touch.call(&k.sync, &[busy.to_variant()]);
     }
     if let Some(mut presentation) = held::<Object>(&client, &k.presentation) {
         effects(k, &mut client, &mut presentation, delta);
     }
-    let with = [
-        client.get(&k.net),
-        client.get(&k.playlot),
-        (-1.0f64).to_variant(),
-        client.get(&k.player),
-    ];
-    client.call(&k.present_frame, &with);
+    pose(&client);
     client.call(&k._present_splashes, &[]);
     if let Some(view) = stock(k, &client, SELECTION_BOX) {
         view.bind().selection_box(client.clone());
@@ -169,7 +157,7 @@ fn frame(k: &Keys, mut client: Gd<Object>, delta: f64) {
         client.call(&k._fit_selection_box, &[]);
     }
     // After the interpolation, so a remote player's marker is placed where this frame draws them.
-    client.call(&k._present_beacons, &[delta.to_variant()]);
+    beacons(&client, delta);
     client.call(&k._present_flashlights, &[]);
     let Some(player) = alive::<Node>(&client, &k.player) else {
         return;
@@ -187,7 +175,7 @@ fn frame(k: &Keys, mut client: Gd<Object>, delta: f64) {
 fn pointer_let_go(k: &Keys, client: &mut Gd<Object>) {
     write(client, &k._aiming, false);
     if let Some(mut hud) = alive::<Object>(client, &k.hud)
-        && !asked(client, &k._menu_is_open)
+        && !super::client::menu(client)
         && Input::singleton().is_physical_key_pressed(Key::ESCAPE)
     {
         let text = "Click to play. Escape again for the menu.";
@@ -275,7 +263,7 @@ fn eyes(
     let mut sights = view
         .clone()
         .filter(|view| rig.is_some() && view.has_method(&k.aim_input));
-    let first = client.call(&k.view_id, &[]).to_string() == "fp";
+    let first = super::client::first(client);
     if let Some(mut toy) = alive::<Object>(client, &k.toy_view) {
         write(&mut toy, &k.visible, first);
     }
@@ -287,8 +275,8 @@ fn eyes(
                 && first
                 && driving
                 && !read::<bool>(player, &k.downed)
-                && !asked(client, &k._menu_is_open);
-            sights.call(&k.aim_input, &[up.to_variant()]);
+                && !super::client::menu(client);
+            crate::gs_weapon::zee::aim::aim_input(sights, up);
         }
         punch = carried(k, player, &mut rig);
     }
@@ -307,7 +295,7 @@ fn eyes(
         .unwrap_or(FIELD_OF_VIEW);
     let zoom: f64 = sights
         .as_mut()
-        .and_then(|sights| sights.call(&k.aim_fov_scale, &[]).try_to().ok())
+        .map(|sights| crate::gs_weapon::zee::aim::aim_fov_scale(sights))
         .unwrap_or(1.0);
     // The look slows with the lens, so a zoomed scope is steady to aim.
     let samplers = [
@@ -360,4 +348,56 @@ fn carried(k: &Keys, player: &mut Gd<Object>, rig: &mut Gd<Object>) -> Vector2 {
         f64::NAN,
     );
     crate::gs_weapon::aw_view::punch(rig)
+}
+
+fn pose(client: &Gd<Object>) {
+    let clock = super::child(client, "net")
+        .filter(crate::net_frame::running)
+        .map(|mut net| {
+            crate::net_frame::interpolate_frame(&mut net);
+            net.get("clock")
+        })
+        .unwrap_or_default();
+    if let Some(mut controller) =
+        super::child(client, "player").and_then(|player| super::child(&player, "controller"))
+    {
+        controller.set("render_clock", &clock);
+    }
+    let Some(game) = super::child(client, "playlot") else {
+        return;
+    };
+    let posed = super::faces::GSSimPlaylotFaces::new_gd()
+        .bind()
+        .present(game.get("players").to(), false);
+    if let Ok(driver) = client
+        .get("_figure_driver")
+        .try_to::<Gd<crate::figure_batch::GSSimFigureBatch>>()
+    {
+        crate::figure_batch::GSSimFigureBatch::animate(
+            driver,
+            posed.at(1).to(),
+            posed.at(2).to(),
+            posed.at(3).to(),
+            -1,
+        );
+    }
+}
+
+pub(super) fn beacons(client: &Gd<Object>, delta: f64) {
+    let Some(game) = super::child(client, "playlot") else {
+        return;
+    };
+    let eyes = super::child(client, "player")
+        .filter(|player| super::client::mode(player) != StringName::from("tp"));
+    let pings = super::faces::GSSimPlaylotFaces::new_gd().bind().beacons(
+        game.get("players").to(),
+        eyes.to_variant(),
+        delta,
+        false,
+    );
+    if let Some(mut presentation) = super::child(client, "presentation") {
+        for at in pings.as_slice() {
+            presentation.call("on_beacon", &[at.to_variant()]);
+        }
+    }
 }

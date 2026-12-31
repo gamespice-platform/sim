@@ -81,7 +81,7 @@ impl GSSimPlaylotFaces {
     /// drawn whole, and what `GSHumanoidFigureBatch.animate_all` poses. A player whose class overrides `face_body` is
     /// presented by it, unless `stock` (the stock method itself is asking).
     #[func]
-    fn present(&self, players: AnyDictionary, stock: bool) -> VarArray {
+    pub(crate) fn present(&self, players: AnyDictionary, stock: bool) -> VarArray {
         crate::calls::hit("GSSimPlaylotFaces.present");
         let mut posed = Posed::default();
         let mut shown = 0_i64;
@@ -107,7 +107,7 @@ impl GSSimPlaylotFaces {
     /// `eyes`, the player the camera looks out of, has its column hidden. A player whose class overrides
     /// `present_beacon` is drawn by it, unless `stock`.
     #[func]
-    fn beacons(
+    pub(crate) fn beacons(
         &self,
         players: AnyDictionary,
         eyes: Variant,
