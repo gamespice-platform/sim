@@ -39,9 +39,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     let own = BRIDGE.own(&bridge);
     if request {
         match kind {
-            0 => {
-                bridge.call("_admit", vslice![peer]);
-            }
+            0 => super::roster::admit(&mut bridge, peer),
             1 => io::say(&mut bridge, peer, &mut reader),
             2 if own & 16 == 0 => {
                 let ask = reader.read_bits(2);
@@ -173,7 +171,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
                 );
             }
         }
-        _ => return false,
+        _ => return super::roster::receive(&mut bridge, &mut game, kind, &mut reader),
     }
     true
 }
