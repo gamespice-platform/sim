@@ -1,14 +1,13 @@
 //! `GSBotUnstick`'s step and what it asks for, taken from `GSSimBotMind.unstick_step` into the walker's fields. Its own
-//! `step`, `take` and `_nudge` are called by name when a class replaces them.
+//! `step` is called by name when a class replaces it.
 
 use crate::brain::GSSimBotMind;
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 use godot::prelude::*;
 
-static UNSTICK: Stock = Stock::new("gs_bot_unstick.gd", &["step", "take"]);
+static UNSTICK: Stock = Stock::new("gs_bot_unstick.gd", &["step"]);
 const OWN_STEP: u32 = 1;
-const OWN_TAKE: u32 = 1 << 1;
 
 /// `GSBotUnstick.APPLIED`: the side-step and the nudge are on the intent already.
 const APPLIED: i64 = 1 << 40;
@@ -35,12 +34,11 @@ names!(Names {
     stranded,
     total,
     step,
-    take,
     anchor = "_anchor",
     anchor_at = "_anchor_at",
-    hand_to = "_hand_to",
+    own_mind = "_own",
     mind = "_held",
-    nudge = "_nudge",
+    rng = "_rng",
     pushed = "_pushed",
     seen = "_seen",
     stuck_since = "_stuck_since",
@@ -56,14 +54,17 @@ fn object(of: Option<&Obj>) -> Variant {
     of.map_or_else(Variant::nil, ToGodot::to_variant)
 }
 
-/// `GSBotUnstick.take`, by name when the class has its own: the level.
-pub(crate) fn take(stick: &mut Obj, r: i64, at: Vector3, world: Option<&Obj>) -> i64 {
-    if UNSTICK.own(stick) & OWN_TAKE == 0 {
-        return taken(stick, r, at, world);
+/// Walks toward the nearest standable point, or a random one 3 m off when the world has none near.
+fn nudge(k: &Names, stick: &mut Obj, at: Vector3, world: Option<&Obj>) {
+    let near = world.map_or(Vector3::INF, |w| super::world::walkable(&mut w.clone(), at));
+    let apart = Vector2::new(near.x - at.x, near.z - at.z).length();
+    if near != Vector3::INF && f64::from(apart) > 0.35 {
+        write(stick, &k.nudge_to, near);
+    } else if let Some(mut rng) = held::<Object>(stick, &k.rng) {
+        let a = std::f64::consts::TAU * crate::random::next_unit(&mut rng);
+        let off = Vector3::new(a.cos() as f32, 0.0, a.sin() as f32) * 3.0;
+        write(stick, &k.nudge_to, at + off);
     }
-    let args = [r.to_variant(), at.to_variant(), object(world)];
-    let level = NAMES.with(|k| stick.call(&k.take, &args));
-    level.try_to::<i64>().unwrap_or(0)
 }
 
 /// The answer `r` into the walker's fields; the level.
@@ -90,7 +91,7 @@ pub(crate) fn taken(stick: &mut Obj, r: i64, at: Vector3, world: Option<&Obj>) -
         write(stick, &k.strafe, strafe);
         write(stick, &k.nudge_to, Vector3::INF);
         if r & ask::NUDGE != 0 && !applied {
-            stick.call(&k.nudge, &[at.to_variant(), object(world)]);
+            nudge(k, stick, at, world);
         }
         level
     })
@@ -99,7 +100,7 @@ pub(crate) fn taken(stick: &mut Obj, r: i64, at: Vector3, world: Option<&Obj>) -
 /// `GSBotUnstick.step` on `mind`, by name when the class has its own: the level.
 pub(crate) fn step(
     stick: &mut Obj,
-    mut mind: Gd<GSSimBotMind>,
+    mind: Gd<GSSimBotMind>,
     at: Vector3,
     pushing: bool,
     now: f64,
@@ -118,15 +119,31 @@ pub(crate) fn step(
         let level = NAMES.with(|k| stick.call(&k.step, &args));
         return level.try_to::<i64>().unwrap_or(0);
     }
-    NAMES.with(|k| {
-        if stick.get(&k.mind) != mind.to_variant() {
-            stick.call(&k.hand_to, &[mind.to_variant()]);
-        }
-    });
+    stepped(stick, Some(mind), at, pushing, now, world, after)
+}
+
+/// The stock step, on the walker's own mind (made at its first step) when it is handed none: the level.
+pub(crate) fn stepped(
+    stick: &mut Obj,
+    mind: Option<Gd<GSSimBotMind>>,
+    at: Vector3,
+    pushing: bool,
+    now: f64,
+    world: Option<&Obj>,
+    after: f64,
+) -> i64 {
+    let mut mind = mind
+        .or_else(|| NAMES.with(|k| held::<GSSimBotMind>(stick, &k.own_mind)))
+        .unwrap_or_else(|| {
+            let mind = GSSimBotMind::new_gd();
+            NAMES.with(|k| stick.set(&k.own_mind, &mind.to_variant()));
+            mind
+        });
+    super::receive::hand(stick, &mut mind, false);
     let r = mind
         .bind_mut()
         .unstick_step(at, pushing, now, world.is_some(), after);
-    take(stick, r, at, world)
+    taken(stick, r, at, world)
 }
 
 /// `GSBotUnstick.reset`: nothing stuck, counted from `at` and `now`.

@@ -220,24 +220,57 @@ impl GSSimBotMind {
         walked::style_told(&mut style, counter, phase, begun);
     }
 
-    /// Counts the tricks of a [`Self::tricks_step`] answer in `tricks`.
-    #[func(gd_self)]
-    fn tricks_count(_this: Gd<Self>, tricks: Gd<Object>, r: i64) {
-        crate::calls::hit("GSSimBotMind.tricks_count");
-        finish::count_tricks(&tricks, r);
+    /// `GSBotTricks.apply`: this tick's tricks of `tricks` on `out`; `mind` null for its own.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn tricks_apply(
+        mut tricks: Gd<Object>,
+        me: Gd<Object>,
+        world: Variant,
+        profile: Gd<Object>,
+        mut rng: Gd<Object>,
+        scene: StringName,
+        up: f64,
+        yaw: f64,
+        now: f64,
+        dt: f64,
+        mut out: Gd<Object>,
+        mind: Variant,
+    ) {
+        crate::calls::hit("GSSimBotMind.tricks_apply");
+        let t = Think {
+            me: &me,
+            seen: None,
+            world: object(&world),
+            now,
+        };
+        let turn = finish::Turn { up, yaw, dt };
+        let mind = mind.try_to::<Gd<Self>>().ok();
+        finish::trick(&mut tricks, mind, &t, &profile, &mut rng, &scene, turn, &mut out);
     }
 
-    /// The answer `r` of [`Self::unstick_step`] into `stick`'s fields; the level.
-    #[func(gd_self)]
-    fn unstick_take(
-        _this: Gd<Self>,
+    /// `GSBotUnstick.step`: the level of `stick` after a tick; `mind` null for its own.
+    #[func]
+    fn unstick_run(
         mut stick: Gd<Object>,
-        r: i64,
         at: Vector3,
+        pushing: bool,
+        now: f64,
         world: Variant,
+        after: f64,
+        mind: Variant,
     ) -> i64 {
-        crate::calls::hit("GSSimBotMind.unstick_take");
-        unstick::taken(&mut stick, r, at, object(&world).as_ref())
+        crate::calls::hit("GSSimBotMind.unstick_run");
+        let mind = mind.try_to::<Gd<Self>>().ok();
+        let world = object(&world);
+        unstick::stepped(&mut stick, mind, at, pushing, now, world.as_ref(), after)
+    }
+
+    /// `GSBotUnstick.reset`.
+    #[func]
+    fn unstick_forget(mut stick: Gd<Object>, at: Vector3, now: f64) {
+        crate::calls::hit("GSSimBotMind.unstick_forget");
+        unstick::reset(&mut stick, at, now);
     }
 
     /// `GSBotBrain._dead`: `brain` forgets this life, and `out` is a dead bot's intent.

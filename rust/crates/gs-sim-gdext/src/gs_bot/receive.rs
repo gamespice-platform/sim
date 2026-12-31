@@ -6,8 +6,6 @@ use godot::prelude::*;
 
 type Obj = Gd<Object>;
 type Mind = Gd<GSSimBotMind>;
-static TRICKS: Stock = Stock::new("gs_bot_tricks.gd", &["_hand_to", "_unpack"]);
-static UNSTICK: Stock = Stock::new("gs_bot_unstick.gd", &["_hand_to", "_unpack"]);
 static AIM: Stock = Stock::new("gs_bot_aim.gd", &["_pack_profile"]);
 static BRAIN: Stock = Stock::new("gs_bot_brain.gd", &["_memory_push", "_road_sync"]);
 
@@ -205,17 +203,9 @@ fn fight(
     true
 }
 
+/// Moves a trick or unstick state into `mind`, from the mind that held it or from the script's fields.
 pub(super) fn hand(part: &mut Obj, mind: &mut Mind, tricks: bool) {
     if part.get("_held") == mind.to_variant() {
-        return;
-    }
-    if (if tricks {
-        TRICKS.own(part)
-    } else {
-        UNSTICK.own(part)
-    }) != 0
-    {
-        part.call("_hand_to", &[mind.to_variant()]);
         return;
     }
     let prior = part.get("_held").try_to::<Mind>().ok();

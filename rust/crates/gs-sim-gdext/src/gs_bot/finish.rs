@@ -86,7 +86,6 @@ names!(Names {
     stranded,
     stranded_sec,
     style,
-    take,
     target_id,
     tricks,
     urgent,
@@ -243,23 +242,12 @@ pub(crate) fn taken(
             T_DONE
         }
         WALL => {
-            if let Some(mut tricks) = held::<Object>(brain, &k.tricks) {
-                let args = [
-                    PROBE.to_variant(),
-                    brain.get(&k.mind),
-                    t.me.to_variant(),
-                    t.world(),
-                    brain.get(&k.rng),
-                    out.to_variant(),
-                ];
-                if let (Some(mut mind), Some(mut rng)) = (
-                    held::<GSSimBotMind>(brain, &k.mind),
-                    held::<Object>(brain, &k.rng),
-                ) {
-                    take_tricks(&mut tricks, &mut mind, t, &mut rng, out, PROBE);
-                } else {
-                    tricks.call(&k.take, &args);
-                }
+            if let (Some(mut tricks), Some(mut mind), Some(mut rng)) = (
+                held::<Object>(brain, &k.tricks),
+                held::<GSSimBotMind>(brain, &k.mind),
+                held::<Object>(brain, &k.rng),
+            ) {
+                take_tricks(&mut tricks, &mut mind, t, &mut rng, out, PROBE);
             }
             T_TRICKED
         }
@@ -284,7 +272,7 @@ fn rested(k: &Names, brain: &mut Obj, t: &Think, r: &[f64], out: &mut Obj) {
     if settled && !read::<bool>(brain, &k.stranded_logged) {
         return;
     }
-    if unstick::take(&mut stick, stuck, t.at(k), t.world.as_ref()) == 0 {
+    if unstick::taken(&mut stick, stuck, t.at(k), t.world.as_ref()) == 0 {
         write(brain, &k.stranded_logged, false);
     } else {
         act_stuck(k, brain, t, out);
@@ -450,7 +438,7 @@ fn tricks(k: &Names, brain: &Obj, t: &Think, p: &Variant, dt: f64, out: &Obj) {
             mind
         },
     ];
-    static TRICKS: Stock = Stock::new("gs_bot_tricks.gd", &["apply", "_apply_native"]);
+    static TRICKS: Stock = Stock::new("gs_bot_tricks.gd", &["apply"]);
     if !TRICKS.extends(&tricks) || TRICKS.own(&tricks) != 0 {
         tricks.call(&k.apply, &args);
         return;
@@ -458,9 +446,37 @@ fn tricks(k: &Names, brain: &Obj, t: &Think, p: &Variant, dt: f64, out: &Obj) {
     let (Some(mut rng), Ok(profile)) = (held::<Object>(brain, &k.rng), p.try_to::<Obj>()) else {
         return;
     };
-    let mut mind = args[10]
-        .try_to::<Gd<GSSimBotMind>>()
-        .ok()
+    let mind = args[10].try_to::<Gd<GSSimBotMind>>().ok();
+    let scene = StringName::from(&brain.get(&k.scene).stringify());
+    let turn = Turn {
+        up: num(brain, &k.scene_up),
+        yaw: num(&aim, &k.yaw),
+        dt,
+    };
+    let out = &mut out.clone();
+    trick(&mut tricks, mind, t, &profile, &mut rng, &scene, turn, out);
+}
+
+/// How far above the bot its target stands, where the bot looks, and the length of the tick.
+pub(crate) struct Turn {
+    pub up: f64,
+    pub yaw: f64,
+    pub dt: f64,
+}
+
+/// The stock `GSBotTricks.apply`, on the tricks' own mind (keyed with `rng`, made at the first) when handed none.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn trick(
+    tricks: &mut Obj,
+    mind: Option<Gd<GSSimBotMind>>,
+    t: &Think,
+    profile: &Obj,
+    rng: &mut Obj,
+    scene: &StringName,
+    turn: Turn,
+    out: &mut Obj,
+) {
+    let mut mind = mind
         .or_else(|| tricks.get("_own").try_to().ok())
         .unwrap_or_else(|| {
             let mut mind = GSSimBotMind::new_gd();
@@ -469,7 +485,7 @@ fn tricks(k: &Names, brain: &Obj, t: &Think, p: &Variant, dt: f64, out: &Obj) {
             tricks.set("_own", &mind.to_variant());
             mind
         });
-    super::receive::hand(&mut tricks, &mut mind, true);
+    super::receive::hand(tricks, &mut mind, true);
     let mut pr = PackedFloat64Array::new();
     for field in [
         "jump",
@@ -480,11 +496,10 @@ fn tricks(k: &Names, brain: &Obj, t: &Think, p: &Variant, dt: f64, out: &Obj) {
         "wall_run",
         "slide",
     ] {
-        pr.push(crate::game_frame::num(&profile, field));
+        pr.push(crate::game_frame::num(profile, field));
     }
-    pr.push(crate::game_frame::num(&tricks, "slide_speed"));
-    tricks.set("_prof", &pr.to_variant());
-    let mut bits = match brain.get(&k.scene).stringify().to_string().as_str() {
+    pr.push(crate::game_frame::num(tricks, "slide_speed"));
+    let mut bits = match scene.to_string().as_str() {
         "close" => 1,
         "chase" => 2,
         "flee" => 3,
@@ -509,12 +524,13 @@ fn tricks(k: &Names, brain: &Obj, t: &Think, p: &Variant, dt: f64, out: &Obj) {
             bits |= bit;
         }
     }
+    let facing = crate::game_frame::num(out, "yaw");
     let result = mind.bind_mut().tricks_step(
         t.now,
-        dt,
-        num(brain, &k.scene_up),
-        num(&aim, &k.yaw),
-        num(out, &k.yaw),
+        turn.dt,
+        turn.up,
+        turn.yaw,
+        facing,
         crate::game_frame::num(t.me, "health"),
         t.me.get("velocity").to(),
         out.get("move").to(),
@@ -522,14 +538,7 @@ fn tricks(k: &Names, brain: &Obj, t: &Think, p: &Variant, dt: f64, out: &Obj) {
         bits,
         pr,
     );
-    take_tricks(
-        &mut tricks,
-        &mut mind,
-        t,
-        &mut rng,
-        &mut out.clone(),
-        result,
-    );
+    take_tricks(tricks, &mut mind, t, rng, out, result);
 }
 
 /// The learned policy's say over the intent, for a brain that has one.
@@ -778,6 +787,7 @@ pub(super) fn charge(clock: &mut Obj, phase: i64, elapsed: i64) {
         clock.set(field, &times.to_variant());
     }
 }
+/// `GSSimBotMind.tricks_step`'s answer into the intent, with the wall it asks for looked up.
 fn take_tricks(
     tricks: &mut Obj,
     mind: &mut Gd<GSSimBotMind>,
@@ -786,20 +796,9 @@ fn take_tricks(
     out: &mut Obj,
     mut result: i64,
 ) {
-    static TRICKS: Stock = Stock::new("gs_bot_tricks.gd", &["take", "_find_wall"]);
-    if !TRICKS.extends(tricks) || TRICKS.own(tricks) & 1 != 0 {
-        tricks.call("take", vslice![result, mind, t.me, t.world(), rng, out]);
-        return;
-    }
     if result & PROBE != 0 {
         let heading = mind.bind().tricks_heading();
-        let wall = if TRICKS.own(tricks) & 2 != 0 {
-            tricks
-                .call("_find_wall", vslice![t.me, t.world(), heading])
-                .to()
-        } else {
-            find_wall(t, heading)
-        };
+        let wall = find_wall(t, heading);
         result = mind.bind_mut().tricks_wall(wall);
     }
     if result & 16 != 0 {

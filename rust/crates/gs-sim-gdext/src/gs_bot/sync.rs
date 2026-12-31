@@ -840,8 +840,8 @@ fn hook_mask(k: &Names, brain: &mut Obj, marks: i64) -> i64 {
         &["_free_if_stuck", "_stuck_act", "_side_floor"],
     );
     static STYLE: Stock = Stock::new("gs_bot_style.gd", &["engage", "on_kill", "told", "_hide"]);
-    static UNSTICK: Stock = Stock::new("gs_bot_unstick.gd", &["step", "take", "_nudge"]);
-    static TRICKS: Stock = Stock::new("gs_bot_tricks.gd", &["apply", "take", "_find_wall"]);
+    static UNSTICK: Stock = Stock::new("gs_bot_unstick.gd", &["step"]);
+    static TRICKS: Stock = Stock::new("gs_bot_tricks.gd", &["apply"]);
     let mut mask = 0i64;
     if BRAIN_MARKS.own(brain) == 0
         && held::<Object>(brain, &k.style).is_some_and(|p| STYLE.own(&p) == 0)
