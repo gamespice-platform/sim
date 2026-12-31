@@ -433,7 +433,7 @@ impl GSSimHunger {
 
     /// `leaders` as the monsters themselves, in an array typed as `monsters` is.
     #[func]
-    fn heaviest(&mut self, monsters: AnyArray, count: i64) -> AnyArray {
+    pub(crate) fn heaviest(&mut self, monsters: AnyArray, count: i64) -> AnyArray {
         crate::calls::hit("GSSimHunger.heaviest");
         let places = self.leaders(monsters.clone(), count);
         chosen(&monsters, &places)
@@ -458,7 +458,7 @@ impl GSSimHunger {
     /// `interest` as an `Array[int]`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn interest_ids(
+    pub(crate) fn interest_ids(
         &mut self,
         grid: Gd<GSSimGrid2D>,
         monster: Gd<Object>,

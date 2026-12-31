@@ -258,44 +258,56 @@ pub(super) fn refill(world: &mut Obj) {
     ) else {
         return;
     };
-    let mut level = GSSimHungerLevel::new_gd();
     let ids = if FIELD.own(&field) & 32 != 0 {
         field.call("refill", &[]).to::<Array<i64>>()
     } else {
-        level
-            .bind()
-            .refill(field.clone())
-            .as_slice()
-            .iter()
-            .copied()
-            .collect::<Array<i64>>()
+        scattered(&field)
     };
     let ids = if WORLD.own(world) & 2 != 0 {
         world
             .call("_cull_blocked", &[ids.to_variant()])
             .to::<Array<i64>>()
     } else {
-        ids
+        cull(world, ids)
     };
-    if ids.is_empty() {
-        return;
+    for id in ids.iter_shared() {
+        place(&mut grid, &mut field, id);
     }
+    if !ids.is_empty() {
+        world.emit_signal("field_changed", &[]);
+    }
+}
+
+/// Fills the three scatters up to their budgets; the grid ids placed.
+fn scattered(field: &Obj) -> Array<i64> {
+    GSSimHungerLevel::new_gd()
+        .bind()
+        .refill(field.clone())
+        .as_slice()
+        .iter()
+        .copied()
+        .collect()
+}
+
+/// Takes back every slot of `ids` that landed inside the level's own geometry; the ids that stay.
+fn cull(world: &Obj, ids: Array<i64>) -> Array<i64> {
+    let Some(mut field) = obj(world, "field") else {
+        return ids;
+    };
     let blocks = obj(world, "layout").map_or_else(PackedVector3Array::new, |layout| {
         layout.get("blocks").to::<PackedVector3Array>()
     });
-    let blocked = if flag(world, "is_authority") && !blocks.is_empty() && WORLD.own(world) & 2 == 0
-    {
-        level.bind_mut().slots_blocked(
-            field.clone(),
-            ids.clone().upcast_any_array(),
-            PackedFloat64Array::from([22., 19., 5., 8., 12., 17.]),
-            PackedFloat64Array::from(CUTS),
-            blocks,
-        )
-    } else {
-        PackedByteArray::new()
-    };
-    let mut any = false;
+    if ids.is_empty() || blocks.is_empty() || !flag(world, "is_authority") {
+        return ids;
+    }
+    let blocked = GSSimHungerLevel::new_gd().bind_mut().slots_blocked(
+        field.clone(),
+        ids.clone().upcast_any_array(),
+        PackedFloat64Array::from([22., 19., 5., 8., 12., 17.]),
+        PackedFloat64Array::from(CUTS),
+        blocks,
+    );
+    let mut kept = Array::new();
     for (at, id) in ids.iter_shared().enumerate() {
         if blocked.as_slice().get(at) == Some(&1) {
             if FIELD.own(&field) & 1 == 0 {
@@ -303,14 +315,11 @@ pub(super) fn refill(world: &mut Obj) {
             } else {
                 field.call("take", &[id.to_variant()]);
             }
-            continue;
+        } else {
+            kept.push(id);
         }
-        place(&mut grid, &mut field, id);
-        any = true;
     }
-    if any {
-        world.emit_signal("field_changed", &[]);
-    }
+    kept
 }
 
 pub(super) fn plant(
@@ -393,6 +402,11 @@ impl GSSimHungryField {
     fn take(this: Gd<Self>, grid_id: i64) -> bool {
         take(&mut this.upcast(), grid_id)
     }
+    /// Places up to each scatter's budget; the grid ids placed.
+    #[func(gd_self)]
+    fn refill(this: Gd<Self>) -> Array<i64> {
+        scattered(&this.upcast())
+    }
     #[func(gd_self)]
     fn apply_delta(
         this: Gd<Self>,
@@ -417,5 +431,9 @@ impl GSSimHungryWorldNode {
     #[func(gd_self)]
     fn _refill_field(this: Gd<Self>) {
         refill(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _cull_blocked(this: Gd<Self>, ids: Array<i64>) -> Array<i64> {
+        cull(&this.upcast(), ids)
     }
 }

@@ -145,7 +145,11 @@ pub(super) fn grow(world: &mut Obj, piece: &Obj, mut value: f64) {
         return;
     };
     if whole(world, "outgrown") == 1 && value > num(&state, "mass") {
-        value = world.call("_mass_that_fits", vslice![piece, value]).to();
+        value = if WORLD.own(world) & 512 != 0 {
+            world.call("_mass_that_fits", vslice![piece, value]).to()
+        } else {
+            super::asks::mass_that_fits(world, piece, value)
+        };
     }
     set_mass(piece, &rules, value);
     let at = clamp(&arena, state.get("position").to(), num(&state, "radius"));

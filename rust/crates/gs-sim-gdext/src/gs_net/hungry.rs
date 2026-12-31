@@ -15,6 +15,7 @@ use gs_sim_snapshot::Writer;
 type Obj = Gd<Object>;
 mod actions;
 mod adopt;
+mod asks;
 pub(crate) mod camera;
 mod client;
 mod creatures;

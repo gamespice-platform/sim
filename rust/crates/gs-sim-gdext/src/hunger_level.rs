@@ -181,7 +181,7 @@ impl GSSimHungerLevel {
     /// `HungryWorld._mass_that_fits` for a piece at `at`, by the mass rules' base radius and exponent.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn mass_that_fits(
+    pub(crate) fn mass_that_fits(
         &mut self,
         at: Vector2,
         now: f64,
