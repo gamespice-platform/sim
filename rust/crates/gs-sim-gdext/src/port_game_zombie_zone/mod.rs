@@ -141,6 +141,24 @@ impl GSSimZzTick {
         }
     }
 
+    /// `GSWeaponKnives.player_for`: the survivor an entity id names, null for anybody else. `game` is bound.
+    #[func]
+    fn knife_player(entity: i64, mut game: Obj) -> Option<Obj> {
+        crate::calls::hit("GSSimZzTick.knife_player");
+        crate::zz_asks::player_for_entity(&mut game, entity)
+    }
+
+    /// `GSWeaponKnives.player_ids`: the entity id of everybody in the game. `game` is bound.
+    #[func]
+    fn knife_seats(game: Obj) -> PackedInt64Array {
+        crate::calls::hit("GSSimZzTick.knife_seats");
+        dict(&game, "players")
+            .iter_shared()
+            .filter_map(|(_, player)| player.try_to::<Obj>().ok())
+            .map(|player| int(&player, "entity_id"))
+            .collect()
+    }
+
     /// The height under which nobody of `map` stands on anything the map meant; the footing net's own.
     #[func]
     fn floor_plane(map: Obj) -> f64 {
