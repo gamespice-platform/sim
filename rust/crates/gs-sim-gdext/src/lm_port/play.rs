@@ -38,7 +38,10 @@ pub(super) const POSES: u32 = 0b111;
 pub(super) const CARRIES: u32 = 0b1111;
 const PLACES: u32 = 0b1_1111_0000;
 
-static PLAYER: Stock = Stock::new("lm_player.gd", &["before_tick", "carry_lift"]);
+pub(super) static PLAYER: Stock = Stock::new(
+    "lm_player.gd",
+    &["before_tick", "carry_lift", "simulate", "step_controller"],
+);
 
 pub(super) static GAME: Stock = Stock::new(
     "lm_game.gd",

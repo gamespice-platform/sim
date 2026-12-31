@@ -1,7 +1,8 @@
 //! `GSSimLookAtMeNet`: Look At Me's bridge tick on both ends and one predicted player's step (`LmNetBridge`,
 //! `LmPlayerNet`).
 
-use super::{look::GSSimLookAtMeLook, tick::GSSimLookAtMeTick};
+pub(crate) mod events;
+use super::look::GSSimLookAtMeLook;
 use crate::gs_net::{
     game_io,
     game_link::{Route, send},
@@ -241,10 +242,7 @@ impl GSSimLookAtMeNet {
             game.set("tick", &(tick - 1).to_variant());
             game.call("step", &[delta.to_variant()]);
         } else {
-            game.set("tick", &tick.to_variant());
-            if let Ok(ticker) = game.get("_ticker").try_to::<Gd<GSSimLookAtMeTick>>() {
-                ticker.bind().step(game, delta);
-            }
+            super::world::step(game, tick, delta);
         }
     }
 

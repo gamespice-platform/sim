@@ -73,6 +73,11 @@ fn send(
             continue;
         }
         let tick = input_tick(&clock) - (ticks - 1 - i);
+        #[cfg(all(feature = "witches", feature = "net_bits", feature = "net_core"))]
+        if crate::lm_port::net::client(bridge, tick, command) {
+            continue;
+        }
+
         #[cfg(all(
             feature = "deathrun",
             feature = "doors",
@@ -388,7 +393,11 @@ pub(super) fn look_at_me(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: 
     let typing = held(&host, "_command").is_some_and(|c| flag(&c, "visible"))
         || held(&host, "chat").is_some_and(|mut c| c.call("is_typing", &[]).booleanize());
     // Under the cover the keys are not read, so the server and the prediction see an idle body.
-    let sampled = if !typing && !truth(&mut host, "_covered") {
+    #[cfg(feature = "witches")]
+    let covered = crate::lm_port::world::covered(&host);
+    #[cfg(not(feature = "witches"))]
+    let covered = truth(&mut host, "_covered");
+    let sampled = if !typing && !covered {
         sample(frame, &host, delta)
     } else {
         new_of(&frame.command, &[])

@@ -681,7 +681,7 @@ impl GSSimWitchDraw {
 
     /// The witch that has the player, held in front of [param camera] for what is left of `_scare_left`.
     #[func]
-    fn scare(&self, mut client: Gd<Object>, camera: Gd<Node3D>, delta: f64) {
+    pub(crate) fn scare(&self, mut client: Gd<Object>, camera: Gd<Node3D>, delta: f64) {
         crate::calls::hit("GSSimWitchDraw.scare");
         KEYS.with(|k| {
             let Some(mut witch) = held::<Node3D>(&client, &k.scare) else {
@@ -706,7 +706,7 @@ impl GSSimWitchDraw {
     /// What the player's fear does to the air and to their flashlight.
     #[func]
     #[allow(clippy::cast_possible_truncation)] // the engine's own numbers
-    fn dread(
+    pub(crate) fn dread(
         &self,
         mut client: Gd<Object>,
         player: Gd<Object>,

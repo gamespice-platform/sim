@@ -471,7 +471,12 @@ pub struct GSSimWitchScares {
 impl GSSimWitchScares {
     /// `LmScares.tick`: this frame's events, which are also appended to the director's `told`.
     #[func]
-    fn tick(&self, mut director: Gd<Object>, delta: f64, view: AnyDictionary) -> VarArray {
+    pub(crate) fn tick(
+        &self,
+        mut director: Gd<Object>,
+        delta: f64,
+        view: AnyDictionary,
+    ) -> VarArray {
         crate::calls::hit("GSSimWitchScares.tick");
         KEYS.with(|k| {
             let view = crate::any_dict::read(view);

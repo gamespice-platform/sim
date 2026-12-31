@@ -74,7 +74,7 @@ impl GSSimWitchPeople {
     /// placed in [param crowd] (a GSFlashlightCrowd). Returns `[shown, figures, speeds, deltas]` for
     /// `GSHumanoidFigureBatch.animate_all`.
     #[func]
-    fn people(
+    pub(crate) fn people(
         &self,
         players: AnyDictionary,
         player: Gd<Object>,
@@ -124,7 +124,7 @@ impl GSSimWitchPeople {
     /// The footfalls of [param player] and the doors they open in [param level], heard through the client's audio. Both
     /// come from what the world already says, so offline and connected sound alike.
     #[func]
-    fn hear(&self, mut client: Gd<Object>, player: Gd<Object>, level: Gd<Object>) {
+    pub(crate) fn hear(&self, mut client: Gd<Object>, player: Gd<Object>, level: Gd<Object>) {
         crate::calls::hit("GSSimWitchPeople.hear");
         KEYS.with(|k| {
             let Some(mut audio) = held::<Object>(&client, &k.audio) else {
@@ -332,8 +332,25 @@ fn drawn_eye(player: &Gd<Object>, k: &Keys) -> Vector3 {
     let Some(mut controller) = present::controller(player) else {
         return Vector3::ZERO;
     };
-    controller
-        .call(&k.render_state, &[])
+    #[cfg(all(
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present"
+    ))]
+    let drawn = crate::player_controller::controller_draw::render_state(controller);
+    #[cfg(not(all(
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present"
+    )))]
+    let drawn = controller.call(&k.render_state, &[]);
+    drawn
         .try_to::<Option<Gd<Object>>>()
         .ok()
         .flatten()

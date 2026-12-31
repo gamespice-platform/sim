@@ -184,7 +184,16 @@ impl GSSimLookAtMeTick {
             return;
         }
         let hold = callable(&game, &k.hold_clock);
-        let still = hold.is_valid() && hold.call(&[]).booleanize();
+        let still = hold.is_valid()
+            && if hold
+                .method_name()
+                .is_some_and(|method| method == "_covered")
+                && let Some(client) = hold.object()
+            {
+                super::world::covered(&client)
+            } else {
+                hold.call(&[]).booleanize()
+            };
         let everybody: VarArray = read_dict(&game, &k.players)
             .iter_shared()
             .map(|(_, player)| player)
@@ -213,7 +222,7 @@ impl GSSimLookAtMeTick {
     /// The doors [param player] walks through now: what he opened, and what a witch holds open by the clock every
     /// machine shares, so a predicting client agrees with the server.
     #[func]
-    fn doors(&self, mut game: Gd<Object>, player: Gd<Object>) {
+    pub(super) fn doors(&self, mut game: Gd<Object>, player: Gd<Object>) {
         crate::calls::hit("GSSimLookAtMeTick.doors");
         self.open(&mut game, varray![&player].upcast_any_array());
     }
@@ -296,7 +305,7 @@ impl GSSimLookAtMeTick {
     /// The house for one frame of [param client]: the doors its predicting player walks through, where its ears are,
     /// and `GSSimWitchDraw.world`.
     #[func]
-    fn frame(&self, client: Gd<Object>, delta: f64) {
+    pub(super) fn frame(&self, client: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimLookAtMeTick.frame");
         let k = &self.k;
         let (Some(mut game), Some(player)) = (
@@ -306,7 +315,7 @@ impl GSSimLookAtMeTick {
             return;
         };
         let witches = held::<GSSimWitches>(&game, &k.witches);
-        let level = object(&game.call(&k.level_of, &[player.to_variant()]));
+        let level = super::world::level(&game, &player);
         let mut slots = no_array();
         if let Some(level) = &level {
             // The predicting controller passes the doors a witch has open, as the server's does.
@@ -422,13 +431,43 @@ impl GSSimLookAtMeTick {
         let k = &self.k;
         let players = read_dict(game, &k.players);
         let tick: i64 = read(game, &k.tick);
-        let mut rows = held::<Object>(game, &k.rows);
-        let wanted = delta > 0.0
+        let wanted = delta > 0.
             && held::<Object>(game, &k.config).is_some_and(|c| read::<bool>(&c, &k.native_walk));
-        let native = wanted
-            && rows
-                .as_mut()
-                .is_some_and(|rows| rows.call(&k.ready, &[players.to_variant()]).booleanize());
+        #[cfg(all(
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "hull_view",
+            feature = "killview",
+            feature = "weapon",
+            feature = "present"
+        ))]
+        let rows = if wanted {
+            held::<Object>(game, &k.rows)
+                .and_then(|mut wrapper| super::world::rows(&mut wrapper, &players, delta))
+        } else {
+            None
+        };
+        #[cfg(all(
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "hull_view",
+            feature = "killview",
+            feature = "weapon",
+            feature = "present"
+        ))]
+        let native = rows.is_some();
+        #[cfg(not(all(
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "hull_view",
+            feature = "killview",
+            feature = "weapon",
+            feature = "present"
+        )))]
+        let native = false;
         let mut play = self.play.clone();
         let (playing, back, asked, at, mut on) = {
             let mut play = play.bind_mut();
@@ -445,10 +484,9 @@ impl GSSimLookAtMeTick {
         for player in back.iter_shared() {
             game.call(&k.put_back, &[player]);
         }
-        let args = [tick.to_variant(), delta.to_variant()];
         if !native {
             for mut player in playing.iter_shared().filter_map(|v| object(&v)) {
-                player.call(&k.simulate, &args);
+                super::world::single(player, tick, delta);
             }
             return playing;
         }
@@ -457,14 +495,22 @@ impl GSSimLookAtMeTick {
             let Some(mut player) = object(&player) else {
                 continue;
             };
-            let moves = player.call(&k.before_tick, &args).booleanize();
+            let moves = super::world::before(player, tick, delta);
             if let Some(slot) = on.as_mut_slice().get_mut(*at as usize) {
                 *slot = u8::from(moves);
             }
         }
-        if let Some(rows) = &mut rows {
-            let [tick, delta] = args;
-            rows.call(&k.tick, &[tick, delta, on.to_variant()]);
+        #[cfg(all(
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "hull_view",
+            feature = "killview",
+            feature = "weapon",
+            feature = "present"
+        ))]
+        if let Some(rows) = rows {
+            rows.run(tick, delta, on);
         }
         playing
     }

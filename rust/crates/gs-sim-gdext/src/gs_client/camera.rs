@@ -486,11 +486,47 @@ pub(super) fn look_at_me(frame: &GSSimClientFrame, host: Gd<Node>, world_mask: i
         third = rules.call("resolve", &[third.to_variant()]).booleanize();
         host.set("third_person", &third.to_variant());
     }
-    let Ok(eye) = player.call("drawn_eye_position", &[]).try_to::<Vector3>() else {
+    let Some(controller) = held(&player, "controller") else {
         return;
     };
-    let Some(state) = held(&player, "controller").and_then(|c| held(&c, "state")) else {
+    let Some(state) = held(&controller, "state") else {
         return;
+    };
+    static EYE: crate::stock::Stock =
+        crate::stock::Stock::new("lm_player.gd", &["drawn_eye_position"]);
+    let eye = if EYE.own(&player) != 0 {
+        player
+            .call("drawn_eye_position", &[])
+            .try_to::<Vector3>()
+            .unwrap_or_default()
+    } else {
+        #[cfg(all(
+            feature = "killview",
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        ))]
+        let drawn = crate::player_controller::controller_draw::render_state(controller);
+        #[cfg(not(all(
+            feature = "killview",
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        )))]
+        let drawn = controller.clone().call("render_state", &[]);
+        let Some(drawn) = object(&drawn) else {
+            return;
+        };
+        let height = if drawn.get("crouch_fraction").to::<f64>() > 0.5 {
+            0.96
+        } else {
+            1.6
+        };
+        drawn.get("position").to::<Vector3>() + Vector3::UP * height
     };
     let angle = |name: &str| state.get(name).try_to::<f64>().unwrap_or(0.0).to_radians() as real;
     let basis = Basis::from_euler(

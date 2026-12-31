@@ -71,7 +71,7 @@ fn doc_of(row: &VarDictionary) -> VarDictionary {
 impl GSSimLookAtMeLook {
     /// Draws level `number` of `levels` and no other.
     #[func]
-    fn show_only(&self, levels: AnyDictionary, number: i64) {
+    pub(super) fn show_only(&self, levels: AnyDictionary, number: i64) {
         crate::calls::hit("GSSimLookAtMeLook.show_only");
         for (n, level) in levels.iter_shared() {
             if let Some(mut level) = object(&level).and_then(|l| l.try_cast::<Node3D>().ok()) {
@@ -82,7 +82,7 @@ impl GSSimLookAtMeLook {
 
     /// The line of the first step in the level's document that `player` has not done.
     #[func(gd_self)]
-    fn step(this: Gd<Self>, mut game: Obj, player: Obj, level: Obj) -> GString {
+    pub(super) fn step(this: Gd<Self>, mut game: Obj, player: Obj, level: Obj) -> GString {
         crate::calls::hit("GSSimLookAtMeLook.step");
         let me = this.bind();
         let asked = GAME.own(&game) & JUDGES != 0;
@@ -123,7 +123,12 @@ impl GSSimLookAtMeLook {
 
     /// What `player` would use now: `{"kind": item|door|station, "id", "text"}`, or empty.
     #[func(gd_self)]
-    fn target(this: Gd<Self>, mut player: Obj, level: Gd<Node3D>, reach: f64) -> VarDictionary {
+    pub(super) fn target(
+        this: Gd<Self>,
+        mut player: Obj,
+        level: Gd<Node3D>,
+        reach: f64,
+    ) -> VarDictionary {
         crate::calls::hit("GSSimLookAtMeLook.target");
         let me = this.bind();
         let k = &me.k;

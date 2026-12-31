@@ -85,7 +85,7 @@ impl GSSimClientFrame {
 
     /// Look At Me's physics frame.
     #[func]
-    fn input_look_at_me(&self, host: Gd<Object>, delta: f64) {
+    pub(crate) fn input_look_at_me(&self, host: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimClientFrame.input_look_at_me");
         input::look_at_me(self, host, delta);
     }
@@ -138,7 +138,7 @@ impl GSSimClientFrame {
 
     /// Look At Me's camera for the frame, either view.
     #[func]
-    fn look_at_me_camera(&self, host: Gd<Node>, world_mask: i64) {
+    pub(crate) fn look_at_me_camera(&self, host: Gd<Node>, world_mask: i64) {
         crate::calls::hit("GSSimClientFrame.look_at_me_camera");
         camera::look_at_me(self, host, world_mask);
     }

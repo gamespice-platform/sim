@@ -212,7 +212,7 @@ pub struct GSSimWitchScareView {
 impl GSSimWitchScareView {
     /// One frame of `view`, after its script has acted on the director's events.
     #[func]
-    fn present(&self, mut view: Gd<Object>, delta: f64, eye: Vector3, forward: Vector3) {
+    pub(crate) fn present(&self, mut view: Gd<Object>, delta: f64, eye: Vector3, forward: Vector3) {
         crate::calls::hit("GSSimWitchScareView.present");
         KEYS.with(|k| {
             let Some(director) = held::<Object>(&view, &k.director) else {
