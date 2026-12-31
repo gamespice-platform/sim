@@ -648,3 +648,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 643 | Run Prop Hunt worlds, players, bot turns, weapons, projectiles and beacons in Rust. |
 | 644 | Run Playlot wrist devices, palm effects, held arms and selection geometry in Rust. |
 | 645 | Drive weapon model equipment changes, shadows and support hands in Rust. |
+| 646 | Run Prop Hunt client prediction, presentation and authoritative seat dispatch in Rust. |

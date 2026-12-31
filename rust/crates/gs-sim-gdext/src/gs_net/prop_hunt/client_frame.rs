@@ -1,0 +1,383 @@
+//! One input sample per physics frame. Reconcile before advancing the clock,
+//! then send every due tick and step the view weapon once.
+use super::{BRIDGE, Obj, flag, num, obj, whole};
+use crate::stock::Stock;
+use godot::classes::{Engine, INode, Node, Node3D};
+use godot::prelude::*;
+static CLIENT: Stock = Stock::new(
+    "ph_client.gd",
+    &[
+        "_drive_offline",
+        "_stamp",
+        "_drive_view_model",
+        "_aim_sent",
+        "_covered",
+        "is_hunter",
+        "is_spectating",
+        "_present_aim",
+        "_present_effects",
+        "_drive_spectator_camera",
+    ],
+);
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimPhClient {
+    base: Base<Node>,
+}
+
+fn covered(host: &mut Obj) -> bool {
+    if CLIENT.own(host) & 16 != 0 {
+        return host.call("_covered", &[]).booleanize();
+    }
+    obj(host, "gate").is_some_and(|mut gate| !gate.call("is_open", &[]).booleanize())
+}
+fn hunter(host: &mut Obj) -> bool {
+    if CLIENT.own(host) & 32 != 0 {
+        return host.call("is_hunter", &[]).booleanize();
+    }
+    let (Some(player), Some(game)) = (obj(host, "player"), obj(host, "game")) else {
+        return false;
+    };
+    game.get("sides")
+        .to::<godot::builtin::AnyDictionary>()
+        .get(player.get("player_id"))
+        .is_some_and(|side| side.to::<i64>() == 2)
+}
+fn spectating(host: &mut Obj) -> bool {
+    let Some(player) = obj(host, "player") else {
+        return false;
+    };
+    let Some(mut spectate) = obj(host, "game").and_then(|game| obj(&game, "spectate")) else {
+        return false;
+    };
+    if CLIENT.own(host) & 64 != 0 {
+        return host.call("is_spectating", &[]).booleanize();
+    }
+    spectate
+        .call("is_spectating", &[player.get("player_id")])
+        .booleanize()
+}
+fn aim(host: &mut Obj) -> bool {
+    if CLIENT.own(host) & 8 != 0 {
+        return host.call("_aim_sent", &[]).booleanize();
+    }
+    if !host.call("_aim_allowed", &[]).booleanize() {
+        return false;
+    }
+    obj(host, "view_model").map_or_else(
+        || flag(host, "_aiming"),
+        |mut hands| hands.call("is_aim_held", &[]).booleanize(),
+    )
+}
+fn stamp(host: &mut Obj, mut command: Obj) {
+    if CLIENT.own(host) & 2 != 0 {
+        host.call("_stamp", &[command.to_variant()]);
+        return;
+    }
+    let fire = flag(host, "_firing")
+        || obj(host, "touch").is_some_and(|mut touch| {
+            touch
+                .call("is_held", &[StringName::from("fire").to_variant()])
+                .booleanize()
+        }) && hunter(host)
+            && !spectating(host);
+    let mut buttons = whole(&command, "buttons") & !224;
+    buttons |= i64::from(fire) << 5;
+    buttons |= i64::from(flag(host, "_alt")) << 6;
+    buttons |= i64::from(flag(host, "_reloading")) << 7;
+    command.set("buttons", &buttons.to_variant());
+}
+
+fn drawn(host: &mut Obj, command: Option<Obj>) {
+    if CLIENT.own(host) & 4 != 0 {
+        host.call("_drive_view_model", &[command.to_variant()]);
+        return;
+    }
+    let (Some(weapons), Some(game), Some(gun), Ok(turn)) = (
+        obj(host, "weapons"),
+        obj(host, "game"),
+        obj(host, "_gun_command_last"),
+        host.get("_gun_turn")
+            .try_to::<Gd<crate::armed_turn::GSSimArmedTurn>>(),
+    ) else {
+        return;
+    };
+    if obj(host, "player").is_none() {
+        return;
+    }
+    let last = host.get("_gun_command");
+    host.set("_gun_command_last", &last);
+    host.set("_gun_command", &gun.to_variant());
+    let tick =
+        whole(&game, "round_number") * 100000 + Engine::singleton().get_physics_frames() as i64;
+    let slot = whole(host, "_slot");
+    let aim = aim(host);
+    let busy = turn.bind().drawn(weapons, command, gun, slot, aim, tick);
+    let quiet = if busy {
+        0.
+    } else {
+        num(host, "_drawn_quiet") + 1. / whole(&game, "tick_rate").max(1) as f64
+    };
+    host.set("_drawn_quiet", &quiet.to_variant());
+    if quiet >= 0.6 {
+        host.call("correct_drawn", &[]);
+    }
+}
+
+fn offline(host: &mut Obj) {
+    let Some(mut player) = obj(host, "player").filter(|player| obj(player, "sampler").is_some())
+    else {
+        return;
+    };
+    let pending =
+        obj(&player, "controller").and_then(|controller| obj(&controller, "current_command"));
+    if let Some(command) = pending.as_ref() {
+        stamp(host, command.clone());
+        player.set("wanted_slot", &host.get("_slot"));
+        player.set("aiming", &aim(host).to_variant());
+    }
+    drawn(host, pending);
+}
+fn input(host: &mut Obj, delta: f64) {
+    if flag(host, "_offline") {
+        if CLIENT.own(host) & 1 != 0 {
+            host.call("_drive_offline", &[]);
+        } else {
+            offline(host);
+        }
+        return;
+    }
+    let (Some(mut net), Some(mut bridge)) = (
+        obj(host, "net").filter(crate::net_frame::running),
+        obj(host, "bridge"),
+    ) else {
+        return;
+    };
+    let Some(clock) = obj(&net, "clock") else {
+        return;
+    };
+    let sampled = if let Some(mut sampler) = obj(host, "_sampler")
+        && !covered(host)
+    {
+        #[cfg(all(
+            feature = "killview",
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        ))]
+        {
+            crate::player_controller::sampler::sample_command(sampler, delta)
+        }
+        #[cfg(not(all(
+            feature = "killview",
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        )))]
+        {
+            sampler.call("sample", &[delta.to_variant()]).try_to().ok()
+        }
+    } else {
+        obj(host, "FpsCommand")
+            .and_then(|mut factory| factory.call("new", &[]).try_to::<Obj>().ok())
+    };
+    let Some(command) = sampled else {
+        return;
+    };
+    stamp(host, command.clone());
+    crate::net_frame::flush_reconcile(&mut net);
+    let steps = crate::net_clock_frame::advance(&clock, delta);
+    for i in 0..steps {
+        if !crate::net_clock_frame::synced(&clock) {
+            continue;
+        }
+        let tick = crate::net_clock_frame::input_tick(&clock) - (steps - 1 - i);
+        let slot = whole(host, "_slot");
+        let aim = aim(host);
+        if BRIDGE.extends(&bridge) && BRIDGE.own(&bridge) & 256 == 0 {
+            super::client(bridge.clone(), tick, Some(command.clone()), slot, aim);
+        } else {
+            bridge.call(
+                "client_tick",
+                &[
+                    tick.to_variant(),
+                    command.to_variant(),
+                    slot.to_variant(),
+                    aim.to_variant(),
+                ],
+            );
+        }
+    }
+    drawn(host, Some(command));
+}
+
+fn present(host: &mut Obj, delta: f64) {
+    let net = obj(host, "net").filter(crate::net_frame::running);
+    let networked = net.is_some();
+    if let Some(mut net) = net.clone() {
+        crate::net_frame::interpolate_frame(&mut net);
+    }
+    let player = obj(host, "player");
+    if let Some(mut controller) = player.as_ref().and_then(|p| obj(p, "controller")) {
+        controller.set(
+            "render_clock",
+            &net.and_then(|net| obj(&net, "clock")).to_variant(),
+        );
+    }
+    let Some(game) = obj(host, "game") else {
+        return;
+    };
+    let period = obj(&game, "config").map_or(2., |cfg| num(&cfg, "beacon_period"));
+    let Some(mut frame) = obj(host, "PhRoundFrame").and_then(|script| {
+        script
+            .get("native")
+            .try_to::<Gd<crate::rounds::GSSimRoundFrame>>()
+            .ok()
+    }) else {
+        return;
+    };
+    let watched = if spectating(host) {
+        host.call("_watched_through_eyes", &[]).try_to::<Obj>().ok()
+    } else {
+        None
+    };
+    frame.bind_mut().frame(
+        game.get("players")
+            .to::<godot::builtin::AnyDictionary>()
+            .values_array()
+            .upcast_any_array(),
+        game.get("sides").to::<VarDictionary>(),
+        player,
+        watched,
+        networked,
+        !flag(host, "third_person"),
+        delta,
+        period,
+        obj(host, "_figures"),
+    );
+}
+
+fn camera(host: &mut Obj, delta: f64) {
+    let (Some(camera), Some(player)) = (obj(host, "camera"), obj(host, "player")) else {
+        return;
+    };
+    host.call("_present_aim", &[]);
+    if host.call("_drive_spectator_camera", &[]).booleanize() {
+        host.call("_present_effects", &[delta.to_variant()]);
+        return;
+    }
+    let Some(controller) = obj(&player, "controller") else {
+        return;
+    };
+    let Some(state) = obj(&controller, "state") else {
+        return;
+    };
+    let mut pitch = num(&state, "pitch");
+    let mut yaw = num(&state, "yaw");
+    let mut weapons = obj(host, "weapons");
+    if let Some(weapons) = weapons.as_mut() {
+        let punch = weapons.call("view_punch", &[]).to::<Vector2>();
+        pitch += f64::from(punch.x);
+        yaw += f64::from(punch.y);
+    }
+    let Ok(mut rig) = obj(host, "_arm").unwrap_or(camera).try_cast::<Node3D>() else {
+        return;
+    };
+    rig.set_rotation(Vector3::new(
+        pitch.to_radians() as f32,
+        yaw.to_radians() as f32,
+        0.,
+    ));
+    let drawn = crate::rounds::render_state(controller, &StringName::from("render_state"));
+    if let Ok(drawn) = drawn.try_to::<Obj>() {
+        rig.set_global_position(
+            drawn.get("position").to::<Vector3>() + Vector3::UP * num(host, "_rig_height") as f32,
+        );
+    }
+    if let Some(mut weapons) = weapons {
+        let velocity = state.get("velocity").to::<Vector3>();
+        let speed = Vector2::new(velocity.x, velocity.z).length();
+        let angles = Vector2::new(num(&state, "yaw") as f32, num(&state, "pitch") as f32);
+        weapons.call(
+            "drive_view",
+            &[
+                angles.to_variant(),
+                speed.to_variant(),
+                (whole(&state, "mode") != 1).to_variant(),
+                (num(&state, "crouch_fraction") > 0.5).to_variant(),
+            ],
+        );
+        let show = obj(&player, "health").is_none_or(|health| flag(&health, "alive"))
+            && hunter(host)
+            && !flag(host, "third_person")
+            && !spectating(host);
+        host.call(
+            "_present_held_arms",
+            &[show.to_variant(), speed.to_variant(), delta.to_variant()],
+        );
+    }
+    host.call("_present_effects", &[delta.to_variant()]);
+}
+#[godot_api]
+impl INode for GSSimPhClient {
+    fn physics_process(&mut self, delta: f64) {
+        input(&mut self.to_gd().upcast(), delta);
+    }
+    fn process(&mut self, delta: f64) {
+        let mut host = self.to_gd().upcast::<Object>();
+        if let Some(mut touch) = obj(&host, "touch") {
+            let blocked = covered(&mut host)
+                || obj(&host, "platform").is_some_and(|mut platform| {
+                    platform.call("is_input_blocked", &[]).booleanize()
+                });
+            let hunter = hunter(&mut host);
+            touch.call("sync", &[blocked.to_variant(), hunter.to_variant()]);
+        }
+        present(&mut host, delta);
+        host.call("_present_hide", &[]);
+        host.call("_killcam_frame", &[]);
+        if let (Some(mut ambient), Some(camera), Some(mut physics)) = (
+            obj(&host, "audio").and_then(|audio| obj(&audio, "ambient")),
+            obj(&host, "camera").and_then(|camera| camera.try_cast::<Node3D>().ok()),
+            obj(&host, "game").and_then(|game| obj(&game, "physics")),
+        ) && camera.is_inside_tree()
+            && let Some(mut world) = camera.get_world_3d()
+        {
+            let mask = physics.call(
+                "mask_of",
+                &[Array::from(&[StringName::from("world")][..]).to_variant()],
+            );
+            ambient.call(
+                "follow_roof",
+                &[
+                    delta.to_variant(),
+                    camera.get_global_position().to_variant(),
+                    world.get_direct_space_state().to_variant(),
+                    mask,
+                ],
+            );
+        }
+        camera(&mut host, delta);
+    }
+}
+#[godot_api]
+impl GSSimPhClient {
+    #[func(gd_self)]
+    fn _drive_offline(this: Gd<Self>) {
+        offline(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _stamp(this: Gd<Self>, command: Option<Obj>) {
+        if let Some(command) = command {
+            stamp(&mut this.upcast(), command);
+        }
+    }
+    #[func(gd_self)]
+    fn _drive_view_model(this: Gd<Self>, command: Option<Obj>) {
+        drawn(&mut this.upcast(), command);
+    }
+}

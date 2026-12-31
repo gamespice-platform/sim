@@ -13,6 +13,7 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 type Obj = Gd<Object>;
+mod client_frame;
 pub(crate) static BRIDGE: Stock = Stock::new(
     "ph_net_bridge.gd",
     &[
@@ -42,6 +43,64 @@ pub struct GSSimPhNet {
     base: Base<Node>,
 }
 
+#[cfg(feature = "motor")]
+pub(crate) fn predict(player: &Obj, tick: i64, delta: f64) -> bool {
+    static PLAYER: Stock = Stock::new(
+        "ph_player.gd",
+        &["step_controller", "_tick_controller", "aim_scale"],
+    );
+    if !PLAYER.extends(player) || PLAYER.own(player) & 3 != 0 {
+        return false;
+    }
+    let Some(controller) = obj(player, "controller") else {
+        return true;
+    };
+    let scale = if PLAYER.own(player) & 4 != 0 {
+        player.clone().call("aim_scale", &[]).to::<f64>()
+    } else {
+        crate::roster_step::crew_pace(player)
+    };
+    let change = obj(&controller, "tunables")
+        .filter(|_| scale < 1.)
+        .map(|mut settings| {
+            let speed = num(&settings, "max_speed");
+            settings.set("max_speed", &(speed * scale).to_variant());
+            (settings, speed)
+        });
+    crate::controller_turn::tick(&controller, tick, delta);
+    if let Some((mut settings, speed)) = change {
+        settings.set("max_speed", &speed.to_variant());
+    }
+    true
+}
+#[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
+pub(crate) fn player_update(behaviour: &Obj, tick: i64, hook: u32) -> bool {
+    static PLAYER: Stock = Stock::new(
+        "ph_player_net.gd",
+        &["pull", "_net_state_applied", "_net_interpolated"],
+    );
+    if !PLAYER.extends(behaviour) || PLAYER.own(behaviour) & (1 << hook) != 0 {
+        return false;
+    }
+    let Some(bridge) = obj(behaviour, "bridge") else {
+        return false;
+    };
+    let Some(wire) = seat(&bridge) else {
+        return false;
+    };
+    if obj(behaviour, "player").is_none() {
+        return true;
+    }
+    let scale = timer_scale(&bridge);
+    let wire = wire.bind();
+    match hook {
+        0 => wire.pull(behaviour.clone(), scale),
+        1 => wire.applied(behaviour.clone(), tick, scale, false),
+        2 => wire.interpolated(behaviour.clone(), scale),
+        _ => return false,
+    }
+    true
+}
 fn command(bridge: &Obj) -> Option<Obj> {
     obj(bridge, "PhNetCommand")?.call("new", &[]).try_to().ok()
 }

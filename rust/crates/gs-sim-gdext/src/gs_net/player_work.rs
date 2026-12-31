@@ -171,6 +171,15 @@ impl GSSimNetPlayerWork {
                     if crate::smash::net::predict(player, tick, delta) {
                         return;
                     }
+                    #[cfg(all(
+                        feature = "seek",
+                        feature = "brain",
+                        feature = "net_bits",
+                        feature = "motor"
+                    ))]
+                    if super::prop_hunt::predict(player, tick, delta) {
+                        return;
+                    }
                     let args = [tick.to_variant(), delta.to_variant()];
                     player.clone().call(&self.step, &args);
                 } else if self.stock_step {
@@ -255,6 +264,17 @@ impl GSSimNetPlayerWork {
                     feature = "interp"
                 ))]
                 if crate::smash::net::player_update(behaviour, 0, 0) {
+                    return;
+                }
+                #[cfg(all(
+                    feature = "seek",
+                    feature = "brain",
+                    feature = "net_bits",
+                    feature = "motor",
+                    feature = "net_pack",
+                    feature = "weapon_net"
+                ))]
+                if super::prop_hunt::player_update(behaviour, 0, 0) {
                     return;
                 }
                 behaviour.clone().call("pull", &[]);
@@ -382,6 +402,10 @@ impl GSSimNetPlayerWork {
                 feature = "interp"
             ))]
             if crate::smash::net::ensure(&mut bridge, tick) {
+                return;
+            }
+            #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
+            if super::prop_hunt::ensure(&bridge, tick) {
                 return;
             }
             bridge.call("ensure_game_ticked", &[tick.to_variant()]);
