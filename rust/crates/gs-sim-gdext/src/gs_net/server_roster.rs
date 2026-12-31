@@ -629,3 +629,161 @@ impl GSSimNetServerTick {
         }
     }
 }
+
+#[derive(GodotClass)]
+#[class(base=RefCounted,init,tool)]
+pub struct GSSimNetInputBuffer {}
+
+#[godot_api]
+impl GSSimNetInputBuffer {
+    #[func(gd_self)]
+    fn push(this: Gd<Self>, input: Gd<Object>) -> Variant {
+        let mut buffer = this.upcast::<Object>();
+        let Some(mut result) = object(&buffer.get("_input_result")) else {
+            return Variant::nil();
+        };
+        let code = offer_to(&mut buffer, &input, true);
+        said(
+            &buffer,
+            code,
+            Some(input),
+            &mut result,
+            "state".to_variant(),
+        )
+    }
+
+    #[func(gd_self)]
+    fn push_batch(this: Gd<Self>, inputs: AnyArray) -> Variant {
+        let buffer = this.upcast::<Object>();
+        let Some(result) = object(&buffer.get("_input_result")) else {
+            return Variant::nil();
+        };
+        GSSimNetServerTick {}.offer_batch_said(buffer, inputs, result, "state".to_variant())
+    }
+
+    #[func(gd_self)]
+    fn last_consumed_tick(this: Gd<Self>) -> i64 {
+        int(&this.upcast(), "_last_consumed_tick")
+    }
+
+    #[func(gd_self)]
+    fn recent(this: Gd<Self>, count: i64, upto_tick: i64) -> Variant {
+        let buffer = this.upcast::<Object>();
+        let Some(inputs) = inputs_of(&buffer) else {
+            return Variant::nil();
+        };
+        let end = lower_bound(&inputs, upto_tick.saturating_add(1)) as i64;
+        inputs.to_variant().call(
+            "slice",
+            &[(end - count.max(0)).max(0).to_variant(), end.to_variant()],
+        )
+    }
+
+    #[func(gd_self)]
+    fn take(this: Gd<Self>, tick: i64) -> Option<Gd<Object>> {
+        take_from(&mut this.upcast(), tick)
+    }
+
+    #[func(gd_self)]
+    fn peek(this: Gd<Self>, tick: i64) -> Option<Gd<Object>> {
+        let inputs = inputs_of(&this.upcast())?;
+        let at = lower_bound(&inputs, tick);
+        if at >= inputs.len() || tick_at(&inputs, at) != tick {
+            return None;
+        }
+        object(&inputs.at(at))
+    }
+
+    #[func(gd_self)]
+    fn latest_before(this: Gd<Self>, tick: i64) -> Option<Gd<Object>> {
+        let buffer = this.upcast::<Object>();
+        let inputs = inputs_of(&buffer)?;
+        let at = lower_bound(&inputs, tick);
+        if at > 0 {
+            return object(&inputs.at(at - 1));
+        }
+        object(&buffer.get("_acknowledged")).filter(|input| int(input, "tick") < tick)
+    }
+
+    #[func(gd_self)]
+    fn since(this: Gd<Self>, from_tick: i64) -> Variant {
+        let Some(inputs) = inputs_of(&this.upcast()) else {
+            return Variant::nil();
+        };
+        inputs.to_variant().call(
+            "slice",
+            &[(lower_bound(&inputs, from_tick) as i64).to_variant()],
+        )
+    }
+
+    #[func(gd_self)]
+    fn acknowledge(this: Gd<Self>, tick: i64) -> i64 {
+        GSSimNetServerTick {}.acknowledge(this.upcast(), tick)
+    }
+
+    #[func(gd_self)]
+    fn note_starved(this: Gd<Self>) {
+        add(&mut this.upcast(), "starved_count");
+    }
+
+    #[func(gd_self)]
+    fn newest(this: Gd<Self>) -> Option<Gd<Object>> {
+        let inputs = inputs_of(&this.upcast())?;
+        object(&inputs.at(inputs.len().checked_sub(1)?))
+    }
+
+    #[func(gd_self)]
+    fn oldest(this: Gd<Self>) -> Option<Gd<Object>> {
+        let inputs = inputs_of(&this.upcast())?;
+        if inputs.is_empty() {
+            return None;
+        }
+        object(&inputs.at(0))
+    }
+
+    #[func(gd_self)]
+    fn size(this: Gd<Self>) -> i64 {
+        inputs_of(&this.upcast()).map_or(0, |inputs| inputs.len() as i64)
+    }
+
+    #[func(gd_self)]
+    fn is_empty(this: Gd<Self>) -> bool {
+        inputs_of(&this.upcast()).is_none_or(|inputs| inputs.is_empty())
+    }
+
+    #[func(gd_self)]
+    fn clear(this: Gd<Self>) {
+        let mut buffer = this.upcast::<Object>();
+        buffer.get("_inputs").call("clear", &[]);
+        #[cfg(feature = "predict")]
+        if let Some(mirror) =
+            mirror_of(&buffer).and_then(|v| v.try_cast::<crate::predict::GSSimPredictor>().ok())
+        {
+            mirror.bind().clear_inputs();
+        }
+        buffer.set("_acknowledged", &Variant::nil());
+        for name in ["_last_consumed_tick", "_newest_tick", "_lead_input_tick"] {
+            buffer.set(name, &(-1_i64).to_variant());
+        }
+        buffer.set("_lead_min", &(1_i64 << 30).to_variant());
+    }
+
+    #[func(gd_self)]
+    fn take_lead_sample(this: Gd<Self>) -> Vector2i {
+        let mut buffer = this.upcast::<Object>();
+        let lead = Vector2i::new(
+            int(&buffer, "_lead_min") as i32,
+            int(&buffer, "_lead_input_tick") as i32,
+        );
+        buffer.set("_lead_min", &(1_i64 << 30).to_variant());
+        buffer.set("_lead_input_tick", &(-1_i64).to_variant());
+        lead
+    }
+
+    #[func(gd_self)]
+    fn depth(this: Gd<Self>, current_tick: i64) -> i64 {
+        inputs_of(&this.upcast()).map_or(0, |inputs| {
+            (inputs.len() - lower_bound(&inputs, current_tick)) as i64
+        })
+    }
+}

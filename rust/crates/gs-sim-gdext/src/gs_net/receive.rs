@@ -11,6 +11,7 @@ use godot::prelude::*;
 use gs_sim_snapshot::Reader;
 
 use crate::net_clock_frame;
+use crate::net_frame::GSSimNetManagerNode;
 use crate::net_say;
 use crate::net_tables::identity as identity_of;
 
@@ -635,4 +636,48 @@ fn ack(manager: &mut Gd<Object>, peer_id: i64, tick: i64) -> Result<Variant, Ref
         manager.set("_ledger_acks", &queued.to_variant());
     }
     Ok(newest.to_variant())
+}
+
+#[godot_api(secondary)]
+impl GSSimNetManagerNode {
+    #[func(gd_self)]
+    fn ack_tick(this: Gd<Self>) -> i64 {
+        int(&this.upcast(), "_applied_snapshot_tick")
+    }
+
+    #[func(gd_self)]
+    fn encode_ack(this: Gd<Self>) -> PackedByteArray {
+        let mut writer = gs_sim_snapshot::Writer::new();
+        writer.write_bits(int(&this.upcast(), "_applied_snapshot_tick"), 32);
+        PackedByteArray::from(writer.bytes.as_slice())
+    }
+
+    #[func(gd_self)]
+    fn receive_ack(this: Gd<Self>, peer_id: i64, tick: i64) -> Variant {
+        let mut manager = this.upcast::<Object>();
+        let Some(result) = member(&manager, "_packet_result") else {
+            return Variant::nil();
+        };
+        answer(ack(&mut manager, peer_id, tick), result)
+    }
+
+    #[func(gd_self)]
+    fn receive_ack_payload(this: Gd<Self>, peer_id: i64, payload: PackedByteArray) -> Variant {
+        let mut manager = this.upcast::<Object>();
+        let Some(result) = member(&manager, "_packet_result") else {
+            return Variant::nil();
+        };
+        answer(
+            ack_payload(&mut manager, peer_id, payload.as_slice()),
+            result,
+        )
+    }
+
+    #[func(gd_self)]
+    fn peer_acks_wired(this: Gd<Self>, peer_id: i64) -> bool {
+        this.upcast::<Object>()
+            .get("_ack_wired")
+            .call("get", &[peer_id.to_variant()])
+            .booleanize()
+    }
 }
