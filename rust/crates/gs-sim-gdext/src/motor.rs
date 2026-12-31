@@ -1329,22 +1329,6 @@ impl GSSimFpsBody {
         true
     }
 
-    /// Whether [`Self::motor_tick`] also runs a ladder climber's tick (`GSFpsLadderMode`) from the
-    /// tail (kind 2, [`ladder::LadderTun`]) at [`SWIM_TUN_AT`] when the state is in the tail's mode.
-    #[func]
-    fn has_ladder() -> bool {
-        crate::calls::hit("GSSimFpsBody.has_ladder");
-        true
-    }
-
-    /// Whether [`Self::motor_tick`] also runs a glider's tick (a game's parachute mode) from the
-    /// tail (kind 3, [`glide::GlideTun`]) at [`SWIM_TUN_AT`] when the state is in the tail's mode.
-    #[func]
-    fn has_glide() -> bool {
-        crate::calls::hit("GSSimFpsBody.has_glide");
-        true
-    }
-
     /// Times every engine query and every `motor_tick` from now on (all bodies), for a profile run.
     #[func]
     fn set_profile(on: bool) {

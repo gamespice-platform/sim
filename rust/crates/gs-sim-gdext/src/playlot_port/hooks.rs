@@ -1,4 +1,5 @@
-//! What Playlot's mod hooks do on the tick: `pg_timer`'s `post_move_fn` and `pg_natural_disasters`' `bodies_fn`.
+//! What Playlot's mod hooks do on the tick: `pg_timer`'s `post_move_fn` and `pg_natural_disasters`' `bodies_fn`,
+//! `players_fn` and `player_push_fn`.
 
 use std::collections::HashSet;
 
@@ -8,7 +9,7 @@ use godot::obj::InstanceId;
 use godot::prelude::*;
 
 use super::after_move::Feet;
-use super::{child, flag, number, vector};
+use super::{child, flag, number, object, vector};
 use crate::movement_modifiers;
 use crate::ragdoll::bodies::live;
 use crate::stock::Stock;
@@ -35,6 +36,11 @@ const TIMER_EFFECT: u32 = 1;
 const TIMER_IN_ZONE: u32 = 2;
 static INDEX: Stock = Stock::new("gs_timer_zone_index.gd", &["zones_at"]);
 static DOLL: Stock = Stock::new("gs_player_ragdoll.gd", &["part_nodes"]);
+static PLAYER: Stock = Stock::new("playlot_player_base.gd", &[]);
+static CONTROLLER: Stock = Stock::new(
+    "gs_fps_controller_signals.gd",
+    &["apply_external_velocity"],
+);
 
 fn whole(of: &Obj, name: &str) -> i64 {
     of.get(name).try_to().unwrap_or(0)
@@ -311,5 +317,38 @@ impl GSSimPlaylotHooks {
             doll_parts(&mut yard, &mut seen, &mut out);
         }
         out
+    }
+
+    /// `pg_natural_disasters`' `players_fn`: every live player of [param host], in the order they joined.
+    #[func]
+    fn players(&self, host: Option<Gd<Node>>) -> Array<Gd<Node3D>> {
+        crate::calls::hit("GSSimPlaylotHooks.players");
+        let mut out = Array::new();
+        let players = host.and_then(|host| host.get("players").try_to::<AnyDictionary>().ok());
+        for (_, player) in players.iter().flat_map(|players| players.iter_shared()) {
+            if let Some(player) = object(&player).and_then(|p| p.try_cast::<Node3D>().ok()) {
+                out.push(&player);
+            }
+        }
+        out
+    }
+
+    /// `pg_natural_disasters`' `player_push_fn`: a disaster throws a player. Queued on the controller, which would overwrite
+    /// a plain velocity write on its next tick; a controller with its own `apply_external_velocity` is asked.
+    #[func]
+    fn push(&self, player: Option<Gd<Object>>, dv: Vector3, _event: Variant) {
+        crate::calls::hit("GSSimPlaylotHooks.push");
+        let Some(player) = player.filter(|player| PLAYER.extends(player)) else {
+            return;
+        };
+        let Some(mut controller) = child(&player, "controller") else {
+            return;
+        };
+        if CONTROLLER.extends(&controller) && CONTROLLER.own(&controller) == 0 {
+            let sum = vector(&controller, "_external_velocity") + dv;
+            controller.set("_external_velocity", &sum.to_variant());
+        } else {
+            controller.call("apply_external_velocity", &[dv.to_variant()]);
+        }
     }
 }
