@@ -398,9 +398,23 @@ pub(super) fn stock_fitting(rig: &mut Obj, arsenal: &Obj) {
         Some(super::fitting::fitting(&mut class, &id.to_variant()))
     });
     if let Ok(mut view) = rig.get("_view").try_to::<Obj>() {
+        #[cfg(feature = "world_hold")]
+        if super::zee::view(&view, 0) {
+            super::zee::set_fit(&mut view, fit.clone(), false)
+        } else {
+            view.call("set_fitting", &vslice![fit]);
+        }
+        #[cfg(not(feature = "world_hold"))]
         view.call("set_fitting", &vslice![fit]);
     }
     if let Some(mut model) = world {
+        #[cfg(feature = "world_hold")]
+        if super::zee::world(&model, 0) {
+            super::zee::set_fit(&mut model, fit, true)
+        } else {
+            model.call("set_fitting", &vslice![fit]);
+        }
+        #[cfg(not(feature = "world_hold"))]
         model.call("set_fitting", &vslice![fit]);
     }
 }

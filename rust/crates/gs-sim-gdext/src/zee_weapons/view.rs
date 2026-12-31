@@ -338,7 +338,7 @@ impl GSSimZeeView {
 
     /// Puts the gun `f` of the way from its hip hold to its aim hold, and tells the pose where a kick turns it about.
     #[func]
-    fn apply(&self, view: Gd<Node3D>, f: f64) {
+    pub(crate) fn apply(&self, view: Gd<Node3D>, f: f64) {
         crate::calls::hit("GSSimZeeView.apply");
         KEYS.with(|k| place(&view, f, k));
     }

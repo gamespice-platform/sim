@@ -596,3 +596,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 591 | Move Zombie Zone mover, button and volume input dispatch into Rust. |
 | 592 | Move Zombie Zone NPC damage listener into Rust. |
 | 593 | Move Airdrift command, voice, prediction, snapshots and bridge ticks into Rust. |
+| 594 | Move Zee attachment dressing, optics bounds and muzzle reach into Rust. |

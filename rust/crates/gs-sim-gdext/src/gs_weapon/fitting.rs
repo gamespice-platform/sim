@@ -275,7 +275,7 @@ pub(crate) fn from_state(class: &mut Obj, data: &VarDictionary) -> Option<Obj> {
     Some(fit)
 }
 
-fn duplicate(fit: &Obj, table: &VarDictionary) -> Option<Obj> {
+pub(super) fn duplicate(fit: &Obj, table: &VarDictionary) -> Option<Obj> {
     let mut class = fit.get_script()?.upcast::<Object>();
     let mut copy = fitting(&mut class, &fit.get("weapon_id"));
     copy.set("_fitted", &table.duplicate_shallow().to_variant());

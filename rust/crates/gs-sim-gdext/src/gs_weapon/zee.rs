@@ -5,6 +5,10 @@ use godot::classes::Script;
 use godot::prelude::*;
 type Obj = Gd<Object>;
 pub(crate) mod aim;
+#[cfg(feature = "world_hold")]
+mod dress;
+#[cfg(feature = "world_hold")]
+pub(super) use dress::set as set_fit;
 pub(in crate::gs_weapon) mod audio;
 pub(crate) mod fx;
 pub(in crate::gs_weapon) mod shot;
@@ -135,11 +139,7 @@ pub(super) fn hip(art: &Obj, fitted: Option<Obj>) -> Option<Vector3> {
                 .to::<VarDictionary>()
                 .contains_key("muzzle")
         {
-            let mut dress = godot::tools::try_load::<Script>(
-                "res://addons/zee_weapons/view/zee_attachment_dress.gd",
-            )
-            .ok()?;
-            let reach = dress.call("muzzle_reach", &vslice![art, fit]).to::<f64>();
+            let reach = dress::reach(art, &fit);
             distance = distance.max(reach);
         }
         muzzle = forward.normalized() * distance as f32 + art.get("muzzle_offset").to::<Vector3>();
@@ -515,6 +515,9 @@ pub(super) fn fitted(model: &mut Obj, code: i64) {
         && super::fitting::bits(&mut catalogue, &base) <= 32
     {
         let fit = super::fitting::decode(&mut catalogue, &base, code);
+        #[cfg(feature = "world_hold")]
+        dress::set(model, fit, true);
+        #[cfg(not(feature = "world_hold"))]
         model.call("set_fitting", &vslice![fit]);
     }
 }
