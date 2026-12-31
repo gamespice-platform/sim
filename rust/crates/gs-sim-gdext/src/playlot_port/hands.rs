@@ -304,6 +304,10 @@ impl Pass<'_> {
         }
         let id = player.get(&self.k.player_id);
         let with = [session.clone(), id, toy.to_variant(), result];
+        #[cfg(feature = "net_bits")]
+        if crate::gs_net::playlot::tools::result(&mut self.bridge, &with) {
+            return;
+        }
         self.bridge.call(&self.k.toy_result, &with);
     }
 
@@ -368,6 +372,10 @@ impl Pass<'_> {
                 aim,
                 self.may_touch.to_variant(),
             ];
+            #[cfg(feature = "net_bits")]
+            if crate::gs_net::playlot::tools::grab(&mut self.bridge, &with) {
+                return;
+            }
             self.bridge.call(&k.on_grab_pressed, &with);
         } else if buttons.down & PRIMARY != 0 {
             if held::<Object>(&gun, &k.held).is_some()
@@ -447,7 +455,7 @@ fn eye(k: &Keys, player: &Gd<Object>) -> Option<(Vector3, Vector3)> {
 }
 
 /// `PlaylotPlayer.eye_position` and `aim_direction`, for the client's own tick.
-pub(super) fn sight_line(player: &Gd<Object>) -> Option<(Vector3, Vector3)> {
+pub(crate) fn sight_line(player: &Gd<Object>) -> Option<(Vector3, Vector3)> {
     KEYS.with(|k| eye(k, player))
 }
 

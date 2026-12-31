@@ -10,6 +10,33 @@ use gs_sim_snapshot::{Reader, Writer};
 #[class(base=RefCounted,init)]
 pub struct GSSimPlaylotWeaponNet {}
 
+pub(super) fn watch(mut weapon: Obj, layer: Option<Obj>) {
+    static WATCH: crate::stock::Stock =
+        crate::stock::Stock::new("playlot_weapon_net.gd", &["watch"]);
+    if WATCH.own(&weapon) != 0 {
+        weapon.call("watch", vslice![layer]);
+        return;
+    }
+    let drops = layer.as_ref().and_then(|layer| obj(layer, "drops"));
+    if weapon.get("_watched") == drops.to_variant() {
+        return;
+    }
+    weapon.set("_watched", &drops.to_variant());
+    let (Some(mut layer), Some(mut drops)) = (layer, drops) else {
+        return;
+    };
+    for (signal, method) in [
+        ("dropped", "_on_dropped"),
+        ("settled", "_on_settled"),
+        ("removed", "_on_removed"),
+    ] {
+        drops.connect(signal, &Callable::from_object_method(&weapon, method));
+    }
+    for (signal, method) in [("thrown", "_on_thrown"), ("picked", "_on_picked")] {
+        layer.connect(signal, &Callable::from_object_method(&weapon, method));
+    }
+}
+
 fn pose(r: &mut Reader) -> Transform3D {
     let [x, y, z] = r.read_vec3_range(-8192., 8192., 20);
     let [a, b, c, d] = r.read_quaternion(9);
@@ -127,6 +154,10 @@ pub(super) fn snapshot(host: &Obj, peer: i64, layer: Option<Obj>) {
 #[godot_api]
 impl GSSimPlaylotWeaponNet {
     #[func(gd_self)]
+    fn watch(this: Gd<Self>, layer: Option<Obj>) {
+        watch(this.upcast(), layer)
+    }
+    #[func(gd_self)]
     fn send_snapshot(this: Gd<Self>, peer_id: i64, layer: Option<Obj>) {
         snapshot(&this.upcast(), peer_id, layer)
     }
@@ -148,6 +179,28 @@ impl GSSimPlaylotWeaponNet {
             .and_then(|watched| obj(&watched, "rules"))
             .map_or(0., |rules| crate::game_frame::num(&rules, "lifetime"));
         broadcast(&bridge, 26, &body(&state, id, at, velocity, seconds, false));
+    }
+    #[func(gd_self)]
+    fn _on_thrown(this: Gd<Self>, player_id: StringName) {
+        let Some(mut bridge) = obj(&this.upcast(), "_bridge") else {
+            return;
+        };
+        let Some(game) = obj(&bridge, "game") else {
+            return;
+        };
+        super::gear::select(
+            &mut bridge,
+            &game,
+            super::events::session(&player_id),
+            &player_id.to_variant(),
+            &StringName::from("phys"),
+        );
+    }
+    #[func(gd_self)]
+    fn _on_picked(this: Gd<Self>, player_id: StringName, state: VarDictionary) {
+        if let Some(mut bridge) = obj(&this.upcast(), "_bridge") {
+            super::gear::picked(&mut bridge, player_id, state);
+        }
     }
     #[func(gd_self)]
     fn _on_settled(this: Gd<Self>, id: i64, at: Transform3D) {

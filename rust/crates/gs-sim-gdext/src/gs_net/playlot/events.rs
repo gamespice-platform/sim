@@ -505,6 +505,20 @@ impl GSSimPlaylotNet {
     }
 
     #[func(gd_self)]
+    fn _on_ride_entered(this: Gd<Self>, vehicle: Obj, rider_id: StringName, seat: Obj) {
+        Self::announce_seat(this, Some(vehicle), rider_id, seat, true);
+    }
+    #[func(gd_self)]
+    fn _on_ride_exited(
+        this: Gd<Self>,
+        vehicle: Obj,
+        rider_id: StringName,
+        seat: Obj,
+        _at: Vector3,
+    ) {
+        Self::announce_seat(this, Some(vehicle), rider_id, seat, false);
+    }
+    #[func(gd_self)]
     fn announce_seat(
         this: Gd<Self>,
         vehicle: Option<Obj>,

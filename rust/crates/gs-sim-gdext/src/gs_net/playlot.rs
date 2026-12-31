@@ -137,32 +137,14 @@ fn pull(bridge: &Obj) {
 }
 
 fn watch(bridge: &Obj, game: &Obj) {
-    let Some(mut weapon) = obj(bridge, "weapon_net") else {
-        return;
-    };
-    let layer = obj(game, "weapon_layer");
-    let drops = layer.as_ref().and_then(|layer| obj(layer, "drops"));
-    if weapon.get("_watched") == drops.to_variant() {
-        return;
-    }
-    weapon.set("_watched", &drops.to_variant());
-    let (Some(mut layer), Some(mut drops)) = (layer, drops) else {
-        return;
-    };
-    for (signal, method) in [
-        ("dropped", "_on_dropped"),
-        ("settled", "_on_settled"),
-        ("removed", "_on_removed"),
-    ] {
-        drops.connect(signal, &Callable::from_object_method(&weapon, method));
-    }
-    for (signal, method) in [("thrown", "_on_thrown"), ("picked", "_on_picked")] {
-        layer.connect(signal, &Callable::from_object_method(&weapon, method));
+    if let Some(weapon) = obj(bridge, "weapon_net") {
+        weapons::watch(weapon, obj(game, "weapon_layer"));
     }
 }
 
 #[path = "playlot/events.rs"]
 mod events;
+mod gear;
 #[path = "playlot/inventory.rs"]
 mod inventory;
 mod joins;
@@ -172,6 +154,7 @@ mod props;
 #[path = "playlot/requests.rs"]
 mod requests;
 mod scene;
+pub(crate) mod tools;
 pub(crate) fn drop_weapon(bridge: &Obj) {
     requests::arm(bridge, 7, StringName::new(), "");
 }

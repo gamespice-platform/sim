@@ -29,17 +29,11 @@ pub(super) fn receive(mut bridge: Obj, peer: i64, kind: i64, r: &mut Reader) {
             if r.exhausted {
                 return;
             }
-            if kind == 1 {
-                bridge.call("_spawn_for", &[id, item]);
-            } else {
-                bridge.call(
-                    if kind == 2 {
-                        "_give_weapon"
-                    } else {
-                        "_select_tool"
-                    },
-                    &[session.to_variant(), id, item],
-                );
+            let item = item.to::<StringName>();
+            match kind {
+                1 => super::tools::spawn(&mut bridge, &game, &id, &item),
+                2 => super::gear::give(&mut bridge, &game, session, &id, &item),
+                _ => super::gear::select(&mut bridge, &game, session, &id, &item),
             }
         }
         4 => {
@@ -70,11 +64,8 @@ pub(super) fn receive(mut bridge: Obj, peer: i64, kind: i64, r: &mut Reader) {
             } else {
                 StringName::from("normal").to_variant()
             };
-            if game.call("set_player_style", &[id, style]).booleanize()
-                && let Ok(join) = bridge
-                    .call("_join_body", &[session.to_variant()])
-                    .try_to::<PackedByteArray>()
-            {
+            if game.call("set_player_style", &[id, style]).booleanize() {
+                let join = super::joins::join_body(&mut bridge, session);
                 broadcast(&bridge, 1, &join);
             }
         }
@@ -136,15 +127,7 @@ pub(super) fn receive(mut bridge: Obj, peer: i64, kind: i64, r: &mut Reader) {
             }
             if !r.exhausted {
                 arm.set("ok", true);
-                bridge.call(
-                    "_on_arm",
-                    &[
-                        peer.to_variant(),
-                        session.to_variant(),
-                        id,
-                        arm.to_variant(),
-                    ],
-                );
+                super::tools::arm(&mut bridge, &mut game, peer, session, &id, arm);
             }
         }
         _ => {}
