@@ -373,6 +373,14 @@ impl GSSimRoundFrame {
 
     /// The weapon in hand, by the rig or by the wire.
     pub(super) fn held(&self, body: &Obj) -> StringName {
+        #[cfg(all(feature = "seek", feature = "brain"))]
+        {
+            static PROP: crate::stock::Stock =
+                crate::stock::Stock::new("ph_player.gd", &["held_id"]);
+            if PROP.extends(body) && PROP.own(body) == 0 {
+                return crate::prophunt::world::player::held(body);
+            }
+        }
         body.clone()
             .call(&self.n.held_id, &[])
             .try_to::<StringName>()

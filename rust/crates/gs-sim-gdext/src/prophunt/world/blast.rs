@@ -1,11 +1,7 @@
 //! A grenade pays for at most one decoy, and never when it damaged a prop player.
 use super::{GSSimPhGame, Obj, flag, num, obj, players, sides, whole};
 use crate::stock::Stock;
-use godot::{
-    builtin::AnyArray,
-    classes::{Node3D, PhysicsRayQueryParameters3D},
-    prelude::*,
-};
+use godot::{builtin::AnyArray, classes::Node3D, prelude::*};
 static GAME: Stock = Stock::new(
     "ph_game.gd",
     &[
@@ -29,25 +25,7 @@ fn clear(game: &Obj, from: Vector3, to: Vector3) -> bool {
             .call("_clear_between", &vslice![from, to])
             .booleanize();
     }
-    let Some(mut space) = game
-        .clone()
-        .try_cast::<Node3D>()
-        .ok()
-        .and_then(|node| node.get_world_3d())
-        .and_then(|world| world.get_direct_space_state())
-    else {
-        return true;
-    };
-    let mask = obj(game, "physics").map_or(1, |mut physics| {
-        physics
-            .call("layer_mask", &vslice![StringName::from("world")])
-            .to::<i64>() as u32
-    });
-    let Some(mut ray) = PhysicsRayQueryParameters3D::create(from, to) else {
-        return true;
-    };
-    ray.set_collision_mask(mask);
-    space.intersect_ray(&ray).is_empty()
+    super::clock::clear(game, from, to, false)
 }
 fn nearest(row: &VarDictionary, point: Vector3) -> Vector3 {
     let at = row.at("transform").to::<Transform3D>();

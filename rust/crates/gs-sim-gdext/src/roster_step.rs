@@ -47,9 +47,10 @@ const BEFORE: u32 = 1;
 const PACE: u32 = 2;
 const ALIVE: u32 = 4;
 const DISGUISED: u32 = 8;
+const REFIT: u32 = 16;
 static PROPS: Stock = Stock::new(
     "ph_player.gd",
-    &["before_tick", "aim_scale", "is_alive", "is_disguised"],
+    &["before_tick", "aim_scale", "is_alive", "is_disguised", "refit"],
 );
 static CREW: Stock = Stock::new("sc_player.gd", &["before_tick", "pace_scale"]);
 
@@ -135,6 +136,15 @@ fn walk(rows: &mut Obj, gathered: &VarArray, tick: i64, delta: f64) -> PackedInt
     due.try_to().unwrap_or_default()
 }
 
+/// Whether a Prop Hunt body moves this tick, its keys read on the way.
+fn prop_goes(k: &Keys, player: &mut Obj, own: bool, delta: f64) -> bool {
+    #[cfg(all(feature = "seek", feature = "brain"))]
+    if !own && PROPS.extends(player) {
+        return crate::prophunt::world::player::before(player, delta);
+    }
+    goes(k, player, own, delta).unwrap_or_else(|| runs(player))
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimRosterStep {
@@ -152,6 +162,11 @@ impl GSSimRosterStep {
         for row in walk(&mut rows, &gathered, tick, delta).as_slice() {
             let player = usize::try_from(*row).ok().and_then(|at| seated.get(at));
             if let Some(mut player) = player.and_then(|p| object(&p)) {
+                #[cfg(all(feature = "seek", feature = "brain"))]
+                if PROPS.extends(&player) && PROPS.own(&player) & REFIT == 0 {
+                    crate::prophunt::world::requests::hitboxes(&mut player);
+                    continue;
+                }
                 KEYS.with(|k| player.call(&k.refit, &[]));
             }
         }
@@ -197,8 +212,7 @@ impl GSSimRosterStep {
                     };
                     moves = up
                         && !read::<bool>(&player, &k.watching)
-                        && goes(k, &mut player, own & BEFORE != 0, delta)
-                            .unwrap_or_else(|| runs(&player));
+                        && prop_goes(k, &mut player, own & BEFORE != 0, delta);
                     if moves {
                         scale = if own & PACE != 0 {
                             number(&player.call(&k.aim_scale, &[]))

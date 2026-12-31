@@ -169,8 +169,8 @@ pub(crate) fn admit(bridge: &mut Obj, peer: i64) {
     w.write_varint(id);
     w.write_bits(whole(&game, "tick_rate"), 9);
     w.write_varint(whole(&clock_node, "tick"));
-    w.write_float_range(game.call("hide_limit", &[]).to(), 0., 300., 14);
-    w.write_float_range(game.call("round_limit", &[]).to(), 0., 1800., 15);
+    w.write_float_range(crate::prophunt::world::clock::hide(&game), 0., 300., 14);
+    w.write_float_range(crate::prophunt::world::clock::round(&game), 0., 1800., 15);
     w.write_float_range(num(&cfg, "beacon_period"), 0., 10., 10);
     w.write_float_range(num(&cfg, "taunt_range"), 0., 400., 12);
     for key in [

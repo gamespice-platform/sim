@@ -49,32 +49,11 @@ pub struct GSSimPhNet {
 
 #[cfg(feature = "motor")]
 pub(crate) fn predict(player: &Obj, tick: i64, delta: f64) -> bool {
-    static PLAYER: Stock = Stock::new(
-        "ph_player.gd",
-        &["step_controller", "_tick_controller", "aim_scale"],
-    );
-    if !PLAYER.extends(player) || PLAYER.own(player) & 3 != 0 {
+    static PLAYER: Stock = Stock::new("ph_player.gd", &["step_controller"]);
+    if !PLAYER.extends(player) || PLAYER.own(player) != 0 {
         return false;
     }
-    let Some(controller) = obj(player, "controller") else {
-        return true;
-    };
-    let scale = if PLAYER.own(player) & 4 != 0 {
-        player.clone().call("aim_scale", &[]).to::<f64>()
-    } else {
-        crate::roster_step::crew_pace(player)
-    };
-    let change = obj(&controller, "tunables")
-        .filter(|_| scale < 1.)
-        .map(|mut settings| {
-            let speed = num(&settings, "max_speed");
-            settings.set("max_speed", &(speed * scale).to_variant());
-            (settings, speed)
-        });
-    crate::controller_turn::tick(&controller, tick, delta);
-    if let Some((mut settings, speed)) = change {
-        settings.set("max_speed", &speed.to_variant());
-    }
+    crate::prophunt::world::player::paced(player, tick, delta);
     true
 }
 #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
@@ -208,6 +187,10 @@ pub(crate) fn alive(game: &mut Obj, side: i64) -> i64 {
     if GAME.own(game) & 2 != 0 {
         return int(&game.call("alive_on", &[side.to_variant()]));
     }
+    standing(game, side)
+}
+/// [`alive`] by the stock rule.
+pub(crate) fn standing(game: &Obj, side: i64) -> i64 {
     if !flag(game, "authoritative") {
         let remote = whole(
             game,

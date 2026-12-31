@@ -71,7 +71,6 @@ names!(
     current_command,
     disguise,
     entity_id,
-    eye_position,
     game,
     health,
     is_bot,
@@ -143,7 +142,6 @@ pub(super) struct Eyes(HashMap<String, (String, f64, f64, f32)>);
 impl Eyes {
     fn height(
         &mut self,
-        k: &Names,
         id: &str,
         kind: &str,
         lean: (f64, f64),
@@ -156,10 +154,7 @@ impl Eyes {
         {
             return *height;
         }
-        let eye = who
-            .call(&k.eye_position, &[])
-            .try_to::<Vector3>()
-            .unwrap_or(gv(at) + Vector3::UP);
+        let eye = super::world::player::eye(who);
         let height = eye.y - at.y;
         self.0
             .insert(id.to_owned(), (kind.to_owned(), lean.0, lean.1, height));
@@ -215,7 +210,7 @@ fn one(k: &Names, mut object: Obj, sides: &AnyDictionary, eyes: &mut Eyes) -> Op
     }
     let disguised = !kind.is_empty();
     let height = if disguised {
-        eyes.height(k, &id, &kind, (pitch, roll), &mut object, at)
+        eyes.height(&id, &kind, (pitch, roll), &mut object, at)
     } else {
         EYE
     };

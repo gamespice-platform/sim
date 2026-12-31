@@ -1,8 +1,10 @@
 //! Prop Hunt's authority or offline turn. The movement pass sees the pending
 //! disguise requests before the guns, toys, reveals, taunts and match clock.
 pub(crate) mod blast;
+pub(crate) mod clock;
 mod death;
 pub(crate) mod furniture;
+pub(crate) mod player;
 pub(crate) mod projectiles;
 pub(crate) mod requests;
 use super::tick::GSSimPropTick;
@@ -28,7 +30,6 @@ static GAME: Stock = Stock::new(
         "simulate",
         "delta_for_tick",
         "sides_are_playable",
-        "round_limit",
     ],
 );
 static ROWS: Stock = Stock::new("ph_rows.gd", &["tick", "ready"]);
@@ -53,7 +54,7 @@ fn interval(game: &Obj) -> f64 {
     1. / whole(game, "tick_rate").max(1) as f64
 }
 fn now(game: &Obj) -> f64 {
-    whole(game, "_tick") as f64 * interval(game)
+    whole(game, "_tick") as f64 / whole(game, "tick_rate").max(1) as f64
 }
 
 #[derive(GodotClass)]
@@ -260,29 +261,7 @@ fn beacons(game: &mut Obj) {
     let (Some(all), Some(config)) = (all(game), obj(game, "config")) else {
         return;
     };
-    let limit = if GAME.own(game) & 8192 != 0 {
-        game.call("round_limit", &[]).to::<f64>()
-    } else {
-        let asked = if game
-            .get("start_changes")
-            .to::<AnyDictionary>()
-            .contains_key("ph_round_seconds")
-        {
-            0.
-        } else {
-            game.get("map_doc")
-                .to::<AnyDictionary>()
-                .get("round_seconds")
-                .and_then(|v| v.try_to::<f64>().ok())
-                .unwrap_or_default()
-        };
-        let configured = num(&config, "round_seconds");
-        if asked > 0. {
-            asked.min(configured)
-        } else {
-            configured
-        }
-    };
+    let limit = clock::round(game);
     all.bind().give_away(
         players(game),
         sides(game),
@@ -331,8 +310,10 @@ fn step(game: &mut Obj, delta: f64) {
             toys(game, delta);
         }
     }
-    if whole(game, "phase") != 0 || own & 32 != 0 {
+    if own & 32 != 0 {
         game.call("_watch_world", &[]);
+    } else {
+        clock::watch(game);
     }
     if own & 64 != 0 {
         game.call("_advance_reveals", &[delta.to_variant()]);

@@ -80,7 +80,7 @@ fn basis(d: &Obj, yaw: f64) -> Basis {
         Vector3::new(pitch, yaw.to_radians() as f32, roll),
     )
 }
-fn standing(d: &Obj) -> Vector3 {
+pub(crate) fn standing(d: &Obj) -> Vector3 {
     let b = basis(d, 0.);
     let size = d.get("size").to::<Vector3>();
     b.col_a().abs() * size.x + b.col_b().abs() * size.y + b.col_c().abs() * size.z
@@ -135,7 +135,7 @@ fn from_wire(game: &Obj, wire: &VarDictionary) -> Option<Obj> {
     );
     Some(d)
 }
-fn hitboxes(player: &mut Obj) {
+pub(crate) fn hitboxes(player: &mut Obj) {
     if PLAYER.own(player) & 4 != 0 {
         player.call("_fit_hitboxes", &[]);
         return;

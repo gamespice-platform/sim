@@ -8,7 +8,7 @@ static CLIENT: Stock = Stock::new(
     "ph_client.gd",
     &["_present_effects", "_present_flashlights", "_present_hide"],
 );
-static GAME: Stock = Stock::new("ph_game.gd", &["map_id_str", "seconds_left", "hide_limit"]);
+static GAME: Stock = Stock::new("ph_game.gd", &["map_id_str", "seconds_left"]);
 
 fn lights(host: &mut Obj, game: &Obj, camera: &Gd<Node3D>) {
     if CLIENT.own(host) & 2 != 0 {
@@ -105,23 +105,10 @@ pub(super) fn countdown(host: &mut Obj) {
         host.set("_beeped", &(-1i64).to_variant());
         return;
     };
-    let seconds = if GAME.own(&game) & 6 != 0 {
+    let seconds = if GAME.own(&game) & 2 != 0 {
         game.call("seconds_left", &[]).to::<f64>()
     } else {
-        let limit = obj(&game, "config").map_or(0., |cfg| num(&cfg, "hide_seconds"));
-        let asked = if game
-            .get("start_changes")
-            .to::<VarDictionary>()
-            .contains_key("ph_hide_seconds")
-        {
-            0.
-        } else {
-            game.get("map_doc")
-                .to::<VarDictionary>()
-                .get("hide_seconds")
-                .map_or(0., |v| crate::game_frame::float(&v))
-        };
-        ((if asked > 0. { asked.min(limit) } else { limit }) - num(&game, "phase_elapsed")).max(0.)
+        crate::prophunt::world::clock::left(&game)
     };
     let second = seconds.ceil() as i64;
     if second == whole(host, "_beeped") || !(1..=5).contains(&second) {
@@ -142,35 +129,6 @@ pub(super) fn countdown(host: &mut Obj) {
     }
     audio.call("on_countdown", &[]);
 }
-fn held(player: &Gd<Node3D>) -> StringName {
-    let rig = obj(player.upcast_ref(), "weapons")
-        .or_else(|| player.get_node_or_null("Weapons").map(|n| n.upcast()));
-    if let Some(arsenal) = rig.and_then(|rig| obj(&rig, "arsenal")) {
-        return crate::held_slot::current_def(&arsenal)
-            .try_to::<Obj>()
-            .ok()
-            .map_or_else(StringName::new, |def| def.get("id").to());
-    }
-    if !flag(player.upcast_ref(), "mirrored") {
-        return StringName::new();
-    }
-    let slot = whole(player.upcast_ref(), "mirror_slot");
-    if slot <= 0 {
-        return StringName::new();
-    }
-    let Some(class) = player.get_script() else {
-        return StringName::new();
-    };
-    let slots = class.get("_slots").to::<VarDictionary>();
-    let dealt = player.get("dealt").to::<Array<StringName>>();
-    if slots.is_empty() {
-        return player.clone().call("held_id", &[]).to();
-    }
-    dealt
-        .iter_shared()
-        .find(|id| slots.get(id).is_some_and(|v| v.to::<i64>() == slot))
-        .unwrap_or_default()
-}
 #[godot_api(secondary)]
 impl GSSimPhClient {
     #[func]
@@ -185,7 +143,7 @@ impl GSSimPhClient {
         let id = if PLAYER.own(&player) & 1 != 0 {
             player.clone().call("held_id", &[]).to()
         } else {
-            held(&player)
+            crate::prophunt::world::player::held(player.upcast_ref())
         };
         let text = id.to_string().to_lowercase();
         let Ok(class) = try_load::<Script>("res://addons/gs_audio/core/gs_audio_stock.gd") else {
