@@ -234,7 +234,7 @@ pub(super) fn trip_facts_of(game: &Obj, me: &Obj) -> VarDictionary {
             }
             let loads = dict(&cargo, "loads");
             loads
-                .get(trip.get("cargo_id"))
+                .get(&trip.get("cargo_id"))
                 .or_else(|| loads.get("crates"))?
                 .try_to::<VarDictionary>()
                 .ok()
@@ -245,10 +245,10 @@ pub(super) fn trip_facts_of(game: &Obj, me: &Obj) -> VarDictionary {
         .get(int(&trip, "state") as usize)
         .copied()
         .unwrap_or_default();
-    vdict! {"stage"=>trip.get("stage"),"stages"=>trip.get("stages"),"fraction"=>distance/trip::length(&mut road).max(1.),
-    "cargo"=>trip.get("cargo"),"cargo_name"=>cargo,"gear"=>real(&gauge,"gear",0.) as i64,
+    vdict! {"stage"=>&trip.get("stage"),"stages"=>&trip.get("stages"),"fraction"=>distance/trip::length(&mut road).max(1.),
+    "cargo"=>&trip.get("cargo"),"cargo_name"=>&cargo,"gear"=>real(&gauge,"gear",0.) as i64,
     "offer"=>trip::pay(&mut trip,&config),"state"=>state,
-    "route"=>route.stringify(),"distance"=>distance,"zone"=>zone}
+    "route"=>&route.stringify(),"distance"=>distance,"zone"=>&zone}
 }
 
 fn sideways(client: &mut Obj, me: &Option<Obj>, delta: f64) -> f64 {

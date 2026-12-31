@@ -189,7 +189,7 @@ fn exceptions(game: &Obj) {
     if !BODY.extends(&rules) || BODY.own(&rules) != 0 {
         let mut entries = VarDictionary::new();
         for (id, player, controller) in players {
-            entries.set(&id, vdict! {"body"=>player,"controller"=>controller});
+            entries.set(&id, &vdict! {"body"=>player,"controller"=>controller});
         }
         rules.call("apply_exceptions", vslice![entries]);
         return;

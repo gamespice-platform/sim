@@ -628,7 +628,7 @@ pub(super) fn stock_pass(host: &mut Obj) -> VarArray {
                 let deadline = now + timeout;
                 host.get("_pending").to::<VarDictionary>().set(
                     &made.get("id"),
-                    vdict! {"m":made.clone(),"deadline":deadline,"accepted":VarDictionary::new()},
+                    &vdict! {"m":&made.clone(),"deadline":deadline,"accepted":&VarDictionary::new()},
                 );
                 host.emit_signal("match_found", vslice![made, deadline]);
             }

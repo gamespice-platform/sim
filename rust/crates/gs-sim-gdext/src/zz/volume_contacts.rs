@@ -162,7 +162,7 @@ fn damage(game: &mut Obj, body: &Variant, amount: f64, kind: &str, entity: i64) 
     let mut context = vdict! {"volume"=>entity};
     if player {
         hit.set("weapon_id", &damage_type.to_variant());
-        context.set("why", StringName::from("hazard"));
+        context.set("why", &StringName::from("hazard"));
     }
     hit.set("tick", &game.get("_tick"));
     hit.set("context", &context.to_variant());

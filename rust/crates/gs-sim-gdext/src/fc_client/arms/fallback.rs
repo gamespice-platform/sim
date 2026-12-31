@@ -122,7 +122,7 @@ fn stock(
             if let Ok(prepare) = fallback.get("prepare").try_to::<Callable>()
                 && prepare.is_valid()
             {
-                prepare.callv(&varray![arms, look]);
+                prepare.callv(&varray![arms, &look]);
             }
             #[cfg(feature = "arms")]
             if let Ok(mut rig) = arms.clone().try_cast::<Node3D>() {

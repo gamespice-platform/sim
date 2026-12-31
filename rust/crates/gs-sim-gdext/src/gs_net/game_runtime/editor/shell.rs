@@ -408,7 +408,7 @@ impl INode for GSSimMapEditMode {
                     vslice![
                         "game.mapedit",
                         "map editor key refused",
-                        vdict! {"reason"=>why}
+                        vdict! {"reason"=>&why}
                     ],
                 );
             }

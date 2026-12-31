@@ -967,7 +967,7 @@ pub(crate) fn pickup_answer(ask: &Callable) -> VarArray {
             );
         }
     }
-    varray![mine, super::world::sight(&mut world)]
+    varray![&mine, &super::world::sight(&mut world)]
 }
 
 #[godot_api(secondary)]

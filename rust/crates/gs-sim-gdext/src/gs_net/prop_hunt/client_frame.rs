@@ -52,7 +52,7 @@ fn hunts(host: &Obj) -> bool {
     };
     game.get("sides")
         .to::<godot::builtin::AnyDictionary>()
-        .get(player.get("player_id"))
+        .get(&player.get("player_id"))
         .is_some_and(|side| side.to::<i64>() == 2)
 }
 fn spectating(host: &mut Obj) -> bool {

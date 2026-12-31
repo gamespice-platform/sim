@@ -132,7 +132,7 @@ fn offline(client: &mut Obj) {
         return;
     };
     let mut commands = VarDictionary::new();
-    commands.set(1i64, command);
+    commands.set(1i64, &command);
     let bots = client.get("_bot_commands").to::<AnyDictionary>();
     if !bots.is_empty() {
         drive(client, &world, &bots, tick);

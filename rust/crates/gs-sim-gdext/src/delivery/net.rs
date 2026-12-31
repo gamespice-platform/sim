@@ -84,9 +84,9 @@ fn trip_view(bridge: &mut Obj, key: &Variant) -> VarDictionary {
     };
     let mut out = super::frame::trip_facts_of(&game, &driver);
     out.set("on_road", !out.is_empty());
-    out.set("falls", trip.get("falls"));
-    out.set("paid", trip.get("paid"));
-    out.set("solo", driver.get("solo"));
+    out.set("falls", &trip.get("falls"));
+    out.set("paid", &trip.get("paid"));
+    out.set("solo", &driver.get("solo"));
     out
 }
 
@@ -704,7 +704,7 @@ impl GSSimDeliveryTick {
             &mut bridge,
             peer,
             5,
-            &vdict! {"text"=>line,"tone"=>"chat","wire"=>wire}.to_variant(),
+            &vdict! {"text"=>line,"tone"=>"chat","wire"=>&wire}.to_variant(),
         );
     }
     #[func]
@@ -715,7 +715,7 @@ impl GSSimDeliveryTick {
                 &mut bridge,
                 peer,
                 5,
-                &vdict! {"text"=>text,"tone"=>tone}.to_variant(),
+                &vdict! {"text"=>&text,"tone"=>&tone}.to_variant(),
             );
         }
     }
@@ -724,7 +724,7 @@ impl GSSimDeliveryTick {
         ask_act(
             &mut bridge,
             &GString::from("say"),
-            vdict! {"channel"=>GString::from(&channel),"text"=>text},
+            vdict! {"channel"=>&GString::from(&channel),"text"=>&text},
         );
     }
     #[func]

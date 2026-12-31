@@ -173,7 +173,7 @@ impl Grid {
         };
         Some(
             vdict! {"rear"=>point(rear),"front"=>point(front),"back"=>point(self.lo),"ring"=>ring,"top"=>top,
-            "rear_top"=>ry,"front_top"=>fy,"width"=>self.span,"rear_paint"=>self.paint(ri),"front_paint"=>self.paint(fi)},
+            "rear_top"=>ry,"front_top"=>fy,"width"=>self.span,"rear_paint"=>&self.paint(ri),"front_paint"=>&self.paint(fi)},
         )
     }
 

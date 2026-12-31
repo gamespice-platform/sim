@@ -163,7 +163,7 @@ impl GSSimFcRecoil {
             .get(&file)
             .unwrap_or_else(|| looks.call("medal_icon", &vslice![file]));
         let mut shown = row.get("shown").to::<AnyArray>();
-        shown.push(&vdict!{"medal"=>medal,"label"=>label,"icon"=>icon,"colour"=>look.at(1),"age"=>-delay,"x"=>f64::NAN}.to_variant());
+        shown.push(&vdict!{"medal"=>medal,"label"=>&label,"icon"=>&icon,"colour"=>&look.at(1),"age"=>-delay,"x"=>f64::NAN}.to_variant());
         while shown.len() > 6 {
             shown.remove(0);
         }

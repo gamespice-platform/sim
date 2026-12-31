@@ -95,9 +95,9 @@ fn wins(io: &mut Obj, node: &Obj) -> i64 {
 }
 
 fn announce(io: &mut Obj, node: &mut Obj, name: &str, actor: Variant) {
-    let data = vdict! {"entity":node.get("index"),"name":node.get("targetname"),"origin":origin(node,io),
-    "team":node.get("planted_by"),"point":wins(io,node),"add_seconds":key(node,"add_timer_seconds").to_float(),
-    "fuse":FUSE,"by":actor};
+    let data = vdict! {"entity":&node.get("index"),"name":&node.get("targetname"),"origin":origin(node,io),
+    "team":&node.get("planted_by"),"point":wins(io,node),"add_seconds":key(node,"add_timer_seconds").to_float(),
+    "fuse":FUSE,"by":&actor};
     event(io, name, data);
 }
 
@@ -173,9 +173,9 @@ fn hold_stock(
     let mut by_user = node.get("_hold_of").to::<VarDictionary>();
     by_user.set(&user, n);
     let mut holds = node.get("_holds").to::<VarDictionary>();
-    let entry = vdict! {"user":user,"team":team,"still":still,"activator":actor,
-    "state":state(node,team),"fuse":node.get("_fuse"),"near":near};
-    holds.set(n, entry);
+    let entry = vdict! {"user":&user,"team":team,"still":&still,"activator":&actor,
+    "state":&state(node,team),"fuse":&node.get("_fuse"),"near":near};
+    holds.set(n, &entry);
     schedule(
         io,
         node.clone(),
@@ -237,7 +237,7 @@ fn explode(io: &mut Obj, node: &mut Obj, actor: Variant) {
     announce(io, node, "bomb_exploded", actor.clone());
     crate::map_shots::effect(io, "explosion", node, true);
     let damage = vdict! {"origin":origin(node,io),"radius":200.0*number(io,"unit_scale"),"amount":150.0,
-    "kind":"blast","source":node,"activator":actor};
+    "kind":"blast","source":&*node,"activator":&actor};
     io.get("area_damage").call("append", &[damage.to_variant()]);
 }
 

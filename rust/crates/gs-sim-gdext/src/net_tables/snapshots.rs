@@ -13,7 +13,7 @@ fn changed(old: &VarDictionary, new: &VarDictionary) -> VarDictionary {
     for (id, value) in new.iter_shared() {
         let values = value.to::<VarDictionary>();
         let Some(before) = old.get(&id) else {
-            delta.set(id, values.duplicate_shallow());
+            delta.set(id, &values.duplicate_shallow());
             continue;
         };
         let before = before.to::<VarDictionary>();
@@ -24,7 +24,7 @@ fn changed(old: &VarDictionary, new: &VarDictionary) -> VarDictionary {
             }
         }
         if !row.is_empty() {
-            delta.set(id, row)
+            delta.set(id, &row)
         }
     }
     delta
@@ -37,7 +37,7 @@ fn copy(source: &Obj, tick: i64) -> Option<Obj> {
         .ok()?;
     let mut values = entities(&result);
     for (id, value) in entities(source).iter_shared() {
-        values.set(id, value.to::<VarDictionary>().duplicate_shallow())
+        values.set(id, &value.to::<VarDictionary>().duplicate_shallow())
     }
     Some(result)
 }
@@ -65,7 +65,7 @@ impl GSSimNetSnapshot {
     }
     #[func(gd_self)]
     fn set_values(this: Gd<Self>, net_id: i64, values: VarDictionary) {
-        entities(&this.upcast()).set(net_id, values)
+        entities(&this.upcast()).set(net_id, &values)
     }
     #[func(gd_self)]
     fn entity_count(this: Gd<Self>) -> i64 {
@@ -99,7 +99,7 @@ impl GSSimNetSnapshot {
             for (key, value) in row.to::<VarDictionary>().iter_shared() {
                 entity.set(key, value)
             }
-            values.set(id, entity)
+            values.set(id, &entity)
         }
         Some(result)
     }

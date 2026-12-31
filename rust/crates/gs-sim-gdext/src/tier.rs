@@ -212,7 +212,7 @@ pub(crate) fn begin_stock(
             let rows = if i < 9 { &mut table } else { &mut body };
             let key = StringName::from(*name);
             let prior = rows.get(&key).map_or(0, |v| v.to::<i64>());
-            rows.set(key, prior + count);
+            rows.set(&key, prior + count);
         }
     }
     let period = tiers.get("max_period").to::<i64>();

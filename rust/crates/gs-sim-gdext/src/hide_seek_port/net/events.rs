@@ -62,7 +62,7 @@ fn text(r: &mut Reader, size: i64) -> GString {
 fn player(game: &Obj, id: i64) -> Option<Obj> {
     game.get("players")
         .to::<AnyDictionary>()
-        .get(key(id))?
+        .get(&key(id))?
         .try_to()
         .ok()
 }

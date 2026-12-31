@@ -183,7 +183,7 @@ fn ammo_for(types: &mut Gd<Object>, weapon: &StringName) -> Option<Gd<Object>> {
             }
         }
     }
-    cache.set(weapon, chosen.to_variant());
+    cache.set(weapon, &chosen.to_variant());
     chosen
 }
 
@@ -438,7 +438,7 @@ impl GSSimWeaponFired {
         } else {
             ("charge", f[43].to_variant())
         };
-        s.get(&k.meta).to::<VarDictionary>().set(key, value);
+        s.get(&k.meta).to::<VarDictionary>().set(key, &value);
         Some(s)
     }
 

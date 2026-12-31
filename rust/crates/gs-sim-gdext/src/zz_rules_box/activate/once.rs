@@ -118,12 +118,12 @@ fn meteor(
     let centre = at(fx, "at");
     if crate::zz_own::says_again(&meteors, &["start"]) {
         let run = meteors.call("start", vslice![centre, params, owner]);
-        data.set("run", run);
+        data.set("run", &run);
         return;
     }
     let run = int(&meteors.get("_next_id"));
     meteors.set("_next_id", &(run + 1).to_variant());
-    dict(&meteors,"_runs").set(run,vdict!{"center"=>centre,"owner"=>owner,"params"=>params,"falling"=>VarArray::new(),"next"=>time+0.5,"radius"=>radius,"until"=>time+left});
+    dict(&meteors,"_runs").set(run,vdict!{"center"=>&centre,"owner"=>owner,"params"=>&params,"falling"=>&VarArray::new(),"next"=>time+0.5,"radius"=>radius,"until"=>time+left});
     data.set("run", run);
 }
 

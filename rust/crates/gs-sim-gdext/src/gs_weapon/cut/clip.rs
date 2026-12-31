@@ -245,10 +245,10 @@ pub(super) fn cut(source: &Resource, space: Transform3D, cone: &Cone, zee: bool)
         }
     }
     if count == 0 {
-        return vdict! {"mesh"=>source,"plug"=>Variant::nil(),"removed"=>0i64,"near"=>0f64,"far"=>0f64};
+        return vdict! {"mesh"=>source,"plug"=>&Variant::nil(),"removed"=>0i64,"near"=>0f64,"far"=>0f64};
     }
     if !zee {
         rest.set_meta(SOURCE, &source.to_variant());
     }
-    vdict! {"mesh"=>rest,"plug"=>if zee{Variant::nil()}else{hole.to_variant()},"removed"=>count,"near"=>near,"far"=>far}
+    vdict! {"mesh"=>&rest,"plug"=>&if zee{Variant::nil()}else{hole.to_variant()},"removed"=>count,"near"=>near,"far"=>far}
 }

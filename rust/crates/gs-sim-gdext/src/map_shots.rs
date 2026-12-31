@@ -168,7 +168,7 @@ fn shatter(io: &mut Obj, node: &mut Obj, actor: Variant, at: Vector3) {
         event(
             io,
             "spawn_object",
-            vdict! {"entity":node.get("index"),"name":node.get("targetname"),"object":drop,"at":at},
+            vdict! {"entity":&node.get("index"),"name":&node.get("targetname"),"object":drop,"at":at},
         );
     }
     report(io, node, "broken", true.to_variant());

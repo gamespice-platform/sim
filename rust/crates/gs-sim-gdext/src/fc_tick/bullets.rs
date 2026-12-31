@@ -204,7 +204,7 @@ impl GSSimFcBullets {
             owner,
             true,
         ) {
-            out.set("position", hit.get("point"));
+            out.set("position", &hit.get("point"));
         }
         #[cfg(not(feature = "weapon"))]
         {

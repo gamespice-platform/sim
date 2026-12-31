@@ -204,7 +204,7 @@ impl GSSimRagdollBodies {
             death,
             velocity,
         )?;
-        made.connect("sound", &this.callable("sound").bindv(&varray![yard]));
+        made.connect("sound", &this.callable("sound").bindv(&varray![&yard]));
         let mut bodies = bodies;
         bodies.push(&made.to_variant());
         let mut tick = yard
@@ -221,7 +221,7 @@ impl GSSimRagdollBodies {
         yard.emit_signal("sound", &vslice![id, at, strength]);
         let play = yard.get("sound_fn").to::<Callable>();
         if play.is_valid() {
-            play.callv(&varray![id, at, strength]);
+            play.callv(&varray![&id, at, strength]);
         }
     }
 

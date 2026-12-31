@@ -107,7 +107,7 @@ fn grenade(grenades: &Obj, player: &Obj, spawn: &Obj, def: &Obj) {
     g.set("owner_entity", &player.get("entity_id"));
     let id = next(&mut hazards);
     let mut flying = grenades.get("_flying").to::<VarDictionary>();
-    flying.set(id, vdict! {"g"=>g,"def"=>def});
+    flying.set(id, &vdict! {"g"=>&g,"def"=>def});
     hazards.emit_signal(
         "launched",
         &vslice![
@@ -195,7 +195,7 @@ pub(super) fn throw(game: &mut Obj, player: &Obj, spawn: &Obj) {
     let mut flying = hazards.get("flying").to::<VarDictionary>();
     flying.set(
         id,
-        vdict! {
+        &vdict! {
             "kind"=>&kind,"at"=>at,"velocity"=>velocity,"owner"=>owner,"amount"=>amount,
             "since"=>now,"fuse"=>-1.0,"detonate_at"=>if fuse>0.0{now+fuse}else{-1.0},
             "radius"=>if radius>0.0{radius}else{4.0},"gravity"=>gravity,"rest"=>false

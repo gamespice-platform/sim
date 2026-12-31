@@ -135,27 +135,27 @@ pub(super) fn encode(record: &Obj) -> VarDictionary {
         "issued_at",
         "expires_at",
     ] {
-        out.set(key, record.get(key))
+        out.set(key, &record.get(key))
     }
     out.set("kind", token(field(record, "kind")));
     for key in ["scope", "issuer_immunity"] {
         let value = record.get(key);
         if value.booleanize() {
-            out.set(key, value)
+            out.set(key, &value)
         }
     }
     if record.get("revoked").booleanize() {
         for key in ["revoked", "revoked_by", "revoked_at"] {
-            out.set(key, record.get(key))
+            out.set(key, &record.get(key))
         }
         let reason = record.get("revoke_reason");
         if reason.booleanize() {
-            out.set("revoke_reason", reason)
+            out.set("revoke_reason", &reason)
         }
     }
     let evidence = table(record, "evidence");
     if !evidence.is_empty() {
-        out.set("evidence", evidence.duplicate_deep())
+        out.set("evidence", &evidence.duplicate_deep())
     }
     out
 }

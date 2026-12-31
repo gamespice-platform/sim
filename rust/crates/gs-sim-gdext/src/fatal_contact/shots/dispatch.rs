@@ -277,7 +277,7 @@ fn rules(native: &mut Obj, world: &mut Gd<GSSimWorld>, manager: &mut Obj) -> GSt
         "minimum",
         "maximum",
     ] {
-        sent.set(field, rules.get(field));
+        sent.set(field, &rules.get(field));
     }
     sent.set(
         "hit_groups",
@@ -285,7 +285,7 @@ fn rules(native: &mut Obj, world: &mut Gd<GSSimWorld>, manager: &mut Obj) -> GSt
             && obj(manager, "resolver").is_some_and(|r| !r.get("hit_groups").is_nil()),
     );
     sent.set("plain_type", plain(native, manager));
-    sent.set("damage_scale", config.get("damage_scale"));
+    sent.set("damage_scale", &config.get("damage_scale"));
     sent.set(
         "lag_compensation",
         config.get("lag_compensation").booleanize()
@@ -383,10 +383,10 @@ fn space(
             .map_or(0, |g| g.get("glass_mask").to::<i64>());
         let pane_key = glass.as_ref().filter(|_| panes != 0).map_or(0, |g| {
             varray![
-                g.get("centre"),
-                g.get("radius"),
-                g.get("world_mask"),
-                g.get("block_shots")
+                &g.get("centre"),
+                &g.get("radius"),
+                &g.get("world_mask"),
+                &g.get("block_shots")
             ]
             .to_variant()
             .hash_u32() as i64

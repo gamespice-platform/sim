@@ -245,7 +245,7 @@ fn show(panel: &mut Panel, rows: VarArray) {
     let now = godot::classes::Time::singleton().get_ticks_msec() as i64;
     let limit = view.get("max_lines").to::<i64>().max(0) as usize;
     for i in start..end {
-        let line = vdict! {"parts"=>rows.at(i),"at_ms"=>now};
+        let line = vdict! {"parts"=>&rows.at(i),"at_ms"=>now};
         lines.push(&line);
         if lines.len() > limit {
             let old = lines.at(0);
@@ -258,7 +258,7 @@ fn show(panel: &mut Panel, rows: VarArray) {
         let note = vdict! {"text"=>format!("▼ {scroll} newer — Page Down"),"colour"=>Color::from_rgb(0.7,0.72,0.78)};
         lines.set(
             lines.len() - 1,
-            &vdict! {"parts"=>varray![note],"at_ms"=>now},
+            &vdict! {"parts"=>&varray![&note],"at_ms"=>now},
         );
     }
     let count = lines.len().max(1) as i64;

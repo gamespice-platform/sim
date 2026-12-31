@@ -217,7 +217,7 @@ fn team(
             board.call("team_score", vslice![id]).to()
         }
     };
-    vdict! {"tag"=>label,"score"=>score,"colour"=>side.get("colour")}
+    vdict! {"tag"=>label,"score"=>score,"colour"=>&side.get("colour")}
 }
 fn ranked(board: &mut Obj, records: &AnyDictionary) -> AnyArray {
     #[cfg(feature = "rank")]

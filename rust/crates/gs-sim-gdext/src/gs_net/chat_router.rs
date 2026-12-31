@@ -127,7 +127,7 @@ fn gag(router: &mut Obj, peer: i64) -> bool {
                 vslice![
                     "warn",
                     "something is registered as a mute source but cannot answer is_chat_muted",
-                    vdict! {"service"=>service,"class"=>source.get_class()}
+                    vdict! {"service"=>&service,"class"=>&source.get_class()}
                 ],
             );
         }
@@ -177,7 +177,7 @@ fn remember(router: &mut Obj, peer: i64, text: &GString, now: i64) {
     while list.len() > depth {
         list.remove(0);
     }
-    rows.set(peer, list);
+    rows.set(peer, &list);
 }
 fn seq(router: &mut Obj) -> i64 {
     if ROUTER.own(router) & 2048 != 0 {
@@ -207,7 +207,7 @@ fn send(
             vslice![
                 "warn",
                 "a chat message was accepted with no send_fn to carry it",
-                vdict! {"channel"=>message.get("channel").stringify(),"seq"=>message.get("seq")}
+                vdict! {"channel"=>&message.get("channel").stringify(),"seq"=>&message.get("seq")}
             ],
         );
     }
@@ -482,7 +482,7 @@ impl GSSimChatRouter {
     }
     #[func(gd_self)]
     fn has_channel(this: Gd<Self>, id: StringName) -> bool {
-        table(&this.upcast(), "_channels").contains_key(id)
+        table(&this.upcast(), "_channels").contains_key(&id)
     }
     #[func(gd_self)]
     fn default_channel(this: Gd<Self>) -> StringName {

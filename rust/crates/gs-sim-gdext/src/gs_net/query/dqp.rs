@@ -110,7 +110,7 @@ pub(crate) fn parse(data: &PackedByteArray, request: bool) -> Result<VarDictiona
         "fragment_count"=>i64::from(u16::from_le_bytes(raw[14..16].try_into().unwrap())),
         "fragment_index"=>i64::from(u16::from_le_bytes(raw[16..18].try_into().unwrap())),
         "challenge"=>i64::from_le_bytes(raw[18..26].try_into().unwrap()),
-        "payload"=>payload.clone()
+        "payload"=>&payload.clone()
     };
     let mut body = VarDictionary::new();
     if !payload.is_empty() && !fragment {
@@ -120,7 +120,7 @@ pub(crate) fn parse(data: &PackedByteArray, request: bool) -> Result<VarDictiona
             out.set("body_error", "payload is not a JSON object");
         }
     }
-    out.set("body", body);
+    out.set("body", &body);
     Ok(out)
 }
 fn check(packet: &VarDictionary) -> Result<i64, (&'static str, String)> {
@@ -270,7 +270,7 @@ impl GSSimQueryProtocol {
     #[func]
     fn encode_body(body: VarDictionary, allow_gzip: bool) -> VarArray {
         let (payload, flags) = encode(&body, allow_gzip);
-        varray![payload, flags]
+        varray![&payload, flags]
     }
     #[func]
     fn build(

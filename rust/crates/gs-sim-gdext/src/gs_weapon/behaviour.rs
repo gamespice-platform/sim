@@ -144,7 +144,7 @@ pub(super) fn release(arsenal: &Obj, b: &mut Obj, ctx: &Obj) -> Option<Obj> {
         let def = b.get("def").try_to::<Obj>().ok()?;
         let mut event = VarDictionary::new();
         event.set("event", "beam_stopped");
-        event.set("weapon", def.get("id").stringify());
+        event.set("weapon", &def.get("id").stringify());
         out.get("events").call("append", &[event.to_variant()]);
     }
     Some(out)

@@ -517,7 +517,7 @@ fn grant(
     };
     ledger.set("_first_end", &first.to_variant());
     waiting.set(key, until);
-    origin.set(key, id);
+    origin.set(key, &id);
     anchors.set(key, at);
     ledger.emit_signal("granted", vslice![key, until]);
     until

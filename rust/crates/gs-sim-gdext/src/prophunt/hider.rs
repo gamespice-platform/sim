@@ -194,7 +194,7 @@ impl Scene<'_> {
         let to = me.at + Vec3::new(way.x * 8.0, way.y * 8.0, way.z * 8.0);
         let at = gv(self.closest(to));
         let kind = StringName::from(me.kind.as_str());
-        vdict! {"at" => at, "prop" => -1_i64, "kind" => kind, "yaw" => me.yaw, "kin" => 1_i64}
+        vdict! {"at" => at, "prop" => -1_i64, "kind" => &kind, "yaw" => me.yaw, "kin" => 1_i64}
             .to_variant()
     }
 

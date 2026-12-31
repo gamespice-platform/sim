@@ -131,7 +131,7 @@ fn sync(bar: &mut Gd<Control>) {
         let (texture, retry) = picture(bar, &id, horizontal);
         pending |= retry;
         let slot = row.at("slot");
-        scratch.push(&vdict!{"key"=>row.get("key").unwrap_or_else(||slot.clone()),"icon"=>texture,"name"=>row.at("name"),"id"=>id,"selected"=>slot.to::<i64>()==current}.to_variant());
+        scratch.push(&vdict!{"key"=>row.get("key").unwrap_or_else(||slot.clone()),"icon"=>&texture,"name"=>row.at("name"),"id"=>&id,"selected"=>slot.to::<i64>()==current}.to_variant());
     }
     bar.set("_icons_pending", &pending.to_variant());
     if !godot::global::is_equal_approx(num(bar.upcast_ref(), "stack_pitch"), pitch) {
@@ -185,12 +185,12 @@ pub(super) fn slots(frame: &mut Frame, bar: &mut Gd<Control>) {
                 .hud
                 .get("keys")
                 .to::<AnyDictionary>()
-                .get(StringName::from(action.as_str()))
+                .get(&StringName::from(action.as_str()))
                 .map_or_else(
                     || GString::from(index.to_string().as_str()),
                     |v| v.stringify(),
                 );
-            rows.push(&vdict!{"slot"=>index,"id"=>def.get("id"),"name"=>def.get("display_name"),"key"=>key});
+            rows.push(&vdict!{"slot"=>index,"id"=>&def.get("id"),"name"=>&def.get("display_name"),"key"=>&key});
         }
     }
     if GLANCE.own(bar) & 1 != 0 {
@@ -223,7 +223,7 @@ pub(super) fn hints(frame: &mut Frame, bar: &mut Gd<Control>, loadout: bool) {
         if action == "loadout" && (!loadout || key.is_empty()) {
             continue;
         }
-        rows.push(&varray![label, key].to_variant());
+        rows.push(&varray![label, &key].to_variant());
     }
     if HINTS.own(bar) != 0 {
         bar.call("show_hints", vslice![rows]);
@@ -249,9 +249,9 @@ pub(super) fn buttons(bar: &mut Gd<Control>, buffer: Variant) {
             .take(5)
             .collect::<String>()
             .to_uppercase();
-        slots.push(&vdict!{"key"=>button.at("key").stringify(),"icon"=>button.get("icon").unwrap_or_default(),"name"=>name,
-            "left"=>button.at("left"),"total"=>button.at("total"),"active"=>button.at("active"),
-            "pips"=>button.get("pips").unwrap_or_else(||0i64.to_variant()),"pips_max"=>button.get("pips_max").unwrap_or_else(||0i64.to_variant())}.to_variant());
+        slots.push(&vdict!{"key"=>&button.at("key").stringify(),"icon"=>&button.get("icon").unwrap_or_default(),"name"=>name,
+            "left"=>&button.at("left"),"total"=>&button.at("total"),"active"=>&button.at("active"),
+            "pips"=>&button.get("pips").unwrap_or_else(||0i64.to_variant()),"pips_max"=>&button.get("pips_max").unwrap_or_else(||0i64.to_variant())}.to_variant());
     }
     set(bar, slots);
 }
@@ -269,6 +269,6 @@ impl GSSimHudPiece {
     #[func(gd_self)]
     fn weapon_slot_layout(this: Gd<Self>) -> VarDictionary {
         let (rows, pitch) = layout(&mut this.upcast());
-        vdict! {"rows"=>rows,"pitch"=>pitch}
+        vdict! {"rows"=>&rows,"pitch"=>pitch}
     }
 }

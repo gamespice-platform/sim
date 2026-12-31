@@ -116,18 +116,18 @@ pub(super) fn anchors(
         ("pouch", fore + Vector3::new(-0.12, -0.34, 0.14)),
         ("near", well + Vector3::new(-0.07, -0.13, 0.07)),
     ] {
-        out.set(name(key), point);
+        out.set(&name(key), point);
     }
-    out.set(name("length"), length);
+    out.set(&name("length"), length);
     if !zee {
         out.set(
-            name("slide"),
+            &name("slide"),
             at(0.40) + up * rise * 0.5 - right * 0.09 * length,
         );
-        out.set(name("rear"), grip - dir * 0.05 * length + up * rise * 0.6);
-        out.set(name("pouch_low"), fore + Vector3::new(-0.12, -0.49, 0.29));
-        out.set(name("show"), well + Vector3::new(-0.085, -0.06, -0.04));
-        out.set(name("clip"), port + Vector3::new(-0.01, 0.025, 0.0));
+        out.set(&name("rear"), grip - dir * 0.05 * length + up * rise * 0.6);
+        out.set(&name("pouch_low"), fore + Vector3::new(-0.12, -0.49, 0.29));
+        out.set(&name("show"), well + Vector3::new(-0.085, -0.06, -0.04));
+        out.set(&name("clip"), port + Vector3::new(-0.01, 0.025, 0.0));
     }
     for (key, value) in overrides.iter_shared() {
         let point = if let Ok(vector) = value.try_to::<Vector3>() {
@@ -144,7 +144,7 @@ pub(super) fn anchors(
         } else {
             continue;
         };
-        out.set(StringName::from(&key.stringify()), to_aim * point);
+        out.set(&StringName::from(&key.stringify()), to_aim * point);
     }
     out
 }
@@ -196,7 +196,7 @@ pub(super) fn cues(seq: &Obj) -> VarArray {
         let mut add = |row: Variant| {
             let row = crate::any_dict::array(row.to());
             let time = (t0 + (t1 - t0) * row.at(0).to::<f64>()).clamp(0., 1.);
-            events.push((time,vdict!{"t"=>time,"cue"=>row.at(1),"db"=>row.at(2).to::<f64>(),"phase"=>key.clone()}));
+            events.push((time,vdict!{"t"=>time,"cue"=>&row.at(1),"db"=>row.at(2).to::<f64>(),"phase"=>&key.clone()}));
         };
         for row in rows.iter_shared() {
             add(row);
@@ -210,7 +210,7 @@ pub(super) fn cues(seq: &Obj) -> VarArray {
             && seq.get("held_open").booleanize()
             && let Some(cue) = bolts.get(&style)
         {
-            events.push((t1, vdict! {"t"=>t1,"cue"=>cue,"db"=>-2.0f64,"phase"=>key}));
+            events.push((t1, vdict! {"t"=>t1,"cue"=>&cue,"db"=>-2.0f64,"phase"=>&key}));
         }
     }
     events.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -289,8 +289,8 @@ fn begin_stock(
     if zee {
         super::reload_phase::compose(&mut seq, &art, points, magazine, left, share, 0., true);
     } else {
-        points.set(name("to_aim"), model);
-        points.set(name("model_scale"), model.basis.get_scale().x);
+        points.set(&name("to_aim"), model);
+        points.set(&name("model_scale"), model.basis.get_scale().x);
         seq.set(
             "drop_always",
             &(rules.get("reload_drop").to::<f64>() >= 0.5).to_variant(),

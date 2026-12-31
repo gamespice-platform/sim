@@ -189,7 +189,7 @@ fn part(host: &mut Obj, body: &Gd<RigidBody3D>, event: &mut VarDictionary, at: V
     let Some(part) = model
         .get("parts")
         .to::<VarDictionary>()
-        .get(event.at("id"))
+        .get(&event.at("id"))
         .and_then(|v| v.try_to::<Obj>().ok())
     else {
         return;
@@ -211,7 +211,7 @@ fn part(host: &mut Obj, body: &Gd<RigidBody3D>, event: &mut VarDictionary, at: V
     if let Some(node) = host
         .get("_parts")
         .to::<VarDictionary>()
-        .get(part.get("id"))
+        .get(&part.get("id"))
         .and_then(|v| v.try_to::<Gd<Node3D>>().ok())
         .filter(|n| n.is_visible())
     {

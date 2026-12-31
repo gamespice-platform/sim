@@ -227,7 +227,7 @@ pub(crate) fn end(boxes: &mut Obj, gone: VarArray) {
             if !crate::zz_own::says_again(&sounds, &["effect_end"]) {
                 let mut ended = zz_asks::dict(&sounds, "_ended");
                 let key = format!("{from}/{}", id.stringify());
-                if !ended.contains_key(&key) {
+                if !ended.contains_key(key.as_str()) {
                     ended.set(key, true);
                     crate::zz::loot::opening::sound(&mut sounds, &from, "effect_end", at.to());
                 }

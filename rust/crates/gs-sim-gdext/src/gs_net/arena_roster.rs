@@ -652,7 +652,7 @@ pub(crate) fn map_packets(bridge: &Obj, part: i64) -> Option<VarArray> {
     if chunks <= 1 {
         let mut w = Writer::new();
         w.write_bytes(encoded.as_slice());
-        messages.push(&varray![1i64, PackedByteArray::from(w.bytes)].to_variant());
+        messages.push(&varray![1i64, &PackedByteArray::from(w.bytes)].to_variant());
     } else {
         for (index, chunk) in encoded.as_slice().chunks(60000).enumerate() {
             let mut w = Writer::new();
@@ -660,7 +660,7 @@ pub(crate) fn map_packets(bridge: &Obj, part: i64) -> Option<VarArray> {
             w.write_varint(chunks as i64);
             w.write_varint(encoded.len() as i64);
             w.write_bytes(chunk);
-            messages.push(&varray![part, PackedByteArray::from(w.bytes)].to_variant());
+            messages.push(&varray![part, &PackedByteArray::from(w.bytes)].to_variant());
         }
     }
     Some(messages)
@@ -771,7 +771,7 @@ pub(crate) fn build_map(bridge: &mut Obj, game: &mut Obj, bytes: PackedByteArray
         let told = |name: &str| error.as_ref().map(|e| e.get(name)).unwrap_or_default();
         map_warn(
             "the server sent a map this build cannot build",
-            &vdict! {"why"=>told("message"),"detail"=>told("detail")},
+            &vdict! {"why"=>&told("message"),"detail"=>&told("detail")},
         );
         return;
     }
@@ -803,13 +803,13 @@ pub(crate) fn toy_count(bridge: &Obj) -> i64 {
 }
 pub(crate) fn join_side(bridge: &mut Obj, id: i64) -> PackedByteArray {
     let side = obj(bridge, "game")
-        .and_then(|game| table(&game, "sides").get(key(id)))
+        .and_then(|game| table(&game, "sides").get(&key(id)))
         .map_or(0, |v| v.to());
     join_body(bridge, id, side)
 }
 pub(crate) fn joined_side(bridge: &mut Obj, game: &mut Obj, r: &mut Reader) {
     if let Some((id, mut player, side)) = joined(bridge, game, r) {
-        table(game, "sides").set(key(id), side);
+        table(game, "sides").set(&key(id), side);
         player.set("team", &side.to_variant());
         bridge.emit_signal("roster_changed", vslice![id]);
     }
@@ -861,7 +861,7 @@ pub(crate) fn reset_doors(doors: &mut Obj) {
             .enumerate()
         {
             let mut row = row.to::<VarDictionary>();
-            row.set("open", row.at("spec").to::<VarDictionary>().at("open"));
+            row.set("open", &row.at("spec").to::<VarDictionary>().at("open"));
             row.set("since", -1i64);
             row.set("flip", false);
             set_door(doors, index as i64, &row);

@@ -720,7 +720,7 @@ impl GSSimZzBoxRules {
                 let modifier =
                     vdict! {"weight"=>1.,"limit"=>real(&at(&data,"factor")).max(0.),"add"=>0.};
                 let changed = mods.get(&key).is_none_or(|v| v != modifier.to_variant());
-                mods.set(key, modifier);
+                mods.set(&key, &modifier);
                 own.set("_mods", &mods.to_variant());
                 if changed {
                     own.emit_signal("changed", &[]);
@@ -1043,7 +1043,7 @@ impl GSSimZzBoxRules {
                     let slot = arsenal
                         .get("_slots")
                         .to::<VarDictionary>()
-                        .get(arsenal.get("_current"))?;
+                        .get(&arsenal.get("_current"))?;
                     obj(&as_obj(&slot)?, "def")
                 })
                 .map_or_else(|| StringName::new().to_variant(), |def| def.get("id"))

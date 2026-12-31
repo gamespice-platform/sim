@@ -68,7 +68,7 @@ fn key(rig: &Rig, mesh: &Gd<Mesh>) -> VarArray {
             .is_some_and(|n| n.instance_id() == rig.instance_id())
     {
         varray![
-            StringName::from("not_arm"),
+            &StringName::from("not_arm"),
             rig.get_script().map(|s| s.instance_id().to_i64())
         ]
         .to_variant()
@@ -78,10 +78,10 @@ fn key(rig: &Rig, mesh: &Gd<Mesh>) -> VarArray {
     };
     varray![
         mesh.instance_id().to_i64(),
-        rig.get("mirror_support_forearm"),
-        rig.get("sleeve_smooth_levels"),
-        rig.get("forearm_taper"),
-        rig.get("arm_girth"),
+        &rig.get("mirror_support_forearm"),
+        &rig.get("sleeve_smooth_levels"),
+        &rig.get("forearm_taper"),
+        &rig.get("arm_girth"),
         rig.get("sleeve_fit").booleanize() && rig.get("real_hands").booleanize(),
         i64::from(hash)
     ]
@@ -368,8 +368,8 @@ pub(super) fn step(rig: &mut Rig) -> bool {
             seat(rig, &mut mesh, &two, &one, cut);
             if let Some(mut cache) = cache() {
                 cache.set(
-                    rig.get("_strip_key"),
-                    varray![source, two, one, cut, rig.get("_cut_past_shoulder")],
+                    &rig.get("_strip_key"),
+                    &varray![&source, &two, &one, cut, &rig.get("_cut_past_shoulder")],
                 );
             }
             for name in [

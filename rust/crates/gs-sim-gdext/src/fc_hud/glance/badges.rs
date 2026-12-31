@@ -344,5 +344,5 @@ pub(in crate::fc_hud) fn popup(hud: &mut Obj, points: GString, tail: GString, li
         row.set(key, &value.to_variant());
     }
     host.add_child(&row);
-    rows.push(&varray![row, 0f64, life].to_variant());
+    rows.push(&varray![&row, 0f64, life].to_variant());
 }

@@ -18,7 +18,7 @@ static EDITOR: Stock = Stock::new("gs_timer_zone_editor.gd", &["camera_view", "z
 static OUTLINES: Stock = Stock::new("gs_timer_zone_outlines.gd", &["redraw"]);
 fn camera(editor: &Gd<Node>, mut view: VarDictionary) {
     let Some(camera) = editor.get_viewport().and_then(|v| v.get_camera_3d()) else {
-        view.set("world", Variant::nil());
+        view.set("world", &Variant::nil());
         return;
     };
     view.set("origin", camera.get_global_position());

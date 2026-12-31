@@ -83,7 +83,7 @@ impl GSSimDeliveryTick {
         if let Some(walker) = walker {
             bodies::forget(&mut bridge, &walker);
         }
-        broadcast(&mut bridge, 2, &vdict! {"key"=>GString::from(&key)});
+        broadcast(&mut bridge, 2, &vdict! {"key"=>&GString::from(&key)});
     }
     #[func]
     fn wire_changed(&self, key: StringName, _on: bool, mut bridge: Obj) {
@@ -126,7 +126,7 @@ impl GSSimDeliveryTick {
         broadcast(
             &mut bridge,
             9,
-            &vdict! {"route"=>GString::from(&route),"at"=>drivers::point(at)},
+            &vdict! {"route"=>&GString::from(&route),"at"=>&drivers::point(at)},
         );
     }
     #[func]
@@ -139,7 +139,7 @@ impl GSSimDeliveryTick {
         let Some(mut game) = obj(&bridge, "game") else {
             return;
         };
-        let data = vdict! {"mountain"=>GString::from(&id),"name"=>game.call("mountain_name",&[]),"routes"=>game.call("documents_in_order",&[]),"map"=>game.call("map_doc",&[])};
+        let data = vdict! {"mountain"=>&GString::from(&id),"name"=>&game.call("mountain_name",&[]),"routes"=>&game.call("documents_in_order",&[]),"map"=>&game.call("map_doc",&[])};
         broadcast(&mut bridge, 10, &data);
         for peer in dict(&bridge, "_ready_peers").keys_array().iter_shared() {
             let key = dict(&bridge, "_player_of_peer")
@@ -167,7 +167,7 @@ impl GSSimDeliveryTick {
         broadcast(
             &mut bridge,
             15,
-            &vdict! {"route"=>GString::from(&route),"decks"=>decks},
+            &vdict! {"route"=>&GString::from(&route),"decks"=>decks},
         );
     }
     #[func]

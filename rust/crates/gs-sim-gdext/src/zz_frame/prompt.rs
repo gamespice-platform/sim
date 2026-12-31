@@ -35,7 +35,7 @@ fn line(c: &mut Obj, key: Vector2i, template: &str, a: &str, b: &str, n: i64) ->
     words.push(&text);
     words.push(&GString::from(a));
     words.push(&GString::from(b));
-    lines.set(key, words);
+    lines.set(key, &words);
     text
 }
 

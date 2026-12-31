@@ -21,7 +21,7 @@ pub(super) fn level(game: &Obj, player: &Obj) -> Option<Obj> {
     }
     game.get("levels")
         .to::<AnyDictionary>()
-        .get(player.get("level"))?
+        .get(&player.get("level"))?
         .try_to()
         .ok()
 }

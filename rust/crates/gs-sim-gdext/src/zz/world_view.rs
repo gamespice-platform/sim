@@ -195,7 +195,7 @@ fn fade(world: &mut Obj) {
     let floor = config.get("mutant_min_alpha");
     let per = config.get("mutant_fade_per_stack");
     let common = config.get("common_fade");
-    let now = varray![stacks, enabled, floor, per, common];
+    let now = varray![stacks, &enabled, &floor, &per, &common];
     if now == world.get("_fade_seen").to::<VarArray>() {
         return;
     }

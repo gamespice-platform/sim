@@ -42,7 +42,7 @@ fn read() -> Option<VarArray> {
             for n in normals.as_mut_slice() {
                 *n = (t.basis * *n).normalized_or_zero();
             }
-            Some(varray![verts, normals, indices])
+            Some(varray![&verts, &normals, &indices])
         });
     model.free();
     source
@@ -56,7 +56,7 @@ fn source() -> Option<VarArray> {
         return hit.try_to().ok();
     }
     let loaded = read();
-    cache.set(&key, loaded.to_variant());
+    cache.set(&key, &loaded.to_variant());
     loaded
 }
 

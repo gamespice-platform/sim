@@ -74,7 +74,7 @@ fn reading(path: &GString) -> bool {
         {
             return false;
         }
-        reading.set(path, &actual);
+        reading.set(path, actual.as_str());
         GString::from(actual)
     };
     let status = loader.load_threaded_get_status(&actual);

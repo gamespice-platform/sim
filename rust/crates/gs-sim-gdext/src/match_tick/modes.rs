@@ -168,7 +168,7 @@ impl Living {
     fn has(&self, key: &GString) -> bool {
         match self {
             Self::Players(players, bare) => players
-                .get(StringName::from(key))
+                .get(&StringName::from(key))
                 .and_then(|player| player.try_to::<Option<Gd<Object>>>().ok().flatten())
                 .is_some_and(|player| {
                     obj(&player, "health").map_or(*bare, |health| flag(&health, "alive"))

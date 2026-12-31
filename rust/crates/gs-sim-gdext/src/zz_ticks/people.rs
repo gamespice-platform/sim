@@ -30,12 +30,12 @@ pub(super) fn effects(r: &mut Reader) -> VarArray {
             continue;
         }
         let mut effect = VarDictionary::new();
-        effect.set("title", row.at(0).stringify());
+        effect.set("title", &row.at(0).stringify());
         effect.set("stacks", real(&row.at(1)) as i64);
         effect.set("seconds", real(&row.at(2)));
-        effect.set("who", row.at(3).stringify());
+        effect.set("who", &row.at(3).stringify());
         effect.set("scale", real(&row.at(4)));
-        effect.set("id", row.get(5).map(|v| v.stringify()).unwrap_or_default());
+        effect.set("id", &row.get(5).map(|v| v.stringify()).unwrap_or_default());
         out.push(&effect.to_variant());
     }
     out
@@ -109,7 +109,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
         13 => {
             let mut info = VarDictionary::new();
             info.set("net_id", r.read_varint());
-            info.set("kind", name(r));
+            info.set("kind", &name(r));
             info.set("variant", r.read_bits(16));
             info.set("at", point(r));
             info.set("ok", !r.exhausted);
@@ -288,7 +288,7 @@ impl GSSimZzNetworkNode {
             "special"
         };
         let mut tags = PackedStringArray::new();
-        tags.push(GString::from(tag));
+        tags.push(&GString::from(tag));
         identity.set("interest_tags", &tags.to_variant());
         identity.set("interest_linger_sec", &3.0.to_variant());
         add(&mut body, &mut identity, "Identity");

@@ -199,7 +199,7 @@ fn names(bridge: &Obj, views: &[(GString, GString)], target: &GString) -> Packed
     let mut names = PackedStringArray::new();
     for (viewer, watching) in views {
         if watching == target {
-            names.push(name(bridge, viewer));
+            names.push(&name(bridge, viewer));
         }
     }
     names.sort();
@@ -221,7 +221,7 @@ pub(super) fn lists(mut bridge: Obj, force: bool) {
     if enabled {
         for (_, target) in &views {
             if !now.contains_key(target) {
-                now.set(target, names(&bridge, &views, target));
+                now.set(target, &names(&bridge, &views, target));
             }
         }
     }

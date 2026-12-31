@@ -317,15 +317,15 @@ pub(super) fn read_launch(
 }
 
 fn read_chat(r: &mut Reader) -> VarDictionary {
-    let mut wire = vdict! { "n" => r.read_varint(), "t" => r.read_bits(32), "c" => text(r, 24) };
+    let mut wire = vdict! { "n" => r.read_varint(), "t" => r.read_bits(32), "c" => &text(r, 24) };
     let kind = r.read_bits(4) as usize;
     wire.set("k", KIND.get(kind).copied().unwrap_or("say"));
     for (field, limit) in [("s", 48), ("d", 64), ("w", 48), ("m", 200)] {
-        wire.set(field, text(r, limit));
+        wire.set(field, &text(r, limit));
     }
     let player = r.read_varint();
     if player > 0 {
-        wire.set("x", vdict! { "p" => player });
+        wire.set("x", &vdict! { "p" => player });
     }
     wire.set("ok", !r.exhausted);
     wire
@@ -388,7 +388,7 @@ impl GSSimPlaylotEvents {
                 "player_id" => r.read_varint(),
                 "tick_rate" => r.read_bits(9),
                 "server_tick" => r.read_varint(),
-                "map_id" => StringName::from(&text(r, 64)),
+                "map_id" => &StringName::from(&text(r, 64)),
             };
             out.set("ok", !r.exhausted);
             out.set("movement", read_movement(r));
@@ -434,7 +434,7 @@ impl GSSimPlaylotEvents {
             let mut out = vdict! {
                 "player_id" => r.read_varint(),
                 "net_id" => r.read_varint(),
-                "name" => text(r, 64),
+                "name" => &text(r, 64),
                 "style_index" => r.read_bits(8),
             };
             let mut skins = [-1i32; 3];
@@ -446,7 +446,7 @@ impl GSSimPlaylotEvents {
             let worn = skins.iter().any(|skin| *skin >= 0);
             out.set(
                 "skins",
-                if worn {
+                &if worn {
                     PackedInt32Array::from(skins.as_slice())
                 } else {
                     PackedInt32Array::new()
@@ -479,7 +479,7 @@ impl GSSimPlaylotEvents {
         read(r, |r| {
             vdict! {
                 "net_id" => r.read_varint(),
-                "kind_id" => StringName::from(&text(r, 64)),
+                "kind_id" => &StringName::from(&text(r, 64)),
                 "owner_id" => r.read_varint(),
                 "is_entity" => yes(r),
                 "position" => pos(r),
@@ -507,11 +507,11 @@ impl GSSimPlaylotEvents {
         read(r, |r| {
             let mut out = vdict! {
                 "net_id" => r.read_varint(),
-                "reason" => StringName::from(&text(r, 64)),
+                "reason" => &StringName::from(&text(r, 64)),
             };
             // A byte or more left is the fall; less is the padding to the last byte.
             if left(r) >= 8 {
-                out.set("death", read_death_with(script(DEATH), r));
+                out.set("death", &read_death_with(script(DEATH), r));
             }
             out
         })
@@ -530,7 +530,7 @@ impl GSSimPlaylotEvents {
     #[func]
     fn read_notice(r: Bits) -> VarDictionary {
         read(r, |r| {
-            vdict! { "player_id" => r.read_varint(), "text" => text(r, 256) }
+            vdict! { "player_id" => r.read_varint(), "text" => &text(r, 256) }
         })
     }
 
@@ -555,7 +555,7 @@ impl GSSimPlaylotEvents {
     #[func]
     fn read_say(r: Bits) -> VarDictionary {
         read(r, |r| {
-            vdict! { "channel" => text(r, 24), "text" => text(r, 200) }
+            vdict! { "channel" => &text(r, 24), "text" => &text(r, 200) }
         })
     }
 
@@ -583,7 +583,7 @@ impl GSSimPlaylotEvents {
             let died = yes(r);
             out.set("died", died);
             if died && left(r) >= 8 {
-                out.set("death", read_death_with(script(DEATH), r));
+                out.set("death", &read_death_with(script(DEATH), r));
             }
             out
         })
@@ -606,7 +606,7 @@ impl GSSimPlaylotEvents {
                 "state" => r.read_bits(4),
                 "seconds_left" => r.read_bits(16) as f64,
                 "round" => r.read_bits(8),
-                "label" => text(r, 48),
+                "label" => &text(r, 48),
             }
         })
     }
@@ -626,8 +626,8 @@ impl GSSimPlaylotEvents {
         read(r, |r| {
             vdict! {
                 "player_id" => r.read_varint(),
-                "id" => text(r, 40),
-                "title" => text(r, 96),
+                "id" => &text(r, 40),
+                "title" => &text(r, 96),
                 "value" => r.read_varint(),
             }
         })
@@ -654,7 +654,7 @@ impl GSSimPlaylotEvents {
     fn read_vote_cue(r: Bits) -> VarDictionary {
         read(r, |r| {
             vdict! {
-                "cue" => text(r, 32),
+                "cue" => &text(r, 32),
                 "seconds_left" => r.read_bits(8),
                 "runoff" => yes(r),
             }
@@ -702,9 +702,9 @@ impl GSSimPlaylotEvents {
                 if r.exhausted {
                     break;
                 }
-                pairs.push(&varray![slot, item].to_variant());
+                pairs.push(&varray![&slot, &item].to_variant());
             }
-            vdict! { "pairs" => pairs }
+            vdict! { "pairs" => &pairs }
         })
     }
 
@@ -722,7 +722,7 @@ impl GSSimPlaylotEvents {
     #[func]
     fn read_inv_op(r: Bits) -> VarDictionary {
         read(r, |r| {
-            vdict! { "seq" => r.read_varint(), "op" => super::inventory::read_op(r) }
+            vdict! { "seq" => r.read_varint(), "op" => &super::inventory::read_op(r) }
         })
     }
 
@@ -743,7 +743,7 @@ impl GSSimPlaylotEvents {
 
     #[func]
     fn read_inv_buy(r: Bits) -> VarDictionary {
-        read(r, |r| vdict! { "item" => StringName::from(&text(r, 64)) })
+        read(r, |r| vdict! { "item" => &StringName::from(&text(r, 64)) })
     }
 
     #[func]
@@ -763,7 +763,7 @@ impl GSSimPlaylotEvents {
             vdict! {
                 "seq" => r.read_varint(),
                 "accepted" => yes(r),
-                "reason" => text(r, 120),
+                "reason" => &text(r, 120),
             }
         })
     }
@@ -779,7 +779,7 @@ impl GSSimPlaylotEvents {
             let through = r.read_varint();
             let text = text(r, 12000);
             match super::joins::json(&text).filter(|_| !r.exhausted) {
-                Some(doc) => vdict! { "through" => through, "doc" => doc },
+                Some(doc) => vdict! { "through" => through, "doc" => &doc },
                 None => refused(),
             }
         })
@@ -800,7 +800,7 @@ impl GSSimPlaylotEvents {
         let factory = script(SPAWN);
         read(r, |r| {
             let (serial, spawn, owner) = read_launch(factory, r);
-            vdict! { "serial" => serial, "spawn" => spawn.to_variant(), "owner_id" => owner }
+            vdict! { "serial" => serial, "spawn" => &spawn.to_variant(), "owner_id" => &owner }
         })
     }
 
@@ -857,7 +857,7 @@ impl GSSimPlaylotEvents {
             let addon = text(r, 48);
             let body = super::joins::json(&text(r, 900));
             let ok = body.is_some() && !r.exhausted;
-            vdict! { "addon" => addon, "body" => body.unwrap_or_default(), "ok" => ok }
+            vdict! { "addon" => &addon, "body" => &body.unwrap_or_default(), "ok" => ok }
         })
     }
 
@@ -872,12 +872,12 @@ impl GSSimPlaylotEvents {
             let mut rows: Array<VarDictionary> = Array::new();
             for _ in 0..r.read_bits(7).min(BUILDS_MAX as i64) {
                 rows.push(&vdict! {
-                    "name" => text(r, 32),
+                    "name" => &text(r, 32),
                     "props" => r.read_bits(8),
                     "custom" => yes(r),
                 });
             }
-            vdict! { "builds" => rows }
+            vdict! { "builds" => &rows }
         })
     }
 
@@ -911,9 +911,9 @@ impl GSSimPlaylotEvents {
             match settings.filter(|_| !r.exhausted) {
                 Some(settings) => vdict! {
                     "net_id" => net_id,
-                    "name" => name,
-                    "settings" => settings,
-                    "refused" => why,
+                    "name" => &name,
+                    "settings" => &settings,
+                    "refused" => &why,
                 },
                 None => refused(),
             }

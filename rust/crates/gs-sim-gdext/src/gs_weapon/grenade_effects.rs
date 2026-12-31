@@ -133,7 +133,7 @@ pub(crate) fn blast_seen(
     let mut events = Array::<VarDictionary>::new();
     let mut detonation = VarDictionary::new();
     detonation.set("event", "detonated");
-    detonation.set("kind", GString::from(&kind));
+    detonation.set("kind", &GString::from(&kind));
     detonation.set("position", at);
     detonation.set("radius", radius);
     events.push(&detonation);
@@ -145,14 +145,14 @@ pub(crate) fn blast_seen(
         zone.set("radius", radius);
         zone.set(
             "seconds",
-            rules.get(if fire {
+            &rules.get(if fire {
                 "fire_seconds"
             } else {
                 "smoke_seconds"
             }),
         );
         if fire {
-            zone.set("dps", rules.get("fire_dps"));
+            zone.set("dps", &rules.get("fire_dps"));
             zone.set("owner", owner);
         }
         events.push(&zone);
@@ -191,7 +191,7 @@ pub(crate) fn blast_seen(
             }
             event.set("event", "damage");
             event.set("damage", amount);
-            event.set("type", b.get("damage_type"));
+            event.set("type", &b.get("damage_type"));
         }
         event.set("victim", id);
         events.push(&event);

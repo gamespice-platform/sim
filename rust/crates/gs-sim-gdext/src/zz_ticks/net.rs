@@ -120,12 +120,12 @@ pub(crate) fn player_update(behaviour: &Obj, tick: i64, hook: u32) -> bool {
 
 pub(super) fn interest(bridge: &mut Obj, mut interest: Obj, config: Obj) {
     let key = varray![
-        config.get("net_common_radius"),
-        config.get("net_special_radius"),
-        config.get("net_far_every"),
-        config.get("net_far_distance"),
-        config.get("net_far_coherent"),
-        config.get("net_far_tiers")
+        &config.get("net_common_radius"),
+        &config.get("net_special_radius"),
+        &config.get("net_far_every"),
+        &config.get("net_far_distance"),
+        &config.get("net_far_coherent"),
+        &config.get("net_far_tiers")
     ];
     if key.to_variant() == bridge.get("_interest_applied") {
         return;
@@ -201,7 +201,7 @@ pub(crate) fn survival_state(game: &Obj) -> Variant {
         return row.to_variant();
     };
     for field in ["style", "stage", "index", "count"] {
-        row.set(field, waves.get(field));
+        row.set(field, &waves.get(field));
     }
     row.set("left", GSSimDirectorWaves::seconds_left(waves.clone()));
     row.set(
@@ -212,7 +212,7 @@ pub(crate) fn survival_state(game: &Obj) -> Variant {
             -1
         },
     );
-    row.set("twist", survival.get("twist").stringify());
+    row.set("twist", &survival.get("twist").stringify());
     row.set("daylight", GSSimDirectorWaves::daylight(waves));
     row.to_variant()
 }

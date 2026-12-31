@@ -330,12 +330,12 @@ fn enqueue_stock(io: &mut Obj, event: Event) {
     let mut row = VarDictionary::new();
     row.set("due", event.due);
     row.set("seq", seq);
-    row.set("target", event.target);
-    row.set("input", event.input);
-    row.set("param", event.param);
-    row.set("activator", event.activator);
-    row.set("source", event.source);
-    row.set("caller", event.caller);
+    row.set("target", &event.target);
+    row.set("input", &event.input);
+    row.set("param", &event.param);
+    row.set("activator", &event.activator);
+    row.set("source", &event.source);
+    row.set("caller", &event.caller);
     row.set("depth", event.depth);
     let queue = io.get("_queue");
     let rows = array(&queue);

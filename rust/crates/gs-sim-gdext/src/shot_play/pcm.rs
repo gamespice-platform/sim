@@ -115,9 +115,9 @@ fn slice(script: &mut Gd<Script>, key: &GString, stream: &Stream, rate: i32, cos
     let wanted = (stream.get_length() * rate as f64).ceil() as i64;
     slices.set(
         key,
-        varray![
-            Variant::nil(),
-            VarArray::new(),
+        &varray![
+            &Variant::nil(),
+            &VarArray::new(),
             wanted,
             rate,
             cost,
@@ -254,7 +254,7 @@ pub(super) fn copy(
             .add_task_ex(&call)
             .description("gs-audio pcm")
             .done();
-        jobs.set(key, varray![task, out, cost]);
+        jobs.set(key, &varray![task, &out, cost]);
     }
     let bytes = script.get("_bytes").to::<i64>() + cost;
     script.set("_bytes", &bytes.to_variant());

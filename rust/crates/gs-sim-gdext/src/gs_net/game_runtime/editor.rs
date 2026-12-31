@@ -127,7 +127,7 @@ fn render(node: &mut Gd<SubViewport>, prop: GString) {
     camera.set_position(centre + Vector3::new(0.7, 0.6, 1.).normalized() * reach * 2.);
     camera.look_at(centre);
     node.set_update_mode(UpdateMode::ONCE);
-    let next = node.callable("_finish_icon").bindv(&varray![prop, model]);
+    let next = node.callable("_finish_icon").bindv(&varray![&prop, &model]);
     RenderingServer::singleton()
         .connect_ex("frame_post_draw", &next)
         .flags(4)

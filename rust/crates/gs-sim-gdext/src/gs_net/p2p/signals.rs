@@ -5,7 +5,7 @@ static LOOPBACK: Stock = Stock::new("gs_p2p_signaller_loopback.gd", &["send", "l
 fn board(host: &Obj) -> Option<VarDictionary> {
     let rooms = host.get("_rooms").try_to::<VarDictionary>().ok()?;
     let board = rooms
-        .get(host.get("_code"))?
+        .get(&host.get("_code"))?
         .try_to::<VarDictionary>()
         .ok()?;
     board.get("peers")?.try_to().ok()
@@ -20,7 +20,7 @@ fn loopback(host: &Obj, to: StringName, kind: StringName, payload: VarDictionary
         return fail(host, "state", "not in a session");
     };
     let id = host.get("id");
-    let msg = vdict! {"from"=>id.stringify(),"kind"=>GString::from(&kind),"payload"=>payload.to_variant().call("duplicate",vslice![true])};
+    let msg = vdict! {"from"=>&id.stringify(),"kind"=>&GString::from(&kind),"payload"=>&payload.to_variant().call("duplicate",vslice![true])};
     if to.is_empty() {
         for key in peers.keys_array().iter_shared() {
             if key != id
@@ -47,7 +47,7 @@ fn leave(host: &mut Obj) {
     let Some(mut peers) = board(host) else { return };
     let id = host.get("id");
     peers.remove(&id);
-    let msg = vdict! {"from"=>id.stringify(),"kind"=>"left","payload"=>VarDictionary::new()};
+    let msg = vdict! {"from"=>&id.stringify(),"kind"=>"left","payload"=>&VarDictionary::new()};
     for key in peers.keys_array().iter_shared() {
         if let Some(peer) = peers.get(&key) {
             emit(&peer, &msg);
@@ -67,7 +67,7 @@ fn present(host: &mut Obj, body: &Variant) {
     };
     for id in peers.iter_shared() {
         let message =
-            vdict! {"from"=>id.stringify(),"kind"=>"present","payload"=>VarDictionary::new()};
+            vdict! {"from"=>id.stringify(),"kind"=>"present","payload"=>&VarDictionary::new()};
         host.emit_signal("received", &[message.to_variant()]);
     }
 }

@@ -156,9 +156,9 @@ fn playing(station: &mut Obj, at: f64) -> VarDictionary {
     };
     out.set("id", &id);
     for key in ["title", "artist", "kind", "size", "sha256", "duration"] {
-        out.set(key, row.at(key));
+        out.set(key, &row.at(key));
     }
-    out.set("album", row.get("album").unwrap_or_else(|| "".to_variant()));
+    out.set("album", &row.get("album").unwrap_or_else(|| "".to_variant()));
     out.set(
         "cover",
         row.get("cover").is_some_and(|v| !v.stringify().is_empty()),
@@ -166,16 +166,16 @@ fn playing(station: &mut Obj, at: f64) -> VarDictionary {
     let start = num(station, "_started");
     out.set("started_at", start);
     out.set("position", t - start);
-    out.set("rating", rating(station, &id));
+    out.set("rating", &rating(station, &id));
     let id = next(station);
     if !id.is_empty()
         && let Some(n) = track(station, &id)
     {
-        let mut following = vdict! {"id":id,"starts_in":end(station)+num(station,"gap_sec")-t};
+        let mut following = vdict! {"id":&id,"starts_in":end(station)+num(station,"gap_sec")-t};
         for key in ["title", "artist", "kind", "size", "sha256", "duration"] {
-            following.set(key, n.at(key));
+            following.set(key, &n.at(key));
         }
-        out.set("next", following);
+        out.set("next", &following);
     }
     out
 }

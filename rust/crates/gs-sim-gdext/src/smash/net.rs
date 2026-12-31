@@ -104,7 +104,7 @@ fn record(hulls: &Obj, tick: i64) {
         if let Ok(player) = value.try_to::<Obj>()
             && let Some(state) = obj(&player, "controller").and_then(|c| obj(&c, "state"))
         {
-            feet.set(&key, state.get("position"));
+            feet.set(&key, &state.get("position"));
         }
     }
     GSSimHullView::record(
@@ -287,7 +287,7 @@ pub(super) fn client_tick(bridge: &mut Obj, tick: i64, command: Option<Obj>, slo
     let mine = bridge
         .get("_behaviours")
         .to::<VarDictionary>()
-        .get(bridge.get("local_player_id"))
+        .get(&bridge.get("local_player_id"))
         .and_then(|v| v.try_to::<Obj>().ok());
     if let Some(mut view) = obj(&game, "hull_view") {
         if VIEW.own(&view) & 2 != 0 || !VIEW.extends(&view) {

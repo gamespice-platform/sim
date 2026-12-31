@@ -91,10 +91,10 @@ impl GSSimSkinMesh {
             }
             let sorted = sorter.bind().sorted();
             let row = vdict! {
-                "verts": verts, "normals": normals, "uvs": uvs, "colors": colors,
-                "surface": number, "index": index, "bones": bones, "weights": weights,
+                "verts": &verts, "normals": &normals, "uvs": &uvs, "colors": &colors,
+                "surface": number, "index": &index, "bones": &bones, "weights": &weights,
                 "per": (bones.len() / verts.len()) as i64,
-                "strongest": sorted.at(0), "by_bind": sorted.at(1), "samples": sorted.at(2)
+                "strongest": &sorted.at(0), "by_bind": &sorted.at(1), "samples": &sorted.at(2)
             };
             out.push(&row.to_variant());
         }

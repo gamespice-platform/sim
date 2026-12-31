@@ -208,7 +208,7 @@ fn told(host: &mut Obj, player: &Obj, director: &Obj) -> Option<AnyDictionary> {
         .try_to::<Gd<GSSimWitchScares>>()
         .ok()
         .map(|native| {
-            Callable::from_object_method(&native, "open_ahead").bindv(&varray![host.get("camera")])
+            Callable::from_object_method(&native, "open_ahead").bindv(&varray![&host.get("camera")])
         });
     let told = vdict! {
         "meter": view.meter,
@@ -218,7 +218,7 @@ fn told(host: &mut Obj, player: &Obj, director: &Obj) -> Option<AnyDictionary> {
         "feet": view.feet,
         "forward": view.forward,
         "caught": view.caught,
-        "clear": clear.map_or_else(Variant::nil, |clear| clear.to_variant()),
+        "clear": &clear.map_or_else(Variant::nil, |clear| clear.to_variant()),
     };
     Some(told.upcast_any_dictionary())
 }

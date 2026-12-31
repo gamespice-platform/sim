@@ -119,7 +119,7 @@ fn change(field: &mut Obj, id: i64, add: bool, row: Option<Variant>) -> bool {
         let Some(row) = row.filter(|v| v.get_type() == VariantType::DICTIONARY) else {
             return false;
         };
-        rows.set(index, row);
+        rows.set(index, &row);
         let next = whole(field, "_next_planted").max(index + 1);
         field.set("_next_planted", &next.to_variant());
         return true;
@@ -351,7 +351,7 @@ pub(super) fn plant(
         let ring = if step % 2 == 0 { 190. * 0.55 } else { 190. };
         let pos = centre + Vector2::new(angle.cos() as f32, angle.sin() as f32) * ring;
         let at = Vector2::new(pos.x.max(low.x).min(high.x), pos.y.max(low.y).min(high.y));
-        planted.set(index, vdict! {"position"=>at,"tier"=>tier});
+        planted.set(index, &vdict! {"position"=>at,"tier"=>tier});
         let id = index + 4 * SPAN;
         ids.push(id);
         if removed.remove(id).is_none() {

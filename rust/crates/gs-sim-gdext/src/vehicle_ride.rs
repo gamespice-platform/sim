@@ -217,7 +217,7 @@ fn seated(
         return Err(refusal(ride, rider, Some(vehicle), &reason));
     }
     riders.set(&name, rider);
-    occupied.set(rider, vehicle.get("instance_id"));
+    occupied.set(rider, &vehicle.get("instance_id"));
     if let Some(node) = node.filter(|_| flag(ride, "carry_rider_nodes")) {
         stow(ride, rider, node, vehicle, &seat);
     }
@@ -467,7 +467,7 @@ fn ordered(
     command.set("exit_requested", &false.to_variant());
     if !flag(spawner, "_stepping") {
         let mut deferred = spawner.get("_deferred").to::<Array<VarDictionary>>();
-        deferred.push(&vdict! {"kind":StringName::from("exit"),"id":instance,"rider":rider});
+        deferred.push(&vdict! {"kind":&StringName::from("exit"),"id":instance,"rider":rider});
         return Ok(Variant::nil());
     }
     match obj(spawner, "ride") {

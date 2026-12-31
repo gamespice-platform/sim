@@ -235,7 +235,7 @@ fn ammo(bridge: &Obj, shot: &Obj) -> Option<Obj> {
     types
         .get("_types")
         .to::<VarDictionary>()
-        .get(id)?
+        .get(&id)?
         .try_to()
         .ok()
 }
@@ -279,7 +279,7 @@ fn flown(bridge: &mut Obj, tuning: &Obj, round: Option<&Obj>) -> Obj {
             &[("muzzle_velocity", "velocity"), ("drag", "drag")],
         )
     };
-    cache.set(key, varray![tuning, round, copy]);
+    cache.set(&key, &varray![tuning, round, &copy]);
     copy
 }
 
@@ -383,7 +383,7 @@ fn hitbox(damage: &mut Obj, box_: &Obj) {
         .and_then(|v| v.try_to::<VarArray>().ok())
         .unwrap_or_default();
     scales.push(&GString::from(format!("hitbox x{scale:.3}").as_str()).to_variant());
-    context.set("scales", scales);
+    context.set("scales", &scales);
 }
 
 fn take(bridge: &Obj, key: &str, id: i64) -> Option<Obj> {
@@ -448,7 +448,7 @@ fn hit(bridge: &mut Obj, id: i64, owner: i64, info: AnyDictionary, distance: f64
     damage
         .get("context")
         .to::<VarDictionary>()
-        .set("entity", entity);
+        .set("entity", &entity);
     damage.set("point", &hit.get("point"));
     damage.set("distance", &distance.to_variant());
     damage.set("weapon_id", &shot.get("weapon_id"));

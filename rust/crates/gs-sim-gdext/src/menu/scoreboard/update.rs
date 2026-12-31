@@ -35,7 +35,7 @@ fn read_cell(board: &mut Obj, col: &VarDictionary, row: &VarDictionary) -> Varia
         return board.call("_cell_value", vslice![col, row]);
     }
     let key = field(col, "key").stringify();
-    row.get(StringName::from(&key))
+    row.get(&StringName::from(&key))
         .or_else(|| row.get(&key))
         .unwrap_or_default()
 }
@@ -303,10 +303,10 @@ fn shape(
     let mut parts = varray![
         keys,
         grouped,
-        board.get("side_by_side"),
-        board.get("flow_columns"),
+        &board.get("side_by_side"),
+        &board.get("flow_columns"),
         names.is_empty(),
-        update.get("_counts"),
+        &update.get("_counts"),
         size
     ];
     for col in cols.iter_shared() {

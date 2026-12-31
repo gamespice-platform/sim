@@ -231,7 +231,7 @@ fn note(relay: &mut Obj, message: &Obj) {
     if flag(message, "loop") {
         let at = at_peer(relay, actor);
         if at.try_to::<Vector3>().is_ok() {
-            set(relay, "_playing", actor, &varray![message, at].to_variant());
+            set(relay, "_playing", actor, &varray![message, &at].to_variant());
         }
     }
 }

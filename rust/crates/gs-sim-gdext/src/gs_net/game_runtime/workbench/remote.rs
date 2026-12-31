@@ -337,7 +337,7 @@ fn page(data: &VarDictionary, held: &Callable, from: i64) -> VarDictionary {
     } else {
         GString::new()
     };
-    vdict! {"players"=>people,"maps"=>maps,"current"=>current,"next"=>if at<rows.len(){at as i64}else{-1}}
+    vdict! {"players"=>&people,"maps"=>&maps,"current"=>&current,"next"=>if at<rows.len(){at as i64}else{-1}}
 }
 fn action(host: &mut Obj, peer: i64, uid: &GString, req: &VarDictionary) -> Option<Obj> {
     if hook(host, 12) {
@@ -373,7 +373,7 @@ fn action(host: &mut Obj, peer: i64, uid: &GString, req: &VarDictionary) -> Opti
             uid,
             &error.get("message").stringify().to_string(),
             "no flag",
-            vdict! {"op"=>"action","action"=>id},
+            vdict! {"op"=>"action","action"=>&id},
         );
     }
     Some(result)
@@ -432,7 +432,7 @@ fn nav(host: &mut Obj, peer: i64, uid: &GString, req: &VarDictionary) -> Option<
             uid,
             &format!("needs '{permission}'"),
             "no flag",
-            vdict! {"op"=>"nav","verb"=>verb},
+            vdict! {"op"=>"nav","verb"=>&verb},
         );
     }
     let mut args = PackedStringArray::new();
@@ -452,7 +452,7 @@ fn nav(host: &mut Obj, peer: i64, uid: &GString, req: &VarDictionary) -> Option<
     {
         let mut short = PackedStringArray::from(&lines.as_slice()[..40]);
         short.push(&format!("... {} more line(s)", lines.len() - 40));
-        got.set("lines", short);
+        got.set("lines", &short);
     }
     if verb != "window" && verb != "info" {
         let args = args
@@ -465,7 +465,7 @@ fn nav(host: &mut Obj, peer: i64, uid: &GString, req: &VarDictionary) -> Option<
             host,
             "info",
             "navigation command",
-            vdict! {"uid"=>uid,"peer"=>peer,"verb"=>verb,"args"=>args,"ok"=>got.get("ok").is_some_and(|v|v.booleanize())},
+            vdict! {"uid"=>uid,"peer"=>peer,"verb"=>&verb,"args"=>args,"ok"=>got.get("ok").is_some_and(|v|v.booleanize())},
         );
     }
     success(got.to_variant())
@@ -481,7 +481,7 @@ fn peek(host: &mut Obj, uid: &GString, req: &VarDictionary) -> Variant {
         return Variant::nil();
     };
     let actor = GString::from(format!("remote:{uid}").as_str());
-    let data = vdict! {"op"=>"get","kind"=>value(req,"kind"),"id"=>value(req,"id")};
+    let data = vdict! {"op"=>"get","kind"=>&value(req,"kind"),"id"=>&value(req,"id")};
     let Some(result) = api
         .call("handle", vslice![actor, data])
         .try_to::<Obj>()
@@ -500,7 +500,7 @@ fn peek(host: &mut Obj, uid: &GString, req: &VarDictionary) -> Variant {
         .duplicate_shallow();
     values.set(
         "extra",
-        row.get("extra")
+        &row.get("extra")
             .unwrap_or_else(|| VarDictionary::new().to_variant()),
     );
     let mut cursor = values.to_variant();
@@ -574,7 +574,7 @@ pub(super) fn serve(host: &mut Obj, peer: i64, text: &GString) -> Option<Obj> {
             &uid,
             &format!("needs '{kind_flag}'"),
             "no kind flag",
-            vdict! {"op"=>op,"flag"=>kind_flag,"kind"=>kind},
+            vdict! {"op"=>&op,"flag"=>&kind_flag,"kind"=>&kind},
         );
     }
     let id = value(&req, "id");
@@ -585,7 +585,7 @@ pub(super) fn serve(host: &mut Obj, peer: i64, text: &GString) -> Option<Obj> {
             &uid,
             &format!("needs '{needed}'"),
             "no flag",
-            vdict! {"op"=>op,"flag"=>needed,"kind"=>kind,"id"=>id},
+            vdict! {"op"=>&op,"flag"=>&needed,"kind"=>&kind,"id"=>&id},
         );
     }
     let Some(mut api) = field(host, "api") else {
@@ -604,20 +604,20 @@ pub(super) fn serve(host: &mut Obj, peer: i64, text: &GString) -> Option<Obj> {
             host,
             "info",
             "workbench edit",
-            vdict! {"uid"=>uid,"peer"=>peer,"op"=>op,"kind"=>kind,"id"=>id,"key"=>value(&req,"key"),"old"=>before.stringify(),"new"=>req.get("value").unwrap_or_default().stringify(),"ok"=>flag(&result,"ok"),"error"=>why},
+            vdict! {"uid"=>&uid,"peer"=>peer,"op"=>&op,"kind"=>&kind,"id"=>&id,"key"=>&value(&req,"key"),"old"=>&before.stringify(),"new"=>&req.get("value").unwrap_or_default().stringify(),"ok"=>flag(&result,"ok"),"error"=>&why},
         );
     }
     Some(result)
 }
 fn wire(result: &Obj) -> VarDictionary {
     if flag(result, "ok") {
-        return vdict! {"ok"=>true,"value"=>result.get("_value")};
+        return vdict! {"ok"=>true,"value"=>&result.get("_value")};
     }
     let err = field(result, "error").map_or_else(
         VarDictionary::new,
-        |e| vdict! {"code"=>e.get("code"),"message"=>e.get("message")},
+        |e| vdict! {"code"=>&e.get("code"),"message"=>&e.get("message")},
     );
-    vdict! {"ok"=>false,"error"=>err}
+    vdict! {"ok"=>false,"error"=>&err}
 }
 pub(super) fn reply(host: &mut Obj, peer: i64, seq: i64, res: Obj) {
     if hook(host, 10) {

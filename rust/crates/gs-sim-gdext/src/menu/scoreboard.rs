@@ -103,11 +103,11 @@ fn signature(board: &mut Obj, snap: &VarDictionary) -> i64 {
     let parts = varray![
         i64::from(snap.to_variant().hash_u32()),
         keys,
-        board.get("group_by"),
-        board.get("sort_by"),
-        board.get("side_by_side"),
-        board.get("title_text"),
-        board.get("spectators_title"),
+        &board.get("group_by"),
+        &board.get("sort_by"),
+        &board.get("side_by_side"),
+        &board.get("title_text"),
+        &board.get("spectators_title"),
         id,
         hidden
     ];

@@ -85,7 +85,7 @@ impl Pass<'_> {
         damage.set("direction", &g(facing).to_variant());
         damage.set("weapon_id", &self.weapon_id);
         let mut context = VarDictionary::new();
-        context.set("why", StringName::from("knife_throw"));
+        context.set("why", &StringName::from("knife_throw"));
         damage.set("context", &context.to_variant());
         direct::apply(&mut combat, damage.clone());
         let alive = health.get("alive").booleanize();

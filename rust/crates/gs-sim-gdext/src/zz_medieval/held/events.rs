@@ -130,7 +130,7 @@ pub(in crate::zz_medieval) fn burst(
 ) -> Gd<CpuParticles3D> {
     let hard = matches!(surface.to_string().as_str(), "stone" | "steel" | "iron");
     let color = COLORS
-        .with(|c| c.get(&surface).or_else(|| c.get(StringName::from("dirt"))))
+        .with(|c| c.get(&surface).or_else(|| c.get(&StringName::from("dirt"))))
         .and_then(|v| v.try_to().ok())
         .unwrap_or(Color::from_rgb(0.4, 0.3, 0.2));
     let mut chips = CpuParticles3D::new_alloc();

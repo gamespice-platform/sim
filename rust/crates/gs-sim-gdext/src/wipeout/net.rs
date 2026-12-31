@@ -256,7 +256,7 @@ pub(super) fn client_tick(
     }
     let behaviours = bridge.get("_behaviours").to::<VarDictionary>();
     if let Some(mut mine) = behaviours
-        .get(bridge.get("local_player_id"))
+        .get(&bridge.get("local_player_id"))
         .and_then(|value| value.try_to::<Obj>().ok())
     {
         mine.set("last_move", &command.to_variant());

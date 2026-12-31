@@ -94,7 +94,7 @@ fn put(cache: &Obj, key: GString, slot: VarDictionary) {
                 .to::<VarDictionary>()
                 .get("id")
                 .unwrap_or_else(|| StringName::default().to_variant());
-            (!pinned.contains_key(id)).then(|| key.to::<GString>())
+            (!pinned.contains_key(&id)).then(|| key.to::<GString>())
         });
         let Some(key) = oldest else { break };
         let gone = take(cache, &key);
@@ -193,7 +193,7 @@ fn snapshot(roots: VarArray) -> VarDictionary {
         }
         stack.extend(node.get_children().iter_shared());
         if let Ok(part) = node.try_cast::<Node3D>() {
-            out.set(&part, varray![part.is_visible(), part.get_transform()]);
+            out.set(&part, &varray![part.is_visible(), part.get_transform()]);
         }
     }
     out
@@ -328,16 +328,16 @@ pub(super) fn stow(view: &mut Obj) {
         }
     }
     let mut slot = VarDictionary::new();
-    slot.set("id", view.get("_id"));
-    slot.set("roots", roots);
-    slot.set("shape", view.get("_build_shape"));
-    slot.set("reach", reach(view));
+    slot.set("id", &view.get("_id"));
+    slot.set("roots", &roots);
+    slot.set("shape", &view.get("_build_shape"));
+    slot.set("reach", &reach(view));
     for key in SINGLE {
-        slot.set(key, view.get(format!("_{key}").as_str()));
+        slot.set(key, &view.get(format!("_{key}").as_str()));
     }
     for key in MULTI {
         let parts = view.get(format!("_{key}").as_str());
-        slot.set(key, parts.call("duplicate", &[]));
+        slot.set(key, &parts.call("duplicate", &[]));
         parts.call("clear", &[]);
     }
     put(&cache, view.get("_build_key").to(), slot);

@@ -74,7 +74,7 @@ impl GSSimFcKillviewRows {
     fn watch_hits(&self, mut game: Gd<Object>, pov: Gd<Object>) {
         if !game.has_meta("kill_pov_hits") {
             game.set_meta("kill_pov_hits", &true.to_variant());
-            let callback = self.to_gd().callable("hit").bindv(&varray![game, pov]);
+            let callback = self.to_gd().callable("hit").bindv(&varray![&game, &pov]);
             game.connect("hit_confirmed", &callback);
         }
     }
@@ -247,7 +247,7 @@ pub(super) fn marks(kill_pov: &mut Gd<Object>, of: &Gd<Object>, maker: &str) -> 
             kill_pov.set("_rows", &rows.to_variant());
             rows
         };
-        let callback = listener.callable("kick").bindv(&varray![marks]);
+        let callback = listener.callable("kick").bindv(&varray![&marks]);
         of.connect("used", &callback);
     }
     Some(marks)

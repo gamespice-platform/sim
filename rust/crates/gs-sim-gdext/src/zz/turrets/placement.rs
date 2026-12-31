@@ -159,7 +159,7 @@ fn place(turrets: &mut Obj, player: &Obj, params: &VarDictionary) -> Result<i64,
     room(turrets, &config, owner);
     let id = turrets.get("_next_id").to::<i64>();
     turrets.set("_next_id", &(id + 1).to_variant());
-    dict(turrets,"turrets").set(id,vdict!{"sentry"=>sentry,"owner"=>owner,"owner_key"=>player.get("player_id"),"damage"=>read("damage")});
+    dict(turrets,"turrets").set(id,vdict!{"sentry"=>&sentry,"owner"=>owner,"owner_key"=>&player.get("player_id"),"damage"=>&read("damage")});
     turrets.emit_signal("placed", vslice![id, at, yaw, seconds]);
     Ok(id)
 }
@@ -216,7 +216,7 @@ impl GSSimZzTurrets {
     fn place(mut turrets: Obj, player: Obj, params: VarDictionary) -> VarDictionary {
         match place(&mut turrets, &player, &params) {
             Ok(id) => vdict! {"id"=>id},
-            Err(message) => vdict! {"message"=>message},
+            Err(message) => vdict! {"message"=>&message},
         }
     }
 }

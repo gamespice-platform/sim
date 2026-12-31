@@ -83,9 +83,9 @@ fn remember(pane: &mut Gd<Node3D>) {
         return;
     }
     let old = varray![
-        pane.get("health"),
-        pane.get("collision_layer"),
-        pane.get("collision_mask")
+        &pane.get("health"),
+        &pane.get("collision_layer"),
+        &pane.get("collision_mask")
     ];
     pane.set("_whole", &old.to_variant());
 }

@@ -82,7 +82,7 @@ pub(crate) fn type_rows(defs: &mut Obj) -> Array<VarDictionary> {
     for kind in defs.get("types").to::<AnyArray>().iter_shared() {
         let kind = kind.to::<Obj>();
         let mut row = VarDictionary::new();
-        row.set("name", kind.get("id").stringify());
+        row.set("name", &kind.get("id").stringify());
         for key in [
             "falloff_start",
             "falloff_end",
@@ -95,7 +95,7 @@ pub(crate) fn type_rows(defs: &mut Obj) -> Array<VarDictionary> {
             "knockback_per_point",
             "lethal_is_final",
         ] {
-            row.set(key, kind.get(key));
+            row.set(key, &kind.get(key));
         }
         rows.push(&row);
     }
@@ -125,7 +125,7 @@ fn ballistics(
             "splash_damage",
             "splash_hurts_owner",
         ] {
-            row.set(key, b.get(key));
+            row.set(key, &b.get(key));
         }
         row.set("damage_type", type_of(defs, &b.get("damage_type")));
         row.set("splash_type", type_of(defs, &b.get("splash_type")));
@@ -220,20 +220,20 @@ pub(super) fn row_of(defs: &mut Obj, def: &Obj, arsenal: &Obj) -> VarDictionary 
         .and_then(|v| v.try_to::<VarDictionary>().ok())
         .unwrap_or_default();
     let kind = stock
-        .get(def.get("behaviour_path"))
+        .get(&def.get("behaviour_path"))
         .map_or(5, |v| v.to::<i64>());
     let mut row = VarDictionary::new();
-    row.set("name", def.get("id").stringify());
+    row.set("name", &def.get("id").stringify());
     row.set(
         "id",
         defs.get("index_by_def")
             .to::<AnyDictionary>()
-            .get(def.to_variant())
+            .get(&def.to_variant())
             .map_or(-1, |v| v.to::<i64>()),
     );
-    row.set("mode", def.get("fire_mode"));
-    row.set("authored_rate", def.get("authored_tick_rate"));
-    row.set("cost", def.get("cost_per_use"));
+    row.set("mode", &def.get("fire_mode"));
+    row.set("authored_rate", &def.get("authored_tick_rate"));
+    row.set("cost", &def.get("cost_per_use"));
     row.set("ammo", pool_of(defs, &def.get("ammo_type").to()));
     row.set(
         "charge_hold_seconds",
@@ -243,7 +243,7 @@ pub(super) fn row_of(defs: &mut Obj, def: &Obj, arsenal: &Obj) -> VarDictionary 
     );
     row.set("action", kind);
     let modes = turn::with(arsenal.clone(), |turn| turn.modes(def));
-    row.set("modes", modes.iter_shared().collect::<PackedInt64Array>());
+    row.set("modes", &modes.iter_shared().collect::<PackedInt64Array>());
     for key in [
         "slot",
         "magazine",
@@ -265,7 +265,7 @@ pub(super) fn row_of(defs: &mut Obj, def: &Obj, arsenal: &Obj) -> VarDictionary 
         "holster_ticks",
         "weight",
     ] {
-        row.set(key, def.get(key));
+        row.set(key, &def.get(key));
     }
     let (tuning, recoil) = if let Some(b) = b.as_ref() {
         uses::definition_rows(defs, def, arsenal, b)
@@ -275,11 +275,11 @@ pub(super) fn row_of(defs: &mut Obj, def: &Obj, arsenal: &Obj) -> VarDictionary 
             PackedFloat64Array::new(),
         )
     };
-    row.set("tuning", tuning);
+    row.set("tuning", &tuning);
     ballistics(defs, &mut row, b.as_ref(), kind, &params);
     action(defs, &mut row, def, &params, kind);
     if b.is_some() {
-        row.set("recoil", recoil)
+        row.set("recoil", &recoil)
     }
     let extend = defs.get("extend").to::<Callable>();
     if extend.is_valid() {

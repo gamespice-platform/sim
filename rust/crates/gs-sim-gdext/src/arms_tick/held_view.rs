@@ -188,7 +188,7 @@ impl GSSimViewArms {
                     .get("_held_native")
                     .to::<Obj>()
                     .callable("held_reached")
-                    .bindv(&varray![host]);
+                    .bindv(&varray![&host]);
                 model.connect("hands_reached", &callback);
             }
             fit(model.upcast_mut(), arms.get("held_scale").to());

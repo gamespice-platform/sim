@@ -190,7 +190,7 @@ impl GSSimServerFrameNode {
         server
             .get("_sessions")
             .to::<VarDictionary>()
-            .get(peer)?
+            .get(&peer)?
             .try_to()
             .ok()
     }
@@ -269,7 +269,7 @@ pub(super) fn advert(envelope: &mut Obj) -> VarDictionary {
         for row in rows.as_slice() {
             list.push(&row.to_variant())
         }
-        out.set(key, list);
+        out.set(key, &list);
     }
     out
 }
@@ -296,14 +296,14 @@ impl GSSimServerEnvelope {
         this.upcast::<Object>()
             .get("_kinds")
             .to::<VarDictionary>()
-            .contains_key(kind)
+            .contains_key(&kind)
     }
     #[func(gd_self)]
     fn is_required(this: Gd<Self>, kind: StringName) -> bool {
         this.upcast::<Object>()
             .get("_kinds")
             .to::<VarDictionary>()
-            .get(kind)
+            .get(&kind)
             .is_some_and(|entry| entry.to::<VarDictionary>().at("required").booleanize())
     }
     #[func(gd_self)]

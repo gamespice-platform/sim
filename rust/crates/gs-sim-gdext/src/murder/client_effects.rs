@@ -143,7 +143,7 @@ pub(super) fn killcam(host: &Obj) {
     let Some(mut killcam) = obj(host, "killcam") else {
         return;
     };
-    let hidden = varray![host.get("hud"), host.get("_view_model")];
+    let hidden = varray![&host.get("hud"), &host.get("_view_model")];
     // A new array only when the pieces change.
     if killcam
         .get("hide_while_playing")

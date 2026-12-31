@@ -343,7 +343,7 @@ pub(super) fn rebuild(menu: &mut Obj) {
         let id = text(item, "id");
         let button = card(menu, &look, item, &id);
         list.add_child(&button);
-        rows.set(&id, button);
+        rows.set(&id, &button);
         if first.is_empty() {
             first = id;
         }

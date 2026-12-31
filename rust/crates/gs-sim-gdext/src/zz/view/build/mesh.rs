@@ -177,7 +177,7 @@ pub(super) fn baked(
         }
         let _ = out.add_animation(&clip, &animation);
     }
-    cache.set(key, varray![library, turns, out]);
+    cache.set(key, &varray![&library, &turns, &out]);
     out
 }
 

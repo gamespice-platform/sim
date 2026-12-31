@@ -4,7 +4,7 @@ const NOSE: Vector3 = Vector3::new(-90., 0., 0.);
 impl Plan<'_> {
     fn aim(&self) -> Transform3D {
         self.anchors
-            .get(name("to_aim"))
+            .get(&name("to_aim"))
             .map_or(Transform3D::IDENTITY, |v| v.to())
     }
     fn mouth(&self, index: i64, anchor: &str) -> Vector3 {
@@ -111,11 +111,11 @@ impl Plan<'_> {
         self.prop(
             part,
             varray![
-                varray![fetch, turn, "hand", held, 0i64, carried, carried],
-                varray![turn, presented, "hand", held, 0i64, carried, NOSE],
-                varray![presented, still, "hand", held, 0i64, NOSE, NOSE],
-                varray![still, loaded, "hand", held, 0i64, NOSE, NOSE, pushed],
-                varray![loaded, end, "at", aim * mouth, 0i64, NOSE, NOSE]
+                &varray![fetch, turn, "hand", held, 0i64, carried, carried],
+                &varray![turn, presented, "hand", held, 0i64, carried, NOSE],
+                &varray![presented, still, "hand", held, 0i64, NOSE, NOSE],
+                &varray![still, loaded, "hand", held, 0i64, NOSE, NOSE, pushed],
+                &varray![loaded, end, "at", aim * mouth, 0i64, NOSE, NOSE]
             ],
         );
         let opened = if rocket {
@@ -125,7 +125,7 @@ impl Plan<'_> {
         };
         let bore = if rocket { 0.0305 } else { 0.0205 };
         let disc = mouth + Vector3::new(0., 0., if rocket { -0.0015 } else { -0.0045 });
-        self.props.push(&vdict!{"part"=>name("open_bore"),"size"=>bore/0.02/size,"segments"=>varray![varray![opened,end,"drum",disc,chamber,NOSE,NOSE]]}.to_variant());
+        self.props.push(&vdict!{"part"=>&name("open_bore"),"size"=>bore/0.02/size,"segments"=>&varray![&varray![opened,end,"drum",disc,chamber,NOSE,NOSE]]}.to_variant());
     }
     pub fn rear_tube(&mut self, count: i64, left: i64) {
         self.phase("turn", 0.08, "rear", "fore");
@@ -138,7 +138,7 @@ impl Plan<'_> {
         let last = phases.len() - 1;
         if last > 0 {
             let point = phases.at(last - 1).to::<VarDictionary>().at("left");
-            phases.at(last).to::<VarDictionary>().set("left", point);
+            phases.at(last).to::<VarDictionary>().set("left", &point);
         }
         self.phase("return", 0.09, "settle", "fore");
         self.phase("rest", 0.04, "rest", "fore");
@@ -147,10 +147,10 @@ impl Plan<'_> {
             self.seq.set(
                 "drum_keys",
                 &varray![
-                    varray![self.t0("turn"), 0.0f64],
-                    varray![self.t1("turn"), swing],
-                    varray![self.t0("return"), swing],
-                    varray![self.t1("return"), 0.0f64]
+                    &varray![self.t0("turn"), 0.0f64],
+                    &varray![self.t1("turn"), swing],
+                    &varray![self.t0("return"), swing],
+                    &varray![self.t1("return"), 0.0f64]
                 ]
                 .to_variant(),
             );
@@ -189,8 +189,8 @@ impl Plan<'_> {
             self.prop(
                 part.clone(),
                 varray![
-                    varray![out, out + half, "line", aim * gate, 0i64, NOSE, NOSE, clear],
-                    varray![
+                    &varray![out, out + half, "line", aim * gate, 0i64, NOSE, NOSE, clear],
+                    &varray![
                         out + half,
                         out + half + 0.10,
                         "fall",

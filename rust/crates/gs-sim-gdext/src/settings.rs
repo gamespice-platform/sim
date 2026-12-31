@@ -30,7 +30,7 @@ fn definition(manager: &Obj, key: &StringName) -> Option<Obj> {
         index.clear();
         for raw in defs.iter_shared() {
             if let Ok(def) = raw.try_to::<Obj>() {
-                index.set(def.get("key"), &raw);
+                index.set(&def.get("key"), &raw);
             }
         }
     }

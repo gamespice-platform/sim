@@ -110,7 +110,7 @@ pub(crate) fn scope_view(scope: &mut Obj, view: &Obj, camera: Option<&Gd<Camera3
             .iter_shared()
             .any(|field| field.at("name").to_string() == name)
         {
-            saved.set(&key, scope.get(name.as_str()));
+            saved.set(&key, &scope.get(name.as_str()));
         }
     }
     for (key, value) in saved.iter_shared() {

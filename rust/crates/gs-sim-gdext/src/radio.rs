@@ -189,7 +189,7 @@ fn tick(client: &mut Obj) {
         && !client
             .get("_streams")
             .to::<VarDictionary>()
-            .contains_key(next.at("id").stringify())
+            .contains_key(&next.at("id").stringify())
     {
         client.call("_prefetch_next", vslice![at]);
     }

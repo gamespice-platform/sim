@@ -30,7 +30,7 @@ pub(super) fn receive(bridge: &Obj, kind: i64, reader: Gd<GSSimNetReader>) {
                 return;
             }
             let id = int(&field(&row, "id"));
-            let state = vdict! {"id"=>weapon_at(bridge,int(&field(&row,"weapon"))),"magazine"=>field(&row,"magazine"),"reserve"=>field(&row,"reserve")};
+            let state = vdict! {"id"=>&weapon_at(bridge,int(&field(&row,"weapon"))),"magazine"=>&field(&row,"magazine"),"reserve"=>&field(&row,"reserve")};
             let at: Transform3D = field(&row, "at").to();
             let velocity: Vector3 = field(&row, "velocity").to();
             let life = int(&field(&row, "seconds")) as f64;

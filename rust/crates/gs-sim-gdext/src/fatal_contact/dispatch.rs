@@ -517,7 +517,7 @@ fn vehicle_ask(game: &Obj, who: Option<Obj>, mut reader: Gd<GSSimNetReader>) {
     {
         return;
     }
-    asks.call("append", &[varray![id, action].to_variant()]);
+    asks.call("append", &[varray![&id, action].to_variant()]);
 }
 
 fn prop_act(game: &Obj, id: i64, who: Option<Obj>, body: VarDictionary) {
@@ -551,7 +551,7 @@ fn prop_act(game: &Obj, id: i64, who: Option<Obj>, body: VarDictionary) {
     } else {
         props
             .get("_queued_acts")
-            .call("append", &[varray![id, action, direction].to_variant()]);
+            .call("append", &[varray![id, &action, direction].to_variant()]);
     }
 }
 

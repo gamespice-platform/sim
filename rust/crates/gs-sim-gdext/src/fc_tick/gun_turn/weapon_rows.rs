@@ -57,7 +57,7 @@ pub(super) fn bind(guns: &mut Obj, state: &Obj) -> bool {
     if let Some(turned) = object(guns, "_turned") {
         let callback = turned
             .callable("rig_in")
-            .bindv(&varray![guns.get("_players")]);
+            .bindv(&varray![&guns.get("_players")]);
         host.set("rig_in", &callback.to_variant());
     }
     if let Some(mut defs) = object(&host, "defs") {
@@ -212,7 +212,7 @@ pub(crate) fn extend(call: &Callable, def: &Obj, row: &mut VarDictionary) -> boo
             let scoped = art.as_ref().is_some_and(|art| yes(&art.get("aim_scoped")));
             row.set(
                 "ads",
-                PackedFloat64Array::from([
+                &PackedFloat64Array::from([
                     time,
                     number("move_speed_multiplier"),
                     number("spread_multiplier"),
@@ -244,7 +244,7 @@ pub(crate) fn extend(call: &Callable, def: &Obj, row: &mut VarDictionary) -> boo
         if wall && let (Some(rules), Some(walls)) = (rules, object(&guns, "_walls")) {
             let values = wall_row(&walls, &rules, &id);
             if !values.is_empty() {
-                row.set("wall_row", values)
+                row.set("wall_row", &values)
             }
         }
     }
@@ -318,12 +318,12 @@ fn send_walls(guns: &Obj, id: i64, player: &Obj) {
                     continue;
                 };
                 let Some(art) = arts
-                    .get(def.get("id"))
+                    .get(&def.get("id"))
                     .and_then(|value| value.try_to::<Obj>().ok())
                 else {
                     continue;
                 };
-                let Some(number) = indices.get(def.to_variant()) else {
+                let Some(number) = indices.get(&def.to_variant()) else {
                     continue;
                 };
                 let Some(at) = aw_view::hip(&art, object(&slot, "fitting")) else {

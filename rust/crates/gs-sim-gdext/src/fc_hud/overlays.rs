@@ -76,7 +76,7 @@ fn blood(frame: &mut Frame, control: &Gd<Control>, fraction: f64, warming: bool,
             .get("_values")
             .try_to::<AnyDictionary>()
             .ok()
-            .and_then(|values| values.get(StringName::from("gore")));
+            .and_then(|values| values.get(&StringName::from("gore")));
         value.is_none_or(|v| v.booleanize())
     });
     let fraction = if gore { fraction } else { -1. };

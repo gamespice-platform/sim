@@ -182,7 +182,7 @@ fn publish(host: &Obj, mut wire: VarDictionary, recipients: PackedInt32Array, wh
             .and_then(|value| value.stringify().to_string().parse::<i64>().ok())
             .filter(|id| *id > 0)
         {
-            wire.set("x", vdict! {"p"=>id})
+            wire.set("x", &vdict! {"p"=>id})
         }
     }
     let Some(mut link) = field(host, if which == 2 { "bridge" } else { "link" }) else {

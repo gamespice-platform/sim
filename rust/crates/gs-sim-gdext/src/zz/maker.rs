@@ -69,7 +69,7 @@ fn spawn(node: &mut Obj, io: &mut Obj, actor: &Variant) {
     event(
         io,
         "npc_spawn",
-        vdict! {"maker"=>int(node,"index"),"template"=>key(node,"templatename"),"at"=>place,"yaw"=>0.0},
+        vdict! {"maker"=>int(node,"index"),"template"=>&key(node,"templatename"),"at"=>place,"yaw"=>0.0},
     );
     output(io, node, "OnSpawnNPC", actor.clone(), GString::new());
     if int(node, "_spawned") >= limit(node) {
@@ -161,7 +161,7 @@ fn text_input(node: &mut Obj, io: &mut Obj, name: &str, param: &GString, actor: 
                 event(
                     io,
                     "hud_text",
-                    vdict! {"entity"=>int(node,"index"),"message"=>key(node,"message"),"all"=>all || actor.get_type()!=VariantType::OBJECT,"hold"=>hold,"color"=>color,"activator"=>actor},
+                    vdict! {"entity"=>int(node,"index"),"message"=>&key(node,"message"),"all"=>all || actor.get_type()!=VariantType::OBJECT,"hold"=>hold,"color"=>&color,"activator"=>actor},
                 );
             }
             true
@@ -290,7 +290,7 @@ impl GSSimZzTick {
     fn connect_maker(this: Gd<Self>, game: Obj, mut horde: Obj) {
         horde.connect(
             "maker_child_gone",
-            &this.callable("maker_removed").bindv(&varray![game]),
+            &this.callable("maker_removed").bindv(&varray![&game]),
         );
     }
 

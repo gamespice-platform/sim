@@ -634,5 +634,5 @@ fn ask(vehicles: &mut Gd<Object>, id: Variant, verb: i64) {
     }) {
         return;
     }
-    queue.call("append", &[varray![id, verb].to_variant()]);
+    queue.call("append", &[varray![&id, verb].to_variant()]);
 }

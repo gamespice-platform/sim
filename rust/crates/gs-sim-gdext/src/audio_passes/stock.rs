@@ -84,7 +84,7 @@ pub(crate) fn lookup(cat: &Gd<Object>, key: &Variant) -> Option<Gd<Object>> {
         index.clear();
         for row in defs.iter_shared() {
             if let Ok(def) = row.try_to::<Gd<Object>>() {
-                index.set(def.get("id"), &row);
+                index.set(&def.get("id"), &row);
             }
         }
     }

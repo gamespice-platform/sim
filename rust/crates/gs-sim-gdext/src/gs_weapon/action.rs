@@ -158,7 +158,7 @@ fn throw_stock(pose: &mut Obj) {
     let release = tuning.get("throw_release_keys").to::<VarArray>();
     let first = varray![0.0, from[0], from[1]];
     if shown > 0.05 && !release.is_empty() {
-        let mut keys = varray![first];
+        let mut keys = varray![&first];
         for row in release.iter_shared() {
             keys.push(&row)
         }

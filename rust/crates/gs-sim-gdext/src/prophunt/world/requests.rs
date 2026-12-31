@@ -105,7 +105,7 @@ pub(crate) fn wire(d: &Obj) -> VarDictionary {
         return d.clone().call("to_wire", &[]).to();
     }
     let size = d.get("size").to::<Vector3>();
-    vdict! {"p"=>d.get("prop_id").stringify(),"s"=>varray![size.x,size.y,size.z],"y"=>num(d,"yaw"),"t"=>num(d,"pitch"),"r"=>num(d,"roll"),"l"=>flag(d,"locked")}
+    vdict! {"p"=>&d.get("prop_id").stringify(),"s"=>&varray![size.x,size.y,size.z],"y"=>num(d,"yaw"),"t"=>num(d,"pitch"),"r"=>num(d,"roll"),"l"=>flag(d,"locked")}
 }
 fn from_wire(game: &Obj, wire: &VarDictionary) -> Option<Obj> {
     let mut d = obj(game, "_disguise_type")?

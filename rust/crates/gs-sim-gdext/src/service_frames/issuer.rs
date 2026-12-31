@@ -117,7 +117,7 @@ fn frame(node: &mut Obj) {
             continue;
         }
         connections.push(&vdict!{
-            "peer":peer.clone(),"buffer":PackedByteArray::new(),"address":peer.get_connected_host(),
+            "peer":&peer.clone(),"buffer":&PackedByteArray::new(),"address":&peer.get_connected_host(),
             "opened_at":Time::singleton().get_ticks_msec() as i64,"continued":false,"dispatched":false
         });
     }

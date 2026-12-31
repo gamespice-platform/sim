@@ -209,21 +209,21 @@ fn mover(owner: &mut Obj, copy: &mut VarDictionary, source: &VarDictionary, want
     row.set("idx", index);
     row.set("origin", point(source, "origin") + offset);
     row.set("zone", zone);
-    row.set("body", Variant::nil());
-    row.set("node", Variant::nil());
+    row.set("body", &Variant::nil());
+    row.set("node", &Variant::nil());
     row.set("posed", -1.);
     row.set("from", rest);
     row.set("dir", 0i64);
     row.set("start", int(owner, "_last_tick"));
-    row.set("locked", source.at("initial_locked"));
+    row.set("locked", &source.at("initial_locked"));
     row.set("ready", 0i64);
     row.set("close_at", -1i64);
     row.set("copy", true);
-    movers.set(index, row);
+    movers.set(index, &row);
     if let Ok(mut native) = owner.get("native").try_to::<Gd<GSSimZzMechanics>>() {
         native.bind_mut().changed();
     }
-    table(owner, "_by_entity").set(id, vdict! {"type"=>StringName::from("cmover"),"i"=>index});
+    table(owner, "_by_entity").set(id, &vdict! {"type"=>&StringName::from("cmover"),"i"=>index});
     copy.set("mover", index);
 }
 
@@ -254,7 +254,7 @@ fn show(owner: &mut Obj, copy: &mut VarDictionary) {
     made.set_position(from.get_position() + point(copy, "offset"));
     copy.set("node", &made);
     if let Some(mut mover) = slot(owner, whole(copy, "mover")) {
-        mover.set("node", made);
+        mover.set("node", &made);
         owner.set("_posed_tick", &i64::from(i32::MIN).to_variant());
     }
 }
@@ -345,7 +345,7 @@ fn solid(owner: &mut Obj, copy: &mut VarDictionary) {
         );
         body.set_position(origin + point(copy, "offset"));
     }
-    copy.set("body", body);
+    copy.set("body", &body);
 }
 
 fn drop_copy(owner: &mut Obj, id: i64, tell: bool) {
@@ -420,7 +420,7 @@ fn apply(
     if copies.contains_key(id) {
         return;
     }
-    let mut copy = vdict! {"id"=>id,"model"=>model,"offset"=>offset,"node"=>Variant::nil(),"body"=>Variant::nil(),"mover"=>-1i64};
+    let mut copy = vdict! {"id"=>id,"model"=>model,"offset"=>offset,"node"=>&Variant::nil(),"body"=>&Variant::nil(),"mover"=>-1i64};
     copies.set(id, &copy);
     let source = if MECH.own(owner) & 1024 != 0 {
         owner.call("_source_mover", vslice![model]).try_to().ok()

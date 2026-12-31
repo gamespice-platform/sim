@@ -100,7 +100,7 @@ fn first(rig: &mut Rig, look: Option<Obj>, height: f64) {
     if !factory.is_valid() {
         return;
     }
-    let Ok(mut figure) = factory.callv(&varray![look, height]).try_to::<Rig>() else {
+    let Ok(mut figure) = factory.callv(&varray![&look, height]).try_to::<Rig>() else {
         return;
     };
     static FIG: Stock = Stock::new("gs_humanoid_figure.gd", &[]);

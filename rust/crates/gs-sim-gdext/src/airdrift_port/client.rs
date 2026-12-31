@@ -375,7 +375,7 @@ fn frame(
             }
             let key = StringName::from(&format!("u{}", whole(bridge, "local_player_id")));
             let arsenal = obj(game, "combat")
-                .and_then(|c| c.get("_kit").to::<VarDictionary>().get(key))
+                .and_then(|c| c.get("_kit").to::<VarDictionary>().get(&key))
                 .and_then(|kit| kit.try_to::<VarDictionary>().ok())
                 .and_then(|kit| kit.get("arsenal"))
                 .unwrap_or_default();
@@ -411,7 +411,7 @@ fn frame(
     if let Some(mut killcam) = obj(&client, "killcam") {
         killcam.set(
             "hide_while_playing",
-            &varray![client.get("hud")].to_variant(),
+            &varray![&client.get("hud")].to_variant(),
         );
         crate::killcam_clock::client::host::frame(&mut killcam);
     }

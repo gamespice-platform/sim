@@ -470,7 +470,7 @@ pub(super) fn spots(job: &mut Obj) {
         } else {
             0.5
         };
-        spots.push(&vdict!{"at"=>sample.at(0),"normal"=>-sample.at(1).to::<Vector3>(),"exposure"=>exposure,
+        spots.push(&vdict!{"at"=>&sample.at(0),"normal"=>-sample.at(1).to::<Vector3>(),"exposure"=>exposure,
             "seen_by"=>seen,"enclosure"=>blocked as f64/16.,"low"=>lower,"high"=>upper});
         if out(job) {
             end = i + 1;

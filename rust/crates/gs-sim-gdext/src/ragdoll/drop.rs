@@ -138,7 +138,7 @@ impl GSSimRagdollBodies {
         {
             timer.connect(
                 "timeout",
-                &this.callable("expire_prop").bindv(&varray![yard, body]),
+                &this.callable("expire_prop").bindv(&varray![&yard, &body]),
             );
         }
         Some(body)

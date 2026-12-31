@@ -115,7 +115,7 @@ pub(crate) fn decided(owner: &mut Obj, won: bool) {
         event(
             &mut io,
             "round_end",
-            vdict! {"entity"=>int(&node,"index"),"won"=>won,"time_scale"=>node.get("_scale"),"seconds"=>node.get("_seconds"),"camera"=>camera},
+            vdict! {"entity"=>int(&node,"index"),"won"=>won,"time_scale"=>&node.get("_scale"),"seconds"=>&node.get("_seconds"),"camera"=>&camera},
         );
     }
     settle(&mut io);

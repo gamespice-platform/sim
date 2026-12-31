@@ -143,12 +143,12 @@ pub(super) fn fit(curl: &Obj, rig: &Obj, kind: &StringName, radius: f64) -> Opti
         .ok()?;
     let poses = dict(rig, "hand_poses");
     let own = poses.get(kind)?.try_to::<VarDictionary>().ok()?;
-    let firing = own.get(tooth("firing"))?.try_to::<VarDictionary>().ok()?;
+    let firing = own.get(&tooth("firing"))?.try_to::<VarDictionary>().ok()?;
     let basis = rig.clone().try_cast::<Node3D>().ok()?.get_global_basis();
     let size = life(rig)
         * f64::from(basis.col_b().length())
         * firing
-            .get(tooth("size"))
+            .get(&tooth("size"))
             .and_then(|v| super::num(&v))
             .unwrap_or(1.0);
     if size <= 0.0 {
@@ -159,30 +159,30 @@ pub(super) fn fit(curl: &Obj, rig: &Obj, kind: &StringName, radius: f64) -> Opti
     let half = (radius / size).max(float(curl, "narrowest")).min(widest) as f32;
     let mut fitted = if let Some(row) = poses.get(&twin) {
         row.to::<VarDictionary>()
-            .at(tooth("firing"))
+            .at(&tooth("firing"))
             .to::<VarDictionary>()
     } else {
         let mut copy = own.duplicate_shallow();
         let hand = firing.duplicate_shallow();
-        copy.set(tooth("firing"), &hand);
+        copy.set(&tooth("firing"), &hand);
         rig.get("hand_poses").call("set", &vslice![twin, copy]);
         hand
     };
     if fitted
-        .get(tooth("half"))
+        .get(&tooth("half"))
         .and_then(|v| super::num(&v))
         .is_some_and(|old| (old - half as f64).abs() < 0.0003)
     {
         return Some(twin);
     }
-    fitted.set(tooth("half"), half);
+    fitted.set(&tooth("half"), half);
     let palm = float(curl, "palm") as f32;
     let finger = float(curl, "finger") as f32;
     if round {
         let up = float(curl, "round_up") as f32;
         fitted.extend_dictionary(&crate::any_dict::element(&curl.get("round_hold")), true);
         fitted.set(
-            tooth("centre"),
+            &tooth("centre"),
             Vector3::new(float(curl, "round_thumbward") as f32, up, palm + half),
         );
         for (name, row) in crate::any_dict::element(&curl.get("ROUND")).iter_shared() {
@@ -200,21 +200,21 @@ pub(super) fn fit(curl: &Obj, rig: &Obj, kind: &StringName, radius: f64) -> Opti
         return Some(twin);
     }
     let centre = |row: &VarDictionary| {
-        row.get(tooth("centre"))
+        row.get(&tooth("centre"))
             .map_or(Vector3::new(0., 0.066, 0.026), |v| v.to())
     };
     let mut at = centre(&fitted);
     at.z = palm + half;
     at.y = centre(&firing).y
         + (half - float(curl, "wide_from") as f32).max(0.0) * float(curl, "wide_deeper") as f32;
-    fitted.set(tooth("centre"), at);
+    fitted.set(&tooth("centre"), at);
     for (name, length) in crate::any_dict::element(&curl.get("SEGMENTS")).iter_shared() {
         fitted.set(&name, bend(curl, length.to(), at.z + half + finger));
     }
     let index = firing
-        .get(tooth("index"))
+        .get(&tooth("index"))
         .map_or(Vector3::new(22., 48., 18.), |v| v.to());
-    fitted.set(tooth("index"), trigger(curl, index, at.z));
+    fitted.set(&tooth("index"), trigger(curl, index, at.z));
     Some(twin)
 }
 #[godot_api(secondary)]

@@ -249,7 +249,7 @@ fn material(view: &mut Obj, source: Option<Mat>, zee: bool) -> Option<Mat> {
         key.push('|');
         key.push_str(&view.get(field).stringify().to_string());
     }
-    if let Some(hit) = cache.get(&key) {
+    if let Some(hit) = cache.get(key.as_str()) {
         return hit.try_to().ok();
     }
     let mut copy = if !zee
@@ -289,7 +289,7 @@ fn material(view: &mut Obj, source: Option<Mat>, zee: bool) -> Option<Mat> {
     if let Ok(mut base) = copy.clone().try_cast::<BaseMaterial3D>() {
         finish(view, &mut base, tint, regions, zee);
     }
-    cache.set(&key, &copy);
+    cache.set(key.as_str(), &copy);
     if !zee {
         kept.call("set", &vslice![copy, true]);
     }

@@ -89,9 +89,9 @@ pub(crate) fn hear(owner: &mut Obj, info: &AnyDictionary, best: Option<Obj>) {
     owner.get("_heard").to::<VarDictionary>().set(&id, &best);
     let data = if let Some(node) = best {
         output(&mut io, &node, "OnPlay", body.clone(), GString::new());
-        vdict! {"body":body,"name":name(&mut io,&node),"entity":node,"positions":positions(&mut io,&node)}
+        vdict! {"body":&body,"name":&name(&mut io,&node),"entity":&node,"positions":&positions(&mut io,&node)}
     } else {
-        vdict! {"body":body,"name":"","entity":Variant::nil(),"positions":VarArray::new()}
+        vdict! {"body":&body,"name":"","entity":&Variant::nil(),"positions":&VarArray::new()}
     };
     event(&mut io, "soundscape", data);
 }

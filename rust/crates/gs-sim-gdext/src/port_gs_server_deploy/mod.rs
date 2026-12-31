@@ -132,10 +132,10 @@ impl GSSimSiteReport {
             .into_iter()
             .map(|mut session| {
                 let row: VarDictionary = vdict! {
-                    "name" => session.get("display_name"),
-                    "uid" => uid(&mut session),
-                    "score" => session.get("score"),
-                    "seconds" => seconds(&mut session, now),
+                    "name" => &session.get("display_name"),
+                    "uid" => &uid(&mut session),
+                    "score" => &session.get("score"),
+                    "seconds" => &seconds(&mut session, now),
                 };
                 row.to_variant()
             })

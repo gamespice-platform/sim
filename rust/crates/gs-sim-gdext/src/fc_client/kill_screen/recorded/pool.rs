@@ -37,7 +37,7 @@ pub(super) fn park(screen: &Script, key: GString, rig: Rig) {
             pool.remove(i);
         }
     }
-    pool.push(&varray![key, rig].to_variant());
+    pool.push(&varray![&key, &rig].to_variant());
     while pool.len() > 4 {
         let old = pool.remove(0).to::<VarArray>();
         if let Some(rig) = live(&old.at(1)) {
@@ -72,7 +72,7 @@ fn finish(screen: &mut Script, key: &GString) {
         let old_key = screen.get("_building_key");
         resume(screen);
         if live(&old).is_some() {
-            screen.set("_aside_arms", &varray![old_key, old].to_variant());
+            screen.set("_aside_arms", &varray![&old_key, &old].to_variant());
         }
     }
     let clock = Time::singleton();
@@ -154,7 +154,7 @@ pub(super) fn prepare(screen: &mut Script, id: i64) {
             node.set_process(true);
             return;
         }
-        screen.set("_aside_arms", &varray![current, rig].to_variant());
+        screen.set("_aside_arms", &varray![&current, &rig].to_variant());
         screen.set("_building_arms", &Variant::nil());
     }
     begin(screen, key, look);

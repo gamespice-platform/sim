@@ -338,7 +338,7 @@ impl<'a> Layout<'a> {
     fn vehicle_field(&mut self, name: StringName, kind: &str, bits: i64, interpolated: bool) {
         if VEHICLE.own(self.net) != 0 {
             let spec =
-                vdict! {"property"=>name,"type"=>kind,"bits"=>bits,"interpolated"=>interpolated};
+                vdict! {"property"=>&name,"type"=>kind,"bits"=>bits,"interpolated"=>interpolated};
             self.net.call("_declare", &[spec.to_variant()]);
             return;
         }

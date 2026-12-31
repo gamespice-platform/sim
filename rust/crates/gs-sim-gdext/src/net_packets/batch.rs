@@ -113,7 +113,7 @@ fn decode(payload: PackedByteArray, registry: &mut Obj, from: i64, server: bool)
         rows.call("append", vslice![message]);
         count_decoded += 1;
     }
-    success(vdict! {"tick"=>tick,"messages"=>rows}.to_variant())
+    success(vdict! {"tick"=>tick,"messages"=>&rows}.to_variant())
 }
 fn fragment(chunk: &[u8], id: i64, index: i64, total: i64) -> PackedByteArray {
     let mut body = Writer::new();
@@ -275,15 +275,15 @@ fn feed(owner: &mut Obj, data: &PackedByteArray) -> Option<Obj> {
                 rows.remove(first);
             }
         }
-        rows.set(id,vdict!{"total"=>total,"received"=>VarDictionary::new(),"at_ms"=>Time::singleton().get_ticks_msec() as i64});
+        rows.set(id,&vdict!{"total"=>total,"received"=>&VarDictionary::new(),"at_ms"=>Time::singleton().get_ticks_msec() as i64});
     }
     let mut entry = rows.at(id).to::<VarDictionary>();
     if entry.at("total").to::<i64>() != total {
         entry.set("total", total);
-        entry.set("received", VarDictionary::new());
+        entry.set("received", &VarDictionary::new());
     }
     let mut chunks = entry.at("received").to::<VarDictionary>();
-    chunks.set(index, PackedByteArray::from(chunk));
+    chunks.set(index, &PackedByteArray::from(chunk));
     if chunks.len() < total as usize {
         return success(Variant::nil());
     }

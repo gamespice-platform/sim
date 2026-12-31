@@ -69,7 +69,7 @@ pub(super) fn watched(client: &Obj, mode: i64) -> Option<Obj> {
     };
     let players = child(client, "game")?.get("players").to::<VarDictionary>();
     players
-        .get(StringName::from(&target.to_string()))?
+        .get(&StringName::from(&target.to_string()))?
         .try_to()
         .ok()
 }

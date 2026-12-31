@@ -67,7 +67,7 @@ pub(super) fn build(bridge: &mut Obj, player: &Obj, peer: i64) -> Option<Obj> {
     bridge
         .get("_behaviours")
         .to::<VarDictionary>()
-        .set(session, behaviour);
+        .set(session, &behaviour);
     Some(identity)
 }
 pub(super) fn release(bridge: &mut Obj, session: i64) {

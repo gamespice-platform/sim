@@ -170,7 +170,7 @@ impl GSSimAirdriftKillcamBody {
                 &varray![
                     rig.get_global_transform(),
                     rig.is_visible(),
-                    person.get("hide_head")
+                    &person.get("hide_head")
                 ],
             );
         }

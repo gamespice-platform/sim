@@ -99,7 +99,7 @@ fn kit(hud: &Obj, items: Option<&Obj>, rows: &mut VarArray) {
             keys.at(i).stringify().to_string()
         };
         let mut row = vdict! {
-            "key" => key.clone(), "glyph" => id, "name" => name, "text" => format!("x{count}"),
+            "key" => key.clone(), "glyph" => &id, "name" => name, "text" => format!("x{count}"),
             "accent" => Color::from_rgb(0.35,0.9,0.5),
             "selected" => items.is_some_and(|items| items.get("held") == id.to_variant())
         };
@@ -169,7 +169,7 @@ pub(super) fn loadout(hud: &Obj, a: &Obj) -> VarArray {
                 .as_ref()
                 .is_none_or(|items| items.get("held").stringify().is_empty());
         rows.push(&vdict!{
-            "key" => number.to_string(), "icon" => icon(hud, &id), "name" => title, "text" => line,
+            "key" => number.to_string(), "icon" => &icon(hud, &id), "name" => title, "text" => line,
             "selected" => selected, "low" => capacity > 0 && magazine as f64 <= capacity as f64 * 0.25
         }.to_variant());
     }

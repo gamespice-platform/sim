@@ -198,7 +198,7 @@ fn think(io: &mut Obj, node: &mut Obj) {
             event(
                 io,
                 "damage_force",
-                vdict! {"body":body,"force":force,"source":node},
+                vdict! {"body":&body,"force":force,"source":&*node},
             );
         }
         fire(io, node, "OnHurt", body.clone());
@@ -452,7 +452,7 @@ fn teleport(io: &mut Obj, volume: &Obj, entity: Option<&Obj>, info: &AnyDictiona
     event(
         io,
         "teleport",
-        vdict! {"body":body,"to":target,"position":pos},
+        vdict! {"body":&body,"to":&target,"position":pos},
     );
 }
 
@@ -507,7 +507,7 @@ fn volume_edge_stock(io: &mut Obj, node: &mut Obj, info: &Variant, entering: boo
             event(
                 io,
                 "gravity",
-                vdict! {"body":info.get("body").unwrap_or_default(),"scale":scale,"inside":entering},
+                vdict! {"body":&info.get("body").unwrap_or_default(),"scale":scale,"inside":entering},
             );
         }
         _ => {}

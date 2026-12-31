@@ -48,7 +48,7 @@ pub(super) fn starter(monster: &Obj) -> StringName {
         .and_then(|doc| {
             doc.get("entries")
                 .to::<VarDictionary>()
-                .get(StringName::from("starter"))
+                .get(&StringName::from("starter"))
         })
         .map(|v| StringName::from(&v.stringify()))
         .filter(|name| !name.is_empty())

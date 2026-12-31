@@ -43,7 +43,7 @@ pub(crate) fn choices(cat: &mut Obj, def: &Obj) -> VarDictionary {
     for (i, mount) in layout.mounts.iter_shared().enumerate() {
         out.set(
             &mount,
-            layout
+            &layout
                 .choices
                 .at(i)
                 .to::<Array<StringName>>()

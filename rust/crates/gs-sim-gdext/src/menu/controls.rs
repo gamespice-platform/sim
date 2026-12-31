@@ -238,7 +238,7 @@ fn focus(screen: &mut Obj, hooks: u32) {
     let held = screen
         .get("draft")
         .to::<VarDictionary>()
-        .get(id)
+        .get(&id)
         .map(|v| v.stringify())
         .unwrap_or_default();
     let index = choices(screen)
@@ -361,7 +361,7 @@ fn pick(screen: &mut Obj, hooks: u32) {
             status = format!("{name} is {excess} point{plural} over the budget.");
         } else {
             let mut draft = screen.get("draft").to::<VarDictionary>();
-            draft.set(id, item.get_or_nil("id").stringify());
+            draft.set(&id, &item.get_or_nil("id").stringify());
         }
     }
     screen.set("_status_text", &status.to_variant());

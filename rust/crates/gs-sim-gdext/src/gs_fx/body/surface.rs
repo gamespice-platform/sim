@@ -59,7 +59,7 @@ pub(crate) fn surface(radius: f64, lava: bool) -> Option<Gd<Node3D>> {
                     .at(if lava { "LAVA" } else { "ACID" })
                     .stringify(),
             );
-            shaders.set(key, &shader);
+            shaders.set(&key, &shader);
             shader
         },
         |v| v.to::<Gd<Shader>>(),

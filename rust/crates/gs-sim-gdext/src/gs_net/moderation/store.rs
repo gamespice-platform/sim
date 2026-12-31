@@ -75,7 +75,7 @@ fn flush(store: &mut Obj) -> Option<Obj> {
     if !kept.get("ok").booleanize() {
         return Some(kept);
     }
-    let data = vdict! {"format_version"=>1i64,"written_at"=>now(),"punishments"=>records(store,"_records")};
+    let data = vdict! {"format_version"=>1i64,"written_at"=>now(),"punishments"=>&records(store,"_records")};
     let mut written = write(&store.get("path").stringify(), &text(&data))?;
     if !written.get("ok").booleanize() {
         return written
@@ -109,7 +109,7 @@ fn cache_text(store: &mut Obj) -> GString {
     if LAYER.own(store) & 8 != 0 {
         return store.call("_cache_text", &[]).stringify();
     }
-    text(&vdict! {"remote"=>records(store,"_remote"),"pending"=>records(store,"_pending")})
+    text(&vdict! {"remote"=>&records(store,"_remote"),"pending"=>&records(store,"_pending")})
 }
 fn load_records(value: &Variant, mut into: VarDictionary) {
     let Ok(entries) = value.try_to::<godot::builtin::AnyArray>() else {
@@ -123,7 +123,7 @@ fn load_records(value: &Variant, mut into: VarDictionary) {
             continue;
         };
         if record::validate(&record).is_some_and(|v| v.get("ok").booleanize()) {
-            into.set(record.get("id"), record)
+            into.set(&record.get("id"), &record)
         }
     }
 }
@@ -153,7 +153,7 @@ fn restore(store: &mut Obj) {
             "_log_cache",
             vslice![
                 "the kept copy of the shared list is unreadable",
-                vdict! {"path"=>file}
+                vdict! {"path"=>&file}
             ],
         );
         return;
@@ -189,7 +189,7 @@ fn save(store: &mut Obj) {
             "_log_cache",
             vslice![
                 "the shared list could not be kept for the next start",
-                vdict! {"why"=>why}
+                vdict! {"why"=>&why}
             ],
         );
         return;
@@ -228,7 +228,7 @@ impl GSSimPunishmentStore {
         let mut map = table(&store, "_records");
         let key = item.get("id");
         let previous = map.get(&key);
-        map.set(&key, item);
+        map.set(&key, &item);
         let result = if FILE.own(&store) & 1 != 0 {
             store.call("_flush", &[]).try_to().ok()
         } else {
@@ -236,9 +236,9 @@ impl GSSimPunishmentStore {
         };
         if !result.as_ref().is_some_and(|r| r.get("ok").booleanize()) {
             if let Some(previous) = previous {
-                map.set(key, previous)
+                map.set(&key, &previous)
             } else {
-                map.remove(key);
+                map.remove(&key);
             }
         }
         result
@@ -323,7 +323,7 @@ impl GSSimPunishmentStore {
             subject = callback.call(vslice![subject]).stringify()
         }
         if subject.is_empty() {
-            table(&store, "_pending").remove(punishment.get("id"));
+            table(&store, "_pending").remove(&punishment.get("id"));
             return None;
         }
         let mut copy = record::decode(&record::encode(&punishment))?;
@@ -336,14 +336,14 @@ impl GSSimPunishmentStore {
         let id = punishment.get("id");
         if sent.get("ok").booleanize() {
             table(&store, "_pending").remove(&id);
-            table(&store, "_remote").set(id, punishment);
+            table(&store, "_remote").set(&id, &punishment);
             return;
         }
         store.set(
             "remote_failures",
             &(field(&store, "remote_failures") + 1).to_variant(),
         );
-        table(&store, "_pending").set(&id, punishment);
+        table(&store, "_pending").set(&id, &punishment);
         let why = obj(&sent, "error")
             .map(|e| e.get("message"))
             .unwrap_or_default();
@@ -351,7 +351,7 @@ impl GSSimPunishmentStore {
             "_log_cache",
             vslice![
                 "a punishment was kept here but the shared list did not take it",
-                vdict! {"id"=>id,"why"=>why}
+                vdict! {"id"=>&id,"why"=>&why}
             ],
         );
     }
@@ -372,20 +372,20 @@ impl GSSimPunishmentSchema {
             Json::stringify(&evidence.to_variant())
         };
         varray![
-            punishment.get("id"),
+            &punishment.get("id"),
             record::token(field(&punishment, "kind")),
-            punishment.get("subject"),
-            punishment.get("reason"),
-            punishment.get("issuer"),
-            punishment.get("issued_at"),
-            punishment.get("expires_at"),
-            punishment.get("scope"),
-            punishment.get("issuer_immunity"),
+            &punishment.get("subject"),
+            &punishment.get("reason"),
+            &punishment.get("issuer"),
+            &punishment.get("issued_at"),
+            &punishment.get("expires_at"),
+            &punishment.get("scope"),
+            &punishment.get("issuer_immunity"),
             i64::from(punishment.get("revoked").booleanize()),
-            punishment.get("revoked_by"),
-            punishment.get("revoked_at"),
-            punishment.get("revoke_reason"),
-            extra
+            &punishment.get("revoked_by"),
+            &punishment.get("revoked_at"),
+            &punishment.get("revoke_reason"),
+            &extra
         ]
     }
 }

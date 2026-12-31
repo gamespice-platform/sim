@@ -129,7 +129,7 @@ fn stock_places(stats: &mut Obj, points: Variant) -> Variant {
         GString::new(),
         4,
     );
-    cache = varray![stamp, rows];
+    cache = varray![stamp, &rows];
     stats.set("_roam_cache", &cache.to_variant());
     cache.at(1)
 }

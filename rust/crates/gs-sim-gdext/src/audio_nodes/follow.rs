@@ -299,23 +299,23 @@ fn add_row(
     if walking {
         tracked.set(
             body,
-            vdict! {"last":pos,"travelled":0f64,"air":0f64,"grounded":true,"opts":how},
+            &vdict! {"last":pos,"travelled":0f64,"air":0f64,"grounded":true,"opts":&how},
         );
         return;
     }
     let mut row = Dictionary::<GString, Variant>::new();
-    row.set(&GString::from("last"), pos.to_variant());
-    row.set(&GString::from("handle"), 0i64.to_variant());
+    row.set(&GString::from("last"), &pos.to_variant());
+    row.set(&GString::from("handle"), &0i64.to_variant());
     row.set(
         &GString::from("surface"),
-        StringName::default().to_variant(),
+        &StringName::default().to_variant(),
     );
-    row.set(&GString::from("sliding"), how);
+    row.set(&GString::from("sliding"), &how);
     row.set(
         &GString::from("opts"),
-        opts.unwrap_or_default().to_variant(),
+        &opts.unwrap_or_default().to_variant(),
     );
-    tracked.set(body, row);
+    tracked.set(body, &row);
 }
 
 /// Forgets one body (freed or not) and stops its loop.

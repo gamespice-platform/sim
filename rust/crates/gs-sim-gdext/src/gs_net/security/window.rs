@@ -124,7 +124,7 @@ impl GSSimSecurityWindow {
     #[func(gd_self)]
     fn peek(this: Gd<Self>, subject: GString) -> f64 {
         let mut window = this.upcast::<Object>();
-        let Some(list) = table(&window, "_entries").get(subject) else {
+        let Some(list) = table(&window, "_entries").get(&subject) else {
             return 0.;
         };
         count(&mut window, &mut list.to(), ticks())

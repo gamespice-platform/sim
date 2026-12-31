@@ -27,7 +27,7 @@ pub(in crate::fc_tick) fn kind(presentation: &mut Obj, player: &Obj) -> StringNa
                 catalogue
                     .get("_by_id")
                     .to::<VarDictionary>()
-                    .get(id)?
+                    .get(&id)?
                     .try_to()
                     .ok()
             })
@@ -62,7 +62,7 @@ pub(in crate::fc_tick) fn kind(presentation: &mut Obj, player: &Obj) -> StringNa
             avatar
                 .get("parts")
                 .to::<VarDictionary>()
-                .get(body)
+                .get(&body)
                 .map_or_else(GString::new, |v| v.stringify())
         };
         let kit = presentation
@@ -97,14 +97,14 @@ pub(super) fn follow(presentation: &mut Obj, mut player: Obj) {
         return;
     };
     let wear = if custom & 2 != 0 {
-        Callable::from_object_method(presentation, "_wear").bindv(&varray![player])
+        Callable::from_object_method(presentation, "_wear").bindv(&varray![&player])
     } else {
-        Callable::from_object_method(&native, "wear_gear").bindv(&varray![presentation, player])
+        Callable::from_object_method(&native, "wear_gear").bindv(&varray![&*presentation, &player])
     };
     let armour = if custom & 4 != 0 {
-        Callable::from_object_method(presentation, "_wear_armour").bindv(&varray![player])
+        Callable::from_object_method(presentation, "_wear_armour").bindv(&varray![&player])
     } else {
-        Callable::from_object_method(&native, "wear_armour").bindv(&varray![presentation, player])
+        Callable::from_object_method(&native, "wear_armour").bindv(&varray![&*presentation, &player])
     };
     connect(&mut player, "mirror_weapon_changed", &wear);
     if let Some(mut arsenal) = object(&player, "arsenal") {

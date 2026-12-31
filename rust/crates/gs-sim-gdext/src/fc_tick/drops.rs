@@ -528,7 +528,7 @@ fn mirror(drops: &mut Gd<Object>, id: i64, kind: i64, at: Vector3, from: Vector3
     if let Ok(mut host) = drops.clone().try_cast::<Node>() {
         show(&mut host, &mut node, id >= 1_000_000, from);
     }
-    drawn.set(id,vdict!{"node"=>&node,"kind"=>kind,"value"=>value,"from"=>from,"at"=>at,"age"=>0.0,"taker"=>0});
+    drawn.set(id,&vdict!{"node"=>&node,"kind"=>kind,"value"=>value,"from"=>from,"at"=>at,"age"=>0.0,"taker"=>0});
     #[cfg(feature = "present")]
     if let Some(mut rows) = rows(drops) {
         rows.bind_mut().add(id, node, from, at);

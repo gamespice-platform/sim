@@ -286,7 +286,7 @@ fn bodies(
     let (mode, target) = watching(client);
     let watched = if mode == 2 || mode == 4 {
         players
-            .get(StringName::from(&target))
+            .get(&StringName::from(&target))
             .and_then(|v| v.try_to::<Obj>().ok())
     } else {
         None

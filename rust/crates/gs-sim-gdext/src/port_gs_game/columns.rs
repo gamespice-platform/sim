@@ -44,9 +44,9 @@ pub(super) fn of(module: &Obj, session: &Obj) -> VarDictionary {
         seated(&game, session)
             .map(|who| {
                 vdict! {
-                    "points" => who.get("points"),
-                    "kills" => who.get("commons_killed"),
-                    "specials" => who.get("specials_killed"),
+                    "points" => &who.get("points"),
+                    "kills" => &who.get("commons_killed"),
+                    "specials" => &who.get("specials_killed"),
                     "team" => SURVIVORS,
                 }
             })
@@ -56,9 +56,9 @@ pub(super) fn of(module: &Obj, session: &Obj) -> VarDictionary {
             .and_then(|key| entry(&game, "players", &key))
             .map(|who| {
                 vdict! {
-                    "level" => who.get("level"),
-                    "best" => who.get("best"),
-                    "won" => who.get("won"),
+                    "level" => &who.get("level"),
+                    "best" => &who.get("best"),
+                    "won" => &who.get("won"),
                 }
             })
             .unwrap_or_default()
@@ -104,7 +104,7 @@ fn sided(game: &Obj, session: &Obj, stock: &Stock, shown: fn(i64) -> i64) -> Var
             .and_then(|sides| sides.get(&id))
             .map_or(0, |side| int(&side))
     };
-    vdict! { "points" => who.get("points"), "team" => shown(side) }
+    vdict! { "points" => &who.get("points"), "team" => shown(side) }
 }
 
 /// The driver's bank account, which only the server has.
@@ -134,6 +134,6 @@ fn delivery(game: &Obj, session: &Obj) -> Option<VarDictionary> {
     Some(vdict! {
         "money" => whole("money"),
         "deliveries" => whole("deliveries"),
-        "truck" => name,
+        "truck" => &name,
     })
 }

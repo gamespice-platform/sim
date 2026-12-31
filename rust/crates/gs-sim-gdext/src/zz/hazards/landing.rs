@@ -111,7 +111,7 @@ pub(crate) fn pooled(
     } else {
         field(&profile, "dps") / field(&profile, "amount_mult").max(0.0001)
     };
-    table(&pool,"areas").set(id,vdict!{"kind"=>kind,"at"=>at,"radius"=>r,"until"=>now+s,"since"=>now,"amount"=>paid,"owner"=>owner,"profile"=>profile});
+    table(&pool,"areas").set(id,&vdict!{"kind"=>kind,"at"=>at,"radius"=>r,"until"=>now+s,"since"=>now,"amount"=>paid,"owner"=>owner,"profile"=>&profile});
     pool.emit_signal("added", vslice![id, kind, at, r, s]);
     id
 }
@@ -147,7 +147,7 @@ pub(crate) fn add(
         );
     }
     let id = take_id(hazards);
-    table(hazards,"areas").set(id,vdict!{"kind"=>kind,"at"=>at,"radius"=>radius,"until"=>now+seconds,"since"=>now,"amount"=>amount,"owner"=>owner,"height"=>height});
+    table(hazards,"areas").set(id,&vdict!{"kind"=>&kind,"at"=>at,"radius"=>radius,"until"=>now+seconds,"since"=>now,"amount"=>amount,"owner"=>owner,"height"=>height});
     hazards.emit_signal("area_added", vslice![id, kind, at, radius, seconds, height]);
     id
 }

@@ -545,7 +545,7 @@ impl GSSimBusPilot {
 
 pub(crate) fn pose(host: &Obj, key: &GString) -> Transform3D {
     let Some(player) = obj(host, "_world")
-        .and_then(|world| players(&world).get(StringName::from(key)))
+        .and_then(|world| players(&world).get(&StringName::from(key)))
         .and_then(|v| v.try_to::<Obj>().ok())
     else {
         return Transform3D::IDENTITY;

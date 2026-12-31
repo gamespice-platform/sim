@@ -278,7 +278,7 @@ impl GSSimZzTick {
     fn connect_zombie_deaths(this: Gd<Self>, game: Obj, mut horde: Obj) {
         horde.connect(
             "zombie_died",
-            &this.callable("zombie_died").bindv(&varray![game]),
+            &this.callable("zombie_died").bindv(&varray![&game]),
         );
     }
 

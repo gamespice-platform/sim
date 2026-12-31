@@ -126,7 +126,7 @@ impl GSSimFcKillcamLog {
             if attached {
                 saved.push(&true.to_variant());
             }
-            touched.set(&player, saved);
+            touched.set(&player, &saved);
         }
         body.set_visible(shown);
         let id = player.instance_id().to_i64();
@@ -146,7 +146,7 @@ impl GSSimFcKillcamLog {
         if !same {
             body.set_global_position(feet);
             body.set_global_basis(Basis::from_axis_angle(Vector3::UP, yaw.to_radians() as f32));
-            placed.set(id, varray![feet, yaw]);
+            placed.set(id, &varray![feet, yaw]);
         }
         let Some(mut figure) = obj(&player, "figure") else {
             return;

@@ -210,8 +210,8 @@ fn aimed(
     }
     let distance = from.distance_to(at);
     Some(
-        vdict! {"index":node.get("index"),"entity":node,"state":state,"distance":distance,
-        "in_range":distance<=reach,"label":label(rules,&node,&state),"at":at},
+        vdict! {"index":&node.get("index"),"entity":&node,"state":&state,"distance":distance,
+        "in_range":distance<=reach,"label":&label(rules,&node,&state),"at":at},
     )
 }
 
@@ -375,12 +375,12 @@ fn press(
         #[cfg(not(feature = "motor"))]
         let near = None;
         let still = if check.is_valid() && near.is_none() {
-            check.bindv(&varray![user, node])
+            check.bindv(&varray![&user, &node])
         } else {
             Callable::invalid()
         };
         charges::hold(&mut io, &mut node, user, actor, team, seconds, still, near);
-        return vdict! {"entity":node};
+        return vdict! {"entity":&node};
     }
     io.set("user_team", &team.to_variant());
     let ok = operate(&mut io, &mut node, actor);

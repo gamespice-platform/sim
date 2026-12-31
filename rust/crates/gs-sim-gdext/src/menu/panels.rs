@@ -108,7 +108,7 @@ fn sync(stats: &mut Obj) {
         let title = entry
             .get("title")
             .map_or_else(|| GString::from(&name), |v| v.stringify());
-        let col = vdict! {"key":&name,"title":title,"kind":StringName::from("text"),"hidden":mode!="default"};
+        let col = vdict! {"key":&name,"title":title,"kind":&StringName::from("text"),"hidden":mode!="default"};
         let existing = cols.iter_shared().position(|c| key(&c) == name);
         if let Some(i) = existing {
             cols.set(i, &col);

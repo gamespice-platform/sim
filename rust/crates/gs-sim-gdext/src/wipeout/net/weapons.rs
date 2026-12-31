@@ -65,7 +65,7 @@ pub(super) fn receive(wire: &mut Obj, kind: i64, r: &mut Reader, layer: Option<O
         DROP => {
             let name =
                 StringName::from(&PackedByteArray::from(r.read_bytes(64)).get_string_from_utf8());
-            let state = vdict! {"id"=>name,"magazine"=>r.read_varint(),"reserve"=>r.read_varint()};
+            let state = vdict! {"id"=>&name,"magazine"=>r.read_varint(),"reserve"=>r.read_varint()};
             let at = pose(r);
             let [x, y, z] = r.read_vec3_range(-64., 64., 12);
             let seconds = r.read_varint() as f64;

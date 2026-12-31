@@ -431,7 +431,7 @@ pub(crate) fn state(shop: &mut Obj) -> GString {
     } else {
         VarArray::new()
     };
-    Json::stringify(&vdict!{"menu"=>menu,"open"=>is_open,"radius"=>radius(shop,&block),"at"=>at,"closed_message"=>closed,"items"=>rows}.to_variant())
+    Json::stringify(&vdict!{"menu"=>menu,"open"=>is_open,"radius"=>radius(shop,&block),"at"=>&at,"closed_message"=>&closed,"items"=>&rows}.to_variant())
 }
 
 fn backpack(game: &Obj, arsenal: Option<&mut Obj>, tier: i64) -> bool {

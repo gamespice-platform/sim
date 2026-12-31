@@ -37,9 +37,9 @@ fn trailer(bridge: &mut Obj, driver: &Obj) -> VarDictionary {
     let Some(trailer) = obj(driver, "trailer") else {
         return VarDictionary::new();
     };
-    let mut out = vdict! {"trailer_load"=>trailer.get("load_spec")};
+    let mut out = vdict! {"trailer_load"=>&trailer.get("load_spec")};
     if let Some(mut hurt) = obj(&trailer, "damage") {
-        out.set("trailer_damage", damage(&mut hurt));
+        out.set("trailer_damage", &damage(&mut hurt));
         let wrecked =
             obj(&trailer, "wreck").is_some_and(|mut w| w.call("is_wrecked", &[]).booleanize());
         out.set("trailer_wrecked", wrecked);
@@ -54,24 +54,24 @@ pub(super) fn body(bridge: &mut Obj, key: &StringName) -> VarDictionary {
         return VarDictionary::new();
     };
     let truck = obj(&driver, "truck");
-    let mut data = vdict! {"key"=>GString::from(key),"name"=>driver.get("name"),"bot"=>driver.get("is_bot"),"solo"=>driver.get("solo"),"flashlight"=>driver.get("flashlight"),
-    "net_id"=>truck.as_ref().map_or(0,|truck|net_id(bridge,truck)),"on_foot"=>driver.get("on_foot"),
+    let mut data = vdict! {"key"=>&GString::from(key),"name"=>&driver.get("name"),"bot"=>&driver.get("is_bot"),"solo"=>&driver.get("solo"),"flashlight"=>&driver.get("flashlight"),
+    "net_id"=>truck.as_ref().map_or(0,|truck|net_id(bridge,truck)),"on_foot"=>&driver.get("on_foot"),
     "walker_net_id"=>obj(&driver,"walker").map_or(0,|walker|net_id(bridge,&walker)),"peer"=>peer_of(bridge,key)};
     let look = dict(&driver, "site_look");
     if !look.is_empty() {
         data.set("look", look);
     }
     if let Some(truck) = truck {
-        data.set("truck_id", truck.get("truck_id").stringify());
-        data.set("def", truck.get("def"));
+        data.set("truck_id", &truck.get("truck_id").stringify());
+        data.set("def", &truck.get("def"));
         if let Some(trip) = obj(&driver, "trip") {
-            data.set("route", trip.get("route_id").stringify());
+            data.set("route", &trip.get("route_id").stringify());
         }
         if let Some(trailer) = obj(&driver, "trailer") {
             data.set("trailer_net_id", net_id(bridge, &trailer));
         }
         if let Some(mut hurt) = obj(&truck, "damage") {
-            data.set("damage", damage(&mut hurt));
+            data.set("damage", &damage(&mut hurt));
         }
         for (k, v) in trailer(bridge, &driver).iter_shared() {
             data.set(k, v);
@@ -105,7 +105,7 @@ pub(super) fn place(bridge: &mut Obj, key: &StringName) {
         bridge,
         peer,
         11,
-        &vdict! {"at"=>point(driver.get("walk_at").to()),"yaw"=>driver.get("walk_yaw")}
+        &vdict! {"at"=>&point(driver.get("walk_at").to()),"yaw"=>&driver.get("walk_yaw")}
             .to_variant(),
     );
 }
@@ -152,7 +152,7 @@ pub(super) fn damaged(bridge: &mut Obj, key: &StringName, event: &VarDictionary)
         .get("kind")
         .map_or_else(GString::new, |v| v.stringify());
     let mut data =
-        vdict! {"key"=>GString::from(key),"state"=>damage(&mut hurt),"event"=>kind.clone()};
+        vdict! {"key"=>&GString::from(key),"state"=>&damage(&mut hurt),"event"=>&kind.clone()};
     if trailer {
         data.set("body", "trailer");
     }
@@ -164,8 +164,8 @@ pub(super) fn damaged(bridge: &mut Obj, key: &StringName, event: &VarDictionary)
         if kind == "wrecked"
             && let Some(pos) = origin
         {
-            data.set("at", point(pos));
-            data.set("velocity", point(velocity));
+            data.set("at", &point(pos));
+            data.set("velocity", &point(velocity));
         } else {
             let piece = event.get("id").map_or_else(
                 || {
@@ -176,13 +176,13 @@ pub(super) fn damaged(bridge: &mut Obj, key: &StringName, event: &VarDictionary)
                 },
                 |v| v.stringify(),
             );
-            data.set("velocities", vdict! {piece.clone()=>point(velocity)});
+            data.set("velocities", &vdict! {&piece.clone()=>&point(velocity)});
             if let Some(pos) = origin
                 && piece.to_string().contains("cargo_")
             {
                 data.set(
                     "crates",
-                    varray![varray![
+                    &varray![&varray![
                         pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z
                     ]],
                 );
@@ -220,7 +220,7 @@ fn trailer_state(bridge: &mut Obj, trailer: &Obj, data: &VarDictionary) {
     };
     apply_state(&mut breakage, state, VarDictionary::new());
     if data.get("trailer_wrecked").is_some_and(|v| v.booleanize()) {
-        breakage.emit_signal("broke",vslice![vdict!{"kind"=>"wrecked","at"=>trailer.get("global_position"),"velocity"=>Vector3::ZERO}]);
+        breakage.emit_signal("broke",vslice![vdict!{"kind"=>"wrecked","at"=>&trailer.get("global_position"),"velocity"=>Vector3::ZERO}]);
     }
 }
 fn apply_damage(bridge: &mut Obj, data: &VarDictionary) {

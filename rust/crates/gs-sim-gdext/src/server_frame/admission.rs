@@ -101,7 +101,7 @@ pub(super) fn transition(session: &mut Obj, to: i64) -> bool {
             "warn",
             "session",
             "invalid state transition",
-            vdict! {"user"=>label,"from"=>states.get(from as usize).copied().unwrap_or("?"),"to"=>states.get(to as usize).copied().unwrap_or("?")},
+            vdict! {"user"=>&label,"from"=>states.get(from as usize).copied().unwrap_or("?"),"to"=>states.get(to as usize).copied().unwrap_or("?")},
         );
         return false;
     }
@@ -377,7 +377,7 @@ fn admission(server: &mut Obj, address: &GString, session: Option<&Obj>) -> Opti
                     "error",
                     "server",
                     "a gs_ban_source is registered but cannot answer check_admission(uid, address); its bans are enforced by nothing",
-                    vdict! {"service"=>source.to_variant().stringify()},
+                    vdict! {"service"=>&source.to_variant().stringify()},
                 );
             }
             None
@@ -452,7 +452,7 @@ fn connect(server: &mut Obj, peer: i64) {
             "warn",
             "server",
             "connection refused: too many attempts",
-            vdict! {"from"=>address},
+            vdict! {"from"=>&address},
         );
         super::signon::close(server, peer);
         return;
@@ -474,7 +474,7 @@ fn connect(server: &mut Obj, peer: i64) {
                 "info",
                 "server",
                 "connection refused",
-                vdict! {"from"=>address,"why"=>error.get("detail")},
+                vdict! {"from"=>&address,"why"=>&error.get("detail")},
             );
             super::signon::reject_peer(server, peer, &error.get("message").stringify());
         }
@@ -494,7 +494,7 @@ fn connect(server: &mut Obj, peer: i64) {
         "info",
         "server",
         "client connecting",
-        vdict! {"userid"=>id,"from"=>address},
+        vdict! {"userid"=>id,"from"=>&address},
     );
     server.call("_wake_from_hibernation", &[]);
     server.emit_signal("client_state_changed", vslice![session]);
@@ -502,7 +502,7 @@ fn connect(server: &mut Obj, peer: i64) {
         events::fire(
             &mut bus,
             "client_connect",
-            vdict! {"userid"=>id,"address"=>address},
+            vdict! {"userid"=>id,"address"=>&address},
         );
     }
     super::signon::challenge(server, &session);
@@ -532,14 +532,14 @@ fn disconnect(server: &mut Obj, peer: i64) {
         "info",
         "server",
         "client disconnected",
-        vdict! {"userid"=>id,"name"=>name,"played"=>played},
+        vdict! {"userid"=>id,"name"=>&name,"played"=>played},
     );
     server.emit_signal("client_disconnected", vslice![session, ""]);
     if let Some(mut bus) = obj(server, "events") {
         events::fire(
             &mut bus,
             "client_disconnect",
-            vdict! {"userid"=>id,"name"=>name},
+            vdict! {"userid"=>id,"name"=>&name},
         );
     }
     server.call("_maybe_hibernate", &[]);

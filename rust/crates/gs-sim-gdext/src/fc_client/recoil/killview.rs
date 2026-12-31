@@ -48,7 +48,7 @@ impl GSSimFcRecoil {
         }
         let player = obj(&client, "player");
         if player.as_ref().is_some_and(|p| who::living(&mut p.clone())) {
-            client.set("_pending_killview", &varray![clip, info].to_variant());
+            client.set("_pending_killview", &varray![&clip, &info].to_variant());
             return;
         }
         client.set("_pending_killview", &VarArray::new().to_variant());
@@ -76,7 +76,7 @@ impl GSSimFcRecoil {
             let callback = self
                 .to_gd()
                 .callable("resume_killview")
-                .bindv(&varray![client, turn, id, clip, info]);
+                .bindv(&varray![&client, turn, id, &clip, &info]);
             timer.connect("timeout", &callback);
             return;
         }
@@ -177,7 +177,7 @@ fn play(client: &mut Obj, clip: VarDictionary, info: VarDictionary) {
     let mut shown = info.duplicate_shallow();
     shown.set(
         "killer",
-        info.get("killer")
+        &info.get("killer")
             .map_or_else(GString::new, |v| v.stringify()),
     );
     shown.set(
@@ -194,7 +194,7 @@ fn play(client: &mut Obj, clip: VarDictionary, info: VarDictionary) {
         .map(|d| d.get("display_name").stringify())
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| weapon.capitalize());
-    shown.set("weapon", label);
+    shown.set("weapon", &label);
     if let Some(mut arms) = obj(client, "_killer_arms_pov") {
         arms.set("kill_weapon", &id.to_variant());
     }

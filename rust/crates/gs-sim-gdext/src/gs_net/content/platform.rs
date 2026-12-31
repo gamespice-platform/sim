@@ -72,7 +72,7 @@ impl GSSimPlatformHub {
         this.upcast::<Object>()
             .get("_players")
             .to::<VarDictionary>()
-            .get(key)?
+            .get(&key)?
             .try_to()
             .ok()
     }
@@ -186,7 +186,7 @@ impl GSSimGameModuleNode {
         if pending.contains_key(&id) || table(&module, "_keys_by_userid").contains_key(&id) {
             return;
         }
-        pending.set(id, true);
+        pending.set(&id, true);
         let gated = module.call("_hold", vslice![session]).booleanize();
         module.call("_admit", vslice![session, gated]);
     }

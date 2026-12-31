@@ -161,7 +161,7 @@ fn atlas(cache: &mut VarDictionary, mesh: &Instance, sk: &Skel, side: &str) -> V
     let Some(source) = mesh.get_mesh() else {
         return Vector2::ZERO;
     };
-    let key = varray![source.instance_id().to_i64(), GString::from(side)];
+    let key = varray![source.instance_id().to_i64(), &GString::from(side)];
     if let Some(value) = cache.get(&key)
         && let Ok(pair) = value.try_to::<VarArray>()
         && pair.len() == 2
@@ -170,7 +170,7 @@ fn atlas(cache: &mut VarDictionary, mesh: &Instance, sk: &Skel, side: &str) -> V
         return pair.at(1).to();
     }
     let uv = scan(mesh, sk, side);
-    cache.set(&key, varray![source, uv]);
+    cache.set(&key, &varray![&source, uv]);
     uv
 }
 

@@ -83,8 +83,8 @@ fn note_refusal(op: &Obj, result: &Variant) {
             "debug",
             "inventory operation refused",
             &vdict! {
-                "actor" => op.get("actor"), "op" => op.get("kind"),
-                "code" => why(result, "code"), "why" => why(result, "message")
+                "actor" => &op.get("actor"), "op" => &op.get("kind"),
+                "code" => &why(result, "code"), "why" => &why(result, "message")
             },
         );
     }
@@ -117,8 +117,8 @@ fn commit(manager: &mut Obj, op: &Obj) -> Variant {
             "error",
             "an inventory operation failed after it had been validated",
             &vdict! {
-                "actor" => op.get("actor"), "op" => op.get("kind"),
-                "why" => why(&result, "message")
+                "actor" => &op.get("actor"), "op" => &op.get("kind"),
+                "why" => &why(&result, "message")
             },
         );
         return result;
@@ -126,7 +126,7 @@ fn commit(manager: &mut Obj, op: &Obj) -> Variant {
     let history = manager.get("_history");
     history.call(
         "append",
-        &[vdict! {"op" => op.to_variant(), "before" => before}.to_variant()],
+        &[vdict! {"op" => &op.to_variant(), "before" => &before}.to_variant()],
     );
     for _ in KEPT..list(manager, "_history").len() {
         history.call("remove_at", vslice![0i64]);
@@ -250,7 +250,7 @@ fn rebuild(
             log(
                 "warn",
                 "a decided inventory op no longer applies after a rewind",
-                &vdict! {"op" => op.get("kind"), "why" => why(&result, "message")},
+                &vdict! {"op" => &op.get("kind"), "why" => &why(&result, "message")},
             );
         }
     }
@@ -373,15 +373,15 @@ pub(super) fn op_dictionary(op: &Obj) -> VarDictionary {
     let state = any_dict::element(&op.get("state")).duplicate_deep();
     vdict! {
         "kind" => number(op, "kind"),
-        "from" => text("from_container"),
+        "from" => &text("from_container"),
         "from_uid" => number(op, "from_uid"),
-        "to" => text("to_container"),
-        "cell" => varray![i64::from(cell.x), i64::from(cell.y)],
+        "to" => &text("to_container"),
+        "cell" => &varray![i64::from(cell.x), i64::from(cell.y)],
         "rotated" => op.get("to_rotated").booleanize(),
         "to_uid" => number(op, "to_uid"),
         "count" => number(op, "count"),
-        "item" => text("item"),
-        "state" => state
+        "item" => &text("item"),
+        "state" => &state
     }
 }
 

@@ -49,7 +49,7 @@ fn page(link: &mut Obj, packet: VarDictionary) {
         .unwrap_or_default();
     held.set(
         index,
-        vdict! {"seq"=>seq,"pages"=>count,"rows"=>rows,"t"=>now},
+        &vdict! {"seq"=>seq,"pages"=>count,"rows"=>&rows,"t"=>now},
     );
     if index == 0 {
         let mut head = packet.duplicate_shallow();
@@ -103,7 +103,7 @@ fn page(link: &mut Obj, packet: VarDictionary) {
                 if let Ok(row) = row.try_to::<VarDictionary>()
                     && let Some(id) = row.get("peer")
                 {
-                    fresh.set(id, true)
+                    fresh.set(&id, true)
                 }
             }
         }
@@ -123,7 +123,7 @@ fn page(link: &mut Obj, packet: VarDictionary) {
                 if seen.contains_key(&id) || (old && fresh.contains_key(&id)) {
                     continue;
                 }
-                seen.set(id, true);
+                seen.set(&id, true);
             }
             rows.push(&row);
         }
@@ -133,7 +133,7 @@ fn page(link: &mut Obj, packet: VarDictionary) {
             held.remove(key);
         }
     }
-    board.set("players", rows);
+    board.set("players", &rows);
     board.set("seq", newest);
     if partial {
         board.set("partial", true)

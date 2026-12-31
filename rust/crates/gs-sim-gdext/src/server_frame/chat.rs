@@ -143,7 +143,7 @@ fn send_one(chat: &mut Obj, session: &Obj, text: &GString) {
     let Some(mut server) = obj(chat, "server") else {
         return;
     };
-    let line = vdict! {"kind"=>"system","name"=>chat.get("system_prefix"),"text"=>text};
+    let line = vdict! {"kind"=>"system","name"=>&chat.get("system_prefix"),"text"=>text};
     deliver(chat, &mut server, session, &line);
 }
 fn all(chat: &mut Obj, text: &GString) {
@@ -154,7 +154,7 @@ fn all(chat: &mut Obj, text: &GString) {
     let Some(mut server) = obj(chat, "server") else {
         return;
     };
-    let line = vdict! {"kind"=>"system","name"=>chat.get("system_prefix"),"text"=>text};
+    let line = vdict! {"kind"=>"system","name"=>&chat.get("system_prefix"),"text"=>text};
     for session in sessions::sessions(&mut server, true) {
         deliver(chat, &mut server, &session, &line);
     }
@@ -172,7 +172,7 @@ fn publish(chat: &mut Obj, session: &Obj, text: &GString, team_only: bool) {
     } else {
         session.get("permissions").booleanize()
     };
-    let payload = vdict! {"kind"=>if team_only{"team"}else{"all"},"userid"=>session.get("userid"),"name"=>session.get("display_name"),"text"=>text,"admin"=>admin};
+    let payload = vdict! {"kind"=>if team_only{"team"}else{"all"},"userid"=>&session.get("userid"),"name"=>&session.get("display_name"),"text"=>text,"admin"=>admin};
     let custom = CHAT.own(chat) & 4 != 0;
     for other in sessions::sessions(&mut server, true) {
         if team_only
@@ -248,7 +248,7 @@ fn submit(chat: &mut Obj, mut session: Obj, raw: GString, team_only: bool) -> Va
         && let Some(event) = events::fire(
             &mut bus,
             "player_chat",
-            vdict! {"userid"=>userid,"name"=>session.get("display_name"),"text"=>&text,"team_only"=>team_only,"session"=>&session},
+            vdict! {"userid"=>userid,"name"=>&session.get("display_name"),"text"=>&text,"team_only"=>team_only,"session"=>&session},
         )
     {
         if event.get("cancelled").booleanize() {
@@ -285,7 +285,7 @@ fn submit(chat: &mut Obj, mut session: Obj, raw: GString, team_only: bool) -> Va
         "_log_chat",
         vslice![
             "chat",
-            vdict! {"user"=>label,"team"=>team_only,"text"=>&text}
+            vdict! {"user"=>&label,"team"=>team_only,"text"=>&text}
         ],
     );
     chat.emit_signal("message_sent", vslice![session, text, team_only]);
@@ -416,7 +416,7 @@ impl GSSimServerChat {
             return;
         };
         let name = GString::from(format!("{} {from}", chat.get("admin_prefix").stringify()));
-        let payload = vdict! {"kind"=>"admin","name"=>name,"text"=>&text};
+        let payload = vdict! {"kind"=>"admin","name"=>&name,"text"=>&text};
         let mut recipients = 0i64;
         for mut session in sessions::sessions(&mut server, true) {
             let allowed = if SESSION.own(&session) & 16 != 0 {
@@ -437,7 +437,7 @@ impl GSSimServerChat {
             "_log_chat",
             vslice![
                 "admin chat",
-                vdict! {"from"=>from,"text"=>text,"recipients"=>recipients}
+                vdict! {"from"=>&from,"text"=>&text,"recipients"=>recipients}
             ],
         );
     }
@@ -451,7 +451,7 @@ fn submit_line(link: &mut Obj, text: GString, team: bool) -> bool {
     packets::reply(
         link,
         &StringName::from("chat.submit"),
-        vdict! {"text"=>text,"team"=>team},
+        vdict! {"text"=>&text,"team"=>team},
         2,
     )
 }

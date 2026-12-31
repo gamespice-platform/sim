@@ -144,7 +144,7 @@ pub(super) fn texture(p: &Piece, path: &str) -> Option<Gd<Texture2D>> {
         .get_setting("gs_cloud/late_groups/pending")
         .booleanize();
     if tex.is_some() || !pending {
-        cache.set(path, tex.to_variant());
+        cache.set(path, &tex.to_variant());
     }
     tex
 }

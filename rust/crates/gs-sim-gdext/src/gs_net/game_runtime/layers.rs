@@ -135,7 +135,7 @@ fn pump(pipe: &mut Obj, delta: f64) {
                     vslice![
                         "game.map_layer",
                         "frame not sent",
-                        vdict! {"peer"=>peer,"why"=>why}
+                        vdict! {"peer"=>peer,"why"=>&why}
                     ],
                 );
             }
@@ -162,7 +162,7 @@ fn take(pipe: &Obj, m: &Obj) -> PackedByteArray {
     if offset == 0 {
         incoming.set(
             &key,
-            vdict! {"seq"=>seq,"total"=>total,"data"=>PackedByteArray::new()},
+            &vdict! {"seq"=>seq,"total"=>total,"data"=>&PackedByteArray::new()},
         );
     }
     let Some(mut row) = incoming
@@ -181,7 +181,7 @@ fn take(pipe: &Obj, m: &Obj) -> PackedByteArray {
     }
     got.extend_array(&m.get("data").to::<PackedByteArray>());
     if (got.len() as i64) < total {
-        row.set("data", got);
+        row.set("data", &got);
         return PackedByteArray::new();
     }
     incoming.remove(&key);
@@ -239,7 +239,7 @@ fn doc(layer: &mut Obj) -> VarDictionary {
     if !stock(&DOCUMENT, layer, 1) {
         return layer.call("to_dict", &[]).to();
     }
-    let mut out = vdict! {"format"=>"gs-map-layer","version"=>1,"map"=>layer.get("map_id")};
+    let mut out = vdict! {"format"=>"gs-map-layer","version"=>1,"map"=>&layer.get("map_id")};
     let items = map(layer, "_items");
     for key in [
         "props",
@@ -254,12 +254,12 @@ fn doc(layer: &mut Obj) -> VarDictionary {
         if let Some(value) = items.get(key)
             && !value.to::<AnyDictionary>().is_empty()
         {
-            out.set(key, value.call("duplicate", vslice![true]));
+            out.set(key, &value.call("duplicate", vslice![true]));
         }
     }
     let world = layer.get("_world_ops");
     if !world.call("is_empty", &[]).booleanize() {
-        out.set("world", world.call("duplicate", vslice![true]));
+        out.set("world", &world.call("duplicate", vslice![true]));
     }
     out
 }
@@ -309,7 +309,7 @@ fn flush(host: &mut Obj) {
                 announce(host, peer);
             }
         } else if !viewers.is_empty() {
-            let payload = encode(vdict! {"ops"=>dirty.values_array()}, false);
+            let payload = encode(vdict! {"ops"=>&dirty.values_array()}, false);
             for peer in viewers {
                 queue(&mut pipe, peer, OPS, seq, name.clone(), payload.clone());
             }
@@ -332,7 +332,7 @@ fn flush(host: &mut Obj) {
                 EDIT,
                 seq,
                 name,
-                encode(vdict! {"ops"=>dirty.values_array()}, false),
+                encode(vdict! {"ops"=>&dirty.values_array()}, false),
             );
         }
         host.clone().cast::<Node>().set_process(true);

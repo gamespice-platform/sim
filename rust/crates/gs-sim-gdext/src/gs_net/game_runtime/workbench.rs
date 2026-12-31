@@ -105,7 +105,7 @@ fn issue(host: &mut Obj, message: Obj, peer: i64) {
         && let Some(mut log) = field(host, "_log_script")
     {
         let why = field(&status, "error").map_or(Variant::nil(), |error| error.get("message"));
-        let mut data = vdict! {"why"=>why};
+        let mut data = vdict! {"why"=>&why};
         if peer != 0 {
             data.set("peer", peer);
         }
@@ -203,7 +203,7 @@ fn show(feed: &mut Obj, players: VarArray, maps: VarArray, current: GString) {
         );
         panel.call("set_players", vslice![players]);
     }
-    let both = varray![maps, current].to_variant();
+    let both = varray![&maps, &current].to_variant();
     if panel.has_method("set_maps") && feed.get("_shown_maps") != both {
         feed.set("_shown_maps", &both.call("duplicate", vslice![true]));
         panel.call("set_maps", vslice![maps, current]);
@@ -364,7 +364,7 @@ impl INode for GSSimGameWorkbench {
                     vslice![
                         "game.workbench",
                         "workbench key pressed but no panel",
-                        vdict! {"reason"=>why}
+                        vdict! {"reason"=>&why}
                     ],
                 );
             }

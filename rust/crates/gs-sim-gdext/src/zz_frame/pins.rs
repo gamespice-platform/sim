@@ -20,7 +20,7 @@ pub(super) fn player(client: &Obj, session: i64) -> Option<Gd<Node3D>> {
     }
     let game = obj(client, "game")?;
     dict(&game, "players")
-        .get(StringName::from(format!("u{session}").as_str()))?
+        .get(&StringName::from(format!("u{session}").as_str()))?
         .try_to()
         .ok()
 }

@@ -93,7 +93,7 @@ fn spawn(
     let expires = tick + (float(&drops.get("life_sec")) * rate as f64) as i64;
     drops.get("_live").to::<VarDictionary>().set(
         id,
-        vdict! {"pickup"=>pickup, "kind"=>kind, "value"=>value, "expires"=>expires},
+        &vdict! {"pickup"=>&pickup, "kind"=>kind, "value"=>value, "expires"=>expires},
     );
     if let Some(mut deadlines) = object(drops, "_deadlines") {
         if let Ok(mut native) = deadlines.clone().try_cast::<GSSimDeadlines>() {

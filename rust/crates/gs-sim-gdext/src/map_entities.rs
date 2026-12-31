@@ -233,7 +233,7 @@ fn report_stock(io: &mut Obj, node: &Obj, key: &str, value: Variant) {
     let now = whole(io, "now");
     io.emit_signal("state_changed", &vslice![node, key, value, now]);
     if flag(io, "record_history") {
-        let entry = vdict! {"tick":now,"entity":node.get("index"),"name":node.get("targetname"),"key":key,"value":value};
+        let entry = vdict! {"tick":now,"entity":&node.get("index"),"name":&node.get("targetname"),"key":key,"value":&value};
         if let Ok(mut history) = io.get("history").try_to::<VarArray>() {
             history.push(&entry.to_variant());
         }

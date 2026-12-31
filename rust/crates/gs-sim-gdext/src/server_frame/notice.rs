@@ -65,7 +65,7 @@ fn bounded(script: &mut Obj, raw: &VarDictionary) -> VarDictionary {
                 limit,
             );
             if !field.is_empty() {
-                out.set(key, field)
+                out.set(key, &field)
             }
         }
     }
@@ -81,7 +81,7 @@ fn bounded(script: &mut Obj, raw: &VarDictionary) -> VarDictionary {
         }
         let text = super::chat::clean(&raw, max);
         if !text.is_empty() {
-            out.set("text", text)
+            out.set("text", &text)
         }
     }
     let seconds = super::services::number(raw, "seconds", -1.0);
@@ -102,7 +102,7 @@ fn bounded(script: &mut Obj, raw: &VarDictionary) -> VarDictionary {
         if max > 0 && size > max {
             script.call("_report", vslice!["sv_notice_max_data_bytes", max, size]);
         } else {
-            out.set("data", data.to::<VarDictionary>().duplicate_deep())
+            out.set("data", &data.to::<VarDictionary>().duplicate_deep())
         }
     }
     out
@@ -140,7 +140,7 @@ fn wire(notice: &mut Obj) -> VarDictionary {
     let Some(script) = notice.get_script() else {
         return VarDictionary::new();
     };
-    let raw = vdict! {"cue"=>notice.get("cue"),"text"=>notice.get("text"),"seconds"=>notice.get("seconds"),"topic"=>notice.get("topic"),"data"=>notice.get("data")};
+    let raw = vdict! {"cue"=>&notice.get("cue"),"text"=>&notice.get("text"),"seconds"=>&notice.get("seconds"),"topic"=>&notice.get("topic"),"data"=>&notice.get("data")};
     bounded(&mut script.upcast(), &raw)
 }
 fn send(server: &mut Obj, session: &Obj, payload: VarDictionary) -> bool {

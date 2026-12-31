@@ -25,7 +25,7 @@ fn names(entries: &VarDictionary) -> Vec<StringName> {
 fn index(rows: impl Iterator<Item = (usize, Obj)>) -> VarDictionary {
     let mut ids = VarDictionary::new();
     for (i, row) in rows {
-        ids.set(row.get("id"), i as i64);
+        ids.set(&row.get("id"), i as i64);
     }
     ids
 }
@@ -45,7 +45,7 @@ pub(super) fn write_avatar(w: &mut Writer, schema: &Obj, avatar: &Obj) {
         .into_iter()
         .filter_map(|key| {
             let slot = slots.get(&key)?.to::<i64>();
-            let part = parts.get(worn.get(&key)?)?.to::<i64>();
+            let part = parts.get(&worn.get(&key)?)?.to::<i64>();
             Some((key, slot, part))
         })
         .collect::<Vec<_>>();
@@ -91,7 +91,7 @@ pub(super) fn read_avatar(bridge: &Obj, r: &mut Reader) -> Option<Obj> {
             return None;
         }
         let part = parts.at(part).try_to::<Obj>().ok()?;
-        worn.set(&key, part.get("id"));
+        worn.set(&key, &part.get("id"));
         let count = r.read_bits(2);
         let mut rgb = colours
             .get(&key)
@@ -110,7 +110,7 @@ pub(super) fn read_avatar(bridge: &Obj, r: &mut Reader) -> Option<Obj> {
             }
         }
         if count > 0 {
-            colours.set(key, rgb);
+            colours.set(&key, &rgb);
         }
     }
     (!r.exhausted).then_some(avatar)
@@ -158,9 +158,9 @@ pub(super) fn read_loadout(bridge: &Obj, r: &mut Reader) -> Option<Obj> {
         if slot.is_empty() || item.is_empty() {
             continue;
         }
-        entries.set(&slot, item);
+        entries.set(&slot, &item);
         if amount > 0 {
-            counts.set(slot, amount);
+            counts.set(&slot, amount);
         }
     }
     Some(loadout)
@@ -175,7 +175,7 @@ pub(super) fn wear(monster: &mut Obj, loadout: Obj) {
     let trait_id = loadout
         .get("entries")
         .to::<VarDictionary>()
-        .get(StringName::from("trait"))
+        .get(&StringName::from("trait"))
         .and_then(|v| v.try_to::<StringName>().ok())
         .filter(|v| !v.is_empty())
         .unwrap_or_else(|| StringName::from("nimble"));

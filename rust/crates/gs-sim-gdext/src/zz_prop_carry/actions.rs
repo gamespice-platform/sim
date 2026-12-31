@@ -122,7 +122,7 @@ fn seconds(game: &Obj, config: &Obj, loot: &mut Obj, id: i64) -> f64 {
         return 0.;
     }
     let own = obj(game, "boxes")
-        .and_then(|boxes| dict(&boxes, "types").get(row.get("item")?))
+        .and_then(|boxes| dict(&boxes, "types").get(&row.get("item")?))
         .and_then(|v| v.try_to::<VarDictionary>().ok())
         .and_then(|row| row.get("open_seconds"))
         .map_or(0., |v| float(&v));

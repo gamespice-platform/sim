@@ -97,9 +97,9 @@ fn live(
     };
     let tick = int(&game.get("_tick"));
     let since = int(&arsenal.get("_charge_started"));
-    let left = (ticks(int(&params.get(StringName::from("fuse_ticks"))?)) - (tick - since)).max(1);
+    let left = (ticks(int(&params.get(&StringName::from("fuse_ticks"))?)) - (tick - since)).max(1);
     let id = params
-        .get(StringName::from("projectile_id"))
+        .get(&StringName::from("projectile_id"))
         .unwrap_or_else(|| def.get("id"));
     spawn.set("id", &id.stringify().to_variant());
     spawn.set("origin", &who::muzzle(player).to_variant());
@@ -123,7 +123,7 @@ fn live(
     spawn
         .get("meta")
         .to::<VarDictionary>()
-        .set(StringName::from("dropped"), true);
+        .set(&StringName::from("dropped"), true);
     if !PROJECTILES.extends(layer) || PROJECTILES.own(layer) != 0 {
         layer.call("launch", &vslice![spawn]);
     } else if let Some(mut flying) =

@@ -70,7 +70,7 @@ fn adopt(owner: &mut Obj, id: i64, kind: StringName, at: Vector2) {
         godot_warn!("Unknown server hazard {} at placement {}", kind, id);
         return;
     };
-    rows(owner).set(id, vdict! {"def"=>def.clone(),"at"=>at,"owner"=>0i64});
+    rows(owner).set(id, &vdict! {"def"=>&def.clone(),"at"=>at,"owner"=>0i64});
     changed(owner);
     owner.emit_signal("placed", vslice![id, def, at]);
 }

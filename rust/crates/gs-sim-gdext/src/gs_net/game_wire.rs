@@ -122,7 +122,7 @@ fn decode_loadout(message: &mut Obj, r: &mut Reader) {
         let kind = r.read_bits(2);
         let looping = r.read_bits(1) != 0;
         let clip = string(r, 64);
-        entries.push(&vdict! {"id"=>id,"kind"=>kind,"loop"=>looping,"clip"=>clip}.to_variant());
+        entries.push(&vdict! {"id"=>&id,"kind"=>kind,"loop"=>looping,"clip"=>&clip}.to_variant());
     }
     message.set("entries", &entries.to_variant());
     let mut worn = PackedStringArray::new();

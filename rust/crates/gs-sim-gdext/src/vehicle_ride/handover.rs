@@ -92,18 +92,18 @@ pub(super) fn stow(
         } else {
             let of = obj(vehicle, "def").map_or_else(Variant::nil, |def| def.get("id"));
             let mut fields = VarDictionary::new();
-            fields.set("vehicle", of.stringify());
-            fields.set("seat", seat.get("id").stringify());
-            fields.set("path", path.to_variant().stringify());
+            fields.set("vehicle", &of.stringify());
+            fields.set("seat", &seat.get("id").stringify());
+            fields.set("path", &path.to_variant().stringify());
             warn("a seat names a node its vehicle does not have", fields);
         }
     }
     let parent = node.get_parent();
     let mut record = VarDictionary::new();
-    record.set("node", node.to_variant());
+    record.set("node", &node.to_variant());
     record.set(
         "parent",
-        parent.as_ref().map_or_else(Variant::nil, |p| p.to_variant()),
+        &parent.as_ref().map_or_else(Variant::nil, |p| p.to_variant()),
     );
     record.set("transform", node.get_global_transform());
     let (mut layer, mut mask, mut solid) = (0i64, 0i64, false);
@@ -119,7 +119,7 @@ pub(super) fn stow(
     record.set("had_collision", solid);
     ride.get("_stowed")
         .to::<VarDictionary>()
-        .set(rider, record.to_variant());
+        .set(rider, &record.to_variant());
     if let Some(mut parent) = parent {
         parent.remove_child(&node);
     }

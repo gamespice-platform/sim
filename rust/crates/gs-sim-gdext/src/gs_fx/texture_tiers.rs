@@ -114,7 +114,7 @@ fn put(job: Put) {
             return;
         };
         if copy != texture {
-            copy.set_meta(DERIVED, &varray![texture, make].to_variant());
+            copy.set_meta(DERIVED, &varray![&texture, &make].to_variant());
         }
         texture = copy;
     }

@@ -97,7 +97,7 @@ fn point(
     }
     anchors
         .get(&at)
-        .or_else(|| anchors.get(name("fore")))
+        .or_else(|| anchors.get(&name("fore")))
         .map_or(Vector3::ZERO, |v| v.to())
         + offset
 }
@@ -120,7 +120,7 @@ fn add(
     let right =
         point(&anchors, hands.get("right"), right_at, right_off) - seq.get("_grip").to::<Vector3>();
     seq.get("phases").to::<VarArray>().push(
-        &vdict! {"name"=>phase,"w"=>weight,"gun"=>gun,"left"=>left,"right"=>right}.to_variant(),
+        &vdict! {"name"=>&phase,"w"=>weight,"gun"=>&gun,"left"=>left,"right"=>right}.to_variant(),
     );
 }
 fn reach(from: &VarArray, to: &mut VarArray, seconds: f64) {
@@ -184,11 +184,11 @@ fn finish(seq: &mut Obj, zee: bool) {
         .map(|p| num(&p.to(), "w", 0.))
         .sum::<f64>()
         .max(0.0001);
-    let fore = anchors.get(name("fore")).map_or(Vector3::ZERO, |v| v.to());
+    let fore = anchors.get(&name("fore")).map_or(Vector3::ZERO, |v| v.to());
     let rest = Vector3::ZERO;
-    let mut left = varray![key(0., fore, rest)];
-    let mut right = varray![key(0., rest, rest)];
-    let mut poses = varray![key(0., rest, rest)];
+    let mut left = varray![&key(0., fore, rest)];
+    let mut right = varray![&key(0., rest, rest)];
+    let mut poses = varray![&key(0., rest, rest)];
     let mut time = 0.0;
     let mut last = 0.0;
     let mut seated = -1.0;
@@ -215,7 +215,7 @@ fn finish(seq: &mut Obj, zee: bool) {
         let row = own
             .get(&pose)
             .or_else(|| gun.get(&pose))
-            .unwrap_or_else(|| gun.at(name("rest")));
+            .unwrap_or_else(|| gun.at(&name("rest")));
         let row = array(&row);
         left.push(&key(end, phase.at("left").to(), rest));
         right.push(&key(end, phase.at("right").to(), rest));
@@ -296,13 +296,13 @@ fn send(seq: &mut Obj, zee: bool) {
     let anchors = crate::any_dict::element(&seq.get("_anchors"));
     let grip = seq.get("_grip").to::<Vector3>();
     let right = anchors
-        .get(name("right"))
+        .get(&name("right"))
         .map_or(Vector3::RIGHT, |v| v.to());
     let aim = if zee {
         Transform3D::IDENTITY
     } else {
         anchors
-            .get(name("to_aim"))
+            .get(&name("to_aim"))
             .map_or(Transform3D::IDENTITY, |v| v.to())
     };
     let b = aim.basis;
@@ -360,7 +360,7 @@ fn send(seq: &mut Obj, zee: bool) {
         for row in seq.get("phases").to::<VarArray>().iter_shared() {
             let phase = row.to::<VarDictionary>();
             times.extend([
-                kinds.get(phase.at("name")).map_or(0., |v| v.to()),
+                kinds.get(&phase.at("name")).map_or(0., |v| v.to()),
                 num(&phase, "t0", 0.),
                 num(&phase, "t1", 0.),
             ]);
@@ -408,7 +408,7 @@ fn send(seq: &mut Obj, zee: bool) {
                 index as f64,
                 row.at(0).to::<f64>(),
                 row.at(1).to::<f64>(),
-                modes.get(row.at(2).stringify()).map_or(0., |v| v.to()),
+                modes.get(&row.at(2).stringify()).map_or(0., |v| v.to()),
                 at.x as f64,
                 at.y as f64,
                 at.z as f64,
@@ -508,7 +508,7 @@ fn stock(
         || name("generic"),
         |art| super::reload_begin::style(art, zee),
     );
-    let grip = anchors.get(name("grip")).map_or(Vector3::ZERO, |v| v.to());
+    let grip = anchors.get(&name("grip")).map_or(Vector3::ZERO, |v| v.to());
     seq.set("_spec", &spec.to_variant());
     seq.set("_anchors", &anchors.to_variant());
     seq.set("_grip", &grip.to_variant());
@@ -519,15 +519,15 @@ fn stock(
     seq.set("empty", &empty.to_variant());
     let missing = (magazine - left).max(1);
     let spent = magazine - left;
-    let length = anchors.get(name("length")).map_or(0.5f64, |v| v.to());
+    let length = anchors.get(&name("length")).map_or(0.5f64, |v| v.to());
     let real = constant(zee, "REAL_LENGTH")
         .get(&style)
         .map_or(0.8f64, |v| v.to());
     let scale = if !zee
         && spec.get("prop_real").is_some_and(|v| v.booleanize())
-        && anchors.contains_key(name("model_scale"))
+        && anchors.contains_key(&name("model_scale"))
     {
-        anchors.at(name("model_scale")).to::<f64>()
+        anchors.at(&name("model_scale")).to::<f64>()
     } else {
         (length / real).clamp(0.3, 3.0)
     };

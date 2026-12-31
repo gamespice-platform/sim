@@ -264,7 +264,7 @@ pub(super) fn frame(panel: &mut Panel, delta: f64) {
         {
             let texture = avatar.call(&vslice![voter.stringify(), url]);
             if texture.try_to::<Gd<Texture2D>>().is_ok() {
-                textures.set(&voter, texture);
+                textures.set(&voter, &texture);
                 moved = true;
             }
         }

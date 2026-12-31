@@ -93,7 +93,7 @@ fn ensure(weapon: &Model, row: &VarDictionary) {
             continue;
         }
         let tilt = row
-            .get(&format!("{mount}_tilt"))
+            .get(format!("{mount}_tilt"))
             .map_or(0.0, |v| v.to::<f64>().to_radians() as f32);
         let mut transform = Transform3D::new(Basis::from_axis_angle(Vector3::RIGHT, tilt), at);
         let mut parent = weapon.clone();
@@ -217,10 +217,10 @@ fn line(
     if mount == "optic"
         && let Some(levels) = entry.get("zooms")
     {
-        state.set("zooms", levels);
+        state.set("zooms", &levels);
     }
     if mount == "canted" {
-        state.set("canted", vdict! {"zoom"=>zoom});
+        state.set("canted", &vdict! {"zoom"=>zoom});
     }
     if aim.is_empty() {
         return;
@@ -242,10 +242,10 @@ fn line(
     let rear = centre + axis * near;
     let line = vdict! {"rear"=>rear,"front"=>centre+axis*far,"scoped"=>scoped && mount!="canted"};
     if mount == "canted" {
-        state.at("canted").to::<VarDictionary>().set("line", line);
+        state.at("canted").to::<VarDictionary>().set("line", &line);
         return;
     }
-    state.set("line", line);
+    state.set("line", &line);
     state.set("scoped", scoped);
     state.set("zoom", zoom);
     if scoped {
@@ -257,7 +257,7 @@ fn line(
             .fold(f32::INFINITY, f32::min);
         state.set(
             "ocular",
-            varray![rear.x, rear.y, rear.z, (radius * 0.5).max(0.006)],
+            &varray![rear.x, rear.y, rear.z, (radius * 0.5).max(0.006)],
         );
     }
 }
@@ -280,7 +280,7 @@ pub(super) fn apply(
     dress::clear(&before);
     let mut parts = VarArray::new();
     let mut hidden = VarArray::new();
-    let mut state = vdict! {"parts"=>&parts,"hidden"=>&hidden,"magazine"=>Variant::nil(),"reach"=>0.0,"scoped"=>false,"zoom"=>0.0,"line"=>VarDictionary::new(),"replaced"=>false,"ocular"=>VarArray::new()};
+    let mut state = vdict! {"parts"=>&parts,"hidden"=>&hidden,"magazine"=>&Variant::nil(),"reach"=>0.0,"scoped"=>false,"zoom"=>0.0,"line"=>&VarDictionary::new(),"replaced"=>false,"ocular"=>&VarArray::new()};
     let (Some(weapon), Some(fit)) = (weapon, fit) else {
         return state;
     };
@@ -303,7 +303,7 @@ pub(super) fn apply(
         if mount == "canted" && !data.is_empty() {
             state.set(
                 "canted",
-                vdict! {"zoom"=>data.get("zoom").map_or(0.0,|v|v.to::<f64>())},
+                &vdict! {"zoom"=>data.get("zoom").map_or(0.0,|v|v.to::<f64>())},
             );
         }
         let Some(mut socket) = socket(&weapon, &mount, axis) else {
@@ -332,7 +332,7 @@ pub(super) fn apply(
         if mount == "optic"
             && let Some(replaces) = row.get("replaces")
         {
-            data.set("replaces", replaces);
+            data.set("replaces", &replaces);
         }
         hide(&weapon, &part, &data, &mut hidden, &slot, &mut state);
         if mount == "muzzle" || data.get("whole_barrel").is_some_and(|v| v.booleanize()) {

@@ -11,7 +11,7 @@ pub(crate) fn mark(script: &Obj, label: &str, detail: Variant) {
         tick(),
         Engine::singleton().get_process_frames() as i64,
         label,
-        detail
+        &detail
     ];
     script.get("_marks").call("append", &[row.to_variant()]);
 }

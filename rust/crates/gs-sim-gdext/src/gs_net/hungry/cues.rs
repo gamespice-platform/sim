@@ -115,9 +115,9 @@ fn note(client: &Obj, kind: i64, data: &VarDictionary) {
     };
     let middle = Color::from_rgb(0.7, 0.72, 0.76);
     let mut rows = varray![
-        vdict! {"text"=>name(client,value(data,"second")),"colour"=>Color::from_rgb(1.,0.85,0.4)},
-        vdict! {"text"=>if kind==10{" devoured "}else{" burst "},"colour"=>middle},
-        vdict! {"text"=>name(client,value(data,"first")),"colour"=>Color::from_rgb(0.95,0.55,0.5)}
+        &vdict! {"text"=>&name(client,value(data,"second")),"colour"=>Color::from_rgb(1.,0.85,0.4)},
+        &vdict! {"text"=>if kind==10{" devoured "}else{" burst "},"colour"=>middle},
+        &vdict! {"text"=>&name(client,value(data,"first")),"colour"=>Color::from_rgb(0.95,0.55,0.5)}
     ];
     if kind == 9 {
         rows.push(
@@ -269,13 +269,13 @@ fn message(client: &Obj, message: &Obj, channel: StringName) {
     if let Some(mut window) = window {
         window.call("add_said", vslice![sender, text, colour]);
     } else if HUD.own(&hud) & 8 != 0 {
-        hud.call("chat", vslice![vdict! {"name"=>sender,"text"=>text}]);
+        hud.call("chat", vslice![vdict! {"name"=>&sender,"text"=>&text}]);
     } else if !text.is_empty()
         && let Some(mut feed) = obj(&hud, "feed")
     {
         let rows = varray![
-            vdict! {"text"=>format!("{sender}: "),"colour"=>Color::from_rgb(0.72,0.84,1.)},
-            vdict! {"text"=>text,"colour"=>Color::from_rgb(0.92,0.93,0.95)}
+            &vdict! {"text"=>format!("{sender}: "),"colour"=>Color::from_rgb(0.72,0.84,1.)},
+            &vdict! {"text"=>&text,"colour"=>Color::from_rgb(0.92,0.93,0.95)}
         ];
         feed.call("add_line", vslice![rows]);
     }

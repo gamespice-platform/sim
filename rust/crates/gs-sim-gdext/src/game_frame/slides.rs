@@ -86,7 +86,7 @@ pub(super) fn keep(host: &mut Obj, slide: &mut Obj) {
             };
             if let Some(state) = state(host, &body) {
                 states.set(&key, &state);
-                probes.set(&key, Callable::from_object_method(&state, "is_sliding"));
+                probes.set(&key, &Callable::from_object_method(&state, "is_sliding"));
             }
         }
         host.set("_spare_states", &host.get("_states"));

@@ -73,15 +73,15 @@ fn snapshot(doc: &Obj) -> VarDictionary {
         for (uid, value) in entries(&bag).iter_shared() {
             let mut row = value.to::<VarDictionary>().duplicate_deep();
             let at = cell(&row);
-            row.set("cell", varray![at.x, at.y]);
-            rows.set(&uid.stringify(), row);
+            row.set("cell", &varray![at.x, at.y]);
+            rows.set(&uid.stringify(), &row);
         }
         let shape = if is_slots(&bag) { "slots" } else { "grid" };
         bags.set(
             &id.stringify(),
-            vdict! {
-                "id" => bag.get("id").stringify(), "shape" => shape,
-                "entries" => rows, "next_uid" => bag.get("_next_uid")
+            &vdict! {
+                "id" => &bag.get("id").stringify(), "shape" => shape,
+                "entries" => &rows, "next_uid" => &bag.get("_next_uid")
             },
         );
     }
@@ -92,11 +92,11 @@ fn snapshot(doc: &Obj) -> VarDictionary {
             .get("parent")
             .map_or_else(GString::new, |v| v.stringify());
         let uid = row.get("uid").map_or(0, |v| int(&v));
-        parents.set(&id.stringify(), vdict! {"parent" => parent, "uid" => uid});
+        parents.set(&id.stringify(), &vdict! {"parent" => &parent, "uid" => uid});
     }
     vdict! {
-        "containers" => bags, "parents" => parents,
-        "max_depth" => doc.get("max_depth"), "next_child" => doc.get("_next_child")
+        "containers" => &bags, "parents" => &parents,
+        "max_depth" => &doc.get("max_depth"), "next_child" => &doc.get("_next_child")
     }
 }
 
@@ -232,6 +232,6 @@ impl IButton for GSSimInventoryItem {
         preview.set_size(view.get_size());
         preview.set_modulate(Color::from_rgba(1., 1., 1., 0.7));
         view.set_drag_preview(&preview);
-        vdict!{"uid"=>uid,"from"=>from.stringify(),"item"=>item.get("id").stringify(),"rotated"=>false}.to_variant()
+        vdict!{"uid"=>uid,"from"=>&from.stringify(),"item"=>&item.get("id").stringify(),"rotated"=>false}.to_variant()
     }
 }

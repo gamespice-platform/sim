@@ -83,7 +83,7 @@ fn text(node: &Obj, name: &str, default: &str) -> GString {
 }
 
 fn named(node: &Obj) -> VarDictionary {
-    vdict! {"entity"=>node.get("index"),"name"=>node.get("targetname")}
+    vdict! {"entity"=>&node.get("index"),"name"=>&node.get("targetname")}
 }
 
 pub(crate) fn input(
@@ -103,16 +103,16 @@ pub(crate) fn input(
             event(
                 io,
                 "hud_hint",
-                vdict! {"entity"=>index,"message"=>key(node,"message"),"show"=>name=="showhudhint","all_players"=>flags&1!=0,"activator"=>actor},
+                vdict! {"entity"=>&index,"message"=>&key(node,"message"),"show"=>name=="showhudhint","all_players"=>flags&1!=0,"activator"=>actor},
             );
         } else if !hint && name == "display" {
             event(
                 io,
                 "game_text",
-                vdict! {"entity"=>index,"name"=>node.get("targetname"),"message"=>key(node,"message"),
+                vdict! {"entity"=>&index,"name"=>&node.get("targetname"),"message"=>&key(node,"message"),
                 "channel"=>value(node,"channel",0.0) as i64,"x"=>value(node,"x",-1.0),"y"=>value(node,"y",-1.0),
-                "effect"=>value(node,"effect",0.0) as i64,"color"=>text(node,"color","100 100 100"),
-                "color2"=>text(node,"color2","240 110 0"),"fadein"=>value(node,"fadein",1.5),
+                "effect"=>value(node,"effect",0.0) as i64,"color"=>&text(node,"color","100 100 100"),
+                "color2"=>&text(node,"color2","240 110 0"),"fadein"=>value(node,"fadein",1.5),
                 "fadeout"=>value(node,"fadeout",0.5),"holdtime"=>value(node,"holdtime",1.2),
                 "all_players"=>flags&1!=0,"activator"=>actor},
             );
@@ -131,7 +131,7 @@ pub(crate) fn input(
             event(
                 io,
                 "score",
-                vdict! {"entity"=>index,"points"=>value(node,"points",1.0) as i64,"to_team"=>flags&2!=0,
+                vdict! {"entity"=>&index,"points"=>value(node,"points",1.0) as i64,"to_team"=>flags&2!=0,
                 "team"=>team,"allow_negative"=>flags&1!=0,"activator"=>actor},
             );
         }
@@ -141,7 +141,7 @@ pub(crate) fn input(
         match name {
             "roundwin" => {
                 output(io, node, "OnRoundWin", actor.clone(), GString::new());
-                data.set("team", node.get("team"));
+                data.set("team", &node.get("team"));
                 event(io, "round_win", data);
             }
             "setteam" => node.set("team", &team.to_variant()),
@@ -172,7 +172,7 @@ pub(crate) fn input(
         event(
             io,
             "round_decide",
-            vdict! {"entity"=>index,"won"=>won,"why"=>"the map ended it"},
+            vdict! {"entity"=>&index,"won"=>won,"why"=>"the map ended it"},
         );
     } else if stock(&EQUIP, node) {
         let flags = value(node, "spawnflags", 0.0) as i64;
@@ -185,7 +185,7 @@ pub(crate) fn input(
             event(
                 io,
                 "equip",
-                vdict! {"entity"=>index,"to"=>target,"items"=>items(node),"strip_first"=>flags&2!=0,
+                vdict! {"entity"=>&index,"to"=>target,"items"=>&items(node),"strip_first"=>flags&2!=0,
                 "use_only"=>flags&1!=0,"activator"=>actor},
             );
         }
@@ -200,7 +200,7 @@ pub(crate) fn input(
             event(
                 io,
                 "strip",
-                vdict! {"entity"=>index,"activator"=>actor,"suit"=>name=="stripweaponsandsuit","only"=>only},
+                vdict! {"entity"=>&index,"activator"=>actor,"suit"=>name=="stripweaponsandsuit","only"=>&only},
             );
         }
     } else if stock(&UI, node) {
@@ -214,7 +214,7 @@ pub(crate) fn input(
                 event(
                     io,
                     "ui_active",
-                    vdict! {"entity"=>index,"on"=>true,"player"=>actor,"freeze"=>flags&32!=0,"hide_weapon"=>flags&64!=0},
+                    vdict! {"entity"=>&index,"on"=>true,"player"=>actor,"freeze"=>flags&32!=0,"hide_weapon"=>flags&64!=0},
                 );
                 output(io, node, "PlayerOn", node.get("player"), GString::new());
             }
@@ -231,11 +231,11 @@ pub(crate) fn input(
             event(
                 io,
                 "tesla_spark",
-                vdict! {"entity"=>index,"name"=>node.get("targetname"),"origin"=>at,
+                vdict! {"entity"=>&index,"name"=>&node.get("targetname"),"origin"=>at,
                 "radius"=>value(node,"m_flradius",200.0)*number(io,"unit_scale"),
                 "beams_min"=>value(node,"beamcount_min",4.0) as i64,"beams_max"=>value(node,"beamcount_max",6.0) as i64,
                 "lifetime_min"=>value(node,"lifetime_min",0.3),"lifetime_max"=>value(node,"lifetime_max",0.3),
-                "color"=>text(node,"m_color","255 255 255"),"keys"=>node.get("keys")},
+                "color"=>&text(node,"m_color","255 255 255"),"keys"=>&node.get("keys")},
             );
         }
     } else if stock(&TONE, node) {
@@ -250,7 +250,7 @@ pub(crate) fn input(
         event(
             io,
             "tonemap",
-            vdict! {"entity"=>index,"name"=>node.get("targetname"),"setting"=>setting,"value"=>v},
+            vdict! {"entity"=>&index,"name"=>&node.get("targetname"),"setting"=>setting,"value"=>v},
         );
     } else if stock(&EFFECT, node) {
         return Some(fx(io, node, name, actor));
@@ -274,7 +274,7 @@ pub(crate) fn input(
         event(
             io,
             "collision_pair",
-            vdict! {"entity"=>index,"a"=>key(node,"attach1"),"b"=>key(node,"attach2"),"collide"=>collide},
+            vdict! {"entity"=>&index,"a"=>&key(node,"attach1"),"b"=>&key(node,"attach2"),"collide"=>collide},
         );
     } else if stock(&JOINT, node) {
         if name != "break" {
@@ -286,7 +286,7 @@ pub(crate) fn input(
             event(
                 io,
                 "constraint_break",
-                vdict! {"entity"=>index,"name"=>node.get("targetname"),"classname"=>node.get("classname")},
+                vdict! {"entity"=>&index,"name"=>&node.get("targetname"),"classname"=>&node.get("classname")},
             );
             output(io, node, "OnBreak", actor.clone(), GString::new());
             report(io, node, "broken", true.to_variant());
@@ -381,7 +381,7 @@ pub(crate) fn input(
         let health = param.to_float().to_variant();
         node.set("health", &health);
         let mut data = named(node);
-        data.set("classname", node.get("classname"));
+        data.set("classname", &node.get("classname"));
         data.set("health", &health);
         event(io, "npc_health", data);
         report(io, node, "health", node.get("health"));
@@ -394,8 +394,8 @@ pub(crate) fn input(
                 event(
                     io,
                     "view_control",
-                    vdict! {"entity"=>index,"enabled"=>true,"at"=>at,"target"=>key(node,"target"),
-                    "moveto"=>key(node,"moveto"),"fov"=>value(node,"fov",90.0),"freeze"=>flags&4!=0,"activator"=>actor},
+                    vdict! {"entity"=>&index,"enabled"=>true,"at"=>at,"target"=>&key(node,"target"),
+                    "moveto"=>&key(node,"moveto"),"fov"=>value(node,"fov",90.0),"freeze"=>flags&4!=0,"activator"=>actor},
                 );
                 let hold = value(node, "wait", 10.0);
                 if value(node, "spawnflags", 0.0) as i64 & 8 == 0 && hold > 0.0 {
@@ -418,7 +418,7 @@ pub(crate) fn input(
                     event(
                         io,
                         "view_control",
-                        vdict! {"entity"=>index,"enabled"=>false,"activator"=>actor},
+                        vdict! {"entity"=>&index,"enabled"=>false,"activator"=>actor},
                     );
                     output(io, node, "OnEndFollow", actor.clone(), GString::new());
                 }
@@ -439,7 +439,7 @@ pub(crate) fn input(
                     } else {
                         actor.stringify()
                     };
-                    vdict! {"name"=>label}.to_variant().to()
+                    vdict! {"name"=>&label}.to_variant().to()
                 });
             let passed = crate::map_touch::stock_passes(node, io, &info, 0);
             output(
@@ -495,20 +495,20 @@ pub(crate) fn release(io: &mut Obj, node: &mut Obj) {
     event(
         io,
         "ui_active",
-        vdict! {"entity"=>node.get("index"),"on"=>false,"player"=>node.get("player"),"freeze"=>false,"hide_weapon"=>false},
+        vdict! {"entity"=>&node.get("index"),"on"=>false,"player"=>&node.get("player"),"freeze"=>false,"hide_weapon"=>false},
     );
     output(io, node, "PlayerOff", node.get("player"), GString::new());
     node.set("player", &Variant::nil());
 }
 
 fn measure(io: &mut Obj, node: &Obj, on: bool) {
-    let pairing = vdict! {"measure"=>key(node,"measuretarget"),"measure_reference"=>key(node,"measurereference"),
-    "target"=>key(node,"target"),"target_reference"=>key(node,"targetreference"),
+    let pairing = vdict! {"measure"=>&key(node,"measuretarget"),"measure_reference"=>&key(node,"measurereference"),
+    "target"=>&key(node,"target"),"target_reference"=>&key(node,"targetreference"),
     "scale"=>value(node,"targetscale",1.0),"position"=>key(node,"shouldoutputposition").to_float()!=0.0};
     event(
         io,
         "measure_movement",
-        vdict! {"entity"=>node.get("index"),"on"=>on,"pairing"=>pairing},
+        vdict! {"entity"=>&node.get("index"),"on"=>on,"pairing"=>&pairing},
     );
 }
 
@@ -526,7 +526,7 @@ pub(crate) fn enabled(io: &mut Obj, node: &Obj, on: bool) -> bool {
         event(
             io,
             "team_spawn",
-            vdict! {"entity"=>node.get("index"),"team"=>team},
+            vdict! {"entity"=>&node.get("index"),"team"=>team},
         );
         return true;
     }
@@ -559,7 +559,7 @@ fn fx(io: &mut Obj, node: &mut Obj, name: &str, actor: &Variant) -> bool {
         "explode" | "startshake" | "fade" | "sparkonce" | "startoverlays" | "stopshake" => {
             let mut data = named(node);
             data.set("origin", origin(node, io));
-            data.set("keys", node.get("keys"));
+            data.set("keys", &node.get("keys"));
             if name == "explode" {
                 let magnitude = value(node, "imagnitude", 100.0);
                 data.set("magnitude", magnitude);
@@ -573,7 +573,7 @@ fn fx(io: &mut Obj, node: &mut Obj, name: &str, actor: &Variant) -> bool {
                         magnitude * 2.5
                     };
                     let damage = vdict! {"origin"=>origin(node,io),"radius"=>radius*number(io,"unit_scale"),"amount"=>magnitude,
-                    "kind"=>"blast","source"=>node,"activator"=>actor};
+                    "kind"=>"blast","source"=>&*node,"activator"=>actor};
                     io.get("area_damage").call("append", &[damage.to_variant()]);
                 }
             } else {
@@ -607,10 +607,10 @@ fn sound(io: &mut Obj, node: &mut Obj, name: &str, param: &GString) -> bool {
                 let mut data = named(node);
                 data.set("in", on);
                 data.set("seconds", seconds);
-                data.set("from", node.get(if on { "volume_start" } else { "volume" }));
+                data.set("from", &node.get(if on { "volume_start" } else { "volume" }));
                 data.set(
                     "to",
-                    if on {
+                    &if on {
                         node.get("volume")
                     } else {
                         0.0f64.to_variant()
@@ -620,9 +620,9 @@ fn sound(io: &mut Obj, node: &mut Obj, name: &str, param: &GString) -> bool {
             }
             if on && number(node, "spin_up") > 0.0 {
                 let mut data = named(node);
-                data.set("seconds", node.get("spin_up"));
-                data.set("from", node.get("pitch_start"));
-                data.set("to", node.get("pitch"));
+                data.set("seconds", &node.get("spin_up"));
+                data.set("from", &node.get("pitch_start"));
+                data.set("to", &node.get("pitch"));
                 event(io, "sound_spin", data);
             }
             report(io, node, "playing", on.to_variant());

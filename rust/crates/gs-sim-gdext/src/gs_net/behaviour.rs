@@ -54,7 +54,7 @@ fn spec(behaviour: &mut Obj) -> VarArray {
     } else {
         direct(behaviour)
     };
-    varray![names, rows, len(&vars), reads]
+    varray![&names, &rows, len(&vars), reads]
 }
 
 fn encode(behaviour: &Obj, index: i64, value: Variant, pads: i64) -> VarArray {
@@ -98,7 +98,7 @@ fn encode(behaviour: &Obj, index: i64, value: Variant, pads: i64) -> VarArray {
         "set",
         &[
             index.to_variant(),
-            varray![value, pads, out.clone()].to_variant(),
+            varray![&value, pads, &out.clone()].to_variant(),
         ],
     );
     out

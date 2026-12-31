@@ -21,7 +21,7 @@ pub(super) fn id(key: &StringName) -> i64 {
 fn player(game: &Obj, session: i64) -> Option<Obj> {
     game.get("players")
         .to::<godot::builtin::AnyDictionary>()
-        .get(key(session))?
+        .get(&key(session))?
         .try_to()
         .ok()
 }

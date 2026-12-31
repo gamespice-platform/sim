@@ -32,7 +32,7 @@ fn values(console: &mut Obj) -> VarDictionary {
         if let Ok(mut c) = row.try_to::<Obj>()
             && replicated(&mut c)
         {
-            data.set(c.get("name"), value(&mut c));
+            data.set(&c.get("name"), &value(&mut c));
         }
     }
     data
@@ -45,7 +45,7 @@ fn publish(server: &mut Obj, mut c: Obj) {
     let value = value(&mut c);
     let mut values = VarDictionary::new();
     values.set(&name, &value);
-    let payload = vdict! {"values"=>values,"full"=>false};
+    let payload = vdict! {"values"=>&values,"full"=>false};
     let mut sent = 0i64;
     for session in sessions::sessions(server, false) {
         if matches!(whole(&session, "state"), 3 | 4)
@@ -77,7 +77,7 @@ pub(super) fn send(server: &mut Obj, session: Option<Obj>) -> bool {
         server,
         whole(&session, "peer_id"),
         &StringName::from("cvars"),
-        vdict! {"full"=>true,"values"=>values(&mut console)},
+        vdict! {"full"=>true,"values"=>&values(&mut console)},
         0,
     )
 }

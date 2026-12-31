@@ -417,23 +417,23 @@ fn clock(hud: &mut Obj, game: &Obj, force: bool) {
         num(game, "remote_grace_left")
     };
     let sig = varray![
-        game.get("phase"),
+        &game.get("phase"),
         zz_asks::is_survival(game),
-        hold,
+        &hold,
         tenths(next),
-        game.get(if authoritative {
+        &game.get(if authoritative {
             "next_map_id"
         } else {
             "remote_next_map"
         }),
-        zz_asks::dict(game, "map_doc")
+        &zz_asks::dict(game, "map_doc")
             .get("name")
             .unwrap_or_default(),
-        zz_asks::dict(game, "map_doc").get("id").unwrap_or_default(),
+        &zz_asks::dict(game, "map_doc").get("id").unwrap_or_default(),
         tenths(num(game, "survival_elapsed")),
-        game.get("survival_goal"),
+        &game.get("survival_goal"),
         index,
-        current("objective_states"),
+        &current("objective_states"),
         tenths(current("objective_progress").try_to().unwrap_or_default()),
         tenths(zz_asks::now(game)),
         tenths(grace)

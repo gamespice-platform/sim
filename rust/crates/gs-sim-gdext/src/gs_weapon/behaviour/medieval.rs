@@ -38,7 +38,7 @@ fn param(def: &Obj, name: &str, fallback: f64) -> f64 {
     }
     def.get("params")
         .to::<VarDictionary>()
-        .get(StringName::from(name))
+        .get(&StringName::from(name))
         .and_then(|v| {
             v.try_to::<f64>()
                 .ok()
@@ -104,7 +104,7 @@ pub(super) fn use_weapon(behaviour: &Obj, ctx: &Obj, kind: Use) -> Option<Obj> {
             &mut out,
             vdict! {
                 "type" => "knockback", "impulse" => tune(behaviour, "knockback", 6.0),
-                "direction" => ctx.get("direction"),
+                "direction" => &ctx.get("direction"),
             },
         );
     }

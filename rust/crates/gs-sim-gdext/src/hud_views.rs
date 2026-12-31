@@ -486,7 +486,7 @@ fn blips(set: &mut Obj, team: i64, time: f64) -> VarArray {
         } else {
             ((ttl - age) / fade).clamp(0., 1.)
         };
-        out.push(&vdict! {"id":id,"team":owner,"pos":b.at("pos"),"alpha":alpha}.to_variant());
+        out.push(&vdict! {"id":id,"team":owner,"pos":&b.at("pos"),"alpha":alpha}.to_variant());
     }
     out
 }
@@ -521,7 +521,7 @@ fn layout(view: &View, cfg: &Obj) -> VarArray {
         } else {
             flat / range * radius
         };
-        out.push(&vdict!{"pos":pos,"own":data.at("team").to::<i64>()==team,"alpha":data.at("alpha"),"pinned":pinned}.to_variant());
+        out.push(&vdict!{"pos":pos,"own":data.at("team").to::<i64>()==team,"alpha":&data.at("alpha"),"pinned":pinned}.to_variant());
     }
     out
 }

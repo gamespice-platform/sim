@@ -42,7 +42,7 @@ fn stock(fx: &mut Fx, at: Vector3, direction: Vector3) {
     {
         let rounds = host.get("_rounds").to::<VarDictionary>();
         let size = rounds
-            .get(StringName::default())
+            .get(&StringName::default())
             .and_then(|row| row.try_to::<PackedFloat64Array>().ok())
             .and_then(|row| row.as_slice().get(2).copied())
             .unwrap_or_default();

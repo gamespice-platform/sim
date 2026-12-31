@@ -486,7 +486,7 @@ pub(crate) fn frame(mut hud: Obj, delta: f64) {
             g.get("sides")
                 .try_to::<AnyDictionary>()
                 .ok()?
-                .get(p.get("player_id"))
+                .get(&p.get("player_id"))
         })
         .and_then(|v| v.try_to::<i64>().ok())
         .unwrap_or_default();

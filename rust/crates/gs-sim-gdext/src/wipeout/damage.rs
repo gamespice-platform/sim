@@ -265,7 +265,7 @@ pub(super) fn impact(game: &mut Obj, player: &Obj, prop: &Obj, by: StringName) {
     damage.set("tick", &tick.to_variant());
     damage.set(
         "context",
-        &vdict! {"why":StringName::from("thrown")}.to_variant(),
+        &vdict! {"why":&StringName::from("thrown")}.to_variant(),
     );
     crate::gs_combat::direct::apply(&mut combat, damage);
     let shove = Vector3::new(velocity.x, 0.0, velocity.z).normalized() * (speed * 0.6).min(12.0)

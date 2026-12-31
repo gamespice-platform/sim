@@ -300,7 +300,7 @@ fn spare(screen: &mut Script) {
     {
         crate::arms_tick::build::build(&mut rig, Some(look), 1.8);
         node.remove_child(&rig);
-        pool.push(&varray![GString::new(), rig].to_variant());
+        pool.push(&varray![&GString::new(), &rig].to_variant());
     }
     for (current, slot, make) in [
         ("flashes", "_spare_fx", "_new_fx"),

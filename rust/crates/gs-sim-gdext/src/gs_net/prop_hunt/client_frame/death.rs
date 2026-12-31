@@ -22,7 +22,7 @@ fn player(host: &Obj, session: i64) -> Option<Obj> {
     let game = obj(host, "game")?;
     game.get("players")
         .to::<AnyDictionary>()
-        .get(StringName::from(format!("u{session}").as_str()))?
+        .get(&StringName::from(format!("u{session}").as_str()))?
         .try_to()
         .ok()
 }
@@ -224,7 +224,7 @@ fn died(host: &Obj, session: i64, by: i64, why: StringName, weapon: StringName) 
             let was_hunter = game
                 .get("sides")
                 .to::<AnyDictionary>()
-                .get(who.get("player_id"))
+                .get(&who.get("player_id"))
                 .is_some_and(|side| side.to::<i64>() == 2);
             if let Ok(node) = who.clone().try_cast::<Node3D>() {
                 sound(

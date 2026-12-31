@@ -93,10 +93,10 @@ impl GSSimFcRecoil {
         if let Some(settings) = view.as_ref().and_then(|view| obj(view, "settings")) {
             let values = settings.get("_values").to::<AnyDictionary>();
             let marker = values
-                .get(StringName::from("hitmarker"))
+                .get(&StringName::from("hitmarker"))
                 .is_none_or(|v| v.booleanize());
             let numbers = values
-                .get(StringName::from("hitmarker_hp"))
+                .get(&StringName::from("hitmarker_hp"))
                 .is_some_and(|v| v.booleanize());
             hud.set("hitmarker_enabled", &marker.to_variant());
             hud.set("hit_numbers_enabled", &numbers.to_variant());

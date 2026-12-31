@@ -300,7 +300,7 @@ fn put_body(objective: &Obj, kind: usize, out: &mut VarDictionary) {
         for (id, entry) in dict(objective, "followers").iter_shared() {
             let entry = any_dict::element(&entry);
             let of = |key: &str| entry.get(key).unwrap_or_default();
-            let row = varray![int(&of("state")), of("at"), of("leader").stringify()];
+            let row = varray![int(&of("state")), &of("at"), &of("leader").stringify()];
             packed.set(id.stringify(), &row);
         }
         out.set("fw", &packed);
@@ -381,7 +381,7 @@ fn take_body(objective: &mut Obj, kind: usize, row: &VarDictionary) {
             entry.set("state", int(&sent.get(0).unwrap_or_default()));
             entry.set("at", &place(&at).map_or(at, |at| at.to_variant()));
             entry.set("leader", &sent.get(2).unwrap_or_default().stringify());
-            followers.set(StringName::from(&id.stringify()), &entry);
+            followers.set(&StringName::from(&id.stringify()), &entry);
         }
     } else if kind == HOLDOUT {
         let mut clocks = dict(objective, "clocks");

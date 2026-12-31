@@ -96,14 +96,14 @@ fn sound(driver: &mut Obj, kind: &str, data: &VarDictionary) {
     }
     let mut tween = player.create_tween();
     tween.tween_property(&player, property, &to.to_variant(), seconds);
-    tweens.set(key, tween);
+    tweens.set(key, &tween);
 }
 
 #[godot_api(secondary)]
 impl GSSimZzMechanics {
     #[func(gd_self)]
     fn bind_map(this: Gd<Self>, mut owner: Obj, map: Obj) {
-        let args = varray![map];
+        let args = varray![&map];
         owner.connect(
             "state_changed",
             &this.callable("mover_changed").bindv(&args),

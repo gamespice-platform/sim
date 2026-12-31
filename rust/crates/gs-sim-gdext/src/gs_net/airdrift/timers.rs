@@ -31,7 +31,7 @@ fn read_open(r: &mut Reader, bits: i64) -> i64 {
 fn player(game: &Obj, id: i64) -> Option<Obj> {
     game.get("players")
         .to::<AnyDictionary>()
-        .get(key(id))?
+        .get(&key(id))?
         .try_to()
         .ok()
 }
@@ -255,7 +255,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &Obj, kind: i64, r: &mut Reader) {
                 out.set("total", r.read_varint());
             } else {
                 out.set("track", r.read_varint());
-                out.set("style", text(r, 32));
+                out.set("style", &text(r, 32));
                 let count = r.read_varint();
                 if count > 128 {
                     return;
@@ -264,11 +264,11 @@ pub(super) fn receive(bridge: &mut Obj, game: &Obj, kind: i64, r: &mut Reader) {
                 for key in ["pb", "wr"] {
                     let mut set = VarDictionary::new();
                     set.set("total", r.read_varint() as f64 / 1_000_000.);
-                    set.set("splits", splits(r, count));
-                    out.set(key, set);
+                    set.set("splits", &splits(r, count));
+                    out.set(key, &set);
                 }
-                out.set("bests", splits(r, count + 1));
-                out.set("map", text(r, 64));
+                out.set("bests", &splits(r, count + 1));
+                out.set("map", &text(r, 64));
             }
             if !r.exhausted {
                 out.set("ok", true);

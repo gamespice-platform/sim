@@ -161,7 +161,7 @@ pub(super) fn stock_streak(fx: &mut Fx, from: Vector3, to: Vector3, beam: bool, 
         add(
             fx,
             node.clone().upcast(),
-            vdict! {"kind"=>StringName::from("tracer"),"life"=>life,"from"=>from,"to"=>to,"length"=>length,"width"=>0.004},
+            vdict! {"kind"=>&StringName::from("tracer"),"life"=>life,"from"=>from,"to"=>to,"length"=>length,"width"=>0.004},
             8,
         );
         place(&mut node, from, to - from, 0.001, 0.001);
@@ -182,7 +182,7 @@ pub(super) fn stock_streak(fx: &mut Fx, from: Vector3, to: Vector3, beam: bool, 
         add(
             fx,
             node.upcast(),
-            vdict! {"kind"=>StringName::from("beam"),"life"=>life},
+            vdict! {"kind"=>&StringName::from("beam"),"life"=>life},
             1,
         );
         if !rail {
@@ -195,7 +195,7 @@ pub(super) fn stock_streak(fx: &mut Fx, from: Vector3, to: Vector3, beam: bool, 
         add(
             fx,
             ring.upcast(),
-            vdict! {"kind"=>StringName::from("flash"),"life"=>0.18,"size"=>0.9},
+            vdict! {"kind"=>&StringName::from("flash"),"life"=>0.18,"size"=>0.9},
             9,
         );
     }
@@ -337,7 +337,7 @@ pub(super) fn stock_burst(fx: &mut Fx, at: Vector3, normal: Vector3, body: bool,
         let size = randf_range(min, max);
         node.set_global_position(origin);
         node.set_scale(Vector3::ONE * size as f32);
-        let mut row = vdict! {"kind"=>StringName::from(name),"life"=>life,"size"=>size};
+        let mut row = vdict! {"kind"=>&StringName::from(name),"life"=>life,"size"=>size};
         if kind == 7 {
             row.set("origin", origin);
             row.set("drift", facing * 0.4);
@@ -403,7 +403,7 @@ pub(super) fn light(
 
 fn lamp(row: &mut VarDictionary, light: &Gd<OmniLight3D>) {
     row.set("light", light);
-    row.set("energy", light.get("light_energy"));
+    row.set("energy", &light.get("light_energy"));
     row.set("has_light", true);
 }
 
@@ -465,7 +465,7 @@ fn pack(
         if let Ok(mut node) = made.try_to::<Fx>() {
             node.set_as_top_level(true)
         }
-        flashes.set(&key, made);
+        flashes.set(&key, &made);
     }
     let Ok(mut flash) = flashes.at(&key).try_to::<Fx>() else {
         return true;
@@ -493,7 +493,7 @@ fn pack(
         }
     }
     if let Some(light) = light(fx, at, scaled, profile) {
-        let mut row = vdict! {"kind"=>StringName::from("flashlight"),"life"=>0.05};
+        let mut row = vdict! {"kind"=>&StringName::from("flashlight"),"life"=>0.05};
         lamp(&mut row, &light);
         add(fx, light.upcast(), row, 2);
     }
@@ -558,7 +558,7 @@ pub(super) fn flash(
         ));
         petals.push(petal);
     }
-    let mut row = vdict! {"kind"=>StringName::from("flash"),"life"=>0.06,"size"=>across};
+    let mut row = vdict! {"kind"=>&StringName::from("flash"),"life"=>0.06,"size"=>across};
     if let Some(light) = light(fx, at, scaled, &profile) {
         lamp(&mut row, &light)
     }
@@ -567,7 +567,7 @@ pub(super) fn flash(
         add(
             fx,
             petal.upcast(),
-            vdict! {"kind"=>StringName::from("petal"),"life"=>0.05},
+            vdict! {"kind"=>&StringName::from("petal"),"life"=>0.05},
             1,
         )
     }

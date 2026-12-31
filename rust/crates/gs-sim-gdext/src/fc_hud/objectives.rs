@@ -75,7 +75,7 @@ pub(super) fn rows(game: &Obj, items: &[Obj], setup: f64) -> Array<VarDictionary
         };
         let (capturing, progress) = capture(p);
         let locked = setup > 0. || !open(items, p, &def, 1) && !open(items, p, &def, 2);
-        rows.push(&vdict!{"label"=>def.get("label"),"owner"=>whole(p,"owner_team"),"capturing"=>capturing,"progress"=>progress,"locked"=>locked});
+        rows.push(&vdict!{"label"=>&def.get("label"),"owner"=>whole(p,"owner_team"),"capturing"=>capturing,"progress"=>progress,"locked"=>locked});
     }
     rows
 }

@@ -216,7 +216,7 @@ fn polygons(job: &mut Obj) {
             if let Some(row) = edges.get(&id) {
                 row.to::<VarArray>().push(&(i as i64).to_variant());
             } else {
-                edges.set(&id, varray![i as i64, a, b]);
+                edges.set(&id, &varray![i as i64, a, b]);
             }
         }
     }

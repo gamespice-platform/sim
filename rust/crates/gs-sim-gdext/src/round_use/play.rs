@@ -38,7 +38,7 @@ fn material(toy: &Obj, part: &str, index: usize, emit: f32) {
                 made.set_emission(colour);
                 made.set_emission_energy_multiplier(emit);
             }
-            cache.set(key, &made);
+            cache.set(&key, &made);
             made
         });
     mesh.set("material_override", &material.to_variant());

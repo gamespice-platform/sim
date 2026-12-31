@@ -94,7 +94,7 @@ fn controllers(player: &mut Gd<Object>, k: &Keys) -> [Option<Gd<Object>>; 2] {
             return switch
                 .get("_controllers")
                 .to::<VarDictionary>()
-                .get(switch.get("_active"))?
+                .get(&switch.get("_active"))?
                 .try_to()
                 .ok();
         }
@@ -266,7 +266,7 @@ fn height(character: &mut Gd<Object>) -> f64 {
                         let path = def
                             .get("mounts")
                             .to::<VarDictionary>()
-                            .get(GString::from(&slot))
+                            .get(&GString::from(&slot))
                             .map(|v| v.stringify())
                             .unwrap_or_default();
                         if path.is_empty() {

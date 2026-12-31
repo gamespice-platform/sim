@@ -200,13 +200,13 @@ pub(crate) fn collect(server: &mut Obj, now: f64, tick: i64) -> VarArray {
         let span = flat[flat.len() - 23] - flat[0];
         let hold = num(&rules, "seconds").min(span as f64 + num(server, "slowmo_margin"));
         clips.push((victim, tick+(hold*num(server,"tick_rate")).ceil() as i64,
-            vdict!{"v":3i64,"killer":killer,"cursor":flag(&rules,"include_cursor"),"f":flat,"info":info.clone()},info));
+            vdict!{"v":3i64,"killer":killer,"cursor":flag(&rules,"include_cursor"),"f":&flat,"info":info.clone()},info));
     }
     ring.set("_pending", &keep.to_variant());
     let mut ready = VarArray::new();
     for (victim, until, clip, info) in clips {
         hold(server, &victim, until);
-        ready.push(&vdict! {"victim":victim,"clip":clip,"info":info}.to_variant());
+        ready.push(&vdict! {"victim":victim,"clip":&clip,"info":info}.to_variant());
     }
     let Some(mut game) = obj(server, "game") else {
         return ready;
@@ -226,7 +226,7 @@ pub(super) fn pack(clip: Variant, info: Variant, limit: i64) -> PackedByteArray 
     let mut flat = thin.at("f").to::<PackedFloat32Array>();
     loop {
         let bytes = godot::global::var_to_bytes(
-            &vdict! {"clip":thin.clone(),"info":info.clone()}.to_variant(),
+            &vdict! {"clip":&thin.clone(),"info":&info.clone()}.to_variant(),
         );
         if bytes.len() as i64 <= limit || flat.len() / 23 <= 4 {
             return bytes;

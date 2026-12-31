@@ -64,14 +64,14 @@ fn look(view: &Gd<Script>, kind: &StringName, variant: i64) -> VarDictionary {
     let v = (variant & 0xffff) as usize;
     let body = choice(constant(view, "COMMON_BODIES"), v);
     look.set("body", &body);
-    look.set("skin", choice(constant(view, "SKINS"), v >> 3));
+    look.set("skin", &choice(constant(view, "SKINS"), v >> 3));
     let clothes = choice(constant(view, "CLOTHES"), v >> 6);
     if let Ok(clothes) = clothes.try_to::<AnyArray>()
         && clothes.len() >= 2
     {
-        look.set("top", clothes.at(0));
-        look.set("bottom", clothes.at(1));
-        look.set("belt", clothes.at(1));
+        look.set("top", &clothes.at(0));
+        look.set("bottom", &clothes.at(1));
+        look.set("belt", &clothes.at(1));
     }
     look.set(
         "hair",
@@ -156,7 +156,7 @@ fn index(owner: &mut Gd<Node3D>, skeleton: &Gd<Skeleton3D>, look: &VarDictionary
         "Tongue3",
         "BottomMouth",
     ] {
-        bones.set(StringName::from(name), skeleton.find_bone(name));
+        bones.set(&StringName::from(name), skeleton.find_bone(name));
     }
     let mut limbs = VarDictionary::new();
     for name in [
@@ -502,7 +502,7 @@ pub(crate) fn rest(view: &mut Gd<Script>, kind: &StringName, variant: i64) -> GS
         }
     }
     model.free();
-    cache.set(&key, filed);
+    cache.set(&key, &filed);
     key
 }
 

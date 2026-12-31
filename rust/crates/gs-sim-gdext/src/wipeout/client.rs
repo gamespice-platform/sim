@@ -75,7 +75,7 @@ fn hand(arsenal: &Obj) -> Option<Obj> {
     arsenal
         .get("_slots")
         .to::<VarDictionary>()
-        .get(arsenal.get("_current"))?
+        .get(&arsenal.get("_current"))?
         .try_to()
         .ok()
 }
@@ -119,7 +119,7 @@ fn count(client: &Obj, rig: &Obj) -> Option<Count> {
     let mine = bridge
         .get("_behaviours")
         .to::<VarDictionary>()
-        .get(client.get("_watch_id"))?
+        .get(&client.get("_watch_id"))?
         .try_to::<Obj>()
         .ok()?;
     if flag(&mine, "net_reloading") || flag(&mine, "net_switching") {

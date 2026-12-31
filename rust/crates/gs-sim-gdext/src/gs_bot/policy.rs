@@ -65,7 +65,7 @@ fn apply(policy: &mut Obj, me: &Variant, world: &Variant, p: &Variant, dt: f64, 
         return;
     };
     let ask = policy.get("observe_fn").to::<Callable>();
-    ask.callv(&varray![me, world, policy.get("_obs")]);
+    ask.callv(&varray![me, world, &policy.get("_obs")]);
     let input = policy.get("_obs").to::<PackedFloat32Array>();
     let sizes = net.get("sizes").to::<PackedInt32Array>();
     if sizes.is_empty() || input.len() != sizes.as_slice()[0] as usize {

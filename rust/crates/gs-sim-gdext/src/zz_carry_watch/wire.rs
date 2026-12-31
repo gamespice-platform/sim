@@ -32,8 +32,8 @@ pub(crate) fn state(layer: &mut Obj, player: &Obj) -> VarDictionary {
     if LAYER.own(layer) & 2 != 0 {
         iw = layer.call("describe_kits", &[]).to();
     } else if let Some(kits) = kits.as_ref() {
-        iw.set("medkit", kits.get("weight_medkit"));
-        iw.set("pills", kits.get("weight_pills"));
+        iw.set("medkit", &kits.get("weight_medkit"));
+        iw.set("pills", &kits.get("weight_pills"));
     }
     let mut by_slot = std::collections::BTreeMap::<i64, Vec<Obj>>::new();
     carry::visit(&arsenal, |slot, item| {
@@ -72,11 +72,11 @@ pub(crate) fn state(layer: &mut Obj, player: &Obj) -> VarDictionary {
                 };
             }
             ids.push(&id.to_variant());
-            guns.push(&varray![id, slot, snap(weight, 100.), code].to_variant());
+            guns.push(&varray![&id, slot, snap(weight, 100.), code].to_variant());
         }
-        slots.set(slot.to_string(), ids);
+        slots.set(slot.to_string(), &ids);
     }
-    let mut result = vdict! {"guns"=>guns,"iw"=>iw,"on"=>on};
+    let mut result = vdict! {"guns"=>&guns,"iw"=>&iw,"on"=>on};
     if !on {
         return result;
     }
@@ -105,7 +105,7 @@ pub(crate) fn state(layer: &mut Obj, player: &Obj) -> VarDictionary {
     );
     result.set("scale", snap(scale, 100.));
     result.set("cur", int(&arsenal, "_current"));
-    result.set("slots", slots);
+    result.set("slots", &slots);
     result
 }
 

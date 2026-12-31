@@ -119,7 +119,7 @@ fn voice(bridge: &Obj, peer: i64, payload: PackedByteArray) -> Variant {
     } else {
         bridge.emit_signal("voice_arrived", &[payload.to_variant()]);
     }
-    success(&mut result, Variant::nil())
+    success(&mut result, &Variant::nil())
 }
 pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByteArray) -> bool {
     match route {

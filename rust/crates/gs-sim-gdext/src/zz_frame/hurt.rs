@@ -75,7 +75,7 @@ fn voice(player: &Obj) -> &'static str {
         && avatar.get("schema_id").stringify() == "zz_people"
     {
         skin = dict(&avatar, "parts")
-            .get(StringName::from("skin"))
+            .get(&StringName::from("skin"))
             .map_or_else(String::new, |v| v.stringify().to_string());
     }
     let index = skin

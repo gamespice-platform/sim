@@ -302,7 +302,7 @@ pub(crate) fn prompt(
         }
     }
     answer.set("id", id);
-    answer.set("weapon", weapon);
+    answer.set("weapon", &weapon);
     answer.set("magazine", magazine);
     answer.set("reserve", reserve);
     answer.set("can_take", can);
@@ -384,7 +384,7 @@ fn trade_fit(
     let mut script = drops.get("_fitting_type").to::<Obj>();
     let mut data = incoming;
     if data.is_empty() {
-        data.set("weapon", def.get("id").stringify())
+        data.set("weapon", &def.get("id").stringify())
     }
     let fit = crate::gs_weapon::fitting::from_state(&mut script, &data)?;
     if !crate::gs_weapon::fitting::apply(arsenal, number, &fit) {
@@ -393,7 +393,7 @@ fn trade_fit(
     if held.is_empty() {
         state.remove("fit");
     } else {
-        state.set("fit", held)
+        state.set("fit", &held)
     }
     Some(true)
 }

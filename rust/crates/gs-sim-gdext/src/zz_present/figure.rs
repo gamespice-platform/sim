@@ -220,7 +220,7 @@ impl GSSimZzPresent {
                 {
                     crate::figure_batch::GSSimFigureBatch::animate(
                         driver,
-                        varray![person].upcast_any_array(),
+                        varray![&person].upcast_any_array(),
                         PackedFloat64Array::from(&[speed][..]),
                         PackedFloat64Array::from(&[delta][..]),
                         1,

@@ -89,7 +89,7 @@ fn locked(rcon: &Obj, address: &GString) -> bool {
         return true;
     }
     lockouts.remove(&host);
-    rcon.get("_failures").to::<VarDictionary>().remove(host);
+    rcon.get("_failures").to::<VarDictionary>().remove(&host);
     false
 }
 fn crowded(rcon: &Obj, address: &GString) -> bool {
@@ -225,7 +225,7 @@ fn accept(rcon: &mut Obj, mut listener: Gd<TcpServer>, web: bool) {
             let mut peer = WebSocketPeer::new_gd();
             let error = peer.accept_stream(&tcp);
             if error != Error::OK {
-                rcon.call("_rcon_log",vslice!["warn","WebSocket upgrade failed",vdict!{"from"=>&address,"detail"=>godot::global::error_string(i64::from(error.ord()))}]);
+                rcon.call("_rcon_log",vslice!["warn","WebSocket upgrade failed",vdict!{"from"=>&address,"detail"=>&godot::global::error_string(i64::from(error.ord()))}]);
                 tcp.disconnect_from_host();
                 continue;
             }
@@ -243,14 +243,14 @@ fn accept(rcon: &mut Obj, mut listener: Gd<TcpServer>, web: bool) {
             continue;
         };
         let id = whole(rcon, "_next_client_id");
-        clients.push(&vdict!{"id"=>id,"tcp"=>tcp,"ws"=>ws,"is_websocket"=>web,"authed"=>false,"address"=>&address,"buffer"=>PackedByteArray::new(),"out"=>out,"connected_at"=>ms()});
+        clients.push(&vdict!{"id"=>id,"tcp"=>&tcp,"ws"=>ws,"is_websocket"=>web,"authed"=>false,"address"=>&address,"buffer"=>&PackedByteArray::new(),"out"=>&out,"connected_at"=>ms()});
         rcon.set("_next_client_id", &(id + 1).to_variant());
         rcon.call(
             "_rcon_log",
             vslice![
                 "debug",
                 "RCON client connected",
-                vdict! {"from"=>address,"websocket"=>web}
+                vdict! {"from"=>&address,"websocket"=>web}
             ],
         );
     }
@@ -342,7 +342,7 @@ fn packet(rcon: &mut Obj, client: &VarDictionary, id: i64, kind: i64, body: &GSt
                 vslice![
                     "debug",
                     "ignoring an unknown RCON packet type",
-                    vdict! {"from"=>client.at("address"),"type"=>kind}
+                    vdict! {"from"=>&client.at("address"),"type"=>kind}
                 ],
             );
         }
@@ -390,7 +390,7 @@ fn consume(rcon: &mut Obj, client: &VarDictionary, buffer: PackedByteArray) -> P
                     GString::from(format!(
                         "malformed RCON packet size (sv_rcon_max_packet_bytes {max})"
                     )),
-                    vdict! {"from"=>client.at("address"),"size"=>size}
+                    vdict! {"from"=>&client.at("address"),"size"=>size}
                 ],
             );
             return PackedByteArray::new();
@@ -414,7 +414,7 @@ fn too_large(rcon: &mut Obj, client: &VarDictionary, len: usize, scale: i64) -> 
     if cap <= 0 || len as i64 <= cap {
         return false;
     }
-    rcon.call("_rcon_log",vslice!["warn","dropping an RCON client that sent too much data",vdict!{"from"=>client.at("address"),"bytes"=>len as i64,"setting"=>"sv_rcon_max_packet_bytes","limit"=>cap}]);
+    rcon.call("_rcon_log",vslice!["warn","dropping an RCON client that sent too much data",vdict!{"from"=>&client.at("address"),"bytes"=>len as i64,"setting"=>"sv_rcon_max_packet_bytes","limit"=>cap}]);
     true
 }
 fn poll(rcon: &mut Obj, mut client: VarDictionary, now: i64) -> bool {
@@ -427,7 +427,7 @@ fn poll(rcon: &mut Obj, mut client: VarDictionary, now: i64) -> bool {
             vslice![
                 "debug",
                 "dropping an RCON client that never authenticated",
-                vdict! {"from"=>client.at("address")}
+                vdict! {"from"=>&client.at("address")}
             ],
         );
         return false;
@@ -477,7 +477,7 @@ fn poll(rcon: &mut Obj, mut client: VarDictionary, now: i64) -> bool {
         return false;
     }
     let tail = consume(rcon, &client, buffer);
-    client.set("buffer", tail);
+    client.set("buffer", &tail);
     flush(rcon, &client, &mut tcp)
 }
 fn close(client: &VarDictionary) {

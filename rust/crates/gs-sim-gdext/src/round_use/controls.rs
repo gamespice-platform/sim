@@ -142,7 +142,7 @@ fn played(
     };
     let entry = catalogue.get(&selected)?.try_to::<VarDictionary>().ok()?;
     row.set("last", now);
-    row.set("length", entry.at("seconds"));
+    row.set("length", &entry.at("seconds"));
     if forced || flag(taunts, "voluntary_resets_clock") {
         row.set("since", now);
     }

@@ -170,7 +170,7 @@ fn copy_for(source: &Texture, kind: &'static str, spec: Variant) -> Option<Textu
     });
     result.set_meta(
         "gs_fx_tier_derived",
-        &varray![source, callback].to_variant(),
+        &varray![source, &callback].to_variant(),
     );
     Some(result)
 }

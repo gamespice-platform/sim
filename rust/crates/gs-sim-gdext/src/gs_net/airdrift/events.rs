@@ -89,7 +89,7 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
         9 | 10 => {
             let mut state = VarDictionary::new();
             if kind == 9 {
-                state.set("cue", text(r, 32));
+                state.set("cue", &text(r, 32));
                 state.set("seconds_left", r.read_bits(8));
                 state.set("runoff", r.read_bits(1) != 0);
             } else {
@@ -119,7 +119,7 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
         11 => {
             let mut info = VarDictionary::new();
             info.set("net_id", r.read_varint());
-            info.set("kind_id", StringName::from(&text(r, 64)));
+            info.set("kind_id", &StringName::from(&text(r, 64)));
             let [x, y, z] = r.read_vec3_range(-65536., 65536., 28);
             info.set("position", Vector3::new(x, y, z));
             info.set("ok", !r.exhausted);
@@ -146,7 +146,7 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
             let n = r.read_varint().min(32);
             let mut names = PackedStringArray::new();
             for _ in 0..n {
-                names.push(text(r, 64));
+                names.push(&text(r, 64));
             }
             if !r.exhausted {
                 bridge.emit_signal(
@@ -213,7 +213,7 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
             let mut rows = VarArray::new();
             for _ in 0..count {
                 let mut row = VarDictionary::new();
-                row.set("name", text(r, 64));
+                row.set("name", &text(r, 64));
                 row.set("kills", r.read_varint());
                 row.set("deaths", r.read_varint());
                 rows.push(&row.to_variant());

@@ -122,7 +122,7 @@ fn roster(entry: &mut Obj, rows: AnyArray) {
             .and_then(|v| v.try_to_relaxed::<f64>().ok())
             .unwrap_or_default();
         let bot = row.get("bot").is_some_and(|v| v.booleanize());
-        out.push(&vdict!{"name"=>name,"score"=>integer(&row,"score"),"duration"=>duration,"bot"=>bot,"ping"=>integer(&row,"ping")});
+        out.push(&vdict!{"name"=>&name,"score"=>integer(&row,"score"),"duration"=>duration,"bot"=>bot,"ping"=>integer(&row,"ping")});
     }
     entry.set("player_list", &out.to_variant());
 }
@@ -170,7 +170,7 @@ pub(super) fn dqp(entry: &mut Obj, body: VarDictionary) -> Option<Obj> {
         entry
             .get("rules")
             .to::<VarDictionary>()
-            .set("game", game.duplicate_deep());
+            .set("game", &game.duplicate_deep());
     }
     entry.set("rev", &integer(&body, "rev").to_variant());
     entry.set(

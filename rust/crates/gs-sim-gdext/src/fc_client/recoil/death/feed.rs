@@ -130,8 +130,8 @@ fn add(
 ) {
     let mut entries = feed.get("entries").to::<AnyArray>();
     entries.push_front(
-        &vdict! {"killer"=>name,"killer_colour"=>by,"weapon"=>cause,"weapon_text"=>text,
-        "victim"=>target,"victim_colour"=>of,"headshot"=>head,"involved"=>involved,"age"=>0.0}
+        &vdict! {"killer"=>&name,"killer_colour"=>by,"weapon"=>&cause,"weapon_text"=>&text,
+        "victim"=>&target,"victim_colour"=>of,"headshot"=>head,"involved"=>involved,"age"=>0.0}
         .to_variant(),
     );
     let max = feed.get("max_lines").to::<i64>().max(0) as usize;

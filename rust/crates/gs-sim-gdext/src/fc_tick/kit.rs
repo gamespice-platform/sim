@@ -212,7 +212,7 @@ fn attach(player: &Obj, kit: &Obj) {
             for (name, value) in mounts.iter_shared() {
                 table.set(
                     &StringName::from(&name.stringify()),
-                    StringName::from(&value.stringify()),
+                    &StringName::from(&value.stringify()),
                 );
             }
         }

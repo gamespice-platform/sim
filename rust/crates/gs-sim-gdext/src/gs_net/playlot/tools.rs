@@ -207,7 +207,7 @@ fn tool_mode(bridge: &mut Obj, id: i64, mode: StringName, payload: GString) {
     bridge
         .get("_tool_settings_of")
         .to::<VarDictionary>()
-        .set(id, varray![mode, settings]);
+        .set(id, &varray![&mode, &settings]);
     let Some(mut toy) = obj_from(bridge, "_toy_of", id).filter(|t| t.has_method("set_mode")) else {
         return;
     };

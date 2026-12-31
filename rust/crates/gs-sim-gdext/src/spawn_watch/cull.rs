@@ -98,7 +98,7 @@ fn judge(cull: &Obj, verdict: &Obj) -> (i64, &'static str) {
     }
     state.set("last", at);
     state.set("nudges", nudges);
-    all.set(&id, state);
+    all.set(&id, &state);
     count(cull, "counts", action);
     count(cull, "by_category", category);
     (action, "")

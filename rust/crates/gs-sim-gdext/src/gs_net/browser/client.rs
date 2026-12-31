@@ -194,7 +194,7 @@ fn finish(client: &mut Obj, res: Option<Obj>) -> Option<Obj> {
             Some(Protocol::Web) => "dqp-ws",
             None => "query",
         };
-        let fields = vdict! {"protocol"=>name,"address"=>address(client),"port"=>obj(client,"target").map_or(0,|t|target::port(&t)),"error"=>res.get("error").stringify()};
+        let fields = vdict! {"protocol"=>name,"address"=>&address(client),"port"=>obj(client,"target").map_or(0,|t|target::port(&t)),"error"=>&res.get("error").stringify()};
         if matches!(
             super::code(&res).to_string().as_str(),
             "unsupported" | "invalid"
@@ -228,7 +228,7 @@ fn socket(client: &Obj) -> Option<Gd<PacketPeerUdp>> {
 fn request(client: &Obj) -> VarDictionary {
     let fields = client.get("sections").to::<PackedStringArray>();
     let mut body =
-        vdict! {"sections"=>fields.as_slice().iter().cloned().collect::<Array<GString>>()};
+        vdict! {"sections"=>&fields.as_slice().iter().cloned().collect::<Array<GString>>()};
     let rev = whole(client, "if_rev");
     if rev > 0 {
         body.set("if_rev", rev);
@@ -531,7 +531,7 @@ fn dqp_packet(client: &mut Obj, data: &PackedByteArray, now: i64) -> bool {
     false
 }
 fn a2s_done(client: &mut Obj) {
-    let body = vdict! {"info"=>client.get("_info"),"players"=>client.get("_players")};
+    let body = vdict! {"info"=>&client.get("_info"),"players"=>&client.get("_players")};
     done(client, success(body.to_variant()));
 }
 fn a2s_single(client: &mut Obj, data: &PackedByteArray, now: i64) -> bool {

@@ -115,9 +115,9 @@ pub(super) fn complete(job: &mut Obj) {
     set(job, "_island_parent", parents);
     let count = |field: &str| job.get(field).to::<VarArray>().len() as i64;
     let stats = vdict! {
-        "ms"=>(ms*10.).round()/10.,"phases_ms"=>job.get("_phase_us"),
+        "ms"=>(ms*10.).round()/10.,"phases_ms"=>&job.get("_phase_us"),
         "slowest_slice_ms"=>(real(job,"_slowest_ms")*10.).round()/10.,
-        "slowest_slice_phase"=>job.get("_slowest_phase"),
+        "slowest_slice_phase"=>&job.get("_slowest_phase"),
         "polygons"=>job.get("_mesh").to::<Gd<NavigationMesh>>().get_polygon_count(),
         "outline"=>count("_border"),"samples"=>count("_samples"),"wall_samples"=>count("_wall_samples"),
         "islands"=>islands.len() as i64,"islands_kept"=>job.get("_kept").to::<VarDictionary>().len() as i64,

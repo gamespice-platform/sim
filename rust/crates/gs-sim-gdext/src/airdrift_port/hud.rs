@@ -267,7 +267,7 @@ fn layout(hud: &Gd<Control>) {
     };
     let dragged = |id: &str, size: Vector2| {
         positions
-            .get(StringName::from(id))
+            .get(&StringName::from(id))
             .map(|centre| clamp(centre.to::<Vector2>() * area - size * 0.5, size))
     };
     let mut block = timer.call("block_size", &[]).to::<Vector2>();

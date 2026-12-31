@@ -382,7 +382,7 @@ impl GSSimZzTick {
         let placed = int(&player, "warps");
         let check = this
             .callable("check_start")
-            .bindv(&varray![game, player, at, yaw, placed]);
+            .bindv(&varray![&game, &player, at, yaw, placed]);
         if !GATE.extends(&gate) || GATE.own(&gate) != 0 {
             gate.call("run", vslice![check]);
         } else if flag(&gate, "armed")

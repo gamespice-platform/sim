@@ -204,7 +204,7 @@ fn arena(mut overlay: Gd<Control>, mut view: Gd<Object>) {
             {
                 let value = overlay.get(&StringName::from(&name));
                 if !value.is_nil() {
-                    own.set(&key, value)
+                    own.set(&key, &value)
                 }
             }
         }

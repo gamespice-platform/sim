@@ -60,7 +60,7 @@ fn collect(doc: Variant, out: AnyArray, mut seen: VarDictionary, mut script: Obj
             target.set("query_port", &query.to_variant());
         }
         target::protocols(&mut target, entry.get("protocols").unwrap_or_default());
-        seen.set(key, true);
+        seen.set(&key, true);
         list.call("append", vslice![target]);
     }
 }

@@ -103,7 +103,7 @@ impl GSSimCarryPose {
         {
             stock_style(&kind).and_then(|stock| {
                 styles
-                    .get(stock.get("id"))
+                    .get(&stock.get("id"))
                     .map_or(Some(stock), |style| style.try_to().ok())
             })
         } else {

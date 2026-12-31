@@ -184,10 +184,10 @@ fn warn(owner: &mut Obj, game: &Obj, row: &VarArray, road: Variant, cfg: &AnyDic
     owner
         .get("_pending")
         .to::<Array<VarDictionary>>()
-        .push(&vdict! {"at"=>at,"left"=>seconds,"kind"=>kind,"route"=>route,"heading"=>heading});
+        .push(&vdict! {"at"=>at,"left"=>seconds,"kind"=>&kind,"route"=>&route,"heading"=>heading});
     let send = owner.get("send_fn").to::<Callable>();
     if send.is_valid() {
-        let msg = vdict! {"v"=>1_i64,"t"=>"dd_warn","k"=>kind.to_string(),"o"=>varray![at.x,at.y,at.z],"s"=>seconds};
+        let msg = vdict! {"v"=>1_i64,"t"=>"dd_warn","k"=>kind.to_string(),"o"=>&varray![at.x,at.y,at.z],"s"=>seconds};
         send.call(vslice![msg]);
     }
     owner.emit_signal("warned", vslice![kind, at, seconds]);
@@ -211,7 +211,7 @@ fn strike(owner: &mut Obj, row: &VarDictionary) {
     } else {
         kind
     };
-    let params = vdict! {"origin"=>row.at("at"),"heading"=>row.at("heading"),"intensity"=>setting(&cfg,"intensity",0.2),"duration"=>setting(&cfg,"duration",20.),"radius"=>setting(&cfg,"radius",50.)};
+    let params = vdict! {"origin"=>&row.at("at"),"heading"=>&row.at("heading"),"intensity"=>setting(&cfg,"intensity",0.2),"duration"=>setting(&cfg,"duration",20.),"radius"=>setting(&cfg,"radius",50.)};
     manager.call("start", vslice![id, params]);
 }
 

@@ -101,7 +101,7 @@ pub(super) fn aim(objective: &mut Obj, game: &Obj, point: &Obj) {
         let index = rounds
             .get("_points")
             .to::<AnyDictionary>()
-            .get(def.get("id"))
+            .get(&def.get("id"))
             .map_or(-1, |v| int(&v));
         static BOMB: Stock = Stock::new("fc_map_bombs.gd", &["goal"]);
         let mut result = Variant::nil();

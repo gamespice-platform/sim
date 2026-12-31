@@ -158,8 +158,8 @@ fn signature(menu: &mut Obj) -> i64 {
     varray![
         items.to_variant().hash_u32() as i64,
         int(menu, "money"),
-        category,
-        states
+        &category,
+        &states
     ]
     .to_variant()
     .hash_u32() as i64

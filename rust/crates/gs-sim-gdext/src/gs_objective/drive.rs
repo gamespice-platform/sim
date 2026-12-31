@@ -560,7 +560,7 @@ pub(crate) fn drop_flag(flag: &mut Gd<Object>, at: Vector3) {
     flag.set("phase", &1i64.to_variant());
     flag.set("_last_fraction", &(-1.0f64).to_variant());
     flag.emit_signal("interrupted", &vslice![team, StringName::from("dropped")]);
-    let data = vdict! {"by" => was, "at" => at, "returns_in" => left};
+    let data = vdict! {"by" => &was, "at" => at, "returns_in" => &left};
     flag.emit_signal("event", &vslice![StringName::from("dropped"), data]);
 }
 
@@ -583,7 +583,7 @@ pub(crate) fn return_flag(flag: &mut Gd<Object>, by: GString) {
     flag.set("dropper", &GString::new().to_variant());
     flag.set("pickup_delay_left", &0i64.to_variant());
     flag.set("phase", &1i64.to_variant());
-    let data = vdict! {"by" => by, "from" => was};
+    let data = vdict! {"by" => &by, "from" => &was};
     flag.emit_signal("event", &vslice![StringName::from("returned"), data]);
 }
 

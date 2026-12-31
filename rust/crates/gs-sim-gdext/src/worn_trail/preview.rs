@@ -56,7 +56,7 @@ fn geometry(view: &mut Gd<Control>) -> VarDictionary {
         .map(|v| Vector2::new(v.uv[0], v.uv[1]))
         .collect();
     let alphas: PackedFloat32Array = strip.iter().map(|v| v.color[3]).collect();
-    vdict! {"vertices":vertices,"uvs":uvs,"alphas":alphas}
+    vdict! {"vertices":&vertices,"uvs":&uvs,"alphas":&alphas}
 }
 
 #[derive(GodotClass)]

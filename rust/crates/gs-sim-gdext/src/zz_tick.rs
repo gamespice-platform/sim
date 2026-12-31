@@ -478,7 +478,7 @@ fn roll_survivors(game: &mut Obj, delta: f64) {
     for hit in scan(game, "rolling", &toys, victims, delta) {
         let Some(player) = players
             .to::<VarDictionary>()
-            .get(read(&hit, "victim"))
+            .get(&read(&hit, "victim"))
             .and_then(|value| as_obj(&value))
         else {
             continue;
@@ -491,7 +491,7 @@ fn roll_survivors(game: &mut Obj, delta: f64) {
             continue;
         };
         let mut why = VarDictionary::new();
-        why.set("why", StringName::from("hazard"));
+        why.set("why", &StringName::from("hazard"));
         damage.set("context", &why.to_variant());
         crate::gs_combat::direct::apply(&mut combat, damage);
         let feet = crate::zz_survivor::feet(&player).to_variant();

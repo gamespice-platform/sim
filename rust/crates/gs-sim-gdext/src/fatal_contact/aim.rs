@@ -95,7 +95,7 @@ fn sample(bridge: &mut Obj, pair: Vector2i, view: f64, max_span: i64, enabled: b
         }
     };
     count(bridge, kind, enabled);
-    varray![StringName::from(kind), a, b, stamp]
+    varray![&StringName::from(kind), a, b, stamp]
 }
 fn reject(bridge: &mut Obj, why: &str) -> VarArray {
     bridge.set("shot_ring_why", &why.to_variant());
@@ -180,7 +180,7 @@ fn select(bridge: &mut Obj, other: i64, shooter: i64, view: f64, enabled: bool) 
     }
     count(bridge, "bracket", enabled);
     varray![
-        StringName::from("bracket"),
+        &StringName::from("bracket"),
         older,
         newer,
         view.clamp(older as f64, newer as f64)

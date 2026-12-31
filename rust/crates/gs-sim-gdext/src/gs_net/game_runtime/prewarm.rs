@@ -95,7 +95,7 @@ fn request(host: &mut Obj, path: GString) {
         pending.push(&path);
         host.set("_pending", &pending.to_variant());
     } else {
-        warn(host, "threaded load refused", vdict! {"path"=>path});
+        warn(host, "threaded load refused", vdict! {"path"=>&path});
     }
 }
 fn turn(host: &mut Obj) {
@@ -114,14 +114,14 @@ fn turn(host: &mut Obj) {
         }
         pending.remove(index);
         if status != ThreadLoadStatus::LOADED {
-            warn(host, "scene failed to load", vdict! {"path"=>path});
+            warn(host, "scene failed to load", vdict! {"path"=>&path});
             continue;
         }
         let Some(scene) = loader
             .load_threaded_get(&path)
             .and_then(|v| v.try_cast::<PackedScene>().ok())
         else {
-            warn(host, "scene failed to load", vdict! {"path"=>path});
+            warn(host, "scene failed to load", vdict! {"path"=>&path});
             continue;
         };
         kept.set(&path, &scene);
@@ -159,7 +159,7 @@ fn turn(host: &mut Obj) {
             warn(
                 host,
                 "prewarm load wait ran out; the rest load on first use",
-                vdict! {"left"=>pending,"sec"=>wait},
+                vdict! {"left"=>&pending,"sec"=>wait},
             );
         }
     }

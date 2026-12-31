@@ -63,7 +63,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
                 let alive = game
                     .get("players")
                     .to::<godot::builtin::AnyDictionary>()
-                    .get(key)
+                    .get(&key)
                     .and_then(|v| v.try_to::<Obj>().ok())
                     .and_then(|p| obj(&p, "health"))
                     .is_some_and(|health| health.get("alive").booleanize());

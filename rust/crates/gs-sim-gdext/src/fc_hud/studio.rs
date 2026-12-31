@@ -214,7 +214,7 @@ fn row(view: &mut Obj, index: i64) {
     let choices = options(view);
     let index = index.clamp(0, choices.len() as i64 - 1);
     view.set("_row", &index.to_variant());
-    let selected = varray![mount(view), choices.at(index as usize)];
+    let selected = varray![&mount(view), &choices.at(index as usize)];
     view.set("_shown", &selected.to_variant());
     view.call("_redress", &[]);
     view.call("_measure", &[]);

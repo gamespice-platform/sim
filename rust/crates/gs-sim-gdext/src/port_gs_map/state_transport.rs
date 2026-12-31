@@ -49,7 +49,7 @@ fn emit(owner: &mut Obj, raw_send: &Callable, peer: &Variant, batch: &mut Vec<Va
         batch[0].to_variant()
     } else {
         let messages: VarArray = batch.iter().map(ToGodot::to_variant).collect();
-        vdict! {"type"=>GString::from(BATCH),"messages"=>messages}.to_variant()
+        vdict! {"type"=>&GString::from(BATCH),"messages"=>&messages}.to_variant()
     };
     raw_send.call(&[peer.clone(), payload]);
 }

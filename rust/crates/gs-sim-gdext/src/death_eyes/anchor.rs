@@ -78,7 +78,7 @@ fn hide(view: &Obj, body: &Body, only: Option<&Array<Gd<Mesh>>>) {
             continue;
         }
         let shadow = mesh.get("cast_shadow");
-        hidden.set(&mesh, varray![true, shadow]);
+        hidden.set(&mesh, &varray![true, &shadow]);
         if shadow.to::<i64>() == 0 {
             mesh.set_visible(false);
         } else {

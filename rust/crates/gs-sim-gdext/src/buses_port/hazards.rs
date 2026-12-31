@@ -160,7 +160,7 @@ impl GSSimBusesTick {
             damage.set("direction", &direction.to_variant());
             damage.set(
                 "context",
-                &vdict! {"why":StringName::from("barrel")}.to_variant(),
+                &vdict! {"why":&StringName::from("barrel")}.to_variant(),
             );
             crate::gs_combat::direct::apply(&mut combat, damage);
             let Some(mut state) = obj(&who, "controller").and_then(|c| obj(&c, "state")) else {

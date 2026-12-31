@@ -111,7 +111,7 @@ pub(super) fn stock_set_row(rules: &Obj, id: &StringName, row: &Variant) {
         if zee {
             source.set(&key, &row)
         } else {
-            source.set(&key, row.duplicate_deep())
+            source.set(&key, &row.duplicate_deep())
         }
         let specs = if zee {
             rules
@@ -157,7 +157,7 @@ pub(super) fn stock_set_row(rules: &Obj, id: &StringName, row: &Variant) {
     if clean.is_empty() {
         rows.remove(&key);
     } else {
-        rows.set(&key, clean)
+        rows.set(&key, &clean)
     }
     if zee {
         for key in ["_aim_rows", "_view_rows", "_wall_cache"] {

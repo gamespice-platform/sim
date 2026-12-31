@@ -165,14 +165,14 @@ pub(super) fn player(host: &Obj, peer: i64) -> Option<Obj> {
         if session == 0 {
             return None;
         }
-        return object(&table(&game, "players")?.get(StringName::from(&session.to_string()))?);
+        return object(&table(&game, "players")?.get(&StringName::from(&session.to_string()))?);
     }
     if ZOMBIE.extends(host) || BUSES.extends(host) {
         let session = peer_id(host, peer);
         if session == 0 {
             return None;
         }
-        return object(&table(&game, "players")?.get(StringName::from(&format!("u{session}")))?);
+        return object(&table(&game, "players")?.get(&StringName::from(&format!("u{session}")))?);
     }
     if ROUNDS.extends(host) {
         let own = ROUNDS.own(host);
@@ -193,7 +193,7 @@ pub(super) fn player(host: &Obj, peer: i64) -> Option<Obj> {
     let session = item(&field(host, "server")?, "_sessions", peer)?;
     let id = label(&session, "userid");
     if AIR.extends(host) {
-        object(&table(&game, "players")?.get(StringName::from(&format!("u{id}")))?)
+        object(&table(&game, "players")?.get(&StringName::from(&format!("u{id}")))?)
     } else {
         item(&game, "_players", id)
     }
@@ -370,7 +370,7 @@ fn talk(host: &mut Obj, pressed: bool) {
                 vslice![
                     "voice",
                     "voice capture is not available",
-                    vdict! {"why"=>why}
+                    vdict! {"why"=>&why}
                 ],
             );
         }

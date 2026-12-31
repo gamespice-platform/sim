@@ -447,7 +447,7 @@ pub(super) fn routes(job: &mut Obj) {
                 entry.set("width", width);
                 entry.set("at", mid);
             }
-            traffic.set(cell, entry);
+            traffic.set(cell, &entry);
         }
         if out(job) {
             end = i + 1;

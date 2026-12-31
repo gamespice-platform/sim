@@ -36,7 +36,7 @@ fn reconcile(game: &Obj, arsenal: &mut Obj, slots: &VarDictionary) {
     carry::visit(arsenal, |number, slot| {
         let id = inventory::slot_id(&slot);
         dropped |= !told.contains(&id);
-        modes.set(id, slot.get("fire_mode_index"));
+        modes.set(&id, &slot.get("fire_mode_index"));
         numbers.push(number);
     });
     if dropped {
@@ -66,7 +66,7 @@ fn reconcile(game: &Obj, arsenal: &mut Obj, slots: &VarDictionary) {
             }
         }
         carry::visit(arsenal, |_, mut slot| {
-            if let Some(index) = modes.get(inventory::slot_id(&slot)) {
+            if let Some(index) = modes.get(&inventory::slot_id(&slot)) {
                 slot.set("fire_mode_index", &index);
             }
         });

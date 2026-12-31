@@ -46,7 +46,7 @@ fn immunity(game: &Obj, entity: i64) {
     }
     let mut immune_to = Dictionary::<StringName, bool>::new();
     for item in kinds.iter_shared() {
-        immune_to.set(StringName::from(&item.stringify()), true);
+        immune_to.set(&StringName::from(&item.stringify()), true);
     }
     rows.set(entity, immune_to);
 }

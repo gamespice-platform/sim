@@ -108,7 +108,7 @@ pub(super) fn draw(panel: &mut Gd<Control>) {
     let theme = |name: &str, base: Color| {
         extras
             .get(name)
-            .or_else(|| extras.get(StringName::from(name)))
+            .or_else(|| extras.get(&StringName::from(name)))
             .and_then(|v| {
                 v.try_to::<Color>()
                     .ok()

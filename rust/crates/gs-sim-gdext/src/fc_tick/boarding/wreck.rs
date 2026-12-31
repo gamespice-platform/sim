@@ -48,7 +48,7 @@ fn shoot(owner: &Obj, vehicle: &Obj, id: i64, round: &VarDictionary) {
         );
         shot.set("max_range", &500f64.to_variant());
         gs_combat::set_origin(&mut combat, id, origin);
-        let rows = varray![shot];
+        let rows = varray![&shot];
         gs_combat::resolve::resolve_all(&combat, &rows);
         super::super::vehicles_after::shoot(owner, rows.to_variant());
         return;
@@ -80,7 +80,7 @@ fn shoot(owner: &Obj, vehicle: &Obj, id: i64, round: &VarDictionary) {
     spawn
         .get("meta")
         .to::<VarDictionary>()
-        .set(StringName::from("explodes"), true);
+        .set(&StringName::from("explodes"), true);
     static LAYER: Stock = Stock::new("fc_projectiles.gd", &["launch"]);
     if LAYER.own(&layer) != 0 {
         layer.call("launch", vslice![spawn]);

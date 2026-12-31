@@ -476,7 +476,7 @@ fn halo(p: &mut Piece, slot: &VarDictionary, at: Vector2, height: f32, opacity: 
     let tint = alpha(Color::WHITE, 0.9);
     let id = slot.at("id");
     let tag = StringName::default();
-    let key = varray![id, tag, tint, set.get("profile")];
+    let key = varray![&id, &tag, tint, &set.get("profile")];
     let cached = set.get("_flat_cache").to::<VarDictionary>().get(&key);
     let Some(icon) = cached
         .unwrap_or_else(|| set.call("silhouette_for", vslice![id, tag, tint]))

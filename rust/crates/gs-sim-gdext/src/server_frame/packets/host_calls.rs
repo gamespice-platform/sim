@@ -30,7 +30,7 @@ fn answer(host: &mut Obj, payload: VarDictionary) {
     let id = number(&payload, "id");
     let mut pending = host.get("_answers").to::<VarDictionary>();
     if pending.contains_key(id) {
-        pending.set(id, payload);
+        pending.set(id, &payload);
     }
 }
 fn begin(host: &mut Obj, op: GString, args: VarDictionary) -> i64 {
@@ -40,8 +40,8 @@ fn begin(host: &mut Obj, op: GString, args: VarDictionary) -> i64 {
     let id = whole(host, "_last_call") + 1;
     host.set("_last_call", &id.to_variant());
     let mut pending = host.get("_answers").to::<VarDictionary>();
-    pending.set(id, Variant::nil());
-    let payload = vdict! {"id"=>id,"proof"=>host.get("proof"),"op"=>op,"args"=>args};
+    pending.set(id, &Variant::nil());
+    let payload = vdict! {"id"=>id,"proof"=>&host.get("proof"),"op"=>&op,"args"=>&args};
     if !reply(
         &mut link,
         &StringName::from("gs_game.host_call"),
@@ -93,7 +93,7 @@ fn output(server: &mut Obj, peer: i64, id: i64, result: Option<Obj>) {
         server,
         peer,
         &StringName::from("gs_game.host_reply"),
-        vdict! {"id"=>id,"ok"=>ok,"why"=>why,"value"=>value},
+        vdict! {"id"=>id,"ok"=>ok,"why"=>&why,"value"=>&value},
         0,
     );
 }

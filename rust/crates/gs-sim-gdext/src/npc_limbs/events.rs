@@ -106,7 +106,7 @@ pub(super) fn sever(
     }
     limbs.emit_signal(
         "severed",
-        vslice![key, vdict! {"point"=>at,"impulse"=>impulse,"def"=>def}],
+        vslice![key, vdict! {"point"=>at,"impulse"=>impulse,"def"=>&def}],
     );
 }
 
@@ -171,7 +171,7 @@ pub(crate) fn attach(
         }
         let name = StringName::from(&key.stringify());
         health.set(&name, number(part.get("health"), 100.));
-        held.set(&name, part);
+        held.set(&name, &part);
     }
     node.set("species", &kind.to_variant());
     node.set("defs", &held.to_variant());

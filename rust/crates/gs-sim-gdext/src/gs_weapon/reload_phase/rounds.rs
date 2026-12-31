@@ -11,17 +11,17 @@ impl Plan<'_> {
         let end = self.t1(&format!("{until}_{index}"));
         self.prop(
             part,
-            varray![varray![start, end, "hand", Vector3::ZERO, 0i64]],
+            varray![&varray![start, end, "hand", Vector3::ZERO, 0i64]],
         );
     }
     fn swing(&mut self) {
         if !self.zee && self.spec.contains_key("drum") {
             let swing = num(&dict(&self.spec, "drum"), "swing", 90.);
             let keys = varray![
-                varray![self.t0("open"), 0.0f64],
-                varray![self.t1("open"), swing],
-                varray![self.t0("close"), swing],
-                varray![self.t1("close"), 0.0f64]
+                &varray![self.t0("open"), 0.0f64],
+                &varray![self.t1("open"), swing],
+                &varray![self.t0("close"), swing],
+                &varray![self.t1("close"), 0.0f64]
             ];
             self.seq.set("drum_keys", &keys.to_variant());
         }
@@ -81,7 +81,7 @@ impl Plan<'_> {
         } else {
             self.prop(
                 name("speedloader"),
-                varray![varray![
+                varray![&varray![
                     self.mid("fetch"),
                     self.t1("twist"),
                     "hand",
@@ -191,7 +191,7 @@ impl Plan<'_> {
             };
             self.prop(
                 self.part("round", "rocket"),
-                varray![varray![
+                varray![&varray![
                     self.t1(&format!("fetch_{i}")),
                     until,
                     "hand",
@@ -386,8 +386,8 @@ impl Plan<'_> {
                 self.prop(
                     name("clip"),
                     varray![
-                        varray![self.mid(&format!("fetch_{i}")), clip, "hand", zero, 0i64],
-                        varray![
+                        &varray![self.mid(&format!("fetch_{i}")), clip, "hand", zero, 0i64],
+                        &varray![
                             clip,
                             self.t1(&format!("press_{i}")),
                             "at",
@@ -452,7 +452,7 @@ impl Plan<'_> {
         self.seq.set("own_out", &varray![start, end].to_variant());
         self.magazine_prop(
             name("ammo_box"),
-            varray![varray![
+            varray![&varray![
                 self.t0("box_out"),
                 self.t1("box_out") + 0.06,
                 "fall",
@@ -462,21 +462,21 @@ impl Plan<'_> {
         );
         self.magazine_prop(
             name("ammo_box"),
-            varray![varray![self.mid("fetch"), end, "hand", zero, 0i64]],
+            varray![&varray![self.mid("fetch"), end, "hand", zero, 0i64]],
         );
         let lay = self.t1("belt_lay");
         self.prop(
             name("belt"),
             varray![
-                varray![end, lay, "hand", zero, 0i64],
-                varray![lay, self.t1("slap"), "at", self.point("cover"), 0i64]
+                &varray![end, lay, "hand", zero, 0i64],
+                &varray![lay, self.t1("slap"), "at", self.point("cover"), 0i64]
             ],
         );
         if stub {
             let t = self.t1("cover_open");
             self.prop(
                 name("belt"),
-                varray![varray![t, t + 0.08, "fall", self.point("cover"), 0i64]],
+                varray![&varray![t, t + 0.08, "fall", self.point("cover"), 0i64]],
             );
         }
     }

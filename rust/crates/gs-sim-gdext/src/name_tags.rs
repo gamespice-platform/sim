@@ -321,11 +321,11 @@ impl GSSimNameTags {
             num("fade_end"),
         ];
         let look = varray![
-            of("bar_colour_mode"),
-            of("enemy_colour"),
-            of("team_bar_width"),
-            of("team_bar_height"),
-            of("team_bar_style"),
+            &of("bar_colour_mode"),
+            &of("enemy_colour"),
+            &of("team_bar_width"),
+            &of("team_bar_height"),
+            &of("team_bar_style"),
             walls
         ];
         let look = i64::from(look.to_variant().hash_u32());

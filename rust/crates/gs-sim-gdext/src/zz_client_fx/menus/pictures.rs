@@ -72,7 +72,7 @@ fn finish(worker: &mut Gd<Node>, settled: bool) {
         script
             .get("_done")
             .to::<VarDictionary>()
-            .set(worker.get("_id"), true);
+            .set(&worker.get("_id"), true);
     }
     worker.set("_held", &Variant::nil());
     worker.set("_id", &StringName::new().to_variant());
@@ -187,7 +187,7 @@ pub(super) fn take(worker: &mut Gd<Node>) {
         && let Some(value) = script
             .get("_textures")
             .to::<VarDictionary>()
-            .get(worker.get("_id"))
+            .get(&worker.get("_id"))
         && let Ok(mut texture) = value.try_to::<Gd<ImageTexture>>()
     {
         image.generate_mipmaps();

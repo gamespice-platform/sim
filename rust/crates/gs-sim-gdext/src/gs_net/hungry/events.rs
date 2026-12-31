@@ -73,7 +73,7 @@ fn event(mut bridge: Obj, message: &Obj) {
             let mut wire = VarDictionary::new();
             wire.set("n", r.read_varint());
             wire.set("t", r.read_bits(32));
-            wire.set("c", text(&mut r, 24));
+            wire.set("c", &text(&mut r, 24));
             let code = r.read_bits(4);
             let names = bridge.get("CHAT_KINDS");
             let name = if code < crate::net_glue::len(&names) {
@@ -81,15 +81,15 @@ fn event(mut bridge: Obj, message: &Obj) {
             } else {
                 "say".to_variant()
             };
-            wire.set("k", name);
+            wire.set("k", &name);
             for (field, limit) in [("s", 48), ("d", 32), ("w", 48), ("m", 160)] {
-                wire.set(field, text(&mut r, limit));
+                wire.set(field, &text(&mut r, limit));
             }
             let player = r.read_varint();
             if player > 0 {
                 let mut meta = VarDictionary::new();
                 meta.set("p", player);
-                wire.set("x", meta);
+                wire.set("x", &meta);
             }
             if !r.exhausted {
                 wire.set("ok", true);
@@ -119,13 +119,13 @@ fn event(mut bridge: Obj, message: &Obj) {
                 }
                 16 => {
                     data.set("player_id", r.read_varint());
-                    data.set("id", text(&mut r, 40));
-                    data.set("title", text(&mut r, 96));
+                    data.set("id", &text(&mut r, 40));
+                    data.set("title", &text(&mut r, 96));
                     data.set("value", r.read_varint());
                     "progress_received"
                 }
                 _ => {
-                    data.set("cue", text(&mut r, 32));
+                    data.set("cue", &text(&mut r, 32));
                     data.set("seconds_left", r.read_bits(8));
                     data.set("runoff", r.read_bits(1) != 0);
                     "vote_cue_received"
@@ -154,7 +154,7 @@ fn field(world: &mut Obj, r: &mut Reader) {
             let mut row = VarDictionary::new();
             row.set("position", point(r));
             row.set("tier", r.read_bits(3));
-            planted.set(id, row);
+            planted.set(id, &row);
         }
         if r.exhausted {
             return;
@@ -216,7 +216,7 @@ fn world_event(bridge: &mut Obj, mut world: Obj, kind: i64, r: &mut Reader) {
             };
             let shot = projectile.to_variant();
             super::adopt::shot(&mut world, &shot);
-            data.set("shot", shot);
+            data.set("shot", &shot);
         }
         8 => {
             let id = r.read_varint();
@@ -234,7 +234,7 @@ fn world_event(bridge: &mut Obj, mut world: Obj, kind: i64, r: &mut Reader) {
             data.set("second", r.read_varint());
             data.set("extra", r.read_varint());
             if kind == 10 && r.bit_pos + 8 <= r.bytes.len() as i64 * 8 {
-                data.set("death", read_death(bridge, r));
+                data.set("death", &read_death(bridge, r));
             }
             if r.exhausted {
                 return;
@@ -253,7 +253,7 @@ fn world_event(bridge: &mut Obj, mut world: Obj, kind: i64, r: &mut Reader) {
                 rows.push(&row.to_variant());
             }
             bridge.set("board", &rows.to_variant());
-            data.set("rows", rows);
+            data.set("rows", &rows);
         }
         12 => {
             let mut carried = VarArray::new();
@@ -271,7 +271,7 @@ fn world_event(bridge: &mut Obj, mut world: Obj, kind: i64, r: &mut Reader) {
                     items.call("append", &[item]);
                 }
             }
-            data.set("carried", carried);
+            data.set("carried", &carried);
         }
         _ => return,
     }

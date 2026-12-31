@@ -132,7 +132,7 @@ fn evaluate(manager: &mut Obj, rule: Obj, event: Obj) {
     } else {
         state.at(0).to::<i64>() + 1
     };
-    offences.set(id, varray![offence, time]);
+    offences.set(&id, &varray![offence, time]);
     let hooks = MANAGER.own(manager);
     if hooks & 16 != 0 {
         manager.call("_sweep_offences", vslice![time]);

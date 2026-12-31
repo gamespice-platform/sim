@@ -68,7 +68,7 @@ pub(super) fn remove_now(
     let adopted = vehicle
         .get("meta")
         .to::<VarDictionary>()
-        .get_or_nil(StringName::from("gs_vehicle_adopted"))
+        .get_or_nil(&StringName::from("gs_vehicle_adopted"))
         .booleanize();
     if !adopted && let Some(mut node) = obj(vehicle, "node").and_then(|n| n.try_cast::<Node>().ok())
     {
@@ -121,7 +121,7 @@ pub(super) fn remove(spawner: &mut Obj, id: i64, reason: &StringName, destroy: b
                 .any(|v| v.at("kind") == kind.to_variant() && v.at("id").to::<i64>() == id)
         };
         if !queued {
-            let mut row = vdict! {"kind":kind,"id":id};
+            let mut row = vdict! {"kind":&kind,"id":id};
             row.set(if destroy { "by" } else { "reason" }, reason);
             queue.push(&row);
         }

@@ -204,7 +204,7 @@ pub(crate) fn input(mut host: Obj, event: Event, game: Game) {
                         .try_to::<godot::builtin::AnyDictionary>()
                         .ok()
                 })
-                .and_then(|sides| sides.get(p.get("player_id")))
+                .and_then(|sides| sides.get(&p.get("player_id")))
                 .is_some_and(|v| v.try_to::<i64>().ok() == Some(2))
         })
     };

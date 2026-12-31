@@ -126,7 +126,7 @@ pub(crate) fn fall(
     let from = owner.get_transform();
     owner.set(
         "_death",
-        &vdict! {"reaction"=>reaction.clone(),"push"=>push,"seed"=>seed,"region"=>region}
+        &vdict! {"reaction"=>&reaction.clone(),"push"=>push,"seed"=>seed,"region"=>region}
             .to_variant(),
     );
     owner.set("_death_from", &from.to_variant());

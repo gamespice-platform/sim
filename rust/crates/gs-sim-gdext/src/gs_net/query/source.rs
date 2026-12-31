@@ -91,7 +91,7 @@ fn stamp(source: &mut Obj, body: VarDictionary) -> VarDictionary {
     admission::sign(&secret, body)
 }
 fn unchanged(snap: &Obj) -> VarDictionary {
-    vdict! {"rev"=>snap.get("rev"),"etag"=>snap.get("etag"),"ts"=>snap.get("built_at"),"unchanged"=>true}
+    vdict! {"rev"=>&snap.get("rev"),"etag"=>&snap.get("etag"),"ts"=>&snap.get("built_at"),"unchanged"=>true}
 }
 fn requested(snap: &mut Obj, mut sections: PackedStringArray) -> VarDictionary {
     if sections.is_empty() {
@@ -116,11 +116,11 @@ fn requested(snap: &mut Obj, mut sections: PackedStringArray) -> VarDictionary {
         } else {
             snap.get(field.as_str())
         };
-        body.set(name, data);
+        body.set(name, &data);
     }
-    let mut out = vdict! {"rev"=>snap.get("rev"),"etag"=>snap.get("etag"),"ts"=>snap.get("built_at"),"sections"=>body};
+    let mut out = vdict! {"rev"=>&snap.get("rev"),"etag"=>&snap.get("etag"),"ts"=>&snap.get("built_at"),"sections"=>&body};
     if !unknown.is_empty() {
-        out.set("unknown", unknown);
+        out.set("unknown", &unknown);
     }
     let truncated = snap.get("truncated").to::<PackedStringArray>();
     if !truncated.is_empty() {
@@ -128,7 +128,7 @@ fn requested(snap: &mut Obj, mut sections: PackedStringArray) -> VarDictionary {
         for name in truncated.as_slice() {
             list.push(&name.to_variant());
         }
-        out.set("truncated", list);
+        out.set("truncated", &list);
     }
     out
 }
@@ -248,7 +248,7 @@ fn revision(source: &mut Obj, snap: &mut Obj) {
         player.remove("ping");
         players.push(&player.to_variant());
     }
-    let mut stable = vdict! {"info"=>info,"players"=>players};
+    let mut stable = vdict! {"info"=>&info,"players"=>&players};
     for section in [
         "rules",
         "game",
@@ -258,7 +258,7 @@ fn revision(source: &mut Obj, snap: &mut Obj) {
         "stats",
         "player_stats",
     ] {
-        stable.set(section, snap.get(section));
+        stable.set(section, &snap.get(section));
     }
     let digest = godot::classes::Json::stringify(&stable.to_variant())
         .to_variant()
@@ -326,17 +326,17 @@ fn players(source: &mut Obj, snap: &mut Obj) -> VarArray {
         } else {
             now - number(&session, "connected_at")
         };
-        let mut entry = vdict! {"name"=>session.get("display_name"),"score"=>session.get("score"),"duration"=>seconds};
+        let mut entry = vdict! {"name"=>&session.get("display_name"),"score"=>&session.get("score"),"duration"=>seconds};
         if detail == "full" {
-            entry.set("userid", session.get("userid"));
-            entry.set("ping", session.get("ping_ms"));
+            entry.set("userid", &session.get("userid"));
+            entry.set("ping", &session.get("ping_ms"));
             entry.set("bot", false);
             let state = if hooks & 4 != 0 {
                 session.call("state_name", &[]).call("to_lower", &[])
             } else {
                 "spawned".to_variant()
             };
-            entry.set("state", state);
+            entry.set("state", &state);
         }
         out.push(&entry.to_variant());
     }
@@ -386,7 +386,7 @@ fn rules(source: &mut Obj) -> VarDictionary {
         } else {
             cvar.get("_value")
         };
-        out.set(name, text);
+        out.set(&name, &text);
     }
     out
 }

@@ -18,8 +18,8 @@ fn adjusted(pose: &VarDictionary, key: &str, script: &Obj, profile: &str) -> Var
 }
 fn combined(firing: VarDictionary, support: VarDictionary) -> VarDictionary {
     let mut out = VarDictionary::new();
-    out.set(&StringName::from("firing"), firing);
-    out.set(&StringName::from("support"), support);
+    out.set(&StringName::from("firing"), &firing);
+    out.set(&StringName::from("support"), &support);
     out
 }
 fn poses(script: &Obj, rig: &Obj) {
@@ -37,21 +37,21 @@ fn poses(script: &Obj, rig: &Obj) {
         if let Some(tube) = poses.get(&launcher) {
             poses.set(
                 &StringName::from("foregrip_sidearm"),
-                combined(part(&pose, "firing"), part(&tube.to(), "support")),
+                &combined(part(&pose, "firing"), part(&tube.to(), "support")),
             );
         }
         let revolver = adjusted(&pose, "firing", script, "revolver_firing");
         poses.set(
             &StringName::from("revolver_sidearm"),
-            combined(revolver, palm.duplicate_shallow()),
+            &combined(revolver, palm.duplicate_shallow()),
         );
-        poses.set(&pistol, pose);
+        poses.set(&pistol, &pose);
     }
     if let Some(row) = poses.get(&shotgun) {
         let mut pose = row.to::<VarDictionary>().duplicate_shallow();
         let pump = adjusted(&pose, "support", script, "shotgun_support");
-        pose.set(&support, pump);
-        poses.set(&shotgun, pose);
+        pose.set(&support, &pump);
+        poses.set(&shotgun, &pose);
     }
     if let Some(row) = poses.get(&rifle) {
         let mut pose = row.to::<VarDictionary>().duplicate_shallow();
@@ -60,16 +60,16 @@ fn poses(script: &Obj, rig: &Obj) {
         poses.set(&StringName::from("rifle_grip"), &pose);
         if let Some(row) = poses.get(&shotgun) {
             row.to::<VarDictionary>()
-                .set(&firing, closed.duplicate_shallow());
+                .set(&firing, &closed.duplicate_shallow());
         }
         if let Some(row) = poses.get(&launcher) {
             let mut tube = row.to::<VarDictionary>().duplicate_shallow();
-            tube.set(&support, part(&pose, "support"));
-            tube.set(&firing, closed.duplicate_shallow());
-            poses.set(&StringName::from("launcher_tube"), tube);
+            tube.set(&support, &part(&pose, "support"));
+            tube.set(&firing, &closed.duplicate_shallow());
+            poses.set(&StringName::from("launcher_tube"), &tube);
             poses.set(
                 &StringName::from("foregrip_rifle"),
-                combined(closed.duplicate_shallow(), part(&row.to(), "support")),
+                &combined(closed.duplicate_shallow(), part(&row.to(), "support")),
             );
         }
     }

@@ -140,7 +140,7 @@ fn count(client: &mut Obj, rig: &Obj) -> Option<(i64, i64, i64)> {
     let mine = bridge
         .get("_behaviours")
         .to::<VarDictionary>()
-        .get(client.get("_watch_id"))?
+        .get(&client.get("_watch_id"))?
         .try_to::<Obj>()
         .ok()?;
     if flag(&mine, "net_reloading") || flag(&mine, "net_switching") {

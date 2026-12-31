@@ -446,7 +446,7 @@ pub(super) fn answer(
                 append(&out, &value);
             }
         }
-        return varray![out, Variant::nil(), Variant::nil()];
+        return varray![&out, &Variant::nil(), &Variant::nil()];
     }
     let out = evaluate(interest, observer, all, context);
     let mut ids = VarDictionary::new();
@@ -484,7 +484,7 @@ pub(super) fn answer(
             append(&out, &value);
         }
     }
-    varray![out, vdict! {"at_ms"=>now,"ids"=>ids}, still]
+    varray![&out, &vdict! {"at_ms"=>now,"ids"=>&ids}, &still]
 }
 
 pub(crate) fn scores(

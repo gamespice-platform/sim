@@ -184,7 +184,7 @@ pub(super) fn place(view: &mut Obj, size: Vector2, k: f64) {
             let pos = chips
                 .get(&m)
                 .map_or(point, |v| v.to::<Rect2>().position.lerp(point, k as f32));
-            chips.set(m, Rect2::new(pos, chip));
+            chips.set(&m, Rect2::new(pos, chip));
         }
     }
     for m in chips.keys_array().iter_shared() {

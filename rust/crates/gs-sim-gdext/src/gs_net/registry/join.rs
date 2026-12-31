@@ -95,7 +95,7 @@ fn owner(reg: &mut Obj, id: i64, peer: i64, old: Option<i64>) {
         .and_then(|v| v.try_to::<VarArray>().ok())
         .unwrap_or_default();
     ids.push(&id.to_variant());
-    by_owner.set(peer, ids);
+    by_owner.set(peer, &ids);
     add(reg, "owners_version", 1);
 }
 fn joined(identity: &mut Obj, id: i64, tick: i64, server: bool, local: i64) {

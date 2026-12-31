@@ -313,7 +313,7 @@ fn drop_weight(boxes: &mut Obj, id: &StringName, source: &StringName) -> f64 {
     }
     row.get("drop")
         .and_then(|v| v.try_to::<VarDictionary>().ok())
-        .and_then(|rules| rules.get(GString::from(source)))
+        .and_then(|rules| rules.get(&GString::from(source)))
         .map_or(1., |v| float(&v))
 }
 

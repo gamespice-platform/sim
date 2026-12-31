@@ -262,7 +262,7 @@ pub(super) fn hunter(bridge: &mut Obj, info: &VarDictionary) {
         body.queue_free();
         return;
     }
-    mirrors.set(id, behaviour);
+    mirrors.set(id, &behaviour);
 }
 pub(super) fn drop_hunter(bridge: &mut Obj, id: i64) {
     if WIRE.own(bridge) & 4 != 0 {

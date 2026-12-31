@@ -26,7 +26,7 @@ fn weather(game: &mut Obj) -> VarDictionary {
     let mut data = VarDictionary::new();
     if let Some(config) = obj(game, "config") {
         for &field in WEATHER {
-            data.set(field, config.get(field));
+            data.set(field, &config.get(field));
         }
     }
     data
@@ -136,12 +136,12 @@ pub(super) fn admit(bridge: &mut Obj, peer: i64) {
     };
     let mut settings = weather(&mut game);
     for field in ["allow_solo", "solo_hidden_from_others", "get_out_speed"] {
-        settings.set(field, config.get(field));
+        settings.set(field, &config.get(field));
     }
     let tick = obj(&net, "clock").map_or(0, |c| c.get("tick").to::<i64>());
-    let data = vdict! {"you"=>GString::from(&name),"seed"=>game.get("seed_value"),"tick_rate"=>game.get("tick_rate"),"tick"=>tick,
-    "routes"=>game.call("documents_in_order",&[]),"weather"=>game.get("forced_weather"),"mountain"=>game.get("mountain_id").stringify(),
-    "mountain_name"=>game.call("mountain_name",&[]),"map"=>game.call("map_doc",&[]),"config"=>settings};
+    let data = vdict! {"you"=>&GString::from(&name),"seed"=>&game.get("seed_value"),"tick_rate"=>&game.get("tick_rate"),"tick"=>tick,
+    "routes"=>&game.call("documents_in_order",&[]),"weather"=>&game.get("forced_weather"),"mountain"=>&game.get("mountain_id").stringify(),
+    "mountain_name"=>&game.call("mountain_name",&[]),"map"=>&game.call("map_doc",&[]),"config"=>&settings};
     tell(bridge, peer, 0, &data.to_variant());
     if let Some(mut disasters) = obj(&game, "disasters")
         && let Some(native) = obj(&game, "_native_tick")
@@ -160,7 +160,7 @@ pub(super) fn admit(bridge: &mut Obj, peer: i64) {
                 bridge,
                 peer,
                 15,
-                &vdict! {"route"=>route.stringify(),"decks"=>decks}.to_variant(),
+                &vdict! {"route"=>route.stringify(),"decks"=>&decks}.to_variant(),
             );
         }
     }
@@ -183,7 +183,7 @@ pub(super) fn admit(bridge: &mut Obj, peer: i64) {
                 bridge,
                 peer,
                 7,
-                &vdict! {"net_id"=>id,"kind"=>"boulder","radius"=>config.get("boulder_radius")}
+                &vdict! {"net_id"=>id,"kind"=>"boulder","radius"=>&config.get("boulder_radius")}
                     .to_variant(),
             );
         }
@@ -204,7 +204,7 @@ impl GSSimDeliveryTick {
             broadcast(
                 &mut bridge,
                 6,
-                &vdict! {"weather"=>game.get("forced_weather"),"config"=>weather(&mut game)},
+                &vdict! {"weather"=>&game.get("forced_weather"),"config"=>&weather(&mut game)},
             );
         }
     }

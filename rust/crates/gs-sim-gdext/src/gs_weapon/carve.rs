@@ -61,7 +61,7 @@ fn centre(
         aim,
         false,
     );
-    let length = points.at(StringName::from("length")).to::<f64>();
+    let length = points.at(&StringName::from("length")).to::<f64>();
     let actual = crate::any_dict::element(&hand_model::constant(
         "res://addons/fc_weapons/view/aw_reload_sequence.gd",
         "REAL_LENGTH",
@@ -77,7 +77,7 @@ fn centre(
         * rows
             .get("prop_scale")
             .map_or(1.0f32, |v| crate::game_frame::float(&v) as f32);
-    let w = points.at(StringName::from("well")).to::<Vector3>();
+    let w = points.at(&StringName::from("well")).to::<Vector3>();
     Aabb::new(
         w - Vector3::new(0.03, 0.17, 0.045) * scale,
         Vector3::new(0.06, 0.18, 0.09) * scale,
@@ -215,7 +215,7 @@ fn carve(
             let xf = space * aw_dress::relative(mesh.upcast_ref(), holder);
             if let Some(pair) = split(&mesh.get_mesh()?, xf, box_, whole) {
                 let name = weapon.get_path_to(mesh).to_string();
-                entry.set(name.as_str(), pair);
+                entry.set(name.as_str(), &pair);
             }
         }
         cache.call("set", &vslice![key, entry]);
@@ -529,7 +529,7 @@ fn split(source: &Gd<Mesh>, xf: Transform3D, box_: Aabb, whole: bool) -> Option<
     if !whole {
         cap(&mut mag, source, chosen, &rim);
     }
-    Some(varray![rest, mag, total as i64])
+    Some(varray![&rest, &mag, total as i64])
 }
 #[godot_api(secondary)]
 impl GSSimRigHooks {

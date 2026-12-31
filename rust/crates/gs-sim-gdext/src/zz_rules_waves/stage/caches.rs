@@ -70,7 +70,7 @@ impl Weapons {
             || (!self.legacy.contains_key(id)
                 && self
                     .pack_of
-                    .get(id.stringify())
+                    .get(&id.stringify())
                     .is_none_or(|v| v.stringify() == MODERN))
     }
 

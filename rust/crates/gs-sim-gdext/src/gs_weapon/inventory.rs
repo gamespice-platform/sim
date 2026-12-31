@@ -123,8 +123,8 @@ pub(crate) fn fit_state(slot: &Obj) -> Option<VarDictionary> {
         mounted.set(key, value)
     }
     let mut data = VarDictionary::new();
-    data.set("weapon", fit.get("weapon_id").stringify());
-    data.set("mounts", mounted);
+    data.set("weapon", &fit.get("weapon_id").stringify());
+    data.set("mounts", &mounted);
     Some(data)
 }
 
@@ -158,11 +158,11 @@ pub(crate) fn drop_slot(arsenal: &mut Obj, number: i64, keep: &AnyArray) -> VarD
         return VarDictionary::new();
     }
     let mut state = VarDictionary::new();
-    state.set("id", slot_id(&held));
-    state.set("magazine", held.get("magazine"));
+    state.set("id", &slot_id(&held));
+    state.set("magazine", &held.get("magazine"));
     state.set("reserve", 0);
     if let Some(fit) = fit_state(&held) {
-        state.set("fit", fit)
+        state.set("fit", &fit)
     }
     let mode = held.get("fire_mode_index").to::<i64>();
     if mode != 0 {
@@ -176,7 +176,7 @@ pub(crate) fn drop_slot(arsenal: &mut Obj, number: i64, keep: &AnyArray) -> VarD
         arsenal
             .get("_slots")
             .to::<VarDictionary>()
-            .set(number, next);
+            .set(number, &next);
         if back.is_empty() {
             arsenal.get("_shelf").to::<VarDictionary>().remove(number);
         }
@@ -448,7 +448,7 @@ fn clear_stock(arsenal: &mut Obj) {
                 && let Ok(mut behaviour) = slot.get("behaviour").try_to::<Obj>()
                 && renew(&mut behaviour)
             {
-                kept.set(&id, behaviour);
+                kept.set(&id, &behaviour);
             }
         });
     }

@@ -70,7 +70,7 @@ fn nav_key(editor: &mut Obj, key: &Gd<InputEventKey>, from: Vector3, dir: Vector
                     .unwrap_or_default()
             };
             if let Some(pos) = hit.get("position") {
-                run(editor, "add", varray![point(pos.to())]);
+                run(editor, "add", varray![&point(pos.to())]);
                 editor.set("_selected", &pos);
             } else {
                 message(editor, "Aim at the ground to add a point.");
@@ -86,14 +86,14 @@ fn nav_key(editor: &mut Obj, key: &Gd<InputEventKey>, from: Vector3, dir: Vector
                     Key::V => "disconnect",
                     _ => "path",
                 };
-                run(editor, verb, varray![point(selected), point(other)]);
+                run(editor, verb, varray![&point(selected), &point(other)]);
             }
         }
         Key::X | Key::DELETE => {
             if selected == Vector3::INF {
                 message(editor, "Select a point first.");
             } else {
-                run(editor, "remove", varray![point(selected)]);
+                run(editor, "remove", varray![&point(selected)]);
                 editor.set("_selected", &Vector3::INF.to_variant());
             }
         }

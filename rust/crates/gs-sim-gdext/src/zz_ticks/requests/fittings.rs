@@ -44,7 +44,7 @@ fn apply(player: &mut Obj, def: &Obj, cat: &mut Obj, fit: &Obj) -> Option<Obj> {
     let id = def.get("id").to::<StringName>();
     let copy = fitting::duplicate(fit, &fit.get("_fitted").to::<VarDictionary>())?;
     let mut saved = player.get("fittings").to::<VarDictionary>();
-    saved.set(&id, copy);
+    saved.set(&id, &copy);
     player.set("carry_dirty", &true.to_variant());
     if let Some(mut arsenal) = obj(player, "weapons").and_then(|rig| obj(&rig, "arsenal")) {
         fitting::apply_saved(&mut arsenal, &saved);

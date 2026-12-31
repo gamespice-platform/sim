@@ -311,8 +311,8 @@ fn split(model: &View, entry: &VarDictionary) -> Option<VarDictionary> {
     parent.add_child(&node);
     let mut parts = VarDictionary::new();
     parts.set(
-        StringName::from("slide"),
-        &varray![node, node.get_position(), local(model, &inst)],
+        &StringName::from("slide"),
+        &varray![&node, node.get_position(), local(model, &inst)],
     );
     Some(parts)
 }

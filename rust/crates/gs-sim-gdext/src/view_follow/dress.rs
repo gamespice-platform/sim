@@ -122,7 +122,7 @@ fn camo(script: &Obj, tones: &PackedColorArray) {
     let mut palette = team.get("_camo").to::<VarDictionary>();
     let hex = sleeve.to_html().to_string();
     let key = GString::from(&hex[..6]);
-    palette.set(key, PackedColorArray::from(&tones.as_slice()[1..4]));
+    palette.set(&key, &PackedColorArray::from(&tones.as_slice()[1..4]));
     team.get("_sleeved").to::<VarDictionary>().clear();
 }
 

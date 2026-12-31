@@ -180,7 +180,7 @@ pub(super) fn give(
                 bridge.call("_rig_spawn_toy", vslice![id, toy]);
             }
             restore(bridge, id, toy.clone());
-            bridge.get("_toy_of").to::<VarDictionary>().set(id, toy);
+            bridge.get("_toy_of").to::<VarDictionary>().set(id, &toy);
             equipped.set(id, weapon);
         }
     }

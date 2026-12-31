@@ -76,7 +76,7 @@ fn replicate(
     let answer = result.try_to::<Obj>().ok();
     if !answer.as_ref().is_some_and(|r| flag(r, "ok")) {
         let error = answer.map_or_else(GString::new, |r| r.get("error").stringify());
-        warn(bridge, "could not replicate a body", vdict! {"error" => error});
+        warn(bridge, "could not replicate a body", vdict! {"error" => &error});
         return None;
     }
     let id = identity.get("net_id").to::<i64>();
@@ -96,7 +96,7 @@ fn announce(bridge: &mut Obj, thing: &Obj, body: Option<Gd<Node3D>>, copter: boo
     else {
         return;
     };
-    table(bridge, "_net_of").set(key(thing, copter), id);
+    table(bridge, "_net_of").set(&key(thing, copter), id);
     crate::body_mirror::pull_one(&mut behaviour);
     let kind = obj(thing, "def").map_or_else(GString::new, |def| def.get("id").stringify());
     let at = body.get_global_position();
@@ -117,7 +117,7 @@ fn forget(bridge: &mut Obj, key: &GString, reason: &StringName) {
     if !is_server(bridge) {
         return;
     }
-    let Some(id) = table(bridge, "_net_of").remove(key.clone()) else {
+    let Some(id) = table(bridge, "_net_of").remove(&key.clone()) else {
         return;
     };
     let id = id.to::<i64>();
@@ -164,12 +164,12 @@ pub(super) fn arrived(bridge: &mut Obj, game: &Obj, r: &mut Reader) {
             bridge,
             "debug",
             "something this build does not have",
-            vdict! {"id" => kind},
+            vdict! {"id" => &kind},
         );
         return;
     }
     let Ok(scene) = godot::tools::try_load::<PackedScene>(&path) else {
-        warn(bridge, "a scene would not load", vdict! {"path" => path});
+        warn(bridge, "a scene would not load", vdict! {"path" => &path});
         return;
     };
     let Some(node) = scene.instantiate() else {
@@ -198,7 +198,7 @@ pub(super) fn arrived(bridge: &mut Obj, game: &Obj, r: &mut Reader) {
                     warn(
                         bridge,
                         "a mirrored chopper could not be put on its layer",
-                        vdict! {"why" => why},
+                        vdict! {"why" => &why},
                     );
                 }
             }

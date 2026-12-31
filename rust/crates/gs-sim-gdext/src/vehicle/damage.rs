@@ -204,7 +204,7 @@ fn wire(model: &mut Obj, told: bool) -> VarDictionary {
             }
         }
     }
-    vdict! {"lost"=>lost,"wheels"=>states,"wear"=>wear}
+    vdict! {"lost"=>&lost,"wheels"=>&states,"wear"=>&wear}
 }
 
 /// Wheel `index`'s state and wear, 0 new to 1 flat; a burst or lost one is fully worn.
@@ -241,7 +241,7 @@ pub(super) fn apply(model: &mut Obj, data: VarDictionary) -> Events {
     let mut lost = VarDictionary::new();
     if let Some(ids) = list("lost") {
         for id in ids.iter_shared() {
-            lost.set(StringName::from(&id.stringify()), true);
+            lost.set(&StringName::from(&id.stringify()), true);
         }
     }
     for (id, entry) in parts(model).iter_shared() {

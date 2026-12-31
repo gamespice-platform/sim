@@ -114,7 +114,7 @@ impl GSSimFcServerModule {
             .try_to::<AnyDictionary>()
             .ok()?;
         let now =
-            SHOT_FALLBACKS.map(|key| int(&counts.get(StringName::from(key)).unwrap_or_default()));
+            SHOT_FALLBACKS.map(|key| int(&counts.get(&StringName::from(key)).unwrap_or_default()));
         let told = self.shots_told.get();
         if now.iter().zip(told).any(|(now, told)| *now > told) {
             self.shots_told.set(now);

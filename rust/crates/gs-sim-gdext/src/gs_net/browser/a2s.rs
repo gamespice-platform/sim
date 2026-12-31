@@ -128,7 +128,7 @@ pub(super) fn info(data: &PackedByteArray) -> Option<Obj> {
         return fail("parse", "Not an A2S_INFO response.", "");
     }
     let mut r = Reader::new(data);
-    let mut row = vdict! {"protocol"=>i64::from(r.byte()),"name"=>r.text(),"map"=>r.text(),"folder"=>r.text(),"game"=>r.text()};
+    let mut row = vdict! {"protocol"=>i64::from(r.byte()),"name"=>&r.text(),"map"=>&r.text(),"folder"=>&r.text(),"game"=>&r.text()};
     let app = r.word();
     let total = r.byte();
     let max = r.byte();
@@ -137,7 +137,7 @@ pub(super) fn info(data: &PackedByteArray) -> Option<Obj> {
     let os = r.byte();
     let password = r.byte();
     let secure = r.byte();
-    row.set("version", r.text());
+    row.set("version", &r.text());
     if !r.ok {
         return fail("parse", "The A2S_INFO response ended early.", "");
     }
@@ -196,8 +196,8 @@ pub(super) fn info(data: &PackedByteArray) -> Option<Obj> {
                 tags.push(tag);
             }
         }
-        row.set("keywords", keywords);
-        row.set("tags", tags);
+        row.set("keywords", &keywords);
+        row.set("tags", &tags);
         if let Some(port) = dqp.filter(|port| *port > 0) {
             row.set("dqp_port", port);
         }
@@ -218,7 +218,7 @@ pub(super) fn players(data: &PackedByteArray) -> Option<Obj> {
         if !r.ok {
             break;
         }
-        rows.push(&vdict! {"name"=>name,"score"=>score,"duration"=>duration});
+        rows.push(&vdict! {"name"=>&name,"score"=>score,"duration"=>duration});
     }
     success(rows.to_variant())
 }
@@ -234,7 +234,7 @@ fn rules(data: &PackedByteArray) -> Option<Obj> {
         if !r.ok {
             break;
         }
-        rules.set(key, value);
+        rules.set(&key, &value);
     }
     success(rules.to_variant())
 }
@@ -285,7 +285,7 @@ impl GSSimBrowserA2s {
             return VarDictionary::new();
         };
         let raw = data.as_slice();
-        vdict! {"id"=>id,"total"=>total as i64,"index"=>index as i64,"size"=>i64::from(u16::from_le_bytes([raw[10],raw[11]])),"payload"=>PackedByteArray::from(&raw[12..])}
+        vdict! {"id"=>id,"total"=>total as i64,"index"=>index as i64,"size"=>i64::from(u16::from_le_bytes([raw[10],raw[11]])),"payload"=>&PackedByteArray::from(&raw[12..])}
     }
     #[func]
     fn reassemble_split(packets: AnyArray) -> Option<Obj> {

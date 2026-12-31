@@ -110,7 +110,7 @@ pub(super) fn new_body(body: &mut Body, role: i64, frame: Transform3D, mass: f64
                 .get("_body_native")
                 .to::<Gd<GSSimRagdollBodies>>()
                 .callable("contact")
-                .bindv(&varray![body, part]),
+                .bindv(&varray![&*body, &part]),
         );
     }
     body.get("_parts").to::<AnyArray>().push(&part.to_variant());

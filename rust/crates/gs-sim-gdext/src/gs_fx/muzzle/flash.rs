@@ -108,9 +108,9 @@ fn prepare(flash: &mut Flash) -> bool {
         "res://addons/gs_fx/art/binbun_muzzle/BinbunVFX/muzzle_flash/effects/{folder}{pick:02}.tscn"
     );
     let mut scenes = script.get("_scenes").to::<VarDictionary>();
-    let scene = scenes.get(&path).unwrap_or_else(|| {
+    let scene = scenes.get(path.as_str()).unwrap_or_else(|| {
         let scene = try_load::<PackedScene>(&path).ok().to_variant();
-        scenes.set(&path, &scene);
+        scenes.set(path.as_str(), &scene);
         scene
     });
     flash.set("_chosen", &scene);

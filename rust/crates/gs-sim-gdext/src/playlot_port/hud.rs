@@ -152,7 +152,7 @@ fn frame(hud: Gd<Control>, delta: f64) {
             );
         let key: Callable = obj.get("key_fn").to();
         let key = if key.is_valid() {
-            key.callv(&varray![StringName::from("pg_spawn_menu")])
+            key.callv(&varray![&StringName::from("pg_spawn_menu")])
                 .stringify()
                 .to_string()
         } else {

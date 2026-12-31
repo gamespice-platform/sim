@@ -62,7 +62,7 @@ pub(crate) fn through(client: &mut Obj) -> Option<Obj> {
     obj(client, "game")?
         .get("players")
         .to::<godot::builtin::AnyDictionary>()
-        .get(StringName::from(&target))?
+        .get(&StringName::from(&target))?
         .try_to()
         .ok()
 }

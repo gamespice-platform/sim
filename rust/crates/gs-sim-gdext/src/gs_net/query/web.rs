@@ -104,7 +104,7 @@ pub(super) fn step(host: &mut Obj, mut client: VarDictionary) -> bool {
         return false;
     }
     data.extend_array(&result.at(1).to());
-    client.set("buffer", data.clone());
+    client.set("buffer", &data.clone());
     let text = data.get_string_from_utf8().to_string();
     if !text.contains("\r\n\r\n") {
         return true;
@@ -116,8 +116,8 @@ pub(super) fn step(host: &mut Obj, mut client: VarDictionary) -> bool {
     if ws.accept_stream(&tcp) != Error::OK {
         return false;
     }
-    client.set("ws", ws);
-    client.set("buffer", PackedByteArray::new());
+    client.set("ws", &ws);
+    client.set("buffer", &PackedByteArray::new());
     client.set("last_seen", millis());
     true
 }
@@ -136,7 +136,7 @@ pub(super) fn poll(host: &mut Obj) {
             continue;
         }
         let address = peer.get_connected_host();
-        clients.push(&vdict!{"tcp"=>peer,"ws"=>Variant::nil(),"address"=>address,"buffer"=>PackedByteArray::new(),"last_seen"=>millis()});
+        clients.push(&vdict!{"tcp"=>&peer,"ws"=>&Variant::nil(),"address"=>&address,"buffer"=>&PackedByteArray::new(),"last_seen"=>millis()});
     }
     let mut active = Array::<VarDictionary>::new();
     for client in clients.iter_shared() {

@@ -179,7 +179,7 @@ impl GSSimCopter {
         let Some(view) = manager
             .get("_views")
             .to::<AnyDictionary>()
-            .get(key)
+            .get(&key)
             .and_then(|v| v.try_to::<Obj>().ok())
         else {
             return;

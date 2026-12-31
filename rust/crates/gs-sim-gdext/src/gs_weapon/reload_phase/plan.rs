@@ -66,7 +66,7 @@ impl<'a> Plan<'a> {
     }
     pub fn point(&self, at: &str) -> Vector3 {
         self.anchors
-            .get(name(at))
+            .get(&name(at))
             .map_or_else(|| self.seq.get("_grip").to(), |v| v.to())
     }
     pub fn span(&self, id: &str) -> (f64, f64) {
@@ -93,14 +93,14 @@ impl<'a> Plan<'a> {
     }
     pub fn prop(&mut self, part: StringName, segments: VarArray) {
         self.props
-            .push(&vdict! {"part"=>part,"segments"=>segments}.to_variant());
+            .push(&vdict! {"part"=>&part,"segments"=>&segments}.to_variant());
     }
     pub fn magazine_prop(&mut self, part: StringName, segments: VarArray) {
         if self.zee {
             self.prop(part, segments);
         } else {
             self.props
-                .push(&vdict! {"part"=>part,"own"=>true,"segments"=>segments}.to_variant());
+                .push(&vdict! {"part"=>&part,"own"=>true,"segments"=>&segments}.to_variant());
         }
     }
     pub fn eject(&mut self, part: StringName, count: i64, phase: &str, from: &str) {
@@ -111,7 +111,7 @@ impl<'a> Plan<'a> {
             let t = start + span * 0.6 * i as f64 / count.max(1) as f64;
             self.prop(
                 part.clone(),
-                varray![varray![t, (t + 0.10).min(1.0), "eject", point, i]],
+                varray![&varray![t, (t + 0.10).min(1.0), "eject", point, i]],
             );
         }
     }
@@ -220,17 +220,17 @@ impl<'a> Plan<'a> {
             self.seq
                 .set("own_out", &varray![self.t0("grab"), seat].to_variant());
             let old = if self.empty {
-                varray![varray![start, end + 0.08, "fall", well, 0i64]]
+                varray![&varray![start, end + 0.08, "fall", well, 0i64]]
             } else {
                 varray![
-                    varray![start, end, "hand", zero, 0i64],
-                    varray![self.t0("pouch"), pouch, "hand", zero, 0i64]
+                    &varray![start, end, "hand", zero, 0i64],
+                    &varray![self.t0("pouch"), pouch, "hand", zero, 0i64]
                 ]
             };
             self.prop(part.clone(), old);
             self.prop(
                 part,
-                varray![varray![pouch + 0.02, seat, "hand", zero, 0i64]],
+                varray![&varray![pouch + 0.02, seat, "hand", zero, 0i64]],
             );
             return;
         }
@@ -248,7 +248,7 @@ impl<'a> Plan<'a> {
             };
             self.magazine_prop(
                 part.clone(),
-                varray![varray![start, end, "from", well, 0i64, zero, rock], second],
+                varray![&varray![start, end, "from", well, 0i64, zero, rock], &second],
             );
         }
         let show = rock
@@ -260,7 +260,7 @@ impl<'a> Plan<'a> {
         self.magazine_prop(
             part,
             varray![
-                varray![
+                &varray![
                     pouch + 0.02,
                     self.t1("rise"),
                     "hand",
@@ -269,7 +269,7 @@ impl<'a> Plan<'a> {
                     show,
                     show
                 ],
-                varray![
+                &varray![
                     self.t0("show"),
                     self.t1("show"),
                     "hand",
@@ -278,7 +278,7 @@ impl<'a> Plan<'a> {
                     show,
                     rock
                 ],
-                varray![
+                &varray![
                     self.t0("mag_in"),
                     self.t1("mag_in"),
                     "into",
@@ -287,7 +287,7 @@ impl<'a> Plan<'a> {
                     rock,
                     rock * 0.5
                 ],
-                varray![
+                &varray![
                     self.t0("seat"),
                     seat,
                     "line",

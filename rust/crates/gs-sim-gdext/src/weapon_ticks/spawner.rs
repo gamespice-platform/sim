@@ -143,11 +143,11 @@ fn roll(spawner: &mut Obj, site: &Obj, index: i64) -> VarDictionary {
     let item = site.get("item").to::<StringName>();
     if !item.is_empty() {
         let mut entry = VarDictionary::new();
-        entry.set("id", item);
-        entry.set("kind", site.get("kind"));
+        entry.set("id", &item);
+        entry.set("kind", &site.get("kind"));
         entry.set(
             "data",
-            site.get("data").to::<VarDictionary>().duplicate_deep(),
+            &site.get("data").to::<VarDictionary>().duplicate_deep(),
         );
         return entry;
     }
@@ -201,7 +201,7 @@ fn group_full(spawner: &mut Obj, site: &Obj) -> bool {
             .to::<VarDictionary>()
             .iter_shared()
             .filter(|(_, row)| {
-                let site = sites.at(row.to::<VarDictionary>().at("site")).to::<Obj>();
+                let site = sites.at(&row.to::<VarDictionary>().at("site")).to::<Obj>();
                 site.get("group").to::<StringName>() == group
             })
             .count() as i64
@@ -217,8 +217,8 @@ fn warn(spawner: &Obj, site: &Obj) {
     }
     warned.set(&id, true);
     let mut fields = VarDictionary::new();
-    fields.set("site", GString::from(&id));
-    fields.set("pool", site.get("pool").stringify());
+    fields.set("site", &GString::from(&id));
+    fields.set("pool", &site.get("pool").stringify());
     spawner.get("_log_type").to::<Obj>().call(
         "warn",
         &vslice![
@@ -241,17 +241,17 @@ fn spawn_event(spawner: &mut Obj, instance: i64) -> VarArray {
     let site = spawner
         .get("_sites")
         .to::<VarDictionary>()
-        .at(info.at("site"))
+        .at(&info.at("site"))
         .to::<Obj>();
     varray![
-        StringName::from("spawn"),
+        &StringName::from("spawn"),
         instance,
-        info.at("site"),
-        info.at("item"),
-        info.at("kind"),
-        site.get("position"),
-        site.get("rotation_y"),
-        info.at("data")
+        &info.at("site"),
+        &info.at("item"),
+        &info.at("kind"),
+        &site.get("position"),
+        &site.get("rotation_y"),
+        &info.at("data")
     ]
 }
 
@@ -306,14 +306,14 @@ pub(super) fn try_spawn(spawner: &mut Obj, site: &Variant, slot: &VarDictionary)
     slot.set("until", if life > 0.0 { now + life } else { 0.0 });
     let mut info = VarDictionary::new();
     info.set("site", &id);
-    info.set("item", entry.at("id"));
+    info.set("item", &entry.at("id"));
     info.set("kind", &kind);
-    info.set("data", data);
-    info.set("slot", slot);
+    info.set("data", &data);
+    info.set("slot", &slot);
     spawner
         .get("_live")
         .to::<VarDictionary>()
-        .set(instance, info);
+        .set(instance, &info);
     spawner.emit_signal(
         "spawned",
         &vslice![instance, id, entry.at("id"), kind, site.get("position")],
@@ -337,7 +337,7 @@ pub(crate) fn take(spawner: &mut Obj, instance: i64, taker: &StringName) {
     let site = spawner
         .get("_sites")
         .to::<VarDictionary>()
-        .at(info.at("site"));
+        .at(&info.at("site"));
     schedule(spawner, &site, &slot);
 }
 
@@ -356,7 +356,7 @@ pub(super) fn remove(spawner: &mut Obj, instance: i64, taker: &StringName) {
     );
     spawner.emit_signal(
         "changed",
-        &vslice![varray![StringName::from("take"), instance, taker]],
+        &vslice![varray![&StringName::from("take"), instance, taker]],
     );
 }
 

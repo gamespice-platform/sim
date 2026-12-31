@@ -62,7 +62,7 @@ impl GSSimSecurityWatch {
             &this.upcast(),
             "rcon.command",
             address,
-            vdict! {"command"=>command},
+            vdict! {"command"=>&command},
         )
     }
 }

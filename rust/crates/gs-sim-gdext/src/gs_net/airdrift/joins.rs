@@ -78,7 +78,7 @@ fn movement(bridge: &mut Obj, game: &mut Obj, r: &mut Reader) {
                     vslice![
                         "g2g.net",
                         "movement fingerprint disagrees with the server",
-                        vdict! {"ours"=>ours,"theirs"=>fingerprint}
+                        vdict! {"ours"=>&ours,"theirs"=>&fingerprint}
                     ],
                 );
             }
@@ -253,12 +253,12 @@ fn rules(bridge: &mut Obj, r: &mut Reader) {
             };
             if pair.len() >= 2 {
                 commands
-                    .push(&varray![pair.at(0).stringify(), pair.at(1).stringify()].to_variant());
+                    .push(&varray![&pair.at(0).stringify(), &pair.at(1).stringify()].to_variant());
             }
         }
     }
     let enabled = |key: &str| data.get(key).is_none_or(|v| v.booleanize());
-    let out = vdict! {"ok"=>true,"flashlight"=>enabled("flashlight"),"thirdperson"=>enabled("thirdperson"),"commands"=>commands};
+    let out = vdict! {"ok"=>true,"flashlight"=>enabled("flashlight"),"thirdperson"=>enabled("thirdperson"),"commands"=>&commands};
     bridge.emit_signal("rules_received", vslice![out]);
 }
 pub(super) fn event(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reader) {

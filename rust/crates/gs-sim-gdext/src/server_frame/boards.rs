@@ -124,7 +124,7 @@ fn stock_salt(server: &mut Obj) -> GString {
         let error = godot::global::error_string(i64::from(FileAccess::get_open_error().ord()));
         log(
             "could not keep the player key salt; keys change on restart",
-            &vdict! {"path"=>&path,"error"=>error},
+            &vdict! {"path"=>&path,"error"=>&error},
         );
     }
     made
@@ -231,11 +231,11 @@ fn row(server: &mut Obj, session: &mut Obj, fields: &Callable) -> VarDictionary 
             .booleanize()
     };
     let local = session.get("local").booleanize();
-    let mut data = vdict! {"id"=>session.get("userid"),"name"=>session.get("display_name"),"score"=>session.get("score"),
-    "ping"=>session.get("ping_ms"),"seconds"=>seconds,"bot"=>local,"admin"=>admin,
-    "key"=>key(server,session),"peer"=>session.get("peer_id")};
+    let mut data = vdict! {"id"=>&session.get("userid"),"name"=>&session.get("display_name"),"score"=>&session.get("score"),
+    "ping"=>&session.get("ping_ms"),"seconds"=>seconds,"bot"=>local,"admin"=>admin,
+    "key"=>&key(server,session),"peer"=>&session.get("peer_id")};
     if !local && !session.get("identity").is_nil() && session.call("is_account", &[]).booleanize() {
-        data.set("user_id", uid(session));
+        data.set("user_id", &uid(session));
     }
     if fields.is_valid()
         && let Ok(extra) = fields
@@ -275,7 +275,7 @@ pub(super) fn snapshot(server: &mut Obj, viewer: Option<&Obj>, fit: bool) -> Var
         let data = row(server, &mut session, &fields);
         if self_row {
             own = Some(rows.len());
-            minimal = vdict! {"id"=>session.get("userid"),"name"=>session.get("display_name"),"score"=>session.get("score")};
+            minimal = vdict! {"id"=>&session.get("userid"),"name"=>&session.get("display_name"),"score"=>&session.get("score")};
         }
         rows.push(data);
     }
@@ -323,10 +323,10 @@ pub(super) fn snapshot(server: &mut Obj, viewer: Option<&Obj>, fit: bool) -> Var
         }
     }
     let config = obj(server, "config").unwrap();
-    let head = vdict! {"name"=>config.get("hostname"),"game"=>game,"map"=>map,"players"=>sessions::count(server,count),
-    "max"=>config.get("max_players"),"tickrate"=>config.get("tickrate")};
+    let head = vdict! {"name"=>&config.get("hostname"),"game"=>&game,"map"=>&map,"players"=>sessions::count(server,count),
+    "max"=>&config.get("max_players"),"tickrate"=>&config.get("tickrate")};
     let mut result =
-        vdict! {"server"=>head,"you"=>viewer.map_or(0,|v|whole(v,"userid")),"players"=>rows};
+        vdict! {"server"=>&head,"you"=>viewer.map_or(0,|v|whole(v,"userid")),"players"=>&rows};
     let extra = server.get("scoreboard_extra").to::<Callable>();
     if extra.is_valid()
         && let Ok(data) = extra.call(&[]).try_to::<VarDictionary>()
@@ -357,7 +357,7 @@ fn build(server: &mut Obj, viewer: Option<&Obj>, seq: i64, budget: i64) -> Array
     };
     let rows = head.at("players").to::<VarArray>();
     head.remove("players");
-    let skeleton = vdict! {"v"=>2i64,"ep"=>epoch,"seq"=>seq,"page"=>9999i64,"pages"=>9999i64,"players"=>VarArray::new()};
+    let skeleton = vdict! {"v"=>2i64,"ep"=>epoch,"seq"=>seq,"page"=>9999i64,"pages"=>9999i64,"players"=>&VarArray::new()};
     let rest = budget - size(&skeleton);
     let mut room = rest - size(&head);
     let mut chunks = vec![VarArray::new()];
@@ -373,7 +373,7 @@ fn build(server: &mut Obj, viewer: Option<&Obj>, seq: i64, budget: i64) -> Array
     let mut pages = Array::new();
     let count = chunks.len() as i64;
     for (i, chunk) in chunks.into_iter().enumerate() {
-        let mut page = vdict! {"v"=>2i64,"ep"=>epoch,"seq"=>seq,"page"=>i as i64,"pages"=>count,"players"=>chunk};
+        let mut page = vdict! {"v"=>2i64,"ep"=>epoch,"seq"=>seq,"page"=>i as i64,"pages"=>count,"players"=>&chunk};
         if i == 0 {
             page.extend_dictionary(&head, false);
         }
@@ -403,7 +403,7 @@ pub(super) fn pages(server: &mut Obj, viewer: Option<&Obj>, seq: i64) -> Array<V
         && let Some(first) = out.get(0)
     {
         let mut copy = first.duplicate_shallow();
-        copy.set("you", viewer.get("userid"));
+        copy.set("you", &viewer.get("userid"));
         out.set(0, &copy);
     }
     out

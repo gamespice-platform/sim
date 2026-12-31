@@ -131,7 +131,7 @@ fn register(bridge: &mut Obj) {
             }
         }
     }
-    let body = vdict! {"map"=>"lot","ids"=>ids};
+    let body = vdict! {"map"=>"lot","ids"=>&ids};
     bridge.set("_toys_body", &body.to_variant());
     broadcast(bridge, 12, &body);
 }
@@ -158,7 +158,7 @@ fn pair(bridge: &mut Obj) {
 }
 pub(super) fn apply(bridge: &mut Obj, map: StringName, ids: PackedInt64Array) {
     if TOYS.own(bridge) & 8 != 0 {
-        bridge.call("_apply_toys", vslice![vdict! {"map_id"=>map,"ids"=>ids}]);
+        bridge.call("_apply_toys", vslice![vdict! {"map_id"=>&map,"ids"=>&ids}]);
         return;
     }
     if obj(bridge, "net").is_none_or(|n| n.get("is_server").booleanize()) {

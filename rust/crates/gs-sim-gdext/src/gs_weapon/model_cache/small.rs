@@ -30,7 +30,7 @@ fn surface(mut material: Gd<Material>, small: &mut VarDictionary) {
                     result = tiny.to_variant();
                 }
             }
-            small.set(key, result);
+            small.set(key, &result);
         }
         material.set(&name, &small.at(key));
     }

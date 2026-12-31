@@ -522,7 +522,7 @@ fn push(of: &Obj, list: &StringName, value: &Variant, _k: &Keys) {
 }
 
 fn note(spawn: &Obj, key: &str, value: Variant, k: &Keys) {
-    spawn.get(&k.meta).to::<VarDictionary>().set(key, value);
+    spawn.get(&k.meta).to::<VarDictionary>().set(key, &value);
 }
 
 /// `GSWeaponRecoilRules.apply` for a launched round: advances the burst in `state`, sets the view kick on `out` and
@@ -703,7 +703,7 @@ impl GSSimWeaponUse {
             out.set("recoil", &Vector2::new(0.8, 0.0).to_variant());
             let mut event = VarDictionary::new();
             event.set("event", "bash");
-            event.set("weapon", GString::from(&w.id));
+            event.set("weapon", &GString::from(&w.id));
             out.get("events").to::<Array<VarDictionary>>().push(&event);
             Some(out)
         })

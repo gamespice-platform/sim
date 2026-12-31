@@ -25,7 +25,7 @@ static BRIDGE: Stock = Stock::new(
 );
 fn side(game: &Obj, id: i64) -> i64 {
     roster::table(game, "sides")
-        .get(roster::key(id))
+        .get(&roster::key(id))
         .map_or(0, |v| v.to())
 }
 fn join_body(bridge: &mut Obj, id: i64) -> PackedByteArray {
@@ -34,7 +34,7 @@ fn join_body(bridge: &mut Obj, id: i64) -> PackedByteArray {
 }
 fn joined(bridge: &mut Obj, game: &mut Obj, r: &mut Reader) {
     if let Some((id, mut player, side)) = roster::joined(bridge, game, r) {
-        roster::table(game, "sides").set(roster::key(id), side);
+        roster::table(game, "sides").set(&roster::key(id), side);
         player.set("team", &side.to_variant());
         bridge.emit_signal("roster_changed", vslice![id]);
     }

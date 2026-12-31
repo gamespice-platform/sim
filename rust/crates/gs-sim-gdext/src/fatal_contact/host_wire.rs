@@ -15,7 +15,7 @@ fn line(seq: i64, line: GString) -> PackedByteArray {
 fn read_line(reader: &mut Reader) -> VarDictionary {
     let seq = reader.read_bits(8);
     let text = PackedByteArray::from(reader.read_bytes(256)).get_string_from_utf8();
-    vdict! {"seq"=>seq,"line"=>text,"ok"=>!reader.exhausted}
+    vdict! {"seq"=>seq,"line"=>&text,"ok"=>!reader.exhausted}
 }
 fn answer(seq: i64, done: bool, good: bool, text: GString) -> PackedByteArray {
     let mut writer = Writer::new();
@@ -32,7 +32,7 @@ fn read_reply(reader: &mut Reader) -> VarDictionary {
     let done = reader.read_bits(1) != 0;
     let good = reader.read_bits(1) != 0;
     let text = PackedByteArray::from(reader.read_bytes(2000)).get_string_from_utf8();
-    vdict! {"seq"=>seq,"done"=>done,"good"=>good,"text"=>text,"ok"=>!reader.exhausted}
+    vdict! {"seq"=>seq,"done"=>done,"good"=>good,"text"=>&text,"ok"=>!reader.exhausted}
 }
 fn ask(bridge: &Obj, peer: i64, mut reader: Gd<GSSimNetReader>) {
     let Ok(handler) = bridge.get("host_line_fn").try_to::<Callable>() else {

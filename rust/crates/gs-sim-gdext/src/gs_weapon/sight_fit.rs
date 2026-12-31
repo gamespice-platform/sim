@@ -75,7 +75,7 @@ fn own(
     let front = value.at("front_t").to::<f64>() as f32;
     let back = value.at("back_t").to::<f64>() as f32;
     let rear = rear_t.min(front - 0.05);
-    vdict! {"rear"=>at+f*rear,"front"=>at+f*front,"back"=>at+f*back,"kind"=>value.at("kind"),"post"=>value.contains_key("post"),"own"=>true}
+    vdict! {"rear"=>at+f*rear,"front"=>at+f*front,"back"=>at+f*back,"kind"=>&value.at("kind"),"post"=>value.contains_key("post"),"own"=>true}
 }
 fn line_key(fit: &Gd<Script>, art: &Obj, weapon: &Model, holder: &Model, basis: Basis) -> GString {
     if !fit.get("line_cache").booleanize()
@@ -134,11 +134,11 @@ fn zee_measure(
         job.bind_mut().step(0);
         fit.get("deferred")
             .to::<VarArray>()
-            .push(&varray![key, job].to_variant());
+            .push(&varray![&key, &job].to_variant());
         return VarDictionary::new();
     }
     let line = super::measure::line(weapon, holder, forward);
-    cache.set(key, &line);
+    cache.set(&key, &line);
     line.duplicate_deep()
 }
 fn dot(line: &VarDictionary, forward: Vector3, radius: f32) -> Model {
@@ -272,7 +272,7 @@ fn measured(
             let measured = zee_measure(fit, weapon, holder, forward);
             line.set(
                 "back",
-                measured.get("back").unwrap_or_else(|| dressed.at("rear")),
+                &measured.get("back").unwrap_or_else(|| dressed.at("rear")),
             );
             line.extend_dictionary(dressed, true);
         } else if own {
@@ -281,7 +281,7 @@ fn measured(
                 * (Vector3::FORWARD * relief - art.get("aim_offset").to::<Vector3>());
             if art.get("sight_written").booleanize() {
                 let measured = zee_measure(fit, weapon, holder, forward);
-                line = vdict! {"rear"=>rear,"front"=>rear+forward.normalized_or_zero()*0.2,"back"=>measured.get("back").unwrap_or_else(||rear.to_variant())};
+                line = vdict! {"rear"=>rear,"front"=>rear+forward.normalized_or_zero()*0.2,"back"=>&measured.get("back").unwrap_or_else(||rear.to_variant())};
             } else {
                 line = own(
                     weapon,
@@ -322,7 +322,7 @@ fn measured(
         if built {
             line = super::measure::line(weapon, holder, forward);
         }
-        varray![line, built].to_variant()
+        varray![&line, built].to_variant()
     });
     if !key.is_empty() {
         cache.set(&key, &found);
@@ -425,7 +425,7 @@ fn fit(
         grow_window(&weapon, &holder, rear, aim);
         grow_dot(&weapon, &holder, aim);
     }
-    Some(vdict! {"line"=>line,"aim"=>aim,"sight"=>sight})
+    Some(vdict! {"line"=>&line,"aim"=>aim,"sight"=>&sight})
 }
 
 pub(super) fn line(view: &mut Obj, art: &Obj, zee: bool) {
@@ -555,7 +555,7 @@ fn red(rules: &mut Obj, id: &StringName, zee: bool) -> VarDictionary {
     }
     let value = |key: &str| ads::rule(rules, id, key);
     let colour = Color::from_html(&value("red_dot_color").stringify()).unwrap_or(Color::WHITE);
-    let mut row = vdict! {"window"=>value("red_dot_window"),"size"=>value("red_dot_size"),"brightness"=>value("red_dot_brightness"),"color"=>colour,"on"=>value("red_dot").booleanize()};
+    let mut row = vdict! {"window"=>&value("red_dot_window"),"size"=>&value("red_dot_size"),"brightness"=>&value("red_dot_brightness"),"color"=>colour,"on"=>value("red_dot").booleanize()};
     if !zee {
         row.set("hip", value("red_dot_hip").booleanize());
     }

@@ -51,8 +51,8 @@ fn spend(host: &mut Obj, mut key: Variant, cost: f64) -> bool {
         .map_or(burst, |row| bucket(&row, now, rate, burst).0);
     let enough = tokens >= cost;
     table.set(
-        key,
-        varray![if enough { tokens - cost } else { tokens }, now],
+        &key,
+        &varray![if enough { tokens - cost } else { tokens }, now],
     );
     enough
 }
@@ -184,7 +184,7 @@ pub(super) fn sign(secret: &GString, mut body: VarDictionary) -> VarDictionary {
     )
     .to_variant()
     .call("hex_encode", &[]);
-    body.set("auth", vdict! {"ts"=>ts,"nonce"=>nonce,"sig"=>sig});
+    body.set("auth", &vdict! {"ts"=>ts,"nonce"=>&nonce,"sig"=>&sig});
     body
 }
 #[derive(GodotClass)]

@@ -93,7 +93,7 @@ fn clear() -> Option<Mat> {
     mat.set("shading_mode", &0i64.to_variant());
     mat.set_albedo(Color::from_rgba(0., 0., 0., 0.));
     mat.set("depth_draw_mode", &2i64.to_variant());
-    cache.set(StringName::from("clear"), &mat);
+    cache.set(&StringName::from("clear"), &mat);
     Some(mat)
 }
 #[derive(Default)]

@@ -242,7 +242,7 @@ fn mirror_trailer(
     else {
         return;
     };
-    spec.set("load", load.try_to::<VarDictionary>().unwrap_or_default());
+    spec.set("load", &load.try_to::<VarDictionary>().unwrap_or_default());
     let (Some(mut game), Some(mut trailer)) = (obj(bridge, "game"), factory(bridge, "DdTrailer"))
     else {
         return;
@@ -393,7 +393,7 @@ pub(super) fn boulder(bridge: &mut Obj, body: &Obj, added: bool) {
             broadcast(
                 bridge,
                 7,
-                &vdict! {"net_id"=>id,"kind"=>"boulder","radius"=>config.get("boulder_radius")},
+                &vdict! {"net_id"=>id,"kind"=>"boulder","radius"=>&config.get("boulder_radius")},
             );
         }
     } else {

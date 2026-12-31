@@ -45,7 +45,7 @@ fn sprite(set: &mut Obj, key: &Variant) -> Option<Gd<Texture2D>> {
         .get("_own_sheets")
         .call("get", vslice![key, set.get("_sheet")]);
     let Some(sheet) = sheet.try_to::<Gd<Texture2D>>().ok() else {
-        cache.set(key, Variant::nil());
+        cache.set(key, &Variant::nil());
         return None;
     };
     let size = set.get("_cell_size").to::<Vector2i>();
@@ -80,7 +80,7 @@ fn resolve(set: &mut Obj, id: &StringName, tag: &StringName) -> Option<Gd<Textur
     let overrides = set.get("_overrides").to::<VarDictionary>();
     if !overrides.is_empty() {
         for scope in [set.get("profile"), StringName::default().to_variant()] {
-            if let Some(raw) = overrides.get(varray![scope, id])
+            if let Some(raw) = overrides.get(&varray![&scope, id])
                 && let Some(tex) = source(set, &raw)
             {
                 return Some(tex);
@@ -138,7 +138,7 @@ fn flat(
             .ok();
     }
     let mut cache = set.get("_flat_cache").to::<VarDictionary>();
-    let key = varray![id, tag, color, set.get("profile")];
+    let key = varray![id, tag, color, &set.get("profile")];
     if let Some(value) = cache.get(&key) {
         return value.try_to().ok();
     }
@@ -147,7 +147,7 @@ fn flat(
     } else {
         silhouette(&tex, color)
     };
-    cache.set(key, out.to_variant());
+    cache.set(&key, &out.to_variant());
     out
 }
 

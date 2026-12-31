@@ -86,7 +86,7 @@ fn fired(host: &Obj, session: i64, from: Vector3, to: Vector3, hit: bool) {
     } else {
         game.as_ref()
             .and_then(|game| game.get("players").try_to::<VarDictionary>().ok())
-            .and_then(|all| all.get(StringName::from(&format!("u{session}"))))
+            .and_then(|all| all.get(&StringName::from(&format!("u{session}"))))
             .and_then(|who| who.try_to::<Obj>().ok())
     };
     if let Some(who) = who {

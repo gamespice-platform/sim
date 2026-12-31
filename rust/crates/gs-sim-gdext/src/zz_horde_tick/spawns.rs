@@ -83,7 +83,7 @@ fn monsters(packs: &Obj, wave: i64, boss: bool) -> Vec<Obj> {
                 && (wave <= 0
                     || wave
                         >= limits
-                            .get(m.get("id").stringify())
+                            .get(&m.get("id").stringify())
                             .map_or(0, |v| v.to::<i64>()))
         })
         .collect()

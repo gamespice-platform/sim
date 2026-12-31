@@ -492,7 +492,7 @@ impl GSSimZzTicks {
                 row.set("map", true);
             }
             if kind == "ammo" {
-                row.set("fraction", config.get("loot_ammo_fraction"));
+                row.set("fraction", &config.get("loot_ammo_fraction"));
             }
             price = row.get("price").map_or(0, |v| v.to::<i64>());
         }
@@ -524,7 +524,7 @@ impl GSSimZzTicks {
                 .map_or(0., |v| real(&v));
             if wait > 0. && !by.is_empty() {
                 list(&spawners, "_restock").push(
-                    &vdict! {"at"=>now(&game)+wait,"site"=>site,"slot"=>row.at("slot")}
+                    &vdict! {"at"=>now(&game)+wait,"site"=>&site,"slot"=>&row.at("slot")}
                         .to_variant(),
                 );
             }

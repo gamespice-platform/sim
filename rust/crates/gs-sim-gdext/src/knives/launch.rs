@@ -97,7 +97,7 @@ fn wait(pass: &mut Pass<'_>, knife: &Obj) {
     pass.layer
         .get(&k._empty_for)
         .to::<VarDictionary>()
-        .set(owner, knife.get(&k.id));
+        .set(owner, &knife.get(&k.id));
 }
 
 fn make(

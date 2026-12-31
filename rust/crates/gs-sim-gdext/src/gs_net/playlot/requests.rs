@@ -103,7 +103,7 @@ pub(super) fn receive(mut bridge: Obj, peer: i64, kind: i64, r: &mut Reader) {
                 if r.exhausted {
                     return;
                 }
-                pairs.push(&varray![slot, item].to_variant());
+                pairs.push(&varray![&slot, &item].to_variant());
             }
             bridge.emit_signal(
                 "loadout_requested",
@@ -117,10 +117,10 @@ pub(super) fn receive(mut bridge: Obj, peer: i64, kind: i64, r: &mut Reader) {
         }
         15 => {
             let mut arm = VarDictionary::new();
-            arm.set("id", StringName::from(&text(r, 64)));
+            arm.set("id", &StringName::from(&text(r, 64)));
             if r.bit_pos < r.end {
                 arm.set("sub", r.read_bits(8));
-                arm.set("payload", text(r, 512));
+                arm.set("payload", &text(r, 512));
             } else {
                 arm.set("sub", 0);
                 arm.set("payload", "");

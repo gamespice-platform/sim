@@ -1294,7 +1294,7 @@ pub(super) fn look_team(owner: &mut Gd<Object>, team: AnyArray, ray: Option<Gd<G
         let Some(bots) = obj(owner, "_bots") else {
             return;
         };
-        bots.callable("see_zombie").bindv(&varray![owner])
+        bots.callable("see_zombie").bindv(&varray![&*owner])
     };
     crate::zz_sight::GSSimZzSight::look(
         sight,

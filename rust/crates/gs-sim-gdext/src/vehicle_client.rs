@@ -306,6 +306,6 @@ impl GSSimVehicleEye {
             flies,
         };
         let seen = vehicle_eye::stock(rig, &ask);
-        vdict! { "transform": seen.transform, "fov": seen.fov, "mode": seen.mode }
+        vdict! { "transform": seen.transform, "fov": seen.fov, "mode": &seen.mode }
     }
 }

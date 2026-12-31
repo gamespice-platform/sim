@@ -433,7 +433,7 @@ fn damage(game: &Obj, player: &Obj, amount: f64, point: Vector3, why: &str) {
     damage.set("tick", &game.get("_tick"));
     damage.set(
         "context",
-        &vdict! {"why":StringName::from(why)}.to_variant(),
+        &vdict! {"why":&StringName::from(why)}.to_variant(),
     );
     direct::apply(&mut combat, damage);
 }

@@ -281,7 +281,7 @@ fn put_out(bridge: &Obj, thing: &Obj, body: Gd<Node3D>, bus: bool) {
             let at = body.get_global_position();
             broadcast(bridge, PROP, &wire::write(PROP, vslice![id, kind, at, bus]));
         }
-        Err(error) => warn("could not replicate a body", &vdict! {"error": error}),
+        Err(error) => warn("could not replicate a body", &vdict! {"error": &error}),
     }
 }
 fn drop_player(bridge: &Obj, session: i64) {
@@ -401,7 +401,7 @@ fn hear_join(bridge: &Obj, game: &mut Obj, told: &VarDictionary) {
         };
         let id = crate::net_glue::int(&field("net_id"));
         if let Err(error) = register(bridge, &identity, id) {
-            warn("could not mirror a player", &vdict! {"error": error});
+            warn("could not mirror a player", &vdict! {"error": &error});
             return;
         }
         player
@@ -434,7 +434,7 @@ fn hear_prop(bridge: &Obj, game: &Obj, told: &VarDictionary) {
         return;
     };
     let Ok(scene) = godot::tools::try_load::<PackedScene>(&path) else {
-        warn("a scene would not load", &vdict! {"path": path});
+        warn("a scene would not load", &vdict! {"path": &path});
         return;
     };
     let Some(node) = scene.instantiate() else {
@@ -458,7 +458,7 @@ fn hear_prop(bridge: &Obj, game: &Obj, told: &VarDictionary) {
         rigid.set_freeze_enabled(true);
     }
     if let Err(error) = embody(bridge, &body, None, bus, id) {
-        warn("could not mirror a body", &vdict! {"error": error});
+        warn("could not mirror a body", &vdict! {"error": &error});
         body.queue_free();
     }
 }
@@ -546,7 +546,7 @@ fn toy(bridge: &Obj, toy: Option<Obj>, parent: &mut Gd<Node>, id: i64) -> Option
         Err(error) => {
             warn(
                 "could not replicate a toy",
-                &vdict! {"toy": number as i64, "error": error},
+                &vdict! {"toy": number as i64, "error": &error},
             );
             hall::unlink(behaviour);
             hall::unlink(identity);
@@ -749,7 +749,7 @@ impl GSSimBusesNet {
         if hall::key(session) != key {
             warn(
                 "a player whose id is not a session key is not replicated",
-                &vdict! {"id": key, "hint": "use add_bot() or BfhNetBridge.player_key()"},
+                &vdict! {"id": &key, "hint": "use add_bot() or BfhNetBridge.player_key()"},
             );
             return;
         }
@@ -764,7 +764,7 @@ impl GSSimBusesNet {
             return;
         };
         if let Err(error) = register(&bridge, &identity, 0) {
-            warn("could not replicate a player", &vdict! {"error": error});
+            warn("could not replicate a player", &vdict! {"error": &error});
             return;
         }
         if obj(&player, "avatar").is_none()

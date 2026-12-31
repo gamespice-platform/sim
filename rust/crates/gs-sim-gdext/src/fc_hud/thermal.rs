@@ -52,7 +52,7 @@ fn wanted(node: &mut Obj) -> bool {
         let thermal = def
             .get("params")
             .to::<AnyDictionary>()
-            .get(StringName::from("thermal"))
+            .get(&StringName::from("thermal"))
             .is_some_and(|v| v.booleanize());
         node.set("_thermal", &thermal.to_variant());
     }

@@ -93,7 +93,7 @@ pub(crate) fn hazard_damage(game: &mut Obj, player: &Obj, amount: f64, owner: i6
     hit.set("weapon_id", kind);
     hit.set(
         "context",
-        &vdict! {"why"=>StringName::from("hazard")}.to_variant(),
+        &vdict! {"why"=>&StringName::from("hazard")}.to_variant(),
     );
     crate::gs_combat::direct::apply(&mut combat, hit);
     game.emit_signal(
@@ -189,7 +189,7 @@ pub(crate) fn grenade_damage(
         if crate::zz_asks::player_for_entity(&mut game, to).is_some() {
             hit.set(
                 "context",
-                &vdict! {"why"=>StringName::from("hazard")}.to_variant(),
+                &vdict! {"why"=>&StringName::from("hazard")}.to_variant(),
             );
         }
         crate::gs_combat::direct::apply(&mut combat, hit);
@@ -372,7 +372,7 @@ pub(crate) fn explode(
             hit.set("weapon_id", &kind.to_variant());
             hit.set(
                 "context",
-                &vdict! {"why"=>StringName::from("hazard")}.to_variant(),
+                &vdict! {"why"=>&StringName::from("hazard")}.to_variant(),
             );
             crate::gs_combat::direct::apply(&mut combat, hit);
             hits::push(&mut player, at);

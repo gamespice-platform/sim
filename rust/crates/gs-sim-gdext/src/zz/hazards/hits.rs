@@ -216,7 +216,7 @@ fn grab(game: &mut Obj, player: &mut Obj, npc: &Obj, entity: i64) {
     let kind = StringName::from("hold");
     held.set(
         &victim,
-        vdict! {"npc"=>npc,"entity"=>entity,"kind"=>kind,"since"=>now,"dealt"=>0.0},
+        &vdict! {"npc"=>npc,"entity"=>entity,"kind"=>&kind,"since"=>now,"dealt"=>0.0},
     );
     player.set("pinned_by", &entity.to_variant());
     player.set("pin_kind", &kind.to_variant());
@@ -273,7 +273,7 @@ pub(crate) fn strike(
     hit.set("tick", &game.get("_tick"));
     hit.set("weapon_id", &weapon.to_variant());
     let why = StringName::from(if special { "special" } else { "zombie" });
-    hit.set("context", &vdict! {"why"=>why}.to_variant());
+    hit.set("context", &vdict! {"why"=>&why}.to_variant());
     crate::gs_combat::direct::apply(&mut combat, hit);
     let from = npc
         .as_ref()

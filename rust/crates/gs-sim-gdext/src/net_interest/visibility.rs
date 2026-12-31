@@ -19,7 +19,7 @@ pub(super) fn dictionary(set: &Obj) -> VarDictionary {
         "clusters",
         "bounds",
     ] {
-        out.set(key, set.get(key))
+        out.set(key, &set.get(key))
     }
     out
 }

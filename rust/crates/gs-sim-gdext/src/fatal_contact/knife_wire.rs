@@ -76,13 +76,13 @@ fn read_packs(reader: &mut Reader) -> VarDictionary {
     let mut packs = PackedStringArray::new();
     let count = reader.read_varint();
     if !(0..=64).contains(&count) {
-        return vdict! {"packs"=>packs,"sum"=>0,"ok"=>false};
+        return vdict! {"packs"=>&packs,"sum"=>0,"ok"=>false};
     }
     for _ in 0..count {
         packs.push(&PackedByteArray::from(reader.read_bytes(64)).get_string_from_utf8());
     }
     let sum = reader.read_varint();
-    vdict! {"packs"=>packs,"sum"=>sum,"ok"=>!reader.exhausted}
+    vdict! {"packs"=>&packs,"sum"=>sum,"ok"=>!reader.exhausted}
 }
 fn follow(bridge: &mut Obj, row: &VarDictionary) {
     if !row.at("ok").booleanize() {

@@ -180,7 +180,7 @@ pub(super) fn accuracy_class(explicit: &GString, tags: &Variant, id: &StringName
     let names = table("TAGS");
     if let Ok(tags) = tags.try_to::<godot::builtin::AnyArray>() {
         for tag in tags.iter_shared() {
-            if let Some(class) = names.get(StringName::from(&tag.stringify())) {
+            if let Some(class) = names.get(&StringName::from(&tag.stringify())) {
                 return class.to();
             }
         }

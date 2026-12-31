@@ -66,11 +66,11 @@ pub(crate) fn wire(message: &Obj) -> VarDictionary {
     }
     let index = message.get("kind").to::<i64>();
     let mut data = VarDictionary::new();
-    data.set("n", message.get("seq"));
-    data.set("t", message.get("sent_at"));
-    data.set("c", message.get("channel").stringify());
+    data.set("n", &message.get("seq"));
+    data.set("t", &message.get("sent_at"));
+    data.set("c", &message.get("channel").stringify());
     data.set("k", KIND.get(index as usize).copied().unwrap_or("say"));
-    data.set("m", message.get("text"));
+    data.set("m", &message.get("text"));
     for (name, key) in [
         ("sender_key", "s"),
         ("sender_name", "d"),
@@ -78,12 +78,12 @@ pub(crate) fn wire(message: &Obj) -> VarDictionary {
     ] {
         let value = message.get(name);
         if !value.stringify().is_empty() {
-            data.set(key, value);
+            data.set(key, &value);
         }
     }
     let meta = message.get("meta");
     if meta.booleanize() {
-        data.set("x", meta.call("duplicate", &[true.to_variant()]));
+        data.set("x", &meta.call("duplicate", &[true.to_variant()]));
     }
     data
 }
@@ -355,7 +355,7 @@ fn apply(host: &Obj, mut manager: Obj, wanted: &VarDictionary) {
             local_mute(&mut manager, peer.to(), true);
         }
     }
-    voices.set(id, wanted.clone());
+    voices.set(id, &wanted.clone());
 }
 fn current(host: &Obj) -> VarDictionary {
     let mut wanted = VarDictionary::new();
@@ -394,7 +394,7 @@ fn set_roster(mut host: Obj, rows: AnyArray, you: i64) {
             continue;
         };
         let row = crate::any_dict::read(row);
-        let ready = vdict! {"id"=>number(&row,"id"),"name"=>name(&row,"name"),"key"=>name(&row,"key"),"peer"=>number(&row,"peer"),"bot"=>row.get("bot").is_some_and(|v|v.booleanize())};
+        let ready = vdict! {"id"=>number(&row,"id"),"name"=>&name(&row,"name"),"key"=>&name(&row,"key"),"peer"=>number(&row,"peer"),"bot"=>row.get("bot").is_some_and(|v|v.booleanize())};
         roster.call("append", &[ready.to_variant()]);
     }
     let mut learned = false;
@@ -407,10 +407,10 @@ fn set_roster(mut host: Obj, rows: AnyArray, you: i64) {
             let other = name(&row, "key");
             let who = name(&row, "name");
             if key.is_empty() && !other.is_empty() && name(&entry, "name") == who {
-                entry.set("key", other);
+                entry.set("key", &other);
                 learned = true;
             } else if !key.is_empty() && key == other && name(&entry, "name") != who {
-                entry.set("name", who);
+                entry.set("name", &who);
                 learned = true;
             }
         }

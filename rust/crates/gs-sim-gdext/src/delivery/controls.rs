@@ -36,7 +36,7 @@ pub(super) fn view(client: &mut Obj) {
         return;
     }
     let Some(mut road) = dict(&game, "routes")
-        .get(order.at(0))
+        .get(&order.at(0))
         .and_then(|v| v.try_to::<Obj>().ok())
     else {
         return;
@@ -126,7 +126,7 @@ pub(super) fn act(client: &mut Obj, action: &str, mut args: VarDictionary) {
         } else {
             garage.get("_picked_route")
         };
-        args = vdict! {"route"=>selected.stringify()};
+        args = vdict! {"route"=>&selected.stringify()};
     }
     if !client.get("_offline").booleanize() {
         if let Some(mut bridge) = obj(client, "bridge") {

@@ -153,7 +153,7 @@ pub(super) fn receive(bridge: &mut Obj, kind: i64, r: &mut Reader) {
     if kind == 4 {
         let mut info = VarDictionary::new();
         info.set("net_id", id);
-        info.set("kind_id", StringName::from(&text(r, 64)));
+        info.set("kind_id", &StringName::from(&text(r, 64)));
         info.set("owner_id", r.read_varint());
         info.set("is_entity", r.read_bits(1) != 0);
         info.set("position", pos(r));

@@ -73,7 +73,7 @@ fn read(audio: &Obj, kind: &StringName) -> VarDictionary {
         "idle", "rage", "attack", "die", "hurt", "voice", "zap", "grab", "throw", "jet",
     ] {
         if let Some(value) = extra.get(format!("cue_{key}").as_str()) {
-            row.set(key, value);
+            row.set(key, &value);
         }
     }
     row
@@ -89,9 +89,9 @@ pub(crate) fn prepare(audio: &mut Obj, kind: &StringName) {
     } else if AUDIO.own(audio) & 2 != 0 {
         audio.call("cue", vslice![kind, StringName::from("hurt")]);
     } else if AUDIO.own(audio) & 32 != 0 {
-        cues.set(kind, audio.call("_read_cues", vslice![kind]));
+        cues.set(kind, &audio.call("_read_cues", vslice![kind]));
     } else {
-        cues.set(kind, read(audio, kind));
+        cues.set(kind, &read(audio, kind));
     }
 }
 

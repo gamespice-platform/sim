@@ -63,9 +63,9 @@ fn load(world: &mut Obj, version: i64) -> Option<Obj> {
         pack(world, &mut packer)
             .unwrap_or_else(|| {
                 varray![
-                    PackedInt64Array::new(),
-                    PackedVector3Array::new(),
-                    PackedFloat64Array::new()
+                    &PackedInt64Array::new(),
+                    &PackedVector3Array::new(),
+                    &PackedFloat64Array::new()
                 ]
                 .to_variant()
             })

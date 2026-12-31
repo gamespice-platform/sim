@@ -414,10 +414,10 @@ impl GSSimShotFrame {
         let metres = away(fx, at).unwrap_or(0.0);
         let own = read_dict(&sound, &"_overrides".into());
         let far = if metres > FAR_METRES && !own.contains_key(id) {
-            if own.contains_key(class) {
+            if own.contains_key(&class) {
                 None
             } else {
-                crate::gs_weapon::sounds::far(class, randi() as i64)
+                crate::gs_weapon::sounds::far(&class, randi() as i64)
             }
         } else {
             None

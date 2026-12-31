@@ -190,7 +190,7 @@ fn queue(warm: &Warm, art: &Obj, pair: VarArray) {
             return;
         }
     }
-    jobs.push(&varray![key, pair.at(1), varray![art]].to_variant());
+    jobs.push(&varray![&key, &pair.at(1), &varray![art]].to_variant());
 }
 
 pub(super) fn build(warm: &mut Warm, art: Obj) {
@@ -248,7 +248,7 @@ pub(super) fn step(warm: &mut Warm, until: u64) {
     if let Ok(fit) = godot::tools::try_load::<Script>(FIT) {
         let mut cache = fit.get("_measured").to::<VarDictionary>();
         if let Ok(job) = job.try_to::<Obj>() {
-            cache.set(row.at(0), job.get("result"));
+            cache.set(&row.at(0), &job.get("result"));
         }
     }
     super::tick::add(warm, "measured", 1);

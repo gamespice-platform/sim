@@ -83,10 +83,10 @@ struct Layout {
 fn layout(catalogue: &mut Obj, def: &Obj) -> Layout {
     let mut layouts = catalogue.get("_layouts").to::<VarDictionary>();
     let mut key: VarArray = varray![
-        def.get("id"),
-        def.get("slot"),
-        def.get("mounts"),
-        def.get("tags")
+        &def.get("id"),
+        &def.get("slot"),
+        &def.get("mounts"),
+        &def.get("tags")
     ];
     let row = if let Some(hit) = layouts.get(&key) {
         hit.to::<VarArray>()
@@ -151,7 +151,7 @@ fn layout(catalogue: &mut Obj, def: &Obj) -> Layout {
             widths.push((usize::BITS - ids.len().leading_zeros()) as i32);
             choices.push(&ids.to_variant());
         }
-        let row = varray![mounts, choices, widths];
+        let row = varray![&mounts, &choices, &widths];
         layouts.set(&key, &row);
         row
     };
@@ -326,7 +326,7 @@ pub(crate) fn fitted(catalogue: &Obj, def: &Obj, mounted: &VarDictionary) -> Opt
         attachments.push(att);
     }
     let mut cache = catalogue.get("_fitted").to::<VarDictionary>();
-    let key = varray![def, def.get("revision"), GString::from(key.as_str())];
+    let key = varray![def, &def.get("revision"), &GString::from(key.as_str())];
     if let Some(hit) = cache.get(&key) {
         return hit.try_to().ok();
     }
@@ -469,7 +469,7 @@ fn conform(catalogue: &mut Obj, def: &Obj, requested: &Obj) -> Option<Obj> {
         {
             continue;
         }
-        mounted.set(&mount, id);
+        mounted.set(&mount, &id);
         accepted.push((mount, blocks));
     }
     let mut class = try_load::<Script>(FACTORY).ok()?.upcast::<Object>();

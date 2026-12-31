@@ -145,7 +145,7 @@ fn hide(screen: &mut Obj, finished: bool) {
     let status = obj(screen, "_status").map_or_else(GString::new, |s| s.get("text").stringify());
     log(
         "[TMC] cover down",
-        vdict! {"ms"=>ms,"finished"=>finished,"status"=>status},
+        vdict! {"ms"=>ms,"finished"=>finished,"status"=>&status},
     );
     screen.get("_reason_at").to::<VarDictionary>().clear();
     clear_hint(screen);
@@ -164,7 +164,7 @@ fn end(screen: &mut Obj, reason: &StringName) {
             let ms = Time::singleton().get_ticks_msec() as i64 - entry.to::<i64>();
             log(
                 &format!("[TMC] cover end: {reason} {ms} ms"),
-                vdict! {"reason"=>GString::from(reason),"ms"=>ms,"showing"=>flag(screen,"_visible")},
+                vdict! {"reason"=>&GString::from(reason),"ms"=>ms,"showing"=>flag(screen,"_visible")},
             );
         }
     }
@@ -253,7 +253,7 @@ fn frame(screen: &mut Obj) {
         if screen
             .get("_reasons")
             .to::<VarDictionary>()
-            .contains_key(StringName::from("content"))
+            .contains_key(&StringName::from("content"))
             && in_game(screen)
         {
             show(screen);

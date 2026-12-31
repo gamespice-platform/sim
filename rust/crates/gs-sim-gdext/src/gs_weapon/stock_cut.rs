@@ -173,7 +173,7 @@ fn deal(source: &Resource, plane: &Plane) -> VarArray {
     if any && !rim.is_empty() {
         cap::add(&mut front, &rim, plane.z, plane.grip.x, plane.tube);
     }
-    varray![front, any.then_some(back)]
+    varray![&front, any.then_some(back)]
 }
 fn part(
     root: &Gd<Node>,

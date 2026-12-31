@@ -200,7 +200,7 @@ pub(super) fn shape(model: &Obj, id: &GString) -> VarDictionary {
         return spot;
     }
     let box_ = outline(&mut provider, id, &spot);
-    vdict! {"pos"=>spot.at("pos"),"yaw"=>spot.get("yaw").unwrap_or(0.0.to_variant()),"box"=>box_,"primary"=>false,"turns"=>spot.get("turns").is_some_and(|v|v.booleanize()),"resizes"=>spot.get("resizes").is_some_and(|v|v.booleanize()),"size"=>spot.get("size").unwrap_or(Vector3::ZERO.to_variant())}
+    vdict! {"pos"=>&spot.at("pos"),"yaw"=>&spot.get("yaw").unwrap_or(0.0.to_variant()),"box"=>box_,"primary"=>false,"turns"=>spot.get("turns").is_some_and(|v|v.booleanize()),"resizes"=>spot.get("resizes").is_some_and(|v|v.booleanize()),"size"=>&spot.get("size").unwrap_or(Vector3::ZERO.to_variant())}
 }
 fn pick(model: &mut Obj, from: Vector3, dir: Vector3, after: &GString) -> GString {
     let Some(mut provider) = field(model, "active") else {

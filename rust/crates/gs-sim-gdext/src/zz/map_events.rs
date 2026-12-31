@@ -248,11 +248,11 @@ fn spawn(game: &Obj, row: &AnyDictionary) {
             let mut pending = horde.get("_pending").to::<VarArray>();
             pending.push(
                 &varray![
-                    StringName::from("common"),
+                    &StringName::from("common"),
                     at,
                     id,
                     4i64,
-                    StringName::from("mob"),
+                    &StringName::from("mob"),
                     maker
                 ]
                 .to_variant(),

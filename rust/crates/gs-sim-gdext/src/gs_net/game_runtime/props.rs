@@ -293,7 +293,7 @@ fn place(host: &mut Obj, id: &GString, item: &VarDictionary) {
     let key = cell(host, item);
     let mut cells = table(host, "_cells");
     if !cells.contains_key(key) {
-        cells.set(key,vdict!{"ids"=>VarDictionary::new(),"owners"=>VarDictionary::new(),"view"=>Variant::nil(),"body"=>Variant::nil()});
+        cells.set(key,&vdict!{"ids"=>&VarDictionary::new(),"owners"=>&VarDictionary::new(),"view"=>&Variant::nil(),"body"=>&Variant::nil()});
     }
     cells
         .at(key)
@@ -324,7 +324,7 @@ fn draw(host: &mut Obj, key: Vector3i) {
     };
     if let Ok(old) = row.at("view").try_to::<Gd<Node3D>>() {
         old.free();
-        row.set("view", Variant::nil());
+        row.set("view", &Variant::nil());
     }
     let ids = row.at("ids").to::<VarDictionary>();
     let body = row.at("body").try_to::<Gd<StaticBody3D>>().ok();

@@ -33,7 +33,7 @@ fn catalogue(owner: &Obj) -> Option<(Obj, Obj, VarDictionary)> {
 fn rating(def: &Obj, id: &Variant, rules: &VarDictionary) -> f64 {
     if let Some(value) = rules
         .get("rating")
-        .and_then(|v| crate::any_dict::element(&v).get(id.stringify()))
+        .and_then(|v| crate::any_dict::element(&v).get(&id.stringify()))
     {
         return crate::game_frame::float(&value);
     }

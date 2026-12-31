@@ -128,7 +128,7 @@ fn explode(props: &Obj, at: Vector3, amount: f64, radius: f64, by: i64) {
     if COMBAT.own(&combat) != 0 {
         combat.call("resolve_shot", vslice![shot]);
     } else {
-        crate::gs_combat::resolve::resolve_all(&combat, &varray![shot]);
+        crate::gs_combat::resolve::resolve_all(&combat, &varray![&shot]);
     }
     if let Some(eye) = eye {
         crate::gs_combat::set_origin(&mut combat, owner, eye);

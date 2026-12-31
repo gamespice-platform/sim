@@ -234,7 +234,7 @@ fn block_sight(host: &Obj, at: Vector3, radius: f64, seconds: f64) {
     };
     let id = senses.call("add_sight_blocker", &vslice![at + Vector3::UP, radius]);
     let mut blocker = VarDictionary::new();
-    blocker.set("id", id);
+    blocker.set("id", &id);
     blocker.set("left", seconds);
     rows(host, "_blockers").push(&blocker);
 }

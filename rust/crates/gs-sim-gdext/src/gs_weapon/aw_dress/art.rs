@@ -35,15 +35,15 @@ pub(super) fn arena(class: &Gd<Script>, id: &StringName) -> VarDictionary {
         path = format!("{dir}{}.tscn", other.stringify());
     }
     let mut art = VarDictionary::new();
-    art.set("path", GString::from(path.as_str()));
+    art.set("path", &GString::from(path.as_str()));
     art.set(
         "hides",
-        row.get("hides")
+        &row.get("hides")
             .unwrap_or_else(|| VarArray::new().to_variant()),
     );
     art.set(
         "aim",
-        row.get("aim")
+        &row.get("aim")
             .unwrap_or_else(|| StringName::default().to_variant()),
     );
     art.set(
@@ -54,7 +54,7 @@ pub(super) fn arena(class: &Gd<Script>, id: &StringName) -> VarDictionary {
     );
     for key in ["beam", "zooms", "true_size", "overlap", "whole_barrel"] {
         if let Some(value) = row.get(key) {
-            art.set(key, value);
+            art.set(key, &value);
         }
     }
     art
@@ -82,14 +82,14 @@ pub(super) fn modern(id: &StringName) -> VarDictionary {
     let dir = root.to_string();
     row.set(
         "path",
-        GString::from(format!("{}/attachments/{name}.tscn", dir.trim_end_matches('/')).as_str()),
+        &GString::from(format!("{}/attachments/{name}.tscn", dir.trim_end_matches('/')).as_str()),
     );
-    row.set("hides", VarArray::new());
+    row.set("hides", &VarArray::new());
     if name == "zz_red_dot" {
-        row.set("aim", StringName::from("glass"));
+        row.set("aim", &StringName::from("glass"));
     }
     if name == "zz_scope_4x" {
-        row.set("aim", StringName::from("scoped"));
+        row.set("aim", &StringName::from("scoped"));
         row.set("zoom", 0.25);
     }
     row
@@ -110,12 +110,12 @@ pub(in crate::gs_weapon) fn zee(id: &StringName) -> VarDictionary {
         return row;
     };
     row.set("path", path);
-    row.set("hides", VarArray::new());
+    row.set("hides", &VarArray::new());
     if key == "SCOPE_SMALL" {
-        row.set("aim", StringName::from("glass"));
+        row.set("aim", &StringName::from("glass"));
     }
     if key == "SCOPE_LARGE" {
-        row.set("aim", StringName::from("scoped"));
+        row.set("aim", &StringName::from("scoped"));
         row.set("zoom", 0.4);
     }
     row

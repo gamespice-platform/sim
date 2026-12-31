@@ -251,8 +251,8 @@ pub(crate) fn cast(bridge: &mut Obj, from: Vector3, to: Vector3, owner: i64) -> 
         )
     });
     if let Some(hit) = hit {
-        result.set("position", hit.get("point"));
-        result.set("trace", hit);
+        result.set("position", &hit.get("point"));
+        result.set("trace", &hit);
     }
     result
 }

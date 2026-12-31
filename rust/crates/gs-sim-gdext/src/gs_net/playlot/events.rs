@@ -177,7 +177,7 @@ fn row(bridge: &mut Obj, kind: i64, r: &mut Reader) {
             let died = r.read_bits(1) != 0;
             value.set("died", died);
             if died && r.end - r.bit_pos >= 8 {
-                value.set("death", read_death(bridge, r));
+                value.set("death", &read_death(bridge, r));
             }
             "combat_received"
         }
@@ -185,18 +185,18 @@ fn row(bridge: &mut Obj, kind: i64, r: &mut Reader) {
             value.set("state", r.read_bits(4));
             value.set("seconds_left", r.read_bits(16) as f64);
             value.set("round", r.read_bits(8));
-            value.set("label", text(r, 48));
+            value.set("label", &text(r, 48));
             "match_received"
         }
         15 => {
             value.set("player_id", r.read_varint());
-            value.set("id", text(r, 40));
-            value.set("title", text(r, 96));
+            value.set("id", &text(r, 40));
+            value.set("title", &text(r, 96));
             value.set("value", r.read_varint());
             "progress_received"
         }
         16 => {
-            value.set("cue", text(r, 32));
+            value.set("cue", &text(r, 32));
             value.set("seconds_left", r.read_bits(8));
             value.set("runoff", r.read_bits(1) != 0);
             "vote_cue_received"

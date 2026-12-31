@@ -228,7 +228,7 @@ pub(crate) fn voice(bridge: &Gd<Object>, peer: i64, payload: PackedByteArray) ->
     } else {
         bridge.emit_signal("voice_arrived", &[payload.to_variant()]);
     }
-    crate::net_glue::success(&mut result, Variant::nil())
+    crate::net_glue::success(&mut result, &Variant::nil())
 }
 pub(crate) fn peek(inputs: &Gd<Object>, tick: i64) -> Option<Gd<Object>> {
     let rows = super::server_roster::inputs_of(inputs)?;

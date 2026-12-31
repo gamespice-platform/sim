@@ -61,7 +61,7 @@ impl Probe<'_> {
         if let Ok(hit) = cache.call("get", &vslice![self.key]).try_to() {
             return hit;
         }
-        let fractions = varray![self.art.get("fore_along"), 0.30f64];
+        let fractions = varray![&self.art.get("fore_along"), 0.30f64];
         let spans = measure::spans(self.points(), forward, fractions);
         cache.call("set", &vslice![self.key, spans]);
         spans

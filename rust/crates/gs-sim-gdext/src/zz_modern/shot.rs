@@ -109,7 +109,7 @@ pub(super) fn current(view: &View) -> Option<(Obj, Obj, Obj)> {
     let slot = arsenal
         .get("_slots")
         .to::<VarDictionary>()
-        .get(arsenal.get("_current"))?
+        .get(&arsenal.get("_current"))?
         .try_to::<Obj>()
         .ok()?;
     let def = slot.get("def").try_to::<Obj>().ok()?;
@@ -203,7 +203,7 @@ pub(super) fn reload(number: i64, mut view: View) {
         return;
     }
     for (at, name) in [(0.28, "reload"), (0.68, "reload_in")] {
-        cues.push(&varray![duration * at, StringName::from(name)].to_variant());
+        cues.push(&varray![duration * at, &StringName::from(name)].to_variant());
     }
 }
 

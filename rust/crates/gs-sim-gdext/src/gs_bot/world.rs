@@ -452,7 +452,7 @@ pub(crate) fn route(world: &Obj, from: Vector3, to: Vector3, team: i64) -> Optio
     let mut rides = PackedInt32Array::new();
     rides.resize(points.len());
     rides.fill(-1);
-    Some(vdict! {"points": points, "rides": rides}.to_variant())
+    Some(vdict! {"points": &points, "rides": &rides}.to_variant())
 }
 
 pub(crate) fn ladder(world: &Obj, ride: i32) -> Option<Variant> {

@@ -25,7 +25,7 @@ fn table(d: &VarDictionary, key: &str) -> VarDictionary {
     d.get(key).map(|v| any_dict::element(&v)).unwrap_or_default()
 }
 fn link(parent: &StringName, uid: i64) -> Variant {
-    vdict! {"parent" => parent.clone(), "uid" => uid}.to_variant()
+    vdict! {"parent" => &parent.clone(), "uid" => uid}.to_variant()
 }
 
 /// A container as its declaration describes it, empty.

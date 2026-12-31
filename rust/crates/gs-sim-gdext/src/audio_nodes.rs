@@ -26,7 +26,7 @@ fn manager(owner: &mut Gd<Node>) -> Option<Obj> {
             .get("_services")
             .try_to::<VarDictionary>()
             .ok()?
-            .get(StringName::from("gs_audio"))?
+            .get(&StringName::from("gs_audio"))?
             .try_to::<Obj>()
             .ok()
     })?;
@@ -56,7 +56,7 @@ fn charge(system: &str, run: impl FnOnce()) {
     row[0] += elapsed;
     row[1] += 1;
     row[2] = row[2].max(elapsed);
-    rows.set(&key, row);
+    rows.set(&key, &row);
     if cost.get("trace").booleanize() {
         let mut ids = cost.get("_ids").to::<VarDictionary>();
         let id = ids.get(&key).map_or_else(
@@ -445,7 +445,7 @@ impl GSSimVoiceQueueNode {
             queue.remove(index);
         }
         queue.push(
-            &vdict! {"id"=>id,"priority"=>rank,"volume"=>volume,"at"=>num(&node,"_now")}
+            &vdict! {"id"=>&id,"priority"=>rank,"volume"=>volume,"at"=>num(&node,"_now")}
                 .to_variant(),
         );
         StringName::from("queued")

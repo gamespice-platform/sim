@@ -123,7 +123,7 @@ fn bind(arm: &mut Model, sk: Gd<Skeleton3D>, model: &Model) -> bool {
             chain.push(bone);
             bones.push(bone);
         }
-        chains.set(finger, chain);
+        chains.set(finger, &chain);
     }
     arm.set("_chains", &chains.to_variant());
     if bones.iter_shared().any(|bone| bone < 0) {

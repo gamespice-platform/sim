@@ -132,7 +132,7 @@ pub(in crate::gs_weapon) fn dress(
     clear(&before);
     let mut parts = VarArray::new();
     let mut hidden = VarArray::new();
-    let mut state = vdict! {"parts"=>&parts,"hidden"=>&hidden,"reach"=>0.0,"scoped"=>false,"zoom"=>0.0,"line"=>VarDictionary::new()};
+    let mut state = vdict! {"parts"=>&parts,"hidden"=>&hidden,"reach"=>0.0,"scoped"=>false,"zoom"=>0.0,"line"=>&VarDictionary::new()};
     let (Some(weapon), Some(fit)) = (weapon, fit) else {
         return state;
     };
@@ -177,12 +177,12 @@ pub(in crate::gs_weapon) fn dress(
         let (rear, front) = ends(box_, axis);
         state.set(
             "line",
-            vdict! {"rear"=>middle+axis*rear,"front"=>middle+axis*front},
+            &vdict! {"rear"=>middle+axis*rear,"front"=>middle+axis*front},
         );
         state.set("scoped", aim == "scoped");
         state.set(
             "zoom",
-            row.get("zoom").unwrap_or_else(|| 0.0f64.to_variant()),
+            &row.get("zoom").unwrap_or_else(|| 0.0f64.to_variant()),
         );
     }
     state

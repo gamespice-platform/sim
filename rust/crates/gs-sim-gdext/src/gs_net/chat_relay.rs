@@ -86,10 +86,10 @@ impl GSSimChatRelay {
         {
             return;
         }
-        let player = vdict! {"name"=>plain(&message.get("sender_name").stringify()),"gameId"=>message.get("sender_key")};
+        let player = vdict! {"name"=>&plain(&message.get("sender_name").stringify()),"gameId"=>&message.get("sender_key")};
         enqueue(
             &mut relay,
-            vdict! {"player"=>player,"body"=>plain(&text),"ts"=>message.get("sent_at")},
+            vdict! {"player"=>&player,"body"=>&plain(&text),"ts"=>&message.get("sent_at")},
         );
     }
     #[func(gd_self)]

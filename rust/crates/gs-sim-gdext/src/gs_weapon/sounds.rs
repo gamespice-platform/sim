@@ -129,7 +129,7 @@ pub(crate) fn stream(sound: &mut Gd<Script>, name: &StringName) -> Option<Stream
     let recipes = table(sound, "RECIPES");
     let row = recipes
         .get(name)
-        .or_else(|| recipes.get(StringName::from("rifle")))?;
+        .or_else(|| recipes.get(&StringName::from("rifle")))?;
     let hash = name
         .to_variant()
         .call("hash", &[])
@@ -181,7 +181,7 @@ fn cue_stream(class: &Gd<Script>, path: &str) -> Option<Stream> {
         return hit.try_to().ok();
     }
     let made = load(path);
-    cache.set(path, made.to_variant());
+    cache.set(path, &made.to_variant());
     made
 }
 

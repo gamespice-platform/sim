@@ -53,15 +53,15 @@ fn bind_owner(owner: &mut Gd<Object>, identity: &Gd<Object>) -> bool {
                 let spec = glue.bind().compare_rule(var.clone());
                 rows.push(
                     &varray![
-                        var.get("property"),
-                        var.clone(),
-                        var.get("client_predicts"),
-                        spec
+                        &var.get("property"),
+                        &var.clone(),
+                        &var.get("client_predicts"),
+                        &spec
                     ]
                     .to_variant(),
                 );
             }
-            parts.push(&varray![behaviour, reads, writes, listen, rows].to_variant());
+            parts.push(&varray![&behaviour, reads, writes, listen, &rows].to_variant());
         }
         let id = identity.get("net_id").to::<i64>();
         let version = owner

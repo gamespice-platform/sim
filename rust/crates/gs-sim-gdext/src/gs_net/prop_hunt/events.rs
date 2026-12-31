@@ -40,7 +40,7 @@ fn peer(bridge: &Obj, id: &StringName) -> i64 {
 fn player(game: &Obj, id: i64) -> Option<Obj> {
     game.get("players")
         .to::<AnyDictionary>()
-        .get(key(id))?
+        .get(&key(id))?
         .try_to()
         .ok()
 }

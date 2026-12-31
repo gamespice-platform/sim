@@ -146,14 +146,14 @@ pub(crate) fn answer(hook: &Callable, key: &GString) -> Option<Variant> {
             owner
                 .get("sides")
                 .to::<godot::builtin::AnyDictionary>()
-                .get(id)
+                .get(&id)
                 .unwrap_or_else(|| 0i64.to_variant()),
         );
     }
     let player = owner
         .get("players")
         .to::<godot::builtin::AnyDictionary>()
-        .get(id)
+        .get(&id)
         .and_then(|v| v.try_to::<Obj>().ok())
         .filter(Gd::is_instance_valid);
     if method != "_is_alive" {
@@ -227,7 +227,7 @@ pub(crate) fn pose(hook: &Callable, key: &GString) -> Option<Transform3D> {
     let Some(player) = host
         .get("players")
         .to::<godot::builtin::AnyDictionary>()
-        .get(StringName::from(key))
+        .get(&StringName::from(key))
         .and_then(|v| v.try_to::<Obj>().ok())
         .filter(Gd::is_instance_valid)
     else {

@@ -257,8 +257,8 @@ fn start(
                 .get("opener")
                 .and_then(|v| as_obj(&v))
                 .map_or_else(|| StringName::new().to_variant(), |p| p.get("player_id"));
-            data.set("player", player);
-            data.set("boom", at(fx, "until"));
+            data.set("player", &player);
+            data.set("boom", &at(fx, "until"));
             data.set("left", left);
             data.set("flying", -1.);
             data.set("area", 0);
@@ -308,7 +308,7 @@ fn simple(
         data.set("special", draw("special", 1.2, 2.));
         data.set("brute", draw("brute", 1., 1.5));
     } else if builtin(&ANGRY) {
-        data.set("scales",vdict!{"special_rate"=>draw("special_rate",1.3,2.),"special_health"=>draw("special_health",1.2,1.6)});
+        data.set("scales",&vdict!{"special_rate"=>draw("special_rate",1.3,2.),"special_health"=>draw("special_health",1.2,1.6)});
         if let Some(mut horde) = obj(game, "horde") {
             for (field, key, lo, hi) in [
                 ("box_sprinters", "sprinters", 0.15, 0.4),
@@ -320,7 +320,7 @@ fn simple(
             }
         }
     } else if builtin(&SWARM) {
-        data.set("scales", vdict! {"mob_rate"=>draw("spawn_rate",1.5,3.)});
+        data.set("scales", &vdict! {"mob_rate"=>draw("spawn_rate",1.5,3.)});
     } else if builtin(&HEAL) {
         data.set("left", count(boxes, id, "pulses", 2, 3).max(1));
         data.set("next", now(game));
@@ -334,7 +334,7 @@ fn simple(
         data.set("contagion", draw("contagion", 0., -1.));
         data.set(
             "carriers",
-            array![StringName::from(&at(fx, "who").stringify())],
+            &array![StringName::from(&at(fx, "who").stringify())],
         );
     } else if builtin(&BOMBS) {
         let left = count(boxes, id, "bombs", 6, 14).max(0);
@@ -363,7 +363,7 @@ fn simple(
         } else {
             "zz_upgrade_0"
         };
-        data.set("move", StringName::from(key));
+        data.set("move", &StringName::from(key));
         data.set("revive", draw("revive_speed", 2., -1.).max(0.01));
     } else if builtin(&SPEED) {
         let crawl = at(fx, "params")
@@ -418,7 +418,7 @@ fn simple(
             p.set("flash_strength", &strength.to_variant());
             stunned.push(&who);
         }
-        data.set("stunned", stunned);
+        data.set("stunned", &stunned);
     } else if builtin(&AREA) {
         return area(boxes, game, handler, fx, id, data);
     } else {
@@ -506,8 +506,8 @@ fn area(
         }
         _ => {
             data.set("still_speed", number(boxes, id, "still_speed", 0.6, -1.));
-            data.set("held", VarDictionary::new());
-            data.set("next", VarDictionary::new());
+            data.set("held", &VarDictionary::new());
+            data.set("next", &VarDictionary::new());
         }
     }
     let mut ids = PackedInt32Array::new();
@@ -526,8 +526,8 @@ fn area(
             ) as i32);
         }
     }
-    data.set("spots", spots);
-    data.set("ids", ids);
+    data.set("spots", &spots);
+    data.set("ids", &ids);
     true
 }
 
@@ -618,10 +618,10 @@ pub(crate) fn activate(
                 let polarity = row
                     .get("polarity")
                     .map_or_else(|| GString::from("mixed"), |v| v.stringify());
-                fx = vdict! {"id"=>next,"what"=>GString::from(effect),"scale"=>1.,"until"=>until,"title"=>title,
-                "who"=>GString::from(who),"box"=>GString::from(id),"stacks"=>1,"max_stacks"=>cap,"impact"=>&impact,
+                fx = vdict! {"id"=>next,"what"=>&GString::from(effect),"scale"=>1.,"until"=>until,"title"=>title,
+                "who"=>&GString::from(who),"box"=>&GString::from(id),"stacks"=>1,"max_stacks"=>cap,"impact"=>&impact,
                 "polarity"=>polarity,"radius"=>reach,"survives_round"=>at(&row,"survives_round").booleanize(),
-                "params"=>&params,"data"=>VarDictionary::new(),"handler"=>&handler,"started"=>time,"at"=>&point};
+                "params"=>&params,"data"=>&VarDictionary::new(),"handler"=>&handler,"started"=>time,"at"=>&point};
                 if seconds != 0. {
                     list(boxes, "effects").push(&fx.to_variant());
                 }

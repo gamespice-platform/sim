@@ -158,7 +158,7 @@ pub(crate) fn snapshot(host: &mut Obj) -> Array<VarDictionary> {
             0.
         };
         let body = row.at("body").to::<Gd<Node3D>>();
-        result.push(&vdict!{"id"=>id,"state"=>row.at("state"),"at"=>body.get_global_transform(),"rest"=>row.at("rest"),"team"=>row.at("team"),"life"=>remaining});
+        result.push(&vdict!{"id"=>id,"state"=>&row.at("state"),"at"=>body.get_global_transform(),"rest"=>&row.at("rest"),"team"=>&row.at("team"),"life"=>remaining});
     }
     result
 }
@@ -213,7 +213,7 @@ impl GSSimWeaponDropsNode {
         let Some((row, body)) = drops::entry(&this.upcast(), drop_id) else {
             return VarDictionary::new();
         };
-        vdict! {"state"=>row.at("state"),"at"=>body.get_global_transform(),"velocity"=>body.get_linear_velocity(),"rest"=>row.at("rest")}
+        vdict! {"state"=>&row.at("state"),"at"=>body.get_global_transform(),"velocity"=>body.get_linear_velocity(),"rest"=>&row.at("rest")}
     }
     #[func(gd_self)]
     fn snapshot(this: Gd<Self>) -> Array<VarDictionary> {

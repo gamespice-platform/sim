@@ -48,7 +48,7 @@ pub(super) fn player(bags: &mut Obj, key: &StringName) -> Option<Obj> {
     let mut exempt = manager.get("unlimited_actors").to::<Array<StringName>>();
     exempt.push(&StringName::from("server"));
     bags.clone().try_cast::<Node>().ok()?.add_child(&manager);
-    let result = manager.call("setup", vslice![varray![StringName::from("pg_backpack")]]);
+    let result = manager.call("setup", vslice![varray![&StringName::from("pg_backpack")]]);
     if !result.try_to::<Obj>().is_ok_and(|v| flag(&v, "ok")) {
         godot_warn!("An inventory could not be made for {}", key);
     }
@@ -119,7 +119,7 @@ pub(in crate::gs_net::playlot) fn take(
             .is_some_and(|v| StringName::from(&v.stringify()) == *item)
         {
             let Some(mut op) = inventory_runtime::operation(
-                &vdict! {"kind"=>5i64,"from"=>backpack,"from_uid"=>uid,"count"=>1i64},
+                &vdict! {"kind"=>5i64,"from"=>&backpack,"from_uid"=>uid,"count"=>1i64},
             ) else {
                 return Variant::nil();
             };
@@ -138,7 +138,7 @@ pub(super) fn give(bags: &mut Obj, key: &StringName, item: &StringName, check: b
         return Variant::nil();
     };
     let Some(mut op) = inventory_runtime::operation(
-        &vdict! {"kind"=>7i64,"item"=>item,"count"=>1i64,"cell"=>varray![-1i64,-1i64],"to"=>"pg_backpack"},
+        &vdict! {"kind"=>7i64,"item"=>item,"count"=>1i64,"cell"=>&varray![-1i64,-1i64],"to"=>"pg_backpack"},
     ) else {
         return Variant::nil();
     };

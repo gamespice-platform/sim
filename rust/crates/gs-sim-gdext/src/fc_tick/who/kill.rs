@@ -85,10 +85,10 @@ fn judge(game: &mut Obj, damage: &Obj, victim: &Obj, entry: &Obj, valid: bool) -
         return book.call("judge", &vslice![facts]).to();
     }
     let tags = varray![
-        StringName::from("melee"),
-        StringName::from("thrown"),
-        StringName::from("explosive"),
-        StringName::from("scoped")
+        &StringName::from("melee"),
+        &StringName::from("thrown"),
+        &StringName::from("explosive"),
+        &StringName::from("scoped")
     ];
     native.bind().judge(book, facts, tags)
 }

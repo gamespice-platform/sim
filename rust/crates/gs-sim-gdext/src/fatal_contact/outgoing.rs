@@ -120,7 +120,7 @@ impl GSSimFcTransportNode {
             victim,
             &varray![
                 amount,
-                at,
+                &at,
                 head || headshot,
                 prior.at(3).booleanize() || lethal,
                 tick

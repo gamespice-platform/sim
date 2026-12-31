@@ -165,8 +165,8 @@ fn compose(model: &mut Gun, def: &Obj, weapon: &Gun, art: &Obj, mag: Option<&Gun
         Transform3D::IDENTITY,
         false,
     );
-    anchors.set(StringName::from("to_aim"), to_aim);
-    anchors.set(StringName::from("model_scale"), to_aim.basis.get_scale().x);
+    anchors.set(&StringName::from("to_aim"), to_aim);
+    anchors.set(&StringName::from("model_scale"), to_aim.basis.get_scale().x);
     let mut seq = script.call("new", &[]).try_to::<Obj>().ok()?;
     seq.set("drop_always", &true.to_variant());
     let magazine = def.get("magazine").to::<i64>().max(1);
@@ -514,7 +514,7 @@ fn audio_plan(id: StringName, art: Option<Obj>, magazine: i64, seconds: f64) -> 
         super::reload_phase::compose(&mut seq, &art, anchors, magazine, 1, 0., seconds, false);
         plan = super::reload_begin::cues(&seq);
     }
-    plans.set(id, &plan);
+    plans.set(&id, &plan);
     plan
 }
 fn script_sequence() -> Option<Gd<Script>> {

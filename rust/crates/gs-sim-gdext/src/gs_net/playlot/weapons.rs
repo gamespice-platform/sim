@@ -87,7 +87,7 @@ pub(super) fn receive(kind: i64, r: &mut Reader, game: &Obj) {
         26 => {
             let weapon = StringName::from(&super::events::text(r, 64));
             let mut state = VarDictionary::new();
-            state.set("id", weapon);
+            state.set("id", &weapon);
             state.set("magazine", r.read_varint());
             state.set("reserve", r.read_varint());
             let at = pose(r);

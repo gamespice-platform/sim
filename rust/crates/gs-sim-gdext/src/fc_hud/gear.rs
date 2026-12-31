@@ -447,13 +447,13 @@ pub(super) fn buttons(frame: &mut Frame, bar: &mut Gd<Control>, pair: Option<(Ob
             let icon = icons
                 .get(&name)
                 .unwrap_or_else(|| frame.hud.call("_ability_icon", vslice![name]));
-            row.set("id", name);
+            row.set("id", &name);
             row.set("label", title);
-            row.set("key", key);
+            row.set("key", &key);
             row.set("left", if wall { 0. } else { num(&state, left).max(0.) });
             row.set("total", if wall { 0. } else { num(&tuning, total) });
             row.set("active", (id == "slide" || wall) && active(&state, wall));
-            row.set("icon", icon);
+            row.set("icon", &icon);
             if wall {
                 let max = whole(&tuning, "wall_jump_max_per_air");
                 row.set("pips_max", max);

@@ -165,7 +165,7 @@ pub(crate) fn talk(chat: &mut Obj, held: bool) {
             &[
                 "game.chat".to_variant(),
                 "no microphone on this machine".to_variant(),
-                vdict! {"why"=>error.get("message")}.to_variant(),
+                vdict! {"why"=>&error.get("message")}.to_variant(),
             ],
         );
     }

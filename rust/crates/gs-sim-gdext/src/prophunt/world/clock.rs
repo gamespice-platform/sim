@@ -91,7 +91,7 @@ pub(super) fn watch(game: &Obj) {
             fall.set("tick", &game.get("_tick"));
             fall.set(
                 "context",
-                &vdict! {"why" => StringName::from("fell")}.to_variant(),
+                &vdict! {"why" => &StringName::from("fell")}.to_variant(),
             );
             crate::gs_combat::direct::apply(&mut combat, fall);
         }

@@ -77,7 +77,7 @@ fn insert(
     }
     table.set(
         id,
-        vdict! {"name"=>name,"ready"=>false,"joined_at"=>now,"latency_ms"=>0,"stable"=>true},
+        &vdict! {"name"=>&name,"ready"=>false,"joined_at"=>now,"latency_ms"=>0,"stable"=>true},
     );
     announce(lobby);
     Ok(())

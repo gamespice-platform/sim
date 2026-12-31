@@ -226,7 +226,7 @@ pub(super) fn advance(game: &mut Obj, delta: f64) {
     {
         let id = special.get("id");
         if !until.contains_key(&id) && id != game.get("_round_special") {
-            until.set(&id, config.get("special_seconds"));
+            until.set(&id, &config.get("special_seconds"));
             game.set("_last_special_tick", &game.get("_tick"));
             changed = true;
             game.emit_signal(

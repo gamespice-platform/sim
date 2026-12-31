@@ -287,14 +287,14 @@ impl GSSimStatsBoard {
         for Column { def, id, .. } in &self.listed.columns {
             listed.push(
                 &vdict! {
-                    "key" => GString::from(&id.to_string()),
-                    "title" => def.get("display_name").stringify(),
-                    "column" => def.get("column").stringify()
+                    "key" => &GString::from(&id.to_string()),
+                    "title" => &def.get("display_name").stringify(),
+                    "column" => &def.get("column").stringify()
                 }
                 .to_variant(),
             );
         }
-        vdict! { "stat_columns" => listed }
+        vdict! { "stat_columns" => &listed }
     }
 
     /// GameSpice Server's `scoreboard_fields`: the game's own columns first, then the stats it did not name itself.

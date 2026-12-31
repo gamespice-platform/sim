@@ -39,7 +39,7 @@ fn playtime(game: &mut Obj, player: &Obj) -> f64 {
             .unwrap_or_else(|| id.clone())
             .stringify();
         let value = dict(&tracker, "_players")
-            .get(key)
+            .get(&key)
             .and_then(|v| v.try_to::<Obj>().ok())
             .and_then(|held| dict(&held, "values").get("zz.seconds_played"))
             .map_or(0., |v| float(&v));

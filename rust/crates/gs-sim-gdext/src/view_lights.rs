@@ -58,7 +58,7 @@ impl GSSimViewLights {
             let added = self
                 .to_gd()
                 .callable("watch")
-                .bindv(&varray![view, layer, group]);
+                .bindv(&varray![&view, layer, &group]);
             view.connect_ex("tree_entered", &added).flags(4).done();
         }
     }

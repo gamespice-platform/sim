@@ -67,7 +67,7 @@ fn apply_drop(kind: i64, r: &mut Reader, drops: &mut Obj) {
                 _ => "",
             });
             let mut state = VarDictionary::new();
-            state.set("id", weapon);
+            state.set("id", &weapon);
             state.set("magazine", r.read_varint());
             state.set("reserve", r.read_varint());
             let at = pose(r);

@@ -422,7 +422,7 @@ pub(crate) fn mob(horde: &mut Obj, size: i64, target: &StringName) -> i64 {
         };
         queue.push(
             &varray![
-                StringName::from("common"),
+                &StringName::from("common"),
                 origins[index % origins.len()],
                 id,
                 4i64
@@ -460,11 +460,11 @@ pub(crate) fn wave(horde: &mut Obj, size: i64) -> i64 {
         let id = &team[(index + rng.randi() as usize) % team.len()].0;
         queue.push(
             &varray![
-                StringName::from("common"),
+                &StringName::from("common"),
                 origins[index % origins.len()],
                 id,
                 4i64,
-                StringName::from("wave")
+                &StringName::from("wave")
             ]
             .to_variant(),
         );

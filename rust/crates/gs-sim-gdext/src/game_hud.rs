@@ -90,7 +90,7 @@ pub(crate) fn draw_timer(mut block: Gd<Control>, player: &Obj) {
             "max_speed",
             "max_jump_speed",
         ] {
-            stats.set(field, source.get(field));
+            stats.set(field, &source.get(field));
         }
         let measures = source.get("sync_measures").to::<i64>();
         let sync = if measures > 0 {

@@ -145,7 +145,7 @@ fn stock(notes: &Obj, graph: &Variant) {
         let choke = all.at(i);
         indices[i] = Some(chosen.len());
         chosen.push(&vdict!{
-            "at"=>choke.at("at"),"width"=>super::float(&choke.at("width")),"traffic"=>super::float(&choke.at("traffic")),
+            "at"=>&choke.at("at"),"width"=>super::float(&choke.at("width")),"traffic"=>super::float(&choke.at("traffic")),
             "order"=>mean(i),"routes"=>count[i] as i64,"hold"=>Vector3::INF,"fallback"=>-1i64,"overrun"=>false,"source"=>i as i64
         });
     }

@@ -64,7 +64,7 @@ fn collect(notes: &Obj) {
 
 fn pairs(notes: &mut Obj, graph: &Obj, blocked: &Callable) -> VarArray {
     let Some(mut data) = obj(graph, "data") else {
-        return varray![PackedInt32Array::new(), PackedInt32Array::new()];
+        return varray![&PackedInt32Array::new(), &PackedInt32Array::new()];
     };
     let points = data.get("points").to::<PackedVector3Array>();
     let mut drops = PackedInt32Array::new();
@@ -98,7 +98,7 @@ fn pairs(notes: &mut Obj, graph: &Obj, blocked: &Callable) -> VarArray {
     }
     notes.set("drops_applied", &(drops.len() as i64 / 2).to_variant());
     notes.set("climbs_applied", &(climbs.len() as i64 / 2).to_variant());
-    varray![drops, climbs]
+    varray![&drops, &climbs]
 }
 
 fn append(graph: &mut Obj, pairs: &PackedInt32Array, field: &str, count: &str) {

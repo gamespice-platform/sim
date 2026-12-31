@@ -34,7 +34,7 @@ pub(super) fn driver(client: &mut Obj) -> Option<Obj> {
     }
     let game = obj(client, "game")?;
     dict(&game, "drivers")
-        .get(client.get("local_key"))?
+        .get(&client.get("local_key"))?
         .try_to()
         .ok()
 }

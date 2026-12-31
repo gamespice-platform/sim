@@ -146,7 +146,7 @@ pub(crate) fn bind_mirror(net: &mut Gd<Object>) {
         ("net_pitch", "pitch"),
         ("net_crouch", "crouch_fraction"),
     ] {
-        pairs.set(StringName::from(from), StringName::from(to));
+        pairs.set(&StringName::from(from), &StringName::from(to));
     }
     let position = StringName::from("position");
     static INTERP: Stock = Stock::new("gs_net_interpolator.gd", &["bind_mirror"]);
@@ -190,9 +190,9 @@ fn copies(player: &Gd<Object>, health: &Gd<Object>, unarmed: bool) -> VarArray {
         let object = if number { health } else { player };
         rows.push(
             &varray![
-                StringName::from(source),
+                &StringName::from(source),
                 object,
-                StringName::from(target),
+                &StringName::from(target),
                 offset,
                 number
             ]
@@ -208,9 +208,9 @@ fn copies(player: &Gd<Object>, health: &Gd<Object>, unarmed: bool) -> VarArray {
         ] {
             rows.push(
                 &varray![
-                    StringName::from(source),
+                    &StringName::from(source),
                     player,
-                    StringName::from(target),
+                    &StringName::from(target),
                     0i64,
                     false
                 ]
@@ -248,9 +248,9 @@ pub(crate) fn bind_state(net: &mut Gd<Object>) {
         return;
     };
     let guards = varray![
-        varray![health, StringName::from("alive"), true],
-        varray![hitboxes, StringName::from("enabled"), true],
-        varray![net, StringName::from("_was_dead"), false]
+        &varray![&health, &StringName::from("alive"), true],
+        &varray![&hitboxes, &StringName::from("enabled"), true],
+        &varray![&*net, &StringName::from("_was_dead"), false]
     ];
     let scale = float(&sync.get("timer_scale"));
     let id = int(&identity.get("net_id"));

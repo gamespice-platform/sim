@@ -41,7 +41,7 @@ fn index(manager: &mut Obj, item: &Obj, change: bool) {
             .unwrap_or_default();
         if !ids.as_slice().contains(&id) {
             ids.push(&id);
-            map.set(subject, ids)
+            map.set(&subject, &ids)
         }
     }
     if change && field(manager, "_loading") > 0 {

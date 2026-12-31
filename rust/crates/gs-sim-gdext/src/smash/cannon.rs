@@ -177,7 +177,7 @@ fn choose(cannon: &Obj, tier: i64) -> Option<StringName> {
         };
         let data = def.get("meta").to::<VarDictionary>();
         let kind = data
-            .get(StringName::from("tier"))
+            .get(&StringName::from("tier"))
             .and_then(|t| t.try_to::<i64>().ok())
             .unwrap_or_default();
         if kind <= 0 || kind > tier || kind < best {
@@ -322,7 +322,7 @@ fn put(
     cannon
         .get("_ages")
         .to::<VarDictionary>()
-        .set(prop.get("instance_id"), 0.0);
+        .set(&prop.get("instance_id"), 0.0);
     cannon.set(
         "props_launched",
         &(int(cannon, "props_launched") + 1).to_variant(),
@@ -367,7 +367,7 @@ pub(super) fn drop(game: &Obj, copter: &Obj) {
     if launched {
         game.get("_copter_drop")
             .to::<VarDictionary>()
-            .set(copter.get("instance_id"), 0.0);
+            .set(&copter.get("instance_id"), 0.0);
     }
 }
 

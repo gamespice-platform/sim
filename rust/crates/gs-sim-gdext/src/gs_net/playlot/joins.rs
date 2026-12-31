@@ -244,7 +244,7 @@ pub(super) fn event(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reader)
                 let name = text(r, 32);
                 let props = r.read_bits(8);
                 let custom = r.read_bits(1) != 0;
-                list.push(&vdict! {"name"=>name,"props"=>props,"custom"=>custom});
+                list.push(&vdict! {"name"=>&name,"props"=>props,"custom"=>custom});
             }
             if !r.exhausted {
                 bridge.emit_signal("builds_received", vslice![list]);
@@ -264,7 +264,7 @@ pub(super) fn event(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reader)
                 json(&settings)
             };
             if let Some(settings) = values {
-                bridge.emit_signal("selection_received",vslice![vdict!{"net_id"=>net_id,"name"=>name,"settings"=>settings,"refused"=>refused,"ok"=>true}]);
+                bridge.emit_signal("selection_received",vslice![vdict!{"net_id"=>net_id,"name"=>&name,"settings"=>&settings,"refused"=>&refused,"ok"=>true}]);
             }
         }
         24 => {

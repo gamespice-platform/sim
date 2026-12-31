@@ -493,7 +493,7 @@ impl GSSimZzBallistics {
                 owner_id,
                 true,
             ) {
-                out.set("position", hit.get("point"));
+                out.set("position", &hit.get("point"));
             }
             out
         }

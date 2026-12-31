@@ -123,7 +123,7 @@ fn part(name: &str, zee: bool) -> Variant {
 fn glow(colour: Color, zee: bool) -> Option<Gd<StandardMaterial3D>> {
     let mut cache = class(zee)?.get("_parts").to::<VarDictionary>();
     let key = format!("glow|{}", colour.to_variant().stringify());
-    if let Some(mat) = cache.get(&key) {
+    if let Some(mat) = cache.get(key.as_str()) {
         return mat.try_to().ok();
     }
     let mut mat = StandardMaterial3D::new_gd();

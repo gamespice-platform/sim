@@ -490,7 +490,7 @@ fn jobs(nav: &Obj, links: &Obj) -> Rows {
         ("hops", 4000000, 800, 3.),
         ("stitches", 6000000, 600, 3.),
     ] {
-        let mut job = vdict! {"kind":StringName::from(name),"first_id":id,"generation":generation,"added":0,"done":!navigation::live(nav),"limit":limit,"cost":cost};
+        let mut job = vdict! {"kind":&StringName::from(name),"first_id":id,"generation":generation,"added":0,"done":!navigation::live(nav),"limit":limit,"cost":cost};
         match name {
             "lifts" => job.set("rows", &lifts),
             "stitches" => {
@@ -683,7 +683,7 @@ fn teleport(nav: &mut Obj, links: &Obj, stats: &mut VarDictionary, index: usize)
     if !from.is_finite() {
         stats.set("off_mesh", number(stats, "off_mesh") + 1);
         let center = bounds.position + bounds.size * 0.5;
-        rows(links,"off_mesh").push(&vdict!{"entity": row.get_or_nil("entity"),"box":bounds,"gap":navigation::closest(nav,center).distance_to(center)});
+        rows(links,"off_mesh").push(&vdict!{"entity": &row.get_or_nil("entity"),"box":bounds,"gap":navigation::closest(nav,center).distance_to(center)});
         return;
     }
     let to = point(&row, "to");

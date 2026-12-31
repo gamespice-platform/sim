@@ -55,7 +55,7 @@ fn stage(view: &Control, run: Option<&mut Obj>, count: i64) -> (String, Color) {
     let reference = view.get("stage_comparison").to::<VarDictionary>();
     let against = reference
         .get(reached)
-        .or_else(|| reference.get(GString::from(reached.to_string().as_str())))
+        .or_else(|| reference.get(&GString::from(reached.to_string().as_str())))
         .map_or(0., |v| float(&v));
     if against <= 0. {
         return (label, detail);

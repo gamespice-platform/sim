@@ -26,10 +26,10 @@ fn queue(view: &mut Obj) -> bool {
     };
     class.set("_parts_warmed", &true.to_variant());
     let mut names = varray![
-        StringName::from("kind_plain"),
-        StringName::from("kind_plain_view"),
-        StringName::from("kind_glow"),
-        StringName::from("kind_glow_view")
+        &StringName::from("kind_plain"),
+        &StringName::from("kind_plain_view"),
+        &StringName::from("kind_glow"),
+        &StringName::from("kind_glow_view")
     ];
     for name in parts.call("part_names", &[]).to::<VarArray>().iter_shared() {
         names.push(&name);

@@ -97,7 +97,7 @@ fn fields(server: &mut Obj, session: &mut Obj) -> VarDictionary {
         .with(|s| s.clone())
         .zip(SERVER.with(|s| s.clone()))
         .map_or_else(GString::new, |(mut script, s)| {
-            script.call("revision", vslice![varray![s]]).stringify()
+            script.call("revision", vslice![varray![&s]]).stringify()
         });
     let envelope = obj(server, "envelope").map_or_else(VarDictionary::new, |mut env| {
         if ENV.own(&env) & 1 != 0 {
@@ -119,9 +119,9 @@ fn fields(server: &mut Obj, session: &mut Obj) -> VarDictionary {
     } else {
         nonce(session)
     };
-    vdict! {"protocol"=>2i64,"signon"=>revision,"kinds"=>envelope,"hostname"=>cvar(server,"_cv_hostname"),
-    "server_id"=>config,"needs_password"=>!cvar(server,"_cv_password").is_empty(),"userid"=>whole(session,"userid"),
-    "auth"=>method,"ticket_nonce"=>token}
+    vdict! {"protocol"=>2i64,"signon"=>&revision,"kinds"=>&envelope,"hostname"=>&cvar(server,"_cv_hostname"),
+    "server_id"=>&config,"needs_password"=>!cvar(server,"_cv_password").is_empty(),"userid"=>whole(session,"userid"),
+    "auth"=>&method,"ticket_nonce"=>&token}
 }
 fn payload(server: &mut Obj, session: &mut Obj) -> VarDictionary {
     let hooks = FLOW.own(server);
@@ -139,11 +139,11 @@ fn payload(server: &mut Obj, session: &mut Obj) -> VarDictionary {
         auth(true)
     };
     if !audience.is_empty() {
-        out.set("join_audience", audience);
+        out.set("join_audience", &audience);
     }
     let addons = server.get("addon_set");
     if !addons.call("is_empty", &[]).booleanize() {
-        out.set("addons", addons.call("duplicate", vslice![true]));
+        out.set("addons", &addons.call("duplicate", vslice![true]));
         if let Some(config) = obj(server, "config") {
             let urls = config.get("content_base_urls").to::<PackedStringArray>();
             if !urls.is_empty() {
@@ -151,7 +151,7 @@ fn payload(server: &mut Obj, session: &mut Obj) -> VarDictionary {
                 for url in urls.as_slice() {
                     list.push(&url.to_variant());
                 }
-                out.set("content_base_urls", list);
+                out.set("content_base_urls", &list);
             }
         }
     }
@@ -201,8 +201,8 @@ fn notify(server: &mut Obj, peer: i64, reason: &GString, why: Option<&Obj>) {
     }
     let mut payload = vdict! {"reason"=>reason};
     if let Some(error) = why {
-        payload.set("code", error.get("code"));
-        payload.set("detail", error.get("detail"));
+        payload.set("code", &error.get("code"));
+        payload.set("detail", &error.get("detail"));
     }
     packets::send(
         server,
@@ -273,7 +273,7 @@ pub(super) fn kick(
         "info",
         "server",
         "kicked",
-        vdict! {"user"=>label,"reason"=>reason},
+        vdict! {"user"=>&label,"reason"=>reason},
     );
     notify(server, peer, reason, why);
     admission::transition(session, 6);
@@ -284,7 +284,7 @@ pub(super) fn kick(
         events::fire(
             &mut bus,
             "client_kicked",
-            vdict! {"userid"=>whole(session,"userid"),"name"=>session.get("display_name"),"reason"=>reason},
+            vdict! {"userid"=>whole(session,"userid"),"name"=>&session.get("display_name"),"reason"=>reason},
         );
     }
     success(session.to_variant())
@@ -308,7 +308,7 @@ pub(super) fn timeout(server: &mut Obj, session: &mut Obj) {
         "info",
         "server",
         "timed out during join",
-        vdict! {"user"=>label,"state"=>state,"seconds"=>seconds,"held_by"=>held},
+        vdict! {"user"=>&label,"state"=>&state,"seconds"=>seconds,"held_by"=>held},
     );
     let stage = if whole(session, "state") == 7 {
         GString::from("setting up a profile")
@@ -375,7 +375,7 @@ fn ready(server: &mut Obj, peer: i64, payload: &VarDictionary) {
             "debug",
             "server",
             "late content.ready for a superseded sync ignored",
-            vdict! {"user"=>label,"reported"=>key},
+            vdict! {"user"=>&label,"reported"=>&key},
         );
         return;
     }
@@ -406,7 +406,7 @@ fn ready(server: &mut Obj, peer: i64, payload: &VarDictionary) {
             "warn",
             "server",
             "client reported the wrong content",
-            vdict! {"user"=>label,"reported"=>key,"expected"=>names},
+            vdict! {"user"=>&label,"reported"=>&key,"expected"=>names},
         );
         reject(
             server,
@@ -439,7 +439,7 @@ fn loaded(server: &mut Obj, peer: i64, payload: &VarDictionary) {
                 "debug",
                 "server",
                 "late loaded for another game ignored",
-                vdict! {"user"=>name,"loaded"=>game},
+                vdict! {"user"=>&name,"loaded"=>&game},
             );
             return;
         }
@@ -453,7 +453,7 @@ fn loaded(server: &mut Obj, peer: i64, payload: &VarDictionary) {
         "info",
         "server",
         "client spawned",
-        vdict! {"user"=>name,"took"=>seconds},
+        vdict! {"user"=>&name,"took"=>seconds},
     );
     server.emit_signal("client_state_changed", vslice![session]);
     server.emit_signal("client_spawned", vslice![session]);
@@ -461,7 +461,7 @@ fn loaded(server: &mut Obj, peer: i64, payload: &VarDictionary) {
         events::fire(
             &mut bus,
             "client_spawn",
-            vdict! {"userid"=>whole(&session,"userid"),"name"=>session.get("display_name")},
+            vdict! {"userid"=>whole(&session,"userid"),"name"=>&session.get("display_name")},
         );
     }
     if let Some(mut chat) = obj(server, "chat") {

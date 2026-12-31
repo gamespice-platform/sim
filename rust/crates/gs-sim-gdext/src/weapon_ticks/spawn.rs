@@ -88,7 +88,7 @@ fn fit(drops: &mut Obj, weapon: &StringName, look: Option<&Gd<Node3D>>) -> (Vect
     } else {
         (SIZE, Vector3::ZERO)
     };
-    cache.set(weapon, varray![size, centre]);
+    cache.set(weapon, &varray![size, centre]);
     (size, centre)
 }
 
@@ -182,7 +182,7 @@ fn build(drops: &mut Obj, weapon: &StringName, at: Transform3D) -> (Body, Vector
         } else {
             look.call(
                 "propagate_call",
-                &vslice![StringName::from("set_mesh"), varray![Variant::nil()]],
+                &vslice![StringName::from("set_mesh"), varray![&Variant::nil()]],
             );
             look.free();
         }
@@ -329,7 +329,7 @@ fn make(drops: &mut Obj, item: Item) {
     let clock = drops.get("_clock").to::<f64>();
     let mut row = VarDictionary::new();
     row.set("body", &body);
-    row.set("state", state);
+    row.set("state", &state);
     row.set("age", 0.0);
     row.set("life", life);
     row.set("delay", delay);
@@ -337,12 +337,12 @@ fn make(drops: &mut Obj, item: Item) {
     row.set("rest", false);
     row.set("size", size);
     row.set("owner", owner);
-    row.set("order", drops.get("_order"));
+    row.set("order", &drops.get("_order"));
     row.set("team", team);
     row.set("touched", clock);
     row.set("origin", at.origin);
     row.set("last", at.origin);
-    drops::entries(drops).set(id, row);
+    drops::entries(drops).set(id, &row);
     let (half, centre) = dimensions(drops, &mut body, size);
     if let Ok(mut rays) = drops.get("_rays").try_to::<Gd<GSSimDropRays>>() {
         rays.bind_mut().add(id, body.clone().upcast(), centre, half);
@@ -367,7 +367,7 @@ fn make(drops: &mut Obj, item: Item) {
     if level <= 1 {
         let mut data = VarDictionary::new();
         data.set("id", id);
-        data.set("weapon", GString::from(&weapon));
+        data.set("weapon", &GString::from(&weapon));
         log.call("debug", &vslice!["weapon.drop", "weapon dropped", data]);
     }
 }
@@ -664,6 +664,6 @@ impl GSSimWeaponTicks {
     #[func]
     fn build_drop(mut drops: Obj, weapon: StringName, at: Transform3D) -> VarArray {
         let (body, size) = build(&mut drops, &weapon, at);
-        varray![body, size]
+        varray![&body, size]
     }
 }

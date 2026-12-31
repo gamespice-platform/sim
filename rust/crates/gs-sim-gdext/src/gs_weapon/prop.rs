@@ -272,7 +272,7 @@ pub(crate) fn build(part: StringName, zee: bool) -> Option<Model> {
         None
     };
     let mut model = if let Some(builder) = registered {
-        builder.callv(&varray![part]).try_to::<Model>().ok()?
+        builder.callv(&varray![&part]).try_to::<Model>().ok()?
     } else {
         match part.to_string().as_str() {
             "cell" => magazine::cell(),
@@ -337,7 +337,7 @@ fn stock(root: &mut Model, index: i64, zee: bool) -> Option<Model> {
         {
             materials::on_top(&mut view, node.clone().upcast(), zee);
         } else {
-            call.callv(&varray![node]);
+            call.callv(&varray![&node]);
         }
     }
     nodes.set(index, &node);

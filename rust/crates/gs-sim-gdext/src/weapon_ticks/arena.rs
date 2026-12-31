@@ -91,7 +91,7 @@ fn may_carry(layer: &mut Obj, game: &Obj, player: &Obj) -> bool {
             && game
                 .get("sides")
                 .to::<VarDictionary>()
-                .get(player.get("player_id"))
+                .get(&player.get("player_id"))
                 .is_some_and(|v| v.to::<i64>() == 2)
     } else {
         matches!(whole(game, "phase"), 2 | 3) && flag(player, "at_end")

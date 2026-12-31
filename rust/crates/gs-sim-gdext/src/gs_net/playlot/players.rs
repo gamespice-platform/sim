@@ -63,7 +63,7 @@ fn added(bridge: &mut Obj, name: StringName) {
                 vslice![
                     "pg.net",
                     "could not replicate a player",
-                    vdict! {"error"=>result.get("error").stringify()}
+                    vdict! {"error"=>&result.get("error").stringify()}
                 ],
             );
         }

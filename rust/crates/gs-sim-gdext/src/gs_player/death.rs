@@ -84,7 +84,7 @@ pub(crate) fn power(def: Option<&Obj>) -> f64 {
     def.and_then(|d| {
         d.get("params")
             .to::<VarDictionary>()
-            .get(StringName::from("death_power"))
+            .get(&StringName::from("death_power"))
     })
     .map_or(0.0, |value| crate::game_frame::float(&value))
     .clamp(0.0, 1.0)
@@ -121,7 +121,7 @@ pub(crate) fn decide(
             .and_then(|d| {
                 d.get("params")
                     .to::<VarDictionary>()
-                    .get(StringName::from("death_reaction"))
+                    .get(&StringName::from("death_reaction"))
             })
             .map_or_else(StringName::new, |v| {
                 StringName::from(v.stringify().to_string().as_str())

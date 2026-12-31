@@ -169,7 +169,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
             }
             let key = StringName::from(format!("u{player}").as_str());
             if let Some(mut who) = super::super::game::players(&game)
-                .get(key)
+                .get(&key)
                 .and_then(|v| v.try_to::<Obj>().ok())
             {
                 static PLAYER: Stock = Stock::new("sc_player.gd", &["note_dealt"]);

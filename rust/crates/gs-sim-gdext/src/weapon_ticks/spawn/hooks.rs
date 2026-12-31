@@ -82,7 +82,7 @@ impl GSSimWeaponTicks {
         _owner: i64,
         mut lying: VarDictionary,
     ) {
-        lying.set(id, StringName::from(&state.at("id").stringify()));
+        lying.set(id, &StringName::from(&state.at("id").stringify()));
     }
 
     #[cfg(feature = "motor")]

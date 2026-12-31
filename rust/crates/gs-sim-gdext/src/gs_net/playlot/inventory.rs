@@ -192,15 +192,15 @@ pub(super) fn operation(seq: i64, op: &VarDictionary) -> PackedByteArray {
 pub(super) fn read_op(r: &mut Reader) -> VarDictionary {
     let mut op = VarDictionary::new();
     op.set("kind", r.read_bits(3));
-    op.set("from", text(r, 48));
+    op.set("from", &text(r, 48));
     op.set("from_uid", r.read_varint());
-    op.set("to", text(r, 48));
-    op.set("cell", varray![r.read_svarint(), r.read_svarint()]);
+    op.set("to", &text(r, 48));
+    op.set("cell", &varray![r.read_svarint(), r.read_svarint()]);
     op.set("rotated", r.read_bits(1) != 0);
     op.set("to_uid", r.read_varint());
     op.set("count", r.read_varint());
-    op.set("item", text(r, 64));
-    op.set("state", VarDictionary::new());
+    op.set("item", &text(r, 64));
+    op.set("state", &VarDictionary::new());
     op
 }
 
@@ -441,7 +441,7 @@ fn predicted(inventory: &mut Obj, op_dict: &VarDictionary) {
     let mut row = VarDictionary::new();
     row.set("seq", seq);
     row.set("op", op_dict);
-    row.set("at", inventory.get("now_fn").call("call", &[]));
+    row.set("at", &inventory.get("now_fn").call("call", &[]));
     row.set("lost", false);
     inventory
         .get("_in_flight")

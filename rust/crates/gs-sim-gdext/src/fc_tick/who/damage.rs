@@ -173,7 +173,7 @@ impl GSSimFcWho {
             manager
                 .get("_temp_at")
                 .to::<VarDictionary>()
-                .set(entity, manager.get("_tick"));
+                .set(entity, &manager.get("_tick"));
         }
     }
 
@@ -196,7 +196,7 @@ impl GSSimFcWho {
         };
         let mut context = damage.get("context").to::<VarDictionary>();
         if context
-            .get(StringName::from("arena_admin_kill"))
+            .get(&StringName::from("arena_admin_kill"))
             .is_some_and(|v| v.booleanize())
         {
             return;
@@ -249,7 +249,7 @@ impl GSSimFcWho {
             .and_then(|v| v.try_to::<VarArray>().ok())
             .unwrap_or_default();
         scales.push(&format!("effects x{scale:.3}").to_variant());
-        context.set("scales", scales);
+        context.set("scales", &scales);
     }
 }
 

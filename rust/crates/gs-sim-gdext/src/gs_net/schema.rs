@@ -233,7 +233,7 @@ fn compare(
             there.push(name);
         }
     }
-    let info = vdict! {"names"=>names,"blocked"=>blocked,"features"=>features};
+    let info = vdict! {"names"=>&names,"blocked"=>&blocked,"features"=>features};
     registry
         .get("_peers")
         .call("set", &[peer.to_variant(), info.to_variant()]);
@@ -285,7 +285,7 @@ pub(crate) fn adopt(registry: &mut Obj, peer: i64, reader: &mut Reader, server: 
         }
         names.set(
             &name,
-            vdict! {"required"=>required,"direction"=>direction,"delivery"=>delivery},
+            &vdict! {"required"=>required,"direction"=>direction,"delivery"=>delivery},
         );
     }
     let mut features = 0;
@@ -325,7 +325,7 @@ impl GSSimNetMessageRegistry {
                 "",
             );
         };
-        row.set("handler", handler);
+        row.set("handler", &handler);
         crate::gs_net::moderation::success(type_name.to_variant())
     }
     #[func(gd_self)]

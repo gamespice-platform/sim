@@ -71,7 +71,7 @@ fn eyes(host: &Obj) -> VarArray {
         let mut row = VarDictionary::new();
         row.set("id", kits.entity(&id));
         row.set("transform", Transform3D::new(basis, origin));
-        row.set("aux", aux);
+        row.set("aux", &aux);
         eyes.push(&row.to_variant());
     }
     eyes
@@ -153,7 +153,7 @@ pub(super) fn turn(host: Obj, tick: i64) -> VarArray {
         row.set("player", &victim);
         row.set(
             "body",
-            packer.call(
+            &packer.call(
                 "pack",
                 &[field("clip"), field("info"), 15000i64.to_variant()],
             ),

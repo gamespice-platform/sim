@@ -441,7 +441,7 @@ pub(super) fn oil_monster_holding(s: &Special) {
     if z.now() - z.get::<f64>(&s.m.eat_at) < meal_seconds(s) {
         return;
     }
-    super::mutants::actions::eaten(s, victim);
+    super::mutants::actions::eaten(s, &victim);
     z.put(&s.m.eat_victim, StringName::default());
     z.put(&s.m.eat_taken, 0.0);
     s.cool_down(z.tune("eat_cooldown", 4.0));

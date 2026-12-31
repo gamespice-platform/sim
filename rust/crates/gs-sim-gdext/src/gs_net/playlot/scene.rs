@@ -172,7 +172,7 @@ pub(super) fn toys(bridge: &mut Obj, level: StringName, ids: PackedInt64Array) {
     if BASE.own(bridge) & 8 != 0 {
         bridge.call(
             "_apply_toys",
-            vslice![vdict! {"map_id"=>level,"ids"=>ids,"ok"=>true}],
+            vslice![vdict! {"map_id"=>&level,"ids"=>&ids,"ok"=>true}],
         );
         return;
     }

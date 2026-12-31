@@ -107,7 +107,7 @@ pub(super) fn client(mut bridge: Obj, tick: i64, intent: Vector2) {
         && let Some(mut player) = game
             .get("players")
             .to::<AnyDictionary>()
-            .get(bridge.get("local_id"))
+            .get(&bridge.get("local_id"))
             .and_then(|v| v.try_to::<Obj>().ok())
     {
         player.set("intent", &packet.get("move"));

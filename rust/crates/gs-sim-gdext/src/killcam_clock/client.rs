@@ -64,12 +64,12 @@ fn fill(clip: &VarDictionary, buffer: &Obj) -> Result<(), &'static str> {
         let mut aux = PackedFloat32Array::from(&sample[11..]);
         aux.resize(12);
         let frame =
-            vdict! {"p"=>pos, "q"=>q.normalized(), "fov"=>sample[8], "cur"=>cur, "aux"=>aux};
+            vdict! {"p"=>pos, "q"=>q.normalized(), "fov"=>sample[8], "cur"=>cur, "aux"=>&aux};
         if !ring.push(f64::from(sample[0]), frame) {
             return Err("A kill view clip out of time order.");
         }
     }
-    let data = vdict! {"killer"=>clip.get("killer").unwrap_or_default(), "info"=>clip.get("info").unwrap_or_else(|| VarDictionary::new().to_variant())};
+    let data = vdict! {"killer"=>&clip.get("killer").unwrap_or_default(), "info"=>&clip.get("info").unwrap_or_else(|| VarDictionary::new().to_variant())};
     ring.note(0.0, StringName::from("kill"), data);
     Ok(())
 }
@@ -111,12 +111,12 @@ fn clip_player(player: &mut Obj, clip: &VarDictionary, info: &VarDictionary) -> 
         let mut cam = new("GSKillcam", &[])?;
         player.set("killcam", &cam.to_variant());
         if let Some(frames) = child(player, "_frames") {
-            let show = frames.callable("show").bindv(&varray![player]);
+            let show = frames.callable("show").bindv(&varray![&*player]);
             cam.connect("frame_drawn", &show);
         }
         let finished = child(player, "_frames")?
             .callable("view_player_finished")
-            .bindv(&varray![player]);
+            .bindv(&varray![&*player]);
         cam.connect("finished", &finished);
         player
             .clone()
@@ -276,7 +276,7 @@ fn play_stock(view: &mut Obj, clip: VarDictionary, info: VarDictionary) -> Optio
             if let Ok(mut node) = value.try_to::<Obj>()
                 && !node.get("visible").is_nil()
             {
-                hidden.set(&node, node.get("visible"));
+                hidden.set(&node, &node.get("visible"));
                 node.set("visible", &false.to_variant());
             }
         }
@@ -375,7 +375,7 @@ impl GSSimKillcam {
         if let Some(mut crosshair) = child(&view, "crosshair") {
             crosshair.set("visible", &(has_cursor && !behind).to_variant());
             crosshair.set("at", &cursor.to_variant());
-            let data = vdict! {"camera"=>camera,"aux"=>view.get("_aux"),"fov"=>camera.get_fov(),"cursor"=>cursor,"behind"=>behind,"crosshair"=>crosshair};
+            let data = vdict! {"camera"=>&camera,"aux"=>&view.get("_aux"),"fov"=>camera.get_fov(),"cursor"=>cursor,"behind"=>behind,"crosshair"=>&crosshair};
             present(&view, data);
         }
     }
@@ -533,7 +533,7 @@ fn pose_sample(
         sample,
         drawn,
         cull,
-        varray![killer, victim, behind, left, partial],
+        varray![&killer, &victim, behind, &left, partial],
     )
 }
 

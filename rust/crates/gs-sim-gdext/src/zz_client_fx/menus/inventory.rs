@@ -120,7 +120,7 @@ fn carried(client: &Obj, game: &Obj, player: &Obj, arsenal: &mut Obj) -> VarDict
             .map(|v| v.to::<VarArray>())
             .unwrap_or_default();
         ids.push(&id.to_variant());
-        slots.set(key, ids);
+        slots.set(key, &ids);
         let code = match (catalogue.as_mut(), obj(&slot, "fitting")) {
             (Some(catalogue), Some(mut fit)) => fitting::encode(catalogue, &def, &mut fit),
             _ => 0,
@@ -133,7 +133,7 @@ fn carried(client: &Obj, game: &Obj, player: &Obj, arsenal: &mut Obj) -> VarDict
                 weight *= factor;
             }
         }
-        inventory.push(&varray![id, number, snap(weight, 0.01), code].to_variant());
+        inventory.push(&varray![&id, number, snap(weight, 0.01), code].to_variant());
     }
     let mut kits = VarDictionary::new();
     let mut weight = carry::weight(arsenal);
@@ -147,7 +147,7 @@ fn carried(client: &Obj, game: &Obj, player: &Obj, arsenal: &mut Obj) -> VarDict
             weight += int(player, count) as f64 * value.max(0.);
         }
     }
-    let mut out = vdict! {"on"=>enabled,"guns"=>inventory,"iw"=>kits};
+    let mut out = vdict! {"on"=>enabled,"guns"=>&inventory,"iw"=>&kits};
     if !enabled {
         return out;
     }
@@ -178,7 +178,7 @@ fn carried(client: &Obj, game: &Obj, player: &Obj, arsenal: &mut Obj) -> VarDict
             int(arsenal, "_current")
         },
     );
-    out.set("slots", slots);
+    out.set("slots", &slots);
     out
 }
 
@@ -210,15 +210,15 @@ fn state(client: &mut Obj) -> VarDictionary {
             .and_then(|slot| obj(&slot, "def"))
             .map_or_else(GString::new, |def| def.get("id").stringify())
     };
-    out.set("held", id);
+    out.set("held", &id);
     out.set(
         "counts",
-        vdict! {"medkit"=>int(&player,"medkits"),"pills"=>int(&player,"pills")},
+        &vdict! {"medkit"=>int(&player,"medkits"),"pills"=>int(&player,"pills")},
     );
     for field in ["assigned", "moved"] {
         out.set(
             field,
-            crate::any_dict::read(dict(&items, field)).duplicate_shallow(),
+            &crate::any_dict::read(dict(&items, field)).duplicate_shallow(),
         );
     }
     out
@@ -347,7 +347,7 @@ pub(crate) fn refresh(menu: &mut Obj) {
         fits.push(&key);
     }
     let signature = godot::global::hash(
-        &varray![view, fits, menu.get("_selected"), menu.get("_order")].to_variant(),
+        &varray![&view, &fits, &menu.get("_selected"), &menu.get("_order")].to_variant(),
     );
     if int(menu, "_signature") == signature {
         return;
@@ -400,7 +400,7 @@ impl GSSimZzInventoryPreviewNode {
         this.bind_mut().menu = menu.clone().try_cast().ok();
         timer.connect(
             "timeout",
-            &this.callable("refresh_menu").bindv(&varray![menu]),
+            &this.callable("refresh_menu").bindv(&varray![&menu]),
         );
     }
     #[func(gd_self)]

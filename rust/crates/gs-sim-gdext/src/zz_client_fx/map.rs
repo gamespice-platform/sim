@@ -130,7 +130,7 @@ impl GSSimZzMapLook {
         if under {
             let mut dry = VarDictionary::new();
             for key in FOG {
-                dry.set(*key, env.get(*key));
+                dry.set(*key, &env.get(*key));
             }
             map.set("_dry_fog", &dry.to_variant());
             env.set("fog_enabled", &true.to_variant());

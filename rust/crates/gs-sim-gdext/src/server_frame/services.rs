@@ -73,7 +73,7 @@ impl GSSimServerFrameNode {
         }
         let ms = num(&server, "_frame_ms");
         let frame = vdict! {"fps"=>if ms>0.0{(10000.0/ms).round()/10.0}else{0.0},"var_ms"=>(num(&server,"_frame_dev_ms")*100.0).round()/100.0,"tick"=>obj(&server,"config").map_or(0,|config|whole(&config,"tickrate"))};
-        let body = vdict! {"t"=>number(&payload,"t",0.0) as i64,"sv"=>frame};
+        let body = vdict! {"t"=>number(&payload,"t",0.0) as i64,"sv"=>&frame};
         super::packets::send(
             &mut server,
             peer_id,

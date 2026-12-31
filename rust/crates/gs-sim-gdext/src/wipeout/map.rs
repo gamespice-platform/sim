@@ -272,7 +272,7 @@ pub(super) fn protect(game: &Obj, player: &Obj) {
         }
     }
     if !held.is_empty() {
-        grace.set(&id, held);
+        grace.set(&id, &held);
     }
 }
 
@@ -362,7 +362,7 @@ fn motion(game: &Obj, player: &mut Obj, motion: &Variant) {
         log(
             game,
             "io_teleported",
-            vdict! {"body":player,"to":pose.origin},
+            vdict! {"body":&*player,"to":pose.origin},
         );
         place(
             player,
@@ -440,7 +440,7 @@ pub(super) fn hurt(game: &Obj, player: &Obj, amount: f64, why: StringName, dir: 
     damage.set("tick", &game.get("_tick"));
     damage.set(
         "context",
-        &vdict! {"why":why,"health_before":health.get("health")}.to_variant(),
+        &vdict! {"why":&why,"health_before":&health.get("health")}.to_variant(),
     );
     crate::gs_combat::direct::apply(&mut combat, damage);
     true
@@ -495,7 +495,7 @@ pub(crate) fn callback(game: &mut Obj, method: &StringName, args: &[Variant]) ->
             }
         }
         "_io_event" if GAME.own(game) & 128 == 0 && args.len() == 2 => {
-            log(game, "io_events", vdict! {"kind":args[0],"data":args[1]});
+            log(game, "io_events", vdict! {"kind":&args[0],"data":&args[1]});
         }
         _ => return false,
     }
@@ -526,7 +526,7 @@ impl GSSimWipeoutHands {
     }
     #[func]
     fn map_event(&self, game: Obj, name: GString, data: VarDictionary) {
-        log(&game, "io_events", vdict! {"kind":name,"data":data});
+        log(&game, "io_events", vdict! {"kind":&name,"data":&data});
     }
     #[func]
     fn hurt_course(

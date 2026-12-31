@@ -706,7 +706,7 @@ pub(crate) fn fall(bridge: &Obj, game: &Obj, session: i64, r: &mut gs_sim_snapsh
         && let Some(mut player) = game
             .get("players")
             .to::<godot::builtin::AnyDictionary>()
-            .get(key)
+            .get(&key)
             .and_then(|v| v.try_to::<Obj>().ok())
     {
         player.set("death", &death);

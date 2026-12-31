@@ -101,7 +101,7 @@ fn forget(horde: &mut Obj, npc: &Obj) {
 impl GSSimZzHordeTick {
     #[func(gd_self)]
     fn bind_combat(this: Gd<Self>, horde: Obj, mut spawner: Obj, mut combat: Obj) {
-        let args = varray![horde];
+        let args = varray![&horde];
         #[cfg(all(
             feature = "zombie",
             feature = "figure",

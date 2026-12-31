@@ -66,7 +66,7 @@ fn mood(game: &Obj, doc: &godot::builtin::AnyDictionary, id: &GString) -> GStrin
                 .get_script_constant_map()
                 .get("MAP_MOOD")
                 .and_then(|v| v.try_to::<VarDictionary>().ok())
-                .and_then(|row| row.get(StringName::from(id)))
+                .and_then(|row| row.get(&StringName::from(id)))
                 .map_or_else(GString::new, |value| value.stringify());
         }
         script = class.get_base_script();

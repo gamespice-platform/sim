@@ -29,7 +29,7 @@ static BRIDGE: Stock = Stock::new(
 );
 
 pub(crate) fn ask_say(bridge: &Obj, channel: &StringName, text: &GString) {
-    let request = vdict! {"action"=>"say","channel"=>GString::from(channel),"text"=>text};
+    let request = vdict! {"action"=>"say","channel"=>&GString::from(channel),"text"=>text};
     CHANNEL.ask(bridge, 1, &body(&request.to_variant()));
 }
 fn body(data: &Variant) -> PackedByteArray {
@@ -61,7 +61,7 @@ pub(crate) fn tell(bridge: &Obj, peer: i64, kind: i64, data: Variant) {
         && let Ok(state) = out.try_to::<AnyDictionary>()
         && let Some(mut held) = state.get("held")
     {
-        held.call("append", &[varray![kind, data].to_variant()]);
+        held.call("append", &[varray![kind, &data].to_variant()]);
         return;
     }
     CHANNEL.tell(bridge, peer, kind, &body(&data));
@@ -105,7 +105,7 @@ fn progress(bridge: &Obj, key: &StringName) {
     };
     let mut data = VarDictionary::new();
     for field in ["level", "best", "won", "holds"] {
-        data.set(field, player.get(field));
+        data.set(field, &player.get(field));
     }
     for field in ["opened", "used", "taken", "fired"] {
         data.set(field, player.get(field).to::<AnyDictionary>().keys_array());
@@ -116,7 +116,7 @@ fn apply(bridge: &mut Obj, game: &Obj, data: VarDictionary) {
     let Some(mut player) = game
         .get("players")
         .to::<AnyDictionary>()
-        .get(bridge.get("local_key"))
+        .get(&bridge.get("local_key"))
         .and_then(|v| m::object(&v))
     else {
         return;
@@ -274,7 +274,7 @@ fn act(bridge: &mut Obj, peer: i64, bytes: &PackedByteArray) {
             if reply.is_empty() {
                 reply = GString::from("Nothing called that");
             }
-            tell(bridge, peer, 5, vdict! {"text"=>reply}.to_variant());
+            tell(bridge, peer, 5, vdict! {"text"=>&reply}.to_variant());
             progress(bridge, &key);
         }
         "say" => {
@@ -391,7 +391,7 @@ impl GSSimLmBridge {
     }
     #[func(gd_self)]
     fn _said(this: Gd<Self>, key: StringName, text: GString) {
-        private(&this.upcast(), &key, 5, vdict! {"text"=>text}.to_variant());
+        private(&this.upcast(), &key, 5, vdict! {"text"=>&text}.to_variant());
     }
     #[func(gd_self)]
     fn _tell_key(this: Gd<Self>, key: StringName, kind: i64, data: VarDictionary) {
@@ -431,7 +431,7 @@ impl GSSimLmBridge {
             &this.upcast(),
             peer_id,
             5,
-            vdict! {"text"=>text,"notice"=>true}.to_variant(),
+            vdict! {"text"=>&text,"notice"=>true}.to_variant(),
         );
     }
     #[func(gd_self)]

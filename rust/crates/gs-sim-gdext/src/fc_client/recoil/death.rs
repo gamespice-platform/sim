@@ -95,7 +95,7 @@ impl GSSimFcRecoil {
             );
             self.warm(&client, killer_id, victim_id);
             if let Some(mut solo) = obj(&client, "solo_killview") {
-                let info = vdict! {"killer"=>name(killer.as_ref(),""),"weapon"=>weapon};
+                let info = vdict! {"killer"=>&name(killer.as_ref(),""),"weapon"=>&weapon};
                 note(&mut solo, &mut game, killer_id, victim_id, info);
             }
         }
@@ -287,7 +287,7 @@ fn note(solo: &mut Obj, game: &mut Obj, killer: i64, victim: i64, info: VarDicti
     let at = who::tick(game) as f64 / num(&server, "tick_rate");
     ring.get("_pending")
         .to::<godot::builtin::AnyArray>()
-        .push(&vdict! {"killer"=>killer,"victim"=>victim,"time"=>at,"info"=>info}.to_variant());
+        .push(&vdict! {"killer"=>killer,"victim"=>victim,"time"=>at,"info"=>&info}.to_variant());
 }
 
 pub(super) fn positional(view: &Obj, id: StringName, at: Vector3, volume: f64, pitch: f64) {

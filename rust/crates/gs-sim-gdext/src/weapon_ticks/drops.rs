@@ -133,7 +133,7 @@ pub(crate) fn park_stock(drops: &mut Obj, mut body: Body, weapon: StringName, si
     if let Some(mut parent) = body.get_parent() {
         parent.remove_child(&body);
     }
-    list.push(&varray![body, size].to_variant());
+    list.push(&varray![&body, size].to_variant());
     parked.set(&weapon, &list);
 }
 

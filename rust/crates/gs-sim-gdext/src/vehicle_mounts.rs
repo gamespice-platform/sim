@@ -133,7 +133,7 @@ pub(crate) fn fire(guns: &mut Obj, id: &StringName) -> VarDictionary {
         .get("kind")
         .map(|v| v.stringify())
         .unwrap_or_default();
-    vdict! {"mount_id":id,"seat":seat,"kind":kind,"damage":value("damage"),"splash_m":value("splash_m"),"speed_mps":value("speed_mps"),"origin":transform.origin,"direction":-transform.basis.col_c().normalized_or_zero(),"transform":transform}
+    vdict! {"mount_id":id,"seat":&seat,"kind":&kind,"damage":value("damage"),"splash_m":value("splash_m"),"speed_mps":value("speed_mps"),"origin":transform.origin,"direction":-transform.basis.col_c().normalized_or_zero(),"transform":transform}
 }
 #[derive(GodotClass)]
 #[class(base=RefCounted,init)]

@@ -265,8 +265,8 @@ fn push(panel: &mut Gd<Control>, mut meter: Option<Obj>) {
         .map(|mut clock| clock.bind_mut().summary(1.))
         .unwrap_or_default();
     let rs = RenderingServer::singleton();
-    let mut f = vdict! {"connected":meter.is_some(),"fps":clock.get_or_nil("fps"),"frame_ms":clock.get_or_nil("mean_ms"),
-    "clock":clock,"draw_calls":rs.get_rendering_info(RenderingInfo::TOTAL_DRAW_CALLS_IN_FRAME) as i64,
+    let mut f = vdict! {"connected":meter.is_some(),"fps":&clock.get_or_nil("fps"),"frame_ms":&clock.get_or_nil("mean_ms"),
+    "clock":&clock,"draw_calls":rs.get_rendering_info(RenderingInfo::TOTAL_DRAW_CALLS_IN_FRAME) as i64,
     "objects":rs.get_rendering_info(RenderingInfo::TOTAL_OBJECTS_IN_FRAME) as i64,
     "primitives":rs.get_rendering_info(RenderingInfo::TOTAL_PRIMITIVES_IN_FRAME) as i64,
     "pixels_3d":pixels(panel),"in_rate":sums[0]/seconds,"out_rate":sums[1]/seconds,
@@ -409,5 +409,5 @@ fn prediction(o: &mut Obj, fig: &mut VarDictionary) {
         |key: &str| (float(&current.get_or_nil(key)) - float(&earlier.get_or_nil(key))) / seconds;
     fig.set("net",&vdict!{"snapshots":per("snapshots"),"snapshot_ms":per("snapshot_usec")/1000.,
         "reconciles":per("reconciles"),"reconcile_ms":per("reconcile_usec")/1000.,
-        "replayed":per("replayed_ticks"),"predict_ms":per("predict_usec")/1000.,"lead":current.get_or_nil("lead_ticks")});
+        "replayed":per("replayed_ticks"),"predict_ms":per("predict_usec")/1000.,"lead":&current.get_or_nil("lead_ticks")});
 }

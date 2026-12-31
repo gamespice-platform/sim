@@ -257,7 +257,7 @@ fn watch(game: &Obj) {
             continue;
         };
         let mut why = VarDictionary::new();
-        why.set("why", StringName::from("fell"));
+        why.set("why", &StringName::from("fell"));
         fall.set("tick", &game.get("_tick"));
         fall.set("context", &why.to_variant());
         crate::gs_combat::direct::apply(&mut combat, fall);

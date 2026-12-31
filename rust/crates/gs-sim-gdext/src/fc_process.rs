@@ -38,7 +38,7 @@ pub(crate) fn charge(cost: &mut Gd<Object>, system: &str, start: i64) {
     row[0] += elapsed;
     row[1] += 1;
     row[2] = row[2].max(elapsed);
-    rows.set(&name, row);
+    rows.set(&name, &row);
     write(cost, &rows_key, rows);
 }
 

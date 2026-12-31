@@ -78,7 +78,7 @@ pub(super) fn player(game: Game, host: &Obj, key: &GString) -> Option<Obj> {
     let value = if game == Game::Fc {
         roster.get(key.to_int())?
     } else {
-        roster.get(StringName::from(key))?
+        roster.get(&StringName::from(key))?
     };
     value.try_to::<Obj>().ok().filter(Gd::is_instance_valid)
 }
@@ -177,7 +177,7 @@ fn team(game: Game, host: &Obj, key: &GString) -> i64 {
     }
     host.get("sides")
         .to::<AnyDictionary>()
-        .get(StringName::from(key))
+        .get(&StringName::from(key))
         .map_or(0, |v| v.to())
 }
 fn living(game: Game, host: &Obj, key: &GString) -> bool {

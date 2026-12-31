@@ -49,7 +49,7 @@ fn lob(layer: &Gd<Object>, spawn: &mut Gd<Object>) {
 
 fn meta(spawn: &Gd<Object>, key: &str) -> Option<Variant> {
     let meta = spawn.get("meta").try_to::<AnyDictionary>().ok()?;
-    meta.get(StringName::from(key))
+    meta.get(&StringName::from(key))
 }
 
 /// What the spawn says of `key`, else the weapon's own `param`.
@@ -61,7 +61,7 @@ fn trait_of(layer: &Gd<Object>, spawn: &Gd<Object>, key: &str, param: &str) -> b
         crate::gs_weapon::inventory::catalogue_def(&mut all, &spawn.get("id").to())
     });
     def.and_then(|def| def.get("params").try_to::<AnyDictionary>().ok())
-        .and_then(|params| params.get(StringName::from(param)))
+        .and_then(|params| params.get(&StringName::from(param)))
         .is_some_and(|value| value.booleanize())
 }
 

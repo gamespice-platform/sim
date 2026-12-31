@@ -335,8 +335,8 @@ pub(crate) fn route(nav: &Nav, from: Vector3, to: Vector3, side: Option<i64>) ->
         }
     }
     let mut result = VarDictionary::new();
-    result.set("points", points);
-    result.set("rides", rides);
+    result.set("points", &points);
+    result.set("rides", &rides);
     result
 }
 

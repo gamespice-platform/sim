@@ -494,7 +494,7 @@ fn send(guns: &mut Obj, shots: &Obj, world: &mut Gd<GSSimWorld>, t: &mut Orders)
     if let Some([a, b, c]) = bash.as_slice().first_chunk::<3>() {
         table.set(
             "bash",
-            PackedFloat64Array::from(
+            &PackedFloat64Array::from(
                 &[*a, *b, *c, float(&guns.get("_strike")), 22.0, 3.0, 0.8, 0.0][..],
             ),
         );

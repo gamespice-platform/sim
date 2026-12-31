@@ -69,7 +69,7 @@ pub(super) fn watched(client: &mut Obj, mode: i64) -> Option<Obj> {
         host::watching(&host, &key).1
     };
     players(&obj(client, "game")?)
-        .get(StringName::from(&target))?
+        .get(&StringName::from(&target))?
         .try_to()
         .ok()
 }
@@ -81,7 +81,7 @@ fn mask(client: &mut Obj, physics: &Obj) -> i64 {
     let layers = physics.get("_by_id").to::<VarDictionary>();
     ["world", "prop"]
         .into_iter()
-        .filter_map(|name| layers.get(StringName::from(name))?.try_to::<Obj>().ok())
+        .filter_map(|name| layers.get(&StringName::from(name))?.try_to::<Obj>().ok())
         .map(|layer| int(&layer, "bit"))
         .filter(|bit| (0..63).contains(bit))
         .fold(0, |mask, bit| mask | 1 << bit)

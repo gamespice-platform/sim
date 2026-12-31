@@ -236,12 +236,12 @@ fn hold_stock(batch: &mut Gd<Object>, interpolator: &Gd<Object>, identity: &Gd<O
             }
         }
         let mut row = varray![
-            behaviour.clone(),
-            codec,
-            names,
-            flags,
+            &behaviour.clone(),
+            &codec,
+            &names,
+            &flags,
             listen,
-            behaviour.get("state_applied_every_snapshot")
+            &behaviour.get("state_applied_every_snapshot")
         ];
         let groups = behaviour.get("state_groups").to::<PackedByteArray>();
         if predicted || !groups.is_empty() {

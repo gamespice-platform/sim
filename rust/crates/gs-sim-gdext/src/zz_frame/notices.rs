@@ -111,7 +111,7 @@ fn moment(
     } else {
         time.call(&[]).to::<f64>()
     };
-    let event = vdict! {"subject"=>GString::from(&subject),"what"=>what,"title"=>"THE LAST STAND","weapon_id"=>GString::from(weapon)};
+    let event = vdict! {"subject"=>&GString::from(&subject),"what"=>what,"title"=>"THE LAST STAND","weapon_id"=>&GString::from(weapon)};
     let key = StringName::from("moment");
     if !crate::zz_own::says_again(&buffer, &["note_event"])
         && let Ok(mut ring) = buffer

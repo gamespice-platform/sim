@@ -67,7 +67,7 @@ fn ffa(sides: &Class, id: i64, avatar: Option<&Script>) -> Option<StringName> {
         } else {
             let constants = try_load::<Class>(AVATARS).ok()?.get_script_constant_map();
             let active = !voice::stock_avatar(&constants, id, avatar)?;
-            seen.set(id, varray![instance, active]);
+            seen.set(id, &varray![instance, active]);
             active
         };
         if explicit {
@@ -156,6 +156,6 @@ pub(super) fn killer(screen: &mut Script) -> Option<(GString, Script)> {
 impl GSSimFcKillViewNode {
     #[func]
     fn look_for(game: Option<Script>, id: i64) -> VarArray {
-        player(game, id).map_or_else(VarArray::new, |(key, look)| varray![key, look])
+        player(game, id).map_or_else(VarArray::new, |(key, look)| varray![&key, &look])
     }
 }

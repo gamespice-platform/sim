@@ -120,9 +120,9 @@ fn assign(owner: &mut Obj, who: &Obj, memory: &mut VarDictionary) -> Option<()> 
     }
     let seed = i64::from(id.stringify().to_variant().hash_u32());
     let aim = global("GSBotAim")?.call("new", vslice![seed, settings]);
-    memory.set("persona", persona);
+    memory.set("persona", &persona);
     memory.remove("behave");
-    memory.set("aim", aim);
+    memory.set("aim", &aim);
     Some(())
 }
 
@@ -136,7 +136,7 @@ pub(super) fn make(owner: &mut Obj, who: &Obj) -> Option<VarDictionary> {
         return raw.try_to().ok();
     }
     let mut memory = vdict! {
-        "path"=>PackedVector3Array::new(),"path_at"=>-100.0f64,"goal"=>Vector3::INF,
+        "path"=>&PackedVector3Array::new(),"path_at"=>-100.0f64,"goal"=>Vector3::INF,
         "partial"=>false,"now"=>f64::NAN,"target_at"=>Vector3::INF,
         "stuck_at"=>Vector3::INF,"stuck_time"=>0.0f64,"use_until"=>-1.0f64
     };

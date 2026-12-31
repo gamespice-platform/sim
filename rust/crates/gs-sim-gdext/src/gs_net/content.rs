@@ -83,7 +83,7 @@ fn dirs(set: &mut Obj, rel: GString) -> VarDictionary {
     };
     let mut out = VarDictionary::new();
     for tier in ["addon", "game", "user", "server"] {
-        out.set(tier, VarArray::new())
+        out.set(tier, &VarArray::new())
     }
     if CONFIG.with(|cfg| {
         cfg.as_ref()
@@ -164,7 +164,7 @@ fn dirs(set: &mut Obj, rel: GString) -> VarDictionary {
                 GString::new()
             };
             if !mirror.is_empty() {
-                legacy.set(path, mirror)
+                legacy.set(&path, &mirror)
             }
         }
     };
@@ -233,7 +233,7 @@ fn files(set: &mut Obj, id: &GString) -> VarArray {
                     legacy(set, &dir, &path)
                 };
                 if use_it {
-                    out.push(&vdict! {"path"=>path,"tier"=>tier}.to_variant())
+                    out.push(&vdict! {"path"=>&path,"tier"=>tier}.to_variant())
                 }
             }
         }

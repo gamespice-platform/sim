@@ -34,7 +34,7 @@ pub(crate) fn colour(avatar: &Obj, slot: &str) -> Color {
     avatar
         .get("colours")
         .to::<VarDictionary>()
-        .get(StringName::from(slot))
+        .get(&StringName::from(slot))
         .and_then(|v| v.try_to::<AnyArray>().ok())
         .and_then(|a| a.get(0))
         .and_then(|v| v.try_to::<Color>().ok())
@@ -120,7 +120,7 @@ fn team_body(view: &Obj, game: &mut Obj, player: &Obj, avatar: Option<&Obj>) -> 
             pair.get(1)?.booleanize()
         } else {
             let explicit = !stock(view, id, avatar)?;
-            seen.set(id, varray![instance, explicit]);
+            seen.set(id, &varray![instance, explicit]);
             explicit
         };
         if explicit {

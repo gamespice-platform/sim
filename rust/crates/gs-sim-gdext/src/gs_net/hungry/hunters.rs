@@ -98,7 +98,7 @@ pub(super) fn meetings(hunters: &mut Obj, monsters: AnyArray, met: PackedInt64Ar
             #[cfg(not(feature = "npc_ai_think"))]
             spawner.call("report_death", vslice![instance, actor]);
             let mass = table(hunters, "_kind_masses")
-                .get(state.at("kind"))
+                .get(&state.at("kind"))
                 .map_or(0., |v| v.to());
             super::meals::feed(&mut world, player, mass);
         }
@@ -113,7 +113,7 @@ fn adopt(hunters: &mut Obj, wire: i64, kind: StringName, at: Vector2, radius: f6
     if alive {
         rows.set(
             wire,
-            vdict! {"kind"=>kind,"at"=>at,"radius"=>radius,"alive"=>true},
+            &vdict! {"kind"=>&kind,"at"=>at,"radius"=>radius,"alive"=>true},
         );
     } else {
         rows.remove(wire);

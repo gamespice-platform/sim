@@ -54,7 +54,7 @@ fn wear_wanted(node: &mut Obj, peer: i64) -> bool {
     if figure.call("skeleton", &[]).is_nil() {
         return false;
     }
-    let on = varray![figure.instance_id().to_i64(), get(node, "worn", peer)];
+    let on = varray![figure.instance_id().to_i64(), &get(node, "worn", peer)];
     get(node, "_worn_on", peer) != on.to_variant()
 }
 /// Whether `wear_model` has something to do: a drawn figure without its model, whose file is here or may be asked for.
@@ -63,7 +63,7 @@ fn model_wanted(node: &mut Obj, models: &Obj, peer: i64) -> bool {
         return false;
     };
     let id = get(models, "ids", peer);
-    let on = varray![figure.instance_id().to_i64(), id];
+    let on = varray![figure.instance_id().to_i64(), &id];
     if get(models, "_on", peer) == on.to_variant() {
         return false;
     }

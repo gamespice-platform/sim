@@ -114,7 +114,7 @@ fn fill(browser: &mut Obj) {
             break;
         };
         if let Some(entry) = entries
-            .get(target::key(&target))
+            .get(&target::key(&target))
             .and_then(|v| v.try_to::<Obj>().ok())
         {
             begin(browser, entry, sections.clone());

@@ -232,7 +232,7 @@ pub(super) fn read(client: &mut Obj, wire: VarDictionary, backlog: bool) -> Opti
                 vslice![
                     "warn",
                     "a chat line from the server could not be read",
-                    vdict! {"why"=>why}
+                    vdict! {"why"=>&why}
                 ],
             );
         }

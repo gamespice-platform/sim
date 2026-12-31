@@ -31,7 +31,7 @@ fn load(cargo: &mut Obj, id: &StringName) -> VarDictionary {
     let loads = dict(cargo, "loads");
     loads
         .get(id)
-        .or_else(|| loads.get(StringName::from("crates")))
+        .or_else(|| loads.get(&StringName::from("crates")))
         .and_then(|v| v.try_to().ok())
         .unwrap_or_default()
 }
@@ -126,8 +126,8 @@ fn routes(
         };
         let length = super::super::trip::length(&mut road) as i64;
         let locked = !unlocked(game, bank, account, key, &id, &docs, level);
-        rows.push(&vdict!{"id"=>GString::from(&id),"name"=>value(&doc,"name"),"level"=>level,"blurb"=>value(&doc,"blurb"),
-            "length"=>length,"stages"=>stages,"cargo"=>load.get("name").map_or_else(GString::new,|v|v.stringify()),"challenges"=>challenges,
+        rows.push(&vdict!{"id"=>&GString::from(&id),"name"=>&value(&doc,"name"),"level"=>level,"blurb"=>&value(&doc,"blurb"),
+            "length"=>length,"stages"=>stages,"cargo"=>&load.get("name").map_or_else(GString::new,|v|v.stringify()),"challenges"=>challenges,
             "pay"=>pay,"locked"=>locked,"delivered"=>delivered(bank,account,key,&id)}.to_variant());
     }
     rows
@@ -151,7 +151,7 @@ fn catalog(
         } else {
             contains(account, "trucks", &id)
         };
-        rows.push(&vdict!{"id"=>GString::from(&id),"name"=>def.get("name").unwrap_or_else(||id.to_variant()),"blurb"=>def.get("blurb").unwrap_or_else(||"".to_variant()),
+        rows.push(&vdict!{"id"=>&GString::from(&id),"name"=>&def.get("name").unwrap_or_else(||id.to_variant()),"blurb"=>&def.get("blurb").unwrap_or_else(||"".to_variant()),
             "price"=>number(&def,"price",0.) as i64,"pay"=>number(&def,"pay",1.),"owned"=>owned,"selected"=>id==*current}.to_variant());
     }
     rows
@@ -170,7 +170,7 @@ fn upgrades(
     let per = value(account, "upgrades")
         .try_to::<VarDictionary>()
         .ok()
-        .and_then(|all| all.get(GString::from(current)))
+        .and_then(|all| all.get(&GString::from(current)))
         .and_then(|v| v.try_to::<VarDictionary>().ok())
         .unwrap_or_default();
     for (kind, name) in [
@@ -216,5 +216,5 @@ pub(crate) fn garage_view(game: &mut Obj, key: &StringName) -> VarDictionary {
     let catalog = catalog(&mut trucks, &mut bank, &account, key, &current);
     let upgrades = upgrades(&mut trucks, &mut bank, &account, key, &current);
     let mountain = game.call("mountain_name", &[]);
-    vdict! {"money"=>number(&account,"money",0.) as i64,"mountain"=>mountain,"routes"=>routes,"trucks"=>catalog,"upgrades"=>upgrades,"quick_start"=>config.get("quick_start")}
+    vdict! {"money"=>number(&account,"money",0.) as i64,"mountain"=>&mountain,"routes"=>&routes,"trucks"=>&catalog,"upgrades"=>&upgrades,"quick_start"=>&config.get("quick_start")}
 }

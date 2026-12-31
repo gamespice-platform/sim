@@ -462,7 +462,7 @@ impl Drive {
             return false;
         };
         let slot = crate::zz_asks::dict(&arsenal, "_slots")
-            .get(arsenal.get("_current"))
+            .get(&arsenal.get("_current"))
             .and_then(object);
         let Some(slot) = slot else {
             return false;

@@ -317,6 +317,6 @@ impl GSSimZzBots {
     #[func]
     fn route(mut owner: Obj, from: Vector3, to: Vector3, partial: bool, horizon: i64) -> VarArray {
         let (path, short) = route(&mut owner, from, to, partial, horizon);
-        varray![path, short]
+        varray![&path, short]
     }
 }

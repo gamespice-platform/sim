@@ -65,7 +65,7 @@ fn rules_stock(game: &mut Obj, rules: VarDictionary) {
         if allowed.call("has", std::slice::from_ref(&key)).booleanize()
             || shown.call("has", std::slice::from_ref(&key)).booleanize()
         {
-            movement.set(key, crate::game_frame::float(&value));
+            movement.set(&key, crate::game_frame::float(&value));
         }
     }
     let surf = rules.contains_key("surf") || rules.contains_key("surf_air_accelerate");
@@ -175,7 +175,7 @@ fn cp(objectives: &mut Obj, doc: VarDictionary) {
         if team > 0 && old.get(&id).is_some_and(|v| int(&v) != team) {
             game.emit_signal("cp_seen", vslice![StringName::from("captured"), id, team]);
         }
-        owners.set(id, team);
+        owners.set(&id, team);
     }
     objectives.set("_cp_owners", &owners.to_variant());
 }
@@ -276,7 +276,7 @@ fn map_state(io: &Obj, payload: VarDictionary) {
         .get("type")
         .is_some_and(|kind| kind.stringify() == GString::from("io_batch"));
     let list = if batch { payload.get("messages") } else { None };
-    let list = list.unwrap_or_else(|| varray![payload].to_variant());
+    let list = list.unwrap_or_else(|| varray![&payload].to_variant());
     for i in 0..len(&list) {
         let Ok(message) = at(&list, i).try_to::<VarDictionary>() else {
             continue;
@@ -444,7 +444,7 @@ pub(crate) fn attach(
         let slot = r.read_bits(5);
         let mount = PackedByteArray::from(r.read_bytes(32)).get_string_from_utf8();
         let id = PackedByteArray::from(r.read_bytes(32)).get_string_from_utf8();
-        varray![slot, mount, id]
+        varray![slot, &mount, &id]
     });
     if reader.bind().exhausted {
         return;

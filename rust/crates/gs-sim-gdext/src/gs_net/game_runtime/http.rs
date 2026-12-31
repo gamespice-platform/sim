@@ -105,7 +105,7 @@ fn reject(host: &mut Obj, conn: &mut Obj, status: i64, detail: &str) -> bool {
     log(
         host,
         "rejected",
-        vdict! {"status"=>status,"detail"=>detail,"from"=>conn.get("remote")},
+        vdict! {"status"=>status,"detail"=>detail,"from"=>&conn.get("remote")},
     );
     if let Some(mut factory) = field(host, "_response_script")
         && let Ok(res) = factory.call("error", vslice![status, detail]).try_to()
@@ -145,7 +145,7 @@ fn dispatch(host: &mut Obj, conn: &mut Obj, body: PackedByteArray) {
         log(
             host,
             "request",
-            vdict! {"method"=>head.at("method"),"path"=>head.at("path"),"status"=>res.get("status"),"from"=>conn.get("remote")},
+            vdict! {"method"=>&head.at("method"),"path"=>&head.at("path"),"status"=>&res.get("status"),"from"=>&conn.get("remote")},
         );
         respond(host, conn, res);
     }
@@ -588,7 +588,7 @@ fn parse_head(head: &str, max_line: i64, max_headers: i64) -> VarDictionary {
         if key.is_empty() && !pair.starts_with('=') {
             return bad(400, "bad percent-encoding in query");
         }
-        values.set(&key, &decode(&value.replace('+', " ")));
+        values.set(key.as_str(), decode(&value.replace('+', " ")));
     }
     if lines.clone().count() as i64 > max_headers {
         return bad(431, "too many headers");
@@ -609,20 +609,20 @@ fn parse_head(head: &str, max_line: i64, max_headers: i64) -> VarDictionary {
         }
         let key = name.to_ascii_lowercase();
         let value = value.trim();
-        if let Some(old) = headers.get(&key) {
+        if let Some(old) = headers.get(key.as_str()) {
             let old = old.to_string();
             if key == "content-length" {
                 if old != value {
                     return bad(400, "conflicting Content-Length");
                 }
             } else {
-                headers.set(&key, &format!("{old}, {value}"));
+                headers.set(key.as_str(), format!("{old}, {value}"));
             }
         } else {
-            headers.set(&key, value);
+            headers.set(key.as_str(), value);
         }
     }
-    vdict! {"ok"=>true,"method"=>method,"path"=>path,"query"=>values,"headers"=>headers}
+    vdict! {"ok"=>true,"method"=>method,"path"=>path,"query"=>&values,"headers"=>&headers}
 }
 fn prefix(path: &str, pre: &str) -> bool {
     path == pre
@@ -660,7 +660,7 @@ fn route(host: &mut Obj, req: &mut Obj) -> Option<Obj> {
     let path = req.get("path").to_string();
     let routes = host.get("_routes").to::<VarDictionary>();
     let name = format!("{method} {path}");
-    let mut handler = routes.get(&name).and_then(|v| v.try_to::<Callable>().ok());
+    let mut handler = routes.get(name.as_str()).and_then(|v| v.try_to::<Callable>().ok());
     if handler.is_none() {
         let mut longest = None;
         for raw in host

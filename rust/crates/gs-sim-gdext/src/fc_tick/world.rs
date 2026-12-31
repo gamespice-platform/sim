@@ -115,7 +115,7 @@ impl GSSimFcWorld {
             if eye.is_some() {
                 crate::gs_combat::set_origin(&mut combat, int(&owner), at);
             }
-            crate::gs_combat::resolve::resolve_all(&combat, &varray![shot]);
+            crate::gs_combat::resolve::resolve_all(&combat, &varray![&shot]);
             if let Some(eye) = eye {
                 crate::gs_combat::set_origin(&mut combat, int(&owner), vec3(&eye));
             }

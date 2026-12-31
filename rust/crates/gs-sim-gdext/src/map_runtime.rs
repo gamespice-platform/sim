@@ -65,7 +65,7 @@ pub(crate) fn input(
                 event(
                     io,
                     "maker_at",
-                    vdict! {"entity"=>node.get("index"),"input"=>name,"at"=>param},
+                    vdict! {"entity"=>&node.get("index"),"input"=>name,"at"=>param},
                 );
             }
             let mut spawned = false;
@@ -172,13 +172,13 @@ fn spawn(io: &mut Obj, node: &mut Obj, names: Vec<GString>, actor: &Variant, mak
             .get(field)
             .map_or_else(String::new, |v| v.to_string().to_lowercase());
         if let Some(next) = renamed.get(name.as_str()) {
-            record.set(field, next);
+            record.set(field, &next);
         }
     };
     for source in sources {
         let mut record = source.get("record").to::<VarDictionary>().duplicate_deep();
         if let Some(target) = renamed.get(source.get("targetname").to_string().to_lowercase()) {
-            record.set("targetname", target);
+            record.set("targetname", &target);
         }
         if !renamed.is_empty() {
             fix(&mut record, "parentname");
@@ -197,7 +197,7 @@ fn spawn(io: &mut Obj, node: &mut Obj, names: Vec<GString>, actor: &Variant, mak
         event(
             io,
             "template_spawn",
-            vdict! {"template"=>node.get("index"),"source"=>source.get("index"),"entity"=>copy.get("index"),"maker"=>maker},
+            vdict! {"template"=>&node.get("index"),"source"=>&source.get("index"),"entity"=>&copy.get("index"),"maker"=>maker},
         );
     }
     output(io, node, "OnEntitySpawned", actor.clone(), GString::new());
@@ -307,7 +307,7 @@ fn run_script(io: &mut Obj, node: &Obj) {
         .and_then(|v| v.try_to::<AnyArray>().ok());
     let Some(ops) = ops.filter(|rows| !rows.is_empty()) else {
         log.push(
-            &vdict! {"tick"=>io.get("now"),"entity"=>node.get("index"),"op"=>"","allowed"=>false}
+            &vdict! {"tick"=>&io.get("now"),"entity"=>&node.get("index"),"op"=>"","allowed"=>false}
                 .to_variant(),
         );
         return;
@@ -317,7 +317,7 @@ fn run_script(io: &mut Obj, node: &Obj) {
         let op = data.get("op").map_or_else(String::new, |v| v.to_string());
         let allowed = operation(&data, &op);
         log.push(
-            &vdict! {"tick"=>io.get("now"),"entity"=>node.get("index"),"op"=>op,"allowed"=>allowed}
+            &vdict! {"tick"=>&io.get("now"),"entity"=>&node.get("index"),"op"=>op,"allowed"=>allowed}
                 .to_variant(),
         );
         if allowed {
@@ -442,7 +442,7 @@ pub(crate) fn commands(io: &mut Obj, node: &Obj, param: &GString, client: bool) 
             judge(text, &name, args.trim(), &allow)
         };
         let allowed = reason.is_empty();
-        let rec = vdict! {"tick"=>io.get("now"),"entity"=>node.get("index"),"text"=>text,"name"=>name,"kind"=>kind,"allowed"=>allowed,"reason"=>reason};
+        let rec = vdict! {"tick"=>&io.get("now"),"entity"=>&node.get("index"),"text"=>text,"name"=>name,"kind"=>kind,"allowed"=>allowed,"reason"=>reason};
         log.push(&rec.to_variant());
         if allowed {
             event(io, kind, rec);

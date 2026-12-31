@@ -252,7 +252,7 @@ fn bus_hit(game: &Gd<Object>, player: &Gd<Node3D>, by: &StringName, closing: f64
     hit.set("direction", &direction.to_variant());
     hit.set(
         "context",
-        &vdict! {"why":StringName::from("bus")}.to_variant(),
+        &vdict! {"why":&StringName::from("bus")}.to_variant(),
     );
     crate::gs_combat::direct::apply(&mut combat, hit);
     let down = obj(&body, "health").is_some_and(|health| !health.get("alive").booleanize());

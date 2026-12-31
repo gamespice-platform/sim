@@ -86,7 +86,7 @@ fn note(cam: &mut Obj, subject: StringName, what: GString, victim: GString, weap
     let Some(mut buffer) = obj(cam, "buffer") else {
         return;
     };
-    let data = vdict! {"subject"=>GString::from(&subject),"what"=>what,"victim"=>victim,"weapon_id"=>GString::from(&weapon)};
+    let data = vdict! {"subject"=>&GString::from(&subject),"what"=>&what,"victim"=>&victim,"weapon_id"=>&GString::from(&weapon)};
     let time = now(cam);
     let kind = StringName::from("moment");
     if BUFFER.own(&buffer) & 2 != 0 {
@@ -214,7 +214,7 @@ fn apply(cam: &mut Obj, sample: VarDictionary) {
     let present = cam.get("present_fn").to::<Callable>();
     if present.is_valid() {
         present.call(&[
-            vdict! {"camera"=>&camera,"aux"=>put.at(3),"fov"=>camera.get_fov(),"behind"=>mode==1}
+            vdict! {"camera"=>&camera,"aux"=>&put.at(3),"fov"=>camera.get_fov(),"behind"=>mode==1}
                 .to_variant(),
         ]);
     }
@@ -265,7 +265,7 @@ impl GSSimPhClient {
             .and_then(|game| {
                 game.get("sides")
                     .to::<AnyDictionary>()
-                    .get(player.get("player_id"))
+                    .get(&player.get("player_id"))
             })
             .map_or(0, |v| v.to::<i64>());
         match side {

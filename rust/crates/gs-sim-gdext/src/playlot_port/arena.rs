@@ -72,7 +72,7 @@ fn say_refused(victim: &StringName) {
     };
     let mut more = VarDictionary::new();
     more.set("why", "loading");
-    more.set("victim", &victim.to_string());
+    more.set("victim", victim.to_string());
     log.call(
         "debug",
         &[

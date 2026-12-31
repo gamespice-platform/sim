@@ -25,7 +25,7 @@ fn knows(envelope: &Obj, peer: i64, kind: &StringName) -> bool {
         .to::<VarDictionary>()
         .at("kinds")
         .to::<VarDictionary>()
-        .contains_key(GString::from(kind))
+        .contains_key(&GString::from(kind))
 }
 fn note(envelope: &mut Obj, peer: i64, kind: &StringName, what: &str) {
     if ENVELOPE.own(envelope) & 4 != 0 {
@@ -37,7 +37,7 @@ fn note(envelope: &mut Obj, peer: i64, kind: &StringName, what: &str) {
     if noted.contains_key(&key) {
         return;
     }
-    noted.set(key, true);
+    noted.set(&key, true);
     envelope.call("_log_drop", vslice![peer, kind, what]);
 }
 fn count(envelope: &mut Obj, key: &str) {

@@ -51,9 +51,9 @@ fn parse(text: &GString) -> VarDictionary {
                 mounts.set(key, id);
             }
         }
-        let state = vdict! {"weapon"=>weapon,"mounts"=>mounts};
+        let state = vdict! {"weapon"=>weapon,"mounts"=>&mounts};
         if let Some(fit) = fitting::from_state(&mut class, &state) {
-            out.set(StringName::from(weapon), fit);
+            out.set(&StringName::from(weapon), &fit);
         }
     }
     out
@@ -202,7 +202,7 @@ fn resync(client: &mut Obj, id: &StringName, code: i64) {
         return;
     };
     let mut saved = saved(client);
-    saved.set(id, fit);
+    saved.set(id, &fit);
     save(client, &saved);
     if let Some(mut menu) = obj(client, "_inventory").filter(|menu| flag(menu, "visible")) {
         refresh(&mut menu);

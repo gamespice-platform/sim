@@ -153,7 +153,7 @@ pub(super) fn apply_message(
 
 /// A refusal as the scripts read it: `[code, text]`.
 pub(super) fn refusal((code, text): (&'static str, &'static str)) -> Variant {
-    varray![GString::from(code), GString::from(text)].to_variant()
+    varray![&GString::from(code), &GString::from(text)].to_variant()
 }
 
 /// The native half of `GSMapStateSync`: it listens to the runtime's own signals, so a change costs no script call.
@@ -197,7 +197,7 @@ impl GSSimMapStateSync {
         if skipped || !flag(&io, "authoritative") {
             return;
         }
-        let change = varray![entity.get("index"), key, value];
+        let change = varray![&entity.get("index"), &key, &value];
         this.bind_mut().pending.push(&change.to_variant());
     }
 
@@ -230,7 +230,7 @@ impl GSSimMapStateSync {
             } else {
                 (from..to).map(|i| all.at(i)).collect()
             };
-            let msg = vdict! {"type"=>GString::from("io_state"),"tick"=>tick,"changes"=>changes};
+            let msg = vdict! {"type"=>&GString::from("io_state"),"tick"=>tick,"changes"=>&changes};
             match super::state_transport::queue_of(&send) {
                 Some(mut queue) => {
                     let mut queue = queue.bind_mut();

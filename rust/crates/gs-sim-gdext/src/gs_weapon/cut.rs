@@ -265,7 +265,7 @@ fn remade(script: &Gd<Script>, key: &GString, source: &Resource) -> Option<VarDi
     let removed = row.at(1).to::<i64>();
     if removed == 0 {
         return Some(
-            vdict! {"mesh"=>source,"plug"=>Variant::nil(),"removed"=>0i64,"near"=>0.0f64,"far"=>0.0f64},
+            vdict! {"mesh"=>source,"plug"=>&Variant::nil(),"removed"=>0i64,"near"=>0.0f64,"far"=>0.0f64},
         );
     }
     let mut mesh = ArrayMesh::new_gd();
@@ -283,13 +283,13 @@ fn remade(script: &Gd<Script>, key: &GString, source: &Resource) -> Option<VarDi
         }
     }
     mesh.set_meta(SOURCE, &source.to_variant());
-    Some(vdict! {"mesh"=>mesh,"plug"=>plug,"removed"=>removed,"near"=>row.at(2),"far"=>row.at(3)})
+    Some(vdict! {"mesh"=>&mesh,"plug"=>&plug,"removed"=>removed,"near"=>&row.at(2),"far"=>&row.at(3)})
 }
 fn remember(mut cache: VarDictionary, key: &GString, value: Variant, limit: i64) {
     cache.remove(key);
-    cache.set(key, value);
+    cache.set(key, &value);
     while limit > 0 && cache.len() > limit as usize {
-        cache.remove(cache.keys_array().at(0));
+        cache.remove(&cache.keys_array().at(0));
     }
 }
 fn register(script: &Gd<Script>, key: &GString, source: &Resource, row: &VarDictionary) {
@@ -303,14 +303,14 @@ fn register(script: &Gd<Script>, key: &GString, source: &Resource, row: &VarDict
         for i in 0..mesh.get_surface_count() {
             let entry = varray![
                 mesh.surface_get_primitive_type(i).ord(),
-                mesh.surface_get_arrays(i),
+                &mesh.surface_get_arrays(i),
                 mesh.surface_get_format(i).ord(),
-                plug.surface_get_arrays(i)
+                &plug.surface_get_arrays(i)
             ];
             surfaces.push(&entry.to_variant());
         }
     }
-    let value = varray![surfaces, row.at("removed"), row.at("near"), row.at("far")];
+    let value = varray![&surfaces, &row.at("removed"), &row.at("near"), &row.at("far")];
     remember(
         script.get("geometry").to(),
         key,

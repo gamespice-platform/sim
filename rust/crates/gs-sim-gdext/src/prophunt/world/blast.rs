@@ -69,7 +69,7 @@ fn cost(game: &Obj, at: Vector3, radius: f64, amount: f64, shot: Option<&Obj>) -
             }
             if let Some(who) = player(game, whole(&damage, "victim"))
                 && sides(game)
-                    .get(who.get("player_id"))
+                    .get(&who.get("player_id"))
                     .is_some_and(|side| side.to::<i64>() == 1)
             {
                 return 0.;
@@ -159,7 +159,7 @@ pub(crate) fn charge(game: &Obj, who: &Obj, amount: f64) {
     damage.set("weapon_id", &StringName::from("decoy").to_variant());
     damage.set(
         "context",
-        &vdict! {"why"=>StringName::from("decoy")}.to_variant(),
+        &vdict! {"why"=>&StringName::from("decoy")}.to_variant(),
     );
     crate::gs_combat::direct::apply(&mut combat, damage);
     let id = who.get("player_id");

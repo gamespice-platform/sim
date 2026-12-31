@@ -33,7 +33,7 @@ fn value(row: &VarDictionary, key: &str, default: f64) -> f64 {
 }
 fn environment(node: &mut Gd<Node>, mut env: Obj, hooks: u32) {
     if !env.has_meta(META) {
-        env.set_meta(META,&vdict!{"ssao":env.get("ssao_enabled"),"glow":env.get("glow_enabled"),"ssr":env.get("ssr_enabled")}.to_variant());
+        env.set_meta(META,&vdict!{"ssao":&env.get("ssao_enabled"),"glow":&env.get("glow_enabled"),"ssr":&env.get("ssr_enabled")}.to_variant());
     }
     if hooks & 4 != 0 {
         node.call("_apply_env", vslice![env]);
@@ -53,7 +53,7 @@ fn environment(node: &mut Gd<Node>, mut env: Obj, hooks: u32) {
     let glow = node
         .get("values")
         .to::<VarDictionary>()
-        .get_or_nil(StringName::from("glow"))
+        .get_or_nil(&StringName::from("glow"))
         .booleanize();
     env.set(
         "glow_enabled",
@@ -225,19 +225,19 @@ fn capture(node: &mut Gd<Node>, target: &Gd<Node>, hooks: u32) -> VarDictionary 
     }
     let mut row = VarDictionary::new();
     if target.is_class("Light3D") {
-        row.set("shadow", target.get("shadow_enabled"));
+        row.set("shadow", &target.get("shadow_enabled"));
         if target.is_class("DirectionalLight3D") {
             row.set(
                 "max_distance",
-                target.get("directional_shadow_max_distance"),
+                &target.get("directional_shadow_max_distance"),
             );
         }
     } else if target.is_class("ReflectionProbe") {
-        row.set("visible", target.get("visible"));
+        row.set("visible", &target.get("visible"));
     } else if target.is_class("GPUParticles3D") || target.is_class("GPUParticles2D") {
-        row.set("ratio", target.get("amount_ratio"));
+        row.set("ratio", &target.get("amount_ratio"));
     } else if target.is_class("CPUParticles3D") {
-        row.set("amount", target.get("amount"));
+        row.set("amount", &target.get("amount"));
     } else if target.is_class("MultiMeshInstance3D") {
         let matched = target.is_in_group("gs_detail")
             || node
@@ -343,7 +343,7 @@ pub(super) fn refresh(node: &mut Gd<Node>) {
             state.set(key.stringify(), value);
         }
         state.set("prop_distance_effective", distance(node, hooks));
-        state.set("dyn_scale", node.get("dyn_scale"));
+        state.set("dyn_scale", &node.get("dyn_scale"));
         state.set("tracked", list.len() as i64);
         for key in [
             "mesh_lod_threshold",
@@ -351,7 +351,7 @@ pub(super) fn refresh(node: &mut Gd<Node>) {
             "positional_shadow_atlas_size",
             "scaling_3d_scale",
         ] {
-            state.set(key, vp.get(key));
+            state.set(key, &vp.get(key));
         }
         state
     };

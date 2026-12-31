@@ -40,7 +40,7 @@ fn lookup(obj: &Obj, field: &str, id: i64) -> i64 {
         .map_or(0, |v| v.to())
 }
 fn player(game: &Obj, id: i64) -> Option<Obj> {
-    m::object(&game.get("players").to::<AnyDictionary>().get(key(id))?)
+    m::object(&game.get("players").to::<AnyDictionary>().get(&key(id))?)
 }
 fn text(r: &mut Reader, size: i64) -> GString {
     PackedByteArray::from(r.read_bytes(size)).get_string_from_utf8()
@@ -156,7 +156,7 @@ pub(super) fn receive(mut bridge: Obj, packet: &mut Obj) {
             let id = r.read_varint();
             let team = r.read_varint();
             if !r.exhausted {
-                crate::any_dict::edit(game.get("sides").to(), |sides| sides.set(key(id), team));
+                crate::any_dict::edit(game.get("sides").to(), |sides| sides.set(&key(id), team));
                 if let Some(mut p) = player(&game, id) {
                     p.set("team", &team.to_variant());
                 }
@@ -293,7 +293,7 @@ pub(super) fn receive(mut bridge: Obj, packet: &mut Obj) {
                     stage.set("_posed_tick", &i64::from(i32::MIN).to_variant());
                 }
                 crate::any_dict::edit(game.get("pressed_by").to(), |pressed| {
-                    pressed.set(index, optional(by))
+                    pressed.set(index, &optional(by))
                 });
             } else {
                 game.call("apply_trap_fired", vslice![index, tick, optional(by)]);
@@ -331,7 +331,7 @@ fn weapons(kind: i64, r: &mut Reader, game: &Obj) {
     match kind {
         17 => {
             let mut state = VarDictionary::new();
-            state.set("id", StringName::from(&text(r, 64)));
+            state.set("id", &StringName::from(&text(r, 64)));
             state.set("magazine", r.read_varint());
             state.set("reserve", r.read_varint());
             let at = pose(r);

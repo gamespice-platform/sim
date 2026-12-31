@@ -30,7 +30,7 @@ fn send(bridge: &Obj, peer: Option<i64>, payload: VarDictionary) {
     let text = Json::stringify(&payload.to_variant()).to_string();
     if text.len() > cap {
         if let Some(mut log) = obj(bridge, "_log_type") {
-            let mut info = vdict! {"kind"=>payload.get("kind").unwrap_or_default().stringify(),"cap"=>cap as i64};
+            let mut info = vdict! {"kind"=>&payload.get("kind").unwrap_or_default().stringify(),"cap"=>cap as i64};
             let error = if let Some(id) = peer {
                 info.set("peer", id);
                 "a map-change message is too large to send"

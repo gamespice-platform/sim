@@ -47,7 +47,7 @@ fn bytes(reg: &Obj, def: &Obj) -> PackedByteArray {
         .or_else(|| {
             reg.get("_images")
                 .to::<VarDictionary>()
-                .get(def.get("image"))
+                .get(&def.get("image"))
         })
         .and_then(|v| v.try_to().ok())
         .unwrap_or_default()
@@ -307,7 +307,7 @@ fn game(host: &Obj) -> Option<Obj> {
     let reg = obj(host, "_services_script")?;
     reg.get("_services")
         .to::<VarDictionary>()
-        .get(StringName::from("gs_game_client"))?
+        .get(&StringName::from("gs_game_client"))?
         .try_to::<Obj>()
         .ok()
         .filter(Gd::is_instance_valid)

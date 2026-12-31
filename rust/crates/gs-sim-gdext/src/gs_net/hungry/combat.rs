@@ -66,7 +66,7 @@ fn resolve(
     let mut damage = crate::gs_combat::direct::make(thrower, victim, amount, kind)?;
     damage.set("distance", &distance.to_variant());
     let mut context = damage.get("context").to::<VarDictionary>();
-    context.set("item", GString::from(item));
+    context.set("item", &GString::from(item));
     judged(combat, damage)
 }
 
@@ -125,7 +125,7 @@ pub(super) fn decide(
         &vdict! {
             "thrower": thrower,
             "victim": victim,
-            "item": GString::from(item),
+            "item": &GString::from(item),
             "distance": snapped(distance, 0.1),
             "amount": snapped(num(&damage, "amount"), 0.01),
             "pieces": made,

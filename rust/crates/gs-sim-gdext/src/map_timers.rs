@@ -160,7 +160,7 @@ fn beats(io: &mut Obj, node: &mut Obj, name: &str, param: &GString, actor: &Vari
             event(
                 io,
                 "beat",
-                vdict! {"entity":node.get("index"),"beat":count,"bar":(count-1)/per,
+                vdict! {"entity":&node.get("index"),"beat":count,"bar":(count-1)/per,
                 "in_bar":in_bar,"downbeat":in_bar==0,"bpm":bpm},
             );
             output(io, node, "OnBeat", actor.clone(), count.to_string().into());
@@ -222,7 +222,7 @@ fn seconds_left(io: &Obj, node: &Obj) -> f64 {
 }
 
 fn tell(io: &mut Obj, node: &Obj) {
-    let data = vdict! {"entity":node.get("index"),"phase":node.get("phase"),"ends":node.get("ends"),"left":seconds_left(io,node)};
+    let data = vdict! {"entity":&node.get("index"),"phase":&node.get("phase"),"ends":&node.get("ends"),"left":seconds_left(io,node)};
     event(io, "round_phase", data);
 }
 
@@ -232,7 +232,7 @@ fn clock_state(node: &Obj) -> VarArray {
     } else {
         -1
     };
-    varray![node.get("phase"), node.get("ends"), left]
+    varray![&node.get("phase"), &node.get("ends"), left]
 }
 
 fn announce(io: &mut Obj, node: &Obj) {

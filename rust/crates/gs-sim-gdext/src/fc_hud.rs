@@ -144,7 +144,7 @@ impl Frame {
     }
     fn key(&self, key: &str) -> GString {
         self.keys
-            .get(StringName::from(key))
+            .get(&StringName::from(key))
             .map_or_else(GString::new, |v| v.stringify())
     }
     fn live(&self) -> bool {

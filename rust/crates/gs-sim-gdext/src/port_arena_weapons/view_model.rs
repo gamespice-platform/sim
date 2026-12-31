@@ -146,7 +146,7 @@ impl Asked {
             let shown = at.is_some();
             let at = at.unwrap_or_default();
             let row = vdict! {
-                "part" => track.get("part").unwrap_or_default(),
+                "part" => &track.get("part").unwrap_or_default(),
                 "own" => track.get("own").is_some_and(|v| v.booleanize()),
                 "index" => index as i64,
                 "size" => track.get("size").map_or(1.0, |v| crate::game_frame::float(&v)),

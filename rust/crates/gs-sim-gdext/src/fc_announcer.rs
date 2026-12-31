@@ -48,12 +48,12 @@ fn threshold(node: &mut Obj, name: &str, default: i64) -> i64 {
     }
     node.get("thresholds")
         .to::<VarDictionary>()
-        .get(id)
+        .get(&id)
         .map_or(default, |v| v.to())
 }
 fn queue(node: &mut Obj, name: &str, priority: i64, now: f64) {
     let mut entries = node.get("_queue").to::<VarArray>();
-    entries.push(&varray![StringName::from(name), priority, now].to_variant());
+    entries.push(&varray![&StringName::from(name), priority, now].to_variant());
 }
 fn request(node: &mut Obj, name: &str, now: f64) {
     if HOOKS.own(node) & 2 != 0 {

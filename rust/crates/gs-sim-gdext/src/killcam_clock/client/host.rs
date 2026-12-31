@@ -125,7 +125,7 @@ impl GSSimKillcam {
             if let Ok(mut node) = value.try_to::<Obj>()
                 && !node.get("visible").is_nil()
             {
-                hidden.set(&node, node.get("visible"));
+                hidden.set(&node, &node.get("visible"));
                 node.set("visible", &false.to_variant());
             }
         }
@@ -206,7 +206,7 @@ impl GSSimKillcam {
             .unwrap_or_else(|| PackedFloat32Array::new().to_variant());
         present(
             &host,
-            vdict! {"camera"=>camera,"aux"=>aux,"fov"=>camera.get_fov(),"behind"=>behind},
+            vdict! {"camera"=>&camera,"aux"=>&aux,"fov"=>camera.get_fov(),"behind"=>behind},
         );
     }
 

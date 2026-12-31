@@ -133,7 +133,7 @@ fn at_gate(game: &mut Obj, key: &Variant, gate: &Obj) -> VarDictionary {
         } else {
             dict(&cargo, "loads")
                 .get(&id)
-                .or_else(|| dict(&cargo, "loads").get(StringName::from("crates")))
+                .or_else(|| dict(&cargo, "loads").get(&StringName::from("crates")))
                 .map_or_else(VarDictionary::new, |v| v.to())
         };
     }

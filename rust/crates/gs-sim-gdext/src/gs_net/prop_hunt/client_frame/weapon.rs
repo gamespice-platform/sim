@@ -509,7 +509,7 @@ impl GSSimPhClient {
         let Some(mut rig) = obj(&player, "weapons") else {
             return;
         };
-        let callback = host.callable("_on_rig_used").bindv(&varray![player]);
+        let callback = host.callable("_on_rig_used").bindv(&varray![&player]);
         if !rig.is_connected("used", &callback) {
             rig.connect("used", &callback);
         }

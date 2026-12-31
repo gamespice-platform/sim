@@ -15,7 +15,7 @@ pub(super) fn kit_rows(hud: &Obj) -> VarArray {
     let defibs = obj(hud, "player").map_or(0, |me| int(&me, "defibs"));
     if defibs > 0 {
         let key = zz_asks::list(hud, "_kit_keys").get(2).unwrap_or_default();
-        rows.push(&varray![format!("defibrillator x{defibs}"), key].to_variant());
+        rows.push(&varray![format!("defibrillator x{defibs}"), &key].to_variant());
     }
     rows
 }
@@ -46,7 +46,7 @@ pub(super) fn team_words(kind: i64, value: i64, other: &Obj) -> GString {
 }
 
 fn hints(hud: &mut Obj, me: &Obj) {
-    let keys = varray![key("zz_heal"), key("zz_pills"), key("zz_use")];
+    let keys = varray![&key("zz_heal"), &key("zz_pills"), &key("zz_use")];
     let sig = int(me, "medkits") + (int(me, "pills") << 10) + (int(me, "defibs") << 20);
     if sig != int(hud, "_kit_sig") || keys.to_variant() != hud.get("_kit_keys") {
         hud.set("_kit_sig", &sig.to_variant());

@@ -28,7 +28,7 @@ fn broadcast(bridge: &Obj, kind: i64, body: &PackedByteArray) {
 }
 fn join_body(bridge: &mut Obj, id: i64) -> PackedByteArray {
     let side = obj(bridge, "game")
-        .and_then(|game| roster::table(&game, "sides").get(roster::key(id)))
+        .and_then(|game| roster::table(&game, "sides").get(&roster::key(id)))
         .map_or(0, |v| v.to::<i64>());
     roster::join_body(bridge, id, i64::from(side > 0))
 }
