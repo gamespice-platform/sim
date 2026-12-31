@@ -45,7 +45,7 @@ fn extend(out: &mut PackedInt32Array, items: PackedInt32Array) {
     }
 }
 
-fn neighbours(nav: &Obj, index: i64, building: bool, bot: bool) -> PackedInt32Array {
+pub(crate) fn neighbours(nav: &Obj, index: i64, building: bool, bot: bool) -> PackedInt32Array {
     let mut base = slots(nav, "_adjacency", index);
     if !ZZ.extends(nav) {
         return base;

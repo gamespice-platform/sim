@@ -1304,6 +1304,8 @@ mod zz_modifiers;
 #[cfg(feature = "survivors")]
 mod zz_motor_turns;
 mod zz_music;
+#[cfg(all(feature = "survivors", feature = "senses"))]
+mod zz_nav_label;
 #[cfg(feature = "survivors")]
 mod zz_narrow;
 #[cfg(feature = "survivors")]
