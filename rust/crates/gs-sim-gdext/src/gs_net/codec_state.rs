@@ -823,6 +823,20 @@ mod behaviour {
 #[godot_api(secondary)]
 impl GSSimNetBehaviourNode {
     #[func(gd_self)]
+    #[cfg(all(feature = "motor", feature = "net_core", feature = "interp"))]
+    fn _bind_mirror(this: Gd<Self>) {
+        crate::fc_tick::player_net::bind_mirror(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    #[cfg(all(feature = "motor", feature = "net_core", feature = "snapshot_batch"))]
+    fn _bind_state_mirror(this: Gd<Self>) {
+        crate::fc_tick::player_net::bind_state(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _net_predicts(this: Gd<Self>) -> bool {
+        crate::gs_net::player_work::predicts(&this.upcast()).unwrap_or(true)
+    }
+    #[func(gd_self)]
     fn _net_simulate(this: Gd<Self>, tick: i64, delta: f64) {
         let behaviour = this.upcast::<Object>();
         if let Ok(work) = behaviour
@@ -870,6 +884,10 @@ impl GSSimNetBehaviourNode {
     #[func(gd_self)]
     fn pull(this: Gd<Self>) {
         let mut behaviour = this.upcast::<Object>();
+        if crate::fc_tick::player_net::stock(&behaviour, 2) {
+            crate::fc_tick::player_net::pull(&mut behaviour);
+            return;
+        }
         if crate::gs_net::seat_behaviour::arena(&behaviour, 0, 0) {
             return;
         }

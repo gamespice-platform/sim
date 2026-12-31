@@ -565,11 +565,11 @@ impl GSSimPredictor {
         static PREDICTS: crate::stock::Stock =
             crate::stock::Stock::new("gs_net_behaviour.gd", &["_net_predicts"]);
         let predicting = entity.live().any(|p| {
-            if PREDICTS.extends(&p.object) && PREDICTS.own(&p.object) == 0 {
-                return true;
-            }
             if let Some(predicts) = crate::gs_net::player_work::predicts(&p.object) {
                 return predicts;
+            }
+            if PREDICTS.extends(&p.object) && PREDICTS.own(&p.object) == 0 {
+                return true;
             }
             p.object
                 .clone()

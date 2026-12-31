@@ -452,7 +452,7 @@ impl GSSimSnapshotBatch {
     /// Returns false, binding nothing, if the entity is not held or not as described.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn bind_state_mirror(
+    pub(crate) fn bind_state_mirror(
         &self,
         net_id: i64,
         behaviour: Gd<Object>,
@@ -491,7 +491,12 @@ impl GSSimSnapshotBatch {
     /// set, in order, when any changed. False, changing nothing, without a mirror, for a property
     /// not declared, or the second time for one mirror.
     #[func]
-    fn bind_state_copies(&self, net_id: i64, behaviour: Gd<Object>, rows: AnyArray) -> bool {
+    pub(crate) fn bind_state_copies(
+        &self,
+        net_id: i64,
+        behaviour: Gd<Object>,
+        rows: AnyArray,
+    ) -> bool {
         crate::calls::hit("GSSimSnapshotBatch.bind_state_copies");
         let rows = any_dict::array(rows);
         let entry = self.entries.borrow().get(&net_id).map(Rc::clone);
