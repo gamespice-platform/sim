@@ -2,6 +2,7 @@
 //! a snapshot or a lead report. The clock object keeps every number, so its reads stay script reads.
 
 use crate::game_frame::num as number;
+use crate::net_clock::GSSimNetClock;
 use crate::net_glue::int;
 use crate::stock::Stock;
 
@@ -36,11 +37,45 @@ fn put_int(clock: &mut Gd<Object>, name: &str, value: f64) {
 }
 
 /// The clock's core, given its settings first when they changed.
-fn configured(clock: &mut Gd<Object>) -> Variant {
+pub(crate) fn configured(clock: &mut Gd<Object>) -> Option<Gd<GSSimNetClock>> {
+    let mut native = clock.get("_native").try_to::<Gd<GSSimNetClock>>().ok()?;
     if clock.get("_native_stale").booleanize() {
-        clock.call("_configure_native", &[]);
+        native.bind_mut().configure(
+            int(&clock.get("tick_rate")),
+            int(&clock.get("input_margin_ticks")),
+            clock.get("adaptive_margin").booleanize(),
+            int(&clock.get("lead_slack_ticks")),
+            clock.get("pace_hold").booleanize(),
+        );
+        clock.set("_native_stale", &false.to_variant());
     }
-    clock.get("_native")
+    Some(native)
+}
+
+pub(crate) fn advance_row(
+    clock: &mut Gd<Object>,
+    delta: f64,
+    max_ticks: i64,
+    served: bool,
+) -> PackedFloat64Array {
+    let Some(mut native) = configured(clock) else {
+        return PackedFloat64Array::new();
+    };
+    let mut native = native.bind_mut();
+    let tick = int(&clock.get("tick"));
+    if clock.get("is_authority").booleanize() {
+        return native.advance_authority(delta, max_ticks, tick);
+    }
+    native.advance(
+        delta,
+        max_ticks,
+        clock.get("follow_engine_time").booleanize(),
+        served,
+        tick,
+        int(&clock.get("_received_tick")),
+        number(clock, "_receive_slip"),
+        number(clock, "_slip"),
+    )
 }
 
 /// Takes one call's row into the members. Returns the ticks to run.
@@ -67,19 +102,21 @@ fn take(clock: &mut Gd<Object>, row: &Variant) -> i64 {
         take_state(clock);
     }
     if changed & NOTED != 0 {
-        let notes = clock.get("_native").call("notes", &[]);
-        for i in 0..crate::net_glue::len(&notes) {
-            clock.call("_log_note", &[crate::net_glue::at(&notes, i)]);
+        if let Some(mut native) = configured(clock) {
+            let notes = native.bind_mut().notes();
+            for note in notes.iter_shared() {
+                log_note(clock, note.as_slice());
+            }
         }
     }
     row[0] as i64
 }
 
 fn take_state(clock: &mut Gd<Object>) {
-    let state = clock.get("_native").call("state", &[]);
-    let Ok(state) = state.try_to::<PackedFloat64Array>() else {
+    let Some(mut native) = configured(clock) else {
         return;
     };
+    let state = native.bind_mut().state();
     let state = state.as_slice();
     if state.len() < 14 {
         return;
@@ -98,6 +135,113 @@ fn take_state(clock: &mut Gd<Object>) {
     put(clock, "_lost_seconds", state[11]);
     put_int(clock, "_lost_count", state[12]);
     put_int(clock, "_rtt_rejected", state[13]);
+}
+
+/// The log's channel threshold is checked before collecting the fields for a note.
+fn log_note(clock: &Gd<Object>, note: &[f64]) {
+    if note.len() < 14 {
+        return;
+    }
+    let Some(mut log) = crate::game_frame::obj(clock, "_net_log") else {
+        return;
+    };
+    let (method, level, text) = match note[0] as i64 {
+        0 => ("debug", 1, "dropped ticks to avoid a catch-up spiral"),
+        1 => (
+            "debug",
+            1,
+            "the engine dropped time; local time follows the wall clock",
+        ),
+        2 => ("trace", 0, "snapshot sampled"),
+        3 => ("info", 2, "clock synced"),
+        4 | 7 => ("warn", 3, "clock snapped; predicted state is stale"),
+        5 => (
+            "debug",
+            1,
+            "clock caught up; it had fallen behind the server",
+        ),
+        6 => ("debug", 1, "clock caught up; it was behind the server"),
+        8 => ("debug", 1, "clock caught up to the reported lead"),
+        9 => ("info", 2, "clock follows the server's pace"),
+        10 => ("info", 2, "input lead follows the server's reports"),
+        11 => ("debug", 1, "round trip held; a stall explains it"),
+        _ => return,
+    };
+    let channel = "net.clock";
+    let threshold = log
+        .get("_channel_levels")
+        .try_to::<VarDictionary>()
+        .ok()
+        .and_then(|levels| levels.get(channel))
+        .unwrap_or_else(|| log.get("_level"));
+    if int(&threshold) > level {
+        return;
+    }
+    let (a, b, c) = (note[10], note[11], note[12]);
+    let rounded = |value: f64, step: f64| (value / step + 0.5).floor() * step;
+    let mut fields = VarDictionary::new();
+    if matches!(note[0] as i64, 2 | 4 | 6 | 7 | 9 | 10) {
+        fields.set("tick", note[1] as i64);
+        fields.set("received", note[2] as i64);
+        fields.set("local", rounded(note[3], 0.1));
+        fields.set("rtt", rounded(note[4], 0.1));
+        fields.set("jitter", rounded(note[5], 0.1));
+        fields.set("one_way", note[6] as i64);
+        fields.set("target_lead", note[7] as i64);
+        fields.set("reported", rounded(note[8], 0.1));
+        fields.set("live", note[9] != 0.0);
+    }
+    match note[0] as i64 {
+        0 => fields.set("ticks", a as i64),
+        1 => {
+            fields.set("seconds", rounded(a, 0.001));
+            fields.set("ticks", rounded(b, 0.1));
+            fields.set("tick", note[1] as i64);
+            fields.set("received", note[2] as i64);
+            fields.set("synced", c != 0.0);
+        }
+        2 => {
+            fields.set("server_tick", a as i64);
+            fields.set("rtt_in", rounded(b, 0.1));
+        }
+        3 => {
+            fields.set("tick", note[1] as i64);
+            fields.set("rtt", note[4] as i64);
+            fields.set("lead", a as i64);
+        }
+        4 | 7 => {
+            fields.set("error_ticks", a as i64);
+            fields.set("snaps", b as i64);
+            if note[0] as i64 == 7 {
+                fields.set("round_trip_error", c as i64);
+            }
+        }
+        5 | 8 => {
+            fields.set("behind_ticks", a as i64);
+            fields.set("catch_ups", b as i64);
+        }
+        6 => {
+            fields.set("behind_ticks", a as i64);
+            fields.set("floors", b as i64);
+            fields.set("lead_pos", rounded(c, 0.1));
+        }
+        9 => {
+            fields.set("pace", rounded(a, 0.001));
+            fields.set("was", rounded(b, 0.001));
+        }
+        10 => {
+            fields.set("lead", a as i64);
+            fields.set("arrival_lead", b as i64);
+        }
+        11 => {
+            fields.set("rtt", rounded(a, 0.1));
+            fields.set("held", rounded(b, 0.1));
+            fields.set("base", rounded(c, 0.1));
+            fields.set("held_count", note[13] as i64);
+        }
+        _ => return,
+    }
+    log.call(method, &vslice![channel, text, fields]);
 }
 
 fn move_toward(from: f64, to: f64, step: f64) -> f64 {
@@ -158,20 +302,23 @@ pub(crate) fn sync(clock: &mut Gd<Object>, sampled: i64, rtt: f64, trace: bool, 
     if clock.get("is_authority").booleanize() {
         return;
     }
-    let row = configured(clock).call(
-        "sync_from_server",
-        &[
-            sampled.to_variant(),
-            rtt.to_variant(),
-            trace.to_variant(),
-            clock.get("follow_engine_time"),
-            served.to_variant(),
-            clock.get("tick"),
-            clock.get("_received_tick"),
-            clock.get("_receive_slip"),
-            clock.get("_slip"),
-        ],
-    );
+    let Some(mut native) = configured(clock) else {
+        return;
+    };
+    let row = native
+        .bind_mut()
+        .sync_from_server(
+            sampled,
+            rtt,
+            trace,
+            clock.get("follow_engine_time").booleanize(),
+            served,
+            int(&clock.get("tick")),
+            int(&clock.get("_received_tick")),
+            number(clock, "_receive_slip"),
+            number(clock, "_slip"),
+        )
+        .to_variant();
     take(clock, &row);
 }
 
@@ -180,17 +327,20 @@ pub(crate) fn lead(clock: &mut Gd<Object>, produced: i64, arrival_lead: i64) {
     if clock.get("is_authority").booleanize() {
         return;
     }
-    let row = configured(clock).call(
-        "note_input_lead",
-        &[
-            produced.to_variant(),
-            arrival_lead.to_variant(),
-            clock.get("tick"),
-            clock.get("_received_tick"),
-            clock.get("_receive_slip"),
-            clock.get("_slip"),
-        ],
-    );
+    let Some(mut native) = configured(clock) else {
+        return;
+    };
+    let row = native
+        .bind_mut()
+        .note_input_lead(
+            produced,
+            arrival_lead,
+            int(&clock.get("tick")),
+            int(&clock.get("_received_tick")),
+            number(clock, "_receive_slip"),
+            number(clock, "_slip"),
+        )
+        .to_variant();
     take(clock, &row);
 }
 
@@ -200,31 +350,7 @@ impl GSSimNetClockFrame {
     #[func]
     fn advance(&self, mut clock: Gd<Object>, delta: f64, max_ticks: i64, served: bool) -> i64 {
         crate::calls::hit("GSSimNetClockFrame.advance");
-        let native = configured(&mut clock);
-        let row = if clock.get("is_authority").booleanize() {
-            native.call(
-                "advance_authority",
-                &[
-                    delta.to_variant(),
-                    max_ticks.to_variant(),
-                    clock.get("tick"),
-                ],
-            )
-        } else {
-            native.call(
-                "advance",
-                &[
-                    delta.to_variant(),
-                    max_ticks.to_variant(),
-                    clock.get("follow_engine_time"),
-                    served.to_variant(),
-                    clock.get("tick"),
-                    clock.get("_received_tick"),
-                    clock.get("_receive_slip"),
-                    clock.get("_slip"),
-                ],
-            )
-        };
+        let row = advance_row(&mut clock, delta, max_ticks, served).to_variant();
         take(&mut clock, &row)
     }
 
@@ -257,20 +383,23 @@ impl GSSimNetClockFrame {
         if clock.get("is_authority").booleanize() {
             return;
         }
-        let row = configured(&mut clock).call(
-            "note_engine",
-            &[
-                frame.to_variant(),
-                wall_usec.to_variant(),
-                physics_frames.to_variant(),
-                physics_rate.to_variant(),
-                max_steps.to_variant(),
-                clock.get("tick"),
-                clock.get("_received_tick"),
-                clock.get("_receive_slip"),
-                clock.get("_slip"),
-            ],
-        );
+        let Some(mut native) = configured(&mut clock) else {
+            return;
+        };
+        let row = native
+            .bind_mut()
+            .note_engine(
+                frame,
+                wall_usec,
+                physics_frames,
+                physics_rate,
+                max_steps,
+                int(&clock.get("tick")),
+                int(&clock.get("_received_tick")),
+                number(&clock, "_receive_slip"),
+                number(&clock, "_slip"),
+            )
+            .to_variant();
         take(&mut clock, &row);
     }
 

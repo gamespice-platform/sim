@@ -217,50 +217,19 @@ impl GSSimNetGlue {
         served: bool,
     ) -> Variant {
         crate::calls::hit("GSSimNetGlue.advance_clock");
-        if clock.get("_native_stale").booleanize() {
-            clock.call("_configure_native", &[]);
-        }
-        let native = clock.get("_native");
-        if clock.get("is_authority").booleanize() {
-            return native.call(
-                "advance_authority",
-                &[
-                    delta.to_variant(),
-                    max_ticks.to_variant(),
-                    clock.get("tick"),
-                ],
-            );
-        }
-        native.call(
-            "advance",
-            &[
-                delta.to_variant(),
-                max_ticks.to_variant(),
-                clock.get("follow_engine_time"),
-                served.to_variant(),
-                clock.get("tick"),
-                clock.get("_received_tick"),
-                clock.get("_receive_slip"),
-                clock.get("_slip"),
-            ],
-        )
+        crate::net_clock_frame::advance_row(&mut clock, delta, max_ticks, served).to_variant()
     }
 
     /// `GSNetClock.lead_error`.
     #[func]
     fn lead_error(&self, mut clock: Gd<Object>) -> f64 {
         crate::calls::hit("GSSimNetGlue.lead_error");
-        if clock.get("_native_stale").booleanize() {
-            clock.call("_configure_native", &[]);
-        }
-        clock
-            .get("_native")
-            .call(
-                "lead_error",
-                &[clock.get("tick"), clock.get("_received_tick")],
-            )
-            .try_to::<f64>()
-            .unwrap_or_default()
+        let Some(mut native) = crate::net_clock_frame::configured(&mut clock) else {
+            return 0.0;
+        };
+        native
+            .bind_mut()
+            .lead_error(int(&clock.get("tick")), int(&clock.get("_received_tick")))
     }
 
     /// The snapshot core, made on first use unless a game installed its own.

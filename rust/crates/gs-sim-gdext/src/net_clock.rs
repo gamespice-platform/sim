@@ -31,7 +31,7 @@ pub struct GSSimNetClock {
 impl GSSimNetClock {
     /// The clock's settings, handed over again whenever one of them changed.
     #[func]
-    fn configure(
+    pub(crate) fn configure(
         &mut self,
         tick_rate: i64,
         input_margin_ticks: i64,
@@ -55,7 +55,7 @@ impl GSSimNetClock {
     /// changed]`, `changed` a set of bits: 1 the numbers of `state` changed, 2 `notes` holds log lines.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn advance(
+    pub(crate) fn advance(
         &mut self,
         delta: f64,
         max_ticks: i64,
@@ -85,7 +85,12 @@ impl GSSimNetClock {
 
     /// One `advance` of a server's own clock, which follows nobody.
     #[func]
-    fn advance_authority(&mut self, delta: f64, max_ticks: i64, tick: i64) -> PackedFloat64Array {
+    pub(crate) fn advance_authority(
+        &mut self,
+        delta: f64,
+        max_ticks: i64,
+        tick: i64,
+    ) -> PackedFloat64Array {
         crate::calls::hit("GSSimNetClock.advance_authority");
         self.clock.tick = tick;
         let steps = self.clock.advance_authority(delta, max_ticks);
@@ -94,7 +99,7 @@ impl GSSimNetClock {
 
     /// Ticks the clock is behind (+) or ahead (-) of where it is steered.
     #[func]
-    fn lead_error(&mut self, tick: i64, received: i64) -> f64 {
+    pub(crate) fn lead_error(&mut self, tick: i64, received: i64) -> f64 {
         crate::calls::hit("GSSimNetClock.lead_error");
         self.clock.tick = tick;
         self.clock.received_tick = received;
@@ -104,7 +109,7 @@ impl GSSimNetClock {
     /// `GSNetClock.sync_from_server`, as `advance`; `trace` asks for a note of the sample itself.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn sync_from_server(
+    pub(crate) fn sync_from_server(
         &mut self,
         server_tick: i64,
         rtt_ms: f64,
@@ -125,7 +130,7 @@ impl GSSimNetClock {
 
     /// `GSNetClock.note_input_lead`, as `advance`.
     #[func]
-    fn note_input_lead(
+    pub(crate) fn note_input_lead(
         &mut self,
         input_tick: i64,
         arrival_lead: i64,
@@ -144,7 +149,7 @@ impl GSSimNetClock {
     /// that hands over the engine's numbers itself.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn note_engine(
+    pub(crate) fn note_engine(
         &mut self,
         frame: i64,
         wall_usec: i64,
@@ -185,7 +190,7 @@ impl GSSimNetClock {
     /// snaps, catch-ups, floors, lead reports, late ones, the last arrival lead, lost seconds, times lost,
     /// round trips held]`.
     #[func]
-    fn state(&mut self) -> PackedFloat64Array {
+    pub(crate) fn state(&mut self) -> PackedFloat64Array {
         crate::calls::hit("GSSimNetClock.state");
         self.told = self.seldom();
         PackedFloat64Array::from(&self.told[..])
@@ -201,7 +206,7 @@ impl GSSimNetClock {
     /// The log lines since the last call, oldest first, each `[kind, tick, received, local, round trip, jitter,
     /// one way, target lead, reported, live, then up to four numbers of its own]`.
     #[func]
-    fn notes(&mut self) -> Array<PackedFloat64Array> {
+    pub(crate) fn notes(&mut self) -> Array<PackedFloat64Array> {
         crate::calls::hit("GSSimNetClock.notes");
         self.clock
             .notes

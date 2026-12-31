@@ -508,7 +508,7 @@ mod navroute;
 mod navsearch;
 #[cfg(feature = "net_core")]
 mod net_bits;
-#[cfg(feature = "net_bits")]
+#[cfg(feature = "net_core")]
 mod net_clock;
 #[cfg(feature = "net_core")]
 mod net_clock_frame;
