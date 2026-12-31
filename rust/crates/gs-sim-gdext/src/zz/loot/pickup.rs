@@ -104,7 +104,7 @@ fn arm(game: &mut Obj, player: &mut Obj, item: &StringName, draw: bool) -> bool 
     true
 }
 
-fn ammo(player: &Obj, fraction: f64, types: PackedStringArray) -> i64 {
+pub(crate) fn ammo(player: &Obj, fraction: f64, types: PackedStringArray) -> i64 {
     let Some(mut arsenal) = arsenal(player) else {
         return 0;
     };

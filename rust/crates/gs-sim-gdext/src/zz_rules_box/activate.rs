@@ -23,6 +23,7 @@ static BOXES: Stock = Stock::new(
         "_draw",
     ],
 );
+mod once;
 type Rng = Gd<RandomNumberGenerator>;
 
 fn draw(boxes: &Obj, range: Vector2) -> f64 {
@@ -267,6 +268,8 @@ fn start(
         if crate::zz_own::says_again(handler, &["on_stack"]) {
             handler.clone().call("on_stack", vslice![boxes, fx]);
         }
+    } else if once::start(boxes, game, handler, fx, ctx, &id, &mut data) {
+        return;
     } else if simple(boxes, game, handler, fx, ctx, &id, &mut data) {
         return;
     } else if crate::zz_own::says_again(handler, &["on_start"]) {

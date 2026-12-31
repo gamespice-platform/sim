@@ -26,7 +26,7 @@ static HORDE: Stock = Stock::new(
 );
 static SPAWNER: Stock = Stock::new("gs_npc_spawner.gd", &["count_of"]);
 
-fn packs(horde: &Obj) -> Option<Obj> {
+pub(crate) fn packs(horde: &Obj) -> Option<Obj> {
     let mut script = horde.get_script();
     while let Some(s) = script {
         if let Some(packs) = s
@@ -50,7 +50,7 @@ pub(crate) fn pack_kind(horde: &Obj, id: &Variant) -> bool {
     })
 }
 
-fn builtins(packs: &Obj) -> Vec<StringName> {
+pub(crate) fn builtins(packs: &Obj) -> Vec<StringName> {
     rows(&packs.get("cores"))
         .into_iter()
         .filter_map(|row| {
@@ -446,7 +446,7 @@ impl GSSimZzHordeTick {
         wave_special(&mut survival, &mut horde)
     }
     #[func]
-    fn spawn_special(
+    pub(crate) fn spawn_special(
         mut horde: Obj,
         id: StringName,
         at: Vector3,

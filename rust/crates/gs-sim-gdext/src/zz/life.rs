@@ -463,6 +463,39 @@ pub(crate) fn die(
     game.emit_signal("player_died", vslice![id, by, why]);
 }
 
+pub(crate) fn raise(
+    game: &mut Obj,
+    body: &mut Obj,
+    config: &Obj,
+    health: &mut Obj,
+    fraction: f64,
+    shield: Option<f64>,
+) {
+    body.set("life", &UP.to_variant());
+    body.set("watching", &false.to_variant());
+    body.set(
+        "incaps",
+        &(int(&config, "max_incaps") - 1).max(0).to_variant(),
+    );
+    body.set("died_at", &(-1f64).to_variant());
+    body.set("respawn_at", &(-1f64).to_variant());
+    body.set("temp_health", &0f64.to_variant());
+    health.set("max_health", &class_health(game, body).to_variant());
+    restore(health, fraction);
+    if let Some(seconds) = shield {
+        body.set("shield_until", &(now(game) + seconds).to_variant());
+    }
+    fit(body);
+    game.call("_equip", vslice![body, false]);
+    let id = body.get("player_id");
+    if let Some(mut spec) = obj(game, "spectate") {
+        #[cfg(all(feature = "motor", feature = "players"))]
+        crate::spectate::zz_spawned(&mut spec, &id);
+        #[cfg(not(all(feature = "motor", feature = "players")))]
+        spec.call("on_spawned", vslice![id]);
+    }
+}
+
 pub(crate) fn defib(game: &mut Obj, body: &mut Obj, by: &mut Obj) {
     if int(body, "life") != DEAD {
         return;
@@ -480,30 +513,15 @@ pub(crate) fn defib(game: &mut Obj, body: &mut Obj, by: &mut Obj) {
         "defib_ready_at",
         &(at + num(&config, "defib_cooldown_seconds")).to_variant(),
     );
-    body.set("life", &UP.to_variant());
-    body.set("watching", &false.to_variant());
-    body.set(
-        "incaps",
-        &(int(&config, "max_incaps") - 1).max(0).to_variant(),
+    raise(
+        game,
+        body,
+        &config,
+        &mut health,
+        num(&config, "defib_revive_fraction"),
+        Some(num(&config, "defib_invulnerable_seconds")),
     );
-    body.set("died_at", &(-1f64).to_variant());
-    body.set("respawn_at", &(-1f64).to_variant());
-    body.set("temp_health", &0f64.to_variant());
-    health.set("max_health", &class_health(game, body).to_variant());
-    restore(&mut health, num(&config, "defib_revive_fraction"));
-    body.set(
-        "shield_until",
-        &(at + num(&config, "defib_invulnerable_seconds")).to_variant(),
-    );
-    fit(body);
-    game.call("_equip", vslice![body, false]);
     let id = body.get("player_id");
-    if let Some(mut spec) = obj(game, "spectate") {
-        #[cfg(all(feature = "motor", feature = "players"))]
-        crate::spectate::zz_spawned(&mut spec, &id);
-        #[cfg(not(all(feature = "motor", feature = "players")))]
-        spec.call("on_spawned", vslice![id]);
-    }
     by.set("revives_done", &(int(by, "revives_done") + 1).to_variant());
     by.set("points", &(int(by, "points") + 5).to_variant());
     let user = by.get("player_id");
