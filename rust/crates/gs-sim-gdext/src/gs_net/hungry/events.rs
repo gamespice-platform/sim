@@ -516,22 +516,26 @@ impl GSSimHungryNet {
     #[func(gd_self)]
     fn send_chat(this: Gd<Self>, peer_id: i64, wire: VarDictionary) {
         let bridge = this.upcast::<Object>();
-        let mut w = Writer::new();
-        let field = |key: &str| wire.get(key).unwrap_or_default();
-        w.write_varint(crate::net_glue::int(&field("n")));
-        w.write_bits(crate::net_glue::int(&field("t")), 32);
-        let value = |key: &str| wire.get(key).map_or_else(String::new, |v| v.to_string());
-        write_text(&mut w, &value("c"), 24);
-        let names = bridge.get("CHAT_KINDS");
-        let kind = names.call("find", &[field("k")]);
-        w.write_bits(crate::net_glue::int(&kind).max(0), 4);
-        for (key, limit) in [("s", 48), ("d", 32), ("w", 48), ("m", 160)] {
-            write_text(&mut w, &value(key), limit);
-        }
-        let player = crate::any_dict::element(&field("x"))
-            .get("p")
-            .map_or(0, |v| crate::net_glue::int(&v));
-        w.write_varint(player.max(0));
-        tell(&bridge, peer_id, 13, &PackedByteArray::from(w.bytes));
+        send_chat(&bridge, peer_id, &wire);
     }
+}
+
+pub(crate) fn send_chat(bridge: &Obj, peer_id: i64, wire: &VarDictionary) {
+    let mut w = Writer::new();
+    let field = |key: &str| wire.get(key).unwrap_or_default();
+    w.write_varint(crate::net_glue::int(&field("n")));
+    w.write_bits(crate::net_glue::int(&field("t")), 32);
+    let value = |key: &str| wire.get(key).map_or_else(String::new, |v| v.to_string());
+    write_text(&mut w, &value("c"), 24);
+    let names = bridge.get("CHAT_KINDS");
+    let kind = names.call("find", &[field("k")]);
+    w.write_bits(crate::net_glue::int(&kind).max(0), 4);
+    for (key, limit) in [("s", 48), ("d", 32), ("w", 48), ("m", 160)] {
+        write_text(&mut w, &value(key), limit);
+    }
+    let player = crate::any_dict::element(&field("x"))
+        .get("p")
+        .map_or(0, |v| crate::net_glue::int(&v));
+    w.write_varint(player.max(0));
+    tell(bridge, peer_id, 13, &PackedByteArray::from(w.bytes));
 }

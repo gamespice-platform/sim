@@ -200,7 +200,7 @@ fn message(bridge: &Obj, peer: i64, kind: i64, body: &PackedByteArray, request: 
     }
 }
 
-fn tell(bridge: &Obj, peer: i64, kind: i64, body: &PackedByteArray) {
+pub(crate) fn tell(bridge: &Obj, peer: i64, kind: i64, body: &PackedByteArray) {
     if peer <= 0 || body.is_empty() {
         return;
     }

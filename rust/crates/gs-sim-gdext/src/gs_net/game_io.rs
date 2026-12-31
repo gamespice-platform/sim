@@ -784,3 +784,23 @@ pub(crate) fn apply_seat(bridge: &mut Obj, r: &mut gs_sim_snapshot::Reader, buse
     }
     bridge.emit_signal("seat_changed", vslice![session, seated]);
 }
+
+pub(crate) fn send_chat(bridge: &mut Obj, peer: i64, wire: &VarDictionary) -> bool {
+    #[cfg(all(feature = "playlot", feature = "net_bits"))]
+    if super::playlot::BRIDGE.extends(bridge) {
+        static PLAYLOT: Stock = Stock::new("playlot_net_bridge.gd", &["send_chat"]);
+        if PLAYLOT.own(bridge) == 0 {
+            super::playlot::tell(bridge, peer, 12, &super::chat::write(bridge, wire));
+            return true;
+        }
+    }
+    #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+    if super::hungry::BRIDGE.extends(bridge) {
+        static HUNGRY: Stock = Stock::new("hungry_net_bridge.gd", &["send_chat"]);
+        if HUNGRY.own(bridge) == 0 {
+            super::hungry::events::send_chat(bridge, peer, wire);
+            return true;
+        }
+    }
+    false
+}

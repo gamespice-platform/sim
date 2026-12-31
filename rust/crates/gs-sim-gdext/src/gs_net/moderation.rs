@@ -23,13 +23,13 @@ thread_local! {
 fn new(script: &Option<Gd<Script>>) -> Option<Obj> {
     script.as_ref()?.clone().call("new", &[]).try_to().ok()
 }
-fn success(value: Variant) -> Option<Obj> {
+pub(crate) fn success(value: Variant) -> Option<Obj> {
     let mut result = RESULT.with(new)?;
     result.set("ok", &true.to_variant());
     result.set("_value", &value);
     Some(result)
 }
-fn fail(code: &str, message: &str, detail: &str) -> Option<Obj> {
+pub(crate) fn fail(code: &str, message: &str, detail: &str) -> Option<Obj> {
     let mut result = RESULT.with(new)?;
     let mut error = ERROR.with(new)?;
     error.set("code", &code.to_variant());

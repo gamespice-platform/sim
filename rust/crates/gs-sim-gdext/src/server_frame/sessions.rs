@@ -17,7 +17,7 @@ static SESSION: Stock = Stock::new(
 );
 static CVAR: Stock = Stock::new("gs_convar.gd", &["get_float"]);
 
-pub(super) fn sessions(server: &mut Obj, playing: bool) -> Vec<Obj> {
+pub(crate) fn sessions(server: &mut Obj, playing: bool) -> Vec<Obj> {
     let hooks = RUNTIME.own(server);
     if playing && hooks & 2 != 0 {
         return server

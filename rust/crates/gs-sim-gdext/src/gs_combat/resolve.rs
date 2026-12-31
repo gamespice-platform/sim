@@ -721,10 +721,16 @@ pub(crate) fn allow_peer(limiter: &mut Obj, key: i64) -> bool {
     if LIMITERS.own(limiter) != 0 || !LIMITERS.extends(limiter) {
         return limiter.call("allow", &[key.to_variant()]).booleanize();
     }
-    KEYS.with(|k| allow(k, limiter, key))
+    KEYS.with(|k| allow(k, limiter, key, 1.0))
 }
 
-fn allow(k: &Keys, limiter: &mut Obj, key: i64) -> bool {
+pub(crate) fn charge(limiter: &mut Obj, key: i64, cost: f64) -> bool {
+    if LIMITERS.own(limiter) != 0 || !LIMITERS.extends(limiter) {
+        return limiter.call("allow", vslice![key, cost]).booleanize();
+    }
+    KEYS.with(|k| allow(k, limiter, key, cost))
+}
+fn allow(k: &Keys, limiter: &mut Obj, key: i64, cost: f64) -> bool {
     let now = Time::singleton().get_ticks_msec() as i64;
     let rate: f64 = read(limiter, &k.rate);
     let burst: f64 = read(limiter, &k.burst);
@@ -762,8 +768,8 @@ fn allow(k: &Keys, limiter: &mut Obj, key: i64) -> bool {
             .get(key)
             .and_then(|e| e.try_to::<VarArray>().ok())
             .map_or(burst, |entry| refilled(&entry).0);
-        allowed = tokens >= 1.0;
-        let left = if allowed { tokens - 1.0 } else { tokens };
+        allowed = tokens >= cost;
+        let left = if allowed { tokens - cost } else { tokens };
         buckets.set(key, &varray![left, now].to_variant());
     });
     allowed
@@ -848,7 +854,7 @@ impl Desk {
         }
         if let Some(mut limiter) = held::<Object>(&self.manager, &k.limiter) {
             let allowed = if LIMITERS.own(&limiter) == 0 {
-                allow(k, &mut limiter, attacker)
+                allow(k, &mut limiter, attacker, 1.0)
             } else {
                 limiter
                     .call(&k.allow, &[attacker.to_variant()])

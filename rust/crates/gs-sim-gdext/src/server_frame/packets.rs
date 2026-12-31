@@ -184,7 +184,7 @@ fn rpc(
     );
     true
 }
-pub(super) fn send(
+pub(crate) fn send(
     server: &mut Obj,
     peer: i64,
     kind: &StringName,

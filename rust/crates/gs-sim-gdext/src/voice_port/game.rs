@@ -109,13 +109,13 @@ pub(super) fn client(callback: &Callable, method: &str) -> Option<Obj> {
         None
     }
 }
-fn peer_id(host: &Obj, peer: i64) -> i64 {
+pub(super) fn peer_id(host: &Obj, peer: i64) -> i64 {
     field(host, "bridge")
         .and_then(|bridge| table(&bridge, "_player_of_peer")?.get(peer))
         .and_then(|v| v.try_to().ok())
         .unwrap_or_default()
 }
-fn player(host: &Obj, peer: i64) -> Option<Obj> {
+pub(super) fn player(host: &Obj, peer: i64) -> Option<Obj> {
     if FC.own(host) & 16 != 0 || AIR.own(host) & 16 != 0 {
         return object(&host.clone().call("_player_of", vslice![peer]));
     }

@@ -27,7 +27,7 @@ static MUTE: Stock = Stock::new(
 const KIND: [&str; 7] = [
     "say", "action", "whisper", "system", "join", "leave", "admin",
 ];
-fn duplicate(message: &Obj) -> Option<Obj> {
+pub(super) fn duplicate(message: &Obj) -> Option<Obj> {
     if LINE.own(message) & 1 != 0 {
         return message.clone().call("duplicate_message", &[]).try_to().ok();
     }
@@ -166,7 +166,7 @@ fn trim_total(history: &Obj) {
         }
     }
 }
-fn append(history: &Obj, message: Obj) {
+pub(super) fn append(history: &Obj, message: Obj) {
     if HISTORY.own(history) & 1 != 0 {
         history.clone().call("append", &[message.to_variant()]);
         return;

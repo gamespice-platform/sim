@@ -1,6 +1,9 @@
 //! Shared voice transport. Host-supplied callbacks remain valid for custom games.
 use super::*;
+#[path = "chat.rs"]
+mod chat;
 use crate::stock::Stock;
+pub(crate) use chat::chat_callback;
 use godot::classes::Node;
 type Obj = Gd<Object>;
 static ROUTER: Stock = Stock::new("gs_voice_router.gd", &["relay", "is_muted"]);
