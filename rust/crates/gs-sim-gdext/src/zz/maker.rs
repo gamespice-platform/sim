@@ -71,6 +71,53 @@ fn spawn(node: &mut Obj, io: &mut Obj, actor: &Variant) {
     }
 }
 
+static ENTITY_MAKER: Stock = Stock::new("zz_entity_maker.gd", &["_input"]);
+static TEMPLATE: Stock = Stock::new("gs_map_template.gd", &[]);
+static IO: Stock = Stock::new("gs_map_io.gd", &["find"]);
+
+fn entity_maker(node: &mut Obj, io: &mut Obj, name: &str, actor: &Variant) -> bool {
+    if !matches!(name, "forcespawn" | "forcespawnatentityorigin") {
+        return false;
+    }
+    if !flag(node, "enabled") {
+        return true;
+    }
+    let target = key(node, "entitytemplate");
+    let templates = if IO.own(io) != 0 {
+        crate::zz_tick::rows(&io.call("find", vslice![target]))
+    } else {
+        crate::map_queue::resolve(io, target, Variant::nil(), Variant::nil())
+            .iter_shared()
+            .collect()
+    };
+    let mut made = 0i64;
+    for item in templates {
+        let Some(mut template) = crate::zz_tick::as_obj(&item) else {
+            continue;
+        };
+        if TEMPLATE.extends(&template)
+            && crate::map_entities::accept(
+                io,
+                &mut template,
+                &"ForceSpawn".to_variant(),
+                &GString::new().to_variant(),
+                actor,
+                &node.to_variant(),
+            )
+        {
+            made += 1;
+        }
+    }
+    let at = origin(node, io);
+    event(
+        io,
+        "maker_spawn",
+        vdict! {"maker"=>int(node,"index"),"at"=>at,"templates"=>made},
+    );
+    output(io, node, "OnEntitySpawned", actor.clone(), GString::new());
+    true
+}
+
 pub(crate) fn input(
     node: &mut Obj,
     io: &mut Obj,
@@ -78,6 +125,9 @@ pub(crate) fn input(
     param: &GString,
     actor: &Variant,
 ) -> Option<bool> {
+    if ENTITY_MAKER.extends(node) && ENTITY_MAKER.own(node) == 0 {
+        return Some(entity_maker(node, io, name, actor));
+    }
     if !MAKER.extends(node) || MAKER.own(node) & 1 != 0 {
         return None;
     }
@@ -198,6 +248,10 @@ impl GSSimZzTick {
     #[func]
     fn enable_maker(mut node: Obj, mut io: Obj, on: bool) {
         enable(&mut node, &mut io, on);
+    }
+    #[func]
+    fn entity_maker(mut node: Obj, mut io: Obj, name: GString, actor: Variant) -> bool {
+        entity_maker(&mut node, &mut io, &name.to_string(), &actor)
     }
     #[func]
     fn maker_input(

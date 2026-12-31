@@ -772,3 +772,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 767 | Route Zombie Zone horde alerts, screams, lures and bile targeting through Rust. |
 | 768 | Move Fatal Contact weapon signals, recoil and shot effects into Rust. |
 | 769 | Run spectator input, targets, free camera and death transitions in Rust. |
+| 770 | Move entity maker and NPC scheduler callbacks to Rust. |

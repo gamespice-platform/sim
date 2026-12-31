@@ -507,6 +507,11 @@ impl GSSimNpcAiSched {
             .unwrap_or_else(|_| Callable::invalid());
         let mut out = Vec::new();
         if source.is_valid() {
+            #[cfg(feature = "npc_ai_think")]
+            if let Some(positions) = scheduler_positions(&source) {
+                *self.players.borrow_mut() = positions.into_iter().map(v3).collect();
+                return;
+            }
             let found = source.call(&[]);
             if let Ok(points) = found.try_to::<PackedVector3Array>() {
                 out.extend(points.as_slice().iter().map(|&p| v3(p)));
@@ -550,7 +555,7 @@ impl GSSimNpcAiSched {
             let npc = slot.npc.try_to::<Gd<Object>>().ok();
             let pos = npc.as_ref().map_or(Vector3::ZERO, npc::position);
             let engaged = at.tick < slot.alert_until || npc.as_ref().is_some_and(npc::has_target);
-            let unseen = looks && !source.call(&[pos.to_variant()]).booleanize();
+            let unseen = looks && !visible(&source, pos);
             let near =
                 (!players.is_empty()).then(|| sched::nearest(players.iter().copied(), v3(pos)));
             // Script may have unregistered it, moving another here.
@@ -563,6 +568,63 @@ impl GSSimNpcAiSched {
             }
         }
     }
+}
+
+#[cfg(feature = "npc_ai_think")]
+fn scheduler_positions(source: &Callable) -> Option<Vec<Vector3>> {
+    if source.get_bound_arguments_count() != 0 {
+        return None;
+    }
+    let owner = source.object()?;
+    let spawner = match source.method_name()?.to_string().as_str() {
+        "candidate_positions" => owner,
+        "_spawner_positions" => {
+            static LOD: crate::stock::Stock =
+                crate::stock::Stock::new("gs_game_npc_lod.gd", &["_spawner_positions"]);
+            if !LOD.extends(&owner) || LOD.own(&owner) != 0 {
+                return None;
+            }
+            let Some(spawner) = owner.get("spawner").try_to::<Gd<Object>>().ok() else {
+                return Some(Vec::new());
+            };
+            spawner
+        }
+        _ => return None,
+    };
+    crate::gs_npc::ticks::candidate_positions(&spawner)
+}
+
+fn visible(source: &Callable, pos: Vector3) -> bool {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain",
+        feature = "crowd"
+    ))]
+    if source.get_bound_arguments_count() == 0
+        && source
+            .method_name()
+            .is_some_and(|name| name == "seen_by_survivors")
+        && let Some(horde) = source.object()
+    {
+        static HORDE: crate::stock::Stock =
+            crate::stock::Stock::new("zz_horde.gd", &["seen_by_survivors"]);
+        if HORDE.extends(&horde)
+            && HORDE.own(&horde) == 0
+            && let Ok(mut table) = horde
+                .get("tables")
+                .try_to::<Gd<crate::zz::horde::GSSimZzHorde>>()
+        {
+            let survivors = horde.get("_survivors").to();
+            return table
+                .bind_mut()
+                .seen_by(horde, survivors, pos + Vector3::UP * 1.4);
+        }
+    }
+    source.call(&[pos.to_variant()]).booleanize()
 }
 
 fn v3(v: Vector3) -> Vec3 {

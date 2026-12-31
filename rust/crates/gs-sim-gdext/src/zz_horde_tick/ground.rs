@@ -323,7 +323,7 @@ pub(super) fn origin(horde: &mut Obj) -> Vector3 {
     let hints = dict(horde, "_doc")
         .get("zombie_spawns")
         .and_then(|v| v.try_to::<godot::builtin::AnyArray>().ok())
-        .unwrap_or_default();
+        .unwrap_or_else(crate::any_dict::no_array);
     let mut order = (0..hints.len()).collect::<Vec<_>>();
     for (draw, i) in (1..order.len()).rev().enumerate() {
         let j = (crate::random::unit_at(key, draw as i64) * (i + 1) as f64) as usize % (i + 1);

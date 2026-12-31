@@ -437,6 +437,29 @@ fn reclaim(k: &Keys, mut spawner: Gd<Object>) {
     }
 }
 
+/// The LOD service reads the positions recorded when the spawner took the list.
+pub(crate) fn candidate_positions(spawner: &Gd<Object>) -> Option<Vec<Vector3>> {
+    static SOURCE: Stock = Stock::new("gs_npc_spawner.gd", &["candidate_positions"]);
+    if !SOURCE.extends(spawner) || SOURCE.own(spawner) != 0 {
+        return None;
+    }
+    let perception = held::<Object>(spawner, &StringName::from("_perception"))?;
+    if read::<bool>(&perception, &StringName::from("rows")) {
+        return Some(KEYS.with(|k| places(k, spawner, &perception)));
+    }
+    let positions = spawner
+        .get("_candidate_positions")
+        .try_to::<AnyDictionary>()
+        .ok()?;
+    Some(
+        positions
+            .values_array()
+            .iter_shared()
+            .filter_map(|pos| pos.try_to().ok())
+            .collect(),
+    )
+}
+
 /// Where this tick's candidates are.
 fn places(k: &Keys, spawner: &Gd<Object>, perception: &Gd<Object>) -> Vec<Vector3> {
     if read::<bool>(perception, &k.rows) {
