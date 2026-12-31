@@ -260,6 +260,11 @@ fn cycle(slide: bool, time: f64, interval: f64) -> (f64, f64) {
     (wait, time.min(gap - wait - 0.02).max(0.05))
 }
 
+/// [`punch`] for a pose outside a view.
+pub(crate) fn punch_pose(pose: &mut Gd<Object>, recoil: Vector2, signed: bool) {
+    KEYS.with(|k| punch(pose, recoil, signed, k));
+}
+
 /// `AwWeaponPose.punch`: a recoil of pitch and yaw goes into the pose's springs.
 fn punch(pose: &mut Gd<Object>, recoil: Vector2, signed: bool, k: &Keys) {
     if !recoil.is_finite() {

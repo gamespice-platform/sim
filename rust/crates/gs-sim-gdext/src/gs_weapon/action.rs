@@ -101,6 +101,10 @@ pub(super) fn catch(pose: &mut Obj) {
         pose.call("catch", &[]);
         return;
     }
+    catch_stock(pose)
+}
+
+pub(crate) fn catch_stock(pose: &mut Obj) {
     pose.set("_windup_target", &(-1.0f64).to_variant());
     for key in ["_windup_w", "_windup_f", "_windup_hold"] {
         pose.set(key, &0.0f64.to_variant())

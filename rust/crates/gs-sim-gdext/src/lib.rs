@@ -897,6 +897,7 @@ mod player_zones;
 mod players;
 #[cfg(any(feature = "brain", feature = "clips"))]
 mod pool;
+mod port_arena_weapons;
 #[cfg(feature = "pose")]
 mod pose;
 #[cfg(feature = "world_hold")]
