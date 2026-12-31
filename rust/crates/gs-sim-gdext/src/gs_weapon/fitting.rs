@@ -1,6 +1,8 @@
 //! Attachment wire order and the definition a weapon keeps after a refit.
 use super::inventory;
+mod choices;
 use crate::stock::Stock;
+pub(crate) use choices::{choices, error, toggle, validate};
 use godot::classes::Script;
 use godot::prelude::*;
 use godot::tools::try_load;
@@ -19,6 +21,7 @@ static CATALOGUE: Stock = Stock::new(
         "fit_fresh",
         "conform",
         "_clashes",
+        "toggle",
     ],
 );
 static ATTACHMENT: Stock = Stock::new(
@@ -275,7 +278,7 @@ pub(crate) fn from_state(class: &mut Obj, data: &VarDictionary) -> Option<Obj> {
     Some(fit)
 }
 
-pub(super) fn duplicate(fit: &Obj, table: &VarDictionary) -> Option<Obj> {
+pub(crate) fn duplicate(fit: &Obj, table: &VarDictionary) -> Option<Obj> {
     let mut class = fit.get_script()?.upcast::<Object>();
     let mut copy = fitting(&mut class, &fit.get("weapon_id"));
     copy.set("_fitted", &table.duplicate_shallow().to_variant());

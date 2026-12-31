@@ -396,7 +396,7 @@ fn chosen(menu: &mut Obj, look: &Obj, items: &[Item], selected: &StringName, hel
     let Some(mut cat) = catalogue(&weapons) else {
         return;
     };
-    let choices = cat.call("choices_for", vslice![def]).to::<VarDictionary>();
+    let choices = crate::gs_weapon::fitting::choices(&mut cat, &def);
     let mut choices: Vec<_> = choices
         .iter_shared()
         .filter_map(|(mount, ids)| {

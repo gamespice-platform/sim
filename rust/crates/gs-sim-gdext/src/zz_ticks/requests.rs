@@ -1,4 +1,6 @@
 //! The transport supplies the peer id. Client requests carry only the intent and its data.
+#[cfg(feature = "weapon")]
+pub(crate) mod fittings;
 use super::{GSSimZzNetworkNode, Obj, ask, at, flag, int, obj, real};
 use crate::net_bits::stream::write_text;
 use godot::prelude::*;
@@ -80,11 +82,13 @@ fn request(mut bridge: Obj, message: Obj) {
                 return;
             }
             if int(&message, "kind") == 4 {
-                let mut asked = VarDictionary::new();
-                asked.set("id", &weapon);
-                asked.set("code", code);
-                asked.set("ok", true);
-                bridge.call("_fit_asked", &[peer.to_variant(), asked.to_variant()]);
+                #[cfg(feature = "weapon")]
+                fittings::request(&mut bridge, peer, &weapon, code);
+                #[cfg(not(feature = "weapon"))]
+                bridge.call(
+                    "_fit_asked",
+                    vslice![peer, vdict! {"id"=>weapon,"code"=>code,"ok"=>true}],
+                );
             } else if let Some(mut owner) = player(&bridge, peer)
                 && let Some(mut layer) =
                     obj(&bridge, "game").and_then(|game| obj(&game, "weapon_layer"))

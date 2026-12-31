@@ -128,12 +128,11 @@ fn send(client: &Obj, fit: &mut Obj) {
     if let Some(bridge) = obj(client, "bridge").filter(|_| !flag(client, "_offline")) {
         let code = fitting::encode(&mut cat, &def, fit);
         crate::zz_ticks::net::ask_item(bridge, &GString::from(&id), Some(code), false);
-    } else if let (Some(mut game), Some(player)) = (
+    } else if let (Some(mut game), Some(mut player)) = (
         obj(client, "game").filter(|game| flag(game, "authoritative")),
         obj(client, "player"),
-    ) && let Ok(result) = game
-        .call("fit_weapon", vslice![player, id, fit])
-        .try_to::<Obj>()
+    ) && let Some(result) =
+        crate::zz_ticks::net::requests::fittings::fit(&mut game, &mut player, &id, fit)
     {
         notice(&mut game, &result);
     }
@@ -218,18 +217,14 @@ fn change(client: &mut Obj, id: &StringName, mount: &StringName, attachment: &St
         return;
     };
     let mut saved = saved(client);
-    let Some(mut old) = saved
+    let Some(old) = saved
         .get(id)
         .and_then(|v| v.try_to::<Obj>().ok())
         .or_else(|| fitting::decode(&mut cat, &def, 0))
     else {
         return;
     };
-    let copy = old.call("duplicate_fitting", &[]);
-    let Ok(result) = cat
-        .call("toggle", vslice![def, copy, mount, attachment])
-        .try_to::<Obj>()
-    else {
+    let Some(result) = fitting::toggle(&mut cat, &def, &old, mount, attachment) else {
         return;
     };
     if !flag(&result, "ok") {
