@@ -2,7 +2,7 @@
 //! and a script method runs only when a client, a line of input or a timer is due.
 
 mod boards;
-mod chat;
+pub(crate) mod chat;
 mod client_packets;
 mod events;
 pub(crate) mod nodes;

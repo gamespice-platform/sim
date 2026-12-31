@@ -47,6 +47,7 @@ pub(crate) mod input_path;
     )
 ))]
 pub(crate) mod match_link;
+pub(crate) mod moderation;
 pub(crate) mod player_work;
 #[cfg(all(feature = "playlot", feature = "net_bits"))]
 pub(crate) mod playlot;

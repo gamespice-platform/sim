@@ -42,7 +42,7 @@ pub(crate) fn add(transport: &mut Obj, port: i64, claim: Callable, handle: Calla
     side.call("add_handler", vslice![claim, handle]);
     true
 }
-fn address(raw: &GString, default_port: i64) -> VarDictionary {
+pub(crate) fn address(raw: &GString, default_port: i64) -> VarDictionary {
     let text = raw.to_string();
     let mut host = text.trim();
     let mut scheme = String::new();

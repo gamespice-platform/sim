@@ -74,7 +74,7 @@ pub(super) fn clean(raw: &GString, limit: i64) -> GString {
     }
     GString::from(text)
 }
-fn silenced(session: &mut Obj) -> bool {
+pub(crate) fn silenced(session: &mut Obj) -> bool {
     if SESSION.own(session) & 4 != 0 {
         return session.call("is_silenced", &[]).booleanize();
     }

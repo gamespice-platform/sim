@@ -22,16 +22,26 @@ fn handler(callback: &Callable, method: &str, hook: &Stock, mask: u32) -> Option
     callback.object().filter(|owner| stock(hook, owner, mask))
 }
 fn mute_check(router: &Obj, peer: i64) -> bool {
-    if let Some(mut registry) = field(router, "_registry_script")
-        && let Some(mut source) = object(&registry.call(
-            "get_service",
-            &[StringName::from("gs_mute_source").to_variant()],
-        ))
-        && source.has_method("is_voice_muted")
-    {
-        return source
-            .call("is_voice_muted", &[peer.to_variant()])
-            .booleanize();
+    if let Some(mut registry) = field(router, "_registry_script") {
+        let mut sources = registry.get("_services").to::<VarDictionary>();
+        let key = StringName::from("gs_mute_source");
+        let source = if let Some(value) = sources.get(&key) {
+            let source = object(&value);
+            if source.is_none() {
+                sources.remove(&key);
+            }
+            source
+        } else {
+            None
+        };
+        if let Some(mut source) = source
+            && source.has_method("is_voice_muted")
+        {
+            if let Some(answer) = crate::gs_net::moderation::muted(&mut source, peer, true) {
+                return answer;
+            }
+            return source.call("is_voice_muted", vslice![peer]).booleanize();
+        }
     }
     manager::has(router, "_muted", peer)
 }
@@ -201,6 +211,10 @@ pub struct GSSimGameServices {
 }
 #[godot_api]
 impl GSSimGameServices {
+    #[func(gd_self)]
+    fn _subject_for_peer(this: Gd<Self>, peer_id: i64) -> GString {
+        crate::gs_net::moderation::subject_key(&this.upcast(), peer_id).unwrap_or_default()
+    }
     #[func(gd_self)]
     fn _send_voice(this: Gd<Self>, peer_id: i64, payload: PackedByteArray) {
         game::deliver(&this.upcast(), peer_id, payload);
