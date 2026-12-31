@@ -7,7 +7,9 @@ use godot::prelude::*;
 use super::bot_probe::usec;
 use super::bots::GSSimFcBotTick;
 use super::{as_object, bot_world, float, int, object};
+use crate::bot_table::GSSimBotTable;
 use crate::roster_bots::GSSimRosterBots;
+use crate::tier::GSSimThinkTier;
 
 /// `script.name += by`, a static counter.
 pub(super) fn count(script: &mut Gd<Object>, name: &str, by: i64) {
@@ -41,14 +43,14 @@ impl GSSimFcBotTick {
         clock: (i64, f64),
         out: &Variant,
     ) -> bool {
-        let Some(mut table) = as_object(&table) else {
+        let Ok(mut table) = table.try_to::<Gd<GSSimBotTable>>() else {
             return false;
         };
         if !commands.get("synced").booleanize() {
             self.sync(commands, &mut table, players, minds);
         }
         let mut own = self.script("commands");
-        let n = int(&pending.call("size", &[]));
+        let n = super::bots::size(pending);
         let done = self.press(commands, table, tiers, players, minds, pending, clock, out);
         count(
             &mut own,
@@ -66,7 +68,7 @@ impl GSSimFcBotTick {
     fn press(
         &self,
         commands: &Gd<Object>,
-        mut table: Gd<Object>,
+        mut table: Gd<GSSimBotTable>,
         tiers: &Variant,
         players: &Variant,
         minds: &Variant,
@@ -180,52 +182,49 @@ impl GSSimFcBotTick {
         let got = if tiers.is_nil() {
             // With the tiers off, who is near comes from the world's contact columns (none: every bot thinks every tick).
             let near = world.and_then(|world| bot_world::table(&world));
-            let [ids, positions, flags, teams] = match &near {
-                Some(near) => ["ids", "positions", "flags", "teams"].map(|column| near.get(column)),
-                None => [
-                    PackedInt64Array::new().to_variant(),
-                    PackedVector3Array::new().to_variant(),
-                    PackedInt32Array::new().to_variant(),
-                    PackedInt32Array::new().to_variant(),
-                ],
-            };
-            let every = if ids.call("is_empty", &[]).booleanize() {
+            let ids = near
+                .as_ref()
+                .and_then(|near| near.get("ids").try_to::<PackedInt64Array>().ok())
+                .unwrap_or_default();
+            let positions = near
+                .as_ref()
+                .and_then(|near| near.get("positions").try_to().ok())
+                .unwrap_or_default();
+            let flags = near
+                .as_ref()
+                .and_then(|near| near.get("flags").try_to().ok())
+                .unwrap_or_default();
+            let teams = near
+                .as_ref()
+                .and_then(|near| near.get("teams").try_to().ok())
+                .unwrap_or_default();
+            let every = if ids.is_empty() {
                 1
             } else {
                 int(&bots.get("_every"))
             };
-            table.call(
-                "act_flat",
-                &[
-                    tick.to_variant(),
-                    tick_rate.to_variant(),
-                    ints.to_variant(),
-                    floats.to_variant(),
-                    ats.to_variant(),
-                    recoil.to_variant(),
-                    every.to_variant(),
-                    bots.get("think_near"),
-                    shared.to_variant(),
-                    ids,
-                    positions,
-                    flags,
-                    teams,
-                ],
+            table.bind_mut().act_flat(
+                tick,
+                tick_rate,
+                ints,
+                floats,
+                ats,
+                recoil,
+                every,
+                float(&bots.get("think_near")),
+                shared,
+                ids,
+                positions,
+                flags,
+                teams,
             )
         } else {
-            table.call(
-                "act",
-                &[
-                    tick.to_variant(),
-                    tick_rate.to_variant(),
-                    ints.to_variant(),
-                    floats.to_variant(),
-                    ats.to_variant(),
-                    recoil.to_variant(),
-                    tiers.clone(),
-                    shared.to_variant(),
-                ],
-            )
+            let Ok(tier) = tiers.try_to::<Gd<GSSimThinkTier>>() else {
+                return false;
+            };
+            table
+                .bind_mut()
+                .act(tick, tick_rate, ints, floats, ats, recoil, tier, shared)
         };
         if acted != 0 {
             count_at(
@@ -235,7 +234,6 @@ impl GSSimFcBotTick {
                 usec() - acted,
             );
         }
-        let got = got.try_to::<PackedFloat64Array>().unwrap_or_default();
         if !native
             .bind()
             .take(got, minds, players, pending, out.clone())
@@ -250,7 +248,7 @@ impl GSSimFcBotTick {
     fn sync(
         &self,
         commands: &mut Gd<Object>,
-        table: &mut Gd<Object>,
+        table: &mut Gd<GSSimBotTable>,
         players: &Variant,
         minds: &Variant,
     ) {
@@ -261,36 +259,32 @@ impl GSSimFcBotTick {
             *moves = int(&self.constant("coast_moves"));
             *fires = int(&self.constant("coast_fires"));
         }
-        table.call("set_sprint", &[self.constant("sprint")]);
-        let synced = table
-            .call(
-                "set_rules",
-                &[
-                    rules.to_variant(),
-                    self.constant("cook_sec"),
-                    self.constant("give_up_sec"),
-                ],
-            )
-            .booleanize();
+        let mut table = table.bind_mut();
+        table.set_sprint(int(&self.constant("sprint")));
+        let synced = table.set_rules(
+            rules,
+            float(&self.constant("cook_sec")),
+            float(&self.constant("give_up_sec")),
+        );
         commands.set("synced", &synced.to_variant());
-        for i in 0..int(&minds.call("size", &[])) {
-            let at = [i.to_variant()];
-            if players.call("get", &at).is_nil() {
+        let (Ok(players), Ok(minds)) = (players.try_to::<AnyArray>(), minds.try_to::<AnyArray>())
+        else {
+            return;
+        };
+        for (i, mind) in minds.iter_shared().enumerate() {
+            if players.get(i).is_none_or(|v| v.is_nil()) {
                 continue;
             }
-            let Some(mind) = as_object(&minds.call("get", &at)) else {
+            let Some(mind) = as_object(&mind) else {
                 continue;
             };
-            table.call(
-                "import_throw",
-                &[
-                    i.to_variant(),
-                    mind.get("throw_stage"),
-                    mind.get("throw_view"),
-                    mind.get("throw_back"),
-                    mind.get("throw_at"),
-                    mind.get("throw_cook_from"),
-                ],
+            table.import_throw(
+                i as i64,
+                int(&mind.get("throw_stage")),
+                mind.get("throw_view").try_to().unwrap_or_default(),
+                int(&mind.get("throw_back")),
+                int(&mind.get("throw_at")),
+                int(&mind.get("throw_cook_from")),
             );
         }
     }

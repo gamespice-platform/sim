@@ -218,7 +218,7 @@ impl GSSimBotTable {
     /// by player id (`GSSimPlayerState` API 16); null stops it.
     #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
     #[func]
-    fn tell_to(&mut self, players: Option<Gd<crate::player_state::GSSimPlayerState>>) {
+    pub(crate) fn tell_to(&mut self, players: Option<Gd<crate::player_state::GSSimPlayerState>>) {
         crate::calls::hit("GSSimBotTable.tell_to");
         self.told = players;
     }
@@ -233,7 +233,7 @@ impl GSSimBotTable {
     /// Row [param row] is in the middle of a throw: its stage, the view it holds, the slot to draw again, and the ticks
     /// it began and was cooked from. [method import_row] clears it, so call this after.
     #[func]
-    fn import_throw(
+    pub(crate) fn import_throw(
         &mut self,
         row: i64,
         stage: i64,
@@ -257,7 +257,12 @@ impl GSSimBotTable {
     /// fire button of each, the attack button, and the move and fire buttons a coast repeats; a throw is cooked for
     /// [param cook_sec] and given up after [param give_up_sec].
     #[func]
-    fn set_rules(&mut self, ints: PackedInt64Array, cook_sec: f64, give_up_sec: f64) -> bool {
+    pub(crate) fn set_rules(
+        &mut self,
+        ints: PackedInt64Array,
+        cook_sec: f64,
+        give_up_sec: f64,
+    ) -> bool {
         crate::calls::hit("GSSimBotTable.set_rules");
         let v = ints.as_slice();
         if v.len() != RULE_INTS {
@@ -279,7 +284,7 @@ impl GSSimBotTable {
     /// throwing, and with no person engaged (API 159). 0, the default, adds none; put it in the coast's move buttons
     /// too.
     #[func]
-    fn set_sprint(&mut self, button: i64) {
+    pub(crate) fn set_sprint(&mut self, button: i64) {
         crate::calls::hit("GSSimBotTable.set_sprint");
         self.rules.sprint = button;
     }
@@ -295,7 +300,7 @@ impl GSSimBotTable {
     /// logged and nothing taken, when they do not line up.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn act(
+    pub(crate) fn act(
         &mut self,
         tick: i64,
         tick_rate: f64,
@@ -325,7 +330,7 @@ impl GSSimBotTable {
     /// columns (flag 1: alive; team 0 fights everybody).
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn act_flat(
+    pub(crate) fn act_flat(
         &mut self,
         tick: i64,
         tick_rate: f64,
@@ -385,7 +390,7 @@ impl GSSimBotTable {
 
     /// Row [param row] thinks every tick until its next decision (its brain went).
     #[func]
-    fn stop(&mut self, row: i64) -> bool {
+    pub(crate) fn stop(&mut self, row: i64) -> bool {
         crate::calls::hit("GSSimBotTable.stop");
         usize::try_from(row).is_ok_and(|r| self.table.stop(r))
     }
@@ -394,7 +399,7 @@ impl GSSimBotTable {
     /// then row, recoil yaw, recoil pitch per thinking row]`. Bots in [param woken] always think; nobody coasts unless
     /// [param coasting]; a firing row coasts with a bit of [param attack] held.
     #[func]
-    fn begin(
+    pub(crate) fn begin(
         &mut self,
         tick: i64,
         coasting: bool,
@@ -419,7 +424,7 @@ impl GSSimBotTable {
     /// [param recoil] holds an 18-value row (see gs-sim-weapon's `recoil_preview`) per row of [param firing]. Empty,
     /// with an error logged, when they do not line up.
     #[func]
-    fn coast(
+    pub(crate) fn coast(
         &mut self,
         tick: i64,
         tick_rate: f64,

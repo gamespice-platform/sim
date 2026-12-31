@@ -440,7 +440,13 @@ impl GSSimRosterBots {
     /// The brain and the own contact of each of the [param pending] rows of [param minds], in order, onto the script's
     /// typed arrays [param brains] and [param mes].
     #[func]
-    fn thinkers(&self, pending: AnyArray, minds: AnyArray, brains: Variant, mes: Variant) {
+    pub(crate) fn thinkers(
+        &self,
+        pending: AnyArray,
+        minds: AnyArray,
+        brains: Variant,
+        mes: Variant,
+    ) {
         crate::calls::hit("GSSimRosterBots.thinkers");
         for row in pending.iter_shared() {
             let mind = mind_at(&minds, &row);
@@ -456,7 +462,7 @@ impl GSSimRosterBots {
     /// The [param intents] of the same rows onto their minds. Returns the rows whose word in [param words] is 0: gs-sim
     /// left those brains out, and they think by themselves.
     #[func]
-    fn thought(
+    pub(crate) fn thought(
         &self,
         pending: AnyArray,
         minds: AnyArray,
@@ -478,7 +484,7 @@ impl GSSimRosterBots {
     /// `coast`'s answer [param got] onto the [param coasting] bots, their command pairs into [param out]. False, with
     /// nothing written, when a bot has no pair yet.
     #[func]
-    fn coast(
+    pub(crate) fn coast(
         &self,
         got: PackedFloat64Array,
         coasting: PackedInt32Array,

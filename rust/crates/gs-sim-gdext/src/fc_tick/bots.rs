@@ -1,5 +1,5 @@
 //! Fatal Contact's bot tick (fc_bot_threads.gd, fc_bot_coast.gd, fc_bot_state.gd, fc_bot_think_all.gd): the begin
-//! pass, the brains and the finish. The state stays on the game's own objects; a brain's `think` is still asked.
+//! pass, the brains and the finish. A game's own brain can override the stock think step.
 
 use godot::builtin::AnyArray;
 use godot::prelude::*;
@@ -9,6 +9,9 @@ use super::bot_probe::{Probe, usec};
 use super::bot_refresh::Begun;
 use super::{as_object, bot_world, int, object};
 use crate::bot_seats::GSSimBotSeats;
+use crate::bot_table::GSSimBotTable;
+use crate::roster_bots::GSSimRosterBots;
+use crate::roster_setup::GSSimRosterSetup;
 
 const CHANNEL: &str = "fc.bots";
 
@@ -62,10 +65,6 @@ fn one_of(like: &Variant, one: &Gd<Object>) -> Variant {
     let made = like.call("slice", &[0.to_variant(), 0.to_variant()]);
     made.call("append", &[one.to_variant()]);
     made
-}
-
-fn ints(of: &Variant) -> PackedInt32Array {
-    of.try_to::<PackedInt32Array>().unwrap_or_default()
 }
 
 #[godot_api]
@@ -235,11 +234,11 @@ impl GSSimFcBotTick {
         state: &Gd<Object>,
         out: &Variant,
     ) {
-        let table = object(state, "_table");
+        let table = object(state, "_table").and_then(|v| v.try_cast::<GSSimBotTable>().ok());
         for &i in rows.as_slice() {
             self.stand(minds, i as i64, out);
             if let Some(mut table) = table.clone() {
-                table.call("stop", &[(i as i64).to_variant()]);
+                table.bind_mut().stop(i as i64);
             }
         }
     }
@@ -283,50 +282,43 @@ impl GSSimFcBotTick {
             }
             return;
         };
-        let coasting = ints(&native.call("coasting", &[]));
+        let coasting = native.bind().coasting();
         let mut firing = if bots.get("recoil_compensation").booleanize() {
-            ints(&native.call("firing", &[]))
+            native.bind().firing()
         } else {
             PackedInt32Array::new()
         };
         let mut recoil = PackedFloat64Array::new();
-        if !firing.is_empty() {
-            recoil = native
-                .call(
-                    "recoil",
-                    &[
-                        minds.clone(),
-                        players.clone(),
-                        firing.to_variant(),
-                        bots.get("recoil_control"),
-                    ],
-                )
-                .try_to::<PackedFloat64Array>()
-                .unwrap_or_default();
-            firing = ints(&native.call("firing", &[]));
+        if !firing.is_empty()
+            && let (Ok(minds), Ok(players)) =
+                (minds.try_to::<AnyArray>(), players.try_to::<AnyArray>())
+        {
+            recoil = native.bind_mut().recoil(
+                minds,
+                players,
+                firing,
+                super::float(&bots.get("recoil_control")),
+            );
+            firing = native.bind().firing();
         }
         self.lap("bt_gate", gate);
-        let thinking = ints(&native.call("thinking", &[]));
+        let thinking = native.bind().thinking();
         if !thinking.is_empty() {
             let setup = self.lap_start();
             if self.set_up(&mut native, game, world, players, minds) {
-                pending.call(
-                    "append_array",
-                    &[Array::<i64>::from_iter(
-                        ints(&native.call("thinking", &[]))
-                            .as_slice()
-                            .iter()
-                            .map(|&i| i as i64),
-                    )
-                    .to_variant()],
-                );
+                pending.call("append_array", &[native.bind().thinking().to_variant()]);
             } else {
-                let rows = ints(&native.call("thinking", &[]));
+                let rows = native
+                    .bind()
+                    .thinking()
+                    .iter_shared()
+                    .map(|i| i as i32)
+                    .collect();
                 self.stand_rows(&rows, minds, &state, out);
             }
             self.lap("bt_setup", setup);
         }
-        let standing = ints(&native.call("standing", &[]));
+        let standing = native.bind().standing();
         self.stand_rows(&standing, minds, &state, out);
         if coasting.is_empty() {
             return;
@@ -369,22 +361,17 @@ impl GSSimFcBotTick {
             .iter()
             .map(|&id| id as i32)
             .collect();
-        let Some(mut table) = object(&state, "_table") else {
+        let Some(mut table) =
+            object(&state, "_table").and_then(|v| v.try_cast::<GSSimBotTable>().ok())
+        else {
             return PackedFloat64Array::new();
         };
-        let coasting_on = bot_world::coasting_on(&self.script("bots")).to_variant();
-        let got = table
-            .call(
-                "begin",
-                &[
-                    tick.to_variant(),
-                    coasting_on,
-                    woken.to_variant(),
-                    self.constant("attack"),
-                ],
-            )
-            .try_to::<PackedFloat64Array>()
-            .unwrap_or_default();
+        let got = table.bind_mut().begin(
+            tick,
+            bot_world::coasting_on(&self.script("bots")),
+            woken,
+            int(&self.constant("attack")),
+        );
         let head = got.as_slice();
         let (bodies, firing) = if head.len() >= 2 {
             (head[0] as i64, head[1] as i64)
@@ -413,9 +400,11 @@ impl GSSimFcBotTick {
         minds: &Variant,
         tick: i64,
         tick_rate: f64,
-    ) -> Option<Gd<Object>> {
+    ) -> Option<Gd<GSSimRosterSetup>> {
         let mut setup = self.script("roster_setup");
-        let mut native = bot_world::made(&mut setup)?;
+        let mut native = bot_world::made(&mut setup)?
+            .try_cast::<GSSimRosterSetup>()
+            .ok()?;
         let head = got.as_slice();
         let mut world = world.clone();
         if head.len() >= 2 && head.len() as i64 > 2 + head[0] as i64 + head[1] as i64 {
@@ -426,27 +415,35 @@ impl GSSimFcBotTick {
             }
             self.personas(&mut world);
         }
-        let make = setup.call(
-            "maker",
-            &[
-                game.to_variant(),
-                world.to_variant(),
-                players.clone(),
-                minds.clone(),
-                tick.to_variant(),
-            ],
+        let players = players.try_to::<AnyArray>().ok()?;
+        let minds = minds.try_to::<AnyArray>().ok()?;
+        let mut bots = self.script("bots");
+        let began = native.bind_mut().begin_with(
+            got.clone(),
+            minds.clone(),
+            players.clone(),
+            int(&world.get("persona_epoch")),
+            |i| {
+                let Some(player) = players.get(i) else {
+                    return false;
+                };
+                let Some(mind) = minds.get(i) else {
+                    return false;
+                };
+                bots.call(
+                    "make_brain",
+                    &[
+                        game.to_variant(),
+                        player,
+                        mind,
+                        tick.to_variant(),
+                        world.to_variant(),
+                    ],
+                )
+                .booleanize()
+            },
         );
-        let began = native.call(
-            "begin",
-            &[
-                got.to_variant(),
-                minds.clone(),
-                players.clone(),
-                world.get("persona_epoch"),
-                make,
-            ],
-        );
-        if !began.booleanize() {
+        if !began {
             return None;
         }
         let taken = int(&setup.get("taken")) + 1;
@@ -457,7 +454,7 @@ impl GSSimFcBotTick {
     /// FcBotCoast._set_up: the thinking bots' brain steps, as gs-sim's plan names them.
     fn set_up(
         &self,
-        native: &mut Gd<Object>,
+        native: &mut Gd<GSSimRosterSetup>,
         game: &Gd<Object>,
         world: &mut Gd<Object>,
         players: &Variant,
@@ -469,79 +466,83 @@ impl GSSimFcBotTick {
         let Some(table) = bot_world::filled_table(&contacts, world) else {
             return false;
         };
-        let Some(mut sim) = object(&contacts, "_sim") else {
-            return false;
-        };
-        let base = self.base_of(world, game);
-        native.call(
-            "gather",
-            &[
-                minds.clone(),
-                players.clone(),
-                table.get("_index"),
-                world.get("plan_gen"),
-            ],
-        );
-        let rows = native.call("rows", &[]);
-        if size(&rows) == 0 {
-            return true;
-        }
-        let objective = match object(world, "objective") {
-            Some(o) if o.get("active").booleanize() => o.to_variant(),
-            _ => Variant::nil(),
-        };
-        let revision = base.map_or(0, |b| int(&b.get("revision"))).to_variant();
-        let acts = sim.call(
-            "setup_plan",
-            &[
-                native.call("ids", &[]),
+        #[cfg(not(feature = "contacts"))]
+        return false;
+        #[cfg(feature = "contacts")]
+        {
+            let Some(mut sim) = object(&contacts, "_sim")
+                .and_then(|v| v.try_cast::<crate::contacts::GSSimBotContacts>().ok())
+            else {
+                return false;
+            };
+            let base = self.base_of(world, game);
+            let (Ok(minds), Ok(players), Ok(index)) = (
+                minds.try_to::<AnyArray>(),
+                players.try_to::<AnyArray>(),
+                table.get("_index").try_to(),
+            ) else {
+                return false;
+            };
+            native
+                .bind_mut()
+                .gather(minds.clone(), players, index, int(&world.get("plan_gen")));
+            let rows = native.bind().rows();
+            if rows.is_empty() {
+                return true;
+            }
+            let objective = object(world, "objective").filter(|o| o.get("active").booleanize());
+            let revision = base.map_or(0, |b| int(&b.get("revision")));
+            let acts = sim.bind_mut().setup_plan(
+                native.bind().ids(),
                 rows.clone(),
-                native.call("flags", &[]),
-                world.get("plan_epoch"),
+                native.bind().flags(),
+                int(&world.get("plan_epoch")),
                 revision,
-                (!objective.is_nil()).to_variant(),
-            ],
-        );
-        let planned = size(&acts) == size(&rows);
-        if planned {
-            count(&mut self.script("coast"), "planned", size(&rows));
-        } else {
-            // No plan: every step is taken, and the next plan starts over.
-            let epoch = int(&world.get("plan_epoch")) + 1;
-            world.set("plan_epoch", &epoch.to_variant());
-        }
-        if !planned || int(&acts.call("count", &[0_i64.to_variant()])) != size(&acts) {
-            native.call(
-                "run_plan",
-                &[
-                    acts,
-                    minds.clone(),
-                    world.get("brains"),
-                    objective,
-                    table.get("teams"),
-                ],
+                objective.is_some(),
             );
-        }
-        let hops = sim.call(
-            "setup_views",
-            &[
-                table.to_variant(),
-                table.get("views"),
+            let planned = acts.len() == rows.len();
+            if planned {
+                count(&mut self.script("coast"), "planned", rows.len() as i64)
+            } else {
+                world.clone().set(
+                    "plan_epoch",
+                    &(int(&world.get("plan_epoch")) + 1).to_variant(),
+                );
+            }
+            if !planned || acts.as_slice().iter().any(|v| *v != 0) {
+                let (Ok(brains), Ok(teams)) =
+                    (world.get("brains").try_to(), table.get("teams").try_to())
+                else {
+                    return false;
+                };
+                native
+                    .bind()
+                    .run_plan(acts, minds.clone(), brains, objective, teams);
+            }
+            let Ok(views) = table.get("views").try_to::<VarArray>() else {
+                return false;
+            };
+            let hops = sim.bind_mut().setup_views(
+                table,
+                views.clone(),
                 rows.clone(),
-                native.call("turns", &[]),
-                native.call("last", &[]),
-                self.constant("teleport_jump"),
-            ],
-        );
-        if size(&hops) != size(&rows) {
-            self.error("FcBotCoast: GSSimBotContacts.setup_views declined these bots; they stand this tick");
-            return false;
+                native.bind().turns(),
+                native.bind().last(),
+                super::float(&self.constant("teleport_jump")),
+            );
+            if hops.len() != rows.len() {
+                self.error("FcBotCoast: GSSimBotContacts.setup_views declined these bots; they stand this tick");
+                return false;
+            }
+            count(
+                &mut self.script("contacts"),
+                "setup_bots",
+                rows.len() as i64,
+            );
+            native
+                .bind()
+                .done(minds, hops, views.upcast_any_array(), world.clone());
         }
-        count(&mut self.script("contacts"), "setup_bots", size(&rows));
-        native.call(
-            "done",
-            &[minds.clone(), hops, table.get("views"), world.to_variant()],
-        );
         true
     }
 
@@ -550,8 +551,10 @@ impl GSSimFcBotTick {
         let to = self.script("walk_told").get("to");
         if state.get("_told_to") != to {
             state.set("_told_to", &to);
-            if let Some(mut table) = object(state, "_table") {
-                table.call("tell_to", &[to]);
+            if let Some(mut table) =
+                object(state, "_table").and_then(|v| v.try_cast::<GSSimBotTable>().ok())
+            {
+                table.bind_mut().tell_to(to.try_to().ok());
             }
         }
     }
@@ -570,31 +573,27 @@ impl GSSimFcBotTick {
     ) -> bool {
         let n = coasting.len() as i64;
         self.tell(&mut state);
-        let Some(mut table) = object(&state, "_table") else {
+        let Some(mut table) =
+            object(&state, "_table").and_then(|v| v.try_cast::<GSSimBotTable>().ok())
+        else {
             return false;
         };
-        let got = table.call(
-            "coast",
-            &[
-                tick.to_variant(),
-                tick_rate.to_variant(),
-                firing.to_variant(),
-                recoil.to_variant(),
-            ],
-        );
-        let len = size(&got);
+        let got = table
+            .bind_mut()
+            .coast(tick, tick_rate, firing.clone(), recoil.clone());
+        let len = got.len() as i64;
         let wrong = len < n * 4 || (len - n * 4) % 6 != 0;
         let taken = !wrong
             && object(&state, "_commands")
                 .and_then(|c| object(&c, "roster"))
                 .and_then(|mut roster| bot_world::made(&mut roster))
-                .is_some_and(|mut native| {
-                    native
-                        .call(
-                            "coast",
-                            &[got, coasting.to_variant(), state.get("_minds"), out.clone()],
-                        )
-                        .booleanize()
+                .and_then(|v| v.try_cast::<GSSimRosterBots>().ok())
+                .is_some_and(|native| {
+                    state.get("_minds").try_to::<AnyArray>().is_ok_and(|minds| {
+                        native
+                            .bind()
+                            .coast(got, coasting.clone(), minds, out.clone())
+                    })
                 });
         if !taken {
             self.error(if wrong {
@@ -694,17 +693,13 @@ impl GSSimFcBotTick {
             return (rows, now);
         };
         let mut think = self.script("think_all");
-        let native = object(&think, "_native").or_else(|| {
-            let native = godot::classes::ClassDb::singleton()
-                .instantiate("GSSimRosterBots")
-                .try_to::<Gd<Object>>()
-                .ok()?;
-            think.set("_native", &native.to_variant());
-            Some(native)
-        });
-        let Some(mut native) = native else {
-            return (rows, now);
-        };
+        let native = object(&think, "_native")
+            .and_then(|v| v.try_cast::<GSSimRosterBots>().ok())
+            .unwrap_or_else(|| {
+                let native = GSSimRosterBots::new_gd();
+                think.set("_native", &native.to_variant());
+                native
+            });
         let lists = ["_brains", "_mes", "_intents"].map(|name| think.get(name));
         let [brains, mes, intents] = &lists;
         let array = |of: &Variant| of.try_to::<AnyArray>().ok();
@@ -712,21 +707,17 @@ impl GSSimFcBotTick {
         else {
             return (rows, now);
         };
-        native.call(
-            "thinkers",
-            &[pending.clone(), minds.clone(), brains.clone(), mes.clone()],
-        );
+        let (Ok(pending), Ok(minds)) = (pending.try_to::<AnyArray>(), minds.try_to::<AnyArray>())
+        else {
+            return (rows, now);
+        };
+        native
+            .bind()
+            .thinkers(pending.clone(), minds.clone(), brains.clone(), mes.clone());
         let threads = int(&self.script("threads").get("threads")).max(1);
-        let words = GSSimBotSeats::run_rows(seats, all, bodies, Some(world), now, threads, out);
-        let left = ints(&native.call(
-            "thought",
-            &[
-                pending.clone(),
-                minds.clone(),
-                words.to_variant(),
-                intents.clone(),
-            ],
-        ));
+        let words =
+            GSSimBotSeats::run_rows(seats, all, bodies, Some(world), now, threads, out.clone());
+        let left = native.bind().thought(pending, minds, words, out);
         for list in &lists {
             list.call("clear", &[]);
         }

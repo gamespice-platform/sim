@@ -291,7 +291,7 @@ impl GSSimBotContacts {
     /// with nothing written, when the arrays do not match, a row is out of the table or the
     /// table has no `_synced`, or no whole `floats` for a turned view.
     #[func]
-    fn setup_views(
+    pub(crate) fn setup_views(
         &mut self,
         mut table: Gd<Object>,
         views: VarArray,
@@ -411,7 +411,7 @@ impl GSSimBotContacts {
     /// [param revision] the game settings'. Empty, with nothing remembered, when the arrays do not
     /// match or a row is out of the table (`gs_sim_contacts::plan`).
     #[func]
-    fn setup_plan(
+    pub(crate) fn setup_plan(
         &mut self,
         ids: PackedInt32Array,
         rows: PackedInt32Array,

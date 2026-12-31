@@ -67,7 +67,7 @@ impl GSSimRosterSetup {
     /// [param make], called with its row in row order; one it answers false for, or without a body, is in [method standing].
     /// False when [param got] is no such answer.
     #[func]
-    fn begin(
+    pub(crate) fn begin(
         &mut self,
         got: PackedFloat64Array,
         minds: AnyArray,
@@ -75,67 +75,35 @@ impl GSSimRosterSetup {
         epoch: i64,
         make: Callable,
     ) -> bool {
-        crate::calls::hit("GSSimRosterSetup.begin");
-        self.coasting.clear();
-        self.firing.clear();
-        self.thinking.clear();
-        self.standing.clear();
-        let got = got.as_slice();
-        if got.len() < 2 {
-            return false;
-        }
-        let (coasts, fires) = (got[0] as usize, got[1] as usize);
-        let Some(rows) = got.get(coasts.saturating_add(fires).saturating_add(2)..) else {
-            return false;
-        };
-        let listed = &got[2..2 + coasts + fires];
-        self.coasting
-            .extend(listed[..coasts].iter().map(|i| *i as i32));
-        self.firing
-            .extend(listed[coasts..].iter().map(|i| *i as i32));
-        for row in rows.as_chunks::<THINKS>().0 {
-            let i = row[0] as usize;
-            let ready = match self.kept(&minds, &players, i, row, epoch) {
-                Some(true) => true,
-                Some(false) => make
-                    .call(&[(i as i64).to_variant()])
-                    .try_to::<bool>()
-                    .unwrap_or(false),
-                None => false,
-            };
-            if ready {
-                self.thinking.push(i as i64);
-            } else {
-                self.standing.push(i as i32);
-            }
-        }
-        true
+        self.begin_with(got, minds, players, epoch, |i| {
+            make.call(&[(i as i64).to_variant()]).booleanize()
+        })
     }
 
     /// The coasting bots of the last [method begin].
     #[func]
-    fn coasting(&self) -> PackedInt32Array {
+    pub(crate) fn coasting(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimRosterSetup.coasting");
         PackedInt32Array::from(&self.coasting[..])
     }
 
     /// The firing ones among them; after [method recoil], the rows it had numbers for.
     #[func]
-    fn firing(&self) -> PackedInt32Array {
+    pub(crate) fn firing(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimRosterSetup.firing");
         PackedInt32Array::from(&self.firing[..])
     }
 
     /// The bots whose brains run.
     #[func]
-    fn thinking(&self) -> Array<i64> {
+    pub(crate) fn thinking(&self) -> Array<i64> {
         crate::calls::hit("GSSimRosterSetup.thinking");
         self.thinking.iter().copied().collect()
     }
 
     /// The bots that press nothing this tick, of the last [method begin] and [method gather].
     #[func]
-    fn standing(&self) -> PackedInt32Array {
+    pub(crate) fn standing(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimRosterSetup.standing");
         PackedInt32Array::from(&self.standing[..])
     }
@@ -143,7 +111,7 @@ impl GSSimRosterSetup {
     /// The recoil numbers of the bots at [param rows], for `GSSimBotTable`; [method firing] lists the rows that had any.
     /// [param control] below 0 takes each bot's share from its preset.
     #[func]
-    fn recoil(
+    pub(crate) fn recoil(
         &mut self,
         minds: AnyArray,
         players: AnyArray,
@@ -169,7 +137,13 @@ impl GSSimRosterSetup {
     /// [method flags], [method turns], [method last]) and marks their brains planned for [param gen]. [param index] is the
     /// contact table's row by player id; a bot that is not in it moves from [method thinking] to [method standing].
     #[func]
-    fn gather(&mut self, minds: AnyArray, players: AnyArray, index: AnyDictionary, plan: i64) {
+    pub(crate) fn gather(
+        &mut self,
+        minds: AnyArray,
+        players: AnyArray,
+        index: AnyDictionary,
+        plan: i64,
+    ) {
         crate::calls::hit("GSSimRosterSetup.gather");
         self.ids.clear();
         self.rows.clear();
@@ -210,7 +184,7 @@ impl GSSimRosterSetup {
     /// bots of the last [method gather]: a brain entered in [param brains], its settings synced, its team job asked of
     /// [param objective] (null: no team jobs) on its team in [param teams], the contact table's.
     #[func]
-    fn run_plan(
+    pub(crate) fn run_plan(
         &self,
         acts: PackedByteArray,
         minds: AnyArray,
@@ -264,35 +238,35 @@ impl GSSimRosterSetup {
 
     /// The player ids of the last [method gather].
     #[func]
-    fn ids(&self) -> PackedInt32Array {
+    pub(crate) fn ids(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimRosterSetup.ids");
         PackedInt32Array::from(&self.ids[..])
     }
 
     /// Their contact rows.
     #[func]
-    fn rows(&self) -> PackedInt32Array {
+    pub(crate) fn rows(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimRosterSetup.rows");
         PackedInt32Array::from(&self.rows[..])
     }
 
     /// Their plan flags.
     #[func]
-    fn flags(&self) -> PackedByteArray {
+    pub(crate) fn flags(&self) -> PackedByteArray {
         crate::calls::hit("GSSimRosterSetup.flags");
         PackedByteArray::from(&self.flags[..])
     }
 
     /// Three values a bot: 1 to turn its view, the yaw, the pitch.
     #[func]
-    fn turns(&self) -> PackedFloat64Array {
+    pub(crate) fn turns(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimRosterSetup.turns");
         PackedFloat64Array::from(&self.turns[..])
     }
 
     /// Where each stood at its last think; infinite for one that rides.
     #[func]
-    fn last(&self) -> PackedVector3Array {
+    pub(crate) fn last(&self) -> PackedVector3Array {
         crate::calls::hit("GSSimRosterSetup.last");
         PackedVector3Array::from(&self.last[..])
     }
@@ -300,7 +274,13 @@ impl GSSimRosterSetup {
     /// Ends the setup of the bots of the last [method gather]: [param hops] says who teleported, [param views] are the
     /// contact table's.
     #[func]
-    fn done(&self, minds: AnyArray, hops: PackedByteArray, views: AnyArray, world: Gd<Object>) {
+    pub(crate) fn done(
+        &self,
+        minds: AnyArray,
+        hops: PackedByteArray,
+        views: AnyArray,
+        world: Gd<Object>,
+    ) {
         crate::calls::hit("GSSimRosterSetup.done");
         let k = &self.k;
         let world = world.to_variant();
@@ -390,4 +370,48 @@ impl GSSimRosterSetup {
 /// The mind and the player at `i`.
 fn pair(minds: &AnyArray, players: &AnyArray, i: usize) -> Option<(Gd<Object>, Gd<Object>)> {
     Some((minds.get(i)?.try_to().ok()?, players.get(i)?.try_to().ok()?))
+}
+
+impl GSSimRosterSetup {
+    pub(crate) fn begin_with(
+        &mut self,
+        got: PackedFloat64Array,
+        minds: AnyArray,
+        players: AnyArray,
+        epoch: i64,
+        mut make: impl FnMut(usize) -> bool,
+    ) -> bool {
+        crate::calls::hit("GSSimRosterSetup.begin");
+        self.coasting.clear();
+        self.firing.clear();
+        self.thinking.clear();
+        self.standing.clear();
+        let got = got.as_slice();
+        if got.len() < 2 {
+            return false;
+        }
+        let (coasts, fires) = (got[0] as usize, got[1] as usize);
+        let Some(rows) = got.get(coasts.saturating_add(fires).saturating_add(2)..) else {
+            return false;
+        };
+        let listed = &got[2..2 + coasts + fires];
+        self.coasting
+            .extend(listed[..coasts].iter().map(|i| *i as i32));
+        self.firing
+            .extend(listed[coasts..].iter().map(|i| *i as i32));
+        for row in rows.as_chunks::<THINKS>().0 {
+            let i = row[0] as usize;
+            let ready = match self.kept(&minds, &players, i, row, epoch) {
+                Some(true) => true,
+                Some(false) => make(i),
+                None => false,
+            };
+            if ready {
+                self.thinking.push(i as i64);
+            } else {
+                self.standing.push(i as i32);
+            }
+        }
+        true
+    }
 }
