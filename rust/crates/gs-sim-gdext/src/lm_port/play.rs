@@ -276,46 +276,83 @@ impl Here<'_> {
 
     /// Whether they stand in an end of a teleport door they opened.
     fn warps(&self) -> bool {
-        self.opened.keys_shared().any(|id| {
-            let Some(door) = self.door(&id) else {
-                return false;
-            };
-            door.contains_key("far")
-                && [("centre", "normal"), ("far", "far_normal")]
-                    .iter()
-                    .any(|(centre, normal)| {
-                        let normal = vector(&door, normal);
-                        let off = self.local - vector(&door, centre);
-                        let into = off.dot(normal);
-                        let across = off - normal * into;
-                        f64::from(into) > -WARP_REACH
-                            && f64::from(into) < 0.5
-                            && flat(across.x, across.z) < 0.6
-                            && f64::from(off.y).abs() < 1.5
-                    })
-        })
+        warp(&self.doors, &self.opened, self.local).is_some()
     }
 
     /// Whether they are through the exit doorway and out of the house.
     fn out(&self) -> bool {
-        if !self.opened.contains_key("exit") {
-            return false;
-        }
-        let Some(exit) = self.door(&"exit".to_variant()) else {
-            return false;
-        };
-        let centre = vector(&exit, "centre");
-        let off = self.local - centre;
-        if f64::from(off.dot(vector(&exit, "normal"))) <= 0.6 {
-            return false;
-        }
-        let clear = if table(self.level, &self.k.doc).contains_key("world") {
-            flat(off.x, off.z) <= 3.0
-        } else {
-            f64::from(self.local.y) > f64::from(centre.y) - 0.9
-        };
-        clear && room_at(self.level, self.local, self.k).is_empty()
+        self.opened.contains_key("exit") && outside(self.level, &self.doors, self.local, self.k)
     }
+}
+
+/// Where a teleport door of `opened` takes somebody at `local`: the middle and the normal of its other end.
+fn warp(doors: &VarDictionary, opened: &VarDictionary, local: Vector3) -> Option<(Vector3, Vector3)> {
+    opened.keys_shared().find_map(|id| {
+        let door = element(&doors.get(&id)?);
+        if !door.contains_key("far") {
+            return None;
+        }
+        let near = (vector(&door, "centre"), vector(&door, "normal"));
+        let far = (vector(&door, "far"), vector(&door, "far_normal"));
+        [(near, far), (far, near)]
+            .into_iter()
+            .find(|((centre, normal), _)| {
+                let off = local - *centre;
+                let into = off.dot(*normal);
+                let across = off - *normal * into;
+                f64::from(into) > -WARP_REACH
+                    && f64::from(into) < 0.5
+                    && flat(across.x, across.z) < 0.6
+                    && f64::from(off.y).abs() < 1.5
+            })
+            .map(|(_, to)| to)
+    })
+}
+
+/// Whether `local` is through the exit doorway and out of the house. A converted map's rooms do not fill it, so there it
+/// is out of the way out; under the ground is never out, even in a wall between cellar rooms.
+fn outside(level: &Obj, doors: &VarDictionary, local: Vector3, k: &Keys) -> bool {
+    let exit = doors.get("exit").map(|v| element(&v)).unwrap_or_default();
+    if exit.is_empty() {
+        return false;
+    }
+    let centre = vector(&exit, "centre");
+    let off = local - centre;
+    if f64::from(off.dot(vector(&exit, "normal"))) <= 0.6 {
+        return false;
+    }
+    let clear = if table(level, &k.doc).contains_key("world") {
+        flat(off.x, off.z) <= 3.0
+    } else {
+        f64::from(local.y) > f64::from(centre.y) - 0.9
+    };
+    clear && room_at(level, local, k).is_empty()
+}
+
+/// How far a rider at `local` goes with the car under them between two instants; 0 off every car.
+fn ride(level: &Obj, local: Vector3, from: f64, to: f64, k: &Keys) -> f64 {
+    for (_, lift) in table(level, &k.lifts).iter_shared() {
+        let lift = element(&lift);
+        let under = lift
+            .get("rect")
+            .and_then(|v| v.try_to::<Rect2>().ok())
+            .is_some_and(|rect| rect.contains_point(Vector2::new(local.x, local.z)));
+        if !under {
+            continue;
+        }
+        let Some(cycle) = Cycle::of(&lift, k) else {
+            return 0.0;
+        };
+        let rise = number(&lift, "rise").unwrap_or(0.0);
+        let before = cycle.fraction(from);
+        let top = number(&lift, "bottom").unwrap_or(0.0) + before * rise;
+        return if (f64::from(local.y) - top).abs() <= ON_CAR {
+            (cycle.fraction(to) - before) * rise
+        } else {
+            0.0
+        };
+    }
+    0.0
 }
 
 #[derive(GodotClass)]
@@ -477,6 +514,68 @@ impl GSSimLookAtMePlay {
         }
         out
     }
+
+    /// `LmLevel.room_at`: the room that holds `local`, or "".
+    #[func]
+    fn room_at(&self, level: Obj, local: Vector3) -> GString {
+        GString::from(room_at(&level, local, &self.k).as_str())
+    }
+
+    /// `LmLevel.is_out`: whether `local` is through the exit doorway and out of the house.
+    #[func]
+    fn is_out(&self, level: Obj, local: Vector3) -> bool {
+        outside(&level, &table(&level, &self.k.doors), local, &self.k)
+    }
+
+    /// `LmLevel.warp_at`: where somebody at `local` who opened `opened` is taken, stepped out of the door's other end
+    /// ({"at", "yaw"} local), or {}.
+    #[func]
+    fn warp_at(&self, level: Obj, local: Vector3, opened: AnyDictionary) -> VarDictionary {
+        warp(&table(&level, &self.k.doors), &plain(opened), local).map_or_else(
+            VarDictionary::new,
+            |(to, normal)| {
+                let at = to - normal * (WARP_REACH + 0.6) as f32 + Vector3::new(0.0, 0.05, 0.0);
+                let yaw = f64::from(normal.x).atan2(f64::from(normal.z)).to_degrees();
+                vdict! { "at" => at, "yaw" => yaw }
+            },
+        )
+    }
+
+    /// `LmLevel.lift_pose`: every car and head gate of `level` where they are at `seconds`.
+    #[func]
+    fn stand(&self, level: Obj, seconds: f64) {
+        stand_all(&table(&level, &self.k.lifts), seconds, &self.k);
+    }
+
+    /// `LmLevel.lift_top`: the height of a car's top, local to its level.
+    #[func]
+    fn lift_top(&self, level: Obj, room: GString, seconds: f64) -> f64 {
+        let lift = self.lift(&level, &room);
+        Cycle::of(&lift, &self.k).map_or(0.0, |cycle| {
+            number(&lift, "bottom").unwrap_or(0.0)
+                + cycle.fraction(seconds) * number(&lift, "rise").unwrap_or(0.0)
+        })
+    }
+
+    /// `LmLevel.lift_gate_open`: whether a head landing is open, only while the car stands at the top.
+    #[func]
+    fn lift_gate_open(&self, level: Obj, room: GString, seconds: f64) -> bool {
+        Cycle::of(&self.lift(&level, &room), &self.k)
+            .is_some_and(|cycle| cycle.fraction(seconds) >= 1.0)
+    }
+
+    /// `LmLevel.lift_carry`: how far somebody at `local` goes with the car under them between two instants.
+    #[func]
+    fn lift_carry(&self, level: Obj, local: Vector3, from: f64, to: f64) -> f64 {
+        ride(&level, local, from, to, &self.k)
+    }
+
+    fn lift(&self, level: &Obj, room: &GString) -> VarDictionary {
+        table(level, &self.k.lifts)
+            .get(&room.to_variant())
+            .map(|v| element(&v))
+            .unwrap_or_default()
+    }
 }
 
 /// Moves [param player] with the car of [param level] they stand on.
@@ -487,29 +586,11 @@ pub(super) fn carry(player: &Obj, level: &Gd<Node3D>, from: f64, to: f64, k: &Ke
         return;
     };
     let mut at: Vector3 = read(&state, &k.position);
-    let local = at - level.get_position();
-    let level = level.clone().upcast::<Object>();
-    for (_, lift) in table(&level, &k.lifts).iter_shared() {
-        let lift = element(&lift);
-        let under = lift
-            .get("rect")
-            .and_then(|v| v.try_to::<Rect2>().ok())
-            .is_some_and(|rect| rect.contains_point(Vector2::new(local.x, local.z)));
-        if !under {
-            continue;
-        }
-        let Some(cycle) = Cycle::of(&lift, k) else {
-            return;
-        };
-        let rise = number(&lift, "rise").unwrap_or(0.0);
-        let before = cycle.fraction(from);
-        let top = number(&lift, "bottom").unwrap_or(0.0) + before * rise;
-        let dy = (cycle.fraction(to) - before) * rise;
-        if (f64::from(local.y) - top).abs() <= ON_CAR && dy != 0.0 {
-            at.y = (f64::from(at.y) + dy) as f32;
-            write(&mut state, &k.position, at);
-        }
-        return;
+    let house = level.clone().upcast::<Object>();
+    let dy = ride(&house, at - level.get_position(), from, to, k);
+    if dy != 0.0 {
+        at.y = (f64::from(at.y) + dy) as f32;
+        write(&mut state, &k.position, at);
     }
 }
 
@@ -523,6 +604,11 @@ pub(super) fn pose_level(level: &mut Obj, seconds: f64, k: &Keys) {
         level.call(&k.lift_pose, &[seconds.to_variant()]);
         return;
     }
+    stand_all(&lifts, seconds, k);
+}
+
+/// Every car and head gate of `lifts` where they are at `seconds`.
+fn stand_all(lifts: &VarDictionary, seconds: f64, k: &Keys) {
     for (_, lift) in lifts.iter_shared() {
         let lift = element(&lift);
         let Some(cycle) = Cycle::of(&lift, k) else {
