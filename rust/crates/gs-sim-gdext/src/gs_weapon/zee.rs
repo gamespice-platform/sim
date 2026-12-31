@@ -78,32 +78,17 @@ pub(super) fn art(rig: &Obj, definition: Option<&Obj>) -> Option<Obj> {
 }
 
 fn distance_for(art: &Obj) -> f64 {
-    let Ok(mut cache) =
-        godot::tools::try_load::<Script>("res://addons/zee_weapons/art/zee_model_cache.gd")
-    else {
-        return 0.0;
-    };
-    let path = art.get("model_path");
-    let bounds = cache.get("_bounds").to::<VarDictionary>();
-    let box_ = if let Some(value) = bounds.get(&path) {
-        value.to::<Aabb>()
-    } else {
-        cache.call("bounds", &[path]).to()
-    };
-    if box_.size.length_squared() <= 0.0 {
-        return 0.0;
+    #[cfg(feature = "world_hold")]
+    return super::model_cache::distance(
+        &art.get("model_path"),
+        art.get("model_forward").to(),
+        true,
+    );
+    #[cfg(not(feature = "world_hold"))]
+    {
+        let _ = art;
+        0.0
     }
-    let axis = art
-        .get("model_forward")
-        .to::<Vector3>()
-        .normalized_or_zero();
-    let point = box_.position
-        + Vector3::new(
-            if axis.x > 0.0 { box_.size.x } else { 0.0 },
-            if axis.y > 0.0 { box_.size.y } else { 0.0 },
-            if axis.z > 0.0 { box_.size.z } else { 0.0 },
-        );
-    f64::from(point.dot(axis).max(0.0))
 }
 
 pub(super) fn sprint(pose: &str) -> (Vector3, Vector3) {

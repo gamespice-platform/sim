@@ -1,5 +1,6 @@
 //! Finish a material once, before it enters the view cache.
 use super::rig_hooks::GSSimRigHooks;
+pub(super) mod lift;
 pub(super) mod noise;
 pub(super) mod paint;
 use godot::classes::{BaseMaterial3D, Script};

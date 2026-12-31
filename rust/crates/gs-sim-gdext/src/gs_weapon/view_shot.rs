@@ -3,7 +3,7 @@
 
 use crate::names::{alive, held, names, read, write};
 use crate::stock::Stock;
-use godot::classes::{Geometry3D, MeshInstance3D, RandomNumberGenerator, Script};
+use godot::classes::{Geometry3D, MeshInstance3D, RandomNumberGenerator};
 use godot::global::is_zero_approx;
 use godot::prelude::*;
 use std::cell::RefCell;
@@ -633,14 +633,14 @@ pub(super) fn port_local(weapon: &Gd<Node3D>, art: Option<&Gd<Object>>) -> Vecto
         let bare = if key.0.is_empty() {
             None
         } else {
-            godot::tools::try_load::<Script>("res://addons/fc_weapons/art/aw_model_cache.gd")
-                .ok()
-                .and_then(|mut models| {
-                    models
-                        .call("instantiate", &vslice![GString::from(key.0.as_str())])
-                        .try_to::<Gd<Node3D>>()
-                        .ok()
-                })
+            #[cfg(feature = "world_hold")]
+            {
+                super::model_cache::instance(&GString::from(key.0.as_str()).to_variant(), false)
+            }
+            #[cfg(not(feature = "world_hold"))]
+            {
+                None
+            }
         };
         let local = measured_port(bare.as_ref().unwrap_or(weapon), at);
         if let Some(bare) = bare {

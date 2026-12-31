@@ -38,6 +38,7 @@ static ACTION: Stock = Stock::new(
 static FX: Stock = Stock::new("aw_weapon_rig.gd", &["shot_fx"]);
 static RIG: Stock = Stock::new("aw_weapon_rig.gd", &["draws_shots"]);
 
+#[cfg(not(feature = "world_hold"))]
 const MODELS: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
 /// `AwWeaponNet`'s kind numbers.
 const SHOT: i64 = 1;
@@ -657,26 +658,14 @@ fn length(art: &Gd<Object>, forward: Vector3, k: &Keys) -> f64 {
     if let Some(known) = LENGTHS.with_borrow(|lengths| lengths.get(&key).copied()) {
         return known;
     }
-    let Ok(mut models) = try_load::<Script>(MODELS) else {
-        return 0.0;
-    };
-    let bounds = models
-        .get("_bounds")
-        .try_to::<VarDictionary>()
+    #[cfg(feature = "world_hold")]
+    let found = super::model_cache::distance(&path.to_variant(), forward, false);
+    #[cfg(not(feature = "world_hold"))]
+    let found = godot::tools::try_load::<Script>(MODELS)
         .ok()
-        .and_then(|map| map.get(&path));
-    let found = if let Some(bounds) = bounds.and_then(|v| v.try_to::<Aabb>().ok()) {
-        let axis = forward.try_normalized().unwrap_or(Vector3::ZERO);
-        let extent = Vector3::new(
-            if axis.x > 0.0 { bounds.size.x } else { 0.0 },
-            if axis.y > 0.0 { bounds.size.y } else { 0.0 },
-            if axis.z > 0.0 { bounds.size.z } else { 0.0 },
-        );
-        f64::from((bounds.position + extent).dot(axis).max(0.0))
-    } else {
-        let asked = [path.to_variant(), forward.to_variant()];
-        crate::game_frame::float(&models.call(&k.muzzle_distance, &asked))
-    };
+        .map_or(0.0, |mut models| {
+            crate::game_frame::float(&models.call(&k.muzzle_distance, &vslice![path, forward]))
+        });
     if found > 0.0 {
         LENGTHS.with_borrow_mut(|lengths| lengths.insert(key, found));
     }

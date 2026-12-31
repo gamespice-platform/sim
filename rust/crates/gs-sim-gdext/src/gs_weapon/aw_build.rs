@@ -3,12 +3,11 @@ use super::{aw_dress, aw_hold, rig_hooks::GSSimRigHooks, watched, world_shot, ze
 use crate::aw_world_ticks as ticks;
 use crate::stock::Stock;
 use godot::classes::{
-    DisplayServer, Engine, Marker3D, MeshInstance3D, PackedScene, ProjectSettings, Script, Time,
+    DisplayServer, Engine, Marker3D, MeshInstance3D, ProjectSettings, Script, Time,
 };
 use godot::prelude::*;
 type Model = Gd<Node3D>;
 type Obj = Gd<Object>;
-const CACHE: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
 const SPARES: &str = "res://addons/fc_weapons/art/aw_model_spares.gd";
 const TABLE: &str = "res://addons/fc_weapons/art/aw_weapon_art_table.gd";
 const STATE: &str = "res://addons/fc_weapons/view/aw_world_model_state.gd";
@@ -89,21 +88,7 @@ fn charge(start: u64) {
 }
 
 pub(super) fn cache(path: &Variant) -> Option<Model> {
-    let mut cache = script(CACHE)?;
-    let scenes = cache.get("_scenes").to::<VarDictionary>();
-    let Some(scene) = scenes
-        .get(path)
-        .and_then(|value| value.try_to::<Gd<PackedScene>>().ok())
-    else {
-        return cache.call("instantiate", &[path.clone()]).try_to().ok();
-    };
-    let mut child = scene.instantiate()?;
-    let Ok(model) = child.clone().try_cast::<Node3D>() else {
-        child.queue_free();
-        return None;
-    };
-    super::optic::restyle(&model);
-    Some(model)
+    super::model_cache::instance(path, false)
 }
 
 fn spare(path: &Variant, count: bool) -> Option<Model> {

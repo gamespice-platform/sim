@@ -30,7 +30,6 @@ const RESULT: &str = "res://addons/gs_core/core/gs_result.gd";
 pub(super) const AW_POSE: &str = "res://addons/fc_weapons/view/aw_weapon_pose.gd";
 pub(super) const ZEE_POSE: &str = "res://addons/zee_weapons/view/zee_weapon_pose.gd";
 const AW_TABLE: &str = "res://addons/fc_weapons/art/aw_weapon_art_table.gd";
-const ZEE_CACHE: &str = "res://addons/zee_weapons/art/zee_model_cache.gd";
 const ZEE_LATE: &str = "res://addons/zee_weapons/view/zee_late_model.gd";
 fn script(path: &str) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(path).ok()
@@ -361,10 +360,7 @@ pub(super) fn zee_model(view: &Obj, path: &Variant) -> Option<Model> {
     if !PROVIDER.extends(&provider) || PROVIDER.own(&provider) & 4 != 0 {
         return provider.call("instantiate", &[path.clone()]).try_to().ok();
     }
-    script(ZEE_CACHE)?
-        .call("instantiate", &[path.clone()])
-        .try_to()
-        .ok()
+    super::model_cache::instance(path, true)
 }
 fn ensure(weapon: &Model, art: &Obj) {
     super::mount::sockets(weapon, art);

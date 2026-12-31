@@ -10,8 +10,6 @@ const FAR: f32 = 1.4;
 const HAND: f32 = 0.95;
 const AW: &str = "res://addons/fc_weapons/content/aw_ads_rules.gd";
 const ZEE: &str = "res://addons/zee_weapons/content/zee_ads_rules.gd";
-const AW_CACHE: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
-const ZEE_CACHE: &str = "res://addons/zee_weapons/art/zee_model_cache.gd";
 struct Fit {
     offset: Vector3,
     rotation: Vector3,
@@ -307,11 +305,9 @@ pub(super) fn sized(art: &Obj, rules: Option<Obj>, depth: f32, fov: f32, zee: bo
         )
     };
     let num = |key: &str| crate::game_frame::float(&read(key)) as f32;
-    let mut cache =
-        godot::tools::try_load::<Script>(if zee { ZEE_CACHE } else { AW_CACHE }).ok()?;
     let fit = !zee && !path.is_empty() && read("hip_fit").booleanize();
     let box_ = if fit || thrown {
-        cache.call("bounds", &vslice![path]).to::<Aabb>()
+        super::model_cache::bounds(&path.to_variant(), zee)
     } else {
         Aabb::default()
     };
@@ -352,9 +348,7 @@ pub(super) fn sized(art: &Obj, rules: Option<Obj>, depth: f32, fov: f32, zee: bo
     let rotation = art.get("view_rotation").to::<Vector3>();
     let mut reach = art.get("muzzle_distance").to::<f64>() as f32;
     if reach <= 0.0 && !path.is_empty() {
-        reach = cache
-            .call("muzzle_distance", &vslice![path, forward])
-            .to::<f64>() as f32;
+        reach = super::model_cache::distance(&path.to_variant(), forward, zee) as f32;
     }
     let mut muzzle = forward * reach + art.get("muzzle_offset").to::<Vector3>();
     let socket = art.get("muzzle_socket").to::<Vector3>();

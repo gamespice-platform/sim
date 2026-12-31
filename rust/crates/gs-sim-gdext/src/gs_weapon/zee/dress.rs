@@ -18,7 +18,6 @@ static VIEW: Stock = Stock::new(
 static WORLD: Stock = Stock::new("zee_world_model.gd", &["set_fitting", "_apply_shadows"]);
 static PROVIDER: Stock = Stock::new("zee_art_provider.gd", &["muzzle_distance"]);
 const ART: &str = "res://addons/zee_weapons/art/zee_attachment_art.gd";
-const CACHE: &str = "res://addons/zee_weapons/art/zee_model_cache.gd";
 const DRESS: &str = "res://addons/zee_weapons/view/zee_attachment_dress.gd";
 
 fn entry(id: &StringName) -> VarDictionary {
@@ -59,8 +58,7 @@ pub(in crate::gs_weapon) fn socket(model: &Model, mount: &StringName) -> Option<
 }
 
 fn instance(path: &Variant) -> Option<Model> {
-    let mut cache = godot::tools::try_load::<Script>(CACHE).ok()?;
-    cache.call("instantiate", &vslice![path]).try_to().ok()
+    crate::gs_weapon::model_cache::instance(path, true)
 }
 
 pub(in crate::gs_weapon) fn bounds(root: &Model, weapon: &Model) -> Aabb {

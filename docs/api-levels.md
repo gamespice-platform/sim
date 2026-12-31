@@ -758,3 +758,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 753 | Move director waves, spawning, wake signals, sounds and stress into Rust. |
 | 754 | Run server clocks, session timeout sweeps, scoreboard pages and vote frames in Rust. |
 | 755 | Move NPC steering, avoidance, character refresh and crowd queries into Rust. |
+| 756 | Move live weapon cache, barrel support, muzzle fittings and Zee material lift into Rust. |

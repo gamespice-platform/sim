@@ -446,26 +446,10 @@ pub(crate) fn hip(art: &Obj, fitting: Option<Obj>) -> Option<Vector3> {
     if !local.is_finite() {
         let mut distance = art.get("muzzle_distance").to::<f64>();
         if distance <= 0.0 {
-            let mut models = godot::tools::try_load::<godot::classes::GDScript>(
-                "res://addons/fc_weapons/art/aw_model_cache.gd",
-            )
-            .ok()?;
-            distance = models
-                .call(
-                    "muzzle_distance",
-                    &[art.get("model_path"), forward.to_variant()],
-                )
-                .to();
+            distance = super::model_cache::distance(&art.get("model_path"), forward, false);
         }
         if let Some(fitting) = fitting {
-            let mut dress = godot::tools::try_load::<godot::classes::GDScript>(
-                "res://addons/fc_weapons/view/aw_attachment_dress.gd",
-            )
-            .ok()?;
-            let reach = dress
-                .call("muzzle_reach", &vslice![art, fitting])
-                .to::<f64>();
-            distance = distance.max(reach);
+            distance = distance.max(super::aw_dress::muzzle_reach(art, &fitting));
         }
         local = forward.normalized() * distance as f32 + art.get("muzzle_offset").to::<Vector3>();
     }

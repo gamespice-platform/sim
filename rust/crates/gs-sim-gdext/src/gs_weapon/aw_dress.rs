@@ -7,7 +7,6 @@ type Model = Gd<Node3D>;
 type Obj = Gd<Object>;
 const ART: &str = "res://addons/fc_weapons/art/aw_attachment_art.gd";
 const SOCKETS: &str = "res://addons/fc_weapons/art/aw_attachment_sockets.gd";
-const CACHE: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
 static VIEW: Stock = Stock::new(
     "aw_view_model.gd",
     &["set_fitting", "_dress", "_fitting_key", "_measure_muzzle"],
@@ -508,6 +507,60 @@ fn stock(model: &mut Obj, fit: Option<Obj>, world: bool) {
     super::sight_fit::aim(model, aim * aim * (3. - 2. * aim), false);
 }
 
+pub(super) fn muzzle_reach(art: &Obj, fit: &Obj) -> f64 {
+    let Some((_, id)) = dress::mounted(fit)
+        .into_iter()
+        .find(|(slot, _)| *slot == "muzzle")
+    else {
+        return 0.0;
+    };
+    let Some(path) = entry(&id).get("path") else {
+        return 0.0;
+    };
+    reach_of(art, &path.stringify())
+}
+fn reach_of(art: &Obj, path: &GString) -> f64 {
+    if path.is_empty() {
+        return 0.0;
+    }
+    let model = art.get("model_path").to::<GString>();
+    let forward = art.get("model_forward").to::<Vector3>();
+    let key = GString::from(format!("{model}|{path}|{forward}").as_str());
+    let Some(class) = script("res://addons/fc_weapons/view/aw_attachment_dress.gd") else {
+        return 0.0;
+    };
+    let mut cache = class.get("_reach_cache").to::<VarDictionary>();
+    if let Some(hit) = cache.get(&key) {
+        return hit.to();
+    }
+    let weapon = if model
+        .to_string()
+        .starts_with("res://addons/fc_weapons/assets/")
+    {
+        let mut root = Node3D::new_alloc();
+        root.set("scene_file_path", &model.to_variant());
+        root
+    } else {
+        let Some(root) = super::model_cache::instance(&model.to_variant(), false) else {
+            return 0.0;
+        };
+        root
+    };
+    ensure(&weapon, &sockets(&weapon));
+    let reach = if let Some(mut socket) = dress::child(&weapon, "socket_muzzle") {
+        super::model_cache::instance(&path.to_variant(), false).map(|part| {
+            socket.add_child(&part);
+            f64::from(dress::ends(dress::bounds(&part, &weapon), forward.normalized_or_zero()).1)
+        })
+    } else {
+        Some(0.0)
+    };
+    weapon.free();
+    if let Some(value) = reach {
+        cache.set(&key, value);
+    }
+    reach.unwrap_or_default()
+}
 pub(super) fn measure(model: &Obj, art: &Obj) -> Vector3 {
     let socket = art.get("muzzle_socket").to::<Vector3>();
     if socket.is_finite() {
@@ -515,12 +568,8 @@ pub(super) fn measure(model: &Obj, art: &Obj) -> Vector3 {
     }
     let forward = art.get("model_forward").to::<Vector3>();
     let mut distance = art.get("muzzle_distance").to::<f64>();
-    if distance <= 0.0
-        && let Some(mut cache) = script(CACHE)
-    {
-        distance = cache
-            .call("muzzle_distance", &vslice![art.get("model_path"), forward])
-            .to();
+    if distance <= 0.0 {
+        distance = super::model_cache::distance(&art.get("model_path"), forward, false);
     }
     let reach = model
         .get("_dressed")
@@ -545,6 +594,15 @@ impl GSSimRigHooks {
     #[func]
     fn aw_fitting(mut model: Obj, fit: Option<Obj>, world: bool) {
         stock(&mut model, fit, world)
+    }
+    #[func]
+    fn muzzle_reach(art: Option<Obj>, fit: Option<Obj>) -> f64 {
+        art.zip(fit)
+            .map_or(0.0, |(art, fit)| muzzle_reach(&art, &fit))
+    }
+    #[func]
+    fn reach_of_part(art: Obj, path: GString) -> f64 {
+        reach_of(&art, &path)
     }
     #[func]
     fn aw_measure_muzzle(model: Obj, art: Obj) -> Vector3 {

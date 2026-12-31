@@ -6,7 +6,6 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 type Model = Gd<Node3D>;
 const AW: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
-const ZEE: &str = "res://addons/zee_weapons/art/zee_model_cache.gd";
 static VIEW: Stock = Stock::new("aw_view_model.gd", &["_show_own_scope", "_add_built"]);
 static WORLD: Stock = Stock::new(
     "aw_world_model.gd",
@@ -16,8 +15,11 @@ fn script(path: &str) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(path).ok()
 }
 pub(super) fn merged(path: &Variant, zee: bool) -> Option<Model> {
-    let mut cache = script(if zee { ZEE } else { AW })?;
-    let field = if zee { "_scenes" } else { "_merged" };
+    if zee {
+        return super::model_cache::instance(path, true);
+    }
+    let mut cache = script(AW)?;
+    let field = "_merged";
     if let Some(scene) = crate::any_dict::element(&cache.get(field))
         .get(path)
         .and_then(|v| v.try_to::<Gd<PackedScene>>().ok())
@@ -25,14 +27,7 @@ pub(super) fn merged(path: &Variant, zee: bool) -> Option<Model> {
         return scene.instantiate()?.try_cast().ok();
     }
     cache
-        .call(
-            if zee {
-                "instantiate"
-            } else {
-                "instantiate_merged"
-            },
-            &[path.clone()],
-        )
+        .call("instantiate_merged", &[path.clone()])
         .try_to()
         .ok()
 }
