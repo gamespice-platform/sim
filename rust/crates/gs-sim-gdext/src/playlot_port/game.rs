@@ -2,6 +2,7 @@
 //! the client-only timers. The bridge calls the same entry point between receipt
 //! of the players' inputs and publication of the snapshot.
 use super::{child, flag, number, object, players::GSSimPlaylotPlayers, tick::GSSimPlaylotTick};
+use crate::game_frame::GSSimGameModuleNode;
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{INode3D, Node3D, Script};
@@ -25,6 +26,8 @@ static GAME: Stock = Stock::new(
         "_rebuild_npc_candidates",
     ],
 );
+
+static MODULE: Stock = Stock::new("playlot_module.gd", &["_session_may_noclip"]);
 
 #[derive(GodotClass)]
 #[class(base=Node3D)]
@@ -201,6 +204,49 @@ fn senses(
     native.bind().tick(entities, delta);
 }
 
+/// Whether this player's admin session holds the configured noclip flag, `cheats` or root. A player with no session (a
+/// bot) may not.
+fn session_may_noclip(module: &Obj, player_id: &str) -> bool {
+    let userid: i64 = player_id
+        .strip_prefix('u')
+        .and_then(|digits| digits.parse().ok())
+        .unwrap_or_default();
+    let session = child(module, "server").and_then(|server| {
+        let peer = read_table(&server, "_by_userid")?.get(userid)?;
+        object(&read_table(&server, "_sessions")?.get(&peer)?)
+    });
+    let Some(session) = session else {
+        return false;
+    };
+    let wanted = child(module, "game")
+        .and_then(|game| child(&game, "config"))
+        .map_or(GString::from("noclip"), |config| {
+            config.get("noclip_flag").stringify()
+        });
+    wanted.is_empty()
+        || session
+            .get("permissions")
+            .try_to::<PackedStringArray>()
+            .unwrap_or_default()
+            .as_slice()
+            .iter()
+            .any(|held| {
+                *held == wanted || *held == GString::from("cheats") || *held == GString::from("root")
+            })
+}
+
+fn read_table(of: &Obj, field: &str) -> Option<AnyDictionary> {
+    of.get(field).try_to().ok()
+}
+
+#[godot_api(secondary)]
+impl GSSimGameModuleNode {
+    #[func(gd_self)]
+    fn _session_may_noclip(this: Gd<Self>, player_id: StringName) -> bool {
+        session_may_noclip(&this.upcast(), &player_id.to_string())
+    }
+}
+
 fn noclip(game: &mut Obj, players: &AnyDictionary) {
     if !flag(game, "authoritative") || stage(game, 32, "_sync_noclip_permits", &[]) {
         return;
@@ -209,6 +255,16 @@ fn noclip(game: &mut Obj, players: &AnyDictionary) {
         .get("noclip_policy")
         .try_to::<Callable>()
         .unwrap_or_else(|_| Callable::invalid());
+    // The server module's own answer, asked here without a call per player; any other policy is a game's own.
+    let module = policy.object().filter(|module| {
+        policy.method_name() == Some(StringName::from("_session_may_noclip"))
+            && module.clone().try_cast::<GSSimGameModuleNode>().is_ok()
+            && MODULE.own(module) == 0
+    });
+    let allowed = |id: Variant| match &module {
+        Some(module) => session_may_noclip(module, &id.stringify().to_string()),
+        None => policy.call(&[id]).booleanize(),
+    };
     let mode = child(game, "config")
         .map(|cfg| cfg.get("noclip").stringify().to_string())
         .unwrap_or_default();
@@ -219,8 +275,8 @@ fn noclip(game: &mut Obj, players: &AnyDictionary) {
         else {
             continue;
         };
-        let wanted = mode != "off"
-            && (mode == "everyone" || !policy.is_valid() || policy.call(&[id]).booleanize());
+        let wanted =
+            mode != "off" && (mode == "everyone" || !policy.is_valid() || allowed(id));
         if crate::movement_modifiers::has(&mut controller, &permit) == wanted {
             continue;
         }

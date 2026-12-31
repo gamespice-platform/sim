@@ -71,6 +71,7 @@ pub(crate) mod game;
     feature = "net_pull_batch"
 ))]
 pub(crate) mod hands;
+mod harm;
 mod held;
 mod hud;
 #[cfg(feature = "net_bits")]

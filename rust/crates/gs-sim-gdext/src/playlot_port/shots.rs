@@ -25,7 +25,6 @@ static TOOL: Stock = Stock::new("gs_prop_tool.gd", &["target", "effective_reach"
 static PLAYER: Stock = Stock::new("playlot_player.gd", &[]);
 
 names!(Keys {
-    _breaking,
     _entries,
     _now,
     _props,
@@ -35,10 +34,8 @@ names!(Keys {
     arena_hurt,
     authoritative,
     authority,
-    config,
     damage,
     damages,
-    destruction,
     direction,
     drops,
     emit,
@@ -48,10 +45,7 @@ names!(Keys {
     grav_gun,
     gs_prop_toy,
     health_lost,
-    hurt_monster,
     hurt_pane,
-    hurt_prop,
-    instance_id,
     is_authority,
     limits,
     max_range,
@@ -71,11 +65,8 @@ names!(Keys {
     players,
     players_in_reach,
     projectiles,
-    prop_damage,
-    props,
     reach,
     rules,
-    shoot_toy,
     shots,
     spawner,
     spawns,
@@ -84,7 +75,6 @@ names!(Keys {
     toys,
     used,
     zee_rig,
-    zhm_limb_hit,
 });
 
 thread_local! {
@@ -193,7 +183,7 @@ pub(super) fn player_fired(game: &Gd<Object>, player_id: &StringName, outcome: &
                 continue;
             }
             if !hit.pane(k, game, &collider, player_id) {
-                hit.prop(k, game, &collider, player_id);
+                super::harm::hurt_prop(game, &collider, hit.damage, player_id);
             }
         }
     });
@@ -232,7 +222,7 @@ pub(super) fn npc_fired(game: &Gd<Object>, entity: &Gd<Object>, outcome: &Gd<Obj
                 hit.pane(k, game, &collider, &id);
             } else if let Ok(rigid) = collider.clone().try_cast::<RigidBody3D>() {
                 // Hurt first: a shot that breaks a crate leaves nothing to shove.
-                hit.prop(k, game, &collider, &id);
+                super::harm::hurt_prop(game, &collider, hit.damage, &id);
                 hit.shove(rigid);
             }
         }
@@ -329,6 +319,11 @@ fn prop_of(k: &Keys, spawner: &Gd<Object>, node: &Gd<Node>) -> Option<Gd<Object>
     None
 }
 
+/// `prop_of` for the rest of the port.
+pub(super) fn prop_for(spawner: &Gd<Object>, node: &Gd<Node>) -> Option<Gd<Object>> {
+    KEYS.with(|k| prop_of(k, spawner, node))
+}
+
 /// `Playlot.npc_id_of`: the candidate id an armed NPC is known by.
 fn npc_id(k: &Keys, entity: &Gd<Object>) -> StringName {
     if entity.has_meta(&k.pg_npc_id) {
@@ -423,22 +418,27 @@ impl Hit {
     /// The node hit, or `None` when it is gone or was a toy: a shot beach ball bounces by the toy box's own push.
     fn first(&self, k: &Keys, game: &Gd<Object>) -> Option<Gd<Node>> {
         let collider = object(&self.collider)?;
-        let toy = collider.has_meta(&k.gs_prop_toy)
+        if collider.has_meta(&k.gs_prop_toy)
             && read::<bool>(game, &k.authoritative)
-            && alive::<Object>(game, &k.toys).is_some();
-        if toy {
-            let mut row = VarDictionary::new();
-            row.set("collider", &self.collider);
-            row.set("point", self.point);
-            row.set("direction", self.direction);
-            row.set("damage", self.damage);
-            row.set("distance", self.distance);
-            let with = [self.collider.clone(), row.to_variant()];
-            if game.clone().call(&k.shoot_toy, &with).booleanize() {
-                return None;
-            }
+            && let Some(mut toys) = alive::<Object>(game, &k.toys)
+            && (self.bounced(&mut toys, &collider)
+                || object(&collider.get_meta(&k.gs_prop_toy)).is_some())
+        {
+            return None;
         }
         collider.try_cast::<Node>().ok()
+    }
+
+    /// `GSPropBodyBox.shot`: whether the toy box took the hit.
+    fn bounced(&self, toys: &mut Gd<Object>, collider: &Gd<Object>) -> bool {
+        #[cfg(feature = "present")]
+        let toy = crate::toy_box::shot(toys, collider, self.point, self.direction, self.damage);
+        #[cfg(not(feature = "present"))]
+        let toy = {
+            let with = vslice![collider, self.point, self.direction, self.damage];
+            toys.call("shot", with).try_to::<i64>().unwrap_or(-1)
+        };
+        toy >= 0
     }
 
     /// Hurts something with health of its own: a `take_damage`, or a pack's monster.
@@ -448,25 +448,8 @@ impl Hit {
             node.clone().call(&k.take_damage, &with);
             return true;
         }
-        let Some(mut addons) = alive::<Object>(game, &k.addons) else {
-            return false;
-        };
-        let mut walk = Some(node.clone());
-        while let Some(at) = walk {
-            if at.has_method(&k.zhm_limb_hit) {
-                let with = [
-                    game.to_variant(),
-                    node.to_variant(),
-                    self.damage.to_variant(),
-                    by.to_variant(),
-                    self.point.to_variant(),
-                    self.direction.to_variant(),
-                ];
-                return addons.call(&k.hurt_monster, &with).booleanize();
-            }
-            walk = at.get_parent();
-        }
-        false
+        alive::<Object>(game, &k.addons).is_some()
+            && super::harm::hurt_monster(game, node, self.damage, by, self.point, self.direction)
     }
 
     /// Hurts a breakable map box.
@@ -475,26 +458,6 @@ impl Hit {
             && read::<bool>(game, &k.authoritative)
             && read::<bool>(game, &k.panes_break)
             && self.tell(&k.hurt_pane, game, node, by)
-    }
-
-    /// Hurts a prop, where props break.
-    fn prop(&self, k: &Keys, game: &Gd<Object>, node: &Gd<Node>, by: &StringName) {
-        let on = alive::<Object>(game, &k.prop_damage).is_some();
-        if !on || !read::<bool>(game, &k.authoritative) {
-            return;
-        }
-        let config = alive::<Object>(game, &k.config);
-        if !config.is_some_and(|config| read(&config, &k.destruction)) {
-            return;
-        }
-        let spawner = alive::<Object>(game, &k.props);
-        let Some(prop) = spawner.and_then(|spawner| prop_of(k, &spawner, node)) else {
-            return;
-        };
-        let id = prop.get(&k.instance_id);
-        if !read_dict(game, &k._breaking).contains_key(&id) {
-            self.tell(&k.hurt_prop, game, node, by);
-        }
     }
 
     fn tell(&self, what: &StringName, game: &Gd<Object>, node: &Gd<Node>, by: &StringName) -> bool {

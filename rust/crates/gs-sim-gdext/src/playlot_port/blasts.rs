@@ -638,9 +638,7 @@ pub(super) fn detonate(layer: &Gd<GSSimPlaylotProjectiles>, row: &Flying, at: Ve
                 );
             }
             // The map's toys by gs-props' own blast: a damage-sized impulse sends a beach ball off at a hundred m/s.
-            if game.has_method("blast_toys") {
-                game.call("blast_toys", &[at.to_variant(), radius.to_variant()]);
-            }
+            super::harm::blast_toys(&game, at, radius);
         }
     }
 
@@ -788,12 +786,8 @@ fn hurt(
     if let Some(game) = game
         && body.is_instance_valid()
         && body.clone().try_cast::<RigidBody3D>().is_ok()
-        && game.has_method("hurt_prop")
     {
-        game.clone().call(
-            "hurt_prop",
-            &[body.to_variant(), damage.to_variant(), owner.to_variant()],
-        );
+        super::harm::hurt_prop(game, &body.clone().upcast(), damage, owner);
     }
 }
 
@@ -808,24 +802,12 @@ fn hurt_monster(
     let Some(game) = game else {
         return false;
     };
-    let Some(mut addons) = child(game, "addons") else {
+    if child(game, "addons").is_none() {
         return false;
-    };
+    }
     let point = centre(body);
     let push = at.map_or(Vector3::ZERO, |at| unit(point - at));
-    addons
-        .call(
-            "hurt_monster",
-            &[
-                game.to_variant(),
-                body.to_variant(),
-                damage.to_variant(),
-                owner.to_variant(),
-                point.to_variant(),
-                push.to_variant(),
-            ],
-        )
-        .booleanize()
+    super::harm::hurt_monster(game, &body.clone().upcast(), damage, owner, point, push)
 }
 
 /// GDScript's `normalized`: zero stays zero.
