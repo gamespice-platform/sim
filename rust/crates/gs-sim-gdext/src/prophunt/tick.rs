@@ -392,7 +392,7 @@ impl GSSimPropTick {
 
     /// How many of [param side] still play.
     #[func]
-    fn left(&self, players: AnyDictionary, sides: AnyDictionary, side: i64) -> i64 {
+    pub(crate) fn left(&self, players: AnyDictionary, sides: AnyDictionary, side: i64) -> i64 {
         crate::calls::hit("GSSimPropTick.left");
         let of_it = of_side(&players, &sides, side);
         of_it
