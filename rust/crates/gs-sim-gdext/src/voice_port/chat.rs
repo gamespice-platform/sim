@@ -220,6 +220,12 @@ fn member(host: &Obj, peer: i64, channel: &StringName) -> bool {
 pub(crate) fn chat_callback(cb: &Callable, args: &[Variant]) -> Option<Variant> {
     let host = cb.object()?;
     let method = cb.method_name()?.to_string();
+    // Zombie Zone, Buses From Hell and Dangerous Delivery answer this one of the base's callbacks themselves.
+    if method == "_position_of"
+        && let Some(host) = game::service(cb, "_position_of")
+    {
+        return Some(game::position(&host, args.first()?.to()).to_variant());
+    }
     let which = kind(&host)?;
     let at = match method.as_str() {
         "_send_chat" | "_send" => 0,

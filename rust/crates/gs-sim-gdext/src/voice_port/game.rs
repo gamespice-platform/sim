@@ -2,7 +2,7 @@
 use super::{manager, object, route};
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
-use godot::classes::{InputEvent, Node};
+use godot::classes::{InputEvent, Node, Node3D};
 use godot::prelude::*;
 type Obj = Gd<Object>;
 static FC: Stock = Stock::new(
@@ -31,6 +31,30 @@ static SANDBOX: Stock = Stock::new(
 );
 static HUNGER: Stock = Stock::new(
     "hungry_services.gd",
+    &["relay_voice", "_send_voice", "_position_of"],
+);
+static ZOMBIE: Stock = Stock::new(
+    "zz_services.gd",
+    &[
+        "relay_voice",
+        "_send_voice",
+        "_position_of",
+        "_voice_team",
+        "_player_of",
+    ],
+);
+static BUSES: Stock = Stock::new(
+    "bfh_services.gd",
+    &[
+        "relay_voice",
+        "_send_voice",
+        "_position_of",
+        "_voice_team",
+        "_player_of",
+    ],
+);
+static DELIVERY: Stock = Stock::new(
+    "dd_services.gd",
     &["relay_voice", "_send_voice", "_position_of"],
 );
 static FC_CLIENT: Stock = Stock::new(
@@ -76,10 +100,10 @@ pub(super) fn service(callback: &Callable, method: &str) -> Option<Obj> {
         "_voice_team" => 8,
         _ => return None,
     };
-    let hooks = if method == "_position_of" {
-        [&SANDBOX, &HUNGER]
+    let hooks: &[&Stock] = if method == "_position_of" {
+        &[&SANDBOX, &HUNGER, &ZOMBIE, &BUSES, &DELIVERY]
     } else {
-        [&FC, &AIR]
+        &[&FC, &AIR]
     };
     if hooks.iter().any(|hook| matches(hook, &host, mask))
         || method == "_send_voice" && (matches(&SANDBOX, &host, 2) || matches(&HUNGER, &host, 2))
@@ -116,7 +140,10 @@ pub(super) fn peer_id(host: &Obj, peer: i64) -> i64 {
         .unwrap_or_default()
 }
 pub(super) fn player(host: &Obj, peer: i64) -> Option<Obj> {
-    if FC.own(host) & 16 != 0 || AIR.own(host) & 16 != 0 {
+    if [&FC, &AIR, &ZOMBIE, &BUSES]
+        .iter()
+        .any(|hook| hook.own(host) & 16 != 0)
+    {
         return object(&host.clone().call("_player_of", vslice![peer]));
     }
     let game = field(host, "game")?;
@@ -127,6 +154,13 @@ pub(super) fn player(host: &Obj, peer: i64) -> Option<Obj> {
         }
         return object(&table(&game, "players")?.get(StringName::from(&session.to_string()))?);
     }
+    if ZOMBIE.extends(host) || BUSES.extends(host) {
+        let session = peer_id(host, peer);
+        if session == 0 {
+            return None;
+        }
+        return object(&table(&game, "players")?.get(StringName::from(&format!("u{session}")))?);
+    }
     let session = item(&field(host, "server")?, "_sessions", peer)?;
     let id = label(&session, "userid");
     if AIR.extends(host) {
@@ -135,6 +169,15 @@ pub(super) fn player(host: &Obj, peer: i64) -> Option<Obj> {
         item(&game, "_players", id)
     }
 }
+/// Where a Dangerous Delivery peer's truck is; none for somebody in the lot.
+fn truck_at(host: &Obj, peer: i64) -> Option<Vector3> {
+    let bridge = field(&field(host, "link")?, "bridge")?;
+    let key = table(&bridge, "_player_of_peer")?.get(peer)?;
+    let driver = object(&table(&field(host, "game")?, "drivers")?.get(&key)?)?;
+    let truck = field(&driver, "truck")?.try_cast::<Node3D>().ok()?;
+    Some(truck.get_global_position())
+}
+/// The simulated position, not the node's: the node is wherever the last frame drew it.
 fn at(player: &Obj) -> Option<Vector3> {
     let state = field(&field(player, "controller")?, "state")?;
     let f = state.get("_f").try_to::<PackedFloat64Array>().ok()?;
@@ -150,6 +193,9 @@ pub(super) fn position(host: &Obj, peer: i64) -> Vector3 {
             return crate::gs_net::hungry::voice_position(&world, peer_id(host, peer));
         }
         return Vector3::ZERO;
+    }
+    if DELIVERY.extends(host) {
+        return truck_at(host, peer).unwrap_or_default();
     }
     player(host, peer).as_ref().and_then(at).unwrap_or_default()
 }
