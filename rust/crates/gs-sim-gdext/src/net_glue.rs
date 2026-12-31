@@ -545,48 +545,17 @@ impl GSSimNetGlue {
     #[func]
     fn read_fields(
         &self,
-        mut reader: Gd<Object>,
+        reader: Gd<Object>,
         layout: PackedFloat64Array,
         names: PackedStringArray,
     ) -> VarDictionary {
         crate::calls::hit("GSSimNetGlue.read_fields");
-        let mut refused = VarDictionary::new();
-        refused.set("ok", false);
-        if reader.get("exhausted").booleanize() {
+        let Ok(mut native) = reader.try_cast::<crate::net_bits::stream::GSSimNetReader>() else {
+            let mut refused = VarDictionary::new();
+            refused.set("ok", false);
             return refused;
-        }
-        if reader.get("_unpacker").is_nil() {
-            let made = ClassDb::singleton().instantiate("GSSimNetBits");
-            reader.set("_unpacker", &made);
-        }
-        let mut read = reader
-            .get("_unpacker")
-            .call(
-                "unpack",
-                &[
-                    reader.get("_bytes"),
-                    reader.get("_bit_pos"),
-                    reader.get("_end_bits"),
-                    layout.to_variant(),
-                    names.to_variant(),
-                ],
-            )
-            .to::<VarDictionary>();
-        if read.is_empty() {
-            godot_error!(
-                "GSNetReader.read_fields: gs-sim does not know this layout ({} rows, {} names)",
-                layout.len() >> 2,
-                names.len()
-            );
-            reader.set("exhausted", &true.to_variant());
-            return refused;
-        }
-        if let Some(pos) = read.remove("bit_pos") {
-            reader.set("_bit_pos", &pos);
-        }
-        let ok = read.get("ok").is_some_and(|v| v.booleanize());
-        reader.set("exhausted", &(!ok).to_variant());
-        read
+        };
+        native.bind_mut().read_fields(layout, names)
     }
 
     /// Makes `buffer` the one the predictor's core mirrors.

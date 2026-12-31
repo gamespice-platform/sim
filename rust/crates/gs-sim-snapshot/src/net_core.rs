@@ -222,6 +222,10 @@ pub enum Enc {
 impl Writer {
     /// `BitWriter.write_run`: [param bits] bits of [param data] from [param from_bit].
     pub fn write_run(&mut self, data: &[u8], from_bit: i64, bits: i64) {
+        if bits > 0 && bits as usize > (crate::MAX_BYTES * 8).saturating_sub(self.bit_pos) {
+            self.overflowed = true;
+            return;
+        }
         let mut done = 0i64;
         while done < bits {
             let at = from_bit + done;

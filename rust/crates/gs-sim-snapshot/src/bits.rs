@@ -31,6 +31,10 @@ impl Writer {
         if bits <= 0 || bits > 64 {
             return;
         }
+        if self.bit_pos + bits as usize > MAX_BYTES * 8 {
+            self.overflowed = true;
+            return;
+        }
         let mut v = if bits >= 64 {
             value as u64
         } else {
@@ -42,10 +46,6 @@ impl Writer {
             let bit_offset = self.bit_pos & 7;
             let take = (8 - bit_offset).min(remaining);
             if byte_index >= self.bytes.len() {
-                if self.bytes.len() >= MAX_BYTES {
-                    self.overflowed = true;
-                    return;
-                }
                 self.bytes.push(0);
             }
             self.bytes[byte_index] |= ((v & ((1u64 << take) - 1)) << bit_offset) as u8;

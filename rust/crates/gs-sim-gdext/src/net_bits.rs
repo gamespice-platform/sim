@@ -1,14 +1,12 @@
-//! `GSSimNetBits`: gs-net's `GSNetWriter` packing in one call. With its native pack on, a writer
-//! queues each `write_bits` as a `(value, bits)` pair and this packs the queue into its bytes when
-//! something reads them (`to_bytes`, a byte-aligned append). `unpack` is the other way: a whole
-//! message body read by its layout, `GSNetReader.read_fields`. The script stays the fallback and
-//! the specification; the bytes and values are the same to the bit. Stateless.
+//! Native bit fields and stream classes for gs-net. The same packer backs message bodies,
+//! snapshots and the reader's declarative field layouts.
+pub(crate) mod stream;
 
 use godot::prelude::*;
 use gs_sim_snapshot::fields::{self, FieldValue};
 use gs_sim_snapshot::{Reader, Writer};
 
-/// Packs queued `GSNetWriter` writes.
+/// Standalone codec for a block of bit fields.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNetBits {}
@@ -27,7 +25,7 @@ impl GSSimNetBits {
         crate::calls::hit("GSSimNetBits.pack");
         let mut w = Writer {
             bytes: bytes.to_vec(),
-            bit_pos: bit_pos.max(0) as usize,
+            bit_pos: bit_pos.clamp(0, (gs_sim_snapshot::MAX_BYTES * 8) as i64) as usize,
             overflowed: false,
         };
         w.bytes.resize(w.bit_pos.div_ceil(8), 0);
@@ -49,21 +47,29 @@ impl GSSimNetBits {
         names: PackedStringArray,
     ) -> VarDictionary {
         crate::calls::hit("GSSimNetBits.unpack");
-        let mut out = VarDictionary::new();
-        let Some(rows) = fields::parse(layout.as_slice()) else {
-            return out;
-        };
-        if names.len() != rows.len() {
-            return out;
-        }
         let mut reader = Reader::at(bytes.as_slice(), bit_pos, end_bits);
-        let mut values = Vec::with_capacity(rows.len());
-        let ok = fields::read(&mut reader, &rows, &mut values);
-        fill(&mut out, values, names.as_slice());
-        out.set("ok", ok);
-        out.set("bit_pos", reader.bit_pos);
-        out
+        unpack(&mut reader, &layout, &names)
     }
+}
+
+fn unpack(
+    reader: &mut Reader,
+    layout: &PackedFloat64Array,
+    names: &PackedStringArray,
+) -> VarDictionary {
+    let mut out = VarDictionary::new();
+    let Some(rows) = fields::parse(layout.as_slice()) else {
+        return out;
+    };
+    if names.len() != rows.len() {
+        return out;
+    }
+    let mut values = Vec::with_capacity(rows.len());
+    let ok = fields::read(reader, &rows, &mut values);
+    fill(&mut out, values, names.as_slice());
+    out.set("ok", ok);
+    out.set("bit_pos", reader.bit_pos);
+    out
 }
 
 fn fill(out: &mut VarDictionary, values: Vec<(usize, FieldValue)>, names: &[GString]) {

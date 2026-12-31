@@ -23,7 +23,7 @@ pub mod send_ledger;
 #[cfg(test)]
 mod tests;
 
-pub use bits::{Reader, Writer};
+pub use bits::{MAX_BYTES, Reader, Writer};
 
 /// `GSNetVar.Type`, in its enum order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -259,9 +259,7 @@ impl Writer {
     }
 
     pub fn write_float32(&mut self, value: f64) {
-        for b in (value as f32).to_le_bytes() {
-            self.write_bits(b as i64, 8);
-        }
+        self.write_bits((value as f32).to_bits() as i64, 32);
     }
 
     /// `PACKED_FLOAT32`: the flag, then each entry as `write_float32` writes it.
@@ -397,6 +395,10 @@ impl Reader<'_> {
     }
 
     pub fn read_float32(&mut self) -> f64 {
+        if self.end - self.bit_pos >= 32 {
+            return f32::from_bits(self.read_bits(32) as u32) as f64;
+        }
+        // A truncated float consumes only its complete bytes.
         let mut b = [0u8; 4];
         for x in b.iter_mut() {
             *x = self.read_bits(8) as u8;
@@ -484,7 +486,7 @@ impl Reader<'_> {
         }
         self.align();
         let start = self.bit_pos >> 3;
-        if (start + length) << 3 > self.end {
+        if length > (self.end >> 3) - start {
             self.exhausted = true;
             return Vec::new();
         }

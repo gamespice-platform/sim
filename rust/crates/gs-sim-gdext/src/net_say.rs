@@ -5,8 +5,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use godot::prelude::*;
-use gs_sim_snapshot::{Reader, Writer};
+use gs_sim_snapshot::Reader;
 
+use crate::net_bits::stream::{GSSimNetReader, GSSimNetWriter};
 use crate::net_glue::{add, flag, int, whole};
 
 thread_local! {
@@ -32,77 +33,39 @@ pub(crate) fn type_name(message: &Variant) -> Variant {
     said
 }
 
-/// A `GSNetWriter`'s bits with its queued fields packed, leaving the script as its `_flush()` does.
-fn flushed(writer: &mut Gd<Object>) -> Writer {
-    let bytes = writer
-        .get("_bytes")
-        .try_to::<PackedByteArray>()
-        .unwrap_or_default();
-    let queued = writer
-        .get("_pending")
-        .try_to::<PackedInt64Array>()
-        .unwrap_or_default();
-    let mut out = Writer {
-        bytes: bytes.to_vec(),
-        bit_pos: whole(writer, "_packed_bits").max(0) as usize,
-        overflowed: flag(writer, "overflowed"),
-    };
-    if queued.is_empty() {
-        return out;
-    }
-    out.write_fields(queued.as_slice());
-    keep(writer, &out);
-    out
-}
-
-fn keep(writer: &mut Gd<Object>, bits: &Writer) {
-    let at = (bits.bit_pos as i64).to_variant();
-    writer.set(
-        "_bytes",
-        &PackedByteArray::from(bits.bytes.as_slice()).to_variant(),
-    );
-    writer.set("_pending", &PackedInt64Array::new().to_variant());
-    writer.set("_bit_pos", &at);
-    writer.set("_packed_bits", &at);
-    writer.set("overflowed", &bits.overflowed.to_variant());
-}
-
 /// `GSNetWriter.to_bytes`.
 pub(crate) fn to_bytes(writer: &mut Gd<Object>) -> PackedByteArray {
-    PackedByteArray::from(flushed(writer).bytes.as_slice())
+    let Ok(native) = writer.clone().try_cast::<GSSimNetWriter>() else {
+        return PackedByteArray::new();
+    };
+    PackedByteArray::from(native.bind().bits.bytes.as_slice())
 }
 
-/// `GSNetMessageRegistry._frame`: `body`'s bits after the type's id and their count.
+/// `GSNetMessageRegistry._frame`: the type and exact bit count precede the byte-aligned body.
 pub(crate) fn frame(writer: &mut Gd<Object>, id: i64, id_bits: i64, body: &mut Gd<Object>) {
-    let body = flushed(body);
-    let mut out = flushed(writer);
-    out.write_bits(id, id_bits);
-    out.write_varint(body.bit_pos as i64);
-    // Aligned, so the body's own byte alignment means the same to the reader as it did to the writer.
-    out.align();
-    out.append_aligned(&body.bytes);
-    keep(writer, &out);
+    let (Ok(mut writer), Ok(body)) = (
+        writer.clone().try_cast::<GSSimNetWriter>(),
+        body.clone().try_cast::<GSSimNetWriter>(),
+    ) else {
+        return;
+    };
+    let mut writer = writer.bind_mut();
+    let body = body.bind();
+    writer.bits.write_bits(id, id_bits);
+    writer.bits.write_varint(body.bits.bit_pos as i64);
+    writer.bits.align();
+    writer.bits.append_aligned(&body.bits.bytes);
 }
 
-/// Runs `read` where a `GSNetReader` stands and leaves the script behind it. None once a read ran past the end.
+/// Advances the reader in place. A failed read leaves exhaustion sticky.
 pub(crate) fn read<T>(reader: &mut Gd<Object>, read: impl FnOnce(&mut Reader) -> T) -> Option<T> {
-    if flag(reader, "exhausted") {
+    let mut native = reader.clone().try_cast::<GSSimNetReader>().ok()?;
+    let mut native = native.bind_mut();
+    if native.exhausted {
         return None;
     }
-    let bytes = reader.get("_bytes").try_to::<PackedByteArray>().ok()?;
-    let mut cursor = Reader::at(
-        bytes.as_slice(),
-        whole(reader, "_bit_pos"),
-        whole(reader, "_end_bits"),
-    );
-    let out = read(&mut cursor);
-    let (at, exhausted) = (cursor.bit_pos, cursor.exhausted);
-    reader.set("_bit_pos", &at.to_variant());
-    if exhausted {
-        reader.set("exhausted", &true.to_variant());
-        return None;
-    }
-    Some(out)
+    let value = native.cursor(read);
+    (!native.exhausted).then_some(value)
 }
 
 /// `GSNetReader.take_bits`: a reader over the next `bits` bits, byte-aligned first. Nil when fewer are there.
@@ -110,11 +73,11 @@ pub(crate) fn take_bits(reader: &mut Gd<Object>, bits: i64) -> Variant {
     let taken = read(reader, |cursor| {
         cursor.align();
         let start = cursor.bit_pos >> 3;
-        let count = (bits + 7) >> 3;
-        if bits < 0 || cursor.bit_pos + bits > cursor.end {
+        if bits < 0 || bits > cursor.end - cursor.bit_pos {
             cursor.exhausted = true;
             return Vec::new();
         }
+        let count = (bits + 7) >> 3;
         cursor.bit_pos = (start + count) << 3;
         cursor.bytes[start as usize..(start + count) as usize].to_vec()
     });
