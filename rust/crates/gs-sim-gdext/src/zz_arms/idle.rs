@@ -18,12 +18,6 @@ static ARSENAL: Stock = Stock::new(
     "gs_weapon_arsenal.gd",
     &["is_idle_for", "lane_for", "current"],
 );
-static HITSCAN: Stock = Stock::new(
-    "gs_weapon_hitscan.gd",
-    &["tick_needs_context", "_rules_object"],
-);
-static BEHAVIOUR: Stock = Stock::new("gs_weapon_behaviour.gd", &["tick_needs_context"]);
-
 /// The weapon in hand of `arsenal`.
 pub(super) fn slot_of(arsenal: &Gd<Object>, k: &Keys) -> Option<Gd<Object>> {
     let slots: AnyDictionary = arsenal.get(&k.slots).try_to().ok()?;
@@ -71,8 +65,7 @@ pub(super) fn would_idle(
             .unwrap_or_default();
         let mut row: PackedInt64Array = read(&arsenal, &k.lane_row);
         if row.get(SLOT_REV) != Some(revision) {
-            arsenal.call(&k.lane_refresh, &[]);
-            row = read(&arsenal, &k.lane_row);
+            row = crate::gs_weapon::lanes::refresh(&mut arsenal);
         }
         let ask = Ask {
             revision,
@@ -101,41 +94,9 @@ pub(super) fn read_posture(arsenal: &Gd<Object>, k: &Keys) -> Callable {
 
 /// `tick_needs_context` of the weapon in hand, whose arsenal has nobody to answer its posture.
 fn needs_context(arsenal: &Gd<Object>, k: &Keys) -> bool {
-    let Some(mut behaviour) =
-        slot_of(arsenal, k).and_then(|slot| alive::<Object>(&slot, &k.behaviour))
+    let Some(behaviour) = slot_of(arsenal, k).and_then(|slot| alive::<Object>(&slot, &k.behaviour))
     else {
         return true;
     };
-    let hitscan = HITSCAN.extends(&behaviour);
-    let own = if hitscan {
-        HITSCAN.own(&behaviour)
-    } else {
-        BEHAVIOUR.own(&behaviour)
-    };
-    // Not looked at yet: the script reads its own chain once and keeps the answer.
-    let known: i64 = read(&behaviour, &k.needs_context);
-    if own != 0 || known < 0 {
-        return behaviour.call(&k.tick_needs_context, &[]).booleanize();
-    }
-    if known == 1 {
-        return true;
-    }
-    if !hitscan {
-        return false;
-    }
-    let moving = behaviour
-        .get(&k.state)
-        .try_to::<AnyDictionary>()
-        .ok()
-        .and_then(|state| state.get(&"motion".to_variant()))
-        .is_some_and(|motion| number(&motion) > 0.0);
-    moving
-        || alive::<Object>(arsenal, &k.spread_rules)
-            .is_some_and(|rules| read(&rules, &k.enabled) || read(arsenal, &k.crosshair_cone))
-}
-
-fn number(of: &Variant) -> f64 {
-    of.try_to::<f64>()
-        .or_else(|_| of.try_to::<i64>().map(|whole| whole as f64))
-        .unwrap_or_default()
+    crate::gs_weapon::idle_for::needs(arsenal, &behaviour)
 }

@@ -60,6 +60,9 @@ fn point(of: &Gd<Object>, name: &str) -> Vector3 {
 }
 
 fn count(of: &mut Gd<Object>) -> i64 {
+    #[cfg(feature = "weapon")]
+    return crate::gs_weapon::bullet_bridge::count(of);
+    #[cfg(not(feature = "weapon"))]
     of.call("count", &[]).try_to().unwrap_or_default()
 }
 
@@ -136,11 +139,34 @@ impl GSSimZzBallistics {
         let resolved = if let Some(mut bridge) = part(host, "bridge") {
             let tuning = def.map_or_else(Variant::nil, |d| d.get("tuning"));
             self.firing.replace(Some(shot.clone()));
+            #[cfg(feature = "weapon")]
+            let resolved = if let Ok(round) = shot.try_to::<Gd<Object>>() {
+                crate::gs_weapon::bullet_bridge::resolve_shot(
+                    &mut bridge,
+                    round,
+                    tuning.try_to().ok(),
+                    -1.0,
+                )
+                .to_variant()
+            } else {
+                shot.clone()
+            };
+            #[cfg(not(feature = "weapon"))]
             let resolved = bridge.call("resolve_shot", &[shot.clone(), tuning]);
             self.firing.replace(None);
             resolved
         } else {
             match part(host, "combat") {
+                #[cfg(feature = "weapon")]
+                Some(combat) => {
+                    if let Ok(round) = shot.try_to::<Gd<Object>>() {
+                        crate::gs_weapon::bullet_bridge::resolve_combat(combat, round, -1.0)
+                            .to_variant()
+                    } else {
+                        shot.clone()
+                    }
+                }
+                #[cfg(not(feature = "weapon"))]
                 Some(mut combat) => combat.call("resolve_shot", std::slice::from_ref(&shot)),
                 None => shot.clone(),
             }
@@ -247,16 +273,8 @@ impl GSSimZzBallistics {
         let Some(mut catalogue) = part(&host, "catalogue") else {
             return;
         };
-        if !catalogue
-            .call("has", &[weapon_id.to_variant()])
-            .booleanize()
-        {
-            return;
-        }
-        let tuning = catalogue
-            .call("get_def", &[weapon_id.to_variant()])
-            .try_to::<Gd<Object>>()
-            .map_or_else(|_| Variant::nil(), |d| d.get("tuning"));
+        let tuning = crate::gs_weapon::inventory::catalogue_def(&mut catalogue, &weapon_id)
+            .map_or_else(Variant::nil, |d| d.get("tuning"));
         if tuning.is_nil() {
             return;
         }
@@ -267,16 +285,18 @@ impl GSSimZzBallistics {
             return;
         };
         bullets.set("rules", &host.get("rules"));
+        #[cfg(feature = "weapon")]
+        let id = crate::gs_weapon::bullet_bridge::spawn(
+            &mut bullets,
+            owner_id,
+            origin,
+            velocity,
+            &tuning.to(),
+            0.0,
+        );
+        #[cfg(not(feature = "weapon"))]
         let id: i64 = bullets
-            .call(
-                "spawn",
-                &[
-                    owner_id.to_variant(),
-                    origin.to_variant(),
-                    velocity.to_variant(),
-                    tuning,
-                ],
-            )
+            .call("spawn", &vslice![owner_id, origin, velocity, tuning])
             .try_to()
             .unwrap_or_default();
         if id > 0 {
@@ -292,7 +312,10 @@ impl GSSimZzBallistics {
             return;
         };
         if let Some(mut bullets) = self.host.as_ref().and_then(|h| part(h, "mirrors")) {
-            bullets.call("despawn", &[mirror.to_variant()]);
+            #[cfg(feature = "weapon")]
+            crate::gs_weapon::bullet_bridge::remove(&mut bullets, mirror);
+            #[cfg(not(feature = "weapon"))]
+            bullets.call("despawn", &vslice![mirror]);
         }
     }
 
@@ -434,7 +457,7 @@ impl GSSimZzBallistics {
 
     /// The mirrors' `cast_fn` where gs-weapon has no native bullet world.
     #[func]
-    fn mirror_cast(&self, from: Vector3, to: Vector3, owner_id: i64) -> VarDictionary {
+    pub(crate) fn mirror_cast(&self, from: Vector3, to: Vector3, owner_id: i64) -> VarDictionary {
         crate::calls::hit("GSSimZzBallistics.mirror_cast");
         let offset = to - from;
         let dist = offset.length();
@@ -445,35 +468,45 @@ impl GSSimZzBallistics {
         if dist <= 0.0 {
             return out;
         }
-        let shooter = crate::gs_combat::hitboxes_of(&mut combat, owner_id);
-        let Ok(mut trace) = combat.get("trace").try_to::<Gd<Object>>() else {
-            return out;
-        };
-        let mut skip = VarArray::new();
-        if !shooter.is_nil() {
-            skip.push(&shooter);
+        #[cfg(feature = "weapon")]
+        {
+            let mut out = out;
+            if let Some(hit) = crate::gs_combat::resolve::bullets::knife(
+                &mut combat,
+                from,
+                offset / dist,
+                f64::from(dist),
+                owner_id,
+                true,
+            ) {
+                out.set("position", hit.get("point"));
+            }
+            out
         }
-        trace.set("exclude", &skip.to_variant());
-        let sets = crate::gs_combat::hitbox_sets(&mut combat);
-        let Ok(mut hit) = trace
-            .call(
-                "ray",
-                &[
-                    from.to_variant(),
-                    (offset / dist).to_variant(),
-                    f64::from(dist).to_variant(),
-                    sets,
-                ],
-            )
-            .try_to::<Gd<Object>>()
-        else {
-            return out;
-        };
-        let mut out = out;
-        if hit.call("ok", &[]).booleanize() {
-            out.set("position", &hit.get("point"));
+        #[cfg(not(feature = "weapon"))]
+        {
+            let shooter = crate::gs_combat::hitboxes_of(&mut combat, owner_id);
+            let Ok(mut trace) = combat.get("trace").try_to::<Gd<Object>>() else {
+                return out;
+            };
+            let mut skip = VarArray::new();
+            if !shooter.is_nil() {
+                skip.push(&shooter)
+            }
+            trace.set("exclude", &skip.to_variant());
+            let sets = crate::gs_combat::hitbox_sets(&mut combat);
+            let Ok(mut hit) = trace
+                .call("ray", &vslice![from, offset / dist, f64::from(dist), sets])
+                .try_to::<Gd<Object>>()
+            else {
+                return out;
+            };
+            let mut out = out;
+            if hit.call("ok", &[]).booleanize() {
+                out.set("position", &hit.get("point"))
+            }
+            out
         }
-        out
     }
 }
 
@@ -563,7 +596,10 @@ impl GSSimZzBallistics {
                 if !self.traced.replace(true) {
                     host.call("_trace", &[bullets.to_variant()]);
                 }
-                bridge.call("tick", &[now_tick.to_variant()]);
+                #[cfg(feature = "weapon")]
+                crate::gs_weapon::bullet_bridge::tick(&mut bridge, now_tick as i64);
+                #[cfg(not(feature = "weapon"))]
+                bridge.call("tick", &vslice![now_tick]);
             }
         } else if let Some(mut bullets) = part(&host, "mirrors")
             && count(&mut bullets) > 0
@@ -571,7 +607,10 @@ impl GSSimZzBallistics {
             if let Some(mut world) = part(&host, "_world") {
                 world.set("combat", &host.get("combat"));
             }
-            bullets.call("step", &[now_tick.to_variant()]);
+            #[cfg(feature = "weapon")]
+            crate::gs_weapon::bullet_bridge::fly(&mut bullets, now_tick);
+            #[cfg(not(feature = "weapon"))]
+            bullets.call("step", &vslice![now_tick]);
         }
     }
 }

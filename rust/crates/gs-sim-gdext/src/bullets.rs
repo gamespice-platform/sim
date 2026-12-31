@@ -183,13 +183,13 @@ impl GSSimBullets {
 
     /// The row bullet [param id] has now, or -1.
     #[func]
-    fn find(&self, id: i64) -> i64 {
+    pub(crate) fn find(&self, id: i64) -> i64 {
         crate::calls::hit("GSSimBullets.find");
         self.at(id as i32).map_or(-1, |i| i as i64)
     }
 
     #[func]
-    fn remove(&mut self, row: i64) {
+    pub(crate) fn remove(&mut self, row: i64) {
         crate::calls::hit("GSSimBullets.remove");
         if (0..self.rows.len() as i64).contains(&row) {
             self.rows.remove(row as usize);

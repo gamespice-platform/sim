@@ -37,6 +37,31 @@ pub struct GSSimZzHands {
     holding: RefCell<HashSet<i64>>,
 }
 
+static RIG: crate::stock::Stock = crate::stock::Stock::new("zee_weapon_rig.gd", &["simulate_tick"]);
+static ARSENAL: crate::stock::Stock =
+    crate::stock::Stock::new("gs_weapon_arsenal.gd", &["charging_since"]);
+
+fn simulate_rig(rig: &mut Gd<Object>, command: Gd<Object>, tick: i64) -> Variant {
+    if RIG.extends(rig)
+        && RIG.own(rig) == 0
+        && rig.get("_ready_for_use").booleanize()
+        && !rig.get("_turn").is_nil()
+        && let Some(arsenal) = get_object(rig, "arsenal")
+    {
+        let out = crate::gs_weapon::rig_turn::GSSimRigTurn {}.tick(
+            rig.clone(),
+            command,
+            tick,
+            None,
+            crate::gs_weapon::lanes::gate(&arsenal),
+            true,
+            false,
+        );
+        return out.to_variant();
+    }
+    rig.call("simulate_tick", &vslice![command, tick])
+}
+
 fn get_int(of: &Gd<Object>, name: &str) -> i64 {
     of.get(name).try_to().unwrap_or_default()
 }
@@ -105,7 +130,7 @@ impl GSSimZzHands {
             tick,
             cooking,
         );
-        let out = rig.call("simulate_tick", &[command.to_variant(), tick.to_variant()]);
+        let out = simulate_rig(&mut rig, command, tick);
         if !attack && !cooking {
             return out;
         }
@@ -129,7 +154,7 @@ impl GSSimZzHands {
             let who = rig.instance_id().to_i64();
             self.rule(who, command.clone(), &mut arsenal, tick, false);
         }
-        rig.call("simulate_tick", &[command.to_variant(), tick.to_variant()])
+        simulate_rig(&mut rig, command, tick)
     }
 
     /// A held bot taps shove until it is free. True when a shove is all it can do.
@@ -274,7 +299,11 @@ impl GSSimZzHands {
     }
 
     fn charged_since(&self, arsenal: &mut Gd<Object>) -> Option<i64> {
-        let since: i64 = arsenal.call("charging_since", &[]).try_to().unwrap_or(-1);
+        let since = if ARSENAL.extends(arsenal) && ARSENAL.own(arsenal) == 0 {
+            get_int(arsenal, "_charge_started")
+        } else {
+            arsenal.call("charging_since", &[]).try_to().unwrap_or(-1)
+        };
         (since >= 0).then_some(since)
     }
 
@@ -310,10 +339,7 @@ impl GSSimZzHands {
         let min = get_bool(&def, "charge_requires_min")
             .then(|| def.get("min_charge").try_to().unwrap_or_default());
         let draw: i64 = if min.is_some() {
-            arsenal
-                .call("ticks_for", &[def.to_variant(), def.get("charge_ticks")])
-                .try_to()
-                .unwrap_or_default()
+            crate::gs_weapon::carry::ticks_for(arsenal, &def, get_int(&def, "charge_ticks"))
         } else {
             0
         };

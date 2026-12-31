@@ -25,7 +25,15 @@ static BRIDGE: Stock = Stock::new(
 );
 static BULLETS: Stock = Stock::new(
     "gs_weapon_bullets.gd",
-    &["step", "spawn", "count", "velocity_of", "_drop_cache"],
+    &[
+        "step",
+        "spawn",
+        "count",
+        "velocity_of",
+        "_drop_cache",
+        "despawn",
+        "_remove",
+    ],
 );
 static RULES: Stock = Stock::new("gs_weapon_ballistics_rules.gd", &["scaled"]);
 static AMMO: Stock = Stock::new("gs_weapon_ammo_type.gd", &["alters_flight", "apply_to"]);
@@ -66,15 +74,39 @@ fn step(node: Obj, now: f64) {
     GSSimBullets::step(bullets, node, now, subs, STEP, air, world, hooked);
 }
 
+pub(crate) fn count(node: &mut Obj) -> i64 {
+    if custom(node, &BULLETS, 4) {
+        return node.call("count", &[]).to();
+    }
+    native(node).map_or(0, |bullets| bullets.bind().count())
+}
+
+pub(crate) fn remove(node: &mut Obj, id: i64) {
+    if custom(node, &BULLETS, 96) {
+        node.call("despawn", &vslice![id]);
+        return;
+    }
+    if let Some(mut bullets) = native(node) {
+        let row = bullets.bind().find(id);
+        if row >= 0 {
+            bullets.bind_mut().remove(row)
+        }
+    }
+}
+
+pub(crate) fn fly(node: &mut Obj, now: f64) {
+    if custom(node, &BULLETS, 1) {
+        node.call("step", &vslice![now]);
+    } else {
+        step(node.clone(), now)
+    }
+}
+
 fn advance(bridge: &Obj, now: f64) {
     let Ok(mut node) = bridge.get("bullets").try_to::<Obj>() else {
         return;
     };
-    if custom(&node, &BULLETS, 1) {
-        node.call("step", &vslice![now]);
-    } else {
-        step(node, now)
-    }
+    fly(&mut node, now)
 }
 
 pub(crate) fn tick(bridge: &mut Obj, now: i64) {
@@ -133,7 +165,14 @@ fn scaled(node: &Obj, tuning: &Obj) -> Obj {
     copy
 }
 
-fn spawn(node: &mut Obj, owner: i64, origin: Vector3, dir: Vector3, tuning: &Obj, lag: f64) -> i64 {
+pub(crate) fn spawn(
+    node: &mut Obj,
+    owner: i64,
+    origin: Vector3,
+    dir: Vector3,
+    tuning: &Obj,
+    lag: f64,
+) -> i64 {
     if custom(node, &BULLETS, 2) {
         return node
             .call("spawn", &vslice![owner, origin, dir, tuning, lag])
@@ -244,9 +283,8 @@ fn flown(bridge: &mut Obj, tuning: &Obj, round: Option<&Obj>) -> Obj {
     copy
 }
 
-fn resolve(bridge: &mut Obj, shot: Obj, tuning: Option<Obj>, view: f64) -> Obj {
-    let mut combat = bridge.get("combat").to::<Obj>();
-    let result = if custom(&combat, &COMBAT, 1) {
+pub(crate) fn resolve_combat(mut combat: Obj, shot: Obj, view: f64) -> Obj {
+    if custom(&combat, &COMBAT, 1) {
         combat
             .call("resolve_shot", &vslice![shot, view])
             .try_to::<Obj>()
@@ -255,8 +293,12 @@ fn resolve(bridge: &mut Obj, shot: Obj, tuning: Option<Obj>, view: f64) -> Obj {
         if let Ok(native) = combat.get("_shots").try_to::<Gd<GSSimCombatShots>>() {
             native.bind().resolve(combat, shot.clone(), view)
         }
-        shot.clone()
-    };
+        shot
+    }
+}
+
+fn resolve(bridge: &mut Obj, shot: Obj, tuning: Option<Obj>, view: f64) -> Obj {
+    let result = resolve_combat(bridge.get("combat").to(), shot.clone(), view);
     let Ok(mut node) = bridge.get("bullets").try_to::<Obj>() else {
         return result;
     };
@@ -424,6 +466,13 @@ pub(crate) fn cast(
     to: Vector3,
     owner: i64,
 ) -> Option<AnyDictionary> {
+    #[cfg(feature = "zombie")]
+    if call.method_name() == Some("mirror_cast".into())
+        && let Some(owner_node) = call.object()
+        && let Ok(node) = owner_node.try_cast::<crate::zz_ballistics::GSSimZzBallistics>()
+    {
+        return Some(node.bind().mirror_cast(from, to, owner).to_variant().to());
+    }
     if call.method_name() == Some(StringName::from("_cast"))
         && let Some(mut bridge) = call.object()
         && !custom(&bridge, &BRIDGE, 8)

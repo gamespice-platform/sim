@@ -148,7 +148,7 @@ pub(super) fn cooling(
     Some(stock_cooling(arsenal, command, ctx))
 }
 
-pub(super) fn needs(arsenal: &Gd<Object>, behaviour: &Gd<Object>) -> bool {
+pub(crate) fn needs(arsenal: &Gd<Object>, behaviour: &Gd<Object>) -> bool {
     KEYS.with(|k| needs_context(arsenal, behaviour, k))
 }
 

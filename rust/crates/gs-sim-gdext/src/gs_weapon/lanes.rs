@@ -54,7 +54,7 @@ fn revision(arsenal: &Obj) -> i64 {
     arsenal.get("_revision_box").to::<VarArray>().at(0).to()
 }
 
-fn refresh(arsenal: &mut Obj) -> PackedInt64Array {
+pub(crate) fn refresh(arsenal: &mut Obj) -> PackedInt64Array {
     let mut row = arsenal.get("lane_row").to::<PackedInt64Array>();
     if row.len() < 15 {
         return row;

@@ -55,7 +55,7 @@ pub(crate) fn definition(arsenal: &Obj, weapon: &StringName) -> Option<Obj> {
     catalogue_def(&mut cat, weapon)
 }
 
-pub(super) fn catalogue_def(cat: &mut Obj, weapon: &StringName) -> Option<Obj> {
+pub(crate) fn catalogue_def(cat: &mut Obj, weapon: &StringName) -> Option<Obj> {
     if CATALOGUE.extends(cat) && CATALOGUE.own(cat) & 3 == 0 && cat.get("_indexed").booleanize() {
         return cat
             .get("_by_id")

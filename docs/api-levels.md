@@ -537,3 +537,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 532 | Drive Zombie Zone crowd, corpses, flying entities and fades from native world frames. |
 | 533 | Run Zombie Zone server entry, seat pulls and mirror updates through shared transport. |
 | 534 | Use native Zombie Zone seat pulls and server command dispatch. |
+| 535 | Move Zombie Zone shots, grenade clocks, knife release and bullet flight into Rust. |

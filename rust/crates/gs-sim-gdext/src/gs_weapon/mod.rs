@@ -32,7 +32,7 @@ pub(crate) use rig::GSSimRigIdle;
 pub(crate) use rig::idle_step;
 #[cfg(feature = "present")]
 pub(crate) use rig::{keep_command, record_use};
-mod idle_for;
+pub(crate) mod idle_for;
 pub(crate) mod inventory;
 pub(crate) mod lanes;
 mod rig_hooks;

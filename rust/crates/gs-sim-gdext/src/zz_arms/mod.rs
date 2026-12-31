@@ -3,6 +3,92 @@
 //! for a throw, a knife key, and a function a mod declares again.
 
 mod idle;
+#[cfg(feature = "present")]
+pub(crate) fn knives(game: &Gd<Object>, tick: i64, delta: f64) {
+    let Ok(mut layer) = game.get("weapon_layer").try_to::<Gd<Object>>() else {
+        return;
+    };
+    if says_again(&layer, &["knife_tick"]) {
+        layer.call("knife_tick", &vslice![tick, delta]);
+        return;
+    }
+    let Ok(mut knives) = layer.get("knives").try_to::<Gd<Object>>() else {
+        return;
+    };
+    if !knives.get("is_authority").booleanize() {
+        return;
+    }
+    knives.set("combat", &game.get("combat"));
+    if says_again(&knives, &["tick"]) {
+        knives.call("tick", &vslice![tick, delta]);
+    } else if let Ok(native) = knives
+        .get("_native")
+        .try_to::<Gd<crate::knives::GSSimKnives>>()
+    {
+        knives.set("_tick", &tick.to_variant());
+        crate::knives::GSSimKnives::tick(native, knives, delta)
+    }
+}
+
+#[cfg(feature = "present")]
+fn knife_input(
+    layer: &mut Gd<Object>,
+    player: &Gd<Object>,
+    command: &Gd<Object>,
+    aim: i64,
+    k: &Keys,
+) {
+    if says_again(layer, &["knife_input", "_free"])
+        || says_again(player, &["is_alive", "is_down", "is_held"])
+    {
+        layer.call(&k.knife_input, &vslice![player, command]);
+        return;
+    }
+    let Some(mut knives) = alive::<Object>(layer, &k.knives) else {
+        return;
+    };
+    if !knives.get("is_authority").booleanize()
+        || !crate::zz_survivor::is_free(player)
+        || !layer
+            .get("drops")
+            .try_to::<Gd<Object>>()
+            .is_ok_and(|drops| drops.get("is_authority").booleanize())
+    {
+        return;
+    }
+    let Some(arsenal) =
+        alive::<Object>(player, &k.weapons).and_then(|rig| alive::<Object>(&rig, &k.arsenal))
+    else {
+        return;
+    };
+    let id = player.get(&k.entity_id);
+    let mut pressed = layer.get(&k.aim_sent).to::<VarDictionary>();
+    if read::<i64>(command, &k.buttons) & aim != 0 {
+        pressed.set(&id, true)
+    } else if pressed.remove(&id).is_none() {
+        return;
+    }
+    let count = |knives: &mut Gd<Object>| {
+        if says_again(knives, &["count"]) {
+            knives.call("count", &[]).to::<i64>()
+        } else {
+            knives.get("_knives").to::<VarDictionary>().len() as i64
+        }
+    };
+    let before = count(&mut knives);
+    crate::knives::command(
+        &mut knives,
+        id.to(),
+        player.clone(),
+        Some(command.clone()),
+        false,
+    );
+    if before != count(&mut knives) {
+        player
+            .clone()
+            .set("wanted_slot", &crate::held_slot::current_slot(&arsenal));
+    }
+}
 
 use std::time::Instant;
 
@@ -49,24 +135,17 @@ names!(Keys {
     arsenal,
     behaviour,
     buttons,
-    crosshair_cone,
     current = "_current",
     def,
-    enabled,
     idle_posture,
     is_idle_for,
-    lane_refresh,
     lane_row,
-    needs_context = "_needs_context",
     previous_command = "_previous_command",
     ready_for_use = "_ready_for_use",
     revision_box = "_revision_box",
     slot,
     slots = "_slots",
-    spread_rules,
-    state,
     tags,
-    tick_needs_context,
     would_idle,
     // A shot.
     attacker,
@@ -322,7 +401,10 @@ impl Walk {
                         .try_to::<AnyDictionary>()
                         .is_ok_and(|sent| sent.contains_key(&player.get(&k.entity_id)))));
         if wanted {
-            layer.call(&k.knife_input, &[player.to_variant(), command.to_variant()]);
+            #[cfg(feature = "present")]
+            knife_input(layer, player, command, aim, k);
+            #[cfg(not(feature = "present"))]
+            layer.call(&k.knife_input, &vslice![player, command]);
         }
     }
 
