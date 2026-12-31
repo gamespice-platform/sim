@@ -73,7 +73,7 @@ pub(crate) mod reload;
 #[cfg(feature = "world_hold")]
 mod reload_begin;
 #[cfg(feature = "world_hold")]
-mod reload_phase;
+pub(crate) mod reload_phase;
 pub(crate) mod sounds;
 #[cfg(feature = "world_hold")]
 mod stock_cut;
@@ -100,7 +100,7 @@ pub(crate) use rig::{keep_command, record_use};
 pub(crate) mod idle_for;
 pub(crate) mod inventory;
 pub(crate) mod lanes;
-mod rig_hooks;
+pub(crate) mod rig_hooks;
 pub(crate) use rig_hooks::sprint_carry;
 #[cfg(feature = "world_hold")]
 pub(crate) mod measure;

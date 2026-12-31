@@ -390,7 +390,13 @@ impl Sequence {
         1.0 - smoothstep(fall.0, fall.0 + (fall.1 - fall.0) * SHUT_BY, f)
     }
 
-    fn segment(&self, s: &Segment, f: f64) -> Placed {
+    fn segment(
+        &self,
+        s: &Segment,
+        f: f64,
+        left: &mut dyn FnMut(f64) -> Vec3,
+        right: &mut dyn FnMut(f64) -> Vec3,
+    ) -> Placed {
         let u = (f - s.t0) / (s.t1 - s.t0);
         let eased = u * u * (3.0 - 2.0 * u);
         let v = |x: f64, y: f64, z: f64| Vec3::new(x as f32, y as f32, z as f32);
@@ -398,23 +404,23 @@ impl Sequence {
         let mut p = Placed::default();
         match s.mode {
             Mode::Still => {}
-            Mode::Hand => p.at = self.left_hand(f) + CARRY + to(eased),
-            Mode::Rhand => p.at = self.grip + self.right_offset(f) + CARRY,
+            Mode::Hand => p.at = left(f) + CARRY + to(eased),
+            Mode::Rhand => p.at = self.grip + right(f) + CARRY,
             Mode::At => p.at = s.a,
             Mode::Line => p.at = to(eased),
             Mode::Drum => p.at = self.on_drum(s.a, s.index, f),
             Mode::From => {
-                p.at = self.left_hand(f)
+                p.at = left(f)
                     + CARRY
-                    + (s.a - self.left_hand(s.t0) - CARRY).scale(1.0 - eased);
+                    + (s.a - left(s.t0) - CARRY).scale(1.0 - eased);
             }
-            Mode::Into => p.at = lerp_v(self.left_hand(f) + CARRY, s.a, eased),
+            Mode::Into => p.at = lerp_v(left(f) + CARRY, s.a, eased),
             Mode::Fall => {
                 p.at = s.a + v(0.0, -0.45 * u * u - 0.03 * u, 0.03 * u);
                 p.turn = v(-40.0 * u, 0.0, 12.0 * u);
             }
             Mode::Drop => {
-                p.at = self.left_hand(s.t0) + CARRY + v(0.0, -0.55 * u * u - 0.04 * u, 0.05 * u);
+                p.at = left(s.t0) + CARRY + v(0.0, -0.55 * u * u - 0.04 * u, 0.05 * u);
                 p.turn = v(-55.0 * u * u, 8.0 * u, 18.0 * u);
             }
             Mode::Eject => {
@@ -439,12 +445,22 @@ impl Sequence {
 
     /// `props_at`: every part at `f`, `None` out of sight.
     pub fn props_at(&self, f: f64) -> Vec<Option<Placed>> {
+        self.props_through(f, &mut |t| self.left_hand(t), &mut |t| self.right_offset(t))
+    }
+
+    /// `props_at` with the hands where `left` and `right` say: a game's sequence may move them.
+    pub fn props_through(
+        &self,
+        f: f64,
+        left: &mut dyn FnMut(f64) -> Vec3,
+        right: &mut dyn FnMut(f64) -> Vec3,
+    ) -> Vec<Option<Placed>> {
         let mut out = vec![None; self.props.len()];
         for s in &self.segments {
             if out[s.prop].is_some() || f < s.t0 || f >= s.t1 || s.t1 <= s.t0 {
                 continue;
             }
-            out[s.prop] = Some(self.segment(s, f));
+            out[s.prop] = Some(self.segment(s, f, left, right));
         }
         out
     }

@@ -271,7 +271,10 @@ impl GSSimReloadSequence {
 }
 
 static ART: Stock = Stock::new("aw_weapon_visual.gd", &["magazine_transform"]);
-static VIEW: Stock = Stock::new("aw_view_model.gd", &["_own_magazine", "_animate_magazine"]);
+static VIEW: Stock = Stock::new(
+    "aw_view_model.gd",
+    &["_own_magazine", "_animate_magazine", "_animate_sequence"],
+);
 static SEQUENCE: Stock = Stock::new("aw_reload_sequence.gd", &["answer", "show_in"]);
 
 pub(crate) fn magazine_rest(art: &Gd<Object>) -> Transform3D {
@@ -295,6 +298,11 @@ pub(crate) fn own_magazine(view: &mut Gd<Node3D>) -> Option<Gd<Node3D>> {
     if VIEW.own(view) & 1 != 0 || !VIEW.extends(view) {
         return view.call("_own_magazine", &[]).try_to().ok();
     }
+    stock_own_magazine(view)
+}
+
+/// The gun's own magazine node: the carved one, else the part its art hides during a reload, else what a skin put on it.
+fn stock_own_magazine(view: &Gd<Node3D>) -> Option<Gd<Node3D>> {
     let art = view.get("_art").try_to::<Gd<Object>>().ok()?;
     let own = view
         .get("_carved")
@@ -346,13 +354,26 @@ pub(crate) fn animate(view: &mut Gd<Node3D>, f: f64) {
     }
     if let Ok(mut seq) = view.get("_seq").try_to::<Gd<Object>>() {
         let f = f.clamp(0.0, 1.0);
-        if SEQUENCE.own(&seq) & 2 == 0
+        let shows = SEQUENCE.own(&seq) & 2 != 0;
+        if !shows
             && !seq.get("_own_samplers").booleanize()
             && let Ok(native) = seq.clone().try_cast::<GSSimReloadSequence>()
         {
             native.bind().show(view.clone(), f);
-        } else if !seq.call("show_in", &[f.to_variant()]).booleanize() {
+            return;
+        }
+        // A sequence that draws itself, or one that is not the pack's, is asked first.
+        if (shows || !SEQUENCE.extends(&seq))
+            && seq
+                .call("show_in", &[view.to_variant(), f.to_variant()])
+                .booleanize()
+        {
+            return;
+        }
+        if VIEW.own(view) & 4 != 0 {
             view.call("_animate_sequence", &[f.to_variant()]);
+        } else {
+            crate::port_arena_weapons::show_through(view, &seq, f);
         }
     } else if !view.get("_magazine").is_nil()
         && let Ok(art) = view.get("_art").try_to::<Gd<Object>>()
@@ -368,5 +389,14 @@ pub(crate) fn animate(view: &mut Gd<Node3D>, f: f64) {
             magazine_rest(&art),
             own,
         );
+    }
+}
+
+#[godot_api(secondary)]
+impl crate::gs_weapon::rig_hooks::GSSimRigHooks {
+    /// `AwViewModel._own_magazine`, for a class that extends it.
+    #[func]
+    fn own_magazine_of(view: Gd<Node3D>) -> Option<Gd<Node3D>> {
+        stock_own_magazine(&view)
     }
 }

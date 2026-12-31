@@ -513,28 +513,36 @@ fn scale(view: &Gd<Node3D>, weapon: Option<&Gd<Node3D>>, k: &Keys) -> f64 {
     match own(view, EJECT_SCALE, &k.eject_scale, &[]) {
         Some(v) if v.is_nil() => 1.0,
         Some(v) => crate::game_frame::float(&v),
-        None => weapon.filter(|w| w.is_inside_tree()).map_or(1.0, |w| {
-            let s = w.get_global_transform().basis.get_scale();
-            f64::from(s.x.abs() + s.y.abs() + s.z.abs()) / 3.0
-        }),
+        None => stock_scale(weapon),
     }
+}
+/// How many times life size the weapon in hand is drawn.
+fn stock_scale(weapon: Option<&Gd<Node3D>>) -> f64 {
+    weapon.filter(|w| w.is_inside_tree()).map_or(1.0, |w| {
+        let s = w.get_global_transform().basis.get_scale();
+        f64::from(s.x.abs() + s.y.abs() + s.z.abs()) / 3.0
+    })
 }
 
 /// A magazine leaves the port even on a gun with no spent cases.
+/// The case port of the weapon in hand in world space, on the gun's unscaled basis; the view itself with none.
+fn stock_port(view: &Gd<Node3D>, weapon: Option<&Gd<Node3D>>, k: &Keys) -> Transform3D {
+    let Some(gun) = weapon else {
+        return view.get_global_transform();
+    };
+    let world = gun.get_global_transform();
+    let art = held::<Object>(view, &k._art);
+    Transform3D::new(
+        world.basis.orthonormalized(),
+        world * port_local(gun, art.as_ref()),
+    )
+}
 pub(super) fn magazine_port(view: &Gd<Node3D>) -> (Transform3D, f64) {
     KEYS.with(|k| {
         let weapon = alive::<Node3D>(view, &k._weapon);
-        let port = if let Some(told) = own(view, EJECT_TRANSFORM, &k.eject_transform, &[]) {
-            told.to()
-        } else if let Some(gun) = weapon.as_ref() {
-            let world = gun.get_global_transform();
-            let art = held::<Object>(view, &k._art);
-            Transform3D::new(
-                world.basis.orthonormalized(),
-                world * port_local(gun, art.as_ref()),
-            )
-        } else {
-            view.get_global_transform()
+        let port = match own(view, EJECT_TRANSFORM, &k.eject_transform, &[]) {
+            Some(told) => told.to(),
+            None => stock_port(view, weapon.as_ref(), k),
         };
         (port, scale(view, weapon.as_ref(), k))
     })
@@ -691,6 +699,30 @@ impl super::rig_hooks::GSSimRigHooks {
     #[func]
     fn eject_local(weapon: Gd<Node3D>, art: Option<Gd<Object>>) -> Vector3 {
         port_local(&weapon, art.as_ref())
+    }
+    /// `AwViewModelCore.eject_transform`.
+    #[func]
+    fn view_eject_transform(view: Gd<Node3D>) -> Transform3D {
+        KEYS.with(|k| stock_port(&view, alive::<Node3D>(&view, &k._weapon).as_ref(), k))
+    }
+    /// `AwViewModelCore.eject_scale`.
+    #[func]
+    fn view_eject_scale(view: Gd<Node3D>) -> f64 {
+        KEYS.with(|k| stock_scale(alive::<Node3D>(&view, &k._weapon).as_ref()))
+    }
+    /// The port of the gun whose id is `gun` as a case leaves it; a non-finite origin once another is in hand.
+    #[func]
+    fn eject_port_of(view: Gd<Node3D>, gun: i64) -> Transform3D {
+        KEYS.with(|k| {
+            let weapon = alive::<Node3D>(&view, &k._weapon);
+            if weapon.as_ref().map(|w| w.instance_id().to_i64()) != Some(gun) {
+                return Transform3D::new(Basis::IDENTITY, Vector3::splat(f32::INFINITY));
+            }
+            match own(&view, EJECT_TRANSFORM, &k.eject_transform, &[]) {
+                Some(told) => told.to(),
+                None => stock_port(&view, weapon.as_ref(), k),
+            }
+        })
     }
     #[func]
     fn muzzle_transform(rig: Gd<Object>) -> Transform3D {

@@ -6,7 +6,7 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 static MODEL: Stock = Stock::new(
     "aw_view_model_core.gd",
-    &["art_hand_grip", "art_clear_box", "hand_axis_of"],
+    &["art_hand_grip", "art_clear_box"],
 );
 static HAND: Stock = Stock::new("gs_player_view_arms_state.gd", &["hand_life_size"]);
 const INDEX: Vector3 = Vector3::new(0.042, 0.025, 0.021);
@@ -14,9 +14,13 @@ fn tooth(name: &str) -> StringName {
     StringName::from(name)
 }
 pub(super) fn art(model: &mut Obj) -> VarDictionary {
-    if !MODEL.extends(model) || MODEL.own(model) & 5 != 0 {
+    if !MODEL.extends(model) || MODEL.own(model) & 1 != 0 {
         return crate::any_dict::element(&model.call("art_hand_grip", &[]));
     }
+    stock_art(model)
+}
+/// The weapon's `hand_grip` row with the pose, the world way the drawn gun points and the handle's half width.
+fn stock_art(model: &Obj) -> VarDictionary {
     let (Some(art), Some(gun)) = (object(model, "_art"), super::node3(model, "_weapon")) else {
         return VarDictionary::new();
     };
@@ -214,6 +218,11 @@ pub(super) fn fit(curl: &Obj, rig: &Obj, kind: &StringName, radius: f64) -> Opti
 }
 #[godot_api(secondary)]
 impl super::GSSimViewFollow {
+    /// `AwViewModelCore.art_hand_grip`.
+    #[func]
+    fn grip_art(model: Obj) -> VarDictionary {
+        stock_art(&model)
+    }
     #[func]
     fn grip_fit(curl: Obj, rig: Option<Obj>, kind: StringName, radius: f64) -> StringName {
         rig.and_then(|rig| fit(&curl, &rig, &kind, radius))

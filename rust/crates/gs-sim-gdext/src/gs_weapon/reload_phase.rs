@@ -10,7 +10,7 @@ type Obj = Gd<Object>;
 const AW: &str = "res://addons/fc_weapons/view/aw_reload_sequence.gd";
 const ZEE: &str = "res://addons/zee_weapons/view/zee_reload_sequence.gd";
 const NATIVE: &str = "res://addons/fc_weapons/view/aw_reload_native.gd";
-pub(super) static AW_HOOKS: Stock = Stock::new(
+pub(crate) static AW_HOOKS: Stock = Stock::new(
     "aw_reload_sequence.gd",
     &[
         "compose",

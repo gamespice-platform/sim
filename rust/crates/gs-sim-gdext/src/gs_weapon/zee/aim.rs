@@ -67,6 +67,11 @@ fn toggle(view: &Obj) -> bool {
 
 pub(crate) fn aim_input(view: &mut Obj, pressed: bool) {
     if custom(view, 1) {
+        // An fc-weapons view keeps its own rules file; only a class that overrides the button is asked.
+        #[cfg(feature = "world_hold")]
+        if crate::port_arena_weapons::aim_input(view, pressed) {
+            return;
+        }
         view.call("aim_input", &vslice![pressed]);
         return;
     }

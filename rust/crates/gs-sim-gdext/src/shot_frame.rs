@@ -95,87 +95,80 @@ impl GSSimShotFrame {
     fn reload(_this: Gd<Self>, heard: Gd<Node>, delta: f64) {
         reload_frame(heard, delta);
     }
+}
 
-    /// `AwReloadProps` for a sequence that places its parts itself: every row of [param rows], its `props_at`, stood in the
-    /// holder's space. True when the gun's own magazine is one of them.
-    #[func(gd_self)]
-    fn props(
-        _this: Gd<Self>,
-        mut props: Obj,
-        rows: Variant,
-        to_holder: Transform3D,
-        size: f64,
-    ) -> bool {
-        crate::calls::hit("GSSimShotFrame.props");
-        let rows = rows
-            .try_to::<AnyArray>()
-            .unwrap_or_else(|_| crate::any_dict::no_array());
-        static PROP: crate::stock::Stock =
-            crate::stock::Stock::new("aw_reload_props.gd", &["_move_own", "_part"]);
-        let has_own = obj(&props, "_own").is_some();
-        let own_seat = props
-            .get("_own_seat")
-            .try_to::<Transform3D>()
-            .unwrap_or_default();
-        let nodes = KEYS.with(|k| read_dict(&props, &k.nodes));
-        let mut own_moving = false;
-        for row in rows.iter_shared() {
-            let Ok(row) = row.try_to::<VarDictionary>() else {
-                continue;
-            };
-            let part = |key: &str| row.get(key).unwrap_or_default();
-            let is_own = has_own && part("own").booleanize();
-            if !part("shown").booleanize() {
-                let gone = nodes.get(&part("index")).unwrap_or_default();
-                if !is_own && let Ok(Some(mut gone)) = gone.try_to::<Option<Gd<Node3D>>>() {
-                    gone.set_visible(false);
-                }
-                continue;
+/// `AwReloadProps` for a sequence that places its parts itself: every row of [param rows], its `props_at`, stood in the
+/// holder's space. True when the gun's own magazine is one of them.
+#[cfg(feature = "world_hold")]
+pub(crate) fn stand_rows(
+    props: &mut Obj,
+    rows: AnyArray,
+    to_holder: Transform3D,
+    size: f64,
+) -> bool {
+    crate::calls::hit("AwReloadProps.stand_rows");
+    static PROP: crate::stock::Stock =
+        crate::stock::Stock::new("aw_reload_props.gd", &["_move_own", "_part"]);
+    let has_own = obj(props, "_own").is_some();
+    let own_seat = props
+        .get("_own_seat")
+        .try_to::<Transform3D>()
+        .unwrap_or_default();
+    let nodes = KEYS.with(|k| read_dict(props, &k.nodes));
+    let mut own_moving = false;
+    for row in rows.iter_shared() {
+        let Ok(row) = row.try_to::<VarDictionary>() else {
+            continue;
+        };
+        let part = |key: &str| row.get(key).unwrap_or_default();
+        let is_own = has_own && part("own").booleanize();
+        if !part("shown").booleanize() {
+            let gone = nodes.get(&part("index")).unwrap_or_default();
+            if !is_own && let Ok(Some(mut gone)) = gone.try_to::<Option<Gd<Node3D>>>() {
+                gone.set_visible(false);
             }
-            let turn = part("turn").try_to::<Vector3>().unwrap_or_default();
-            let at = to_holder * part("at").try_to::<Vector3>().unwrap_or_default();
-            let radians = turn * (std::f64::consts::PI / 180.0) as f32;
-            let turned = Basis::from_euler(EulerOrder::YXZ, radians);
-            if is_own {
-                let to = Transform3D::new(turned, at) * own_seat;
-                if PROP.extends(&props) && PROP.own(&props) & 1 == 0 {
-                    if to.origin.is_finite()
-                        && let Ok(mut own) = props.get("_own").try_to::<Gd<Node3D>>()
-                        && let Ok(holder) = props.clone().try_cast::<Node3D>()
-                    {
-                        own.set_global_transform(holder.get_global_transform() * to);
-                        own.set_visible(true);
-                        own_moving = true;
-                    }
-                } else {
-                    own_moving |= props.call("_move_own", &[to.to_variant()]).booleanize();
-                }
-                continue;
-            }
-            #[cfg(feature = "world_hold")]
-            let made = if PROP.extends(&props) && PROP.own(&props) & 2 == 0 {
-                props
-                    .clone()
-                    .try_cast::<Node3D>()
-                    .ok()
-                    .and_then(|mut root| {
-                        crate::gs_weapon::prop::track(&mut root, part("index").to())
-                    })
-                    .to_variant()
-            } else {
-                props.call("_part", &[part("index"), part("part")])
-            };
-            #[cfg(not(feature = "world_hold"))]
-            let made = props.call("_part", &[part("index"), part("part")]);
-            if let Ok(Some(mut node)) = made.try_to::<Option<Gd<Node3D>>>() {
-                let own_size = row.get("size").map_or(1.0, |v| float(&v));
-                let scale = Vector3::ONE * size as f32 * own_size as f32;
-                node.set_transform(Transform3D::new(turned.scaled(scale), at));
-                node.set_visible(at.is_finite());
-            }
+            continue;
         }
-        own_moving
+        let turn = part("turn").try_to::<Vector3>().unwrap_or_default();
+        let at = to_holder * part("at").try_to::<Vector3>().unwrap_or_default();
+        let radians = turn * (std::f64::consts::PI / 180.0) as f32;
+        let turned = Basis::from_euler(EulerOrder::YXZ, radians);
+        if is_own {
+            let to = Transform3D::new(turned, at) * own_seat;
+            if PROP.extends(props) && PROP.own(props) & 1 == 0 {
+                if to.origin.is_finite()
+                    && let Ok(mut own) = props.get("_own").try_to::<Gd<Node3D>>()
+                    && let Ok(holder) = props.clone().try_cast::<Node3D>()
+                {
+                    own.set_global_transform(holder.get_global_transform() * to);
+                    own.set_visible(true);
+                    own_moving = true;
+                }
+            } else {
+                own_moving |= props.call("_move_own", &[to.to_variant()]).booleanize();
+            }
+            continue;
+        }
+        let made = if PROP.extends(props) && PROP.own(props) & 2 == 0 {
+            props
+                .clone()
+                .try_cast::<Node3D>()
+                .ok()
+                .and_then(|mut root| {
+                    crate::gs_weapon::prop::track(&mut root, part("index").to())
+                })
+                .to_variant()
+        } else {
+            props.call("_part", &[part("index"), part("part")])
+        };
+        if let Ok(Some(mut node)) = made.try_to::<Option<Gd<Node3D>>>() {
+            let own_size = row.get("size").map_or(1.0, |v| float(&v));
+            let scale = Vector3::ONE * size as f32 * own_size as f32;
+            node.set_transform(Transform3D::new(turned.scaled(scale), at));
+            node.set_visible(at.is_finite());
+        }
     }
+    own_moving
 }
 
 fn has_shells(fx: &Obj) -> bool {
