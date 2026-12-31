@@ -103,6 +103,70 @@ fn vector(p: [f32; 3]) -> Vector3 {
     Vector3::new(p[0], p[1], p[2])
 }
 
+static SOUNDS: Stock = Stock::new("gs_npc_ai_sounds.gd", &["emit"]);
+
+pub(crate) fn sound(
+    sounds: &mut Gd<Object>,
+    kind: i64,
+    at: Vector3,
+    radius: f64,
+    now: f64,
+    duration: f64,
+    owner: StringName,
+    extent: f64,
+) -> i64 {
+    let class = sounds
+        .get_script()
+        .and_then(|s| s.get_script_constant_map().get("Sound"))
+        .and_then(|v| v.try_to::<Gd<Object>>().ok());
+    let Some(class) = class.filter(|_| SOUNDS.extends(sounds) && SOUNDS.own(sounds) == 0) else {
+        return sounds
+            .call(
+                "emit",
+                vslice![kind, at, radius, now, duration, owner, extent],
+            )
+            .to();
+    };
+    push_sound(
+        sounds, class, kind, at, radius, now, duration, owner, extent,
+    )
+}
+
+fn push_sound(
+    sounds: &mut Gd<Object>,
+    mut class: Gd<Object>,
+    kind: i64,
+    at: Vector3,
+    radius: f64,
+    now: f64,
+    duration: f64,
+    owner: StringName,
+    extent: f64,
+) -> i64 {
+    let id = sounds.get("_next_id").to::<i64>();
+    let Ok(mut noise) = class.call("new", &[]).try_to::<Gd<Object>>() else {
+        return 0;
+    };
+    let radius = radius.max(0.);
+    let extent = if extent < 0. { radius } else { extent };
+    let ends = now + duration.max(0.);
+    noise.set("id", &id.to_variant());
+    noise.set("kind", &kind.to_variant());
+    noise.set("position", &at.to_variant());
+    noise.set("radius", &radius.to_variant());
+    noise.set("extent", &extent.to_variant());
+    noise.set("owner", &owner.to_variant());
+    noise.set("made_at", &now.to_variant());
+    noise.set("expires_at", &ends.to_variant());
+    sounds.set("_next_id", &(id + 1).to_variant());
+    if let Ok(mut board) = sounds.get("_board").try_to::<Gd<GSSimNpcSounds>>() {
+        board
+            .bind_mut()
+            .add(noise.to_variant(), id, now, ends, at, radius, 128);
+    }
+    id
+}
+
 /// The live sounds of one `GSNpcAiSounds`, each with its script object.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -112,6 +176,31 @@ pub struct GSSimNpcSounds {
 
 #[godot_api]
 impl GSSimNpcSounds {
+    #[func]
+    fn emit(
+        mut sounds: Gd<Object>,
+        class: Gd<Object>,
+        kind: i64,
+        at: Vector3,
+        radius: f64,
+        now: f64,
+        duration: f64,
+        owner: StringName,
+        extent: f64,
+    ) -> i64 {
+        push_sound(
+            &mut sounds,
+            class,
+            kind,
+            at,
+            radius,
+            now,
+            duration,
+            owner,
+            extent,
+        )
+    }
+
     /// Keeps [param sound]; expired ones go first, then the oldest over [param capacity].
     #[func]
     #[allow(clippy::too_many_arguments)]

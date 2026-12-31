@@ -755,3 +755,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 750 | Move touch controls, ballot animation, chat input and screen navigation into Rust. |
 | 751 | Move workbench requests, HTTP polling and connection turns into Rust. |
 | 752 | Handle weapon laser construction, camera discovery and mounting natively. |
+| 753 | Move director waves, spawning, wake signals, sounds and stress into Rust. |

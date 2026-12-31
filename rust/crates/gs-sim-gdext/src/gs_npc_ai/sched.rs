@@ -130,7 +130,7 @@ impl GSSimNpcAiSched {
     }
 
     #[func]
-    fn register(&self, brain: Gd<Object>) {
+    pub(super) fn register(&self, brain: Gd<Object>) {
         crate::calls::hit("GSSimNpcAiSched.register");
         let brain_id = brain.instance_id().to_i64();
         if self.by_brain.borrow().contains_key(&brain_id) {
@@ -324,9 +324,23 @@ impl GSSimNpcAiSched {
         }
     }
 
+    #[func]
+    fn notice_target(&self, npc: Option<Gd<Object>>, target: StringName) {
+        if target.is_empty() {
+            return;
+        }
+        if let Some(npc) = npc
+            && let Some(owner) = self.owner.borrow().as_ref()
+            && crate::game_frame::obj(owner.upcast_ref(), "config")
+                .is_some_and(|cfg| cfg.get("enabled").booleanize())
+        {
+            self.wake_npc(npc);
+        }
+    }
+
     /// [method wake] for the brain of `npc`.
     #[func]
-    fn wake_npc(&self, npc: Gd<Object>) {
+    pub(crate) fn wake_npc(&self, npc: Gd<Object>) {
         crate::calls::hit("GSSimNpcAiSched.wake_npc");
         let i = self
             .by_npc

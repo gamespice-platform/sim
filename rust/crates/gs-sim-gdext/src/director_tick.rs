@@ -36,7 +36,7 @@ thread_local! {
     static KEYS: Keys = Keys::default();
 }
 
-static DIRECTOR: Stock = Stock::new("gs_npc_director.gd", &["tick"]);
+static DIRECTOR: Stock = Stock::new("gs_npc_director.gd", &["tick", "_go_to"]);
 
 /// `GSNpcDirector.Phase`, in its order.
 const BUILD_UP: i64 = 0;
@@ -55,7 +55,7 @@ fn num(of: &Gd<Object>, name: &StringName) -> f64 {
 
 /// Runs `director`'s tick, its own when its class has another.
 pub(crate) fn tick(director: &Gd<Object>, delta: f64) {
-    if DIRECTOR.own(director) != 0 {
+    if DIRECTOR.own(director) & 1 != 0 {
         let name = KEYS.with(|k| k.tick.clone());
         director.clone().call(&name, &[delta.to_variant()]);
     } else {
@@ -230,7 +230,21 @@ impl Run<'_> {
             }
         };
         if let Some(to) = to {
-            self.director.call(&k.go_to, &[to.to_variant()]);
+            if DIRECTOR.own(&self.director) & 2 != 0 {
+                self.director.call(&k.go_to, &[to.to_variant()]);
+            } else {
+                let from = read::<i64>(&self.director, &k.phase);
+                write(&mut self.director, &k.phase, to);
+                let time = read::<f64>(&self.director, &k.now);
+                write(&mut self.director, &k.phase_started, time);
+                if to == RELAX
+                    && let Some(mut table) = self.table()
+                {
+                    table.bind_mut().reset_travel();
+                }
+                self.director
+                    .emit_signal("phase_changed", vslice![from, to]);
+            }
         }
     }
 
@@ -296,6 +310,7 @@ impl Run<'_> {
             .iter_shared()
             .collect();
         let flat = read::<bool>(&self.spawner, &k.two_dimensional);
+        #[cfg(not(all(feature = "npc_ai_think", feature = "senses")))]
         let owner = k.director.to_variant();
         let mut placed = 0i64;
         let mut at = Vector3::ZERO;
@@ -321,15 +336,40 @@ impl Run<'_> {
                     None => continue,
                 }
             }
+            #[cfg(all(feature = "npc_ai_think", feature = "senses"))]
+            let made = if flat {
+                crate::gs_npc::spawning::spawn_2d(
+                    &mut self.spawner,
+                    kind.to(),
+                    Vector2::new(at.x, at.z),
+                    k.director.clone(),
+                    0.,
+                )
+                .is_some()
+            } else {
+                crate::gs_npc::spawning::spawn(
+                    &mut self.spawner,
+                    kind.to(),
+                    at,
+                    k.director.clone(),
+                    Basis::IDENTITY,
+                )
+                .is_some()
+            };
+            #[cfg(not(all(feature = "npc_ai_think", feature = "senses")))]
             let made = if flat {
                 let plane = Vector2::new(at.x, at.z).to_variant();
-                self.spawner
+                !self
+                    .spawner
                     .call(&k.spawn_2d, &[kind.clone(), plane, owner.clone()])
+                    .is_nil()
             } else {
-                self.spawner
+                !self
+                    .spawner
                     .call(&k.spawn, &[kind.clone(), at.to_variant(), owner.clone()])
+                    .is_nil()
             };
-            if made.is_nil() {
+            if !made {
                 continue;
             }
             placed += 1;
@@ -476,6 +516,9 @@ impl Run<'_> {
             .zip(flows.as_slice())
             .filter(|&(_, &at)| at < behind_of)
         {
+            #[cfg(all(feature = "npc_ai_think", feature = "senses"))]
+            crate::gs_npc::events::remove(&mut self.spawner, *id, k.reclaimed.clone());
+            #[cfg(not(all(feature = "npc_ai_think", feature = "senses")))]
             self.spawner
                 .call(&k.remove, &[id.to_variant(), k.reclaimed.to_variant()]);
         }

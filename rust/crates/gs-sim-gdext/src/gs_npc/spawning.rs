@@ -442,6 +442,35 @@ pub(crate) fn spawn(
     make(&mut layer, id, at, owner, Pose::Spatial(basis))
 }
 
+pub(crate) fn spawn_2d(
+    s: &mut Obj,
+    id: StringName,
+    at: Vector2,
+    owner: StringName,
+    angle: f64,
+) -> Option<Obj> {
+    if !SPAWNER.extends(s) || SPAWNER.own(s) & 2 != 0 {
+        return s
+            .call("spawn_2d", vslice![id, at, owner, angle])
+            .try_to()
+            .ok();
+    }
+    let mut layer = obj(s, "_spawning")?;
+    if !SPAWNING.extends(&layer) || SPAWNING.own(&layer) & 2 != 0 {
+        return layer
+            .call("spawn_2d", vslice![id, at, owner, angle])
+            .try_to()
+            .ok();
+    }
+    make(
+        &mut layer,
+        id,
+        Vector3::new(at.x, 0., at.y),
+        owner,
+        Pose::Planar(angle),
+    )
+}
+
 #[godot_api(secondary)]
 impl GSSimNpcSpawnerTick {
     #[func]

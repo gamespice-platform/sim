@@ -275,6 +275,9 @@ pub(super) fn bang(horde: &mut Obj, at: Vector3, radius: f64) {
             obj(horde, "spawner")
                 .map_or_else(|| num(horde, "_time"), |spawner| num(&spawner, "_now"))
         };
+        #[cfg(feature = "npc_ai_world")]
+        crate::npc_ai_world::sound(&mut sounds, 2, at, 50., now, 0.5, StringName::new(), -1.);
+        #[cfg(not(feature = "npc_ai_world"))]
         sounds.call("emit", vslice![2_i64, at, 50.0, now, 0.5]);
     }
 }

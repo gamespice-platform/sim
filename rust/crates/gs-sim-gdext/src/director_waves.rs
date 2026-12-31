@@ -33,7 +33,20 @@ thread_local! {
 const TICK: u32 = 1;
 const TAKE: u32 = 1 << 1;
 const STRENGTH: u32 = 1 << 2;
-static WAVES: Stock = Stock::new("gs_npc_director_waves.gd", &["tick", "take", "strength"]);
+static WAVES: Stock = Stock::new(
+    "gs_npc_director_waves.gd",
+    &[
+        "tick",
+        "take",
+        "strength",
+        "_start_horde",
+        "_end_horde",
+        "_enter",
+        "wave_size",
+        "strength_of",
+        "is_last",
+    ],
+);
 
 /// Runs the schedule's tick, its own when its class has another.
 pub(crate) fn tick(waves: &Gd<Object>, delta: f64, living: i64, players: i64) {
@@ -67,8 +80,12 @@ fn advance(k: &Keys, mut waves: Gd<Object>, delta: f64, living: i64, players: i6
     write(&mut waves, &k.stage_elapsed, lasted);
     if stage == QUIET {
         if lasted >= quiet_length(k, &waves) {
-            let index = waves.get(&k.index);
-            waves.call(&k.start, &[index]);
+            let index = read::<i64>(&waves, &k.index);
+            if WAVES.own(&waves) & 8 != 0 {
+                waves.call(&k.start, vslice![index]);
+            } else {
+                start(k, &mut waves, index);
+            }
         }
         return;
     }
@@ -101,8 +118,83 @@ fn round(k: &Keys, mut waves: Gd<Object>, delta: f64, living: i64) {
     }
 }
 
+fn enter(k: &Keys, waves: &mut Gd<Object>, stage: i64, index: i64) {
+    if WAVES.own(waves) & 32 != 0 {
+        waves.call("_enter", vslice![stage, index]);
+        return;
+    }
+    write(waves, &k.stage, stage);
+    write(waves, &k.index, index);
+    write(waves, &k.stage_elapsed, 0.0);
+    let quiet = if stage == QUIET {
+        crate::game_frame::obj(waves, "wave_set")
+            .map_or(-1., |mut set| set.call("quiet_of", vslice![index]).to())
+    } else {
+        -1.
+    };
+    write(waves, &k.quiet_own, quiet);
+    waves.emit_signal("stage_changed", vslice![stage, index]);
+}
+
+fn start(k: &Keys, waves: &mut Gd<Object>, index: i64) {
+    write(waves, &k.first_pending, false);
+    let players = read::<i64>(waves, &k.players);
+    let mut set = crate::game_frame::obj(waves, "wave_set");
+    let spec = set
+        .as_mut()
+        .map_or_else(Variant::nil, |s| s.call("resolve", vslice![index, players]));
+    waves.set(&k.spec, &spec);
+    let budget = if let Ok(spec) = spec.try_to::<Gd<Object>>() {
+        spec.get("size").to::<i64>()
+    } else if read::<i64>(waves, &k.style) != ROUNDS {
+        0
+    } else if WAVES.own(waves) & 192 != 0 {
+        waves.call("wave_size", vslice![index, players]).to()
+    } else {
+        let team = waves.get("wave_base").to::<i64>()
+            + waves.get("wave_per_player").to::<i64>() * (players - 1).max(0);
+        let step = (index - 1).max(0) as f64;
+        let scale = 1.
+            + read::<f64>(waves, &k.growth) * step
+            + read::<f64>(waves, &k.growth_accel) * step * step;
+        ((team as f64 * scale).round() as i64).max(1)
+    };
+    write(waves, &k.budget, budget);
+    write(waves, &k.sent, 0i64);
+    write(waves, &k.owed, 0.0);
+    write(waves, &k.since_last_sent, 0.0);
+    waves.set("overtime", &false.to_variant());
+    enter(k, waves, HORDE, index);
+    if let Some(set) = set.as_mut() {
+        set.call("report_progress", vslice![index, false]);
+        waves.emit_signal("wave_started", vslice![spec]);
+    }
+}
+
 fn end(k: &Keys, waves: &mut Gd<Object>, overtime: bool) {
-    waves.call(&k.end, &[overtime.to_variant()]);
+    if WAVES.own(waves) & 16 != 0 {
+        waves.call(&k.end, vslice![overtime]);
+        return;
+    }
+    waves.set("overtime", &overtime.to_variant());
+    write(waves, &k.budget, 0i64);
+    write(waves, &k.sent, 0i64);
+    write(waves, &k.owed, 0.0);
+    let index = read::<i64>(waves, &k.index);
+    let last = if WAVES.own(waves) & 256 != 0 {
+        waves.call("is_last", &[]).booleanize()
+    } else {
+        read::<i64>(waves, &k.style) == CLOCK || index >= waves.get("count").to::<i64>()
+    };
+    if last {
+        enter(k, waves, DONE, index);
+        if let Some(mut set) = crate::game_frame::obj(waves, "wave_set") {
+            set.call("report_progress", vslice![index, true]);
+        }
+        waves.emit_signal("finished", &[]);
+    } else {
+        enter(k, waves, QUIET, index + 1);
+    }
 }
 
 fn quiet_length(k: &Keys, waves: &Gd<Object>) -> f64 {
@@ -190,6 +282,21 @@ pub struct GSSimDirectorWaves {}
 #[godot_api]
 impl GSSimDirectorWaves {
     /// `GSNpcDirectorWaves.tick`: `waves` moved on by `delta` with `living` enemies up and `players` in the team.
+    #[func]
+    fn enter(mut waves: Gd<Object>, stage: i64, index: i64) {
+        KEYS.with(|k| enter(k, &mut waves, stage, index));
+    }
+
+    #[func]
+    fn start(mut waves: Gd<Object>, index: i64) {
+        KEYS.with(|k| start(k, &mut waves, index));
+    }
+
+    #[func]
+    fn end(mut waves: Gd<Object>, overtime: bool) {
+        KEYS.with(|k| end(k, &mut waves, overtime));
+    }
+
     #[func]
     fn tick(waves: Gd<Object>, delta: f64, living: i64, players: i64) {
         crate::calls::hit("GSSimDirectorWaves.tick");

@@ -98,7 +98,6 @@ use godot::prelude::*;
 
 use crate::gs_weapon::GSSimRigIdle;
 use crate::names::{alive, held, names, read, read_dict, write};
-use crate::npc_ai_world::GSSimNpcSounds;
 use crate::weapon_lanes::GSSimWeaponLanes;
 use crate::zz_ballistics::GSSimZzBallistics;
 use crate::zz_hands::GSSimZzHands;
@@ -178,7 +177,6 @@ thread_local! {
 
 /// `GSNpcAiSounds.Kind.COMBAT` and its `CAPACITY`, and how long a shot is heard.
 const COMBAT: i64 = 2;
-const CAPACITY: i64 = 128;
 const HEARD_FOR: f64 = 0.5;
 /// How much of a shot's reach a silencer leaves.
 const QUIET: f64 = 0.35;
@@ -560,7 +558,7 @@ impl Walk {
         player: &Gd<Object>,
         shot: &Gd<Object>,
         def: Option<&Gd<Object>>,
-        sound: &Gd<Object>,
+        _sound: &Gd<Object>,
         k: &Keys,
     ) {
         let Some(horde) = &mut self.horde else {
@@ -589,39 +587,16 @@ impl Walk {
             .as_ref()
             .map_or(0.0, |c| read(c, &k.gunfire_radius));
         let radius = reach * if quiet { QUIET } else { 1.0 };
-        let (at, owner) = (shot.get(&k.origin), player.get(&k.player_id));
-        if says_again(&sounds, &["emit"]) {
-            let told = [
-                COMBAT.to_variant(),
-                at,
-                radius.to_variant(),
-                now.to_variant(),
-                HEARD_FOR.to_variant(),
-                owner,
-            ];
-            sounds.call(&k.emit, &told);
-            return;
-        }
-        let id: i64 = read(&sounds, &k.next_id);
-        write(&mut sounds, &k.next_id, id + 1);
-        let Ok(mut noise) = sound.clone().call("new", &[]).try_to::<Gd<Object>>() else {
-            return;
-        };
-        let (radius, ends) = (radius.max(0.0), now + HEARD_FOR);
-        write(&mut noise, &k.id, id);
-        write(&mut noise, &k.kind, COMBAT);
-        noise.set(&k.position, &at);
-        write(&mut noise, &k.radius, radius);
-        write(&mut noise, &k.extent, radius);
-        noise.set(&k.owner, &owner);
-        write(&mut noise, &k.made_at, now);
-        write(&mut noise, &k.expires_at, ends);
-        if let Some(mut board) = held::<GSSimNpcSounds>(&sounds, &k.board) {
-            let at = at.try_to().unwrap_or_default();
-            board
-                .bind_mut()
-                .add(noise.to_variant(), id, now, ends, at, radius, CAPACITY);
-        }
+        crate::npc_ai_world::sound(
+            &mut sounds,
+            COMBAT,
+            shot.get(&k.origin).to(),
+            radius,
+            now,
+            HEARD_FOR,
+            player.get(&k.player_id).to(),
+            -1.,
+        );
     }
 }
 

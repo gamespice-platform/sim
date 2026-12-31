@@ -37,7 +37,11 @@ impl GSSimDirectorStress {
 
     /// The slot of `id` in the director's `players`, joining a new one.
     #[func]
-    fn join_id(&mut self, mut players: Dictionary<StringName, i64>, id: StringName) -> i64 {
+    pub(crate) fn join_id(
+        &mut self,
+        mut players: Dictionary<StringName, i64>,
+        id: StringName,
+    ) -> i64 {
         crate::calls::hit("GSSimDirectorStress.join_id");
         self.slot_for(&mut players, id)
     }
@@ -63,7 +67,11 @@ impl GSSimDirectorStress {
 
     /// Forgets `id`: its row, its entry in `players`, and one off every later slot there.
     #[func]
-    fn forget(&mut self, mut players: Dictionary<StringName, i64>, id: StringName) -> bool {
+    pub(crate) fn forget(
+        &mut self,
+        mut players: Dictionary<StringName, i64>,
+        id: StringName,
+    ) -> bool {
         crate::calls::hit("GSSimDirectorStress.forget");
         let Some(slot) = players.remove(&id) else {
             return false;
@@ -79,14 +87,19 @@ impl GSSimDirectorStress {
 
     /// [method note] for `id`, when it is one of `players`.
     #[func]
-    fn note_id(&mut self, players: Dictionary<StringName, i64>, id: StringName, deed: i64) -> bool {
+    pub(crate) fn note_id(
+        &mut self,
+        players: Dictionary<StringName, i64>,
+        id: StringName,
+        deed: i64,
+    ) -> bool {
         crate::calls::hit("GSSimDirectorStress.note_id");
         players.get(&id).is_some_and(|slot| self.note(slot, deed))
     }
 
     /// `report` for one player.
     #[func]
-    fn report_one(&mut self, slot: i64, at: Vector3, health: f64) -> bool {
+    pub(crate) fn report_one(&mut self, slot: i64, at: Vector3, health: f64) -> bool {
         crate::calls::hit("GSSimDirectorStress.report_one");
         self.table.report(slot_of(slot), [at.x, at.y, at.z], health)
     }
@@ -145,8 +158,19 @@ impl GSSimDirectorStress {
             .bind()
             .gather(players, prefix, StringName::default(), last);
         let (names, positions, lost, ids) = (found.at(0), found.at(1), found.at(2), found.at(3));
+        static INPUT: crate::stock::Stock = crate::stock::Stock::new(
+            "gs_npc_director_inputs.gd",
+            &["forget_player", "report_rows"],
+        );
+        let stock = INPUT.extends(&director);
+        let custom = INPUT.own(&director);
         for name in lost.to::<VarArray>().iter_shared() {
-            director.call("forget_player", &[name]);
+            if !stock || custom & 1 != 0 {
+                director.call("forget_player", &[name]);
+            } else if let Ok(players) = director.get("_players").try_to() {
+                director.set("_row_slots", &PackedInt32Array::new().to_variant());
+                this.bind_mut().forget(players, name.to());
+            }
         }
         let asked = health_of.is_valid();
         let health: PackedFloat64Array = ids
@@ -160,10 +184,12 @@ impl GSSimDirectorStress {
                 }
             })
             .collect();
-        director.call(
-            "report_rows",
-            &[names.clone(), positions.clone(), health.to_variant()],
-        );
+        #[cfg(all(feature = "npc_director", feature = "npc_ai_senses", feature = "crowd"))]
+        if stock && custom & 2 == 0 {
+            crate::director_tick::report_rows(&director, &names.to(), &positions.to(), health);
+            return varray![&names, &positions];
+        }
+        director.call("report_rows", vslice![names, positions, health]);
         varray![&names, &positions]
     }
 
@@ -296,7 +322,7 @@ impl GSSimDirectorStress {
     }
 
     #[func]
-    fn reset_travel(&mut self) {
+    pub(crate) fn reset_travel(&mut self) {
         crate::calls::hit("GSSimDirectorStress.reset_travel");
         self.table.reset_travel();
     }

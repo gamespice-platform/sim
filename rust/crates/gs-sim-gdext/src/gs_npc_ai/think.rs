@@ -250,6 +250,24 @@ fn scheduler(k: &Keys, b: &Gd<Object>) -> Option<Gd<Object>> {
     let found = me.call(&k.find_scheduler, &[]);
     me.set(&k.scheduler, &found);
     let found = held::<Object>(b, &k.scheduler)?;
+    static MOTION: Stock = Stock::new("gs_npc_ai_brain_motion.gd", &["_join_scheduler"]);
+    #[cfg(feature = "npc_ai_sched")]
+    if MOTION.own(b) == 0
+        && SCHED.extends(&found)
+        && SCHED.own(&found) == 0
+        && let Some(gate) = held::<GSSimNpcAiSched>(&found, &k.walk)
+    {
+        gate.bind().register(b.clone());
+        if let Some(mut director) = held::<Object>(b, &k.director)
+            && director.has_signal("target_changed")
+        {
+            let callback = gate.callable("notice_target");
+            if !director.is_connected("target_changed", &callback) {
+                director.connect("target_changed", &callback);
+            }
+        }
+        return Some(found);
+    }
     me.call(&k.connect_scheduler, &[]);
     Some(found)
 }
