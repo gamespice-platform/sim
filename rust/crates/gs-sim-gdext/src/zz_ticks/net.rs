@@ -220,7 +220,7 @@ fn objective_code(state: &str) -> i64 {
     }
 }
 
-fn seconds(w: &mut Writer, seconds: f64) {
+pub(super) fn seconds(w: &mut Writer, seconds: f64) {
     w.write_varint((seconds * 100.0).round().max(0.0) as i64);
 }
 
@@ -631,3 +631,6 @@ impl GSSimZzNetworkNode {
         success(&mut result, &Variant::nil())
     }
 }
+
+#[path = "events.rs"]
+pub(crate) mod events;

@@ -61,7 +61,7 @@ pub(crate) mod brains_move;
 ))]
 mod brains_special;
 mod corpse_floor;
-mod events;
+pub(crate) mod events;
 mod hazards;
 #[cfg(all(
     feature = "survivors",
@@ -71,7 +71,7 @@ mod hazards;
 ))]
 pub(crate) mod horde;
 #[cfg(feature = "volumes")]
-mod mechanics;
+pub(crate) mod mechanics;
 #[cfg(all(
     feature = "survivors",
     feature = "crowd",

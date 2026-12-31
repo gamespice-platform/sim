@@ -256,7 +256,12 @@ impl GSSimZzEvents {
     /// Client: reads one of these events and passes it on, as the bridge's signal or to its map. False for a kind that
     /// is not one of them; a short body is dropped.
     #[func(gd_self)]
-    fn hear(this: Gd<Self>, mut bridge: Gd<Object>, kind: i64, body: PackedByteArray) -> bool {
+    pub(crate) fn hear(
+        this: Gd<Self>,
+        mut bridge: Gd<Object>,
+        kind: i64,
+        body: PackedByteArray,
+    ) -> bool {
         crate::calls::hit("GSSimZzEvents.hear");
         let (what, values) = {
             let me = this.bind();
@@ -308,7 +313,7 @@ impl GSSimZzEvents {
 
     /// Rows of `[id, at, turn]`.
     #[func]
-    fn write_loot_moved(&self, batch: AnyArray) -> PackedByteArray {
+    pub(crate) fn write_loot_moved(&self, batch: AnyArray) -> PackedByteArray {
         crate::calls::hit("GSSimZzEvents.write_loot_moved");
         let mut w = Writer::new();
         let rows: Vec<(i64, Vector3, Quaternion)> = batch
@@ -328,7 +333,7 @@ impl GSSimZzEvents {
     }
 
     #[func]
-    fn write_turret_fire(&self, id: i64, target: Vector3) -> PackedByteArray {
+    pub(crate) fn write_turret_fire(&self, id: i64, target: Vector3) -> PackedByteArray {
         crate::calls::hit("GSSimZzEvents.write_turret_fire");
         let mut w = Writer::new();
         w.write_varint(id);
@@ -337,7 +342,7 @@ impl GSSimZzEvents {
     }
 
     #[func]
-    fn write_throw(
+    pub(crate) fn write_throw(
         &self,
         id: i64,
         kind: StringName,
@@ -354,7 +359,12 @@ impl GSSimZzEvents {
     }
 
     #[func]
-    fn write_bounce(&self, id: i64, place: Vector3, velocity: Vector3) -> PackedByteArray {
+    pub(crate) fn write_bounce(
+        &self,
+        id: i64,
+        place: Vector3,
+        velocity: Vector3,
+    ) -> PackedByteArray {
         crate::calls::hit("GSSimZzEvents.write_bounce");
         let mut w = Writer::new();
         w.write_varint(id);
@@ -364,7 +374,12 @@ impl GSSimZzEvents {
     }
 
     #[func]
-    fn write_landed(&self, id: i64, kind: StringName, place: Vector3) -> PackedByteArray {
+    pub(crate) fn write_landed(
+        &self,
+        id: i64,
+        kind: StringName,
+        place: Vector3,
+    ) -> PackedByteArray {
         crate::calls::hit("GSSimZzEvents.write_landed");
         let mut w = Writer::new();
         w.write_varint(id);
@@ -374,7 +389,12 @@ impl GSSimZzEvents {
     }
 
     #[func]
-    fn write_blast(&self, place: Vector3, radius: f64, kind: StringName) -> PackedByteArray {
+    pub(crate) fn write_blast(
+        &self,
+        place: Vector3,
+        radius: f64,
+        kind: StringName,
+    ) -> PackedByteArray {
         crate::calls::hit("GSSimZzEvents.write_blast");
         let mut w = Writer::new();
         self.put_pos(&mut w, place);
@@ -385,7 +405,7 @@ impl GSSimZzEvents {
 
     /// `state` as the mechanics' `snapshot` gives it: start tick, start fraction, direction, locked, side.
     #[func]
-    fn write_mover(&self, state: AnyArray, index: i64) -> PackedByteArray {
+    pub(crate) fn write_mover(&self, state: AnyArray, index: i64) -> PackedByteArray {
         crate::calls::hit("GSSimZzEvents.write_mover");
         let field = |i: usize| -> i64 {
             state.get(i).map_or(0, |v| {
@@ -406,7 +426,7 @@ impl GSSimZzEvents {
     }
 
     #[func]
-    fn write_hurt(&self, amount: f64, from: Vector3) -> PackedByteArray {
+    pub(crate) fn write_hurt(&self, amount: f64, from: Vector3) -> PackedByteArray {
         crate::calls::hit("GSSimZzEvents.write_hurt");
         let mut w = Writer::new();
         w.write_float_range(amount, 0.0, 500.0, 12);
@@ -416,7 +436,7 @@ impl GSSimZzEvents {
 
     /// `victim` is sent without its entity band.
     #[func]
-    fn write_hit(
+    pub(crate) fn write_hit(
         &self,
         victim: i64,
         amount: f64,
@@ -435,7 +455,7 @@ impl GSSimZzEvents {
     }
 
     #[func]
-    fn write_splat(&self, point: Vector3, normal: Vector3) -> PackedByteArray {
+    pub(crate) fn write_splat(&self, point: Vector3, normal: Vector3) -> PackedByteArray {
         crate::calls::hit("GSSimZzEvents.write_splat");
         let mut w = Writer::new();
         self.put_pos(&mut w, point);
@@ -445,7 +465,7 @@ impl GSSimZzEvents {
 
     /// Rows of `[point, normal]`; the first `IMPACT_MAX` are sent.
     #[func]
-    fn write_impact(&self, marks: AnyArray) -> PackedByteArray {
+    pub(crate) fn write_impact(&self, marks: AnyArray) -> PackedByteArray {
         crate::calls::hit("GSSimZzEvents.write_impact");
         let rows: Vec<(Vector3, Vector3)> = marks
             .iter_shared()

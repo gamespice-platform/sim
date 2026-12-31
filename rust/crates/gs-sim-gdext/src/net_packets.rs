@@ -698,6 +698,10 @@ impl GSSimNetPackets {
             if crate::fatal_contact::event_wire::dispatch(&handler, &message) {
                 return;
             }
+            #[cfg(feature = "net_bits")]
+            if crate::zz_ticks::net::events::dispatch(&handler, &message) {
+                return;
+            }
             handler.call(&[message]);
         } else if !has(&registry.get("_warned_missing"), &kind) {
             if REGISTRY.own(&registry) & 32 != 0 {
