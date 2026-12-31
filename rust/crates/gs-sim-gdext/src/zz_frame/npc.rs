@@ -92,7 +92,7 @@ fn enter(world: &mut Obj, key: i64, kind: StringName, variant: i64, body: Option
     view.set("lod", &world.get("lod"));
     view.set("blood", &world.get("blood"));
     body.add_child(&view);
-    view.call("build", vslice![kind, variant]);
+    crate::zz::view::build::build(&mut view, &kind, variant);
     #[cfg(feature = "npc_limbs")]
     if let Some(mut limbs) = floor::script(world, "ZzZombieLimbs") {
         if body.get("limbs").is_nil() {

@@ -123,6 +123,16 @@ fn body_severed(body: &mut Obj, limb: &StringName, info: &VarDictionary) {
     body.emit_signal("limb_severed", vslice![limb, info]);
 }
 
+fn rest(view: &mut Obj, kind: &StringName, variant: i64) -> Variant {
+    #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+    if let Ok(mut class) = view.clone().try_cast::<godot::classes::Script>()
+        && class.get_path().to_string().ends_with("/zz_zombie_view.gd")
+    {
+        return crate::zz::view::build::rest(&mut class, kind, variant).to_variant();
+    }
+    view.call("limb_rest", vslice![kind, variant])
+}
+
 pub(crate) fn attach(
     body: &mut Obj,
     kind: &StringName,
@@ -142,10 +152,7 @@ pub(crate) fn attach(
     let mut root = body.clone().try_cast::<Node>().ok()?;
     node.set_name("Limbs");
     root.add_child(&node);
-    node.set(
-        "rest_model",
-        &view_class.call("limb_rest", vslice![kind, variant]),
-    );
+    node.set("rest_model", &rest(&mut view_class, kind, variant));
     let mut held = VarDictionary::new();
     let mut health = VarDictionary::new();
     for (key, row) in defs.iter_shared() {

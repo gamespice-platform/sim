@@ -3,6 +3,7 @@
 //! The script builds the model and answers the events (gibs, fire, the shield); every frame is
 //! here.
 
+pub(crate) mod build;
 #[cfg(feature = "npc_limbs")]
 pub(crate) mod cuts;
 pub(crate) mod events;

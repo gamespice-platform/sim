@@ -1079,3 +1079,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1074 | Prepare killcam players and spare rigs in Rust. |
 | 1075 | Handle hand debugging, arsenal updates, ragdoll pose and death clip sampling natively. |
 | 1076 | Own Prop Hunt admission, round, disguise and weapon packets in Rust. |
+| 1077 | Build zombie models, palettes and rest poses in Rust. |
