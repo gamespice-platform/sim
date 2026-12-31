@@ -28,7 +28,7 @@ fn rows(map: &Obj) -> Array<VarDictionary> {
 }
 
 fn table(map: &mut Obj, rows: &Array<VarDictionary>) -> Option<Gd<GSSimPropBoxes>> {
-    if !flag(map, "native_props") || MAP.own(map) & 16 != 0 {
+    if MAP.own(map) & 16 != 0 {
         return None;
     }
     let mut boxes = if let Ok(table) = map.get("_prop_table").try_to::<Gd<GSSimPropBoxes>>() {
@@ -36,7 +36,6 @@ fn table(map: &mut Obj, rows: &Array<VarDictionary>) -> Option<Gd<GSSimPropBoxes
     } else {
         let fresh = GSSimPropBoxes::new_gd();
         map.set("_prop_table", &fresh.to_variant());
-        map.set("_prop_table_asked", &true.to_variant());
         fresh
     };
     if whole(map, "_prop_table_size") == rows.len() as i64 {
