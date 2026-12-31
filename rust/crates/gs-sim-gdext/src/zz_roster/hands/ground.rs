@@ -16,6 +16,7 @@ static LAYER: Stock = Stock::new(
         "use_key",
         "hook_shots",
         "_free",
+        "gear",
     ],
 );
 
@@ -161,8 +162,109 @@ pub(super) fn use_key(layer: &Obj, player: &Obj, held: bool, delta: f64) -> bool
     false
 }
 
+fn gear(layer: &Obj, player: &mut Obj, id: &StringName, drop: bool) -> bool {
+    let (Some(game), Some(mut drops), Some(mut arsenal)) = (
+        obj(layer, "game"),
+        obj(layer, "drops"),
+        obj(player, "weapons").and_then(|rig| obj(&rig, "arsenal")),
+    ) else {
+        return false;
+    };
+    let free = if LAYER.own(layer) & 32 != 0 {
+        layer.clone().call("_free", vslice![player]).booleanize()
+    } else {
+        flag(&drops, "is_authority")
+            && crate::zz_survivor::is_alive(player)
+            && !crate::zz_survivor::is_down(player)
+            && !crate::zz_turn::hands_held(player)
+    };
+    if !free {
+        return false;
+    }
+    if drop && matches!(id.to_string().as_str(), "medkit" | "pills") {
+        let Some(mut loot) = obj(&game, "loot") else {
+            return false;
+        };
+        let field = if *id == "medkit" { "medkits" } else { "pills" };
+        let count = int(player, field);
+        if count <= 0 || !player.get("using").stringify().is_empty() {
+            return false;
+        }
+        player.set(field, &(count - 1).to_variant());
+        let at = player.get("global_position").to::<Vector3>();
+        let life = obj(&game, "config").map_or(0., |config| {
+            crate::game_frame::num(&config, "drop_despawn_seconds")
+        });
+        #[cfg(all(feature = "figure", feature = "present"))]
+        crate::zz::loot::add(&mut loot, id.clone(), id.clone(), at, life, 0);
+        #[cfg(not(all(feature = "figure", feature = "present")))]
+        loot.call("add", vslice![id, id, at, life]);
+        return true;
+    }
+    if flag(player, "cooking") {
+        return false;
+    }
+    let mut count = 0;
+    let mut slot = 0;
+    crate::gs_weapon::carry::visit(&arsenal, |number, weapon| {
+        if crate::gs_weapon::inventory::slot_id(&weapon) == *id {
+            slot = number;
+        }
+        count += 1;
+    });
+    if slot == 0 || (drop && slot == 1) {
+        return false;
+    }
+    crate::gs_weapon::inventory::bring_to_hand(&mut arsenal, slot);
+    let mut chosen = false;
+    for _ in 0..count {
+        let current = crate::held_slot::current(&arsenal).try_to::<Obj>().ok();
+        if current.is_some_and(|weapon| crate::gs_weapon::inventory::slot_id(&weapon) == *id) {
+            chosen = true;
+            break;
+        }
+        if !crate::gs_weapon::carry::cycle_slot(&mut arsenal, int(&game, "_tick")) {
+            return false;
+        }
+    }
+    if !chosen {
+        return false;
+    }
+    player.set("wanted_slot", &slot.to_variant());
+    if !drop {
+        return true;
+    }
+    let eye = stand(player).map_or(Vector3::ZERO, |p| p.1);
+    let direction = aim(player).unwrap_or_default();
+    let inherit = obj(player, "controller")
+        .and_then(|c| motor_state(&c))
+        .map_or(Vector3::ZERO, |state| state.get("velocity").to());
+    crate::weapon_ticks::spawn::throw(
+        &mut drops,
+        Some(arsenal),
+        eye,
+        direction,
+        int(player, "entity_id"),
+        &player.get("class_def"),
+        inherit,
+    ) != 0
+}
+
+pub(crate) fn command(layer: &mut Obj, player: &mut Obj, id: &StringName, drop: bool) -> bool {
+    if !LAYER.extends(layer) || LAYER.own(layer) & 64 != 0 {
+        layer.call("gear", vslice![player, id, drop]).booleanize()
+    } else {
+        gear(layer, player, id, drop)
+    }
+}
+
 #[godot_api]
 impl super::super::GSSimZzRoster {
+    #[func]
+    fn gear(layer: Obj, mut player: Obj, id: StringName, drop: bool) -> bool {
+        gear(&layer, &mut player, &id, drop)
+    }
+
     #[func]
     fn drop_key(layer: Obj, mut player: Obj, pressed: bool, delta: f64) -> bool {
         drop(&layer, &mut player, pressed, delta)

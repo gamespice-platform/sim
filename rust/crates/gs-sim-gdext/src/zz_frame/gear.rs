@@ -7,6 +7,52 @@ use crate::{
 };
 use godot::prelude::*;
 
+fn gear(client: &mut Obj, id: &StringName, drop: bool) {
+    let Some(mut player) = obj(client, "player") else {
+        return;
+    };
+    let Some(game) = obj(client, "game") else {
+        return;
+    };
+    let def = super::floor::script(client, "ZzWeapons").and_then(|mut weapons| {
+        let mut defs = crate::zz_asks::dict(&weapons, "_by_id");
+        if defs.is_empty() {
+            weapons.call("all_defs", &[]);
+            defs = crate::zz_asks::dict(&weapons, "_by_id");
+        }
+        defs.get(id).and_then(|v| v.try_to::<Obj>().ok())
+    });
+    if def.is_none() && !(drop && matches!(id.to_string().as_str(), "medkit" | "pills")) {
+        return;
+    }
+    if let Some(bridge) = obj(client, "bridge").filter(|_| !flag(client, "_offline")) {
+        let mut w = gs_sim_snapshot::Writer::new();
+        crate::net_bits::stream::write_text(&mut w, &id.to_string(), 64);
+        w.write_varint(i64::from(drop));
+        bridge
+            .clone()
+            .call("_ask", vslice![5, PackedByteArray::from(w.bytes)]);
+    } else {
+        let Some(mut layer) = obj(&game, "weapon_layer") else {
+            return;
+        };
+        #[cfg(feature = "hull_view")]
+        if !crate::zz_roster::gear(&mut layer, &mut player, id, drop) {
+            return;
+        }
+        #[cfg(not(feature = "hull_view"))]
+        if !layer.call("gear", vslice![player, id, drop]).booleanize() {
+            return;
+        }
+    }
+    if !drop && let Some(def) = def {
+        if let Some(mut items) = obj(client, "_items") {
+            items.set("held", &StringName::new().to_variant());
+        }
+        client.set("_slot", &def.get("slot"));
+    }
+}
+
 fn strip(client: &mut Obj) {
     client.set("_slot", &0i64.to_variant());
     if let Some(mut items) = obj(client, "_items") {
@@ -149,6 +195,11 @@ fn ammo(client: &mut Obj) {
 
 #[godot_api]
 impl GSSimZzFrame {
+    #[func]
+    fn gear_requested(id: StringName, mut client: Obj, drop: bool) {
+        gear(&mut client, &id, drop);
+    }
+
     #[func]
     fn arm_received(session: i64, id: StringName, mut client: Obj) {
         if session != int(&client, "_watch_id") {

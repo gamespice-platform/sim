@@ -3,6 +3,7 @@
 //! game-specific overrides.
 
 mod hands;
+pub(crate) use hands::gear;
 mod held_use;
 mod tick;
 mod upkeep;

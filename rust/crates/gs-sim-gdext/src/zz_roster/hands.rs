@@ -9,6 +9,7 @@ mod ground;
 use crate::drop_clock::GSSimDropClock;
 use crate::names::{alive, read, write};
 use crate::zz_survivor::{is_alive, is_pinned, object, read as say, stand};
+pub(crate) use ground::command as gear;
 
 // `ZzNetCommand`'s action bits.
 pub(super) const USE: i64 = 1;
