@@ -101,8 +101,8 @@ fn decorate(screen: &Script, rig: &mut Rig, key: &GString, look: &Script) {
 fn new(screen: &Script, key: &GString, look: &Script) -> Option<Rig> {
     let mut cls = try_load::<godot::classes::Script>(ARMS).ok()?;
     let mut rig = cls.call("new", &[]).try_to::<Rig>().ok()?;
-    if let Some(mut tuning) = obj(screen, "_replay_arms") {
-        tuning.call("tune", &vslice![rig]);
+    if let Some(tuning) = obj(screen, "_replay_arms") {
+        crate::fc_client::arms::tune::tune(&tuning, rig.upcast_mut());
     }
     rig.set("hide_until_fitted", &true.to_variant());
     decorate(screen, &mut rig, key, look);
