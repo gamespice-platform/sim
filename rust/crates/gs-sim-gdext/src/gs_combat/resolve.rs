@@ -1428,7 +1428,13 @@ impl Desk {
             return;
         }
         if let Some(adjust) = &self.adjust {
-            adjust.call(&[damage.to_variant()]);
+            #[cfg(feature = "zombie")]
+            let native = crate::zz_rules_box::adjust::dispatch(adjust, damage);
+            #[cfg(not(feature = "zombie"))]
+            let native = false;
+            if !native {
+                adjust.call(&[damage.to_variant()]);
+            }
             row.amount = read(damage, &k.amount);
             row.critical = read(damage, &k.critical);
         }

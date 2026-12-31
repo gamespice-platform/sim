@@ -321,6 +321,45 @@ impl GSSimZzFrame {
         Transform3D::new(Basis::looking_at_ex(focus - at).done(), at)
     }
 
+    #[func]
+    fn effects_changed(mut client: Obj) {
+        let Some(mut boxes) = obj(&client, "game").and_then(|game| obj(&game, "boxes")) else {
+            return;
+        };
+        let rows = crate::zz_rules_box::summary::summary(&mut boxes);
+        if let Some(mut world) = obj(&client, "world_view") {
+            if crate::zz_own::says_again(&world, &["set_effects"]) {
+                world.call("set_effects", vslice![rows]);
+            } else {
+                let mut hard = 0;
+                for row in rows
+                    .iter_shared()
+                    .filter_map(|v| v.try_to::<VarDictionary>().ok())
+                {
+                    if matches!(
+                        row.at("id").stringify().to_string().as_str(),
+                        "hard" | "angry"
+                    ) {
+                        hard += row.at("stacks").to::<i64>();
+                    }
+                }
+                world.set("hard_stacks", &hard.to_variant());
+            }
+        }
+        if let Some(mut hud) = obj(&client, "hud") {
+            if crate::zz_own::says_again(&hud, &["set_effects"]) {
+                hud.call("set_effects", vslice![rows]);
+            } else {
+                hud.set("_effect_rows", &rows.to_variant());
+                hud.set(
+                    "_effects_at",
+                    &(Time::singleton().get_ticks_msec() as f64 / 1000.).to_variant(),
+                );
+                hud.set("_effects_sig", &0i64.to_variant());
+            }
+        }
+    }
+
     /// Covers the view again when the server has the survivor outside the map this end has built.
     #[func]
     fn guard_placed(&self, client: Gd<Node>) {
