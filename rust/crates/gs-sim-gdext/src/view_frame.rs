@@ -6,7 +6,7 @@ use std::cell::OnceCell;
 use std::rc::Rc;
 
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{Camera3D, Engine, MeshInstance3D, Node3D};
+use godot::classes::{Camera3D, Engine, MeshInstance3D, Node3D, ProjectSettings};
 use godot::global::{is_same, smoothstep};
 use godot::prelude::*;
 
@@ -1272,5 +1272,34 @@ impl GSSimViewModelFrame {
     fn belt_place(belt: Gd<Object>) {
         crate::calls::hit("GSSimViewModelFrame.belt_place");
         place_belt(&belt);
+    }
+}
+
+/// Keep the view's own process priority and pause mode. Only a completed late mount
+/// needs to re-enter the art loader.
+#[derive(GodotClass)]
+#[class(base = Node3D, init)]
+pub struct GSSimAwViewNode {
+    base: Base<Node3D>,
+}
+
+#[godot_api]
+impl INode3D for GSSimAwViewNode {
+    fn process(&mut self, delta: f64) {
+        let mut view = self.to_gd().upcast::<Node3D>();
+        let _free = self.base_mut();
+        if let Some(art) = obj(view.upcast_ref(), "_late_art") {
+            let pending = ProjectSettings::singleton()
+                .get_setting("gs_cloud/late_groups/pending")
+                .try_to::<bool>()
+                .unwrap_or(false);
+            if !pending {
+                view.set("_late_art", &Variant::nil());
+                view.call("_finish_late_art", &[art.to_variant()]);
+            }
+        }
+        if let Some(frame) = native(view.upcast_ref()) {
+            GSSimViewModelFrame::frame(frame, view, delta);
+        }
     }
 }

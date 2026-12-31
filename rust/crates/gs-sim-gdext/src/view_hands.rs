@@ -75,7 +75,7 @@ names!(HandNames {
     hands_life,
     world_scale,
     art_pose = "pose",
-    has_model,
+    model_path,
     style,
     // The pose's.
     run_shown = "_run_shown",
@@ -92,7 +92,6 @@ names!(HandNames {
     bolt_grip,
     throw_grip,
     support_free,
-    reach,
     // The hooks and the signal.
     support_hand = "_support_hand",
     answer,
@@ -510,12 +509,14 @@ fn drive(mut view: Gd<Node3D>, k: &HandNames) {
     }
     write(&mut view, &k.hands_carry, carry);
     write(&mut view, &k.hands_anchor, anchor.to_variant());
-    let held = if art
-        .clone()
-        .call(&k.has_model, &[])
-        .try_to()
-        .unwrap_or(false)
-    {
+    static ART: crate::stock::Stock =
+        crate::stock::Stock::new("aw_weapon_visual.gd", &["has_model"]);
+    let has_model = if ART.own(&art) != 0 {
+        art.clone().call("has_model", &[]).try_to().unwrap_or(false)
+    } else {
+        !read::<GString>(&art, &k.model_path).is_empty()
+    };
+    let held = if has_model {
         read(&art, &k.art_pose)
     } else {
         StringName::from("fists")
@@ -548,7 +549,17 @@ fn drive(mut view: Gd<Node3D>, k: &HandNames) {
             &k.run_phase,
             (distance * per_metre * 0.5).rem_euclid(1.0),
         );
-        let throw = pose.call(&k.windup_fraction, &[]);
+        static POSE: crate::stock::Stock =
+            crate::stock::Stock::new("aw_weapon_pose.gd", &["windup_fraction"]);
+        let throw = if POSE.own(&pose) != 0 {
+            pose.call(&k.windup_fraction, &[])
+        } else {
+            let w = crate::game_frame::num(&pose, "_windup_w").clamp(0.0, 1.0);
+            let fraction = crate::game_frame::num(&pose, "_windup_f").clamp(0.0, 1.0);
+            let start = crate::game_frame::obj(&pose, "tunables")
+                .map_or(0.0, |t| crate::game_frame::num(&t, "windup_start"));
+            (w * w * (3.0 - 2.0 * w) * (start + (1.0 - start) * fraction)).to_variant()
+        };
         write(&mut arms, &k.throw_grip, throw);
     }
     if read::<bool>(&view, &k.arms_cycle_grip) {
@@ -563,16 +574,14 @@ fn drive(mut view: Gd<Node3D>, k: &HandNames) {
     let free = in_sequence || (has_well && reloading && !read::<bool>(&view, &k.feeds));
     write(&mut arms, &k.support_free, free);
     let reach = placed.reach;
-    arms.call(
-        &k.reach,
-        &[
-            gv(reach.grip).to_variant(),
-            gv(reach.fore).to_variant(),
-            held.to_variant(),
-            gv(reach.grip_axis).to_variant(),
-            gv(reach.fore_axis).to_variant(),
-            view.get(&k.grip_radius),
-            view.get(&k.fore_radius),
-        ],
+    crate::aw_reach::place(
+        arms,
+        gv(reach.grip),
+        gv(reach.fore),
+        held,
+        gv(reach.grip_axis),
+        gv(reach.fore_axis),
+        read(&view, &k.grip_radius),
+        read(&view, &k.fore_radius),
     );
 }

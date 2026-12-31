@@ -662,6 +662,9 @@ mod weather_roof;
 mod wipeout;
 mod zone_weather;
 // The same rules over the script's own objective objects.
+#[cfg(all(feature = "world_hold", feature = "net_history"))]
+mod aw_reach;
+mod aw_rig;
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod bot_guns;
 #[cfg(feature = "course")]
@@ -1052,7 +1055,6 @@ mod vehicle_people;
 mod vehicle_port;
 #[cfg(feature = "vehicle")] // for vehicle_game's by-name reads
 mod view_follow;
-#[cfg(all(feature = "world_hold", feature = "net_history"))]
 mod view_frame;
 mod view_hand;
 #[cfg(feature = "world_hold")]
