@@ -624,19 +624,10 @@ pub(super) fn detonate(layer: &Gd<GSSimPlaylotProjectiles>, row: &Flying, at: Ve
                 }
             }
         }
-        if let Some(mut game) = game {
+        if let Some(game) = game {
             // Map panes too (glass), which the shape query does not return: they are world.
-            if game.has_method("hurt_panes_in") {
-                game.call(
-                    "hurt_panes_in",
-                    &[
-                        at.to_variant(),
-                        radius.to_variant(),
-                        spawn.get("splash_damage"),
-                        owner.to_variant(),
-                    ],
-                );
-            }
+            let splash = number(&spawn.get("splash_damage")).unwrap_or(0.0);
+            super::panes::hurt_panes_in(&game, at, radius, splash, &owner);
             // The map's toys by gs-props' own blast: a damage-sized impulse sends a beach ball off at a hundred m/s.
             super::harm::blast_toys(&game, at, radius);
         }

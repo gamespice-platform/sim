@@ -45,7 +45,6 @@ names!(Keys {
     grav_gun,
     gs_prop_toy,
     health_lost,
-    hurt_pane,
     is_authority,
     limits,
     max_range,
@@ -55,7 +54,6 @@ names!(Keys {
     npc_world,
     ok,
     origin,
-    panes_break,
     pellet_count,
     pellets,
     pg_box,
@@ -454,16 +452,7 @@ impl Hit {
 
     /// Hurts a breakable map box.
     fn pane(&self, k: &Keys, game: &Gd<Object>, node: &Gd<Node>, by: &StringName) -> bool {
-        node.has_meta(&k.pg_box)
-            && read::<bool>(game, &k.authoritative)
-            && read::<bool>(game, &k.panes_break)
-            && self.tell(&k.hurt_pane, game, node, by)
-    }
-
-    fn tell(&self, what: &StringName, game: &Gd<Object>, node: &Gd<Node>, by: &StringName) -> bool {
-        let damage = self.damage.to_variant();
-        let with = [node.to_variant(), damage, by.to_variant()];
-        game.clone().call(what, &with).booleanize()
+        node.has_meta(&k.pg_box) && super::panes::hurt_pane(game, node, self.damage, by)
     }
 
     /// The push on a loose body that is still there.

@@ -5,7 +5,7 @@ use super::{child, flag, number, object, players::GSSimPlaylotPlayers, tick::GSS
 use crate::game_frame::GSSimGameModuleNode;
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{INode3D, Node3D, Script};
+use godot::classes::{INode3D, Node, Node3D, Script};
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
@@ -348,6 +348,25 @@ fn world(
     }
 }
 
+/// Every mover, however slow, for a `note_body` or `note_walker` a script replaced.
+fn note_all(hits: &mut Obj, live: &Variant, players: &AnyDictionary) {
+    if let Ok(live) = live.try_to::<AnyArray>() {
+        for prop in live.iter_shared() {
+            if let Some(body) = object(&prop)
+                .and_then(|prop| child(&prop, "node"))
+                .and_then(|node| node.try_cast::<godot::classes::RigidBody3D>().ok())
+            {
+                hits.call("note_body", &[body.to_variant()]);
+            }
+        }
+    }
+    for (id, player) in super::rows(players) {
+        if let Some(state) = object(&player).and_then(|player| super::state_of(&player)) {
+            hits.call("note_walker", &[id, state.get("velocity")]);
+        }
+    }
+}
+
 fn panes(game: &mut Obj, host: &Obj, ticks: &GSSimPlaylotTick, players: &AnyDictionary) {
     let Some(mut hits) = child(game, "_pane_hits") else {
         return;
@@ -368,14 +387,11 @@ fn panes(game: &mut Obj, host: &Obj, ticks: &GSSimPlaylotTick, players: &AnyDict
     let nodes = hits.get("hit_nodes");
     let damage = hits.get("hit_damage");
     for index in 0..due {
-        game.call(
-            "hurt_pane",
-            &[
-                crate::net_glue::at(&nodes, index),
-                crate::net_glue::at(&damage, index),
-                StringName::new().to_variant(),
-            ],
-        );
+        let Ok(node) = crate::net_glue::at(&nodes, index).try_to::<Gd<Node>>() else {
+            continue;
+        };
+        let amount = number(&crate::net_glue::at(&damage, index)).unwrap_or(0.0);
+        super::panes::hurt_pane(game, &node, amount, &StringName::default());
     }
     hits.call("begin", &[]);
     let Some(mut props) = child(game, "props") else {
@@ -383,10 +399,7 @@ fn panes(game: &mut Obj, host: &Obj, ticks: &GSSimPlaylotTick, players: &AnyDict
     };
     let live = crate::gs_props::live(&mut props);
     if HITS.own(&hits) != 0 {
-        host.clone().call(
-            "note_movers",
-            &[hits.to_variant(), live, players.to_variant()],
-        );
+        note_all(&mut hits, &live, players);
         return;
     }
     let (Ok(native), Ok(live)) = (

@@ -102,6 +102,7 @@ mod input;
     feature = "figure"
 ))]
 mod picture;
+pub(crate) mod panes;
 pub(crate) mod players;
 mod riders;
 #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]

@@ -283,7 +283,7 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
         22 => {
             let pane = r.read_varint();
             if !r.exhausted {
-                game.call("break_pane", &[pane.to_variant()]);
+                crate::playlot_port::panes::break_pane(&game, pane);
             }
         }
         23 => {
