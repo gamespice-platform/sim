@@ -182,3 +182,37 @@ impl GSSimRagdollBodies {
         }
     }
 }
+
+fn plan(body: &mut Body) -> Gd<crate::ragdoll::GSSimRagdollPose> {
+    let mut poser = crate::ragdoll::GSSimRagdollPose::new_gd();
+    poser.bind_mut().plan_parts(
+        body.get("_parts").to(),
+        body.get("_plan_bodies").to(),
+        body.get("_plan_offsets").to(),
+        body.get("_bone_order").to(),
+    );
+    body.set("_poser", &poser.to_variant());
+    poser
+}
+
+pub(super) fn pose(body: &mut Body) {
+    let Ok(sk) = body.get("_skel").try_to::<Skeleton>() else {
+        return;
+    };
+    let mut poser = body
+        .get("_poser")
+        .try_to::<Gd<crate::ragdoll::GSSimRagdollPose>>()
+        .unwrap_or_else(|_| plan(body));
+    poser.bind_mut().pose(
+        Some(sk),
+        body.get("_skel_base").to::<Transform3D>().affine_inverse(),
+    );
+}
+
+#[godot_api(secondary)]
+impl GSSimRagdollBodies {
+    #[func]
+    fn plan(mut body: Body) {
+        plan(&mut body);
+    }
+}

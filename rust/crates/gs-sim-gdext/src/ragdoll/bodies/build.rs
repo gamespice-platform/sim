@@ -197,7 +197,7 @@ pub(super) fn build(
         }
     }
     figure.set_visible(false);
-    made.call("_pose_bones", &[]);
+    super::skeleton::pose(&mut made);
     let sound = made
         .get("reaction")
         .to::<Obj>()

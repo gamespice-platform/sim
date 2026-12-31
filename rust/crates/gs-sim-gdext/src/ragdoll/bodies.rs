@@ -1,5 +1,6 @@
 //! Native entry points shared by the body's break effects and the ragdoll yard.
 mod build;
+mod joints;
 pub(crate) mod live;
 mod part;
 mod scan;

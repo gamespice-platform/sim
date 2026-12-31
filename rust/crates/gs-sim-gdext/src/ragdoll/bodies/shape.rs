@@ -1,5 +1,5 @@
 //! Skin samples, body proportions and bone offsets for a posed corpse.
-use super::{GSSimRagdollBodies, part};
+use super::part;
 use crate::ragdoll::GSSimRagdollPose;
 use godot::builtin::AnyArray;
 use godot::classes::{MeshInstance3D, Node3D, Skeleton3D};
@@ -394,13 +394,5 @@ pub(super) fn jointed(body: &mut Body, groups: &VarDictionary) {
             part::copies(body, torso, meshes, frame);
         }
     }
-    body.call("_finish_joints", &vslice![torso]);
-}
-
-#[godot_api(secondary)]
-impl GSSimRagdollBodies {
-    #[func]
-    fn jointed_skeleton(mut body: Body, groups: VarDictionary) {
-        jointed(&mut body, &groups);
-    }
+    super::joints::finish(body, torso);
 }

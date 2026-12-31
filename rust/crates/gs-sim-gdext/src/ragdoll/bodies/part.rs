@@ -60,15 +60,19 @@ pub(super) fn copies(body: &Body, part: &Obj, meshes: &Array<Mesh>, frame: Trans
     bounds.unwrap_or_default()
 }
 
-fn record(role: i64) -> Option<Obj> {
+pub(super) fn record_kind(name: &str) -> Option<Obj> {
     let script =
         try_load::<Script>("res://addons/gs_player_char/nodes/gs_player_ragdoll_state.gd").ok()?;
     let mut class = script
         .get_script_constant_map()
-        .get("Part")?
+        .get(name)?
         .try_to::<Obj>()
         .ok()?;
-    let mut part = class.call("new", &[]).try_to::<Obj>().ok()?;
+    class.call("new", &[]).try_to::<Obj>().ok()
+}
+
+fn record(role: i64) -> Option<Obj> {
+    let mut part = record_kind("Part")?;
     part.set("role", &role.to_variant());
     Some(part)
 }
@@ -213,7 +217,7 @@ pub(super) fn jointed(body: &mut Body, groups: &VarDictionary) {
             torso = part;
         }
     }
-    body.call("_finish_joints", &vslice![torso]);
+    super::joints::finish(body, torso);
 }
 
 #[godot_api(secondary)]

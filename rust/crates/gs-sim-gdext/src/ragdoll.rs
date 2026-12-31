@@ -639,7 +639,7 @@ impl GSSimRagdollPose {
 
     /// [method plan] from the body's parts: fills `bodies` and `offsets`, the script's own lists, in place.
     #[func]
-    fn plan_parts(
+    pub(super) fn plan_parts(
         &mut self,
         parts: godot::builtin::AnyArray,
         mut bodies: Array<Gd<Node3D>>,
@@ -967,7 +967,7 @@ impl GSSimRagdollPose {
     /// Writes every planned bone's global pose into [param skeleton], parts read where they are
     /// now; [param base_inverse] is the inverse of the skeleton's transform when built.
     #[func]
-    fn pose(&mut self, skeleton: Option<Gd<Skeleton3D>>, base_inverse: Transform3D) {
+    pub(super) fn pose(&mut self, skeleton: Option<Gd<Skeleton3D>>, base_inverse: Transform3D) {
         crate::calls::hit("GSSimRagdollPose.pose");
         let Some(mut skeleton) = skeleton else {
             return;
