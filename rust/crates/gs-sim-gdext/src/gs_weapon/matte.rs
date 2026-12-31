@@ -9,7 +9,6 @@ type Mat = Gd<Material>;
 type Obj = Gd<Object>;
 type Gun = Gd<Node3D>;
 const FIT: &str = "res://addons/fc_weapons/view/aw_world_model_fit.gd";
-const FINISH: &str = "res://addons/fc_weapons/view/aw_weapon_finish.gd";
 static HOOKS: Stock = Stock::new("aw_world_model_fit.gd", &["_apply_matte", "_meshes"]);
 fn script(path: &str) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(path).ok()
@@ -150,10 +149,8 @@ fn painted(art: &Obj, part: &GString, source: Option<Mat>) -> Option<Mat> {
     out.set_albedo(paint);
     out.set("metallic", &0.0f64.to_variant());
     out.set("metallic_texture", &Variant::nil());
-    if let Some(mut finish) = script(FINISH)
-        && finish.call("is_wood_colour", &vslice![colour]).booleanize()
-    {
-        finish.call("wood", &vslice![out, 70.0f64]);
+    if super::finish::noise::is_wood(colour) {
+        super::finish::noise::wood(&mut out, 70.0);
     }
     cache.call("set", &vslice![key, out]);
     Some(out.upcast())

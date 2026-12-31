@@ -751,3 +751,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 746 | Handle replay weapon swaps, grip fitting and arm contacts in Rust. |
 | 747 | Advance vitals, loadout, damage markers and feed expiry in native HUD frames. |
 | 748 | Move NPC spawn selection, placement, caps and Zombie Zone release into Rust. |
+| 749 | Move weapon finishes, texture copies and Zee depth clipping into Rust. |

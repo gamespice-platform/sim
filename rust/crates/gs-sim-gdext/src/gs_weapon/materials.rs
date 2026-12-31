@@ -9,8 +9,6 @@ type Obj = Gd<Object>;
 type Mat = Gd<Material>;
 const AW: &str = "res://addons/fc_weapons/view/aw_view_model_materials.gd";
 const ZEE: &str = "res://addons/zee_weapons/view/zee_view_model_materials.gd";
-const FINISH: &str = "res://addons/fc_weapons/view/aw_weapon_finish.gd";
-const ZEE_FINISH: &str = "res://addons/zee_weapons/view/zee_weapon_finish.gd";
 const TIERS: &str = "res://addons/fc_weapons/art/aw_texture_tiers.gd";
 static FIRST: Stock = Stock::new(
     "aw_view_model_materials.gd",
@@ -69,9 +67,6 @@ fn finish(
     if filter == 2 || filter == 3 {
         material.set("texture_filter", &(filter + 2).to_variant());
     }
-    let Some(mut finish) = script(if zee { ZEE_FINISH } else { FINISH }) else {
-        return;
-    };
     if view.get("finish_materials").booleanize() {
         let fields = [
             "finish_metal",
@@ -99,8 +94,8 @@ fn finish(
         if tint.a > 0.0 {
             super::finish::tint(material, tint);
         }
-        if !regions.call("is_empty", &[]).booleanize() {
-            finish.call("paint_regions", &vslice![material, regions]);
+        if let Ok(rows) = regions.try_to::<AnyArray>() {
+            super::finish::paint::regions(material, crate::any_dict::array(rows));
         }
         if let Some(mut tiers) = script(TIERS) {
             tiers.call("register", &vslice![material]);
@@ -302,6 +297,76 @@ fn material(view: &mut Obj, source: Option<Mat>, zee: bool) -> Option<Mat> {
     Some(copy)
 }
 
+fn part(base: &Mat, colour: Color, grain: f64) -> Option<Mat> {
+    let script = script(AW)?;
+    let mut parts = script.get("_part_materials").to::<VarDictionary>();
+    let key = GString::from(
+        format!(
+            "{}|{}|{}",
+            base.instance_id().to_i64(),
+            colour.to_html(),
+            grain
+        )
+        .as_str(),
+    );
+    if let Some(cached) = parts.get(&key) {
+        return cached.try_to().ok();
+    }
+    let Some(mut own) = base
+        .duplicate()
+        .and_then(|v| v.try_cast::<BaseMaterial3D>().ok())
+    else {
+        return Some(base.clone());
+    };
+    own.set("albedo_texture", &Variant::nil());
+    own.set_albedo(colour);
+    if grain > 0.0 && super::finish::noise::is_wood(colour) {
+        super::finish::noise::wood(&mut own, grain);
+    }
+    let mut passes = script.get("_reveal_passes").to::<VarDictionary>();
+    if let Some(hidden) = passes
+        .get(base)
+        .and_then(|v| v.try_to::<Gd<BaseMaterial3D>>().ok())
+        && let Some(mut hidden) = hidden
+            .duplicate()
+            .and_then(|v| v.try_cast::<BaseMaterial3D>().ok())
+    {
+        hidden.set("albedo_texture", &Variant::nil());
+        hidden.set_albedo(colour);
+        passes.set(&own, &hidden);
+        own.set(
+            "next_pass",
+            &if script.get("_reveal_on").booleanize() {
+                hidden.to_variant()
+            } else {
+                Variant::nil()
+            },
+        );
+    }
+    parts.set(&key, &own);
+    script.get("_view_made").call("set", &vslice![own, true]);
+    Some(own.upcast())
+}
+fn zclip(root: &Gd<Node>) {
+    let mut pending = vec![root.clone()];
+    while let Some(node) = pending.pop() {
+        pending.extend(node.get_children().iter_shared());
+        let Ok(mesh) = node.try_cast::<MeshInstance3D>() else {
+            continue;
+        };
+        let Some(source) = mesh.get_mesh() else {
+            continue;
+        };
+        for i in 0..source.get_surface_count() {
+            let mut current = mesh.get_active_material(i);
+            while let Some(mut mat) = current.and_then(|m| m.try_cast::<BaseMaterial3D>().ok()) {
+                mat.set("use_z_clip_scale", &true.to_variant());
+                mat.set("z_clip_scale", &0.1f64.to_variant());
+                current = mat.get("next_pass").try_to().ok();
+            }
+        }
+    }
+}
 fn top(view: &mut Obj, root: Gd<Node>, zee: bool) {
     let layer = view.get("view_layer").to::<i64>();
     let mut pending = vec![root.clone()];
@@ -321,7 +386,7 @@ fn top(view: &mut Obj, root: Gd<Node>, zee: bool) {
         } else if mesh.get_material_override().is_none()
             && let Some(resource) = mesh.get_mesh()
         {
-            let part = if zee {
+            let finish = if zee {
                 None
             } else {
                 value(view, "_view_parts", &GString::from(&mesh.get_name()))
@@ -330,7 +395,7 @@ fn top(view: &mut Obj, root: Gd<Node>, zee: bool) {
             .filter(|colour| colour.a > 0.0);
             for i in 0..resource.get_surface_count() {
                 let mut copy = material(view, mesh.get_active_material(i), zee);
-                if let Some(colour) = part
+                if let Some(colour) = finish
                     && let Some(base) = copy.as_ref()
                 {
                     let grain = if view.get("finish_materials").booleanize() {
@@ -338,10 +403,13 @@ fn top(view: &mut Obj, root: Gd<Node>, zee: bool) {
                     } else {
                         0.0
                     };
-                    copy = view
-                        .call("_part_material", &vslice![base, colour, grain])
-                        .try_to()
-                        .ok();
+                    copy = if FIRST.own(view) & 32 != 0 {
+                        view.call("_part_material", &vslice![base, colour, grain])
+                            .try_to()
+                            .ok()
+                    } else {
+                        part(base, colour, grain)
+                    };
                 }
                 mesh.set_surface_override_material(i, copy.as_ref());
             }
@@ -350,11 +418,8 @@ fn top(view: &mut Obj, root: Gd<Node>, zee: bool) {
             mesh.set_layer_mask(1 << (layer - 1));
         }
     }
-    if zee
-        && view.get("_zclip").booleanize()
-        && let Some(mut z) = script("res://addons/zee_weapons/view/zee_view_zclip.gd")
-    {
-        z.call("apply", &vslice![root]);
+    if zee && view.get("_zclip").booleanize() {
+        zclip(&root);
     }
 }
 
@@ -395,6 +460,14 @@ impl GSSimRigHooks {
     #[func]
     fn reveal_caps(mut view: Obj, root: Gd<Node>) {
         reveal_caps(&mut view, root)
+    }
+    #[func]
+    fn material_part(base: Mat, colour: Color, grain: f64) -> Option<Mat> {
+        part(&base, colour, grain)
+    }
+    #[func]
+    fn zee_zclip(root: Gd<Node>) {
+        zclip(&root)
     }
     #[func]
     fn model_material(mut view: Obj, source: Option<Mat>, zee: bool) -> Option<Mat> {
