@@ -2,7 +2,12 @@ use crate::{
     game_frame::{num, obj},
     stock::Stock,
 };
-use godot::{classes::Engine, prelude::*};
+use godot::{
+    builtin::{AnyArray, AnyDictionary},
+    classes::Engine,
+    prelude::*,
+};
+use std::collections::{HashMap, HashSet};
 type Obj = Gd<Object>;
 static CLIENT: Stock = Stock::new("gs_party_client.gd", &["poll_interval"]);
 static SERVER: Stock = Stock::new("gs_party_server.gd", &[]);
@@ -15,6 +20,121 @@ fn advance(node: &mut Obj, counter: &str, delta: f64) -> f64 {
     let elapsed = num(node, counter) + delta;
     node.set(counter, &elapsed.to_variant());
     elapsed
+}
+/// Fast in a ready round (stage 2), relaxed otherwise.
+fn poll_every(node: &Obj, cfg: &Obj) -> f64 {
+    let ready = obj(node, "party").is_some_and(|party| whole(&party.get("stage")) == 2);
+    num(cfg, if ready { "ready_poll_sec" } else { "poll_sec" })
+}
+/// GDScript's `int(v)`.
+fn whole(v: &Variant) -> i64 {
+    match v.get_type() {
+        VariantType::INT => v.to(),
+        VariantType::FLOAT => v.to::<f64>() as i64,
+        VariantType::BOOL => i64::from(v.booleanize()),
+        VariantType::STRING | VariantType::STRING_NAME => v.stringify().to_int(),
+        _ => 0,
+    }
+}
+/// The most players the site takes in one report. A bigger server reports its first ones rather than having every report
+/// refused.
+const MAX_PLAYERS: usize = 256;
+/// The site's IngestPlayer, or `None` for a player with no name: the site requires one, and a single empty name refused the
+/// whole report. The session uid is deliberately not sent: the backbone matches by name and steam id, and a server that
+/// shipped uids would hand the site's own account ids back tagged with which server they were seen on.
+fn wire(player: &AnyDictionary, place: bool) -> Option<VarDictionary> {
+    let read = |key: &str| player.get(&key.to_variant());
+    let name = read("name")?.stringify().strip_edges().to_string();
+    if name.is_empty() {
+        return None;
+    }
+    let mut out = VarDictionary::new();
+    let mut put = |key: &str, value: Variant| out.set(&key.to_variant(), &value);
+    put(
+        "name",
+        name.chars().take(128).collect::<String>().to_variant(),
+    );
+    if let Some(steam) = read("steamId").map(|id| id.stringify()) {
+        if !steam.is_empty() {
+            put("steamId", steam.to_variant());
+        }
+    }
+    for key in ["score", "kills", "deaths", "assist", "seconds"] {
+        if let Some(value) = read(key) {
+            put(key, whole(&value).to_variant());
+        }
+    }
+    if place {
+        if let Some(value) = read("place") {
+            put("place", whole(&value).to_variant());
+        }
+    }
+    Some(out)
+}
+/// One roster row, read once.
+struct Row {
+    member: Obj,
+    id: String,
+    state: i64,
+    role: i64,
+    ready: bool,
+}
+fn roster(party: &Obj) -> Vec<Row> {
+    let Ok(rows) = party.get("roster").try_to::<AnyArray>() else {
+        return Vec::new();
+    };
+    rows.iter_shared()
+        .filter_map(|row| row.try_to::<Obj>().ok())
+        .map(|member| Row {
+            id: member.get("user_id").stringify().to_string(),
+            state: whole(&member.get("state")),
+            role: whole(&member.get("role")),
+            ready: whole(&member.get("ready_at")) > 0,
+            member,
+        })
+        .collect()
+}
+/// Announces who joined, changed or left between two snapshots of one party. The order is the roster's, which is the
+/// backbone's join order, so two clients announce the same people in the same order.
+fn diff(node: &mut Obj, prev: &Obj, next: &Obj) {
+    const JOINED: i64 = 0;
+    let (prev, next) = (roster(prev), roster(next));
+    let before: HashMap<&str, &Row> = prev
+        .iter()
+        .filter(|row| row.state == JOINED)
+        .map(|row| (row.id.as_str(), row))
+        .collect();
+    let after: HashSet<&str> = next
+        .iter()
+        .filter(|row| row.state == JOINED)
+        .map(|row| row.id.as_str())
+        .collect();
+    for row in next.iter().filter(|row| row.state == JOINED) {
+        let Some(old) = before.get(row.id.as_str()) else {
+            node.emit_signal("member_joined", vslice![row.member]);
+            continue;
+        };
+        if old.role != row.role {
+            node.emit_signal("role_changed", vslice![row.member, old.role]);
+        }
+        if old.ready != row.ready {
+            node.emit_signal("ready_changed", vslice![row.member]);
+        }
+    }
+    for gone in prev
+        .iter()
+        .filter(|row| row.state == JOINED && !after.contains(row.id.as_str()))
+    {
+        let reason = next
+            .iter()
+            .filter(|row| row.id == gone.id)
+            .fold("left", |reason, row| match row.state {
+                2 => "kicked",
+                3 => "banned",
+                _ => reason,
+            });
+        node.emit_signal("member_left", vslice![gone.member, reason]);
+    }
 }
 fn client(node: &mut Obj, delta: f64) {
     if Engine::singleton().is_editor_hint() || obj(node, "backend").is_none() {
@@ -31,10 +151,8 @@ fn client(node: &mut Obj, delta: f64) {
     }
     let interval = if CLIENT.own(node) != 0 {
         node.call("poll_interval", &[]).to()
-    } else if obj(node, "party").is_some_and(|party| party.get("stage").to::<i64>() == 2) {
-        num(&cfg, "ready_poll_sec")
     } else {
-        num(&cfg, "poll_sec")
+        poll_every(node, &cfg)
     };
     if poll >= interval {
         node.set("_since_poll", &0.0.to_variant());
@@ -172,5 +290,26 @@ impl GSSimPartyNode {
     #[func(gd_self)]
     fn _end(this: Gd<Self>, reason: GString) {
         expire(&mut this.upcast(), &reason.to_string());
+    }
+    /// How often the stock client polls now.
+    #[func(gd_self)]
+    fn stock_poll_interval(this: Gd<Self>) -> f64 {
+        let node: Obj = this.upcast();
+        obj(&node, "config").map_or(0., |cfg| poll_every(&node, &cfg))
+    }
+    /// Emits the member signals for what changed between two snapshots of one party.
+    #[func(gd_self)]
+    fn diff_members(this: Gd<Self>, prev: Obj, next: Obj) {
+        diff(&mut this.upcast(), &prev, &next);
+    }
+    /// The players a report carries, from the host's player rows: named ones only, at most 256. `places` adds each row's
+    /// finishing place.
+    #[func(gd_self)]
+    fn wire_players(_this: Gd<Self>, rows: AnyArray, places: bool) -> VarArray {
+        rows.iter_shared()
+            .filter_map(|row| wire(&row.try_to::<AnyDictionary>().ok()?, places))
+            .take(MAX_PLAYERS)
+            .map(|row| row.to_variant())
+            .collect()
     }
 }
