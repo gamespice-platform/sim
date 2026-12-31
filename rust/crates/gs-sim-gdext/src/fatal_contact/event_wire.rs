@@ -770,69 +770,9 @@ impl GSSimFcEventWire {
     }
 }
 
-static BRIDGE: crate::stock::Stock = crate::stock::Stock::new(
-    "fc_net_bridge.gd",
-    &["_on_event", "_on_request", "_on_world_event"],
-);
-
-/// The common message handlers. A game that registered its own callable receives the original message.
-pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
-    use crate::game_frame::obj;
-    use crate::net_glue::{flag, whole};
-    let Some(bridge) = handler.object() else {
-        return false;
-    };
-    if !BRIDGE.extends(&bridge) {
-        return false;
-    }
-    let Some(method) = handler.method_name() else {
-        return false;
-    };
-    let hooks = BRIDGE.own(&bridge);
-    let Ok(message) = message.try_to::<Gd<Object>>() else {
-        return false;
-    };
-    let Some(net) = obj(&bridge, "net") else {
-        return true;
-    };
-    if !matches!(method.to_string().as_str(), "_on_event" | "_on_request") {
-        return false;
-    }
-    let kind = whole(&message, "kind");
-    let name = crate::net_packets::stock_name(&message);
-    if method == "_on_request"
-        && hooks & 2 == 0
-        && name
-            .as_ref()
-            .is_some_and(|v| v.stringify().to_string() == "arena.request")
-    {
-        let peer = whole(&message, "sender_peer_id");
-        if peer <= 0 || !flag(&net, "is_server") {
-            return true;
-        }
-        if kind == 0 || kind == 1 {
-            bridge
-                .get("_tick_asks")
-                .call("append", &[varray![peer, kind].to_variant()]);
-            return true;
-        }
-        return false;
-    }
-    if method != "_on_event"
-        || hooks & 1 != 0
-        || !name.is_some_and(|v| v.stringify().to_string() == "arena.event")
-    {
-        return false;
-    }
-    if flag(&net, "is_server") || obj(&bridge, "game").is_none() {
-        return true;
-    }
-    GSSimFcEventWire::emit_event(
-        bridge,
-        kind,
-        message.get("body").try_to().unwrap_or_default(),
-    )
-}
+#[path = "dispatch.rs"]
+mod dispatch;
+pub(crate) use dispatch::dispatch;
 
 #[godot_api(secondary)]
 impl GSSimFcEventWire {

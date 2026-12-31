@@ -507,3 +507,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 502 | Move Wipeout network ticks, prediction and seat updates into Rust. |
 | 503 | Move world weapon animation, fitting updates, wake and reload timing into Rust. |
 | 504 | Record falls and rewind history and advance match air directly in Rust. |
+| 505 | Dispatch network event and request bodies through the native transport node. |
