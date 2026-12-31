@@ -1111,3 +1111,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1106 | Route Prop Hunt death, health, scoring and drops through Rust. |
 | 1107 | Use the native worn ribbon for preview geometry and drawing. |
 | 1108 | Use native overlay lifecycle, browser cooldown and keyboard actions. |
+| 1109 | Port nav and spawn editor input, ray picking and marker fading. |

@@ -2,6 +2,7 @@
 //! edits over a graph, the connectivity check, the window of points an editor shows, and its picking and drawing.
 //! There is no GDScript twin: without the library the script refuses to edit.
 
+mod workbench;
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_navbuild::edit::{self, Graph, Op, Window};
