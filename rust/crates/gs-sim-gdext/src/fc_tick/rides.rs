@@ -34,6 +34,9 @@ impl GSSimFcRides {
             && nav.get("_poly_index").is_nil()
         {
             // The watch reads the mesh's islands from the index the mesh makes at its first question.
+            #[cfg(all(feature = "navjoin", feature = "navpoly", feature = "navroute"))]
+            crate::gs_bot::join::ensure_polys(&mut nav);
+            #[cfg(not(all(feature = "navjoin", feature = "navpoly", feature = "navroute")))]
             nav.call("island_at", &[Vector3::ZERO.to_variant()]);
         }
         true
@@ -374,4 +377,54 @@ fn encode_state(from: &Variant) -> Variant {
         out.set(&name, &plain);
     }
     out.to_variant()
+}
+
+pub(crate) fn canonical(rides: &mut Gd<Object>, island: i64) -> i64 {
+    static RIDES: crate::stock::Stock =
+        crate::stock::Stock::new("fc_surf_rides.gd", &["canonical"]);
+    if !RIDES.extends(rides) || RIDES.own(rides) != 0 {
+        return rides
+            .call("canonical", vslice![island])
+            .try_to()
+            .unwrap_or(island);
+    }
+    if island < 0 {
+        return island;
+    }
+    let mut floors = crate::any_dict::element(&rides.get("_floors"));
+    if let Some(named) = floors.get(island).and_then(|v| v.try_to::<i64>().ok()) {
+        return named;
+    }
+    let Some(nav) = object(rides, "nav") else {
+        return island;
+    };
+    let all = nav
+        .get("_islands")
+        .try_to::<Array<VarDictionary>>()
+        .unwrap_or_default();
+    let Some(bounds) = all
+        .get(island as usize)
+        .and_then(|row| row.get("bounds"))
+        .and_then(|v| v.try_to::<Aabb>().ok())
+    else {
+        return island;
+    };
+    let reach = Vector3::new(1.5, 3., 1.5);
+    let near = Aabb::new(bounds.position - reach, bounds.size + reach * 2.);
+    let mut named = island;
+    for row in all.iter_shared() {
+        let index = int(&row.get_or_nil("index"));
+        let Ok(other) = row.get_or_nil("bounds").try_to::<Aabb>() else {
+            continue;
+        };
+        let y = other.position.y + other.size.y * 0.5;
+        if index < named
+            && (y - bounds.position.y - bounds.size.y * 0.5).abs() <= 3.
+            && near.intersects(other.grow(0.01))
+        {
+            named = index;
+        }
+    }
+    floors.set(island, named);
+    named
 }

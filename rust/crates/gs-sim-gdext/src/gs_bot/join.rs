@@ -308,6 +308,12 @@ fn link(nav: &mut Obj, ride: &mut VarDictionary, map: Rid) {
     set(nav, "_links_changed", true);
 }
 
+pub(crate) fn ensure_polys(nav: &mut Obj) {
+    if let Ok(mesh) = nav.get("mesh").try_to::<Gd<NavigationMesh>>() {
+        prep_for(nav, &mesh, 0);
+    }
+}
+
 fn prep_for(nav: &mut Obj, mesh: &Gd<NavigationMesh>, until: i64) -> Option<Obj> {
     let generation = int(nav, "_generation");
     let size = Vector2i::new(mesh.get_vertices().len() as i32, mesh.get_polygon_count());

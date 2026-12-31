@@ -339,6 +339,9 @@ impl GSSimFcBotNav {
             let stats = held::<Object>(&world, &k.game)
                 .and_then(|game| held::<Object>(&game, &k.demo_stats));
             match stats {
+                #[cfg(feature = "brain")]
+                Some(mut stats) => crate::gs_bot::heatmap::places(&mut stats, places),
+                #[cfg(not(feature = "brain"))]
                 Some(mut stats) => stats.call(&k.weight_waypoints, &[places]),
                 None => places,
             }

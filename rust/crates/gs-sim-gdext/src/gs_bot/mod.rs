@@ -8,6 +8,8 @@ pub(crate) mod drop_table;
 mod ends;
 #[cfg(feature = "brain")]
 pub(crate) mod finish;
+#[cfg(feature = "brain")]
+pub(crate) mod heatmap;
 #[cfg(all(feature = "navjoin", feature = "navpoly", feature = "navroute"))]
 pub(crate) mod join;
 #[cfg(feature = "brain")]

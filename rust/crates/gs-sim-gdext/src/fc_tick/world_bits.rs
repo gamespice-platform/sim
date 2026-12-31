@@ -62,7 +62,7 @@ impl GSSimFcWorldBits {
         let spawns = object(&world, "game")
             .and_then(|game| object(&game, "map"))
             .and_then(|map| map.get("spawns").try_to::<AnyArray>().ok());
-        let surf = as_object(&world.call("surf_for_map", &[]));
+        let surf = as_object(&super::bot_world::pilot(&mut world));
         if let Some(spawns) = spawns {
             for spawn in spawns.iter_shared() {
                 let Ok(at) = spawn.try_to::<Transform3D>().map(|t| t.origin) else {
@@ -79,12 +79,38 @@ impl GSSimFcWorldBits {
             }
         }
         let mut out = PackedVector3Array::from(out.as_slice());
-        if let Some(mut surf) = surf
-            && let Ok(landings) = surf
+        if let Some(mut surf) = surf {
+            static SURF: crate::stock::Stock =
+                crate::stock::Stock::new("fc_surf.gd", &["landing_points"]);
+            if SURF.extends(&surf) && SURF.own(&surf) == 0 {
+                for edge in surf
+                    .get("edges")
+                    .try_to::<AnyArray>()
+                    .unwrap_or_default()
+                    .iter_shared()
+                    .filter_map(|v| as_object(&v))
+                {
+                    if edge.get("linked").booleanize()
+                        && let Ok(pos) = edge.get("to").try_to::<Vector3>()
+                    {
+                        out.push(pos);
+                    }
+                }
+                let points = crate::any_dict::element(&surf.get("teleports"));
+                for (id, _) in crate::any_dict::element(&surf.get("_pads")).iter_shared() {
+                    if let Some(pair) = points.get(&id)
+                        && let Ok(pair) = pair.try_to::<AnyArray>()
+                        && let Some(at) = pair.get(0).and_then(|v| v.try_to::<Vector3>().ok())
+                    {
+                        out.push(at);
+                    }
+                }
+            } else if let Ok(points) = surf
                 .call("landing_points", &[])
                 .try_to::<PackedVector3Array>()
-        {
-            out.extend_array(&landings);
+            {
+                out.extend_array(&points);
+            }
         }
         out
     }

@@ -95,6 +95,11 @@ impl Kept {
 
     /// A new state of `state`'s script holding these values.
     fn state(&self, state: &Obj, k: &Keys) -> Option<Obj> {
+        #[cfg(feature = "surf_cache")]
+        let mut made: Obj = crate::surf_sim::duplicate(&state.to_variant())
+            .try_to()
+            .ok()?;
+        #[cfg(not(feature = "surf_cache"))]
         let mut made: Obj = state.clone().call(&k.duplicate_state, &[]).try_to().ok()?;
         made.set(&k._f, &self.f.to_variant());
         for (name, value) in Self::names(k).into_iter().zip(&self.rest) {
@@ -357,14 +362,11 @@ impl GSSimFcRideWatch {
     }
 
     /// The island that names `island`'s floor, asked of the rides once.
-    fn canonical(&self, rides: &mut Obj, island: i64, k: &Keys) -> i64 {
+    fn canonical(&self, rides: &mut Obj, island: i64, _k: &Keys) -> i64 {
         if let Some(&known) = self.floors.borrow().get(&island) {
             return known;
         }
-        let named = rides
-            .call(&k.canonical, &[island.to_variant()])
-            .try_to()
-            .unwrap_or(island);
+        let named = crate::fc_tick::rides::canonical(rides, island);
         self.floors.borrow_mut().insert(island, named);
         named
     }
