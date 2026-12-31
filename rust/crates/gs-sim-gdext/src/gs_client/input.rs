@@ -173,10 +173,13 @@ pub(super) fn stamp(mut host: Gd<Object>, command: Option<Gd<Object>>, buttons: 
     };
     for (i, name) in ["_firing", "_alt", "_reloading"].into_iter().enumerate() {
         if let Some(button) = buttons.get(i) {
-            command.call(
-                "set_button",
-                &[button.to_variant(), flag(&host, name).to_variant()],
-            );
+            let bits = command.get("buttons").to::<i64>();
+            let bits = if flag(&host, name) {
+                bits | button
+            } else {
+                bits & !button
+            };
+            command.set("buttons", &bits.to_variant());
         }
     }
     if truth(&mut host, "is_roaming") {
@@ -185,6 +188,17 @@ pub(super) fn stamp(mut host: Gd<Object>, command: Option<Gd<Object>>, buttons: 
     }
 }
 
+#[cfg(all(
+    feature = "deathrun",
+    feature = "course",
+    feature = "motor",
+    feature = "rank",
+    feature = "present",
+    feature = "players",
+    feature = "survivors",
+    feature = "net_bits",
+    feature = "figure"
+))]
 pub(super) fn deathrun(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f64) {
     if flag(&host, "_offline") {
         // The world samples for itself; what is left is what the client owns.
@@ -196,16 +210,20 @@ pub(super) fn deathrun(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f6
         }
         let pending = held(&player, "controller").and_then(|c| held(&c, "current_command"));
         if let Some(pending) = &pending {
-            host.call("_stamp", &[pending.to_variant()]);
+            stamp(
+                host.clone(),
+                Some(pending.clone()),
+                &host.get("_stamp_buttons").to(),
+            );
             player.set("wanted_slot", &host.get("_slot"));
         }
-        player.set("aiming", &host.call("_aim_sent", &[]));
-        let using = flag(&host, "_use") && !truth(&mut host, "_covered");
-        player.set("wants_use", &using.to_variant());
-        host.call(
-            "_drive_view_model",
-            &[pending.map_or(Variant::nil(), |c| c.to_variant())],
+        player.set(
+            "aiming",
+            &crate::deathrun_port::client::aim_sent(&host).to_variant(),
         );
+        let using = flag(&host, "_use") && !crate::deathrun_port::client::covered(&host);
+        player.set("wants_use", &using.to_variant());
+        crate::deathrun_port::client::drive(&mut host, pending);
         return;
     }
     let Some((mut net, mut bridge)) = connected(&host) else {
@@ -213,17 +231,21 @@ pub(super) fn deathrun(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f6
     };
     crate::net_frame::flush_reconcile(&mut net);
     let ticks = advance(&net, delta);
-    if truth(&mut host, "_covered") {
+    if crate::deathrun_port::client::covered(&host) {
         return;
     }
     let Some(command) = sample(frame, &host, delta) else {
         return;
     };
-    host.call("_stamp", &[command.to_variant()]);
+    stamp(
+        host.clone(),
+        Some(command.clone()),
+        &host.get("_stamp_buttons").to(),
+    );
     let extra = [
         host.get("_slot"),
         host.get("_use"),
-        host.call("_aim_sent", &[]),
+        crate::deathrun_port::client::aim_sent(&host).to_variant(),
     ];
     send(&net, &mut bridge, ticks, &command, &extra);
     // A teleport turns the predicted body in the tick; the next command would turn it back. Read after the tick, so a
@@ -238,7 +260,7 @@ pub(super) fn deathrun(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f6
             }
         }
     }
-    host.call("_drive_view_model", &[command.to_variant()]);
+    crate::deathrun_port::client::drive(&mut host, Some(command));
 }
 
 pub(super) fn buses(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f64, swing_button: i64) {

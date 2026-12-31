@@ -46,9 +46,20 @@ impl GSSimClientFrame {
         input::hide_seek(self, host, delta, use_action, use_button);
     }
 
+    #[cfg(all(
+        feature = "deathrun",
+        feature = "course",
+        feature = "motor",
+        feature = "rank",
+        feature = "present",
+        feature = "players",
+        feature = "survivors",
+        feature = "net_bits",
+        feature = "figure"
+    ))]
     /// Deathrun's physics frame.
     #[func]
-    fn input_deathrun(&self, host: Gd<Object>, delta: f64) {
+    pub(crate) fn input_deathrun(&self, host: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimClientFrame.input_deathrun");
         input::deathrun(self, host, delta);
     }
