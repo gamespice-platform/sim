@@ -8,7 +8,7 @@ use crate::tag_judge::TagView;
 use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_present::nametag::{Verdict, judge};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 /// Seconds a team-mate's bar stays up after a hit, and an age past every hit and hover.
@@ -16,6 +16,16 @@ const HURT_SEC: f64 = 3.0;
 const LONG_AGO: f64 = 999.0;
 /// Health lost in one frame that counts as a hit.
 const HIT: f64 = 0.01;
+
+thread_local! {
+    /// The script's rules were written since the tags last read them.
+    static RULES_DUE: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Has the next step read the script's rules again.
+pub(crate) fn rules_changed() {
+    RULES_DUE.set(true);
+}
 
 struct Names {
     health: StringName,
@@ -269,6 +279,63 @@ impl GSSimNameTags {
         true
     }
 
+    /// Reads the rules from the statics of the script [method configure_fc] was given; an unchanged set costs nothing
+    /// further.
+    #[func]
+    fn follow_rules(&mut self) -> bool {
+        crate::calls::hit("GSSimNameTags.follow_rules");
+        let Some((rules, _)) = &self.fc else {
+            return false;
+        };
+        let of = |name: &str| rules.get(name);
+        let int = |name: &str| of(name).try_to::<i64>().unwrap_or(0);
+        let num = |name: &str| of(name).try_to::<f64>().unwrap_or(0.0);
+        let on = |name: &str| of(name).booleanize();
+        let walls = on("client_through_walls") && on("server_through_walls");
+        let modes = [
+            int("client_bars"),
+            int("server_bars"),
+            int("client_names"),
+            int("server_names"),
+            int("enemy_bar_mode"),
+            int("enemy_name_mode"),
+            i64::from(on("show_team_names")),
+            int("occluder_mask"),
+        ];
+        let floor = if walls {
+            num("WALLS_OPACITY_FLOOR")
+        } else {
+            0.0
+        };
+        let numbers = [
+            num("hover_hold"),
+            num("hover_fade"),
+            num("hover_range"),
+            num("tag_height"),
+            num("team_offset_y"),
+            floor,
+            num("tag_scale"),
+            num("screen_scale_min"),
+            num("screen_scale_max"),
+            num("fade_start"),
+            num("fade_end"),
+        ];
+        let look = varray![
+            of("bar_colour_mode"),
+            of("enemy_colour"),
+            of("team_bar_width"),
+            of("team_bar_height"),
+            of("team_bar_style"),
+            walls
+        ];
+        let look = i64::from(look.to_variant().hash_u32());
+        self.set_rules(
+            PackedInt64Array::from(modes),
+            PackedFloat64Array::from(numbers),
+            look,
+        )
+    }
+
     /// Watches the tag of [param body] from the next [method step] on. A body whose script replaces a rule passes
     /// [param own], called as `(friend: bool, delta: float) -> Vector3(1 for a bar + 2 for a name, opacity, what its
     /// distance leaves of it)`; an invalid Callable is none.
@@ -321,6 +388,10 @@ impl GSSimNameTags {
         tell: Callable,
     ) {
         crate::calls::hit("GSSimNameTags.step");
+        if RULES_DUE.get() && this.bind().fc.is_some() {
+            RULES_DUE.set(false);
+            this.bind_mut().follow_rules();
+        }
         // Taken out for the frame: the calls into script below may come back to this object.
         let (mut bodies, view, names) = {
             let mut me = this.bind_mut();

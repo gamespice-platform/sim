@@ -3,14 +3,15 @@
 
 use crate::fc_tick::who;
 use crate::names::{alive, names, read, read_dict, write};
-use godot::classes::{CollisionObject3D, Engine, Node};
+use crate::tag_declutter::GSSimTagDeclutter;
+use godot::classes::{CollisionObject3D, Engine, Node, Time};
 use godot::prelude::*;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 names!(Names {
     // The client.
-    player, _sync_tag_settings, tag_rules = "TagRules",
+    player, tag_rules = "TagRules",
     // The game, its mode and its spectators.
     _players, vehicles, displayed_mode, team_count, spectate, manager, _views, mode,
     // The players and the tags' rules.
@@ -27,6 +28,9 @@ thread_local! {
 
 /// Frames between two reads of the tags' settings, which change seldom.
 const SYNC_FRAMES: u64 = 15;
+
+/// Milliseconds between two sweeps that keep a crowd's tags off each other; the tags fade between them.
+const SWEEP_MSEC: u64 = 100;
 
 /// Calls between two looks at the other bodies' guns while the sky is open: one may have been armed since.
 const SKY_WAIT: i64 = 30;
@@ -78,12 +82,15 @@ fn pass_sky(air: &Script, shot_fx: &mut Script, open: bool, k: &Names) {
 #[derive(Default)]
 pub(super) struct Told {
     synced: Cell<Option<u64>>,
+    swept_msec: Cell<u64>,
+    declutter: RefCell<Option<Gd<GSSimTagDeclutter>>>,
     sky_drawn: Cell<bool>,
     sky_wait: Cell<i64>,
 }
 
 impl Told {
-    /// Tells the name tags who is looking; the script copies the settings and the server's rules now and then.
+    /// Tells the name tags who is looking, copies the settings and the server's rules now and then, and keeps the tags off each
+    /// other.
     pub(super) fn tags(&self, client: &Script, game: &Script, world_mask: i64) {
         let k = NAMES.with(Rc::clone);
         let frame = Engine::singleton().get_process_frames();
@@ -93,8 +100,9 @@ impl Told {
         };
         if due {
             self.synced.set(Some(frame));
-            client.clone().call(&k._sync_tag_settings, &[]);
+            super::tag_rules::sync(client);
         }
+        self.sweep(client);
         let Ok(mut rules) = client.get(&k.tag_rules).try_to::<Script>() else {
             return;
         };
@@ -113,6 +121,26 @@ impl Told {
         write(&mut rules, &k.viewer_id, viewer.unwrap_or(-1));
         write(&mut rules, &k.viewer_team, team);
         write(&mut rules, &k.occluder_mask, world_mask);
+    }
+
+    fn sweep(&self, client: &Script) {
+        let now = Time::singleton().get_ticks_msec();
+        if now < self.swept_msec.get() + SWEEP_MSEC {
+            return;
+        }
+        self.swept_msec.set(now);
+        let camera = client
+            .clone()
+            .try_cast::<Node>()
+            .ok()
+            .and_then(|c| c.get_viewport())
+            .and_then(|v| v.get_camera_3d());
+        let mut by = self
+            .declutter
+            .borrow_mut()
+            .get_or_insert_with(GSSimTagDeclutter::new_gd)
+            .clone();
+        super::tag_rules::sweep(client, camera, &mut by);
     }
 
     /// Tracers and sparks pass the sky walls while an aircraft is out of the box: the player's own every call, the

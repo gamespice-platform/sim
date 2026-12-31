@@ -24,6 +24,8 @@ pub(crate) mod pickup_panel;
 pub(crate) mod recoil;
 #[cfg(feature = "remote_render")]
 pub(crate) mod spectator;
+#[cfg(feature = "remote_render")]
+mod tag_rules;
 #[cfg(feature = "present")]
 pub(crate) mod touch;
 #[cfg(feature = "remote_render")]

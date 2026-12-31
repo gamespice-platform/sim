@@ -287,10 +287,7 @@ impl Inner {
     }
 
     pub(super) fn stock_menu_open(client: &Script) -> bool {
-        if client.get("_workbench_open").booleanize()
-            || object(client, "attach_panel").is_some_and(crate::input_gates::open)
-            || object(client, "game_menu").is_some_and(crate::input_gates::screens)
-        {
+        if screen_open(client) {
             return true;
         }
         let Some(tree) = Engine::singleton()
@@ -301,6 +298,18 @@ impl Inner {
         };
         crate::input_gates::modal(&tree)
     }
+}
+
+/// The workbench, the attachments panel or a page of the game's menu is up.
+fn screen_open(client: &Script) -> bool {
+    client.get("_workbench_open").booleanize()
+        || object(client, "attach_panel").is_some_and(crate::input_gates::open)
+        || object(client, "game_menu").is_some_and(crate::input_gates::screens)
+}
+
+/// Something other than the loading cover has the keyboard or the screen.
+pub(super) fn busy(client: &Script) -> bool {
+    screen_open(client) || swallows(client)
 }
 
 pub(crate) fn swallows(client: &Script) -> bool {

@@ -195,7 +195,7 @@ impl GSSimTagDeclutter {
     /// One sweep over `tags`, as a camera of inverse `view` and projection scale `focal` sees them; without `ranked`
     /// (switched off, or no camera) every tag is shown. `screen_max` is `GSHealthTag.screen_max`.
     #[func]
-    fn sweep(
+    pub(crate) fn sweep(
         &mut self,
         tags: AnyArray,
         view: Transform3D,

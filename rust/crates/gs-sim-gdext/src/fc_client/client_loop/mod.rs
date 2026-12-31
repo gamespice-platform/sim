@@ -276,6 +276,17 @@ pub struct GSSimFcClientLoop {
 
 #[godot_api]
 impl GSSimFcClientLoop {
+    /// `GSGameClient.busy_fn` for [param client], asked every frame: whether something other than the cover has the
+    /// keyboard or the screen (the workbench, the attachments, the chat box, the console, a menu).
+    #[func]
+    fn input_busy(client: Gd<Object>) -> Callable {
+        crate::calls::hit("GSSimFcClientLoop.input_busy");
+        let id = client.instance_id();
+        Callable::from_fn("fc_input_busy", move |_| {
+            Gd::<Object>::try_from_instance_id(id).is_ok_and(|client| input::busy(&client))
+        })
+    }
+
     /// Takes the scripts and constants of [param parts] (`fc_client.gd` `_make_loop`). One that is missing is an error
     /// and the loop then does nothing.
     #[func]
