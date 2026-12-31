@@ -79,6 +79,7 @@ impl GSSimCopter {
             ride.connect("entered", &this.callable("entered").bindv(&bound));
             ride.connect("exited", &this.callable("exited").bindv(&bound));
         }
+        super::bodies::connect(&this, &bridge, &game);
         if let Some(mut host) = obj(&game, "spectate") {
             host.connect("view_changed", &this.callable("view_changed").bindv(&bound));
         }

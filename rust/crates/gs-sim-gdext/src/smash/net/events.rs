@@ -15,12 +15,6 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
         &[
             "_on_event",
             "_on_request",
-            "_apply_clock",
-            "_apply_effect",
-            "_apply_seat",
-            "_apply_round",
-            "_apply_death",
-            "_apply_armed",
         ],
     );
     let Some((mut bridge, request, peer, kind, body)) = io::action(handler, message, &BRIDGE, "sc")
@@ -32,7 +26,6 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     }
     let mut r = Reader::new(body.as_slice());
     let game = obj(&bridge, "game");
-    let own = BRIDGE.own(&bridge);
     if request {
         match kind {
             0 => {
@@ -90,12 +83,11 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
         return true;
     }
     let Some(mut game) = game else { return true };
-    if own & 8 != 0 && matches!(kind, 14 | 15 | 17 | 18 | 20 | 21 | 23) {
-        return false;
-    }
     match kind {
-        8 if own & 16 == 0 => io::apply_seat(&mut bridge, &mut r, false),
-        9 if own & 4 == 0 => {
+        6 => super::bodies::arrived(&mut bridge, &game, &mut r),
+        7 => super::bodies::gone(&mut bridge, &mut r),
+        8 => io::apply_seat(&mut bridge, &mut r, false),
+        9 => {
             let number = r.read_varint();
             let elapsed = r.read_float_range(0., 1800., 15);
             let phase = r.read_bits(2);
@@ -113,7 +105,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
             game.set("remote_alive", &alive.to_variant());
             game.set("remote_playable", &playable.to_variant());
         }
-        10 if own & 32 == 0 => {
+        10 => {
             let number = r.read_varint();
             let began = r.read_bits(1) != 0;
             let winner = r.read_varint();
@@ -141,7 +133,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
                 bridge.emit_signal("special_received", vslice![id, starting, blurb]);
             }
         }
-        13 if own & 64 == 0 => {
+        13 => {
             let player = r.read_varint();
             let by = r.read_varint();
             let why =
@@ -168,7 +160,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
                 bridge.emit_signal("collapse_received", vslice![index, why]);
             }
         }
-        16 if own & 128 == 0 => {
+        16 => {
             let player = r.read_varint();
             let weapon =
                 StringName::from(&PackedByteArray::from(r.read_bytes(64)).get_string_from_utf8());

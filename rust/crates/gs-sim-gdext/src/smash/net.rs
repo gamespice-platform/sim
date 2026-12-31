@@ -216,6 +216,7 @@ fn clock(game: &mut Obj) -> PackedByteArray {
     PackedByteArray::from(writer.bytes.as_slice())
 }
 
+mod bodies;
 mod outgoing;
 fn broadcast(bridge: &mut Obj, body: PackedByteArray) {
     outgoing::send(bridge, 9, body);
@@ -380,10 +381,6 @@ impl GSSimCopter {
     #[func]
     fn fill_view(view: Obj, mut packet: Obj, tick: i64, mine: Option<Obj>) {
         fill(&view, &mut packet, tick, mine)
-    }
-    #[func]
-    fn receive_input(mut bridge: Obj, peer: i64, payload: PackedByteArray) -> Variant {
-        receive(&mut bridge, peer, payload)
     }
 }
 
