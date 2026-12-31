@@ -277,6 +277,11 @@ impl GSSimZombieViews {
     fn fade_view(mut view: Obj, amount: f64) {
         set_fade(&mut view, amount)
     }
+    /// A limb just cut off flies at the faded view's alpha.
+    #[func]
+    fn fade_new_parts(mut view: Gd<Node3D>, limb: StringName, joint: Vector3) {
+        fade_parts(&mut view, &limb, joint)
+    }
     #[func]
     fn present_world(mut world: Obj, delta: f64, listener: Vector3) {
         draw(&mut world, delta, listener);

@@ -205,6 +205,13 @@ pub(crate) fn action(boxes: &mut Obj, game: &mut Obj, action: &VarDictionary, ct
 
 #[godot_api(secondary)]
 impl GSSimZzTurrets {
+    /// Takes down an owner's oldest turrets until one more fits under the cap.
+    #[func]
+    fn make_room(mut turrets: Obj, owner: i64) {
+        if let Some(config) = obj(&turrets, "game").and_then(|game| obj(&game, "config")) {
+            room(&mut turrets, &config, owner);
+        }
+    }
     #[func]
     fn place(mut turrets: Obj, player: Obj, params: VarDictionary) -> VarDictionary {
         match place(&mut turrets, &player, &params) {

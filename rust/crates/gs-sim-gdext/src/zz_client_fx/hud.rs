@@ -519,6 +519,13 @@ impl GSSimZzFrame {
     }
 
     #[func]
+    fn draw_weapon(mut hud: Obj) {
+        if let Some(me) = obj(&hud, "player") {
+            weapon::draw(&mut hud, &me);
+        }
+    }
+
+    #[func]
     fn kit_rows(hud: Obj) -> VarArray {
         plate::kit_rows(&hud)
     }

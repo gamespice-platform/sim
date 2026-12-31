@@ -429,6 +429,13 @@ pub(crate) fn wave_special(survival: &mut Obj, horde: &mut Obj) {
 
 #[godot_api(secondary)]
 impl GSSimZzHordeTick {
+    /// The built-in specials this wave may send, their chances rolled.
+    #[func]
+    fn allowed_specials(mut horde: Obj) -> Array<StringName> {
+        packs(&horde)
+            .map(|packs| allowed(&mut horde, &packs).into_iter().collect())
+            .unwrap_or_default()
+    }
     #[func]
     fn specials_alive(mut horde: Obj, boss: bool) -> i64 {
         alive(&mut horde, boss)

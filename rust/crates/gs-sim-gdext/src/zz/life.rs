@@ -628,6 +628,14 @@ impl GSSimZzTick {
         }
     }
 
+    /// Puts a standing player on the floor, whatever their health.
+    #[func]
+    fn go_down(&self, mut game: Obj, mut player: Obj, by: StringName, why: StringName) {
+        if let Some(cfg) = obj(&game, "config") {
+            down(&mut game, &mut player, &cfg, by, why);
+        }
+    }
+
     #[func]
     fn die(
         &self,
