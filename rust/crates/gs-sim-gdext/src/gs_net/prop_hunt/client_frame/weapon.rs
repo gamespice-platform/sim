@@ -335,3 +335,174 @@ impl GSSimPhClient {
         }
     }
 }
+
+static ARM: Stock = Stock::new(
+    "ph_client.gd",
+    &[
+        "_arm_locally",
+        "_give_locally",
+        "_select_locally",
+        "_on_armed",
+        "_on_weapon_lost",
+        "_hear_rig",
+    ],
+);
+
+fn give(host: &mut Obj, id: &StringName) {
+    if id.is_empty() {
+        return;
+    }
+    if ARM.own(host) & 2 != 0 {
+        host.call("_give_locally", &vslice![id]);
+        return;
+    }
+    let Some(mut rig) = obj(host, "weapons") else {
+        return;
+    };
+    static RIG: Stock = Stock::new("zee_weapon_rig.gd", &["give"]);
+    if !RIG.extends(&rig) || RIG.own(&rig) != 0 || !flag(&rig, "_ready_for_use") {
+        rig.call("give", &vslice![id]);
+        return;
+    }
+    if let Some(mut arsenal) = obj(&rig, "arsenal") {
+        let result = crate::gs_weapon::inventory::give(&mut arsenal, id, true);
+        if !result.get("ok").booleanize() {
+            godot_warn!(
+                "The drawn rig refused {}: {}",
+                id,
+                result.get("error").stringify()
+            );
+        }
+    }
+}
+fn select(host: &mut Obj, id: &StringName) {
+    if id.is_empty() || whole(host, "_slot") != 0 {
+        return;
+    }
+    if ARM.own(host) & 4 != 0 {
+        host.call("_select_locally", &vslice![id]);
+        return;
+    }
+    if let Some(def) = obj(host, "weapons")
+        .and_then(|rig| obj(&rig, "arsenal"))
+        .and_then(|arsenal| crate::gs_weapon::inventory::definition(&arsenal, id))
+    {
+        host.set("_slot", &def.get("slot"));
+    }
+}
+fn arm(host: &mut Obj, session: i64, id: &StringName) {
+    if session != whole(host, "_watch_id") || obj(host, "player").is_none() {
+        return;
+    }
+    if ARM.own(host) & 1 != 0 || obj(host, "weapons").is_none() {
+        host.call("_arm_locally", &vslice![id]);
+    } else {
+        give(host, id);
+        select(host, id);
+    }
+}
+fn lost(host: &mut Obj, session: i64, id: &StringName) {
+    if session != whole(host, "_watch_id") {
+        return;
+    }
+    let Some(mut arsenal) = obj(host, "weapons").and_then(|rig| obj(&rig, "arsenal")) else {
+        return;
+    };
+    if let Some(def) = crate::gs_weapon::inventory::definition(&arsenal, id) {
+        crate::gs_weapon::inventory::drop_slot(
+            &mut arsenal,
+            whole(&def, "slot"),
+            &crate::any_dict::no_array(),
+        );
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimPhClient {
+    #[func]
+    fn _on_armed(&mut self, session_id: i64, weapon_id: StringName) {
+        let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        arm(&mut host, session_id, &weapon_id);
+    }
+    #[func]
+    fn _on_weapon_lost(&mut self, session_id: i64, weapon_id: StringName) {
+        let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        lost(&mut host, session_id, &weapon_id);
+    }
+    #[func]
+    fn _give_locally(&mut self, weapon_id: StringName) {
+        let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        give(&mut host, &weapon_id);
+    }
+    #[func]
+    fn _select_locally(&mut self, weapon_id: StringName) {
+        let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        select(&mut host, &weapon_id);
+    }
+    #[func]
+    fn local_picked(&mut self, player_id: StringName, weapon: StringName) {
+        if player_id != "local" {
+            return;
+        }
+        let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        let session = whole(&host, "_watch_id");
+        if ARM.own(&host) & 8 != 0 {
+            host.call("_on_armed", &vslice![session, weapon]);
+        } else {
+            arm(&mut host, session, &weapon);
+        }
+    }
+    #[func]
+    fn local_lost(&mut self, player_id: StringName, weapon: StringName) {
+        if player_id != "local" {
+            return;
+        }
+        let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        let session = whole(&host, "_watch_id");
+        if ARM.own(&host) & 16 != 0 {
+            host.call("_on_weapon_lost", &vslice![session, weapon]);
+        } else {
+            lost(&mut host, session, &weapon);
+        }
+    }
+    #[func]
+    fn player_armed(&mut self, player_id: StringName, weapon: StringName) {
+        if player_id == "local" {
+            self.local_picked(player_id, weapon);
+            return;
+        }
+        let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        let Some(game) = obj(&host, "game") else {
+            return;
+        };
+        let Some(player) = game
+            .get("players")
+            .to::<godot::builtin::AnyDictionary>()
+            .get(&player_id)
+            .and_then(|v| v.try_to::<Obj>().ok())
+        else {
+            return;
+        };
+        if ARM.own(&host) & 32 != 0 {
+            host.call("_hear_rig", &vslice![player]);
+            return;
+        }
+        if obj(&host, "audio").is_none() {
+            return;
+        }
+        let Some(mut rig) = obj(&player, "weapons") else {
+            return;
+        };
+        let callback = host.callable("_on_rig_used").bindv(&varray![player]);
+        if !rig.is_connected("used", &callback) {
+            rig.connect("used", &callback);
+        }
+    }
+}

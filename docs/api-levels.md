@@ -1092,3 +1092,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1087 | Advance Prop Hunt effects, roof, listener and beams in Rust. |
 | 1088 | Build volume filters, ladder and water rules and jail exits in Rust. |
 | 1089 | Build and restore NPC cut meshes, wounds and trails natively. |
+| 1090 | Move Prop Hunt gun grants, pickup, selection and rig hearing into Rust. |
