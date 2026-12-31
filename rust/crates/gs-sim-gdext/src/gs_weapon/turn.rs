@@ -2,7 +2,7 @@
 //! The arsenal's fields stay its own; they are read and written here by name, so its setters keep its lane row current.
 //! Script runs only for a weapon's behaviour, a listener, and the event methods (select, begin_reload, cycle_fire_mode).
 
-use super::{arsenal::GSSimArsenalTurn, outcome};
+use super::{arsenal::GSSimArsenalTurn, behaviour, outcome};
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 use godot::prelude::*;
@@ -62,26 +62,97 @@ static BEHAVIOUR: Stock = Stock::new("gs_weapon_behaviour.gd", &["can_use", "_ca
 
 names!(Keys {
     // the arsenal
-    _ready_for_use, _replaying, authority, disabled, holds_fire, tick_rate, spread_rules, crosshair_cone, fire_buffer_seconds,
-    auto_switch_on_empty, _slots, _ammo, _revision_box, _current, _previous, _buffer_until, _next_use_tick, _switch_to,
-    _switch_done_tick, _holstering, _reload_done_tick, _reloading, _burst_left, _charge_started, _charge_announced,
-    _held_ticks, _use_index,
-    select, select_next, select_previous, select_last, cycle_fire_mode, begin_reload, cancel_reload, slots,
-    used, dry_used, reload_finished, charge_full, switched, ammo_changed,
+    _ready_for_use,
+    _replaying,
+    authority,
+    disabled,
+    holds_fire,
+    tick_rate,
+    spread_rules,
+    crosshair_cone,
+    fire_buffer_seconds,
+    auto_switch_on_empty,
+    _slots,
+    _ammo,
+    _revision_box,
+    _current,
+    _previous,
+    _buffer_until,
+    _next_use_tick,
+    _switch_to,
+    _switch_done_tick,
+    _holstering,
+    _reload_done_tick,
+    _reloading,
+    _burst_left,
+    _charge_started,
+    _charge_announced,
+    _held_ticks,
+    _use_index,
+    select,
+    select_next,
+    select_previous,
+    select_last,
+    cycle_fire_mode,
+    begin_reload,
+    cancel_reload,
+    slots,
+    used,
+    dry_used,
+    reload_finished,
+    charge_full,
+    switched,
+    ammo_changed,
     // the command and the context
-    buttons, slot, tick, replayed, sprinting, sprint_blocks_aim, sprint_blocks_fire, aiming, charge, held_ticks, index,
+    buttons,
+    slot,
+    tick,
+    replayed,
+    sprinting,
+    sprint_blocks_aim,
+    sprint_blocks_fire,
+    aiming,
+    charge,
+    held_ticks,
+    index,
     // a slot
-    def, behaviour, magazine, fire_mode_index,
+    def,
+    behaviour,
+    magazine,
+    fire_mode_index,
     // a definition
-    fire_mode, fire_modes, ammo_type, cost_per_use, infinite_reserve, auto_reload, burst_count,
-    burst_interval_ticks, use_interval_ticks, authored_tick_rate, charge_ticks, charge_requires_min, min_charge, params,
-    charge_max_hold_sec, reload_per_round, reload_ticks, deploy_ticks,
+    fire_mode,
+    fire_modes,
+    ammo_type,
+    cost_per_use,
+    infinite_reserve,
+    auto_reload,
+    burst_count,
+    burst_interval_ticks,
+    use_interval_ticks,
+    authored_tick_rate,
+    charge_ticks,
+    charge_requires_min,
+    min_charge,
+    params,
+    charge_max_hold_sec,
+    reload_per_round,
+    reload_ticks,
+    deploy_ticks,
     // the ammunition
-    _pools, take,
+    _pools,
+    take,
     // a behaviour
-    tick_framed, holster, deploy, can_use, use_ = "use", release, reloaded,
+    holster,
+    deploy,
+    can_use,
+    reloaded,
     // an outcome and a result
-    ammo_used, cooldown_ticks, ok, error, message,
+    ammo_used,
+    cooldown_ticks,
+    ok,
+    error,
+    message,
 });
 
 thread_local! {
@@ -339,7 +410,9 @@ impl Turn<'_> {
             return;
         }
         if self.flag(|k| &k._holstering) {
-            if let Some(mut from) = self.hand() {
+            if let Some(mut from) = self.hand()
+                && behaviour::own(&from.behaviour, behaviour::HOLSTER)
+            {
                 from.behaviour.call(&self.k.holster, &[ctx.to_variant()]);
             }
             let from = self.current();
@@ -357,7 +430,9 @@ impl Turn<'_> {
         }
         self.put(|k| &k._switch_done_tick, -1_i64);
         if let Some(mut up) = self.hand() {
-            up.behaviour.call(&self.k.deploy, &[ctx.to_variant()]);
+            if behaviour::own(&up.behaviour, behaviour::DEPLOY) {
+                up.behaviour.call(&self.k.deploy, &[ctx.to_variant()]);
+            }
             let next = self.int(|k| &k._next_use_tick).max(tick);
             self.put(|k| &k._next_use_tick, next);
         }
@@ -408,7 +483,9 @@ impl Turn<'_> {
             self.take(&pool, took);
         }
         write(&mut hand.slot, &k.magazine, had + took);
-        hand.behaviour.call(&k.reloaded, &[took.to_variant()]);
+        if behaviour::own(&hand.behaviour, behaviour::RELOADED) {
+            hand.behaviour.call(&k.reloaded, &[took.to_variant()]);
+        }
         if !pool.is_empty() {
             self.tell_ammo(&pool);
         }
@@ -683,21 +760,14 @@ impl Turn<'_> {
         };
         write(ctx, &k.charge, charge);
         write(ctx, &k.held_ticks, self.int(|k| &k._held_ticks));
-        if gate {
-            let rules = held::<Object>(&self.a, &k.spread_rules);
-            let cone: bool = read(&self.a, &k.crosshair_cone);
-            if !super::spread::framed_tick(&mut hand.behaviour, ctx, rules.clone(), cone) {
-                let args = [
-                    ctx.to_variant(),
-                    rules.to_variant(),
-                    cone.to_variant(),
-                    self.rate.to_variant(),
-                ];
-                hand.behaviour.call(&k.tick_framed, &args);
-            }
-        } else {
-            hand.behaviour.call(&k.tick, &[ctx.to_variant()]);
-        }
+        let framed = gate.then(|| {
+            (
+                held::<Object>(&self.a, &k.spread_rules),
+                read(&self.a, &k.crosshair_cone),
+                self.rate,
+            )
+        });
+        behaviour::tick(&mut hand.behaviour, Some(ctx.clone()), framed);
     }
 
     pub(super) fn expire_buffer(&mut self, tick: i64) {
@@ -746,10 +816,7 @@ impl Turn<'_> {
     }
 
     fn release(&mut self, hand: &mut Hand, ctx: &Gd<Object>) -> Out {
-        hand.behaviour
-            .call(&self.k.release, &[ctx.to_variant()])
-            .try_to()
-            .ok()
+        behaviour::release(&self.a, &mut hand.behaviour, ctx)
     }
 
     fn advance_semi(
@@ -930,11 +997,7 @@ impl Turn<'_> {
         let index = self.int(|k| &k._use_index);
         write(ctx, &k.index, index);
         self.put(|k| &k._use_index, index + 1);
-        let out = hand
-            .behaviour
-            .call(&k.use_, &args)
-            .try_to::<Gd<Object>>()
-            .ok()?;
+        let out = behaviour::use_weapon(&mut hand.behaviour, ctx)?;
         if outcome::verdict(&out).0 {
             self.spend(hand, &out, tick);
             self.emit(|k| &k.used, &[out.to_variant()]);

@@ -24,6 +24,10 @@ const NO_ART_AIM_TIME: f64 = 0.16;
 /// The most class presets kept before they are read again.
 const PRESETS: usize = 4096;
 
+static ROW_HOOKS: Stock = Stock::new(
+    "gs_weapon_arsenal.gd",
+    &["idle_tick_row", "cooling_tick_row"],
+);
 static BALLISTICS: Stock = Stock::new("gs_weapon_ballistics.gd", &[]);
 
 names!(Keys {
@@ -587,6 +591,9 @@ fn idle(
     rig.before(tick);
     clock.lap(Part::IdlePre);
     let out = match row {
+        Some((row, still)) if ROW_HOOKS.own(&rig.a) & 1 == 0 => {
+            arsenal::GSSimArsenalTurn {}.idle_tick_row(rig.a.clone(), row, still)
+        }
         Some((row, still)) => rig
             .a
             .call(&k.idle_tick_row, &[row.to_variant(), still.to_variant()])
@@ -720,11 +727,19 @@ impl GSSimRigTurn {
             if let Some(def) = in_hand(&rig.a) {
                 aim_row(&rig.me, &def, rig.aw, keys);
             }
-            let out = rig
-                .a
-                .call(&k.cooling_tick_row, &[tick.to_variant(), row.to_variant()])
-                .try_to()
-                .ok();
+            let out = if ROW_HOOKS.own(&rig.a) & 2 != 0 {
+                rig.a
+                    .call(&k.cooling_tick_row, &vslice![tick, row])
+                    .try_to()
+                    .ok()
+            } else {
+                arsenal::GSSimArsenalTurn {}.cooling_tick_row(
+                    rig.a.clone(),
+                    tick,
+                    row,
+                    super::lanes::gate(&rig.a),
+                )
+            };
             rig.switch_over();
             close(rig, &command, tick, Lane::Cooling, &mut Clock::new(false));
             out

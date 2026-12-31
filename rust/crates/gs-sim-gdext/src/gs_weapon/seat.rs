@@ -1,5 +1,5 @@
 //! `GSWeaponNativeWorld.refresh`: the arsenals a script wrote to since the last turn, laid out and sent to the
-//! `GSSimWorld` again. `idle_recall`, `slot_capacity`, the catalogue's `number` / `pool_of`, `rig_out` and `seated` stay the scripts' own.
+//! `GSSimWorld` again. `slot_capacity`, the catalogue's `number` / `pool_of`, `rig_out` and `seated` stay the scripts' own.
 
 use crate::names::{names, write};
 use godot::builtin::{AnyArray, AnyDictionary, VariantType};
@@ -8,7 +8,7 @@ use godot::prelude::*;
 names!(Keys {
     stale = "_stale", arsenals = "_arsenals", rules_map = "_rules", sent = "_sent", unseat,
     say_once = "_say_once", seated, rig_out, world, defs, pools, pool_of, number,
-    idle_recall, tick_rate, max_slots, slot_capacity, fire_buffer_seconds, auto_switch_on_empty,
+    tick_rate, max_slots, slot_capacity, fire_buffer_seconds, auto_switch_on_empty,
     remove_player, add_player, set_held, set_pools, set_clocks, set_disabled, disabled, set_holds_fire, holds_fire,
     slots = "_slots", shelf = "_shelf", ammo = "_ammo", count, cap, def, magazine, fire_mode_index, behaviour, state,
     revision_box = "_revision_box", lane_dirty = "_lane_dirty",
@@ -129,7 +129,7 @@ fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> b
     let Some(mut defs) = object(host.get(&k.defs)) else {
         return false;
     };
-    arsenal.call(&k.idle_recall, &[]);
+    super::loan::back(arsenal);
     let vid = id.to_variant();
     let rules = rules_of(arsenal, k).to_variant();
     let had = dictionary(host, &k.rules_map).and_then(|m| m.get(&vid));

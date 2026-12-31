@@ -108,10 +108,7 @@ names!(Names {
     _gate_def_rev,
     _gate_class_gen,
     _gate_revision,
-    _plain,
-    _plain_hitscan,
     _loan,
-    _recall,
     _shown,
     _shown_stale,
 });
@@ -254,7 +251,10 @@ static BALLISTICS: Stock = Stock::new("gs_weapon_ballistics.gd", &[]);
 pub(crate) fn spread_now(behaviour: &Obj) -> f64 {
     let k = cached();
     let hitscan = HITSCAN.extends(behaviour);
-    if hitscan && HITSCAN.own(behaviour) == 0 && behaviour.get(&k._loan).is_nil() {
+    if hitscan && HITSCAN.own(behaviour) == 0 {
+        if !behaviour.get(&k._loan).is_nil() {
+            super::loan::recall(&mut behaviour.clone());
+        }
         return shown(&k, behaviour);
     }
     if !hitscan && BEHAVIOUR.extends(behaviour) && BEHAVIOUR.own(behaviour) == 0 {
@@ -553,44 +553,53 @@ impl GSSimWeaponSpread {
     }
 }
 
-/// The arsenal turn's context tick of a stock hitscan, without entering the script. False for any other behaviour, and
-/// for one with no twin or a new definition: the script's `tick_framed` answers those.
-pub(super) fn framed_tick(
-    behaviour: &mut Obj,
-    ctx: &Obj,
-    rules: Option<Obj>,
-    _crosshair: bool,
-) -> bool {
+pub(super) fn ready_rest(behaviour: &mut Obj) -> i64 {
+    let Some(b) = super::behaviour::ballistics(behaviour) else {
+        return 2;
+    };
+    if !behaviour.get("_loan").is_nil() {
+        super::loan::recall(behaviour);
+    }
+    let Some(twin) = cones_for(behaviour.clone(), &b) else {
+        return 0;
+    };
+    let state = read::<AnyDictionary>(behaviour, &cached().state);
+    let state = any_dict::read(state);
+    let twin = twin.bind();
+    let Some(t) = twin.tuning.as_ref() else {
+        return 0;
+    };
+    i64::from(gs_sim_weapon::rests(t, &twin.frame, &twin.read(&state)))
+}
+
+pub(super) fn take_rest(b: &mut Obj) {
+    let mut state = b.get("state").to::<VarDictionary>();
+    let since = state
+        .get("since_use")
+        .and_then(|v| v.try_to::<i64>().ok())
+        .unwrap_or(0x7fff_ffff);
+    state.set("since_use", (since + 1).min(0x7fff_ffff));
+    b.set("_shown_stale", &true.to_variant());
+}
+
+/// The idle row of a stock hitscan, with the same tuning and posture as its full tick.
+pub(super) fn idle_row(behaviour: &mut Obj, row: &[f64], rest: bool) -> i64 {
+    let Some(b) = super::behaviour::ballistics(behaviour) else {
+        return 0;
+    };
+    if !behaviour.get("_loan").is_nil() {
+        super::loan::recall(behaviour);
+    }
+    let Some(twin) = cones_for(behaviour.clone(), &b) else {
+        return 0;
+    };
     let k = cached();
-    let plain = match behaviour.get(&k._plain).try_to::<i64>() {
-        Ok(n) if n < 0 => behaviour
-            .call(&k._plain_hitscan, &[])
-            .try_to::<bool>()
-            .unwrap_or(false),
-        Ok(n) => n == 1,
-        Err(_) => false,
-    };
-    if !plain {
-        return false;
+    let state = read::<AnyDictionary>(behaviour, &k.state);
+    let (_, cone) = rules_of(&k, behaviour);
+    let shown = any_dict::edit(state, |s| twin.bind().idle_on(s, row, rest && !cone));
+    if shown == -1.0 {
+        return 0;
     }
-    let Some(mut twin) = held::<GSSimWeaponSpread>(behaviour, &k._native) else {
-        return false;
-    };
-    let Some(def) = held::<Object>(behaviour, &k.def) else {
-        return false;
-    };
-    let Some(b) = held::<Object>(behaviour, &k._native_b) else {
-        return false;
-    };
-    if held::<Object>(behaviour, &k._native_def).as_ref() != Some(&def)
-        || held::<Object>(&def, &k.tuning).as_ref() != Some(&b)
-    {
-        return false;
-    }
-    if held::<Object>(behaviour, &k._loan).is_some() {
-        behaviour.call(&k._recall, &[]);
-    }
-    twin.bind_mut()
-        .advance_for(behaviour.clone(), b, rules, Some(ctx.clone()));
-    true
+    super::loan::apply(behaviour, shown);
+    if shown == -2.0 { 2 } else { 1 }
 }

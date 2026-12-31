@@ -14,7 +14,7 @@ names! {
     // A hitscan behaviour, and what its twin was last given.
     idle_gate, state, def, _gate_revision, accuracy_revision, revision, _native, _native_def,
     _native_rate, _native_b, _native_b_rev, _native_rules, _native_rules_rev, _native_cone, _gate_ok, _gate_def_rev,
-    _gate_class_gen, _class_gen, _plain, _plain_hitscan, _steady, _shown, _shown_stale,
+    _gate_class_gen, _class_gen, _plain, _steady, _shown, _shown_stale,
 }
 
 type Obj = Gd<Object>;
@@ -127,7 +127,16 @@ impl Resting {
         // Not known yet for a new weapon: asked once, and kept by the behaviour.
         let stock = match int(b, &k._plain)? {
             1 => true,
-            n if n < 0 => b.call(&k._plain_hitscan, &[]).try_to().ok()?,
+            n if n < 0 => {
+                let plain = b.get_script().is_some_and(|script| {
+                    script
+                        .get_path()
+                        .to_string()
+                        .ends_with("/gs_weapon_hitscan.gd")
+                });
+                put(b, &k._plain, i64::from(plain));
+                plain
+            }
             _ => false,
         };
         if stock { field(b, &k._native) } else { None }

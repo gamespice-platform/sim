@@ -1,11 +1,13 @@
 //! GameSpice Weapon's per-tick and per-shot code.
 
 mod arsenal;
+mod behaviour;
 mod bridge;
 pub(crate) mod carry;
 mod fired;
 mod grenade;
 mod keys;
+mod loan;
 pub(crate) use fired::load_round;
 pub(crate) use tuned::rebuild;
 mod net_pull;

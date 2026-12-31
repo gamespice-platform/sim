@@ -491,7 +491,7 @@ pub struct GSSimWeaponUse {}
 impl GSSimWeaponUse {
     /// `GSWeaponBeam._use`: one ray, its damage ramping up with the ticks the button has been down.
     #[func]
-    fn beam(&self, behaviour: Obj, ctx: Obj, out: Obj, mut shot: Obj, b: Option<Obj>) {
+    pub(super) fn beam(&self, behaviour: Obj, ctx: Obj, out: Obj, mut shot: Obj, b: Option<Obj>) {
         crate::calls::hit("GSSimWeaponUse.beam");
         KEYS.with(|k| {
             let Some(w) = Weapon::new(behaviour, b, k) else {
@@ -535,7 +535,7 @@ impl GSSimWeaponUse {
 
     /// `GSWeaponMelee._use`: a fan of rays, the same one every swing.
     #[func]
-    fn melee(&self, behaviour: Obj, ctx: Obj, out: Obj, mut shot: Obj, b: Option<Obj>) {
+    pub(super) fn melee(&self, behaviour: Obj, ctx: Obj, out: Obj, mut shot: Obj, b: Option<Obj>) {
         crate::calls::hit("GSSimWeaponUse.melee");
         KEYS.with(|k| {
             let Some(w) = Weapon::new(behaviour, b, k) else {
@@ -564,7 +564,14 @@ impl GSSimWeaponUse {
 
     /// `GSWeaponProjectile._use`: something launched, along the kicked view when the arsenal has recoil rules.
     #[func]
-    fn projectile(&self, behaviour: Obj, ctx: Obj, mut out: Obj, mut spawn: Obj, b: Option<Obj>) {
+    pub(super) fn projectile(
+        &self,
+        behaviour: Obj,
+        ctx: Obj,
+        mut out: Obj,
+        mut spawn: Obj,
+        b: Option<Obj>,
+    ) {
         crate::calls::hit("GSSimWeaponUse.projectile");
         KEYS.with(|k| {
             let Some(w) = Weapon::new(behaviour, b, k) else {
@@ -594,7 +601,14 @@ impl GSSimWeaponUse {
     /// `GSWeaponThrown._use`: a throw with what the cook left of its fuse. Both are in running ticks. A cooked throw
     /// is not a harder one unless `speed_scales_with_cook`; one cooked to the end goes off in the hand.
     #[func]
-    fn thrown(&self, behaviour: Obj, ctx: Obj, out: Obj, mut spawn: Obj, b: Option<Obj>) {
+    pub(super) fn thrown(
+        &self,
+        behaviour: Obj,
+        ctx: Obj,
+        out: Obj,
+        mut spawn: Obj,
+        b: Option<Obj>,
+    ) {
         crate::calls::hit("GSSimWeaponUse.thrown");
         KEYS.with(|k| {
             let Some(w) = Weapon::new(behaviour, b, k) else {
@@ -645,7 +659,14 @@ impl GSSimWeaponUse {
 
     /// `GSWeaponHitscan._use` whole: the behaviour's twin brought up to date for [param b], then [method hitscan].
     #[func]
-    fn hitscan_use(&self, behaviour: Obj, ctx: Obj, out: Obj, shot: Obj, b: Option<Obj>) {
+    pub(super) fn hitscan_use(
+        &self,
+        behaviour: Obj,
+        ctx: Obj,
+        out: Obj,
+        shot: Obj,
+        b: Option<Obj>,
+    ) {
         crate::calls::hit("GSSimWeaponUse.hitscan_use");
         let cones = b
             .as_ref()

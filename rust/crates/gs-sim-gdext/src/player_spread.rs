@@ -30,7 +30,7 @@ impl GSSimPlayerState {
     /// they are now: whoever changes either takes the state back first. [param rest_ok] is the idle batch's; [param
     /// rate] the arsenal's ticks a second. Returns the number [method take_spread] wants, or 0 when it cannot.
     #[func]
-    fn lend_spread(
+    pub(crate) fn lend_spread(
         &mut self,
         slot: i64,
         twin: Gd<GSSimWeaponSpread>,
@@ -85,7 +85,7 @@ impl GSSimPlayerState {
     /// `[cone of the last tick that computed one (-1: none did), 1 when a rest tick came after it, the
     /// ticks run while it was lent (API 5)]`, or empty (and [param state] untouched) when that loan is not held.
     #[func]
-    fn take_spread(
+    pub(crate) fn take_spread(
         &mut self,
         slot: i64,
         serial: i64,

@@ -1,7 +1,7 @@
 //! `GSSimArsenalTurn`: a `GSWeaponArsenal`'s ticks. One object serves every arsenal; each call names its own.
 
-use super::outcome;
 use super::turn::{self, AUTO, Framed, HOLD, Hand, Turn};
+use super::{behaviour, loan, outcome};
 use crate::names::{held, names, read, write};
 use crate::weapon::GSSimWeaponSpread;
 use crate::weapon_rest::Resting;
@@ -23,9 +23,9 @@ names!(Keys {
     // the arsenal
     idle_posture, idle_still, idle_rest_skip, _posture_unless_still, spread_rules, crosshair_cone, tick_rate, authority,
     _replaying, _cooling_tick, _reload_done_tick, _reloading, _burst_left, _next_use_tick, _buffer_until,
-    _lent, _lent_cooling, _lent_clock, _lent_epoch, _lent_revision, _revision_box, idle_recall, _clock_lendable,
+    _lent, _lent_cooling, _lent_clock, _lent_epoch, _lent_revision, _revision_box,
     // a behaviour
-    rest_ready, rest_tick, rest_take, behaviour_tick = "tick", idle_row_framed, idle_native, lend,
+    rest_ready, rest_tick, rest_take, behaviour_tick = "tick", idle_row_framed, idle_native,
     // the context
     replayed, ctx_authority = "authority", aiming,
 });
@@ -87,6 +87,14 @@ fn rules(a: &Gd<Object>, k: &Keys) -> [Variant; 3] {
 
 /// The behaviour's native spread, when it has one that may be ticked for it.
 fn twin(a: &Gd<Object>, hand: &mut Hand, k: &Keys) -> Option<Gd<Object>> {
+    if behaviour::hitscan(&hand.behaviour, behaviour::NATIVE) {
+        return RESTING
+            .with(|r| r.twin(a, &mut hand.behaviour))
+            .map(|t| t.upcast());
+    }
+    if !behaviour::own(&hand.behaviour, behaviour::NATIVE) {
+        return None;
+    }
     let made = hand.behaviour.call(&k.idle_native, &rules(a, k));
     made.try_to::<Option<Gd<Object>>>().ok().flatten()
 }
@@ -137,7 +145,12 @@ fn idle_asked(t: &mut Turn, k: &Keys) -> Option<Gd<Object>> {
         && let Some(still) = read_callable(&t.a, &k.idle_still)
     {
         let split = read_callable(&t.a, &k._posture_unless_still);
-        let kind = if split.is_some() {
+        let native = behaviour::hitscan(&hand.behaviour, behaviour::REST);
+        let kind = if native {
+            super::spread::ready_rest(&mut hand.behaviour)
+        } else if !behaviour::own(&hand.behaviour, behaviour::REST) {
+            0
+        } else if split.is_some() {
             hand.behaviour
                 .call(&k.rest_ready, &[])
                 .try_to()
@@ -155,9 +168,20 @@ fn idle_asked(t: &mut Turn, k: &Keys) -> Option<Gd<Object>> {
                     .ok()
                     .flatten();
                 if ctx.is_none() {
-                    hand.behaviour.call(&k.rest_take, &[kind.to_variant()]);
+                    if native {
+                        super::spread::take_rest(&mut hand.behaviour);
+                    } else {
+                        hand.behaviour.call(&k.rest_take, &[kind.to_variant()]);
+                    }
                 }
                 ctx.is_none()
+            }
+            (REST_IF_STILL, None) if native => {
+                let still = still.call(&[]).booleanize();
+                if still {
+                    super::spread::take_rest(&mut hand.behaviour);
+                }
+                still
             }
             (REST_UNSPLIT, _) => hand
                 .behaviour
@@ -177,7 +201,7 @@ fn idle_asked(t: &mut Turn, k: &Keys) -> Option<Gd<Object>> {
     {
         ctx = ask.call(&[]).try_to::<Option<Gd<Object>>>().ok().flatten();
     }
-    hand.behaviour.call(&k.behaviour_tick, &[ctx.to_variant()]);
+    behaviour::tick(&mut hand.behaviour, ctx, None);
     PHASES.lap(4, &mut lap);
     t.idle()
 }
@@ -219,6 +243,12 @@ pub(super) fn full(
 impl GSSimArsenalTurn {
     /// Hands the behaviour one posture row; what it did with it.
     fn row(t: &Turn, hand: &mut Hand, row: &PackedFloat64Array, rest: bool, k: &Keys) -> i64 {
+        if behaviour::hitscan(&hand.behaviour, behaviour::IDLE_ROW) {
+            return super::spread::idle_row(&mut hand.behaviour, row.as_slice(), rest);
+        }
+        if !behaviour::own(&hand.behaviour, behaviour::IDLE_ROW) {
+            return ROW_DECLINED;
+        }
         let [rules, cone, rate] = rules(&t.a, k);
         let args = [row.to_variant(), rest.to_variant(), rules, cone, rate];
         hand.behaviour
@@ -230,7 +260,7 @@ impl GSSimArsenalTurn {
     fn lend(arsenal: Gd<Object>, table: &Variant, row: i64, cooling: bool, epoch: i64) -> bool {
         KEYS.with(|k| {
             let mut a = arsenal;
-            a.call(&k.idle_recall, &[]);
+            loan::back(&mut a);
             if read_callable(&a, &k.idle_posture).is_none() {
                 return false;
             }
@@ -242,20 +272,25 @@ impl GSSimArsenalTurn {
                     return false;
                 };
                 let rest = !cooling && rests(&t.a, k);
-                let args = [
-                    table.clone(),
-                    row.to_variant(),
-                    twin.to_variant(),
-                    rest.to_variant(),
-                    t.a.get(&k.tick_rate),
-                ];
-                if !hand.behaviour.call(&k.lend, &args).booleanize() {
+                let rate = read::<i64>(&t.a, &k.tick_rate);
+                if !loan::lend(
+                    &mut hand.behaviour,
+                    table,
+                    row,
+                    &twin.to_variant(),
+                    rest,
+                    rate,
+                ) {
                     return false;
                 }
                 if !cooling {
                     t.let_go();
                 }
-                let clock = cooling && t.a.call(&k._clock_lendable, &[]).booleanize();
+                let clock = cooling
+                    && t.a
+                        .get("_clock_config")
+                        .try_to::<Gd<Object>>()
+                        .is_ok_and(|s| s.get("clock_loans").booleanize());
                 write(&mut t.a, &k._lent, hand.behaviour.clone());
                 write(&mut t.a, &k._lent_cooling, cooling);
                 write(&mut t.a, &k._lent_clock, clock);
@@ -307,7 +342,7 @@ impl GSSimArsenalTurn {
 
     /// [`Self::idle_tick`] with the carrier's posture as a row.
     #[func]
-    fn idle_tick_row(
+    pub(super) fn idle_tick_row(
         &self,
         arsenal: Gd<Object>,
         row: PackedFloat64Array,
@@ -340,7 +375,7 @@ impl GSSimArsenalTurn {
 
     /// A held attack inside the cadence, with the carrier's posture as a row.
     #[func]
-    fn cooling_tick_row(
+    pub(super) fn cooling_tick_row(
         &self,
         arsenal: Gd<Object>,
         tick: i64,
@@ -415,7 +450,7 @@ impl GSSimArsenalTurn {
         crate::calls::hit("GSSimArsenalTurn.cooling_declined");
         KEYS.with(|k| {
             let mut a = arsenal;
-            a.call(&k.idle_recall, &[]);
+            loan::back(&mut a);
             turn::with(a, |t| {
                 if read::<i64>(&t.a, &k._cooling_tick) == tick {
                     t.hold(-1);
@@ -503,7 +538,7 @@ pub(super) fn row_step(
             if !cooling {
                 read_callable(&arsenal, &k.idle_posture)?;
             }
-            let mut a = arsenal.clone();
+            let a = arsenal.clone();
             let (out, def, took) = turn::with(arsenal, |t| {
                 if cooling && t.reload_due(tick) {
                     return None;
@@ -533,7 +568,7 @@ pub(super) fn row_step(
                 Some((out?, hand.def.clone(), took))
             })?;
             if !took && !cooling {
-                a.call("idle_tick", &[]);
+                idle(a);
             }
             Some((out, def))
         })
