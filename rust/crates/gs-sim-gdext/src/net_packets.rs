@@ -78,6 +78,10 @@ static PH_EVENT: Stock = Stock::new("ph_event.gd", MESSAGE_HOOKS);
 static PH_REQUEST: Stock = Stock::new("ph_request.gd", MESSAGE_HOOKS);
 static PG_EVENT: Stock = Stock::new("playlot_event.gd", MESSAGE_HOOKS);
 static PG_REQUEST: Stock = Stock::new("playlot_request.gd", MESSAGE_HOOKS);
+static BFH_EVENT: Stock = Stock::new("bfh_event.gd", MESSAGE_HOOKS);
+static BFH_REQUEST: Stock = Stock::new("bfh_request.gd", MESSAGE_HOOKS);
+static SC_EVENT: Stock = Stock::new("sc_event.gd", MESSAGE_HOOKS);
+static SC_REQUEST: Stock = Stock::new("sc_request.gd", MESSAGE_HOOKS);
 static ZZ_EVENT: Stock = Stock::new("zz_event.gd", MESSAGE_HOOKS);
 static ZZ_REQUEST: Stock = Stock::new("zz_request.gd", MESSAGE_HOOKS);
 
@@ -102,6 +106,10 @@ fn arena(message: &Gd<Object>, mask: u32) -> Option<(&'static str, i64, i64)> {
         (&PH_REQUEST, "ph.request", 256, 4),
         (&PG_EVENT, "pg.event", 16384, 5),
         (&PG_REQUEST, "pg.request", 2048, 5),
+        (&BFH_EVENT, "bfh.event", 4096, 5),
+        (&BFH_REQUEST, "bfh.request", 256, 4),
+        (&SC_EVENT, "sc.event", 4096, 5),
+        (&SC_REQUEST, "sc.request", 256, 4),
         (&ZZ_EVENT, "zz.event", 65536 + 16 + 8, 7),
         (&ZZ_REQUEST, "zz.request", 256, 4),
     ] {
@@ -785,6 +793,10 @@ impl GSSimNetPackets {
             if crate::fatal_contact::event_wire::dispatch(&handler, &message) {
                 return;
             }
+            #[cfg(all(feature = "witches", feature = "net_bits"))]
+            if crate::lm_port::net::events::dispatch(&handler, &message) {
+                return;
+            }
             #[cfg(feature = "net_bits")]
             if crate::zz_ticks::net::events::dispatch(&handler, &message) {
                 return;
@@ -835,6 +847,52 @@ impl GSSimNetPackets {
             }
             #[cfg(all(feature = "airdrift", feature = "net_bits"))]
             if crate::gs_net::airdrift::requests::dispatch(&handler, &message) {
+                return;
+            }
+            #[cfg(all(
+                feature = "buses",
+                feature = "vehicle",
+                feature = "playlot",
+                feature = "motor",
+                feature = "volumes",
+                feature = "events",
+                feature = "players",
+                feature = "weapon",
+                feature = "present",
+                feature = "killview",
+                feature = "hull_view",
+                feature = "rank",
+                feature = "net_bits",
+                feature = "net_core",
+                feature = "snapshot",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            if crate::buses_port::net::events::dispatch(&handler, &message) {
+                return;
+            }
+            #[cfg(all(
+                feature = "brain",
+                feature = "decks",
+                feature = "motor",
+                feature = "volumes",
+                feature = "players",
+                feature = "weapon",
+                feature = "killview",
+                feature = "events",
+                feature = "present",
+                feature = "hull_view",
+                feature = "rank",
+                feature = "doors",
+                feature = "crowd",
+                feature = "net_core",
+                feature = "net_bits",
+                feature = "snapshot",
+                feature = "net_pack",
+                feature = "weapon_net",
+                feature = "interp"
+            ))]
+            if crate::smash::net::events::dispatch(&handler, &message) {
                 return;
             }
             handler.call(&[message]);

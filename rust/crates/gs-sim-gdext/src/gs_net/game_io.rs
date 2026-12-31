@@ -52,6 +52,52 @@ fn hooks(bridge: &Obj) -> Option<u32> {
     if crate::lm_port::net::BRIDGE.extends(bridge) {
         return Some(crate::lm_port::net::BRIDGE.own(bridge));
     }
+    #[cfg(all(
+        feature = "buses",
+        feature = "vehicle",
+        feature = "playlot",
+        feature = "motor",
+        feature = "volumes",
+        feature = "events",
+        feature = "players",
+        feature = "weapon",
+        feature = "present",
+        feature = "killview",
+        feature = "hull_view",
+        feature = "rank",
+        feature = "net_bits",
+        feature = "net_core",
+        feature = "snapshot",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::buses_port::net::IO.extends(bridge) {
+        return Some(crate::buses_port::net::IO.own(bridge));
+    }
+    #[cfg(all(
+        feature = "brain",
+        feature = "decks",
+        feature = "motor",
+        feature = "volumes",
+        feature = "players",
+        feature = "weapon",
+        feature = "killview",
+        feature = "events",
+        feature = "present",
+        feature = "hull_view",
+        feature = "rank",
+        feature = "doors",
+        feature = "crowd",
+        feature = "net_core",
+        feature = "net_bits",
+        feature = "snapshot",
+        feature = "net_pack",
+        feature = "weapon_net",
+        feature = "interp"
+    ))]
+    if crate::smash::net::IO.extends(bridge) {
+        return Some(crate::smash::net::IO.own(bridge));
+    }
     if IO.extends(bridge) {
         return Some(IO.own(bridge));
     }
@@ -170,6 +216,58 @@ pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByt
         Route::Input | Route::Voice
             if crate::lm_port::net::BRIDGE.extends(bridge)
                 && crate::lm_port::net::incoming(bridge, route, peer, payload.clone()) =>
+        {
+            return true;
+        }
+        #[cfg(all(
+            feature = "buses",
+            feature = "vehicle",
+            feature = "playlot",
+            feature = "motor",
+            feature = "volumes",
+            feature = "events",
+            feature = "players",
+            feature = "weapon",
+            feature = "present",
+            feature = "killview",
+            feature = "hull_view",
+            feature = "rank",
+            feature = "net_bits",
+            feature = "net_core",
+            feature = "snapshot",
+            feature = "net_pack",
+            feature = "weapon_net"
+        ))]
+        Route::Input | Route::Voice
+            if crate::buses_port::net::IO.extends(bridge)
+                && crate::buses_port::net::incoming(bridge, route, peer, payload.clone()) =>
+        {
+            return true;
+        }
+        #[cfg(all(
+            feature = "brain",
+            feature = "decks",
+            feature = "motor",
+            feature = "volumes",
+            feature = "players",
+            feature = "weapon",
+            feature = "killview",
+            feature = "events",
+            feature = "present",
+            feature = "hull_view",
+            feature = "rank",
+            feature = "doors",
+            feature = "crowd",
+            feature = "net_core",
+            feature = "net_bits",
+            feature = "snapshot",
+            feature = "net_pack",
+            feature = "weapon_net",
+            feature = "interp"
+        ))]
+        Route::Input | Route::Voice
+            if crate::smash::net::IO.extends(bridge)
+                && crate::smash::net::incoming(bridge, route, peer, payload.clone()) =>
         {
             return true;
         }
@@ -350,5 +448,95 @@ pub(crate) fn fill_view(packet: &mut Obj, net: &Obj, tick: i64, fields: [&str; 3
     if pair.x >= 0 && back < 1024 && span < 64 {
         packet.set(fields[1], &back.to_variant());
         packet.set(fields[2], &span.to_variant());
+    }
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn action(
+    handler: &Callable,
+    message: &Variant,
+    stock: &Stock,
+    prefix: &str,
+) -> Option<(Obj, bool, i64, i64, PackedByteArray)> {
+    let bridge = handler.object()?;
+    let request = match handler.method_name()?.to_string().as_str() {
+        "_on_event" => false,
+        "_on_request" => true,
+        _ => return None,
+    };
+    if !stock.extends(&bridge) || stock.own(&bridge) & (1 << u32::from(request)) != 0 {
+        return None;
+    }
+    let message = message.try_to::<Obj>().ok()?;
+    let name = crate::net_packets::stock_name(&message)?.stringify();
+    let event = if request { "request" } else { "event" };
+    if name.to_string() != format!("{prefix}.{event}") {
+        return None;
+    }
+    let peer = message
+        .get("sender_peer_id")
+        .try_to::<i64>()
+        .unwrap_or_default();
+    Some((
+        bridge,
+        request,
+        peer,
+        message.get("kind").to(),
+        message.get("body").to(),
+    ))
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn session(bridge: &Obj, peer: i64) -> i64 {
+    bridge
+        .get("_player_of_peer")
+        .to::<godot::builtin::AnyDictionary>()
+        .get(peer)
+        .map_or(0, |v| v.to())
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn say(bridge: &mut Obj, peer: i64, r: &mut gs_sim_snapshot::Reader) {
+    let channel = PackedByteArray::from(r.read_bytes(24)).get_string_from_utf8();
+    let text = PackedByteArray::from(r.read_bytes(200)).get_string_from_utf8();
+    if !r.exhausted {
+        bridge.emit_signal(
+            "say_requested",
+            vslice![peer, StringName::from(&channel), text],
+        );
+    }
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn light(game: &mut Obj, session: i64, id: GString, alive: bool) {
+    if session == 0 || !alive {
+        return;
+    }
+    let key = StringName::from(format!("u{session}").as_str());
+    let Some(mut player) = game
+        .get("players")
+        .to::<godot::builtin::AnyDictionary>()
+        .get(&key)
+        .and_then(|v| v.try_to::<Obj>().ok())
+    else {
+        return;
+    };
+    if let Some(mut host) = obj(game, "spectate") {
+        static HOST: Stock = Stock::new("gs_spectator_host.gd", &["is_spectating"]);
+        let watching = if HOST.extends(&host) && HOST.own(&host) == 0 {
+            crate::spectate_camera::host::watching(&host, &GString::from(&key)).0 != 0
+        } else {
+            host.call("is_spectating", vslice![key]).booleanize()
+        };
+        if watching {
+            return;
+        }
+    }
+    let Some(config) = obj(game, "flashlight_config") else {
+        return;
+    };
+    let allowed = config.get("allowed_maps").to::<PackedStringArray>();
+    if flag(&config, "enabled") && (allowed.is_empty() || allowed.as_slice().contains(&id)) {
+        player.set("flashlight", &(!flag(&player, "flashlight")).to_variant());
     }
 }

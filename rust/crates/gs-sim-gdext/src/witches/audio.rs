@@ -5,7 +5,7 @@
 //! own generator in the order the script drew them.
 
 use godot::builtin::AnyDictionary;
-use godot::classes::RandomNumberGenerator;
+use godot::classes::{INode, Node, RandomNumberGenerator};
 use godot::global::db_to_linear;
 use godot::prelude::*;
 
@@ -186,7 +186,7 @@ impl GSSimWitchAudio {
 
     /// `LmAudio._process`.
     #[func]
-    fn tick(&self, mut audio: Gd<Object>, delta: f64) {
+    pub(crate) fn tick(&self, mut audio: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimWitchAudio.tick");
         KEYS.with(|k| {
             let Some(mut manager) = held::<Object>(&audio, &k.manager) else {
@@ -228,5 +228,20 @@ impl GSSimWitchAudio {
                 ],
             );
         });
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimLmAudio {
+    base: Base<Node>,
+}
+#[godot_api]
+impl INode for GSSimLmAudio {
+    fn process(&mut self, delta: f64) {
+        let audio = self.to_gd().upcast::<Object>();
+        if let Ok(native) = audio.get("_native").try_to::<Gd<GSSimWitchAudio>>() {
+            native.bind().tick(audio, delta);
+        }
     }
 }

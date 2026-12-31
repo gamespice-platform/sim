@@ -662,3 +662,102 @@ fn clock(game: &mut Gd<Object>) -> PackedByteArray {
     }
     PackedByteArray::from(writer.bytes.as_slice())
 }
+
+#[cfg(all(
+    feature = "buses",
+    feature = "vehicle",
+    feature = "playlot",
+    feature = "motor",
+    feature = "volumes",
+    feature = "events",
+    feature = "players",
+    feature = "weapon",
+    feature = "present",
+    feature = "killview",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "net_bits",
+    feature = "net_core",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net"
+))]
+pub(crate) static IO: crate::stock::Stock = crate::stock::Stock::new(
+    "bfh_net_bridge.gd",
+    &[
+        "_send",
+        "receive_event",
+        "receive_request",
+        "receive_snapshot",
+        "receive_input",
+        "receive_voice",
+    ],
+);
+
+#[cfg(all(
+    feature = "buses",
+    feature = "vehicle",
+    feature = "playlot",
+    feature = "motor",
+    feature = "volumes",
+    feature = "events",
+    feature = "players",
+    feature = "weapon",
+    feature = "present",
+    feature = "killview",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "net_bits",
+    feature = "net_core",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net"
+))]
+pub(crate) fn incoming(
+    bridge: &Gd<Object>,
+    route: crate::gs_net::game_link::Route,
+    peer: i64,
+    payload: PackedByteArray,
+) -> bool {
+    use crate::gs_net::game_link::Route;
+    let hooks = IO.own(bridge);
+    match route {
+        Route::Voice if hooks & 32 == 0 => {
+            crate::gs_net::match_link::voice(bridge, peer, payload);
+        }
+        Route::Input if hooks & 16 == 0 => {
+            if let Ok(wire) = bridge.get("_wire").try_to::<Gd<GSSimBusesNet>>() {
+                wire.bind().receive_input(
+                    m::held(bridge, "net"),
+                    bridge.get("_player_of_peer").to(),
+                    peer,
+                    payload,
+                    4,
+                );
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
+#[cfg(all(
+    feature = "buses",
+    feature = "vehicle",
+    feature = "playlot",
+    feature = "motor",
+    feature = "volumes",
+    feature = "events",
+    feature = "players",
+    feature = "weapon",
+    feature = "present",
+    feature = "killview",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "net_bits",
+    feature = "net_core",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net"
+))]
+pub(crate) mod events;

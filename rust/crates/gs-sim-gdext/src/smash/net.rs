@@ -427,3 +427,87 @@ impl GSSimCopter {
         receive(&mut bridge, peer, payload)
     }
 }
+
+#[cfg(all(
+    feature = "brain",
+    feature = "decks",
+    feature = "motor",
+    feature = "volumes",
+    feature = "players",
+    feature = "weapon",
+    feature = "killview",
+    feature = "events",
+    feature = "present",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "doors",
+    feature = "crowd",
+    feature = "net_core",
+    feature = "net_bits",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net",
+    feature = "interp"
+))]
+pub(crate) static IO: crate::stock::Stock = crate::stock::Stock::new(
+    "sc_net_bridge.gd",
+    &[
+        "_send",
+        "receive_event",
+        "receive_request",
+        "receive_snapshot",
+        "receive_input",
+        "receive_voice",
+    ],
+);
+
+#[cfg(all(
+    feature = "brain",
+    feature = "decks",
+    feature = "motor",
+    feature = "volumes",
+    feature = "players",
+    feature = "weapon",
+    feature = "killview",
+    feature = "events",
+    feature = "present",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "doors",
+    feature = "crowd",
+    feature = "net_core",
+    feature = "net_bits",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net",
+    feature = "interp"
+))]
+pub(crate) fn incoming(
+    bridge: &Gd<Object>,
+    route: crate::gs_net::game_link::Route,
+    peer: i64,
+    payload: PackedByteArray,
+) -> bool {
+    use crate::gs_net::game_link::Route;
+    let hooks = IO.own(bridge);
+    match route {
+        Route::Voice if hooks & 32 == 0 => {
+            crate::gs_net::match_link::voice(bridge, peer, payload);
+        }
+        Route::Input if hooks & 16 == 0 => {
+            let peers = bridge
+                .get("_player_of_peer")
+                .to::<godot::builtin::AnyDictionary>();
+            if payload.len() > 4
+                && peers.contains_key(peer)
+                && obj(bridge, "net").is_some_and(|net| flag(&net, "is_server"))
+            {
+                receive(&mut bridge.clone(), peer, payload);
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
+pub(crate) mod events;
