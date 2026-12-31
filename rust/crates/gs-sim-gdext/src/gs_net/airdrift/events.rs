@@ -17,11 +17,11 @@ fn session(id: &StringName) -> i64 {
         .unwrap_or_default()
 }
 
-fn key(id: i64) -> Variant {
+pub(super) fn key(id: i64) -> Variant {
     StringName::from(format!("u{id}").as_str()).to_variant()
 }
 
-fn text(r: &mut Reader, limit: i64) -> GString {
+pub(super) fn text(r: &mut Reader, limit: i64) -> GString {
     PackedByteArray::from(r.read_bytes(limit)).get_string_from_utf8()
 }
 

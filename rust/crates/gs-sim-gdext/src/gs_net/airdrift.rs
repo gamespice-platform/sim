@@ -224,13 +224,11 @@ fn run(mut bridge: Obj, tick: i64) {
     if !ensure_game_ticked(&bridge, tick) {
         bridge.call("ensure_game_ticked", &[tick.to_variant()]);
     }
+    #[cfg(feature = "killview")]
     if obj(&game, "combat").is_some()
-        && let Some(mut killview) = obj(&bridge, "killview")
-        && let Ok(clips) = killview
-            .call("tick", &[tick.to_variant()])
-            .try_to::<AnyArray>()
+        && let Some(killview) = obj(&bridge, "killview")
     {
-        for clip in clips.iter_shared() {
+        for clip in killview::turn(killview, tick).iter_shared() {
             let id = clip
                 .call("get", &["player".to_variant()])
                 .stringify()
@@ -559,3 +557,10 @@ impl GSSimAirdriftNet {
 pub(crate) mod events;
 #[path = "airdrift/weapons.rs"]
 mod weapons;
+
+#[cfg(feature = "killview")]
+#[path = "airdrift/killview.rs"]
+mod killview;
+
+#[path = "airdrift/requests.rs"]
+pub(crate) mod requests;

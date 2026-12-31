@@ -183,7 +183,7 @@ impl GSSimKillViewEyes {
     /// Records each of [param eyes] (`{id, transform, fov?, cursor?, aux?}`) whose turn it is at [param time] into
     /// [param ring] (a `GSKillViewRing`). The number recorded.
     #[func]
-    fn record(
+    pub(crate) fn record(
         &self,
         ring: Gd<RefCounted>,
         time: f64,
