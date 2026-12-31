@@ -28,7 +28,6 @@ names!(ShowNames {
     own_local = "_own_local",
     own_seat = "_own_seat",
     nodes = "_nodes",
-    build = "_build",
 });
 
 thread_local! {
@@ -170,11 +169,20 @@ impl GSSimReloadSequence {
                 return;
             };
             let out = self.sequence.own_magazine_out(f);
-            let own = own_magazine(&mut view);
+            let own = if crate::gs_weapon::zee::view(view.upcast_ref(), 32) {
+                crate::gs_weapon::zee::own_magazine(view.upcast_ref(), &art)
+            } else {
+                own_magazine(&mut view)
+            };
             if let Some(mut magazine) = held::<Node3D>(&view, &k.magazine) {
                 let loose: bool = read(&art, &k.magazine_loose);
                 magazine.set_visible(!loose && !out && own.is_none());
-                magazine.set_transform(magazine_rest(&art));
+                let rest = if crate::gs_weapon::zee::view(view.upcast_ref(), 32) {
+                    crate::gs_weapon::zee::magazine_transform(&mut art.clone())
+                } else {
+                    magazine_rest(&art)
+                };
+                magazine.set_transform(rest);
             }
             if let Some(mut own) = own {
                 own.set_visible(!out);
@@ -249,13 +257,7 @@ impl GSSimReloadSequence {
                 }
                 continue;
             };
-            let node = known.or_else(|| {
-                parts
-                    .call(&k.build, &[(i as i64).to_variant()])
-                    .try_to::<Option<Gd<Node3D>>>()
-                    .ok()
-                    .flatten()
-            });
+            let node = known.or_else(|| crate::gs_weapon::prop::track(parts, i as i64));
             if let Some(mut node) = node {
                 node.set_transform(at);
                 node.set_visible(at.origin.is_finite());

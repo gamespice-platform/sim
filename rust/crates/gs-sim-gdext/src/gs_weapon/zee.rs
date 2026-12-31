@@ -156,7 +156,7 @@ pub(super) fn rig(rig: &Obj) -> bool {
 pub(super) fn world(world: &Obj, mask: u32) -> bool {
     WORLD.extends(world) && WORLD.own(world) & mask == 0
 }
-pub(super) fn view(view: &Obj, mask: u32) -> bool {
+pub(crate) fn view(view: &Obj, mask: u32) -> bool {
     VIEW.extends(view) && VIEW.own(view) & mask == 0
 }
 
@@ -366,7 +366,7 @@ fn magazine(model: &mut Obj, now: f64) {
 }
 
 #[cfg(feature = "world_hold")]
-fn magazine_transform(art: &mut Obj) -> Transform3D {
+pub(crate) fn magazine_transform(art: &mut Obj) -> Transform3D {
     if ART.extends(&art) && ART.own(&art) == 0 {
         use crate::weapon_fx::aim::{degrees, orientation, scaled};
         let basis =
@@ -381,7 +381,7 @@ fn magazine_transform(art: &mut Obj) -> Transform3D {
 }
 
 #[cfg(feature = "world_hold")]
-fn own_magazine(model: &Obj, art: &Obj) -> Option<Gd<Node3D>> {
+pub(crate) fn own_magazine(model: &Obj, art: &Obj) -> Option<Gd<Node3D>> {
     let own = art.get("hide_during_reload").to::<StringName>();
     if own.is_empty() {
         None

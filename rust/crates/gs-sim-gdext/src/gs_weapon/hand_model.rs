@@ -33,8 +33,6 @@ const AW_TABLE: &str = "res://addons/fc_weapons/art/aw_weapon_art_table.gd";
 const ZEE_CACHE: &str = "res://addons/zee_weapons/art/zee_model_cache.gd";
 const ZEE_DRESS: &str = "res://addons/zee_weapons/view/zee_attachment_dress.gd";
 const ZEE_LATE: &str = "res://addons/zee_weapons/view/zee_late_model.gd";
-const AW_PARTS: &str = "res://addons/fc_weapons/view/aw_reload_parts.gd";
-const ZEE_PARTS: &str = "res://addons/zee_weapons/view/zee_reload_parts.gd";
 fn script(path: &str) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(path).ok()
 }
@@ -322,10 +320,7 @@ fn magazine(view: &mut Obj, art: &Obj, zee: bool) {
     let item = if !path.to::<GString>().is_empty() {
         view.call("_add_part", &[path, at])
     } else {
-        let Some(mut parts) = script(if zee { ZEE_PARTS } else { AW_PARTS }) else {
-            return;
-        };
-        let piece = parts.call("build", &[part]);
+        let piece = super::prop::build(part.to(), zee).to_variant();
         view.call("_add_built", &[piece, at])
     };
     view.set("_magazine", &item);

@@ -692,3 +692,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 687 | Share native bot quotas, name selection, player counts and vote dispatch across minigames. |
 | 688 | Run Look At Me world and client frames in Rust. |
 | 689 | Route Buses, Smash Copter and Look At Me messages through native handlers. |
+| 690 | Build held and watched reload parts and magazine geometry in Rust. |

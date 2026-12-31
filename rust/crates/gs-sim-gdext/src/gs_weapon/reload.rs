@@ -4,7 +4,7 @@ use crate::{
     feed_cover::GSSimFeedCover, reload_seq, stock::Stock,
     weapon_fx::reload_step::GSSimViewReloadStep,
 };
-use godot::classes::{Script, VisualInstance3D};
+use godot::classes::VisualInstance3D;
 use godot::prelude::*;
 type Obj = Gd<Object>;
 type Model = Gd<Node3D>;
@@ -23,7 +23,6 @@ static AW: Stock = Stock::new(
 );
 static ZEE: Stock = Stock::new("zee_view_model.gd", &["_default_reload_keys"]);
 static PROVIDER: Stock = Stock::new("zee_art_provider.gd", &["reload_keys"]);
-const PARTS: &str = "res://addons/fc_weapons/view/aw_reload_parts.gd";
 
 pub(super) fn keys(view: &mut Obj, zee: bool) -> Variant {
     let hooks = if zee { &ZEE } else { &AW };
@@ -277,9 +276,6 @@ fn bores_stock(view: &mut Obj, art: &Obj) {
     let Ok(mut weapon) = view.get("_weapon").try_to::<Model>() else {
         return;
     };
-    let Ok(mut parts) = godot::tools::try_load::<Script>(PARTS) else {
-        return;
-    };
     let mut root = Node3D::new_alloc();
     root.set_name("EmptyBores");
     let row = crate::any_dict::element(&art.get("reload"));
@@ -289,11 +285,7 @@ fn bores_stock(view: &mut Obj, art: &Obj) {
             if point.len() < 3 {
                 continue;
             }
-            let Some(mut bore) = parts
-                .call("build", &vslice![StringName::from("open_bore")])
-                .try_to::<Model>()
-                .ok()
-            else {
+            let Some(mut bore) = super::prop::build(StringName::from("open_bore"), false) else {
                 continue;
             };
             let mouth = Vector3::new(
@@ -336,14 +328,11 @@ fn loaded_stock(view: &mut Obj, art: &Obj) {
     if style.stringify() != "rocket_muzzle" {
         return;
     }
-    let Ok(mut parts) = godot::tools::try_load::<Script>(PARTS) else {
-        return;
-    };
     let name = row.get("round").map_or_else(
         || StringName::from("rocket"),
         |v| StringName::from(&v.stringify()),
     );
-    let Ok(mut rocket) = parts.call("loaded_round", &vslice![name]).try_to::<Model>() else {
+    let Some(mut rocket) = super::prop::loaded(name) else {
         return;
     };
     let muzzle = view.get("_muzzle").to::<Vector3>() + Vector3::new(0., 0., 0.22);

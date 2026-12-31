@@ -23,7 +23,6 @@ static FIT: Stock = Stock::new("aw_world_model_fit.gd", &["_detach_magazine"]);
 static HEARD: Stock = Stock::new("aw_world_model.gd", &["_hear_reload"]);
 static VOICE: Stock = Stock::new("aw_reload_heard.gd", &["begin"]);
 const DRIVER: &str = "res://addons/fc_weapons/view/aw_world_reload.gd";
-const PARTS: &str = "res://addons/fc_weapons/view/aw_reload_parts.gd";
 const CARVE: &str = "res://addons/fc_weapons/view/aw_mag_carve.gd";
 const AUDIO: &str = "res://addons/fc_weapons/view/aw_reload_heard.gd";
 
@@ -334,7 +333,6 @@ fn stock_open(model: &mut Gun) -> Option<()> {
             .try_to::<Gd<GSSimReloadSequence>>()
             .ok()?
     };
-    let mut factory = script(PARTS)?;
     let mut parts = VarArray::new();
     let mut attached = model.get("_seq_parts").to::<Array<Gun>>();
     for prop in seq.get("props").to::<VarArray>().iter_shared() {
@@ -342,10 +340,7 @@ fn stock_open(model: &mut Gun) -> Option<()> {
         let part = if mag.is_some() && row.get("own").is_some_and(|v| v.booleanize()) {
             None
         } else {
-            factory
-                .call("build", &[row.at("part")])
-                .try_to::<Gun>()
-                .ok()
+            super::prop::build(row.at("part").to(), false)
         };
         if let Some(mut part) = part.clone() {
             part.set_visible(false);

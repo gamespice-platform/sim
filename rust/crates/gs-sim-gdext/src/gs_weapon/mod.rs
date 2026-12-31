@@ -60,6 +60,8 @@ pub(crate) mod net_pull;
 pub(crate) use net_pull::GSSimWeaponPull;
 mod outcome;
 mod picture;
+#[cfg(feature = "world_hold")]
+pub(crate) mod prop;
 pub(crate) use picture::GSSimRigPicture;
 pub(crate) mod record;
 mod rig;
