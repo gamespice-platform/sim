@@ -265,7 +265,7 @@ impl GSSimWorld {
     /// `(collider) -> PackedFloat64Array [material, resistance, ricochet, sheet, pane]`, asked once per collider; it must
     /// not call this world or its player table. Again after a map change, which also forgets the colliders.
     #[func]
-    fn set_space(
+    pub(crate) fn set_space(
         &mut self,
         world: Gd<World3D>,
         shot_mask: i64,
@@ -293,7 +293,7 @@ impl GSSimWorld {
     /// A ball of layer [param mask] that stops shots fired from inside it when [param blocks_shots], and never a line of
     /// sight. After [method set_space]; mask 0 is none.
     #[func]
-    fn set_glass(
+    pub(crate) fn set_glass(
         &mut self,
         centre: Vector3,
         radius: f64,
@@ -318,7 +318,7 @@ impl GSSimWorld {
     /// Who knows what a shooter's screen showed: `(shooter, view tick) -> PackedFloat64Array` of rows `[player, feet
     /// xyz, crouch or -1]`; a player without a row is asked of [method record]'s history. An empty callable is nobody.
     #[func]
-    fn set_shown(&mut self, ask: Callable) {
+    pub(crate) fn set_shown(&mut self, ask: Callable) {
         crate::calls::hit("GSSimWorld.set_shown");
         self.shown = ask.is_valid().then_some(ask);
     }

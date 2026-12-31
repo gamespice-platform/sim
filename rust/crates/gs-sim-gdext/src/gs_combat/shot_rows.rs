@@ -125,7 +125,7 @@ pub struct GSSimShotRows {
 impl GSSimShotRows {
     /// Forgets what the world was sent.
     #[func]
-    fn reset(&self) {
+    pub(crate) fn reset(&self) {
         crate::calls::hit("GSSimShotRows.reset");
         self.sent.borrow_mut().clear();
         *self.walls.borrow_mut() = None;
@@ -136,7 +136,7 @@ impl GSSimShotRows {
 
     /// Forgets the last run's rows.
     #[func]
-    fn clear(&self) {
+    pub(crate) fn clear(&self) {
         crate::calls::hit("GSSimShotRows.clear");
         *self.told.borrow_mut() = Told::default();
     }
@@ -181,7 +181,7 @@ impl GSSimShotRows {
     /// Each weapon's rounds, and proof that no listener changed a shot since the world fired it. Why the tick stays in
     /// script, or "". With `per_shot` a shot the world cannot run is dropped and the rest of the tick stays native.
     #[func]
-    fn send_rounds(
+    pub(crate) fn send_rounds(
         &self,
         mut native: Gd<Object>,
         mut world: Gd<Object>,

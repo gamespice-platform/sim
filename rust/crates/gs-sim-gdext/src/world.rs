@@ -313,7 +313,7 @@ impl GSSimWorld {
     /// How damage is settled: `world_read::damage_rules`, with `plain_type`, `damage_scale`, `lag_compensation` and
     /// `max_rewind` (ticks).
     #[func]
-    fn set_damage_rules(&mut self, rules: AnyDictionary) -> bool {
+    pub(crate) fn set_damage_rules(&mut self, rules: AnyDictionary) -> bool {
         crate::calls::hit("GSSimWorld.set_damage_rules");
         let rules = any_dict::read(rules);
         let mut r = read::Read::new(&rules);

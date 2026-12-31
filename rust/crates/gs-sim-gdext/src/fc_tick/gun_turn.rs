@@ -506,12 +506,18 @@ fn prepare_shots(shots: &Obj) -> Option<()> {
         return Some(());
     };
     let game = object(shots, "_game")?;
+    #[cfg(all(feature = "world", feature = "present"))]
+    crate::fatal_contact::shots::dispatch::bind(&mut native, game.get("combat"));
+    #[cfg(not(all(feature = "world", feature = "present")))]
     native.call("bind", &[game.get("combat")]);
     let effects = object(&game, "effects");
     let adjust = effects.as_ref().map_or_else(Callable::invalid, |effects| {
         Callable::from_object_method(effects, "adjust_damage")
     });
     native.set("adjust_known", &adjust.to_variant());
+    #[cfg(all(feature = "world", feature = "present"))]
+    crate::fatal_contact::shots::dispatch::prepare(&mut native);
+    #[cfg(not(all(feature = "world", feature = "present")))]
     native.call("prepare", &[]);
     let manager = effects.and_then(|effects| object(&effects, "manager"));
     let guard = path(&game, &["player_stack", "spawns", "protection"]);
@@ -538,6 +544,9 @@ fn seat_shots(guns: &Obj, shots: &Obj, first: Option<&Obj>) -> Option<()> {
         let ratio = (crouch / float(&tune.get("stand_height")).max(0.01)).clamp(0.0, 1.0);
         native.set("crouch_ratio", &ratio.to_variant());
     }
+    #[cfg(all(feature = "world", feature = "present"))]
+    crate::fatal_contact::shots::dispatch::seat(&mut native, guns.get("_bound"));
+    #[cfg(not(all(feature = "world", feature = "present")))]
     native.call("seat", &[guns.get("_bound")]);
     Some(())
 }

@@ -1171,7 +1171,7 @@ impl GSSimBodySeats {
 
     /// Forgets what was sent: the world was bound to another table, or the manager is a new one.
     #[func]
-    fn reset(&self) {
+    pub(crate) fn reset(&self) {
         crate::calls::hit("GSSimBodySeats.reset");
         let world = self.world.borrow().clone();
         let mut st = self.seats.borrow_mut();
@@ -1195,14 +1195,14 @@ impl GSSimBodySeats {
 
     /// `standing_moved` lost track of who moved: every target is asked again.
     #[func]
-    fn ask_all(&self) {
+    pub(crate) fn ask_all(&self) {
         crate::calls::hit("GSSimBodySeats.ask_all");
         self.asks_all.set(true);
     }
 
     /// The world put a fresh player in [param id]'s place: its target went with the old one.
     #[func]
-    fn owe(&self, id: i64) {
+    pub(crate) fn owe(&self, id: i64) {
         crate::calls::hit("GSSimBodySeats.owe");
         if self.busy.get() {
             self.late.borrow_mut().push(id);
@@ -1214,14 +1214,14 @@ impl GSSimBodySeats {
     /// After the exporter's refresh and before the orders: every entity's rig and target. [param native] is the script
     /// half, whose manager, defs and hooks are read.
     #[func]
-    fn seat(&self, native: Gd<Object>, ids: PackedInt64Array) {
+    pub(crate) fn seat(&self, native: Gd<Object>, ids: PackedInt64Array) {
         crate::calls::hit("GSSimBodySeats.seat");
         self.with(native, |turn, seats| turn.seat(seats, &ids));
     }
 
     /// Rigs as they stand now, and every target's vitals and standing. Why the tick's shots stay in script, or "".
     #[func]
-    fn send_bodies(&self, native: Gd<Object>) -> GString {
+    pub(crate) fn send_bodies(&self, native: Gd<Object>) -> GString {
         crate::calls::hit("GSSimBodySeats.send_bodies");
         self.with(native, |turn, seats| {
             turn.send_bodies(seats, &self.asks_all)
@@ -1242,7 +1242,7 @@ impl GSSimBodySeats {
 
     /// Every target as the script has it, before the world goes on behind a shot the script resolved.
     #[func]
-    fn resend_vitals(&self, native: Gd<Object>) {
+    pub(crate) fn resend_vitals(&self, native: Gd<Object>) {
         crate::calls::hit("GSSimBodySeats.resend_vitals");
         self.with(native, |turn, seats| turn.resend(seats));
     }

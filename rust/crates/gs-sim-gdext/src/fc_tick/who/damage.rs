@@ -263,7 +263,7 @@ fn refuse(damage: &mut Obj, why: &str) {
     }
 }
 
-fn harm(game: &mut Obj, victim: i64) -> bool {
+pub(crate) fn harm(game: &mut Obj, victim: i64) -> bool {
     static HARM: Stock = Stock::new("fc_game.gd", &["can_be_harmed"]);
     static ROSTER: Stock = Stock::new("gs_game_roster.gd", &["is_loading"]);
     if HARM.own(game) != 0 {
@@ -284,6 +284,17 @@ fn harm(game: &mut Obj, victim: i64) -> bool {
             .contains_key(victim);
     }
     !loading.call(&vslice![victim]).booleanize()
+}
+
+pub(crate) fn scales(manager: &mut Obj, id: i64) -> (f64, f64, bool) {
+    let dealt = state(manager, id, 2, "damage_dealt_scale", "_damage_dealt")
+        .try_to()
+        .unwrap_or(1.);
+    let taken = state(manager, id, 4, "damage_taken_scale", "_damage_taken")
+        .try_to()
+        .unwrap_or(1.);
+    let invulnerable = state(manager, id, 1, "is_invulnerable", "_invulnerable").booleanize();
+    (dealt, taken, invulnerable)
 }
 
 fn state(manager: &mut Obj, entity: i64, bit: u32, method: &str, field: &str) -> Variant {

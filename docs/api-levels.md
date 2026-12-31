@@ -841,3 +841,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 836 | Resolve weapon mounts, bash damage, mutant launches and crowd actions in Rust. |
 | 837 | Use native avoidance and movement filtering in Zombie Zone. |
 | 838 | Handle avatar actions, loadout egress and command retries in Rust. |
+| 839 | Prepare Fatal Contact shot surfaces, seats, damage and guard rows in Rust. |

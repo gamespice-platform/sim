@@ -6,6 +6,8 @@
 //! inside a call this object made.
 
 use super::rewind::GSSimFcRewind;
+#[cfg(feature = "world")]
+pub(crate) mod dispatch;
 use crate::gs_combat::shot_rows::GSSimShotRows;
 use crate::names::{held, names, read, write};
 use crate::roster_guns::GSSimRosterGuns;
@@ -382,6 +384,18 @@ impl GSSimFcShots {
 
     /// [param id]'s scales, protection or loading changed.
     #[func]
+    fn loading_changed(&self, id: i64, _loading: bool) {
+        self.stand_moved(id);
+    }
+
+    #[func]
+    fn guard_granted(&self, key: GString, _until: i64) {
+        if let Ok(id) = key.to_string().parse::<i64>() {
+            self.stand_moved(id);
+        }
+    }
+
+    #[func]
     fn stand_moved(&self, id: i64) {
         crate::calls::hit("GSSimFcShots.stand_moved");
         self.stands.borrow_mut().remove(&id);
@@ -407,6 +421,9 @@ impl GSSimFcShots {
             return PackedFloat64Array::from(&[1.0, 1.0, 0.0, 0.0][..]);
         };
         let tick = self.tick.get() as f64;
+        #[cfg(feature = "motor")]
+        let harmable = crate::fc_tick::who::damage::harm(&mut game, id);
+        #[cfg(not(feature = "motor"))]
         let harmable = game
             .call(&self.k.can_be_harmed, &[id.to_variant()])
             .booleanize();
@@ -469,6 +486,9 @@ impl GSSimFcShots {
         };
         if row >= self.until.get() && row != self.stop.get() {
             if self.owed.replace(false) {
+                #[cfg(feature = "world")]
+                dispatch::resend(&mut native);
+                #[cfg(not(feature = "world"))]
                 native.call(&k.resend_vitals, &[]);
             }
             self.run(&mut native, row, end);
@@ -555,8 +575,21 @@ impl GSSimFcShots {
                 .and_then(|g| held::<Object>(&g, &k.rules))
                 .is_some_and(|r| read(&r, &k.world_damage_ignores_protection));
             write(&mut native, &k.world_passes_guard, passes);
+            #[cfg(feature = "world")]
+            let fired = world
+                .clone()
+                .try_cast::<crate::world::GSSimWorld>()
+                .ok()
+                .map_or_else(
+                    || world.call(&k.fired, &[]),
+                    |sim| sim.bind().fired().to_variant(),
+                );
+            #[cfg(not(feature = "world"))]
             let fired = world.call(&k.fired, &[]);
             let by_row = self.by_row.borrow().clone();
+            #[cfg(feature = "world")]
+            let refused = dispatch::ready(&mut native, &world, fired, by_row);
+            #[cfg(not(feature = "world"))]
             let refused = native
                 .call(&k.ready, &[fired, by_row])
                 .stringify()
@@ -700,24 +733,49 @@ impl GSSimFcShots {
         let mut out = [1.0, 1.0, f64::from(u8::from(!harmable)), 0.0];
         let manager = held::<Object>(game, &k.effects).and_then(|e| held::<Object>(&e, &k.manager));
         if let Some(mut effects) = manager {
-            let id = [id.to_variant()];
-            out[0] = effects
-                .call(&k.damage_dealt_scale, &id)
-                .try_to()
-                .unwrap_or(1.0);
-            out[1] = effects
-                .call(&k.damage_taken_scale, &id)
-                .try_to()
-                .unwrap_or(1.0);
-            if effects.call(&k.is_invulnerable, &id).booleanize() {
-                out[2] = 1.0;
+            #[cfg(feature = "motor")]
+            {
+                let (dealt, taken, invulnerable) =
+                    crate::fc_tick::who::damage::scales(&mut effects, id);
+                out[0] = dealt;
+                out[1] = taken;
+                if invulnerable {
+                    out[2] = 1.;
+                }
+            }
+            #[cfg(not(feature = "motor"))]
+            {
+                let id = [id.to_variant()];
+                out[0] = effects
+                    .call(&k.damage_dealt_scale, &id)
+                    .try_to()
+                    .unwrap_or(1.0);
+                out[1] = effects
+                    .call(&k.damage_taken_scale, &id)
+                    .try_to()
+                    .unwrap_or(1.0);
+                if effects.call(&k.is_invulnerable, &id).booleanize() {
+                    out[2] = 1.0;
+                }
             }
         }
         if let Some(mut guard) = self.guard(game) {
             let tick = self.tick.get();
             let key = id.to_string();
-            let left = guard.call(&k.remaining, &[key.to_variant(), tick.to_variant()]);
-            let left: i64 = left.try_to().unwrap_or(0);
+            static GUARD: Stock = Stock::new("gs_spawn_protection.gd", &["remaining"]);
+            let left = if GUARD.extends(&guard) && GUARD.own(&guard) == 0 {
+                guard
+                    .get("_until")
+                    .to::<VarDictionary>()
+                    .get(&key.to_variant())
+                    .and_then(|v| v.try_to::<i64>().ok())
+                    .map_or(0, |until| until - tick)
+            } else {
+                guard
+                    .call(&k.remaining, &[key.to_variant(), tick.to_variant()])
+                    .try_to()
+                    .unwrap_or(0)
+            };
             if left > 0 {
                 out[3] = (tick + left) as f64;
             }

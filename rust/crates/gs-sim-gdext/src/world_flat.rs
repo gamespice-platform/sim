@@ -13,7 +13,7 @@ impl GSSimWorld {
     /// then one per box. [param floor_y] of negative infinity is no floor. Replaces the space or mirror held, as [method
     /// set_space] and [method set_walls] replace this; false, with nothing changed, when the rows do not fit the boxes.
     #[func]
-    fn set_flat_walls(
+    pub(crate) fn set_flat_walls(
         &mut self,
         boxes: PackedVector3Array,
         surfaces: PackedFloat64Array,
