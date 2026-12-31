@@ -11,6 +11,7 @@ static GAME: Stock = Stock::new(
     &["apply_teams_text", "apply_jail_state", "set_movement_rules"],
 );
 static OBJECTIVES: Stock = Stock::new("fc_objectives.gd", &["apply_ctf_text", "_apply_cp_text"]);
+static MAP_IO: Stock = Stock::new("fc_map_io.gd", &["receive"]);
 static HELD: Stock = Stock::new("fc_map_held.gd", &["take"]);
 static BRIDGE: Stock = Stock::new("fc_net_bridge.gd", &["_mirror_launch"]);
 static PROJECTILES: Stock = Stock::new("fc_projectiles.gd", &["launch"]);
@@ -254,9 +255,39 @@ fn route(held: &Obj, game: &Obj, row: VarDictionary) {
     if fits(game, &row)
         && let Some(mut io) = obj(game, "map_io")
     {
-        io.call("receive", &[row.to_variant()]);
+        if MAP_IO.own(&io) != 0 {
+            io.call("receive", &[row.to_variant()]);
+        } else {
+            map_state(&io, row);
+        }
     } else {
         held.get("_list").call("append", &[row.to_variant()]);
+    }
+}
+/// One map state payload from the host, on a client: a snapshot, a change list or `GSMapStateTransport`'s batch of them.
+fn map_state(io: &Obj, payload: VarDictionary) {
+    if flag(io, "is_authority") {
+        return;
+    }
+    let Some(mut world) = obj(io, "world") else {
+        return;
+    };
+    let batch = payload
+        .get("type")
+        .is_some_and(|kind| kind.stringify() == GString::from("io_batch"));
+    let list = if batch { payload.get("messages") } else { None };
+    let list = list.unwrap_or_else(|| varray![payload].to_variant());
+    for i in 0..len(&list) {
+        let Ok(message) = at(&list, i).try_to::<VarDictionary>() else {
+            continue;
+        };
+        // The host's tick is the clock, back as well as on: this mirror runs ahead of a host that ticks late, and the
+        // world refuses a message older than its clock.
+        if let Some(mut clock) = obj(&world, "io") {
+            let tick = message.get("tick").map_or(0, |v| int(&v));
+            clock.set("now", &tick.to_variant());
+        }
+        world.call("apply_state", &[message.to_variant()]);
     }
 }
 fn take(held: &Obj, game: &Obj, row: VarDictionary) {
