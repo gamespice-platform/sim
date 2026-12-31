@@ -630,42 +630,10 @@ pub(crate) fn register_toys(bridge: &mut Obj) -> PackedByteArray {
     bridge.set("_toys_body", &bytes.to_variant());
     bytes
 }
-pub(crate) fn mapped(bridge: &mut Obj, game: &mut Obj, r: &mut Reader, parts: bool) {
-    if !PH.extends(bridge) {
-        map_stream(bridge, game, r, parts);
-        return;
-    }
-    let Some(mut join) = obj(bridge, "_map_join") else {
-        return;
-    };
-    let data = if parts {
-        let index = r.read_varint();
-        let count = r.read_varint();
-        let total = r.read_varint();
-        let chunk = PackedByteArray::from(r.read_bytes(65552));
-        if r.exhausted || chunk.is_empty() || index < 0 || index >= count || total <= 0 {
-            return;
-        }
-        join.call(
-            "part",
-            vslice![
-                vdict! {"index"=>index,"count"=>count,"total"=>total,"chunk"=>chunk,"ok"=>true}
-            ],
-        )
-    } else {
-        let bytes = PackedByteArray::from(r.read_bytes(65552));
-        if r.exhausted || bytes.is_empty() {
-            return;
-        }
-        join.call("whole", vslice![vdict! {"encoded"=>bytes,"ok"=>true}])
-    };
-    if !data.is_nil()
-        && game
-            .call("build_map", vslice![data])
-            .try_to::<Obj>()
-            .is_ok_and(|result| flag(&result, "ok"))
-    {
-        bridge.emit_signal("map_received", vslice![level(game)]);
+/// A map that is dropped says so: a client a format behind gets no map and a line, not a map with holes.
+fn map_warn(text: &str, more: &VarDictionary) {
+    if let Some(mut log) = crate::zz_tick::global("GSLog") {
+        log.call("warn", vslice!["net", text, more]);
     }
 }
 pub(crate) fn map_packets(bridge: &Obj, part: i64) -> Option<VarArray> {
@@ -764,7 +732,12 @@ pub(crate) fn map_stream(bridge: &mut Obj, game: &mut Obj, r: &mut Reader, parts
         || count != whole(bridge, "_map_count")
         || total != whole(bridge, "_map_total")
     {
+        let expected = whole(bridge, "_map_next");
         bridge.set("_map_next", &(-1i64).to_variant());
+        map_warn(
+            "a map piece arrived out of order; the map is dropped",
+            &vdict! {"index"=>index,"expected"=>expected,"count"=>count},
+        );
         return;
     }
     let mut joined = bridge.get("_map_joined").to::<PackedByteArray>();
@@ -777,6 +750,10 @@ pub(crate) fn map_stream(bridge: &mut Obj, game: &mut Obj, r: &mut Reader, parts
     bridge.set("_map_next", &0i64.to_variant());
     if joined.len() as i64 != total {
         bridge.set("_map_joined", &joined.to_variant());
+        map_warn(
+            "a map's pieces do not add up; the map is dropped",
+            &vdict! {"bytes"=>joined.len() as i64,"expected"=>total},
+        );
         return;
     }
     bridge.set("_map_joined", &PackedByteArray::new().to_variant());
@@ -790,6 +767,12 @@ pub(crate) fn build_map(bridge: &mut Obj, game: &mut Obj, bytes: PackedByteArray
         return;
     };
     if !flag(&decoded, "ok") {
+        let error = obj(&decoded, "error");
+        let told = |name: &str| error.as_ref().map(|e| e.get(name)).unwrap_or_default();
+        map_warn(
+            "the server sent a map this build cannot build",
+            &vdict! {"why"=>told("message"),"detail"=>told("detail")},
+        );
         return;
     }
     if game

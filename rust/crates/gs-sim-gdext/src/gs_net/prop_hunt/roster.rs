@@ -285,7 +285,7 @@ pub(super) fn request(bridge: &mut Obj, message: &Obj) {
 pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reader) -> bool {
     match kind {
         0 => hello(bridge, game, r),
-        1 | 24 => roster::mapped(bridge, game, r, kind == 24),
+        1 | 24 => roster::map_stream(bridge, game, r, kind == 24),
         2 => joined(bridge, game, r),
         3 => left(bridge, game, r),
         6 => round(bridge, game, r),
@@ -452,7 +452,7 @@ impl GSSimPhNet {
         if let Some(mut game) = obj(&bridge, "game") {
             reader
                 .bind_mut()
-                .cursor(|r| roster::mapped(&mut bridge, &mut game, r, in_parts));
+                .cursor(|r| roster::map_stream(&mut bridge, &mut game, r, in_parts));
         }
     }
     #[func(gd_self)]
