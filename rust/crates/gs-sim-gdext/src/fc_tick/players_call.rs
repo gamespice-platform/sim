@@ -96,7 +96,7 @@ struct State {
     spans_set: bool,
     ret: i64,
     ret_runs: i64,
-    late: Option<Obj>,
+    late: Option<Gd<super::late::GSSimFcLate>>,
     probe: Option<Probe>,
     sums: Sums,
 }
@@ -347,22 +347,32 @@ impl GSSimFcPlayersCall {
                 let state = self.state.borrow();
                 (state.spans_set, state.readers.clone())
             };
-            let Some(mut run) = t.turns.clone() else {
+            let Some(mut run) = t
+                .turns
+                .clone()
+                .and_then(|r| r.try_cast::<crate::roster_turn::GSSimRosterTurn>().ok())
+            else {
                 return none;
             };
             let marks = passes::turn_marks(&t.batch, spans_set, &readers, t.ids.len());
-            let args = [
+            let (Ok(ticks), Ok(events), Ok(pairs)) = (
+                ticks.try_to(),
+                events.try_to(),
+                t.game.get(&k._batch_pairs).try_to(),
+            ) else {
+                return none;
+            };
+            let said = run.bind_mut().run(
                 ticks,
-                t.batch.to_variant(),
-                t.motor.to_variant(),
+                t.batch.clone(),
+                t.motor.clone(),
                 events,
-                from.to_variant(),
-                marks.to_variant(),
-                t.players.to_variant(),
-                t.ids.to_variant(),
-                t.game.get(&k._batch_pairs),
-            ];
-            let said: PackedInt64Array = run.call(&k.run, &args).try_to().unwrap_or_default();
+                from,
+                marks,
+                t.players.clone(),
+                t.ids.clone(),
+                pairs,
+            );
             if said.len() <= RUN_WORDS || said.get(2) == Some(0) {
                 return none;
             }
@@ -500,6 +510,17 @@ impl GSSimFcPlayersCall {
             let script = as_object(&game.get_script().to_variant());
             script.map(|s| s.get(&k.input_keys)).unwrap_or_default()
         })?;
+        #[cfg(feature = "volumes")]
+        fill.clone()
+            .try_cast::<crate::roster_fill::GSSimRosterFill>()
+            .ok()?
+            .bind_mut()
+            .roster(
+                game.get(&k._players).try_to().ok()?,
+                ids.try_to().ok()?,
+                game.get(&k._ctl_controllers).try_to().ok()?,
+            );
+        #[cfg(not(feature = "volumes"))]
         fill.call(
             &k.roster,
             &[
@@ -696,16 +717,14 @@ impl GSSimFcPlayersCall {
     }
 
     /// The batch's rows gathered and applied, by `GSSimFcLate` over the players' own objects.
-    fn fill(&self, k: &Keys, t: &Tick, fill: &Obj) {
+    fn fill(&self, _k: &Keys, t: &Tick, fill: &Obj) {
         let kept = self.state.borrow().late.clone();
-        let late = kept.or_else(|| {
-            let made = as_object(&godot::classes::ClassDb::singleton().instantiate("GSSimFcLate"));
-            self.state.borrow_mut().late = made.clone();
+        let mut late = kept.unwrap_or_else(|| {
+            let made = super::late::GSSimFcLate::new_gd();
+            self.state.borrow_mut().late = Some(made.clone());
             made
         });
-        if let Some(mut late) = late {
-            late.call(&k.pc_fill, &[t.game.to_variant(), fill.to_variant()]);
-        }
+        late.bind_mut().pc_fill(t.game.clone(), fill.clone());
     }
 
     fn mark(&self, k: &Keys, t: &mut Tick) {
@@ -761,9 +780,11 @@ impl GSSimFcPlayersCall {
     /// Gives this tick's turn roster to the guns, and to gs-player-controller's batch when a run of turns can end whole
     /// in gs-sim.
     fn offer_turns(&self, k: &Keys, t: &Tick, classes: &Classes, active: &Callable) {
-        let turns = t.turns.to_variant();
-        if let Some(mut orders) = held::<Object>(&t.guns, &k.orders) {
-            orders.call(&k.set_roster, std::slice::from_ref(&turns));
+        #[cfg(all(feature = "players", feature = "present"))]
+        if let Some(orders) =
+            held::<crate::fatal_contact::gun_orders::GSSimFcGunOrders>(&t.guns, &k.orders)
+        {
+            orders.bind().set_roster(t.turns.clone());
         }
         if t.turns.is_some() {
             let held = self.state.borrow().readers.to_variant();
@@ -823,7 +844,12 @@ impl GSSimFcPlayersCall {
         let Some(next) = passes::next_row(&rows, i) else {
             return;
         };
-        if !call(&t.motor, &k.answered, &[next.to_variant()]).booleanize() {
+        let answered = held::<crate::player_controller::batch_rows::GSSimMotorRows>(
+            &t.motor,
+            &"_native_rows".into(),
+        )
+        .is_some_and(|rows| rows.bind().answered(t.motor.clone(), next));
+        if !answered {
             return;
         }
         let on: bool = read(&game, &k._native_tick_on);
@@ -864,7 +890,18 @@ impl GSSimFcPlayersCall {
         let mut game = t.game.clone();
         if t.walk_available {
             // The first player may rest: the passes read what the motor answered for the others.
-            call(&t.motor, &k.run_ahead, &[]);
+            let stages: PackedByteArray = read(&t.motor, &"_stage".into());
+            if read::<bool>(&t.motor, &"_use_states".into())
+                && read::<i64>(&t.motor, &"_out_to".into()) == 0
+                && read::<i64>(&t.motor, &"_count".into()) > 0
+                && stages.get(0) == Some(2)
+                && let Some(rows) = held::<crate::player_controller::batch_rows::GSSimMotorRows>(
+                    &t.motor,
+                    &"_native_rows".into(),
+                )
+            {
+                rows.bind().run(t.motor.clone(), 0);
+            }
         }
         let due: bool = read(&game, &k._head_due);
         if !due {
@@ -913,7 +950,7 @@ impl GSSimFcPlayersCall {
 
     /// Whether gs-sim finished row `i`'s player (`GSSimRosterTurn`); false left it untouched.
     fn turn_taken(&self, k: &Keys, t: &Tick, i: i64, row: i64, told: bool) -> bool {
-        let (Some(id), Some(player), Some(mut turns)) =
+        let (Some(id), Some(player), Some(turns)) =
             (t.ids.get(i as usize), player(t, i), t.turns.clone())
         else {
             return false;
@@ -938,13 +975,18 @@ impl GSSimFcPlayersCall {
         let pair = array(&t.game, &k._batch_pairs)
             .and_then(|p| p.get(i as usize))
             .unwrap_or_default();
-        let args = [id, player.to_variant(), pair, told.to_variant()];
-        let said = if rests {
-            turns.call(&k.take_rest, &args[..3])
-        } else {
-            turns.call(&k.take_headed, &args)
+        let (Ok(turns), Ok(pair)) = (
+            turns.try_cast::<crate::roster_turn::GSSimRosterTurn>(),
+            pair.try_to::<AnyArray>(),
+        ) else {
+            return false;
         };
-        let said: i64 = said.try_to().unwrap_or_default();
+        let id = super::int(&id);
+        let said = if rests {
+            crate::roster_turn::GSSimRosterTurn::take_rest(turns, id, player.clone(), pair)
+        } else {
+            crate::roster_turn::GSSimRosterTurn::take_headed(turns, id, player.clone(), pair, told)
+        };
         let classes = self.classes();
         let has = |name: &StringName| said & stat_int(&classes.turn, name) != 0;
         let headed = has(&k.headed_key);
@@ -990,7 +1032,13 @@ impl GSSimFcPlayersCall {
         let (true, Some(native)) = (answered, native) else {
             return from;
         };
-        let end: i64 = call(
+        #[cfg(all(feature = "players", feature = "events", feature = "weapon"))]
+        let end = native
+            .try_cast::<crate::server_tick::GSSimServerTick>()
+            .ok()
+            .map_or(from, |mut native| native.bind_mut().walk_rows(from, limit));
+        #[cfg(not(all(feature = "players", feature = "events", feature = "weapon")))]
+        let end = call(
             &native,
             &k.walk_rows,
             &[from.to_variant(), limit.to_variant()],
@@ -1006,11 +1054,19 @@ impl GSSimFcPlayersCall {
     fn leave(&self, k: &Keys, t: &Tick, from: i64, to: i64) {
         let game = &t.game;
         let classes = self.classes();
-        let Some(mut leave) = passes::leave(held(game, &k._roster_leave), t.delta) else {
+        let Some(leave) = passes::leave(held(game, &k._roster_leave), t.delta) else {
             return;
         };
-        let words = self.passes.left(from, to);
-        let out = self.passes.out().to_variant();
+        let Ok(mut leave) = leave.try_cast::<crate::roster_leave::GSSimRosterLeave>() else {
+            return;
+        };
+        let Ok(words) = self.passes.left(from, to).try_to::<PackedInt32Array>() else {
+            return;
+        };
+        let Ok(pairs) = game.get(&k._batch_pairs).try_to::<AnyArray>() else {
+            return;
+        };
+        let out = self.passes.out();
         let gates = stat_int(&classes.leave, &k.hulls)
             + if mechanics(k, game) {
                 stat_int(&classes.leave, &k.mechanics_key)
@@ -1019,23 +1075,24 @@ impl GSSimFcPlayersCall {
             };
         let mut at = 0_i64;
         loop {
-            let args = [
-                t.players.to_variant(),
-                t.ids.to_variant(),
-                game.get(&k._batch_pairs),
+            at = leave.bind_mut().take(
+                t.players.clone(),
+                t.ids.clone(),
+                pairs.clone(),
                 words.clone(),
-                from.to_variant(),
-                at.to_variant(),
-                t.tick.to_variant(),
+                from,
+                at,
+                t.tick,
                 out.clone(),
-                gates.to_variant(),
+                gates,
                 game.get(&k._protect_anchor),
-            ];
-            at = leave.call(&k.take, &args).try_to().unwrap_or(-1);
-            // Ahead of the refused row, whose own turn is ordered after these.
-            let orders = leave.call(&k.orders, &[]);
-            if let Some(mut waiting) = held::<Object>(&t.guns, &k.orders) {
-                waiting.call(&k.take, &[orders]);
+            );
+            let orders = leave.bind_mut().orders();
+            #[cfg(all(feature = "players", feature = "present"))]
+            if let Some(waiting) =
+                held::<crate::fatal_contact::gun_orders::GSSimFcGunOrders>(&t.guns, &k.orders)
+            {
+                waiting.bind().take(orders);
             }
             if at < 0 {
                 break;
@@ -1046,7 +1103,7 @@ impl GSSimFcPlayersCall {
             self.state.borrow_mut().sums.left_refused += 1;
             at += 1;
         }
-        let told: PackedInt64Array = leave.call(&k.tallies, &[]).try_to().unwrap_or_default();
+        let told = leave.bind().tallies();
         let of = |name: &StringName| {
             told.get(stat_int(&classes.leave, name) as usize)
                 .unwrap_or_default()

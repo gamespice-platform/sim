@@ -226,7 +226,7 @@ impl GSSimRosterReads {
     /// The rows of `GSSimServerTick.post_head` for the players of [param ids] whose [param rows] entry is not negative and whose
     /// turn has not settled on [param tick]; each is told its row. [method give] hands them the answer.
     #[func]
-    fn heads(
+    pub(crate) fn heads(
         &mut self,
         tick: i64,
         ids: AnyArray,
@@ -276,7 +276,7 @@ impl GSSimRosterReads {
 
     /// Hands [param out], `post_head`'s answer, to the players of the last [method heads].
     #[func]
-    fn give(&mut self, out: PackedFloat64Array) {
+    pub(crate) fn give(&mut self, out: PackedFloat64Array) {
         crate::calls::hit("GSSimRosterReads.give");
         let out = out.to_variant();
         for mut player in self.answered.drain(..) {

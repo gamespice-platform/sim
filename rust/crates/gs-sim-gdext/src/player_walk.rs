@@ -60,7 +60,7 @@ impl GSSimPlayerState {
     /// For [method run_walk]: the metres a turn may move and stay quiet, the metres above the fall-out height its feet
     /// must end, the light's button, and how far under and over a map volume counts as near it.
     #[func]
-    fn set_walk_rules(
+    pub(crate) fn set_walk_rules(
         &mut self,
         slack: f64,
         margin: f64,
@@ -125,7 +125,7 @@ impl GSSimPlayerState {
     /// it, that their command turned them to; NaN for all others. [method run_walk] then answers them from their resident
     /// row, so tell none whose script state changed without being pushed. False, nothing taken, when it is not one per roster row.
     #[func]
-    fn tell_rests(&mut self, tick: i64, yaws: PackedFloat64Array) -> bool {
+    pub(crate) fn tell_rests(&mut self, tick: i64, yaws: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimPlayerState.tell_rests");
         let roster = self.states.roster();
         if roster.len() != yaws.len() {
@@ -142,7 +142,7 @@ impl GSSimPlayerState {
     /// are answered, [param bottom] its lowest height and [param volumes] its boxes (null: none).
     /// [method walk_lanes] has the lanes. The rows stay for `GSSimServerTick.walk_rows`.
     #[func]
-    fn run_walk(
+    pub(crate) fn run_walk(
         &mut self,
         tick: i64,
         how: i64,
@@ -197,7 +197,7 @@ impl GSSimPlayerState {
 
     /// Each roster player's weapon lane on the tick [method run_walk] last answered, as [method run_lanes] says it.
     #[func]
-    fn walk_lanes(&self) -> PackedInt32Array {
+    pub(crate) fn walk_lanes(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimPlayerState.walk_lanes");
         let Some(walk) = &self.walk else {
             return PackedInt32Array::new();

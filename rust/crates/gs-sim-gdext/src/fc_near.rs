@@ -54,7 +54,7 @@ impl GSSimTraceNear {
     /// physics space when [method clear] says no, or for all with no mirror. [param delta] is a tick in seconds.
     /// Returns how many ask the mirror and how many were sent back for something near.
     #[func]
-    fn bind_all(
+    pub(crate) fn bind_all(
         &mut self,
         players: AnyArray,
         mirror: Option<Gd<Object>>,

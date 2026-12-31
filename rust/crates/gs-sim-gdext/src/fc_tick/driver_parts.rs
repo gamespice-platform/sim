@@ -289,6 +289,14 @@ fn mirror_of(script: &mut Gd<Object>, game: &Gd<Object>) -> Option<Gd<Object>> {
     let frame = Engine::singleton().get_physics_frames() as i64;
     if int(&script.get("_movers")) > 0 && int(&script.get("_synced_frame")) != frame {
         script.set("_synced_frame", &frame.to_variant());
+        #[cfg(feature = "trace")]
+        if let Ok(mut native) = mirror
+            .clone()
+            .try_cast::<crate::trace_mirror::GSSimTraceMirror>()
+        {
+            native.bind_mut().sync_dynamic();
+        }
+        #[cfg(not(feature = "trace"))]
         mirror.call("sync_dynamic", &[]);
     }
     Some(mirror)
@@ -313,18 +321,13 @@ pub(super) fn bind_mirror(game: &Gd<Object>, players: &Variant) -> Option<()> {
     let mut near =
         object(&script, "_near").or_else(|| as_object(&script.call("_near_check", &[])))?;
     near.set("props_held", &script.get("_props_held"));
-    let told = near
-        .call(
-            "bind_all",
-            &[
-                players.clone(),
-                mirror.to_variant(),
-                root.to_variant(),
-                delta.to_variant(),
-            ],
-        )
-        .try_to::<Vector2i>()
-        .ok()?;
+    let mut native = near.try_cast::<crate::fc_near::GSSimTraceNear>().ok()?;
+    let told = native.bind_mut().bind_all(
+        players.try_to().ok()?,
+        mirror,
+        root.and_then(|v| v.try_cast().ok()),
+        delta,
+    );
     let fallbacks = int(&script.get("near_fallbacks")) + i64::from(told.y);
     script.set("near_fallbacks", &fallbacks.to_variant());
     let mut phases = object(game, "FcNativePhases")?;

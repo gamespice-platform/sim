@@ -77,7 +77,7 @@ impl GSSimServerTick {
     /// idles or cools. Each one taken is re-filed in the hull world at its answered feet, and with `WALK_SPREADS` a settled
     /// one's spread is queued for `GSSimPlayerState.run_due_spreads` unless it holds sprint. Returns the row after the last.
     #[func]
-    fn walk_rows(&mut self, first: i64, limit: i64) -> i64 {
+    pub(crate) fn walk_rows(&mut self, first: i64, limit: i64) -> i64 {
         crate::calls::hit("GSSimServerTick.walk_rows");
         let (Some(table), Some(world)) = (self.state.as_mut(), self.world.as_mut()) else {
             return first;

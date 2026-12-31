@@ -119,7 +119,7 @@ impl GSSimRosterLeave {
     /// Also takes a first quiet turn, a due regeneration, a refit, a body mechanics watch and a settled sprint
     /// ([method sprinters]). [param delta]: the tick's length; [param slack]: how far a first turn may start from its feet.
     #[func]
-    fn follow(&mut self, delta: f64, slack: f64) {
+    pub(crate) fn follow(&mut self, delta: f64, slack: f64) {
         crate::calls::hit("GSSimRosterLeave.follow");
         self.follow = Some((delta, slack * slack));
     }
@@ -145,7 +145,7 @@ impl GSSimRosterLeave {
     /// hulls are fitted by the grid, 2 with map mechanics. [param at] 0 starts a run.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn take(
+    pub(crate) fn take(
         &mut self,
         players: AnyDictionary,
         ids: AnyArray,
@@ -196,14 +196,14 @@ impl GSSimRosterLeave {
     /// Of the run so far: settled rows, those whose weapon cools, quiet rows, quiet rows without protection, the
     /// microseconds their controllers took, first quiet turns, and settled sprints.
     #[func]
-    fn tallies(&self) -> PackedInt64Array {
+    pub(crate) fn tallies(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimRosterLeave.tallies");
         PackedInt64Array::from(&self.tally[..])
     }
 
     /// The weapon turns ordered since the last call, as [rows of ten, ids, players, movement commands]; empty for none.
     #[func]
-    fn orders(&mut self) -> VarArray {
+    pub(crate) fn orders(&mut self) -> VarArray {
         crate::calls::hit("GSSimRosterLeave.orders");
         if self.order_ids.is_empty() {
             return VarArray::new();

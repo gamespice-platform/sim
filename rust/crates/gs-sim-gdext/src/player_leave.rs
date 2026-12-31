@@ -42,7 +42,7 @@ impl GSSimPlayerState {
     /// [method leave_walk] that answers quiet turns too, with `LEFT_QUIET`: their body's half is what a settled turn leaves,
     /// so the turn after either kind is spared the same writes.
     #[func]
-    fn leave_turns(&mut self, from: i64, to: i64) -> PackedInt32Array {
+    pub(crate) fn leave_turns(&mut self, from: i64, to: i64) -> PackedInt32Array {
         crate::calls::hit("GSSimPlayerState.leave_turns");
         PackedInt32Array::from(self.leave(from, to, true))
     }

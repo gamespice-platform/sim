@@ -356,7 +356,7 @@ impl GSSimMotorRows {
 
     /// `_run`: ticks the rows from `row` on as far as one call may go.
     #[func]
-    fn run(&self, mut batch: Obj, row: i64) {
+    pub(crate) fn run(&self, mut batch: Obj, row: i64) {
         crate::calls::hit("GSSimMotorRows.run");
         self.run_from(&mut batch, row);
     }

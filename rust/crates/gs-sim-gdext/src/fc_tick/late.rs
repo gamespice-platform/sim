@@ -873,7 +873,7 @@ impl GSSimFcLate {
 
     /// The batch's rows gathered and applied: what each player's tick reads before it runs.
     #[func]
-    fn pc_fill(&mut self, mut game: Gd<Object>, mut fill: Gd<Object>) {
+    pub(crate) fn pc_fill(&mut self, mut game: Gd<Object>, mut fill: Gd<Object>) {
         crate::calls::hit("GSSimFcLate.pc_fill");
         let on = script_of(&game);
         let phases = self.class(&on, "FcNativePhases");
@@ -886,18 +886,45 @@ impl GSSimFcLate {
         let ids = game.get("_pc_ids");
         let tick = game.get("_tick");
         let players = game.get("_players");
-        let gathered = int(&fill.call(
-            "heads",
-            &[
-                ids.clone(),
-                game.get("_batch_pairs"),
+        #[cfg(feature = "volumes")]
+        let Ok(mut fill) = fill.try_cast::<crate::roster_fill::GSSimRosterFill>() else {
+            return;
+        };
+        #[cfg(feature = "volumes")]
+        let (gathered, rows) = {
+            let (Ok(ids), Ok(pairs), Ok(input)) = (
+                ids.try_to(),
+                game.get("_batch_pairs").try_to(),
+                game.get("_pc_input_fn").try_to(),
+            ) else {
+                return;
+            };
+            let mut fill = fill.bind_mut();
+            let gathered = fill.heads(
+                ids,
+                pairs,
                 Variant::nil(),
-                game.get("_pc_input_fn"),
-                rest,
-                tick.clone(),
-            ],
-        ));
-        let rows = fill.call("rows", &[]);
+                input,
+                rest.booleanize(),
+                int(&tick),
+            );
+            (gathered, fill.rows().to_variant())
+        };
+        #[cfg(not(feature = "volumes"))]
+        let (gathered, rows) = {
+            let gathered = int(&fill.call(
+                "heads",
+                &[
+                    ids.clone(),
+                    game.get("_batch_pairs"),
+                    Variant::nil(),
+                    game.get("_pc_input_fn"),
+                    rest,
+                    tick.clone(),
+                ],
+            ));
+            (gathered, fill.call("rows", &[]))
+        };
         game.set("_batch_rows", &rows);
         if game.get("_pc_surfing").booleanize()
             && let Some(rides) = object(&game, "surf_rides")
@@ -914,6 +941,9 @@ impl GSSimFcLate {
         let mut volumes = Variant::nil();
         let marks = game.get("_pc_mark_due").booleanize() && gathered > 0;
         if marks {
+            #[cfg(feature = "volumes")]
+            let first = fill.bind().first().to_variant();
+            #[cfg(not(feature = "volumes"))]
             let first = fill.call("first", &[]);
             let id = ids.call("get", &[first]);
             if let Some(first) = as_object(&players.call("get", &[id])) {
@@ -927,6 +957,21 @@ impl GSSimFcLate {
         }
         let mut player_class = self.class(&on, "FcPlayer");
         let unread = usable && volumes.is_nil();
+        #[cfg(feature = "volumes")]
+        let deltas = fill
+            .bind_mut()
+            .apply(
+                int(&tick),
+                float(&game.get("_pc_delta")),
+                int(&constant(&player_class, "BODY_MAX_GAP")),
+                volumes.try_to().ok(),
+                super::vec3(&pre.get("BELOW")),
+                super::vec3(&pre.get("ABOVE")),
+                marks,
+                unread,
+            )
+            .to_variant();
+        #[cfg(not(feature = "volumes"))]
         let deltas = fill.call(
             "apply",
             &[

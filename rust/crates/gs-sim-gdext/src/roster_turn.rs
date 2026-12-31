@@ -285,7 +285,7 @@ impl GSSimRosterTurn {
     /// body height a teleport is tested with; [param slop]: added to every reach; [param top]: how far over a volume the
     /// feet still touch it. Null [param volumes]: each of them is the script's.
     #[func]
-    fn places(
+    pub(crate) fn places(
         &mut self,
         volumes: Option<Gd<GSSimVolumes>>,
         ladder: Option<Gd<Object>>,
@@ -373,14 +373,20 @@ impl GSSimRosterTurn {
     /// left the player. Its bits plus 8 when that head ran, plus 16 when it moved the player from the motor's end. 8 or 24
     /// alone: the script owes the turn after its head. 16 without 8: the map's volumes moved it here, without that head. A refusal is counted as [method take]'s only when the turn is the script's.
     #[func(gd_self)]
-    fn take_headed(this: Gd<Self>, id: i64, player: Gd<Object>, pair: AnyArray, told: bool) -> i64 {
+    pub(crate) fn take_headed(
+        this: Gd<Self>,
+        id: i64,
+        player: Gd<Object>,
+        pair: AnyArray,
+        told: bool,
+    ) -> i64 {
         crate::calls::hit("GSSimRosterTurn.take_headed");
         Self::headed(this, id, player, &pair, Body::Moved(told))
     }
 
     /// [method take_headed] for a player whose body sits the tick out ([method rests] is told first).
     #[func(gd_self)]
-    fn take_rest(this: Gd<Self>, id: i64, player: Gd<Object>, pair: AnyArray) -> i64 {
+    pub(crate) fn take_rest(this: Gd<Self>, id: i64, player: Gd<Object>, pair: AnyArray) -> i64 {
         crate::calls::hit("GSSimRosterTurn.take_rest");
         Self::headed(this, id, player, &pair, Body::Rests)
     }
@@ -410,7 +416,7 @@ impl GSSimRosterTurn {
     /// of those that let protection go, the turns' `ctl_usec`]. A first row not taken has nothing written.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn run(
+    pub(crate) fn run(
         &mut self,
         mut ticks: Gd<GSSimRosterTick>,
         roster: Gd<Object>,

@@ -77,7 +77,7 @@ impl GSSimFcGunOrders {
 
     /// The turns gs-sim ordered itself ([method GSSimRosterLeave.orders]).
     #[func]
-    fn take(&self, orders: VarArray) {
+    pub(crate) fn take(&self, orders: VarArray) {
         crate::calls::hit("GSSimFcGunOrders.take");
         self.drain();
         self.add(&orders);

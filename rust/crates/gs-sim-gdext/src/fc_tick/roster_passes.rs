@@ -226,7 +226,7 @@ pub(super) fn mark(
 /// Whether the motor batch runs the pushes, gravity volumes and conveyors of `map` for players of `gravity`. The script
 /// tells it once a map, batch and gravity.
 fn on_batch(k: &Names, pre: &mut Obj, batch: &Obj, map: &Obj, gravity: f64) -> bool {
-    let Some(native) = as_object(&batch.clone().call(&k.native, &[])) else {
+    let Some(native) = object(batch, "_native") else {
         return false;
     };
     if map.get(&k.mechanics).is_nil() || read::<i64>(pre, &k.boxes) == 0 {
@@ -273,15 +273,18 @@ pub(super) fn turn_places(
                 turn.call(&k.tell_modes, &args);
             }
         }
-        let args = [
-            near,
-            global("res://maps/fc_ladder_mode.gd").to_variant(),
-            global("GSFpsSwimMode").to_variant(),
-            global("res://maps/fc_map.gd")?.get(&k.pit_body),
-            pre.get(&k.slop),
-            pre.get(&k.top),
-        ];
-        turns.clone().call(&k.places, &args);
+        let mut turns = turns
+            .clone()
+            .try_cast::<crate::roster_turn::GSSimRosterTurn>()
+            .ok()?;
+        turns.bind_mut().places(
+            near.try_to().ok(),
+            global("res://maps/fc_ladder_mode.gd"),
+            global("GSFpsSwimMode"),
+            read(&global("res://maps/fc_map.gd")?, &k.pit_body),
+            read(&pre, &k.slop),
+            read(&pre, &k.top),
+        );
         Some(())
     })
 }
@@ -312,23 +315,32 @@ pub(super) fn turn_marks(
 
 /// The post-head pass over the roster's motor rows, after the motor batch ran.
 pub(super) fn heads(reads: Option<Obj>, native: Option<Obj>, on: &Roster) -> Option<()> {
-    let mut reads = made(&mut reads?)?;
-    NAMES.with(|k| {
-        let args = [
-            on.tick.to_variant(),
-            on.ids.to_variant(),
-            on.players.to_variant(),
-            on.rows.to_variant(),
-        ];
-        let asked: PackedFloat64Array = reads.call(&k.heads, &args).try_to().ok()?;
-        if !asked.is_empty() {
-            let n = (asked.len() / HEAD_IN) as i64;
-            let args = [asked.to_variant(), n.to_variant(), SLACK.to_variant()];
-            let said = native?.call(&k.post_head, &args);
-            reads.call(&k.give, &[said]);
-        }
-        Some(())
-    })
+    let mut reads = made(&mut reads?)?
+        .try_cast::<crate::roster_reads::GSSimRosterReads>()
+        .ok()?;
+    let asked =
+        reads
+            .bind_mut()
+            .heads(on.tick, on.ids.clone(), on.players.clone(), on.rows.clone());
+    if !asked.is_empty() {
+        let n = (asked.len() / HEAD_IN) as i64;
+        #[cfg(all(feature = "players", feature = "events"))]
+        let said = native?
+            .try_cast::<crate::server_tick::GSSimServerTick>()
+            .ok()?
+            .bind_mut()
+            .post_head(asked, n, SLACK);
+        #[cfg(not(all(feature = "players", feature = "events")))]
+        let said = native?
+            .call(
+                "post_head",
+                &[asked.to_variant(), n.to_variant(), SLACK.to_variant()],
+            )
+            .try_to()
+            .ok()?;
+        reads.bind_mut().give(said);
+    }
+    Some(())
 }
 
 /// The roster fill's loops; `keys`: the buttons that always run the input, told when they are made.
@@ -347,7 +359,11 @@ pub(super) fn leave(leave: Option<Obj>, delta: f64) -> Option<Obj> {
         };
         if read::<f64>(&leave, &k.delta) != delta {
             write(&mut leave, &k.delta, delta);
-            native.call(&k.follow, &[delta.to_variant(), SLACK.to_variant()]);
+            let mut table = native
+                .clone()
+                .try_cast::<crate::roster_leave::GSSimRosterLeave>()
+                .ok()?;
+            table.bind_mut().follow(delta, SLACK);
         }
         Some(native)
     })
@@ -392,15 +408,31 @@ impl Passes {
     /// One byte per roster row, 1 where the walk's answer lets a turn be taken in a run.
     pub(super) fn spans(&self, tick: i64) -> Variant {
         let loops = self.loops.borrow().clone();
-        let spans = loops.map(|mut l| NAMES.with(|k| l.call(&k.spans, &[tick.to_variant()])));
+        let spans = loops
+            .and_then(|l| l.try_cast::<crate::roster_walk::GSSimRosterWalk>().ok())
+            .map(|l| l.bind().spans(tick).to_variant());
         spans.unwrap_or_else(|| PackedByteArray::new().to_variant())
     }
 
     /// One word per row of the run just taken: the player's LEFT flags, or -1 for a turn to walk whole.
     pub(super) fn left(&self, from: i64, to: i64) -> Variant {
         let state = self.ruled.borrow().clone();
-        let args = [from.to_variant(), to.to_variant()];
-        let words = state.map(|mut s| NAMES.with(|k| s.call(&k.leave_turns, &args)));
+        #[cfg(all(
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "volumes"
+        ))]
+        let words = state
+            .and_then(|s| s.try_cast::<crate::player_state::GSSimPlayerState>().ok())
+            .map(|mut s| s.bind_mut().leave_turns(from, to).to_variant());
+        #[cfg(not(all(
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "volumes"
+        )))]
+        let words = state.map(|mut s| s.call("leave_turns", &[from.to_variant(), to.to_variant()]));
         words.unwrap_or_else(|| PackedInt32Array::new().to_variant())
     }
 
@@ -422,36 +454,68 @@ impl Passes {
                 return None;
             }
             self.rule(k, &mut state, &pre)?;
-            let mut loops = self.tell(k, &state, rows?, on)?;
-            let args = [on.motor_rows.to_variant(), NO_MOTOR.to_variant()];
-            let rests = loops.call(&k.rests, &args);
-            state.call(&k.tell_rests, &[on.tick.to_variant(), rests]);
-            let args = [
-                on.tick.to_variant(),
-                WALK_HOW.to_variant(),
-                map.instance_id().to_i64().to_variant(),
-                super::turn_start::bottom(&map).to_variant(),
-                volumes(&pre),
-            ];
-            // A panic in the call answers nil.
-            let out: PackedFloat64Array = state.call(&k.run_walk, &args).try_to().ok()?;
+            let mut loops = self
+                .tell(k, &state, rows?, on)?
+                .try_cast::<crate::roster_walk::GSSimRosterWalk>()
+                .ok()?;
+            let rests = loops.bind().rests(on.motor_rows.clone(), NO_MOTOR as i32);
+            #[cfg(all(
+                feature = "players",
+                feature = "events",
+                feature = "weapon",
+                feature = "volumes"
+            ))]
+            let (out, lanes) = {
+                let mut state = state
+                    .try_cast::<crate::player_state::GSSimPlayerState>()
+                    .ok()?;
+                let mut state = state.bind_mut();
+                state.tell_rests(on.tick, rests);
+                let out = state.run_walk(
+                    on.tick,
+                    WALK_HOW,
+                    map.instance_id().to_i64(),
+                    super::turn_start::bottom(&map),
+                    volumes(&pre).try_to().ok(),
+                );
+                (out, state.walk_lanes())
+            };
+            #[cfg(not(all(
+                feature = "players",
+                feature = "events",
+                feature = "weapon",
+                feature = "volumes"
+            )))]
+            let (out, lanes) = {
+                state.call(&k.tell_rests, &[on.tick.to_variant(), rests.to_variant()]);
+                let out: PackedFloat64Array = state
+                    .call(
+                        &k.run_walk,
+                        &[
+                            on.tick.to_variant(),
+                            WALK_HOW.to_variant(),
+                            map.instance_id().to_i64().to_variant(),
+                            super::turn_start::bottom(&map).to_variant(),
+                            volumes(&pre),
+                        ],
+                    )
+                    .try_to()
+                    .ok()?;
+                (
+                    out,
+                    state
+                        .call(&k.walk_lanes, &[])
+                        .try_to::<PackedInt32Array>()
+                        .ok()?,
+                )
+            };
             *self.out.borrow_mut() = out.clone();
-            if out.len() != on.ids.len() * OUT {
+            if out.len() != on.ids.len() * OUT || lanes.len() != on.ids.len() {
                 return None;
             }
-            let lanes: PackedInt32Array = state.call(&k.walk_lanes, &[]).try_to().ok()?;
-            if lanes.len() != on.ids.len() {
-                return None;
-            }
-            let args = [
-                on.tick.to_variant(),
-                out.to_variant(),
-                (OUT as i64).to_variant(),
-                lanes.to_variant(),
-                false.to_variant(),
-                0_i64.to_variant(),
-            ];
-            loops.call(&k.stamp, &args);
+            loops
+                .bind_mut()
+                .stamp(on.tick, out, OUT as i64, lanes, false, 0);
             self.answered.set(Some(on.tick));
             add("FcWalkRows", class.clone(), &k.passes);
             Some(())
@@ -465,14 +529,40 @@ impl Passes {
         }
         let light = global("res://game/fc_flashlight.gd")?.get(&k.light);
         *self.ruled.borrow_mut() = Some(state.clone());
-        let args = [
-            SLACK.to_variant(),
-            FLOOR_MARGIN.to_variant(),
-            light,
-            pre.get(&k.below),
-            pre.get(&k.above),
-        ];
-        state.call(&k.set_walk_rules, &args);
+        #[cfg(all(
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "volumes"
+        ))]
+        state
+            .clone()
+            .try_cast::<crate::player_state::GSSimPlayerState>()
+            .ok()?
+            .bind_mut()
+            .set_walk_rules(
+                SLACK,
+                FLOOR_MARGIN,
+                super::int(&light),
+                read(pre, &k.below),
+                read(pre, &k.above),
+            );
+        #[cfg(not(all(
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "volumes"
+        )))]
+        state.call(
+            &k.set_walk_rules,
+            &[
+                SLACK.to_variant(),
+                FLOOR_MARGIN.to_variant(),
+                light,
+                pre.get(&k.below),
+                pre.get(&k.above),
+            ],
+        );
         Some(())
     }
 
@@ -491,17 +581,20 @@ impl Passes {
         let wide = global("res://game/fc_arsenal_switches.gd")
             .is_some_and(|switches| read(&switches, &k.wide_lanes));
         let cooling = read(&body, &k.weapon_cooling_row) && read(&body, &k.cooling_lane);
-        let args = [
-            state.to_variant(),
-            on.players.to_variant(),
-            on.ids.to_variant(),
-            on.rows.to_variant(),
-            on.pairs.clone(),
-            on.tick.to_variant(),
-            (i64::from(cooling) | i64::from(wide) << 1).to_variant(),
-            super::thrown_slot()?,
-        ];
-        let said: i64 = native.call(&k.tell, &args).try_to().unwrap_or(-1);
+        let mut loops = native
+            .clone()
+            .try_cast::<crate::roster_walk::GSSimRosterWalk>()
+            .ok()?;
+        let said = loops.bind_mut().tell(
+            state.clone().try_cast().ok()?,
+            on.players.clone(),
+            on.ids.clone(),
+            on.rows.clone(),
+            on.pairs.try_to().ok()?,
+            on.tick,
+            i64::from(cooling) | i64::from(wide) << 1,
+            super::int(&super::thrown_slot()?),
+        );
         if said < 0 {
             add("FcRosterWalk", walk, &k.refused);
             return None;

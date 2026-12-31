@@ -130,7 +130,7 @@ impl GSSimRosterFill {
 
     /// Puts each of [param ids]' controllers in its row of [param controllers], which already has that many.
     #[func]
-    fn roster(&mut self, players: AnyDictionary, ids: AnyArray, controllers: AnyArray) {
+    pub(crate) fn roster(&mut self, players: AnyDictionary, ids: AnyArray, controllers: AnyArray) {
         crate::calls::hit("GSSimRosterFill.roster");
         self.heads.clear();
         self.limits.clear();
@@ -155,7 +155,7 @@ impl GSSimRosterFill {
     /// and answers 1 when it ticks plus 2 while later rows may count as idle, as [param idle_ok] says for the first; an idle
     /// row skips it. [param falls] gets each vertical speed by id, unless null. The rows gathered.
     #[func]
-    fn heads(
+    pub(crate) fn heads(
         &mut self,
         ids: AnyArray,
         pairs: AnyArray,
@@ -215,14 +215,14 @@ impl GSSimRosterFill {
 
     /// The roster row gathered first by [method heads]; -1 for none.
     #[func]
-    fn first(&self) -> i64 {
+    pub(crate) fn first(&self) -> i64 {
         crate::calls::hit("GSSimRosterFill.first");
         self.heads.first().map_or(-1, |h| h.row as i64)
     }
 
     /// The roster's rows, 0 where [method heads] gathered one and -1 elsewhere.
     #[func]
-    fn rows(&self) -> PackedInt32Array {
+    pub(crate) fn rows(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimRosterFill.rows");
         PackedInt32Array::from(&self.marks[..])
     }
@@ -232,7 +232,7 @@ impl GSSimRosterFill {
     /// is or [param all_clear] says so.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn apply(
+    pub(crate) fn apply(
         &mut self,
         tick: i64,
         delta: f64,

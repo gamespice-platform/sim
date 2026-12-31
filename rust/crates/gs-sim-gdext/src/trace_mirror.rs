@@ -424,7 +424,7 @@ impl GSSimTraceMirror {
     /// `sleeping_state_changed`; one that a script moves, hides or frees without that can show up to
     /// 15 calls late. Call it on the main thread once a tick, before the tick's queries.
     #[func]
-    fn sync_dynamic(&mut self) {
+    pub(crate) fn sync_dynamic(&mut self) {
         crate::calls::hit("GSSimTraceMirror.sync_dynamic");
         let before = self.movers.len();
         let mut moved = Vec::new();

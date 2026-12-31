@@ -141,7 +141,7 @@ impl GSSimRosterWalk {
     /// [param thrown]: the grenades' weapon slot. 1 told, 0 nobody to ask after, -1 when a script must do it all.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn tell(
+    pub(crate) fn tell(
         &mut self,
         state: Gd<GSSimPlayerState>,
         players: AnyDictionary,
@@ -286,7 +286,7 @@ impl GSSimRosterWalk {
     /// Each roster row's yaw where its body rests ([param motor_rows] holds [param none]) and no script moved it since
     /// gs-sim's row was written, NaN for the others.
     #[func]
-    fn rests(&self, motor_rows: PackedInt32Array, none: i32) -> PackedFloat64Array {
+    pub(crate) fn rests(&self, motor_rows: PackedInt32Array, none: i32) -> PackedFloat64Array {
         crate::calls::hit("GSSimRosterWalk.rests");
         let mut yaws = vec![f64::NAN; self.rows.len()];
         let k = &self.k;
@@ -310,7 +310,7 @@ impl GSSimRosterWalk {
     /// [param aims], those whose quiet turn may fire are in [method aim_rows]. True when `run_walk` settled a turn the
     /// marks did not.
     #[func]
-    fn stamp(
+    pub(crate) fn stamp(
         &mut self,
         tick: i64,
         out: PackedFloat64Array,
@@ -378,7 +378,7 @@ impl GSSimRosterWalk {
     /// One byte per roster row, 1 where the turn may be taken in a run (`span` of gs-player-controller's batch): settled or
     /// quiet at [param tick] by [method stamp], with its weapon turn taken in gs-sim after the loop. Empty when there is none.
     #[func]
-    fn spans(&self, tick: i64) -> PackedByteArray {
+    pub(crate) fn spans(&self, tick: i64) -> PackedByteArray {
         crate::calls::hit("GSSimRosterWalk.spans");
         let k = &self.k;
         let mut marked = vec![0_u8; self.rows.len()];

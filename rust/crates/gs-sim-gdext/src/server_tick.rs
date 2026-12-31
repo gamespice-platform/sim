@@ -275,7 +275,7 @@ impl GSSimServerTick {
     /// motor slot's run in this loop of [`Self::motor`]. A slot that did not run answers valid 0
     /// (counted in [`Self::counters`]' ninth value). [param slack] is the volume prefilter's.
     #[func]
-    fn post_head(
+    pub(crate) fn post_head(
         &mut self,
         rows: PackedFloat64Array,
         count: i64,
