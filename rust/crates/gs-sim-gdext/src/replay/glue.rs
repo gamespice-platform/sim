@@ -290,7 +290,7 @@ impl GSSimReplayGlue {
 
     /// `GSReplayRecorder.advance`.
     #[func]
-    fn advance(&self, tick: i64) -> Variant {
+    pub(crate) fn advance(&self, tick: i64) -> Variant {
         crate::calls::hit("GSSimReplayGlue.advance");
         let k = &self.k;
         let Some(mut of) = self.recording() else {

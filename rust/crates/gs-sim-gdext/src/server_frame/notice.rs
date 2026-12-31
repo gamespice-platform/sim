@@ -107,7 +107,7 @@ fn bounded(script: &mut Obj, raw: &VarDictionary) -> VarDictionary {
     }
     out
 }
-fn decode(payload: Variant) -> Option<Obj> {
+pub(crate) fn decode(payload: Variant) -> Option<Obj> {
     let mut script = TYPE.with(|s| s.clone())?;
     let mut notice = script.call("new", &[]).try_to::<Obj>().ok()?;
     let Ok(raw) = payload.try_to::<VarDictionary>() else {
@@ -190,7 +190,7 @@ impl GSSimServerNotice {
 #[godot_api(secondary)]
 impl GSSimServerFrameNode {
     #[func(gd_self)]
-    fn broadcast_notice(this: Gd<Self>, notice: Option<Obj>) -> i64 {
+    pub(crate) fn broadcast_notice(this: Gd<Self>, notice: Option<Obj>) -> i64 {
         let Some(mut notice) = notice else { return 0 };
         if empty(&mut notice) {
             return 0;
