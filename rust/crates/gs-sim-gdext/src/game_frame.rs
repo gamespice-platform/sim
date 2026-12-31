@@ -483,6 +483,9 @@ impl GSSimGameFrame {
             && let Some(mut relay) = obj(&node, "relay")
             && relay.has_method("drop_moved")
         {
+            #[cfg(feature = "net_core")]
+            crate::gs_net::game_runtime::avatar::drop_moved(&mut relay);
+            #[cfg(not(feature = "net_core"))]
             relay.call("drop_moved", &[]);
         }
         let every = num(&node, "auto_refresh_sec");
@@ -492,6 +495,9 @@ impl GSSimGameFrame {
         let idle = num(&node, "_idle") + delta;
         put(&mut node, "_idle", if idle < every { idle } else { 0.0 });
         if idle >= every {
+            #[cfg(feature = "net_core")]
+            crate::gs_net::game_runtime::avatar::refresh_all(&mut node);
+            #[cfg(not(feature = "net_core"))]
             node.call("_refresh_all", &[]);
         }
     }
@@ -546,12 +552,18 @@ impl GSSimGameFrame {
                         let wait = num(&node, "_ask_wait") - delta;
                         put(&mut node, "_ask_wait", wait);
                         if wait <= 0.0 {
+                            #[cfg(feature = "net_core")]
+                            crate::gs_net::game_runtime::avatar::ask(&mut node);
+                            #[cfg(not(feature = "net_core"))]
                             node.call("_ask", &[]);
                         }
                     }
                 }
                 None => {
                     // Lets go of a manager its owner freed.
+                    #[cfg(feature = "net_core")]
+                    crate::gs_net::game_runtime::avatar::live_net(&mut node);
+                    #[cfg(not(feature = "net_core"))]
                     node.call("_live_net", &[]);
                 }
             }
@@ -574,6 +586,9 @@ impl GSSimGameFrame {
         let models = obj(&node, "models").is_some_and(|m| m.get("ids").booleanize());
         if models || node.get("worn").booleanize() || node.get("_waiting").booleanize() {
             put(&mut node, "_wear_wait", WEAR_RETRY_SEC);
+            #[cfg(feature = "net_core")]
+            crate::gs_net::game_runtime::avatar::retry(&mut node);
+            #[cfg(not(feature = "net_core"))]
             node.call("_wear_again", &[]);
         }
     }

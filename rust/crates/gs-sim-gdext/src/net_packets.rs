@@ -956,6 +956,9 @@ impl GSSimNetPackets {
             if crate::smash::net::events::dispatch(&handler, &message) {
                 return;
             }
+            if crate::gs_net::game_runtime::avatar::dispatch(&handler, &message) {
+                return;
+            }
             handler.call(&[message]);
         } else if !has(&registry.get("_warned_missing"), &kind) {
             if REGISTRY.own(&registry) & 32 != 0 {
