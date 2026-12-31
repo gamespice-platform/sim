@@ -130,6 +130,16 @@ pub(super) fn complete(game: &mut Obj, player: &mut Obj, what: &str, target: i64
                 loot.call("use", vslice![target, player]);
             }
         }
+        #[cfg(all(
+            feature = "figure",
+            feature = "present",
+            feature = "crowd",
+            feature = "threat",
+            feature = "brain"
+        ))]
+        "repair" => {
+            crate::zz::boards::repair(game, target, Some(player.clone()));
+        }
         "deploy" => {
             if let Some(mut boxes) = obj(game, "boxes") {
                 if crate::zz_own::says_again(&boxes, &["deploy"]) {

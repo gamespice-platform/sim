@@ -11,6 +11,9 @@ use crate::{
 use godot::classes::{CollisionShape3D, MeshInstance3D};
 use godot::prelude::*;
 
+mod mend;
+pub(crate) use mend::repair;
+
 static HORDE: Stock = Stock::new(
     "zz_horde.gd",
     &[

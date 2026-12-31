@@ -124,7 +124,7 @@ pub(crate) fn tick_seconds(game: &Obj) -> f64 {
 }
 
 /// `ZzGame.world_mask`. The game keeps the answer for the layout it has.
-fn layer_mask(layout: &Obj, id: &str) -> i64 {
+pub(crate) fn layer_mask(layout: &Obj, id: &str) -> i64 {
     let layers = dict(layout, "_by_id");
     layers
         .get(&name(id))
