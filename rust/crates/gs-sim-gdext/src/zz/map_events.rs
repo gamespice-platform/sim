@@ -270,6 +270,69 @@ fn spawn(game: &Obj, row: &AnyDictionary) {
     }
 }
 
+fn spawn_object(objects: &mut Obj, object: i64, at: Vector3) -> i64 {
+    static OBJECTS: Stock = Stock::new("zz_map_objects.gd", &["spawn"]);
+    static LOOT: Stock = Stock::new("zz_loot.gd", &["exists"]);
+    if !OBJECTS.extends(objects) || OBJECTS.own(objects) != 0 {
+        return objects.call("spawn", vslice![object, at]).to();
+    }
+    let fraction = match object {
+        2 => 1.,
+        3 => 0.2,
+        4 => 0.4,
+        5 | 7 => 0.25,
+        6 | 8 => 0.45,
+        9 => 0.3,
+        _ => return -1,
+    };
+    if !at.is_finite() || at.length() > 20_000. {
+        return -1;
+    }
+    let Some(game) = obj(objects, "game") else {
+        return -1;
+    };
+    let Some(mut loot) = obj(&game, "loot") else {
+        return -1;
+    };
+    let mut lying = Array::<i64>::new();
+    let entries = crate::zz_asks::dict(&loot, "entries");
+    let custom = !LOOT.extends(&loot) || LOOT.own(&loot) != 0;
+    for id in objects.get("_lying").to::<Array<i64>>().iter_shared() {
+        let exists = if custom {
+            loot.call("exists", vslice![id]).booleanize()
+        } else {
+            entries.contains_key(id)
+        };
+        if exists {
+            lying.push(id);
+        }
+    }
+    objects.set("_lying", &lying.to_variant());
+    let made = int(objects, "_made");
+    if lying.len() >= 12 || made >= 48 {
+        return -1;
+    }
+    let ground = super::loot::ray(&game, at + Vector3::UP * 0.5, at + Vector3::DOWN * 3.);
+    let kind = StringName::from(if object == 2 { "medkit" } else { "ammo" });
+    let id = super::loot::add(
+        &mut loot,
+        kind,
+        StringName::new(),
+        if ground == Vector3::INF { at } else { ground },
+        120.,
+        0,
+    );
+    if object != 2
+        && let Some(row) = entries.get(id)
+        && let Ok(mut row) = row.try_to::<VarDictionary>()
+    {
+        row.set("fraction", fraction);
+    }
+    lying.push(id);
+    objects.set("_made", &(made + 1).to_variant());
+    id
+}
+
 fn object_place(game: &mut Obj, row: &AnyDictionary) -> Vector3 {
     if GAME.own(game) & 128 != 0 {
         return game.call("_object_place", vslice![row]).to();
@@ -286,10 +349,7 @@ fn object_place(game: &mut Obj, row: &AnyDictionary) -> Vector3 {
     let Some(mut map) = obj(game, "map") else {
         return Vector3::INF;
     };
-    let Ok(node) = map
-        .call("moving_node_named", vslice![name])
-        .try_to::<Gd<Node3D>>()
-    else {
+    let Some(node) = crate::zz_asks::starts::named(&mut map, &name) else {
         return Vector3::INF;
     };
     let mut bounds: Option<Aabb> = None;
@@ -444,7 +504,7 @@ fn event(game: &mut Obj, kind: &str, row: &AnyDictionary) {
         "spawn_object" if flag(game, "authoritative") => {
             if let Some(mut objects) = obj(game, "map_objects") {
                 let at = object_place(game, row);
-                objects.call("spawn", vslice![number(row, "object", 0), at]);
+                spawn_object(&mut objects, number(row, "object", 0), at);
             }
         }
         "damage_force" => {
@@ -475,6 +535,10 @@ impl GSSimZzTick {
         }
     }
     #[func(gd_self)]
+    fn spawn_map_object(mut objects: Obj, object: i64, at: Vector3) -> i64 {
+        spawn_object(&mut objects, object, at)
+    }
+    #[func]
     fn connect_toy_blast(this: Gd<Self>, mut game: Obj) {
         let bound = varray![&game];
         game.connect("exploded", &this.callable("toy_blast").bindv(&bound));
@@ -570,13 +634,7 @@ pub(crate) fn body_event(game: &mut Obj, told: &[Variant]) {
     {
         (at, yaw)
     } else {
-        let spot = map
-            .call("spawn", vslice!["survivors", 0i64])
-            .to::<godot::builtin::AnyArray>();
-        let (Some(at), Some(yaw)) = (spot.get(0), spot.get(1)) else {
-            return;
-        };
-        (at.to(), crate::game_frame::float(&yaw))
+        crate::zz_asks::starts::start(&mut map, &GString::from("survivors"), 0)
     };
     super::volume_contacts::warp_player(&mut player, at, yaw);
     if what != 1

@@ -2,6 +2,7 @@
 //! small script methods of the same names, without a script call each.
 
 use godot::builtin::{AnyArray, AnyDictionary};
+pub(crate) mod starts;
 use godot::prelude::*;
 
 use crate::game_frame::{float, num, obj};
@@ -529,6 +530,9 @@ pub(crate) fn ladder_boxes(mechanics: &mut Obj) -> Variant {
         if let Some(ents) = obj(mechanics, "_ents") {
             for volume in list(&ents, "volumes").iter_shared().filter_map(as_obj) {
                 if volume.get("kind").to_string() == "ladder" {
+                    #[cfg(all(feature = "movers", feature = "volumes"))]
+                    let boxes = crate::map_geometry::boxes(&volume);
+                    #[cfg(not(all(feature = "movers", feature = "volumes")))]
                     let boxes = volume.clone().call("brush_boxes", &[]).to::<Array<Aabb>>();
                     ladders.extend_array(&boxes);
                 }

@@ -1049,3 +1049,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1044 | Handle Hungario split, impact, feeding and field placement natively. |
 | 1045 | Build view hand skeletons and procedural finger fallback in Rust. |
 | 1046 | Stage killcam arms and mount replay hands natively. |
+| 1047 | Filter starts, re-place players and resolve object loot and ladders in Rust. |

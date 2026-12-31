@@ -73,8 +73,8 @@ fn corners(set: &[Plane]) -> Option<Aabb> {
     room
 }
 
-fn boxes(volume: &Obj) -> Array<Aabb> {
-    if VOLUME.own(volume) & 1 != 0 {
+pub(crate) fn boxes(volume: &Obj) -> Array<Aabb> {
+    if !VOLUME.extends(volume) || VOLUME.own(volume) & 1 != 0 {
         return volume
             .clone()
             .call("brush_boxes", &[])
