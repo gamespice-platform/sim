@@ -4,6 +4,8 @@ use crate::stock::Stock;
 
 #[cfg(feature = "remote_render")]
 mod confirmed;
+#[cfg(feature = "remote_render")]
+mod remote;
 mod used;
 
 static KICK: Stock = Stock::new("gs_weapon_recoil.gd", &["kick_outcome", "kick"]);

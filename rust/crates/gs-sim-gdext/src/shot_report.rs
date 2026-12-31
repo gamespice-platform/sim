@@ -137,7 +137,7 @@ fn stream(v: &Variant) -> Option<Gd<AudioStream>> {
 }
 
 /// `AwShotLayers.shot_class`: the stock class, or none.
-fn stock_class(class: &StringName) -> Option<StringName> {
+pub(crate) fn stock_class(class: &StringName) -> Option<StringName> {
     let name = class.to_string();
     if name == "suppressed" {
         return Some("light".into());

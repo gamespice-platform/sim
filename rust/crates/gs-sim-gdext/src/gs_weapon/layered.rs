@@ -37,7 +37,7 @@ pub(super) fn new() -> Option<Gd<Node>> {
 
 use super::aw_sound::table;
 
-fn gun_shot(gun: &StringName) -> Option<Obj> {
+pub(crate) fn gun_shot(gun: &StringName) -> Option<Obj> {
     let guns = try_load::<Script>(GUNS).ok()?;
     let pack = try_load::<Script>(PACK).ok()?;
     let layers = try_load::<Script>(LAYERS).ok()?;
