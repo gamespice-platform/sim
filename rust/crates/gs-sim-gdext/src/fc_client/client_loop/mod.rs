@@ -11,6 +11,7 @@ pub(crate) mod input;
 pub(crate) mod net_tick;
 mod nodes;
 mod step;
+mod spawn;
 mod sway;
 pub(crate) mod tick_cost;
 

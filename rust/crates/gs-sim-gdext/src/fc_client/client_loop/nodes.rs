@@ -18,6 +18,10 @@ pub struct GSSimFcClientNode {
 #[godot_api]
 impl GSSimFcClientNode {
     #[func(gd_self)]
+    fn _on_local_spawn(this: Gd<Self>, at: Transform3D) {
+        super::spawn::local(&mut this.upcast(), at);
+    }
+    #[func(gd_self)]
     fn _ask_respawn(this: Gd<Self>) {
         super::input::ask_respawn(&mut this.upcast());
     }

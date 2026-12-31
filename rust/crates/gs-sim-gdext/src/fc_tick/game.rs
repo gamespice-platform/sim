@@ -34,6 +34,11 @@ pub struct GSSimFcTickGame {}
 
 #[godot_api]
 impl GSSimFcTickGame {
+    #[func]
+    fn player_spawned(&self, mut player: Gd<Object>, mut stack: Gd<Object>) {
+        super::class_spawn::spawned(&mut stack, &mut player);
+    }
+
     #[cfg(feature = "weapon")]
     #[func]
     fn give_bot_loadout(mut game: Gd<Object>, mut player: Gd<Object>) -> bool {

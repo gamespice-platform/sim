@@ -18,6 +18,7 @@ pub(crate) mod bridge;
 mod bridge_commands;
 mod bullets;
 pub(crate) mod client_bits;
+mod class_spawn;
 pub(crate) mod driver;
 #[cfg(feature="spawn")]
 mod director;
