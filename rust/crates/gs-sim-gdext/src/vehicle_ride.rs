@@ -1,4 +1,5 @@
 //! Seat admission, exit clearance and the driver's command.
+mod lifecycle;
 use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;
@@ -6,6 +7,7 @@ use crate::vehicle_people::{body, lives, speed};
 use godot::builtin::AnyArray;
 use godot::classes::{CapsuleShape3D, CollisionObject3D, PhysicsShapeQueryParameters3D};
 use godot::prelude::*;
+pub(crate) use lifecycle::damage;
 type Obj = Gd<Object>;
 static RIDE: Stock = Stock::new(
     "gs_vehicle_ride.gd",
@@ -385,10 +387,10 @@ pub(crate) fn deferred(spawner: &mut Obj) {
                 }
             }
             "destroy" => {
-                spawner.call("_destroy_now", vslice![vehicle, id, entry.at("by")]);
+                lifecycle::destroy_now(spawner, &mut vehicle, id, &entry.at("by").to());
             }
             "remove" => {
-                spawner.call("_remove_now", vslice![vehicle, id, entry.at("reason")]);
+                lifecycle::remove_now(spawner, &mut vehicle, id, &entry.at("reason").to());
             }
             _ => {}
         }
