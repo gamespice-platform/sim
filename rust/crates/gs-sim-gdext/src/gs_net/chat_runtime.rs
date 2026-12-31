@@ -22,6 +22,10 @@ static MUTE: Stock = Stock::new(
         "save_list",
         "_row_for",
         "_name_muted",
+        "refresh",
+        "_watch_link",
+        "_on_board",
+        "set_roster",
     ],
 );
 pub(super) const KIND: [&str; 7] = [
@@ -417,6 +421,97 @@ fn set_roster(mut host: Obj, rows: AnyArray, you: i64) {
     }
     apply_voices(&host);
 }
+/// The bodies below answer for the stock class; whoever calls one asks for an override first, so
+/// a script's `super` call never comes back to itself.
+///
+/// One scoreboard from the server: the rows and this client's own userid.
+fn board(host: &Obj, snapshot: AnyDictionary) {
+    let snapshot = crate::any_dict::read(snapshot);
+    let rows = snapshot
+        .get("players")
+        .and_then(|v| v.try_to::<AnyArray>().ok())
+        .unwrap_or_else(crate::any_dict::no_array);
+    let you = number(&snapshot, "you");
+    if MUTE.own(host) & 512 != 0 {
+        host.clone()
+            .call("set_roster", &[rows.to_variant(), you.to_variant()]);
+    } else {
+        set_roster(host.clone(), rows, you);
+    }
+}
+/// Connects to the client link, again whenever it is a different one. The shell's link
+/// outlives every game; a game run alone publishes its own.
+fn watch_link(host: &Obj) -> Option<Obj> {
+    let mut host = host.clone();
+    let mut link = host
+        .get("link")
+        .try_to::<Obj>()
+        .ok()
+        .or_else(|| super::content::platform::service("gs_client_link"))
+        .filter(Gd::is_instance_valid)?;
+    let before = host
+        .get("_watched")
+        .try_to::<Gd<WeakRef>>()
+        .ok()
+        .and_then(|held| held.get_ref().try_to::<Obj>().ok());
+    if before.is_some_and(|old| old == link) {
+        return Some(link);
+    }
+    host.set("_watched", &godot::global::weakref(&link.to_variant()));
+    // A new game is a new set of peers to a server that kept everybody's session.
+    for (signal, method) in [
+        ("scoreboard_received", "_on_board"),
+        ("spawned", "_on_rejoined"),
+        ("game_changed", "_on_rejoined"),
+    ] {
+        let heard = Callable::from_object_method(&host, method);
+        if link.has_signal(signal) && !link.is_connected(signal, &heard) {
+            link.connect(signal, &heard);
+        }
+    }
+    if let Ok(held) = link.get("scoreboard").try_to::<AnyDictionary>()
+        && !held.is_empty()
+    {
+        if MUTE.own(&host) & 256 != 0 {
+            host.call("_on_board", &[held.to_variant()]);
+        } else {
+            board(&host, held);
+        }
+    }
+    Some(link)
+}
+/// Asks the server for one roster, if there is a server to ask.
+fn refresh(host: &Obj) {
+    let link = if MUTE.own(host) & 128 != 0 {
+        host.clone().call("_watch_link", &[]).try_to::<Obj>().ok()
+    } else {
+        watch_link(host)
+    };
+    if let Some(mut link) = link
+        && link.has_method("request_scoreboard")
+    {
+        link.call("request_scoreboard", &[]);
+    }
+}
+/// One roster request, and the timer for the next.
+fn poll(mut host: Obj) {
+    let every = host.get("refresh_sec").to::<f64>();
+    let tree = godot::classes::Engine::singleton()
+        .get_main_loop()
+        .and_then(|main| main.try_cast::<godot::classes::SceneTree>().ok());
+    let Some(mut tree) = tree.filter(|_| every > 0.0) else {
+        host.set("_ticking", &false.to_variant());
+        return;
+    };
+    if MUTE.own(&host) & 64 != 0 {
+        host.call("refresh", &[]);
+    } else {
+        refresh(&host);
+    }
+    if let Some(mut timer) = tree.create_timer(every) {
+        timer.connect("timeout", &Callable::from_object_method(&host, "_tick"));
+    }
+}
 #[derive(GodotClass)]
 #[class(base=RefCounted,init)]
 pub struct GSSimChatSelfMute {
@@ -439,6 +534,26 @@ impl GSSimChatSelfMute {
     #[func(gd_self)]
     fn is_muted_line(this: Gd<Self>, wire: VarDictionary) -> bool {
         is_muted(&this.upcast(), &name(&wire, "d"), &name(&wire, "s"))
+    }
+    #[func(gd_self)]
+    fn _on_board(this: Gd<Self>, snapshot: AnyDictionary) {
+        crate::calls::hit("GSSimChatSelfMute._on_board");
+        board(&this.upcast(), snapshot);
+    }
+    #[func(gd_self)]
+    fn _watch_link(this: Gd<Self>) -> Option<Obj> {
+        crate::calls::hit("GSSimChatSelfMute._watch_link");
+        watch_link(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn refresh(this: Gd<Self>) {
+        crate::calls::hit("GSSimChatSelfMute.refresh");
+        refresh(&this.upcast());
+    }
+    #[func(gd_self)]
+    fn _tick(this: Gd<Self>) {
+        crate::calls::hit("GSSimChatSelfMute._tick");
+        poll(this.upcast());
     }
     #[func(gd_self)]
     fn _row_for(this: Gd<Self>, sender: GString, name: GString) -> VarDictionary {
