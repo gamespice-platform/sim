@@ -88,7 +88,7 @@ fn passes(combat: &mut Gd<Object>, spawn: &Gd<Object>) -> Option<AnyArray> {
 }
 
 /// Launches `spawn` as the new `flying`, for `layer` (fc_projectiles.gd).
-pub(super) fn launch(layer: &mut Gd<Object>, spawn: &mut Gd<Object>, flying: &mut Gd<Object>) {
+pub(crate) fn launch(layer: &mut Gd<Object>, spawn: &mut Gd<Object>, flying: &mut Gd<Object>) {
     let mut combat = object(layer, "_combat");
     let authority = combat
         .as_ref()

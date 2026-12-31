@@ -150,6 +150,9 @@ fn event(mut bridge: Obj, message: Obj) {
         10 => {
             let launch = Wire::read_launch(reader(&message));
             if ok(&launch) {
+                #[cfg(feature = "motor")]
+                super::received::launch(&mut bridge, launch);
+                #[cfg(not(feature = "motor"))]
                 bridge.call("_mirror_launch", &[launch.to_variant()]);
             }
         }
@@ -193,6 +196,9 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
             if ok(&rules) {
                 let rules = field(&rules, "rules");
                 bridge.call("_follow_weapon_set", std::slice::from_ref(&rules));
+                #[cfg(feature = "motor")]
+                super::received::rules(&mut game, rules.to());
+                #[cfg(not(feature = "motor"))]
                 game.call("set_movement_rules", &[rules]);
             }
         }
@@ -253,6 +259,9 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
         17 => {
             let jail = Wire::read_jail(reader(&message));
             if ok(&jail) {
+                #[cfg(feature = "motor")]
+                super::received::jail(&mut game, jail);
+                #[cfg(not(feature = "motor"))]
                 game.call("apply_jail_state", &[jail.to_variant()]);
             }
         }
@@ -267,6 +276,21 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
                 let weapon = weapon_at(&bridge, index).to_variant();
                 #[cfg(not(feature = "motor"))]
                 let weapon = _content.call("weapon_at", &[field(&bullet, "weapon")]);
+                #[cfg(feature = "motor")]
+                if let Ok(native) = flights
+                    .clone()
+                    .try_cast::<crate::fc_tick::bullets::GSSimFcBullets>()
+                {
+                    native.bind().fly(
+                        game,
+                        int(&field(&bullet, "id")),
+                        weapon.to(),
+                        field(&bullet, "origin").to(),
+                        field(&bullet, "velocity").to(),
+                        int(&field(&bullet, "owner")),
+                    );
+                    return;
+                }
                 flights.call(
                     "fly",
                     &[
@@ -285,6 +309,14 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
             if ok(&ended)
                 && let Some(mut flights) = obj(&game, "bullet_flights")
             {
+                #[cfg(feature = "motor")]
+                if let Ok(native) = flights
+                    .clone()
+                    .try_cast::<crate::fc_tick::bullets::GSSimFcBullets>()
+                {
+                    native.bind().end(game, int(&field(&ended, "id")));
+                    return;
+                }
                 flights.call("end", &[game.to_variant(), field(&ended, "id")]);
             }
         }
@@ -303,6 +335,9 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
             {
                 let told = godot::classes::Json::parse_string(&bytes.get_string_from_utf8());
                 if told.get_type() == VariantType::DICTIONARY {
+                    #[cfg(feature = "motor")]
+                    super::received::map(&mut map, &game, told.to());
+                    #[cfg(not(feature = "motor"))]
                     map.call("take", &[game.to_variant(), told]);
                 }
             }
@@ -321,6 +356,9 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
         }
         29 => {
             if let Some(mut objectives) = obj(&game, "objectives") {
+                #[cfg(feature = "motor")]
+                super::received::objective(&mut objectives, body(&message).get_string_from_utf8());
+                #[cfg(not(feature = "motor"))]
                 objectives.call(
                     "apply_ctf_text",
                     &[body(&message).get_string_from_utf8().to_variant()],
@@ -328,6 +366,9 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
             }
         }
         30 => {
+            #[cfg(feature = "motor")]
+            super::received::teams(&mut game, body(&message).get_string_from_utf8());
+            #[cfg(not(feature = "motor"))]
             game.call(
                 "apply_teams_text",
                 &[body(&message).get_string_from_utf8().to_variant()],
@@ -402,6 +443,9 @@ fn request(mut bridge: Obj, message: Obj) {
                 && let Some(mut pov) = obj(&bridge, "KillPov")
             {
                 let degrees = Wire::read_fov(reader(&message));
+                #[cfg(feature = "motor")]
+                super::received::lens(&bridge, who, degrees);
+                #[cfg(not(feature = "motor"))]
                 pov.call(
                     "note_field_of_view",
                     &[who.to_variant(), degrees.to_variant()],
@@ -409,6 +453,9 @@ fn request(mut bridge: Obj, message: Obj) {
             }
         }
         6 | 8 => {
+            #[cfg(feature = "motor")]
+            super::received::attach(&bridge, who, reader(&message), kind == 8);
+            #[cfg(not(feature = "motor"))]
             if let Some(mut attach) = obj(&bridge, "FcAttach") {
                 attach.call(
                     "serve_wearer",
@@ -575,6 +622,11 @@ fn more(bridge: &mut Obj, message: &Obj) -> bool {
             true
         }
         #[cfg(feature = "motor")]
+        2 => {
+            super::received::wait(bridge, reader);
+            true
+        }
+        #[cfg(feature = "motor")]
         5 | 6 => {
             super::air_wire::receive(bridge, code, reader);
             true
@@ -709,7 +761,7 @@ mod outgoing;
 pub(super) mod weapons;
 
 #[cfg(feature = "motor")]
-fn weapon_at(bridge: &Obj, index: i64) -> StringName {
+pub(super) fn weapon_at(bridge: &Obj, index: i64) -> StringName {
     let ids = crate::fc_tick::bridge::weapon_ids(bridge);
     if index < 1 {
         return StringName::new();

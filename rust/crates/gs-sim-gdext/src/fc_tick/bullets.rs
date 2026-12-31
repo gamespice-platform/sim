@@ -114,7 +114,7 @@ impl GSSimFcBullets {
     /// A bullet the server announced (BULLET) flies the same path here for a tracer. False when ballistics is off here,
     /// the weapon is unknown, or the copies are full.
     #[func]
-    fn fly(
+    pub(crate) fn fly(
         &self,
         mut game: Gd<Object>,
         server_id: i64,
@@ -168,7 +168,7 @@ impl GSSimFcBullets {
 
     /// The server ended bullet `server_id` (BULLET_END).
     #[func]
-    fn end(&self, game: Gd<Object>, server_id: i64) {
+    pub(crate) fn end(&self, game: Gd<Object>, server_id: i64) {
         crate::calls::hit("GSSimFcBullets.end");
         let ids = game.get("_mirror_ids");
         let key = server_id.to_variant();

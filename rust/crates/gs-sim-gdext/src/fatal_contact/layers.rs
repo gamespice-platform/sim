@@ -205,15 +205,11 @@ impl GSSimFcTransportNode {
     }
     #[func(gd_self)]
     fn _on_respawn_wait_started(this: Gd<Self>, victim: i64, seconds: f64) {
-        let mut w = gs_sim_snapshot::Writer::new();
-        w.write_varint(2);
-        w.write_varint(victim);
-        w.write_varint((seconds * 1000.).round().max(0.) as i64);
         crate::fatal_contact::send::event(
             &mut this.upcast(),
             0,
             31,
-            PackedByteArray::from(w.bytes),
+            super::received::write_wait(victim, seconds),
         );
     }
 }
