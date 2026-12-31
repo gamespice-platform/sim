@@ -119,13 +119,34 @@ fn plate(p: &mut Piece, rect: Rect2, fill: Color, radius: i32, edge: Color, bord
     }
 }
 
-fn texture(p: &Piece, path: &str) -> Option<Gd<Texture2D>> {
-    let mut art = obj(p.upcast_ref(), "_native_ink")?;
-    let cache = art.get("_textures").to::<VarDictionary>();
+pub(super) fn texture(p: &Piece, path: &str) -> Option<Gd<Texture2D>> {
+    let art = obj(p.upcast_ref(), "_native_ink")?;
+    let mut cache = art.get("_textures").to::<VarDictionary>();
     if let Some(v) = cache.get(path) {
         return v.try_to().ok();
     }
-    art.call("texture", vslice![path]).try_to().ok()
+    let src = art
+        .clone()
+        .try_cast::<godot::classes::Script>()
+        .ok()?
+        .get_path()
+        .to_string();
+    let dir = src
+        .strip_suffix("game/fc_hud_glance.gd")
+        .unwrap_or("res://");
+    let file = if path.starts_with(dir) {
+        path.to_owned()
+    } else {
+        format!("{}{}", dir, path.trim_start_matches("res://"))
+    };
+    let tex = try_load::<Texture2D>(&file).ok();
+    let pending = godot::classes::ProjectSettings::singleton()
+        .get_setting("gs_cloud/late_groups/pending")
+        .booleanize();
+    if tex.is_some() || !pending {
+        cache.set(path, tex.to_variant());
+    }
+    tex
 }
 
 fn icon(

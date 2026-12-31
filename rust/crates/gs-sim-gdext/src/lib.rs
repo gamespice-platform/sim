@@ -348,6 +348,7 @@ mod hazards;
 mod health_tag;
 mod hud_piece;
 mod hud_widgets;
+mod icon_sheet;
 mod input_gates;
 #[cfg(feature = "present")]
 mod held_light;

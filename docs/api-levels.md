@@ -939,3 +939,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 934 | Resolve Zombie Zone sentries, flashbangs, plague and movement effects in Rust. |
 | 935 | Move session queries, adverts and RCON packet framing into Rust. |
 | 936 | Handle killview clip playback, camera handover and cancellation in Rust. |
+| 937 | Resolve sprite sheets, profile overrides, atlas crops and flat icons in Rust. |

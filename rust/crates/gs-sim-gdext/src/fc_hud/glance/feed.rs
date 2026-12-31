@@ -18,23 +18,9 @@ fn picture(p: &Piece, style: Option<&Obj>, id: &StringName) -> Option<Gd<Texture
         return None;
     }
     if let Some(style) = style
-        && style.get("style").stringify() != "silhouette"
+        && let Some(tex) = crate::icon_sheet::weapon(&mut style.clone(), id)
     {
-        let mut style = style.clone();
-        if let Some(set) = obj(&style, "_set") {
-            let key = set
-                .get("_by_id")
-                .to::<VarDictionary>()
-                .get(id)
-                .unwrap_or_else(|| id.to_variant());
-            let cache = set.get("_cache").to::<VarDictionary>();
-            if let Some(tex) = cache.get(&key).and_then(|v| v.try_to().ok()) {
-                return Some(tex);
-            }
-        }
-        if let Ok(tex) = style.call("texture", vslice![id]).try_to() {
-            return Some(tex);
-        }
+        return Some(tex);
     }
     texture(p, &format!("res://assets/weapon_icons/{id}.png"))
 }
@@ -48,13 +34,7 @@ fn halo(p: &mut Piece, style: &Obj, id: &StringName, at: Vector2, fade: f32) {
     };
     let tint = opacity(Color::WHITE, 0.9);
     let tag = StringName::default();
-    let key = varray![id, tag, tint, set.get("profile")];
-    let raw = set
-        .get("_flat_cache")
-        .to::<VarDictionary>()
-        .get(&key)
-        .unwrap_or_else(|| set.call("silhouette_for", vslice![id, tag, tint]));
-    if let Ok(tex) = raw.try_to::<Gd<Texture2D>>() {
+    if let Some(tex) = crate::icon_sheet::halo(&mut set, id, &tag, tint) {
         for offset in [Vector2::LEFT, Vector2::RIGHT, Vector2::UP, Vector2::DOWN] {
             icon(
                 p,

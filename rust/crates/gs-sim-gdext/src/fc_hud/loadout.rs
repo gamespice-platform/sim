@@ -61,7 +61,19 @@ fn picture(bar: &mut Gd<Control>, id: &StringName, horizontal: bool) -> (Variant
     let mut icon = icons.get(id).unwrap_or_default();
     if icon.is_nil() {
         // Asset discovery and loading happen once for an equipped id.
-        icon = bar.call("_load_slot_icon", vslice![id]);
+        static ICON: Stock = Stock::new("fc_hud_glance.gd", &["_load_slot_icon"]);
+        icon = if ICON.own(bar) != 0 {
+            bar.call("_load_slot_icon", vslice![id])
+        } else {
+            let style =
+                obj(bar.upcast_ref(), "_native_icons").and_then(|class| obj(&class, "shared"));
+            style
+                .and_then(|mut style| crate::icon_sheet::weapon(&mut style, id))
+                .or_else(|| {
+                    super::glance::texture(bar, &format!("res://assets/weapon_icons/{id}.png"))
+                })
+                .to_variant()
+        };
         if !icon.is_nil() {
             icons.set(id, &icon);
         }

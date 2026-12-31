@@ -120,6 +120,9 @@ fn used(p: &mut Piece, icon: &Gd<Texture2D>) -> Rect2 {
     if SLOTS.own(p) & 256 != 0 {
         return p.call("_used_rect", vslice![icon]).to();
     }
+    if icon.is_class("ViewportTexture") {
+        return Rect2::new(Vector2::ZERO, icon.get_size());
+    }
     let id = icon.instance_id().to_i64();
     let mut cache = p.get("_used").to::<VarDictionary>();
     if let Some(rect) = cache.get(id) {
