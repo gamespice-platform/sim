@@ -199,3 +199,85 @@ pub(crate) fn snap(mut hull: Obj, feet: Vector3) -> Vector3 {
     };
     value.try_to().unwrap_or(feet)
 }
+
+/// The hull view of a game whose commands name what the sender drew (`mm_hull_view.gd`, `hs_hull_view.gd`,
+/// `sc_hull_view.gd`): the grid every player's feet are recorded on each tick, and the calls a subclass's `super` reaches.
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimNetHullView {}
+
+#[godot_api]
+impl GSSimNetHullView {
+    /// `feet` as the wire carries them; the view's `snap_fn`.
+    #[func(gd_self)]
+    fn _snap(this: Gd<Self>, feet: Vector3) -> Vector3 {
+        snap(this.upcast(), feet)
+    }
+
+    /// Server, after the tick's moves: every player's feet on the wire's grid, kept while players are solid.
+    #[func(gd_self)]
+    fn record(this: Gd<Self>, tick: i64) {
+        crate::calls::hit("GSSimNetHullView.record");
+        let hull = this.upcast::<Object>();
+        let (Some(game), Some(mut view)) = (child(&hull, "_game"), child(&hull, "view")) else {
+            return;
+        };
+        if !child(&game, "body_rules").is_some_and(|rules| rules.get("solid").booleanize()) {
+            return;
+        }
+        let seconds = child(&game, "combat")
+            .and_then(|combat| child(&combat, "config"))
+            .map_or(1.0, |config| {
+                crate::game_frame::num(&config, "max_rewind_ms") / 1000.0
+            });
+        let ticks = (seconds * crate::game_frame::num(&game, "tick_rate")).ceil() as i64;
+        view.set("capacity", &(ticks + 4).to_variant());
+        let mut feet = VarDictionary::new();
+        for (key, player) in crate::any_dict::element(&game.get("players")).iter_shared() {
+            if let Some(state) = object(&player)
+                .and_then(|player| child(&player, "controller"))
+                .and_then(|controller| child(&controller, "state"))
+            {
+                feet.set(&key, &state.get("position"));
+            }
+        }
+        view.call("record", vslice![tick, feet]);
+    }
+
+    /// Client, building a command for `tick`: the lag and bracket as this client draws the others now, kept on `mine`
+    /// (its own behaviour) for the predicted step. None when the rules are off or the interpolator is not running yet.
+    #[cfg(feature = "net_bits")]
+    #[func(gd_self)]
+    fn fill(this: Gd<Self>, mut command: Obj, tick: i64, mine: Variant) {
+        crate::calls::hit("GSSimNetHullView.fill");
+        let hull = this.upcast::<Object>();
+        let (fields, kept) = if VIEWS[NAMED_HULL].extends(&hull) {
+            (
+                ["hull_lag_q", "hull_back", "hull_span"],
+                ["last_hull_q", "last_hull_back", "last_hull_span", "last_hull_tick"],
+            )
+        } else {
+            (
+                ["view_lag_q", "view_back", "view_span"],
+                ["last_view_q", "last_view_back", "last_view_span", "last_view_tick"],
+            )
+        };
+        for (field, none) in fields.iter().zip([-1i64, -1, 0]) {
+            command.set(*field, &none.to_variant());
+        }
+        let on = child(&hull, "_game")
+            .and_then(|game| child(&game, "body_rules"))
+            .is_some_and(|rules| {
+                rules.get("solid").booleanize() && rules.get("unlag").booleanize()
+            });
+        if on && let Some(net) = child(&hull, "_net") {
+            crate::gs_net::game_io::fill_view(&mut command, &net, tick, fields);
+        }
+        if let Some(mut mine) = object(&mine) {
+            for (field, to) in fields.iter().zip(kept) {
+                mine.set(to, &command.get(*field));
+            }
+            mine.set(kept[3], &tick.to_variant());
+        }
+    }
+}
