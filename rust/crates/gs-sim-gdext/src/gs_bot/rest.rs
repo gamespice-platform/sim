@@ -5,10 +5,10 @@ mod api;
 
 use super::finish::{self, Think};
 use super::{sensed, sync, walked};
+use crate::bots::GSSimBotSenses;
 use crate::brain::GSSimBotMind;
 use crate::brain_think::stage;
 use crate::names::{held, names, read, write};
-use crate::sense::GSSimBotSenses;
 use crate::stock::Stock;
 use godot::prelude::*;
 use gs_sim_brain::fight;

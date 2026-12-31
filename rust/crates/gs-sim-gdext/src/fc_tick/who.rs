@@ -341,7 +341,7 @@ pub(super) fn hold(game: &Gd<Object>, id: i64, player: &Gd<Object>, on: bool) ->
 /// The game's own answers, for its script methods of the same names; a class that overrides one still reaches these.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-struct GSSimFcWho {}
+pub(super) struct GSSimFcWho {}
 
 #[godot_api]
 impl GSSimFcWho {

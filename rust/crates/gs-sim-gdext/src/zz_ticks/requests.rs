@@ -1,5 +1,6 @@
 //! The transport supplies the peer id. Client requests carry only the intent and its data.
 #[cfg(feature = "weapon")]
+#[path = "requests/fittings.rs"]
 pub(crate) mod fittings;
 use super::{GSSimZzNetworkNode, Obj, ask, at, flag, int, obj, real};
 use crate::net_bits::stream::write_text;

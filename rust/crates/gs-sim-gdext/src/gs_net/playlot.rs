@@ -145,7 +145,6 @@ fn watch(bridge: &Obj, game: &Obj) {
 #[path = "playlot/events.rs"]
 mod events;
 mod gear;
-#[path = "playlot/inventory.rs"]
 mod inventory;
 mod joins;
 mod wire;
