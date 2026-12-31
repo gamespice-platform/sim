@@ -148,7 +148,7 @@ fn movement(def: &Obj, tunables: &mut Obj) {
     }
 }
 
-fn slide(t: &mut Obj, config: Option<&Obj>, rules: Option<Obj>) {
+pub(super) fn slide(t: &mut Obj, config: Option<&Obj>, rules: Option<Obj>) {
     let max = config.map_or_else(|| num(t, "slide_max_speed"), |c| num(c, "slide_max_speed"));
     let sprint = config.is_some_and(|c| flag(c, "sprint_enabled"));
     if let Some(mut rules) = rules

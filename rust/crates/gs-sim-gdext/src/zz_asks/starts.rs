@@ -26,7 +26,7 @@ static LAYER: Stock = Stock::new("gs_physics_layer.gd", &["mask"]);
 static GATE: Stock = Stock::new("gs_tick_gate.gd", &["run", "waits"]);
 const HEIGHT: f32 = 1.83;
 
-fn player_mask(layout: &mut Obj) -> u32 {
+pub(super) fn player_mask(layout: &mut Obj) -> u32 {
     if PHYSICS.extends(layout) && PHYSICS.own(layout) == 0 && flag(layout, "_built") {
         let layers = dict(layout, "_by_id");
         if let Some(layer) = layers

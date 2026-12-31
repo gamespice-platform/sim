@@ -1062,3 +1062,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1057 | Apply concussion, blast cover and weapon sway directly in Rust. |
 | 1058 | Admit riders, check exits, transfer seats and send driver commands in Rust. |
 | 1059 | Attach and release the death camera and resolve body break and drop timing natively. |
+| 1060 | Apply body constraints, collision exclusions and water rules in Rust. |
