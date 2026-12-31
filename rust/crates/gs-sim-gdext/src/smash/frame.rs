@@ -50,12 +50,133 @@ fn touch(client: &mut Obj) {
     }
 }
 
+/// `frame` records one drawn frame, `_apply` puts one replayed frame on screen; both are only an override's now.
+static KILLCAM: Stock = Stock::new("sc_killcam.gd", &["frame", "_apply"]);
+static FRAMING: Stock = Stock::new("gs_killcam_framing.gd", &["place"]);
+
+/// Everybody the replay may move, and where its camera sits: the client's own, or what the killcam was given.
+fn replayed(host: &Obj) -> Option<(AnyArray, i64)> {
+    if let Some(client) = obj(host, "_client") {
+        let everybody = obj(&client, "game")?
+            .get("players")
+            .try_to::<godot::builtin::AnyDictionary>()
+            .ok()?;
+        return Some((
+            everybody.values_array().upcast_any_array(),
+            int(&client, "_killcam_camera"),
+        ));
+    }
+    let players = host.get("players_fn").try_to::<Callable>().ok()?;
+    if !players.is_valid() {
+        return None;
+    }
+    let mode = host
+        .get("camera_mode_fn")
+        .try_to::<Callable>()
+        .ok()
+        .and_then(|mode| mode.call(&[]).try_to::<i64>().ok())
+        .unwrap_or_default();
+    Some((players.call(&[]).try_to::<AnyArray>().ok()?, mode))
+}
+
+#[godot_api(secondary)]
+impl GSSimRoundFrame {
+    /// One replayed frame of the round's killcam, from `frame_drawn`: every body goes where [param sample] has it and
+    /// the camera of [param host] (`sc_killcam.gd`) goes to the subject's eye or behind it.
+    #[func]
+    fn smash_replay(&mut self, sample: VarDictionary, mut host: Obj) {
+        crate::calls::hit("GSSimRoundFrame.smash_replay");
+        if KILLCAM.own(&host) & 2 != 0 {
+            host.call("_apply", vslice![sample]);
+            return;
+        }
+        let Some((bodies, mode)) = replayed(&host) else {
+            return;
+        };
+        let (Some(cam), Ok(mut camera)) = (
+            obj(&host, "killcam"),
+            host.get("camera").try_to::<Gd<Camera3D>>(),
+        ) else {
+            return;
+        };
+        let data = cam
+            .get("_kill")
+            .try_to::<VarDictionary>()
+            .ok()
+            .and_then(|kill| kill.get("data"))
+            .and_then(|data| data.try_to::<VarDictionary>().ok())
+            .unwrap_or_default();
+        let named = |key: &str| {
+            data.get(key)
+                .map(|value| value.stringify())
+                .unwrap_or_default()
+        };
+        let row = |key: &str| {
+            sample
+                .get(key)
+                .and_then(|row| row.try_to::<VarDictionary>().ok())
+                .unwrap_or_default()
+        };
+        let alpha = sample
+            .get("alpha")
+            .and_then(|alpha| alpha.try_to_relaxed::<f64>().ok())
+            .unwrap_or_default();
+        if !camera.is_current() {
+            camera.make_current();
+        }
+        let delta = host.clone().cast::<Node>().get_process_delta_time();
+        let put = self.replay(
+            bodies,
+            row("a"),
+            row("b"),
+            alpha,
+            named("subject"),
+            named("victim"),
+            mode == 1,
+            host.get("_touched").to(),
+            host.get("colour_fn").to(),
+            delta,
+            obj(&host, "_figures"),
+        );
+        if !put.at(0).booleanize() {
+            return;
+        }
+        let eye = put.at(1).to::<Transform3D>();
+        let fov = num(&host, "_base_fov");
+        let framing = obj(&host, "_framing").filter(|_| mode == 1);
+        let pose = framing.and_then(|mut framing| {
+            if FRAMING.own(&framing) != 0 || !FRAMING.extends(&framing) {
+                return framing
+                    .call("place", vslice![mode, eye, fov, put.at(2), delta])
+                    .try_to::<VarDictionary>()
+                    .ok();
+            }
+            let stage = host
+                .get("_stage")
+                .try_to::<Gd<crate::killcam_stage::GSSimKillcamStage>>()
+                .ok()?;
+            Some(stage.bind().behind(framing, eye, fov, put.at(2), delta))
+        });
+        let (at, fov) = pose.map_or((eye, fov), |pose| {
+            (
+                pose.get("transform")
+                    .and_then(|at| at.try_to().ok())
+                    .unwrap_or(eye),
+                pose.get("fov")
+                    .and_then(|fov| fov.try_to_relaxed().ok())
+                    .unwrap_or(fov),
+            )
+        });
+        camera.set_global_transform(at);
+        camera.set_fov(fov as f32);
+    }
+}
+
 fn record(client: &Obj, frame: &Gd<GSSimRoundFrame>, networked: bool, bodies: &AnyArray) {
     let Some(mut killcam) = obj(client, "killcam") else {
         return;
     };
-    static HOST: Stock = Stock::new("sc_killcam.gd", &["frame", "_record", "is_playing"]);
-    if HOST.own(&killcam) != 0 || !HOST.extends(&killcam) || killcam.get("_client").is_nil() {
+    if KILLCAM.own(&killcam) & 1 != 0 || !KILLCAM.extends(&killcam) {
         killcam.call("frame", &[]);
         return;
     }
