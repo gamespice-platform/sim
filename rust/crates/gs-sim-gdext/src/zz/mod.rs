@@ -143,6 +143,8 @@ mod pack_view;
 mod progress;
 mod scene;
 mod shield;
+#[cfg(feature = "survivors")]
+pub(crate) mod shove;
 pub(crate) mod turrets;
 pub(crate) mod view;
 mod view_clips;

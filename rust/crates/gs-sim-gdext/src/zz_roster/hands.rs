@@ -324,6 +324,15 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, delta: f64) {
     if !is_alive(&player) || say::<i64>(&player, "life") == DOWN || watching || is_pinned(&player) {
         let first = scene.memory.borrow_mut().reset.insert(entity);
         if first || busy(&player) || shove || fired {
+            #[cfg(all(feature = "figure", feature = "present"))]
+            if !crate::zz_own::says_again(&scene.game, &["_tied_hands"]) {
+                scene.cancel(&player);
+                ground::reset(&layer, &player);
+                if crate::zz::shove::held(&scene.game, &mut player, shove, fired) {
+                    crate::zz::shove::shove(&mut scene.game, &mut player);
+                }
+                return;
+            }
             scene.tell("_tied_hands", &[me, shove.to_variant(), fired.to_variant()]);
         }
         return;
@@ -370,6 +379,9 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, delta: f64) {
         consume::light(&mut scene.game, &mut player, pressed);
     }
     if shove {
+        #[cfg(all(feature = "figure", feature = "present"))]
+        crate::zz::shove::shove(&mut scene.game, &mut player);
+        #[cfg(not(all(feature = "figure", feature = "present")))]
         scene.tell("_shove", std::slice::from_ref(&me));
     }
     if pressed & (PILLS | GIVE_PILLS | GIVE_KIT) != 0 {

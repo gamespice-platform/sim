@@ -904,3 +904,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 899 | Resolve Zombie Zone defibrillation, healing, deployment and weapon transitions in Rust. |
 | 900 | Apply Fatal Contact mode loadouts and gun game credit in Rust. |
 | 901 | Draw native team strips, portraits, kill feeds, medal badges and lock HUD. |
+| 902 | Resolve Zombie Zone shoves, pins, fatigue and rescues in Rust. |
