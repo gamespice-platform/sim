@@ -429,7 +429,7 @@ fn action(model: &mut Gd<Node3D>, throwing: bool) {
     }
 }
 
-pub(in crate::gs_weapon) fn fired(model: &mut Gd<Node3D>, recoil: Vector2, kind: i64, shown: bool) {
+pub(crate) fn fired(model: &mut Gd<Node3D>, recoil: Vector2, kind: i64, shown: bool) {
     if !recoil.x.is_finite() {
         return;
     }

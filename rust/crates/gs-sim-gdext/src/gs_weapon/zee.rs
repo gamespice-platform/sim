@@ -15,7 +15,7 @@ pub(crate) fn preview_fit(held: &mut Obj, fit: Obj) {
 }
 pub(crate) mod audio;
 pub(crate) mod fx;
-pub(in crate::gs_weapon) mod shot;
+pub(crate) mod shot;
 
 static RIG: Stock = Stock::new(
     "zee_weapon_rig.gd",
@@ -504,7 +504,7 @@ pub(super) fn held(model: &mut Obj, guard: bool, draw: f64, swing: i64) {
     model.set("held_swing_style", &swing.to_variant());
 }
 
-pub(super) fn switching(model: &mut Obj, on: bool) {
+pub(crate) fn switching(model: &mut Obj, on: bool) {
     if model.get("hide_while_switching").booleanize() {
         model.set("visible", &(!on).to_variant())
     }
@@ -582,7 +582,7 @@ fn cycle(model: &mut Obj) -> f64 {
     (ticks as f64 / rate as f64).clamp(0.4, 6.0)
 }
 
-pub(super) fn reloading(model: &mut Obj, on: bool) {
+pub(crate) fn reloading(model: &mut Obj, on: bool) {
     let was = model.get("_reloading").booleanize();
     if was != on {
         if world(model, 64) {
