@@ -21,6 +21,7 @@ class Body extends GSNetBehaviour:
 	var turn: Variant = 0.0
 	var ticks: Array = []
 
+	@warning_ignore("native_method_override")
 	func _register_net_vars() -> void:
 		replicate(&"position", GSNetVar.Type.VECTOR3_POSITION).interpolated()
 		replicate(&"aim", GSNetVar.Type.FLOAT).interpolated()
@@ -34,6 +35,7 @@ class Body extends GSNetBehaviour:
 		# Crosses 0/360 often: both sides have to blend it the short way round.
 		replicate(&"turn", GSNetVar.Type.ANGLE).interpolated()
 
+	@warning_ignore("native_method_override")
 	func _net_interpolated(tick: int) -> void:
 		ticks.append(tick)
 
@@ -51,6 +53,7 @@ class Hooked extends GSNetBehaviour:
 	var writes: Array = []
 	var write_count := 0
 
+	@warning_ignore("native_method_override")
 	func _register_net_vars() -> void:
 		replicate(&"spin", GSNetVar.Type.FLOAT).interpolated()
 		replicate(&"velocity", GSNetVar.Type.VECTOR3_VELOCITY).interpolated()
@@ -93,12 +96,14 @@ class Present extends GSNetBehaviour:
 	var player: MirrorPlayer
 	var hooks := 0
 
+	@warning_ignore("native_method_override")
 	func _register_net_vars() -> void:
 		replicate(&"net_position", GSNetVar.Type.VECTOR3_POSITION).interpolated()
 		replicate(&"net_yaw", GSNetVar.Type.FLOAT).interpolated()
 		replicate(&"net_pitch", GSNetVar.Type.FLOAT).interpolated()
 		replicate(&"net_crouch", GSNetVar.Type.FLOAT).interpolated()
 
+	@warning_ignore("native_method_override")
 	func _net_interpolated(_tick: int) -> void:
 		hooks += 1
 		if player == null:
