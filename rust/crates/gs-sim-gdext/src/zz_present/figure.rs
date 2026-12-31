@@ -7,6 +7,7 @@ use godot::prelude::*;
 
 use super::{GSSimZzPresent, box_pose, flag, int, name, object};
 use crate::fitting_code;
+use crate::stock::Stock;
 use crate::zz_own::says_again;
 
 /// The scripts whose posing methods are the ones read here.
@@ -14,6 +15,36 @@ const FIGURE_SCRIPT: &str = "/zz_figure.gd";
 const PERSON_SCRIPT: &str = "/gs_humanoid_figure.gd";
 /// `GSHumanoidFigure.AIM_LIMIT`.
 const AIM_LIMIT: f64 = 1.15;
+/// `ZeeWeaponNet.KIND_SWING`.
+const SWING: i64 = 2;
+
+/// Whether a survivor's shot shoulders the gun here or in a class of its own.
+static KICK: Stock = Stock::new("zz_figure.gd", &["_kicked"]);
+
+/// A shot shoulders the gun for a moment (the carry's aim stance): nobody fires from the hip-low ready.
+fn shoulder(figure: &Gd<Object>) {
+    if name(figure, "_carry_kind") == StringName::default() {
+        return;
+    }
+    let Some(mut carry) = object(figure, "person").and_then(|person| object(&person, "carry"))
+    else {
+        return;
+    };
+    #[cfg(feature = "figure")]
+    {
+        static POSE: Stock = Stock::new("gs_humanoid_carry_pose.gd", &["fired"]);
+        if POSE.extends(&carry)
+            && POSE.own(&carry) == 0
+            && let Ok(mut pose) = carry
+                .clone()
+                .try_cast::<crate::carry_state::pose::GSSimCarryPose>()
+        {
+            pose.bind_mut().fired();
+            return;
+        }
+    }
+    carry.call("fired", &[]);
+}
 
 /// What a frame's figures are queued as, for one `GSHumanoidFigureBatch.animate_all`.
 #[derive(Default)]
@@ -289,6 +320,19 @@ impl GSSimZzPresent {
         // A hand that could not be built is tried again next frame.
         let done = left.0.held.is_some() || id == StringName::default();
         self.figures.borrow_mut().entry(key).or_default().hold = done.then_some(left);
+    }
+
+    /// The weapon in the hand was used `times` since the last frame.
+    pub(super) fn fired(&self, figure: &mut Gd<Object>, times: i64, kind: i64) {
+        let drawn = object(figure, "held").is_some_and(|held| flag(&held, "visible"));
+        if self.stock_figure(figure) {
+            crate::gs_weapon::zee::held::fired(figure, times, kind);
+        } else {
+            figure.call("fired", &[times.to_variant(), kind.to_variant()]);
+        }
+        if drawn && times > 0 && kind != SWING && KICK.extends(figure) && KICK.own(figure) == 0 {
+            shoulder(figure);
+        }
     }
 
     /// `ZzFigure.fitted`, asked only where it would do something.

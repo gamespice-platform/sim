@@ -672,7 +672,7 @@ impl GSSimZzPresent {
         self.hold(figure, held, switching, reloading, own_legs);
         self.fitted(figure, fitted);
         if fired > 0 {
-            figure.call("fired", &[fired.to_variant(), kind.to_variant()]);
+            self.fired(figure, fired, kind);
         }
     }
 

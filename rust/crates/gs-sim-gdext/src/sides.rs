@@ -82,6 +82,18 @@ fn everybody_but(game: &Obj, me: Option<&Obj>) -> VarArray {
         .collect()
 }
 
+/// The players `sides` puts on `side`, in roster order.
+pub(crate) fn members(
+    players: AnyDictionary,
+    sides: AnyDictionary,
+    side: i64,
+) -> impl Iterator<Item = Obj> {
+    let sides = crate::any_dict::read(sides);
+    roster(players)
+        .filter(move |(id, _)| side_of(&sides, id) == side)
+        .map(|(_, p)| p)
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimSides {
@@ -111,10 +123,8 @@ impl GSSimSides {
     #[func]
     pub(crate) fn on(&self, players: AnyDictionary, sides: AnyDictionary, side: i64) -> VarArray {
         crate::calls::hit("GSSimSides.on");
-        let sides = crate::any_dict::read(sides);
-        roster(players)
-            .filter(|(id, _)| side_of(&sides, id) == side)
-            .map(|(_, p)| p.to_variant())
+        members(players, sides, side)
+            .map(|p| p.to_variant())
             .collect()
     }
 

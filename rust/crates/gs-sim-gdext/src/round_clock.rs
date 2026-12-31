@@ -2,10 +2,14 @@
 //! deathrun, hide and seek and wipeout. Rust reads the game, moves the clock and only calls back into
 //! the game for the events: a phase change and a decided round.
 
-use godot::builtin::{VarArray, VarDictionary};
+use crate::stock::Stock;
+use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
+
+/// Murder Mystery's game, whose blood is laid every tick on whoever this says is a murderer.
+static MYSTERY: Stock = Stock::new("mm_game_death.gd", &["players_on"]);
 
 /// Every game's `Phase` enum: IDLE, then the warm-up, the play and (wipeout) handover and finale.
 const IDLE: i64 = 0;
@@ -111,16 +115,27 @@ fn blood(game: &mut Obj) {
         0
     };
     let per_kill = seconds > 0.0 && read::<bool>(&config, "blood_per_kill");
-    let Ok(murderers) = game
-        .call("players_on", &[MURDERERS.to_variant()])
-        .try_to::<AnyArray>()
-    else {
-        return;
-    };
-    for player in murderers.iter_shared() {
-        let Ok(mut player) = player.try_to::<Obj>() else {
-            continue;
+    let murderers: Vec<Obj> = if MYSTERY.extends(game) && MYSTERY.own(game) == 0 {
+        let (Ok(players), Ok(sides)) = (
+            game.get("players").try_to::<AnyDictionary>(),
+            game.get("sides").try_to::<AnyDictionary>(),
+        ) else {
+            return;
         };
+        crate::sides::members(players, sides, MURDERERS).collect()
+    } else {
+        let Ok(asked) = game
+            .call("players_on", &[MURDERERS.to_variant()])
+            .try_to::<AnyArray>()
+        else {
+            return;
+        };
+        asked
+            .iter_shared()
+            .filter_map(|p| p.try_to::<Obj>().ok())
+            .collect()
+    };
+    for mut player in murderers {
         let kills = if per_kill {
             read::<i64>(&player, "kills")
         } else {
