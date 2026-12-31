@@ -88,7 +88,7 @@ impl GSSimKillcamRows {
     /// Puts `[feet, yaw, pitch, alive, eye height, aux...]` of each of [param players] into [param shot] under its
     /// `player_id`, and that id into [param ids] at the player's place. Returns the places left for the script.
     #[func]
-    fn record(
+    pub(crate) fn record(
         &mut self,
         players: AnyArray,
         mut ids: VarArray,

@@ -17,7 +17,7 @@ pub struct GSSimFcWeaponNames {
 impl GSSimFcWeaponNames {
     /// `{aux hash: weapon id}`, made again when `roles` (`fc_weapon_roles.gd`) says the content changed.
     #[func]
-    fn ids(&self, mut roles: Gd<Object>, mut art: Gd<Object>) -> VarDictionary {
+    pub(crate) fn ids(&self, mut roles: Gd<Object>, mut art: Gd<Object>) -> VarDictionary {
         crate::calls::hit("GSSimFcWeaponNames.ids");
         let packs = super::object(&roles, "Packs");
         let fresh = packs.is_some_and(|packs| !packs.get("stale").booleanize());

@@ -77,7 +77,7 @@ impl GSSimKillcamPoses {
     /// has for him, else his skeleton's, noting the frame there. Nothing is held for a body nobody sees. Returns how many
     /// were kept, then the places left for the script.
     #[func]
-    fn record(
+    pub(crate) fn record(
         &mut self,
         players: AnyArray,
         ids: VarArray,

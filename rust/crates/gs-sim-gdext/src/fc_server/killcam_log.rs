@@ -2,6 +2,8 @@
 //! kept for the recording window only and capped.
 
 use std::collections::{HashSet, VecDeque};
+#[cfg(all(feature = "remote_render", feature = "world_hold", feature = "pose"))]
+pub(crate) mod capture;
 #[cfg(feature = "remote_render")]
 mod events;
 

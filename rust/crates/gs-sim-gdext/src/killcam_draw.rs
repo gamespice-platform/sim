@@ -81,7 +81,7 @@ impl GSSimKillcamPoses {
     /// with what is the script's: true for a body it must draw, false for one that only needs its event. Returns how
     /// many were placed but not posed, out of view, or -1 when the host holds no sample.
     #[func]
-    fn draw(
+    pub(crate) fn draw(
         &mut self,
         host: Gd<Object>,
         drawn: VarDictionary,

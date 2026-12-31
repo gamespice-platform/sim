@@ -417,10 +417,33 @@ impl GSSimKillcamStage {
         hooks.push(&id_of_fn.to_variant());
         hooks.push(&state_fn.to_variant());
         let places = if rows_stand_in {
-            rows_fn
-                .call(&[players.clone(), ids.to_variant(), shot.to_variant()])
-                .try_to::<PackedInt32Array>()
-                .unwrap_or_default()
+            #[cfg(all(feature = "remote_render", feature = "world_hold", feature = "pose"))]
+            let native = crate::fc_server::killcam_log::capture::native(&rows_fn, "capture_rows");
+            #[cfg(not(all(feature = "remote_render", feature = "world_hold", feature = "pose")))]
+            let native: Option<()> = None;
+            if native.is_some() {
+                #[cfg(all(feature = "remote_render", feature = "world_hold", feature = "pose"))]
+                {
+                    crate::fc_server::killcam_log::capture::rows(
+                        list.clone(),
+                        ids.clone(),
+                        shot.clone(),
+                    )
+                }
+                #[cfg(not(all(
+                    feature = "remote_render",
+                    feature = "world_hold",
+                    feature = "pose"
+                )))]
+                {
+                    PackedInt32Array::new()
+                }
+            } else {
+                rows_fn
+                    .call(&[players.clone(), ids.to_variant(), shot.to_variant()])
+                    .try_to::<PackedInt32Array>()
+                    .unwrap_or_default()
+            }
         } else {
             PackedInt32Array::new()
         };
@@ -467,15 +490,39 @@ impl GSSimKillcamStage {
         let mut places = PackedInt32Array::new();
         let mut all_done = false;
         if poses_stand_in {
-            let left = poses_fn
-                .call(&[
-                    players.clone(),
-                    ids.to_variant(),
-                    last.to_variant(),
-                    held_poses.to_variant(),
-                ])
-                .try_to::<PackedInt32Array>()
-                .unwrap_or_default();
+            #[cfg(all(feature = "remote_render", feature = "world_hold", feature = "pose"))]
+            let native = crate::fc_server::killcam_log::capture::native(&poses_fn, "capture_poses");
+            #[cfg(not(all(feature = "remote_render", feature = "world_hold", feature = "pose")))]
+            let native: Option<()> = None;
+            let left = if native.is_some() {
+                #[cfg(all(feature = "remote_render", feature = "world_hold", feature = "pose"))]
+                {
+                    crate::fc_server::killcam_log::capture::poses(
+                        players.to(),
+                        ids.clone(),
+                        last.clone(),
+                        held_poses.clone(),
+                    )
+                }
+                #[cfg(not(all(
+                    feature = "remote_render",
+                    feature = "world_hold",
+                    feature = "pose"
+                )))]
+                {
+                    PackedInt32Array::new()
+                }
+            } else {
+                poses_fn
+                    .call(&[
+                        players.clone(),
+                        ids.to_variant(),
+                        last.to_variant(),
+                        held_poses.to_variant(),
+                    ])
+                    .try_to::<PackedInt32Array>()
+                    .unwrap_or_default()
+            };
             if let Some((&stayed, rest)) = left.as_slice().split_first() {
                 kept += i64::from(stayed);
                 fresh += count as i64 - i64::from(stayed) - rest.len() as i64;
@@ -502,9 +549,8 @@ impl GSSimKillcamStage {
             &k.window_seconds,
             read::<f64>(&buffer, &k.window_seconds),
         );
-        if poses
-            .call(&k.push_frame, &[now.to_variant(), held_poses.to_variant()])
-            .booleanize()
+        if let Some(mut ring) = held::<GSSimKillcamRing>(&poses, &k.ring)
+            && ring.bind_mut().push(now, held_poses)
         {
             write(&mut host, &k.posed_at, now);
         }

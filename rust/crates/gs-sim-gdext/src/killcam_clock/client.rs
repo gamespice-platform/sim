@@ -503,7 +503,27 @@ fn pose_sample(
     let mut partial = false;
     if hook.is_valid() && stock {
         left.clear();
-        let culled = hook.call(&vslice![host, drawn, cull, left]).to::<i64>();
+        #[cfg(all(feature = "remote_render", feature = "world_hold", feature = "pose"))]
+        let native = crate::fc_server::killcam_log::capture::native(&hook, "draw_bodies");
+        #[cfg(not(all(feature = "remote_render", feature = "world_hold", feature = "pose")))]
+        let native: Option<()> = None;
+        let culled = if native.is_some() {
+            #[cfg(all(feature = "remote_render", feature = "world_hold", feature = "pose"))]
+            {
+                crate::fc_server::killcam_log::capture::draw(
+                    host.clone(),
+                    drawn,
+                    cull.clone(),
+                    left.clone(),
+                )
+            }
+            #[cfg(not(all(feature = "remote_render", feature = "world_hold", feature = "pose")))]
+            {
+                -1
+            }
+        } else {
+            hook.call(&vslice![host, drawn, cull, left]).to::<i64>()
+        };
         partial = culled >= 0;
         let count = host.get("poses_culled").to::<i64>() + culled.max(0);
         host.set("poses_culled", &count.to_variant());
