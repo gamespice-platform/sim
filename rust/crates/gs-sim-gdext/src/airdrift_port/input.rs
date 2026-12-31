@@ -26,6 +26,16 @@ fn clear_prompt(client: &mut Obj) {
     }
 }
 
+/// A touch the overlay forwards, or the mouse Godot emulates from it, which would turn the view a second time.
+fn touched(touch: &Obj, event: &Gd<InputEvent>) -> bool {
+    const EMULATED: i32 = -1;
+    obj(touch, "controls").is_some_and(|mut controls| {
+        flag(&controls, "touch")
+            && (crate::gs_mobile::controls::takes(&mut controls, event)
+                || (event.is_class("InputEventMouse") && event.get_device() == EMULATED))
+    })
+}
+
 fn busy(client: &Obj) -> bool {
     if obj(client, "menu").is_some_and(crate::input_gates::screens) {
         return true;
@@ -59,8 +69,7 @@ pub(super) fn event(client: &mut Obj, event: Gd<InputEvent>) {
         return;
     }
     let pressed = event.is_pressed();
-    if let Some(mut touch) = obj(client, "touch")
-        && touch.call("takes", &[event.to_variant()]).booleanize()
+    if obj(client, "touch").is_some_and(|touch| touched(&touch, &event))
     {
         if flag(client, "_awaiting_click") && pressed && event.is_class("InputEventScreenTouch") {
             clear_prompt(client);

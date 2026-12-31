@@ -44,6 +44,84 @@ impl INode for GSSimAirdriftClientNode {
     }
 }
 
+/// What the client's GDScript and the callables it hands out (the platform's `busy_fn`, the game's `covered`) ask.
+#[godot_api]
+impl GSSimAirdriftClientNode {
+    /// True while the load gate covers the screen: no key, no mouse turn, no run.
+    #[func(gd_self)]
+    fn _covered(this: Gd<Self>) -> bool {
+        covered(&this.upcast())
+    }
+    /// Something other than the cover has the keyboard or the screen.
+    #[func(gd_self)]
+    fn _input_busy(this: Gd<Self>) -> bool {
+        input_busy(&this.upcast())
+    }
+    /// Whether a menu page is open.
+    #[func(gd_self)]
+    fn overlay_open(this: Gd<Self>) -> bool {
+        overlay(&this.upcast())
+    }
+    /// Whether the pointer is a look input: captured, or `mouse_capture_override` when a suite set it.
+    #[func(gd_self)]
+    fn mouse_drives_view(this: Gd<Self>) -> bool {
+        drives_view(&this.upcast())
+    }
+    /// Whether the trigger is down: the left button while the pointer is the view's, or a finger on FIRE.
+    #[func(gd_self)]
+    fn fire_wanted(this: Gd<Self>) -> bool {
+        trigger(&this.upcast())
+    }
+}
+
+fn overlay(client: &Obj) -> bool {
+    obj(client, "menu").is_some_and(crate::input_gates::screens)
+}
+
+fn spectating(client: &Obj) -> bool {
+    flag(client, "roaming") || !client.get("spectating").to::<StringName>().is_empty()
+}
+
+fn input_busy(client: &Obj) -> bool {
+    overlay(client)
+        || obj(client, "presentation").is_some_and(|p| crate::input_gates::busy(&p))
+        || spectating(client)
+}
+
+fn drives_view(client: &Obj) -> bool {
+    let mode = client.get("mouse_capture_override");
+    if mode.is_nil() {
+        Input::singleton().get_mouse_mode() == MouseMode::CAPTURED
+    } else {
+        mode.booleanize()
+    }
+}
+
+/// The touch overlay follows the active sampler and pauses while anything else has the screen.
+fn sync_touch(client: &Obj, touch: &Obj) {
+    let Some(mut controls) = obj(touch, "controls") else {
+        return;
+    };
+    if let Some(sampler) = sampler(client)
+        && obj(&controls, "sampler").as_ref() != Some(&sampler)
+    {
+        let layout = touch.clone().call("layout", &[]);
+        controls.call("setup", &[sampler.to_variant(), layout]);
+    }
+    let paused = covered(client) || input_busy(client);
+    if flag(&controls, "paused") != paused {
+        controls.set("paused", &paused.to_variant());
+    }
+    if let Some(mut button) =
+        obj(touch, "menu_button").and_then(|b| b.try_cast::<godot::classes::Control>().ok())
+    {
+        let shown = flag(&controls, "touch");
+        if button.is_visible() != shown {
+            button.set_visible(shown);
+        }
+    }
+}
+
 pub(super) fn covered(client: &Obj) -> bool {
     static GATE: Stock = Stock::new("gs_load_gate.gd", &["is_open"]);
     obj(client, "gate").is_some_and(|mut gate| {
@@ -98,8 +176,7 @@ pub(super) fn sampler(client: &Obj) -> Option<Obj> {
 }
 
 fn fold(client: &Obj, mut player: Obj) {
-    let spectating =
-        flag(client, "roaming") || !client.get("spectating").to::<StringName>().is_empty();
+    let spectating = spectating(client);
     let look = sampler(client)
         .filter(|s| !spectating && s.has_method("look_now"))
         .map(crate::player_controller::sampler::look_now)
@@ -232,19 +309,24 @@ fn look(client: &Obj) {
 }
 
 pub(super) fn trigger(client: &Obj) -> bool {
-    if obj(client, "touch").is_some_and(|mut t| t.call("fire_held", &[]).booleanize()) {
+    if obj(client, "touch")
+        .and_then(|t| obj(&t, "controls"))
+        .is_some_and(|mut c| crate::gs_mobile::controls::held(&mut c, &StringName::from("fire")))
+    {
         return true;
     }
-    if obj(client, "map_edit").is_some_and(|mut edit| edit.call("is_active", &[]).booleanize()) {
+    static EDIT: Stock = Stock::new("gs_game_map_edit_mode.gd", &["is_active"]);
+    if obj(client, "map_edit").is_some_and(|mut edit| {
+        if EDIT.extends(&edit) && EDIT.own(&edit) == 0 {
+            obj(&edit, "editor").is_some()
+                || (obj(&edit, "shell").is_some() && obj(&edit, "world_editor").is_none())
+        } else {
+            edit.call("is_active", &[]).booleanize()
+        }
+    }) {
         return false;
     }
-    let mode = client.get("mouse_capture_override");
-    let drives = if mode.is_nil() {
-        Input::singleton().get_mouse_mode() == MouseMode::CAPTURED
-    } else {
-        mode.booleanize()
-    };
-    drives && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT)
+    drives_view(client) && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT)
 }
 
 fn frame(
@@ -269,8 +351,8 @@ fn frame(
             client.call("_cover_transit", &[text]);
         }
     }
-    if let Some(mut touch) = obj(&client, "touch") {
-        touch.call("sync", &[]);
+    if let Some(touch) = obj(&client, "touch") {
+        sync_touch(&client, &touch);
     }
     let player = obj(&client, "player");
     if let Some(player) = player.clone() {
@@ -279,7 +361,7 @@ fn frame(
     let game = obj(&client, "game");
     if let Some(game) = game.as_ref() {
         draw(&client, game, delta, present, crew);
-        if let (Some(layer), Some(player), Some(bridge), Some(mut hud)) = (
+        if let (Some(layer), Some(player), Some(bridge), Some(hud)) = (
             obj(game, "weapon_layer"),
             player.as_ref(),
             bridge.as_ref(),
@@ -293,10 +375,16 @@ fn frame(
             }
             let key = StringName::from(&format!("u{}", whole(bridge, "local_player_id")));
             let arsenal = obj(game, "combat")
-                .map(|mut c| c.call("arsenal_of", &[key.to_variant()]))
+                .and_then(|c| c.get("_kit").to::<VarDictionary>().get(key))
+                .and_then(|kit| kit.try_to::<VarDictionary>().ok())
+                .and_then(|kit| kit.get("arsenal"))
                 .unwrap_or_default();
             let fill = prompt(&layer, player, &arsenal, down, delta);
-            hud.call("set_hold_progress", &[fill.to_variant()]);
+            if let Some(mut cross) = obj(&hud, "_crosshair")
+                && num(&cross, "hold_progress") != fill
+            {
+                cross.set("hold_progress", &fill.to_variant());
+            }
         }
     }
     if let Some(mut bridge) = bridge {
@@ -325,7 +413,7 @@ fn frame(
             "hide_while_playing",
             &varray![client.get("hud")].to_variant(),
         );
-        killcam.call("frame", &[]);
+        crate::killcam_clock::client::host::frame(&mut killcam);
     }
 }
 
@@ -513,7 +601,7 @@ fn spectator(client: &mut Obj, game: &Obj, player: &Obj, mut camera: Gd<Camera3D
         angles.z = 0.0;
         let basis = Basis::from_euler(EulerOrder::YXZ, angles);
         let mut at = previous.origin;
-        if !client.call("overlay_open", &[]).booleanize()
+        if !overlay(&client)
             && !obj(client, "presentation").is_some_and(|p| crate::input_gates::busy(&p))
             && let Some(rules) = obj(&host, "manager").and_then(|m| obj(&m, "rules"))
         {
