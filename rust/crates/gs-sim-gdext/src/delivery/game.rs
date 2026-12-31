@@ -232,7 +232,7 @@ fn event(game: &mut Obj, row: &VarArray) {
             return;
         }
         "boulder" => {
-            let Some(road) = dict(game, "routes")
+            let Some(mut road) = dict(game, "routes")
                 .get(&key)
                 .and_then(|v| v.try_to::<Obj>().ok())
             else {
@@ -242,13 +242,11 @@ fn event(game: &mut Obj, row: &VarArray) {
             let Some(site) = sites.get(row.at(2).to::<i64>() as usize) else {
                 return;
             };
-            game.call("_drop_boulder", vslice![key, road, site, row.at(3)]);
+            super::boulder::drop(game, &key, &mut road, &site, float(&row.at(3)));
             return;
         }
         "boulder_gone" => {
-            if let Ok(mut bodies) = game.get("boulders").try_to::<AnyArray>() {
-                bodies.erase(&key);
-            }
+            dict(game, "boulders").remove(&key);
             if let Ok(mut body) = key.try_to::<Gd<Node>>()
                 && body.is_instance_valid()
             {
@@ -268,16 +266,16 @@ fn event(game: &mut Obj, row: &VarArray) {
         }
         "put_at" => {
             if let Some(trip) = obj(&driver, "trip") {
-                game.call("_put_at", vslice![driver, trip.get("stage")]);
+                super::trip::put_at(game, &driver, int(&trip, "stage"));
                 game.emit_signal("put_back", vslice![key]);
             }
         }
         "unghost" => {
-            game.call("_refresh_exceptions", &[]);
+            super::trip::exceptions(game);
         }
         "fall" => fall(game, &driver, &row.at(2)),
         "deliver" => {
-            game.call("_deliver", vslice![driver]);
+            super::trip::deliver(game, &driver);
         }
         "respawn" => park(game, &driver, !driver.get("on_foot").booleanize()),
         "crash" => {

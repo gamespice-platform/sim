@@ -73,7 +73,7 @@ impl GSSimRoad {
 
     /// `index_at_distance(d)`.
     #[func]
-    fn index_at_distance(&self, d: f64) -> i64 {
+    pub(crate) fn index_at_distance(&self, d: f64) -> i64 {
         crate::calls::hit("GSSimRoad.index_at_distance");
         self.road.index_at_distance(d)
     }
