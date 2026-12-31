@@ -1,10 +1,13 @@
 //! The common HUD cover check with a native path for animated down markers.
 mod animation;
 pub(crate) mod ink;
+mod labels;
 pub(crate) mod marker;
 mod paint;
 pub(crate) mod pips;
+mod slots;
 pub(crate) mod touch;
+mod vitals;
 use godot::classes::{Control, Engine, IControl};
 use godot::prelude::*;
 

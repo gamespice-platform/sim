@@ -20,13 +20,13 @@ static ICON: Stock = Stock::new(
 );
 static SCORE: Stock = Stock::new("gs_score_strip.gd", &["under_text", "_side", "footprint"]);
 
-fn n(p: &Piece, name: &str) -> f32 {
+pub(crate) fn n(p: &Piece, name: &str) -> f32 {
     num(p.upcast_ref(), name) as f32
 }
-fn i(p: &Piece, name: &str) -> i64 {
+pub(crate) fn i(p: &Piece, name: &str) -> i64 {
     whole(p.upcast_ref(), name)
 }
-fn on(p: &Piece, name: &str) -> bool {
+pub(crate) fn on(p: &Piece, name: &str) -> bool {
     flag(p.upcast_ref(), name)
 }
 
@@ -491,6 +491,12 @@ pub(super) fn paint(piece: &mut Piece, draw: bool) -> Option<Rect2> {
         (&DAMAGE, damage, 2),
         (&ICON, icon, 4),
         (&SCORE, score, 4),
+        (&super::vitals::VITALS, super::vitals::vitals, 1),
+        (&super::labels::PROMPT, super::labels::prompt, 1),
+        (&super::labels::HINT, super::labels::hints, 1),
+        (&super::labels::STATUS, super::labels::lines, 1),
+        (&super::labels::TOUCH, super::labels::touch, 1),
+        (&super::slots::SLOTS, super::slots::slots, 1),
     ] {
         if rule.extends(piece) {
             if !draw && rule.own(piece) & hook != 0 {
