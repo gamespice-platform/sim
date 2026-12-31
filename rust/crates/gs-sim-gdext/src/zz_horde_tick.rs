@@ -18,6 +18,19 @@ pub(crate) mod alerts;
     feature = "figure",
     feature = "present",
     feature = "survivors",
+    feature = "threat",
+    feature = "brain",
+    feature = "crowd",
+    feature = "npc_director",
+    feature = "npc_ai_think",
+    feature = "volumes"
+))]
+pub(crate) mod birth;
+#[cfg(all(
+    feature = "zombie",
+    feature = "figure",
+    feature = "present",
+    feature = "survivors",
     feature = "volumes"
 ))]
 mod events;

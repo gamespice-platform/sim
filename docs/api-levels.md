@@ -784,3 +784,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 779 | Move projectile presentation, debris, weather and course introductions into Rust. |
 | 780 | Move spectator game rosters, camera poses and HUD lines into Rust. |
 | 781 | Move first-person arm, glove and mesh assembly into Rust. |
+| 782 | Move horde registration, threat tracking, map wave outputs and sound drivers into Rust. |

@@ -62,6 +62,52 @@ impl GSSimCombatShots {
     }
 }
 
+pub(crate) fn rate(health: &mut Obj, rate: i64) {
+    static HEALTH: Stock = Stock::new("gs_health.gd", &["set_tick_rate"]);
+    if !HEALTH.extends(health) || HEALTH.own(health) != 0 {
+        health.call("set_tick_rate", vslice![rate]);
+        return;
+    }
+    let rate = rate.max(1);
+    if health.get("_tick_rate").to::<i64>() == rate {
+        return;
+    }
+    health.set("_tick_rate", &rate.to_variant());
+    health.set(
+        "guard_revision",
+        &(health.get("guard_revision").to::<i64>() + 1).to_variant(),
+    );
+    health.emit_signal("regen_changed", &[]);
+}
+
+pub(crate) fn register(manager: &mut Obj, id: i64, owner: &Obj, set: &mut Obj, health: &Obj) {
+    static COMBAT: Stock = Stock::new(
+        "gs_combat_base.gd",
+        &["register_hitboxes", "_rebuild_set_list", "register_health"],
+    );
+    let own = COMBAT.own(manager);
+    set.set("_manager", &manager.to_variant());
+    if !COMBAT.extends(manager) || own & 1 != 0 {
+        manager.call("register_hitboxes", vslice![set, id]);
+    } else {
+        manager.get("_sets").call("set", vslice![id, set]);
+        manager
+            .get("_owner_ids")
+            .call("set", vslice![owner.instance_id().to_i64(), id]);
+        rebuild(manager, own);
+    }
+    if !COMBAT.extends(manager) || own & 4 != 0 {
+        manager.call("register_health", vslice![id, health]);
+    } else {
+        manager.get("_healths").call("set", vslice![id, health]);
+        let revision = manager.get("healths_revision").to::<i64>() + 1;
+        manager.set("healths_revision", &revision.to_variant());
+        if let Some(config) = crate::game_frame::obj(manager, "config") {
+            rate(&mut health.clone(), config.get("tick_rate").to());
+        }
+    }
+}
+
 pub(crate) fn forget(manager: &mut Obj, id: i64) {
     static MANAGER: Stock = Stock::new("gs_combat_base.gd", &["forget", "_rebuild_set_list"]);
     if !MANAGER.extends(manager) || MANAGER.own(manager) & 1 != 0 {
@@ -102,7 +148,11 @@ pub(crate) fn forget(manager: &mut Obj, id: i64) {
             limiter.call("reset", vslice![id]);
         }
     }
-    if MANAGER.own(manager) & 2 != 0 {
+    rebuild(manager, MANAGER.own(manager));
+}
+
+fn rebuild(manager: &mut Obj, hooks: u32) {
+    if hooks & 2 != 0 {
         manager.call("_rebuild_set_list", &[]);
         return;
     }
@@ -110,6 +160,7 @@ pub(crate) fn forget(manager: &mut Obj, id: i64) {
     manager.set("sets_revision", &revision.to_variant());
     let mut list = manager.get("_set_list").to::<godot::builtin::AnyArray>();
     list.clear();
+    let sets = manager.get("_sets").to::<godot::builtin::AnyDictionary>();
     for node in sets.values_array().iter_shared() {
         if node
             .try_to::<Obj>()

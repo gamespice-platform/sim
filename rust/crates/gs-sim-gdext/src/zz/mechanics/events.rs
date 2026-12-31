@@ -1,5 +1,7 @@
 //! Brush template copies are registered synchronously, before the next
 //! output can move or remove them. Their wire slots are never recycled.
+pub(crate) mod rounds;
+mod sound;
 use super::{GSSimZzMechanics, entries, flag, object, point, read, whole};
 use crate::{
     game_frame::obj,
@@ -293,7 +295,39 @@ fn solid(owner: &mut Obj, copy: &mut VarDictionary) {
         body.add_child(&child);
     }
     parent.add_child(&body);
-    if let Ok(put) = owner.get("_put_on").try_to::<Callable>()
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain",
+        feature = "crowd",
+        feature = "npc_director",
+        feature = "npc_ai_think",
+        feature = "volumes"
+    ))]
+    let placed = if let Some(physics) = obj(owner, "_copy_physics") {
+        crate::zz_horde_tick::birth::layer(physics, body.upcast_mut(), "world");
+        true
+    } else {
+        false
+    };
+    #[cfg(not(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain",
+        feature = "crowd",
+        feature = "npc_director",
+        feature = "npc_ai_think",
+        feature = "volumes"
+    )))]
+    let placed = false;
+    if !placed
+        && let Ok(put) = owner.get("_put_on").try_to::<Callable>()
         && put.is_valid()
     {
         put.call(vslice![body]);

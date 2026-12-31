@@ -102,6 +102,19 @@ impl GSSimZzHordeTick {
     #[func(gd_self)]
     fn bind_combat(this: Gd<Self>, horde: Obj, mut spawner: Obj, mut combat: Obj) {
         let args = varray![horde];
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain",
+            feature = "crowd",
+            feature = "npc_director",
+            feature = "npc_ai_think",
+            feature = "volumes"
+        ))]
+        spawner.connect("spawned", &this.callable("spawned").bindv(&args));
         spawner.connect("removed", &this.callable("removed").bindv(&args));
         spawner.connect("died", &this.callable("died").bindv(&args));
         combat.connect("entity_killed", &this.callable("killed").bindv(&args));

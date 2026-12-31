@@ -75,17 +75,17 @@ pub(crate) fn smoked((centre, radius): Smoke, from: Vector3, to: Vector3) -> boo
 impl GSSimBotThreat {
     /// Flag bit: a plain common.
     #[constant]
-    const COMMON: i64 = threat::COMMON as i64;
+    pub(crate) const COMMON: i64 = threat::COMMON as i64;
     /// Flag bit: any kind but the common.
     #[constant]
-    const SPECIAL: i64 = threat::SPECIAL as i64;
+    pub(crate) const SPECIAL: i64 = threat::SPECIAL as i64;
     /// Flag bit: a sleeper still sitting.
     #[constant]
     const SITTING: i64 = threat::SITTING as i64;
 
     /// Notes zombie [param id]: its body [param height] in metres and its [param flags].
     #[func]
-    fn register(&mut self, id: i64, height: f64, flags: i64) {
+    pub(crate) fn register(&mut self, id: i64, height: f64, flags: i64) {
         crate::calls::hit("GSSimBotThreat.register");
         self.table.set(id, height, flags as u8);
     }
