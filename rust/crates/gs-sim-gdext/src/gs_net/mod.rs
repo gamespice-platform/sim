@@ -20,9 +20,11 @@ pub(crate) mod game_io;
 pub(crate) mod game_link;
 #[cfg(any(feature = "snapshot", feature = "predict"))]
 pub(crate) mod game_player_work;
+#[cfg(feature = "net_core")]
+pub(crate) mod game_wire;
 #[cfg(feature = "net_history")]
 pub(crate) mod history_roster;
-#[cfg(all(feature="net_bits",any(feature="deathrun",feature="playlot")))]
+#[cfg(all(feature = "net_bits", any(feature = "deathrun", feature = "playlot")))]
 pub(crate) mod hull_samples;
 #[cfg(all(feature = "net_bits", feature = "hunger", feature = "motor2d"))]
 pub(crate) mod hungry;

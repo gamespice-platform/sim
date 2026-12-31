@@ -87,7 +87,7 @@ static SC_REQUEST: Stock = Stock::new("sc_request.gd", MESSAGE_HOOKS);
 static ZZ_EVENT: Stock = Stock::new("zz_event.gd", MESSAGE_HOOKS);
 static ZZ_REQUEST: Stock = Stock::new("zz_request.gd", MESSAGE_HOOKS);
 
-fn arena(message: &Gd<Object>, mask: u32) -> Option<(&'static str, i64, i64)> {
+pub(crate) fn arena(message: &Gd<Object>, mask: u32) -> Option<(&'static str, i64, i64)> {
     for (stock, name, limit, width) in [
         (&WIPEOUT, "wo.event", 4096, 5),
         (&EVENT, "arena.event", 1 << 20, 5),
@@ -125,16 +125,18 @@ fn arena(message: &Gd<Object>, mask: u32) -> Option<(&'static str, i64, i64)> {
 }
 
 pub(crate) fn stock_name(message: &Gd<Object>) -> Option<Variant> {
-    arena(message, 3).map(|(kind, _, _)| name(kind))
+    arena(message, 3)
+        .map(|(kind, _, _)| name(kind))
+        .or_else(|| crate::gs_net::game_wire::stock_name(message).map(name))
 }
 
-fn write_arena(message: &Gd<Object>, writer: &mut GSSimNetWriter, width: i64) {
+pub(crate) fn write_arena(message: &Gd<Object>, writer: &mut GSSimNetWriter, width: i64) {
     let bytes = message.get("body").to::<PackedByteArray>();
     writer.bits.write_bits(whole(message, "kind"), width);
     writer.bits.write_bytes(bytes.as_slice());
 }
 
-fn read_arena(
+pub(crate) fn read_arena(
     message: &mut Gd<Object>,
     reader: &mut gs_sim_snapshot::Reader,
     limit: i64,
@@ -210,6 +212,12 @@ pub(crate) fn encode_body(
         let mut writer = GSSimNetWriter::new_gd();
         write_arena(message, &mut writer.bind_mut(), width);
         return Some(writer.upcast());
+    }
+    if crate::gs_net::game_wire::stock_name(message).is_some() {
+        let mut writer = GSSimNetWriter::new_gd();
+        if crate::gs_net::game_wire::write(message, &mut writer.bind_mut().bits, true) {
+            return Some(writer.upcast());
+        }
     }
     let body = writer_type.call("new", &[]).try_to::<Gd<Object>>().ok()?;
     message.clone().call("write", &[body.to_variant()]);
@@ -751,7 +759,11 @@ impl GSSimNetPackets {
                 limit,
                 width,
             );
-        } else {
+        } else if !crate::gs_net::game_wire::read(
+            &mut obj,
+            &mut gs_sim_snapshot::Reader::at(body.as_slice(), 0, bits),
+            true,
+        ) {
             let Some(body) = body_reader(&registry, &body, bits) else {
                 return fail(&mut result, &parse, "No reader for the message.");
             };
@@ -768,7 +780,8 @@ impl GSSimNetPackets {
                 );
             }
         } else {
-            let valid = obj.call("validate", &[]);
+            let valid = crate::gs_net::game_wire::validate(&obj, &mut result)
+                .unwrap_or_else(|| obj.call("validate", &[]));
             if !field(&valid, "ok").booleanize() {
                 let said = format!("Message '{kind}' failed validation.");
                 return valid.call("wrap", &[said.to_variant()]);

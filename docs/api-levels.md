@@ -705,3 +705,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 700 | Move Deathrun player stepping, course carry, replay and offline command sampling into Rust. |
 | 701 | Split weapon meshes and weld magazine geometry natively for held and watched models. |
 | 702 | Resolve spectator participants, poses, team and life state natively. |
+| 703 | Use native message wire hooks for shared game, avatar, map and workbench traffic. |
