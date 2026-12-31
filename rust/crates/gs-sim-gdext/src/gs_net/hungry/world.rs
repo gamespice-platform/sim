@@ -63,10 +63,8 @@ fn simulate(world: &mut Obj, commands: AnyDictionary, delta: f64) {
         let Some(command) = commands.get(whole(&monster, "id")) else {
             continue;
         };
-        for (bit, method) in [(8, "_split"), (1, "_throw"), (16, "_eject")] {
-            if pressed & bit != 0 {
-                world.call(method, &[monster.to_variant(), command.clone()]);
-            }
+        if let Ok(command) = command.try_to::<Obj>() {
+            super::actions::buttons(world, &monster, &command, pressed);
         }
     }
     if flag(&wrapper, "roams_itself") {
@@ -89,8 +87,10 @@ fn simulate(world: &mut Obj, commands: AnyDictionary, delta: f64) {
             authority,
         );
     }
-    if WORLD.own(world) & 256 != 0 || whole(world, "outgrown") == 2 && authority {
+    if WORLD.own(world) & 256 != 0 {
         world.call("_shed_outgrown", &[]);
+    } else if whole(world, "outgrown") == 2 && authority {
+        super::actions::shed(world);
     }
 }
 
@@ -111,20 +111,7 @@ fn meals(world: &mut Obj) {
         let Some(monster) = monster(world, whole(&piece, "owner_id")) else {
             continue;
         };
-        let accepted = match id {
-            2_000_000..=2_999_999 => world.call(
-                "_eat_fruit",
-                &[monster.to_variant(), piece.to_variant(), id.to_variant()],
-            ),
-            3_000_000..=3_999_999 => {
-                world.call("_take_item", &[monster.to_variant(), id.to_variant()])
-            }
-            _ => world.call(
-                "_eat_food",
-                &[monster.to_variant(), piece.to_variant(), id.to_variant()],
-            ),
-        };
-        touched |= accepted.booleanize();
+        touched |= super::meals::eat(world, &monster, &piece, id);
     }
     if touched {
         world.emit_signal("field_changed", &[]);
@@ -245,7 +232,7 @@ fn shots(world: &mut Obj) {
         if hit == 0 {
             point = super::pieces::clamp(&arena, point, 13.);
         }
-        world.call("_land", vslice![shot, point, player]);
+        super::actions::land(world, shot, point, player);
     }
 }
 

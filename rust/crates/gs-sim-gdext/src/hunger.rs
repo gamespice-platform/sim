@@ -502,7 +502,7 @@ impl GSSimHunger {
     /// Which of `pieces`, by index, are still in a rock after being pushed out and held in the arena, as
     /// `HungryWorld.wedged_depth` measures it. -2 alone when something did not read.
     #[func]
-    fn wedged(
+    pub(crate) fn wedged(
         &mut self,
         pieces: AnyArray,
         arena: Rect2,

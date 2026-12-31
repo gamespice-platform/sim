@@ -1046,3 +1046,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1041 | Render weapon loadout images and handle model requests in Rust. |
 | 1042 | Handle mobile input, gyro, autofire and touch HUD drawing in Rust. |
 | 1043 | Mirror touch labels, resolve ray targets and handle motion sensors in Rust. |
+| 1044 | Handle Hungario split, impact, feeding and field placement natively. |

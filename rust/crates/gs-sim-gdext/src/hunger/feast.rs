@@ -93,12 +93,10 @@ impl GSSimHungerFeast {
                     continue;
                 }
                 eaten.push(pair[1]);
-                let with = [
-                    eater.piece.to_variant(),
-                    prey.piece.to_variant(),
-                    rules.to_variant(),
-                ];
-                world.call(&k._absorb, &with);
+                #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+                crate::gs_net::hungry::meals::absorb(&mut world, &eater.piece, &prey.piece, &rules);
+                #[cfg(not(all(feature = "hunger", feature = "motor2d", feature = "net_bits")))]
+                world.call(&k._absorb, vslice![eater.piece, prey.piece, rules]);
             }
         });
     }

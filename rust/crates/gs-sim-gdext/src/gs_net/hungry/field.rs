@@ -96,7 +96,13 @@ fn radius(field: &Obj, id: i64) -> f64 {
         _ => 0.,
     }
 }
-fn mass(field: &Obj, id: i64) -> f64 {
+pub(super) fn food_mass(field: &mut Obj, id: i64) -> f64 {
+    if FIELD.own(field) & 16 != 0 {
+        return field.call("mass_of", vslice![id]).to();
+    }
+    mass(field, id)
+}
+pub(super) fn mass(field: &Obj, id: i64) -> f64 {
     match id / SPAN {
         1 | 4.. => MASS[grade(field, id)],
         2 => 90.,
@@ -132,7 +138,13 @@ fn change(field: &mut Obj, id: i64, add: bool, row: Option<Variant>) -> bool {
         scatter::take(&mut slot, index)
     }
 }
-fn take(field: &mut Obj, id: i64) -> bool {
+pub(super) fn consume(field: &mut Obj, id: i64) -> bool {
+    if FIELD.own(field) & 1 != 0 {
+        return field.call("take", vslice![id]).booleanize();
+    }
+    take(field, id)
+}
+pub(super) fn take(field: &mut Obj, id: i64) -> bool {
     if !change(field, id, false, None) {
         return false;
     }
@@ -155,7 +167,7 @@ fn delta(field: &mut Obj, added: &AnyArray, removed: &AnyArray, planted: &AnyDic
         change(field, id, true, planted.get(id));
     }
 }
-fn place(grid: &mut Obj, field: &mut Obj, id: i64) {
+pub(super) fn place(grid: &mut Obj, field: &mut Obj, id: i64) {
     let hooks = FIELD.own(field);
     let at = if hooks & 4 != 0 {
         field
@@ -301,8 +313,52 @@ pub(super) fn refill(world: &mut Obj) {
     }
 }
 
+pub(super) fn plant(
+    field: &mut Obj,
+    centre: Vector2,
+    count: i64,
+    tier: i64,
+    bounds: Rect2,
+) -> Array<i64> {
+    static PLANT: Stock = Stock::new("hungry_field.gd", &["plant"]);
+    if PLANT.own(field) != 0 {
+        return field
+            .call("plant", vslice![centre, count, tier, bounds])
+            .to();
+    }
+    let mut ids = Array::new();
+    let Some(&radius) = RADIUS.get(tier as usize) else {
+        return ids;
+    };
+    let cap = Vector2::splat(radius as f32);
+    let low = bounds.position + cap;
+    let high = bounds.position + bounds.size - cap;
+    let mut planted = field.get("_planted").to::<VarDictionary>();
+    let mut added = field.get("_added").to::<VarDictionary>();
+    let mut removed = field.get("_removed").to::<VarDictionary>();
+    let mut index = whole(field, "_next_planted");
+    for step in 0..count {
+        let angle = std::f64::consts::TAU * step as f64 / count as f64;
+        let ring = if step % 2 == 0 { 190. * 0.55 } else { 190. };
+        let pos = centre + Vector2::new(angle.cos() as f32, angle.sin() as f32) * ring;
+        let at = Vector2::new(pos.x.max(low.x).min(high.x), pos.y.max(low.y).min(high.y));
+        planted.set(index, vdict! {"position"=>at,"tier"=>tier});
+        let id = index + 4 * SPAN;
+        ids.push(id);
+        if removed.remove(id).is_none() {
+            added.set(id, true);
+        }
+        index += 1;
+    }
+    field.set("_next_planted", &index.to_variant());
+    ids
+}
 #[godot_api]
 impl GSSimHungryField {
+    #[func(gd_self)]
+    fn plant(this: Gd<Self>, centre: Vector2, count: i64, tier: i64, bounds: Rect2) -> Array<i64> {
+        plant(&mut this.upcast(), centre, count, tier, bounds)
+    }
     #[func(gd_self)]
     fn position_of(this: Gd<Self>, grid_id: i64) -> Vector2 {
         position(&this.upcast(), grid_id)

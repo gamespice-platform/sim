@@ -179,7 +179,7 @@ impl GSSimHungerBody {
 
     /// The index in `pieces` of the heaviest, the lowest id among equals; -1 with none.
     #[func]
-    fn heaviest(&self, pieces: AnyArray) -> i64 {
+    pub(crate) fn heaviest(&self, pieces: AnyArray) -> i64 {
         crate::calls::hit("GSSimHungerBody.heaviest");
         let k = &self.keys;
         let mut best: Option<(usize, f64, i64)> = None;

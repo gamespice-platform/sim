@@ -203,20 +203,18 @@ fn world_event(bridge: &mut Obj, mut world: Obj, kind: i64, r: &mut Reader) {
             if r.exhausted || item >= ITEMS.len() {
                 return;
             }
-            let Some(mut factory) = obj(bridge, "HungryProjectile") else {
+            let Some(projectile) = super::actions::projectile(
+                bridge,
+                id,
+                thrower,
+                StringName::from(ITEMS[item]),
+                origin,
+                direction,
+                tick,
+            ) else {
                 return;
             };
-            let shot = factory.call(
-                "make",
-                &[
-                    id.to_variant(),
-                    thrower.to_variant(),
-                    StringName::from(ITEMS[item]).to_variant(),
-                    origin.to_variant(),
-                    direction.to_variant(),
-                    tick.to_variant(),
-                ],
-            );
+            let shot = projectile.to_variant();
             super::adopt::shot(&mut world, &shot);
             data.set("shot", shot);
         }
