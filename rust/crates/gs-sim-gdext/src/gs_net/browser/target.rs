@@ -61,7 +61,7 @@ fn host(target: &Obj) -> GString {
         host
     })
 }
-fn address(target: &Obj) -> GString {
+pub(super) fn address(target: &Obj) -> GString {
     if TARGET.own(target) & 16 != 0 {
         return target.clone().call("join_address", &[]).to();
     }
@@ -84,6 +84,37 @@ fn may_speak(target: &Obj) -> bool {
                 "dqp" | "dqp_web" | "dqp-ws" | "dqp_ws" | "ws" | "websocket"
             )
         })
+}
+pub(super) fn plausible(host: &str) -> bool {
+    !host.is_empty()
+        && host.len() <= 253
+        && !host.starts_with(['.', '-'])
+        && !host.ends_with('.')
+        && host.bytes().any(|b| b.is_ascii_alphanumeric())
+        && host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b':' | b'%'))
+}
+pub(super) fn protocols(target: &mut Obj, names: Variant) {
+    let values = if let Ok(array) = names.try_to::<godot::builtin::AnyArray>() {
+        array
+            .iter_shared()
+            .filter(|v| matches!(v.get_type(), VariantType::STRING | VariantType::STRING_NAME))
+            .map(|v| v.stringify())
+            .collect::<Vec<_>>()
+    } else if let Ok(array) = names.try_to::<PackedStringArray>() {
+        array.as_slice().to_vec()
+    } else {
+        Vec::new()
+    };
+    let mut held = PackedStringArray::new();
+    for name in values {
+        let name = GString::from(name.to_string().trim().to_lowercase().as_str());
+        if !name.is_empty() && !held.as_slice().contains(&name) {
+            held.push(&name);
+        }
+    }
+    target.set("protocols", &held.to_variant());
 }
 pub(super) fn loopback(host: &str) -> bool {
     let host = host.trim().to_ascii_lowercase();
@@ -170,6 +201,14 @@ impl GSSimBrowserTarget {
     #[func(gd_self)]
     fn join_address(this: Gd<Self>) -> GString {
         address(&this.upcast())
+    }
+    #[func]
+    fn is_plausible_host(host: GString) -> bool {
+        plausible(&host.to_string())
+    }
+    #[func(gd_self)]
+    fn set_protocols(this: Gd<Self>, names: Variant) {
+        protocols(&mut this.upcast(), names)
     }
     #[func]
     fn is_loopback_host(host: GString) -> bool {

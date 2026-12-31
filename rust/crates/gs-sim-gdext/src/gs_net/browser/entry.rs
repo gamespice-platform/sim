@@ -12,6 +12,12 @@ static ENTRY: Stock = Stock::new(
         "mark_offline",
         "_apply_info",
         "_apply_players",
+        "key",
+        "join_address",
+        "slots_free",
+        "is_full",
+        "is_empty",
+        "needs_password",
     ],
 );
 fn clip(value: &Variant) -> GString {
@@ -215,11 +221,69 @@ pub(super) fn offline(entry: &mut Obj, error: Obj) {
     entry.set("error", &error.to_variant());
     entry.set("ping_ms", &(-1i64).to_variant());
 }
+pub(super) fn key(entry: &Obj) -> GString {
+    if ENTRY.own(entry) & 128 != 0 {
+        return entry.clone().call("key", &[]).to();
+    }
+    obj(entry, "target").map_or_else(GString::new, |t| super::target::key(&t))
+}
+fn address(entry: &Obj) -> GString {
+    if ENTRY.own(entry) & 256 != 0 {
+        return entry.clone().call("join_address", &[]).to();
+    }
+    obj(entry, "target").map_or_else(GString::new, |t| super::target::address(&t))
+}
+pub(super) fn seats(entry: &Obj) -> i64 {
+    if ENTRY.own(entry) & 512 != 0 {
+        return entry.clone().call("slots_free", &[]).to();
+    }
+    (whole(entry, "max_players")
+        - whole(entry, "players")
+        - whole(entry, "bots")
+        - whole(entry, "connecting"))
+    .max(0)
+}
+pub(super) fn full(entry: &Obj) -> bool {
+    if ENTRY.own(entry) & 1024 != 0 {
+        return entry.clone().call("is_full", &[]).booleanize();
+    }
+    whole(entry, "max_players") > 0 && seats(entry) == 0
+}
+pub(super) fn password(entry: &Obj) -> bool {
+    if ENTRY.own(entry) & 4096 != 0 {
+        return entry.clone().call("needs_password", &[]).booleanize();
+    }
+    entry.get("visibility").stringify() == "password"
+}
 #[derive(GodotClass)]
 #[class(base=RefCounted,init)]
 pub struct GSSimBrowserEntry {}
 #[godot_api]
 impl GSSimBrowserEntry {
+    #[func(gd_self)]
+    fn key(this: Gd<Self>) -> GString {
+        key(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn join_address(this: Gd<Self>) -> GString {
+        address(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn slots_free(this: Gd<Self>) -> i64 {
+        seats(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn is_full(this: Gd<Self>) -> bool {
+        full(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn is_empty(this: Gd<Self>) -> bool {
+        whole(&this.upcast(), "players") == 0
+    }
+    #[func(gd_self)]
+    fn needs_password(this: Gd<Self>) -> bool {
+        password(&this.upcast())
+    }
     #[func(gd_self)]
     fn is_online(this: Gd<Self>) -> bool {
         online(&this.upcast())

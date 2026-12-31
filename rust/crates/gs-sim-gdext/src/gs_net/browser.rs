@@ -16,6 +16,8 @@ mod a2s;
 mod client;
 mod dqp;
 mod entry;
+mod filter;
+mod source;
 mod target;
 static BROWSER: Stock = Stock::new(
     "gs_browser.gd",
@@ -385,6 +387,10 @@ impl INode for GSSimBrowser {
 }
 #[godot_api]
 impl GSSimBrowser {
+    #[func(gd_self)]
+    fn filtered(this: Gd<Self>) -> AnyArray {
+        filter::filtered(&this.upcast())
+    }
     #[func(gd_self)]
     fn _start_refresh(this: Gd<Self>) -> Option<Obj> {
         start(&mut this.upcast())
