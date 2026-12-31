@@ -1,5 +1,7 @@
 //! GameSpice Core's per-frame code: the network peers and what they stand on.
 
+pub(crate) mod frame_cost;
+mod hitch;
 pub(crate) mod net_demux;
 pub(crate) mod net_dual;
 mod net_handshake;
