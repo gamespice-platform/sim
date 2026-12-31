@@ -191,7 +191,7 @@ pub(super) fn build(
         if style == 0 && !plant {
             super::push::animation(&made);
             if !made.get("_in_flight").booleanize() {
-                made.call("_build_clip_drive", &[]);
+                super::drive::clip(&mut made);
             }
         }
     }

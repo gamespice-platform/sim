@@ -2,7 +2,7 @@
 //! one still in one piece, a topple, or any step with an event. The script is asked back for what happens once: the
 //! plan of a new set of parts, a landing, a plank let go, coming to rest, the fade's start.
 
-use super::bodies::{GSSimRagdollBodies, hooks, live, skeleton};
+use super::bodies::{GSSimRagdollBodies, drive, hooks, live, skeleton};
 use super::pass::{BRAKE, CAP, CONES, DRIVE, JOIN, NOTE, REACH, WALLS};
 use super::topple::GSSimRagdollTopple;
 use super::yard::{Keys, Limits, Switches, ceiling, drive_grip, fade, gone, limits_of, list, same};
@@ -14,7 +14,7 @@ use gs_sim_math::clampf;
 use std::rc::Rc;
 
 /// `GSPlayerRagdollRules.Style.TOPPLE`.
-const TOPPLE: i64 = 1;
+const TOPPLE: i64 = 2;
 /// The script's `PLANK_PUSH_SECONDS`, `PLANK_STALL_SECONDS` and `PLANK_GIVE_UP_AGE`.
 const PUSH_SECONDS: f64 = 1.0;
 const STALL_SECONDS: f64 = 0.15;
@@ -311,7 +311,11 @@ pub(super) fn follow(k: &Keys, body: &mut Gd<Node>, delta: f64, age: f64) -> boo
     let mut grip = -1.0;
     if !list(body, &k.driven).is_empty() {
         if !same(body, &k.driven_to, &poser) {
-            body.call(&k.hand_driven, &[]);
+            if hooks::stock(body) {
+                drive::hand_driven(&mut body.clone().cast(), &poser);
+            } else {
+                body.call(&k.hand_driven, &[]);
+            }
         }
         grip = drive_grip(k, body, limits, delta, age, landed);
         if grip >= 0.0 && read::<bool>(body, &k.drives_native) {
@@ -355,7 +359,11 @@ fn plan(
     delta: f64,
 ) -> i64 {
     if !same(body, &k.offered_to, poser) {
-        body.call(&k.offer_limbs, &[]);
+        if hooks::stock(body) {
+            drive::offer(&mut body.clone().cast(), poser);
+        } else {
+            body.call(&k.offer_limbs, &[]);
+        }
     }
     let walls = limits.hold_walls && body.is_inside_tree();
     let mut flags = 0;
@@ -364,7 +372,11 @@ fn plan(
     }
     if switches.keep_joined {
         if !same(body, &k.tied_to, poser) {
-            body.call(&k.tie_native, &[]);
+            if hooks::stock(body) {
+                drive::links(&mut body.clone().cast(), poser);
+            } else {
+                body.call(&k.tie_native, &[]);
+            }
         }
         if read::<bool>(body, &k.ties_native) {
             flags |= JOIN;
@@ -376,7 +388,11 @@ fn plan(
     if switches.brake && delta > 0.0 && !list(body, &k.bends).is_empty() {
         if !same(body, &k.brake_poser, poser) {
             write(body, &k.brake_poser, poser.clone());
-            let taken = body.call(&k.hand_bends, &[]);
+            let taken = if hooks::stock(body) {
+                drive::bends(&body.clone().cast(), poser).to_variant()
+            } else {
+                body.call(&k.hand_bends, &[])
+            };
             body.set(&k.brakes_native, &taken);
         }
         if read::<bool>(body, &k.brakes_native) {
