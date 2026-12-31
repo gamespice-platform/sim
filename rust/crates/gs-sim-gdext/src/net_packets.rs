@@ -777,6 +777,15 @@ impl GSSimNetPackets {
             if crate::zz_ticks::net::events::dispatch(&handler, &message) {
                 return;
             }
+            #[cfg(all(
+                feature = "deathrun",
+                feature = "doors",
+                feature = "crowd",
+                feature = "net_bits"
+            ))]
+            if crate::hide_seek_port::net::events::dispatch(&handler, &message) {
+                return;
+            }
             #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
             if crate::gs_net::prop_hunt::events::dispatch(&handler, &message) {
                 return;

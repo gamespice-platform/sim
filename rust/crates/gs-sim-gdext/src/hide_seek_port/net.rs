@@ -10,6 +10,7 @@ use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
 use gs_sim_snapshot::{Reader, Writer};
 type Obj = Gd<Object>;
+pub(crate) mod events;
 pub(crate) static BRIDGE: Stock = Stock::new(
     "hs_net_bridge_state.gd",
     &[

@@ -159,6 +159,18 @@ fn declared(script: &Gd<Script>) -> [usize; 4] {
 
 /// Whether a snapshot has to reach `behaviour` although its script has no `_net_state_applied`.
 pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
+    #[cfg(all(
+        feature = "deathrun",
+        feature = "doors",
+        feature = "crowd",
+        feature = "net_bits",
+        feature = "motor",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::hide_seek_port::net::events::listens(behaviour) {
+        return true;
+    }
     #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
     if crate::gs_net::prop_hunt::events::listens(behaviour) {
         return true;
@@ -205,6 +217,18 @@ pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
 
 /// `behaviour._net_state_applied(tick)`, done here for a bound one.
 pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
+    #[cfg(all(
+        feature = "deathrun",
+        feature = "doors",
+        feature = "crowd",
+        feature = "net_bits",
+        feature = "motor",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::hide_seek_port::net::events::update(behaviour, tick.try_to().unwrap_or(-1), false) {
+        return;
+    }
     #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
     if crate::gs_net::prop_hunt::events::update(behaviour, tick.try_to().unwrap_or(-1), 1) {
         return;
@@ -305,6 +329,18 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
 
 /// `behaviour._net_interpolated(tick)`, done here for a bound one.
 pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
+    #[cfg(all(
+        feature = "deathrun",
+        feature = "doors",
+        feature = "crowd",
+        feature = "net_bits",
+        feature = "motor",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::hide_seek_port::net::events::update(behaviour, tick.try_to().unwrap_or(-1), true) {
+        return;
+    }
     #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
     if crate::gs_net::prop_hunt::events::update(behaviour, tick.try_to().unwrap_or(-1), 2) {
         return;
