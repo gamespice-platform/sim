@@ -25,7 +25,7 @@ pub struct GSSimPhClient {
     base: Base<Node>,
 }
 
-fn covered(host: &mut Obj) -> bool {
+pub(super) fn covered(host: &mut Obj) -> bool {
     if CLIENT.own(host) & 16 != 0 {
         return host.call("_covered", &[]).booleanize();
     }
@@ -44,18 +44,7 @@ fn hunter(host: &mut Obj) -> bool {
         .is_some_and(|side| side.to::<i64>() == 2)
 }
 fn spectating(host: &mut Obj) -> bool {
-    let Some(player) = obj(host, "player") else {
-        return false;
-    };
-    let Some(mut spectate) = obj(host, "game").and_then(|game| obj(&game, "spectate")) else {
-        return false;
-    };
-    if CLIENT.own(host) & 64 != 0 {
-        return host.call("is_spectating", &[]).booleanize();
-    }
-    spectate
-        .call("is_spectating", &[player.get("player_id")])
-        .booleanize()
+    crate::gs_net::spectate::client::status(host, false)
 }
 fn aim(host: &mut Obj) -> bool {
     if CLIENT.own(host) & 8 != 0 {
@@ -241,7 +230,7 @@ fn present(host: &mut Obj, delta: f64) {
         return;
     };
     let watched = if spectating(host) {
-        host.call("_watched_through_eyes", &[]).try_to::<Obj>().ok()
+        crate::gs_net::spectate::client::through(host)
     } else {
         None
     };
@@ -266,7 +255,7 @@ fn camera(host: &mut Obj, delta: f64) {
         return;
     };
     host.call("_present_aim", &[]);
-    if host.call("_drive_spectator_camera", &[]).booleanize() {
+    if super::camera::drive(host) {
         host.call("_present_effects", &[delta.to_variant()]);
         return;
     }
@@ -372,6 +361,18 @@ impl INode for GSSimPhClient {
 #[godot_api]
 impl GSSimPhClient {
     #[func(gd_self)]
+    fn _drive_spectator_camera(this: Gd<Self>) -> bool {
+        super::camera::drive(&mut this.upcast())
+    }
+    #[func(gd_self)]
+    fn _refresh_watching_line(this: Gd<Self>) {
+        super::camera::refresh(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _drive_free_camera(this: Gd<Self>) {
+        super::camera::fly(&mut this.upcast());
+    }
+    #[func(gd_self)]
     fn _drive_offline(this: Gd<Self>) {
         offline(&mut this.upcast());
     }
@@ -384,5 +385,29 @@ impl GSSimPhClient {
     #[func(gd_self)]
     fn _drive_view_model(this: Gd<Self>, command: Option<Obj>) {
         drawn(&mut this.upcast(), command);
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimPhClient {
+    #[func(gd_self)]
+    fn is_spectating(this: Gd<Self>) -> bool {
+        crate::gs_net::spectate::client::current(&this.upcast(), false)
+    }
+    #[func(gd_self)]
+    fn is_roaming(this: Gd<Self>) -> bool {
+        crate::gs_net::spectate::client::current(&this.upcast(), true)
+    }
+    #[func(gd_self)]
+    fn toggle_roam(this: Gd<Self>) {
+        crate::gs_net::spectate::client::input(&mut this.upcast(), 0, true);
+    }
+    #[func(gd_self)]
+    fn spectate_step(this: Gd<Self>, direction: i64) {
+        crate::gs_net::spectate::client::input(&mut this.upcast(), direction, false);
+    }
+    #[func(gd_self)]
+    fn _watched_through_eyes(this: Gd<Self>) -> Option<Gd<Object>> {
+        crate::gs_net::spectate::client::through(&mut this.upcast())
     }
 }

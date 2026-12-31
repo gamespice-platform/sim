@@ -30,6 +30,9 @@ pub(crate) static BRIDGE: Stock = Stock::new(
         "_apply_clock",
     ],
 );
+pub(crate) fn ask_view(bridge: &Gd<Object>, kind: i64, body: &PackedByteArray) {
+    CHANNEL.ask(bridge, kind, body);
+}
 static CHANNEL: m::Channel = m::Channel {
     event: "HsEvent",
     request: "HsRequest",

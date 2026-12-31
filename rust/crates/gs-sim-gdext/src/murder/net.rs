@@ -32,6 +32,9 @@ pub(crate) static BRIDGE: Stock = Stock::new(
         "view_lag_q",
     ],
 );
+pub(crate) fn ask_view(bridge: &Gd<Object>, kind: i64, body: &PackedByteArray) {
+    CHANNEL.ask(bridge, kind, body);
+}
 static CHANNEL: m::Channel = m::Channel {
     event: "MmEvent",
     request: "MmRequest",

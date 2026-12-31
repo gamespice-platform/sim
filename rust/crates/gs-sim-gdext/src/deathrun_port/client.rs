@@ -493,3 +493,23 @@ fn frame(
     }
     effects(&mut client, &game, &player, camera, delta);
 }
+
+#[godot_api(secondary)]
+impl GSSimDeathrunClientNode {
+    #[func(gd_self)]
+    fn is_spectating(this: Gd<Self>) -> bool {
+        crate::gs_net::spectate::client::current(&this.upcast(), false)
+    }
+    #[func(gd_self)]
+    fn is_roaming(this: Gd<Self>) -> bool {
+        crate::gs_net::spectate::client::current(&this.upcast(), true)
+    }
+    #[func(gd_self)]
+    fn toggle_roam(this: Gd<Self>) {
+        crate::gs_net::spectate::client::input(&mut this.upcast(), 0, true);
+    }
+    #[func(gd_self)]
+    fn spectate_step(this: Gd<Self>, direction: i64) {
+        crate::gs_net::spectate::client::input(&mut this.upcast(), direction, false);
+    }
+}

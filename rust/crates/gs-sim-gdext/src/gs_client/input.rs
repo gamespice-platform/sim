@@ -8,6 +8,10 @@ use crate::gs_net::match_link::{self as m, held, object};
 use crate::net_clock_frame::{input_tick, synced};
 
 pub(super) fn truth(host: &mut Gd<Object>, method: &str) -> bool {
+    #[cfg(feature = "net_bits")]
+    if matches!(method, "is_roaming" | "is_spectating") {
+        return crate::gs_net::spectate::client::status(host, method == "is_roaming");
+    }
     host.call(method, &[]).booleanize()
 }
 

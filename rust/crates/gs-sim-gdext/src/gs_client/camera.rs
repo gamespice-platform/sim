@@ -128,7 +128,10 @@ fn free_cam(frame: &GSSimClientFrame, host: &mut Gd<Object>) -> Option<(Gd<Objec
 }
 
 fn delta_of(host: &mut Gd<Object>) -> Variant {
-    host.call("get_process_delta_time", &[])
+    host.clone()
+        .cast::<Node>()
+        .get_process_delta_time()
+        .to_variant()
 }
 
 fn roam_look(host: &Gd<Object>) -> Vector2 {

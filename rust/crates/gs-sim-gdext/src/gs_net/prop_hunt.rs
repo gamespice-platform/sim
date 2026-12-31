@@ -13,6 +13,7 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 type Obj = Gd<Object>;
+mod camera;
 mod client_frame;
 pub(crate) mod events;
 mod weapons;
@@ -187,7 +188,7 @@ fn broadcast(bridge: &Obj, kind: i64, body: &PackedByteArray) {
         tell(bridge, int(&peer), kind, body);
     }
 }
-fn ask(bridge: &Obj, kind: i64, body: &PackedByteArray) {
+pub(crate) fn ask(bridge: &Obj, kind: i64, body: &PackedByteArray) {
     if BRIDGE.own(bridge) & 2048 != 0 {
         bridge
             .clone()

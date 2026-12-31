@@ -7,6 +7,41 @@ use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 type Obj = Gd<Object>;
+pub(crate) mod client;
+type Send = fn(&Obj, i64, &PackedByteArray);
+fn outgoing(bridge: &Obj, roam: bool) -> Option<(Send, i64)> {
+    static DR: Stock = Stock::new("dr_net_bridge.gd", &["ask_spectate", "ask_roam", "_ask"]);
+    static HS: Stock = Stock::new("hs_net_bridge.gd", &["ask_spectate", "ask_roam", "_ask"]);
+    static MM: Stock = Stock::new("mm_net_bridge.gd", &["ask_spectate", "ask_roam", "_ask"]);
+    static PH: Stock = Stock::new(
+        "ph_net_bridge.gd",
+        &["ask_spectate", "ask_spectate_roam", "_ask"],
+    );
+    let mask = if roam { 6 } else { 5 };
+    #[cfg(feature = "deathrun")]
+    if DR.extends(bridge) && DR.own(bridge) & mask == 0 {
+        return Some((
+            crate::deathrun_port::net::ask_view,
+            if roam { 3 } else { 2 },
+        ));
+    }
+    #[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]
+    if HS.extends(bridge) && HS.own(bridge) & mask == 0 {
+        return Some((
+            crate::hide_seek_port::net::ask_view,
+            if roam { 4 } else { 2 },
+        ));
+    }
+    #[cfg(all(feature = "brain", feature = "doors", feature = "crowd"))]
+    if MM.extends(bridge) && MM.own(bridge) & mask == 0 {
+        return Some((crate::murder::net::ask_view, if roam { 3 } else { 2 }));
+    }
+    #[cfg(all(feature = "seek", feature = "brain"))]
+    if PH.extends(bridge) && PH.own(bridge) & mask == 0 {
+        return Some((super::prop_hunt::ask, 2));
+    }
+    None
+}
 fn id(key: &GString) -> i64 {
     let text = key.to_string();
     text.strip_prefix('u')

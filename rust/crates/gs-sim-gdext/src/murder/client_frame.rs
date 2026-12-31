@@ -63,7 +63,7 @@ fn buttons(host: &mut Obj) -> [bool; 3] {
         host.call("_pointer_ours", &[]).booleanize() && held("mm_attack")
     };
     let attack = (attack && !active || held_touch("attack_held"))
-        && !host.call("is_spectating", &[]).booleanize();
+        && !crate::gs_net::spectate::client::status(host, false);
     let holster = keys(host, "mm_holster") || held_touch("holster_held");
     [use_key, attack, holster]
 }
@@ -77,7 +77,10 @@ fn input(host: &mut Obj, delta: f64) {
             {
                 player.set(key, &on.to_variant());
             }
-            player.set("input_off", &host.call("is_roaming", &[]));
+            player.set(
+                "input_off",
+                &crate::gs_net::spectate::client::status(host, true).to_variant(),
+            );
         }
         return;
     }
@@ -131,7 +134,7 @@ fn input(host: &mut Obj, delta: f64) {
             mask |= bit;
         }
     }
-    if host.call("is_roaming", &[]).booleanize() {
+    if crate::gs_net::spectate::client::status(host, true) {
         command.set("move", &Vector2::ZERO.to_variant());
         mask = 0;
     }
@@ -174,7 +177,7 @@ fn hand(host: &mut Obj) {
         return;
     };
     let shown = host.get("_view_model_of").to::<GString>();
-    let own = !flag(host, "third_person") && !host.call("is_spectating", &[]).booleanize();
+    let own = !flag(host, "third_person") && !crate::gs_net::spectate::client::status(host, false);
     let model = obj(host, "_view_model").and_then(|m| m.try_cast::<Node3D>().ok());
     let arms = obj(host, "view_arms").and_then(|m| m.try_cast::<Node3D>().ok());
     let delta = host.clone().cast::<Node>().get_process_delta_time();
@@ -209,7 +212,7 @@ fn present(host: &mut Obj, delta: f64) {
     }) else {
         return;
     };
-    let watched = host.call("_watched_through_eyes", &[]).try_to::<Obj>().ok();
+    let watched = crate::gs_net::spectate::client::through(host);
     frame.bind_mut().frame(
         game.get("players")
             .to::<godot::builtin::AnyDictionary>()
@@ -350,5 +353,29 @@ impl GSSimMmClient {
     #[func(gd_self)]
     fn _present_view_model(this: Gd<Self>) {
         hand(&mut this.upcast());
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimMmClient {
+    #[func(gd_self)]
+    fn is_spectating(this: Gd<Self>) -> bool {
+        crate::gs_net::spectate::client::current(&this.upcast(), false)
+    }
+    #[func(gd_self)]
+    fn is_roaming(this: Gd<Self>) -> bool {
+        crate::gs_net::spectate::client::current(&this.upcast(), true)
+    }
+    #[func(gd_self)]
+    fn toggle_roam(this: Gd<Self>) {
+        crate::gs_net::spectate::client::input(&mut this.upcast(), 0, true);
+    }
+    #[func(gd_self)]
+    fn spectate_step(this: Gd<Self>, direction: i64) {
+        crate::gs_net::spectate::client::input(&mut this.upcast(), direction, false);
+    }
+    #[func(gd_self)]
+    fn _watched_through_eyes(this: Gd<Self>) -> Option<Gd<Object>> {
+        crate::gs_net::spectate::client::through(&mut this.upcast())
     }
 }

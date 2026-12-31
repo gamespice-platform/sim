@@ -38,7 +38,7 @@ fn present(host: &mut Obj, delta: f64) {
     let Ok(draw) = host.get("_draw").try_to::<Gd<super::draw::GSSimHideDraw>>() else {
         return;
     };
-    let watched = host.call("_watched_through_eyes", &[]).try_to::<Obj>().ok();
+    let watched = crate::gs_net::spectate::client::through(host);
     let period = obj(&game, "config").map_or(2., |config| num(&config, "beacon_period"));
     let players = game.get("players").to::<godot::builtin::AnyDictionary>();
     let figures = host.get("_figures");
@@ -173,5 +173,29 @@ impl INode for GSSimHsClient {
             camera(&mut host);
         }
         host.call("_present_effects", &[delta.to_variant()]);
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimHsClient {
+    #[func(gd_self)]
+    fn is_spectating(this: Gd<Self>) -> bool {
+        crate::gs_net::spectate::client::current(&this.upcast(), false)
+    }
+    #[func(gd_self)]
+    fn is_roaming(this: Gd<Self>) -> bool {
+        crate::gs_net::spectate::client::current(&this.upcast(), true)
+    }
+    #[func(gd_self)]
+    fn toggle_roam(this: Gd<Self>) {
+        crate::gs_net::spectate::client::input(&mut this.upcast(), 0, true);
+    }
+    #[func(gd_self)]
+    fn spectate_step(this: Gd<Self>, direction: i64) {
+        crate::gs_net::spectate::client::input(&mut this.upcast(), direction, false);
+    }
+    #[func(gd_self)]
+    fn _watched_through_eyes(this: Gd<Self>) -> Option<Gd<Object>> {
+        crate::gs_net::spectate::client::through(&mut this.upcast())
     }
 }
