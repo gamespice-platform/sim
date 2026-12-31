@@ -314,6 +314,21 @@ impl Sides for Teams {
     }
 }
 
+/// One `GSHitbox` as it stands.
+pub(super) fn hitbox_of(k: &Keys, node: &Gd<Node3D>) -> Hitbox {
+    let mut hitbox = Hitbox::new(
+        xform(node.get_global_transform()),
+        Shape::from_code(read(node, &k.shape)),
+        read(node, &k.radius),
+        read(node, &k.height),
+        v3(read(node, &k.half_extents)),
+    );
+    hitbox.damage_scale = read(node, &k.damage_scale);
+    hitbox.precedence = read(node, &k.precedence);
+    hitbox.enabled = read(node, &k.enabled);
+    hitbox
+}
+
 /// The registered sets as the tracer reads them, with their nodes.
 #[derive(Default)]
 pub(crate) struct Bodies {
@@ -368,23 +383,19 @@ impl Bodies {
             let Some(node) = item.try_to::<Option<Gd<Node3D>>>().ok().flatten() else {
                 continue;
             };
-            let mut hitbox = Hitbox::new(
-                xform(node.get_global_transform()),
-                Shape::from_code(read(&node, &k.shape)),
-                read(&node, &k.radius),
-                read(&node, &k.height),
-                v3(read(&node, &k.half_extents)),
-            );
-            hitbox.damage_scale = read(&node, &k.damage_scale);
-            hitbox.precedence = read(&node, &k.precedence);
-            hitbox.enabled = read(&node, &k.enabled);
-            set.boxes.push(hitbox);
+            set.boxes.push(hitbox_of(k, &node));
             self.boxes[at].push(node);
         }
     }
 
     /// The point of a set's boxes nearest to `centre`; `None` when none of them is within `radius`.
-    fn nearest(&mut self, k: &Keys, at: usize, centre: Vector3, radius: f64) -> Option<Vector3> {
+    pub(super) fn nearest(
+        &mut self,
+        k: &Keys,
+        at: usize,
+        centre: Vector3,
+        radius: f64,
+    ) -> Option<Vector3> {
         if self.sets[at].pending {
             self.fill(k, at);
         }
@@ -406,15 +417,15 @@ impl Bodies {
 }
 
 /// What a ray met, for the pane and the material questions.
-struct Met {
-    collider: Variant,
+pub(super) struct Met {
+    pub(super) collider: Variant,
     rid: Option<Rid>,
     shape: i64,
     material: Option<StringName>,
 }
 
 /// `GSTrace._world_ray`, keeping what the last ray met.
-struct Space {
+pub(super) struct Space {
     /// `None` for a trace without a world (every ray misses) or with a `_world_ray` of its own.
     direct: Option<(
         Gd<PhysicsDirectSpaceState3D>,
@@ -430,21 +441,34 @@ struct Space {
     skip: Array<Rid>,
     by_body: Option<Callable>,
     by_shape: Option<Callable>,
-    met: Option<Met>,
+    pub(super) met: Option<Met>,
 }
 
 impl Space {
-    fn new(k: &Keys, trace: &Obj) -> Self {
+    pub(super) fn new(k: &Keys, trace: &Obj) -> Self {
+        Self::open(k, trace, false)
+    }
+
+    /// The backend's own ray, whatever `_world_ray` a subclass declares: what `super` in one of those means.
+    pub(super) fn plain(k: &Keys, trace: &Obj) -> Self {
+        Self::open(k, trace, true)
+    }
+
+    fn open(k: &Keys, trace: &Obj, plain: bool) -> Self {
         static GLASS: Stock = Stock::new("fc_glass_trace.gd", &["_world_ray"]);
-        let glass_trace = GLASS.extends(trace) && GLASS.own(trace) == 0;
+        let glass_trace = !plain && GLASS.extends(trace) && GLASS.own(trace) == 0;
         let glass = if glass_trace {
             crate::game_frame::obj(trace, "glass")
         } else {
             None
         };
         #[cfg(feature = "trace")]
-        let flat = flat_stock(trace);
-        let own = TRACES.own(trace) != 0 && !glass_trace;
+        let flat = if plain {
+            FLAT.extends(trace)
+        } else {
+            flat_stock(trace)
+        };
+        let own = !plain && TRACES.own(trace) != 0 && !glass_trace;
         let mask = if glass_trace || !own {
             read::<u32>(trace, &k.collision_mask)
         } else {
@@ -507,7 +531,12 @@ impl Space {
         }
     }
 
-    fn material(&self, met: &Met) -> StringName {
+    /// Whether a bound physics world had no space state to ask: every ray misses then.
+    pub(super) fn stranded(&self, k: &Keys) -> bool {
+        !self.own && self.direct.is_none() && held::<World3D>(&self.trace, &k.world).is_some()
+    }
+
+    pub(super) fn material(&self, met: &Met) -> StringName {
         if let Some(known) = &met.material {
             return known.clone();
         }
@@ -2355,8 +2384,10 @@ impl Caster {
 }
 
 #[cfg(feature = "trace")]
+static FLAT: Stock = Stock::new("gs_trace_flat.gd", &["_world_ray"]);
+
+#[cfg(feature = "trace")]
 fn flat_stock(trace: &Obj) -> bool {
-    static FLAT: Stock = Stock::new("gs_trace_flat.gd", &["_world_ray"]);
     FLAT.extends(trace) && FLAT.own(trace) == 0
 }
 
@@ -2443,7 +2474,7 @@ pub(crate) fn notify_ray(observer: &Callable, from: Vector3, dir: Vector3, reach
     observer.call(vslice![from, dir, reach]);
 }
 
-fn notify_blast(observer: &Callable, centre: Vector3, radius: f64) {
+pub(super) fn notify_blast(observer: &Callable, centre: Vector3, radius: f64) {
     #[cfg(feature = "spawn")]
     if observer.method_name() == Some(StringName::from("splash"))
         && let Some(ears) = observer
@@ -2500,6 +2531,11 @@ pub(crate) fn visible(trace: &mut Obj, from: Vector3, to: Vector3) -> bool {
     if !flat && !glass && (!SIGHT.extends(trace) || SIGHT.own(trace) != 0) {
         return trace.call("line_of_sight", vslice![from, to]).booleanize();
     }
+    clear_line(trace, from, to)
+}
+
+/// `GSTrace.line_of_sight` itself: a `_world_ray` of the trace's own is asked, a `line_of_sight` of its own is not.
+pub(super) fn clear_line(trace: &Obj, from: Vector3, to: Vector3) -> bool {
     let offset = to - from;
     let len = offset.length();
     if len <= 0.0001 {

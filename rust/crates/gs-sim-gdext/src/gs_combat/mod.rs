@@ -7,6 +7,7 @@ pub(crate) mod healths;
 pub(crate) mod resolve;
 pub(crate) mod seats;
 pub(crate) mod shot_rows;
+pub(crate) mod trace;
 
 use crate::stock::Stock;
 use godot::prelude::*;
