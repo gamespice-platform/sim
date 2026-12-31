@@ -615,3 +615,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 610 | Move horde reachability, stuck mover sampling and spawn culling into Rust. |
 | 611 | Move Dangerous Delivery physics, walker and bridge inputs into Rust. |
 | 612 | Move mounted monster target selection, attacks and slows into Rust. |
+| 613 | Move timer manager frames, mover batches and replay results into Rust. |

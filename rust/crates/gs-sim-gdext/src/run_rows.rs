@@ -55,7 +55,7 @@ impl GSSimRunRows {
     /// One row per timed player of [param players], under its [param keys] entry, or its own id without one. False, with
     /// nothing consumed, when a player's movement state is not laid out as expected: the caller reads them itself.
     #[func]
-    fn gather(&mut self, players: AnyDictionary, keys: AnyDictionary) -> bool {
+    pub(crate) fn gather(&mut self, players: AnyDictionary, keys: AnyDictionary) -> bool {
         crate::calls::hit("GSSimRunRows.gather");
         self.ids.clear();
         self.positions.clear();
@@ -124,43 +124,43 @@ impl GSSimRunRows {
     }
 
     #[func]
-    fn ids(&self) -> Array<StringName> {
+    pub(crate) fn ids(&self) -> Array<StringName> {
         crate::calls::hit("GSSimRunRows.ids");
         self.ids.clone()
     }
 
     #[func]
-    fn positions(&self) -> PackedVector3Array {
+    pub(crate) fn positions(&self) -> PackedVector3Array {
         crate::calls::hit("GSSimRunRows.positions");
         self.positions.as_slice().into()
     }
 
     #[func]
-    fn velocities(&self) -> PackedVector3Array {
+    pub(crate) fn velocities(&self) -> PackedVector3Array {
         crate::calls::hit("GSSimRunRows.velocities");
         self.velocities.as_slice().into()
     }
 
     #[func]
-    fn angles(&self) -> PackedFloat64Array {
+    pub(crate) fn angles(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimRunRows.angles");
         self.angles.as_slice().into()
     }
 
     #[func]
-    fn states(&self) -> PackedByteArray {
+    pub(crate) fn states(&self) -> PackedByteArray {
         crate::calls::hit("GSSimRunRows.states");
         self.states.as_slice().into()
     }
 
     #[func]
-    fn buttons(&self) -> PackedInt64Array {
+    pub(crate) fn buttons(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimRunRows.buttons");
         self.buttons.as_slice().into()
     }
 
     #[func]
-    fn replay_flags(&self) -> PackedInt64Array {
+    pub(crate) fn replay_flags(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimRunRows.replay_flags");
         self.flags.as_slice().into()
     }

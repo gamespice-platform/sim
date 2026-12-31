@@ -201,6 +201,15 @@ impl GSSimGameFrame {
             #[cfg(all(feature = "airdrift", feature = "net_bits"))]
             let handled =
                 handled || crate::gs_net::airdrift::server_tick(&bridge, tick.to::<i64>());
+            #[cfg(all(feature = "net_core", feature = "net_bits"))]
+            let handled = handled || {
+                static DELIVERY: Stock = Stock::new("dd_net_bridge.gd", &["server_tick"]);
+                let stock = DELIVERY.extends(&bridge) && DELIVERY.own(&bridge) == 0;
+                if stock {
+                    crate::delivery::net::server_tick(&mut bridge, tick.to::<i64>());
+                }
+                stock
+            };
             if !handled {
                 bridge.call("server_tick", std::slice::from_ref(&tick));
             }

@@ -104,6 +104,10 @@ fn feed(game: &mut Obj) {
     if !covered(game)
         && let Some(mut timers) = obj(game, "timers")
     {
+        #[cfg(feature = "runs")]
+        if crate::runs::manager::tick_movers(&mut timers).is_some() {
+            return;
+        }
         timers.call("tick_movers", &[]);
     }
 }

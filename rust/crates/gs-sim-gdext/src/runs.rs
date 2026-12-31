@@ -2,6 +2,9 @@
 //! `GSSimRunFeed` is one player's recorder and `GSSimRunTape` a replay's frames. gs-timer's
 //! `gs_timer_book.gd` drives them; `GSTimer` itself still runs every tick that announces something.
 
+#[path = "timer_port/book.rs"]
+pub(crate) mod manager;
+
 use std::sync::{Arc, Mutex, PoisonError};
 
 use godot::prelude::*;
@@ -424,7 +427,7 @@ impl GSSimRunBook {
     /// it left alone, for the caller to run itself, replay frame included.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn tick(
+    pub(crate) fn tick(
         &mut self,
         slots: PackedInt64Array,
         positions: PackedVector3Array,
@@ -474,7 +477,7 @@ impl GSSimRunBook {
 
     /// The last tick's recorder news, two a player: the index and what `GSSimRunFeed.feed` answers.
     #[func]
-    fn fed(&self) -> PackedInt64Array {
+    pub(crate) fn fed(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimRunBook.fed");
         self.fed.clone()
     }
