@@ -4,6 +4,7 @@ pub(crate) mod beacon;
 pub(crate) mod beam;
 pub(crate) mod blood;
 pub(crate) mod body;
+pub(crate) mod breaks;
 pub(crate) mod bubble;
 mod decal_idle;
 pub(crate) mod desk;
