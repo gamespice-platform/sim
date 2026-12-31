@@ -170,7 +170,12 @@ impl GSSimFcChores {
     /// look, fire]`, with no look for a gun left alone. A bot that got out has none, or only a body to still. `owner`
     /// is the game's vehicle node, `command` the vehicle command's script.
     #[func]
-    fn crew(&self, mut owner: Gd<Object>, ids: PackedInt64Array, command: Gd<Object>) -> VarArray {
+    pub(crate) fn crew(
+        &self,
+        mut owner: Gd<Object>,
+        ids: PackedInt64Array,
+        command: Gd<Object>,
+    ) -> VarArray {
         crate::calls::hit("GSSimFcChores.crew");
         let mut rows = VarArray::new();
         for &id in ids.as_slice() {

@@ -129,6 +129,16 @@ impl GSSimFcBridge {
         let watch = object(&bridge, "_layer_watch");
         if watch.is_none_or(|mut watch| watch.call("changed", &[bridge.to_variant()]).booleanize())
         {
+            #[cfg(all(feature = "net_core", feature = "vehicle"))]
+            if let Some(side) = object(&bridge, "_vehicle_net").or_else(|| {
+                let game = object(&bridge, "game")?;
+                if !game.get("vehicles_on").booleanize() {
+                    return None;
+                }
+                as_object(&bridge.call("_vehicles", &[]))
+            }) {
+                crate::vehicle_game::wire::watch(side);
+            }
             bridge.call("on_layers_changed", &[]);
         }
         self.ctf(&mut bridge, 0, tick, false);

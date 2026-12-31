@@ -32,8 +32,13 @@ pub(super) fn run(walk: &GSSimFcTickVehicles, owner: &Gd<Object>, delta: f64, sh
         GSSimVehicleMatch::seat(seated, players, rows);
     }
     let people = object(&owner, "people");
-    if let Some(mut foot) = people.as_ref().and_then(|people| object(people, "_foot")) {
-        foot.call("turn", &[owner.get("mounts"), delta.to_variant()]);
+    #[cfg(feature = "figure")]
+    if people
+        .as_ref()
+        .is_some_and(|people| object(people, "_foot").is_some())
+        && let Ok(mounts) = owner.get("mounts").try_to()
+    {
+        crate::fc_vehicles::on_foot::GSSimFcVehicleFoot::turn(mounts, delta);
     }
     if !shots.call("is_empty", &[]).booleanize() {
         shoot(&owner, shots.clone());
@@ -62,7 +67,10 @@ fn damage_kinds(owner: &Gd<Object>) -> Option<(Variant, Variant)> {
 
 /// Casts every pellet of `shots` at the hulls; the owner's `_struck` hurts what each met.
 pub(super) fn shoot(owner: &Gd<Object>, shots: Variant) {
-    let (Some(mut rides), Some(game)) = (object(owner, "_rides"), object(owner, "game")) else {
+    let (Some(rides), Some(game)) = (
+        object(owner, "_rides").and_then(|r| r.try_cast::<GSSimVehicleMatch>().ok()),
+        object(owner, "game"),
+    ) else {
         return;
     };
     let space = game
@@ -82,16 +90,11 @@ pub(super) fn shoot(owner: &Gd<Object>, shots: Variant) {
     }
     let vehicles = super::fleet::all(&mut owner.clone());
     let struck = Callable::from_object_method(owner, "_struck");
-    rides.call(
-        "shoot",
-        &[
-            space.to_variant(),
-            shots,
-            vehicles,
-            walls,
-            struck.to_variant(),
-        ],
-    );
+    if let (Ok(shots), Ok(vehicles), Ok(walls)) =
+        (shots.try_to(), vehicles.try_to(), walls.try_to())
+    {
+        GSSimVehicleMatch::shoot(rides, space, shots, vehicles, walls, struck);
+    }
 }
 
 /// Sky walls stay solid to shots and ground rays until an aircraft is out of the box; server and mirror alike.

@@ -6,6 +6,9 @@ use godot::classes::ClassDb;
 use godot::prelude::*;
 
 use super::{alive, as_object, fleet, float, int, object, player, vec3};
+#[cfg(feature = "figure")]
+use crate::fc_vehicles::on_foot::GSSimFcVehicleFoot;
+use crate::vehicle_match::GSSimVehicleMatch;
 use crate::vehicle_people::GSSimVehicleRunOver;
 
 const WALK_SECONDS: f64 = 15.0;
@@ -35,7 +38,9 @@ impl GSSimFcTickVehicles {
         let Some(spawner) = object(&owner, "spawner") else {
             return;
         };
-        let Some(mut rides) = object(&owner, "_rides") else {
+        let Some(rides) =
+            object(&owner, "_rides").and_then(|r| r.try_cast::<GSSimVehicleMatch>().ok())
+        else {
             return;
         };
         if !game.get("is_authority").booleanize() {
@@ -46,50 +51,50 @@ impl GSSimFcTickVehicles {
         let mounts = owner.get("mounts");
         let players = super::who::players(&mut game);
         let vehicles = fleet::all(&mut owner);
-        let out = rides.call(
-            "ride",
-            &[
-                spawner.to_variant(),
-                seated,
-                commands.clone(),
-                mounts.clone(),
-                players,
-                vehicles,
-                game.get("BOT_SESSION_BASE"),
-                launch.to_variant(),
-            ],
-        );
-        let Ok(out) = out.try_to::<AnyArray>() else {
+        let (Ok(seated), Ok(mounts), Ok(players), Ok(vehicles), Ok(pairs)) = (
+            seated.try_to(),
+            mounts.try_to::<AnyDictionary>(),
+            players.try_to(),
+            vehicles.try_to(),
+            commands.try_to::<VarDictionary>(),
+        ) else {
             return;
         };
-        if out.len() < 2 {
-            return;
-        }
-        if let Ok(left) = out.at(0).try_to::<AnyArray>() {
-            for id in left.iter_shared() {
-                if let Some(vehicle) = fleet::of_player(&mut owner, int(&id))
+        let out = GSSimVehicleMatch::ride(
+            rides.clone(),
+            spawner.clone(),
+            seated,
+            pairs.clone(),
+            mounts.clone(),
+            players,
+            vehicles,
+            int(&game.get("BOT_SESSION_BASE")),
+            launch.clone(),
+        );
+        if let Some(left) = out.get(0).and_then(|v| v.try_to::<PackedInt64Array>().ok()) {
+            for &id in left.as_slice() {
+                if let Some(vehicle) = fleet::of_player(&mut owner, id)
                     && let Some(mut ride) = object(&spawner, "ride")
                 {
-                    let name = StringName::from(int(&id).to_string().as_str());
+                    let name = StringName::from(&id.to_string());
                     ride.call(
                         "exit",
                         &[vehicle.to_variant(), name.to_variant(), true.to_variant()],
                     );
                 }
-                owner.call("_unseat", &[id]);
+                owner.call("_unseat", &[id.to_variant()]);
             }
         }
-        // The crew's minds for the riding bots, asked in one call.
-        let rows = match as_object(&chores) {
-            Some(mut chores) => {
-                chores.call("crew", &[owner.to_variant(), out.at(1), command_script])
-            }
-            None => VarArray::new().to_variant(),
-        };
-        rides.call(
-            "crew",
-            &[rows, commands.clone(), mounts, launch.to_variant()],
-        );
+        if let (Ok(chores), Ok(command), Some(bots)) = (
+            chores.try_to::<Gd<crate::fc_server::chores::GSSimFcChores>>(),
+            command_script.try_to::<Gd<Object>>(),
+            out.get(1).and_then(|v| v.try_to::<PackedInt64Array>().ok()),
+        ) && !bots.is_empty()
+        {
+            let rows = chores.bind().crew(owner.clone(), bots, command);
+            GSSimVehicleMatch::crew(rides, rows.upcast_any_array(), pairs, mounts, launch);
+        }
+        #[cfg(feature = "figure")]
         if let Some(mut people) = object(&owner, "people") {
             walk_bots(&mut people, &mut owner, &mut game, commands);
         }
@@ -104,7 +109,7 @@ impl GSSimFcTickVehicles {
         damage_world: Variant,
     ) {
         crate::calls::hit("GSSimFcTickVehicles.lose_the_strays");
-        let (Some(mut game), Some(mut spawner), Some(mut rides), Some(air)) = (
+        let (Some(mut game), Some(mut spawner), Some(_rides), Some(air)) = (
             object(&owner, "game"),
             object(&owner, "spawner"),
             object(&owner, "_rides"),
@@ -114,13 +119,15 @@ impl GSSimFcTickVehicles {
         };
         let vehicles = fleet::all(&mut owner);
         let players = super::who::players(&mut game);
-        let lost = rides.call(
-            "strays",
-            &[vehicles, players, owner.get("seated"), air.get("area")],
-        );
-        let Ok(lost) = lost.try_to::<AnyArray>() else {
+        let (Ok(vehicles), Ok(players), Ok(seated), Ok(area)) = (
+            vehicles.try_to(),
+            players.try_to(),
+            owner.get("seated").try_to(),
+            air.get("area").try_to(),
+        ) else {
             return;
         };
+        let lost = GSSimVehicleMatch::strays(vehicles, players, seated, area);
         if lost.len() < 2 {
             return;
         }
@@ -187,14 +194,16 @@ impl GSSimFcTickVehicles {
                 people.set("_crowd", &ClassDb::singleton().instantiate(&class));
             }
         }
-        let Some(mut crowd) = object(&people, "_crowd") else {
+        if object(&people, "_crowd").is_none() {
+            return;
+        }
+        let (Ok(players), Ok(seated)) = (
+            super::who::players(&mut game).try_to(),
+            owner.get("seated").try_to(),
+        ) else {
             return;
         };
-        let players = super::who::players(&mut game);
-        let pair = crowd.call("on_foot", &[players, owner.get("seated")]);
-        let Ok(pair) = pair.try_to::<AnyArray>() else {
-            return;
-        };
+        let pair = crate::vehicle_game::GSSimVehicleCrowd::on_foot(players, seated);
         if pair.len() < 2 {
             return;
         }
@@ -214,7 +223,7 @@ impl GSSimFcTickVehicles {
             let Some(mut vehicle) = fleet::find(&mut owner, &instance) else {
                 continue;
             };
-            let driver = vehicle.call("driver", &[]).to_string();
+            let driver = crate::vehicle_mind::driver(&mut vehicle);
             let driver: i64 = driver.parse().unwrap_or(0);
             let weapon = object(&vehicle, "def").map(|def| def.get("id"));
             hurt(
@@ -250,16 +259,28 @@ impl GSSimFcTickVehicles {
         else {
             return PackedVector3Array::new().to_variant();
         };
-        let detail = world.call("route_detail", &[from.to_variant(), to.to_variant()]);
+        let detail = if let Ok(ways) = world
+            .get("_ways")
+            .try_to::<Gd<super::bot_nav::GSSimFcBotNav>>()
+            && world
+                .get_script()
+                .is_some_and(|s| s.get_path().to_string().ends_with("/fc_bots_world.gd"))
+        {
+            ways.bind().route_detail_as(world.clone(), from, to, 0)
+        } else {
+            world.call("route_detail", &[from.to_variant(), to.to_variant()])
+        };
         let Ok(detail) = detail.try_to::<VarDictionary>() else {
             return PackedVector3Array::new().to_variant();
         };
         if detail.get("later").is_some_and(|later| later.booleanize()) {
             return Variant::nil();
         }
-        let rides = detail.get("rides").unwrap_or_default();
-        let count = int(&rides.call("size", &[]));
-        if (0..count).any(|i| int(&rides.call("get", &[i.to_variant()])) != -1) {
+        let rides = detail
+            .get("rides")
+            .and_then(|v| v.try_to::<PackedInt32Array>().ok())
+            .unwrap_or_default();
+        if rides.as_slice().iter().any(|id| *id != -1) {
             return PackedVector3Array::new().to_variant();
         }
         detail.get("points").unwrap_or_default()
@@ -303,7 +324,7 @@ fn answer_asks(owner: &mut Gd<Object>, game: &mut Gd<Object>) {
 
 fn hurt(
     game: &mut Gd<Object>,
-    damage_script: &Variant,
+    _damage_script: &Variant,
     by_to_amount: [Variant; 3],
     kind: &Variant,
     weapon: Option<Variant>,
@@ -311,12 +332,10 @@ fn hurt(
     let Some(mut combat) = object(game, "combat") else {
         return;
     };
-    let Some(mut script) = as_object(damage_script) else {
-        return;
-    };
-    let kind = combat.call("damage_type", std::slice::from_ref(kind));
     let [by, to, amount] = by_to_amount;
-    let Some(mut damage) = as_object(&script.call("make", &[by, to, amount, kind])) else {
+    let kind = crate::gs_combat::direct::kind(&mut combat, kind.try_to().unwrap_or_default());
+    let Some(mut damage) = crate::gs_combat::direct::make(int(&by), int(&to), float(&amount), kind)
+    else {
         return;
     };
     if let Some(weapon) = weapon {
@@ -324,10 +343,11 @@ fn hurt(
     }
     let tick = super::who::tick(game).to_variant();
     damage.set("tick", &tick);
-    combat.call("apply_damage", &[damage.to_variant()]);
+    crate::gs_combat::direct::apply(&mut combat, damage);
 }
 
 /// One bot a tick picks a seat, and every bot on its way to one walks.
+#[cfg(feature = "figure")]
 fn walk_bots(
     people: &mut Gd<Object>,
     owner: &mut Gd<Object>,
@@ -335,7 +355,10 @@ fn walk_bots(
     commands: Variant,
 ) {
     let crew = object(owner, "crew");
-    let (Some(mut crew), Some(mut foot)) = (crew, object(people, "_foot")) else {
+    let (Some(mut crew), Some(mut foot)) = (
+        crew,
+        object(people, "_foot").and_then(|f| f.try_cast::<GSSimFcVehicleFoot>().ok()),
+    ) else {
         return;
     };
     let drive = game.get("bot_vehicle_drive").booleanize();
@@ -362,9 +385,7 @@ fn walk_bots(
             .get("seated")
             .call("has", &[id.to_variant()])
             .booleanize()
-        && !foot
-            .call("busy", &[id.to_variant(), tick.to_variant()])
-            .booleanize();
+        && !foot.bind().busy(id, tick);
     let players = game.get("_players");
     if let Some(bot) = player(&players, id).filter(|bot| chooses && alive(bot)) {
         let side = super::who::side(game, id);
@@ -373,30 +394,19 @@ fn walk_bots(
         } else {
             String::new()
         };
-        let found = crew.call(
-            "board",
-            &[
-                vec3(&bot.get("position")).to_variant(),
-                team.to_variant(),
-                vehicles,
-                drive.to_variant(),
-                ride.to_variant(),
-            ],
-        );
-        if let Ok(found) = found.try_to::<VarDictionary>()
-            && let (Some(vehicle), Some(seat)) = (
-                found.get("vehicle").and_then(|v| as_object(&v)),
-                found.get("seat"),
-            )
+        let at = vec3(&bot.get("position"));
+        let mut choose = |person: Variant| {
+            !fleet::is_bot(owner, game, person.stringify().parse().unwrap_or_default())
+        };
+        if let Ok(vehicles) = vehicles.try_to::<AnyArray>()
+            && let Some((vehicle, seat)) =
+                crate::vehicle_mind::board(&mut crew, at, &team, vehicles, drive, ride, &mut choose)
         {
-            foot.call(
-                "send",
-                &[
-                    id.to_variant(),
-                    vehicle.get("instance_id"),
-                    seat,
-                    (tick + (WALK_SECONDS * rate).round() as i64).to_variant(),
-                ],
+            foot.bind_mut().send(
+                id,
+                int(&vehicle.get("instance_id")),
+                seat,
+                tick + (WALK_SECONDS * rate).round() as i64,
             );
         }
     }
@@ -404,14 +414,7 @@ fn walk_bots(
         "rest_ticks",
         &((REST_SECONDS * rate).round() as i64).to_variant(),
     );
-    foot.call(
-        "walk",
-        &[
-            owner.to_variant(),
-            players,
-            commands,
-            tick.to_variant(),
-            (1.0 / rate).to_variant(),
-        ],
-    );
+    if let (Ok(players), Ok(commands)) = (players.try_to(), commands.try_to()) {
+        GSSimFcVehicleFoot::walk(foot, owner.clone(), players, commands, tick, 1.0 / rate);
+    }
 }

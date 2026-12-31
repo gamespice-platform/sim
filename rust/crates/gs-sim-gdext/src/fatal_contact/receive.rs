@@ -99,6 +99,10 @@ fn props_moved(side: &Obj, bytes: PackedByteArray) {
         side.clone().call("moved", &[bytes.to_variant()]);
         return;
     }
+    moved_stock(side, bytes);
+}
+
+pub(crate) fn moved_stock(side: &Obj, bytes: PackedByteArray) {
     let Some(mut field) = crate::game_frame::obj(side, "_field") else {
         return;
     };

@@ -27,7 +27,7 @@ pub(crate) fn event(bridge: &mut Obj, peer: i64, kind: i64, body: PackedByteArra
 pub(crate) fn props(transport: &Callable, bytes: &PackedByteArray, reliable: bool) -> bool {
     static SIDE: crate::stock::Stock =
         crate::stock::Stock::new("fc_net_props.gd", &["_send", "_tell"]);
-    let Some(mut side) = transport.object() else {
+    let Some(side) = transport.object() else {
         return false;
     };
     if transport.method_name().is_none_or(|name| name != "_send")
@@ -36,46 +36,58 @@ pub(crate) fn props(transport: &Callable, bytes: &PackedByteArray, reliable: boo
     {
         return false;
     }
-    let Some(mut bridge) = crate::game_frame::obj(&side, "bridge") else {
-        return true;
-    };
-    let epoch = crate::net_glue::whole(&side, "_epoch");
+    send_props(side, bytes, reliable);
+    true
+}
+
+#[cfg(feature = "net_core")]
+pub(crate) fn send_props(mut side: Obj, bytes: &PackedByteArray, reliable: bool) {
+    static SIDE: crate::stock::Stock = crate::stock::Stock::new("fc_net_props.gd", &["_tell"]);
     if !reliable {
+        let Some(bridge) = crate::game_frame::obj(&side, "bridge") else {
+            return;
+        };
         let mut packet = bytes.clone();
-        packet.push(epoch as u8);
+        packet.push(crate::net_glue::whole(&side, "_epoch") as u8);
         crate::fc_tick::bridge::GSSimFcBridge::send_props(bridge, packet);
-        return true;
+        return;
     }
     crate::net_glue::add(&mut side, "_news", 1);
-    if SIDE.own(&side) & 2 != 0 {
+    if SIDE.own(&side) != 0 {
         side.call(
             "_tell",
             &[0.to_variant(), 0.to_variant(), bytes.to_variant()],
         );
-    } else if let Some(map) = crate::game_frame::obj(&bridge, "game")
-        .and_then(|game| crate::game_frame::obj(&game, "map"))
-    {
-        let mut writer = gs_sim_snapshot::Writer::new();
-        writer.write_varint(10);
-        writer.write_varint(0);
-        writer.write_varint(epoch);
-        crate::net_bits::stream::write_text(
-            &mut writer,
-            &map.get("id").stringify().to_string(),
-            1024,
-        );
-        writer.write_varint(bytes.len() as i64);
-        writer.write_bytes(bytes.as_slice());
-        if writer.bytes.len() <= MAX_BODY {
-            event(&mut bridge, 0, 31, PackedByteArray::from(writer.bytes));
-        } else {
-            godot_error!("[arena.map_props] physics props too large for one event, dropped");
-        }
+    } else {
+        tell_props(&side, 0, 0, bytes);
     }
     if crate::net_glue::whole(&side, "_news") == 64 {
         side.call_deferred("_refresh", &[]);
     }
-    true
+}
+
+#[cfg(feature = "net_core")]
+pub(crate) fn tell_props(side: &Obj, peer: i64, op: i64, bytes: &PackedByteArray) {
+    let Some(mut bridge) = crate::game_frame::obj(side, "bridge") else {
+        return;
+    };
+    let Some(map) = crate::game_frame::obj(&bridge, "game")
+        .and_then(|game| crate::game_frame::obj(&game, "map"))
+    else {
+        return;
+    };
+    let mut writer = gs_sim_snapshot::Writer::new();
+    writer.write_varint(10);
+    writer.write_varint(op);
+    writer.write_varint(crate::net_glue::whole(side, "_epoch"));
+    crate::net_bits::stream::write_text(&mut writer, &map.get("id").stringify().to_string(), 1024);
+    writer.write_varint(bytes.len() as i64);
+    writer.write_bytes(bytes.as_slice());
+    if writer.bytes.len() <= MAX_BODY {
+        event(&mut bridge, peer, 31, PackedByteArray::from(writer.bytes));
+    } else {
+        godot_error!("[arena.map_props] physics props too large for one event, dropped");
+    }
 }
 
 /// `GSNetMessage.Delivery.UNRELIABLE`.

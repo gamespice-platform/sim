@@ -8,6 +8,10 @@ use gs_sim_math::Vec3;
 use gs_sim_vehicle::ride;
 use std::f64::consts::{PI, TAU};
 
+#[cfg(feature = "net_core")]
+#[path = "vehicle_game/wire.rs"]
+pub(crate) mod wire;
+
 pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
@@ -351,7 +355,7 @@ pub struct GSSimVehicleCrowd {}
 impl GSSimVehicleCrowd {
     /// `[ids, feet]` of the players alive and in no seat of `seated`, in order.
     #[func]
-    fn on_foot(players: AnyArray, seated: AnyDictionary) -> VarArray {
+    pub(crate) fn on_foot(players: AnyArray, seated: AnyDictionary) -> VarArray {
         crate::calls::hit("GSSimVehicleCrowd.on_foot");
         let mut ids = PackedInt64Array::new();
         let mut feet = PackedVector3Array::new();

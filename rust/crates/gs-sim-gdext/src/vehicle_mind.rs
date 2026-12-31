@@ -34,10 +34,18 @@ names!(Keys {
 });
 
 /// What a game's own crew or `GSVehicleInstance` may answer itself.
-static CREW: Stock = Stock::new("gs_vehicle_crew.gd", &["think"]);
+static CREW: Stock = Stock::new("gs_vehicle_crew.gd", &["think", "board", "pick_seat"]);
 static INSTANCE: Stock = Stock::new(
     "gs_vehicle_instance.gd",
-    &["is_alive", "body", "position", "velocity"],
+    &[
+        "is_alive",
+        "body",
+        "position",
+        "velocity",
+        "driver",
+        "is_empty",
+        "is_seat_taken",
+    ],
 );
 const IS_ALIVE: u32 = 1;
 const BODY: u32 = 1 << 1;
@@ -516,4 +524,137 @@ impl GSSimVehicleMind {
         let command = act.command.map_or_else(Variant::nil, |c| c.to_variant());
         vdict! { "command": &command, "aim": &aim, "fire": act.fire, "leave": act.leave }
     }
+}
+
+pub(crate) fn driver(vehicle: &mut Gd<Object>) -> String {
+    if !INSTANCE.extends(vehicle) || INSTANCE.own(vehicle) & 16 != 0 {
+        return vehicle.call("driver", &[]).to_string();
+    }
+    let Some(def) = held::<Object>(vehicle, &"def".into()) else {
+        return String::new();
+    };
+    let seats = read_array(&def, &"seats".into());
+    let occupants = read_dict(vehicle, &"occupants".into());
+    for seat in seats
+        .iter_shared()
+        .filter_map(|v| v.try_to::<Gd<Object>>().ok())
+    {
+        if read::<bool>(&seat, &"drives".into())
+            && let Some(id) = occupants.get(&seat.get("id"))
+        {
+            return id.to_string();
+        }
+    }
+    String::new()
+}
+
+fn pick(vehicle: &Gd<Object>, may_drive: bool, empty: bool) -> Option<StringName> {
+    let def = held::<Object>(vehicle, &"def".into())?;
+    let seats = read_array(&def, &"seats".into());
+    let occupants = read_dict(vehicle, &"occupants".into());
+    let mut first = [None, None, None];
+    for seat in seats
+        .iter_shared()
+        .filter_map(|v| v.try_to::<Gd<Object>>().ok())
+    {
+        let id = seat.get("id");
+        if occupants.contains_key(&id) {
+            continue;
+        }
+        let kind = if read::<bool>(&seat, &"drives".into()) {
+            2
+        } else if read::<bool>(&seat, &"may_fire".into()) {
+            0
+        } else {
+            1
+        };
+        if first[kind].is_none() {
+            first[kind] = id.try_to::<StringName>().ok().filter(|v| !v.is_empty())
+        }
+    }
+    if may_drive && empty && first[2].is_some() {
+        return first[2].take();
+    }
+    if !may_drive {
+        first[2] = None
+    }
+    first.into_iter().flatten().next()
+}
+
+pub(crate) fn board(
+    crew: &mut Gd<Object>,
+    at: Vector3,
+    team: &str,
+    vehicles: AnyArray,
+    drive: bool,
+    ride: bool,
+    person: &mut impl FnMut(Variant) -> bool,
+) -> Option<(Gd<Object>, StringName)> {
+    if !CREW.extends(crew) || CREW.own(crew) & 6 != 0 {
+        let found = crew
+            .call(
+                "board",
+                &[
+                    at.to_variant(),
+                    team.to_variant(),
+                    vehicles.to_variant(),
+                    drive.to_variant(),
+                    ride.to_variant(),
+                ],
+            )
+            .try_to::<VarDictionary>()
+            .ok()?;
+        return Some((
+            found.get("vehicle")?.try_to().ok()?,
+            found.get("seat")?.try_to().ok()?,
+        ));
+    }
+    let mut best = None;
+    let mut score = f64::INFINITY;
+    for vehicle in vehicles
+        .iter_shared()
+        .filter_map(|v| v.try_to::<Gd<Object>>().ok())
+    {
+        let own = INSTANCE.own(&vehicle);
+        let side = read_dict(&vehicle, &"meta".into())
+            .get(&StringName::from("team").to_variant())
+            .map_or_else(String::new, |v| v.to_string());
+        if !side.is_empty() && side != team {
+            continue;
+        }
+        let occupants = read_dict(&vehicle, &"occupants".into());
+        let empty = occupants.is_empty();
+        if (empty && !drive) || (!empty && !ride) {
+            continue;
+        }
+        let distance = KEYS.with(|k| {
+            let vehicle = Ride {
+                k,
+                of: &vehicle,
+                own,
+            };
+            vehicle
+                .lives()
+                .then(|| f64::from(at.distance_to(vehicle.position())))
+        });
+        let Some(distance) = distance else { continue };
+        if distance > if empty { 20.0 } else { 30.0 } {
+            continue;
+        }
+        let Some(seat) = pick(&vehicle, drive, empty) else {
+            continue;
+        };
+        let rank = if empty {
+            2000.0
+        } else if occupants.iter_shared().any(|(_, id)| person(id)) {
+            0.0
+        } else {
+            1000.0
+        };
+        if rank + distance < score {
+            score = rank + distance;
+            best = Some((vehicle, seat));
+        }
+    }
+    best
 }

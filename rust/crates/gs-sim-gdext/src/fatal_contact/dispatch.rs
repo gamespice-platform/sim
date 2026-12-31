@@ -286,7 +286,9 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
             );
         }
         31 => {
-            bridge.call("_apply_more_event", &[script_reader(&message)]);
+            if !more(&mut bridge, &message) {
+                bridge.call("_apply_more_event", &[script_reader(&message)]);
+            }
         }
         _ => {}
     }
@@ -494,5 +496,108 @@ impl GSSimFcTransportNode {
         if let Some(game) = obj(&this.upcast(), "game") {
             vehicle_ask(&game, player, reader);
         }
+    }
+}
+
+fn more(bridge: &mut Obj, message: &Obj) -> bool {
+    static BRIDGE_MORE: Stock = Stock::new("fc_net_bridge.gd", &["_apply_more_event"]);
+    if BRIDGE_MORE.own(bridge) != 0 {
+        return false;
+    }
+    let mut reader = reader(message);
+    let code = reader.bind_mut().cursor(|r| r.read_varint());
+    match code {
+        #[cfg(feature = "vehicle")]
+        3 => {
+            let side =
+                obj(bridge, "_vehicle_net").or_else(|| bridge.call("_vehicles", &[]).try_to().ok());
+            side.is_some_and(|side| crate::vehicle_game::wire::apply(side, reader))
+        }
+        10 => {
+            let Some(side) = obj(bridge, "_props_net") else {
+                return false;
+            };
+            if !PROP_SIDE.extends(&side) || PROP_SIDE.own(&side) & 1 != 0 {
+                return false;
+            }
+            prop_message(side, reader);
+            true
+        }
+        _ => false,
+    }
+}
+
+static PROP_SIDE: Stock = Stock::new("fc_net_props.gd", &["apply", "moved"]);
+
+fn prop_message(mut side: Obj, mut reader: Gd<GSSimNetReader>) {
+    let (op, epoch, map, bytes) = reader.bind_mut().cursor(|r| {
+        let op = r.read_varint();
+        let epoch = r.read_varint();
+        let map = PackedByteArray::from(r.read_bytes(1024)).get_string_from_utf8();
+        let length = r.read_varint();
+        let data = PackedByteArray::from(r.read_bytes(length));
+        (op, epoch, map, data)
+    });
+    if reader.bind().exhausted {
+        return;
+    }
+    let told = side.get("_told");
+    if op == 1 {
+        told.call("clear", &[]);
+        side.set("_told_map", &map.to_variant());
+        side.set("_told_epoch", &epoch.to_variant());
+    } else if epoch != whole(&side, "_told_epoch") {
+        return;
+    }
+    told.call("append", &[bytes.to_variant()]);
+    let Some(game) = obj(&side, "bridge").and_then(|bridge| obj(&bridge, "game")) else {
+        return;
+    };
+    let Some(props) = obj(&game, "map_props") else {
+        return;
+    };
+    if !obj(&game, "map")
+        .is_some_and(|map| map.get("id").stringify() == side.get("_told_map").stringify())
+    {
+        return;
+    }
+    if props.get("field") != side.get("_field") {
+        side.call("_catch_up", &[]);
+    } else if op == 1 {
+        side.call("_give_state", &[bytes.to_variant()]);
+    } else if let Some(mut field) = obj(&side, "_field") {
+        #[cfg(feature = "prop_field")]
+        crate::prop_field::transport::receive(&mut field, bytes);
+        #[cfg(not(feature = "prop_field"))]
+        field.call("receive", &[bytes.to_variant()]);
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimFcPropTransport {}
+
+#[godot_api]
+impl GSSimFcPropTransport {
+    #[func(gd_self)]
+    fn apply(this: Gd<Self>, reader: Gd<GSSimNetReader>) {
+        prop_message(this.upcast(), reader);
+    }
+
+    #[func(gd_self)]
+    fn moved(this: Gd<Self>, bytes: PackedByteArray) {
+        crate::fatal_contact::receive::moved_stock(&this.upcast(), bytes);
+    }
+
+    #[cfg(feature = "motor")]
+    #[func(gd_self)]
+    fn _send(this: Gd<Self>, bytes: PackedByteArray, reliable: bool) {
+        crate::fatal_contact::send::send_props(this.upcast(), &bytes, reliable);
+    }
+
+    #[cfg(feature = "motor")]
+    #[func(gd_self)]
+    fn _tell(this: Gd<Self>, peer: i64, op: i64, bytes: PackedByteArray) {
+        crate::fatal_contact::send::tell_props(&this.upcast(), peer, op, &bytes);
     }
 }

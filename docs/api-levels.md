@@ -508,3 +508,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 503 | Move world weapon animation, fitting updates, wake and reload timing into Rust. |
 | 504 | Record falls and rewind history and advance match air directly in Rust. |
 | 505 | Dispatch network event and request bodies through the native transport node. |
+| 506 | Run vehicle crews, collision damage and vehicle and prop transport natively. |

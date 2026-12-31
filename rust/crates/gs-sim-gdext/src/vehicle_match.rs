@@ -344,7 +344,7 @@ impl GSSimVehicleMatch {
     /// is then handed to `launch` as (vehicle, id, round).
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn ride(
+    pub(crate) fn ride(
         mut this: Gd<Self>,
         spawner: Gd<Object>,
         seated: AnyDictionary,
@@ -375,7 +375,7 @@ impl GSSimVehicleMatch {
     /// radians (yaw, pitch) or null for a gun left alone. Every row's body is stilled in `commands`. The rounds
     /// fired go to `launch`, as [method ride]'s.
     #[func(gd_self)]
-    fn crew(
+    pub(crate) fn crew(
         mut this: Gd<Self>,
         rows: AnyArray,
         commands: VarDictionary,
@@ -439,7 +439,7 @@ impl GSSimVehicleMatch {
     /// in order and after the last cast. `walls` is a body the casts pass through (an open sky box), an invalid RID
     /// for none.
     #[func(gd_self)]
-    fn shoot(
+    pub(crate) fn shoot(
         mut this: Gd<Self>,
         space: Gd<PhysicsDirectSpaceState3D>,
         shots: AnyArray,
@@ -511,7 +511,7 @@ impl GSSimVehicleMatch {
     /// Who is past the combat `area`: `[vehicle instance ids, player ids]`, aircraft and living players on foot. Nobody
     /// where the area is empty.
     #[func]
-    fn strays(
+    pub(crate) fn strays(
         vehicles: AnyArray,
         players: AnyArray,
         seated: AnyDictionary,

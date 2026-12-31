@@ -148,7 +148,7 @@ fn walk_to(commands: &mut VarDictionary, id: i64, from: Vector3, to: Vector3) {
 impl GSSimFcVehicleFoot {
     /// Sends [param bot] to a seat of a vehicle until tick [param until].
     #[func]
-    fn send(&mut self, bot: i64, vehicle: i64, seat: StringName, until: i64) {
+    pub(crate) fn send(&mut self, bot: i64, vehicle: i64, seat: StringName, until: i64) {
         crate::calls::hit("GSSimFcVehicleFoot.send");
         self.bound.retain(|b| b.bot != bot);
         self.bound.push(Bound {
@@ -162,7 +162,7 @@ impl GSSimFcVehicleFoot {
 
     /// Whether [param bot] is on its way to a vehicle, or still leaves them alone after giving up.
     #[func]
-    fn busy(&self, bot: i64, now: i64) -> bool {
+    pub(crate) fn busy(&self, bot: i64, now: i64) -> bool {
         crate::calls::hit("GSSimFcVehicleFoot.busy");
         self.bound.iter().any(|b| b.bot == bot) || self.rest.get(&bot).is_some_and(|&t| now < t)
     }
@@ -170,7 +170,7 @@ impl GSSimFcVehicleFoot {
     /// One tick: every bot on its way has its command turned towards the vehicle, and boards within reach by
     /// `vehicles.board(player, vehicle, seat)`. `players` is id -> player.
     #[func(gd_self)]
-    fn walk(
+    pub(crate) fn walk(
         mut this: Gd<Self>,
         mut vehicles: Gd<Object>,
         players: AnyDictionary,
@@ -233,7 +233,7 @@ impl GSSimFcVehicleFoot {
     /// One tick of every vehicle's mounts (`gs_vehicle_mounts.gd`, instance id -> mounts): the guns turn at their
     /// speed, their clocks run, their nodes follow. A mounts script with its own step takes it itself.
     #[func]
-    fn turn(mounts: AnyDictionary, delta: f64) {
+    pub(crate) fn turn(mounts: AnyDictionary, delta: f64) {
         crate::calls::hit("GSSimFcVehicleFoot.turn");
         for held in mounts.values_shared() {
             let Ok(mut held) = held.try_to::<Gd<Object>>() else {
