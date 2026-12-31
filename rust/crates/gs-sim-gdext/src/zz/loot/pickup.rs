@@ -308,7 +308,7 @@ pub(crate) fn take(loot: &mut Obj, id: i64, player: &mut Obj) {
                 }
             } else {
                 super::remove(loot, id, by);
-                boxes.call("open", vslice![item, player, row.at("at")]);
+                super::opening::open(&mut boxes, item, player, row.at("at").to(), false);
             }
             return;
         }

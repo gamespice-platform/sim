@@ -148,6 +148,19 @@ pub(super) fn complete(game: &mut Obj, player: &mut Obj, what: &str, target: i64
                 if crate::zz_own::says_again(&boxes, &["deploy"]) {
                     boxes.call("deploy", vslice![player]);
                 } else if let Some(id) = crate::zz_asks::list(player, "carried").pop_front() {
+                    #[cfg(all(feature = "figure", feature = "present", feature = "volumes"))]
+                    crate::zz::loot::opening::open(
+                        &mut boxes,
+                        id.to(),
+                        player,
+                        feet(player),
+                        false,
+                    );
+                    #[cfg(not(all(
+                        feature = "figure",
+                        feature = "present",
+                        feature = "volumes"
+                    )))]
                     boxes.call("open", vslice![id, player, feet(player)]);
                 }
             }

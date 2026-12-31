@@ -11,6 +11,7 @@ use godot::classes::{Node3D, PhysicsRayQueryParameters3D, RandomNumberGenerator}
 use godot::prelude::*;
 use std::f64::consts::TAU;
 
+pub(crate) mod opening;
 #[cfg(feature = "weapon")]
 pub(crate) mod pickup;
 type Rng = Gd<RandomNumberGenerator>;
@@ -434,7 +435,7 @@ pub(crate) fn drop_box(boxes: &mut Obj, id: &StringName, at: Vector3) -> i64 {
         } else {
             StringName::from("unknown")
         };
-        sounds.call("fire", vslice![shown, StringName::from("spawn"), at]);
+        opening::sound(&mut sounds, &shown, "spawn", at);
     }
     let kind = StringName::from("box");
     let rest = if LOOT.own(&loot) & 8 != 0 {
