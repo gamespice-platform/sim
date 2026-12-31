@@ -315,7 +315,12 @@ impl GSSimAudioSteps {
     /// values each: last x, y, z, travelled, air, grounded) and `grounded` each body's `grounded` callable or null.
     /// The state is held here from now on; `steps_state` reads it back.
     #[func]
-    fn steps_load(&mut self, keys: VarArray, state: PackedFloat64Array, grounded: VarArray) {
+    pub(crate) fn steps_load(
+        &mut self,
+        keys: VarArray,
+        state: PackedFloat64Array,
+        grounded: VarArray,
+    ) {
         crate::calls::hit("GSSimAudioSteps.steps_load");
         let st = state.as_slice();
         self.steps.clear();
@@ -372,7 +377,7 @@ impl GSSimAudioSteps {
 
     /// Hands the loaded bodies their water state, in the loaded order: 0 not asked yet, 1 dry, 2 in water.
     #[func]
-    fn splash_load(&mut self, wet: PackedByteArray) {
+    pub(crate) fn splash_load(&mut self, wet: PackedByteArray) {
         crate::calls::hit("GSSimAudioSteps.splash_load");
         for (b, w) in self.steps.iter_mut().zip(wet.as_slice()) {
             b.wet = match w {
@@ -611,7 +616,7 @@ impl GSSimAudioSteps {
     /// Loads the packed slide pass: `bodies` in the script's order, their `last` positions and `on` flags, their
     /// `sliding` callables and whether each is the stock surfer question (`surfer`, 0 or 1).
     #[func]
-    fn slide_load(
+    pub(crate) fn slide_load(
         &mut self,
         bodies: VarArray,
         last: PackedVector3Array,

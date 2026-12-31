@@ -82,7 +82,7 @@ impl GSSimAudioSteps {
     /// level, pitch) -> bool` is called for each body the script must handle (the codes of `slide_step`, `curved` when
     /// level and pitch are given) and answers whether it is still on.
     #[func(gd_self)]
-    fn slide_pass(mut this: Gd<Self>, mut owner: Gd<Node>, delta: f64) {
+    pub(crate) fn slide_pass(mut this: Gd<Self>, mut owner: Gd<Node>, delta: f64) {
         crate::calls::hit("GSSimAudioSteps.slide_pass");
         let manager = object(&owner, "manager");
         let reach_sq = Self::reach_kept(&mut this, &mut owner, manager.as_ref());
@@ -153,7 +153,7 @@ impl GSSimAudioSteps {
     /// here; else the script's hooks play them: `_on_splash(body, pos)` and `_on_step(body, loudness, ground, landed)`,
     /// `ground` null when the script names it.
     #[func(gd_self)]
-    fn steps_pass(mut this: Gd<Self>, mut owner: Gd<Node>, delta: f64, plays: bool) {
+    pub(crate) fn steps_pass(mut this: Gd<Self>, mut owner: Gd<Node>, delta: f64, plays: bool) {
         crate::calls::hit("GSSimAudioSteps.steps_pass");
         let tun = PackedFloat64Array::from([
             num(&owner, "quiet_speed"),

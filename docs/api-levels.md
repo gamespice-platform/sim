@@ -794,3 +794,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 789 | Move Zombie Zone infection, expiry and round cleanup into Rust. |
 | 790 | Move arena viewer selection, free flight, camera and spectator inputs into Rust. |
 | 791 | Share remote shot and late gun reports through native listeners. |
+| 792 | Own ambience, positional sound ticks and voice scheduling in native nodes. |

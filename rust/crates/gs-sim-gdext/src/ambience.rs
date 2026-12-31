@@ -176,8 +176,7 @@ impl Voices {
     }
 
     fn playing(&mut self, handle: i64) -> bool {
-        let answer = self.manager.call("is_playing", &[handle.to_variant()]);
-        answer.try_to().unwrap_or(false)
+        crate::audio_nodes::playing(&mut self.manager.clone().upcast(), handle)
     }
 
     /// Moves every voice `step` nearer its target, stops the ones faded out and drops the ones that ended.
@@ -199,7 +198,7 @@ impl Voices {
             let gain = rule::move_toward(real(&voice, &n.key_gain), target, step);
             voice.set(&n.key_gain, gain);
             if gain <= 0.0 && target <= 0.0 {
-                self.manager.call("stop", std::slice::from_ref(&key));
+                crate::audio_nodes::stop(&mut self.manager.clone().upcast(), handle);
                 gone.push(key);
             } else if !self.shape(handle, scale(gain, &voice)) {
                 gone.push(key);
@@ -223,7 +222,7 @@ impl GSSimAmbience {
     /// `GSAmbience.advance` once it has its manager. Calls `_apply_mood` and `_tick_oneshots` when there is something
     /// for them to do.
     #[func]
-    fn mood_step(&self, layer: Gd<Node>, delta: f64) {
+    pub(crate) fn mood_step(&self, layer: Gd<Node>, delta: f64) {
         crate::calls::hit("GSSimAmbience.mood_step");
         let n = &self.names;
         let mut node = layer;
@@ -271,7 +270,7 @@ impl GSSimAmbience {
     /// `GSAudioAmbience._process` once it has its manager. Calls `_choose` when the timed check finds another bed, or
     /// this one silent.
     #[func]
-    fn bed_step(&self, layer: Gd<Node>, delta: f64) {
+    pub(crate) fn bed_step(&self, layer: Gd<Node>, delta: f64) {
         crate::calls::hit("GSSimAmbience.bed_step");
         let n = &self.names;
         let mut node = layer;
