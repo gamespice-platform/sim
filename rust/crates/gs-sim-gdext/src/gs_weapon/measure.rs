@@ -295,6 +295,36 @@ pub(super) fn ring(mut line: VarDictionary, radius: f64) -> VarDictionary {
     line
 }
 
+pub(super) fn points(weapon: &Model, space: &Model) -> PackedVector3Array {
+    gather(weapon.clone().upcast(), space)
+        .into_iter()
+        .flat_map(|face| face.vertices)
+        .collect()
+}
+pub(super) fn spans(
+    points: &PackedVector3Array,
+    forward: Vector3,
+    fractions: VarArray,
+) -> VarArray {
+    let faces = points
+        .as_slice()
+        .chunks_exact(3)
+        .map(|p| Face {
+            vertices: [p[0], p[1], p[2]],
+            material: None,
+            uv: Vector2::ZERO,
+        })
+        .collect();
+    let grid = Grid::new(faces, forward);
+    let mut out = VarArray::new();
+    for fraction in fractions.iter_shared() {
+        let span = grid.as_ref().map_or_else(VarDictionary::new, |grid| {
+            grid.span(crate::game_frame::float(&fraction) as f32)
+        });
+        out.push(&span.to_variant());
+    }
+    out
+}
 #[godot_api(secondary)]
 impl super::rig_hooks::GSSimRigHooks {
     #[func]
@@ -323,23 +353,6 @@ impl super::rig_hooks::GSSimRigHooks {
     }
     #[func]
     fn iron_spans(points: PackedVector3Array, forward: Vector3, fractions: VarArray) -> VarArray {
-        let faces = points
-            .as_slice()
-            .chunks_exact(3)
-            .map(|p| Face {
-                vertices: [p[0], p[1], p[2]],
-                material: None,
-                uv: Vector2::ZERO,
-            })
-            .collect();
-        let grid = Grid::new(faces, forward);
-        let mut out = VarArray::new();
-        for fraction in fractions.iter_shared() {
-            let span = grid.as_ref().map_or_else(VarDictionary::new, |grid| {
-                grid.span(crate::game_frame::float(&fraction) as f32)
-            });
-            out.push(&span.to_variant());
-        }
-        out
+        spans(&points, forward, fractions)
     }
 }

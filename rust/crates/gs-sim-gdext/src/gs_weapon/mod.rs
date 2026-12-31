@@ -49,6 +49,8 @@ pub(crate) mod materials;
 mod matte;
 pub(crate) mod muzzle;
 #[cfg(feature = "world_hold")]
+mod reach;
+#[cfg(feature = "world_hold")]
 pub(crate) mod reload;
 #[cfg(feature = "world_hold")]
 mod reload_begin;

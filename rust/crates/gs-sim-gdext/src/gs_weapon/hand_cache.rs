@@ -260,7 +260,7 @@ fn set_reach(view: &mut Obj, state: VarArray) {
     if let Ok(mut arms) = view.get("_arms").try_to::<Obj>() {
         arms.call("fit_glove_to", &[view.get("_weapon")]);
     }
-    view.call("_place_hands", &[]);
+    super::reach::place(view, false);
 }
 pub(super) fn stow(view: &mut Obj) {
     if HOOKS.own(view) & 2 != 0 {

@@ -246,7 +246,7 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
     let path = art.get("model_path");
     if path.to::<GString>().is_empty() {
         view.set("_muzzle", &Vector3::ZERO.to_variant());
-        view.call("_reach_for", &vslice![art]);
+        super::reach::reach(view, &art, zee);
         view.emit_signal("model_ready", &[view.get("_id"), Variant::nil()]);
         return success(Variant::nil());
     }
@@ -370,7 +370,7 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
         super::sight_fit::sight(view, art, true);
         super::hand_setup::magazine(view, art, true);
         add_art(view, art, true, false);
-        view.call("_reach_for", &vslice![art]);
+        super::reach::reach(view, &art, zee);
     } else if !view.get("_reused").booleanize() {
         let custom = AW.own(view) & 4 != 0;
         for stage in 0i64..10 {
@@ -391,7 +391,7 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
                 }
                 4 => super::hand_setup::magazine(view, art, false),
                 8 => {
-                    view.call("_reach_for", &vslice![art]);
+                    super::reach::reach(view, &art, zee);
                 }
                 9 => {
                     view.call("_carve_magazine", &vslice![art]);

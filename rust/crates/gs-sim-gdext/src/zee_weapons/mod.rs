@@ -2,7 +2,7 @@
 
 mod arm;
 mod arms;
-mod hands;
+pub(crate) mod hands;
 pub(crate) mod magazine;
 mod nodes;
 pub(crate) mod pose;
