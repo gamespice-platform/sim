@@ -1119,3 +1119,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1114 | Move ballot, feed, chat and form rendering into Rust. |
 | 1115 | Project, place and declutter spawn labels in native code. |
 | 1116 | Move browser ranking, filtering and listing validation to native code. |
+| 1117 | Schedule procedural generation steps and frame budgets natively. |

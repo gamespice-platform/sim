@@ -70,3 +70,79 @@ impl GSSimProcgen {
         PackedByteArray::from(seal(cells.as_slice(), reached.as_slice()))
     }
 }
+
+use godot::builtin::AnyArray;
+use godot::classes::{INode, Node, Time};
+
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimProcgenRunnerNode {
+    base: Base<Node>,
+}
+
+#[godot_api]
+impl INode for GSSimProcgenRunnerNode {
+    fn process(&mut self, _delta: f64) {
+        let mut runner = self.to_gd().upcast::<Node>();
+        let _free = self.base_mut();
+        if !runner.get("_running").booleanize() {
+            return;
+        }
+        let start = Time::singleton().get_ticks_msec() as i64;
+        runner.set("_started_ms", &start.to_variant());
+        let Ok(pipeline) = runner.get("pipeline").try_to::<Gd<Object>>() else {
+            return;
+        };
+        let Ok(mut root) = runner.get("_root").try_to::<Gd<Object>>() else {
+            return;
+        };
+        let Ok(mut doc) = runner.get("_doc").try_to::<Gd<Object>>() else {
+            return;
+        };
+        let steps = pipeline.get("steps").to::<AnyArray>();
+        let mut index = runner.get("_index").to::<i64>();
+        while index < steps.len() as i64 {
+            let step = steps.at(index as usize);
+            index += 1;
+            runner.set("_index", &index.to_variant());
+            let Ok(mut step) = step.try_to::<Gd<Object>>() else {
+                continue;
+            };
+            if !step.get("enabled").booleanize() {
+                continue;
+            }
+            let name = step.get("step_name");
+            runner.emit_signal("step_started", vslice![name, index, steps.len() as i64]);
+            let stream = root.call("stream", &[name.clone()]);
+            let Ok(mut result) = step
+                .call("apply", vslice![doc, stream])
+                .try_to::<Gd<Object>>()
+            else {
+                return;
+            };
+            if !result.get("ok").booleanize() {
+                let failure = result.call(
+                    "wrap",
+                    &[format!("step '{}'", name.stringify()).to_variant()],
+                );
+                runner.call("_on_attempt_failed", &[failure]);
+                return;
+            }
+            if Time::singleton().get_ticks_msec() as i64 - start
+                >= runner.get("frame_budget_ms").to::<i64>()
+            {
+                return;
+            }
+        }
+        runner.set("_running", &false.to_variant());
+        runner.set_process(false);
+        let fingerprint = doc.call("fingerprint", &[]);
+        doc.get("meta")
+            .call("set", vslice!["fingerprint", fingerprint]);
+        let Ok(mut result) = runner.get("_result_type").try_to::<Gd<Object>>() else {
+            return;
+        };
+        let value = result.call("success", vslice![doc]);
+        runner.emit_signal("finished", vslice![doc, value]);
+    }
+}
