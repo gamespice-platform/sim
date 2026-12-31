@@ -10,6 +10,7 @@ pub(crate) mod buffer;
 pub(crate) mod buffer_calls;
 #[cfg(feature = "net_bits")]
 pub(crate) mod chat;
+pub(crate) mod chat_runtime;
 #[cfg(feature = "snapshot")]
 pub(crate) mod codec_state;
 #[cfg(feature = "net_bits")]

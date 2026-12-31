@@ -212,7 +212,7 @@ impl GSSimVoiceJitter {
     }
 
     #[func]
-    fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         self.frames.clear();
         self.next = -1;
         self.highest = -1;
