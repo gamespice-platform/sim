@@ -24,6 +24,8 @@ mod nav_prep;
 pub(crate) mod navigation;
 #[cfg(feature = "crowd")]
 mod spacing;
+#[cfg(all(feature = "navpoly", feature = "navroute"))]
+pub(crate) mod spread;
 #[cfg(feature = "brain")]
 pub(crate) mod world;
 // A think's row and answer: a brain's own methods it calls by name, so a game's own still run.

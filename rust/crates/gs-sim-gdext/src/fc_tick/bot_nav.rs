@@ -1,6 +1,8 @@
 //! What a bot asks of the map it walks on in Fatal Contact (fc_bots_world_nav.gd): the routes, the mesh and the places.
 //! The map's load itself (bake, edge and ladder join, a slice a frame) is the script's, called until it is done.
 
+#[cfg(all(feature = "navjoin", feature = "navpoly", feature = "navroute"))]
+mod links;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use godot::prelude::*;
@@ -156,8 +158,21 @@ impl GSSimFcBotNav {
             if !loading(k, &world) && !mesh_ready(&nav) {
                 return None;
             }
+            #[cfg(all(feature = "navjoin", feature = "navpoly", feature = "navroute"))]
+            {
+                static LINKS: Stock = Stock::new("fc_bots_world_nav.gd", &["_load_links"]);
+                if LINKS.own(&world) == 0 && world.get("_fc_drop_source").booleanize() {
+                    return self.links(world, nav);
+                }
+            }
             as_object(&world.clone().call(&k.load_links, &[nav.to_variant()]))
         })
+    }
+
+    #[cfg(all(feature = "navjoin", feature = "navpoly", feature = "navroute"))]
+    #[func]
+    fn load_links(&self, world: Gd<Object>, nav: Gd<Object>) -> Option<Gd<Object>> {
+        self.links(world, nav)
     }
 
     /// Starts the bake and steps the join; true once the map's edges are all in.
@@ -188,8 +203,13 @@ impl GSSimFcBotNav {
             if held::<Object>(&world, &k.nav_map) != map_of(k, &world) {
                 return false;
             }
-            yes(&nav, &k.is_baking)
-                || ((loading(k, &world) || mesh_ready(&nav)) && !self.warm(world.clone()))
+            static BAKE: Stock = Stock::new("gs_bot_nav_core.gd", &["is_baking"]);
+            let baking = if BAKE.extends(&nav) && BAKE.own(&nav) == 0 {
+                nav.get("_baking").booleanize()
+            } else {
+                yes(&nav, &k.is_baking)
+            };
+            baking || ((loading(k, &world) || mesh_ready(&nav)) && !self.warm(world.clone()))
         })
     }
 

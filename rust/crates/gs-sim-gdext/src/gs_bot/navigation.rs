@@ -38,10 +38,10 @@ fn custom(nav: &Nav, mask: u32) -> bool {
     !CORE.extends(nav) || CORE.own(nav) & mask != 0
 }
 
-fn mesh(nav: &Nav) -> Option<Gd<NavigationMesh>> {
+pub(super) fn mesh(nav: &Nav) -> Option<Gd<NavigationMesh>> {
     held(nav, &"mesh".into())
 }
-fn map(nav: &Nav) -> Option<Rid> {
+pub(super) fn map(nav: &Nav) -> Option<Rid> {
     nav.get("_map").try_to().ok()
 }
 
@@ -92,7 +92,7 @@ fn route_mesh(nav: &Nav) -> Option<Gd<GSSimNavRoute>> {
     held(nav, &"_routes".into())
 }
 
-fn index(nav: &Nav) -> Option<Gd<GSSimNavPoly>> {
+pub(super) fn index(nav: &Nav) -> Option<Gd<GSSimNavPoly>> {
     let mesh = mesh(nav)?;
     let grid = read::<Vector2i>(nav, &"_poly_grid_for".into());
     if grid.y != mesh.get_polygon_count() || grid.x != mesh.get_vertices().len() as i32 {
@@ -345,6 +345,12 @@ pub struct GSSimBotNavigation {}
 
 #[godot_api]
 impl GSSimBotNavigation {
+    #[func]
+    fn spread_points(nav: Nav, count: i64, mut stream: Nav, min_gap: f64) -> PackedVector3Array {
+        super::spread::spread(&nav, count.max(0) as usize, min_gap as f32, || {
+            crate::random::next_unit(&mut stream)
+        })
+    }
     #[func]
     fn waits(nav: Nav) -> bool {
         waits(&nav)
