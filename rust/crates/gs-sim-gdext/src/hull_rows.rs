@@ -75,7 +75,7 @@ impl GSSimHullRows {
     #[cfg(feature = "interp")]
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn viewed(
+    pub(crate) fn viewed(
         &self,
         rows: PackedFloat64Array,
         ids: PackedInt64Array,
@@ -127,7 +127,7 @@ impl GSSimHullRows {
     #[cfg(feature = "unlag")]
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn lagged(
+    pub(crate) fn lagged(
         &self,
         cand: AnyArray,
         ids: PackedInt64Array,
@@ -317,12 +317,7 @@ impl GSSimHullRows {
                 out.push(&Aabb::new(body.feet - Vector3::new(r, 0.0, r), size).to_variant());
                 continue;
             };
-            let feet = feet_fn
-                .call(&[
-                    other_id.to_variant(),
-                    mover.id.to_variant(),
-                    tick.to_variant(),
-                ])
+            let feet = crate::fc_tick::feet::remote_for(feet_fn, other_id, mover.id, tick)
                 .try_to::<Vector3>()
                 .unwrap_or(body.feet);
             if near && f64::from(feet.distance_squared_to(mover.me)) > mover.reach_sq {

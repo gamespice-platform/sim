@@ -19,7 +19,16 @@ const LAG_MAX_SEC: f64 = 0.485;
 /// How finely `net_crouch` reaches a client.
 const CROUCH_BITS: f64 = 6.0;
 
-static GAME: Stock = Stock::new("fc_game.gd", &["collision_lag"]);
+static CONFIG: Stock = Stock::new("gs_net_config.gd", &["position_bits"]);
+static GAME: Stock = Stock::new(
+    "fc_game.gd",
+    &[
+        "collision_lag",
+        "unlag_position_at",
+        "unlag_position_between",
+    ],
+);
+static INTERP: Stock = Stock::new("gs_net_interpolator.gd", &["value_at", "value_between"]);
 static BRIDGE: Stock = Stock::new(
     "fc_net_bridge_late.gd",
     &[
@@ -50,11 +59,11 @@ names!(Names {
 thread_local! { static NAMES: Names = Names::default(); }
 
 /// `[at, older, span]`: the fractional tick drawn, the older sample's tick (< 0: none named) and the ticks to the newer.
-pub(super) type View = [f64; 3];
+pub(crate) type View = [f64; 3];
 
 /// `FcGame.collision_lag`: the ticks `view_lag` counts for, -1 for none.
 fn collision_lag(game: &Gd<Object>, view_lag: f64) -> f64 {
-    if GAME.own(game) != 0 {
+    if GAME.own(game) & 1 != 0 {
         return float(&game.clone().call("collision_lag", &[view_lag.to_variant()]));
     }
     NAMES.with(|k| {
@@ -86,13 +95,10 @@ fn mover(bridge: &Gd<Object>, id: i64) -> Option<Gd<Object>> {
     all.get(id)?.try_to().ok()
 }
 
-/// The view player `id` had on `tick`; `None` with the trace on, or with no lag to read at.
-fn view(bridge: &Gd<Object>, id: i64, tick: i64) -> Option<View> {
+/// The view player `id` had on `tick`; `None` with no lag to read at.
+pub(crate) fn view(bridge: &Gd<Object>, id: i64, tick: i64) -> Option<View> {
     let mover = mover(bridge, id)?;
     NAMES.with(|k| {
-        if read::<bool>(bridge, &k.solid_trace) {
-            return None;
-        }
         let game = held::<Object>(bridge, &k.game)?;
         let lag = collision_lag(&game, read(&mover, &k.last_view_lag));
         if lag < 0.0 {
@@ -110,38 +116,167 @@ fn view(bridge: &Gd<Object>, id: i64, tick: i64) -> Option<View> {
     })
 }
 
-/// The server's bridge behind the game's `remote_feet_fn`, when that is the stock one; what the ring can answer for.
-pub(super) fn ring_view(feet_fn: &Callable, id: i64, tick: i64) -> Option<(View, [f64; 3])> {
-    let bridge = feet_fn.object()?;
-    if feet_fn.method_name()? != StringName::from("remote_feet")
-        || !BRIDGE.extends(&bridge)
-        || BRIDGE.own(&bridge) != 0
+/// The bridge bound to the actual feet reader. The lags callable belongs to the reader, not the bridge.
+pub(crate) fn reader(lags: &Callable) -> Option<Gd<GSSimFcFeet>> {
+    if lags.method_name()? != "lags" || lags.get_bound_arguments_count() != 0 {
+        return None;
+    }
+    lags.object()?.try_cast().ok()
+}
+
+pub(crate) fn server_view(bridge: &Gd<Object>, feet_fn: &Callable) -> Option<[f64; 3]> {
+    if feet_fn.object()?.instance_id() != bridge.instance_id()
+        || feet_fn.method_name()? != "remote_feet"
+        || !BRIDGE.extends(bridge)
+        || BRIDGE.own(bridge) != 0
+        || read::<bool>(bridge, &StringName::from("solid_trace"))
+        || feet_fn.get_bound_arguments_count() != 0
     {
         return None;
     }
-    let net = object(&bridge, "net")?;
+    let net = object(bridge, "net")?;
     if !NAMES.with(|k| read::<bool>(&net, &k.is_server)) {
         return None;
     }
     let config = object(&net, "config")?;
-    Some((view(&bridge, id, tick)?, wire(&config)))
+    Some(wire(&config))
+}
+
+/// The server's bridge behind the game's `remote_feet_fn`, when that is the stock one; what the ring can answer for.
+pub(super) fn ring_view(feet_fn: &Callable, id: i64, tick: i64) -> Option<(View, [f64; 3])> {
+    let bridge = feet_fn.object()?;
+    let wire = server_view(&bridge, feet_fn)?;
+    Some((view(&bridge, id, tick)?, wire))
 }
 
 /// `[position extent, position bits, crouch bits]`: how `net_position` and `net_crouch` reach a client.
 fn wire(config: &Gd<Object>) -> [f64; 3] {
-    thread_local! { static BITS: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) }; }
     let (extent, step) = NAMES.with(|k| {
         (
             float(&config.get(&k.world_extent)),
             float(&config.get(&k.position_step)),
         )
     });
-    let [known, by, mut bits] = BITS.get();
-    if known != extent || by != step {
-        bits = float(&config.clone().call("position_bits", &[]));
-        BITS.set([extent, step, bits]);
-    }
+    let bits = if CONFIG.own(config) != 0 {
+        float(&config.clone().call("position_bits", &[]))
+    } else if step <= 0.0 || extent <= 0.0 {
+        32.0
+    } else {
+        let count = (extent * 2.0 / step).ceil() as u64;
+        (u64::BITS - count.leading_zeros()).clamp(1, 32) as f64
+    };
     [extent, bits, CROUCH_BITS]
+}
+
+/// A single hull query outside the batch. A custom bridge can still supply an
+/// actual override, including a trace that sees the same result as the mover.
+pub(crate) fn remote_for(feet: &Callable, other: i64, id: i64, tick: i64) -> Variant {
+    if let Some(bridge) = feet.object()
+        && feet.method_name() == Some(StringName::from("remote_feet"))
+        && BRIDGE.extends(&bridge)
+        && BRIDGE.own(&bridge) & 2 == 0
+        && feet.get_bound_arguments_count() == 0
+    {
+        return remote(&bridge, other, id, tick);
+    }
+    feet.call(&vslice![other, id, tick])
+}
+
+fn remote(bridge: &Gd<Object>, other: i64, id: i64, tick: i64) -> Variant {
+    let Some(mover) = mover(bridge, id) else {
+        return Variant::nil();
+    };
+    let Some(game) = object(bridge, "game") else {
+        return Variant::nil();
+    };
+    let view = view(bridge, id, tick);
+    let answer = view.map_or_else(Variant::nil, |[at_tick, older, span]| {
+        if BRIDGE.own(bridge) & 4 != 0 {
+            return bridge.clone().call(
+                "_remote_feet_at",
+                &vslice![other, at_tick, older as i64, span as i64],
+            );
+        }
+        at(bridge, other, [at_tick, older, span])
+    });
+    if bridge.get("solid_trace").booleanize() {
+        let lag = view.map_or_else(
+            || NAMES.with(|k| collision_lag(&game, read(&mover, &k.last_view_lag))),
+            |v| tick as f64 - v[0],
+        );
+        bridge
+            .clone()
+            .call("_trace_feet", &vslice![other, mover, tick, lag, answer]);
+    }
+    answer
+}
+
+fn at(bridge: &Gd<Object>, other: i64, view: View) -> Variant {
+    let [tick, older, span] = view;
+    let Some(net) = object(bridge, "net") else {
+        return Variant::nil();
+    };
+    let Some(mut game) = object(bridge, "game") else {
+        return Variant::nil();
+    };
+    if net.get("is_server").booleanize() {
+        if older >= 0.0 && (GAME.own(&game) & 6 != 0 || BRIDGE.own(bridge) & 8 != 0) {
+            let wire = bridge.clone().call("_position_wire", &[other.to_variant()]);
+            return game.call(
+                "unlag_position_between",
+                &vslice![other, older as i64, (older + span) as i64, tick, wire],
+            );
+        }
+        if older < 0.0 && GAME.own(&game) & 2 != 0 {
+            return game.call("unlag_position_at", &vslice![other, tick]);
+        }
+        #[cfg(feature = "unlag")]
+        {
+            let Some(ring) = super::unlag_ring(&game)
+                .and_then(|r| r.try_cast::<crate::unlag::GSSimUnlagRing>().ok())
+            else {
+                return Variant::nil();
+            };
+            let wire = object(&net, "config").map_or([0.0; 3], |config| wire(&config));
+            let (feet, _) = crate::hull_rows::seen(&ring.bind().rings, other, view, wire);
+            return feet.map_or_else(Variant::nil, |p| {
+                Vector3::new(p[0], p[1], p[2]).to_variant()
+            });
+        }
+        #[cfg(not(feature = "unlag"))]
+        return Variant::nil();
+    }
+    let Some(identity) = mover(bridge, other).and_then(|row| object(&row, "identity")) else {
+        return Variant::nil();
+    };
+    let Some(mut interp) = object(&net, "interpolator") else {
+        return Variant::nil();
+    };
+    let id = int(&identity.get("net_id"));
+    let key = StringName::from("net_position");
+    let cut = float(&game.get("TELEPORT_CUT"));
+    if INTERP.own(&interp) != 0 {
+        return if older >= 0.0 {
+            interp.call(
+                "value_between",
+                &vslice![id, key, older as i64, (older + span) as i64, tick, cut],
+            )
+        } else {
+            interp.call("value_at", &vslice![id, key, tick, cut])
+        };
+    }
+    #[cfg(feature = "interp")]
+    if let Some(native) = object(&interp, "_native")
+        .and_then(|n| n.try_cast::<crate::interp::GSSimInterpolator>().ok())
+    {
+        let reader = native.bind();
+        return if older >= 0.0 {
+            reader.value_between(id, key, older as i64, (older + span) as i64, tick, cut)
+        } else {
+            reader.value_at(id, key, tick, cut)
+        };
+    }
+    Variant::nil()
 }
 
 /// A net bridge's reader of who stands where for a mover.
@@ -177,10 +312,38 @@ impl GSSimFcFeet {
         self.generation = -1;
     }
 
+    /// The one-off query used outside a server loop, and by a bridge that calls its base hook.
+    #[func]
+    fn remote_feet(&self, other_id: i64, mover_id: i64, tick: i64) -> Variant {
+        self.bridge().map_or_else(Variant::nil, |bridge| {
+            remote(&bridge, other_id, mover_id, tick)
+        })
+    }
+
+    #[func]
+    fn older(&self, mover: Gd<Object>, tick: i64, lag: f64) -> i64 {
+        NAMES.with(|k| {
+            older(
+                read(&mover, &k.last_view_back),
+                read(&mover, &k.last_view_span),
+                read(&mover, &k.last_view_tick),
+                tick,
+                lag,
+            )
+        })
+    }
+
+    #[func]
+    fn at(&self, other_id: i64, tick: f64, older: i64, span: i64) -> Variant {
+        self.bridge().map_or_else(Variant::nil, |bridge| {
+            at(&bridge, other_id, [tick, older as f64, span as f64])
+        })
+    }
+
     /// Whether the mover `id` can see the others elsewhere than now: it has sent a view lag and compensation is on (or
     /// the trace is, which prints each answer). A bot, or a person with no lag, is moved against the others as they are.
     #[func]
-    fn lags(&self, id: i64) -> bool {
+    pub(crate) fn lags(&self, id: i64) -> bool {
         crate::calls::hit("GSSimFcFeet.lags");
         let Some(bridge) = self.bridge() else {
             return false;
@@ -196,7 +359,7 @@ impl GSSimFcFeet {
 }
 
 impl GSSimFcFeet {
-    fn bridge(&self) -> Option<Gd<Object>> {
+    pub(crate) fn bridge(&self) -> Option<Gd<Object>> {
         Gd::try_from_instance_id(self.bridge?).ok()
     }
 
@@ -209,16 +372,24 @@ impl GSSimFcFeet {
         at: Vector3,
         reach_sq: f64,
     ) -> Option<PackedInt32Array> {
-        let mut from = self.interpolator.clone()?;
+        let from = self.interpolator.clone()?;
         self.refresh(ids, generation);
         let reach = reach_sq.sqrt() + MARGIN;
-        let args = [
-            self.net_ids.to_variant(),
-            StringName::from("net_position").to_variant(),
-            at.to_variant(),
-            (reach * reach).to_variant(),
-        ];
-        from.call("near_ids", &args).try_to().ok()
+        #[cfg(feature = "interp")]
+        {
+            let from = from.try_cast::<crate::interp::GSSimInterpolator>().ok()?;
+            Some(from.bind().near_ids(
+                self.net_ids.clone(),
+                StringName::from("net_position"),
+                at,
+                reach * reach,
+            ))
+        }
+        #[cfg(not(feature = "interp"))]
+        {
+            let _ = (from, at, reach);
+            None
+        }
     }
 
     /// Rows of 5 (`index, known, x, y, z`), in roster order: the players whose feet, where the client's mover `id` saw
@@ -232,29 +403,41 @@ impl GSSimFcFeet {
         at: Vector3,
         [near_sq, reach_sq, cut]: [f64; 3],
     ) -> Option<(PackedFloat64Array, View, Gd<Object>)> {
-        let mut from = self.interpolator.clone()?;
+        let from = self.interpolator.clone()?;
         let bridge = self.bridge()?;
         let net = path(&bridge, &["net"])?;
-        if NAMES.with(|k| read::<bool>(&net, &k.is_server)) {
+        if NAMES.with(|k| read::<bool>(&net, &k.is_server) || read::<bool>(&bridge, &k.solid_trace))
+        {
             return None;
         }
         let view = view(&bridge, id, tick)?;
         self.refresh(ids, generation);
         let near = near_sq.sqrt() + MARGIN;
         let older = view[1] as i64;
-        let args = [
-            self.net_ids.to_variant(),
-            StringName::from("net_position").to_variant(),
-            at.to_variant(),
-            (near * near).to_variant(),
-            reach_sq.to_variant(),
-            older.to_variant(),
-            (older + view[2] as i64).to_variant(),
-            view[0].to_variant(),
-            cut.to_variant(),
-        ];
-        let rows = from.call("near_between", &args).try_to().ok()?;
-        Some((rows, view, from))
+        #[cfg(feature = "interp")]
+        {
+            let interp = from
+                .clone()
+                .try_cast::<crate::interp::GSSimInterpolator>()
+                .ok()?;
+            let rows = interp.bind().near_between(
+                self.net_ids.clone(),
+                StringName::from("net_position"),
+                at,
+                near * near,
+                reach_sq,
+                older,
+                older + view[2] as i64,
+                view[0],
+                cut,
+            );
+            Some((rows, view, from))
+        }
+        #[cfg(not(feature = "interp"))]
+        {
+            let _ = (from, at, near, reach_sq, older, cut);
+            None
+        }
     }
 
     /// The roster's net ids, read again when it changed. One with none yet is filed as -1, which the interpolator does

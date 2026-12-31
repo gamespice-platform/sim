@@ -7,6 +7,8 @@ use godot::prelude::*;
 
 use super::bot_commands::count_at;
 use super::{alive, as_object, float, int, object, path};
+use crate::hulls::GSSimHullWorld;
+use crate::roster_reads::GSSimRosterReads;
 use crate::stock::Stock;
 
 /// `FcGame.HULL_REACH_SQ`: how far apart two hulls can still touch, squared.
@@ -31,35 +33,40 @@ fn reads(game: &Gd<Object>) -> Option<Gd<Object>> {
 /// Starts gs-sim's hull world for the players' loop: where everybody stands, their hull sizes, who is alive and which
 /// movers gather natively. Players who are not solid meet nobody. `None` without the library.
 pub(super) fn hull_world(game: &mut Gd<Object>) -> Option<Gd<Object>> {
-    let mut world = object(game, "_hull_world")?;
+    let mut world = object(game, "_hull_world")?
+        .try_cast::<GSSimHullWorld>()
+        .ok()?;
     let rules = object(game, "body_rules")?;
     let lagged = callable(game, "remote_feet_fn").is_valid();
-    let ids = game.get("_roster_ids");
-    let data = reads(game)?.call(
-        "hulls",
-        &[
-            game.get("_roster"),
-            ids.clone(),
-            world.to_variant(),
-            true.to_variant(),
-            lagged.to_variant(),
-            game.get("remote_lags_fn"),
-        ],
+    let ids = game.get("_roster_ids").try_to::<PackedInt64Array>().ok()?;
+    let mut reads = reads(game)?.try_cast::<GSSimRosterReads>().ok()?;
+    let data = reads.bind_mut().hulls(
+        game.get("_roster").try_to().ok()?,
+        ids.clone(),
+        world.to_variant(),
+        true,
+        lagged,
+        callable(game, "remote_lags_fn"),
     );
-    game.set("_hull_world_data", &data);
+    game.set("_hull_world_data", &data.to_variant());
     let reach = if rules.get("solid").booleanize() {
         HULL_REACH_SQ
     } else {
         -1.0
     };
-    let pair_fn = rules.get("pair_fn");
-    world.call("begin", &[ids, data, pair_fn.clone(), reach.to_variant()]);
-    file_sides(&mut world, game, &pair_fn);
-    Some(world)
+    let pair = rules.get("pair_fn");
+    world.bind_mut().begin(
+        ids,
+        data,
+        pair.try_to().unwrap_or_else(|_| Callable::invalid()),
+        reach,
+    );
+    file_sides(&mut world, game, &pair);
+    Some(world.upcast())
 }
 
 /// Files who blocks whom while the pair rule is gs-team's own, so the loop asks no script about a pair.
-fn file_sides(world: &mut Gd<Object>, game: &Gd<Object>, pair_fn: &Variant) {
+fn file_sides(world: &mut Gd<GSSimHullWorld>, game: &Gd<Object>, pair_fn: &Variant) {
     let Some(rules) = object(game, "block_rules") else {
         return;
     };
@@ -69,7 +76,10 @@ fn file_sides(world: &mut Gd<Object>, game: &Gd<Object>, pair_fn: &Variant) {
     });
     if !stock
         || !rules.get("team_set").is_nil()
-        || !rules.get("_overrides").call("is_empty", &[]).booleanize()
+        || !rules
+            .get("_overrides")
+            .try_to::<AnyDictionary>()
+            .is_ok_and(|d| d.is_empty())
         || pair_fn.try_to::<Callable>().ok() != Some(Callable::from_object_method(&rules, "blocks"))
     {
         return;
@@ -77,17 +87,15 @@ fn file_sides(world: &mut Gd<Object>, game: &Gd<Object>, pair_fn: &Variant) {
     let Some(config) = object(&rules, "config") else {
         return;
     };
-    let sides = [config.get("team_block"), config.get("enemy_block")];
+    let same = config.get("team_block").booleanize();
+    let other = config.get("enemy_block").booleanize();
     let side_fn = callable(&rules, "side_fn");
-    if let Some(records) = records(&side_fn)
-        && world
-            .call("sides_from", &[records, sides[0].clone(), sides[1].clone()])
-            .booleanize()
+    if let Some(records) = records(&side_fn).and_then(|d| d.try_to::<AnyDictionary>().ok())
+        && world.bind_mut().sides_from(records, same, other)
     {
         return;
     }
-    let [same, other] = sides;
-    world.call("sides_asked", &[side_fn.to_variant(), same, other]);
+    GSSimHullWorld::sides_asked(world.clone(), side_fn, same, other);
 }
 
 /// The scoreboard's records when they alone say who is on which side; `None` when a rule replaces that.
@@ -96,7 +104,7 @@ fn records(side_fn: &Callable) -> Option<Variant> {
     if !GAME.extends(&game)
         || !game.get("is_authority").booleanize()
         || side_fn.method_name()? != "block_side"
-        || int(&side_fn.to_variant().call("get_bound_arguments_count", &[])) != 0
+        || side_fn.get_bound_arguments_count() != 0
     {
         return None;
     }

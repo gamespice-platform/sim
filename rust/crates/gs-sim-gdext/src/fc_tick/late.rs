@@ -7,6 +7,7 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{ClassDb, Node3D, ProjectSettings, ResourceLoader, Time};
 use godot::prelude::*;
 
+use super::hulls::GSSimFcHulls;
 use super::probe::Probe;
 use super::{as_object, float, int, object, path};
 
@@ -174,12 +175,13 @@ impl GSSimFcLate {
         if object(&reads, "_native").is_none() {
             let on = script_of(&reads);
             let tunables = self.class(&on, "FcPlayerTunables");
-            if let Some(mut made) = instantiate("GSSimRosterReads") {
-                let plain = Callable::from_object_method(&reads, "is_plain");
-                made.call("setup", &[plain.to_variant()]);
-                made.call("set_sizes", &[tunables.to_variant()]);
-                reads.set("_native", &made.to_variant());
+            let mut made = crate::roster_reads::GSSimRosterReads::new_gd();
+            let plain = Callable::from_object_method(&reads, "is_plain");
+            made.bind_mut().setup(plain);
+            if let Some(tunables) = tunables {
+                made.bind_mut().set_sizes(tunables);
             }
+            reads.set("_native", &made.to_variant());
         }
         let passes = int(&reads.get("passes"));
         reads.set("passes", &(passes + 1).to_variant());
@@ -641,7 +643,8 @@ impl GSSimFcLate {
         at: Vector3,
     ) {
         crate::calls::hit("GSSimFcLate.add_hull_at");
-        let Some(mut hulls) = object(&game, "_hulls") else {
+        let Some(hulls) = object(&game, "_hulls").and_then(|h| h.try_cast::<GSSimFcHulls>().ok())
+        else {
             return;
         };
         let asked = PackedFloat64Array::from(
@@ -654,40 +657,33 @@ impl GSSimFcLate {
             ]
             .as_slice(),
         );
-        let row = hulls.call(
-            "row",
-            &[
-                game.to_variant(),
-                asked.to_variant(),
-                id.to_variant(),
-                me_at.to_variant(),
-                coarse.to_variant(),
-                game.get("HULL_REACH_SQ"),
-            ],
-        );
-        out.clone().call("append_array", &[row]);
+        let reach = float(&game.get("HULL_REACH_SQ"));
+        let row = hulls.bind().row(game, asked, id, me_at, coarse, reach);
+        if let Ok(mut out) = out.try_to::<VarArray>() {
+            out.extend_array(&row);
+        }
     }
 
     #[func]
-    fn solid_hulls(&mut self, game: Gd<Object>, id: i64, tick: i64) -> Variant {
+    pub(super) fn solid_hulls(&mut self, game: Gd<Object>, id: i64, tick: i64) -> Variant {
         crate::calls::hit("GSSimFcLate.solid_hulls");
         let t_h = usec();
         let on = script_of(&game);
-        let got = match object(&game, "_hulls") {
-            Some(mut hulls) => hulls.call(
-                "solid",
-                &[
-                    game.to_variant(),
-                    id.to_variant(),
-                    tick.to_variant(),
-                    game.get("HULL_NEAR_SQ"),
-                    game.get("HULL_REACH_SQ"),
-                    game.get("TELEPORT_CUT"),
-                    game.get("hull_near_on"),
-                ],
-            ),
-            None => VarArray::new().to_variant(),
-        };
+        let got = object(&game, "_hulls")
+            .and_then(|h| h.try_cast::<GSSimFcHulls>().ok())
+            .map(|hulls| {
+                hulls.bind().solid(
+                    game.clone(),
+                    id,
+                    tick,
+                    float(&game.get("HULL_NEAR_SQ")),
+                    float(&game.get("HULL_REACH_SQ")),
+                    float(&game.get("TELEPORT_CUT")),
+                    game.get("hull_near_on").booleanize(),
+                )
+            })
+            .unwrap_or_default()
+            .to_variant();
         let probe = self.class(&on, "FcFrameProbe");
         charge(probe, |clock| clock.add("p_hulls", t_h));
         got

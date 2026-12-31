@@ -634,7 +634,7 @@ impl GSSimInterpolator {
     /// know (no track, no draw kept). A prefilter: the caller tests the ones returned. Needs
     /// `set_lean` or `set_settled_skip`, else every entity comes back.
     #[func]
-    fn near_ids(
+    pub(crate) fn near_ids(
         &self,
         net_ids: PackedInt64Array,
         property: StringName,
@@ -665,7 +665,7 @@ impl GSSimInterpolator {
     /// out. A row `[index, 0, 0, 0, 0]` has no such reading: the caller places that one itself.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn near_between(
+    pub(crate) fn near_between(
         &self,
         net_ids: PackedInt64Array,
         property: StringName,
@@ -739,7 +739,13 @@ impl GSSimInterpolator {
     /// samples, the newest past the end, null when unknown or older than the buffer, or with
     /// `cut` > 0 past a teleport. Counts nothing.
     #[func]
-    fn value_at(&self, net_id: i64, property: StringName, render: f64, cut: f64) -> Variant {
+    pub(crate) fn value_at(
+        &self,
+        net_id: i64,
+        property: StringName,
+        render: f64,
+        cut: f64,
+    ) -> Variant {
         crate::calls::hit("GSSimInterpolator.value_at");
         let Some(&key) = self.keys.get(&property) else {
             return Variant::nil();
@@ -752,7 +758,7 @@ impl GSSimInterpolator {
     /// `GSNetInterpolator.value_between`: `property` between the samples at exactly
     /// `older_tick` and `newer_tick`, at `render` (clamped). Counts nothing.
     #[func]
-    fn value_between(
+    pub(crate) fn value_between(
         &self,
         net_id: i64,
         property: StringName,

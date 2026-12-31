@@ -5,9 +5,15 @@
 use crate::roster_tick::{field, put};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
-
-use crate::hulls::GSSimHullWorld;
 use std::collections::HashMap;
+
+use crate::fc_tick::feet::{self, GSSimFcFeet};
+use crate::hulls::GSSimHullWorld;
+use crate::stock::Stock;
+
+static HULL_BODY: Stock = Stock::new("gs_fps_hull_body.gd", &["set_hull_world"]);
+static PHYSICS: Stock = Stock::new("gs_fps_physics_body.gd", &["set_hull_world"]);
+static FLAT: Stock = Stock::new("gs_fps_flat_body.gd", &["set_hull_world"]);
 
 /// Values of a hull slot (`GSSimHullWorld.begin`) and its flags: there, alive, its body gathers from the world.
 const HULL: usize = 6;
@@ -37,8 +43,7 @@ names! {
     // The hull world.
     hull_world, hull_slot, _hull_body, _hull_body_slot, _hull_body_ok, use_hull_world, body,
     // Lag compensation.
-    game, hull_rows, _lagged, _bridge, _bridge_hooked, remote_feet_fn, remote_view_fn, remote_wire, body_rules,
-    ready, _tick,
+    game, remote_feet_fn, _tick, inner, _hull_world, _hull_slot, _hull_world_sent, set_hull_world,
     // A player.
     unsent, controller, motor, tunables, state, position, health, alive, is_alive, radius, stand_height, height,
     crouch_height, crouch_fraction, team,
@@ -74,80 +79,68 @@ pub struct GSSimRosterReads {
     map_body: HashMap<i64, VarDictionary>,
 }
 
-/// Who plays behind (`lags`, by id) and, with `(view, tick)`, what such a mover saw.
-type Lag = Option<(Callable, Option<(Callable, i64)>)>;
-
-/// When the game and its bridge leave lag-compensated sweeps to gs-sim (what `FcHullRows.lagged` asks), names
-/// `world`'s unlag ring and answers the bridge's `remote_view`, the game and the loop's tick. The hull rows learn
-/// whether a bridge has hooks of its own from their first sweep, so movers gather by script until then.
-#[cfg(feature = "unlag")]
-fn lagged_view(
-    k: &Names,
-    mut world: Gd<GSSimHullWorld>,
-    lags: &Callable,
-) -> Option<(Callable, Gd<Object>, i64)> {
-    world.bind_mut().drop_ring();
-    let bridge = lags.object()?;
-    let game = child(&bridge, &k.game)?;
-    let mut rows = child(&game, &k.hull_rows)?;
-    let owner = bridge.instance_id();
-    if field::<bool>(&rows, &k._lagged) != Some(true)
-        || field::<bool>(&rows, &k._bridge_hooked) != Some(false)
-        || child(&rows, &k._bridge).map(|b| b.instance_id()) != Some(owner)
-    {
-        return None;
-    }
-    let feet = field::<Callable>(&game, &k.remote_feet_fn)?;
-    let view = field::<Callable>(&game, &k.remote_view_fn)?;
-    if feet.object().map(|o| o.instance_id()) != Some(owner)
-        || view.object().map(|o| o.instance_id()) != Some(owner)
-        || feet.method_name() != Some(StringName::from("remote_feet"))
-    {
-        return None;
-    }
-    let rules = game.get(&k.body_rules);
-    if !rows.call(&k.ready, &[rules]).booleanize() {
-        return None;
-    }
-    let ring = crate::fc_tick::unlag_ring(&game)?;
-    let ring = ring.try_cast::<crate::unlag::GSSimUnlagRing>().ok()?;
-    let near_sq = game.get("HULL_NEAR_SQ").try_to::<f64>().ok()?;
-    let tick = field::<i64>(&game, &k._tick)?;
-    world.bind_mut().name_ring(ring, near_sq);
-    Some((view, game, tick))
+/// The server has one ring and wire format per loop. Its per-mover view is only
+/// the three numbers needed to read that ring, with no position changes to undo.
+struct Lag {
+    lags: Callable,
+    reader: Option<Gd<GSSimFcFeet>>,
+    server: Option<(Gd<Object>, i64)>,
 }
 
-#[cfg(not(feature = "unlag"))]
-fn lagged_view(
-    _k: &Names,
-    _world: Gd<GSSimHullWorld>,
-    _lags: &Callable,
-) -> Option<(Callable, Gd<Object>, i64)> {
-    None
-}
-
-/// Gives slot `i` of `world` the view of the lag-compensated mover `id`. False when it has none to give.
-fn give_view(
-    world: Option<&mut Gd<GSSimHullWorld>>,
-    view: Option<&(Callable, i64)>,
-    i: usize,
-    id: i64,
-) -> bool {
-    let (Some(world), Some((view, tick))) = (world, view) else {
-        return false;
-    };
-    if !world.bind().can_lag() {
-        return false;
+impl Lag {
+    fn new(k: &Names, lags: Callable, world: Option<&mut Gd<GSSimHullWorld>>) -> Self {
+        let reader = feet::reader(&lags);
+        let server = world.and_then(|world| {
+            world.bind_mut().drop_ring();
+            let bridge = reader.as_ref()?.bind().bridge()?;
+            let game = child(&bridge, &k.game)?;
+            if !crate::fc_tick::hulls::native_hulls(&game) {
+                return None;
+            }
+            let feet = field::<Callable>(&game, &k.remote_feet_fn)?;
+            let wire = feet::server_view(&bridge, &feet)?;
+            let tick = field::<i64>(&game, &k._tick)?;
+            #[cfg(feature = "unlag")]
+            {
+                let ring = crate::fc_tick::unlag_ring(&game)?
+                    .try_cast::<crate::unlag::GSSimUnlagRing>()
+                    .ok()?;
+                let mut world = world.bind_mut();
+                let coarse = game.get("HULL_NEAR_SQ").try_to::<f64>().unwrap_or(144.0);
+                world.name_ring(ring, coarse);
+                world.set_wire(&wire);
+                Some((bridge, tick))
+            }
+            #[cfg(not(feature = "unlag"))]
+            {
+                let _ = (wire, tick);
+                None
+            }
+        });
+        Self {
+            lags,
+            reader,
+            server,
+        }
     }
-    let seen = view.call(&[id.to_variant(), tick.to_variant()]);
-    let Ok(seen) = seen.try_to::<PackedFloat64Array>() else {
-        return false;
-    };
-    let Ok(seen) = <[f64; 3]>::try_from(seen.as_slice()) else {
-        return false;
-    };
-    world.bind_mut().view(i, seen);
-    true
+
+    fn bind(&self, world: Option<&mut Gd<GSSimHullWorld>>, i: usize, id: i64) -> bool {
+        if !self.lags.is_valid() {
+            return false;
+        }
+        if let Some(reader) = &self.reader {
+            if let (Some((bridge, tick)), Some(world)) = (&self.server, world) {
+                if let Some(view) = feet::view(bridge, id, *tick) {
+                    world.bind_mut().view(i, view);
+                }
+                // The reader returns no view for bots and players without a lag.
+                return true;
+            }
+            return !reader.bind().lags(id);
+        }
+        // An injected lags rule has no native view to file for a compensated mover.
+        self.lags.call(&[id.to_variant()]).try_to::<bool>().ok() == Some(false)
+    }
 }
 
 impl GSSimRosterReads {
@@ -158,7 +151,7 @@ impl GSSimRosterReads {
         ids: PackedInt64Array,
         world: Variant,
         bind: bool,
-        lag: Lag,
+        lag: Option<Lag>,
     ) -> PackedFloat64Array {
         let mut out = vec![0.0; roster.len() * HULL];
         let mut tall = world.try_to::<Gd<GSSimHullWorld>>().ok();
@@ -173,24 +166,15 @@ impl GSSimRosterReads {
             let plain = self.stock(&player);
             let k = &self.k;
             let Some((feet, radius, height)) = stance(k, &player) else {
-                let none = [Variant::nil(), (-1_i64).to_variant(), false.to_variant()];
-                player.call(&k.use_hull_world, &none);
+                file(k, &mut player, &Variant::nil(), -1, false, plain);
                 continue;
             };
             let alive = child(&player, &k.health).and_then(|h| field(&h, &k.alive));
             let id = ids.get(i).unwrap_or(-1);
             let native = bind
-                && match &lag {
-                    None => true,
-                    Some((lags, view)) => {
-                        lags.is_valid()
-                            && (!lags
-                                .call(&[id.to_variant()])
-                                .try_to::<bool>()
-                                .unwrap_or(true)
-                                || give_view(tall.as_mut(), view.as_ref(), i, id))
-                    }
-                };
+                && lag
+                    .as_ref()
+                    .is_none_or(|lag| lag.bind(tall.as_mut(), i, id));
             if field::<bool>(&player, &k.unsent) == Some(true)
                 && let Some(tall) = &mut tall
             {
@@ -225,7 +209,7 @@ impl GSSimRosterReads {
     /// [param is_plain] answers whether a player (asked once per script) keeps the stock `head_gate`, `use_hull_world` and
     /// `is_alive`; any other has its own called.
     #[func]
-    fn setup(&mut self, is_plain: Callable) {
+    pub(crate) fn setup(&mut self, is_plain: Callable) {
         crate::calls::hit("GSSimRosterReads.setup");
         self.is_plain = is_plain;
         self.plain.clear();
@@ -234,7 +218,7 @@ impl GSSimRosterReads {
 
     /// [param sizes] is the body tunables script, for the crouched zones' scale.
     #[func]
-    fn set_sizes(&mut self, sizes: Gd<Object>) {
+    pub(crate) fn set_sizes(&mut self, sizes: Gd<Object>) {
         crate::calls::hit("GSSimRosterReads.set_sizes");
         self.turn.sizes = Some(sizes);
     }
@@ -303,7 +287,7 @@ impl GSSimRosterReads {
     /// Files each player of [param roster] in [param world] under its index and returns the slots for `GSSimHullWorld.begin`.
     /// With [param bind] its body gathers there too, unless [param lagged] and [param lags] (by id) says it plays behind.
     #[func]
-    fn hulls(
+    pub(crate) fn hulls(
         &mut self,
         roster: AnyArray,
         ids: PackedInt64Array,
@@ -313,22 +297,9 @@ impl GSSimRosterReads {
         lags: Callable,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimRosterReads.hulls");
-        let tall = world.try_to::<Gd<GSSimHullWorld>>().ok();
-        let seen = match &tall {
-            Some(tall) if lagged && bind => lagged_view(&self.k, tall.clone(), &lags),
-            _ => None,
-        };
-        let game = seen.as_ref().map(|(_, game, _)| game.clone());
-        let view = seen.map(|(view, _, tick)| (view, tick));
-        let lag = lagged.then_some((lags, view));
-        let out = self.file_hulls(roster, ids, world, bind, lag);
-        // The bridge says how it sends a sample only once it has been asked for a view.
-        if let (Some(game), Some(mut tall)) = (game, tall)
-            && let Some(wire) = field::<PackedFloat64Array>(&game, &self.k.remote_wire)
-        {
-            tall.bind_mut().set_wire(wire.as_slice());
-        }
-        out
+        let mut tall = world.try_to::<Gd<GSSimHullWorld>>().ok();
+        let lag = lagged.then(|| Lag::new(&self.k, lags, tall.as_mut()));
+        self.file_hulls(roster, ids, world, bind, lag)
     }
 
     /// Posts the empty outcomes of the first [param count] players: an unprotected one loses its record in [param anchors] and its
@@ -626,11 +597,23 @@ impl GSSimRosterReads {
 
     /// Whether `player` keeps the stock methods, asked once per script.
     fn stock(&mut self, player: &Gd<Object>) -> bool {
+        static PLAYER: Stock =
+            Stock::new("fc_player.gd", &["head_gate", "use_hull_world", "is_alive"]);
         let Some(script) = player.get_script() else {
             return false;
         };
         let ask = &self.is_plain;
         *self.plain.entry(script.instance_id()).or_insert_with(|| {
+            if PLAYER.extends(player)
+                && ask.method_name() == Some(StringName::from("is_plain"))
+                && ask.object().is_some_and(|owner| {
+                    owner
+                        .get_script()
+                        .is_some_and(|s| s.get_path().to_string().ends_with("/fc_roster_reads.gd"))
+                })
+            {
+                return PLAYER.own(player) == 0;
+            }
             ask.call(&[player.to_variant()])
                 .try_to::<bool>()
                 .unwrap_or(false)
@@ -696,7 +679,34 @@ fn stance(k: &Names, player: &Gd<Object>) -> Option<(Vector3, f64, f64)> {
     ))
 }
 
-/// `use_hull_world`: a plain player whose body and slot stand as last filed is only marked, any other runs its script.
+/// The wrapper and its physics or flat body share a slot. Re-send only when one of the
+/// two changes, and leave custom set_hull_world implementations in charge of their binding.
+fn bind_body(k: &Names, mut body: Gd<Object>, world: &Variant, slot: i64) -> bool {
+    if HULL_BODY.extends(&body) && HULL_BODY.own(&body) == 0 {
+        let accepted = child(&body, &k.inner).is_some_and(|inner| bind_body(k, inner, world, slot));
+        let held = if accepted {
+            world.clone()
+        } else {
+            Variant::nil()
+        };
+        body.set(&k.hull_world, &held);
+        return accepted;
+    }
+    if (PHYSICS.extends(&body) && PHYSICS.own(&body) == 0)
+        || (FLAT.extends(&body) && FLAT.own(&body) == 0)
+    {
+        if body.get(&k._hull_world) != *world || field::<i64>(&body, &k._hull_slot) != Some(slot) {
+            body.set(&k._hull_world, world);
+            put(&mut body, &k._hull_slot, slot);
+            put(&mut body, &k._hull_world_sent, false);
+        }
+        return !world.is_nil();
+    }
+    body.call(&k.set_hull_world, &[world.clone(), slot.to_variant()])
+        .booleanize()
+}
+
+/// `use_hull_world`: a plain player whose body and slot stand as last filed is only marked.
 fn file(
     k: &Names,
     player: &mut Gd<Object>,
@@ -710,20 +720,28 @@ fn file(
     } else {
         Variant::nil()
     };
+    if !plain {
+        let args = [world.clone(), slot.to_variant(), native.to_variant()];
+        return player.call(&k.use_hull_world, &args).booleanize();
+    }
+    player.set(&k.hull_world, world);
+    put(player, &k.hull_slot, slot);
     let filed = player.get(&k._hull_body);
-    if plain
-        && body.object_id_unchecked() == filed.object_id_unchecked()
+    if body.object_id_unchecked() == filed.object_id_unchecked()
         && field::<i64>(player, &k._hull_body_slot) == Some(slot)
     {
-        player.set(&k.hull_world, world);
-        put(player, &k.hull_slot, slot);
         return field(player, &k._hull_body_ok).unwrap_or(false);
     }
-    let args = [world.clone(), slot.to_variant(), native.to_variant()];
-    player
-        .call(&k.use_hull_world, &args)
-        .try_to::<bool>()
-        .unwrap_or(false)
+    if filed.object_id_unchecked() != body.object_id_unchecked()
+        && let Some(old) = object(filed)
+    {
+        bind_body(k, old, &Variant::nil(), -1);
+    }
+    player.set(&k._hull_body, &body);
+    put(player, &k._hull_body_slot, slot);
+    let ok = object(body).is_some_and(|body| bind_body(k, body, world, slot));
+    put(player, &k._hull_body_ok, ok);
+    ok
 }
 
 #[cfg(test)]

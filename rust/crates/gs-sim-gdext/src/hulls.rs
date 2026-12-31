@@ -115,14 +115,6 @@ impl GSSimHullWorld {
         self.unsent.clear();
     }
 
-    /// Whether [`Self::view`] can be answered: `name_ring` has named a ring.
-    pub(crate) fn can_lag(&self) -> bool {
-        #[cfg(feature = "unlag")]
-        return self.ring.is_some();
-        #[cfg(not(feature = "unlag"))]
-        false
-    }
-
     /// What a lag-compensated mover is answered from: the unlag `ring` and the squared reach by present
     /// position `coarse_sq`. The samples are not rounded until [`Self::set_wire`] says how they are sent.
     #[cfg(feature = "unlag")]
@@ -221,7 +213,7 @@ impl GSSimHullWorld {
     /// `(id, other_id) -> bool` blocks test (invalid: every pair blocks), `reach_sq` the squared
     /// reach. The pair answers of an earlier loop are dropped.
     #[func]
-    fn begin(
+    pub(crate) fn begin(
         &mut self,
         ids: PackedInt64Array,
         data: PackedFloat64Array,
@@ -280,7 +272,7 @@ impl GSSimHullWorld {
 
     /// [method sides] from a scoreboard's `records` (by the id as text; none is no side), each side a record's `team`.
     #[func]
-    fn sides_from(&mut self, records: AnyDictionary, same: bool, other: bool) -> bool {
+    pub(crate) fn sides_from(&mut self, records: AnyDictionary, same: bool, other: bool) -> bool {
         crate::calls::hit("GSSimHullWorld.sides_from");
         self.side.clear();
         if !self.live {
@@ -301,7 +293,12 @@ impl GSSimHullWorld {
     /// [method sides] by asking [param side_fn] (a game's own rule: a player id to its side, null or empty for none)
     /// once per slot. Nothing is held while it runs, so the rule may ask this world.
     #[func(gd_self)]
-    fn sides_asked(mut this: Gd<Self>, side_fn: Callable, same: bool, other: bool) -> bool {
+    pub(crate) fn sides_asked(
+        mut this: Gd<Self>,
+        side_fn: Callable,
+        same: bool,
+        other: bool,
+    ) -> bool {
         crate::calls::hit("GSSimHullWorld.sides_asked");
         let ids = {
             let mut world = this.bind_mut();
@@ -395,7 +392,7 @@ impl GSSimHullWorld {
     /// The hull grid's answer for an asker at `x, _, z` (`FcHullGrid.near`): every filed slot in a
     /// cell the square of half side `sqrt(reach_sq)` touches, ascending.
     #[func]
-    fn near(&mut self, x: f64, z: f64, reach_sq: f64) -> PackedInt64Array {
+    pub(crate) fn near(&mut self, x: f64, z: f64, reach_sq: f64) -> PackedInt64Array {
         crate::calls::hit("GSSimHullWorld.near");
         let mut buf = std::mem::take(&mut self.near_buf);
         hull_grid::near(&self.filed, x as f32, z as f32, reach_sq, &mut buf);
@@ -406,9 +403,10 @@ impl GSSimHullWorld {
 
     /// The loop is over: a motor tick asking from now on gets no answer and gathers by script.
     #[func]
-    fn end(&mut self) {
+    pub(crate) fn end(&mut self) {
         crate::calls::hit("GSSimHullWorld.end");
         self.live = false;
+        self.drop_ring();
         // The next loop tracks again when its reads are native; a script loop must find no heights.
         self.untrack();
     }
@@ -423,7 +421,7 @@ impl GSSimHullWorld {
     /// the slot may gather natively (a test's check against the script gather); empty when the
     /// world is not live.
     #[func]
-    fn gather(&mut self, slot: i64, x: f64, y: f64, z: f64) -> VarArray {
+    pub(crate) fn gather(&mut self, slot: i64, x: f64, y: f64, z: f64) -> VarArray {
         crate::calls::hit("GSSimHullWorld.gather");
         let mut boxes = Vec::new();
         let me = V3::new(x as f32, y as f32, z as f32);
