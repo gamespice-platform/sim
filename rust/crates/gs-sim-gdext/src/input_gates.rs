@@ -11,6 +11,10 @@ fn stock(rule: &Stock, node: &Obj) -> bool {
 
 pub(crate) fn screens(mut stack: Obj) -> bool {
     static STACK: Stock = Stock::new("gs_screen_stack.gd", &["any_open"]);
+    static MENU: Stock = Stock::new("gs_menu.gd", &["any_open"]);
+    if stock(&MENU, &stack) {
+        return crate::menu::any(&stack);
+    }
     if stock(&STACK, &stack) {
         !stack.get("_stack").to::<Array<StringName>>().is_empty()
     } else {
@@ -25,6 +29,14 @@ pub(crate) fn open(mut panel: Obj) -> bool {
     static ATTACH: Stock = Stock::new("fc_attach_panel.gd", &["is_open"]);
     static WORKBENCH: Stock = Stock::new("gs_workbench_overlay.gd", &["is_open"]);
     static EDIT: Stock = Stock::new("gs_game_map_edit_mode.gd", &["is_open"]);
+    static SETTINGS: Stock = Stock::new("gs_menu_settings.gd", &["is_open"]);
+    static MENU: Stock = Stock::new("gs_menu.gd", &["is_open"]);
+    if stock(&SETTINGS, &panel) {
+        return obj(&panel, "menu").is_some_and(screens);
+    }
+    if stock(&MENU, &panel) {
+        return obj(&panel, "screen").is_some_and(|screen| screen.get("visible").booleanize());
+    }
     if stock(&CHAT, &panel) || stock(&CONSOLE, &panel) {
         panel.get("_open").booleanize()
     } else if stock(&PANEL, &panel) {
@@ -71,6 +83,11 @@ pub(crate) fn modal(tree: &Gd<SceneTree>) -> bool {
             .get_nodes_in_group(&group)
             .iter_shared()
             .any(|mut node| {
+                static POINTER: Stock =
+                    Stock::new("gs_menu_scoreboard_cursor.gd", &["is_pointer_mode"]);
+                if stock(&POINTER, node.upcast_ref()) {
+                    return true;
+                }
                 if stock(&PROFILER, node.upcast_ref()) {
                     node.get("_open").booleanize()
                 } else if stock(&BALLOT, node.upcast_ref()) {
