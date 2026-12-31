@@ -13,6 +13,7 @@ pub(crate) mod chat;
 pub(crate) mod chat_runtime;
 #[cfg(feature = "snapshot")]
 pub(crate) mod codec_state;
+mod content;
 #[cfg(feature = "net_bits")]
 pub(crate) mod death;
 pub(crate) mod drop_mirror;

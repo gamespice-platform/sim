@@ -920,3 +920,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 915 | Share native death reactions, body rewinds, severing and ragdoll rules. |
 | 916 | Run server vote scheduling, notice expiration and replay clocks in Rust. |
 | 917 | Resolve kill rewards, health, armour and effect stacking in Rust. |
+| 918 | Use native profile discovery, tier precedence and platform admission. |
