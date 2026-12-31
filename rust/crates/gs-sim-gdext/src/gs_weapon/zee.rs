@@ -16,6 +16,8 @@ pub(crate) fn preview_fit(held: &mut Obj, fit: Obj) {
 pub(crate) mod audio;
 pub(crate) mod fx;
 pub(crate) mod shot;
+#[cfg(feature = "world_hold")]
+mod slot;
 
 static RIG: Stock = Stock::new(
     "zee_weapon_rig.gd",
@@ -638,6 +640,11 @@ pub(crate) fn awake_shown(model: &mut Obj, shown: bool) -> bool {
     if !world(model, 1024 | 2048) {
         return false;
     }
+    show_in_hand(model, shown);
+    true
+}
+
+fn show_in_hand(model: &mut Obj, shown: bool) {
     if let Ok(mut gun) = model.get("_weapon").try_to::<Gd<Node3D>>()
         && gun.is_visible() != shown
     {
@@ -652,7 +659,6 @@ pub(crate) fn awake_shown(model: &mut Obj, shown: bool) -> bool {
             part.set_visible(shown)
         }
     }
-    true
 }
 
 pub(super) fn reset(model: &mut Obj, again: bool) {

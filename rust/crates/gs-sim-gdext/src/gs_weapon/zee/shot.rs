@@ -309,7 +309,7 @@ fn carrier(model: &mut Gd<Node3D>) -> bool {
     false
 }
 
-fn person(model: &mut Gd<Node3D>) -> Option<Obj> {
+pub(super) fn person(model: &mut Gd<Node3D>) -> Option<Obj> {
     if WORLD.own(model) & 32 != 0 {
         return model.call("_person", &[]).try_to().ok();
     }
@@ -332,7 +332,7 @@ fn person(model: &mut Gd<Node3D>) -> Option<Obj> {
     None
 }
 
-fn body(model: &mut Gd<Node3D>) -> Option<Gd<Node>> {
+pub(super) fn body(model: &mut Gd<Node3D>) -> Option<Gd<Node>> {
     if WORLD.own(model) & 256 != 0 {
         return model.call("_carrier_body", &[]).try_to().ok();
     }

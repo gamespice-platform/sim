@@ -577,7 +577,7 @@ fn factor(stance: &StringName) -> f64 {
         _ => 0.92,
     }
 }
-fn world_rest(view: &Obj) -> Transform3D {
+pub(super) fn world_rest(view: &Obj) -> Transform3D {
     let Ok(art) = view.get("_art").try_to::<Obj>() else {
         return Transform3D::IDENTITY;
     };

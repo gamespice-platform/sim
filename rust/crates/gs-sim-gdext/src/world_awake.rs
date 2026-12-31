@@ -770,7 +770,7 @@ impl GSSimWorldAwake {
 
     /// Feels the wall only within `range` metres of the camera (0 for anywhere) and, unless `offscreen`, in its view.
     #[func]
-    fn set_wall_view(&mut self, slot: i64, range: f64, offscreen: bool) {
+    pub(crate) fn set_wall_view(&mut self, slot: i64, range: f64, offscreen: bool) {
         crate::calls::hit("GSSimWorldAwake.set_wall_view");
         if let Some(s) = self.slot(slot) {
             s.view = Some((range as f32, offscreen));
@@ -926,7 +926,7 @@ impl GSSimWorldAwake {
 
     /// A magazine of the script's own that the support hand carries in the middle of a reload, at `scale`.
     #[func]
-    fn set_spare(&mut self, slot: i64, magazine: Gd<Node3D>, scale: f64) {
+    pub(crate) fn set_spare(&mut self, slot: i64, magazine: Gd<Node3D>, scale: f64) {
         crate::calls::hit("GSSimWorldAwake.set_spare");
         if let Some(s) = self.slot(slot) {
             s.moving.spare = Some((magazine.instance_id(), scale as f32));
