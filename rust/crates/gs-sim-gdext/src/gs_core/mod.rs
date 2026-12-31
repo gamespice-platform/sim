@@ -7,6 +7,8 @@ pub(crate) mod net_dual;
 mod net_handshake;
 mod net_meter;
 mod net_screen;
+mod rate_limit;
+mod schedule;
 pub(crate) mod view_lens;
 
 use godot::classes::MultiplayerPeer;
