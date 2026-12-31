@@ -13,6 +13,7 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_snapshot::Writer;
 type Obj = Gd<Object>;
+pub(crate) mod events;
 pub(crate) mod interest;
 mod snapshots;
 mod world;

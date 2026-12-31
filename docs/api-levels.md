@@ -634,3 +634,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 629 | Pool muzzle flashes and restart weapon particles and animation in Rust. |
 | 630 | Move Hungario snapshots, interpolation and interest selection to Rust. |
 | 631 | Own Playlot client callbacks, command sampling, weapon turns, interpolation and beacons in Rust. |
+| 632 | Decode Hungario field updates and deliver reliable world events in Rust. |

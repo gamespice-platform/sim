@@ -773,6 +773,10 @@ impl GSSimNetPackets {
             if crate::gs_net::playlot::dispatch(&handler, &message) {
                 return;
             }
+            #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+            if crate::gs_net::hungry::events::dispatch(&handler, &message) {
+                return;
+            }
             #[cfg(all(feature = "airdrift", feature = "net_bits"))]
             if crate::gs_net::airdrift::events::dispatch(&handler, &message) {
                 return;
