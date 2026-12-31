@@ -1,12 +1,14 @@
 //! gs-spawn's two clocks: `GSSpawnProtection.advance` (whose protection runs out) and `GSEntitySpawner.advance` (what is
-//! due). Both cost a few reads on a tick where nothing ends and nothing is due; the script hears only of an end, a freed
-//! entity and a spawn.
+//! due). Both cost a few reads on a tick where nothing ends and nothing is due; the script hears only of a
+//! protection's end, and of spawns and losses through its signals.
 
 use godot::builtin::{AnyArray, VariantType};
 use godot::prelude::*;
 
 use crate::names::{names, read, read_array, read_dict, write};
 use crate::stock::Stock;
+
+mod maker;
 
 /// A game's own ledger may decide its expiry itself.
 static PROTECTION: Stock = Stock::new("gs_spawn_protection.gd", &["advance"]);
@@ -17,9 +19,9 @@ const NEVER: i64 = i64::MAX;
 names! {
     Keys {
         advance, until = "_until", first_end = "_first_end", end = "_end", expired, clock = "_clock", enabled,
-        server_only, is_authority, phases, phase = "_phase", alive = "_alive", on_freed = "_on_freed", respawn,
-        triggers = "_triggers", max_alive, try_spawn = "_try_spawn", started = "_started", initial_delay,
-        next_timer = "_next_timer", delay = "_delay", interval, count, due = "_due",
+        server_only, is_authority, phases, phase = "_phase", alive = "_alive", respawn,
+        triggers = "_triggers", max_alive, started = "_started", initial_delay,
+        next_timer = "_next_timer", interval, count, due = "_due",
     }
 }
 
@@ -84,6 +86,13 @@ impl GSSimSpawnClock {
         KEYS.with(|k| Due { k, made: &made }.turn(&mut spawner, delta));
         made
     }
+
+    /// [param base] seconds, give or take [param spawner]'s jitter.
+    #[func]
+    fn delay(&self, spawner: Gd<Object>, base: f64) -> f64 {
+        crate::calls::hit("GSSimSpawnClock.delay");
+        maker::delay(&spawner, base)
+    }
 }
 
 struct Due<'a> {
@@ -100,7 +109,7 @@ impl Due<'_> {
             return;
         }
         let alive = read_array(s, &k.alive);
-        sweep(k, s, &alive);
+        sweep(s, &alive);
         let most: i64 = read(s, &k.max_alive);
         let room = || (alive.len() as i64) < most;
         let respawn = s.get(&k.respawn).stringify().to_string();
@@ -153,14 +162,12 @@ impl Due<'_> {
     }
 
     fn next_timer(&self, s: &mut Gd<Object>, clock: f64) {
-        let every = s.get(&self.k.interval);
-        let delay = s.call(&self.k.delay, &[every]);
-        let delay = delay.try_to::<f64>().unwrap_or(0.0);
+        let delay = maker::delay(s, read(s, &self.k.interval));
         write(s, &self.k.next_timer, clock + delay);
     }
 
     fn spawn(&self, s: &mut Gd<Object>) {
-        s.call(&self.k.try_spawn, &[self.made.to_variant()]);
+        maker::spawn(s, self.made);
     }
 }
 
@@ -174,8 +181,8 @@ fn active(k: &Keys, s: &Gd<Object>) -> bool {
     phases.is_empty() || phases.contains(&read::<GString>(s, &k.phase))
 }
 
-/// Tells the spawner of each of its entities that was freed behind its back.
-fn sweep(k: &Keys, s: &mut Gd<Object>, alive: &AnyArray) {
+/// Takes each entity that was freed behind the spawner's back off its books.
+fn sweep(s: &mut Gd<Object>, alive: &AnyArray) {
     let mut at = 0;
     // A handler may drop others, so the list is walked as it is now, and never for longer than it was.
     for _ in 0..alive.len() {
@@ -183,7 +190,7 @@ fn sweep(k: &Keys, s: &mut Gd<Object>, alive: &AnyArray) {
             return;
         };
         if freed(&entity) {
-            s.call(&k.on_freed, &[(at as i64).to_variant()]);
+            maker::freed(s, at);
         } else {
             at += 1;
         }
