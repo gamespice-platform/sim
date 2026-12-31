@@ -130,6 +130,30 @@ fn event(mut bridge: Obj, message: Obj) {
                 bridge.emit_signal("possess_received", &[id.to_variant()]);
             }
         }
+        61 => {
+            let id = r.read_varint();
+            let code = r.read_bits(3);
+            let [x, y, z] = r.read_vec3_range(-1024.0, 1024.0, 24);
+            if !r.exhausted {
+                if code >= 4 {
+                    bridge.emit_signal("body_heard", &[id.to_variant(), code.to_variant()]);
+                } else if code >= 2 {
+                    bridge.emit_signal(
+                        "grenade_heard",
+                        &[id.to_variant(), (code == 2).to_variant()],
+                    );
+                } else {
+                    bridge.emit_signal(
+                        "hand_heard",
+                        &[
+                            id.to_variant(),
+                            (code == 1).to_variant(),
+                            Vector3::new(x, y, z).to_variant(),
+                        ],
+                    );
+                }
+            }
+        }
         64 => hear_props(&bridge, body),
         _ => {
             bridge.call("_on_game_event", &[message.to_variant()]);

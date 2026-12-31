@@ -543,3 +543,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 538 | Resolve Zee ADS, wall cache and weapon rig state in Rust. |
 | 539 | Run Zombie Zone map mechanics, doors, prop physics, wind and knives natively. |
 | 540 | Connect Zombie Zone bot, pin, survivor and horde ticks to the native tables. |
+| 541 | Emit Zombie Zone combat, hazard, map audio, loot and survival signals natively. |

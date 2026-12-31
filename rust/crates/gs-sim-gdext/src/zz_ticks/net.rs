@@ -634,3 +634,7 @@ impl GSSimZzNetworkNode {
 
 #[path = "events.rs"]
 pub(crate) mod events;
+
+#[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+#[path = "signals.rs"]
+mod signals;
