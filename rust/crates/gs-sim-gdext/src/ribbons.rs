@@ -1,6 +1,6 @@
 //! `GSSimMapTrail`, `GSSimTracers` and `GSSimKnifeTrail`: camera-facing ribbons (`gs_sim_present::ribbon`). Each owns
 //! its samples, clock and geometry and writes the `ImmediateMesh` it was given; the script makes the mesh, its material
-//! and its node, reads the camera and pushes the look when it changes.
+//! and its node and pushes the look when it changes.
 
 use godot::classes::mesh::PrimitiveType;
 use godot::classes::{GeometryInstance3D, ImmediateMesh, Material, VisualInstance3D};
@@ -109,6 +109,36 @@ impl GSSimMapTrail {
     fn count(&self) -> i64 {
         crate::calls::hit("GSSimMapTrail.count");
         self.trail.count() as i64
+    }
+}
+
+/// The engine's frame entry for a map trail, sharing the configured ribbon and mesh.
+#[derive(GodotClass)]
+#[class(base = Node3D, init)]
+pub struct GSSimMapTrailNode {
+    base: Base<Node3D>,
+}
+
+#[godot_api]
+impl INode3D for GSSimMapTrailNode {
+    fn process(&mut self, delta: f64) {
+        let node = self.to_gd().upcast::<Node3D>();
+        let _free = self.base_mut();
+        let Ok(mut trail) = node.get("_native").try_to::<Gd<GSSimMapTrail>>() else {
+            return;
+        };
+        let at = node.get("follow").try_to::<Gd<Node3D>>().ok().map_or_else(
+            || node.get_global_position(),
+            |follow| follow.get_global_position(),
+        );
+        let eye = node
+            .get_viewport()
+            .and_then(|viewport| viewport.get_camera_3d())
+            .map_or_else(
+                || at + Vector3::UP * 10.0,
+                |camera| camera.get_global_position(),
+            );
+        trail.bind_mut().advance(delta, at, eye);
     }
 }
 
