@@ -656,3 +656,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 651 | Calculate weapon hip hold, grip coverage, scale and convergence natively. |
 | 652 | Update Playlot HUD, sight overlays, ropes, balloon lift and shot acoustics in Rust. |
 | 653 | Draw Playlot timer, checkpoint, track and movement statistics in the native HUD. |
+| 654 | Run Smash Copter cannon, drops, specials, quakes and platform impacts in Rust. |

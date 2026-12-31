@@ -190,7 +190,11 @@ fn step(game: &mut Obj, delta: f64) {
     } else {
         phase(game, delta)
     }
-    game.call("_advance_specials", vslice![delta]);
+    if own & 32 != 0 {
+        game.call("_advance_specials", vslice![delta]);
+    } else {
+        super::specials::advance(game, delta);
+    }
     if own & 64 != 0 {
         game.call("_advance_flashlights", &[]);
     } else {
@@ -246,10 +250,9 @@ fn step(game: &mut Obj, delta: f64) {
         } else {
             "_inactive"
         });
-        cannon.call(
-            "advance",
-            &[delta.to_variant(), game.get("round_elapsed"), active],
-        );
+        if let Ok(active) = active.try_to::<Obj>() {
+            super::cannon::advance(&mut cannon, delta, num(game, "round_elapsed"), active);
+        }
     }
     finish(game, delta);
 }

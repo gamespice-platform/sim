@@ -138,7 +138,11 @@ pub(super) fn fly(game: &mut Obj, delta: f64) {
     );
     for pair in asked.iter_shared() {
         let pair = pair.to::<VarArray>();
-        game.call("_on_drop_asked", &[pair.at(0), pair.at(1)]);
+        if GAME.own(game) & (1 << 21) != 0 {
+            game.call("_on_drop_asked", &[pair.at(0), pair.at(1)]);
+        } else if let Ok(copter) = pair.at(0).try_to::<Obj>() {
+            super::cannon::drop(game, &copter);
+        }
     }
 }
 
@@ -333,7 +337,11 @@ pub(super) fn landings(game: &mut Obj, delta: f64) {
         let Some(prop) = all.get(index as usize) else {
             return;
         };
-        game.call("_land", &[prop, hit.at(1), hit.at(2), delta.to_variant()]);
+        if GAME.own(game) & (1 << 16) != 0 {
+            game.call("_land", &[prop, hit.at(1), hit.at(2), delta.to_variant()]);
+        } else if let Ok(prop) = prop.try_to::<Obj>() {
+            super::impacts::land(game, &prop, hit.at(1).to(), hit.at(2).to());
+        }
         from = index + 1;
     }
 }
