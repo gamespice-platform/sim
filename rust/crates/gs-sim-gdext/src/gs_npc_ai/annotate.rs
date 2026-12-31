@@ -7,6 +7,7 @@ use godot::{
 };
 mod border;
 mod cover;
+mod islands;
 type Obj = Gd<Object>;
 const PHASES: [&str; 10] = [
     "polygons",
@@ -26,6 +27,7 @@ static ANNOTATOR: Stock = Stock::new(
         "_step_polygons",
         "_step_edges",
         "_step_border",
+        "_step_islands",
         "_step_watchers",
         "_step_spots",
         "_step_pick",
@@ -323,6 +325,7 @@ fn slice(job: &mut Obj) -> bool {
         0 => polygons(job),
         1 => edges(job),
         2 => border::classify(job),
+        3 => islands::step(job),
         4 => cover::watchers(job),
         5 => border::spots(job),
         6 => cover::pick(job),
@@ -344,7 +347,7 @@ pub(crate) fn step(job: &mut Obj) -> bool {
         || HOOKS.own(job) != 0
         || int(job, "state") != 1
         || job.get("cancel_requested").booleanize()
-        || !matches!(int(job, "_phase"), 0..=2 | 4..=8)
+        || !matches!(int(job, "_phase"), 0..=8)
     {
         return job.call("step", &[]).booleanize();
     }
@@ -385,6 +388,10 @@ impl GSSimNpcAiAnnotator {
     #[func]
     fn keep_link(mut job: Obj, from: Vector3, to: Vector3) -> bool {
         border::worthwhile(&mut job, from, to)
+    }
+    #[func]
+    fn islands(mut job: Obj) {
+        islands::step(&mut job);
     }
     #[func]
     fn watchers(mut job: Obj) {

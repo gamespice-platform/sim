@@ -830,3 +830,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 825 | Move navmesh watcher thinning, portal traffic and hiding ranks into Rust. |
 | 826 | Move weapon pose, muzzle effects and medieval animation controls into Rust. |
 | 827 | Handle unbatched bot decisions, bot clocks and arsenal revisions in Rust. |
+| 828 | Move navigation island probes, directed traversal and link filtering into Rust. |
