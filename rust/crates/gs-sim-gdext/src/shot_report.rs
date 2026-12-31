@@ -808,6 +808,28 @@ impl GSSimShotFrame {
         Crowd::fire_use(&mut crowd, &mut fx, shot);
     }
 
+    /// A muzzle flash alone, [param size] times the stock one, as a shot of [param class] draws it.
+    #[func]
+    fn flash(mut fx: Gd<Node3D>, muzzle: Transform3D, size: f64, class: StringName) {
+        let Some(mut crowd) = Self::crowd(&mut fx) else {
+            return;
+        };
+        let shot = Use {
+            muzzle,
+            rays: PackedVector3Array::new(),
+            kind: LAUNCH,
+            reach: 0.0,
+            draw: 0.0,
+            size,
+            rocket: false,
+            class: &class,
+            id: &StringName::default(),
+            local: true,
+            follow: Callable::invalid(),
+        };
+        Crowd::fire_use(&mut crowd, &mut fx, shot);
+    }
+
     /// `AwShotFx.play_remote`: a use somebody else made, known by its kind on the wire.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]

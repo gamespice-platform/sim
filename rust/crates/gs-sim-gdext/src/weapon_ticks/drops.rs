@@ -673,6 +673,20 @@ impl GSSimWeaponTicks {
     fn remove_drop(mut drops: Obj, id: i64, taker: i64, tell: bool) {
         remove_stock(&mut drops, id, taker, tell);
     }
+    /// Puts drop [param id] to rest where it lies now.
+    #[func]
+    fn rest_drop(mut drops: Obj, id: i64) {
+        if let Some((mut data, mut body)) = entry(&drops, id) {
+            rest(&mut drops, id, &mut data, &mut body);
+        }
+    }
+    /// Lets drop [param id] move again.
+    #[func]
+    fn wake_drop(mut drops: Obj, id: i64) {
+        if let Some((mut data, mut body)) = entry(&drops, id) {
+            wake(&mut drops, id, &mut data, &mut body);
+        }
+    }
     #[func]
     fn check_support(mut drops: Obj) -> i64 {
         check_stock(&mut drops)

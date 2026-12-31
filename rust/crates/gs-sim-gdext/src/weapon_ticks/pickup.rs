@@ -622,6 +622,11 @@ pub(crate) fn take_for(
 
 #[godot_api(secondary)]
 impl GSSimWeaponTicks {
+    /// The best drop within [param radius] of [param at], 0 for none: nearest first, one that is aimed at before that.
+    #[func]
+    fn nearest_drop(drops: Obj, at: Vector3, aim: Vector3, radius: f64) -> i64 {
+        nearest(&drops, None, at, aim, radius, 0, false)
+    }
     #[func]
     fn prompt_for(
         mut drops: Obj,

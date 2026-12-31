@@ -152,6 +152,18 @@ impl GSSimDropClock {
         varray![2, landed, fell]
     }
 
+    /// How far [param body] would fall from where it is, at most [param depth], past every other weapon.
+    #[func]
+    fn fall_of(&mut self, body: Gd<RigidBody3D>, depth: f64) -> f64 {
+        let at = body.get_global_transform();
+        let mut posed = Posed {
+            tests: self.tests(),
+            body: body.get_rid(),
+            basis: at.basis,
+        };
+        drop_ground::length(drop_ground::sweep_down(&mut posed, a(at.origin), depth))
+    }
+
     /// No floor was found under drop [param id]: [method unsupported] leaves it be until it is woken.
     #[func]
     fn floorless(&mut self, id: i64) {

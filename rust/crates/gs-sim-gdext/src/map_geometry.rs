@@ -330,6 +330,11 @@ impl crate::map_volumes::GSSimMapVolumes {
     fn filter_passes(node: Obj, mut io: Obj, info: AnyDictionary) -> bool {
         crate::map_touch::volume_passes(&node, &mut io, &info)
     }
+    /// Whether a volume node lets the body [param info] count, by its spawnflags and its filter.
+    #[func]
+    fn admits(node: Obj, mut io: Obj, info: AnyDictionary) -> bool {
+        crate::map_touch::volume_admits(&node, &mut io, &info)
+    }
     #[func]
     fn active_boxes(&mut self, owner: Obj, kind: GString) -> Array<Aabb> {
         self.boxes(&owner, &kind.to_string())

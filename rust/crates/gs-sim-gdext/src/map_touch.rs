@@ -538,6 +538,13 @@ pub(crate) fn volume_passes(node: &Gd<Object>, io: &mut Gd<Object>, info: &AnyDi
         || find_first(io, &name).is_none_or(|mut filter| entity_passes(io, &mut filter, info, 0))
 }
 
+/// Whether the volume of `node` lets the body `info` count, by its spawnflags and its filter.
+pub(crate) fn volume_admits(node: &Gd<Object>, io: &mut Gd<Object>, info: &AnyDictionary) -> bool {
+    !Rules::read(node)
+        .admitted(io, std::slice::from_ref(info), &[0])
+        .is_empty()
+}
+
 /// The answers of a map's filter entities.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]

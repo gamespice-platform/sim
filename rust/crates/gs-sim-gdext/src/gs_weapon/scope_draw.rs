@@ -1,5 +1,6 @@
 //! Shared scope artwork. The lens and the thermal effect use the same projected
 //! ocular, including the camera-to-canvas conversion on a stretched viewport.
+use super::scope_lens::GSSimScopeLens;
 use crate::runtime_nodes::GSSimWeaponScopeNode;
 use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
@@ -445,5 +446,16 @@ impl GSSimWeaponScopeNode {
     fn _shown(this: Gd<Self>) -> f64 {
         let p = this.upcast::<Control>();
         f64::from(value(&p, "fraction") * (1. - value(&p, "clear")))
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimScopeLens {
+    /// The scope body's ocular on [param overlay], `{centre, radius}` in its canvas units; empty with no body to see.
+    #[func]
+    fn body_lens(overlay: Gd<Control>) -> VarDictionary {
+        ocular(&overlay).map_or_else(VarDictionary::new, |(centre, radius)| {
+            vdict! { "centre": centre, "radius": radius }
+        })
     }
 }
