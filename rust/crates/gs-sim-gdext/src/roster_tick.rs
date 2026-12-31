@@ -245,6 +245,7 @@ pub struct GSSimRosterTick {
     pub(crate) k: Names,
     #[init(val = Callable::invalid())]
     is_plain: Callable,
+    pub(crate) allow_hooks: bool,
     motor_script: Option<InstanceId>,
     state_script: Option<InstanceId>,
     pub(crate) ready: i64,
@@ -287,8 +288,58 @@ const WHYS: [&str; 13] = [
     "moved", "rest", "refill", "body",
 ];
 
+/// 0: custom tick, 1: native tick, 2: native tick with explicit pre/post hooks.
+pub(crate) fn controller_mode(script: Gd<Script>) -> i64 {
+    static INLINE: crate::stock::Stock = crate::stock::Stock::new(
+        "gs_fps_controller.gd",
+        &[
+            "_on_pre_simulate",
+            "_on_post_simulate",
+            "begin_tick",
+            "end_tick",
+            "_accept_command",
+            "_gate_abilities",
+            "_consume_external_velocity",
+            "_repeat_command",
+            "_publish",
+            "_apply_collider",
+            "_report_changes",
+            "_record_event_row",
+            "has_external_velocity",
+        ],
+    );
+    let bits = INLINE.own_script(script.clone());
+    if bits == 0 {
+        return 1;
+    }
+    if bits & !3 != 0 {
+        return 0;
+    }
+    let mut at = Some(script);
+    while let Some(s) = at {
+        if s.get_script_constant_map()
+            .get("WALK_HOOKS")
+            .is_some_and(|v| v.booleanize())
+        {
+            return 2;
+        }
+        at = s.get_base_script();
+    }
+    0
+}
+
 #[godot_api]
 impl GSSimRosterTick {
+    #[func]
+    fn lane_mode(script: Gd<Script>) -> i64 {
+        controller_mode(script)
+    }
+    #[func]
+    fn allow_lane_hooks(&mut self) {
+        self.allow_hooks = true;
+        self.plain.clear();
+    }
+
     /// 2: sprint stamina is run here; before, a player with it was left to the script.
     #[constant]
     const API: i64 = 2;
@@ -309,6 +360,7 @@ impl GSSimRosterTick {
     ) {
         crate::calls::hit("GSSimRosterTick.setup");
         self.is_plain = is_plain;
+        self.allow_hooks = false;
         self.motor_script = Some(motor_script.instance_id());
         self.state_script = Some(state_script.instance_id());
         self.ready = ready;
@@ -540,8 +592,12 @@ impl GSSimRosterTick {
         if let Some(&known) = self.plain.get(&id) {
             return known;
         }
-        let answer = self.is_plain.call(&[script.to_variant()]);
-        let known = answer.try_to::<bool>().unwrap_or(false);
+        let known = if self.is_plain.is_null() {
+            let mode = controller_mode(script);
+            mode == 1 || (self.allow_hooks && mode == 2)
+        } else {
+            self.is_plain.call(&[script.to_variant()]).booleanize()
+        };
         self.plain.insert(id, known);
         known
     }

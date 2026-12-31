@@ -54,6 +54,11 @@ pub struct GSSimFpsDrive {
 
 #[godot_api]
 impl GSSimFpsDrive {
+    #[func(gd_self)]
+    fn open_lane(_this: Gd<Self>, mut walker: Obj, controller: Obj, id: i64) {
+        open(&mut walker, &controller, &id.to_variant());
+    }
+
     /// A physics frame of [param controller]: as many fixed steps as the time since the last one holds, each with a fresh
     /// command from its sampler.
     #[func(gd_self)]
@@ -267,10 +272,60 @@ fn lane_of(walker: &mut Obj, controller: &Obj) -> Option<Obj> {
     let id = controller.instance_id().to_i64().to_variant();
     let mut lane = known_lane(walker, &id);
     if lane.is_none() {
-        walker.call("_open", &[controller.to_variant(), id.clone()]);
+        static WALK: Stock = Stock::new("gs_fps_roster_walk.gd", &["_open"]);
+        if WALK.extends(walker) && WALK.own(walker) == 0 {
+            open(walker, controller, &id);
+        } else {
+            walker.call("_open", &[controller.to_variant(), id.clone()]);
+        }
         lane = known_lane(walker, &id);
     }
     lane?.try_to::<Option<Obj>>().ok().flatten()
+}
+
+fn open(walker: &mut Obj, controller: &Obj, id: &Variant) {
+    static TICK: Stock = Stock::new(
+        "gs_fps_controller.gd",
+        &["simulate_tick", "_emit_early_edges", "_emit_late_edges"],
+    );
+    let lanes = walker.get("_lanes");
+    if let Ok(keys) = lanes.call("keys", &[]).try_to::<godot::builtin::AnyArray>() {
+        for old in keys.iter_shared() {
+            if godot::obj::InstanceId::try_from_i64(old.to::<i64>())
+                .and_then(|id| Obj::try_from_instance_id(id).ok())
+                .is_none()
+            {
+                lanes.call("erase", &[old]);
+            }
+        }
+    }
+    let lane = controller
+        .get_script()
+        .filter(|s| TICK.own_script(s.clone()) == 0)
+        .and_then(|script| {
+            let mode = crate::roster_tick::controller_mode(script);
+            if mode == 0 {
+                return None;
+            }
+            let mut batch = godot::tools::try_load::<godot::classes::Script>(
+                "res://addons/gs_player_controller/fp/nodes/gs_fps_controller_batch.gd",
+            )
+            .ok()?;
+            let mut lane = batch.call("new", &[]).try_to::<Obj>().ok()?;
+            batch_loop::resize(&mut lane, 1);
+            lane.get("controllers")
+                .call("set", &[0i64.to_variant(), controller.to_variant()]);
+            lane.set("hooked", &(mode == 2).to_variant());
+            if mode == 2 {
+                let mut tick = lane
+                    .get("_roster_tick")
+                    .try_to::<Gd<crate::roster_tick::GSSimRosterTick>>()
+                    .ok()?;
+                tick.bind_mut().allow_hooks = true;
+            }
+            Some(lane)
+        });
+    lanes.call("set", &[id.clone(), lane.to_variant()]);
 }
 
 fn known_lane(walker: &Obj, id: &Variant) -> Option<Variant> {
