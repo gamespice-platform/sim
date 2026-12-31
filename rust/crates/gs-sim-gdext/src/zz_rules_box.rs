@@ -253,9 +253,30 @@ fn within(
     radius: f64,
     height: f64,
 ) -> Vec<Variant> {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors"
+    ))]
+    return crate::zz::hazards::survivors_within(&mut game.clone(), centre, radius, height)
+        .iter_shared()
+        .collect();
+    #[cfg(not(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors"
+    )))]
     let Some(mut lane) = obj(game, "survivors_lane") else {
         return Vec::new();
     };
+    #[cfg(not(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors"
+    )))]
     items(&lane.call(
         "within",
         &[
@@ -278,10 +299,17 @@ fn spots(fx: &VarDictionary) -> Vec<Vector4> {
 }
 fn slow_down(player: &Obj, fx: &VarDictionary) {
     if let Some(mut controller) = obj(player, "controller") {
+        #[cfg(feature = "survivors")]
+        crate::zz_modifiers::ZzModifiers::default()
+            .goo_slow(&controller, real(&at(&data_of(fx), "slow")));
+        #[cfg(not(feature = "survivors"))]
         controller.call("goo_slow", &[at(&data_of(fx), "slow")]);
     }
 }
 fn hurt(game: &mut Obj, player: &Obj, amount: f64, kind: &Variant) {
+    #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+    crate::zz::hazards::hazard_damage(game, player, amount, 0, kind);
+    #[cfg(not(all(feature = "zombie", feature = "figure", feature = "present")))]
     game.call(
         "hazard_damage",
         &[
@@ -377,7 +405,7 @@ impl GSSimZzBoxRules {
         };
         let hooked = says_again(&effect, &["affect"]);
         let only = at(&fx, "who").to_string();
-        let survivors = game.call("survivors", &[]);
+        let survivors = crate::zz_asks::survivors_array(&game).to_variant();
         let mut done: Vec<Variant> = Vec::new();
         for spot in spots(&fx) {
             let centre = Vector3::new(spot.x, spot.y, spot.z);
@@ -420,9 +448,21 @@ impl GSSimZzBoxRules {
         };
         for spot in spots(&fx) {
             let centre = Vector3::new(spot.x, spot.y, spot.z);
-            let near = horde.call("zombies_near", &[centre.to_variant(), spot.w.to_variant()]);
+            let near =
+                crate::zz_asks::zombies_near(&mut horde, centre, f64::from(spot.w)).to_variant();
             for npc in items(&near) {
-                hazards.call("ignite", &[npc]);
+                if crate::zz_own::says_again(&hazards, &["ignite", "_cfg"]) {
+                    hazards.call("ignite", &[npc]);
+                } else if let Some(npc) = as_obj(&npc)
+                    && crate::gs_npc_ai::npc::is_alive(&npc)
+                    && let Some(config) = obj(&game, "config")
+                {
+                    let mut burning = crate::zz_asks::dict(&hazards, "_burning");
+                    let id = npc.get("instance_id");
+                    let until =
+                        crate::zz_asks::now(&game) + real(&config.get("hazard_afterburn_seconds"));
+                    burning.set(&id, burning.get(&id).map_or(until, |v| real(&v).max(until)));
+                }
             }
         }
     }
@@ -531,11 +571,36 @@ impl GSSimZzBoxRules {
         }
         if let Some(mut player) = player_of(&mut game, &name_of(&at(&fx, "who"))) {
             if crate::zz_survivor::is_down(&player) {
+                #[cfg(all(
+                    feature = "survivors",
+                    feature = "zombie",
+                    feature = "figure",
+                    feature = "present",
+                    feature = "volumes"
+                ))]
+                if !crate::zz_own::says_again(&game, &["stand_up", "_revive"]) {
+                    crate::zz::life::revive(&mut game, &mut player, None);
+                } else {
+                    game.call("stand_up", vslice![player]);
+                }
+                #[cfg(not(all(
+                    feature = "survivors",
+                    feature = "zombie",
+                    feature = "figure",
+                    feature = "present",
+                    feature = "volumes"
+                )))]
                 game.call("stand_up", &[player.to_variant()]);
             }
             if crate::zz_survivor::is_up(&player) {
-                if let Some(health) = obj(&player, "health") {
-                    player.call("heal_real", &[health.get("max_health")]);
+                if let Some(mut health) = obj(&player, "health") {
+                    let max = health.get("max_health");
+                    if crate::zz_own::says_again(&player, &["heal_real"]) {
+                        player.call("heal_real", &[max]);
+                    } else if real(&max) > 0. {
+                        player.set("temp_health", &0.0f64.to_variant());
+                        health.set("health", &max);
+                    }
                 }
             }
         }
@@ -623,12 +688,16 @@ impl GSSimZzBoxRules {
         }
         let mut data = data_of(&fx);
         let id = at(&data, "move");
-        if !id.to_string().is_empty()
-            && !controller
+        if !id.to_string().is_empty() {
+            #[cfg(feature = "survivors")]
+            crate::zz_modifiers::ZzModifiers::default().change(&controller, &id.to_string(), true);
+            #[cfg(not(feature = "survivors"))]
+            if !controller
                 .call("has_modifier", std::slice::from_ref(&id))
                 .booleanize()
-        {
-            controller.call("add_modifier", &[id]);
+            {
+                controller.call("add_modifier", &[id]);
+            }
         }
         let started = real(&player.get("use_started"));
         if player.get("using").to_string() == "revive"
@@ -647,19 +716,19 @@ impl GSSimZzBoxRules {
             return;
         };
         let data = data_of(&fx);
-        let carriers = at(&data, "carriers");
+        let mut carriers = at(&data, "carriers").to::<Array<StringName>>();
         let radius = real(&at(&data, "radius"));
         let contagion = real(&at(&data, "contagion")) * delta;
-        let survivors = game.call("survivors", &[]);
+        let survivors = crate::zz_asks::survivors_array(&game).to_variant();
         let mut sick: Vec<Variant> = Vec::new();
-        let mut i = int(&carriers.call("size", &[]));
+        let mut i = carriers.len();
         while i > 0 {
             i -= 1;
-            let id = carriers.call("get", &[i.to_variant()]);
+            let id = carriers.at(i).to_variant();
             let mut carrier = match player_of(&mut game, &id).map(|mut p| (alive(&mut p), p)) {
                 Some((true, p)) => p,
                 _ => {
-                    carriers.call("remove_at", &[i.to_variant()]);
+                    carriers.remove(i);
                     continue;
                 }
             };
@@ -678,13 +747,9 @@ impl GSSimZzBoxRules {
                     continue;
                 }
                 sick.push(near);
-                let other_id = other.get("player_id");
-                if !carriers
-                    .call("has", std::slice::from_ref(&other_id))
-                    .booleanize()
-                    && randf() < contagion
-                {
-                    carriers.call("append", &[other_id]);
+                let other_id = other.get("player_id").to::<StringName>();
+                if !carriers.contains(&other_id) && randf() < contagion {
+                    carriers.push(&other_id);
                 }
             }
         }
@@ -692,7 +757,7 @@ impl GSSimZzBoxRules {
         for player in sick.iter().filter_map(as_obj) {
             hurt(&mut game, &player, damage, &kind);
         }
-        if carriers.call("is_empty", &[]).booleanize() {
+        if carriers.is_empty() {
             let time = now(&mut game);
             put(&mut fx, "until", time);
         }
@@ -705,15 +770,23 @@ impl GSSimZzBoxRules {
         let Some(mut game) = obj(&boxes, "game") else {
             return;
         };
-        let survivors = game.call("survivors", &[]);
+        let survivors = crate::zz_asks::survivors_array(&game).to_variant();
         for mut player in items(&survivors).iter().filter_map(as_obj) {
             if let Some(mut controller) = obj(&player, "controller") {
-                if alive(&mut player)
-                    && !controller
+                if alive(&mut player) {
+                    #[cfg(feature = "survivors")]
+                    crate::zz_modifiers::ZzModifiers::default().change(
+                        &controller,
+                        &id.to_string(),
+                        true,
+                    );
+                    #[cfg(not(feature = "survivors"))]
+                    if !controller
                         .call("has_modifier", std::slice::from_ref(&id))
                         .booleanize()
-                {
-                    controller.call("add_modifier", std::slice::from_ref(&id));
+                    {
+                        controller.call("add_modifier", std::slice::from_ref(&id));
+                    }
                 }
             }
         }

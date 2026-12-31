@@ -250,11 +250,12 @@ fn run(boxes: &mut Obj, actions: &VarArray, ctx: &VarDictionary) {
             "drop_boxes" => 64,
             _ => continue,
         };
-        if BOXES.own(boxes) & mask != 0 || verb == "turret" {
+        if BOXES.own(boxes) & mask != 0 {
             boxes.call(format!("_do_{verb}").as_str(), vslice![action, ctx]);
             continue;
         }
         match verb.as_str() {
+            "turret" => crate::zz::turrets::placement::action(boxes, &mut game, &action, ctx),
             "effect" => {
                 let effect = action
                     .get("name")

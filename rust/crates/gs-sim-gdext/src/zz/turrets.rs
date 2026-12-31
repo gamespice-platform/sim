@@ -2,6 +2,8 @@
 //! fires. The numbers live on the script's `GSSentry` (a snapshot, a tool and `describe` read them); a shot, a
 //! removal and the damage stay the game's own functions.
 
+#[cfg(all(feature = "volumes", feature = "survivors"))]
+pub(crate) mod placement;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 

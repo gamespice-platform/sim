@@ -100,6 +100,13 @@ fn duration(
         |v| v.to::<VarDictionary>(),
     );
     if let Some(handler) = handler {
+        static HEAL: Stock = Stock::new("zz_box_heal.gd", &["duration"]);
+        if HEAL.extends(handler)
+            && HEAL.own(handler) == 0
+            && at(&spec, "mode").stringify() != "seconds"
+        {
+            return -1.;
+        }
         static INSTANT: Stock = Stock::new("zz_box_instakill.gd", &["duration"]);
         if INSTANT.extends(handler) && INSTANT.own(handler) == 0 {
             spec = spec.duplicate_shallow();
@@ -260,9 +267,265 @@ fn start(
         if crate::zz_own::says_again(handler, &["on_stack"]) {
             handler.clone().call("on_stack", vslice![boxes, fx]);
         }
+    } else if simple(boxes, game, handler, fx, ctx, &id, &mut data) {
+        return;
     } else if crate::zz_own::says_again(handler, &["on_start"]) {
         handler.clone().call("on_start", vslice![boxes, fx, ctx]);
     }
+}
+
+fn simple(
+    boxes: &Obj,
+    game: &Obj,
+    handler: &Obj,
+    fx: &VarDictionary,
+    ctx: &VarDictionary,
+    id: &StringName,
+    data: &mut VarDictionary,
+) -> bool {
+    static BURN: Stock = Stock::new("zz_box_burnt.gd", &["on_start"]);
+    static CAREFUL: Stock = Stock::new("zz_box_careful.gd", &["on_start"]);
+    static ANGRY: Stock = Stock::new("zz_box_angry.gd", &["on_start"]);
+    static SWARM: Stock = Stock::new("zz_box_swarm.gd", &["on_start"]);
+    static HEAL: Stock = Stock::new("zz_box_heal.gd", &["on_start"]);
+    static WIND: Stock = Stock::new("zz_box_windfall.gd", &["on_start"]);
+    static PLAGUE: Stock = Stock::new("zz_box_plague.gd", &["on_start"]);
+    static BOMBS: Stock = Stock::new("zz_box_bombs_below.gd", &["on_start"]);
+    static UPGRADE: Stock = Stock::new("zz_box_im_the_upgrade.gd", &["on_start"]);
+    static SPEED: Stock = Stock::new("zz_box_speed.gd", &["on_start", "_modifier", "_give"]);
+    static FLASH: Stock = Stock::new("zz_box_flashbang.gd", &["on_start"]);
+    static AREA: Stock = Stock::new("zz_box_area.gd", &["on_start"]);
+    let builtin = |stock: &Stock| stock.extends(handler) && stock.own(handler) == 0;
+    let draw = |key: &str, low: f64, high: f64| number(boxes, id, key, low, high);
+    if builtin(&BURN) {
+        data.set("dps", draw("dps", 4., -1.));
+        data.set("slow", draw("slow", 0.7, -1.));
+    } else if builtin(&CAREFUL) {
+        data.set("common", draw("common", 1.5, 3.));
+        data.set("special", draw("special", 1.2, 2.));
+        data.set("brute", draw("brute", 1., 1.5));
+    } else if builtin(&ANGRY) {
+        data.set("scales",vdict!{"special_rate"=>draw("special_rate",1.3,2.),"special_health"=>draw("special_health",1.2,1.6)});
+        if let Some(mut horde) = obj(game, "horde") {
+            for (field, key, lo, hi) in [
+                ("box_sprinters", "sprinters", 0.15, 0.4),
+                ("box_sprint_speed", "sprint_speed", 1., 1.3),
+                ("box_attack_rate", "attack_speed", 1.2, 1.6),
+                ("box_mutant_speed", "mutant_speed", 1.1, 1.35),
+            ] {
+                horde.set(field, &draw(key, lo, hi).to_variant());
+            }
+        }
+    } else if builtin(&SWARM) {
+        data.set("scales", vdict! {"mob_rate"=>draw("spawn_rate",1.5,3.)});
+    } else if builtin(&HEAL) {
+        data.set("left", count(boxes, id, "pulses", 2, 3).max(1));
+        data.set("next", now(game));
+    } else if builtin(&WIND) {
+        for key in ["chance", "count"] {
+            data.set(key, draw(key, 1., 1.));
+        }
+    } else if builtin(&PLAGUE) {
+        data.set("dps", draw("dps", 2., -1.));
+        data.set("radius", draw("radius", 3., -1.));
+        data.set("contagion", draw("contagion", 0., -1.));
+        data.set(
+            "carriers",
+            array![StringName::from(&at(fx, "who").stringify())],
+        );
+    } else if builtin(&BOMBS) {
+        let left = count(boxes, id, "bombs", 6, 14).max(0);
+        let time = now(game);
+        data.set("left", left);
+        data.set(
+            "gap",
+            (real(&at(fx, "until")) - time).max(0.) / left.max(1) as f64,
+        );
+        data.set("next", time);
+        data.set("boom", time);
+        data.set("turn", godot::global::randf() * std::f64::consts::TAU);
+        data.set("step", std::f64::consts::TAU / left.max(1) as f64);
+        data.set(
+            "owner",
+            ctx.get("opener")
+                .and_then(|v| as_obj(&v))
+                .map_or(0, |p| int(&p.get("entity_id"))),
+        );
+    } else if builtin(&UPGRADE) {
+        let factor = draw("move_speed", 1.2, -1.);
+        let key = if factor <= 1.05 {
+            ""
+        } else if (factor - 1.5).abs() < (factor - 1.2).abs() {
+            "zz_upgrade_1"
+        } else {
+            "zz_upgrade_0"
+        };
+        data.set("move", StringName::from(key));
+        data.set("revive", draw("revive_speed", 2., -1.).max(0.01));
+    } else if builtin(&SPEED) {
+        let crawl = at(fx, "params")
+            .to::<VarDictionary>()
+            .get("modifier")
+            .is_some_and(|v| v.stringify() == "crawl");
+        super::GSSimZzBoxRules::give_modifier(
+            boxes.clone(),
+            super::name(if crawl {
+                "zz_crawl_boost"
+            } else {
+                "zz_move_boost"
+            }),
+        );
+    } else if builtin(&FLASH) {
+        let point = at(fx, "at").to::<Vector3>() + Vector3::UP * 0.6;
+        let only = at(fx, "who").stringify();
+        let cone = draw("look_angle", 60., -1.).to_radians().cos();
+        data.set("slow", draw("slow", 0.55, -1.));
+        let mut stunned = Array::<StringName>::new();
+        for mut p in crate::zz_asks::survivors(game) {
+            let who = p.get("player_id").to::<StringName>();
+            if (!only.is_empty() && GString::from(&who) != only) || !zz_survivor::is_alive(&p) {
+                continue;
+            }
+            let Some(state) = obj(&p, "controller").and_then(|ctrl| obj(&ctrl, "state")) else {
+                continue;
+            };
+            let eye = crate::zz_own::eye_position(&p, &state);
+            let to = point - eye;
+            let facing = if to.length() > 1. {
+                f64::from(
+                    zz_survivor::aim(&p)
+                        .unwrap_or_default()
+                        .dot(to.normalized_or_zero()),
+                )
+            } else {
+                1.
+            };
+            if facing < cone {
+                continue;
+            }
+            let hit = loot::ray(game, eye, point);
+            if hit.is_finite() && hit.distance_to(point) > 1. {
+                continue;
+            }
+            let seconds = draw("stun", 3., -1.);
+            let until = real(&p.get("flash_until")).max(now(game) + seconds);
+            p.set("flash_until", &until.to_variant());
+            p.set("flash_sec", &seconds.to_variant());
+            let strength = (0.6 + 0.4 * (facing - cone) / (1. - cone)).clamp(0.6, 1.);
+            p.set("flash_strength", &strength.to_variant());
+            stunned.push(&who);
+        }
+        data.set("stunned", stunned);
+    } else if builtin(&AREA) {
+        return area(boxes, game, handler, fx, id, data);
+    } else {
+        return false;
+    }
+    true
+}
+
+fn area(
+    boxes: &Obj,
+    game: &Obj,
+    handler: &Obj,
+    fx: &VarDictionary,
+    id: &StringName,
+    data: &mut VarDictionary,
+) -> bool {
+    let kind = match super::kind_of(handler) {
+        super::Kind::Acid => "box_acid",
+        super::Kind::Fire => "box_fire",
+        super::Kind::Lava => "box_lava",
+        super::Kind::Electric => "box_electric",
+        _ => return false,
+    };
+    if crate::zz_own::says_again(handler, &["kind", "roll"]) {
+        let script = handler
+            .get_script()
+            .map(|s| s.get_path().to_string())
+            .unwrap_or_default();
+        if !script.ends_with(&format!("zz_{kind}.gd")) {
+            return false;
+        }
+    }
+    for other in list(boxes, "effects")
+        .iter_shared()
+        .map(|v| v.to::<VarDictionary>())
+    {
+        if at(&other, "what") == at(fx, "what")
+            && at(&other, "started") == at(fx, "started")
+            && at(&other, "at") == at(fx, "at")
+        {
+            let previous = data_of(&other);
+            if previous.contains_key("spots") {
+                for (key, value) in previous.iter_shared() {
+                    if !data.contains_key(&key) {
+                        data.set(key, value);
+                    }
+                }
+                return true;
+            }
+        }
+    }
+    let mut point = at(fx, "at").to::<Vector3>();
+    let ground = loot::ray(game, point + Vector3::UP * 0.5, point + Vector3::DOWN * 6.);
+    if ground.is_finite() {
+        point = ground;
+    }
+    let radius = number(boxes, id, "radius", real(&at(fx, "radius")), -1.) as f32;
+    let seconds = (real(&at(fx, "until")) - now(game)).max(0.1);
+    let mut spots = Array::<Vector4>::new();
+    spots.push(Vector4::new(point.x, point.y, point.z, radius));
+    for _ in 0..count(boxes, id, "satellites", 0, -1) {
+        let angle = godot::global::randf() * std::f64::consts::TAU;
+        let out = point
+            + Vector3::new(angle.cos() as f32, 0., angle.sin() as f32)
+                * radius
+                * godot::global::randf_range(1., 1.7) as f32;
+        if !loot::ray(game, point + Vector3::UP * 0.5, out + Vector3::UP * 0.5).is_finite() {
+            spots.push(Vector4::new(
+                out.x,
+                out.y,
+                out.z,
+                radius * number(boxes, id, "satellite_scale", 0.45, -1.) as f32,
+            ));
+        }
+    }
+    match kind {
+        "box_acid" => data.set("dps", number(boxes, id, "dps", 20., -1.)),
+        "box_fire" => {
+            data.set("dps", number(boxes, id, "dps", 12., -1.));
+            data.set("height", number(boxes, id, "flame_height", 2.8, -1.));
+        }
+        "box_lava" => {
+            data.set("dps", number(boxes, id, "dps", 8., -1.));
+            data.set("slow", number(boxes, id, "slow", 0.55, -1.));
+        }
+        _ => {
+            data.set("still_speed", number(boxes, id, "still_speed", 0.6, -1.));
+            data.set("held", VarDictionary::new());
+            data.set("next", VarDictionary::new());
+        }
+    }
+    let mut ids = PackedInt32Array::new();
+    let height = real(&at(data, "height"));
+    if let Some(mut hazards) = obj(game, "hazards") {
+        for spot in spots.iter_shared() {
+            ids.push(crate::zz::hazards::landing::add(
+                &mut hazards,
+                StringName::from(kind),
+                Vector3::new(spot.x, spot.y, spot.z),
+                f64::from(spot.w),
+                seconds,
+                0.,
+                0,
+                height,
+            ) as i32);
+        }
+    }
+    data.set("spots", spots);
+    data.set("ids", ids);
+    true
 }
 
 pub(crate) fn activate(
