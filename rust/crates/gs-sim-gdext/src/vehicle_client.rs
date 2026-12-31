@@ -4,9 +4,21 @@ mod hud;
 use godot::classes::{AudioStreamPlayer3D, Node3D};
 use godot::prelude::*;
 
+use crate::game_frame::num;
 use crate::vehicle_eye::{self, Lens};
 
 const CAB_DB: f64 = -4.0;
+/// `GSVehicleAudio.LOOPS`, in `bind`'s order.
+const LOOPS: [&str; 8] = [
+    "engine_idle",
+    "engine_load",
+    "tracks",
+    "tyres_road",
+    "tyres_dirt",
+    "water",
+    "afterburner",
+    "rotor",
+];
 /// The animator's rotor rates: a rotor turns up and runs down far slower than its engine.
 const ROTOR_UP: f64 = 0.25;
 const ROTOR_DOWN: f64 = 0.12;
@@ -125,6 +137,58 @@ impl GSSimVehicleSound {
             cab,
         );
         out
+    }
+
+    /// `GSVehicleAudio.update`: one drawn frame of `host`, the script that owns the one-shots.
+    #[func(gd_self)]
+    fn frame(
+        mut this: Gd<Self>,
+        mut host: Gd<Node3D>,
+        speed: f64,
+        throttle: f64,
+        running: bool,
+        delta: f64,
+    ) {
+        let top = num(&host.clone().upcast(), "top_speed");
+        let made = this.bind_mut().update(
+            speed,
+            throttle,
+            running,
+            delta,
+            top,
+            host.get("_ground").to(),
+            host.get("_interior").booleanize(),
+        );
+        host.set("_speed", &speed.abs().to_variant());
+        host.set("_seen", &true.to_variant());
+        if made & 1 << 8 != 0 {
+            host.call("_one_shot", vslice![StringName::from("start")]);
+        } else if made & 1 << 9 != 0 {
+            host.call("_one_shot", vslice![StringName::from("stop")]);
+        }
+        for (bit, name) in LOOPS.iter().enumerate() {
+            if made & 1 << bit != 0 {
+                host.call("_count", vslice![StringName::from(*name)]);
+            }
+        }
+        let wait = num(&host.clone().upcast(), "_damage_wait") - delta.max(0.001);
+        host.set("_damage_wait", &wait.max(0.0).to_variant());
+        if !host.get("_paths").to::<VarDictionary>().contains_key("flyby") {
+            return;
+        }
+        let camera = host
+            .is_inside_tree()
+            .then(|| host.get_viewport()?.get_camera_3d())
+            .flatten();
+        let away = camera.map_or(-1.0, |camera| {
+            let eye = camera.get_global_position();
+            f64::from(host.get_global_position().distance_to(eye))
+        });
+        let fast = running && speed.abs() > top * 0.4;
+        let passed = this.bind_mut().pass_by(away, fast, delta);
+        if passed {
+            host.call("_one_shot", vslice![StringName::from("flyby")]);
+        }
     }
 
     /// True on the frame a fast vehicle turns from closing on the listener to leaving. `away` below 0: no listener.

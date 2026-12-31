@@ -36,7 +36,7 @@ pub(super) static SETTINGS: Stock = Stock::new(
 );
 static INPUT: Stock = Stock::new("gs_vehicle_command.gd", &["sanitise"]);
 
-const AXES: [&str; 8] = [
+pub(crate) const AXES: [&str; 8] = [
     "throttle",
     "steer",
     "brake",
@@ -46,6 +46,17 @@ const AXES: [&str; 8] = [
     "roll",
     "yaw",
 ];
+
+/// `GSVehicleCommand.sanitise`: a client may send anything, and one NaN puts a body beyond recovery.
+pub(crate) fn clean(cmd: &mut Obj) {
+    let raw = AXES.map(|key| num(cmd, key));
+    let clean = sanitise(raw);
+    for (i, key) in AXES.iter().enumerate() {
+        if clean[i].to_bits() != raw[i].to_bits() {
+            cmd.set(*key, &clean[i].to_variant());
+        }
+    }
+}
 
 pub(super) fn command(mut cmd: Option<Obj>) -> Command {
     let Some(cmd) = cmd.as_mut() else {
@@ -57,13 +68,7 @@ pub(super) fn command(mut cmd: Option<Obj>) -> Command {
         };
     };
     if INPUT.extends(cmd) && INPUT.own(cmd) == 0 {
-        let raw = AXES.map(|key| num(cmd, key));
-        let clean = sanitise(raw);
-        for (i, key) in AXES.iter().enumerate() {
-            if clean[i].to_bits() != raw[i].to_bits() {
-                cmd.set(*key, &clean[i].to_variant());
-            }
-        }
+        clean(cmd);
     } else {
         cmd.call("sanitise", &[]);
     }

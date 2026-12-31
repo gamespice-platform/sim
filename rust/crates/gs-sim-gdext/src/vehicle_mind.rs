@@ -504,6 +504,45 @@ fn stock(
 
 #[godot_api]
 impl GSSimVehicleMind {
+    /// `GSVehicleCrew.board`: `{vehicle, seat}`, or `{}`.
+    #[func]
+    fn board_for(
+        mut crew: Gd<Object>,
+        at: Vector3,
+        team: GString,
+        vehicles: AnyArray,
+        may_drive: bool,
+        may_ride: bool,
+    ) -> VarDictionary {
+        crate::calls::hit("GSSimVehicleMind.board_for");
+        let asks = crew.get("is_person").to::<Callable>();
+        let known = asks.is_valid();
+        let mut person = |id: Variant| known && asks.call(&[id]).booleanize();
+        let team = team.to_string();
+        choose(
+            &mut crew,
+            at,
+            &team,
+            &vehicles,
+            may_drive,
+            may_ride,
+            &mut person,
+        )
+        .map_or_else(
+            VarDictionary::new,
+            |(vehicle, seat)| vdict! { "vehicle": &vehicle, "seat": &seat },
+        )
+    }
+
+    /// `GSVehicleCrew.pick_seat`: a gun first, then any other, the driver's only when `may_drive` (and first when nobody
+    /// is in yet). Empty for none.
+    #[func]
+    fn seat_for(vehicle: Gd<Object>, may_drive: bool) -> StringName {
+        crate::calls::hit("GSSimVehicleMind.seat_for");
+        let empty = read_dict(&vehicle, &"occupants".into()).is_empty();
+        pick(&vehicle, may_drive, empty).unwrap_or_default()
+    }
+
     /// `GSVehicleCrew.think`: `{command, aim, fire, leave}` for `bot` in `seat`, `crew` holding the game's seams.
     #[func]
     fn think(
@@ -591,7 +630,7 @@ pub(crate) fn board(
     ride: bool,
     person: &mut impl FnMut(Variant) -> bool,
 ) -> Option<(Gd<Object>, StringName)> {
-    if !CREW.extends(crew) || CREW.own(crew) & 6 != 0 {
+    if !CREW.extends(crew) || CREW.own(crew) & 2 != 0 {
         let found = crew
             .call(
                 "board",
@@ -610,6 +649,21 @@ pub(crate) fn board(
             found.get("seat")?.try_to().ok()?,
         ));
     }
+    choose(crew, at, team, &vehicles, drive, ride, person)
+}
+
+/// The vehicle and seat worth walking to: a person's vehicle beats a bot's, a bot's beats an empty one, nearer beats
+/// farther. A bot walks 30 m to join somebody and 20 m to an empty one.
+fn choose(
+    crew: &mut Gd<Object>,
+    at: Vector3,
+    team: &str,
+    vehicles: &AnyArray,
+    drive: bool,
+    ride: bool,
+    person: &mut impl FnMut(Variant) -> bool,
+) -> Option<(Gd<Object>, StringName)> {
+    let told = CREW.own(crew) & 4 != 0;
     let mut best = None;
     let mut score = f64::INFINITY;
     for vehicle in vehicles
@@ -642,7 +696,15 @@ pub(crate) fn board(
         if distance > if empty { 20.0 } else { 30.0 } {
             continue;
         }
-        let Some(seat) = pick(&vehicle, drive, empty) else {
+        let seat = if told {
+            crew.call("pick_seat", vslice![vehicle, drive])
+                .try_to::<StringName>()
+                .ok()
+                .filter(|seat| !seat.is_empty())
+        } else {
+            pick(&vehicle, drive, empty)
+        };
+        let Some(seat) = seat else {
             continue;
         };
         let rank = if empty {
