@@ -1,6 +1,7 @@
 //! GameSpice Spectate's manager and client host. The same rules drive death
 //! cameras, timed handovers, retargeting and returns to play.
 
+pub(crate) mod manager;
 use crate::names::{alive, names, read, read_dict};
 use crate::roster_tick::{field, put};
 use crate::spectate_history::GSSimSpectateHistory;

@@ -1,11 +1,13 @@
 //! Camera and viewer queries shared by the spectator host and client presentation.
 use super::GSSimSpectateCamera;
-use godot::classes::{DisplayServer, Os};
+use godot::classes::{DisplayServer, Node, Os};
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
+mod controls;
+pub(crate) use controls::{allowed, free_pose, roaming};
 
-fn view(host: &Obj, key: &GString) -> Option<(Obj, Obj)> {
+pub(super) fn view(host: &Obj, key: &GString) -> Option<(Obj, Obj)> {
     let manager = host.get("manager").try_to::<Obj>().ok()?;
     let view = manager
         .get("_views")
@@ -277,6 +279,26 @@ pub(crate) fn watching(host: &Obj, key: &GString) -> (i64, GString) {
     )
 }
 
+pub(crate) fn camera_for(host: &mut Obj, id: &Variant) -> Transform3D {
+    static HOST: crate::stock::Stock =
+        crate::stock::Stock::new("gs_spectator_host.gd", &["camera_for"]);
+    if HOST.extends(host) && HOST.own(host) == 0 {
+        camera(host, id.stringify())
+    } else {
+        host.call("camera_for", std::slice::from_ref(id))
+            .try_to()
+            .unwrap_or(Transform3D::IDENTITY)
+    }
+}
+pub(crate) fn line_for(host: &mut Obj, id: &Variant) -> Variant {
+    static HOST: crate::stock::Stock =
+        crate::stock::Stock::new("gs_spectator_host.gd", &["line_for"]);
+    if HOST.extends(host) && HOST.own(host) == 0 {
+        line(host, &id.stringify()).to_variant()
+    } else {
+        host.call("line_for", std::slice::from_ref(id))
+    }
+}
 pub(crate) fn camera(host: &Obj, key: GString) -> Transform3D {
     let Some((manager, mut view)) = view(host, &key) else {
         return Transform3D::IDENTITY;
@@ -296,7 +318,7 @@ pub(crate) fn camera(host: &Obj, key: GString) -> Transform3D {
     GSSimSpectateCamera::camera(native, manager, key)
 }
 
-fn may_roam(manager: &Obj, key: &GString) -> bool {
+pub(super) fn may_roam(manager: &Obj, key: &GString) -> bool {
     let Ok(rules) = manager.get("rules").try_to::<Obj>() else {
         return false;
     };
@@ -362,7 +384,9 @@ pub(crate) fn line(host: &Obj, key: &GString) -> GString {
 
 #[derive(GodotClass)]
 #[class(base=Node,init)]
-pub struct GSSimSpectatorHost {}
+pub struct GSSimSpectatorHost {
+    base: Base<Node>,
+}
 
 #[godot_api]
 impl GSSimSpectatorHost {

@@ -356,7 +356,7 @@ impl GSSimFcSpectator {
             .and_then(|t| field::<f64>(&t, &k.mouse_sensitivity))
             .map_or(0.0025, f64::to_radians);
         let turned: Vector2 = field(&me, &k._roam_look).unwrap_or(Vector2::ZERO);
-        cam.call(&k.look, &[(-turned * sens as f32).to_variant()]);
+        crate::spectate_camera::free::rotate(&mut cam, -turned * sens as f32);
         put(&mut me, &k._roam_look, Vector2::ZERO);
         let mut wish = Vector3::new(
             (strength("gs_fps_right") - strength("gs_fps_left")) as f32,
@@ -367,13 +367,14 @@ impl GSSimFcSpectator {
             wish = Vector3::ZERO;
         }
         let from: Vector3 = field(&cam, &k.position).unwrap_or(Vector3::ZERO);
-        let args = [
-            wish.to_variant(),
-            held("gs_fps_sprint").to_variant(),
-            held("gs_fps_walk").to_variant(),
-            client.get_process_delta_time().to_variant(),
-        ];
-        let stepped: Transform3D = ask(&cam, &k.step, &args).unwrap_or(current);
+        let stepped = crate::spectate_camera::free::step(
+            &mut cam,
+            wish,
+            held("gs_fps_sprint"),
+            held("gs_fps_walk"),
+            client.get_process_delta_time(),
+        );
+        let mut pos = stepped.origin;
         // gs-spectate's free cam reads no level: keep it out of the brushes (`FcFreeCamClip`).
         if let Some(mut clip) = script(&mut self.free_clip, "res://game/fc_free_cam_clip.gd") {
             let args = [
@@ -384,17 +385,12 @@ impl GSSimFcSpectator {
                 stepped.origin.to_variant(),
                 who::level_mask(&me),
             ];
-            cam.set(&k.position, &clip.call(&k.clip, &args));
+            pos = clip.call(&k.clip, &args).try_to().unwrap_or(pos);
         }
-        let pose: Transform3D = ask(&cam, &k.transform, &[]).unwrap_or(stepped);
+        let pose = crate::spectate_camera::free::place(&mut cam, pos, stepped);
         if let Some(mut manager) = field::<Script>(spectate, &k.manager) {
             let id = self.id.unwrap_or(0).to_string();
-            let args = [
-                GString::from(&id).to_variant(),
-                pose.origin.to_variant(),
-                pose.basis.to_variant(),
-            ];
-            manager.call(&k.move_free, &args);
+            crate::spectate_camera::host::free_pose(&mut manager, &GString::from(&id), pose);
         }
         pose
     }
@@ -491,14 +487,14 @@ impl GSSimFcSpectator {
             set(&hud, &k.use_hint, GString::new());
         }
 
-        let roaming = yes(&spectate, &k.is_roaming, std::slice::from_ref(&key));
+        let roaming = crate::spectate_camera::host::roaming(&spectate, &key.stringify());
         if hud.is_some() {
             // A replay (the kill view) is the killer's screen: the dead player's spectate key does nothing there.
             let hint = if in_replay_view(client, k) {
                 ""
             } else if roaming {
                 "Back to players"
-            } else if yes(&spectate, &k.can_roam, std::slice::from_ref(&key)) {
+            } else if crate::spectate_camera::host::allowed(&spectate, &key.stringify()) {
                 "Free camera"
             } else {
                 ""
@@ -519,8 +515,7 @@ impl GSSimFcSpectator {
             manager.set(&k.camera_mask, &mask);
         }
 
-        let mut place: Transform3D = ask(&spectate, &k.camera_for, std::slice::from_ref(&key))
-            .unwrap_or(Transform3D::IDENTITY);
+        let mut place = crate::spectate_camera::host::camera_for(&mut spectate.clone(), &key);
         if roaming {
             place = self.fly(client, &spectate, &player, &camera, place, k);
         } else {

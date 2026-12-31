@@ -1,5 +1,6 @@
 //! The cameras of a frame: a spectator's, a free one, and third person.
 
+use crate::spectate_camera::free;
 use godot::builtin::EulerOrder;
 use godot::classes::{Camera3D, Input, Marker3D, Node, Node3D};
 use godot::global::Key;
@@ -97,14 +98,8 @@ pub(super) fn spectator(frame: &GSSimClientFrame, host: Gd<Node>, roam_action: S
         };
         manager.set("camera_mask", &mask);
     }
-    let mut pose = spectate
-        .call("camera_for", std::slice::from_ref(&id))
-        .try_to::<Transform3D>()
-        .unwrap_or(Transform3D::IDENTITY);
-    if spectate
-        .call("is_roaming", std::slice::from_ref(&id))
-        .booleanize()
-    {
+    let mut pose = crate::spectate_camera::host::camera_for(&mut spectate, &id);
+    if crate::spectate_camera::host::roaming(&spectate, &id.stringify()) {
         pose = fly(frame, host_object.clone());
     } else {
         host_object.set("_free_cam", &Variant::nil());
@@ -116,7 +111,7 @@ pub(super) fn spectator(frame: &GSSimClientFrame, host: Gd<Node>, roam_action: S
     if let Some(mut hud) = held(&host_object, "hud") {
         let key = host_object.call("_key", &[roam_action.to_variant()]);
         spectate.set("roam_key", &key);
-        let line = spectate.call("line_for", &[id]);
+        let line = crate::spectate_camera::host::line_for(&mut spectate, &id);
         hud.call("set_watching", &[line]);
     }
     true
@@ -152,14 +147,14 @@ pub(super) fn fly(frame: &GSSimClientFrame, mut host: Gd<Object>) -> Transform3D
     };
     if fresh {
         cam.set("rules", &game.get("spectate_rules"));
-        cam.call("seed_from", &[camera.get_global_transform().to_variant()]);
+        free::start(&mut cam, camera.get_global_transform());
     }
     let sensitivity = held(&host, "_sampler")
         .and_then(|s| held(&s, "tunables"))
         .and_then(|t| t.get("mouse_sensitivity").try_to::<f64>().ok())
         .map_or(0.0025, f64::to_radians) as real;
     let look = -roam_look(&host) * sensitivity;
-    cam.call("look", &[look.to_variant()]);
+    free::rotate(&mut cam, look);
     host.set("_roam_look", &Vector2::ZERO.to_variant());
 
     let mut wish = Vector3::ZERO;
@@ -170,29 +165,17 @@ pub(super) fn fly(frame: &GSSimClientFrame, mut host: Gd<Object>) -> Transform3D
             strength("gs_fps_forward") - strength("gs_fps_back"),
         );
     }
-    let delta = delta_of(&mut host);
-    let pose = cam
-        .call(
-            "step",
-            &[
-                wish.to_variant(),
-                pressed(&StringName::from("gs_fps_sprint")).to_variant(),
-                pressed(&StringName::from("gs_fps_walk")).to_variant(),
-                delta,
-            ],
-        )
-        .try_to::<Transform3D>()
-        .unwrap_or(Transform3D::IDENTITY);
+    let delta = delta_of(&mut host).try_to::<f64>().unwrap_or_default();
+    let pose = free::step(
+        &mut cam,
+        wish,
+        pressed(&StringName::from("gs_fps_sprint")),
+        pressed(&StringName::from("gs_fps_walk")),
+        delta,
+    );
     // Kept in the manager too, so a later hand-over starts from it.
     if let Some(mut manager) = held(&spectate, "manager") {
-        manager.call(
-            "move_free",
-            &[
-                id.to_string().to_variant(),
-                pose.origin.to_variant(),
-                pose.basis.to_variant(),
-            ],
-        );
+        crate::spectate_camera::host::free_pose(&mut manager, &id.stringify(), pose);
     }
     pose
 }
@@ -262,22 +245,15 @@ pub(super) fn buses_free(frame: &GSSimClientFrame, mut host: Gd<Object>) {
         .and_then(|s| held(&s, "manager"))
         .map_or(Variant::nil(), |m| m.get("rules"));
     cam.set("rules", &rules);
-    static FREE: crate::stock::Stock =
-        crate::stock::Stock::new("gs_spectator_free_cam.gd", &["seed_from", "look", "step"]);
-    let native = FREE.extends(&cam) && FREE.own(&cam) == 0;
     let seed = !flag(&host, "_roam_seeded");
     if seed {
         // The camera still holds last frame's pose: where this spectator was looking.
-        if !native {
-            cam.call("seed_from", &[camera.get_global_transform().to_variant()]);
-        }
+        free::start(&mut cam, camera.get_global_transform());
         host.set("_roam_seeded", &true.to_variant());
         host.set("_roam_look", &Vector2::ZERO.to_variant());
     }
     let movement = roam_look(&host);
-    if !native {
-        cam.call("look", &[movement.to_variant()]);
-    }
+    free::rotate(&mut cam, movement);
     host.set("_roam_look", &Vector2::ZERO.to_variant());
 
     let mut wish = Vector3::ZERO;
@@ -345,59 +321,8 @@ pub(super) fn buses_free(frame: &GSSimClientFrame, mut host: Gd<Object>) {
         .try_cast::<Node>()
         .ok()
         .map_or(0.0, |node| node.get_process_delta_time());
-    if native && let Some(mut look) = held(&cam, "_look") {
-        let initial = camera.get_global_transform();
-        let (mut position, start) = if seed {
-            (initial.origin, initial.basis.orthonormalized().get_euler())
-        } else {
-            (
-                look.get("position").to::<Vector3>(),
-                Vector3::new(
-                    look.get("pitch").to::<f64>() as f32,
-                    look.get("yaw").to::<f64>() as f32,
-                    0.,
-                ),
-            )
-        };
-        let limit = 89.0f32.to_radians();
-        let pitch = (start.x.clamp(-limit, limit) + movement.y).clamp(-limit, limit);
-        let yaw = (start.y + movement.x + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
-            - std::f32::consts::PI;
-        let basis = Basis::from_euler(EulerOrder::YXZ, Vector3::new(pitch, yaw, 0.));
-        let speed = |field: &str, default: f64| {
-            held(&cam, "rules").map_or(default, |rules| crate::game_frame::num(&rules, field))
-        };
-        let scale = if shift {
-            speed("roam_fast_scale", 3.0)
-        } else if alt {
-            speed("roam_slow_scale", 0.25)
-        } else {
-            1.0
-        };
-        let mut move_by = basis.col_a() * wish.x + Vector3::UP * wish.y - basis.col_c() * wish.z;
-        if move_by.length_squared() > 1.0 {
-            move_by = move_by.normalized()
-        }
-        position += move_by * (delta * speed("roam_speed", 12.0) * scale) as f32;
-        look.set("position", &position.to_variant());
-        look.set("pitch", &pitch.to_variant());
-        look.set("yaw", &yaw.to_variant());
-        camera.set_global_transform(Transform3D::new(basis, position));
-        return;
-    }
-    let delta = delta.to_variant();
-    let pose = cam.call(
-        "step",
-        &[
-            wish.to_variant(),
-            shift.to_variant(),
-            (alt && !shift).to_variant(),
-            delta,
-        ],
-    );
-    if let Ok(pose) = pose.try_to::<Transform3D>() {
-        camera.set_global_transform(pose);
-    }
+    let pose = free::step(&mut cam, wish, shift, alt && !shift, delta);
+    camera.set_global_transform(pose);
 }
 
 pub(super) fn buses_third(

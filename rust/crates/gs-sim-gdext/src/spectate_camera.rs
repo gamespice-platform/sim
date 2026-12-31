@@ -2,6 +2,7 @@
 //! call to it. The game's `pose_fn` and `body_fn` are asked from here, with nothing of this object borrowed; which way a
 //! death camera stands is `gs_sim_present::stand_back`, the pull out of the level `gs_sim_present::camera_arm`.
 
+pub(crate) mod free;
 pub(crate) mod host;
 use godot::builtin::VarDictionary;
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, Time, World3D};
@@ -265,7 +266,7 @@ impl GSSimSpectateCamera {
 
     /// Drops all that is kept of [param key].
     #[func]
-    fn forget(&mut self, key: GString) {
+    pub(crate) fn forget(&mut self, key: GString) {
         crate::calls::hit("GSSimSpectateCamera.forget");
         self.viewers.remove(&key);
     }
