@@ -34,6 +34,13 @@ fn grip(
         grip.set("forward", &Vector3::FORWARD.to_variant());
         arms.set("_grip", &grip.to_variant());
         if let Ok(mut rig) = arms.get("rig").try_to::<Obj>() {
+            #[cfg(feature = "arms")]
+            if let Ok(mut node) = rig.clone().try_cast::<Node3D>() {
+                crate::arms_tick::set_held(&mut node, grip.to_variant());
+            } else {
+                rig.call("set_held", &vslice![grip]);
+            }
+            #[cfg(not(feature = "arms"))]
             rig.call("set_held", &vslice![grip]);
         }
         grip

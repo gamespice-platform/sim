@@ -1358,11 +1358,35 @@ impl GSSimViewArms {
         if !read::<bool>(&node, &k.shown) || read::<i64>(&node, &k.build_stage) != 0 {
             return;
         }
+        static FIGURE: crate::stock::Stock =
+            crate::stock::Stock::new("gs_humanoid_figure.gd", &["animate", "skeleton", "mesh"]);
+        let own = if FIGURE.extends(&figure) {
+            FIGURE.own(&figure)
+        } else {
+            u32::MAX
+        };
         let animated = figure.has_method(&k.animate);
         if animated {
             let holding =
                 held::<Object>(&node, &k.grip).is_some() && !read::<bool>(&node, &k.downed);
             let pace = if holding { 0.0 } else { speed };
+            #[cfg(feature = "figure")]
+            if own & 1 == 0
+                && let Ok(batch) = figure
+                    .get("_batch_driver")
+                    .try_to::<Gd<crate::figure_batch::GSSimFigureBatch>>()
+            {
+                crate::figure_batch::GSSimFigureBatch::animate(
+                    batch,
+                    varray![&figure].upcast_any_array(),
+                    PackedFloat64Array::from(&[pace][..]),
+                    PackedFloat64Array::from(&[delta][..]),
+                    1,
+                );
+            } else {
+                figure.call(&k.animate, &[pace.to_variant(), delta.to_variant()]);
+            }
+            #[cfg(not(feature = "figure"))]
             figure.call(&k.animate, &[pace.to_variant(), delta.to_variant()]);
         }
         let mut t = Tick::new(node, k.clone());
@@ -1374,7 +1398,9 @@ impl GSSimViewArms {
             t.node.call(&k.fit, &[]);
         }
         // An arms node made by the host's own factory has no figure's skeleton to pose.
-        let skeleton = if figure.has_method(&k.skeleton) {
+        let skeleton = if own & 2 == 0 {
+            figure.get("_skeleton").try_to::<Gd<Skeleton3D>>().ok()
+        } else if figure.has_method(&k.skeleton) {
             figure
                 .call(&k.skeleton, &[])
                 .try_to::<Gd<Skeleton3D>>()
@@ -1382,7 +1408,9 @@ impl GSSimViewArms {
         } else {
             None
         };
-        let mesh = if figure.has_method(&k.mesh) {
+        let mesh = if own & 4 == 0 {
+            figure.get("_mesh").try_to::<Gd<MeshInstance3D>>().ok()
+        } else if figure.has_method(&k.mesh) {
             figure
                 .call(&k.mesh, &[])
                 .try_to::<Gd<MeshInstance3D>>()
@@ -1432,5 +1460,133 @@ pub(crate) fn pose(arms: &mut Gd<Node3D>, speed: f64, delta: f64) {
     }
     if let Ok(pass) = arms.get("_pass").try_to::<Gd<GSSimViewArms>>() {
         GSSimViewArms::tick(pass, arms.clone(), speed, delta);
+    }
+}
+
+/// Replacing a grip is a cut. Reusing that grip keeps the old solver's
+/// pole velocities and avoids rebinding the reach every frame.
+pub(crate) fn set_held(arms: &mut Gd<Node3D>, grip: Variant) {
+    static ARMS: crate::stock::Stock =
+        crate::stock::Stock::new("gs_player_view_arms.gd", &["set_held"]);
+    if !ARMS.extends(arms) || ARMS.own(arms) != 0 {
+        arms.call("set_held", &[grip]);
+        return;
+    }
+    stock_grip(arms, grip);
+}
+
+fn stock_grip(arms: &mut Gd<Node3D>, grip: Variant) {
+    if arms.get("_grip") == grip {
+        return;
+    }
+    for key in ["_last_pole_right", "_last_pole_left"] {
+        arms.set(key, &Vector3::ZERO.to_variant());
+    }
+    for key in [
+        "_pole_speed_right",
+        "_pole_speed_left",
+        "_turn_right",
+        "_turn_left",
+    ] {
+        arms.set(key, &0.0f64.to_variant());
+    }
+    arms.set("_swap_cut", &true.to_variant());
+    arms.set("_grip", &grip);
+    mode(arms);
+}
+
+fn mode(arms: &mut Gd<Node3D>) {
+    static ARMS: crate::stock::Stock = crate::stock::Stock::new(
+        "gs_player_view_arms.gd",
+        &["_apply_mode", "_holding", "_show_when_fitted"],
+    );
+    if !ARMS.extends(arms) || ARMS.own(arms) & 1 != 0 {
+        arms.call("_apply_mode", &[]);
+        return;
+    }
+    stock_mode(arms);
+}
+
+fn stock_mode(arms: &mut Gd<Node3D>) {
+    static ARMS: crate::stock::Stock = crate::stock::Stock::new(
+        "gs_player_view_arms.gd",
+        &["_apply_mode", "_holding", "_show_when_fitted"],
+    );
+    let was = arms.get("shown").booleanize();
+    let downed = arms.get("_downed").booleanize();
+    let grip = !arms.get("_grip").is_nil();
+    let shown = downed || grip;
+    arms.set("shown", &shown.to_variant());
+    let Ok(mut figure) = arms.get("_arms").try_to::<Gd<Node3D>>() else {
+        return;
+    };
+    let hide = arms.get("hide_until_fitted").booleanize();
+    figure.set_visible(shown && !hide);
+    let held = if ARMS.own(arms) & 2 != 0 {
+        arms.call("_holding", &[]).booleanize()
+    } else {
+        grip && !downed
+    };
+    if !shown || !held {
+        for item in arms
+            .get("_hands")
+            .to::<godot::builtin::AnyArray>()
+            .iter_shared()
+        {
+            if let Ok(mut hand) = item.try_to::<Gd<Node3D>>() {
+                hand.set_visible(false);
+            }
+        }
+    }
+    static FIGURE: crate::stock::Stock =
+        crate::stock::Stock::new("gs_humanoid_figure.gd", &["set_motion", "set_hold"]);
+    let own = if FIGURE.extends(&figure) {
+        FIGURE.own(&figure)
+    } else {
+        u32::MAX
+    };
+    let motion = vdict! {"downed" => downed, "propped" => false};
+    if own & 1 == 0 {
+        figure.set("_motion", &motion.to_variant());
+        figure.set("downed", &downed.to_variant());
+        for key in ["sprinting", "propped", "seated", "driving"] {
+            figure.set(key, &false.to_variant());
+        }
+    } else if figure.has_method("set_motion") {
+        figure.call("set_motion", &vslice![motion]);
+    }
+    let kind = i64::from(grip && !downed);
+    if own & 2 == 0 {
+        figure.set("hold", &kind.to_variant());
+    } else if figure.has_method("set_hold") {
+        figure.call("set_hold", &vslice![kind]);
+    }
+    if was != shown || held != arms.get("_was_holding").booleanize() {
+        arms.set("_fitted", &false.to_variant());
+        arms.set("_ticks", &0i64.to_variant());
+    }
+    if was != shown || grip || !arms.get("_right").call("is_empty", &[]).booleanize() {
+        arms.get("_right").call("clear", &[]);
+        arms.get("_left").call("clear", &[]);
+        arms.set("_was_holding", &held.to_variant());
+    }
+    if ARMS.own(arms) & 4 != 0 {
+        arms.call("_show_when_fitted", &[]);
+    } else if hide {
+        figure.set_visible(
+            shown && arms.get("_fitted").booleanize() && arms.get("_ticks").to::<i64>() > FIT_TICKS,
+        );
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimViewArms {
+    #[func]
+    fn set_grip(mut arms: Gd<Node3D>, grip: Variant) {
+        stock_grip(&mut arms, grip)
+    }
+    #[func]
+    fn apply_mode(mut arms: Gd<Node3D>) {
+        stock_mode(&mut arms)
     }
 }

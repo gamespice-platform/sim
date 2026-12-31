@@ -895,3 +895,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 890 | Build native magazine, pistol and optic components for modern weapons. |
 | 891 | Adjust Zombie Zone damage, team reflection, immunity and box effects natively. |
 | 892 | Draw vitals, loadout slots, touch controls, status lines and key prompts in Rust. |
+| 893 | Drive arm modes, grips and skeleton reads in Rust. |
