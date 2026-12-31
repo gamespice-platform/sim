@@ -157,7 +157,6 @@ names!(Names {
     near_world = "_near_world",
     next = "_next",
     plain_is = "_plain",
-    pickup_idle = "idle",
     road_dirty = "_road_dirty",
     road_goal = "_road_goal",
     road_mind = "_road_mind",
@@ -752,22 +751,31 @@ pub(crate) fn calm_mode(brain: &mut Obj, to: Vector3, p: &Obj, now: f64, looks: 
     })
 }
 
-/// `GSBotPickup.idle`. One the mind holds the errand of is asked: it takes the errand back.
+/// Whether `GSBotPickup.step` would look at nothing on the floor now and answer nothing to fetch, by the errand where it
+/// is: in the mind that holds it, else in the script's fields.
 fn idle(k: &Names, brain: &Obj, p: &Obj, now: f64) -> bool {
     let Some(mut pickup) = held::<Object>(brain, &k.pickup) else {
         return false;
     };
-    if pickup.get(&k.held_by).object_id().is_some() || !pickup_plain(k, &mut pickup) {
-        return yes(
-            &mut pickup,
-            &k.pickup_idle,
-            &[now.to_variant(), p.to_variant()],
-        );
+    if !pickup_plain(k, &mut pickup) {
+        return false;
     }
-    num(p, &k.pickup_weapons) < 0.5
-        || (read::<i64>(&pickup, &k.fetch_goal) == -1
-            && num(p, &k.replan_every) > 0.0
-            && now < num(&pickup, &k.look_next))
+    if num(p, &k.pickup_weapons) < 0.5 {
+        return true;
+    }
+    let (goal, look_next) =
+        if let Some(mind) = held::<crate::brain::GSSimBotMind>(&pickup, &k.held_by) {
+            let mind = mind.bind();
+            (mind.errand.plan.goal, mind.errand.plan.look_next)
+        } else if pickup.get(&k.held_by).object_id().is_some() {
+            return false;
+        } else {
+            (
+                read::<i64>(&pickup, &k.fetch_goal),
+                num(&pickup, &k.look_next),
+            )
+        };
+    goal == -1 && num(p, &k.replan_every) > 0.0 && now < look_next
 }
 
 fn hook_mask(k: &Names, brain: &mut Obj, marks: i64) -> i64 {

@@ -212,6 +212,9 @@ fn errand(k: &Names, brain: &mut Obj, events: i64, what: i64, now: f64) {
         if !urgent {
             cancel(k, &mut pickup);
             write(&mut pickup, &k.errand_last, now);
+            if let Some(mut mind) = held::<GSSimBotMind>(&pickup, &k.errand_mind) {
+                mind.bind_mut().errand.plan.last = now;
+            }
         }
     }
 }
