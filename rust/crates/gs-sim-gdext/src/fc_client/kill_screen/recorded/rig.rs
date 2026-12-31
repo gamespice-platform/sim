@@ -9,7 +9,6 @@ static POSE_RESET: Stock = Stock::new("aw_weapon_pose.gd", &["reset"]);
 static WALL_RESET: Stock = Stock::new("aw_wall_slam.gd", &["reset"]);
 static CHARGE_RESET: Stock = Stock::new("aw_charge_fx.gd", &["reset"]);
 static OVERLAY: Stock = Stock::new("aw_view_overlay.gd", &["update"]);
-static GRIP: Stock = Stock::new("gs_player_view_arms.gd", &["set_held", "_apply_mode"]);
 fn reset(view: &mut Gd<Node3D>) {
     if VIEW_RESET.own(view) & 1 != 0 {
         view.call("on_reset", &[]);
@@ -307,24 +306,14 @@ fn hands(
             grip.set("support", &fore.to_variant());
         }
         screen.set("_grip", &grip.to_variant());
-        if !GRIP.extends(&arms) || GRIP.own(&arms) != 0 {
-            arms.call("set_held", vslice![grip]);
+        #[cfg(feature = "arms")]
+        if let Ok(mut rig) = arms.clone().try_cast::<Node3D>() {
+            crate::arms_tick::set_held(&mut rig, grip.to_variant());
         } else {
-            for key in ["_last_pole_right", "_last_pole_left"] {
-                arms.set(key, &Vector3::ZERO.to_variant());
-            }
-            for key in [
-                "_pole_speed_right",
-                "_pole_speed_left",
-                "_turn_right",
-                "_turn_left",
-            ] {
-                arms.set(key, &0.0f64.to_variant());
-            }
-            arms.set("_swap_cut", &true.to_variant());
-            arms.set("_grip", &grip.to_variant());
-            arms.call("_apply_mode", &[]);
+            arms.call("set_held", vslice![grip]);
         }
+        #[cfg(not(feature = "arms"))]
+        arms.call("set_held", vslice![grip]);
         grip
     };
     grip.set("grip", &at.to_variant());

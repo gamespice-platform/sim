@@ -1,6 +1,7 @@
 //! `GSSimViewFollow`: a player's own arms on the drawn weapon, one call a frame. It reads the view model, the arms and
 //! the game's tuning statics by name and writes what the arms draw from. `GSSimViewArmsGuard` watches that they draw.
 
+pub(crate) mod dress;
 mod grip;
 mod reached;
 use crate::mesh_bounds::measure;
@@ -313,7 +314,7 @@ impl GSSimViewFollow {
             if fields.get("_worn").try_to::<i64>().ok() != Some(worn) {
                 let mut dressed = fields.clone();
                 dressed.set("_worn", &worn.to_variant());
-                dressed.call("_wear_look", &[]);
+                self.wear_look(&mut dressed, &body, &mut arms);
             }
         }
         if flag(&fields, "_has_debug_pose") {

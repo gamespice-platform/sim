@@ -118,10 +118,7 @@ fn stock(
         guard.bind_mut().set_plain(materials(&node), depth, eye);
     } else if action == 2 && state == 0 {
         fallback.set("state", &1i64.to_variant());
-        if let Ok(mut class) = try_load::<godot::classes::Script>(
-            "res://addons/gs_player_char/core/gs_humanoid_look.gd",
-        ) {
-            let look = class.call("stock", &vslice![0i64]);
+        if let Some(look) = crate::view_follow::dress::stock(0) {
             if let Ok(prepare) = fallback.get("prepare").try_to::<Callable>()
                 && prepare.is_valid()
             {
