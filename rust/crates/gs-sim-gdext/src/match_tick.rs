@@ -271,7 +271,7 @@ pub struct GSSimMatchTick {}
 impl GSSimMatchTick {
     /// Advances `matched` to tick `at`.
     #[func]
-    fn tick(matched: Gd<Object>, at: i64) {
+    pub(crate) fn tick(matched: Gd<Object>, at: i64) {
         crate::calls::hit("GSSimMatchTick.tick");
         KEYS.with(|k| advance(k, matched, at));
     }
@@ -285,7 +285,7 @@ impl GSSimMatchTick {
 
     /// Copies what every client is told of `matched` onto `target`, a replicating object, for tick `at`.
     #[func]
-    fn net_pull(matched: Gd<Object>, mut target: Gd<Object>, at: i64) {
+    pub(crate) fn net_pull(matched: Gd<Object>, mut target: Gd<Object>, at: i64) {
         crate::calls::hit("GSSimMatchTick.net_pull");
         KEYS.with(|k| {
             let state = read::<i64>(&matched, &k.state);

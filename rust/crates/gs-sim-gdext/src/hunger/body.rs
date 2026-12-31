@@ -149,7 +149,7 @@ impl GSSimHungerBody {
 
     /// Where `pieces` balance, by mass; zero with none.
     #[func]
-    fn centre(&self, pieces: AnyArray) -> Vector2 {
+    pub(crate) fn centre(&self, pieces: AnyArray) -> Vector2 {
         crate::calls::hit("GSSimHungerBody.centre");
         self.middle(&self.parts(&pieces))
     }
@@ -167,7 +167,7 @@ impl GSSimHungerBody {
 
     /// The radius about `centre` that holds every piece.
     #[func]
-    fn spread(&self, pieces: AnyArray) -> f64 {
+    pub(crate) fn spread(&self, pieces: AnyArray) -> f64 {
         crate::calls::hit("GSSimHungerBody.spread");
         let parts = self.parts(&pieces);
         let origin = self.middle(&parts);

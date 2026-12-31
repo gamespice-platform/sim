@@ -303,6 +303,28 @@ fn evaluate(interest: &mut Obj, observer: &Variant, all: &Variant, context: &Var
         );
         return out;
     }
+    #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+    if crate::gs_net::hungry::interest::stock(interest, 15) {
+        let peer = observer
+            .try_to::<Obj>()
+            .ok()
+            .map(|v| whole(&v, "owner_peer_id"));
+        let rect = peer.and_then(|peer| crate::gs_net::hungry::interest::view(interest, peer));
+        for value in array(all).iter_shared() {
+            let Ok(entity) = value.try_to::<Obj>() else {
+                continue;
+            };
+            if pinned(&entity, peer)
+                || rect.is_none_or(|rect| {
+                    let pos = position(&entity);
+                    rect.contains_point(Vector2::new(pos.x, pos.y))
+                })
+            {
+                append(&out, &value);
+            }
+        }
+        return out;
+    }
     let candidates = if grid {
         grid_candidates(interest, observer, all)
     } else if hooks & CANDIDATES != 0 {
@@ -453,6 +475,12 @@ pub(crate) fn scores(
             continue;
         };
         let priority = num(&entity, "priority");
+        #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+        if crate::gs_net::hungry::interest::stock(interest, 16) {
+            let score = crate::gs_net::hungry::interest::score(view, &entity, position(&entity));
+            out.set(whole(&entity, "net_id"), score);
+            continue;
+        }
         let score = if !grid && hooks & SCORE != 0 {
             float(&interest.call("_score", &[observer.clone(), value, context.clone()]))
         } else if let Some(here) = view {

@@ -327,6 +327,14 @@ pub(super) fn tick(world: &mut Obj, commands: AnyDictionary) {
         players.call("tick", &[tick.to_variant()]);
     }
     if let Some(mut game) = obj(world, "match_node") {
+        #[cfg(feature = "rank")]
+        {
+            static MATCH: Stock = Stock::new("gs_match.gd", &["tick"]);
+            if MATCH.extends(&game) && MATCH.own(&game) == 0 {
+                crate::match_tick::GSSimMatchTick::tick(game, tick);
+                return;
+            }
+        }
         game.call("tick", &[tick.to_variant()]);
     }
 }

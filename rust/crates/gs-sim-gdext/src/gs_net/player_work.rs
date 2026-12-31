@@ -490,6 +490,10 @@ impl Direct {
     /// Whether `behaviour` names its work, which then ran `tick`. On the authority a game is ticked once per pass.
     pub(crate) fn simulate(&mut self, behaviour: &Gd<Object>, tick: i64, delta: f64) -> bool {
         let Some(work) = self.work(behaviour) else {
+            #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+            if super::hungry::match_tick(behaviour, tick) {
+                return true;
+            }
             #[cfg(feature = "vehicle")]
             if super::vehicle::simulate(behaviour) {
                 return true;

@@ -159,6 +159,10 @@ fn declared(script: &Gd<Script>) -> [usize; 4] {
 
 /// Whether a snapshot has to reach `behaviour` although its script has no `_net_state_applied`.
 pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
+    #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+    if crate::gs_net::hungry::listens(behaviour) {
+        return true;
+    }
     #[cfg(all(
         feature = "airdrift",
         feature = "net_bits",
@@ -197,6 +201,10 @@ pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
 
 /// `behaviour._net_state_applied(tick)`, done here for a bound one.
 pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
+    #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+    if crate::gs_net::hungry::update(behaviour, tick.try_to().unwrap_or(-1), false) {
+        return;
+    }
     #[cfg(all(
         feature = "airdrift",
         feature = "net_bits",
@@ -265,6 +273,10 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
 
 /// `behaviour._net_interpolated(tick)`, done here for a bound one.
 pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
+    #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+    if crate::gs_net::hungry::update(behaviour, tick.try_to().unwrap_or(-1), true) {
+        return;
+    }
     #[cfg(all(
         feature = "airdrift",
         feature = "net_bits",

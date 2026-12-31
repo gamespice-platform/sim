@@ -176,9 +176,53 @@ pub(crate) fn read_value(reader: &mut Reader, d: &Decl) -> Variant {
         .map_or_else(Variant::nil, |v| to_variant(&v))
 }
 
+/// GS2DNetSync's two-component custom fields. The callable identifies the stock
+/// serializer, so another game's similarly named declaration keeps its own hook.
+fn planar(hook: &Callable, read: bool) -> Option<(f64, i64)> {
+    let script = hook.object()?.try_cast::<godot::classes::Script>().ok()?;
+    if !script
+        .get_path()
+        .to_string()
+        .ends_with("/gs_2d_net_sync.gd")
+    {
+        return None;
+    }
+    let name = hook.method_name()?;
+    if name
+        == if read {
+            "read_position"
+        } else {
+            "write_position"
+        }
+    {
+        Some((8192., 20))
+    } else if name
+        == if read {
+            "read_velocity"
+        } else {
+            "write_velocity"
+        }
+    {
+        Some((4096., 14))
+    } else {
+        None
+    }
+}
+
 pub(crate) fn read_decl(var: &Obj, reader: &mut Gd<GSSimNetReader>, d: &Decl) -> Variant {
     if d.kind == Kind::Custom {
         let hook = var.get("read_fn").to::<Callable>();
+        if let Some((extent, bits)) = planar(&hook, true) {
+            return reader
+                .bind_mut()
+                .cursor(|r| {
+                    Vector2::new(
+                        r.read_float_range(-extent, extent, bits) as f32,
+                        r.read_float_range(-extent, extent, bits) as f32,
+                    )
+                })
+                .to_variant();
+        }
         if hook.is_valid() {
             return hook.call(&[reader.to_variant()]);
         }
@@ -191,6 +235,16 @@ pub(crate) fn read_decl(var: &Obj, reader: &mut Gd<GSSimNetReader>, d: &Decl) ->
 pub(crate) fn write_decl(var: &Obj, writer: &mut Gd<GSSimNetWriter>, d: &Decl, value: &Variant) {
     if d.kind == Kind::Custom {
         let hook = var.get("write_fn").to::<Callable>();
+        if let Some((extent, bits)) = planar(&hook, false) {
+            let v = value.to::<Vector2>();
+            let mut writer = writer.bind_mut();
+            for n in [v.x, v.y] {
+                writer
+                    .bits
+                    .write_float_range(f64::from(n), -extent, extent, bits);
+            }
+            return;
+        }
         if hook.is_valid() {
             hook.call(&[writer.to_variant(), value.clone()]);
         } else {

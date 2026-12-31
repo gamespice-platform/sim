@@ -69,6 +69,10 @@ pub(crate) fn prepare(
     identities: &Variant,
     context: &Variant,
 ) {
+    #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+    if crate::gs_net::hungry::interest::stock(interest, 15) {
+        return;
+    }
     if ranks && exact(interest) {
         let clusters = interest.get("_clusters");
         if clusters.booleanize() {

@@ -13,7 +13,10 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_snapshot::Writer;
 type Obj = Gd<Object>;
+pub(crate) mod interest;
+mod snapshots;
 mod world;
+pub(crate) use snapshots::{listens, match_tick, update};
 
 pub(crate) static BRIDGE: Stock = Stock::new(
     "hungry_net_bridge_state.gd",
