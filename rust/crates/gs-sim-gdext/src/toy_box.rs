@@ -622,7 +622,7 @@ impl GSSimToyBox {
 
     /// The box's clock, which a toy's `touched_at` is on.
     #[func]
-    fn clock(&self) -> f64 {
+    pub(crate) fn clock(&self) -> f64 {
         crate::calls::hit("GSSimToyBox.clock");
         self.now.get()
     }

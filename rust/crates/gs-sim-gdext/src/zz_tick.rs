@@ -908,37 +908,7 @@ fn walkers(game: &Obj) -> Option<Gd<crate::zz_walkers::GSSimZzWalkers>> {
 
 #[cfg(feature = "survivors")]
 fn move_held(game: &Obj, toys: &Obj) {
-    static CARRY: crate::stock::Stock = crate::stock::Stock::new("zz_prop_carry.gd", &["advance"]);
-    let Some(mut carry) = obj(game, "prop_carry") else {
-        return;
-    };
-    let mask = crate::zz_asks::world_mask(game);
-    if !CARRY.extends(&carry) || CARRY.own(&carry) != 0 {
-        carry.call("advance", &vslice![toys.clone(), game.clone(), mask]);
-        return;
-    }
-    let Ok(mut held) = carry.get("held").try_to::<godot::builtin::AnyDictionary>() else {
-        return;
-    };
-    if held.is_empty() {
-        return;
-    }
-    if int(&carry, "_box_id") != toys.instance_id().to_i64() {
-        held.clear();
-        return;
-    }
-    let (Ok(native), Ok(box_node)) = (
-        carry
-            .get("_native")
-            .try_to::<Gd<crate::zz_prop_carry::GSSimZzPropCarry>>(),
-        toys.clone().try_cast::<godot::classes::Node3D>(),
-    ) else {
-        return;
-    };
-    let dropped = native.bind().advance(held, box_node, game.clone(), mask);
-    for id in dropped.iter_shared() {
-        carry.call("put_down", &[toys.to_variant(), id]);
-    }
+    crate::zz_prop_carry::move_held(game, toys, crate::zz_asks::world_mask(game));
 }
 
 fn spectate(game: &Obj, tick: i64) {

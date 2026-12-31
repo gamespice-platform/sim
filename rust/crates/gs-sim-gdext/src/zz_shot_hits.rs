@@ -204,6 +204,7 @@ pub fn crate_shoot(
     let factor = props::factor(
         crates,
         id,
+        "shot_push",
         limit("crate_shot_push_min").to(),
         limit("crate_shot_push_max").to(),
     );

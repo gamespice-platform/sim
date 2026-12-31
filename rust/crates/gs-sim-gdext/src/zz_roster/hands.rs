@@ -311,7 +311,8 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, delta: f64) {
         sync_carry(scene, &mut player);
     }
     if fired {
-        scene.tell("_throw_prop", std::slice::from_ref(&me));
+        scene.revision = None;
+        crate::zz_prop_carry::actions::throw_prop(&mut scene.game, &player);
     }
 
     let (id, entity, watching, layer) = KEYS.with(|k| {
@@ -391,6 +392,7 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, delta: f64) {
     {
         scene.tell("_begin_heal", &[me]);
     } else if !weapon_aimed && pressed & USE != 0 {
-        scene.tell("_begin_use", &[me]);
+        scene.revision = None;
+        crate::zz_prop_carry::actions::begin_use(&mut scene.game, &mut player);
     }
 }

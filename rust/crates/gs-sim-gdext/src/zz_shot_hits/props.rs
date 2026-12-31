@@ -5,7 +5,7 @@ use godot::classes::{RandomNumberGenerator, RigidBody3D, Script};
 use godot::prelude::*;
 type Obj = Gd<Object>;
 
-pub(super) fn crate_id(crates: &mut Obj, toy: &Obj) -> i64 {
+pub(crate) fn crate_id(crates: &mut Obj, toy: &Obj) -> i64 {
     if says_again(crates, &["id_of"]) {
         return crates.call("id_of", &vslice![toy]).try_to().unwrap_or(-1);
     }
@@ -21,11 +21,9 @@ fn number(value: Option<Variant>, default: f64) -> f64 {
         .unwrap_or(default)
 }
 
-pub(super) fn factor(crates: &mut Obj, id: i64, low: f64, high: f64) -> f64 {
+pub(crate) fn factor(crates: &mut Obj, id: i64, key: &str, low: f64, high: f64) -> f64 {
     if says_again(crates, &["_factor"]) {
-        return crates
-            .call("_factor", &vslice![id, "shot_push", low, high])
-            .to();
+        return crates.call("_factor", &vslice![id, key, low, high]).to();
     }
     let Some(game) = object(crates, "game") else {
         return low;
@@ -46,9 +44,7 @@ pub(super) fn factor(crates: &mut Obj, id: i64, low: f64, high: f64) -> f64 {
             });
     };
     if says_again(&boxes, &["number", "span", "_draw"]) {
-        return boxes
-            .call("number", &vslice![item, "shot_push", low, high])
-            .to();
+        return boxes.call("number", &vslice![item, key, low, high]).to();
     }
     let row = boxes
         .get("types")
@@ -60,7 +56,7 @@ pub(super) fn factor(crates: &mut Obj, id: i64, low: f64, high: f64) -> f64 {
         .map_or_else(VarDictionary::new, |v| v.to());
     let mut min = low;
     let mut max = high;
-    if let Some(raw) = params.get("shot_push") {
+    if let Some(raw) = params.get(key) {
         if let Ok(values) = raw.try_to::<VarArray>()
             && !values.is_empty()
         {
@@ -73,14 +69,8 @@ pub(super) fn factor(crates: &mut Obj, id: i64, low: f64, high: f64) -> f64 {
     }
     if let Some(config) = object(&game, "config") {
         let overrides = config.get("box_params").to::<VarDictionary>();
-        let low = number(
-            overrides.get(format!("{item}.shot_push.min").as_str()),
-            -1.0,
-        );
-        let high = number(
-            overrides.get(format!("{item}.shot_push.max").as_str()),
-            -1.0,
-        );
+        let low = number(overrides.get(format!("{item}.{key}.min").as_str()), -1.0);
+        let high = number(overrides.get(format!("{item}.{key}.max").as_str()), -1.0);
         if low >= 0.0 {
             min = low
         }
@@ -100,14 +90,14 @@ pub(super) fn factor(crates: &mut Obj, id: i64, low: f64, high: f64) -> f64 {
         })
 }
 
-pub(super) fn count(toys: &mut Obj) -> i64 {
+pub(crate) fn count(toys: &mut Obj) -> i64 {
     if says_again(toys, &["count"]) {
         return toys.call("count", &[]).to();
     }
     toys.get("toys").to::<Array<Obj>>().len() as i64
 }
 
-pub(super) fn kept(toys: &mut Obj, index: i64, toy: &Obj) -> bool {
+pub(crate) fn kept(toys: &mut Obj, index: i64, toy: &Obj) -> bool {
     if says_again(toys, &["toy"]) {
         return toys
             .call("toy", &vslice![index])
@@ -170,7 +160,7 @@ fn nudge(toy: &mut Obj, at: Vector3, velocity: Vector3) {
     toy.set("_spin", &next.to_variant());
 }
 
-pub(super) fn hit(
+pub(crate) fn hit(
     toys: &mut Obj,
     toy: &mut Obj,
     collider: &Variant,

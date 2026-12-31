@@ -1121,7 +1121,7 @@ impl GSSimZzMechanics {
     /// The nearest unlocked interaction zone along the use ray, with the same
     /// tie break as the map's mover order.
     #[func(gd_self)]
-    fn try_press(
+    pub(crate) fn try_press(
         mut this: Gd<Self>,
         mut owner: Gd<Object>,
         eye: Vector3,

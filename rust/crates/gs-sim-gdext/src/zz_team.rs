@@ -294,7 +294,7 @@ impl GSSimZzTeam {
 
     /// The nearest dead player of `side` to `player` within `range` metres and an arm's length, or null.
     #[func]
-    fn nearest_dead(
+    pub(crate) fn nearest_dead(
         &self,
         players: AnyDictionary,
         sides: AnyDictionary,
@@ -325,7 +325,7 @@ impl GSSimZzTeam {
     /// `clear` (`func(from, to) -> bool`) answers. `seen_far` and `blocked` tell why nobody was found.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn aimed_at(
+    pub(crate) fn aimed_at(
         mut this: Gd<Self>,
         players: AnyDictionary,
         sides: AnyDictionary,

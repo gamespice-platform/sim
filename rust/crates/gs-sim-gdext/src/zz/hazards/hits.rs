@@ -45,7 +45,7 @@ fn npc(game: &Obj, entity: i64) -> Option<Obj> {
     table(&horde, "_by_entity").get(entity).and_then(object)
 }
 
-fn modify(player: &Obj, id: StringName) {
+pub(crate) fn modify(player: &Obj, id: StringName) {
     let Some(mut controller) = obj(player, "controller") else {
         return;
     };
