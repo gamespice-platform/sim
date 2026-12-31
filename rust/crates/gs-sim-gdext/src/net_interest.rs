@@ -7,6 +7,7 @@ use crate::net_tables;
 use crate::stock::Stock;
 use godot::prelude::*;
 
+mod host;
 #[path = "net_interest/strategy.rs"]
 pub(crate) mod strategy;
 mod visibility;
@@ -74,10 +75,22 @@ pub(crate) fn prepare(
     if crate::gs_net::hungry::interest::stock(interest, 15) {
         return;
     }
-    if ranks && exact(interest) {
+    if exact(interest) {
         let clusters = interest.get("_clusters");
         if clusters.booleanize() {
             clusters.call("clear", &[]);
+        }
+        if !ranks
+            && let Some(set) = obj(interest, "visibility").filter(ready)
+            && flag(interest, "visibility_enabled")
+        {
+            for value in identities.to::<godot::builtin::AnyArray>().iter_shared() {
+                if let Ok(entity) = value.try_to::<Gd<Object>>() {
+                    let [x, y, z] = crate::net_core::position::world_position(&entity);
+                    let cluster = visibility::cluster(&set, Vector3::new(x, y, z));
+                    clusters.call("set", vslice![entity.instance_id().to_i64(), cluster]);
+                }
+            }
         }
     } else if strategy::is_grid(interest) {
         strategy::prepare_grid(interest, identities);

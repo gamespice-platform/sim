@@ -46,12 +46,12 @@ pub(crate) fn is_grid(interest: &Obj) -> bool {
         .is_some_and(|script| script.get_global_name() == "GSNetInterestGrid")
 }
 
-fn position(identity: &Obj) -> Vector3 {
+pub(super) fn position(identity: &Obj) -> Vector3 {
     let [x, y, z] = world_position(identity);
     Vector3::new(x, y, z)
 }
 
-fn array(value: &Variant) -> AnyArray {
+pub(super) fn array(value: &Variant) -> AnyArray {
     value
         .try_to()
         .unwrap_or_else(|_| crate::any_dict::no_array())
@@ -70,12 +70,12 @@ fn row(table: &AnyDictionary, key: i64) -> VarDictionary {
         .unwrap_or_default()
 }
 
-fn pinned(identity: &Obj, owner: Option<i64>) -> bool {
+pub(super) fn pinned(identity: &Obj, owner: Option<i64>) -> bool {
     flag(identity, "always_relevant")
         || owner.is_some_and(|id| whole(identity, "owner_peer_id") == id)
 }
 
-fn append(out: &Variant, item: &Variant) {
+pub(super) fn append(out: &Variant, item: &Variant) {
     out.call("append", std::slice::from_ref(item));
 }
 
@@ -83,6 +83,9 @@ pub(crate) fn index(interest: &mut Obj, identities: &Variant) {
     if RULE.own(interest) & INDEX != 0 {
         interest.call("index_snapshot", std::slice::from_ref(identities));
         return;
+    }
+    if super::exact(interest) && len(identities) == 0 {
+        interest.get("_clusters").call("clear", &[]);
     }
     interest.set("_indexed", identities);
     let mut by_id = dictionary(&interest.get("_by_id"));
@@ -181,6 +184,9 @@ pub(crate) fn prepare_grid(_interest: &mut Obj, _identities: &Variant) {}
 
 #[cfg(feature = "interest")]
 pub(crate) fn grid_candidates(interest: &Obj, observer: &Variant, identities: &Variant) -> Variant {
+    if whole(interest, "far_every") <= 1 {
+        return entities.clone();
+    }
     let Ok(view) = observer.try_to::<Obj>() else {
         return Variant::nil();
     };
@@ -266,7 +272,7 @@ pub(crate) fn grid_candidates(
     Variant::nil()
 }
 
-fn grid_relevant(interest: &Obj, observer: &Obj, entity: &Obj) -> bool {
+pub(super) fn grid_relevant(interest: &Obj, observer: &Obj, entity: &Obj) -> bool {
     let tags = interest
         .get("always_tags")
         .try_to::<PackedStringArray>()
@@ -288,7 +294,12 @@ fn grid_relevant(interest: &Obj, observer: &Obj, entity: &Obj) -> bool {
     f64::from(position(observer).distance_squared_to(position(entity))) <= radius * radius
 }
 
-fn evaluate(interest: &mut Obj, observer: &Variant, all: &Variant, context: &Variant) -> Variant {
+pub(super) fn evaluate(
+    interest: &mut Obj,
+    observer: &Variant,
+    all: &Variant,
+    context: &Variant,
+) -> Variant {
     let hooks = RULE.own(interest);
     let grid = is_grid(interest);
     let args = [observer.clone(), all.clone(), context.clone()];
@@ -347,6 +358,9 @@ fn evaluate(interest: &mut Obj, observer: &Variant, all: &Variant, context: &Var
             || if grid {
                 look.as_ref()
                     .is_none_or(|view| grid_relevant(interest, view, &entity))
+            } else if super::exact(interest) {
+                look.as_ref()
+                    .is_none_or(|v| super::host::distance(interest, v, &entity))
             } else {
                 hooks & RELEVANCE == 0
                     || interest
@@ -381,7 +395,34 @@ pub(crate) fn relevant(
             ],
         );
     }
-    let now = int(&context.call("get", &["now_ms".to_variant()]));
+    let answer = answer(interest, observer, all, peer, context);
+    commit(interest, peer, &answer);
+    answer.at(0)
+}
+
+pub(super) fn commit(interest: &Obj, peer: i64, answer: &VarArray) {
+    if answer.at(1).is_nil() {
+        return;
+    }
+    interest
+        .get("_cache")
+        .call("set", vslice![peer, answer.at(1)]);
+    interest
+        .get("_lingering")
+        .call("set", vslice![peer, answer.at(2)]);
+}
+
+pub(super) fn answer(
+    interest: &mut Obj,
+    observer: &Variant,
+    all: &Variant,
+    peer: i64,
+    context: &Variant,
+) -> VarArray {
+    let now = context.to::<VarDictionary>().get("now_ms").map_or_else(
+        || godot::classes::Time::singleton().get_ticks_msec() as i64,
+        |v| int(&v),
+    );
     let cache = dictionary(&interest.get("_cache"));
     let last = row(&cache, peer);
     let old = last
@@ -405,7 +446,7 @@ pub(crate) fn relevant(
                 append(&out, &value);
             }
         }
-        return out;
+        return varray![out, Variant::nil(), Variant::nil()];
     }
     let out = evaluate(interest, observer, all, context);
     let mut ids = VarDictionary::new();
@@ -415,7 +456,7 @@ pub(crate) fn relevant(
         }
     }
     let lingering = dictionary(&interest.get("_lingering"));
-    let mut linger = row(&lingering, peer);
+    let mut linger = row(&lingering, peer).duplicate_shallow();
     for id in old.keys_array().iter_shared() {
         if !ids.contains_key(&id) && !linger.contains_key(&id) {
             linger.set(&id, now);
@@ -427,7 +468,11 @@ pub(crate) fn relevant(
         if ids.contains_key(&id) {
             continue;
         }
-        let Some(value) = indexed.get(&id) else {
+        let Some(value) = indexed.get(&id).or_else(|| {
+            array(all)
+                .iter_shared()
+                .find(|row| prop(row, "net_id") == id)
+        }) else {
             continue;
         };
         let Ok(entity) = value.try_to::<Obj>() else {
@@ -439,16 +484,7 @@ pub(crate) fn relevant(
             append(&out, &value);
         }
     }
-    lingering
-        .to_variant()
-        .call("set", &[peer.to_variant(), still.to_variant()]);
-    let mut entry = VarDictionary::new();
-    entry.set("at_ms", now);
-    entry.set("ids", &ids);
-    cache
-        .to_variant()
-        .call("set", &[peer.to_variant(), entry.to_variant()]);
-    out
+    varray![out, vdict! {"at_ms"=>now,"ids"=>ids}, still]
 }
 
 pub(crate) fn scores(
@@ -485,12 +521,17 @@ pub(crate) fn scores(
             float(&interest.call("_score", &[observer.clone(), value, context.clone()]))
         } else if let Some(here) = view {
             let distance = f64::from(here.distance_to(position(&entity)));
-            if grid {
-                priority * (1.0 - (distance / num(interest, "radius").max(1.0)).clamp(0.0, 1.0))
+            if grid || super::exact(interest) {
+                let radius = if grid {
+                    num(interest, "radius")
+                } else {
+                    super::host::radius(interest, &entity)
+                };
+                priority * (1.0 - (distance / radius.max(1.0)).clamp(0.0, 1.0))
             } else {
                 priority / (1.0 + distance * num(interest, "distance_falloff"))
             }
-        } else if grid {
+        } else if grid || super::exact(interest) {
             priority
         } else {
             1.0
@@ -500,7 +541,7 @@ pub(crate) fn scores(
     out
 }
 
-fn far_distance(interest: &mut Obj, entity: &Obj, hooks: u32) -> f64 {
+pub(super) fn far_distance(interest: &mut Obj, entity: &Obj, hooks: u32) -> f64 {
     if hooks & FAR != 0 {
         return float(&interest.call("_far_distance_for", &[entity.to_variant()]));
     }
@@ -642,6 +683,23 @@ pub(crate) fn prioritise(
     if limit <= 0 || count <= limit {
         return entities.clone();
     }
+    rank(interest, observer, entities, limit, context, scores)
+}
+pub(super) fn rank(
+    interest: &mut Obj,
+    observer: &Variant,
+    entities: &Variant,
+    limit: i64,
+    context: &Variant,
+    scores: &VarDictionary,
+) -> Variant {
+    let hooks = RULE.own(interest);
+    let given = if scores.is_empty() {
+        Some(self::scores(interest, observer, entities, context))
+    } else {
+        None
+    };
+    let scores = given.as_ref().unwrap_or(scores);
     let out = empty_like(entities);
     if hooks & RANK != 0 {
         interest.call(

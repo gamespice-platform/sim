@@ -948,3 +948,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 943 | Record final killcam, resolve replay poses and muzzle data in Rust. |
 | 944 | Resolve Zombie Zone class gear, slot selection and defibrillator grants in Rust. |
 | 945 | Equip and restore replay weapons and attachments in Rust. |
+| 946 | Run native network interest strategies, linger, scoring and thinning. |

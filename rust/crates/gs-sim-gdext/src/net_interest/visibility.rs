@@ -23,7 +23,7 @@ pub(super) fn dictionary(set: &Obj) -> VarDictionary {
     }
     out
 }
-fn cluster(set: &Obj, point: Vector3) -> i64 {
+pub(super) fn cluster(set: &Obj, point: Vector3) -> i64 {
     let bounds = set.get("bounds").to::<Aabb>();
     if bounds.has_volume() {
         let lo = bounds.position;
@@ -68,7 +68,7 @@ fn cluster(set: &Obj, point: Vector3) -> i64 {
     }
     -1
 }
-fn sees(set: &Obj, from: i64, to: i64) -> bool {
+pub(super) fn sees(set: &Obj, from: i64, to: i64) -> bool {
     let clusters = super::whole(set, "clusters");
     if !(0..clusters).contains(&from) || !(0..clusters).contains(&to) {
         return true;
