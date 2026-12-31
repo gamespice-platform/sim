@@ -83,7 +83,7 @@ impl GSSimStatGraph {
     /// it was measured in this bucket. The oldest go past [param capacity].
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn push(
+    pub(crate) fn push(
         &mut self,
         arrived: PackedInt64Array,
         departed: PackedInt64Array,
@@ -113,7 +113,7 @@ impl GSSimStatGraph {
     /// Over the last [param window] buckets the bytes in and out and the packets in and out; over all of them
     /// the 90th percentile of the bytes a second in and out, and the highest ping.
     #[func]
-    fn figures(&self, window: i64, bucket_sec: f64) -> PackedFloat64Array {
+    pub(crate) fn figures(&self, window: i64, bucket_sec: f64) -> PackedFloat64Array {
         crate::calls::hit("GSSimStatGraph.figures");
         let f = self.history.figures(window.max(0) as usize, bucket_sec);
         PackedFloat64Array::from(&[
@@ -132,7 +132,7 @@ impl GSSimStatGraph {
     /// lit top on the others.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn channels(
+    pub(crate) fn channels(
         &mut self,
         item: Rid,
         departed: bool,
@@ -163,7 +163,7 @@ impl GSSimStatGraph {
     /// Draws each bucket's slowest frame by part, the wait on top in one of [param grades] (good, fair, poor).
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn frames(
+    pub(crate) fn frames(
         &mut self,
         item: Rid,
         rect: Rect2,
@@ -188,7 +188,7 @@ impl GSSimStatGraph {
     /// drawn in [param colour].
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn ping(
+    pub(crate) fn ping(
         &mut self,
         item: Rid,
         rect: Rect2,
@@ -222,7 +222,7 @@ impl GSSimStatGraph {
 
     /// Draws a dot on every point of the last [method ping] that was measured, and returns them.
     #[func]
-    fn dots(&self, item: Rid, radius: f64, colour: Color) -> PackedVector2Array {
+    pub(crate) fn dots(&self, item: Rid, radius: f64, colour: Color) -> PackedVector2Array {
         crate::calls::hit("GSSimStatGraph.dots");
         if !item.is_invalid() {
             let mut server = RenderingServer::singleton();

@@ -1,5 +1,7 @@
 //! Shared menu input and pointer ownership. A held scoreboard owns its release even
 //! when chat or another overlay opened after the press.
+#[cfg(feature = "present")]
+mod net_stat;
 mod scoreboard;
 use crate::game_frame::obj;
 use crate::net_glue::{flag, whole};
