@@ -10,6 +10,7 @@ use godot::{
     },
     prelude::*,
 };
+mod games;
 type Obj = Gd<Object>;
 static TABLE: Stock = Stock::new(
     "gs_table_view.gd",
@@ -336,14 +337,15 @@ pub struct GSSimScreenNode {
 #[godot_api]
 impl IControl for GSSimScreenNode {
     fn process(&mut self, delta: f64) {
-        if Engine::singleton().is_editor_hint() || !self.base().is_visible() {
-            return;
-        }
         let mut screen = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
         if !SCREEN.extends(&screen) {
+            games::process(&mut screen, delta);
             return;
         }
-        let _free = self.base_mut();
+        if Engine::singleton().is_editor_hint() || !screen.get("visible").booleanize() {
+            return;
+        }
         let since = num(&screen, "_since") + delta;
         screen.set("_since", &since.to_variant());
         if since >= num(&screen, "refresh_sec") {

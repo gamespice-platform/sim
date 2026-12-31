@@ -7,7 +7,7 @@ use godot::prelude::*;
 
 mod a2s;
 mod admission;
-mod dqp;
+pub(super) mod dqp;
 mod source;
 mod web;
 type Obj = Gd<Object>;

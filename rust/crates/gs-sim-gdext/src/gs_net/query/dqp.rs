@@ -14,7 +14,7 @@ static HOST: Stock = Stock::new(
 pub(super) fn claims(data: &PackedByteArray) -> bool {
     data.len() >= HEAD && data.as_slice().starts_with(b"DQP1")
 }
-pub(super) fn json(text: &GString) -> Variant {
+pub(crate) fn json(text: &GString) -> Variant {
     let mut json = Json::new_gd();
     if json.parse(text) == Error::OK {
         json.get_data()
@@ -80,7 +80,7 @@ fn error(txn: i64, code: &str, reason: &str) -> Packets {
 fn challenge(txn: i64, cookie: i64) -> Packets {
     build(0x82, txn, cookie, &PackedByteArray::new(), 0, 0)
 }
-fn parse(data: &PackedByteArray, request: bool) -> Result<VarDictionary, (&'static str, String)> {
+pub(crate) fn parse(data: &PackedByteArray, request: bool) -> Result<VarDictionary, (&'static str, String)> {
     if !claims(data) {
         return Err(("parse", "Not a dot query packet.".into()));
     }

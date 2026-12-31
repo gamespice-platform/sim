@@ -8,6 +8,8 @@ mod arena_join;
 pub(crate) mod arena_roster;
 #[cfg(feature = "net_core")]
 pub(crate) mod batch_calls;
+#[cfg(feature = "net_core")]
+pub(crate) mod browser;
 #[cfg(feature = "interp")]
 pub(crate) mod buffer;
 #[cfg(feature = "interp")]
