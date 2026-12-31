@@ -838,8 +838,7 @@ impl GSSimFlights {
                 .unwrap_or_else(|_| Callable::invalid());
             let kind = trace.get_script().map(|s| s.instance_id());
             let flat = this.bind().kinds.first().copied() == kind && kind.is_some();
-            if flat && trace.call("is_native", &[]).booleanize() {
-                trace.call("prepare", &[]);
+            if flat && crate::flat_trace::prepare(&mut trace).is_some() {
                 let boxes = trace
                     .get("_bvh")
                     .try_to::<Option<Gd<GSSimFlatBvh>>>()

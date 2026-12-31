@@ -87,8 +87,8 @@ fn flight_of(trace: &mut Gd<Object>, ball: &PackedFloat64Array) -> Option<Gd<Obj
     if trace.has_method("flag_flight") {
         return as_object(&trace.call("flag_flight", &[ball.to_variant()]));
     }
+    crate::flat_trace::prepare(trace);
     let corners = trace.get("_corners").try_to::<PackedVector3Array>().ok()?;
-    trace.call("prepare", &[]);
     let world = FlatWorld {
         bvh: trace.get("_bvh").try_to::<Gd<GSSimFlatBvh>>().ok(),
         corners,

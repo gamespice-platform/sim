@@ -95,11 +95,18 @@ pub(super) fn due_stock(game: &mut Obj, key: GString, point: Option<Obj>, tick: 
         }
     }
     if let Some(mut stack) = obj(game, "player_stack") {
-        let choice = stack.call("choose_spawn", vslice![id]);
-        if choice.try_to::<Obj>().is_ok_and(|c| flag(&c, "ok")) {
-            if let Some(value) = choice.try_to::<Obj>().ok().and_then(|c| obj(&c, "value")) {
-                at = value.get("transform").to();
-            }
+        #[cfg(feature = "spawn")]
+        let choice = super::director::choose(&mut stack, id);
+        #[cfg(not(feature = "spawn"))]
+        let choice = stack
+            .call("choose_spawn", vslice![id])
+            .try_to::<Obj>()
+            .ok()
+            .filter(|c| flag(c, "ok"))
+            .and_then(|c| obj(&c, "value"))
+            .map(|c| c.get("transform").to());
+        if let Some(pose) = choice {
+            at = pose;
         } else if point.is_none() {
             godot_warn!("No usable spawn point for player {id}");
         }

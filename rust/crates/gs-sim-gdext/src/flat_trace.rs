@@ -3,6 +3,45 @@
 
 use godot::prelude::*;
 
+/// Rebuild the stock hierarchy only when its box list changed. Keep the engine
+/// mutex shared with a level loader or an extension that calls the script API.
+pub(crate) fn prepare(trace: &mut Gd<Object>) -> Option<Gd<GSSimFlatBvh>> {
+    static TRACE: crate::stock::Stock =
+        crate::stock::Stock::new("gs_trace_flat.gd", &["prepare", "is_native", "repack"]);
+    if !TRACE.extends(trace) || TRACE.own(trace) != 0 {
+        if trace.has_method("is_native") && !trace.call("is_native", &[]).booleanize() {
+            return None;
+        }
+        trace.call("prepare", &[]);
+        return trace.get("_bvh").try_to().ok();
+    }
+    let mut bvh = trace.get("_bvh").try_to::<Gd<GSSimFlatBvh>>().ok()?;
+    let boxes = trace.get("boxes").to::<Array<Aabb>>();
+    let corners = trace.get("_corners").to::<PackedVector3Array>();
+    if !trace.get("_bvh_stale").booleanize() && corners.len() == boxes.len() * 2 {
+        return Some(bvh);
+    }
+    let mut lock = trace.get("_bvh_lock").to::<Gd<Object>>();
+    lock.call("lock", &[]);
+    let boxes = trace.get("boxes").to::<Array<Aabb>>();
+    let mut corners = trace.get("_corners").to::<PackedVector3Array>();
+    let changed = corners.len() != boxes.len() * 2;
+    if changed {
+        corners.clear();
+        for b in boxes.iter_shared() {
+            corners.push(b.position);
+            corners.push(b.position + b.size);
+        }
+        trace.set("_corners", &corners.to_variant());
+    }
+    if changed || trace.get("_bvh_stale").booleanize() {
+        bvh.bind_mut().build(corners);
+        trace.set("_bvh_stale", &false.to_variant());
+    }
+    lock.call("unlock", &[]);
+    Some(bvh)
+}
+
 fn arr(v: Vector3) -> [f32; 3] {
     [v.x, v.y, v.z]
 }

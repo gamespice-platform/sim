@@ -19,6 +19,8 @@ mod bridge_commands;
 mod bullets;
 pub(crate) mod client_bits;
 pub(crate) mod driver;
+#[cfg(feature="spawn")]
+mod director;
 mod driver_parts;
 mod drop_input;
 pub(crate) mod drops;

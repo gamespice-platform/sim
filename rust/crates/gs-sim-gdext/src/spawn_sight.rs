@@ -57,7 +57,7 @@ impl GSSimSpawnSight {
     /// Binds the questions of [param tick]: the map's [param space], the shots' [param mask] and [param exclude], and how high
     /// eyes and heads are. Answers are kept until the tick changes. With [param watched] the rays are kept for [method take_rays].
     #[func]
-    fn begin(
+    pub(crate) fn begin(
         &mut self,
         tick: i64,
         space: Gd<PhysicsDirectSpaceState3D>,
@@ -87,7 +87,7 @@ impl GSSimSpawnSight {
 
     /// [method begin] over a flat trace: its box walk [param bvh] and the ground at [param floor_y] (`-INF` for none).
     #[func]
-    fn begin_flat(&mut self, tick: i64, bvh: Gd<GSSimFlatBvh>, floor_y: f64, eye: f64) {
+    pub(crate) fn begin_flat(&mut self, tick: i64, bvh: Gd<GSSimFlatBvh>, floor_y: f64, eye: f64) {
         crate::calls::hit("GSSimSpawnSight.begin_flat");
         self.at_tick(tick);
         self.space = None;
@@ -100,7 +100,7 @@ impl GSSimSpawnSight {
 
     /// The jail cell of this [method begin]: `GSMapGlassSight`'s members, [param blocks] being its `block_shots`.
     #[func]
-    fn cell(
+    pub(crate) fn cell(
         &mut self,
         glass_mask: u32,
         world_mask: u32,
@@ -131,7 +131,7 @@ impl GSSimSpawnSight {
     /// [param budget] draws (0 = no limit); then one of the seen by its distance to the nearest enemy. [param rng] is rolled as
     /// the script rolls it. Returns the site's index (-1 for none), the draws made, and 1 when every one drawn was seen.
     #[func]
-    fn draw_clear(
+    pub(crate) fn draw_clear(
         &mut self,
         weights: PackedFloat64Array,
         total: f64,
@@ -166,7 +166,7 @@ impl GSSimSpawnSight {
 
     /// Whether an enemy standing at [param from] sees a site at [param to].
     #[func]
-    fn sees(&mut self, from: Vector3, to: Vector3) -> bool {
+    pub(crate) fn sees(&mut self, from: Vector3, to: Vector3) -> bool {
         crate::calls::hit("GSSimSpawnSight.sees");
         self.pair(from, to)
     }
@@ -176,7 +176,12 @@ impl GSSimSpawnSight {
     /// Tells `observer` the rays kept since [method begin] or the last call. When it is the dropped weapons' own
     /// (`ours`), their rays are asked here and only a hit reaches `drops`; a game's own observer gets every ray.
     #[func]
-    fn tell_sight_rays(&mut self, observer: Callable, ours: Callable, drops: Option<Gd<Object>>) {
+    pub(crate) fn tell_sight_rays(
+        &mut self,
+        observer: Callable,
+        ours: Callable,
+        drops: Option<Gd<Object>>,
+    ) {
         crate::calls::hit("GSSimSpawnSight.tell_sight_rays");
         let rays = std::mem::take(&mut self.rays);
         let rays = rays.as_slice();

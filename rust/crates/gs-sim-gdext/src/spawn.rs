@@ -82,7 +82,7 @@ impl GSSimSpawnPick {
     /// min gap, radius, enemy radius, rest seconds, rest floor.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn scatter_field(
+    pub(crate) fn scatter_field(
         &self,
         sites: PackedVector3Array,
         weights: PackedFloat64Array,
@@ -169,7 +169,7 @@ impl GSSimSpawnPick {
     /// Writes on each of [param sites] (`GSSpawnSite.occupants`) how many living [param players] (Fatal Contact's, by id) but
     /// [param except] stand within [param radius] of it. Sites of one id all get the last one's count.
     #[func]
-    fn occupy(&self, sites: AnyArray, players: AnyDictionary, except: i64, radius: f64) {
+    pub(crate) fn occupy(&self, sites: AnyArray, players: AnyDictionary, except: i64, radius: f64) {
         crate::calls::hit("GSSimSpawnPick.occupy");
         KEYS.with(|k| {
             let standing: Vec<[f32; 3]> = players

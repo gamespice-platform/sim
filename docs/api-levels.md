@@ -858,3 +858,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 853 | Route zombie audio and fade updates and Fatal Contact peer and monster events in Rust. |
 | 854 | Read stock fitting reports and Zombie Zone shot classes natively. |
 | 855 | Place held Zombie Zone weapons and support hands in Rust. |
+| 856 | Select Fatal Contact spawn sites, bind sight rays and grant protection natively. |
