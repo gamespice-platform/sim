@@ -9,7 +9,7 @@ pub(crate) mod aim;
 pub(super) mod dress;
 #[cfg(feature = "world_hold")]
 pub(super) use dress::set as set_fit;
-pub(in crate::gs_weapon) mod audio;
+pub(crate) mod audio;
 pub(crate) mod fx;
 pub(in crate::gs_weapon) mod shot;
 
@@ -60,7 +60,7 @@ static ART: Stock = Stock::new(
 );
 const TABLE: &str = "res://addons/zee_weapons/art/zee_weapon_art_table.gd";
 
-fn table() -> Option<VarDictionary> {
+pub(super) fn table() -> Option<VarDictionary> {
     let mut class = godot::tools::try_load::<Script>(TABLE).ok()?;
     let rows = class.get("_table").to::<VarDictionary>();
     if rows.is_empty() {

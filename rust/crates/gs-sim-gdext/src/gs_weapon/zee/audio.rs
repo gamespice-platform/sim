@@ -43,7 +43,7 @@ fn table(class: &Gd<Script>, name: &str) -> VarDictionary {
         .unwrap_or_default()
 }
 
-pub(super) fn class(id: &StringName, kind: &StringName) -> StringName {
+pub(crate) fn class(id: &StringName, kind: &StringName) -> StringName {
     match kind.to_string().as_str() {
         "beam" | "throw" | "swing" => return kind.clone(),
         _ => {}

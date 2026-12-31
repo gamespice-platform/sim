@@ -119,3 +119,25 @@ pub(crate) mod view_hooks;
 pub(crate) mod view_shot;
 pub(crate) use view_shot::follow;
 pub(crate) mod world_shot;
+
+pub(crate) fn projectile_model(id: &godot::prelude::Variant) -> Option<godot::prelude::Gd<godot::classes::Node3D>> {
+    #[cfg(feature = "world_hold")]
+    {
+        use godot::prelude::*;
+        let art = zee::table()?.get(id)?.try_to::<Gd<Object>>().ok()?;
+        let path = art.get("model_path");
+        if path.stringify().len() == 0 {
+            return None;
+        }
+        let mut model = model_cache::instance(&path, true)?;
+        let mut transform = appearance::transform(&art, "world", true);
+        transform.origin = Vector3::ZERO;
+        model.set_transform(transform);
+        Some(model)
+    }
+    #[cfg(not(feature = "world_hold"))]
+    {
+        let _ = id;
+        None
+    }
+}

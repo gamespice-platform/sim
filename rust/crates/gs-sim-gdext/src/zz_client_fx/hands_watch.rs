@@ -202,7 +202,7 @@ fn layered(shots: &mut Obj, id: &StringName, kind: i64, at: Vector3) -> bool {
     if !class.get("_classes_read").booleanize() {
         rows = class.call("_pack_classes", &[]).to()
     }
-    let Ok(mut stock) =
+    let Ok(stock) =
         godot::tools::try_load::<Script>("res://addons/gs_audio/core/gs_audio_shot_stock.gd")
     else {
         return false;
@@ -226,7 +226,7 @@ fn layered(shots: &mut Obj, id: &StringName, kind: i64, at: Vector3) -> bool {
         }
         .into()
     }
-    let name = stock.call("id_of", &vslice![named]).to::<StringName>();
+    let name = StringName::from(format!("shot_{named}"));
     let suppressed = id == "zz_vss";
     if !player.get("_native").is_nil() {
         return crate::shot_report::fire_layers(&player, &name, at, suppressed, 0.0);
@@ -273,13 +273,80 @@ fn dry(node: &mut Obj, who: &Obj) {
     );
 }
 
+fn watched(node: &Obj, id: &Variant) -> Option<bool> {
+    if let Some(viewer) = object(node.get("viewer")) {
+        let name = id.to::<StringName>();
+        return Some(
+            name == "local"
+                || name
+                    .to_string()
+                    .strip_prefix('u')
+                    .and_then(|key| key.parse::<i64>().ok())
+                    .is_some_and(|session| session == viewer.get("_watch_id").to::<i64>()),
+        );
+    }
+    let mine = node.get("mine").to::<Callable>();
+    mine.is_valid()
+        .then(|| mine.call(std::slice::from_ref(id)).booleanize())
+}
+
+fn player(node: &Obj, id: &StringName) -> Option<Obj> {
+    let game = object(node.get("game"))?;
+    game.get("players")
+        .try_to::<AnyDictionary>()
+        .ok()?
+        .get(id)
+        .and_then(object)
+}
+
+fn hit(node: &mut Obj, who: &Obj, point: Vector3) {
+    if says_again(node, &["hit"]) {
+        node.call("hit", &vslice![who, point]);
+        return;
+    }
+    hit_stock(node, who, point);
+}
+
+fn hit_stock(node: &mut Obj, who: &Obj, point: Vector3) {
+    let Some(mut audio) = object(node.get("audio")) else {
+        return;
+    };
+    let id = held(who);
+    let class = crate::gs_weapon::zee::audio::class(&id, &StringName::default());
+    let blade = matches!(
+        id.to_string().as_str(),
+        "zz_axe"
+            | "zz_machete"
+            | "zz_knife"
+            | "longsword"
+            | "dagger"
+            | "battle_axe"
+            | "war_axe"
+            | "double_axe"
+    );
+    if id != "bow" && (blade || class == "swing" || class == "bash") {
+        at(&mut audio, &StringName::from("zz_melee_hit"), point);
+        node.emit_signal(
+            "heard",
+            &vslice![who.get("player_id"), StringName::from("hit")],
+        );
+    }
+}
+
+fn heard(node: &mut Obj, who: &Obj, was_hit: bool, point: Vector3) {
+    if was_hit {
+        hit(node, who, point);
+    } else {
+        dry(node, who);
+    }
+}
+
 fn change(node: &mut Obj, players: &AnyDictionary, id: Variant, held: StringName, what: i64) {
     if says_again(node, &["_on_change"]) {
         node.call("_on_change", &vslice![id, held, what]);
         return;
     }
-    let mine = node.get("mine").to::<Callable>();
-    if mine.is_valid() && mine.call(std::slice::from_ref(&id)).booleanize() {
+    if watched(node, &id) == Some(true) {
         return;
     }
     let Some(who) = players.get(&id).and_then(object) else {
@@ -349,7 +416,69 @@ impl INode for GSSimZzHandsSoundsNode {
 }
 
 #[godot_api]
+impl GSSimZzHandsSoundsNode {
+    #[func(gd_self)]
+    fn hand_hit_landed(
+        this: Gd<Self>,
+        id: StringName,
+        _victim: i64,
+        _amount: f64,
+        point: Vector3,
+        _killed: bool,
+        _headshot: bool,
+    ) {
+        let mut node = this.upcast::<Object>();
+        if watched(&node, &id.to_variant()) == Some(false)
+            && let Some(who) = player(&node, &id)
+        {
+            hit(&mut node, &who, point);
+        }
+    }
+}
+
+#[godot_api]
 impl GSSimZzHandsWatch {
+    #[func]
+    fn mirror_used(&self, session: i64, _times: i64, kind: i64, client: Obj) {
+        if session == client.get("_watch_id").to::<i64>() {
+            return;
+        }
+        let id = StringName::from(format!("u{session}"));
+        if let Some(mut hands) = object(client.get("hands"))
+            && let Some(who) = player(&client, &id)
+        {
+            report(&mut hands, &who, kind);
+        }
+    }
+
+    #[func]
+    fn mirror_heard(&self, session: i64, was_hit: bool, point: Vector3, client: Obj) {
+        let id = StringName::from(format!("u{session}"));
+        if let Some(mut hands) = object(client.get("hands"))
+            && let Some(who) = player(&client, &id)
+        {
+            if says_again(&hands, &["reported"]) {
+                hands.call("reported", &vslice![who, was_hit, point]);
+            } else {
+                heard(&mut hands, &who, was_hit, point);
+            }
+        }
+    }
+
+    #[func]
+    fn reported(mut node: Obj, who: Option<Obj>, was_hit: bool, point: Vector3) {
+        if let Some(who) = who {
+            heard(&mut node, &who, was_hit, point);
+        }
+    }
+
+    #[func]
+    fn hit(mut node: Obj, who: Option<Obj>, point: Vector3) {
+        if let Some(who) = who {
+            hit_stock(&mut node, &who, point);
+        }
+    }
+
     #[func(gd_self)]
     fn watch(mut this: Gd<Self>, mut node: Obj) {
         if node.get("_fx").is_nil() {
