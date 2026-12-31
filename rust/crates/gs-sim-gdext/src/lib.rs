@@ -735,6 +735,8 @@ mod map_entities;
 mod map_logic;
 #[cfg(feature = "movers")]
 mod map_actions;
+#[cfg(feature = "movers")]
+mod map_runtime;
 mod map_prop_batch;
 #[cfg(feature = "movers")]
 mod map_io;

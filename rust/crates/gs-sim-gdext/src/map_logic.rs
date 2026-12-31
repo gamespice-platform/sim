@@ -164,7 +164,7 @@ fn counter(io: &mut Obj, node: &mut Obj, name: &str, param: f64, actor: &Variant
     true
 }
 
-fn draw(stream: &mut Obj, count: usize) -> usize {
+pub(crate) fn draw(stream: &mut Obj, count: usize) -> usize {
     if STREAM.own(stream) != 0 {
         return stream
             .call("next_range_i", &vslice![0i64, count as i64 - 1])

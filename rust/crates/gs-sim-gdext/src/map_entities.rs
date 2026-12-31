@@ -595,6 +595,8 @@ fn accept_stock(
         answer
     } else if let Some(answer) = crate::map_actions::input(io, node, &name, &value, actor) {
         answer
+    } else if let Some(answer) = crate::map_runtime::input(io, node, &name, &value, actor, caller) {
+        answer
     } else if RELAY.extends(node) && RELAY.own(node) == 0 {
         relay(io, node, &name, actor)
     } else if PUSH.extends(node) && PUSH.own(node) == 0 {

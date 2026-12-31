@@ -9,6 +9,18 @@ use crate::map_shots::effect;
 use crate::stock::Stock;
 
 type Obj = Gd<Object>;
+static MEASURE: Stock = Stock::new(
+    "gs_map_measure_movement.gd",
+    &["_input", "pairing", "_enabled_changed", "_announce"],
+);
+static SPAWN: Stock = Stock::new("gs_map_team_spawn.gd", &["side", "_enabled_changed"]);
+static PROP: Stock = Stock::new("gs_map_prop_dynamic.gd", &["_input"]);
+static NPC: Stock = Stock::new("gs_map_npc_stub.gd", &["_input"]);
+static VIEW: Stock = Stock::new(
+    "gs_map_view_control.gd",
+    &["_input", "has_spawnflag", "key_float"],
+);
+static IO: Stock = Stock::new("gs_map_io.gd", &["schedule_self"]);
 static TEXT: Stock = Stock::new(
     "gs_map_game_text.gd",
     &["_input", "key_float", "has_spawnflag"],
@@ -326,6 +338,93 @@ pub(crate) fn input(
                 }
             }
         }
+    } else if stock(&MEASURE, node) {
+        if !matches!(
+            name,
+            "setmeasurereference" | "setmeasuretarget" | "settargetreference" | "settargetscale"
+        ) {
+            return Some(false);
+        }
+        node.get("keys")
+            .to::<VarDictionary>()
+            .set(&name[3..], param.to_string().trim());
+        if flag(node, "enabled") {
+            measure(io, node, true);
+        }
+    } else if stock(&PROP, node) {
+        let mut data = named(node);
+        match name {
+            "setanimation" | "setdefaultanimation" => {
+                data.set("animation", param.to_string().trim());
+                data.set("default", name == "setdefaultanimation");
+                event(io, "prop_animation", data);
+            }
+            "skin" => {
+                data.set("skin", param.to_int());
+                event(io, "prop_skin", data);
+            }
+            "enablecollision" | "disablecollision" => {
+                if let Ok(model) = node.get("node").try_to::<Gd<Node>>() {
+                    crate::map_entities::solid(model, name == "enablecollision");
+                }
+            }
+            "break" => {
+                output(io, node, "OnBreak", actor.clone(), GString::new());
+                crate::map_entities::kill(io, node);
+            }
+            _ => return Some(false),
+        }
+    } else if stock(&NPC, node) {
+        if name != "sethealth" {
+            return Some(false);
+        }
+        let health = param.to_float().to_variant();
+        node.set("health", &health);
+        let mut data = named(node);
+        data.set("classname", node.get("classname"));
+        data.set("health", &health);
+        event(io, "npc_health", data);
+        report(io, node, "health", node.get("health"));
+    } else if stock(&VIEW, node) {
+        match name {
+            "enable" => {
+                node.set("_active", &true.to_variant());
+                let at = origin(node, io);
+                let flags = value(node, "spawnflags", 0.0) as i64;
+                event(
+                    io,
+                    "view_control",
+                    vdict! {"entity"=>index,"enabled"=>true,"at"=>at,"target"=>key(node,"target"),
+                    "moveto"=>key(node,"moveto"),"fov"=>value(node,"fov",90.0),"freeze"=>flags&4!=0,"activator"=>actor},
+                );
+                let hold = value(node, "wait", 10.0);
+                if value(node, "spawnflags", 0.0) as i64 & 8 == 0 && hold > 0.0 {
+                    if IO.own(io) != 0 {
+                        io.call("schedule_self", &vslice![node, "_endview", "", hold]);
+                    } else {
+                        crate::map_queue::schedule(
+                            io,
+                            node.clone(),
+                            "_endview".into(),
+                            GString::new(),
+                            hold,
+                        );
+                    }
+                }
+            }
+            "disable" | "_endview" => {
+                if flag(node, "_active") {
+                    node.set("_active", &false.to_variant());
+                    event(
+                        io,
+                        "view_control",
+                        vdict! {"entity"=>index,"enabled"=>false,"activator"=>actor},
+                    );
+                    output(io, node, "OnEndFollow", actor.clone(), GString::new());
+                }
+            }
+            _ => return Some(false),
+        }
     } else if stock(&FILTER, node) {
         if name != "testactivator" {
             return Some(false);
@@ -402,7 +501,35 @@ pub(crate) fn release(io: &mut Obj, node: &mut Obj) {
     node.set("player", &Variant::nil());
 }
 
+fn measure(io: &mut Obj, node: &Obj, on: bool) {
+    let pairing = vdict! {"measure"=>key(node,"measuretarget"),"measure_reference"=>key(node,"measurereference"),
+    "target"=>key(node,"target"),"target_reference"=>key(node,"targetreference"),
+    "scale"=>value(node,"targetscale",1.0),"position"=>key(node,"shouldoutputposition").to_float()!=0.0};
+    event(
+        io,
+        "measure_movement",
+        vdict! {"entity"=>node.get("index"),"on"=>on,"pairing"=>pairing},
+    );
+}
+
 pub(crate) fn enabled(io: &mut Obj, node: &Obj, on: bool) -> bool {
+    if stock(&MEASURE, node) {
+        measure(io, node, on);
+        return true;
+    }
+    if stock(&SPAWN, node) {
+        let team = if flag(node, "alive") && flag(node, "enabled") {
+            whole(node, "team")
+        } else {
+            0
+        };
+        event(
+            io,
+            "team_spawn",
+            vdict! {"entity"=>node.get("index"),"team"=>team},
+        );
+        return true;
+    }
     if !stock(&EFFECT, node) {
         return false;
     }
