@@ -660,3 +660,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 655 | Handle Hide and Seek bridge, input, voice, clock and packet routing in Rust. |
 | 656 | Fit weapon sight lines and update model aim in Rust. |
 | 657 | Own Smash Copter world, rotor, client and HUD engine callbacks in Rust. |
+| 658 | Calculate iron sight lines, markers and grip spans in Rust. |

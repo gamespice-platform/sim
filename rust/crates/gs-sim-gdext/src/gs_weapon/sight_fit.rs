@@ -35,10 +35,7 @@ fn measured(
     let own = art.get("sight_own").booleanize();
     let iron = art.get("iron_sight").booleanize();
     if zee {
-        let mut sight = script(IRON)?;
-        let mut line = sight
-            .call("from_marks", &vslice![weapon, holder, forward])
-            .to::<VarDictionary>();
+        let mut line = super::measure::marked(weapon, holder, forward);
         if !line.is_empty() {
             line.extend_dictionary(dressed, true);
         } else if !dressed.is_empty() {
@@ -89,9 +86,19 @@ fn measured(
         .call("_line_key", &vslice![art, weapon, holder, basis])
         .to::<GString>();
     let mut cache = fit.get("_lines").to::<VarDictionary>();
-    let found = cache
-        .get(&key)
-        .unwrap_or_else(|| fit.call("_measure_line", &vslice![art, weapon, holder, basis]));
+    let found = cache.get(&key).unwrap_or_else(|| {
+        let mut line = super::measure::marked(weapon, holder, forward);
+        if line.is_empty() && own {
+            line = fit
+                .call("_own_line", &vslice![art, weapon, holder, basis])
+                .to();
+        }
+        let built = line.is_empty() && iron;
+        if built {
+            line = super::measure::line(weapon, holder, forward);
+        }
+        varray![line, built].to_variant()
+    });
     if !key.is_empty() {
         cache.set(&key, &found);
     }
@@ -110,11 +117,8 @@ fn measured(
             line = dressed.duplicate_shallow();
             let rear = line.at("rear").to::<Vector3>();
             let axis = forward.normalized_or_zero();
-            let faces = script(IRON)?.call("faces_of", &vslice![weapon, holder]);
-            let range = script("res://addons/fc_weapons/view/aw_face_extent.gd")?
-                .call("range_along", &vslice![faces, axis])
-                .to::<Vector2>();
-            line.set("back", rear + axis * (range.x - rear.dot(axis)).min(0.0));
+            let back = super::measure::back(weapon, holder, axis);
+            line.set("back", rear + axis * (back - rear.dot(axis)).min(0.0));
             built = false;
         }
         line.set("fitted", true);
@@ -182,7 +186,7 @@ fn fit(
     if built {
         let ring = ((relief + span) * 4.8f64.to_radians().tan() / scale).clamp(0.02, 0.12);
         let mut iron = super::sight_fit::script(IRON)?;
-        line = iron.call("with_ring", &vslice![line, ring]).to();
+        line = super::measure::ring(line, ring);
         sight = iron.call("build", &vslice![line, forward]);
     } else if dot > 0.0 && line.get("post").is_some_and(|v| v.booleanize()) {
         let radius = (relief + span) * dot.to_radians().tan() / scale;
