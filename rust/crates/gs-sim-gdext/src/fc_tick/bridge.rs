@@ -166,14 +166,24 @@ impl GSSimFcBridge {
             return;
         };
         let ready = bridge.get("_ready_peers");
-        let bytes = bytes.to_variant();
+        let mut send = |peer: Variant| {
+            #[cfg(feature = "net_core")]
+            crate::gs_net::game_link::send(
+                &mut link,
+                crate::gs_net::game_link::Route::Props,
+                int(&peer),
+                bytes.clone(),
+            );
+            #[cfg(not(feature = "net_core"))]
+            link.call("send_props", &[peer, bytes.to_variant()]);
+        };
         if let Ok(peers) = ready.try_to::<AnyDictionary>() {
             for (peer, _) in peers.iter_shared() {
-                link.call("send_props", &[peer, bytes.clone()]);
+                send(peer);
             }
         } else if let Ok(peers) = ready.try_to::<AnyArray>() {
             for peer in peers.iter_shared() {
-                link.call("send_props", &[peer, bytes.clone()]);
+                send(peer);
             }
         }
     }

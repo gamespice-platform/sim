@@ -481,3 +481,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 476 | Encode Fatal Contact events, hits, match state and respawn requests in Rust. |
 | 477 | Run native weapon action poses, muzzle follow and shot effects. |
 | 478 | Run Wipeout map movement, damage, use and replay in Rust. |
+| 479 | Dispatch Fatal Contact requests, voice and prop updates natively. |

@@ -27,7 +27,8 @@ pub(crate) fn event(bridge: &mut Obj, peer: i64, kind: i64, body: PackedByteArra
 const UNRELIABLE: i64 = 1;
 /// `FcEvent.NAME`, `KIND_BITS`, and the largest body a client reads.
 const EVENT: &str = "arena.event";
-const KIND_BITS: u32 = 5;
+const REQUEST: &str = "arena.request";
+const KIND_BITS: i64 = 5;
 const MAX_BODY: usize = 1 << 20;
 
 names!(Names {
@@ -71,7 +72,7 @@ impl GSSimFcSend {
         if peers.is_empty() {
             return;
         }
-        let payload = me.bytes(&net, kind, &body);
+        let payload = me.bytes(&net, kind, &body, EVENT, MAX_BODY);
         if payload.is_empty() {
             return;
         }
@@ -92,8 +93,35 @@ impl GSSimFcSend {
     fn encode(&self, bridge: Obj, kind: i64, body: PackedByteArray) -> PackedByteArray {
         crate::calls::hit("GSSimFcSend.encode");
         held::<Object>(&bridge, &self.k.net)
-            .map(|net| self.bytes(&net, kind, &body))
+            .map(|net| self.bytes(&net, kind, &body, EVENT, MAX_BODY))
             .unwrap_or_default()
+    }
+
+    /// A client's request goes to the authority, with the same simulated delay as its inputs.
+    #[func]
+    fn request(&self, bridge: Obj, kind: i64, body: PackedByteArray) {
+        let Some(net) = held::<Object>(&bridge, &self.k.net) else {
+            return;
+        };
+        if read::<bool>(&net, &self.k.is_server) {
+            return;
+        }
+        let Some(mut link) = alive::<Object>(&bridge, &self.k.link) else {
+            return;
+        };
+        let payload = self.bytes(&net, kind, &body, REQUEST, 2048);
+        if payload.is_empty() {
+            return;
+        }
+        if let Some(latency) = crate::game_frame::obj(&net, "latency")
+            && crate::game_frame::num(&latency, "_effective") > 0.0
+        {
+            let sender =
+                Callable::from_object_method(&link, "send_request").bind(&[payload.to_variant()]);
+            crate::net_latency::hold(&latency, &sender.to_variant());
+        } else {
+            send(&mut link, Route::Request, 1, payload);
+        }
     }
 
     /// Where gs-net's outgoing bytes go (`GSNetManager.send_fn`). Over a socket only a peer that said READY gets any:
@@ -179,47 +207,35 @@ impl GSSimFcSend {
         true
     }
 
-    /// `FcEvent` framed as `GSNetMessageRegistry.encode` does: the id (32 bits), the message's length in bits (varint),
-    /// aligned, then the kind, the body's length (varint), aligned, and the body.
-    fn bytes(&self, net: &Obj, kind: i64, body: &PackedByteArray) -> PackedByteArray {
-        let k = &self.k;
-        let id = held::<Object>(net, &k.messages).map_or(-1, |mut messages| {
-            let name = StringName::from(EVENT).to_variant();
-            crate::net_glue::id_in(&mut messages, &name)
+    /// The registry id and bit count precede the aligned message body.
+    fn bytes(
+        &self,
+        net: &Obj,
+        kind: i64,
+        body: &PackedByteArray,
+        message: &str,
+        max_body: usize,
+    ) -> PackedByteArray {
+        let id = held::<Object>(net, &self.k.messages).map_or(-1, |mut messages| {
+            crate::net_glue::id_in(&mut messages, &StringName::from(message).to_variant())
         });
-        if id < 0 || body.len() > MAX_BODY {
+        if id < 0 || body.len() > max_body {
             godot_warn!(
-                "[fc.net] could not encode an event: kind {kind}, {} bytes",
+                "[fc.net] could not encode {message}: kind {kind}, {} bytes",
                 body.len()
             );
             return PackedByteArray::new();
         }
-        let kind = kind as u64 & ((1 << KIND_BITS) - 1);
-        let mut head = Vec::with_capacity(8);
-        varint(&mut head, kind, KIND_BITS, body.len() as u64);
-        let mut out = Vec::with_capacity(body.len() + 16);
-        out.extend_from_slice(&(id as u32).to_le_bytes());
-        varint(&mut out, 0, 0, ((head.len() + body.len()) * 8) as u64);
-        out.extend_from_slice(&head);
-        out.extend_from_slice(body.as_slice());
-        PackedByteArray::from(out)
+        let mut inner = gs_sim_snapshot::Writer::new();
+        inner.write_bits(kind, KIND_BITS);
+        inner.write_bytes(body.as_slice());
+        let mut out = gs_sim_snapshot::Writer::new();
+        out.write_bits(id, crate::net_packets::ID_BITS);
+        out.write_varint(inner.bit_pos as i64);
+        out.align();
+        out.append_aligned(&inner.bytes);
+        PackedByteArray::from(out.bytes)
     }
-}
-
-/// `value` in groups of 7 bits, low first, behind `bits` bits of `before`; padded to a whole byte.
-fn varint(out: &mut Vec<u8>, before: u64, mut bits: u32, mut value: u64) {
-    let mut packed = before;
-    loop {
-        let more = value > 0x7F;
-        packed |= ((value & 0x7F) | (u64::from(more) << 7)) << bits;
-        bits += 8;
-        value >>= 7;
-        if !more {
-            break;
-        }
-    }
-    let count = bits.div_ceil(8) as usize;
-    out.extend_from_slice(&packed.to_le_bytes()[..count]);
 }
 
 fn read_callable(of: &Obj, name: &StringName) -> Callable {

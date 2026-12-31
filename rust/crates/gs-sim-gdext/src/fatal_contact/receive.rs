@@ -21,11 +21,52 @@ pub(crate) fn incoming(
     use crate::gs_net::game_link::Route;
     static BRIDGE: crate::stock::Stock = crate::stock::Stock::new(
         "fc_net_bridge.gd",
-        &["receive_input", "receive_request", "_heard"],
+        &[
+            "receive_input",
+            "receive_request",
+            "_heard",
+            "receive_voice",
+            "receive_voice_frame",
+            "receive_props",
+        ],
     );
     let hooks = BRIDGE.own(bridge);
     if !BRIDGE.extends(bridge) {
         return false;
+    }
+    if matches!(route, Route::Voice | Route::VoiceFrame) {
+        let is_voice = matches!(route, Route::Voice);
+        if hooks & (if is_voice { 8 } else { 16 }) != 0 {
+            return false;
+        }
+        let name = if is_voice {
+            "voice_in_fn"
+        } else {
+            "voice_relay_fn"
+        };
+        let Ok(voice) = bridge.get(name).try_to::<Callable>() else {
+            return true;
+        };
+        if voice.is_valid() {
+            if is_voice {
+                voice.call(&[payload.to_variant()]);
+            } else {
+                voice.call(&[peer.to_variant(), payload.to_variant()]);
+            }
+        }
+        return true;
+    }
+    if matches!(route, Route::Props) && hooks & 32 == 0 {
+        let Some(net) = crate::game_frame::obj(bridge, "net") else {
+            return true;
+        };
+        if net.get("is_server").booleanize() || crate::game_frame::obj(bridge, "game").is_none() {
+            return true;
+        }
+        if let Some(side) = crate::game_frame::obj(bridge, "_props_net") {
+            props_moved(&side, payload);
+        }
+        return true;
     }
     let Ok(receiver) = bridge.get("_receive_native").try_to::<Gd<GSSimFcReceive>>() else {
         return false;
@@ -50,6 +91,28 @@ pub(crate) fn incoming(
         _ => return false,
     }
     true
+}
+
+fn props_moved(side: &Obj, bytes: PackedByteArray) {
+    static PROPS: crate::stock::Stock = crate::stock::Stock::new("fc_net_props.gd", &["moved"]);
+    if !PROPS.extends(side) || PROPS.own(side) != 0 {
+        side.clone().call("moved", &[bytes.to_variant()]);
+        return;
+    }
+    let Some(mut field) = crate::game_frame::obj(side, "_field") else {
+        return;
+    };
+    if bytes.len() < 2 || i64::from(bytes[bytes.len() - 1]) != int(side, "_told_epoch") {
+        return;
+    }
+    let map = crate::game_frame::obj(side, "bridge")
+        .and_then(|bridge| crate::game_frame::obj(&bridge, "game"))
+        .and_then(|game| crate::game_frame::obj(&game, "map"));
+    if !map.is_some_and(|map| map.get("id").stringify() == side.get("_told_map").stringify()) {
+        return;
+    }
+    let data = bytes.subarray(..bytes.len() - 1);
+    field.call("receive", &[data.to_variant()]);
 }
 
 names!(Names {

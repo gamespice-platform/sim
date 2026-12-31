@@ -28,6 +28,8 @@ pub(crate) enum Route {
     Input,
     Request,
     Voice,
+    Props,
+    VoiceFrame,
 }
 
 impl Route {
@@ -74,6 +76,15 @@ impl Route {
                 "requests_sent",
                 "requests_received",
             ),
+            Self::Props => ("props", "send_props", "_net_props", "receive_props", "", ""),
+            Self::VoiceFrame => (
+                "voice_frame",
+                "send_voice_frame",
+                "_net_voice_frame",
+                "receive_voice_frame",
+                "voice_sent",
+                "voice_received",
+            ),
             Self::Voice => (
                 "voice",
                 "send_voice",
@@ -92,12 +103,14 @@ impl Route {
             "input" => Some(Self::Input),
             "request" => Some(Self::Request),
             "voice" => Some(Self::Voice),
+            "props" => Some(Self::Props),
+            "voice_frame" => Some(Self::VoiceFrame),
             _ => None,
         }
     }
 
     fn client_to_server(self) -> bool {
-        matches!(self, Self::Input | Self::Request)
+        matches!(self, Self::Input | Self::Request | Self::VoiceFrame)
     }
 }
 
@@ -204,7 +217,13 @@ fn cost(link: &Obj, kind: StringName, direction: i64, payload: &PackedByteArray)
 pub(crate) fn send(link: &mut Obj, route: Route, peer: i64, payload: PackedByteArray) {
     let (_, method, _, _, _, _) = route.names();
     let hooks = LINK.own(link);
-    if !LINK.extends(link) || hooks & (1 << route as u32) != 0 {
+    static FC: Stock = Stock::new("fc_net_link.gd", &["send_props", "send_voice_frame"]);
+    let replaced = match route {
+        Route::Props => FC.own(link) & 1 != 0,
+        Route::VoiceFrame => FC.own(link) & 2 != 0,
+        _ => hooks & (1 << route as u32) != 0,
+    };
+    if !LINK.extends(link) || replaced {
         if route.client_to_server() {
             link.call(method, &[payload.to_variant()]);
         } else {
@@ -218,6 +237,10 @@ pub(crate) fn send(link: &mut Obj, route: Route, peer: i64, payload: PackedByteA
 fn send_stock(link: &mut Obj, route: Route, peer: i64, payload: PackedByteArray) {
     let (kind, _, rpc, _, sent, _) = route.names();
     let hooks = LINK.own(link);
+    let fc = flag(link, "_fc_transport");
+    if (matches!(route, Route::Props) || (fc && matches!(route, Route::Voice))) && peer <= 0 {
+        return;
+    }
     let back = loopback(link);
     let looped = back.is_valid();
     let on = if hooks & 32 != 0 {
@@ -228,10 +251,21 @@ fn send_stock(link: &mut Obj, route: Route, peer: i64, payload: PackedByteArray)
     if !on {
         return;
     }
-    add(link, sent, 1);
+    if !sent.is_empty() {
+        add(link, sent, 1);
+    }
     let kind = StringName::from(kind);
-    cost(link, kind.clone(), 1, &payload);
-    let voice = matches!(route, Route::Voice);
+    cost(
+        link,
+        if matches!(route, Route::VoiceFrame) {
+            StringName::from("voice")
+        } else {
+            kind.clone()
+        },
+        1,
+        &payload,
+    );
+    let voice = matches!(route, Route::Voice) && !fc;
     let server = flag(link, "is_server");
     let peer = if route.client_to_server() || (voice && !server) {
         1
@@ -287,8 +321,19 @@ fn receive(mut link: Obj, route: Route, peer: i64, payload: PackedByteArray, loo
     {
         return;
     }
-    add(&mut link, counter, 1);
-    cost(&link, StringName::from(kind), 0, &payload);
+    if !counter.is_empty() {
+        add(&mut link, counter, 1);
+    }
+    cost(
+        &link,
+        StringName::from(if matches!(route, Route::VoiceFrame) {
+            "voice"
+        } else {
+            kind
+        }),
+        0,
+        &payload,
+    );
     let Some(mut bridge) = bridge else { return };
     #[cfg(feature = "present")]
     if flag(&link, "_fc_transport")
@@ -296,7 +341,9 @@ fn receive(mut link: Obj, route: Route, peer: i64, payload: PackedByteArray, loo
     {
         return;
     }
-    if route.client_to_server() || (matches!(route, Route::Voice) && !looped) {
+    if route.client_to_server()
+        || (matches!(route, Route::Voice) && !looped && !flag(&link, "_fc_transport"))
+    {
         bridge.call(method, &[peer.to_variant(), payload.to_variant()]);
     } else {
         bridge.call(method, &[payload.to_variant()]);
@@ -345,6 +392,16 @@ impl GSSimGameNetLink {
     #[func(gd_self)]
     fn send_voice(this: Gd<Self>, peer_id: i64, payload: PackedByteArray) {
         send_stock(&mut this.upcast::<Object>(), Route::Voice, peer_id, payload);
+    }
+
+    #[func(gd_self)]
+    fn send_props(this: Gd<Self>, peer_id: i64, payload: PackedByteArray) {
+        send_stock(&mut this.upcast::<Object>(), Route::Props, peer_id, payload);
+    }
+
+    #[func(gd_self)]
+    fn send_voice_frame(this: Gd<Self>, payload: PackedByteArray) {
+        send_stock(&mut this.upcast::<Object>(), Route::VoiceFrame, 1, payload);
     }
 
     /// The peer is always taken from Godot's transport for a remote command or request.
