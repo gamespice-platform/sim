@@ -62,7 +62,7 @@ fn replayed(host: &Obj) -> Option<(AnyArray, i64)> {
             .try_to::<godot::builtin::AnyDictionary>()
             .ok()?;
         return Some((
-            everybody.values_array().upcast_any_array(),
+            everybody.values_array(),
             int(&client, "_killcam_camera"),
         ));
     }

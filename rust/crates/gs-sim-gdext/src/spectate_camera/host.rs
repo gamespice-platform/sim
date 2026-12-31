@@ -310,6 +310,17 @@ pub(crate) fn line_for(host: &mut Obj, id: &Variant) -> Variant {
         host.call("line_for", std::slice::from_ref(id))
     }
 }
+/// Smash Copter's overview from its world's phase: 1 over the showdown (handover and fight), else 0 over the field.
+fn smash_overview(host: &Obj) -> Option<Variant> {
+    static SC: crate::stock::Stock = crate::stock::Stock::new("sc_spectate.gd", &["_fixed_index"]);
+    if !SC.extends(host) {
+        return None;
+    }
+    let phase = crate::game_frame::obj(host, "world")
+        .map_or(0, |world| world.get("phase").to::<i64>());
+    Some(i64::from(matches!(phase, 2 | 3)).to_variant())
+}
+
 pub(crate) fn camera(host: &Obj, key: GString) -> Transform3D {
     let Some((manager, mut view)) = view(host, &key) else {
         return Transform3D::IDENTITY;
@@ -319,7 +330,8 @@ pub(crate) fn camera(host: &Obj, key: GString) -> Transform3D {
         return Transform3D::IDENTITY;
     }
     if mode == 3
-        && let Some(fixed) = call(host, "fixed_index_fn", &key)
+        && let Some(fixed) =
+            call(host, "fixed_index_fn", &key).or_else(|| smash_overview(host))
     {
         view.set("fixed_index", &fixed);
     }
