@@ -5,8 +5,10 @@ use godot::classes::{
     mesh::{ArrayFormat, ArrayType},
 };
 use godot::prelude::*;
+mod cap;
 mod mirror;
 mod reshape;
+mod smooth;
 pub(super) type Skel = Gd<Skeleton3D>;
 type SkinRef = Gd<Skin>;
 pub(super) type Instance = Gd<MeshInstance3D>;
@@ -313,16 +315,7 @@ fn reduce(rig: &mut Rig, mesh: &Instance, sk: &Skel, source: &Gd<Mesh>, index: i
 }
 
 fn cap(rig: &mut Rig, mesh: &Instance, sk: &Skel, source: &Gd<Mesh>, surface: i32) {
-    let Ok(mut class) = try_load::<Script>("res://addons/gs_player_char/nodes/gs_view_arms_cap.gd")
-    else {
-        return;
-    };
-    let arrays = class
-        .call(
-            "cut_and_cap",
-            &vslice![rig.get("_strip_arrays"), rig.get("_strip_cut")],
-        )
-        .to::<VarArray>();
+    let arrays = cap::cut(rig.get("_strip_arrays").to(), rig.get("_strip_cut").to());
     let mut one = arrays.duplicate_shallow();
     let kept = keep(&arrays, sk, mesh.get_skin(), LEFT);
     one.set(ArrayType::INDEX.ord() as usize, &kept.to_variant());
@@ -352,15 +345,11 @@ pub(super) fn step(rig: &mut Rig) -> bool {
             2
         }
         2 => {
-            if let Ok(mut class) =
-                try_load::<Script>("res://addons/gs_player_char/nodes/gs_view_arms_smooth.gd")
-            {
-                let arrays = class.call(
-                    "subdivide",
-                    &vslice![rig.get("_strip_arrays"), rig.get("sleeve_smooth_levels")],
-                );
-                rig.set("_strip_arrays", &arrays);
-            }
+            let arrays = smooth::subdivide(
+                rig.get("_strip_arrays").to(),
+                rig.get("sleeve_smooth_levels").to(),
+            );
+            rig.set("_strip_arrays", &arrays.to_variant());
             3
         }
         3 => {
