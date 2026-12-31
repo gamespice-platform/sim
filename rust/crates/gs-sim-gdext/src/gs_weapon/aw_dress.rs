@@ -1,5 +1,6 @@
 //! Arena models' completed fittings, sockets and sight geometry.
 pub(super) mod art;
+pub(crate) mod models;
 use super::{aw_sound, fitting, rig_hooks::GSSimRigHooks, zee::dress};
 use crate::stock::Stock;
 use godot::classes::Script;

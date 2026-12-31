@@ -1,3 +1,4 @@
+pub(super) mod dress;
 use super::{shot, view::GSSimModernView};
 use crate::stock::Stock;
 use godot::classes::Node3D;
@@ -6,7 +7,10 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 type View = Gd<Node3D>;
 
-static VIEW: Stock = Stock::new("zz_view_model.gd", &["_on_switched", "_on_carried_changed"]);
+static VIEW: Stock = Stock::new(
+    "zz_view_model.gd",
+    &["_on_switched", "_on_carried_changed", "_dress"],
+);
 static ARSENAL: Stock = Stock::new("gs_weapon_arsenal_carry.gd", &["fitting_at"]);
 
 fn fit(mut arsenal: Obj, slot: &Obj, id: &Variant, previous: &Obj) -> Option<Obj> {
@@ -63,7 +67,11 @@ pub(super) fn changed(mut view: View, switch: Option<(i64, i64)>) {
     if switch.is_some() {
         view.call("show_weapon", &vslice![id, true]);
     } else {
-        view.call("_dress", &[]);
+        if mask & 4 != 0 {
+            view.call("_dress", &[]);
+        } else {
+            dress::apply(view.clone(), false);
+        }
         GSSimModernView::apply(view);
     }
 }

@@ -159,6 +159,23 @@ pub struct GSSimModernView {}
 #[godot_api]
 impl GSSimModernView {
     #[func]
+    fn dress(view: Gd<Node3D>, world: bool) {
+        super::equip::dress::apply(view, world);
+    }
+
+    #[func]
+    fn dress_models(
+        model: Option<Gd<Node3D>>,
+        id: StringName,
+        catalogue: Option<Gd<Object>>,
+        fit: Option<Gd<Object>>,
+    ) -> i64 {
+        model.map_or(0, |model| {
+            super::equip::dress::models(model, &id, catalogue, fit)
+        })
+    }
+
+    #[func]
     fn switched(&self, from: i64, to: i64, view: Gd<Node3D>) {
         super::equip::changed(view, Some((from, to)));
     }
