@@ -170,4 +170,25 @@ impl GSSimMatchmakerNode {
     fn native_pass(this: Gd<Self>) -> VarArray {
         maker::stock_pass(&mut this.upcast())
     }
+
+    /// `GSMmQueue.form`: every match `queue` can make at `now`. Matched tickets leave it.
+    #[func]
+    fn form_matches(mut queue: Obj, now: f64) -> VarArray {
+        maker::stock_form(&mut queue, now)
+            .iter()
+            .map(|made| made.to_variant())
+            .collect()
+    }
+
+    /// `GSMmBalance.split`.
+    #[func]
+    fn split_sides(
+        sizes: VarArray,
+        strengths: VarArray,
+        sides: i64,
+        per_side: i64,
+        limit: i64,
+    ) -> VarArray {
+        maker::balance(&sizes, &strengths, sides, per_side, limit)
+    }
 }

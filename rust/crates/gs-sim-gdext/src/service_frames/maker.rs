@@ -8,26 +8,9 @@ use std::collections::HashSet;
 
 static MAKER: Stock = Stock::new(
     "gs_matchmaker.gd",
-    &[
-        "run_pass",
-        "_now",
-        "_expire_pending",
-        "_note_budget",
-        "_finish",
-    ],
+    &["run_pass", "_now", "_finish"],
 );
-static QUEUE: Stock = Stock::new(
-    "gs_mm_queue.gd",
-    &[
-        "form",
-        "ordered",
-        "_build_around",
-        "_regions_for",
-        "_search",
-        "_try",
-        "remove",
-    ],
-);
+static QUEUE: Stock = Stock::new("gs_mm_queue.gd", &["form", "ordered", "remove"]);
 static PLAYLIST: Stock = Stock::new(
     "gs_mm_playlist.gd",
     &[
@@ -53,6 +36,7 @@ struct Ticket {
     raw: Obj,
     id: GString,
     age: f64,
+    wait: f64,
     size: usize,
     rating: f64,
     deviation: f64,
@@ -61,35 +45,67 @@ struct Ticket {
 }
 
 impl Ticket {
-    fn read(raw: Obj, pl: &Obj, now: f64) -> Self {
+    /// Reads one waiting ticket once. A hook its class or the playlist's overrides is asked instead.
+    fn read(mut raw: Obj, pl: &mut Obj, now: f64) -> Self {
+        let own = TICKET.own(&raw);
         let age = num(&raw, "enqueued_at");
-        let wait = (now - age).max(0.0);
+        let wait = if own & 32 != 0 {
+            float(&raw.call("waited", vslice![now]))
+        } else {
+            (now - age).max(0.0)
+        };
         let members = raw.get("members").to::<VarArray>();
-        let size = members.len();
+        let size = if own & 1 != 0 {
+            raw.call("size", &[]).to::<i64>().max(0) as usize
+        } else {
+            members.len()
+        };
+        let ratings: Vec<Obj> = if own & 4 != 0 {
+            raw.call("ratings", &[])
+                .to::<VarArray>()
+                .iter_shared()
+                .map(|v| v.to())
+                .collect()
+        } else {
+            members
+                .iter_shared()
+                .map(|v| v.to::<VarDictionary>().at("rating").to())
+                .collect()
+        };
         let mut total = 0.0;
         let mut best = f64::NEG_INFINITY;
         let mut deviation = 0.0f64;
-        for value in members.iter_shared() {
-            let rating = value.to::<VarDictionary>().at("rating").to::<Obj>();
-            let skill = num(&rating, "rating");
+        for rating in &ratings {
+            let skill = num(rating, "rating");
             total += skill;
             best = best.max(skill);
-            deviation = deviation.max(num(&rating, "deviation"));
+            deviation = deviation.max(num(rating, "deviation"));
+        }
+        if own & 16 != 0 {
+            deviation = float(&raw.call("deviation", &[]));
         }
         let mean = total / size.max(1) as f64;
-        let blend = num(pl, "party_skill_blend").clamp(0.0, 1.0);
-        let rating = if size == 0 {
+        let blend = num(pl, "party_skill_blend");
+        let bonus = num(pl, "premade_bonus");
+        let rating = if own & 8 != 0 {
+            float(&raw.call("matching_rating", vslice![blend, bonus]))
+        } else if ratings.is_empty() {
             1500.0
         } else {
-            mean + (best - mean) * blend + num(pl, "premade_bonus") * (size - 1) as f64
+            mean + (best - mean) * blend.clamp(0.0, 1.0) + bonus * (size as f64 - 1.0)
         };
-        let cap = (num(pl, "max_latency_ms") + num(pl, "latency_growth") * wait)
-            .min(num(pl, "max_latency_cap_ms"));
+        let cap = if PLAYLIST.own(pl) & 4 != 0 {
+            float(&pl.call("latency_after", vslice![wait]))
+        } else {
+            (num(pl, "max_latency_ms") + num(pl, "latency_growth") * wait)
+                .min(num(pl, "max_latency_cap_ms"))
+        };
         Self {
             id: raw.get("id").to(),
             latency: raw.get("latencies").to(),
             raw,
             age,
+            wait,
             size,
             rating,
             deviation,
@@ -98,6 +114,10 @@ impl Ticket {
     }
 
     fn players(&self) -> Vec<GString> {
+        if TICKET.own(&self.raw) & 2 != 0 {
+            let ids = self.raw.clone().call("member_ids", &[]);
+            return ids.to::<PackedStringArray>().to_vec();
+        }
         self.raw
             .get("members")
             .to::<VarArray>()
@@ -107,33 +127,40 @@ impl Ticket {
     }
 }
 
-fn spread(sides: &[Vec<usize>], pick: &[&Ticket]) -> f64 {
+fn spread(sides: &[Vec<usize>], strengths: &[f64]) -> f64 {
     let mut lo = f64::INFINITY;
     let mut hi = f64::NEG_INFINITY;
     for side in sides {
-        let value = side
-            .iter()
-            .map(|&i| pick[i].rating * pick[i].size as f64)
-            .sum::<f64>();
+        let value = side.iter().fold(0.0, |sum, &i| sum + strengths[i]);
         lo = lo.min(value);
         hi = hi.max(value);
     }
     hi - lo
 }
 
-fn split(pick: &[&Ticket], teams: usize, capacity: usize, limit: i64) -> Option<Vec<Vec<usize>>> {
-    let n = pick.len();
+/// `GSMmBalance.split`: whole tickets into sides, exhaustive for two sides up to `limit` tickets, else greedy plus swaps.
+fn split(
+    sizes: &[usize],
+    strengths: &[f64],
+    teams: usize,
+    capacity: usize,
+    limit: i64,
+) -> Option<Vec<Vec<usize>>> {
+    let n = sizes.len();
+    if sizes.iter().sum::<usize>() != teams * capacity {
+        return None;
+    }
     if teams == 2 && n <= 63 && (limit <= 0 || n <= limit as usize) {
-        let total = pick.iter().map(|t| t.rating * t.size as f64).sum::<f64>();
+        let total = strengths.iter().fold(0.0, |sum, s| sum + s);
         let mut gap = f64::INFINITY;
         let mut best = None;
         for mask in (0..1u64 << n).step_by(2) {
             let mut size = 0;
             let mut power = 0.0;
-            for (i, t) in pick.iter().enumerate() {
+            for i in 0..n {
                 if mask & (1 << i) == 0 {
-                    size += t.size;
-                    power += t.rating * t.size as f64;
+                    size += sizes[i];
+                    power += strengths[i];
                 }
             }
             let diff = (power - (total - power)).abs();
@@ -151,37 +178,36 @@ fn split(pick: &[&Ticket], teams: usize, capacity: usize, limit: i64) -> Option<
     }
     let mut order: Vec<_> = (0..n).collect();
     order.sort_by(|&a, &b| {
-        pick[b]
-            .size
-            .cmp(&pick[a].size)
-            .then_with(|| pick[b].rating.total_cmp(&pick[a].rating))
+        sizes[b]
+            .cmp(&sizes[a])
+            .then_with(|| strengths[b].total_cmp(&strengths[a]))
     });
     let mut sides = vec![Vec::new(); teams];
     let mut fill = vec![0; teams];
     let mut power = vec![0.0; teams];
     for i in order {
         let target = (0..teams)
-            .filter(|&s| fill[s] + pick[i].size <= capacity)
+            .filter(|&s| fill[s] + sizes[i] <= capacity)
             .min_by(|&a, &b| f64::total_cmp(&power[a], &power[b]))?;
         sides[target].push(i);
-        fill[target] += pick[i].size;
-        power[target] += pick[i].rating * pick[i].size as f64;
+        fill[target] += sizes[i];
+        power[target] += strengths[i];
     }
     for _ in 0..64 {
         let mut better = false;
-        let mut before = spread(&sides, pick);
+        let mut before = spread(&sides, strengths);
         for a in 0..teams {
             for b in a + 1..teams {
                 for i in 0..sides[a].len() {
                     for j in 0..sides[b].len() {
                         let x = sides[a][i];
                         let y = sides[b][j];
-                        if pick[x].size != pick[y].size {
+                        if sizes[x] != sizes[y] {
                             continue;
                         }
                         sides[a][i] = y;
                         sides[b][j] = x;
-                        let after = spread(&sides, pick);
+                        let after = spread(&sides, strengths);
                         if after + 0.0001 < before {
                             better = true;
                             before = after;
@@ -209,6 +235,7 @@ fn chance(a: (f64, f64), b: (f64, f64)) -> f64 {
 struct Search {
     teams: usize,
     capacity: usize,
+    need: usize,
     limit: i64,
     minimum: f64,
     budget: i64,
@@ -222,7 +249,9 @@ struct Split {
 
 impl Search {
     fn balance(&self, chosen: &[&Ticket]) -> Option<Split> {
-        let sides = split(chosen, self.teams, self.capacity, self.limit)?;
+        let sizes: Vec<_> = chosen.iter().map(|t| t.size).collect();
+        let strengths: Vec<_> = chosen.iter().map(|t| t.rating * t.size as f64).collect();
+        let sides = split(&sizes, &strengths, self.teams, self.capacity, self.limit)?;
         let means: Vec<_> = sides
             .iter()
             .map(|side| {
@@ -270,7 +299,7 @@ impl Search {
         chosen: &mut Vec<&'a Ticket>,
         count: usize,
     ) -> Option<Split> {
-        let need = self.teams * self.capacity;
+        let need = self.need;
         if count == need {
             return self.balance(chosen);
         }
@@ -296,16 +325,32 @@ impl Search {
 
 fn candidate<'a>(
     queue: &mut Obj,
-    pl: &Obj,
+    pl: &mut Obj,
     anchor: &'a Ticket,
     order: &'a [Ticket],
     used: &HashSet<String>,
     now: f64,
 ) -> Option<(Obj, Vec<&'a Ticket>)> {
-    let wait = (now - anchor.age).max(0.0);
-    let window = (num(pl, "skill_window") + num(pl, "skill_window_growth") * wait)
-        .min(num(pl, "skill_window_max"));
-    let minimum = (num(pl, "min_quality") - num(pl, "min_quality_decay") * wait).max(0.0);
+    let own = PLAYLIST.own(pl);
+    let wait = anchor.wait;
+    let window = if own & 2 != 0 {
+        float(&pl.call("window_after", vslice![wait]))
+    } else {
+        (num(pl, "skill_window") + num(pl, "skill_window_growth") * wait)
+            .min(num(pl, "skill_window_max"))
+    };
+    let minimum = if own & 8 != 0 {
+        float(&pl.call("quality_after", vslice![wait]))
+    } else {
+        (num(pl, "min_quality") - num(pl, "min_quality_decay") * wait).max(0.0)
+    };
+    let teams = whole(pl, "teams").max(0) as usize;
+    let capacity = whole(pl, "team_size").max(0) as usize;
+    let need = if own & 1 != 0 {
+        pl.call("players_per_match", &[]).to::<i64>().max(0) as usize
+    } else {
+        teams * capacity
+    };
     let mut regions: Vec<_> = anchor
         .latency
         .iter_shared()
@@ -337,8 +382,9 @@ fn candidate<'a>(
         });
         let mut chosen = vec![anchor];
         let mut search = Search {
-            teams: whole(pl, "teams") as usize,
-            capacity: whole(pl, "team_size") as usize,
+            teams,
+            capacity,
+            need,
             limit: whole(pl, "exhaustive_limit"),
             minimum,
             budget: whole(pl, "search_budget"),
@@ -365,7 +411,7 @@ fn candidate<'a>(
                 let t = chosen[index];
                 tickets.push(&t.raw.to_variant());
                 ids.push(t.id.to_string());
-                longest = longest.max(now - t.age);
+                longest = longest.max(t.wait);
             }
             sides.push(&tickets.to_variant());
         }
@@ -388,51 +434,50 @@ fn candidate<'a>(
     }
     None
 }
+/// `GSMmQueue.form` unless the queue's class overrides it.
 fn formed(queue: &mut Obj, now: f64) -> Vec<Obj> {
-    let Some(pl) = obj(queue, "playlist") else {
+    if QUEUE.own(queue) & 1 == 0 {
+        return stock_form(queue, now);
+    }
+    let made = queue.call("form", vslice![now]).to::<VarArray>();
+    made.iter_shared().filter_map(|v| v.try_to().ok()).collect()
+}
+
+/// The body of `GSMmQueue.form`. It never asks the script's `form`, so an override may call `super.form()`.
+pub(super) fn stock_form(queue: &mut Obj, now: f64) -> Vec<Obj> {
+    let Some(mut pl) = obj(queue, "playlist") else {
         return Vec::new();
     };
     let mut tickets = queue.get("_tickets").to::<VarDictionary>();
-    let mut players = queue.get("_players").to::<VarDictionary>();
-    let source: Vec<Obj> = tickets
-        .values_array()
-        .iter_shared()
-        .filter_map(|v| v.try_to().ok())
-        .collect();
-    if source.is_empty() {
+    if tickets.is_empty() {
         return Vec::new();
     }
-    if !QUEUE.extends(queue)
-        || QUEUE.own(queue) != 0
-        || !PLAYLIST.extends(&pl)
-        || PLAYLIST.own(&pl) != 0
-        || source
-            .iter()
-            .any(|t| !TICKET.extends(t) || TICKET.own(t) != 0)
-    {
-        return queue
-            .call("form", vslice![now])
-            .to::<VarArray>()
-            .iter_shared()
-            .filter_map(|v| v.try_to().ok())
-            .collect();
-    }
+    let mut players = queue.get("_players").to::<VarDictionary>();
+    let own = QUEUE.own(queue);
+    let source = if own & 2 != 0 {
+        queue.call("ordered", &[]).to::<VarArray>()
+    } else {
+        tickets.values_array()
+    };
     let mut order: Vec<_> = source
-        .into_iter()
-        .map(|raw| Ticket::read(raw, &pl, now))
+        .iter_shared()
+        .filter_map(|v| v.try_to::<Obj>().ok())
+        .map(|raw| Ticket::read(raw, &mut pl, now))
         .collect();
-    order.sort_by(|a, b| {
-        a.age
-            .total_cmp(&b.age)
-            .then_with(|| a.id.to_string().cmp(&b.id.to_string()))
-    });
+    if own & 2 == 0 {
+        order.sort_by(|a, b| {
+            a.age
+                .total_cmp(&b.age)
+                .then_with(|| a.id.to_string().cmp(&b.id.to_string()))
+        });
+    }
     let mut used = HashSet::<String>::new();
     let mut out = Vec::new();
     for anchor in &order {
         if used.contains(&anchor.id.to_string()) {
             continue;
         }
-        if let Some((made, chosen)) = candidate(queue, &pl, anchor, &order, &used, now) {
+        if let Some((made, chosen)) = candidate(queue, &mut pl, anchor, &order, &used, now) {
             for t in chosen {
                 used.insert(t.id.to_string());
             }
@@ -441,6 +486,10 @@ fn formed(queue: &mut Obj, now: f64) -> Vec<Obj> {
     }
     for t in order {
         if !used.contains(&t.id.to_string()) {
+            continue;
+        }
+        if own & 4 != 0 {
+            queue.call("remove", vslice![t.id]);
             continue;
         }
         tickets.remove(&t.id);
@@ -456,11 +505,8 @@ fn formed(queue: &mut Obj, now: f64) -> Vec<Obj> {
     );
     out
 }
+/// Ends every offered match whose accept deadline has passed; those who did not answer are the guilty ones.
 fn expire(host: &mut Obj, now: f64) {
-    if MAKER.own(host) & 4 != 0 {
-        host.call("_expire_pending", vslice![now]);
-        return;
-    }
     let mut pending = host.get("_pending").to::<VarDictionary>();
     for id in pending.keys_array().iter_shared() {
         let Some(row) = pending.get(&id).map(|v| v.to::<VarDictionary>()) else {
@@ -489,11 +535,8 @@ fn expire(host: &mut Obj, now: f64) {
     }
 }
 
+/// Warns, at most every ten seconds, when a queue's searches ran out of the playlist's budget.
 fn budget(host: &mut Obj, queue: &Obj, playlist: &Obj) {
-    if MAKER.own(host) & 8 != 0 {
-        host.call("_note_budget", vslice![queue]);
-        return;
-    }
     let id = playlist.get("id").stringify();
     let mut seen = host.get("_budget_seen").to::<VarDictionary>();
     let before = seen.get(&id).map_or(0, |v| v.to::<i64>());
@@ -509,9 +552,35 @@ fn budget(host: &mut Obj, queue: &Obj, playlist: &Obj) {
     host.set("_budget_warn_ms", &now.to_variant());
     seen.set(&id, count);
     godot_warn!(
-        "Matchmaking search budget exhausted for {id}, {} since last warning",
-        count - before
+        "[matchmaking] search budget ran out; anchors left waiting (raise playlist search_budget, 0 = unlimited): {id}, {} since the last warning, search_budget {}",
+        count - before,
+        whole(playlist, "search_budget")
     );
+}
+
+/// The body of `GSMmBalance.split`: ticket indexes per side, empty when the tickets cannot be packed.
+pub(super) fn balance(
+    sizes: &VarArray,
+    strengths: &VarArray,
+    sides: i64,
+    per_side: i64,
+    limit: i64,
+) -> VarArray {
+    let sizes: Vec<_> = sizes
+        .iter_shared()
+        .map(|v| float(&v).max(0.0) as usize)
+        .collect();
+    let strengths: Vec<_> = strengths.iter_shared().map(|v| float(&v)).collect();
+    let mut out = VarArray::new();
+    if strengths.len() != sizes.len() || sides < 1 || per_side < 0 {
+        return out;
+    }
+    let made = split(&sizes, &strengths, sides as usize, per_side as usize, limit);
+    for side in made.unwrap_or_default() {
+        let row: VarArray = side.iter().map(|&i| (i as i64).to_variant()).collect();
+        out.push(&row.to_variant());
+    }
+    out
 }
 
 pub(super) fn pass(host: &mut Obj) {
@@ -548,7 +617,7 @@ pub(super) fn stock_pass(host: &mut Obj) -> VarArray {
             found.push(&made.to_variant());
             let timeout = num(&playlist, "accept_timeout_sec");
             if timeout <= 0.0 {
-                if MAKER.own(host) & 16 != 0
+                if MAKER.own(host) & 4 != 0
                     || obj(host, "allocator").is_some_and(|a| a.has_method("allocate"))
                 {
                     host.call("_finish", vslice![made]);
