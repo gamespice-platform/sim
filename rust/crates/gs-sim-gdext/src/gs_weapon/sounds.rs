@@ -52,7 +52,11 @@ fn table(class: &Gd<Script>, name: &str) -> VarDictionary {
         .unwrap_or_default()
 }
 
-fn override_for(sound: &Gd<Script>, id: &StringName, cue: &StringName) -> Option<Stream> {
+pub(crate) fn override_for(
+    sound: &Gd<Script>,
+    id: &StringName,
+    cue: &StringName,
+) -> Option<Stream> {
     let entries = sound.get("_overrides").to::<VarDictionary>();
     if entries.is_empty() {
         return None;

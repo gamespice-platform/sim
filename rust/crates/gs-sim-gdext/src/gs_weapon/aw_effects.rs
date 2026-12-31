@@ -1,6 +1,7 @@
 //! Shared viewport effects, with a local node when the active pool serves another viewport.
 use super::rig_hooks::GSSimRigHooks;
 mod assets;
+pub(crate) mod confirmed;
 use crate::stock::Stock;
 use godot::classes::{Object, Script};
 use godot::prelude::*;

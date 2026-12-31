@@ -231,7 +231,7 @@ impl GSSimShotCrowd {
     /// Returns 0 when nothing is drawn, 1 on the world, 2 on a body.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn impact_at(
+    pub(crate) fn impact_at(
         &mut self,
         owner: Gd<Node3D>,
         at: Vector3,

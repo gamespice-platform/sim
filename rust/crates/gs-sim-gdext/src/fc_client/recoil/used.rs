@@ -94,7 +94,7 @@ impl GSSimFcRecoil {
     }
 
     #[func]
-    fn draws_shots(client: Obj) -> bool {
+    pub(crate) fn draws_shots(client: Obj) -> bool {
         let Some(mut rig) = obj(&client, "player").and_then(|player| obj(&player, "weapons"))
         else {
             return false;
