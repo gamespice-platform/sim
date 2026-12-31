@@ -235,7 +235,7 @@ impl GSSimDirectorWaves {
 
     /// `GSNpcDirectorWaves.daylight`: 0 (night) to 1 over a cycle, ramped through dawn and dusk; -1 in the others.
     #[func]
-    fn daylight(waves: Gd<Object>) -> f64 {
+    pub(crate) fn daylight(waves: Gd<Object>) -> f64 {
         crate::calls::hit("GSSimDirectorWaves.daylight");
         KEYS.with(|k| {
             if read::<i64>(&waves, &k.style) != CYCLE {

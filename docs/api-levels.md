@@ -531,3 +531,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 526 | Move guidance locks, mine and flare messages, flight rows and detonation into Rust. |
 | 527 | Run held weapon changes, fitting, aim, quick throw timing and world models natively. |
 | 528 | Keep player turn completion, hull filing, hurt volumes, healing and resupply native. |
+| 529 | Drive Zombie Zone map lighting, camera fog, sky and hazards natively. |

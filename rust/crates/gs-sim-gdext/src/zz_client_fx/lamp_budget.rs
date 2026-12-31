@@ -99,7 +99,7 @@ impl GSSimZzLampBudget {
 
     /// One frame: toward the `limit` lamps nearest `focus`, which is in the lamps' parent's space.
     #[func]
-    fn update(&mut self, focus: Vector3, delta: f64) {
+    pub(super) fn update(&mut self, focus: Vector3, delta: f64) {
         crate::calls::hit("GSSimZzLampBudget.update");
         self.clock -= delta;
         if self.clock <= 0.0 {

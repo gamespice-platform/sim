@@ -498,20 +498,44 @@ impl GSSimZzFrame {
         let Some(mut map) = obj(&game, "map") else {
             return;
         };
-        let wanted = game
-            .call("survival_state", &[])
-            .try_to::<AnyDictionary>()
-            .ok()
-            .and_then(|h| h.get("daylight"))
-            .map_or(0.0, |v| real(v).max(0.0));
-        let now = real(map.call("daylight", &[]));
+        static GAME: crate::stock::Stock =
+            crate::stock::Stock::new("zz_game.gd", &["survival_state"]);
+        static SURVIVAL: crate::stock::Stock =
+            crate::stock::Stock::new("zz_survival.gd", &["state"]);
+        static WAVES: crate::stock::Stock =
+            crate::stock::Stock::new("gs_npc_director_waves.gd", &["daylight"]);
+        let state = |value: Variant| {
+            value
+                .try_to::<AnyDictionary>()
+                .ok()
+                .and_then(|h| h.get("daylight"))
+                .map_or(0., real)
+        };
+        let wanted = if !GAME.extends(&game) || GAME.own(&game) != 0 {
+            state(game.call("survival_state", &[]))
+        } else if !flag(&game, "authoritative") {
+            state(game.get("remote_survival"))
+        } else if let Some(mut survival) = obj(&game, "survival") {
+            if !SURVIVAL.extends(&survival) || SURVIVAL.own(&survival) != 0 {
+                state(survival.call("state", &[]))
+            } else if let Some(mut waves) = obj(&survival, "waves") {
+                if !WAVES.extends(&waves) || WAVES.own(&waves) != 0 {
+                    real(waves.call("daylight", &[]))
+                } else {
+                    crate::director_waves::GSSimDirectorWaves::daylight(waves)
+                }
+            } else {
+                0.
+            }
+        } else {
+            0.
+        }
+        .max(0.);
+        let now = crate::zz_client_fx::map::daylight(&mut map);
         if (now - wanted).abs() < 1e-5 * now.abs().max(1.0) {
             return;
         }
-        map.call(
-            "set_daylight",
-            &[move_toward(now, wanted, delta * 0.35).to_variant()],
-        );
+        crate::zz_client_fx::map::set_daylight(&mut map, move_toward(now, wanted, delta * 0.35));
     }
 
     fn water(&self, c: &mut Obj, camera: &Gd<Camera3D>, player: &Obj) {
@@ -519,18 +543,34 @@ impl GSSimZzFrame {
         let Some(mut map) = obj(&game, "map") else {
             return;
         };
-        let under = obj(&game, "water_rules").is_some_and(|mut w| asks(&mut w, "is_on"))
-            && obj(c, "_onlookers").is_some_and(|mut o| {
-                o.call(
-                    "in_a_box",
-                    &[
-                        map.get("water_boxes"),
-                        camera.get_global_position().to_variant(),
-                    ],
+        static WATER: crate::stock::Stock =
+            crate::stock::Stock::new("zz_water_rules.gd", &["is_on"]);
+        let under = obj(&game, "water_rules").is_some_and(|mut rules| {
+            if WATER.extends(&rules) && WATER.own(&rules) == 0 {
+                num(&rules, "enabled") >= 0.5
+            } else {
+                asks(&mut rules, "is_on")
+            }
+        }) && obj(c, "_onlookers").is_some_and(|mut onlookers| {
+            if onlookers
+                .clone()
+                .try_cast::<crate::zz_onlookers::GSSimZzOnlookers>()
+                .is_ok()
+            {
+                crate::zz_onlookers::GSSimZzOnlookers::in_a_box(
+                    map.get("water_boxes").to(),
+                    camera.get_global_position(),
                 )
-                .booleanize()
-            });
-        map.call("set_underwater", &[under.to_variant()]);
+            } else {
+                onlookers
+                    .call(
+                        "in_a_box",
+                        vslice![map.get("water_boxes"), camera.get_global_position()],
+                    )
+                    .booleanize()
+            }
+        });
+        crate::zz_client_fx::map::underwater(&mut map, under);
         // The filter is added or taken off only as this changes.
         if under != (int(c, "_muffler_slot") >= 0) {
             c.call("_muffle", &[under.to_variant()]);

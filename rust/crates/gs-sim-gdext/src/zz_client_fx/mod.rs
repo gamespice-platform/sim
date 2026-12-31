@@ -6,6 +6,7 @@ mod box_hands;
 mod hands_watch;
 mod head_scale;
 mod lamp_budget;
+pub(crate) mod map;
 mod sky_flight;
 mod worn;
 

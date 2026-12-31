@@ -78,7 +78,7 @@ impl GSSimZzSkyFlight {
 
     /// One frame. Calls `_meteor_roar(to, size, skip)` and `_arrived(kind, to, size)` on `view` as they come due.
     #[func]
-    fn advance(&mut self, mut view: Gd<Node3D>, delta: f64) {
+    pub(super) fn advance(&mut self, mut view: Gd<Node3D>, delta: f64) {
         crate::calls::hit("GSSimZzSkyFlight.advance");
         for i in (0..self.live.len()).rev() {
             let it = &mut self.live[i];

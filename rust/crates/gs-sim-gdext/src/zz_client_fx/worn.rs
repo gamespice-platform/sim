@@ -67,7 +67,7 @@ impl GSSimZzWorn {
 
     /// One frame for everybody on side `side` of `game`, under `view`.
     #[func]
-    fn frame(&mut self, mut view: Gd<Node3D>, game: Gd<Object>, side: i64) {
+    pub(super) fn frame(&mut self, mut view: Gd<Node3D>, game: Gd<Object>, side: i64) {
         crate::calls::hit("GSSimZzWorn.frame");
         self.frame += 1;
         let survivors = on_side(&game, side);

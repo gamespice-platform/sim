@@ -135,7 +135,7 @@ impl GSSimZzOnlookers {
 
     /// Whether `at` is in one of `boxes`; both faces count as inside.
     #[func]
-    fn in_a_box(boxes: AnyArray, at: Vector3) -> bool {
+    pub(crate) fn in_a_box(boxes: AnyArray, at: Vector3) -> bool {
         crate::calls::hit("GSSimZzOnlookers.in_a_box");
         boxes
             .iter_shared()
