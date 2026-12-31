@@ -966,3 +966,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 961 | Move Zombie Zone weapon grants, ammo, loadouts and sentry events into Rust. |
 | 962 | Handle Zombie Zone projectile, landing, bounce, beam and blast callbacks in Rust. |
 | 963 | Handle kill feed rows, team colours, streak counters and death text in Rust. |
+| 964 | Handle chat policy, backlog, mute, window and arena submission in Rust. |

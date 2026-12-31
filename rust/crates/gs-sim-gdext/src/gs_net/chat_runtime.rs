@@ -24,7 +24,7 @@ static MUTE: Stock = Stock::new(
         "_name_muted",
     ],
 );
-const KIND: [&str; 7] = [
+pub(super) const KIND: [&str; 7] = [
     "say", "action", "whisper", "system", "join", "leave", "admin",
 ];
 pub(super) fn duplicate(message: &Obj) -> Option<Obj> {
@@ -298,7 +298,7 @@ fn name_muted(host: &Obj, who: &GString) -> bool {
             .iter_shared()
             .any(|v| name(&element(&v), "name") == *who)
 }
-fn is_muted(host: &Obj, who: &GString, sender: &GString) -> bool {
+pub(super) fn is_muted(host: &Obj, who: &GString, sender: &GString) -> bool {
     if entries(host).is_empty() {
         return false;
     }

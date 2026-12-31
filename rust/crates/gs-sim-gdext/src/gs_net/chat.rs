@@ -74,3 +74,53 @@ pub(crate) fn write(bridge: &Obj, wire: &VarDictionary) -> PackedByteArray {
     w.write_varint(id.max(0));
     PackedByteArray::from(w.bytes)
 }
+
+/// The common arena request carries a channel and a line, with separate caps.
+#[cfg(feature = "net_core")]
+pub(crate) fn ask_say(bridge: &mut Obj, channel: &StringName, text: &GString) -> bool {
+    use crate::stock::Stock;
+    let payload = || {
+        let mut writer = Writer::new();
+        write_text(&mut writer, &channel.to_string(), 24);
+        write_text(&mut writer, &text.to_string(), 200);
+        PackedByteArray::from(writer.bytes)
+    };
+    macro_rules! arena {
+        ($file:literal,$send:path) => {{
+            static BRIDGE: Stock = Stock::new($file, &["ask_say", "_ask"]);
+            if BRIDGE.extends(bridge) && BRIDGE.own(bridge) == 0 {
+                $send(bridge, 1, &payload());
+                return true;
+            }
+        }};
+    }
+    #[cfg(feature = "deathrun")]
+    arena!("dr_net_bridge.gd", crate::deathrun_port::net::ask_view);
+    #[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]
+    arena!(
+        "hs_net_bridge_state.gd",
+        crate::hide_seek_port::net::ask_view
+    );
+    #[cfg(all(feature = "brain", feature = "doors", feature = "crowd"))]
+    arena!("mm_net_bridge.gd", crate::murder::net::ask_view);
+    #[cfg(all(feature = "seek", feature = "brain"))]
+    arena!("ph_net_bridge.gd", super::prop_hunt::ask);
+    #[cfg(feature = "witches")]
+    {
+        static LM: Stock = Stock::new("lm_net_bridge_client.gd", &["ask_say", "ask_act", "_ask"]);
+        if LM.extends(bridge) && LM.own(bridge) == 0 {
+            crate::lm_port::net::events::ask_say(bridge, channel, text);
+            return true;
+        }
+    }
+    static DD: Stock = Stock::new("dd_net_bridge.gd", &["ask_say", "ask_act", "_ask"]);
+    if DD.extends(bridge) && DD.own(bridge) == 0 {
+        crate::delivery::net::ask_act(
+            bridge,
+            &GString::from("say"),
+            vdict! {"channel"=>GString::from(channel),"text"=>text},
+        );
+        return true;
+    }
+    false
+}

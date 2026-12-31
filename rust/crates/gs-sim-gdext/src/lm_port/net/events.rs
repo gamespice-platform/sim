@@ -28,6 +28,10 @@ static BRIDGE: Stock = Stock::new(
     ],
 );
 
+pub(crate) fn ask_say(bridge: &Obj, channel: &StringName, text: &GString) {
+    let request = vdict! {"action"=>"say","channel"=>GString::from(channel),"text"=>text};
+    CHANNEL.ask(bridge, 1, &body(&request.to_variant()));
+}
 fn body(data: &Variant) -> PackedByteArray {
     let json = Json::stringify(data);
     let mut w = Writer::new();
