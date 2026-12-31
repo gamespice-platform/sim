@@ -2,6 +2,8 @@
 //! `steps_pass` `GSAudioFootsteps`'. Each reads its settings from the node by name and calls the script only for what
 //! happened: a loop to start, move to another surface or stop, a dropped body, a step an override plays.
 
+mod slide;
+pub(crate) mod stock;
 use crate::audio::{GSSimAudioSteps, SLIDE_ROW};
 use crate::audio_desk::GSSimAudioDesk;
 use crate::audio_steps_play::{LANDING, StepPlay, float};
@@ -130,21 +132,9 @@ impl GSSimAudioSteps {
             let Some(body) = keys.get(i) else {
                 continue;
             };
-            let pos = Vector3::new(row[5] as f32, row[6] as f32, row[7] as f32);
-            let on = owner.call(
-                "_on_slide",
-                &[
-                    body,
-                    (row[1] as i64).to_variant(),
-                    pos.to_variant(),
-                    row[2].to_variant(),
-                    curved.to_variant(),
-                    row[3].to_variant(),
-                    row[4].to_variant(),
-                ],
-            );
+            let on = slide::change(&this, &mut owner, body, row, curved);
             if let Some(b) = this.bind_mut().slides.get_mut(i) {
-                b.on = on.booleanize();
+                b.on = on;
             }
         }
     }
@@ -240,7 +230,7 @@ impl GSSimAudioSteps {
             kept.reach_for = now;
         }
         let every = num(owner, "reach_every") as i64;
-        let reach_sq = float(Some(owner.call("reach_squared", &[])), 0.0);
+        let reach_sq = slide::reach(owner, manager);
         let mut me = this.bind_mut();
         me.passes.reach_left = every;
         me.passes.reach_sq = reach_sq;

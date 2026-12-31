@@ -782,7 +782,7 @@ impl GSSimAudioDesk {
 
 /// `GSAudioCatalogue.find`, by its index when that is current.
 fn find(n: &Names, manager: &Gd<Node>, key: &Variant) -> Option<Gd<Object>> {
-    let mut catalogue: Gd<Object> = manager.get(&n.catalogue).try_to().ok()?;
+    let catalogue: Gd<Object> = manager.get(&n.catalogue).try_to().ok()?;
     let index = catalogue.get(&n.by_id).try_to::<AnyDictionary>().ok();
     let defs = catalogue.get(&n.defs).try_to::<AnyArray>().ok();
     if let (Some(index), Some(defs)) = (index, defs)
@@ -790,10 +790,7 @@ fn find(n: &Names, manager: &Gd<Node>, key: &Variant) -> Option<Gd<Object>> {
     {
         return index.get(key)?.try_to().ok();
     }
-    catalogue
-        .call("find", std::slice::from_ref(key))
-        .try_to()
-        .ok()
+    crate::audio_passes::stock::lookup(&catalogue, key)
 }
 
 /// `GSAudioManager._roll` twice: the game's stream when it set one, else the engine's.

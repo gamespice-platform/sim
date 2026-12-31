@@ -266,9 +266,24 @@ impl StepPlay {
     fn id(&mut self, table: &str, fill: &str, of: &StringName, slot: usize) -> Option<StringName> {
         let key = of.to_variant();
         let kept = self.owner.get(table).try_to::<AnyDictionary>().ok();
-        let ids = kept
-            .and_then(|d| d.get(&key))
-            .unwrap_or_else(|| self.owner.call(fill, std::slice::from_ref(&key)));
+        let ids = if let Some(ids) = kept.and_then(|d| d.get(&key)) {
+            ids
+        } else {
+            static LOAD: crate::stock::Stock =
+                crate::stock::Stock::new("gs_audio_footsteps.gd", &["_load_ids", "_load_gear_ids"]);
+            if LOAD.own(&self.owner) != 0 {
+                self.owner.call(fill, std::slice::from_ref(&key))
+            } else {
+                let manager = self.manager.as_ref()?;
+                let ids = crate::audio_passes::stock::steps(
+                    manager.upcast_ref(),
+                    of,
+                    table == "_gear_ids",
+                );
+                self.owner.get(table).call("set", vslice![key, ids]);
+                ids.to_variant()
+            }
+        };
         let ids = ids.try_to::<AnyArray>().ok()?;
         ids.get(slot).map(|v| name(&v))
     }

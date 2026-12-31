@@ -929,3 +929,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 924 | Apply native Fatal Contact hurt speech, directional sway, armour and ammo pickups. |
 | 925 | Move security event windows, exemptions, ledger and actions into Rust. |
 | 926 | Run Zombie Zone crate fuses, settling and motion events in Rust. |
+| 927 | Resolve slide events, reach, ground names and first-use footstep sounds in Rust. |

@@ -1,5 +1,5 @@
 //! What the ground says it is made of: `GSAudioFootsteps.surface_of_collider`, native, over a ray hit. The naming rules
-//! stay in `GSAudioStock.surface_of`: it is asked once per name it has not named yet.
+//! use the stock aliases for standard material names and the supplied lookup for custom games.
 
 use std::collections::HashMap;
 
@@ -95,8 +95,24 @@ impl GroundNames {
         let Some(lookup) = &self.lookup else {
             return StringName::default();
         };
-        let said = lookup.callv(&varray![&GString::from(raw.as_str()).to_variant()]);
-        let named = said.try_to::<StringName>().unwrap_or_default();
+        let stock = lookup
+            .method_name()
+            .is_some_and(|name| name == "surface_of")
+            && lookup
+                .object()
+                .and_then(|owner| owner.try_cast::<godot::classes::Script>().ok())
+                .is_some_and(|script| {
+                    script
+                        .get_path()
+                        .to_string()
+                        .ends_with("/gs_audio_stock.gd")
+                });
+        let named = if stock {
+            crate::audio_passes::stock::surface(&raw)
+        } else {
+            let said = lookup.callv(&varray![&GString::from(raw.as_str()).to_variant()]);
+            said.try_to::<StringName>().unwrap_or_default()
+        };
         if self.memo.len() >= MEMO_CAP {
             self.memo.clear();
         }

@@ -678,7 +678,7 @@ impl GSSimAudioSteps {
 
     /// Every loaded body's `last` position, in the loaded order.
     #[func]
-    fn slide_last(&self) -> PackedVector3Array {
+    pub(crate) fn slide_last(&self) -> PackedVector3Array {
         crate::calls::hit("GSSimAudioSteps.slide_last");
         let v: Vec<Vector3> = self.slides.iter().map(|b| gv(b.last)).collect();
         PackedVector3Array::from(v.as_slice())
@@ -792,6 +792,17 @@ impl GSSimAudioSteps {
 }
 
 impl GSSimAudioSteps {
+    pub(crate) fn slide_surface(&mut self, body: &Gd<Node3D>, at: Vector3) -> StringName {
+        self.ground.refresh();
+        let hit = self.ray.cast(
+            body,
+            || rid_of(body),
+            v3(at),
+            self.ground.probe,
+            self.ground.mask,
+        );
+        self.ground.of_hit(hit.as_ref())
+    }
     /// Shapes and carries the loop of every body that still slides on the same surface and takes its row out; a row on
     /// which the script would do nothing (no loop yet and no level to start one) goes too; any other row leaves its
     /// loop to the script.
