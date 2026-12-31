@@ -172,11 +172,16 @@ fn audio(client: &Obj, game: &Obj, at: Vector3, delta: f64) {
         return;
     };
     static AUDIO: Stock = Stock::new("bfh_audio.gd", &["present"]);
-    if AUDIO.own(&audio) != 0 || !AUDIO.extends(&audio) {
+    if AUDIO.own(&audio) != 0 {
         audio.call("present", vslice![delta, at]);
         return;
     }
-    let Some(mut manager) = obj(&audio, "audio") else {
+    hear(&audio, game, at, delta);
+}
+
+/// Where the listener is, every driven bus's engine and the runners' steps.
+fn hear(audio: &Obj, game: &Obj, at: Vector3, delta: f64) {
+    let Some(mut manager) = obj(audio, "audio") else {
         return;
     };
     if audio.get("_world").is_nil() {
@@ -190,6 +195,7 @@ fn audio(client: &Obj, game: &Obj, at: Vector3, delta: f64) {
         engines.bind_mut().step(
             game.get("players").to(),
             delta,
+            // Smoothing (a mirrored bus's measured speed is noisy), top speed, idle and top pulses a second.
             Vector4::new(8., 22., 2.2, 11.),
             manager,
             "bus_engine".into(),
@@ -203,7 +209,7 @@ fn audio(client: &Obj, game: &Obj, at: Vector3, delta: f64) {
             .bind()
             .on(game.get("players").to(), game.get("sides").to(), 2);
         crate::audio_ear::walkers(
-            &audio,
+            audio,
             &runners.upcast_any_array(),
             crate::any_dict::no_dict,
         );
@@ -218,15 +224,46 @@ fn effects(client: &Obj, camera: Option<&Gd<Camera3D>>, delta: f64) {
         (eye.get_global_position(), -eye.get_global_basis().col_c())
     });
     static FX: Stock = Stock::new("bfh_fx.gd", &["present"]);
-    if FX.own(&fx) != 0 || !FX.extends(&fx) {
+    if FX.own(&fx) != 0 {
         fx.call("present", vslice![delta, at, forward]);
         return;
     }
-    if let Some(mut manager) = obj(&fx, "fx") {
+    watch(&fx, at, forward, delta);
+}
+
+/// Where the viewer is, for gs-fx's distance cull, and the clock it retires effects on.
+fn watch(fx: &Obj, at: Vector3, forward: Vector3, delta: f64) {
+    if let Some(mut manager) = obj(fx, "fx") {
         manager.set("viewer_position", &at.to_variant());
         manager.set("viewer_forward", &forward.to_variant());
         crate::gs_fx::manager_frame(&manager, delta);
     }
+}
+
+/// The swinging player's figure plays the blow. The noise carries only where the eye was, so the
+/// figure is the first drawn one whose eye is within `near` metres of it. Whether one played.
+fn draw_swing(game: &Obj, eye: Vector3, near: f64) -> bool {
+    static PLAYER: Stock = Stock::new("bfh_player.gd", &["eye_position"]);
+    for (_, mut player) in
+        crate::player_present::crowd::everybody(&game.get("players").to::<AnyDictionary>())
+    {
+        let Ok(mut figure) = player.get("figure").try_to::<Gd<Node3D>>() else {
+            continue;
+        };
+        if !figure.is_visible() {
+            continue;
+        }
+        let at = if PLAYER.own(&player) != 0 {
+            player.call("eye_position", &[]).try_to::<Vector3>().ok()
+        } else {
+            super::hammer::eyes(&player).map(|(origin, _)| origin)
+        };
+        if at.is_some_and(|at| f64::from(at.distance_to(eye)) <= near) {
+            figure.call("swing", &[]);
+            return true;
+        }
+    }
+    false
 }
 
 fn camera(
@@ -615,6 +652,23 @@ impl GSSimBusesDraw {
     #[func]
     fn covered(&self, mut client: Obj) -> bool {
         net::covered(&mut client)
+    }
+    /// One frame of what a client hears, for a world with no client over it.
+    #[func]
+    fn present_audio(&self, audio: Obj, delta: f64, listener: Vector3) {
+        if let Some(game) = obj(&audio, "_world") {
+            hear(&audio, &game, listener, delta);
+        }
+    }
+    /// One frame of the effects, for a world with no client over it.
+    #[func]
+    fn present_effects(&self, fx: Obj, delta: f64, eye: Vector3) {
+        watch(&fx, eye, Vector3::FORWARD, delta);
+    }
+    /// Plays the blow on the figure whose eye is within `near` metres of `eye`.
+    #[func]
+    fn draw_swing(&self, game: Obj, eye: Vector3, near: f64) -> bool {
+        draw_swing(&game, eye, near)
     }
     /// The swing button, from the screen's touch overlay.
     #[func]

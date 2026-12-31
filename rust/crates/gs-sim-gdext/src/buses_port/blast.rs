@@ -109,4 +109,9 @@ impl GSSimBusesDraw {
     fn apply_blast(effect: Obj) {
         apply(&effect)
     }
+    /// Moves a blast on by `delta` seconds, for a check that steps it to a moment.
+    #[func]
+    fn step_blast(mut effect: Obj, delta: f64) {
+        advance(&mut effect, delta)
+    }
 }
