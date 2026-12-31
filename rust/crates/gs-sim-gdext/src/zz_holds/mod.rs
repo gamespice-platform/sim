@@ -30,8 +30,89 @@ fn found(of: &VarDictionary, key: &Variant) -> Option<Gd<Object>> {
         .filter(|o| o.is_instance_valid())
 }
 
+static POSSESSION: crate::stock::Stock =
+    crate::stock::Stock::new("zz_possession.gd", &["_body_lost", "release", "body_of"]);
+static DRIVE: crate::stock::Stock = crate::stock::Stock::new("gs_npc_drive.gd", &["release"]);
+
+fn release(possession: &mut Gd<Object>, player: &Variant) {
+    if POSSESSION.own(possession) & 6 != 0 {
+        possession.call("release", std::slice::from_ref(player));
+        return;
+    }
+    let mut holds = possession.get("holds").to::<VarDictionary>();
+    let id = holds.get(player).map_or(0, |v| v.to::<i64>());
+    if id == 0 {
+        return;
+    }
+    holds.remove(player);
+    let brain = object(possession, "game")
+        .and_then(|game| object(&game, "horde"))
+        .and_then(|horde| object(&horde, "spawner"))
+        .and_then(|spawner| crate::gs_npc_ai::npc::by_id(&spawner, id))
+        .and_then(|npc| object(&npc, "brain"));
+    if let Some(mut drive) = brain.and_then(|brain| object(&brain, "drive")) {
+        if DRIVE.extends(&drive) && DRIVE.own(&drive) == 0 {
+            drive.set("active", &false.to_variant());
+            drive.set("holder", &StringName::new().to_variant());
+            drive.set("move", &Vector2::ZERO.to_variant());
+            drive.set("buttons", &0i64.to_variant());
+            drive.set("_pressed", &0i64.to_variant());
+        } else {
+            drive.call("release", &[]);
+        }
+    }
+    possession.emit_signal("changed", vslice![player, 0i64]);
+}
+
+pub(crate) fn body_lost(possession: &mut Gd<Object>, player: &Variant) {
+    if !POSSESSION.extends(possession) || POSSESSION.own(possession) & 1 != 0 {
+        possession.call("_body_lost", std::slice::from_ref(player));
+        return;
+    }
+    let Some(game) = object(possession, "game") else {
+        return;
+    };
+    let survivor = found(&game.get("players").to::<VarDictionary>(), player);
+    let last = survivor
+        .as_ref()
+        .map_or(Vector3::ZERO, |p| p.get("global_position").to());
+    release(possession, player);
+    if !survivor.is_some_and(|p| whole(&p, "life") == 2) || !game.get("authoritative").booleanize()
+    {
+        return;
+    }
+    let (Some(mut spec), Some(map)) = (object(&game, "spectate"), object(&game, "map")) else {
+        return;
+    };
+    let height = crate::zz_asks::kill_height(&map) + 8.;
+    let tick = whole(&game, "_tick");
+    #[cfg(all(feature = "motor", feature = "players"))]
+    crate::spectate::zz_died(
+        &mut spec,
+        player,
+        &StringName::new(),
+        false,
+        last,
+        height,
+        tick,
+    );
+    #[cfg(not(all(feature = "motor", feature = "players")))]
+    spec.call(
+        "on_died",
+        vslice![player, StringName::new(), false, last, height, tick],
+    );
+}
+
 #[godot_api]
 impl GSSimZzHolds {
+    #[func]
+    fn lost(mut possession: Gd<Object>, player: StringName) {
+        body_lost(&mut possession, &player.to_variant())
+    }
+    #[func]
+    fn release_hold(mut possession: Gd<Object>, player: StringName) {
+        release(&mut possession, &player.to_variant())
+    }
     /// Keeps the slowed survivors of [param slowed] (id to the game time it ends) slowed until then. [param game] is
     /// given only when its script looks players up itself; [param hooks] is each player script's override mask.
     #[func]
@@ -96,7 +177,7 @@ impl GSSimZzHolds {
     /// Feeds each holder's latest command to the body they took. Returns the holders whose body is gone, for the
     /// script's rules to release.
     #[func]
-    fn possessed(
+    pub(crate) fn possessed(
         &self,
         holds: VarDictionary,
         players: VarDictionary,

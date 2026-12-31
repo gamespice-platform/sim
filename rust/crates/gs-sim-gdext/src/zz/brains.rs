@@ -1,6 +1,7 @@
 //! `ZzZombieBrain` in Rust: a zombie's think from its senses to the swing it lands, for commons (`brains_common`) and
 //! specials (`brains_special`). What a pack's brain overrides is still called on its script.
 
+pub(crate) mod drive;
 use std::sync::atomic::Ordering;
 
 use godot::prelude::*;
@@ -264,13 +265,7 @@ fn think_now(k: &Keys, b: &Gd<Object>, delta: f64) {
         return;
     }
     let act = mutants::Act::of(b);
-    if act == Some(mutants::Act::Brute) {
-        mutants::advance_swing(&z);
-    } else if ZOMBIE.own(b) & ADVANCE_SWING != 0 {
-        b.clone().call("_advance_swing", &[]);
-    } else {
-        z.advance_swing();
-    }
+    resolve_swing(&z, act);
     if z.staggered() {
         z.halt();
         return;
@@ -296,6 +291,16 @@ fn think_now(k: &Keys, b: &Gd<Object>, delta: f64) {
     }
     z.bash_if_barred(delta);
     z.unstick_watch(delta);
+}
+
+fn resolve_swing(z: &Z, act: Option<mutants::Act>) {
+    if act == Some(mutants::Act::Brute) {
+        mutants::advance_swing(z);
+    } else if ZOMBIE.own(&z.b) & ADVANCE_SWING != 0 {
+        z.call("_advance_swing", &[]);
+    } else {
+        z.advance_swing();
+    }
 }
 
 /// How many ticks the zombie may leave between two thinks.

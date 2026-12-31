@@ -219,6 +219,10 @@ fn on<T>(z: &Z, run: impl FnOnce(&Special) -> T) -> T {
     NAMES.with(|m| run(&Special { z, m }))
 }
 
+pub(super) fn driven_ability(z: &Z, act: Act, delta: f64, pressed: i64) -> bool {
+    on(z, |s| driven(s, act, delta, pressed))
+}
+
 fn driven(s: &Special, act: Act, delta: f64, pressed: i64) -> bool {
     match act {
         Act::Spitter => mutants_spit::spitter_driven(s, pressed),
@@ -239,7 +243,7 @@ impl GSSimZzBrains {
         let Some(act) = Act::of(&brain) else {
             return false;
         };
-        with(&brain, false, |z| on(z, |s| driven(s, act, delta, pressed)))
+        with(&brain, false, |z| driven_ability(z, act, delta, pressed))
     }
 }
 

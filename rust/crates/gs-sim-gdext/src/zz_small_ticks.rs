@@ -349,15 +349,25 @@ impl GSSimZzSmallTicks {
         let npcs = obj(&game, "horde")
             .and_then(|horde| obj(&horde, "spawner"))
             .map_or_else(|| VarDictionary::new().to_variant(), |s| s.get("_npcs"));
-        let with = [
-            holds,
-            game.get("players"),
-            npcs,
-            fire.to_variant(),
-            shove.to_variant(),
-        ];
-        for id in rows(&native.call("possessed", &with)) {
-            possession.call("_body_lost", &[id]);
+        let lost =
+            if let Ok(holds_native) = native.clone().try_cast::<crate::zz_holds::GSSimZzHolds>() {
+                holds_native.bind().possessed(
+                    holds.to(),
+                    game.get("players").to(),
+                    npcs.to(),
+                    fire,
+                    shove,
+                )
+            } else {
+                native
+                    .call(
+                        "possessed",
+                        vslice![holds, game.get("players"), npcs, fire, shove],
+                    )
+                    .to()
+            };
+        for id in lost.iter_shared() {
+            crate::zz_holds::body_lost(&mut possession, &id);
         }
     }
 

@@ -53,20 +53,7 @@ pub(super) fn decide(z: &Z, act: Option<Act>, delta: f64) {
         }
         z.go("approach");
     }
-    if !z
-        .ask(&k.pinning, &[z.npc.to_variant()])
-        .stringify()
-        .is_empty()
-        && z.horde.is_some()
-    {
-        if let Some(act) = act {
-            mutants::holding(z, act, delta);
-        } else if own & HOLDING != 0 {
-            z.call("_holding", &[delta.to_variant()]);
-        } else {
-            z.halt();
-            z.anim(anim::PIN);
-        }
+    if holding(z, act, delta) {
         return;
     }
     static INSTANCE: Stock = Stock::new("gs_npc_instance.gd", &["health_fraction"]);
@@ -124,6 +111,37 @@ pub(super) fn decide(z: &Z, act: Option<Act>, delta: f64) {
 }
 
 /// The living survivors and where they stand, without the player who holds this zombie.
+pub(super) fn holding(z: &Z, act: Option<Act>, delta: f64) -> bool {
+    static HORDE: Stock = Stock::new("zz_horde.gd", &["pinning"]);
+    let Some(mut horde) = z.horde.clone() else {
+        return false;
+    };
+    let pinned = if HORDE.extends(&horde) && HORDE.own(&horde) == 0 {
+        let Some(game) = crate::game_frame::obj(&horde, "game") else {
+            return false;
+        };
+        let Some(mut pins) = crate::game_frame::obj(&game, "pins") else {
+            return false;
+        };
+        let entity = crate::zz_asks::npc_id(&game, &mut horde, &z.npc);
+        !crate::zz_pins::victim_of(&mut pins, entity).is_empty()
+    } else {
+        !z.ask(&z.k.pinning, vslice![z.npc]).stringify().is_empty()
+    };
+    if !pinned {
+        return false;
+    }
+    if let Some(act) = act {
+        mutants::holding(z, act, delta);
+    } else if SPECIAL.own(&z.b) & HOLDING != 0 {
+        z.call("_holding", vslice![delta]);
+    } else {
+        z.halt();
+        z.anim(anim::PIN);
+    }
+    true
+}
+
 pub(super) fn hunted(z: &Z) -> Vec<(StringName, Vector3)> {
     let holder = held::<Object>(&z.b, &z.k.drive)
         .filter(|drive| read::<bool>(drive, &z.k.active))

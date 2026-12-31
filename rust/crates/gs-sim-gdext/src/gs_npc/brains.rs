@@ -176,6 +176,22 @@ fn driven(brain: &Gd<Object>, delta: f64) -> bool {
     KEYS.with(|k| {
         let active = held::<Object>(brain, &k.drive).is_some_and(|d| read::<bool>(&d, &k.active));
         if active {
+            #[cfg(all(
+                feature = "zombie",
+                feature = "figure",
+                feature = "present",
+                feature = "crowd",
+                feature = "brain",
+                feature = "survivors",
+                feature = "threat"
+            ))]
+            if crate::zz::brains::drive::run(brain, delta) {
+                return true;
+            }
+            static DRIVE: Stock = Stock::new("gs_npc_brain.gd", &["_npc_driven"]);
+            if DRIVE.extends(brain) && DRIVE.own(brain) == 0 {
+                return true;
+            }
             brain.clone().call(&k.driven, &[delta.to_variant()]);
         }
         active
@@ -214,6 +230,10 @@ fn turn(brain: &Gd<Object>, delta: f64) {
     } else if steer_brain::is_stock(brain) {
         steer_brain::run(brain, delta);
     } else {
+        static DEFAULT: Stock = Stock::new("gs_npc_brain.gd", &["_npc_think"]);
+        if DEFAULT.extends(brain) && DEFAULT.own(brain) == 0 {
+            return;
+        }
         KEYS.with(|k| brain.clone().call(&k.npc_think, &[delta.to_variant()]));
     }
 }
