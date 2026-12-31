@@ -8,15 +8,15 @@ use godot::classes::Json;
 use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 
-fn key(id: i64) -> Variant {
+pub(super) fn key(id: i64) -> Variant {
     StringName::from(format!("u{id}").as_str()).to_variant()
 }
 
-fn player(game: &Obj, id: i64) -> Option<Obj> {
+pub(super) fn player(game: &Obj, id: i64) -> Option<Obj> {
     crate::zz_asks::player(game, &key(id))
 }
 
-fn effects(r: &mut Reader) -> VarArray {
+pub(super) fn effects(r: &mut Reader) -> VarArray {
     let json = text(r, 2048);
     let mut out = VarArray::new();
     let Ok(rows) = Json::parse_string(&json).try_to::<VarArray>() else {
@@ -114,7 +114,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
             info.set("at", point(r));
             info.set("ok", !r.exhausted);
             if !r.exhausted {
-                bridge.call("_mirror_zombie", &[info.to_variant()]);
+                super::receive::mirror_zombie(bridge, &info);
             }
         }
         14 => {
@@ -126,10 +126,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
                 Variant::nil()
             };
             if !r.exhausted {
-                bridge.call(
-                    "_drop_zombie_mirror",
-                    &[id.to_variant(), killed.to_variant(), death],
-                );
+                super::receive::drop_zombie_mirror(bridge, id, killed, &death);
             }
         }
         31 => {
@@ -212,7 +209,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
     true
 }
 
-fn json(object: &mut Obj, args: &[Variant], limit: usize) -> PackedByteArray {
+pub(super) fn json(object: &mut Obj, args: &[Variant], limit: usize) -> PackedByteArray {
     let text = object.call("state_json", args).stringify().to_string();
     let bytes = text.as_bytes();
     let mut w = Writer::new();
@@ -220,11 +217,11 @@ fn json(object: &mut Obj, args: &[Variant], limit: usize) -> PackedByteArray {
     PackedByteArray::from(w.bytes)
 }
 
-fn create(bridge: &Obj, name: &str) -> Option<Obj> {
+pub(super) fn create(bridge: &Obj, name: &str) -> Option<Obj> {
     obj(bridge, name)?.call("new", &[]).try_to().ok()
 }
 
-fn add(parent: &mut Obj, child: &mut Obj, name: &str) {
+pub(super) fn add(parent: &mut Obj, child: &mut Obj, name: &str) {
     child.set("name", &name.to_variant());
     parent.call("add_child", &[child.to_variant()]);
 }
@@ -232,7 +229,7 @@ fn add(parent: &mut Obj, child: &mut Obj, name: &str) {
 #[godot_api(secondary)]
 impl GSSimZzNetworkNode {
     #[func(gd_self)]
-    fn _unregister(this: Gd<Self>, net_id: i64) {
+    pub(super) fn _unregister(this: Gd<Self>, net_id: i64) {
         let bridge = this.upcast::<Object>();
         let Some(mut registry) = obj(&bridge, "net").and_then(|net| obj(&net, "registry")) else {
             return;
@@ -528,30 +525,7 @@ impl GSSimZzNetworkNode {
             return;
         };
         let summary = crate::zz_rules_box::summary::summary(&mut boxes);
-        let mut rows = VarArray::new();
-        for effect in summary.iter_shared() {
-            let field = |name: &str| at(&effect, &name.to_variant()).unwrap_or_default();
-            let mut row = VarArray::new();
-            row.push(&field("title").stringify().to_variant());
-            row.push(&(real(&field("stacks")) as i64).to_variant());
-            row.push(&((real(&field("seconds")) * 10.0).round() / 10.0).to_variant());
-            row.push(&field("who").stringify().to_variant());
-            row.push(&((real(&field("scale")) * 100.0).round() / 100.0).to_variant());
-            row.push(
-                &at(&effect, &"id".to_variant())
-                    .map(|v| v.stringify())
-                    .unwrap_or_default()
-                    .to_variant(),
-            );
-            rows.push(&row.to_variant());
-        }
-        let mut w = Writer::new();
-        write_text(
-            &mut w,
-            &Json::stringify(&rows.to_variant()).to_string(),
-            2048,
-        );
-        broadcast(bridge, 31, PackedByteArray::from(w.bytes));
+        broadcast(bridge, 31, super::wire::effects_body(summary.iter_shared()));
     }
 
     #[func(gd_self)]

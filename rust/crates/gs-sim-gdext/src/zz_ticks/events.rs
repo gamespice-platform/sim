@@ -57,6 +57,10 @@ fn event(mut bridge: Obj, message: Obj) {
     if super::people::receive(&mut bridge, &mut game, kind, &mut r) {
         return;
     }
+    #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+    if super::receive::receive(&mut bridge, &mut game, kind, &mut r) {
+        return;
+    }
     match kind {
         5 => apply_clock(&mut game, clock(&mut r)),
         7 => {
@@ -169,9 +173,7 @@ fn event(mut bridge: Obj, message: Obj) {
             }
         }
         64 => hear_props(&bridge, body),
-        _ => {
-            bridge.call("_on_game_event", &[message.to_variant()]);
-        }
+        _ => {}
     }
 }
 
@@ -315,7 +317,7 @@ impl GSSimZzNetworkNode {
     }
 
     #[func]
-    fn write_nav(percent: i64) -> PackedByteArray {
+    pub(super) fn write_nav(percent: i64) -> PackedByteArray {
         let mut w = Writer::new();
         w.write_bits(
             if percent < 0 {

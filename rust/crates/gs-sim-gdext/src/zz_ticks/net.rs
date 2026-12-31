@@ -742,3 +742,15 @@ pub(crate) mod requests;
 #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
 #[path = "people.rs"]
 mod people;
+
+#[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+#[path = "wire.rs"]
+mod wire;
+
+#[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+#[path = "admit.rs"]
+mod admit;
+
+#[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+#[path = "receive.rs"]
+mod receive;

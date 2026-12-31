@@ -14,7 +14,7 @@ static HOOKS: Stock = Stock::new(
     &["_broadcast", "_tell", "splat", "_map_fx"],
 );
 
-fn codec(bridge: &Obj) -> Option<Gd<GSSimZzEvents>> {
+pub(super) fn codec(bridge: &Obj) -> Option<Gd<GSSimZzEvents>> {
     bridge.get("_zz_codec").try_to().ok()
 }
 
@@ -53,7 +53,7 @@ pub(super) fn peer(bridge: &Obj, id: i64) -> i64 {
     at(&bridge.get("_peer_of_player"), &id.to_variant()).map_or(0, |v| real(&v) as i64)
 }
 
-fn number(id: i64) -> PackedByteArray {
+pub(super) fn number(id: i64) -> PackedByteArray {
     let mut w = Writer::new();
     w.write_varint(id);
     PackedByteArray::from(w.bytes)

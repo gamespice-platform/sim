@@ -23,6 +23,11 @@ pub(crate) fn write_death(w: &mut Writer, death: &Obj) {
 }
 
 pub(crate) fn read_death(bridge: &Obj, r: &mut Reader) -> Variant {
+    read_death_with(obj(bridge, "Death"), r)
+}
+
+/// The reaction, made with `factory`, the GSPlayerDeath script.
+pub(crate) fn read_death_with(factory: Option<Obj>, r: &mut Reader) -> Variant {
     let reaction = PackedByteArray::from(r.read_bytes(24)).get_string_from_utf8();
     let seed = r.read_varint();
     let damage = r.read_varint() as f64;
@@ -33,7 +38,7 @@ pub(crate) fn read_death(bridge: &Obj, r: &mut Reader) -> Variant {
         Vector3::ZERO
     };
     let headshot = r.read_bits(1) != 0;
-    let Some(mut factory) = obj(bridge, "Death") else {
+    let Some(mut factory) = factory else {
         return Variant::nil();
     };
     let Ok(mut death) = factory.call("new", &[]).try_to::<Obj>() else {

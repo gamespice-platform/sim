@@ -23,23 +23,23 @@ pub(super) fn write_point(w: &mut Writer, p: Vector3) {
     w.write_vec3_range([p.x, p.y, p.z], -1024.0, 1024.0, 24);
 }
 
-fn place(r: &mut Reader) -> Transform3D {
+pub(super) fn place(r: &mut Reader) -> Transform3D {
     let origin = point(r);
     let [x, y, z, w] = r.read_quaternion(9);
     Transform3D::new(Basis::from_quaternion(Quaternion::new(x, y, z, w)), origin)
 }
 
-fn write_place(w: &mut Writer, at: Transform3D) {
+pub(super) fn write_place(w: &mut Writer, at: Transform3D) {
     write_point(w, at.origin);
     let q = at.basis.get_quaternion();
     w.write_quaternion([q.x, q.y, q.z, q.w], 9);
 }
 
-fn drops(game: &Obj) -> Option<Obj> {
+pub(super) fn drops(game: &Obj) -> Option<Obj> {
     obj(game, "weapon_layer").and_then(|layer| obj(&layer, "drops"))
 }
 
-fn round_body(
+pub(super) fn round_body(
     number: i64,
     began: bool,
     won: bool,
@@ -57,7 +57,7 @@ fn round_body(
     PackedByteArray::from(w.bytes)
 }
 
-fn drop_body(
+pub(super) fn drop_body(
     id: i64,
     state: &VarDictionary,
     at: Transform3D,
@@ -148,12 +148,7 @@ fn support(map: &mut Obj, index: i64) {
     }
 }
 
-fn npc_net_id(bridge: &mut Obj, entity: i64) -> i64 {
-    static BRIDGE: crate::stock::Stock =
-        crate::stock::Stock::new("zz_net_bridge.gd", &["_npc_net_id"]);
-    if !BRIDGE.extends(bridge) || BRIDGE.own(bridge) != 0 {
-        return real(&bridge.call("_npc_net_id", vslice![entity])) as i64;
-    }
+pub(super) fn npc_net_id(bridge: &mut Obj, entity: i64) -> i64 {
     let Some(mut horde) = obj(bridge, "game").and_then(|game| obj(&game, "horde")) else {
         return 0;
     };
@@ -173,7 +168,7 @@ fn npc_net_id(bridge: &mut Obj, entity: i64) -> i64 {
         .map_or(0, |identity| int(&identity, "net_id"))
 }
 
-fn loot_label(loot: &mut Obj, kind: &StringName, item: &StringName) -> Variant {
+pub(super) fn loot_label(loot: &mut Obj, kind: &StringName, item: &StringName) -> Variant {
     static LOOT: crate::stock::Stock = crate::stock::Stock::new("zz_loot.gd", &["shown"]);
     if !LOOT.extends(loot) || LOOT.own(loot) != 0 {
         return loot.call("shown", vslice![kind, item]);
