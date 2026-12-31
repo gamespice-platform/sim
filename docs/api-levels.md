@@ -872,3 +872,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 867 | Handle effect expiry, protection revocation, horde noise and projectile launches in Rust. |
 | 868 | Apply Zombie Zone breakage, barricade, equipment and loot packets natively. |
 | 869 | Use native weapon traits, bullet mirrors, tracer connections and glass masks. |
+| 870 | Build Zombie Zone status, kit, team and round clock text in Rust. |

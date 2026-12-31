@@ -10,6 +10,41 @@ fn key(action: &str) -> GString {
     event.map_or_else(|| GString::from("—"), |e| e.as_text())
 }
 
+pub(super) fn kit_rows(hud: &Obj) -> VarArray {
+    let mut rows = VarArray::new();
+    let defibs = obj(hud, "player").map_or(0, |me| int(&me, "defibs"));
+    if defibs > 0 {
+        let key = zz_asks::list(hud, "_kit_keys").get(2).unwrap_or_default();
+        rows.push(&varray![format!("defibrillator x{defibs}"), key].to_variant());
+    }
+    rows
+}
+
+pub(super) fn status_words(sig: i64) -> VarArray {
+    let text = match sig {
+        0 | 2 | 3 => return VarArray::new(),
+        1 => "Getting up…".into(),
+        4 => "Dead. Wait to be rescued.".into(),
+        5 => "Dead.".into(),
+        6 => "LAST LIFE — the next down is death".into(),
+        _ => {
+            let n = sig - 100;
+            format!("{n} down{} left", if n == 1 { "" } else { "s" })
+        }
+    };
+    varray![text]
+}
+
+pub(super) fn team_words(kind: i64, value: i64, other: &Obj) -> GString {
+    match kind {
+        1 => "dead".into(),
+        2 => GString::from(&format!("HELD ({})", other.get("pin_kind").stringify())),
+        3 => "DOWN".into(),
+        4 => GString::from(&value.to_string()),
+        _ => GString::new(),
+    }
+}
+
 fn hints(hud: &mut Obj, me: &Obj) {
     let keys = varray![key("zz_heal"), key("zz_pills"), key("zz_use")];
     let sig = int(me, "medkits") + (int(me, "pills") << 10) + (int(me, "defibs") << 20);
@@ -17,10 +52,28 @@ fn hints(hud: &mut Obj, me: &Obj) {
         hud.set("_kit_sig", &sig.to_variant());
         hud.set("_kit_keys", &keys.to_variant());
         let build = hud.get("_build_kit_rows").to::<Callable>();
-        let rows = build.call(&[]);
+        let rows = if build.method_name() == Some(StringName::from("_kit_rows_for_player")) {
+            kit_rows(hud).to_variant()
+        } else {
+            build.call(&[])
+        };
         hud.set("_kit_rows", &rows);
         if let Some(mut kits) = obj(hud, "kits") {
-            kits.call("show_hints", &[rows]);
+            static HINTS: crate::stock::Stock =
+                crate::stock::Stock::new("gs_key_hints.gd", &["show_hints"]);
+            if HINTS.extends(&kits) && HINTS.own(&kits) == 0 {
+                if kits.get("rows") != rows {
+                    kits.set(
+                        "rows",
+                        &rows.to::<VarArray>().duplicate_shallow().to_variant(),
+                    );
+                    if let Ok(mut control) = kits.try_cast::<Control>() {
+                        control.queue_redraw();
+                    }
+                }
+            } else {
+                kits.call("show_hints", &[rows]);
+            }
         }
     }
     let (Ok(mut downs), Ok(mut kits), Ok(mut status)) = (
@@ -112,13 +165,15 @@ pub(super) fn health(hud: &mut Obj, game: &Obj, me: &Obj) {
     }
     if status != int(hud, "_status_sig") {
         hud.set("_status_sig", &status.to_variant());
-        let lines = hud
-            .get("_build_status_lines")
-            .to::<Callable>()
-            .call(&vslice![status]);
+        let build = hud.get("_build_status_lines").to::<Callable>();
+        let lines = if build.method_name() == Some(StringName::from("_words_for_status")) {
+            status_words(status).to_variant()
+        } else {
+            build.call(&vslice![status])
+        };
         hud.set("_status_lines", &lines);
         if let Some(mut widget) = obj(hud, "_status") {
-            widget.call("show_lines", &[lines]);
+            super::lines(&mut widget, lines.to());
         }
     }
     if let Some(mut downs) = obj(hud, "downs") {
@@ -270,11 +325,12 @@ pub(super) fn team(hud: &mut Obj, game: &Obj, me: &Obj) {
         let sig = kind + (value << 3);
         if row.get("sig").map_or(-1, |v| v.to::<i64>()) != sig {
             row.set("sig", sig);
-            let words = hud
-                .get("_team_state_fn")
-                .to::<Callable>()
-                .call(&vslice![kind, value, other])
-                .stringify();
+            let build = hud.get("_team_state_fn").to::<Callable>();
+            let words = if build.method_name() == Some(StringName::from("_words_for_team")) {
+                team_words(kind, value, &other)
+            } else {
+                build.call(&vslice![kind, value, other]).stringify()
+            };
             state.set_text(&words);
         }
         if let Some(mut back) = row

@@ -1,6 +1,7 @@
 //! The local HUD clock, health cues and screen overlays.
 use super::object;
 mod plate;
+mod title;
 mod weapon;
 use crate::{zz_asks, zz_survivor as player};
 use godot::classes::{CanvasItem, CanvasLayer, ColorRect, ICanvasLayer, ShaderMaterial, Time};
@@ -194,6 +195,73 @@ fn hurt(hud: &Obj, delta: f64) {
     }
 }
 
+fn lines(widget: &mut Obj, rows: VarArray) {
+    static STATUS: crate::stock::Stock =
+        crate::stock::Stock::new("gs_status_lines.gd", &["show_lines"]);
+    if !STATUS.extends(widget) || STATUS.own(widget) != 0 {
+        widget.call("show_lines", vslice![rows]);
+        return;
+    }
+    let limit = int(widget, "max_lines").max(0) as usize;
+    let visible = rows.iter_shared().take(limit).collect::<VarArray>();
+    if widget.get("rows") != visible.to_variant() {
+        widget.set("rows", &visible.to_variant());
+        if let Ok(mut control) = widget.clone().try_cast::<godot::classes::Control>() {
+            control.queue_redraw();
+        }
+    }
+}
+
+fn effect_lines(hud: &mut Obj, since: f64) {
+    let Some(mut widget) = obj(hud, "_effects") else {
+        return;
+    };
+    let player = obj(hud, "player");
+    let mut lines_out = VarArray::new();
+    for value in zz_asks::list(hud, "_effect_rows").iter_shared() {
+        let Ok(row) = value.try_to::<VarDictionary>() else {
+            continue;
+        };
+        let seconds = crate::game_frame::float(&row.at("seconds"));
+        if seconds >= 0. && seconds <= since {
+            continue;
+        }
+        let who = row.get("who").map_or_else(GString::new, |v| v.stringify());
+        if !who.is_empty()
+            && who != "everybody"
+            && player
+                .as_ref()
+                .is_some_and(|p| p.get("display_name").stringify() != who)
+        {
+            continue;
+        }
+        let mut stacks = row.at("stacks").to::<i64>();
+        let scale = row
+            .get("scale")
+            .map_or(1., |v| crate::game_frame::float(&v));
+        let mut text = row.at("title").stringify().to_string();
+        if scale > 0. && scale != 1. {
+            let amount = if scale < 10. {
+                ((scale * 100.).round() / 100.).to_string()
+            } else {
+                (scale as i64).to_string()
+            };
+            text.push_str(&format!(" x{amount}"));
+            stacks = 1;
+        }
+        if stacks > 1 {
+            text.push_str(&format!(" x{stacks}"));
+        }
+        let time = if seconds < 0. {
+            "this round".to_owned()
+        } else {
+            title::clock(seconds - since)
+        };
+        lines_out.push(&vdict!{"text" => format!("{text}  {time}"), "colour" => Color::from_rgb(0.98, 0.84, 0.5)}.to_variant());
+    }
+    lines(&mut widget, lines_out);
+}
+
 fn effects(hud: &mut Obj, me: &Obj, root: &Obj) {
     let rows = zz_asks::list(hud, "_effect_rows");
     let since = Time::singleton().get_ticks_msec() as f64 / 1000.0 - num(hud, "_effects_at");
@@ -234,12 +302,10 @@ fn effects(hud: &mut Obj, me: &Obj, root: &Obj) {
     }
     if int(hud, "_effects_sig") != sig {
         hud.set("_effects_sig", &sig.to_variant());
-        if rows.is_empty() {
-            if let Some(mut effects) = obj(hud, "_effects") {
-                effects.call("clear", &[]);
-            }
-        } else {
+        if crate::zz_own::says_again(hud, &["_effects_rebuild", "_effect_on"]) {
             hud.call("_effects_rebuild", &vslice![since]);
+        } else {
+            effect_lines(hud, since);
         }
     }
     if let Some(mut senses) = obj(hud, "senses") {
@@ -287,7 +353,7 @@ fn hidden(hud: &Obj) {
     }
 }
 
-fn clock(hud: &mut Obj, game: &Obj) {
+fn clock(hud: &mut Obj, game: &Obj, force: bool) {
     let hold = crate::zz_ticks::net::survival_state(game);
     let index = zz_asks::current_objective(game);
     let current = |field: &str| {
@@ -344,9 +410,18 @@ fn clock(hud: &mut Obj, game: &Obj) {
     ]
     .to_variant()
     .hash_u32() as i64;
-    if sig != int(hud, "_top_sig") {
+    if force || sig != int(hud, "_top_sig") {
         hud.set("_top_sig", &sig.to_variant());
-        hud.get("_top_rebuild_fn").to::<Callable>().call(&[]);
+        let rebuild = hud.get("_top_rebuild_fn").to::<Callable>();
+        if force
+            || rebuild.method_name() == Some(StringName::from("_top_rebuild"))
+                && rebuild.object().as_ref() == Some(hud)
+                && !crate::zz_own::says_again(hud, &["_top_rebuild"])
+        {
+            title::rebuild(hud, game, &hold, next, grace);
+        } else {
+            rebuild.call(&[]);
+        }
     }
     if let Some(mut strip) = obj(hud, "strip") {
         let text = hud.get("_top_clock").stringify();
@@ -360,8 +435,57 @@ fn clock(hud: &mut Obj, game: &Obj) {
             || flag(&strip, "clock_low") != low
             || strip.get("target").stringify() != target
         {
-            strip.call("show_clock", &vslice![text, low, target]);
+            static STRIP: crate::stock::Stock =
+                crate::stock::Stock::new("gs_score_strip.gd", &["show_clock"]);
+            if STRIP.extends(&strip) && STRIP.own(&strip) == 0 {
+                strip.set("clock", &text.to_variant());
+                strip.set("clock_low", &low.to_variant());
+                strip.set("target", &target.to_variant());
+                strip.set("mode_name", &GString::new().to_variant());
+                if let Ok(mut control) = strip.try_cast::<godot::classes::Control>() {
+                    control.queue_redraw();
+                }
+            } else {
+                strip.call("show_clock", &vslice![text, low, target]);
+            }
         }
+    }
+}
+
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon"
+))]
+#[godot_api]
+impl crate::zz_frame::GSSimZzFrame {
+    #[func]
+    fn hud_effects(mut hud: Obj, since: f64) {
+        effect_lines(&mut hud, since);
+    }
+
+    #[func]
+    fn hud_title(mut hud: Obj) {
+        if let Some(game) = obj(&hud, "game") {
+            clock(&mut hud, &game, true);
+        }
+    }
+
+    #[func]
+    fn status_lines(status: i64) -> VarArray {
+        plate::status_words(status)
+    }
+
+    #[func]
+    fn team_words(kind: i64, value: i64, other: Obj) -> GString {
+        plate::team_words(kind, value, &other)
+    }
+
+    #[func]
+    fn kit_rows(hud: Obj) -> VarArray {
+        plate::kit_rows(&hud)
     }
 }
 
@@ -380,7 +504,7 @@ pub(crate) fn process(mut hud: Obj, delta: f64) {
     };
     timer(&mut hud, "_shout_for", &["_shout"], delta);
     timer(&mut hud, "_banner_for", &["_banner", "_banner_line"], delta);
-    clock(&mut hud, &game);
+    clock(&mut hud, &game, false);
     plate::health(&mut hud, &game, &me);
     streak(&mut hud, &game, &me);
     plate::stamina(&mut hud, &me);
