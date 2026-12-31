@@ -130,10 +130,7 @@ fn select(c: &mut Obj, key: i64) {
     let wanted = int(c, "_slot");
     let mut to = if key == 4 { 5 } else { key };
     if let Some(mut a) = a {
-        let moved = items
-            .get("moved")
-            .try_to::<VarDictionary>()
-            .unwrap_or_default();
+        let moved = crate::any_dict::element(&items.get("moved"));
         if !moved.is_empty() {
             moved_key(c, &a, &moved, key, holding);
             return;
@@ -268,9 +265,9 @@ fn key(c: &mut Obj, event: &Gd<InputEvent>) -> bool {
         }
     } else if down("zz_view") {
         if is_spectating(c) {
-            c.call("spectate_step", &[0i64.to_variant()]);
+            crate::zz_frame::camera::spectate_step(c, 0);
         } else {
-            c.call("toggle_view", &[]);
+            crate::zz_frame::camera::toggle(c);
         }
     } else if down("zz_flashlight") {
         if let Some(mut flash) = obj(c, "flash") {
@@ -365,7 +362,7 @@ pub(super) fn unhandled(c: &mut Obj, event: Gd<InputEvent>) {
     {
         c.set("_firing", &false.to_variant());
         c.set("_shoving", &false.to_variant());
-        c.call("spectate_step", &[1i64.to_variant()]);
+        crate::zz_frame::camera::spectate_step(c, 1);
         return;
     }
     if obj(c, "_touch")
@@ -378,7 +375,7 @@ pub(super) fn unhandled(c: &mut Obj, event: Gd<InputEvent>) {
             c.set("_firing", &false.to_variant());
             c.set("_shoving", &false.to_variant());
             if button.is_pressed() && button.get_button_index() == MouseButton::RIGHT {
-                c.call("spectate_step", &[(-1i64).to_variant()]);
+                crate::zz_frame::camera::spectate_step(c, -1);
             }
         } else if event.is_action("zz_fire") {
             c.set("_firing", &event.is_pressed().to_variant());

@@ -37,7 +37,7 @@ pub struct GSSimZzBoxHands {
 impl GSSimZzBoxHands {
     /// The crate just built, `half` its width from the middle to a side, and the arms on it when they were built.
     #[func]
-    fn hold(
+    pub(crate) fn hold(
         &mut self,
         root: Gd<Node3D>,
         lid: Gd<Node3D>,

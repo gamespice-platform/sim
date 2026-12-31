@@ -131,7 +131,7 @@ fn by_slot(player: &Obj, dealt: &Variant, slot: &Variant) -> StringName {
     StringName::default()
 }
 
-fn held(who: &Obj) -> StringName {
+pub(crate) fn held(who: &Obj) -> StringName {
     let id = held_id(who, object(who.get("weapons")).as_ref());
     if id.is_empty() && flag(who, "mirrored") {
         return by_slot(who, &who.get("dealt"), &who.get("mirror_slot"));
@@ -508,7 +508,7 @@ impl GSSimZzHandsWatch {
     }
 
     #[func(gd_self)]
-    fn arm(this: Gd<Self>, node: Obj, mut rig: Obj, camera: Gd<Node3D>, own: Obj) {
+    pub(crate) fn arm(this: Gd<Self>, node: Obj, mut rig: Obj, camera: Gd<Node3D>, own: Obj) {
         if let Some(mut fx) = object(rig.get("_fx")) {
             fx.set(
                 "shot_sound",

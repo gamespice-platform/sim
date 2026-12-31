@@ -89,7 +89,7 @@ pub(super) fn mesh(view: &mut Obj, size: Vector3, colour: Color) -> Gd<Node3D> {
     node.upcast()
 }
 
-fn model(view: &Obj, id: &str) -> Option<Gd<Node3D>> {
+pub(super) fn model(view: &Obj, id: &str) -> Option<Gd<Node3D>> {
     let root = view.get_script()?.get_path().to_string();
     let prefix = root.rsplit_once("/game/")?.0;
     let path = format!("{prefix}/assets/boxes/{id}.glb");

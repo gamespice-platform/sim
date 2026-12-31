@@ -3,6 +3,7 @@
 //! (`_make_*`), each called only when its node is missing.
 
 use std::cell::Cell;
+pub(crate) mod camera;
 mod carry;
 mod chest;
 mod flight;
@@ -13,6 +14,7 @@ mod hands;
 mod hazard;
 mod hud;
 mod hurt;
+mod kit;
 mod notices;
 mod npc;
 mod pins;
@@ -559,7 +561,7 @@ impl GSSimZzFrame {
 
     fn flashlights(&self, c: &mut Obj, camera: &Gd<Camera3D>, player: &Obj) {
         if obj(c, "flash").is_none() {
-            c.call("_make_flash", &[]);
+            camera::flash(c, false);
         }
         let Some(mut flash) = obj(c, "flash").and_then(|n| n.try_cast::<Node>().ok()) else {
             return;
@@ -576,7 +578,7 @@ impl GSSimZzFrame {
             crate::flashlight::nodes::apply(&mut flash.upcast(), on, false);
         }
         if obj(c, "flash_crowd").is_none() {
-            c.call("_make_flash_crowd", &[]);
+            camera::flash(c, true);
         }
         let Some(mut crowd) = obj(c, "flash_crowd") else {
             return;
@@ -752,7 +754,7 @@ impl GSSimZzFrame {
         let root: Gd<Node> = c.clone().cast();
         if !spectating {
             if camera.get_parent().as_ref() == Some(&root) {
-                c.call("_place_camera", &[]);
+                camera::place(c);
             }
             if let Some(mut hud) = obj(c, "hud") {
                 crate::health_tag::watching(&mut hud, GString::from(""));
@@ -991,7 +993,7 @@ impl GSSimZzFrame {
     ) {
         let under: Gd<Node> = camera.clone().upcast();
         if !node3d(c, "defib_hands").is_some_and(|h| h.get_parent().as_ref() == Some(&under)) {
-            c.call("_make_defib_hands", &[]);
+            camera::hands(c, true);
         }
         let Some(mut hands) = node3d(c, "defib_hands") else {
             return;
@@ -1041,7 +1043,7 @@ impl GSSimZzFrame {
     ) {
         let under: Gd<Node> = camera.clone().upcast();
         if !node3d(c, "box_hands").is_some_and(|h| h.get_parent().as_ref() == Some(&under)) {
-            c.call("_make_box_hands", &[]);
+            camera::hands(c, false);
         }
         let Some(mut hands) = node3d(c, "box_hands") else {
             return;

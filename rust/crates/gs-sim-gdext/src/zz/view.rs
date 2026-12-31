@@ -503,7 +503,7 @@ impl GSSimZombieView {
     }
 
     #[func]
-    fn flinch(&mut self, side: f64, head: bool, region: i64) {
+    pub(crate) fn flinch(&mut self, side: f64, head: bool, region: i64) {
         crate::calls::hit("GSSimZombieView.flinch");
         if let Some(rig) = &self.rig {
             self.m.hit(side, head, region, &rig.clips);

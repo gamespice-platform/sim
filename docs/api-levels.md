@@ -1016,3 +1016,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1011 | Move Zombie Zone sound cues, music stems, mixer ducking and fades into Rust. |
 | 1012 | Build camera probes and body motion and assign fore-end support in Rust. |
 | 1013 | Measure frame phases, sample network traffic and draw the net stat overlay in Rust. |
+| 1014 | Move Zombie Zone camera placement, spectator controls, hands and flinches into Rust. |

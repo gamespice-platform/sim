@@ -312,6 +312,39 @@ fn voice(audio: &mut Gd<Object>, row: &mut Row, a: i64, delta: f64, listener: Ve
     row.last = a;
 }
 
+fn flinch(view: &mut Gd<Node3D>, code: i64, health: i64, stock: bool) {
+    static VIEW: Stock = Stock::new("zz_zombie_view_hits.gd", &["flinch_from", "flinch"]);
+    if !stock && (!VIEW.extends(view) || VIEW.own(view) & 1 != 0) {
+        view.call("flinch_from", vslice![code, health]);
+        return;
+    }
+    let (side, head, region) = if code != 0 {
+        let region = code & 7;
+        (if code & 8 != 0 { 1. } else { -1. }, region == 1, region)
+    } else {
+        let camera = view.get_viewport().and_then(|v| v.get_camera_3d());
+        let body = view.get_parent().and_then(|p| p.try_cast::<Node3D>().ok());
+        let side = if let (Some(camera), Some(body)) = (camera, body) {
+            let ray = camera.get_global_position() - body.get_global_position();
+            if ray.dot(view.get_global_basis().col_a()) >= 0. {
+                1.
+            } else {
+                -1.
+            }
+        } else {
+            1.
+        };
+        (side, health & 2 != 0, 2)
+    };
+    if VIEW.own(view) & 2 == 0
+        && let Ok(mut core) = view.get("_core").try_to::<Gd<GSSimZombieView>>()
+    {
+        core.bind_mut().flinch(side, head, region);
+    } else {
+        view.call("flinch", vslice![side, head, region]);
+    }
+}
+
 /// Whether a pack's "death" clip has played out: presenting that view again can start it over.
 fn played_out(view: &Gd<Node3D>) -> bool {
     view.get_children()
@@ -323,6 +356,11 @@ fn played_out(view: &Gd<Node3D>) -> bool {
 
 #[godot_api]
 impl GSSimZombieViews {
+    #[func]
+    fn flinch_from(mut view: Gd<Node3D>, code: i64, health: i64) {
+        flinch(&mut view, code, health, true)
+    }
+
     #[constant]
     const API: i64 = 1;
 
@@ -464,10 +502,7 @@ impl GSSimZombieViews {
             let was = row.health.replace(health).unwrap_or(health);
             if health < was - HIT_LEAST && health > 0.0 {
                 let code = int(&row.body, "hit_code");
-                row.view.call(
-                    "flinch_from",
-                    &[code.to_variant(), (health as i64).to_variant()],
-                );
+                flinch(&mut row.view, code, health as i64, false);
             }
             let code = codes.get(i).map_or(FULL, |&c| i64::from(c));
             draw(

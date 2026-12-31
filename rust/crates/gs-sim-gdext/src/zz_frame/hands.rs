@@ -1,5 +1,6 @@
-use super::{GSSimZzFrame, Node3D, Time};
+use super::{GSSimZzFrame, Node3D, Time, floor};
 use crate::stock::Stock;
+use godot::classes::{BoxMesh, MeshInstance3D, PackedScene, Script};
 use godot::prelude::*;
 
 static DEFIB: Stock = Stock::new("zz_defib_hands.gd", &["present"]);
@@ -21,7 +22,7 @@ fn present_defib(hands: &mut Gd<Node3D>, out: bool, charge: f64, delta: f64) {
         return;
     }
     if hands.get("_model").is_nil() {
-        hands.call("_build", &[]);
+        build_defib(hands);
     }
     let Ok(mut model) = hands.get("_model").try_to::<Gd<Node3D>>() else {
         return;
@@ -73,7 +74,7 @@ pub(super) fn crate_pose(
     if out
         && (hands.get("_crate").to::<VarDictionary>().is_empty() || hands.get("_colour") != colour)
     {
-        hands.call("_rebuild", std::slice::from_ref(&colour));
+        rebuild(hands, colour.to());
     }
     if let Ok(mut pose) = hands
         .get("_pose")
@@ -83,8 +84,149 @@ pub(super) fn crate_pose(
     }
 }
 
+fn arms(hands: &mut Gd<Node3D>) -> Option<Gd<Node3D>> {
+    let mut script =
+        godot::tools::try_load::<Script>("res://addons/zee_weapons/view/zee_view_arms.gd").ok()?;
+    let mut arms = script.call("new", &[]).try_to::<Gd<Node3D>>().ok()?;
+    arms.set("view_layer", &0i64.to_variant());
+    hands.add_child(&arms);
+    if !arms
+        .call("build", &[])
+        .try_to::<Gd<Object>>()
+        .is_ok_and(|result| result.get("ok").booleanize())
+    {
+        arms.queue_free();
+        hands.set("_arms", &Variant::nil());
+        return None;
+    }
+    hands.set("_arms", &arms.to_variant());
+    Some(arms)
+}
+
+fn model(hands: &Gd<Node3D>) -> Option<Gd<Node3D>> {
+    let source = hands.get_script()?.get_path().to_string();
+    let root = source.rsplit_once("/game/")?.0;
+    let path = format!("{root}/assets/defib/defib.glb");
+    godot::tools::try_load::<PackedScene>(&path)
+        .ok()?
+        .instantiate()?
+        .try_cast()
+        .ok()
+}
+
+fn build_defib(hands: &mut Gd<Node3D>) {
+    let model = model(hands).unwrap_or_else(|| {
+        let mut node = Node3D::new_alloc();
+        let mut mesh = BoxMesh::new_gd();
+        mesh.set_size(Vector3::new(0.3, 0.16, 0.4));
+        let mut part = MeshInstance3D::new_alloc();
+        part.set_mesh(&mesh);
+        part.set_position(Vector3::UP * 0.08);
+        node.add_child(&part);
+        node
+    });
+    hands.set("_model", &model.to_variant());
+    hands.add_child(&model);
+    arms(hands);
+}
+
+fn part(model: &mut Gd<Node3D>, name: &str) -> Gd<Node3D> {
+    model
+        .find_child_ex(name)
+        .owned(false)
+        .done()
+        .and_then(|child| child.try_cast().ok())
+        .unwrap_or_else(|| {
+            let part = Node3D::new_alloc();
+            model.add_child(&part);
+            part
+        })
+}
+
+fn rebuild(hands: &mut Gd<Node3D>, colour: Color) {
+    for mut child in hands.get_children().iter_shared() {
+        child.queue_free();
+    }
+    let mut chest = floor::chest_model(hands.upcast_ref(), colour);
+    let lid = part(&mut chest, "Lid");
+    let mut glow = part(&mut chest, "Glow");
+    glow.set_visible(false);
+    chest.set_scale(Vector3::ONE * (0.4 / 0.592));
+    chest.set_position(Vector3::DOWN * 0.11);
+    let mut root = Node3D::new_alloc();
+    root.set_name("Crate");
+    root.add_child(&chest);
+    hands.set("_colour", &colour.to_variant());
+    hands.set(
+        "_crate",
+        &vdict! {"root"=>&root,"lid"=>&lid,"glow"=>&glow}.to_variant(),
+    );
+    hands.add_child(&root);
+    let mut arms = arms(hands);
+    if let Some(arm) = arms.as_mut() {
+        let grip = StringName::from("rifle");
+        #[cfg(feature = "world_hold")]
+        if ARMS.extends(arm) && ARMS.own(arm) == 0 {
+            crate::zee_weapons::arms::GSSimZeeArms::reach(
+                arm.clone(),
+                Vector3::ZERO,
+                Vector3::ZERO,
+                grip,
+                Vector3::UP,
+                Vector3::UP,
+                0.04,
+            );
+        } else {
+            arm.call(
+                "reach",
+                vslice![
+                    Vector3::ZERO,
+                    Vector3::ZERO,
+                    grip,
+                    Vector3::UP,
+                    Vector3::UP,
+                    0.04
+                ],
+            );
+        }
+        #[cfg(not(feature = "world_hold"))]
+        arm.call(
+            "reach",
+            vslice![
+                Vector3::ZERO,
+                Vector3::ZERO,
+                grip,
+                Vector3::UP,
+                Vector3::UP,
+                0.04
+            ],
+        );
+    }
+    if let Ok(mut pose) = hands
+        .get("_pose")
+        .try_to::<Gd<crate::zz_client_fx::box_hands::GSSimZzBoxHands>>()
+    {
+        pose.bind_mut().hold(root, lid, glow, arms, 0.2);
+    }
+}
+
 #[godot_api(secondary)]
 impl GSSimZzFrame {
+    #[func]
+    fn present_box(mut hands: Gd<Node3D>, out: bool, deploying: f64, colour: Color, delta: f64) {
+        if out
+            && (hands.get("_crate").to::<VarDictionary>().is_empty()
+                || hands.get("_colour") != colour.to_variant())
+        {
+            rebuild(&mut hands, colour);
+        }
+        if let Ok(mut pose) = hands
+            .get("_pose")
+            .try_to::<Gd<crate::zz_client_fx::box_hands::GSSimZzBoxHands>>()
+        {
+            pose.bind_mut().present(hands, out, deploying, delta);
+        }
+    }
     #[func]
     fn present_defib(mut hands: Gd<Node3D>, out: bool, charge: f64, delta: f64) {
         present_defib(&mut hands, out, charge, delta);
