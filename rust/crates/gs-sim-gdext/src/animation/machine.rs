@@ -125,7 +125,7 @@ impl GSSimAnimMachine {
 
     /// Asks for every transition waiting on this trigger.
     #[func]
-    fn trigger(&mut self, name: StringName) {
+    pub(crate) fn trigger(&mut self, name: StringName) {
         crate::calls::hit("GSSimAnimMachine.trigger");
         match self.triggers.iter_mut().find(|(t, _)| *t == name) {
             Some((_, age)) => *age = 0.0,
@@ -136,7 +136,7 @@ impl GSSimAnimMachine {
     /// Advances by [param delta] seconds against [param params] and [param config] (a `GSAnimationConfig`, read as it
     /// is now); [param owner]'s `changed` goes out when the state does. Returns the current state.
     #[func(gd_self)]
-    fn tick(
+    pub(crate) fn tick(
         mut this: Gd<Self>,
         mut owner: Gd<Object>,
         config: Gd<Object>,
@@ -151,7 +151,7 @@ impl GSSimAnimMachine {
     /// `tick`, then plays the state's clip on [param player] when it is not [param shown], and sets the speed. Returns
     /// the clip now playing: empty, with an error, when the player lacks it.
     #[func(gd_self)]
-    fn drive(
+    pub(crate) fn drive(
         mut this: Gd<Self>,
         mut owner: Gd<Object>,
         config: Gd<Object>,
@@ -209,27 +209,27 @@ impl GSSimAnimMachine {
 
     /// 0 right after a change, 1 once the blend from the previous state is done.
     #[func]
-    fn blend_weight(&self) -> f64 {
+    pub(crate) fn blend_weight(&self) -> f64 {
         crate::calls::hit("GSSimAnimMachine.blend_weight");
         self.blend
     }
 
     #[func]
-    fn clip(&self) -> StringName {
+    pub(crate) fn clip(&self) -> StringName {
         crate::calls::hit("GSSimAnimMachine.clip");
         self.read(|_, s| s.clip.clone()).unwrap_or_default()
     }
 
     /// The current state's own playback speed.
     #[func]
-    fn speed(&self) -> f64 {
+    pub(crate) fn speed(&self) -> f64 {
         crate::calls::hit("GSSimAnimMachine.speed");
         self.read(|_, s| s.speed).unwrap_or_default()
     }
 
     /// `{clip, from_clip, weight, speed, loop}`, the state's speed times [param scale].
     #[func]
-    fn pose(&self, scale: f64) -> VarDictionary {
+    pub(crate) fn pose(&self, scale: f64) -> VarDictionary {
         crate::calls::hit("GSSimAnimMachine.pose");
         self.read(|g, s| {
             let from = self.from.filter(|_| self.blend < 1.0);

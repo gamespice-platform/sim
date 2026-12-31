@@ -81,7 +81,7 @@ impl GSSimLocomotion {
 
     /// Back to standing on the floor.
     #[func]
-    fn forget(&mut self) {
+    pub(crate) fn forget(&mut self) {
         crate::calls::hit("GSSimLocomotion.forget");
         self.mind.forget();
     }

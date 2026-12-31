@@ -5,5 +5,6 @@ mod blend;
 mod graph;
 pub(crate) mod locomotion;
 mod machine;
+mod nodes;
 mod notifies;
 mod smooth;

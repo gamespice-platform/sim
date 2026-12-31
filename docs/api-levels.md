@@ -883,3 +883,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 878 | Resolve mounted Zombie Zone weapon preview scripts. |
 | 879 | Move save clocks, cloud update checks, telemetry, buy windows and issuer socket polling to Rust. |
 | 880 | Drive weapon previews, sight measurements and Zee warm queues in Rust. |
+| 881 | Expose native animation state, playback and locomotion entry points. |
