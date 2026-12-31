@@ -81,7 +81,6 @@ names!(Names {
     state = "_state",
     target_id,
     team,
-    think_ask = "_think_ask",
     threat_at,
     through_walls,
     urgent,
@@ -174,7 +173,7 @@ fn run(
         lap(k, &mut clock, 1);
         plan(k, brain, &me, &mut world, &p, now);
         lap(k, &mut clock, 3);
-        sync::body_ready(brain, &me, &world, &p);
+        sync::body_ready(brain, &me, &p);
         looks = seen.is_nil() && sync::fetch_ready(brain, &me, &mut world, &p);
         ways = sync::walk_ready(brain, &world, me.get(&k.team));
     }
@@ -191,24 +190,7 @@ fn run(
         looks,
         ways,
     };
-    let did = if finish::asks(brain) {
-        let args = [
-            t.me.to_variant(),
-            seen.clone(),
-            t.world(),
-            p.to_variant(),
-            now.to_variant(),
-            dt.to_variant(),
-            out.to_variant(),
-            looks.to_variant(),
-            ways.to_variant(),
-            PackedFloat64Array::new().to_variant(),
-        ];
-        let did = brain.call(&k.think_ask, &args);
-        did.try_to().unwrap_or(T_SCRIPT)
-    } else {
-        ask::ask(brain, &t, &asked, None, out)
-    };
+    let did = ask::ask(brain, &t, &asked, None, out);
     let did = acted(did);
     Some(finish::finish(brain, &t, &p.to_variant(), dt, did, out))
 }

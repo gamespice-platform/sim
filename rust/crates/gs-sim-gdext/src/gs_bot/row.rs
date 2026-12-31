@@ -190,7 +190,7 @@ fn write_with(
         return None; // its policy speaks before its tricks do
     }
     // The body stands for a target: whether there is one is the call's to find, so the fight is handed over too.
-    if !sync::body_ready(brain, me, world, &p) {
+    if !sync::body_ready(brain, me, &p) {
         return None;
     }
     let was = num(brain, &k.now);

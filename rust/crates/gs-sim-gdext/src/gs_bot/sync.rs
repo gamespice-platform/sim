@@ -16,42 +16,26 @@ static BRAIN: Stock = Stock::new(
     &[
         "_aim_styled",
         "_lod_sync",
-        "_rules_sync",
-        "_body_ready",
-        "_calm_ready",
-        "_fight_sync",
-        "_think_sync",
-        "_road_sync",
         "_fetch_ready",
         "_floor_sync",
-        "_walk_ready",
-        "_calm_mode",
         "_marks_ok",
         "_job_rides",
-        "_goal_stock",
-        "_body_in",
-        "_glance_hand_to",
         "_hooks_look",
         "_near_hand",
     ],
 );
 const AIM_STYLED: u32 = 1;
 const LOD: u32 = 1 << 1;
-const RULES: u32 = 1 << 2;
-/// Every method a body in sync answers for.
-const BODY: u32 = 0b1111 << 3 | 1 << 7 | 1 << 15 | 1 << 16;
-const FETCH: u32 = 0b11 << 8;
-const FLOOR: u32 = 1 << 9;
-const WALK: u32 = 1 << 10 | 1 << 7;
-const CALM_MODE: u32 = 1 << 11;
-const MARKS: u32 = 1 << 12 | 1 << 17 | 1 << 18;
-const JOB: u32 = 1 << 13 | 1 << 14;
+const FETCH: u32 = 0b11 << 2;
+const FLOOR: u32 = 1 << 3;
+const MARKS: u32 = 1 << 4 | 1 << 6 | 1 << 7;
+const JOB: u32 = 1 << 5;
 static GOAL: Stock = Stock::new("gs_bot_goal.gd", &["due", "presses_on", "strays"]);
 static WORLD: Stock = Stock::new("gs_bot_world.gd", &["last_sound", "drop_table"]);
 static CONTACT: Stock = Stock::new("gs_bot_contact.gd", &["eye"]);
 static OBJECTIVE: Stock = Stock::new("gs_bot_objective.gd", &["role_of"]);
 static SETTINGS: Stock = Stock::new("gs_bot_settings.gd", &["style_stamp"]);
-static AIM: Stock = Stock::new("gs_bot_aim.gd", &["view_from", "_solver_ready"]);
+static AIM: Stock = Stock::new("gs_bot_aim.gd", &["view_from"]);
 static STYLE: Stock = Stock::new("gs_bot_style.gd", &["refresh", "home_to"]);
 static POLICY: Stock = Stock::new("gs_bot_policy.gd", &["active"]);
 /// `GSBotBrain`'s G_* modes.
@@ -119,11 +103,9 @@ names!(Names {
     aim_styled = "_aim_styled",
     base = "_base",
     body_mind = "_body_mind",
-    body_ready = "_body_ready",
     calm_glance = "_calm_glance",
     calm_memory = "_calm_memory",
     calm_mind = "_calm_mind",
-    calm_mode = "_calm_mode",
     calm_prediction = "_calm_prediction",
     calm_rate = "_calm_rate",
     calm_smooth = "_calm_smooth",
@@ -149,7 +131,6 @@ names!(Names {
     floor_version = "_floor_version",
     glance_held = "_glance_held",
     goal_seen = "_goal_seen",
-    goal_stock = "_goal_stock",
     goal_stock_is = "_goal_stock_is",
     hand_to = "_hand_to",
     held_by = "_held",
@@ -187,7 +168,6 @@ names!(Names {
     rules_rev = "_rules_rev",
     rules_settings = "_rules_settings",
     rules_style = "_rules_style",
-    rules_sync = "_rules_sync",
     rules_team = "_rules_team",
     settings_rev = "_settings_rev",
     solver_had = "_solver_had",
@@ -198,7 +178,6 @@ names!(Names {
     think_settings = "_think_settings",
     think_slide = "_think_slide",
     unstick = "_unstick",
-    walk_ready = "_walk_ready",
     ways_mind = "_ways_mind",
     ways_team = "_ways_team",
     ways_world = "_ways_world",
@@ -277,16 +256,13 @@ pub(crate) fn strays(goal: &mut Obj, at: Vector3) -> bool {
     })
 }
 
-/// `GSBotBrain._job_rides`: whether the mind plans this bot's part of the objective.
+/// Whether `goal` is the brain's own planner, unchanged: the mind plans for it.
 pub(crate) fn stock_goal(brain: &mut Obj, goal: &Obj) -> bool {
     static PLAN: Stock = Stock::new(
         "gs_bot_goal.gd",
         &["plan", "due", "strays", "presses_on", "arrived"],
     );
     with(|k| {
-        if BRAIN.own(brain) & (1 << 14) != 0 {
-            return yes(brain, &k.goal_stock, &[]);
-        }
         if brain.get(&k.goal_seen) != goal.to_variant() {
             let stock = PLAN.extends(goal) && PLAN.own(goal) == 0;
             brain.set(&k.goal_seen, &goal.to_variant());
@@ -296,17 +272,18 @@ pub(crate) fn stock_goal(brain: &mut Obj, goal: &Obj) -> bool {
     })
 }
 
+/// `GSBotBrain._job_rides`: whether the mind plans this bot's part of the objective.
 pub(crate) fn job_rides(brain: &mut Obj, per_world: &Variant) -> bool {
     with(|k| {
         let own = BRAIN.own(brain) & JOB;
-        if own & (1 << 13) != 0 {
+        if own != 0 {
             return yes(brain, &k.job_rides, std::slice::from_ref(per_world));
         }
         let told = per_world.try_to::<PackedInt64Array>().unwrap_or_default();
         if told.get(5).unwrap_or(-1) < 0 {
             return false;
         }
-        if own == 0 && brain.get(&k.goal) == brain.get(&k.goal_seen) {
+        if brain.get(&k.goal) == brain.get(&k.goal_seen) {
             return read(brain, &k.goal_stock_is);
         }
         held::<Object>(brain, &k.goal).is_some_and(|goal| stock_goal(brain, &goal))
@@ -412,39 +389,22 @@ pub(crate) fn rules(brain: &mut Obj, me: &Obj, world: &Obj, p: &Obj, settings: &
                 super::receive::lod(brain, world);
             }
         }
-        if own & RULES != 0
-            || settings.to_variant() != brain.get(&k.rules_settings)
+        if settings.to_variant() != brain.get(&k.rules_settings)
             || !same(settings, brain, &[(&k.revision, &k.rules_rev)])
             || !same(&style, brain, &[(&k.rev, &k.rules_style)])
             || !same(me, brain, &[(&k.id, &k.rules_id), (&k.team, &k.rules_team)])
             || !same(p, brain, &[(&k.aim_error, &k.rules_error)])
         {
-            if own & RULES != 0 {
-                brain.call(&k.rules_sync, &[me.to_variant(), p.to_variant()]);
-            } else {
-                super::receive::rules(brain, me, p, &style, settings);
-            }
+            super::receive::rules(brain, me, p, &style, settings);
         }
         Some(())
     })
 }
 
-/// `GSBotBrain._body_ready` for a body that may find a target.
-pub(crate) fn body_ready(brain: &mut Obj, me: &Obj, world: &Obj, p: &Obj) -> bool {
-    with(|k| {
-        if BRAIN.own(brain) & BODY == 0 && body_in_sync(k, brain, me, p) == Some(true) {
-            return true;
-        }
-        if BRAIN.own(brain) & BODY == 0
-            && held::<Object>(brain, &k.aim).is_some_and(|aim| AIM.own(&aim) & 2 == 0)
-            && let Some(ready) = super::receive::body(brain, p)
-        {
-            return ready;
-        }
-        let me = me.to_variant();
-        let args = [me.clone(), me, world.to_variant(), p.to_variant()];
-        yes(brain, &k.body_ready, &args)
-    })
+/// Whether the mind can act this whole think, with everything it reads handed over.
+pub(crate) fn body_ready(brain: &mut Obj, me: &Obj, p: &Obj) -> bool {
+    with(|k| body_in_sync(k, brain, me, p) == Some(true))
+        || super::receive::body(brain, p).unwrap_or(false)
 }
 
 /// Whether a learned policy may have a say over what `brain` does.
@@ -503,8 +463,7 @@ fn body_in_sync(k: &Names, brain: &Obj, me: &Obj, p: &Obj) -> Option<bool> {
                 (&k.turn_rate, &k.calm_rate),
             ],
         );
-    let fight = AIM.own(&aim) & 2 == 0
-        && aim.get(&k.aim_solver) == aim.get(&k.solver_had)
+    let fight = aim.get(&k.aim_solver) == aim.get(&k.solver_had)
         && settings == brain.get(&k.fight_settings)
         && same(&rules, brain, &[(&k.revision, &k.fight_rev)])
         && same(&style, brain, &[(&k.rev, &k.fight_style)])
@@ -522,13 +481,10 @@ fn road_in_sync(k: &Names, brain: &Obj, mind: &Variant) -> bool {
         && brain.get(&k.route_goal) == brain.get(&k.road_goal)
 }
 
-/// `GSBotBrain._walk_ready`.
+/// Whether the mind may walk by itself: it has the world's waypoints and navigation.
 pub(crate) fn walk_ready(brain: &mut Obj, world: &Obj, team: Variant) -> bool {
     with(|k| {
         let mind = brain.get(&k.mind);
-        if BRAIN.own(brain) & WALK != 0 {
-            return yes(brain, &k.walk_ready, &[world.to_variant(), team]);
-        }
         let Some(mut native) = held::<crate::brain::GSSimBotMind>(brain, &k.mind) else {
             return false;
         };
@@ -776,19 +732,9 @@ pub(crate) fn errand(brain: &mut Obj, me: &Obj, world: &Obj, table: &Variant) ->
     })
 }
 
-/// `GSBotBrain._calm_mode`: how the mind roams, -1 when script must.
+/// How the mind roams, -1 when script must.
 pub(crate) fn calm_mode(brain: &mut Obj, to: Vector3, p: &Obj, now: f64, looks: bool) -> i64 {
     with(|k| {
-        if BRAIN.own(brain) & CALM_MODE != 0 {
-            let args = [
-                to.to_variant(),
-                p.to_variant(),
-                now.to_variant(),
-                looks.to_variant(),
-            ];
-            let mode = brain.call(&k.calm_mode, &args);
-            return mode.try_to().unwrap_or(-1);
-        }
         let Some(goal) = held::<Object>(brain, &k.goal) else {
             return -1;
         };
@@ -828,8 +774,6 @@ fn hook_mask(k: &Names, brain: &mut Obj, marks: i64) -> i64 {
     static BRAIN_MARKS: Stock = Stock::new(
         "gs_bot_brain.gd",
         &[
-            "_sense_apply",
-            "_sense_seen",
             "_style_cover",
             "_style_hide",
             "_style_legs",

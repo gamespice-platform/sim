@@ -18,10 +18,7 @@ use gs_sim_brain::memory::event;
 /// `GSBotGoal`'s methods a native think answers for itself.
 static GOAL: Stock = Stock::new("gs_bot_goal.gd", &["strays", "presses_on"]);
 /// What a subclass may replace of a dead bot's think.
-static DEAD: Stock = Stock::new(
-    "gs_bot_brain.gd",
-    &["think", "_dead", "_row_end", "_forget_target", "_body_out"],
-);
+static DEAD: Stock = Stock::new("gs_bot_brain.gd", &["think", "_dead"]);
 /// `GSBotBrain.MAX_STEP`.
 const MAX_STEP: f64 = 0.25;
 /// The place of the options in a row.

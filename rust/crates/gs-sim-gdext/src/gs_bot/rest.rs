@@ -25,7 +25,6 @@ static BRAIN: Stock = Stock::new(
         "_style_cover",
         "_style_hide",
         "_style_legs",
-        "_road_sync",
     ],
 );
 const OWN_ROAM: u32 = 1;
@@ -36,7 +35,6 @@ const OWN_LOOK: u32 = 1 << 4;
 const OWN_COVER: u32 = 1 << 5;
 const OWN_HIDE: u32 = 1 << 6;
 const OWN_LEGS: u32 = 1 << 7;
-const OWN_ROAD: u32 = 1 << 8;
 static GOAL: Stock = Stock::new("gs_bot_goal.gd", &["arrived"]);
 
 /// `GSBotBrain.T_ACTED`.
@@ -88,8 +86,6 @@ names!(Names {
     fetch = "_fetch",
     floor_looked = "_floor_looked",
     glance,
-    glance_hand_to = "_glance_hand_to",
-    glance_held = "_glance_held",
     goal,
     id,
     kind,
@@ -113,7 +109,6 @@ names!(Names {
     road_dirty = "_road_dirty",
     road_goal = "_road_goal",
     road_mind = "_road_mind",
-    road_sync = "_road_sync",
     roam = "_roam",
     roams_native,
     route = "_route",
@@ -323,7 +318,7 @@ fn on_the_road(k: &Names, brain: &mut Obj, w: Rest, goal: &Obj, out: &mut Obj) -
         return None;
     }
     let since = finish::since(brain);
-    hold_glance(k, brain, &mind);
+    super::receive::glance(brain, &mut mind);
     road_sync(k, brain, &mut mind);
     let mut rng: Obj = held(brain, &k.rng)?;
     let [prediction, smooth, rate] = turn(k, &aim)?;
@@ -380,7 +375,7 @@ fn steer(k: &Names, brain: &mut Obj, w: Rest, mode: i64, at: Vector2, out: &mut 
     let mut mind: Gd<GSSimBotMind> = held(&aim, &k.n)?;
     let mut rng: Obj = held(brain, &k.rng)?;
     let since = finish::since(brain);
-    hold_glance(k, brain, &mind);
+    super::receive::glance(brain, &mut mind);
     let [prediction, smooth, rate] = turn(k, &aim)?;
     let (yaw, pitch, eye) = (num(&aim, &k.yaw), num(&aim, &k.pitch), w.eye());
     let id = read::<i64>(brain, &k.id);
@@ -759,20 +754,8 @@ fn say_cover(k: &Names, brain: &Obj, reload: bool) {
     log.call(&k.trace, &args);
 }
 
-/// Moves the glance into `mind` when another mind, or script, holds it.
-fn hold_glance(k: &Names, brain: &mut Obj, mind: &Gd<GSSimBotMind>) {
-    let mind = mind.to_variant();
-    if brain.get(&k.glance_held) != mind {
-        brain.call(&k.glance_hand_to, &[mind]);
-    }
-}
-
-/// `GSBotBrain._road_sync`: hands the mind the route when script has changed it, or forgotten its goal, since.
+/// Hands the mind the route when script has changed it, or forgotten its goal, since.
 fn road_sync(k: &Names, brain: &mut Obj, mind: &mut Gd<GSSimBotMind>) {
-    if BRAIN.own(brain) & OWN_ROAD != 0 {
-        brain.call(&k.road_sync, &[]);
-        return;
-    }
     let goal: Vector3 = read(brain, &k.route_goal);
     if !read::<bool>(brain, &k.road_dirty)
         && brain.get(&k.road_mind) == mind.to_variant()

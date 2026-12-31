@@ -11,14 +11,7 @@ use gs_sim_brain::memory::{Memory, event};
 /// The fields [`apply`] reads: row, event bits, counter, react_at, hesitate_until, heard x, y, z.
 const PART: usize = 8;
 
-static BRAIN: Stock = Stock::new(
-    "gs_bot_brain.gd",
-    &["_sense_apply", "_sense_seen", "_take_hurt", "_memory_push"],
-);
-const OWN_APPLY: u32 = 1;
-const OWN_SEEN: u32 = 1 << 1;
-const OWN_HURT: u32 = 1 << 2;
-const OWN_PUSH: u32 = 1 << 3;
+static BRAIN: Stock = Stock::new("gs_bot_brain.gd", &["_take_hurt"]);
 
 names!(Names {
     aim,
@@ -36,7 +29,6 @@ names!(Names {
     target_id,
     trace,
     velocity,
-    apply = "_sense_apply",
     blind_until = "_blind_until",
     chase_lost = "_chase_lost",
     chase_sound = "_chase_sound",
@@ -59,12 +51,9 @@ names!(Names {
     mem_dirty = "_mem_dirty",
     mind = "_mind",
     peeking = "_peeking",
-    push = "_memory_push",
     roll_cover = "_roll_cover",
     roll_crouch = "_roll_crouch",
     roll_stop = "_roll_stop",
-    seen = "_sense_seen",
-    sensed = "_sensed",
     visible = "_visible",
 });
 
@@ -74,22 +63,8 @@ thread_local! {
 
 type Obj = Gd<Object>;
 
-/// `GSBotBrain._sense_apply` on `r` ([`PART`] fields), by name when the class has its own. The contact seen, else nil.
+/// Takes what the senses answered in `r` ([`PART`] fields) into `brain`. The contact seen, else nil.
 pub(crate) fn told(brain: &mut Obj, r: &[f64], world: &mut Obj, now: f64) -> Variant {
-    NAMES.with(|k| {
-        if BRAIN.own(brain) & OWN_APPLY == 0 {
-            return apply(k, brain, r, world, now);
-        }
-        let part = PackedFloat64Array::from(r).to_variant();
-        brain.call(&k.apply, &[part, world.to_variant(), now.to_variant()]);
-        let seen = brain.get(&k.sensed);
-        brain.set(&k.sensed, &Variant::nil());
-        seen
-    })
-}
-
-/// The stock `_sense_apply`: the contact seen, else nil.
-pub(crate) fn stock(brain: &mut Obj, r: &[f64], world: &mut Obj, now: f64) -> Variant {
     NAMES.with(|k| apply(k, brain, r, world, now))
 }
 
@@ -101,7 +76,7 @@ fn apply(k: &Names, brain: &mut Obj, r: &[f64], world: &mut Obj, now: f64) -> Va
     let e = r[1] as i64;
     let has = |bit: u32| e & i64::from(bit) != 0;
     if has(event::HURT) {
-        if BRAIN.own(brain) & OWN_HURT != 0 {
+        if BRAIN.own(brain) != 0 {
             brain.call(&k.hurt, &[now.to_variant()]);
         } else {
             take_hurt(k, brain, now);
@@ -119,7 +94,9 @@ fn apply(k: &Names, brain: &mut Obj, r: &[f64], world: &mut Obj, now: f64) -> Va
     }
     if has(event::SEEN) {
         seen = super::world::seen(world, r[0] as i64);
-        meet(k, brain, &seen, e, r[3], r[4], now);
+        if let Ok(c) = seen.try_to::<Obj>() {
+            see(k, brain, &c, e, r[3], r[4], now);
+        }
     }
     if has(event::HEARD) {
         let at = Vector3::new(r[5] as f32, r[6] as f32, r[7] as f32);
@@ -167,28 +144,7 @@ fn tell_style(k: &Names, brain: &Obj, of: &StringName) {
     }
 }
 
-fn meet(k: &Names, brain: &mut Obj, c: &Variant, e: i64, react: f64, hesitate: f64, now: f64) {
-    if BRAIN.own(brain) & OWN_SEEN != 0 {
-        let args = [
-            c.clone(),
-            e.to_variant(),
-            react.to_variant(),
-            hesitate.to_variant(),
-            now.to_variant(),
-        ];
-        brain.call(&k.seen, &args);
-        return;
-    }
-    if let Ok(c) = c.try_to::<Obj>() {
-        see(k, brain, &c, e, react, hesitate, now);
-    }
-}
-
-/// The stock `_sense_seen`: a new engagement's rolls, then where the target `c` is.
-pub(crate) fn seen(brain: &mut Obj, c: &Obj, e: i64, react: f64, hesitate: f64, now: f64) {
-    NAMES.with(|k| see(k, brain, c, e, react, hesitate, now));
-}
-
+/// A new engagement's rolls, then where the target `c` is.
 fn see(k: &Names, brain: &mut Obj, c: &Obj, e: i64, react: f64, hesitate: f64, now: f64) {
     let has = |bit: u32| e & i64::from(bit) != 0;
     let id = c.get(&k.id);
@@ -240,19 +196,8 @@ fn say_acquired(k: &Names, brain: &Obj, target: &Variant) {
     log.call(&k.trace, &args);
 }
 
-/// `GSBotBrain._memory_push`, by name when the class has its own.
+/// The script's fields into the mind's memory.
 pub(crate) fn push(brain: &mut Obj) {
-    NAMES.with(|k| {
-        if BRAIN.own(brain) & OWN_PUSH != 0 {
-            brain.call(&k.push, &[]);
-        } else {
-            load(k, brain);
-        }
-    });
-}
-
-/// The stock `_memory_push`: the script's fields into the mind's memory.
-pub(crate) fn push_stock(brain: &mut Obj) {
     NAMES.with(|k| load(k, brain));
 }
 

@@ -1,6 +1,5 @@
 //! `GSBotBrain._think_ask`: a whole think asked of the mind for one brain, the style's way to a vantage point
-//! included, and the walks it leaves to [`rest`]. `_shot_speed` and `_style_vantage` are called by name only when a
-//! class has its own.
+//! included, and the walks it leaves to [`rest`]. `_style_vantage` is called by name only when a class has its own.
 
 use super::finish::{self, T_SCRIPT, Think};
 use super::rest::{self, Rest};
@@ -11,9 +10,8 @@ use crate::names::{held, names, read};
 use crate::stock::Stock;
 use godot::prelude::*;
 
-static BRAIN: Stock = Stock::new("gs_bot_brain.gd", &["_shot_speed", "_style_vantage"]);
-const OWN_SPEED: u32 = 1;
-const OWN_VANTAGE: u32 = 1 << 1;
+static BRAIN: Stock = Stock::new("gs_bot_brain.gd", &["_style_vantage"]);
+const OWN_VANTAGE: u32 = 1;
 
 /// `GSBotBrain.B_ROW`.
 const ROW: usize = 28;
@@ -44,7 +42,6 @@ names!(Names {
     last_seen_vel = "_last_seen_vel",
     mind = "_mind",
     rng = "_rng",
-    shot_speed = "_shot_speed",
     style_vantage = "_style_vantage",
     waypoint = "_waypoint",
 });
@@ -173,7 +170,7 @@ fn question(
             | bit(urgent && !free, flag::GOING)
             | bit(presses, flag::PRESS)
             | bit(active && !urgent && !presses, flag::STYLE);
-        q.projectile_speed = shot_speed(k, brain, t);
+        q.projectile_speed = shot_speed(brain, t);
         q.c = read(seen, &k.position);
         q.a = q.c + Vector3::UP * num(seen, &k.aim_height) as f32;
         q.b = read(seen, &k.velocity);
@@ -191,12 +188,9 @@ fn question(
     Some(q)
 }
 
-/// `GSBotBrain._shot_speed`: the speed of what `t.me` fires, 0 for a bullet.
-fn shot_speed(k: &Names, brain: &mut Obj, t: &Think) -> f64 {
+/// The speed of what `t.me` fires, 0 for a bullet.
+fn shot_speed(brain: &mut Obj, t: &Think) -> f64 {
     let me = t.me.to_variant();
-    if BRAIN.own(brain) & OWN_SPEED != 0 {
-        return float(&brain.call(&k.shot_speed, &[me, t.world()]));
-    }
     let Some(mut world) = t.world.clone() else {
         return 0.0;
     };

@@ -21,7 +21,6 @@ static BRAIN: Stock = Stock::new(
         "_climb_step",
         "_ride_out",
         "_finish",
-        "_think_ask",
         "_clock_fold",
     ],
 );
@@ -31,7 +30,7 @@ const OWN_FLOOR: u32 = 1 << 2;
 const OWN_CLIMB: u32 = 1 << 3;
 const OWN_RIDE: u32 = 1 << 4;
 const OWN_FINISH: u32 = 1 << 5;
-const OWN_ASK: u32 = 1 << 6;
+const OWN_FOLD: u32 = 1 << 6;
 
 /// `GSBotBrain`'s T_* words: how much of a think is done.
 pub(crate) const T_SCRIPT: i64 = 0;
@@ -163,19 +162,14 @@ fn clock(k: &Names, brain: &Obj) -> Option<Obj> {
 }
 
 /// The answer `r` of a think the call did to its end, or to a wall it wants looked at, into `brain` and `out`: the T_*
-/// word. `None`, with nothing changed, when script has a walk to do for it or the class asks for itself.
+/// word. `None`, with nothing changed, when script has a walk to do for it.
 pub(crate) fn told(brain: &mut Obj, t: &Think, r: &[f64], out: &mut Obj) -> Option<i64> {
     let stage = r[0] as i64;
-    if (stage != DONE && stage != WALL) || BRAIN.own(brain) & OWN_ASK != 0 {
+    if stage != DONE && stage != WALL {
         return None;
     }
     let flags = NAMES.with(|k| flags(k, brain, t.seen.is_some()))?;
     Some(taken(brain, t, since(brain), flags, r, out))
-}
-
-/// Whether the brain's class has its own `_think_ask`.
-pub(super) fn asks(brain: &Obj) -> bool {
-    BRAIN.own(brain) & OWN_ASK != 0
 }
 
 /// The time a part of a think starts at, 0 while `GSBotClock` is off.
@@ -198,7 +192,7 @@ pub(super) fn timed(brain: &Obj, part: i64, since: i64) {
     });
 }
 
-/// `GSBotBrain._think_ask`'s flags, as far as the answer's taking reads them.
+/// A think's flags, as far as the answer's taking reads them.
 fn flags(k: &Names, brain: &Obj, seen: bool) -> Option<i64> {
     let goal: Obj = held(brain, &k.goal)?;
     let style: Obj = held(brain, &k.style)?;
@@ -371,7 +365,7 @@ pub(crate) fn end(brain: &mut Obj, t: &Think, p: &Variant, dt: f64, did: i64, ou
         lap(k, &mut timed, 6);
         let os = Os::singleton();
         if timed.is_some() && os.get_thread_caller_id() == os.get_main_thread_id() {
-            if own & (1 << 7) != 0 {
+            if own & OWN_FOLD != 0 {
                 brain.call(&k.clock_fold, &[]);
             } else if let Some(mut clock) = timed
                 && let Ok(mut script) = brain.get("_phase_script").try_to::<Obj>()

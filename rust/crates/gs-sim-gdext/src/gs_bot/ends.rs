@@ -1,7 +1,7 @@
 //! The parts of a think's end by the names script has for them: `GSBotBrain`'s own methods are one call each to
 //! these, for the thinks script still walks and for a class that calls its parent's.
 
-use super::ask::{self, Ask};
+use super::ask;
 use super::finish::{self, Think};
 use super::{life, sensed, think, unstick, walked};
 use crate::brain::GSSimBotMind;
@@ -61,41 +61,6 @@ impl GSSimBotMind {
             now,
         };
         finish::taken(&mut brain, &t, since, flags, r.as_slice(), &mut out)
-    }
-
-    /// `GSBotBrain._think_ask`: a whole think of `brain`, its T_* word. `looks` and `ways` as there.
-    #[func(gd_self)]
-    #[allow(clippy::too_many_arguments)]
-    fn think_ask(
-        _this: Gd<Self>,
-        mut brain: Gd<Object>,
-        me: Gd<Object>,
-        seen: Variant,
-        world: Variant,
-        p: Gd<Object>,
-        now: f64,
-        dt: f64,
-        mut out: Gd<Object>,
-        looks: bool,
-        ways: bool,
-        told: PackedFloat64Array,
-    ) -> i64 {
-        crate::calls::hit("GSSimBotMind.think_ask");
-        let seen = object(&seen);
-        let t = Think {
-            me: &me,
-            seen: seen.as_ref(),
-            world: object(&world),
-            now,
-        };
-        let a = Ask {
-            p: &p,
-            dt,
-            looks,
-            ways,
-        };
-        let told = (told.len() == ROW).then(|| told.as_slice());
-        ask::ask(&mut brain, &t, &a, told, &mut out)
     }
 
     /// `GSBotBrain._style_vantage`: whether the style of `brain` found a place to go to, away from `from`.
@@ -287,59 +252,10 @@ impl GSSimBotMind {
         life::respawned(&mut brain);
     }
 
-    /// `GSBotBrain._forget_target`.
-    #[func(gd_self)]
-    fn life_forget(_this: Gd<Self>, mut brain: Gd<Object>) {
-        crate::calls::hit("GSSimBotMind.life_forget");
-        life::forget_target(&mut brain);
-    }
-
-    /// `GSBotBrain._body_out`.
-    #[func(gd_self)]
-    fn life_body_out(_this: Gd<Self>, mut brain: Gd<Object>) {
-        crate::calls::hit("GSSimBotMind.life_body_out");
-        life::body_out(&mut brain);
-    }
-
-    /// `GSBotBrain._sense_apply`: the answer `r` of [`Self::sense`] into `brain`. The contact seen, else null.
-    #[func(gd_self)]
-    fn sense_taken(
-        _this: Gd<Self>,
-        mut brain: Gd<Object>,
-        r: PackedFloat64Array,
-        mut world: Gd<Object>,
-        now: f64,
-    ) -> Variant {
-        crate::calls::hit("GSSimBotMind.sense_taken");
-        sensed::stock(&mut brain, r.as_slice(), &mut world, now)
-    }
-
-    /// `GSBotBrain._sense_seen`: the contact `c` seen, with the event bits `e`.
-    #[func(gd_self)]
-    fn sense_seen(
-        _this: Gd<Self>,
-        mut brain: Gd<Object>,
-        c: Gd<Object>,
-        e: i64,
-        react_at: f64,
-        hesitate_until: f64,
-        now: f64,
-    ) {
-        crate::calls::hit("GSSimBotMind.sense_seen");
-        sensed::seen(&mut brain, &c, e, react_at, hesitate_until, now);
-    }
-
     /// `GSBotBrain._take_hurt`.
     #[func(gd_self)]
     fn sense_hurt(_this: Gd<Self>, mut brain: Gd<Object>, now: f64) {
         crate::calls::hit("GSSimBotMind.sense_hurt");
         sensed::hurt(&mut brain, now);
-    }
-
-    /// `GSBotBrain._memory_push`: `brain`'s memory fields into its mind.
-    #[func(gd_self)]
-    fn memory_take(_this: Gd<Self>, mut brain: Gd<Object>) {
-        crate::calls::hit("GSSimBotMind.memory_take");
-        sensed::push_stock(&mut brain);
     }
 }

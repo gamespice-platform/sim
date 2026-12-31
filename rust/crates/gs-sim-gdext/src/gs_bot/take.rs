@@ -30,7 +30,6 @@ names!(Names {
     rng = "_rng",
     scan_turn = "_scan_turn",
     senses_native,
-    think_ask = "_think_ask",
 });
 
 thread_local! {
@@ -145,37 +144,17 @@ fn asked(
 ) -> i64 {
     let looks = read::<bool>(brain, &k.batch_looks) && t.seen.is_none();
     let ways = read::<bool>(brain, &k.batch_ways);
-    if !finish::asks(brain) {
-        let (Some(p), Some(mut out)) = (object(p), object(out)) else {
-            return T_SCRIPT;
-        };
-        if row.is_none()
-            && let Some(world) = &t.world
-        {
-            sync::body_ready(brain, t.me, world, &p);
-        }
-        let a = Ask {
-            p: &p,
-            dt: dt.try_to_relaxed::<f64>().unwrap_or(0.0),
-            looks,
-            ways,
-        };
-        return ask::ask(brain, t, &a, row, &mut out);
+    let (Some(p), Some(mut out)) = (object(p), object(out)) else {
+        return T_SCRIPT;
+    };
+    if row.is_none() {
+        sync::body_ready(brain, t.me, &p);
     }
-    let seen = t.seen.map_or_else(Variant::nil, ToGodot::to_variant);
-    let row = row.unwrap_or_default();
-    let args = [
-        t.me.to_variant(),
-        seen,
-        t.world(),
-        p.clone(),
-        t.now.to_variant(),
-        dt.clone(),
-        out.clone(),
-        looks.to_variant(),
-        ways.to_variant(),
-        PackedFloat64Array::from(row).to_variant(),
-    ];
-    let did = brain.call(&k.think_ask, &args);
-    did.try_to::<i64>().unwrap_or(T_SCRIPT)
+    let a = Ask {
+        p: &p,
+        dt: dt.try_to_relaxed::<f64>().unwrap_or(0.0),
+        looks,
+        ways,
+    };
+    ask::ask(brain, t, &a, row, &mut out)
 }

@@ -1,13 +1,10 @@
 //! Transfer changed profiles and resident state into the bot's mind, including
 //! the first think and a change of weapon, settings, body or route.
 use crate::brain::GSSimBotMind;
-use crate::stock::Stock;
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
 type Mind = Gd<GSSimBotMind>;
-static AIM: Stock = Stock::new("gs_bot_aim.gd", &["_pack_profile"]);
-static BRAIN: Stock = Stock::new("gs_bot_brain.gd", &["_memory_push", "_road_sync"]);
 
 fn num(o: &Obj, key: &str) -> f64 {
     o.get(key).try_to_relaxed().unwrap_or_default()
@@ -77,14 +74,8 @@ pub(super) fn rules(brain: &mut Obj, me: &Obj, p: &Obj, style: &Obj, settings: &
         .set_rules(me.get("id").to(), me.get("team").to(), row);
 }
 
-fn calm(brain: &mut Obj, mind: &mut Mind, p: &Obj, turn: &Obj) {
-    if brain.get("_mem_dirty").booleanize() {
-        if BRAIN.own(brain) & 1 != 0 {
-            brain.call("_memory_push", &[]);
-        } else {
-            super::sensed::push_stock(brain);
-        }
-    }
+/// Moves the glance into `mind`, from the mind that held it or from the script's fields.
+pub(super) fn glance(brain: &mut Obj, mind: &mut Mind) {
     if brain.get("_glance_held") != mind.to_variant() {
         let row = if let Ok(old) = brain.get("_glance_held").try_to::<Mind>() {
             let row = old.bind().glance_state();
@@ -105,23 +96,26 @@ fn calm(brain: &mut Obj, mind: &mut Mind, p: &Obj, turn: &Obj) {
         mind.bind_mut().glance_load(row);
         set(brain, "_glance_held", mind.clone());
     }
+}
+
+fn calm(brain: &mut Obj, mind: &mut Mind, p: &Obj, turn: &Obj) {
+    if brain.get("_mem_dirty").booleanize() {
+        super::sensed::push(brain);
+    }
+    glance(brain, mind);
     if brain.get("_road_dirty").booleanize()
         || brain.get("_road_mind") != mind.to_variant()
         || brain.get("_road_goal") != brain.get("_route_goal")
     {
-        if BRAIN.own(brain) & 2 != 0 {
-            brain.call("_road_sync", &[]);
-        } else {
-            let goal = brain.get("_route_goal").to::<Vector3>();
-            mind.bind_mut().road_load(
-                goal,
-                brain.get("_route").to(),
-                brain.get("_route_rides").to(),
-            );
-            set(brain, "_road_mind", mind.clone());
-            set(brain, "_road_goal", goal);
-            set(brain, "_road_dirty", false);
-        }
+        let goal = brain.get("_route_goal").to::<Vector3>();
+        mind.bind_mut().road_load(
+            goal,
+            brain.get("_route").to(),
+            brain.get("_route_rides").to(),
+        );
+        set(brain, "_road_mind", mind.clone());
+        set(brain, "_road_goal", goal);
+        set(brain, "_road_dirty", false);
     }
     let base = [("_calm_memory", "memory"), ("_calm_glance", "glance")];
     let view = [
@@ -169,7 +163,7 @@ fn fight(
         return true;
     }
     let burst = num(aim, "burst_k");
-    let mut row = PackedFloat64Array::from([
+    let row = PackedFloat64Array::from([
         num(turn, "prediction"),
         num(turn, "track_lag"),
         num(turn, "overshoot"),
@@ -188,9 +182,6 @@ fn fight(
         num(p, "strafe_time"),
         num(p, "jump"),
     ]);
-    if AIM.own(aim) != 0 {
-        row = aim.call("_pack_profile", &vslice![&row, 0i64]).to();
-    }
     set(brain, "_fight_row", row.clone());
     if !mind.bind_mut().set_fight(row) {
         return false;
@@ -369,12 +360,5 @@ impl GSSimBotMind {
     #[func(gd_self)]
     fn take_lod(_this: Gd<Self>, mut brain: Obj, world: Obj) {
         lod(&mut brain, &world);
-    }
-
-    #[func(gd_self)]
-    fn take_rules(_this: Gd<Self>, mut brain: Obj, me: Obj, p: Obj) {
-        let style = brain.get("style").to::<Obj>();
-        let settings = brain.get("settings").to::<Obj>();
-        rules(&mut brain, &me, &p, &style, &settings);
     }
 }

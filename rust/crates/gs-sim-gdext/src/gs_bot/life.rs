@@ -5,10 +5,7 @@ use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 use godot::prelude::*;
 
-static BRAIN: Stock = Stock::new(
-    "gs_bot_brain.gd",
-    &["think", "_respawned", "_forget_target", "_body_out"],
-);
+static BRAIN: Stock = Stock::new("gs_bot_brain.gd", &["think", "_respawned"]);
 
 names!(Names {
     aim,
@@ -156,6 +153,10 @@ pub(crate) fn ride_ended(brain: &mut Obj) {
         brain.call("ride_ended", vslice![true]);
         return;
     }
+    ride_ended_stock(brain);
+}
+
+fn ride_ended_stock(brain: &mut Obj) {
     super::plain::settle(brain);
     brain.set("_route_goal", &Vector3::INF.to_variant());
     brain.set("_route", &PackedVector3Array::new().to_variant());
@@ -215,6 +216,10 @@ fn hurt_stock(brain: &mut Obj, from: Vector3, now: f64) {
 
 #[godot_api(secondary)]
 impl GSSimBotMind {
+    #[func(gd_self)]
+    fn life_ride_ended(_this: Gd<Self>, mut brain: Obj) {
+        ride_ended_stock(&mut brain);
+    }
     #[func(gd_self)]
     fn life_hurt(_this: Gd<Self>, mut brain: Obj, from: Vector3, now: f64) {
         hurt_stock(&mut brain, from, now)
