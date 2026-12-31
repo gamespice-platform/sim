@@ -751,6 +751,15 @@ impl<'a> Pass<'a> {
         if !ragdolls.has_method(&k.live) {
             return None;
         }
+        #[cfg(feature = "ragdoll")]
+        let stock = crate::ragdoll::bodies::live::stock(&ragdolls);
+        #[cfg(feature = "ragdoll")]
+        let dolls = if stock {
+            crate::ragdoll::bodies::live::live(&ragdolls)
+        } else {
+            ragdolls.call(&k.live, &[]).try_to().ok()?
+        };
+        #[cfg(not(feature = "ragdoll"))]
         let dolls: AnyArray = ragdolls.call(&k.live, &[]).try_to().ok()?;
         let mut best = None;
         let mut least = PART_REACH;
@@ -759,6 +768,17 @@ impl<'a> Pass<'a> {
                 continue;
             };
             if !doll.has_method(&k.part_nodes) {
+                continue;
+            }
+            #[cfg(feature = "ragdoll")]
+            if stock {
+                for part in crate::ragdoll::bodies::live::nodes(&doll).iter_shared() {
+                    let away = f64::from(v(part.get_global_position()).distance_to(v(at)));
+                    if away < least {
+                        least = away;
+                        best = Some(part);
+                    }
+                }
                 continue;
             }
             let Ok(parts) = doll.call(&k.part_nodes, &[]).try_to::<AnyArray>() else {

@@ -987,3 +987,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 982 | Move server command queues, session retries, spawn and teardown handling into Rust. |
 | 983 | Handle ragdoll caps, spawning, shot impulses, wake and expiry in Rust. |
 | 984 | Move Zombie Zone carry serialization, loadouts, overweight drops and dirty signals into Rust. |
+| 985 | Resolve nearest knife body part and ragdoll role groups in Rust. |

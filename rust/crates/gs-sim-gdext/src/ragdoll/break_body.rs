@@ -62,7 +62,7 @@ impl GSSimRagdollBodies {
             if mesh.get_skin().is_none() {
                 continue;
             }
-            let path = mesh.get_skeleton();
+            let path = mesh.get_skeleton_path();
             if path.is_empty() {
                 continue;
             }
@@ -165,7 +165,7 @@ fn shuffle<T>(items: &mut [T], rng: &mut Rng) {
     }
 }
 
-fn role(name: &str) -> i32 {
+pub(super) fn role(name: &str) -> i32 {
     let name = name.to_lowercase().replace(['_', ' ', '.'], "-");
     if name.contains("head") || name.contains("skull") {
         return 1;

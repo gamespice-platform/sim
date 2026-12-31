@@ -13,9 +13,12 @@ type Body = Gd<Node3D>;
 static YARD: Stock = Stock::new("gs_player_ragdolls.gd", &["spawn", "live"]);
 const BODY: &str = "res://addons/gs_player_char/nodes/gs_player_ragdoll.gd";
 
+pub(crate) fn stock(yard: &Obj) -> bool {
+    YARD.extends(yard) && YARD.own(yard) == 0
+}
+
 pub(crate) fn spawn(yard: &mut Obj, figure: &Body, death: &Obj, velocity: Vector3) -> Variant {
-    if YARD.extends(yard)
-        && YARD.own(yard) == 0
+    if stock(yard)
         && let Ok(native) = yard.get("_body_native").try_to::<Gd<GSSimRagdollBodies>>()
         && let Ok(parent) = yard.clone().try_cast::<Node3D>()
     {
