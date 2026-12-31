@@ -113,6 +113,44 @@ impl GSSimFcSideBits {
         out
     }
 
+    /// fc_disasters.gd: a disaster throws a player.
+    #[func]
+    fn push(&self, player: Gd<Object>, dv: Vector3, _event: Variant) {
+        crate::calls::hit("GSSimFcSideBits.push");
+        if let Some(mut controller) = object(&player, "controller") {
+            controller.call("apply_external_velocity", vslice![dv]);
+        }
+    }
+
+    /// fc_disasters.gd: a disaster hurts a living player; props and monsters have no player id and are left alone.
+    #[func]
+    fn hurt(
+        &self,
+        target: Option<Gd<Object>>,
+        amount: f64,
+        at: Vector3,
+        _event: Variant,
+        game: Gd<Object>,
+    ) {
+        use crate::gs_combat::direct;
+        crate::calls::hit("GSSimFcSideBits.hurt");
+        let Some(mut target) = target.filter(|t| t.is_class("Node")) else {
+            return;
+        };
+        let id = target.get("player_id");
+        if id.is_nil() || !who::living(&mut target) {
+            return;
+        }
+        let Some(mut combat) = object(&game, "combat") else {
+            return;
+        };
+        let kind = direct::kind(&mut combat, "world".into());
+        if let Some(mut damage) = direct::make(0, int(&id), amount, kind) {
+            damage.set("point", &at.to_variant());
+            direct::apply(&mut combat, damage);
+        }
+    }
+
     /// fc_killview_server.gd: a living player with a body to look out of.
     #[func]
     fn alive(&self, player: Gd<Object>) -> bool {

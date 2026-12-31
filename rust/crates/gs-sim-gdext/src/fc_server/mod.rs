@@ -8,4 +8,5 @@ pub(crate) mod near;
 mod nodes;
 pub(crate) mod quiet_peers;
 mod retier;
+mod rings;
 mod vote;

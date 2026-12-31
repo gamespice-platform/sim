@@ -25,7 +25,7 @@ pub(crate) mod client_bits;
 mod director;
 pub(crate) mod driver;
 mod driver_parts;
-mod drop_input;
+pub(crate) mod drop_input;
 pub(crate) mod drops;
 mod falls_air;
 pub(crate) mod feet;

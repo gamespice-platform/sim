@@ -9,7 +9,7 @@ use crate::killview_roster::names;
 use crate::roster_tick::{field, put};
 use crate::stock::Stock;
 use godot::classes::{
-    Camera3D, Input, InputMap, Node, Node3D, PhysicsDirectSpaceState3D, ResourceLoader, Time,
+    Camera3D, Input, InputMap, Node, Node3D, PhysicsDirectSpaceState3D, Time,
 };
 use godot::prelude::*;
 use std::rc::Rc;
@@ -28,7 +28,7 @@ names! {
     player_id, is_alive, camera, body_mesh, controller, tunables, mouse_sensitivity, weapons, view_model,
     // The HUD, the death eyes, the prompt and the helpers.
     drop_click_notice, roam_hint, use_hint, blood_dead, running, pose, headshot, aim_from, r#use, in_reach,
-    is_active, is_playing, update_panel, clip, pickup_view, fc_replay_camera,
+    is_active, is_playing, clip, pickup_view, fc_replay_camera,
 }
 
 thread_local! {
@@ -104,6 +104,11 @@ fn in_replay_view(client: &Gd<Node>, k: &Names) -> bool {
             .is_some_and(|c| {
                 c.has_meta(&k.fc_replay_camera) && c.get_meta(&k.fc_replay_camera).booleanize()
             })
+}
+
+/// [`in_replay_view`] for a caller without the names.
+pub(super) fn replaying(client: &Gd<Node>) -> bool {
+    NAMES.with(|k| in_replay_view(client, k))
 }
 
 fn connect_once(source: &mut Script, signal: &StringName, to: &Script, method: &StringName) {
@@ -216,7 +221,6 @@ pub struct GSSimFcSpectator {
     free_space: Option<Gd<PhysicsDirectSpaceState3D>>,
     hint_msec: Option<i64>,
     hint: GString,
-    drop_wiring: Option<Script>,
     free_clip: Option<crate::camera_sweep::Sweep>,
     killcam: super::killcam::Killcam,
 }
@@ -333,15 +337,6 @@ impl GSSimFcSpectator {
         )
     }
 }
-fn script(cached: &mut Option<Script>, path: &str) -> Option<Script> {
-    if cached.is_none() {
-        *cached = ResourceLoader::singleton()
-            .load(path)
-            .map(|r| r.upcast::<Object>());
-    }
-    cached.clone()
-}
-
 impl GSSimFcSpectator {
     /// Death and chase cameras fade near bodies out from further away than a living eye does.
     fn fade_near(&self, client: &Gd<Node>, spectate: &Script, player: &Script, k: &Names) {
@@ -594,16 +589,12 @@ impl GSSimFcSpectator {
             || yes(&player, &k.is_alive, &[])
         {
             set(&hud, &k.roam_hint, GString::new());
-            if let Some(mut wiring) =
-                script(&mut self.drop_wiring, "res://game/fc_weapon_drop_wiring.gd")
-            {
-                let args = [
-                    me.to_variant(),
-                    held("arena_use").to_variant(),
-                    client.get_process_delta_time().to_variant(),
-                ];
-                wiring.call(&k.update_panel, &args);
-            }
+            super::pickup_panel::show(
+                &mut client.clone(),
+                held("arena_use"),
+                client.get_process_delta_time(),
+                in_replay_view(client, k),
+            );
             if hud.is_some() {
                 // The world panel over a dropped weapon already says "Take ammo"; the HUD line would repeat it.
                 let paneled = client.has_meta(&k.pickup_view)

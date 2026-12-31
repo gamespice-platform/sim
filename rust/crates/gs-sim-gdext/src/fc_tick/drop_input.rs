@@ -104,7 +104,7 @@ fn pin_held(player: &Gd<Object>) -> bool {
 }
 
 /// Whether what a tap found is a full gun of the same kind, which a tap then replaces.
-fn full_same_gun(replaces: bool, info: &AnyDictionary) -> bool {
+pub(crate) fn full_same_gun(replaces: bool, info: &AnyDictionary) -> bool {
     let flag = |key: &str| {
         info.get(&key.to_variant())
             .is_none_or(|value| value.booleanize())
@@ -458,7 +458,7 @@ pub(super) fn input(
 }
 
 /// The class a player plays, whose rules say which guns it may take.
-fn class_def(game: &Gd<Object>, id: &Variant) -> Variant {
+pub(crate) fn class_def(game: &Gd<Object>, id: &Variant) -> Variant {
     static MANAGER: Stock = Stock::new("gs_player_class_manager.gd", &["def_of", "class_of"]);
     static CATALOGUE: Stock = Stock::new(
         "gs_player_class_catalogue.gd",

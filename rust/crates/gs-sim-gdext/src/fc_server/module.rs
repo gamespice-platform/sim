@@ -66,27 +66,6 @@ fn objects_made() -> f64 {
     Performance::singleton().get_monitor(Monitor::OBJECT_COUNT)
 }
 
-/// The interest rings on or off for the current player count.
-fn rings(module: &mut Gd<Object>) -> Option<()> {
-    let mut aoi = object(module, "net_aoi")?;
-    let interest = path(module, &["net", "interest"])?;
-    let game = object(module, "game")?;
-    let players = game.get("_players").call("size", &[]);
-    if aoi
-        .call("refresh", &[interest.to_variant(), players.clone()])
-        .booleanize()
-    {
-        let mut told = VarDictionary::new();
-        told.set("on", &aoi.get("active"));
-        told.set("players", &players);
-        module.call(
-            "log_info",
-            &["net relevance rings".to_variant(), told.to_variant()],
-        );
-    }
-    Some(())
-}
-
 /// The horde's spawner drives the level of detail; a new spawner gets its own attachment.
 fn follow_npcs(module: &mut Gd<Object>, delta: f64) -> Option<()> {
     let spawner = path(module, &["game", "horde", "spawner"])?;
@@ -112,7 +91,7 @@ impl GSSimFcServerModule {
             probe.add("srv_keep_bots", since);
         }
         let since = Probe::now();
-        rings(module);
+        super::rings::follow(module);
         if let Some(probe) = probe {
             probe.add("srv_aoi", since);
         }
@@ -221,7 +200,7 @@ impl GSSimFcServerModule {
     #[func]
     fn refresh_rings(&self, mut module: Gd<Object>) {
         crate::calls::hit("GSSimFcServerModule.refresh_rings");
-        rings(&mut module);
+        super::rings::follow(&mut module);
     }
 
     /// What each server tick took (usec) since the last clear, kept while the module's `keep_tick_costs` is on.
