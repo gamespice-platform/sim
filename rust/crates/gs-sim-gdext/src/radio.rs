@@ -1,4 +1,5 @@
 //! Radio clock, drift correction and input.
+mod station;
 use crate::{
     game_frame::{float, num, obj},
     stock::Stock,

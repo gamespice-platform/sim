@@ -1,6 +1,6 @@
 //! Shared game runtime nodes.
 mod editor;
-mod http;
+pub(crate) mod http;
 pub(crate) mod layers;
 mod prewarm;
 mod props;

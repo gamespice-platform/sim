@@ -357,7 +357,7 @@ fn close(conn: &Obj) {
         tcp.disconnect_from_host();
     }
 }
-fn poll(host: &mut Obj) {
+pub(crate) fn poll(host: &mut Obj) {
     let Ok(mut server) = host.get("_server").try_to::<Gd<TcpServer>>() else {
         return;
     };
