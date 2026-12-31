@@ -902,6 +902,8 @@ mod port_arena_weapons;
 mod port_game_zombie_zone;
 #[cfg(feature = "movers")]
 mod port_gs_map;
+#[cfg(all(feature = "navbuild", feature = "senses", feature = "npc_ai_think"))]
+mod port_gs_npc;
 mod port_gs_player_char;
 mod port_gs_weapon;
 #[cfg(feature = "pose")]
