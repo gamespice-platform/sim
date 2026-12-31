@@ -1034,3 +1034,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1029 | Construct and bind Zombie Zone view arms and grips natively. |
 | 1030 | Handle Playlot tool requests, spending, weapon and ride switches natively. |
 | 1031 | Drive HUD crosshairs, meters, feeds, damage numbers and minimap in Rust. |
+| 1032 | Build view arms and select skeletons through Rust. |

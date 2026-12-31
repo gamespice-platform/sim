@@ -124,6 +124,11 @@ fn stock(
             {
                 prepare.callv(&varray![arms, look]);
             }
+            #[cfg(feature = "arms")]
+            if let Ok(mut rig) = arms.clone().try_cast::<Node3D>() {
+                crate::arms_tick::build::build(&mut rig, Some(look), 1.8);
+            }
+            #[cfg(not(feature = "arms"))]
             arms.clone().call("build", &vslice![look, 1.8]);
         }
         guard.bind_mut().reset();

@@ -168,6 +168,11 @@ fn replace(arms: &mut Obj, look: Option<Obj>) {
     if let Some(own) = object(arms, "own_look")
         && arms.get("look") != look.unwrap_or_else(|| own.clone()).to_variant()
     {
+        #[cfg(feature = "arms")]
+        if let Ok(mut rig) = arms.clone().try_cast::<godot::classes::Node3D>() {
+            crate::arms_tick::build::build(&mut rig, Some(own), arms.get("height").to());
+            return;
+        }
         arms.call("build", &vslice![own, arms.get("height")]);
     }
 }

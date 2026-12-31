@@ -3,6 +3,7 @@
 //! the bone tables, a clip's trunk) is asked of the script.
 
 mod bind;
+pub(crate) mod build;
 use crate::arms::{GSSimViewArms, pxf, v3};
 use crate::arms_hands::hold;
 use crate::arms_pass::engine_v;

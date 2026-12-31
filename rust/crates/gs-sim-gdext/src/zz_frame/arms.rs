@@ -137,6 +137,9 @@ pub(super) fn make(client: &mut Obj, shared: bool) {
         Color::from_rgb(0.36, 0.62, 0.95)
     };
     let look = look(&mut player, colour);
+    #[cfg(feature = "arms")]
+    crate::arms_tick::build::build(&mut rig, look, 1.83);
+    #[cfg(not(feature = "arms"))]
     rig.call("build", vslice![look, 1.83]);
 }
 
