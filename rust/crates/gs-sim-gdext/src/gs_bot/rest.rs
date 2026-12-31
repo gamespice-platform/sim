@@ -594,7 +594,7 @@ fn stock_hide(k: &Names, brain: &Obj, t: &Think) -> Option<PackedFloat64Array> {
     } else {
         Callable::invalid()
     };
-    let los: Callable = world.call(&k.sight_callable, &[]).try_to().ok()?;
+    let los = super::world::sight(&mut world);
     let here: Vector3 = read(t.me, &k.position);
     let threat: Vector3 = read(&foe, &k.position);
     let threat_eye = sync::eye(&mut foe);

@@ -127,6 +127,19 @@ impl GunRules {
         if target < 0 {
             return Some(-1.0);
         }
+        #[cfg(feature = "motor")]
+        let seen = if world
+            .get_script()
+            .is_some_and(|s| s.get_path().to_string().ends_with("/fc_bots_world.gd"))
+            && let Ok(nav) = world
+                .get("_ways")
+                .try_to::<Gd<crate::fc_tick::bot_nav::GSSimFcBotNav>>()
+        {
+            nav.bind().contact(world.clone(), target)
+        } else {
+            world.call(&self.k.contact, &[target.to_variant()])
+        };
+        #[cfg(not(feature = "motor"))]
         let seen = world.call(&self.k.contact, &[target.to_variant()]);
         if seen.is_nil() {
             return Some(-1.0);

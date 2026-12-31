@@ -168,7 +168,7 @@ impl GSSimFcBotNav {
 
     /// Whether an imported map's mesh is still baking or its edges still joining (each call steps that).
     #[func]
-    fn is_route_pending(&self, mut world: Gd<Object>) -> bool {
+    pub(crate) fn is_route_pending(&self, mut world: Gd<Object>) -> bool {
         crate::calls::hit("GSSimFcBotNav.is_route_pending");
         NAMES.with(|k| {
             let Some(nav) = held::<Object>(&world, &k.nav) else {
@@ -178,8 +178,7 @@ impl GSSimFcBotNav {
                 return false;
             }
             yes(&nav, &k.is_baking)
-                || ((loading(k, &world) || mesh_ready(&nav))
-                    && !world.call(&k.warm, &[]).booleanize())
+                || ((loading(k, &world) || mesh_ready(&nav)) && !self.warm(world.clone()))
         })
     }
 
@@ -202,7 +201,12 @@ impl GSSimFcBotNav {
 
     /// GSBotWorld.route: over the mesh of an imported map, over the graph of a built-in one; empty: no way.
     #[func]
-    fn route(&self, world: Gd<Object>, from: Vector3, to: Vector3) -> PackedVector3Array {
+    pub(crate) fn route(
+        &self,
+        world: Gd<Object>,
+        from: Vector3,
+        to: Vector3,
+    ) -> PackedVector3Array {
         crate::calls::hit("GSSimFcBotNav.route");
         let probe = self.probe.at(&world);
         let since = probe.as_ref().map_or(0, |_| Probe::now());
@@ -215,7 +219,13 @@ impl GSSimFcBotNav {
 
     /// GSBotWorld.route_detail_as: a route that may ride a ramp, climb a ladder or walk through a teleport.
     #[func]
-    fn route_detail_as(&self, world: Gd<Object>, from: Vector3, to: Vector3, team: i64) -> Variant {
+    pub(crate) fn route_detail_as(
+        &self,
+        world: Gd<Object>,
+        from: Vector3,
+        to: Vector3,
+        team: i64,
+    ) -> Variant {
         crate::calls::hit("GSSimFcBotNav.route_detail_as");
         self.lapped("bot_route_detail", &world, |k| {
             self.detail(k, &world, [from.to_variant(), to.to_variant()], team)
@@ -224,7 +234,7 @@ impl GSSimFcBotNav {
 
     /// The nearest standable point of the mesh; INF off it.
     #[func]
-    fn closest(&self, world: Gd<Object>, at: Vector3) -> Vector3 {
+    pub(crate) fn closest(&self, world: Gd<Object>, at: Vector3) -> Vector3 {
         crate::calls::hit("GSSimFcBotNav.closest");
         NAMES.with(|k| {
             self.nav_of(k, &world)
@@ -247,14 +257,23 @@ impl GSSimFcBotNav {
     pub(crate) fn walkable_near(&self, world: Gd<Object>, at: Vector3) -> Vector3 {
         crate::calls::hit("GSSimFcBotNav.walkable_near");
         self.lapped("bot_walkable", &world, |k| {
-            asked(&world, &k.walkable_fn)
-                .map_or(Vector3::INF, |ask| vec3(&ask.call(&[at.to_variant()])))
+            static WORLD: Stock = Stock::new("fc_bots_world.gd", &["_walkable_near"]);
+            let Some(hook) = asked(&world, &k.walkable_fn) else {
+                return Vector3::INF;
+            };
+            if WORLD.extends(&world)
+                && WORLD.own(&world) == 0
+                && hook.method_name() == Some(StringName::from("_walkable_near"))
+            {
+                return self.closest(world.clone(), at);
+            }
+            vec3(&hook.call(&[at.to_variant()]))
         })
     }
 
     /// GSBotWorld.drops, gathered once a tick: nothing moves a drop while the brains of a tick think.
     #[func]
-    fn drops(&self, world: Gd<Object>) -> Variant {
+    pub(crate) fn drops(&self, world: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcBotNav.drops");
         self.lapped("bot_drops", &world, |k| {
             let tick = read(&world, &k.tick);
@@ -312,7 +331,7 @@ impl GSSimFcBotNav {
 
     /// GSBotWorld.contact: through this tick's contact table when gs-sim filled one.
     #[func]
-    fn contact(&self, world: Gd<Object>, id: i64) -> Variant {
+    pub(crate) fn contact(&self, world: Gd<Object>, id: i64) -> Variant {
         crate::calls::hit("GSSimFcBotNav.contact");
         NAMES.with(|k| match bot_world::table(&world) {
             Some(table) => {
@@ -443,6 +462,14 @@ impl GSSimFcBotNav {
     fn detail(&self, k: &Names, world: &Gd<Object>, ends: [Variant; 2], team: i64) -> Variant {
         let mut hooks = world.clone();
         if let Some(mut surf) = as_object(&bot_world::pilot(&mut hooks)) {
+            static SURF: Stock = Stock::new("fc_surf.gd", &["route_detail"]);
+            #[cfg(all(feature = "navpoly", feature = "navroute"))]
+            if SURF.extends(&surf)
+                && SURF.own(&surf) == 0
+                && let Some(nav) = held::<Object>(&surf, &"nav".into())
+            {
+                return navigation::route(&nav, vec3(&ends[0]), vec3(&ends[1]), None).to_variant();
+            }
             return surf.call(&k.route_detail, &ends);
         }
         if held::<Object>(world, &k.links).is_some()

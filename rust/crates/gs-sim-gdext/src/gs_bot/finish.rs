@@ -597,10 +597,7 @@ fn side_floor(k: &Names, t: &Think, yaw: f64, side: f64) -> bool {
     };
     let reach = (side.signum() * SIDE_REACH) as f32;
     let to = t.at(k) + Vector3::new(yaw.cos() as f32, 0.0, -yaw.sin() as f32) * reach;
-    let floor = world
-        .call(&k.walkable_near, &[to.to_variant()])
-        .try_to::<Vector3>()
-        .unwrap_or(Vector3::INF);
+    let floor = super::world::walkable(&mut world, to);
     if floor == Vector3::INF {
         return true;
     }
