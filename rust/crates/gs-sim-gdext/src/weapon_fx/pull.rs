@@ -138,7 +138,7 @@ impl GSSimViewPull {
     /// One frame, after the wall push moved the gun from `rest` (world). `scoped` while the scope is drawn as its body;
     /// `exclude` is the carrier's own body. True while the gun counts as in the world.
     #[func]
-    fn advance(
+    pub(crate) fn advance(
         &mut self,
         mut view: Gd<Node3D>,
         delta: f64,
@@ -184,7 +184,7 @@ impl GSSimViewPull {
     /// nearest, infinite for none) nor the gun. The gun's share is at most what the wall pulled it back from `rest`
     /// (world; infinite skips the gun), so this only undoes that.
     #[func]
-    fn keep_off_plane(&mut self, view: Gd<Node3D>, rest: Vector3, hand: f64) {
+    pub(crate) fn keep_off_plane(&mut self, view: Gd<Node3D>, rest: Vector3, hand: f64) {
         crate::calls::hit("GSSimViewPull.keep_off_plane");
         KEYS.with(|k| {
             let (Some(camera), Some(mut gun)) =

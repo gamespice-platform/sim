@@ -29,7 +29,6 @@ names!(StepNames {
     deploy_per_tick = "_deploy_per_tick",
     cue_plan = "_cue_plan",
     cue_next = "_cue_next",
-    animate_magazine = "_animate_magazine",
     end_sequence = "_end_sequence",
     lift_cover = "_lift_cover",
     seat_cover = "_seat_cover",
@@ -38,7 +37,6 @@ names!(StepNames {
     held_open,
     phases,
     loaded_from = "_loaded_from",
-    answer,
     pose_reload = "_reload",
     pose_deploy = "_deploy",
     holstering = "_holstering",
@@ -151,7 +149,10 @@ fn close_bolt(view: &mut Gd<Node3D>, f: f64, k: &StepNames) {
         return;
     };
     if read::<bool>(&seq, &k.held_open) {
-        let seated = seated_at(&seq, k);
+        let seated = seq
+            .get("_seated_at")
+            .try_to::<f64>()
+            .unwrap_or_else(|_| seated_at(&seq, k));
         let hold = (1.0 - smoothstep(seated, seated + CLOSE_SHARE, f)).max(HELD);
         write(view, &k.bolt_hold, hold);
     }
@@ -245,13 +246,8 @@ fn move_parts(view: &mut Gd<Node3D>, f: f64, k: &StepNames) {
     if cover.is_none() && drum.is_none() {
         return;
     }
-    let Ok(answer) = seq
-        .call(&k.answer, &[f.to_variant()])
-        .try_to::<PackedFloat64Array>()
-    else {
-        return;
-    };
-    let at = |i: usize| answer.get(i).unwrap_or(0.0);
+    let answer = crate::reload_seq::sample(&mut seq, f);
+    let at = |i: usize| answer[i];
     if let Some(cover) = cover {
         swing_cover(view, &element(&cover), at(COVER), k);
     }
@@ -304,7 +300,7 @@ fn step(view: &mut Gd<Node3D>, f: f64, k: &StepNames) {
     if let Some(mut pose) = alive::<Object>(view, &k.pose) {
         write(&mut pose, &k.pose_reload, clampf(f, 0.0, 1.0));
     }
-    view.call(&k.animate_magazine, &[f.to_variant()]);
+    crate::reload_seq::animate(view, f);
     move_parts(view, f, k);
     sound_cues(view, f, k);
 }

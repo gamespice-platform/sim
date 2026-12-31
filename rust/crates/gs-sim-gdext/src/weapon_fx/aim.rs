@@ -450,7 +450,7 @@ impl GSSimViewAim {
     /// One frame of the aim. `ocular` is empty unless the scope is drawn as its body; `rules` is empty without aim
     /// rules, else `[[aim time (0 = the art's), sway, where the scope's picture starts], strafe row]`.
     #[func]
-    fn advance(
+    pub(crate) fn advance(
         &mut self,
         mut view: Gd<Node3D>,
         delta: f64,
@@ -535,14 +535,14 @@ impl GSSimViewAim {
 
     /// How the view was carried this frame: the look's turn in x and y (degrees), and the sideways speed in z (m/s).
     #[func]
-    fn carried(&mut self, mut view: Gd<Node3D>, delta: f64) -> Vector3 {
+    pub(crate) fn carried(&mut self, mut view: Gd<Node3D>, delta: f64) -> Vector3 {
         crate::calls::hit("GSSimViewAim.carried");
         self.carry.step(&mut view, delta)
     }
 
     /// The share of a pose's move the hands' lens keeps.
     #[func]
-    fn lens_share(&self, view: Gd<Node3D>) -> f64 {
+    pub(crate) fn lens_share(&self, view: Gd<Node3D>) -> f64 {
         crate::calls::hit("GSSimViewAim.lens_share");
         KEYS.with(|k| lens_share(&view, k))
     }
@@ -550,7 +550,7 @@ impl GSSimViewAim {
     /// Stands the Animated node at the pose's `offset`, on its way from the common stowed pose while the gun is `deploy`
     /// of the way up.
     #[func]
-    fn rest(&self, mut view: Gd<Node3D>, offset: Transform3D, deploy: f64) {
+    pub(crate) fn rest(&self, mut view: Gd<Node3D>, offset: Transform3D, deploy: f64) {
         crate::calls::hit("GSSimViewAim.rest");
         KEYS.with(|k| {
             let w = if held::<Object>(&view, &k.art).is_some() {
@@ -578,7 +578,7 @@ impl GSSimViewAim {
 
     /// Keeps the fitted red dot on its axis as seen from the eye, once the gun is placed.
     #[func]
-    fn track(&self, view: Gd<Node3D>) {
+    pub(crate) fn track(&self, view: Gd<Node3D>) {
         crate::calls::hit("GSSimViewAim.track");
         KEYS.with(|k| {
             let Some(sight) = held::<Node3D>(&view, &k.sight) else {

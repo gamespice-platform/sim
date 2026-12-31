@@ -4,6 +4,7 @@
 use godot::classes::sub_viewport::UpdateMode;
 use godot::classes::{Camera3D, CanvasLayer, Engine, Environment, SubViewport, Time, Viewport};
 use godot::prelude::*;
+use std::cell::RefCell;
 
 /// What `update` reports.
 const OFF: i64 = 0;
@@ -129,6 +130,24 @@ impl GSSimViewOverlay {
         if let Some(port) = self.port.as_mut().filter(|p| p.is_instance_valid()) {
             port.set_size(Vector2i::ONE);
         }
+    }
+
+    #[func]
+    fn update_driver(overlay: Gd<Node>, active: bool, source: Option<Gd<Camera3D>>) {
+        update_pass(&overlay, active, source);
+    }
+
+    #[func]
+    fn full_port_count() -> i64 {
+        FULL.with_borrow_mut(|ports| {
+            ports.retain(|id| Gd::<GSSimViewOverlay>::try_from_instance_id(*id).is_ok());
+            ports.len() as i64
+        })
+    }
+
+    #[func(gd_self)]
+    fn release_port(this: Gd<Self>) {
+        release(this.instance_id());
     }
 
     /// One frame. Only the camera the screen is drawn from gets a pass; from any other it would draw the gun small,
@@ -273,5 +292,88 @@ impl GSSimViewOverlay {
             UpdateMode::WHEN_VISIBLE
         };
         set_mode(port, mode);
+    }
+}
+
+thread_local! {
+    static FULL: RefCell<Vec<InstanceId>> = const { RefCell::new(Vec::new()) };
+}
+
+fn release(id: InstanceId) {
+    FULL.with_borrow_mut(|ports| ports.retain(|entry| *entry != id));
+}
+
+fn reserve(id: InstanceId, cap: usize) -> bool {
+    FULL.with_borrow_mut(|ports| {
+        ports.retain(|entry| Gd::<GSSimViewOverlay>::try_from_instance_id(*entry).is_ok());
+        if ports.contains(&id) {
+            return true;
+        }
+        while cap > 0 && ports.len() >= cap {
+            let oldest = ports
+                .iter()
+                .enumerate()
+                .filter_map(|(index, id)| {
+                    let pass = Gd::<GSSimViewOverlay>::try_from_instance_id(*id).ok()?;
+                    let state = pass.bind();
+                    if state
+                        .canvas
+                        .as_ref()
+                        .is_some_and(|canvas| canvas.is_instance_valid() && canvas.is_visible())
+                    {
+                        return None;
+                    }
+                    Some((index, state.idle_since))
+                })
+                .min_by_key(|(_, idle)| *idle);
+            let Some((index, _)) = oldest else {
+                return false;
+            };
+            if let Ok(mut pass) = Gd::<GSSimViewOverlay>::try_from_instance_id(ports.remove(index))
+            {
+                pass.bind_mut().shrink();
+            }
+        }
+        ports.push(id);
+        true
+    })
+}
+
+pub(crate) fn update_pass(overlay: &Gd<Node>, active: bool, source: Option<Gd<Camera3D>>) {
+    let Ok(mut driver) = overlay.get("_drawn").try_to::<Gd<GSSimViewOverlay>>() else {
+        return;
+    };
+    let Some(settings) = overlay.get_script() else {
+        return;
+    };
+    let scale = overlay.get("size_scale").try_to::<f64>().unwrap_or(1.0);
+    let picture = settings
+        .get("size_to_picture")
+        .try_to::<bool>()
+        .unwrap_or(true);
+    let strip = settings
+        .get("strip_post_fx")
+        .try_to::<bool>()
+        .unwrap_or(true);
+    let idle = settings
+        .get("release_idle_sec")
+        .try_to::<f64>()
+        .unwrap_or(4.0);
+    let state = driver
+        .bind_mut()
+        .update(active, source.clone(), scale, picture, strip, idle);
+    if state == GAVE_BACK {
+        release(driver.instance_id());
+    } else if state == WANTS_ROOM {
+        let cap = settings
+            .get("max_full_ports")
+            .try_to::<i64>()
+            .unwrap_or(0)
+            .max(0) as usize;
+        if reserve(driver.instance_id(), cap) {
+            let mut driver = driver.bind_mut();
+            driver.grant();
+            driver.update(active, source, scale, picture, strip, idle);
+        }
     }
 }

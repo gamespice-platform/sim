@@ -63,7 +63,7 @@ impl GSSimGrenadePin {
     /// Shows [param model] (the grenade in hand) while [param in_hand], with a fresh pin each time it comes back, and
     /// moves the pulled pin on by [param delta] seconds. Nothing moves at rest or once the pin is gone.
     #[func]
-    fn follow(&mut self, mut model: Gd<Node3D>, in_hand: bool, delta: f64) {
+    pub(crate) fn follow(&mut self, mut model: Gd<Node3D>, in_hand: bool, delta: f64) {
         crate::calls::hit("GSSimGrenadePin.follow");
         if model.is_visible() != in_hand {
             model.set_visible(in_hand);

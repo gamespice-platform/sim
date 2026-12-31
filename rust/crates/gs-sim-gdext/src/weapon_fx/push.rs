@@ -41,7 +41,7 @@ impl GSSimViewPush {
     /// muzzle's world place. Returns the spring's new row, empty when one given is short.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn advance(
+    pub(crate) fn advance(
         &mut self,
         view: Gd<Node3D>,
         state: PackedFloat64Array,

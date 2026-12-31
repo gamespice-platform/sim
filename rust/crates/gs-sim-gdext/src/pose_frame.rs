@@ -268,22 +268,8 @@ impl GSSimPoseFrame {
 
     /// `AwWeaponPose.kick_carry`: the recoil's share of the offset; nothing while no recoil is left.
     #[func(gd_self)]
-    fn kick_carry(_this: Gd<Self>, mut pose: Obj) -> Transform3D {
-        crate::calls::hit("GSSimPoseFrame.kick_carry");
-        let still = ["_kick", "_extra_back", "_extra_pitch"]
-            .iter()
-            .all(|name| is_zero_approx(num(&pose, name)));
-        let turn = pose.get("_kick_rotation").try_to::<Vector3>();
-        if still && turn.unwrap_or_default().is_zero_approx() {
-            return Transform3D::IDENTITY;
-        }
-        let Some(twin) = twin(&mut pose) else {
-            return Transform3D::IDENTITY;
-        };
-        match from_row(&gather(&pose)) {
-            Some((state, posture)) => gt(twin.bind().pose.kick_carry(&state, &posture)),
-            None => Transform3D::IDENTITY,
-        }
+    fn kick_carry(_this: Gd<Self>, pose: Obj) -> Transform3D {
+        kick_carry(pose)
     }
 
     /// `AwWeaponPose.scope_offset`.
@@ -300,5 +286,23 @@ impl GSSimPoseFrame {
             }
             None => Vector2::ZERO,
         }
+    }
+}
+
+pub(crate) fn kick_carry(mut pose: Obj) -> Transform3D {
+    crate::calls::hit("GSSimPoseFrame.kick_carry");
+    let still = ["_kick", "_extra_back", "_extra_pitch"]
+        .iter()
+        .all(|name| is_zero_approx(num(&pose, name)));
+    let turn = pose.get("_kick_rotation").try_to::<Vector3>();
+    if still && turn.unwrap_or_default().is_zero_approx() {
+        return Transform3D::IDENTITY;
+    }
+    let Some(twin) = twin(&mut pose) else {
+        return Transform3D::IDENTITY;
+    };
+    match from_row(&gather(&pose)) {
+        Some((state, posture)) => gt(twin.bind().pose.kick_carry(&state, &posture)),
+        None => Transform3D::IDENTITY,
     }
 }

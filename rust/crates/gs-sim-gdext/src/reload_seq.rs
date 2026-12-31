@@ -8,6 +8,7 @@ use gs_sim_hold::reload_seq::{Rows, Sequence};
 use gs_sim_math::maxf;
 
 use crate::names::{held, names, read};
+use crate::stock::Stock;
 use crate::world_hold::{gt, gv, xf};
 
 names!(ShowNames {
@@ -17,9 +18,9 @@ names!(ShowNames {
     holder = "_holder",
     magazine = "_magazine",
     props = "_props",
-    own_magazine = "_own_magazine",
-    set_bolt = "_set_bolt",
-    magazine_transform,
+
+
+
     magazine_loose,
     hide_during_reload,
     prop_scale,
@@ -51,6 +52,11 @@ impl GSSimReloadSequence {
 
 #[godot_api]
 impl GSSimReloadSequence {
+    #[func]
+    fn reset_sequence(&mut self) {
+        self.sequence = Sequence::default();
+    }
+
     /// The composed reload, in the row layouts of `gs_sim_hold::reload_seq::Rows`; false when a table is not whole.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -114,10 +120,10 @@ impl GSSimReloadSequence {
     /// A first-person reload's frame at `f`: the magazine in the gun, the parts in hand (`_props`, aw_reload_props.gd)
     /// and the bolt, through the view model's `_set_bolt`.
     #[func]
-    fn show(&self, mut view: Gd<Node3D>, f: f64) {
+    pub(crate) fn show(&self, mut view: Gd<Node3D>, f: f64) {
         crate::calls::hit("GSSimReloadSequence.show");
         KEYS.with(|k| {
-            let (Some(mut art), Some(seq), Some(holder)) = (
+            let (Some(art), Some(seq), Some(holder)) = (
                 held::<Object>(&view, &k.art),
                 held::<Object>(&view, &k.seq),
                 held::<Node3D>(&view, &k.holder),
@@ -127,18 +133,14 @@ impl GSSimReloadSequence {
             let out = self.sequence.own_magazine_out(f);
             if let Some(mut magazine) = held::<Node3D>(&view, &k.magazine) {
                 magazine.set_visible(!read::<bool>(&art, &k.magazine_loose) && !out);
-                if let Ok(rest) = art.call(&k.magazine_transform, &[]).try_to::<Transform3D>() {
-                    magazine.set_transform(rest);
-                }
+                magazine.set_transform(magazine_rest(&art));
             }
             let playing = f > 0.0 && f < 1.0;
             if let Some(mut parts) = held::<Node3D>(&view, &k.props) {
                 self.stand_in(&mut parts, f, &holder, &seq, k);
             } else if !read::<StringName>(&art, &k.hide_during_reload).is_empty()
                 && held::<Node3D>(&view, &k.weapon).is_some()
-                && let Ok(Some(mut own)) = view
-                    .call(&k.own_magazine, &[])
-                    .try_to::<Option<Gd<Node3D>>>()
+                && let Some(mut own) = own_magazine(&mut view)
             {
                 own.set_visible(!out);
             }
@@ -147,7 +149,10 @@ impl GSSimReloadSequence {
             } else {
                 (0.0, 0.0)
             };
-            view.call(&k.set_bolt, &[back.to_variant(), lift.to_variant()]);
+            #[cfg(feature = "net_history")]
+            crate::view_frame::set_reload_bolt(&mut view, back, lift);
+            #[cfg(not(feature = "net_history"))]
+            view.call("_set_bolt", &[back.to_variant(), lift.to_variant()]);
         });
     }
 
@@ -157,7 +162,7 @@ impl GSSimReloadSequence {
     fn show_plain(&self, mut view: Gd<Node3D>, f: f64) {
         crate::calls::hit("GSSimReloadSequence.show_plain");
         KEYS.with(|k| {
-            let (Some(mut art), Some(seq), Some(holder)) = (
+            let (Some(art), Some(seq), Some(holder)) = (
                 held::<Object>(&view, &k.art),
                 held::<Object>(&view, &k.seq),
                 held::<Node3D>(&view, &k.holder),
@@ -165,17 +170,11 @@ impl GSSimReloadSequence {
                 return;
             };
             let out = self.sequence.own_magazine_out(f);
-            let own = view
-                .call(&k.own_magazine, &[])
-                .try_to::<Option<Gd<Node3D>>>()
-                .ok()
-                .flatten();
+            let own = own_magazine(&mut view);
             if let Some(mut magazine) = held::<Node3D>(&view, &k.magazine) {
                 let loose: bool = read(&art, &k.magazine_loose);
                 magazine.set_visible(!loose && !out && own.is_none());
-                if let Ok(rest) = art.call(&k.magazine_transform, &[]).try_to::<Transform3D>() {
-                    magazine.set_transform(rest);
-                }
+                magazine.set_transform(magazine_rest(&art));
             }
             if let Some(mut own) = own {
                 own.set_visible(!out);
@@ -266,5 +265,106 @@ impl GSSimReloadSequence {
             own.set_transform(read(parts, &k.own_local));
             own.set_visible(!self.sequence.own_magazine_out(f));
         }
+    }
+}
+
+static ART: Stock = Stock::new("aw_weapon_visual.gd", &["magazine_transform"]);
+static VIEW: Stock = Stock::new("aw_view_model.gd", &["_own_magazine", "_animate_magazine"]);
+static SEQUENCE: Stock = Stock::new("aw_reload_sequence.gd", &["answer", "show_in"]);
+
+pub(crate) fn magazine_rest(art: &Gd<Object>) -> Transform3D {
+    if ART.own(art) != 0 {
+        return art
+            .clone()
+            .call("magazine_transform", &[])
+            .try_to()
+            .unwrap_or_default();
+    }
+    use crate::weapon_fx::aim::{degrees, orientation, scaled};
+    let basis =
+        orientation(art.get("model_forward").to()) * degrees(art.get("magazine_rotation").to());
+    Transform3D::new(
+        scaled(basis, art.get("magazine_scale").to()),
+        art.get("magazine_offset").to(),
+    )
+}
+
+fn own_magazine(view: &mut Gd<Node3D>) -> Option<Gd<Node3D>> {
+    if VIEW.own(view) & 1 != 0 || !VIEW.extends(view) {
+        return view.call("_own_magazine", &[]).try_to().ok();
+    }
+    let art = view.get("_art").try_to::<Gd<Object>>().ok()?;
+    let own = view
+        .get("_carved")
+        .try_to::<Gd<Node3D>>()
+        .ok()
+        .or_else(|| {
+            let name = art.get("hide_during_reload").try_to::<StringName>().ok()?;
+            if name.is_empty() {
+                return None;
+            }
+            let weapon = view.get("_weapon").try_to::<Gd<Node3D>>().ok()?;
+            weapon
+                .find_child_ex(name.to_string().as_str())
+                .owned(false)
+                .done()?
+                .try_cast::<Node3D>()
+                .ok()
+        })?;
+    let row = view
+        .get("_dressed")
+        .try_to::<VarDictionary>()
+        .unwrap_or_default();
+    let hidden = row
+        .get("hidden")
+        .and_then(|v| v.try_to::<godot::builtin::AnyArray>().ok());
+    if hidden.is_some_and(|list| list.contains(&own.to_variant())) {
+        return row.get("magazine")?.try_to().ok();
+    }
+    Some(own)
+}
+
+pub(crate) fn sample(seq: &mut Gd<Object>, f: f64) -> [f64; 13] {
+    if SEQUENCE.own(seq) & 1 == 0
+        && let Ok(native) = seq.clone().try_cast::<GSSimReloadSequence>()
+    {
+        return native.bind().sequence.frame(f);
+    }
+    let row = seq
+        .call("answer", &[f.to_variant()])
+        .try_to::<PackedFloat64Array>()
+        .unwrap_or_default();
+    std::array::from_fn(|index| row.get(index).unwrap_or(0.0))
+}
+
+pub(crate) fn animate(view: &mut Gd<Node3D>, f: f64) {
+    if VIEW.own(view) & 2 != 0 || !VIEW.extends(view) {
+        view.call("_animate_magazine", &[f.to_variant()]);
+        return;
+    }
+    if let Ok(mut seq) = view.get("_seq").try_to::<Gd<Object>>() {
+        let f = f.clamp(0.0, 1.0);
+        if SEQUENCE.own(&seq) & 2 == 0
+            && !seq.get("_own_samplers").booleanize()
+            && let Ok(native) = seq.clone().try_cast::<GSSimReloadSequence>()
+        {
+            native.bind().show(view.clone(), f);
+        } else if !seq.call("show_in", &[f.to_variant()]).booleanize() {
+            view.call("_animate_sequence", &[f.to_variant()]);
+        }
+    } else if !view.get("_magazine").is_nil()
+        && let Ok(art) = view.get("_art").try_to::<Gd<Object>>()
+    {
+        let own = if !art.get("hide_during_reload").to::<StringName>().is_empty() {
+            own_magazine(view)
+        } else {
+            None
+        };
+        crate::weapon_fx::magazine::GSSimViewMagazine::place(
+            view.clone(),
+            f,
+            magazine_rest(&art),
+            own,
+        );
     }
 }

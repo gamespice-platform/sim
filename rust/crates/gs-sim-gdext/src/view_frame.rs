@@ -6,7 +6,9 @@ use std::cell::OnceCell;
 use std::rc::Rc;
 
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{Camera3D, Engine, MeshInstance3D, Node3D, ProjectSettings};
+use godot::classes::{
+    Camera3D, CollisionObject3D, Engine, MeshInstance3D, Node3D, ProjectSettings,
+};
 use godot::global::{is_same, smoothstep};
 use godot::prelude::*;
 
@@ -16,7 +18,10 @@ use crate::names::{alive, names, read, read_array};
 use crate::scope_glass::{self, Dials};
 use crate::stock::Stock;
 use crate::weapon_cycle::GSSimWeaponCycle;
+use crate::weapon_fx::aim::GSSimViewAim;
 use crate::weapon_fx::reload_step::GSSimViewReloadStep;
+#[cfg(feature = "arms")]
+use crate::weapon_fx::{pull::GSSimViewPull, push::GSSimViewPush};
 
 type Obj = Gd<Object>;
 
@@ -44,6 +49,7 @@ static VIEW: Stock = Stock::new(
         "aim_fraction",
         "lens_move_share",
         "_wall_exclude",
+        "_place_hands",
     ],
 );
 const ADVANCE_WALL: u32 = 1;
@@ -67,6 +73,7 @@ const IS_LENS: u32 = 1 << 17;
 const AIM_FRACTION: u32 = 1 << 18;
 const LENS_SHARE: u32 = 1 << 19;
 const EXCLUDE: u32 = 1 << 20;
+const PLACE_HANDS: u32 = 1 << 21;
 
 /// `AwViewModel.ScopeMode.LENS`: the scope is a lens in its ocular, not a full-screen picture.
 const LENS: f64 = 1.0;
@@ -636,8 +643,16 @@ impl Look {
         let Some(mut node) = node.and_then(|n| n.try_cast::<Node3D>().ok()) else {
             return;
         };
-        let rest = art.clone().call("view_transform", &[]);
-        let about = rest.try_to::<Transform3D>().unwrap_or_default().origin;
+        static ART: Stock = Stock::new("aw_weapon_visual.gd", &["view_transform"]);
+        let about = if ART.own(art) != 0 {
+            art.clone()
+                .call("view_transform", &[])
+                .try_to::<Transform3D>()
+                .unwrap_or_default()
+                .origin
+        } else {
+            art.get("view_offset").try_to().unwrap_or_default()
+        };
         let canted = GSSimWeaponCycle::cant(pump, amount, about, node.get_transform());
         node.set_transform(canted);
     }
@@ -645,7 +660,7 @@ impl Look {
     // --- The aim, the walls and the lens ---
 
     fn advance_aim(&self, delta: f64) {
-        let Some(mut aimer) = self.helper("_aimer") else {
+        let Some(mut aimer) = self.aimer() else {
             return;
         };
         let ocular = if self.body_active() {
@@ -653,25 +668,40 @@ impl Look {
         } else {
             VarArray::new().to_variant()
         };
-        let args = [
-            self.view.to_variant(),
-            delta.to_variant(),
-            self.can_aim().to_variant(),
-            self.has_scope().to_variant(),
-            ocular,
-            self.numbers().row.clone(),
-        ];
-        aimer.call("advance", &args);
+        let ocular = ocular.try_to::<AnyArray>().unwrap_or_default();
+        let rules = self.numbers().row.try_to::<AnyArray>().unwrap_or_default();
+        let can_aim = self.can_aim();
+        let scoped = self.has_scope();
+        aimer
+            .bind_mut()
+            .advance(self.view.clone(), delta, can_aim, scoped, ocular, rules);
         self.cant();
     }
 
-    fn excluded(&self) -> Variant {
-        let kept = self.view.get("_wall_excluded");
-        let empty = kept.try_to::<AnyArray>().map_or(true, |a| a.is_empty());
-        if empty || self.own & EXCLUDE != 0 {
-            return self.ask("_wall_exclude");
+    fn aimer(&self) -> Option<Gd<GSSimViewAim>> {
+        self.view.get("_aimer").try_to().ok()
+    }
+
+    fn excluded(&self) -> Array<Rid> {
+        if self.own & EXCLUDE != 0 {
+            return self.ask("_wall_exclude").try_to().unwrap_or_default();
         }
-        kept
+        let mut excluded = self
+            .view
+            .get("_wall_excluded")
+            .try_to::<Array<Rid>>()
+            .unwrap_or_default();
+        if excluded.is_empty() {
+            let mut parent = self.view.get_parent();
+            while let Some(node) = parent {
+                parent = node.get_parent();
+                if let Ok(body) = node.try_cast::<CollisionObject3D>() {
+                    excluded.push(body.get_rid());
+                    break;
+                }
+            }
+        }
+        excluded
     }
 
     fn muzzle(&self) -> Vector3 {
@@ -692,7 +722,7 @@ impl Look {
     /// Pushes and tilts the gun off the wall ahead of it.
     fn wall(&self, delta: f64) {
         let animated: Option<Gd<Node3D>> = alive(&self.view, &self.k.animated);
-        let (Some(mut pusher), Some(animated), Some(mut wall), Some(feel)) = (
+        let (Some(pusher), Some(animated), Some(mut wall), Some(feel)) = (
             self.helper("_pusher"),
             animated,
             self.helper("_wall"),
@@ -711,9 +741,9 @@ impl Look {
         } else {
             smoothstep(0.0, 1.0, self.aim())
         };
-        let share = match self.helper("_aimer") {
+        let share = match self.aimer() {
             _ if self.own & LENS_SHARE != 0 => float(&self.ask("lens_move_share")),
-            Some(mut aimer) => float(&aimer.call("lens_share", &[self.view.to_variant()])),
+            Some(aimer) => aimer.bind().lens_share(self.view.clone()),
             None => 1.0,
         };
         let numbers = self.numbers();
@@ -730,17 +760,17 @@ impl Look {
         ]);
         let rest = animated.get_global_position();
         let muzzle = if looks { self.muzzle() } else { Vector3::ZERO };
-        let args = [
-            self.view.to_variant(),
-            wall_row(&wall).to_variant(),
-            numbers.wall.clone(),
-            pose.to_variant(),
-            muzzle.to_variant(),
-            self.excluded(),
-            wall.get("bound_first"),
-        ];
-        let next = pusher.call("advance", &args);
-        if let Ok(next) = next.try_to::<PackedFloat64Array>() {
+        #[cfg(feature = "arms")]
+        if let Ok(mut pusher) = pusher.try_cast::<GSSimViewPush>() {
+            let next = pusher.bind_mut().advance(
+                self.view.clone(),
+                wall_row(&wall),
+                numbers.wall.try_to().unwrap_or_default(),
+                pose,
+                muzzle,
+                self.excluded(),
+                wall.get("bound_first").booleanize(),
+            );
             put_wall_row(&mut wall, next.as_slice());
         }
         if num(&wall, "amount") > 0.0 {
@@ -750,13 +780,17 @@ impl Look {
 
     /// Keeps a pushed gun and the hands on it in front of the camera's near plane.
     fn off_near_plane(&self, rest: Vector3) {
-        let (Some(camera), Some(mut puller)) = (self.camera(), self.helper("_puller")) else {
+        let (Some(camera), Some(puller)) = (self.camera(), self.helper("_puller")) else {
             return;
         };
         let arms: Option<Gd<Node3D>> = alive(&self.view, &self.k.arms);
         let hand = arms.map_or(f64::INFINITY, |arms| nearest_hand(&arms, &camera));
-        let args = [self.view.to_variant(), rest.to_variant(), hand.to_variant()];
-        puller.call("keep_off_plane", &args);
+        #[cfg(feature = "arms")]
+        if let Ok(mut puller) = puller.try_cast::<GSSimViewPull>() {
+            puller
+                .bind_mut()
+                .keep_off_plane(self.view.clone(), rest, hand);
+        }
     }
 
     /// The wall push, then the pull out of what the gun is still in; true while a part of it is in the world.
@@ -769,17 +803,20 @@ impl Look {
         } else {
             self.wall(delta);
         }
-        let Some(mut puller) = self.helper("_puller") else {
+        let Some(puller) = self.helper("_puller") else {
             return false;
         };
-        let args = [
-            self.view.to_variant(),
-            delta.to_variant(),
-            rest.to_variant(),
-            (self.aim() > 0.0 && self.body_active()).to_variant(),
-            self.excluded(),
-        ];
-        truth(&puller.call("advance", &args))
+        #[cfg(feature = "arms")]
+        if let Ok(mut puller) = puller.try_cast::<GSSimViewPull>() {
+            return puller.bind_mut().advance(
+                self.view.clone(),
+                delta,
+                rest,
+                self.aim() > 0.0 && self.body_active(),
+                self.excluded(),
+            );
+        }
+        false
     }
 
     /// The hands' lens. Aimed over open sights the gun loses the lens's push, which drew it thin, and is magnified about
@@ -859,13 +896,15 @@ impl Look {
         }
         let weapon: Option<Gd<Node3D>> = alive(&self.view, &self.k.weapon);
         let native = self.helper("_pin").and_then(|pin| obj(&pin, "_native"));
-        let (Some(weapon), Some(mut native)) = (weapon, native) else {
+        let (Some(weapon), Some(native)) = (weapon, native) else {
             return;
         };
         let out = pose.is_some_and(thrown_out);
         let held = !(truth(&self.view.get("_spent")) || out);
-        let args = [weapon.to_variant(), held.to_variant(), delta.to_variant()];
-        native.call("follow", &args);
+        #[cfg(feature = "present")]
+        if let Ok(mut native) = native.try_cast::<crate::grenade_pin::GSSimGrenadePin>() {
+            native.bind_mut().follow(weapon, held, delta);
+        }
     }
 }
 
@@ -1088,13 +1127,10 @@ impl GSSimViewModelFrame {
         if let Some(mut belt) = obj(&me, "_belt") {
             advance_belt(&mut belt, delta);
         }
-        let mut aimer = obj(&me, "_aimer");
-        let carried = aimer.as_mut().map(|aimer| {
-            let args = [view.to_variant(), delta.to_variant()];
-            aimer.call("carried", &args)
+        let mut aimer = view.get("_aimer").try_to::<Gd<GSSimViewAim>>().ok();
+        let carried = aimer.as_mut().map_or(Vector3::ZERO, |aimer| {
+            aimer.bind_mut().carried(view.clone(), delta)
         });
-        let carried = carried.and_then(|v| v.try_to::<Vector3>().ok());
-        let carried = carried.unwrap_or_default();
         let strafe = f64::from(carried.z);
         view.clone().set(&k.strafe_now, &strafe.to_variant());
 
@@ -1117,25 +1153,30 @@ impl GSSimViewModelFrame {
         }
         look.advance_aim(delta);
         if let (Some(aimer), Some(pose)) = (&mut aimer, &mut pose) {
-            let offset = crate::pose_frame::offset(pose, true).to_variant();
-            let args = [view.to_variant(), offset, pose.get("_deploy")];
-            aimer.call("rest", &args);
+            let offset = crate::pose_frame::offset(pose, true);
+            aimer
+                .bind()
+                .rest(view.clone(), offset, num(pose, "_deploy"));
         }
         let in_world = look.wall_and_pull(delta);
-        if let Some(mut overlay) = obj(&me, "_overlay") {
+        if let Some(overlay) = obj(&me, "_overlay").and_then(|node| node.try_cast::<Node>().ok()) {
             let on = in_world && view.is_visible_in_tree();
-            overlay.call("update", &[on.to_variant(), look.camera().to_variant()]);
+            crate::weapon_fx::overlay::update_pass(&overlay, on, look.camera());
         } else if truth(&view.get("_reveal")) && truth(&view.get("_reveal_on")) != in_world {
             view.clone().call("_set_reveal", &[in_world.to_variant()]);
         }
-        look.ask("_place_hands");
+        if look.own & PLACE_HANDS != 0 {
+            look.ask("_place_hands");
+        } else {
+            crate::view_hands::place_hands(view.clone());
+        }
         if look.own & HANDS_LENS != 0 {
             look.ask("_apply_hands_lens");
         } else {
             look.lens();
         }
         if let Some(aimer) = aimer.as_mut().filter(|_| obj(&me, "_sight").is_some()) {
-            aimer.call("track", &[view.to_variant()]);
+            aimer.bind().track(view.clone());
         }
         look.show(pose.as_ref(), delta);
     }
@@ -1301,5 +1342,13 @@ impl INode3D for GSSimAwViewNode {
         if let Some(frame) = native(view.upcast_ref()) {
             GSSimViewModelFrame::frame(frame, view, delta);
         }
+    }
+}
+
+pub(crate) fn set_reload_bolt(view: &mut Gd<Node3D>, back: f64, lift: f64) {
+    if VIEW.own(view) & SET_BOLT != 0 || !VIEW.extends(view) {
+        view.call("_set_bolt", &[back.to_variant(), lift.to_variant()]);
+    } else if let Some(frame) = native(view.upcast_ref()) {
+        Look::new(&frame, view).set_bolt(back, lift);
     }
 }

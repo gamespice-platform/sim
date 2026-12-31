@@ -4,11 +4,11 @@
 pub(crate) mod aim;
 pub(crate) mod charge;
 pub(crate) mod laser;
-mod magazine;
+pub(crate) mod magazine;
 pub(crate) mod overlay;
 #[cfg(feature = "arms")]
-mod pull;
+pub(crate) mod pull;
 #[cfg(feature = "arms")]
-mod push;
+pub(crate) mod push;
 pub(crate) mod reload_step;
 pub(crate) mod world_round;

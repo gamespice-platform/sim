@@ -42,7 +42,6 @@ names!(HandNames {
     line_up,
     line_up_at,
     marks,
-    own_support = "_own_support",
     own_samplers = "_own_samplers",
     stow_w = "_stow_w",
     fore_lift = "_fore_lift",
@@ -94,7 +93,6 @@ names!(HandNames {
     support_free,
     // The hooks and the signal.
     support_hand = "_support_hand",
-    answer,
     left_hand,
     right_offset,
     handle_reach,
@@ -190,17 +188,16 @@ fn magazine_hand(view: &Gd<Node3D>, k: &HandNames, at: Vector3) -> Vector3 {
 /// The left hand, the right hand's offset and the reach for the handle at `f`; a sequence script that overrides a sampler
 /// is asked for each.
 fn sampled(seq: &mut Gd<Object>, f: f64, k: &HandNames) -> (Vector3, Vector3, f64) {
-    let at = [f.to_variant()];
-    let row: PackedFloat64Array = seq.call(&k.answer, &at).try_to().unwrap_or_default();
     if read::<bool>(seq, &k.own_samplers) {
+        let at = [f.to_variant()];
         return (
             seq.call(&k.left_hand, &at).try_to().unwrap_or_default(),
             seq.call(&k.right_offset, &at).try_to().unwrap_or_default(),
             seq.call(&k.handle_reach, &at).try_to().unwrap_or_default(),
         );
     }
-    let row = row.as_slice();
-    let n = |i: usize| row.get(i).copied().unwrap_or(0.0);
+    let row = crate::reload_seq::sample(seq, f);
+    let n = |i: usize| row[i];
     let v = |i: usize| Vector3::new(n(i) as f32, n(i + 1) as f32, n(i + 2) as f32);
     (v(LEFT), v(RIGHT), n(REACH))
 }
@@ -349,22 +346,7 @@ impl GSSimViewHands {
     #[func]
     fn support(&self, view: Gd<Node3D>) -> Vector3 {
         crate::calls::hit("GSSimViewHands.support");
-        NAMES.with(|k| {
-            if let Some(mut seq) = playing(&view, k) {
-                return sampled(&mut seq, read(&view, &k.reload_fraction), k).0;
-            }
-            let Some(art) = alive::<Object>(&view, &k.art) else {
-                return read(&view, &k.fore_at);
-            };
-            let frame = gather(&view, &art, k);
-            let at = gv(frame.input().support().0);
-            let cycles = frame.numbers[number::CYCLE_T] >= 0.0
-                && frame.flags & (flag::SLIDE | flag::GRIP_WORKS_BOLT) == 0;
-            if cycles {
-                return at;
-            }
-            magazine_hand(&view, k, at)
-        })
+        NAMES.with(|k| stock_support(&view, k))
     }
 
     /// Fifteen values: grip, fore, their axes in the animated node's space, the same four in the arms' space, the hands
@@ -450,6 +432,21 @@ impl GSSimViewHands {
     }
 }
 
+static VIEW: crate::stock::Stock = crate::stock::Stock::new("aw_view_model.gd", &["_support_hand"]);
+static POSE: crate::stock::Stock =
+    crate::stock::Stock::new("aw_weapon_pose.gd", &["windup_fraction", "kick_carry"]);
+
+pub(crate) fn place_hands(view: Gd<Node3D>) {
+    NAMES.with(|k| drive(view, k));
+}
+
+pub(crate) fn support(view: &mut Gd<Node3D>) -> Vector3 {
+    if VIEW.own(view) != 0 {
+        return view.call("_support_hand", &[]).try_to().unwrap_or_default();
+    }
+    NAMES.with(|k| stock_support(view, k))
+}
+
 fn drive(mut view: Gd<Node3D>, k: &HandNames) {
     let Some(art) = alive::<Object>(&view, &k.art) else {
         return;
@@ -461,7 +458,7 @@ fn drive(mut view: Gd<Node3D>, k: &HandNames) {
     let reload = frame.numbers[number::RELOAD];
     let reloading = reload > 0.0 && reload < 1.0;
     let has_well: bool = read(&view, &k.has_well);
-    let own: bool = read(&view, &k.own_support);
+    let own = VIEW.own(&view) != 0;
     let mut sequence = playing(&view, k);
     let in_sequence = sequence.is_some();
     let mut support = None;
@@ -488,10 +485,13 @@ fn drive(mut view: Gd<Node3D>, k: &HandNames) {
         frame.points[point::SUPPORT] = v3(at);
     }
     let pose = alive::<Object>(&view, &k.pose);
-    let carry: Transform3D = pose
-        .clone()
-        .and_then(|mut pose| pose.call(&k.kick_carry, &[]).try_to().ok())
-        .unwrap_or(Transform3D::IDENTITY);
+    let carry = pose.clone().map_or(Transform3D::IDENTITY, |mut pose| {
+        if POSE.own(&pose) & 2 != 0 {
+            pose.call(&k.kick_carry, &[]).try_to().unwrap_or_default()
+        } else {
+            crate::pose_frame::kick_carry(pose)
+        }
+    });
     frame.carry = xf(carry);
     let placed = frame.input().place();
 
@@ -549,9 +549,8 @@ fn drive(mut view: Gd<Node3D>, k: &HandNames) {
             &k.run_phase,
             (distance * per_metre * 0.5).rem_euclid(1.0),
         );
-        static POSE: crate::stock::Stock =
-            crate::stock::Stock::new("aw_weapon_pose.gd", &["windup_fraction"]);
-        let throw = if POSE.own(&pose) != 0 {
+
+        let throw = if POSE.own(&pose) & 1 != 0 {
             pose.call(&k.windup_fraction, &[])
         } else {
             let w = crate::game_frame::num(&pose, "_windup_w").clamp(0.0, 1.0);
@@ -584,4 +583,21 @@ fn drive(mut view: Gd<Node3D>, k: &HandNames) {
         read(&view, &k.grip_radius),
         read(&view, &k.fore_radius),
     );
+}
+
+fn stock_support(view: &Gd<Node3D>, k: &HandNames) -> Vector3 {
+    if let Some(mut seq) = playing(view, k) {
+        return sampled(&mut seq, read(view, &k.reload_fraction), k).0;
+    }
+    let Some(art) = alive::<Object>(view, &k.art) else {
+        return read(view, &k.fore_at);
+    };
+    let frame = gather(view, &art, k);
+    let at = gv(frame.input().support().0);
+    let cycles = frame.numbers[number::CYCLE_T] >= 0.0
+        && frame.flags & (flag::SLIDE | flag::GRIP_WORKS_BOLT) == 0;
+    if cycles {
+        return at;
+    }
+    magazine_hand(view, k, at)
 }

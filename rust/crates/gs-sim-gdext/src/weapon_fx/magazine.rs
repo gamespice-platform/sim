@@ -16,7 +16,6 @@ names!(MagazineNames {
     holder = "_holder",
     magazine = "_magazine",
     feeds = "_feeds",
-    support_hand = "_support_hand",
     magazine_loose,
     magazine_carry,
     load_count,
@@ -60,7 +59,7 @@ fn round_in_hand(f: f64, count: i64) -> bool {
 /// The support hand moved by `carry`, in the holder's (model) space; `None` when either is not finite.
 fn in_hand(view: &mut Gd<Node3D>, carry: Vector3, k: &MagazineNames) -> Option<Vector3> {
     let holder = held::<Node3D>(view, &k.holder)?;
-    let hand = view.call(&k.support_hand, &[]).try_to::<Vector3>().ok()?;
+    let hand = crate::view_hands::support(view);
     let at = holder.get_transform().affine_inverse() * (hand + carry);
     at.is_finite().then_some(at)
 }
@@ -74,7 +73,7 @@ impl GSSimViewMagazine {
     /// Stands the view's magazine where a reload at `f` (0 to 1) has it. `rest` is its place in the gun and `own` the
     /// gun's own magazine node, null for a gun without one.
     #[func]
-    fn place(mut view: Gd<Node3D>, f: f64, rest: Transform3D, own: Option<Gd<Node3D>>) {
+    pub(crate) fn place(mut view: Gd<Node3D>, f: f64, rest: Transform3D, own: Option<Gd<Node3D>>) {
         crate::calls::hit("GSSimViewMagazine.place");
         let f = clampf(f, 0.0, 1.0);
         if let Some(mut own) = own {
