@@ -3,6 +3,7 @@
 //! that overrides one is still asked.
 
 use crate::stock::Stock;
+mod roster;
 use godot::builtin::VarDictionary;
 use godot::prelude::*;
 
@@ -310,9 +311,25 @@ impl GSSimZzRules {
     pub(crate) fn game_tick(mut module: Obj, delta: f64, roster_interval: f64) {
         crate::calls::hit("GSSimZzRules.game_tick");
         crate::zz_npc_threads::follow(&mut module);
-        for name in ["vote", "voteban"] {
-            if let Some(mut vote) = obj(&module, name) {
-                vote.call("advance", &[delta.to_variant()]);
+        if let Some(mut vote) = obj(&module, "vote") {
+            static VOTE: Stock = Stock::new("zz_vote.gd", &["advance"]);
+            if VOTE.extends(&vote) && VOTE.own(&vote) == 0 {
+                Self::vote_advance(vote, delta)
+            } else {
+                vote.call("advance", &vslice![delta]);
+            }
+        }
+        if let Some(mut bans) = obj(&module, "voteban") {
+            static BANS: Stock = Stock::new("gs_vote_bans.gd", &["advance"]);
+            if BANS.extends(&bans) && BANS.own(&bans) == 0 {
+                if let Ok(tick) = bans
+                    .get("_tick")
+                    .try_to::<Gd<crate::vote_tick::GSSimVoteTick>>()
+                {
+                    tick.bind().ban(bans, delta);
+                }
+            } else {
+                bans.call("advance", &vslice![delta]);
             }
         }
         let since = num(&module, "_since_roster_check") + delta;
@@ -322,7 +339,7 @@ impl GSSimZzRules {
             &(if due { 0.0 } else { since }).to_variant(),
         );
         if due {
-            module.call("_keep_the_round_full", &[]);
+            roster::fill(&mut module);
             static MODULE: Stock = Stock::new("zz_module.gd", &["_note_pings"]);
             if MODULE.own(&module) == 0 {
                 Self::note_pings(module.clone())
@@ -359,9 +376,24 @@ impl GSSimZzRules {
         let Some(mut director) = obj(&vote, "director") else {
             return;
         };
-        director.call("advance", &[delta.to_variant()]);
+        use crate::vote_tick::GSSimVoteTick;
+        static DIRECTOR: Stock = Stock::new("gs_vote_director.gd", &["advance"]);
+        static FEED: Stock = Stock::new("gs_vote_ballot_feed.gd", &["poll"]);
+        if DIRECTOR.extends(&director) && DIRECTOR.own(&director) == 0 {
+            if let Ok(tick) = director.get("_native_tick").try_to::<Gd<GSSimVoteTick>>() {
+                GSSimVoteTick::advance(tick, director.clone(), delta);
+            }
+        } else {
+            director.call("advance", &vslice![delta]);
+        }
         if let Some(mut feed) = obj(&vote, "feed") {
-            feed.call("poll", &[]);
+            if FEED.extends(&feed) && FEED.own(&feed) == 0 {
+                if let Ok(watch) = feed.get("_watch").try_to::<Gd<GSSimVoteTick>>() {
+                    GSSimVoteTick::poll(watch, feed);
+                }
+            } else {
+                feed.call("poll", &[]);
+            }
         }
         if flag(&director, "hibernating") {
             return;
@@ -381,7 +413,7 @@ impl GSSimZzRules {
         if opened || early || not_due {
             return;
         }
-        let few = |list: Variant| int(&list.call("size", &[])) < 2;
+        let few = |list: Variant| list.try_to::<AnyArray>().map_or(true, |a| a.len() < 2);
         if few(vote.call("_voters", &[])) {
             return;
         }
@@ -459,7 +491,7 @@ pub(crate) fn module_tick(module: &mut Obj, delta: f64) -> bool {
     if !MODULE.extends(module) || MODULE.own(module) != 0 {
         return false;
     }
-    let interval = num(module, "ROSTER_INTERVAL");
+    let interval = 2.0;
     GSSimZzRules::game_tick(module.clone(), delta, interval);
     true
 }

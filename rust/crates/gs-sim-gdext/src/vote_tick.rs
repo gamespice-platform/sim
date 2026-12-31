@@ -85,7 +85,7 @@ pub struct GSSimVoteTick {
 impl GSSimVoteTick {
     /// One tick of [param bans] (a `GSVoteBans`): its clock, and the end of a vote whose time ran out.
     #[func]
-    fn ban(&self, mut bans: Obj, delta: f64) {
+    pub(crate) fn ban(&self, mut bans: Obj, delta: f64) {
         crate::calls::hit("GSSimVoteTick.ban");
         let now = num(&bans, "_now") + delta;
         put(&mut bans, "_now", now);
@@ -284,7 +284,7 @@ impl GSSimVoteTick {
     /// One look at [param feed] (a `GSVoteBallotFeed`), whose watch this is: its state is sent when the ballot moved or
     /// one closed.
     #[func(gd_self)]
-    fn poll(mut this: Gd<Self>, mut feed: Obj) {
+    pub(crate) fn poll(mut this: Gd<Self>, mut feed: Obj) {
         crate::calls::hit("GSSimVoteTick.poll");
         let Some(director) = obj(&feed, "director") else {
             return;
