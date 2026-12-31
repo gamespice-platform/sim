@@ -167,10 +167,12 @@ fn rules(bridge: &mut Obj, peer: i64, game: &Obj) {
     let Some(mut roles) = obj(bridge, "_signon_roles") else {
         return;
     };
-    if let Some(mut packs) = obj(bridge, "_signon_packs") {
+    #[cfg(feature = "weapon")]
+    {
         let ids = roles.call("wire_ids", &[]);
-        let body = packs.call("write", &[roles.get("packs"), ids]).to();
-        event(bridge, peer, 30, body);
+        let packs = roles.get("packs").to::<PackedStringArray>();
+        let body = super::knife_wire::packs(&packs, &ids);
+        event(bridge, peer, 31, body);
     }
     let rules = game.get("movement_rules").call("duplicate", &[]);
     roles.call("ensure", &[]);
@@ -269,11 +271,25 @@ fn knives(bridge: &mut Obj, peer: i64) {
     let Some(mut layer) = obj(bridge, "game").and_then(|game| obj(&game, "knives")) else {
         return;
     };
+    #[cfg(feature = "weapon")]
+    let rows = crate::knives::mirror::entries(&mut layer).to_variant();
+    #[cfg(not(feature = "weapon"))]
     let rows = layer.call("entries", &[]);
     for i in 0..len(&rows) {
         let row = at(&rows, i);
         let phase = int(&prop(&row, "phase"));
         let motion = prop(&row, if phase == 0 { "velocity" } else { "facing" });
+        #[cfg(feature = "weapon")]
+        let body = super::knife_wire::body(
+            bridge,
+            int(&prop(&row, "id")),
+            int(&prop(&row, "owner")),
+            phase,
+            int(&prop(&row, "victim")),
+            prop(&row, "at").to(),
+            motion.to(),
+        );
+        #[cfg(not(feature = "weapon"))]
         let body = bridge
             .call(
                 "_knife_body",
@@ -287,7 +303,7 @@ fn knives(bridge: &mut Obj, peer: i64) {
                 ],
             )
             .to();
-        event(bridge, peer, 30, body);
+        event(bridge, peer, 31, body);
     }
 }
 fn panes(bridge: &mut Obj, peer: i64) {

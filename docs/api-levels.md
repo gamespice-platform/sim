@@ -851,3 +851,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 846 | Route Zombie Zone possession and killcam views and Fatal Contact signon in Rust. |
 | 847 | Use native drop blast traces and Zombie Zone replay poses. |
 | 848 | Cut and send kill views, release held respawns and restore Fatal Contact player state in Rust. |
+| 849 | Encode native knife and weapon pack mirrors on Fatal Contact MORE events. |

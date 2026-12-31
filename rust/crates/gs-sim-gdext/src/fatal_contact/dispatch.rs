@@ -545,6 +545,11 @@ fn more(bridge: &mut Obj, message: &Obj) -> bool {
     let mut reader = reader(message);
     let code = reader.bind_mut().cursor(|r| r.read_varint());
     match code {
+        #[cfg(all(feature = "motor", feature = "weapon"))]
+        0 | 4 => {
+            super::knife_wire::receive(bridge, code, reader);
+            true
+        }
         #[cfg(feature = "vehicle")]
         3 => {
             let side =

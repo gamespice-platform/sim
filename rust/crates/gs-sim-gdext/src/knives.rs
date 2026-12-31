@@ -6,6 +6,9 @@ use crate::ribbons::v;
 use crate::stock::Stock;
 mod events;
 mod launch;
+pub(crate) mod mirror;
+#[cfg(feature = "net_core")]
+pub(crate) mod wire;
 pub(crate) use launch::command;
 static KNIVES: Stock = Stock::new(
     "gs_weapon_knives.gd",

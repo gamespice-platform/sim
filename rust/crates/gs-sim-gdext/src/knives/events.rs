@@ -197,7 +197,7 @@ impl Pass<'_> {
     }
 }
 
-fn drop_view(knife: &mut Obj, k: &Names) {
+pub(super) fn drop_view(knife: &mut Obj, k: &Names) {
     if let Some(mut holder) = field::<Gd<Node3D>>(knife, &k.holder).filter(Gd::is_instance_valid) {
         holder.queue_free()
     }
