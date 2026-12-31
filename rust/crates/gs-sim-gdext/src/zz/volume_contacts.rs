@@ -18,7 +18,6 @@ static NPC: Stock = Stock::new("gs_npc_instance.gd", &["is_alive"]);
 static HORDE: Stock = Stock::new("zz_horde.gd", &["warp", "throw_zombie", "entity_id_for"]);
 static ZOMBIE: Stock = Stock::new("zz_zombie_body.gd", &["leap"]);
 static PATH: Stock = Stock::new("gs_npc_path.gd", &["clear"]);
-static ENTITIES: Stock = Stock::new("gs_entity_table.gd", &["id_for_node"]);
 
 /// Named callbacks wired when the map builds. A custom callable, a bound
 /// argument, or an override belongs to the game.
@@ -106,30 +105,6 @@ fn vulnerable(game: &mut Obj, player: &mut Obj) -> bool {
     !gate.is_valid() || gate.call(&[id]).booleanize()
 }
 
-fn npc_id(game: &Obj, horde: &mut Obj, npc: &Obj) -> i64 {
-    if HORDE.own(horde) & 4 != 0 {
-        return horde
-            .call("entity_id_for", vslice![npc])
-            .try_to()
-            .unwrap_or_default();
-    }
-    let (Some(mut table), Some(node)) = (obj(game, "entities"), obj(npc, "node")) else {
-        return 0;
-    };
-    if !ENTITIES.extends(&table) || ENTITIES.own(&table) != 0 {
-        return table
-            .call("id_for_node", vslice![node])
-            .try_to()
-            .unwrap_or_default();
-    }
-    table
-        .get("_by_instance")
-        .to::<VarDictionary>()
-        .get(node.instance_id().to_i64())
-        .and_then(|v| v.try_to().ok())
-        .unwrap_or_default()
-}
-
 fn damage(game: &mut Obj, body: &Variant, amount: f64, kind: &str, entity: i64) {
     let Ok(mut body) = body.try_to::<Obj>() else {
         return;
@@ -164,7 +139,7 @@ fn damage(game: &mut Obj, body: &Variant, amount: f64, kind: &str, entity: i64) 
         } else {
             amount
         };
-        (npc_id(game, &mut horde, &body), dealt)
+        (crate::zz_asks::npc_id(game, &mut horde, &body), dealt)
     } else {
         return;
     };

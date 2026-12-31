@@ -495,6 +495,40 @@ pub struct GSSimHazardPool {
 
 #[godot_api]
 impl GSSimHazardPool {
+    #[func]
+    fn advance(&self, mut pool: Gd<Object>, now: f64, delta: f64) {
+        let areas = pool.get("areas").to::<VarDictionary>();
+        if areas.is_empty() && pool.get("_stood").to::<VarDictionary>().is_empty() {
+            return;
+        }
+        let said = self.tick(
+            areas.clone(),
+            pool.get("_held").to(),
+            now,
+            delta,
+            pool.get("occupants").to(),
+            pool.get("victim_key").to(),
+        );
+        for i in (0..said.len()).step_by(5) {
+            let id = said.at(i);
+            let amount = said.at(i + 2);
+            if amount.to::<f64>() < 0.0 {
+                pool.emit_signal("ended", &[id]);
+            } else if areas.contains_key(&id) {
+                let args = [said.at(i + 1), amount, said.at(i + 3), said.at(i + 4)];
+                if POOL.own(&pool) & 2 != 0 {
+                    pool.call("_deliver", &args);
+                    continue;
+                }
+                let sink = pool.get("damage_sink").to::<Callable>();
+                if sink.is_valid() {
+                    deliver(&sink, &args);
+                }
+                pool.emit_signal("damaged", &args);
+            }
+        }
+    }
+
     /// One tick of every puddle. Expired ones leave [param areas]; [param held] is `[stood, slow]`, rewritten for who
     /// stands in one now. Answers `id, victim, amount, owner, kind` a payment, with an amount of -1 for a puddle ended.
     #[func]
@@ -556,6 +590,52 @@ impl GSSimHazardPool {
     }
 }
 
+static POOL: crate::stock::Stock =
+    crate::stock::Stock::new("gs_hazard_pool.gd", &["tick", "_deliver"]);
+
+pub(crate) fn pool_tick(pool: &mut Gd<Object>, now: f64, delta: f64) {
+    if POOL.extends(pool) && POOL.own(pool) & 1 == 0 {
+        let native = pool
+            .get("_native")
+            .try_to::<Gd<GSSimHazardPool>>()
+            .unwrap_or_else(|_| {
+                let native = GSSimHazardPool::new_gd();
+                pool.set("_native", &native.to_variant());
+                native
+            });
+        native.bind().advance(pool.clone(), now, delta);
+    } else {
+        pool.call("tick", vslice![now, delta]);
+    }
+}
+
+fn deliver(sink: &Callable, args: &[Variant; 4]) {
+    #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+    if let Some(mut game) = crate::zz::hazards::pool_game(sink, "_pay", 4)
+        && let Ok(player) = args[0].try_to::<Gd<Object>>()
+    {
+        crate::zz::hazards::hazard_damage(&mut game, &player, args[1].to(), args[2].to(), &args[3]);
+        return;
+    }
+    sink.call(args);
+}
+
+fn inside(occupants: &Callable, at: Variant, radius: f64, reach: f64) -> Option<AnyArray> {
+    #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+    if let Some(mut game) = crate::zz::hazards::pool_game(occupants, "_occupants", 1) {
+        return Some(crate::zz::hazards::survivors_within(
+            &mut game,
+            at.to(),
+            radius,
+            reach,
+        ));
+    }
+    occupants
+        .call(&[at, radius.to_variant(), reach.to_variant()])
+        .try_to()
+        .ok()
+}
+
 impl GSSimHazardPool {
     /// Everybody in one puddle: how long they have stood, how slow they go and what it pays them.
     fn soak(
@@ -582,10 +662,7 @@ impl GSSimHazardPool {
         );
         let at = area.row.get(&a.at).unwrap_or_default();
         let reach: f64 = read(&area.profile, &k.reach);
-        let Ok(inside) = occupants
-            .call(&[at, radius.to_variant(), reach.to_variant()])
-            .try_to::<AnyArray>()
-        else {
+        let Some(inside) = inside(occupants, at, radius, reach) else {
             return;
         };
         if inside.is_empty() {
@@ -595,8 +672,14 @@ impl GSSimHazardPool {
         let owner = area.row.get(&a.owner).unwrap_or_default();
         let kind = area.profile.get(&k.kind);
         let mut paid = area.row.get(&a.paid_by).map(|v| any_dict::element(&v));
+        #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+        let player_key = crate::zz::hazards::pool_game(victim_key, "_victim_key", 2).is_some();
+        #[cfg(not(all(feature = "zombie", feature = "figure", feature = "present")))]
+        let player_key = false;
         for victim in inside.iter_shared() {
-            let key = if victim_key.is_valid() {
+            let key = if player_key {
+                victim.to::<Gd<Object>>().get("player_id")
+            } else if victim_key.is_valid() {
                 victim_key.call(std::slice::from_ref(&victim))
             } else {
                 victim.clone()

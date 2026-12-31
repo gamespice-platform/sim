@@ -39,7 +39,13 @@ impl GSSimZzAround {
     /// The survivors of [param players] in play within [param radius] of [param at] on the flat and [param vertical] up
     /// or down, in the roster's order.
     #[func]
-    fn within(&self, players: AnyArray, at: Vector3, radius: f64, vertical: f64) -> VarArray {
+    pub(super) fn within(
+        &self,
+        players: AnyArray,
+        at: Vector3,
+        radius: f64,
+        vertical: f64,
+    ) -> VarArray {
         crate::calls::hit("GSSimZzAround.within");
         let mut found = VarArray::new();
         for player in players.iter_shared().filter_map(object) {

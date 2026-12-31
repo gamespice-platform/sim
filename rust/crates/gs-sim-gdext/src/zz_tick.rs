@@ -1016,7 +1016,10 @@ fn hazards(game: &Obj, delta: f64) {
             && let Some(config) = obj(game, "config")
         {
             if let Some(mut pool) = obj(&hazards, "pool") {
-                pool.call("tick", &vslice![crate::zz_asks::now(game), delta]);
+                #[cfg(any(feature = "motor", feature = "players"))]
+                crate::effects::pool_tick(&mut pool, crate::zz_asks::now(game), delta);
+                #[cfg(not(any(feature = "motor", feature = "players")))]
+                pool.call("tick", vslice![crate::zz_asks::now(game), delta]);
             }
             crate::zz::hazards::GSSimZombieHazards::advance(hazards, config, 18.0, delta);
         } else {

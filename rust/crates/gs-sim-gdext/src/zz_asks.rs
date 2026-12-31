@@ -47,6 +47,60 @@ pub(crate) fn survivors_array(game: &Obj) -> AnyArray {
     all.upcast_any_array()
 }
 
+static ENTITIES: Stock = Stock::new("gs_entity_table.gd", &["id_for_node"]);
+static HORDE_NEAR: Stock = Stock::new("zz_horde.gd", &["zombies_near", "entity_id_for"]);
+
+pub(crate) fn npc_id(game: &Obj, horde: &mut Obj, npc: &Obj) -> i64 {
+    if HORDE_NEAR.own(horde) & 2 != 0 {
+        return horde
+            .call("entity_id_for", vslice![npc])
+            .try_to()
+            .unwrap_or_default();
+    }
+    let (Some(mut table), Some(node)) = (obj(game, "entities"), obj(npc, "node")) else {
+        return 0;
+    };
+    if !ENTITIES.extends(&table) || ENTITIES.own(&table) != 0 {
+        return table
+            .call("id_for_node", vslice![node])
+            .try_to()
+            .unwrap_or_default();
+    }
+    table
+        .get("_by_instance")
+        .to::<VarDictionary>()
+        .get(node.instance_id().to_i64())
+        .and_then(|v| v.try_to().ok())
+        .unwrap_or_default()
+}
+
+pub(crate) fn zombies_near(horde: &mut Obj, at: Vector3, radius: f64) -> AnyArray {
+    #[cfg(all(
+        feature = "survivors",
+        feature = "figure",
+        feature = "present",
+        feature = "crowd",
+        feature = "threat",
+        feature = "brain"
+    ))]
+    if HORDE_NEAR.extends(horde)
+        && HORDE_NEAR.own(horde) & 1 == 0
+        && let Ok(mut tables) = horde
+            .get("tables")
+            .try_to::<Gd<crate::zz::horde::GSSimZzHorde>>()
+        && let Ok(grid) = horde.get("crowd").try_to()
+    {
+        return tables
+            .bind_mut()
+            .zombies_near(grid, at, radius)
+            .upcast_any_array();
+    }
+    horde
+        .call("zombies_near", vslice![at, radius])
+        .try_to()
+        .unwrap_or_else(|_| crate::any_dict::no_array())
+}
+
 /// `ZzGame.player_by_id`.
 pub(crate) fn player(game: &Obj, id: &Variant) -> Option<Obj> {
     dict(game, "players").get(id).and_then(|p| as_obj(&p))

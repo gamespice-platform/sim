@@ -6,7 +6,122 @@ use godot::builtin::AnyArray;
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 
+use crate::stock::Stock;
 use crate::zz_survivor::{is_alive, object, read, stand};
+use crate::zz_tick::Obj;
+
+static GAME: Stock = Stock::new(
+    "zz_game.gd",
+    &[
+        "survivors_within",
+        "survivors",
+        "hazard_damage",
+        "burn_zombie",
+    ],
+);
+static HAZARDS: Stock = Stock::new("zz_hazards.gd", &["_occupants", "_victim_key", "_pay"]);
+#[cfg(feature = "survivors")]
+static LANE: Stock = Stock::new("zz_survivors_lane.gd", &["within"]);
+
+/// The three callables supplied by ZzHazards may be replaced independently.
+pub(crate) fn pool_game(hook: &Callable, method: &str, mask: u32) -> Option<Obj> {
+    let owner = hook.object()?;
+    if hook.get_bound_arguments_count() != 0
+        || hook.method_name()? != method
+        || !HAZARDS.extends(&owner)
+        || HAZARDS.own(&owner) & mask != 0
+    {
+        return None;
+    }
+    object(owner.get("game"))
+}
+
+pub(crate) fn survivors_within(
+    game: &mut Obj,
+    at: Vector3,
+    radius: f64,
+    vertical: f64,
+) -> AnyArray {
+    #[cfg(feature = "survivors")]
+    if GAME.extends(game)
+        && GAME.own(game) & 3 == 0
+        && let Some(mut lane) = object(game.get("survivors_lane"))
+        && LANE.extends(&lane)
+        && LANE.own(&lane) == 0
+        && let Ok(around) = lane
+            .get("_around")
+            .try_to::<Gd<super::around::GSSimZzAround>>()
+    {
+        let calls = crate::zz_tick::int(&lane, "calls") + 1;
+        lane.set("calls", &calls.to_variant());
+        return around
+            .bind()
+            .within(crate::zz_asks::survivors_array(game), at, radius, vertical)
+            .upcast_any_array();
+    }
+    game.call("survivors_within", vslice![at, radius, vertical])
+        .try_to()
+        .unwrap_or_else(|_| crate::any_dict::no_array())
+}
+
+pub(crate) fn hazard_damage(game: &mut Obj, player: &Obj, amount: f64, owner: i64, kind: &Variant) {
+    if !GAME.extends(game) || GAME.own(game) & 4 != 0 {
+        game.call("hazard_damage", vslice![player, amount, owner, kind]);
+        return;
+    }
+    let mut backlog = table(game, "_hurt_backlog");
+    let key = player.get("player_id");
+    let owed = backlog.get(&key).and_then(|v| number(&v)).unwrap_or(0.0) + amount;
+    let due = if owed >= 1.0 { owed.floor() } else { 0.0 };
+    backlog.set(&key, &(owed - due).to_variant());
+    if due == 0.0 {
+        return;
+    }
+    let Some(mut combat) = object(game.get("combat")) else {
+        return;
+    };
+    let damage_type = crate::gs_combat::direct::kind(&mut combat, kind.to::<StringName>());
+    let Some(mut hit) =
+        crate::gs_combat::direct::make(owner, read(player, "entity_id"), due, damage_type)
+    else {
+        return;
+    };
+    hit.set("tick", &game.get("_tick"));
+    hit.set("weapon_id", kind);
+    hit.set(
+        "context",
+        &vdict! {"why"=>StringName::from("hazard")}.to_variant(),
+    );
+    crate::gs_combat::direct::apply(&mut combat, hit);
+    game.emit_signal(
+        "player_hurt",
+        vslice![key, due, crate::zz_survivor::feet(player)],
+    );
+}
+
+fn burn_zombie(game: &mut Obj, npc: &Obj, amount: f64) {
+    if !GAME.extends(game) || GAME.own(game) & 8 != 0 {
+        game.call("burn_zombie", vslice![npc, amount]);
+        return;
+    }
+    let (Some(mut horde), Some(mut combat)) =
+        (object(game.get("horde")), object(game.get("combat")))
+    else {
+        return;
+    };
+    let id = crate::zz_asks::npc_id(game, &mut horde, npc);
+    if id == 0 {
+        return;
+    }
+    let fire = StringName::from("fire");
+    let damage_type = crate::gs_combat::direct::kind(&mut combat, fire.clone());
+    let Some(mut hit) = crate::gs_combat::direct::make(0, id, amount, damage_type) else {
+        return;
+    };
+    hit.set("tick", &game.get("_tick"));
+    hit.set("weapon_id", &fire.to_variant());
+    crate::gs_combat::direct::apply(&mut combat, hit);
+}
 
 /// Half a survivor's height: what a thrown thing has to pass near.
 const MIDDLE: f32 = 0.9;
@@ -171,10 +286,8 @@ impl Field {
     }
 
     fn zombies(&mut self, at: Vector3, radius: f64) -> Option<AnyArray> {
-        object(self.game.get("horde"))?
-            .call("zombies_near", &[at.to_variant(), radius.to_variant()])
-            .try_to()
-            .ok()
+        let mut horde = object(self.game.get("horde"))?;
+        Some(crate::zz_asks::zombies_near(&mut horde, at, radius))
     }
 
     /// Standing in the fire: gathered here, and the game asked only when a whole point is owed.
@@ -186,15 +299,7 @@ impl Field {
             backlog.set(&key, &owed.to_variant());
             return;
         }
-        self.game.call(
-            "hazard_damage",
-            &[
-                player.to_variant(),
-                amount.to_variant(),
-                owner.to_variant(),
-                kind.clone(),
-            ],
-        );
+        hazard_damage(&mut self.game, player, amount, owner, kind);
     }
 }
 
@@ -292,9 +397,8 @@ impl GSSimZombieHazards {
             .filter_map(|s| s.try_to::<VarDictionary>().ok())
         {
             let (at, reach) = (point(&spot, "at"), real(&spot, "reach", 0.0));
-            let around = [at.to_variant(), reach.to_variant(), reach.to_variant()];
-            let near = game.call("survivors_within", &around).try_to::<AnyArray>();
-            for player in near.iter().flat_map(|a| a.iter_shared()).filter_map(object) {
+            let near = survivors_within(&mut game, at, reach, reach);
+            for player in near.iter_shared().filter_map(object) {
                 let id: i64 = read(&player, "entity_id");
                 if !seen.insert(id) {
                     continue;
@@ -311,14 +415,9 @@ impl GSSimZombieHazards {
             let Some(horde) = horde.as_mut() else {
                 continue;
             };
-            let near = horde
-                .call("zombies_near", &around[..2])
-                .try_to::<AnyArray>();
-            for npc in near.iter().flat_map(|a| a.iter_shared()).filter_map(object) {
-                let id = horde
-                    .call("entity_id_for", &[npc.to_variant()])
-                    .try_to::<i64>()
-                    .unwrap_or(0);
+            let near = crate::zz_asks::zombies_near(horde, at, reach);
+            for npc in near.iter_shared().filter_map(object) {
+                let id = crate::zz_asks::npc_id(&game, horde, &npc);
                 if id == 0 || !seen.insert(id) {
                     continue;
                 }
@@ -599,9 +698,6 @@ fn burn(hazards: &Gd<Object>, game: &mut Gd<Object>, now: f64, amount: f64) {
         // The brute burns slower: it is meant to be lit and then run from.
         let brute = object(npc.get("def")).is_some_and(|def| def.get("id").to_string() == "brute");
         let share = if brute { 0.5 } else { 1.0 };
-        game.call(
-            "burn_zombie",
-            &[npc.to_variant(), (amount * share).to_variant()],
-        );
+        burn_zombie(game, &npc, amount * share);
     }
 }

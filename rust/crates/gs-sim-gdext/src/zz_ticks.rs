@@ -371,7 +371,7 @@ impl GSSimZzTicks {
             );
             net::broadcast_nav(&mut bridge, &mut event);
             let held = obj(&bridge, "game")
-                .map(|mut g| g.call("survival_state", &[]))
+                .map(|g| net::survival_state(&g))
                 .unwrap_or_default();
             if !empty(&held) {
                 let body = net::survival_body(&held);
