@@ -552,3 +552,47 @@ impl GSSimHealthTagBatch {
         batch.set("_friends", &PackedByteArray::new().to_variant());
     }
 }
+
+use godot::classes::{CanvasLayer, ICanvasLayer, Label};
+
+#[derive(GodotClass)]
+#[class(base=CanvasLayer,init)]
+pub struct GSSimGameHudNode {
+    base: Base<CanvasLayer>,
+}
+
+#[godot_api]
+impl ICanvasLayer for GSSimGameHudNode {
+    fn process(&mut self, delta: f64) {
+        #[cfg(all(feature = "zombie", feature = "survivors", feature = "present"))]
+        {
+            let hud = self.to_gd().upcast::<Object>();
+            static HUD: crate::stock::Stock = crate::stock::Stock::new("zz_hud.gd", &[]);
+            if HUD.extends(&hud) {
+                let _free = self.base_mut();
+                crate::zz_client_fx::hud::process(hud, delta);
+            }
+        }
+    }
+}
+
+pub(crate) fn watching(hud: &mut Gd<Object>, text: GString) {
+    static HUD: crate::stock::Stock = crate::stock::Stock::new("gs_game_hud.gd", &["set_watching"]);
+    if !HUD.extends(hud) || HUD.own(hud) != 0 {
+        hud.call("set_watching", &vslice![text]);
+        return;
+    }
+    if let Ok(mut label) = hud.get("watching_label").try_to::<Gd<Label>>()
+        && label.get_text() != text
+    {
+        label.set_text(&text);
+    }
+}
+
+#[godot_api]
+impl GSSimGameHudNode {
+    #[func(gd_self)]
+    fn set_watching(this: Gd<Self>, text: GString) {
+        watching(&mut this.upcast(), text);
+    }
+}

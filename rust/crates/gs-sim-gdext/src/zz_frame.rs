@@ -680,7 +680,7 @@ impl GSSimZzFrame {
                 c.call("_place_camera", &[]);
             }
             if let Some(mut hud) = obj(c, "hud") {
-                hud.call("set_watching", &["".to_variant()]);
+                crate::health_tag::watching(&mut hud, GString::from(""));
             }
             return false;
         }
@@ -730,7 +730,7 @@ impl GSSimZzFrame {
             } else {
                 crate::spectate_camera::host::line(&spectate, &id)
             };
-            hud.call("set_watching", &[line.to_variant()]);
+            crate::health_tag::watching(&mut hud, line);
         }
         true
     }
@@ -793,7 +793,7 @@ impl GSSimZzFrame {
             }
         }
         if let Some(mut hud) = obj(c, "hud") {
-            hud.call("set_watching", &["You are a zombie".to_variant()]);
+            crate::health_tag::watching(&mut hud, GString::from("You are a zombie"));
         }
         true
     }

@@ -1,6 +1,6 @@
 //! `GSSimFxGoo`: how much of the screen `GSFxScreenGoo` covers, from its applications and its status.
 
-use godot::classes::{CanvasItem, Node, ShaderMaterial};
+use godot::classes::{CanvasItem, CanvasLayer, ICanvasLayer, Node, ShaderMaterial};
 use godot::prelude::*;
 
 struct Application {
@@ -67,7 +67,7 @@ impl GSSimFxGoo {
 
     /// The amount a status holds: `stacks` of `per_stack` up to `most`, leaving over its last `fade_out` seconds.
     #[func]
-    fn set_status(
+    pub(crate) fn set_status(
         &mut self,
         stacks: i64,
         seconds_left: f64,
@@ -160,5 +160,32 @@ impl GSSimFxGoo {
         }
         let busy = !self.applied.is_empty() || self.status > 0.0 || self.target > 0.0;
         i64::from(changed) | (i64::from(busy) << 1)
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=CanvasLayer,init)]
+pub struct GSSimFxGooNode {
+    base: Base<CanvasLayer>,
+}
+
+#[godot_api]
+impl ICanvasLayer for GSSimFxGooNode {
+    fn process(&mut self, delta: f64) {
+        let owner = self.to_gd().upcast::<Node>();
+        let _free = self.base_mut();
+        let Ok(native) = owner.get("_native").try_to::<Gd<GSSimFxGoo>>() else {
+            let mut owner = owner;
+            owner.set_process(false);
+            return;
+        };
+        let (Ok(rect), Ok(material)) =
+            (owner.get("_rect").try_to(), owner.get("_material").try_to())
+        else {
+            return;
+        };
+        let most = owner.get("max_amount").to();
+        let fade = owner.get("status_fade_in").to();
+        GSSimFxGoo::advance(native, owner, rect, material, delta, most, fade);
     }
 }

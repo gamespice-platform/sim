@@ -597,3 +597,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 592 | Move Zombie Zone NPC damage listener into Rust. |
 | 593 | Move Airdrift command, voice, prediction, snapshots and bridge ticks into Rust. |
 | 594 | Move Zee attachment dressing, optics bounds and muzzle reach into Rust. |
+| 595 | Move HUD timing, spectator labels, screen overlays, hurt and status effects into Rust. |
