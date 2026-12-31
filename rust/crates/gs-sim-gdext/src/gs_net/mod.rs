@@ -39,7 +39,14 @@ pub(crate) mod game_runtime;
 pub(crate) mod game_wire;
 #[cfg(feature = "net_history")]
 pub(crate) mod history_roster;
-#[cfg(all(feature = "net_bits", any(feature = "deathrun", feature = "playlot")))]
+#[cfg(all(
+    feature = "net_bits",
+    any(feature = "deathrun", feature = "hull_view", feature = "playlot")
+))]
+#[cfg_attr(
+    not(any(feature = "deathrun", feature = "playlot")),
+    allow(dead_code)
+)]
 pub(crate) mod hull_samples;
 #[cfg(all(feature = "net_bits", feature = "hunger", feature = "motor2d"))]
 pub(crate) mod hungry;

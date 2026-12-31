@@ -10,29 +10,102 @@ fn object(value: &Variant) -> Option<Obj> {
 fn behaviour(hull: &Obj, id: &Variant) -> Option<Obj> {
     let key = id.stringify().to_string();
     let session = key.strip_prefix("u").unwrap_or(&key).parse::<i64>().ok()?;
-    let bridge = if hull.is_class("GSSimDeathrunHullView") {
-        hull.clone()
+    let rows = crate::any_dict::element(&holder(hull)?.get("_behaviours"));
+    object(&rows.get(&session.to_variant())?)
+}
+
+/// Whether `hull` keeps the session's behaviours and manager itself, instead of the bridge it hangs on.
+fn whole_view(hull: &Obj) -> bool {
+    hull.is_class("GSSimDeathrunHullView") || VIEWS.iter().any(|stock| stock.extends(hull))
+}
+
+/// What holds the behaviours `hull` reads.
+fn holder(hull: &Obj) -> Option<Obj> {
+    if whole_view(hull) {
+        Some(hull.clone())
     } else {
-        child(hull, "_bridge")?
-    };
-    object(
-        &bridge
-            .get("_behaviours")
-            .call("get", &[session.to_variant()]),
-    )
+        child(hull, "_bridge")
+    }
+}
+
+/// The games' hull views whose two reads are all here; a class of its own may still declare them.
+static VIEWS: [Stock; 3] = [
+    Stock::new("mm_hull_view.gd", &["_view_of", "_drawn_feet"]),
+    Stock::new("hs_hull_view.gd", &["_view_of", "_drawn_feet"]),
+    Stock::new("sc_hull_view.gd", &["_view_of", "_drawn_feet"]),
+];
+/// The one of [`VIEWS`] whose commands name the view `hull_*`.
+const NAMED_HULL: usize = 0;
+const OWN_SENT: u32 = 1;
+const OWN_DRAWN: u32 = 2;
+
+/// The game's hull view behind `view` (a `GSPlayerHullView`), with the reads its own class declares; None for another's.
+#[cfg(feature = "hull_view")]
+pub(crate) fn wired(view: &Gd<RefCounted>) -> Option<(Obj, u32)> {
+    let hull = view.get("snap_fn").try_to::<Callable>().ok()?.object()?;
+    let stock = VIEWS.iter().find(|stock| stock.extends(&hull))?;
+    let own = stock.own(&hull);
+    Some((hull, own))
+}
+
+/// `[lag_q, command_tick, back, span]` of `mover`'s last command, or nil. A stand-in's id names no session.
+#[cfg(feature = "hull_view")]
+pub(crate) fn wired_sent(hull: &mut Obj, own: u32, mover: &Variant) -> Variant {
+    if own & OWN_SENT != 0 {
+        hull.call("_view_of", std::slice::from_ref(mover))
+    } else if mover.get_type() == VariantType::STRING_NAME {
+        sent(hull, mover)
+    } else {
+        Variant::nil()
+    }
+}
+
+/// The feet this client drew `other` at, or nil.
+#[cfg(feature = "hull_view")]
+pub(crate) fn wired_drawn(
+    hull: &Obj,
+    own: u32,
+    other: &Variant,
+    older: i64,
+    span: i64,
+    render: f64,
+) -> Variant {
+    if own & OWN_DRAWN != 0 {
+        let with = [
+            other.clone(),
+            older.to_variant(),
+            span.to_variant(),
+            render.to_variant(),
+        ];
+        hull.clone().call("_drawn_feet", &with)
+    } else if other.get_type() == VariantType::STRING_NAME {
+        drawn(hull, other, older, span, render)
+    } else {
+        Variant::nil()
+    }
 }
 
 pub(crate) fn sent(hull: &Obj, id: &Variant) -> Variant {
     let Some(behaviour) = behaviour(hull, id) else {
         return Variant::nil();
     };
-    varray![
-        behaviour.get("last_view_q"),
-        behaviour.get("last_view_tick"),
-        behaviour.get("last_view_back"),
-        behaviour.get("last_view_span")
-    ]
-    .to_variant()
+    let fields = if VIEWS[NAMED_HULL].extends(hull) {
+        [
+            "last_hull_q",
+            "last_hull_tick",
+            "last_hull_back",
+            "last_hull_span",
+        ]
+    } else {
+        [
+            "last_view_q",
+            "last_view_tick",
+            "last_view_back",
+            "last_view_span",
+        ]
+    };
+    let row: VarArray = fields.iter().map(|name| behaviour.get(*name)).collect();
+    row.to_variant()
 }
 
 pub(crate) fn drawn(hull: &Obj, id: &Variant, older: i64, span: i64, render: f64) -> Variant {
@@ -40,7 +113,7 @@ pub(crate) fn drawn(hull: &Obj, id: &Variant, older: i64, span: i64, render: f64
     else {
         return Variant::nil();
     };
-    let net = if hull.is_class("GSSimDeathrunHullView") {
+    let net = if whole_view(hull) {
         child(hull, "_net")
     } else {
         child(hull, "_bridge").and_then(|bridge| child(&bridge, "net"))

@@ -3,7 +3,7 @@
 use super::{brain::GSSimHideBrain, rounds::GSSimHideRound};
 use crate::catching::GSSimCatching;
 use crate::game_frame::{num, obj};
-use crate::port_gs_props::toys;
+use crate::port_gs_props::toys as toy_rules;
 use crate::sight::GSSimSightRay;
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
@@ -740,7 +740,7 @@ impl GSSimHsGame {
     #[func(gd_self)]
     fn _launch(this: Gd<Self>, feet: Vector3, velocity: Vector3) -> VarDictionary {
         toy_box(&this.upcast())
-            .and_then(|mut toys| toys::launch_for(&mut toys, feet, velocity))
+            .and_then(|mut toys| toy_rules::launch_for(&mut toys, feet, velocity))
             .map_or_else(
                 VarDictionary::new,
                 |(out, index)| vdict! { "velocity": out, "index": index },
@@ -750,7 +750,7 @@ impl GSSimHsGame {
     #[func(gd_self)]
     fn _carry(this: Gd<Self>, feet: Vector3, delta: f64, ground_id: i64) -> VarDictionary {
         toy_box(&this.upcast())
-            .map(|mut toys| toys::carry_for(&mut toys, feet, delta, ground_id))
+            .map(|mut toys| toy_rules::carry_for(&mut toys, feet, delta, ground_id))
             .unwrap_or_default()
     }
 }

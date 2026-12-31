@@ -342,7 +342,8 @@ fn stand_drawn(
     PackedInt64Array::from(counts)
 }
 
-/// The client's hulls off the interpolator itself, for a view this library knows; None asks the game's `client_fn`.
+/// The client's hulls off the interpolator itself, for a view this library knows and no `client_fn` of its own; None asks
+/// that `client_fn`.
 #[allow(unused_variables)] // a build without the game's module answers None
 fn drawn_natively(
     this: &mut Gd<GSSimHullView>,
@@ -367,20 +368,46 @@ fn drawn_natively(
             |key| seats.drawn(key, older, span, render),
         ));
     }
+    #[cfg(feature = "net_bits")]
+    if !owner
+        .get("client_fn")
+        .try_to::<Callable>()
+        .is_ok_and(|asks| asks.is_valid())
+        && let Some((hull, own)) = crate::gs_net::hull_samples::wired(owner)
+    {
+        let (older, span, render) = (view.older, view.span, view.render);
+        return Some(stand_drawn(
+            this,
+            mover,
+            bodies.clone(),
+            snap,
+            view,
+            near,
+            |key| crate::gs_net::hull_samples::wired_drawn(&hull, own, key, older, span, render),
+        ));
+    }
     None
 }
 
-/// `[lag_q, command_tick, back, span]` of `mover`'s last command: Airdrift's read off its behaviour, else the game's
-/// `view_fn`.
+/// `[lag_q, command_tick, back, span]` of `mover`'s last command: the game's `view_fn`, else read off the behaviour of a
+/// game this library knows.
 fn sent_view(owner: &Gd<RefCounted>, keys: &Owner, mover: &Variant) -> Option<[i64; 4]> {
     #[cfg(all(feature = "airdrift", feature = "net_core"))]
     if crate::airdrift_port::hulls::ours(owner) {
         return crate::airdrift_port::hulls::sent(owner, mover);
     }
-    let row = callable(owner, &keys.view_fn)?
-        .call(std::slice::from_ref(mover))
-        .try_to::<AnyArray>()
-        .ok()?;
+    let asks = callable(owner, &keys.view_fn);
+    #[cfg(feature = "net_bits")]
+    let row = match asks {
+        Some(asks) => asks.call(std::slice::from_ref(mover)),
+        None => {
+            let (mut hull, own) = crate::gs_net::hull_samples::wired(owner)?;
+            crate::gs_net::hull_samples::wired_sent(&mut hull, own, mover)
+        }
+    };
+    #[cfg(not(feature = "net_bits"))]
+    let row = asks?.call(std::slice::from_ref(mover));
+    let row = row.try_to::<AnyArray>().ok()?;
     let row = crate::any_dict::array(row);
     (row.len() >= 4).then(|| [0, 1, 2, 3].map(|i| int(&row.at(i))))
 }
