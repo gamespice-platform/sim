@@ -483,3 +483,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 478 | Run Wipeout map movement, damage, use and replay in Rust. |
 | 479 | Dispatch Fatal Contact requests, voice and prop updates natively. |
 | 480 | Move network manager frame, snapshot and cleanup entry points into Rust. |
+| 481 | Resolve and advance ballistic shots through the native weapon bridge. |

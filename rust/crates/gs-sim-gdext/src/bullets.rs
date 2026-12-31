@@ -37,7 +37,7 @@ names! {
     // The `GSWeaponBulletWorld`, its combat manager's trace.
     combat, trace, _world, collision_mask, exclude_rids, ray_observer, batch_mask, watched_bounds,
     // A tuning, a cast's answer, the hitbox sets.
-    bullet_gravity, drag, max_range, falloff_start, falloff_min, position, hitbox_sets, bounds_offset, bounds_radius, bounds_centre, GSHitboxSet,
+    bullet_gravity, drag, max_range, falloff_start, falloff_min, position, bounds_offset, bounds_radius, bounds_centre, GSHitboxSet,
 }
 
 struct Row {
@@ -136,7 +136,7 @@ fn bounds_of(set: &Variant, k: &Names) -> Option<Bounds> {
 impl GSSimBullets {
     /// A bullet of [param tuning] at [param origin]; returns its id. It flies from the next [method step] on.
     #[func]
-    fn spawn(
+    pub(crate) fn spawn(
         &mut self,
         owner: i64,
         origin: Vector3,
@@ -176,7 +176,7 @@ impl GSSimBullets {
     }
 
     #[func]
-    fn count(&self) -> i64 {
+    pub(crate) fn count(&self) -> i64 {
         crate::calls::hit("GSSimBullets.count");
         self.rows.len() as i64
     }
@@ -197,7 +197,7 @@ impl GSSimBullets {
     }
 
     #[func]
-    fn velocity_of(&self, id: i64) -> Vector3 {
+    pub(crate) fn velocity_of(&self, id: i64) -> Vector3 {
         crate::calls::hit("GSSimBullets.velocity_of");
         self.at(id as i32)
             .map_or(Vector3::ZERO, |i| vector(self.rows[i].bullet.velocity))
@@ -252,13 +252,14 @@ impl GSSimBullets {
     /// they stand now, the shooter's own and disabled ones too, plus the spheres given.
     fn aim(
         &mut self,
-        _world: Option<Gd<World3D>>,
+        world: Option<Gd<World3D>>,
         mask: u32,
         exclude: Array<Rid>,
         combat: Gd<Object>,
         centres: PackedVector3Array,
         radii: PackedFloat64Array,
     ) {
+        self.world = world;
         let query = self
             .query
             .get_or_insert_with(PhysicsRayQueryParameters3D::new_gd);
@@ -269,7 +270,7 @@ impl GSSimBullets {
         query.set_hit_from_inside(false);
         self.bodies.clear();
         let mut combat = combat;
-        if let Ok(sets) = combat.call(&self.k.hitbox_sets, &[]).try_to::<AnyArray>() {
+        if let Ok(sets) = crate::gs_combat::hitbox_sets(&mut combat).try_to::<AnyArray>() {
             let k = self.k.clone();
             self.bodies
                 .extend(sets.iter_shared().filter_map(|set| bounds_of(&set, &k)));
@@ -347,7 +348,7 @@ impl GSSimBullets {
     /// are asked for every bullet.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn step(
+    pub(crate) fn step(
         this: Gd<Self>,
         node: Gd<Object>,
         now: f64,
@@ -602,19 +603,18 @@ impl GSSimBullets {
         let rewound = tick.rewinds && lag > 0.0;
         if rewound {
             node.emit_signal(&k.rewinding, &[owner.to_variant()]);
-            tick.rewind
-                .call(&[(tick.now - f64::from(lag)).to_variant()]);
+            crate::gs_weapon::bullet_bridge::rewind(&tick.rewind, tick.now - f64::from(lag));
         }
         let mut done = false;
         for _ in 0..tick.subs {
             let (next, velocity) = step(b.position, b.velocity, &tuning, tick.air, tick.dt);
             let met = if tick.cast.is_valid() {
-                let way = [
-                    vector(b.position).to_variant(),
-                    vector(next).to_variant(),
-                    owner.to_variant(),
-                ];
-                tick.cast.call(&way).try_to::<AnyDictionary>().ok()
+                crate::gs_weapon::bullet_bridge::cast(
+                    &tick.cast,
+                    vector(b.position),
+                    vector(next),
+                    owner,
+                )
             } else {
                 None
             };
@@ -655,7 +655,7 @@ impl GSSimBullets {
             }
         }
         if rewound {
-            tick.restore.call(&[]);
+            crate::gs_weapon::bullet_bridge::restore(&tick.restore);
         }
         if tracer {
             let to = b.position;

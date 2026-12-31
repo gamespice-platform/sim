@@ -6,6 +6,9 @@
 //! pane, and the manager's own signals. Hitbox sets and boxes are read as data: a subclass with a ray of its own is
 //! not asked.
 
+#[cfg(feature = "weapon")]
+pub(crate) mod bullets;
+
 use std::collections::HashMap;
 
 use godot::builtin::{AnyArray, AnyDictionary};
@@ -2077,7 +2080,7 @@ impl GSSimCombatShots {
     /// `resolve_shot`: traces a shot, applies its damage and fills in the outcome.
     /// A `view_tick` below 0 is the present.
     #[func]
-    fn resolve(&self, manager: Obj, mut shot: Obj, view_tick: f64) {
+    pub(crate) fn resolve(&self, manager: Obj, mut shot: Obj, view_tick: f64) {
         crate::calls::hit("GSSimCombatShots.resolve");
         KEYS.with(|k| {
             if let Some(mut desk) = Desk::open(k, &manager) {
