@@ -3,6 +3,7 @@ use super::{hand_model, rig_hooks::GSSimRigHooks};
 use crate::{reload_seq::GSSimReloadSequence, stock::Stock};
 use godot::prelude::*;
 mod plan;
+mod rounds;
 use plan::Plan;
 type Obj = Gd<Object>;
 const AW: &str = "res://addons/fc_weapons/view/aw_reload_sequence.gd";
@@ -564,17 +565,29 @@ fn stock(
         }
         "revolver" => {
             seq.set("ejected", &ejected.to_variant());
-            seq.call("_revolver", &vslice![ejected, missing]);
+            if hooks_for(zee).own(seq) & 32 != 0 {
+                seq.call("_revolver", &vslice![ejected, missing]);
+            } else {
+                Plan::new(seq, zee).revolver(ejected, missing);
+            }
         }
         "launcher" => {
             seq.set("ejected", &ejected.to_variant());
             seq.set("loaded", &loaded.to_variant());
-            seq.call("_launcher", &vslice![ejected, loaded]);
+            if hooks_for(zee).own(seq) & 64 != 0 {
+                seq.call("_launcher", &vslice![ejected, loaded]);
+            } else {
+                Plan::new(seq, zee).launcher(ejected, loaded);
+            }
         }
         "rocket_muzzle" => {
             seq.set("ejected", &0i64.to_variant());
             seq.set("loaded", &missing.to_variant());
-            seq.call("_rocket_muzzle", &vslice![missing]);
+            if hooks_for(zee).own(seq) & 1024 != 0 {
+                seq.call("_rocket_muzzle", &vslice![missing]);
+            } else {
+                Plan::new(seq, zee).rocket(missing);
+            }
         }
         "rear_tube" | "cylinder" => {
             let Ok(mut tubes) = godot::tools::try_load::<godot::classes::Script>(
@@ -594,21 +607,31 @@ fn stock(
         }
         "tube" => {
             seq.set("loaded", &missing.to_variant());
-            seq.call("_tube", &vslice![missing, share]);
+            if hooks_for(zee).own(seq) & 128 != 0 {
+                seq.call("_tube", &vslice![missing, share]);
+            } else {
+                Plan::new(seq, zee).tube(missing, share);
+            }
         }
         "bolt" => {
             seq.set("ejected", &i64::from(empty).to_variant());
             seq.set("loaded", &missing.to_variant());
             let clip = (num(&spec, "clip", 5.) as i64).max(1);
             let clips = 1 + (missing - 1) / clip;
-            if zee {
+            if hooks_for(zee).own(seq) & 256 == 0 {
+                Plan::new(seq, zee).bolt(clips, part);
+            } else if zee {
                 seq.call("_bolt", &vslice![clips]);
             } else {
                 seq.call("_bolt", &vslice![clips, part]);
             }
         }
         "belt" => {
-            seq.call("_belt", &vslice![left > 0]);
+            if hooks_for(zee).own(seq) & 512 != 0 {
+                seq.call("_belt", &vslice![left > 0]);
+            } else {
+                Plan::new(seq, zee).belt(left > 0);
+            }
         }
         _ => return,
     }
@@ -643,6 +666,30 @@ impl GSSimRigHooks {
             seconds,
             zee,
         )
+    }
+    #[func]
+    fn reload_revolver(mut seq: Obj, eject: i64, missing: i64, zee: bool) {
+        Plan::new(&mut seq, zee).revolver(eject, missing)
+    }
+    #[func]
+    fn reload_launcher(mut seq: Obj, eject: i64, count: i64, zee: bool) {
+        Plan::new(&mut seq, zee).launcher(eject, count)
+    }
+    #[func]
+    fn reload_rocket(mut seq: Obj, count: i64) {
+        Plan::new(&mut seq, false).rocket(count)
+    }
+    #[func]
+    fn reload_tube(mut seq: Obj, count: i64, share: f64, zee: bool) {
+        Plan::new(&mut seq, zee).tube(count, share)
+    }
+    #[func]
+    fn reload_bolt(mut seq: Obj, clips: i64, part: StringName, zee: bool) {
+        Plan::new(&mut seq, zee).bolt(clips, part)
+    }
+    #[func]
+    fn reload_belt(mut seq: Obj, stub: bool, zee: bool) {
+        Plan::new(&mut seq, zee).belt(stub)
     }
     #[func]
     fn reload_magazine(mut seq: Obj, part: StringName, pistol: bool, zee: bool) {
