@@ -843,6 +843,23 @@ impl GSSimNetPackets {
             if crate::gs_net::template::dispatch(&handler, &message) {
                 return;
             }
+            #[cfg(all(
+                feature = "course",
+                feature = "hazards",
+                feature = "snapshot",
+                feature = "killview",
+                feature = "motor",
+                feature = "players",
+                feature = "events",
+                feature = "weapon",
+                feature = "present",
+                feature = "net_pack",
+                feature = "weapon_net",
+                feature = "net_bits"
+            ))]
+            if crate::wipeout::net::events::dispatch(&handler, &message) {
+                return;
+            }
             if crate::gs_net::profile::dispatch(&handler, &message) {
                 return;
             }

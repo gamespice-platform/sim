@@ -1,5 +1,7 @@
 //! The bridge ticks a world once per server pass, including passes without a player.
 //! A fresh prediction enters the same history as a replay before it reaches the controller.
+pub(crate) mod events;
+mod weapons;
 use super::map::{child, flag, num, real};
 use super::watch::GSSimWipeoutWatch;
 use crate::seat::GSSimSeatWire;
@@ -19,6 +21,10 @@ static BRIDGE: Stock = Stock::new(
         "_broadcast",
         "_tell",
         "peer_for_player",
+        "_ask",
+        "_on_event",
+        "_on_request",
+        "notice",
     ],
 );
 static PLAYER: Stock = Stock::new(

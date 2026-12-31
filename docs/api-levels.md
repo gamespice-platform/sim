@@ -914,3 +914,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 909 | Resolve Fatal Contact death drops, grenades, scatter placement and pickup deadlines in Rust. |
 | 910 | Handle Zombie Zone supply transfers, reach and downed targets in Rust. |
 | 911 | Draw native weapon scopes, lens shading, reticles, thermal projection and fire mode labels. |
+| 912 | Route Wipeout requests, events, world signals and weapon packets in Rust. |
