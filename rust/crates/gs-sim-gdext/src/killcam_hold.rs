@@ -53,7 +53,7 @@ names! {
     mode, _shrunk,
     // Its carry and that one's style.
     _state, style, scripted, wall_pull, _native, _native_stale, _skeleton_id, _turns, aim, reload, swap, explicit,
-    _chest, _bones_packed, _finger_keyed, _fingers, support_grip, _ease_due, defer_ease, two_handed, support,
+    _chest, _bones_packed, _finger_keyed, _fingers, support_grip, two_handed, support,
     crouch_lift, pitch_up,
 }
 
@@ -274,7 +274,6 @@ impl Hold {
     pub(crate) fn draw(mut self, model: &Gd<Node3D>, skeleton: &Gd<Skeleton3D>) {
         let n = NAMES.with(std::rc::Rc::clone);
         let space = self.space(&n, model, skeleton);
-        let due = if self.arm.is_some() { 2_i64 } else { 1 };
         let grip = self.arm.take().map_or(NONE, |arm| {
             self.pose.bind_mut().carry(
                 Some(skeleton.clone()),
@@ -284,9 +283,7 @@ impl Hold {
                 arm.frame,
             )
         });
-        put(&mut self.carry, &n.defer_ease, true);
         put(&mut self.carry, &n.support_grip, grip);
-        put(&mut self.carry, &n._ease_due, due);
         let target = match self.game_grip(&n, skeleton, grip) {
             Some(point) => {
                 self.regrip.bits |= if point.is_finite() { GAME_GRIP } else { 0 };
