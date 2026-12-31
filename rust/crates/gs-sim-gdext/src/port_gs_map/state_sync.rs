@@ -14,7 +14,7 @@ const MAX_ENTITIES: usize = 8192;
 const MAX_KEYS: usize = 64;
 const MAX_TICK_JUMP_SECONDS: i64 = 86400;
 
-const PARSE: &str = "parse";
+pub(super) const PARSE: &str = "parse";
 const INVALID: &str = "invalid";
 const STATE: &str = "state";
 
@@ -130,6 +130,32 @@ fn take(
     Ok(())
 }
 
+/// Takes one message into `io` and counts it on `sync`: how many changes it applied, or why it is refused whole.
+pub(super) fn apply_message(
+    sync: &mut Obj,
+    io: &mut Obj,
+    msg: &VarDictionary,
+) -> Result<i64, (&'static str, &'static str)> {
+    let mut tally = Tally::default();
+    let answer = take(io, msg, &mut tally);
+    for (name, more) in [
+        ("applied", tally.applied),
+        ("refused", tally.refused),
+        ("ignored", tally.ignored),
+    ] {
+        if more > 0 {
+            let total = whole(sync, name) + more;
+            sync.set(name, &total.to_variant());
+        }
+    }
+    answer.map(|()| tally.applied)
+}
+
+/// A refusal as the scripts read it: `[code, text]`.
+pub(super) fn refusal((code, text): (&'static str, &'static str)) -> Variant {
+    varray![GString::from(code), GString::from(text)].to_variant()
+}
+
 /// The native half of `GSMapStateSync`: it listens to the runtime's own signals, so a change costs no script call.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -140,7 +166,7 @@ pub struct GSSimMapStateSync {
     pending: VarArray,
 }
 
-fn object(id: i64) -> Option<Obj> {
+pub(super) fn object(id: i64) -> Option<Obj> {
     (id != 0)
         .then(|| Gd::try_from_instance_id(InstanceId::from_i64(id)).ok())
         .flatten()
@@ -205,8 +231,18 @@ impl GSSimMapStateSync {
                 (from..to).map(|i| all.at(i)).collect()
             };
             let msg = vdict! {"type"=>GString::from("io_state"),"tick"=>tick,"changes"=>changes};
-            for peer in peers.iter_shared() {
-                send.call(&[peer, msg.to_variant()]);
+            match super::state_transport::queue_of(&send) {
+                Some(mut queue) => {
+                    let mut queue = queue.bind_mut();
+                    for peer in peers.iter_shared() {
+                        queue.send(peer, msg.clone());
+                    }
+                }
+                None => {
+                    for peer in peers.iter_shared() {
+                        send.call(&[peer, msg.to_variant()]);
+                    }
+                }
             }
             from = to;
         }
@@ -215,23 +251,9 @@ impl GSSimMapStateSync {
     /// Takes one message into `io`: how many changes it applied, or `[code, text]` when it is refused whole.
     #[func]
     fn apply(&self, mut sync: Obj, mut io: Obj, msg: VarDictionary) -> Variant {
-        let mut tally = Tally::default();
-        let answer = take(&mut io, &msg, &mut tally);
-        for (name, more) in [
-            ("applied", tally.applied),
-            ("refused", tally.refused),
-            ("ignored", tally.ignored),
-        ] {
-            if more > 0 {
-                let total = whole(&sync, name) + more;
-                sync.set(name, &total.to_variant());
-            }
-        }
-        match answer {
-            Ok(()) => tally.applied.to_variant(),
-            Err((code, text)) => {
-                varray![GString::from(code), GString::from(text)].to_variant()
-            }
+        match apply_message(&mut sync, &mut io, &msg) {
+            Ok(applied) => applied.to_variant(),
+            Err(why) => refusal(why),
         }
     }
 }
