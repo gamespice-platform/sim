@@ -44,7 +44,7 @@ pub(crate) mod seat;
 mod spread;
 pub(crate) use spread::spread_now;
 mod tuned;
-mod turn;
+pub(crate) mod turn;
 mod uses;
 pub(crate) use uses::strike;
 pub(crate) mod view_hooks;

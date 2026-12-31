@@ -28,6 +28,7 @@ static ARSENAL: Stock = Stock::new(
         "_force_select",
         "_cancel_transient",
         "slots",
+        "cycle_slot",
     ],
 );
 static SLOT: Stock = Stock::new("gs_weapon_slot.gd", &["id"]);
@@ -166,6 +167,55 @@ pub(super) fn cancel(arsenal: &mut Obj) {
     arsenal.set("_charge_announced", &false.to_variant());
     arsenal.set("_held_ticks", &0i64.to_variant());
     arsenal.set("_buffer_until", &(-1i64).to_variant());
+}
+
+pub(crate) fn cycle_slot(arsenal: &mut Obj, tick: i64) -> bool {
+    if !ARSENAL.extends(arsenal) || ARSENAL.own(arsenal) & 1024 != 0 {
+        return arsenal.call("cycle_slot", &vslice![tick]).booleanize();
+    }
+    stock_cycle(arsenal, tick)
+}
+
+pub(crate) fn behind(arsenal: &mut Obj, number: i64) -> usize {
+    if !ARSENAL.extends(arsenal) || ARSENAL.own(arsenal) & 8 != 0 {
+        return arsenal
+            .call("weapons_in", &vslice![number])
+            .to::<AnyArray>()
+            .len()
+            .saturating_sub(1);
+    }
+    if super::inventory::front(arsenal, number).is_none() {
+        return 0;
+    }
+    super::inventory::shelf(arsenal, number).len()
+}
+
+fn stock_cycle(arsenal: &mut Obj, tick: i64) -> bool {
+    let number = arsenal.get("_current").to::<i64>();
+    let mut behind = super::inventory::shelf(arsenal, number);
+    if arsenal.get("disabled").booleanize() || behind.is_empty() {
+        return false;
+    }
+    let mut slots = arsenal.get("_slots").to::<VarDictionary>();
+    let Some(held) = slots.get(number) else {
+        return false;
+    };
+    cancel(arsenal);
+    behind.push(&held);
+    let Some(next) = behind.pop_front() else {
+        return false;
+    };
+    slots.set(number, &next);
+    let Some(next) = crate::held_slot::current_def(arsenal).try_to::<Obj>().ok() else {
+        return false;
+    };
+    let duration = ticks_for(arsenal, &next, next.get("deploy_ticks").to());
+    arsenal.set("_switch_to", &number.to_variant());
+    arsenal.set("_holstering", &false.to_variant());
+    arsenal.set("_switch_done_tick", &(tick + duration).to_variant());
+    arsenal.emit_signal("switched", &vslice![number, number]);
+    arsenal.emit_signal("carried_changed", &[]);
+    true
 }
 
 pub(crate) fn force(arsenal: &mut Obj, number: i64) {
@@ -341,6 +391,10 @@ impl GSSimArsenalTurn {
         force(&mut arsenal, number);
     }
 
+    #[func]
+    fn cycle_slot(mut arsenal: Obj, tick: i64) -> bool {
+        stock_cycle(&mut arsenal, tick)
+    }
     #[func]
     fn cancel_transient(mut arsenal: Obj) {
         cancel(&mut arsenal);

@@ -88,7 +88,7 @@ pub(crate) fn front(arsenal: &Obj, number: i64) -> Option<Obj> {
         .ok()
 }
 
-fn shelf(arsenal: &mut Obj, number: i64) -> AnyArray {
+pub(super) fn shelf(arsenal: &mut Obj, number: i64) -> AnyArray {
     if custom(arsenal, 512) {
         return arsenal.call("_shelf_of", &vslice![number]).to();
     }

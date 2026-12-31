@@ -42,6 +42,29 @@ static RIG: crate::stock::Stock = crate::stock::Stock::new("zee_weapon_rig.gd", 
 static ARSENAL: crate::stock::Stock =
     crate::stock::Stock::new("gs_weapon_arsenal.gd", &["charging_since"]);
 
+pub(crate) fn cycle(arsenal: &mut Gd<Object>, tick: i64) -> bool {
+    use crate::gs_weapon::carry;
+    let slot = crate::held_slot::current_slot(arsenal).to::<i64>();
+    let mut moved = false;
+    for _ in 0..carry::behind(arsenal, slot) {
+        if !carry::cycle_slot(arsenal, tick) {
+            break;
+        }
+        moved = true;
+        if slot != 5 {
+            break;
+        }
+        let Ok(def) = crate::held_slot::current_def(arsenal).try_to::<Gd<Object>>() else {
+            break;
+        };
+        let pool = def.get("ammo_type").to::<StringName>();
+        if pool.is_empty() || carry::counts(arsenal, &pool).0 > 0 {
+            break;
+        }
+    }
+    moved
+}
+
 fn simulate_rig(rig: &mut Gd<Object>, command: Gd<Object>, tick: i64) -> Variant {
     if RIG.extends(rig)
         && RIG.own(rig) == 0
@@ -159,6 +182,10 @@ impl GSSimZzHands {
     }
 
     /// A held bot taps shove until it is free. True when a shove is all it can do.
+    #[func]
+    fn cycle_slot(mut arsenal: Gd<Object>, tick: i64) -> bool {
+        cycle(&mut arsenal, tick)
+    }
     #[func]
     fn bot_hold(&self, game: Gd<Object>, mut player: Gd<Object>) -> bool {
         crate::calls::hit("GSSimZzHands.bot_hold");

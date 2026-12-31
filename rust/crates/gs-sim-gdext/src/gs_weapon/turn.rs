@@ -2,7 +2,8 @@
 //! The arsenal's fields stay its own; they are read and written here by name, so its setters keep its lane row current.
 //! Script runs only for a weapon's behaviour, a listener, and the event methods (select, begin_reload, cycle_fire_mode).
 
-use super::{arsenal::GSSimArsenalTurn, behaviour, outcome};
+pub(crate) use super::arsenal::GSSimArsenalTurn;
+use super::{behaviour, outcome};
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 use godot::prelude::*;
@@ -1094,7 +1095,7 @@ impl GSSimArsenalTurn {
         with(arsenal, |t| t.stop_reload());
     }
     #[func]
-    fn cycle_fire_mode(arsenal: Gd<Object>) -> bool {
+    pub(crate) fn cycle_fire_mode(arsenal: Gd<Object>) -> bool {
         with(arsenal, |t| t.cycle())
     }
     #[func]

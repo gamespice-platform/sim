@@ -566,3 +566,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 561 | Move Playlot network loops, command batches, voice, packet routing, hull history and seat sync to Rust. |
 | 562 | Move Zombie Zone toy impulses, crate modifiers and support hits to Rust. |
 | 563 | Move Zombie Zone grenades, explosions, turret attacks and rolling hits to Rust. |
+| 564 | Move arsenal slot cycling and Zombie Zone grenade selection to Rust. |
