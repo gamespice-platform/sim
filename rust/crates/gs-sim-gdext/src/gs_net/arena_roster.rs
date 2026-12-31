@@ -230,6 +230,9 @@ pub(crate) fn add(bridge: &mut Obj, peer: i64, id: i64, name: GString) -> Option
         if stock(bridge).file() == "ph_net_bridge.gd" {
             #[cfg(all(feature = "seek", feature = "brain"))]
             super::prop_hunt::roster::admit(bridge, peer);
+        } else if stock(bridge).file() == "hs_net_bridge_state.gd" {
+            #[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]
+            crate::hide_seek_port::net::roster::admit(bridge, peer);
         } else {
             bridge.call("_admit", vslice![peer]);
         }
@@ -395,8 +398,8 @@ pub(crate) fn joined(bridge: &mut Obj, game: &mut Obj, r: &mut Reader) -> Option
 }
 pub(crate) fn ready(bridge: &mut Obj, peer: i64) -> Option<i64> {
     let (id, _) = join::ready(bridge, peer)?;
-    if let Some(mut profile) = obj(bridge, "profile_link") {
-        profile.call("peer_joined", vslice![peer]);
+    if PH.extends(bridge) {
+        notify_profile(bridge, peer);
     }
     Some(id)
 }
@@ -512,7 +515,10 @@ pub(crate) fn pair(bridge: &Obj) {
     };
     let group = obj(&game, "map")
         .and_then(|map| obj(&map, "toys"))
-        .filter(|_| level(&game).to_variant() == bridge.get("_toys_map"));
+        .filter(|_| {
+            bridge.get("_toys_map").to::<StringName>().is_empty()
+                || level(&game).to_variant() == bridge.get("_toys_map")
+        });
     for (index, row) in toys(bridge).iter_shared().enumerate() {
         let Ok(mut behaviour) = row.try_to::<Obj>() else {
             continue;
@@ -585,6 +591,10 @@ pub(crate) fn register_toys(bridge: &mut Obj) -> PackedByteArray {
     bytes
 }
 pub(crate) fn mapped(bridge: &mut Obj, game: &mut Obj, r: &mut Reader, parts: bool) {
+    if !PH.extends(bridge) {
+        map_stream(bridge, game, r, parts);
+        return;
+    }
     let Some(mut join) = obj(bridge, "_map_join") else {
         return;
     };
@@ -646,4 +656,223 @@ pub(crate) fn map_packets(bridge: &Obj, part: i64) -> Option<VarArray> {
         }
     }
     Some(messages)
+}
+
+pub(crate) fn notify_profile(bridge: &Obj, peer: i64) {
+    if let Some(mut profile) = obj(bridge, "profile_link") {
+        profile.call("peer_joined", vslice![peer]);
+    }
+}
+#[cfg(any(
+    feature = "deathrun",
+    all(feature = "brain", feature = "doors", feature = "crowd")
+))]
+pub(crate) fn door_snapshot(
+    bridge: &Obj,
+    game: &Obj,
+    channel: &super::match_link::Channel,
+    peer: i64,
+    kind: i64,
+) {
+    let Some(mut doors) = obj(game, "map").and_then(|map| obj(&map, "doors")) else {
+        return;
+    };
+    let rows = doors.get("doors").to::<AnyArray>();
+    for (index, row) in rows.iter_shared().enumerate() {
+        let Ok(row) = row.try_to::<VarDictionary>() else {
+            continue;
+        };
+        let since = row.at("since").to::<i64>();
+        if since < 0 {
+            continue;
+        }
+        let index = index as i64;
+        let mut w = Writer::new();
+        w.write_varint(index);
+        w.write_bits(
+            i64::from(crate::round_use::is_open(&mut doors, index, &row)),
+            1,
+        );
+        w.write_bits(i64::from(row.at("flip").booleanize()), 1);
+        w.write_varint(since);
+        channel.tell(bridge, peer, kind, &PackedByteArray::from(w.bytes));
+    }
+}
+pub(crate) fn map_stream(bridge: &mut Obj, game: &mut Obj, r: &mut Reader, parts: bool) {
+    if !parts {
+        let bytes = PackedByteArray::from(r.read_bytes(65552));
+        if !r.exhausted && !bytes.is_empty() {
+            bridge.set("_map_next", &0i64.to_variant());
+            build_map(bridge, game, bytes);
+        }
+        return;
+    }
+    let index = r.read_varint();
+    let count = r.read_varint();
+    let total = r.read_varint();
+    let bytes = PackedByteArray::from(r.read_bytes(65552));
+    if r.exhausted || index < 0 || index >= count || total <= 0 || bytes.is_empty() {
+        return;
+    }
+    if index == 0 {
+        bridge.set("_map_next", &0i64.to_variant());
+        bridge.set("_map_count", &count.to_variant());
+        bridge.set("_map_total", &total.to_variant());
+        bridge.set("_map_joined", &PackedByteArray::new().to_variant());
+    }
+    if index != whole(bridge, "_map_next")
+        || count != whole(bridge, "_map_count")
+        || total != whole(bridge, "_map_total")
+    {
+        bridge.set("_map_next", &(-1i64).to_variant());
+        return;
+    }
+    let mut joined = bridge.get("_map_joined").to::<PackedByteArray>();
+    joined.extend_array(&bytes);
+    bridge.set("_map_next", &(index + 1).to_variant());
+    if index + 1 < count {
+        bridge.set("_map_joined", &joined.to_variant());
+        return;
+    }
+    bridge.set("_map_next", &0i64.to_variant());
+    if joined.len() as i64 != total {
+        bridge.set("_map_joined", &joined.to_variant());
+        return;
+    }
+    bridge.set("_map_joined", &PackedByteArray::new().to_variant());
+    build_map(bridge, game, joined);
+}
+pub(crate) fn build_map(bridge: &mut Obj, game: &mut Obj, bytes: PackedByteArray) {
+    let Some(mut codec) = obj(bridge, "_map_doc_type") else {
+        return;
+    };
+    let Ok(decoded) = codec.call("decode", vslice![bytes]).try_to::<Obj>() else {
+        return;
+    };
+    if !flag(&decoded, "ok") {
+        return;
+    }
+    if game
+        .call("build_map", vslice![decoded.get("value")])
+        .try_to::<Obj>()
+        .is_ok_and(|result| flag(&result, "ok"))
+    {
+        bridge.emit_signal("map_received", vslice![level(game)]);
+    }
+}
+#[cfg(any(
+    feature = "deathrun",
+    all(feature = "brain", feature = "doors", feature = "crowd")
+))]
+pub(crate) fn send_map(bridge: &Obj, peer: i64, channel: &super::match_link::Channel) {
+    for row in bridge.get("_map_messages").to::<VarArray>().iter_shared() {
+        let message = row.to::<VarArray>();
+        channel.tell(bridge, peer, message.at(0).to(), &message.at(1).to());
+    }
+}
+pub(crate) fn toy_count(bridge: &Obj) -> i64 {
+    let server = obj(bridge, "net").is_some_and(|net| flag(&net, "is_server"));
+    toys(bridge)
+        .iter_shared()
+        .filter_map(|value| value.try_to::<Obj>().ok())
+        .filter(|body| body.is_instance_valid() && (server || obj(body, "toy").is_some()))
+        .count() as i64
+}
+pub(crate) fn join_side(bridge: &mut Obj, id: i64) -> PackedByteArray {
+    let side = obj(bridge, "game")
+        .and_then(|game| table(&game, "sides").get(key(id)))
+        .map_or(0, |v| v.to());
+    join_body(bridge, id, side)
+}
+pub(crate) fn joined_side(bridge: &mut Obj, game: &mut Obj, r: &mut Reader) {
+    if let Some((id, mut player, side)) = joined(bridge, game, r) {
+        table(game, "sides").set(key(id), side);
+        player.set("team", &side.to_variant());
+        bridge.emit_signal("roster_changed", vslice![id]);
+    }
+}
+pub(crate) fn round(bridge: &mut Obj, game: &mut Obj, r: &mut Reader) {
+    let number = r.read_varint();
+    let began = r.read_bits(1) != 0;
+    let winner = r.read_varint();
+    let why = PackedByteArray::from(r.read_bytes(256)).get_string_from_utf8();
+    if r.exhausted {
+        return;
+    }
+    game.set("round_number", &number.to_variant());
+    if began {
+        for key in ["phase_elapsed", "seek_elapsed"] {
+            game.set(key, &0f64.to_variant());
+        }
+        if let Some(mut doors) = obj(game, "map").and_then(|map| obj(&map, "doors")) {
+            reset_doors(&mut doors);
+        }
+    }
+    bridge.emit_signal("round_changed", vslice![number, began, winner, why]);
+}
+
+#[cfg(feature = "doors")]
+fn set_door(doors: &Obj, index: i64, row: &VarDictionary) {
+    if let Ok(mut state) = doors
+        .get("_state")
+        .try_to::<Gd<crate::door_state::GSSimDoorState>>()
+    {
+        state.bind_mut().set_state(
+            index,
+            row.at("open").booleanize(),
+            row.at("flip").booleanize(),
+            row.at("since").to(),
+            row.at("ticks").to(),
+        );
+    }
+}
+fn reset_doors(doors: &mut Obj) {
+    static HS: Stock = Stock::new("hs_doors.gd", &["reset", "_state_sync"]);
+    static MM: Stock = Stock::new("mm_doors.gd", &["reset", "_state_sync"]);
+    #[cfg(feature = "doors")]
+    if HS.extends(doors) && HS.own(doors) == 0 || MM.extends(doors) && MM.own(doors) == 0 {
+        for (index, row) in doors
+            .get("doors")
+            .to::<AnyArray>()
+            .iter_shared()
+            .enumerate()
+        {
+            let mut row = row.to::<VarDictionary>();
+            row.set("open", row.at("spec").to::<VarDictionary>().at("open"));
+            row.set("since", -1i64);
+            row.set("flip", false);
+            set_door(doors, index as i64, &row);
+        }
+        return;
+    }
+    doors.call("reset", &[]);
+}
+#[cfg(feature = "doors")]
+pub(crate) fn apply_door(game: &mut Obj, index: i64, open: bool, flip: bool, tick: i64) -> bool {
+    let Some(mut doors) = obj(game, "map").and_then(|map| obj(&map, "doors")) else {
+        return false;
+    };
+    let rows = doors.get("doors").to::<AnyArray>();
+    if index < 0 || index >= rows.len() as i64 {
+        return false;
+    }
+    static HS: Stock = Stock::new("hs_game_play.gd", &["apply_door"]);
+    static MM: Stock = Stock::new("mm_game_play.gd", &["apply_door"]);
+    if !(HS.extends(game) && HS.own(game) == 0 || MM.extends(game) && MM.own(game) == 0) {
+        game.call("apply_door", vslice![index, open, flip, tick]);
+        return true;
+    }
+    static HSD: Stock = Stock::new("hs_doors.gd", &["apply", "_state_sync"]);
+    static MMD: Stock = Stock::new("mm_doors.gd", &["apply", "_state_sync"]);
+    if !(HSD.extends(&doors) && HSD.own(&doors) == 0 || MMD.extends(&doors) && MMD.own(&doors) == 0)
+    {
+        doors.call("apply", vslice![index, open, flip, tick]);
+        return true;
+    }
+    let mut row = rows.at(index as usize).to::<VarDictionary>();
+    row.set("open", open);
+    row.set("flip", flip);
+    row.set("since", tick);
+    set_door(&doors, index, &row);
+    true
 }

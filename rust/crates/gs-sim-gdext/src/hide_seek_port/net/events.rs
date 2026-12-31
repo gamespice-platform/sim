@@ -108,14 +108,21 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     {
         return false;
     }
-    let (Some(mut game), Some(net)) = (m::held(&bridge, "game"), m::held(&bridge, "net")) else {
+    event(&mut bridge, kind, &mut r)
+}
+pub(super) fn event(bridge: &mut Obj, kind: i64, r: &mut Reader) -> bool {
+    let (Some(mut game), Some(net)) = (m::held(bridge, "game"), m::held(bridge, "net")) else {
         return true;
     };
     if net.get("is_server").booleanize() {
         return true;
     }
+    #[cfg(feature = "net_bits")]
+    if super::roster::receive(bridge, &mut game, kind, r) {
+        return true;
+    }
     match kind {
-        11 => views::receive(&mut bridge, &mut r),
+        11 => views::receive(bridge, r),
         4 => {
             let id = r.read_varint();
             let side = r.read_bits(3);
@@ -128,7 +135,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
                 bridge.emit_signal("roster_changed", &[id.to_variant()]);
             }
         }
-        5 => adopt(&bridge, &mut r),
+        5 => adopt(bridge, r),
         7 => {
             let phase = r.read_bits(3);
             if !r.exhausted {
@@ -140,9 +147,9 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
         8 | 13 => {
             let id = r.read_varint();
             let by = r.read_varint();
-            let why = StringName::from(&text(&mut r, 64));
+            let why = StringName::from(&text(r, 64));
             if kind == 8 && r.bit_pos + 8 <= r.bytes.len() as i64 * 8 {
-                let death = read_death(&bridge, &mut r);
+                let death = read_death(bridge, r);
                 if !r.exhausted
                     && let Some(mut player) = player(&game, id)
                 {
@@ -167,20 +174,20 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
             }
         }
         9 => {
-            let notice = text(&mut r, 256);
+            let notice = text(r, 256);
             if !r.exhausted {
                 bridge.emit_signal("notice_received", &[notice.to_variant()]);
             }
         }
         10 => {
-            let chat = crate::gs_net::chat::read(&bridge, &mut r);
+            let chat = crate::gs_net::chat::read(bridge, r);
             if !r.exhausted {
                 bridge.emit_signal("chat_received", &[chat.to_variant()]);
             }
         }
         12 => {
             let id = r.read_varint();
-            let taunt = StringName::from(&text(&mut r, 64));
+            let taunt = StringName::from(&text(r, 64));
             let forced = r.read_bits(1) != 0;
             if !r.exhausted {
                 bridge.emit_signal(
@@ -194,20 +201,10 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
             let open = r.read_bits(1) != 0;
             let flip = r.read_bits(1) != 0;
             let tick = r.read_varint();
+            #[cfg(feature = "net_bits")]
             if !r.exhausted
-                && let Some(mut doors) =
-                    m::held(&game, "map").and_then(|map| m::held(&map, "doors"))
-                && index < doors.call("count", &[]).to::<i64>()
+                && crate::gs_net::arena_roster::apply_door(&mut game, index, open, flip, tick)
             {
-                game.call(
-                    "apply_door",
-                    &[
-                        index.to_variant(),
-                        open.to_variant(),
-                        flip.to_variant(),
-                        tick.to_variant(),
-                    ],
-                );
                 bridge.emit_signal(
                     "door_received",
                     &[index.to_variant(), open.to_variant(), tick.to_variant()],
@@ -229,7 +226,8 @@ fn request(bridge: &mut Obj, peer: i64, kind: i64, r: &mut Reader) {
         .map_or(0, |v| v.to::<i64>());
     match kind {
         0 => {
-            bridge.call("_admit", &[peer.to_variant()]);
+            #[cfg(feature = "net_bits")]
+            super::roster::admit(bridge, peer);
         }
         1 => {
             let channel = StringName::from(&text(r, 24));

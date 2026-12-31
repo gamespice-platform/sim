@@ -1088,3 +1088,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1083 | Build net pull tables, fitting codes and match clocks natively. |
 | 1084 | Build riot props and cache pack views natively. |
 | 1085 | Move Prop Hunt correction, aiming, scope, impact and view feedback into Rust. |
+| 1086 | Handle Hide and Seek map transfers, joins, doors and toy registration natively. |
