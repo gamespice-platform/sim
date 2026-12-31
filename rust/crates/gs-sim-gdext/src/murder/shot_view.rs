@@ -3,13 +3,17 @@
 
 use godot::classes::base_material_3d::{ShadingMode, Transparency};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::classes::{BoxMesh, MeshInstance3D, StandardMaterial3D};
+use godot::classes::{BoxMesh, MeshInstance3D, Script, StandardMaterial3D};
 use godot::prelude::*;
+use godot::tools::try_load;
+use std::cell::RefCell;
+use std::collections::HashMap;
 
 use super::client_effects::sound;
 use super::client_frame::GSSimMmClient;
 use crate::game_frame::obj;
 use crate::net_glue::flag;
+use crate::stock::Stock;
 
 type Obj = Gd<Object>;
 
@@ -111,6 +115,49 @@ fn fired(host: &Obj, session: i64, from: Vector3, to: Vector3, hit: bool) {
                 0.8.to_variant(),
             ],
         );
+    }
+}
+
+static PLAYER: Stock = Stock::new("mm_player.gd", &[]);
+
+thread_local! {
+    /// Weapon id to gear class: it does not change in a process.
+    static GEAR: RefCell<HashMap<StringName, StringName>> = RefCell::default();
+}
+
+/// `GSAudioStock.gear_of_weapon`, asked once a weapon.
+fn gear(id: &StringName) -> StringName {
+    if let Some(found) = GEAR.with_borrow(|known| known.get(id).cloned()) {
+        return found;
+    }
+    let found = try_load::<Script>("res://addons/gs_audio/core/gs_audio_stock.gd")
+        .ok()
+        .map(|mut stock| stock.call("gear_of_weapon", vslice![id]).stringify())
+        .unwrap_or_default();
+    let found = StringName::from(&found);
+    GEAR.with_borrow_mut(|known| known.insert(id.clone(), found.clone()));
+    found
+}
+
+#[godot_api(secondary)]
+impl GSSimMmClient {
+    /// `GSAudioFootsteps.gear_of`, bound to the footsteps' instance id: what rattles as this body steps. Only the
+    /// player's own weapon: a drawn weapon heard on somebody else would name the murderer.
+    #[func]
+    fn step_gear(body: Variant, steps: i64) -> StringName {
+        let mine = body
+            .try_to::<Obj>()
+            .ok()
+            .filter(|body| PLAYER.extends(body) && flag(body, "weapon_drawn"))
+            .filter(|body| {
+                Gd::<Object>::try_from_instance_id(InstanceId::try_from_i64(steps)?)
+                    .ok()
+                    .and_then(|steps| obj(&steps, "local_body"))
+                    .is_some_and(|own| own == *body)
+            });
+        mine.map_or_else(StringName::default, |body| {
+            gear(&StringName::from(&body.get("weapon_id").stringify()))
+        })
     }
 }
 

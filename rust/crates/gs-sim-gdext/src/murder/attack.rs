@@ -307,9 +307,45 @@ fn shot_target(game: &Obj, by: &Obj, from: Vector3, aim: Vector3, limit: f64) ->
     found.try_to().ok()
 }
 
-fn progress(game: &Obj, method: &str, args: &[Variant]) {
-    if let Some(mut progress) = obj(game, "progress") {
-        progress.call(method, args);
+static PROGRESS: Stock = Stock::new(
+    "mm_progress.gd",
+    &["on_shot", "on_missed", "on_hero", "on_innocent"],
+);
+/// What a shot files: the hook a progress script may declare, and `MmProgress`'s stat (none for the outcome).
+const RESULTS: [(&str, &str); 4] = [
+    ("on_shot", ""),
+    ("on_missed", "mm.misses"),
+    ("on_hero", "mm.heroics"),
+    ("on_innocent", "mm.innocents_shot"),
+];
+const MISSED: usize = 1;
+const HERO: usize = 2;
+const INNOCENT: usize = 3;
+
+/// One stat of a shot, or the progress script's own hook for it.
+fn tally(game: &Obj, what: usize, id: &Variant) {
+    let Some(mut progress) = obj(game, "progress") else {
+        return;
+    };
+    let (method, stat) = RESULTS[what];
+    if PROGRESS.own(&progress) & (1 << what) != 0 {
+        progress.call(method, std::slice::from_ref(id));
+    } else if PROGRESS.extends(&progress) {
+        progress.call("record", vslice![id, StringName::from(stat)]);
+    }
+}
+
+/// One gun shot for Accuracy: the gun is a hitscan of this game's own, so no gs-combat `shot_resolved` carries it.
+fn outcome(game: &Obj, id: &Variant, landed: bool) {
+    let Some(mut progress) = obj(game, "progress") else {
+        return;
+    };
+    if PROGRESS.own(&progress) & 1 != 0 {
+        progress.call(RESULTS[0].0, vslice![id, landed]);
+    } else if PROGRESS.extends(&progress)
+        && let Some(mut feed) = obj(&progress, "feed").and_then(|feed| obj(&feed, "native"))
+    {
+        feed.call("outcome", vslice![id, "gun", landed]);
     }
 }
 
@@ -357,9 +393,9 @@ fn shoot(game: &mut Obj, mut by: Obj) {
         "shot",
         &[id.clone(), from.to_variant(), to.to_variant(), struck.clone()],
     );
-    progress(game, "on_shot", &[id.clone(), hit.is_some().to_variant()]);
+    outcome(game, &id, hit.is_some());
     let Some(hit) = hit else {
-        progress(game, "on_missed", &[id]);
+        tally(game, MISSED, &id);
         if rule(game, "drop_on_miss") {
             lose_gun(game, &mut by);
         }
@@ -371,10 +407,10 @@ fn shoot(game: &mut Obj, mut by: Obj) {
         let points =
             whole(&by, "points") + obj(game, "config").map_or(0, |c| whole(&c, "hero_points"));
         by.set("points", &points.to_variant());
-        progress(game, "on_hero", &[id]);
+        tally(game, HERO, &id);
         return;
     }
-    progress(game, "on_innocent", &[id]);
+    tally(game, INNOCENT, &id);
     if rule(game, "drop_on_innocent") && flag(&by, "has_gun") {
         lose_gun(game, &mut by);
     }
