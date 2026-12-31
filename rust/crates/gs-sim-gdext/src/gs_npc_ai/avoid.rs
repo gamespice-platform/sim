@@ -51,10 +51,84 @@ pub struct GSSimNpcAiAvoid {
     _base: Base<RefCounted>,
 }
 
+fn setup(owner: &mut Gd<Object>, config: &Gd<Object>) {
+    static AVOID: crate::stock::Stock = crate::stock::Stock::new(
+        "gs_npc_ai_avoidance.gd",
+        &["backend", "_setup_backend", "_setup_native", "_make_map"],
+    );
+    let hooks = AVOID.own(owner);
+    if !AVOID.extends(owner) || hooks != 0 {
+        if owner.get("_backend").to_string().is_empty() {
+            owner.call("backend", &[]);
+        }
+        if !owner.get("_native_tried").booleanize() {
+            owner.call("_setup_native", &[]);
+        }
+        return;
+    }
+    if owner.get("_backend").to_string().is_empty() {
+        let probe = owner
+            .get("rvo_probe")
+            .try_to::<Callable>()
+            .ok()
+            .filter(Callable::is_valid);
+        let supported = probe.map_or_else(rvo_supported, |probe| probe.call(&[]).booleanize());
+        let backend =
+            if supported && matches!(config.get("backend").to_string().as_str(), "auto" | "rvo") {
+                "rvo"
+            } else {
+                "separation"
+            };
+        owner.set("_backend", &StringName::from(backend).to_variant());
+    }
+    if owner.get("_native_tried").booleanize() {
+        return;
+    }
+    owner.set("_native_tried", &true.to_variant());
+    let mut native = GSSimNpcAiAvoid::new_gd();
+    if owner.get("_backend").stringify() == "rvo" {
+        let world = owner
+            .clone()
+            .try_cast::<godot::classes::Node>()
+            .ok()
+            .filter(|node| node.is_inside_tree())
+            .and_then(|node| node.get_viewport())
+            .and_then(|viewport| viewport.get_world_3d());
+        let map = if let Some(world) = world {
+            world.get_navigation_map()
+        } else {
+            let mut server = NavigationServer3D::singleton();
+            let map = server.map_create();
+            server.map_set_active(map, true);
+            owner.set("_own_map", &true.to_variant());
+            map
+        };
+        owner.set("_map", &map.to_variant());
+        native.bind_mut().use_rvo(map);
+    }
+    owner.set("_native", &native.to_variant());
+}
+
+fn rvo_supported() -> bool {
+    static SUPPORTED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *SUPPORTED.get_or_init(|| {
+        let mut server = NavigationServer3D::singleton();
+        let map = server.map_create();
+        let agent = server.agent_create();
+        if agent.is_valid() {
+            server.free_rid(agent);
+        }
+        if map.is_valid() {
+            server.free_rid(map);
+        }
+        map.is_valid() && agent.is_valid()
+    })
+}
+
 #[godot_api]
 impl GSSimNpcAiAvoid {
     #[func]
-    fn step_frame(mut owner: Gd<Object>, delta: f64) {
+    pub(super) fn step_frame(mut owner: Gd<Object>, delta: f64) {
         use crate::game_frame::{num, obj};
         let Some(config) = obj(&owner, "config") else {
             return;
@@ -65,11 +139,9 @@ impl GSSimNpcAiAvoid {
         let began = godot::classes::Time::singleton().get_ticks_usec();
         let tick = owner.get("tick").to::<i64>() + 1;
         owner.set("tick", &tick.to_variant());
-        if owner.get("_backend").to_string().is_empty() {
-            owner.call("backend", &[]);
-        }
-        if !owner.get("_native_tried").booleanize() {
-            owner.call("_setup_native", &[]);
+        if owner.get("_backend").to_string().is_empty() || !owner.get("_native_tried").booleanize()
+        {
+            setup(&mut owner, &config);
         }
         if let Ok(mut native) = owner.get("_native").try_to::<Gd<Self>>() {
             native.bind_mut().settings(

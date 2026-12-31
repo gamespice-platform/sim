@@ -193,7 +193,7 @@ impl GSSimNpcAiSched {
 
     /// The frame before any brain thinks: the clock, the sweep's retiers, and who may think now.
     #[func]
-    fn advance(&self, delta: f64) {
+    pub(super) fn advance(&self, delta: f64) {
         crate::calls::hit("GSSimNpcAiSched.advance");
         KEYS.with(|k| {
             let Some(mut at) = self.at(k) else { return };

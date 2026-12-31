@@ -1,4 +1,6 @@
 //! gs-npc-ai's per-tick code.
+#[cfg(any(feature = "npc_ai_sched", feature = "npc_ai_avoid"))]
+mod clock;
 
 #[cfg(feature = "npc_ai_avoid")]
 mod avoid;
