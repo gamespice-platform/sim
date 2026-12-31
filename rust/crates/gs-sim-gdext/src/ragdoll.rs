@@ -23,7 +23,7 @@
 
 pub(crate) mod bodies;
 pub(crate) mod break_body;
-mod drop;
+pub(crate) mod drop;
 pub(crate) mod pass;
 pub(crate) mod solo;
 mod tether;

@@ -15,6 +15,7 @@ use godot::{
     prelude::*,
 };
 
+mod ragdoll;
 static WORLD: Stock = Stock::new(
     "zz_world_view.gd",
     &[
@@ -221,20 +222,15 @@ fn leave(world: &mut Obj, key: i64, killed: bool, body: Option<Gd<Node3D>>) {
     }
     let death = old.as_ref().and_then(|old| obj(old.upcast_ref(), "death"));
     let rules = obj(world, "ragdolls").and_then(|r| obj(&r, "rules"));
-    let hide = rules.as_ref().is_some_and(|rules| {
-        let mut rules = rules.clone();
-        let style = rules.call("effective_style", &[]).to::<i64>();
-        let hide = rules
-            .get_script()
-            .and_then(|s| s.get_script_constant_map().get("Style"))
-            .and_then(|v| v.to::<VarDictionary>().get("HIDE"))
-            .map_or(-1, |v| v.to::<i64>());
-        style == hide
-    });
+    let hide = rules.as_ref().is_some_and(ragdoll::hidden);
     if hide
-        || death
-            .as_ref()
-            .is_some_and(|death| world.call("_ragdoll", vslice![view, death]).booleanize())
+        || death.as_ref().is_some_and(|death| {
+            if WORLD.own(world) & 8 != 0 {
+                world.call("_ragdoll", vslice![view, death]).booleanize()
+            } else {
+                ragdoll::drop(world, &mut view, death)
+            }
+        })
     {
         view.queue_free();
         free(body);

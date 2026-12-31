@@ -4,7 +4,7 @@ use godot::classes::{MeshInstance3D, Node, Skeleton3D};
 use godot::prelude::*;
 type Mesh = Gd<MeshInstance3D>;
 
-pub(super) fn role(name: &str) -> i64 {
+pub(crate) fn role(name: &str) -> i64 {
     let limb = crate::ragdoll::break_body::role(name);
     if limb != 0 {
         return i64::from(limb);

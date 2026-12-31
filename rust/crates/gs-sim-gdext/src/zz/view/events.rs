@@ -150,14 +150,15 @@ pub(crate) fn fall(
         let mut base = Some(script);
         while let Some(script) = base {
             if let Some(torso) = script.get_script_constant_map().get("TORSO_GIB") {
-                owner.call(
-                    "sever_limb",
-                    vslice![
-                        StringName::from("torso"),
-                        torso,
-                        push.normalized() * push.length().clamp(1.5, 4.)
-                    ],
-                );
+                let key = StringName::from("torso");
+                let force = push.normalized() * push.length().clamp(1.5, 4.);
+                #[cfg(feature = "npc_limbs")]
+                if let Ok(def) = torso.try_to::<VarDictionary>()
+                    && super::cuts::draw(owner, &key, &def, force, false).is_some()
+                {
+                    break;
+                }
+                owner.call("sever_limb", vslice![key, torso, force]);
                 break;
             }
             base = script.get_base_script();

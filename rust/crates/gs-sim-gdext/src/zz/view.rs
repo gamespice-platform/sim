@@ -123,6 +123,9 @@ fn unit(v: f64) -> f64 {
 }
 
 impl GSSimZombieView {
+    pub(crate) fn velocity(&self) -> Vector3 {
+        self.m.velocity
+    }
     /// Plays `want`, blending out of what plays now.
     fn play(m: &mut Motion, rig: &mut Rig, want: Clip) {
         if m.clip == Some(want) || !rig.clips.has(want) {

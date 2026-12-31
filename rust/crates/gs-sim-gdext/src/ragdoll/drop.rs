@@ -6,7 +6,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-pub(super) fn cap(yard: &Gd<Node3D>, rules: &Gd<Object>) -> usize {
+pub(crate) fn cap(yard: &Gd<Node3D>, rules: &Gd<Object>) -> usize {
     let server = rules.get("max_count").to::<i64>().max(0);
     let mut local = yard.get("local_cap").to::<i64>();
     if local < 0 {

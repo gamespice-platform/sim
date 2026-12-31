@@ -6,7 +6,7 @@ mod joints;
 pub(crate) mod live;
 mod part;
 mod push;
-mod scan;
+pub(crate) mod scan;
 mod shape;
 pub(super) mod skeleton;
 use crate::stock::Stock;
