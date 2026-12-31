@@ -459,7 +459,7 @@ fn pack(
             category,
             &name.to_string(),
             first,
-            class == "suppressed",
+            *class == "suppressed",
         )
         .to_variant();
         if let Ok(mut node) = made.try_to::<Fx>() {

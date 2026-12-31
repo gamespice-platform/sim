@@ -265,7 +265,7 @@ fn skinned(
         if told && parts & (1 << i) == 0 {
             continue;
         }
-        if !names.as_slice().iter().any(|n| n == name) {
+        if !names.as_slice().iter().any(|n| *n == name) {
             continue;
         }
         let group = bones(&skeleton, i as i32 + 1);

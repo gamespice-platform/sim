@@ -19,7 +19,7 @@ thread_local! {
 }
 fn lookup(name: &GString) -> i64 {
     KIND.iter()
-        .position(|s| name == *s)
+        .position(|s| *name == *s)
         .map_or(-1, |i| i as i64)
 }
 fn decode(wire: &VarDictionary) -> Option<Obj> {

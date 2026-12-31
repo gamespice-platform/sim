@@ -69,10 +69,10 @@ fn feed_text(
     if !by.is_empty() {
         return format!("{who} {verb} ({by})");
     }
-    if why == "fell" {
+    if *why == "fell" {
         return format!("{who} fell");
     }
-    if why == "bled" {
+    if *why == "bled" {
         return format!("{who} bled out");
     }
     format!("{who} {verb}")
@@ -125,7 +125,7 @@ fn moment(
 }
 
 fn killer(client: &Obj, by: &StringName) -> (i64, StringName) {
-    if by == "local" {
+    if *by == "local" {
         return (int(client, "_watch_id"), StringName::new());
     }
     if by.to_string().starts_with('u') {

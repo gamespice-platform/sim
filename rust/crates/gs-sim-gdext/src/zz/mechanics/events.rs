@@ -151,7 +151,7 @@ fn logic(owner: &mut Obj, kind: &str, data: &VarDictionary) {
 }
 
 pub(crate) fn callback(owner: &mut Obj, method: &StringName, args: &[Variant]) -> bool {
-    if method != "_on_logic_event" || !MECH.extends(owner) || MECH.own(owner) & 1 != 0 {
+    if *method != "_on_logic_event" || !MECH.extends(owner) || MECH.own(owner) & 1 != 0 {
         return false;
     }
     let [kind, data] = args else { return false };

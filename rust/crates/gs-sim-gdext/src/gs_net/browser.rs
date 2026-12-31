@@ -194,7 +194,7 @@ fn issue(
             &sections
                 .as_slice()
                 .iter()
-                .any(|s| s == "players")
+                .any(|s| *s == "players")
                 .to_variant(),
         );
     } else {

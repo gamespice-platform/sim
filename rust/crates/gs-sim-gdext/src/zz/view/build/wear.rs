@@ -188,7 +188,7 @@ pub(super) fn attach(
             let Ok(mut gear) = constant(view, "ZzRiotGear").try_to::<Obj>() else {
                 return;
             };
-            if name == "helmet" {
+            if *name == "helmet" {
                 if let Some(helmet) = riot::helmet(&mut gear) {
                     at("Head", helmet.upcast(), Vector3::new(0., 0.32, -0.03))
                 }

@@ -26,7 +26,7 @@ pub(super) fn describe(input: &Obj, script: &Gd<Script>, mut report: Option<&mut
         .call("_wire_names", &[])
         .try_to::<PackedStringArray>()
         .unwrap_or_default();
-    if layout.len() != names.len() * 4 || names.as_slice().iter().any(|n| n == "ok") {
+    if layout.len() != names.len() * 4 || names.as_slice().iter().any(|n| *n == "ok") {
         godot_error!(
             "GSNetInput: _wire_names() needs one name per _wire_layout() row, none of them named ok."
         );

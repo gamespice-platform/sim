@@ -53,7 +53,7 @@ fn atlas(view: &Gd<Script>, look: &VarDictionary, body: &StringName) -> Variant 
     let mut path = table(view, "ATLASES")
         .get(&name)
         .map_or_else(GString::new, |v| v.stringify());
-    if body == "city" {
+    if *body == "city" {
         let id = look.get("tex").map_or(0, |v| v.to::<i64>());
         name = StringName::from(format!("city_{id}").as_str());
         path = GString::from(

@@ -65,7 +65,7 @@ pub(crate) fn class(id: &StringName, kind: &StringName) -> StringName {
             return class;
         }
     }
-    if kind == "spawn" {
+    if *kind == "spawn" {
         "launcher".into()
     } else {
         "rifle".into()
@@ -73,7 +73,7 @@ pub(crate) fn class(id: &StringName, kind: &StringName) -> StringName {
 }
 
 pub(in crate::gs_weapon) fn mode(id: &StringName) -> StringName {
-    if id == "machine_pistol" {
+    if *id == "machine_pistol" {
         return "mode_click_light".into();
     }
     match class(id, &StringName::default()).to_string().as_str() {
@@ -308,10 +308,10 @@ fn fire_class(layers: &Gd<Node>, class: &StringName, at: Vector3, listener: Vect
         return false;
     };
     if !player.get("_native").is_nil() {
-        return crate::shot_report::fire_layers(&player, &id, at, class == "suppressed", 0.0);
+        return crate::shot_report::fire_layers(&player, &id, at, *class == "suppressed", 0.0);
     }
     player
-        .call("fire", vslice![id, at, class == "suppressed"])
+        .call("fire", vslice![id, at, *class == "suppressed"])
         .try_to::<Gd<Object>>()
         .is_ok_and(|result| result.get("ok").booleanize() && result.get("value").to::<i64>() > 0)
 }
@@ -321,7 +321,7 @@ pub(super) fn report(fx: &mut Gd<Node3D>, id: &StringName, kind: &StringName, at
         fx.call("_report", vslice![*id, *kind, at]);
         return;
     }
-    if !fx.get("sounds").booleanize() || kind == "none" {
+    if !fx.get("sounds").booleanize() || *kind == "none" {
         return;
     }
     let indoors = fx

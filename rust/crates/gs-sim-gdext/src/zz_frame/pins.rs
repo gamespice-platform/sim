@@ -26,7 +26,7 @@ pub(super) fn player(client: &Obj, session: i64) -> Option<Gd<Node3D>> {
 }
 
 pub(super) fn session(client: &Obj, id: &StringName) -> i64 {
-    if id == "local" {
+    if *id == "local" {
         int(client, "_watch_id")
     } else {
         GString::from(id.to_string().trim_start_matches('u')).to_int()
@@ -118,7 +118,7 @@ fn pin(
     unpin(view, &victim);
     let Some(holder) = holder else { return };
     flight::sound(view, "call_help", victim.get_global_position());
-    if lens && (kind == "pounce" || kind == "ride") {
+    if lens && (*kind == "pounce" || *kind == "ride") {
         view.set("_lens_holder", &holder.to_variant());
         view.set("_lens_victim", &victim.to_variant());
         let node = holder
@@ -144,7 +144,7 @@ fn pin(
             scene.bind_mut().hold_at_lens(node, holder.clone(), tall);
         }
     }
-    if kind == "choke" {
+    if *kind == "choke" {
         tongue(view, victim, holder);
     }
 }

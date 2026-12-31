@@ -115,7 +115,7 @@ fn admin(host: &Obj, peer: i64, which: usize) -> bool {
     };
     let flags = row.get("permissions").to::<PackedStringArray>();
     if which < 2 {
-        flags.as_slice().iter().any(|f| f == "chat")
+        flags.as_slice().iter().any(|f| *f == "chat")
     } else {
         !flags.is_empty()
     }

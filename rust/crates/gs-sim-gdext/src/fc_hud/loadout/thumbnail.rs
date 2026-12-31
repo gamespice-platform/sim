@@ -63,7 +63,7 @@ fn reading(path: &GString) -> bool {
                     .get_cmdline_user_args()
                     .as_slice()
                     .iter()
-                    .any(|arg| arg == "--web_loader_threads=1"))
+                    .any(|arg| *arg == "--web_loader_threads=1"))
         {
             return false;
         }

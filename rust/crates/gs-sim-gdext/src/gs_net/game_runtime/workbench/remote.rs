@@ -165,7 +165,7 @@ fn held(host: &mut Obj, uid: &GString, permission: &GString) -> bool {
     if hook(host, 4) {
         return host.call("_held", vslice![*uid, *permission]).booleanize();
     }
-    if uid == OWNER {
+    if *uid == OWNER {
         return has_owner(host);
     }
     if !enabled(host) || uid.is_empty() {
@@ -217,7 +217,7 @@ fn flags_of(host: &mut Obj, uid: &GString) -> GString {
     if hook(host, 8) {
         return host.call("flags_of", vslice![*uid]).to();
     }
-    if uid.is_empty() || uid != OWNER && !enabled(host) {
+    if uid.is_empty() || *uid != OWNER && !enabled(host) {
         return GString::new();
     }
     let mut got = Vec::new();

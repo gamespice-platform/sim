@@ -209,7 +209,7 @@ fn piece(view: &mut Obj, node: &mut Gd<Node3D>, size: Vector3, colour: Color, po
 fn draw(view: &mut Obj, node: &mut Gd<Node3D>, kind: &str, item: &StringName, colour: Color) {
     match kind {
         "weapon" | "throwable" => weapon(view, node, item),
-        "ammo" if item == "station" => {
+        "ammo" if *item == "station" => {
             piece(
                 view,
                 node,
@@ -334,7 +334,7 @@ fn label(view: &Obj, kind: &str, item: &StringName) -> String {
         "pills" => "take the pills".to_owned(),
         "defib" => "take the defibrillator".to_owned(),
         "backpack" => format!("wear backpack {item}"),
-        "box" if item == "unknown" => "take the box".to_owned(),
+        "box" if *item == "unknown" => "take the box".to_owned(),
         "box" => format!("take the {} box", item.to_string().replace('_', " ")),
         _ => "pick up".to_owned(),
     }

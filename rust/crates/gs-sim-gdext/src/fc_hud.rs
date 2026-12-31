@@ -87,10 +87,10 @@ pub(crate) fn source(hud: &Obj, name: &StringName) -> Option<Variant> {
     if !HUD.extends(hud) {
         return None;
     }
-    if name == "_throw_value" {
+    if *name == "_throw_value" {
         return Some(hud.get("_throw_fill"));
     }
-    if name == "_spread_value" {
+    if *name == "_spread_value" {
         return Some(
             player(hud)
                 .as_ref()
@@ -98,7 +98,7 @@ pub(crate) fn source(hud: &Obj, name: &StringName) -> Option<Variant> {
                 .to_variant(),
         );
     }
-    if name == "_alive_value" {
+    if *name == "_alive_value" {
         return Some(
             player(hud)
                 .as_ref()

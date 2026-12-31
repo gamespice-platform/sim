@@ -45,7 +45,7 @@ fn fade(world: &mut Obj, view: &mut Gd<Node3D>, kind: &StringName) {
         world.call("_alpha_of", vslice![*kind]).to::<f64>()
     } else if let Some(config) = obj(world, "fade_config")
         && int(&config, "mutant_fade") == 1
-        && (kind != "common" || int(&config, "common_fade") == 1)
+        && (*kind != "common" || int(&config, "common_fade") == 1)
     {
         let step = crate::game_frame::num(&config, "mutant_fade_per_stack").max(0.);
         let floor = crate::game_frame::num(&config, "mutant_min_alpha").clamp(0.05, 1.);
@@ -273,7 +273,7 @@ fn leave(world: &mut Obj, key: i64, killed: bool, body: Option<Gd<Node3D>>) {
 }
 
 fn brute(client: &mut Obj, kind: &StringName, appeared: bool) {
-    if kind != "brute" {
+    if *kind != "brute" {
         return;
     }
     let count = (int(client, "_brutes") + if appeared { 1 } else { -1 }).max(0);

@@ -213,7 +213,7 @@ pub(super) fn dispatch(
     name: &StringName,
     payload: &Variant,
 ) -> bool {
-    if name != "gs_game.host_call" && name != "gs_game.host_reply" {
+    if *name != "gs_game.host_call" && *name != "gs_game.host_reply" {
         return false;
     }
     let (Some(mut owner), Some(method), Ok(payload)) = (
@@ -223,7 +223,7 @@ pub(super) fn dispatch(
     ) else {
         return false;
     };
-    if name == "gs_game.host_reply"
+    if *name == "gs_game.host_reply"
         && method == "_on_reply"
         && HOST.extends(&owner)
         && HOST.own(&owner) & 1 == 0
@@ -231,7 +231,7 @@ pub(super) fn dispatch(
         answer(&mut owner, payload);
         return true;
     }
-    if name == "gs_game.host_call"
+    if *name == "gs_game.host_call"
         && method == "_on_call"
         && SERVER.extends(&owner)
         && SERVER.own(&owner) & 1 == 0

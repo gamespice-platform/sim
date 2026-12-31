@@ -160,7 +160,7 @@ fn shot(audio: &mut Obj, where_: Vector3, kind: i64, id: &StringName) {
         return;
     }
     if kind != 2
-        && (id == "bow" || id == "crossbow")
+        && (*id == "bow" || *id == "crossbow")
         && at(
             audio,
             &StringName::from(format!("zz_report_{id}").as_str()),
@@ -230,7 +230,7 @@ fn layered(shots: &mut Obj, id: &StringName, kind: i64, at: Vector3) -> bool {
         .into()
     }
     let name = StringName::from(&format!("shot_{named}"));
-    let suppressed = id == "zz_vss";
+    let suppressed = *id == "zz_vss";
     if !player.get("_native").is_nil() {
         return crate::shot_report::fire_layers(&player, &name, at, suppressed, 0.0);
     }

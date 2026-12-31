@@ -244,14 +244,14 @@ fn glaze(
     sighted: Option<&Gd<MeshInstance3D>>,
     painted: Option<&Mat>,
 ) -> i64 {
-    let shape = if aim == "glass" {
+    let shape = if *aim == "glass" {
         crate::any_dict::element(&hand_model::constant(OPTICS, "RETICLES"))
             .get(name)
             .map_or(0, |v| v.to::<i64>())
     } else {
         0
     };
-    let density = if aim == "scoped" { 0.22 } else { 0.035 };
+    let density = if *aim == "scoped" { 0.22 } else { 0.035 };
     let mut count = 0;
     for mut mesh in children(part) {
         let Some(resource) = mesh.get_mesh() else {

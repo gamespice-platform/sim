@@ -113,7 +113,7 @@ fn follow(panel: &mut Obj, now: i64) {
     };
     let key = StringName::from("progress");
     let data = stage(&load, now)
-        .filter(|(name, _, _, _, _)| name != "download" || obj(panel, "_cloud").is_none());
+        .filter(|(name, _, _, _, _)| *name != "download" || obj(panel, "_cloud").is_none());
     let Some((_, text, fraction, detail, total)) = data else {
         end(panel, &key, now);
         panel.set("_progress_serial", &(-1i64).to_variant());
