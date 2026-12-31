@@ -20,6 +20,8 @@ mod bridge;
 #[cfg(feature = "weapon")]
 pub(crate) mod bullet_bridge;
 pub(crate) mod carry;
+#[cfg(feature = "world_hold")]
+mod carve;
 pub(crate) mod cases;
 #[cfg(feature = "world_hold")]
 mod charge;

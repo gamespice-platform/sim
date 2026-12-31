@@ -703,3 +703,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 698 | Move shared game module, client and solo server callbacks into Rust. |
 | 699 | Run prop lifetime, breakage, hammer impacts and live lists natively. |
 | 700 | Move Deathrun player stepping, course carry, replay and offline command sampling into Rust. |
+| 701 | Split weapon meshes and weld magazine geometry natively for held and watched models. |

@@ -23,7 +23,6 @@ static FIT: Stock = Stock::new("aw_world_model_fit.gd", &["_detach_magazine"]);
 static HEARD: Stock = Stock::new("aw_world_model.gd", &["_hear_reload"]);
 static VOICE: Stock = Stock::new("aw_reload_heard.gd", &["begin"]);
 const DRIVER: &str = "res://addons/fc_weapons/view/aw_world_reload.gd";
-const CARVE: &str = "res://addons/fc_weapons/view/aw_mag_carve.gd";
 const AUDIO: &str = "res://addons/fc_weapons/view/aw_reload_heard.gd";
 
 fn node(model: &Gun, key: &str) -> Option<Gun> {
@@ -58,28 +57,10 @@ fn stock_detach(model: &mut Gun) {
     };
     let hide = art.get("hide_during_reload").to::<StringName>();
     let mag = if hide.is_empty() {
-        let Some(mut carve) = script(CARVE) else {
-            return;
-        };
-        let path = art.get("model_path");
-        let area = carve
-            .call("recall", &vslice![path, art.get("reload")])
-            .to::<Aabb>();
-        if area.size == Vector3::ZERO {
-            return;
-        }
-        let key = carve.call("key_of", &vslice![path, area]);
-        let whole = carve.call("takes_whole", &vslice![path]);
         let Some(holder) = node(model, "_holder") else {
             return;
         };
-        carve
-            .call(
-                "carve",
-                &vslice![weapon, holder, Transform3D::IDENTITY, area, key, whole],
-            )
-            .try_to::<Gun>()
-            .ok()
+        super::carve::watched(&weapon, &holder, &art)
     } else {
         let dressed = model.get("_dressed").to::<VarDictionary>();
         let own = child(&weapon, &GString::from(&hide));

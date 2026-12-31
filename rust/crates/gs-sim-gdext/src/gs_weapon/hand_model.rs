@@ -405,7 +405,7 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
                     super::reach::reach(view, &art, zee);
                 }
                 9 => {
-                    view.call("_carve_magazine", &vslice![art]);
+                    super::carve::held(view, art);
                 }
                 _ => {
                     view.call("_equip_stage", &vslice![art, stage]);
