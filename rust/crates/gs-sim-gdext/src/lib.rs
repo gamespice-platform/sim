@@ -219,6 +219,7 @@ mod fc_command;
 #[cfg(feature = "motor")]
 mod fc_lamp;
 mod fc_near;
+mod fc_process;
 #[cfg(feature = "net_pull_batch")]
 mod fc_prop_guns;
 #[cfg(feature = "npc_ai_world")]
