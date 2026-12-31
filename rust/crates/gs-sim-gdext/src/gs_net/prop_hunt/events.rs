@@ -2,6 +2,7 @@
 //! session mapping decide who receives a hit, a refusal or a decoy cost.
 use super::{GSSimPhNet, Obj, adopt_clock, broadcast, flag, obj, tell, whole};
 use crate::gs_net::death::{read_death, write_death};
+use crate::gs_net::spectate as views;
 use crate::net_bits::stream::write_text;
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
@@ -89,6 +90,36 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     let Some(mut bridge) = handler.object() else {
         return false;
     };
+    if BRIDGE.extends(&bridge)
+        && handler
+            .method_name()
+            .is_some_and(|name| name == "_on_request")
+    {
+        static REQUEST: Stock = Stock::new("ph_net_bridge.gd", &["_on_request", "_spectate_step"]);
+        let Ok(packet) = message.try_to::<Obj>() else {
+            return false;
+        };
+        if REQUEST.own(&bridge) != 0
+            || whole(&packet, "kind") != 2
+            || crate::net_packets::stock_name(&packet)
+                .is_none_or(|name| name.stringify() != "ph.request")
+        {
+            return false;
+        }
+        if obj(&bridge, "net").is_none_or(|net| !flag(&net, "is_server")) {
+            return true;
+        }
+        let peer = whole(&packet, "sender_peer_id");
+        let bytes = packet.get("body").to::<PackedByteArray>();
+        let mut r = Reader::new(bytes.as_slice());
+        let raw = r.read_bits(2);
+        if !r.exhausted
+            && let Some(body) = views::step(&mut bridge, peer, raw.min(2) - 1, raw == 3)
+        {
+            tell(&bridge, peer, 10, &body);
+        }
+        return true;
+    }
     if !BRIDGE.extends(&bridge)
         || BRIDGE.own(&bridge) != 0
         || handler.method_name().is_none_or(|name| name != "_on_event")
@@ -111,6 +142,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     let bytes = message.get("body").to::<PackedByteArray>();
     let mut r = Reader::new(bytes.as_slice());
     match kind {
+        12 => views::receive(&mut bridge, &mut r),
         4 => {
             let id = r.read_varint();
             let side = r.read_bits(3);
@@ -297,6 +329,42 @@ fn launch(bridge: &Obj, game: &Obj, r: &mut Reader) {
 
 #[godot_api(secondary)]
 impl GSSimPhNet {
+    #[func(gd_self)]
+    fn _spectate_step(
+        this: Gd<Self>,
+        peer: i64,
+        direction: i64,
+        #[opt(default = false)] roam: bool,
+    ) {
+        let mut bridge = this.upcast::<Object>();
+        if let Some(body) = views::step(&mut bridge, peer, direction, roam) {
+            tell(&bridge, peer, 10, &body);
+        }
+    }
+
+    #[func(gd_self)]
+    fn _apply_spectate(this: Gd<Self>, mut reader: Gd<crate::net_bits::stream::GSSimNetReader>) {
+        reader
+            .bind_mut()
+            .cursor(|r| views::receive(&mut this.upcast(), r));
+    }
+
+    #[func(gd_self)]
+    fn _on_spectate_changed(this: Gd<Self>, key: GString) {
+        let bridge = this.upcast::<Object>();
+        if let Some((peer, body)) = views::changed(&bridge, &key) {
+            tell(&bridge, peer, 12, &body);
+        }
+    }
+    #[func(gd_self)]
+    fn ask_spectate(this: Gd<Self>, direction: i64) {
+        super::ask(&this.upcast(), 2, &views::ask(direction, false));
+    }
+    #[func(gd_self)]
+    fn ask_spectate_roam(this: Gd<Self>) {
+        super::ask(&this.upcast(), 2, &views::ask(0, true));
+    }
+
     #[func(gd_self)]
     fn _on_side_changed(this: Gd<Self>, id: StringName, side: i64) {
         let mut w = Writer::new();

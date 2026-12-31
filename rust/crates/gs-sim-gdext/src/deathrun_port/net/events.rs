@@ -2,6 +2,7 @@
 //! need the setup readers. Gameplay packets are decoded before mutating the mirror.
 use super::{BRIDGE, CHANNEL, GSSimDeathrunNet, adopt, m};
 use crate::gs_net::death::{read_death, write_death};
+use crate::gs_net::spectate as views;
 use crate::net_bits::stream::write_text;
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
@@ -103,11 +104,15 @@ pub(super) fn request(mut bridge: Obj, packet: &Obj) {
         2 => {
             let step = r.read_bits(2).min(2) - 1;
             if !r.exhausted {
-                bridge.call("_spectate_step", vslice![peer, step]);
+                if let Some(body) = views::step(&mut bridge, peer, step, false) {
+                    CHANNEL.tell(&bridge, peer, 10, &body);
+                }
             }
         }
         3 => {
-            bridge.call("_spectate_roam", vslice![peer]);
+            if let Some(body) = views::step(&mut bridge, peer, 0, true) {
+                CHANNEL.tell(&bridge, peer, 10, &body);
+            }
         }
         kind @ (4 | 5) => {
             let Some(mut game) = m::held(&bridge, "game") else {
@@ -261,22 +266,7 @@ pub(super) fn receive(mut bridge: Obj, packet: &mut Obj) {
                 bridge.emit_signal("chat_received", vslice![wire]);
             }
         }
-        12 => {
-            let viewer = r.read_varint();
-            let mode = r.read_bits(3);
-            let target = r.read_varint();
-            let killer = r.read_varint();
-            let at = point(&mut r, 512., 24);
-            if !r.exhausted
-                && let Some(mut spectate) = m::held(&game, "spectate")
-            {
-                spectate.call(
-                    "apply_view",
-                    vslice![key(viewer), mode, optional(target), optional(killer), at],
-                );
-                bridge.emit_signal("spectate_received", vslice![viewer, mode, target]);
-            }
-        }
+        12 => views::receive(&mut bridge, &mut r),
         13 => {
             let id = r.read_varint();
             let place = r.read_varint();
@@ -498,35 +488,18 @@ impl GSSimDeathrunNet {
         );
     }
     #[func]
+    fn ask_spectate(&self, bridge: Obj, direction: i64) {
+        CHANNEL.ask(&bridge, 2, &views::ask(direction, false));
+    }
+    #[func]
+    fn ask_roam(&self, bridge: Obj) {
+        CHANNEL.ask(&bridge, 3, &PackedByteArray::from(&[0u8][..]));
+    }
+    #[func]
     fn spectate(&self, id: GString, bridge: Obj) {
-        let name = StringName::from(&id);
-        let peer = peer(&bridge, &name);
-        if peer <= 0
-            || !bridge
-                .get("_ready_peers")
-                .to::<AnyDictionary>()
-                .contains_key(peer)
-        {
-            return;
+        if let Some((peer, body)) = views::changed(&bridge, &id) {
+            CHANNEL.tell(&bridge, peer, 12, &body);
         }
-        let Some(mut manager) = m::held(&bridge, "game")
-            .and_then(|game| m::held(&game, "spectate"))
-            .and_then(|spectate| m::held(&spectate, "manager"))
-        else {
-            return;
-        };
-        let Some(view) = m::object(&manager.call("view", vslice![id])) else {
-            return;
-        };
-        let mut w = Writer::new();
-        w.write_varint(session(&name));
-        w.write_bits(m::int(&view, "mode").clamp(0, 7), 3);
-        for field in ["target", "killer"] {
-            w.write_varint(session(&StringName::from(&view.get(field).stringify())).max(0));
-        }
-        let pos: Vector3 = view.get("death_position").to();
-        w.write_vec3_range([pos.x, pos.y, pos.z], -512., 512., 24);
-        CHANNEL.tell(&bridge, peer, 12, &PackedByteArray::from(w.bytes));
     }
 }
 

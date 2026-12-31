@@ -5,6 +5,7 @@ use super::{
 };
 use crate::game_frame::obj;
 use crate::stock::Stock;
+use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
 static FC: Stock = Stock::new(

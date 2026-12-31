@@ -60,6 +60,8 @@ pub(crate) mod registry;
 mod seat_behaviour;
 #[cfg(feature = "snapshot")]
 pub(crate) mod server_roster;
+#[cfg(feature = "net_bits")]
+pub(crate) mod spectate;
 #[cfg(feature = "vehicle")]
 pub(crate) mod vehicle;
 

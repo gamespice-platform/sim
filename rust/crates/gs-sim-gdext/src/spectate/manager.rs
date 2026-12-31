@@ -280,16 +280,16 @@ pub(crate) fn set_mode(host: &mut Obj, key: &GString, mode_id: i64) -> Variant {
         mode(host, key, mode_id)
     }
 }
-pub(crate) fn toggle(host:&mut Obj,key:&GString)->Variant{
-        if view(host,key, true).is_none_or(|v| number(&v, "mode") != 6) {
-            return set_mode(host,key, 6);
-        }
-        let back = cycle(host,key, 1);
-        if back.try_to::<Obj>().is_ok_and(|r| flag(&r, "ok")) {
-            let state = view(host,key, true).map_or(0, |v| number(&v, "mode"));
-            return result(host, state.to_variant());
-        }
-        set_mode(host,key, 3)
+pub(crate) fn toggle(host: &mut Obj, key: &GString) -> Variant {
+    if view(host, key, true).is_none_or(|v| number(&v, "mode") != 6) {
+        return set_mode(host, key, 6);
+    }
+    let back = cycle(host, key, 1);
+    if back.try_to::<Obj>().is_ok_and(|r| flag(&r, "ok")) {
+        let state = view(host, key, true).map_or(0, |v| number(&v, "mode"));
+        return result(host, state.to_variant());
+    }
+    set_mode(host, key, 3)
 }
 pub(crate) fn cycle(host: &mut Obj, key: &GString, step: i64) -> Variant {
     let list = if MANAGER.own(host) & 128 != 0 {
@@ -463,7 +463,7 @@ impl GSSimSpectatorManager {
     #[func(gd_self)]
     fn toggle_roam(this: Gd<Self>, key: GString) -> Variant {
         let mut host = this.upcast::<Object>();
-        toggle(&mut host,&key)
+        toggle(&mut host, &key)
     }
     #[func(gd_self)]
     fn stop(this: Gd<Self>, key: GString) {

@@ -11,7 +11,10 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+use crate::game_frame::obj;
 use crate::names::{names, read};
+use crate::stock::Stock;
+use godot::classes::Time;
 
 names!(Keys {
     gore,
@@ -176,7 +179,7 @@ impl GSSimFxBloodPool {
 
     /// One mark, the oldest one moved when the cap is reached. `frame` below 0 is a random picture.
     #[func]
-    fn splatter(
+    pub(crate) fn splatter(
         &mut self,
         at: Vector3,
         normal: Vector3,
@@ -412,5 +415,108 @@ impl GSSimFxBloodPool {
         let at = hit.get("position")?.try_to::<Vector3>().ok()?;
         let normal = hit.get("normal")?.try_to::<Vector3>().ok()?;
         Some((at, normal))
+    }
+}
+
+static DECALS: Stock = Stock::new("gs_fx_decals.gd", &["splatter_ray", "splatter"]);
+
+/// A confirmed body hit paints the first surface behind the point.
+pub(crate) fn body(
+    blood: &Gd<Object>,
+    victim: i64,
+    point: Vector3,
+    from: Vector3,
+    reach: f64,
+    scale: f64,
+) -> Option<Gd<Node3D>> {
+    if !matches!(victim / 1_000_000_000_000, 1 | 2) {
+        return None;
+    }
+    let direction = point - from;
+    if direction.length() < 0.01 {
+        return None;
+    }
+    let world = blood
+        .clone()
+        .try_cast::<Node>()
+        .ok()?
+        .get_viewport()?
+        .find_world_3d()?;
+    let mask = blood.get("mask").to::<i64>() as u32;
+    let mut decals = obj(blood, "decals")?;
+    let direction = direction.normalized_or_zero();
+    if !DECALS.extends(&decals) || DECALS.own(&decals) & 1 != 0 {
+        return decals
+            .call(
+                "splatter_ray",
+                &vslice![world, point, direction, reach, i64::from(mask), scale],
+            )
+            .try_to()
+            .ok();
+    }
+    let mut pool = decals.get("_pool").try_to::<Gd<GSSimFxBloodPool>>().ok()?;
+    pool.bind_mut()
+        .splat_ray(world, point, direction, reach, mask, scale)
+}
+
+/// A remote splat has the server's surface, a local distance limit and a per-second cap.
+pub(crate) fn splat_at(
+    blood: &mut Gd<Object>,
+    point: Vector3,
+    normal: Vector3,
+    within: f64,
+) -> Option<Gd<Node3D>> {
+    let camera = blood
+        .clone()
+        .try_cast::<Node>()
+        .ok()?
+        .get_viewport()?
+        .get_camera_3d()?;
+    if f64::from(camera.get_global_position().distance_to(point)) > within {
+        return None;
+    }
+    let now = Time::singleton().get_ticks_msec() as i64;
+    let mut count = blood.get("_window_count").to::<i64>();
+    if now - blood.get("_window_start").to::<i64>() >= 1000 {
+        blood.set("_window_start", &now.to_variant());
+        count = 0;
+    }
+    if count >= 20 {
+        return None;
+    }
+    blood.set("_window_count", &(count + 1).to_variant());
+    let mut decals = obj(blood, "decals")?;
+    if !DECALS.extends(&decals) || DECALS.own(&decals) & 2 != 0 {
+        return decals
+            .call("splatter", &vslice![point, normal])
+            .try_to()
+            .ok();
+    }
+    let mut pool = decals.get("_pool").try_to::<Gd<GSSimFxBloodPool>>().ok()?;
+    pool.bind_mut().splatter(point, normal, 1.0, -1)
+}
+
+#[godot_api(secondary)]
+impl GSSimFxBloodPool {
+    #[func]
+    fn remote_splat(
+        mut blood: Gd<Object>,
+        point: Vector3,
+        normal: Vector3,
+        within: f64,
+    ) -> Option<Gd<Node3D>> {
+        splat_at(&mut blood, point, normal, within)
+    }
+
+    #[func]
+    fn body_splat(
+        blood: Gd<Object>,
+        victim: i64,
+        point: Vector3,
+        from: Vector3,
+        reach: f64,
+        scale: f64,
+    ) -> Option<Gd<Node3D>> {
+        body(&blood, victim, point, from, reach, scale)
     }
 }

@@ -187,50 +187,74 @@ impl GSSimZzHandsWatch {
         from: Vector3,
         reach: f64,
     ) -> Option<Gd<Node3D>> {
-        let kind = victim / 1_000_000_000_000;
-        if !matches!(kind, 1 | 2) {
-            return None;
+        crate::gs_fx::blood::body(&blood, victim, point, from, reach, 1.0)
+    }
+
+    #[func]
+    fn remote_splat(&self, point: Vector3, normal: Vector3, client: Obj) {
+        let Some(mut blood) = obj(&client, "blood") else {
+            return;
+        };
+        static SPLATS: Stock = Stock::new("gs_fx_blood.gd", &["splat_at"]);
+        if !SPLATS.extends(&blood) || SPLATS.own(&blood) != 0 {
+            blood.call("splat_at", &vslice![point, normal]);
+        } else {
+            crate::gs_fx::blood::splat_at(&mut blood, point, normal, 60.0);
         }
-        let direction = point - from;
-        if direction.length() < 0.01 {
-            return None;
+    }
+
+    #[func]
+    fn remote_marks(&self, marks: AnyArray, client: Obj) {
+        let fx = obj(&client, "game").and_then(|game| obj(&game, "effects"));
+        Self::marks(fx, marks);
+    }
+
+    #[func]
+    fn marks(fx: Option<Obj>, marks: AnyArray) -> i64 {
+        let Some(mut fx) = fx else { return 0 };
+        if !obj(&fx, "config").is_some_and(|cfg| cfg.get("penetration_decals").booleanize()) {
+            return 0;
         }
-        let world = blood
-            .clone()
-            .try_cast::<Node>()
-            .ok()?
-            .get_viewport()?
-            .find_world_3d()?;
-        let mask = blood.get("mask").to::<i64>() as u32;
-        let mut decals = obj(&blood, "decals")?;
-        static DECALS: Stock = Stock::new("gs_fx_decals.gd", &["splatter_ray"]);
-        if !DECALS.extends(&decals) || DECALS.own(&decals) != 0 {
-            return decals
-                .call(
-                    "splatter_ray",
-                    &vslice![
-                        world,
-                        point,
-                        direction.normalized_or_zero(),
-                        reach,
-                        i64::from(mask)
-                    ],
-                )
-                .try_to()
-                .ok();
+        static MANAGER: Stock = Stock::new("gs_fx_manager.gd", &["spawn_decal"]);
+        let native = MANAGER.extends(&fx) && MANAGER.own(&fx) == 0;
+        let desk = if native {
+            fx.get("_desk")
+                .try_to::<Gd<crate::gs_fx::desk::GSSimFxDesk>>()
+                .ok()
+        } else {
+            None
+        };
+        let id = StringName::from("bullet_hole");
+        let mut placed = 0;
+        for row in marks.iter_shared() {
+            let Ok(mark) = row.try_to::<AnyArray>() else {
+                continue;
+            };
+            if mark.len() < 2 {
+                continue;
+            }
+            let normal = mark.at(1).to::<Vector3>();
+            let point = mark.at(0).to::<Vector3>();
+            let up = if normal.y.abs() < 0.99 {
+                Vector3::UP
+            } else {
+                Vector3::RIGHT
+            };
+            let at = Transform3D::new(
+                Basis::looking_at_ex(-normal).up(up).done(),
+                point + normal * 0.05,
+            );
+            let made = if let Some(desk) = desk.as_ref() {
+                crate::gs_fx::desk::GSSimFxDesk::spawn_on(desk.clone(), id.clone(), at, true)
+                    .is_some()
+            } else {
+                !fx.call("spawn_decal", &vslice![id, at]).is_nil()
+            };
+            if made {
+                placed += 1;
+            }
         }
-        let mut pool = decals
-            .get("_pool")
-            .try_to::<Gd<crate::gs_fx::blood::GSSimFxBloodPool>>()
-            .ok()?;
-        pool.bind_mut().splat_ray(
-            world,
-            point,
-            direction.normalized_or_zero(),
-            reach,
-            mask,
-            1.0,
-        )
+        placed
     }
 
     #[func]

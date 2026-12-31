@@ -171,37 +171,61 @@ fn direction(host: &Obj, key: &GString, dir: i64) -> Variant {
     }
     manager.call(method, vslice![key])
 }
-pub(crate) fn apply(host:&mut Obj,key:&GString,mode:i64,target:&GString,killer:&GString,death_at:Vector3){
-    static APPLY:Stock=Stock::new("gs_spectator_host.gd",&["apply_view"]);
-    if APPLY.own(host)!=0{host.call("apply_view",vslice![key,mode,target,killer,death_at]);return;}
-    let Some(mut view) = make_view(host,key) else {
-            return;
-        };
-        view.set("mode", &mode.clamp(0, 6).to_variant());
-        view.set("target", &target.to_variant());
-        view.set("killer", &killer.to_variant());
-        view.set("death_position", &death_at.to_variant());
-        view.set("until_tick", &(-1i64).to_variant());
-        host.emit_signal("view_changed", vslice![key]);
+pub(crate) fn apply(
+    host: &mut Obj,
+    key: &GString,
+    mode: i64,
+    target: &GString,
+    killer: &GString,
+    death_at: Vector3,
+) {
+    static APPLY: Stock = Stock::new("gs_spectator_host.gd", &["apply_view"]);
+    if APPLY.own(host) != 0 {
+        host.call("apply_view", vslice![key, mode, target, killer, death_at]);
+        return;
+    }
+    let Some(mut view) = make_view(host, key) else {
+        return;
+    };
+    view.set("mode", &mode.clamp(0, 6).to_variant());
+    view.set("target", &target.to_variant());
+    view.set("killer", &killer.to_variant());
+    view.set("death_position", &death_at.to_variant());
+    view.set("until_tick", &(-1i64).to_variant());
+    host.emit_signal("view_changed", vslice![key]);
 }
-pub(crate) fn toggle(host:&mut Obj,key:&GString)->Variant{
-    static TOGGLE:Stock=Stock::new("gs_spectator_host.gd",&["toggle_roam"]);
-    if TOGGLE.own(host)!=0{return host.call("toggle_roam",vslice![key]);}
-    let Some(mut manager)=field(host,"manager") else{return unset(host);};
-    if host.get("guard_roam").booleanize(){
-        if !host.get("authoritative").booleanize(){return failure(host,"state","A mirror is told, not asked.");}
-        if !active(host,key){return failure(host,"state","You are playing, not watching.");}
+pub(crate) fn toggle(host: &mut Obj, key: &GString) -> Variant {
+    static TOGGLE: Stock = Stock::new("gs_spectator_host.gd", &["toggle_roam"]);
+    if TOGGLE.own(host) != 0 {
+        return host.call("toggle_roam", vslice![key]);
     }
-    if !can_roam(host,key){return failure(host,"state","Free roam is off on this server.");}
-    #[cfg(all(feature="motor",feature="players"))]
+    let Some(mut manager) = field(host, "manager") else {
+        return unset(host);
+    };
+    if host.get("guard_roam").booleanize() {
+        if !host.get("authoritative").booleanize() {
+            return failure(host, "state", "A mirror is told, not asked.");
+        }
+        if !active(host, key) {
+            return failure(host, "state", "You are playing, not watching.");
+        }
+    }
+    if !can_roam(host, key) {
+        return failure(host, "forbidden", "Free roam is off on this server.");
+    }
+    #[cfg(all(feature = "motor", feature = "players"))]
     {
-        static ROAM:Stock=Stock::new("gs_spectator_manager.gd",&["toggle_roam"]);
-        if ROAM.own(&manager)==0{return crate::spectate::manager::toggle(&mut manager,key);}
+        static ROAM: Stock = Stock::new("gs_spectator_manager.gd", &["toggle_roam"]);
+        if ROAM.own(&manager) == 0 {
+            return crate::spectate::manager::toggle(&mut manager, key);
+        }
     }
-    manager.call("toggle_roam",vslice![key])
+    manager.call("toggle_roam", vslice![key])
 }
 pub(crate) fn step(host: &mut Obj, key: &GString, dir: i64) -> Variant {
-    if HOST.own(host)&1!=0{return host.call("step",vslice![key,dir]);}
+    if HOST.own(host) & 1 != 0 {
+        return host.call("step", vslice![key, dir]);
+    }
     if field(host, "manager").is_none() {
         return unset(host);
     }
@@ -426,7 +450,9 @@ impl GSSimSpectatorHost {
         watching(&this.upcast(), &key).0 == 6
     }
     #[func(gd_self)]
-    fn toggle_roam(this:Gd<Self>,key:GString)->Variant{toggle(&mut this.upcast(),&key)}
+    fn toggle_roam(this: Gd<Self>, key: GString) -> Variant {
+        toggle(&mut this.upcast(), &key)
+    }
     #[func(gd_self)]
     fn can_roam(this: Gd<Self>, key: GString) -> bool {
         can_roam(&this.upcast(), &key)
@@ -477,7 +503,7 @@ impl GSSimSpectatorHost {
         death_at: Vector3,
     ) {
         let mut host = this.upcast::<Object>();
-            apply(&mut host,&key,mode,&target,&killer,death_at);
+        apply(&mut host, &key, mode, &target, &killer, death_at);
     }
     #[func(gd_self)]
     fn death(

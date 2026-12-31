@@ -2,6 +2,7 @@
 //! peer comes from the transport, never from the payload.
 use super::{CHANNEL, GSSimMmBridge, Obj, adopt, m};
 use crate::gs_net::death::{read_death, write_death};
+use crate::gs_net::spectate as views;
 use crate::net_bits::stream::write_text;
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
@@ -132,6 +133,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
         return true;
     }
     match kind {
+        11 => views::receive(&mut bridge, &mut r),
         4 => {
             let id = r.read_varint();
             let team = r.read_varint();
@@ -329,14 +331,15 @@ fn request(bridge: &mut Obj, peer: i64, kind: i64, r: &mut Reader) {
         2 => {
             let direction = r.read_bits(2).clamp(0, 2) - 1;
             if !r.exhausted {
-                bridge.call(
-                    "_spectate_step",
-                    &[peer.to_variant(), direction.to_variant()],
-                );
+                if let Some(body) = views::step(bridge, peer, direction, false) {
+                    CHANNEL.tell(bridge, peer, 9, &body);
+                }
             }
         }
         3 => {
-            bridge.call("_spectate_roam", &[peer.to_variant()]);
+            if let Some(body) = views::step(bridge, peer, 0, true) {
+                CHANNEL.tell(bridge, peer, 9, &body);
+            }
         }
         4 => {
             if let Some(mut game) = m::held(bridge, "game") {
@@ -401,6 +404,29 @@ fn tell_role(bridge: &Obj, id: i64) {
 }
 #[godot_api(secondary)]
 impl GSSimMmBridge {
+    #[func(gd_self)]
+    fn _apply_spectate(this: Gd<Self>, mut reader: Gd<crate::net_bits::stream::GSSimNetReader>) {
+        reader
+            .bind_mut()
+            .cursor(|r| views::receive(&mut this.upcast(), r));
+    }
+
+    #[func(gd_self)]
+    fn _on_spectate_changed(this: Gd<Self>, key: GString) {
+        let bridge = this.upcast::<Object>();
+        if let Some((peer, body)) = views::changed(&bridge, &key) {
+            CHANNEL.tell(&bridge, peer, 11, &body);
+        }
+    }
+    #[func(gd_self)]
+    fn ask_spectate(this: Gd<Self>, direction: i64) {
+        CHANNEL.ask(&this.upcast(), 2, &views::ask(direction, false));
+    }
+    #[func(gd_self)]
+    fn ask_roam(this: Gd<Self>) {
+        CHANNEL.ask(&this.upcast(), 3, &PackedByteArray::from(&[0u8][..]));
+    }
+
     #[func(gd_self)]
     fn _on_request(this: Gd<Self>, message: Obj) {
         let bytes = message.get("body").to::<PackedByteArray>();
