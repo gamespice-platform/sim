@@ -105,7 +105,7 @@ impl GSSimWorld {
     /// Where walls are looked for ([param world], null for nowhere: the script is asked) and whether a sphere query that
     /// finds open air ends the look (`AwWallSlam.bound_first`).
     #[func]
-    fn set_wall_rules(&mut self, world: Option<Gd<World3D>>, bound: bool) {
+    pub(crate) fn set_wall_rules(&mut self, world: Option<Gd<World3D>>, bound: bool) {
         crate::calls::hit("GSSimWorld.set_wall_rules");
         self.gun_walls.world = world;
         self.gun_walls.bound = bound;
@@ -115,7 +115,13 @@ impl GSSimWorld {
     /// index, x, y, z` with each held weapon's muzzle in the view's space. A weapon without a row or without a
     /// `wall_row`, and a player with no rows, asks [method set_wall_barrel]'s Callable.
     #[func]
-    fn set_wall_hands(&mut self, id: i64, body: Rid, mask: i64, muzzles: PackedFloat64Array) {
+    pub(crate) fn set_wall_hands(
+        &mut self,
+        id: i64,
+        body: Rid,
+        mask: i64,
+        muzzles: PackedFloat64Array,
+    ) {
         crate::calls::hit("GSSimWorld.set_wall_hands");
         let (rows, rest) = muzzles.as_slice().as_chunks::<4>();
         if !rest.is_empty() {

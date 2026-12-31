@@ -358,6 +358,13 @@ pub(super) fn advance_hitscan(mut h: Obj, b: Obj, ctx: Option<Obj>) {
     twin.bind_mut().advance_for(h, b, rules, ctx);
 }
 
+pub(super) fn definition_row(h: &mut Obj, def: &Obj, b: &Obj) -> PackedFloat64Array {
+    let k = cached();
+    sync_class(&k, h, Some(def), Some(b));
+    let rate = rate_of(&k, h);
+    PackedFloat64Array::from(&tuning_row_of(&k, h, def, b, rate)[..])
+}
+
 /// The 16 numbers of `GSSimWeaponSpread.set_tuning`, each accuracy term the field when 0 or more, else the class preset.
 fn tuning_row_of(k: &Names, h: &Obj, def: &Obj, b: &Obj, rate: i64) -> [f64; 16] {
     let authored = int(def, &k.authored_tick_rate);
@@ -605,9 +612,7 @@ impl GSSimWeaponSpread {
         let Some(def) = held::<Object>(&h, &k.def) else {
             return PackedFloat64Array::new();
         };
-        sync_class(&k, &mut h, Some(&def), Some(&b));
-        let rate = rate_of(&k, &h);
-        PackedFloat64Array::from(&tuning_row_of(&k, &h, &def, &b, rate)[..])
+        definition_row(&mut h, &def, &b)
     }
 }
 

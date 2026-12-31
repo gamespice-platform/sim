@@ -511,7 +511,11 @@ pub(super) fn aim_row(rig: &Gd<Object>, def: &Gd<Object>, aw: bool, k: &Keys) {
     let from = if aw { &k._def_row_from } else { &k._def_src };
     let have = entry(&rules, from, &id.stringify().to_variant());
     if have.is_none_or(|h| h != ads) {
-        rules.call(&k.set_def_row, &[id, ads]);
+        if aw {
+            super::ads::set_row(&rules, &id.to(), &ads)
+        } else {
+            rules.call(&k.set_def_row, &[id, ads]);
+        }
     }
 }
 

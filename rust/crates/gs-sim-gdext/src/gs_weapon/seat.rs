@@ -1,5 +1,4 @@
-//! `GSWeaponNativeWorld.refresh`: the arsenals a script wrote to since the last turn, laid out and sent to the
-//! `GSSimWorld` again. `slot_capacity`, the catalogue's `number` / `pool_of`, `rig_out` and `seated` stay the scripts' own.
+//! GSWeaponNativeWorld seats, revisions and row transfers.
 
 use crate::names::{names, write};
 use godot::builtin::{AnyArray, AnyDictionary, VariantType};
@@ -45,7 +44,27 @@ fn dictionary(of: &Gd<Object>, name: &StringName) -> Option<AnyDictionary> {
     of.get(name).try_to::<AnyDictionary>().ok()
 }
 
+#[cfg(feature = "world")]
+fn world_native(world: &Gd<Object>) -> Option<Gd<crate::world::GSSimWorld>> {
+    world.clone().try_cast().ok()
+}
+
 fn world_call(world: &mut Gd<Object>, method: &StringName, args: &[Variant]) -> bool {
+    #[cfg(feature = "world")]
+    if let Some(mut world) = world_native(world) {
+        let id = args[0].to::<i64>();
+        let mut native = world.bind_mut();
+        return match method.to_string().as_str() {
+            "add_player" => native.add_player(id, args[1].to()),
+            "set_held" => native.set_held(id, args[1].to()),
+            "set_clocks" => native.set_clocks(id, args[1].to()),
+            "set_pools" => native.set_pools(id, args[1].to()),
+            "set_disabled" => native.set_disabled(id, args[1].to()),
+            "set_holds_fire" => native.set_holds_fire(id, args[1].to()),
+            "remove_player" => native.remove_player(id),
+            _ => false,
+        };
+    }
     world.call(method, args).booleanize()
 }
 
@@ -60,7 +79,7 @@ fn held_into(
     let def = slot.get(&k.def);
     rows.push(number);
     rows.push(if stowed { 1.0 } else { 0.0 });
-    rows.push(num(&defs.call(&k.number, &[def])));
+    rows.push(super::definitions::number(defs, &def) as f64);
     rows.push(num(&slot.get(&k.magazine)));
     rows.push(num(&slot.get(&k.fire_mode_index)));
     let state = object(slot.get(&k.behaviour)).and_then(|b| dictionary(&b, &k.state));
@@ -109,7 +128,11 @@ fn rules_of(arsenal: &mut Gd<Object>, k: &Keys) -> VarDictionary {
     let mut rules = VarDictionary::new();
     rules.set("rate", &arsenal.get(&k.tick_rate));
     rules.set("max_slots", &arsenal.get(&k.max_slots));
-    rules.set("slot_capacity", &arsenal.call(&k.slot_capacity, &[]));
+    let capacity = arsenal
+        .get("carry")
+        .try_to::<Gd<Object>>()
+        .map_or(1, |carry| carry.get("slot_capacity").to::<i64>());
+    rules.set("slot_capacity", capacity);
     rules.set("fire_buffer_seconds", &arsenal.get(&k.fire_buffer_seconds));
     rules.set(
         "auto_switch_on_empty",
@@ -120,6 +143,100 @@ fn rules_of(arsenal: &mut Gd<Object>, k: &Keys) -> VarDictionary {
         rules.set("capacity", &limit);
     }
     rules
+}
+
+static HOST: crate::stock::Stock = crate::stock::Stock::new(
+    "gs_weapon_native_world.gd",
+    &["lane_stale", "unseat", "seat", "_say_once"],
+);
+
+pub(crate) fn lane_stale(host: &mut Gd<Object>, id: i64) {
+    if !HOST.extends(host) || HOST.own(host) & 1 != 0 {
+        host.call("lane_stale", &vslice![id]);
+        return;
+    }
+    if host.get("_arsenals").to::<AnyDictionary>().contains_key(id) {
+        host.get("_stale").call("set", &vslice![id, true]);
+    }
+}
+
+pub(crate) fn unseat(host: &mut Gd<Object>, id: i64) {
+    if !HOST.extends(host) || HOST.own(host) & 2 != 0 {
+        host.call("unseat", &vslice![id]);
+        return;
+    }
+    let mut arsenals = host.get("_arsenals").to::<AnyDictionary>();
+    let Some(arsenal) = arsenals.get(id) else {
+        return;
+    };
+    let mut boxes = host.get("_boxes").to::<AnyDictionary>();
+    if let Ok(mut arsenal) = arsenal.try_to::<Gd<Object>>()
+        && let Some(before) = boxes.get(id).and_then(|v| v.try_to::<VarArray>().ok())
+    {
+        let mut revision = arsenal.get("_revision_box").to::<VarArray>();
+        revision.set(1, &false.to_variant());
+        super::lanes::table(&mut arsenal, &before.at(1), before.at(2).to());
+        arsenal.set("_lane_dirty", &true.to_variant());
+    }
+    let mut rules = host.get("_rules").to::<AnyDictionary>();
+    if rules.contains_key(id)
+        && let Some(mut world) = object(host.get("world"))
+    {
+        world_call(&mut world, &"remove_player".into(), &vslice![id]);
+    }
+    arsenals.remove(id);
+    boxes.remove(id);
+    rules.remove(id);
+    host.get("_stale").to::<AnyDictionary>().remove(id);
+}
+
+pub(crate) fn seat(host: &mut Gd<Object>, id: i64, arsenal: &Gd<Object>) -> bool {
+    if !HOST.extends(host) || HOST.own(host) & 4 != 0 {
+        return host.call("seat", &vslice![id, arsenal]).booleanize();
+    }
+    if host.get("world").is_nil() || !arsenal.get("_ready_for_use").booleanize() {
+        return false;
+    }
+    let Some(script) = arsenal.get_script() else {
+        return false;
+    };
+    if !script
+        .get_path()
+        .to_string()
+        .ends_with("/gs_weapon_arsenal.gd")
+    {
+        host.call(
+            "_say_once",
+            &vslice![GString::from(
+                format!(
+                    "{} extends GSWeaponArsenal: its owners keep the script turn",
+                    script.get_path()
+                )
+                .as_str()
+            )],
+        );
+        return false;
+    }
+    let arsenals = host.get("_arsenals").to::<AnyDictionary>();
+    if !arsenals.is_empty() && !super::tuned::same_rules(host, arsenal) {
+        host.call("_say_once",&vslice!["an arsenal with other spread rules or tick rate than the rest keeps the script turn"]);
+        return false;
+    }
+    if arsenals.is_empty() {
+        super::tuned::send_spread(host, arsenal)
+    }
+    if arsenals.contains_key(id) {
+        unseat(host, id)
+    }
+    host.get("_arsenals").call("set", &vslice![id, arsenal]);
+    let revision = arsenal.get("_revision_box").to::<VarArray>();
+    let mut before = VarArray::new();
+    for value in revision.iter_shared().skip(1) {
+        before.push(&value)
+    }
+    host.get("_boxes").call("set", &vslice![id, before]);
+    host.get("_stale").call("set", &vslice![id, true]);
+    true
 }
 
 fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> bool {
@@ -136,7 +253,7 @@ fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> b
     if had.as_ref() != Some(&rules) {
         let map = host.get(&k.rules_map);
         if had.is_some() {
-            world.call(&k.remove_player, std::slice::from_ref(&vid));
+            world_call(&mut world, &k.remove_player, std::slice::from_ref(&vid));
             map.call("erase", std::slice::from_ref(&vid));
         }
         if !world_call(&mut world, &k.add_player, &[vid.clone(), rules.clone()]) {
@@ -184,44 +301,67 @@ fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> b
     if !world_call(&mut world, &k.set_held, &[vid.clone(), held.to_variant()]) {
         return false;
     }
-    let Some(mut ammo) = object(arsenal.get(&k.ammo)) else {
+    let Some(ammo) = object(arsenal.get(&k.ammo)) else {
         return false;
     };
-    if let Ok(own) = ammo.call(&k.pools, &[]).try_to::<AnyArray>() {
-        for pool in own.iter_shared() {
-            defs.call(&k.pool_of, &[pool]);
-        }
+    let mut own = ammo
+        .get("_pools")
+        .to::<VarDictionary>()
+        .keys_array()
+        .iter_shared()
+        .map(|pool| pool.to::<StringName>())
+        .collect::<Vec<_>>();
+    own.sort_by_key(|pool| pool.to_string());
+    for pool in own {
+        super::definitions::pool_of(&mut defs, &pool);
     }
     let mut pools: Vec<i64> = Vec::new();
-    if let Ok(all) = defs.get(&k.pools).try_to::<AnyArray>() {
-        for pool in all.iter_shared() {
-            pools.push(num(&ammo.call(&k.count, std::slice::from_ref(&pool))) as i64);
-            pools.push(num(&ammo.call(&k.cap, std::slice::from_ref(&pool))) as i64);
-        }
+    for pool in defs.get(&k.pools).to::<Array<StringName>>().iter_shared() {
+        let (count, cap) = super::carry::counts(arsenal, &pool);
+        pools.extend([count, cap]);
     }
     let pools = PackedInt64Array::from(&pools[..]);
     let mut row = clocks(arsenal, k);
     if let Ok(rig_out) = host.get(&k.rig_out).try_to::<Callable>()
         && rig_out.is_valid()
     {
-        row = rig_out
-            .call(&[vid.clone(), row.to_variant()])
-            .try_to()
-            .unwrap_or(row);
+        #[cfg(all(
+            feature = "world",
+            feature = "present",
+            feature = "players",
+            feature = "motor"
+        ))]
+        let native = crate::fc_tick::gun_turn::weapon_rows::rig_out(&rig_out, id, row.clone());
+        #[cfg(not(all(
+            feature = "world",
+            feature = "present",
+            feature = "players",
+            feature = "motor"
+        )))]
+        let native: Option<PackedFloat64Array> = None;
+        row = native.unwrap_or_else(|| rig_out.call(&vslice![id, row]).try_to().unwrap_or(row));
     }
     if !world_call(&mut world, &k.set_pools, &[vid.clone(), pools.to_variant()])
         || !world_call(&mut world, &k.set_clocks, &[vid.clone(), row.to_variant()])
     {
         return false;
     }
-    world.call(&k.set_disabled, &[vid.clone(), arsenal.get(&k.disabled)]);
+    world_call(
+        &mut world,
+        &k.set_disabled,
+        &[vid.clone(), arsenal.get(&k.disabled)],
+    );
     let held = arsenal.get(&k.holds_fire).try_to::<bool>().unwrap_or(false);
-    world.call(&k.set_holds_fire, &[vid.clone(), held.to_variant()]);
+    world_call(
+        &mut world,
+        &k.set_holds_fire,
+        &[vid.clone(), held.to_variant()],
+    );
     // From here on one script write to the arsenal reports it stale.
     let revision = arsenal.get(&k.revision_box);
     write(arsenal, &k.lane_dirty, false);
     super::lanes::table(arsenal, &host.to_variant(), id);
-    revision.call("set", &[1.to_variant(), true.to_variant()]);
+    revision.to::<VarArray>().set(1, &true.to_variant());
     true
 }
 
@@ -233,6 +373,19 @@ pub struct GSSimWeaponSeat {
 
 #[godot_api]
 impl GSSimWeaponSeat {
+    #[func]
+    fn seat(mut host: Gd<Object>, id: i64, arsenal: Gd<Object>) -> bool {
+        seat(&mut host, id, &arsenal)
+    }
+    #[func]
+    fn unseat(mut host: Gd<Object>, id: i64) {
+        unseat(&mut host, id)
+    }
+    #[func]
+    fn lane_stale(mut host: Gd<Object>, id: i64) {
+        lane_stale(&mut host, id)
+    }
+
     /// Whether `arsenal` shoots with the spread rules and tick rate the world was given.
     #[func]
     fn same_rules(&self, host: Gd<Object>, arsenal: Gd<Object>) -> bool {
@@ -271,23 +424,27 @@ impl GSSimWeaponSeat {
                 host.to_variant(),
                 host.get("rig_in"),
             ];
-            let left: PackedInt64Array = world
-                .call("write_back", &args)
-                .try_to()
-                .unwrap_or_default();
+            #[cfg(feature="world")]
+            let native=world_native(&world);
+            #[cfg(feature="world")]
+            let left=if let Some(native)=native.as_ref(){
+                crate::world::GSSimWorld::write_back(native.clone(),args[0].to(),args[1].to(),args[2].to(),host.clone(),args[4].to())
+            }else{world.call("write_back",&args).try_to().unwrap_or_default()};
+            #[cfg(not(feature="world"))]
+            let left:PackedInt64Array=world.call("write_back",&args).try_to().unwrap_or_default();
             for &id in left.as_slice() {
                 let why = format!(
                     "a native turn left player {id} with a weapon the catalogue cannot make: the script's weapons stand"
                 );
                 host.call(&k.say_once, &[GString::from(&why).to_variant()]);
-                host.call("lane_stale", &[id.to_variant()]);
+                lane_stale(&mut host,id);
             }
-            let scripted: PackedInt64Array = world
-                .call("scripted", &[])
-                .try_to()
-                .unwrap_or_default();
+            #[cfg(feature="world")]
+            let scripted=native.map_or_else(||world.call("scripted",&[]).try_to().unwrap_or_default(),|native|native.bind().scripted());
+            #[cfg(not(feature="world"))]
+            let scripted:PackedInt64Array=world.call("scripted",&[]).try_to().unwrap_or_default();
             for &id in scripted.as_slice().iter().step_by(2) {
-                host.call("lane_stale", &[id.to_variant()]);
+                lane_stale(&mut host,id);
             }
         });
     }
@@ -311,7 +468,7 @@ impl GSSimWeaponSeat {
                     .and_then(|a| a.get(&vid))
                     .and_then(object);
                 let Some(mut arsenal) = arsenal else {
-                    host.call(&k.unseat, &[vid]);
+                    unseat(&mut host, id);
                     continue;
                 };
                 if !send(&mut host, id, &mut arsenal, k) {
@@ -319,7 +476,7 @@ impl GSSimWeaponSeat {
                         "gs-sim refused an arsenal (player {id}): the script takes its turns"
                     );
                     host.call(&k.say_once, &[GString::from(&why).to_variant()]);
-                    host.call(&k.unseat, &[vid]);
+                    unseat(&mut host, id);
                 }
             }
         });

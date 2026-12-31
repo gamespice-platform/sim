@@ -192,7 +192,12 @@ impl GSSimFcGunTurns {
                     .and_then(|n| n.try_to::<i64>().ok())
                     .unwrap_or(-1);
                 if number >= 0 {
-                    world.call(&k.set_fired_with, &[id.to_variant(), number.to_variant()]);
+                    #[cfg(feature = "world")]
+                    if let Ok(mut native) = world.clone().try_cast::<crate::world::GSSimWorld>() {
+                        native.bind_mut().set_fired_with(id, number);
+                        continue;
+                    }
+                    world.call(&k.set_fired_with, &vslice![id, number]);
                 }
             }
         });
@@ -317,7 +322,7 @@ impl GSSimFcGunTurns {
                 let mut outcome = if by_script.contains_key(&key) {
                     let mut p = player.clone();
                     let took = p.call(&k.owed_turn, &[tick.to_variant()]);
-                    guns.call(&k.lane_stale, &[key]);
+                    crate::gs_weapon::seat::lane_stale(&mut guns, id);
                     took.try_to::<Option<Obj>>().ok().flatten()
                 } else {
                     self.ended.set(self.ended.get() + 1);
@@ -366,7 +371,7 @@ impl GSSimFcGunTurns {
         crate::calls::hit("GSSimFcGunTurns.all_stale");
         KEYS.with(|k| {
             for id in players.keys_array().iter_shared() {
-                guns.call(&k.lane_stale, &[id]);
+                crate::gs_weapon::seat::lane_stale(&mut guns, id.to::<i64>());
             }
         });
     }
@@ -490,7 +495,10 @@ fn say_used(
         let mut event = VarDictionary::new();
         event.set(&"event".to_variant(), &"bash".to_variant());
         event.set(&"weapon".to_variant(), &weapon.to_variant());
-        outcome.call(&k.add_event, &[event.to_variant()]);
+        outcome
+            .get("events")
+            .to::<Array<VarDictionary>>()
+            .push(&event);
     } else {
         let shot = read::<StringName>(&outcome, &k.kind) == k.shot;
         let cells = row.and_then(|at| fired.get(at as usize..at as usize + QUICK + 1));

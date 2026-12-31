@@ -61,7 +61,7 @@ pub(super) fn tell_sprint(rig: &Gd<Object>, on: &Variant) {
 }
 
 /// The sprint carry over the hip hold by pose: offset in metres, then rotation in degrees.
-pub(super) fn sprint_carry(pose: &str) -> (Vector3, Vector3) {
+pub(crate) fn sprint_carry(pose: &str) -> (Vector3, Vector3) {
     let (offset, turn) = match pose {
         "pistol" => ([-0.04, -0.02, 0.05], [28.0, 18.0, -14.0]),
         "melee" => ([0.05, -0.19, 0.03], [-22.0, -8.0, -5.0]),
@@ -153,7 +153,7 @@ impl GSSimRigHooks {
                     .as_ref()
                     .and_then(|p| p.get(&"ads".to_variant()))
                     .unwrap_or_default();
-                rules.call(&k.set_def_row, &[def.get(&k.id), row]);
+                super::ads::set_row(&rules, &def.get(&k.id).to(), &row);
             }
             if let Some(mut view) = held::<Object>(&rig, &k._view) {
                 view.call(&k.equip, &[view_art.to_variant()]);

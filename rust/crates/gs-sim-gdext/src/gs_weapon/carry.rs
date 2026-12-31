@@ -354,6 +354,37 @@ pub(crate) fn modes_count(arsenal: &Obj, def: &Obj) -> usize {
 static AMMO: Stock = Stock::new("gs_weapon_ammo.gd", &["count", "cap", "add", "_bump"]);
 static RESERVE: Stock = Stock::new("gs_weapon_arsenal.gd", &["ammo", "add_ammo"]);
 
+pub(crate) fn set_pool(ammo: &mut Obj, pool: &Variant, amount: i64, cap: bool) {
+    if !AMMO.extends(ammo) || AMMO.own(ammo) != 0 {
+        ammo.call(
+            if cap { "set_cap" } else { "set_count" },
+            &vslice![pool, amount],
+        );
+        return;
+    }
+    let mut values = ammo
+        .get(if cap { "_caps" } else { "_pools" })
+        .to::<VarDictionary>();
+    let clamped = amount.max(0);
+    if values
+        .get(pool)
+        .is_none_or(|old| old.to::<i64>() != clamped)
+    {
+        super::lanes::bump(ammo.get("revision_box").to())
+    }
+    values.set(pool, clamped);
+    if cap && amount > 0 {
+        let mut counts = ammo.get("_pools").to::<VarDictionary>();
+        if counts
+            .get(pool)
+            .is_some_and(|have| have.to::<i64>() > amount)
+        {
+            counts.set(pool, amount);
+            super::lanes::bump(ammo.get("revision_box").to());
+        }
+    }
+}
+
 pub(crate) fn counts(arsenal: &Obj, pool: &StringName) -> (i64, i64) {
     let ammo = if RESERVE.own(arsenal) & 1 != 0 || !RESERVE.extends(arsenal) {
         arsenal.clone().call("ammo", &[])

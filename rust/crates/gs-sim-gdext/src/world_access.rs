@@ -64,7 +64,7 @@ impl GSSimWorld {
     /// fitted during a match is one. Returns the number of the first, -1 (and nothing added) when one was not
     /// understood.
     #[func]
-    fn append_weapons(&mut self, weapons: AnyArray) -> i64 {
+    pub(crate) fn append_weapons(&mut self, weapons: AnyArray) -> i64 {
         crate::calls::hit("GSSimWorld.append_weapons");
         let first = self.world.defs.len();
         let read: Option<Vec<_>> = weapons
@@ -85,7 +85,7 @@ impl GSSimWorld {
 
     /// Replaces the numbers of weapon [param weapon] in place, for everyone who carries it: a tuning edit.
     #[func]
-    fn replace_weapon(&mut self, weapon: i64, row: AnyDictionary) -> bool {
+    pub(crate) fn replace_weapon(&mut self, weapon: i64, row: AnyDictionary) -> bool {
         crate::calls::hit("GSSimWorld.replace_weapon");
         let row = any_dict::read(row);
         let Some(at) = usize::try_from(weapon)
@@ -168,7 +168,7 @@ impl GSSimWorld {
 
     /// Takes a row of [method clocks]. Whether it was one; a bad row changes nothing.
     #[func]
-    fn set_clocks(&mut self, id: i64, row: PackedFloat64Array) -> bool {
+    pub(crate) fn set_clocks(&mut self, id: i64, row: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimWorld.set_clocks");
         let row = row.as_slice();
         if row.len() != CLOCK_ROW {
@@ -201,7 +201,7 @@ impl GSSimWorld {
     /// Player [param id] carries exactly these rows of [method held] from now on. Whether they were all weapons this
     /// world knows, one per slot; otherwise nothing changes.
     #[func]
-    fn set_held(&mut self, id: i64, rows: PackedFloat64Array) -> bool {
+    pub(crate) fn set_held(&mut self, id: i64, rows: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimWorld.set_held");
         let known = self.world.defs.len();
         let player = self.slot_of(id).and_then(|s| self.world.player_mut(s));
@@ -219,7 +219,7 @@ impl GSSimWorld {
 
     /// Replaces every pool of player [param id] with `[count, cap]` rows. Announces nothing.
     #[func]
-    fn set_pools(&mut self, id: i64, rows: PackedInt64Array) -> bool {
+    pub(crate) fn set_pools(&mut self, id: i64, rows: PackedInt64Array) -> bool {
         crate::calls::hit("GSSimWorld.set_pools");
         let rows = rows.as_slice();
         if !rows.len().is_multiple_of(2) {
@@ -241,7 +241,7 @@ impl GSSimWorld {
     /// The weapon id player [param id]'s client says it fired, for the next [method turns] only; -1 = it says nothing.
     /// It ends a switch to that weapon that has all but run its time.
     #[func]
-    fn set_fired_with(&mut self, id: i64, weapon: i64) -> bool {
+    pub(crate) fn set_fired_with(&mut self, id: i64, weapon: i64) -> bool {
         crate::calls::hit("GSSimWorld.set_fired_with");
         let Some(p) = self.slot_of(id).and_then(|s| self.world.player_mut(s)) else {
             return false;

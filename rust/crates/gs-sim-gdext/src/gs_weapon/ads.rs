@@ -27,6 +27,7 @@ static RULES: Stock = Stock::new(
         "scope_lens_min_for",
         "aim_zoom_for",
         "aim_arms_for",
+        "set_def_row",
     ],
 );
 static VIEW: Stock = Stock::new("aw_view_model.gd", &["zoom_scales", "_wall_numbers"]);
@@ -42,6 +43,65 @@ const NUMBERS: u32 = !255;
 
 fn owns(rules: &Obj, hook: u32) -> bool {
     !RULES.extends(rules) || RULES.own(rules) & hook != 0
+}
+
+pub(crate) fn set_row(rules: &Obj, id: &StringName, row: &Variant) {
+    if owns(rules, 1 << 21) {
+        rules.clone().call("set_def_row", &vslice![id, row]);
+        return;
+    }
+    stock_set_row(rules, id, row)
+}
+
+pub(super) fn stock_set_row(rules: &Obj, id: &StringName, row: &Variant) {
+    let key = GString::from(id);
+    let mut source = rules.get("_def_row_from").to::<VarDictionary>();
+    if source.get(&key).is_some_and(|value| value == *row) {
+        return;
+    }
+    let mut clean = VarDictionary::new();
+    if let Ok(row) = row.try_to::<VarDictionary>() {
+        source.set(&key, row.duplicate_deep());
+        let specs = rules.get("_specs").to::<VarDictionary>();
+        for (name, value) in row.iter_shared() {
+            let Some(spec) = specs
+                .get(&name)
+                .and_then(|v| v.try_to::<VarDictionary>().ok())
+            else {
+                continue;
+            };
+            let kind = spec.at("default").get_type();
+            match kind {
+                VariantType::BOOL if value.get_type() == kind => clean.set(name, value),
+                VariantType::STRING
+                    if value.get_type() == kind
+                        && Color::from_html(&value.to::<GString>()).is_some() =>
+                {
+                    clean.set(name, value)
+                }
+                _ if matches!(value.get_type(), VariantType::FLOAT | VariantType::INT)
+                    && !matches!(kind, VariantType::BOOL | VariantType::STRING) =>
+                {
+                    let number = crate::game_frame::float(&value);
+                    if number >= spec.at("min").to::<f64>() && number <= spec.at("max").to::<f64>()
+                    {
+                        clean.set(name, number)
+                    }
+                }
+                _ => {}
+            }
+        }
+    } else {
+        source.set(&key, row)
+    }
+    let mut rows = rules.get("def_rows").to::<VarDictionary>();
+    if clean.is_empty() {
+        rows.remove(&key);
+    } else {
+        rows.set(&key, clean)
+    }
+    let rev = rules.get("revision").to::<i64>() + 1;
+    rules.clone().set("revision", &rev.to_variant());
 }
 
 fn base(rules: &mut Obj, id: &StringName, key: &GString) -> Variant {

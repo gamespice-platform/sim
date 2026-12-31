@@ -21,6 +21,11 @@ impl GSSimWeaponViewHooks {
     }
 
     #[func]
+    fn set_def_row(rules: Gd<Object>, id: StringName, row: Variant) {
+        super::ads::stock_set_row(&rules, &id, &row)
+    }
+
+    #[func]
     fn view_row(rules: Gd<Object>, id: StringName) -> Variant {
         crate::calls::hit("GSSimWeaponViewHooks.view_row");
         super::ads::stock_view_row(&rules, &id)

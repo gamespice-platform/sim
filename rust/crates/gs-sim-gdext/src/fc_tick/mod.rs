@@ -29,7 +29,7 @@ pub(crate) mod fleet;
 mod follow;
 mod game;
 mod glow;
-mod gun_turn;
+pub(crate) mod gun_turn;
 mod horde;
 pub(crate) mod hulls;
 mod input;

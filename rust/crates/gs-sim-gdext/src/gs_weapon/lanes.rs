@@ -38,7 +38,16 @@ pub(super) fn bump(mut box_: VarArray) {
         native.bind_mut().lane_stale(slot);
         return;
     }
-    table.call("lane_stale", &[slot.to_variant()]);
+    if table.get_script().is_some_and(|script| {
+        script
+            .get_path()
+            .to_string()
+            .ends_with("/gs_weapon_native_world.gd")
+    }) {
+        super::seat::lane_stale(&mut table, slot);
+    } else {
+        table.call("lane_stale", &vslice![slot]);
+    }
 }
 
 fn revision(arsenal: &Obj) -> i64 {
@@ -80,7 +89,7 @@ pub(super) fn current(arsenal: &Obj) -> PackedInt64Array {
     }
 }
 
-pub(super) fn table(arsenal: &mut Obj, table: &Variant, slot: i64) {
+pub(crate) fn table(arsenal: &mut Obj, table: &Variant, slot: i64) {
     if ARSENAL.own(arsenal) & 8 != 0 {
         arsenal.call("_table_is", &[table.clone(), slot.to_variant()]);
         return;

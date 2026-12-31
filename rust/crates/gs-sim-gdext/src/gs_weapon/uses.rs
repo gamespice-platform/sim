@@ -304,6 +304,65 @@ impl<'a> Weapon<'a> {
     }
 }
 
+pub(super) fn definition_rows(
+    defs: &Obj,
+    def: &Obj,
+    arsenal: &Obj,
+    b: &Obj,
+) -> (PackedFloat64Array, PackedFloat64Array) {
+    KEYS.with(|k| {
+        let mut h = defs
+            .get("_hitscan_type")
+            .to::<Obj>()
+            .call("new", &[])
+            .to::<Obj>();
+        h.set("def", &def.to_variant());
+        h.set("arsenal", &arsenal.to_variant());
+        let w = Weapon {
+            behaviour: h.clone(),
+            arsenal: Some(arsenal.clone()),
+            def: def.clone(),
+            id: def.get("id").to(),
+            b: Some(b.clone()),
+            k,
+        };
+        let tuning = super::spread::definition_row(&mut h, def, b);
+        let rules = w
+            .any_rules()
+            .unwrap_or_else(|| defs.get("_recoil_type").to::<Obj>().call("new", &[]).to());
+        let enabled = rules.get("enabled").booleanize();
+        let factor = |key: &str| {
+            if enabled {
+                rules.get(key).to::<f64>()
+            } else {
+                1.0
+            }
+        };
+        let mut row = Vec::with_capacity(23);
+        row.extend([
+            f64::from(enabled),
+            num(b, &k.recoil_pitch),
+            num(b, &k.recoil_yaw),
+            factor("vertical"),
+            factor("horizontal"),
+        ]);
+        row.extend(w.recoil_row(b, &rules, w.own_posture(b)));
+        (tuning, PackedFloat64Array::from(row.as_slice()))
+    })
+}
+
+pub(crate) fn strike(behaviour: &mut Obj) -> Variant {
+    let mut strike = behaviour.get("strike_type");
+    if strike.is_nil() {
+        strike = behaviour
+            .get("_damage_type")
+            .to::<Obj>()
+            .call("strike", &[]);
+        behaviour.set("strike_type", &strike);
+    }
+    strike
+}
+
 /// A use's context.
 struct Use {
     entity: i64,
@@ -576,14 +635,7 @@ impl GSSimWeaponUse {
                 11.0,
                 true,
             );
-            let mut strike = behaviour.get("strike_type");
-            if strike.is_nil() {
-                strike = behaviour
-                    .get("_damage_type")
-                    .to::<Obj>()
-                    .call("strike", &[]);
-                behaviour.set("strike_type", &strike);
-            }
+            let strike = strike(&mut behaviour);
             if !strike.is_nil() {
                 shot.set("damage_type", &strike)
             }

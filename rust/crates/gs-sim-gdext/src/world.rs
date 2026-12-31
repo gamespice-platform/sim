@@ -255,7 +255,7 @@ impl GSSimWorld {
 
     /// The players this world runs. False when [param state] has no motor to read their bodies from.
     #[func]
-    fn bind_players(&mut self, state: Gd<GSSimPlayerState>) -> bool {
+    pub(crate) fn bind_players(&mut self, state: Gd<GSSimPlayerState>) -> bool {
         crate::calls::hit("GSSimWorld.bind_players");
         let ok = state.bind().motor.is_some();
         self.state = ok.then_some(state);
@@ -265,7 +265,7 @@ impl GSSimWorld {
     /// The weapons, in the order every other call numbers them. False, and the held ones kept, when one was not
     /// understood (the error names it). Only while nobody carries any; [method append_weapons] adds more later.
     #[func]
-    fn set_weapons(&mut self, weapons: AnyArray) -> bool {
+    pub(crate) fn set_weapons(&mut self, weapons: AnyArray) -> bool {
         crate::calls::hit("GSSimWorld.set_weapons");
         let read: Option<Vec<_>> = weapons
             .iter_shared()
@@ -288,7 +288,7 @@ impl GSSimWorld {
 
     /// The spread rules (empty = none), whether the arsenals track a crosshair cone, and the tick rate.
     #[func]
-    fn set_spread(&mut self, rules: PackedFloat64Array, cone: bool, rate: i64) -> bool {
+    pub(crate) fn set_spread(&mut self, rules: PackedFloat64Array, cone: bool, rate: i64) -> bool {
         crate::calls::hit("GSSimWorld.set_spread");
         let held = SpreadRules::from_row(rules.as_slice());
         let ok = held.is_some() || rules.is_empty();
@@ -337,7 +337,7 @@ impl GSSimWorld {
     /// The damage types, in the order every other call numbers them, and the scale per hit group (by group number, a
     /// negative one keeps the standard scale).
     #[func]
-    fn set_damage_types(&mut self, types: AnyArray, groups: PackedFloat64Array) -> bool {
+    pub(crate) fn set_damage_types(&mut self, types: AnyArray, groups: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimWorld.set_damage_types");
         let read: Option<Vec<_>> = types
             .iter_shared()
@@ -419,7 +419,7 @@ impl GSSimWorld {
     /// Player [param id] carries weapons from now on, under [param rules] (`world_read::arsenal_rules`), none yet.
     /// False when the player is not in the bound state or a rule was not understood.
     #[func]
-    fn add_player(&mut self, id: i64, rules: AnyDictionary) -> bool {
+    pub(crate) fn add_player(&mut self, id: i64, rules: AnyDictionary) -> bool {
         crate::calls::hit("GSSimWorld.add_player");
         let rules = any_dict::read(rules);
         let (Some(slot), Some(rules)) = (self.slot_of(id), read::arsenal_rules(&rules)) else {
@@ -431,7 +431,7 @@ impl GSSimWorld {
 
     /// Forgets player [param id]. Before the player leaves the bound state, whose slot is used again.
     #[func]
-    fn remove_player(&mut self, id: i64) -> bool {
+    pub(crate) fn remove_player(&mut self, id: i64) -> bool {
         crate::calls::hit("GSSimWorld.remove_player");
         self.rings.forget(id);
         #[cfg(all(feature = "arms", feature = "world_hold"))]
@@ -866,7 +866,7 @@ impl GSSimWorld {
 
     /// No weapon turn while true (a freeze, a menu, a dead player).
     #[func]
-    fn set_disabled(&mut self, id: i64, disabled: bool) -> bool {
+    pub(crate) fn set_disabled(&mut self, id: i64, disabled: bool) -> bool {
         crate::calls::hit("GSSimWorld.set_disabled");
         self.with_arsenal(id, |a, _, _| a.disabled = disabled)
             .is_some()
@@ -874,7 +874,7 @@ impl GSSimWorld {
 
     /// No shot or reload while true; switching goes on (a round's freeze).
     #[func]
-    fn set_holds_fire(&mut self, id: i64, held: bool) -> bool {
+    pub(crate) fn set_holds_fire(&mut self, id: i64, held: bool) -> bool {
         crate::calls::hit("GSSimWorld.set_holds_fire");
         self.with_arsenal(id, |a, _, _| a.holds_fire = held)
             .is_some()

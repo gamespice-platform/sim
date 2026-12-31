@@ -493,3 +493,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 488 | Dispatch bot coasting, recoil, contact plans, intent merging and command tables in Rust. |
 | 489 | Use native interpolation buffers, view targets and counters. |
 | 490 | Drive network prediction and correction reporting from Rust. |
+| 491 | Run native weapon definitions, world seat updates, rig clocks and wall handling. |

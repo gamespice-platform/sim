@@ -1,10 +1,6 @@
-//! The rest of `GSWeaponNativeWorld`: what a tuning edit or a new weapon sends the world (`_resend_tuned`,
-//! `_send_defs`, `_send_spread`) and the slots a turn's moved weapons are rebuilt into (`_rebuild`). Aiming on a
-//! client in the server's process scales a tuning field and puts it back every tick. `defs.row_of` stays the script's:
-//! it asks the weapon's behaviour and calls the game's `extend` hook.
+//! The GSWeaponNativeWorld rows that moved since the last turn, and its rebuilt slots.
 
 use godot::builtin::{AnyArray, AnyDictionary, VariantType};
-use godot::classes::ResourceLoader;
 use godot::prelude::*;
 
 const HELD: usize = 14;
@@ -57,8 +53,22 @@ fn spread_row(arsenal: &Gd<Object>) -> PackedFloat64Array {
     ] {
         row.push(f(&r, n));
     }
-    let recovery = r.call("recovery_per_tick", &[arsenal.get("tick_rate")]);
-    row.push(recovery.try_to::<f64>().unwrap_or(0.0));
+    static SPREAD: crate::stock::Stock =
+        crate::stock::Stock::new("gs_weapon_spread_rules.gd", &["recovery_per_tick"]);
+    let rate = int(&arsenal.get("tick_rate")).max(1) as f64;
+    let recovery = f(&r, "recovery");
+    if SPREAD.own(&r) != 0 {
+        row.push(
+            r.call("recovery_per_tick", &[arsenal.get("tick_rate")])
+                .to(),
+        );
+    } else {
+        row.push(if recovery > 0.0 {
+            recovery / rate
+        } else {
+            1000.0
+        })
+    }
     row.push(f(&r, "max_spread"));
     PackedFloat64Array::from(&row[..])
 }
@@ -82,7 +92,17 @@ pub(super) fn send_spread(host: &mut Gd<Object>, arsenal: &Gd<Object>) {
     let Some(mut world) = object(host.get("world")) else {
         return;
     };
-    if !world.call("set_spread", &[spread, cone, rate]).booleanize() {
+    #[cfg(feature = "world")]
+    let ok = if let Ok(mut native) = world.clone().try_cast::<crate::world::GSSimWorld>() {
+        native
+            .bind_mut()
+            .set_spread(spread.to(), cone.to(), rate.to())
+    } else {
+        world.call("set_spread", &[spread, cone, rate]).booleanize()
+    };
+    #[cfg(not(feature = "world"))]
+    let ok = world.call("set_spread", &[spread, cone, rate]).booleanize();
+    if !ok {
         say(host, "gs-sim did not take the spread rules");
     }
 }
@@ -96,11 +116,17 @@ fn send_types(host: &mut Gd<Object>, defs: &mut Gd<Object>) {
     let Some(mut world) = object(host.get("world")) else {
         return;
     };
-    let rows = defs.call("type_rows", &[]);
-    if !world
-        .call("set_damage_types", &[rows, host.get("hit_groups")])
-        .booleanize()
-    {
+    let rows = super::definitions::type_rows(defs).to_variant();
+    let groups = host.get("hit_groups");
+    #[cfg(feature = "world")]
+    let ok = if let Ok(mut native) = world.clone().try_cast::<crate::world::GSSimWorld>() {
+        native.bind_mut().set_damage_types(rows.to(), groups.to())
+    } else {
+        world.call("set_damage_types", &[rows, groups]).booleanize()
+    };
+    #[cfg(not(feature = "world"))]
+    let ok = world.call("set_damage_types", &[rows, groups]).booleanize();
+    if !ok {
         say(host, "gs-sim did not take the damage types");
     }
 }
@@ -123,10 +149,15 @@ fn take_rows(host: &mut Gd<Object>, fresh: &Array<VarDictionary>) -> bool {
     };
     let sent = len(host, "_sent") as i64;
     if sent == 0 {
-        if world
-            .call("set_weapons", &[fresh.to_variant()])
-            .booleanize()
-        {
+        #[cfg(feature = "world")]
+        let ok = if let Ok(mut native) = world.clone().try_cast::<crate::world::GSSimWorld>() {
+            native.bind_mut().set_weapons(fresh.to_variant().to())
+        } else {
+            world.call("set_weapons", &vslice![fresh]).booleanize()
+        };
+        #[cfg(not(feature = "world"))]
+        let ok = world.call("set_weapons", &vslice![fresh]).booleanize();
+        if ok {
             return true;
         }
         say(
@@ -137,8 +168,15 @@ fn take_rows(host: &mut Gd<Object>, fresh: &Array<VarDictionary>) -> bool {
     }
     // No rows adds nothing and answers the next number.
     let none = Array::<VarDictionary>::new();
-    let next = int(&world.call("append_weapons", &[none.to_variant()]));
-    if next == sent && int(&world.call("append_weapons", &[fresh.to_variant()])) == next {
+    let mut append = |rows: &Array<VarDictionary>| {
+        #[cfg(feature = "world")]
+        if let Ok(mut native) = world.clone().try_cast::<crate::world::GSSimWorld>() {
+            return native.bind_mut().append_weapons(rows.to_variant().to());
+        }
+        int(&world.call("append_weapons", &vslice![rows]))
+    };
+    let next = append(&none);
+    if next == sent && append(fresh) == next {
         return true;
     }
     say(
@@ -165,7 +203,7 @@ pub(super) fn send_defs(host: &mut Gd<Object>, arsenal: &Gd<Object>) -> bool {
     }
     let mut fresh = Array::<VarDictionary>::new();
     for i in sent..all.len() {
-        let row = defs.call("row_of", &[all.at(i), arsenal.to_variant()]);
+        let row = super::definitions::row_of(&mut defs, &all.at(i).to(), arsenal).to_variant();
         fresh.push(&row.try_to::<VarDictionary>().unwrap_or_default());
     }
     send_types(host, &mut defs);
@@ -224,16 +262,25 @@ pub(super) fn resend_tuned(host: &mut Gd<Object>) {
         }
         stamps[i] = now;
         moved = true;
-        let row = defs.call("row_of", &[def.clone(), arsenal.to_variant()]);
+        let row = super::definitions::row_of(&mut defs, &def.to(), &arsenal).to_variant();
         let index = (i as i64).to_variant();
         if row == kept.call("get", std::slice::from_ref(&index)) {
             continue;
         }
         send_types(host, &mut defs);
-        if world
-            .call("replace_weapon", &[index.clone(), row.clone()])
-            .booleanize()
-        {
+        #[cfg(feature = "world")]
+        let ok = if let Ok(mut native) = world.clone().try_cast::<crate::world::GSSimWorld>() {
+            native.bind_mut().replace_weapon(i as i64, row.to())
+        } else {
+            world
+                .call("replace_weapon", &vslice![index, row])
+                .booleanize()
+        };
+        #[cfg(not(feature = "world"))]
+        let ok = world
+            .call("replace_weapon", &vslice![index, row])
+            .booleanize();
+        if ok {
             kept.call("set", &[index, row]);
         } else {
             let id = object(def).map_or_else(String::new, |d| d.get("id").to_string());
@@ -274,7 +321,6 @@ pub(crate) fn rebuild(host: &Gd<Object>, held: &[f64], arsenal: &mut Gd<Object>)
     }
     let mut slots = VarDictionary::new();
     let mut shelf = VarDictionary::new();
-    let mut maker: Option<Gd<Object>> = None;
     for row in held.as_chunks::<HELD>().0 {
         let index = row[2] as usize;
         if index >= all.len() {
@@ -296,18 +342,14 @@ pub(crate) fn rebuild(host: &Gd<Object>, held: &[f64], arsenal: &mut Gd<Object>)
                 let Some(made) = object(made).filter(|m| m.get("ok").booleanize()) else {
                     return false;
                 };
-                if maker.is_none() {
-                    maker = ResourceLoader::singleton()
-                        .load("res://addons/gs_weapon/core/gs_weapon_slot.gd")
-                        .map(|s| s.upcast::<Object>());
-                }
-                let Some(piece) = maker
-                    .as_mut()
-                    .and_then(|m| object(m.call("make", &[def, made.get("value")])))
+                let Some(mut piece) = object(arsenal.get("_slot_type"))
+                    .and_then(|mut class| object(class.call("new", &[])))
                 else {
                     return false;
                 };
-                let mut piece = piece;
+                piece.set("def", &def);
+                piece.set("behaviour", &made.get("_value"));
+                piece.set("magazine", &def_object.get("magazine"));
                 piece.set("revision_box", &arsenal.get("_revision_box"));
                 piece
             }
@@ -326,6 +368,7 @@ pub(crate) fn rebuild(host: &Gd<Object>, held: &[f64], arsenal: &mut Gd<Object>)
     }
     arsenal.set("_slots", &slots.to_variant());
     arsenal.set("_shelf", &shelf.to_variant());
-    arsenal.call("_bump_revision", &[]);
+    super::lanes::bump(arsenal.get("_revision_box").to());
+    arsenal.emit_signal("held_changed", &[]);
     true
 }

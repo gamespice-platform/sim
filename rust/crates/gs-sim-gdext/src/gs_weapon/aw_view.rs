@@ -256,7 +256,7 @@ fn charge_fx(mut fx: Gd<Node3D>, fraction: f64) {
     }
 }
 
-pub(super) fn art_table(rig: &Obj) -> Option<VarDictionary> {
+pub(crate) fn art_table(rig: &Obj) -> Option<VarDictionary> {
     let mut table = rig.get("_art_table").try_to::<Obj>().ok()?;
     let mut rows = table.get("_table").to::<VarDictionary>();
     if rows.is_empty() || table.get("_built_pending").booleanize() {
@@ -300,7 +300,7 @@ pub(super) fn class_preset(rig: &mut Obj, b: &Obj, def: &Obj) -> Vector3 {
 }
 
 #[cfg(feature = "world_hold")]
-pub(super) fn hip(art: &Obj, fitting: Option<Obj>) -> Option<Vector3> {
+pub(crate) fn hip(art: &Obj, fitting: Option<Obj>) -> Option<Vector3> {
     if !ART.extends(art) || ART.own(art) != 0 {
         return art
             .clone()

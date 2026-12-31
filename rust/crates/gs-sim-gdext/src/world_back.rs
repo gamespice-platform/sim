@@ -69,7 +69,7 @@ impl GSSimWorld {
     /// moved, added or dropped a weapon, the script's weapons are laid out first (`gs_weapon::rebuild`).
     /// Returns the players left with nothing written: that failed, or [param table] holds no weapons.
     #[func(gd_self)]
-    fn write_back(
+    pub(crate) fn write_back(
         this: Gd<Self>,
         arsenals: AnyDictionary,
         defs: AnyArray,
@@ -135,7 +135,7 @@ impl GSSimWorld {
                 if is(&told_box.at(2), table.instance_id()) {
                     told_box.set(3, id);
                 } else {
-                    arsenal.call(&n._table_is, &[table.to_variant(), id.to_variant()]);
+                    crate::gs_weapon::lanes::table(&mut arsenal, &table.to_variant(), id);
                 }
                 told_box.set(1, true);
             }
@@ -303,10 +303,10 @@ fn write_pools(n: &Names, arsenal: &Gd<Object>, rows: &[(i64, i64)], pools: &Any
             return;
         };
         if now(&ammo, &n._caps, &pool) != cap {
-            ammo.call(&n.set_cap, &[pool.clone(), cap.to_variant()]);
+            crate::gs_weapon::carry::set_pool(&mut ammo, &pool, cap, true);
         }
         if now(&ammo, &n._pools, &pool) != count {
-            ammo.call(&n.set_count, &[pool, count.to_variant()]);
+            crate::gs_weapon::carry::set_pool(&mut ammo, &pool, count, false);
         }
     }
 }

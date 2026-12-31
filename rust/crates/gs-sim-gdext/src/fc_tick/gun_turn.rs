@@ -18,6 +18,9 @@ use crate::{
     world::GSSimWorld,
 };
 
+#[cfg(all(feature = "world", feature = "present", feature = "players"))]
+pub(crate) mod weapon_rows;
+
 type Obj = Gd<Object>;
 
 /// Ticks without a usable player state before the reason is logged; a join or leave costs one.
@@ -123,7 +126,10 @@ fn seat(game: &Obj, rust: &Obj, guns: &mut Obj, tick: &Variant) -> Option<()> {
         for &row in fresh.as_slice() {
             let row = row as usize;
             if let (Some(&id), Some(player)) = (known.as_slice().get(row), roster.get(row)) {
-                guns.call("_seat", &[id.to_variant(), player]);
+                #[cfg(all(feature = "world", feature = "present", feature = "players"))]
+                weapon_rows::seat_player(guns, id, &player);
+                #[cfg(not(all(feature = "world", feature = "present", feature = "players")))]
+                guns.call("_seat", &vslice![id, player]);
             }
         }
     }
@@ -390,9 +396,10 @@ fn send(guns: &mut Obj, shots: &Obj, world: &mut Gd<GSSimWorld>, t: &mut Orders)
         if int(&guns.get("_strike")) < 0
             && let Some(mut bash) = path(first, &["weapons", "_bash"])
         {
-            let kind = bash.call("_strike_type", &[]);
-            let strike = object(&t.exporter, "defs")?.call("type_of", &[kind]);
-            guns.set("_strike", &strike);
+            let kind = crate::gs_weapon::strike(&mut bash);
+            let strike =
+                crate::gs_weapon::definitions::type_of(&mut object(&t.exporter, "defs")?, &kind);
+            guns.set("_strike", &strike.to_variant());
         }
         tell_walls(guns, first);
     }
@@ -472,8 +479,23 @@ fn tell_walls(guns: &Obj, first: &Obj) {
         .and_then(|p| p.get_world_3d())
         .map(|space| space.upcast::<Object>());
     let bound = global("AwWallSlam").map(|slam| slam.get("bound_first"));
-    if object(&walls, "_space") != space || bound.is_some_and(|bound| bound != walls.get("_bound"))
+    if object(&walls, "_space") != space
+        || bound
+            .as_ref()
+            .is_some_and(|bound| *bound != walls.get("_bound"))
     {
+        #[cfg(all(feature = "world", feature = "arms", feature = "world_hold"))]
+        if let Some(mut world) = object(&walls, "_world")
+            .and_then(|world| world.try_cast::<crate::world::GSSimWorld>().ok())
+        {
+            let bound = bound.map_or_else(|| walls.get("_bound").booleanize(), |v| v.booleanize());
+            walls.set("_space", &space.to_variant());
+            walls.set("_bound", &bound.to_variant());
+            world
+                .bind_mut()
+                .set_wall_rules(space.and_then(|world| world.try_cast().ok()), bound);
+            return;
+        }
         walls.call("prepare", &[first.to_variant()]);
     }
 }

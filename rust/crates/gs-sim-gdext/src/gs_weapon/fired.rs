@@ -150,6 +150,14 @@ fn round_for(
     {
         return Some(round);
     }
+    static TYPES: crate::stock::Stock =
+        crate::stock::Stock::new("gs_weapon_ammo_types.gd", &["type_for_weapon"]);
+    if TYPES.extends(&types)
+        && TYPES.own(&types) == 0
+        && let Some(cached) = types.get("_for_weapon").to::<VarDictionary>().get(weapon)
+    {
+        return object(cached);
+    }
     object(&types.call(&k.type_for_weapon, &[weapon.to_variant()]))
 }
 
@@ -305,7 +313,7 @@ impl GSSimWeaponFired {
         } else {
             ("charge", f[43].to_variant())
         };
-        s.get(&k.meta).call(&k.set, &[key.to_variant(), value]);
+        s.get(&k.meta).to::<VarDictionary>().set(key, value);
         Some(s)
     }
 

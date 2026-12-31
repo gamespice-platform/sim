@@ -118,7 +118,7 @@ impl GSSimFcGunOrders {
 
     /// The rig's own clocks of player [param id], columns 14 to 22 of a `GSSimWorld` clock row.
     #[func]
-    fn rig_out(
+    pub(crate) fn rig_out(
         &self,
         id: i64,
         mut clocks: PackedFloat64Array,
