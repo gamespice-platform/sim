@@ -64,6 +64,11 @@ static ART: Stock = Stock::new(
 );
 const TABLE: &str = "res://addons/zee_weapons/art/zee_weapon_art_table.gd";
 
+#[cfg(feature = "world_hold")]
+pub(crate) fn top_for_warm(view: &mut Obj, root: Gd<Node>) {
+    super::materials::on_top(view, root, true);
+}
+
 pub(crate) fn table() -> Option<VarDictionary> {
     let mut class = godot::tools::try_load::<Script>(TABLE).ok()?;
     let rows = class.get("_table").to::<VarDictionary>();

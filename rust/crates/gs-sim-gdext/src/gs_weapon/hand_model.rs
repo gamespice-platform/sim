@@ -76,7 +76,7 @@ fn empty(view: &mut Obj, zee: bool) {
     view.set("_muzzle", &Vector3::ZERO.to_variant());
 }
 
-fn clear(view: &mut Obj, zee: bool) {
+pub(crate) fn clear(view: &mut Obj, zee: bool) {
     let custom = if zee {
         ZEE.own(view) & 2 != 0
     } else {

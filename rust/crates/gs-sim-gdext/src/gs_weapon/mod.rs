@@ -103,7 +103,7 @@ pub(crate) mod lanes;
 mod rig_hooks;
 pub(crate) use rig_hooks::sprint_carry;
 #[cfg(feature = "world_hold")]
-mod measure;
+pub(crate) mod measure;
 pub(crate) mod rig_turn;
 pub(crate) mod scope_lens;
 pub(crate) mod seat;

@@ -7,7 +7,6 @@ type Obj = Gd<Object>;
 type Model = Gd<Node3D>;
 const AW: &str = "res://addons/fc_weapons/view/aw_sight_fit.gd";
 const ZEE: &str = "res://addons/zee_weapons/view/zee_sight_fit.gd";
-const IRON: &str = "res://addons/gs_weapon/view/gs_weapon_iron_sight.gd";
 const OWN: &str = "res://addons/zee_weapons/view/zee_own_sight.gd";
 const RULES: &str = "res://addons/fc_weapons/content/aw_ads_rules.gd";
 const ZEE_RULES: &str = "res://addons/zee_weapons/content/zee_ads_rules.gd";
@@ -125,15 +124,10 @@ fn zee_measure(
     if let Some(value) = cache.get(&key) {
         return value.to::<VarDictionary>().duplicate_deep();
     }
-    if fit.get("defer_measure").booleanize()
-        && fit.get("sight_job").booleanize()
-        && fit.call("job_ready", &[]).booleanize()
-        && let Some(mut iron) = script(IRON)
-        && let Ok(mut job) = iron
-            .call("measure_job", &vslice![weapon, holder, forward])
-            .try_to::<Obj>()
-    {
-        job.call("step", &vslice![0i64]);
+    if fit.get("defer_measure").booleanize() && fit.get("sight_job").booleanize() {
+        let mut job =
+            super::measure::job::GSSimSightJob::start(weapon.clone().upcast(), holder, forward);
+        job.bind_mut().step(0);
         fit.get("deferred")
             .to::<VarArray>()
             .push(&varray![key, job].to_variant());

@@ -1,5 +1,7 @@
 //! `GSSimZeeWarm`: the start of `ZeeWeaponViewWarm`, the warm-up of first-person weapon views under the loading cover.
 
+mod prepare;
+mod tick;
 use godot::builtin::AnyArray;
 use godot::classes::{Camera3D, Node, Node3D, Script, Time};
 use godot::prelude::*;
@@ -41,9 +43,10 @@ impl GSSimZeeWarm {
 
     /// `ZeeWeaponViewWarm.begin` once it is wanted: puts `warm` under `camera` with a spare like `live` and starts it on
     /// `arts`, then `later`. False when there is nothing to build.
-    #[func]
+    #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
     fn begin(
+        this: Gd<Self>,
         mut warm: Gd<Node>,
         gate: Gd<Object>,
         mut camera: Gd<Camera3D>,
@@ -63,7 +66,12 @@ impl GSSimZeeWarm {
         warm.set("_camera", &camera.to_variant());
         warm.set("_arts", &arts.to_variant());
         warm.set("_later", &later.to_variant());
-        warm.call("_attach", &[gate.to_variant()]);
+        warm.set("_gate", &gate.to_variant());
+        warm.set("_gate_warms", &gate.has_method("warm_up").to_variant());
+        let progress =
+            godot::tools::try_load::<Script>("res://addons/gs_core/loading/gs_load_progress.gd")
+                .ok();
+        warm.set("_progress", &progress.to_variant());
         warm.set("_slice_msec", &slice_msec.max(1).to_variant());
         let mut script: Gd<Script> = load(VIEW_MODEL);
         let Ok(mut spare) = script.call("new", &[]).try_to::<Gd<Node3D>>() else {
@@ -79,15 +87,14 @@ impl GSSimZeeWarm {
         camera.add_child(&spare);
         warm.set("_threaded", &threaded.to_variant());
         if threaded {
-            let held = warm.get("_arts");
-            warm.call("_request_models", &[held]);
+            prepare::request(&warm, &arts);
         }
         warm.set(
             "_began_msec",
             &(Time::singleton().get_ticks_msec() as i64).to_variant(),
         );
         if arts.is_empty() {
-            warm.call("_to_play", &[]);
+            tick::to_play(&mut warm);
         } else {
             let mut gate = gate;
             warm.set("_holding", &true.to_variant());
@@ -98,12 +105,37 @@ impl GSSimZeeWarm {
                     "Preparing weapons".to_variant(),
                 ],
             );
-            warm.call("_report", &[]);
+            tick::report(&warm);
         }
-        let tick = Callable::from_object_method(&warm, "_tick");
+        if !later.is_empty() {
+            let mut live = live;
+            warm.set("_live", &live.to_variant());
+            let equipped = this.callable("equipped").bindv(&varray![&warm]);
+            live.connect("model_ready", &equipped);
+        }
+        let tick = this.callable("frame").bindv(&varray![&warm]);
         if let Some(mut tree) = warm.get_tree_or_null() {
             tree.connect("process_frame", &tick);
         }
         true
+    }
+
+    #[func]
+    fn equipped(&self, id: StringName, _weapon: Option<Gd<Node3D>>, warm: Gd<Node>) {
+        let Some(art) = crate::gs_weapon::zee::table()
+            .and_then(|rows| rows.get(&id))
+            .and_then(|v| v.try_to::<Gd<Object>>().ok())
+        else {
+            return;
+        };
+        let path = art.get("model_path").to::<GString>();
+        if !path.is_empty() {
+            warm.get("_equipped").to::<VarDictionary>().set(&path, true);
+        }
+    }
+
+    #[func(gd_self)]
+    fn frame(this: Gd<Self>, mut warm: Gd<Node>) {
+        tick::frame(&this, &mut warm);
     }
 }

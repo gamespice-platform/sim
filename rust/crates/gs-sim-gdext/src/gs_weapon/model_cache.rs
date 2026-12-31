@@ -55,7 +55,7 @@ pub(crate) fn locate(cache: &Gd<Script>, path: &str, zee: bool) -> String {
     }
     real
 }
-fn scene(cache: &mut Gd<Script>, path: &GString, zee: bool) -> Option<Gd<PackedScene>> {
+pub(crate) fn scene(cache: &mut Gd<Script>, path: &GString, zee: bool) -> Option<Gd<PackedScene>> {
     let mut scenes = cache.get("_scenes").to::<VarDictionary>();
     if let Some(hit) = scenes.get(path) {
         return hit.try_to().ok();

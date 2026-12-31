@@ -1,4 +1,5 @@
 //! Vertical sight and hand probes. A spatial grid keeps each ray's candidate triangles in mesh order.
+pub(crate) mod job;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::{ArrayMesh, Material, MeshInstance3D};
 use godot::prelude::*;
@@ -99,61 +100,7 @@ fn cell(pos: f32, origin: f32, size: f32, count: usize) -> usize {
 
 impl Grid {
     fn new(faces: Vec<Face>, forward: Vector3) -> Option<Self> {
-        let axis = forward.normalized_or_zero();
-        if axis == Vector3::ZERO || axis.y.abs() > 0.5 || faces.is_empty() {
-            return None;
-        }
-        let side = Vector3::UP.cross(axis).normalized_or_zero();
-        let mut lo = Vector3::INF;
-        let mut hi = -Vector3::INF;
-        let mut start = Vector2::INF;
-        let mut end = -Vector2::INF;
-        for face in &faces {
-            for p in face.vertices {
-                lo = lo.min(p);
-                hi = hi.max(p);
-                let along = Vector2::new(p.dot(axis), p.dot(side));
-                start = start.min(along);
-                end = end.max(along);
-            }
-        }
-        let length = end.x - start.x;
-        if length <= 0.0 || !length.is_finite() {
-            return None;
-        }
-        let size = ((hi.x - lo.x).max(hi.z - lo.z) / 24.0).max(0.000001);
-        let width = ((hi.x - lo.x) / size) as usize + 1;
-        let height = ((hi.z - lo.z) / size) as usize + 1;
-        let mut cells = vec![Vec::new(); width * height];
-        for (i, face) in faces.iter().enumerate() {
-            let [a, b, c] = face.vertices;
-            let min = a.min(b).min(c);
-            let max = a.max(b).max(c);
-            let left = cell(min.x - 0.0001, lo.x, size, width);
-            let right = cell(max.x + 0.0001, lo.x, size, width);
-            let front = cell(min.z - 0.0001, lo.z, size, height);
-            let back = cell(max.z + 0.0001, lo.z, size, height);
-            for z in front..=back {
-                for x in left..=right {
-                    cells[z * width + x].push(i);
-                }
-            }
-        }
-        Some(Self {
-            faces,
-            cells,
-            x: lo.x,
-            z: lo.z,
-            width,
-            height,
-            size,
-            axis,
-            side,
-            lo: start.x,
-            length,
-            centre: (start.y + end.y) * 0.5,
-            span: end.y - start.y,
-        })
+        job::grid(faces, forward)
     }
 
     fn hits(&self, along: f32, lateral: f32) -> impl Iterator<Item = (usize, f32)> + '_ {

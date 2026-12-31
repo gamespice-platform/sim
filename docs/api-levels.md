@@ -882,3 +882,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 877 | Handle sky arrivals, meteor audio and spark effects in Rust. |
 | 878 | Resolve mounted Zombie Zone weapon preview scripts. |
 | 879 | Move save clocks, cloud update checks, telemetry, buy windows and issuer socket polling to Rust. |
+| 880 | Drive weapon previews, sight measurements and Zee warm queues in Rust. |
