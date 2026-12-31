@@ -282,6 +282,7 @@ static INPUT: Stock = Stock::new(
         "write",
         "sanitise",
         "_sanitise",
+        "_equals",
     ],
 );
 const ROUND: u32 = 1;
@@ -470,6 +471,21 @@ impl GSSimNetInput {
         round_trip(&mut this.upcast());
     }
 
+    #[func(gd_self)]
+    fn equals(this: Gd<Self>, other: Option<Obj>) -> bool {
+        let Some(other) = other else {
+            return false;
+        };
+        let mut input = this.upcast::<Object>();
+        if INPUT.own(&input) & 512 != 0 {
+            return input.call("_equals", vslice![other]).booleanize();
+        }
+        crate::fc_command::equal(&input, &other)
+    }
+    #[func(gd_self)]
+    fn _equals(this: Gd<Self>, other: Option<Obj>) -> bool {
+        other.is_some_and(|o| crate::fc_command::equal(&this.upcast(), &o))
+    }
     #[func(gd_self)]
     fn neutral_copy(this: Gd<Self>, tick: i64) -> Option<Obj> {
         neutralised(&mut this.upcast(), tick)

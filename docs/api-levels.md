@@ -813,3 +813,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 808 | Move radio playback and input, Zombie Zone objectives and gate events into Rust. |
 | 809 | Move zombie bot loadouts, navigation and minigame command layouts into Rust. |
 | 810 | Move medieval weapon, shield and stamina decisions into Rust. |
+| 811 | Compare packed game input commands natively. |

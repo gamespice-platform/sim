@@ -151,6 +151,94 @@ pub(crate) fn bounded_wire(input: &Obj, name: &GString, value: i64) -> i64 {
         _ => value,
     }
 }
+fn close(a: f64, b: f64) -> bool {
+    a == b || (a - b).abs() < 1e-5 * a.abs().max(1.)
+}
+fn same_command(left: &Obj, right: &Obj, field: &str) -> bool {
+    let (Some(mut first), Some(second)) = (
+        crate::game_frame::obj(left, field),
+        crate::game_frame::obj(right, field),
+    ) else {
+        return false;
+    };
+    static FPS: Stock = Stock::new("gs_fps_command.gd", &["equals"]);
+    static GUN: Stock = Stock::new("gs_weapon_command.gd", &["equals"]);
+    static PIECE: Stock = Stock::new("gs_2d_command.gd", &["equals"]);
+    let stock = match field {
+        "fire" => &GUN,
+        "command" => &PIECE,
+        _ => &FPS,
+    };
+    if !stock.extends(&first) || stock.own(&first) != 0 {
+        return first.call("equals", vslice![second]).booleanize();
+    }
+    if first.get("buttons") != second.get("buttons") {
+        return false;
+    }
+    let same_vec = |field: &str| {
+        first
+            .get(field)
+            .to::<Vector2>()
+            .is_equal_approx(second.get(field).to::<Vector2>())
+    };
+    let same_number = |field: &str| close(first.get(field).to(), second.get(field).to());
+    if field == "command" {
+        return same_vec("move") && same_vec("aim") && same_number("reach");
+    }
+    let same = if field == "fire" {
+        first.get("slot") == second.get("slot")
+    } else {
+        same_vec("move")
+    };
+    same && same_number("pitch") && same_number("yaw")
+}
+pub(crate) fn equal(a: &Obj, b: &Obj) -> bool {
+    let exact = a.get_script() == b.get_script();
+    if TPL.extends(a) {
+        return exact
+            && a.get("move")
+                .to::<Vector2>()
+                .is_equal_approx(b.get("move").to::<Vector2>());
+    }
+    if HUNGRY.extends(a) {
+        return HUNGRY.extends(b) && same_command(a, b, "command");
+    }
+    let fields: &[&str] = if PACKED.extends(a) && PACKED.extends(b) {
+        if !same_command(a, b, "fire") {
+            return false;
+        }
+        &[
+            "view_lag_q",
+            "view_back",
+            "view_span",
+            "view_targets",
+            "weapon",
+        ]
+    } else if BFH.extends(a) && exact {
+        &[]
+    } else if WO.extends(a) && exact {
+        &["slot", "grab"]
+    } else if DR.extends(a) && DR.extends(b) {
+        &["slot", "use", "aim", "view_lag_q", "view_back", "view_span"]
+    } else if SC.extends(a) && SC.extends(b) {
+        &["slot", "aim", "view_lag_q", "view_back", "view_span"]
+    } else if PH.extends(a) && PH.extends(b) {
+        &["slot", "aim"]
+    } else if HS.extends(a) && HS.extends(b) {
+        &["view_lag_q", "view_back", "view_span"]
+    } else if PLAYLOT.extends(a) && PLAYLOT.extends(b) {
+        &["aim", "view_lag_q", "view_back", "view_span"]
+    } else if AIRDRIFT.extends(a) && AIRDRIFT.extends(b) {
+        &["attack", "view_lag_q", "view_back", "view_span"]
+    } else if MM.extends(a) && MM.extends(b) {
+        &["view_lag_q", "hull_lag_q", "hull_back", "hull_span"]
+    } else if ZOMBIE.extends(a) && ZOMBIE.extends(b) {
+        &["slot", "actions"]
+    } else {
+        return false;
+    };
+    same_command(a, b, "move") && fields.iter().all(|field| a.get(*field) == b.get(*field))
+}
 fn lagged(input: &Obj, mask: u32) -> bool {
     [&PLAYLOT, &AIRDRIFT, &HS, &MM, &DR, &SC]
         .iter()
