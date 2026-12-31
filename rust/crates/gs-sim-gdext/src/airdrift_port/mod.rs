@@ -16,6 +16,7 @@
 ))]
 mod client;
 mod crew;
+mod keys;
 pub(crate) mod feet;
 #[cfg(all(
     feature = "killview",

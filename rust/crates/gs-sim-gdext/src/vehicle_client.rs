@@ -1,5 +1,6 @@
 //! The vehicle client's per-frame work: the engine's voices and the chase camera.
 
+mod hud;
 use godot::classes::{AudioStreamPlayer3D, Node3D};
 use godot::prelude::*;
 

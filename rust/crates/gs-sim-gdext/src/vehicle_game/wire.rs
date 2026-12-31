@@ -246,6 +246,11 @@ pub struct GSSimVehicleTransport {}
 #[godot_api]
 impl GSSimVehicleTransport {
     #[func(gd_self)]
+    fn _draw(this: Gd<Self>, from: Obj) {
+        super::GSSimVehicleWire::mirror(from, this.upcast());
+    }
+
+    #[func(gd_self)]
     fn watch(this: Gd<Self>) {
         watch_stock(this.upcast());
     }

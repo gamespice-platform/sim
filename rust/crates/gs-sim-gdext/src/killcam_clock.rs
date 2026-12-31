@@ -5,6 +5,7 @@
 
 use godot::classes::Node;
 pub(crate) mod client;
+mod crosshair;
 use godot::prelude::*;
 
 use crate::killcam_stage::GSSimKillcamRing;
