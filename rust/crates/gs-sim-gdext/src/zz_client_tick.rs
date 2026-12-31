@@ -69,6 +69,34 @@ fn fire_held(client: &mut Obj, any: bool) -> bool {
 }
 
 /// What the command says of the sights: the view model's own state, so a toggle reaches the server too.
+fn flinch_sampler(client: &Obj) -> Variant {
+    if flag(client, "_offline")
+        && let Some(player) = obj(client, "player")
+        && let Some(sampler) = obj(&player, "sampler")
+    {
+        return sampler.to_variant();
+    }
+    client.get("_sampler")
+}
+
+pub(crate) fn flinch_hook(hook: &Callable) -> Option<Variant> {
+    static CLIENT: crate::stock::Stock = crate::stock::Stock::new(
+        "zz_client.gd",
+        &["_flinch_sampler", "_flinch_camera", "_aim_sent"],
+    );
+    let method = hook.method_name()?;
+    let mut client = hook.object()?;
+    if !CLIENT.extends(&client) || CLIENT.own(&client) != 0 {
+        return None;
+    }
+    match method.to_string().as_str() {
+        "_flinch_sampler" => Some(flinch_sampler(&client)),
+        "_flinch_camera" => Some(client.get("camera")),
+        "_aim_sent" => Some(aim_sent(&mut client).to_variant()),
+        _ => None,
+    }
+}
+
 fn aim_sent(client: &mut Obj) -> bool {
     aim_allowed(client)
         && match obj(client, "view_model") {
@@ -526,19 +554,22 @@ pub(crate) fn held(player: &mut Obj) -> bool {
     crate::zz_turn::hands_held(player)
 }
 
-fn covered(client: &mut Obj) -> bool {
+pub(crate) fn covered(client: &mut Obj) -> bool {
     static CLIENT: crate::stock::Stock = crate::stock::Stock::new("zz_client.gd", &["_covered"]);
-    static GATE: crate::stock::Stock = crate::stock::Stock::new("gs_load_gate.gd", &["is_open"]);
+
     if CLIENT.own(client) != 0 {
         return said(client, "_covered");
     }
-    obj(client, "gate").is_some_and(|mut gate| {
-        if GATE.extends(&gate) && GATE.own(&gate) == 0 {
-            int(&gate, "_state") != 2
-        } else {
-            !said(&mut gate, "is_open")
-        }
-    })
+    obj(client, "gate").is_some_and(|mut gate| !gate_open(&mut gate))
+}
+
+pub(crate) fn gate_open(gate: &mut Obj) -> bool {
+    static GATE: crate::stock::Stock = crate::stock::Stock::new("gs_load_gate.gd", &["is_open"]);
+    if GATE.extends(gate) && GATE.own(gate) == 0 {
+        int(gate, "_state") == 2
+    } else {
+        said(gate, "is_open")
+    }
 }
 
 fn aim_allowed(client: &mut Obj) -> bool {
@@ -666,6 +697,16 @@ impl GSSimZzClientNode {
         let _free = self.base_mut();
         aim_allowed(&mut client)
     }
+    #[func]
+    fn _flinch_sampler(&mut self) -> Variant {
+        flinch_sampler(&self.to_gd().upcast())
+    }
+
+    #[func]
+    fn _flinch_camera(&mut self) -> Variant {
+        self.to_gd().get("camera")
+    }
+
     #[func]
     fn _covered(&mut self) -> bool {
         let mut client = self.to_gd().upcast::<Object>();

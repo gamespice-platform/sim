@@ -585,6 +585,21 @@ pub(crate) fn infected_left(horde: &mut Obj) -> i64 {
     left
 }
 
+pub(crate) fn allowed(gate: &Callable, id: &Variant) -> bool {
+    if !gate.is_valid() {
+        return true;
+    }
+    if gate.method_name() == Some(StringName::from("allows"))
+        && let Some(native) = gate
+            .object()
+            .and_then(|o| o.try_cast::<GSSimZzHarmGate>().ok())
+        && let Ok(id) = id.try_to::<StringName>()
+    {
+        return native.bind().allows(id);
+    }
+    gate.call(std::slice::from_ref(id)).booleanize()
+}
+
 /// The server module's rules a mod may have changed.
 static MODULE: Stock = Stock::new(
     "gs_game_module.gd",

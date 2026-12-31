@@ -233,7 +233,7 @@ impl GSSimZzFrame {
         if !ours || flag(&c, "third_person") || crate::zz_asks::is_spectating(&c) {
             return false;
         }
-        if obj(&c, "_hit_flinch").is_some_and(|mut f| asks(&mut f, "blocked")) {
+        if obj(&c, "_hit_flinch").is_some_and(|mut f| crate::hit_flinch::blocked(&mut f)) {
             return false;
         }
         let Some(mut player) = obj(&c, "player") else {
@@ -329,7 +329,7 @@ impl GSSimZzFrame {
         if !client.is_inside_tree() || flag(&c, "_offline") {
             return;
         }
-        if !obj(&c, "gate").is_some_and(|mut g| asks(&mut g, "is_open")) {
+        if !obj(&c, "gate").is_some_and(|mut g| crate::zz_client_tick::gate_open(&mut g)) {
             return;
         }
         let Some(player) = obj(&c, "player") else {
@@ -884,7 +884,15 @@ impl GSSimZzFrame {
         let glide = num(&rules, "blend").max(0.05);
         let elapsed = num(c, "_end_elapsed") + real_delta;
         let left = num(c, "_end_left") - real_delta;
-        let going = active && left > 0.0 && asks(&mut rules, "is_on");
+        static END: crate::stock::Stock =
+            crate::stock::Stock::new("zz_end_camera_rules.gd", &["is_on"]);
+        let going = active
+            && left > 0.0
+            && if END.extends(&rules) && END.own(&rules) == 0 {
+                num(&rules, "enabled") >= 0.5
+            } else {
+                asks(&mut rules, "is_on")
+            };
         weight = move_toward(weight, f64::from(u8::from(going)), real_delta / glide);
         c.set("_end_elapsed", &elapsed.to_variant());
         c.set("_end_left", &left.to_variant());

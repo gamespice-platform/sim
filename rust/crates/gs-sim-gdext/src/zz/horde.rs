@@ -116,8 +116,7 @@ fn standing(survivors: &VarDictionary) -> impl Iterator<Item = (Variant, VarDict
 
 /// `ZzGame.can_be_harmed`: not shielded, and not behind the loading cover the game's gate knows of.
 pub(crate) fn can_be_harmed(player: &Gd<Object>, id: &Variant, now: f64, gate: &Callable) -> bool {
-    now >= read::<f64>(player, "shield_until")
-        && (!gate.is_valid() || gate.call(std::slice::from_ref(id)).booleanize())
+    now >= read::<f64>(player, "shield_until") && crate::zz_asks::allowed(gate, id)
 }
 
 fn health_share(player: &Gd<Object>) -> f64 {

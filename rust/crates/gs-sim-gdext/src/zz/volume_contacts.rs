@@ -102,7 +102,7 @@ pub(crate) fn vulnerable(game: &mut Obj, player: &mut Obj) -> bool {
         return false;
     }
     let gate = game.get("harm_gate").to::<Callable>();
-    !gate.is_valid() || gate.call(&[id]).booleanize()
+    crate::zz_asks::allowed(&gate, &id)
 }
 
 fn damage(game: &mut Obj, body: &Variant, amount: f64, kind: &str, entity: i64) {

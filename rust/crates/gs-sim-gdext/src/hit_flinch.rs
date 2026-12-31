@@ -14,6 +14,24 @@ pub struct GSSimHitFlinch {
     have_result: bool,
 }
 
+pub(crate) fn blocked(flinch: &mut Gd<Object>) -> bool {
+    static HOST: crate::stock::Stock =
+        crate::stock::Stock::new("gs_game_hit_flinch.gd", &["blocked"]);
+    static AIM: crate::stock::Stock = crate::stock::Stock::new("gs_fps_aim_break.gd", &["blocked"]);
+    if !HOST.extends(flinch) || HOST.own(flinch) != 0 {
+        return flinch.call("blocked", &[]).booleanize();
+    }
+    let Some(mut state) = crate::game_frame::obj(flinch, "_aim_break") else {
+        return false;
+    };
+    let now = godot::classes::Time::singleton().get_ticks_msec() as f64 * 0.001;
+    if AIM.extends(&state) && AIM.own(&state) == 0 {
+        now < read(&state, "_until")
+    } else {
+        state.call("blocked", vslice![now]).booleanize()
+    }
+}
+
 fn read(o: &Gd<Object>, key: &str) -> f64 {
     o.get(key).try_to::<f64>().unwrap_or(0.0)
 }
@@ -97,6 +115,9 @@ impl GSSimHitFlinch {
         crate::calls::hit("GSSimHitFlinch.drive_with");
         let ask = |hook: &Callable| {
             if hook.is_valid() {
+                if let Some(value) = crate::zz_client_tick::flinch_hook(hook) {
+                    return value;
+                }
                 hook.call(&[])
             } else {
                 Variant::nil()

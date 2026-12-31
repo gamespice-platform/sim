@@ -873,7 +873,21 @@ impl GSSimZzTick {
         game.set("_tick", &tick.to_variant());
         open_gate(&game);
         let held = game.get("hold_clock").try_to::<Callable>();
-        if held.is_ok_and(|held| held.is_valid() && held.call(&[]).booleanize()) {
+        if held.is_ok_and(|held| {
+            if !held.is_valid() {
+                return false;
+            }
+            if held.method_name() == Some(StringName::from("_covered"))
+                && let Some(mut client) = held.object()
+            {
+                static CLIENT: crate::stock::Stock =
+                    crate::stock::Stock::new("zz_client.gd", &["_covered"]);
+                if CLIENT.extends(&client) && CLIENT.own(&client) == 0 {
+                    return crate::zz_client_tick::covered(&mut client);
+                }
+            }
+            held.call(&[]).booleanize()
+        }) {
             walk_players(&game, delta, true);
         } else {
             step(&mut game, delta);
