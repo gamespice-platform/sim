@@ -3,6 +3,8 @@
 //! who somebody is once per player, and the tracker's takes the first reading of a player and breakdown after their
 //! totals were written out.
 
+mod kill;
+
 use std::collections::HashMap;
 
 use godot::builtin::{AnyArray, AnyDictionary};

@@ -10,26 +10,14 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
+/// Sorts of reading kept worked out; past it they start over.
+const KINDS_KEPT: f64 = 4096.;
+/// Bits: 1 `record`, 2 `record_later`, 4 `_settle`, 8 `apply_pending`.
 static TRACKER: Stock = Stock::new(
     "gs_stats_tracker.gd",
-    &[
-        "record",
-        "record_later",
-        "_settle",
-        "_cell_dims",
-        "_holdable",
-        "apply_pending",
-        "_within_rate",
-    ],
-);
-static TALLY: Stock = Stock::new(
-    "gs_stats_tally.gd",
-    &[
-        "hold", "settle", "announce", "_tell", "_starts", "add_kind", "_key", "kind_of", "slot_of",
-    ],
+    &["record", "record_later", "_settle", "apply_pending"],
 );
 static SCHEMA: Stock = Stock::new("gs_stats_schema.gd", &["find", "_reindex"]);
-static VALUE: Stock = Stock::new("gs_stats_values.gd", &["record", "get_value"]);
 static DEF: Stock = Stock::new("gs_stats_def.gd", &["misfit", "merge"]);
 
 fn dict(owner: &Obj, field: &str) -> AnyDictionary {
@@ -57,10 +45,8 @@ pub(crate) fn declared(tracker: &Obj, id: &StringName) -> bool {
     obj(tracker, "schema").is_some_and(|mut schema| stat(&mut schema, id).is_some())
 }
 
+/// The sums of a tally: only `GSStatsTally.make()` builds one, so it is always the stock class.
 fn native(tally: &Obj) -> Option<Gd<GSSimStatTally>> {
-    if !TALLY.extends(tally) || TALLY.own(tally) != 0 {
-        return None;
-    }
     tally.get("sim").try_to().ok()
 }
 
@@ -85,18 +71,18 @@ fn emit(tracker: &Obj, tally: &Obj, fresh: PackedFloat64Array) {
 }
 
 pub(crate) fn announce(tracker: &mut Obj) {
-    if !TRACKER.extends(tracker) || TRACKER.own(tracker) & 32 != 0 {
+    if !TRACKER.extends(tracker) || TRACKER.own(tracker) & 8 != 0 {
         tracker.call("apply_pending", &[]);
         return;
     }
-    let Some(mut tally) = obj(tracker, "_tally") else {
+    announce_now(tracker)
+}
+
+fn announce_now(tracker: &Obj) {
+    let Some(tally) = obj(tracker, "_tally") else {
         return;
     };
     let Some(mut sim) = native(&tally) else {
-        tally.call(
-            "announce",
-            vslice![Signal::from_object_signal(tracker, "recorded")],
-        );
         return;
     };
     let fresh = sim.bind_mut().fresh();
@@ -104,29 +90,22 @@ pub(crate) fn announce(tracker: &mut Obj) {
 }
 
 pub(crate) fn settle(tracker: &mut Obj, id: &StringName) {
-    let Some(mut tally) = obj(tracker, "_tally") else {
+    if TRACKER.own(tracker) & 4 != 0 {
+        tracker.call("_settle", vslice![id]);
+        return;
+    }
+    settle_now(tracker, id)
+}
+
+fn settle_now(tracker: &Obj, id: &StringName) {
+    let Some(tally) = obj(tracker, "_tally") else {
         return;
     };
     let mut held = tally.get("_held").to::<Dictionary<StringName, bool>>();
     if !held.contains_key(id) {
         return;
     }
-    if TRACKER.own(tracker) & 4 != 0 {
-        tracker.call("_settle", vslice![id]);
-        return;
-    }
     let Some(mut sim) = native(&tally) else {
-        if let Some(row) = dict(tracker, "_players").get(id).map(|row| element(&row)) {
-            tally.call(
-                "settle",
-                vslice![
-                    id,
-                    row.at("session"),
-                    row.at("delta"),
-                    Signal::from_object_signal(tracker, "recorded")
-                ],
-            );
-        }
         return;
     };
     let Some(slot) = dict(&tally, "_slots")
@@ -135,13 +114,7 @@ pub(crate) fn settle(tracker: &mut Obj, id: &StringName) {
     else {
         return;
     };
-    let Some(row) = dict(tracker, "_players").get(id).map(|row| element(&row)) else {
-        return;
-    };
-    let (Some(session), Some(delta)) = (
-        row.get("session").and_then(|s| s.try_to::<Obj>().ok()),
-        row.get("delta").and_then(|s| s.try_to::<Obj>().ok()),
-    ) else {
+    let Some((_, session, delta)) = sets(tracker, id) else {
         return;
     };
     held.remove(id);
@@ -173,6 +146,14 @@ pub(crate) fn settle(tracker: &mut Obj, id: &StringName) {
             .set(&key, &row[2].to_variant());
     }
     emit(tracker, &tally, fresh)
+}
+
+/// A player's row with its session and delta sets.
+fn sets(tracker: &Obj, id: &StringName) -> Option<(VarDictionary, Obj, Obj)> {
+    let row = element(&dict(tracker, "_players").get(id)?);
+    let session = row.get("session")?.try_to::<Obj>().ok()?;
+    let delta = row.get("delta")?.try_to::<Obj>().ok()?;
+    Some((row, session, delta))
 }
 
 pub(crate) fn session(tracker: &mut Obj, id: &StringName) -> Option<Obj> {
@@ -211,98 +192,238 @@ fn cells(tracker: &Obj, def: &Obj, dims: &VarDictionary) -> PackedStringArray {
     out
 }
 
-fn merge(values: &Obj, key: &Variant, field: &str, kind: i64, value: f64) -> f64 {
+/// `GSStatsDef.merge`.
+fn join(def: &Obj, held: Option<f64>, value: f64) -> f64 {
+    if DEF.own(def) & 2 != 0 {
+        return float(&def.clone().call(
+            "merge",
+            vslice![held.unwrap_or_default(), value, held.is_some()],
+        ));
+    }
+    held.map_or(value, |old| match num(def, "kind") as i64 {
+        0 => old + value,
+        2 => old.max(value),
+        3 => old.min(value),
+        _ => value,
+    })
+}
+
+fn merge(values: &Obj, key: &Variant, field: &str, def: &Obj, value: f64) -> f64 {
     let mut data = values.get(field).to::<VarDictionary>();
-    let next = data.get(key).map_or(value, |v| {
-        let old = float(&v);
-        match kind {
-            0 => old + value,
-            2 => old.max(value),
-            3 => old.min(value),
-            _ => value,
-        }
-    });
+    let next = join(def, data.get(key).map(|v| float(&v)), value);
     data.set(key, &next.to_variant());
     next
 }
 
+/// `GSStatsDef.misfit`: why a reading does not fit its stat, empty when it does.
+fn misfit(def: &Obj, held: Option<f64>, value: f64) -> String {
+    if DEF.own(def) & 1 != 0 {
+        return def
+            .clone()
+            .call(
+                "misfit",
+                vslice![held.unwrap_or_default(), value, held.is_some()],
+            )
+            .to_string();
+    }
+    let sort = num(def, "value_type") as i64;
+    let next = join(def, held, value);
+    let why = if sort == 1 && value.fract() != 0. {
+        "not_integer"
+    } else if sort == 3 && value != 0. && value != 1. {
+        "not_bool"
+    } else if sort == 2 && value < 0. {
+        "negative_duration"
+    } else if def.get("has_min").booleanize() && next < num(def, "min_value") {
+        "below_min"
+    } else if def.get("has_max").booleanize() && next > num(def, "max_value") {
+        "above_max"
+    } else {
+        ""
+    };
+    why.to_owned()
+}
+
+/// A token bucket per player and stat: `max_rate` per minute, full at the start, refilled by time.
+fn within_rate(tracker: &Obj, row: &VarDictionary, def: &Obj, value: f64) -> bool {
+    let most = num(def, "max_rate");
+    if most <= 0. || value <= 0. {
+        return true;
+    }
+    let clock = tracker.get("clock").to::<Callable>();
+    let now = if clock.is_valid() {
+        float(&clock.call(&[]))
+    } else {
+        crate::stat_feed::now()
+    };
+    let mut buckets = row
+        .get("rate")
+        .map(|v| element(&v))
+        .unwrap_or_default();
+    let id = def.get("id");
+    let tokens = buckets.get(&id).map_or(most, |held| {
+        let held = element(&held);
+        let part = |name: &str| held.get(name).map_or(0., |v| float(&v));
+        most.min(part("tokens") + (now - part("t")) * most / 60.)
+    });
+    let fits = value <= tokens;
+    let mut left = VarDictionary::new();
+    left.set("tokens", if fits { tokens - value } else { tokens });
+    left.set("t", now);
+    buckets.set(&id, &left.to_variant());
+    fits
+}
+
+/// One append-only row of `drain_events`.
+fn log(
+    tracker: &mut Obj,
+    row: &VarDictionary,
+    id: &StringName,
+    stat: &StringName,
+    value: f64,
+    dims: &VarDictionary,
+) {
+    let mut clean = VarDictionary::new();
+    let context = crate::any_dict::read(dict(tracker, "_context"));
+    for (axis, told) in context.iter_shared() {
+        let (axis, told) = (axis.to_string(), told.to_string());
+        if valid(&axis) && valid(&told) {
+            clean.set(axis.as_str(), told.as_str());
+        }
+    }
+    for (axis, told) in dims.iter_shared() {
+        if !matches!(
+            told.get_type(),
+            VariantType::STRING | VariantType::STRING_NAME
+        ) {
+            continue;
+        }
+        let (axis, told) = (axis.to_string(), told.to_string());
+        if valid(&axis) && valid(&told) {
+            clean.set(axis.as_str(), told.as_str());
+        } else {
+            clean.remove(axis.as_str());
+        }
+    }
+    let mut out = VarDictionary::new();
+    out.set("session", &row.get("session_id").unwrap_or_default());
+    out.set("player", &GString::from(id));
+    out.set("stat", &GString::from(stat));
+    out.set("dims", &clean);
+    out.set("is_bot", &row.get("is_bot").unwrap_or_default());
+    out.set("value", value);
+    out.set(
+        "t",
+        godot::classes::Time::singleton().get_unix_time_from_system(),
+    );
+    let mut events = tracker.get("_events").to::<Array<VarDictionary>>();
+    events.push(&out);
+    // Late: a trim copies the whole log.
+    let most = num(tracker, "max_events");
+    if most > 0. && events.len() as f64 > most * 1.1 {
+        let kept: Array<VarDictionary> = events
+            .iter_shared()
+            .skip(events.len() - most as usize)
+            .collect();
+        tracker.set("_events", &kept.to_variant());
+    }
+}
+
+/// `GSStatsTracker.record` for callers in here: None when its script has to be asked, else the new total or why it was
+/// refused (which `refused` has told already).
 pub(crate) fn record(
     tracker: &mut Obj,
     id: &StringName,
     stat_id: &StringName,
     value: f64,
     dims: &VarDictionary,
-) -> Option<f64> {
+) -> Option<Result<f64, String>> {
     if !TRACKER.extends(tracker)
-        || TRACKER.own(tracker) & 0x4d != 0
+        || TRACKER.own(tracker) & 1 != 0
         || !tracker.get("_started").booleanize()
-        || tracker.get("log_events").booleanize()
-        || !value.is_finite()
     {
         return None;
     }
-    let def = stat(&mut obj(tracker, "schema")?, stat_id)?;
-    if !DEF.extends(&def)
-        || DEF.own(&def) != 0
-        || !def.get("derived").is_nil()
-        || num(&def, "max_rate") > 0.
-    {
-        return None;
-    }
+    Some(file(tracker, id, stat_id, value, dims))
+}
+
+fn file(
+    tracker: &mut Obj,
+    id: &StringName,
+    stat_id: &StringName,
+    value: f64,
+    dims: &VarDictionary,
+) -> Result<f64, String> {
+    let said = apply(tracker, id, stat_id, value, dims);
+    match &said {
+        Ok(next) => tracker.emit_signal("recorded", vslice![id, stat_id, *next]),
+        Err(why) => tracker.emit_signal("refused", vslice![id, stat_id, GString::from(why)]),
+    };
+    said
+}
+
+fn apply(
+    tracker: &mut Obj,
+    id: &StringName,
+    stat_id: &StringName,
+    value: f64,
+    dims: &VarDictionary,
+) -> Result<f64, String> {
+    // Readings of this stat held earlier go in first, so the sums run in the order they came.
     if let Some(tally) = obj(tracker, "_tally")
         && dict(&tally, "_held").contains_key(id)
+        && let Some(sim) = native(&tally)
+        && let Some(slot) = dict(&tally, "_slots").get(id)
     {
-        let Some(sim) = native(&tally) else {
-            return None;
-        };
-        let slot = dict(&tally, "_slots").get(id)?.to::<i64>();
         let key = dict(&tally, "_keys")
             .get(&GString::from(stat_id))
             .map_or(-1, |v| v.to::<i64>());
-        if sim.bind().holds(slot, key) {
+        let held = sim.bind().holds(slot.to::<i64>(), key);
+        if held {
             settle(tracker, id)
         }
     }
-    let row = element(&dict(tracker, "_players").get(id)?);
-    let session = row.get("session")?.try_to::<Obj>().ok()?;
-    let delta = row.get("delta")?.try_to::<Obj>().ok()?;
-    if !VALUE.extends(&session)
-        || VALUE.own(&session) != 0
-        || !VALUE.extends(&delta)
-        || VALUE.own(&delta) != 0
-    {
-        return None;
+    let def = obj(tracker, "schema")
+        .and_then(|mut schema| stat(&mut schema, stat_id))
+        .ok_or("undeclared")?;
+    if !def.get("derived").is_nil() {
+        return Err("derived".into());
     }
-    match num(&def, "value_type") as i64 {
-        1 if value.fract() != 0. => return None,
-        2 if value < 0. => return None,
-        3 if value != 0. && value != 1. => return None,
-        _ => {}
+    let (row, session, delta) = player(tracker, id).ok_or("invalid")?;
+    if !value.is_finite() {
+        return Err("invalid".into());
     }
-    let kind = num(&def, "kind") as i64;
-    let next = dict(&session, "values").get(stat_id).map_or(value, |held| {
-        let old = float(&held);
-        match kind {
-            0 => old + value,
-            2 => old.max(value),
-            3 => old.min(value),
-            _ => value,
-        }
-    });
-    if (def.get("has_min").booleanize() && next < num(&def, "min_value"))
-        || (def.get("has_max").booleanize() && next > num(&def, "max_value"))
-    {
-        return None;
+    let held = dict(&session, "values").get(stat_id).map(|v| float(&v));
+    let why = misfit(&def, held, value);
+    if !why.is_empty() {
+        return Err(why);
+    }
+    if !within_rate(tracker, &row, &def, value) {
+        return Err("over_rate".into());
     }
     let keys = cells(tracker, &def, dims);
-    for target in [&session, &delta] {
-        merge(target, &stat_id.to_variant(), "values", kind, value);
+    let mut next = value;
+    for (i, target) in [&session, &delta].into_iter().enumerate() {
+        let total = merge(target, &stat_id.to_variant(), "values", &def, value);
+        if i == 0 {
+            next = total;
+        }
         for key in keys.as_slice() {
-            merge(target, &key.to_variant(), "cells", kind, value);
+            merge(target, &key.to_variant(), "cells", &def, value);
         }
     }
-    tracker.emit_signal("recorded", vslice![id, stat_id, next]);
-    Some(next)
+    if tracker.get("log_events").booleanize() {
+        log(tracker, &row, id, stat_id, value, dims);
+    }
+    Ok(next)
+}
+
+/// [`sets`], after opening the row of a player nobody began.
+fn player(tracker: &mut Obj, id: &StringName) -> Option<(VarDictionary, Obj, Obj)> {
+    if !dict(tracker, "_players").contains_key(id) {
+        tracker.call("begin", vslice![id]);
+    }
+    sets(tracker, id)
 }
 
 fn key(tally: &mut Obj, name: &GString, cell: bool) -> i64 {
@@ -389,6 +510,7 @@ pub(crate) fn handles(
     (player, kind)
 }
 
+/// `GSStatsTracker.record_later` for callers in here: None when its script has to be asked.
 pub(crate) fn later(
     tracker: &mut Obj,
     id: &StringName,
@@ -398,61 +520,75 @@ pub(crate) fn later(
     tag: &GString,
 ) -> Option<bool> {
     if !TRACKER.extends(tracker)
-        || TRACKER.own(tracker) & 26 != 0
+        || TRACKER.own(tracker) & 2 != 0
         || !tracker.get("_started").booleanize()
-        || tracker.get("log_events").booleanize()
-        || !value.is_finite()
     {
         return None;
     }
-    let mut tally = obj(tracker, "_tally")?;
-    let mut sim = native(&tally)?;
-    let def = stat(&mut obj(tracker, "schema")?, stat_id)?;
-    if !DEF.extends(&def)
-        || DEF.own(&def) != 0
-        || !def.get("derived").is_nil()
-        || num(&def, "kind") != 0.
-        || (num(&def, "max_rate") > 0. && tracker.get("clock").to::<Callable>().is_valid())
-    {
-        return None;
-    }
-    match num(&def, "value_type") as i64 {
-        1 if value.fract() != 0. => return None,
-        2 if value < 0. => return None,
-        3 => return None,
-        _ => {}
-    }
-    let row = element(&dict(tracker, "_players").get(id)?);
-    let session = row.get("session")?.try_to::<Obj>().ok()?;
-    let delta = row.get("delta")?.try_to::<Obj>().ok()?;
-    if !VALUE.extends(&session)
-        || VALUE.own(&session) != 0
-        || !VALUE.extends(&delta)
-        || VALUE.own(&delta) != 0
-    {
-        return None;
-    }
-    let (mut slot, mut kind) = handles(&tally, id, stat_id, tag);
+    Some(hold(tracker, id, stat_id, value, dims, tag))
+}
+
+/// A counter's reading of the right type, and none that needs the game's clock.
+fn holdable(tracker: &Obj, def: &Obj, value: f64) -> bool {
+    let fits = match num(def, "value_type") as i64 {
+        1 => value.fract() == 0.,
+        2 => value >= 0.,
+        3 => false,
+        _ => true,
+    };
+    fits && value.is_finite()
+        && DEF.own(def) == 0
+        && !tracker.get("log_events").booleanize()
+        && def.get("derived").is_nil()
+        && num(def, "kind") == 0.
+        && !(num(def, "max_rate") > 0. && tracker.get("clock").to::<Callable>().is_valid())
+}
+
+fn hold(
+    tracker: &mut Obj,
+    id: &StringName,
+    stat_id: &StringName,
+    value: f64,
+    dims: &VarDictionary,
+    tag: &GString,
+) -> bool {
+    let def = obj(tracker, "schema")
+        .and_then(|mut schema| stat(&mut schema, stat_id))
+        .filter(|def| holdable(tracker, def, value));
+    let sums = obj(tracker, "_tally").and_then(|tally| native(&tally).map(|sim| (tally, sim)));
+    let (Some(def), Some((mut tally, mut sim))) = (def, sums) else {
+        return match record(tracker, id, stat_id, value, dims) {
+            Some(said) => said.is_ok(),
+            None => tracker
+                .call("record", vslice![id, stat_id, value, dims])
+                .try_to::<Obj>()
+                .is_ok_and(|said| said.get("ok").booleanize()),
+        };
+    };
+    let Some((_, session, delta)) = player(tracker, id) else {
+        return false;
+    };
+    let (_, mut kind) = handles(&tally, id, stat_id, tag);
     if kind < 0 {
-        if num(&tally, "_kind_count") >= 4096. {
-            return None;
+        if num(&tally, "_kind_count") >= KINDS_KEPT {
+            tracker.call("_restart_tally", &[]);
+            let fresh = obj(tracker, "_tally").and_then(|t| native(&t).map(|sim| (t, sim)));
+            let Some(fresh) = fresh else {
+                return false;
+            };
+            (tally, sim) = fresh;
         }
-        kind = add_kind(
-            &mut tally,
-            &mut sim,
-            def.clone(),
-            stat_id,
-            tag,
-            cells(tracker, &def, dims),
-        );
+        let keys = cells(tracker, &def, dims);
+        kind = add_kind(&mut tally, &mut sim, def, stat_id, tag, keys);
     }
+    let (mut slot, _) = handles(&tally, id, stat_id, tag);
     if slot < 0 {
         slot = sim.bind_mut().add_player();
         let mut slots = tally.get("_slots").to::<Dictionary<StringName, i64>>();
         slots.set(id, slot);
         let mut players = tally.get("_players").to::<Array<StringName>>();
         while players.len() <= slot as usize {
-            players.push(&StringName::new());
+            players.push(&StringName::default());
         }
         players.set(slot as usize, id);
     }
@@ -460,38 +596,47 @@ pub(crate) fn later(
         .get("_held")
         .to::<Dictionary<StringName, bool>>()
         .set(id, true);
+    let held = StringName::from("held");
     let mut why = sim.bind_mut().offer(slot, kind, value);
-    if why == "ask" {
+    if why == StringName::from("ask") {
         let seen = starts(&tally, kind, &session);
         let owed = starts(&tally, kind, &delta);
         why = sim.bind_mut().offer_from(slot, kind, value, seen, owed);
     }
-    if why == "held" {
-        return Some(true);
+    if why == held {
+        return true;
     }
     tracker.emit_signal("refused", vslice![id, stat_id, GString::from(&why)]);
-    Some(false)
+    false
 }
 
+/// What `GSStatsTracker`'s own methods run on; an override that calls `super` lands here once.
 #[godot_api(secondary)]
 impl GSSimStatTally {
     #[func]
-    fn announce_tracker(mut tracker: Obj) {
-        announce(&mut tracker)
+    fn announce_tracker(tracker: Obj) {
+        crate::calls::hit("GSSimStatTally.announce_tracker");
+        announce_now(&tracker)
     }
     #[func]
-    fn settle_tracker(mut tracker: Obj, id: StringName) {
-        settle(&mut tracker, &id)
+    fn settle_tracker(tracker: Obj, id: StringName) {
+        crate::calls::hit("GSSimStatTally.settle_tracker");
+        settle_now(&tracker, &id)
     }
+    /// The new session total, or why the reading was refused.
     #[func]
     fn record_tracker(
         mut tracker: Obj,
         id: StringName,
         stat: StringName,
         value: f64,
-        dims: VarDictionary,
+        dims: AnyDictionary,
     ) -> Variant {
-        record(&mut tracker, &id, &stat, value, &dims).to_variant()
+        crate::calls::hit("GSSimStatTally.record_tracker");
+        match file(&mut tracker, &id, &stat, value, &crate::any_dict::read(dims)) {
+            Ok(total) => total.to_variant(),
+            Err(why) => why.to_variant(),
+        }
     }
     #[func]
     fn hold_tracker(
@@ -499,9 +644,11 @@ impl GSSimStatTally {
         id: StringName,
         stat: StringName,
         value: f64,
-        dims: VarDictionary,
+        dims: AnyDictionary,
         tag: GString,
-    ) -> Variant {
-        later(&mut tracker, &id, &stat, value, &dims, &tag).to_variant()
+    ) -> bool {
+        crate::calls::hit("GSSimStatTally.hold_tracker");
+        let dims = crate::any_dict::read(dims);
+        hold(&mut tracker, &id, &stat, value, &dims, &tag)
     }
 }
