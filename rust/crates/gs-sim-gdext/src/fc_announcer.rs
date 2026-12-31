@@ -133,7 +133,7 @@ pub struct GSSimFcAnnouncer {}
 #[godot_api]
 impl GSSimFcAnnouncer {
     #[func(gd_self)]
-    fn on_own_kill(
+    pub(crate) fn on_own_kill(
         this: Gd<Self>,
         now: f64,
         streak: i64,
@@ -224,7 +224,7 @@ impl GSSimFcAnnouncer {
         request(&mut this.upcast(), &line.to_string(), now);
     }
     #[func(gd_self)]
-    fn request_cue(this: Gd<Self>, line: StringName, now: f64) {
+    pub(crate) fn request_cue(this: Gd<Self>, line: StringName, now: f64) {
         if let Some((_, priority)) = CUES.iter().find(|(name, _)| line == *name) {
             queue(&mut this.upcast(), &line.to_string(), *priority, now);
         }

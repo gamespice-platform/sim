@@ -1,5 +1,6 @@
 //! FC's network and local kill events share the body fall, voice and final killcam record.
 use super::{GSSimFcRecoil, local};
+mod award;
 mod feed;
 use crate::fc_tick::{global, path, who};
 use crate::game_frame::{num, obj};

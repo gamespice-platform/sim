@@ -967,3 +967,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 962 | Handle Zombie Zone projectile, landing, bounce, beam and blast callbacks in Rust. |
 | 963 | Handle kill feed rows, team colours, streak counters and death text in Rust. |
 | 964 | Handle chat policy, backlog, mute, window and arena submission in Rust. |
+| 965 | Deliver awards, medals, streaks and announcer cues in Rust. |
