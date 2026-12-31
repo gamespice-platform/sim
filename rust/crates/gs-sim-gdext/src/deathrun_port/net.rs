@@ -291,17 +291,17 @@ impl GSSimDeathrunNet {
             hulls.call("record", &[tick.to_variant()]);
         }
         // The toys where the physics left them, before the snapshot.
-        if let Some(mut mirror) = self
-            .toy_net
-            .clone()
-            .and_then(|mut script| m::object(&script.call("mirror", &[])))
-        {
-            if let Ok(native) = mirror
-                .clone()
-                .try_cast::<crate::body_mirror::GSSimBodyMirror>()
+        if let Some(mut script) = self.toy_net.clone() {
+            if script
+                .get("resource_path")
+                .stringify()
+                .to_string()
+                .ends_with("/dr_toy_net.gd")
             {
-                native.bind().pull_list(bridge.get("_toy_pull").to());
-            } else {
+                crate::body_mirror::GSSimBodyMirror::new_gd()
+                    .bind()
+                    .pull_list(bridge.get("_toy_pull").to());
+            } else if let Some(mut mirror) = m::object(&script.call("mirror", &[])) {
                 mirror.call("pull_list", &[bridge.get("_toy_pull")]);
             }
         }

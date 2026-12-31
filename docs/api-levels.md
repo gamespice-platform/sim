@@ -992,3 +992,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 987 | Move packet batch assembly, custom registry readers and typed decoded arrays into Rust. |
 | 988 | Share the native world trace for bullets, flags, vehicle blasts and weapon drop observers. |
 | 989 | Move ragdoll death builds, airborne reactions and rigid body copies into Rust. |
+| 990 | Share native toy declarations and body mirror wiring across games. |

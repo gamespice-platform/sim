@@ -776,7 +776,7 @@ impl GSSimBodyMirror {
 
     /// Draws one body as the stock script does, for an override's super.
     #[func]
-    fn draw(&self, behaviour: Gd<Object>) {
+    pub(crate) fn draw(&self, behaviour: Gd<Object>) {
         crate::calls::hit("GSSimBodyMirror.draw");
         if let Some(e) = entry(&behaviour) {
             KEYS.with(|k| draw::draw(k, e.shape, &mut behaviour.clone()));

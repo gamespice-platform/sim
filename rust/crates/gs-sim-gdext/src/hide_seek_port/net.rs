@@ -97,19 +97,18 @@ impl GSSimHideSeekNet {
         if let Some(mut net) = m::held(&bridge, "net") {
             // The toys where the physics left them, before the snapshot goes.
             if let Some(mut toys) = self.toy_net.clone() {
-                #[cfg(feature = "present")]
-                if let Ok(native) = toys
-                    .get("native")
-                    .try_to::<Gd<crate::body_mirror::GSSimBodyMirror>>()
+                if toys
+                    .get("resource_path")
+                    .stringify()
+                    .to_string()
+                    .ends_with("/gs_game_toy_net.gd")
                 {
-                    native
+                    crate::body_mirror::GSSimBodyMirror::new_gd()
                         .bind()
-                        .pull_list(bridge.get("_toy_nets").to::<godot::builtin::AnyArray>());
+                        .pull_list(bridge.get("_toy_nets").to());
                 } else {
                     toys.call("pull_list", &[bridge.get("_toy_nets")]);
                 }
-                #[cfg(not(feature = "present"))]
-                toys.call("pull_list", &[bridge.get("_toy_nets")]);
             }
             bridge.set("_in_server_tick", &true.to_variant());
             crate::net_frame::server_tick(net.clone(), tick);
