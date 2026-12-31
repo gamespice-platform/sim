@@ -215,6 +215,9 @@ impl GSSimGameFrame {
             }
         }
         if own & GAME_TICK != 0 {
+            if crate::delivery::module::tick(&mut module, delta) {
+                return;
+            }
             #[cfg(all(feature = "course", feature = "hazards", feature = "survivors"))]
             if crate::wipeout::module::tick(&mut module, delta) {
                 return;

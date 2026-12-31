@@ -6,7 +6,9 @@ pub(crate) mod drive;
 mod frame;
 pub(crate) mod game;
 pub(crate) mod hazards;
+mod hud;
 mod input;
+pub(crate) mod module;
 #[cfg(all(feature = "net_core", feature = "net_bits"))]
 pub(crate) mod net;
 mod skill;

@@ -26,7 +26,7 @@ fn enabled(owner: &Obj, name: &str) -> bool {
     )
 }
 
-fn wanted(mut quota: Obj, humans: i64, slots: i64) -> i64 {
+pub(crate) fn wanted(mut quota: Obj, humans: i64, slots: i64) -> i64 {
     if !QUOTA.extends(&quota) || QUOTA.own(&quota) != 0 {
         return quota
             .call("wanted", vslice![humans, slots])

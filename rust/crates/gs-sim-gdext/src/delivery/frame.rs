@@ -461,23 +461,24 @@ fn present(client: &mut Obj, delta: f64) {
         if walking && let Some(walker) = walker {
             camera::walk(client, &mut camera, &walker, delta);
             let location = client.call("_where_on_foot", &[]);
-            hud.call("show_off_road", &[location]);
+            super::hud::off_road(&mut hud, &location.stringify().to_string(), -1.);
         } else if let (Some(truck), Some(me)) = (truck, me) {
             camera::follow(client, &mut camera, &truck, &me, delta);
             let location = client.call("_where_on_foot", &[]);
-            hud.call(
-                "show_off_road",
-                vslice![location, input::speed(client, &me)],
+            super::hud::off_road(
+                &mut hud,
+                &location.stringify().to_string(),
+                input::speed(client, &me),
             );
             client.call("_present_effects", vslice![delta]);
         }
         let prompt = client.call("use_prompt", &[]);
-        hud.call("show_prompt", &[prompt]);
+        super::hud::prompt(&mut hud, &prompt.stringify().to_string());
         return;
     }
     facts.set("weather", &sky);
-    hud.call("show_trip", vslice![facts]);
-    hud.call("show_prompt", vslice![""]);
+    super::hud::show(&mut hud, &facts);
+    super::hud::prompt(&mut hud, "");
     spray(client, &me, &sky);
     if let (Some(truck), Some(me)) = (truck, me) {
         let previous = client.get("_shaken").to::<Vector3>();

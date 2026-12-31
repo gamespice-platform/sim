@@ -234,7 +234,7 @@ impl GSSimVoteTick {
 
     /// One tick of [param game], a `GSVoteTimedGame`: its director, its ballot's feed, and the clock a client counts on.
     #[func(gd_self)]
-    fn timed_game(this: Gd<Self>, mut game: Obj, delta: f64) {
+    pub(crate) fn timed_game(this: Gd<Self>, mut game: Obj, delta: f64) {
         crate::calls::hit("GSSimVoteTick.timed_game");
         let Some(director) = obj(&game, "director") else {
             return;
