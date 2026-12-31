@@ -1,6 +1,7 @@
 //! The inventory timer only redraws when the owner, fit or display order
 //! changed. Its live preview and the HUD sample the same carried slots.
 use super::GSSimZzInventoryPreviewNode;
+mod draw;
 pub(crate) mod fits;
 mod slots;
 use crate::{
@@ -306,7 +307,11 @@ pub(crate) fn refresh(menu: &mut Obj) {
         return;
     }
     menu.set("_signature", &signature.to_variant());
-    menu.call("_rebuild", &[]);
+    if MENU.own(menu) & 4 != 0 {
+        menu.call("_rebuild", &[]);
+    } else {
+        draw::rebuild(menu, &view);
+    }
 }
 
 pub(super) fn input(mut menu: Gd<godot::classes::Control>, event: Gd<godot::classes::InputEvent>) {

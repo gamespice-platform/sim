@@ -59,6 +59,54 @@ pub struct GSSimZzInventoryPreviewNode {
     presenter: Option<Gd<crate::zz_present::GSSimZzPresent>>,
 }
 
+#[cfg(all(feature = "world_hold", feature = "weapon", feature = "zombie"))]
+fn show(
+    owner: &mut Gd<Object>,
+    id: StringName,
+    fit: Option<Gd<Object>>,
+    atlas: GString,
+    colour: Color,
+    seed: i64,
+) {
+    let key = fit
+        .as_ref()
+        .map_or_else(GString::new, crate::gs_weapon::fitting::key);
+    let key = GString::from(&format!("{id}|{key}|{atlas}|{}|{seed}", colour.to_html()));
+    if owner.get("_key").stringify() == key {
+        return;
+    }
+    owner.set("_key", &key.to_variant());
+    owner.set("_id", &id.to_variant());
+    owner.set("_fitting", &fit.to_variant());
+    owner.set("_atlas", &atlas.to_variant());
+    owner.set("_colour", &colour.to_variant());
+    owner.set("_seed", &seed.to_variant());
+    owner.set("_loading", &GString::new().to_variant());
+    if let Some(art) = crate::gs_weapon::zee::table()
+        .and_then(|table| table.get(&id))
+        .and_then(|v| v.try_to::<Gd<Object>>().ok())
+    {
+        let model = art.get("model_path").stringify();
+        if !model.is_empty()
+            && let Some(cache) = crate::gs_weapon::model_cache::class(true)
+        {
+            let path = GString::from(&crate::gs_weapon::model_cache::locate(
+                &cache,
+                &model.to_string(),
+                true,
+            ));
+            let mut loader = ResourceLoader::singleton();
+            if loader.exists(&path)
+                && loader.load_threaded_request(&path) == godot::global::Error::OK
+            {
+                owner.set("_loading", &path.to_variant());
+                return;
+            }
+        }
+    }
+    dress(owner);
+}
+
 #[cfg(feature = "world_hold")]
 fn dress(owner: &mut Gd<Object>) {
     use crate::game_frame::obj;
@@ -133,6 +181,30 @@ fn dress(owner: &mut Gd<Object>) {
 #[cfg(feature = "world_hold")]
 #[godot_api(secondary)]
 impl GSSimZzInventoryPreviewNode {
+    #[cfg(all(feature = "weapon", feature = "zombie"))]
+    #[func(gd_self)]
+    fn show_preview(
+        this: Gd<Self>,
+        id: StringName,
+        fit: Option<Gd<Object>>,
+        atlas: GString,
+        colour: Color,
+        seed: i64,
+    ) {
+        show(&mut this.upcast::<Object>(), id, fit, atlas, colour, seed);
+    }
+    #[func(gd_self)]
+    fn turn_preview(this: Gd<Self>, event: Gd<godot::classes::InputEvent>) {
+        let Ok(motion) = event.try_cast::<godot::classes::InputEventMouseMotion>() else {
+            return;
+        };
+        if motion.get_button_mask().ord() & 1 == 0 {
+            return;
+        }
+        let mut owner = this.upcast::<Object>();
+        let turn = owner.get("_turn").to::<f64>() + f64::from(motion.get_relative().x) * 0.012;
+        owner.set("_turn", &turn.to_variant());
+    }
     #[func(gd_self)]
     fn dress_preview(this: Gd<Self>) {
         dress(&mut this.upcast::<Object>());

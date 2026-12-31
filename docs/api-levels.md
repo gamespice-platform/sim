@@ -1028,3 +1028,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1023 | Handle reached signals, grip and support magazine state natively. |
 | 1024 | Select live sleeve and camo styles and replay grips in Rust. |
 | 1025 | Move AirDrift map transfer, spectator and checkpoint delivery and Playlot inventory and roster into Rust. |
+| 1026 | Draw inventory and handle item dragging and actions in Rust. |
