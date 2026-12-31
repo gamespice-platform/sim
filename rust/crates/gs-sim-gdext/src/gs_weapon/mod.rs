@@ -23,6 +23,8 @@ pub(crate) mod cases;
 mod charge;
 pub(crate) mod definitions;
 mod events;
+#[cfg(feature = "world_hold")]
+mod finish;
 pub(crate) mod fired;
 pub(crate) mod fitting;
 pub(crate) mod grenade;
@@ -37,6 +39,8 @@ pub(crate) mod layered;
 mod loan;
 #[cfg(feature = "world_hold")]
 pub(crate) mod materials;
+#[cfg(feature = "world_hold")]
+mod matte;
 pub(crate) mod muzzle;
 pub(crate) mod sounds;
 #[cfg(feature = "world_hold")]

@@ -80,22 +80,24 @@ fn finish(
             "finish_wood_roughness",
             "finish_lift",
         ];
-        let mut args = vec![material.to_variant()];
-        args.extend(fields.iter().map(|name| view.get(*name)));
-        finish.call("apply", &args);
-        for (method, amount, scale) in [
-            ("grain", "finish_grain", "finish_grain_scale"),
-            ("detail", "finish_detail", "finish_detail_scale"),
-        ] {
-            finish.call(
-                method,
-                &vslice![material, view.get(amount), view.get(scale)],
-            );
-        }
+        let [metal, rough, polymer, wood, lift] = fields.map(|name| view.get(name).to::<f64>());
+        super::finish::apply(material, metal, rough, polymer, wood, lift, zee);
+        super::finish::grain(
+            material,
+            view.get("finish_grain").to(),
+            view.get("finish_grain_scale").to(),
+            zee,
+        );
+        super::finish::detail(
+            material,
+            view.get("finish_detail").to(),
+            view.get("finish_detail_scale").to(),
+            zee,
+        );
     }
     if !zee {
         if tint.a > 0.0 {
-            finish.call("tint", &vslice![material, tint]);
+            super::finish::tint(material, tint);
         }
         if !regions.call("is_empty", &[]).booleanize() {
             finish.call("paint_regions", &vslice![material, regions]);

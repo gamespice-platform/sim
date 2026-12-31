@@ -380,7 +380,7 @@ fn build(model: &mut Model, art: &Obj) -> bool {
     }
     model.call("_build_seated", &vslice![art]);
     shadows(model);
-    model.call("_apply_matte", &vslice![art]);
+    super::matte::apply(model, art);
     let point = support_point(model, art);
     model.set("_support_local", &point.to_variant());
     motion(model, art);
