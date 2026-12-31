@@ -153,6 +153,13 @@ pub(super) fn snapshot(host: &Obj, peer: i64, layer: Option<Obj>) {
 }
 #[godot_api]
 impl GSSimPlaylotWeaponNet {
+    /// Applies one drop event's body to `game`'s mirror; any other kind is left alone.
+    #[func]
+    fn apply_event(kind: i64, body: PackedByteArray, game: Obj) {
+        if (26..=28).contains(&kind) {
+            receive(kind, &mut Reader::new(body.as_slice()), &game);
+        }
+    }
     #[func(gd_self)]
     fn watch(this: Gd<Self>, layer: Option<Obj>) {
         watch(this.upcast(), layer)

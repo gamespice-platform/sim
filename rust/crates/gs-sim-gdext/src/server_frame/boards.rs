@@ -481,4 +481,28 @@ impl GSSimServerFrameNode {
     fn _warn_scoreboard_cut(this: Gd<Self>, cvar_name: GString, detail: VarDictionary) {
         warn_cut(&this.upcast(), &cvar_name.to_string(), detail);
     }
+    /// The scoreboard as the pages one viewer is sent.
+    #[func(gd_self)]
+    fn board_pages(
+        this: Gd<Self>,
+        viewer: Option<Obj>,
+        seq: i64,
+        budget: i64,
+    ) -> Array<VarDictionary> {
+        build(&mut this.upcast(), viewer.as_ref(), seq, budget)
+    }
+    /// The rows that fit in `sv_scoreboard_max_bytes`; `own` is the viewer's row, -1 for none.
+    #[func(gd_self)]
+    fn fit_board(this: Gd<Self>, rows: VarArray, own: i64, minimal: VarDictionary) -> VarArray {
+        let rows = rows
+            .iter_shared()
+            .map(|row| row.to::<VarDictionary>())
+            .collect();
+        trim(
+            &mut this.upcast(),
+            rows,
+            usize::try_from(own).ok(),
+            minimal,
+        )
+    }
 }

@@ -535,18 +535,24 @@ fn reach_of(art: &Obj, path: &GString) -> f64 {
     if let Some(hit) = cache.get(&key) {
         return hit.to();
     }
-    let weapon = if model
+    let bare = model
         .to_string()
-        .starts_with("res://addons/fc_weapons/assets/")
-    {
+        .starts_with("res://addons/fc_weapons/assets/");
+    let reach = measure_reach(&model, path, forward, bare);
+    if let Some(value) = reach {
+        cache.set(&key, value);
+    }
+    reach.unwrap_or_default()
+}
+/// How far the attachment at `path` stands past the model's muzzle. `bare` reads the sockets from their table alone,
+/// without loading the model. None when a model is missing.
+fn measure_reach(model: &GString, path: &GString, forward: Vector3, bare: bool) -> Option<f64> {
+    let weapon = if bare {
         let mut root = Node3D::new_alloc();
         root.set("scene_file_path", &model.to_variant());
         root
     } else {
-        let Some(root) = super::model_cache::instance(&model.to_variant(), false) else {
-            return 0.0;
-        };
-        root
+        super::model_cache::instance(&model.to_variant(), false)?
     };
     ensure(&weapon, &sockets(&weapon));
     let reach = if let Some(mut socket) = dress::child(&weapon, "socket_muzzle") {
@@ -558,10 +564,7 @@ fn reach_of(art: &Obj, path: &GString) -> f64 {
         Some(0.0)
     };
     weapon.free();
-    if let Some(value) = reach {
-        cache.set(&key, value);
-    }
-    reach.unwrap_or_default()
+    reach
 }
 pub(super) fn measure(model: &Obj, art: &Obj) -> Vector3 {
     let socket = art.get("muzzle_socket").to::<Vector3>();
@@ -584,6 +587,18 @@ pub(super) fn measure(model: &Obj, art: &Obj) -> Vector3 {
 
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    /// An attachment's reach measured now, past the cache; `by_row` takes the sockets from the table, not the model.
+    #[func]
+    fn reach_measured(art: Obj, path: GString, by_row: bool) -> f64 {
+        measure_reach(
+            &art.get("model_path").to(),
+            &path,
+            art.get("model_forward").to(),
+            by_row,
+        )
+        .unwrap_or_default()
+    }
+
     #[func]
     fn arena_attachment(id: StringName) -> VarDictionary {
         script("res://addons/fc_weapons/content/aw_attachment_pack.gd")

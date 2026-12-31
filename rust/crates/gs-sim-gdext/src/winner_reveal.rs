@@ -86,6 +86,16 @@ fn alpha(widget: &mut Gd<Control>, a: f32) {
     color.a = a;
     widget.set_modulate(color);
 }
+/// The middle of the podium: the screen's, or left of a panel that covers its right side.
+fn podium(node: &Obj, size: Vector2, step: f32) -> f32 {
+    let cover = num(node, "_cover_left") as f32;
+    let middle = size.x * 0.5;
+    if cover < size.x {
+        middle.min(cover - step - 12.)
+    } else {
+        middle
+    }
+}
 fn fit(label: &Gd<Label>, base: i32, width: f32) -> i32 {
     let text = label.get_text();
     if text.is_empty() {
@@ -140,16 +150,13 @@ impl Pose<'_> {
             return;
         }
         let gap = col * 0.12;
-        let cover = num(self.node, "_cover_left") as f32;
-        let mut centre = size.x * 0.5;
-        if self.hooks & 1024 != 0 {
-            centre = self
-                .node
+        let centre = if self.hooks & 1024 != 0 {
+            self.node
                 .call("_podium_centre", vslice![size, col + gap])
-                .to();
-        } else if cover < size.x {
-            centre = centre.min(cover - col - gap - 12.);
-        }
+                .to()
+        } else {
+            podium(self.node, size, col + gap)
+        };
         let colours = self.node.get("medal_colours").to::<Array<Color>>();
         let places = self.node.get("places").to::<Array<VarDictionary>>();
         for (i, place) in places.iter_shared().take(3).enumerate() {
@@ -371,6 +378,15 @@ impl ICanvasLayer for GSSimWinnerRevealNode {
 }
 #[godot_api]
 impl GSSimWinnerRevealNode {
+    /// The largest font size up to `base` at which the label's text fits in `width`.
+    #[func]
+    fn fit_font(label: Gd<Label>, base: i32, width: f32) -> i32 {
+        fit(&label, base, width)
+    }
+    #[func(gd_self)]
+    fn podium_centre(this: Gd<Self>, size: Vector2, step: f32) -> f32 {
+        podium(&this.upcast(), size, step)
+    }
     #[func(gd_self)]
     fn advance(this: Gd<Self>, delta: f64) {
         advance(&mut this.upcast(), delta);

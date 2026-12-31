@@ -245,6 +245,12 @@ impl GSSimZzHordeTick {
         hit(&mut horde, &shot);
     }
 
+    /// Whether a zombie's lost limbs alone kill it.
+    #[func]
+    fn limbs_lethal(mut limbs: Gd<Node>) -> bool {
+        lethal(&mut limbs)
+    }
+
     #[func]
     fn limb_damage(mut horde: Obj, npc: Obj, shot: Obj) -> f64 {
         damage(&mut horde, &npc, &shot)

@@ -318,6 +318,22 @@ pub struct GSSimHungryMinimap {
     base: Base<Control>,
 }
 #[godot_api]
+impl GSSimHungryMinimap {
+    /// The round clock on [param hud]'s strip, as its frame draws it.
+    #[func]
+    fn refresh_clock(hud: Gd<Control>) {
+        let hud = hud.upcast::<Object>();
+        if let Some(world) = obj(&hud, "world") {
+            clock(&hud, &world);
+        }
+    }
+    #[func]
+    fn refresh_status(hud: Gd<Control>) {
+        let hud = hud.upcast::<Object>();
+        status(&hud, me(&hud).as_ref());
+    }
+}
+#[godot_api]
 impl IControl for GSSimHungryMinimap {
     fn process(&mut self, _delta: f64) {
         if !Engine::singleton().is_editor_hint() {

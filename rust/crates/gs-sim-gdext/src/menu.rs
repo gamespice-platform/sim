@@ -370,6 +370,11 @@ impl GSSimMenuNode {
     fn any_open(this: Gd<Self>) -> bool {
         any(this.upcast_ref())
     }
+    /// One turn of the pointer watch the menu runs every frame.
+    #[func(gd_self)]
+    fn watch_pointer(this: Gd<Self>) {
+        pointer(&mut this.upcast());
+    }
     #[func(gd_self)]
     fn _capture_pointer_now(this: Gd<Self>) {
         capture(&mut this.upcast());

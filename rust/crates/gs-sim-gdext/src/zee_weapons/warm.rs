@@ -138,4 +138,27 @@ impl GSSimZeeWarm {
     fn frame(this: Gd<Self>, mut warm: Gd<Node>) {
         tick::frame(&this, &mut warm);
     }
+
+    /// The steps of [method frame] one at a time.
+    #[func]
+    fn build_view(mut warm: Gd<Node>, art: Gd<Object>) {
+        prepare::build(&mut warm, art);
+    }
+
+    #[func]
+    fn report(warm: Gd<Node>) {
+        tick::report(&warm);
+    }
+
+    #[func]
+    fn to_play(mut warm: Gd<Node>) {
+        tick::to_play(&mut warm);
+    }
+
+    #[func(gd_self)]
+    fn play(this: Gd<Self>, mut warm: Gd<Node>) {
+        if let Ok(mut gate) = warm.get("_gate").try_to::<Gd<Object>>() {
+            tick::play(&this, &mut warm, &mut gate);
+        }
+    }
 }

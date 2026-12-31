@@ -16,6 +16,19 @@ impl GSSimRigHooks {
     ) -> Option<Gd<Node>> {
         show(fx?, tree, &info, own, Some(sound))
     }
+
+    /// The looped burn of `weapon`'s fire at `at`; null when it has no fire sound.
+    #[func]
+    fn aw_fire_loop(
+        parent: Gd<Node>,
+        mut tree: Gd<SceneTree>,
+        sound: Obj,
+        weapon: StringName,
+        at: Vector3,
+        seconds: f64,
+    ) -> Option<Gd<AudioStreamPlayer3D>> {
+        burn(parent, &mut tree, sound, weapon, at, seconds)
+    }
 }
 
 pub(crate) fn show(
@@ -91,7 +104,7 @@ pub(crate) fn show(
             let weapon = info
                 .get("weapon")
                 .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
-            burn(parent, tree, sound, weapon, at, seconds);
+            let _ = burn(parent, tree, sound, weapon, at, seconds);
         }
         if !pooled {
             let mut timer = tree.create_timer(seconds);
@@ -108,14 +121,14 @@ fn burn(
     weapon: StringName,
     at: Vector3,
     seconds: f64,
-) {
+) -> Option<Gd<AudioStreamPlayer3D>> {
     let Some(stream) = sound
         .get("_fire")
         .to::<VarDictionary>()
         .get(&weapon)
         .and_then(|v| v.try_to::<Gd<AudioStream>>().ok())
     else {
-        return;
+        return None;
     };
     let mut voice = AudioStreamPlayer3D::new_alloc();
     voice.set_stream(&stream);
@@ -128,4 +141,5 @@ fn burn(
     voice.play();
     let mut timer = tree.create_timer(seconds);
     timer.connect("timeout", &voice.callable("queue_free"));
+    Some(voice)
 }

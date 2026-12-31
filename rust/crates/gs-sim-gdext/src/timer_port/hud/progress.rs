@@ -7,7 +7,7 @@ fn fmt(seconds: f64) -> GString {
     }
     GString::from(time(seconds, false).as_str())
 }
-fn delta(seconds: f64) -> GString {
+pub(super) fn delta(seconds: f64) -> GString {
     let text = time(seconds, true);
     if seconds.abs() >= 60. {
         return GString::from(text.as_str());

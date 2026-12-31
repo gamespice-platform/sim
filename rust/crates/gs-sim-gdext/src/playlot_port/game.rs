@@ -626,6 +626,15 @@ fn simulate(mut game: Obj, delta: f64) {
 
 #[godot_api]
 impl GSSimPlaylotGame {
+    /// Gives and takes the noclip permits, as the tick does.
+    #[func(gd_self)]
+    fn sync_noclip(this: Gd<Self>) {
+        let mut game = this.upcast::<Object>();
+        if let Some(players) = read_table(&game, "players") {
+            noclip(&mut game, &players);
+        }
+    }
+
     /// The swimmable surface over (x, z), or NAN where there is none. Asked every physics step by a boat.
     #[func(gd_self)]
     fn water_surface(this: Gd<Self>, x: f64, z: f64) -> f64 {

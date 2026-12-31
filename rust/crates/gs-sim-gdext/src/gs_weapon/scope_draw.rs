@@ -458,4 +458,10 @@ impl GSSimScopeLens {
             vdict! { "centre": centre, "radius": radius }
         })
     }
+
+    /// The arena scope's reticle alone, on an overlay that is drawing.
+    #[func]
+    fn draw_reticle(mut overlay: Gd<Control>, centre: Vector2, radius: f32, unit: f32) {
+        reticle(&mut overlay, centre, radius, unit, 1.0, true);
+    }
 }

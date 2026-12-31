@@ -353,6 +353,12 @@ pub struct GSSimDemoRecorder {}
 
 #[godot_api]
 impl GSSimDemoRecorder {
+    /// Puts a finished episode in the write queue, dropping the oldest over the byte limit.
+    #[func]
+    fn enqueue_episode(mut recorder: Obj, episode: Obj) {
+        enqueue(&mut recorder, episode);
+    }
+
     #[func]
     fn begin(
         mut recorder: Obj,

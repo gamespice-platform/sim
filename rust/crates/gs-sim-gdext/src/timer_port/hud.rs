@@ -141,6 +141,12 @@ impl IControl for GSSimTimerSplitsNode {
 }
 #[godot_api]
 impl GSSimTimerSplitsNode {
+    /// A split's difference as the panel writes it: signed, with no leading zero.
+    #[func]
+    fn delta_text(seconds: f64) -> GString {
+        progress::delta(seconds)
+    }
+
     #[func(gd_self)]
     fn _refresh(this: Gd<Self>, force: bool) {
         progress::refresh(&mut this.upcast(), force);

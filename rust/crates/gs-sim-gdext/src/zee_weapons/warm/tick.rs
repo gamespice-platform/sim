@@ -137,7 +137,7 @@ fn open(gate: &mut Obj) -> bool {
     }
 }
 
-fn play(this: &Gd<GSSimZeeWarm>, warm: &mut Warm, gate: &mut Obj) {
+pub(super) fn play(this: &Gd<GSSimZeeWarm>, warm: &mut Warm, gate: &mut Obj) {
     if !open(gate) || pending() {
         warm.set("_wait_frames", &warm.get("play_delay_frames"));
         return;
