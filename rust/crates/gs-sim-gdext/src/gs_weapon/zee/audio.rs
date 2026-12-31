@@ -223,28 +223,7 @@ fn layered(
     if !fx.get("layered_shots").booleanize() || !fx.is_inside_tree() {
         return false;
     }
-    let stock = if class == "suppressed" {
-        StringName::from("light")
-    } else {
-        class.clone()
-    };
-    let name = stock.to_string();
-    if !matches!(
-        name.as_str(),
-        "light"
-            | "magnum"
-            | "smg"
-            | "rifle"
-            | "heavy"
-            | "sniper"
-            | "shotgun"
-            | "launcher"
-            | "minigun"
-            | "beam"
-            | "charge"
-            | "swing"
-            | "throw"
-    ) {
+    if layer_class(class).is_empty() {
         return false;
     }
     let mut layers = fx.get("_layers").try_to::<Gd<Node>>().ok();
@@ -294,6 +273,25 @@ fn layered(
         return layers
             .call("fire", &vslice![class, at, listener])
             .booleanize();
+    }
+    fire_class(&layers, class, at, listener)
+}
+
+/// The stock shot of a weapon class: the suppressed class plays the light set, empty has none.
+fn layer_class(class: &StringName) -> StringName {
+    match class.to_string().as_str() {
+        "suppressed" => "light".into(),
+        "light" | "magnum" | "smg" | "rifle" | "heavy" | "sniper" | "shotgun" | "launcher"
+        | "minigun" | "beam" | "charge" | "swing" | "throw" => class.clone(),
+        _ => StringName::default(),
+    }
+}
+
+/// One layered shot through a built `zee_shot_layers.gd`; false when it could not play.
+fn fire_class(layers: &Gd<Node>, class: &StringName, at: Vector3, listener: Vector3) -> bool {
+    let stock = layer_class(class);
+    if stock.is_empty() {
+        return false;
     }
     if !layers.get("_ready_ok").booleanize() {
         return false;
@@ -443,6 +441,29 @@ impl GSSimRigHooks {
     #[func]
     fn zee_layer_setup(mut layers: Gd<Node>, bus: StringName) -> bool {
         crate::gs_weapon::layered::setup_stock(&mut layers, &bus, false)
+    }
+    /// The class a weapon's use sounds like: the kind for melee and throws, else the weapon's.
+    #[func]
+    fn zee_sound_class(id: StringName, kind: StringName) -> StringName {
+        class(&id, &kind)
+    }
+    /// The report of a weapon: a game's own recording, else its class's stream.
+    #[func]
+    fn zee_stream(id: StringName, kind: StringName) -> Option<Stream> {
+        single(&id, &class(&id, &kind))
+    }
+    /// The dry, equip or (`reload`) reload sound of a weapon.
+    #[func]
+    fn zee_stage_stream(id: StringName, stage: StringName, reload: bool) -> Option<Stream> {
+        handling(&id, &stage, reload)
+    }
+    #[func]
+    fn zee_layer_class(class: StringName) -> StringName {
+        layer_class(&class)
+    }
+    #[func]
+    fn zee_layer_fire(layers: Gd<Node>, class: StringName, at: Vector3, listener: Vector3) -> bool {
+        fire_class(&layers, &class, at, listener)
     }
     #[func]
     fn zee_report(mut fx: Gd<Node3D>, id: StringName, kind: StringName, at: Vector3) {
