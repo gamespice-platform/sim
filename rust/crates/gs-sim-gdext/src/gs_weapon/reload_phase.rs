@@ -2,6 +2,7 @@
 use super::{hand_model, rig_hooks::GSSimRigHooks};
 use crate::{reload_seq::GSSimReloadSequence, stock::Stock};
 use godot::prelude::*;
+mod drum;
 mod plan;
 mod rounds;
 use plan::Plan;
@@ -590,19 +591,14 @@ fn stock(
             }
         }
         "rear_tube" | "cylinder" => {
-            let Ok(mut tubes) = godot::tools::try_load::<godot::classes::Script>(
-                "res://addons/fc_weapons/view/aw_reload_tubes.gd",
-            ) else {
-                return;
-            };
             if style == "rear_tube" {
                 seq.set("ejected", &0i64.to_variant());
                 seq.set("loaded", &missing.to_variant());
-                tubes.call("rear_tube", &vslice![seq, missing, magazine - missing]);
+                Plan::new(seq, false).rear_tube(missing, magazine - missing);
             } else {
                 seq.set("ejected", &ejected.to_variant());
                 seq.set("loaded", &loaded.to_variant());
-                tubes.call("cylinder", &vslice![seq, ejected, loaded]);
+                Plan::new(seq, false).cylinder(ejected, loaded);
             }
         }
         "tube" => {
@@ -666,6 +662,14 @@ impl GSSimRigHooks {
             seconds,
             zee,
         )
+    }
+    #[func]
+    fn reload_rear_tube(mut seq: Obj, count: i64, left: i64) {
+        Plan::new(&mut seq, false).rear_tube(count, left)
+    }
+    #[func]
+    fn reload_cylinder(mut seq: Obj, eject: i64, count: i64) {
+        Plan::new(&mut seq, false).cylinder(eject, count)
     }
     #[func]
     fn reload_revolver(mut seq: Obj, eject: i64, missing: i64, zee: bool) {
