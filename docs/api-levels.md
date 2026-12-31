@@ -1025,3 +1025,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1020 | Use Rust for Zombie Zone fitting persistence and inventory assignments. |
 | 1021 | Handle team refresh, keyboard and gamepad navigation and loadout drafts in Rust. |
 | 1022 | Encode inventory requests and dispatch Zombie Zone gear changes natively. |
+| 1023 | Handle reached signals, grip and support magazine state natively. |

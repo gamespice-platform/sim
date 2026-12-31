@@ -214,7 +214,9 @@ impl GSSimViewFollow {
         grip.set("bounds", &bounds.to_variant());
         self.fit_fingers(&arms, grip.clone(), kind, model.clone());
         if two {
-            let magazine = model.clone().is_some_and(|mut m| view_magazine::held(&mut m));
+            let magazine = model
+                .clone()
+                .is_some_and(|mut m| view_magazine::held(&mut m));
             let delta = node.get_process_delta_time();
             let coming = model
                 .clone()
@@ -296,10 +298,10 @@ impl GSSimViewFollow {
             flag(&fields, "_has_min_depth"),
             flag(&fields, "_has_draw_depth"),
         );
-        #[cfg(feature="motor")]
+        #[cfg(feature = "motor")]
         let alive = crate::fc_tick::who::living(&mut body);
-        #[cfg(not(feature="motor"))]
-        let alive = yes(&mut body,"is_alive");
+        #[cfg(not(feature = "motor"))]
+        let alive = yes(&mut body, "is_alive");
         let shows = model.clone().is_some_and(|mut m| {
             flag(&m, "visible")
                 && !crate::view_frame::arms_hidden(&m)
@@ -612,14 +614,22 @@ pub(crate) fn bounds_of(mut model: Gd<Object>, mut boxes: VarDictionary) -> Opti
 
 /// The firing hand's own axes while it works a turn-bolt, in `anchor`'s frame.
 fn bolt_axes(mut model: Gd<Object>, anchor: &Gd<Node3D>) -> Option<(Vector3, Vector3)> {
-    static MODEL:crate::stock::Stock = crate::stock::Stock::new("aw_view_model_hands.gd",&["bolt_hand_forward","bolt_hand_up"]);
-    let (forward,up) = if MODEL.extends(&model) && MODEL.own(&model)==0 {
-        (model.get("_bolt_fwd").try_to::<Vector3>().ok()?,model.get("_bolt_up").try_to::<Vector3>().ok()?)
+    static MODEL: crate::stock::Stock = crate::stock::Stock::new(
+        "aw_view_model_hands.gd",
+        &["bolt_hand_forward", "bolt_hand_up"],
+    );
+    let (forward, up) = if MODEL.extends(&model) && MODEL.own(&model) == 0 {
+        (
+            model.get("_bolt_fwd").try_to::<Vector3>().ok()?,
+            model.get("_bolt_up").try_to::<Vector3>().ok()?,
+        )
     } else {
         let mut read = |name: &str| model.call(name, &[]).try_to::<Vector3>().ok();
-        (read("bolt_hand_forward")?,read("bolt_hand_up")?)
+        (read("bolt_hand_forward")?, read("bolt_hand_up")?)
     };
-    if !forward.is_finite() { return None; }
+    if !forward.is_finite() {
+        return None;
+    }
     let to_anchor = turn(anchor.get_global_basis()).inverse();
     Some((
         (to_anchor * forward).normalized_or_zero(),

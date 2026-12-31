@@ -24,6 +24,45 @@ pub(crate) struct MagazineHand {
     fraction: Cell<f64>,
 }
 
+fn magazine(seq: &mut Gd<Object>, at: f64) -> bool {
+    #[cfg(feature = "world_hold")]
+    {
+        static SEQ: crate::stock::Stock =
+            crate::stock::Stock::new("aw_reload_sequence.gd", &["holds_magazine", "frame"]);
+        if SEQ.extends(seq) && SEQ.own(seq) == 0 && !seq.get("_own_samplers").booleanize() {
+            return crate::reload_seq::sample(seq, at)[9] != 0.0;
+        }
+    }
+    seq.call("holds_magazine", &[at.to_variant()]).booleanize()
+}
+
+pub(crate) fn held(model: &mut Gd<Object>) -> bool {
+    #[cfg(feature = "world_hold")]
+    {
+        static VIEW: crate::stock::Stock =
+            crate::stock::Stock::new("aw_view_model_hands.gd", &["support_holds_magazine"]);
+        if VIEW.extends(model) && VIEW.own(model) == 0 {
+            let at = model.get("_reload_fraction").to::<f64>();
+            if !(at > 0.0 && at < 1.0) {
+                return false;
+            }
+            if let Ok(mut seq) = model.get("_seq").try_to::<Gd<Object>>() {
+                return magazine(&mut seq, at);
+            }
+            if model.get("_has_well").booleanize()
+                && !model.get("_feeds").booleanize()
+                && let Ok(mut reload) = model.get("_generic_reload").try_to::<Gd<Object>>()
+            {
+                crate::view_reload::sample_into(&mut reload, at, model.get("_fore_at").to());
+                return reload.get("holding").booleanize();
+            }
+            return false;
+        }
+    }
+    model.has_method("support_holds_magazine")
+        && model.call("support_holds_magazine", &[]).booleanize()
+}
+
 impl MagazineHand {
     /// Whether the reload of `model` puts the magazine in the hand within the time the hand needs to take its grip: the
     /// fingers open on the way, so they are around the magazine on the first frame it is carried.
@@ -32,11 +71,7 @@ impl MagazineHand {
         let Some(at) = ahead(self.fraction.replace(now), now, delta) else {
             return false;
         };
-        crate::vehicle_game::object(model, "_seq").is_some_and(|mut seq| {
-            seq.call("holds_magazine", &[at.to_variant()])
-                .try_to::<bool>()
-                .unwrap_or(false)
-        })
+        crate::vehicle_game::object(model, "_seq").is_some_and(|mut seq| magazine(&mut seq, at))
     }
 
     /// Moves the hand of the arms `host` toward the magazine (`held`, or about to be) or back to the gun over `delta` seconds; its

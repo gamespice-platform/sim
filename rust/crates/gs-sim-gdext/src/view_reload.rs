@@ -62,28 +62,7 @@ pub(crate) fn apply(reload: &mut Obj, grip: Variant, t: f64) {
         reload.set("_home", &hand.get("support"));
     }
     let home = reload.get("_home").to::<Vector3>();
-    if RELOAD.own(reload) & 4 != 0 {
-        reload.call("sample", &vslice![t, home]);
-    } else {
-        let points = PackedVector3Array::from([
-            reload.get("well").to(),
-            reload.get("out_dir").to(),
-            reload.get("away").to(),
-            home,
-        ]);
-        let numbers = PackedFloat64Array::from([
-            reload.get("length").to(),
-            reload.get("line_up").to(),
-            reload.get("line_up_at").to(),
-        ]);
-        let sample = GSSimViewReload::sample(t, points, numbers, reload.get("marks").to());
-        if let [at, offset, flags] = sample.as_slice() {
-            reload.set("hand", &at.to_variant());
-            reload.set("offset", &offset.to_variant());
-            reload.set("fresh", &(flags.x > 0.5).to_variant());
-            reload.set("holding", &(flags.y > 0.5).to_variant());
-        }
-    }
+    sample_into(reload, t, home);
     hand.set("support", &reload.get("hand"));
     let kind = if reload.get("holding").booleanize() {
         "magazine"
@@ -151,5 +130,30 @@ impl GSSimViewReload {
     fn feed_hand(rows: PackedFloat64Array, t: f64) -> Vector3 {
         crate::calls::hit("GSSimViewReload.feed_hand");
         gv(sample_field(&keys_from_rows(rows.as_slice()), t, false))
+    }
+}
+
+pub(crate) fn sample_into(reload: &mut Obj, t: f64, home: Vector3) {
+    if RELOAD.own(reload) & 4 != 0 {
+        reload.call("sample", &vslice![t, home]);
+    } else {
+        let points = PackedVector3Array::from([
+            reload.get("well").to(),
+            reload.get("out_dir").to(),
+            reload.get("away").to(),
+            home,
+        ]);
+        let numbers = PackedFloat64Array::from([
+            reload.get("length").to(),
+            reload.get("line_up").to(),
+            reload.get("line_up_at").to(),
+        ]);
+        let sample = GSSimViewReload::sample(t, points, numbers, reload.get("marks").to());
+        if let [at, offset, flags] = sample.as_slice() {
+            reload.set("hand", &at.to_variant());
+            reload.set("offset", &offset.to_variant());
+            reload.set("fresh", &(flags.x > 0.5).to_variant());
+            reload.set("holding", &(flags.y > 0.5).to_variant());
+        }
     }
 }
