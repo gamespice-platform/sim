@@ -137,11 +137,9 @@ pub(super) fn prepare(screen: &mut Script, id: i64) {
     if rigs.is_empty() || !live(&rigs.at(0)).is_some_and(|rig| rig.has_signal("hands_reached")) {
         return;
     }
-    let Ok(mut class) = try_load::<godot::classes::Script>("res://game/fc_kill_pov_arms.gd") else {
+    let Some((key, look)) = super::look::player(Some(rules), id) else {
         return;
     };
-    let who = class.call("look_for", &vslice![rules, id]).to::<VarArray>();
-    let key = who.at(0).to::<GString>();
     if pool(screen)
         .iter_shared()
         .any(|row| row.to::<VarArray>().at(0).to::<GString>() == key)
@@ -159,16 +157,16 @@ pub(super) fn prepare(screen: &mut Script, id: i64) {
         screen.set("_aside_arms", &varray![current, rig].to_variant());
         screen.set("_building_arms", &Variant::nil());
     }
-    begin(screen, key, who.at(1).to());
+    begin(screen, key, look);
     node.set_process(obj(screen, "_building_arms").is_some());
 }
 pub(super) fn mount(screen: &mut Script, mut cam: Gd<Camera3D>) {
     let Some(mut hands) = obj(screen, "hands").filter(|rig| rig.has_signal("hands_reached")) else {
         return;
     };
-    let who = screen.call("_killer_look", &[]).to::<VarArray>();
-    let key = who.at(0).to::<GString>();
-    let look = who.at(1).to::<Script>();
+    let Some((key, look)) = super::look::killer(screen) else {
+        return;
+    };
     finish(screen, &key);
     let mut pool = pool(screen);
     let mut exact = None;

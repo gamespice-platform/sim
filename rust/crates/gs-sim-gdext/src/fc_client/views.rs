@@ -14,7 +14,7 @@ use crate::stock::Stock;
 use crate::thrown::GSSimRounds;
 
 use super::jail::GSSimFcJailView;
-mod voice;
+pub(crate) mod voice;
 
 /// One flag frame, with the current handedness even if it changed since the map loaded.
 #[derive(GodotClass)]

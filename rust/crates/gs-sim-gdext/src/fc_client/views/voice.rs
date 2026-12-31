@@ -10,7 +10,7 @@ static VOICES: Stock = Stock::new("fc_hurt_voices.gd", &["_grunt", "body_of"]);
 static AVATAR: Stock = Stock::new("gs_avatar.gd", &["part_in", "colour_of"]);
 static RULES: Stock = Stock::new("fc_hurt_rules.gd", &["voice_of"]);
 
-fn part(avatar: &Obj, slot: &str) -> StringName {
+pub(crate) fn part(avatar: &Obj, slot: &str) -> StringName {
     let name = StringName::from(slot);
     if !AVATAR.extends(avatar) || AVATAR.own(avatar) & 1 != 0 {
         return avatar.clone().call("part_in", &vslice![name]).to();
@@ -24,7 +24,7 @@ fn part(avatar: &Obj, slot: &str) -> StringName {
         })
 }
 
-fn colour(avatar: &Obj, slot: &str) -> Color {
+pub(crate) fn colour(avatar: &Obj, slot: &str) -> Color {
     if !AVATAR.extends(avatar) || AVATAR.own(avatar) & 2 != 0 {
         return avatar
             .clone()
@@ -41,12 +41,13 @@ fn colour(avatar: &Obj, slot: &str) -> Color {
         .unwrap_or(Color::WHITE)
 }
 
+pub(crate) fn mix(mut x: u32) -> u32 {
+    x = ((x >> 16) ^ x).wrapping_mul(0x45d9f3b);
+    x = ((x >> 16) ^ x).wrapping_mul(0x45d9f3b);
+    (x >> 16) ^ x
+}
+
 fn index(seed: u32, slot: u32, count: usize) -> usize {
-    fn mix(mut x: u32) -> u32 {
-        x = ((x >> 16) ^ x).wrapping_mul(0x45d9f3b);
-        x = ((x >> 16) ^ x).wrapping_mul(0x45d9f3b);
-        (x >> 16) ^ x
-    }
     mix(mix(seed) ^ slot.wrapping_mul(0x9e3779b1)) as usize % count
 }
 
@@ -58,6 +59,10 @@ fn stock(view: &Obj, id: i64, avatar: &Obj) -> Option<bool> {
         .try_to::<Gd<godot::classes::Script>>()
         .ok()?
         .get_script_constant_map();
+    stock_avatar(&constants, id, avatar)
+}
+
+pub(crate) fn stock_avatar(constants: &VarDictionary, id: i64, avatar: &Obj) -> Option<bool> {
     let key = GString::from(format!("arena-player-{id:08}"));
     let seed = godot::global::hash(&key.to_variant()).unsigned_abs() as u32;
     let parts = |name: &str, slot| {
