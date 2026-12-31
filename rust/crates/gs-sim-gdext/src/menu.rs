@@ -1,6 +1,7 @@
 //! Shared menu input and pointer ownership. A held scoreboard owns its release even
 //! when chat or another overlay opened after the press.
 mod controls;
+mod indicators;
 mod launch;
 mod layout;
 #[cfg(feature = "present")]
