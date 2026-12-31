@@ -1007,7 +1007,7 @@ impl GSSimWipeoutIoBot {
     /// Steers every one of [param walkers] for [param tick] and applies its command. Answers what the map is asked for,
     /// in order: `["use", entity]`, `["shoot", entity]`, `["bake"]`.
     #[func]
-    fn run(&mut self, walkers: AnyArray, tick: i64) -> VarArray {
+    pub(super) fn run(&mut self, walkers: AnyArray, tick: i64) -> VarArray {
         crate::calls::hit("GSSimWipeoutIoBot.run");
         let mut asks = VarArray::new();
         self.begin(tick, &mut asks);
@@ -1027,7 +1027,7 @@ impl GSSimWipeoutIoBot {
                 let id = read(&walker, &self.k.player_id);
                 self.one(feet, grounded, id, &mut command, &mut asks);
             }
-            controller.call(&self.k.apply_command, &[command.to_variant()]);
+            crate::controller_turn::give(&controller, &command.to_variant());
         }
         self.mind.baking = false;
         asks

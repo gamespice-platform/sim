@@ -182,7 +182,7 @@ impl GSSimWipeoutWatch {
     /// applied. A value is the drop in metres (LANDED), the pad (SENT) or the checkpoint (CROSSED). [param flags]: 1
     /// racing, 2 the authority, 4 [param stage] answers for its own zones.
     #[func]
-    fn progress(
+    pub(super) fn progress(
         &self,
         players: AnyArray,
         stage: Option<Gd<Object>>,
@@ -250,7 +250,7 @@ impl GSSimWipeoutWatch {
 
     /// Whether every one of [param players] is off the course, over the line or in the gallery; false for nobody.
     #[func]
-    fn all_across(&self, players: AnyArray) -> bool {
+    pub(crate) fn all_across(&self, players: AnyArray) -> bool {
         crate::calls::hit("GSSimWipeoutWatch.all_across");
         !players.is_empty()
             && players.iter_shared().all(|p| {
@@ -273,7 +273,7 @@ impl GSSimWipeoutWatch {
 
     /// How many are up on each side that has anybody up. [param sides] is each player id's side, 0 for none.
     #[func]
-    fn up_by_side(&self, players: AnyArray, sides: AnyDictionary) -> VarDictionary {
+    pub(crate) fn up_by_side(&self, players: AnyArray, sides: AnyDictionary) -> VarDictionary {
         crate::calls::hit("GSSimWipeoutWatch.up_by_side");
         let mut standing = VarDictionary::new();
         for player in players.iter_shared() {
@@ -298,7 +298,7 @@ impl GSSimWipeoutWatch {
 
     /// The seats of those on the course who hold no weapons.
     #[func]
-    fn unarmed(&self, players: AnyArray) -> PackedInt32Array {
+    pub(super) fn unarmed(&self, players: AnyArray) -> PackedInt32Array {
         crate::calls::hit("GSSimWipeoutWatch.unarmed");
         self.seats(&players, |p| {
             !field::<bool>(p, &self.k.watching).unwrap_or(false)
@@ -308,7 +308,7 @@ impl GSSimWipeoutWatch {
 
     /// The seats whose light the stage has yet to set, marked as set. [param again] asks for everybody's.
     #[func]
-    fn unlit(&self, players: AnyArray, again: bool) -> PackedInt32Array {
+    pub(super) fn unlit(&self, players: AnyArray, again: bool) -> PackedInt32Array {
         crate::calls::hit("GSSimWipeoutWatch.unlit");
         self.seats(&players, |p| {
             let due = again || !field(p, &self.k.flashlight_ready).unwrap_or(false);
@@ -322,7 +322,12 @@ impl GSSimWipeoutWatch {
     /// Who stands within [param reach] of which of [param pickups] (each a dictionary with an `at`): `[seat, place in
     /// pickups]` pairs, a player's in the pickups' order.
     #[func]
-    fn reached(&self, players: AnyArray, pickups: AnyArray, reach: f64) -> PackedInt32Array {
+    pub(super) fn reached(
+        &self,
+        players: AnyArray,
+        pickups: AnyArray,
+        reach: f64,
+    ) -> PackedInt32Array {
         crate::calls::hit("GSSimWipeoutWatch.reached");
         let spots: Vec<Option<Vector3>> = pickups
             .iter_shared()
@@ -359,7 +364,13 @@ impl GSSimWipeoutWatch {
     /// `gone` holds the ids whose prop is removed or past `until`, for the game to forget; `hits` is `[seat, id]` pairs,
     /// one for each player a prop moving at [param pace] or faster is touching, in the table's order.
     #[func]
-    fn thrown(&self, players: AnyArray, thrown: AnyDictionary, tick: i64, pace: f64) -> VarArray {
+    pub(super) fn thrown(
+        &self,
+        players: AnyArray,
+        thrown: AnyDictionary,
+        tick: i64,
+        pace: f64,
+    ) -> VarArray {
         crate::calls::hit("GSSimWipeoutWatch.thrown");
         let k = &self.k;
         let mut middles: Option<Vec<(i64, Vector3)>> = None;
@@ -412,7 +423,7 @@ impl GSSimWipeoutWatch {
 
     /// Everybody playing walks against the loose toys of [param toys] (a `GSPropBodyBox`), in one push.
     #[func]
-    fn push_toys(&self, players: AnyArray, mut toys: Gd<Object>) {
+    pub(super) fn push_toys(&self, players: AnyArray, mut toys: Gd<Object>) {
         crate::calls::hit("GSSimWipeoutWatch.push_toys");
         let k = &self.k;
         let (mut feet, mut velocities) = (Vec::new(), Vec::new());

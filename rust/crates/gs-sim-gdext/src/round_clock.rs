@@ -412,6 +412,13 @@ impl GSSimRoundClock {
             >= limit(&game, "course_doc", "course_seconds", "wo_course_seconds")
             || watch.is_some_and(|mut w| {
                 let bodies: VarArray = read::<VarDictionary>(&game, "players").values_array();
+                #[cfg(all(feature = "course", feature = "hazards"))]
+                if let Ok(watch) = w
+                    .clone()
+                    .try_cast::<crate::wipeout::watch::GSSimWipeoutWatch>()
+                {
+                    return watch.bind().all_across(bodies.upcast_any_array());
+                }
                 w.call("all_across", &[bodies.to_variant()])
                     .try_to::<bool>()
                     .unwrap_or_default()
@@ -420,7 +427,7 @@ impl GSSimRoundClock {
 
     /// `watch` is the game's `_watch`; without it the course only ends on the clock.
     #[func]
-    fn wipeout(mut game: Obj, delta: f64, watch: Option<Obj>) {
+    pub(crate) fn wipeout(mut game: Obj, delta: f64, watch: Option<Obj>) {
         crate::calls::hit("GSSimRoundClock.wipeout");
         const COURSE: i64 = PLAY;
         let phase = read::<i64>(&game, "phase");
@@ -495,10 +502,31 @@ fn hide_seek_limit(game: &Obj, tuning: &VarDictionary) -> f64 {
 fn finale(game: &mut Obj, mut watch: Obj, out_of_time: bool) {
     let bodies: VarArray = read::<VarDictionary>(game, "players").values_array();
     let sides = game.get("sides");
-    let standing = watch
-        .call("up_by_side", &[bodies.to_variant(), sides])
-        .try_to::<VarDictionary>()
-        .unwrap_or_default();
+    #[cfg(all(feature = "course", feature = "hazards"))]
+    let native = watch
+        .clone()
+        .try_cast::<crate::wipeout::watch::GSSimWipeoutWatch>()
+        .ok();
+    #[cfg(not(all(feature = "course", feature = "hazards")))]
+    let native: Option<Gd<Object>> = None;
+    let standing = if let Some(watch) = native {
+        #[cfg(all(feature = "course", feature = "hazards"))]
+        {
+            watch
+                .bind()
+                .up_by_side(bodies.upcast_any_array(), sides.to())
+        }
+        #[cfg(not(all(feature = "course", feature = "hazards")))]
+        {
+            let _ = watch;
+            VarDictionary::new()
+        }
+    } else {
+        watch
+            .call("up_by_side", &[bodies.to_variant(), sides])
+            .try_to::<VarDictionary>()
+            .unwrap_or_default()
+    };
     let mut best = 0_i64;
     let mut best_count = 0_i64;
     let mut tied = false;

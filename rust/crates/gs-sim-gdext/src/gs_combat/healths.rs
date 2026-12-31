@@ -51,11 +51,7 @@ impl GSSimHealths {
     #[func]
     fn tick(&self, healths: AnyDictionary, tick: i64, delta: f64) {
         crate::calls::hit("GSSimHealths.tick");
-        KEYS.with(|k| {
-            for (_, mut health) in living(&healths) {
-                step(k, &mut health, tick, delta, false);
-            }
-        });
+        tick_all(healths, tick, delta);
     }
 
     /// One health's tick, asked by the stock `tick` itself.
@@ -113,6 +109,14 @@ impl GSSimHealths {
 }
 
 /// The healths of `healths` that are still there. Collected first: a `healed` listener may take one out.
+pub(crate) fn tick_all(healths: AnyDictionary, tick: i64, delta: f64) {
+    KEYS.with(|k| {
+        for (_, mut health) in living(&healths) {
+            step(k, &mut health, tick, delta, false);
+        }
+    });
+}
+
 fn living(healths: &AnyDictionary) -> Vec<(Variant, Gd<Object>)> {
     healths
         .iter_shared()

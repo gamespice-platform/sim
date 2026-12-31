@@ -2,7 +2,7 @@
 
 pub(crate) mod body_ray;
 pub(crate) mod direct;
-mod healths;
+pub(crate) mod healths;
 pub(crate) mod resolve;
 pub(crate) mod seats;
 pub(crate) mod shot_rows;

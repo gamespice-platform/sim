@@ -462,7 +462,7 @@ impl GSSimWipeoutHands {
     /// Writes each fighter's weapon command (`weapon_command`) from the buttons pending for this tick, and answers the
     /// seats whose gun is to be run: armed, alive, playing and with their hands free.
     #[func]
-    fn triggers(&self, players: AnyArray) -> PackedInt32Array {
+    pub(super) fn triggers(&self, players: AnyArray) -> PackedInt32Array {
         crate::calls::hit("GSSimWipeoutHands.triggers");
         let mut out: Vec<i32> = Vec::new();
         for (seat, player) in players.iter_shared().enumerate() {
@@ -516,7 +516,7 @@ impl GSSimWipeoutHands {
     /// player who needs something rare: a first gravity gun (which runs its press next tick), a prop let go of,
     /// reached for or thrown, or one that is gone. [param throws] is whether a trigger throws.
     #[func]
-    fn grabs(&self, players: AnyArray, throws: bool, delta: f64) -> PackedInt32Array {
+    pub(super) fn grabs(&self, players: AnyArray, throws: bool, delta: f64) -> PackedInt32Array {
         crate::calls::hit("GSSimWipeoutHands.grabs");
         let mut out: Vec<i32> = Vec::new();
         for (seat, player) in players.iter_shared().enumerate() {

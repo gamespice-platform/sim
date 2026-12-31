@@ -631,7 +631,7 @@ impl GSSimWipeoutRunners {
         put(&mut command, &k.buttons, press.buttons);
         if field::<Obj>(controller, &k.style).is_some() {
             // A movement style filters the command in its own script.
-            controller.call(&k.apply_command, &[command.to_variant()]);
+            crate::controller_turn::give(controller, &command.to_variant());
         } else {
             put(controller, &k.current_command, command);
         }
@@ -770,16 +770,19 @@ impl GSSimWipeoutRunners {
     /// [method tune] with the numbers read here: the game's configuration, its racer (whose `value(field)` and
     /// `reaction()` are asked, so a script's own answers count) and gs-bot's profile.
     #[func]
-    fn tune_from(&mut self, config: Gd<Object>, racer: Gd<Object>, aim: Gd<Object>) {
+    pub(super) fn tune_from(&mut self, config: Gd<Object>, racer: Gd<Object>, aim: Gd<Object>) {
         crate::calls::hit("GSSimWipeoutRunners.tune_from");
         let mut racer = racer;
-        let mut skill: PackedFloat64Array = [
-            "fumble", "rash", "timing", "landing", "hop_miss", "risk", "variety", "recover",
-        ]
-        .iter()
-        .map(|name| real(&racer.call("value", &[GString::from(*name).to_variant()])))
-        .collect();
-        skill.push(real(&racer.call("reaction", &[])));
+        let skill = super::bots::skill(&mut racer).unwrap_or_else(|| {
+            let mut values: PackedFloat64Array = [
+                "fumble", "rash", "timing", "landing", "hop_miss", "risk", "variety", "recover",
+            ]
+            .iter()
+            .map(|name| real(&racer.call("value", &[GString::from(*name).to_variant()])))
+            .collect();
+            values.push(real(&racer.call("reaction", &[])));
+            values
+        });
         let of = |from: &Obj, names: &[&str]| -> PackedFloat64Array {
             names.iter().map(|name| real(&from.get(*name))).collect()
         };
@@ -860,7 +863,7 @@ impl GSSimWipeoutRunners {
     /// still to be steered through the map's own navigation.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn run(
+    pub(super) fn run(
         &mut self,
         players: AnyDictionary,
         stage: Option<Gd<Object>>,
@@ -1020,7 +1023,7 @@ impl GSSimWipeoutRunners {
 
     /// The course put the stand-in `id` down at `at`.
     #[func]
-    fn sent(&mut self, id: StringName, at: Vector3) {
+    pub(super) fn sent(&mut self, id: StringName, at: Vector3) {
         crate::calls::hit("GSSimWipeoutRunners.sent");
         if let Some(index) = self.seat(&id) {
             self.runners[index].put_at(&self.route, v3(at));

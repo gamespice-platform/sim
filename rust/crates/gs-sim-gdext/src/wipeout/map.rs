@@ -124,7 +124,7 @@ fn advance_stock(io: &mut Obj, tick: i64, bodies: &Variant) {
     io.set("_posed", &tick.to_variant());
 }
 
-fn alive(player: &Obj) -> bool {
+pub(super) fn alive(player: &Obj) -> bool {
     if PLAYER.own(player) & 1 != 0 || !PLAYER.extends(player) {
         return player.clone().call("is_alive", &[]).booleanize();
     }
@@ -276,7 +276,7 @@ pub(super) fn protect(game: &Obj, player: &Obj) {
     }
 }
 
-fn place(player: &mut Obj, at: Vector3, yaw: f64) {
+pub(super) fn place(player: &mut Obj, at: Vector3, yaw: f64) {
     if PLAYER.own(player) & 2 != 0 || !PLAYER.extends(player) {
         player.call("place_at", &vslice![at, yaw]);
     } else {
@@ -417,7 +417,7 @@ fn on_course(game: &Obj, player: &Obj, amount: f64) -> bool {
     }
 }
 
-fn hurt(game: &Obj, player: &Obj, amount: f64, why: StringName, dir: Vector3) -> bool {
+pub(super) fn hurt(game: &Obj, player: &Obj, amount: f64, why: StringName, dir: Vector3) -> bool {
     if !on_course(game, player, amount)
         || !child(game, "config").is_some_and(|cfg| flag(&cfg, "health_enabled"))
     {
@@ -505,11 +505,11 @@ pub(crate) fn callback(game: &mut Obj, method: &StringName, args: &[Variant]) ->
 #[godot_api(secondary)]
 impl GSSimWipeoutHands {
     #[func]
-    fn map_step(&self, mut game: Obj) {
+    pub(super) fn map_step(&self, mut game: Obj) {
         step(self, &mut game);
     }
     #[func]
-    fn map_use(&mut self, game: Obj) {
+    pub(super) fn map_use(&mut self, game: Obj) {
         uses(self, &game);
     }
     #[func]

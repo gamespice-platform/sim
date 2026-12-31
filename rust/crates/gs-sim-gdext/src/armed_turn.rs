@@ -167,7 +167,7 @@ impl GSSimArmedTurn {
     /// Wipeout: the guns of `everybody` at `seats`, whose commands are written. Before the phase `finale` a shot is for
     /// the map's buttons and breakables alone, and nobody is hurt.
     #[func]
-    fn run_course(
+    pub(crate) fn run_course(
         &self,
         game: Gd<Object>,
         everybody: AnyArray,

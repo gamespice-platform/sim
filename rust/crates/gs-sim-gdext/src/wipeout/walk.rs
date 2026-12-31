@@ -16,7 +16,7 @@ static CONTROLLER: Stock = Stock::new(
 );
 static PLAYER: Stock = Stock::new(
     "wo_player.gd",
-    &["_before_tick", "_after_tick", "read_keys"],
+    &["_before_tick", "_after_tick", "read_keys", "simulate"],
 );
 static AFTER: Stock = Stock::new("wo_after.gd", &["run"]);
 static ROWS: Stock = Stock::new("gs_fps_roster_rows.gd", &["ready", "tick"]);
@@ -238,10 +238,40 @@ pub(super) fn advance(
     Some(gathered)
 }
 
+pub(super) fn covered(game: &Obj, tick: i64, delta: f64) {
+    let players = game.get("players").to::<VarDictionary>();
+    for mut player in players
+        .values_array()
+        .iter_shared()
+        .filter_map(|v| v.try_to::<Obj>().ok())
+    {
+        if player.get("sampler").is_nil()
+            || player
+                .clone()
+                .try_cast::<Node>()
+                .is_ok_and(|n| !n.can_process())
+        {
+            continue;
+        }
+        if PLAYER.own(&player) & 8 != 0 || !PLAYER.extends(&player) {
+            player.call("simulate", &vslice![tick, delta]);
+            continue;
+        }
+        if let Some(native) = child(&player, "_solo_after")
+            .and_then(|a| a.get("_native").try_to::<Gd<GSSimWipeoutAfter>>().ok())
+        {
+            keys(&native.bind(), &player, delta);
+        }
+        if let Some(controller) = child(&player, "controller") {
+            crate::controller_turn::tick(&controller, tick, delta);
+        }
+    }
+}
+
 #[godot_api(secondary)]
 impl GSSimWipeoutAfter {
     #[func]
-    fn step_roster(&self, wrapper: Obj, stage: Option<Obj>, tick: i64, delta: f64) {
+    pub(super) fn step_roster(&self, wrapper: Obj, stage: Option<Obj>, tick: i64, delta: f64) {
         let Some(rows) = child(&wrapper, "_rows") else {
             return;
         };

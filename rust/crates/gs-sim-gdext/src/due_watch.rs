@@ -35,7 +35,7 @@ impl GSSimDueWatch {
     /// True on the first ask, when a watched property of `owner` holds another object than last time, when `every` ticks
     /// passed since the last yes (0 = never by itself), or when the clock went back.
     #[func]
-    fn due(&mut self, owner: Gd<Object>, now: i64, every: i64) -> bool {
+    pub(crate) fn due(&mut self, owner: Gd<Object>, now: i64, every: i64) -> bool {
         crate::calls::hit("GSSimDueWatch.due");
         let seen: Vec<Option<InstanceId>> = self
             .names

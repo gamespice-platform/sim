@@ -1,6 +1,9 @@
 //! Wipeout's own tick work, over the game's script objects.
 
 mod after;
+mod bots;
+mod damage;
+mod game;
 mod hands;
 #[cfg(feature = "brain")]
 mod io_bot;
@@ -13,7 +16,8 @@ mod runners;
 mod stage;
 mod view;
 pub(crate) mod walk;
-mod watch;
+pub(crate) mod watch;
+mod weapons;
 
 pub(crate) fn body_of(
     hands: &godot::prelude::Gd<godot::prelude::Object>,
