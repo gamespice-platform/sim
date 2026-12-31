@@ -125,6 +125,88 @@ fn watch(consumables: &mut Obj, player: &Obj) {
     }
 }
 
+#[cfg(all(
+    feature = "figure",
+    feature = "present",
+    feature = "volumes",
+    feature = "brain",
+    feature = "interp",
+    feature = "threat",
+    feature = "seek"
+))]
+fn give(game: &mut Obj, kits: &mut Obj, player: &mut Obj, pills: bool) -> bool {
+    static KITS: Stock = Stock::new("zz_consumables.gd", &["give", "aimed_friend"]);
+    let item = if pills { "pills" } else { "medkit" };
+    if !KITS.extends(kits) || KITS.own(kits) != 0 {
+        return kits
+            .call("give", vslice![player, StringName::from(item)])
+            .booleanize();
+    }
+    if !crate::zz_survivor::is_up(player) || flag(player, "watching") {
+        return false;
+    }
+    let refuse = |game: &mut Obj, text: &str| {
+        game.emit_signal("refused", vslice![player.get("player_id"), text]);
+        false
+    };
+    let enabled = if pills { "give_pills" } else { "give_medkits" };
+    if !flag(kits, enabled) {
+        return refuse(game, "Handing that over is off.");
+    }
+    let field = if pills { "pills" } else { "medkits" };
+    let count = int(player, field);
+    if count <= 0 {
+        return refuse(game, "You have none to give.");
+    }
+    let Some(cfg) = obj(game, "config") else {
+        return false;
+    };
+    let Ok(roster) = game
+        .get("roster")
+        .try_to::<Gd<crate::zz_team::GSSimZzTeam>>()
+    else {
+        return false;
+    };
+    let who = crate::zz_team::GSSimZzTeam::aimed_at(
+        roster.clone(),
+        dict(game, "players"),
+        dict(game, "sides"),
+        1,
+        player.clone(),
+        2,
+        num(kits, "give_range"),
+        num(&cfg, "heal_aim_dot"),
+        crate::zz::bots::wall_ray(game),
+        game.callable("clear_between"),
+    );
+    let Some(mut who) = who else {
+        let why = if roster.get("blocked").booleanize() {
+            "No line of sight."
+        } else if roster.get("seen_far").booleanize() {
+            "Nobody in reach."
+        } else {
+            "Nobody there."
+        };
+        return refuse(game, why);
+    };
+    if !crate::zz_survivor::is_up(&who) {
+        return refuse(game, "They are down.");
+    }
+    if !crate::zz::loot::pickup::kit(game, &mut who, pills, false) {
+        return refuse(game, "They cannot carry more.");
+    }
+    player.set(field, &(count - 1).to_variant());
+    let held = if pills { "pills" } else { "a medkit" };
+    game.emit_signal(
+        "refused",
+        vslice![
+            who.get("player_id"),
+            format!("{} gave you {held}.", player.get("display_name"))
+        ],
+    );
+    true
+}
+
 pub(super) fn share(game: &mut Obj, player: &mut Obj, pressed: i64) {
     if GAME.own(game) & 4 != 0 {
         game.call("_share_keys", vslice![player, pressed]);
@@ -156,6 +238,25 @@ pub(super) fn share(game: &mut Obj, player: &mut Obj, pressed: i64) {
     }
     for (key, item) in [(GIVE_PILLS, "pills"), (GIVE_KIT, "medkit")] {
         if pressed & key != 0 {
+            #[cfg(all(
+                feature = "figure",
+                feature = "present",
+                feature = "volumes",
+                feature = "brain",
+                feature = "interp",
+                feature = "threat",
+                feature = "seek"
+            ))]
+            give(game, &mut consumables, player, item == "pills");
+            #[cfg(not(all(
+                feature = "figure",
+                feature = "present",
+                feature = "volumes",
+                feature = "brain",
+                feature = "interp",
+                feature = "threat",
+                feature = "seek"
+            )))]
             consumables.call("give", vslice![player, StringName::from(item)]);
         }
     }

@@ -1,6 +1,6 @@
 //! One server tick of Zombie Zone's survivors, in one walk: each moves, breathes and uses their hands before the next
-//! one moves. The game's scripts are called for what happened (a key that did something, a use that finished), for the
-//! rules they keep, and for a function a mod declares again.
+//! one moves. Native actions handle the keys and completions, with hooks for the
+//! game-specific overrides.
 
 mod hands;
 mod held_use;

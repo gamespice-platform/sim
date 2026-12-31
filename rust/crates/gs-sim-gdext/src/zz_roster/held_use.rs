@@ -10,9 +10,9 @@ use crate::zz_survivor::{aim, is_pinned, is_up, read as say, stand};
 /// `ZzPlayer.Life.DOWN`.
 const DOWN: i64 = 1;
 
-/// `ZzGame.player_for_entity`.
 pub(super) mod finish;
 
+/// `ZzGame.player_for_entity`.
 fn by_entity(scene: &Scene, entity: i64) -> Option<Gd<Object>> {
     KEYS.with(|k| {
         scene
@@ -87,7 +87,7 @@ fn heal_ok(
             .unwrap_or(false)
 }
 
-/// Whether what is held may go on; none when that is a rule the game's script keeps.
+/// Whether a held action can continue.
 pub(super) fn valid_here(scene: &mut Scene, player: &Gd<Object>) -> Option<bool> {
     let (what, target, consumables) = KEYS.with(|k| {
         (
@@ -160,7 +160,7 @@ pub(super) fn valid_here(scene: &mut Scene, player: &Gd<Object>) -> Option<bool>
     })
 }
 
-/// `ZzGame._use_still_valid`. The game's script answers for the uses its rules decide (defib, loot, objective, repair).
+/// `ZzGame._use_still_valid` for the stock rules and custom overrides.
 fn still_valid(scene: &mut Scene, player: &Gd<Object>, what: &str) -> bool {
     if scene.theirs.valid
         || !matches!(

@@ -912,3 +912,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 907 | Dispatch Wipeout packets, voice and toy mirrors in Rust. |
 | 908 | Resolve Zombie Zone loot, supplies, backpacks and pickup limits in Rust. |
 | 909 | Resolve Fatal Contact death drops, grenades, scatter placement and pickup deadlines in Rust. |
+| 910 | Handle Zombie Zone supply transfers, reach and downed targets in Rust. |

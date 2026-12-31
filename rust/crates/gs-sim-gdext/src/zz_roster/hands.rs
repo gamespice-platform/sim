@@ -108,7 +108,7 @@ impl Ground {
             .map_or(0, |entries| entries.len())
     }
 
-    /// The drop key: the script holds its rules, and is asked while it is down and once when it is up again.
+    /// Run the drop key while it is held, and once on release.
     fn drop_key(&self, scene: &mut Scene, player: &Gd<Object>, pressed: bool) -> bool {
         let mut layer = self.layer.clone();
         if !self.free(player) {
@@ -228,7 +228,7 @@ impl Ground {
     }
 }
 
-/// `ZzGame._box_in_hands`: the script is asked when the box may come out or go away.
+/// `ZzGame._box_in_hands`: take out or stow the box.
 fn box_in_hands(scene: &mut Scene, player: &mut Gd<Object>, pressed: i64) {
     let ask = scene.theirs.boxes
         || KEYS.with(|k| {
