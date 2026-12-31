@@ -34,6 +34,8 @@ static HANDS: Stock = Stock::new(
 );
 static ARMS: Stock = Stock::new("gs_player_view_arms.gd", &["tick"]);
 
+#[cfg(feature = "arms")]
+mod pool;
 mod rig;
 
 fn recorded(screen: &Script, hash: f32) -> StringName {
@@ -380,6 +382,9 @@ impl ICanvasLayer for GSSimFcKillViewNode {
         let mut screen = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         if obj(&screen, "_building_arms").is_some() {
+            #[cfg(feature = "arms")]
+            pool::step(&mut screen);
+            #[cfg(not(feature = "arms"))]
             screen.call("_step_arms", &[]);
         }
         if obj(&screen, "_building_arms").is_none() {
@@ -387,6 +392,9 @@ impl ICanvasLayer for GSSimFcKillViewNode {
             screen.set("_next_killer", &0i64.to_variant());
             self.base_mut().set_process(false);
             if next != 0 {
+                #[cfg(feature = "arms")]
+                pool::prepare(&mut screen, next);
+                #[cfg(not(feature = "arms"))]
                 screen.call("prepare_killer_arms", vslice![next]);
             }
         }

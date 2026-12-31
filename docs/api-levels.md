@@ -1048,3 +1048,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1043 | Mirror touch labels, resolve ray targets and handle motion sensors in Rust. |
 | 1044 | Handle Hungario split, impact, feeding and field placement natively. |
 | 1045 | Build view hand skeletons and procedural finger fallback in Rust. |
+| 1046 | Stage killcam arms and mount replay hands natively. |

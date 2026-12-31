@@ -44,7 +44,7 @@ pub(crate) fn stock(seed: i64) -> Option<Obj> {
     Some(look)
 }
 
-fn arm_set(host: &Obj) -> Option<Obj> {
+pub(crate) fn arm_set(host: &Obj) -> Option<Obj> {
     let set = reached::rule(host) as i64;
     if set <= 0 {
         return None;
@@ -126,7 +126,7 @@ fn camo(script: &Obj, tones: &PackedColorArray) {
     team.get("_sleeved").to::<VarDictionary>().clear();
 }
 
-fn dress(script: &Obj, rig: &mut Obj, id: &StringName) {
+pub(crate) fn dress(script: &Obj, rig: &mut Obj, id: &StringName) {
     let bare = script
         .get("team_bare_forearms")
         .to::<VarDictionary>()
