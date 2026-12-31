@@ -243,19 +243,34 @@ fn reused(drops: &mut Obj, weapon: &StringName, at: Transform3D) -> Option<(Body
     None
 }
 
+/// Where the body's box is, from its first collision shape; kept on the body, whose box is fixed once built.
+fn box_centre(body: &mut Body) -> Vector3 {
+    if body.has_meta("shape_centre") {
+        return body.get_meta("shape_centre").to();
+    }
+    let centre = body
+        .get_children()
+        .iter_shared()
+        .find_map(|child| child.try_cast::<CollisionShape3D>().ok())
+        .map_or(Vector3::ZERO, |shape| shape.get_position());
+    body.set_meta("shape_centre", &centre.to_variant());
+    centre
+}
+
 fn dimensions(drops: &mut Obj, body: &mut Body, size: Vector3) -> (Vector3, Vector3) {
-    let half = if custom(drops, 2048) || !body.has_meta("half_extents") {
-        if !body.has_meta("half_extents") && !custom(drops, 2048) {
-            body.set_meta("half_extents", &(size * 0.5).to_variant());
-        }
+    let half = if custom(drops, 2048) {
         drops.call("_half_extents", &vslice![body]).to()
-    } else {
+    } else if body.has_meta("half_extents") {
         body.get_meta("half_extents").to()
+    } else {
+        let half = size * 0.5;
+        body.set_meta("half_extents", &half.to_variant());
+        half
     };
-    let centre = if custom(drops, 1024) || !body.has_meta("shape_centre") {
+    let centre = if custom(drops, 1024) {
         drops.call("_centre", &vslice![body]).to()
     } else {
-        body.get_meta("shape_centre").to()
+        box_centre(body)
     };
     (half, centre)
 }

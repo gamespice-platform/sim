@@ -112,6 +112,31 @@ pub(crate) fn removed(host: &mut Obj, id: i64) {
         drops::remove(host, id, -1, false);
     }
 }
+/// The clock's times of drop `id` written into its row.
+pub(crate) fn sync_row(
+    clock: &mut Gd<crate::drop_clock::GSSimDropClock>,
+    id: i64,
+    row: &mut VarDictionary,
+) {
+    let mut clock = clock.bind_mut();
+    let times = clock.times_of(id);
+    if times.is_empty() {
+        return;
+    }
+    for (name, index) in [
+        ("age", 0),
+        ("delay", 2),
+        ("still", 3),
+        ("moving", 4),
+        ("touched", 5),
+    ] {
+        row.set(name, times[index]);
+    }
+    if times[7] >= 0. {
+        row.set("ground_in", times[7] as i64);
+    }
+    row.set("last", clock.last_of(id));
+}
 pub(crate) fn snapshot(host: &mut Obj) -> Array<VarDictionary> {
     let mut result = Array::new();
     let rows = drops::entries(host);
@@ -124,23 +149,7 @@ pub(crate) fn snapshot(host: &mut Obj) -> Array<VarDictionary> {
         let id = key.to::<i64>();
         let mut row = raw.to::<VarDictionary>();
         if !custom && let Some(mut clock) = clock.clone() {
-            let mut clock = clock.bind_mut();
-            let times = clock.times_of(id);
-            if !times.is_empty() {
-                for (name, index) in [
-                    ("age", 0),
-                    ("delay", 2),
-                    ("still", 3),
-                    ("moving", 4),
-                    ("touched", 5),
-                ] {
-                    row.set(name, times[index]);
-                }
-                if times[7] >= 0. {
-                    row.set("ground_in", times[7] as i64);
-                }
-                row.set("last", clock.last_of(id));
-            }
+            sync_row(&mut clock, id, &mut row);
         }
         let life = row.at("life").to::<f64>();
         let remaining = if life > 0. {

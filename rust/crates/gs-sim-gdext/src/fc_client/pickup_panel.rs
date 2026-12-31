@@ -159,7 +159,9 @@ pub(super) fn show(client: &mut Gd<Node>, pressed: bool, delta: f64, replaying: 
     }
     // One ring: the crosshair's. The panel's own circle stays off, or two rings fill at once.
     if !info.is_empty() || view.get("visible").booleanize() {
-        view.call("show_prompt", vslice![info, 0.0]);
+        if let Ok(mut view) = view.clone().try_cast::<Node3D>() {
+            crate::port_gs_weapon::prompt::show(&mut view, &info, 0.0);
+        }
     }
     if let Some(mut crosshair) = hud.and_then(|hud| obj(&hud, "crosshair")) {
         crosshair.set("hold_progress", &hold.get("progress"));

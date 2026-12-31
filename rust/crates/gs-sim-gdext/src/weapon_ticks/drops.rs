@@ -106,11 +106,15 @@ fn still(body: &mut Body) {
     body.set_angular_velocity(Vector3::ZERO);
 }
 
-fn park(drops: &mut Obj, mut body: Body, weapon: StringName, size: Vector3) {
+fn park(drops: &mut Obj, body: Body, weapon: StringName, size: Vector3) {
     if owns(drops, PARK) {
         drops.call("_park", &vslice![body, weapon, size]);
         return;
     }
+    park_stock(drops, body, weapon, size);
+}
+
+pub(crate) fn park_stock(drops: &mut Obj, mut body: Body, weapon: StringName, size: Vector3) {
     let mut parked = drops.get("_parked").to::<VarDictionary>();
     let mut list = parked
         .get(&weapon)

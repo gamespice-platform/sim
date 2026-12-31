@@ -899,6 +899,7 @@ mod players;
 mod pool;
 mod port_arena_weapons;
 mod port_game_zombie_zone;
+mod port_gs_weapon;
 #[cfg(feature = "pose")]
 mod pose;
 #[cfg(feature = "world_hold")]

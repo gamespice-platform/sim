@@ -81,6 +81,15 @@ fn revision(drops: &mut Gd<Object>, rows: &Gd<crate::drop_clock::GSSimDropClock>
     now
 }
 
+/// The stock `revision`, whatever the layer's class overrides.
+#[cfg(feature = "weapon")]
+pub(crate) fn stock_revision(
+    drops: &mut Gd<Object>,
+    rows: &Gd<crate::drop_clock::GSSimDropClock>,
+) -> i64 {
+    KEYS.with(|k| revision(drops, rows, k))
+}
+
 #[cfg(feature = "weapon")]
 pub(crate) fn current_revision(
     drops: &mut Gd<Object>,
