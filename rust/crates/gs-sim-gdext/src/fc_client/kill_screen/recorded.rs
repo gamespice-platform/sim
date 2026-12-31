@@ -37,6 +37,8 @@ static ARMS: Stock = Stock::new("gs_player_view_arms.gd", &["tick"]);
 #[cfg(feature = "arms")]
 mod pool;
 mod rig;
+#[cfg(feature = "motor")]
+mod warm;
 
 fn recorded(screen: &Script, hash: f32) -> StringName {
     let (Some(roles), Some(art)) = (obj(screen, "_replay_roles"), obj(screen, "_replay_art"))

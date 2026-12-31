@@ -121,7 +121,7 @@ fn begin(screen: &mut Script, key: GString, look: Script) {
 }
 pub(super) fn prepare(screen: &mut Script, id: i64) {
     let mut node = layer(screen);
-    let Some(rules) = obj(screen, "rules") else {
+    let Some(mut rules) = obj(screen, "rules") else {
         return;
     };
     if id == 0
@@ -131,10 +131,8 @@ pub(super) fn prepare(screen: &mut Script, id: i64) {
     {
         return;
     }
-    let Some(mut warm) = obj(screen, "_replay_warm") else {
-        return;
-    };
-    warm.call("begin_killer_gun", &vslice![screen, id]);
+    #[cfg(feature = "motor")]
+    super::warm::killer(screen, &mut rules, id);
     let rigs = screen.get("_rigs").to::<godot::builtin::AnyArray>();
     if rigs.is_empty() || !live(&rigs.at(0)).is_some_and(|rig| rig.has_signal("hands_reached")) {
         return;

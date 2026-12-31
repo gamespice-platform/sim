@@ -128,7 +128,7 @@ fn release(screen: &Gd<Node>, rig: &Gd<Node3D>, due: i64) {
         }),
     );
 }
-fn park(screen: &mut Gd<Node>, mut rig: Gd<Node3D>) {
+pub(super) fn park(screen: &mut Gd<Node>, mut rig: Gd<Node3D>) {
     if SWAP.own(screen) & 2 != 0 {
         screen.call("_park_rig", &vslice![rig]);
         return;
