@@ -224,7 +224,7 @@ impl GSSimZoneWeather {
     /// The sky `distance` metres along `route`, shown on the weather node. An empty route (nobody on a trip)
     /// is the match's own sky: the forced one, else the one where the first route starts.
     #[func]
-    fn follow(&mut self, route: StringName, distance: f64) -> VarDictionary {
+    pub(crate) fn follow(&mut self, route: StringName, distance: f64) -> VarDictionary {
         crate::calls::hit("GSSimZoneWeather.follow");
         let sky = self.sky_at(route, distance);
         self.show(&sky);

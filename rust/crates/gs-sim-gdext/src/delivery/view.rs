@@ -167,7 +167,7 @@ impl GSSimDeliveryView {
     /// `cab` whether the camera sits in the cab, `sees_scripted` whether `sees` is overridden.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn frame(
+    pub(crate) fn frame(
         &mut self,
         mut client: Obj,
         me: Option<Obj>,
@@ -319,7 +319,7 @@ impl GSSimDeliveryView {
     /// whether the camera is this player's own eye, so their beam is the flashlight's and not the crowd's.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn lights(
+    pub(crate) fn lights(
         &mut self,
         game: Obj,
         me: Option<Obj>,

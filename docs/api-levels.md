@@ -618,3 +618,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 613 | Move timer manager frames, mover batches and replay results into Rust. |
 | 614 | Move arena carry handover, support grip and shot lookup into Rust. |
 | 615 | Move Airdrift timer packets and signals into Rust. |
+| 616 | Move Dangerous Delivery camera, wheel audio and driver frame to Rust. |

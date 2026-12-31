@@ -30,7 +30,7 @@ static ROUTE: Stock = Stock::new(
 static TRUCK: Stock = Stock::new("dd_truck.gd", &["ride_height", "place", "_make_slosh"]);
 static RULES: Stock = Stock::new("gs_player_body_rules.gd", &["blocks"]);
 
-fn pay(trip: &mut Obj, config: &Obj) -> i64 {
+pub(super) fn pay(trip: &mut Obj, config: &Obj) -> i64 {
     if !TRIP.extends(trip) || TRIP.own(trip) != 0 {
         return trip.call("pay_now", vslice![config]).to();
     }

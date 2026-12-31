@@ -53,7 +53,7 @@ pub struct GSSimCameraProbe {
 impl GSSimCameraProbe {
     /// Where the camera of [param probe] (a `GSCameraProbe`: its world, sizes, times and exclusions) may be this frame.
     #[func]
-    fn resolve(
+    pub(crate) fn resolve(
         &mut self,
         probe: Gd<RefCounted>,
         pivot: Vector3,
@@ -142,7 +142,7 @@ impl GSSimCameraProbe {
 
     /// Forgets the eased distance.
     #[func]
-    fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         crate::calls::hit("GSSimCameraProbe.reset");
         self.arm.reset();
     }

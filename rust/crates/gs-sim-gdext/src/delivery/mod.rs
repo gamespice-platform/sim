@@ -3,6 +3,7 @@
 
 mod boulder;
 pub(crate) mod drive;
+mod frame;
 pub(crate) mod game;
 pub(crate) mod hazards;
 mod input;
