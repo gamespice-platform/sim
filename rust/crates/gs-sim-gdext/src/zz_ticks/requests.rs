@@ -159,46 +159,18 @@ impl GSSimZzNetworkNode {
 
     #[func(gd_self)]
     fn _rewind_history(this: Gd<Self>, target_tick: f64) {
-        let Some(net) = obj(&this.upcast(), "net") else {
-            return;
-        };
-        let (Some(history), Some(mut registry), Some(clock)) = (
-            obj(&net, "history"),
-            obj(&net, "registry"),
-            obj(&net, "clock"),
-        ) else {
-            return;
-        };
-        let all = crate::net_tables::all(&mut registry);
-        let tick = int(&clock, "tick");
         #[cfg(feature = "net_history")]
-        if history
-            .clone()
-            .try_cast::<crate::gs_net::history_roster::GSSimNetHistoryHost>()
-            .is_ok()
-        {
-            crate::gs_net::history_roster::rewind(history, all.to(), target_tick as i64, tick, 0);
-            return;
+        if let Some(net) = obj(&this.upcast(), "net") {
+            crate::gs_net::history_roster::rewind_shot(&net, target_tick);
         }
-        history.clone().call(
-            "rewind",
-            &[all, (target_tick as i64).to_variant(), tick.to_variant()],
-        );
     }
 
     #[func(gd_self)]
     fn _restore_history(this: Gd<Self>) -> i64 {
-        let Some(mut history) = obj(&this.upcast(), "net").and_then(|net| obj(&net, "history"))
-        else {
-            return 0;
-        };
         #[cfg(feature = "net_history")]
-        if let Ok(native) = history
-            .get("_native")
-            .try_to::<Gd<crate::net_history::GSSimNetHistory>>()
-        {
-            return crate::net_history::GSSimNetHistory::restore(native);
+        if let Some(net) = obj(&this.upcast(), "net") {
+            return crate::gs_net::history_roster::restore_shot(&net);
         }
-        real(&history.call("restore", &[])) as i64
+        0
     }
 }

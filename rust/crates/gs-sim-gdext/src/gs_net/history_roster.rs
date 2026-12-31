@@ -211,8 +211,68 @@ pub(crate) fn rewind(
     success(&mut result, &values.to_variant())
 }
 
+/// The world of [param net] moved back to [param target_tick] for one shot, the shooter included. A history that is not
+/// ours, or one whose script declares its own `rewind`, is asked by name.
+pub(crate) fn rewind_shot(net: &Obj, target_tick: f64) {
+    use crate::game_frame::obj;
+    static HISTORY: crate::stock::Stock =
+        crate::stock::Stock::new("gs_net_history.gd", &["rewind", "restore"]);
+    let (Some(mut history), Some(mut registry), Some(clock)) = (
+        obj(net, "history"),
+        obj(net, "registry"),
+        obj(net, "clock"),
+    ) else {
+        return;
+    };
+    let all = crate::net_tables::all(&mut registry);
+    let tick = crate::net_glue::int(&clock.get("tick"));
+    if HISTORY.extends(&history) && HISTORY.own(&history) == 0 {
+        rewind(history, all.to(), target_tick as i64, tick, 0);
+        return;
+    }
+    history.call(
+        "rewind",
+        &[all, (target_tick as i64).to_variant(), tick.to_variant()],
+    );
+}
+
+/// Everything [method rewind_shot] moved, back where it stood; how many moved.
+pub(crate) fn restore_shot(net: &Obj) -> i64 {
+    static HISTORY: crate::stock::Stock =
+        crate::stock::Stock::new("gs_net_history.gd", &["rewind", "restore"]);
+    let Some(mut history) = crate::game_frame::obj(net, "history") else {
+        return 0;
+    };
+    if HISTORY.extends(&history)
+        && HISTORY.own(&history) == 0
+        && let Some(native) = native(&history)
+    {
+        return GSSimNetHistory::restore(native);
+    }
+    history
+        .call("restore", &[])
+        .try_to::<i64>()
+        .unwrap_or_default()
+}
+
 #[godot_api]
 impl GSSimNetHistoryHost {
+    /// gs-combat's `rewind_fn` for a server on [param net]: `GSSimNetHistoryHost.rewind_shot.bind(net)`.
+    #[func]
+    fn rewind_shot(target_tick: f64, net: Variant) {
+        crate::calls::hit("GSSimNetHistoryHost.rewind_shot");
+        if let Ok(net) = net.try_to::<Obj>() {
+            rewind_shot(&net, target_tick);
+        }
+    }
+
+    /// gs-combat's `restore_fn` for a server on [param net].
+    #[func]
+    fn restore_shot(net: Variant) -> i64 {
+        crate::calls::hit("GSSimNetHistoryHost.restore_shot");
+        net.try_to::<Obj>().map_or(0, |net| restore_shot(&net))
+    }
+
     #[func(gd_self)]
     fn record(this: Gd<Self>, identities: AnyArray, tick: i64) {
         record(this.upcast(), identities, tick);
