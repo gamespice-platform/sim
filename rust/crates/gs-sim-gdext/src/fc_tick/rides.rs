@@ -46,6 +46,9 @@ impl GSSimFcRides {
         let Some(mut recorder) = object(&rides, "recorder") else {
             return;
         };
+        #[cfg(feature = "demo_take")]
+        crate::demo_take::recorder::process(&mut recorder, delta);
+        #[cfg(not(feature = "demo_take"))]
         recorder.call("process", &[delta.to_variant()]);
         if let Some(mut job) = object(&rides, "_job") {
             if !job.call("is_settled", &[]).booleanize() {
@@ -55,7 +58,7 @@ impl GSSimFcRides {
             }
         } else if !rides.get("_dirty").call("is_empty", &[]).booleanize()
             && !rides.get("_busy").booleanize()
-            && recorder.call("queued", &[]).try_to::<i64>().unwrap_or(0) == 0
+            && queued(&mut recorder) == 0
             && is_on(&rides)
         {
             rides.call("_start_job", &[]);
@@ -147,11 +150,20 @@ impl GSSimFcRides {
             return false;
         };
         let start = encode_state(&from);
-        let begun = recorder.call(
+        #[cfg(feature = "demo_take")]
+        let begun = crate::demo_take::recorder::begin(
+            &mut recorder,
+            id.to_variant(),
+            "ride",
+            "",
+            start.try_to().unwrap_or_default(),
+        );
+        #[cfg(not(feature = "demo_take"))]
+        let begun = ok(&recorder.call(
             "begin",
             &[id.to_variant(), "ride".to_variant(), "".to_variant(), start],
-        );
-        if !ok(&begun) {
+        ));
+        if !begun {
             return false;
         }
         count(&mut rides, "begun");
@@ -180,11 +192,19 @@ impl GSSimFcRides {
             return;
         };
         let key = GString::from(&format!("{from}>{to}"));
-        let ended = recorder.call(
+        #[cfg(feature = "demo_take")]
+        let ended = crate::demo_take::recorder::end(
+            &mut recorder,
+            id.to_variant(),
+            "landed",
+            &key.to_string(),
+        );
+        #[cfg(not(feature = "demo_take"))]
+        let ended = ok(&recorder.call(
             "end",
             &[id.to_variant(), "landed".to_variant(), key.to_variant()],
-        );
-        if ok(&ended) {
+        ));
+        if ended {
             count(&mut rides, "kept");
             rides
                 .get("_dirty")
@@ -215,6 +235,14 @@ pub(super) fn mesh_ready(nav: &Gd<Object>) -> bool {
 }
 
 /// Whether a `GSResult` succeeded.
+fn queued(recorder: &mut Gd<Object>) -> i64 {
+    #[cfg(feature = "demo_take")]
+    return crate::demo_take::recorder::queued(recorder);
+    #[cfg(not(feature = "demo_take"))]
+    recorder.call("queued", &[]).try_to::<i64>().unwrap_or(0)
+}
+
+#[cfg(not(feature = "demo_take"))]
 fn ok(result: &Variant) -> bool {
     super::as_object(result).is_some_and(|result| result.get("ok").booleanize())
 }
@@ -226,6 +254,9 @@ fn count(rides: &mut Gd<Object>, name: &str) {
 
 fn cancel(rides: &Gd<Object>, id: i64) {
     if let Some(mut recorder) = object(rides, "recorder") {
+        #[cfg(feature = "demo_take")]
+        crate::demo_take::recorder::cancel(&mut recorder, id.to_variant());
+        #[cfg(not(feature = "demo_take"))]
         recorder.call("cancel", &[id.to_variant()]);
     }
 }

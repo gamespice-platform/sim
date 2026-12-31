@@ -1,5 +1,6 @@
 //! `GSSimDemoTake`: one open episode of gs-bot-record's `GSBotDemoRecorder`. The folding is [`gs_sim_demo_take`]'s.
 
+pub(crate) mod recorder;
 use godot::prelude::*;
 use gs_sim_demo_take::{Offer, Take};
 
@@ -15,7 +16,7 @@ impl GSSimDemoTake {
     /// Starts an episode: [param discrete] has a 1 per action value kept by its most frequent value instead of its mean,
     /// and a frame is kept every [param stride] ticks.
     #[func]
-    fn open(&mut self, discrete: PackedByteArray, observation_size: i64, stride: i64) {
+    pub(crate) fn open(&mut self, discrete: PackedByteArray, observation_size: i64, stride: i64) {
         crate::calls::hit("GSSimDemoTake.open");
         let discrete: Vec<bool> = discrete.as_slice().iter().map(|&d| d == 1).collect();
         let stride = stride.clamp(1, i64::from(u32::MAX)) as u32;
@@ -44,7 +45,7 @@ impl GSSimDemoTake {
 
     /// Ends the episode and returns its frames, a gap still open included.
     #[func]
-    fn finish(&mut self) -> PackedFloat32Array {
+    pub(crate) fn finish(&mut self) -> PackedFloat32Array {
         crate::calls::hit("GSSimDemoTake.finish");
         PackedFloat32Array::from(self.take.finish())
     }

@@ -52,7 +52,6 @@ names!(Keys {
     mode,
     combat,
     trace,
-    line_of_sight,
     _players,
     // A player's.
     player_id,
@@ -168,6 +167,40 @@ impl GSSimFcDemoStats {
         ends
     }
 
+    #[func]
+    fn hit(
+        &self,
+        attacker: i64,
+        victim: i64,
+        _amount: f64,
+        _point: Vector3,
+        _head: bool,
+        lethal: bool,
+        stats: Obj,
+    ) {
+        let Some(mut game) = crate::game_frame::obj(&stats, "game") else {
+            return;
+        };
+        let Some(mut recorder) = crate::game_frame::obj(&stats, "recorder") else {
+            return;
+        };
+        let until =
+            who::tick(&mut game) + (3. * crate::game_frame::num(&stats, "tick_rate")) as i64;
+        let mut times = stats
+            .get("_fight_until")
+            .try_to::<VarDictionary>()
+            .unwrap_or_default();
+        times.set(attacker, until);
+        times.set(victim, until);
+        if self.struck(attacker, victim) {
+            let outcome = if lethal { "kill" } else { "hit" };
+            #[cfg(feature = "demo_take")]
+            crate::demo_take::recorder::end(&mut recorder, subject(attacker, ENGAGE), outcome, "");
+            #[cfg(not(feature = "demo_take"))]
+            recorder.call("end", vslice![subject(attacker, ENGAGE), outcome]);
+        }
+    }
+
     /// Forgets every open episode; the recorder drops its own.
     #[func]
     fn clear(&self) {
@@ -226,10 +259,16 @@ impl GSSimFcDemoStats {
     fn lose(&self, recorder: &mut Obj, id: i64, k: &Keys) {
         let engaged = self.engaged.borrow_mut().remove(&id).is_some();
         if engaged {
+            #[cfg(feature = "demo_take")]
+            crate::demo_take::recorder::cancel(recorder, subject(id, ENGAGE));
+            #[cfg(not(feature = "demo_take"))]
             recorder.call(&k.cancel, &[subject(id, ENGAGE)]);
         }
         let placed = self.placed.borrow_mut().remove(&id).is_some();
         if placed {
+            #[cfg(feature = "demo_take")]
+            crate::demo_take::recorder::end(recorder, subject(id, PLACE), "died", "");
+            #[cfg(not(feature = "demo_take"))]
             recorder.call(&k.end, &[subject(id, PLACE), "died".to_variant()]);
         }
     }
@@ -240,8 +279,16 @@ impl GSSimFcDemoStats {
         let mut started = self.placed.borrow().get(&turn.id).copied();
         let span: f64 = read(stats, &k.place_span);
         if started.is_some_and(|from| (turn.tick - from) as f64 / turn.rate >= span) {
-            let args = [subject(turn.id, PLACE), "span".to_variant()];
-            turn.recorder.call(&k.end, &args);
+            #[cfg(feature = "demo_take")]
+            crate::demo_take::recorder::end(
+                &mut turn.recorder,
+                subject(turn.id, PLACE),
+                "span",
+                "",
+            );
+            #[cfg(not(feature = "demo_take"))]
+            turn.recorder
+                .call(&k.end, vslice![subject(turn.id, PLACE), "span"]);
             started = None;
         }
         if started.is_none() {
@@ -344,23 +391,37 @@ impl GSSimFcDemoStats {
     /// The engagement came to nothing.
     fn leave(&self, turn: &mut Turn) {
         self.engaged.borrow_mut().remove(&turn.id);
-        let args = [subject(turn.id, ENGAGE)];
-        turn.recorder.call(&turn.k.cancel, &args);
+        #[cfg(feature = "demo_take")]
+        crate::demo_take::recorder::cancel(&mut turn.recorder, subject(turn.id, ENGAGE));
+        #[cfg(not(feature = "demo_take"))]
+        turn.recorder
+            .call(&turn.k.cancel, vslice![subject(turn.id, ENGAGE)]);
     }
 }
 
 impl Turn<'_> {
     /// Opens an episode of `kind`; the recorder says no to a subject, a kind or a full key it does not record.
     fn begin(&mut self, channel: i32, kind: &str, key: &str) -> bool {
-        let args = [
+        #[cfg(feature = "demo_take")]
+        return crate::demo_take::recorder::begin(
+            &mut self.recorder,
             subject(self.id, channel),
-            kind.to_variant(),
-            key.to_variant(),
-        ];
-        let begun = self.recorder.call(&self.k.begin, &args);
-        begun
-            .try_to::<Obj>()
-            .is_ok_and(|begun| read(&begun, &self.k.ok))
+            kind,
+            key,
+            VarDictionary::new(),
+        );
+        #[cfg(not(feature = "demo_take"))]
+        {
+            let args = [
+                subject(self.id, channel),
+                kind.to_variant(),
+                key.to_variant(),
+            ];
+            let begun = self.recorder.call(&self.k.begin, &args);
+            begun
+                .try_to::<Obj>()
+                .is_ok_and(|begun| read(&begun, &self.k.ok))
+        }
     }
 
     /// Offers one tick to the open episode: whether its frame was kept.
@@ -423,10 +484,7 @@ impl Turn<'_> {
     fn sees(&self, from: Vector3, to: Vector3) -> bool {
         held::<Object>(&self.game, &self.k.combat)
             .and_then(|combat| held::<Object>(&combat, &self.k.trace))
-            .is_none_or(|mut trace| {
-                let args = [from.to_variant(), to.to_variant()];
-                trace.call(&self.k.line_of_sight, &args).booleanize()
-            })
+            .is_none_or(|mut trace| crate::gs_combat::resolve::visible(&mut trace, from, to))
     }
 }
 

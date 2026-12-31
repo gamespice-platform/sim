@@ -210,6 +210,9 @@ fn write_demo_stats(mut stats: Gd<Object>, delta: f64) {
     let Some(mut recorder) = object(&stats, "recorder") else {
         return;
     };
+    #[cfg(feature = "demo_take")]
+    crate::demo_take::recorder::process(&mut recorder, delta);
+    #[cfg(not(feature = "demo_take"))]
     recorder.call("process", &[delta.to_variant()]);
     if !super::recording(&recorder) {
         return;
