@@ -21,6 +21,11 @@ pub(crate) fn type_name(message: &Variant) -> Variant {
         .try_to::<Gd<Object>>()
         .ok()
         .and_then(|message| message.get_script());
+    if let Ok(obj) = message.try_to::<Gd<Object>>()
+        && let Some(kind) = crate::net_packets::stock_name(&obj)
+    {
+        return kind;
+    }
     let Some(script) = script else {
         return message.call("type_name", &[]);
     };
@@ -68,28 +73,43 @@ pub(crate) fn read<T>(reader: &mut Gd<Object>, read: impl FnOnce(&mut Reader) ->
     (!native.exhausted).then_some(value)
 }
 
-/// `GSNetReader.take_bits`: a reader over the next `bits` bits, byte-aligned first. Nil when fewer are there.
-pub(crate) fn take_bits(reader: &mut Gd<Object>, bits: i64) -> Variant {
-    let taken = read(reader, |cursor| {
+pub(crate) fn body_bytes(reader: &mut Gd<Object>, bits: i64) -> Option<PackedByteArray> {
+    read(reader, |cursor| {
         cursor.align();
         let start = cursor.bit_pos >> 3;
         if bits < 0 || bits > cursor.end - cursor.bit_pos {
             cursor.exhausted = true;
-            return Vec::new();
+            return PackedByteArray::new();
         }
         let count = (bits + 7) >> 3;
         cursor.bit_pos = (start + count) << 3;
-        cursor.bytes[start as usize..(start + count) as usize].to_vec()
-    });
-    let Some(taken) = taken else {
+        PackedByteArray::from(&cursor.bytes[start as usize..(start + count) as usize])
+    })
+}
+
+/// `GSNetReader.take_bits`: a reader over the next `bits` bits, byte-aligned first. Nil when fewer are there.
+pub(crate) fn take_bits(reader: &mut Gd<Object>, bits: i64) -> Variant {
+    let Some(taken) = body_bytes(reader, bits) else {
         return Variant::nil();
     };
-    let taken = PackedByteArray::from(taken.as_slice()).to_variant();
+    let taken = taken.to_variant();
     let body = reader.get_script().to_variant().call("new", &[taken]);
     if let Ok(mut body) = body.try_to::<Gd<Object>>() {
         body.set("_end_bits", &bits.to_variant());
     }
     body
+}
+
+/// `GSNetStats.note_rtt`.
+pub(crate) fn note_rtt(stats: &Gd<Object>, rtt: f64) {
+    if rtt > 0.0
+        && let Ok(mut samples) = stats.get("_rtt_samples").try_to::<Array<f64>>()
+    {
+        samples.push(rtt);
+        if samples.len() > 128 {
+            samples.pop_front();
+        }
+    }
 }
 
 /// `GSNetStats.note_snapshot`.

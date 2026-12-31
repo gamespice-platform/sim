@@ -182,7 +182,7 @@ pub(crate) fn snapshot_core(manager: &mut Gd<Object>) -> Variant {
     manager.get("_native")
 }
 
-fn id_in(registry: &mut Gd<Object>, name: &Variant) -> i64 {
+pub(crate) fn id_in(registry: &mut Gd<Object>, name: &Variant) -> i64 {
     if !registry.get("_sealed").booleanize() {
         registry.call("seal", &[]);
     }
@@ -323,7 +323,7 @@ impl GSSimNetGlue {
 
     /// Counts a decode failure. `failed` is a `GSResult` already, or `[version?, message, detail]`.
     #[func]
-    fn failed_read(
+    pub(crate) fn failed_read(
         &self,
         mut stats: Gd<Object>,
         failed: Variant,
@@ -667,7 +667,7 @@ impl GSSimNetGlue {
 
     /// `GSNetMessageRegistry.encode`: `message` framed into `writer`, as a `GSResult` of its id.
     #[func]
-    fn encode(
+    pub(crate) fn encode(
         &self,
         mut registry: Gd<Object>,
         mut message: Gd<Object>,
@@ -683,10 +683,9 @@ impl GSSimNetGlue {
             let said = format!("Message type '{name}' is not registered.");
             return fail(&mut result, &code_invalid, &said);
         }
-        let Ok(mut body) = writer_type.call("new", &[]).try_to::<Gd<Object>>() else {
+        let Some(mut body) = crate::net_packets::encode_body(&message, &mut writer_type) else {
             return fail(&mut result, &code_invalid, "No GSNetWriter.");
         };
-        message.call("write", &[body.to_variant()]);
         if flag(&body, "overflowed") {
             let said = format!("Message '{name}' is too large to encode.");
             return fail(&mut result, &code_invalid, &said);

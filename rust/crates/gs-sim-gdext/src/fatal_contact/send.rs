@@ -33,7 +33,6 @@ names!(Names {
     net,
     is_server,
     messages,
-    id_of,
     clock,
     tick,
     link,
@@ -188,8 +187,7 @@ impl GSSimFcSend {
         let k = &self.k;
         let id = held::<Object>(net, &k.messages).map_or(-1, |mut messages| {
             let name = StringName::from(EVENT).to_variant();
-            let id = messages.call(&k.id_of, &[name]);
-            id.try_to::<i64>().unwrap_or(-1)
+            crate::net_glue::id_in(&mut messages, &name)
         });
         if id < 0 || body.len() > MAX_BODY {
             godot_warn!(

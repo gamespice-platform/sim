@@ -451,3 +451,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 446 | Move map visibility, shadow proxy and trail frame callbacks to Rust. |
 | 447 | Plan bot goals, publish team flag state and compute muster stages in Rust. |
 | 448 | Move weapon motion, deployment, charge, reload and aim handoff to Rust. |
+| 449 | Use native network packet dispatch, bounded event and request codecs, snapshots and RTT. |

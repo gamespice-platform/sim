@@ -246,7 +246,7 @@ pub struct GSSimNetReceive {}
 impl GSSimNetReceive {
     /// Null to read on, else the applied tick to answer with (superseded or repeated).
     #[func]
-    fn admit(&self, mut manager: Gd<Object>, tick: i64) -> Variant {
+    pub(crate) fn admit(&self, mut manager: Gd<Object>, tick: i64) -> Variant {
         crate::calls::hit("GSSimNetReceive.admit");
         let (Some(mut stats), Some(config)) =
             (member(&manager, "stats"), member(&manager, "config"))
@@ -296,7 +296,7 @@ impl GSSimNetReceive {
     /// The snapshot's entries. Null when all were applied, true to stop at an unknown entity, else a
     /// failure. `id_bits` is the registry's.
     #[func]
-    fn entities(
+    pub(crate) fn entities(
         &self,
         mut manager: Gd<Object>,
         mut reader: Gd<Object>,
@@ -395,7 +395,12 @@ impl GSSimNetReceive {
 
     /// `Vector2i(part, total)`, or a failure.
     #[func]
-    fn trailer(&self, mut manager: Gd<Object>, mut reader: Gd<Object>, tick: i64) -> Variant {
+    pub(crate) fn trailer(
+        &self,
+        mut manager: Gd<Object>,
+        mut reader: Gd<Object>,
+        tick: i64,
+    ) -> Variant {
         crate::calls::hit("GSSimNetReceive.trailer");
         const PART_TRAILER_BITS: i64 = 8;
         const TAIL_MIN_BITS: i64 = 16;
@@ -442,7 +447,7 @@ impl GSSimNetReceive {
 
     /// Whether the waiting reconciles are put off because the last flush was dear.
     #[func]
-    fn replays_held(&self, mut manager: Gd<Object>) -> bool {
+    pub(crate) fn replays_held(&self, mut manager: Gd<Object>) -> bool {
         crate::calls::hit("GSSimNetReceive.replays_held");
         let due = int(&manager, "_replay_due_usec");
         if due == 0 {
@@ -457,7 +462,7 @@ impl GSSimNetReceive {
 
     /// Sets when the next flush may run from what this one cost.
     #[func]
-    fn note_flush_cost(
+    pub(crate) fn note_flush_cost(
         &self,
         mut manager: Gd<Object>,
         spent_usec: i64,

@@ -26,11 +26,7 @@ names!(Names {
     predictor,
     interval,
     event_budget_usec,
-    note_rtt,
-    effective,
     replays,
-    receive,
-    receive_snapshot,
     last_replay_ticks = "_last_replay_ticks",
 });
 
@@ -69,17 +65,19 @@ impl GSSimFcInbox {
         crate::calls::hit("GSSimFcInbox.snapshot");
         let k = &self.k;
         let net = held::<Object>(&bridge, &k.net).filter(|net| !read::<bool>(net, &k.is_server));
-        let Some(mut net) = net else {
+        let Some(net) = net else {
             return self.fail("forbidden", "Only a client receives these.");
         };
         self.note_rtt(&bridge, &net);
-        let args = [payload.to_variant()];
+        let Some(result) = self.result() else {
+            return Variant::nil();
+        };
         let Some(probe) = self.recording() else {
-            return net.call(&k.receive_snapshot, &args);
+            return crate::net_packets::snapshot(net, payload, result);
         };
         let since = Probe::now();
         let before = self.replays(&net);
-        let received = net.call(&k.receive_snapshot, &args);
+        let received = crate::net_packets::snapshot(net.clone(), payload, result);
         let mut probe = Probe::new(probe);
         if let (Some(predictor), Some(before)) = (held::<Object>(&net, &k.predictor), before)
             && self.replays(&net) != Some(before)
@@ -180,9 +178,9 @@ impl GSSimFcInbox {
             held::<Object>(net, &k.stats),
             held::<Object>(net, &k.latency),
         );
-        if let (Some(mut stats), Some(mut latency)) = (stats, latency) {
-            let trip = float(&source.call(&[])) + float(&latency.call(&k.effective, &[])) * 2000.0;
-            stats.call(&k.note_rtt, &[trip.to_variant()]);
+        if let (Some(stats), Some(latency)) = (stats, latency) {
+            let trip = float(&source.call(&[])) + float(&latency.get("_effective")) * 2000.0;
+            crate::net_say::note_rtt(&stats, trip);
         }
     }
 
@@ -198,11 +196,11 @@ impl GSSimFcInbox {
         held::<Object>(net, &self.k.predictor).map(|mut p| int(&p.call(&self.k.replays, &[])))
     }
 
-    fn receive(&self, mut net: Obj, payload: &PackedByteArray) -> Variant {
-        net.call(
-            &self.k.receive,
-            &[payload.to_variant(), AUTHORITY.to_variant()],
-        )
+    fn receive(&self, net: Obj, payload: &PackedByteArray) -> Variant {
+        let Some(result) = self.result() else {
+            return Variant::nil();
+        };
+        crate::net_packets::packet(net, payload.clone(), AUTHORITY, result)
     }
 
     fn spent_this_frame(&self) -> i64 {

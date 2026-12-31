@@ -20,7 +20,7 @@ pub(crate) mod player_work;
 #[cfg(feature = "predict")]
 mod predict_roster;
 #[cfg(feature = "net_core")]
-mod receive;
+pub(crate) mod receive;
 #[cfg(any(feature = "snapshot", feature = "predict"))]
 mod seat_behaviour;
 #[cfg(feature = "snapshot")]
