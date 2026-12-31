@@ -205,18 +205,9 @@ pub(crate) fn probe_room(
     at: Vector3,
     space: Option<Gd<godot::classes::PhysicsDirectSpaceState3D>>,
 ) {
-    static ROOM: crate::stock::Stock = crate::stock::Stock::new(
-        "gs_audio_enclosure.gd",
-        &["step", "_room_rays", "_bind_native"],
-    );
+    static ROOM: crate::stock::Stock =
+        crate::stock::Stock::new("gs_audio_enclosure.gd", &["step"]);
     if ROOM.extends(enclosure) && ROOM.own(enclosure) == 0 {
-        if enclosure.get("_native").is_nil() && !enclosure.get("_native_asked").booleanize() {
-            enclosure.set(
-                "_native",
-                &crate::room_rays::GSSimRoomRays::new_gd().to_variant(),
-            );
-            enclosure.set("_native_asked", &true.to_variant());
-        }
         crate::audio_ear::enclosure(enclosure, delta, at, &space);
     } else {
         enclosure.call(

@@ -2,6 +2,7 @@
 //! `step` is the whole of it: rays, sweep, easing, class and the effect writes, on the enclosure's own properties, which
 //! stay the only copy of the room. `cast` answers the distances alone, for a script older than `step`.
 
+use crate::port_gs_audio::TAILS as CLASSES;
 use godot::classes::{
     AudioEffectDelay, AudioEffectReverb, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
 };
@@ -10,8 +11,6 @@ use gs_sim_audio::room::{Room, RoomTun};
 
 /// `GSAudioEnclosure.feed`'s answer for a ray that reached nothing.
 const MISS: f64 = -1.0;
-/// The tail classes by the index `gs_sim_audio::room` gives them.
-const CLASSES: [&str; 5] = ["small", "medium", "large", "hall", "outdoor"];
 
 #[derive(GodotClass)]
 #[class(base = RefCounted)]
@@ -92,6 +91,48 @@ fn keep_room(owner: &mut Gd<Object>, was: &Room, now: &Room) {
     }
 }
 
+fn tuning(owner: &Gd<Object>, rules: &Gd<Object>) -> RoomTun {
+    RoomTun {
+        max_range: read(owner, "max_range", 40.0),
+        smoothing: read(owner, "smoothing", 2.5),
+        reverb: read(rules, "reverb", 1.0),
+        rays: read(rules, "rays", 24),
+        enclosure: read(rules, "enclosure", true),
+    }
+}
+
+/// Eases `room` on by `delta`, then writes what changed since `was`, the effects and the class back to `owner`.
+fn settle(mut owner: Gd<Object>, was: &Room, mut room: Room, delta: f64, tun: &RoomTun) {
+    let effects = room.advance(delta, tun);
+    keep_room(&mut owner, was, &room);
+    if let Some(fx) = effects {
+        let [size, open] = room.written;
+        let [room_size, damping, wet] = room.written_params;
+        owner.set("_written", &Vector2::new(size, open).to_variant());
+        owner.set(
+            "_written_params",
+            &Vector3::new(room_size, damping, wet).to_variant(),
+        );
+        if let Ok(mut comb) = owner.get("_comb").try_to::<Gd<AudioEffectDelay>>() {
+            comb.set_tap1_delay_ms(fx.comb[0] as f32);
+            comb.set_tap1_level_db(fx.comb[1] as f32);
+            comb.set_feedback_delay_ms(fx.comb[2] as f32);
+            comb.set_feedback_level_db(fx.comb[3] as f32);
+        }
+        if let Ok(mut reverb) = owner.get("_reverb").try_to::<Gd<AudioEffectReverb>>() {
+            reverb.set_room_size(fx.reverb[0]);
+            reverb.set_damping(fx.reverb[1]);
+            reverb.set_wet(fx.reverb[2]);
+        }
+    }
+    if room.class != was.class {
+        let old = owner.get("tail_class");
+        let next = StringName::from(CLASSES[room.class as usize]).to_variant();
+        owner.set("tail_class", &next);
+        owner.emit_signal("class_changed", &[old, next]);
+    }
+}
+
 impl GSSimRoomRays {
     fn aim(&mut self, at: Vector3, mask: i64, exclude: &Array<Rid>) {
         self.ray.set_from(at);
@@ -120,14 +161,7 @@ impl GSSimRoomRays {
             let rays: i64 = read(&rules, "rays", 24);
             let dirs: PackedVector3Array = read(&owner, "_dirs", PackedVector3Array::new());
             if dirs.len() as i64 != rays {
-                static ROOM: crate::stock::Stock =
-                    crate::stock::Stock::new("gs_audio_enclosure.gd", &["fibonacci"]);
-                let spread = if ROOM.extends(&owner) && ROOM.own(&owner) == 0 {
-                    fibonacci(rays).to_variant()
-                } else {
-                    owner.call("fibonacci", &[rays.to_variant()])
-                };
-                owner.set("_dirs", &spread);
+                owner.set("_dirs", &fibonacci(rays).to_variant());
                 owner.set("_cursor", &0_i64.to_variant());
             }
         }
@@ -205,8 +239,7 @@ impl GSSimRoomRays {
     }
 
     /// `GSAudioEnclosure.step` of `owner` once its time is due: `rays_per_step` rays from `at`, the sweep, the easing, the
-    /// tail class and the effects, all on `owner`'s own properties. `_pick_class` is called when the class changes, which
-    /// logs and signals it.
+    /// tail class and the effects, all on `owner`'s own properties. A new class is signalled as `class_changed`.
     #[func]
     fn step(
         &mut self,
@@ -219,13 +252,7 @@ impl GSSimRoomRays {
         let Ok(rules) = owner.get("rules").try_to::<Gd<Object>>() else {
             return;
         };
-        let tun = RoomTun {
-            max_range: read(&owner, "max_range", 40.0),
-            smoothing: read(&owner, "smoothing", 2.5),
-            reverb: read(&rules, "reverb", 1.0),
-            rays: read(&rules, "rays", 24),
-            enclosure: read(&rules, "enclosure", true),
-        };
+        let tun = tuning(&owner, &rules);
         let was = room_of(&owner);
         let mut room = was;
         match space.filter(|_| tun.enclosure) {
@@ -247,39 +274,38 @@ impl GSSimRoomRays {
                 }
             }
         }
-        let effects = room.advance(delta, &tun);
+        settle(owner, &was, room, delta, &tun);
+    }
+
+    /// The unit directions of an `n`-point fibonacci sphere.
+    #[func]
+    fn sphere(n: i64) -> PackedVector3Array {
+        crate::calls::hit("GSSimRoomRays.sphere");
+        fibonacci(n)
+    }
+
+    /// `GSAudioEnclosure.feed`: one ray's answer from a game that casts its own.
+    #[func]
+    fn feed(mut owner: Gd<Object>, distance: f64) {
+        crate::calls::hit("GSSimRoomRays.feed");
+        let Ok(rules) = owner.get("rules").try_to::<Gd<Object>>() else {
+            return;
+        };
+        let was = room_of(&owner);
+        let mut room = was;
+        room.feed(distance, &tuning(&owner, &rules));
         keep_room(&mut owner, &was, &room);
-        if let Some(fx) = effects {
-            let [size, open] = room.written;
-            let [room_size, damping, wet] = room.written_params;
-            owner.set("_written", &Vector2::new(size, open).to_variant());
-            owner.set(
-                "_written_params",
-                &Vector3::new(room_size, damping, wet).to_variant(),
-            );
-            if let Ok(mut comb) = owner.get("_comb").try_to::<Gd<AudioEffectDelay>>() {
-                comb.set_tap1_delay_ms(fx.comb[0] as f32);
-                comb.set_tap1_level_db(fx.comb[1] as f32);
-                comb.set_feedback_delay_ms(fx.comb[2] as f32);
-                comb.set_feedback_level_db(fx.comb[3] as f32);
-            }
-            if let Ok(mut reverb) = owner.get("_reverb").try_to::<Gd<AudioEffectReverb>>() {
-                reverb.set_room_size(fx.reverb[0]);
-                reverb.set_damping(fx.reverb[1]);
-                reverb.set_wet(fx.reverb[2]);
-            }
-        }
-        if room.class != was.class {
-            static ROOM: crate::stock::Stock =
-                crate::stock::Stock::new("gs_audio_enclosure.gd", &["_pick_class", "classify"]);
-            if ROOM.extends(&owner) && ROOM.own(&owner) == 0 {
-                let old = owner.get("tail_class");
-                let next = StringName::from(CLASSES[room.class as usize]).to_variant();
-                owner.set("tail_class", &next);
-                owner.emit_signal("class_changed", &[old, next]);
-            } else {
-                owner.call("_pick_class", &[]);
-            }
-        }
+    }
+
+    /// `GSAudioEnclosure.advance`: the easing, the class and the effects without a ray.
+    #[func]
+    fn ease(owner: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimRoomRays.ease");
+        let Ok(rules) = owner.get("rules").try_to::<Gd<Object>>() else {
+            return;
+        };
+        let was = room_of(&owner);
+        let tun = tuning(&owner, &rules);
+        settle(owner, &was, was, delta, &tun);
     }
 }

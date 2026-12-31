@@ -120,7 +120,7 @@ pub(crate) fn follow_roof(director: &Obj, delta: f64, eye: Vector3, space: &Spac
     });
 }
 
-/// A `GSAudioEnclosure`'s frame. Its script makes the rays with the first step.
+/// A `GSAudioEnclosure`'s frame.
 pub(crate) fn enclosure(room: &mut Obj, delta: f64, eye: Vector3, space: &Space) {
     KEYS.with(|k| match held::<GSSimRoomRays>(room, &k.native) {
         Some(mut rays) => rays

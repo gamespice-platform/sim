@@ -260,9 +260,8 @@ impl INode for GSSimShotPlayerNode {
         let hooks = PLAYER.own(&player);
         if hooks & 2 != 0 {
             player.call("advance", &vslice![delta]);
-        } else if let Ok(native) = player.get("_native").try_to::<Gd<GSSimShotPlayer>>() {
-            let busy = native.bind().advance(delta);
-            player.set("_native_busy", &busy.to_variant());
+        } else {
+            play_due(&mut player, delta);
         }
         let mut pending = player.get("_warm_paths").to::<Array<GString>>();
         if !pending.is_empty() {
@@ -300,8 +299,66 @@ impl INode for GSSimShotPlayerNode {
     }
 }
 
+fn native_of(player: &Gd<Node>) -> Option<Gd<GSSimShotPlayer>> {
+    player.get("_native").try_to().ok()
+}
+
+/// Plays the layers whose delay is up.
+fn play_due(player: &mut Gd<Node>, delta: f64) {
+    if let Some(native) = native_of(player) {
+        let busy = native.bind().advance(delta);
+        player.set("_native_busy", &busy.to_variant());
+    }
+}
+
+/// Resumes the frame this player stopped for want of work; a game's own `set_process(false)` is left as it is.
+fn wake(player: &mut Gd<Node>) {
+    if player.get("_asleep").booleanize() {
+        player.set("_asleep", &false.to_variant());
+        player.set_process(true);
+    }
+}
+
 #[godot_api]
 impl GSSimShotPlayerNode {
+    /// `GSShotPlayer.fire`: the layers started or queued; -1 with the layers off, -2 for a shot it does not have.
+    #[func(gd_self)]
+    fn fire_layers(
+        this: Gd<Self>,
+        id: StringName,
+        at: Vector3,
+        suppressed: bool,
+        volume: f64,
+    ) -> i64 {
+        crate::calls::hit("GSSimShotPlayerNode.fire_layers");
+        let mut player = this.upcast::<Node>();
+        let on = player
+            .get("rules")
+            .try_to::<Obj>()
+            .is_ok_and(|rules| rules.get("layers").booleanize());
+        if !on {
+            return -1;
+        }
+        let Some(native) = native_of(&player).filter(|native| native.bind().has(&id)) else {
+            return -2;
+        };
+        wake(&mut player);
+        let played = native.bind().shoot(&id, at, suppressed, volume);
+        played.unwrap_or(-2)
+    }
+
+    /// `GSShotPlayer.advance`.
+    #[func(gd_self)]
+    fn advance_layers(this: Gd<Self>, delta: f64) {
+        crate::calls::hit("GSSimShotPlayerNode.advance_layers");
+        play_due(&mut this.upcast(), delta);
+    }
+
+    #[func(gd_self)]
+    fn wake(this: Gd<Self>) {
+        wake(&mut this.upcast());
+    }
+
     #[func(gd_self)]
     fn register_layers(this: Gd<Self>, shot: Obj) -> bool {
         register(&mut this.upcast(), shot)

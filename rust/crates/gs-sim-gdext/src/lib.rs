@@ -900,6 +900,8 @@ mod players;
 mod pool;
 mod port_arena_weapons;
 mod port_game_zombie_zone;
+#[cfg(feature = "audio")]
+mod port_gs_audio;
 mod port_gs_game;
 #[cfg(feature = "movers")]
 mod port_gs_map;
@@ -908,6 +910,8 @@ mod port_gs_npc;
 mod port_gs_player_char;
 mod port_gs_profiler;
 mod port_gs_props;
+#[cfg(feature = "spawn")]
+mod port_gs_spawn;
 mod port_gs_weapon;
 #[cfg(feature = "pose")]
 mod pose;
