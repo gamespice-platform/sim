@@ -1,9 +1,10 @@
 //! Playlot's HUD reads the drawn player's own inventory, clock and map. The blind fades even
 //! when the player has gone. The two overlays cover the viewport in the HUD's local space.
 use super::{child, flag, object};
+use crate::game_hud::{blind, clock, cover, draw_timer, label};
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{ColorRect, Control, Label, Time};
+use godot::classes::{ColorRect, Control, Time};
 use godot::prelude::*;
 type Obj = Gd<Object>;
 
@@ -52,34 +53,6 @@ fn bound(hud: &Obj) -> Option<Obj> {
         .and_then(|row| object(&row))
 }
 
-fn cover(hud: &Gd<Control>, overlay: &mut Gd<ColorRect>) {
-    if !hud.is_inside_tree() {
-        return;
-    }
-    let inverse = hud.get_global_transform().affine_inverse();
-    overlay.set_position(inverse * Vector2::ZERO);
-    overlay.set_size(inverse.basis_xform(hud.get_viewport_rect().size));
-}
-
-fn blind(hud: &Gd<Control>, player: Option<&Obj>, delta: f64) {
-    let Ok(mut overlay) = hud.get("blind_overlay").try_to::<Gd<ColorRect>>() else {
-        return;
-    };
-    let target = if player.is_some_and(|p| flag(p, "blinded")) {
-        1.0
-    } else {
-        0.0
-    };
-    let mut tint = overlay.get_modulate();
-    let step = delta.max(0.0) as f32 * 4.0;
-    tint.a += (target - tint.a).clamp(-step, step);
-    overlay.set_modulate(tint);
-    overlay.set_visible(tint.a > 0.0);
-    if tint.a > 0.0 {
-        cover(hud, &mut overlay);
-    }
-}
-
 fn flash(hud: &Gd<Control>) {
     let Ok(mut overlay) = hud.get("flash_overlay").try_to::<Gd<ColorRect>>() else {
         return;
@@ -91,14 +64,6 @@ fn flash(hud: &Gd<Control>) {
     if colour.a > 0.0 {
         overlay.set_color(colour);
         cover(hud, &mut overlay);
-    }
-}
-
-fn label(hud: &Obj, key: &str, text: &str) {
-    if let Ok(mut label) = hud.get(key).try_to::<Gd<Label>>()
-        && label.get_text().to_string() != text
-    {
-        label.set_text(text);
     }
 }
 
@@ -209,28 +174,6 @@ fn name(def: &Obj) -> String {
     } else {
         display.to_string()
     }
-}
-
-fn clock(hud: &Obj, maps: Option<&Obj>, now: f64) -> Option<String> {
-    let seconds = if let Some(view) = child(hud, "clock_view").filter(|v| flag(v, "known")) {
-        if !flag(&view, "has_clock") {
-            return None;
-        }
-        let elapsed = if flag(&view, "running") {
-            (now - view.get("_at").to::<f64>()).max(0.0)
-        } else {
-            0.0
-        };
-        (view.get("seconds_left").to::<f64>() - elapsed)
-            .max(0.0)
-            .ceil() as i64
-    } else {
-        child(maps?, "time_limit")?
-            .get("remaining")
-            .to::<f64>()
-            .max(0.0) as i64
-    };
-    Some(format!("{}:{:02}", seconds / 60, seconds % 60))
 }
 
 fn prop_count(props: &Obj, id: &Variant) -> String {
@@ -376,50 +319,6 @@ pub(super) fn follow(hud: &Obj, hands: Option<Obj>) {
             );
         }
     }
-}
-
-fn draw_timer(mut block: Gd<Control>, player: &Obj) {
-    let (Some(timer), Some(controller)) = (child(player, "timer"), child(player, "controller"))
-    else {
-        return;
-    };
-    let style = child(&timer, "style")
-        .map(|style| style.get("display_name").stringify())
-        .unwrap_or_default();
-    let speed =
-        super::state_of(player).map_or(0.0, |state| crate::script_answers::stance(&state).speed);
-    let mut stats = VarDictionary::new();
-    if let Some(source) = child(&controller, "stats") {
-        for field in [
-            "jumps",
-            "strafes",
-            "perfect_jumps",
-            "measured_jumps",
-            "max_speed",
-            "max_jump_speed",
-        ] {
-            stats.set(field, source.get(field));
-        }
-        let measures = source.get("sync_measures").to::<i64>();
-        let sync = if measures > 0 {
-            source.get("sync_hits").to::<i64>() as f64 / measures as f64
-        } else {
-            1.0
-        };
-        let ticks = source.get("ticks").to::<i64>();
-        let average = if ticks > 0 {
-            source.get("_speed_sum").to::<f64>() / ticks as f64
-        } else {
-            0.0
-        };
-        stats.set("sync", sync);
-        stats.set("avg_speed", average);
-    }
-    block.set("style_name", &style.to_variant());
-    block.set("run", &timer.get("run"));
-    block.set("speed", &speed.to_variant());
-    block.set("stats", &stats.to_variant());
-    block.queue_redraw();
 }
 
 fn timer_parts(parts: &mut Vec<String>, game: &Obj, manager: &Obj, id: &Variant) {

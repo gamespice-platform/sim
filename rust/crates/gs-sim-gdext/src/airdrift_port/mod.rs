@@ -30,6 +30,7 @@ pub(crate) mod feet;
 ))]
 pub(crate) mod game;
 mod hands;
+mod hud;
 #[cfg(all(
     feature = "killview",
     feature = "motor",

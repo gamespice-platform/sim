@@ -294,6 +294,8 @@ mod fx_weather;
 mod gait;
 mod game_fit;
 mod game_frame;
+#[cfg(any(feature = "airdrift", feature = "playlot"))]
+mod game_hud;
 #[cfg(feature = "rank")]
 mod goals;
 #[cfg(feature = "present")]
