@@ -16,9 +16,9 @@ static FIGURE: Stock = Stock::new("gs_humanoid_figure.gd", &["swing", "throw_rel
 static OVERLAY: Stock = Stock::new("gs_humanoid_figure_overlays.gd", &["_begin_strike"]);
 static CLIPS: Stock = Stock::new("gs_humanoid_figure_clips.gd", &["_start_overlay"]);
 static ARM: Stock = Stock::new("gs_humanoid_arm_pose.gd", &["release", "_cock_share"]);
-fn overlay(figure: &mut Figure, which: &StringName) {
+fn overlay(figure: &mut Figure, which: &StringName, rate: f64) {
     if CLIPS.own(figure) != 0 {
-        figure.call("_start_overlay", &vslice![which, 1.4f64]);
+        figure.call("_start_overlay", &vslice![which, rate]);
         return;
     }
     let Ok(anim) = figure.get("_anim").try_to::<Gd<AnimationPlayer>>() else {
@@ -34,7 +34,7 @@ fn overlay(figure: &mut Figure, which: &StringName) {
     figure.set("action", &StringName::default().to_variant());
     figure.set("overlay", &which.to_variant());
     figure.set("_overlay_time", &0.0f64.to_variant());
-    figure.set("_overlay_rate", &1.4f64.to_variant());
+    figure.set("_overlay_rate", &rate.to_variant());
     figure.set("_overlay_gain", &1.0f64.to_variant());
 }
 fn start(figure: &mut Figure, which: &str, entry: f64, stock: bool) {
@@ -73,6 +73,46 @@ fn start(figure: &mut Figure, which: &str, entry: f64, stock: bool) {
         arms.set("struck", &(!gun).to_variant());
     }
 }
+pub(crate) fn flinch(figure: &mut Figure) {
+    static HIT: Stock = Stock::new("gs_humanoid_figure.gd", &["flinch"]);
+    if !HIT.extends(figure) || HIT.own(figure) != 0 {
+        figure.call("flinch", &[]);
+        return;
+    }
+    flinch_stock(figure);
+}
+
+fn flinch_stock(figure: &mut Figure) {
+    let gain = figure.get("flinch_gain").to::<f64>();
+    let blend = figure.get("flinch_blend_in").to::<f64>();
+    let hit = StringName::from("hit");
+    let incoming = figure.get("overlay").to::<StringName>() == hit
+        && figure.get("_overlay_time").to::<f64>() < 2.0 * blend;
+    if gain > 0.0 && !incoming {
+        overlay(figure, &hit, 1.0);
+        figure.set("_overlay_gain", &gain.to_variant());
+        figure.set("_overlay_blend", &blend.to_variant());
+    }
+    if let Ok(mut secondary) = figure.get("secondary").try_to::<Figure>() {
+        crate::secondary::hit(&mut secondary, 1.0);
+    }
+}
+
+#[cfg(feature = "motor")]
+pub(crate) fn flinch_seen(player: &mut Figure) {
+    static BODY: Stock = Stock::new("fc_player_build.gd", &["flinch_seen"]);
+    if !BODY.extends(player) || BODY.own(player) != 0 {
+        player.call("flinch_seen", &[]);
+        return;
+    }
+    if !player.get("_told_of_damage").booleanize()
+        && crate::fc_tick::who::living(player)
+        && let Ok(mut figure) = player.get("figure").try_to::<Figure>()
+    {
+        flinch(&mut figure);
+    }
+}
+
 fn swing(figure: &mut Figure, mut which: StringName) {
     if which.is_empty() {
         which = if figure.get("hold").to::<i64>() == 0 {
@@ -81,7 +121,7 @@ fn swing(figure: &mut Figure, mut which: StringName) {
             "slash".into()
         };
     }
-    overlay(figure, &which);
+    overlay(figure, &which, 1.4);
     start(figure, &which.to_string().to_uppercase(), 0.0, false);
 }
 fn release(figure: &mut Figure) {
@@ -149,6 +189,10 @@ pub struct GSSimFigureStrike {
 
 #[godot_api]
 impl GSSimFigureStrike {
+    #[func]
+    fn flinch_figure(mut figure: Figure) {
+        flinch_stock(&mut figure);
+    }
     #[func]
     fn swing_figure(mut figure: Figure, which: StringName) {
         swing(&mut figure, which)

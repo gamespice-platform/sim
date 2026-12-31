@@ -924,3 +924,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 919 | Schedule radio playback, queue and HTTP polling in Rust. |
 | 920 | Schedule Fatal Contact respawns, warmup delays and team waits in Rust. |
 | 921 | Apply native spawner caps, restock and loot prices in Zombie Zone. |
+| 922 | Apply damage flinch, secondary motion and remote impacts in Rust. |

@@ -305,6 +305,9 @@ impl GSSimFcHurtVoicesNode {
                 && let Ok(mut body) = player.try_to::<Gd<Object>>()
                 && body.has_method("flinch_seen")
             {
+                #[cfg(feature = "figure")]
+                crate::figure_strike::flinch_seen(&mut body);
+                #[cfg(not(feature = "figure"))]
                 body.call("flinch_seen", &[]);
             }
             if !lethal

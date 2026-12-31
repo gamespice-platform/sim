@@ -254,3 +254,75 @@ impl GSSimSecondary {
         drew
     }
 }
+
+pub(crate) fn hit(secondary: &mut Gd<Object>, strength: f64) {
+    static SECONDARY: crate::stock::Stock =
+        crate::stock::Stock::new("gs_humanoid_secondary.gd", &["hit", "_tune"]);
+    if !SECONDARY.extends(secondary) || SECONDARY.own(secondary) != 0 {
+        secondary.call("hit", &vslice![strength]);
+        return;
+    }
+    let Ok(mut native) = secondary.get("_native").try_to::<Gd<GSSimSecondary>>() else {
+        return;
+    };
+    let mut sim = native.bind_mut();
+    if !secondary.get("_tuned").booleanize() {
+        secondary.set("_tuned", &true.to_variant());
+        let value = |key: &str| secondary.get(key).try_to::<f64>().unwrap_or_default();
+        let fields = [
+            "amount",
+            "breath_seconds",
+            "breath_deg",
+            "shift_seconds",
+            "shift_deg",
+            "lean_per_accel",
+            "lean_per_speed",
+            "lean_max_deg",
+            "side_per_accel",
+            "turn_lag_deg",
+            "turn_lag_max_deg",
+            "head_lead",
+            "land_per_mps",
+            "land_max_deg",
+            "crouch_fold_deg",
+            "aim_twist_deg",
+            "head_aim_share",
+            "head_level",
+            "stride_counter_deg",
+            "stride_full_speed",
+            "hit_shrug_deg",
+        ];
+        sim.state.tune(&fields.map(value));
+        sim.state.head_snap(value("hit_head_deg"));
+        sim.state.breath_lift(value("breath_lift_deg"));
+        sim.state.shrug_brace(
+            value("hit_brace_deg"),
+            value("hit_brace_wait"),
+            value("hit_brace_hold"),
+        );
+        let shaped = secondary.get("shaped").booleanize();
+        let enabled = |key: &str| if shaped { value(key) } else { 0.0 };
+        sim.state
+            .arm_swing(enabled("arm_swing_deg"), enabled("elbow_swing"));
+        sim.state
+            .idle_life(enabled("idle_life"), value("idle_glance_deg"));
+        sim.state.arm_rest(enabled("arm_rest_deg"));
+        sim.state.hit_jolt(enabled("hit_jolt_deg"));
+        if shaped {
+            let shape = [
+                "variation",
+                "variation_seed",
+                "hip_twist_deg",
+                "hip_sway_m",
+                "hip_roll_deg",
+                "strafe_hip_deg",
+                "strafe_lean_deg",
+                "head_aim",
+                "chest_steady",
+                "overlap",
+            ];
+            sim.state.shape(&shape.map(value));
+        }
+    }
+    sim.state.hit(strength);
+}

@@ -96,6 +96,19 @@ fn judge(game: &mut Obj, damage: &Obj, victim: &Obj, entry: &Obj, valid: bool) -
 #[godot_api(secondary)]
 impl GSSimFcWho {
     #[func]
+    fn damaged(&self, _damage: Obj, mut player: Obj) {
+        player.set("_told_of_damage", &true.to_variant());
+        if living(&mut player)
+            && let Some(mut figure) = obj(&player, "figure")
+        {
+            #[cfg(feature = "figure")]
+            crate::figure_strike::flinch(&mut figure);
+            #[cfg(not(feature = "figure"))]
+            figure.call("flinch", &[]);
+        }
+    }
+
+    #[func]
     fn died(&self, damage: Obj, mut player: Obj) {
         if let Ok(before) = player.get("before_death").try_to::<Callable>()
             && before.is_valid()
