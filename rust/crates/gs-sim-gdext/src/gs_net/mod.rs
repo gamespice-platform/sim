@@ -22,6 +22,7 @@ pub(crate) mod game_io;
 pub(crate) mod game_link;
 #[cfg(any(feature = "snapshot", feature = "predict"))]
 pub(crate) mod game_player_work;
+mod game_runtime;
 #[cfg(feature = "net_core")]
 pub(crate) mod game_wire;
 #[cfg(feature = "net_history")]

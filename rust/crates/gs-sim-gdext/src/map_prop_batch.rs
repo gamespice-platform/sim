@@ -568,7 +568,7 @@ fn batch(mut props: Gd<Node3D>, edge: f32, most: i64, instance_edge: f32) -> [i6
 #[godot_api]
 impl GSSimMapPropBatch {
     #[func]
-    fn batch(&self, mut owner: Gd<Object>, props: Gd<Node3D>) -> i64 {
+    pub(crate) fn batch(&self, mut owner: Gd<Object>, props: Gd<Node3D>) -> i64 {
         crate::calls::hit("GSSimMapPropBatch.batch");
         let most = owner.get("max_tris").to::<i64>();
         let edge = owner.get("cell").to::<f64>() as f32;

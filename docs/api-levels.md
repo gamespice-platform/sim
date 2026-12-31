@@ -746,3 +746,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 741 | Handle map commands, translated operations, template spawning and camera controls in Rust. |
 | 742 | Own local FPS input, TPS mouse capture and 2D physics frames in Rust. |
 | 743 | Route Zombie Zone horde combat, entity lifetime and maker events natively. |
+| 744 | Own live map edits, packet batches and prop updates in Rust. |
