@@ -413,6 +413,44 @@ impl GSSimFcWho {
         player.set("flash_revision", &(seen + 1).to_variant());
     }
 
+    /// The server's match state (once a second and at every change), put where the client's HUD already reads it: the
+    /// client's own `GSMatch` never runs. The script hears only a change of state, through `_on_match_state(was)`.
+    #[func]
+    fn match_info(&self, info: VarDictionary, mut client: Gd<Object>) {
+        crate::calls::hit("GSSimFcWho.match_info");
+        let Some(game) = object(&client, "game") else {
+            return;
+        };
+        let Some(mut node) = object(&game, "match_node") else {
+            return;
+        };
+        let told = |name: &str| info.get(name).map_or(0, |v| int(&v));
+        let was = int(&node.get("state"));
+        let now = told("state");
+        node.set("state", &now.to_variant());
+        node.set("round_number", &told("round").to_variant());
+        if was != now {
+            client.call("_on_match_state", &[was.to_variant()]);
+        }
+        // What the HUD's "24 / 35" divides by. This match's rules are its own copy, so writing them touches nothing shared.
+        if let Some(limit) = info.get("score_limit")
+            && let Some(mut rules) = object(&node, "rules")
+        {
+            rules.set("score_limit", &int(&limit).to_variant());
+        }
+        // Ticks, divided by our rate, which HELLO set to the server's.
+        let ticks = told("remaining_ticks");
+        let seconds = if ticks < 0 {
+            -1.0
+        } else {
+            ticks as f64 / int(&game.get("tick_rate")).max(1) as f64
+        };
+        client.set("_match_seconds_remaining", &seconds.to_variant());
+        if let Some(mut hud) = object(&client, "hud") {
+            hud.set("remaining_override", &seconds.to_variant());
+        }
+    }
+
     /// Writes the wall run numbers a class sets onto `tunables`; answers how many it set.
     #[func]
     fn class_attributes(&self, def: Gd<Object>, mut tunables: Gd<Object>) -> i64 {
