@@ -613,6 +613,7 @@ pub struct Ident {
     pub behs: Vec<usize>,
     pub priority: f64,
     pub always: bool,
+    pub always_tag: bool,
     pub linger_sec: f64,
     pub pos: [f32; 3],
     pub cluster: i32,
@@ -630,6 +631,7 @@ impl Default for Ident {
             behs: Vec::new(),
             priority: 1.0,
             always: false,
+            always_tag: false,
             linger_sec: 2.0,
             pos: [0.0; 3],
             cluster: -1,
@@ -738,6 +740,10 @@ impl VisTree {
 #[derive(Clone, Debug)]
 pub struct InterestCfg {
     pub on: bool,
+    pub all: bool,
+    pub distance_falloff: f64,
+    pub always_tags: Vec<String>,
+    pub squared: bool,
     pub radius: f64,
     pub radius_by_tag: Vec<(String, f64)>,
     pub interval_sec: f64,
@@ -761,6 +767,10 @@ impl Default for InterestCfg {
     fn default() -> InterestCfg {
         InterestCfg {
             on: false,
+            all: false,
+            distance_falloff: 0.01,
+            always_tags: Vec::new(),
+            squared: true,
             radius: 200.0,
             radius_by_tag: Vec::new(),
             interval_sec: 0.25,
@@ -1150,12 +1160,22 @@ impl Ctx<'_> {
             let audible2 = c.vis_audible * c.vis_audible;
             for &r in self.all {
                 let id = self.ident(r);
-                if !job.has_observer || id.always || id.owner == job.obs_owner {
+                if c.all
+                    || !job.has_observer
+                    || id.always
+                    || id.always_tag
+                    || id.owner == job.obs_owner
+                {
                     relevant.push(r);
                     continue;
                 }
                 let d2 = dist2(job.obs_pos, id.pos) as f64;
-                if d2 <= id.radius * id.radius
+                let inside = if c.squared {
+                    d2 <= id.radius * id.radius
+                } else {
+                    d2.sqrt() <= id.radius
+                };
+                if inside
                     && (vis.is_none()
                         || d2 <= audible2
                         || vis.is_some_and(|v| v.sees(from, id.cluster)))
@@ -1258,7 +1278,13 @@ impl Ctx<'_> {
             .iter()
             .map(|&r| {
                 let id = self.ident(r);
-                if !job.has_observer {
+                if c.all {
+                    if !job.has_observer {
+                        return 1.0;
+                    }
+                    let distance = dist2(job.obs_pos, id.pos).sqrt() as f64;
+                    id.priority / (1.0 + distance * c.distance_falloff)
+                } else if !job.has_observer {
                     id.priority
                 } else {
                     let distance = dist2(job.obs_pos, id.pos).sqrt() as f64;

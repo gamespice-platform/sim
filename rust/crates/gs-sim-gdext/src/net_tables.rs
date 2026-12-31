@@ -530,6 +530,11 @@ pub(crate) fn ranked(
 
 #[godot_api]
 impl GSSimNetTables {
+    #[func]
+    fn note_cap(interest: Gd<Object>, peer: i64, count: i64, cap: i64, context: Variant) {
+        crate::net_interest::cap_edge(&interest, peer, count, cap, &context);
+    }
+
     /// `GSNetConfig.ticks_per_snapshot`.
     #[func]
     fn ticks_per_snapshot(config: Gd<Object>) -> i64 {

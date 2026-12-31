@@ -9,6 +9,20 @@ use godot::prelude::*;
 
 /// The strategy class the core ports line for line.
 const DISTANCE: &str = "GSNetInterestDistance";
+const ALL: &str = "GSNetInterestAll";
+
+fn is_all(interest: &Gd<Object>) -> bool {
+    interest
+        .get_script()
+        .is_some_and(|script| script.get_global_name() == ALL)
+}
+
+fn native_core(interest: &Gd<Object>) -> bool {
+    interest
+        .get("native_core")
+        .try_to::<Gd<crate::net_core::GSSimNetCore>>()
+        .is_ok()
+}
 
 const RANKS: u32 = 1;
 const CONFIG: u32 = 1 << 1;
@@ -35,6 +49,9 @@ fn exact(interest: &Gd<Object>) -> bool {
 
 /// `native_interest_ok`: whether the core ranks this strategy itself.
 pub(crate) fn ranks(interest: &mut Gd<Object>) -> bool {
+    if native_core(interest) && (exact(interest) || is_all(interest)) {
+        return true;
+    }
     if exact(interest) {
         let tags = interest.get("always_tags");
         return flag(interest, "use_squared") && !tags.booleanize();
@@ -106,7 +123,8 @@ fn sight(interest: &Gd<Object>) -> VarDictionary {
 
 /// `native_config`: what the core ranks by.
 pub(crate) fn config(interest: &mut Gd<Object>, config: &Gd<Object>) -> VarDictionary {
-    if !exact(interest) {
+    let all = is_all(interest);
+    if !exact(interest) && !all {
         if INTEREST.own(interest) & CONFIG == 0 {
             return VarDictionary::new();
         }
@@ -115,9 +133,18 @@ pub(crate) fn config(interest: &mut Gd<Object>, config: &Gd<Object>) -> VarDicti
     }
     let mut out = VarDictionary::new();
     out.set("on", true);
+    if all {
+        out.set("all", true);
+        out.set("distance_falloff", &interest.get("distance_falloff"));
+    } else {
+        out.set("radius", &interest.get("radius"));
+        out.set("radius_by_tag", &interest.get("radius_by_tag"));
+        out.set("always_tags", &interest.get("always_tags"));
+        out.set("squared", flag(interest, "use_squared"));
+        out.set("vis", &sight(interest).to_variant());
+        out.set("vis_audible", &interest.get("visibility_audible_radius"));
+    }
     for (key, name) in [
-        ("radius", "radius"),
-        ("radius_by_tag", "radius_by_tag"),
         ("interval", "evaluation_interval_sec"),
         ("far_every", "far_every"),
         ("far_distance", "far_distance"),
@@ -126,19 +153,71 @@ pub(crate) fn config(interest: &mut Gd<Object>, config: &Gd<Object>) -> VarDicti
         ("far_tiers", "far_tiers"),
         ("aim_cone_deg", "aim_cone_deg"),
         ("invalidation", "invalidation_serial"),
-        ("vis_audible", "visibility_audible_radius"),
     ] {
         out.set(key, &interest.get(name));
     }
     out.set("ticks_per_snapshot", net_tables::ticks_per_snapshot(config));
     out.set("cap", net_tables::entity_cap(config));
     out.set("send_budget", &config.get("peer_send_budget"));
-    out.set("vis", &sight(interest).to_variant());
     out
 }
 
-/// `note_cap` for `(peer, relevant)` pairs: the script is asked only where a peer's view starts or stops being cut,
-/// which it logs.
+/// The cap is reported only on changes, with a ten-percent margin before it clears.
+pub(crate) fn cap_edge(interest: &Gd<Object>, peer: i64, count: i64, cap: i64, context: &Variant) {
+    if peer == 0 || cap <= 0 {
+        return;
+    }
+    let Ok(mut states) = interest.get("_cap_state").try_to::<AnyDictionary>() else {
+        return;
+    };
+    let mut state = states
+        .get(peer)
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+        .unwrap_or_default();
+    let capped = state.get("capped").is_some_and(|v| v.booleanize());
+    if (capped && count * 10 > cap * 9) || (!capped && count <= cap) {
+        return;
+    }
+    let tick = crate::net_glue::int(&context.call("get", &["tick".to_variant()]));
+    let mut fields = VarDictionary::new();
+    fields.set("peer", peer);
+    fields.set("relevant", count);
+    fields.set("cap", cap);
+    let (severity, line) = if capped {
+        state.set("capped", false);
+        let since = state
+            .get("since_tick")
+            .map_or(tick, |v| crate::net_glue::int(&v));
+        fields.set("ticks", tick - since);
+        ("debug", "a peer's view fits under the entity cap again")
+    } else {
+        state.set("capped", true);
+        state.set("since_tick", tick);
+        fields.set("dropped", count - cap);
+        fields.set("strategy", &interest.get("strategy_name"));
+        if state.get("warned").is_some_and(|v| v.booleanize()) {
+            ("debug", "the entity cap is cutting a peer's view again")
+        } else {
+            state.set("warned", true);
+            (
+                "warn",
+                "the entity cap is cutting entities a peer should see",
+            )
+        }
+    };
+    states.set(peer, state);
+    if let Some(mut log) = obj(interest, "_interest_log") {
+        log.call(
+            severity,
+            &[
+                "net.interest".to_variant(),
+                line.to_variant(),
+                fields.to_variant(),
+            ],
+        );
+    }
+}
+
 pub(crate) fn note_caps(
     interest: &mut Gd<Object>,
     pairs: &[[i64; 2]],
@@ -149,32 +228,19 @@ pub(crate) fn note_caps(
     if pairs.is_empty() || (cap <= 0 && !replaced) {
         return;
     }
-    let states = interest.get("_cap_state");
     for &[peer, count] in pairs {
-        if !replaced {
-            let state = states.call("get", &[peer.to_variant()]);
-            let capped = state
-                .try_to::<VarDictionary>()
-                .ok()
-                .and_then(|state| state.get("capped"))
-                .is_some_and(|capped| capped.booleanize());
-            let edge = if capped {
-                count * 10 <= cap * 9
-            } else {
-                count > cap
-            };
-            if peer == 0 || !edge {
-                continue;
-            }
+        if replaced {
+            interest.call(
+                "note_cap",
+                &[
+                    peer.to_variant(),
+                    count.to_variant(),
+                    cap.to_variant(),
+                    context.clone(),
+                ],
+            );
+        } else {
+            cap_edge(interest, peer, count, cap, context);
         }
-        interest.call(
-            "note_cap",
-            &[
-                peer.to_variant(),
-                count.to_variant(),
-                cap.to_variant(),
-                context.clone(),
-            ],
-        );
     }
 }

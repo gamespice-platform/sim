@@ -779,7 +779,9 @@ impl GSSimNetCore {
             rec.linger_sec = num_f(&obj.get("interest_linger_sec"));
             rec.pos = self.position_of(&mut obj);
             rec.cluster = self.icfg.vis.as_ref().map_or(-1, |t| t.cluster_of(rec.pos));
-            let by_tag = !self.icfg.radius_by_tag.is_empty() || !self.icfg.far_by_tag.is_empty();
+            let by_tag = !self.icfg.radius_by_tag.is_empty()
+                || !self.icfg.far_by_tag.is_empty()
+                || !self.icfg.always_tags.is_empty();
             let tags: Vec<String> = if by_tag {
                 obj.get("interest_tags")
                     .try_to::<PackedStringArray>()
@@ -788,6 +790,7 @@ impl GSSimNetCore {
             } else {
                 Vec::new()
             };
+            rec.always_tag = tags.iter().any(|tag| self.icfg.always_tags.contains(tag));
             rec.radius = self.icfg.radius;
             rec.score_limit = self.icfg.radius.max(1.0);
             rec.far_dist = self.icfg.far_distance;
@@ -1222,6 +1225,13 @@ impl GSSimNetCore {
             ..InterestCfg::default()
         };
         if c.on {
+            c.all = get("all").is_some_and(|v| v.booleanize());
+            c.distance_falloff = f("distance_falloff", 0.01);
+            c.squared = get("squared").is_none_or(|v| v.booleanize());
+            c.always_tags = get("always_tags")
+                .and_then(|v| v.try_to::<PackedStringArray>().ok())
+                .map(|tags| tags.as_slice().iter().map(|tag| tag.to_string()).collect())
+                .unwrap_or_default();
             c.radius = f("radius", 200.0);
             let pairs = |k: &str| -> Vec<(String, f64)> {
                 let Some(d) = get(k).as_ref().and_then(dict) else {
