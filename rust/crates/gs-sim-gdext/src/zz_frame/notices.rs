@@ -31,10 +31,28 @@ fn name(client: &Obj, id: i64) -> String {
 fn feed(client: &Obj, id: i64, by: i64, verb: &str, why: &StringName, kind: &StringName) -> String {
     let own = id == int(client, "_watch_id");
     let who = if own {
-        "You".to_owned()
+        String::new()
     } else {
         name(client, id)
     };
+    let by = if by != 0 && kind.is_empty() {
+        name(client, by)
+    } else {
+        String::new()
+    };
+    feed_text(&who, verb, &by, why, kind, own)
+}
+
+/// One feed line. `own`: it is about the person reading it, so "You" and a verb that agrees with it.
+fn feed_text(
+    who: &str,
+    verb: &str,
+    by: &str,
+    why: &StringName,
+    kind: &StringName,
+    own: bool,
+) -> String {
+    let who = if own { "You" } else { who };
     let verb = if own {
         match verb {
             "is down" => "are down",
@@ -48,8 +66,8 @@ fn feed(client: &Obj, id: i64, by: i64, verb: &str, why: &StringName, kind: &Str
     if !kind.is_empty() {
         return format!("{who} {verb} ({})", kind.to_string().replace('_', " "));
     }
-    if by != 0 {
-        return format!("{who} {verb} ({})", name(client, by));
+    if !by.is_empty() {
+        return format!("{who} {verb} ({by})");
     }
     if why == "fell" {
         return format!("{who} fell");
@@ -296,6 +314,28 @@ impl GSSimZzFrame {
         if obj(&client, "link").is_none() {
             say(&client, &message.to_string(), colour);
         }
+    }
+    /// The feed's wording alone, for a suite.
+    #[func]
+    fn feed_line(
+        who: GString,
+        verb: GString,
+        by: GString,
+        why: StringName,
+        kind: StringName,
+        own: bool,
+    ) -> GString {
+        GString::from(
+            feed_text(
+                &who.to_string(),
+                &verb.to_string(),
+                &by.to_string(),
+                &why,
+                &kind,
+                own,
+            )
+            .as_str(),
+        )
     }
     #[func]
     fn local_death(id: StringName, by: StringName, why: StringName, client: Obj) {
