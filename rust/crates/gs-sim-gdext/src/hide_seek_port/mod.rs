@@ -6,8 +6,10 @@
 //! between are [`brain`].
 
 mod brain;
+mod client_effects;
 mod client_frame;
 mod draw;
+mod interest;
 pub(crate) mod net;
 pub(crate) mod rounds;
 pub(crate) mod world;

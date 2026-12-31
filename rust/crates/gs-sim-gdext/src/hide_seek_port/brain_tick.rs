@@ -28,7 +28,6 @@ names!(TickKeys {
     reach = "_reach",
     layer_mask,
     get_world_3d,
-    seconds_left,
     settings,
     team_of,
     on_hide = "_hide",
@@ -108,15 +107,9 @@ impl GSSimHideBrain {
             )
         };
         let (players, sides) = this.bind().people_of(&mut game);
-        let (settings, seconds_left) = {
-            let k = &this.bind().on_tick.keys;
-            (k.settings.clone(), k.seconds_left.clone())
-        };
+        let settings = this.bind().on_tick.keys.settings.clone();
         let settings = bots.call(&settings, &[]).try_to::<Obj>().ok();
-        let left = game
-            .call(&seconds_left, &[])
-            .try_to_relaxed::<f64>()
-            .unwrap_or(0.0);
+        let left = crate::hide_seek_port::client_effects::seconds_left(&mut game);
         let (profile, nav) = {
             let k = &this.bind().on_tick.keys;
             (

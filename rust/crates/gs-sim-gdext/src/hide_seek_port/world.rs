@@ -1,7 +1,9 @@
 //! Hide and Seek's round, collision and movement order, for offline play
 //! and the authoritative network turn.
 use super::{brain::GSSimHideBrain, rounds::GSSimHideRound};
+use crate::catching::GSSimCatching;
 use crate::game_frame::{num, obj};
+use crate::sight::GSSimSightRay;
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{INode3D, Node3D, Script};
@@ -29,8 +31,11 @@ static GAME: Stock = Stock::new(
         "round_limit",
     ],
 );
-static BOTS: Stock = Stock::new("hs_bots.gd", &["drive"]);
-static ROWS: Stock = Stock::new("hs_rows.gd", &["ready", "tick"]);
+static BOTS: Stock = Stock::new("hs_bots.gd", &["drive", "_prepare"]);
+static STEP: Stock = Stock::new("hs_game.gd", &["step_against_view"]);
+static CATCH: Stock = Stock::new("hs_game.gd", &["_toucher", "_watcher"]);
+static PLAYER: Stock = Stock::new("hs_player.gd", &["is_alive"]);
+static MAP: Stock = Stock::new("gs_map_box_world.gd", &["kill_height"]);
 static TAUNTS: Stock = Stock::new("gs_prop_taunts.gd", &[]);
 fn whole(o: &Obj, key: &str) -> i64 {
     o.get(key).to::<i64>()
@@ -67,11 +72,27 @@ fn holds(game: &Obj) {
         );
     }
 }
+/// Whether the map still wants its bake or its survey: false for good once both are done, and between two
+/// looks at a survey still under way.
+fn unprepared(game: &Obj, bots: &Obj) -> bool {
+    let Some(map) = obj(game, "map") else {
+        return false;
+    };
+    let id = game
+        .get("map_doc")
+        .to::<VarDictionary>()
+        .get("id")
+        .map_or_else(GString::new, |id| id.stringify());
+    let key = format!("{id}|{}", map.instance_id().to_i64());
+    let is = |field: &str| bots.get(field).stringify().to_string() == key;
+    !is("_surveyed") && !(is("_baked") && whole(game, "_tick") < whole(bots, "_survey_at"))
+}
 fn bots(game: &mut Obj) {
     let Some(mut bots) = obj(game, "bots") else {
         return;
     };
-    if BOTS.own(&bots) != 0 {
+    let own = BOTS.own(&bots);
+    if own & 1 != 0 {
         bots.call("drive", &[]);
         return;
     }
@@ -82,7 +103,7 @@ fn bots(game: &mut Obj) {
     }) {
         return;
     }
-    if whole(game, "phase") != 0 {
+    if whole(game, "phase") != 0 && (own & 2 != 0 || unprepared(game, &bots)) {
         bots.call("_prepare", &[]);
     }
     if bots.get("_brain").is_nil() && !bots.call("_setup_brain", &[]).booleanize() {
@@ -109,20 +130,22 @@ fn bots(game: &mut Obj) {
     }
 }
 
+/// Everybody alive and in play moves: the roster rows in one loop, or each in turn where a
+/// subclass keeps a step of its own or the hulls come from a client's interpolator.
 fn move_players(game: &mut Obj, delta: f64) {
+    if !move_rows(game, delta) {
+        walk_each(game, delta);
+    }
+}
+
+fn move_rows(game: &Obj, delta: f64) -> bool {
     let (Some(round), Some(mut rows)) = (round(game), obj(game, "_rows")) else {
-        game.call("_move_players", &[delta.to_variant()]);
-        return;
+        return false;
     };
     let Some(mut walk) = obj(&rows, "_rows") else {
-        game.call("_move_players", &[delta.to_variant()]);
-        return;
+        return false;
     };
     let roster = players(game);
-    if ROWS.own(&rows) != 0 {
-        game.call("_move_players", &[delta.to_variant()]);
-        return;
-    }
     if flag(&rows, "_stale") || rows.get("_seated").to::<AnyArray>().len() != roster.len() {
         rows.call("_seat", &[roster.to_variant()]);
     }
@@ -136,15 +159,13 @@ fn move_players(game: &mut Obj, delta: f64) {
         || client_view
         || !obj(game, "config").is_some_and(|cfg| flag(&cfg, "native_player_walk"))
     {
-        game.call("_move_players", &[delta.to_variant()]);
-        return;
+        return false;
     }
     walk.set("rules", &rules.to_variant());
     walk.set("view", &view.to_variant());
     walk.set("bodies", &roster.to_variant());
     if !walk.call("ready", &[]).booleanize() {
-        game.call("_move_players", &[delta.to_variant()]);
-        return;
+        return false;
     }
     round.bind().step_rows(
         game.clone(),
@@ -156,7 +177,92 @@ fn move_players(game: &mut Obj, delta: f64) {
         game.get("_pre_vy").to::<AnyDictionary>(),
         flag(&rows, "_own_launch"),
     );
+    true
 }
+
+fn walk_each(game: &mut Obj, delta: f64) {
+    let tick = whole(game, "_tick");
+    let rules = obj(game, "stomp").and_then(|stomp| obj(&stomp, "rules"));
+    // Only a fall that can stomp is kept: nothing to resolve on other ticks.
+    let least = rules
+        .filter(|rules| flag(rules, "enabled"))
+        .map(|rules| num(&rules, "min_speed"));
+    let own_step = STEP.own(game) != 0;
+    let falls = game.get("_pre_vy").to::<AnyDictionary>();
+    for (id, player) in players(game).iter_shared() {
+        let Ok(mut player) = player.try_to::<Obj>() else {
+            continue;
+        };
+        let alive = if PLAYER.own(&player) != 0 {
+            player.call("is_alive", &[]).booleanize()
+        } else {
+            obj(&player, "health").is_none_or(|health| flag(&health, "alive"))
+        };
+        if !alive || flag(&player, "watching") {
+            continue;
+        }
+        if let Some(least) = least
+            && let Some(state) = obj(&player, "controller").and_then(|c| obj(&c, "state"))
+        {
+            let rise = f64::from(state.get("velocity").to::<Vector3>().y);
+            if -rise >= least {
+                crate::any_dict::edit(falls.clone(), |falls| {
+                    falls.set(&id, &rise.to_variant());
+                });
+            }
+        }
+        let args = [tick.to_variant(), delta.to_variant()];
+        if own_step {
+            let work = Callable::from_object_method(&player, "simulate").bind(&args);
+            game.call("step_against_view", &[id, args[0].clone(), work.to_variant()]);
+        } else {
+            crate::hull_step::against(game, &id, tick, || {
+                player.call("simulate", &args);
+            });
+        }
+    }
+}
+
+/// Somebody below the map has fallen. A height test, not a trigger volume: something falling fast
+/// crosses a thin trigger between two ticks without ever being inside it.
+fn watch(game: &Obj) {
+    let (Some(round), Some(mut map), Some(mut combat)) =
+        (round(game), obj(game, "map"), obj(game, "combat"))
+    else {
+        return;
+    };
+    let doc = map.get("doc").to::<AnyDictionary>();
+    if doc.is_empty() {
+        return;
+    }
+    let floor = if MAP.extends(&map) && MAP.own(&map) == 0 {
+        doc.get(&"kill_y".to_variant()).map_or(-30.0, |y| {
+            y.try_to::<f64>()
+                .unwrap_or_else(|_| y.try_to::<i64>().map_or(-30.0, |y| y as f64))
+        })
+    } else {
+        map.call("kill_height", &[]).to::<f64>()
+    };
+    let people = players(game);
+    for id in round.bind().fallen(people.clone(), floor).iter_shared() {
+        let Some(player) = people.get(&id).and_then(|p| p.try_to::<Obj>().ok()) else {
+            continue;
+        };
+        let most = obj(&player, "health").map_or(0.0, |health| num(&health, "max_health"));
+        let to = whole(&player, "entity_id");
+        let Some(mut fall) =
+            crate::gs_combat::direct::make(0, to, most * 10.0, Variant::nil())
+        else {
+            continue;
+        };
+        let mut why = VarDictionary::new();
+        why.set("why", StringName::from("fell"));
+        fall.set("tick", &game.get("_tick"));
+        fall.set("context", &why.to_variant());
+        crate::gs_combat::direct::apply(&mut combat, fall);
+    }
+}
+
 fn stomps(game: &Obj) {
     let falls = game.get("_pre_vy").to::<AnyDictionary>();
     if falls.is_empty() {
@@ -171,6 +277,73 @@ fn stomps(game: &Obj) {
         );
     }
 }
+/// `HsGame.TAG_HEIGHT`.
+const TAG_HEIGHT: f64 = 1.6;
+
+/// The catch table and its two rays, made once, with this tick's space and rules in them.
+fn bind_catching(game: &mut Obj, config: &Obj) -> bool {
+    if game.get("_player_rows").is_nil() {
+        return false;
+    }
+    let held = (
+        game.get("_catch_table").try_to::<Gd<GSSimCatching>>(),
+        game.get("_catch_walls").try_to::<Gd<GSSimSightRay>>(),
+        game.get("_catch_solid").try_to::<Gd<GSSimSightRay>>(),
+    );
+    let (mut table, mut walls, mut solid) = if let (Ok(table), Ok(walls), Ok(solid)) = held {
+        (table, walls, solid)
+    } else {
+        let (walls, solid) = (GSSimSightRay::new_gd(), GSSimSightRay::new_gd());
+        let mut table = GSSimCatching::new_gd();
+        table
+            .bind_mut()
+            .set_sights(Some(walls.clone()), Some(solid.clone()));
+        game.set("_catch_walls", &walls.to_variant());
+        game.set("_catch_solid", &solid.to_variant());
+        game.set("_catch_table", &table.to_variant());
+        (table, walls, solid)
+    };
+    let space = game
+        .clone()
+        .try_cast::<Node3D>()
+        .ok()
+        .and_then(|node| node.get_world_3d())
+        .and_then(|mut world| world.get_direct_space_state());
+    let (mut wall_mask, mut solid_mask) = (1, 1);
+    if let Some(mut physics) = obj(game, "physics") {
+        let mut layer = |name: &str| {
+            physics
+                .call("layer_mask", &[StringName::from(name).to_variant()])
+                .to::<i64>()
+        };
+        wall_mask = layer("world");
+        solid_mask = wall_mask | layer("prop") | layer("toy");
+    }
+    for (ray, mask) in [(&mut walls, wall_mask), (&mut solid, solid_mask)] {
+        ray.bind_mut().bind(
+            space.clone(),
+            mask,
+            Array::new(),
+            None,
+            None,
+            0,
+            Vector3::ZERO,
+            0.0,
+            0.0,
+        );
+    }
+    let mode = whole(config, "catch_mode");
+    table.bind_mut().set_rules(
+        mode != 1,
+        mode != 0,
+        num(config, "tag_range"),
+        TAG_HEIGHT,
+        num(config, "sight_range"),
+        (num(config, "sight_fov") * 0.5).to_radians(),
+    );
+    true
+}
+
 fn catching(game: &mut Obj, delta: f64) {
     if whole(game, "phase") != 2 {
         return;
@@ -178,14 +351,15 @@ fn catching(game: &mut Obj, delta: f64) {
     let (Some(round), Some(config)) = (round(game), obj(game, "config")) else {
         return;
     };
-    let bound = game.call("_bind_catching", &[]).booleanize();
+    let bound = bind_catching(game, &config);
+    let own = CATCH.own(game);
     let mode = whole(&config, "catch_mode");
     let mut flags = 0;
     if mode != 1 {
-        flags |= 1 | if flag(game, "_own_toucher") { 4 } else { 0 };
+        flags |= 1 | if own & 1 != 0 { 4 } else { 0 };
     }
     if mode != 0 {
-        flags |= 2 | if flag(game, "_own_watcher") { 8 } else { 0 };
+        flags |= 2 | if own & 2 != 0 { 8 } else { 0 };
     }
     let rows = if bound {
         game.get("_player_rows").try_to().ok()
@@ -367,7 +541,11 @@ fn step(game: &mut Obj, delta: f64) {
     } else {
         toys(game, delta);
     }
-    game.call("_watch_world", &[]);
+    if own & 512 != 0 {
+        game.call("_watch_world", &[]);
+    } else {
+        watch(game);
+    }
     if own & 1024 != 0 {
         game.call("_advance_catching", &[delta.to_variant()]);
     } else {
@@ -484,6 +662,14 @@ impl GSSimHsGame {
     #[func(gd_self)]
     fn _drive_bots(this: Gd<Self>) {
         bots(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _move_players(this: Gd<Self>, delta: f64) {
+        move_players(&mut this.upcast(), delta);
+    }
+    #[func(gd_self)]
+    fn _watch_world(this: Gd<Self>) {
+        watch(&this.upcast());
     }
     #[func(gd_self)]
     fn _resolve_stomps(this: Gd<Self>) {

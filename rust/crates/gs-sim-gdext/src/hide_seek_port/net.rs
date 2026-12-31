@@ -32,6 +32,23 @@ pub(crate) static BRIDGE: Stock = Stock::new(
         "_apply_clock",
     ],
 );
+static DOORS: Stock = Stock::new("hs_doors.gd", &["pose_at"]);
+
+/// `HsDoors.pose_at`: every door put where it is at a tick; doors that pose themselves are asked.
+fn pose_doors(mut doors: Obj, tick: i64) {
+    if DOORS.own(&doors) != 0 || doors.get("_own_posing").booleanize() {
+        doors.call("pose_at", &[tick.to_variant()]);
+    } else if let Ok(mut table) = doors
+        .get("_state")
+        .try_to::<Gd<crate::door_state::GSSimDoorState>>()
+    {
+        table.bind_mut().pose(
+            tick,
+            doors.get("_bodies").to(),
+            doors.get("_reach").try_to().ok(),
+        );
+    }
+}
 pub(crate) fn ask_view(bridge: &Gd<Object>, kind: i64, body: &PackedByteArray) {
     CHANNEL.ask(bridge, kind, body);
 }
@@ -235,8 +252,8 @@ impl GSSimHideSeekNet {
         // One predicted player, and nothing else; the doors first, posed for this tick.
         if m::int(&bridge, "_client_ticked_for") != tick {
             bridge.set("_client_ticked_for", &tick.to_variant());
-            if let Some(mut doors) = m::held(&game, "map").and_then(|map| m::held(&map, "doors")) {
-                doors.call("pose_at", &[tick.to_variant()]);
+            if let Some(doors) = m::held(&game, "map").and_then(|map| m::held(&map, "doors")) {
+                pose_doors(doors, tick);
             }
             crate::net_frame::predict_tick(&mut net, tick, &packet.to_variant());
             m::add(&mut game, "phase_elapsed", dt);

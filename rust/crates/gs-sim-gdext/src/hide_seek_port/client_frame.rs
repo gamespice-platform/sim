@@ -1,5 +1,6 @@
 //! Input, local camera, interpolation and drawing for a Hide and Seek client.
 use crate::game_frame::{num, obj};
+use crate::stock::Stock;
 use godot::classes::{INode, Node, Node3D};
 use godot::prelude::*;
 type Obj = Gd<Object>;
@@ -61,6 +62,16 @@ fn present(host: &mut Obj, delta: f64) {
         script.call("flush", &[]);
     }
 }
+static PLAYER: Stock = Stock::new("hs_player.gd", &["eye_position"]);
+/// `HsPlayer.eye_position` over the feet: 1.6 standing, 0.8 crouched.
+fn eye_height(player: &mut Obj, state: &Obj) -> f64 {
+    if PLAYER.own(player) != 0 {
+        let eye = player.call("eye_position", &[]).to::<Vector3>();
+        return f64::from(eye.y - state.get("position").to::<Vector3>().y);
+    }
+    let crouch = num(state, "crouch_fraction").max(0.0);
+    1.6 + (0.8 - 1.6) * crouch
+}
 fn camera(host: &mut Obj) {
     let (Some(mut player), Some(camera)) = (obj(host, "player"), obj(host, "camera")) else {
         return;
@@ -74,8 +85,7 @@ fn camera(host: &mut Obj) {
     let height = if host.get("third_person").booleanize() {
         num(host, "_rig_height")
     } else {
-        let eye = player.call("eye_position", &[]).to::<Vector3>();
-        f64::from(eye.y - state.get("position").to::<Vector3>().y)
+        eye_height(&mut player, &state)
     };
     let Ok(rig) = obj(host, "_arm").unwrap_or(camera).try_cast::<Node3D>() else {
         return;
@@ -127,8 +137,8 @@ impl INode for GSSimHsClient {
             touch.call("sync", &[sampler.to_variant(), blocked.to_variant()]);
         }
         present(&mut host, delta);
-        host.call("_present_hide", &[]);
-        if let (Some(mut ambient), Some(camera), Some(mut physics)) = (
+        super::client_effects::countdown(&mut host);
+        if let (Some(ambient), Some(camera), Some(mut physics)) = (
             obj(&host, "audio").and_then(|audio| obj(&audio, "ambient")),
             obj(&host, "camera").and_then(|camera| camera.try_cast::<Node3D>().ok()),
             obj(&host, "game").and_then(|game| obj(&game, "physics")),
@@ -138,14 +148,12 @@ impl INode for GSSimHsClient {
             let mut names = Array::<StringName>::new();
             names.push(&StringName::from("world"));
             let mask = physics.call("mask_of", &[names.to_variant()]);
-            ambient.call(
-                "follow_roof",
-                &[
-                    delta.to_variant(),
-                    camera.get_global_position().to_variant(),
-                    world.get_direct_space_state().to_variant(),
-                    mask,
-                ],
+            crate::audio_ear::follow_roof(
+                &ambient,
+                delta,
+                camera.get_global_position(),
+                &world.get_direct_space_state(),
+                mask.to(),
             );
         }
         if obj(&host, "camera").is_none() || obj(&host, "player").is_none() {
@@ -172,7 +180,7 @@ impl INode for GSSimHsClient {
         if !watching {
             camera(&mut host);
         }
-        host.call("_present_effects", &[delta.to_variant()]);
+        super::client_effects::present(&mut host, delta);
     }
 }
 

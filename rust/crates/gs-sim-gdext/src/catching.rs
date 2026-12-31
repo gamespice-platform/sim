@@ -28,7 +28,7 @@ pub struct GSSimCatching {
 impl GSSimCatching {
     /// The rays a touch and a look are asked with (none: every line is clear).
     #[func]
-    fn set_sights(&mut self, walls: Option<Gd<GSSimSightRay>>, solid: Option<Gd<GSSimSightRay>>) {
+    pub(crate) fn set_sights(&mut self, walls: Option<Gd<GSSimSightRay>>, solid: Option<Gd<GSSimSightRay>>) {
         crate::calls::hit("GSSimCatching.set_sights");
         self.walls = walls;
         self.solid = solid;
@@ -39,7 +39,7 @@ impl GSSimCatching {
     /// Whether a touch and a look catch at all, how far a touch reaches flat and in height, how
     /// far a seeker sees, and half its view cone in radians.
     #[func]
-    fn set_rules(
+    pub(crate) fn set_rules(
         &mut self,
         touch: bool,
         look: bool,
