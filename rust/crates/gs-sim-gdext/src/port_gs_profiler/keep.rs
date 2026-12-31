@@ -13,7 +13,7 @@ type Kept = Array<VarDictionary>;
 const FLAG_KEEP: usize = 200;
 /// Rows a flagged frame carries.
 const TOP: usize = 5;
-/// `GSProfilerTree.ROOTS`; traced span names have keys from `OFFSET` up.
+/// The root names of a `GSProfilerTree`; traced span names have keys from `OFFSET` up.
 const ROOTS: [&str; 7] = [
     "frame", "physics", "scripts", "step", "process", "render", "wait",
 ];
