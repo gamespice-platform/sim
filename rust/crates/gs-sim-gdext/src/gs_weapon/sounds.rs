@@ -118,8 +118,18 @@ pub(crate) fn stream(sound: &mut Gd<Script>, name: &StringName) -> Option<Stream
     if let Some(raw) = sound.get("_baked").to::<VarDictionary>().get(name) {
         return raw.try_to().ok();
     }
-    // A missing recording is baked once and stored by the pack.
-    sound.call("stream", &vslice![name]).try_to().ok()
+    let recipes = table(sound, "RECIPES");
+    let row = recipes
+        .get(name)
+        .or_else(|| recipes.get(StringName::from("rifle")))?;
+    let hash = name
+        .to_variant()
+        .call("hash", &[])
+        .try_to::<i64>()
+        .unwrap_or_default();
+    let made = bake(&crate::any_dict::element(&row), hash);
+    sound.get("_baked").to::<VarDictionary>().set(name, &made);
+    Some(made.upcast())
 }
 
 pub(crate) fn far(name: &StringName, roll: i64) -> Option<Stream> {
@@ -523,5 +533,125 @@ impl GSSimShotFrame {
     #[func]
     fn stop_flashes(mut fx: Obj) {
         stop_flashes_stock(&mut fx)
+    }
+}
+
+const RATE: f64 = 22050.0;
+fn pole(hz: f64) -> f64 {
+    1.0 - (-std::f64::consts::TAU * hz.clamp(1., RATE * 0.45) / RATE).exp()
+}
+fn noise(index: i64, salt: i64, frames: i64) -> f64 {
+    #[cfg(any(feature = "weapon", feature = "audio"))]
+    {
+        use gs_sim_weapon::shot;
+        shot::unit_from(shot::mix4(index, salt, frames, 0x5eed)) * 2.0 - 1.0
+    }
+    #[cfg(not(any(feature = "weapon", feature = "audio")))]
+    {
+        let mut x = crate::random::mix(index as u64);
+        for value in [salt, frames, 0x5eed] {
+            x = crate::random::mix(x ^ (value as u64).wrapping_add(0x9e37_79b9_7f4a_7c15));
+        }
+        (x >> 40) as f64 / 8388608.0 - 1.0
+    }
+}
+fn encode(samples: &[f32], peak: f64, gain: f64) -> Gd<godot::classes::AudioStreamWav> {
+    use godot::classes::{AudioStreamWav, audio_stream_wav::Format};
+    let mut data = Vec::with_capacity(samples.len() * 2);
+    let scale = gain / peak.max(0.0001);
+    let attack = (0.0008 * RATE) as i64;
+    let release = (0.012 * RATE) as i64;
+    for (i, &sample) in samples.iter().enumerate() {
+        let gain = (i as f64 / attack as f64).min(1.)
+            * ((samples.len() - 1 - i) as f64 / release as f64).min(1.);
+        let value = (sample as f64 * scale * gain * 32767.).clamp(-32768., 32767.) as i16;
+        data.extend_from_slice(&value.to_le_bytes());
+    }
+    let mut out = AudioStreamWav::new_gd();
+    out.set_format(Format::FORMAT_16_BITS);
+    out.set_mix_rate(RATE as i32);
+    out.set_stereo(false);
+    out.set_data(&PackedByteArray::from(data));
+    out
+}
+fn bake(recipe: &VarDictionary, salt: i64) -> Gd<godot::classes::AudioStreamWav> {
+    let number = |name: &str, default: f64| {
+        recipe
+            .get(name)
+            .map_or(default, |v| crate::game_frame::float(&v))
+    };
+    let length = number("length", 0.3).clamp(0.02, 2.0);
+    let frames = (length * RATE) as i64;
+    let gain = number("gain", 0.7).clamp(0., 1.);
+    let crack = number("crack", 0.);
+    let crack_a = pole(number("crack_hz", 5000.));
+    let crack_hp = pole(320.);
+    let crack_s = number("crack_s", 0.01).max(0.001);
+    let body = number("body", 0.);
+    let body_hz = number("body_hz", 150.).max(1.);
+    let body_to = number("body_to", 50.).max(1.);
+    let body_s = number("body_s", 0.05).max(0.001);
+    let tail = number("tail", 0.);
+    let tail_a = pole(number("tail_hz", 1500.));
+    let tail_s = number("tail_s", 0.1).max(0.001);
+    let tone = number("tone", 0.);
+    let tone_hz = number("tone_hz", 1500.).max(1.);
+    let tone_to = number("tone_to", 800.).max(1.);
+    let tone_s = number("tone_s", 0.05).max(0.001);
+    let whoosh = number("whoosh", 0.);
+    let whoosh_lo = number("whoosh_lo", 400.);
+    let whoosh_hi = number("whoosh_hi", 2000.);
+    let mut samples = Vec::with_capacity(frames as usize);
+    let (mut crack_low, mut crack_high, mut tail_low, mut whoosh_low) = (0., 0., 0., 0.);
+    let (mut body_phase, mut tone_phase, mut peak) = (0., 0., 0.0f64);
+    for i in 0..frames {
+        let t = i as f64 / RATE;
+        let noise = noise(i, salt, frames);
+        let mut sample = 0.;
+        if crack > 0. {
+            crack_low += crack_a * (noise - crack_low);
+            crack_high += crack_hp * (crack_low - crack_high);
+            sample += (crack_low - crack_high) * 2.2 * crack * (-t / crack_s).exp();
+        }
+        if body > 0. {
+            let hz = body_hz * (body_to / body_hz).powf((t / (body_s * 3.)).min(1.));
+            body_phase += std::f64::consts::TAU * hz / RATE;
+            sample += body_phase.sin() * body * (-t / body_s).exp();
+        }
+        if tail > 0. {
+            tail_low += tail_a * (noise - tail_low);
+            sample += tail_low * 1.8 * tail * (-t / tail_s).exp();
+        }
+        if tone > 0. {
+            let hz = tone_hz * (tone_to / tone_hz).powf((t / (tone_s * 2.)).min(1.));
+            tone_phase += std::f64::consts::TAU * hz / RATE;
+            let wave =
+                tone_phase.sin() + (tone_phase * 3.).sin() / 3. + (tone_phase * 5.).sin() / 5.;
+            sample += wave * 0.8 * tone * (-t / tone_s).exp();
+        }
+        if whoosh > 0. {
+            let bell = (std::f64::consts::PI * t / length).sin();
+            whoosh_low += pole(whoosh_lo + (whoosh_hi - whoosh_lo) * bell) * (noise - whoosh_low);
+            sample += whoosh_low * 2.4 * whoosh * bell * bell;
+        }
+        samples.push(sample as f32);
+        peak = peak.max(sample.abs());
+    }
+    encode(&samples, peak, gain)
+}
+#[godot_api(secondary)]
+impl GSSimShotFrame {
+    #[func]
+    fn shot_bake(recipe: VarDictionary, salt: i64) -> Gd<godot::classes::AudioStreamWav> {
+        bake(&recipe, salt)
+    }
+    #[func]
+    fn shot_stream(name: StringName, zee: bool) -> Option<Stream> {
+        let mut sound = script(if zee {
+            "res://addons/zee_weapons/view/zee_weapon_sound.gd"
+        } else {
+            SOUND
+        })?;
+        stream(&mut sound, &name)
     }
 }

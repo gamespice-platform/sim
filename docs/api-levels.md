@@ -723,3 +723,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 718 | Prepare shot effects, tracers, materials and light budgets in Rust. |
 | 719 | Expose native weapon selection to game death handling. |
 | 720 | Move voice capture, playback, jitter, mutes and packet admission to Rust. |
+| 721 | Synthesize arena and Zee shot sounds natively. |
