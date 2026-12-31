@@ -1,4 +1,6 @@
 //! Break a rigid or skinned body with the server's part mask and seeded order.
+#[cfg(feature = "figure")]
+mod bake;
 use super::bodies::{GSSimRagdollBodies, meshes};
 use crate::stock::Stock;
 use godot::classes::{
@@ -14,6 +16,11 @@ type Rng = Gd<RandomNumberGenerator>;
 
 #[godot_api(secondary)]
 impl GSSimRagdollBodies {
+    #[func]
+    fn bones_of_role(skeleton: Gd<Skeleton3D>, role: i64) -> PackedInt32Array {
+        bones(&skeleton, role as i32)
+    }
+
     #[func]
     pub(crate) fn visible_meshes(body: Gd<Node>) -> Array<Mesh> {
         visible(&body)
@@ -282,12 +289,9 @@ fn skinned(
     centre /= groups.len() as f32;
     for group in groups.into_iter().take(count) {
         for mesh in meshes {
-            let baked = class.call(
-                "bake_bones",
-                &vslice![mesh, skeleton, group, rules.get("cap_color")],
-            );
-            if let Ok(baked) = baked.try_to::<Mesh>() {
-                class.call("_build_stump", &vslice![skeleton, group, baked]);
+            #[cfg(feature = "figure")]
+            if let Some(baked) = bake::bake(mesh, &skeleton, &group, rules.get("cap_color").to()) {
+                bake::stump(&mut skeleton, &group, &baked);
                 add(&mut made, &baked, centre, along, rng);
                 baked.free();
             }

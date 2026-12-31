@@ -2,9 +2,9 @@
 //! limbs baked out of them (`GSPlayerBodyBreak.bake_bones`).
 //!
 //! The kernel is `gs_sim_figure::skin`. This side keeps a copy of each surface's arrays, reads the
-//! skeleton's poses and hands back finished arrays; the script makes the mesh. Drawing only.
+//! skeleton's poses and hands the finished arrays to the native body break path. Drawing only.
 
-use godot::classes::{Skeleton3D, Skin};
+use godot::classes::{Mesh, Skeleton3D, Skin, mesh::ArrayType};
 use godot::prelude::*;
 use gs_sim_figure::skin::{Baked, Binds, SkinSurface};
 use gs_sim_math::{Vec3, Xform};
@@ -28,10 +28,85 @@ impl GSSimSkinMesh {
     #[constant]
     const API: i64 = 1;
 
+    #[func]
+    pub(crate) fn surfaces(mesh: Option<Gd<Mesh>>, cache: Gd<Object>) -> VarArray {
+        let Some(mesh) = mesh else {
+            return VarArray::new();
+        };
+        let key = mesh.instance_id().to_i64();
+        let mut kept = cache.get("_kept").to::<VarDictionary>();
+        if let Some(found) = kept.get(key) {
+            return found.to();
+        }
+        let mut natives = cache.get("_natives").to::<VarDictionary>();
+        if kept.len() >= 64 {
+            kept.clear();
+            natives.clear();
+        }
+        let mut sorter = Self::new_gd();
+        let mut out = VarArray::new();
+        for number in 0..mesh.get_surface_count() {
+            let arrays = mesh.surface_get_arrays(number);
+            if arrays.len() <= ArrayType::WEIGHTS.ord() as usize {
+                continue;
+            }
+            let read = |kind: ArrayType| arrays.get(kind.ord() as usize).unwrap_or_default();
+            let verts = read(ArrayType::VERTEX)
+                .try_to::<PackedVector3Array>()
+                .unwrap_or_default();
+            let bones = read(ArrayType::BONES)
+                .try_to::<PackedInt32Array>()
+                .unwrap_or_default();
+            let weights = read(ArrayType::WEIGHTS)
+                .try_to::<PackedFloat32Array>()
+                .unwrap_or_default();
+            if verts.is_empty() || bones.is_empty() || weights.is_empty() {
+                continue;
+            }
+            let normals = read(ArrayType::NORMAL)
+                .try_to::<PackedVector3Array>()
+                .unwrap_or_default();
+            let uvs = read(ArrayType::TEX_UV)
+                .try_to::<PackedVector2Array>()
+                .unwrap_or_default();
+            let colors = read(ArrayType::COLOR)
+                .try_to::<PackedColorArray>()
+                .unwrap_or_default();
+            let index = read(ArrayType::INDEX)
+                .try_to::<PackedInt32Array>()
+                .unwrap_or_else(|| {
+                    PackedInt32Array::from((0..verts.len() as i32).collect::<Vec<_>>().as_slice())
+                });
+            if !sorter.bind_mut().add(
+                number as i64,
+                verts.clone(),
+                normals.clone(),
+                uvs.clone(),
+                colors.clone(),
+                bones.clone(),
+                weights.clone(),
+                index.clone(),
+            ) {
+                continue;
+            }
+            let sorted = sorter.bind().sorted();
+            let row = vdict! {
+                "verts": verts, "normals": normals, "uvs": uvs, "colors": colors,
+                "surface": number, "index": index, "bones": bones, "weights": weights,
+                "per": (bones.len() / verts.len()) as i64,
+                "strongest": sorted.at(0), "by_bind": sorted.at(1), "samples": sorted.at(2)
+            };
+            out.push(&row.to_variant());
+        }
+        kept.set(key, &out);
+        natives.set(key, &sorter);
+        out
+    }
+
     /// Adds source surface [param number]. False when its arrays do not fit together.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn add(
+    pub(crate) fn add(
         &mut self,
         number: i64,
         verts: PackedVector3Array,
@@ -69,7 +144,7 @@ impl GSSimSkinMesh {
 
     /// The last added surface's `[strongest, by_bind, samples]`, as `GSSkinSurfaces.of` lists them.
     #[func]
-    fn sorted(&self) -> VarArray {
+    pub(crate) fn sorted(&self) -> VarArray {
         crate::calls::hit("GSSimSkinMesh.sorted");
         let Some(surface) = self.surfaces.last() else {
             return VarArray::new();
@@ -93,7 +168,7 @@ impl GSSimSkinMesh {
     /// their middle, then per surface that has any `[number, verts, normals, uvs, colours]`, the
     /// vertices about that middle. Empty when there are none.
     #[func]
-    fn bake(
+    pub(crate) fn bake(
         &self,
         skeleton: Gd<Skeleton3D>,
         skin: Gd<Skin>,
@@ -108,7 +183,7 @@ impl GSSimSkinMesh {
     /// [method bake], then one more entry `[-1, verts, normals, uvs, colours]` lidding where the
     /// cut went through the mesh, when it did.
     #[func]
-    fn bake_capped(
+    pub(crate) fn bake_capped(
         &self,
         skeleton: Gd<Skeleton3D>,
         skin: Gd<Skin>,

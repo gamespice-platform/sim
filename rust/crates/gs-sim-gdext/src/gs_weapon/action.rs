@@ -78,7 +78,7 @@ fn start(pose: &mut Obj, keys: VarArray, seconds: f64, window: Vector2) {
     pose.set("_action", &0.0f64.to_variant());
 }
 
-pub(super) fn swing(pose: &mut Obj) {
+pub(crate) fn swing(pose: &mut Obj) {
     if !POSE.extends(pose) || POSE.own(pose) & 5 != 0 {
         pose.call("swing", &[]);
         return;
