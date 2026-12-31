@@ -547,7 +547,7 @@ impl GSSimZombieScene {
 
     /// One frame. [param world] is the node everything hangs from, [param gravity] what a thrown thing falls by.
     #[func(gd_self)]
-    fn present(
+    pub(super) fn present(
         mut this: Gd<Self>,
         delta: f64,
         camera: Option<Gd<Camera3D>>,

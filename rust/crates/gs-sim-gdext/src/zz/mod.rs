@@ -130,3 +130,4 @@ mod view_clips;
 mod view_motion;
 mod view_pose;
 mod views;
+pub(crate) mod world_view;

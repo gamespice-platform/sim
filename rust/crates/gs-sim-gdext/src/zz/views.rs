@@ -347,7 +347,7 @@ impl GSSimZombieViews {
     /// One frame of the living. [param lod] is the crowd's `GSGameCrowdLod`, [param audio] null for silence. Returns the
     /// keys whose body or view is gone, already dropped here.
     #[func(gd_self)]
-    fn present(
+    pub(super) fn present(
         mut this: Gd<Self>,
         delta: f64,
         listener: Vector3,
@@ -401,7 +401,7 @@ impl GSSimZombieViews {
 
     /// One frame of the dead: the fall, then the last second sinking.
     #[func(gd_self)]
-    fn present_corpses(mut this: Gd<Self>, delta: f64) {
+    pub(super) fn present_corpses(mut this: Gd<Self>, delta: f64) {
         crate::calls::hit("GSSimZombieViews.present_corpses");
         let mut corpses = std::mem::take(&mut this.bind_mut().corpses);
         corpses.retain_mut(|corpse| {

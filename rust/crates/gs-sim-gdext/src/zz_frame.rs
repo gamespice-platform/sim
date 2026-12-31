@@ -179,13 +179,10 @@ impl GSSimZzFrame {
         self.flashlights(&mut c, &camera, &player);
         let started = self.cost_start();
         if let Some(mut world) = obj(&c, "world_view") {
-            world.call(
-                "present",
-                &[
-                    delta.to_variant(),
-                    camera.get_global_position().to_variant(),
-                ],
-            );
+            #[cfg(all(feature = "zombie", feature = "figure"))]
+            crate::zz::world_view::present(&mut world, delta, camera.get_global_position());
+            #[cfg(not(all(feature = "zombie", feature = "figure")))]
+            world.call("present", vslice![delta, camera.get_global_position()]);
         }
         self.cost_end("zz.client.world", started);
         self.daylight(&c, delta);
