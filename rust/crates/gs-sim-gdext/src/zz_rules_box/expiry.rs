@@ -62,7 +62,7 @@ fn product(boxes: &mut Obj, what: &str) -> f64 {
     result
 }
 
-fn apply(boxes: &mut Obj, game: &Obj) {
+pub(super) fn apply(boxes: &mut Obj, game: &Obj) {
     if BOXES.own(boxes) & 2 != 0 {
         boxes.call("_apply", &[]);
         return;
@@ -98,7 +98,7 @@ fn remove(game: &Obj, id: i64) {
     }
 }
 
-fn handler(effect: &mut Obj, boxes: &Obj, game: &mut Obj, fx: &VarDictionary) {
+pub(super) fn handler(effect: &mut Obj, boxes: &Obj, game: &mut Obj, fx: &VarDictionary) {
     static BASE: Stock = Stock::new("zz_box_effect.gd", &["on_end"]);
     static ANGRY: Stock = Stock::new("zz_box_angry.gd", &["on_end"]);
     static HARD: Stock = Stock::new("zz_box_hard.gd", &["on_end"]);
@@ -222,6 +222,18 @@ pub(crate) fn end(boxes: &mut Obj, gone: VarArray) {
         {
             let id = fx.get("id").unwrap_or_else(|| entry(&fx, "what"));
             let at = fx.get("at").unwrap_or_else(|| Vector3::ZERO.to_variant());
+            #[cfg(all(feature = "present", feature = "figure", feature = "volumes"))]
+            if !crate::zz_own::says_again(&sounds, &["effect_end"]) {
+                let mut ended = zz_asks::dict(&sounds, "_ended");
+                let key = format!("{from}/{}", id.stringify());
+                if !ended.contains_key(&key) {
+                    ended.set(key, true);
+                    crate::zz::loot::opening::sound(&mut sounds, &from, "effect_end", at.to());
+                }
+            } else {
+                sounds.call("effect_end", vslice![from, id, at]);
+            }
+            #[cfg(not(all(feature = "present", feature = "figure", feature = "volumes")))]
             sounds.call("effect_end", vslice![from, id, at]);
         }
         if entry(&fx, "what").stringify() == "invulnerable"

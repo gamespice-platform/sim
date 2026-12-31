@@ -192,7 +192,7 @@ fn box_data(boxes: &Obj, effect: &str) -> AnyDictionary {
         .unwrap_or_default()
 }
 
-fn properties(boxes: &Obj, id: &StringName) -> Option<AnyDictionary> {
+pub(crate) fn properties(boxes: &Obj, id: &StringName) -> Option<AnyDictionary> {
     dict(boxes, "types").get(id)?.try_to().ok()
 }
 
@@ -312,7 +312,13 @@ fn drop_weight(boxes: &mut Obj, id: &StringName, source: &StringName) -> f64 {
         .map_or(1., |v| float(&v))
 }
 
-fn span(boxes: &Obj, id: &StringName, key: &str, mut low: f64, mut high: f64) -> Vector2 {
+pub(crate) fn span(
+    boxes: &Obj,
+    id: &StringName,
+    key: &str,
+    mut low: f64,
+    mut high: f64,
+) -> Vector2 {
     let raw = properties(boxes, id)
         .and_then(|row| row.get("params"))
         .and_then(|v| v.try_to::<VarDictionary>().ok())

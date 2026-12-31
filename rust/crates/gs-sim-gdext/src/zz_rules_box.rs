@@ -3,6 +3,14 @@
 //! `height` are hooks, called only on a handler that declares one again. `boxes` is the box framework, `fx` the running
 //! effect.
 
+#[cfg(all(
+    feature = "survivors",
+    feature = "zombie",
+    feature = "present",
+    feature = "figure",
+    feature = "volumes"
+))]
+pub(crate) mod activate;
 #[cfg(feature = "zombie")]
 pub(crate) mod adjust;
 #[cfg(all(feature = "survivors", feature = "zombie"))]
@@ -198,6 +206,9 @@ fn name_of(v: &Variant) -> Variant {
     StringName::from(v.to_string().as_str()).to_variant()
 }
 fn items(list: &Variant) -> Vec<Variant> {
+    if let Ok(array) = list.try_to::<godot::builtin::AnyArray>() {
+        return array.iter_shared().collect();
+    }
     let count = int(&list.call("size", &[]));
     (0..count)
         .map(|i| list.call("get", &[i.to_variant()]))
@@ -213,6 +224,23 @@ fn alive(player: &mut Obj) -> bool {
     crate::zz_survivor::is_alive(player)
 }
 fn number(boxes: &mut Obj, box_id: &Variant, key: &str, range: &[f64]) -> f64 {
+    #[cfg(all(
+        feature = "survivors",
+        feature = "zombie",
+        feature = "present",
+        feature = "figure",
+        feature = "volumes"
+    ))]
+    if !says_again(boxes, &["number", "span", "_draw"]) {
+        let id = StringName::from(&box_id.stringify());
+        return activate::number(
+            boxes,
+            &id,
+            key,
+            range.first().copied().unwrap_or(0.),
+            range.get(1).copied().unwrap_or(-1.),
+        );
+    }
     let mut args = vec![box_id.clone(), GString::from(key).to_variant()];
     args.extend(range.iter().map(|v| v.to_variant()));
     real(&boxes.call("number", &args))

@@ -933,3 +933,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 928 | Resolve Zombie Zone box actions, weighted drops and progression in Rust. |
 | 929 | Select ambience beds, schedule mood transitions and play timed one shots in Rust. |
 | 930 | Route local damage, wall jumps, flinch and death feedback in Rust. |
+| 931 | Activate and expire Zombie Zone box effects and audio in Rust. |

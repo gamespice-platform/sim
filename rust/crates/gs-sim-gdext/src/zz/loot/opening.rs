@@ -262,7 +262,7 @@ fn run(boxes: &mut Obj, actions: &VarArray, ctx: &VarDictionary) {
                 let id = ctx
                     .get("box")
                     .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
-                boxes.call("activate", vslice![effect, id, ctx]);
+                crate::zz_rules_box::activate::activate(boxes, &effect, &id, ctx);
             }
             "drop_boxes" => drop_more(boxes, &action, ctx.at("at").to(), &mut rng),
             "message" => {
