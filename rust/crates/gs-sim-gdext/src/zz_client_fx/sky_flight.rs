@@ -1,7 +1,7 @@
 //! `ZzSkyView._process`: every plane, missile, bomb and meteor along its path. The script builds each and makes the
 //! sounds and sparks of an arrival.
 
-use godot::classes::{AudioStreamPlayer3D, Node3D};
+use godot::classes::{AudioStream, AudioStreamPlayer3D, Node3D};
 use godot::global::linear_to_db;
 use godot::prelude::*;
 
@@ -15,6 +15,61 @@ const MAX_LIVE: usize = 160;
 const METEOR_LEAD: f64 = 1.65;
 /// A plane's engine fades over the end of its run rather than stopping dead.
 const FADE_SEC: f64 = 1.2;
+
+static SKY: crate::stock::Stock = crate::stock::Stock::new(
+    "zz_sky_view.gd",
+    &["_meteor_roar", "_arrived", "_land", "_once", "_sound"],
+);
+
+fn sound(
+    view: &mut Gd<Node3D>,
+    at: Vector3,
+    stream: &str,
+    reach: f32,
+    unit: f32,
+) -> Gd<AudioStreamPlayer3D> {
+    let mut player = AudioStreamPlayer3D::new_alloc();
+    if let Ok(stream) = view.get(stream).try_to::<Gd<AudioStream>>() {
+        player.set_stream(&stream);
+    }
+    player.set_bus("SFX");
+    player.set_max_distance(reach);
+    player.set_unit_size(unit);
+    player.set_autoplay(true);
+    view.add_child(&player);
+    player.set_position(view.to_local(at));
+    let free = player.callable("queue_free");
+    player.connect("finished", &free);
+    player
+}
+
+fn roar(view: &mut Gd<Node3D>, at: Vector3, size: f64, skip: f64) {
+    let size = size as f32;
+    let mut player = sound(view, at, "_meteor_sound", 60. + size * 40., 6. + size * 8.);
+    player.set_pitch_scale((1.4 - size * 0.4).clamp(0.6, 1.3));
+    player.play_ex().from_position(skip.max(0.) as f32).done();
+}
+
+fn arrived(view: &mut Gd<Node3D>, kind: i64, at: Vector3, size: f64) {
+    match kind {
+        METEOR => {
+            let local = view.to_local(at) + Vector3::UP * 0.2;
+            let amount = (size * 30.).round().clamp(8., 60.) as i64;
+            crate::gs_fx::sparks::burst(
+                view.upcast_mut(),
+                local,
+                Color::from_rgb(1., 0.55, 0.15),
+                amount,
+            );
+        }
+        1 => {
+            sound(view, at, "_missile_impact", 380., 30.);
+        }
+        _ => {
+            sound(view, at, "_bomb_impact", 450., 40.);
+        }
+    }
+}
 
 struct Flight {
     node: Gd<Node3D>,
@@ -76,7 +131,7 @@ impl GSSimZzSkyFlight {
         });
     }
 
-    /// One frame. Calls `_meteor_roar(to, size, skip)` and `_arrived(kind, to, size)` on `view` as they come due.
+    /// One frame, including the sound and particles of each arrival.
     #[func]
     pub(super) fn advance(&mut self, mut view: Gd<Node3D>, delta: f64) {
         crate::calls::hit("GSSimZzSkyFlight.advance");
@@ -95,23 +150,21 @@ impl GSSimZzSkyFlight {
             } else if it.kind == METEOR && !it.heard && left <= METEOR_LEAD {
                 it.heard = true;
                 let skip = METEOR_LEAD - left;
-                view.call(
-                    "_meteor_roar",
-                    &[it.to.to_variant(), it.size.to_variant(), skip.to_variant()],
-                );
+                if !SKY.extends(&view) || SKY.own(&view) & 25 != 0 {
+                    view.call("_meteor_roar", vslice![it.to, it.size, skip]);
+                } else {
+                    roar(&mut view, it.to, it.size, skip);
+                }
             }
 
             let t = it.age / it.seconds;
             if t >= 1.0 {
                 if it.kind != PLANE {
-                    view.call(
-                        "_arrived",
-                        &[
-                            it.kind.to_variant(),
-                            it.to.to_variant(),
-                            it.size.to_variant(),
-                        ],
-                    );
+                    if !SKY.extends(&view) || SKY.own(&view) & 30 != 0 {
+                        view.call("_arrived", vslice![it.kind, it.to, it.size]);
+                    } else {
+                        arrived(&mut view, it.kind, it.to, it.size);
+                    }
                 }
                 free(&mut it.node);
                 self.live.remove(i);
@@ -134,6 +187,16 @@ impl GSSimZzSkyFlight {
                 it.node.look_at(target);
             }
         }
+    }
+
+    #[func]
+    fn meteor_roar(mut view: Gd<Node3D>, at: Vector3, size: f64, skip: f64) {
+        roar(&mut view, at, size, skip);
+    }
+
+    #[func]
+    fn arrive(mut view: Gd<Node3D>, kind: i64, at: Vector3, size: f64) {
+        arrived(&mut view, kind, at, size);
     }
 
     /// What is in the air, for a tool that photographs it.

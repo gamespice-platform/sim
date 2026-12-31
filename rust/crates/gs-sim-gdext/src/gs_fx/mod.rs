@@ -9,6 +9,7 @@ pub(crate) mod goo;
 pub(crate) mod lights;
 pub(crate) mod muzzle;
 pub(crate) mod shake;
+pub(crate) mod sparks;
 
 use godot::prelude::*;
 
