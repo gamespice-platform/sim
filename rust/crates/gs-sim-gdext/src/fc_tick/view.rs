@@ -1,5 +1,6 @@
 //! The client's own per-frame checks: facing the spawn's way on a respawn, covering the shell's HUD in a replay.
 
+pub(super) mod gear;
 use godot::classes::{CanvasItem, Node};
 use godot::prelude::*;
 
@@ -38,8 +39,7 @@ impl GSSimFcClientFrame {
         } else {
             presentation.call("_hear_local_gear", &[]);
         }
-        let wear = Callable::from_object_method(&presentation, "_wear");
-        let armour = Callable::from_object_method(&presentation, "_wear_armour");
+
         for v in bodies.iter_shared() {
             let Some(mut player) = as_object(&v) else {
                 continue;
@@ -47,24 +47,17 @@ impl GSSimFcClientFrame {
             if !player.has_signal("mirror_weapon_changed") {
                 continue;
             }
-            let bound = varray![&v].upcast_any_array();
-            if !player.is_connected("mirror_weapon_changed", &wear) {
-                player.connect("mirror_weapon_changed", &wear.bindv(&bound));
-            }
-            // By name: an older gs-weapon has no held_changed.
-            if let Some(mut arsenal) = object(&player, "arsenal")
-                && arsenal.has_signal("held_changed")
-                && !arsenal.is_connected("held_changed", &wear)
-            {
-                arsenal.connect("held_changed", &wear.bindv(&bound));
-            }
-            if let Some(mut health) = object(&player, "health")
-                && !health.is_connected("armour_changed", &armour)
-            {
-                health.connect("armour_changed", &armour.bindv(&bound));
-            }
-            presentation.call("_wear", &[v]);
+            gear::follow(&mut presentation, player);
         }
+    }
+
+    #[func]
+    fn wear_gear(&self, mut presentation: Gd<Object>, player: Gd<Object>) {
+        gear::update(&mut presentation, &player);
+    }
+    #[func]
+    fn wear_armour(&self, _armour: f64, mut presentation: Gd<Object>, player: Gd<Object>) {
+        gear::update(&mut presentation, &player);
     }
 
     /// Back from the dead at a spawn: the sampler looks the way the spawn faces.

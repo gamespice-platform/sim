@@ -559,21 +559,16 @@ impl GSSimFcLate {
     #[func]
     fn wear(&mut self, mut presentation: Gd<Object>, player: Variant) {
         crate::calls::hit("GSSimFcLate.wear");
-        let Some(mut steps) = object(&presentation, "steps") else {
-            return;
-        };
-        if as_object(&player).is_none() {
-            return;
+        if let Some(player) = as_object(&player) {
+            super::view::gear::update(&mut presentation, &player);
         }
-        let gear = presentation.call("gear_of", std::slice::from_ref(&player));
-        steps.call("set_gear", &[player, gear]);
     }
 
     #[func]
-    fn gear_of(&mut self, presentation: Gd<Object>, player: Variant) -> Variant {
-        crate::calls::hit("GSSimFcLate.gear_of");
-        let on = script_of(&presentation);
-        call_static(&self.class(&on, "FcStepGear"), "of_player", &[player])
+    fn gear_of(&mut self, mut presentation: Gd<Object>, player: Variant) -> Variant {
+        as_object(&player).map_or_else(Variant::nil, |player| {
+            super::view::gear::kind(&mut presentation, &player).to_variant()
+        })
     }
 
     #[func]

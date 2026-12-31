@@ -956,3 +956,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 951 | Draw held and first-person weapon sprites and sync protection and beacon state in Rust. |
 | 952 | Route killcam capture, body poses and draw batches through Rust. |
 | 953 | Move Zombie Zone grip, downed hands and placement gates into Rust. |
+| 954 | Select Fatal Contact gear sounds and bind weapon and armour changes in Rust. |
