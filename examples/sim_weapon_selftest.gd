@@ -217,7 +217,7 @@ func _weapon_tuning(h: Object, b: Object) -> PackedFloat64Array:
 
 ## A random posture on [param ctx]: often still, at the rules' thresholds, or flinching.
 func _weapon_posture(rng: RandomNumberGenerator, ctx: Object, h: Object) -> void:
-	var r: Object = h._rules_object()
+	var r: Object = h.arsenal.spread_rules if h.arsenal != null else null
 	var speeds := [0.0, 0.0, rng.randf_range(0.0, 10.0), rng.randf_range(0.0, 1.0)]
 	if r != null:
 		speeds.append_array([r.walk_speed, r.run_speed])

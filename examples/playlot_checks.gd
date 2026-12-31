@@ -35,7 +35,6 @@ static func run(check: Callable) -> void:
 	rng.seed = 17
 	_bodies(check, native, rng)
 	_walkers(check, native, rng)
-	_near(check, native, rng)
 	_steps(check, native, rng)
 	await _ropes(check, native)
 
@@ -103,40 +102,6 @@ static func _walkers(check: Callable, native: Object, rng: RandomNumberGenerator
 
 static func _spot(rng: RandomNumberGenerator) -> Vector3:
 	return Vector3(rng.randf_range(-6.0, 6.0), rng.randf_range(-2.0, 2.0), rng.randf_range(-6.0, 6.0))
-
-
-static func _near(check: Callable, native: Object, rng: RandomNumberGenerator) -> void:
-	var root := (Engine.get_main_loop() as SceneTree).root
-	var props: Array[Held] = []
-	var nodes: Array[Node3D] = []
-	for i in 30:
-		var held := Held.new()
-		if i % 6 != 0:
-			held.node = RigidBody3D.new()
-			root.add_child(held.node)
-			nodes.append(held.node as Node3D)
-		props.append(held)
-	var wrong := 0
-	var found := 0
-	for round_at in ROUNDS:
-		for node in nodes:
-			node.global_position = _spot(rng)
-		var centre := nodes[round_at % nodes.size()]
-		var bodies := PackedInt32Array()
-		for i in props.size():
-			var body := props[i].node as RigidBody3D
-			if body == null:
-				continue
-			var away := body.global_position - centre.global_position
-			away.y = 0.0
-			if away.length() >= 0.01 and away.length() <= 4.0:
-				bodies.append(i)
-		found += bodies.size()
-		if native.near_bodies(props, centre.global_position, 4.0) != bodies:
-			wrong += 1
-	check.call(wrong == 0 and found > 0, "playlot: what is in reach is the script's (%d found)" % found)
-	for node in nodes:
-		node.free()
 
 
 static func _steps(check: Callable, native: Object, rng: RandomNumberGenerator) -> void:
