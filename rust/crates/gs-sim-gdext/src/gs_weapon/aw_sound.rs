@@ -11,24 +11,24 @@ const GUNS: &str = "res://addons/fc_weapons/content/aw_pack_guns.gd";
 const CUES: &str = "res://addons/fc_weapons/view/aw_modern_cues.gd";
 pub(super) const SOUND: &str = "res://addons/fc_weapons/view/aw_weapon_sound.gd";
 
-fn table(script: &Gd<Script>, key: &str) -> VarDictionary {
+pub(super) fn table(script: &Gd<Script>, key: &str) -> VarDictionary {
     script
         .get_script_constant_map()
         .get(key)
-        .map_or_else(VarDictionary::new, |v| v.to())
+        .map_or_else(VarDictionary::new, |v| crate::any_dict::element(&v))
 }
 
 pub(super) fn modern(id: &StringName) -> StringName {
     let Ok(script) = try_load::<Script>(MODERN) else {
         return id.clone();
     };
-    let mut rows = script.get("_rows").to::<VarDictionary>();
+    let mut rows = crate::any_dict::element(&script.get("_rows"));
     if rows.is_empty() {
         rows = VarDictionary::new();
         let files = script
             .get_script_constant_map()
             .get("FILES")
-            .map_or_else(VarArray::new, |v| v.to());
+            .map_or_else(VarArray::new, |v| crate::any_dict::array(v.to()));
         for file in files.iter_shared() {
             let Ok(file) = file.try_to::<Gd<Script>>() else {
                 continue;
@@ -38,8 +38,7 @@ pub(super) fn modern(id: &StringName) -> StringName {
         }
     }
     let lookup = |name: &StringName| {
-        rows.get(name)?
-            .to::<VarDictionary>()
+        crate::any_dict::element(&rows.get(name)?)
             .get("stand")?
             .try_to()
             .ok()
@@ -70,8 +69,10 @@ pub(crate) fn gun(id: &StringName) -> (StringName, bool, bool) {
     );
     let cues =
         try_load::<Script>(CUES).map_or_else(|_| VarDictionary::new(), |cues| table(&cues, "CUES"));
-    let dirs = try_load::<Script>(GUNS)
-        .map_or_else(|_| VarDictionary::new(), |guns| guns.get("dirs").to());
+    let dirs = try_load::<Script>(GUNS).map_or_else(
+        |_| VarDictionary::new(),
+        |guns| crate::any_dict::element(&guns.get("dirs")),
+    );
     let name = if pack.contains_key(id) || dirs.contains_key(id) || cues.contains_key(id) {
         id.clone()
     } else if let Some(name) = named(id, &cues) {

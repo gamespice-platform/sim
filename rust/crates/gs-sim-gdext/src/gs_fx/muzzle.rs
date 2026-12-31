@@ -1,6 +1,7 @@
 //! `GSSimFxMuzzle`: the pooled art of one `GSMuzzleFlash`, fired per shot and put out by a timer, so a lit flash costs no
 //! script a frame. The script keeps loading the scene and dressing each instance, once a pooled node.
 
+pub(crate) mod flash;
 use std::cell::Cell;
 
 use godot::classes::{Engine, Node3D};
@@ -15,9 +16,7 @@ names!(Keys {
     light_distance,
     quality,
     light_scale,
-    light_enable,
     opacity,
-    play,
 });
 
 thread_local! {
@@ -122,9 +121,7 @@ impl GSSimFxMuzzle {
                 && read::<f64>(&config, &k.light_scale) > 0.0;
             // Over the shared light cap the flash still draws, unlit.
             let light = wants && budget.is_some_and(|mut b| b.bind_mut().take(seconds, cap));
-            node.set(&k.light_enable, &light.to_variant());
-            node.set_visible(true);
-            node.call(&k.play, &[]);
+            flash::play(&mut node, light);
             if flash.is_inside_tree() {
                 let out = Callable::from_object_method(&self.to_gd(), "expire")
                     .bind(&[self.serial.to_variant()]);

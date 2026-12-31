@@ -334,8 +334,9 @@ fn bodies(node: &Gd<Node>, depth: usize, exclude: &mut Array<Rid>) {
 
 fn take() -> Option<Gun> {
     let mut pool = super::aw_effects::pool()?;
-    let mut shots = pool.get("_shots").to::<VarArray>();
-    while let Some(value) = shots.pop_back() {
+    let shots = pool.get("_shots");
+    while !shots.call("is_empty", &[]).booleanize() {
+        let value = shots.call("pop_back", &[]);
         let Some(fx) = value.try_to::<Gun>().ok().filter(Gd::is_instance_valid) else {
             continue;
         };

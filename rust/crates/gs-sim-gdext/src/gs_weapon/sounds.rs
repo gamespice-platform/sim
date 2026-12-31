@@ -407,7 +407,7 @@ fn stop_flashes_stock(fx: &mut Obj) {
             && flash.is_instance_valid()
             && flash.has_method("stop")
         {
-            flash.call("stop", &[]);
+            crate::gs_fx::muzzle::flash::stop(&mut flash);
         }
     }
 }

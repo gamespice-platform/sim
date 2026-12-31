@@ -456,15 +456,14 @@ fn pack(
             .try_to::<Fx>()
             .is_ok_and(|node| !node.is_instance_valid())
     {
-        let Ok(mut script) =
-            godot::tools::try_load::<Script>("res://addons/gs_weapon/bridge/gs_weapon_muzzle.gd")
-        else {
-            return false;
-        };
-        let made = script.call(
-            "attach",
-            &vslice![fx, category, def, first, class == "suppressed"],
-        );
+        let made = crate::gs_weapon::muzzle::attach(
+            fx,
+            category,
+            &name.to_string(),
+            first,
+            class == "suppressed",
+        )
+        .to_variant();
         if let Ok(mut node) = made.try_to::<Fx>() {
             node.set_as_top_level(true)
         }
@@ -480,14 +479,19 @@ fn pack(
         1.0
     };
     flash.set_scale(Vector3::ONE * scale as f32);
-    flash.call("fire", &[]);
+    crate::gs_fx::muzzle::flash::fire(&mut flash);
     if !stock(fx, 65536) {
         fx.call("_pack_flash_light", &vslice![at, size, class, flash]);
         return true;
     }
     for mut child in flash.get_children().iter_shared() {
-        if child.get("light_enable").booleanize() {
-            child.set("light_enable", &false.to_variant())
+        if let Some(mut lamp) = child
+            .get_node_or_null("Light")
+            .and_then(|node| node.try_cast::<Node3D>().ok())
+        {
+            lamp.set_visible(false);
+        } else if child.get("light_enable").booleanize() {
+            child.set("light_enable", &false.to_variant());
         }
     }
     if let Some(light) = light(fx, at, scaled, profile) {

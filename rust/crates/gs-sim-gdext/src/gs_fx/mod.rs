@@ -7,7 +7,7 @@ mod decal_idle;
 mod desk;
 pub(crate) mod goo;
 pub(crate) mod lights;
-mod muzzle;
+pub(crate) mod muzzle;
 mod shake;
 
 use godot::prelude::*;

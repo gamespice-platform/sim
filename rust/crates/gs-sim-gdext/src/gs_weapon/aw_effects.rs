@@ -50,8 +50,8 @@ fn fires_rocket(id: &StringName) -> bool {
     let row = script
         .get_script_constant_map()
         .get("ROUNDS")
-        .and_then(|t| t.to::<VarDictionary>().get(id))
-        .or_else(|| script.get("_registered").to::<VarDictionary>().get(id));
+        .and_then(|t| crate::any_dict::element(&t).get(id))
+        .or_else(|| crate::any_dict::element(&script.get("_registered")).get(id));
     row.and_then(|v| v.to::<VarArray>().get(0))
         .is_some_and(|name| {
             let name = name.stringify().to_string();

@@ -631,3 +631,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 626 | Move Dangerous Delivery trip views and unlocked routes into Rust. |
 | 627 | Move spent case meshes, materials, PCM lookup and impact audio into Rust. |
 | 628 | Run Hungario network turns, prediction, grid, combat and scores in Rust. |
+| 629 | Pool muzzle flashes and restart weapon particles and animation in Rust. |

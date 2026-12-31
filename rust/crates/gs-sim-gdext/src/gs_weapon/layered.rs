@@ -35,21 +35,14 @@ pub(super) fn new() -> Option<Gd<Node>> {
     make(LAYERS)?.try_cast().ok()
 }
 
-fn table(script: &Gd<Script>, key: &str) -> VarDictionary {
-    script
-        .get_script_constant_map()
-        .get(key)
-        .map_or_else(VarDictionary::new, |v| v.to())
-}
+use super::aw_sound::table;
 
 fn gun_shot(gun: &StringName) -> Option<Obj> {
     let guns = try_load::<Script>(GUNS).ok()?;
     let pack = try_load::<Script>(PACK).ok()?;
     let layers = try_load::<Script>(LAYERS).ok()?;
     let cues = try_load::<Script>(CUES).ok()?;
-    let class = guns
-        .get("classes")
-        .to::<VarDictionary>()
+    let class = crate::any_dict::element(&guns.get("classes"))
         .get(gun)
         .or_else(|| {
             let id = if table(&cues, "CUES").contains_key(gun) {
@@ -78,10 +71,12 @@ fn gun_shot(gun: &StringName) -> Option<Obj> {
         "id",
         &StringName::from(&format!("aw_gun_{gun}")).to_variant(),
     );
-    let dir = guns.get("dirs").to::<VarDictionary>().get(gun).map_or_else(
-        || format!("res://addons/fc_weapons/assets/sounds/{gun}/"),
-        |v| v.stringify().to_string(),
-    );
+    let dir = crate::any_dict::element(&guns.get("dirs"))
+        .get(gun)
+        .map_or_else(
+            || format!("res://addons/fc_weapons/assets/sounds/{gun}/"),
+            |v| v.stringify().to_string(),
+        );
     let loader = ResourceLoader::singleton();
     for layer in [
         "attack",
@@ -192,7 +187,7 @@ fn setup_stock(layers: &mut Gd<Node>, bus: &StringName, first: bool) -> bool {
     let names = config
         .get_script_constant_map()
         .get("STOCK_CLASSES")
-        .map_or_else(VarArray::new, |v| v.to());
+        .map_or_else(VarArray::new, |v| crate::any_dict::array(v.to()));
     for class in names.iter_shared() {
         let Some(def) = register::stock(&class.to()) else {
             return false;
@@ -209,7 +204,7 @@ fn setup_stock(layers: &mut Gd<Node>, bus: &StringName, first: bool) -> bool {
     };
     for ids in [
         table(&pack, "SOUND_CLASSES"),
-        guns.get("dirs").to::<VarDictionary>(),
+        crate::any_dict::element(&guns.get("dirs")),
     ] {
         for gun in ids.keys_array().iter_shared() {
             register_gun(layers.upcast_mut(), &gun.to());

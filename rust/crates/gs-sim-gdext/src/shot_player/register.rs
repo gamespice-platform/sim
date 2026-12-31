@@ -92,9 +92,10 @@ fn add(catalogue: &mut Obj, def: &Obj) {
         catalogue.call("add", &[def.to_variant()]);
         return;
     }
-    let mut all = catalogue.get("defs").to::<VarArray>();
+    let all = catalogue.get("defs");
+    let values = crate::any_dict::array(all.to());
     let id = def.get("id");
-    let prior = all.iter_shared().position(|entry| {
+    let prior = values.iter_shared().position(|entry| {
         entry.try_to::<Obj>().is_ok_and(|old| {
             old.get("id") == id
                 && old
@@ -104,9 +105,9 @@ fn add(catalogue: &mut Obj, def: &Obj) {
         })
     });
     if let Some(index) = prior {
-        all.set(index, &def.to_variant());
+        all.call("set", &vslice![index as i64, def]);
     } else {
-        all.push(&def.to_variant());
+        all.call("push_back", &vslice![def]);
     }
     catalogue.get("_by_id").to::<VarDictionary>().clear();
 }

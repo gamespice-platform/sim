@@ -16,7 +16,6 @@ use crate::shot_report::{LAUNCH, Use};
 type Obj = Gd<Object>;
 
 const FLASH_SCRIPT: &str = "res://addons/gs_fx/runtime/gs_muzzle_flash.gd";
-const MUZZLE: &str = "res://addons/gs_weapon/bridge/gs_weapon_muzzle.gd";
 const LOOKS: &str = "res://addons/fc_weapons/view/aw_shot_fx_flash.gd";
 const POOL: &str = "res://addons/fc_weapons/view/aw_fx_pool.gd";
 const SUPPRESSED: &str = "suppressed";
@@ -287,7 +286,6 @@ impl GSSimShotCrowd {
     /// The next flash of this size every watched shooter shares, none while the pool keeps none.
     fn shared_flash(
         crowd: &mut Gd<Self>,
-        art: &mut Obj,
         category: &str,
         name: &str,
         suppressed: bool,
@@ -300,14 +298,7 @@ impl GSSimShotCrowd {
         let key = (category.to_string(), name.to_string(), suppressed);
         let known = crowd.bind().pack.sizes.get(&key).copied();
         let size = known.unwrap_or_else(|| {
-            let mut extra = VarDictionary::new();
-            extra.set(&"muzzle_flash".to_variant(), &name.to_variant());
-            let asked = [
-                category.to_variant(),
-                extra.to_variant(),
-                suppressed.to_variant(),
-            ];
-            let size = art.call("size_for", &asked).try_to().unwrap_or_default();
+            let size = crate::gs_fx::muzzle::flash::size(category, name, suppressed);
             crowd.bind_mut().pack.sizes.insert(key, size);
             size
         });
@@ -333,7 +324,7 @@ impl GSSimShotCrowd {
         shot: &Use,
         lit: &StringName,
     ) -> Fired {
-        let Some(mut art) = Self::pack_script(crowd, FLASH_SCRIPT) else {
+        let Some(_art) = Self::pack_script(crowd, FLASH_SCRIPT) else {
             return Fired::Missing;
         };
         let of: Obj = fx.clone().upcast();
@@ -342,7 +333,7 @@ impl GSSimShotCrowd {
         let (category, grow) = Self::pack_look(crowd, lit);
         let suppressed = *lit == StringName::from(SUPPRESSED);
         if !shot.local {
-            let shared = Self::shared_flash(crowd, &mut art, &category, &name, suppressed);
+            let shared = Self::shared_flash(crowd, &category, &name, suppressed);
             if let Some(mut shared) = shared {
                 // Not the shooter's child, so the shooter's being hidden has to be asked.
                 if !fx.is_visible_in_tree() {
@@ -350,7 +341,7 @@ impl GSSimShotCrowd {
                 }
                 shared.set_global_transform(shot.muzzle);
                 shared.set_scale(Vector3::ONE * WATCHED_SCALE);
-                shared.call("fire", &[]);
+                crate::gs_fx::muzzle::flash::fire(&mut shared);
                 return Fired::Drawn(shared);
             }
         }
@@ -364,17 +355,29 @@ impl GSSimShotCrowd {
         let kept = kept.as_ref().and_then(live);
         let fresh = kept.is_none();
         let found = kept.or_else(|| {
-            fx.call("_trim_pack_flashes", &[]);
+            static HOOK: crate::stock::Stock =
+                crate::stock::Stock::new("aw_shot_fx_flash.gd", &["_trim_pack_flashes"]);
+            if HOOK.extends(fx) && HOOK.own(fx) == 0 {
+                let keep = crate::shot_play::rule(&of, "flash_keep") as usize;
+                if keep > 0 {
+                    let all = read_dict(&of, &"_pack_flashes".into());
+                    let keys = crate::any_dict::read(all.clone()).keys_array();
+                    any_dict::edit(all, |flashes| {
+                        for key in keys.iter_shared() {
+                            if flashes.len() < keep {
+                                break;
+                            }
+                            if let Some(mut old) = flashes.remove(&key).and_then(|v| live(&v)) {
+                                old.queue_free();
+                            }
+                        }
+                    });
+                }
+            } else {
+                fx.call("_trim_pack_flashes", &[]);
+            }
             crowd.bind_mut().pack.layered.clear();
-            let asked = [
-                fx.to_variant(),
-                category.to_variant(),
-                def.clone(),
-                shot.local.to_variant(),
-                suppressed.to_variant(),
-            ];
-            let mut muzzle = Self::pack_script(crowd, MUZZLE)?;
-            live(&muzzle.call("attach", &asked))
+            crate::gs_weapon::muzzle::attach(fx, &category, &name, shot.local, suppressed)
         });
         // Most recently fired last, so the trim frees the longest unused.
         any_dict::edit(read_dict(&of, &"_pack_flashes".into()), |all| {
@@ -394,7 +397,7 @@ impl GSSimShotCrowd {
             WATCHED_SCALE
         };
         flash.set_scale(Vector3::ONE * size);
-        flash.call("fire", &[]);
+        crate::gs_fx::muzzle::flash::fire(&mut flash);
         // After the fire: a flash built without a spare makes its parts inside its first one.
         let layer = num(&of, "first_person_layer") as i64;
         if shot.local && (1..=32).contains(&layer) {
