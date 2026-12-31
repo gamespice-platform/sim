@@ -144,8 +144,33 @@ impl GSSimNetPlayerWork {
             controller_turn::give(&controller, &crate::command_copy::of(&last));
         }
         if !(self.rider_waits && player.get("riding").booleanize()) {
-            let step = || {
+            let id = player.get("player_id");
+            let mut step = || {
                 if self.on_player {
+                    #[cfg(all(
+                        feature = "brain",
+                        feature = "decks",
+                        feature = "motor",
+                        feature = "volumes",
+                        feature = "players",
+                        feature = "weapon",
+                        feature = "killview",
+                        feature = "events",
+                        feature = "present",
+                        feature = "hull_view",
+                        feature = "rank",
+                        feature = "doors",
+                        feature = "crowd",
+                        feature = "net_core",
+                        feature = "net_bits",
+                        feature = "snapshot",
+                        feature = "net_pack",
+                        feature = "weapon_net",
+                        feature = "interp"
+                    ))]
+                    if crate::smash::net::predict(player, tick, delta) {
+                        return;
+                    }
                     let args = [tick.to_variant(), delta.to_variant()];
                     player.clone().call(&self.step, &args);
                 } else if self.stock_step {
@@ -159,7 +184,7 @@ impl GSSimNetPlayerWork {
                 .filter(|_| self.against_view)
                 .and_then(|bridge| bridge.get("game").try_to::<Gd<Object>>().ok());
             if let Some(game) = game {
-                crate::hull_step::against(&game, &player.get("player_id"), tick, step);
+                crate::hull_step::against(&game, &id, tick, step);
             } else {
                 step();
             }
@@ -176,14 +201,6 @@ impl GSSimNetPlayerWork {
             Some((native, method, scale))
                 if behaviour.get(&self.names.pull_native).booleanize() =>
             {
-                if let Ok(step) = native
-                    .clone()
-                    .try_cast::<super::game_player_work::GSSimHungryPieceWork>()
-                {
-                    step.bind()
-                        .simulate(behaviour.clone(), tick, delta, Variant::nil());
-                    return;
-                }
                 let scale = scale.get("timer_scale");
                 native
                     .clone()
@@ -214,6 +231,30 @@ impl GSSimNetPlayerWork {
                     feature = "weapon_net"
                 ))]
                 if crate::zz_ticks::net::player_update(behaviour, 0, 0) {
+                    return;
+                }
+                #[cfg(all(
+                    feature = "brain",
+                    feature = "decks",
+                    feature = "motor",
+                    feature = "volumes",
+                    feature = "players",
+                    feature = "weapon",
+                    feature = "killview",
+                    feature = "events",
+                    feature = "present",
+                    feature = "hull_view",
+                    feature = "rank",
+                    feature = "doors",
+                    feature = "crowd",
+                    feature = "net_core",
+                    feature = "net_bits",
+                    feature = "snapshot",
+                    feature = "net_pack",
+                    feature = "weapon_net",
+                    feature = "interp"
+                ))]
+                if crate::smash::net::player_update(behaviour, 0, 0) {
                     return;
                 }
                 behaviour.clone().call("pull", &[]);
@@ -257,6 +298,15 @@ impl GSSimNetPlayerWork {
             {
                 step.bind()
                     .simulate(behaviour.clone(), tick, delta, scale.get("timer_scale"));
+                return;
+            }
+            #[cfg(any(feature = "snapshot", feature = "predict"))]
+            if let Ok(step) = native
+                .clone()
+                .try_cast::<super::game_player_work::GSSimHungryPieceWork>()
+            {
+                step.bind()
+                    .simulate(behaviour.clone(), tick, delta, Variant::nil());
                 return;
             }
             let scale = scale.get("timer_scale");
@@ -308,6 +358,30 @@ impl GSSimNetPlayerWork {
             }
             #[cfg(feature = "net_bits")]
             if crate::zz_ticks::net::ensure_game_ticked(&mut bridge, tick) {
+                return;
+            }
+            #[cfg(all(
+                feature = "brain",
+                feature = "decks",
+                feature = "motor",
+                feature = "volumes",
+                feature = "players",
+                feature = "weapon",
+                feature = "killview",
+                feature = "events",
+                feature = "present",
+                feature = "hull_view",
+                feature = "rank",
+                feature = "doors",
+                feature = "crowd",
+                feature = "net_core",
+                feature = "net_bits",
+                feature = "snapshot",
+                feature = "net_pack",
+                feature = "weapon_net",
+                feature = "interp"
+            ))]
+            if crate::smash::net::ensure(&mut bridge, tick) {
                 return;
             }
             bridge.call("ensure_game_ticked", &[tick.to_variant()]);

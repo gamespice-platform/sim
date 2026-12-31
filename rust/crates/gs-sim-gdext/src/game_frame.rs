@@ -212,6 +212,31 @@ impl GSSimGameFrame {
             };
             #[cfg(all(feature = "net_bits", feature = "hunger", feature = "motor2d"))]
             let handled = handled || crate::gs_net::hungry::server_tick(&bridge, tick.to::<i64>());
+            #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
+            let handled =
+                handled || crate::gs_net::prop_hunt::server_tick(&bridge, tick.to::<i64>());
+            #[cfg(all(
+                feature = "brain",
+                feature = "decks",
+                feature = "motor",
+                feature = "volumes",
+                feature = "players",
+                feature = "weapon",
+                feature = "killview",
+                feature = "events",
+                feature = "present",
+                feature = "hull_view",
+                feature = "rank",
+                feature = "doors",
+                feature = "crowd",
+                feature = "net_core",
+                feature = "net_bits",
+                feature = "snapshot",
+                feature = "net_pack",
+                feature = "weapon_net",
+                feature = "interp"
+            ))]
+            let handled = handled || crate::smash::net::server_tick(&mut bridge, tick.to::<i64>());
             if !handled {
                 bridge.call("server_tick", std::slice::from_ref(&tick));
             }

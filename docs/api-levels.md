@@ -644,3 +644,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 639 | Route Prop Hunt commands, events and requests through native networking. |
 | 640 | Route Playlot input, touch, mouse motion, prop rotation and selector controls in Rust. |
 | 641 | Move weapon fitting swaps, attachment sockets and ocular geometry to Rust. |
+| 642 | Dispatch Smash Copter and Prop Hunt turns through the native game bridge. |

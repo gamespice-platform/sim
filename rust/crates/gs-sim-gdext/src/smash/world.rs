@@ -12,7 +12,7 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node3D, RigidBody3D};
 use godot::prelude::*;
 
-fn side_rules(game: &Obj) -> Option<Gd<GSSimSides>> {
+pub(super) fn side_rules(game: &Obj) -> Option<Gd<GSSimSides>> {
     game.get("_side_rules").try_to().ok()
 }
 
@@ -265,7 +265,7 @@ pub(super) fn bots(game: &mut Obj, delta: f64) {
         } else if let Some(ray) = ray.as_mut()
             && let Some(trace) = obj(game, "combat").and_then(|combat| obj(&combat, "trace"))
             && let Ok(mut node) = game.clone().try_cast::<Node3D>()
-            && let Some(mut world) = node.get_world_3d()
+            && let Some(world) = node.get_world_3d()
         {
             ray.bind_mut().bind(
                 world.get_direct_space_state(),

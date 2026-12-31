@@ -150,14 +150,14 @@ impl GSSimSides {
 
     /// How many stand, the gallery included.
     #[func]
-    fn standing(&self, players: AnyDictionary) -> i64 {
+    pub(crate) fn standing(&self, players: AnyDictionary) -> i64 {
         crate::calls::hit("GSSimSides.standing");
         roster(players).filter(|(_, p)| self.stands(p)).count() as i64
     }
 
     /// How many sides have somebody standing.
     #[func]
-    fn teams_standing(&self, players: AnyDictionary, sides: AnyDictionary) -> i64 {
+    pub(crate) fn teams_standing(&self, players: AnyDictionary, sides: AnyDictionary) -> i64 {
         crate::calls::hit("GSSimSides.teams_standing");
         let sides = crate::any_dict::read(sides);
         roster(players)

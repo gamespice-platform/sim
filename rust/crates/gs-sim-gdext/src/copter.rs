@@ -196,7 +196,7 @@ impl GSSimCopter {
     /// ceiling plus 2 for on its back; the script tells the edges.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn fly(
+    pub(crate) fn fly(
         &self,
         mut body: Gd<RigidBody3D>,
         throttle: f64,

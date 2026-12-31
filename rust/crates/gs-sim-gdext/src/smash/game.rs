@@ -11,7 +11,7 @@ pub(super) type Obj = Gd<Object>;
 pub(super) const SURVIVAL: i64 = 1;
 pub(super) const HANDOVER: i64 = 2;
 pub(super) const SHOWDOWN: i64 = 3;
-pub(super) static GAME: Stock = Stock::new(
+pub(crate) static GAME: Stock = Stock::new(
     "sc_game.gd",
     &[
         "simulate",
@@ -125,7 +125,7 @@ fn lights(game: &mut Obj) {
     lights.bind().light(players(game), starts);
 }
 
-fn playable(game: &mut Obj) -> bool {
+pub(super) fn playable(game: &mut Obj) -> bool {
     if GAME.own(game) & (1 << 15) != 0 {
         return game.call("sides_are_playable", &[]).booleanize();
     }
