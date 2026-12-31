@@ -348,7 +348,7 @@ impl GSSimBotMind {
     }
 
     #[func]
-    fn hurt(&mut self, flinch: f64) {
+    pub(crate) fn hurt(&mut self, flinch: f64) {
         crate::calls::hit("GSSimBotMind.hurt");
         self.aim.hurt(flinch);
     }

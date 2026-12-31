@@ -71,7 +71,7 @@ impl GSSimBotLists {
     /// answers the rows.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn sound(
+    pub(crate) fn sound(
         mut sounds: Array<VarDictionary>,
         rows: PackedFloat64Array,
         seq: i64,
@@ -105,7 +105,7 @@ impl GSSimBotLists {
 
     /// Drops the sounds older than [param lifetime] from [param sounds]; answers its packed rows without them.
     #[func]
-    fn expire(
+    pub(crate) fn expire(
         mut sounds: Array<VarDictionary>,
         rows: PackedFloat64Array,
         now: f64,

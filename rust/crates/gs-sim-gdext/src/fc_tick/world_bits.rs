@@ -162,10 +162,7 @@ impl GSSimFcWorldBits {
             Some(v) => v.booleanize(),
             None => {
                 let path = def.get("behaviour_path").stringify().to_string();
-                let shoots = path.ends_with(&behaviour.to_string())
-                    || world
-                        .call("_make_lead", std::slice::from_ref(&key))
-                        .booleanize();
+                let shoots = path.ends_with(&behaviour.to_string()) || self.lead(&mut world, &def);
                 // The world's own dictionary, written through a call so its types are kept.
                 world
                     .get("_projectile_def")
@@ -178,6 +175,71 @@ impl GSSimFcWorldBits {
             return Variant::nil();
         }
         world.get("_leads").call("get", &[key, tuning])
+    }
+
+    fn lead(&self, world: &mut Gd<Object>, def: &Gd<Object>) -> bool {
+        static LEAD: crate::stock::Stock =
+            crate::stock::Stock::new("fc_bots_world_nav.gd", &["_make_lead", "_on_bullet_rules"]);
+        if LEAD.own(world) != 0 {
+            return world.call("_make_lead", vslice![def]).booleanize();
+        }
+        let Some(tuning) = object(def, "tuning").filter(|t| is_script(t, "GSWeaponBallistics"))
+        else {
+            return false;
+        };
+        if super::float(&tuning.get("muzzle_velocity")) <= 0. {
+            return false;
+        }
+        let Some(mut rules) = object(world, "game")
+            .and_then(|game| object(&game, "combat_feel"))
+            .and_then(|feel| object(&feel, "ballistics"))
+        else {
+            return false;
+        };
+        let update = self
+            .to_gd()
+            .callable("lead_rules")
+            .bind(&[world.instance_id().to_i64().to_variant()]);
+        if !rules.is_connected("changed", &update) {
+            rules.connect("changed", &update);
+        }
+        let Some(mut class) = crate::fc_tick::global("GSWeaponBallistics") else {
+            return false;
+        };
+        let made = class.call("new", &[]);
+        world.get("_leads").call("set", &[def.to_variant(), made]);
+        self.lead_rules(world.instance_id().to_i64());
+        true
+    }
+
+    #[func]
+    fn lead_rules(&self, id: i64) {
+        let Ok(world) = Gd::<Object>::try_from_instance_id(InstanceId::from_i64(id)) else {
+            return;
+        };
+        let Some(rules) = object(&world, "game")
+            .and_then(|game| object(&game, "combat_feel"))
+            .and_then(|feel| object(&feel, "ballistics"))
+        else {
+            return;
+        };
+        let velocity = if rules.get("enabled").booleanize() {
+            super::float(&rules.get("velocity"))
+        } else {
+            0.
+        };
+        let leads = world
+            .get("_leads")
+            .try_to::<AnyDictionary>()
+            .unwrap_or_default();
+        for (def, lead) in leads.iter_shared() {
+            if let Some(tuning) = as_object(&def).and_then(|def| object(&def, "tuning"))
+                && let Some(mut lead) = as_object(&lead)
+            {
+                let speed = super::float(&tuning.get("muzzle_velocity")) * velocity;
+                lead.set("speed", &speed.to_variant());
+            }
+        }
     }
 
     /// Listens for `p`'s uses once, each one a sound in `world`.
@@ -214,13 +276,65 @@ impl GSSimFcWorldBits {
         } else {
             0.3
         };
-        let at = super::who::muzzle(&mut body).to_variant();
-        let now = world.call("now", &[]);
-        world.call(
-            "emit_sound",
-            &[at, loud.to_variant(), body.get("player_id"), now],
-        );
+        let at = super::who::muzzle(&mut body);
+        let now = world_now(&mut world);
+        let source = int(&body.get("player_id"));
+        #[cfg(feature = "brain")]
+        crate::gs_bot::world::emit(&mut world, at, loud, source, now);
+        #[cfg(not(feature = "brain"))]
+        world.call("emit_sound", vslice![at, loud, source, now]);
     }
+    #[func]
+    fn hit(
+        &self,
+        attacker: i64,
+        victim: i64,
+        _amount: f64,
+        _point: Vector3,
+        _headshot: bool,
+        _lethal: bool,
+        id: i64,
+    ) {
+        let Ok(mut world) = Gd::<Object>::try_from_instance_id(InstanceId::from_i64(id)) else {
+            return;
+        };
+        let brains = world
+            .get("brains")
+            .try_to::<AnyDictionary>()
+            .unwrap_or_default();
+        let Some(mut brain) = brains.get(victim).and_then(|v| as_object(&v)) else {
+            return;
+        };
+        if !brains.contains_key(attacker) {
+            world.get("woken").call("set", vslice![victim, true]);
+        }
+        let contact = if let Ok(nav) = world
+            .get("_ways")
+            .try_to::<Gd<super::bot_nav::GSSimFcBotNav>>()
+        {
+            nav.bind().contact(world.clone(), attacker)
+        } else {
+            world.call("contact", vslice![attacker])
+        };
+        let now = world_now(&mut world);
+        #[cfg(feature = "brain")]
+        {
+            let from =
+                as_object(&contact).map_or(Vector3::INF, |mut c| crate::gs_bot::sync::eye(&mut c));
+            crate::gs_bot::life::hurt(&mut brain, from, now);
+        }
+        #[cfg(not(feature = "brain"))]
+        brain.call("hurt", vslice![Vector3::INF, now]);
+    }
+}
+
+fn world_now(world: &mut Gd<Object>) -> f64 {
+    static NOW: crate::stock::Stock = crate::stock::Stock::new("fc_bots_world.gd", &["now"]);
+    if NOW.own(world) != 0 {
+        return super::float(&world.call("now", &[]));
+    }
+    int(&world.get("_tick")).max(0) as f64 / super::float(&world.get("tick_rate"))
+        + super::float(&world.get("clock_shift"))
 }
 
 /// Whether `of`'s script is `class` or extends it.

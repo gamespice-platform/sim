@@ -149,3 +149,84 @@ pub(crate) fn respawned(brain: &mut Obj) {
         }
     });
 }
+
+pub(crate) fn ride_ended(brain: &mut Obj) {
+    static BRAIN: Stock = Stock::new("gs_bot_brain.gd", &["ride_ended"]);
+    if BRAIN.own(brain) != 0 {
+        brain.call("ride_ended", vslice![true]);
+        return;
+    }
+    super::plain::settle(brain);
+    brain.set("_route_goal", &Vector3::INF.to_variant());
+    brain.set("_route", &PackedVector3Array::new().to_variant());
+    brain.set("_route_rides", &PackedInt32Array::new().to_variant());
+    if let Some(mut stick) = crate::game_frame::obj(brain, "_unstick") {
+        static STICK: Stock = Stock::new("gs_bot_unstick.gd", &["reset"]);
+        if STICK.own(&stick) != 0 {
+            stick.call("reset", &[]);
+        } else {
+            super::unstick::reset(&mut stick, Vector3::INF, 0.);
+        }
+    }
+}
+
+pub(crate) fn hurt(brain: &mut Obj, from: Vector3, now: f64) {
+    static BRAIN: Stock = Stock::new("gs_bot_brain.gd", &["hurt"]);
+    if BRAIN.own(brain) != 0 {
+        brain.call("hurt", vslice![from, now]);
+        return;
+    }
+    hurt_stock(brain, from, now)
+}
+
+fn hurt_stock(brain: &mut Obj, from: Vector3, now: f64) {
+    use crate::game_frame::{num, obj};
+    super::plain::settle(brain);
+    brain.set("_mem_dirty", &true.to_variant());
+    if let Some(mut aim) = obj(brain, "aim") {
+        static AIM: Stock = Stock::new("gs_bot_aim.gd", &["hurt"]);
+        if AIM.own(&aim) != 0 {
+            aim.call("hurt", &[]);
+        } else if let Ok(mut mind) = aim.get("_n").try_to::<Gd<GSSimBotMind>>() {
+            let flinch = obj(&aim, "settings")
+                .and_then(|s| obj(&s, "profile"))
+                .map_or(0., |p| num(&p, "flinch"));
+            mind.bind_mut().hurt(flinch);
+        }
+    }
+    if from == Vector3::INF {
+        return;
+    }
+    let delay = obj(brain, "settings")
+        .and_then(|s| obj(&s, "profile"))
+        .map_or(0., |p| num(&p, "hurt_delay"));
+    if delay > 0.
+        && let Some(mut rng) = obj(brain, "_rng")
+    {
+        let pending = now + delay * (0.6 + 0.8 * crate::random::next_unit(&mut rng));
+        brain.set("_hurt_pending_from", &from.to_variant());
+        brain.set("_hurt_pending_at", &pending.to_variant());
+    } else {
+        brain.set("_hurt_from", &from.to_variant());
+        brain.set("_hurt_at", &now.to_variant());
+        brain.set("_known_enemy", &from.to_variant());
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimBotMind {
+    #[func(gd_self)]
+    fn life_hurt(_this: Gd<Self>, mut brain: Obj, from: Vector3, now: f64) {
+        hurt_stock(&mut brain, from, now)
+    }
+    #[func(gd_self)]
+    fn life_blind(_this: Gd<Self>, mut brain: Obj, now: f64, seconds: f64, from: Vector3) {
+        super::plain::settle(&mut brain);
+        brain.set("_mem_dirty", &true.to_variant());
+        let until = crate::game_frame::num(&brain, "_blind_until").max(now + seconds);
+        brain.set("_blind_until", &until.to_variant());
+        if from != Vector3::INF {
+            brain.set("_known_enemy", &from.to_variant());
+        }
+    }
+}

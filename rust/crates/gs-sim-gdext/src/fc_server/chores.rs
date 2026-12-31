@@ -151,6 +151,9 @@ pub(crate) fn rest(players: &AnyArray, minds: &AnyArray) {
             continue;
         };
         if held_still(&mut controller) {
+            #[cfg(feature = "brain")]
+            crate::gs_bot::life::ride_ended(&mut brain);
+            #[cfg(not(feature = "brain"))]
             brain.call("ride_ended", &[true.to_variant()]);
         }
     }

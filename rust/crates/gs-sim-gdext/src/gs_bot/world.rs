@@ -65,6 +65,11 @@ pub struct GSSimBotWorld {
 #[godot_api]
 impl GSSimBotWorld {
     #[func(gd_self)]
+    fn stock_sound(this: Gd<Self>, position: Vector3, loudness: f64, source: i64, now: f64) {
+        sound(&mut this.upcast(), position, loudness, source, now)
+    }
+
+    #[func(gd_self)]
     fn stock_drop_table(this: Gd<Self>) -> Option<Obj> {
         super::drop_table::table(&mut this.upcast())
     }
@@ -504,4 +509,29 @@ pub(crate) fn wall(world: &mut Obj, from: Vector3, dir: Vector3, reach: f64) -> 
     } else {
         VarDictionary::new()
     }
+}
+
+pub(crate) fn emit(world: &mut Obj, at: Vector3, loudness: f64, source: i64, now: f64) {
+    static SOUND: Stock = Stock::new("gs_bot_world.gd", &["emit_sound"]);
+    if SOUND.own(world) != 0 {
+        world.call("emit_sound", vslice![at, loudness, source, now]);
+    } else {
+        sound(world, at, loudness, source, now);
+    }
+}
+
+fn sound(world: &mut Obj, at: Vector3, loudness: f64, source: i64, now: f64) {
+    let seq = world.get("_seq").try_to::<i64>().unwrap_or_default() + 1;
+    let rows = GSSimBotLists::sound(
+        world.get("sounds").try_to().unwrap_or_default(),
+        world.get("_sound_rows").try_to().unwrap_or_default(),
+        seq,
+        source,
+        at,
+        loudness,
+        now,
+        1.,
+    );
+    world.set("_seq", &seq.to_variant());
+    world.set("_sound_rows", &rows.to_variant());
 }
