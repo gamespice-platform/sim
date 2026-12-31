@@ -75,7 +75,7 @@ impl GSSimBotMind {
     /// nothing drawn.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn goal_plan(
+    pub(crate) fn goal_plan(
         &mut self,
         id: i64,
         team: i64,

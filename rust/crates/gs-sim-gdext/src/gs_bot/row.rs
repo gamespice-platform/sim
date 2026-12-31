@@ -32,24 +32,7 @@ mod option {
 }
 
 /// What the batch answers without asking a brain; a subclass that defines one of these keeps its own think.
-static HOOKS: Stock = Stock::new(
-    "gs_bot_brain.gd",
-    &[
-        "think",
-        "_act",
-        "_sense",
-        "_perceive",
-        "_hear",
-        "_notice_hurt",
-        "_think_native",
-        "_fight",
-        "_roam",
-        "_calm_native",
-        "_sense_can",
-        "_scan_waits",
-        "_quiet",
-    ],
-);
+static HOOKS: Stock = Stock::new("gs_bot_brain.gd", &["think", "_roam"]);
 /// What a subclass may replace of picking a waypoint and walking to it.
 static PICK: Stock = Stock::new(
     "gs_bot_brain.gd",
@@ -177,7 +160,7 @@ fn write_with(
         write(brain, &k.hooked, i64::from(HOOKS.own(brain) != 0));
     }
     let mut aim: Obj = held(brain, &k.aim)?;
-    // `GSBotBrain._sense_can`; a class with its own is hooked.
+    // A mind that is not its aim's, or an aim with settings of its own, thinks alone.
     if read::<i64>(brain, &k.hooked) == 1
         || brain.get(&k.mind).object_id().is_none()
         || aim.get(&k.aim_mind) != brain.get(&k.mind)
@@ -203,6 +186,9 @@ fn write_with(
     sync::rules(brain, me, world, &p, &settings)?;
     if read::<bool>(brain, &k.mem_dirty) {
         sensed::push(brain); // script wrote the memory
+    }
+    if sync::learned(brain, &p) {
+        return None; // its policy speaks before its tricks do
     }
     // The body stands for a target: whether there is one is the call's to find, so the fight is handed over too.
     if !sync::body_ready(brain, me, world, &p) {

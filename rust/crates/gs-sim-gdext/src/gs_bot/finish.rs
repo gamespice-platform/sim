@@ -6,6 +6,7 @@ use super::sync::log_script;
 use super::unstick;
 use super::walked;
 use crate::brain::GSSimBotMind;
+use crate::brain_think::flag;
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 use godot::classes::{Os, Time};
@@ -33,6 +34,7 @@ const OWN_ASK: u32 = 1 << 6;
 
 /// `GSBotBrain`'s T_* words: how much of a think is done.
 pub(crate) const T_SCRIPT: i64 = 0;
+pub(crate) const T_ACTED: i64 = 1;
 const T_TRICKED: i64 = 2;
 const T_DONE: i64 = 3;
 /// `GSBotBrain`'s ST_DONE and ST_WALL.
@@ -234,6 +236,7 @@ pub(crate) fn taken(
     let part = walked::count(brain, r[15] as i64, r[6] as i64, t.seen.is_some(), flags);
     timed(brain, part, since);
     NAMES.with(|k| match r[0] as i64 {
+        DONE if flags & flag::ACT_ONLY != 0 => T_ACTED,
         DONE => {
             rested(k, brain, t, r, out);
             T_DONE

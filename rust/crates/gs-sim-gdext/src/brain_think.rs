@@ -42,6 +42,8 @@ pub(crate) mod flag {
     pub const PICK: i64 = 4096;
     /// It probes for walls and frees itself when stuck (batched thinks only).
     pub const FREES: i64 = 8192;
+    /// Its tricks and its unstick wait for what a learned policy says of the act.
+    pub const ACT_ONLY: i64 = 16384;
 }
 
 /// What is left for the script ([`GSSimBotMind::think_act`]'s first value).
@@ -727,7 +729,7 @@ impl GSSimBotMind {
         } else {
             self.body_calm(q, &mut act);
         }
-        let (counts, stuck) = if act.stage == stage::DONE {
+        let (counts, stuck) = if act.stage == stage::DONE && q.flags & flag::ACT_ONLY == 0 {
             self.body_finish(q, &mut act)
         } else {
             (0, 0)

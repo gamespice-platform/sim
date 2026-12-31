@@ -155,7 +155,8 @@ fn question(
             | bit(read(&me, &k.wall_running), flag::WALL_RUNNING)
             | bit(read(&me, &k.air_jump_ready), flag::AIR_JUMP_READY)
             | bit(brain.get(&k.climb).object_id().is_some(), flag::RIDING)
-            | bit(with.ways, flag::WAYS),
+            | bit(with.ways, flag::WAYS)
+            | bit(sync::learned(brain, with.p), flag::ACT_ONLY),
         mode: -1,
         eye: sync::eye(&mut me),
         here,

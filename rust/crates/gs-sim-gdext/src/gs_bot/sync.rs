@@ -415,17 +415,22 @@ pub(crate) fn body_ready(brain: &mut Obj, me: &Obj, world: &Obj, p: &Obj) -> boo
     })
 }
 
+/// Whether a learned policy may have a say over what `brain` does.
+pub(crate) fn learned(brain: &Obj, p: &Obj) -> bool {
+    with(|k| {
+        let Some(policy) = held::<Object>(brain, &k.policy) else {
+            return false;
+        };
+        // Off by its own switches: no draw to make.
+        let off = held::<Object>(&policy, &k.net).is_none() || num(p, &k.policy) <= 0.0;
+        POLICY.own(&policy) != 0 || !off
+    })
+}
+
 /// Whether the mind has the body and all it acts with. The caller has asked `_sense_can`.
 fn body_in_sync(k: &Names, brain: &Obj, me: &Obj, p: &Obj) -> Option<bool> {
     let mind = brain.get(&k.mind);
     mind.object_id()?;
-    if let Some(policy) = held::<Object>(brain, &k.policy) {
-        // Off by its own switches: no draw to make.
-        let off = held::<Object>(&policy, &k.net).is_none() || num(p, &k.policy) <= 0.0;
-        if POLICY.own(&policy) != 0 || !off {
-            return Some(false);
-        }
-    }
     let aim: Obj = held(brain, &k.aim)?;
     let style: Obj = held(brain, &k.style)?;
     let tricks: Obj = held(brain, &k.tricks)?;

@@ -3,7 +3,8 @@
 
 use super::ask::{self, Ask};
 use super::finish::{self, T_SCRIPT, Think};
-use super::sensed;
+use super::think::acted;
+use super::{sensed, sync};
 use crate::names::{held, names, read, write};
 use godot::prelude::*;
 
@@ -19,14 +20,12 @@ names!(Names {
     new,
     profile,
     settings,
-    act = "_act",
     batch_blind = "_batch_blind",
     batch_dt = "_batch_dt",
     batch_looks = "_batch_looks",
     batch_ways = "_batch_ways",
     bodies = "_bodies",
     bodies_at = "_bodies_at",
-    body_out = "_body_out",
     clock = "_clock",
     counter = "_counter",
     heard_seq = "_heard_seq",
@@ -36,7 +35,6 @@ names!(Names {
     scan_turn = "_scan_turn",
     senses_native,
     think_ask = "_think_ask",
-    think_sensed = "_think_sensed",
 });
 
 thread_local! {
@@ -98,8 +96,6 @@ fn take_with(
         write(&mut rng, &k.counter, r[3] as i64);
     }
     brain.set(&k.heard_seq, &world.call(&k.last_sound, &[]));
-    let w = world.to_variant();
-    let at_now = now.to_variant();
     let mut seen = Variant::nil();
     if r[2] != 0.0 {
         seen = sensed::told(brain, &r[1..9], world, now);
@@ -129,21 +125,8 @@ fn take_with(
         Some(did) => did,
         None => asked(k, brain, &t, &p, &dt, (ran == 2).then_some(row), &intent),
     };
-    if did == T_SCRIPT {
-        brain.call(&k.body_out, &[]);
-        let args = [
-            me.clone(),
-            seen.clone(),
-            w,
-            p.clone(),
-            at_now,
-            dt.clone(),
-            intent,
-        ];
-        brain.call(&k.act, &args);
-    }
     let dt = dt.try_to_relaxed::<f64>().unwrap_or(0.0);
-    finish::finish(brain, &t, &p, dt, did, &mut out)
+    finish::finish(brain, &t, &p, dt, acted(did), &mut out)
 }
 
 fn object(v: &Variant) -> Option<Obj> {
@@ -159,7 +142,7 @@ fn counted(k: &Names, brain: &Obj) {
     }
 }
 
-/// What script does itself of a think: the walk the answer `row` stopped for, or all but its senses without one.
+/// What the call left of a think: the walk the answer `row` stopped for, or all but its senses without one.
 fn asked(
     k: &Names,
     brain: &mut Obj,
@@ -169,42 +152,39 @@ fn asked(
     row: Option<&[f64]>,
     out: &Variant,
 ) -> i64 {
-    let me = t.me.to_variant();
-    let seen = t.seen.map_or_else(Variant::nil, ToGodot::to_variant);
-    let world = t
-        .world
-        .as_ref()
-        .map_or_else(Variant::nil, ToGodot::to_variant);
-    let now = t.now.to_variant();
-    let did = if let Some(row) = row {
-        let looks = read::<bool>(brain, &k.batch_looks) && t.seen.is_none();
-        if !finish::asks(brain)
-            && let (Some(p), Some(mut out)) = (object(p), object(out))
+    let looks = read::<bool>(brain, &k.batch_looks) && t.seen.is_none();
+    let ways = read::<bool>(brain, &k.batch_ways);
+    if !finish::asks(brain) {
+        let (Some(p), Some(mut out)) = (object(p), object(out)) else {
+            return T_SCRIPT;
+        };
+        if row.is_none()
+            && let Some(world) = &t.world
         {
-            let a = Ask {
-                p: &p,
-                dt: dt.try_to_relaxed::<f64>().unwrap_or(0.0),
-                looks,
-                ways: read(brain, &k.batch_ways),
-            };
-            return ask::ask(brain, t, &a, Some(row), &mut out);
+            sync::body_ready(brain, t.me, world, &p);
         }
-        let args = [
-            me,
-            seen,
-            world,
-            p.clone(),
-            now,
-            dt.clone(),
-            out.clone(),
-            looks.to_variant(),
-            brain.get(&k.batch_ways),
-            PackedFloat64Array::from(row).to_variant(),
-        ];
-        brain.call(&k.think_ask, &args)
-    } else {
-        let args = [me, seen, world, p.clone(), now, out.clone()];
-        brain.call(&k.think_sensed, &args)
-    };
+        let a = Ask {
+            p: &p,
+            dt: dt.try_to_relaxed::<f64>().unwrap_or(0.0),
+            looks,
+            ways,
+        };
+        return ask::ask(brain, t, &a, row, &mut out);
+    }
+    let seen = t.seen.map_or_else(Variant::nil, ToGodot::to_variant);
+    let row = row.unwrap_or_default();
+    let args = [
+        t.me.to_variant(),
+        seen,
+        t.world(),
+        p.clone(),
+        t.now.to_variant(),
+        dt.clone(),
+        out.clone(),
+        looks.to_variant(),
+        ways.to_variant(),
+        PackedFloat64Array::from(row).to_variant(),
+    ];
+    let did = brain.call(&k.think_ask, &args);
     did.try_to::<i64>().unwrap_or(T_SCRIPT)
 }

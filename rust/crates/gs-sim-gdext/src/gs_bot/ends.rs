@@ -3,7 +3,7 @@
 
 use super::ask::{self, Ask};
 use super::finish::{self, Think};
-use super::{life, sensed, unstick, walked};
+use super::{life, sensed, think, unstick, walked};
 use crate::brain::GSSimBotMind;
 use godot::prelude::*;
 
@@ -18,6 +18,21 @@ fn object(v: &Variant) -> Option<Obj> {
 
 #[godot_api(secondary)]
 impl GSSimBotMind {
+    /// `GSBotBrain.think`: `brain`'s whole think at `now` for its body `me` in `world`, onto the new intent `out`. The
+    /// answer is the intent.
+    #[func(gd_self)]
+    fn think_whole(
+        _this: Gd<Self>,
+        mut brain: Gd<Object>,
+        me: Variant,
+        world: Variant,
+        now: f64,
+        mut out: Gd<Object>,
+    ) -> Variant {
+        crate::calls::hit("GSSimBotMind.think_whole");
+        think::think(&mut brain, object(&me), object(&world), now, &mut out)
+    }
+
     /// The answer `r` of [`Self::think_act`], asked at `since` (0 untimed) with `flags`, into `brain` and the intent:
     /// `GSBotBrain`'s T_* word, 0 with a walk still to do.
     #[func(gd_self)]
