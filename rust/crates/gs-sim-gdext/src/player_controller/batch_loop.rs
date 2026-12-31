@@ -1212,7 +1212,7 @@ impl GSSimControllerBatch {
 
     /// `GSFpsControllerBatch.tick_one`: a lane's one controller, start to end. False when it does not tick.
     #[func]
-    fn one(
+    pub(crate) fn one(
         &self,
         roster: Gd<Object>,
         batch: Gd<Object>,
@@ -1236,7 +1236,7 @@ impl GSSimControllerBatch {
     /// `GSFpsControllerBatch.tick_rest`: what is left of a lane's tick after [param took]. [param offer] off: the row was
     /// refused already.
     #[func]
-    fn rest(
+    pub(crate) fn rest(
         &self,
         roster: Gd<Object>,
         batch: Gd<Object>,
@@ -1279,7 +1279,7 @@ impl GSSimControllerBatch {
     /// Emits every event row of [param events] in order: its controller's motor events, then the signals its tick end held.
     /// [param controllers] by entity; one gone since has its events passed over. Answers the events derived.
     #[func]
-    fn dispatch(&self, controllers: AnyArray, mut events: Gd<Object>) -> i64 {
+    pub(crate) fn dispatch(&self, controllers: AnyArray, mut events: Gd<Object>) -> i64 {
         crate::calls::hit("GSSimControllerBatch.dispatch");
         let k = &self.k;
         let derived = derive(&mut events);

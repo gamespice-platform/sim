@@ -35,14 +35,14 @@ impl GSSimHazards {
 
     /// The stage's `tick_rate`, turning ticks into seconds.
     #[func]
-    fn set_tick_rate(&mut self, tick_rate: i64) {
+    pub(crate) fn set_tick_rate(&mut self, tick_rate: i64) {
         crate::calls::hit("GSSimHazards.set_tick_rate");
         self.table.tick_rate = tick_rate;
     }
 
     /// The stage's `cull_hazards`.
     #[func]
-    fn set_cull(&mut self, cull: bool) {
+    pub(crate) fn set_cull(&mut self, cull: bool) {
         crate::calls::hit("GSSimHazards.set_cull");
         self.table.cull = cull;
     }

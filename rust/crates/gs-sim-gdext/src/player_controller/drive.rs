@@ -4,6 +4,8 @@
 use godot::classes::Engine;
 use godot::prelude::*;
 
+use super::batch_loop::{self, GSSimControllerBatch};
+use super::batch_rows;
 use super::controller_row::GSSimFpsControllerTick;
 use crate::controller_turn;
 use crate::fps_style;
@@ -144,7 +146,7 @@ impl GSSimFpsDrive {
     /// The script's part of a row the roster's lanes did not end: [param took] is `walk_row`'s answer, -1 for a controller
     /// that keeps its own tick.
     #[func(gd_self)]
-    fn rest(
+    pub(crate) fn rest(
         _this: Gd<Self>,
         mut walker: Obj,
         mut controller: Obj,
@@ -162,20 +164,59 @@ impl GSSimFpsDrive {
             walker.call("tick", &[controller.to_variant(), at, by.clone()]);
             busy(&mut walker, true);
         } else if let Some(mut lane) = lane_of(&mut walker, &controller) {
-            let ticked = took & LANE_ENDED != 0 || {
-                let args = [
-                    motors.to_variant(),
-                    at,
-                    walker.get("_events"),
-                    by.clone(),
-                    took.to_variant(),
-                    false.to_variant(),
-                ];
-                lane.call("tick_rest", &args).booleanize()
-            };
+            let ticked = took & LANE_ENDED != 0
+                || if let Some(batch) = lane_batch(&lane, 2)
+                    && let Some(events) = obj(&walker, "_events")
+                {
+                    set_delta(&mut lane, delta);
+                    batch
+                        .bind()
+                        .rest(lane.clone(), motors.clone(), tick, events, took, false)
+                } else {
+                    let args = [
+                        motors.to_variant(),
+                        at,
+                        walker.get("_events"),
+                        by.clone(),
+                        took.to_variant(),
+                        false.to_variant(),
+                    ];
+                    lane.call("tick_rest", &args).booleanize()
+                };
             tell(&mut walker, &mut controller, &mut lane, ticked, tick, delta);
         }
-        motors.call("start", &[by]);
+        if let Some(mut events) = obj(&walker, "_events") {
+            start(&mut motors, &mut events, delta);
+        }
+    }
+}
+
+fn lane_batch(lane: &Obj, hook: u32) -> Option<Gd<GSSimControllerBatch>> {
+    static LANE: Stock = Stock::new(
+        "gs_fps_controller_batch.gd",
+        &["tick_one", "tick_rest", "dispatch"],
+    );
+    if LANE.own(lane) & hook != 0 || !LANE.extends(lane) {
+        return None;
+    }
+    lane.get("_loop").try_to().ok()
+}
+
+fn set_delta(lane: &mut Obj, delta: f64) {
+    let mut times = lane.get("deltas").to::<PackedFloat64Array>();
+    if times.is_empty() {
+        return;
+    }
+    times[0] = delta;
+    lane.set("deltas", &times.to_variant());
+}
+
+fn start(motors: &mut Obj, events: &mut Obj, delta: f64) {
+    static BATCH: Stock = Stock::new("gs_fps_motor_batch.gd", &["start"]);
+    if BATCH.own(motors) != 0 || !BATCH.extends(motors) {
+        motors.call("start", &[delta.to_variant()]);
+    } else {
+        batch_rows::start(motors, delta, batch_loop::slots(events));
     }
 }
 
@@ -263,11 +304,22 @@ fn tell(
                 write(&mut events, &k.side, side);
             });
         }
-        lane.call("dispatch", &[events.to_variant()]);
+        if let Some(batch) = lane_batch(lane, 4) {
+            let controllers = lane.get("controllers").to::<godot::builtin::AnyArray>();
+            batch.bind().dispatch(controllers, events);
+        } else {
+            lane.call("dispatch", &[events.to_variant()]);
+        }
     }
     if hooked {
         let args = [tick.to_variant(), delta.to_variant()];
-        controller.call("_on_post_simulate", &args);
+        #[cfg(all(feature = "course", feature = "hazards"))]
+        let handled = crate::wipeout::walk::after(controller, tick);
+        #[cfg(not(all(feature = "course", feature = "hazards")))]
+        let handled = false;
+        if !handled {
+            controller.call("_on_post_simulate", &args);
+        }
     }
     if hooked || (quiet && ticked) {
         let state = KEYS.with(|k| controller.get(&k.state));
@@ -314,7 +366,7 @@ pub(crate) fn walk_one(mut walker: Obj, mut controller: Obj, tick: i64, delta: f
     let Some(mut lane) = lane_of(&mut walker, &controller) else {
         return false;
     };
-    let (Some(mut motors), Some(events)) = (obj(&walker, "_motors"), obj(&walker, "_events"))
+    let (Some(mut motors), Some(mut events)) = (obj(&walker, "_motors"), obj(&walker, "_events"))
     else {
         return false;
     };
@@ -322,12 +374,23 @@ pub(crate) fn walk_one(mut walker: Obj, mut controller: Obj, tick: i64, delta: f
     let hooked = KEYS.with(|k| read::<bool>(&lane, &k.hooked));
     let (at, by) = (tick.to_variant(), delta.to_variant());
     if hooked {
-        controller.call("_on_pre_simulate", &[at.clone(), by.clone()]);
+        #[cfg(all(feature = "course", feature = "hazards"))]
+        let handled = crate::wipeout::walk::before(&controller, tick);
+        #[cfg(not(all(feature = "course", feature = "hazards")))]
+        let handled = false;
+        if !handled {
+            controller.call("_on_pre_simulate", &[at.clone(), by.clone()]);
+        }
     }
     // After the hook: it may have moved what the motor stands on.
-    motors.call("start", std::slice::from_ref(&by));
-    let args = [motors.to_variant(), at, events.to_variant(), by];
-    let ticked = lane.call("tick_one", &args).booleanize();
+    start(&mut motors, &mut events, delta);
+    let ticked = if let Some(batch) = lane_batch(&lane, 1) {
+        set_delta(&mut lane, delta);
+        batch.bind().one(lane.clone(), motors, tick, events, delta)
+    } else {
+        let args = [motors.to_variant(), at, events.to_variant(), by];
+        lane.call("tick_one", &args).booleanize()
+    };
     tell(&mut walker, &mut controller, &mut lane, ticked, tick, delta);
     busy(&mut walker, false);
     true

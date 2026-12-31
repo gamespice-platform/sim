@@ -305,12 +305,30 @@ fn place_stock(player: &mut Obj, at: Vector3, yaw: f64) {
         #[cfg(not(feature = "motor"))]
         sampler.call("look_at_angles", &vslice![yaw, 0.0]);
     }
-    let Ok(mut script) = godot::tools::try_load::<godot::classes::GDScript>(
-        "res://addons/gs_player_controller/fp/core/gs_fps_command.gd",
-    ) else {
+    #[cfg(all(
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present"
+    ))]
+    let Some(mut cmd) = crate::player_controller::drive::new_command() else {
         return;
     };
-    let Ok(mut cmd) = script.call("new", &[]).try_to::<Obj>() else {
+    #[cfg(not(all(
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present"
+    )))]
+    let Some(mut cmd) = godot::tools::try_load::<godot::classes::GDScript>(
+        "res://addons/gs_player_controller/fp/core/gs_fps_command.gd",
+    )
+    .ok()
+    .and_then(|mut script| script.call("new", &[]).try_to::<Obj>().ok()) else {
         return;
     };
     cmd.set("yaw", &yaw.to_variant());

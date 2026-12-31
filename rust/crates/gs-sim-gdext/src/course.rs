@@ -239,7 +239,7 @@ impl GSSimCourseDeck {
     }
 
     #[func]
-    fn set_tick_rate(&mut self, rate: i64) {
+    pub(crate) fn set_tick_rate(&mut self, rate: i64) {
         crate::calls::hit("GSSimCourseDeck.set_tick_rate");
         self.deck.set_tick_rate(rate);
     }
@@ -298,7 +298,7 @@ impl GSSimCourseDeck {
 
     /// Puts every node [method drive] kept where it is at [param t] seconds, bodies in the physics server too.
     #[func]
-    fn pose(&mut self, t: f64) {
+    pub(crate) fn pose(&mut self, t: f64) {
         crate::calls::hit("GSSimCourseDeck.pose");
         self.nodes.pose(&mut self.deck, t);
     }

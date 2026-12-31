@@ -10,7 +10,9 @@ pub(crate) mod map;
 mod race;
 #[cfg(feature = "brain")]
 mod runners;
+mod stage;
 mod view;
+pub(crate) mod walk;
 mod watch;
 
 pub(crate) fn body_of(

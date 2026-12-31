@@ -787,7 +787,13 @@ impl GSSimFpsControllerTick {
         keep_before(c, &state, &motor, f.as_slice(), k);
         clock.lap(&self.laps, 0);
         if own & PRE != 0 {
-            let _ = c.call(&k.pre, &[tick.to_variant(), delta.to_variant()]);
+            #[cfg(all(feature = "course", feature = "hazards"))]
+            let handled = crate::wipeout::walk::before(c, tick);
+            #[cfg(not(all(feature = "course", feature = "hazards")))]
+            let handled = false;
+            if !handled {
+                let _ = c.call(&k.pre, &[tick.to_variant(), delta.to_variant()]);
+            }
         }
         events_begin(c, &mut motor, own & PRE != 0);
         let replaying: bool = read(c, &k.replaying);
@@ -898,7 +904,13 @@ impl GSSimFpsControllerTick {
         }
         clock.lap(&self.laps, 5);
         if own & POST != 0 {
-            let _ = c.call(&k.post, &[tick.to_variant(), delta.to_variant()]);
+            #[cfg(all(feature = "course", feature = "hazards"))]
+            let handled = crate::wipeout::walk::after(c, tick);
+            #[cfg(not(all(feature = "course", feature = "hazards")))]
+            let handled = false;
+            if !handled {
+                let _ = c.call(&k.post, &[tick.to_variant(), delta.to_variant()]);
+            }
         }
         if rows.is_none() {
             c.emit_signal(&k.simulated, &[tick.to_variant(), state.to_variant()]);

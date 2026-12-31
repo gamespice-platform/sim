@@ -155,7 +155,7 @@ impl GSSimRosterLanes {
     /// ring answers, misses, teleports, hulls without a view and rows left to script, then every row due its after-move.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn run(
+    pub(crate) fn run(
         this: Gd<Self>,
         walk: Gd<Object>,
         batch: Gd<Object>,
@@ -318,8 +318,14 @@ impl Go {
         let args = [self.tick.to_variant(), delta.to_variant()];
         // A developer's own hooks, only on a controller that overrides them.
         if row.hooked {
-            let name = self.this.bind().k._on_pre_simulate.clone();
-            c.call(&name, &args);
+            #[cfg(all(feature = "course", feature = "hazards"))]
+            let handled = crate::wipeout::walk::before(&c, self.tick);
+            #[cfg(not(all(feature = "course", feature = "hazards")))]
+            let handled = false;
+            if !handled {
+                let name = self.this.bind().k._on_pre_simulate.clone();
+                c.call(&name, &args);
+            }
         }
         self.motors.clone().bind_mut().begin();
         let bits = self.walk(&mut c, lane, ticks, delta);
@@ -337,8 +343,14 @@ impl Go {
             return self.rest(row, bits, delta, t);
         }
         if row.hooked {
-            let name = self.this.bind().k._on_post_simulate.clone();
-            c.call(&name, &args);
+            #[cfg(all(feature = "course", feature = "hazards"))]
+            let handled = crate::wipeout::walk::after(&mut c, self.tick);
+            #[cfg(not(all(feature = "course", feature = "hazards")))]
+            let handled = false;
+            if !handled {
+                let name = self.this.bind().k._on_post_simulate.clone();
+                c.call(&name, &args);
+            }
         }
         let (simulated, state) = {
             let me = self.this.bind();
@@ -353,6 +365,28 @@ impl Go {
     /// started and empty.
     fn rest(&self, row: &Row, bits: i64, delta: f64, t: &mut Tally) {
         t.script += 1;
+        #[cfg(all(feature = "killview", feature = "weapon", feature = "present"))]
+        {
+            static WALK: crate::stock::Stock =
+                crate::stock::Stock::new("gs_fps_roster_walk.gd", &["rest"]);
+            if WALK.extends(&self.walk)
+                && WALK.own(&self.walk) == 0
+                && let Ok(driver) = self
+                    .walk
+                    .get("_driver")
+                    .try_to::<Gd<crate::player_controller::drive::GSSimFpsDrive>>()
+            {
+                crate::player_controller::drive::GSSimFpsDrive::rest(
+                    driver,
+                    self.walk.clone(),
+                    row.controller.clone(),
+                    bits,
+                    self.tick,
+                    delta,
+                );
+                return;
+            }
+        }
         let name = self.this.bind().k.rest.clone();
         self.walk.clone().call(
             &name,

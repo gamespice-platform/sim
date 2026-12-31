@@ -58,7 +58,7 @@ macro_rules! names {
 names! {
     // A player and its controller.
     controller, after_due, state, motor, tunables, radius, stand_height, crouch_height, ladder, stage,
-    after_batched, after_stock, own_tick, sampler, read_keys, simulate,
+    after_batched, after_stock, own_tick, sampler, simulate,
     watching, tick_rate, knock_limits, knocks, _knocked_tick, last_knock_speed, last_knock_struck,
     last_knock_direction, current_command,
     // Its state.
@@ -70,7 +70,7 @@ names! {
     // Its map's movers.
     _movers, base, rate, alive, pose_delta,
     // The roster rows, and the stamp of a sampled command.
-    on, ready, sample, command_stamp,
+    command_stamp,
     // The rules a script may replace.
     confine_to_start, carry, bounce, wind, strike, knock,
 }
@@ -599,7 +599,13 @@ impl GSSimWipeoutAfter {
     /// `simulate` is ticked through it here and left out of the walk. [param batched] leaves the stock after-moves due,
     /// until [method release].
     #[func]
-    fn gather(&self, players: AnyArray, batched: bool, tick: i64, delta: f64) -> VarArray {
+    pub(super) fn gather(
+        &self,
+        players: AnyArray,
+        batched: bool,
+        tick: i64,
+        delta: f64,
+    ) -> VarArray {
         crate::calls::hit("GSSimWipeoutAfter.gather");
         let k = &self.k;
         let (mut on, mut airborne) = (PackedByteArray::new(), PackedFloat64Array::new());
@@ -622,7 +628,7 @@ impl GSSimWipeoutAfter {
                     player.call(&k.simulate, &[tick.to_variant(), delta.to_variant()]);
                     walks = false;
                 } else if walks && field::<Obj>(&player, &k.sampler).is_some() {
-                    player.call(&k.read_keys, &[delta.to_variant()]);
+                    super::walk::keys(self, &player, delta);
                 }
             }
             on.push(u8::from(walks));
@@ -636,7 +642,7 @@ impl GSSimWipeoutAfter {
     /// are null) and [method release]. Nobody moves while the rows are not ready.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn step(
+    pub(super) fn step(
         &self,
         rows: Gd<Object>,
         players: AnyArray,
@@ -650,13 +656,17 @@ impl GSSimWipeoutAfter {
         overridden: i64,
     ) {
         crate::calls::hit("GSSimWipeoutAfter.step");
-        let (k, mut rows) = (&self.k, rows);
-        if !rows.call(&k.ready, &[]).booleanize() {
+        let mut rows = rows;
+        let Some(gathered) = super::walk::advance(
+            self,
+            &mut rows,
+            players.clone(),
+            stage.is_some(),
+            tick,
+            delta,
+        ) else {
             return;
-        }
-        let gathered = self.gather(players.clone(), stage.is_some(), tick, delta);
-        rows.set(&k.on, &gathered.at(0));
-        rows.call(&k.tick, &[tick.to_variant(), delta.to_variant()]);
+        };
         if let (Some(stage), Some(deck), Some(hazards)) = (stage, deck, hazards) {
             self.run(
                 players.clone(),
@@ -676,16 +686,16 @@ impl GSSimWipeoutAfter {
     /// The keys of the player at this machine: its `sampler` read once, the command given to `command_stamp` when there
     /// is one, then applied to its controller.
     #[func]
-    fn keys(&self, player: Gd<Object>, delta: f64) {
+    pub(super) fn keys(&self, player: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimWipeoutAfter.keys");
         let k = &self.k;
-        let (Some(mut sampler), Some(controller)) = (
+        let (Some(sampler), Some(controller)) = (
             field::<Obj>(&player, &k.sampler),
             field::<Obj>(&player, &k.controller),
         ) else {
             return;
         };
-        let sampled = sampler.call(&k.sample, &[delta.to_variant()]);
+        let sampled = super::walk::sample(sampler, delta);
         if let Some(stamp) =
             field::<Callable>(&player, &k.command_stamp).filter(|stamp| stamp.is_valid())
         {
@@ -715,7 +725,7 @@ impl GSSimWipeoutAfter {
     /// script replaces: 1 the pen, 2 carry, 4 bounce, 8 wind, 16 lightning, 32 knocks.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn run(
+    pub(super) fn run(
         &self,
         players: AnyArray,
         stage: Option<Gd<Object>>,
