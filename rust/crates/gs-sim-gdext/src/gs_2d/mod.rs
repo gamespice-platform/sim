@@ -44,6 +44,15 @@ impl GSSim2D {
         controller::publish(&controller);
     }
 
+    /// `GS2DController.apply_state`: a received state over the controller's own.
+    #[func]
+    fn controller_apply(&self, controller: Gd<Node2D>, remote: Option<Gd<Object>>) {
+        crate::calls::hit("GSSim2D.controller_apply");
+        if let Some(remote) = remote {
+            controller::apply_state(&controller, &remote);
+        }
+    }
+
     /// `GS2DArena.sync_grid`: every active state placed in the arena's grid, and the rest out of it.
     #[func]
     fn sync_grid(&self, grid: Gd<Object>, states: AnyDictionary) {

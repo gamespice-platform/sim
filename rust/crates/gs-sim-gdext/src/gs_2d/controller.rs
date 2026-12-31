@@ -25,7 +25,6 @@ names!(Keys {
     arena,
     grid,
     sampler,
-    sample,
     current_command,
     last_command = "_last_command",
     replaying = "_replaying",
@@ -103,12 +102,8 @@ pub(super) fn tick(controller: &Gd<Node2D>, tick: i64, delta: f64) {
         if command.is_none()
             && drive == LOCAL
             && let Some(mut sampler) = held::<Object>(&at, &keys.sampler)
-            && sampler.has_method(&keys.sample)
         {
-            command = sampler
-                .call(&keys.sample, &[delta.to_variant()])
-                .try_to()
-                .ok();
+            command = super::sampler::sample(&mut sampler, delta);
         }
         // A dropped packet reads as the key still held, not as let go.
         let Some(command) = command
@@ -168,6 +163,33 @@ pub(super) fn publish(controller: &Gd<Node2D>) {
         });
         if turns {
             node.set_rotation(read::<f64>(&state, &keys.facing) as f32);
+        }
+    });
+}
+
+/// Every field of a `GS2DState`.
+const STATE: [&str; 9] = [
+    "position", "velocity", "facing", "radius", "mass", "active", "flags", "admin", "tick",
+];
+
+/// A received state over the controller's own: the node put there, and its body in the grid.
+pub(super) fn apply_state(controller: &Gd<Node2D>, remote: &Gd<Object>) {
+    KEYS.with(|keys| {
+        let at = controller.clone().upcast::<Object>();
+        let Some(mut state) = held::<Object>(&at, &keys.state) else {
+            return;
+        };
+        for field in STATE {
+            state.set(field, &remote.get(field));
+        }
+        publish(controller);
+        let id: i64 = read(&at, &keys.entity_id);
+        if id != 0
+            && let Some(arena) = held::<Object>(&at, &keys.arena)
+            && let Some(bodies) = held::<Object>(&arena, &keys.grid)
+        {
+            let to = read(&state, &keys.position);
+            grid::place(&bodies, id, to, read(&state, &keys.radius));
         }
     });
 }

@@ -26,6 +26,11 @@ pub(crate) fn duplicate(command: &Obj) -> Option<Obj> {
     }
     Some(copy)
 }
+/// A fresh `GS2DCommand`.
+pub(crate) fn empty() -> Option<Obj> {
+    let mut script: Gd<godot::classes::Script> = load("res://addons/gs_2d/core/gs_2d_command.gd");
+    script.call("new", &[]).try_to::<Obj>().ok()
+}
 pub(crate) fn neutral(command: &mut Obj) {
     command.set("move", &Vector2::ZERO.to_variant());
     command.set("reach", &0.0f64.to_variant());
