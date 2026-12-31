@@ -3,7 +3,7 @@
 //! lamps are lit.
 
 pub(crate) mod box_hands;
-mod hands_watch;
+pub(crate) mod hands_watch;
 mod head_scale;
 #[cfg(all(feature = "zombie", feature = "survivors", feature = "present"))]
 pub(crate) mod hud;

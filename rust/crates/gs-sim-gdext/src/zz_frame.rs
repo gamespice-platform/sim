@@ -3,11 +3,14 @@
 //! (`_make_*`), each called only when its node is missing.
 
 use std::cell::Cell;
+mod flight;
 mod floor;
+mod gear;
 mod grips;
 mod hands;
 mod hud;
 pub(crate) mod prompt;
+mod sentry;
 pub(crate) mod slide;
 
 use godot::builtin::{AnyArray, AnyDictionary, EulerOrder};

@@ -32,7 +32,7 @@ fn script(view: &Obj, key: &str) -> Option<Obj> {
     None
 }
 
-fn scene(view: &Obj) -> Option<Gd<GSSimZombieScene>> {
+pub(super) fn scene(view: &Obj) -> Option<Gd<GSSimZombieScene>> {
     view.get("_scene").try_to().ok()
 }
 
@@ -61,13 +61,10 @@ fn remove(view: &mut Obj, id: i64) {
     }
 }
 
-fn mesh(view: &mut Obj, size: Vector3, colour: Color) -> Gd<Node3D> {
-    if VIEW.own(view) & 48 != 0 {
-        return view.call("_box", vslice![size, colour]).to();
-    }
+pub(super) fn material(view: &Obj, colour: Color) -> Gd<StandardMaterial3D> {
     let mut shapes = dict(view, "_materials");
     let key = colour.to_html();
-    let material = if let Some(m) = shapes.get(&key) {
+    if let Some(m) = shapes.get(&key) {
         m.to::<Gd<StandardMaterial3D>>()
     } else {
         let mut m = StandardMaterial3D::new_gd();
@@ -75,7 +72,14 @@ fn mesh(view: &mut Obj, size: Vector3, colour: Color) -> Gd<Node3D> {
         m.set_roughness(0.6);
         shapes.set(key, &m);
         m
-    };
+    }
+}
+
+pub(super) fn mesh(view: &mut Obj, size: Vector3, colour: Color) -> Gd<Node3D> {
+    if VIEW.own(view) & 48 != 0 {
+        return view.call("_box", vslice![size, colour]).to();
+    }
+    let material = material(view, colour);
     let mut shape = BoxMesh::new_gd();
     shape.set_size(size);
     let mut node = MeshInstance3D::new_alloc();

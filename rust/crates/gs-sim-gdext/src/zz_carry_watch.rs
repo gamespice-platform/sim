@@ -70,7 +70,7 @@ impl GSSimZzCarryWatch {
     /// Whether a `weight_*` setting of `config`, or the stacks of a box effect its `weight_modifiers` name, differ
     /// from the last call; true on the first.
     #[func]
-    fn moved(&mut self, config: Gd<Object>, effects: AnyArray) -> bool {
+    pub(crate) fn moved(&mut self, config: Gd<Object>, effects: AnyArray) -> bool {
         crate::calls::hit("GSSimZzCarryWatch.moved");
         let rules: Vec<Variant> = self.rules.iter().map(|rule| config.get(rule)).collect();
         let modifiers = rules[RULES.len() - 1].stringify().to_string();
@@ -192,7 +192,7 @@ fn modifiers(watch: &GSSimZzCarryWatch, carry: &mut Obj, specs: &str, effects: &
     }
 }
 
-fn sync(watch: &GSSimZzCarryWatch, layer: &mut Obj, config: &Obj, effects: &AnyArray) {
+pub(crate) fn sync(watch: &GSSimZzCarryWatch, layer: &mut Obj, config: &Obj, effects: &AnyArray) {
     let Ok(mut carry) = layer.get("carry").try_to::<Obj>() else {
         return;
     };

@@ -397,7 +397,7 @@ impl GSSimZombieScene {
 
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn add_turret(
+    pub(crate) fn add_turret(
         &mut self,
         id: i64,
         node: Gd<Node3D>,
@@ -427,7 +427,7 @@ impl GSSimZombieScene {
 
     /// Turns a sentry's barrel to [param target] and lights its flash. Returns the muzzle, or nil for one not drawn.
     #[func]
-    fn fire_turret(&mut self, id: i64, target: Vector3) -> Variant {
+    pub(crate) fn fire_turret(&mut self, id: i64, target: Vector3) -> Variant {
         crate::calls::hit("GSSimZombieScene.fire_turret");
         let Some(t) = self
             .turrets
@@ -451,7 +451,7 @@ impl GSSimZombieScene {
     }
 
     #[func]
-    fn remove_turret(&mut self, id: i64) {
+    pub(crate) fn remove_turret(&mut self, id: i64) {
         crate::calls::hit("GSSimZombieScene.remove_turret");
         self.turrets.retain_mut(|t| {
             if t.id == id {
@@ -462,7 +462,7 @@ impl GSSimZombieScene {
     }
 
     #[func]
-    fn throw(&mut self, id: i64, node: Gd<Node3D>, velocity: Vector3, kind: StringName) {
+    pub(crate) fn throw(&mut self, id: i64, node: Gd<Node3D>, velocity: Vector3, kind: StringName) {
         crate::calls::hit("GSSimZombieScene.throw");
         self.flying.retain(|t| t.id != id);
         let kind = kind.to_string();
@@ -480,7 +480,7 @@ impl GSSimZombieScene {
 
     /// It struck the world: its arc starts again from [param at].
     #[func]
-    fn bounce(&mut self, id: i64, at: Vector3, velocity: Vector3) {
+    pub(crate) fn bounce(&mut self, id: i64, at: Vector3, velocity: Vector3) {
         crate::calls::hit("GSSimZombieScene.bounce");
         if let Some(t) = self.flying.iter_mut().find(|t| t.id == id && !t.landed) {
             if t.node.is_instance_valid() {
@@ -492,7 +492,7 @@ impl GSSimZombieScene {
 
     /// Down at [param at]: it lies there if it [param stays], else it is gone. False for one not known.
     #[func]
-    fn land(&mut self, id: i64, at: Vector3, stays: bool) -> bool {
+    pub(crate) fn land(&mut self, id: i64, at: Vector3, stays: bool) -> bool {
         crate::calls::hit("GSSimZombieScene.land");
         let Some(i) = self.flying.iter().position(|t| t.id == id) else {
             return false;
@@ -512,7 +512,7 @@ impl GSSimZombieScene {
 
     /// Shows [param node] for [param seconds], its [param light] fading; a pipe or grenade lying there went off.
     #[func]
-    fn blast(&mut self, node: Gd<Node3D>, light: Gd<OmniLight3D>, seconds: f64) {
+    pub(crate) fn blast(&mut self, node: Gd<Node3D>, light: Gd<OmniLight3D>, seconds: f64) {
         crate::calls::hit("GSSimZombieScene.blast");
         let at = node.get_global_position();
         self.flying.retain_mut(|t| {

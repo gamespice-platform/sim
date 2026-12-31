@@ -139,7 +139,7 @@ fn held(who: &Obj) -> StringName {
     id
 }
 
-fn at(audio: &mut Obj, id: &StringName, where_: Vector3) -> bool {
+pub(crate) fn at(audio: &mut Obj, id: &StringName, where_: Vector3) -> bool {
     if says_again(audio, &["at"]) {
         return audio.call("at", &vslice![id, where_]).to::<i64>() != 0;
     }
@@ -551,7 +551,7 @@ impl GSSimZzHandsWatch {
     }
 
     #[func(gd_self)]
-    fn listen(this: Gd<Self>, node: Obj, armed: Obj) {
+    pub(crate) fn listen(this: Gd<Self>, node: Obj, armed: Obj) {
         let Some(mut rig) = object(armed.get("weapons")) else {
             return;
         };
