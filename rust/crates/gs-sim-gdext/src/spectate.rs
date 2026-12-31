@@ -422,16 +422,14 @@ static MANAGER: crate::stock::Stock = crate::stock::Stock::new(
         "_permitted_mode",
     ],
 );
-fn policy(manager: &Gd<Object>, rules: &Gd<Object>) -> i64 {
+fn policy(_manager: &Gd<Object>, rules: &Gd<Object>) -> i64 {
     static RULES: crate::stock::Stock = crate::stock::Stock::new(
         "gs_spectator_rules.gd",
         &["roaming_permitted", "forbids_everything"],
     );
-    if !RULES.extends(rules) || RULES.own(rules) != 0 {
-        return crate::game_frame::obj(manager, "native")
-            .map_or(0, |mut n| n.call("bits", vslice![rules]).to());
-    }
+    let own = RULES.own(rules);
     let force = rules.get("force_camera").to::<i64>();
+    let asks = |method: &str| rules.clone().call(method, &[]).booleanize();
     let bit = |field: &str, mask: i64| {
         if rules.get(field).booleanize() {
             mask
@@ -440,7 +438,9 @@ fn policy(manager: &Gd<Object>, rules: &Gd<Object>) -> i64 {
         }
     };
     bit("auto_retarget", 1)
-        | if force == 0 {
+        | if own & 1 != 0 {
+            i64::from(asks("roaming_permitted")) * 2
+        } else if force == 0 {
             bit("allow_roaming", 2)
         } else {
             0
@@ -450,7 +450,11 @@ fn policy(manager: &Gd<Object>, rules: &Gd<Object>) -> i64 {
         | bit("allow_unassigned", 16)
         | bit("cycle_includes_dead", 32)
         | if force == 1 { 64 } else { 0 }
-        | if force == 2 { 128 } else { 0 }
+        | i64::from(if own & 2 != 0 {
+            asks("forbids_everything")
+        } else {
+            force == 2
+        }) * 128
 }
 
 fn transition(
