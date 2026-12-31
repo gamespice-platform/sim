@@ -423,8 +423,9 @@ impl AnyArray {
         let from_type = self.array.element_type();
         let to_type = ElementType::of::<T>();
 
-        if from_type == to_type {
-            // SAFETY: just checked type.
+        // gs-sim patch: an untyped target takes every array, the same one and not a copy.
+        if !to_type.is_typed() || from_type == to_type {
+            // SAFETY: just checked type; an untyped handle reads everything and `set()`/`resize()` check its writes.
             let array = unsafe { self.array.assume_type::<T>() };
             Ok(array)
         } else {

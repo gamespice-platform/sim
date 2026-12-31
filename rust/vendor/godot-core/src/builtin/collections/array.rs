@@ -326,6 +326,13 @@ impl<T: Element> Array<T> {
         meta::arg_into_ref!(value: T);
         let variant = value.to_variant();
 
+        // gs-sim patch: see `is_untyped_handle_of_typed()`.
+        if self.is_untyped_handle_of_typed() {
+            self.to_variant()
+                .call("set", &[to_i64(index).to_variant(), variant]);
+            return;
+        }
+
         // SAFETY: `ptr_mut` just checked that the index is not out of bounds.
         unsafe { variant.move_into_var_ptr(ptr_mut) };
     }
@@ -482,6 +489,13 @@ impl<T: Element> Array<T> {
             // At the moment (Nov 2024), this can only happen for u64, which isn't a valid Array element type.
             // This could be changed to use clone() (if that doesn't panic) or store a variant without moving.
             let variant = value.to_variant();
+
+            // gs-sim patch: see `is_untyped_handle_of_typed()`.
+            if self.is_untyped_handle_of_typed() {
+                self.to_variant()
+                    .call("set", &[to_i64(i).to_variant(), variant]);
+                continue;
+            }
 
             let ptr_mut = self.ptr_mut(i);
 
@@ -954,12 +968,19 @@ impl<T: Element> Array<T> {
         Ok(())
     }
 
+    /// gs-sim patch: whether this is a `VarArray` whose array has an engine-side element type. Its writes go through
+    /// the engine's setter, which converts or refuses what does not fit; a raw write would break the type.
+    fn is_untyped_handle_of_typed(&self) -> bool {
+        !ElementType::of::<T>().is_typed() && self.element_type().is_typed()
+    }
+
     /// Checks that the inner array has the correct type set on it for storing elements of type `T`.
     fn with_checked_type(self) -> Result<Self, ConvertError> {
         let actual = self.element_type();
         let expected = ElementType::of::<T>();
 
-        if actual.is_compatible_with(&expected) {
+        // gs-sim patch: `VarArray` takes every array, as GDScript's `Array` does.
+        if !expected.is_typed() || actual.is_compatible_with(&expected) {
             Ok(self)
         } else {
             let mismatch = ArrayMismatch { expected, actual };

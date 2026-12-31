@@ -520,10 +520,24 @@ impl<K: Element, V: Element> Dictionary<K, V> {
     /// # Safety
     /// `key` must hold type `K` and `value` must hold type `V`.
     unsafe fn set_variant(&mut self, key: Variant, value: Variant) {
+        // gs-sim patch: an untyped handle may hold a typed dictionary (see `with_checked_type()`). The engine's own
+        // setter converts or refuses what does not fit its types; a raw write would break them.
+        if self.is_untyped_handle_of_typed() {
+            self.to_variant().call("set", &[key, value]);
+            return;
+        }
+
         let ptr = self.get_ptr_mut(key);
 
         // SAFETY: `get_ptr_mut` always returns a valid pointer (creates entry if key is absent).
         unsafe { value.move_into_var_ptr(ptr) };
+    }
+
+    /// gs-sim patch: whether this is a `VarDictionary` whose dictionary has engine-side key or value types.
+    fn is_untyped_handle_of_typed(&self) -> bool {
+        !ElementType::of::<K>().is_typed()
+            && !ElementType::of::<V>().is_typed()
+            && (self.key_element_type().is_typed() || self.value_element_type().is_typed())
     }
 
     /// Execute a function that creates a new dictionary, transferring cached element types if available.
@@ -546,8 +560,12 @@ impl<K: Element, V: Element> Dictionary<K, V> {
         let expected_key = ElementType::of::<K>();
         let expected_value = ElementType::of::<V>();
 
-        if actual_key.is_compatible_with(&expected_key)
-            && actual_value.is_compatible_with(&expected_value)
+        // gs-sim patch: `VarDictionary` takes every dictionary, as GDScript's `Dictionary` does.
+        let takes_any = !expected_key.is_typed() && !expected_value.is_typed();
+
+        if takes_any
+            || (actual_key.is_compatible_with(&expected_key)
+                && actual_value.is_compatible_with(&expected_value))
         {
             Ok(self)
         } else {
@@ -616,6 +634,9 @@ impl<K: Element, V: Element> Dictionary<K, V> {
 
         // If both are untyped (Variant), skip initialization.
         if !key_elem_ty.is_typed() && !value_elem_ty.is_typed() {
+            // gs-sim patch: known here, so `set_variant()` need not ask the engine about a new dictionary.
+            self.cached_key_type.get_or_init(|| key_elem_ty);
+            self.cached_value_type.get_or_init(|| value_elem_ty);
             return;
         }
 

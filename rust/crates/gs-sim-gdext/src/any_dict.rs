@@ -1,6 +1,6 @@
-//! Dictionaries from GDScript, typed or not. A `VarDictionary` parameter refuses a `Dictionary[K, V]` by aborting the
-//! process, and `try_to::<VarDictionary>` answers it as if it were not there, so both take an [`AnyDictionary`] and
-//! come here. An untyped one is used as it is; only a typed one is copied.
+//! Dictionaries from GDScript, typed or not. The binding's `VarDictionary` takes both (rust/vendor/godot-core, patched:
+//! upstream refuses a `Dictionary[K, V]`), so what these answer is the script's own dictionary and never a copy: what is
+//! written to it lands there, through the engine's setter when it is typed.
 
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary, Variant};
 use godot::meta::ToGodot;
@@ -42,7 +42,7 @@ fn copy(d: &AnyDictionary) -> VarDictionary {
     out
 }
 
-/// An array parameter, typed or not: `VarArray` refuses a typed one. A typed one is copied, its elements shared.
+/// An array parameter, typed or not, as the script's own array.
 pub(crate) fn array(a: AnyArray) -> VarArray {
     a.try_cast_var_array()
         .unwrap_or_else(|typed| typed.iter_shared().collect())

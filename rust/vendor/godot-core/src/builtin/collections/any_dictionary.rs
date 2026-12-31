@@ -380,8 +380,11 @@ impl AnyDictionary {
         let to_key_type = ElementType::of::<K>();
         let to_value_type = ElementType::of::<V>();
 
-        if from_key_type == to_key_type && from_value_type == to_value_type {
-            // SAFETY: just checked types match.
+        // gs-sim patch: an untyped target takes every dictionary, the same one and not a copy.
+        let takes_any = !to_key_type.is_typed() && !to_value_type.is_typed();
+
+        if takes_any || (from_key_type == to_key_type && from_value_type == to_value_type) {
+            // SAFETY: just checked types match; an untyped handle reads everything and `set_variant()` checks its writes.
             let dict = unsafe { std::mem::transmute::<VarDictionary, Dictionary<K, V>>(self.dict) };
             Ok(dict)
         } else {
