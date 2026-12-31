@@ -152,7 +152,7 @@ impl GSSimNetPullRoster {
     /// [param ids], the wire table of the carry words, given before a [method pull]: with it no script is asked what a
     /// played player carries.
     #[func]
-    fn carry_table(&mut self, ids: Array<StringName>) {
+    pub(crate) fn carry_table(&mut self, ids: Array<StringName>) {
         crate::calls::hit("GSSimNetPullRoster.carry_table");
         let same = |k: &Array<StringName>| is_same(&k.to_variant(), &ids.to_variant());
         if !self.ids.as_ref().is_some_and(same) {
@@ -165,7 +165,7 @@ impl GSSimNetPullRoster {
 
     /// Lets go of every net's row.
     #[func]
-    fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         crate::calls::hit("GSSimNetPullRoster.clear");
         if let Some(batch) = &mut self.batch {
             let mut batch = batch.bind_mut();
@@ -183,7 +183,7 @@ impl GSSimNetPullRoster {
     /// so by changing that. A net no longer in [param nets] loses its row.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn pull(
+    pub(crate) fn pull(
         &mut self,
         nets: AnyArray,
         tick: i64,
@@ -266,7 +266,7 @@ impl GSSimNetPullRoster {
 
     /// How many nets the last [method pull] pulled.
     #[func]
-    fn pulled(&self) -> i64 {
+    pub(crate) fn pulled(&self) -> i64 {
         crate::calls::hit("GSSimNetPullRoster.pulled");
         self.pulled
     }
@@ -291,6 +291,21 @@ impl GSSimNetPullRoster {
         let Some(script) = net.get_script() else {
             return false;
         };
+        #[cfg(feature = "motor")]
+        static ROSTER: crate::stock::Stock =
+            crate::stock::Stock::new("fc_net_pull_roster.gd", &["_is_plain"]);
+        #[cfg(feature = "motor")]
+        if self
+            .is_plain
+            .method_name()
+            .is_some_and(|m| m == "_is_plain")
+            && self
+                .is_plain
+                .object()
+                .is_some_and(|o| ROSTER.extends(&o) && ROSTER.own(&o) == 0)
+        {
+            return crate::fc_tick::player_net::stock(net, 2);
+        }
         let ask = &self.is_plain;
         *self.plain.entry(script.instance_id()).or_insert_with(|| {
             ask.call(&[net.to_variant()])

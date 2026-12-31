@@ -1073,3 +1073,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1068 | Apply round protection, freeze modifiers and trace bindings directly in Rust. |
 | 1069 | Settle counter receipts, session holds, schema and tracker signals natively. |
 | 1070 | Set up and release killcam views, weapon selection and recoil in Rust. |
+| 1071 | Call native command, spacing, bot and snapshot batches directly from the server tick. |

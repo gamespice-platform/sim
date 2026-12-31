@@ -46,17 +46,28 @@ impl Commands {
         let lap = probe.lap("bc_bots", lap);
         let mut told = PackedInt64Array::new();
         if let Some(mut native) = object(bridge, "_roster_bots").and_then(|mut r| made(&mut r)) {
-            let args = [
-                bridge.get("_behaviours"),
-                table.clone(),
-                bridge.get("_bot_minds"),
-                to.is_some().to_variant(),
-            ];
-            told = native.call("table", &args).try_to().unwrap_or_default();
+            #[cfg(feature = "coast")]
+            if let Ok(roster) = native
+                .clone()
+                .try_cast::<crate::roster_bots::GSSimRosterBots>()
+            {
+                told = roster.bind().table(
+                    bridge.get("_behaviours").to(),
+                    table.to(),
+                    bridge.get("_bot_minds").to(),
+                    to.is_some(),
+                );
+            } else {
+                told = read_table(&mut native, bridge, &table, to.is_some());
+            }
+            #[cfg(not(feature = "coast"))]
+            {
+                told = read_table(&mut native, bridge, &table, to.is_some());
+            }
         }
         probe.lap("bc_table", lap);
         if let (Some(mut to), Some(mut walk)) = (to, object(bridge, "FcWalkTold"))
-            && (told.is_empty() || to.call("tell_commands", &[told.to_variant()]).booleanize())
+            && (told.is_empty() || tell(&mut to, told))
         {
             walk.set("live", &to.to_variant());
         }
@@ -76,8 +87,12 @@ impl Commands {
         let mut walk = object(bridge, "FcWalkTold")?;
         walk.set("live", &Variant::nil());
         if self.tells.get().is_none() {
-            self.tells
-                .set(Some(walk.call("available", &[]).booleanize()));
+            let available = godot::classes::ClassDb::singleton()
+                .class_has_method("GSSimBotTable", "tell_to")
+                && godot::classes::ClassDb::singleton()
+                    .class_has_method("GSSimPlayerState", "moved_told");
+            self.tells.set(Some(available));
+            walk.set("_ok", &i64::from(available).to_variant());
         }
         let resident =
             object(&walk, "FcPlayerRow").is_some_and(|row| row.get("resident").booleanize());
@@ -86,6 +101,19 @@ impl Commands {
             .filter(|_| resident && self.tells.get() == Some(true));
         walk.set("to", &to.to_variant());
         if let Some(to) = &mut to {
+            #[cfg(all(
+                feature = "players",
+                feature = "events",
+                feature = "weapon",
+                feature = "volumes"
+            ))]
+            if let Ok(mut state) = to
+                .clone()
+                .try_cast::<crate::player_state::GSSimPlayerState>()
+            {
+                state.bind_mut().begin_told();
+                return Some(to.clone());
+            }
             to.call("begin_told", &[]);
         }
         to
@@ -129,7 +157,18 @@ impl Commands {
                     (rate as f64).to_variant(),
                     out.to_variant(),
                 ];
-                native.call("think_all", &args);
+                if let Ok(tick_native) = native.clone().try_cast::<super::bots::GSSimFcBotTick>() {
+                    tick_native.bind().think_all(
+                        game.clone(),
+                        driven.players.to_variant(),
+                        driven.minds.to_variant(),
+                        tick,
+                        rate as f64,
+                        out.to_variant(),
+                    );
+                } else {
+                    native.call("think_all", &args);
+                }
             }
             since = Probe::now();
             write(bridge, game, &mut late, &driven, &out.to_variant());
@@ -157,6 +196,22 @@ fn gather(bridge: &mut Gd<Object>, tick: i64) -> Option<Driven> {
             lists[1].clone(),
             lists[2].clone(),
         ];
+        #[cfg(feature = "coast")]
+        if let Ok(roster) = native
+            .clone()
+            .try_cast::<crate::roster_bots::GSSimRosterBots>()
+        {
+            roster.bind().gather(
+                args[0].to(),
+                args[1].to(),
+                args[2].clone(),
+                args[3].clone(),
+                args[4].clone(),
+            );
+        } else {
+            native.call("gather", &args);
+        }
+        #[cfg(not(feature = "coast"))]
         native.call("gather", &args);
     }
     if bridge.get("bots_scripted").booleanize() {
@@ -206,20 +261,106 @@ fn write(
             radius.clone(),
             weight.clone(),
         ];
-        passed = int(&native.call("drive_made", &args)) >= 0;
+        #[cfg(feature = "crowd")]
+        if let Ok(mut stock) = native
+            .clone()
+            .try_cast::<crate::bot_spacing::GSSimBotSpacing>()
+        {
+            passed = stock.bind_mut().drive_made(
+                game.to(),
+                bots.to(),
+                bots.to(),
+                nets.to(),
+                out.to(),
+                turned.to(),
+                radius.to(),
+                weight.to(),
+            ) >= 0;
+        } else {
+            passed = int(&native.call("drive_made", &args)) >= 0;
+        }
+        #[cfg(not(feature = "crowd"))]
+        {
+            passed = int(&native.call("drive_made", &args)) >= 0;
+        }
     }
     if !passed {
         let Some(mut pairs) = object(bridge, "_roster_bots").and_then(|mut r| made(&mut r)) else {
             return;
         };
-        pairs.call("drive", &[nets.clone(), out.clone()]);
+        #[cfg(feature = "coast")]
+        if let Ok(roster) = pairs
+            .clone()
+            .try_cast::<crate::roster_bots::GSSimRosterBots>()
+        {
+            roster.bind().drive(nets.to(), out.to());
+        } else {
+            pairs.call("drive", vslice![nets, out]);
+        }
+        #[cfg(not(feature = "coast"))]
+        pairs.call("drive", vslice![nets, out]);
         let Some(native) = &mut native else {
             return;
         };
         let args = [game, bots.clone(), bots, nets, turned, radius, weight];
-        passed = int(&native.call("drive", &args)) >= 0;
+        #[cfg(feature = "crowd")]
+        if let Ok(mut stock) = native
+            .clone()
+            .try_cast::<crate::bot_spacing::GSSimBotSpacing>()
+        {
+            passed = stock.bind_mut().drive(
+                args[0].to(),
+                args[1].to(),
+                args[2].to(),
+                args[3].to(),
+                args[4].to(),
+                args[5].to(),
+                args[6].to(),
+            ) >= 0;
+        } else {
+            passed = int(&native.call("drive", &args)) >= 0;
+        }
+        #[cfg(not(feature = "crowd"))]
+        {
+            passed = int(&native.call("drive", &args)) >= 0;
+        }
     }
     if passed {
         count(&mut spacing, "native_passes", 1);
     }
+}
+
+fn read_table(
+    native: &mut Gd<Object>,
+    bridge: &Gd<Object>,
+    table: &Variant,
+    tell: bool,
+) -> PackedInt64Array {
+    native
+        .call(
+            "table",
+            vslice![
+                bridge.get("_behaviours"),
+                table,
+                bridge.get("_bot_minds"),
+                tell
+            ],
+        )
+        .try_to()
+        .unwrap_or_default()
+}
+fn tell(to: &mut Gd<Object>, told: PackedInt64Array) -> bool {
+    #[cfg(all(
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "volumes"
+    ))]
+    if let Ok(mut state) = to
+        .clone()
+        .try_cast::<crate::player_state::GSSimPlayerState>()
+    {
+        return state.bind_mut().tell_commands(told);
+    }
+    to.call("tell_commands", vslice![told]).booleanize()
 }

@@ -45,7 +45,7 @@ impl GSSimFcTickNet {
     /// Returns how many pulled. `roster` is a FcNetPullRoster, `roles` and `phases` the scripts whose statics are read.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn pull_all(
+    pub(crate) fn pull_all(
         &mut self,
         mut roster: Gd<Object>,
         batch: Variant,
@@ -65,7 +65,17 @@ impl GSSimFcTickNet {
             let start = if timing { now_us() } else { 0 };
             let ids = super::player_net::wire_ids(&mut roles).to_variant();
             if ids != self.wire {
-                batch.call("set_wire_ids", std::slice::from_ref(&ids));
+                #[cfg(feature = "net_pull_batch")]
+                if let Ok(mut native) = batch
+                    .clone()
+                    .try_cast::<crate::net_pull_batch::GSSimFpsNetPullBatch>()
+                {
+                    native.bind_mut().set_wire_ids(ids.to());
+                } else {
+                    batch.call("set_wire_ids", vslice![ids]);
+                }
+                #[cfg(not(feature = "net_pull_batch"))]
+                batch.call("set_wire_ids", vslice![ids]);
                 self.wire = ids.clone();
             }
             (left, taken) = self.pull_rows(&mut roster, &batch, &nets, tick, timer_scale, ids);
@@ -140,6 +150,39 @@ impl GSSimFcTickNet {
             return (None, 0);
         };
         let hold = first.get("hold_subquantum").booleanize();
+        #[cfg(all(feature = "net_pull_batch", feature = "players", feature = "events"))]
+        if let (Ok(mut stock), Ok(batch), Ok(table)) = (
+            native
+                .clone()
+                .try_cast::<crate::net_pull_roster::GSSimNetPullRoster>(),
+            batch
+                .clone()
+                .try_cast::<crate::net_pull_batch::GSSimFpsNetPullBatch>(),
+            table
+                .clone()
+                .try_cast::<crate::player_state::GSSimPlayerState>(),
+        ) {
+            let mut stock = stock.bind_mut();
+            if hold != self.hold {
+                stock.clear();
+                self.hold = hold;
+            }
+            let bridge = first.get("bridge");
+            let gates = i64::from(hold) * HOLD
+                + i64::from(first.get("skip_idle_pull").booleanize()) * SKIP_IDLE
+                + DUE * i64::from(snapshot_due(&bridge));
+            stock.carry_table(wire.to());
+            let left = stock.pull(
+                nets.clone(),
+                tick,
+                as_object(&bridge),
+                batch,
+                table,
+                gates,
+                timer_scale,
+            );
+            return (Some(left), stock.pulled());
+        }
         if hold != self.hold {
             // Every row was written with the other widths.
             native.call("clear", &[]);

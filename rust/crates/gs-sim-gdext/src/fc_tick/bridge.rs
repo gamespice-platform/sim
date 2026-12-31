@@ -124,7 +124,19 @@ impl GSSimFcBridge {
         bridge.set("settled_tick", &(-1).to_variant());
         let since = Probe::now();
         if let Some(mut gate) = path(&bridge, &["game", "tick_gate"]) {
-            gate.call("open", &[]);
+            static GATE: Stock = Stock::new("gs_tick_gate.gd", &["open"]);
+            if !GATE.extends(&gate) || GATE.own(&gate) != 0 {
+                gate.call("open", &[]);
+            } else {
+                let pending = gate.get("_calls").to::<Array<Callable>>();
+                if !pending.is_empty() {
+                    gate.set("_calls", &Array::<Callable>::new().to_variant());
+                    for call in pending.iter_shared().filter(Callable::is_valid) {
+                        call.call(&[]);
+                    }
+                }
+                gate.emit_signal("opened", &[]);
+            }
         }
         let kinds = self.kinds(&bridge);
         if let Some(kinds) = kinds {
@@ -295,8 +307,17 @@ impl GSSimFcBridge {
         // The toys where the physics left them, after every player's turn and before the snapshot.
         let since = Probe::now();
         if let Some(mut mirror) = self.mirror(bridge) {
-            mirror.call("pull_list", &[bridge.get("_toy_nets")]);
-            mirror.call("pull_all", &[bridge.get("_monster_nets")]);
+            if let Ok(stock) = mirror
+                .clone()
+                .try_cast::<crate::body_mirror::GSSimBodyMirror>()
+            {
+                let stock = stock.bind();
+                stock.pull_list(bridge.get("_toy_nets").to());
+                stock.pull_all(bridge.get("_monster_nets").to());
+            } else {
+                mirror.call("pull_list", &[bridge.get("_toy_nets")]);
+                mirror.call("pull_all", &[bridge.get("_monster_nets")]);
+            }
         }
         probe.add("srv_pulls", since);
         let since = Probe::now();
@@ -331,7 +352,11 @@ impl GSSimFcBridge {
         ) else {
             return;
         };
-        let native = batch.call("native", &[]);
+        let native = if !batch.get("_native_tried").booleanize() {
+            batch.call("native", &[])
+        } else {
+            batch.get("_native")
+        };
         let scale = global("GSFpsNetSync").map_or(0.0, |sync| float(&sync.get("timer_scale")));
         let mut all = VarArray::new();
         for net in nets.values_shared() {
@@ -353,7 +378,19 @@ impl GSSimFcBridge {
             US_PULL.to_variant(),
             SNAPSHOTS.to_variant(),
         ];
-        pulls.call("pull_all", &args);
+        if let Ok(roster) = args[0].try_to::<Gd<Object>>() {
+            pulls.bind_mut().pull_all(
+                roster,
+                args[1].clone(),
+                args[2].to(),
+                tick,
+                scale,
+                roles,
+                phases,
+                US_PULL,
+                SNAPSHOTS,
+            );
+        }
     }
 
     fn ctf(&self, bridge: &mut Gd<Object>, peer: i64, tick: i64, force: bool) {

@@ -172,7 +172,7 @@ impl GSSimRosterBots {
     /// The bots of [param minds] (a mind by session id) whose net in [param nets] has a player: the net, the player and the
     /// mind of each, added to three empty script arrays in that order.
     #[func]
-    fn gather(
+    pub(crate) fn gather(
         &self,
         minds: AnyDictionary,
         nets: AnyDictionary,
@@ -538,7 +538,7 @@ impl GSSimRosterBots {
 
     /// Leaves each bot's command pair of [param made] in its net, as a command seen without lag.
     #[func]
-    fn drive(&self, driven: AnyArray, made: AnyArray) {
+    pub(crate) fn drive(&self, driven: AnyArray, made: AnyArray) {
         crate::calls::hit("GSSimRosterBots.drive");
         let k = &self.k;
         for (net, pair) in driven.iter_shared().zip(made.iter_shared()) {
@@ -561,7 +561,7 @@ impl GSSimRosterBots {
     /// Each net's command row, filled in place, into [param out] by player id. Returns the player id, buttons and wanted slot
     /// of each that is not in [param bots], or nothing without [param tell].
     #[func]
-    fn table(
+    pub(crate) fn table(
         &self,
         nets: AnyDictionary,
         mut out: VarDictionary,

@@ -107,7 +107,7 @@ impl GSSimBotSpacing {
     /// view lag.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn drive(
+    pub(crate) fn drive(
         &mut self,
         game: Gd<Object>,
         players: AnyArray,
@@ -146,7 +146,7 @@ impl GSSimBotSpacing {
     /// -1 with nothing written when an object is not what it should be.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn drive_made(
+    pub(crate) fn drive_made(
         &mut self,
         game: Gd<Object>,
         players: AnyArray,

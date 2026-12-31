@@ -21,7 +21,7 @@ impl GSSimPlayerState {
 impl GSSimPlayerState {
     /// Forgets the commands told so far: call it once a tick, before anyone makes one (API 16).
     #[func]
-    fn begin_told(&mut self) {
+    pub(crate) fn begin_told(&mut self) {
         crate::calls::hit("GSSimPlayerState.begin_told");
         self.told.begin();
     }
@@ -29,7 +29,7 @@ impl GSSimPlayerState {
     /// This tick's weapon commands as `player id, buttons, wanted slot` each; an id without a row is skipped. False, with
     /// nothing taken, when the values do not line up.
     #[func]
-    fn tell_commands(&mut self, commands: PackedInt64Array) -> bool {
+    pub(crate) fn tell_commands(&mut self, commands: PackedInt64Array) -> bool {
         crate::calls::hit("GSSimPlayerState.tell_commands");
         let (rows, rest) = commands.as_slice().as_chunks::<TOLD>();
         if !rest.is_empty() {

@@ -125,7 +125,7 @@ impl GSSimFcBotTick {
     /// FcBotThreads.think_all: a command pair into `out` for every bot of `players`.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn think_all(
+    pub(crate) fn think_all(
         &self,
         game: Gd<Object>,
         players: Variant,
