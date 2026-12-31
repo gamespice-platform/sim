@@ -489,3 +489,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 484 | Run Wipeout roster movement, replay, hazards and course poses natively. |
 | 485 | Run native idle posts, drop sweeps, jail checks and thrown knife ticks. |
 | 486 | Drive network clock reads, sync and sampling in Rust. |
+| 487 | Move identity pose, authority, registry and despawn handling into Rust. |

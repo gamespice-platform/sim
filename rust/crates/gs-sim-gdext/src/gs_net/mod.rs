@@ -23,6 +23,8 @@ pub(crate) mod player_work;
 pub(crate) mod predict_roster;
 #[cfg(feature = "net_core")]
 pub(crate) mod receive;
+#[cfg(feature = "net_core")]
+pub(crate) mod registry;
 #[cfg(any(feature = "snapshot", feature = "predict"))]
 mod seat_behaviour;
 #[cfg(feature = "snapshot")]
