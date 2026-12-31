@@ -7,6 +7,7 @@ mod layout;
 #[cfg(feature = "present")]
 mod net_stat;
 pub(crate) mod overlays;
+mod pack_art;
 mod panels;
 mod scoreboard;
 use crate::game_frame::obj;
