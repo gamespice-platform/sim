@@ -46,7 +46,7 @@ pub(super) fn grid(world: &Obj) -> Option<Gd<GSSimGrid2D>> {
     }
     grid.call("native", &[]).try_to().ok()
 }
-fn rules(world: &Obj) -> Option<Obj> {
+pub(super) fn rules(world: &Obj) -> Option<Obj> {
     obj(&obj(world, "tunables")?, "mass_rules")
 }
 fn simulate(world: &mut Obj, commands: AnyDictionary, delta: f64) {

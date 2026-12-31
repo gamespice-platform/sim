@@ -305,7 +305,7 @@ fn carry(bridge: &Obj, id: i64) {
     }
     tell(bridge, peer, 12, &PackedByteArray::from(w.bytes));
 }
-fn hazard(
+pub(super) fn hazard(
     bridge: &Obj,
     peer: Option<i64>,
     id: i64,

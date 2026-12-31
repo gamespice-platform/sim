@@ -19,6 +19,7 @@ pub(crate) mod events;
 mod field;
 mod input;
 pub(crate) mod interest;
+pub(crate) mod module;
 mod render;
 mod snapshots;
 mod world;

@@ -139,7 +139,7 @@ impl GSSimHunger {
     /// block puts the piece outside itself and takes the speed into it away. The bursts, two numbers each: the
     /// monster's place in `monsters` and the piece's id.
     #[func]
-    fn hazards(
+    pub(crate) fn hazards(
         &mut self,
         monsters: AnyArray,
         places: PackedVector3Array,

@@ -158,6 +158,10 @@ impl GSSimGameFrame {
             Self::seats(roster);
         }
         let own = MODULE.own(&module);
+        #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+        if !crate::gs_net::hungry::module::can_tick(&module) {
+            return;
+        }
         if own & CAN_TICK != 0 && !told(&mut module, "_can_tick") {
             return;
         }
@@ -321,6 +325,10 @@ impl GSSimGameFrame {
         }
         #[cfg(feature = "survivors")]
         if crate::round_module::tick(&module, delta) {
+            return;
+        }
+        #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+        if crate::gs_net::hungry::module::tick(&mut module) {
             return;
         }
         if crate::vote_tick::module(&module, delta) {

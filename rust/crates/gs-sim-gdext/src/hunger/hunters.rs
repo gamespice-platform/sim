@@ -122,7 +122,7 @@ impl GSSimHunger {
     /// Everybody a hunter may notice: ids, places on the plane, loudness, and one less how hunted each is. `masses` is
     /// each kind's mass; only a hunter heavy enough to eat somebody presses on them, out to `reach`.
     #[func]
-    fn hunted(
+    pub(crate) fn hunted(
         &mut self,
         monsters: AnyArray,
         hunters: AnyDictionary,
@@ -162,7 +162,7 @@ impl GSSimHunger {
     /// `monsters`, the piece's id, and 1 where the piece eats the hunter or 0 where the hunter eats it. One meeting a
     /// hunter and monster, on the first piece that either could eat.
     #[func]
-    fn bites(
+    pub(crate) fn bites(
         &mut self,
         monsters: AnyArray,
         hunters: AnyDictionary,

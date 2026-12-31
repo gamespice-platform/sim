@@ -201,7 +201,7 @@ impl GSSimHungerBody {
     /// Pushes the living hunters among `npcs` out of the rocks and back inside `arena`. `masses` is each kind's mass,
     /// which is what a hunter's size is drawn from.
     #[func]
-    fn keep_hunters_clear(
+    pub(crate) fn keep_hunters_clear(
         &mut self,
         npcs: AnyArray,
         masses: AnyDictionary,
@@ -236,7 +236,12 @@ impl GSSimHungerBody {
     /// Writes where each living hunter stands into its row of `hunters` (wire id to `at`), by the NPC `instances`
     /// names for it.
     #[func]
-    fn place_hunters(&self, hunters: AnyDictionary, instances: AnyDictionary, npcs: AnyArray) {
+    pub(crate) fn place_hunters(
+        &self,
+        hunters: AnyDictionary,
+        instances: AnyDictionary,
+        npcs: AnyArray,
+    ) {
         crate::calls::hit("GSSimHungerBody.place_hunters");
         let mut stands: HashMap<i64, Vector2> = HashMap::with_capacity(npcs.len());
         for npc in npcs.iter_shared() {
