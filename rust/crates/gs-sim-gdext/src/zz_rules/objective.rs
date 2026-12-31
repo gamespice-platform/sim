@@ -166,7 +166,7 @@ impl GSSimZzRules {
     }
 
     #[func]
-    fn clear_gate(map: Obj, gate: GString) {
+    pub(crate) fn clear_gate(map: Obj, gate: GString) {
         let mut gates = map.get("_gates").to::<VarDictionary>();
         let Some(row) = gates
             .get(&gate)

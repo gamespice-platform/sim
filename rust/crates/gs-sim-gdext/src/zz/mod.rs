@@ -37,7 +37,7 @@ mod bots_steer;
     feature = "threat",
     feature = "brain"
 ))]
-mod boards;
+pub(crate) mod boards;
 mod bones;
 #[cfg(all(
     feature = "survivors",

@@ -48,6 +48,23 @@ fn material(map: &Obj) -> Option<Obj> {
     None
 }
 
+pub(crate) fn apply(game: &mut Obj, id: GString, fraction: f64, intact: bool) {
+    static APPLY: Stock = Stock::new("zz_game.gd", &["apply_barricade"]);
+    if !APPLY.extends(game) || APPLY.own(game) != 0 {
+        game.call("apply_barricade", vslice![id, fraction, intact]);
+        return;
+    }
+    let Some(mut row) = entry(game, "barricades", &id).filter(|row| !row.is_empty()) else {
+        return;
+    };
+    let health = crate::game_frame::float(&row.at("max")) * fraction;
+    row.set("health", health);
+    row.set("intact", intact);
+    if let Some(mut map) = obj(game, "map") {
+        show(&mut map, &id, intact, fraction);
+    }
+}
+
 fn show(map: &mut Obj, id: &GString, intact: bool, fraction: f64) {
     if MAP.own(map) & 1 != 0 {
         map.call("set_barricade", vslice![id, intact, fraction]);

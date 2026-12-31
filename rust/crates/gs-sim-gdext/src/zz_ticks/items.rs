@@ -127,6 +127,71 @@ fn change(bridge: Obj, id: i64) {
     );
 }
 
+fn support(map: &mut Obj, index: i64) {
+    static MAP: crate::stock::Stock = crate::stock::Stock::new("zz_map.gd", &["break_support"]);
+    if !MAP.extends(map) || MAP.own(map) != 0 {
+        map.call("break_support", vslice![index]);
+        return;
+    }
+    let Some(mut support) = map
+        .get("supports")
+        .try_to::<Array<Obj>>()
+        .ok()
+        .and_then(|all| all.get(index as usize))
+    else {
+        return;
+    };
+    if crate::zz_own::says_again(&support, &["apply_broken", "_go"]) {
+        support.call("apply_broken", &[]);
+    } else {
+        crate::zz_shot_hits::props::broken(&mut support, Vector3::ZERO);
+    }
+}
+
+fn npc_net_id(bridge: &mut Obj, entity: i64) -> i64 {
+    static BRIDGE: crate::stock::Stock =
+        crate::stock::Stock::new("zz_net_bridge.gd", &["_npc_net_id"]);
+    if !BRIDGE.extends(bridge) || BRIDGE.own(bridge) != 0 {
+        return real(&bridge.call("_npc_net_id", vslice![entity])) as i64;
+    }
+    let Some(mut horde) = obj(bridge, "game").and_then(|game| obj(&game, "horde")) else {
+        return 0;
+    };
+    let npc = if crate::zz_own::says_again(&horde, &["npc_for_entity"]) {
+        horde
+            .call("npc_for_entity", vslice![entity])
+            .try_to::<Obj>()
+            .ok()
+    } else {
+        crate::zz_asks::dict(&horde, "_by_entity")
+            .get(entity)
+            .and_then(|v| v.try_to::<Obj>().ok())
+    };
+    npc.and_then(|npc| crate::zz_asks::dict(bridge, "_zombie_nets").get(int(&npc, "instance_id")))
+        .and_then(|v| v.try_to::<Obj>().ok())
+        .and_then(|net| obj(&net, "identity"))
+        .map_or(0, |identity| int(&identity, "net_id"))
+}
+
+fn loot_label(loot: &mut Obj, kind: &StringName, item: &StringName) -> Variant {
+    static LOOT: crate::stock::Stock = crate::stock::Stock::new("zz_loot.gd", &["shown"]);
+    if !LOOT.extends(loot) || LOOT.own(loot) != 0 {
+        return loot.call("shown", vslice![kind, item]);
+    }
+    if kind == &StringName::from("box")
+        && let Some(game) = obj(loot, "game")
+        && let Some(mut boxes) = obj(&game, "boxes")
+    {
+        if crate::zz_own::says_again(&boxes, &["shown_item"]) {
+            return boxes.call("shown_item", vslice![item]);
+        }
+        if obj(&game, "config").is_some_and(|config| !config.get("box_labels").booleanize()) {
+            return StringName::from("unknown").to_variant();
+        }
+    }
+    item.to_variant()
+}
+
 pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reader) -> bool {
     match kind {
         4 => {
@@ -134,7 +199,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
             let team = r.read_varint().to_variant();
             if !r.exhausted {
                 let key = StringName::from(format!("u{id}").as_str()).to_variant();
-                game.get("sides").call("set", &[key.clone(), team.clone()]);
+                crate::zz_asks::dict(game, "sides").set(&key, &team);
                 if let Some(mut player) = crate::zz_asks::player(game, &key) {
                     player.set("team", &team);
                 }
@@ -166,7 +231,20 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
                 if began {
                     game.set("phase_elapsed", &0.0.to_variant());
                     game.set("survival_elapsed", &0.0.to_variant());
-                    game.call("_reset_objectives", &[]);
+                    if crate::zz_own::says_again(game, &["_reset_objectives"]) {
+                        game.call("_reset_objectives", &[]);
+                    } else {
+                        let count = crate::zz_asks::dict(game, "map_doc")
+                            .get("objectives")
+                            .and_then(|v| v.try_to::<godot::builtin::AnyArray>().ok())
+                            .map_or(0, |rows| rows.len());
+                        let mut states = game.get("objective_states").to::<Array<StringName>>();
+                        let mut progress = game.get("objective_progress").to::<Array<f64>>();
+                        states.clear();
+                        progress.clear();
+                        states.resize(count, &StringName::from("waiting"));
+                        progress.resize(count, 0.);
+                    }
                 }
                 bridge.emit_signal(
                     "round_changed",
@@ -185,13 +263,20 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
             if !r.exhausted {
                 let key = StringName::from(format!("u{id}").as_str()).to_variant();
                 if let Some(mut player) = crate::zz_asks::player(game, &key) {
+                    let mut dealt = player.get("dealt").to::<Array<StringName>>();
+                    let round = game.get("round_number");
                     if weapon.is_empty() {
-                        player.get("dealt").call("clear", &[]);
+                        dealt.clear();
+                    } else if crate::zz_own::says_again(&player, &["note_dealt"]) {
+                        player.call("note_dealt", &[weapon.to_variant(), round]);
                     } else {
-                        player.call(
-                            "note_dealt",
-                            &[weapon.to_variant(), game.get("round_number")],
-                        );
+                        if player.get("dealt_round") != round {
+                            dealt.clear();
+                            player.set("dealt_round", &round);
+                        }
+                        if !dealt.contains(&weapon) {
+                            dealt.push(&weapon);
+                        }
                     }
                 }
                 bridge.emit_signal("armed_received", &[id.to_variant(), weapon.to_variant()]);
@@ -305,6 +390,13 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
             if !r.exhausted
                 && let Some(mut map) = obj(game, "map")
             {
+                #[cfg(feature = "survivors")]
+                if !crate::zz_own::says_again(&map, &["open_gate"]) {
+                    crate::zz_rules::GSSimZzRules::clear_gate(map, gate.to());
+                } else {
+                    map.call("open_gate", std::slice::from_ref(&gate));
+                }
+                #[cfg(not(feature = "survivors"))]
                 map.call("open_gate", std::slice::from_ref(&gate));
                 bridge.emit_signal("gate_received", &[gate]);
             }
@@ -314,10 +406,20 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
             let fraction = r.read_bits(8) as f64 / 255.0;
             let intact = r.read_bits(1) != 0;
             if !r.exhausted {
-                game.call(
-                    "apply_barricade",
-                    &[id.to_variant(), fraction.to_variant(), intact.to_variant()],
-                );
+                #[cfg(all(
+                    feature = "survivors",
+                    feature = "crowd",
+                    feature = "threat",
+                    feature = "brain"
+                ))]
+                crate::zz::boards::apply(game, id, fraction, intact);
+                #[cfg(not(all(
+                    feature = "survivors",
+                    feature = "crowd",
+                    feature = "threat",
+                    feature = "brain"
+                )))]
+                game.call("apply_barricade", vslice![id, fraction, intact]);
             }
         }
         38 => {
@@ -369,7 +471,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
             if !r.exhausted
                 && let Some(mut map) = obj(game, "map")
             {
-                map.call("break_support", std::slice::from_ref(&id));
+                support(&mut map, id.to());
                 bridge.emit_signal("support_received", &[id]);
             }
         }
@@ -484,7 +586,7 @@ impl GSSimZzNetworkNode {
     #[func(gd_self)]
     fn _on_pin(this: Gd<Self>, victim: StringName, kind: StringName, attacker: i64) {
         let mut bridge = this.upcast::<Object>();
-        let npc = real(&bridge.call("_npc_net_id", &[attacker.to_variant()])) as i64;
+        let npc = npc_net_id(&mut bridge, attacker);
         let mut w = Writer::new();
         w.write_varint(session(&victim));
         w.write_varint(npc);
@@ -509,8 +611,16 @@ impl GSSimZzNetworkNode {
         let Some(mut loot) = obj(&bridge, "game").and_then(|game| obj(&game, "loot")) else {
             return;
         };
-        let shown = loot.call("shown", &[kind.to_variant(), item.to_variant()]);
-        let price = real(&loot.call("price_of", &[id.to_variant()])) as i64;
+        let shown = loot_label(&mut loot, &kind, &item);
+        let price = if crate::zz_own::says_again(&loot, &["price_of"]) {
+            real(&loot.call("price_of", vslice![id])) as i64
+        } else {
+            crate::zz_asks::dict(&loot, "entries")
+                .get(id)
+                .and_then(|v| v.try_to::<VarDictionary>().ok())
+                .and_then(|row| row.get("price"))
+                .map_or(0, |v| real(&v) as i64)
+        };
         let mut w = Writer::new();
         w.write_varint(id);
         write_text(&mut w, &kind.to_string(), 64);

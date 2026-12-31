@@ -286,10 +286,17 @@ pub(super) fn support(
         best.emit_signal("damaged", &vslice![left]);
         return;
     }
+    broken(&mut best, at);
+}
+
+pub(crate) fn broken(best: &mut Obj, at: Vector3) {
+    if best.get("_broken").booleanize() {
+        return;
+    }
     best.set("_broken", &true.to_variant());
     best.set("health", &0.0f64.to_variant());
     best.set("collision_layer", &0i64.to_variant());
-    if let Some(mut visual) = object(&best, "visual").filter(Gd::is_instance_valid) {
+    if let Some(mut visual) = object(best, "visual").filter(Gd::is_instance_valid) {
         visual.set("visible", &false.to_variant())
     }
     best.emit_signal("broken", &vslice![best.get("holds"), at]);
