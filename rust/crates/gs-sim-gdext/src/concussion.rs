@@ -2,6 +2,7 @@
 
 #[cfg(feature = "figure")]
 use crate::fc_client::views::GSSimFcHurtSwayNode;
+use godot::classes::World3D;
 use godot::prelude::*;
 use gs_sim_present::concussion::{self, Concussion};
 

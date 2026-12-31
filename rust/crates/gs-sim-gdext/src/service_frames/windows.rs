@@ -3,8 +3,8 @@ use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;
 use godot::classes::{
-    CanvasLayer, ICanvasLayer, IControl, Input, InputEvent, InputEventKey, InputEventMouseMotion,
-    InputMap, Os, input::MouseMode,
+    CanvasLayer, Control, ICanvasLayer, IControl, Input, InputEvent, InputEventKey,
+    InputEventMouseMotion, InputMap, Os, input::MouseMode,
 };
 use godot::global::Key;
 use godot::prelude::*;

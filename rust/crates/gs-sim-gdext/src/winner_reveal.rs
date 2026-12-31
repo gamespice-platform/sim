@@ -5,8 +5,8 @@ use crate::{
 };
 use godot::{
     classes::{
-        Camera3D, CanvasLayer, ColorRect, CpuParticles2D, InputEvent, InputMap, Label, SubViewport,
-        Timer, sub_viewport::UpdateMode,
+        Camera3D, CanvasLayer, ColorRect, Control, CpuParticles2D, InputEvent, InputMap, Label,
+        SubViewport, Timer, sub_viewport::UpdateMode,
     },
     prelude::*,
 };

@@ -5,8 +5,8 @@ use crate::{
 };
 use godot::{
     classes::{
-        Engine, Font, HBoxContainer, IHBoxContainer, Label, StyleBox, Texture2D, TextureRect,
-        VBoxContainer,
+        Control, Engine, Font, HBoxContainer, IControl, IHBoxContainer, InputEvent, Label,
+        StyleBox, Texture2D, TextureRect, VBoxContainer,
     },
     prelude::*,
 };
