@@ -74,6 +74,7 @@ fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
         return true;
     };
     match kind {
+        5 | 6 | 13 | 21 => super::timers::receive(&mut bridge, &game, kind, r),
         7 | 8 => {
             let player = r.read_varint();
             let message = text(r, 256);
