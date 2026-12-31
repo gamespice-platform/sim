@@ -69,9 +69,6 @@ crate::names::names!(Keys {
     batch_refill,
     batch_resume,
     batch_crouch_now,
-    batch_rest_bits,
-    _native_full_settle,
-    _settle_surface,
     _delta,
     _grow,
     _loop_flags,
@@ -834,8 +831,7 @@ impl GSSimMotorRows {
         let into = &mut extra.as_mut_slice()[e..e + EXTRA];
         into.copy_from_slice(&filled.as_slice()[ROW_COLS..ROW_CLOCKS]);
         if self.flag(motor, &n.batch_states) {
-            let bits = motor.call(&k.batch_rest_bits, &[state_v]);
-            into[1] = bits.try_to::<i64>().unwrap_or(0) as f64;
+            into[1] = crate::fps_rows::rest_bits(motor, state) as f64;
         }
         put(batch, &n._extra, extra);
         if states {
@@ -888,7 +884,7 @@ impl GSSimMotorRows {
 
     /// `batch_apply_cols`: the row's new columns `cols` and its answer `out` in the state and the motor.
     fn apply(&self, m: &mut Obj, s: &mut Obj, cols: &Variant, out: &[f64]) {
-        let (k, n) = (&self.k, &self.n);
+        let n = &self.n;
         let new: PackedFloat64Array = cols.try_to().unwrap_or_default();
         let Some(mut body) = field::<Obj>(m, &n.body) else {
             return;
@@ -930,14 +926,11 @@ impl GSSimMotorRows {
             }
         } else {
             self.counters(m, out);
-            m.call(
-                &k._native_full_settle,
-                &[s.to_variant(), flags.to_variant()],
-            );
+            crate::fps_glue::full_settle(m, s, flags);
         }
         if !m.get(&n.surfaces).is_nil() {
             // The game's resolver names the ground.
-            m.call(&k._settle_surface, &[s.to_variant()]);
+            crate::fps_glue::settle(m, s);
         }
         if self.flag(m, &n._body_waits) {
             put(m, &n._body_waits, false);
@@ -965,7 +958,7 @@ impl GSSimMotorRows {
         let ground = if id == 0 {
             Variant::nil()
         } else {
-            m.call(&n._ground_node, &[id.to_variant()])
+            crate::fps_glue::ground(m, id)
         };
         m.set(&n._rest_ground_node, &ground);
         if let Ok(Some(node)) = ground.try_to::<Option<Gd<Node3D>>>() {

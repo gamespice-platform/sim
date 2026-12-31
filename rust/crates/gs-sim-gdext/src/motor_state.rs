@@ -19,14 +19,14 @@ impl GSSimMotorState {
     /// The rest stamp: valid (1 or 0), position, velocity, ground normal, the ground id's low and
     /// high halves, height (13 values), for the script to take it over.
     #[func]
-    fn rest(&self) -> PackedFloat64Array {
+    pub(crate) fn rest(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimMotorState.rest");
         PackedFloat64Array::from(&self.rest.to_vals()[..])
     }
 
     /// Sets the rest stamp from the script's, in [`Self::rest`]'s layout.
     #[func]
-    fn set_rest(&mut self, vals: PackedFloat64Array) {
+    pub(crate) fn set_rest(&mut self, vals: PackedFloat64Array) {
         crate::calls::hit("GSSimMotorState.set_rest");
         self.rest = Rest::from_vals(vals.as_slice());
     }
@@ -43,7 +43,7 @@ impl GSSimMotorState {
     /// them with `extra[1]`'s bit 4, so the script writes them only when they change
     /// (gs-player-controller 40). A shorter `vals` drops them; such rows then keep `extra`'s.
     #[func]
-    fn set_consts(&mut self, vals: PackedFloat64Array) {
+    pub(crate) fn set_consts(&mut self, vals: PackedFloat64Array) {
         crate::calls::hit("GSSimMotorState.set_consts");
         self.consts = vals
             .as_slice()

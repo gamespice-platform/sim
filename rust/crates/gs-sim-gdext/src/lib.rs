@@ -281,7 +281,12 @@ mod flat_trace;
 mod flight_sweep;
 mod flights;
 #[cfg(feature = "motor")]
+#[path = "player_controller/bodies.rs"]
+mod fps_bodies;
+#[cfg(feature = "motor")]
 mod fps_glue;
+#[cfg(feature = "motor")]
+mod fps_rows;
 mod fps_style;
 mod fx_graphics;
 mod fx_sweep;

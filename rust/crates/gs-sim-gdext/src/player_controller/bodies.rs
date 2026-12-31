@@ -2,8 +2,10 @@
 //! `GSFpsFlatBody`): the tick's start and end, the native body a batch runs on, and the counters afterwards. The batches here
 //! call the functions; a body whose class overrides one of them is asked in script.
 
+use godot::classes::Engine;
 use godot::prelude::*;
 
+use crate::motor::GSSimFpsBody;
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 
@@ -40,10 +42,7 @@ names!(Keys {
     _sent_boxes,
     _sent_planes,
     _sent_floor,
-    _nat,
     _sync,
-    revalidate,
-    set_hull_world,
     begin_tick,
     end_tick,
     native_batch,
@@ -62,6 +61,12 @@ const HOOKS: &[&str] = &[
     "native_batch_open",
     "_sync",
     "native_batch_done",
+    "native_tick",
+    "revalidate",
+    "_nat",
+    "_hull_list",
+    "collider_node",
+    "refuse_ground",
 ];
 const BEGIN: u32 = 1;
 const END: u32 = 1 << 1;
@@ -69,6 +74,12 @@ const BATCH: u32 = 1 << 2;
 const OPEN: u32 = 1 << 3;
 const SYNC: u32 = 1 << 4;
 const DONE: u32 = 1 << 5;
+const SINGLE: u32 = 1 << 6;
+const REVALIDATE: u32 = 1 << 7;
+const NATIVE: u32 = 1 << 8;
+const HULL_LIST: u32 = 1 << 9;
+const COLLIDER: u32 = 1 << 10;
+const REFUSE: u32 = 1 << 11;
 /// What a tick opened by the batch leaves out.
 const TICK: u32 = BEGIN | END | BATCH | OPEN | SYNC;
 
@@ -147,8 +158,13 @@ fn edge(body: &mut Obj, kind: Kind, on: bool) {
             }
             return;
         }
-        if let Some(mut native) = held::<Object>(body, &k._native) {
-            native.call(if on { &k.begin_tick } else { &k.end_tick }, &[]);
+        if let Some(mut native) = held::<GSSimFpsBody>(body, &k._native) {
+            let mut native = native.bind_mut();
+            if on {
+                native.begin_tick();
+            } else {
+                native.end_tick();
+            }
         }
     });
 }
@@ -185,7 +201,7 @@ fn stock_batch(
             }
             return through(k, body, own, meta, at);
         }
-        let Some(mut native) = native(k, body, kind) else {
+        let Some(mut native) = native(k, body, kind, own) else {
             return Variant::nil();
         };
         if mode == WORLD {
@@ -194,7 +210,9 @@ fn stock_batch(
                 return Variant::nil();
             }
             if !read::<bool>(body, &k._hull_world_sent) {
-                native.call(&k.set_hull_world, &[world, body.get(&k._hull_slot)]);
+                native
+                    .bind_mut()
+                    .set_hull_world(world.to(), body.get(&k._hull_slot).to());
                 write(body, &k._hull_world_sent, true);
             }
         }
@@ -223,38 +241,243 @@ fn through(k: &Keys, body: &mut Obj, own: u32, meta: &Variant, at: i64) -> Varia
     batch(&mut inner, meta, at, WORLD)
 }
 
-/// The native body, asked of the script only when something of it still has to be made or sent.
-fn native(k: &Keys, body: &mut Obj, kind: Kind) -> Option<Obj> {
-    let physics = kind == Kind::Physics;
-    if physics && body.get(&k._space).is_nil() && !body.call(&k.revalidate, &[]).booleanize() {
-        return None;
+/// Match the physics space only at a point where the engine allows queries.
+fn space(body: &mut Obj, own: u32) -> bool {
+    if own & REVALIDATE != 0 {
+        return body.call("revalidate", &[]).booleanize();
     }
-    if let Some(native) = held::<Object>(body, &k._native) {
-        let same = |a: &StringName, b: &StringName| body.get(a) == body.get(b);
-        let ready = if physics {
-            read::<bool>(body, &k._static_world_sent)
-                && read::<bool>(body, &k._refused_sent)
-                && read::<bool>(body, &k._trace_world_sent)
-                && same(&k._space, &k._native_space)
-                && same(&k.exclude, &k._native_exclude)
-        } else {
-            let len = |name: &StringName| crate::names::read_array(body, name).len() as i64;
-            same(&k._revision, &k._sent_revision)
-                && len(&k.boxes) == read::<i64>(body, &k._sent_boxes)
-                && len(&k.planes) == read::<i64>(body, &k._sent_planes)
-                && same(&k.floor_y, &k._sent_floor)
-        };
-        if ready {
-            return Some(native);
-        }
+    let Ok(owner) = body.get("_owner").try_to::<Gd<Node3D>>() else {
+        return false;
+    };
+    if !owner.is_inside_tree()
+        || (body.get("threaded_physics").booleanize() && !Engine::singleton().is_in_physics_frame())
+    {
+        return false;
     }
-    body.call(&k._nat, &[])
-        .try_to::<Option<Obj>>()
-        .ok()
-        .flatten()
+    let Some(space) = owner
+        .get_world_3d()
+        .and_then(|w| w.get_direct_space_state())
+    else {
+        return false;
+    };
+    body.set("_space", &space.to_variant());
+    true
 }
 
-/// [`batch`] of a row whose tick the batch also opens and closes; nil when this body's tick must be opened by its caller.
+fn native(k: &Keys, body: &mut Obj, kind: Kind, own: u32) -> Option<Gd<GSSimFpsBody>> {
+    let physics = kind == Kind::Physics;
+    if physics && body.get(&k._space).is_nil() && !space(body, own) {
+        return None;
+    }
+    if own & NATIVE != 0 {
+        return body.call("_nat", &[]).try_to().ok();
+    }
+    let mut native = held::<GSSimFpsBody>(body, &k._native).unwrap_or_else(|| {
+        let mut native = GSSimFpsBody::new_gd();
+        body.set(&k._native, &native.to_variant());
+        write(body, &k._hull_world_sent, false);
+        if physics {
+            write(body, &k._static_world_sent, false);
+            write(body, &k._refused_sent, false);
+            let trace_empty = body.get("_trace_world").is_nil();
+            write(body, &k._trace_world_sent, trace_empty);
+            body.set(&k._native_space, &Variant::nil());
+            write(body, &k._native_exclude, Array::<Rid>::new());
+        } else {
+            write(body, &k._sent_revision, -1i64);
+        }
+        let mut owned = native.bind_mut();
+        owned.set_perf_caches(body.get("perf_caches").booleanize());
+        if read::<bool>(body, &k._in_tick) {
+            owned.begin_tick();
+        }
+        drop(owned);
+        native
+    });
+    if physics {
+        if !read::<bool>(body, &k._static_world_sent)
+            || !read::<bool>(body, &k._refused_sent)
+            || !read::<bool>(body, &k._trace_world_sent)
+        {
+            native.bind_mut().send_pending(body.clone());
+        }
+        let space = body.get(&k._space);
+        if space != body.get(&k._native_space) {
+            body.set(&k._native_space, &space);
+            native.bind_mut().set_space(space.to());
+        }
+        let exclude = body.get(&k.exclude);
+        if exclude != body.get(&k._native_exclude) {
+            let list = exclude.to::<Array<Rid>>();
+            native.bind_mut().set_exclude(list.clone());
+            write(body, &k._native_exclude, list.duplicate_shallow());
+        }
+    } else {
+        let boxes = crate::names::read_array(body, &k.boxes);
+        let planes = crate::names::read_array(body, &k.planes);
+        let revision = body.get(&k._revision);
+        let floor = body.get(&k.floor_y);
+        let (nb, np) = (boxes.len() as i64, planes.len() as i64);
+        if revision != body.get(&k._sent_revision)
+            || nb != read::<i64>(body, &k._sent_boxes)
+            || np != read::<i64>(body, &k._sent_planes)
+            || floor != body.get(&k._sent_floor)
+        {
+            native.bind_mut().send_flat_boxes(floor.to(), boxes, planes);
+            body.set(&k._sent_revision, &revision);
+            write(body, &k._sent_boxes, nb);
+            write(body, &k._sent_planes, np);
+            body.set(&k._sent_floor, &floor);
+        }
+    }
+    Some(native)
+}
+
+pub(crate) fn collider(body: &Obj, id: i64) -> Variant {
+    let (kind, own) = kind(body);
+    if own & COLLIDER != 0 {
+        return body.clone().call("collider_node", &[id.to_variant()]);
+    }
+    if kind != Kind::Physics {
+        return Variant::nil();
+    }
+    godot::obj::InstanceId::try_from_i64(id)
+        .and_then(|id| Gd::<Node3D>::try_from_instance_id(id).ok())
+        .to_variant()
+}
+
+pub(crate) fn refuse(body: &mut Obj, id: i64) {
+    let (kind, own) = kind(body);
+    if own & REFUSE != 0 {
+        body.call("refuse_ground", &vslice![id, true]);
+        return;
+    }
+    if kind == Kind::Hull
+        && let Ok(mut inner) = body.get("inner").try_to::<Obj>()
+    {
+        refuse(&mut inner, id);
+    }
+    if kind == Kind::Physics {
+        let mut refused = body.get("_refused").to::<Dictionary<i64, bool>>();
+        refused.set(id, true);
+        if body.get("_refused_sent").booleanize()
+            && let Ok(mut native) = body.get("_native").try_to::<Gd<GSSimFpsBody>>()
+        {
+            native.bind_mut().refuse_ground(id, true);
+        }
+    }
+}
+
+pub(crate) fn hulls(body: &mut Obj) -> VarArray {
+    if HULL.own(body) & HULL_LIST != 0 {
+        return body.call("_hull_list", &[]).try_to().unwrap_or_default();
+    }
+    let ticking = body.get("_in_tick").booleanize();
+    if ticking && body.get("_gathered").booleanize() {
+        return body.get("_boxes").to();
+    }
+    let source = body.get("hulls_fn").to::<Callable>();
+    let boxes = if source.is_valid() {
+        source.callv(&VarArray::new()).try_to().unwrap_or_default()
+    } else {
+        VarArray::new()
+    };
+    body.set("_boxes", &boxes.to_variant());
+    body.set("_gathered", &ticking.to_variant());
+    body.set("_sent", &false.to_variant());
+    boxes
+}
+
+pub(crate) fn single(
+    body: &mut Obj,
+    phase: i64,
+    state: PackedFloat64Array,
+    tun: PackedFloat64Array,
+    mode: i64,
+    boxes: VarArray,
+) -> PackedFloat64Array {
+    let (kind, own) = kind(body);
+    if own & SINGLE != 0 {
+        return body
+            .call("native_tick", &vslice![phase, state, tun, mode, boxes])
+            .try_to()
+            .unwrap_or_default();
+    }
+    stock_single(body, kind, own, phase, state, tun, mode, boxes)
+}
+
+fn stock_single(
+    body: &mut Obj,
+    kind: Kind,
+    own: u32,
+    phase: i64,
+    state: PackedFloat64Array,
+    tun: PackedFloat64Array,
+    mode: i64,
+    boxes: VarArray,
+) -> PackedFloat64Array {
+    if kind == Kind::Hull {
+        let Some(mut inner) = body.get("inner").try_to::<Obj>().ok().filter(|_| mode == 0) else {
+            return PackedFloat64Array::new();
+        };
+        if own & SYNC != 0 {
+            body.call("_sync", &[]);
+        } else {
+            for name in ["collision_mask", "exclude", "pass_out_mask"] {
+                let ours = body.get(name);
+                if inner.get(name) != ours {
+                    inner.set(name, &ours);
+                }
+            }
+        }
+        let ticking = body.get("_in_tick").booleanize();
+        let sent = ticking && body.get("_sent").booleanize();
+        let world =
+            !body.get("hull_world").is_nil() && !(ticking && body.get("_gathered").booleanize());
+        let mut out = if sent || world {
+            single(
+                &mut inner,
+                phase,
+                state.clone(),
+                tun.clone(),
+                if sent { 2 } else { 3 },
+                VarArray::new(),
+            )
+        } else {
+            PackedFloat64Array::new()
+        };
+        if out.is_empty() && !sent {
+            out = single(&mut inner, phase, state, tun, 1, hulls(body));
+        }
+        if out.len() >= 23 {
+            KEYS.with(|k| {
+                write(body, &k._sent, ticking);
+                for (name, value) in [&k.world_touches, &k.hull_blocks, &k.hull_stops]
+                    .into_iter()
+                    .zip(&out.as_slice()[20..23])
+                {
+                    add(body, name, *value as i64);
+                }
+            });
+        }
+        return out;
+    }
+    let meta = PackedInt64Array::from([0, 0, 0]).to_variant();
+    let Ok(mut native) = stock_batch(body, kind, own, &meta, 0, mode).try_to::<Gd<GSSimFpsBody>>()
+    else {
+        return PackedFloat64Array::new();
+    };
+    KEYS.with(|k| add(body, &k.native_ticks, 1));
+    let mask = body.get("collision_mask").to();
+    let pass = body.get("pass_out_mask").to();
+    let mut native = native.bind_mut();
+    match phase {
+        0 => native.motor_pre(state, tun, mode, boxes, mask, pass),
+        2 => native.motor_tick(state, tun, mode, boxes, mask, pass),
+        _ => native.motor_post(state, tun, mode, boxes, mask, pass),
+    }
+}
+
 pub(crate) fn batch_open(body: &mut Obj, meta: &Variant, at: i64) -> Variant {
     let (kind, own) = kind(body);
     if own & OPEN != 0 {
@@ -326,6 +549,25 @@ pub struct GSSimBodyTicks {}
 
 #[godot_api]
 impl GSSimBodyTicks {
+    #[func]
+    fn native_tick(
+        &self,
+        mut body: Obj,
+        phase: i64,
+        state: PackedFloat64Array,
+        tun: PackedFloat64Array,
+        mode: i64,
+        boxes: VarArray,
+    ) -> PackedFloat64Array {
+        let (kind, own) = kind(&body);
+        stock_single(&mut body, kind, own, phase, state, tun, mode, boxes)
+    }
+    #[func]
+    fn sync_body(&self, mut body: Obj) -> Option<Gd<GSSimFpsBody>> {
+        let (kind, own) = kind(&body);
+        KEYS.with(|k| native(k, &mut body, kind, own & !NATIVE))
+    }
+
     #[func]
     fn begin_tick(&self, mut body: Obj) {
         crate::calls::hit("GSSimBodyTicks.begin_tick");

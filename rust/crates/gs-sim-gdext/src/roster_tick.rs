@@ -70,7 +70,7 @@ names! {
     can_noclip, collision_mask, revision, stamina_enabled, stamina_drain, sprint_load_drain, stamina_recover,
     stamina_resume_at, stamina_exhaust_delay, can_sprint, can_crouch, can_walk, pitch_min, pitch_max,
     step_height, push, jump_scale, max_speed_scale, friction_scale, accelerate_scale, deny_move,
-    jump_velocity, air_accelerate, gravity, wall_run_gravity_scale,
+    air_accelerate, gravity, wall_run_gravity_scale,
     // A modifier's definition and what the held ones add up to.
     _modifier_order, modifier_defs, air_accelerate_scale, gravity_scale, deny_jump, deny_crouch, forces_noclip,
     grants_noclip, max_speed, accelerate, friction, jump, force_noclip, grant_noclip,
@@ -79,7 +79,7 @@ names! {
     batch_slot_owner, batch_slot_state, batch_slot_body, batch_slot_tun_for, batch_slot_tun_rev, batch_slot_tun_scale,
     batch_slot_tun_custom, batch_slot_position, batch_slot_velocity, _fill_for, _fill_rev, _fill_scale, _fill_load,
     _fill_buttons, _fill_clean, _fill_speed, load_fraction, _consts_native, _consts_surface, _consts_speed, _consts_c,
-    _consts_push, _consts_scales, _mstate, speed_for, _surface, _effects, _effects_clean, _modes, surfaces, perf_caches,
+    _consts_push, _consts_scales, _mstate, _surface, _effects, _effects_clean, _modes, surfaces, perf_caches,
     reuse_settled_ground, _rest_valid, _rest_native, _rest_in_script, _rest_surface, _rest_ground_node, _rest_ground_xform,
     _ground_node, batch_body, batch_states, batch_crouch, batch_fill, batch_tun_custom, batch_clocks, _crouch_pending, batch_stand_hulls,
     _body_waits, view_turn, ticks_simulated, settled_ground_ticks, reused_ground_ticks,
@@ -116,7 +116,12 @@ pub(crate) fn packed(c: &[f64]) -> PackedFloat64Array {
 
 /// Values 23..38 of a row as `_fill_full_extra` writes them: `c` is `_fill_clean` or a held modifier's values, `scales` the surface's jump, speed,
 /// friction and acceleration.
-fn consts_of(c: &[f64], speed: f64, push: Vector3, scales: [f64; 4]) -> [f64; CONSTS_LEN] {
+pub(crate) fn consts_of(
+    c: &[f64],
+    speed: f64,
+    push: Vector3,
+    scales: [f64; 4],
+) -> [f64; CONSTS_LEN] {
     let [jump, top, friction, accelerate] = scales;
     [
         c[0],
@@ -854,9 +859,7 @@ impl GSSimRosterTick {
             || load != field::<f64>(m, &k._fill_load)?
             || scale != field::<f64>(m, &k._fill_scale)?
         {
-            let args = [buttons.to_variant(), load.to_variant(), scale.to_variant()];
-            let said = tunables.clone().call(&k.speed_for, &args);
-            speed = said.try_to().ok()?;
+            speed = crate::fps_rows::speed(tunables, buttons, load, scale);
             refill = Some(Refill {
                 speed,
                 buttons,

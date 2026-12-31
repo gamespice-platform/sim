@@ -1,6 +1,171 @@
 //! The per-tick bookkeeping of the first-person motor's scripts (`GSSimFpsSettle`).
 
+use crate::roster_tick::{Names, add, vec3};
+use crate::roster_tick_end::count;
+use crate::stock::Stock;
 use godot::prelude::*;
+
+type Obj = Gd<Object>;
+static MOTOR: Stock = Stock::new(
+    "gs_fps_motor.gd",
+    &[
+        "_surface_id_for",
+        "_resolve_surface",
+        "_settle_surface",
+        "_ground_node",
+    ],
+);
+static SURFACES: Stock = Stock::new("gs_fps_surface_set.gd", &["get_surface", "_build"]);
+thread_local! {static KEYS:Names = Names::new();}
+
+fn surface_id(m: &mut Obj, id: i64) -> StringName {
+    if MOTOR.own(m) & 1 != 0 {
+        return m.call("_surface_id_for", &[id.to_variant()]).to();
+    }
+    let resolver = m.get("surface_resolver").to::<Callable>();
+    if id == 0 || !resolver.is_valid() {
+        return StringName::default();
+    }
+    let name = resolver.callv(&varray![id]);
+    name.try_to()
+        .unwrap_or_else(|_| StringName::from(&name.stringify()))
+}
+
+fn resolve(m: &mut Obj, s: &Obj, mut surfaces: Obj) {
+    if MOTOR.own(m) & 2 != 0 {
+        m.call("_resolve_surface", &[s.to_variant()]);
+        return;
+    }
+    let id = s.get("surface");
+    let surface = if SURFACES.own(&surfaces) & 1 != 0 {
+        surfaces.call("get_surface", &[id])
+    } else {
+        if !surfaces.get("_built").booleanize() {
+            surfaces.call("_build", &[]);
+        }
+        let by_id = surfaces.get("_by_id").to::<VarDictionary>();
+        by_id
+            .get(&id)
+            .filter(|v| !v.is_nil())
+            .unwrap_or_else(|| surfaces.get("fallback"))
+    };
+    m.set("_surface", &surface);
+}
+
+pub(crate) fn settle(m: &mut Obj, s: &mut Obj) {
+    if MOTOR.own(m) & 4 != 0 {
+        m.call("_settle_surface", &[s.to_variant()]);
+        return;
+    }
+    stock_settle(m, s);
+}
+
+fn stock_settle(m: &mut Obj, s: &mut Obj) {
+    let Ok(surfaces) = m.get("surfaces").try_to::<Obj>() else {
+        return;
+    };
+    let name = if s.get("mode").to::<i64>() == GROUND {
+        surface_id(m, s.get("ground_id").to())
+    } else {
+        StringName::default()
+    };
+    s.set("surface", &name.to_variant());
+    resolve(m, s, surfaces.clone());
+    let standable = m
+        .get("_surface")
+        .try_to::<Obj>()
+        .is_ok_and(|surface| surface.get("standable").booleanize());
+    if name != StringName::default() && !standable {
+        if let Ok(mut body) = m.get("body").try_to::<Obj>() {
+            crate::fps_bodies::refuse(&mut body, s.get("ground_id").to());
+        }
+        s.set("mode", &AIR.to_variant());
+        s.set("ground_normal", &Vector3::UP.to_variant());
+        s.set("ground_id", &0i64.to_variant());
+        s.set("surface", &StringName::default().to_variant());
+        resolve(m, s, surfaces);
+        m.set("_rest_valid", &false.to_variant());
+    }
+    m.set("_rest_surface", &s.get("surface"));
+}
+
+pub(crate) fn ground(m: &mut Obj, id: i64) -> Variant {
+    if id == 0 {
+        return Variant::nil();
+    }
+    if MOTOR.own(m) & 8 != 0 {
+        return m.call("_ground_node", &[id.to_variant()]);
+    }
+    m.get("body").try_to::<Obj>().map_or_else(
+        |_| Variant::nil(),
+        |body| crate::fps_bodies::collider(&body, id),
+    )
+}
+
+fn apply_position(m: &mut Obj, s: &mut Obj, row: &[f64]) -> i64 {
+    s.set("position", &vec3(row, 0).to_variant());
+    s.set("velocity", &vec3(row, 3).to_variant());
+    s.set("ground_normal", &vec3(row, 6).to_variant());
+    s.set("mode", &(row[9] as i64).to_variant());
+    s.set(
+        "ground_id",
+        &((row[10] as i64) | (row[11] as i64) << 32).to_variant(),
+    );
+    flags(m, s, row)
+}
+
+fn flags(m: &mut Obj, s: &mut Obj, row: &[f64]) -> i64 {
+    let flags = row[12] as i64;
+    if flags & 4 != 0 {
+        s.set("surface", &StringName::default().to_variant());
+    }
+    KEYS.with(|k| count(m, &k.tick_counts(), &row[13..20]));
+    flags
+}
+
+fn counters(m: &mut Obj, row: &[f64]) {
+    m.set("view_turn", &row[39].to_variant());
+    KEYS.with(|k| count(m, &k.full_counts(), &row[40..45]));
+}
+
+pub(crate) fn full_settle(m: &mut Obj, s: &Obj, flags: i64) {
+    KEYS.with(|k| {
+        if flags & 2 != 0 {
+            add(m, &k.reused_ground_ticks, 1);
+        }
+        if flags & 16 != 0 {
+            godot_warn!("[gs_player_controller] velocity became non-finite; reset to zero");
+        }
+        if flags & 8 == 0 {
+            return;
+        }
+        add(m, &k.settled_ground_ticks, 1);
+        m.set("_rest_native", &false.to_variant());
+        m.set("_rest_in_script", &true.to_variant());
+        let valid =
+            m.get("reuse_settled_ground").booleanize() && s.get("mode").to::<i64>() == GROUND;
+        m.set("_rest_valid", &valid.to_variant());
+        for (target, source) in [
+            ("_rest_position", "position"),
+            ("_rest_velocity", "velocity"),
+            ("_rest_normal", "ground_normal"),
+            ("_rest_ground_id", "ground_id"),
+            ("_rest_surface", "surface"),
+        ] {
+            m.set(target, &s.get(source));
+        }
+        let height = crate::fps_rows::height(m, s);
+        m.set("_rest_height", &height.to_variant());
+        let ground = ground(m, s.get("ground_id").to());
+        m.set("_rest_ground_node", &ground);
+        if let Ok(node) = ground.try_to::<Gd<Node3D>>() {
+            m.set(
+                "_rest_ground_xform",
+                &node.get_global_transform().to_variant(),
+            );
+        }
+    });
+}
 
 /// `GSFpsState.Mode.GROUND` and `AIR`.
 const GROUND: i64 = 0;
@@ -15,53 +180,73 @@ pub struct GSSimFpsSettle {}
 
 #[godot_api]
 impl GSSimFpsSettle {
-    /// `GSFpsMotor._settle_surface`: the surface under the ground just found, through the motor's
-    /// own (overridable) `_surface_id_for` and `_resolve_surface`; one that cannot be stood on is
-    /// refused by the body and the state goes airborne.
     #[func]
-    fn settle_surface(&self, mut motor: Gd<Object>, mut state: Gd<Object>) {
-        crate::calls::hit("GSSimFpsSettle.settle_surface");
-        if motor.get("surfaces").is_nil() {
+    fn full_tick(
+        &self,
+        mut motor: Obj,
+        mut state: Obj,
+        command: Obj,
+        delta: f64,
+        tun: PackedFloat64Array,
+    ) -> bool {
+        let Ok(mut body) = motor.get("body").try_to::<Obj>() else {
+            return false;
+        };
+        let mut row = [0.0; 55];
+        crate::fps_rows::input(&mut motor, &state, &command, delta, &mut row);
+        let answer = crate::fps_bodies::single(
+            &mut body,
+            2,
+            PackedFloat64Array::from(row),
+            tun,
+            0,
+            VarArray::new(),
+        );
+        if answer.len() < 45 {
+            return false;
+        }
+        motor.set("_rest_valid", &false.to_variant());
+        let flags = apply_position(&mut motor, &mut state, answer.as_slice());
+        settle(&mut motor, &mut state);
+        full_settle(&mut motor, &state, flags);
+        counters(&mut motor, answer.as_slice());
+        self.write_clocks(state, answer, 0);
+        true
+    }
+
+    #[func]
+    fn apply_counts(
+        &self,
+        mut motor: Obj,
+        mut state: Obj,
+        answer: PackedFloat64Array,
+        offset: i64,
+        resident: bool,
+    ) {
+        let Some(row) = answer.as_slice().get(offset as usize..) else {
+            return;
+        };
+        if row.len() < 45 {
             return;
         }
-        let none = StringName::default();
-        let grounded = state.get("mode").try_to::<i64>().ok() == Some(GROUND);
-        let surface = if grounded {
-            motor.call("_surface_id_for", &[state.get("ground_id")])
+        if resident {
+            flags(&mut motor, &mut state, row);
         } else {
-            none.to_variant()
-        };
-        state.set("surface", &surface);
-        motor.call("_resolve_surface", &[state.to_variant()]);
-        let named = state
-            .get("surface")
-            .try_to::<StringName>()
-            .is_ok_and(|s| s != none);
-        let standable = motor
-            .get("_surface")
-            .try_to::<Gd<Object>>()
-            .is_ok_and(|s| s.get("standable").booleanize());
-        if named && !standable {
-            if let Ok(mut body) = motor.get("body").try_to::<Gd<Object>>() {
-                body.call(
-                    "refuse_ground",
-                    &[state.get("ground_id"), true.to_variant()],
-                );
-            }
-            state.set("mode", &AIR.to_variant());
-            state.set("ground_normal", &Vector3::UP.to_variant());
-            state.set("ground_id", &0i64.to_variant());
-            state.set("surface", &none.to_variant());
-            motor.call("_resolve_surface", &[state.to_variant()]);
-            motor.set("_rest_valid", &false.to_variant());
+            let flags = flags(&mut motor, &mut state, row);
+            full_settle(&mut motor, &state, flags);
         }
-        motor.set("_rest_surface", &state.get("surface"));
+        counters(&mut motor, row);
+    }
+
+    #[func]
+    fn settle_surface(&self, mut motor: Gd<Object>, mut state: Gd<Object>) {
+        stock_settle(&mut motor, &mut state);
     }
 
     /// `GSFpsMotor.categorise_ground`: the body's native tick at the state's own spot, applied
     /// and its ground surface settled through the motor's methods.
     #[func]
-    fn categorise(&self, mut motor: Gd<Object>, state: Gd<Object>) {
+    fn categorise(&self, mut motor: Gd<Object>, mut state: Gd<Object>) {
         crate::calls::hit("GSSimFpsSettle.categorise");
         /// `GSFpsState.Mode.NOCLIP`.
         const NOCLIP: i64 = 2;
@@ -71,17 +256,14 @@ impl GSSimFpsSettle {
             return;
         }
         motor.set("_rest_valid", &false.to_variant());
-        let tun = motor.call("_native_tun_now", &[]);
-        if tun
-            .try_to::<PackedFloat64Array>()
-            .is_ok_and(|t| t.is_empty())
-        {
+        let tun = crate::fps_rows::tick(&mut motor);
+        if tun.is_empty() {
             return;
         }
         let v3 = |name: &str| state.get(name).try_to::<Vector3>().unwrap_or_default();
         let (p, v, n) = (v3("position"), v3("velocity"), v3("ground_normal"));
         let id = int("ground_id");
-        let height = motor.call("_height", &[state.to_variant()]);
+        let height = crate::fps_rows::height(&motor, &state);
         let row = PackedFloat64Array::from(
             &[
                 p.x as f64,
@@ -96,7 +278,7 @@ impl GSSimFpsSettle {
                 mode as f64,
                 (id & 0xffff_ffff) as f64,
                 (id >> 32) as f64,
-                height.try_to::<f64>().unwrap_or_default(),
+                height,
                 0.0,
                 0.0,
                 0.0,
@@ -106,12 +288,10 @@ impl GSSimFpsSettle {
         let Ok(mut body) = motor.get("body").try_to::<Gd<Object>>() else {
             return;
         };
-        let r = body.call("native_tick", &[0i64.to_variant(), row.to_variant(), tun]);
-        if r.try_to::<PackedFloat64Array>()
-            .is_ok_and(|r| r.len() >= 23)
-        {
-            motor.call("_native_tick_apply", &[state.to_variant(), r]);
-            motor.call("_settle_surface", &[state.to_variant()]);
+        let r = crate::fps_bodies::single(&mut body, 0, row, tun, 0, VarArray::new());
+        if r.len() >= 23 {
+            apply_position(&mut motor, &mut state, r.as_slice());
+            settle(&mut motor, &mut state);
         }
     }
 

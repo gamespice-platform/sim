@@ -317,7 +317,7 @@ impl GSSimRosterTick {
             let ground = if id == 0 {
                 Variant::nil()
             } else {
-                m.call(&k._ground_node, &[id.to_variant()])
+                crate::fps_glue::ground(m, id)
             };
             m.set(&k._rest_ground_node, &ground);
             if let Ok(Some(node)) = ground.try_to::<Option<Gd<Node3D>>>() {

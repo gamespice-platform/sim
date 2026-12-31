@@ -754,7 +754,7 @@ impl GSSimFpsBody {
 impl GSSimFpsBody {
     /// The physics space queried; a new one forgets the rest memo.
     #[func]
-    fn set_space(&mut self, space: Option<Gd<PhysicsDirectSpaceState3D>>) {
+    pub(crate) fn set_space(&mut self, space: Option<Gd<PhysicsDirectSpaceState3D>>) {
         crate::calls::hit("GSSimFpsBody.set_space");
         self.space.inner.space = space;
         self.space.forget();
@@ -763,7 +763,7 @@ impl GSSimFpsBody {
 
     /// Bodies left out of every query (the player's own collider); forgets the rest memo.
     #[func]
-    fn set_exclude(&mut self, exclude: Array<Rid>) {
+    pub(crate) fn set_exclude(&mut self, exclude: Array<Rid>) {
         crate::calls::hit("GSSimFpsBody.set_exclude");
         self.space.inner.params.set_exclude(&exclude);
         self.space.inner.ray.set_exclude(&exclude);
@@ -813,7 +813,7 @@ impl GSSimFpsBody {
     /// [`GSSimFpsBody::set_flat_world`] from the script body's own `boxes` (`AABB`) and `planes`
     /// (`Plane`).
     #[func]
-    fn send_flat_boxes(&mut self, floor_y: f64, boxes: AnyArray, planes: AnyArray) {
+    pub(crate) fn send_flat_boxes(&mut self, floor_y: f64, boxes: AnyArray, planes: AnyArray) {
         crate::calls::hit("GSSimFpsBody.send_flat_boxes");
         let mut packed_boxes = Vec::with_capacity(boxes.len() * 6);
         for b in crate::any_dict::array(boxes).iter_shared() {
@@ -901,7 +901,7 @@ impl GSSimFpsBody {
 
     /// Whether a motor tick may answer a repeated rest query from memory (`GSFpsBody.perf_caches`).
     #[func]
-    fn set_perf_caches(&mut self, on: bool) {
+    pub(crate) fn set_perf_caches(&mut self, on: bool) {
         crate::calls::hit("GSSimFpsBody.set_perf_caches");
         self.body.perf_caches = on;
     }
@@ -917,7 +917,7 @@ impl GSSimFpsBody {
     /// What `owner` (`GSFpsPhysicsBody`) has not yet sent this body: the static-world flag, the
     /// refused ground colliders and the trace mirror (none: back to the physics space).
     #[func]
-    fn send_pending(&mut self, mut owner: Gd<Object>) {
+    pub(crate) fn send_pending(&mut self, mut owner: Gd<Object>) {
         crate::calls::hit("GSSimFpsBody.send_pending");
         if !owner.get("_static_world_sent").booleanize() {
             owner.set("_static_world_sent", &true.to_variant());
@@ -948,19 +948,19 @@ impl GSSimFpsBody {
 
     /// Collider `id` cannot be stood on (`on`), however flat: its surface is not standable.
     #[func]
-    fn refuse_ground(&mut self, id: i64, on: bool) {
+    pub(crate) fn refuse_ground(&mut self, id: i64, on: bool) {
         crate::calls::hit("GSSimFpsBody.refuse_ground");
         self.body.refuse(id, on);
     }
 
     #[func]
-    fn begin_tick(&mut self) {
+    pub(crate) fn begin_tick(&mut self) {
         crate::calls::hit("GSSimFpsBody.begin_tick");
         self.body.begin_tick();
     }
 
     #[func]
-    fn end_tick(&mut self) {
+    pub(crate) fn end_tick(&mut self) {
         crate::calls::hit("GSSimFpsBody.end_tick");
         self.body.end_tick();
     }
@@ -1118,7 +1118,7 @@ impl GSSimFpsBody {
 
     /// The hull world hulls mode 3 gathers from and this body's slot in it; null for none.
     #[func]
-    fn set_hull_world(&mut self, world: Option<Gd<GSSimHullWorld>>, slot: i64) {
+    pub(crate) fn set_hull_world(&mut self, world: Option<Gd<GSSimHullWorld>>, slot: i64) {
         crate::calls::hit("GSSimFpsBody.set_hull_world");
         self.world = world.map(|w| (w, slot));
     }
@@ -1160,7 +1160,7 @@ impl GSSimFpsBody {
     /// tunables. Flags: start_settled | reused << 1 | surface_cleared << 2.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn motor_pre(
+    pub(crate) fn motor_pre(
         &mut self,
         state: PackedFloat64Array,
         tun: PackedFloat64Array,
@@ -1208,7 +1208,7 @@ impl GSSimFpsBody {
     /// start_settled << 4. Out flags: surface_cleared << 2 | stamp << 3 | nonfinite << 4.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn motor_post(
+    pub(crate) fn motor_post(
         &mut self,
         state: PackedFloat64Array,
         tun: PackedFloat64Array,
@@ -1278,7 +1278,7 @@ impl GSSimFpsBody {
     /// `view_turn`, and the slide, launch, dash, wall run and wall jump counts.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn motor_tick(
+    pub(crate) fn motor_tick(
         &mut self,
         state: PackedFloat64Array,
         tun: PackedFloat64Array,

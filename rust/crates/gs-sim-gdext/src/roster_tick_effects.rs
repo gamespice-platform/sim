@@ -79,9 +79,9 @@ impl GSSimRosterTick {
             [kept[2], kept[6], kept[7], kept[8]]
         } else {
             let gravity: f64 = field(tunables, &k.gravity)?;
-            let jump = tunables.clone().call(&k.jump_velocity, &[]);
+            let jump = crate::fps_rows::jump(tunables);
             [
-                jump.try_to().ok()?,
+                jump,
                 field(tunables, &k.air_accelerate)?,
                 gravity,
                 gravity * field::<f64>(tunables, &k.wall_run_gravity_scale)?,

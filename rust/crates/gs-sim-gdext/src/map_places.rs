@@ -22,9 +22,9 @@ const HULLS_SENT: i64 = 2;
 const HULLS_WORLD: i64 = 3;
 
 names!(Keys {
-    body, inner, hull_world, collision_mask, exclude, pass_out_mask, native_batch, tunables, revision, max_speed_scale,
-    stuck_ticks, position, velocity, mode, _in_tick, _gathered, _sent, _hull_list, _tun_for, _tun_rev, _tun_scale,
-    _tun_cache, _tun_full_cache, _native_tun_now, _build_tick_tun, _native_full_tun, columns = "_f",
+    body, inner, hull_world, collision_mask, exclude, pass_out_mask,
+    stuck_ticks, position, velocity, mode, _in_tick, _gathered, _sent, _hull_list,
+     columns = "_f",
 });
 
 /// One map's volumes; [method set_places] comes first.
@@ -35,43 +35,11 @@ pub struct GSSimMapPlaces {
     k: Keys,
 }
 
-/// The motor's whole tunables row; the scripts build it again only when a value of it changed.
-fn tunables(k: &Keys, motor: &mut Gd<Object>) -> PackedFloat64Array {
-    if let Some(now) = held::<Object>(motor, &k.tunables)
-        && held::<Object>(motor, &k._tun_for).as_ref() == Some(&now)
-        && read::<i64>(&now, &k.revision) == read::<i64>(motor, &k._tun_rev)
-        && motor.get(&k.max_speed_scale) == motor.get(&k._tun_scale)
-        && !read::<PackedFloat64Array>(motor, &k._tun_cache).is_empty()
-    {
-        let full: PackedFloat64Array = read(motor, &k._tun_full_cache);
-        if !full.is_empty() {
-            return full;
-        }
-    }
-    let mut tun = motor.call(&k._native_tun_now, &[]);
-    if tun
-        .try_to::<PackedFloat64Array>()
-        .is_ok_and(|t| t.is_empty())
-    {
-        write(motor, &k._tun_full_cache, PackedFloat64Array::new());
-        tun = motor.call(&k._build_tick_tun, &[]);
-    }
-    motor
-        .call(&k._native_full_tun, &[tun])
-        .try_to()
-        .unwrap_or_default()
-}
-
 /// The native body of `body` for a visit in hulls mode `mode`, with its mode and masks.
-fn native_body(
-    k: &Keys,
-    body: &mut Gd<Object>,
-    mode: i64,
-) -> Option<(Gd<GSSimFpsBody>, PackedInt64Array)> {
+fn native_body(body: &mut Gd<Object>, mode: i64) -> Option<(Gd<GSSimFpsBody>, PackedInt64Array)> {
     // The body writes its masks into the array it is given, so the variant is kept and read back.
     let meta = PackedInt64Array::from([0, 0, 0]).to_variant();
-    let args = [meta.clone(), 0.to_variant(), mode.to_variant()];
-    let native = body.call(&k.native_batch, &args);
+    let native = crate::fps_bodies::batch(body, &meta, 0, mode);
     Some((native.try_to().ok()?, meta.try_to().ok()?))
 }
 
@@ -172,7 +140,8 @@ impl GSSimMapPlaces {
         delta: f64,
     ) -> Option<PackedFloat64Array> {
         let k = &self.k;
-        let tun = tunables(k, motor);
+        let head = crate::fps_rows::tick(motor);
+        let tun = crate::fps_rows::full(motor, head);
         let mut body: Gd<Object> = held(motor, &k.body)?;
         // The game's hull body wraps the map's and adds the other players' boxes.
         let wraps = body.has_method(&k._hull_list);
@@ -189,7 +158,7 @@ impl GSSimMapPlaces {
             } else if held::<Object>(&body, &k.hull_world).is_some() && !gathered {
                 HULLS_WORLD
             } else {
-                hulls = body.call(&k._hull_list, &[]).try_to().unwrap_or_default();
+                hulls = crate::fps_bodies::hulls(&mut body);
                 HULLS_LIST
             };
         }
@@ -204,13 +173,13 @@ impl GSSimMapPlaces {
             delta,
         ]);
         let columns: PackedFloat64Array = read(state, &k.columns);
-        let (native, meta) = native_body(k, &mut asked, mode)?;
+        let (native, meta) = native_body(&mut asked, mode)?;
         let mut out = self.visited(native, &meta, &hulls, &columns, &tun, &extra);
         let k = &self.k;
         if out.is_empty() && wraps && meta.get(0) == Some(HULLS_WORLD) {
             // The shared hull world could not be read from here: the same boxes as a list.
-            let (native, meta) = native_body(k, &mut asked, HULLS_LIST)?;
-            hulls = body.call(&k._hull_list, &[]).try_to().unwrap_or_default();
+            let (native, meta) = native_body(&mut asked, HULLS_LIST)?;
+            hulls = crate::fps_bodies::hulls(&mut body);
             out = self.visited(native, &meta, &hulls, &columns, &tun, &extra);
         }
         let &[flags, _, ran_out, px, py, pz, vx, vy, vz, mode] = out.as_slice() else {

@@ -5,7 +5,7 @@ pub(crate) mod batch_loop;
 #[cfg(feature = "motor")]
 pub(crate) mod batch_rows;
 #[cfg(feature = "motor")]
-pub(crate) mod bodies;
+pub(crate) use crate::fps_bodies as bodies;
 #[cfg(feature = "motor")]
 mod clocks;
 mod controller_draw;

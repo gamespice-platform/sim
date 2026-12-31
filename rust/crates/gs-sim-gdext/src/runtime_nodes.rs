@@ -1,5 +1,5 @@
 //! Engine callbacks for the stock runtime nodes. Each node retains its own process settings.
-use godot::classes::{Control, IControl, IMeshInstance3D, MeshInstance3D};
+use godot::classes::{Control, Engine, IControl, IMeshInstance3D, MeshInstance3D};
 use godot::prelude::*;
 
 #[derive(GodotClass)]

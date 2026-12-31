@@ -436,3 +436,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 431 | Native surf ride selection, recorded controls, pilot lookup and Fatal Contact ride watch dispatch. |
 | 432 | Engine-owned camera boom and fade, dropped weapons, tracers, knife mirror and draw, and scope updates. |
 | 433 | Native humanoid figure ticking and animation batch dispatch, worn models, ragdoll interpolation and body break fading. |
+| 434 | Native FPS tuning rows, speed and jump calculations input rows, rest stamps, single ticks, ground settlement and map volume body setup, including physics, flat and hull body synchronization. |
