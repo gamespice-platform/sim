@@ -167,14 +167,35 @@ fn facts(client: &mut Obj, me: &Option<Obj>) -> VarDictionary {
         out.set("speed", input::speed(client, me));
         return out;
     }
-    let (Some(game), Some(mut trip)) = (obj(client, "game"), obj(me, "trip")) else {
+    let Some(game) = obj(client, "game") else {
         return VarDictionary::new();
     };
-    let Some(config) = obj(&game, "config") else {
+    let mut out = trip_facts_of(&game, me);
+    if out.is_empty() {
+        return out;
+    }
+    let gauge = gauge(&mut truck);
+    let idle = real(&gauge, "idle", 650.);
+    let rev = ((real(&gauge, "rpm", idle) - idle)
+        / (real(&gauge, "redline", 2500.) - idle).max(1.))
+    .clamp(0., 1.);
+    out.set("speed", input::speed(client, me));
+    out.set("rev", rev);
+    out
+}
+
+pub(super) fn trip_facts_of(game: &Obj, me: &Obj) -> VarDictionary {
+    let Some(mut truck) = obj(me, "truck") else {
+        return VarDictionary::new();
+    };
+    let Some(mut trip) = obj(me, "trip") else {
+        return VarDictionary::new();
+    };
+    let Some(config) = obj(game, "config") else {
         return VarDictionary::new();
     };
     let route = trip.get("route_id");
-    let Some(mut road) = dict(&game, "routes")
+    let Some(mut road) = dict(game, "routes")
         .get(&route)
         .and_then(|v| v.try_to::<Obj>().ok())
     else {
@@ -190,14 +211,20 @@ fn facts(client: &mut Obj, me: &Option<Obj>) -> VarDictionary {
         .and_then(|d| d.get("name"))
         .map_or_else(GString::new, |v| v.stringify());
     let gauge = gauge(&mut truck);
-    let idle = real(&gauge, "idle", 650.);
-    let rev = ((real(&gauge, "rpm", idle) - idle)
-        / (real(&gauge, "redline", 2500.) - idle).max(1.))
-    .clamp(0., 1.);
-    let cargo = obj(&game, "cargo")
+
+    static CARGO: Stock = Stock::new("dd_cargo.gd", &["get_load"]);
+    let cargo = obj(game, "cargo")
         .and_then(|mut cargo| {
-            cargo
-                .call("get_load", vslice![trip.get("cargo_id")])
+            if !CARGO.extends(&cargo) || CARGO.own(&cargo) != 0 {
+                return cargo
+                    .call("get_load", vslice![trip.get("cargo_id")])
+                    .try_to::<VarDictionary>()
+                    .ok();
+            }
+            let loads = dict(&cargo, "loads");
+            loads
+                .get(trip.get("cargo_id"))
+                .or_else(|| loads.get("crates"))?
                 .try_to::<VarDictionary>()
                 .ok()
         })
@@ -208,8 +235,8 @@ fn facts(client: &mut Obj, me: &Option<Obj>) -> VarDictionary {
         .copied()
         .unwrap_or_default();
     vdict! {"stage"=>trip.get("stage"),"stages"=>trip.get("stages"),"fraction"=>distance/trip::length(&mut road).max(1.),
-    "cargo"=>trip.get("cargo"),"cargo_name"=>cargo,"gear"=>real(&gauge,"gear",0.) as i64,"rev"=>rev,
-    "speed"=>input::speed(client,me),"offer"=>trip::pay(&mut trip,&config),"state"=>state,
+    "cargo"=>trip.get("cargo"),"cargo_name"=>cargo,"gear"=>real(&gauge,"gear",0.) as i64,
+    "offer"=>trip::pay(&mut trip,&config),"state"=>state,
     "route"=>route.stringify(),"distance"=>distance,"zone"=>zone}
 }
 

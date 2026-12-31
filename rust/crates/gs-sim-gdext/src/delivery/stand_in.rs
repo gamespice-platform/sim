@@ -64,8 +64,6 @@ names!(Keys {
     tick,
     accounts,
     account,
-    starter,
-    is_unlocked,
     quick_start,
     stand_in_speed,
     stand_in_road_seconds,
@@ -572,11 +570,7 @@ impl GSSimDeliveryStandIns {
         let mut rules = game.clone();
         let open: Vec<&StringName> = order
             .iter()
-            .filter(|id| {
-                rules
-                    .call(&k.is_unlocked, &[key.clone(), id.to_variant()])
-                    .booleanize()
-            })
+            .filter(|id| unlocked(&mut rules, key, id))
             .collect();
         if open.is_empty() {
             return order.first().cloned();
@@ -634,7 +628,7 @@ impl GSSimDeliveryStandIns {
         let wanted = StringName::from(&account.get(&"truck".to_variant())?.stringify());
         let sellers: AnyDictionary = world.lot.get(&k.sellers).try_to().ok()?;
         let seller = sellers.get(&wanted.to_variant()).or_else(|| {
-            let starter = held::<Object>(game, &k.trucks)?.call(&k.starter, &[]);
+            let starter = starter(&mut held::<Object>(game, &k.trucks)?);
             sellers.get(&starter)
         })?;
         // On the spawn's side of the salesperson, where a person walking up stands.
@@ -790,6 +784,81 @@ impl GSSimDeliveryStandIns {
         write(&mut autopilot, &k._stuck_for, 0.0);
         write(&mut autopilot, &k._reversing_for, 0.0);
     }
+}
+
+fn unlocked(game: &mut Obj, key: &Variant, route: &StringName) -> bool {
+    use crate::stock::Stock;
+    static GAME: Stock = Stock::new("dd_game.gd", &["is_unlocked"]);
+    static BANK: Stock = Stock::new("dd_bank.gd", &["has_delivered", "account"]);
+    let documents = super::game::dict(game, "documents");
+    let Some(doc) = documents
+        .get(route)
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+    else {
+        return false;
+    };
+    let Some(mut bank) = crate::game_frame::obj(game, "bank") else {
+        return false;
+    };
+    if !GAME.extends(game) || GAME.own(game) != 0 || !BANK.extends(&bank) || BANK.own(&bank) != 0 {
+        return game.call("is_unlocked", vslice![key, route]).booleanize();
+    }
+    if !crate::game_frame::obj(game, "config")
+        .is_some_and(|config| config.get("levels_unlock_in_order").booleanize())
+    {
+        return true;
+    }
+    let level = doc.at("level").to::<i64>();
+    let mut lowest = 999;
+    let mut prior = Vec::new();
+    for (id, doc) in documents.iter_shared() {
+        let Ok(doc) = doc.try_to::<VarDictionary>() else {
+            continue;
+        };
+        let stage = doc.at("level").to::<i64>();
+        lowest = lowest.min(stage);
+        if stage == level - 1 {
+            prior.push(id.stringify().to_variant());
+        }
+    }
+    if level <= lowest {
+        return true;
+    }
+    let account = super::game::dict(&bank, "accounts")
+        .get(key)
+        .unwrap_or_else(|| bank.call("account", std::slice::from_ref(key)));
+    let Ok(account) = account.try_to::<VarDictionary>() else {
+        return false;
+    };
+    let Some(done) = account
+        .get("delivered")
+        .and_then(|v| v.try_to::<AnyArray>().ok())
+    else {
+        return false;
+    };
+    prior.iter().any(|id| done.contains(id))
+}
+
+fn starter(trucks: &mut Obj) -> Variant {
+    static TRUCKS: crate::stock::Stock = crate::stock::Stock::new("dd_trucks.gd", &["starter"]);
+    if !TRUCKS.extends(trucks) || TRUCKS.own(trucks) != 0 {
+        return trucks.call("starter", &[]);
+    }
+    let order = trucks.get("order").to::<AnyArray>();
+    let models = super::game::dict(trucks, "trucks");
+    for id in order.iter_shared() {
+        if models
+            .get(&id)
+            .and_then(|v| v.try_to::<VarDictionary>().ok())
+            .and_then(|d| d.get("price"))
+            .is_none_or(|v| crate::game_frame::float(&v) <= 0.)
+        {
+            return id;
+        }
+    }
+    order
+        .get(0)
+        .unwrap_or_else(|| StringName::default().to_variant())
 }
 
 /// How far apart two spots are on the map.
