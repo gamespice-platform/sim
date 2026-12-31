@@ -131,10 +131,10 @@ fn walk_to(commands: &mut VarDictionary, id: i64, from: Vector3, to: Vector3) {
     if pair.len() < 2 {
         return;
     }
-    let Ok(mut given) = pair.at(0).try_to::<Gd<Object>>() else {
+    let Ok(given) = pair.at(0).try_to::<Gd<Object>>() else {
         return;
     };
-    let copy = given.call("duplicate_command", &[]);
+    let copy = crate::command_copy::of(&given);
     if let Ok(mut order) = copy.try_to::<Gd<Object>>() {
         let yaw = f64::from(from.x - to.x).atan2(f64::from(from.z - to.z));
         order.set("yaw", &rad_to_deg(yaw).to_variant());

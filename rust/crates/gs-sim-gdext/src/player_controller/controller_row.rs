@@ -121,7 +121,7 @@ names!(Keys {
     // The tunables.
     can_noclip, collision_mask, step_height, stand_height, crouch_height, radius,
     // A command.
-    new, buttons, yaw, pitch, moved = "move", duplicate_command,
+    new, buttons, yaw, pitch, moved = "move",
     // The event table.
     slots_ready, record_slot, mark_side, rows, side, row_count,
     // The statistics.
@@ -503,7 +503,7 @@ pub(crate) fn watch(c: &mut Object3, state: &Object3, motor: &Object3, delta: f6
         if !read::<bool>(c, &k.observe_stats) {
             return;
         }
-        let Some(mut command) = held::<Object>(c, &k.current_command) else {
+        let Some(command) = held::<Object>(c, &k.current_command) else {
             return;
         };
         let previous = c.get(&k.stats_previous);
@@ -512,8 +512,7 @@ pub(crate) fn watch(c: &mut Object3, state: &Object3, motor: &Object3, delta: f6
         }
         // Only whether there was a previous command is asked, so with `perf_caches` one object is kept.
         if previous.is_nil() || !read::<bool>(motor, &k.perf_caches) {
-            let copy = command.call(&k.duplicate_command, &[]);
-            c.set(&k.stats_previous, &copy);
+            c.set(&k.stats_previous, &crate::command_copy::of(&command));
         }
     });
 }
@@ -642,7 +641,13 @@ pub struct GSSimFpsControllerTick {
 impl GSSimFpsControllerTick {
     /// `GSFpsController.begin_tick` of `controller`; false when the tick does not run. `timed`: fills [`Self::laps`].
     #[func]
-    fn begin(&self, mut controller: Gd<Object>, tick: i64, delta: f64, timed: bool) -> bool {
+    pub(crate) fn begin(
+        &self,
+        mut controller: Gd<Object>,
+        tick: i64,
+        delta: f64,
+        timed: bool,
+    ) -> bool {
         crate::calls::hit("GSSimFpsControllerTick.begin");
         KEYS.with(|k| self.begin_with(k, &mut controller, tick, delta, timed))
             .is_some()
@@ -650,7 +655,7 @@ impl GSSimFpsControllerTick {
 
     /// `GSFpsController.end_tick` of `controller`.
     #[func]
-    fn end(&self, mut controller: Gd<Object>, tick: i64, delta: f64, timed: bool) {
+    pub(crate) fn end(&self, mut controller: Gd<Object>, tick: i64, delta: f64, timed: bool) {
         crate::calls::hit("GSSimFpsControllerTick.end");
         KEYS.with(|k| {
             let _ = self.end_with(k, &mut controller, tick, delta, timed);

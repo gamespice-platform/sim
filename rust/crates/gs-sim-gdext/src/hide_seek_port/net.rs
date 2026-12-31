@@ -186,24 +186,16 @@ impl GSSimHideSeekNet {
                 bridge.call("ensure_game_ticked", &[tick.to_variant()]);
             }
         } else {
-            let Some(mut controller) = m::held(&player, "controller") else {
+            let Some(controller) = m::held(&player, "controller") else {
                 return;
             };
-            if let Some(mut last) = m::held(&behaviour, "last_move") {
-                controller.call("apply_command", &[last.call("duplicate_command", &[])]);
+            if let Some(last) = m::held(&behaviour, "last_move") {
+                crate::controller_turn::give(&controller, &crate::command_copy::of(&last));
             }
-            if let Some(mut game) = m::held(&behaviour, "bridge").and_then(|b| m::held(&b, "game"))
-            {
-                let step = Callable::from_object_method(&controller, "simulate_tick")
-                    .bind(&[tick.to_variant(), delta.to_variant()]);
-                game.call(
-                    "step_against_view",
-                    &[
-                        player.get("player_id"),
-                        tick.to_variant(),
-                        step.to_variant(),
-                    ],
-                );
+            if let Some(game) = m::held(&behaviour, "bridge").and_then(|b| m::held(&b, "game")) {
+                crate::hull_step::against(&game, &player.get("player_id"), tick, || {
+                    crate::controller_turn::tick(&controller, tick, delta);
+                });
             }
         }
         if let Some(mut wire) = self.wire.clone() {

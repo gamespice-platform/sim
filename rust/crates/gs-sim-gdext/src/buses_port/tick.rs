@@ -28,7 +28,6 @@ names!(Keys {
     position,
     riding,
     sampler,
-    simulate_tick,
     spawner = "_spawner",
     state,
     tick,
@@ -207,9 +206,8 @@ impl GSSimBusesTick {
                 if !goes(k, &mut player, own, delta) {
                     continue;
                 }
-                if let Some(mut controller) = held::<Object>(&player, &k.controller) {
-                    let with = [number.to_variant(), delta.to_variant()];
-                    controller.call(&k.simulate_tick, &with);
+                if let Some(controller) = held::<Object>(&player, &k.controller) {
+                    crate::controller_turn::tick(&controller, number, delta);
                 }
                 if let Some(mut hammer) = held::<Object>(&player, &k.hammer) {
                     cool(k, &mut hammer, delta);

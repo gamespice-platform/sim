@@ -131,10 +131,12 @@ mod clips;
 mod coast;
 #[cfg(feature = "coin_grab")]
 mod coin_grab_port;
+mod command_copy;
 #[cfg(feature = "present")]
 mod concussion;
 #[cfg(feature = "contacts")]
 mod contacts;
+mod controller_turn;
 #[cfg(feature = "decks")]
 mod copter;
 #[cfg(feature = "figure")]
@@ -333,6 +335,7 @@ mod hit_flinch;
 mod horde_bodies;
 #[cfg(feature = "motor")]
 mod hull_rows;
+mod hull_step;
 #[cfg(feature = "hull_view")]
 mod hull_view;
 #[cfg(feature = "motor")]

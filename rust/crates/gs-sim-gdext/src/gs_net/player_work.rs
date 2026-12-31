@@ -10,6 +10,8 @@
 use godot::classes::Object;
 use godot::prelude::*;
 
+use crate::controller_turn;
+
 /// How a command's field reaches the behaviour.
 #[derive(Clone, Copy)]
 enum Op {
@@ -87,6 +89,8 @@ pub struct GSSimNetPlayerWork {
     /// The predicted step's method, on the player or else on its controller.
     on_player: bool,
     step: StringName,
+    /// That method is the stock `simulate_tick`, run here.
+    stock_step: bool,
     /// Whether the game runs the step against the players as the client sees them (`step_against_view`).
     against_view: bool,
     /// Whether a riding player's command is applied without a step.
@@ -133,35 +137,31 @@ impl GSSimNetPlayerWork {
     }
 
     fn predict(&self, behaviour: &Gd<Object>, player: &mut Gd<Object>, tick: i64, delta: f64) {
-        let Some(mut controller) = player.get("controller").try_to::<Gd<Object>>().ok() else {
+        let Some(controller) = player.get("controller").try_to::<Gd<Object>>().ok() else {
             return;
         };
-        if let Ok(mut last) = behaviour.get("last_move").try_to::<Gd<Object>>() {
-            let command = last.call("duplicate_command", &[]);
-            controller.call("apply_command", &[command]);
+        if let Ok(last) = behaviour.get("last_move").try_to::<Gd<Object>>() {
+            controller_turn::give(&controller, &crate::command_copy::of(&last));
         }
         if !(self.rider_waits && player.get("riding").booleanize()) {
-            let args = [tick.to_variant(), delta.to_variant()];
-            let mut stepped = if self.on_player {
-                player.clone()
-            } else {
-                controller
+            let step = || {
+                if self.on_player {
+                    let args = [tick.to_variant(), delta.to_variant()];
+                    player.clone().call(&self.step, &args);
+                } else if self.stock_step {
+                    controller_turn::tick(&controller, tick, delta);
+                } else {
+                    let args = [tick.to_variant(), delta.to_variant()];
+                    controller.clone().call(&self.step, &args);
+                }
             };
             let game = held(behaviour, &self.names.bridge)
                 .filter(|_| self.against_view)
                 .and_then(|bridge| bridge.get("game").try_to::<Gd<Object>>().ok());
-            if let Some(mut game) = game {
-                let work = Callable::from_object_method(&stepped, &self.step).bind(&args);
-                game.call(
-                    "step_against_view",
-                    &[
-                        player.get("player_id"),
-                        tick.to_variant(),
-                        work.to_variant(),
-                    ],
-                );
+            if let Some(game) = game {
+                crate::hull_step::against(&game, &player.get("player_id"), tick, step);
             } else {
-                stepped.call(&self.step, &args);
+                step();
             }
         }
         if behaviour.is_instance_valid() {
@@ -272,6 +272,7 @@ impl GSSimNetPlayerWork {
         };
         self.behaviour_rows = own;
         self.player_rows = seat;
+        self.stock_step = step == "simulate_tick";
         self.step = step;
         self.on_player = on_player;
         self.against_view = against_view;

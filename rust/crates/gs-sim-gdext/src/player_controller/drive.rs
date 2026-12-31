@@ -4,12 +4,16 @@
 use godot::classes::Engine;
 use godot::prelude::*;
 
+use super::controller_row::GSSimFpsControllerTick;
+use crate::controller_turn;
 use crate::fps_style;
 use crate::game_frame::{num, obj};
 use crate::names::{names, read, read_dict, write};
 use crate::roster_fill::sanitise;
+use crate::stock::Stock;
 
 type Obj = Gd<Object>;
+type Row = Gd<GSSimFpsControllerTick>;
 
 /// `GSFpsController.Drive`.
 const LOCAL: i64 = 0;
@@ -71,10 +75,10 @@ impl GSSimFpsDrive {
             put(&mut controller, left);
             if let Some(mut sampler) = obj(&controller, "sampler") {
                 let command = sampler.call("sample", &[step.to_variant()]);
-                controller.call("apply_command", &[command]);
+                controller_turn::give(&controller, &command);
             }
             let next = KEYS.with(|k| read::<i64>(&controller, &k.tick)) + 1;
-            controller.call("simulate_tick", &[next.to_variant(), step.to_variant()]);
+            controller_turn::tick(&controller, next, step);
             // A handler inside the tick may have reset it.
             left = num(&controller, "_accumulator");
         }
@@ -124,24 +128,9 @@ impl GSSimFpsDrive {
 
     /// A tick of [param controller] by its own `begin_tick`, motor and `end_tick`, for one whose class or game keeps them.
     #[func(gd_self)]
-    fn own_tick(_this: Gd<Self>, mut controller: Obj, tick: i64, delta: f64, timed: bool) {
+    fn own_tick(_this: Gd<Self>, controller: Obj, tick: i64, delta: f64, timed: bool) {
         crate::calls::hit("GSSimFpsDrive.own_tick");
-        let args = [tick.to_variant(), delta.to_variant()];
-        if !controller.call("begin_tick", &args).booleanize() {
-            return;
-        }
-        if let Some(mut motor) = obj(&controller, "motor") {
-            let step = [
-                controller.get("state"),
-                controller.get("current_command"),
-                delta.to_variant(),
-            ];
-            motor.call("simulate", &step);
-        }
-        if timed {
-            controller.call("_lap_ctrl", &[2i64.to_variant(), 0i64.to_variant()]);
-        }
-        controller.call("end_tick", &args);
+        own_tick(controller, tick, delta, timed);
     }
 
     /// `simulate_tick` of [param controller] through [param walker], a `gs_fps_roster_walk.gd`; false, and nothing
@@ -187,6 +176,40 @@ impl GSSimFpsDrive {
             tell(&mut walker, &mut controller, &mut lane, ticked, tick, delta);
         }
         motors.call("start", &[by]);
+    }
+}
+
+/// The two ends of a tick; the script's are the native row's, plus the phase times when those are kept.
+static ENDS: Stock = Stock::new("gs_fps_controller.gd", &["begin_tick", "end_tick"]);
+
+/// `GSFpsController.simulate_own_tick`; `timed` keeps the phase times.
+pub(crate) fn own_tick(mut controller: Obj, tick: i64, delta: f64, timed: bool) {
+    let args = [tick.to_variant(), delta.to_variant()];
+    let row = controller.get("_native_tick").try_to::<Row>().ok();
+    let row = row.filter(|_| !timed && ENDS.extends(&controller) && ENDS.own(&controller) == 0);
+    let begun = match &row {
+        Some(row) => row.bind().begin(controller.clone(), tick, delta, false),
+        None => controller.call("begin_tick", &args).booleanize(),
+    };
+    if !begun {
+        return;
+    }
+    if let Some(mut motor) = obj(&controller, "motor") {
+        let step = [
+            controller.get("state"),
+            controller.get("current_command"),
+            delta.to_variant(),
+        ];
+        motor.call("simulate", &step);
+    }
+    if timed {
+        controller.call("_lap_ctrl", &[2i64.to_variant(), 0i64.to_variant()]);
+    }
+    match &row {
+        Some(row) => row.bind().end(controller, tick, delta, false),
+        None => {
+            controller.call("end_tick", &args);
+        }
     }
 }
 

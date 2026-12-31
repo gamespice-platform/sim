@@ -59,10 +59,8 @@ names!(Keys {
     airborne,
     authority,
     buttons,
-    copy_from,
     crouched,
     direction,
-    duplicate_command,
     new,
     origin,
     pitch,
@@ -313,7 +311,7 @@ impl GSSimAirdriftHands {
         if let (Some(mut before), Some(slot)) = (previous.clone(), slot)
             && idles(k, &arsenal, &command, &before, t.now) == Some(true)
         {
-            before.call(&k.copy_from, &[command.to_variant()]);
+            crate::command_copy::fill(&mut before, &command);
             return Some(self.resting.tick(&mut arsenal, slot, &posture(&m, t.now)));
         }
         self.used(
@@ -327,9 +325,9 @@ impl GSSimAirdriftHands {
             shots,
         );
         if let Some(mut before) = previous {
-            before.call(&k.copy_from, &[command.to_variant()]);
+            crate::command_copy::fill(&mut before, &command);
         } else {
-            player.set_meta(&k.previous, &command.call(&k.duplicate_command, &[]));
+            player.set_meta(&k.previous, &crate::command_copy::of(&command));
         }
         // A weapon changed since rests only once its row is up to date.
         if row(k, &arsenal)

@@ -384,7 +384,7 @@ impl GSSimHullView {
     /// Stands the hulls where `mover`'s last command said, read off the script `owner` (a `GSPlayerHullView`), and
     /// keeps its counts.
     #[func(gd_self)]
-    fn rewind_view(
+    pub(crate) fn rewind_view(
         mut this: Gd<Self>,
         mut owner: Gd<RefCounted>,
         mover: Variant,

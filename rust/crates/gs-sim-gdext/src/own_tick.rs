@@ -42,9 +42,9 @@ names! {
     fire_weapon, fire_settle_slack_ticks, _switch_seen_tick, _switch_seen_from,
     lane_for, weapon_cooling_row, cooling_lane, lane_verify, lane_told, lane_misses,
     // The controller, its state and its commands.
-    state, motor, body, hulls_fn, hull_world, set_hull_world, tunables, apply_command, current_command, previous_position, has_external_velocity,
+    state, motor, body, hulls_fn, hull_world, set_hull_world, tunables, current_command, previous_position, has_external_velocity,
     begin_replay, end_replay, _f, position, yaw, pitch, tick, mode, crouch_fraction,
-    stand_height, crouch_height, radius, buttons, slot, duplicate_command, sprinting, sprint_can_shoot,
+    stand_height, crouch_height, radius, buttons, slot, sprinting, sprint_can_shoot,
     // The arsenal.
     slot_at, def, id, deploy_ticks, holster_ticks, settle_in_hand,
     ticks_for, disabled, holds_fire, _charge_started, _slots, _current,
@@ -328,7 +328,7 @@ impl GSSimOwnTick {
         if !field::<bool>(&field::<Gd<Object>>(&p, &k.health)?, &k.alive)? {
             return Some(self.dead.call(&[]));
         }
-        let mut controller: Gd<Object> = field(&p, &k.controller)?;
+        let controller: Gd<Object> = field(&p, &k.controller)?;
         if field(&p, &k.chute_worn) == Some(true) {
             let mut chute: Gd<Object> = field(&p, &k.chute)?;
             let (motor, state) = (controller.get(&k.motor), controller.get(&k.state));
@@ -353,7 +353,7 @@ impl GSSimOwnTick {
                 .get()
                 .then(|| self.hold_seen(&controller))
                 .flatten();
-            controller.call(&k.simulate_tick, &[tick.to_variant(), d.to_variant()]);
+            crate::controller_turn::tick(&controller, tick, d);
             if let Some(mut world) = held {
                 world.bind_mut().release();
             }
@@ -450,7 +450,7 @@ impl GSSimOwnTick {
         tick: i64,
     ) -> Option<()> {
         let k = &self.k;
-        controller.call(&k.apply_command, &[movement.to_variant()]);
+        crate::controller_turn::give(controller, &movement.to_variant());
         let state: Gd<Object> = field(controller, &k.state)?;
         let crouch: f64 = field(&state, &k.crouch_fraction)?;
         if crouch <= 0.0 || field::<i64>(&state, &k.mode)? != GROUND || !hulls.is_valid() {
@@ -471,11 +471,7 @@ impl GSSimOwnTick {
         let feet = field(&state, &k.position)?;
         if covered(&found, feet, height, stand, field(&t, &k.radius)?) {
             // The caller's command is left as it was.
-            let mut held: Gd<Object> = movement
-                .clone()
-                .call(&k.duplicate_command, &[])
-                .try_to()
-                .ok()?;
+            let mut held: Gd<Object> = crate::command_copy::of(movement).try_to().ok()?;
             put(&mut held, &k.buttons, buttons | CROUCH);
             put(controller, &k.current_command, held);
         }

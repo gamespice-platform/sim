@@ -10,6 +10,7 @@ use godot::classes::{Node3D, PhysicsDirectSpaceState3D};
 use godot::prelude::*;
 use gs_sim_zones::EVENT_NONE;
 
+use crate::controller_turn;
 use crate::names::{alive, held, names, read, read_array, read_dict, write};
 use crate::route::GSSimRouteBots;
 use crate::stock::Stock;
@@ -27,7 +28,7 @@ const MODE: usize = 9;
 const GROUND: i64 = 0;
 
 names!(Keys {
-    _book, _f, _finish, _native_routes, _on_ride_over, _pull, _riders, _wedged, air_accelerate, apply_command, buttons,
+    _book, _f, _finish, _native_routes, _on_ride_over, _pull, _riders, _wedged, air_accelerate, buttons,
     command, controller, course, events_native, game, gravity, ids, max_air_wish_speed, max_slope_angle, max_speed,
     motion = "move", native, native_slot, pilot, pitch, players, route, slot, start, state, tick_rate, tunables, yaw,
 });
@@ -110,8 +111,7 @@ impl Tick<'_> {
             self.bots.call(&k._finish, &told);
             return;
         }
-        row.controller
-            .call(&k.apply_command, &[command.to_variant()]);
+        controller_turn::give(&row.controller, &command.to_variant());
         self.book.bind_mut().drove_one(row.slot, row.at, spent);
     }
 
@@ -207,8 +207,7 @@ impl GSSimAirdriftRides {
         let Some(mut course) = held::<Object>(&bots, &k.course) else {
             for row in &mut rows {
                 if let Some(command) = row.orders(k, 0.0, Vector2::ZERO, 0) {
-                    row.controller
-                        .call(&k.apply_command, &[command.to_variant()]);
+                    controller_turn::give(&row.controller, &command.to_variant());
                 }
             }
             return 0;

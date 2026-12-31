@@ -33,7 +33,7 @@ names!(Keys {
     collision_mask, wall_shot_mask, wall_extra_mask, tick_rate, tick, sprinting, sprint_shot_follows_barrel,
     sprint_blocks_aim, origin, direction, speed, extra, strafe, id, params, tuning, buttons, sprint_rotation, aim_enabled,
     aim_time, aim_scoped, hip_muzzle, fitting_at, fitting_ref, current_art, is_idle_for, is_cooling_for, idle_tick_row,
-    cooling_tick_row, duplicate_command, for_def, cancel_reload, cooldown_ticks, used, kind, shot, shots,
+    cooling_tick_row, for_def, cancel_reload, cooldown_ticks, used, kind, shot, shots,
     quickscope, ads_progress, accuracy_class, disabled,
     spread, spread_moving, spread_airborne, bloom, recoil_pitch, recoil_yaw, spread_aim, spread_hip, recoil_aim,
     use_it = "use",
@@ -488,14 +488,8 @@ fn aimed(
     }
     let buttons = read::<i64>(command, &k.buttons);
     let held_back = (ramp < ads.fire_min && buttons & ATTACK != 0)
-        .then(|| {
-            command
-                .clone()
-                .call(&k.duplicate_command, &[])
-                .try_to::<Gd<Object>>()
-                .ok()
-        })
-        .flatten()
+        .then(|| crate::command_copy::of(command).try_to::<Gd<Object>>())
+        .and_then(Result::ok)
         .map(|mut held| {
             write(&mut held, &k.buttons, buttons & !ATTACK);
             held

@@ -7,9 +7,11 @@ use godot::builtin::AnyDictionary;
 use godot::classes::Node3D;
 use godot::prelude::*;
 
+use crate::controller_turn;
 use crate::course_tick::GSSimCourseTick;
+use crate::hull_step;
 use crate::names::{alive, names, read, write};
-use crate::player_controller::drive::{new_command, take_command, walk_one};
+use crate::player_controller::drive::{new_command, walk_one};
 use crate::stock::Stock;
 
 type Obj = Gd<Object>;
@@ -17,13 +19,12 @@ type Obj = Gd<Object>;
 /// How long a ghost stands at the end of its replay before it starts again.
 const REPLAY_HOLD: f64 = 2.0;
 
-static CONTROLLER: Stock = Stock::new("gs_fps_controller.gd", &["apply_command"]);
 static WALKER: Stock = Stock::new("gs_fps_roster_walk.gd", &["tick", "walk"]);
 
 names!(Keys {
-    advance, apply_command, begin_view, controller, end_view, has_camera, hold = "_replay_hold",
+    advance, controller, has_camera, hold = "_replay_hold",
     moving = "_replay_moving", own_tick = "_own_tick", pitch, position, previous = "_replay_previous", progress, replay,
-    sample, sampler, seek, settling = "gs_load_gate_settling", simulate_tick, state, tick, velocity, yaw,
+    sample, sampler, seek, settling = "gs_load_gate_settling", state, tick, velocity, yaw,
 });
 
 thread_local! {
@@ -49,6 +50,7 @@ impl GSSimCourseTick {
         covered: bool,
     ) {
         crate::calls::hit("GSSimCourseTick.walk");
+        let rules = rules.try_to::<Obj>().ok();
         KEYS.with(|k| {
             let roster: Vec<(Variant, Variant)> = players.iter_shared().collect();
             for (id, player) in roster {
@@ -64,14 +66,12 @@ impl GSSimCourseTick {
                     }
                     continue;
                 }
-                let mut view = view.clone();
-                if let Some(view) = &mut view {
-                    let with = [rules.clone(), id, bodies.clone(), tick.to_variant()];
-                    view.call(&k.begin_view, &with);
-                }
-                step(k, player, walk.as_ref(), tick, delta);
-                if let Some(view) = &mut view {
-                    view.call(&k.end_view, &[]);
+                let work = || step(k, player, walk.as_ref(), tick, delta);
+                match (&view, bodies.try_to::<AnyDictionary>()) {
+                    (Some(view), Ok(bodies)) => {
+                        hull_step::around(view, &rules, &id, bodies, tick, work);
+                    }
+                    _ => work(),
                 }
             }
         });
@@ -92,7 +92,7 @@ fn step(k: &Keys, player: Obj, walk: Option<&Obj>, tick: i64, delta: f64) {
     {
         return;
     }
-    let Some(mut controller) = alive::<Object>(&player, &k.controller) else {
+    let Some(controller) = alive::<Object>(&player, &k.controller) else {
         return;
     };
     if let Some(mut sampler) = alive::<Object>(&player, &k.sampler) {
@@ -102,15 +102,11 @@ fn step(k: &Keys, player: Obj, walk: Option<&Obj>, tick: i64, delta: f64) {
         } else {
             sampler.call(&k.sample, &[delta.to_variant()]).try_to().ok()
         };
-        if CONTROLLER.own(&controller) == 0 {
-            take_command(controller.clone(), command);
-        } else {
-            controller.call(&k.apply_command, &[command.to_variant()]);
-        }
+        controller_turn::give(&controller, &command.to_variant());
     }
     let told = [tick.to_variant(), delta.to_variant()];
     let Some(mut walk) = walk.cloned() else {
-        controller.call(&k.simulate_tick, &told);
+        controller_turn::tick(&controller, tick, delta);
         return;
     };
     let own = WALKER.own(&walk) != 0;

@@ -111,7 +111,7 @@ pub(super) fn tick(controller: &Gd<Node2D>, tick: i64, delta: f64) {
                 .ok();
         }
         // A dropped packet reads as the key still held, not as let go.
-        let Some(mut command) = command
+        let Some(command) = command
             .or_else(|| held(&at, &keys.last_command))
             .or_else(|| motor2d::empty_command(&motor).try_to().ok())
         else {
@@ -122,7 +122,7 @@ pub(super) fn tick(controller: &Gd<Node2D>, tick: i64, delta: f64) {
 
         motor2d::tick(&motor, &state, &command, delta, tick);
 
-        let last = command.call("duplicate_command", &[]);
+        let last = crate::command_copy::of(&command);
         at.set(&keys.last_command, &last);
         at.set(&keys.current_command, &Variant::nil());
 

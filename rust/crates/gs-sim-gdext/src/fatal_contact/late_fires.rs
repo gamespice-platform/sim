@@ -32,7 +32,7 @@ macro_rules! names {
 
 names! {
     fire, buttons, tick, weapon, view_lag_q, view_back, view_span, view_targets,
-    game, max_unlag_ms, tick_rate, late_count, _last_consumed_tick, _inputs, duplicate_command,
+    game, max_unlag_ms, tick_rate, late_count, _last_consumed_tick, _inputs,
     count_shot_rewind, late_fired, late_dropped, late_fire_honoured, late_fire_dropped, overflow_fires_queued,
 }
 
@@ -201,10 +201,8 @@ impl GSSimFcLateFires {
         let at = int(command, &self.k.tick);
         if let Some(shot) = self.next_fire(bridge, peer, (tick, at), window, pressed) {
             self.count(bridge, true);
-            let mut fire = field::<Obj>(command, &self.k.fire)?
-                .call(&self.k.duplicate_command, &[])
-                .try_to::<Obj>()
-                .ok()?;
+            let kept: Obj = field(command, &self.k.fire)?;
+            let mut fire: Obj = crate::command_copy::of(&kept).try_to().ok()?;
             // Down the sights as the tap was, not as the command it rides on: a scoped shot otherwise took the hip cone here.
             let buttons = (int(&fire, &self.k.buttons) | ATTACK) & !AIM;
             put(

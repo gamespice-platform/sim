@@ -261,8 +261,7 @@ impl GSSimHunger {
                 before = read(&last, &k.buttons).unwrap_or_default();
                 told.write(&k, &mut last);
             } else {
-                let copy = given.call("duplicate_command", &[]);
-                monster.set(&k.last_command, &copy);
+                monster.set(&k.last_command, &crate::command_copy::of(&given));
             }
             let pressed = told.buttons & !before & RULED;
             let admin: i64 = read(&monster, &names.admin).unwrap_or_default();

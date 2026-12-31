@@ -73,7 +73,6 @@ names!(Keys {
     authority,
     tick,
     new,
-    duplicate_command,
     _replaying,
     _picture,
     _switch_done_tick,
@@ -428,7 +427,7 @@ impl<'a> Rig<'a> {
             }
             Some(p) if self.own & KEEP_PREVIOUS == 0 => p,
             None if self.aw && self.own & KEEP_PREVIOUS == 0 => {
-                let copy = command.clone().call(&k.duplicate_command, &[]);
+                let copy = crate::command_copy::of(command);
                 self.me.set(&k._previous_command, &copy);
                 return;
             }

@@ -577,8 +577,8 @@ pub(crate) fn sample_input(player: &Gd<Object>, delta: f64) {
     if let Some(stamp) = stamp.ok().filter(Callable::is_valid) {
         stamp.call(std::slice::from_ref(&command));
     }
-    if let Some(mut controller) = as_obj(&player.get("controller")) {
-        controller.call("apply_command", &[command]);
+    if let Some(controller) = as_obj(&player.get("controller")) {
+        crate::controller_turn::give(&controller, &command);
     }
 }
 
@@ -590,16 +590,15 @@ pub(crate) fn step_controller(player: &Gd<Object>, controller: &Gd<Object>, tick
 /// The controller's tick with its top speed at `scale` for that one tick.
 fn drive(controller: &Gd<Object>, tick: i64, delta: f64, scale: f64) {
     KEYS.with(|k| {
-        let mut controller = controller.clone();
         let mut motor = if scale < 1.0 {
-            alive::<Object>(&controller, &k.motor)
+            alive::<Object>(controller, &k.motor)
         } else {
             None
         };
         if let Some(motor) = &mut motor {
             write(motor, &k.max_speed_scale, scale);
         }
-        controller.call("simulate_tick", &[tick.to_variant(), delta.to_variant()]);
+        crate::controller_turn::tick(controller, tick, delta);
         if let Some(motor) = &mut motor {
             write(motor, &k.max_speed_scale, 1.0);
         }

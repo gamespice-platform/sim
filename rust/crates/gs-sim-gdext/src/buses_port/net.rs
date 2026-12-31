@@ -187,14 +187,14 @@ impl GSSimBusesNet {
                 bridge.call("ensure_game_ticked", &[tick.to_variant()]);
             }
         } else {
-            let Some(mut controller) = m::held(&player, "controller") else {
+            let Some(controller) = m::held(&player, "controller") else {
                 return;
             };
-            if let Some(mut last) = m::held(&behaviour, "last_move") {
-                controller.call("apply_command", &[last.call("duplicate_command", &[])]);
+            if let Some(last) = m::held(&behaviour, "last_move") {
+                crate::controller_turn::give(&controller, &crate::command_copy::of(&last));
             }
             if !player.get("riding").booleanize() {
-                controller.call("simulate_tick", &[tick.to_variant(), delta.to_variant()]);
+                crate::controller_turn::tick(&controller, tick, delta);
             }
         }
         if let Some(mut wire) = self.wire.clone() {

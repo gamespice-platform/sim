@@ -31,7 +31,6 @@ names!(Keys {
     rules,
     script,
     solid,
-    step_against_view,
     stomp,
     tick,
     tick_rate,
@@ -66,7 +65,7 @@ impl GSSimHideRound {
         own_launch: bool,
     ) {
         crate::calls::hit("GSSimHideRound.step_rows");
-        let (mut game, mut rows) = (game, rows);
+        let mut rows = rows;
         KEYS.with(|k| {
             let fast = held::<Object>(&game, &k.stomp)
                 .and_then(|stomp| held::<Object>(&stomp, &k.rules))
@@ -106,16 +105,11 @@ impl GSSimHideRound {
                     if on.get(row).unwrap_or(0) == 0 {
                         continue;
                     }
-                    let walk = Callable::from_object_method(&player, &k.move_tick)
-                        .bind(&[tick.to_variant(), delta.to_variant()]);
-                    game.call(
-                        &k.step_against_view,
-                        &[
-                            ids.get(row).unwrap_or_default(),
-                            tick.to_variant(),
-                            walk.to_variant(),
-                        ],
-                    );
+                    let id = ids.get(row).unwrap_or_default();
+                    crate::hull_step::against(&game, &id, tick, || {
+                        let args = [tick.to_variant(), delta.to_variant()];
+                        player.clone().call(&k.move_tick, &args);
+                    });
                 }
                 return;
             }

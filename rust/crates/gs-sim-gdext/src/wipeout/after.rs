@@ -70,7 +70,7 @@ names! {
     // Its map's movers.
     _movers, base, rate, alive, pose_delta,
     // The roster rows, and the stamp of a sampled command.
-    on, ready, sample, command_stamp, apply_command,
+    on, ready, sample, command_stamp,
     // The rules a script may replace.
     confine_to_start, carry, bounce, wind, strike, knock,
 }
@@ -676,7 +676,7 @@ impl GSSimWipeoutAfter {
     fn keys(&self, player: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimWipeoutAfter.keys");
         let k = &self.k;
-        let (Some(mut sampler), Some(mut controller)) = (
+        let (Some(mut sampler), Some(controller)) = (
             field::<Obj>(&player, &k.sampler),
             field::<Obj>(&player, &k.controller),
         ) else {
@@ -688,7 +688,7 @@ impl GSSimWipeoutAfter {
         {
             stamp.call(std::slice::from_ref(&sampled));
         }
-        controller.call(&k.apply_command, &[sampled]);
+        crate::controller_turn::give(&controller, &sampled);
     }
 
     /// After [method run]: a tick run outside the world's walk (a client's prediction) does its after-move at once.

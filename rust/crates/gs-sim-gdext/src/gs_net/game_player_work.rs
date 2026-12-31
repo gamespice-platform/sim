@@ -5,7 +5,9 @@ use godot::classes::Time;
 use godot::prelude::*;
 
 use super::seat_behaviour::Seats;
+use crate::names::read_dict;
 use crate::stock::Stock;
+use crate::{command_copy, controller_turn, hull_step};
 
 type Obj = Gd<Object>;
 
@@ -24,9 +26,9 @@ fn authority(behaviour: &Obj) -> bool {
 
 /// The predicted player's controller, holding a copy of the behaviour's last command.
 fn commanded(behaviour: &Obj, player: &Obj) -> Option<Obj> {
-    let mut controller = held(player, "controller")?;
-    if let Some(mut last) = held(behaviour, "last_move") {
-        controller.call("apply_command", &[last.call("duplicate_command", &[])]);
+    let controller = held(player, "controller")?;
+    if let Some(last) = held(behaviour, "last_move") {
+        controller_turn::give(&controller, &command_copy::of(&last));
     }
     Some(controller)
 }
@@ -161,27 +163,20 @@ impl GSSimAirdriftPlayerWork {
         };
         if authority(&behaviour) {
             ticked(&behaviour, "ensure_game_ticked", tick);
-        } else if let Some(mut controller) = commanded(&behaviour, &player) {
+        } else if let Some(controller) = commanded(&behaviour, &player) {
             player.set("predicted_tick", &tick.to_variant());
-            let args = [tick.to_variant(), delta.to_variant()];
+            let step = || controller_turn::tick(&controller, tick, delta);
             let game = held(&behaviour, "bridge").and_then(|bridge| held(&bridge, "game"));
             let hulls = game
                 .as_ref()
                 .and_then(|game| held(game, "hull_view").map(|hulls| (game, hulls)));
-            if let Some((game, mut hulls)) = hulls {
-                let step = Callable::from_object_method(&controller, "simulate_tick").bind(&args);
-                hulls.call(
-                    "around",
-                    &[
-                        game.get("body_rules"),
-                        player.get("player_id"),
-                        game.get("hull_bodies"),
-                        tick.to_variant(),
-                        step.to_variant(),
-                    ],
-                );
+            if let Some((game, hulls)) = hulls {
+                let rules = held(game, "body_rules");
+                let id = player.get("player_id");
+                let bodies = read_dict(game, &"hull_bodies".into());
+                hull_step::around(&hulls, &rules, &id, bodies, tick, step);
             } else {
-                controller.call("simulate_tick", &args);
+                step();
             }
             player.call("replay_teleport", &[tick.to_variant()]);
             ticked(&behaviour, "timers_after_predicted_move", tick);
@@ -212,7 +207,7 @@ impl GSSimHungryPieceWork {
     #[func]
     fn apply_input(&self, behaviour: Obj, input: Obj) {
         crate::calls::hit("GSSimHungryPieceWork.apply_input");
-        let (Some(mut bridge), Some(piece), Some(mut command)) = (
+        let (Some(mut bridge), Some(piece), Some(command)) = (
             held(&behaviour, "bridge"),
             held(&behaviour, "piece"),
             held(&input, "command"),
@@ -232,7 +227,7 @@ impl GSSimHungryPieceWork {
             let monster = held(&bridge, "world")
                 .and_then(|mut world| world.call("monster_for", &[owner]).try_to::<Obj>().ok());
             if let Some(mut monster) = monster {
-                monster.set("last_command", &command.call("duplicate_command", &[]));
+                monster.set("last_command", &command_copy::of(&command));
             }
         }
     }

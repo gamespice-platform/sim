@@ -14,7 +14,6 @@ names!(Keys {
     ads_move = "_ads_move",
     ads_move_scale,
     anim,
-    apply_command,
     around,
     character,
     crouched,
@@ -260,9 +259,9 @@ fn sample(k: &Keys, player: &Gd<Node>, delta: f64) {
     if !player.can_process() {
         return;
     }
-    if let Some(mut controller) = present::controller(&player.clone().upcast()) {
+    if let Some(controller) = present::controller(&player.clone().upcast()) {
         let command = sampler.call(&k.sample, &[delta.to_variant()]);
-        controller.call(&k.apply_command, &[command]);
+        crate::controller_turn::give(&controller, &command);
     }
 }
 
