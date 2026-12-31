@@ -12,6 +12,42 @@ const CANNON_KICK: f64 = 0.035;
 const GUN_KICK: f64 = 0.008;
 const RING: usize = 256;
 
+/// Keep the same ring and throttle fields the vehicle view reads, including when a seat is let go.
+pub(crate) fn predict(
+    follow: &Gd<Object>,
+    client: &Gd<Object>,
+    tick: i64,
+    movement: Gd<Object>,
+    move_class: &Gd<Object>,
+    fire_class: &Gd<Object>,
+) {
+    let mut follow = follow.clone();
+    let held = Vector2::new(
+        float(&follow.get("pedal")) as f32,
+        float(&follow.get("collective")) as f32,
+    );
+    let Ok(ring) = follow.get("_ring").try_to::<Array<Gd<Object>>>() else {
+        return;
+    };
+    let out = GSSimFcVehicleView {}.client_tick(
+        client.clone(),
+        tick,
+        movement,
+        move_class.clone(),
+        fire_class.clone(),
+        held,
+        ring,
+        int(&follow.get("_at")),
+        follow.get("_native"),
+    );
+    if let Ok(held) = out.at(0).try_to::<Vector2>() {
+        follow.set("pedal", &held.x.to_variant());
+        follow.set("collective", &held.y.to_variant());
+    }
+    follow.set("_at", &out.at(1));
+    follow.set("_native", &out.at(2));
+}
+
 static HUD: Stock = Stock::new("gs_vehicle_hud.gd", &["show_state"]);
 
 /// `GSVehicleHud.show_state`.
@@ -64,7 +100,7 @@ impl GSSimFcVehicleView {
     /// One frame of the seat view. `view` is the FcVehicleClient node, the rest the scripts whose statics it reads.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn frame(
+    pub(crate) fn frame(
         &self,
         mut view: Gd<Object>,
         delta: f64,
@@ -316,7 +352,7 @@ impl GSSimFcVehicleView {
     ) -> VarArray {
         crate::calls::hit("GSSimFcVehicleView.client_tick");
         let out = |held: Vector2, at: i64, rider: Variant| varray![held, at, &rider];
-        let Some(mut bridge) = object(&of, "bridge") else {
+        let Some(bridge) = object(&of, "bridge") else {
             return out(held, at, rider);
         };
         let held_fire = of.get("_fire");
@@ -330,7 +366,15 @@ impl GSSimFcVehicleView {
                     .booleanize()
             });
         if !seated {
-            bridge.call(
+            #[cfg(feature = "remote_render")]
+            crate::fc_client::client_loop::net_tick::predict(
+                &bridge,
+                tick,
+                movement.to_variant(),
+                held_fire,
+            );
+            #[cfg(not(feature = "remote_render"))]
+            bridge.clone().call(
                 "client_tick",
                 &[tick.to_variant(), movement.to_variant(), held_fire],
             );
@@ -377,7 +421,15 @@ impl GSSimFcVehicleView {
                 ],
             );
         }
-        bridge.call(
+        #[cfg(feature = "remote_render")]
+        crate::fc_client::client_loop::net_tick::predict(
+            &bridge,
+            tick,
+            quiet.to_variant(),
+            fire.to_variant(),
+        );
+        #[cfg(not(feature = "remote_render"))]
+        bridge.clone().call(
             "client_tick",
             &[tick.to_variant(), quiet.to_variant(), fire.to_variant()],
         );

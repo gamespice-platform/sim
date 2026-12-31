@@ -42,7 +42,7 @@ fn call_if_parented(node: &mut Gd<Object>) {
 impl GSSimFcClientBits {
     /// fc_client_setup.gd: the jump key held through a death does not jump at the respawn.
     #[func]
-    fn gate_jump(&self, setup: Gd<Object>, movement: Variant) {
+    pub(crate) fn gate_jump(&self, setup: Gd<Object>, movement: Variant) {
         crate::calls::hit("GSSimFcClientBits.gate_jump");
         let on = object(&setup, "presentation")
             .and_then(|p| object(&p, "settings"))

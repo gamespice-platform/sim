@@ -122,7 +122,7 @@ impl GSSimFcNetApply {
     /// a remote player after its first. [param mirror]: ask for the state mirror when only movement changed. [param ids]:
     /// the wire's weapon table. Answers 1 when a group was skipped, else 0.
     #[func]
-    fn run(
+    pub(crate) fn run(
         &mut self,
         net: Gd<Object>,
         tick: i64,

@@ -15,7 +15,9 @@ pub(crate) mod controller_row;
 pub(crate) mod drive;
 #[cfg(feature = "motor")]
 mod hull_sweep;
-mod sampler;
+#[cfg(feature = "volumes")]
+mod nodes;
+pub(crate) mod sampler;
 mod tps;
 pub(crate) mod view;
 pub(crate) mod view_motion;

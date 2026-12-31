@@ -31,3 +31,5 @@ pub(crate) mod view;
 pub(crate) mod view_model;
 #[cfg(feature = "remote_render")]
 mod view_tags;
+#[cfg(feature = "remote_render")]
+mod views;

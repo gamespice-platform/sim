@@ -190,6 +190,15 @@ impl GSSimNetPlayerWork {
     /// One behaviour's tick. `driven` lists the bridges that ticked their game already in this pass.
     fn run(&self, behaviour: &Gd<Object>, tick: i64, delta: f64, driven: &mut Vec<InstanceId>) {
         if let Some((native, method, scale)) = self.step_by.as_ref() {
+            #[cfg(all(feature = "motor", any(feature = "snapshot", feature = "predict")))]
+            if let Ok(step) = native
+                .clone()
+                .try_cast::<super::game_player_work::GSSimFcPlayerTick>()
+            {
+                step.bind()
+                    .simulate(behaviour.clone(), tick, delta, Variant::nil());
+                return;
+            }
             let scale = scale.get("timer_scale");
             native.clone().call(
                 method,
@@ -239,6 +248,14 @@ impl GSSimNetPlayerWork {
             }
         }
         if let Some((native, method, with_tick)) = self.input_by.as_ref() {
+            #[cfg(all(feature = "motor", feature = "present"))]
+            if let Ok(work) = native
+                .clone()
+                .try_cast::<crate::fatal_contact::net_input::GSSimFcNetInput>()
+            {
+                work.bind().run(behaviour, input, tick);
+                return;
+            }
             let mut args = vec![behaviour.to_variant(), input.to_variant()];
             if *with_tick {
                 args.push(tick.to_variant());

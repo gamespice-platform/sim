@@ -12,6 +12,52 @@ use super::probe::Probe;
 use super::{as_object, float, global, int, killview_tick, object, path};
 use crate::stock::Stock;
 
+static BRIDGE: Stock = Stock::new(
+    "fc_net_bridge.gd",
+    &["server_tick", "ensure_game_ticked", "announce_match_state"],
+);
+
+pub(crate) fn ensure_game_ticked(bridge: &mut Gd<Object>, tick: i64) {
+    if BRIDGE.own(bridge) & 2 != 0 || !BRIDGE.extends(bridge) {
+        bridge.call("ensure_game_ticked", &[tick.to_variant()]);
+    } else if let Some(native) =
+        object(bridge, "_bridge_native").and_then(|n| n.try_cast::<GSSimFcBridge>().ok())
+    {
+        native.bind().game_tick(bridge, tick);
+    }
+}
+
+pub(crate) fn announce(bridge: &mut Gd<Object>) {
+    if BRIDGE.own(bridge) & 4 != 0 || !BRIDGE.extends(bridge) {
+        bridge.call("announce_match_state", &[]);
+        return;
+    }
+    let Some(events) = object(bridge, "FcEvents") else {
+        return;
+    };
+    let kind = int(&events.get("Kind").call("get", &["MATCH".to_variant()]));
+    super::side_bits::GSSimFcSideBits {}.send_match_state(
+        bridge.clone(),
+        0,
+        events.to_variant(),
+        kind,
+    );
+}
+
+pub(crate) fn advance(mut bridge: Gd<Object>, tick: i64) {
+    if BRIDGE.own(&bridge) & 1 != 0 || !BRIDGE.extends(&bridge) {
+        bridge.call("server_tick", &[tick.to_variant()]);
+        return;
+    }
+    let Some(native) =
+        object(&bridge, "_bridge_native").and_then(|b| b.try_cast::<GSSimFcBridge>().ok())
+    else {
+        godot_error!("Fatal Contact has no server bridge");
+        return;
+    };
+    native.bind().server_tick(bridge, tick);
+}
+
 /// FcNativePhases.US_PULL and SNAPSHOTS.
 const US_PULL: i64 = 2;
 const SNAPSHOTS: i64 = 5;
@@ -90,8 +136,11 @@ impl GSSimFcBridge {
         self.score(&mut bridge, 0, tick, false);
         probe.add("srv_pre", since);
         let since = Probe::now();
-        if let Some(mut net) = object(&bridge, "net") {
-            net.call("server_tick", &[tick.to_variant()]);
+        if let Some(net) = object(&bridge, "net") {
+            #[cfg(feature = "net_core")]
+            crate::net_frame::server_tick(net, tick);
+            #[cfg(not(feature = "net_core"))]
+            net.clone().call("server_tick", &[tick.to_variant()]);
         }
         probe.add("srv_net", since);
         self.game_tick(&mut bridge, tick);
@@ -194,7 +243,7 @@ impl GSSimFcBridge {
         let commands = self.commands.make(bridge, &mut game, &mut probe, tick);
         probe.add("srv_bots", since);
         let since = Probe::now();
-        game.call("tick", &[commands]);
+        super::driver::advance(game.clone(), commands);
         self.commands.close(bridge);
         probe.add("srv_game", since);
         let since = Probe::now();
@@ -407,8 +456,7 @@ fn revision(table: &Gd<Object>, name: &str) -> i64 {
 }
 
 fn send(bridge: &mut Gd<Object>, peer: i64, kind: i64, body: &PackedByteArray) {
-    let args = [peer.to_variant(), kind.to_variant(), body.to_variant()];
-    bridge.call("send_event", &args);
+    crate::fatal_contact::send::event(bridge, peer, kind, body.clone());
 }
 
 /// Whether the objectives are capture points; the points use the flags' message, the two never run together.

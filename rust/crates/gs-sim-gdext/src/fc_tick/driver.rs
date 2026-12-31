@@ -15,8 +15,23 @@ use super::{
 };
 use crate::stock::Stock;
 
-/// An override hook: a game that declares `_shoot_toys(shots: Array[GSShot])` is asked instead of the stock push,
-/// which it can still run as `_tick_walks.shoot_toys(self, shots)`.
+static GAME_TICK: Stock = Stock::new("fc_game.gd", &["tick"]);
+
+/// The server and the solo client enter the same driver, including a game's explicit tick override.
+pub(crate) fn advance(mut game: Gd<Object>, commands: Variant) {
+    if GAME_TICK.own(&game) != 0 || !GAME_TICK.extends(&game) {
+        game.call("tick", &[commands]);
+        return;
+    }
+    let Some(driver) = object(&game, "_driver").and_then(|d| d.try_cast::<GSSimFcDriver>().ok())
+    else {
+        godot_error!("Fatal Contact has no game driver");
+        return;
+    };
+    driver.bind().advance_game(game, commands);
+}
+
+/// A game can still replace the toys' response to a shot.
 static GAME: Stock = Stock::new("fc_game.gd", &["_shoot_toys"]);
 
 /// Fatal Contact's server tick.
@@ -45,6 +60,15 @@ impl GSSimFcDriver {
         crate::calls::hit("GSSimFcDriver.set_states");
         self.warmup.set(warmup);
         self.noclip.set(noclip);
+    }
+
+    /// A fresh typed shot list for this turn. The previous list can still be held by a listener.
+    #[func]
+    fn advance_game(&self, game: Gd<Object>, commands: Variant) {
+        let shots = game
+            .get("_pc_shots")
+            .call("slice", &[0_i64.to_variant(), 0_i64.to_variant()]);
+        self.tick(game, commands, shots);
     }
 
     /// Advances the whole game one tick. `commands` is `{player id: [GSFpsCommand, GSWeaponCommand]}`; the tick's shots
@@ -133,9 +157,6 @@ impl Turn {
     /// Everything the players do: their part before their motor, the motors, what follows, the native tick.
     fn players(&mut self, walks: &GSSimFcTickGame) -> Option<()> {
         let mut lap = self.probe.lap_start();
-        if object(&self.game, "_motor_batch").is_none() {
-            self.game.call("_make_batch_parts", &[]);
-        }
         let mut grid = object(&self.game, "_hull_grid")?;
         walks.ensure_roster(self.game.clone(), grid.clone());
         falls_air::note_falls(&mut self.game);

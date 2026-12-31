@@ -2,6 +2,27 @@
 //! tuning and the nodes.
 
 use crate::killview_roster::names;
+use crate::stock::Stock;
+
+static VIEW: Stock = Stock::new("gs_fps_view.gd", &["apply"]);
+
+pub(super) fn draw(mut view: Gd<Object>, state: Variant, motor: Variant, delta: f64) {
+    if VIEW.own(&view) != 0 || !VIEW.extends(&view) {
+        view.call("apply", &[state, motor, delta.to_variant()]);
+        return;
+    }
+    if !view.get("_ready_ok").booleanize() {
+        return;
+    }
+    let (Ok(state), Ok(motor), Ok(mut native)) = (
+        state.try_to::<Gd<Object>>(),
+        motor.try_to::<Gd<Object>>(),
+        view.get("_native").try_to::<Gd<GSSimFpsView>>(),
+    ) else {
+        return;
+    };
+    native.bind_mut().apply(view, motor, state, delta);
+}
 use crate::player_controller::view_motion::GSSimFpsViewMotion;
 use crate::roster_tick::{field, vec3};
 use godot::classes::Camera3D;
@@ -18,7 +39,7 @@ const BOB_SETTLE: f32 = 8.0;
 
 names! {
     _f, base_fov, bob_amount, bob_cycles_per_metre, bob_sway, external_angles, external_fov_scale, external_offset,
-    eye_position, eye_response, pitch, smooth_step_up, step_smooth_time,
+    eye_response, pitch, smooth_step_up, step_smooth_time,
 }
 
 #[derive(GodotClass)]
@@ -85,7 +106,7 @@ impl GSSimFpsView {
 
     /// Draws [param state] (interpolated) on the bound nodes, as [param view] is tuned.
     #[func]
-    fn apply(&mut self, view: Gd<Object>, mut motor: Gd<Object>, state: Gd<Object>, delta: f64) {
+    fn apply(&mut self, view: Gd<Object>, motor: Gd<Object>, state: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimFpsView.apply");
         let Some(block) = field::<PackedFloat64Array>(&state, &self.names._f) else {
             return;
@@ -103,8 +124,7 @@ impl GSSimFpsView {
             let yaw = (f[YAW] as f32).to_radians();
             body.set_global_basis(Basis::from_axis_angle(Vector3::UP, yaw));
         }
-        let eye = motor.call(&self.names.eye_position, &[state.to_variant()]);
-        if let Ok(eye) = eye.try_to::<Vector3>() {
+        if let Some(eye) = crate::script_answers::eye(&motor, &state) {
             let target = eye.y - vec3(f, POSITION).y;
             if self.eye_height <= 0.0 {
                 self.eye_height = target;

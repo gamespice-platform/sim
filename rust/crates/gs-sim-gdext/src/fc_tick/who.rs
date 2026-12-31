@@ -33,6 +33,21 @@ const DISPLAYED: u32 = 64;
 const MUZZLE: u32 = 1;
 const IS_ALIVE: u32 = 2;
 
+static ROSTER: Stock = Stock::new("fc_game.gd", &["roster_generation", "_ensure_roster"]);
+
+/// The walkers need a new list only on membership changes.
+pub(crate) fn roster_generation(game: &Gd<Object>) -> i64 {
+    if ROSTER.own(game) != 0 || !ROSTER.extends(game) {
+        return int(&game.clone().call("roster_generation", &[]));
+    }
+    if game.get("_roster_dirty").booleanize()
+        && let Some(grid) = object(game, "_hull_grid")
+    {
+        super::game::GSSimFcTickGame {}.ensure_roster(game.clone(), grid);
+    }
+    int(&game.get("_roster_gen"))
+}
+
 /// The game's tick.
 pub(crate) fn tick(game: &mut Gd<Object>) -> i64 {
     if GAME.own(game) & TICK != 0 {
@@ -91,7 +106,7 @@ pub(crate) fn player_of(game: &mut Gd<Object>, id: i64) -> Option<Gd<Object>> {
 
 /// Whether `player` lives.
 pub(crate) fn living(player: &mut Gd<Object>) -> bool {
-    if PLAYER.own(player) & IS_ALIVE != 0 {
+    if PLAYER.own(player) & IS_ALIVE != 0 || !PLAYER.extends(player) {
         return player.call("is_alive", &[]).booleanize();
     }
     super::alive(player)

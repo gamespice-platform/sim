@@ -488,7 +488,7 @@ impl GSSimFlagView {
     /// One frame of every flag [param view] draws, [param delta] seconds after the last: builds the marker of a flag it
     /// has not seen, places them all, and drops those of flags the mode no longer has.
     #[func(gd_self)]
-    fn refresh(this: Gd<Self>, view: Gd<Object>, delta: f64, left_handed: bool) {
+    pub(crate) fn refresh(this: Gd<Self>, view: Gd<Object>, delta: f64, left_handed: bool) {
         crate::calls::hit("GSSimFlagView.refresh");
         let k = NAMES.with(Rc::clone);
         let mut view = view;

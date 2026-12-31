@@ -160,7 +160,7 @@ impl GSSimFcArms {
 
     /// One frame of `host`'s arms. False when its plain fallback gave up on them, so the host stops asking.
     #[func(gd_self)]
-    fn frame(
+    pub(crate) fn frame(
         mut this: Gd<Self>,
         host: Gd<Node3D>,
         follow: Gd<GSSimViewFollow>,

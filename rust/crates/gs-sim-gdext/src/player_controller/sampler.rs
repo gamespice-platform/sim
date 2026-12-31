@@ -3,12 +3,69 @@
 //! bindings, the settings and the events between two samples.
 
 use crate::names::{held, names, read, write};
+use crate::stock::Stock;
 use godot::classes::{
     Engine, Input, InputEvent, InputEventKey, InputEventMouseMotion, InputEventScreenDrag,
     InputEventScreenTouch, InputEventWithModifiers, InputMap,
 };
 use godot::global::{Key, wrapf};
 use godot::prelude::*;
+
+static FPS: Stock = Stock::new("gs_fps_sampler.gd", &["sample", "look_now", "handle_event"]);
+static TOUCH_INPUT: Stock = Stock::new("gs_fps_touch_sampler.gd", &["handle_event"]);
+
+pub(crate) fn mouse_motion(mut sampler: Obj, event: Gd<InputEvent>) {
+    let overridden = if TOUCH_INPUT.extends(&sampler) {
+        TOUCH_INPUT.own(&sampler) != 0
+    } else {
+        !FPS.extends(&sampler) || FPS.own(&sampler) & 4 != 0
+    };
+    if overridden {
+        sampler.call("handle_event", &[event.to_variant()]);
+        return;
+    }
+    let can_stick = sampler.get("shift_can_stick").booleanize();
+    KEYS.with(|k| take_event(k, &mut sampler, &event, can_stick));
+}
+static TOUCH: Stock = Stock::new("gs_fps_touch_sampler.gd", &["sample"]);
+
+/// One sample per physics frame, shared by all the ticks the clock produces.
+pub(crate) fn sample_command(mut sampler: Obj, delta: f64) -> Option<Obj> {
+    let touch = TOUCH.extends(&sampler);
+    if !FPS.extends(&sampler)
+        || (touch && TOUCH.own(&sampler) != 0)
+        || (!touch && FPS.own(&sampler) & 1 != 0)
+    {
+        return sampler.call("sample", &[delta.to_variant()]).try_to().ok();
+    }
+    let mut command_class = crate::fc_tick::global("GSFpsCommand")?;
+    let command = command_class.call("new", &[]).try_to::<Obj>().ok()?;
+    if let Ok(native) = sampler.get("native_sampler").try_to::<Gd<GSSimSampler>>() {
+        if touch {
+            native.bind().sample_touch(sampler, command.clone(), delta);
+        } else {
+            native.bind().sample(sampler, command.clone(), delta);
+        }
+    }
+    Some(command)
+}
+
+/// Fold the outstanding mouse motion before the camera and before a sway turn.
+pub(crate) fn look_now(mut sampler: Obj) -> Variant {
+    if !FPS.extends(&sampler) || FPS.own(&sampler) & 2 != 0 {
+        return sampler.call("look_now", &[]);
+    }
+    if let Ok(native) = sampler.get("native_sampler").try_to::<Gd<GSSimSampler>>() {
+        return native.bind().look_now(sampler).to_variant();
+    }
+    KEYS.with(|k| {
+        Vector2::new(
+            read::<f64>(&sampler, &k.yaw) as f32,
+            read::<f64>(&sampler, &k.pitch) as f32,
+        )
+        .to_variant()
+    })
+}
 
 names!(Keys {
     actions,
@@ -96,13 +153,13 @@ const BUTTONS: [(&str, i64); 5] = [
 ];
 
 /// The input singletons, taken once a sample.
-struct Pad {
+pub(crate) struct Pad {
     input: Gd<Input>,
     map: Gd<InputMap>,
 }
 
 impl Pad {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             input: Input::singleton(),
             map: InputMap::singleton(),
@@ -298,7 +355,7 @@ fn is_shift(key: &Gd<InputEventKey>) -> bool {
 }
 
 /// Whether an event other than Shift's own says Shift is up.
-fn says_shift_up(event: &Gd<InputEvent>) -> bool {
+pub(crate) fn says_shift_up(event: &Gd<InputEvent>) -> bool {
     let Ok(modified) = event.clone().try_cast::<InputEventWithModifiers>() else {
         return false;
     };
@@ -326,7 +383,7 @@ fn held_on_shift(pad: &mut Pad, action: &StringName) -> bool {
 }
 
 /// Tells the engine Shift is up when `action` hangs on it. The caller has checked `says_shift_up`.
-fn release_shift(pad: &mut Pad, action: &StringName) -> bool {
+pub(crate) fn release_shift(pad: &mut Pad, action: &StringName) -> bool {
     if !held_on_shift(pad, action) {
         return false;
     }

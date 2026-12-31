@@ -38,7 +38,7 @@ impl GSSimHurtSway {
     /// on, dropped at once for a dead player, and the gun in their hands turns by it and by the stun, the less the
     /// further its sights are up. The node stops once both are at rest.
     #[func(gd_self)]
-    fn frame(this: Gd<Self>, node: Gd<Node>, delta: f64) {
+    pub(crate) fn frame(this: Gd<Self>, node: Gd<Node>, delta: f64) {
         crate::calls::hit("GSSimHurtSway.frame");
         let asked = node.clone();
         let from = |name: &str| {
@@ -47,6 +47,9 @@ impl GSSimHurtSway {
             given.try_to::<Gd<Object>>().ok()
         };
         let mut node = node;
+        #[cfg(feature = "motor")]
+        let alive = from("local_fn").is_some_and(|mut body| crate::fc_tick::who::living(&mut body));
+        #[cfg(not(feature = "motor"))]
         let alive =
             from("local_fn").is_some_and(|mut body| body.call("is_alive", &[]).booleanize());
         let stun: Option<Gd<Object>> = node.get("stun").try_to().ok();

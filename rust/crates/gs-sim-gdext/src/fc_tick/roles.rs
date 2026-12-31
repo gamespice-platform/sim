@@ -23,7 +23,7 @@ impl GSSimFcRoles {
 
     /// `all` (the append-only ids), then the packs' new ones. Read only.
     #[func]
-    fn wire_ids(
+    pub(super) fn wire_ids(
         &mut self,
         pack_ids: Array<StringName>,
         all: Array<StringName>,

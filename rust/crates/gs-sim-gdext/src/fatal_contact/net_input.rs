@@ -91,7 +91,7 @@ impl GSSimFcNetInput {
 
     /// Takes [param command] for [param tick] onto [param net].
     #[func]
-    fn run(&self, mut net: Obj, command: Obj, tick: i64) {
+    pub(crate) fn run(&self, mut net: Obj, command: Obj, tick: i64) {
         crate::calls::hit("GSSimFcNetInput.run");
         let k = &self.k;
         // Whether the trigger was down on the last command applied, for a late release below.

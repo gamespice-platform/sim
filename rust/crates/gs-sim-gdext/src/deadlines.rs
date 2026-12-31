@@ -171,7 +171,7 @@ impl GSSimDeadlines {
 
     /// [method advance], telling [param to] the [param names] entry of each key that fell due.
     #[func(gd_self)]
-    fn tell(mut this: Gd<Self>, delta: f64, to: Callable, names: AnyArray) {
+    pub(crate) fn tell(mut this: Gd<Self>, delta: f64, to: Callable, names: AnyArray) {
         crate::calls::hit("GSSimDeadlines.tell");
         // No borrow is held across the calls: they may file new waits here.
         let due = this.bind_mut().advance(delta);

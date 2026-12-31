@@ -53,31 +53,24 @@ impl Inner {
     fn advance(&self, client: &Script, delta: f64) {
         let k = &*self.k;
         let sampled = match alive::<Object>(client, &k._sampler) {
-            Some(sampler) => ask::<Script>(&sampler, &k.sample, &[delta.to_variant()]),
+            Some(sampler) => crate::player_controller::sampler::sample_command(sampler, delta),
             None => ask::<Script>(&self.parts.move_command, &k.new, &[]),
         };
         let Some(command) = sampled else {
             return;
         };
         let given = command.to_variant();
-        if let Some(bits) = alive::<Object>(client, &k._client_bits) {
-            tell(&bits, &k.gate_jump, &[client.to_variant(), given.clone()]);
-        }
+        crate::fc_tick::client_bits::GSSimFcClientBits {}.gate_jump(client.clone(), given.clone());
         let launch = self.launch_key(client);
         // The roaming spectator flies a camera and does not walk the dead player about; typing in the chat box does
         // not throw anybody into the air.
         let driven = self.drives_view(client);
         let roaming = self.roaming(client);
-        if let Some(keys) = alive::<Object>(client, &k._fire_keys) {
-            let args = [
-                given.clone(),
-                launch.to_variant(),
-                driven.to_variant(),
-                roaming.to_variant(),
-            ];
-            tell(&keys, &k.launch, &args);
+        if let Some(keys) = alive::<super::super::fire_keys::GSSimFcFireKeys>(client, &k._fire_keys)
+        {
+            keys.bind().launch(command.clone(), launch, driven, roaming);
         }
-        self.read_fire(client, &given, driven, roaming);
+        self.read_fire(client, &command, driven, roaming);
         self.take_dash(client, &command, driven);
         if self.offline(client) {
             self.tick_solo(client, &given);
@@ -154,7 +147,7 @@ impl Inner {
             }
             None => VarDictionary::new().to_variant(),
         };
-        tell(&game, &k.tick, &[commands]);
+        crate::fc_tick::driver::advance(game, commands);
         self.probe.add("game_tick", started);
         if let Some(view) = alive::<Object>(client, &k.solo_killview) {
             killview_solo::advance(&view, who::tick(&mut game.clone()));
@@ -171,26 +164,30 @@ impl Inner {
         ) else {
             return;
         };
-        if !ask(&net, &k.is_running, &[]).unwrap_or(false) {
+        if !crate::net_frame::running(&net) {
             return;
         }
         let Some(clock) = alive::<Object>(&net, &k.clock) else {
             return;
         };
         super::net_tick::release(&bridge, delta, k);
-        let ticks: i64 = ask(&clock, &k.advance, &[delta.to_variant()]).unwrap_or(0);
+        let ticks = crate::net_clock_frame::advance(&clock, delta);
         for i in 0..ticks {
             if !synced(&clock) {
                 continue;
             }
-            let tick = (input_tick(&clock) - (ticks - 1 - i)).to_variant();
-            let args = [client.to_variant(), tick.clone(), command.clone()];
-            tell(&self.parts.vehicles, &k.client_tick, &args);
-            tell(
-                &bridge,
-                &k.send_input,
-                &[tick, command.clone(), client.get(&k._fire)],
-            );
+            let tick = input_tick(&clock) - (ticks - 1 - i);
+            if let Ok(movement) = command.try_to::<Script>() {
+                crate::fc_tick::vehicle_view::predict(
+                    &self.parts.vehicles,
+                    client,
+                    tick,
+                    movement,
+                    &self.parts.move_command,
+                    &self.parts.fire_command,
+                );
+            }
+            super::net_tick::send(&bridge, tick, command.clone(), client.get(&k._fire));
         }
     }
 }

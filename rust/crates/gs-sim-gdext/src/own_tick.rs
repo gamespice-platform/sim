@@ -149,7 +149,7 @@ impl GSSimOwnTick {
     /// `FcPlayerNet._predict`: one predicted tick of [param net]'s player, or one replayed. A replay's first tick puts
     /// the weapon's clocks back as they were before that tick, and fires no presentation.
     #[func]
-    fn predict(&self, mut net: Gd<Object>, tick: i64, delta: f64) {
+    pub(crate) fn predict(&self, mut net: Gd<Object>, tick: i64, delta: f64) {
         crate::calls::hit("GSSimOwnTick.predict");
         let k = &self.k;
         let Some(player) = field::<Gd<Object>>(&net, &k.player) else {

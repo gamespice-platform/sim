@@ -1,0 +1,310 @@
+//! Fatal Contact's input routing. Shift recovery runs before the GUI. Only events the GUI
+//! leaves alone can capture the pointer, turn the camera or reach the game.
+
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::classes::input::MouseMode;
+use godot::classes::{
+    Engine, Input, InputEvent, InputEventKey, InputEventMouseButton, InputEventMouseMotion,
+    InputEventScreenDrag, InputEventScreenTouch, InputMap, Time,
+};
+use godot::prelude::*;
+
+use super::{Inner, Script};
+use crate::fc_client::fire_keys::GSSimFcFireKeys;
+use crate::fc_tick::{float, int, object, path, who};
+use crate::player_controller::sampler;
+use crate::stock::Stock;
+
+static CLIENT: Stock = Stock::new(
+    "fc_client.gd",
+    &["_press_action", "_skip_death_watch", "_menu_open"],
+);
+static TOUCH: Stock = Stock::new("fc_touch.gd", &["takes"]);
+
+fn action(event: &Gd<InputEvent>, name: &str) -> bool {
+    let name = StringName::from(name);
+    InputMap::singleton().has_action(&name) && event.is_action(&name)
+}
+
+fn notice(client: &Script, text: &str) {
+    if let Some(mut hud) = object(client, "hud") {
+        hud.call("notice", &[text.to_variant()]);
+    }
+}
+
+fn talking(client: &Script, held: bool) {
+    if let Some(mut extras) = object(client, "extras") {
+        extras.call("set_talking", &[held.to_variant()]);
+    }
+}
+
+/// Respect the touch overlay, including Godot's synthetic mouse motion for a touch.
+fn touch_takes(client: &Script, event: &Gd<InputEvent>) -> bool {
+    let Some(mut touch) = object(client, "_touch") else {
+        return false;
+    };
+    if TOUCH.own(&touch) != 0 || !TOUCH.extends(&touch) {
+        return touch.call("takes", &[event.to_variant()]).booleanize();
+    }
+    object(&touch, "controls").is_some_and(|c| c.get("touch").booleanize())
+        && event.get_device() == -1
+}
+
+impl Inner {
+    pub(super) fn heal_shift(&self, client: &Script, event: &Gd<InputEvent>) {
+        if !sampler::says_shift_up(event) {
+            return;
+        }
+        let Some(mut release) = object(client, "FcHeldRelease") else {
+            return;
+        };
+        if !release.get("shift_can_stick").booleanize() {
+            return;
+        }
+        let frame = Engine::singleton().get_process_frames() as i64;
+        if int(&release.get("_shift_checked_frame")) == frame {
+            return;
+        }
+        release.set("_shift_checked_frame", &frame.to_variant());
+        let mut pad = sampler::Pad::new();
+        let mut held = |value: Variant| {
+            let name = StringName::from(&value.stringify());
+            sampler::release_shift(&mut pad, &name)
+        };
+        if let Some(sampler) = object(client, "_sampler")
+            && let Ok(actions) = sampler.get("actions").try_to::<AnyDictionary>()
+            && actions.values_array().iter_shared().any(&mut held)
+        {
+            return;
+        }
+        if let Some(bindings) = path(client, &["presentation", "bindings"])
+            && let Ok(rows) = bindings.get("rows").try_to::<AnyArray>()
+        {
+            for row in rows.iter_shared() {
+                if let Ok(row) = row.try_to::<AnyDictionary>()
+                    && row.get("action").is_some_and(&mut held)
+                {
+                    break;
+                }
+            }
+        }
+    }
+
+    pub(super) fn unhandled(&self, mut client: Script, event: Gd<InputEvent>) {
+        if object(&client, "presentation")
+            .is_some_and(|mut p| p.call("swallows_input", &[]).booleanize())
+        {
+            return;
+        }
+        let mut input = Input::singleton();
+        let mouse = event.clone().try_cast::<InputEventMouseButton>().is_ok();
+        let menu = self.menu_open(&client);
+        if mouse && event.is_pressed() && input.get_mouse_mode() != MouseMode::CAPTURED && !menu {
+            client.set("_awaiting_click", &false.to_variant());
+            input.set_mouse_mode(MouseMode::CAPTURED);
+            notice(&client, "");
+            return;
+        }
+        if menu {
+            return;
+        }
+        if event.is_action_pressed("ui_cancel") {
+            if input.get_mouse_mode() == MouseMode::CAPTURED {
+                input.set_mouse_mode(MouseMode::VISIBLE);
+                notice(&client, "Click to play. Escape again for the menu.");
+            } else if let Some(mut menu) = object(&client, "game_menu") {
+                menu.call("open", &[]);
+            }
+            return;
+        }
+        let Some(mut player) = object(&client, "player") else {
+            return;
+        };
+        if self.skip_death_watch(&mut client, &mut player, &event) {
+            return;
+        }
+        if event.clone().try_cast::<InputEventScreenTouch>().is_ok()
+            || event.clone().try_cast::<InputEventScreenDrag>().is_ok()
+        {
+            return;
+        }
+        if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>() {
+            if self.drives_view(&client) && !touch_takes(&client, &event) {
+                if self.roaming(&client) {
+                    let old = client
+                        .get("_roam_look")
+                        .try_to::<Vector2>()
+                        .unwrap_or_default();
+                    client.set("_roam_look", &(old + motion.get_relative()).to_variant());
+                } else if let Some(sampler) = object(&client, "_sampler") {
+                    sampler::mouse_motion(sampler, event);
+                }
+            }
+            return;
+        }
+        // A released talk button must close the microphone even with the pointer released.
+        let voice = action(&event, "gs_voice_talk");
+        if voice && !event.is_pressed() {
+            talking(&client, false);
+            return;
+        }
+        if mouse && !self.drives_view(&client) {
+            return;
+        }
+        if !mouse && (event.clone().try_cast::<InputEventKey>().is_err() || event.is_echo()) {
+            return;
+        }
+        if voice {
+            talking(&client, event.is_pressed());
+        } else if event.is_pressed() {
+            if CLIENT.own(&client) & 1 != 0 {
+                client.call("_press_action", &[event.to_variant()]);
+            } else {
+                self.press(&mut client, &event);
+            }
+        }
+    }
+
+    fn skip_death_watch(
+        &self,
+        client: &mut Script,
+        player: &mut Script,
+        event: &Gd<InputEvent>,
+    ) -> bool {
+        if CLIENT.own(client) & 2 != 0 {
+            return client
+                .call("_skip_death_watch", &[event.to_variant()])
+                .booleanize();
+        }
+        if object(player, "health").is_none() || who::living(player) {
+            return false;
+        }
+        let Some(rules) = path(client, &["game", "killview_rules"]) else {
+            return false;
+        };
+        let skip = StringName::from(&rules.get("skip_action").stringify());
+        if !event.is_action_pressed(&skip) {
+            return false;
+        }
+        let died = int(&client.get("_died_at_ms"));
+        let elapsed = Time::singleton().get_ticks_msec() as i64 - died;
+        let delay = object(client, "FcSpectate").map_or(0.0, |s| float(&s.get("killview_delay")));
+        if died == 0 || elapsed < 250 || elapsed as f64 / 1000.0 >= delay {
+            return false;
+        }
+        client.set("_respawn_asked_ms", &died.to_variant());
+        client.call("_ask_respawn", &[]);
+        true
+    }
+
+    pub(super) fn press(&self, client: &mut Script, event: &Gd<InputEvent>) {
+        let is = |name: &str| action(event, name);
+        if is("arena_use") {
+            let ticks = client.get("USE_LATCH_TICKS");
+            client.set("_use_ticks", &ticks);
+        }
+        let props = self.props(client);
+        if props && is("arena_launch") {
+            let holding = client.get("_holding").booleanize();
+            client.call("_ask_prop", &[i64::from(holding).to_variant()]);
+            client.set("_holding", &(!holding).to_variant());
+            return;
+        }
+        let attach = self.parts.attach.clone();
+        if InputMap::singleton().has_action(&attach) && event.is_action_pressed(&attach) {
+            client.call("open_attachments", &[]);
+            return;
+        }
+        for (key, method) in [
+            ("arena_inspect", "inspect_weapon"),
+            ("arena_flashlight", "switch_flashlight"),
+        ] {
+            if is(key) && event.is_action_pressed(key) {
+                client.call(method, &[]);
+                return;
+            }
+        }
+        if props && is("arena_bash") {
+            client.call("_ask_prop", &[2_i64.to_variant()]);
+            return;
+        }
+        if is("arena_punt") {
+            client.call("_ask_prop", &[3_i64.to_variant()]);
+            client.set("_holding", &false.to_variant());
+            return;
+        }
+        for (key, method) in [("arena_view", "toggle_view"), ("arena_roam", "toggle_roam")] {
+            if is(key) {
+                client.call(method, &[]);
+                return;
+            }
+        }
+        for (index, key) in self.parts.slots.iter_shared().enumerate() {
+            if InputMap::singleton().has_action(&key) && event.is_action(&key) {
+                client.set("_wanted_slot", &((index + 1) as i64).to_variant());
+                return;
+            }
+        }
+        if is("arena_quick_grenade") && event.is_pressed() {
+            if let Some(mut player) = object(client, "player")
+                && who::living(&mut player)
+                && let Ok(keys) = client.get("_fire_keys").try_to::<Gd<GSSimFcFireKeys>>()
+            {
+                let thrown = self.thrown_slot();
+                keys.bind().press(
+                    object(&player, "arsenal"),
+                    int(&client.get("_last_slot")),
+                    thrown,
+                );
+            }
+            return;
+        }
+        let previous = is("arena_weapon_previous");
+        let next = is("arena_weapon_next");
+        if event.is_pressed()
+            && (is("arena_scope_zoom")
+                || ((previous || next) && client.call("_scoped", &[]).booleanize()))
+        {
+            client.call("cycle_scope_zoom", &[]);
+        } else if previous || next {
+            let step = if previous { -1_i64 } else { 1_i64 };
+            let slot = client.call("_cycled_slot", &[step.to_variant()]);
+            client.set("_wanted_slot", &slot);
+        } else if is("arena_weapon_last") {
+            let slot = client.get("_last_slot");
+            client.set("_wanted_slot", &slot);
+        }
+    }
+
+    pub(super) fn menu_open(&self, client: &Script) -> bool {
+        if CLIENT.own(client) & 4 != 0 {
+            return client.clone().call("_menu_open", &[]).booleanize();
+        }
+        Self::stock_menu_open(client)
+    }
+
+    pub(super) fn stock_menu_open(client: &Script) -> bool {
+        if client.get("_workbench_open").booleanize()
+            || object(client, "attach_panel")
+                .is_some_and(|mut a| a.call("is_open", &[]).booleanize())
+            || object(client, "game_menu").is_some_and(|mut m| m.call("any_open", &[]).booleanize())
+        {
+            return true;
+        }
+        let Some(tree) = Engine::singleton()
+            .get_main_loop()
+            .and_then(|t| t.try_cast::<SceneTree>().ok())
+        else {
+            return false;
+        };
+        let group = StringName::from("gs_pointer_modal");
+        tree.has_group(&group)
+            && tree
+                .get_nodes_in_group(&group)
+                .iter_shared()
+                .any(|mut node| {
+                    node.has_method("is_pointer_mode")
+                        && node.call("is_pointer_mode", &[]).booleanize()
+                })
+    }
+}

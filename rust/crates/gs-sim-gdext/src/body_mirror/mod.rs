@@ -167,6 +167,10 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
     match entry(behaviour) {
         Some(e) if e.own & APPLIED == 0 => arrived(e, behaviour, tick),
         _ => {
+            #[cfg(all(feature = "motor", feature = "present"))]
+            if crate::fc_tick::player_net::applied(behaviour, tick) {
+                return;
+            }
             behaviour.call("_net_state_applied", std::slice::from_ref(tick));
         }
     }
@@ -177,6 +181,10 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
     match entry(behaviour) {
         Some(e) if e.own & INTERPOLATED == 0 => shown(e, behaviour),
         _ => {
+            #[cfg(feature = "motor")]
+            if crate::fc_tick::player_net::interpolated(behaviour) {
+                return;
+            }
             behaviour.call("_net_interpolated", std::slice::from_ref(tick));
         }
     }

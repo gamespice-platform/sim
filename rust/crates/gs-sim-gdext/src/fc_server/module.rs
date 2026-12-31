@@ -155,7 +155,7 @@ impl GSSimFcServerModule {
         let mut bridge = object(module, "bridge")?;
         let tick = module.get("_tick");
         let since = Probe::now();
-        bridge.call("server_tick", std::slice::from_ref(&tick));
+        crate::fc_tick::bridge::advance(bridge.clone(), int(&tick));
         if module.get("keep_tick_costs").booleanize() {
             let spent = (Probe::now() - since) as i32;
             self.costs.borrow_mut().push(spent);
@@ -174,7 +174,7 @@ impl GSSimFcServerModule {
         // cover the transitions, not the time inside one.
         let game = object(module, "game")?;
         if int(&tick) % int(&game.get("tick_rate")).max(1) == 0 {
-            bridge.call("announce_match_state", &[]);
+            crate::fc_tick::bridge::announce(&mut bridge);
         }
         follow_npcs(module, delta)
     }
@@ -184,7 +184,7 @@ impl GSSimFcServerModule {
 impl GSSimFcServerModule {
     /// One authoritative tick of [param module]; nothing while it is unloaded or its game is gone.
     #[func]
-    fn tick(&self, mut module: Gd<Object>, delta: f64) {
+    pub(super) fn tick(&self, mut module: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimFcServerModule.tick");
         if !module.get("loaded").booleanize()
             || object(&module, "bridge").is_none()

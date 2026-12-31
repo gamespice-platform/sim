@@ -293,7 +293,7 @@ impl GSSimKnifeTrail {
     /// viewport's camera, the [param glint] there and as clear as the flight look says, the model hidden with the camera
     /// on it and drawn up to [param flight_scale] times its size in flight. Returns [method step]'s answer.
     #[func]
-    fn fly(
+    pub(crate) fn fly(
         &mut self,
         trail: Gd<Node3D>,
         glint: Option<Gd<GeometryInstance3D>>,

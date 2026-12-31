@@ -30,6 +30,10 @@ static MANAGER: Stock = Stock::new(
         "interpolate_frame",
         "_send_snapshots",
         "_send_ledger",
+        "server_tick",
+        "is_running",
+        "step",
+        "client_tick",
     ],
 );
 const OWN_FLUSH: u32 = 1;
@@ -37,6 +41,46 @@ const OWN_PREDICT: u32 = 1 << 1;
 const OWN_INTERPOLATE: u32 = 1 << 2;
 const OWN_SEND: u32 = 1 << 3;
 const OWN_LEDGER: u32 = 1 << 4;
+const OWN_SERVER: u32 = 1 << 5;
+const OWN_RUNNING: u32 = 1 << 6;
+const OWN_STEP: u32 = 1 << 7;
+const OWN_CLIENT: u32 = 1 << 8;
+
+/// The manager runs on its own node so its pause mode and physics priority apply unchanged.
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+pub struct GSSimNetManagerNode {
+    base: Base<Node>,
+}
+
+#[godot_api]
+impl INode for GSSimNetManagerNode {
+    fn physics_process(&mut self, delta: f64) {
+        if godot::classes::Engine::singleton().is_editor_hint() {
+            return;
+        }
+        let manager = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        GSSimNetFrame {}.physics(manager, delta);
+    }
+}
+
+pub(crate) fn running(manager: &Gd<Object>) -> bool {
+    if MANAGER.own(manager) & OWN_RUNNING != 0 || !MANAGER.extends(manager) {
+        return manager.clone().call("is_running", &[]).booleanize();
+    }
+    flag(manager, "_running")
+}
+
+pub(crate) fn server_tick(mut manager: Gd<Object>, tick: i64) {
+    if MANAGER.own(&manager) & OWN_SERVER != 0 || !MANAGER.extends(&manager) {
+        manager.call("server_tick", &[tick.to_variant()]);
+        return;
+    }
+    if let Some(costs) = object(&manager, "_frame_cost") {
+        GSSimNetFrame {}.server_tick(manager, tick, costs);
+    }
+}
 
 /// `GSNetManager.REPLAY_FREE_USEC` and `REPLAY_HOLD_MAX_USEC`.
 const REPLAY_FREE_USEC: i64 = 4000;
@@ -66,10 +110,14 @@ pub(crate) fn predict_tick(manager: &mut Gd<Object>, tick: i64, input: &Variant)
 
 /// `manager.interpolate_frame()`, at the clock's own fraction.
 pub(crate) fn interpolate_frame(manager: &mut Gd<Object>) {
-    if MANAGER.own(manager) & OWN_INTERPOLATE != 0 {
-        manager.call("interpolate_frame", &[(-1.0_f64).to_variant()]);
+    interpolate_at(manager, -1.0);
+}
+
+pub(crate) fn interpolate_at(manager: &mut Gd<Object>, alpha: f64) {
+    if MANAGER.own(manager) & OWN_INTERPOLATE != 0 || !MANAGER.extends(manager) {
+        manager.call("interpolate_frame", &[alpha.to_variant()]);
     } else {
-        interpolate_now(manager, -1.0);
+        interpolate_now(manager, alpha);
     }
 }
 
@@ -429,7 +477,11 @@ impl GSSimNetFrame {
         if let Some(mut stats) = object(&manager, "stats") {
             roll(&mut stats);
         }
-        manager.call("step", &[delta.to_variant()]);
+        if MANAGER.own(&manager) & OWN_STEP != 0 || !MANAGER.extends(&manager) {
+            manager.call("step", &[delta.to_variant()]);
+        } else {
+            self.step(manager, delta);
+        }
     }
 
     /// `GSNetManager.step`: the ticks this frame owes, each on the manager's own tick function.
@@ -441,17 +493,19 @@ impl GSSimNetFrame {
         {
             crate::net_latency::advance(&mut latency, delta);
         }
-        let Some(mut clock) = object(&manager, "clock") else {
+        let Some(clock) = object(&manager, "clock") else {
             return;
         };
-        let ticks = int(&clock.call("advance", &[delta.to_variant()]));
+        let ticks = crate::net_clock_frame::advance(&clock, delta);
         for _ in 0..ticks {
-            let run = if flag(&manager, "is_server") {
-                "server_tick"
+            let tick = whole(&clock, "tick");
+            if flag(&manager, "is_server") {
+                server_tick(manager.clone(), tick);
+            } else if MANAGER.own(&manager) & OWN_CLIENT != 0 || !MANAGER.extends(&manager) {
+                manager.call("client_tick", &[tick.to_variant()]);
             } else {
-                "client_tick"
-            };
-            manager.call(run, &[clock.get("tick")]);
+                predict_now(&mut manager, tick, &Variant::nil());
+            }
             manager.emit_signal("ticked", &[clock.get("tick")]);
         }
     }

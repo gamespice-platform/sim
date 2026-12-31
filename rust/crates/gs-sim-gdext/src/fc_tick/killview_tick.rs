@@ -411,6 +411,8 @@ fn send_clips(
         };
         let part = |name: &str| clip.get(name).unwrap_or_default();
         let body = packer.call("pack", &[part("clip"), part("info"), most.to_variant()]);
-        bridge.call("send_event", &[peer.to_variant(), kind.to_variant(), body]);
+        if let Ok(body) = body.try_to::<PackedByteArray>() {
+            crate::fatal_contact::send::event(bridge, peer, kind, body);
+        }
     }
 }

@@ -3,6 +3,17 @@
 
 use crate::game_frame::num as number;
 use crate::net_glue::int;
+use crate::stock::Stock;
+
+static CLOCK: Stock = Stock::new("gs_net_clock.gd", &["advance"]);
+
+pub(crate) fn advance(clock: &Gd<Object>, delta: f64) -> i64 {
+    if CLOCK.own(clock) != 0 || !CLOCK.extends(clock) {
+        return int(&clock.clone().call("advance", &[delta.to_variant()]));
+    }
+    let served = int(&clock.get("_servers_in_process")) > 0;
+    GSSimNetClockFrame {}.advance(clock.clone(), delta, 8, served)
+}
 use godot::classes::Engine;
 use godot::prelude::*;
 

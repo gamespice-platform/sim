@@ -15,6 +15,36 @@ use crate::gs_net::server_roster::inputs_of;
 use crate::names::{alive, read, read_array, read_dict};
 use crate::roster_tick::{field, put};
 use crate::spectate::GSSimSpectate;
+use crate::stock::Stock;
+
+static BRIDGE: Stock = Stock::new("fc_net_bridge.gd", &["client_tick", "send_input"]);
+
+fn client_tick(bridge: &Script, hook: u32) -> Option<Gd<GSSimFcClientTick>> {
+    if BRIDGE.own(bridge) & hook != 0 || !BRIDGE.extends(bridge) {
+        return None;
+    }
+    bridge.get("_client_native").try_to().ok()
+}
+
+pub(crate) fn predict(bridge: &Script, tick: i64, moves: Variant, fire: Variant) {
+    if let Some(native) = client_tick(bridge, 1) {
+        GSSimFcClientTick::tick(native, bridge.clone(), tick, moves, fire);
+    } else {
+        bridge
+            .clone()
+            .call("client_tick", &[tick.to_variant(), moves, fire]);
+    }
+}
+
+pub(super) fn send(bridge: &Script, tick: i64, moves: Variant, fire: Variant) {
+    if let Some(native) = client_tick(bridge, 2) {
+        GSSimFcClientTick::send(native, bridge.clone(), tick, moves, fire);
+    } else {
+        bridge
+            .clone()
+            .call("send_input", &[tick.to_variant(), moves, fire]);
+    }
+}
 
 /// How far behind the local player's newest state another's may fall before it is not drawn: past the slowest relevance
 /// ring and a few lost packets.
@@ -165,7 +195,7 @@ impl Inner {
     fn tick(&self, bridge: &Script, orders: &Orders) {
         let k = &*self.k;
         put(&mut bridge.clone(), &k._tick, orders.tick);
-        let Some(net) = alive::<Object>(bridge, &k.net).filter(|net| !yes(net, &k.is_server))
+        let Some(mut net) = alive::<Object>(bridge, &k.net).filter(|net| !yes(net, &k.is_server))
         else {
             return;
         };
@@ -188,7 +218,7 @@ impl Inner {
         let predictor = alive::<Object>(&net, &k.predictor).filter(|_| self.probe.recording.get());
         let replays = |p: &Script| ask::<i64>(p, &k.replays, &[]);
         let before = predictor.as_ref().and_then(replays);
-        tell(&net, &k.flush_reconcile, &[]);
+        crate::net_frame::flush_reconcile(&mut net);
         if let Some(predictor) = predictor
             && before.is_some()
             && replays(&predictor) != before
@@ -199,11 +229,7 @@ impl Inner {
         self.probe.add("reconcile", started);
         let started = usec();
         // Through gs-net's predictor: it remembers the tick, and so skips the replay of a snapshot that agrees.
-        tell(
-            &net,
-            &k.predict_tick,
-            &[orders.tick.to_variant(), command.to_variant()],
-        );
+        crate::net_frame::predict_tick(&mut net, orders.tick, &command.to_variant());
         self.probe.add("predict", started);
         // The predict rounds the command as the wire does: the copies sent again are the rounded ones.
         if let Some(batch) = alive::<Object>(bridge, &k._input_batch) {

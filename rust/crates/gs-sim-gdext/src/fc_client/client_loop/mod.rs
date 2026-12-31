@@ -7,7 +7,9 @@ mod bodies;
 mod frame;
 mod frame_log;
 mod hooks;
-mod net_tick;
+mod input;
+pub(crate) mod net_tick;
+mod nodes;
 mod step;
 mod sway;
 pub(crate) mod tick_cost;
@@ -27,21 +29,21 @@ pub(super) type Script = Gd<Object>;
 names!(Names {
     // The client's own members.
     _offline, _tick_budget, _view_native, _touch, _sampler, _sway, _hurt_sway, _sprite_view,
-    _client_frame, _client_bits, _fire_keys, _fire, _offline_bots, _bots, _changing, _spectator, _port_touch, _probe_extra,
+    _client_frame, _fire_keys, _fire, _offline_bots, _bots, _changing, _spectator, _port_touch, _probe_extra,
     hud, game, presentation, player, bridge, net, extras, platform, ragdolls, killview, killcam, solo_killview, view_model,
     mouse_capture_override,
     // Its methods, called for events and by a client script of a developer's own.
-    _menu_open, _watch_draw, _report_position, _touch_on, _present_flashlights, _face_a_respawn, _read_fire,
+    _watch_draw, _report_position, _touch_on, _present_flashlights, _face_a_respawn, _read_fire,
     own_body_mode, is_roaming, mouse_drives_view, props_on_e, right_mouse_aims, camera_position,
     // The tick budget.
     _native, shed_now, shed_slow_frames, max_steps, _say_behind, tiers, load_scale,
     // The frame's parts.
     overlay_open, swallows_input, controls, paused, autofire, automatic, is_continuous, arsenal, knives,
-    bind_view, blood, interpolate_frame, probe_replays_before, probe_replays_after, voice, link,
-    update_speakers, look, shake, roof, flashlights, controller, _own_view, show_body, present_own_body, camera, face_a_respawn,
-    listener_position, fx, viewer_position, viewer_forward, slide_sounds, steps, surf_rules, keep_walkers, roster_generation, unsent, _replay, is_active, is_playing,
+    bind_view, blood, probe_replays_before, probe_replays_after, voice, link,
+    look, shake, roof, flashlights, controller, _own_view, show_body, present_own_body, camera, face_a_respawn,
+    listener_position, fx, viewer_position, viewer_forward, slide_sounds, steps, surf_rules, keep_walkers, unsent, _replay, is_active, is_playing,
     frame, replaying, cover_shell_hud, walkers_on_change, shared, sprites, visible, show_weapon,
-    set_alive, is_alive, texture, id, make,
+    set_alive, texture, id, make,
     // Settings and rules.
     settings, get_string, get_bool, get_value, first_person_body, view_rules, own_body, movement_rules,
     player_props, bindings, key_for, launch_key_text, spectate, player_id,
@@ -55,24 +57,24 @@ names!(Names {
     follow_team_bodies, config, team_bodies, team_body_dirs, ffa_bodies, teams, colour, is_spectator,
     _registered_for, team_avatars, team_tint, team_body_a, team_body_b, fp_body, mode, shown_mode,
     // The tick.
-    sample, new, gate_jump, launch, thrown_slot, tick, commands, shot, apply, is_running,
+    new, tick, commands, shot, apply,
     clock, advance, client_tick, send_input,
     // The presentation's own frame.
     announcer, pending, next_line, sound_id, _shot_queue, _shot_slice, _bake_ids, _bake_slice, _chat_screen, _chat_frame,
     _fit_chat,
     // The sway.
     _aim, _took, make_state, sway_rules, rules, scale, sway_moves_aim, aim_held, fitting_ref, ids,
-    look_now, look_at_angles, yaw, pitch, _gun, _fitted, _kind, _steady, _bind_gun, audio, play, stun, tunables, sprint_toggle, dash_enabled,
+    yaw, pitch, _gun, _fitted, _kind, _steady, _bind_gun, audio, play, stun, tunables, sprint_toggle, dash_enabled,
     is_pressed, set_button, takes_key, _sprint_on, level, gun, _owed,
     // The net draw.
-    flush_reconcile, _drawn_tick, _drawn_received, _drawn_newest, interpolator, _timeline,
+    _drawn_tick, _drawn_received, _drawn_newest, interpolator, _timeline,
     _feet_asked, _bind_feet, is_server, delay_ticks,
     // FcFrameProbe.
     report_frames, enabled, fine, interval, slow_tick_usec, timeline = "FcLoadTimeline", tracing,
     // The networked client's tick, and the held sprite.
     _tick, projectiles, _live, air, bullet_mirrors, count, _mirror_world, combat, _behaviours,
     tick_rate, _until_look, _hidden, _native_for, _make_native, _input_batch, push_own, encode_own, _local_inputs,
-    predict_tick, predictor, replays, _last_replay_ticks, _own_command, fill,
+    predictor, replays, _last_replay_ticks, _own_command, fill,
     _shot_targets, _roster, roster, _registry, _stale, _known, registry, weapon_places, _own_id,
     buttons, manager, native, _walk, _seen_dead,
     identity, predicted, latency, delaying, _send_held, max_unlag_ms, _shown_id, _shown_style, style,
@@ -189,6 +191,8 @@ pub(super) struct Parts {
     pub(super) weapon_ids: Script,
     pub(super) own_body_key: Variant,
     pub(super) own_body_default: Variant,
+    pub(super) attach: StringName,
+    pub(super) slots: Array<StringName>,
     pub(super) dash: StringName,
     pub(super) launch: StringName,
     pub(super) launch_props: StringName,
@@ -231,6 +235,8 @@ impl Parts {
             weapon_ids: part(given, "weapon_ids")?,
             own_body_key: part(given, "own_body_key")?,
             own_body_default: part(given, "own_body_default")?,
+            attach: part(given, "attach")?,
+            slots: part(given, "slots")?,
             dash: part(given, "dash")?,
             launch: part(given, "launch")?,
             launch_props: part(given, "launch_props")?,
@@ -369,7 +375,7 @@ impl GSSimFcClientLoop {
 /// Draws the remote entities between snapshots and keeps the render tick they were drawn at, which the next command's
 /// view lag is measured from.
 pub(super) fn draw_net(bridge: &Script, alpha: f64, probe: Option<&Probe>, k: &Names) {
-    let Some(net) = alive::<Object>(bridge, &k.net) else {
+    let Some(mut net) = alive::<Object>(bridge, &k.net) else {
         return;
     };
     let Some(clock) = alive::<Object>(&net, &k.clock) else {
@@ -382,9 +388,9 @@ pub(super) fn draw_net(bridge: &Script, alpha: f64, probe: Option<&Probe>, k: &N
         alpha
     };
     let lap = probe.map_or(0, Probe::lap_start);
-    tell(&net, &k.flush_reconcile, &[]);
+    crate::net_frame::flush_reconcile(&mut net);
     let lap = probe.map_or(0, |p| p.lap("i_recon", lap));
-    tell(&net, &k.interpolate_frame, &[alpha.to_variant()]);
+    crate::net_frame::interpolate_at(&mut net, alpha);
     let lap = probe.map_or(0, |p| p.lap("i_apply", lap));
     let interpolator = alive::<Object>(&net, &k.interpolator);
     let Some(interpolator) = interpolator.filter(|_| synced(&clock)) else {

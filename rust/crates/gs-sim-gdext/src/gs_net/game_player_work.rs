@@ -272,7 +272,13 @@ impl GSSimFcPlayerTick {
     /// done. A predicting client runs `_predict`. What is left is pulled when somebody will read it: a server-owned
     /// player's copy between snapshots is not.
     #[func]
-    fn simulate(&self, mut behaviour: Obj, tick: i64, delta: f64, _timer_scale: Variant) {
+    pub(super) fn simulate(
+        &self,
+        mut behaviour: Obj,
+        tick: i64,
+        delta: f64,
+        _timer_scale: Variant,
+    ) {
         crate::calls::hit("GSSimFcPlayerTick.simulate");
         if held(&behaviour, "player").is_none() {
             return;
@@ -282,12 +288,12 @@ impl GSSimFcPlayerTick {
             .as_ref()
             .is_some_and(|identity| flag(identity, "is_authoritative"));
         if !authority {
-            behaviour.call("_predict", &[tick.to_variant(), delta.to_variant()]);
+            crate::fc_tick::player_net::predict(&mut behaviour, tick, delta);
         } else if let Some(bridge) = bridge.as_mut() {
             let settled =
                 |bridge: &Obj| bridge.get("settled_tick").try_to::<i64>().ok() == Some(tick);
             if !settled(bridge) {
-                bridge.call("ensure_game_ticked", &[tick.to_variant()]);
+                crate::fc_tick::bridge::ensure_game_ticked(bridge, tick);
             }
             if settled(bridge) {
                 return;
@@ -302,9 +308,9 @@ impl GSSimFcPlayerTick {
             return;
         }
         let started = Time::singleton().get_ticks_usec() as i64;
-        behaviour.call("pull", &[]);
-        if let Some(mut probe) = self.probe.clone() {
-            probe.call("add", &["srv_netpull".to_variant(), started.to_variant()]);
+        crate::fc_tick::player_net::pull(&mut behaviour);
+        if let Some(probe) = self.probe.clone() {
+            crate::fc_tick::probe::Probe::new(probe).add("srv_netpull", started);
         }
     }
 }

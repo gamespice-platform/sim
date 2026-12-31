@@ -384,7 +384,7 @@ impl GSSimParachute {
 
     /// Stands `canopy`, the local player's own, on the drawn eye of `player` less `eye_height`, turned with the view.
     #[func]
-    fn place(&self, player: Gd<Object>, mut canopy: Gd<Object>, eye_height: f64) {
+    pub(crate) fn place(&self, player: Gd<Object>, mut canopy: Gd<Object>, eye_height: f64) {
         crate::calls::hit("GSSimParachute.place");
         let (k, v) = (&self.k, &self.v);
         let mut one = || {

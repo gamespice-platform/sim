@@ -29,7 +29,7 @@ impl Inner {
             let turn = self.breathe(&sway, &game, player, presentation, delta, active);
             if let Some(sampler) = sampler.as_ref().filter(|_| turn != Vector2::ZERO) {
                 // look_at_angles drops the mouse motion not yet applied, so apply it first.
-                tell(sampler, &k.look_now, &[]);
+                crate::player_controller::sampler::look_now(sampler.clone());
                 self.turn(sampler, turn);
             }
         }
@@ -77,11 +77,7 @@ impl Inner {
         let k = &*self.k;
         let yaw = read::<f64>(sampler, &k.yaw) + f64::from(by.x);
         let pitch = read::<f64>(sampler, &k.pitch) + f64::from(by.y);
-        tell(
-            sampler,
-            &k.look_at_angles,
-            &[yaw.to_variant(), pitch.to_variant()],
-        );
+        crate::script_answers::look_at(&mut sampler.clone(), yaw, pitch);
     }
 
     /// One frame of the breathing under the game's sway rules: the turn it makes, zero without rules.

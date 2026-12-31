@@ -33,7 +33,7 @@ names!(Keys {
     player, _map_edit, _touch, _aim_break, _sampler, _hurt_sway, _fire, _flash_ticks, _use_ticks, _held_slot,
     _last_slot, _wanted_slot,
     // What it holds.
-    is_active, active, is_held, _until, look_scale, stun, look, aim_held, _aim_fov_scale, is_alive, arsenal,
+    is_active, active, is_held, _until, look_scale, stun, look, aim_held, _aim_fov_scale, arsenal,
     // The commands.
     buttons, slot, move_ = "move",
     // The arsenal, its slots, the weapon and the ammunition.
@@ -158,7 +158,7 @@ impl Quick {
         self.slot = 0;
         self.attack = false;
         let arsenal = held::<Object>(player, &k.arsenal);
-        let (Some(mut arsenal), true) = (arsenal, ask::<bool>(player, &k.is_alive, &[])) else {
+        let (Some(mut arsenal), true) = (arsenal, crate::fc_tick::who::living(player)) else {
             self.cancel();
             return;
         };
@@ -285,7 +285,7 @@ impl GSSimFcFireKeys {
             write(client, &k._held_slot, now);
             write(client, &k._last_slot, last);
         }
-        if wanted == 0 && ask::<bool>(player, &k.is_alive, &[]) {
+        if wanted == 0 && crate::fc_tick::who::living(player) {
             return self.put_away(k, &mut arsenal, last, thrown);
         }
         wanted
@@ -433,7 +433,7 @@ impl GSSimFcFireKeys {
     /// The launch key's bit, and a roaming spectator's empty command: it flies a camera and does not walk the dead
     /// player about.
     #[func]
-    fn launch(&self, mut command: Obj, action: StringName, driven: bool, roaming: bool) {
+    pub(super) fn launch(&self, mut command: Obj, action: StringName, driven: bool, roaming: bool) {
         crate::calls::hit("GSSimFcFireKeys.launch");
         KEYS.with(|k| {
             if roaming {
@@ -455,7 +455,7 @@ impl GSSimFcFireKeys {
     /// bashing. `props`: the mode gives the players a prop tool on the same keys. `thrown`: the throwables' slot.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn read(
+    pub(super) fn read(
         &self,
         mut client: Obj,
         mut command: Obj,
@@ -479,7 +479,7 @@ impl GSSimFcFireKeys {
     /// The quick-grenade key went down. Nothing without a throwable to throw, or while one is already on its way.
     /// `last` is the slot held before, for a press with the grenade already in hand.
     #[func]
-    fn press(&self, arsenal: Option<Obj>, last: i64, thrown: i64) {
+    pub(super) fn press(&self, arsenal: Option<Obj>, last: i64, thrown: i64) {
         crate::calls::hit("GSSimFcFireKeys.press");
         let Some(arsenal) = arsenal.filter(|_| self.quick.get().step == Step::Idle) else {
             return;

@@ -63,7 +63,7 @@ impl GSSimFcTickNet {
         if let Some(mut batch) = as_object(&batch) {
             let timing = phases.get("timing").booleanize();
             let start = if timing { now_us() } else { 0 };
-            let ids = roles.call("wire_ids", &[]);
+            let ids = super::player_net::wire_ids(&mut roles).to_variant();
             if ids != self.wire {
                 batch.call("set_wire_ids", std::slice::from_ref(&ids));
                 self.wire = ids.clone();
@@ -101,7 +101,7 @@ impl GSSimFcTickNet {
                 bridge = own;
             }
             if wants_pull(&net, tick, due) {
-                net.call("pull", &[]);
+                super::player_net::pull(&mut net);
                 net.set("_batched_tick", &tick.to_variant());
                 alone += 1;
             }
@@ -194,7 +194,9 @@ pub(super) fn flush_hits(bridge: &mut Gd<Object>, events: &mut Gd<Object>, kind:
                 hit.at(4),
             ];
             let body = events.call("write_hit", &args);
-            bridge.call("send_event", &[peer.to_variant(), kind.to_variant(), body]);
+            if let Ok(body) = body.try_to::<PackedByteArray>() {
+                crate::fatal_contact::send::event(bridge, peer, kind, body);
+            }
         }
     }
     pending.clear();

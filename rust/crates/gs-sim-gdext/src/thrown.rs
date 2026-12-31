@@ -187,7 +187,7 @@ impl GSSimRounds {
     /// One frame of every round in [param flights] (null: none are in the air). Mostly it tells the script nothing; else
     /// [signal fresh], [signal knocked] and [signal parked], after every node is placed.
     #[func(gd_self)]
-    fn step(mut this: Gd<Self>, flights: Option<Gd<GSSimFlights>>, delta: f64) {
+    pub(crate) fn step(mut this: Gd<Self>, flights: Option<Gd<GSSimFlights>>, delta: f64) {
         crate::calls::hit("GSSimRounds.step");
         let told = this.bind_mut().advance(flights, delta);
         for t in told {

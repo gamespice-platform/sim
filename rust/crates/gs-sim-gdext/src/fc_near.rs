@@ -311,7 +311,7 @@ pub struct GSSimFcRows {}
 impl GSSimFcRows {
     /// Tells [param voice] (gs-voice's manager) where each of its active speakers stands, from [param players] by id.
     #[func]
-    fn place_speakers(&self, mut voice: Gd<Object>, players: AnyDictionary) {
+    pub(crate) fn place_speakers(&self, mut voice: Gd<Object>, players: AnyDictionary) {
         crate::calls::hit("GSSimFcRows.place_speakers");
         let stock = VOICE.own(&voice) == 0 && VOICE.extends(&voice);
         if stock && let Ok(rows) = voice.get("_speakers").try_to::<AnyDictionary>() {

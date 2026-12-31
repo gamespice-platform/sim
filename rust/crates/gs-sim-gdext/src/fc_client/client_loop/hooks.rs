@@ -7,6 +7,28 @@ use godot::prelude::*;
 
 use super::{Inner, Script, ask, number, tell, yes};
 use crate::names::{alive, read, read_dict};
+use crate::stock::Stock;
+use godot::builtin::AnyDictionary;
+
+static EXTRAS: Stock = Stock::new("fc_client_extras.gd", &["update_speakers"]);
+
+pub(super) fn update_speakers(mut extras: Script) {
+    if EXTRAS.own(&extras) != 0 || !EXTRAS.extends(&extras) {
+        extras.call("update_speakers", &[]);
+        return;
+    }
+    let (Ok(voice), Ok(game)) = (
+        extras.get("voice").try_to::<Script>(),
+        extras.get("game").try_to::<Script>(),
+    ) else {
+        return;
+    };
+    if voice.get("positional_playback").booleanize()
+        && let Ok(players) = game.get("_players").try_to::<AnyDictionary>()
+    {
+        crate::fc_near::GSSimFcRows {}.place_speakers(voice, players);
+    }
+}
 
 /// The settings' order of `own_body` (`FcClientVars.OWN_BODY_CHOICES`), after "auto".
 const BODY_CHOICES: [&str; 4] = ["auto", "off", "legs", "body"];
@@ -44,7 +66,19 @@ impl Inner {
         let Some(spectate) = alive::<Object>(&game, &k.spectate) else {
             return false;
         };
-        let id = GString::from(&read::<i64>(&player, &k.player_id).to_string());
+        let player_id = read::<i64>(&player, &k.player_id);
+        let id = if client.get("_roam_id").try_to::<i64>().ok() == Some(player_id) {
+            client
+                .get("_roam_key")
+                .try_to::<GString>()
+                .unwrap_or_default()
+        } else {
+            let id = GString::from(&player_id.to_string());
+            let mut client = client.clone();
+            client.set("_roam_id", &player_id.to_variant());
+            client.set("_roam_key", &id.to_variant());
+            id
+        };
         ask(&spectate, &k.is_roaming, &[id.to_variant()]).unwrap_or(false)
     }
 
@@ -161,36 +195,40 @@ impl Inner {
     }
 
     /// Reads the fire keys into the tick's weapon command.
-    pub(super) fn read_fire(
-        &self,
-        client: &Script,
-        command: &Variant,
-        driven: bool,
-        roaming: bool,
-    ) {
+    pub(super) fn read_fire(&self, client: &Script, command: &Script, driven: bool, roaming: bool) {
         let k = &*self.k;
         if !self.plain(client) {
             tell(
                 client,
                 &k._read_fire,
-                &[command.clone(), driven.to_variant()],
+                &[command.to_variant(), driven.to_variant()],
             );
             return;
         }
-        let Some(keys) = alive::<Object>(client, &k._fire_keys) else {
+        let Some(keys) = alive::<super::super::fire_keys::GSSimFcFireKeys>(client, &k._fire_keys)
+        else {
             return;
         };
-        let thrown = self.parts.weapon_ids.clone().call(&k.thrown_slot, &[]);
-        let args = [
-            client.to_variant(),
+        let thrown = self.thrown_slot();
+        keys.bind().read(
+            client.clone(),
             command.clone(),
-            driven.to_variant(),
-            self.mouse_aims(client).to_variant(),
-            self.props(client).to_variant(),
-            roaming.to_variant(),
+            driven,
+            self.mouse_aims(client),
+            self.props(client),
+            roaming,
             thrown,
-        ];
-        tell(&keys, &StringName::from("read"), &args);
+        );
+    }
+
+    pub(super) fn thrown_slot(&self) -> i64 {
+        let ids = &self.parts.weapon_ids;
+        let key = if ids.get("_thrown_before_heavy").booleanize() {
+            "SLOT_HEAVY"
+        } else {
+            "SLOT_THROWN"
+        };
+        ids.get(key).try_to().unwrap_or_default()
     }
 
     /// Whether the replay's or the killcam's view is on.
@@ -203,7 +241,7 @@ impl Inner {
     }
 
     pub(super) fn living(&self, player: &Script) -> bool {
-        ask(player, &self.k.is_alive, &[]).unwrap_or(false)
+        crate::fc_tick::who::living(&mut player.clone())
     }
 
     pub(super) fn offline(&self, client: &Script) -> bool {

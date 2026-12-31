@@ -72,7 +72,7 @@ impl GSSimFcJailView {
 
     /// One frame of `view`.
     #[func]
-    fn draw(&mut self, mut view: Gd<Node3D>) {
+    pub(crate) fn draw(&mut self, mut view: Gd<Node3D>) {
         crate::calls::hit("GSSimFcJailView.draw");
         let Some(jail) = self.jail.as_ref().filter(|j| j.is_instance_valid()) else {
             return;

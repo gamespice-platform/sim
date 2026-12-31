@@ -2,6 +2,43 @@
 //! (`GSTpsCameraRig`). The scripts keep the state, the tunables, the nodes and the signals.
 
 use crate::names::{held, names, read, write};
+use crate::stock::Stock;
+
+static CONTROLLER: Stock = Stock::new(
+    "gs_tps_controller.gd",
+    &["_read_transform", "character_body"],
+);
+static RIG: Stock = Stock::new("gs_tps_camera_rig.gd", &["follow"]);
+
+pub(super) fn draw(mut controller: Gd<Object>, delta: f64) {
+    if !controller.get("active").booleanize() {
+        return;
+    }
+    let Some(mut rig) = held::<Node3D>(&controller, &StringName::from("rig")) else {
+        return;
+    };
+    let feet = if CONTROLLER.own(&controller) != 0 || !CONTROLLER.extends(&controller) {
+        controller
+            .call("_read_transform", &[])
+            .try_to::<Transform3D>()
+            .unwrap_or_default()
+            .origin
+    } else {
+        let body = controller
+            .get("_body")
+            .try_to::<Gd<CharacterBody3D>>()
+            .ok()
+            .filter(|body| body.is_instance_valid())
+            .or_else(|| controller.call("character_body", &[]).try_to().ok());
+        body.map_or(Vector3::ZERO, |body| body.get_global_position())
+    };
+    let state = controller.get("state");
+    if RIG.own(&rig) != 0 || !RIG.extends(&rig) {
+        rig.call("follow", &[state, feet.to_variant(), delta.to_variant()]);
+    } else {
+        GSSimTps {}.follow(rig, state.try_to().ok(), feet, delta);
+    }
+}
 use godot::classes::{Camera3D, CharacterBody3D, Node3D};
 use godot::global::wrapf;
 use godot::prelude::*;

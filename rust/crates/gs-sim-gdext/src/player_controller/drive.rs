@@ -55,7 +55,7 @@ impl GSSimFpsDrive {
     /// A physics frame of [param controller]: as many fixed steps as the time since the last one holds, each with a fresh
     /// command from its sampler.
     #[func(gd_self)]
-    fn local(_this: Gd<Self>, mut controller: Obj, delta: f64) {
+    pub(super) fn local(_this: Gd<Self>, mut controller: Obj, delta: f64) {
         crate::calls::hit("GSSimFpsDrive.local");
         let (started, drive) = KEYS.with(|k| {
             let started: bool = read(&controller, &k.started);
@@ -73,9 +73,10 @@ impl GSSimFpsDrive {
             budget -= 1;
             // Before the tick: what draws from inside it reads how far into the next step it is.
             put(&mut controller, left);
-            if let Some(mut sampler) = obj(&controller, "sampler") {
-                let command = sampler.call("sample", &[step.to_variant()]);
-                controller_turn::give(&controller, &command);
+            if let Some(sampler) = obj(&controller, "sampler")
+                && let Some(command) = super::sampler::sample_command(sampler, step)
+            {
+                controller_turn::give(&controller, &command.to_variant());
             }
             let next = KEYS.with(|k| read::<i64>(&controller, &k.tick)) + 1;
             controller_turn::tick(&controller, next, step);
@@ -92,30 +93,29 @@ impl GSSimFpsDrive {
     /// A drawn frame of [param controller]: its view placed where the state is drawn, turned by this frame's mouse and not
     /// the last tick's.
     #[func(gd_self)]
-    fn drawn(_this: Gd<Self>, mut controller: Obj, delta: f64) {
+    pub(super) fn drawn(_this: Gd<Self>, controller: Obj, delta: f64) {
         crate::calls::hit("GSSimFpsDrive.drawn");
         let started = KEYS.with(|k| read::<bool>(&controller, &k.started));
         if !started || Engine::singleton().is_editor_hint() {
             return;
         }
-        let Some(mut view) = obj(&controller, "view") else {
+        let Some(view) = obj(&controller, "view") else {
             return;
         };
-        let drawn = controller.call("render_state", &[]);
+        let drawn = super::controller_draw::render_state(controller.clone());
         let local = KEYS.with(|k| read::<i64>(&controller, &k.drive)) == LOCAL;
         if local
-            && let Some(mut sampler) = obj(&controller, "sampler")
+            && let Some(sampler) = obj(&controller, "sampler")
             && let Ok(mut state) = drawn.try_to::<Obj>()
         {
-            let look = sampler.call("look_now", &[]);
+            let look = super::sampler::look_now(sampler);
             let look = look.try_to::<Vector2>().unwrap_or_default();
             KEYS.with(|k| {
                 write(&mut state, &k.yaw, f64::from(look.x));
                 write(&mut state, &k.pitch, f64::from(look.y));
             });
         }
-        let args = [drawn, controller.get("motor"), delta.to_variant()];
-        view.call("apply", &args);
+        super::view::draw(view, drawn, controller.get("motor"), delta);
     }
 
     /// Takes [param command] for [param controller]'s next tick, cleaned and with its style's keys out: on a server every

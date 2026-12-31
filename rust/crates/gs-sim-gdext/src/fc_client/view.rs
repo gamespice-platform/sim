@@ -24,7 +24,7 @@ names! {
     disaster_shake, flash, flash_crowd, _flash_ticks, _flash_msec, _flash_lit_was, _new_eye_light, _new_flash_crowd,
     _roof_layout, _roof_mask, _tag_mask, _take_roof_layout, shot_body_trace,
     // The sampler and the aim break.
-    yaw, pitch, look_now, look_at_angles, _amp, _time, _start, _hz, _phase, _wobble_deg, _shake_deg,
+    yaw, pitch, _amp, _time, _start, _hz, _phase, _wobble_deg, _shake_deg,
     // The player.
     player_id, view_now, drawn_offset, drawn_alpha, camera, camera_offset, camera_roll, aim_held, flashlight, health,
     alive, view, controller, state, position, eye_height, _command, flash_revision, flash_hears_lives, weapons, arsenal,
@@ -105,11 +105,11 @@ fn now_msec() -> i64 {
 
 /// Turns the sampler's view by degrees, through its own clamp.
 fn turn(sampler: &Script, yaw: f64, pitch: f64, k: &Names) {
-    let to = [
-        (real(sampler, &k.yaw) + yaw).to_variant(),
-        (real(sampler, &k.pitch) + pitch).to_variant(),
-    ];
-    sampler.clone().call(&k.look_at_angles, &to);
+    crate::script_answers::look_at(
+        &mut sampler.clone(),
+        real(sampler, &k.yaw) + yaw,
+        real(sampler, &k.pitch) + pitch,
+    );
 }
 
 /// The part of a wall turn still owed that this frame takes.
@@ -355,7 +355,7 @@ impl GSSimFcView {
             return;
         };
         let view = field::<Script>(&client, &k._sampler)
-            .map_or(Variant::nil(), |mut s| s.call(&k.look_now, &[]));
+            .map_or(Variant::nil(), crate::player_controller::sampler::look_now);
         player.set(&k.view_now, &view);
         let net = if yes(&client, &k._offline) {
             None

@@ -328,7 +328,7 @@ impl GSSimFcServerFrame {
 
     /// The server's whole frame, its wait last.
     #[func]
-    fn frame(&self, mut server: Gd<Object>, delta: f64) {
+    pub(super) fn frame(&self, mut server: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimFcServerFrame.frame");
         let now = usec();
         self.tally(&mut server, now);
@@ -349,7 +349,7 @@ impl GSSimFcServerFrame {
 
     /// One physics tick begins; `--sim_load_us` burns its time here.
     #[func]
-    fn tick(&self) {
+    pub(super) fn tick(&self) {
         crate::calls::hit("GSSimFcServerFrame.tick");
         self.ticks.set(self.ticks.get() + 1);
         let parts = self.parts.borrow();

@@ -6,6 +6,21 @@ use godot::classes::Engine;
 use godot::prelude::*;
 
 use crate::names::{held, names, read, write};
+use crate::stock::Stock;
+
+static CONTROLLER: Stock = Stock::new("gs_fps_controller.gd", &["render_state", "render_position"]);
+static CLOCK: Stock = Stock::new("gs_net_clock.gd", &["render_alpha"]);
+
+pub(crate) fn render_state(mut controller: Gd<Object>) -> Variant {
+    if CONTROLLER.own(&controller) & 1 != 0 || !CONTROLLER.extends(&controller) {
+        return controller.call("render_state", &[]);
+    }
+    let Ok(draw) = controller.get("_native_draw").try_to::<Gd<GSSimFpsDraw>>() else {
+        return Variant::nil();
+    };
+    let reuse = controller.get("render_reuse").booleanize();
+    draw.bind().state(controller, -1.0, reuse).to_variant()
+}
 
 /// `GSFpsController.Drive.LOCAL` and `REMOTE`.
 const DRIVE_LOCAL: i64 = 0;
@@ -165,6 +180,10 @@ impl GSSimFpsDraw {
         };
         if !has {
             return None;
+        }
+        #[cfg(feature = "net_core")]
+        if CLOCK.own(&clock) == 0 && CLOCK.extends(&clock) {
+            return Some(crate::net_clock_frame::render_alpha(&clock, -1.0, -1.0));
         }
         Some(
             clock

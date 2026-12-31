@@ -20,6 +20,7 @@ pub struct GSSimCrowdLook {
     player_id: StringName,
     #[init(val = StringName::from("health"))]
     health: StringName,
+    #[cfg(not(feature = "motor"))]
     #[init(val = StringName::from("is_alive"))]
     is_alive: StringName,
     #[init(val = StringName::from("body_mesh"))]
@@ -39,7 +40,7 @@ impl GSSimCrowdLook {
     /// place, the health lost, 1 when none is left, and 1 when he is [param mine]. The dead count as 0 health; a player's
     /// first look tells nothing. Without [param others] only [param mine] is looked at. `is_alive` is asked of the script.
     #[func]
-    fn drops(
+    pub(crate) fn drops(
         &mut self,
         players: AnyArray,
         mine: Variant,
@@ -104,6 +105,9 @@ impl GSSimCrowdLook {
     fn read(&self, player: &mut Gd<Object>) -> Option<(i64, f64)> {
         let health = player.get(&self.health).try_to::<Gd<Object>>().ok()?;
         let id = player.get(&self.player_id).try_to::<i64>().ok()?;
+        #[cfg(feature = "motor")]
+        let alive = crate::fc_tick::who::living(player);
+        #[cfg(not(feature = "motor"))]
         let alive = player.call(&self.is_alive, &[]).booleanize();
         let now = if alive {
             health.get(&self.health).try_to::<f64>().ok()?

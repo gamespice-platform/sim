@@ -9,6 +9,19 @@ use crate::names::{alive, held, names, read, read_dict, write};
 
 type Obj = Gd<Object>;
 
+static BRIDGE: crate::stock::Stock = crate::stock::Stock::new("fc_net_bridge.gd", &["send_event"]);
+
+pub(crate) fn event(bridge: &mut Obj, peer: i64, kind: i64, body: PackedByteArray) {
+    if BRIDGE.own(bridge) != 0 || !BRIDGE.extends(bridge) {
+        bridge.call(
+            "send_event",
+            &[peer.to_variant(), kind.to_variant(), body.to_variant()],
+        );
+    } else if let Ok(sender) = bridge.get("_send_native").try_to::<Gd<GSSimFcSend>>() {
+        GSSimFcSend::event(sender, bridge.clone(), peer, kind, body);
+    }
+}
+
 /// `GSNetMessage.Delivery.UNRELIABLE`.
 const UNRELIABLE: i64 = 1;
 /// `FcEvent.NAME`, `KIND_BITS`, and the largest body a client reads.

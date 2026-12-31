@@ -592,7 +592,10 @@ impl GSSimNetServerTick {
                     "behaviours",
                     "_net_state_applied",
                     &[held.at(1)],
-                    |_| false,
+                    |behaviour| {
+                        crate::body_mirror::applied(&mut behaviour.clone(), &held.at(1));
+                        true
+                    },
                 );
             }
         }

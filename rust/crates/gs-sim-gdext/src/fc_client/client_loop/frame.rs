@@ -91,7 +91,7 @@ impl Inner {
         if hud.is_none() && controls.is_none() {
             return;
         }
-        let open = ask(client, &k._menu_open, &[]).unwrap_or(false);
+        let open = self.menu_open(client);
         if let Some(mut hud) = hud {
             put(&mut hud, &k.overlay_open, open);
         }
@@ -124,7 +124,7 @@ impl Inner {
             && alive::<Object>(&extras, &k.bridge)
                 .is_some_and(|b| alive::<Object>(&b, &k.link).is_some())
         {
-            tell(&extras, &k.update_speakers, &[]);
+            super::hooks::update_speakers(extras);
         }
         let view = alive::<Object>(client, &k._view_native);
         if let Some(view) = &view {
@@ -183,7 +183,7 @@ impl Inner {
                     tell(bridge, &k.probe_replays_after, &[replays]);
                 }
             }
-            None => tell(&net, &k.interpolate_frame, &[]),
+            None => crate::net_frame::interpolate_frame(&mut net.clone()),
         }
         self.probe.add("interpolate", started);
     }
@@ -318,7 +318,7 @@ impl Inner {
     /// The footsteps keep a walker per player: told again only when the roster, the game or the footsteps changed.
     fn walkers(&self, presentation: &Script, steps: &Script, game: &Script) {
         let k = &*self.k;
-        let generation = ask::<i64>(game, &k.roster_generation, &[]).unwrap_or(-1);
+        let generation = crate::fc_tick::who::roster_generation(game);
         let now = (
             game.instance_id().to_i64(),
             steps.instance_id().to_i64(),

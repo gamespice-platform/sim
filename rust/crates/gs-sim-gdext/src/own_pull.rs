@@ -133,7 +133,7 @@ impl GSSimOwnPull {
     /// widths of its `_native_pull`. False with nothing written where a part it reads is missing, the net overrides a
     /// part ([method setup]) or a [method gate] is shut.
     #[func]
-    fn run(
+    pub(crate) fn run(
         &mut self,
         net: Gd<Object>,
         ids: Array<StringName>,

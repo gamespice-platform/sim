@@ -230,7 +230,13 @@ impl GSSimFcSideBits {
 
     /// fc_net_bridge_players.gd: the match's state to one peer, in ticks.
     #[func]
-    fn send_match_state(&self, mut bridge: Gd<Object>, peer: i64, events: Variant, kind: i64) {
+    pub(super) fn send_match_state(
+        &self,
+        mut bridge: Gd<Object>,
+        peer: i64,
+        events: Variant,
+        kind: i64,
+    ) {
         crate::calls::hit("GSSimFcSideBits.send_match_state");
         let Some(mut node) = object(&bridge, "game").and_then(|g| object(&g, "match_node")) else {
             return;
@@ -252,7 +258,9 @@ impl GSSimFcSideBits {
                 limit.to_variant(),
             ],
         );
-        bridge.call("send_event", &[peer.to_variant(), kind.to_variant(), body]);
+        if let Ok(body) = body.try_to::<PackedByteArray>() {
+            crate::fatal_contact::send::event(&mut bridge, peer, kind, body);
+        }
     }
 
     /// fc_net_bridge_players.gd: the session a peer plays as, 0 for none.
