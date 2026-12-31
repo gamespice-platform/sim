@@ -513,6 +513,11 @@ fn carry(world: &mut Obj) {
     }
     if !enabled || !cached || !known || world.get("_carry_for") != world.get("_id") {
         // New carrier or weapon: bind its class and kick, then the pose flags.
+        #[cfg(feature = "world_hold")]
+        if let Ok(mut model) = world.clone().try_cast::<Node3D>() {
+            super::aw_hold::tell(&mut model, None);
+            return;
+        }
         world.call("_tell_carry", &[]);
         return;
     }
@@ -644,7 +649,7 @@ pub(crate) fn reloading(world: &mut Obj, on: bool) {
             }
         } else if world.get("_seq_slot").to::<i64>() >= 0 {
             super::watched::close(&mut model);
-            world.call("_rest_support", &[]);
+            super::aw_hold::rest(&mut model);
         }
         if let Some(owner) = owner.as_ref()
             && let Ok(mut awake) = owner.get("awake").try_to::<Gd<GSSimWorldAwake>>()

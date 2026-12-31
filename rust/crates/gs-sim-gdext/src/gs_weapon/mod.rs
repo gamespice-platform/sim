@@ -3,6 +3,9 @@
 mod action;
 pub(crate) mod ads;
 mod arsenal;
+#[cfg(feature = "world_hold")]
+pub(crate) mod aw_hold;
+pub(crate) mod aw_sound;
 pub(crate) mod aw_view;
 mod behaviour;
 mod bridge;

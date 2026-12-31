@@ -313,7 +313,7 @@ fn hand_over(ticks: &Ticker, model: &mut Gun, k: &Keys) -> bool {
         let carry = owner.get("carry");
         let current = model.get(&k.carry);
         if carry != current || (!current.is_nil() && model.get("_carry_for") != model.get("_id")) {
-            model.call("_tell_carry", &[owner.to_variant()]);
+            crate::gs_weapon::aw_hold::tell(model, Some(owner.clone()));
         }
     } else {
         model.set(&k.carry, &Variant::nil());
@@ -677,7 +677,7 @@ pub(crate) fn set_ticking(model: &mut Gun, on: bool) {
             && !model.get("_holder").is_nil()
             && model.is_inside_tree()
         {
-            model.call("_rest_support", &[]);
+            crate::gs_weapon::aw_hold::rest(model);
         }
         if let Ok(ticks) = model.get(&k.awake_by).try_to::<Ticker>()
             && let Some(mut awake) = core(&ticks)
@@ -795,6 +795,9 @@ pub(crate) fn show(model: &mut Gun, visible: bool) {
 
 pub(crate) fn magazine(model: &mut Gun) {
     KEYS.with(|k| {
+        if MODEL.own(model) & 64 == 0 && model.get(&k.magazine).is_nil() {
+            return;
+        }
         if MODEL.own(model) & 64 != 0 || !read::<bool>(model, &k.own_mag) {
             model.call("_clear_magazine", &[]);
             return;
@@ -833,11 +836,13 @@ pub(crate) fn arm_reach(model: &mut Gun, owner: &Gd<Object>) -> f64 {
     if !owner.has_method("skeleton") {
         return 0.0;
     }
-    let Ok(sk) = owner
-        .clone()
-        .call("skeleton", &[])
-        .try_to::<Gd<Skeleton3D>>()
-    else {
+    static FIGURE: Stock = Stock::new("gs_humanoid_figure.gd", &["skeleton"]);
+    let skeleton = if FIGURE.extends(owner) && FIGURE.own(owner) == 0 {
+        owner.get("_skeleton")
+    } else {
+        owner.clone().call("skeleton", &[])
+    };
+    let Ok(sk) = skeleton.try_to::<Gd<Skeleton3D>>() else {
         return 0.0;
     };
     KEYS.with(|k| {

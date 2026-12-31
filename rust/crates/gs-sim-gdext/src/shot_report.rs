@@ -15,11 +15,9 @@ use crate::shot_play::{away, beyond, rule};
 type Obj = Gd<Object>;
 
 const SOUND: &str = "res://addons/fc_weapons/view/aw_weapon_sound.gd";
-const LAYERS: &str = "res://addons/fc_weapons/view/aw_shot_layers.gd";
 const PACK_GUNS: &str = "res://addons/fc_weapons/content/aw_pack_guns.gd";
 const POOL: &str = "res://addons/fc_weapons/view/aw_fx_pool.gd";
 const CATALOGUE: &str = "res://addons/fc_weapons/content/aw_weapon_catalogue.gd";
-const HEAT: &str = "res://addons/fc_weapons/content/aw_barrel_heat.gd";
 const EFFECTS: &str = "res://addons/fc_weapons/view/aw_shot_fx.gd";
 const WEAPON_SOUND: &str = "res://addons/gs_weapon/core/gs_weapon_sound.gd";
 
@@ -214,7 +212,7 @@ impl GSSimShotFrame {
         if matches!(kind, "swing" | "throw" | "beam") {
             return kind.into();
         }
-        let Some(mut sound) = Self::script(this, SOUND) else {
+        let Some(sound) = Self::script(this, SOUND) else {
             return "rifle".into();
         };
         // A game may register a class at any time.
@@ -225,8 +223,7 @@ impl GSSimShotFrame {
         let key = (id.clone(), kind == "spawn");
         let known = this.bind().reported.classes.get(&key).cloned();
         known.unwrap_or_else(|| {
-            let asked = [id.to_variant(), StringName::from(kind).to_variant()];
-            let class: StringName = sound.call("class_for", &asked).try_to().unwrap_or_default();
+            let class = crate::gs_weapon::aw_sound::class(&sound, id, kind);
             this.bind_mut().reported.classes.insert(key, class.clone());
             class
         })
@@ -248,25 +245,16 @@ impl GSSimShotFrame {
         if let Some(known) = known {
             return known;
         }
-        let Some(mut layers) = Self::script(this, LAYERS) else {
-            return Gun::default();
+        let (name, late, own_sound) = crate::gs_weapon::aw_sound::gun(id);
+        let shot = if name.is_empty() {
+            StringName::default()
+        } else {
+            StringName::from(&format!("aw_gun_{name}"))
         };
-        let asked = id.to_variant();
-        let name: StringName = layers
-            .call("gun_of", std::slice::from_ref(&asked))
-            .try_to()
-            .unwrap_or_default();
         let gun = Gun {
-            own_sound: layers
-                .call("has_gun_sound", std::slice::from_ref(&asked))
-                .booleanize(),
-            late: layers
-                .call("registers_late", &[name.to_variant()])
-                .booleanize(),
-            shot: layers
-                .call("gun_shot_id", &[asked])
-                .try_to()
-                .unwrap_or_default(),
+            own_sound,
+            late,
+            shot,
             name,
         };
         let mut own = this.bind_mut();
@@ -347,7 +335,7 @@ impl GSSimShotFrame {
         if let Some(own) = read_dict(&sound, &"_overrides".into()).get(id) {
             return stream(&own);
         }
-        stream(&sound.call("stream", &[class.to_variant()]))
+        crate::gs_weapon::sounds::stream(&mut sound, class)
     }
 
     fn sound_of_use(
@@ -373,7 +361,7 @@ impl GSSimShotFrame {
         fx.set("_swing_id", &swing.to_variant());
         let level = linear_to_db(num(&script, "report_scale"));
         let report = StringName::from("report");
-        let Some(mut sound) = Self::script(this, SOUND) else {
+        let Some(sound) = Self::script(this, SOUND) else {
             return;
         };
         // A suppressed gun's own report wins over the host's and the class's.
@@ -410,7 +398,11 @@ impl GSSimShotFrame {
         let metres = away(fx, at).unwrap_or(0.0);
         let own = read_dict(&sound, &"_overrides".into());
         let far = if metres > FAR_METRES && !own.contains_key(id) {
-            stream(&sound.call("far_stream", &[class.to_variant()]))
+            if own.contains_key(class) {
+                None
+            } else {
+                crate::gs_weapon::sounds::far(class, randi() as i64)
+            }
         } else {
             None
         };
@@ -421,7 +413,7 @@ impl GSSimShotFrame {
 
     /// Indoors the class's distant recording follows the report.
     fn tail(this: &mut Gd<Self>, fx: &Gd<Node3D>, class: &StringName, at: Vector3, level: f64) {
-        let Some(mut sounds) = Self::script(this, WEAPON_SOUND) else {
+        let Some(sounds) = Self::script(this, WEAPON_SOUND) else {
             return;
         };
         let indoors = roofed(&plain(fx));
@@ -433,7 +425,12 @@ impl GSSimShotFrame {
             indoors.to_variant(),
             randi().to_variant(),
         ];
-        let Some(tail) = stream(&sounds.call("pick_tail", &asked)) else {
+        let tail = if let Some(picker) = callable(&sounds, "tail_picker") {
+            stream(&picker.call(&asked))
+        } else {
+            crate::gs_weapon::sounds::far(class, asked[2].to::<i64>())
+        };
+        let Some(tail) = tail else {
             return;
         };
         let play = Callable::from_object_method(fx, "_play").bind(&[
@@ -516,7 +513,7 @@ impl GSSimShotFrame {
         let Some(mut guns) = own.or_else(shared) else {
             return -1;
         };
-        let def = guns.call("get_def", &[id.to_variant()]);
+        let def = crate::gs_weapon::inventory::catalogue_def(&mut guns, id).to_variant();
         if def.is_nil() {
             return -1;
         }
@@ -525,14 +522,8 @@ impl GSSimShotFrame {
         row
     }
 
-    fn heat_row(this: &mut Gd<Self>, def: &Variant) -> i64 {
-        Self::script(this, HEAT)
-            .and_then(|mut heat| {
-                heat.call("index_for", std::slice::from_ref(def))
-                    .try_to()
-                    .ok()
-            })
-            .unwrap_or(-1)
+    fn heat_row(_this: &mut Gd<Self>, def: &Variant) -> i64 {
+        crate::gs_weapon::aw_sound::index(def)
     }
 
     /// The barrel's smoke for this shot. Read off the weapon, not the sound class: a suppressor hides the flash, not the

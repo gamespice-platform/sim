@@ -105,7 +105,7 @@ pub(super) fn stock(name: &StringName, roll: i64) -> Option<Stream> {
     Some(stream)
 }
 
-pub(super) fn stream(sound: &mut Gd<Script>, name: &StringName) -> Option<Stream> {
+pub(crate) fn stream(sound: &mut Gd<Script>, name: &StringName) -> Option<Stream> {
     if let Some(raw) = sound.get("_overrides").to::<VarDictionary>().get(name) {
         return raw.try_to().ok();
     }
@@ -120,6 +120,17 @@ pub(super) fn stream(sound: &mut Gd<Script>, name: &StringName) -> Option<Stream
     }
     // A missing recording is baked once and stored by the pack.
     sound.call("stream", &vslice![name]).try_to().ok()
+}
+
+pub(crate) fn far(name: &StringName, roll: i64) -> Option<Stream> {
+    let fire = table(&script(STOCK)?, "FIRE")
+        .get(name)?
+        .to::<StringName>()
+        .to_string();
+    if !fire.ends_with("_fire") {
+        return None;
+    }
+    stock(&StringName::from(&fire.replace("_fire", "_far")), roll)
 }
 
 fn cue_stream(class: &Gd<Script>, path: &str) -> Option<Stream> {
@@ -181,14 +192,10 @@ pub(super) fn mode(id: &StringName) -> StringName {
     if *id == "machine_pistol" {
         return "mode_click_light".into();
     }
-    let Some(mut class) = script(SOUND) else {
+    let Some(class) = script(SOUND) else {
         return "mode_click_heavy".into();
     };
-    let kind = class
-        .get("_classes")
-        .to::<VarDictionary>()
-        .get(id)
-        .unwrap_or_else(|| class.call("class_for", &vslice![id, StringName::default()]));
+    let kind = super::aw_sound::class(&class, id, "").to_variant();
     match kind.stringify().to_string().as_str() {
         "light" | "magnum" => "mode_click_light".into(),
         "smg" | "rifle" => "mode_click_rifle".into(),

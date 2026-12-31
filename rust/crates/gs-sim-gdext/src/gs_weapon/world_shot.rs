@@ -228,6 +228,9 @@ fn stock_fired(model: &mut Gd<Node3D>, recoil: Vector2, kind: i64, shown: bool, 
             }
             match carry {
                 Some(mut carry) => {
+                    #[cfg(feature = "world_hold")]
+                    super::aw_hold::fire(&mut carry, true);
+                    #[cfg(not(feature = "world_hold"))]
                     carry.call(&k.bashed, &[]);
                 }
                 None => world_action(model, false, k),
@@ -242,6 +245,9 @@ fn stock_fired(model: &mut Gd<Node3D>, recoil: Vector2, kind: i64, shown: bool, 
                 round.set_visible(false);
             }
             if let Some(mut carry) = person_carry(model, k) {
+                #[cfg(feature = "world_hold")]
+                super::aw_hold::fire(&mut carry, false);
+                #[cfg(not(feature = "world_hold"))]
                 carry.call(&k.fired, &[]);
             } else {
                 wake(model, k);
@@ -474,7 +480,14 @@ fn effects(model: &mut Gd<Node3D>, k: &Keys) -> Option<Gd<Node3D>> {
         fx.set(&k.sounds, &model.get(&k.sounds));
         return Some(fx);
     }
-    model.call(&k._shot_fx, &[]).try_to().ok()
+    #[cfg(feature = "world_hold")]
+    {
+        super::aw_hold::shot(model)
+    }
+    #[cfg(not(feature = "world_hold"))]
+    {
+        model.call(&k._shot_fx, &[]).try_to().ok()
+    }
 }
 
 pub(crate) fn world_fx(model: &mut Gd<Node3D>) -> Option<Gd<Node3D>> {

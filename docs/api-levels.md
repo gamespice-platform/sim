@@ -616,3 +616,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 611 | Move Dangerous Delivery physics, walker and bridge inputs into Rust. |
 | 612 | Move mounted monster target selection, attacks and slows into Rust. |
 | 613 | Move timer manager frames, mover batches and replay results into Rust. |
+| 614 | Move arena carry handover, support grip and shot lookup into Rust. |
