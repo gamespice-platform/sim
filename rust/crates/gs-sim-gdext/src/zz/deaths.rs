@@ -1,22 +1,13 @@
 //! Damage reactions and the synchronous aftermath of a zombie's death.
 use super::hazards::landing;
+use crate::gs_player::death;
 use crate::{
     game_frame::{num, obj},
     stock::Stock,
     zz_asks::{dict, list, now, player, player_for_entity},
     zz_tick::{GSSimZzTick, Obj, as_obj, flag, int},
 };
-use godot::classes::RandomNumberGenerator;
 use godot::prelude::*;
-
-fn roll_seed(subject: i64, tick: i64) -> i64 {
-    let h = subject
-        .wrapping_mul(0x9e3779b1)
-        .wrapping_add(tick.wrapping_mul(0x85ebca77))
-        & 0x7fffffff;
-    let h = (h ^ (h >> 15)).wrapping_mul(0x2c1b3c6d) & 0x7fffffff;
-    h ^ (h >> 12)
-}
 
 pub(crate) fn weapon(game: &Obj, id: &Variant) -> Option<Obj> {
     if id.to_string().is_empty() {
@@ -35,65 +26,6 @@ pub(crate) fn weapon(game: &Obj, id: &Variant) -> Option<Obj> {
     as_obj(&defs.get(id)?)
 }
 
-fn choose(
-    mut reactions: Obj,
-    headshot: bool,
-    power: f64,
-    amount: f64,
-    asked: StringName,
-    seed: i64,
-) -> StringName {
-    static RULES: Stock = Stock::new("gs_player_death_reactions.gd", &["pick", "find"]);
-    static REACTION: Stock = Stock::new("gs_player_death_reaction.gd", &["qualifies"]);
-    if !RULES.extends(&reactions) || RULES.own(&reactions) != 0 {
-        return reactions
-            .call("pick", vslice![headshot, power, amount, asked, seed])
-            .to();
-    }
-    let mut total = 0.;
-    let mut candidates = Vec::new();
-    for entry in list(&reactions, "_list").iter_shared() {
-        let Some(mut entry) = as_obj(&entry) else {
-            continue;
-        };
-        let weight = num(&entry, "weight");
-        if weight <= 0. {
-            continue;
-        }
-        let id = entry.get("id").to::<StringName>();
-        let named = !asked.is_empty() && asked == id;
-        let allows = if !REACTION.extends(&entry) || REACTION.own(&entry) != 0 {
-            entry
-                .call("qualifies", vslice![headshot, power, amount, named])
-                .booleanize()
-        } else {
-            (!flag(&entry, "needs_headshot") || headshot)
-                && (named || !flag(&entry, "needs_power") || power >= num(&entry, "min_power"))
-                && amount >= num(&entry, "min_damage")
-        };
-        if !allows {
-            continue;
-        }
-        if named {
-            return id;
-        }
-        total += weight;
-        candidates.push((id, weight));
-    }
-    let mut rng = RandomNumberGenerator::new_gd();
-    rng.set_seed(seed as u64);
-    let mut roll = f64::from(rng.randf()) * total;
-    let mut choice = StringName::from("limp");
-    for (id, weight) in candidates {
-        choice = id;
-        roll -= weight;
-        if roll < 0. {
-            break;
-        }
-    }
-    choice
-}
-
 fn reaction(
     game: &Obj,
     reactions: Option<Obj>,
@@ -101,46 +33,21 @@ fn reaction(
     damage: Option<&Obj>,
     direction: Vector3,
 ) -> Variant {
-    let Some(mut script) = crate::zz_tick::global("GSPlayerDeath") else {
-        return Variant::nil();
-    };
-    let Some(mut death) = as_obj(&script.call("new", &[])) else {
-        return Variant::nil();
-    };
-    let seed = roll_seed(subject, int(game, "_tick"));
     let amount = damage.map_or(0., |d| num(d, "amount"));
-    let amount = if amount.is_finite() {
-        amount.max(0.)
-    } else {
-        0.
-    };
     let head = damage.is_some_and(|d| d.get("hit_group").to_string() == "head");
-    let dir = if direction.is_finite() && direction.length_squared() > 0.0001 {
-        direction.normalized()
-    } else {
-        Vector3::ZERO
+    let def = damage.and_then(|d| weapon(game, &d.get("weapon_id")));
+    let Some(death) = death::decide(
+        crate::zz_tick::global("GSPlayerDeath"),
+        reactions,
+        head,
+        amount,
+        direction,
+        subject,
+        int(game, "_tick"),
+        def.as_ref(),
+    ) else {
+        return Variant::nil();
     };
-    death.set("roll_seed", &seed.to_variant());
-    death.set("headshot", &head.to_variant());
-    death.set("damage", &amount.to_variant());
-    death.set("direction", &dir.to_variant());
-    if let Some(reactions) = reactions {
-        let def = damage.and_then(|d| weapon(game, &d.get("weapon_id")));
-        let power = def
-            .as_ref()
-            .and_then(|d| dict(d, "params").get("death_power"))
-            .map_or(0., |v| crate::game_frame::float(&v))
-            .clamp(0., 1.);
-        let named = def
-            .and_then(|d| dict(&d, "params").get("death_reaction"))
-            .map_or_else(StringName::new, |v| {
-                StringName::from(v.to_string().as_str())
-            });
-        death.set(
-            "reaction",
-            &choose(reactions, head, power, amount, named, seed).to_variant(),
-        );
-    }
     death.to_variant()
 }
 
@@ -176,9 +83,9 @@ pub(super) fn player_reaction(game: &mut Obj, player: &Obj, damage: Option<&Obj>
             dir.y = 0.;
         }
     }
-    let rules = horde.and_then(|h| obj(&h, "death_reactions")).or_else(|| {
-        obj(game, "ragdoll_rules").and_then(|mut rules| as_obj(&rules.call("reactions", &[])))
-    });
+    let rules = horde
+        .and_then(|h| obj(&h, "death_reactions"))
+        .or_else(|| death::reactions(game));
     reaction(game, rules, int(player, "entity_id"), damage, dir)
 }
 

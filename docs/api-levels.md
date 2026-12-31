@@ -917,3 +917,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 912 | Route Wipeout requests, events, world signals and weapon packets in Rust. |
 | 913 | Move Hungario match and piece snapshot delivery to Rust. |
 | 914 | Move weapon spawners, trader stock and shelf pricing to Rust. |
+| 915 | Share native death reactions, body rewinds, severing and ragdoll rules. |

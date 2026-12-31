@@ -1,5 +1,6 @@
 //! A lethal damage event, including the unlag timestamp, match entry, medals and rewards.
 use super::{GSSimFcWho, living, player_of};
+mod reaction;
 use crate::fc_tick::{awards::GSSimFcMedals, player_row::GSSimFcPlayerRow};
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
@@ -13,6 +14,7 @@ static GAME: Stock = Stock::new(
         "_sync_award_config",
         "_kill_facts",
         "_reward_kill",
+        "decide_death",
     ],
 );
 static PLAYER: Stock = Stock::new("fc_player_build.gd", &["make_dead"]);
@@ -180,7 +182,11 @@ impl GSSimFcWho {
         let critical = damage.get("critical");
         entry.set_meta("critical", &critical);
         if authority {
-            let fall = game.call("decide_death", &vslice![entity, damage]);
+            let fall = if GAME.own(&game) & 16 != 0 {
+                game.call("decide_death", &vslice![entity, damage])
+            } else {
+                reaction::decide(&mut game, entity, &victim, &damage, headshot).to_variant()
+            };
             entry.set_meta("death", &fall);
         }
         let credit = authority && attacker != 0 && attacker != entity;
@@ -241,6 +247,13 @@ impl GSSimFcWho {
                 &vslice![attacker, entity, medals, points, streak],
             );
         }
+    }
+
+    #[func]
+    fn decide_death(mut game: Obj, entity: i64, mut damage: Obj) -> Option<Obj> {
+        let victim = player_of(&mut game, entity)?;
+        let headshot = head(&mut damage);
+        reaction::decide(&mut game, entity, &victim, &damage, headshot)
     }
 
     #[func]

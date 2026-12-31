@@ -363,7 +363,7 @@ impl GSSimFcShots {
 
     /// What [method shown] last answered [param shooter] this tick, empty for a shot traced unrewound or in script.
     #[func]
-    fn shown_to(&self, shooter: i64) -> PackedFloat64Array {
+    pub(crate) fn shown_to(&self, shooter: i64) -> PackedFloat64Array {
         crate::calls::hit("GSSimFcShots.shown_to");
         self.shown_to
             .borrow()

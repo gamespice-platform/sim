@@ -2,6 +2,7 @@
 
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
+pub(crate) mod death;
 
 use crate::names::{alive, names, read, read_dict};
 use crate::stock::Stock;

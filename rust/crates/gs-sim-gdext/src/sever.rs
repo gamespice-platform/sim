@@ -74,7 +74,7 @@ impl GSSimSever {
     /// [param rules] is `[mode 0 none 1 limbs 2 all, limbs, criticals only, min power, blast damage of full power,
     /// share of the pellets of full power]`.
     #[func]
-    fn parts(
+    pub(crate) fn parts(
         &self,
         damage: Gd<Object>,
         shot: Option<Gd<Object>>,
