@@ -4,6 +4,7 @@
 
 use std::cell::Cell;
 mod grips;
+mod hands;
 pub(crate) mod prompt;
 pub(crate) mod slide;
 
@@ -918,14 +919,7 @@ impl GSSimZzFrame {
             && crate::zz_survivor::is_alive(player)
             && !flag(c, "third_person")
             && !spectating;
-        hands.call(
-            "present",
-            &[
-                out.to_variant(),
-                player.get("use_fraction"),
-                delta.to_variant(),
-            ],
-        );
+        hands::defib(&mut hands, out, num(player, "use_fraction"), delta);
         let mut audio = obj(c, "audio");
         if let Some(audio) = audio.as_mut().filter(|_| out && !flag(c, "_defib_sound")) {
             audio.call("play", std::slice::from_ref(&self.s.defib_charge));
@@ -935,10 +929,17 @@ impl GSSimZzFrame {
             return;
         };
         let range = obj(&game, "config").map_or_else(Variant::nil, |k| k.get("defib_hear_range"));
-        let feet = onlookers.call(
-            "charges",
-            &[game.get("players"), player.to_variant(), range],
-        );
+        let feet = if let Ok(mut native) = onlookers
+            .clone()
+            .try_cast::<Gd<crate::zz_onlookers::GSSimZzOnlookers>>()
+        {
+            native
+                .bind_mut()
+                .charges(game.get("players").to(), player.clone(), real(range))
+                .to_variant()
+        } else {
+            onlookers.call("charges", vslice![game.get("players"), player, range])
+        };
         let Some(mut audio) = audio else { return };
         for at in feet
             .try_to::<PackedVector3Array>()
@@ -995,15 +996,7 @@ impl GSSimZzFrame {
                     .and_then(|d| d.get(&id))
             })
             .unwrap_or_else(|| self.s.box_colour.clone());
-        hands.call(
-            "present",
-            &[
-                out.to_variant(),
-                use_part.to_variant(),
-                colour,
-                delta.to_variant(),
-            ],
-        );
+        hands::crate_pose(&mut hands, out, use_part, colour, delta);
     }
 
     fn view_arms(&self, c: &mut Obj, camera: &Gd<Camera3D>, delta: f64, yaw: f32) {

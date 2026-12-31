@@ -2,7 +2,7 @@
 //! to a burning, shocked or plagued survivor, what the sky sends, whose hands changed, the size of a head and which
 //! lamps are lit.
 
-mod box_hands;
+pub(crate) mod box_hands;
 mod hands_watch;
 mod head_scale;
 #[cfg(all(feature = "zombie", feature = "survivors", feature = "present"))]

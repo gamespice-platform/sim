@@ -61,7 +61,7 @@ impl GSSimZzBoxHands {
 
     /// One frame: `hands` shown while `out`, the crate posed for `deploying` (0..1, 0 when not deploying).
     #[func]
-    fn present(&mut self, mut hands: Gd<Node3D>, out: bool, deploying: f64, delta: f64) {
+    pub(crate) fn present(&mut self, mut hands: Gd<Node3D>, out: bool, deploying: f64, delta: f64) {
         crate::calls::hit("GSSimZzBoxHands.present");
         hands.set_visible(out);
         if !out {
@@ -108,6 +108,23 @@ impl Held {
         let right = side(self.half + OUT);
         let left = side(-self.half - OUT);
         let pose = StringName::from("rifle").to_variant();
+        #[cfg(feature = "world_hold")]
+        if reach
+            .clone()
+            .try_cast::<crate::zee_weapons::arms::GSSimZeeArms>()
+            .is_ok()
+        {
+            crate::zee_weapons::arms::GSSimZeeArms::reach(
+                arms.clone(),
+                right.to(),
+                left.to(),
+                pose.to(),
+                Vector3::UP,
+                Vector3::UP,
+                GRIP_RADIUS,
+            );
+            return;
+        }
         reach.call(
             "reach",
             &[

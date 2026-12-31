@@ -859,3 +859,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 854 | Read stock fitting reports and Zombie Zone shot classes natively. |
 | 855 | Place held Zombie Zone weapons and support hands in Rust. |
 | 856 | Select Fatal Contact spawn sites, bind sight rays and grant protection natively. |
+| 857 | Place defibrillator and box hands and resolve nearby charges in Rust. |

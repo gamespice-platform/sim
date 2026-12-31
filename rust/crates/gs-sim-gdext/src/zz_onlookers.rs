@@ -61,7 +61,7 @@ impl GSSimZzOnlookers {
 
     /// The feet of whoever but `own` held up a defibrillator since the last call, within `reach` metres of `own`.
     #[func]
-    fn charges(
+    pub(crate) fn charges(
         &mut self,
         players: AnyDictionary,
         own: Gd<Object>,
