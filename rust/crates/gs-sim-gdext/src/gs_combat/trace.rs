@@ -1,14 +1,15 @@
 //! `GSTrace`, `GSHitboxSet` and `GSHitbox` queries for script callers: each fills the `GSHitbox.Hit` it is handed.
-//! Rust callers use [`super::resolve`] directly.
+//! Rust callers use [`super::resolve`] directly. Also `GSShot.scatter` and `GSSpread`, for a shot made by a script.
 
 use godot::builtin::AnyArray;
 use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_weapon::bullet::{Found, WorldHit, WorldTrace, hits_bounds, set_ray, trace_ray};
+use gs_sim_weapon::shot::{Shot, cone, fixed_cone, scatter};
 
 use super::resolve::{
     Bodies, KEYS, Keys, Obj, Space, callable, clear_line, hitbox_of, list, notify_blast,
-    notify_ray, v3, vector, visible,
+    notify_ray, v3, vec, vector, visible,
 };
 use crate::any_dict;
 use crate::names::{held, names, read, write};
@@ -17,8 +18,12 @@ names!(Face {
     blocked,
     entity,
     entity_owner,
+    fixed_pattern,
     hitbox,
+    index,
     inside_start,
+    pellet_count,
+    spread,
 });
 
 thread_local! {
@@ -300,6 +305,59 @@ impl GSSimCombatTrace {
     fn box_closest(hitbox: Gd<Node3D>, point: Vector3) -> Vector3 {
         crate::calls::hit("GSSimCombatTrace.box_closest");
         KEYS.with(|k| vector(hitbox_of(k, &hitbox).closest_point(v3(point))))
+    }
+
+    /// `GSShot.scatter`: the shot's `pellets`, filled in place.
+    #[func]
+    fn scatter(shot: Obj) {
+        crate::calls::hit("GSSimCombatTrace.scatter");
+        KEYS.with(|k| {
+            FACE.with(|f| {
+                let Ok(mut into) = shot.get(&k.pellets).try_to::<Array<Vector3>>() else {
+                    return;
+                };
+                let mut rays = Vec::new();
+                scatter(
+                    &Shot {
+                        direction: vec(read(&shot, &k.direction)),
+                        spread: read(&shot, &f.spread),
+                        entity: read(&shot, &k.attacker),
+                        tick: read(&shot, &k.tick),
+                        index: read(&shot, &f.index),
+                        pellet_count: read(&shot, &f.pellet_count),
+                        fixed: read(&shot, &f.fixed_pattern),
+                    },
+                    &mut rays,
+                );
+                into.clear();
+                for v in &rays {
+                    into.push(Vector3::new(v.x, v.y, v.z));
+                }
+            });
+        });
+    }
+
+    /// `GSSpread.cone`.
+    #[func]
+    fn cone(
+        direction: Vector3,
+        degrees: f64,
+        entity: i64,
+        tick: i64,
+        shot: i64,
+        pellet: i64,
+    ) -> Vector3 {
+        crate::calls::hit("GSSimCombatTrace.cone");
+        let v = cone(vec(direction), degrees, entity, tick, shot, pellet);
+        Vector3::new(v.x, v.y, v.z)
+    }
+
+    /// `GSSpread.fixed_cone`.
+    #[func]
+    fn fixed_cone(direction: Vector3, degrees: f64, pellet: i64, count: i64) -> Vector3 {
+        crate::calls::hit("GSSimCombatTrace.fixed_cone");
+        let v = fixed_cone(vec(direction), degrees, pellet, count);
+        Vector3::new(v.x, v.y, v.z)
     }
 }
 
