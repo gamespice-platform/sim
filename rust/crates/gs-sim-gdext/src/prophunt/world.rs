@@ -1,5 +1,7 @@
 //! Prop Hunt's authority or offline turn. The movement pass sees the pending
 //! disguise requests before the guns, toys, reveals, taunts and match clock.
+pub(crate) mod blast;
+pub(crate) mod projectiles;
 pub(crate) mod requests;
 use super::tick::GSSimPropTick;
 use crate::game_frame::{num, obj};
@@ -91,7 +93,7 @@ pub(crate) fn projectiles(shots: &mut Obj, delta: f64) {
         }
         let shot = live.at(at).to::<Obj>();
         live.to_variant().call("remove_at", &[index.to_variant()]);
-        shots.call("_detonate", &[shot.to_variant(), shot.get("position")]);
+        projectiles::detonate(shots, &shot, shot.get("position").to());
     }
 }
 #[godot_api]
@@ -240,7 +242,13 @@ fn taunts(game: &mut Obj) {
         flag(&config, "show_taunt_meter"),
     );
     for id in due.iter_shared() {
-        crate::round_use::controls::taunt(game,&id.to::<StringName>(),&StringName::new(),true,now);
+        crate::round_use::controls::taunt(
+            game,
+            &id.to::<StringName>(),
+            &StringName::new(),
+            true,
+            now,
+        );
     }
 }
 fn beacons(game: &mut Obj) {

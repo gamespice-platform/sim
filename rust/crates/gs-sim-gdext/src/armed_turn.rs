@@ -449,7 +449,7 @@ fn fire(k: &Names, game: &Obj, player: &Obj, command: &Obj) -> (Option<Obj>, Vec
         return (None, Vec::new());
     };
     let tick = game.get(&k._tick);
-    let outcome = if GAMES[2].extends(game) {
+    let outcome = if GAMES[2].extends(game) || GAMES[3].extends(game) {
         simulate(
             game,
             weapons,
@@ -593,6 +593,9 @@ fn put(into: &AnyDictionary, key: &Variant, value: &Variant) {
     into.to_variant().call("set", &[key.clone(), value.clone()]);
 }
 
+pub(crate) fn confirm_ph(game: &Obj, shooter: &Obj, shot: &Obj) {
+    NAMES.with(|k| confirm(k, overridden(game), game, shooter, shot));
+}
 fn told(k: &Names, game: &Obj, shooter: &Obj, shot: &Obj) {
     if !read::<bool>(game, &k.authoritative) {
         return;
@@ -673,6 +676,13 @@ fn furniture(k: &Names, game: &Obj, payer: Option<&Obj>, breaks: bool, shot: &Ob
             let cost = (damage * stopped_on.len() as f64 * penalty)
                 .max(read(&config, &k.decoy_penalty_min));
             let with = [payer.to_variant(), cost.to_variant()];
+            #[cfg(all(feature = "seek", feature = "brain"))]
+            if GAMES[3].extends(game) {
+                crate::prophunt::world::blast::charge(game, payer, cost);
+            } else {
+                game.clone().call(&k.on_charge, &with);
+            }
+            #[cfg(not(all(feature = "seek", feature = "brain")))]
             game.clone().call(&k.on_charge, &with);
         }
     }
@@ -725,6 +735,10 @@ fn throw(k: &Names, game: &Obj, player: &Obj, outcome: &Obj) {
             spawn.set(&k.owner_entity, &player.get(&k.entity_id));
             spawn.set(&k.tick, &game.get(&k._tick));
         }
+    }
+    #[cfg(all(feature = "seek", feature = "brain"))]
+    if crate::prophunt::world::projectiles::accept(&mut projectiles, outcome) {
+        return;
     }
     projectiles.call(&k.accept, &[outcome.to_variant()]);
 }

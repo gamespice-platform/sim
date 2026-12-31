@@ -54,7 +54,7 @@ fn person(game: &Obj, id: &StringName) -> Option<Obj> {
         .try_to()
         .ok()
 }
-fn alive(player: &Obj) -> bool {
+pub(crate) fn alive(player: &Obj) -> bool {
     if PLAYER.own(player) & 8 != 0 {
         return player.clone().call("is_alive", &[]).booleanize();
     }

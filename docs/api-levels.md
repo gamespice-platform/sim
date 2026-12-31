@@ -1097,3 +1097,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1092 | Create roster passes and check jail button timing directly in Rust. |
 | 1093 | Move Murder Mystery role, admission, gun, map and toy packets into Rust. |
 | 1094 | Move native session, watchdog, launch cover and start menu input out of script. |
+| 1095 | Move Prop Hunt projectiles, blasts, charges and weapon steps into Rust. |
