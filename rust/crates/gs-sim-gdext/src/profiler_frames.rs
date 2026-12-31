@@ -69,7 +69,7 @@ pub struct GSSimFrameAverages {
 impl GSSimFrameAverages {
     /// Takes one frame's record; its sums too while [param recording].
     #[func]
-    fn step(&mut self, rec: VarDictionary, recording: bool) {
+    pub(crate) fn step(&mut self, rec: VarDictionary, recording: bool) {
         crate::calls::hit("GSSimFrameAverages.step");
         let rec = rec.upcast_any_dictionary();
         let ms = number(&rec, "ms");
@@ -315,7 +315,7 @@ impl GSSimFrameLog {
     /// Adds one frame's record, in which [param ticks] physics ticks ran. Gives 1 when the timeline flags it, plus 2
     /// when it is one to keep whole.
     #[func]
-    fn add(&mut self, rec: VarDictionary, ticks: i64) -> i64 {
+    pub(crate) fn add(&mut self, rec: VarDictionary, ticks: i64) -> i64 {
         crate::calls::hit("GSSimFrameLog.add");
         let rec = rec.upcast_any_dictionary();
         let ms = number(&rec, "ms");
@@ -364,7 +364,7 @@ impl GSSimFrameLog {
 
     /// Charges the profiler's own work since [param from_usec] to the recording and gives it in microseconds.
     #[func]
-    fn charge(&mut self, from_usec: i64) -> i64 {
+    pub(crate) fn charge(&mut self, from_usec: i64) -> i64 {
         crate::calls::hit("GSSimFrameLog.charge");
         let now = Time::singleton().get_ticks_usec() as i64;
         let spent = now - from_usec;

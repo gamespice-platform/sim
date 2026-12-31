@@ -47,8 +47,11 @@ impl GSSimFrameWatch {
         crate::calls::hit("GSSimFrameWatch.frame");
         let from = now();
         let recording = flag(&profiler, "_recording");
-        if let Some(mut averages) = obj(&profiler, "_averages") {
-            averages.call("step", &[rec.to_variant(), recording.to_variant()]);
+        if let Some(mut averages) = obj(&profiler, "_averages").and_then(|v| {
+            v.try_cast::<crate::profiler_frames::GSSimFrameAverages>()
+                .ok()
+        }) {
+            averages.bind_mut().step(rec.clone(), recording);
         }
         let Some(config) = obj(&profiler, "config") else {
             return;
@@ -67,12 +70,22 @@ impl GSSimFrameWatch {
         }
         if let Some(session) = obj(&profiler, "_session") {
             let ticks = match obj(&profiler, "_ticks").and_then(|t| obj(&t, "_stamps")) {
-                Some(mut list) => stamps(Some(list.call("take", &[]))),
+                Some(list) => list
+                    .try_cast::<crate::tick_stamps::GSSimTickStamps>()
+                    .ok()
+                    .map_or_else(PackedInt64Array::new, |mut list| list.bind_mut().take()),
                 None => PackedInt64Array::new(),
             };
             Self::record(session.clone(), &rec, ticks);
             if let Some(mut log) = obj(&session, "_log") {
-                let spent = log.call("charge", &[from.to_variant()]);
+                let spent = if let Ok(mut native) = log
+                    .clone()
+                    .try_cast::<crate::profiler_frames::GSSimFrameLog>()
+                {
+                    native.bind_mut().charge(from).to_variant()
+                } else {
+                    log.call("charge", vslice![from])
+                };
                 // The new frame pays for reading the last one: named, so a span around `process_frame` does not pass
                 // it off as the game.
                 Self::span(this, from, spent);
@@ -135,8 +148,16 @@ impl GSSimFrameWatch {
             return;
         };
         let ran = (ticks.len() / 2) as i64;
-        let flags = log.call("add", &[rec.to_variant(), ran.to_variant()]);
-        let flags = flags.try_to::<i64>().unwrap_or_default();
+        let flags = if let Ok(mut native) = log
+            .clone()
+            .try_cast::<crate::profiler_frames::GSSimFrameLog>()
+        {
+            native.bind_mut().add(rec.clone(), ran)
+        } else {
+            log.call("add", vslice![rec, ran])
+                .try_to::<i64>()
+                .unwrap_or_default()
+        };
         let flat = match obj(&session, "tree") {
             Some(tree) => Self::grow(tree, rec, ticks).to_variant(),
             None => PackedInt64Array::new().to_variant(),

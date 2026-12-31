@@ -64,13 +64,16 @@ pub(crate) fn busy(presentation: &Obj) -> bool {
 pub(crate) fn modal(tree: &Gd<SceneTree>) -> bool {
     static BALLOT: Stock = Stock::new("gs_ballot_panel.gd", &["is_pointer_mode"]);
     static EDIT: Stock = Stock::new("gs_game_map_edit_shell.gd", &["is_pointer_mode"]);
+    static PROFILER: Stock = Stock::new("gs_profiler_window.gd", &["is_pointer_mode"]);
     let group = StringName::from("gs_pointer_modal");
     tree.has_group(&group)
         && tree
             .get_nodes_in_group(&group)
             .iter_shared()
             .any(|mut node| {
-                if stock(&BALLOT, node.upcast_ref()) {
+                if stock(&PROFILER, node.upcast_ref()) {
+                    node.get("_open").booleanize()
+                } else if stock(&BALLOT, node.upcast_ref()) {
                     node.get("_pointer").booleanize()
                 } else if stock(&EDIT, node.upcast_ref()) {
                     node.get("frees_pointer").booleanize()

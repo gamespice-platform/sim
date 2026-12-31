@@ -31,7 +31,7 @@ impl GSSimTickStamps {
 
     /// The tick's scripts are done.
     #[func]
-    fn end(&mut self) {
+    pub(crate) fn end(&mut self) {
         crate::calls::hit("GSSimTickStamps.end");
         if let Some(last) = self.stamps.last_mut() {
             *last = now();
@@ -40,7 +40,7 @@ impl GSSimTickStamps {
 
     /// The ticks stamped since the last call, and forgets them.
     #[func]
-    fn take(&mut self) -> PackedInt64Array {
+    pub(crate) fn take(&mut self) -> PackedInt64Array {
         crate::calls::hit("GSSimTickStamps.take");
         PackedInt64Array::from(std::mem::take(&mut self.stamps))
     }
