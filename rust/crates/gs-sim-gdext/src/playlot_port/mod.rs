@@ -154,6 +154,7 @@ mod view;
 mod walk_anim;
 mod world_nodes;
 mod wrist;
+mod zones;
 
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;

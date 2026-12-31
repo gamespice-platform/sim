@@ -289,14 +289,9 @@ pub(super) fn turn(host: Gd<Object>, delta: f64) {
 
     if let Some(effects) = child(&host, "effects") {
         if let Some(mut zones) = child(&effects, "zones") {
-            zones.call("tick", &[delta.to_variant()]);
+            crate::gs_weapon::grenade_effects::tick(&mut zones, delta);
         }
-        if let Ok(native) = effects
-            .get("_ages")
-            .try_to::<Gd<super::held::GSSimPlaylotHeld>>()
-        {
-            native.bind().age_zones(effects, delta);
-        }
+        super::held::GSSimPlaylotHeld {}.age_zones(effects, delta);
     }
 
     let mut this = layer.bind_mut();

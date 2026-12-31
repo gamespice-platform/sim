@@ -600,28 +600,15 @@ pub(super) fn detonate(layer: &Gd<GSSimPlaylotProjectiles>, row: &Flying, at: Ve
                 .map(|v| v.stringify().to_string())
                 .unwrap_or_default();
             if matches!(kind.as_str(), "flash" | "smoke" | "incendiary")
-                && let Some(mut effects) = child(&host, "effects")
+                && let Some(effects) = child(&host, "effects")
+                && let Ok(effects) = effects.try_cast::<super::zones::GSSimPlaylotGrenades>()
+                && let Some((fx, seconds)) =
+                    super::zones::detonate(&effects, g, def.clone(), &owner, radius)
             {
-                let told = effects
-                    .call(
-                        "detonate",
-                        &[
-                            g.to_variant(),
-                            def.to_variant(),
-                            owner.to_variant(),
-                            radius.to_variant(),
-                        ],
-                    )
-                    .try_to::<VarDictionary>()
-                    .unwrap_or_default();
-                if !told.is_empty() {
-                    let of = |key: &str| told.get(key).and_then(|v| number(&v)).unwrap_or(0.0);
-                    let mut wire = VarDictionary::new();
-                    #[allow(clippy::cast_possible_truncation)] // a small enum
-                    wire.set("fx", of("fx") as i64 + 1);
-                    wire.set("seconds", of("seconds"));
-                    layer.clone().bind_mut().told.insert(serial, wire);
-                }
+                let mut wire = VarDictionary::new();
+                wire.set("fx", fx + 1);
+                wire.set("seconds", seconds);
+                layer.clone().bind_mut().told.insert(serial, wire);
             }
         }
         if let Some(game) = game {
@@ -689,7 +676,11 @@ fn strike(
     }
 }
 
-fn reached(layer: &Gd<GSSimPlaylotProjectiles>, at: Vector3, radius: f64) -> Vec<Gd<Node3D>> {
+pub(super) fn reached(
+    layer: &Gd<GSSimPlaylotProjectiles>,
+    at: Vector3,
+    radius: f64,
+) -> Vec<Gd<Node3D>> {
     let mut out: Vec<Gd<Node3D>> = Vec::new();
     let Some(mut space) = space(layer) else {
         return out;
@@ -722,7 +713,7 @@ fn reached(layer: &Gd<GSSimPlaylotProjectiles>, at: Vector3, radius: f64) -> Vec
     out
 }
 
-fn is_player(body: &Gd<Node3D>) -> bool {
+pub(super) fn is_player(body: &Gd<Node3D>) -> bool {
     PLAYER.extends(body)
 }
 
@@ -738,8 +729,17 @@ fn centre(body: &Gd<Node3D>) -> Vector3 {
 /// Whether nothing static stands between the blast and `to`. Only static geometry blocks, so a blast is not stopped by
 /// the prop it is about to throw.
 fn clear_to(space: &Gd<PhysicsDirectSpaceState3D>, at: Vector3, to: Vector3) -> bool {
+    open_line(space, at + Vector3::UP * 0.05, to)
+}
+
+/// Whether nothing static stands between the two points.
+pub(super) fn open_line(
+    space: &Gd<PhysicsDirectSpaceState3D>,
+    from: Vector3,
+    to: Vector3,
+) -> bool {
     let mut query = PhysicsRayQueryParameters3D::new_gd();
-    query.set_from(at + Vector3::UP * 0.05);
+    query.set_from(from);
     query.set_to(to);
     let found = space.clone().intersect_ray(&query);
     found
@@ -748,7 +748,7 @@ fn clear_to(space: &Gd<PhysicsDirectSpaceState3D>, at: Vector3, to: Vector3) -> 
         .is_none_or(|o| o.try_cast::<StaticBody3D>().is_err())
 }
 
-fn hurt(
+pub(super) fn hurt(
     game: Option<&Obj>,
     body: &Gd<Node3D>,
     damage: f64,
