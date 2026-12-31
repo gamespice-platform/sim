@@ -199,7 +199,13 @@ fn draw(
     }
 }
 
-fn play(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3, volume: f64) {
+pub(crate) fn play(
+    audio: &mut Gd<Object>,
+    kind: &StringName,
+    what: &str,
+    at: Vector3,
+    volume: f64,
+) -> i64 {
     static CUES: Stock = Stock::new(
         "zz_audio.gd",
         &["cue_at", "cue", "at", "special_voice", "_legacy"],
@@ -210,22 +216,22 @@ fn play(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3, volu
     let voice = what == "voice";
     let fallback = |audio: &mut Gd<Object>| {
         if voice {
-            audio.call("special_voice", vslice![kind, at]);
+            audio.call("special_voice", vslice![kind, at]).to::<i64>()
         } else {
-            audio.call("cue_at", vslice![kind, key, at, volume]);
+            audio
+                .call("cue_at", vslice![kind, key, at, volume])
+                .to::<i64>()
         }
     };
     if !CUES.extends(audio) || CUES.own(audio) != 0 {
-        fallback(audio);
-        return;
+        return fallback(audio);
     }
     let Some(mut manager) = crate::game_frame::obj(audio, "manager") else {
-        return;
+        return 0;
     };
     let cues = audio.get("_cues").to::<VarDictionary>();
     let Some(row) = cues.get(kind) else {
-        fallback(audio);
-        return;
+        return fallback(audio);
     };
     let current = crate::any_dict::element(&row)
         .get(what)
@@ -234,7 +240,7 @@ fn play(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3, volu
         false
     } else {
         let Some(mut catalogue) = crate::game_frame::obj(&manager, "catalogue") else {
-            return;
+            return 0;
         };
         let index = catalogue.get("_by_id").to::<VarDictionary>();
         if CATALOGUE.extends(&catalogue)
@@ -259,11 +265,11 @@ fn play(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3, volu
                 .and_then(|script| script.get_script_constant_map().get("SPECIAL_VOICES"))
                 .and_then(|voices| crate::any_dict::element(&voices).get(kind))
                 .map_or_else(StringName::new, |v| v.to()),
-            _ => return,
+            _ => return 0,
         }
     };
     if id.is_empty() {
-        return;
+        return 0;
     }
     if voice {
         audio.call(
@@ -278,10 +284,9 @@ fn play(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3, volu
             .get("desk")
             .try_to::<Gd<crate::audio_desk::GSSimAudioDesk>>()
     {
-        desk.bind().play_at(&id, at, volume, 1.);
-        return;
+        return desk.bind().play_at(&id, at, volume, 1.);
     }
-    manager.call("play_at", vslice![id, at, volume]);
+    manager.call("play_at", vslice![id, at, volume]).to()
 }
 
 pub(crate) fn cue(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3) {
@@ -398,7 +403,7 @@ impl GSSimZombieViews {
     /// view's own script draws it. [param voice] is a sound that follows it, 0 for none.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn add(
+    pub(crate) fn add(
         &mut self,
         key: i64,
         body: Gd<Node3D>,
@@ -427,14 +432,19 @@ impl GSSimZombieViews {
     }
 
     #[func]
-    fn remove(&mut self, key: i64) {
+    pub(crate) fn remove(&mut self, key: i64) {
         crate::calls::hit("GSSimZombieViews.remove");
         self.rows.retain(|row| row.key != key);
     }
 
     /// Keeps a dead [param view] on the floor for [param seconds].
     #[func]
-    fn lay(&mut self, view: Gd<Node3D>, core: Option<Gd<GSSimZombieView>>, seconds: f64) {
+    pub(crate) fn lay(
+        &mut self,
+        view: Gd<Node3D>,
+        core: Option<Gd<GSSimZombieView>>,
+        seconds: f64,
+    ) {
         crate::calls::hit("GSSimZombieViews.lay");
         self.corpses.push(Corpse {
             pose: pose_of(&view, core.as_ref()),

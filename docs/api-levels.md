@@ -979,3 +979,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 974 | Run bot navigation edge slices, ladder and platform joins, ride resolution and map synchronization in Rust. |
 | 975 | Move ragdoll prop cleanup, seeded piece selection and break launch into Rust. |
 | 976 | Move deployment loading frames, media polling, menu and avatar drawing into Rust. |
+| 977 | Move Zombie Zone NPC presence, voice, corpse handoff and falls into Rust. |

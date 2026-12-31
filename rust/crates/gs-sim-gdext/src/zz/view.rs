@@ -3,7 +3,7 @@
 //! The script builds the model and answers the events (gibs, fire, the shield); every frame is
 //! here.
 
-mod events;
+pub(crate) mod events;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::{AnimationPlayer, BoneAttachment3D, MeshInstance3D, Skeleton3D};
 use godot::prelude::*;

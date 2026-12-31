@@ -17,7 +17,7 @@ static VIEW: Stock = Stock::new(
         "_material",
     ],
 );
-fn script(view: &Obj, key: &str) -> Option<Obj> {
+pub(super) fn script(view: &Obj, key: &str) -> Option<Obj> {
     let mut current = view.get_script();
     while let Some(s) = current {
         if let Some(found) = s

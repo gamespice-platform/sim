@@ -12,6 +12,7 @@ mod hands;
 mod hazard;
 mod hud;
 mod notices;
+mod npc;
 mod pins;
 pub(crate) mod prompt;
 mod sentry;

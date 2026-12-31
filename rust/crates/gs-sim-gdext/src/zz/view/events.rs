@@ -107,7 +107,7 @@ pub(super) fn flags(stock: bool, owner: &mut Gd<Node3D>, flags: i64) {
     }
 }
 
-pub(super) fn fall(
+pub(crate) fn fall(
     stock: bool,
     owner: &mut Gd<Node3D>,
     view: &Gd<GSSimZombieView>,
