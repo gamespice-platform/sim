@@ -163,7 +163,7 @@ fn compose(model: &mut Gun, def: &Obj, weapon: &Gun, art: &Obj, mag: Option<&Gun
         return None;
     }
     let mut script = script("res://addons/fc_weapons/view/aw_reload_sequence.gd")?;
-    if script.call("style_of", &vslice![art]).to::<StringName>() == "generic" {
+    if super::reload_begin::style(art, false) == "generic" {
         return None;
     }
     let to_aim = weapon.get_transform();
@@ -176,19 +176,15 @@ fn compose(model: &mut Gun, def: &Obj, weapon: &Gun, art: &Obj, mag: Option<&Gun
     let well = mag
         .filter(|_| !rows.contains_key("well"))
         .map(|mag| local(model, mag) * centre(mag));
-    let mut anchors = script
-        .call(
-            "anchors_for",
-            &vslice![
-                Vector3::ZERO,
-                support,
-                muzzle,
-                well,
-                rows,
-                Transform3D::IDENTITY
-            ],
-        )
-        .to::<VarDictionary>();
+    let mut anchors = super::reload_begin::anchors(
+        Vector3::ZERO,
+        support,
+        muzzle,
+        well.to_variant(),
+        rows,
+        Transform3D::IDENTITY,
+        false,
+    );
     anchors.set(StringName::from("to_aim"), to_aim);
     anchors.set(StringName::from("model_scale"), to_aim.basis.get_scale().x);
     let mut seq = script.call("new", &[]).try_to::<Obj>().ok()?;

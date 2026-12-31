@@ -191,6 +191,9 @@ impl GSSimRigHooks {
                 } else {
                     0.0
                 };
+                #[cfg(feature = "world_hold")]
+                super::reload_begin::begin(&mut view, left, magazine, share, 0.0, true);
+                #[cfg(not(feature = "world_hold"))]
                 view.call("on_reload_begin", &vslice![left, magazine, share]);
             }
             return;
@@ -210,6 +213,16 @@ impl GSSimRigHooks {
                 0
             };
             let seconds = ticks as f64 / rig.get("tick_rate").to::<i64>() as f64;
+            #[cfg(feature = "world_hold")]
+            super::reload_begin::begin(
+                &mut view,
+                left,
+                magazine,
+                start as f64 / ticks as f64,
+                seconds,
+                false,
+            );
+            #[cfg(not(feature = "world_hold"))]
             view.call(
                 "on_reload_begin",
                 &vslice![left, magazine, start as f64 / ticks as f64, seconds],
