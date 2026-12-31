@@ -21,6 +21,9 @@ names!(HeldNames {
     bone,
     show_arms,
     hand_mounted,
+    carry_shift,
+    carry_shift_aimed,
+    aim = "_aim",
     shared_arms,
     anim,
     weapon_id,
@@ -122,9 +125,17 @@ fn grip_of(view: &Gd<Node3D>, k: &HeldNames, row: &VarDictionary, pose: &Pose) -
         return Transform3D::new(hold.scaled(Vector3::splat(scale)), Vector3::ZERO);
     }
     let rest = vector(row, "rest").unwrap_or(Vector3::new(0.3, -0.3, -0.5));
+    let shift = read::<Vector3>(view, &k.carry_shift);
+    let raised = read::<Vector3>(view, &k.carry_shift_aimed);
+    let shift = if shift == raised {
+        shift
+    } else {
+        let aim = held::<Object>(view, &k.anim).map_or(0.0, |anim| read::<f64>(&anim, &k.aim));
+        shift.lerp(raised, aim as f32)
+    };
     Transform3D::new(
         (turned(pose.rot) * hold).scaled(Vector3::splat(scale as f32)),
-        rest + pose.pos,
+        rest + pose.pos + shift,
     )
 }
 

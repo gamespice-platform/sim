@@ -40,11 +40,7 @@ pub(super) fn stream(cue: &StringName, id: &StringName) -> Option<Gd<AudioStream
     #[cfg(feature = "weapon")]
     return crate::gs_weapon::sounds::stock(&name, godot::global::randi() as i64);
     #[cfg(not(feature = "weapon"))]
-    try_load::<Script>("res://addons/gs_weapon/core/gs_weapon_sound.gd")
-        .ok()?
-        .call("pick", &vslice![name, godot::global::randi() as i64])
-        .try_to()
-        .ok()
+    None
 }
 
 pub(super) fn cue(mut view: Gd<Node3D>, cue: StringName) {
