@@ -846,3 +846,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 841 | Route map layer and workbench packets through native queues. |
 | 842 | Dispatch shot groups, materials and limb hits in Rust. |
 | 843 | Drive possessed zombies, pin attacks and spectator release in Rust. |
+| 844 | Drain match respawns and select spawn points in Rust. |

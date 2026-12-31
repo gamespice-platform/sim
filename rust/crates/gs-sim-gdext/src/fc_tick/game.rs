@@ -230,36 +230,22 @@ impl GSSimFcTickGame {
     #[func]
     pub(super) fn respawn_in_warmup(&self, mut game: Gd<Object>, warmup: i64) {
         crate::calls::hit("GSSimFcTickGame.respawn_in_warmup");
-        let Some(mut match_node) = object(&game, "match_node") else {
+        let Some(match_node) = object(&game, "match_node") else {
             return;
         };
         if int(&match_node.get("state")) != warmup {
             return;
         }
-        let Some(mut respawns) = object(&match_node, "respawns") else {
-            return;
-        };
-        if int(&respawns.call("waiting_count", &[])) == 0 {
-            return;
-        }
-        let tick = game.get("_tick");
-        let Ok(ready) = respawns
-            .call("take_ready", std::slice::from_ref(&tick))
-            .try_to::<AnyArray>()
-        else {
-            return;
-        };
-        let Some(mut scoreboard) = object(&match_node, "scoreboard") else {
-            return;
-        };
-        for key in ready.iter_shared() {
-            let Some(record) = as_object(&scoreboard.call("find", std::slice::from_ref(&key)))
-            else {
-                continue;
-            };
-            if record.get("present").booleanize() && !record.get("spectating").booleanize() {
-                let spawn = match_node.call("choose_spawn", &[key.clone(), tick.clone()]);
-                game.call("_on_respawn_due", &[key, spawn, tick.clone()]);
+        let tick = int(&game.get("_tick"));
+        for key in crate::match_tick::spawn::ready(&match_node, tick) {
+            if crate::match_tick::spawn::active(&match_node, &key) {
+                let spawn = crate::match_tick::spawn::choose(
+                    &match_node,
+                    &key,
+                    tick,
+                    StringName::default(),
+                );
+                game.call("_on_respawn_due", vslice![key, spawn, tick]);
             }
         }
     }

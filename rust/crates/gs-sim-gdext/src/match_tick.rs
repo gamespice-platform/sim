@@ -41,6 +41,7 @@ thread_local! {
 }
 
 pub(crate) mod score;
+pub(crate) mod spawn;
 
 static MATCH: Stock = Stock::new("gs_match.gd", &["tick"]);
 static RULES: Stock = Stock::new("gs_match_rules.gd", &["round_outcome", "_round_outcome"]);
@@ -107,7 +108,7 @@ fn advance(k: &Keys, mut matched: Gd<Object>, at: i64) {
         return;
     }
     if (state == LIVE || state == COUNTDOWN) && respawn_due(k, &matched, at) {
-        matched.call(&k.drain, &now);
+        spawn::drain(&mut matched, at);
     }
     if read::<i64>(&matched, &k.state) == LIVE && idle_look_due(k, &matched, at) {
         matched.call(&k.idle, &now);
@@ -271,6 +272,23 @@ pub struct GSSimMatchTick {}
 
 #[godot_api]
 impl GSSimMatchTick {
+    #[func]
+    fn choose_spawn(
+        matched: Gd<Object>,
+        key: GString,
+        tick: i64,
+        tag: StringName,
+    ) -> Option<Gd<Object>> {
+        spawn::choose_stock(&matched, &key, tick, tag)
+    }
+
+    #[func]
+    fn drain_respawns(mut matched: Gd<Object>, tick: i64) {
+        if matches!(matched.get("state").to::<i64>(), LIVE | COUNTDOWN) {
+            spawn::drain_stock(&mut matched, tick);
+        }
+    }
+
     /// Advances `matched` to tick `at`.
     #[func]
     pub(crate) fn tick(matched: Gd<Object>, at: i64) {
