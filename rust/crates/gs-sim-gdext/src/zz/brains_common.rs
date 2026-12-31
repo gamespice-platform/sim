@@ -42,6 +42,18 @@ fn enter(z: &Z, state: i64) {
     }
 }
 
+pub(crate) fn lure(brain: &Gd<Object>, at: Vector3) -> bool {
+    super::brains::KEYS.with(|keys| {
+        let Some(z) = Z::of(keys, brain) else {
+            return false;
+        };
+        z.put(&keys.lure, at);
+        z.go("lure");
+        set_sight(&z, ALERT_SIGHT);
+        true
+    })
+}
+
 pub(super) fn decide(z: &Z) {
     let k = z.k;
     let state = z.state();

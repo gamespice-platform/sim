@@ -359,6 +359,18 @@ pub(in crate::zz_small_ticks) fn impact(
         let radius = size * shot.draw("fire_radius", 1.6, 1.6);
         let seconds = shot.draw("fire_seconds", 5., 12.);
         let dps = shot.draw("burn_dps", 4., 9.);
+        #[cfg(all(feature = "figure", feature = "present"))]
+        crate::zz::hazards::landing::add(
+            &mut hazards,
+            "fire".into(),
+            at,
+            radius,
+            seconds,
+            dps,
+            by,
+            0.,
+        );
+        #[cfg(not(all(feature = "figure", feature = "present")))]
         hazards.call(
             "add",
             vslice![StringName::from("fire"), at, radius, seconds, dps, by],

@@ -45,7 +45,7 @@ pub(crate) mod brains;
     feature = "threat",
     feature = "brain"
 ))]
-mod brains_common;
+pub(crate) mod brains_common;
 #[cfg(all(
     feature = "survivors",
     feature = "crowd",

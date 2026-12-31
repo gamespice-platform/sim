@@ -3,6 +3,7 @@
 //! rays and the tests against the survivors are here.
 
 pub(crate) mod hits;
+pub(crate) mod landing;
 use godot::builtin::AnyArray;
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
@@ -316,7 +317,11 @@ pub(crate) fn explode(
         return;
     };
     if let Some(mut horde) = object(game.get("horde")) {
-        let near = crate::zz_asks::zombies_near(&mut horde, at, radius);
+        let near: VarArray = landing::near(&horde, at, radius)
+            .into_iter()
+            .map(|npc| npc.to_variant())
+            .collect();
+        let near = near.upcast_any_array();
         for npc in reached(game, &mut phys, at, near, walled)
             .iter_shared()
             .filter_map(object)
@@ -376,13 +381,7 @@ pub(crate) fn explode(
     blast(game, &mut phys, at, radius, amount, owner, &kind);
 }
 
-fn bang(horde: &mut Obj, at: Vector3, radius: f64) {
-    horde.call("blast", vslice![at, radius * 1.2]);
-    if let Some(mut sounds) = object(horde.get("sounds")) {
-        let now = horde.call("now", &[]);
-        sounds.call("emit", vslice![2_i64, at, 50.0, now, 0.5]);
-    }
-}
+use landing::bang;
 
 fn detonate(grenades: &mut Obj, id: Variant, mut g: Obj, def: Variant) {
     if !GRENADES.extends(grenades) || GRENADES.own(grenades) & 4 != 0 {
@@ -446,9 +445,15 @@ fn detonate(grenades: &mut Obj, id: Variant, mut g: Obj, def: Variant) {
                         }
                     }
                     "flash" => {
-                        hazards.call(
-                            "add",
-                            vslice![StringName::from("flash"), position, radius, 0.5, 0., owner],
+                        landing::add(
+                            &mut hazards,
+                            "flash".into(),
+                            position,
+                            radius,
+                            0.5,
+                            0.,
+                            owner,
+                            0.,
                         );
                     }
                     _ => {}
@@ -457,30 +462,28 @@ fn detonate(grenades: &mut Obj, id: Variant, mut g: Obj, def: Variant) {
                     grenades.call("_blind", vslice![whole(&event, "victim"), at]);
                 }
                 "smoke" => {
-                    let area = hazards.call(
-                        "add",
-                        vslice![
-                            StringName::from("smoke"),
-                            position,
-                            radius,
-                            seconds,
-                            0.,
-                            owner
-                        ],
+                    let area = landing::add(
+                        &mut hazards,
+                        "smoke".into(),
+                        position,
+                        radius,
+                        seconds,
+                        0.,
+                        owner,
+                        0.,
                     );
                     grenades.call("_block_sight", vslice![area, position, radius, seconds]);
                 }
                 "fire" => {
-                    hazards.call(
-                        "add",
-                        vslice![
-                            StringName::from("fire"),
-                            position,
-                            radius,
-                            seconds,
-                            0.,
-                            owner
-                        ],
+                    landing::add(
+                        &mut hazards,
+                        "fire".into(),
+                        position,
+                        radius,
+                        seconds,
+                        0.,
+                        owner,
+                        0.,
                     );
                     spots.push(&vdict!{"at"=>position,"reach"=>radius+2.0,"until"=>crate::zz_asks::now(&game)+seconds});
                 }
@@ -506,7 +509,7 @@ fn detonate(grenades: &mut Obj, id: Variant, mut g: Obj, def: Variant) {
     if blinded > 0.0
         && let Some(mut horde) = object(game.get("horde"))
     {
-        horde.call("lure", vslice![at, blinded, reach]);
+        landing::lure(&mut horde, at, blinded, reach);
     }
 }
 
@@ -972,18 +975,7 @@ fn fly(
                 hits::rock(&mut world.game, &victim, to, amount.to(), owner.to());
             } else {
                 hits::goo(&mut world.game, &victim, amount.to(), owner.to());
-                let own = (-1.0).to_variant();
-                hazards.call(
-                    "add",
-                    &[
-                        StringName::from("goo").to_variant(),
-                        to.to_variant(),
-                        own.clone(),
-                        own.clone(),
-                        own,
-                        owner,
-                    ],
-                );
+                landing::add(hazards, "goo".into(), to, -1., -1., -1., owner.to(), 0.);
             }
             hazards.emit_signal("landed", &[id, kind, to.to_variant()]);
             continue;
@@ -1007,7 +999,7 @@ fn fly(
                 None => to,
             }
         };
-        hazards.call("_land", &[id, p.to_variant(), at.to_variant()]);
+        landing::land(hazards, &mut world.game, id, p, at, tuned);
     }
 }
 
