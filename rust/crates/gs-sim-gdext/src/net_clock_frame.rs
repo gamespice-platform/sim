@@ -8,11 +8,17 @@ use crate::stock::Stock;
 
 static CLOCK: Stock = Stock::new("gs_net_clock.gd", &["advance"]);
 
+pub(crate) fn served(clock: &Gd<Object>) -> bool {
+    clock
+        .get_script()
+        .is_some_and(|script| int(&script.get("_servers_in_process")) > 0)
+}
+
 pub(crate) fn advance(clock: &Gd<Object>, delta: f64) -> i64 {
     if CLOCK.own(clock) != 0 || !CLOCK.extends(clock) {
         return int(&clock.clone().call("advance", &[delta.to_variant()]));
     }
-    let served = int(&clock.get("_servers_in_process")) > 0;
+    let served = served(clock);
     GSSimNetClockFrame {}.advance(clock.clone(), delta, 8, served)
 }
 use godot::classes::Engine;
@@ -451,4 +457,189 @@ pub(crate) fn input_tick(clock: &Gd<Object>) -> i64 {
 /// The length of a tick in seconds: `GSNetClock.tick_duration`.
 pub(crate) fn tick_duration(clock: &Gd<Object>) -> f64 {
     1.0 / int(&clock.get("tick_rate")).max(1) as f64
+}
+
+/// The clock's public methods. Its script holds the settings and the clocks-in-process count.
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimNetClockHost {}
+
+fn one_way(clock: &Gd<Object>) -> i64 {
+    (number(clock, "_rtt_ms") * 0.0005 * number(clock, "tick_rate") * number(clock, "_pace"))
+        .round() as i64
+}
+
+fn jitter(clock: &Gd<Object>) -> f64 {
+    number(clock, "_jitter_ms").max(number(clock, "_arrival_jitter_ms"))
+}
+
+#[godot_api]
+impl GSSimNetClockHost {
+    #[func(gd_self)]
+    fn advance(this: Gd<Self>, delta: f64, #[opt(default = 8)] max_ticks: i64) -> i64 {
+        let clock = this.upcast::<Object>();
+        let served = served(&clock);
+        GSSimNetClockFrame {}.advance(clock, delta, max_ticks, served)
+    }
+
+    #[func(gd_self)]
+    fn tick_duration(this: Gd<Self>) -> f64 {
+        tick_duration(&this.upcast())
+    }
+
+    #[func(gd_self)]
+    fn server_pace(this: Gd<Self>) -> f64 {
+        number(&this.upcast(), "_pace")
+    }
+
+    #[func(gd_self)]
+    fn received_tick(this: Gd<Self>) -> i64 {
+        received(&this.upcast())
+    }
+
+    #[func(gd_self)]
+    fn input_tick(this: Gd<Self>) -> i64 {
+        input_tick(&this.upcast())
+    }
+
+    #[func(gd_self)]
+    fn is_synced(this: Gd<Self>) -> bool {
+        synced(&this.upcast())
+    }
+
+    #[func(gd_self)]
+    fn one_way_ticks(this: Gd<Self>) -> i64 {
+        one_way(&this.upcast())
+    }
+
+    #[func(gd_self)]
+    fn server_tick(this: Gd<Self>) -> i64 {
+        let clock = this.upcast::<Object>();
+        if clock.get("is_authority").booleanize() {
+            input_tick(&clock)
+        } else {
+            received(&clock) + one_way(&clock)
+        }
+    }
+
+    #[func(gd_self)]
+    fn render_tick(this: Gd<Self>, delay_ticks: i64) -> i64 {
+        received(&this.upcast()) - delay_ticks.max(0)
+    }
+
+    #[func(gd_self)]
+    fn rtt_ms(this: Gd<Self>) -> f64 {
+        number(&this.upcast(), "_rtt_ms")
+    }
+
+    #[func(gd_self)]
+    fn jitter_ms(this: Gd<Self>) -> f64 {
+        jitter(&this.upcast())
+    }
+
+    #[func(gd_self)]
+    fn alpha(this: Gd<Self>) -> f64 {
+        let clock = this.upcast::<Object>();
+        (number(&clock, "_accumulator") * number(&clock, "_pace") / tick_duration(&clock))
+            .clamp(0.0, 1.0)
+    }
+
+    #[func(gd_self)]
+    fn render_alpha(
+        this: Gd<Self>,
+        #[opt(default=-1.0)] physics_fraction: f64,
+        #[opt(default=-1.0)] physics_delta: f64,
+    ) -> f64 {
+        render_alpha(&this.upcast(), physics_fraction, physics_delta)
+    }
+
+    #[func(gd_self)]
+    fn receive_slip(
+        this: Gd<Self>,
+        #[opt(default=-1.0)] physics_fraction: f64,
+        #[opt(default=-1.0)] physics_delta: f64,
+    ) -> f64 {
+        receive_slip(&this.upcast(), physics_fraction, physics_delta)
+    }
+
+    #[func(gd_self)]
+    fn seconds_to_ticks(this: Gd<Self>, seconds: f64) -> i64 {
+        (seconds * number(&this.upcast(), "tick_rate")).round() as i64
+    }
+
+    #[func(gd_self)]
+    fn ticks_to_seconds(this: Gd<Self>, ticks: i64) -> f64 {
+        ticks as f64 * tick_duration(&this.upcast())
+    }
+
+    #[func(gd_self)]
+    fn note_engine_frame(
+        this: Gd<Self>,
+        frame: i64,
+        wall_usec: i64,
+        physics_frames: i64,
+        physics_rate: i64,
+        #[opt(default = 8)] max_steps: i64,
+    ) {
+        GSSimNetClockFrame {}.engine(
+            this.upcast(),
+            frame.max(0),
+            wall_usec,
+            physics_frames,
+            physics_rate,
+            max_steps,
+        )
+    }
+
+    #[func(gd_self)]
+    fn note_engine_time(
+        this: Gd<Self>,
+        wall_usec: i64,
+        physics_frames: i64,
+        physics_rate: i64,
+        #[opt(default = 8)] max_steps: i64,
+    ) {
+        GSSimNetClockFrame {}.engine(
+            this.upcast(),
+            -1,
+            wall_usec,
+            physics_frames,
+            physics_rate,
+            max_steps,
+        )
+    }
+
+    #[func(gd_self)]
+    fn sync_from_server(this: Gd<Self>, server_tick: i64, rtt_ms: f64) {
+        let mut clock = this.upcast::<Object>();
+        let served = served(&clock);
+        let trace = crate::gs_net::batch_calls::traced();
+        sync(&mut clock, server_tick, rtt_ms, trace, served)
+    }
+
+    #[func(gd_self)]
+    fn note_input_lead(this: Gd<Self>, input_tick: i64, arrival_lead: i64) {
+        lead(&mut this.upcast(), input_tick, arrival_lead)
+    }
+
+    #[func(gd_self)]
+    fn lead_error(this: Gd<Self>) -> f64 {
+        let mut clock = this.upcast::<Object>();
+        let Some(mut native) = configured(&mut clock) else {
+            return 0.0;
+        };
+        native
+            .bind_mut()
+            .lead_error(input_tick(&clock), int(&clock.get("_received_tick")))
+    }
+
+    #[func(gd_self)]
+    fn reset(this: Gd<Self>, #[opt(default = 0)] start_tick: i64) {
+        let mut clock = this.upcast::<Object>();
+        let Some(mut native) = configured(&mut clock) else {
+            return;
+        };
+        let row = native.bind_mut().reset(start_tick);
+        take(&mut clock, &row.to_variant());
+    }
 }

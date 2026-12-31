@@ -179,7 +179,7 @@ impl GSSimNetClock {
 
     /// `GSNetClock.reset`, as `advance`.
     #[func]
-    fn reset(&mut self, start_tick: i64) -> PackedFloat64Array {
+    pub(crate) fn reset(&mut self, start_tick: i64) -> PackedFloat64Array {
         crate::calls::hit("GSSimNetClock.reset");
         self.clock.reset(start_tick);
         self.last_step = -1;

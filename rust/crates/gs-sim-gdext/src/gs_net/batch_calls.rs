@@ -340,12 +340,12 @@ pub(super) fn authoritative_into(behaviour: &Gd<Object>, out: &mut VarDictionary
 
 /// `GSNetClock.sync_from_server`.
 pub(super) fn sync_clock(clock: &mut Gd<Object>, sampled: i64, rtt: f64) {
-    let served = int(clock, "_servers_in_process") > 0;
+    let served = net_clock_frame::served(clock);
     net_clock_frame::sync(clock, sampled, rtt, traced(), served);
 }
 
 /// `GSLog.enabled` for the clock's trace lines.
-fn traced() -> bool {
+pub(crate) fn traced() -> bool {
     LOG.with(|log| {
         let mut log = log.borrow_mut();
         if log.is_none() {
