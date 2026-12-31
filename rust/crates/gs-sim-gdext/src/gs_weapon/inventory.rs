@@ -67,6 +67,18 @@ pub(super) fn catalogue_def(cat: &mut Obj, weapon: &StringName) -> Option<Obj> {
     cat.call("get_def", &vslice![weapon]).try_to().ok()
 }
 
+pub(crate) fn carries(arsenal: &mut Obj, id: &StringName) -> bool {
+    static CARRIES: Stock = Stock::new("gs_weapon_arsenal.gd", &["carries", "_shelf_has"]);
+    if !CARRIES.extends(arsenal) || CARRIES.own(arsenal) != 0 {
+        return arsenal.call("carries", &vslice![id]).booleanize();
+    }
+    let mut has = false;
+    carry::visit(arsenal, |_, slot| {
+        has |= slot_id(&slot) == *id;
+    });
+    has
+}
+
 pub(crate) fn front(arsenal: &Obj, number: i64) -> Option<Obj> {
     arsenal
         .get("_slots")

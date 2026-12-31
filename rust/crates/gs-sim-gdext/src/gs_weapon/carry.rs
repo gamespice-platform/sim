@@ -168,7 +168,7 @@ pub(super) fn cancel(arsenal: &mut Obj) {
     arsenal.set("_buffer_until", &(-1i64).to_variant());
 }
 
-pub(super) fn force(arsenal: &mut Obj, number: i64) {
+pub(crate) fn force(arsenal: &mut Obj, number: i64) {
     if ARSENAL.own(arsenal) & 128 != 0 {
         arsenal.call("_force_select", &[number.to_variant()]);
         return;

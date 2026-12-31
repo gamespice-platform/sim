@@ -28,8 +28,17 @@ fn stock(
     direction: Vector3,
     dist: f64,
     shooter: Option<Obj>,
+    bodies: bool,
 ) -> Option<Obj> {
-    let mut caster = Caster::open(manager)?;
+    let mut caster = if bodies {
+        Caster::open(manager)?
+    } else {
+        Caster {
+            space: Space::new(k, trace),
+            bodies: Bodies::default(),
+            observer: callable(trace, &k.ray_observer),
+        }
+    };
     let hidden = shooter.as_ref().map(|set| set.instance_id());
     let skip: Vec<_> = caster
         .bodies
@@ -49,12 +58,11 @@ fn stock(
                         .any(|box_| BOX.own(box_) & 4 != 0))
         })
     {
-        let sets = manager.get("_set_list");
-        let hit = trace
-            .clone()
-            .call("ray", &vslice![from, direction, dist, sets])
-            .try_to::<Obj>()
-            .ok()?;
+        let mut args = vslice![from, direction, dist].to_vec();
+        if bodies {
+            args.push(crate::gs_combat::hitbox_sets(&mut manager.clone()))
+        }
+        let hit = trace.clone().call("ray", &args).try_to::<Obj>().ok()?;
         return (hit.get("distance").to::<f64>() >= 0.0).then_some(hit);
     }
     let found = trace_ray(
@@ -117,6 +125,28 @@ fn stock(
     Some(out)
 }
 
+pub(crate) fn knife(
+    manager: &mut Obj,
+    from: Vector3,
+    direction: Vector3,
+    dist: f64,
+    owner: i64,
+    bodies: bool,
+) -> Option<Obj> {
+    let mut trace = manager.get("trace").try_to::<Obj>().ok()?;
+    let shooter = crate::gs_combat::hitboxes_of(manager, owner)
+        .try_to::<Obj>()
+        .ok();
+    let mut excluded = VarArray::new();
+    if let Some(shooter) = &shooter {
+        excluded.push(&shooter.to_variant())
+    }
+    trace.set("exclude", &excluded.to_variant());
+    let hit = KEYS.with(|k| stock(k, manager, &trace, from, direction, dist, shooter, bodies));
+    excluded.clear();
+    hit
+}
+
 pub(crate) fn cast(bridge: &mut Obj, from: Vector3, to: Vector3, owner: i64) -> VarDictionary {
     let mut result = VarDictionary::new();
     let offset = to - from;
@@ -148,6 +178,7 @@ pub(crate) fn cast(bridge: &mut Obj, from: Vector3, to: Vector3, owner: i64) -> 
             offset / dist,
             f64::from(dist),
             shooter,
+            true,
         )
     });
     if let Some(hit) = hit {

@@ -1,9 +1,68 @@
 //! `GSSimKnives`: the whole tick, mirror flight and frame of gs-weapon's `GSWeaponKnives` in one call each.
-//! The layer keeps its `Knife` objects and rules; this reads and writes them by name. Only events go back to the script
-//! (`_kill`, `_tell`, `_finish`, `_give_back`, `_end_bare_hands`, `_make_holder`, `_mark_wound`), plus the game's hooks: its
-//! players, `near_ids` and the combat manager's trace.
+//! The layer keeps its Knife objects and rules. The native pass owns stock contacts, returns, pickups and presentation.
 
+use crate::gs_weapon::inventory;
 use crate::ribbons::v;
+use crate::stock::Stock;
+mod events;
+mod launch;
+pub(crate) use launch::command;
+static KNIVES: Stock = Stock::new(
+    "gs_weapon_knives.gd",
+    &[
+        "_tell",
+        "_finish",
+        "_kill",
+        "_give_back",
+        "_end_bare_hands",
+        "_mark_wound",
+        "_make_holder",
+        "_drop_view",
+    ],
+);
+#[cfg(feature = "motor")]
+static FC: Stock = Stock::new("fc_game.gd", &["player_for", "player_ids"]);
+#[cfg(feature = "motor")]
+static PLAYER: Stock = Stock::new("fc_player.gd", &["is_alive", "muzzle_position"]);
+
+fn player_for(call: &Callable, id: i64) -> Option<Obj> {
+    #[cfg(feature = "motor")]
+    if call.method_name() == Some("player_for".into())
+        && let Some(mut game) = call.object()
+        && FC.extends(&game)
+    {
+        return crate::fc_tick::who::player_of(&mut game, id);
+    }
+    call.call(&vslice![id]).try_to().ok()
+}
+
+fn ids_of(call: &Callable) -> Variant {
+    #[cfg(feature = "motor")]
+    if call.method_name() == Some("player_ids".into())
+        && let Some(mut game) = call.object()
+        && FC.extends(&game)
+    {
+        return crate::fc_tick::who::ids(&mut game);
+    }
+    call.call(&[])
+}
+
+fn lives(player: &mut Obj) -> bool {
+    #[cfg(feature = "motor")]
+    if PLAYER.extends(player) {
+        return crate::fc_tick::who::living(player);
+    }
+    player.call("is_alive", &[]).booleanize()
+}
+
+fn muzzle(player: &mut Obj) -> Option<Vector3> {
+    #[cfg(feature = "motor")]
+    if PLAYER.extends(player) {
+        return Some(crate::fc_tick::who::muzzle(player));
+    }
+    player.call("muzzle_position", &[]).try_to().ok()
+}
+
 use crate::roster_tick::{field, put};
 use crate::thrown::{g, placed};
 use godot::builtin::{AnyArray, AnyDictionary};
@@ -50,11 +109,11 @@ names! {
     drawn_phase, drawn_at, drawn_facing, speed, boomerang, glide, turn, origin, path_dir, path_side, path_out,
     path_radius, path_angle, path_flown, path_len, leg, homing, riding, offset,
     // A player.
-    is_alive, arsenal, carries, controller, state, position, muzzle_position,
+    arsenal, controller, state, position,
     // The throw key.
     _aim_held, _charge, id, buttons,
     // Combat and the ragdolls.
-    trace, exclude, ray, ok, hitbox_sets, hitboxes_of, point, normal, blocked, live, part_nodes,
+    point, normal, blocked, live, part_nodes,
 }
 
 type Obj = Gd<Object>;
@@ -163,13 +222,25 @@ impl<'a> Pass<'a> {
             .unwrap_or(unset)
     }
 
+    fn custom(&self, mask: u32) -> bool {
+        !KNIVES.extends(&self.layer) || KNIVES.own(&self.layer) & mask != 0
+    }
+
     fn tell(&mut self, knife: &Obj) {
-        self.layer.call(&self.k._tell, &[knife.to_variant()]);
+        if self.custom(1) {
+            self.layer.call(&self.k._tell, &[knife.to_variant()]);
+        } else {
+            events::tell(&mut self.layer, knife, self.k)
+        }
     }
 
     fn finish(&mut self, knife: &Obj, to: i64, returning: bool) {
         let args = [knife.to_variant(), to.to_variant(), returning.to_variant()];
-        self.layer.call(&self.k._finish, &args);
+        if self.custom(2) {
+            self.layer.call(&self.k._finish, &args);
+        } else {
+            self.finish_stock(knife, to, returning)
+        }
     }
 
     /// Player [param id] when there is one and they live.
@@ -177,20 +248,18 @@ impl<'a> Pass<'a> {
         if !self.player_for.is_valid() {
             return None;
         }
-        let mut player: Obj = self.player_for.call(&[id.to_variant()]).try_to().ok()?;
+        let mut player = player_for(&self.player_for, id)?;
         self.lives(&mut player).then_some(player)
     }
 
     fn lives(&self, player: &mut Obj) -> bool {
-        player.call(&self.k.is_alive, &[]).booleanize()
+        lives(player)
     }
 
     /// Whether [param player] has an arsenal without this knife in it.
     fn wants(&self, player: &Obj) -> bool {
-        field::<Obj>(player, &self.k.arsenal).is_some_and(|mut arsenal| {
-            let carried = arsenal.call(&self.k.carries, std::slice::from_ref(&self.weapon_id));
-            !carried.booleanize()
-        })
+        field::<Obj>(player, &self.k.arsenal)
+            .is_some_and(|mut arsenal| !inventory::carries(&mut arsenal, &self.weapon_id.to()))
     }
 
     fn feet(&self, player: &Obj) -> Option<Vec3> {
@@ -205,39 +274,25 @@ impl<'a> Pass<'a> {
         if !self.wants(&thrower) {
             return None;
         }
-        let at = thrower.call(&self.k.muzzle_position, &[]);
-        at.try_to::<Vector3>().ok().map(v)
+        muzzle(&mut thrower).map(v)
     }
 
     /// What the blade meets on [param step]: bodies too until its first bounce, on the server. The game's own trace casts it.
     fn sweep(&self, knife: &Obj, step: Vec3) -> Option<Contact> {
         let k = self.k;
         let mut combat = self.combat.clone()?;
-        let mut trace: Obj = field(&combat, &k.trace)?;
         let length = step.length();
         if length <= 0.0 {
             return None;
         }
-        let mut args = vec![
-            knife.get(&k.at),
-            g(step.normalized()).to_variant(),
-            f64::from(length).to_variant(),
-        ];
-        if self.authority && int(knife, &k.bounces) == 0 {
-            args.push(combat.call(&k.hitbox_sets, &[]));
-        }
-        let mut excluded = VarArray::new();
-        let own = combat.call(&k.hitboxes_of, &[knife.get(&k.owner)]);
-        if !own.is_nil() {
-            excluded.push(&own);
-        }
-        trace.set(&k.exclude, &excluded.to_variant());
-        let hit = trace.call(&k.ray, &args).try_to::<Obj>();
-        excluded.clear();
-        let mut hit = hit.ok()?;
-        if !hit.call(&k.ok, &[]).booleanize() {
-            return None;
-        }
+        let hit = crate::gs_combat::resolve::bullets::knife(
+            &mut combat,
+            g(vec(knife, &k.at)),
+            g(step.normalized()),
+            length as f64,
+            int(knife, &k.owner),
+            self.authority && int(knife, &k.bounces) == 0,
+        )?;
         Some(Contact {
             point: vec(&hit, &k.point),
             normal: vec(&hit, &k.normal),
@@ -361,7 +416,13 @@ impl<'a> Pass<'a> {
         };
         if let Some(contact) = self.sweep(knife, step) {
             let args = [knife.to_variant(), contact.hit.to_variant()];
-            if !contact.blocked && self.layer.call(&k._kill, &args).booleanize() {
+            if !contact.blocked
+                && if self.custom(4) {
+                    self.layer.call(&k._kill, &args).booleanize()
+                } else {
+                    self.kill_stock(knife, &contact.hit)
+                }
+            {
                 return;
             }
             put(knife, &k.glide, false);
@@ -402,7 +463,7 @@ impl<'a> Pass<'a> {
     fn gather(&self, ids: &[i64]) -> Vec<(i64, Obj, Vec3)> {
         ids.iter()
             .filter_map(|&id| {
-                let player: Obj = self.player_for.call(&[id.to_variant()]).try_to().ok()?;
+                let player = player_for(&self.player_for, id)?;
                 let feet = self.feet(&player)?;
                 Some((id, player, feet))
             })
@@ -424,7 +485,11 @@ impl<'a> Pass<'a> {
         if still.is_empty() {
             return;
         }
-        let answer = near_ids.call(&[still.to_variant(), reach.to_variant()]);
+        #[cfg(feature = "motor")]
+        let answer = crate::fc_server::near::knife_ids(&near_ids, still.clone(), reach)
+            .unwrap_or_else(|| near_ids.call(&vslice![still, reach]));
+        #[cfg(not(feature = "motor"))]
+        let answer = near_ids.call(&vslice![still, reach]);
         if !answer.is_nil() {
             self.near = Some(self.gather(&id_list(&answer)));
         }
@@ -440,7 +505,7 @@ impl<'a> Pass<'a> {
         }
         let from_near = was_still && self.near.is_some();
         if !from_near && self.everybody.is_none() {
-            self.everybody = Some(self.gather(&id_list(&player_ids.call(&[]))));
+            self.everybody = Some(self.gather(&id_list(&ids_of(&player_ids))));
         }
         let at = vec(knife, &k.at);
         let rider = on(knife, &k.riding).then(|| int(knife, &k.victim));
@@ -459,8 +524,7 @@ impl<'a> Pass<'a> {
             if !self.lives(&mut player) || !self.wants(&player) {
                 continue;
             }
-            let args = [player.to_variant(), knife.to_variant()];
-            if self.layer.call(&k._give_back, &args).booleanize() {
+            if self.give_back(&player, knife) {
                 self.finish(knife, id, false);
                 return;
             }
@@ -483,7 +547,11 @@ impl<'a> Pass<'a> {
                 .and_then(|w| w.try_to::<Obj>().ok())
                 .is_some_and(|w| int(&w, &k.phase) == FLY && on(&w, &k.glide));
             if !flies {
-                self.layer.call(&k._end_bare_hands, &[owner]);
+                if self.custom(16) {
+                    self.layer.call(&k._end_bare_hands, &[owner]);
+                } else {
+                    self.end_bare_stock(owner.to())
+                }
             }
         }
     }
@@ -577,7 +645,11 @@ impl<'a> Pass<'a> {
         let mut holder = match field::<Gd<Node3D>>(knife, &k.holder) {
             Some(holder) => holder,
             None => {
-                let made = self.layer.call(&k._make_holder, &[]);
+                let made = if self.custom(64) {
+                    self.layer.call(&k._make_holder, &[])
+                } else {
+                    events::holder(&mut self.layer, self.k)?.to_variant()
+                };
                 knife.set(&k.holder, &made);
                 made.try_to().ok()?
             }
@@ -623,7 +695,11 @@ impl<'a> Pass<'a> {
         let place = Vector3::new(-centre.x, -centre.y, -size.position.z - EMBED);
         model.set_transform(Transform3D::new(Basis::IDENTITY, place));
         if !on(knife, &k.bled) || holder.get_child_count() < 2 {
-            self.layer.call(&k._mark_wound, &[knife.to_variant()]);
+            if self.custom(32) {
+                self.layer.call(&k._mark_wound, &[knife.to_variant()]);
+            } else {
+                events::wound(&self.layer, knife, holder, k)
+            }
         }
         let facing = vec(knife, &k.facing);
         if on(knife, &k.riding) {
@@ -749,7 +825,7 @@ fn throw_key(layer: &Obj, id: i64, mut player: Obj, mut fire: Obj, k: &Names) ->
         field::<StringName>(&def, &k.id) == field::<StringName>(layer, &k.weapon_id)
     });
     if let Some(held) = wound {
-        if !in_hand || !player.call(&k.is_alive, &[]).booleanize() {
+        if !in_hand || !lives(&mut player) {
             charge.remove(&key);
             return None;
         }

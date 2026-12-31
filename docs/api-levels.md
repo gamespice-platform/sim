@@ -520,3 +520,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 515 | Run Wipeout server dispatch, match clock, stand-ins and hit events natively. |
 | 516 | Keep network send latency, ACKs, roster and budget accounting native. |
 | 517 | Cast vehicle blast visibility, apply splash and handle sky exclusions natively. |
+| 518 | Run knife charging, sweeps, pickup and wound presentation in Rust. |

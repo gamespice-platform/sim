@@ -144,14 +144,25 @@ pub(super) fn batched_input(
             }
             lap = probe.lap("pp_drop", lap);
             if let Some(mut knives) = held::<Object>(&game, &k.knives) {
-                knives.call(
-                    &k.input,
-                    &[id.clone(), player.to_variant(), fire.to_variant()],
+                #[cfg(all(feature = "weapon", feature = "present"))]
+                let windup = crate::knives::command(
+                    &mut knives,
+                    id.to(),
+                    player.clone(),
+                    fire.clone(),
+                    charge,
                 );
-                let windup = if charge {
-                    float(&knives.call(&k.charge_of, std::slice::from_ref(id)))
-                } else {
-                    -1.0
+                #[cfg(not(all(feature = "weapon", feature = "present")))]
+                let windup = {
+                    knives.call(
+                        &k.input,
+                        &[id.clone(), player.to_variant(), fire.to_variant()],
+                    );
+                    if charge {
+                        float(&knives.call(&k.charge_of, std::slice::from_ref(id)))
+                    } else {
+                        -1.0
+                    }
                 };
                 write(&mut player, &k.windup, windup);
             }

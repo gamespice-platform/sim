@@ -89,6 +89,31 @@ fn exposed(game: &mut Gd<Object>, grenades: &Gd<Object>) -> Vec<i64> {
     ids
 }
 
+pub(crate) fn knife_ids(call: &Callable, at: PackedVector3Array, reach: f64) -> Option<Variant> {
+    static NEAR: crate::stock::Stock = crate::stock::Stock::new("fc_knife_near.gd", &["ids"]);
+    if call.method_name() != Some("ids".into()) {
+        return None;
+    }
+    let source = call.object()?;
+    if !NEAR.extends(&source) || NEAR.own(&source) != 0 {
+        return None;
+    }
+    let table = source.get("_table").try_to::<Callable>().ok()?;
+    static GAME: crate::stock::Stock = crate::stock::Stock::new("fc_game.gd", &["state_table"]);
+    let rows = if table.method_name() == Some("state_table".into())
+        && let Some(game) = table.object()
+        && GAME.extends(&game)
+        && GAME.own(&game) == 0
+    {
+        crate::fc_tick::table(&game)
+    } else {
+        table.call(&[])
+    };
+    let native = source.get("_native").try_to::<Gd<GSSimFcNear>>().ok()?;
+    let ids = native.bind().near_knives(rows, at, reach);
+    Some(ids.to_variant())
+}
+
 /// One `GSUtilityZones` victim row.
 fn victim(id: i64, feet: Vector3, eye: Variant, forward: Variant) -> VarDictionary {
     let mut row = VarDictionary::new();
