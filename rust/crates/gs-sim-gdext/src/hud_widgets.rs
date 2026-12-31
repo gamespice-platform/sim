@@ -1,5 +1,6 @@
 //! HUD value polling, the stat bar's eased fill and native game HUD frames.
 mod crosshair;
+mod feed;
 use crate::game_frame::{num, obj};
 use crate::net_glue::flag;
 use crate::stock::Stock;
@@ -194,6 +195,14 @@ pub struct GSSimHudNode {
 #[godot_api]
 impl IControl for GSSimHudNode {
     fn process(&mut self, _delta: f64) {
+        let mut widget = self.to_gd().upcast::<Control>();
+        if feed::FEED.extends(&widget) {
+            let _free = self.base_mut();
+            if !Engine::singleton().is_editor_hint() {
+                feed::frame(&mut widget);
+            }
+            return;
+        }
         #[cfg(all(
             feature = "figure",
             feature = "motor",
@@ -216,5 +225,13 @@ impl IControl for GSSimHudNode {
                 crate::gs_net::hungry::hud::frame(hud, _delta);
             }
         }
+    }
+}
+
+#[godot_api]
+impl GSSimHudNode {
+    #[func(gd_self)]
+    fn _expire_feed(this: Gd<Self>, now: i64) -> i64 {
+        feed::expire(&mut this.upcast(), now)
     }
 }

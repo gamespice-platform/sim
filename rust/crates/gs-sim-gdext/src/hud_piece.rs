@@ -1,4 +1,5 @@
 //! The common HUD cover check with a native path for animated down markers.
+mod animation;
 use godot::classes::{Control, Engine, IControl};
 use godot::prelude::*;
 
@@ -103,9 +104,11 @@ impl IControl for GSSimHudPiece {
     fn process(&mut self, delta: f64) {
         let mut piece = self.to_gd().upcast::<Control>();
         let _free = self.base_mut();
-        if !Engine::singleton().is_editor_hint() {
+        let editor = Engine::singleton().is_editor_hint();
+        if !editor {
             refresh(&mut piece)
         }
+        animation::frame(&mut piece, delta, editor);
         static DOWNS: crate::stock::Stock = crate::stock::Stock::new("zz_downs_pips.gd", &[]);
         if DOWNS.extends(&piece) {
             downs(&mut piece, delta)
@@ -115,6 +118,18 @@ impl IControl for GSSimHudPiece {
 
 #[godot_api]
 impl GSSimHudPiece {
+    #[func(gd_self)]
+    fn _advance_vitals(this: Gd<Self>, delta: f64) {
+        animation::vitals(&mut this.upcast(), delta);
+    }
+    #[func(gd_self)]
+    fn _advance_damage(this: Gd<Self>, delta: f64) {
+        animation::damage(&mut this.upcast(), delta);
+    }
+    #[func(gd_self)]
+    fn _advance_marker(this: Gd<Self>, delta: f64) {
+        animation::hit(&mut this.upcast(), delta);
+    }
     #[func(gd_self)]
     fn refresh_cover(this: Gd<Self>) {
         refresh(&mut this.upcast())
