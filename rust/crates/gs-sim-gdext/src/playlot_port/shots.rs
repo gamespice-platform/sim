@@ -25,12 +25,16 @@ static TOOL: Stock = Stock::new("gs_prop_tool.gd", &["target", "effective_reach"
 static PLAYER: Stock = Stock::new("playlot_player.gd", &[]);
 
 names!(Keys {
+    _entity,
     _entries,
+    _hands,
+    _health,
     _now,
     _props,
-    _take,
     accept,
     addons,
+    alive,
+    arena,
     arena_hurt,
     authoritative,
     authority,
@@ -45,6 +49,7 @@ names!(Keys {
     grav_gun,
     gs_prop_toy,
     health_lost,
+    held_by,
     is_authority,
     limits,
     max_range,
@@ -58,6 +63,7 @@ names!(Keys {
     pellets,
     pg_box,
     pg_npc_id,
+    picked,
     pickup_radius_for,
     player_id,
     players,
@@ -68,6 +74,8 @@ names!(Keys {
     shots,
     spawner,
     spawns,
+    state,
+    take_for,
     target,
     toys,
     used,
@@ -110,20 +118,87 @@ impl GSSimPlaylotShots {
         }
     }
 
-    /// Tells [param layer] (`playlot_weapon_layer.gd`) of each player with no weapon who stands at a gun on its floor
-    /// ([param lift] over their feet): its `_take(player_id)` decides. Nothing off the server or with an empty floor.
+    /// Hands each living player with no weapon the gun they stand at on [param layer]'s floor
+    /// (`playlot_weapon_layer.gd`, [param lift] over their feet) and emits its `picked`. Nothing off the server.
     #[func]
     pub(crate) fn pick_up(&self, layer: Gd<Object>, lift: f64) {
         crate::calls::hit("GSSimPlaylotShots.pick_up");
         KEYS.with(|k| {
-            for id in takers(k, &layer, lift) {
-                layer.clone().call(&k._take, &[id]);
+            let takers = takers(k, &layer, lift);
+            if takers.is_empty() {
+                return;
+            }
+            let (Some(game), Some(mut drops), Some(mut hands)) = (
+                alive::<Object>(&layer, &k.game),
+                alive::<Object>(&layer, &k.drops),
+                alive::<Object>(&layer, &k._hands),
+            ) else {
+                return;
+            };
+            let players = read_dict(&game, &k.players);
+            for id in takers {
+                let player = players.get(&id).and_then(|player| object(&player));
+                let Some(state) = player.and_then(|player| super::state_of(&player)) else {
+                    continue;
+                };
+                let at = super::vector(&state, "position") + Vector3::UP * lift as f32;
+                let entity = layer.clone().call(&k._entity, std::slice::from_ref(&id));
+                let took = drops.call(&k.take_for, &vslice![hands, at, entity]);
+                if took.booleanize() {
+                    let gun: VarDictionary = read(&hands, &k.state);
+                    write(&mut hands, &k.state, VarDictionary::new());
+                    layer.clone().emit_signal(&k.picked, &[id, gun.to_variant()]);
+                }
             }
         });
     }
+
+    /// Shoves every loose prop of [param spawner] within [param radius] of [param origin] away, or in for a negative
+    /// [param sign_of]. Returns how many moved. Frozen props stay: a builder froze them. The push falls off to nothing
+    /// at the edge, so a prop crossing it does not jump.
+    #[func]
+    fn shockwave(
+        &self,
+        spawner: Gd<Object>,
+        origin: Vector3,
+        radius: f64,
+        force: f64,
+        sign_of: f64,
+    ) -> i64 {
+        crate::calls::hit("GSSimPlaylotShots.shockwave");
+        KEYS.with(|k| {
+            let mut moved = 0;
+            for (_, prop) in read_dict(&spawner, &k._props).iter_shared() {
+                let Some(prop) = object(&prop) else {
+                    continue;
+                };
+                if read::<bool>(&prop, &k.frozen)
+                    || !prop.get(&k.held_by).stringify().is_empty()
+                {
+                    continue;
+                }
+                let Some(mut body) = alive::<RigidBody3D>(&prop, &k.node) else {
+                    continue;
+                };
+                let away = body.get_global_position() - origin;
+                let distance = f64::from(away.length());
+                if distance < 0.05 || distance > radius {
+                    continue;
+                }
+                let falloff = 1.0 - distance / radius;
+                let push = (away / distance as f32 + Vector3::UP * 0.3)
+                    * force as f32
+                    * falloff as f32
+                    * sign_of as f32;
+                body.apply_central_impulse(push);
+                moved += 1;
+            }
+            moved
+        })
+    }
 }
 
-/// The ids of the unarmed players in reach of a gun on [param layer]'s floor.
+/// The ids of the living, unarmed players in reach of a gun on [param layer]'s floor.
 fn takers(k: &Keys, layer: &Gd<Object>, lift: f64) -> Vec<Variant> {
     let Some(mut drops) = alive::<Object>(layer, &k.drops) else {
         return Vec::new();
@@ -148,7 +223,14 @@ fn takers(k: &Keys, layer: &Gd<Object>, lift: f64) -> Vec<Variant> {
         };
         near
     };
+    let arena = alive::<Object>(layer, &k.arena).map(|arena| read_dict(&arena, &k._health));
     let unarmed = |id: &Variant| {
+        if let Some(health) = &arena {
+            let health = health.get(id).and_then(|health| object(&health));
+            if !health.is_some_and(|health| read::<bool>(&health, &k.alive)) {
+                return false;
+            }
+        }
         let player = players.get(id).and_then(|player| object(&player));
         player.is_some_and(|player| alive::<Object>(&player, &k.zee_rig).is_none())
     };
