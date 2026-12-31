@@ -57,7 +57,7 @@ fn vote(module: &mut Obj, delta: f64) {
     } else {
         obj(&director, "rules").is_some_and(|rules| int(&rules, "time_up") == 1)
             && obj(&director, "clock").is_some_and(|clock| clock.get("_expired").booleanize())
-            && director.call("is_finishing_round", &[]).booleanize()
+            && crate::vote_tick::round_finishing(&director)
     };
     if waiting && !hauling(module) {
         if DELIVERY_VOTE.own(&vote) & 2 != 0 {

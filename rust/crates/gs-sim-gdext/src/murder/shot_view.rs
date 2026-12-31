@@ -105,16 +105,8 @@ fn fired(host: &Obj, session: i64, from: Vector3, to: Vector3, hit: bool) {
         return;
     };
     tracer(&game, from, to, hit);
-    if hit && let Some(mut blood) = obj(host, "blood") {
-        blood.call(
-            "splat_behind",
-            &[
-                from.to_variant(),
-                to.to_variant(),
-                3.0.to_variant(),
-                0.8.to_variant(),
-            ],
-        );
+    if hit && let Some(blood) = obj(host, "blood") {
+        crate::gs_fx::blood::behind(&blood, from, to, 3.0, 0.8);
     }
 }
 

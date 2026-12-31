@@ -334,6 +334,15 @@ fn received(stats: &mut Gd<Object>, bytes: i64, messages: i64) {
     roll(stats);
 }
 
+/// Whether the probe's script is the stock `GSProfilerNetCost`, whose count is gs-sim's own.
+fn counts_natively(script: &Gd<Object>) -> bool {
+    script
+        .get("resource_path")
+        .stringify()
+        .to_string()
+        .ends_with("/gs_profiler_net_cost.gd")
+}
+
 /// Reports a message's bytes to the profiler through `GSNetCostProbe`, called only while one could
 /// be recording: [param probe] has not looked for it yet, or found one that is on.
 pub(crate) fn note_probe(probe: &mut Gd<Object>, class: &Variant, out: bool, bytes: i64) {
@@ -342,6 +351,12 @@ pub(crate) fn note_probe(probe: &mut Gd<Object>, class: &Variant, out: bool, byt
         if !on {
             return;
         }
+    }
+    if let Ok(class) = class.try_to::<StringName>()
+        && object(probe, "_script").is_some_and(|script| counts_natively(&script))
+    {
+        crate::port_gs_profiler::tally::packet(&class, out, bytes);
+        return;
     }
     let direction = i64::from(out);
     probe.call(

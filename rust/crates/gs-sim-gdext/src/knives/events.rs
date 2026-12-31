@@ -282,15 +282,11 @@ pub(super) fn wound(layer: &Obj, knife: &mut Obj, holder: &mut Gd<Node3D>, k: &N
         return;
     }
     put(knife, &k.bled, true);
-    let Ok(mut blood) = layer.get("blood").try_to::<Obj>() else {
+    let Ok(blood) = layer.get("blood").try_to::<Obj>() else {
         return;
     };
     let at = g(vec(knife, &k.at));
     let facing = g(vec(knife, &k.facing));
-    if blood.has_method("splat_behind") {
-        blood.call("splat_behind", &vslice![at - facing * 0.5, at, 3.0, 0.8]);
-    }
-    if blood.has_method("splat_below") {
-        blood.call("splat_below", &vslice![at, 3.0, 0.2, 0.7]);
-    }
+    crate::gs_fx::blood::behind(&blood, at - facing * 0.5, at, 3.0, 0.8);
+    crate::gs_fx::blood::below(&blood, at, 3.0, 0.2, 0.7);
 }

@@ -196,14 +196,21 @@ fn finishing(director: &Obj) -> bool {
     most <= 0.0 || num(director, "_since_expiry") < most
 }
 
-/// Whether the moment the pending change waits for has arrived.
-fn ready(director: &mut Obj) -> bool {
-    let waits = if ASKED.own(director) & FINISHING != 0 {
-        director.call("is_finishing_round", &[]).booleanize()
+/// `GSVoteDirector.is_finishing_round`, through a game's own when it has one.
+pub(crate) fn round_finishing(director: &Obj) -> bool {
+    if ASKED.own(director) & FINISHING != 0 {
+        director
+            .clone()
+            .call("is_finishing_round", &[])
+            .booleanize()
     } else {
         finishing(director)
-    };
-    if waits {
+    }
+}
+
+/// Whether the moment the pending change waits for has arrived.
+fn ready(director: &mut Obj) -> bool {
+    if round_finishing(director) {
         return false;
     }
     let clock = obj(director, "clock");
