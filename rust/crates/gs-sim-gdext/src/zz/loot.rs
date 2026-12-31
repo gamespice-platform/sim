@@ -11,6 +11,8 @@ use godot::classes::{Node3D, PhysicsRayQueryParameters3D, RandomNumberGenerator}
 use godot::prelude::*;
 use std::f64::consts::TAU;
 
+#[cfg(feature = "weapon")]
+pub(crate) mod equipment;
 pub(crate) mod opening;
 #[cfg(feature = "weapon")]
 pub(crate) mod pickup;

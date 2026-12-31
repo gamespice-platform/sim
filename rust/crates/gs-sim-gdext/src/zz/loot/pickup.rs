@@ -19,7 +19,7 @@ fn arsenal(player: &Obj) -> Option<Obj> {
     obj(player, "weapons").and_then(|rig| obj(&rig, "arsenal"))
 }
 
-fn resolve(game: &Obj, id: StringName) -> StringName {
+pub(super) fn resolve(game: &Obj, id: StringName) -> StringName {
     let mut script = game.get_script();
     while let Some(class) = script {
         if let Some(value) = class.get_script_constant_map().get("ZzWeapons")
@@ -32,17 +32,21 @@ fn resolve(game: &Obj, id: StringName) -> StringName {
     id
 }
 
-fn arm(game: &mut Obj, player: &mut Obj, item: &StringName, draw: bool) -> bool {
-    let id = resolve(game, item.clone());
+pub(super) fn give(game: &mut Obj, player: &mut Obj, id: &StringName) -> bool {
+    if GAME.own(game) & 1 != 0 {
+        return game.call("arm", vslice![player, id]).booleanize();
+    }
+    game.set("arm_failure", &GString::new().to_variant());
+    if obj(player, "weapons").is_none() && !game.call("_build_rig", vslice![player]).booleanize() {
+        return false;
+    }
     let mut rig = obj(player, "weapons");
     let mut arsenal = arsenal(player);
-    let given = if GAME.own(game) & 1 != 0 || rig.is_none() || arsenal.is_none() {
-        game.call("arm", vslice![player, id]).booleanize()
-    } else {
-        let rig = rig.as_mut().unwrap();
-        let arsenal = arsenal.as_mut().unwrap();
-        game.set("arm_failure", &GString::new().to_variant());
-        let thrown = inventory::definition(arsenal, &id).is_some_and(|def| int(&def, "slot") == 5);
+    let (Some(rig), Some(arsenal)) = (rig.as_mut(), arsenal.as_mut()) else {
+        return false;
+    };
+    {
+        let thrown = inventory::definition(arsenal, id).is_some_and(|def| int(&def, "slot") == 5);
         let wider = if thrown {
             game.get("hands")
                 .try_to::<Gd<crate::zz_hands::GSSimZzHands>>()
@@ -54,7 +58,7 @@ fn arm(game: &mut Obj, player: &mut Obj, item: &StringName, draw: bool) -> bool 
         let answer = if !flag(rig, "_ready_for_use") || crate::zz_own::says_again(rig, &["give"]) {
             rig.call("give", vslice![id, true]).try_to::<Obj>().ok()
         } else {
-            Some(inventory::give(arsenal, &id, true))
+            Some(inventory::give(arsenal, id, true))
         };
         if let Some((mut rules, capacity)) = wider {
             rules.set("slot_capacity", &capacity.to_variant());
@@ -70,8 +74,12 @@ fn arm(game: &mut Obj, player: &mut Obj, item: &StringName, draw: bool) -> bool 
             }
             false
         }
-    };
-    if !given {
+    }
+}
+
+fn arm(game: &mut Obj, player: &mut Obj, item: &StringName, draw: bool) -> bool {
+    let id = resolve(game, item.clone());
+    if !give(game, player, &id) {
         let why = game.get("arm_failure");
         if !why.stringify().is_empty() {
             game.emit_signal("refused", vslice![player.get("player_id"), why]);
@@ -79,29 +87,35 @@ fn arm(game: &mut Obj, player: &mut Obj, item: &StringName, draw: bool) -> bool 
         return false;
     }
     if draw {
-        if GAME.own(game) & 2 != 0 {
-            game.call("_draw", vslice![player, id]);
-        } else if let Some(mut arsenal) = arsenal.or_else(|| self::arsenal(player))
-            && let Some(def) = inventory::definition(&arsenal, &id)
-        {
-            let slot = int(&def, "slot");
-            let equipped = if crate::zz_own::says_again(&arsenal, &["equip", "_force_select"]) {
-                arsenal.call("equip", vslice![slot]).booleanize()
-            } else if int(&arsenal, "_current") != slot
-                && dict(&arsenal, "_slots").contains_key(slot)
-            {
-                carry::force(&mut arsenal, slot);
-                true
-            } else {
-                false
-            };
-            if !equipped {
-                turn::select(arsenal, slot, int(game, "_tick"));
-            }
-            player.set("wanted_slot", &slot.to_variant());
-        }
+        select(game, player, &id);
     }
     true
+}
+
+pub(super) fn select(game: &mut Obj, player: &Obj, id: &StringName) {
+    if GAME.own(game) & 2 != 0 {
+        game.call("_draw", vslice![player, id]);
+        return;
+    }
+    let Some(mut arsenal) = arsenal(player) else {
+        return;
+    };
+    let Some(def) = inventory::definition(&arsenal, id) else {
+        return;
+    };
+    let slot = int(&def, "slot");
+    let equipped = if crate::zz_own::says_again(&arsenal, &["equip", "_force_select"]) {
+        arsenal.call("equip", vslice![slot]).booleanize()
+    } else if int(&arsenal, "_current") != slot && dict(&arsenal, "_slots").contains_key(slot) {
+        carry::force(&mut arsenal, slot);
+        true
+    } else {
+        false
+    };
+    if !equipped {
+        turn::select(arsenal, slot, int(game, "_tick"));
+    }
+    player.clone().set("wanted_slot", &slot.to_variant());
 }
 
 pub(crate) fn ammo(player: &Obj, fraction: f64, types: PackedStringArray) -> i64 {

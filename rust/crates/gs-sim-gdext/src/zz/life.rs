@@ -486,6 +486,9 @@ pub(crate) fn raise(
         body.set("shield_until", &(now(game) + seconds).to_variant());
     }
     fit(body);
+    #[cfg(feature = "weapon")]
+    super::loot::equipment::equip(game, body, false);
+    #[cfg(not(feature = "weapon"))]
     game.call("_equip", vslice![body, false]);
     let id = body.get("player_id");
     if let Some(mut spec) = obj(game, "spectate") {
@@ -569,6 +572,9 @@ pub(crate) fn rescue(game: &mut Obj, player: &mut Obj) -> bool {
         .and_then(|c| obj(&c, "state"))
         .map_or(0., |s| num(&s, "yaw"));
     super::volume_contacts::warp_player(player, feet(&buddy) + Vector3::new(0.5, 0.2, 0.5), yaw);
+    #[cfg(feature = "weapon")]
+    super::loot::equipment::equip(game, player, false);
+    #[cfg(not(feature = "weapon"))]
     game.call("_equip", vslice![player, false]);
     if let Some(mut spec) = obj(game, "spectate") {
         #[cfg(all(feature = "motor", feature = "players"))]
