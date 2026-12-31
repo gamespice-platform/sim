@@ -93,49 +93,6 @@ pub(in crate::gs_net::playlot) fn carries(
         .and_then(|v| v.try_to::<Obj>().ok())
         .map_or(0, |m| inventory_runtime::count_of(&m, item))
 }
-pub(super) fn operation(row: &VarDictionary) -> Option<Obj> {
-    let mut class = try_load::<Script>("res://addons/gs_inventory/core/gs_inv_op.gd").ok()?;
-    let mut op = class.call("new", &[]).try_to::<Obj>().ok()?;
-    for (field, name) in [
-        ("from_container", "from"),
-        ("to_container", "to"),
-        ("item", "item"),
-    ] {
-        if let Some(value) = row.get(name) {
-            op.set(field, &StringName::from(&value.stringify()).to_variant());
-        }
-    }
-    for field in ["kind", "from_uid", "to_uid", "count"] {
-        if let Some(value) = row.get(field) {
-            op.set(field, &value.to::<i64>().to_variant());
-        }
-    }
-    if let Some(value) = row
-        .get("cell")
-        .and_then(|v| v.try_to::<VarArray>().ok())
-        .filter(|a| a.len() >= 2)
-    {
-        op.set(
-            "to_cell",
-            &Vector2i::new(
-                value.at(0).to::<i64>() as i32,
-                value.at(1).to::<i64>() as i32,
-            )
-            .to_variant(),
-        );
-    }
-    if let Some(rotated) = row.get("rotated") {
-        op.set("to_rotated", &rotated.booleanize().to_variant());
-    }
-    if let Some(state) = row
-        .get("state")
-        .and_then(|v| v.try_to::<VarDictionary>().ok())
-    {
-        op.set("state", &state.duplicate_deep().to_variant());
-    }
-    Some(op)
-}
-
 pub(in crate::gs_net::playlot) fn take(
     bags: &mut Obj,
     key: &StringName,
@@ -160,12 +117,12 @@ pub(in crate::gs_net::playlot) fn take(
             .get("item")
             .is_some_and(|v| StringName::from(&v.stringify()) == *item)
         {
-            let Some(op) =
-                operation(&vdict! {"kind"=>5i64,"from"=>backpack,"from_uid"=>uid,"count"=>1i64})
+            let Some(mut op) =
+                inventory_runtime::operation(&vdict! {"kind"=>5i64,"from"=>backpack,"from_uid"=>uid,"count"=>1i64})
             else {
                 return Variant::nil();
             };
-            return manager.call("apply", vslice![op, StringName::from("server")]);
+            return inventory_runtime::apply(&mut manager, &mut op, &StringName::from("server"));
         }
     }
     moderation::fail("state", &format!("you are not carrying a {item}"), "").to_variant()
@@ -179,15 +136,15 @@ pub(super) fn give(bags: &mut Obj, key: &StringName, item: &StringName, check: b
     let Some(mut manager) = player(bags, key) else {
         return Variant::nil();
     };
-    let Some(op) = operation(
+    let Some(mut op) = inventory_runtime::operation(
         &vdict! {"kind"=>7i64,"item"=>item,"count"=>1i64,"cell"=>varray![-1i64,-1i64],"to"=>"pg_backpack"},
     ) else {
         return Variant::nil();
     };
     if check {
-        manager.call("validate", vslice![op])
+        inventory_runtime::validate(&mut manager, &op)
     } else {
-        manager.call("apply", vslice![op, StringName::from("server")])
+        inventory_runtime::apply(&mut manager, &mut op, &StringName::from("server"))
     }
 }
 

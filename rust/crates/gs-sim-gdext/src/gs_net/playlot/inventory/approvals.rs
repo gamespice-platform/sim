@@ -1,7 +1,7 @@
 //! Playlot's sequenced inventory protocol. A lost reply rewinds newer
 //! predictions before the confirmed operation is inserted and replayed.
 use super::{GSSimPlaylotInventory, Obj, Stock, answer, bags, flag, obj, resync, whole};
-use crate::{gs_net::moderation, net_glue::add};
+use crate::{any_dict, gs_net::moderation, inventory_runtime, net_glue::add};
 use godot::prelude::*;
 static NET: Stock = Stock::new(
     "playlot_inventory_net.gd",
@@ -65,13 +65,17 @@ pub(super) fn serve(
     let Some(mut bags) = obj(inventory, "inventory") else {
         return;
     };
-    let (Some(mut manager), Some(op)) = (bags::player(&mut bags, key), bags::operation(row)) else {
+    let (Some(mut manager), Some(mut op)) = (
+        bags::player(&mut bags, key),
+        inventory_runtime::operation(row),
+    ) else {
         return;
     };
     inventory.set("_applying_client", &true.to_variant());
-    let result = manager.call(
-        "apply",
-        vslice![op, StringName::from(&format!("u{session}"))],
+    let result = inventory_runtime::apply(
+        &mut manager,
+        &mut op,
+        &StringName::from(&format!("u{session}")),
     );
     inventory.set("_applying_client", &false.to_variant());
     reply(inventory, peer, seq, ok(&result), &reason(&result));
@@ -112,10 +116,14 @@ pub(super) fn buy(inventory: &mut Obj, peer: i64, session: i64, item: &StringNam
     bags::give(&mut bags, &key, item, false)
 }
 fn apply(manager: &mut Obj, row: &VarDictionary) -> bool {
-    let Some(op) = bags::operation(row) else {
+    let Some(mut op) = inventory_runtime::operation(row) else {
         return false;
     };
-    ok(&manager.call("apply", vslice![op]))
+    ok(&inventory_runtime::apply(
+        manager,
+        &mut op,
+        &StringName::from("local"),
+    ))
 }
 fn rewind(inventory: &mut Obj, manager: &mut Obj, queue: &Array<VarDictionary>) {
     if NET.own(inventory) & 16 != 0 {
@@ -125,7 +133,7 @@ fn rewind(inventory: &mut Obj, manager: &mut Obj, queue: &Array<VarDictionary>) 
     for index in (0..queue.len()).rev() {
         let row = queue.at(index);
         if !row.at("lost").booleanize() {
-            manager.call("rollback", &[row.at("op")]);
+            inventory_runtime::rollback(manager, &any_dict::element(&row.at("op")));
         }
     }
 }
@@ -174,7 +182,7 @@ pub(super) fn received(inventory: &mut Obj, seq: i64, accepted: bool, reason: &G
         return;
     }
     if accepted && index == 0 {
-        manager.call("confirm", &[op]);
+        inventory_runtime::confirm(&mut manager, &any_dict::element(&op));
         queue.remove(0);
         add(inventory, "confirmed_count", 1);
         return;
@@ -192,7 +200,7 @@ pub(super) fn received(inventory: &mut Obj, seq: i64, accepted: bool, reason: &G
         let landed = apply(&mut manager, &op.to());
         inventory.set("_replaying", &false.to_variant());
         if landed {
-            manager.call("confirm", &[op]);
+            inventory_runtime::confirm(&mut manager, &any_dict::element(&op));
             add(inventory, "confirmed_count", 1);
         } else {
             diverged = true;
@@ -220,7 +228,7 @@ pub(super) fn adopt(inventory: &mut Obj, through: i64, document: &VarDictionary)
     let Some(mut manager) = bags::local(inventory) else {
         return;
     };
-    let result = manager.call("adopt", vslice![document]);
+    let result = inventory_runtime::adopt(&mut manager, document);
     if !ok(&result) {
         godot_warn!("The server's bag would not load: {}", reason(&result));
         return;

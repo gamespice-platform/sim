@@ -1,326 +1,89 @@
-//! The inventory grid's drag preview. The final drop goes through the
-//! authoritative operation path, including the game's veto and history.
+//! The inventory: validation, application, prediction and rewinding of its ops, the
+//! document's geometry and weight, and the grid's drag preview. The state stays in the
+//! script objects; nothing is held here between calls.
+use crate::gs_net::moderation;
 use crate::stock::Stock;
-use godot::builtin::AnyArray;
 use godot::classes::{Button, Control, IButton, IControl};
 use godot::prelude::*;
 
+mod api;
+mod grid;
+mod history;
+mod ops;
+mod perform;
+
+use grid::{cell, count, entries, is_slots, name};
+pub(crate) use history::{adopt, apply, confirm, operation, rollback};
+pub(crate) use ops::validate;
+
 type Obj = Gd<Object>;
 static PANEL: Stock = Stock::new("gs_inv_panel.gd", &["may_drop", "do_drop", "note_pickup"]);
-static MANAGER: Stock = Stock::new(
-    "gs_inv_manager.gd",
-    &[
-        "validate",
-        "_validate_move",
-        "_validate_weight",
-        "_container",
-        "_entry",
-    ],
-);
-static CATALOGUE: Stock = Stock::new("gs_inv_catalogue.gd", &["find", "_ensure_index"]);
-static DOCUMENT: Stock = Stock::new(
-    "gs_inv_doc.gd",
-    &[
-        "can_nest",
-        "get_container",
-        "overloaded_by",
-        "depth_of",
-        "height_of",
-        "_parent_of",
-        "is_within",
-        "weight_of",
-    ],
-);
-static CONTAINER: Stock = Stock::new(
-    "gs_inv_container.gd",
-    &[
-        "fits",
-        "occupied_cells",
-        "cells_of",
-        "total_weight",
-        "within_weight",
-    ],
-);
-static ITEM: Stock = Stock::new("gs_inv_item.gd", &["has_tag", "fits_slot_tag", "footprint"]);
 
-fn stock(rule: &Stock, node: &Obj) -> bool {
-    rule.extends(node) && rule.own(node) == 0
+fn success(value: &Variant) -> Variant {
+    moderation::success(value.clone()).to_variant()
 }
-fn name(row: &VarDictionary, key: &str) -> StringName {
-    row.get(key).map_or_else(StringName::default, |value| {
-        StringName::from(&value.stringify())
-    })
+fn fail(code: &str, message: &str, detail: &str) -> Variant {
+    moderation::fail(code, message, detail).to_variant()
 }
-fn cell(row: &VarDictionary) -> Vector2i {
-    row.get("cell").map_or(Vector2i::ZERO, |v| v.to())
+fn ok(result: &Variant) -> bool {
+    result
+        .try_to::<Obj>()
+        .is_ok_and(|result| result.get("ok").booleanize())
 }
-fn count(row: &VarDictionary) -> i64 {
-    row.get("count").map_or(1, |v| v.to())
-}
-fn footprint(item: &Obj, rotated: bool) -> Vector2i {
-    let size = item.get("size").to::<Vector2i>();
-    if rotated && item.get("rotatable").booleanize() {
-        Vector2i::new(size.y, size.x)
-    } else {
-        size
-    }
-}
-fn carries(item: &Obj) -> bool {
-    item.get("kind").to::<i64>() == 2
-}
-
-struct Grid {
-    catalog: VarDictionary,
-    containers: VarDictionary,
-    parents: VarDictionary,
-    max_depth: usize,
-}
-
-impl Grid {
-    fn open(manager: &Obj) -> Option<Self> {
-        let doc = manager.get("doc").try_to::<Obj>().ok()?;
-        let catalogue = manager.get("catalogue").try_to::<Obj>().ok()?;
-        if !stock(&DOCUMENT, &doc) || !stock(&CATALOGUE, &catalogue) {
-            return None;
-        }
-        let mut catalog = catalogue.get("_by_id").to::<VarDictionary>();
-        let items = catalogue.get("items").to::<AnyArray>();
-        if catalog.len() != items.len() {
-            catalog.clear();
-            for value in items.iter_shared() {
-                if let Ok(item) = value.try_to::<Obj>() {
-                    catalog.set(&item.get("id"), &item);
-                }
-            }
-        }
-        Some(Self {
-            catalog,
-            containers: doc.get("containers").to(),
-            parents: doc.get("parents").to(),
-            max_depth: doc.get("max_depth").to::<i64>().max(0) as usize,
-        })
-    }
-
-    fn bag(&self, id: &StringName) -> Option<Obj> {
-        self.containers.get(id)?.try_to().ok()
-    }
-    fn item(&self, row: &VarDictionary) -> Option<Obj> {
-        self.catalog.get(name(row, "item"))?.try_to().ok()
-    }
-
-    fn parent(&self, id: &StringName) -> Option<StringName> {
-        let record = self.parents.get(id)?.try_to::<VarDictionary>().ok()?;
-        Some(name(&record, "parent"))
-    }
-
-    fn chain(&self, id: &StringName) -> Vec<StringName> {
-        let mut path = vec![id.clone()];
-        while path.len() <= self.parents.len() + 1 {
-            let Some(next) = self.parent(path.last().unwrap()) else {
-                break;
-            };
-            path.push(next);
-        }
-        path
-    }
-
-    fn nests(&self, child: &StringName, to: &StringName) -> bool {
-        let above = self.chain(to);
-        if above.contains(child) {
-            return false;
-        }
-        if self.max_depth == 0 {
-            return true;
-        }
-        let deepest = self
-            .parents
-            .keys_array()
-            .iter_shared()
-            .filter_map(|v| {
-                let id = v.try_to::<StringName>().ok()?;
-                self.chain(&id).iter().position(|parent| parent == child)
-            })
-            .max()
-            .unwrap_or(0);
-        above.len() + deepest <= self.max_depth
-    }
-
-    fn weight(&self, id: &StringName, limit: usize) -> Option<f64> {
-        let Some(bag) = self.bag(id) else {
-            return Some(0.);
-        };
-        if limit == 0 || !stock(&CONTAINER, &bag) {
-            return None;
-        }
-        let mut weight = 0.;
-        for (_, value) in bag.get("entries").to::<VarDictionary>().iter_shared() {
-            let row = value.try_to::<VarDictionary>().ok()?;
-            let Some(item) = self.item(&row) else {
-                continue;
-            };
-            weight += item.get("weight").to::<f64>() * count(&row) as f64;
-            if carries(&item) {
-                weight += self.weight(&name(&row, "child"), limit - 1)?;
-            }
-        }
-        Some(weight)
-    }
-
-    fn fits(
-        &self,
-        bag: &Obj,
-        item: &Obj,
-        at: Vector2i,
-        rotated: bool,
-        ignore: i64,
-    ) -> Option<bool> {
-        let accepts = bag.get("accepts").to::<Array<StringName>>();
-        if !accepts.is_empty() {
-            let tags = item.get("tags").to::<Array<StringName>>();
-            let slots = item.get("slot_tags").to::<Array<StringName>>();
-            if !accepts
-                .iter_shared()
-                .any(|tag| tags.contains(&tag) || slots.contains(&tag))
-            {
-                return Some(false);
-            }
-        }
-        let entries = bag.get("entries").to::<VarDictionary>();
-        if bag.get("shape").to::<i64>() == 1 {
-            if at.x < 0 || at.x >= bag.get("slots").to::<i32>() {
-                return Some(false);
-            }
-            return Some(
-                !entries
-                    .iter_shared()
-                    .any(|(key, row)| key.to::<i64>() != ignore && cell(&row.to()).x == at.x),
-            );
-        }
-        let size = footprint(item, rotated);
-        if at.x < 0
-            || at.y < 0
-            || i64::from(at.x) + i64::from(size.x) > bag.get("width").to::<i64>()
-            || i64::from(at.y) + i64::from(size.y) > bag.get("height").to::<i64>()
-        {
-            return Some(false);
-        }
-        let region = Rect2i::new(at, size);
-        for (uid, record) in entries.iter_shared() {
-            if uid.to::<i64>() == ignore {
-                continue;
-            }
-            let row = record.try_to::<VarDictionary>().ok()?;
-            let Some(other) = self.item(&row) else {
-                continue;
-            };
-            if !stock(&ITEM, &other) {
-                return None;
-            }
-            let rotated = row.get("rotated").is_some_and(|v| v.booleanize());
-            if region.intersects(Rect2i::new(cell(&row), footprint(&other, rotated))) {
-                return Some(false);
-            }
-        }
-        Some(true)
-    }
-
-    fn may_move(
-        &self,
-        from: &StringName,
-        to: &StringName,
-        uid: i64,
-        at: Vector2i,
-        rotated: bool,
-    ) -> Option<bool> {
-        let (Some(source), Some(target)) = (self.bag(from), self.bag(to)) else {
-            return Some(false);
-        };
-        if !stock(&CONTAINER, &target) || !stock(&CONTAINER, &source) {
-            return None;
-        }
-        let Some(row) = source
-            .get("entries")
-            .to::<VarDictionary>()
-            .get(uid)
-            .and_then(|v| v.try_to::<VarDictionary>().ok())
-        else {
-            return Some(false);
-        };
-        let Some(item) = self.item(&row) else {
-            return Some(false);
-        };
-        if !stock(&ITEM, &item) {
-            return None;
-        }
-        let child = name(&row, "child");
-        if carries(&item) && !child.is_empty() && !self.nests(&child, to) {
-            return Some(false);
-        }
-        let same = from == to;
-        if !self.fits(&target, &item, at, rotated, if same { uid } else { 0 })? {
-            return Some(false);
-        }
-        if same {
-            return Some(true);
-        }
-        let limit = self.containers.len() + 1;
-        let mut added = item.get("weight").to::<f64>() * count(&row) as f64;
-        if carries(&item) {
-            added += self.weight(&child, limit)?;
-        }
-        let held = self.chain(from);
-        for id in self.chain(to) {
-            if held.contains(&id) {
-                break;
-            }
-            let Some(bag) = self.bag(&id) else { break };
-            if !stock(&CONTAINER, &bag) {
-                return None;
-            }
-            let cap = bag.get("weight_cap").to::<f64>();
-            if cap > 0. && self.weight(&id, limit)? + added > cap + 0.0001 {
-                return Some(false);
-            }
-        }
-        Some(true)
+/// `int()` as the scripts have it: JSON gives whole numbers back as floats.
+fn int(value: &Variant) -> i64 {
+    match value.get_type() {
+        VariantType::INT => value.to(),
+        VariantType::FLOAT => value.to::<f64>() as i64,
+        VariantType::BOOL => i64::from(value.booleanize()),
+        VariantType::STRING | VariantType::STRING_NAME => value.stringify().to_int(),
+        _ => 0,
     }
 }
 
+/// A manager's whole document as plain data.
 pub(crate) fn document(manager: &mut Obj) -> VarDictionary {
     static MANAGER: Stock = Stock::new("gs_inv_manager.gd", &["to_dictionary"]);
-    static DOC: Stock = Stock::new("gs_inv_doc.gd", &["to_dictionary"]);
-    static BAG: Stock = Stock::new("gs_inv_container.gd", &["to_dictionary"]);
-    if !stock(&MANAGER, manager) {
+    if MANAGER.own(manager) != 0 {
         return manager.call("to_dictionary", &[]).to();
     }
-    let Ok(mut doc) = manager.get("doc").try_to::<Obj>() else {
-        return VarDictionary::new();
-    };
-    if !stock(&DOC, &doc) {
+    manager
+        .get("doc")
+        .try_to::<Obj>()
+        .map(|mut doc| record(&mut doc))
+        .unwrap_or_default()
+}
+/// The document as plain data, through a game's own `to_dictionary` where it has one.
+fn record(doc: &mut Obj) -> VarDictionary {
+    static DOC: Stock = Stock::new("gs_inv_doc.gd", &["to_dictionary"]);
+    if DOC.own(doc) != 0 {
         return doc.call("to_dictionary", &[]).to();
     }
+    snapshot(doc)
+}
+/// `GSInvDoc.to_dictionary` itself. A cell goes out as two numbers: a `Vector2i` does
+/// not survive JSON.
+fn snapshot(doc: &Obj) -> VarDictionary {
     let mut bags = VarDictionary::new();
-    for (id, record) in doc.get("containers").to::<VarDictionary>().iter_shared() {
-        let Ok(mut bag) = record.try_to::<Obj>() else {
+    for (id, held) in doc.get("containers").to::<VarDictionary>().iter_shared() {
+        let Ok(bag) = held.try_to::<Obj>() else {
             continue;
         };
-        if !stock(&BAG, &bag) {
-            bags.set(&id.stringify(), bag.call("to_dictionary", &[]));
-            continue;
-        }
-        let mut entries = VarDictionary::new();
-        for (uid, value) in bag.get("entries").to::<VarDictionary>().iter_shared() {
+        let mut rows = VarDictionary::new();
+        for (uid, value) in entries(&bag).iter_shared() {
             let mut row = value.to::<VarDictionary>().duplicate_deep();
             let at = cell(&row);
             row.set("cell", varray![at.x, at.y]);
-            entries.set(&uid.stringify(), row);
+            rows.set(&uid.stringify(), row);
         }
-        let shape = if bag.get("shape").to::<i64>() == 1 {
-            "slots"
-        } else {
-            "grid"
-        };
-        bags.set(&id.stringify(),vdict!{"id"=>bag.get("id").stringify(),"shape"=>shape,"entries"=>entries,"next_uid"=>bag.get("_next_uid")});
+        let shape = if is_slots(&bag) { "slots" } else { "grid" };
+        bags.set(
+            &id.stringify(),
+            vdict! {
+                "id" => bag.get("id").stringify(), "shape" => shape,
+                "entries" => rows, "next_uid" => bag.get("_next_uid")
+            },
+        );
     }
     let mut parents = VarDictionary::new();
     for (id, value) in doc.get("parents").to::<VarDictionary>().iter_shared() {
@@ -328,57 +91,72 @@ pub(crate) fn document(manager: &mut Obj) -> VarDictionary {
         let parent = row
             .get("parent")
             .map_or_else(GString::new, |v| v.stringify());
-        let uid = row.get("uid").map_or(0, |v| v.to::<i64>());
-        parents.set(&id.stringify(), vdict! {"parent"=>parent,"uid"=>uid});
+        let uid = row.get("uid").map_or(0, |v| int(&v));
+        parents.set(&id.stringify(), vdict! {"parent" => parent, "uid" => uid});
     }
-    vdict! {"containers"=>bags,"parents"=>parents,"max_depth"=>doc.get("max_depth"),"next_child"=>doc.get("_next_child")}
+    vdict! {
+        "containers" => bags, "parents" => parents,
+        "max_depth" => doc.get("max_depth"), "next_child" => doc.get("_next_child")
+    }
 }
 
 pub(crate) fn count_of(manager: &Obj, item: &StringName) -> i64 {
     static DOC: Stock = Stock::new("gs_inv_doc.gd", &["count_of"]);
-    static BAG: Stock = Stock::new("gs_inv_container.gd", &["count_of"]);
     let Ok(mut doc) = manager.get("doc").try_to::<Obj>() else {
         return 0;
     };
-    if !stock(&DOC, &doc) {
+    if DOC.own(&doc) != 0 {
         return doc.call("count_of", vslice![item]).to();
     }
-    let mut total = 0;
-    for (_, record) in doc.get("containers").to::<VarDictionary>().iter_shared() {
-        let Ok(mut bag) = record.try_to::<Obj>() else {
-            continue;
-        };
-        if !stock(&BAG, &bag) {
-            total += bag.call("count_of", vslice![item]).to::<i64>();
-            continue;
-        }
-        for (_, entry) in bag.get("entries").to::<VarDictionary>().iter_shared() {
-            let row = entry.to::<VarDictionary>();
-            if name(&row, "item") == *item {
-                total += count(&row);
+    doc_count(&doc, item)
+}
+fn doc_count(doc: &Obj, item: &StringName) -> i64 {
+    static BAG: Stock = Stock::new("gs_inv_container.gd", &["count_of"]);
+    doc.get("containers")
+        .to::<VarDictionary>()
+        .iter_shared()
+        .filter_map(|(_, held)| held.try_to::<Obj>().ok())
+        .map(|mut bag| {
+            if BAG.own(&bag) != 0 {
+                bag.call("count_of", vslice![item]).to()
+            } else {
+                bag_count(&bag, item)
             }
-        }
-    }
-    total
+        })
+        .sum()
+}
+fn bag_count(bag: &Obj, item: &StringName) -> i64 {
+    entries(bag)
+        .iter_shared()
+        .filter_map(|(_, entry)| entry.try_to::<VarDictionary>().ok())
+        .filter(|row| name(row, "item") == *item)
+        .map(|row| count(&row))
+        .sum()
 }
 
+/// Whether a drop would be accepted; `None` when a game's own script has to say.
 fn legal(panel: &Obj, data: &VarDictionary, at: Vector2i) -> Option<bool> {
-    if !stock(&PANEL, panel) || PANEL.own(panel) & 1 != 0 {
+    if !PANEL.extends(panel) || PANEL.own(panel) & 1 != 0 {
         return None;
     }
     let Ok(manager) = panel.get("manager").try_to::<Obj>() else {
         return Some(false);
     };
-    if !stock(&MANAGER, &manager) {
-        return None;
-    }
-    let Some(uid) = data.get("uid").and_then(|v| v.try_to::<i64>().ok()) else {
+    let Some(uid) = data.get("uid") else {
         return Some(false);
     };
-    let from = name(data, "from");
-    let to = panel.get("container_id").to::<StringName>();
-    let rotated = data.get("rotated").is_some_and(|v| v.booleanize());
-    Grid::open(&manager)?.may_move(&from, &to, uid, at, rotated)
+    let op = ops::Op {
+        kind: ops::MOVE,
+        from: name(data, "from"),
+        uid: int(&uid),
+        to: panel.get("container_id").to(),
+        at,
+        rotated: data.get("rotated").is_some_and(|v| v.booleanize()),
+        onto: 0,
+        count: 1,
+        item: StringName::default(),
+    };
+    ops::may_move(&manager, &op)
 }
 
 #[derive(GodotClass)]
