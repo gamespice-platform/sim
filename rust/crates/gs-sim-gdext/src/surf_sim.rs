@@ -289,7 +289,7 @@ impl Runner {
         if score.method_name() == Some(StringName::from("score"))
             && let Some(course) = score.object()
             && COURSE.extends(&course)
-            && COURSE.own(&course) == 0
+            && scored(&course)
         {
             let pos = at(&slot.c, 0);
             let vel = at(&slot.c, 3);
@@ -311,10 +311,33 @@ impl Runner {
     }
 }
 
+/// Whether the course scores a state the stock way, or Airdrift's.
+fn scored(course: &Obj) -> bool {
+    #[cfg(feature = "airdrift")]
+    if crate::airdrift_port::course::scores(course) {
+        return true;
+    }
+    COURSE.own(course) == 0
+}
+
+/// Airdrift's guide in place of the stock one: metres along it on the floor plan, and what being under it costs.
+fn guided(course: &Obj, p: Vector3) -> Option<(f64, f64)> {
+    #[cfg(feature = "airdrift")]
+    if crate::airdrift_port::course::scores(course) {
+        use crate::airdrift_port::course::{along, under_guide};
+        return Some((along(course, p)?, under_guide(course, p)));
+    }
+    let _ = (course, p);
+    None
+}
+
 fn worth(course: &Obj, p: Vector3, v: Vector3, unsupported: bool) -> f64 {
     let start = course.get("start").to::<Vector3>();
     let guide = course.get("guide").to::<PackedVector3Array>();
-    let progress = if guide.len() < 2 {
+    let own = guided(course, p);
+    let progress = if let Some((along, _)) = own {
+        along
+    } else if guide.len() < 2 {
         if course.get("toward_goal").booleanize() {
             let goal = course.get("goal_centre").to::<Vector3>();
             let distance = |a: Vector3| Vector2::new(goal.x - a.x, goal.z - a.z).length() as f64;
@@ -347,6 +370,7 @@ fn worth(course: &Obj, p: Vector3, v: Vector3, unsupported: bool) -> f64 {
         } else {
             0.0
         }
+        - own.map_or(0.0, |(_, under)| under)
 }
 
 fn step(sim: &Obj, s: &Obj, c: &Obj) -> i64 {

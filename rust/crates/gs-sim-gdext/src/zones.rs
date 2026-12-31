@@ -81,14 +81,14 @@ impl GSSimCourseZones {
 
     /// The event of one body: 0 none, 1 in a goal, 2 in a pit or falling too fast, 3 under [param floor_y].
     #[func]
-    fn event_of(&self, position: Vector3, velocity: Vector3, floor_y: f64) -> i64 {
+    pub(crate) fn event_of(&self, position: Vector3, velocity: Vector3, floor_y: f64) -> i64 {
         crate::calls::hit("GSSimCourseZones.event_of");
         i64::from(self.course.event_of(v3(position), velocity.y, floor_y))
     }
 
     /// [method event_of] for every body of a tick, a byte each; empty when the lists differ in length.
     #[func]
-    fn events(
+    pub(crate) fn events(
         &self,
         positions: PackedVector3Array,
         velocities: PackedVector3Array,
@@ -564,14 +564,14 @@ impl GSSimGuideLine {
 
     /// Metres along the line at its nearest place to [param position].
     #[func]
-    fn progress(&self, position: Vector3) -> f64 {
+    pub(crate) fn progress(&self, position: Vector3) -> f64 {
         crate::calls::hit("GSSimGuideLine.progress");
         self.line.progress(v3(position))
     }
 
     /// The line's height at that place; [param position]'s own without a line.
     #[func]
-    fn height(&self, position: Vector3) -> f64 {
+    pub(crate) fn height(&self, position: Vector3) -> f64 {
         crate::calls::hit("GSSimGuideLine.height");
         self.line.height(v3(position))
     }

@@ -131,6 +131,17 @@ fn walker(game: &mut Obj) -> Option<Obj> {
     Some(walk)
 }
 
+/// Whether the bots' course is another map's, or one is held with no map loaded.
+fn map_changed(bots: &Obj) -> bool {
+    let map = obj(bots, "game")
+        .and_then(|game| obj(&game, "maps"))
+        .and_then(|maps| obj(&maps, "current"));
+    match map {
+        Some(map) => map.get("id") != bots.get("_course_map"),
+        None => obj(bots, "course").is_some() || bots.get("mode").booleanize(),
+    }
+}
+
 fn bots(mut bots: Obj, delta: f64) {
     if !bots.get("ids").booleanize() {
         return;
@@ -141,9 +152,19 @@ fn bots(mut bots: Obj, delta: f64) {
     else {
         return;
     };
-    bots.call("_ensure_course", &[]);
-    bots.call("_step_nav", &[]);
-    let count = rides.bind().drive(bots.clone(), delta, 30.0, 6.0, 1.5);
+    if map_changed(&bots) {
+        bots.call("_ensure_course", &[]);
+    }
+    if flag(&bots, "_planning") {
+        bots.call("_step_nav", &[]);
+    }
+    let count = rides.bind().drive(
+        bots.clone(),
+        delta,
+        num(&bots, "RIDE_SECONDS"),
+        num(&bots, "SETTLE_SECONDS"),
+        num(&bots, "SETTLE_RADIUS"),
+    );
     if let Some(mut route) = obj(&bots, "AirdriftRouteBot") {
         route.set(
             "native_driven",

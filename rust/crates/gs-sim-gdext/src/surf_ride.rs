@@ -174,6 +174,10 @@ fn event(k: &Keys, course: &mut Obj, state: &Obj, p: Vector3) -> i64 {
             .try_to()
             .unwrap_or(EVENT_NONE);
     }
+    #[cfg(feature = "airdrift")]
+    if let Some(event) = crate::airdrift_port::course::event(course, state) {
+        return event;
+    }
     boxes_event(k, course, state, p)
 }
 
@@ -347,6 +351,12 @@ impl GSSimSurfRide {
     #[func]
     fn event_at(&self, course: Obj, state: Obj) -> i64 {
         crate::calls::hit("GSSimSurfRide.event_at");
+        #[cfg(feature = "airdrift")]
+        if let Some(event) =
+            crate::airdrift_port::course::event(&mut course.clone(), &state)
+        {
+            return event;
+        }
         KEYS.with(|k| {
             let at: Vector3 = read(&state, &k.position);
             boxes_event(k, &course, &state, at)

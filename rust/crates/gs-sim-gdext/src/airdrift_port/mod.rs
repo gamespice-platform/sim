@@ -15,6 +15,7 @@
     feature = "figure"
 ))]
 mod client;
+pub(crate) mod course;
 mod crew;
 mod keys;
 #[cfg(all(

@@ -29,7 +29,7 @@ const GROUND: i64 = 0;
 
 names!(Keys {
     _book, _f, _finish, _native_routes, _on_ride_over, _pull, _riders, _wedged, air_accelerate, buttons,
-    command, controller, course, events_native, game, gravity, ids, max_air_wish_speed, max_slope_angle, max_speed,
+    command, controller, course, game, gravity, ids, max_air_wish_speed, max_slope_angle, max_speed,
     motion = "move", native, native_slot, pilot, pitch, players, route, slot, start, state, tick_rate, tunables, yaw,
 });
 
@@ -238,13 +238,7 @@ impl GSSimAirdriftRides {
         }
         let places: PackedVector3Array = rows.iter().map(|r| r.at).collect();
         let speeds: PackedVector3Array = rows.iter().map(|r| r.velocity).collect();
-        let events: PackedByteArray = course
-            .call(
-                &k.events_native,
-                &[places.to_variant(), speeds.to_variant()],
-            )
-            .try_to()
-            .unwrap_or_default();
+        let events = super::course::events(&mut course, &places, &speeds);
         // Every bot is judged before any is driven: only a ride that ended moves one here, and that one was judged.
         let over: Vec<bool> = rows
             .iter()
