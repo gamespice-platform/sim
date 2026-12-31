@@ -178,6 +178,13 @@ impl Row {
     /// A method's answer; `None` without its object.
     fn asked(&self, from: &Obj, with: Option<&Variant>) -> Option<Variant> {
         let mut holder = self.source.holder(from)?;
+        if self.source.last == "is_carrying" && with.is_none() {
+            static GRAB: crate::stock::Stock =
+                crate::stock::Stock::new("gs_grav_gun.gd", &["is_carrying"]);
+            if GRAB.extends(&holder) && GRAB.own(&holder) == 0 {
+                return Some(holder.get("carried").try_to::<Obj>().is_ok().to_variant());
+            }
+        }
         Some(match with {
             Some(a) => holder.call(&self.source.last, std::slice::from_ref(a)),
             None => holder.call(&self.source.last, &[]),

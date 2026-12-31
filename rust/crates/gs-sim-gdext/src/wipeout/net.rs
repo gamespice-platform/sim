@@ -11,7 +11,15 @@ use gs_sim_snapshot::Writer;
 type Obj = Gd<Object>;
 static BRIDGE: Stock = Stock::new(
     "wo_net_bridge.gd",
-    &["ensure_game_ticked", "client_tick", "_clock_body"],
+    &[
+        "ensure_game_ticked",
+        "client_tick",
+        "_clock_body",
+        "server_tick",
+        "_broadcast",
+        "_tell",
+        "peer_for_player",
+    ],
 );
 static PLAYER: Stock = Stock::new(
     "wo_player_net.gd",
@@ -133,6 +141,63 @@ fn clock(game: &mut Obj) -> PackedByteArray {
     PackedByteArray::from(writer.bytes.as_slice())
 }
 
+pub(crate) fn server_tick(bridge: &mut Obj, tick: i64) -> bool {
+    if !BRIDGE.extends(bridge) || BRIDGE.own(bridge) & 8 != 0 {
+        return false;
+    }
+    server(bridge, tick);
+    true
+}
+
+static MANAGER: Stock = Stock::new("gs_net_manager.gd", &["send"]);
+
+fn tell(bridge: &mut Obj, peer: i64, kind: i64, body: &PackedByteArray) {
+    if peer <= 0 || body.is_empty() {
+        return;
+    }
+    if BRIDGE.own(bridge) & 32 != 0 {
+        bridge.call("_tell", vslice![peer, kind, body]);
+        return;
+    }
+    let Some(mut net) = child(bridge, "net") else {
+        return;
+    };
+    let Some(mut class) = child(bridge, "_event_type") else {
+        return;
+    };
+    let message = class.call("new", vslice![kind, body]);
+    if !MANAGER.extends(&net) || MANAGER.own(&net) != 0 {
+        net.call("send", vslice![message, peer]);
+        return;
+    }
+    let (Some(result), Some(probe)) = (child(&net, "_packet_result"), child(&net, "_packet_probe"))
+    else {
+        return;
+    };
+    crate::net_packets::GSSimNetPackets {}.send(
+        net,
+        message,
+        peer,
+        crate::net_bits::stream::GSSimNetWriter::new_gd().upcast(),
+        result,
+        probe,
+    );
+}
+
+fn broadcast(bridge: &mut Obj, kind: i64, body: PackedByteArray) {
+    if BRIDGE.own(bridge) & 16 != 0 {
+        bridge.call("_broadcast", vslice![kind, body]);
+        return;
+    }
+    if !child(bridge, "net").is_some_and(|net| flag(&net, "is_server")) {
+        return;
+    }
+    let peers = bridge.get("_ready_peers").to::<VarDictionary>();
+    for peer in peers.keys_array().iter_shared() {
+        tell(bridge, peer.try_to().unwrap_or_default(), kind, &body);
+    }
+}
+
 fn server(bridge: &mut Obj, tick: i64) {
     bridge.set("_tick", &tick.to_variant());
     bridge.set("_game_ticked_for", &(-1i64).to_variant());
@@ -164,7 +229,7 @@ fn server(bridge: &mut Obj, tick: i64) {
         } else {
             bridge.call("_clock_body", &[]).to::<PackedByteArray>()
         };
-        bridge.call("_broadcast", vslice![7i64, body]);
+        broadcast(bridge, 7, body);
     }
 }
 
@@ -239,6 +304,50 @@ pub(super) fn client_tick(
 
 #[godot_api(secondary)]
 impl GSSimWipeoutWatch {
+    #[func]
+    fn hit_landed(
+        &self,
+        id: StringName,
+        point: Vector3,
+        killed: bool,
+        headshot: bool,
+        mut bridge: Obj,
+    ) {
+        let id = id.to_string();
+        let session = id
+            .strip_prefix('u')
+            .unwrap_or(&id)
+            .parse::<i64>()
+            .unwrap_or_default();
+        let peer = if BRIDGE.own(&bridge) & 64 != 0 {
+            bridge
+                .call("peer_for_player", vslice![session])
+                .try_to()
+                .unwrap_or_default()
+        } else {
+            bridge
+                .get("_peer_of_player")
+                .to::<VarDictionary>()
+                .get(session)
+                .and_then(|peer| peer.try_to().ok())
+                .unwrap_or_default()
+        };
+        if peer <= 0 {
+            return;
+        }
+        let mut writer = Writer::default();
+        for value in [point.x, point.y, point.z] {
+            writer.write_float32(f64::from(value))
+        }
+        writer.write_bits(i64::from(killed), 1);
+        writer.write_bits(i64::from(headshot), 1);
+        tell(
+            &mut bridge,
+            peer,
+            19,
+            &PackedByteArray::from(writer.bytes.as_slice()),
+        );
+    }
     #[func]
     fn tick_server(mut bridge: Obj, tick: i64) {
         server(&mut bridge, tick);

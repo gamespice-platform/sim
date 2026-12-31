@@ -21,10 +21,21 @@ pub struct GSSimRoundModule {}
 #[godot_api]
 impl GSSimRoundModule {
     #[func]
-    fn game_tick(mut module: Obj, delta: f64, roster_interval: f64) {
+    pub(crate) fn game_tick(mut module: Obj, delta: f64, roster_interval: f64) {
         crate::calls::hit("GSSimRoundModule.game_tick");
         if let Some(mut vote) = obj(&module, "vote") {
-            vote.call("advance", &[delta.to_variant()]);
+            static DIRECTOR: crate::stock::Stock =
+                crate::stock::Stock::new("gs_vote_director.gd", &["advance"]);
+            if DIRECTOR.extends(&vote) && DIRECTOR.own(&vote) == 0 {
+                if let Ok(native) = vote
+                    .get("_native_tick")
+                    .try_to::<Gd<crate::vote_tick::GSSimVoteTick>>()
+                {
+                    crate::vote_tick::GSSimVoteTick::advance(native, vote, delta);
+                }
+            } else {
+                vote.call("advance", &[delta.to_variant()]);
+            }
         }
         let since = module
             .get("_since_roster_check")
@@ -37,13 +48,17 @@ impl GSSimRoundModule {
             &(if due { 0.0 } else { since }).to_variant(),
         );
         if due {
+            #[cfg(all(feature = "course", feature = "hazards", feature = "survivors"))]
+            if crate::wipeout::module::due(&mut module) {
+                return;
+            }
             module.call("_keep_the_round_full", &[]);
             module.call("_note_pings", &[]);
         }
     }
 
     #[func]
-    fn note_pings(module: Obj) {
+    pub(crate) fn note_pings(module: Obj) {
         crate::calls::hit("GSSimRoundModule.note_pings");
         let (Some(world), Some(server)) = (obj(&module, "game"), obj(&module, "server")) else {
             return;

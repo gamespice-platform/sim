@@ -461,16 +461,17 @@ impl GSSimSeatWire {
     fn fitted(&self, arsenal: &Obj, slot: &Obj) -> Option<i64> {
         let n = &self.names;
         let mut parts = field::<Obj>(arsenal, &n.attachments)?;
-        let fitting = slot.get(&n.fitting);
-        if fitting.is_nil() {
+        let mut fitting = field::<Obj>(slot, &n.fitting)?;
+        let id = crate::gs_weapon::inventory::slot_id(slot);
+        let gun = crate::gs_weapon::inventory::definition(arsenal, &id)?;
+        if crate::gs_weapon::fitting::bits(&mut parts, &gun) > FITTED {
             return None;
         }
-        let id = slot.clone().call(&n.id, &[]);
-        let gun = field::<Obj>(arsenal, &n.catalogue)?.call(&n.get_def, &[id]);
-        if gun.is_nil() || whole(&parts.call(&n.code_bits, std::slice::from_ref(&gun))) > FITTED {
-            return None;
-        }
-        Some(whole(&parts.call(&n.encode, &[gun, fitting])))
+        Some(crate::gs_weapon::fitting::encode(
+            &mut parts,
+            &gun,
+            &mut fitting,
+        ))
     }
 
     /// The snapshot's movement into the controller's state: the rewind half of reconciliation. Gives the position.

@@ -103,7 +103,7 @@ impl GSSimVoteTick {
     /// One tick of [param director] (a `GSVoteDirector`) and its clock. No borrow is held across a script call, so a
     /// handler may open, close or extend.
     #[func(gd_self)]
-    fn advance(this: Gd<Self>, mut director: Obj, delta: f64) {
+    pub(crate) fn advance(this: Gd<Self>, mut director: Obj, delta: f64) {
         crate::calls::hit("GSSimVoteTick.advance");
         let Some(rules) = obj(&director, "rules") else {
             return;

@@ -163,9 +163,45 @@ impl GSSimGameFrame {
         if let Some(mut bridge) = obj(&module, "bridge")
             && bridge.has_method("server_tick")
         {
-            bridge.call("server_tick", std::slice::from_ref(&tick));
+            #[cfg(all(
+                feature = "course",
+                feature = "hazards",
+                feature = "net_bits",
+                feature = "snapshot",
+                feature = "killview",
+                feature = "motor",
+                feature = "players",
+                feature = "events",
+                feature = "weapon",
+                feature = "present",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            let handled = crate::wipeout::net::server_tick(&mut bridge, tick.to::<i64>());
+            #[cfg(not(all(
+                feature = "course",
+                feature = "hazards",
+                feature = "net_bits",
+                feature = "snapshot",
+                feature = "killview",
+                feature = "motor",
+                feature = "players",
+                feature = "events",
+                feature = "weapon",
+                feature = "present",
+                feature = "net_pack",
+                feature = "weapon_net"
+            )))]
+            let handled = false;
+            if !handled {
+                bridge.call("server_tick", std::slice::from_ref(&tick));
+            }
         }
         if own & GAME_TICK != 0 {
+            #[cfg(all(feature = "course", feature = "hazards", feature = "survivors"))]
+            if crate::wipeout::module::tick(&mut module, delta) {
+                return;
+            }
             module.call("_game_tick", &[tick, delta.to_variant()]);
         }
     }

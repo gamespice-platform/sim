@@ -76,7 +76,24 @@ static REQUEST: Stock = Stock::new(
     ],
 );
 
+static WIPEOUT: Stock = Stock::new(
+    "wo_event.gd",
+    &[
+        "_type_name",
+        "type_name",
+        "_write",
+        "write",
+        "_read",
+        "read",
+        "_validate",
+        "validate",
+    ],
+);
+
 fn arena(message: &Gd<Object>, mask: u32) -> Option<(&'static str, i64)> {
+    if WIPEOUT.extends(message) && WIPEOUT.own(message) & mask == 0 {
+        return Some(("wo.event", 4096));
+    }
     if EVENT.extends(message) && EVENT.own(message) & mask == 0 {
         return Some(("arena.event", 1 << 20));
     }

@@ -12,6 +12,8 @@ mod hands;
 mod io_bot;
 mod machines;
 pub(crate) mod map;
+#[cfg(feature = "survivors")]
+pub(crate) mod module;
 #[cfg(all(
     feature = "net_bits",
     feature = "snapshot",
