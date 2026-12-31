@@ -121,6 +121,10 @@ fn frame(hud: Gd<Control>, delta: f64) {
         return;
     };
     weapon(&obj, child(&player, "zee_rig"));
+    if let Some(block) = child(&obj, "timer_hud").and_then(|block| block.try_cast::<Control>().ok())
+    {
+        draw_timer(block, &player);
+    }
     let Some(props) = child(&game, "props") else {
         return;
     };
@@ -143,6 +147,9 @@ fn frame(hud: Gd<Control>, delta: f64) {
         ));
         if flag(&player, "creative") {
             parts.push("CREATIVE".to_owned());
+        }
+        if let Some(manager) = child(&obj, "_timer_manager") {
+            timer_parts(&mut parts, &game, &manager, &id);
         }
         let status: Callable = obj.get("status_fn").to();
         if status.is_valid()
@@ -368,5 +375,79 @@ pub(super) fn follow(hud: &Obj, hands: Option<Obj>) {
                 .to_variant(),
             );
         }
+    }
+}
+
+fn draw_timer(mut block: Gd<Control>, player: &Obj) {
+    let (Some(timer), Some(controller)) = (child(player, "timer"), child(player, "controller"))
+    else {
+        return;
+    };
+    let style = child(&timer, "style")
+        .map(|style| style.get("display_name").stringify())
+        .unwrap_or_default();
+    let speed =
+        super::state_of(player).map_or(0.0, |state| crate::script_answers::stance(&state).speed);
+    let mut stats = VarDictionary::new();
+    if let Some(source) = child(&controller, "stats") {
+        for field in [
+            "jumps",
+            "strafes",
+            "perfect_jumps",
+            "measured_jumps",
+            "max_speed",
+            "max_jump_speed",
+        ] {
+            stats.set(field, source.get(field));
+        }
+        let measures = source.get("sync_measures").to::<i64>();
+        let sync = if measures > 0 {
+            source.get("sync_hits").to::<i64>() as f64 / measures as f64
+        } else {
+            1.0
+        };
+        let ticks = source.get("ticks").to::<i64>();
+        let average = if ticks > 0 {
+            source.get("_speed_sum").to::<f64>() / ticks as f64
+        } else {
+            0.0
+        };
+        stats.set("sync", sync);
+        stats.set("avg_speed", average);
+    }
+    block.set("style_name", &style.to_variant());
+    block.set("run", &timer.get("run"));
+    block.set("speed", &speed.to_variant());
+    block.set("stats", &stats.to_variant());
+    block.queue_redraw();
+}
+
+fn timer_parts(parts: &mut Vec<String>, game: &Obj, manager: &Obj, id: &Variant) {
+    let records: AnyDictionary = game.get("_record_keys").to();
+    let key = records.get(id).unwrap_or_else(|| id.clone());
+    let players: AnyDictionary = manager.get("_players").to();
+    let Some(player) = players.get(&key).and_then(|v| object(&v)) else {
+        return;
+    };
+    if let Some(checkpoints) = child(&player, "checkpoints") {
+        let saved: AnyArray = checkpoints.get("saved").to();
+        if !saved.is_empty() {
+            parts.push(format!(
+                "cp {}/{}",
+                checkpoints.get("index").to::<i64>() + 1,
+                saved.len()
+            ));
+        }
+    }
+    if let Some(timer) = child(&player, "timer") {
+        if child(&timer, "run").is_some_and(|run| flag(&run, "used_checkpoints")) {
+            parts.push("PRACTICE".to_owned());
+        }
+        let track = timer.get("track").to::<i64>();
+        parts.push(match track {
+            0 => "Main".to_owned(),
+            1.. => format!("Bonus {track}"),
+            _ => format!("Track {track}"),
+        });
     }
 }
