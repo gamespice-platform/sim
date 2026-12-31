@@ -127,7 +127,7 @@ fn gate_in(body: &mut Gd<Object>, state: &Gd<Object>, delta: f64, k: &Names) -> 
             f[VELOCITY + 1] as f32,
             f[VELOCITY + 2] as f32,
         ],
-        alive: body.call(&k.is_alive, &[]).try_to().unwrap_or(false),
+        alive: body.call(&k.is_alive, &[]).try_to_relaxed().unwrap_or(false),
         delta,
     })
 }
@@ -329,7 +329,7 @@ pub(crate) fn crowd_play(
         };
         if child(&body, &k.held).is_some() {
             let told = body.get(&k._held_told_id).try_to().unwrap_or_default();
-            let charge = body.get(&k.mirror_charge).try_to().unwrap_or(0.0);
+            let charge = body.get(&k.mirror_charge).try_to_relaxed().unwrap_or(0.0);
             held::tell(&body, &told, held_bits(&body, k), charge);
         }
     }
@@ -350,7 +350,7 @@ pub(crate) fn crowd_play(
             body.set(&k._tail_told, &wants);
             this.bind_mut()
                 .rest
-                .set(id, wants.try_to().unwrap_or(false));
+                .set(id, wants.try_to_relaxed().unwrap_or(false));
         }
         if let Some(input) = gate_in(&mut body, &state, w.delta, k) {
             at.push(i);

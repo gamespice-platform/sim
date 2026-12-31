@@ -86,7 +86,7 @@ impl GSSimLitWorld {
         self.clock = INTERVAL;
         if !self.asked {
             self.asked = true;
-            if world.call("_ambient_count", &[]).try_to().unwrap_or(0i64) > 0 {
+            if world.call("_ambient_count", &[]).try_to_relaxed().unwrap_or(0i64) > 0 {
                 self.hold(world.get("_ambient").try_to().unwrap_or_default());
             }
         }

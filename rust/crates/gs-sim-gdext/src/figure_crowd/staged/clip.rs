@@ -33,7 +33,7 @@ fn played(k: &Kit, n: &Names, f: &mut Script) {
         .unwrap_or_default();
     let rate: f64 = wanted
         .get(1)
-        .and_then(|rate| rate.try_to().ok())
+        .and_then(|rate| rate.try_to_relaxed().ok())
         .unwrap_or(1.0);
     if field::<StringName>(f, &b.clip).is_some_and(|now| now == clip) {
         play::set_rate(k, f, rate);

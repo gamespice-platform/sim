@@ -221,7 +221,7 @@ impl GSSimHungerBody {
             let radius = held::<Object>(&npc, &self.keys.def).map_or(0.0, |def| {
                 let mass = masses
                     .get(&def.get(&self.keys.id))
-                    .and_then(|mass| mass.try_to::<f64>().ok())
+                    .and_then(|mass| mass.try_to_relaxed::<f64>().ok())
                     .unwrap_or_default();
                 (mass.max(1.0) / std::f64::consts::PI).sqrt() * RING
             });

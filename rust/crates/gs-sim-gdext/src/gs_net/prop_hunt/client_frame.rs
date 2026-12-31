@@ -426,6 +426,14 @@ impl GSSimPhClient {
 
 #[godot_api(secondary)]
 impl GSSimPhClient {
+    /// Whether the avatar's actions are off, polled each frame: behind a menu, or disguised (no figure to play on).
+    #[func(gd_self)]
+    fn actions_blocked(this: Gd<Self>) -> bool {
+        let host = this.upcast::<Object>();
+        crate::game_frame::GSSimGameFrame::platform_blocked(&host)
+            || obj(&host, "player")
+                .is_some_and(|player| crate::prophunt::world::requests::disguised(&player))
+    }
     #[func(gd_self)]
     fn _covered(this: Gd<Self>) -> bool {
         gate_shut(&this.upcast())

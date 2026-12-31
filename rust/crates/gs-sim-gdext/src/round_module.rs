@@ -56,7 +56,7 @@ impl GSSimRoundModule {
         }
         let since = module
             .get("_since_roster_check")
-            .try_to::<f64>()
+            .try_to_relaxed::<f64>()
             .unwrap_or_default()
             + delta;
         let due = since >= roster_interval;

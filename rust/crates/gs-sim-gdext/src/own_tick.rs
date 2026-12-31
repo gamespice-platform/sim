@@ -286,7 +286,7 @@ impl GSSimOwnTick {
             && self
                 .is_plain
                 .call(&[player.to_variant()])
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or(false);
         self.plain.borrow_mut().insert(id, plain);
         plain
@@ -500,7 +500,7 @@ impl GSSimOwnTick {
                 || f[COL_WALL_RUN] >= 0.0
                 || controller
                     .call(&k.has_external_velocity, &[])
-                    .try_to()
+                    .try_to_relaxed()
                     .unwrap_or(true)
         };
         let last = field(p, &k.body_last_tick)?;
@@ -779,7 +779,7 @@ impl GSSimOwnTick {
         owned.extend(self.thrown());
         owned.retain(|s| crate::held_slot::has_slot(&arsenal, *s));
         let current = crate::held_slot::current_slot(&arsenal)
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(-1);
         restrict(hand.0, hand.1, current, &owned)
     }
@@ -925,7 +925,7 @@ pub(crate) fn clock() -> i64 {
 }
 
 pub(crate) fn asks(obj: &Gd<Object>, question: &StringName) -> bool {
-    obj.clone().call(question, &[]).try_to().unwrap_or(false)
+    obj.clone().call(question, &[]).try_to_relaxed().unwrap_or(false)
 }
 
 fn covered(hulls: &AnyArray, feet: Vector3, height: f64, stand: f64, radius: f64) -> bool {

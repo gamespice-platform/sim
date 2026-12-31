@@ -20,7 +20,7 @@ pub(super) fn tick(host: &mut Obj) {
     for id in slowed.keys_array().iter_shared() {
         let until = slowed
             .get(&id)
-            .and_then(|v| v.try_to::<f64>().ok())
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
             .unwrap_or_default();
         let player = zz_asks::player(&game, &id);
         let Some(player) = player.filter(|p| now < until && zz_survivor::is_alive(p)) else {
@@ -120,7 +120,7 @@ impl GSSimZzMonsterHost {
         let mut slowed = host.get("_slowed").to::<VarDictionary>();
         let old = slowed
             .get(&victim)
-            .and_then(|v| v.try_to::<f64>().ok())
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
             .unwrap_or_default();
         slowed.set(&victim, old.max(zz_asks::now(&game) + seconds));
     }

@@ -132,6 +132,20 @@ pub struct GSSimFcRulesNode {
 }
 #[godot_api]
 impl GSSimFcRulesNode {
+    /// Whether the match is live, for the spectators' end-of-round rule.
+    #[func(gd_self)]
+    fn round_is_live(this: Gd<Self>) -> bool {
+        static MATCH: Stock = Stock::new("gs_match.gd", &["is_live"]);
+        let Some(mut played) = obj(&this.upcast(), "match_node") else {
+            return false;
+        };
+        if MATCH.extends(&played) && MATCH.own(&played) == 0 {
+            // `GSMatch.State.LIVE`.
+            played.get("state").to::<i64>() == 3
+        } else {
+            played.call("is_live", &[]).booleanize()
+        }
+    }
     #[func(gd_self)]
     fn apply_teams_text(this: Gd<Self>, text: GString) {
         teams_stock(&mut this.upcast(), text);

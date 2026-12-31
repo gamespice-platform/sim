@@ -126,7 +126,7 @@ pub(super) fn give_box(body: &Body, part: &mut Obj, bounds: Aabb) {
     box_.set_size(size);
     let ease = body
         .get_script()
-        .and_then(|s| s.get("contact_ease").try_to::<f64>().ok())
+        .and_then(|s| s.get("contact_ease").try_to_relaxed::<f64>().ok())
         .unwrap_or(0.1);
     if ease > 0.0 && !body.get("_in_flight").booleanize() {
         box_.set("custom_solver_bias", &ease.to_variant());

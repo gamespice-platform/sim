@@ -44,7 +44,7 @@ impl GSSimToyShots {
             };
             let reach = shot
                 .get("max_range")
-                .try_to::<f64>()
+                .try_to_relaxed::<f64>()
                 .unwrap_or(0.0)
                 .max(1.0);
             let damage = shot.get("damage");

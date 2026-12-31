@@ -430,7 +430,7 @@ impl GSSimCopter {
                 f64::from(Vec2::new(v.x, v.z).length())
             } else {
                 let own = who.player.call(&k.ground_speed, &[]);
-                own.try_to::<f64>().unwrap_or(0.0)
+                own.try_to_relaxed::<f64>().unwrap_or(0.0)
             };
             riders.push(on);
             rider_at.push(field::<Vector3>(&who.state, &k.position).unwrap_or_default());

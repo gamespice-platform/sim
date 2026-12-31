@@ -739,7 +739,7 @@ impl GSSimNetGlue {
         let Ok(mut native) = native.try_to::<Gd<crate::interp::GSSimInterpolator>>() else {
             return;
         };
-        let float = |v: Variant| v.try_to::<f64>().unwrap_or_default();
+        let float = |v: Variant| v.try_to_relaxed::<f64>().unwrap_or_default();
         let distance = float(config.get("teleport_distance"));
         let property = config.get("teleport_property");
         let cut = (distance, property.to_string());

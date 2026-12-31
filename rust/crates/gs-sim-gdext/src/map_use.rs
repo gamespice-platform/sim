@@ -235,7 +235,7 @@ pub(crate) fn aim(
 
 fn stock_reach(rules: &Obj, info: &VarDictionary) -> bool {
     info.get("distance")
-        .and_then(|v| v.try_to::<f64>().ok())
+        .and_then(|v| v.try_to_relaxed::<f64>().ok())
         .is_some_and(|d| d <= number(rules, "reach"))
         && info
             .get("state")

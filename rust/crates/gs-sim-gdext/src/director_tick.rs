@@ -659,7 +659,7 @@ impl Route {
     fn at(&self, k: &Keys, point: Vector3) -> f64 {
         if self.own {
             let found = self.flow.clone().call(&k.flow_of, &[point.to_variant()]);
-            return found.try_to().unwrap_or(0.0);
+            return found.try_to_relaxed().unwrap_or(0.0);
         }
         route_flow(&self.points, &[point]).get(0).unwrap_or(0.0)
     }

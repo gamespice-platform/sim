@@ -266,10 +266,10 @@ impl GSSimWeaponViewHooks {
             return out;
         }
         out.push(&memo.at(0));
-        out.push(&memo.at(1).try_to::<f64>().unwrap_or(0.0).to_variant());
+        out.push(&memo.at(1).try_to_relaxed::<f64>().unwrap_or(0.0).to_variant());
         let share = style
             .get("lens_circle")
-            .and_then(|v| v.try_to::<f64>().ok())
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
             .unwrap_or(circle);
         out.push(&share.to_variant());
         out
@@ -322,7 +322,7 @@ impl GSSimWeaponViewHooks {
             let held = waiting.at(read);
             let due = held
                 .get("due")
-                .and_then(|v| v.try_to::<f64>().ok())
+                .and_then(|v| v.try_to_relaxed::<f64>().ok())
                 .unwrap_or(0.0);
             if due > waited {
                 next = next.min(due);

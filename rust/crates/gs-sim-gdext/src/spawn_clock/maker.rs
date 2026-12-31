@@ -43,7 +43,7 @@ pub(super) fn delay(s: &Gd<Object>, base: f64) -> f64 {
             return base;
         };
         let part = rng.call(&k.next_range_f, &[(-jitter).to_variant(), jitter.to_variant()]);
-        (base * (1.0 + part.try_to::<f64>().unwrap_or(0.0))).max(0.0)
+        (base * (1.0 + part.try_to_relaxed::<f64>().unwrap_or(0.0))).max(0.0)
     })
 }
 

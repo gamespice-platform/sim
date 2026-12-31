@@ -206,7 +206,7 @@ fn hurt(hud: &Obj, delta: f64) {
         };
         let left = (mark
             .get("left")
-            .and_then(|v| v.try_to::<f64>().ok())
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
             .unwrap_or_default()
             - delta)
             .max(0.0);
@@ -308,7 +308,7 @@ fn effects(hud: &mut Obj, me: &Obj, root: &Obj) {
         };
         let seconds = row
             .get("seconds")
-            .and_then(|v| v.try_to::<f64>().ok())
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
             .unwrap_or_default();
         if seconds >= 0.0 && seconds <= since {
             continue;

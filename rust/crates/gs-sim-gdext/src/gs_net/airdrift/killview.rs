@@ -111,7 +111,7 @@ pub(crate) fn collect(host: &Obj, tick: i64) -> AnyArray {
                 .ok()
                 .and_then(|kill| kill.get("time"))
                 .is_none_or(|start| {
-                    let start = start.try_to::<f64>().unwrap_or_default();
+                    let start = start.try_to_relaxed::<f64>().unwrap_or_default();
                     now >= start + post
                 })
         }) {

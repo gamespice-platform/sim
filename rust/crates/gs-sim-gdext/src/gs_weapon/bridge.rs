@@ -192,7 +192,7 @@ fn motion(controllers: &[Option<Gd<Object>>; 2], k: &Keys) -> Motion {
     };
     let speed = d
         .get(&k.speed.to_variant())
-        .and_then(|v| v.try_to::<f64>().ok())
+        .and_then(|v| v.try_to_relaxed::<f64>().ok())
         .unwrap_or(0.0);
     // The dictionary's keys are Strings; a StringName finds the same entry.
     Motion {
@@ -357,7 +357,7 @@ fn eye(
     } else {
         character
             .call(&k.eye_height, &[])
-            .try_to::<f64>()
+            .try_to_relaxed::<f64>()
             .unwrap_or(0.)
     };
     let mut feet = body_transform(player, k);

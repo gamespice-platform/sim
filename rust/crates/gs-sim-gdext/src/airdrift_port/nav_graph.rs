@@ -184,7 +184,7 @@ fn point(at: Vector3, radius: f64, walk: bool, hop: bool) -> VarDictionary {
 fn setting(settings: &VarDictionary, key: &str) -> f64 {
     settings
         .get(key)
-        .and_then(|v| v.try_to::<f64>().ok())
+        .and_then(|v| v.try_to_relaxed::<f64>().ok())
         .unwrap_or(0.0)
 }
 
@@ -317,7 +317,7 @@ impl GSSimAirdriftNav {
             let (Some(kind), Some(from), Some(to)) = (kind, from, to) else {
                 continue;
             };
-            let Some(weight) = weights.get(kind).and_then(|v| v.try_to::<f32>().ok()) else {
+            let Some(weight) = weights.get(kind).and_then(|v| v.try_to_relaxed::<f32>().ok()) else {
                 continue;
             };
             if link_blocked.get(index).is_some_and(|b| b != 0) {

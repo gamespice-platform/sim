@@ -889,7 +889,7 @@ fn send(
     for &listener in listeners.as_slice() {
         let gain = gains
             .get(listener)
-            .and_then(|g| g.try_to::<f64>().ok())
+            .and_then(|g| g.try_to_relaxed::<f64>().ok())
             .unwrap_or(1.0);
         let mut out = payload.clone();
         if gain < 1.0 && out.len() > OFFSET_FLAGS {

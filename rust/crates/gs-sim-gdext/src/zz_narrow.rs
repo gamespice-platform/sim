@@ -51,8 +51,8 @@ impl GSSimZzNarrow {
             (0_i64, false)
         } else {
             (
-                graph.get("narrow_count").try_to().unwrap_or(0),
-                graph.get("_narrow_changed").try_to().unwrap_or(false),
+                graph.get("narrow_count").try_to_relaxed().unwrap_or(0),
+                graph.get("_narrow_changed").try_to_relaxed().unwrap_or(false),
             )
         };
 

@@ -332,7 +332,7 @@ fn publish_stock(field: &mut Obj) {
     send(&transport, news, true);
     let moves = core
         .bind_mut()
-        .pack(field.get("send_bytes").try_to().unwrap_or(1100));
+        .pack(field.get("send_bytes").try_to_relaxed().unwrap_or(1100));
     send(&transport, moves, false);
 }
 

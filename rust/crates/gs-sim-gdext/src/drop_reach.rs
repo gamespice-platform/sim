@@ -100,7 +100,7 @@ pub(crate) fn current_revision(
     if CLOCK.extends(drops) && CLOCK.own(drops) == 0 {
         KEYS.with(|k| revision(drops, rows, k))
     } else {
-        drops.call("revision", &[]).try_to().unwrap_or(-1)
+        drops.call("revision", &[]).try_to_relaxed().unwrap_or(-1)
     }
 }
 

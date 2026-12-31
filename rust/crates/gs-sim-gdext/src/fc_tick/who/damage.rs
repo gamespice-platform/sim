@@ -234,7 +234,7 @@ impl GSSimFcWho {
             "damage_taken_scale",
             "_damage_taken",
         );
-        let scale = dealt.try_to::<f64>().unwrap_or(1.0) * taken.try_to::<f64>().unwrap_or(1.0);
+        let scale = dealt.try_to_relaxed::<f64>().unwrap_or(1.0) * taken.try_to_relaxed::<f64>().unwrap_or(1.0);
         if (scale - 1.0).abs() < 0.00001 {
             return;
         }
@@ -288,10 +288,10 @@ pub(crate) fn harm(game: &mut Obj, victim: i64) -> bool {
 
 pub(crate) fn scales(manager: &mut Obj, id: i64) -> (f64, f64, bool) {
     let dealt = state(manager, id, 2, "damage_dealt_scale", "_damage_dealt")
-        .try_to()
+        .try_to_relaxed()
         .unwrap_or(1.);
     let taken = state(manager, id, 4, "damage_taken_scale", "_damage_taken")
-        .try_to()
+        .try_to_relaxed()
         .unwrap_or(1.);
     let invulnerable = state(manager, id, 1, "is_invulnerable", "_invulnerable").booleanize();
     (dealt, taken, invulnerable)

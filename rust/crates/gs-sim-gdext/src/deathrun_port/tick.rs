@@ -258,7 +258,7 @@ impl GSSimDeathrunTick {
             return 1.0;
         };
         let scale = field::<f64>(&rig, &k._ads_move)
-            .or_else(|| rig.call(&k.ads_move_scale, &[]).try_to().ok())
+            .or_else(|| rig.call(&k.ads_move_scale, &[]).try_to_relaxed().ok())
             .unwrap_or(1.0);
         if scale >= 1.0 {
             1.0

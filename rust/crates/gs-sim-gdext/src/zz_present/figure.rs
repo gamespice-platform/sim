@@ -177,7 +177,7 @@ impl GSSimZzPresent {
         person.set("seated", &said("seated").to_variant());
         person.set("driving", &said("driving").to_variant());
         if let Some(aim) = motion.get(&GString::from("aim")) {
-            let aim = aim.try_to::<f64>().unwrap_or(0.0);
+            let aim = aim.try_to_relaxed::<f64>().unwrap_or(0.0);
             let aim = if aim.is_finite() { aim } else { 0.0 };
             person.set("aim_pitch", &aim.clamp(-AIM_LIMIT, AIM_LIMIT).to_variant());
             person.set("_view_pitch", &aim.to_variant());

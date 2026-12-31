@@ -10,11 +10,11 @@ use crate::stock::Stock;
 static IO: Stock = Stock::new("gs_map_io.gd", &["advance", "_bind_views", "_views"]);
 
 fn whole(io: &Gd<Object>, name: &str) -> i64 {
-    io.get(name).try_to().unwrap_or(0)
+    io.get(name).try_to_relaxed().unwrap_or(0)
 }
 
 fn flag(io: &Gd<Object>, name: &str) -> bool {
-    io.get(name).try_to().unwrap_or(false)
+    io.get(name).try_to_relaxed().unwrap_or(false)
 }
 
 /// Whether the first event of the queue (it is kept in order) is due by `now`.

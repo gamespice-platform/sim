@@ -377,7 +377,7 @@ impl GSSimZzPresent {
         let found = if PLAYER.extends(player) {
             i64::from(PLAYER.own(player))
         } else {
-            player.call("_script_hooks", &[]).try_to().unwrap_or(0)
+            player.call("_script_hooks", &[]).try_to_relaxed().unwrap_or(0)
         };
         self.hooks.borrow_mut().insert(key, found);
         found
@@ -705,7 +705,7 @@ impl GSSimZzPresent {
         let real = if hooks & OWN_HEALTH != 0 {
             player
                 .call("real_health", &[])
-                .try_to::<f64>()
+                .try_to_relaxed::<f64>()
                 .unwrap_or(0.0)
         } else {
             (health.as_ref().map_or(0.0, |h| number(h, "health")) - number(player, "temp_health"))

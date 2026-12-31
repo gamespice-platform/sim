@@ -296,7 +296,7 @@ fn write_pools(n: &Names, arsenal: &Gd<Object>, rows: &[(i64, i64)], pools: &Any
     };
     let now = |ammo: &Gd<Object>, of: &StringName, pool: &Variant| -> i64 {
         let kept = field::<AnyDictionary>(ammo, of).and_then(|d| d.get(pool));
-        kept.and_then(|v| v.try_to().ok()).unwrap_or(0)
+        kept.and_then(|v| v.try_to_relaxed().ok()).unwrap_or(0)
     };
     for (i, &(count, cap)) in rows.iter().enumerate() {
         let Some(pool) = pools.get(i) else {

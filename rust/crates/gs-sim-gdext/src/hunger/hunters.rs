@@ -65,11 +65,11 @@ fn living(hunters: &AnyDictionary, masses: &AnyDictionary) -> Vec<Hunter> {
             continue;
         }
         let Some(at) = at else { continue };
-        let reach = row.get("radius").and_then(|v| v.try_to::<f64>().ok());
+        let reach = row.get("radius").and_then(|v| v.try_to_relaxed::<f64>().ok());
         let mass = row
             .get("kind")
             .and_then(|kind| masses.get(&kind))
-            .and_then(|v| v.try_to::<f64>().ok());
+            .and_then(|v| v.try_to_relaxed::<f64>().ok());
         out.push(Hunter {
             wire,
             at: v2(at),

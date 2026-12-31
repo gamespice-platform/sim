@@ -168,7 +168,7 @@ pub(super) fn offer(mut flag: Gd<Object>, presence: Gd<Object>, flags: &AnyArray
         .collect();
     let stands = flag.get("at").try_to::<Vector3>().unwrap_or(Vector3::ZERO);
     let radius = object(&flag, "def")
-        .and_then(|d| d.get("flag_touch_radius").try_to::<f64>().ok())
+        .and_then(|d| d.get("flag_touch_radius").try_to_relaxed::<f64>().ok())
         .unwrap_or_default();
     for (key, at) in keys.as_slice().iter().zip(at.as_slice()) {
         if f64::from(at.distance_to(stands)) > radius || carriers.contains(key) {

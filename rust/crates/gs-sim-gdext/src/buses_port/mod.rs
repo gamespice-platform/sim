@@ -325,7 +325,7 @@ impl GSSimBusPilot {
                         .map(Quarry::new),
                     None => nearest(&ground.quarries, body.get_global_position()).cloned(),
                 };
-                let bus_id = ridden.try_to().unwrap_or(0);
+                let bus_id = ridden.try_to_relaxed().unwrap_or(0);
                 let (pedals, handbrake, horn) = self.steer(
                     bus_id,
                     &stands,

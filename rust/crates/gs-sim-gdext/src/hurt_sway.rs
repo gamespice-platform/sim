@@ -91,7 +91,7 @@ impl GSSimHurtSway {
             let aim = model.call("aim_fraction", &[]);
             (
                 model.call("is_scoped", &[]).booleanize(),
-                aim.try_to::<f64>().unwrap_or(0.0),
+                aim.try_to_relaxed::<f64>().unwrap_or(0.0),
             )
         });
         let shaken: Vector3 = stun
@@ -117,7 +117,7 @@ impl GSSimHurtSway {
             ));
         }
         if !moving {
-            let level = stun.and_then(|s| s.get("level").try_to::<f64>().ok());
+            let level = stun.and_then(|s| s.get("level").try_to_relaxed::<f64>().ok());
             node.set_process(level.unwrap_or(0.0) > 0.0);
         }
     }

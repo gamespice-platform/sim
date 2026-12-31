@@ -130,7 +130,7 @@ pub(crate) fn speed(vehicle: &Gd<Object>) -> f64 {
         return KEYS.with(|k| f64::from(k.velocity_of(vehicle, hooks(vehicle)).length()));
     }
     let told = vehicle.clone().call("speed", &[]);
-    told.try_to().unwrap_or(0.0)
+    told.try_to_relaxed().unwrap_or(0.0)
 }
 
 /// `vehicle.is_alive()`.

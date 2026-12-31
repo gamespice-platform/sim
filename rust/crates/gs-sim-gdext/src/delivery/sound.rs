@@ -215,7 +215,7 @@ fn real(from: &Obj, name: &str) -> f64 {
 }
 
 fn flag(from: &Obj, name: &str) -> bool {
-    from.get(name).try_to().unwrap_or(false)
+    from.get(name).try_to_relaxed().unwrap_or(false)
 }
 
 fn object(from: &Obj, name: &str) -> Option<Obj> {

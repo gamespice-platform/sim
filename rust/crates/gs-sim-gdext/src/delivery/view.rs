@@ -61,7 +61,7 @@ impl Sight {
             return self
                 .game
                 .call("sees", &[me, other.to_variant()])
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or(false);
         }
         match &self.me {
@@ -407,7 +407,7 @@ fn look(walker: &Gd<Node3D>) -> (f64, f64) {
     let state = read::<Obj>(&walker, "controller").and_then(|c| read::<Obj>(&c, "state"));
     let mut angle = |bit: u32, hook: &str, name: &str| {
         if own & bit != 0 {
-            return walker.call(hook, &[]).try_to().unwrap_or(0.0);
+            return walker.call(hook, &[]).try_to_relaxed().unwrap_or(0.0);
         }
         state.as_ref().and_then(|s| read(s, name)).unwrap_or(0.0)
     };
@@ -426,6 +426,6 @@ fn child_speed(truck: &Gd<Node3D>) -> f64 {
         .clone()
         .upcast::<Node>()
         .get_node_or_null("Net")
-        .and_then(|net| net.get("net_speed").try_to::<f64>().ok())
+        .and_then(|net| net.get("net_speed").try_to_relaxed::<f64>().ok())
         .map_or(0.0, |kmh| kmh / 3.6)
 }

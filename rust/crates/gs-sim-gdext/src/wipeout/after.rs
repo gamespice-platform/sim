@@ -513,7 +513,7 @@ impl GSSimWipeoutAfter {
                 (read::<GString>(&piece, &keys.kind)? == "bouncer").then_some(())?;
                 read::<AnyDictionary>(&piece, &keys.spec)?
                     .get(&keys.power)?
-                    .try_to::<f64>()
+                    .try_to_relaxed::<f64>()
                     .ok()
             })
         };

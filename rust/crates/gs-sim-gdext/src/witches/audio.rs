@@ -43,7 +43,7 @@ fn playing(manager: &mut Gd<Object>, handle: i64, k: &Keys) -> bool {
 }
 
 fn sound(manager: &mut Gd<Object>, method: &StringName, args: &[Variant]) -> i64 {
-    manager.call(method, args).try_to().unwrap_or(0)
+    manager.call(method, args).try_to_relaxed().unwrap_or(0)
 }
 
 /// A place round `at`: that far along that heading, that much higher.

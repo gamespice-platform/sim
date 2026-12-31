@@ -124,7 +124,7 @@ impl GSSimZzSight {
                 if hook.is_valid() {
                     return hook
                         .call(&[player.to_variant(), npc.to_variant()])
-                        .try_to()
+                        .try_to_relaxed()
                         .unwrap_or(false);
                 }
                 let Some(conf) = &conf else { return false };

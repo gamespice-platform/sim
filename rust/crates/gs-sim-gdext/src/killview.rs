@@ -467,7 +467,7 @@ struct Held {
 
 impl Held {
     fn due(&self, id: &Variant, time: f64) -> bool {
-        let last = self.newest.get(id).and_then(|v| v.try_to::<f64>().ok());
+        let last = self.newest.get(id).and_then(|v| v.try_to_relaxed::<f64>().ok());
         !last.is_some_and(|t| time - t < 1.0 / self.hz - 0.0001)
     }
 

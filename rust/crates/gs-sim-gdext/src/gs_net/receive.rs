@@ -472,7 +472,7 @@ impl GSSimNetReceive {
     ) {
         crate::calls::hit("GSSimNetReceive.note_flush_cost");
         let share = member(&manager, "config")
-            .and_then(|c| c.get("replay_time_share").try_to::<f64>().ok())
+            .and_then(|c| c.get("replay_time_share").try_to_relaxed::<f64>().ok())
             .unwrap_or(0.0);
         if share <= 0.0 || share >= 1.0 || spent_usec < free_usec {
             return;

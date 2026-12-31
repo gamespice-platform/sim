@@ -358,7 +358,7 @@ impl GSSimFcGunTurns {
                                 || tick <= h.get("invulnerable_until_tick").to::<i64>();
                         }
                         h.call(&k.is_protected, &[tick.to_variant()])
-                            .try_to()
+                            .try_to_relaxed()
                             .unwrap_or(false)
                     });
                     if !guarded {

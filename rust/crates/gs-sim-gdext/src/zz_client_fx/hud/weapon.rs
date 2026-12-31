@@ -214,7 +214,7 @@ fn weight(hud: &Obj, bar: &mut Obj, me: &Obj) {
     let get = |key: &str, default: f64| {
         state
             .get(key)
-            .and_then(|v| v.try_to::<f64>().ok())
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
             .unwrap_or(default)
     };
     let carried = get("w", 0.0);

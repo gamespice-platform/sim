@@ -153,7 +153,7 @@ pub(super) fn park(screen: &mut Gd<Node>, mut rig: Gd<Node3D>) {
     {
         let idle = settings
             .get("release_idle_sec")
-            .try_to::<f64>()
+            .try_to_relaxed::<f64>()
             .unwrap_or(0.0);
         if idle > 0.0 && screen.is_inside_tree() {
             release(

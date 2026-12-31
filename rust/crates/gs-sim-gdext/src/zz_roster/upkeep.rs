@@ -21,7 +21,7 @@ pub(super) fn water(scene: &mut Scene, player: &Gd<Object>, own: bool, delta: f6
         player
             .clone()
             .call("breathe", &args)
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(0.0)
     } else {
         breathe(player, &rules, delta)
@@ -98,7 +98,7 @@ pub(super) fn play(played: Option<&mut Played>, row: &Row, delta: f64) {
         let held = played
             .pending
             .get(&row.id)
-            .and_then(|v| v.try_to::<f64>().ok())
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
             .unwrap_or(0.0);
         let pending = held + delta;
         played.pending.set(&row.id, pending);

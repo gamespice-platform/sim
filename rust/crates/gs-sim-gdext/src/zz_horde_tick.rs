@@ -838,7 +838,7 @@ fn enrol(horde: &mut Obj, table: &mut Gd<crate::horde_bodies::GSSimHordeBodies>,
         flags.push(u8::from(plain) | u8::from(special) << 1);
         bodies.push(body.as_ref());
         let roll = obj(npc, "brain")
-            .and_then(|b| b.get("runner_roll").try_to::<f64>().ok())
+            .and_then(|b| b.get("runner_roll").try_to_relaxed::<f64>().ok())
             .unwrap_or(f64::NAN);
         rolls.push(roll);
     }

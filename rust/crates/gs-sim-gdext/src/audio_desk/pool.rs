@@ -69,7 +69,7 @@ fn put_back(free: &mut Array<Gd<Node>>, node: &Gd<Node>) {
 
 /// `GSAudioManager._prewarm_step`: a frame's slice of the players still to be made. Returns how many were.
 pub(crate) fn prewarm_step(manager: &Gd<Node>) -> i64 {
-    let per_frame: i64 = manager.get("_prewarm_per_frame").try_to().unwrap_or(0);
+    let per_frame: i64 = manager.get("_prewarm_per_frame").try_to_relaxed().unwrap_or(0);
     let Ok(mut sink) = manager.get("sink").try_to::<Gd<RefCounted>>() else {
         return 0;
     };
@@ -114,7 +114,7 @@ impl GSSimAudioDesk {
             .filter_map(|entry| player_of(&entry))
             .map(of_kind)
             .sum::<i64>();
-        let capacity: i64 = sink.get("capacity").try_to().unwrap_or(0);
+        let capacity: i64 = sink.get("capacity").try_to_relaxed().unwrap_or(0);
         let mut made = 0;
         while made < limit && have + made < want && ((free.len() + busy.len()) as i64) < capacity {
             let Some(player) = make(&sink, kind) else {
@@ -136,7 +136,7 @@ impl GSSimAudioDesk {
             .get_meta_ex("gs_audio_handle")
             .default(&0i64.to_variant())
             .done()
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(0);
         let mut busy = busy_of(&sink);
         if let Some(entry) = busy.get(handle)

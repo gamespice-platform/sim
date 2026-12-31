@@ -214,7 +214,7 @@ impl GSSimNetPlayerWork {
                 #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
                 if let Ok(seat) = native.clone().try_cast::<crate::seat::GSSimSeatWire>() {
                     seat.bind()
-                        .pull(behaviour.clone(), scale.try_to().unwrap_or(1.));
+                        .pull(behaviour.clone(), scale.try_to_relaxed().unwrap_or(1.));
                     return;
                 }
                 #[cfg(all(
@@ -228,7 +228,7 @@ impl GSSimNetPlayerWork {
                     .try_cast::<crate::playlot_port::seat::GSSimPlaylotSeatWire>()
                 {
                     seat.bind()
-                        .pull(behaviour.clone(), scale.try_to().unwrap_or(1.));
+                        .pull(behaviour.clone(), scale.try_to_relaxed().unwrap_or(1.));
                     return;
                 }
                 native

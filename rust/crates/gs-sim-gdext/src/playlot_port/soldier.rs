@@ -179,7 +179,7 @@ pub(super) fn take_damage(mut entity: Gd<Object>, amount: f64, by: &StringName) 
 /// The game's `current_tick`, asked once a pass.
 fn now_tick(game: &mut Gd<Object>, tick: &Cell<Option<i64>>, k: &Keys) -> i64 {
     tick.get().unwrap_or_else(|| {
-        let at = game.call(&k.current_tick, &[]).try_to().unwrap_or(0);
+        let at = game.call(&k.current_tick, &[]).try_to_relaxed().unwrap_or(0);
         tick.set(Some(at));
         at
     })
@@ -286,14 +286,14 @@ fn top_up(entity: &mut Gd<Object>, own: u32, def: Option<&Gd<Object>>, k: &Keys)
     };
     let count: i64 = if AMMO.own(&ammo) != 0 {
         ammo.call(&k.count, &[pool.to_variant()])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(0)
     } else {
         ammo.get(&k.pools)
             .try_to::<AnyDictionary>()
             .ok()
             .and_then(|pools| pools.get(&pool.to_variant()))
-            .and_then(|n| n.try_to().ok())
+            .and_then(|n| n.try_to_relaxed().ok())
             .unwrap_or(0)
     };
     if count < RESERVE_LOW {

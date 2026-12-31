@@ -245,10 +245,10 @@ fn pack(world: &Obj, packer: &mut Obj) -> Option<Variant> {
         if let Some(ref clock) = clock {
             crate::drop_reach::current_revision(&mut drops, clock)
         } else {
-            drops.call("revision", &[]).try_to().unwrap_or(-1)
+            drops.call("revision", &[]).try_to_relaxed().unwrap_or(-1)
         }
         #[cfg(not(feature = "weapon"))]
-        drops.call("revision", &[]).try_to().unwrap_or(-1)
+        drops.call("revision", &[]).try_to_relaxed().unwrap_or(-1)
     };
     let moves = keyed && drops.has_method("contents_revision") && drops.has_method("positions_of");
     static BODIES: Stock = Stock::new("gs_weapon_drops_bodies.gd", &["contents_revision"]);
@@ -257,7 +257,7 @@ fn pack(world: &Obj, packer: &mut Obj) -> Option<Variant> {
     } else if BODIES.extends(&drops) && BODIES.own(&drops) == 0 {
         integer(&drops, "_contents_revision")
     } else {
-        drops.call("contents_revision", &[]).try_to().unwrap_or(-1)
+        drops.call("contents_revision", &[]).try_to_relaxed().unwrap_or(-1)
     };
     let packed = packer.get("packed");
     if keyed

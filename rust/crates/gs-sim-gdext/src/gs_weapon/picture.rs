@@ -432,7 +432,7 @@ impl GSSimRigPicture {
 fn revision(arsenal: &Gd<Object>, k: &Keys) -> i64 {
     array(read_any(arsenal, &k._revision_box))
         .at(0)
-        .try_to()
+        .try_to_relaxed()
         .unwrap_or(0)
 }
 

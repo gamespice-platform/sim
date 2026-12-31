@@ -76,11 +76,11 @@ fn list(of: &Object3, name: &StringName) -> Option<AnyArray> {
 }
 
 fn yes(of: &mut Object3, name: &StringName, args: &[Variant]) -> bool {
-    of.call(name, args).try_to().unwrap_or(false)
+    of.call(name, args).try_to_relaxed().unwrap_or(false)
 }
 
 fn whole(of: &mut Object3, name: &StringName, args: &[Variant]) -> i64 {
-    of.call(name, args).try_to().unwrap_or(0)
+    of.call(name, args).try_to_relaxed().unwrap_or(0)
 }
 
 fn feet(f: &[f64]) -> Vector3 {
@@ -412,7 +412,7 @@ impl Pass<'_> {
         }
         self.batch
             .call(&self.k.roster_flags, &[])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(-1)
     }
 
@@ -800,7 +800,7 @@ impl Pass<'_> {
             }
             if !live
                 .call(&[(i as i64).to_variant()])
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or(false)
             {
                 faults += 1;

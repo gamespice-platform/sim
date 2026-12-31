@@ -122,7 +122,7 @@ impl Scene<'_> {
             mind.retry_at = self.now
                 + answer
                     .get(2)
-                    .and_then(|v| v.try_to::<f64>().ok())
+                    .and_then(|v| v.try_to_relaxed::<f64>().ok())
                     .unwrap_or(1.0);
             return false;
         };

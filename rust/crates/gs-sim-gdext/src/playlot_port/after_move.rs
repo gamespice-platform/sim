@@ -173,7 +173,7 @@ fn launch(toys: &Gd<Object>, feet: Vector3, velocity: Vector3) -> Option<(Vector
             .clone()
             .call("launch_for", &[feet.to_variant(), velocity.to_variant()]);
         let index = out.try_to::<AnyDictionary>().ok()?.get("index")?;
-        return Some((answered(&out, "velocity")?, index.try_to().unwrap_or(-1)));
+        return Some((answered(&out, "velocity")?, index.try_to_relaxed().unwrap_or(-1)));
     }
     if !child(toys, "rules").is_some_and(|rules| flag(&rules, "enabled")) {
         return None;
@@ -186,7 +186,7 @@ fn launch(toys: &Gd<Object>, feet: Vector3, velocity: Vector3) -> Option<(Vector
             return None;
         }
         let thrown = toy_launch(&toy, feet, velocity)?;
-        Some((thrown, toy.get("index").try_to().unwrap_or(-1)))
+        Some((thrown, toy.get("index").try_to_relaxed().unwrap_or(-1)))
     })
 }
 

@@ -172,7 +172,7 @@ impl GSSimZzHolds {
         for id in ids {
             let until = slowed
                 .get(&id)
-                .and_then(|v| v.try_to::<f64>().ok())
+                .and_then(|v| v.try_to_relaxed::<f64>().ok())
                 .unwrap_or(0.0);
             let player = match &game {
                 Some(game) => crate::zz_asks::player(game, &id),
@@ -187,7 +187,7 @@ impl GSSimZzHolds {
                 if let Some((_, mask)) = masks.iter().find(|(k, _)| *k == key) {
                     return *mask;
                 }
-                let mask = player.call("_script_hooks", &[]).try_to().unwrap_or(0);
+                let mask = player.call("_script_hooks", &[]).try_to_relaxed().unwrap_or(0);
                 masks.push((key, mask));
                 mask
             });
@@ -290,7 +290,7 @@ impl GSSimZzHolds {
             // Up and down is the game's own (GSNpcDrive is flat): a spit or a rock goes where they look.
             let pitch = command
                 .get("pitch")
-                .try_to::<f64>()
+                .try_to_relaxed::<f64>()
                 .unwrap_or(0.0)
                 .to_radians();
             brain.set("drive_pitch", &pitch.to_variant());

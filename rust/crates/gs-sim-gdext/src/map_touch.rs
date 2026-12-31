@@ -33,7 +33,7 @@ const MAX_DEPTH: i64 = 4;
 const SUB_FILTERS: usize = 20;
 
 pub(crate) fn flag(o: &Gd<Object>, name: &str) -> bool {
-    o.get(name).try_to().unwrap_or(false)
+    o.get(name).try_to_relaxed().unwrap_or(false)
 }
 
 pub(crate) fn text(o: &Gd<Object>, name: &str) -> GString {

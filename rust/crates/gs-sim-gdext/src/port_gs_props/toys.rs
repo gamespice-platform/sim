@@ -64,7 +64,7 @@ fn live(toys: &Obj) -> bool {
 }
 
 fn index(toy: &Obj) -> i64 {
-    toy.get("index").try_to().unwrap_or(-1)
+    toy.get("index").try_to_relaxed().unwrap_or(-1)
 }
 
 fn at(toys: &Obj, index: i64) -> Option<Obj> {
@@ -232,7 +232,7 @@ fn stock_shot(toys: &mut Obj, on: &Obj, point: Vector3, direction: Vector3, dama
     if own(toys, HIT) {
         return toys
             .call("hit", vslice![*on, point, direction, speed * mass])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(-1);
     }
     stock_hit(toys, on, point, direction, speed * mass)
@@ -258,7 +258,7 @@ fn stock_shot_along(
     if own(toys, SHOT) {
         return toys
             .call("shot", vslice![on, point, direction, damage])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(-1);
     }
     stock_shot(toys, &on, point, direction, damage)
@@ -280,7 +280,7 @@ pub(crate) fn shot_along(
                 "shot_along",
                 vslice![origin, direction, reach, damage, i64::from(walls)],
             )
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(-1);
     }
     stock_shot_along(toys, origin, direction, reach, damage, walls)

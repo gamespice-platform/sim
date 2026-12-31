@@ -403,7 +403,7 @@ impl GSSimSides {
             }
             let since = drops
                 .get(instance)
-                .and_then(|v| v.try_to::<f64>().ok())
+                .and_then(|v| v.try_to_relaxed::<f64>().ok())
                 .unwrap_or(0.0)
                 + delta;
             drops.set(instance, since);

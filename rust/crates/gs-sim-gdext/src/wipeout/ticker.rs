@@ -113,7 +113,7 @@ fn weather(view: &mut Obj, delta: f64) {
     {
         num(&game, "_tick")
     } else {
-        tick.call(&[]).try_to().unwrap_or(-1)
+        tick.call(&[]).try_to_relaxed().unwrap_or(-1)
     };
     let stormy = if let Ok(bolts) = view
         .get("_bolts")

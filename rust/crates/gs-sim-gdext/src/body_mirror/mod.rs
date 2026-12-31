@@ -267,7 +267,7 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::gs_net::seat_behaviour::arena(behaviour, tick.try_to().unwrap_or(-1), 1) {
+    if crate::gs_net::seat_behaviour::arena(behaviour, tick.try_to_relaxed().unwrap_or(-1), 1) {
         return;
     }
     #[cfg(all(
@@ -299,7 +299,7 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::buses_port::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 1) {
+    if crate::buses_port::net::player_update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 1) {
         return;
     }
     #[cfg(all(
@@ -310,7 +310,7 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::lm_port::net::update(behaviour, tick.try_to().unwrap_or(-1), false) {
+    if crate::lm_port::net::update(behaviour, tick.try_to_relaxed().unwrap_or(-1), false) {
         return;
     }
     #[cfg(all(
@@ -322,7 +322,7 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::murder::net::events::update(behaviour, tick.try_to().unwrap_or(-1), false) {
+    if crate::murder::net::events::update(behaviour, tick.try_to_relaxed().unwrap_or(-1), false) {
         return;
     }
     #[cfg(all(
@@ -334,11 +334,11 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::hide_seek_port::net::events::update(behaviour, tick.try_to().unwrap_or(-1), false) {
+    if crate::hide_seek_port::net::events::update(behaviour, tick.try_to_relaxed().unwrap_or(-1), false) {
         return;
     }
     #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
-    if crate::gs_net::prop_hunt::events::update(behaviour, tick.try_to().unwrap_or(-1), 1) {
+    if crate::gs_net::prop_hunt::events::update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 1) {
         return;
     }
     #[cfg(all(
@@ -362,11 +362,11 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "weapon_net",
         feature = "interp"
     ))]
-    if crate::smash::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 1) {
+    if crate::smash::net::player_update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 1) {
         return;
     }
     #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
-    if crate::gs_net::hungry::update(behaviour, tick.try_to().unwrap_or(-1), false) {
+    if crate::gs_net::hungry::update(behaviour, tick.try_to_relaxed().unwrap_or(-1), false) {
         return;
     }
     #[cfg(all(
@@ -376,7 +376,7 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::gs_net::airdrift::player_update(behaviour, tick.try_to().unwrap_or(-1), 1) {
+    if crate::gs_net::airdrift::player_update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 1) {
         return;
     }
     #[cfg(all(
@@ -386,7 +386,7 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::gs_net::playlot::player_update(behaviour, tick.try_to().unwrap_or(-1), 1) {
+    if crate::gs_net::playlot::player_update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 1) {
         return;
     }
     #[cfg(all(
@@ -395,7 +395,7 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::zz_ticks::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 1) {
+    if crate::zz_ticks::net::player_update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 1) {
         return;
     }
     #[cfg(all(
@@ -412,7 +412,7 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::wipeout::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 1) {
+    if crate::wipeout::net::player_update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 1) {
         return;
     }
     match entry(behaviour) {
@@ -444,7 +444,7 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::gs_net::seat_behaviour::arena(behaviour, tick.try_to().unwrap_or(-1), 2) {
+    if crate::gs_net::seat_behaviour::arena(behaviour, tick.try_to_relaxed().unwrap_or(-1), 2) {
         return;
     }
     #[cfg(all(
@@ -476,7 +476,7 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::buses_port::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 2) {
+    if crate::buses_port::net::player_update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 2) {
         return;
     }
     #[cfg(all(
@@ -487,7 +487,7 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::lm_port::net::update(behaviour, tick.try_to().unwrap_or(-1), true) {
+    if crate::lm_port::net::update(behaviour, tick.try_to_relaxed().unwrap_or(-1), true) {
         return;
     }
     #[cfg(all(
@@ -499,7 +499,7 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::murder::net::events::update(behaviour, tick.try_to().unwrap_or(-1), true) {
+    if crate::murder::net::events::update(behaviour, tick.try_to_relaxed().unwrap_or(-1), true) {
         return;
     }
     #[cfg(all(
@@ -511,11 +511,11 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::hide_seek_port::net::events::update(behaviour, tick.try_to().unwrap_or(-1), true) {
+    if crate::hide_seek_port::net::events::update(behaviour, tick.try_to_relaxed().unwrap_or(-1), true) {
         return;
     }
     #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
-    if crate::gs_net::prop_hunt::events::update(behaviour, tick.try_to().unwrap_or(-1), 2) {
+    if crate::gs_net::prop_hunt::events::update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 2) {
         return;
     }
     #[cfg(all(
@@ -539,11 +539,11 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "weapon_net",
         feature = "interp"
     ))]
-    if crate::smash::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 2) {
+    if crate::smash::net::player_update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 2) {
         return;
     }
     #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
-    if crate::gs_net::hungry::update(behaviour, tick.try_to().unwrap_or(-1), true) {
+    if crate::gs_net::hungry::update(behaviour, tick.try_to_relaxed().unwrap_or(-1), true) {
         return;
     }
     #[cfg(all(
@@ -553,7 +553,7 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::gs_net::airdrift::player_update(behaviour, tick.try_to().unwrap_or(-1), 2) {
+    if crate::gs_net::airdrift::player_update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 2) {
         return;
     }
     #[cfg(all(
@@ -563,7 +563,7 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::gs_net::playlot::player_update(behaviour, tick.try_to().unwrap_or(-1), 2) {
+    if crate::gs_net::playlot::player_update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 2) {
         return;
     }
     #[cfg(all(
@@ -572,7 +572,7 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::zz_ticks::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 2) {
+    if crate::zz_ticks::net::player_update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 2) {
         return;
     }
     #[cfg(all(
@@ -589,7 +589,7 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::wipeout::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 2) {
+    if crate::wipeout::net::player_update(behaviour, tick.try_to_relaxed().unwrap_or(-1), 2) {
         return;
     }
     match entry(behaviour) {

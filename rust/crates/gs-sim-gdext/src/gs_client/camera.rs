@@ -154,7 +154,7 @@ pub(super) fn fly(frame: &GSSimClientFrame, mut host: Gd<Object>) -> Transform3D
     }
     let sensitivity = held(&host, "_sampler")
         .and_then(|s| held(&s, "tunables"))
-        .and_then(|t| t.get("mouse_sensitivity").try_to::<f64>().ok())
+        .and_then(|t| t.get("mouse_sensitivity").try_to_relaxed::<f64>().ok())
         .map_or(0.0025, f64::to_radians) as real;
     let look = -roam_look(&host) * sensitivity;
     free::rotate(&mut cam, look);
@@ -168,7 +168,7 @@ pub(super) fn fly(frame: &GSSimClientFrame, mut host: Gd<Object>) -> Transform3D
             strength("gs_fps_forward") - strength("gs_fps_back"),
         );
     }
-    let delta = delta_of(&mut host).try_to::<f64>().unwrap_or_default();
+    let delta = delta_of(&mut host).try_to_relaxed::<f64>().unwrap_or_default();
     let pose = free::step(
         &mut cam,
         wish,

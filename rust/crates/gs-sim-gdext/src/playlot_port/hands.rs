@@ -245,7 +245,7 @@ impl Pass<'_> {
             Some(tick) => tick,
             None => {
                 let now = self.game.get("_tick");
-                *self.tick.insert(now.try_to().unwrap_or(0))
+                *self.tick.insert(now.try_to_relaxed().unwrap_or(0))
             }
         };
 

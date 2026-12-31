@@ -598,7 +598,7 @@ impl GSSimMatchWeather {
         let wind: Vector3 = read(&doc, &self.k.wind_vector);
         let direction = self
             .random(&self.k.direction_of, &[wind.to_variant()])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(0.0);
         Some([
             f64::from(wind.x.hypot(wind.z)),
@@ -628,7 +628,7 @@ impl GSSimMatchWeather {
             );
             self.snow_rate = self
                 .random(&self.k.snow_rate, std::slice::from_ref(&blown))
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or(-0.5);
             self.sky = self.parsed(&blown);
         }

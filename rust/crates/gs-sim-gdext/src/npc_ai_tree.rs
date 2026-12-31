@@ -95,10 +95,10 @@ impl Bound {
             rule,
             #[cfg(feature = "npc_ai_think")]
             native: (code == GSSimNpcAiTree::NATIVE).then(|| game_leaf::Leaf {
-                op: node.get("op").try_to().unwrap_or(-1),
-                speed_scale: node.get("speed_scale").try_to().unwrap_or(1.0),
-                radius: node.get("radius").try_to().unwrap_or(0.0),
-                spacing: node.get("spacing").try_to().unwrap_or(0.0),
+                op: node.get("op").try_to_relaxed().unwrap_or(-1),
+                speed_scale: node.get("speed_scale").try_to_relaxed().unwrap_or(1.0),
+                radius: node.get("radius").try_to_relaxed().unwrap_or(0.0),
+                spacing: node.get("spacing").try_to_relaxed().unwrap_or(0.0),
             }),
             children: composite
                 .then(|| node.get("_children").try_to::<AnyArray>().ok())

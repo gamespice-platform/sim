@@ -92,9 +92,9 @@ fn pace(k: &Keys, player: &Obj) -> f64 {
         return 1.0;
     };
     rig.get(&k.ads_move)
-        .try_to::<f64>()
+        .try_to_relaxed::<f64>()
         .ok()
-        .or_else(|| rig.call(&k.ads_move_scale, &[]).try_to().ok())
+        .or_else(|| rig.call(&k.ads_move_scale, &[]).try_to_relaxed().ok())
         .unwrap_or(1.0)
         .clamp(SLOWEST, 1.0)
 }

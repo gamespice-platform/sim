@@ -222,6 +222,11 @@ impl GSSimHungryHunters {
 }
 #[godot_api(secondary)]
 impl GSSimHungryClientNode {
+    /// Whether something on screen owns the keyboard, polled each frame by the platform.
+    #[func(gd_self)]
+    fn typing(this: Gd<Self>) -> bool {
+        obj(&this.upcast(), "presentation").is_some_and(|shown| crate::input_gates::busy(&shown))
+    }
     #[func(gd_self)]
     fn _on_hunter(this: Gd<Self>, state: VarDictionary) {
         let Some(mut hunters) = obj(&this.upcast(), "hunters") else {

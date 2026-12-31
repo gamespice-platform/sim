@@ -232,7 +232,7 @@ impl UnlagShown {
         let plain = self
             .is_plain
             .call(&[net.to_variant(), spec.clone()])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(false);
         let spec = object(spec);
         let typed = spec

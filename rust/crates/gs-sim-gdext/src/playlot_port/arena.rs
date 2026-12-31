@@ -38,7 +38,7 @@ impl Hit<'_> {
 fn entity(arena: &mut Obj, id: &StringName) -> i64 {
     if ARENA.own(arena) & 4 != 0 {
         let asked = arena.call("entity_id_of", &[id.to_variant()]);
-        return asked.try_to().unwrap_or(0);
+        return asked.try_to_relaxed().unwrap_or(0);
     }
     child(arena, "game")
         .and_then(|game| child(&game, "entity_table"))

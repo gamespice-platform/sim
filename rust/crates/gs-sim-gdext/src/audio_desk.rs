@@ -291,11 +291,11 @@ pub(crate) fn num(o: &Gd<Object>, name: impl AsArg<StringName>) -> f64 {
 }
 
 fn int(o: &Gd<Object>, name: impl AsArg<StringName>) -> i64 {
-    o.get(name).try_to().unwrap_or(0)
+    o.get(name).try_to_relaxed().unwrap_or(0)
 }
 
 fn count(d: &VarDictionary, key: &Variant) -> i64 {
-    d.get(key).and_then(|v| v.try_to().ok()).unwrap_or(0)
+    d.get(key).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(0)
 }
 
 /// A settled stream and the level its copy is made up by.
@@ -615,11 +615,11 @@ impl GSSimAudioDesk {
     /// Whether this far sound goes: the manager's `shed_far_per_frame` (0 off) of them a frame are kept.
     fn sheds(&self, manager: &mut Gd<Node>, listener: Vector3, at: Vector3) -> bool {
         let n = &self.names;
-        let keep: i64 = manager.get(&n.shed_far_per_frame).try_to().unwrap_or(0);
+        let keep: i64 = manager.get(&n.shed_far_per_frame).try_to_relaxed().unwrap_or(0);
         if keep <= 0 {
             return false;
         }
-        let near: f64 = manager.get(&n.shed_near).try_to().unwrap_or(0.0);
+        let near: f64 = manager.get(&n.shed_near).try_to_relaxed().unwrap_or(0.0);
         if f64::from(listener.distance_squared_to(at)) <= near * near {
             return false;
         }
@@ -630,7 +630,7 @@ impl GSSimAudioDesk {
         if seen <= keep {
             return false;
         }
-        let total: i64 = manager.get(&n.far_shed).try_to().unwrap_or(0);
+        let total: i64 = manager.get(&n.far_shed).try_to_relaxed().unwrap_or(0);
         manager.set(&n.far_shed, &(total + 1).to_variant());
         true
     }
@@ -691,7 +691,7 @@ impl GSSimAudioDesk {
             unit_size: num(&def, &n.unit_size),
             lift_db: num(&def, &n.ceiling_lift_db),
             max_distance,
-            looping: def.get(&n.looping).try_to().unwrap_or(false),
+            looping: def.get(&n.looping).try_to_relaxed().unwrap_or(false),
             priority: int(&def, &n.priority),
         };
         let handle = if b.pool {
@@ -729,7 +729,7 @@ impl GSSimAudioDesk {
         let Some(mut player) = take(n, &b.free, &b.busy, &mut sink, v.kind, v.priority) else {
             return 0;
         };
-        let handle: i64 = sink.get(&n.next).try_to().unwrap_or(1);
+        let handle: i64 = sink.get(&n.next).try_to_relaxed().unwrap_or(1);
         sink.set(&n.next, &(handle + 1).to_variant());
         let mut entry = VarDictionary::new();
         entry.set(&n.key_player, &player.node().to_variant());
@@ -771,7 +771,7 @@ impl GSSimAudioDesk {
         let row: VarArray = answer.try_to().ok()?;
         let stream: Gd<AudioStream> = row.get(0)?.try_to().ok()?;
         let found = (stream, row.get(1)?.try_to().ok()?);
-        let until_ms = if row.get(2)?.try_to().unwrap_or(false) {
+        let until_ms = if row.get(2)?.try_to_relaxed().unwrap_or(false) {
             u64::MAX
         } else {
             Time::singleton().get_ticks_msec() + UNSETTLED_MS
@@ -805,12 +805,12 @@ fn rolls(n: &Names, manager: &mut Gd<Node>) -> (f64, f64) {
     else {
         return (godot::global::randf(), godot::global::randf());
     };
-    let at: i64 = manager.get(&n.roll_index).try_to().unwrap_or(0);
+    let at: i64 = manager.get(&n.roll_index).try_to_relaxed().unwrap_or(0);
     manager.set(&n.roll_index, &(at + 2).to_variant());
     let mut roll = |i: i64| -> f64 {
         source
             .call(&n.unit_at, &[i.to_variant()])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(0.0)
     };
     (roll(at + 1), roll(at + 2))
@@ -834,7 +834,7 @@ fn handed(b: &Bound, id: &StringName, v: &Voice, at: Vector3) -> i64 {
     b.sink
         .clone()
         .call("play", &[r.to_variant()])
-        .try_to()
+        .try_to_relaxed()
         .unwrap_or(0)
 }
 
@@ -855,7 +855,7 @@ fn take(
             return Some(player);
         }
     }
-    let capacity: i64 = sink.get(&n.capacity).try_to().unwrap_or(0);
+    let capacity: i64 = sink.get(&n.capacity).try_to_relaxed().unwrap_or(0);
     if (free.len() + busy.len()) as i64 >= capacity
         && let Some(mut other) = free.pop()
     {

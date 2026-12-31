@@ -87,7 +87,7 @@ pub(super) fn add(fx: &mut Fx, node: Fx, mut row: VarDictionary, kind: i64) {
     }
     row.set("node", &node);
     let read = |key: &str| row.get(key).unwrap_or_default();
-    let size = read("size").try_to::<f64>().unwrap_or_default();
+    let size = read("size").try_to_relaxed::<f64>().unwrap_or_default();
     let (a, b, p, q) = match kind {
         8 => (
             row.at("from").to(),
@@ -99,7 +99,7 @@ pub(super) fn add(fx: &mut Fx, node: Fx, mut row: VarDictionary, kind: i64) {
         _ => (
             Vector3::ZERO,
             Vector3::ZERO,
-            read("energy").try_to::<f64>().unwrap_or_default(),
+            read("energy").try_to_relaxed::<f64>().unwrap_or_default(),
             0.0,
         ),
     };

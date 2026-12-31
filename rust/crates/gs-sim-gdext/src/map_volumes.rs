@@ -79,7 +79,7 @@ fn holds(o: &Gd<Object>, name: &str) -> bool {
 
 /// `GSMapEntity.state_rev`: it moves when an entity's parent, state or place may have changed.
 fn state_rev(entity: &Gd<Script>) -> i64 {
-    entity.get("state_rev").try_to().unwrap_or(0)
+    entity.get("state_rev").try_to_relaxed().unwrap_or(0)
 }
 
 /// Changes of any entity's parent; a gs-map without that count (API 71) counts them in `state_rev`.
@@ -271,7 +271,7 @@ impl Volumes {
         let period = float(&owner.get("fire_period")).unwrap_or(0.5);
         let rate = float(&io.get("rate")).unwrap_or(0.0);
         let ticks = (period * rate).round() as i64;
-        let now: i64 = io.get("now").try_to().unwrap_or(0);
+        let now: i64 = io.get("now").try_to_relaxed().unwrap_or(0);
         if now % ticks.max(1) != 0 {
             return;
         }

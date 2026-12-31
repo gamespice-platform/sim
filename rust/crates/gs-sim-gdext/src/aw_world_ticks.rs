@@ -446,7 +446,7 @@ fn open(awake: &mut Awake, model: &mut Gun, person: Option<Gd<Object>>, k: &Keys
     {
         let value = model.get(*key);
         values[index] = value
-            .try_to::<f64>()
+            .try_to_relaxed::<f64>()
             .unwrap_or_else(|_| f64::from(u8::from(value.booleanize())));
     }
     if carry.is_none() {

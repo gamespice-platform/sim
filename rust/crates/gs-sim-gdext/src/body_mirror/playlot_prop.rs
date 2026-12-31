@@ -211,7 +211,7 @@ pub(super) fn arrived(net: &mut Gd<Object>, tick: i64) {
                             .and_then(|net| crate::game_frame::obj(&net, "clock"))
                             .map(|clock| crate::net_clock_frame::tick_duration(&clock));
                     }
-                    f.call(&[]).try_to::<f64>().ok()
+                    f.call(&[]).try_to_relaxed::<f64>().ok()
                 })
                 .unwrap_or(0.0);
             if seconds > 0.0 {

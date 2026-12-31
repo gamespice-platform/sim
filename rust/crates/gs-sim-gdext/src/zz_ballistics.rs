@@ -611,7 +611,7 @@ impl GSSimZzBallistics {
         };
         let scale: f64 = part(host, "combat")
             .and_then(|c| c.get("config").try_to::<Gd<Object>>().ok())
-            .and_then(|c| c.get("damage_scale").try_to().ok())
+            .and_then(|c| c.get("damage_scale").try_to_relaxed().ok())
             .unwrap_or(1.0);
         let damage: f64 = shot.get("damage").try_to().unwrap_or_default();
         let damage = damage * scale * mult.try_to_relaxed::<f64>().unwrap_or(1.0);

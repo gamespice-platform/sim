@@ -476,7 +476,7 @@ pub fn draw(canvas: &mut Gd<CanvasItem>, falls: &AnyArray) {
                             .unwrap_or_default();
                         let r = bit
                             .get("r")
-                            .and_then(|v| v.try_to::<f64>().ok())
+                            .and_then(|v| v.try_to_relaxed::<f64>().ok())
                             .unwrap_or_default() as f32;
                         disc(canvas, pos, r * shrink, body, rim, a);
                     }

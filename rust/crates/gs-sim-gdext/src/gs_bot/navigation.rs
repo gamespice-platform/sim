@@ -169,7 +169,7 @@ pub(super) fn island(nav: &Nav, at: Vector3) -> i64 {
         return nav
             .clone()
             .call("_island_near", &[at.to_variant()])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(-1);
     }
     let at = snap(nav, at);
@@ -177,7 +177,7 @@ pub(super) fn island(nav: &Nav, at: Vector3) -> i64 {
         return nav
             .clone()
             .call("island_at", &[at.to_variant(), 1.0f64.to_variant()])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(-1);
     };
     let polygon = index.bind().polygon_at(at, 1.0);

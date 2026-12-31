@@ -185,7 +185,7 @@ impl Scales {
             Self::Asked(manager) => manager
                 .clone()
                 .call(&k.move_speed_scale, &[id.to_variant()])
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or(1.0),
         }
     }

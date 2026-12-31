@@ -143,6 +143,13 @@ impl GSSimPlaylotClientNode {
             busy.to_variant()
         })
     }
+    /// What the platform polls each frame: whether the pointer is the game's, no menu being up.
+    #[func(gd_self)]
+    fn menu_pointer(this: Gd<Self>) -> Callable {
+        polled("playlot_menu_pointer", &this, |client| {
+            (!child(client, "screens").is_some_and(crate::input_gates::screens)).to_variant()
+        })
+    }
     /// What the hit flinch polls each frame: the sampler the next tick reads.
     #[func(gd_self)]
     fn flinch_sampler(this: Gd<Self>) -> Callable {

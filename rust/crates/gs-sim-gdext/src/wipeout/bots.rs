@@ -56,7 +56,7 @@ pub(super) fn skill(racer: &mut Obj) -> Option<PackedFloat64Array> {
                 .find(|row| row.get(0).is_some_and(|s| s.to_string() == name))?
                 .get(column)
         })?;
-        let raw = value.try_to::<f64>().ok()?;
+        let raw = value.try_to_relaxed::<f64>().ok()?;
         skill.push(match name {
             "landing" => 1.0 + (raw - 1.0) * errors.clamp(0.0, 1.0),
             "variety" | "risk" => raw,

@@ -252,7 +252,7 @@ fn step(game: &mut Obj, delta: f64) {
         return;
     }
     if let Some(matched) = obj(game, "match_node") {
-        crate::match_tick::tick(&matched, tick.try_to().unwrap_or(0));
+        crate::match_tick::tick(&matched, tick.try_to_relaxed().unwrap_or(0));
     }
 }
 

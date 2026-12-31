@@ -445,7 +445,7 @@ impl GSSimDeliveryStandIns {
         };
         let cruise = autopilot
             .has_meta(&k.cruise)
-            .then(|| autopilot.get_meta(&k.cruise).try_to::<f64>().ok())
+            .then(|| autopilot.get_meta(&k.cruise).try_to_relaxed::<f64>().ok())
             .flatten()
             .unwrap_or_else(|| read(&autopilot, &k.target_speed));
         let trailer = held::<RigidBody3D>(driver, &k.trailer);

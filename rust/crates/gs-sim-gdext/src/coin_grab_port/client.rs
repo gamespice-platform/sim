@@ -192,9 +192,9 @@ impl GSSimCoinClient {
             // ahead of the server; earlier passes count back from `input_tick`.
             let ticks: i64 = clock
                 .call("advance", &[delta.to_variant()])
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or(0);
-            let local_id: i64 = local.try_to().unwrap_or(0);
+            let local_id: i64 = local.try_to_relaxed().unwrap_or(0);
             for pass in 0..ticks {
                 if !synced(&clock) || local_id == 0 {
                     continue;

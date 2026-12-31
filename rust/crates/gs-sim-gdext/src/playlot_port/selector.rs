@@ -83,7 +83,7 @@ fn raise(client: &Obj, up: bool) {
 }
 
 fn cursor(client: &Obj) -> f64 {
-    client.get("_multi_cursor").try_to().unwrap_or(0.0)
+    client.get("_multi_cursor").try_to_relaxed().unwrap_or(0.0)
 }
 
 /// The row under the cursor.

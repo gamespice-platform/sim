@@ -148,7 +148,7 @@ pub(super) fn arm(this: &Gd<GSSimFigureSteps>, k: &Kit, f: &Script, frame: &Scri
     let span = real(f, &b.stride_rate_span);
     let leg_turn = field::<AnyDictionary>(f, &"_leg_turns".into())
         .and_then(|d| d.get(&clip.to_variant()))
-        .and_then(|v| v.try_to::<f64>().ok())
+        .and_then(|v| v.try_to_relaxed::<f64>().ok())
         .unwrap_or_default();
     let gain = real(f, &b._overlay_gain);
     let numbers = [

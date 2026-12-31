@@ -184,7 +184,7 @@ fn tally(k: &Keys, surf: &Obj, ride: &Obj) {
             add("recorded", 1);
         } else if let Some(pilot) = &pilot {
             for key in COUNTS {
-                add(key, pilot.get(key).try_to().unwrap_or(0));
+                add(key, pilot.get(key).try_to_relaxed().unwrap_or(0));
             }
         }
     });

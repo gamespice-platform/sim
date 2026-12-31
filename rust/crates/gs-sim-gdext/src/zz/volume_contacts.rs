@@ -71,7 +71,7 @@ pub(crate) fn callback(owner: &mut Obj, method: &StringName, args: &[Variant]) -
                 body,
                 float(amount),
                 &kind.to_string(),
-                index.try_to().unwrap_or(-1),
+                index.try_to_relaxed().unwrap_or(-1),
             );
         } else {
             let [body, motion] = forwarded.as_slice() else {

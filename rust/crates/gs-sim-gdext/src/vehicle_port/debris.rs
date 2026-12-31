@@ -34,7 +34,7 @@ fn shrink(body: &Gd<RigidBody3D>, f: f32) {
             let thrown = f64::from(node.get_scale().x);
             node.set_meta(SCALE_META, &thrown.to_variant());
         }
-        let thrown = node.get_meta(SCALE_META).try_to::<f64>().unwrap_or(1.0);
+        let thrown = node.get_meta(SCALE_META).try_to_relaxed::<f64>().unwrap_or(1.0);
         node.set_scale(Vector3::ONE * (f * thrown as f32));
     }
 }

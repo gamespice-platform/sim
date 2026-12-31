@@ -708,7 +708,7 @@ fn furniture(k: &Names, game: &Obj, payer: Option<&Obj>, breaks: bool, shot: &Ob
             crate::prophunt::world::furniture::containing(&mut map, point)
         } else {
             map.call(&k.prop_containing, &[point.to_variant()])
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or(-1)
         };
         #[cfg(not(all(feature = "seek", feature = "brain")))]
@@ -767,7 +767,7 @@ fn furniture(k: &Names, game: &Obj, payer: Option<&Obj>, breaks: bool, shot: &Ob
             let prop = map.call(&k.prop_id, std::slice::from_ref(&index));
             catalogue
                 .call(&k.breaks, &[prop])
-                .try_to::<f64>()
+                .try_to_relaxed::<f64>()
                 .unwrap_or(0.0)
         };
         if limit <= 0.0 {
@@ -775,7 +775,7 @@ fn furniture(k: &Names, game: &Obj, payer: Option<&Obj>, breaks: bool, shot: &Ob
         }
         let taken = worn
             .get(&index)
-            .and_then(|n| n.try_to::<f64>().ok())
+            .and_then(|n| n.try_to_relaxed::<f64>().ok())
             .unwrap_or(0.0)
             + damage;
         put(&worn, &index, &taken.to_variant());

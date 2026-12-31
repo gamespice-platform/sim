@@ -21,7 +21,7 @@ impl Target {
         let usable = on("alive") && on("enabled") && !on("spent");
         let armed = usable && on("armed");
         let planted_by = if armed {
-            self.entity.get("planted_by").try_to().unwrap_or(0)
+            self.entity.get("planted_by").try_to_relaxed().unwrap_or(0)
         } else {
             0
         };

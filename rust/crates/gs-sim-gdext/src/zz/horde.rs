@@ -261,7 +261,7 @@ impl GSSimZzHorde {
         crate::calls::hit("GSSimZzHorde.expire_bile");
         let over: Vec<Variant> = bile
             .iter_shared()
-            .filter(|(_, until)| until.try_to::<f64>().is_ok_and(|until| until <= now))
+            .filter(|(_, until)| until.try_to_relaxed::<f64>().is_ok_and(|until| until <= now))
             .map(|(id, _)| id)
             .collect();
         for id in over {
@@ -374,7 +374,7 @@ impl GSSimZzHorde {
             health.push(
                 facts
                     .get("health")
-                    .and_then(|share| share.try_to::<f64>().ok())
+                    .and_then(|share| share.try_to_relaxed::<f64>().ok())
                     .unwrap_or(0.0),
             );
         }

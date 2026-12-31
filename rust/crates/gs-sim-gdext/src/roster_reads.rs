@@ -254,7 +254,7 @@ impl GSSimRosterReads {
                 self.turn.gate(&mut player, tick)
             } else {
                 let told = player.call(&k.head_gate, &[tick.to_variant()]);
-                told.try_to::<f64>().unwrap_or(-1.0)
+                told.try_to_relaxed::<f64>().unwrap_or(-1.0)
             };
             if gate < 0.0 {
                 continue;

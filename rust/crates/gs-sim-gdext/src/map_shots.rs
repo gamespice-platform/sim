@@ -59,7 +59,7 @@ pub(crate) fn shoot(
     if WORLD.own(world) != 0 || !WORLD.extends(world) {
         return world
             .call("shoot", vslice![space, from, to, amount, by, mask, limit])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(-1);
     }
     trace(world, space, from, to, amount, by, mask, limit)

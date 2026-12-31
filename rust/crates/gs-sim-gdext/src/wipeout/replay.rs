@@ -48,7 +48,7 @@ pub(super) fn capture(host: &mut Obj) {
         host.get("now_fn")
             .to::<Callable>()
             .call(&[])
-            .try_to::<f64>()
+            .try_to_relaxed::<f64>()
             .unwrap_or_default()
     };
     let row = replay.bind_mut().record(players, None, false, 2);

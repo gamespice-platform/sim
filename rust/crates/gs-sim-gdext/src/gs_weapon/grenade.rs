@@ -224,7 +224,7 @@ impl GSSimGrenade {
         crate::calls::hit("GSSimGrenade.see_again");
         let over: Vec<Variant> = crate::any_dict::read(ends.clone())
             .iter_shared()
-            .filter(|(_, end)| end.try_to::<f64>().is_ok_and(|end| end <= now))
+            .filter(|(_, end)| end.try_to_relaxed::<f64>().is_ok_and(|end| end <= now))
             .map(|(victim, _)| victim)
             .collect();
         if over.is_empty() {

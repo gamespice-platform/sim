@@ -298,7 +298,7 @@ fn place(k: &Names, state: &Variant) -> (Vector3, Vector3) {
 
 fn policy(k: &Names, pilot: &mut Gd<Object>, state: &Variant) -> i64 {
     let action = pilot.call(&k.policy, std::slice::from_ref(state));
-    action.try_to().unwrap_or(0)
+    action.try_to_relaxed().unwrap_or(0)
 }
 
 /// The course's score of a state, 0 without one.

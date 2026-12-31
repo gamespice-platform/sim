@@ -250,7 +250,7 @@ impl GSSimMotorRows {
             s.clone()
                 .get_script_constant_map()
                 .get(&name.to_variant())
-                .and_then(|v| v.try_to().ok())
+                .and_then(|v| v.try_to_relaxed().ok())
                 .unwrap_or(-1)
         };
         self.ready = of(&motor, READY);

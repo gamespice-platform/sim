@@ -373,7 +373,7 @@ impl GSSimFcRewind {
             self.stock = self
                 .is_stock
                 .call(&[game.to_variant(), bridge.to_variant()])
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or(false);
             self.asked = Some(asked);
         }
@@ -522,7 +522,7 @@ impl GSSimFcRewind {
                 continue;
             }
             if !alive(k, &who) {
-                let at: i64 = died.get(&key).and_then(|v| v.try_to().ok()).unwrap_or(-1);
+                let at: i64 = died.get(&key).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(-1);
                 if !shot || (at as f64) < view_tick {
                     if noted {
                         // The tick they died at: a death after the view is traced, so this names one before it.
@@ -558,7 +558,7 @@ impl GSSimFcRewind {
                     .unwrap_or_else(|| f.call(&args));
                 #[cfg(not(feature = "net_core"))]
                 let value = f.call(&args);
-                crouch = value.try_to().unwrap_or(-1.0);
+                crouch = value.try_to_relaxed().unwrap_or(-1.0);
             }
             let Ok(feet) = then.try_to::<Vector3>() else {
                 if noted {
@@ -568,7 +568,7 @@ impl GSSimFcRewind {
             };
             if crouch < 0.0 {
                 let asked = game.call(&k.unlag_crouch_at, &[args[0].clone(), args[2].clone()]);
-                crouch = asked.try_to().unwrap_or(-1.0);
+                crouch = asked.try_to_relaxed().unwrap_or(-1.0);
             }
             out.push(Stood {
                 id,
@@ -586,7 +586,7 @@ impl GSSimFcRewind {
         let scale: f64 = self
             .sizes
             .clone()
-            .and_then(|mut s| s.call(&k.body_scale, &[]).try_to().ok())
+            .and_then(|mut s| s.call(&k.body_scale, &[]).try_to_relaxed().ok())
             .unwrap_or(1.0);
         let (origin, direction): (Vector3, Vector3) =
             (read(ray, &k.origin), read(ray, &k.direction));
@@ -599,7 +599,7 @@ impl GSSimFcRewind {
         let kept: VarDictionary = read(game, &k._unlag_nearest);
         if kept
             .get("gap")
-            .and_then(|g| g.try_to::<f64>().ok())
+            .and_then(|g| g.try_to_relaxed::<f64>().ok())
             .is_some_and(|g| g <= gap)
         {
             return;

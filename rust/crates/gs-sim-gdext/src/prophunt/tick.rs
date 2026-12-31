@@ -130,7 +130,7 @@ fn of_side(players: &AnyDictionary, sides: &AnyDictionary, side: i64) -> Vec<(Va
 
 fn number(row: &VarDictionary, key: &str) -> f64 {
     row.get(key)
-        .and_then(|v| v.try_to::<f64>().ok())
+        .and_then(|v| v.try_to_relaxed::<f64>().ok())
         .unwrap_or(0.0)
 }
 

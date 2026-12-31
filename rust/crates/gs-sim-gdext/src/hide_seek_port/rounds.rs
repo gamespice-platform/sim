@@ -304,7 +304,7 @@ impl GSSimHideRound {
                 taunts.call(&k.observe, &[id.clone(), at.to_variant(), clock.clone()]);
                 let meter = taunts.call(&k.meter, &[id.clone(), clock.clone()]);
                 let made = taunts.call(&k.due, &[id.clone(), clock]);
-                (meter.try_to::<f64>().unwrap_or(0.0), truth(&made))
+                (meter.try_to_relaxed::<f64>().unwrap_or(0.0), truth(&made))
             };
             let meter = if shown { meter } else { 0.0 };
             if read::<f64>(&player, &k.taunt_meter) != meter {
@@ -494,7 +494,7 @@ impl GSSimHideRound {
             let height = if own {
                 player
                     .call(&k.hull_height, &[])
-                    .try_to::<f64>()
+                    .try_to_relaxed::<f64>()
                     .unwrap_or(0.0)
             } else {
                 read(&tunables, &k.stand_height)
@@ -689,7 +689,7 @@ fn people(players: &AnyDictionary) -> impl Iterator<Item = (Variant, Obj)> + use
 }
 
 fn truth(answer: &Variant) -> bool {
-    answer.try_to().unwrap_or(false)
+    answer.try_to_relaxed().unwrap_or(false)
 }
 
 /// Two numbers for each of `hiding`: who touches, who watches (a place in `hunting`, or below 0).
@@ -757,7 +757,7 @@ fn watch(
     }
     let number = |key: &str| {
         mine.get(key)
-            .and_then(|v| v.try_to::<f64>().ok())
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
             .unwrap_or(0.0)
     };
     if after <= 0.0 {

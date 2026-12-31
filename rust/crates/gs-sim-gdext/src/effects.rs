@@ -349,7 +349,7 @@ impl GSSimEffects {
             let list = of.get(&k.instances);
             let at: i64 = list
                 .call("find", std::slice::from_ref(&inst))
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or(-1);
             if at < 0 || states.get(&entity).as_ref() != Some(&state) {
                 continue;

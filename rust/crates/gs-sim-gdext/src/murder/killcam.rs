@@ -55,7 +55,7 @@ impl GSSimMmKillcamBody {
 
     fn watch_id(&self) -> i64 {
         self.host()
-            .and_then(|host| host.get("_watch_id").try_to().ok())
+            .and_then(|host| host.get("_watch_id").try_to_relaxed().ok())
             .unwrap_or(0)
     }
 }

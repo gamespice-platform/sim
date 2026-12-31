@@ -119,7 +119,7 @@ pub(super) fn motion(figure: &mut Gd<Object>, motion: &VarDictionary, kind: i64,
                 put(figure, &name, value)
             }
         }
-        if let Some(pitch) = motion.get("aim").and_then(|v| v.try_to::<f64>().ok()) {
+        if let Some(pitch) = motion.get("aim").and_then(|v| v.try_to_relaxed::<f64>().ok()) {
             aim(figure, pitch)
         }
     }

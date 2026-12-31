@@ -269,7 +269,7 @@ impl Decks {
                 continue;
             }
             let rating = node.get("rating");
-            let rating = rating.try_to::<f64>().unwrap_or_default();
+            let rating = rating.try_to_relaxed::<f64>().unwrap_or_default();
             best = best.min(7.0 * maxf(rating * 0.7 / share - 1.0, 0.1).sqrt());
         }
         best

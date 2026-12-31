@@ -150,7 +150,7 @@ pub(super) fn zoom(hands: &Script) -> f64 {
     hands
         .clone()
         .call("aim_fov_scale", &[])
-        .try_to()
+        .try_to_relaxed()
         .unwrap_or(1.)
 }
 pub(super) fn hidden(hands: &Script) -> bool {

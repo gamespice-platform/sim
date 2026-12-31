@@ -131,7 +131,7 @@ fn cone(body: &mut Body, parent: &Obj, part: &mut Obj, looseness: f32) {
     }
     joint.set_global_transform(child.get_global_transform() * local);
     let bias = script
-        .and_then(|s| s.get("cone_bias").try_to::<f32>().ok())
+        .and_then(|s| s.get("cone_bias").try_to_relaxed::<f32>().ok())
         .unwrap_or(0.1);
     // ConeTwistJoint3D parameters in engine order: swing, twist, bias, softness, relaxation.
     for (index, value) in [swing.max(0.01), twist.max(0.01), bias, 0.9, 1.0]
@@ -244,7 +244,7 @@ fn hinge(body: &mut Body, upper: &Obj, lower: &mut Obj, forward: Vector3) {
     if !leg {
         let friction = script
             .as_ref()
-            .and_then(|s| s.get("arm_friction").try_to::<f32>().ok())
+            .and_then(|s| s.get("arm_friction").try_to_relaxed::<f32>().ok())
             .unwrap_or(0.1);
         for rb in [&parent, &child] {
             if let Some(mut mat) = rb.get_physics_material_override() {

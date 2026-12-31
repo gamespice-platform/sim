@@ -234,7 +234,7 @@ pub(crate) fn blocked_stock(node: &mut Obj, io: &mut Obj, info: AnyDictionary) {
     }
     let amount = if MOVER.own(node) & 16 != 0 {
         node.call("key_float", &["dmg".to_variant()])
-            .try_to::<f64>()
+            .try_to_relaxed::<f64>()
             .unwrap_or_default()
     } else {
         node.get("keys")

@@ -208,7 +208,7 @@ impl GSSimFcRecoil {
         };
         let width = sizes
             .get(&id)
-            .and_then(|size| size.try_to::<f64>().ok())
+            .and_then(|size| size.try_to_relaxed::<f64>().ok())
             .unwrap_or(0.06) as f32;
         let depth = decal.get_size().y;
         decal.set_size(Vector3::new(width, depth, width));

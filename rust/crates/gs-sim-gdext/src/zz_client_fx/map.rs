@@ -74,8 +74,8 @@ fn blend(
         } else if let (Ok(a), Ok(b)) = (a.try_to::<Vector3>(), b.try_to::<Vector3>()) {
             a.lerp(b, amount as f32).to_variant()
         } else {
-            let a = a.try_to::<f64>().unwrap_or_default();
-            let b = b.try_to::<f64>().unwrap_or_default();
+            let a = a.try_to_relaxed::<f64>().unwrap_or_default();
+            let b = b.try_to_relaxed::<f64>().unwrap_or_default();
             (a + (b - a) * amount).to_variant()
         };
         target.set(property, &value);

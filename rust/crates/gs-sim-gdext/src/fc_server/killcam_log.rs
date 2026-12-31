@@ -120,7 +120,7 @@ impl GSSimFcKillcamLog {
         if row.len() < 5 {
             return None;
         }
-        let num = |i: usize| row.at(i).try_to::<f64>().unwrap_or(0.0);
+        let num = |i: usize| row.at(i).try_to_relaxed::<f64>().unwrap_or(0.0);
         let feet = row.at(0).try_to::<Vector3>().ok()?;
         let turn = Vector3::new(num(2).to_radians() as f32, num(1).to_radians() as f32, 0.0);
         let look = Basis::from_euler(EulerOrder::YXZ, turn);

@@ -61,8 +61,8 @@ fn dynamic_target(node: &Gd<Node>) -> f64 {
 fn step(mut node: Gd<Node>, fps: f64) {
     let top = setting(&node, "render_scale").clamp(DYN_FLOOR, 2.0);
     let target = dynamic_target(&node);
-    let scale: f64 = node.get("dyn_scale").try_to().unwrap_or(1.0);
-    let share: f64 = node.get("dyn_prop_share").try_to().unwrap_or(1.0);
+    let scale: f64 = node.get("dyn_scale").try_to_relaxed().unwrap_or(1.0);
+    let share: f64 = node.get("dyn_prop_share").try_to_relaxed().unwrap_or(1.0);
     let (mut next, mut reach) = (scale, share);
     if fps < target * 0.92 {
         if scale * top > DYN_FLOOR + 0.001 {

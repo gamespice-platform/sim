@@ -45,14 +45,14 @@ impl Seats {
                 {
                     native
                         .bind()
-                        .pull(behaviour, timer_scale.try_to().unwrap_or(1.0));
+                        .pull(behaviour, timer_scale.try_to_relaxed().unwrap_or(1.0));
                     return;
                 }
                 #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
                 if let Ok(native) = wire.clone().try_cast::<crate::seat::GSSimSeatWire>() {
                     native
                         .bind()
-                        .pull(behaviour, timer_scale.try_to().unwrap_or(1.0));
+                        .pull(behaviour, timer_scale.try_to_relaxed().unwrap_or(1.0));
                     return;
                 }
                 wire.clone()

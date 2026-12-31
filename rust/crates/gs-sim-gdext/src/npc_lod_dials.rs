@@ -103,7 +103,7 @@ impl GSSimNpcLodDials {
                 continue;
             }
             let raw = number("get_float", &name, 0.0.to_variant())
-                .try_to::<f64>()
+                .try_to_relaxed::<f64>()
                 .unwrap_or(0.0);
             let value = match types.get(&name).map(|t| t.to_string()).as_deref() {
                 Some("bool") => (raw != 0.0).to_variant(),

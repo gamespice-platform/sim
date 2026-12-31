@@ -78,7 +78,7 @@ pub(crate) fn callback(fc: &Obj, method: &StringName, args: &[Variant]) -> bool 
             }
         }
         "_damage" if FC.own(fc) & 4 == 0 => {
-            if let Ok(amount) = arg.try_to::<f64>() {
+            if let Ok(amount) = arg.try_to_relaxed::<f64>() {
                 damage(fc, id, amount);
             }
         }

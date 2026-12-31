@@ -90,7 +90,7 @@ impl StepPlay {
         (
             ear.and_then(|v| v.try_to().ok()).unwrap_or_default(),
             float(Some(self.owner.get("ground_probe")), 0.0),
-            self.owner.get("ground_mask").try_to().unwrap_or(0),
+            self.owner.get("ground_mask").try_to_relaxed().unwrap_or(0),
         )
     }
 
@@ -240,8 +240,8 @@ impl StepPlay {
             reach,
             snow: SnowNow {
                 depth: float(Some(o.get("snow_depth")), 0.0),
-                footprints: o.get("footprints").try_to().unwrap_or(true),
-                mask: o.get("ground_mask").try_to().unwrap_or(0),
+                footprints: o.get("footprints").try_to_relaxed().unwrap_or(true),
+                mask: o.get("ground_mask").try_to_relaxed().unwrap_or(0),
             },
         }
     }

@@ -65,7 +65,7 @@ fn float(of: &Gd<impl Inherits<Object>>, name: &str) -> f64 {
     of.clone()
         .upcast::<Object>()
         .get(name)
-        .try_to()
+        .try_to_relaxed()
         .unwrap_or(0.0)
 }
 

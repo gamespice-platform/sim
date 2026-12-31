@@ -852,7 +852,7 @@ pub(super) fn take_search(search: &mut Search, answer: &AnyArray, at: usize) {
     let number = |n: usize| {
         answer
             .get(n)
-            .and_then(|v| v.try_to::<f64>().ok())
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
             .unwrap_or(0.0)
     };
     search.at = places.as_slice().iter().map(|v| v3(*v)).collect();

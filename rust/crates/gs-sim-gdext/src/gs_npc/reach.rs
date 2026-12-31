@@ -131,7 +131,7 @@ pub(super) fn connected(graph: &mut Gd<Object>, a: i64, b: i64) -> bool {
     }
     graph
         .call("connected", &[a.to_variant(), b.to_variant()])
-        .try_to()
+        .try_to_relaxed()
         .unwrap_or(false)
 }
 
@@ -158,8 +158,8 @@ impl Passes {
             return Self::Own(filter);
         }
         Self::Base {
-            include: filter.get("include_flags").try_to().unwrap_or(0),
-            exclude: filter.get("exclude_flags").try_to().unwrap_or(0),
+            include: filter.get("include_flags").try_to_relaxed().unwrap_or(0),
+            exclude: filter.get("exclude_flags").try_to_relaxed().unwrap_or(0),
             costs: filter.get("area_costs").try_to().unwrap_or_default(),
         }
     }
@@ -189,7 +189,7 @@ impl Passes {
                     "passes",
                     &[i64::from(area).to_variant(), i64::from(flags).to_variant()],
                 )
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or(false),
         }
     }

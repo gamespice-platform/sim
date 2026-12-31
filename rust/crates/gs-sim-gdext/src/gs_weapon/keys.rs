@@ -310,7 +310,7 @@ impl GSSimWeaponKeys {
                 inherit.to_variant(),
             ];
             #[cfg(not(feature = "weapon"))]
-            drops.call(&k.throw, &args).try_to().unwrap_or(0)
+            drops.call(&k.throw, &args).try_to_relaxed().unwrap_or(0)
         })
     }
 }

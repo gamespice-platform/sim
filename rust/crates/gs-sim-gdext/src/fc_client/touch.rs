@@ -82,8 +82,8 @@ impl GSSimFcTouch {
         if !node.call(&k.is_alive, &[]).booleanize() {
             return false;
         }
-        let id: i64 = node.get(&k.player_id).try_to().unwrap_or(0);
-        let team: i64 = node.get(&k.team).try_to().unwrap_or(0);
+        let id: i64 = node.get(&k.player_id).try_to_relaxed().unwrap_or(0);
+        let team: i64 = node.get(&k.team).try_to_relaxed().unwrap_or(0);
         !(self.viewer_team > 0 && id != self.viewer_id && team == self.viewer_team)
     }
 

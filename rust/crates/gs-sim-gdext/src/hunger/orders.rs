@@ -115,7 +115,7 @@ fn top_speed(
     let mut scale: f64 = speeds
         .get(&own.to_variant())
         .or_else(|| speeds.get(&StringName::default().to_variant()))
-        .and_then(|v| v.try_to().ok())
+        .and_then(|v| v.try_to_relaxed().ok())
         .unwrap_or(1.0);
     let flags: i64 = read(monster, &names.flags)?;
     if flags & (RUSH | FROSTED) != 0 {

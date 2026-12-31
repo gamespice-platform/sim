@@ -43,7 +43,7 @@ static CONTROLLER: Stock = Stock::new(
 );
 
 fn whole(of: &Obj, name: &str) -> i64 {
-    of.get(name).try_to().unwrap_or(0)
+    of.get(name).try_to_relaxed().unwrap_or(0)
 }
 
 /// Whether an admin's noclip, speed or gravity is on this player.

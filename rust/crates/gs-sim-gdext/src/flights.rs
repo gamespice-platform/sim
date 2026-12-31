@@ -296,7 +296,7 @@ impl GSSimFlights {
         }
         let pane_mask: u32 = glass
             .as_ref()
-            .and_then(|g| g.get("glass_mask").try_to().ok())
+            .and_then(|g| g.get("glass_mask").try_to_relaxed().ok())
             .unwrap_or(0);
         let Some(glass) = glass.filter(|_| pane_mask != 0) else {
             if self.in_cell {
@@ -311,9 +311,9 @@ impl GSSimFlights {
         self.in_cell = true;
         self.cell = Some(Cell {
             glass_mask: pane_mask,
-            world_mask: glass.get("world_mask").try_to().unwrap_or(0),
+            world_mask: glass.get("world_mask").try_to_relaxed().unwrap_or(0),
             centre: glass.get("centre").try_to().unwrap_or_default(),
-            radius: glass.get("radius").try_to().unwrap_or(0.0),
+            radius: glass.get("radius").try_to_relaxed().unwrap_or(0.0),
             blocks: glass.get("block_shots").booleanize(),
         });
         true
@@ -461,8 +461,8 @@ impl GSSimFlights {
         passes: bool,
     ) {
         crate::calls::hit("GSSimFlights.add_spawn");
-        let gravity = spawn.get("gravity_scale").try_to().unwrap_or(1.0);
-        let owner: i64 = spawn.get("owner_entity").try_to().unwrap_or(0);
+        let gravity = spawn.get("gravity_scale").try_to_relaxed().unwrap_or(1.0);
+        let owner: i64 = spawn.get("owner_entity").try_to_relaxed().unwrap_or(0);
         self.push(id, flight(position, velocity, &times, gravity), passes);
         if let Some(row) = self.rows.last_mut() {
             row.passing.owner = owner;
@@ -845,7 +845,7 @@ impl GSSimFlights {
                     .ok()
                     .flatten();
                 let corners = trace.get("_corners").try_to().unwrap_or_default();
-                let floor_y = trace.get("floor_y").try_to().unwrap_or(0.0);
+                let floor_y = trace.get("floor_y").try_to_relaxed().unwrap_or(0.0);
                 let mut me = this.bind_mut();
                 me.flat_world(true, boxes, corners, floor_y);
                 me.on_flat = true;
@@ -858,7 +858,7 @@ impl GSSimFlights {
                 {
                     space = world.clone().get_direct_space_state();
                 }
-                mask = trace.get("collision_mask").try_to().unwrap_or(0);
+                mask = trace.get("collision_mask").try_to_relaxed().unwrap_or(0);
                 for rid in trace
                     .get("exclude_rids")
                     .try_to::<VarArray>()

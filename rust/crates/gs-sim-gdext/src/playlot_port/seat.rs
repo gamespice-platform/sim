@@ -28,7 +28,7 @@ static ZEE_RIGS: Stock = Stock::new("zee_weapon_rig.gd", &[]);
 static MODELS: Stock = Stock::new("zee_world_model.gd", &[]);
 
 fn whole(of: &Obj, name: &str) -> i64 {
-    of.get(name).try_to().unwrap_or(0)
+    of.get(name).try_to_relaxed().unwrap_or(0)
 }
 
 /// The player's weapon rig, when it has a live one.

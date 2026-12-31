@@ -194,7 +194,7 @@ fn flicker_rooms(level: &Gd<Object>, time: f64, allow: bool, k: &Keys) {
     let lamps: VarDictionary = read(level, &k.lamps);
     let failing: VarDictionary = read(level, &k.lamp_flicker);
     for (room, amount) in failing.iter_shared() {
-        let amount = amount.try_to::<f64>().unwrap_or_default();
+        let amount = amount.try_to_relaxed::<f64>().unwrap_or_default();
         for lamp in lamps_of(&lamps, &room).iter_shared() {
             let lamp = element(&lamp);
             let lit = number(&lamp, "fraction");
@@ -430,7 +430,7 @@ impl Frame<'_> {
         for room in dying.keys_array().iter_shared() {
             let t = dying
                 .get(&room)
-                .and_then(|v| v.try_to::<f64>().ok())
+                .and_then(|v| v.try_to_relaxed::<f64>().ok())
                 .unwrap_or_default()
                 + self.delta;
             let on = t < DYING_SECONDS && DYING.iter().any(|(from, to)| t >= *from && t < *to);
@@ -547,7 +547,7 @@ fn swing(body: &Gd<Node3D>, door: &VarDictionary, now: f64, k: &Keys) {
     let normal = place(door, "normal").unwrap_or_default();
     let width = door
         .get("width")
-        .and_then(|v| v.try_to::<f64>().ok())
+        .and_then(|v| v.try_to_relaxed::<f64>().ok())
         .unwrap_or(DOOR_WIDTH);
     let half = (-width / 2.0) as f32;
     let hinge = if normal.z.abs() > 0.5 {

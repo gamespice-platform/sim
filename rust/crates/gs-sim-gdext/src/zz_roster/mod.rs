@@ -206,11 +206,11 @@ fn pace(player: &Gd<Object>, controller: &Gd<Object>) -> f64 {
             return 1.0;
         };
         let scale = if says_again(&rig, &["ads_move_scale"]) {
-            rig.call("ads_move_scale", &[]).try_to().unwrap_or(1.0)
+            rig.call("ads_move_scale", &[]).try_to_relaxed().unwrap_or(1.0)
         } else {
             rig.get(&k.ads_move)
-                .try_to::<f64>()
-                .unwrap_or_else(|_| rig.call("ads_move_scale", &[]).try_to().unwrap_or(1.0))
+                .try_to_relaxed::<f64>()
+                .unwrap_or_else(|_| rig.call("ads_move_scale", &[]).try_to_relaxed().unwrap_or(1.0))
         };
         if scale >= 1.0 || alive::<Object>(controller, &k.tunables).is_none() {
             1.0

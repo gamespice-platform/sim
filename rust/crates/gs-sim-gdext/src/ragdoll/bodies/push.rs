@@ -148,7 +148,7 @@ fn air(
     };
     let gravity = ProjectSettings::singleton()
         .get_setting("physics/3d/default_gravity")
-        .try_to::<f32>()
+        .try_to_relaxed::<f32>()
         .unwrap_or(9.8);
     let pull = (gravity * rules.get("gravity_scale").to::<f32>()).max(0.1);
     let drop = body.get("_air_drop").to::<f32>();

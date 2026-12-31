@@ -127,7 +127,7 @@ impl Mechanics {
             );
         }
         self.ask("gravity_at", "gravity_at", vslice![at, height])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(1.)
     }
 

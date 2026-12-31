@@ -56,7 +56,7 @@ impl GSSimZzCarryWatch {
                 && text(&self.k.what) == name
             {
                 let stacks = effect.get(&self.k.stacks).unwrap_or_default();
-                return stacks.try_to().unwrap_or(0);
+                return stacks.try_to_relaxed().unwrap_or(0);
             }
         }
         0

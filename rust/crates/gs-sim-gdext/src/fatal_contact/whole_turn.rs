@@ -204,7 +204,7 @@ fn reads(stats: &mut Obj, player: &Obj, k: &Keys) -> bool {
     }
     stats
         .call(&k.after_reads, &[player.to_variant()])
-        .try_to()
+        .try_to_relaxed()
         .unwrap_or(true)
 }
 
@@ -358,7 +358,7 @@ impl<'a> Turn<'a> {
             return self
                 .player
                 .call(&self.k.tick_post_head, &args)
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or(false);
         }
         self.own

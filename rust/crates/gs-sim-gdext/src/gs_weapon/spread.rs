@@ -316,7 +316,7 @@ pub(crate) fn spread_now(behaviour: &Obj) -> f64 {
         return 0.0;
     }
     let told = behaviour.clone().call("spread_now", &[]);
-    told.try_to().unwrap_or(0.0)
+    told.try_to_relaxed().unwrap_or(0.0)
 }
 
 /// The stock hitscan's answer, its lent state taken back first.
@@ -352,7 +352,7 @@ fn shown(k: &Names, behaviour: &Obj) -> f64 {
     }
     state
         .get("spread_now")
-        .and_then(|cone| cone.try_to::<f64>().ok())
+        .and_then(|cone| cone.try_to_relaxed::<f64>().ok())
         .unwrap_or(0.0)
 }
 

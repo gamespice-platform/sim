@@ -45,7 +45,7 @@ fn hold_ok(player: &Gd<Object>, consumables: &Gd<Object>) -> bool {
     let id = KEYS.with(|k| player.get(&k.player_id));
     let began = at
         .get(&id)
-        .and_then(|v| v.try_to::<f64>().ok())
+        .and_then(|v| v.try_to_relaxed::<f64>().ok())
         .unwrap_or(0.0);
     real >= began - 0.01
 }
@@ -167,7 +167,7 @@ fn still_valid(scene: &mut Scene, player: &Gd<Object>, what: &str) -> bool {
     {
         return scene
             .tell("_use_still_valid", &[player.to_variant()])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(false);
     }
     valid_here(scene, player).unwrap_or(false)

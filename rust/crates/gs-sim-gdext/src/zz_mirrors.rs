@@ -56,7 +56,7 @@ impl GSSimZzMirrors {
             }
             let mut heard: i64 = read(&mirror, &k.state_msec);
             if let Some(samples) = &samples {
-                let tick = samples.newest(net_id.try_to().unwrap_or(0));
+                let tick = samples.newest(net_id.try_to_relaxed().unwrap_or(0));
                 if tick != read::<i64>(&mirror, &k.seen_tick) {
                     heard = now;
                     write(&mut mirror, &k.seen_tick, tick);

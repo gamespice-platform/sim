@@ -669,7 +669,7 @@ impl GSSimFcShots {
             }
             native
                 .call(&self.k.run_span, &[from.to_variant(), end.to_variant()])
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or(-1)
         };
         let mut stop = span(from);
@@ -748,11 +748,11 @@ impl GSSimFcShots {
                 let id = [id.to_variant()];
                 out[0] = effects
                     .call(&k.damage_dealt_scale, &id)
-                    .try_to()
+                    .try_to_relaxed()
                     .unwrap_or(1.0);
                 out[1] = effects
                     .call(&k.damage_taken_scale, &id)
-                    .try_to()
+                    .try_to_relaxed()
                     .unwrap_or(1.0);
                 if effects.call(&k.is_invulnerable, &id).booleanize() {
                     out[2] = 1.0;
@@ -773,7 +773,7 @@ impl GSSimFcShots {
             } else {
                 guard
                     .call(&k.remaining, &[key.to_variant(), tick.to_variant()])
-                    .try_to()
+                    .try_to_relaxed()
                     .unwrap_or(0)
             };
             if left > 0 {

@@ -24,7 +24,7 @@ fn object(of: &Gd<Object>, name: &str) -> Option<Gd<Object>> {
 }
 
 fn number(of: &Gd<Object>, name: &str) -> f64 {
-    of.get(name).try_to().unwrap_or(0.0)
+    of.get(name).try_to_relaxed().unwrap_or(0.0)
 }
 
 /// (yaw, pitch) of [param mv]'s view with [param fire]'s offset on it.
@@ -61,7 +61,7 @@ fn drawn(player: &Gd<Object>) -> Option<[f64; 2]> {
     }
     // What turns the camera and not the shot: the landing nod and the breath behind a scope.
     let nod = object(player, "camera_motion").map_or(0.0, |mut m| {
-        m.call("pitch", &[]).try_to::<f64>().unwrap_or(0.0)
+        m.call("pitch", &[]).try_to_relaxed::<f64>().unwrap_or(0.0)
     });
     let breath: Vector2 = player
         .get("_scope_breath")

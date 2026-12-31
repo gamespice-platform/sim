@@ -525,7 +525,7 @@ impl GSSimRosterGuns {
             *self.stock.entry(s.instance_id()).or_insert_with(|| {
                 is_stock
                     .call(&[arsenal.to_variant()])
-                    .try_to()
+                    .try_to_relaxed()
                     .unwrap_or(false)
             })
         });

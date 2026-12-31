@@ -120,7 +120,7 @@ impl GSSimFcWorldBits {
     fn speed_of(&self, world: Gd<Object>, p: Option<Gd<Object>>, behaviour: GString) -> f64 {
         crate::calls::hit("GSSimFcWorldBits.speed_of");
         as_object(&self.tuning_of(world, p, behaviour))
-            .map_or(0.0, |t| t.get("speed").try_to().unwrap_or(0.0))
+            .map_or(0.0, |t| t.get("speed").try_to_relaxed().unwrap_or(0.0))
     }
 
     /// [method speed_of] the contact `shooter`.

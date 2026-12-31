@@ -179,7 +179,7 @@ impl GSSimMatchAir {
             director.call(&k.step, &[delta.to_variant()]);
         }
         if let Some(mut manager) = manager.filter(Gd::is_instance_valid)
-            && manager.call(&k.active_count, &[]).try_to().unwrap_or(0_i64) > 0
+            && manager.call(&k.active_count, &[]).try_to_relaxed().unwrap_or(0_i64) > 0
         {
             manager.call(&k.step, &[delta.to_variant()]);
         }
@@ -372,13 +372,13 @@ impl GSSimMatchAirView {
             .filter(|m| {
                 m.clone()
                     .call(&self.k.active_count, &[])
-                    .try_to()
+                    .try_to_relaxed()
                     .unwrap_or(0_i64)
                     > 0
             })
             .and_then(|mut m| {
                 m.call(&self.k.shake_at, &[eye.to_variant()])
-                    .try_to::<f64>()
+                    .try_to_relaxed::<f64>()
                     .ok()
             })
             .unwrap_or(0.0);

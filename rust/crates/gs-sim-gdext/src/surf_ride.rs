@@ -104,7 +104,7 @@ fn stock(k: &Keys, ride: &mut Obj, state: &Obj, intent: &mut Obj, tick: i64) -> 
         let action = if PILOT.own(&pilot) != 0 || !PILOT.extends(&pilot) {
             pilot
                 .call(&k.action, &[state.to_variant()])
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or(0)
         } else {
             #[cfg(feature = "brain")]
@@ -115,7 +115,7 @@ fn stock(k: &Keys, ride: &mut Obj, state: &Obj, intent: &mut Obj, tick: i64) -> 
             {
                 pilot
                     .call(&k.action, &[state.to_variant()])
-                    .try_to()
+                    .try_to_relaxed()
                     .unwrap_or(0)
             }
         };

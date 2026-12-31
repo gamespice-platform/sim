@@ -52,8 +52,8 @@ impl GSSimGhost {
                 position: f.get("position").try_to().unwrap_or_default(),
                 yaw: number(&f.get("yaw")),
                 pitch: number(&f.get("pitch")),
-                flags: f.get("flags").try_to().unwrap_or(0),
-                buttons: f.get("buttons").try_to().unwrap_or(0),
+                flags: f.get("flags").try_to_relaxed().unwrap_or(0),
+                buttons: f.get("buttons").try_to_relaxed().unwrap_or(0),
             })
             .collect();
     }

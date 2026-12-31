@@ -186,7 +186,7 @@ pub(crate) fn team_of(teams: &Obj, key: &str) -> i64 {
             }
         }
         let side = teams.clone().call(&k.team_of, &[key.to_variant()]);
-        side.try_to().unwrap_or(0)
+        side.try_to_relaxed().unwrap_or(0)
     })
 }
 
@@ -356,7 +356,7 @@ pub(crate) fn gun(mounts: &Obj, id: &StringName) -> Gun {
             let mut mounts = mounts.clone();
             let id = [id.to_variant()];
             return Gun {
-                rounds: mounts.call(&k.ammo, &id).try_to().unwrap_or(0),
+                rounds: mounts.call(&k.ammo, &id).try_to_relaxed().unwrap_or(0),
                 aim: mounts.call(&k.aim, &id).try_to().unwrap_or_default(),
                 reloading: mounts.call(&k.is_reloading, &id).booleanize(),
             };

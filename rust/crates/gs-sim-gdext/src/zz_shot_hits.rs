@@ -59,7 +59,7 @@ impl ShotTuning {
                 .call("get_script_constant_map", &[])
                 .try_to()
                 .ok()?;
-            let of = |name: &str| map.get(name).and_then(|v| v.try_to::<f64>().ok());
+            let of = |name: &str| map.get(name).and_then(|v| v.try_to_relaxed::<f64>().ok());
             self.0.set(Some([
                 of("SHOT_SPEED_PER_DAMAGE")?,
                 of("SHOT_SPEED_MIN")?,
@@ -267,7 +267,7 @@ pub fn push_toy(
     let def: VarDictionary = read(&toy, "def");
     let mass = def
         .get("mass")
-        .and_then(|v| v.try_to::<f64>().ok())
+        .and_then(|v| v.try_to_relaxed::<f64>().ok())
         .unwrap_or(1.0)
         .clamp(0.25, tuned[3]);
     let impulse = speed(tuned, shot.damage) * mass * scale;

@@ -82,7 +82,7 @@ fn watched(
     if SPECTATE.own(spectate) != 0 {
         let mode = spectate
             .call(&k.mode_of, std::slice::from_ref(id))
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(0);
         if mode == 0 {
             return (0, 0);

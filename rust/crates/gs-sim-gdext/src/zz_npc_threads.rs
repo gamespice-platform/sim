@@ -50,7 +50,7 @@ fn workers(k: &Keys, horde: &mut Gd<Object>, config: &Gd<Object>) -> Option<i64>
     let threads = config.get(&k.threads_npc).try_to::<bool>().ok()?;
     let mut forced = horde.get(&k.forced).try_to::<i64>().unwrap_or(UNASKED);
     if forced == UNASKED {
-        forced = horde.call(&k.ask, &[]).try_to().unwrap_or(-1);
+        forced = horde.call(&k.ask, &[]).try_to_relaxed().unwrap_or(-1);
     }
     if forced >= 0 {
         return Some(forced);

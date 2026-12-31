@@ -14,6 +14,7 @@ names!(Keys {
     alive_fn,
     pose_fn,
     round_live_fn,
+    round_live,
     playing_ids = "_playing_ids",
     revision,
     team_of = "_team_of",
@@ -312,7 +313,9 @@ impl GSSimTeamSpectate {
             // From here on, the viewer is looking at a side that is not their own.
             if rule(&k.open_after_round) {
                 let live = read_callable(&owner, &k.round_live_fn);
-                if live.is_valid() && !live.call(&[]).booleanize() {
+                if !read::<bool>(&owner, &k.round_live)
+                    || live.is_valid() && !live.call(&[]).booleanize()
+                {
                     return true;
                 }
             }

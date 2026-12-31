@@ -146,7 +146,7 @@ impl Prop {
     }
 
     fn value(&self, l: &Look) -> Variant {
-        let float = || self.base.try_to::<f64>().unwrap_or(1.0);
+        let float = || self.base.try_to_relaxed::<f64>().unwrap_or(1.0);
         let colour = || {
             self.base
                 .try_to::<Color>()

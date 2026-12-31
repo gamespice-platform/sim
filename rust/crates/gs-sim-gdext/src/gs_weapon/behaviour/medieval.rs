@@ -59,7 +59,7 @@ fn tune(behaviour: &Obj, key: &str, fallback: f64) -> f64 {
     {
         let value = tuning.get(key);
         if !value.is_nil() {
-            return value.try_to::<f64>().unwrap_or(fallback);
+            return value.try_to_relaxed::<f64>().unwrap_or(fallback);
         }
     }
     param(&def, key, fallback)

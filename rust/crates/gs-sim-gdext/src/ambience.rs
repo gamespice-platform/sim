@@ -159,7 +159,7 @@ impl Voices {
             return desk.bind().shape(handle, scale, 1.0);
         }
         let args = [handle.to_variant(), scale.to_variant()];
-        self.manager.call("shape", &args).try_to().unwrap_or(false)
+        self.manager.call("shape", &args).try_to_relaxed().unwrap_or(false)
     }
 
     fn playing(&mut self, handle: i64) -> bool {
@@ -229,7 +229,7 @@ impl GSSimAmbience {
         let holders: VarDictionary = read(&layer, &n.holders);
         let mut duck = 1.0_f64;
         for scale in held(&holders, &n.key_duck).values_array().iter_shared() {
-            duck = duck.min(scale.try_to().unwrap_or(1.0));
+            duck = duck.min(scale.try_to_relaxed().unwrap_or(1.0));
         }
         let off = !read::<bool>(&config, &n.enabled) || !held(&holders, &n.key_pause).is_empty();
         let want = if off {
@@ -323,7 +323,7 @@ impl GSSimAmbience {
         let mood = moods
             .get(&current)
             .and_then(|m| m.try_to::<Gd<Object>>().ok());
-        mood.is_some_and(|m| m.get(&n.beds).call("size", &[]).try_to().unwrap_or(0) > 0)
+        mood.is_some_and(|m| m.get(&n.beds).call("size", &[]).try_to_relaxed().unwrap_or(0) > 0)
     }
 
     fn shot_due(&self, layer: &Gd<Object>, clock: f64) -> bool {
@@ -351,7 +351,7 @@ impl GSSimAmbience {
                 }
                 let priority = zone
                     .get(&n.key_priority)
-                    .and_then(|v| v.try_to().ok())
+                    .and_then(|v| v.try_to_relaxed().ok())
                     .unwrap_or(0);
                 if best.as_ref().is_none_or(|b| priority > b.0) {
                     best = Some((priority, zone));

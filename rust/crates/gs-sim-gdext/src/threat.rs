@@ -44,7 +44,7 @@ pub(crate) fn smoke(senses: Option<Gd<Object>>) -> Vec<Smoke> {
     let Some(senses) = senses else {
         return Vec::new();
     };
-    let now: f64 = senses.get("now").try_to().unwrap_or(0.0);
+    let now: f64 = senses.get("now").try_to_relaxed().unwrap_or(0.0);
     let blockers: VarArray = senses.get("_blockers").try_to().unwrap_or_default();
     blockers
         .iter_shared()

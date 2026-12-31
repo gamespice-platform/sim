@@ -56,7 +56,7 @@ pub(crate) fn output(io: &mut Obj, node: &Obj, name: &str, actor: Variant, param
         return node
             .clone()
             .call("fire", vslice![*io, name, actor, param])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(0);
     }
     fire(io, node.clone(), name.into(), actor, param)

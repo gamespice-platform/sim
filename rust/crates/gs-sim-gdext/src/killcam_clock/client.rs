@@ -443,7 +443,7 @@ fn pose_sample(
     killer: Variant,
     victim: Variant,
 ) -> VarDictionary {
-    let time = sample.get("time").and_then(|v| v.try_to::<f64>().ok());
+    let time = sample.get("time").and_then(|v| v.try_to_relaxed::<f64>().ok());
     let callable = |key: &str| {
         host.get(key)
             .try_to::<Callable>()

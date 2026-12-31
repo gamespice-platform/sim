@@ -172,7 +172,7 @@ impl GSSimHideBrain {
             let mut mask = |layer: &StringName| -> i64 {
                 layout
                     .call(&k.layer_mask, &[layer.to_variant()])
-                    .try_to()
+                    .try_to_relaxed()
                     .unwrap_or(0)
             };
             walls = mask(&k.world) | mask(&k.prop);

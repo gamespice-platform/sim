@@ -19,7 +19,7 @@ pub(crate) fn advance(session: &Gd<Object>, delta: f64) {
 }
 
 fn real(limit: &Gd<Object>, name: &str) -> f64 {
-    limit.get(name).try_to().unwrap_or(0.0)
+    limit.get(name).try_to_relaxed().unwrap_or(0.0)
 }
 
 fn count_down(limit: &mut Gd<Object>, delta: f64) {

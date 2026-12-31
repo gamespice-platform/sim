@@ -48,7 +48,7 @@ fn report(job: &mut Gd<Object>, k: &Keys) {
         job.call(&k.report, &[]);
         return;
     }
-    let fraction = job.call(&k.progress, &[]).try_to::<f64>().unwrap_or(-1.0);
+    let fraction = job.call(&k.progress, &[]).try_to_relaxed::<f64>().unwrap_or(-1.0);
     if fraction < 0.0 || (fraction < 1.0 && (fraction - read::<f64>(job, &k.last)).abs() < 0.001) {
         return;
     }

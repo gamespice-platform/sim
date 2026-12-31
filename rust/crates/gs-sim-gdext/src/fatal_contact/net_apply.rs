@@ -448,7 +448,7 @@ impl GSSimFcNetApply {
         let clicks = self
             .mode_changes
             .call(&[source.clone(), target.clone()])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(false);
         self.push.call(&[source, target, true.to_variant()]);
         self.pushed = self.seen(net, arsenal);

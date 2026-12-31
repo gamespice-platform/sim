@@ -295,7 +295,7 @@ impl GSSimFcVehicleFoot {
                 #[cfg(not(feature = "motor"))]
                 {
                     game.call("team_of", &[id.to_variant()])
-                        .try_to()
+                        .try_to_relaxed()
                         .unwrap_or(0)
                 }
             })

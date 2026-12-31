@@ -173,7 +173,7 @@ impl GSSimZzLine {
                 #[cfg(not(feature = "zombie"))]
                 let args = [eye.to_variant(), to.to_variant()];
                 #[cfg(not(feature = "zombie"))]
-                return clear.call(&args).try_to().unwrap_or(false);
+                return clear.call(&args).try_to_relaxed().unwrap_or(false);
             }
             conf.as_ref()
                 .is_some_and(|conf| conf.clear_to(&mut query, eye, to))

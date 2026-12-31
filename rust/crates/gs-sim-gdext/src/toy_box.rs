@@ -881,7 +881,7 @@ pub(crate) fn shot(
     if !BOX_SHOT.extends(toys) || BOX_SHOT.own(toys) != 0 {
         return toys
             .call("shot", vslice![*collider, point, direction, damage])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(-1);
     }
     if damage <= 0.0

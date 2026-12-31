@@ -323,7 +323,7 @@ pub(crate) fn seconds_remaining(matched: &mut Gd<Object>) -> f64 {
     if !MATCH.extends(matched) || MATCH.own(matched) != 0 {
         return matched
             .call("seconds_remaining", &[])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(-1.0);
     }
     KEYS.with(|k| remaining(k, matched, read(matched, &k.state)))

@@ -148,6 +148,16 @@ pub(super) fn body(view: &Obj, game: &mut Obj, player: &Obj) -> StringName {
     StringName::from(id.to_string().replace("arena_", "fc_").as_str())
 }
 
+/// Where the listener is: the camera the view is drawn from.
+fn ear(view: &Obj) -> Vector3 {
+    view.clone()
+        .try_cast::<godot::classes::Node>()
+        .ok()
+        .and_then(|node| node.get_viewport())
+        .and_then(|port| port.get_camera_3d())
+        .map_or(Vector3::ZERO, |camera| camera.get_global_position())
+}
+
 pub(super) fn grunt(view: &mut Obj, game: &mut Obj, player: &Obj, amount: f64, own: bool) {
     if !VOICES.extends(view) || VOICES.own(view) & 1 != 0 {
         view.call("_grunt", vslice![*player, amount, false, own]);
@@ -199,9 +209,7 @@ pub(super) fn grunt_stock(view: &mut Obj, game: &mut Obj, player: &Obj, amount: 
     let reach = float(&rules.get("hear_range"));
     if !own
         && reach > 0.0
-        && let Ok(ear) = view.get("ear_fn").try_to::<Callable>()
-        && ear.is_valid()
-        && f64::from(at.distance_to(ear.call(&[]).to())) > reach
+        && f64::from(at.distance_to(ear(view))) > reach
     {
         return;
     }

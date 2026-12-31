@@ -178,7 +178,7 @@ pub(super) fn replay_teleport(player: &mut Obj, tick: i64) {
     };
     state.set("position", &entry.at(0));
     state.set("velocity", &Vector3::ZERO.to_variant());
-    if let Ok(yaw) = entry.at(1).try_to::<f64>()
+    if let Ok(yaw) = entry.at(1).try_to_relaxed::<f64>()
         && yaw.is_finite()
     {
         state.set("yaw", &yaw.to_variant());

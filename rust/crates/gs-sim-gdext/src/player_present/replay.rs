@@ -66,7 +66,7 @@ fn turn(from: f64, to: f64, way: f64) -> f64 {
 
 fn num(row: &VarArray, at: usize) -> f64 {
     row.get(at)
-        .and_then(|v| v.try_to::<f64>().ok())
+        .and_then(|v| v.try_to_relaxed::<f64>().ok())
         .unwrap_or(0.0)
 }
 
@@ -183,7 +183,7 @@ impl GSSimRoundReplay {
         let b = crate::any_dict::element(&frame.get("b").unwrap_or_default());
         let alpha = frame
             .get("alpha")
-            .and_then(|v| v.try_to::<f64>().ok())
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
             .unwrap_or(0.0);
         #[allow(clippy::cast_possible_truncation)] // engine vectors are f32
         let way = alpha as f32;

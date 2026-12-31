@@ -329,7 +329,7 @@ impl GSSimBotMuster {
                     }
                     total += 1;
                     let off = muster.call("_flat", &[at, stage.to_variant()]);
-                    if off.try_to::<f64>().is_ok_and(|d| d <= RADIUS) {
+                    if off.try_to_relaxed::<f64>().is_ok_and(|d| d <= RADIUS) {
                         near += 1;
                     }
                 } else if flat(at, foe) > line {
@@ -341,7 +341,7 @@ impl GSSimBotMuster {
             }
             let at_or = |d: &VarDictionary, other: f64| {
                 d.get(&key)
-                    .and_then(|v| v.try_to::<f64>().ok())
+                    .and_then(|v| v.try_to_relaxed::<f64>().ok())
                     .unwrap_or(other)
             };
             let mut go = now - at_or(&launched, f64::NEG_INFINITY) < WINDOW;

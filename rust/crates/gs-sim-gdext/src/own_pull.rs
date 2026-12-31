@@ -220,7 +220,7 @@ impl GSSimOwnPull {
         };
         let ask = &self.is_plain;
         *self.plain.entry(script.instance_id()).or_insert_with(|| {
-            !ask.is_valid() || ask.call(&[net.to_variant()]).try_to().unwrap_or(false)
+            !ask.is_valid() || ask.call(&[net.to_variant()]).try_to_relaxed().unwrap_or(false)
         })
     }
 

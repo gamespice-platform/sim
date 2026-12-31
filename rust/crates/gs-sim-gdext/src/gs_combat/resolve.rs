@@ -309,7 +309,7 @@ impl Sides for Teams {
         }
         self.0
             .as_ref()
-            .and_then(|f| f.call(&[entity.to_variant()]).try_to().ok())
+            .and_then(|f| f.call(&[entity.to_variant()]).try_to_relaxed().ok())
             .unwrap_or(0)
     }
 }
@@ -629,7 +629,7 @@ impl WorldTrace for Space {
             rid: hit.get("rid").and_then(|rid| rid.try_to().ok()),
             shape: hit
                 .get("shape")
-                .and_then(|shape| shape.try_to().ok())
+                .and_then(|shape| shape.try_to_relaxed().ok())
                 .unwrap_or(-1),
             material: None,
         });
@@ -752,7 +752,7 @@ fn groups_of(k: &Keys, resolver: &Obj) -> (GroupScales, Vec<StringName>) {
     }
     if let Some(groups) = held::<Object>(resolver, &k.hit_groups) {
         for (name, scale) in dictionary(&groups, &k.multipliers).iter_shared() {
-            let (Ok(name), Ok(scale)) = (name.try_to::<StringName>(), scale.try_to::<f64>()) else {
+            let (Ok(name), Ok(scale)) = (name.try_to::<StringName>(), scale.try_to_relaxed::<f64>()) else {
                 continue;
             };
             let group = numbered(&name, &mut own);
@@ -800,7 +800,7 @@ fn allow(k: &Keys, limiter: &mut Obj, key: &Variant, cost: f64) -> bool {
     let rate: f64 = read(limiter, &k.rate);
     let burst: f64 = read(limiter, &k.burst);
     let refilled = |entry: &VarArray| {
-        let tokens: f64 = entry.get(0).and_then(|v| v.try_to().ok()).unwrap_or(0.0);
+        let tokens: f64 = entry.get(0).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(0.0);
         let at: i64 = entry.get(1).and_then(|v| v.try_to().ok()).unwrap_or(now);
         (burst.min(tokens + (now - at) as f64 / 1000.0 * rate), at)
     };

@@ -136,7 +136,7 @@ pub(crate) fn replay(figure: &mut Gd<Object>, motion: &VarDictionary, speed: f64
     } else {
         figure
             .call("frame_delta", &[])
-            .try_to::<f64>()
+            .try_to_relaxed::<f64>()
             .unwrap_or_default()
     };
     stock::single(figure, speed, delta, &k);

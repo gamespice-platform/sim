@@ -822,7 +822,7 @@ pub(crate) fn marks_ok(brain: &mut Obj, world: &Obj, world_id: i64, marks: i64) 
     if BRAIN.own(brain) & MARKS != 0 {
         return brain
             .call("_marks_ok", vslice![*world, world_id])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(0);
     }
     stock_marks(brain, world, world_id, marks)

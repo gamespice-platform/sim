@@ -150,7 +150,7 @@ fn close_bolt(view: &mut Gd<Node3D>, f: f64, k: &StepNames) {
     if read::<bool>(&seq, &k.held_open) {
         let seated = seq
             .get("_seated_at")
-            .try_to::<f64>()
+            .try_to_relaxed::<f64>()
             .unwrap_or_else(|_| seated_at(&seq, k));
         let hold = (1.0 - smoothstep(seated, seated + CLOSE_SHARE, f)).max(HELD);
         write(view, &k.bolt_hold, hold);

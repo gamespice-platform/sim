@@ -357,7 +357,7 @@ pub(crate) fn update_pass(overlay: &Gd<Node>, active: bool, source: Option<Gd<Ca
         .unwrap_or(true);
     let idle = settings
         .get("release_idle_sec")
-        .try_to::<f64>()
+        .try_to_relaxed::<f64>()
         .unwrap_or(4.0);
     let state = driver
         .bind_mut()

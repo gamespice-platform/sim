@@ -63,5 +63,5 @@ pub(crate) fn accepts(
     if hook.is_null() {
         return stock(player);
     }
-    hook.call(&[player.to_variant()]).try_to().unwrap_or(false)
+    hook.call(&[player.to_variant()]).try_to_relaxed().unwrap_or(false)
 }

@@ -612,7 +612,7 @@ impl GSSimHungerCanvas {
             live.push(id);
             let mut phase = beacons
                 .get(id)
-                .and_then(|v| v.try_to::<f64>().ok())
+                .and_then(|v| v.try_to_relaxed::<f64>().ok())
                 .unwrap_or(BEACON_PERIOD)
                 + delta;
             if phase >= BEACON_PERIOD {
@@ -812,7 +812,7 @@ impl GSSimHungerCanvas {
             };
             let flag = row.get("alive").and_then(|v| v.try_to::<bool>().ok());
             let at = row.get("at").and_then(|v| v.try_to::<Vector2>().ok());
-            let radius = row.get("radius").and_then(|v| v.try_to::<f64>().ok());
+            let radius = row.get("radius").and_then(|v| v.try_to_relaxed::<f64>().ok());
             let (Some(true), Some(at), Some(radius)) = (flag, at, radius) else {
                 continue;
             };
@@ -845,7 +845,7 @@ impl GSSimHungerCanvas {
             let mass = row
                 .get("kind")
                 .and_then(|kind| masses.get(&kind))
-                .and_then(|v| v.try_to::<f64>().ok())
+                .and_then(|v| v.try_to_relaxed::<f64>().ok())
                 .unwrap_or_default();
             if let Some(colour) = verdict(my_mass, mass, ratio, colours.as_slice()) {
                 ring(canvas, at, radius + 6.0, 40, colour, 2.5);

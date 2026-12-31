@@ -19,11 +19,11 @@ pub(crate) fn held(owner: &Gd<Object>, name: &str) -> Option<Gd<Object>> {
 }
 
 pub(crate) fn int(owner: &Gd<Object>, name: &str) -> i64 {
-    owner.get(name).try_to().unwrap_or(0)
+    owner.get(name).try_to_relaxed().unwrap_or(0)
 }
 
 pub(crate) fn float(owner: &Gd<Object>, name: &str) -> f64 {
-    owner.get(name).try_to().unwrap_or(0.0)
+    owner.get(name).try_to_relaxed().unwrap_or(0.0)
 }
 
 /// `owner.name += by`.

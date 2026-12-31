@@ -601,7 +601,7 @@ impl GSSimWeaponPull {
         };
         KEYS.with(|k| {
             let seen = if arsenal.has_meta(&k.fm_mismatch) {
-                arsenal.get_meta(&k.fm_mismatch).try_to().unwrap_or(0)
+                arsenal.get_meta(&k.fm_mismatch).try_to_relaxed().unwrap_or(0)
             } else {
                 0_i64
             };

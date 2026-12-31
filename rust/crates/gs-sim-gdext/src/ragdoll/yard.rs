@@ -419,7 +419,7 @@ fn able(k: &Keys, body: &mut Gd<Node>) -> bool {
     if hooks::stock(body) {
         return read::<i64>(body, &k.style) != 2;
     }
-    body.call(&k.can_yard, &[]).try_to().unwrap_or(false)
+    body.call(&k.can_yard, &[]).try_to_relaxed().unwrap_or(false)
 }
 
 /// One physics step of a resident: `solo::advance` with what the yard keeps of it.

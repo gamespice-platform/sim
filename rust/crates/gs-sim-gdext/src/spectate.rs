@@ -400,7 +400,7 @@ impl GSSimSpectate {
         }
         crate::spectate_camera::host::answer(side, key)
             .unwrap_or_else(|| side.call(&[key.to_variant()]))
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or(0)
     }
 }

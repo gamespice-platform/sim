@@ -352,7 +352,7 @@ impl Turn<'_> {
         held::<Object>(&self.a, &self.k._ammo)
             .map(|ammo| read::<VarDictionary>(&ammo, &self.k._pools))
             .and_then(|pools| pools.get(&pool.clone()))
-            .and_then(|count| count.try_to().ok())
+            .and_then(|count| count.try_to_relaxed().ok())
             .unwrap_or(0)
     }
 

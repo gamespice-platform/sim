@@ -165,7 +165,7 @@ impl Rules {
             knock_loss: n("knock_loss_per_speed"),
             shift_threshold: n("shift_threshold"),
             shift_loss: n("shift_loss_rate"),
-            boulders: config.get("boulders_enabled").try_to().unwrap_or(false),
+            boulders: config.get("boulders_enabled").try_to_relaxed().unwrap_or(false),
             trigger: n("boulder_trigger_distance"),
             cooldown: n("boulder_cooldown_seconds"),
             boulder_chance: n("boulder_chance"),
@@ -1037,7 +1037,7 @@ impl GSSimDeliveryTick {
                 .unwrap_or_default();
             let n = |name: &str| {
                 row.get(name)
-                    .and_then(|v| v.try_to::<f64>().ok())
+                    .and_then(|v| v.try_to_relaxed::<f64>().ok())
                     .unwrap_or(0.0)
             };
             if scene.now - n("born") > BOULDER_LIFE

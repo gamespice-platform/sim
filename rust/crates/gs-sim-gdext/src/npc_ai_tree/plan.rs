@@ -133,7 +133,7 @@ impl GSSimNpcAiTree {
     ) -> bool {
         let kind = kind_of(&node);
         if kind != Self::OPAQUE {
-            let owner: i64 = node.get("_walk_id").try_to().unwrap_or(0);
+            let owner: i64 = node.get("_walk_id").try_to_relaxed().unwrap_or(0);
             if owner != 0 && lives(owner) {
                 return false;
             }

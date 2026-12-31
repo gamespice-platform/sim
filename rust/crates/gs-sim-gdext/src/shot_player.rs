@@ -231,7 +231,7 @@ impl GSSimShotPlayer {
         let metres = f64::from(listener.distance_to(at));
         let (weights, delay) = if self.rules_stock.is(&rules, "GSShotRules") {
             let near = num(&rules, "near_metres");
-            let delays = rules.get("delay").try_to().unwrap_or(false);
+            let delays = rules.get("delay").try_to_relaxed().unwrap_or(false);
             (
                 plan::distance_weights(metres, near, num(&rules, "far_metres")),
                 if delays { plan::delay(metres) } else { 0.0 },
@@ -239,7 +239,7 @@ impl GSSimShotPlayer {
         } else {
             let m = [metres.to_variant()];
             let w: Vector2 = rules.call("weights", &m).try_to().unwrap_or_default();
-            let delay = rules.call("delay_for", &m).try_to().unwrap_or(0.0);
+            let delay = rules.call("delay_for", &m).try_to_relaxed().unwrap_or(0.0);
             ((f64::from(w.x), f64::from(w.y)), delay)
         };
         let heard = self.heard(&owner, &rules);
@@ -270,7 +270,7 @@ impl GSSimShotPlayer {
 
     /// The room the listener is in; an enclosure of the game's own answers for itself.
     fn heard(&self, owner: &Gd<Object>, rules: &Gd<Object>) -> Heard {
-        let on = rules.get("enclosure").try_to().unwrap_or(false);
+        let on = rules.get("enclosure").try_to_relaxed().unwrap_or(false);
         let room = owner.get("enclosure").try_to::<Gd<Object>>().ok();
         let Some(mut room) = room.filter(|r| on && r.is_instance_valid()) else {
             return Heard::OUTDOOR;
@@ -282,11 +282,11 @@ impl GSSimShotPlayer {
         let weight = |i: usize| {
             let class = NAMES[plan::TAIL + i].trim_start_matches("tail_");
             let w = by_name.get(&StringName::from(class));
-            w.and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0)
+            w.and_then(|v| v.try_to_relaxed::<f64>().ok()).unwrap_or(0.0)
         };
         Heard {
             tails: std::array::from_fn(weight),
-            tight: room.call("tight", &[]).try_to().unwrap_or(0.0),
+            tight: room.call("tight", &[]).try_to_relaxed().unwrap_or(0.0),
         }
     }
 }

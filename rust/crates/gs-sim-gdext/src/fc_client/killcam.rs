@@ -17,7 +17,7 @@ crate::killview_roster::names! {
 type Script = Gd<Object>;
 
 fn yes(of: &Script, name: &StringName) -> bool {
-    of.clone().call(name, &[]).try_to().unwrap_or(false)
+    of.clone().call(name, &[]).try_to_relaxed().unwrap_or(false)
 }
 
 fn load(path: &str) -> Option<Script> {

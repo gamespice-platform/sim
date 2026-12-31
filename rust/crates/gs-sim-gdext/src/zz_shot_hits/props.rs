@@ -7,7 +7,7 @@ type Obj = Gd<Object>;
 
 pub(crate) fn crate_id(crates: &mut Obj, toy: &Obj) -> i64 {
     if says_again(crates, &["id_of"]) {
-        return crates.call("id_of", vslice![*toy]).try_to().unwrap_or(-1);
+        return crates.call("id_of", vslice![*toy]).try_to_relaxed().unwrap_or(-1);
     }
     let rows = crates.get("_toys").to::<VarDictionary>();
     rows.iter_shared()

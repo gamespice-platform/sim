@@ -61,16 +61,16 @@ pub(crate) fn number(o: &Gd<Object>, name: &str) -> f64 {
 }
 
 pub(crate) fn whole(o: &Gd<Object>, name: &str) -> i64 {
-    o.get(name).try_to().unwrap_or(0)
+    o.get(name).try_to_relaxed().unwrap_or(0)
 }
 
 pub(crate) fn flag(o: &Gd<Object>, name: &str) -> bool {
-    o.get(name).try_to().unwrap_or(false)
+    o.get(name).try_to_relaxed().unwrap_or(false)
 }
 
 /// `GSMapEntity.moves_rev`: it moves when any mover's motion or box may have changed.
 fn moves_rev(entity: &Gd<Script>) -> i64 {
-    entity.get("moves_rev").try_to().unwrap_or(0)
+    entity.get("moves_rev").try_to_relaxed().unwrap_or(0)
 }
 
 fn path(node: &Gd<Object>, turns: bool) -> Path {
@@ -353,7 +353,7 @@ impl Now {
 
     fn travel(&self, node: &mut Gd<Object>, back: i64) -> f64 {
         let args = [(self.tick - back).to_variant(), self.rate.to_variant()];
-        node.call("_travel_at", &args).try_to().unwrap_or(0.0)
+        node.call("_travel_at", &args).try_to_relaxed().unwrap_or(0.0)
     }
 
     fn pose(&self, node: &mut Gd<Object>, back: i64) -> Xform {
