@@ -57,6 +57,7 @@ static VIEW: Stock = Stock::new(
         "aim_fov_scale",
         "scope_offset",
         "scope_ocular_points",
+        "_end_cycle",
     ],
 );
 const ADVANCE_WALL: u32 = 1;
@@ -87,6 +88,7 @@ const CLEAR: u32 = 1 << 24;
 const AIM_ZOOM: u32 = 1 << 25;
 const OFFSET: u32 = 1 << 26;
 const POINTS: u32 = 1 << 27;
+const END_CYCLE: u32 = 1 << 28;
 
 /// `AwViewModel.ScopeMode.LENS`: the scope is a lens in its ocular, not a full-screen picture.
 const LENS: f64 = 1.0;
@@ -576,7 +578,7 @@ impl Look {
             return;
         }
         let Some(art) = self.art.as_ref().filter(|_| self.helper("_seq").is_none()) else {
-            self.ask("_end_cycle");
+            self.end_cycle();
             return;
         };
         let at = at + delta;
@@ -617,8 +619,21 @@ impl Look {
             self.view.clone().emit_signal("cycle_cue", &args);
         }
         if f >= 1.0 {
-            self.ask("_end_cycle");
+            self.end_cycle();
         }
+    }
+
+    /// `AwViewModel._end_cycle`: the part home and the gun level again.
+    fn end_cycle(&self) {
+        if self.own & END_CYCLE != 0 {
+            self.ask("_end_cycle");
+            return;
+        }
+        self.put("_cycle_t", &(-1.0f64).to_variant());
+        for name in ["_cycle_back", "_cycle_lift", "_cycle_cant", "_bolt_w"] {
+            self.put(name, &0.0f64.to_variant());
+        }
+        self.put("_cycle_shift", &Vector3::ZERO.to_variant());
     }
 
     fn grip_works(&self, art: &Obj, style: &StringName) -> bool {
