@@ -4,15 +4,12 @@ use super::body;
 use super::net::roster::GSSimMmPlayer;
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
-use godot::builtin::AnyDictionary;
 use godot::classes::Engine;
 use godot::prelude::*;
 type Obj = Gd<Object>;
 
 /// `BODY_HEIGHT` of the script.
 const TALL: f64 = 1.8;
-/// `GSFpsState.Mode.GROUND`.
-const GROUND: i64 = 0;
 const OWN_BEFORE: u32 = 1;
 const OWN_MOVE: u32 = 2;
 const OWN_CONTROLLER: u32 = 4;
@@ -126,25 +123,6 @@ fn walker() -> Option<Obj> {
     tree.get_meta(WALK_KEPT).try_to().ok()
 }
 
-/// Whether a toy throws them this tick; when none does, the controller is told not to ask again.
-fn thrown(controller: &mut Obj, tick: i64) -> bool {
-    let (Ok(launcher), Some(state)) = (
-        controller.get("launcher").try_to::<Callable>(),
-        obj(controller, "state"),
-    ) else {
-        return false;
-    };
-    if !launcher.is_valid() || state.get("mode").to::<i64>() != GROUND {
-        return false;
-    }
-    let out = launcher.call(&[state.get("position"), state.get("velocity")]);
-    if out.try_to::<AnyDictionary>().is_ok_and(|d| !d.is_empty()) {
-        return true;
-    }
-    controller.set("_unthrown_tick", &tick.to_variant());
-    false
-}
-
 #[cfg(all(
     feature = "killview",
     feature = "motor",
@@ -183,7 +161,7 @@ fn controller_tick(player: &Obj, tick: i64, delta: f64) {
         });
     if walking
         && let Some(mut walk) = walker()
-        && !thrown(&mut controller, tick)
+        && !crate::walk_hooks::thrown(&mut controller, tick)
     {
         if walked(walk.clone(), &controller, tick, delta) {
             return;

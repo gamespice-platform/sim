@@ -417,11 +417,7 @@ fn tell(
     }
     if hooked {
         let args = [tick.to_variant(), delta.to_variant()];
-        #[cfg(all(feature = "course", feature = "hazards"))]
-        let handled = crate::wipeout::walk::after(controller, tick);
-        #[cfg(not(all(feature = "course", feature = "hazards")))]
-        let handled = false;
-        if !handled {
+        if !crate::walk_hooks::after(controller, tick, delta) {
             controller.call("_on_post_simulate", &args);
         }
     }
@@ -478,11 +474,7 @@ pub(crate) fn walk_one(mut walker: Obj, mut controller: Obj, tick: i64, delta: f
     let hooked = KEYS.with(|k| read::<bool>(&lane, &k.hooked));
     let (at, by) = (tick.to_variant(), delta.to_variant());
     if hooked {
-        #[cfg(all(feature = "course", feature = "hazards"))]
-        let handled = crate::wipeout::walk::before(&controller, tick);
-        #[cfg(not(all(feature = "course", feature = "hazards")))]
-        let handled = false;
-        if !handled {
+        if !crate::walk_hooks::before(&controller, tick) {
             controller.call("_on_pre_simulate", &[at.clone(), by.clone()]);
         }
     }

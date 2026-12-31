@@ -54,7 +54,6 @@ names!(Keys {
     _watcher,
     assign,
     before_tick,
-    is_thrown,
     observe,
     meter,
     due,
@@ -436,7 +435,7 @@ impl GSSimHideRound {
                                 .iter()
                                 .any(|l| l.distance_squared_to(at) <= LAUNCH_NEAR_SQ)
                         {
-                            thrown |= truth(&controller.call(&k.is_thrown, &[tick.to_variant()]));
+                            thrown |= crate::walk_hooks::thrown(&mut controller, tick);
                         } else {
                             write(&mut controller, &k._unthrown_tick, tick);
                         }

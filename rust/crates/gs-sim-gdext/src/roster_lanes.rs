@@ -318,11 +318,7 @@ impl Go {
         let args = [self.tick.to_variant(), delta.to_variant()];
         // A developer's own hooks, only on a controller that overrides them.
         if row.hooked {
-            #[cfg(all(feature = "course", feature = "hazards"))]
-            let handled = crate::wipeout::walk::before(&c, self.tick);
-            #[cfg(not(all(feature = "course", feature = "hazards")))]
-            let handled = false;
-            if !handled {
+            if !crate::walk_hooks::before(&c, self.tick) {
                 let name = self.this.bind().k._on_pre_simulate.clone();
                 c.call(&name, &args);
             }
@@ -343,11 +339,7 @@ impl Go {
             return self.rest(row, bits, delta, t);
         }
         if row.hooked {
-            #[cfg(all(feature = "course", feature = "hazards"))]
-            let handled = crate::wipeout::walk::after(&mut c, self.tick);
-            #[cfg(not(all(feature = "course", feature = "hazards")))]
-            let handled = false;
-            if !handled {
+            if !crate::walk_hooks::after(&mut c, self.tick, delta) {
                 let name = self.this.bind().k._on_post_simulate.clone();
                 c.call(&name, &args);
             }

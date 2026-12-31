@@ -787,11 +787,7 @@ impl GSSimFpsControllerTick {
         keep_before(c, &state, &motor, f.as_slice(), k);
         clock.lap(&self.laps, 0);
         if own & PRE != 0 {
-            #[cfg(all(feature = "course", feature = "hazards"))]
-            let handled = crate::wipeout::walk::before(c, tick);
-            #[cfg(not(all(feature = "course", feature = "hazards")))]
-            let handled = false;
-            if !handled {
+            if !crate::walk_hooks::before(c, tick) {
                 let _ = c.call(&k.pre, &[tick.to_variant(), delta.to_variant()]);
             }
         }
@@ -904,11 +900,7 @@ impl GSSimFpsControllerTick {
         }
         clock.lap(&self.laps, 5);
         if own & POST != 0 {
-            #[cfg(all(feature = "course", feature = "hazards"))]
-            let handled = crate::wipeout::walk::after(c, tick);
-            #[cfg(not(all(feature = "course", feature = "hazards")))]
-            let handled = false;
-            if !handled {
+            if !crate::walk_hooks::after(c, tick, delta) {
                 let _ = c.call(&k.post, &[tick.to_variant(), delta.to_variant()]);
             }
         }

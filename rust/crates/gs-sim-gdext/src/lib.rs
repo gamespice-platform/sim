@@ -1177,6 +1177,7 @@ mod voice_port;
 #[cfg(feature = "volumes")]
 mod volumes;
 mod vote_tick;
+mod walk_hooks;
 #[cfg(feature = "weapon")]
 mod weapon;
 #[cfg(feature = "world_hold")]
