@@ -2,5 +2,6 @@
 mod editor;
 mod http;
 mod layers;
+mod prewarm;
 mod props;
 mod workbench;

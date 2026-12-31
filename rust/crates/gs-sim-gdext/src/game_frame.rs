@@ -3,6 +3,8 @@
 
 use godot::classes::{Camera3D, Engine, INode, Input, InputMap, Node, Time};
 use godot::global::Key;
+#[path = "gs_net/game_runtime/pointer.rs"]
+mod pointer;
 use godot::prelude::*;
 
 use crate::game_fit::GSSimScreenFit;
@@ -862,6 +864,22 @@ pub struct GSSimGameClientNode {
 }
 #[godot_api]
 impl INode for GSSimGameClientNode {
+    fn input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let node = self.to_gd().upcast::<Node>();
+        let mut client = node.clone().upcast::<Object>();
+        if CLIENT.extends(&client)
+            && pointer::input(&mut client, event)
+            && let Some(mut viewport) = node.get_viewport()
+        {
+            viewport.set_input_as_handled();
+        }
+    }
+    fn unhandled_input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let mut client = self.to_gd().upcast::<Object>();
+        if CLIENT.extends(&client) {
+            pointer::click(&mut client, event);
+        }
+    }
     fn process(&mut self, _delta: f64) {
         let client = self.to_gd().upcast::<Object>();
         if CLIENT.extends(&client) {
