@@ -139,6 +139,19 @@ pub(crate) fn resolve_stock(
     out
 }
 
+fn input_handler(handler: &Callable, args: &[Variant]) -> bool {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "volumes"
+    ))]
+    if let Some(result) = crate::zz::mechanics::input::dispatch(handler, args) {
+        return result;
+    }
+    handler.call(args).booleanize()
+}
+
 fn deliver_to(
     io: &mut Obj,
     mut target: Obj,
@@ -163,7 +176,7 @@ fn deliver_to(
     for handler in array(&handlers).iter_shared() {
         if let Ok(handler) = handler.try_to::<Callable>()
             && handler.is_valid()
-            && handler.call(&args).booleanize()
+            && input_handler(&handler, &args)
         {
             return;
         }

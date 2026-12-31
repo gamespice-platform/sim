@@ -3,6 +3,7 @@
 //! are. The state stays in the script's dictionaries (inputs, snapshots and a suite write them); what never changes
 //! after a build is read once. An output, a direction change and the door's own box test stay the script's functions.
 
+pub(crate) mod input;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -1168,7 +1169,13 @@ impl GSSimZzMechanics {
         }
         let Some(entity) = best else { return false };
         owner.set("_activator", &eye.to_variant());
-        owner.call("_apply_input", vslice![entity, "Press", "", tick]);
+        input::apply(
+            &mut owner,
+            entity,
+            "Press",
+            &GString::new().to_variant(),
+            tick,
+        );
         owner.set("_activator", &Variant::nil());
         true
     }

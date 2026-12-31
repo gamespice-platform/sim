@@ -593,3 +593,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 588 | Move Playlot prop and NPC publication, mirror lookups and motion timing into Rust. |
 | 589 | Move wall and damage filing, Zee posture and controller lookups into Rust. |
 | 590 | Move Zombie Zone stand-in quotas, deterministic bot names and vote clocks into Rust. |
+| 591 | Move Zombie Zone mover, button and volume input dispatch into Rust. |
