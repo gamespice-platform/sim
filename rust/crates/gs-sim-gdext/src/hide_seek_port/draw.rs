@@ -9,7 +9,6 @@ use crate::stock::Stock;
 
 names!(Keys {
     beacon,
-    is_alive,
     marked,
     present_beacon,
     present_body,
@@ -175,7 +174,7 @@ fn body(
     redress: bool,
     posed: &mut Posed,
 ) -> bool {
-    let shown = !hidden && alive(k, player) && !read::<bool>(player, &k.watching);
+    let shown = !hidden && alive(player) && !read::<bool>(player, &k.watching);
     let Some(mut figure) = crowd::figure(player, shown, &colour.to_variant(), redress) else {
         return false;
     };
@@ -194,7 +193,7 @@ fn marker(
     period: f64,
 ) -> bool {
     let on =
-        (read::<bool>(player, &k.beacon) || read::<bool>(player, &k.marked)) && alive(k, player);
+        (read::<bool>(player, &k.beacon) || read::<bool>(player, &k.marked)) && alive(player);
     let Some(mut marker) = crowd::marker(player, on, &[period.to_variant()]) else {
         return false;
     };
@@ -202,9 +201,9 @@ fn marker(
 }
 
 /// `HsPlayer.is_alive`, asked of a class with its own.
-fn alive(k: &Keys, player: &mut Gd<Object>) -> bool {
+pub(super) fn alive(player: &mut Gd<Object>) -> bool {
     if PLAYERS.own(player) & ALIVE != 0 {
-        return player.call(&k.is_alive, &[]).booleanize();
+        return player.call("is_alive", &[]).booleanize();
     }
     crowd::alive(player)
 }

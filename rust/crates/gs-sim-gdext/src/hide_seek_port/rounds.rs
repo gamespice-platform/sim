@@ -68,7 +68,6 @@ names!(Keys {
     rules,
     head_tolerance,
     find,
-    is_alive,
     enabled,
     toys,
     _launchers,
@@ -569,7 +568,7 @@ impl GSSimHideRound {
             let Some(mut player) = players.get(&id).and_then(|p| p.try_to::<Obj>().ok()) else {
                 continue;
             };
-            if !player.call(&k.is_alive, &[]).booleanize() {
+            if !super::draw::alive(&mut player) {
                 continue;
             }
             let Some(controller) = held::<Object>(&player, &self.names.controller) else {
