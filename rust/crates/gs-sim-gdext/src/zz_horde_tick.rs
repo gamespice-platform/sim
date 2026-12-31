@@ -1,6 +1,13 @@
 //! `GSSimZzHordeTick`: Zombie Zone's horde tick, whole in one call. The order is `zz_horde.gd`'s; the state stays the
 //! script's fields, and a script method runs only where something fell due or a mod has a say.
 
+#[cfg(all(
+    feature = "zombie",
+    feature = "figure",
+    feature = "present",
+    feature = "survivors"
+))]
+mod monster;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
@@ -166,6 +173,23 @@ fn tick(horde: &mut Obj, step: f64, ticks: i64) {
     if let Some(mut monsters) = obj(horde, "monster_host")
         && !dict(&monsters, "_slowed").is_empty()
     {
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors"
+        ))]
+        if Stock::new("zz_monster_host.gd", &["tick"]).own(&monsters) == 0 {
+            monster::tick(&mut monsters);
+        } else {
+            monsters.call("tick", &[]);
+        }
+        #[cfg(not(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors"
+        )))]
         monsters.call("tick", &[]);
     }
     ticks::tick(&spawner, delta);

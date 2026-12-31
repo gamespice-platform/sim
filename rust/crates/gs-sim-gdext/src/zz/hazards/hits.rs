@@ -227,7 +227,14 @@ fn grab(game: &mut Obj, player: &mut Obj, npc: &Obj, entity: i64) {
     player.set_meta("zz_grab_free_at", &(now + 6.).to_variant());
 }
 
-fn strike(game: &mut Obj, npc: Option<Obj>, entity: i64, victim: &Variant, amount: f64, pin: bool) {
+pub(crate) fn strike(
+    game: &mut Obj,
+    npc: Option<Obj>,
+    entity: i64,
+    victim: &Variant,
+    amount: f64,
+    pin: bool,
+) {
     let (Some(mut player), Some(mut combat), Some(mut config)) = (
         player(game, victim),
         obj(game, "combat"),
