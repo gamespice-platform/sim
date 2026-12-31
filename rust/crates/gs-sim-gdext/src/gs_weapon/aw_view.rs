@@ -254,7 +254,7 @@ pub(super) fn charge_fx(mut fx: Gd<Node3D>, fraction: f64) {
     };
     if fraction > 0.0 {
         if fx.get("_ball").is_nil() {
-            fx.call("_build", &[]);
+            super::charge::build(&mut fx);
         }
         fx.set_process(true);
     }
@@ -324,19 +324,7 @@ pub(crate) fn world_charge(world: &mut Obj, fraction: f64) {
     }
     #[cfg(feature = "world_hold")]
     if !world_owns(world, 8) {
-        if let Ok(fx) = world.get("_charge_fx").try_to::<Gd<Node3D>>() {
-            charge_fx(fx, fraction);
-        } else if fraction > 0.0
-            && world.get("effects").booleanize()
-            && world
-                .clone()
-                .try_cast::<Node3D>()
-                .is_ok_and(|node| node.is_inside_tree())
-        {
-            world.call("on_charge", &vslice![fraction]);
-            return;
-        }
-        world.set("_last_charge", &fraction.to_variant());
+        super::charge::world(world, fraction);
         return;
     }
     world.call("on_charge", &vslice![fraction]);

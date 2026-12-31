@@ -326,6 +326,9 @@ pub(super) fn draws(view: &Gd<Node3D>) -> bool {
     view.is_visible_in_tree() || KEYS.with(|k| scoped(view, k))
 }
 
+pub(crate) fn scoped_view(view: &Gd<Node3D>) -> bool {
+    KEYS.with(|k| scoped(view, k))
+}
 fn scoped(view: &Gd<Node3D>, k: &Keys) -> bool {
     if let Some(told) = own(view, IS_SCOPED, &k.is_scoped, &[]) {
         return told.booleanize();

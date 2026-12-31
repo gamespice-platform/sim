@@ -14,6 +14,8 @@ mod bridge;
 pub(crate) mod bullet_bridge;
 pub(crate) mod carry;
 pub(crate) mod cases;
+#[cfg(feature = "world_hold")]
+mod charge;
 pub(crate) mod definitions;
 mod events;
 pub(crate) mod fired;
@@ -58,6 +60,6 @@ pub(crate) mod turn;
 mod uses;
 pub(crate) use uses::strike;
 pub(crate) mod view_hooks;
-mod view_shot;
+pub(crate) mod view_shot;
 pub(crate) use view_shot::follow;
 pub(crate) mod world_shot;

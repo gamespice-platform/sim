@@ -157,12 +157,54 @@ pub(super) fn stock_set_row(rules: &Obj, id: &StringName, row: &Variant) {
     }
     if zee {
         for key in ["_aim_rows", "_view_rows", "_wall_cache"] {
-            rules.get(key).to::<VarDictionary>().clear()
+            rules.get(key).call("clear", &[]);
         }
         return;
     }
     let rev = rules.get("revision").to::<i64>() + 1;
     rules.clone().set("revision", &rev.to_variant());
+}
+
+fn wall_profile(id: &StringName) -> VarDictionary {
+    let Ok(script) = godot::tools::try_load::<godot::classes::Script>(
+        "res://addons/fc_weapons/aw_weapon_art.gd",
+    ) else {
+        return VarDictionary::new();
+    };
+    let weapons = super::aw_sound::table(&script, "WEAPONS");
+    let raw = id.to_string();
+    let plain = if weapons.contains_key(id) {
+        id.clone()
+    } else {
+        StringName::from(raw.strip_prefix("aw_").unwrap_or(&raw))
+    };
+    let Some(row) = weapons.get(&plain).map(|v| crate::any_dict::element(&v)) else {
+        return VarDictionary::new();
+    };
+    let mut out = row
+        .get("tier")
+        .and_then(|tier| super::aw_sound::table(&script, "WALL_BY_TIER").get(&tier.stringify()))
+        .map_or_else(VarDictionary::new, |v| {
+            crate::any_dict::element(&v).duplicate_shallow()
+        });
+    for key in ["wall", "ads"] {
+        if let Some(values) = row.get(key) {
+            out.extend_dictionary(&crate::any_dict::element(&values), true);
+        }
+    }
+    out
+}
+
+fn seed(rules: &Obj, id: &StringName) {
+    set_row(rules, id, &wall_profile(id).to_variant());
+}
+
+#[godot_api(secondary)]
+impl super::view_hooks::GSSimWeaponViewHooks {
+    #[func]
+    fn aw_seed_def(rules: Obj, id: StringName) {
+        seed(&rules, &id)
+    }
 }
 
 fn base(rules: &mut Obj, id: &StringName, key: &GString) -> Variant {
@@ -177,7 +219,12 @@ fn base(rules: &mut Obj, id: &StringName, key: &GString) -> Variant {
             .to::<VarDictionary>()
             .contains_key(&name)
     {
-        rules.call("_seed_def_row", &[id.to_variant()]);
+        static SEED: Stock = Stock::new("aw_ads_rules.gd", &["_seed_def_row"]);
+        if SEED.own(rules) != 0 {
+            rules.call("_seed_def_row", &[id.to_variant()]);
+        } else {
+            seed(rules, id);
+        }
     }
     for store in ["weapons", "def_rows"] {
         let rows = rules.get(store).to::<VarDictionary>();
@@ -265,17 +312,21 @@ fn rows(
     if !keep(rules) {
         return build(rules);
     }
-    let mut rows = rules.get(cache).to::<VarDictionary>();
+    let rows = rules.get(cache);
     let key = if zee(rules) && cache == "_wall_cache" {
         GString::from(id).to_variant()
     } else {
         id.to_variant()
     };
-    if let Some(hit) = rows.get(&key) {
+    if let Some(hit) = rows
+        .try_to::<godot::builtin::AnyDictionary>()
+        .ok()
+        .and_then(|rows| rows.get(&key))
+    {
         return hit;
     }
     let result = build(rules);
-    rows.set(&key, &result);
+    rows.call("set", &[key, result.clone()]);
     result
 }
 

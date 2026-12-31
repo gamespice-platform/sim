@@ -902,7 +902,15 @@ impl Look {
         let (zoom, aim) = (self.zoom_scale(), self.aim());
         let bare = scope_glass::update(&mut glass, camera.clone(), zoom, shown, aim, dials);
         if let Some(mut bare) = bare {
-            let made = script.call("_lens_environment", &[camera.to_variant()]);
+            let made = if script
+                .clone()
+                .try_cast::<godot::classes::Script>()
+                .is_ok_and(|s| s.get_path().to_string().ends_with("/aw_scope_glass.gd"))
+            {
+                scope_environment(&mut script, camera)
+            } else {
+                script.call("_lens_environment", &[camera.to_variant()])
+            };
             bare.set("environment", &made);
         }
     }
@@ -1067,6 +1075,42 @@ pub(crate) fn advance_belt(belt: &mut Obj, delta: f64) {
 }
 
 /// The native frame of an `AwViewModel`; None for any other view model.
+fn scope_environment(script: &mut Obj, camera: Option<Gd<Camera3D>>) -> Variant {
+    let Some(camera) = camera else {
+        return Variant::nil();
+    };
+    let Some(source) = camera
+        .get_environment()
+        .or_else(|| camera.get_world_3d()?.get_environment())
+    else {
+        return Variant::nil();
+    };
+    let share = script.get("share_environment").booleanize();
+    if share
+        && script.get("_env_source") == source.to_variant()
+        && !script.get("_env_lens").is_nil()
+    {
+        return script.get("_env_lens");
+    }
+    let Some(mut env) = source.duplicate() else {
+        return Variant::nil();
+    };
+    for key in [
+        "ssao_enabled",
+        "ssil_enabled",
+        "ssr_enabled",
+        "sdfgi_enabled",
+        "volumetric_fog_enabled",
+    ] {
+        env.set(key, &false.to_variant());
+    }
+    if share {
+        script.set("_env_source", &source.to_variant());
+        script.set("_env_lens", &env.to_variant());
+    }
+    env.to_variant()
+}
+
 pub(crate) fn native(view: &Obj) -> Option<Gd<GSSimViewModelFrame>> {
     view.get("_frame").try_to().ok()
 }
@@ -1218,6 +1262,11 @@ pub struct GSSimViewModelFrame {
 
 #[godot_api]
 impl GSSimViewModelFrame {
+    #[func]
+    fn aw_scope_environment(mut script: Obj, camera: Option<Gd<Camera3D>>) -> Variant {
+        scope_environment(&mut script, camera)
+    }
+
     /// `AwViewModel._process`: the reload and the switch between two ticks, then `advance`.
     #[func(gd_self)]
     fn frame(this: Gd<Self>, view: Gd<Node3D>, delta: f64) {

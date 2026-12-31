@@ -65,7 +65,7 @@ impl GSSimChargeFx {
     /// Seconds a fizzle takes, 1 for a flickering fizzle, then pairs: radius empty and full, and base plus per level of
     /// halo size, halo alpha, light energy and light range, the motes' orbit and its swing, and the mote size.
     #[func]
-    fn set_look(&mut self, row: PackedFloat64Array) -> bool {
+    pub(crate) fn set_look(&mut self, row: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimChargeFx.set_look");
         let r = row.as_slice();
         if r.len() != LOOK {
@@ -87,7 +87,7 @@ impl GSSimChargeFx {
 
     /// The nodes the pack made. `voice` may be null.
     #[func]
-    fn hold(
+    pub(crate) fn hold(
         &mut self,
         ball: Gd<MeshInstance3D>,
         halo: Gd<MeshInstance3D>,
@@ -163,8 +163,7 @@ impl GSSimChargeFx {
                         out |= BECAME_READY;
                     }
                     self.was_ready = ready;
-                    let lit =
-                        with_light && !(dark_when.is_valid() && dark_when.call(&[]).booleanize());
+                    let lit = with_light && !dark(&dark_when);
                     self.draw(level, punch, ready, lit);
                 }
                 None => {
@@ -329,6 +328,25 @@ fn paint(mesh: &Gd<MeshInstance3D>, colour: Color) {
     if let Some(mut material) = material {
         material.set_albedo(colour);
     }
+}
+
+fn dark(hook: &Callable) -> bool {
+    if !hook.is_valid() {
+        return false;
+    }
+    if hook.method_name().is_some_and(|name| name == "is_scoped")
+        && let Some(view) = hook.object()
+    {
+        static ZEE: crate::stock::Stock = crate::stock::Stock::new("zee_view_model_aim.gd", &[]);
+        if ZEE.extends(&view) {
+            return crate::gs_weapon::zee::aim::is_scoped(&view);
+        }
+        #[cfg(feature = "net_history")]
+        if let Ok(node) = view.try_cast::<Node3D>() {
+            return crate::gs_weapon::view_shot::scoped_view(&node);
+        }
+    }
+    hook.call(&[]).booleanize()
 }
 
 fn follow_to(node: &mut Gd<Node3D>, follow: &Callable) {
