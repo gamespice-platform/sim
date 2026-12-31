@@ -232,7 +232,7 @@ fn custom_wire(var: &Obj, d: &Decl, value: &Variant) -> Variant {
     }
 }
 
-fn wire(var: &Obj, d: &Decl, value: &Variant) -> Variant {
+pub(crate) fn wire(var: &Obj, d: &Decl, value: &Variant) -> Variant {
     if d.kind == Kind::Custom || HOOKS.own(var) != 0 {
         return custom_wire(var, d, value);
     }

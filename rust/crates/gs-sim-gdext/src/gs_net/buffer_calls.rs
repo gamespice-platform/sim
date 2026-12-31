@@ -539,6 +539,8 @@ pub(crate) fn stock_interpolator(host: &Gd<Object>, hook: u32) -> Option<Gd<GSSi
             "bracket_at",
             "view_roster_targets",
             "newest_tick",
+            "value_at",
+            "value_between",
         ],
     );
     if !INTERPOLATOR.extends(host) || INTERPOLATOR.own(host) & hook != 0 {

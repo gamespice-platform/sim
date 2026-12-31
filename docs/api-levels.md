@@ -578,3 +578,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 573 | Move fitting conformance, carry changes and swap callbacks to Rust. |
 | 574 | Move Zombie Zone use targeting, prop hints and trader proximity into Rust. |
 | 575 | Move Zombie Zone attacks, pin damage, grabs, hazards and knockback to Rust. |
+| 576 | Move Playlot prediction, ADS speed, hull rewind and snapshot conversion into Rust. |

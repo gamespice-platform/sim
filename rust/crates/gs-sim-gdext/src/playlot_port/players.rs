@@ -2,7 +2,7 @@
 //! before it, the views and places the lagged hulls keep, and the locomotion state after it.
 
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{Node, Object};
+use godot::classes::{CharacterBody3D, ICharacterBody3D, Node, Object};
 use godot::prelude::*;
 
 use super::{child, faces, flag, object, rows, walk_anim};
@@ -38,6 +38,7 @@ thread_local! {
 
 const DRIVE: u32 = 1;
 const TURN: u32 = 2;
+static STEPS: Stock = Stock::new("playlot_player.gd", &["simulate", "step_controller"]);
 static PLAYERS: Stock = Stock::new("playlot_player_base.gd", &["drive_character", "_face"]);
 static CHARACTERS: Stock = Stock::new("playlot_character.gd", &["set_stance"]);
 static RIGS: Stock = Stock::new("zee_weapon_rig.gd", &["ads_move_scale"]);
@@ -240,6 +241,15 @@ fn step(
         return;
     }
     let args = [tick.to_variant(), delta.to_variant()];
+    if STEPS.extends(player) && STEPS.own(player) & 1 == 0 {
+        let work = || simulate(player.clone(), tick, delta);
+        if let Some(game) = hulls.and_then(|hull| child(hull, "_game")) {
+            crate::hull_step::against(&game, id, tick, work);
+        } else {
+            work();
+        }
+        return;
+    }
     if let Some(hulls) = hulls {
         let work = Callable::from_object_method(&*player, &k.simulate).bind(&args);
         hulls.call(
@@ -302,4 +312,65 @@ fn drive(k: &Keys, player: &mut Gd<Node>, own: u32, delta: f64) {
     } else {
         faces::turn_body(player, &mut character, moving.yaw);
     }
+}
+
+#[derive(GodotClass)]
+#[class(base=CharacterBody3D)]
+pub struct GSSimPlaylotPlayer {
+    base: Base<CharacterBody3D>,
+}
+
+#[godot_api]
+impl ICharacterBody3D for GSSimPlaylotPlayer {
+    fn init(base: Base<CharacterBody3D>) -> Self {
+        Self { base }
+    }
+}
+
+#[godot_api]
+impl GSSimPlaylotPlayer {
+    #[func(gd_self)]
+    fn simulate(this: Gd<Self>, tick: i64, delta: f64) {
+        simulate(this.upcast(), tick, delta);
+    }
+
+    #[func(gd_self)]
+    fn step_controller(this: Gd<Self>, tick: i64, delta: f64) {
+        move_player(&this.upcast(), tick, delta);
+    }
+}
+
+fn simulate(player: Gd<Node>, tick: i64, delta: f64) {
+    KEYS.with(|k| sample(k, &player, delta));
+    if !player.get("riding").booleanize() {
+        move_player(&player.upcast(), tick, delta);
+    }
+}
+
+pub(crate) fn move_player(player: &Gd<Object>, tick: i64, delta: f64) {
+    if !STEPS.extends(player) || STEPS.own(player) & 2 != 0 {
+        player
+            .clone()
+            .call("step_controller", &[tick.to_variant(), delta.to_variant()]);
+        return;
+    }
+    let Some(controller) = child(player, "controller") else {
+        return;
+    };
+    let scale = player
+        .clone()
+        .try_cast::<Node>()
+        .ok()
+        .map_or(1.0, |player| KEYS.with(|k| aimed_scale(k, &player)));
+    let tunables = child(&controller, "tunables");
+    if scale >= 1.0 || tunables.is_none() {
+        crate::controller_turn::tick(&controller, tick, delta);
+        return;
+    }
+    let Some(mut tunables) = tunables else { return };
+    let kept = tunables.get("max_speed");
+    let speed = super::number(&kept).unwrap_or_default() * scale;
+    tunables.set("max_speed", &speed.to_variant());
+    crate::controller_turn::tick(&controller, tick, delta);
+    tunables.set("max_speed", &kept);
 }

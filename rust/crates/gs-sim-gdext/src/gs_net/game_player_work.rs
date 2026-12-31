@@ -90,9 +90,7 @@ impl GSSimPlaylotPlayerWork {
             if let Some(game) = held(&behaviour, "bridge").and_then(|bridge| held(&bridge, "game"))
             {
                 crate::hull_step::against(&game, &player.get("player_id"), tick, || {
-                    player
-                        .clone()
-                        .call("step_controller", &[tick.to_variant(), delta.to_variant()]);
+                    crate::playlot_port::players::move_player(&player, tick, delta);
                 });
                 self.seats.pull(&PLAYLOT, behaviour, &timer_scale);
                 return;

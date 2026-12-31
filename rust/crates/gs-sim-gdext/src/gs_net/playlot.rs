@@ -369,7 +369,7 @@ pub(crate) fn ensure_game_ticked(bridge: &Obj, tick: i64) -> bool {
     true
 }
 
-fn record(game: &Obj, tick: i64) {
+pub(crate) fn record(game: &Obj, tick: i64) {
     let Some(mut hull) = obj(game, "hull_view") else {
         return;
     };
@@ -416,7 +416,9 @@ fn record(game: &Obj, tick: i64) {
             return;
         }
     }
-    hull.call("record", &[tick.to_variant()]);
+    if !hull.is_class("GSSimPlaylotHullView") {
+        hull.call("record", &[tick.to_variant()]);
+    }
 }
 
 fn ensure(mut bridge: Obj, tick: i64) {
@@ -509,7 +511,7 @@ fn ensure(mut bridge: Obj, tick: i64) {
     inventory(&bridge, true);
 }
 
-fn fill(packet: &mut Obj, net: &Obj, tick: i64) {
+pub(crate) fn fill(packet: &mut Obj, net: &Obj, tick: i64) {
     let (Some(clock), Some(mut interp)) = (obj(net, "clock"), obj(net, "interpolator")) else {
         return;
     };
