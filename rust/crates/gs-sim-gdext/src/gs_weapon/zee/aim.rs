@@ -318,7 +318,7 @@ fn stock_arms_hidden_by_scope(view: &Obj) -> bool {
     has_scope(view) && view.get("_aim_fraction").to::<f64>() >= hide_at(view)
 }
 
-pub(in crate::gs_weapon) fn scope(view: &Obj) -> Option<(Variant, f64, f64, f64, f64)> {
+pub(crate) fn scope(view: &Obj) -> Option<(Variant, f64, f64, f64, f64)> {
     if !SIGHTS.extends(view) {
         return None;
     }

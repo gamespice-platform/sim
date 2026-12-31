@@ -861,3 +861,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 856 | Select Fatal Contact spawn sites, bind sight rays and grant protection natively. |
 | 857 | Place defibrillator and box hands and resolve nearby charges in Rust. |
 | 858 | Handle Fatal Contact world state, toys, panes and prop packets in Rust. |
+| 859 | Update Zombie Zone scope, crosshair and underwater effects in Rust. |

@@ -5,6 +5,7 @@
 use std::cell::Cell;
 mod grips;
 mod hands;
+mod hud;
 pub(crate) mod prompt;
 pub(crate) mod slide;
 
@@ -600,7 +601,7 @@ impl GSSimZzFrame {
         crate::zz_client_fx::map::underwater(&mut map, under);
         // The filter is added or taken off only as this changes.
         if under != (int(c, "_muffler_slot") >= 0) {
-            c.call("_muffle", &[under.to_variant()]);
+            hud::muffle(c, under);
         }
         let level = int(player, "water_level");
         let swimming = level >= self.s.waist;
@@ -640,7 +641,7 @@ impl GSSimZzFrame {
             sampler.set("look_scale", &zoom.to_variant());
         }
         if let Some(mut hud) = obj(c, "hud") {
-            hud.call("follow_hands", &[hands.to_variant(), camera.to_variant()]);
+            hud::follow(&mut hud, hands, &camera);
             if let Some(arsenal) = obj(c, "weapons").and_then(|w| obj(&w, "arsenal")) {
                 show_spread(&mut hud, &arsenal, f64::from(camera.get_fov()));
             }
