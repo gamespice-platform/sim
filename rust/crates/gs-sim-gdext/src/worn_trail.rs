@@ -2,6 +2,7 @@
 //! the points, their times and the clock, and reads the emitter's trail, config, figure and camera itself.
 
 mod client;
+mod preview;
 use crate::names::{held, names, read};
 use crate::ribbons::{Surface, rgba, v};
 use godot::classes::mesh::PrimitiveType;
