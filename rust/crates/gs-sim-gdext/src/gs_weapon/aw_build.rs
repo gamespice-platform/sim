@@ -12,7 +12,6 @@ const CACHE: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
 const SPARES: &str = "res://addons/fc_weapons/art/aw_model_spares.gd";
 const TABLE: &str = "res://addons/fc_weapons/art/aw_weapon_art_table.gd";
 const STATE: &str = "res://addons/fc_weapons/view/aw_world_model_state.gd";
-const HOUSING: &str = "res://addons/fc_weapons/view/aw_scope_housing.gd";
 const OPTICS: &str = "res://addons/fc_weapons/view/aw_optic_materials.gd";
 const RESULT: &str = "res://addons/gs_core/core/gs_result.gd";
 static MODEL: Stock = Stock::new(
@@ -361,11 +360,10 @@ fn build(model: &mut Model, art: &Obj) -> bool {
     for part in super::mount::parts(art, &mut holder, false).iter_shared() {
         attachments.push(&part);
     }
-    let scope = art.get("world_scope");
-    if !scope.to::<VarDictionary>().is_empty()
+    let scope = crate::any_dict::element(&art.get("world_scope"));
+    if !scope.is_empty()
         && DisplayServer::singleton().get_name() != "headless"
-        && let Some(mut housing) = script(HOUSING)
-        && let Ok(mut node) = housing.call("build", &[scope]).try_to::<Model>()
+        && let Some(mut node) = super::housing::build(&scope)
     {
         node.set_transform(weapon.get_transform() * node.get_transform());
         holder.add_child(&node);

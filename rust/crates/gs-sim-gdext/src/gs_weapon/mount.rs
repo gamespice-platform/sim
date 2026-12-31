@@ -1,14 +1,12 @@
 //! Shared attachment mounting, scope visibility and the loaded third-person rocket.
 use super::{materials, matte, rig_hooks::GSSimRigHooks, world_shot, zee};
 use crate::stock::Stock;
-use godot::classes::{BaseMaterial3D, DisplayServer, MeshInstance3D, PackedScene, Script};
+use godot::classes::{BaseMaterial3D, MeshInstance3D, PackedScene, Script};
 use godot::prelude::*;
 type Obj = Gd<Object>;
 type Model = Gd<Node3D>;
 const AW: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
 const ZEE: &str = "res://addons/zee_weapons/art/zee_model_cache.gd";
-const HOUSING: &str = "res://addons/fc_weapons/view/aw_scope_housing.gd";
-const GLASS: &str = "res://addons/fc_weapons/view/aw_scope_glass.gd";
 static VIEW: Stock = Stock::new("aw_view_model.gd", &["_show_own_scope", "_add_built"]);
 static WORLD: Stock = Stock::new(
     "aw_world_model.gd",
@@ -216,10 +214,8 @@ pub(super) fn first(view: &mut Obj, art: &Obj) {
         materials::on_top(view, part.clone().upcast(), false);
         attachments.push(&part);
     }
-    let style = art.get("scope_style");
-    if let Some(mut housing) = script(HOUSING)
-        && let Ok(mut node) = housing.call("build", &[style.clone()]).try_to::<Model>()
-    {
+    let style = crate::any_dict::element(&art.get("scope_style"));
+    if let Some(mut node) = super::housing::build(&style) {
         let at = Transform3D::new(Basis::IDENTITY, node.get_position());
         if VIEW.own(view) & 2 != 0 {
             let Ok(part) = view
@@ -235,19 +231,15 @@ pub(super) fn first(view: &mut Obj, art: &Obj) {
             materials::on_top(view, node.clone().upcast(), false);
         }
         attachments.push(&node);
-        housing.call("hide_baked_body", &vslice![holder, style]);
+        super::housing::hide_body(&holder, &style);
     }
     if art.get("aim_scoped").booleanize()
-        && DisplayServer::singleton().get_name() != "headless"
-        && let Some(mut glass) = script(GLASS)
-        && let Ok(node) = glass
-            .call("build", &vslice![style, view.get("view_layer")])
-            .try_to::<Model>()
+        && let Some(mut node) = super::housing::glass(&style, view.get("view_layer").to())
     {
         holder.add_child(&node);
         attachments.push(&node);
         view.set("_scope_glass", &node.to_variant());
-        glass.call("hide_baked", &vslice![holder, node]);
+        super::housing::hide_baked(&holder, Some(&mut node));
     }
     show(view, false);
 }
