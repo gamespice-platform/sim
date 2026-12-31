@@ -47,6 +47,8 @@ mod events;
     feature = "senses"
 ))]
 pub(crate) mod ground;
+#[cfg(all(feature = "zombie", feature = "npc_limbs"))]
+mod limbs;
 mod links;
 #[cfg(all(
     feature = "zombie",

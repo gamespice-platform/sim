@@ -156,9 +156,20 @@ impl GSSimNpcLimbs {
         PackedVector3Array::from(polyline(&limbs, &d).as_slice())
     }
 
+    #[func]
+    fn hit_limb(
+        mut limbs: Gd<Node>,
+        key: StringName,
+        point: Vector3,
+        damage: f64,
+        impulse: Vector3,
+    ) -> StringName {
+        hit(&mut limbs, &key, point, damage, impulse)
+    }
+
     /// `GSNpcLimbs.limb_at`: the nearest intact limb whose region holds `point`, or empty.
     #[func]
-    fn limb_at(&self, mut limbs: Gd<Node>, point: Vector3) -> StringName {
+    pub(crate) fn limb_at(&self, mut limbs: Gd<Node>, point: Vector3) -> StringName {
         crate::calls::hit("GSSimNpcLimbs.limb_at");
         let defs = limbs
             .get("defs")
@@ -200,4 +211,42 @@ impl GSSimNpcLimbs {
             .and_then(|i| names.get(i).cloned())
             .unwrap_or_default()
     }
+}
+
+pub(crate) fn gore() -> Option<Gd<godot::classes::Script>> {
+    godot::tools::try_load::<godot::classes::Script>("res://addons/gs_npc/core/gs_npc_gore.gd").ok()
+}
+
+pub(crate) fn hit(
+    limbs: &mut Gd<Node>,
+    key: &StringName,
+    point: Vector3,
+    damage: f64,
+    impulse: Vector3,
+) -> StringName {
+    if key.is_empty() || damage <= 0. || limbs.get("_gone").to::<VarDictionary>().contains_key(key)
+    {
+        return StringName::new();
+    }
+    let Some(def) = limbs
+        .get("defs")
+        .to::<VarDictionary>()
+        .get(key)
+        .and_then(|value| value.try_to::<VarDictionary>().ok())
+    else {
+        return StringName::new();
+    };
+    let level = gore().map_or(0, |gore| gore.get("level").to::<i64>());
+    if level < 1 {
+        return StringName::new();
+    }
+    let scale = number(def.get("damage_scale"), 1.) / if level >= 3 { 0.6 } else { 1. };
+    let mut health = limbs.get("_health").to::<VarDictionary>();
+    let left = number(health.get(key), 0.) - damage * scale;
+    health.set(key, left);
+    if left > 0. {
+        return StringName::new();
+    }
+    limbs.call("sever", vslice![key, point, impulse]);
+    key.clone()
 }

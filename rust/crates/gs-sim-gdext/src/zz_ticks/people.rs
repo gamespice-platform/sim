@@ -496,9 +496,7 @@ impl GSSimZzNetworkNode {
         let Some(mut boxes) = obj(&bridge, "game").and_then(|game| obj(&game, "boxes")) else {
             return;
         };
-        let Ok(summary) = boxes.call("effects_summary", &[]).try_to::<VarArray>() else {
-            return;
-        };
+        let summary = crate::zz_rules_box::summary::summary(&mut boxes);
         let mut rows = VarArray::new();
         for effect in summary.iter_shared() {
             let field = |name: &str| at(&effect, &name.to_variant()).unwrap_or_default();
