@@ -60,63 +60,47 @@ fn put(w: &mut Writer, point: Vector3) {
     }
 }
 pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
-    static BRIDGE: Stock = Stock::new("ph_net_bridge.gd", &["_on_event"]);
-    let Some(mut bridge) = handler.object() else {
+    static BRIDGE: Stock = Stock::new("ph_net_bridge.gd", &["_on_event", "_on_request"]);
+    let (Some(mut bridge), Ok(message), Some(method)) = (
+        handler.object(),
+        message.try_to::<Obj>(),
+        handler.method_name(),
+    ) else {
         return false;
     };
-    if BRIDGE.extends(&bridge)
-        && handler
-            .method_name()
-            .is_some_and(|name| name == "_on_request")
-    {
-        static REQUEST: Stock = Stock::new("ph_net_bridge.gd", &["_on_request", "_spectate_step"]);
-        let Ok(packet) = message.try_to::<Obj>() else {
-            return false;
-        };
-        if REQUEST.own(&bridge) != 0
-            || whole(&packet, "kind") != 2
-            || crate::net_packets::stock_name(&packet)
-                .is_none_or(|name| name.stringify() != "ph.request")
-        {
-            return false;
-        }
-        if obj(&bridge, "net").is_none_or(|net| !flag(&net, "is_server")) {
-            return true;
-        }
-        let peer = whole(&packet, "sender_peer_id");
-        let bytes = packet.get("body").to::<PackedByteArray>();
-        let mut r = Reader::new(bytes.as_slice());
-        let raw = r.read_bits(2);
-        if !r.exhausted
-            && let Some(body) = views::step(&mut bridge, peer, raw.min(2) - 1, raw == 3)
-        {
-            tell(&bridge, peer, 10, &body);
-        }
-        return true;
-    }
-    if !BRIDGE.extends(&bridge)
-        || BRIDGE.own(&bridge) != 0
-        || handler.method_name().is_none_or(|name| name != "_on_event")
-    {
+    if !BRIDGE.extends(&bridge) {
         return false;
     }
-    let Ok(message) = message.try_to::<Obj>() else {
-        return false;
-    };
-    if crate::net_packets::stock_name(&message).is_none_or(|name| name.stringify() != "ph.event") {
-        return false;
+    let hooks = BRIDGE.own(&bridge);
+    match (
+        method.to_string().as_str(),
+        crate::net_packets::stock_name(&message)
+            .map(|name| name.stringify().to_string())
+            .as_deref(),
+    ) {
+        ("_on_event", Some("ph.event")) if hooks & 1 == 0 => event(&mut bridge, &message),
+        ("_on_request", Some("ph.request")) if hooks & 2 == 0 => {
+            super::roster::request(&mut bridge, &message)
+        }
+        _ => return false,
     }
-    let (Some(mut game), Some(net)) = (obj(&bridge, "game"), obj(&bridge, "net")) else {
-        return true;
+    true
+}
+pub(super) fn event(bridge: &mut Obj, message: &Obj) {
+    let (Some(mut game), Some(net)) = (obj(bridge, "game"), obj(bridge, "net")) else {
+        return;
     };
     if flag(&net, "is_server") {
-        return true;
+        return;
     }
-    let kind = whole(&message, "kind");
+    let kind = whole(message, "kind");
     let bytes = message.get("body").to::<PackedByteArray>();
     let mut r = Reader::new(bytes.as_slice());
+    if super::roster::receive(bridge, &mut game, kind, &mut r) {
+        return;
+    }
     match kind {
-        12 => views::receive(&mut bridge, &mut r),
+        12 => views::receive(bridge, &mut r),
         4 => {
             let id = r.read_varint();
             let side = r.read_bits(3);
@@ -252,7 +236,6 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
         }
         _ => return false,
     }
-    true
 }
 fn launch(bridge: &Obj, game: &Obj, r: &mut Reader) {
     let (Some(mut shots), Some(mut factory)) = (obj(game, "projectiles"), obj(bridge, "Spawn"))

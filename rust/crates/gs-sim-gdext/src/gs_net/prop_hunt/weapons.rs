@@ -99,8 +99,73 @@ pub(super) fn receive(wire: &mut Obj, kind: i64, r: &mut Reader, layer: Option<O
 #[derive(GodotClass)]
 #[class(base=RefCounted,init)]
 pub struct GSSimPhWeaponNet {}
+pub(super) fn watch(mut weapon: Obj, layer: Option<Obj>) {
+    static WATCH: crate::stock::Stock = crate::stock::Stock::new("ph_weapon_net.gd", &["watch"]);
+    if WATCH.own(&weapon) != 0 {
+        weapon.call("watch", vslice![layer]);
+        return;
+    }
+    let drops = layer.as_ref().and_then(|layer| obj(layer, "drops"));
+    if weapon.get("_watched") == drops.to_variant() {
+        return;
+    }
+    weapon.set("_watched", &drops.to_variant());
+    let (Some(mut layer), Some(mut drops)) = (layer, drops) else {
+        return;
+    };
+    for (signal, method) in [
+        ("dropped", "_on_dropped"),
+        ("settled", "_on_settled"),
+        ("removed", "_on_removed"),
+    ] {
+        drops.connect(signal, &Callable::from_object_method(&weapon, method));
+    }
+    for (signal, method) in [("lost", "_on_lost"), ("picked", "_on_picked")] {
+        layer.connect(signal, &Callable::from_object_method(&weapon, method));
+    }
+}
+
+pub(super) fn snapshot(host: &Obj, peer: i64, layer: Option<Obj>) {
+    let Some(mut drops) = layer.and_then(|layer| obj(&layer, "drops")) else {
+        return;
+    };
+    let Some(bridge) = obj(host, "_bridge") else {
+        return;
+    };
+    static DROPS: crate::stock::Stock =
+        crate::stock::Stock::new("gs_weapon_drops.gd", &["snapshot"]);
+    let rows = if DROPS.extends(&drops) && DROPS.own(&drops) == 0 {
+        crate::weapon_ticks::mirror::snapshot(&mut drops)
+    } else {
+        drops.call("snapshot", &[]).to::<Array<VarDictionary>>()
+    };
+    for row in rows.iter_shared() {
+        super::tell(
+            &bridge,
+            peer,
+            DROP,
+            &body(
+                &row.at("state").to(),
+                row.at("id").to(),
+                row.at("at").to(),
+                Vector3::ZERO,
+                row.at("life").to(),
+                row.at("rest").booleanize(),
+            ),
+        );
+    }
+}
 #[godot_api]
 impl GSSimPhWeaponNet {
+    #[func(gd_self)]
+    fn watch(this: Gd<Self>, layer: Option<Obj>) {
+        watch(this.upcast(), layer)
+    }
+    #[func(gd_self)]
+    fn send_snapshot(this: Gd<Self>, peer_id: i64, layer: Option<Obj>) {
+        snapshot(&this.upcast(), peer_id, layer)
+    }
+
     #[func(gd_self)]
     fn apply(
         this: Gd<Self>,

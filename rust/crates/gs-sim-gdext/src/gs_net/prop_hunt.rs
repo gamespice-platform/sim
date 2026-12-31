@@ -16,6 +16,7 @@ type Obj = Gd<Object>;
 mod camera;
 mod client_frame;
 pub(crate) mod events;
+pub(crate) mod roster;
 mod weapons;
 pub(crate) static BRIDGE: Stock = Stock::new(
     "ph_net_bridge.gd",
