@@ -884,7 +884,7 @@ impl GSSimInterpolator {
     }
 
     #[func]
-    fn forget(&mut self, net_id: i64) {
+    pub(crate) fn forget(&mut self, net_id: i64) {
         crate::calls::hit("GSSimInterpolator.forget");
         self.interp.forget(net_id);
     }

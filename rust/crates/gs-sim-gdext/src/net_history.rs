@@ -226,7 +226,7 @@ impl GSSimNetHistory {
 
     /// Drops entity [param id]: its samples, and its place in a rewind (it stays where it stands).
     #[func]
-    fn forget(&mut self, id: i64) {
+    pub(crate) fn forget(&mut self, id: i64) {
         crate::calls::hit("GSSimNetHistory.forget");
         self.history.forget(id);
         self.held.retain(|h| h.id != id);

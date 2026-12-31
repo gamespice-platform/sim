@@ -60,10 +60,10 @@ pub(crate) fn forget_unregistered(bridge: &Gd<Object>, net: &Gd<Object>) {
     if ids.is_empty() {
         return;
     }
-    if let (Some(mut registry), Some(mut history)) = (held(net, "registry"), held(net, "history")) {
+    if let Some(mut registry) = held(net, "registry") {
         for id in ids.iter_shared() {
-            if !registry.call("has", std::slice::from_ref(&id)).booleanize() {
-                history.call("forget", &[id]);
+            if crate::net_tables::identity(&mut registry, &id).is_nil() {
+                crate::net_frame::forget_history(net, id.try_to::<i64>().unwrap_or_default());
             }
         }
     }

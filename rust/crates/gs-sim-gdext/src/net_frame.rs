@@ -71,6 +71,185 @@ impl INode for GSSimNetManagerNode {
     }
 }
 
+#[godot_api(secondary)]
+impl GSSimNetManagerNode {
+    #[func(gd_self)]
+    fn is_running(this: Gd<Self>) -> bool {
+        flag(&this.upcast::<Object>(), "_running")
+    }
+
+    #[func(gd_self)]
+    fn step(this: Gd<Self>, delta: f64) {
+        GSSimNetFrame {}.step(this.upcast(), delta);
+    }
+
+    #[func(gd_self)]
+    fn server_tick(this: Gd<Self>, tick: i64) {
+        let manager = this.upcast::<Object>();
+        if let Some(costs) = object(&manager, "_frame_cost") {
+            GSSimNetFrame {}.server_tick(manager, tick, costs);
+        }
+    }
+
+    #[func(gd_self)]
+    fn snapshot_due(this: Gd<Self>) -> bool {
+        let manager = this.upcast::<Object>();
+        let Some(config) = object(&manager, "config") else {
+            return false;
+        };
+        let period = net_tables::ticks_per_snapshot(&config);
+        (flag(&config, "stagger_snapshots") && period > 1)
+            || whole(&manager, "_ticks_since_snapshot") + 1 >= period
+    }
+
+    #[func(gd_self)]
+    fn client_tick(this: Gd<Self>, tick: i64) {
+        predict_now(&mut this.upcast(), tick, &Variant::nil());
+    }
+
+    #[func(gd_self)]
+    fn predict_tick(this: Gd<Self>, tick: i64, #[opt(default=Variant::nil())] input: Variant) {
+        predict_now(&mut this.upcast(), tick, &input);
+    }
+
+    #[func(gd_self)]
+    fn interpolate_frame(this: Gd<Self>, #[opt(default=-1.0)] alpha: f64) {
+        interpolate_now(&mut this.upcast(), alpha);
+    }
+
+    #[func(gd_self)]
+    fn flush_reconcile(this: Gd<Self>) {
+        flush_waiting(&mut this.upcast(), REPLAY_FREE_USEC, REPLAY_HOLD_MAX_USEC);
+    }
+
+    #[func(gd_self)]
+    fn _send_snapshots(
+        this: Gd<Self>,
+        tick: i64,
+        identities: Variant,
+        #[opt(default=-1)] phase: i64,
+        #[opt(default = 1)] period: i64,
+    ) {
+        send_now(
+            &mut this.upcast(),
+            tick,
+            &identities,
+            (phase, period),
+            SHARED,
+        );
+    }
+
+    #[func(gd_self)]
+    fn _send_ledger(
+        this: Gd<Self>,
+        core: Gd<Object>,
+        phase: i64,
+        period: i64,
+        context: Variant,
+    ) -> i64 {
+        crate::net_glue::send_ledger(
+            &mut this.upcast(),
+            core,
+            (phase, period),
+            &context,
+            LEAD_NONE,
+        )
+    }
+
+    #[func(gd_self)]
+    fn _send_ranked(
+        this: Gd<Self>,
+        core: Gd<Object>,
+        identities: Variant,
+        phase: i64,
+        period: i64,
+        context: Variant,
+    ) -> i64 {
+        let manager = this.upcast::<Object>();
+        let Some(probe) = object(&manager, "_packet_probe") else {
+            return 0;
+        };
+        crate::net_glue::GSSimNetGlue::default().send_ranked(
+            manager,
+            core,
+            identities,
+            phase,
+            period,
+            context,
+            LEAD_NONE,
+            2.to_variant(),
+            1.to_variant(),
+            probe,
+            1.to_variant(),
+            1,
+        )
+    }
+
+    #[func(gd_self)]
+    fn _forget_entity(this: Gd<Self>, net_id: i64) {
+        let manager = this.upcast::<Object>();
+        manager
+            .get("_pending_reconcile")
+            .call("erase", &[net_id.to_variant()]);
+        forget_entity(&manager, net_id);
+    }
+}
+
+fn forget_entity(manager: &Gd<Object>, id: i64) {
+    if let Some(mut interp) = object(manager, "interpolator") {
+        static INTERP: Stock = Stock::new("gs_net_interpolator.gd", &["forget"]);
+        if INTERP.own(&interp) != 0 {
+            interp.call("forget", &[id.to_variant()]);
+        } else {
+            if let Ok(mut native) = interp
+                .get("_native")
+                .try_to::<Gd<crate::interp::GSSimInterpolator>>()
+            {
+                native.bind_mut().forget(id);
+            }
+            if let Some(mut batch) = object(&interp, "snapshot_batch") {
+                static BATCH: Stock = Stock::new("gs_net_snapshot_batch.gd", &["forget"]);
+                if BATCH.own(&batch) != 0 {
+                    batch.call("forget", &[id.to_variant()]);
+                } else if let Ok(native) = batch
+                    .get("_native")
+                    .try_to::<Gd<crate::snapshot_batch::GSSimSnapshotBatch>>()
+                {
+                    native.bind().forget(id);
+                }
+            }
+        }
+    }
+    #[cfg(feature = "predict")]
+    if let Some(mut predictor) = object(manager, "predictor") {
+        static PREDICT: Stock = Stock::new("gs_net_predictor.gd", &["forget"]);
+        if PREDICT.own(&predictor) != 0 {
+            predictor.call("forget", &[id.to_variant()]);
+        } else if let Ok(native) = predictor
+            .get("_native")
+            .try_to::<Gd<crate::predict::GSSimPredictor>>()
+        {
+            native.bind().forget(id);
+        }
+    }
+    forget_history(manager, id);
+}
+
+pub(crate) fn forget_history(manager: &Gd<Object>, id: i64) {
+    #[cfg(feature = "net_history")]
+    if let Some(mut history) = object(manager, "history") {
+        static HISTORY: Stock = Stock::new("gs_net_history.gd", &["forget"]);
+        if HISTORY.own(&history) != 0 {
+            history.call("forget", &[id.to_variant()]);
+        } else if let Ok(mut native) = history
+            .get("_native")
+            .try_to::<Gd<crate::net_history::GSSimNetHistory>>()
+        {
+            native.bind_mut().forget(id);
+        }
+    }
+}
+
 pub(crate) fn running(manager: &Gd<Object>) -> bool {
     if MANAGER.own(manager) & OWN_RUNNING != 0 || !MANAGER.extends(manager) {
         return manager.clone().call("is_running", &[]).booleanize();

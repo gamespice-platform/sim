@@ -679,7 +679,7 @@ impl GSSimPredictor {
     }
 
     #[func]
-    fn forget(&self, net_id: i64) {
+    pub(crate) fn forget(&self, net_id: i64) {
         crate::calls::hit("GSSimPredictor.forget");
         self.state.borrow_mut().forget(net_id);
         self.bound.borrow_mut().remove(&net_id);

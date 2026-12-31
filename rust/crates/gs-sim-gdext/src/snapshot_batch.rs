@@ -404,7 +404,7 @@ impl GSSimSnapshotBatch {
     }
 
     #[func]
-    fn forget(&self, net_id: i64) {
+    pub(crate) fn forget(&self, net_id: i64) {
         crate::calls::hit("GSSimSnapshotBatch.forget");
         self.entries.borrow_mut().remove(&net_id);
     }
