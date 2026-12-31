@@ -658,6 +658,15 @@ fn furniture(k: &Names, game: &Obj, payer: Option<&Obj>, breaks: bool, shot: &Ob
         if struck.iter().any(|at| at.distance_to(point) < ON_SOMEBODY) {
             continue;
         }
+        #[cfg(all(feature = "seek", feature = "brain"))]
+        let index = if GAMES[3].extends(game) {
+            crate::prophunt::world::furniture::containing(&mut map, point)
+        } else {
+            map.call(&k.prop_containing, &[point.to_variant()])
+                .try_to()
+                .unwrap_or(-1)
+        };
+        #[cfg(not(all(feature = "seek", feature = "brain")))]
         let index = map
             .call(&k.prop_containing, &[point.to_variant()])
             .try_to::<i64>()
@@ -696,11 +705,26 @@ fn furniture(k: &Names, game: &Obj, payer: Option<&Obj>, breaks: bool, shot: &Ob
     for index in stopped_on {
         let index = index.to_variant();
         // The piece may have gone with the pellet before.
-        let prop = map.call(&k.prop_id, std::slice::from_ref(&index));
-        let limit = catalogue
-            .call(&k.breaks, &[prop])
-            .try_to::<f64>()
-            .unwrap_or(0.0);
+        #[cfg(all(feature = "seek", feature = "brain"))]
+        let native = GAMES[3].extends(game);
+        #[cfg(not(all(feature = "seek", feature = "brain")))]
+        let native = false;
+        let limit = if native {
+            #[cfg(all(feature = "seek", feature = "brain"))]
+            {
+                crate::prophunt::world::furniture::limit(&map, &mut catalogue, index.to())
+            }
+            #[cfg(not(all(feature = "seek", feature = "brain")))]
+            {
+                0.0
+            }
+        } else {
+            let prop = map.call(&k.prop_id, std::slice::from_ref(&index));
+            catalogue
+                .call(&k.breaks, &[prop])
+                .try_to::<f64>()
+                .unwrap_or(0.0)
+        };
         if limit <= 0.0 {
             continue;
         }
@@ -710,6 +734,18 @@ fn furniture(k: &Names, game: &Obj, payer: Option<&Obj>, breaks: bool, shot: &Ob
             .unwrap_or(0.0)
             + damage;
         put(&worn, &index, &taken.to_variant());
+        #[cfg(all(feature = "seek", feature = "brain"))]
+        if native {
+            if taken >= limit && crate::prophunt::world::furniture::break_prop(&mut map, index.to())
+            {
+                crate::prophunt::world::furniture::broke(
+                    game,
+                    index.to(),
+                    shot.get(&k.direction).to(),
+                );
+            }
+            continue;
+        }
         if taken >= limit
             && map
                 .call(&k.break_prop, std::slice::from_ref(&index))

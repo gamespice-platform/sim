@@ -1,3 +1,4 @@
+pub(crate) mod debris;
 use super::flight::GSSimPropFlight;
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;

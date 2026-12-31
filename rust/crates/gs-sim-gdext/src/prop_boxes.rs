@@ -22,7 +22,7 @@ pub struct GSSimPropBoxes {
 #[godot_api]
 impl GSSimPropBoxes {
     #[func]
-    fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         crate::calls::hit("GSSimPropBoxes.clear");
         self.table.clear();
     }
@@ -36,7 +36,7 @@ impl GSSimPropBoxes {
 
     /// Adds a kind of prop from its convex pieces (none: its box); the number `add` takes.
     #[func]
-    fn add_kind(&mut self, pieces: Array<PackedVector3Array>) -> i64 {
+    pub(crate) fn add_kind(&mut self, pieces: Array<PackedVector3Array>) -> i64 {
         crate::calls::hit("GSSimPropBoxes.add_kind");
         let pieces = pieces
             .iter_shared()
@@ -47,7 +47,7 @@ impl GSSimPropBoxes {
 
     /// Adds the next prop.
     #[func]
-    fn add(&mut self, frame: Transform3D, size: Vector3, kind: i64) {
+    pub(crate) fn add(&mut self, frame: Transform3D, size: Vector3, kind: i64) {
         crate::calls::hit("GSSimPropBoxes.add");
         let frame = Xform {
             rows: frame.basis.rows.map(v3),
@@ -59,7 +59,7 @@ impl GSSimPropBoxes {
 
     /// The first prop from index `from` on that `point` is in, within `margin`; -1 for none.
     #[func]
-    fn containing(&self, point: Vector3, margin: f64, from: i64) -> i64 {
+    pub(crate) fn containing(&self, point: Vector3, margin: f64, from: i64) -> i64 {
         crate::calls::hit("GSSimPropBoxes.containing");
         self.table
             .containing(v3(point), margin, from.max(0) as usize)
