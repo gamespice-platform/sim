@@ -4,6 +4,7 @@ use crate::stock::Stock;
 use godot::classes::{MeshInstance3D, PhysicsRayQueryParameters3D};
 use godot::global::randf_range;
 use godot::prelude::*;
+mod assets;
 #[cfg(feature = "present")]
 mod draw;
 static FX: Stock = Stock::new(
@@ -268,9 +269,19 @@ fn case(fx: &mut Gd<Node3D>, at: Transform3D, id: &StringName, speed: f64) {
     let Some(mut node) = (if !pool.is_empty() {
         pool.pop_back()
     } else if shells.len() < cap as usize {
-        let mesh = fx.call("_shell_mesh_unit", &[]);
-        let brass = fx.call("_brass_mat", &[]);
-        fx.call("_mesh", &[mesh, brass]).try_to().ok()
+        #[cfg(feature = "present")]
+        {
+            draw::mesh(fx, "_shell_mesh_unit", "_brass_mat")
+        }
+        #[cfg(not(feature = "present"))]
+        {
+            fx.call(
+                "_mesh",
+                &vslice![assets::get("_shell_mesh"), assets::get("_brass_material")],
+            )
+            .try_to()
+            .ok()
+        }
     } else {
         oldest(fx, &mut shells)
     }) else {
@@ -279,7 +290,11 @@ fn case(fx: &mut Gd<Node3D>, at: Transform3D, id: &StringName, speed: f64) {
     if !node.is_instance_valid() {
         return;
     }
-    let material = fx.call(if hull { "_hull_mat" } else { "_brass_mat" }, &[]);
+    let material = assets::get(if hull {
+        "_hull_material"
+    } else {
+        "_brass_material"
+    });
     node.set("material_override", &material);
     node.set_visible(false);
     let scale = Vector3::new(width, length, width);

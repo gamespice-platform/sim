@@ -17,6 +17,7 @@ static WORLD: Stock = Stock::new(
     "aw_world_model_carry.gd",
     &["set_fitting", "_show_scope_housing", "_foregrip_point"],
 );
+static PROPS: Stock = Stock::new("aw_reload_props.gd", &["restore_own", "use_own"]);
 static FIT: Stock = Stock::new("gs_weapon_fitting.gd", &["key", "duplicate_fitting"]);
 fn script(path: &str) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(path).ok()
@@ -443,18 +444,47 @@ fn stock(model: &mut Obj, fit: Option<Obj>, world: bool) {
     } else {
         let mut props = model.get("_props").try_to::<Obj>().ok();
         if let Some(props) = props.as_mut() {
-            props.call("restore_own", &[]);
+            if PROPS.own(props) & 1 != 0 {
+                props.call("restore_own", &[]);
+            } else if let Ok(mut own) = props.get("_own").try_to::<Model>()
+                && own.is_instance_valid()
+            {
+                own.set_transform(props.get("_own_local").to());
+                own.set_visible(true);
+            }
         }
         let state = apply(Some(weapon), fit, forward, model.get("_dressed").to());
         model.set("_dressed", &state.to_variant());
         if let Some(props) = props.as_mut() {
-            let mag = model.call("_own_magazine", &[]);
-            let rest = if mag.is_nil() {
-                Transform3D::IDENTITY.to_variant()
+            let mag = model
+                .clone()
+                .try_cast::<Node3D>()
+                .ok()
+                .and_then(|mut view| crate::reload_seq::own_magazine(&mut view));
+            let rest = mag
+                .as_ref()
+                .and_then(|own| {
+                    model
+                        .get("_holder")
+                        .try_to::<Model>()
+                        .ok()
+                        .map(|holder| relative(own, &holder))
+                })
+                .unwrap_or(Transform3D::IDENTITY);
+            if PROPS.own(props) & 2 != 0 {
+                props.call("use_own", &vslice![mag, rest]);
             } else {
-                model.call("_in_holder", &[mag.clone()])
-            };
-            props.call("use_own", &[mag, rest]);
+                props.set("_own", &mag.to_variant());
+                if let Some(own) = mag {
+                    let centre = dress::bounds(&own, &own).center();
+                    props.set("_own_local", &own.get_transform().to_variant());
+                    props.set("_own_centre", &centre.to_variant());
+                    props.set(
+                        "_own_seat",
+                        &Transform3D::new(rest.basis, rest.basis * (-centre)).to_variant(),
+                    );
+                }
+            }
         }
         model.set("_worn_key", &current.to_variant());
         super::hand_setup::forget(model);

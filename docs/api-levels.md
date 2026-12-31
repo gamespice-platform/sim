@@ -715,3 +715,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 710 | Move optic materials, reticles, emitters and lens treatments to Rust. |
 | 711 | Run Hungario authority module, hunter steering, hazard and vote ticks in Rust. |
 | 712 | Bind Zombie Zone map events, scoring, hazards and body recovery in Rust. |
+| 713 | Move shell pool creation and watched reload audio and magazine fitting into Rust. |

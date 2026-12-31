@@ -152,7 +152,7 @@ fn map(row: &VarDictionary, key: &str) -> VarDictionary {
     row.get(key)
         .map_or_else(VarDictionary::new, |v| crate::any_dict::element(&v))
 }
-fn cues(seq: &Obj) -> VarArray {
+pub(super) fn cues(seq: &Obj) -> VarArray {
     let mut out = VarArray::new();
     let Ok(phases) = seq
         .get("phases")

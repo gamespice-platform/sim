@@ -30,6 +30,9 @@ fn retire_oldest(fx: &mut Fx, rows: &mut Array<VarDictionary>) {
 
 fn asset(fx: &mut Fx, method: &str) -> Variant {
     let property = match method {
+        "_shell_mesh_unit" => "_shell_mesh",
+        "_brass_mat" => "_brass_material",
+        "_hull_mat" => "_hull_material",
         "_streak_mesh" => "_streak",
         "_quad_mesh" => "_quad",
         "_tracer_mat" => "_tracer_material",
@@ -43,12 +46,7 @@ fn asset(fx: &mut Fx, method: &str) -> Variant {
         "_mark_mat" => "_mark_material",
         _ => return fx.call(method, &[]),
     };
-    let cached = fx.get(property);
-    if cached.is_nil() {
-        fx.call(method, &[])
-    } else {
-        cached
-    }
+    super::assets::get(property)
 }
 
 pub(super) fn mesh(fx: &mut Fx, shape: &str, material: &str) -> Option<Mesh> {

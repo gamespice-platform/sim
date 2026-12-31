@@ -463,12 +463,13 @@ fn begin(heard: &mut Gd<Node>, model: &mut Gun, id: StringName, art: Variant) {
         );
         return;
     }
-    let plans = heard
-        .get_script()
-        .map_or_else(VarDictionary::new, |script| script.get("_plans").to());
-    let plan = plans.get(&id).unwrap_or_else(|| {
-        heard.call("_plan_for", &vslice![id, art, def.get("magazine"), seconds])
-    });
+    let plan = audio_plan(
+        id.clone(),
+        art.try_to().ok(),
+        def.get("magazine").to(),
+        seconds,
+    )
+    .to_variant();
     heard.set("_plan", &plan);
     if plan.to::<VarArray>().is_empty() {
         if let Some(mut fx) = world_shot::world_fx(model) {
@@ -483,8 +484,49 @@ fn begin(heard: &mut Gd<Node>, model: &mut Gun, id: StringName, art: Variant) {
     }
 }
 
+fn audio_plan(id: StringName, art: Option<Obj>, magazine: i64, seconds: f64) -> VarArray {
+    let Some(script) = script(AUDIO) else {
+        return VarArray::new();
+    };
+    let mut plans = script.get("_plans").to::<VarDictionary>();
+    if let Some(rows) = plans.get(&id) {
+        return rows.to();
+    }
+    let mut plan = VarArray::new();
+    if let Some(art) = art
+        && super::reload_begin::style(&art, false) != "generic"
+        && let Some(mut class) = script_sequence()
+        && let Ok(mut seq) = class.call("new", &[]).try_to::<Obj>()
+    {
+        let spec = crate::any_dict::element(&art.get("reload"));
+        let overrides = spec
+            .get("anchors")
+            .map_or_else(VarDictionary::new, |v| crate::any_dict::element(&v));
+        let anchors = super::reload_begin::anchors(
+            Vector3::ZERO,
+            Vector3::new(0., 0., -0.3),
+            Vector3::new(0., 0., -0.6),
+            Variant::nil(),
+            overrides,
+            Transform3D::IDENTITY,
+            false,
+        );
+        super::reload_phase::compose(&mut seq, &art, anchors, magazine, 1, 0., seconds, false);
+        plan = super::reload_begin::cues(&seq);
+    }
+    plans.set(id, &plan);
+    plan
+}
+fn script_sequence() -> Option<Gd<Script>> {
+    script("res://addons/fc_weapons/view/aw_reload_sequence.gd")
+}
+
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    #[func]
+    fn aw_audio_plan(id: StringName, art: Option<Obj>, magazine: i64, seconds: f64) -> VarArray {
+        audio_plan(id, art, magazine, seconds)
+    }
     #[func]
     fn aw_hear_reload(mut model: Gun) {
         stock_hear(&mut model)
