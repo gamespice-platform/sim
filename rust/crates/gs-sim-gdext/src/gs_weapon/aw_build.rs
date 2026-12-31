@@ -275,7 +275,19 @@ fn motion(model: &mut Model, art: &Obj) {
     }
     model.set("_sprint_offset_native", &offset.to_variant());
     model.set("_sprint_rotation_native", &turn.to_variant());
-    let round = model.call("_carries_round", &[]);
+    static ROUND: Stock = Stock::new("aw_world_model_awake.gd", &["_carries_round"]);
+    let round = if ROUND.own(model) != 0 {
+        model.call("_carries_round", &[])
+    } else {
+        let style = super::reload_begin::style(art, false);
+        model.set("_round_for", &art.to_variant());
+        model.set("_round_style", &style.to_variant());
+        matches!(
+            style.to_string().as_str(),
+            "rocket_muzzle" | "rear_tube" | "cylinder"
+        )
+        .to_variant()
+    };
     model.set("_round_native", &round);
 }
 

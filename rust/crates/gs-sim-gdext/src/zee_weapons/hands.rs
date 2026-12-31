@@ -10,6 +10,8 @@ use gs_sim_hold::magazine_hand::{Change, sample};
 use gs_sim_hold::{keys_from_rows, sample_field};
 
 use crate::names::{held, names, read};
+use crate::stock::Stock;
+static ARMS: Stock = Stock::new("zee_view_arms.gd", &["reach"]);
 use crate::reload_seq::GSSimReloadSequence;
 use crate::weapon_fx::aim::ease;
 use crate::world_hold::{gv, v3};
@@ -279,6 +281,18 @@ impl GSSimZeeHands {
                 let (at, share) = if left > 0.0 { (cut_at, left) } else { (f, 1.0) };
                 let blend = (at.min(1.0 - at) / SUPPORT_EASE).clamp(0.0, 1.0) * share;
                 arms.set(&k.support_blend, &blend.to_variant());
+            }
+            if ARMS.extends(&arms) && ARMS.own(&arms) == 0 {
+                super::arms::GSSimZeeArms::reach(
+                    arms,
+                    grip,
+                    fore,
+                    pose,
+                    aim.basis * read::<Vector3>(&view, &k.grip_axis),
+                    aim.basis * read::<Vector3>(&view, &k.fore_axis),
+                    read(&view, &k.grip_radius),
+                );
+                return;
             }
             let mut points = vec![grip.to_variant(), fore.to_variant(), pose.to_variant()];
             // They may also answer the older three-argument reach; they get no axes.

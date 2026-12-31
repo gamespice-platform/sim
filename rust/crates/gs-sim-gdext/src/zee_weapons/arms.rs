@@ -352,7 +352,7 @@ impl GSSimZeeArms {
     /// Points each arm of a built `ZeeViewArms` from a shoulder below the screen to its hand on the weapon: the right
     /// one on `grip`, the left on `fore`, both in the arms' space, and writes its `last_hands`.
     #[func]
-    fn reach(
+    pub(crate) fn reach(
         mut arms: Gd<Node3D>,
         grip: Vector3,
         fore: Vector3,
@@ -362,6 +362,20 @@ impl GSSimZeeArms {
         grip_radius: f64,
     ) {
         crate::calls::hit("GSSimZeeArms.reach");
+        for (key, value) in [
+            ("_pose", pose.to_variant()),
+            ("_reach_grip", grip.to_variant()),
+            ("_reach_muzzle", fore.to_variant()),
+            ("_reach_grip_axis", grip_axis.to_variant()),
+            ("_reach_fore_axis", fore_axis.to_variant()),
+            ("_reach_radius", grip_radius.to_variant()),
+            ("_reaching", true.to_variant()),
+        ] {
+            arms.set(key, &value);
+        }
+        if !arms.get("_built").booleanize() {
+            return;
+        }
         KEYS.with(|k| {
             let pose = Pose::of(&pose, k);
             let fetching = if read::<bool>(&arms, &k.support_free) {

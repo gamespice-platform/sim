@@ -21,7 +21,17 @@ static ZEE: Stock = Stock::new(
     "zee_view_model.gd",
     &["equip", "_clear_models", "_end_sequence", "_dress"],
 );
-static WORLD: Stock = Stock::new("zee_world_model.gd", &["equip", "_clear_models", "_rest"]);
+static WORLD: Stock = Stock::new(
+    "zee_world_model.gd",
+    &[
+        "equip",
+        "_clear_models",
+        "_rest",
+        "_build",
+        "_support_point_for",
+    ],
+);
+static SCALE: Stock = Stock::new("zee_art_provider.gd", &["pose_world_factor"]);
 static PROVIDER: Stock = Stock::new(
     "zee_art_provider.gd",
     &["sprint_view", "sprint_bob", "instantiate"],
@@ -237,7 +247,7 @@ fn pose(view: &mut Obj, art: &Obj, zee: bool) -> Option<()> {
         view.set("_zoom_level", &0i64.to_variant());
     }
     if let Ok(mut arms) = view.get("_arms").try_to::<Obj>() {
-        arms.call("set_pose", &vslice![stance]);
+        super::hand_setup::arm_pose(&mut arms, stance, zee, false);
     }
     Some(())
 }
@@ -502,10 +512,110 @@ pub(crate) fn equip(view: &mut Obj, art: Option<Obj>, zee: bool) {
     stock(view, art, zee);
 }
 
+fn world_build(view: &mut Obj) {
+    if view.get("_built").booleanize() {
+        return;
+    }
+    let Ok(mut model) = view.clone().try_cast::<Node3D>() else {
+        return;
+    };
+    let mut holder = Node3D::new_alloc();
+    holder.set_name("Holder");
+    model.add_child(&holder);
+    view.set("_holder", &holder.to_variant());
+    view.set("_built", &true.to_variant());
+}
+fn world_clear(view: &mut Obj) {
+    if let Ok(mut watched) = view.get("_watched_mag").try_to::<Obj>() {
+        static MAG: Stock = Stock::new("zee_watched_magazine.gd", &["hide"]);
+        if MAG.own(&watched) != 0 {
+            watched.call("hide", &[]);
+        } else if let Ok(mut mag) = watched.get("_mag").try_to::<Model>() {
+            mag.set_visible(false);
+        }
+    }
+    if let Ok(mut weapon) = view.get("_weapon").try_to::<Model>() {
+        weapon.queue_free();
+    }
+    let mut parts = view.get("_attachments").to::<Array<Model>>();
+    for mut node in parts.iter_shared() {
+        if node.is_instance_valid() {
+            node.queue_free();
+        }
+    }
+    parts.clear();
+    view.set("_weapon", &Variant::nil());
+    view.set("_dressed", &VarDictionary::new().to_variant());
+    view.set("_fitting", &Variant::nil());
+    view.set("_fit_code", &(-1i64).to_variant());
+    view.set("_kick", &0.0f64.to_variant());
+    view.set("_action", &1.0f64.to_variant());
+}
+fn factor(stance: &StringName) -> f64 {
+    match stance.to_string().as_str() {
+        "pistol" | "melee" | "thrown" => 1.0,
+        "heavy" => 0.62,
+        _ => 0.92,
+    }
+}
+fn world_rest(view: &Obj) -> Transform3D {
+    let Ok(art) = view.get("_art").try_to::<Obj>() else {
+        return Transform3D::IDENTITY;
+    };
+    let rest = super::appearance::transform(&art, "world", true);
+    let pose = art.get("pose").to::<StringName>();
+    let mut size = factor(&pose);
+    if let Ok(mut provider) = view.get("art_provider").try_to::<Obj>()
+        && (!SCALE.extends(&provider) || SCALE.own(&provider) != 0)
+    {
+        size = provider.call("pose_world_factor", &vslice![pose]).to();
+    }
+    Transform3D::new(crate::weapon_fx::aim::scaled(rest.basis, size), rest.origin)
+}
+fn world_support(view: &Obj, art: &Obj) -> Vector3 {
+    let at = art.get("support_grip").to::<Vector3>();
+    if at.is_finite() {
+        return at;
+    }
+    let (Ok(weapon), Ok(holder)) = (
+        view.get("_weapon").try_to::<Model>(),
+        view.get("_holder").try_to::<Model>(),
+    ) else {
+        return Vector3::INF;
+    };
+    let box_ = zee::dress::bounds(&weapon, &holder);
+    if box_.size == Vector3::ZERO {
+        return Vector3::INF;
+    }
+    let forward = art
+        .get("model_forward")
+        .to::<Vector3>()
+        .normalized_or_zero();
+    let (near, far) = zee::dress::ends(box_, forward);
+    let centre = box_.center();
+    let along = art.get("fore_along").to::<f64>() as f32;
+    let mut point =
+        centre - forward * centre.dot(forward) + forward * (near + (far - near) * along);
+    point.y = box_.position.y + box_.size.y * art.get("fore_up").to::<f64>() as f32;
+    point
+}
 fn watched(view: &mut Obj, art: Option<Obj>) -> Option<Obj> {
-    view.call("_build", &[]);
-    zee::reset(view, true);
-    view.call("_clear_models", &[]);
+    let own = WORLD.own(view);
+    if own & 8 != 0 {
+        view.call("_build", &[]);
+    } else {
+        world_build(view);
+    }
+    if zee::world(view, 64) {
+        zee::reset(view, true);
+    } else {
+        view.call("_reset_slot", &[]);
+    }
+    if own & 2 != 0 {
+        view.call("_clear_models", &[]);
+    } else {
+        world_clear(view);
+    }
     view.set("_art", &art.to_variant());
     let Some(art) = art else {
         view.set("_id", &StringName::default().to_variant());
@@ -513,7 +623,11 @@ fn watched(view: &mut Obj, art: Option<Obj>) -> Option<Obj> {
     };
     view.set("_id", &art.get("id"));
     let mut holder = view.get("_holder").to::<Model>();
-    holder.set_transform(view.call("_rest", &[]).to());
+    holder.set_transform(if own & 4 != 0 {
+        view.call("_rest", &[]).to()
+    } else {
+        world_rest(view)
+    });
     view.set("_support_local", &Vector3::INF.to_variant());
     let path = art.get("model_path");
     if path.to::<GString>().is_empty() {
@@ -528,8 +642,12 @@ fn watched(view: &mut Obj, art: Option<Obj>) -> Option<Obj> {
     ensure(&weapon, &art);
     holder.add_child(&weapon);
     add_art(view, &art, true, true);
-    view.call("_apply_shadows", &[]);
-    let at = view.call("_support_point_for", &vslice![art]);
+    zee::dress::shadows(view);
+    let at = if own & 16 != 0 {
+        view.call("_support_point_for", &vslice![art])
+    } else {
+        world_support(view, &art).to_variant()
+    };
     view.set("_support_local", &at);
     success(Variant::nil())
 }
@@ -577,6 +695,26 @@ impl GSSimRigHooks {
     #[func]
     fn view_equip(mut model: Obj, art: Option<Obj>, zee: bool) -> Option<Obj> {
         stock(&mut model, art, zee)
+    }
+    #[func]
+    fn zee_world_build(mut view: Obj) {
+        world_build(&mut view)
+    }
+    #[func]
+    fn zee_world_clear(mut view: Obj) {
+        world_clear(&mut view)
+    }
+    #[func]
+    fn zee_world_rest(view: Obj) -> Transform3D {
+        world_rest(&view)
+    }
+    #[func]
+    fn zee_world_support(view: Obj, art: Obj) -> Vector3 {
+        world_support(&view, &art)
+    }
+    #[func]
+    fn zee_world_factor(pose: StringName) -> f64 {
+        factor(&pose)
     }
     #[func]
     fn zee_world_equip(mut model: Obj, art: Option<Obj>) -> Option<Obj> {

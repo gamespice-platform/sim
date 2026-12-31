@@ -763,3 +763,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 758 | Move navigation search caching and directed traversal links into Rust. |
 | 759 | Apply vehicle impacts, tyre wear, wheel losses and debris in Rust. |
 | 760 | Move map editing, fly camera, ray selection and gizmos into Rust. |
+| 761 | Move Zee arm reach, first-person posing and watched weapon fitting into Rust. |

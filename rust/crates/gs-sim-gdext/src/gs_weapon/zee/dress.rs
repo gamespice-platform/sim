@@ -271,6 +271,25 @@ pub(in crate::gs_weapon) fn measure(model: &mut Obj, art: &Obj) -> Vector3 {
         + art.get("muzzle_offset").to::<Vector3>()
 }
 
+pub(in crate::gs_weapon) fn shadows(model: &mut Obj) {
+    if WORLD.own(model) & 2 != 0 {
+        model.call("_apply_shadows", &[]);
+        return;
+    }
+    let Some(node) = model.clone().try_cast::<Node>().ok() else {
+        return;
+    };
+    let cast = i64::from(model.get("cast_shadow").booleanize());
+    for mut part in node
+        .find_children_ex("*")
+        .type_("MeshInstance3D")
+        .owned(false)
+        .done()
+        .iter_shared()
+    {
+        part.set("cast_shadow", &cast.to_variant());
+    }
+}
 pub(in crate::gs_weapon) fn set(model: &mut Obj, fit: Option<Obj>, world: bool) {
     let hooks = if world { &WORLD } else { &VIEW };
     if !hooks.extends(model) || hooks.own(model) & 1 != 0 {
@@ -320,7 +339,7 @@ fn stock_set(model: &mut Obj, fit: Option<Obj>, world: bool) {
         model.set("_dressed", &state.to_variant());
     }
     if world {
-        model.call("_apply_shadows", &[]);
+        shadows(model);
         return;
     }
     let muzzle = if hooks & 4 != 0 {
@@ -349,6 +368,10 @@ fn stock_set(model: &mut Obj, fit: Option<Obj>, world: bool) {
 
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    #[func]
+    fn zee_shadows(mut model: Obj) {
+        shadows(&mut model)
+    }
     #[func]
     fn zee_set_fitting(mut model: Obj, fit: Option<Obj>, world: bool) {
         stock_set(&mut model, fit, world)

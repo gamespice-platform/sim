@@ -25,6 +25,122 @@ static ZEE: Stock = Stock::new(
         "_build_structure",
     ],
 );
+static ARENA_ARMS: Stock = Stock::new(
+    "aw_view_arms.gd",
+    &["set_pose", "reach", "_placement_for", "_arm_transform"],
+);
+static ZOMBIE_ARMS: Stock = Stock::new(
+    "zee_view_arms.gd",
+    &["set_pose", "reach", "_placement_for", "_arm_transform"],
+);
+fn placement(pose: &StringName) -> VarDictionary {
+    let (left, turn, right, roll) = match pose.to_string().as_str() {
+        "pistol" => (
+            (0., -0.30, -0.42),
+            (140., -44.),
+            (0.19, -0.34, -0.32),
+            (146., 42.),
+        ),
+        "heavy" => (
+            (0.02, -0.30, -0.56),
+            (140., -44.),
+            (0.21, -0.34, -0.34),
+            (146., 42.),
+        ),
+        "melee" => (
+            (-0.16, -0.32, -0.34),
+            (132., -34.),
+            (0.19, -0.34, -0.30),
+            (144., 40.),
+        ),
+        "thrown" => (
+            (-0.16, -0.32, -0.32),
+            (130., -32.),
+            (0.17, -0.34, -0.28),
+            (140., 40.),
+        ),
+        _ => (
+            (0.02, -0.30, -0.50),
+            (142., -45.),
+            (0.2, -0.36, -0.34),
+            (148., 45.),
+        ),
+    };
+    vdict! {"left"=>Vector3::new(left.0,left.1,left.2),"left_rotation"=>Vector3::new(turn.0,turn.1,0.0),"right"=>Vector3::new(right.0,right.1,right.2),"right_rotation"=>Vector3::new(roll.0,roll.1,0.0)}
+}
+fn arm_transform(arms: &Obj, at: Vector3, turn: Vector3) -> Transform3D {
+    let basis = crate::weapon_fx::aim::degrees(turn);
+    Transform3D::new(
+        crate::weapon_fx::aim::scaled(basis, arms.get("arm_scale").to()),
+        at + arms.get("arm_offset").to::<Vector3>(),
+    )
+}
+pub(super) fn arm_pose(arms: &mut Obj, pose: StringName, zee: bool, stock: bool) {
+    let hooks = if zee { &ZOMBIE_ARMS } else { &ARENA_ARMS };
+    let own = hooks.own(arms);
+    if !stock && (!hooks.extends(arms) || own & 1 != 0) {
+        arms.call("set_pose", &vslice![pose]);
+        return;
+    }
+    arms.set("_pose", &pose.to_variant());
+    if !arms.get("_built").booleanize() {
+        return;
+    }
+    if arms.get("_reaching").booleanize() {
+        let Ok(node) = arms.clone().try_cast::<Node3D>() else {
+            return;
+        };
+        let grip = arms.get("_reach_grip").to::<Vector3>();
+        let fore = arms.get("_reach_muzzle").to::<Vector3>();
+        let axis = arms.get("_reach_grip_axis").to::<Vector3>();
+        let other = arms.get("_reach_fore_axis").to::<Vector3>();
+        let radius = arms.get("_reach_radius").to::<f64>();
+        if zee {
+            if own & 2 != 0 {
+                arms.call("reach", &vslice![grip, fore, pose, axis, other, radius]);
+            } else {
+                crate::zee_weapons::arms::GSSimZeeArms::reach(
+                    node, grip, fore, pose, axis, other, radius,
+                );
+            }
+        } else {
+            let extra = arms.get("_reach_fore_radius").to::<f64>() as f32;
+            crate::aw_reach::place(node, grip, fore, pose, axis, other, radius as f32, extra);
+        }
+        return;
+    }
+    let rigged = arms.get("_style_built").to::<StringName>() == "rigged";
+    let row = if own & 4 != 0 {
+        arms.call("_placement_for", &vslice![pose]).to()
+    } else {
+        placement(&pose)
+    };
+    for (name, at, turn) in [
+        ("_left", "left", "left_rotation"),
+        ("_right", "right", "right_rotation"),
+    ] {
+        let Ok(mut part) = arms.get(name).try_to::<Model>() else {
+            continue;
+        };
+        if rigged {
+            part.set_visible(false);
+            continue;
+        }
+        if name == "_left" {
+            part.set_visible(true);
+        }
+        let position = row.at(at).to::<Vector3>();
+        let rotation = row.at(turn).to::<Vector3>();
+        let xf = if own & 8 != 0 {
+            arms.call("_arm_transform", &vslice![position, rotation])
+                .to()
+        } else {
+            arm_transform(arms, position, rotation)
+        };
+        part.set_transform(xf);
+    }
+}
+
 pub(super) fn structure(view: &mut Obj, zee: bool) {
     let own = if zee {
         ZEE.own(view) & 8 != 0
@@ -147,6 +263,18 @@ pub(super) fn magazine(view: &mut Obj, art: &Obj, zee: bool) {
 }
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    #[func]
+    fn arm_pose(mut arms: Obj, pose: StringName, zee: bool) {
+        arm_pose(&mut arms, pose, zee, true)
+    }
+    #[func]
+    fn arm_placement(pose: StringName) -> VarDictionary {
+        placement(&pose)
+    }
+    #[func]
+    fn arm_transform(arms: Obj, offset: Vector3, turn: Vector3) -> Transform3D {
+        arm_transform(&arms, offset, turn)
+    }
     #[func]
     fn hand_attach(
         mut view: Obj,
