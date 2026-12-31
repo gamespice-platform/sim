@@ -314,7 +314,7 @@ impl GSSimWipeoutView {
         else {
             return;
         };
-        self.camera(client, player.clone(), camera.clone(), mode);
+        self.camera(client, player.clone(), camera.clone(), mode, delta);
         if CLIENT.own(client) & 1 != 0 {
             client.call("_present_effects", vslice![delta]);
             return;
@@ -322,9 +322,7 @@ impl GSSimWipeoutView {
         #[cfg(feature = "present")]
         lights(client, &game, player, camera.clone(), first && mode == 0);
         let at = camera.get_global_position();
-        if child(client, "audio").is_some() {
-            client.call("_present_audio", vslice![delta, at]);
-        }
+        super::listen::frame(client, &game, &camera, delta);
         if let Some(mut effects) = child(&game, "effects") {
             effects.set("viewer_position", &at.to_variant());
             crate::gs_fx::manager_frame(&effects, delta);

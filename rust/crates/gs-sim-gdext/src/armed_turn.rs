@@ -418,14 +418,48 @@ fn write_gun(k: &Names, gun: &mut Obj, moves: Option<&Obj>, slot: i64, aim: bool
     buttons
 }
 
+/// The Zee rig shares its native turn between the game and the player's drawn gun.
+pub(crate) fn simulate(owner: &Obj, mut rig: Obj, command: Obj, tick: i64) -> Option<Obj> {
+    static RIG: Stock = Stock::new("zee_weapon_rig.gd", &["simulate_tick"]);
+    if !RIG.extends(&rig) || RIG.own(&rig) != 0 {
+        return rig
+            .call("simulate_tick", vslice![command, tick])
+            .try_to()
+            .ok();
+    }
+    if !rig.get("_ready_for_use").booleanize() {
+        return None;
+    }
+    let turn = rig
+        .get("_turn")
+        .try_to::<Gd<crate::gs_weapon::rig_turn::GSSimRigTurn>>()
+        .ok()?;
+    let gate = owner
+        .get("_behaviour")
+        .try_to::<Obj>()
+        .ok()
+        .is_none_or(|script| script.get("idle_gate").try_to::<i64>().unwrap_or(1) != 0);
+    turn.bind()
+        .tick(rig, command, tick, None, gate, true, false)
+}
+
 /// A tick of one player's gun: its outcome, and the shots, signed.
 fn fire(k: &Names, game: &Obj, player: &Obj, command: &Obj) -> (Option<Obj>, Vec<Obj>) {
     let Some(mut weapons) = alive::<Object>(player, &k.weapons) else {
         return (None, Vec::new());
     };
     let tick = game.get(&k._tick);
-    let outcome = weapons.call(&k.simulate_tick, &[command.to_variant(), tick.clone()]);
-    let Some(outcome) = object(&outcome) else {
+    let outcome = if GAMES[2].extends(game) {
+        simulate(
+            game,
+            weapons,
+            command.clone(),
+            tick.try_to().unwrap_or_default(),
+        )
+    } else {
+        object(&weapons.call(&k.simulate_tick, &[command.to_variant(), tick.clone()]))
+    };
+    let Some(outcome) = outcome else {
         return (None, Vec::new());
     };
     let mut shots = Vec::new();
@@ -441,7 +475,17 @@ fn fire(k: &Names, game: &Obj, player: &Obj, command: &Obj) -> (Option<Obj>, Vec
 
 fn resolve(k: &Names, game: &Obj, shot: &mut Obj) {
     if let Some(mut combat) = alive::<Object>(game, &k.combat) {
-        combat.call(&k.resolve_shot, &[shot.to_variant()]);
+        static COMBAT: Stock = Stock::new("gs_combat_manager.gd", &["resolve_shot"]);
+        if COMBAT.extends(&combat) && COMBAT.own(&combat) == 0 {
+            if let Ok(resolver) = combat
+                .get("_shots")
+                .try_to::<Gd<crate::gs_combat::resolve::GSSimCombatShots>>()
+            {
+                resolver.bind().resolve(combat, shot.clone(), -1.);
+            }
+        } else {
+            combat.call(&k.resolve_shot, &[shot.to_variant()]);
+        }
     }
 }
 

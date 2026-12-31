@@ -10,6 +10,7 @@ mod game;
 mod hands;
 #[cfg(feature = "brain")]
 mod io_bot;
+mod listen;
 mod machines;
 pub(crate) mod map;
 #[cfg(feature = "survivors")]

@@ -3,6 +3,90 @@
 use godot::classes::{Node, Timer};
 use godot::prelude::*;
 
+static SIGHT: crate::stock::Stock = crate::stock::Stock::new(
+    "aw_view_model.gd",
+    &[
+        "cycle_zoom",
+        "can_cycle_sight",
+        "is_canted",
+        "has_scope",
+        "_build_canted_view",
+    ],
+);
+
+fn canted(view: &Gd<Node3D>, dressed: &VarDictionary) -> bool {
+    if SIGHT.own(view) & 4 != 0 {
+        return view.clone().call("is_canted", &[]).booleanize();
+    }
+    !view.get("_frame").is_nil()
+        && dressed.contains_key("canted")
+        && godot::global::is_same(&view.get("_canted_in"), &view.get("_dressed"))
+}
+
+fn can_cycle(view: &Gd<Node3D>, dressed: &VarDictionary) -> bool {
+    let Ok(art) = view.get("_art").try_to::<Gd<Object>>() else {
+        return false;
+    };
+    if dressed.contains_key("canted") || dressed.contains_key("zooms") || canted(view, dressed) {
+        return true;
+    }
+    if SIGHT.own(view) & 8 != 0 {
+        return view.clone().call("has_scope", &[]).booleanize();
+    }
+    let flag = |name: &str| dressed.get(name).is_some_and(|v| v.booleanize());
+    !view.get("_frame").is_nil()
+        && (flag("scoped") || (art.get("aim_scoped").booleanize() && !flag("replaced")))
+}
+
+fn build_canted(view: &mut Gd<Node3D>, mut dressed: VarDictionary, on: bool) {
+    if SIGHT.own(view) & 16 != 0 {
+        view.call("_build_canted_view", &vslice![on]);
+        return;
+    }
+    view.set(
+        "_canted_in",
+        &if on {
+            dressed.to_variant()
+        } else {
+            Variant::nil()
+        },
+    );
+    view.set("_build_key", &GString::new().to_variant());
+    if let Ok(mut sight) = view.get("_sight").try_to::<Gd<Node3D>>() {
+        sight.queue_free();
+        view.set("_sight", &Variant::nil());
+    }
+    let line = dressed
+        .get("line")
+        .unwrap_or_else(|| VarDictionary::new().to_variant());
+    if on {
+        let row = dressed
+            .get("canted")
+            .and_then(|v| v.try_to::<VarDictionary>().ok())
+            .unwrap_or_default();
+        let mut mine = row
+            .get("line")
+            .unwrap_or_else(|| line.clone())
+            .to::<VarDictionary>()
+            .duplicate_shallow();
+        if !mine.is_empty() {
+            mine.set("scoped", false)
+        }
+        dressed.set("line", &mine);
+    }
+    let art = view.get("_art");
+    view.call("_fit_sight", &[art]);
+    dressed.set("line", &line);
+    if on {
+        let roll = Basis::from_axis_angle(Vector3::BACK, std::f32::consts::FRAC_PI_4);
+        let aim = view.get("_sight_aim").to::<Transform3D>();
+        view.set(
+            "_sight_aim",
+            &(Transform3D::new(roll, Vector3::ZERO) * aim).to_variant(),
+        );
+    }
+}
+
 fn float(of: &Gd<Object>, name: &str) -> f64 {
     of.get(name).try_to::<f64>().unwrap_or(0.0)
 }
@@ -39,6 +123,54 @@ impl GSSimWeaponViewHooks {
     #[func]
     fn wall_row(rules: Gd<Object>, id: StringName) -> Variant {
         super::ads::stock_wall(&rules, &id)
+    }
+
+    #[func]
+    pub(crate) fn can_cycle_sight(mut view: Gd<Node3D>) -> bool {
+        if !SIGHT.extends(&view) || SIGHT.own(&view) & 2 != 0 {
+            return view.call("can_cycle_sight", &[]).booleanize();
+        }
+        Self::stock_can_cycle_sight(view)
+    }
+
+    #[func]
+    fn stock_can_cycle_sight(view: Gd<Node3D>) -> bool {
+        can_cycle(&view, &view.get("_dressed").to())
+    }
+
+    #[func]
+    pub(crate) fn cycle_zoom(mut view: Gd<Node3D>) -> i64 {
+        if !SIGHT.extends(&view) || SIGHT.own(&view) & 1 != 0 {
+            return view.call("cycle_zoom", &[]).to();
+        }
+        Self::stock_cycle_zoom(view)
+    }
+
+    #[func]
+    fn stock_cycle_zoom(mut view: Gd<Node3D>) -> i64 {
+        let level = view.get("_zoom_level").to::<i64>();
+        if !Self::can_cycle_sight(view.clone()) {
+            return level;
+        }
+        let Ok(art) = view.get("_art").try_to::<Gd<Object>>() else {
+            return level;
+        };
+        let rules = view.get("ads_rules").try_to::<Gd<Object>>().ok();
+        let count = super::ads::scales(&view, &art, rules.as_ref()).len() as i64;
+        let dressed = view.get("_dressed").to::<VarDictionary>();
+        let next = if canted(&view, &dressed) {
+            build_canted(&mut view, dressed, false);
+            0
+        } else if dressed.contains_key("canted") && level >= count - 1 {
+            build_canted(&mut view, dressed, true);
+            return level;
+        } else if count <= 1 {
+            0
+        } else {
+            (level + 1) % count
+        };
+        view.set("_zoom_level", &next.to_variant());
+        next
     }
 
     #[func]

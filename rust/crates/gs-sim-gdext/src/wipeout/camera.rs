@@ -2,7 +2,8 @@
 use super::map::{child, flag, num, real};
 use super::view::GSSimWipeoutView;
 use crate::stock::Stock;
-use godot::classes::{Camera3D, Node3D};
+use godot::builtin::EulerOrder;
+use godot::classes::{Camera3D, Input, InputMap, Node3D, input::MouseMode};
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
@@ -84,7 +85,101 @@ fn line(client: &mut Obj, host: &mut Obj, key: &GString) {
     hud.call("set_watching", &[text]);
 }
 
-fn spectator(client: &mut Obj, mut camera: Gd<Camera3D>, mode: i64) -> bool {
+fn fly(
+    client: &mut Obj,
+    manager: &Obj,
+    key: &GString,
+    pose: Transform3D,
+    delta: f64,
+) -> Transform3D {
+    if CLIENT.own(client) & 4 != 0 {
+        return client
+            .call("_fly_free_camera", &[])
+            .try_to()
+            .unwrap_or(pose);
+    }
+    let Some(game) = child(client, "game") else {
+        return pose;
+    };
+    let Some(rules) = child(&game, "spectate_rules") else {
+        return pose;
+    };
+    let Some(mut watch) = view(manager, key) else {
+        return pose;
+    };
+    let initial = child(client, "_free_cam").is_none();
+    if initial {
+        let Some(mut class) = child(client, "_free_cam_type") else {
+            return pose;
+        };
+        let Ok(mut free) = class.call("new", &[]).try_to::<Obj>() else {
+            return pose;
+        };
+        free.set("rules", &rules.to_variant());
+        client.set("_free_cam", &free.to_variant());
+    }
+    let Some(mut look) = child(client, "_free_cam").and_then(|free| child(&free, "_look")) else {
+        return pose;
+    };
+    let limit = 89f64.to_radians();
+    let start = if initial {
+        pose.basis.orthonormalized().get_euler()
+    } else {
+        Vector3::new(real(&look, "pitch") as f32, real(&look, "yaw") as f32, 0.)
+    };
+    let from = if initial {
+        pose.origin
+    } else {
+        look.get("position").to::<Vector3>()
+    };
+    let sensitivity = child(client, "_sampler")
+        .and_then(|sampler| child(&sampler, "tunables"))
+        .map_or(0.0025, |t| real(&t, "mouse_sensitivity").to_radians());
+    let movement = client.get("_roam_look").to::<Vector2>();
+    client.set("_roam_look", &Vector2::ZERO.to_variant());
+    let yaw = (f64::from(start.y) - f64::from(movement.x) * sensitivity + std::f64::consts::PI)
+        .rem_euclid(std::f64::consts::TAU)
+        - std::f64::consts::PI;
+    let pitch = (f64::from(start.x).clamp(-limit, limit) - f64::from(movement.y) * sensitivity)
+        .clamp(-limit, limit);
+    let basis = Basis::from_euler(EulerOrder::YXZ, Vector3::new(pitch as f32, yaw as f32, 0.));
+    let input = Input::singleton();
+    let map = InputMap::singleton();
+    let strength = |name: &str| {
+        if map.has_action(name) {
+            input.get_action_strength(name)
+        } else {
+            0.
+        }
+    };
+    let pressed = |name: &str| map.has_action(name) && input.is_action_pressed(name);
+    let mut position = from;
+    if input.get_mouse_mode() == MouseMode::CAPTURED && !super::client::covered(client) {
+        let speed = real(&rules, "roam_speed")
+            * if pressed("gs_fps_sprint") {
+                real(&rules, "roam_fast_scale")
+            } else if pressed("gs_fps_walk") {
+                real(&rules, "roam_slow_scale")
+            } else {
+                1.
+            };
+        let mut wish = basis.col_a() * (strength("gs_fps_right") - strength("gs_fps_left"))
+            + Vector3::UP * (strength("gs_fps_jump") - strength("gs_fps_crouch"))
+            - basis.col_c() * (strength("gs_fps_forward") - strength("gs_fps_back"));
+        if wish.length_squared() > 1. {
+            wish = wish.normalized()
+        }
+        position += wish * (speed * delta) as f32;
+    }
+    look.set("position", &position.to_variant());
+    look.set("yaw", &yaw.to_variant());
+    look.set("pitch", &pitch.to_variant());
+    watch.set("free_position", &position.to_variant());
+    watch.set("free_basis", &basis.to_variant());
+    Transform3D::new(basis, position)
+}
+
+fn spectator(client: &mut Obj, mut camera: Gd<Camera3D>, mode: i64, delta: f64) -> bool {
     let Some(mut owner) = client.clone().try_cast::<Node>().ok() else {
         return false;
     };
@@ -128,7 +223,10 @@ fn spectator(client: &mut Obj, mut camera: Gd<Camera3D>, mode: i64) -> bool {
             .is_some()
     {
         manager.set("camera_world", &camera.get_world_3d().to_variant());
-        let mask = client.call("_level_mask", &[]);
+        let mask = child(client, "game")
+            .and_then(|game| child(&game, "physics"))
+            .map_or(1, |physics| super::listen::mask(physics, true))
+            .to_variant();
         manager.set("camera_mask", &mask);
     }
     let native = manager
@@ -148,17 +246,14 @@ fn spectator(client: &mut Obj, mut camera: Gd<Camera3D>, mode: i64) -> bool {
                 view.set("fixed_index", &fixed.call(vslice![key]));
             }
         }
-        crate::spectate_camera::GSSimSpectateCamera::camera(native, manager, key.clone())
+        crate::spectate_camera::GSSimSpectateCamera::camera(native, manager.clone(), key.clone())
     } else {
         host.call("camera_for", vslice![key])
             .try_to()
             .unwrap_or(Transform3D::IDENTITY)
     };
     if mode == 6 {
-        pose = client
-            .call("_fly_free_camera", &[])
-            .try_to()
-            .unwrap_or(pose);
+        pose = fly(client, &manager, &key, camera.get_global_transform(), delta);
     } else if child(client, "_free_cam").is_some() {
         client.set("_free_cam", &Variant::nil());
     }
@@ -170,8 +265,15 @@ fn spectator(client: &mut Obj, mut camera: Gd<Camera3D>, mode: i64) -> bool {
 }
 
 impl GSSimWipeoutView {
-    pub(super) fn camera(&self, client: &mut Obj, player: Obj, camera: Gd<Camera3D>, mode: i64) {
-        if spectator(client, camera.clone(), mode) {
+    pub(super) fn camera(
+        &self,
+        client: &mut Obj,
+        player: Obj,
+        camera: Gd<Camera3D>,
+        mode: i64,
+        delta: f64,
+    ) {
+        if spectator(client, camera.clone(), mode, delta) {
             return;
         }
         let rig = client

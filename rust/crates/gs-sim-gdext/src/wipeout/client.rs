@@ -19,7 +19,6 @@ static CLIENT: Stock = Stock::new(
 );
 static BRIDGE: Stock = Stock::new("wo_net_bridge.gd", &["client_tick"]);
 static GATE: Stock = Stock::new("gs_load_gate.gd", &["is_open"]);
-static RIG: Stock = Stock::new("zee_weapon_rig.gd", &["simulate_tick"]);
 static MOBILE: Stock = Stock::new("gs_mobile_controls.gd", &["is_held"]);
 
 pub(super) fn covered(client: &mut Obj) -> bool {
@@ -161,8 +160,16 @@ fn correct(client: &Obj, rig: &Obj, arsenal: &Obj) {
     }
 }
 
+#[godot_api(secondary)]
 impl GSSimWipeoutView {
-    fn buttons(&self, client: &mut Obj, command: &Obj) {
+    #[func]
+    fn stamp_client(&self, mut client: Obj, command: Obj) {
+        self.buttons(&mut client, &command);
+    }
+}
+
+impl GSSimWipeoutView {
+    pub(super) fn buttons(&self, client: &mut Obj, command: &Obj) {
         if CLIENT.own(client) & 4 != 0 {
             client.call("_stamp", vslice![command]);
             return;
@@ -181,7 +188,7 @@ impl GSSimWipeoutView {
             client.call("_drive_view_model", vslice![command]);
             return;
         }
-        let Some(mut rig) = child(client, "weapons") else {
+        let Some(rig) = child(client, "weapons") else {
             return;
         };
         let Some(game) = child(client, "game") else {
@@ -199,20 +206,7 @@ impl GSSimWipeoutView {
         let pressed = self.gun(command, gun.clone(), num(client, "_slot"));
         let tick =
             num(&game, "round_number") * 100000 + Engine::singleton().get_physics_frames() as i64;
-        if RIG.extends(&rig) && RIG.own(&rig) == 0 {
-            if flag(&rig, "_ready_for_use")
-                && let Ok(turn) = rig
-                    .get("_turn")
-                    .try_to::<Gd<crate::gs_weapon::rig_turn::GSSimRigTurn>>()
-            {
-                let gate = child(client, "_behaviour")
-                    .is_some_and(|script| num(&script, "idle_gate") != 0);
-                turn.bind()
-                    .tick(rig.clone(), gun, tick, None, gate, true, false);
-            }
-        } else {
-            rig.call("simulate_tick", vslice![gun, tick]);
-        }
+        crate::armed_turn::simulate(client, rig.clone(), gun, tick);
         let Some(arsenal) = child(&rig, "arsenal") else {
             return;
         };

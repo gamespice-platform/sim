@@ -47,7 +47,7 @@ impl GSSimWipeoutMachines {
     /// Everything heard from [param listener] since the last call, as `(x, y, z, kind)`: 0 a whoosh, 1 a ram,
     /// 2 a tile, 3 a fall. The first call and a jump in time only remember the time.
     #[func]
-    fn hear(
+    pub(super) fn hear(
         &mut self,
         hazards: Option<Gd<GSSimHazards>>,
         deck: Option<Gd<GSSimCourseDeck>>,

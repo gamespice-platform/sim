@@ -333,7 +333,18 @@ pub(super) fn step(game: &mut Obj, delta: f64) {
         game.get("covered")
             .try_to::<Callable>()
             .ok()
-            .is_some_and(|f| f.is_valid() && f.call(&[]).booleanize())
+            .is_some_and(|f| {
+                if !f.is_valid() {
+                    return false;
+                }
+                if f.method_name().is_some_and(|name| name == "_covered")
+                    && let Some(mut client) = f.object()
+                    && Stock::new("wo_client.gd", &["_covered"]).extends(&client)
+                {
+                    return super::client::covered(&mut client);
+                }
+                f.call(&[]).booleanize()
+            })
     };
     if covered {
         super::walk::covered(game, tick, delta);

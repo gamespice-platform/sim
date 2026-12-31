@@ -699,7 +699,21 @@ impl GSSimWipeoutAfter {
         if let Some(stamp) =
             field::<Callable>(&player, &k.command_stamp).filter(|stamp| stamp.is_valid())
         {
-            stamp.call(std::slice::from_ref(&sampled));
+            let client = stamp.object().filter(|client| {
+                stamp.method_name().is_some_and(|name| name == "_stamp")
+                    && crate::stock::Stock::new("wo_client.gd", &["_stamp"]).extends(client)
+            });
+            if let Some(mut client) = client
+                && let Ok(view) = client
+                    .get("_frame")
+                    .try_to::<Gd<super::view::GSSimWipeoutView>>()
+            {
+                if let Ok(command) = sampled.try_to::<Obj>() {
+                    view.bind().buttons(&mut client, &command);
+                }
+            } else {
+                stamp.call(std::slice::from_ref(&sampled));
+            }
         }
         crate::controller_turn::give(&controller, &sampled);
     }
