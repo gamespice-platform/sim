@@ -92,7 +92,7 @@ pub(super) fn request(mut bridge: Obj, packet: &Obj) {
     let mut r = Reader::new(body.as_slice());
     match m::int(packet, "kind") {
         0 => {
-            bridge.call("_admit", vslice![peer]);
+            super::roster::admit(&mut bridge, peer);
         }
         1 => {
             let channel = StringName::from(&text(&mut r, 24));
@@ -120,7 +120,39 @@ pub(super) fn request(mut bridge: Obj, packet: &Obj) {
             };
             let id = key(lookup(&bridge, "_player_of_peer", peer));
             if kind == 4 {
-                game.call("toggle_flashlight", vslice![id]);
+                crate::round_use::controls::light(&mut game, &id);
+            } else if let Some(mut layer) = m::held(&game, "weapon_layer") {
+                layer.call("throw_for", vslice![id]);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub(super) fn receive(mut bridge: Obj, packet: &mut Obj) {
+    if !m::held(&bridge, "net").is_some_and(|net| !net.get("is_server").booleanize()) {
+        return;
+    }
+    let Some(mut game) = m::held(&bridge, "game") else {
+        return;
+    };
+    let body: PackedByteArray = packet.get("body").to();
+    let mut r = Reader::new(body.as_slice());
+    let kind = m::int(packet, "kind");
+    match kind {
+        0..=2 | 16 => super::roster::receive(&mut bridge, &mut game, kind, &mut r),
+        3 => {
+            if let Some(body) = views::step(&mut bridge, peer, 0, true) {
+                CHANNEL.tell(&bridge, peer, 10, &body);
+            }
+        }
+        kind @ (4 | 5) => {
+            let Some(mut game) = m::held(&bridge, "game") else {
+                return;
+            };
+            let id = key(lookup(&bridge, "_player_of_peer", peer));
+            if kind == 4 {
+                crate::round_use::controls::light(&mut game, &id);
             } else if let Some(mut layer) = m::held(&game, "weapon_layer") {
                 layer.call("throw_for", vslice![id]);
             }
@@ -153,7 +185,7 @@ pub(super) fn receive(mut bridge: Obj, packet: &mut Obj) {
         3 => {
             let id = r.read_varint();
             if !r.exhausted {
-                bridge.call("_release_entity", vslice![id]);
+                crate::gs_net::arena_roster::release(&mut bridge, id);
                 game.call("remove_player", vslice![key(id)]);
                 bridge.emit_signal("roster_changed", vslice![id]);
             }
@@ -372,7 +404,7 @@ fn round(bridge: &Obj, number: i64, began: bool, winner: i64, why: &str) {
     write_text(&mut w, why, 256);
     CHANNEL.broadcast(bridge, 6, &PackedByteArray::from(w.bytes));
 }
-fn armed(bridge: &Obj, kind: i64, id: StringName, weapon: StringName) {
+pub(super) fn armed(bridge: &Obj, kind: i64, id: StringName, weapon: StringName) {
     let mut w = Writer::new();
     w.write_varint(session(&id));
     write_text(&mut w, &weapon.to_string(), 64);
@@ -512,8 +544,71 @@ fn put_pose(w: &mut Writer, at: Transform3D) {
 #[derive(GodotClass)]
 #[class(base=RefCounted,init)]
 pub struct GSSimDeathrunWeapons {}
+pub(super) fn watch(mut weapon: Obj, layer: Option<Obj>) {
+    static WATCH: crate::stock::Stock = crate::stock::Stock::new("dr_weapon_net.gd", &["watch"]);
+    if WATCH.own(&weapon) != 0 {
+        weapon.call("watch", vslice![layer]);
+        return;
+    }
+    let drops = layer.as_ref().and_then(|layer| m::held(layer, "drops"));
+    if weapon.get("_watched") == drops.to_variant() {
+        return;
+    }
+    weapon.set("_watched", &drops.to_variant());
+    let (Some(mut layer), Some(mut drops)) = (layer, drops) else {
+        return;
+    };
+    for (signal, method) in [
+        ("dropped", "_on_dropped"),
+        ("settled", "_on_settled"),
+        ("removed", "_on_removed"),
+    ] {
+        drops.connect(signal, &Callable::from_object_method(&weapon, method));
+    }
+    for (signal, method) in [("lost", "_on_lost"), ("picked", "_on_picked")] {
+        layer.connect(signal, &Callable::from_object_method(&weapon, method));
+    }
+}
+
+pub(super) fn snapshot(host: &Obj, peer: i64, layer: Option<Obj>) {
+    let Some(mut drops) = layer.and_then(|layer| m::held(&layer, "drops")) else {
+        return;
+    };
+    let Some(bridge) = m::held(host, "_bridge") else {
+        return;
+    };
+    static DROPS: Stock = Stock::new("gs_weapon_drops.gd", &["snapshot"]);
+    let rows = if DROPS.extends(&drops) && DROPS.own(&drops) == 0 {
+        crate::weapon_ticks::mirror::snapshot(&mut drops)
+    } else {
+        drops.call("snapshot", &[]).to::<Array<VarDictionary>>()
+    };
+    let Some(wire) = host.clone().try_cast::<GSSimDeathrunWeapons>().ok() else {
+        return;
+    };
+    for row in rows.iter_shared() {
+        let body = wire.bind()._drop_body(
+            row.at("state").to(),
+            row.at("id").to(),
+            row.at("at").to(),
+            Vector3::ZERO,
+            row.at("life").to(),
+            row.at("rest").booleanize(),
+        );
+        CHANNEL.tell(&bridge, peer, 17, &body);
+    }
+}
 #[godot_api]
 impl GSSimDeathrunWeapons {
+    #[func(gd_self)]
+    fn watch(this: Gd<Self>, layer: Option<Obj>) {
+        watch(this.upcast(), layer)
+    }
+    #[func(gd_self)]
+    fn send_snapshot(this: Gd<Self>, peer_id: i64, layer: Option<Obj>) {
+        snapshot(&this.upcast(), peer_id, layer)
+    }
+
     #[func]
     fn _drop_body(
         &self,

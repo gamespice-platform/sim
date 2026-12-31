@@ -558,3 +558,8 @@ fn step(mut game: Obj, delta: f64) {
         crate::match_tick::tick(&matched, tick);
     }
 }
+
+#[godot_api(secondary)]
+impl GSSimDeathrunGameNode{
+#[func(gd_self)]fn toggle_flashlight(this:Gd<Self>,id:StringName)->bool{crate::round_use::controls::light(&mut this.upcast(),&id)}
+}

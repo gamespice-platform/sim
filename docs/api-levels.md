@@ -1099,3 +1099,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1094 | Move native session, watchdog, launch cover and start menu input out of script. |
 | 1095 | Move Prop Hunt projectiles, blasts, charges and weapon steps into Rust. |
 | 1096 | Run HUD layout picking, dragging, drawing and save signals in Rust. |
+| 1097 | Handle Deathrun bridge ticks, admission, course, voice and toy mirrors in Rust. |

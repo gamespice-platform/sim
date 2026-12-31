@@ -236,6 +236,14 @@ pub(crate) fn add(bridge: &mut Obj, peer: i64, id: i64, name: GString) -> Option
         } else if MM.extends(bridge) {
             #[cfg(all(feature = "brain", feature = "doors", feature = "crowd"))]
             crate::murder::net::roster::admit(bridge, peer);
+        } else if DR.extends(bridge) {
+            #[cfg(all(
+                feature = "deathrun",
+                feature = "motor",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            crate::deathrun_port::net::roster::admit(bridge, peer);
         } else {
             bridge.call("_admit", vslice![peer]);
         }
@@ -401,7 +409,7 @@ pub(crate) fn joined(bridge: &mut Obj, game: &mut Obj, r: &mut Reader) -> Option
 }
 pub(crate) fn ready(bridge: &mut Obj, peer: i64) -> Option<i64> {
     let (id, _) = join::ready(bridge, peer)?;
-    if PH.extends(bridge) {
+    if PH.extends(bridge) || DR.extends(bridge) {
         notify_profile(bridge, peer);
     }
     Some(id)
@@ -413,7 +421,13 @@ pub(crate) fn sync(bridge: &Obj, tick: i64) {
     join::sync(bridge, tick)
 }
 pub(crate) fn level(game: &Obj) -> StringName {
-    obj(game, "map").map_or_else(StringName::new, |mut map| map.call("id", &[]).to())
+    static DR_GAME: Stock = Stock::new("dr_game.gd", &[]);
+    let world = if DR_GAME.extends(game) {
+        "stage"
+    } else {
+        "map"
+    };
+    obj(game, world).map_or_else(StringName::new, |mut map| map.call("id", &[]).to())
 }
 pub(crate) fn unlink(node: Obj) {
     if let Ok(mut node) = node.try_cast::<Node>()
@@ -444,15 +458,19 @@ pub(crate) fn toy(bridge: &mut Obj, toy: Option<Obj>, parent: Obj, id: i64) -> O
     behaviour.set("name", &"Net".to_variant());
     behaviour.set("toy", &toy.to_variant());
     at.add_child(&behaviour.clone().try_cast::<Node>().ok()?);
-    if obj(bridge, "net").is_some_and(|net| flag(&net, "is_server")) {
+    let server = obj(bridge, "net").is_some_and(|net| flag(&net, "is_server"));
+    let deathrun = DR.extends(bridge);
+    if server && !deathrun {
         crate::body_mirror::pull_one(&mut behaviour);
     }
     identity.set("name", &"Identity".to_variant());
     identity.set("owner_peer_id", &0i64.to_variant());
     identity.set("authority", &0i64.to_variant());
     let always = MM.extends(bridge);
-    identity.set("always_relevant", &always.to_variant());
-    if !always {
+    if !deathrun {
+        identity.set("always_relevant", &always.to_variant());
+    }
+    if !always && !deathrun {
         identity.set("interest_linger_sec", &0f64.to_variant());
     }
     at.add_child(&identity.clone().try_cast::<Node>().ok()?);
@@ -465,6 +483,17 @@ pub(crate) fn toy(bridge: &mut Obj, toy: Option<Obj>, parent: Obj, id: i64) -> O
             unlink(holder.upcast());
         }
         return None;
+    }
+    if server && deathrun {
+        static TOY: Stock = Stock::new("dr_toy_net.gd", &["_net_simulate", "pull"]);
+        if TOY.own(&behaviour) & 2 != 0 {
+            behaviour.call("pull", &[]);
+        } else {
+            crate::body_mirror::pull_one(&mut behaviour);
+        }
+        if TOY.own(&behaviour) & 1 == 0 {
+            bridge.get("_toy_pull").call("append", vslice![behaviour]);
+        }
     }
     bridge.get("_toy_nets").call("append", vslice![behaviour]);
     Some(behaviour)
@@ -502,6 +531,9 @@ pub(crate) fn release_toys(bridge: &mut Obj) {
         }
     }
     bridge.get("_toy_nets").call("clear", &[]);
+    if DR.extends(bridge) {
+        bridge.get("_toy_pull").call("clear", &[]);
+    }
 }
 pub(crate) fn unpair(bridge: &Obj) {
     for row in toys(bridge).iter_shared() {
@@ -519,10 +551,10 @@ pub(crate) fn pair(bridge: &Obj) {
     let Some(game) = obj(bridge, "game") else {
         return;
     };
-    let group = obj(&game, "map")
+    let group = obj(&game, if DR.extends(bridge) { "stage" } else { "map" })
         .and_then(|map| obj(&map, "toys"))
         .filter(|_| {
-            bridge.get("_toys_map").to::<StringName>().is_empty()
+            (!DR.extends(bridge) && bridge.get("_toys_map").to::<StringName>().is_empty())
                 || level(&game).to_variant() == bridge.get("_toys_map")
         });
     for (index, row) in toys(bridge).iter_shared().enumerate() {
@@ -575,7 +607,9 @@ pub(crate) fn register_toys(bridge: &mut Obj) -> PackedByteArray {
     };
     release_toys(bridge);
     let mut ids = Vec::new();
-    if let Some(group) = obj(&game, "map").and_then(|map| obj(&map, "toys")) {
+    if let Some(group) = obj(&game, if DR.extends(bridge) { "stage" } else { "map" })
+        .and_then(|map| obj(&map, "toys"))
+    {
         for row in group.get("toys").to::<AnyArray>().iter_shared() {
             let Ok(body) = row.try_to::<Obj>() else { break };
             let Some(behaviour) = toy(bridge, Some(body.clone()), body, 0) else {

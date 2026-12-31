@@ -8,6 +8,7 @@ static HS: Stock = Stock::new(
     &["toggle_flashlight", "taunt", "_on_taunt_due"],
 );
 static MM: Stock = Stock::new("mm_game_use.gd", &["toggle_flashlight"]);
+static DR: Stock = Stock::new("dr_game.gd", &["toggle_flashlight"]);
 static PH: Stock = Stock::new(
     "ph_game.gd",
     &["toggle_flashlight", "taunt", "_on_taunt_due"],
@@ -26,8 +27,9 @@ fn person(game: &Obj, id: &StringName) -> Option<Obj> {
 fn alive(player: &Obj) -> bool {
     static HS_PLAYER: Stock = Stock::new("hs_player.gd", &["is_alive"]);
     static MM_PLAYER: Stock = Stock::new("mm_player.gd", &["is_alive"]);
+    static DR_PLAYER: Stock = Stock::new("dr_player.gd", &["is_alive"]);
     static PH_PLAYER: Stock = Stock::new("ph_player.gd", &["is_alive"]);
-    if [&HS_PLAYER, &MM_PLAYER, &PH_PLAYER]
+    if [&HS_PLAYER, &MM_PLAYER, &PH_PLAYER, &DR_PLAYER]
         .iter()
         .any(|s| s.extends(player) && s.own(player) != 0)
     {
@@ -36,7 +38,7 @@ fn alive(player: &Obj) -> bool {
     obj(player, "health").is_none_or(|health| flag(&health, "alive")) && !flag(player, "watching")
 }
 pub(crate) fn light(game: &mut Obj, id: &StringName) -> bool {
-    if [&HS, &MM, &PH]
+    if [&HS, &MM, &PH, &DR]
         .into_iter()
         .any(|stock| stock.extends(game) && stock.own(game) & 1 != 0)
     {
@@ -52,7 +54,11 @@ pub(crate) fn light(game: &mut Obj, id: &StringName) -> bool {
     };
     let maps = cfg.get("allowed_maps").to::<PackedStringArray>();
     let name = game
-        .get("map_doc")
+        .get(if DR.extends(game) {
+            "course_doc"
+        } else {
+            "map_doc"
+        })
         .to::<VarDictionary>()
         .get("id")
         .map_or_else(GString::new, |v| v.stringify());

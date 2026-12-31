@@ -159,6 +159,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     events::dispatch(handler, message)
 }
 mod events;
+pub(crate) mod roster;
 #[cfg(all(feature = "course", feature = "hull_view"))]
 mod hulls;
 #[derive(GodotClass)]
