@@ -19,6 +19,62 @@ fn points(packed: &PackedVector3Array) -> Vec<Vec3> {
     packed.as_slice().iter().map(|p| v3(*p)).collect()
 }
 
+static PROPS: crate::stock::Stock = crate::stock::Stock::new("ph_props.gd", &["may_disguise"]);
+
+fn number(of: &Gd<Object>, field: &str) -> f64 {
+    of.get(field).try_to_relaxed().unwrap_or(0.0)
+}
+
+/// Which pieces of a map a player may hide as: the catalogue's word on the kind, then `GSPropDisguise.may_take`'s limits.
+struct Wearable {
+    catalogue: Gd<Object>,
+    /// The catalogue's rows, where no script of its own answers `may_disguise`.
+    rows: Option<VarDictionary>,
+    least: f64,
+    most: f64,
+}
+
+impl Wearable {
+    fn new(catalogue: Gd<Object>, rules: &Gd<Object>) -> Self {
+        let stock = PROPS.extends(&catalogue) && PROPS.own(&catalogue) == 0;
+        let rows = stock.then(|| crate::any_dict::element(&catalogue.get("props")));
+        Self {
+            rows,
+            catalogue,
+            least: number(rules, "min_dimension"),
+            most: number(rules, "max_volume"),
+        }
+    }
+
+    fn takes(&mut self, prop: &VarDictionary) -> bool {
+        let id = prop.get("id").unwrap_or_default();
+        let kind = match &self.rows {
+            Some(rows) => rows.get(&id).is_some_and(|row| {
+                crate::any_dict::element(&row)
+                    .get("disguise")
+                    .is_some_and(|may| may.booleanize())
+            }),
+            None => self.catalogue.call("may_disguise", &[id]).booleanize(),
+        };
+        kind && prop
+            .get("size")
+            .and_then(|size| size.try_to::<Vector3>().ok())
+            .is_some_and(|size| self.fits(size))
+    }
+
+    fn fits(&self, size: Vector3) -> bool {
+        let smallest = f64::from(size.x.min(size.y).min(size.z));
+        let volume = (f64::from(size.x) * f64::from(size.y) * f64::from(size.z)).abs();
+        smallest > 0.0 && smallest >= self.least && (self.most <= 0.0 || volume <= self.most)
+    }
+}
+
+/// Where a piece of a map stands.
+fn origin(prop: &VarDictionary) -> Option<Vector3> {
+    let frame = prop.get("transform")?.try_to::<Transform3D>().ok()?;
+    Some(frame.origin)
+}
+
 /// One stand-in's walk: the path, the corner it is at, and whether it is stuck.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -142,6 +198,56 @@ impl GSSimStandIns {
     ) -> PackedInt32Array {
         crate::calls::hit("GSSimStandIns.kin");
         PackedInt32Array::from(hiding::kin(&points(&at), kinds.as_slice(), radius))
+    }
+
+    /// The pieces of `props` a player may hide as and that start no higher than `top`, as indices.
+    #[func]
+    fn usable(
+        &self,
+        props: AnyArray,
+        catalogue: Gd<Object>,
+        rules: Gd<Object>,
+        top: f64,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimStandIns.usable");
+        let mut wearable = Wearable::new(catalogue, &rules);
+        let mut out = PackedInt32Array::new();
+        for (index, prop) in (0_i32..).zip(props.iter_shared()) {
+            let prop = crate::any_dict::element(&prop);
+            if origin(&prop).is_some_and(|at| f64::from(at.y) <= top) && wearable.takes(&prop) {
+                out.push(index);
+            }
+        }
+        out
+    }
+
+    /// The kind of the piece of `props` nearest to `at` that a player may hide as; empty when there is none.
+    #[func]
+    fn nearest(
+        &self,
+        props: AnyArray,
+        catalogue: Gd<Object>,
+        rules: Gd<Object>,
+        at: Vector3,
+    ) -> StringName {
+        crate::calls::hit("GSSimStandIns.nearest");
+        let mut wearable = Wearable::new(catalogue, &rules);
+        let mut best = StringName::default();
+        let mut least = f32::INFINITY;
+        for prop in props.iter_shared() {
+            let prop = crate::any_dict::element(&prop);
+            let Some(far) = origin(&prop).map(|to| at.distance_to(to)) else {
+                continue;
+            };
+            if far < least && wearable.takes(&prop) {
+                least = far;
+                best = prop
+                    .get("id")
+                    .and_then(|id| id.try_to_relaxed().ok())
+                    .unwrap_or_default();
+            }
+        }
+        best
     }
 
     /// The hiding places, column by column; a negative enclosure is a place without one. `full` is
