@@ -1,13 +1,16 @@
 //! `GSSimWeather`: a frame of GameSpice Weather's `GSWeather.advance`: the clock and wind, the precipitation handover,
-//! the lightning and thunder of the frame and the flash. The state stays in the node's own variables; its script is the
-//! specification.
+//! the lightning and thunder of the frame, the flash and its bolt, and the fog of a new document (`fog`). The state stays
+//! in the node's own variables.
 
 use godot::builtin::VarDictionary;
-use godot::classes::{BaseMaterial3D, Environment, MeshInstance3D};
+use godot::classes::{Camera3D, Environment, MeshInstance3D};
 use godot::prelude::*;
 use gs_sim_weather::{Storm, Strike, wind_at};
 
 use crate::names::{held, names, read, write};
+
+mod bolt;
+mod fog;
 
 /// A time step larger than this skips events rather than replaying them (`GSWeather.MAX_STEP`).
 const MAX_STEP: f64 = 5.0;
@@ -21,7 +24,15 @@ names!(Keys {
     _wind,
     _ramp,
     _fog_dirty,
-    _apply_fog,
+    _fog_saved,
+    _env_warned,
+    _ref_warned,
+    _sky,
+    environment_ref,
+    fog_colour,
+    fog_start,
+    fog_end,
+    fog_max_density,
     _fog_from,
     _fog_full,
     _fx,
@@ -29,14 +40,12 @@ names!(Keys {
     _fx_quality,
     _fx_density,
     _env,
-    _find_env,
     _flashing,
     _flash_base_bg,
     _flash_base_amb,
     _flash_level,
     _bolt,
     _bolt_slot,
-    _draw_bolt,
     _last_t,
     _have_t,
     _stream,
@@ -153,9 +162,8 @@ impl GSSimWeather {
             camera,
         };
         self.precipitation(&mut frame, ramp, wind, delta);
-        // Writing fog is a one-off on a change, and stays in the script (it goes through GameSpice Lighting).
         if read(&frame.node, &k._fog_dirty) {
-            frame.node.call(&k._apply_fog, &[]);
+            self.apply_fog(&mut frame, ramp);
         }
         let storm = self.storm(&frame.doc);
         self.events(&mut frame, &storm);
@@ -164,10 +172,47 @@ impl GSSimWeather {
             self.flash(&mut frame, &storm);
         }
     }
+
+    /// The world's light as it was before the flash, and no bolt: for a weather that is taken down.
+    #[func]
+    fn end_flash(&self, node: Gd<Node3D>) {
+        let mut node = node;
+        self.stop_flash(&mut node);
+    }
+
+    /// The trunk and two branches of strike `slot` of `doc`, from `top` down to `bottom`.
+    #[func]
+    fn bolt_points(
+        &self,
+        doc: Gd<Object>,
+        slot: i64,
+        top: Vector3,
+        bottom: Vector3,
+    ) -> Array<PackedVector3Array> {
+        self.lines(&doc, slot, top, bottom)
+            .iter()
+            .map(|line| line.iter().map(|&p| vector(p)).collect())
+            .collect()
+    }
+
+    /// The mesh of that bolt as `viewer` sees it, `width` metres wide.
+    #[func]
+    fn bolt_mesh(
+        &self,
+        lines: Array<PackedVector3Array>,
+        viewer: Vector3,
+        width: f64,
+    ) -> Gd<godot::classes::ArrayMesh> {
+        let lines: Vec<Vec<[f32; 3]>> = lines
+            .iter_shared()
+            .map(|line| line.as_slice().iter().map(|&p| point(p)).collect())
+            .collect();
+        bolt::mesh(&lines, viewer, width)
+    }
 }
 
 impl GSSimWeather {
-    /// The fog of a fading document, once the script has written it. A script from before `_fog_full` writes it anew.
+    /// The fog of a fading document, once it is written. A script from before `_fog_full` has it written anew.
     fn fade_fog(k: &Keys, node: &mut Gd<Node3D>, ramp: f64) {
         let Ok(full) = node.get(&k._fog_full).try_to::<f64>() else {
             return write(node, &k._fog_dirty, true);
@@ -316,30 +361,24 @@ impl GSSimWeather {
     fn flash(&self, frame: &mut Frame, storm: &Storm) {
         let k = &self.k;
         if !storm.has_thunder {
-            return self.end_flash(&mut frame.node);
+            return self.stop_flash(&mut frame.node);
         }
-        let env = held::<Environment>(&frame.node, &k._env).or_else(|| {
-            frame
-                .node
-                .call(&k._find_env, &[])
-                .try_to::<Option<Gd<Environment>>>()
-                .ok()
-                .flatten()
-        });
+        let env = held::<Environment>(&frame.node, &k._env)
+            .or_else(|| self.find_environment(&mut frame.node));
         let (Some(mut env), Some(config)) = (env, &frame.config) else {
-            return self.end_flash(&mut frame.node);
+            return self.stop_flash(&mut frame.node);
         };
         let quality: i64 = read(config, &k.quality);
         let scale: f64 = read(config, &k.flash_scale);
         if !(quality > 0 && read(config, &k.allow_flashes) && scale > 0.0) {
-            return self.end_flash(&mut frame.node);
+            return self.stop_flash(&mut frame.node);
         }
         write(&mut frame.node, &k._env, env.clone());
         let best = storm.brightest(frame.time, point(frame.camera));
         let level = best.map_or(0.0, |(_, level)| level * scale);
         write(&mut frame.node, &k._flash_level, level);
         let Some((slot, _)) = best.filter(|_| level > 0.0) else {
-            return self.end_flash(&mut frame.node);
+            return self.stop_flash(&mut frame.node);
         };
         if !read::<bool>(&frame.node, &k._flashing) {
             write(&mut frame.node, &k._flashing, true);
@@ -354,40 +393,11 @@ impl GSSimWeather {
         env.set_bg_energy_multiplier((base + level * sky) as f32);
         let base: f64 = read(&frame.node, &k._flash_base_amb);
         env.set_ambient_light_energy((base + level * ambient) as f32);
-        self.bolt(frame, slot, level);
+        self.bolt(frame, storm, slot, level);
     }
 
-    /// The bolt of a standing strike only changes its alpha; the script builds a new strike's mesh.
-    fn bolt(&self, frame: &mut Frame, slot: i64, level: f64) {
-        let k = &self.k;
-        let quality: i64 = frame.config.as_ref().map_or(0, |c| read(c, &k.quality));
-        if !read::<bool>(&frame.doc, &k.bolt) || quality < 2 {
-            return;
-        }
-        let bolt = held::<MeshInstance3D>(&frame.node, &k._bolt)
-            .filter(|_| read::<i64>(&frame.node, &k._bolt_slot) == slot);
-        let Some(mut bolt) = bolt else {
-            frame.node.call(
-                &k._draw_bolt,
-                &[
-                    slot.to_variant(),
-                    frame.camera.to_variant(),
-                    level.to_variant(),
-                ],
-            );
-            return;
-        };
-        let material = bolt.get_material_override();
-        if let Some(mut m) = material.and_then(|m| m.try_cast::<BaseMaterial3D>().ok()) {
-            let mut colour = m.get_albedo();
-            colour.a = (level * 1.4).clamp(0.0, 1.0) as f32;
-            m.set_albedo(colour);
-        }
-        bolt.set_visible(true);
-    }
-
-    /// `GSWeather._end_flash`.
-    fn end_flash(&self, node: &mut Gd<Node3D>) {
+    /// Puts the world's light back and hides the bolt.
+    fn stop_flash(&self, node: &mut Gd<Node3D>) {
         let k = &self.k;
         write(node, &k._flash_level, 0.0);
         if read(node, &k._flashing)
@@ -439,14 +449,19 @@ impl INode for GSSimMapWeatherNode {
             return;
         };
         let _free = self.base_mut();
-        if !WEATHER.extends(&weather)
-            || WEATHER.own(&weather) != 0
-            || !weather.get("camera_ref").is_nil()
-        {
+        if !WEATHER.extends(&weather) || WEATHER.own(&weather) != 0 {
             weather.call("advance_with_camera", &[delta.to_variant()]);
             return;
         }
-        let Some(camera) = weather.get_viewport().and_then(|view| view.get_camera_3d()) else {
+        let camera = match held::<Object>(&weather, &StringName::from("camera_ref")) {
+            Some(mut reference) => {
+                let from = weather.clone().upcast::<Node>();
+                crate::node_ref::resolve_or_null(&mut reference, &from, "weather")
+                    .and_then(|found| found.try_cast::<Camera3D>().ok())
+            }
+            None => weather.get_viewport().and_then(|view| view.get_camera_3d()),
+        };
+        let Some(camera) = camera else {
             return;
         };
         if let Ok(sim) = weather.get("_native").try_to::<Gd<GSSimWeather>>() {
