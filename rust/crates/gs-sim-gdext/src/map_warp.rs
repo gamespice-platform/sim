@@ -177,7 +177,7 @@ fn stock(controller: &mut Obj, at: Vector3, yaw: f64, pitch: f64) {
     }
 }
 
-fn forget(player: &mut Obj) {
+pub(crate) fn forget(player: &mut Obj) {
     let Some(state) = child(player, "controller").and_then(|c| child(&c, "state")) else {
         return;
     };

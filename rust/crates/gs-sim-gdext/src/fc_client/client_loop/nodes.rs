@@ -18,6 +18,10 @@ pub struct GSSimFcClientNode {
 #[godot_api]
 impl GSSimFcClientNode {
     #[func(gd_self)]
+    fn _ask_respawn(this: Gd<Self>) {
+        super::input::ask_respawn(&mut this.upcast());
+    }
+    #[func(gd_self)]
     fn toggle_roam(this: Gd<Self>) {
         crate::fc_client::spectator::toggle(&mut this.upcast());
     }

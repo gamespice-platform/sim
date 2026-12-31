@@ -87,7 +87,7 @@ impl GSSimKillViewTrack {
     /// The rows a clip of [param from] to [param to] needs, end to end: the last one before [param from]
     /// first, so its first instant can be drawn. Each row's time slot is its time after [param kill_time].
     #[func]
-    fn clip(&self, from: f64, to: f64, kill_time: f64) -> PackedFloat32Array {
+    pub(crate) fn clip(&self, from: f64, to: f64, kill_time: f64) -> PackedFloat32Array {
         crate::calls::hit("GSSimKillViewTrack.clip");
         PackedFloat32Array::from(self.ring.clip(from, to, kill_time))
     }

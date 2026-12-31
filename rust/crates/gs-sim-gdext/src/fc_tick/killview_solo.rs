@@ -1,7 +1,7 @@
 //! The kill view of a game that is its own server (`GSKillViewSolo`): this tick's eyes, then the local player's clip on
 //! the tick one is ready. Nothing of the script runs on any other tick.
 
-use godot::builtin::{AnyArray, AnyDictionary};
+use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
 use super::killview_tick::{clip_due, record_now};
@@ -36,10 +36,7 @@ pub(crate) fn advance(solo: &Gd<Object>, tick: i64) {
         return;
     }
     let me = hook(solo, "local_id_fn").map_or(Variant::nil(), |f| f.call(&[]));
-    let ready = server.call("collect", &[now.to_variant(), tick.to_variant()]);
-    let Ok(ready) = ready.try_to::<AnyArray>() else {
-        return;
-    };
+    let ready = super::killview_clips::collect(&mut server, now, tick);
     let Some(deliver) = hook(solo, "deliver_fn").filter(|_| !me.is_nil()) else {
         return;
     };

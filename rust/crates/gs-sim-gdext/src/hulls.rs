@@ -344,7 +344,7 @@ impl GSSimHullWorld {
 
     /// Slot `slot` has ticked: it now stands at `x, y, z`.
     #[func]
-    fn moved(&mut self, slot: i64, x: f64, y: f64, z: f64) {
+    pub(crate) fn moved(&mut self, slot: i64, x: f64, y: f64, z: f64) {
         crate::calls::hit("GSSimHullWorld.moved");
         self.place(slot, V3::new(x as f32, y as f32, z as f32));
         self.resize(slot);

@@ -38,6 +38,8 @@ mod input;
 mod killview;
 pub(crate) mod killview_solo;
 mod killview_tick;
+pub(crate) mod killview_clips;
+mod respawn;
 pub(crate) mod late;
 mod launch;
 mod map_clock;

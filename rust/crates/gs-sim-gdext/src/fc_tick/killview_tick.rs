@@ -10,7 +10,7 @@ use godot::prelude::*;
 use super::bot_commands::{count, count_at};
 use super::killview::GSSimFcKillviewRows;
 use super::probe::Probe;
-use super::{as_object, float, global, int, object, path, player, table};
+use super::{as_object, float, int, object, path, player, table};
 use crate::killview::GSSimKillViewEyes;
 use crate::killview_batch::GSSimKillViewBatch;
 use crate::stock::Stock;
@@ -67,6 +67,11 @@ struct Turn {
 
 #[godot_api]
 impl GSSimFcKillviewTick {
+    #[func]
+    fn watch_body(&self, mut server: Gd<Object>, victim: i64, delay: f64) {
+        super::killview_clips::watch(&mut server, victim, delay);
+    }
+
     /// fc_killview_server.gd record_tick: one tick's rows. Each player keeps one every 1/record_hz on its own tick, so
     /// 64 eyes are never built at once.
     #[func]
@@ -396,23 +401,18 @@ fn send_clips(
     kind: i64,
     most: i64,
 ) {
-    let ready = server.call("collect", &[now.to_variant(), tick.to_variant()]);
-    let Ok(ready) = ready.try_to::<godot::builtin::AnyArray>() else {
-        return;
-    };
+    let ready = super::killview_clips::collect(server, now, tick);
     for clip in ready.iter_shared() {
         let Ok(clip) = clip.try_to::<AnyDictionary>() else {
             continue;
         };
         let victim = clip.get("victim").map_or(0, |v| int(&v));
         let peer = super::net::peer_of(bridge, victim);
-        let Some(mut packer) = global("GSKillViewClip").filter(|_| peer != 0) else {
+        if peer == 0 {
             continue;
-        };
-        let part = |name: &str| clip.get(name).unwrap_or_default();
-        let body = packer.call("pack", &[part("clip"), part("info"), most.to_variant()]);
-        if let Ok(body) = body.try_to::<PackedByteArray>() {
-            crate::fatal_contact::send::event(bridge, peer, kind, body);
         }
+        let part = |name: &str| clip.get(name).unwrap_or_default();
+        let body = super::killview_clips::pack(part("clip"), part("info"), most);
+        crate::fatal_contact::send::event(bridge, peer, kind, body);
     }
 }

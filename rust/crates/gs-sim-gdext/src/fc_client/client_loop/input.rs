@@ -199,7 +199,7 @@ impl Inner {
             return false;
         }
         client.set("_respawn_asked_ms", &died.to_variant());
-        client.call("_ask_respawn", &[]);
+        ask_respawn(client);
         true
     }
 
@@ -319,6 +319,36 @@ pub(crate) fn menu_open(client: &Script) -> bool {
         return client.clone().call("_menu_open", &[]).booleanize();
     }
     Inner::stock_menu_open(client)
+}
+
+pub(super) fn ask_respawn(client: &mut Script) {
+    static STATE: Stock = Stock::new("fc_client_state.gd", &["_ask_respawn"]);
+    if STATE.own(client) != 0 {
+        client.call("_ask_respawn", &[]);
+        return;
+    }
+    if let Some(mut bridge) = object(client, "bridge") {
+        #[cfg(all(feature = "net_core", feature = "motor", feature = "present"))]
+        crate::fatal_contact::send::request(&mut bridge, 1, PackedByteArray::new());
+        #[cfg(not(all(feature = "net_core", feature = "motor", feature = "present")))]
+        bridge.call("send_request", vslice![1i64]);
+    } else if let Some(mut solo) = object(client, "solo_killview") {
+        static SOLO: Stock = Stock::new("gs_killview_solo.gd", &["skip"]);
+        if !SOLO.extends(&solo) || SOLO.own(&solo) != 0 {
+            solo.call("skip", &[]);
+            return;
+        }
+        #[cfg(feature = "motor")]
+        if let Some(mut server) = object(&solo, "server") {
+            let Some(p) = object(client, "player") else {
+                return;
+            };
+            let tick = object(client, "game").map_or(0, |mut g| who::tick(&mut g));
+            crate::fc_tick::killview_clips::skip(&mut server, p.get("player_id"), tick);
+        }
+        #[cfg(not(feature = "motor"))]
+        solo.call("skip", &[]);
+    }
 }
 
 pub(super) fn ask_prop(client: &mut Script, action: i64) {

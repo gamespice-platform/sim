@@ -34,6 +34,16 @@ pub struct GSSimFcTickGame {}
 
 #[godot_api]
 impl GSSimFcTickGame {
+    #[func]
+    fn spawn_player(mut player: Gd<Object>, at: Transform3D, tick: i64, protection: i64) {
+        super::respawn::spawn(&mut player, at, tick, protection);
+    }
+
+    #[func]
+    fn respawn_due(mut game: Gd<Object>, key: GString, point: Option<Gd<Object>>, tick: i64) {
+        super::respawn::due_stock(&mut game, key, point, tick);
+    }
+
     /// The id that pressed the jail's button this tick, `-1` when nobody did.
     #[func]
     pub(super) fn sweep_jail(
@@ -245,7 +255,7 @@ impl GSSimFcTickGame {
                     tick,
                     StringName::default(),
                 );
-                game.call("_on_respawn_due", vslice![key, spawn, tick]);
+                super::respawn::due(&mut game, key, spawn, tick);
             }
         }
     }
