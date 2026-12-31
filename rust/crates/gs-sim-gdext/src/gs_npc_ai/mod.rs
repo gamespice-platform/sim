@@ -1,4 +1,6 @@
 //! gs-npc-ai's per-tick code.
+#[cfg(feature = "npc_ai_think")]
+pub(crate) mod annotate;
 #[cfg(any(feature = "npc_ai_sched", feature = "npc_ai_avoid"))]
 mod clock;
 

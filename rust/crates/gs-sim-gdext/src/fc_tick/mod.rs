@@ -60,7 +60,7 @@ mod vehicle_sky;
 pub(crate) mod vehicle_view;
 mod vehicles;
 mod vehicles_after;
-mod view;
+pub(crate) mod view;
 pub(crate) mod weapon_names;
 pub(crate) mod who;
 mod world;

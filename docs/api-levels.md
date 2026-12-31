@@ -823,3 +823,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 818 | Keep remote flashlight placement, ranking, click sounds and shot view bindings native. |
 | 819 | Move horde navigation copies, choke ranking and cover selection into Rust. |
 | 820 | Use native prediction eligibility and Fatal Contact mirror binding. |
+| 821 | Use native client view, spectator, aim sway and nav job callbacks. |

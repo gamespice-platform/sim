@@ -332,6 +332,9 @@ fn advance_notes(notes: &mut Obj) -> bool {
                 return false;
             };
             let began = usec();
+            #[cfg(feature = "npc_ai_think")]
+            while crate::gs_npc_ai::annotate::step(&mut annotator) && usec() - began <= 1500 {}
+            #[cfg(not(feature = "npc_ai_think"))]
             while annotator.call("step", &[]).booleanize() && usec() - began <= 1500 {}
             annotator.call("is_settled", &[]).booleanize()
                 && notes.call("_annotated", &[]).booleanize()

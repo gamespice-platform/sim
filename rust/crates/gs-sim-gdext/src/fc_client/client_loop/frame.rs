@@ -1,6 +1,8 @@
 //! The client's rendered frame, in the order it draws: the net, the view, the local player, the sound and the effects,
 //! the bodies, then the cameras of the dead.
 
+use super::super::{spectator::GSSimFcSpectator, view::GSSimFcView};
+use crate::fc_tick::view::GSSimFcClientFrame;
 use godot::classes::{CanvasItem, Engine, Node, Time};
 use godot::prelude::*;
 
@@ -126,20 +128,18 @@ impl Inner {
         {
             super::hooks::update_speakers(extras);
         }
-        let view = alive::<Object>(client, &k._view_native);
+        let view = alive::<GSSimFcView>(client, &k._view_native);
         if let Some(view) = &view {
-            tell(view, &k.look, &[me.clone(), delta.to_variant()]);
+            view.bind().look(client.clone(), delta);
         }
         let game = alive::<Object>(client, &k.game);
         self.own_body(client);
         if !self.plain(client) {
             tell(client, &k._face_a_respawn, &[]);
-        } else if let Some(frame) = alive::<Object>(client, &k._client_frame) {
-            tell(
-                &frame,
-                &k.face_a_respawn,
-                &[me.clone(), self.parts.face_reach.to_variant()],
-            );
+        } else if let Some(frame) = alive::<GSSimFcClientFrame>(client, &k._client_frame) {
+            frame
+                .bind()
+                .face_a_respawn(client.clone(), self.parts.face_reach);
         }
         self.sprite_view(client);
         if let Some(presentation) = alive::<Object>(client, &k.presentation) {
@@ -155,7 +155,7 @@ impl Inner {
         self.bodies(client, &game, delta);
         let started = usec();
         match view.filter(|_| self.plain(client)) {
-            Some(view) => tell(&view, &k.flashlights, &[me]),
+            Some(mut view) => view.bind_mut().flashlights(client.clone()),
             None => tell(client, &k._present_flashlights, &[]),
         }
         self.probe.add("c_flashlights", started);
@@ -281,12 +281,11 @@ impl Inner {
         &self,
         client: &Script,
         presentation: &Script,
-        view: Option<&Script>,
+        view: Option<&Gd<GSSimFcView>>,
         game: Option<&Script>,
         delta: f64,
     ) {
         let k = &*self.k;
-        let me = client.to_variant();
         let eye = self.camera_at(client);
         let forward = self.eye_camera(client).map_or(Vector3::FORWARD, |c| {
             -c.get_global_transform().basis.col_c()
@@ -294,7 +293,7 @@ impl Inner {
         let started = usec();
         advance_effects(presentation, delta, eye, forward, k);
         if let Some(view) = view {
-            tell(view, &k.shake, std::slice::from_ref(&me));
+            view.bind().shake(client.clone());
         }
         self.sway(client, presentation, delta);
         self.probe.add("c_presentation", started);
@@ -311,7 +310,7 @@ impl Inner {
         }
         self.probe.add("c_walkers", started);
         if let Some(view) = view {
-            tell(view, &k.roof, &[me, delta.to_variant(), eye.to_variant()]);
+            view.bind().roof(client.clone(), delta, eye);
         }
     }
 
@@ -329,7 +328,17 @@ impl Inner {
         }
         self.walkers.set(now);
         let players = who::players(&mut game.clone());
-        tell(presentation, &k.keep_walkers, &[players]);
+        static PRESENT: crate::stock::Stock =
+            crate::stock::Stock::new("fc_presentation_vars_and_frame.gd", &["keep_walkers"]);
+        if PRESENT.own(presentation) != 0 {
+            tell(presentation, &k.keep_walkers, &[players]);
+        } else if let Ok(bodies) = players.try_to() {
+            if let Some(frame) =
+                alive::<GSSimFcClientFrame>(presentation, &StringName::from("_walkers"))
+            {
+                frame.bind().keep_walkers(presentation.clone(), bodies);
+            }
+        }
     }
 
     /// Once a second the script logs where the local player is.
@@ -345,23 +354,21 @@ impl Inner {
     /// The spectator's camera, the kill's, and the shell's HUD under a replay.
     fn cameras(&self, client: &Script) {
         let k = &*self.k;
-        let Some(spectator) = alive::<Object>(client, &k._spectator) else {
+        let (Some(mut spectator), Ok(node)) = (
+            alive::<GSSimFcSpectator>(client, &k._spectator),
+            client.clone().try_cast::<Node>(),
+        ) else {
             return;
         };
-        let me = client.to_variant();
         let started = usec();
-        tell(&spectator, &k.frame, std::slice::from_ref(&me));
+        spectator.bind_mut().frame(node.clone());
         self.probe.add("c_spectate", started);
-        tell(
-            &spectator,
-            &k.killcam,
-            &[me.clone(), self.parts.match_end.to_variant()],
-        );
-        let replay = spectator
-            .clone()
-            .call(&k.replaying, std::slice::from_ref(&me));
-        if let Some(frame) = alive::<Object>(client, &k._client_frame) {
-            tell(&frame, &k.cover_shell_hud, &[me, replay]);
+        spectator
+            .bind_mut()
+            .killcam(node.clone(), self.parts.match_end);
+        let replay = spectator.bind().replaying(node.clone());
+        if let Some(mut frame) = alive::<GSSimFcClientFrame>(client, &k._client_frame) {
+            frame.bind_mut().cover_shell_hud(node, replay);
         }
     }
 }
@@ -419,6 +426,19 @@ pub(super) fn idle(presentation: &Script, _announcer_script: &Script, k: &super:
         && screen.is_inside_tree()
         && screen.get_viewport_rect().size != read::<Vector2>(presentation, &k._chat_frame)
     {
-        tell(presentation, &k._fit_chat, &[]);
+        static CHAT: crate::stock::Stock =
+            crate::stock::Stock::new("fc_presentation_fields.gd", &["_fit_chat"]);
+        if CHAT.own(presentation) != 0 {
+            tell(presentation, &k._fit_chat, &[]);
+        } else if let Ok(mut screen) = screen.try_cast::<Control>() {
+            let frame = screen.get_viewport_rect().size;
+            let factor = (frame.x / 1280.).min(frame.y / 720.).clamp(0.5, 1.);
+            presentation
+                .clone()
+                .set(&k._chat_frame, &frame.to_variant());
+            screen.set_scale(Vector2::ONE * factor);
+            screen.set_position(Vector2::ZERO);
+            screen.set_size(frame / factor);
+        }
     }
 }

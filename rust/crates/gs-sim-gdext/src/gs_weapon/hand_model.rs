@@ -119,7 +119,7 @@ fn clear(view: &mut Obj, zee: bool) {
     view.set("_fitting", &Variant::nil());
 }
 
-pub(super) fn constant(path: &str, name: &str) -> Variant {
+pub(crate) fn constant(path: &str, name: &str) -> Variant {
     let mut script = script(path);
     while let Some(base) = script {
         if let Some(value) = base.get_script_constant_map().get(name) {

@@ -22,7 +22,7 @@ impl GSSimFcClientFrame {
     /// Everybody on the map steps: a body not followed yet has its change signals connected to the presentation,
     /// once, and its gear class set now.
     #[func]
-    fn keep_walkers(&self, mut presentation: Gd<Object>, bodies: AnyArray) {
+    pub(crate) fn keep_walkers(&self, mut presentation: Gd<Object>, bodies: AnyArray) {
         crate::calls::hit("GSSimFcClientFrame.keep_walkers");
         let Some(mut steps) = object(&presentation, "steps") else {
             return;
@@ -66,7 +66,7 @@ impl GSSimFcClientFrame {
 
     /// Back from the dead at a spawn: the sampler looks the way the spawn faces.
     #[func]
-    fn face_a_respawn(&self, mut client: Gd<Object>, reach: f64) {
+    pub(crate) fn face_a_respawn(&self, mut client: Gd<Object>, reach: f64) {
         crate::calls::hit("GSSimFcClientFrame.face_a_respawn");
         if client.get("_offline").booleanize() {
             return;
@@ -116,7 +116,7 @@ impl GSSimFcClientFrame {
 
     /// While a replay is on screen the `gs_hud_cover` widgets are faded, and get the alpha each had back after it.
     #[func]
-    fn cover_shell_hud(&mut self, client: Gd<Node>, replay: bool) {
+    pub(crate) fn cover_shell_hud(&mut self, client: Gd<Node>, replay: bool) {
         crate::calls::hit("GSSimFcClientFrame.cover_shell_hud");
         if !replay {
             for (id, alpha) in self.faded.drain(..) {

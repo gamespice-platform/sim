@@ -344,7 +344,7 @@ impl GSSimFcView {
     /// Hands the client's player this frame's view: the wall turn still owed, the mouse since the last tick, what is
     /// left of the prediction corrections, and how far through the clock's tick the frame is.
     #[func]
-    fn look(&self, mut client: Gd<Object>, delta: f64) {
+    pub(crate) fn look(&self, mut client: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimFcView.look");
         let k = NAMES.with(Rc::clone);
         ease_turn(&mut client, delta, &k);
@@ -376,7 +376,7 @@ impl GSSimFcView {
     /// Hands the player the frame's camera shake, and moves the aim with a hit's wobble so shots go where the sights
     /// do; none at the hip. The camera itself is written only by the player's present.
     #[func]
-    fn shake(&self, mut client: Gd<Object>) {
+    pub(crate) fn shake(&self, mut client: Gd<Object>) {
         crate::calls::hit("GSSimFcView.shake");
         let k = NAMES.with(Rc::clone);
         let (Some(mut player), Some(presentation)) = (
@@ -429,7 +429,7 @@ impl GSSimFcView {
     /// The eye's light follows the server, but not for 0.4 s after our own switch, which shows at once; everyone
     /// else's beams follow theirs. The client's script makes the two nodes when they are missing.
     #[func]
-    fn flashlights(&mut self, mut client: Gd<Object>) {
+    pub(crate) fn flashlights(&mut self, mut client: Gd<Object>) {
         crate::calls::hit("GSSimFcView.flashlights");
         let k = NAMES.with(Rc::clone);
         let (Some(player), Some(game)) = (
@@ -505,7 +505,7 @@ impl GSSimFcView {
     /// The roof the world's physics layout names, for the name tags, the roof sounds and the shot effects; and the
     /// body judge the player's own shot effects ask, so their sparks land on the server's hit zones and not a capsule.
     #[func]
-    fn roof(&self, client: Gd<Object>, delta: f64, eye: Vector3) {
+    pub(crate) fn roof(&self, client: Gd<Object>, delta: f64, eye: Vector3) {
         crate::calls::hit("GSSimFcView.roof");
         let k = NAMES.with(Rc::clone);
         let mut client = client;

@@ -644,7 +644,7 @@ impl GSSimFcSpectator {
 impl GSSimFcSpectator {
     /// The projectile layer's signals, then the local player's camera for this frame.
     #[func]
-    fn frame(&mut self, client: Gd<Node>) {
+    pub(crate) fn frame(&mut self, client: Gd<Node>) {
         crate::calls::hit("GSSimFcSpectator.frame");
         let k = NAMES.with(Rc::clone);
         watch_projectiles(&mut client.clone().upcast(), &k);
@@ -653,7 +653,7 @@ impl GSSimFcSpectator {
 
     /// Whether a replay is on screen.
     #[func]
-    fn replaying(&self, client: Gd<Node>) -> bool {
+    pub(crate) fn replaying(&self, client: Gd<Node>) -> bool {
         crate::calls::hit("GSSimFcSpectator.replaying");
         in_replay_view(&client, &NAMES.with(Rc::clone))
     }
@@ -668,7 +668,7 @@ impl GSSimFcSpectator {
 
     /// The killcam's frame; `match_end` is `GSMatch.State.MATCH_END`.
     #[func]
-    fn killcam(&mut self, client: Gd<Node>, match_end: i64) {
+    pub(crate) fn killcam(&mut self, client: Gd<Node>, match_end: i64) {
         crate::calls::hit("GSSimFcSpectator.killcam");
         self.killcam.frame(&client, match_end);
     }
