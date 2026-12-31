@@ -3,6 +3,7 @@
 //! The script builds the model and answers the events (gibs, fire, the shield); every frame is
 //! here.
 
+mod events;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::{AnimationPlayer, BoneAttachment3D, MeshInstance3D, Skeleton3D};
 use godot::prelude::*;
@@ -329,13 +330,13 @@ pub(crate) fn present_one(
         (owner, Motion::dead(a) && v.m.death.is_none(), v.m.variant)
     };
     if falls {
-        owner.call(
-            "die",
-            &[
-                StringName::from("limp").to_variant(),
-                Vector3::ZERO.to_variant(),
-                variant.to_variant(),
-            ],
+        events::fall(
+            false,
+            &mut owner,
+            view,
+            StringName::from("limp"),
+            Vector3::ZERO,
+            variant,
         );
     }
     let asks = view
@@ -343,10 +344,10 @@ pub(crate) fn present_one(
         .bind_mut()
         .step(delta, a, flags, code, off_every);
     if let Some(at) = asks.trail {
-        owner.call("_trail", &[at.to_variant()]);
+        events::trail(false, &mut owner, at);
     }
     if let Some(flags) = asks.flags {
-        owner.call("_draw_flags", &[flags.to_variant()]);
+        events::flags(false, &mut owner, flags);
     }
 }
 
