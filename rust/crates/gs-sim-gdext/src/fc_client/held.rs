@@ -222,6 +222,93 @@ impl GSSimFcHeld {
 
     /// The gate's memory of one body goes back to its script members.
     #[func]
+    pub(crate) fn replay_gun(&self, mut player: Gd<Object>, id: StringName) {
+        let k = NAMES.with(Rc::clone);
+        let Some(mut held) = field::<Script>(&player, &k.held) else {
+            return;
+        };
+        let other = crate::fc_client::figure::stock::equipped(&held) != id.to_variant();
+        if !yes(&player, &k.replaying_gun) {
+            if yes(&player, &k._held_native) {
+                self.back(player.clone());
+            }
+            put(&mut player, &k.replaying_gun, true);
+            tell(&player, &id, 8, 0.0);
+        }
+        if other
+            && (field::<Script>(&player, &k.camera).is_some()
+                || id.is_empty()
+                || equip_allowed(&player, &k))
+        {
+            put(&mut player, &k._held_fitted, -1i64);
+            let table = player
+                .get_script()
+                .and_then(|s| s.get_script_constant_map().get("AwWeaponArtTable"))
+                .and_then(|v| v.try_to::<Script>().ok());
+            let art = table.and_then(|mut t| {
+                let rows = t
+                    .get("_table")
+                    .try_to::<VarDictionary>()
+                    .ok()
+                    .filter(|a| !a.is_empty() && !t.get("_built_pending").booleanize())
+                    .or_else(|| t.call("table", &[]).try_to().ok())?;
+                rows.get(&id)?.try_to::<Script>().ok()
+            });
+            if art.is_some() {
+                crate::gs_weapon::aw_build::equip(&mut held, art);
+            } else {
+                held.call("clear", &[]);
+            }
+            let on = !yes(&player, &k._held_thin);
+            if let Ok(mut node) = held.clone().try_cast::<Node3D>() {
+                #[cfg(feature = "world_hold")]
+                crate::aw_world_ticks::set_ticking(&mut node, on);
+                #[cfg(not(feature = "world_hold"))]
+                node.call("set_ticking", &vslice![on]);
+            } else {
+                held.call("set_ticking", &vslice![on]);
+            }
+        }
+        let current = if yes(&player, &k.mirrored) {
+            field::<StringName>(&player, &k.mirror_weapon).unwrap_or_default()
+        } else {
+            field::<Script>(&player, &k.arsenal)
+                .and_then(|a| crate::held_slot::current_def(&a).try_to::<Script>().ok())
+                .map_or_else(StringName::new, |d| d.get("id").to::<StringName>())
+        };
+        if id == current {
+            fitting(&player, &id);
+        }
+        fore_end(&player, false);
+        put(&mut held, &k.visible, !self.icons_on(&k));
+    }
+
+    #[func]
+    pub(crate) fn replay_gun_over(&self, mut player: Gd<Object>) {
+        let k = NAMES.with(Rc::clone);
+        if !yes(&player, &k.replaying_gun) {
+            return;
+        }
+        put(&mut player, &k.replaying_gun, false);
+        let Some(mut held) = field::<Script>(&player, &k.held) else {
+            return;
+        };
+        put(&mut player, &k._held_told_id, StringName::new());
+        let weapons = field::<Script>(&player, &k.weapons);
+        let seq = if yes(&player, &k.mirrored) || weapons.is_none() {
+            whole(&player, &k.mirror_fire_seq)
+        } else {
+            whole(&weapons.unwrap(), &k.fire_seq) % 4096
+        };
+        put(&mut player, &k._seen_fire_seq, seq);
+        put(
+            &mut held,
+            &k.visible,
+            field::<Script>(&player, &k.health).is_some() && self.shows(&player),
+        );
+    }
+
+    #[func]
     fn take_back(&self, player: Gd<Object>) {
         crate::calls::hit("GSSimFcHeld.take_back");
         self.back(player);

@@ -27,7 +27,13 @@ impl GSSimFcWeaponNames {
         let generation = int(&roles.get("generation"));
         if generation != self.generation.get() || self.ids.borrow().is_empty() {
             let mut ids = VarDictionary::new();
-            if let Ok(table) = art.call("table", &[]).try_to::<AnyDictionary>() {
+            let table = art
+                .get("_table")
+                .try_to::<AnyDictionary>()
+                .ok()
+                .filter(|rows| !rows.is_empty() && !art.get("_built_pending").booleanize())
+                .or_else(|| art.call("table", &[]).try_to().ok());
+            if let Some(table) = table {
                 for id in table.keys_array().iter_shared() {
                     let name = id.stringify();
                     ids.set(

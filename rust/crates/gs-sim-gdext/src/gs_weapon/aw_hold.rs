@@ -320,7 +320,7 @@ fn body(model: &Gun) -> Option<Gd<Node>> {
     None
 }
 
-fn bodies(node: &Gd<Node>, depth: usize, exclude: &mut Array<Rid>) {
+pub(crate) fn bodies(node: &Gd<Node>, depth: usize, exclude: &mut Array<Rid>) {
     if let Ok(body) = node.clone().try_cast::<CollisionObject3D>() {
         exclude.push(body.get_rid());
     }
