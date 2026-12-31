@@ -127,7 +127,7 @@ impl GSSimPlaylotHullView {
         crate::fc_command::clear_view(&mut command);
         if let Some(net) = child(&this.upcast(), "_bridge").and_then(|bridge| child(&bridge, "net"))
         {
-            crate::gs_net::playlot::fill(&mut command, &net, tick);
+            crate::gs_net::game_io::fill(&mut command, &net, tick);
         }
     }
     #[func(gd_self)]

@@ -62,6 +62,8 @@ const MESSAGE_HOOKS: &[&str] = &[
 static EVENT: Stock = Stock::new("fc_event.gd", MESSAGE_HOOKS);
 static REQUEST: Stock = Stock::new("fc_request.gd", MESSAGE_HOOKS);
 static WIPEOUT: Stock = Stock::new("wo_event.gd", MESSAGE_HOOKS);
+static AIRDRIFT_EVENT: Stock = Stock::new("airdrift_event.gd", MESSAGE_HOOKS);
+static AIRDRIFT_REQUEST: Stock = Stock::new("airdrift_request.gd", MESSAGE_HOOKS);
 static PG_EVENT: Stock = Stock::new("playlot_event.gd", MESSAGE_HOOKS);
 static PG_REQUEST: Stock = Stock::new("playlot_request.gd", MESSAGE_HOOKS);
 static ZZ_EVENT: Stock = Stock::new("zz_event.gd", MESSAGE_HOOKS);
@@ -72,6 +74,8 @@ fn arena(message: &Gd<Object>, mask: u32) -> Option<(&'static str, i64, i64)> {
         (&WIPEOUT, "wo.event", 4096, 5),
         (&EVENT, "arena.event", 1 << 20, 5),
         (&REQUEST, "arena.request", 2048, 5),
+        (&AIRDRIFT_EVENT, "g2g.event", 16384, 5),
+        (&AIRDRIFT_REQUEST, "g2g.request", 2048, 4),
         (&PG_EVENT, "pg.event", 16384, 5),
         (&PG_REQUEST, "pg.request", 2048, 5),
         (&ZZ_EVENT, "zz.event", 65536 + 16 + 8, 7),

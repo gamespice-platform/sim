@@ -198,6 +198,9 @@ impl GSSimGameFrame {
                 handled || crate::zz_ticks::net::server_tick(&mut bridge, tick.to::<i64>());
             #[cfg(all(feature = "playlot", feature = "net_bits"))]
             let handled = handled || crate::gs_net::playlot::server_tick(&bridge, tick.to::<i64>());
+            #[cfg(all(feature = "airdrift", feature = "net_bits"))]
+            let handled =
+                handled || crate::gs_net::airdrift::server_tick(&bridge, tick.to::<i64>());
             if !handled {
                 bridge.call("server_tick", std::slice::from_ref(&tick));
             }

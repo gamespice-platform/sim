@@ -45,6 +45,10 @@ fn hooks(bridge: &Obj) -> Option<u32> {
     if super::playlot::BRIDGE.extends(bridge) {
         return Some(super::playlot::BRIDGE.own(bridge));
     }
+    #[cfg(all(feature = "airdrift", feature = "net_bits"))]
+    if super::airdrift::BRIDGE.extends(bridge) {
+        return Some(super::airdrift::BRIDGE.own(bridge));
+    }
     None
 }
 
@@ -119,6 +123,13 @@ pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByt
         {
             return true;
         }
+        #[cfg(all(feature = "airdrift", feature = "net_bits"))]
+        Route::Input | Route::Voice | Route::VoiceFrame
+            if super::airdrift::BRIDGE.extends(bridge)
+                && super::airdrift::incoming(bridge, route, peer, payload.clone()) =>
+        {
+            return true;
+        }
         _ => return false,
     };
     true
@@ -144,5 +155,98 @@ impl GSSimGameNetIo {
     #[func(gd_self)]
     fn receive_snapshot(this: Gd<Self>, payload: PackedByteArray) -> Variant {
         snapshot(&this.upcast(), payload)
+    }
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn input(mut bridge: Obj, peer: i64, payload: PackedByteArray) -> Variant {
+    use super::input_path;
+    let Some(mut result) = obj(&bridge, "_io_result") else {
+        return Variant::nil();
+    };
+    let Some(mut net) = obj(&bridge, "net").filter(|net| flag(net, "is_server")) else {
+        return fail(
+            &mut result,
+            &"forbidden".to_variant(),
+            "Only the server takes input.",
+        );
+    };
+    if !bridge
+        .get("_player_of_peer")
+        .call("has", &[peer.to_variant()])
+        .booleanize()
+    {
+        return fail(
+            &mut result,
+            &"forbidden".to_variant(),
+            "That peer has no player.",
+        );
+    }
+    if payload.len() <= 4 {
+        return fail(
+            &mut result,
+            &"parse".to_variant(),
+            "Input packet is too short.",
+        );
+    }
+    input_path::take_ack(&mut net, peer, &payload, 4);
+    let make = Callable::from_object_method(&bridge, "_new_command");
+    let inputs = input_path::kept_on(&mut bridge)
+        .bind()
+        .read(&payload.subarray(4..), &make);
+    if inputs.is_empty() {
+        return fail(
+            &mut result,
+            &"parse".to_variant(),
+            "Input packet carries no command.",
+        );
+    }
+    let Some(buffer) = input_path::buffer_of(&mut net, &peer.to_variant()) else {
+        return fail(
+            &mut result,
+            &"parse".to_variant(),
+            "No input buffer for that peer.",
+        );
+    };
+    input_path::queue(&buffer, &inputs, &result)
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn fill(packet: &mut Obj, net: &Obj, tick: i64) {
+    let (Some(clock), Some(mut interp)) = (obj(net, "clock"), obj(net, "interpolator")) else {
+        return;
+    };
+    if !crate::net_clock_frame::synced(&clock) {
+        return;
+    }
+    let alpha = crate::net_clock_frame::render_alpha(&clock, -1.0, -1.0).clamp(-1.0, 2.0);
+    let slip = crate::net_clock_frame::receive_slip(&clock, -1.0, -1.0);
+    #[cfg(feature = "interp")]
+    let delay = super::buffer_calls::stock_interpolator(&interp, 1)
+        .map(|native| native.bind().delay_ticks());
+    #[cfg(not(feature = "interp"))]
+    let delay: Option<f64> = None;
+    let delay =
+        delay.unwrap_or_else(|| interp.call("delay_ticks", &[]).try_to().unwrap_or_default());
+    let drawn = crate::net_clock_frame::received(&clock) as f64 + alpha + slip - delay;
+    let lag = (((tick as f64 - drawn) * 4.0).round() as i64).clamp(0, 4095);
+    let render = tick as f64 - lag as f64 * 0.25;
+    #[cfg(feature = "interp")]
+    let pair = super::buffer_calls::stock_interpolator(&interp, 2)
+        .map(|native| native.bind().bracket_at(render));
+    #[cfg(not(feature = "interp"))]
+    let pair: Option<Vector2i> = None;
+    let pair = pair.unwrap_or_else(|| {
+        interp
+            .call("bracket_at", &[render.to_variant()])
+            .try_to()
+            .unwrap_or(Vector2i::new(-1, -1))
+    });
+    packet.set("view_lag_q", &lag.to_variant());
+    let back = tick - i64::from(pair.x);
+    let span = i64::from(pair.y) - i64::from(pair.x);
+    if pair.x >= 0 && back < 1024 && span < 64 {
+        packet.set("view_back", &back.to_variant());
+        packet.set("view_span", &span.to_variant());
     }
 }

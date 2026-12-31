@@ -218,9 +218,13 @@ pub(crate) fn send(link: &mut Obj, route: Route, peer: i64, payload: PackedByteA
     let (_, method, _, _, _, _) = route.names();
     let hooks = LINK.own(link);
     static FC: Stock = Stock::new("fc_net_link.gd", &["send_props", "send_voice_frame"]);
+    static AIRDRIFT: Stock =
+        Stock::new("airdrift_net_link.gd", &["send_voice", "send_voice_frame"]);
     let replaced = match route {
         Route::Props => FC.own(link) & 1 != 0,
-        Route::VoiceFrame => FC.own(link) & 2 != 0,
+        Route::VoiceFrame => {
+            FC.own(link) & 2 != 0 || AIRDRIFT.extends(link) && AIRDRIFT.own(link) & 2 != 0
+        }
         _ => hooks & (1 << route as u32) != 0,
     };
     if !LINK.extends(link) || replaced {
@@ -237,7 +241,9 @@ pub(crate) fn send(link: &mut Obj, route: Route, peer: i64, payload: PackedByteA
 fn send_stock(link: &mut Obj, route: Route, peer: i64, payload: PackedByteArray) {
     let (kind, _, rpc, _, sent, _) = route.names();
     let hooks = LINK.own(link);
-    let fc = flag(link, "_fc_transport");
+    static AIRDRIFT: Stock =
+        Stock::new("airdrift_net_link.gd", &["send_voice", "send_voice_frame"]);
+    let fc = flag(link, "_fc_transport") || AIRDRIFT.extends(link);
     if (matches!(route, Route::Props) || (fc && matches!(route, Route::Voice))) && peer <= 0 {
         return;
     }

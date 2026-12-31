@@ -30,7 +30,7 @@ impl GSSimAirdriftFeet {
     /// Kept while players are solid, so turning the rewind on finds history already there. `ghost` is the id of the row
     /// that is nobody.
     #[func]
-    fn record(&self, game: Obj, config: Obj, ghost: StringName, tick: i64) {
+    pub(crate) fn record(&self, game: Obj, config: Obj, ghost: StringName, tick: i64) {
         crate::calls::hit("GSSimAirdriftFeet.record");
         let Some(mut hulls) = child(&game, "hull_view") else {
             return;

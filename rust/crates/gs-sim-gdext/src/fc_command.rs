@@ -44,8 +44,26 @@ static PLAYLOT: Stock = Stock::new(
     ],
 );
 
-pub(crate) fn playlot(input: &Obj) -> bool {
-    PLAYLOT.extends(input) && PLAYLOT.own(input) & 2 == 0
+static AIRDRIFT: Stock = Stock::new(
+    "airdrift_net_command.gd",
+    &[
+        "_write",
+        "_read",
+        "_wire_layout",
+        "_wire_names",
+        "_neutralise",
+        "_sanitise",
+    ],
+);
+
+fn lagged(input: &Obj, mask: u32) -> bool {
+    [&PLAYLOT, &AIRDRIFT]
+        .iter()
+        .any(|stock| stock.extends(input) && stock.own(input) & mask == 0)
+}
+
+pub(crate) fn reads_view(input: &Obj) -> bool {
+    lagged(input, 2)
 }
 
 pub(crate) fn clear_view(input: &mut Obj) {
@@ -92,7 +110,7 @@ pub(crate) fn packs(input: &Obj) -> bool {
 /// The movement command followed by the weapon, lag bracket and target tuples.
 #[cfg(feature = "net_bits")]
 pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArray)> {
-    if PLAYLOT.extends(input) && PLAYLOT.own(input) & 14 == 0 {
+    if lagged(input, 14) {
         let rows = PackedFloat64Array::from([
             15., 10., -1., 1., 9., 12., 0., 0., 4., 9., -90., 90., 0., 8., 0., 0., 1., 0., 0., 0.,
             14., 4., 0., 0., 0., 12., 0., 0., 14., 2., 0., 0., 0., 10., 0., 0., 0., 6., 0., 0.,
@@ -102,7 +120,11 @@ pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArr
             "move:yaw",
             "move:pitch",
             "move:buttons",
-            "aim",
+            if AIRDRIFT.extends(input) {
+                "attack"
+            } else {
+                "aim"
+            },
             "",
             "view_lag_q",
             "",
@@ -168,12 +190,15 @@ pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArr
 }
 
 pub(crate) fn neutralise(input: &mut Obj) -> bool {
-    if PLAYLOT.extends(input) && PLAYLOT.own(input) & 16 == 0 {
+    if lagged(input, 16) {
         let Ok(mut steps) = input.get("move").try_to::<Obj>() else {
             return false;
         };
         steps.set("move", &Vector2::ZERO.to_variant());
         steps.set("buttons", &0i64.to_variant());
+        if AIRDRIFT.extends(input) {
+            input.set("attack", &false.to_variant());
+        }
         clear_view(input);
         return true;
     }
@@ -292,7 +317,7 @@ fn sound(entry: &Variant) -> bool {
 /// `GSNetInput.sanitise` of Fatal Contact's command at [param rate] ticks a second. False, with nothing changed, for
 /// another command or a class with its own `_sanitise`.
 pub(crate) fn sanitise(input: &mut Obj, rate: i64) -> bool {
-    if PLAYLOT.extends(input) && PLAYLOT.own(input) & 32 == 0 {
+    if lagged(input, 32) {
         return KEYS.with(|k| {
             let Some(mut steps) = held::<Object>(input, &k.move_) else {
                 return false;

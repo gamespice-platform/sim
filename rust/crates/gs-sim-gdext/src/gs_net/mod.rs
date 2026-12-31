@@ -1,5 +1,7 @@
 //! gs-net's per-frame and per-snapshot code ported on rust-all.
 
+#[cfg(all(feature = "airdrift", feature = "net_bits"))]
+pub(crate) mod airdrift;
 #[cfg(feature = "net_core")]
 pub(crate) mod batch_calls;
 #[cfg(feature = "interp")]
