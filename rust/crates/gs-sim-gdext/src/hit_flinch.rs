@@ -46,6 +46,53 @@ fn envelope(b: &Gd<Object>, now: f64) -> f64 {
     if f > 0.0 { amp * f * f } else { 0.0 }
 }
 
+pub(crate) fn note_hit(aim: &mut Gd<Object>, now: f64, tune: &Gd<Object>, damage: f64, scale: f64) {
+    static AIM: crate::stock::Stock =
+        crate::stock::Stock::new("gs_fps_aim_break.gd", &["note_hit", "_envelope"]);
+    if !AIM.extends(aim) || AIM.own(aim) != 0 {
+        aim.call("note_hit", &vslice![now, tune, damage, scale]);
+        return;
+    }
+    if tune.get("unscope_on_hit").booleanize() {
+        let until = read(aim, "_until").max(now + read(tune, "unscope_hit_time"));
+        aim.set("_until", &until.to_variant());
+        return;
+    }
+    let time = read(tune, "hit_flinch_time");
+    if time <= 0.0 {
+        return;
+    }
+    let strength = if damage > 0.0 {
+        1.0 + ((damage / 25.0).clamp(0.25, 3.0) - 1.0) * read(tune, "hit_damage_scale")
+    } else {
+        1.0
+    };
+    let amp = (envelope(aim, now) + strength * scale.max(0.0)).min(3.0 * scale.max(1.0));
+    let phase = (read(aim, "_phase") + 2.1) % std::f64::consts::TAU;
+    for (key, value) in [
+        ("_amp", amp),
+        ("_start", now),
+        ("_time", time),
+        ("_hz", read(tune, "hit_wobble_hz")),
+        ("_wobble_deg", read(tune, "hit_wobble")),
+        ("_shake_deg", read(tune, "hit_shake")),
+        ("_phase", phase),
+    ] {
+        aim.set(key, &value.to_variant());
+    }
+}
+
+pub(crate) fn clear(aim: &mut Gd<Object>) {
+    static AIM: crate::stock::Stock = crate::stock::Stock::new("gs_fps_aim_break.gd", &["clear"]);
+    if !AIM.extends(aim) || AIM.own(aim) != 0 {
+        aim.call("clear", &[]);
+        return;
+    }
+    aim.set("_until", &f64::NEG_INFINITY.to_variant());
+    aim.set("_start", &f64::NEG_INFINITY.to_variant());
+    aim.set("_amp", &0.0.to_variant());
+}
+
 fn wobble(b: &Gd<Object>, now: f64) -> Vector2 {
     let k = envelope(b, now) * read(b, "_wobble_deg");
     if k <= 0.0 {

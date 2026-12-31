@@ -184,7 +184,7 @@ impl GSSimFcAnnouncer {
         }
     }
     #[func(gd_self)]
-    fn on_own_death(this: Gd<Self>) {
+    pub(crate) fn on_own_death(this: Gd<Self>) {
         let mut node = this.upcast::<Object>();
         let deaths = node.get("_deaths").to::<i64>() + 1;
         node.set("_deaths", &deaths.to_variant());

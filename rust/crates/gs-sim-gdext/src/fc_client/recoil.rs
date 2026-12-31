@@ -4,6 +4,7 @@ use crate::stock::Stock;
 
 #[cfg(feature = "remote_render")]
 mod confirmed;
+mod local;
 #[cfg(feature = "remote_render")]
 mod remote;
 mod used;

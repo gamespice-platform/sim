@@ -924,7 +924,7 @@ impl GSSimFxDesk {
     }
 
     #[func(gd_self)]
-    fn flash(mut this: Gd<Self>, id: StringName) -> bool {
+    pub(crate) fn flash(mut this: Gd<Self>, id: StringName) -> bool {
         crate::calls::hit("GSSimFxDesk.flash");
         match Self::def(&mut this, &id) {
             Some(def) => Self::light_up(&mut this, &id, &def),
