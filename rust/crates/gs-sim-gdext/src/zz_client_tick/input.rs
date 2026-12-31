@@ -211,7 +211,7 @@ fn trader(c: &mut Obj) -> bool {
         return false;
     }
     if open {
-        c.call("open_shop", &[]);
+        crate::zz_frame::prompt::shop::open(c);
         return true;
     }
     let shop = c
@@ -319,9 +319,9 @@ fn handled(c: &Obj) {
 
 pub(super) fn unhandled(c: &mut Obj, event: Gd<InputEvent>) {
     let cancel = event.is_action_pressed("ui_cancel");
-    let shop = obj(c, "_shop_menu").is_some_and(|mut menu| said(&mut menu, "is_open"));
+    let shop = obj(c, "_shop_menu").is_some_and(|menu| flag(&menu, "visible"));
     if cancel && shop {
-        c.call("close_shop", &[]);
+        crate::zz_frame::prompt::shop::close(c);
         handled(c);
         return;
     }
@@ -344,7 +344,7 @@ pub(super) fn unhandled(c: &mut Obj, event: Gd<InputEvent>) {
     }
     if shop {
         if event.is_action_pressed("zz_use") {
-            c.call("close_shop", &[]);
+            crate::zz_frame::prompt::shop::close(c);
             handled(c);
         }
         return;

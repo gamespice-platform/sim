@@ -1,6 +1,6 @@
 //! Use-key targeting and the trader's proximity check.
 use super::{GSSimZzFrame, Obj, flag, int, num, obj};
-mod shop;
+pub(crate) mod shop;
 use crate::{zz_asks as game, zz_survivor as survivor};
 use godot::classes::{InputMap, Node, Node3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
@@ -249,25 +249,8 @@ impl GSSimZzFrame {
         if !HUD.extends(&hud) || HUD.own(&hud) != 0 {
             hud.call("set_prompt", &vslice![text]);
         }
-        let Some(mut menu) = shop else { return };
-        let state = game::dict(c, "shop_state");
-        if !near {
-            if !state.get("open").is_some_and(|v| v.booleanize()) {
-                if let Some(why) = state
-                    .get("closed_message")
-                    .filter(|v| !v.stringify().is_empty())
-                {
-                    if let Some(mut game) = obj(c, "game") {
-                        game.emit_signal("notice", &[why.stringify().to_variant()]);
-                    }
-                }
-            }
-            c.call("close_shop", &[]);
-        } else if let Some(player) = obj(c, "player") {
-            let items = state
-                .get("items")
-                .unwrap_or_else(|| VarArray::new().to_variant());
-            shop::refresh(&mut menu, items, int(&player, "points"));
+        if shop.is_some() {
+            shop::follow(c);
         }
     }
 }

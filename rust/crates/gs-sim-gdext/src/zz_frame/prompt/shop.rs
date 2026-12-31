@@ -5,10 +5,18 @@ use crate::stock::Stock;
 use godot::prelude::*;
 
 static CLIENT: Stock = Stock::new("zz_client.gd", &["_shop_item_state"]);
-static MENU: Stock = Stock::new(
-    "zz_shop_menu.gd",
-    &["refresh", "_current_signature", "_state_of"],
+mod cards;
+static MENU: Stock = Stock::new("zz_shop_menu.gd", &["refresh", "open"]);
+static FITTING: Stock = Stock::new(
+    "zz_client_fitting.gd",
+    &[
+        "close_shop",
+        "_near_trader",
+        "_chat_shown",
+        "_suspend_input",
+    ],
 );
+static ACTION: Stock = Stock::new("zz_client.gd", &["open_shop"]);
 
 fn definition(client: &Obj, id: &StringName) -> Option<Obj> {
     let mut script = client.get_script()?;
@@ -143,11 +151,7 @@ fn signature(menu: &mut Obj) -> i64 {
             continue;
         };
         if item.get("cat").map_or_else(GString::new, |v| v.stringify()) == category {
-            let text = if MENU.own(menu) & 4 != 0 {
-                menu.call("_state_of", vslice![item]).stringify()
-            } else {
-                state(menu, &item)
-            };
+            let text = state(menu, &item);
             states.push(&text);
         }
     }
@@ -169,14 +173,142 @@ pub(super) fn refresh(menu: &mut Obj, items: Variant, money: i64) {
     menu.set("items", &items);
     menu.set("money", &money.to_variant());
     if flag(menu, "visible") {
-        let sig = if MENU.own(menu) & 2 != 0 {
-            menu.call("_current_signature", &[]).to::<i64>()
-        } else {
-            signature(menu)
-        };
-        if sig != int(menu, "_signature") {
-            menu.call("_rebuild", &[]);
+        if signature(menu) != int(menu, "_signature") {
+            cards::rebuild(menu);
         }
+    }
+}
+
+fn near(client: &mut Obj) -> bool {
+    if FITTING.own(client) & 2 != 0 {
+        return client.call("_near_trader", &[]).booleanize();
+    }
+    client
+        .get("_frame")
+        .try_to::<Gd<GSSimZzFrame>>()
+        .ok()
+        .is_some_and(|frame| frame.bind().near_trader(client.clone().cast(), true))
+}
+
+fn receive(client: &mut Obj, json: &GString) {
+    let state: VarDictionary = godot::classes::Json::parse_string(json)
+        .try_to()
+        .unwrap_or_default();
+    client.set("shop_state", &state.to_variant());
+    if let Some(menu) = obj(client, "_shop_menu") {
+        cards::warm(&menu, &items(&state));
+    }
+    follow(client);
+}
+
+fn items(state: &VarDictionary) -> Variant {
+    state
+        .get("items")
+        .unwrap_or_else(|| VarArray::new().to_variant())
+}
+
+pub(super) fn follow(client: &mut Obj) {
+    let Some(mut menu) = obj(client, "_shop_menu").filter(|menu| flag(menu, "visible")) else {
+        return;
+    };
+    let state: VarDictionary = client.get("shop_state").try_to().unwrap_or_default();
+    if !near(client) {
+        if !state.get("open").is_some_and(|v| v.booleanize())
+            && let Some(message) = state
+                .get("closed_message")
+                .filter(|v| !v.stringify().is_empty())
+            && let Some(mut game) = obj(client, "game")
+        {
+            game.emit_signal("notice", vslice![message]);
+        }
+        close(client);
+    } else if let Some(player) = obj(client, "player") {
+        refresh(&mut menu, items(&state), int(&player, "points"));
+    }
+}
+
+fn suspend(client: &mut Obj, held: bool) {
+    if FITTING.own(client) & 8 != 0 {
+        client.call("_suspend_input", vslice![held]);
+    } else {
+        if held {
+            client.set("_aiming", &false.to_variant());
+        }
+        for mut sampler in [
+            obj(client, "_sampler"),
+            obj(client, "player").and_then(|p| obj(&p, "sampler")),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            sampler.set("suspended", &held.to_variant());
+        }
+    }
+}
+
+fn chat(client: &mut Obj, visible: bool) {
+    if FITTING.own(client) & 4 != 0 {
+        client.call("_chat_shown", vslice![visible]);
+    } else if let Some(mut window) = obj(client, "chat").and_then(|chat| obj(&chat, "window")) {
+        window.set("visible", &visible.to_variant());
+    }
+}
+
+pub(crate) fn open(client: &mut Obj) {
+    if !ACTION.extends(client) || ACTION.own(client) != 0 {
+        client.call("open_shop", &[]);
+    } else {
+        show(client);
+    }
+}
+
+fn show(client: &mut Obj) {
+    let Some(mut menu) = obj(client, "_shop_menu") else {
+        return;
+    };
+    if !near(client) {
+        return;
+    }
+    let Some(player) = obj(client, "player") else {
+        return;
+    };
+    for key in ["_using", "_firing", "_aiming"] {
+        client.set(key, &false.to_variant());
+    }
+    suspend(client, true);
+    if let Some(mut platform) = obj(client, "platform") {
+        platform.call("hold_pointer", vslice![StringName::from("shop")]);
+    }
+    chat(client, false);
+    let state: VarDictionary = client.get("shop_state").try_to().unwrap_or_default();
+    let callback = client.callable("_shop_item_state");
+    if !MENU.extends(&menu) || MENU.own(&menu) & 2 != 0 {
+        menu.call(
+            "open",
+            vslice![items(&state), int(&player, "points"), callback],
+        );
+    } else {
+        GSSimZzFrame::open_trader(menu, items(&state), int(&player, "points"), callback);
+    }
+}
+
+pub(crate) fn close(client: &mut Obj) {
+    if !FITTING.extends(client) || FITTING.own(client) & 1 != 0 {
+        client.call("close_shop", &[]);
+    } else {
+        hide(client);
+    }
+}
+
+fn hide(client: &mut Obj) {
+    let Some(mut menu) = obj(client, "_shop_menu").filter(|menu| flag(menu, "visible")) else {
+        return;
+    };
+    menu.set("visible", &false.to_variant());
+    chat(client, true);
+    suspend(client, false);
+    if let Some(mut platform) = obj(client, "platform") {
+        platform.call("release_pointer", vslice![StringName::from("shop")]);
     }
 }
 
@@ -188,12 +320,73 @@ impl GSSimZzFrame {
     }
 
     #[func]
-    fn shop_state(menu: Obj, item: VarDictionary) -> GString {
-        state(&menu, &item)
+    fn open_trader(mut menu: Obj, items: Variant, money: i64, state_fn: Callable) {
+        menu.set("items", &items);
+        menu.set("money", &money.to_variant());
+        menu.set("state_fn", &state_fn.to_variant());
+        menu.set("visible", &true.to_variant());
+        menu.clone().cast::<godot::classes::Node>().move_to_front();
+        cards::rebuild(&mut menu);
+        cards::focus(&menu);
     }
 
     #[func]
-    fn shop_signature(mut menu: Obj) -> i64 {
-        signature(&mut menu)
+    fn refresh_trader(mut menu: Obj, items: Variant, money: i64) {
+        menu.set("items", &items);
+        menu.set("money", &money.to_variant());
+        if flag(&menu, "visible") && signature(&mut menu) != int(&menu, "_signature") {
+            cards::rebuild(&mut menu);
+        }
+    }
+
+    #[func]
+    fn buy_selected(mut menu: Obj) {
+        let id = menu.get("selected").stringify();
+        if !id.is_empty() {
+            menu.emit_signal("buy_requested", vslice![id]);
+        }
+    }
+
+    #[func]
+    fn shop_received(json: GString, mut client: Obj) {
+        receive(&mut client, &json);
+    }
+
+    #[func]
+    fn shop_changed(mut client: Obj) {
+        let Some(mut shop) = obj(&client, "game").and_then(|g| obj(&g, "shop")) else {
+            return;
+        };
+        #[cfg(feature = "figure")]
+        let json = crate::zz::loot::shop::state(&mut shop);
+        #[cfg(not(feature = "figure"))]
+        let json = shop.call("state_json", &[]).stringify();
+        receive(&mut client, &json);
+    }
+
+    #[func]
+    fn buy_item(id: GString, mut client: Obj) {
+        if let Some(mut bridge) = obj(&client, "bridge").filter(|_| !flag(&client, "_offline")) {
+            bridge.call("ask_buy", vslice![id]);
+        } else if let (Some(mut shop), Some(mut player)) = (
+            obj(&client, "game").and_then(|g| obj(&g, "shop")),
+            obj(&client, "player"),
+        ) {
+            #[cfg(feature = "figure")]
+            crate::zz::loot::shop::buy(&mut shop, &mut player, &id);
+            #[cfg(not(feature = "figure"))]
+            shop.call("buy", vslice![player, id]);
+            follow(&mut client);
+        }
+    }
+
+    #[func]
+    fn show_trader(mut client: Obj) {
+        show(&mut client);
+    }
+
+    #[func]
+    fn hide_trader(mut client: Obj) {
+        hide(&mut client);
     }
 }
