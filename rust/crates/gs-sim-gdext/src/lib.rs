@@ -920,6 +920,7 @@ mod puddle;
 mod pvs;
 #[cfg(feature = "ragdoll")]
 mod ragdoll;
+mod bounded_buffer;
 mod random;
 #[cfg(feature = "rank")]
 mod rank;

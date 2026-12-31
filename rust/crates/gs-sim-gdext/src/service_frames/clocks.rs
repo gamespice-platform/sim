@@ -50,34 +50,13 @@ fn telemetry(node: &mut Obj, delta: f64) {
         "gs_bounded_buffer.gd",
         &["size", "take", "_compact", "_release"],
     );
-    if TELEMETRY.own(node) & 2 != 0
-        || !BUFFER.extends(&queue)
-        || BUFFER.own(&queue) != 0
-        || flag(&queue, "_weighed")
-    {
+    if TELEMETRY.own(node) & 2 != 0 || !BUFFER.extends(&queue) || BUFFER.own(&queue) != 0 {
         node.call("flush", &[]);
         return;
     }
-    let items = queue.get("_items").to::<VarArray>();
-    let head = whole(&queue, "_head") as usize;
-    let remaining = items.len().saturating_sub(head);
-    if remaining == 0 {
+    let batch = crate::bounded_buffer::take(&mut queue, whole(&config, "batch_size"));
+    if batch.is_empty() {
         return;
-    }
-    let size = whole(&config, "batch_size");
-    let count = if size <= 0 {
-        remaining
-    } else {
-        remaining.min(size as usize)
-    };
-    let batch: VarArray = items.iter_shared().skip(head).take(count).collect();
-    let end = head + count;
-    if 2 * end >= items.len() {
-        let rest: VarArray = items.iter_shared().skip(end).collect();
-        queue.set("_items", &rest.to_variant());
-        queue.set("_head", &0i64.to_variant());
-    } else {
-        queue.set("_head", &(end as i64).to_variant());
     }
     node.emit_signal("batch_ready", vslice![batch]);
 }
