@@ -21,6 +21,7 @@ static RENDER: Stock = Stock::new(
         "_draw_projectiles",
         "_draw_monsters",
         "_draw_beacons",
+        "_on_rider_changed",
     ],
 );
 static GRID: Stock = Stock::new("gs_2d_grid.gd", &["query_rect"]);
@@ -235,6 +236,22 @@ fn draw(mut node: Obj, item: Gd<CanvasItem>) {
             let i = row as usize;
             let p = places.as_slice();
             if let Some(monster) = all.get(p[i] as usize) {
+                let avatar = monster.try_to::<Obj>().ok();
+                let current = avatar
+                    .as_ref()
+                    .and_then(|m| crate::any_dict::element(&node.get("_riders")).get(&m.get("id")))
+                    .and_then(|v| v.try_to::<Gd<Node2D>>().ok());
+                if let (Some(avatar), Some(mut rider)) = (avatar, current)
+                    && own & 4096 == 0
+                    && rider.is_class("GSSimHungryRiderNode")
+                    && avatar.get("avatar") == rider.get("avatar")
+                {
+                    crate::hunger_canvas::rider::resize(
+                        &mut rider,
+                        (p[i + 3] * 0.55).clamp(10., 90.),
+                    );
+                    continue;
+                }
                 node.call(
                     "_on_rider_changed",
                     vslice![

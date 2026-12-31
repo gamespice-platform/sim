@@ -3,6 +3,7 @@
 //! The script picks the colours and the order of the layers. Avatars stay its nodes: `monsters` answers where each
 //! rider sits.
 
+pub(crate) mod rider;
 use crate::hunger::{read, v2, vector};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{CanvasItem, Font, Node2D, Time};

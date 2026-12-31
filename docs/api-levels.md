@@ -1113,3 +1113,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1108 | Use native overlay lifecycle, browser cooldown and keyboard actions. |
 | 1109 | Port nav and spawn editor input, ray picking and marker fading. |
 | 1110 | Move vehicle HUD, Airdrift inputs and replay crosshairs into Rust. |
+| 1111 | Draw, scale and animate Hungario riders natively. |
