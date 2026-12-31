@@ -97,7 +97,7 @@ fn frequency(director: &Gd<Object>, k: &Keys) -> f64 {
 impl GSSimDisasters {
     /// `GSDisasterDirector.step`. It holds no borrow, since what the script starts may come back here.
     #[func]
-    fn director_step(mut director: Gd<Object>, delta: f64) {
+    pub(crate) fn director_step(mut director: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimDisasters.director_step");
         KEYS.with(|k| {
             let Some(mut manager) = held::<Object>(&director, &k.manager) else {

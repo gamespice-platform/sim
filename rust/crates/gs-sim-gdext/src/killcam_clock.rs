@@ -176,7 +176,7 @@ impl GSSimKillcam {
                 let over = pos >= to || elapsed >= read(&cam, &k.max_seconds);
                 // A handler of the frame may have skipped the rest already.
                 if over && read::<i64>(&cam, &k.state) == PLAYING {
-                    cam.call(&k.finish, &[false.to_variant()]);
+                    crate::replay::nodes::finish(&mut cam, false);
                 }
             }
             _ => {}
@@ -186,7 +186,7 @@ impl GSSimKillcam {
     fn start(&self, cam: &mut Gd<Node>) {
         let k = &self.n;
         let Some(ring) = self.ring(cam) else {
-            cam.call(&k.finish, &[true.to_variant()]);
+            crate::replay::nodes::finish(cam, true);
             return;
         };
         let (oldest, newest) = {
@@ -211,7 +211,7 @@ impl GSSimKillcam {
         cam.set(&k.to, &to.to_variant());
         cam.set(&k.from, &from.to_variant());
         if to <= from || left <= 0.0 {
-            cam.call(&k.finish, &[true.to_variant()]);
+            crate::replay::nodes::finish(cam, true);
             return;
         }
         cam.set(&k.pos, &from.to_variant());

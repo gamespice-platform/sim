@@ -38,7 +38,7 @@ impl GSSimReplayPlay {
     /// the last one of a playback. How many it played. The cursor is on the player before each signal, so a listener
     /// may seek, pause or stop; nothing here is borrowed for writing.
     #[func(gd_self)]
-    fn emit_through(this: Gd<Self>, mut player: Gd<Object>, target: i64) -> i64 {
+    pub(crate) fn emit_through(this: Gd<Self>, mut player: Gd<Object>, target: i64) -> i64 {
         crate::calls::hit("GSSimReplayPlay.emit_through");
         let me = this.bind();
         let k = &me.k;

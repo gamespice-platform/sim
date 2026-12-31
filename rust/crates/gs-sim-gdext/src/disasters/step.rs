@@ -496,7 +496,7 @@ impl GSSimDisasters {
     /// `GSDisasterManager.step`: ages every event, runs its kind where the manager has authority, draws its view and ends
     /// it when it is over.
     #[func(gd_self)]
-    fn step(mut this: Gd<Self>, mut manager: Gd<Object>, delta: f64) {
+    pub(crate) fn step(mut this: Gd<Self>, mut manager: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimDisasters.step");
         {
             let mut me = this.bind_mut();
@@ -600,7 +600,7 @@ impl GSSimDisasters {
 
     /// `GSDisasterManager.shake_at`: the strongest event or pulse at a point, 0 to 1.
     #[func(gd_self)]
-    fn shake_at(this: Gd<Self>, manager: Gd<Object>, at: Vector3) -> f64 {
+    pub(crate) fn shake_at(this: Gd<Self>, manager: Gd<Object>, at: Vector3) -> f64 {
         crate::calls::hit("GSSimDisasters.shake_at");
         let mut best = 0.0_f64;
         KEYS.with(|k| {

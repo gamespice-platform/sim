@@ -314,7 +314,7 @@ impl GSSimDisasters {
 
     /// `GSDisasterShake.step`: offsets the camera by its manager's shake where it stands.
     #[func(gd_self)]
-    fn shake(_this: Gd<Self>, mut node: Gd<Object>, delta: f64) {
+    pub(crate) fn shake(_this: Gd<Self>, mut node: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimDisasters.shake");
         KEYS.with(|k| {
             let Some(mut camera) = held::<Camera3D>(&node, &k.camera) else {
@@ -325,6 +325,14 @@ impl GSSimDisasters {
             let strength: f64 = read(&node, &k.strength);
             let amount = held::<Object>(&node, &k.manager).map_or(0.0, |mut manager| {
                 let at = camera.get_global_position();
+                static MANAGER: crate::stock::Stock =
+                    crate::stock::Stock::new("gs_disaster_manager.gd", &["shake_at"]);
+                if MANAGER.extends(&manager) && MANAGER.own(&manager) == 0 {
+                    return held::<GSSimDisasters>(&manager, &StringName::from("_native"))
+                        .map_or(0., |native| {
+                            GSSimDisasters::shake_at(native, manager, at) * strength
+                        });
+                }
                 let shake = manager.call(&k.shake_at, &[at.to_variant()]);
                 shake.try_to_relaxed::<f64>().unwrap_or_default() * strength
             });

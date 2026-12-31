@@ -2,5 +2,6 @@
 
 mod glue;
 mod log;
+pub(crate) mod nodes;
 mod play;
 mod taps;

@@ -69,7 +69,7 @@ impl GSSimWornTrail {
     /// One frame of [param emitter], a `GSTrailEmitter`: ages the points and records where [param target] is (nothing when
     /// it is gone), then rebuilds the mesh facing the camera.
     #[func]
-    fn follow(&mut self, emitter: Gd<Node3D>, target: Variant, delta: f64) {
+    pub(crate) fn follow(&mut self, emitter: Gd<Node3D>, target: Variant, delta: f64) {
         crate::calls::hit("GSSimWornTrail.follow");
         let target = target.try_to::<Gd<Node3D>>().ok();
         let at = target
@@ -88,7 +88,7 @@ impl GSSimWornTrail {
     /// One frame of [param emitter], a `GSTrailEmitter2D`: ages the points and records where its figure stands, when that
     /// one is seen.
     #[func(gd_self)]
-    fn follow_flat(this: Gd<Self>, emitter: Gd<Node2D>, delta: f64) {
+    pub(crate) fn follow_flat(this: Gd<Self>, emitter: Gd<Node2D>, delta: f64) {
         crate::calls::hit("GSSimWornTrail.follow_flat");
         let at = emitter
             .get_parent()
@@ -261,5 +261,37 @@ impl GSSimWornTrail {
             }
         }
         emitter.queue_redraw();
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=Node3D,init)]
+pub struct GSSimTrailNode {
+    base: Base<Node3D>,
+}
+#[godot_api]
+impl INode3D for GSSimTrailNode {
+    fn physics_process(&mut self, delta: f64) {
+        let node = self.to_gd().upcast::<Node3D>();
+        let _free = self.base_mut();
+        if let Ok(mut trail) = node.get("_native").try_to::<Gd<GSSimWornTrail>>() {
+            let target = node.get("_target");
+            trail.bind_mut().follow(node, target, delta);
+        }
+    }
+}
+#[derive(GodotClass)]
+#[class(base=Node2D,init)]
+pub struct GSSimTrail2DNode {
+    base: Base<Node2D>,
+}
+#[godot_api]
+impl INode2D for GSSimTrail2DNode {
+    fn process(&mut self, delta: f64) {
+        let node = self.to_gd().upcast::<Node2D>();
+        let _free = self.base_mut();
+        if let Ok(trail) = node.get("_native").try_to::<Gd<GSSimWornTrail>>() {
+            GSSimWornTrail::follow_flat(trail, node, delta);
+        }
     }
 }

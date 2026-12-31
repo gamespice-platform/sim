@@ -117,3 +117,59 @@ impl GSSimDisasters {
         self.pulses.push((at, amount.clamp(0.0, 1.0), 0.0));
     }
 }
+
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimDisasterNode {
+    base: Base<Node>,
+}
+#[godot_api]
+impl INode for GSSimDisasterNode {
+    fn physics_process(&mut self, delta: f64) {
+        static DIRECTOR: crate::stock::Stock =
+            crate::stock::Stock::new("gs_disaster_director.gd", &["step"]);
+        static MANAGER: crate::stock::Stock =
+            crate::stock::Stock::new("gs_disaster_manager.gd", &["step"]);
+        let mut node = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        let director = DIRECTOR.extends(&node);
+        if (if director {
+            DIRECTOR.own(&node)
+        } else {
+            MANAGER.own(&node)
+        }) != 0
+        {
+            node.call("step", vslice![delta]);
+            return;
+        }
+        let Ok(native) = node.get("_native").try_to::<Gd<GSSimDisasters>>() else {
+            return;
+        };
+        if director {
+            GSSimDisasters::director_step(node, delta);
+        } else {
+            GSSimDisasters::step(native, node, delta);
+        }
+    }
+}
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimDisasterShakeNode {
+    base: Base<Node>,
+}
+#[godot_api]
+impl INode for GSSimDisasterShakeNode {
+    fn process(&mut self, delta: f64) {
+        static SHAKE: crate::stock::Stock =
+            crate::stock::Stock::new("gs_disaster_shake.gd", &["step"]);
+        let mut node = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        if SHAKE.own(&node) != 0 {
+            node.call("step", vslice![delta]);
+            return;
+        }
+        if let Ok(native) = node.get("_shake_native").try_to::<Gd<GSSimDisasters>>() {
+            GSSimDisasters::shake(native, node, delta);
+        }
+    }
+}
