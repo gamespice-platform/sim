@@ -971,3 +971,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 966 | Handle Zombie Zone persistent hazards, bomb, lightning and pool visuals in Rust. |
 | 967 | Prepare bot pickup columns, cache weapon ratings and bind native world routes and ladders. |
 | 968 | Move stomp, grenade effects, blind duration and cloud lifetimes into Rust. |
+| 969 | Handle Zombie Zone pin and release, tongue meshes, cameras and HUD shouts in Rust. |

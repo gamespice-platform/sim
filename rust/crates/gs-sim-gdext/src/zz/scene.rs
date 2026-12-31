@@ -533,7 +533,7 @@ impl GSSimZombieScene {
 
     /// Draws a tongue of [param pieces] from [param holder]'s mouth to [param victim], [param knot] at the chest.
     #[func]
-    fn tongue(
+    pub(crate) fn tongue(
         &mut self,
         victim: Gd<Node3D>,
         holder: Gd<Node3D>,
@@ -550,7 +550,7 @@ impl GSSimZombieScene {
     }
 
     #[func]
-    fn cut(&mut self, victim: Gd<Node3D>) {
+    pub(crate) fn cut(&mut self, victim: Gd<Node3D>) {
         crate::calls::hit("GSSimZombieScene.cut");
         let id = victim.instance_id();
         self.tongues.retain_mut(|t| {
@@ -564,13 +564,13 @@ impl GSSimZombieScene {
 
     /// Keeps [param view], [param tall] metres high, in front of the camera until its [param holder] goes.
     #[func]
-    fn hold_at_lens(&mut self, view: Gd<Node3D>, holder: Gd<Node3D>, tall: f64) {
+    pub(crate) fn hold_at_lens(&mut self, view: Gd<Node3D>, holder: Gd<Node3D>, tall: f64) {
         crate::calls::hit("GSSimZombieScene.hold_at_lens");
         self.lens = Some(Lens { view, holder, tall });
     }
 
     #[func]
-    fn leave_lens(&mut self) {
+    pub(crate) fn leave_lens(&mut self) {
         crate::calls::hit("GSSimZombieScene.leave_lens");
         self.lens = None;
     }

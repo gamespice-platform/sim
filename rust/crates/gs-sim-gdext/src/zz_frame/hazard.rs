@@ -213,7 +213,7 @@ fn cloud(
                 .ok()
         };
         if let Some(mut cloud) = cloud {
-            cloud.reparent(node);
+            cloud.reparent(&*node);
             let mut tween = cloud.create_tween();
             tween.tween_interval(seconds);
             tween.tween_callback(&cloud.callable("queue_free"));

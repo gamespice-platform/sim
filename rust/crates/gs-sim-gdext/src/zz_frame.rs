@@ -10,6 +10,7 @@ mod grips;
 mod hands;
 mod hazard;
 mod hud;
+mod pins;
 pub(crate) mod prompt;
 mod sentry;
 pub(crate) mod slide;
