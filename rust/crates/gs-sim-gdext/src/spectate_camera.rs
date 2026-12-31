@@ -248,7 +248,7 @@ impl GSSimSpectateCamera {
     /// Where the camera of [param key], a viewer of [param manager] (a `GSSpectatorManager`), is now; identity for one that
     /// watches nothing or whose target has no pose.
     #[func(gd_self)]
-    fn camera(this: Gd<Self>, manager: Gd<Object>, key: GString) -> Transform3D {
+    pub(crate) fn camera(this: Gd<Self>, manager: Gd<Object>, key: GString) -> Transform3D {
         crate::calls::hit("GSSimSpectateCamera.camera");
         Self::shot(this, &manager, &key).unwrap_or(Transform3D::IDENTITY)
     }

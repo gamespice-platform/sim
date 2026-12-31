@@ -461,6 +461,23 @@ impl GSSimRoundFrame {
             Some(mut marker) if wanted => {
                 marker.set(&self.n.local_view, &local.to_variant());
                 marker.set_global_position(at);
+                #[cfg(any(
+                    feature = "playlot",
+                    feature = "airdrift",
+                    feature = "buses",
+                    feature = "deathrun",
+                    feature = "witches",
+                    feature = "survivors"
+                ))]
+                crate::player_present::beacon::advance(&mut marker, view.delta);
+                #[cfg(not(any(
+                    feature = "playlot",
+                    feature = "airdrift",
+                    feature = "buses",
+                    feature = "deathrun",
+                    feature = "witches",
+                    feature = "survivors"
+                )))]
                 marker.call(&self.n.advance, &[view.delta.to_variant()]);
             }
             _ => {

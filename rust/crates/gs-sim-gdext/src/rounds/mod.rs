@@ -147,7 +147,7 @@ impl GSSimRoundFrame {
     /// Colours a side past the first [param teams] by a hue of its own number, [param step] of the wheel apart, instead
     /// of by the palette.
     #[func]
-    fn solo_hues(&mut self, step: f64, saturation: f64, value: f64, teams: i64) {
+    pub(crate) fn solo_hues(&mut self, step: f64, saturation: f64, value: f64, teams: i64) {
         crate::calls::hit("GSSimRoundFrame.solo_hues");
         self.hues = Some(Hues {
             step,
@@ -159,7 +159,7 @@ impl GSSimRoundFrame {
 
     /// The colours a developer's own rule gives, by player id: they go before the palette's. Empty for the stock rule.
     #[func]
-    fn paint(&mut self, colours: VarDictionary) {
+    pub(crate) fn paint(&mut self, colours: VarDictionary) {
         crate::calls::hit("GSSimRoundFrame.paint");
         self.painted = colours;
     }
@@ -169,7 +169,7 @@ impl GSSimRoundFrame {
     /// the camera is behind.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn frame(
+    pub(crate) fn frame(
         &mut self,
         players: AnyArray,
         sides: VarDictionary,
@@ -245,7 +245,7 @@ impl GSSimRoundFrame {
     /// Puts the torch of every player but the own one onto the [param crowd] of beams. [param allowed] is whether this
     /// map lets anybody carry one, and [param own_eye] whether the camera is the own player's eye.
     #[func]
-    fn lights(
+    pub(crate) fn lights(
         &mut self,
         players: VarDictionary,
         own: Option<Obj>,
@@ -332,8 +332,8 @@ impl GSSimRoundFrame {
         let riding = self.has(RIDERS) && field(body, &self.n.riding).unwrap_or(false);
         if !copied
             && !riding
-            && let Some(mut controller) = field::<Obj>(body, &self.n.controller)
-            && let Ok(drawn) = controller.call(&self.n.render_state, &[]).try_to::<Obj>()
+            && let Some(controller) = field::<Obj>(body, &self.n.controller)
+            && let Ok(drawn) = render_state(controller, &self.n.render_state).try_to::<Obj>()
             && let Some(at) = field::<Vector3>(&drawn, &self.n.position)
         {
             return at;
@@ -343,6 +343,27 @@ impl GSSimRoundFrame {
             .map(|node| node.get_global_position())
             .unwrap_or(Vector3::ZERO)
     }
+}
+
+pub(crate) fn render_state(mut controller: Obj, method: &StringName) -> Variant {
+    #[cfg(all(
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present"
+    ))]
+    return crate::player_controller::controller_draw::render_state(controller);
+    #[cfg(not(all(
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present"
+    )))]
+    controller.call(method, &[])
 }
 
 /// The players that are in the scene.

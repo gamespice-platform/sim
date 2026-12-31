@@ -64,7 +64,13 @@ impl GSSimStrikeBolts {
     /// One frame for `view`: `stage.strikes` holds `{tick, at}`, `now` is the match tick. Calls `view._draw_bolt(at)`,
     /// which returns `[column, light or null]`, and `view._end_bolt(light, column)`. True when the stage has any strikes.
     #[func]
-    fn step(&mut self, view: Gd<Node3D>, stage: Gd<Object>, now: i64, delta: f64) -> bool {
+    pub(crate) fn step(
+        &mut self,
+        view: Gd<Node3D>,
+        stage: Gd<Object>,
+        now: i64,
+        delta: f64,
+    ) -> bool {
         crate::calls::hit("GSSimStrikeBolts.step");
         let mut view = view;
         // Old bolts first, so a pooled node handed back this frame is never touched by the bolt that had it.

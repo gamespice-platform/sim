@@ -63,7 +63,7 @@ impl GSSimEyeLight {
     /// whether [param map_id] allows flashlights.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn step(
+    pub(crate) fn step(
         &mut self,
         mut flash: Gd<Object>,
         mut crowd: Gd<Object>,

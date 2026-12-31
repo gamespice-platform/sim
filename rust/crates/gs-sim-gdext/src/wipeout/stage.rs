@@ -131,7 +131,7 @@ pub(super) fn boxes(stage: &Obj) -> Array<Aabb> {
     all
 }
 
-fn time(stage: &mut Obj, seconds: f64) {
+pub(super) fn time(stage: &mut Obj, seconds: f64) {
     stage.set("_posed_time", &seconds.to_variant());
     stage.set("_posed_tick", &(-2147483648i64).to_variant());
     if let Some(mut wrapper) = child(stage, "_deck")

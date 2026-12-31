@@ -59,7 +59,7 @@ pub struct GSSimWipeoutView {
 impl GSSimWipeoutView {
     /// Writes the trigger, the second trigger and the reload key onto [param command], and leaves its other buttons.
     #[func]
-    fn stamp(&self, command: Option<Obj>, fire: bool, alt: bool, reload: bool) {
+    pub(super) fn stamp(&self, command: Option<Obj>, fire: bool, alt: bool, reload: bool) {
         crate::calls::hit("GSSimWipeoutView.stamp");
         let Some(mut command) = command else {
             return;
@@ -78,7 +78,7 @@ impl GSSimWipeoutView {
     /// Fills [param gun] (a `GSWeaponCommand`) from the pressed [param command] and answers its buttons. Without a
     /// command nothing is pressed.
     #[func]
-    fn gun(&self, command: Option<Obj>, mut gun: Obj, slot: i64) -> i64 {
+    pub(super) fn gun(&self, command: Option<Obj>, mut gun: Obj, slot: i64) -> i64 {
         crate::calls::hit("GSSimWipeoutView.gun");
         let (mut buttons, mut yaw, mut pitch) = (0i64, 0.0f64, 0.0f64);
         if let Some(command) = command {
@@ -102,7 +102,7 @@ impl GSSimWipeoutView {
     /// and the drawn position between two ticks [param height] up. Answers `[yaw, pitch, speed, on foot, crouched]`,
     /// or nothing without a controller.
     #[func]
-    fn eye(
+    pub(super) fn eye(
         &self,
         mut rig: Gd<Node3D>,
         player: Obj,
@@ -123,7 +123,7 @@ impl GSSimWipeoutView {
             (yaw.to_radians() + f64::from(punch.y).to_radians()) as f32,
             0.0,
         ));
-        let drawn = controller.call(&self.n.render_state, &[]).try_to::<Obj>();
+        let drawn = crate::rounds::render_state(controller, &self.n.render_state).try_to::<Obj>();
         if let Some(at) = drawn
             .ok()
             .and_then(|drawn| field::<Vector3>(&drawn, &self.n.position))
@@ -145,7 +145,7 @@ impl GSSimWipeoutView {
 
     /// Turns every pickup on the floor by a frame.
     #[func]
-    fn spin(&self, pickups: AnyDictionary, delta: f64) {
+    pub(super) fn spin(&self, pickups: AnyDictionary, delta: f64) {
         crate::calls::hit("GSSimWipeoutView.spin");
         for (_, holder) in pickups.iter_shared() {
             if let Ok(mut holder) = holder.try_to::<Gd<Node3D>>() {
@@ -156,7 +156,13 @@ impl GSSimWipeoutView {
 
     /// The crowd's jumping and the flags' waving at [param seconds] on the client's own clock.
     #[func]
-    fn crowd(&self, materials: AnyArray, flags: AnyArray, excitement: f64, seconds: f64) {
+    pub(super) fn crowd(
+        &self,
+        materials: AnyArray,
+        flags: AnyArray,
+        excitement: f64,
+        seconds: f64,
+    ) {
         crate::calls::hit("GSSimWipeoutView.crowd");
         let excitement = excitement.to_variant();
         for material in materials.iter_shared() {

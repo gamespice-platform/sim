@@ -491,7 +491,7 @@ impl GSSimGameFrame {
     }
 
     /// `GSGameClient.is_input_blocked`, each part by the game's own class where it overrides one.
-    fn blocks(client: &mut Obj) -> bool {
+    pub(crate) fn blocks(client: &mut Obj) -> bool {
         let own = CLIENT.own(client);
         let shown = if own & SHOWN != 0 {
             told(client, "is_shown")

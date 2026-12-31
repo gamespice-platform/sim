@@ -2,7 +2,10 @@
 
 mod after;
 mod bots;
+mod camera;
+mod client;
 mod damage;
+mod draw;
 mod game;
 mod hands;
 #[cfg(feature = "brain")]
@@ -27,6 +30,7 @@ mod race;
 #[cfg(feature = "brain")]
 mod runners;
 mod stage;
+mod ticker;
 mod view;
 pub(crate) mod walk;
 pub(crate) mod watch;
