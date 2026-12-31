@@ -27,11 +27,12 @@ pub(super) struct Item {
 
 fn tagged(def: &Gd<Object>, tag: &str) -> bool {
     def.get("tags")
-        .call("has", &[tag.to_variant()])
-        .booleanize()
+        .to::<Array<StringName>>()
+        .contains(&StringName::from(tag))
 }
 
 /// The fire modes a weapon allows, named, each once (`GSWeaponDef.allowed_fire_modes`).
+#[cfg(not(feature = "weapon"))]
 fn allowed(def: &mut Gd<Object>) -> Vec<String> {
     let names = def.call("allowed_fire_modes", &[]);
     let count = names.call("size", &[]).try_to::<i64>().unwrap_or(0);
@@ -123,8 +124,7 @@ pub(super) fn low_on_ammo(bot: &Bot) -> bool {
 impl Drive {
     pub fn has_primary(&mut self, bot: &Bot) -> bool {
         if self.kept.primary.is_none() {
-            let told: PackedInt64Array =
-                self.ask("_primary_slots", &[]).try_to().unwrap_or_default();
+            let told = super::bots::loadout::primary(&mut self.owner);
             self.kept.primary = Some(told.to_vec());
         }
         let Some(arsenal) = bot.arsenal() else {
@@ -150,15 +150,30 @@ impl Drive {
         if let Some(npc) = threat
             && read::<i64>(&arsenal, "_switch_done_tick") < 0
         {
+            #[cfg(feature = "weapon")]
+            let names = crate::gs_weapon::turn::fire_modes_available(&arsenal)
+                .iter_shared()
+                .map(|mode| MODES.get(mode as usize).copied().unwrap_or("").to_owned())
+                .collect::<Vec<_>>();
+            #[cfg(not(feature = "weapon"))]
             let names = allowed(&mut def);
             let gap = bot.feet.distance_to(Self::place_of(&npc));
             let rule =
                 object(self.owner.get("_fire_modes")).and_then(|of| of.get("rule").try_to().ok());
             let want = mode_for(rule, f64::from(gap), &names);
             if let Some(mode) = want.and_then(|want| MODES.iter().position(|name| *name == want)) {
+                #[cfg(feature = "weapon")]
+                crate::gs_weapon::turn::GSSimArsenalTurn::set_fire_mode(
+                    arsenal.clone(),
+                    mode as i64,
+                );
+                #[cfg(not(feature = "weapon"))]
                 arsenal.call("set_fire_mode", &[(mode as i64).to_variant()]);
             }
         }
+        #[cfg(feature = "weapon")]
+        let mode = crate::gs_weapon::turn::fire_mode(&arsenal);
+        #[cfg(not(feature = "weapon"))]
         let mode = number(&arsenal.call("fire_mode", &[])).unwrap_or(-1.0) as i64;
         if mode != AUTO && self.tick % 6 >= 3 {
             bot.cmd.press(FIRE, false);
@@ -311,10 +326,8 @@ impl Drive {
     }
 
     fn refused(&self, bot: &Bot, id: i64) -> bool {
-        object(self.game.get("spawners")).is_some_and(|mut spawners| {
-            let why = spawners.call("refusal", &[id.to_variant(), bot.who.to_variant()]);
-            !why.to_string().is_empty()
-        })
+        object(self.game.get("spawners"))
+            .is_some_and(|mut spawners| super::bots::loadout::refused(&mut spawners, &bot.who, id))
     }
 
     fn wants(&mut self, bot: &Bot, item: &Item, low: bool) -> bool {
@@ -371,6 +384,9 @@ impl Drive {
         let Some(mut drops) = drops else {
             return Vec::new();
         };
+        if let Some(found) = super::bots::loadout::dropped(&drops) {
+            return found;
+        }
         if number(&drops.call("count", &[])).unwrap_or(0.0) <= 0.0 {
             return Vec::new();
         }

@@ -809,14 +809,13 @@ impl Drive {
         true
     }
 
-    /// What is known of a weapon: asked of the script the first time.
+    /// Cache a weapon assessment over the team drive.
     pub fn fact(&mut self, id: &Variant) -> Fact {
         let name = id.to_string();
         if let Some(fact) = self.kept.facts.get(&name) {
             return fact.clone();
         }
-        let told = self.ask("_weapon_facts", std::slice::from_ref(id));
-        let told: VarDictionary = told.try_to().unwrap_or_default();
+        let told = super::bots::loadout::facts(&mut self.owner, id);
         let fact = Fact {
             known: !told.is_empty(),
             explosive: told.get("explosive").is_some_and(|v| v.booleanize()),

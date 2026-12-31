@@ -333,11 +333,18 @@ fn find_spot(z: &Z, at: Vector3, near: f64, far: f64, need_line: bool) -> Option
     if at == Vector3::INF || z.horde.is_none() {
         return None;
     }
-    let mut data =
+    static BRAIN: Stock = Stock::new("gs_npc_ai_brain_tactics.gd", &["_nav_data"]);
+    static NAV: Stock = Stock::new("gs_npc_nav_graph.gd", &[]);
+    let mut data = if BRAIN.extends(&z.b) && BRAIN.own(&z.b) == 0 {
+        let director = crate::game_frame::obj(&z.b, "director")?;
+        let graph = crate::game_frame::obj(&director, "nav").filter(|nav| NAV.extends(nav))?;
+        crate::game_frame::obj(&graph, "data")?
+    } else {
         z.b.clone()
             .call(&z.k.nav_data, &[])
             .try_to::<Gd<Object>>()
-            .ok()?;
+            .ok()?
+    };
     let points = data.get("points").try_to::<PackedVector3Array>().ok()?;
     static DATA: Stock = Stock::new("gs_npc_nav_data.gd", &["points_within", "_ensure_index"]);
     #[cfg(feature = "navbuild")]

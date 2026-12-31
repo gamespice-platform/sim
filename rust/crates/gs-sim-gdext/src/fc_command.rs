@@ -122,8 +122,37 @@ static AIRDRIFT: Stock = Stock::new(
     ],
 );
 
+const COMMAND_HOOKS: &[&str] = &[
+    "_write",
+    "_read",
+    "_wire_layout",
+    "_wire_names",
+    "_neutralise",
+    "_sanitise",
+];
+static DR: Stock = Stock::new("dr_net_command.gd", COMMAND_HOOKS);
+static SC: Stock = Stock::new("sc_net_command.gd", COMMAND_HOOKS);
+static WO: Stock = Stock::new("wo_net_command.gd", COMMAND_HOOKS);
+static BFH: Stock = Stock::new("bfh_net_command.gd", COMMAND_HOOKS);
+fn arena_command(input: &Obj, mask: u32) -> bool {
+    [&DR, &SC, &WO, &BFH]
+        .iter()
+        .any(|stock| stock.extends(input) && stock.own(input) & mask == 0)
+}
+pub(crate) fn bounded_wire(input: &Obj, name: &GString, value: i64) -> i64 {
+    if !arena_command(input, 1) {
+        return value;
+    }
+    match name.to_string().as_str() {
+        "slot" => value.clamp(0, 7),
+        "view_lag_q" => value.clamp(-1, 4095),
+        "view_back" => value.clamp(-1, 1023),
+        "view_span" => value.clamp(0, 63),
+        _ => value,
+    }
+}
 fn lagged(input: &Obj, mask: u32) -> bool {
-    [&PLAYLOT, &AIRDRIFT, &HS, &MM]
+    [&PLAYLOT, &AIRDRIFT, &HS, &MM, &DR, &SC]
         .iter()
         .any(|stock| stock.extends(input) && stock.own(input) & mask == 0)
 }
@@ -188,6 +217,39 @@ pub(crate) fn packs(input: &Obj) -> bool {
 /// The movement command followed by the weapon, lag bracket and target tuples.
 #[cfg(feature = "net_bits")]
 pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArray)> {
+    if arena_command(input, 14) {
+        let mut rows = vec![
+            15., 10., -1., 1., 9., 12., 0., 0., 4., 9., -90., 90., 0., 8., 0., 0.,
+        ];
+        let mut names = vec!["move:move", "move:yaw", "move:pitch", "move:buttons"];
+        if !BFH.extends(input) {
+            rows.extend([0., 3., 0., 0., 1., 0., 0., 0.]);
+            names.extend([
+                "slot",
+                if WO.extends(input) {
+                    "grab"
+                } else if DR.extends(input) {
+                    "use"
+                } else {
+                    "aim"
+                },
+            ]);
+        }
+        if DR.extends(input) {
+            rows.extend([1., 0., 0., 0.]);
+            names.push("aim");
+        }
+        if DR.extends(input) || SC.extends(input) {
+            rows.extend([
+                14., 4., 0., 0., 0., 12., 0., 0., 14., 2., 0., 0., 0., 10., 0., 0., 0., 6., 0., 0.,
+            ]);
+            names.extend(["", "view_lag_q", "", "view_back", "view_span"]);
+        }
+        return Some((
+            PackedFloat64Array::from(rows.as_slice()),
+            names.into_iter().map(GString::from).collect(),
+        ));
+    }
     if TPL.extends(input) && TPL.own(input) & 14 == 0 {
         return Some((
             PackedFloat64Array::from([15., 8., -1., 1.]),
@@ -347,6 +409,21 @@ pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArr
 }
 
 pub(crate) fn neutralise(input: &mut Obj) -> bool {
+    if arena_command(input, 16) {
+        let Ok(mut steps) = input.get("move").try_to::<Obj>() else {
+            return false;
+        };
+        steps.set("move", &Vector2::ZERO.to_variant());
+        steps.set("buttons", &0i64.to_variant());
+        if WO.extends(input) {
+            input.set("grab", &false.to_variant());
+        }
+        if DR.extends(input) {
+            input.set("use", &false.to_variant());
+            clear_view(input);
+        }
+        return true;
+    }
     if TPL.extends(input) && TPL.own(input) & 16 == 0 {
         input.set("move", &Vector2::ZERO.to_variant());
         return true;
@@ -509,6 +586,31 @@ pub(crate) fn sanitise(input: &mut Obj, rate: i64) -> bool {
         input.set("delta", &delta.to_variant());
         crate::gs_2d::command::sanitise(&mut command, 1200.);
         return true;
+    }
+    if arena_command(input, 32) {
+        return KEYS.with(|k| {
+            let Some(mut steps) = held::<Object>(input, &k.move_) else {
+                return false;
+            };
+            let delta = read::<f64>(input, &k.delta).clamp(0., 2. / rate.max(1) as f64);
+            write(input, &k.delta, delta);
+            movement(k, &mut steps);
+            if !BFH.extends(input) {
+                let slot = read::<i64>(input, &k.slot).clamp(0, 7);
+                write(input, &k.slot, slot);
+            }
+            if DR.extends(input) || SC.extends(input) {
+                for (name, min, max) in [
+                    (&k.view_lag_q, -1, 4095),
+                    (&k.view_back, -1, 1023),
+                    (&k.view_span, 0, 63),
+                ] {
+                    let value = read::<i64>(input, name).clamp(min, max);
+                    write(input, name, value);
+                }
+            }
+            true
+        });
     }
     if TPL.extends(input) && TPL.own(input) & 32 == 0 {
         let delta = input

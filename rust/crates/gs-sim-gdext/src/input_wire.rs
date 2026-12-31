@@ -100,7 +100,16 @@ impl Wire {
             {
                 return Some(FieldValue::Int(-1));
             }
-            field_value(&command.rows[row], &value)
+            let field = field_value(&command.rows[row], &value)?;
+            if let FieldValue::Int(n) = field {
+                Some(FieldValue::Int(crate::fc_command::bounded_wire(
+                    input,
+                    &command.names[row],
+                    n,
+                )))
+            } else {
+                Some(field)
+            }
         };
         fields_write::write(w, &command.rows, &self.named, &mut get).then_some(())
     }

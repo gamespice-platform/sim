@@ -3,6 +3,7 @@
 //! One call runs the whole team: the roster is read once, every decision, walk and shot is worked out here,
 //! and each command is written back once. The scripts keep the memory, the personas and the override hooks.
 
+pub(super) mod loadout;
 pub(super) mod paths;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Engine, Script};
