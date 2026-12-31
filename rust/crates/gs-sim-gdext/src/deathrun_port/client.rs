@@ -436,7 +436,7 @@ fn frame(
         course(&mut client, game, net.as_ref());
     }
     if let Some(mut touch) = obj(&client, "_touch") {
-        touch.call("sync", &[]);
+        super::input::sync(&client, &mut touch);
     }
     if let Some(net) = net.as_mut() {
         crate::net_frame::interpolate_frame(net);

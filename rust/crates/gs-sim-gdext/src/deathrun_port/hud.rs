@@ -4,6 +4,7 @@ use super::Obj;
 use crate::game_frame::{float, num, obj};
 use crate::game_hud::label;
 use crate::net_glue::{flag, whole};
+use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{ColorRect, Control, Label, Node3D};
 use godot::prelude::*;
@@ -297,4 +298,20 @@ fn bar(hud: &Obj, doc: &AnyDictionary, player: Option<&Obj>) {
     } else {
         Color::from_rgba(0.40, 0.72, 0.95, 0.9)
     });
+}
+
+#[godot_api(secondary)]
+impl super::draw::GSSimDeathrunDraw {
+    /// The crosshair's `alive_source`, asked every frame: whether the player this HUD follows lives.
+    #[func]
+    fn viewer_alive(hud: Obj) -> bool {
+        static PLAYER: Stock = Stock::new("dr_player.gd", &["is_alive"]);
+        obj(&hud, "player").is_some_and(|mut player| {
+            if PLAYER.own(&player) != 0 {
+                player.call("is_alive", &[]).booleanize()
+            } else {
+                obj(&player, "health").is_none_or(|health| flag(&health, "alive"))
+            }
+        })
+    }
 }

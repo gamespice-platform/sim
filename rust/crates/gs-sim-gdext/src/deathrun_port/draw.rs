@@ -176,19 +176,6 @@ impl GSSimDeathrunDraw {
         let shown = KEYS.with(|k| body(k, &mut player, hidden, at, colour, true, &mut posed));
         crowd::answer(i64::from(shown), posed)
     }
-
-    /// One player's beacon (`DrPlayer.present_beacon`). Returns whether it pinged.
-    #[func]
-    fn present_beacon(
-        &self,
-        mut player: Gd<Object>,
-        delta: f64,
-        at: Vector3,
-        local_view: bool,
-    ) -> bool {
-        crate::calls::hit("GSSimDeathrunDraw.present_beacon");
-        KEYS.with(|k| marker(k, &mut player, delta, at, local_view))
-    }
 }
 
 fn body(

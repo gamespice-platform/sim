@@ -13,6 +13,8 @@
 ))]
 pub(crate) mod client;
 pub(crate) mod draw;
+#[cfg(feature = "net_core")]
+mod heard;
 #[cfg(feature = "course")]
 mod drive;
 #[cfg(feature = "course")]

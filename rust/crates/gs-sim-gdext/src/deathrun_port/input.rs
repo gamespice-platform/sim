@@ -3,6 +3,7 @@
 use super::{Obj, client};
 use crate::game_frame::obj;
 use crate::net_glue::{flag, whole};
+use crate::stock::Stock;
 use godot::classes::{
     Input, InputEvent, InputEventJoypadButton, InputEventMouseButton, InputEventMouseMotion,
     InputMap, input::MouseMode,
@@ -196,5 +197,48 @@ pub(super) fn unhandled(host: &mut Obj, event: Event) {
         } else if let Some(sampler) = sampler(host) {
             crate::player_controller::sampler::mouse_motion(sampler, event);
         }
+    }
+}
+
+/// Follows the live sampler and pauses the phone's controls while the cover, a spectated view or a menu has the
+/// screen, once a frame.
+pub(super) fn sync(host: &Obj, touch: &mut Obj) {
+    static PLATFORM: Stock = Stock::new("gs_game_client.gd", &["is_input_blocked"]);
+    let busy = client::covered(host)
+        || client::watching(host).0 != 0
+        || obj(host, "platform").is_some_and(|mut platform| {
+            if !PLATFORM.extends(&platform) || PLATFORM.own(&platform) != 0 {
+                return platform.call("is_input_blocked", &[]).booleanize();
+            }
+            obj(&platform, "_frame").is_some()
+                && crate::game_frame::GSSimGameFrame::blocks(&mut platform)
+        });
+    follow(touch, sampler(host), busy);
+}
+
+fn follow(touch: &mut Obj, sampler: Option<Obj>, busy: bool) {
+    let Some(mut controls) = obj(touch, "controls") else {
+        return;
+    };
+    if let Some(sampler) = sampler
+        && obj(&controls, "sampler").as_ref() != Some(&sampler)
+    {
+        controls.call("setup", &[sampler.to_variant(), touch.get("_layout")]);
+    }
+    if flag(&controls, "paused") != busy {
+        controls.set("paused", &busy.to_variant());
+    }
+    // A use key held into a menu is let go with it.
+    if busy && flag(touch, "_use_down") {
+        touch.call("_pressed", vslice![StringName::from("use"), false]);
+    }
+}
+
+#[godot_api(secondary)]
+impl super::draw::GSSimDeathrunDraw {
+    /// One frame of `DrTouch`, for a caller with no client around it.
+    #[func]
+    fn follow_touch(mut touch: Obj, sampler: Option<Obj>, busy: bool) {
+        follow(&mut touch, sampler, busy);
     }
 }
