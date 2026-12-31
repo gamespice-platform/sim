@@ -1,8 +1,8 @@
 use super::{ArrayMesh, ArrayType, Cone, PrimitiveType, Resource, SOURCE};
 use godot::prelude::*;
 type Corner = ([usize; 3], Vector3);
-const UNIT: [Vector3; 3] = [Vector3::RIGHT, Vector3::UP, Vector3::BACK];
-fn at(points: [Vector3; 3], w: Vector3) -> Vector3 {
+pub(in crate::gs_weapon) const UNIT: [Vector3; 3] = [Vector3::RIGHT, Vector3::UP, Vector3::BACK];
+pub(in crate::gs_weapon) fn at(points: [Vector3; 3], w: Vector3) -> Vector3 {
     points[0] * w.x + points[1] * w.y + points[2] * w.z
 }
 fn split(
@@ -54,7 +54,7 @@ fn empty() -> VarArray {
     );
     arrays
 }
-fn blend(arrays: &VarArray, vertices: &[Corner]) -> VarArray {
+pub(in crate::gs_weapon) fn blend(arrays: &VarArray, vertices: &[Corner]) -> VarArray {
     if vertices.is_empty() {
         return empty();
     }

@@ -736,3 +736,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 731 | Move Zombie Zone loot placement, aging, boxes and kill drops into Rust. |
 | 732 | Move Fatal Contact weapon transfers and replay gun, recoil and camera updates to Rust. |
 | 733 | Move kill accounting, respawn, win checks and Zombie Zone progression into Rust. |
+| 734 | Own weapon stock cuts, sight visibility and reveal passes in Rust. |

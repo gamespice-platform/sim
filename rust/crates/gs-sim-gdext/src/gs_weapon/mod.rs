@@ -74,6 +74,8 @@ mod reload_begin;
 mod reload_phase;
 pub(crate) mod sounds;
 #[cfg(feature = "world_hold")]
+mod stock_cut;
+#[cfg(feature = "world_hold")]
 mod watched;
 pub(crate) mod zee;
 pub(crate) use fired::load_round;

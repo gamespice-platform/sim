@@ -9,7 +9,6 @@ const AW: &str = "res://addons/fc_weapons/view/aw_sight_fit.gd";
 const ZEE: &str = "res://addons/zee_weapons/view/zee_sight_fit.gd";
 const IRON: &str = "res://addons/gs_weapon/view/gs_weapon_iron_sight.gd";
 const OWN: &str = "res://addons/zee_weapons/view/zee_own_sight.gd";
-const STOCK: &str = "res://addons/fc_weapons/view/aw_ads_stock.gd";
 const RULES: &str = "res://addons/fc_weapons/content/aw_ads_rules.gd";
 const ZEE_RULES: &str = "res://addons/zee_weapons/content/zee_ads_rules.gd";
 static FIRST: Stock = Stock::new(
@@ -444,12 +443,18 @@ pub(super) fn line(view: &mut Obj, art: &Obj, zee: bool) {
     if !zee {
         view.set("_ring_fade", &(-1.0f64).to_variant());
         view.get("_rear_rings").to::<Array<Gd<Node3D>>>().clear();
-        if let Some(mut stock) = script(STOCK) {
-            let split = stock.call("split", &vslice![weapon, art.get("ads_cut")]);
-            view.set("_ads_stock", &split);
-            if view.get("_reveal").booleanize() && !split.is_nil() {
-                view.call("_reveal_caps", &vslice![weapon]);
-            }
+        let split = weapon.as_ref().and_then(|root| {
+            super::stock_cut::split(
+                root.upcast_ref(),
+                &crate::any_dict::element(&art.get("ads_cut")),
+            )
+        });
+        view.set("_ads_stock", &split.to_variant());
+        if view.get("_reveal").booleanize()
+            && split.is_some()
+            && let Some(root) = weapon.as_ref()
+        {
+            super::materials::reveal_caps(view, root.clone().upcast());
         }
     }
     let near = view

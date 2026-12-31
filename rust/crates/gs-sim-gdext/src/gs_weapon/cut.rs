@@ -12,7 +12,7 @@ const AW: &str = "res://addons/fc_weapons/view/aw_sight_cut.gd";
 const ZEE: &str = "res://addons/zee_weapons/view/zee_sight_cut.gd";
 const SOURCE: &str = "aw_cut_source";
 const PLUG: &str = "sight_plug";
-mod clip;
+pub(super) mod clip;
 fn script(zee: bool) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(if zee { ZEE } else { AW }).ok()
 }

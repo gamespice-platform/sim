@@ -21,6 +21,7 @@ static FIRST: Stock = Stock::new(
         "_set_reveal",
         "_set_view_tints",
         "_part_material",
+        "_reveal_caps",
     ],
 );
 static SECOND: Stock = Stock::new(
@@ -105,11 +106,84 @@ fn finish(
             tiers.call("register", &vslice![material]);
         }
         if view.get("_reveal").booleanize() && material.get("next_pass").is_nil() {
-            view.call("_add_reveal_pass", &vslice![material]);
+            add_reveal(view, material);
         }
     }
 }
 
+fn add_reveal(view: &mut Obj, base: &mut Gd<BaseMaterial3D>) {
+    if FIRST.own(view) & 4 != 0 {
+        view.call("_add_reveal_pass", &vslice![base]);
+        return;
+    }
+    let Some(script) = script(AW) else { return };
+    base.set("render_priority", &127i64.to_variant());
+    base.set("stencil_mode", &3i64.to_variant());
+    base.set("stencil_reference", &1i64.to_variant());
+    base.set("stencil_compare", &0i64.to_variant());
+    base.set("stencil_flags", &2i64.to_variant());
+    let Some(mut hidden) = base
+        .duplicate()
+        .and_then(|v| v.try_cast::<BaseMaterial3D>().ok())
+    else {
+        return;
+    };
+    hidden.set("render_priority", &0i64.to_variant());
+    hidden.set("no_depth_test", &true.to_variant());
+    hidden.set("stencil_flags", &1i64.to_variant());
+    hidden.set("stencil_compare", &5i64.to_variant());
+    script
+        .get("_reveal_passes")
+        .to::<VarDictionary>()
+        .set(&*base, &hidden);
+    base.set(
+        "next_pass",
+        &if script.get("_reveal_on").booleanize() {
+            hidden.to_variant()
+        } else {
+            Variant::nil()
+        },
+    );
+}
+pub(super) fn reveal_caps(view: &mut Obj, root: Gd<Node>) {
+    if FIRST.own(view) & 64 != 0 {
+        view.call("_reveal_caps", &vslice![root]);
+        return;
+    }
+    let Some(script) = script(AW) else { return };
+    let seen = script.get("_reveal_passes").to::<VarDictionary>();
+    for node in root
+        .find_children_ex("*")
+        .type_("MeshInstance3D")
+        .owned(false)
+        .done()
+        .iter_shared()
+    {
+        let Ok(mut mesh) = node.try_cast::<MeshInstance3D>() else {
+            continue;
+        };
+        let Some(source) = mesh.get_mesh() else {
+            continue;
+        };
+        for i in 0..source.get_surface_count() {
+            let Some(mut cap) = source
+                .surface_get_material(i)
+                .and_then(|v| v.try_cast::<BaseMaterial3D>().ok())
+            else {
+                continue;
+            };
+            if cap.get("resource_name").stringify() != "ads_cap"
+                || mesh.get_surface_override_material(i).is_some()
+            {
+                continue;
+            }
+            if !seen.contains_key(&cap) {
+                add_reveal(view, &mut cap);
+            }
+            mesh.set_surface_override_material(i, &cap);
+        }
+    }
+}
 fn material(view: &mut Obj, source: Option<Mat>, zee: bool) -> Option<Mat> {
     let hooks = if zee { &SECOND } else { &FIRST };
     if hooks.own(view) & 2 != 0 {
@@ -314,6 +388,14 @@ pub(crate) fn reveal(view: &mut Model, on: bool) {
 type Model = Gd<Node3D>;
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    #[func]
+    fn reveal_material(mut view: Obj, mut base: Gd<BaseMaterial3D>) {
+        add_reveal(&mut view, &mut base)
+    }
+    #[func]
+    fn reveal_caps(mut view: Obj, root: Gd<Node>) {
+        reveal_caps(&mut view, root)
+    }
     #[func]
     fn model_material(mut view: Obj, source: Option<Mat>, zee: bool) -> Option<Mat> {
         material(&mut view, source, zee)
