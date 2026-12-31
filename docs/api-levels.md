@@ -1121,3 +1121,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1116 | Move browser ranking, filtering and listing validation to native code. |
 | 1117 | Schedule procedural generation steps and frame budgets natively. |
 | 1118 | Draw native pack previews from the shared menu. |
+| 1119 | Render timer cards, split progress and zone guides natively. |

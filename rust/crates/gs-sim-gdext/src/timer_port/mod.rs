@@ -1,6 +1,8 @@
 //! `GSSimGhost`: gs-timer's replay playback. The frames are read off the `GSTimerReplay` once and
 //! stay here; a rendered frame is one call for the clock and one for the pose.
 
+mod hud;
+mod zone;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
