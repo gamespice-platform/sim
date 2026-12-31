@@ -1,7 +1,7 @@
 //! GameSpice FX's per-frame and per-shot code.
 
 mod beacon;
-mod beam;
+pub(crate) mod beam;
 pub(crate) mod blood;
 pub(crate) mod body;
 mod decal_idle;

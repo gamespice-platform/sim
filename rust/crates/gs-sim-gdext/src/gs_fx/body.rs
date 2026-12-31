@@ -1,6 +1,6 @@
 //! Native fire and electrical effects, with one shared shader noise texture.
 mod arcs;
-mod fire;
+pub(crate) mod fire;
 
 use godot::classes::{
     Image, ImageTexture, Node3D, OmniLight3D, RandomNumberGenerator, Script, image::Format,

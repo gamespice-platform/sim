@@ -284,7 +284,7 @@ fn play(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3, volu
     manager.call("play_at", vslice![id, at, volume]);
 }
 
-fn cue(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3) {
+pub(crate) fn cue(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3) {
     play(audio, kind, what, at, 1.);
 }
 

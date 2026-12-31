@@ -90,7 +90,7 @@ impl IMeshInstance3D for GSSimFxBeam {
 impl GSSimFxBeam {
     /// Lays the beam between two points in the world; hidden when they are one.
     #[func]
-    fn set_ends(&mut self, from: Vector3, to: Vector3) {
+    pub(crate) fn set_ends(&mut self, from: Vector3, to: Vector3) {
         crate::calls::hit("GSSimFxBeam.set_ends");
         let Some(mut holder) = self.holder() else {
             return;

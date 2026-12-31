@@ -43,6 +43,21 @@ fn particles(
     additive: bool,
     size: f32,
 ) -> Gd<CpuParticles3D> {
+    let p = bare_particles(amount, life, colour, additive, size);
+    node.add_child(&p);
+    node.get("_emitters")
+        .to::<Array<Gd<CpuParticles3D>>>()
+        .push(&p);
+    p
+}
+
+pub(crate) fn bare_particles(
+    amount: i32,
+    life: f64,
+    colour: Color,
+    additive: bool,
+    size: f32,
+) -> Gd<CpuParticles3D> {
     let mut p = CpuParticles3D::new_alloc();
     p.set_amount(amount.max(2));
     p.set_lifetime(life);
@@ -76,10 +91,6 @@ fn particles(
     quad.set_material(&mat);
     p.set_mesh(&quad);
     p.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-    node.add_child(&p);
-    node.get("_emitters")
-        .to::<Array<Gd<CpuParticles3D>>>()
-        .push(&p);
     p
 }
 
