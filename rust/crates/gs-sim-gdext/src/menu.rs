@@ -6,6 +6,7 @@ mod launch;
 mod layout;
 #[cfg(feature = "present")]
 mod net_stat;
+pub(crate) mod overlays;
 mod panels;
 mod scoreboard;
 use crate::game_frame::obj;
@@ -168,7 +169,7 @@ fn pointer(menu: &mut Obj) {
         && !busy(menu)
     {
         menu.set("_lock_seen", &false.to_variant());
-        menu.call("open", &[]);
+        overlays::show(menu, &StringName::new());
     }
 }
 
@@ -195,17 +196,16 @@ fn closed(menu: &mut Obj, event: &Gd<InputEvent>, escape: bool, score: bool) -> 
         if let Some(mut board) = obj(menu, "scoreboard") {
             scoreboard::close(&mut board);
         }
-        menu.call("open", &[]);
+        overlays::show(menu, &StringName::new());
         return true;
     }
-    for (field, method) in [
-        ("help_action", "open_help"),
-        ("theme_action", "cycle_theme"),
-    ] {
-        if action(menu, event, field) {
-            menu.call(method, &[]);
-            return true;
-        }
+    if action(menu, event, "help_action") {
+        overlays::help(menu);
+        return true;
+    }
+    if action(menu, event, "theme_action") {
+        menu.call("cycle_theme", &[]);
+        return true;
     }
     for (panel, field) in [
         ("maps", "maps_action"),
@@ -286,7 +286,7 @@ fn handle(menu: &mut Obj, event: Gd<InputEvent>) -> bool {
         };
         if field == "picker" {
             if !escape
-                && panel.get("tabs").call("size", &[]).to::<i64>() > 1
+                && panel.get("tabs").to::<VarArray>().len() > 1
                 && action(menu, &event, "modes_action")
                 && let Some(mut maps) = obj(menu, "maps")
             {
@@ -296,7 +296,7 @@ fn handle(menu: &mut Obj, event: Gd<InputEvent>) -> bool {
                 return true;
             }
             if !escape && !action(menu, &event, "_picker_close") {
-                panel.call("key", vslice![key.get_keycode()]);
+                overlays::picker(&mut panel, key.get_keycode());
                 return true;
             }
         }
@@ -306,7 +306,7 @@ fn handle(menu: &mut Obj, event: Gd<InputEvent>) -> bool {
                     controls::close(&mut panel, field == "team_screen")
                 }
                 _ => {
-                    panel.call("close", &[]);
+                    overlays::close(&mut panel);
                 }
             }
         }
@@ -321,7 +321,7 @@ fn handle(menu: &mut Obj, event: Gd<InputEvent>) -> bool {
         }
     }
     if escape && let Some(mut panel) = obj(menu, "screen").filter(|node| opened(node.clone())) {
-        panel.call("close", &[]);
+        overlays::close(&mut panel);
     }
     true
 }

@@ -349,7 +349,7 @@ pub(super) fn unhandled(c: &mut Obj, event: Gd<InputEvent>) {
     }
     if cancel {
         if let Some(mut settings) = obj(c, "settings") {
-            settings.call("open", &[]);
+            crate::menu::overlays::settings(&mut settings);
         }
         return;
     }
