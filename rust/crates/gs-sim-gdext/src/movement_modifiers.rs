@@ -144,6 +144,27 @@ fn apply(motor: &mut Obj, state: &mut Obj, id: &StringName, add: bool) -> bool {
 pub struct GSSimFpsModifiers {}
 #[godot_api]
 impl GSSimFpsModifiers {
+    /// `GSFpsAdminModifiers._step_of`: the admin speed (or gravity) step of [param steps] that [param controller] is on, else 1.
+    #[func]
+    fn step_of(mut controller: Obj, steps: PackedFloat64Array, speed: bool) -> f64 {
+        crate::calls::hit("GSSimFpsModifiers.step_of");
+        // No modifier at all is the usual case, and every step's name is built only to be found absent.
+        let bare = obj(&controller, "state")
+            .is_none_or(|state| state.get("modifiers").to::<Array<Vector2i>>().is_empty());
+        if bare {
+            return 1.0;
+        }
+        let kind = if speed { "speed" } else { "gravity" };
+        steps
+            .as_slice()
+            .iter()
+            .copied()
+            .find(|step| {
+                let id = format!("admin_{kind}_{}", (step * 100.0).round() as i64);
+                has(&mut controller, &StringName::from(&id))
+            })
+            .unwrap_or(1.0)
+    }
     #[func]
     fn has_modifier(&self, mut motor: Obj, state: Obj, id: StringName) -> bool {
         contains(&mut motor, &state, &id)
