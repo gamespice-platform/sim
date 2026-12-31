@@ -773,6 +773,9 @@ impl GSSimFcEventWire {
 #[path = "dispatch.rs"]
 mod dispatch;
 pub(crate) use dispatch::dispatch;
+#[cfg(feature = "motor")]
+#[path = "aim.rs"]
+pub(crate) mod aim;
 #[cfg(all(feature = "motor", feature = "weapon"))]
 #[path = "knife_wire.rs"]
 pub(crate) mod knife_wire;

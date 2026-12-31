@@ -540,7 +540,15 @@ impl GSSimFcRewind {
                 shooter.to_variant(),
                 view_tick.to_variant(),
             ];
-            let mut then = feet_fn.as_ref().map_or(Variant::nil(), |f| f.call(&args));
+            let mut then = feet_fn.as_ref().map_or(Variant::nil(), |f| {
+                #[cfg(feature = "net_core")]
+                if let Some(value) =
+                    super::event_wire::aim::target(f, id, shooter, view_tick, false)
+                {
+                    return value;
+                }
+                f.call(&args)
+            });
             let mut crouch = -1.0;
             let mut why = GString::new();
             if then.is_nil() {
@@ -549,7 +557,12 @@ impl GSSimFcRewind {
                 }
                 then = game.call(&k.ring_feet, &[args[0].clone(), args[2].clone()]);
             } else if let Some(f) = &crouch_fn {
-                crouch = f.call(&args).try_to().unwrap_or(-1.0);
+                #[cfg(feature = "net_core")]
+                let value = super::event_wire::aim::target(f, id, shooter, view_tick, true)
+                    .unwrap_or_else(|| f.call(&args));
+                #[cfg(not(feature = "net_core"))]
+                let value = f.call(&args);
+                crouch = value.try_to().unwrap_or(-1.0);
             }
             let Ok(feet) = then.try_to::<Vector3>() else {
                 if noted {

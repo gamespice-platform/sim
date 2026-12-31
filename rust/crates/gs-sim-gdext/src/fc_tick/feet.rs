@@ -90,7 +90,7 @@ fn older(back: i64, span: i64, sent: i64, tick: i64, lag: f64) -> i64 {
     older
 }
 
-fn mover(bridge: &Gd<Object>, id: i64) -> Option<Gd<Object>> {
+pub(crate) fn mover(bridge: &Gd<Object>, id: i64) -> Option<Gd<Object>> {
     let all = NAMES.with(|k| read_dict(bridge, &k.behaviours));
     all.get(id)?.try_to().ok()
 }
@@ -182,7 +182,7 @@ pub(crate) fn remote_for(feet: &Callable, other: i64, id: i64, tick: i64) -> Var
     feet.call(&vslice![other, id, tick])
 }
 
-fn remote(bridge: &Gd<Object>, other: i64, id: i64, tick: i64) -> Variant {
+pub(crate) fn remote(bridge: &Gd<Object>, other: i64, id: i64, tick: i64) -> Variant {
     let Some(mover) = mover(bridge, id) else {
         return Variant::nil();
     };
@@ -211,7 +211,7 @@ fn remote(bridge: &Gd<Object>, other: i64, id: i64, tick: i64) -> Variant {
     answer
 }
 
-fn at(bridge: &Gd<Object>, other: i64, view: View) -> Variant {
+pub(crate) fn at(bridge: &Gd<Object>, other: i64, view: View) -> Variant {
     let [tick, older, span] = view;
     let Some(net) = object(bridge, "net") else {
         return Variant::nil();
@@ -321,7 +321,7 @@ impl GSSimFcFeet {
     }
 
     #[func]
-    fn older(&self, mover: Gd<Object>, tick: i64, lag: f64) -> i64 {
+    pub(crate) fn older(&self, mover: Gd<Object>, tick: i64, lag: f64) -> i64 {
         NAMES.with(|k| {
             older(
                 read(&mover, &k.last_view_back),
