@@ -760,3 +760,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 755 | Move NPC steering, avoidance, character refresh and crowd queries into Rust. |
 | 756 | Move live weapon cache, barrel support, muzzle fittings and Zee material lift into Rust. |
 | 757 | Merge live arena weapon models and handle headless textures in Rust. |
+| 758 | Move navigation search caching and directed traversal links into Rust. |

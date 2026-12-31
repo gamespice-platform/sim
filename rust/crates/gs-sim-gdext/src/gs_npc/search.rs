@@ -1,6 +1,7 @@
 //! A batch of queued NPC paths. Godot objects stay on the main thread. Worker chunks read
 //! the same immutable, filter-specific graph and return only point ids and counters.
 use crate::navline::GSSimNavLine;
+pub(crate) mod graph;
 use crate::navpoints::{GSSimNavPoints, v3};
 use crate::navsearch::GSSimNavSearch;
 use crate::stock::Stock;
@@ -251,36 +252,7 @@ fn leg_memo(astar: &mut Gd<AStar3D>) -> VarDictionary {
 }
 
 fn engine(nav: &mut Obj, data: &Obj, filter: &Variant) -> Option<Gd<AStar3D>> {
-    let cache = nav.get("_native").to::<VarDictionary>();
-    let counts = (
-        data.get("points").to::<PackedVector3Array>().len(),
-        data.get("edges").to::<PackedInt32Array>().len(),
-    );
-    let prefix = if let Ok(f) = filter.try_to::<Obj>() {
-        format!(
-            "{}|{}|{}|{}",
-            f.get("include_flags"),
-            f.get("exclude_flags"),
-            f.get("avoid_cost"),
-            f.get("area_costs")
-        )
-    } else {
-        "-".to_owned()
-    };
-    let key = GString::from(&format!("{prefix}|{}|{}", counts.0, counts.1));
-    if let Some(astar) = cache.get(&key).and_then(|v| v.try_to::<Gd<AStar3D>>().ok()) {
-        if !ZZ.extends(nav)
-            || nav
-                .get("_patched")
-                .to::<VarDictionary>()
-                .contains_key(astar.instance_id().to_i64())
-        {
-            return Some(astar);
-        }
-    }
-    nav.call("_native_for", std::slice::from_ref(filter))
-        .try_to()
-        .ok()
+    graph::engine(nav, data, filter)
 }
 
 fn group(nav: &mut Obj, data: &Obj, items: &[Obj], workers: usize) {
@@ -298,7 +270,7 @@ fn group(nav: &mut Obj, data: &Obj, items: &[Obj], workers: usize) {
                     == Some(godot::classes::Engine::singleton().get_process_frames() as i64))
     });
     if !bound {
-        nav.call("_bind_line", &vslice![astar]);
+        graph::bind(nav, data, &mut astar);
     }
     GSSimNavSearch::prepare(astar.clone(), VarArray::new().upcast_any_array());
     let Ok(native) = astar.get_meta("gs_search").try_to::<Gd<GSSimNavSearch>>() else {
@@ -505,7 +477,7 @@ fn batch(nav: &mut Obj, queries: &AnyArray, workers: i64, single: bool) {
             if filter.get("exclude_flags").to::<i64>() & (1 << 12) == 0 {
                 continue;
             }
-            let relaxed = nav.call("_relaxed", &vslice![filter]);
+            let relaxed = graph::relaxed(nav, &filter);
             item.set("filter", &relaxed);
             retry.push((item, filter, first, partial));
         }

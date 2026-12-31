@@ -9,6 +9,19 @@ use gs_sim_navbuild::line::LineGraph;
 
 static GRAPH: crate::stock::Stock = crate::stock::Stock::new("gs_npc_nav_graph.gd", &["is_ready"]);
 
+fn bind_graph(g: &mut Gd<Object>, filter: &Variant) -> Variant {
+    #[cfg(all(feature = "senses", feature = "npc_ai_think"))]
+    if let Some(data) = crate::game_frame::obj(g, "data")
+        && let Some(mut astar) = crate::gs_npc::search::graph::engine(g, &data, filter)
+    {
+        crate::gs_npc::search::graph::bind(g, &data, &mut astar);
+        return astar.to_variant();
+    }
+    let astar = g.call("_native_for", std::slice::from_ref(filter));
+    g.call("_bind_line", std::slice::from_ref(&astar));
+    astar
+}
+
 /// `GSNpcNavGraph.is_ready`.
 fn graph_ready(g: &mut Gd<Object>) -> bool {
     if GRAPH.own(g) != 0 {
@@ -35,7 +48,7 @@ impl GSSimNavLine {
     /// prune's cut segments as point pairs. False, and nothing kept, when the arrays do not fit together.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn load(
+    pub(crate) fn load(
         &mut self,
         points: PackedVector3Array,
         passable: PackedByteArray,
@@ -118,8 +131,7 @@ impl GSSimNavLine {
                 && line.get("_loaded_frame").try_to::<i64>().unwrap_or(-1)
                     != godot::classes::Engine::singleton().get_process_frames() as i64);
         if stale {
-            let astar = g.call("_native_for", &[filter]);
-            g.call("_bind_line", &[astar]);
+            bind_graph(&mut g, &filter);
         }
         !line.get("_native_line").is_nil()
     }
@@ -133,19 +145,18 @@ impl GSSimNavLine {
         if !g.get("memo_legs").booleanize() || !ready {
             if ready {
                 let filter = g.get("filter");
-                let astar = g.call("_native_for", &[filter]);
-                g.call("_bind_line", &[astar]);
+                bind_graph(&mut g, &filter);
             } else {
                 g.call("_unbind_line", &[]);
             }
             return Variant::nil();
         }
         let filter = g.get("filter");
-        let astar = g.call("_native_for", &[filter]);
+        let astar = bind_graph(&mut g, &filter);
         let Ok(Some(mut search)) = astar.try_to::<Option<Gd<Object>>>() else {
             return Variant::nil();
         };
-        g.get("_line").call("bind", &[g.to_variant(), astar]);
+
         let key = if corridor < 0.0 {
             StringName::from("gs_legs")
         } else {
