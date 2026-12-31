@@ -205,6 +205,10 @@ impl GSSimGameFrame {
             if crate::wipeout::module::tick(&mut module, delta) {
                 return;
             }
+            #[cfg(feature = "survivors")]
+            if crate::zz_rules::module_tick(&mut module, delta) {
+                return;
+            }
             module.call("_game_tick", &[tick, delta.to_variant()]);
         }
     }

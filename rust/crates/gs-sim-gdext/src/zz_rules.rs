@@ -307,7 +307,7 @@ impl GSSimZzRules {
 
     /// `ZzModule._game_tick`.
     #[func]
-    fn game_tick(mut module: Obj, delta: f64, roster_interval: f64) {
+    pub(crate) fn game_tick(mut module: Obj, delta: f64, roster_interval: f64) {
         crate::calls::hit("GSSimZzRules.game_tick");
         crate::zz_npc_threads::follow(&mut module);
         for name in ["vote", "voteban"] {
@@ -323,13 +323,18 @@ impl GSSimZzRules {
         );
         if due {
             module.call("_keep_the_round_full", &[]);
-            module.call("_note_pings", &[]);
+            static MODULE: Stock = Stock::new("zz_module.gd", &["_note_pings"]);
+            if MODULE.own(&module) == 0 {
+                Self::note_pings(module.clone())
+            } else {
+                module.call("_note_pings", &[]);
+            }
         }
     }
 
     /// `ZzModule._note_pings`.
     #[func]
-    fn note_pings(module: Obj) {
+    pub(crate) fn note_pings(module: Obj) {
         crate::calls::hit("GSSimZzRules.note_pings");
         let (Some(world), Some(server)) = (obj(&module, "game"), obj(&module, "server")) else {
             return;
@@ -447,4 +452,14 @@ fn grace_tick(grace: &mut Obj, delta: f64) {
         grace.set("_active", &false.to_variant());
         grace.emit_signal("ended", &[false.to_variant()]);
     }
+}
+
+pub(crate) fn module_tick(module: &mut Obj, delta: f64) -> bool {
+    static MODULE: Stock = Stock::new("zz_module.gd", &["_game_tick"]);
+    if !MODULE.extends(module) || MODULE.own(module) != 0 {
+        return false;
+    }
+    let interval = num(module, "ROSTER_INTERVAL");
+    GSSimZzRules::game_tick(module.clone(), delta, interval);
+    true
 }

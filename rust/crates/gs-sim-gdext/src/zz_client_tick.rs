@@ -1,7 +1,7 @@
 //! `GSSimZzClientTick`: Zombie Zone's client physics tick and the drawn gun's own rig, one call each. The order is
 //! `zz_client.gd`'s and `zz_player.gd`'s; the state stays the scripts' fields.
 
-use godot::classes::Engine;
+use godot::classes::{Engine, INode, Node};
 use godot::prelude::*;
 
 use crate::game_frame::{float, num, obj};
@@ -42,7 +42,7 @@ fn empty(value: &Variant) -> bool {
 
 /// Whether the fire button reaches the hands: not while watching, nor (unless `any`) while something else is carried.
 fn fire_held(client: &mut Obj, any: bool) -> bool {
-    if said(client, "is_spectating") {
+    if crate::zz_asks::is_spectating(client) {
         return false;
     }
     let carries = obj(client, "_items").is_some_and(|items| !empty(&items.get("held")));
@@ -58,7 +58,7 @@ fn fire_held(client: &mut Obj, any: bool) -> bool {
 
 /// What the command says of the sights: the view model's own state, so a toggle reaches the server too.
 fn aim_sent(client: &mut Obj) -> bool {
-    said(client, "_aim_allowed")
+    aim_allowed(client)
         && match obj(client, "view_model") {
             Some(mut hands) => said(&mut hands, "is_aim_held"),
             None => flag(client, "_aiming"),
@@ -78,9 +78,13 @@ fn spent(client: &mut Obj, count: &str, bit: i64) -> i64 {
 /// The hands' bits for this tick, from the held keys.
 fn actions(client: &mut Obj) -> i64 {
     let fire = fire_held(client, true);
-    let mut out = obj(client, "_hands").map_or(0, |mut hands| {
-        float(&hands.call("supply_bits", &[client.to_variant(), fire.to_variant()])) as i64
-    });
+    #[cfg(feature = "zombie")]
+    let mut out = client
+        .get("_hands")
+        .try_to::<Gd<crate::zz_hands::GSSimZzHands>>()
+        .map_or(0, |hands| hands.bind().supply_bits(client.clone(), fire));
+    #[cfg(not(feature = "zombie"))]
+    let mut out = 0;
     for (held, bit) in [
         ("_using", ACT_USE),
         ("_healing", ACT_HEAL),
@@ -112,7 +116,7 @@ fn actions(client: &mut Obj) -> i64 {
 }
 
 /// The game's own buttons in the motor's command.
-fn stamp(client: &mut Obj, command: &mut Obj) {
+pub(crate) fn stamp(client: &mut Obj, command: &mut Obj) {
     let mut buttons = int(command, "buttons");
     for (bit, held) in [
         (BUTTON_FIRE, fire_held(client, false)),
@@ -156,7 +160,7 @@ fn offline(client: &mut Obj) {
     let Some(mut player) = obj(client, "player") else {
         return;
     };
-    if obj(&player, "sampler").is_none() || said(client, "_covered") {
+    if obj(&player, "sampler").is_none() || covered(client) {
         return;
     }
     if obj(&player, "controller").is_some_and(|c| obj(&c, "current_command").is_some()) {
@@ -202,7 +206,7 @@ fn physics(client: &mut Obj, delta: f64) {
     let (Some(mut net), Some(mut bridge)) = (obj(client, "net"), obj(client, "bridge")) else {
         return;
     };
-    if !said(&mut net, "is_running") {
+    if !crate::net_frame::running(&net) {
         return;
     }
     // Snapshots read since the last frame are reconciled before the clock moves: the replay runs to the clock's tick,
@@ -213,10 +217,15 @@ fn physics(client: &mut Obj, delta: f64) {
     };
     // Only the sampling waits under the cover, so the mouse does not pile up a turn behind it.
     let ticks = crate::net_clock_frame::advance(&clock, delta);
-    if said(client, "_covered") {
+    if covered(client) {
         return;
     }
     let made = match obj(client, "_sampler") {
+        #[cfg(feature = "motor")]
+        Some(sampler) => {
+            crate::player_controller::sampler::sample_command(sampler, delta).to_variant()
+        }
+        #[cfg(not(feature = "motor"))]
         Some(mut sampler) => sampler.call("sample", &[delta.to_variant()]),
         None => client.call("_idle_move", &[]),
     };
@@ -282,35 +291,48 @@ fn drive(player: &mut Obj, turn: &Turn) -> Variant {
     let Some(rig) = obj(player, "view_rig") else {
         return Variant::nil();
     };
-    let (Some(arsenal), Some(mut turns)) = (obj(&rig, "arsenal"), obj(player, "_turn")) else {
+    let (Some(arsenal), Some(turns)) = (obj(&rig, "arsenal"), obj(player, "_turn")) else {
         return Variant::nil();
     };
     let slot = slot_of(player, turn.slot);
     let state = obj(player, "controller").and_then(|c| obj(&c, "state"));
     let (yaw, pitch) = state.map_or((0.0, 0.0), |s| (num(&s, "yaw"), num(&s, "pitch")));
-    let command = turns.call(
-        "command_for",
-        &[
-            turn.fire.to_variant(),
-            turn.reload.to_variant(),
-            player.call("is_held", &[]),
-            yaw.to_variant(),
-            pitch.to_variant(),
-            slot.to_variant(),
-            arsenal.to_variant(),
-            turn.aim.to_variant(),
-        ],
-    );
-    let pressed = crate::zz_tick::as_obj(&command).map_or(0, |c| int(&c, "buttons"));
-    let hands = obj(player, "_view_hands")
-        .or_else(|| crate::zz_tick::as_obj(&player.call("_load_view_hands", &[])));
-    let Some(mut hands) = hands else {
+    #[cfg(feature = "survivors")]
+    let command = turns
+        .try_cast::<crate::zz_turn::GSSimZzTurn>()
+        .ok()
+        .and_then(|turns| {
+            turns.bind().command_for(
+                turn.fire,
+                turn.reload,
+                held(player),
+                yaw,
+                pitch,
+                slot,
+                Some(arsenal.clone()),
+                turn.aim,
+            )
+        });
+    #[cfg(not(feature = "survivors"))]
+    let command: Option<Obj> = None;
+    let Some(command) = command else {
         return Variant::nil();
     };
-    let outcome = hands.call(
-        "drive",
-        &[rig.to_variant(), command, turn.tick.to_variant()],
-    );
+    let pressed = int(&command, "buttons");
+    let hands = obj(player, "_view_hands")
+        .or_else(|| crate::zz_tick::as_obj(&player.call("_load_view_hands", &[])));
+    let Some(hands) = hands else {
+        return Variant::nil();
+    };
+    #[cfg(feature = "zombie")]
+    let outcome = hands
+        .try_cast::<crate::zz_hands::GSSimZzHands>()
+        .ok()
+        .map_or_else(Variant::nil, |hands| {
+            hands.bind().drive(rig, command, turn.tick)
+        });
+    #[cfg(not(feature = "zombie"))]
+    let outcome = Variant::nil();
     let busy = pressed & GUN_BUSY != 0
         || crate::held_slot::is_reloading(&arsenal)
         || crate::held_slot::is_switching(&arsenal);
@@ -342,7 +364,14 @@ fn correct(player: &mut Obj, magazine: i64, reserve: i64, slot: i64, busy: bool)
         return false;
     }
     let mut changed = false;
-    if said(&mut def, "uses_magazine") && int(&held, "magazine") != magazine {
+    static DEF: crate::stock::Stock =
+        crate::stock::Stock::new("gs_weapon_def.gd", &["uses_magazine"]);
+    let uses = if DEF.extends(&def) && DEF.own(&def) == 0 {
+        int(&def, "magazine") > 0
+    } else {
+        said(&mut def, "uses_magazine")
+    };
+    if uses && int(&held, "magazine") != magazine {
         let kept = magazine.min(int(&def, "magazine")).max(0);
         held.set("magazine", &kept.to_variant());
         changed = true;
@@ -354,7 +383,7 @@ fn correct(player: &mut Obj, magazine: i64, reserve: i64, slot: i64, busy: bool)
     if crate::held_slot::reserve(&arsenal, &kind).unwrap_or(0) != reserve
         && let Some(mut ammo) = obj(&arsenal, "_ammo")
     {
-        ammo.call("set_count", &[kind, reserve.to_variant()]);
+        crate::gs_weapon::carry::set_pool(&mut ammo, &kind, reserve, false);
         changed = true;
     }
     changed
@@ -437,5 +466,107 @@ impl GSSimZzClientTick {
     ) -> bool {
         crate::calls::hit("GSSimZzClientTick.correct_view_rig");
         correct(&mut player, magazine, reserve, slot, busy)
+    }
+}
+
+#[cfg(feature = "survivors")]
+pub(crate) fn held(player: &mut Obj) -> bool {
+    if says_again(player, &["is_held"]) {
+        return said(player, "is_held");
+    }
+    crate::zz_turn::hands_held(player)
+}
+
+fn covered(client: &mut Obj) -> bool {
+    static CLIENT: crate::stock::Stock = crate::stock::Stock::new("zz_client.gd", &["_covered"]);
+    static GATE: crate::stock::Stock = crate::stock::Stock::new("gs_load_gate.gd", &["is_open"]);
+    if CLIENT.own(client) != 0 {
+        return said(client, "_covered");
+    }
+    obj(client, "gate").is_some_and(|mut gate| {
+        if GATE.extends(&gate) && GATE.own(&gate) == 0 {
+            int(&gate, "_state") != 2
+        } else {
+            !said(&mut gate, "is_open")
+        }
+    })
+}
+
+fn aim_allowed(client: &mut Obj) -> bool {
+    static CLIENT: crate::stock::Stock =
+        crate::stock::Stock::new("zz_client.gd", &["_aim_allowed"]);
+    if CLIENT.own(client) != 0 {
+        return said(client, "_aim_allowed");
+    }
+    #[cfg(all(feature = "survivors", feature = "present"))]
+    if let (Ok(frame), Ok(node)) = (
+        client
+            .get("_frame")
+            .try_to::<Gd<crate::zz_frame::GSSimZzFrame>>(),
+        client.clone().try_cast::<Node>(),
+    ) {
+        return frame.bind().aim_allowed(node);
+    }
+    false
+}
+
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimZzClientNode {
+    base: Base<Node>,
+}
+
+#[godot_api]
+impl INode for GSSimZzClientNode {
+    fn physics_process(&mut self, delta: f64) {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        physics(&mut client, delta);
+    }
+
+    #[cfg(all(feature = "survivors", feature = "present"))]
+    fn process(&mut self, delta: f64) {
+        let client = self.to_gd().upcast::<Node>();
+        let _free = self.base_mut();
+        if let Ok(frame) = client
+            .get("_frame")
+            .try_to::<Gd<crate::zz_frame::GSSimZzFrame>>()
+        {
+            frame.bind().process(client, delta);
+        }
+    }
+}
+
+#[godot_api]
+impl GSSimZzClientNode {
+    #[func]
+    fn _stamp(&mut self, mut command: Gd<Object>) {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        stamp(&mut client, &mut command);
+    }
+    #[func]
+    fn _actions(&mut self) -> i64 {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        actions(&mut client)
+    }
+    #[func]
+    fn _aim_sent(&mut self) -> bool {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        aim_sent(&mut client)
+    }
+    #[func]
+    fn _aim_allowed(&mut self) -> bool {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        aim_allowed(&mut client)
+    }
+    #[func]
+    fn _covered(&mut self) -> bool {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        covered(&mut client)
     }
 }

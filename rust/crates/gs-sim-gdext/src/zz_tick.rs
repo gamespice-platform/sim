@@ -1067,3 +1067,34 @@ fn hazards(game: &Obj, delta: f64) {
         part(game, "grenades", "tick", &[]);
     }
 }
+
+#[derive(GodotClass)]
+#[class(base=Node3D,init)]
+pub struct GSSimZzGameNode {
+    base: Base<godot::classes::Node3D>,
+}
+
+#[godot_api]
+impl godot::classes::INode3D for GSSimZzGameNode {
+    fn physics_process(&mut self, delta: f64) {
+        let game = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        GSSimZzTick::physics(game, delta);
+    }
+}
+
+#[godot_api]
+impl GSSimZzGameNode {
+    #[func]
+    fn simulate(&mut self, delta: f64) {
+        let game = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        GSSimZzTick::counted(game, delta);
+    }
+    #[func]
+    fn tick_once(&mut self, tick: i64) {
+        let game = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        GSSimZzTick::tick_once(game, tick);
+    }
+}

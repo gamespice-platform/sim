@@ -554,3 +554,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 549 | Animate Zombie Zone LOD, tracked voices and tongue transforms in native frames. |
 | 550 | Route Zee weapon signals, handling sounds and rig callbacks natively. |
 | 551 | Run wind, gusts, snow, precipitation and Zombie Zone weather snapshots natively. |
+| 552 | Own Zombie Zone game, client frame and physics callbacks and survivor command sampling in Rust. |

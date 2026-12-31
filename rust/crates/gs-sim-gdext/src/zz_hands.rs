@@ -148,7 +148,7 @@ impl GSSimZzHands {
 
     /// The same rule for a client's drawn rig, so its grenade leaves the hand when the server's does.
     #[func]
-    fn drive(&self, mut rig: Gd<Object>, command: Gd<Object>, tick: i64) -> Variant {
+    pub(crate) fn drive(&self, mut rig: Gd<Object>, command: Gd<Object>, tick: i64) -> Variant {
         crate::calls::hit("GSSimZzHands.drive");
         if let Some(mut arsenal) = get_object(&rig, "arsenal") {
             let who = rig.instance_id().to_i64();
@@ -247,7 +247,7 @@ impl GSSimZzHands {
     /// The action bits of the supply in the client's hand (`client._items.held`): the trigger uses it, aim hands one
     /// to the friend looked at. The last one gone puts the gun back with the trigger let go of.
     #[func]
-    fn supply_bits(&self, mut client: Gd<Object>, fire: bool) -> i64 {
+    pub(crate) fn supply_bits(&self, mut client: Gd<Object>, fire: bool) -> i64 {
         crate::calls::hit("GSSimZzHands.supply_bits");
         let Some(mut items) = get_object(&client, "_items") else {
             return 0;

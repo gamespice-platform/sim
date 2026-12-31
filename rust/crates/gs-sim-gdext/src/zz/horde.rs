@@ -461,7 +461,12 @@ impl GSSimZzHorde {
 
     /// The living zombies within [param radius] of [param point], from this tick's [param grid].
     #[func]
-    fn zombies_near(&mut self, grid: Gd<GSSimCrowdGrid>, point: Vector3, radius: f64) -> VarArray {
+    pub(crate) fn zombies_near(
+        &mut self,
+        grid: Gd<GSSimCrowdGrid>,
+        point: Vector3,
+        radius: f64,
+    ) -> VarArray {
         crate::calls::hit("GSSimZzHorde.zombies_near");
         self.look(&grid, point, radius);
         let mut out = VarArray::new();

@@ -1256,7 +1256,7 @@ pub(crate) fn drive_team(game: &Gd<Object>, delta: f64) {
     }
 }
 
-pub(super) fn wall_ray(game: &Gd<Object>) -> Option<Gd<GSSimSightRay>> {
+pub(crate) fn wall_ray(game: &Gd<Object>) -> Option<Gd<GSSimSightRay>> {
     use crate::game_frame::obj;
     use crate::stock::Stock;
     static GAME: Stock = Stock::new("zz_game.gd", &["wall_ray", "clear_between"]);

@@ -164,7 +164,7 @@ impl GSSimZzPresent {
     /// Every survivor of [param players] for one frame; the caller flushes the two batches. Returns how many were drawn.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn frame(
+    pub(crate) fn frame(
         &self,
         players: VarDictionary,
         own: Option<Gd<Object>>,

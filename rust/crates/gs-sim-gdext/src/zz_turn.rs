@@ -50,7 +50,7 @@ fn holstered(player: &mut Gd<Object>) -> bool {
 }
 
 /// `ZzPlayer.is_held`: hands pinned, busy or full.
-fn hands_held(player: &mut Gd<Object>) -> bool {
+pub(crate) fn hands_held(player: &mut Gd<Object>) -> bool {
     holstered(player)
         || (read::<i64>(player, "pinned_by") != 0 && player.get("pin_kind").to_string() != "grab")
         || !player.get("using").to_string().is_empty()
@@ -177,7 +177,7 @@ impl GSSimZzTurn {
     /// `ZzWeapons.command_for`: the command of one tick from what the player asks, nothing while the hands are held.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn command_for(
+    pub(crate) fn command_for(
         &self,
         fire: bool,
         reload: bool,

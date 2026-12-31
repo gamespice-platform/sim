@@ -144,7 +144,7 @@ impl GSSimZzFrame {
 
     /// One rendered frame of the client.
     #[func]
-    fn process(&self, client: Gd<Node>, delta: f64) {
+    pub(crate) fn process(&self, client: Gd<Node>, delta: f64) {
         crate::calls::hit("GSSimZzFrame.process");
         let mut c: Obj = client.clone().upcast();
         let game = obj(&c, "game");
@@ -215,7 +215,7 @@ impl GSSimZzFrame {
 
     /// Whether the Aim key counts.
     #[func]
-    fn aim_allowed(&self, client: Gd<Node>) -> bool {
+    pub(crate) fn aim_allowed(&self, client: Gd<Node>) -> bool {
         crate::calls::hit("GSSimZzFrame.aim_allowed");
         let mut c: Obj = client.upcast();
         let ours = flag(&c, "pointer_forced")
@@ -232,7 +232,7 @@ impl GSSimZzFrame {
         };
         if !crate::zz_survivor::is_alive(&player)
             || crate::zz_survivor::is_down(&player)
-            || asks(&mut player, "is_held")
+            || crate::zz_client_tick::held(&mut player)
         {
             return false;
         }
@@ -378,9 +378,9 @@ impl GSSimZzFrame {
         let game = obj(c, "game");
         let player = obj(c, "player");
         let watched = self.watched(c, spectating);
-        let own_legs = c.call("_own_legs", &[]);
+        let own_legs = own_legs(c);
         let mut net = obj(c, "net");
-        let networked = net.as_mut().is_some_and(|n| asks(n, "is_running"));
+        let networked = net.as_ref().is_some_and(crate::net_frame::running);
         if let Some(net) = net.as_mut().filter(|_| networked) {
             crate::net_frame::interpolate_frame(net);
         }
@@ -392,10 +392,21 @@ impl GSSimZzFrame {
             };
             controller.set("render_clock", &clock);
         }
-        let (Some(mut game), Some(mut native)) = (game, self.s.presenter.clone()) else {
+        let (Some(mut game), Some(native)) = (game, self.s.presenter.clone()) else {
             return;
         };
-        let colour = game.call("side_colour", std::slice::from_ref(&self.s.survivors_side));
+        static GAME: crate::stock::Stock = crate::stock::Stock::new("zz_game.gd", &["side_colour"]);
+        let colour = if GAME.extends(&game) && GAME.own(&game) == 0 {
+            game.get("TEAM_COLOURS")
+                .try_to::<Array<Color>>()
+                .ok()
+                .and_then(|colours| colours.get(0))
+                .unwrap_or_default()
+        } else {
+            game.call("side_colour", std::slice::from_ref(&self.s.survivors_side))
+                .try_to()
+                .unwrap_or_default()
+        };
         let camera = player
             .as_ref()
             .and_then(|p| p.clone().try_cast::<Node>().ok())
@@ -405,22 +416,24 @@ impl GSSimZzFrame {
         let batch = self.s.survivor_batch.clone();
         let tags = self.s.tag_batch.clone();
         let first_person = !flag(c, "third_person");
-        native.call(
-            "frame",
-            &[
-                game.get("players"),
-                player.to_variant(),
-                first_person.to_variant(),
-                delta.to_variant(),
-                watched,
+        if let (Ok(native), Ok(players)) = (
+            native.try_cast::<crate::zz_present::GSSimZzPresent>(),
+            game.get("players").try_to(),
+        ) {
+            native.bind().frame(
+                players,
+                player,
+                first_person,
+                delta,
+                watched.try_to().unwrap_or_default(),
                 own_legs,
-                networked.to_variant(),
+                networked,
                 colour,
-                camera.is_some().to_variant(),
+                camera.is_some(),
                 batch.to_variant(),
                 tags.to_variant(),
-            ],
-        );
+            );
+        }
         if let Some(mut tags) = tags {
             tags.call("flush", &[camera.to_variant(), delta.to_variant()]);
         }
@@ -804,7 +817,7 @@ impl GSSimZzFrame {
         let mut cue = Vector3::ZERO;
         let mut fov = 0.0;
         if let Some(mut motion) = obj(c, "_motion") {
-            if third || is_down || asks(&mut player, "is_held") {
+            if third || is_down || crate::zz_client_tick::held(&mut player) {
                 motion.call("snap", &[]);
             } else {
                 motion.call("advance", &[drawn.to_variant(), delta.to_variant()]);
@@ -851,7 +864,8 @@ impl GSSimZzFrame {
             );
         }
         if let Some(mut model) = obj(c, "view_model") {
-            let shown = !third && !asks(&mut player, "is_held") && num(c, "_end_weight") < 0.3;
+            let shown =
+                !third && !crate::zz_client_tick::held(&mut player) && num(c, "_end_weight") < 0.3;
             model.set("visible", &shown.to_variant());
         }
     }
@@ -1130,4 +1144,20 @@ impl GSSimZzFrame {
         self.world.set(Some((id, mask)));
         mask
     }
+}
+
+fn own_legs(client: &mut Obj) -> bool {
+    static CLIENT: crate::stock::Stock = crate::stock::Stock::new("zz_client.gd", &["_own_legs"]);
+    if !CLIENT.extends(client) || CLIENT.own(client) != 0 {
+        return client.call("_own_legs", &[]).booleanize();
+    }
+    let Some(mut settings) = obj(client, "settings").and_then(|v| obj(&v, "settings")) else {
+        return false;
+    };
+    let Some(body) = crate::zz_tick::global("GSOwnBodySetting") else {
+        return false;
+    };
+    settings
+        .call("get_bool", &[body.get("KEY"), body.get("DEFAULT")])
+        .booleanize()
 }

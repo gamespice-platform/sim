@@ -568,7 +568,7 @@ fn gated(node: &Gd<Node>) -> bool {
 /// `ZzPlayer.sample_input`: the command this machine's own input makes for `delta` seconds, given to the motor. Under
 /// the load gate's cover the body runs with its input off.
 pub(crate) fn sample_input(player: &Gd<Object>, delta: f64) {
-    let Some(mut sampler) = KEYS.with(|k| alive::<Object>(player, &k.sampler)) else {
+    let Some(sampler) = KEYS.with(|k| alive::<Object>(player, &k.sampler)) else {
         return;
     };
     let node = player.clone().try_cast::<Node>().ok();
@@ -578,11 +578,22 @@ pub(crate) fn sample_input(player: &Gd<Object>, delta: f64) {
             made.unwrap_or_default()
         })
     } else {
-        sampler.call("sample", &[delta.to_variant()])
+        crate::player_controller::sampler::sample_command(sampler, delta).to_variant()
     };
     let stamp = player.get("command_stamp").try_to::<Callable>();
     if let Some(stamp) = stamp.ok().filter(Callable::is_valid) {
-        stamp.call(std::slice::from_ref(&command));
+        static CLIENT: crate::stock::Stock = crate::stock::Stock::new("zz_client.gd", &["_stamp"]);
+        if stamp.method_name().is_some_and(|method| method == "_stamp")
+            && stamp.get_bound_arguments_count() == 0
+            && let Some(mut client) = stamp.object()
+            && CLIENT.extends(&client)
+            && CLIENT.own(&client) == 0
+            && let Some(mut command) = as_obj(&command)
+        {
+            crate::zz_client_tick::stamp(&mut client, &mut command);
+        } else {
+            stamp.call(std::slice::from_ref(&command));
+        }
     }
     if let Some(controller) = as_obj(&player.get("controller")) {
         crate::controller_turn::give(&controller, &command);
