@@ -56,6 +56,7 @@ static HELD: Stock = Stock::new(
         "glove_mesh",
         "_on_loosed",
         "_on_cue",
+        "_take_shared",
     ],
 );
 const GRIP: u32 = 1;
@@ -166,7 +167,7 @@ fn hide_limbs(view: &Gd<Node3D>, k: &HeldNames) {
 fn step_shared(view: &mut Gd<Node3D>, k: &HeldNames, stowed: bool) {
     let taken = held::<Object>(view, &k.shared).is_some()
         && read::<StringName>(view, &k.shared_for) == read::<StringName>(view, &k.weapon_id);
-    if !taken && !view.call(&k.take_shared, &[]).booleanize() {
+    if !taken && (HELD.own(view) & 32 == 0 || !view.call(&k.take_shared, &[]).booleanize()) {
         return;
     }
     if let Some(mut worn) =

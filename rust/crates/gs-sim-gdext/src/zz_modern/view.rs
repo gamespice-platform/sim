@@ -10,17 +10,12 @@ use crate::names::{held, names, read, write};
 
 names!(ViewNames {
     pose,
-    weapon_id,
     carrier_speed,
     show_arms,
     rig,
     tick,
     grip,
-    anchor,
     support,
-    kind,
-    hold,
-    reload,
     prop,
     rot,
     slide,
@@ -28,16 +23,13 @@ names!(ViewNames {
     parts = "_parts",
     animated = "_animated",
     arms = "_arms",
-    mag_part = "_mag_part",
     scope_zoom = "_scope_zoom",
     palm = "_palm",
     support_point = "_support",
     one_handed = "_one_handed",
-    hand_kind = "_hand_kind",
     slide_travel = "_slide_travel",
     held_grip = "_grip",
     reload_now = "_reload",
-    reload_for = "_reload_for",
     real_mag = "_real_mag",
 });
 
@@ -99,53 +91,22 @@ fn move_slide(view: &View, held_pose: &pose::Pose, k: &ViewNames) {
     node.set_position(rest + turn * Vector3::new(0.0, 0.0, back as f32));
 }
 
-/// Whether the arms' grip is still the one for this weapon on this node; a script call makes a new one.
-fn same_grip(
-    grip: &Gd<Object>,
-    view: &View,
-    animated: &Gd<Node3D>,
-    one: bool,
-    k: &ViewNames,
-) -> bool {
-    live::<Node3D>(grip, &k.anchor).is_some_and(|a| a == *animated)
-        && read::<StringName>(grip, &k.kind) == read::<StringName>(view, &k.hand_kind)
-        && read::<Vector3>(grip, &k.support).is_finite() != one
-}
-
-/// The hands on the weapon and the magazine change in them.
-fn hands(view: &View, arms: &mut Gd<Node3D>, animated: &Gd<Node3D>, progress: f64, k: &ViewNames) {
-    let palm: Vector3 = read(view, &k.palm);
-    let support: Vector3 = read(view, &k.support_point);
-    let one: bool = read(view, &k.one_handed);
-    let id = view.get(&k.weapon_id);
+/// The model sets up the grip and reload prop at equip time. During a frame the hand only
+/// follows the moving points and samples the active reload.
+fn hands(view: &View, arms: &mut Gd<Node3D>, progress: f64, k: &ViewNames) {
+    let Some(mut grip) = held::<Object>(arms, &k.held_grip) else {
+        return;
+    };
     let running = |arms: &Gd<Node3D>| {
         held::<Object>(arms, &k.reload_now).is_some_and(|mut r| crate::view_reload::running(&mut r))
     };
-    match held::<Object>(arms, &k.held_grip).filter(|g| same_grip(g, view, animated, one, k)) {
-        Some(mut grip) => {
-            write(&mut grip, &k.grip, palm);
-            if !one && !running(arms) {
-                write(&mut grip, &k.support, support);
-            }
-        }
-        None => {
-            arms.call(
-                &k.hold,
-                &[
-                    animated.to_variant(),
-                    id.clone(),
-                    palm.to_variant(),
-                    support.to_variant(),
-                ],
-            );
-        }
-    }
-    if arms.get(&k.reload_for) != id {
-        arms.call(
-            &k.reload,
-            &[id, progress.to_variant(), view.get(&k.mag_part)],
+    write(&mut grip, &k.grip, read::<Vector3>(view, &k.palm));
+    if !read::<bool>(view, &k.one_handed) && !running(arms) {
+        write(
+            &mut grip,
+            &k.support,
+            read::<Vector3>(view, &k.support_point),
         );
-        return;
     }
     let Some(mut reload) = held::<Object>(arms, &k.reload_now) else {
         return;
@@ -187,7 +148,7 @@ fn apply(view: &View, held_pose: &pose::Pose, k: &ViewNames) {
     animated.set_visible(!scoped);
     if let Some(mut arms) = live::<Node3D>(view, &k.arms) {
         arms.set_visible(read::<bool>(view, &k.show_arms) && !scoped);
-        hands(view, &mut arms, &animated, pose::reload(held_pose), k);
+        hands(view, &mut arms, pose::reload(held_pose), k);
     }
 }
 
@@ -197,6 +158,32 @@ pub struct GSSimModernView {}
 
 #[godot_api]
 impl GSSimModernView {
+    #[func]
+    fn switched(&self, from: i64, to: i64, view: Gd<Node3D>) {
+        super::equip::changed(view, Some((from, to)));
+    }
+    #[func]
+    fn carried(&self, view: Gd<Node3D>) {
+        super::equip::changed(view, None);
+    }
+
+    #[func]
+    fn shot(view: Gd<Node3D>, strength: f64, yaw: f64) {
+        super::shot::local(view, strength, yaw);
+    }
+    #[func]
+    fn used(&self, outcome: Option<Gd<Object>>, view: Gd<Node3D>) {
+        super::shot::used(outcome, view);
+    }
+    #[func]
+    fn dry(&self, slot: i64, view: Gd<Node3D>) {
+        super::shot::dry(slot, view);
+    }
+    #[func]
+    fn reload(&self, slot: i64, view: Gd<Node3D>) {
+        super::shot::reload(slot, view);
+    }
+
     /// One frame of a `ZzViewModel`.
     #[func]
     pub(super) fn step(mut view: Gd<Node3D>, delta: f64) {
@@ -223,7 +210,7 @@ impl GSSimModernView {
 
     /// Draws the pose as it stands, without a step: after a shot, a new weapon or a fitting.
     #[func]
-    fn apply(view: Gd<Node3D>) {
+    pub(super) fn apply(view: Gd<Node3D>) {
         crate::calls::hit("GSSimModernView.apply");
         KEYS.with(|k| {
             if let Some(held_pose) = held::<RefCounted>(&view, &k.pose) {
