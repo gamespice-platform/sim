@@ -1,5 +1,7 @@
 //! A cached weapon scene, its model-space box and the muzzle support along any forward vector.
 use super::rig_hooks::GSSimRigHooks;
+pub(super) mod merge;
+mod small;
 use godot::classes::{
     ConfigFile, DisplayServer, FileAccess, MeshInstance3D, PackedScene, ProjectSettings,
     ResourceLoader, Script,
@@ -114,7 +116,7 @@ fn scene(cache: &mut Gd<Script>, path: &GString, zee: bool) -> Option<Gd<PackedS
         if cache.get("shrink_textures_headless").booleanize()
             && DisplayServer::singleton().get_name() == "headless"
         {
-            cache.call("_shrink", &vslice![scene, path]);
+            small::shrink(&scene, path);
         } else if let Ok(mut tiers) =
             godot::tools::try_load::<Script>("res://addons/fc_weapons/art/aw_texture_tiers.gd")
             && !tiers.call("module", &[]).is_nil()

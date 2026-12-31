@@ -1,35 +1,21 @@
 //! Shared attachment mounting, scope visibility and the loaded third-person rocket.
 use super::{materials, matte, rig_hooks::GSSimRigHooks, world_shot, zee};
 use crate::stock::Stock;
-use godot::classes::{BaseMaterial3D, MeshInstance3D, PackedScene, Script};
+use godot::classes::{BaseMaterial3D, MeshInstance3D};
 use godot::prelude::*;
 type Obj = Gd<Object>;
 type Model = Gd<Node3D>;
-const AW: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
 static VIEW: Stock = Stock::new("aw_view_model.gd", &["_show_own_scope", "_add_built"]);
 static WORLD: Stock = Stock::new(
     "aw_world_model.gd",
     &["_show_scope_housing", "_lift_attachments", "_build_seated"],
 );
-fn script(path: &str) -> Option<Gd<Script>> {
-    godot::tools::try_load::<Script>(path).ok()
-}
 pub(super) fn merged(path: &Variant, zee: bool) -> Option<Model> {
     if zee {
-        return super::model_cache::instance(path, true);
+        super::model_cache::instance(path, true)
+    } else {
+        super::model_cache::merge::cached(path)
     }
-    let mut cache = script(AW)?;
-    let field = "_merged";
-    if let Some(scene) = crate::any_dict::element(&cache.get(field))
-        .get(path)
-        .and_then(|v| v.try_to::<Gd<PackedScene>>().ok())
-    {
-        return scene.instantiate()?.try_cast().ok();
-    }
-    cache
-        .call("instantiate_merged", &[path.clone()])
-        .try_to()
-        .ok()
 }
 pub(super) fn sockets(weapon: &Model, art: &Obj) {
     let mut root = weapon.clone();
