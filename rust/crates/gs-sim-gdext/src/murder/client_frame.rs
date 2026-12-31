@@ -15,6 +15,10 @@ static CLIENT: Stock = Stock::new(
         "_drive_spectator_camera",
         "_present_guns",
         "_present_view_model",
+        "_present_hide",
+        "_killcam_frame",
+        "_present_effects",
+        "_present_flashlights",
     ],
 );
 #[derive(GodotClass)]
@@ -31,6 +35,16 @@ fn covered(host: &mut Obj) -> bool {
         return host.call("_covered", &[]).booleanize();
     }
     obj(host, "gate").is_some_and(|mut gate| !gate.call("is_open", &[]).booleanize())
+}
+/// Whether the pointer is the game's: captured. A menu frees it and the platform takes it back.
+fn pointer_ours(host: &mut Obj) -> bool {
+    if CLIENT.own(host) & 2 != 0 {
+        return host.call("_pointer_ours", &[]).booleanize();
+    }
+    captured()
+}
+fn captured() -> bool {
+    Input::singleton().get_mouse_mode() == godot::classes::input::MouseMode::CAPTURED
 }
 fn held(action: &str) -> bool {
     let key = StringName::from(action);
@@ -60,7 +74,7 @@ fn buttons(host: &mut Obj) -> [bool; 3] {
         host.call("_held", &[StringName::from("mm_attack").to_variant()])
             .booleanize()
     } else {
-        host.call("_pointer_ours", &[]).booleanize() && held("mm_attack")
+        pointer_ours(host) && held("mm_attack")
     };
     let attack = (attack && !active || held_touch("attack_held"))
         && !crate::gs_net::spectate::client::status(host, false);
@@ -249,12 +263,37 @@ fn camera(host: &mut Obj) {
     let height = if flag(host, "third_person") {
         num(host, "_rig_height") as f32
     } else {
-        player.call("eye_position", &[]).to::<Vector3>().y - state.get("position").to::<Vector3>().y
+        super::body::eye_height(&mut player, &state) as f32
     };
     let drawn = crate::rounds::render_state(controller, &StringName::from("render_state"));
     if let Ok(drawn) = drawn.try_to::<Obj>() {
         rig.set_global_position(drawn.get("position").to::<Vector3>() + Vector3::UP * height);
     }
+}
+#[cfg(any(
+    feature = "interp",
+    feature = "net_history",
+    feature = "predict",
+    feature = "snapshot"
+))]
+fn spectator_camera(host: &Obj) -> bool {
+    host.get("_client_frame")
+        .try_to::<Gd<crate::gs_client::GSSimClientFrame>>()
+        .is_ok_and(|frame| {
+            frame.bind().spectator_camera(
+                host.clone().cast::<Node>(),
+                StringName::from("mm_roam"),
+            )
+        })
+}
+#[cfg(not(any(
+    feature = "interp",
+    feature = "net_history",
+    feature = "predict",
+    feature = "snapshot"
+)))]
+fn spectator_camera(_host: &Obj) -> bool {
+    false
 }
 #[godot_api]
 impl INode for GSSimMmClient {
@@ -299,49 +338,48 @@ impl INode for GSSimMmClient {
                 ],
             );
         }
-        host.call("_present_hide", &[]);
-        if CLIENT.own(&host) & 32 != 0 {
+        let own = CLIENT.own(&host);
+        if own & 128 != 0 {
+            host.call("_present_hide", &[]);
+        } else {
+            super::client_effects::countdown(&mut host);
+        }
+        if own & 32 != 0 {
             host.call("_present_guns", &[]);
         } else {
             guns(&mut host);
         }
-        host.call("_killcam_frame", &[]);
+        if own & 256 != 0 {
+            host.call("_killcam_frame", &[]);
+        } else {
+            super::client_effects::killcam(&host);
+        }
         if obj(&host, "camera").is_none() || obj(&host, "player").is_none() {
             return;
         }
-        #[cfg(any(
-            feature = "interp",
-            feature = "net_history",
-            feature = "predict",
-            feature = "snapshot"
-        ))]
-        let watching = if CLIENT.own(&host) & 16 == 0
-            && let Ok(frame) = host
-                .get("_client_frame")
-                .try_to::<Gd<crate::gs_client::GSSimClientFrame>>()
-        {
-            frame
-                .bind()
-                .spectator_camera(self.to_gd().upcast(), StringName::from("mm_roam"))
-        } else {
+        let watching = if own & 16 != 0 {
             host.call("_drive_spectator_camera", &[]).booleanize()
+        } else {
+            spectator_camera(&host)
         };
-        #[cfg(not(any(
-            feature = "interp",
-            feature = "net_history",
-            feature = "predict",
-            feature = "snapshot"
-        )))]
-        let watching = host.call("_drive_spectator_camera", &[]).booleanize();
         if !watching {
             camera(&mut host);
-            if CLIENT.own(&host) & 64 != 0 {
+            if own & 64 != 0 {
                 host.call("_present_view_model", &[]);
             } else {
                 hand(&mut host);
             }
         }
-        host.call("_present_effects", &[delta.to_variant()]);
+        if own & 512 != 0 {
+            host.call("_present_effects", &[delta.to_variant()]);
+            return;
+        }
+        if own & 1024 != 0 {
+            host.call("_present_flashlights", &[]);
+        } else {
+            super::client_effects::lights(&mut host);
+        }
+        super::client_effects::heard(&host, delta);
     }
 }
 #[godot_api]
@@ -358,6 +396,17 @@ impl GSSimMmClient {
 
 #[godot_api(secondary)]
 impl GSSimMmClient {
+    /// True while the load gate covers the screen: no input, no prediction sampling.
+    #[func(gd_self)]
+    fn _covered(this: Gd<Self>) -> bool {
+        obj(&this.upcast(), "gate")
+            .is_some_and(|mut gate| !gate.call("is_open", &[]).booleanize())
+    }
+    #[func(gd_self)]
+    fn _pointer_ours(this: Gd<Self>) -> bool {
+        let _ = this;
+        captured()
+    }
     #[func(gd_self)]
     fn is_spectating(this: Gd<Self>) -> bool {
         crate::gs_net::spectate::client::current(&this.upcast(), false)
