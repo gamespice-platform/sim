@@ -34,6 +34,8 @@ static HANDS: Stock = Stock::new(
 );
 static ARMS: Stock = Stock::new("gs_player_view_arms.gd", &["tick"]);
 
+mod rig;
+
 fn recorded(screen: &Script, hash: f32) -> StringName {
     let (Some(roles), Some(art)) = (obj(screen, "_replay_roles"), obj(screen, "_replay_art"))
     else {
@@ -87,7 +89,7 @@ pub(super) fn hold(screen: &Script, hash: f32) {
     if hands.get("_id") == gun.to_variant() && hands.get("_source_art") == art.to_variant() {
         return;
     }
-    if !screen.call("_swap_rig", vslice![gun]).booleanize() {
+    if !rig::swap(&mut screen, &gun, Some(&art), false) {
         crate::gs_weapon::hand_model::equip(&mut hands, Some(art), false);
     }
 }

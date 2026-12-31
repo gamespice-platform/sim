@@ -748,3 +748,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 743 | Route Zombie Zone horde combat, entity lifetime and maker events natively. |
 | 744 | Own live map edits, packet batches and prop updates in Rust. |
 | 745 | Move crosshair sampling, spread easing, sight fade and drawing into Rust. |
+| 746 | Handle replay weapon swaps, grip fitting and arm contacts in Rust. |

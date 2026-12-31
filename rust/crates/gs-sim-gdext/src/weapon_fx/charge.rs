@@ -191,7 +191,7 @@ impl GSSimChargeFx {
     }
 
     #[func]
-    fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         crate::calls::hit("GSSimChargeFx.reset");
         self.charge = 0.0;
         self.shown = 0.0;

@@ -359,7 +359,7 @@ fn key(fit: Option<&Obj>) -> GString {
     GString::from(&text)
 }
 
-pub(super) fn set(model: &mut Obj, fit: Option<Obj>, world: bool) {
+pub(crate) fn set(model: &mut Obj, fit: Option<Obj>, world: bool) {
     let hook = if world { &WORLD } else { &VIEW };
     if !hook.extends(model) || hook.own(model) & 1 != 0 {
         model.call("set_fitting", &vslice![fit]);

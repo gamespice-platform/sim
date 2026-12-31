@@ -1,6 +1,7 @@
 //! `GSSimViewFollow`: a player's own arms on the drawn weapon, one call a frame. It reads the view model, the arms and
 //! the game's tuning statics by name and writes what the arms draw from. `GSSimViewArmsGuard` watches that they draw.
 
+mod grip;
 use crate::mesh_bounds::measure;
 use crate::vehicle_game::{float, num, object};
 use crate::view_magazine::{self, MagazineHand};
@@ -435,7 +436,13 @@ impl GSSimViewFollow {
         )
     }
 
-    fn size_hands(&self, rig: &Gd<Object>, mut model: Gd<Object>, aim: f64, pose: &StringName) {
+    pub(crate) fn size_hands(
+        &self,
+        rig: &Gd<Object>,
+        mut model: Gd<Object>,
+        aim: f64,
+        pose: &StringName,
+    ) {
         if !has(&model, "hands_scale") {
             return;
         }
@@ -464,7 +471,7 @@ impl GSSimViewFollow {
         }
     }
 
-    fn fit_fingers(
+    pub(crate) fn fit_fingers(
         &self,
         rig: &Gd<Object>,
         mut grip: Gd<Object>,
@@ -477,9 +484,7 @@ impl GSSimViewFollow {
         let Some(anchor) = node3(&grip, "anchor") else {
             return;
         };
-        let held = model
-            .and_then(|mut m| m.call("art_hand_grip", &[]).try_to::<AnyDictionary>().ok())
-            .unwrap_or_else(|| VarDictionary::new().upcast_any_dictionary());
+        let held = model.map_or_else(VarDictionary::new, |mut m| grip::art(&mut m));
         let basis = anchor.get_global_basis();
         let to_anchor = turn(basis).inverse();
         let axis = |name: &str| {
@@ -496,12 +501,12 @@ impl GSSimViewFollow {
         grip.set("up", &up.to_variant());
         let radius = held.get("radius").and_then(|v| num(&v)).unwrap_or(0.0)
             * f64::from(basis.col_b().length());
-        let fitted = self.curl.clone().map_or(kind.to_variant(), |mut c| {
-            c.call(
-                "fit",
-                &[rig.to_variant(), kind.to_variant(), radius.to_variant()],
-            )
-        });
+        let fitted = self
+            .curl
+            .as_ref()
+            .and_then(|curl| grip::fit(curl, rig, &kind, radius))
+            .unwrap_or(kind)
+            .to_variant();
         grip.set("kind", &fitted);
     }
 
@@ -515,7 +520,7 @@ impl GSSimViewFollow {
         weight: f64,
     ) -> Option<Vector3> {
         let script = self.script.as_ref()?;
-        let bare = self.curl.clone()?.call("bare", &[grip.get("kind")]);
+        let bare = grip::bare(self.curl.as_ref()?, grip.get("kind"));
         let roll = if bare.to_string() == LAUNCHER_TUBE {
             self.tuned("tube_support_roll")
         } else {
@@ -549,7 +554,7 @@ impl GSSimViewFollow {
     }
 }
 
-fn depth_of(anchor: &Gd<Node3D>) -> f64 {
+pub(crate) fn depth_of(anchor: &Gd<Node3D>) -> f64 {
     if !anchor.is_inside_tree() || anchor.get_name() != "HandsFrame" {
         return 1.0;
     }
@@ -569,7 +574,7 @@ fn depth_of(anchor: &Gd<Node3D>) -> f64 {
     }
 }
 
-fn bounds_of(mut model: Gd<Object>, mut boxes: VarDictionary) -> Option<Aabb> {
+pub(crate) fn bounds_of(mut model: Gd<Object>, mut boxes: VarDictionary) -> Option<Aabb> {
     let weapon = node3(&model, "_weapon").filter(|w| w.is_inside_tree())?;
     // The animated node, the model's child the weapon hangs from: the grips are given in its frame.
     let mut animated = weapon.clone();
@@ -588,10 +593,7 @@ fn bounds_of(mut model: Gd<Object>, mut boxes: VarDictionary) -> Option<Aabb> {
                 boxes.clear();
             }
             // An art with its own clearance box (a mesh whose bounds take in the air behind the grip) names it.
-            let art = model
-                .call("art_clear_box", &[])
-                .try_to::<Aabb>()
-                .unwrap_or_default();
+            let art = grip::box_of(&mut model);
             let own = if art.has_volume() {
                 art
             } else {

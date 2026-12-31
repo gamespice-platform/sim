@@ -126,7 +126,7 @@ pub struct GSSimViewArms {
 impl GSSimViewArms {
     /// The hand kind a held weapon poses with: its art's own id in `kinds`, else its pose's in `poses`, else a rifle.
     #[func]
-    fn hand_kind(
+    pub(crate) fn hand_kind(
         art: Option<Gd<godot::classes::Object>>,
         kinds: AnyDictionary,
         pose: StringName,
