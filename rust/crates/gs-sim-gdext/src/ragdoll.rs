@@ -678,7 +678,7 @@ impl GSSimRagdollPose {
     /// [param limits] is not those six.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn arm(
+    pub(super) fn arm(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         base_inverse: Transform3D,
@@ -729,7 +729,7 @@ impl GSSimRagdollPose {
     /// the two parts, the axis in the upper one, the rest turn, and in [param stops] the angle it
     /// was built at, its least and its most. False (and none kept) when the sizes do not match.
     #[func]
-    fn bends(
+    pub(super) fn bends(
         &mut self,
         uppers: Array<Gd<RigidBody3D>>,
         lowers: Array<Gd<RigidBody3D>>,
@@ -790,7 +790,7 @@ impl GSSimRagdollPose {
     /// two parts, the cone's axis in the first, the second's long axis, the rest turn, and in
     /// [param spans] its swing and its twist. False (and none kept) when the sizes do not match.
     #[func]
-    fn cones(
+    pub(super) fn cones(
         &mut self,
         parents: Array<Gd<RigidBody3D>>,
         children: Array<Gd<RigidBody3D>>,
@@ -854,7 +854,7 @@ impl GSSimRagdollPose {
     /// in the order of [method plan]'s bodies: its size, its middle in the part's frame, and 1 for a
     /// wide one (the trunk, the head, a thick limb). [param mask] is the wall check's. False (and none kept) when the sizes do not match.
     #[func]
-    fn reaches(
+    pub(super) fn reaches(
         &mut self,
         sizes: PackedVector3Array,
         centres: PackedVector3Array,
@@ -911,7 +911,7 @@ impl GSSimRagdollPose {
 
     /// Part [param part]'s speed at the last step, or -1 before its first.
     #[func]
-    fn last_speed(&self, part: i32) -> f64 {
+    pub(super) fn last_speed(&self, part: i32) -> f64 {
         crate::calls::hit("GSSimRagdollPose.last_speed");
         usize::try_from(part)
             .ok()
@@ -1003,7 +1003,7 @@ impl GSSimRagdollPose {
     /// Gives every part a last step before its first note, [param from] to [param to] in the order planned, so the
     /// first [method note_between] has a step to draw within. Ignored unless there is one of each for every part.
     #[func]
-    fn seed_between(&mut self, from: Array<Transform3D>, to: Array<Transform3D>) {
+    pub(super) fn seed_between(&mut self, from: Array<Transform3D>, to: Array<Transform3D>) {
         crate::calls::hit("GSSimRagdollPose.seed_between");
         if from.len() != self.bodies.len() || to.len() != self.bodies.len() {
             return;
@@ -1013,7 +1013,7 @@ impl GSSimRagdollPose {
 
     /// Drops what [method note_between] kept.
     #[func]
-    fn forget_between(&mut self) {
+    pub(super) fn forget_between(&mut self) {
         crate::calls::hit("GSSimRagdollPose.forget_between");
         self.between.clear();
     }
@@ -1034,7 +1034,7 @@ impl GSSimRagdollPose {
     /// Part [param part]'s transform [param fraction] of the way through the last noted step, for the rigid meshes
     /// the script moves itself; the identity for a part never noted.
     #[func]
-    fn between_at(&self, part: i32, fraction: f64) -> Transform3D {
+    pub(super) fn between_at(&self, part: i32, fraction: f64) -> Transform3D {
         crate::calls::hit("GSSimRagdollPose.between_at");
         usize::try_from(part)
             .ok()
@@ -1047,7 +1047,7 @@ impl GSSimRagdollPose {
     /// Takes the rigid meshes that hang on the parts, for [method copies_between]: mesh `i` of [param meshes] is
     /// part [param part_of]`[i]`'s, at [param rest]`[i]` in it. One part's meshes come one after another.
     #[func]
-    fn plan_copies(
+    pub(super) fn plan_copies(
         &mut self,
         part_of: PackedInt32Array,
         meshes: Array<Gd<Node3D>>,

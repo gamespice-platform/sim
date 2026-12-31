@@ -7,6 +7,7 @@
 //! script's own functions in the script's order, and gives the body back to its script until it is ready again.
 //! A body whose script overrides a hook never joins (`GSPlayerRagdoll.can_yard`).
 
+use super::bodies::{hooks, live};
 use super::pass::{
     BRAKE, CAP, CONES, DRIVE, GSSimRagdollFade, JOIN, NOTE, REACH, WALLS, about_fade,
 };
@@ -415,6 +416,9 @@ fn join(
 
 /// The script's answer whether its class leaves the tick to the yard; it keeps the answer itself.
 fn able(k: &Keys, body: &mut Gd<Node>) -> bool {
+    if hooks::stock(body) {
+        return read::<i64>(body, &k.style) != 2;
+    }
     body.call(&k.can_yard, &[]).try_to().unwrap_or(false)
 }
 
@@ -463,7 +467,11 @@ fn tick(
             left = true;
             solo::answer(k, body, &fall.poser, asked, age);
             if !solo::follow(k, body, delta, age) {
-                body.call(&k.note_step, &[]);
+                if hooks::stock(body) {
+                    hooks::note(&mut body.clone().cast());
+                } else {
+                    body.call(&k.note_step, &[]);
+                }
             }
         }
     }
@@ -471,7 +479,11 @@ fn tick(
         return After::Leave;
     }
     if !read::<bool>(body, &k.expiring) && age >= limits.lifetime {
-        body.call(&k.expire, &[limits.fade.to_variant()]);
+        if hooks::stock(body) {
+            live::expire(&mut body.clone().cast(), limits.fade);
+        } else {
+            body.call(&k.expire, &[limits.fade.to_variant()]);
+        }
     }
     if read::<bool>(body, &k.expiring) {
         fade(k, body, age);
@@ -571,7 +583,11 @@ pub(super) fn fade(k: &Keys, body: &mut Gd<Node>, age: f64) {
     let length = read::<f64>(body, &k.fade_len);
     let left = 1.0 - clampf((age - from) / length.max(0.01), 0.0, 1.0);
     if held::<GSSimRagdollFade>(body, &k.fade_of).is_none() {
-        body.call(&k.plan_fade, &[]);
+        if hooks::stock(body) {
+            hooks::fade(&mut body.clone().cast());
+        } else {
+            body.call(&k.plan_fade, &[]);
+        }
     }
     if let Some(mut fade) = held::<GSSimRagdollFade>(body, &k.fade_of) {
         let about = about_fade(left, read(body, &k.fade_pivot));

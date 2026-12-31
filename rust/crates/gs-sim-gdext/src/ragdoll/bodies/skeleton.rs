@@ -183,7 +183,7 @@ impl GSSimRagdollBodies {
     }
 }
 
-fn plan(body: &mut Body) -> Gd<crate::ragdoll::GSSimRagdollPose> {
+pub(in crate::ragdoll) fn plan(body: &mut Body) -> Gd<crate::ragdoll::GSSimRagdollPose> {
     let mut poser = crate::ragdoll::GSSimRagdollPose::new_gd();
     poser.bind_mut().plan_parts(
         body.get("_parts").to(),

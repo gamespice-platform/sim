@@ -59,10 +59,13 @@ fn centre(mesh: &Mesh) -> Vector3 {
 }
 
 pub(super) fn groups(figure: &Gd<Node>, meshes: &Array<Mesh>) -> VarDictionary {
+    group(meshes, |mesh| role_of(figure, &mesh.clone().upcast()))
+}
+pub(super) fn group(meshes: &Array<Mesh>, role_of: impl Fn(&Mesh) -> i64) -> VarDictionary {
     let mut groups = Vec::<(i64, Array<Mesh>)>::new();
     let mut others = Vec::new();
     for mesh in meshes.iter_shared() {
-        let role = role_of(figure, &mesh.clone().upcast());
+        let role = role_of(&mesh);
         if role == 6 {
             others.push(mesh);
             continue;

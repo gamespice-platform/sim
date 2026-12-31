@@ -106,7 +106,11 @@ pub(super) fn new_body(body: &mut Body, role: i64, frame: Transform3D, mass: f64
         rb.set_max_contacts_reported(2);
         rb.connect(
             "body_entered",
-            &body.callable("_on_contact").bindv(&varray![part]),
+            &body
+                .get("_body_native")
+                .to::<Gd<GSSimRagdollBodies>>()
+                .callable("contact")
+                .bindv(&varray![body, part]),
         );
     }
     body.get("_parts").to::<AnyArray>().push(&part.to_variant());

@@ -93,7 +93,7 @@ impl GSSimRagdollPose {
     /// Hands over the joints for [method keep_joined], the trunk's own first: each parent and
     /// child and where the joint sits in each. False (and none kept) when the sizes differ.
     #[func]
-    fn links(
+    pub(super) fn links(
         &mut self,
         parents: Array<Gd<RigidBody3D>>,
         children: Array<Gd<RigidBody3D>>,
@@ -163,7 +163,7 @@ impl GSSimRagdollPose {
     /// every joint's quaternions end to end, [param counts] how many each has. False when they differ.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn drives(
+    pub(super) fn drives(
         &mut self,
         parents: Array<Gd<RigidBody3D>>,
         children: Array<Gd<RigidBody3D>>,

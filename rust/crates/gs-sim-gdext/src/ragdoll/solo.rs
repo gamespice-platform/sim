@@ -2,6 +2,7 @@
 //! one still in one piece, a topple, or any step with an event. The script is asked back for what happens once: the
 //! plan of a new set of parts, a landing, a plank let go, coming to rest, the fade's start.
 
+use super::bodies::{GSSimRagdollBodies, hooks, live, skeleton};
 use super::pass::{BRAKE, CAP, CONES, DRIVE, JOIN, NOTE, REACH, WALLS};
 use super::topple::GSSimRagdollTopple;
 use super::yard::{Keys, Limits, Switches, ceiling, drive_grip, fade, gone, limits_of, list, same};
@@ -71,7 +72,11 @@ pub(super) fn advance(k: &Keys, body: &mut Gd<Node>, delta: f64) {
         && !read::<bool>(body, &k.expiring)
         && age >= read::<f64>(&rules, &k.lifetime)
     {
-        body.call(&k.expire, &[rules.get(&k.fade)]);
+        if hooks::stock(body) {
+            live::expire(&mut body.clone().cast(), read(&rules, &k.fade));
+        } else {
+            body.call(&k.expire, &[rules.get(&k.fade)]);
+        }
     }
     if read::<bool>(body, &k.expiring) {
         fade(k, body, age);
@@ -93,7 +98,11 @@ fn note(k: &Keys, body: &mut Gd<Node>) {
         write(body, &k.steps_noted, noted);
         keeper.bind_mut().note_between();
     } else if !settled || body.is_processing() {
-        body.call(&k.note_step, &[]);
+        if hooks::stock(body) {
+            hooks::note(&mut body.clone().cast());
+        } else {
+            body.call(&k.note_step, &[]);
+        }
     }
 }
 
@@ -101,6 +110,9 @@ fn note(k: &Keys, body: &mut Gd<Node>) {
 fn poser(k: &Keys, body: &mut Gd<Node>) -> Option<Gd<GSSimRagdollPose>> {
     if let Some(poser) = held(body, &k.poser) {
         return Some(poser);
+    }
+    if hooks::stock(body) {
+        return Some(skeleton::plan(&mut body.clone().cast()));
     }
     body.call(&k.plan_native, &[]);
     held(body, &k.poser)
@@ -138,7 +150,11 @@ fn topple(k: &Keys, body: &mut Gd<Node>, delta: f64) {
     let flat = turning.bind_mut().turn_on(delta);
     if flat {
         let pivot = body.get(&k.topple_pivot);
-        body.call(&k.land, &[pivot, 1.0.to_variant()]);
+        if hooks::stock(body) {
+            GSSimRagdollBodies::land(body.clone().cast(), pivot.to(), 1.0);
+        } else {
+            body.call(&k.land, &[pivot, 1.0.to_variant()]);
+        }
         write(body, &k.settled, true);
         body.emit_signal(&k.settled_now, &[]);
     }
@@ -172,7 +188,11 @@ fn keep_tipping(k: &Keys, body: &mut Gd<Node>, delta: f64) {
     {
         let up = node.get_global_basis().col_b().y;
         if f64::from(up) < read::<f64>(body, &k.plank_let_go_up) {
-            body.call(&k.let_go, &[]);
+            if hooks::stock(body) {
+                GSSimRagdollBodies::release_plank(body.clone().cast());
+            } else {
+                body.call(&k.let_go, &[]);
+            }
             return;
         }
     }
@@ -198,7 +218,11 @@ fn keep_tipping(k: &Keys, body: &mut Gd<Node>, delta: f64) {
 /// The wall checks, the rest clock and the bones, and what the step asks for.
 fn step(k: &Keys, body: &mut Gd<Node>, delta: f64, age: f64) {
     if held::<GSSimRagdollPose>(body, &k.poser).is_none() || !read::<bool>(body, &k.armed) {
-        body.call(&k.arm_native, &[]);
+        if hooks::stock(body) {
+            hooks::arm(&mut body.clone().cast());
+        } else {
+            body.call(&k.arm_native, &[]);
+        }
     }
     let Some(mut poser) = held::<GSSimRagdollPose>(body, &k.poser) else {
         return;
@@ -229,7 +253,11 @@ pub(super) fn answer(
             .and_then(|part| part.try_to::<Gd<Object>>().ok())
             .and_then(|part| held::<Node3D>(&part, &k.body))
             .map_or(Vector3::ZERO, |part| part.get_global_position());
-        body.call(&k.land, &[at.to_variant(), hard.to_variant()]);
+        if hooks::stock(body) {
+            GSSimRagdollBodies::land(body.clone().cast(), at, hard);
+        } else {
+            body.call(&k.land, &[at.to_variant(), hard.to_variant()]);
+        }
     }
     let still = poser.bind().rested();
     write(body, &k.still_for, still);
@@ -245,7 +273,11 @@ fn stall_or_settle(k: &Keys, body: &mut Gd<Node>, still: f64, age: f64) {
         && let Some((_, node)) = one_piece(k, body)
         && node.get_global_basis().col_b().y.abs() > STALL_UP
     {
-        body.call(&k.let_go, &[]);
+        if hooks::stock(body) {
+            GSSimRagdollBodies::release_plank(body.clone().cast());
+        } else {
+            body.call(&k.let_go, &[]);
+        }
         return;
     }
     let Some(rules) = held::<Object>(body, &k.rules) else {
@@ -255,7 +287,11 @@ fn stall_or_settle(k: &Keys, body: &mut Gd<Node>, still: f64, age: f64) {
     if still >= read::<f64>(&rules, &k.settle_time)
         || simulated >= read::<f64>(&rules, &k.max_sim_time)
     {
-        body.call(&k.freeze_all, &[]);
+        if hooks::stock(body) {
+            GSSimRagdollBodies::freeze_all(body.clone().cast());
+        } else {
+            body.call(&k.freeze_all, &[]);
+        }
     }
 }
 

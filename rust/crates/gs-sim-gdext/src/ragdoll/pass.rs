@@ -117,7 +117,7 @@ impl GSSimRagdollFade {
     /// Adds a part and its meshes; [param rest] may be shorter than [param copies], and the meshes past its end
     /// only fade.
     #[func]
-    fn part(
+    pub(super) fn part(
         &mut self,
         body: Gd<Node3D>,
         copies: Array<Gd<MeshInstance3D>>,
@@ -137,7 +137,7 @@ impl GSSimRagdollFade {
 
     /// The posed skeleton, its transform when the body was built, and the skinned meshes on it.
     #[func]
-    fn skin(
+    pub(super) fn skin(
         &mut self,
         skeleton: Gd<Node3D>,
         base: Transform3D,

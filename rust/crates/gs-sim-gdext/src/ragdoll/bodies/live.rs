@@ -104,7 +104,7 @@ fn bounds(part: &Obj, node: &Body, skinned: bool) -> f32 {
     low
 }
 
-fn expire(body: &mut Body, seconds: f64) {
+pub(crate) fn expire(body: &mut Body, seconds: f64) {
     if body.get("expiring").booleanize() {
         return;
     }
