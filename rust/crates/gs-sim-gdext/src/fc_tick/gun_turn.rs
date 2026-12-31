@@ -530,7 +530,7 @@ fn refresh(exporter: &mut Obj) -> Option<()> {
     Some(())
 }
 
-/// Where walls are looked for: `fc_rust_walls.gd` tells the world when the space or a switch changed.
+/// Where walls are looked for: the world is told when the space or a switch changed.
 fn tell_walls(guns: &Obj, first: &Obj) {
     let Some(mut walls) = object(guns, "_walls") else {
         return;
@@ -561,9 +561,7 @@ fn tell_walls(guns: &Obj, first: &Obj) {
             world
                 .bind_mut()
                 .set_wall_rules(space.and_then(|world| world.try_cast().ok()), bound);
-            return;
         }
-        walls.call("prepare", &[first.to_variant()]);
     }
 }
 
