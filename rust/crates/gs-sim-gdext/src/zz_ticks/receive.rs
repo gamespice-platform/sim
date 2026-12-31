@@ -599,6 +599,12 @@ impl GSSimZzNetworkNode {
         built_prefix(&this.upcast(), index, count, piece.as_slice())
     }
 
+    /// A told map, built unless it is the one already standing.
+    #[func(gd_self)]
+    fn _build_told_map(this: Gd<Self>, encoded: PackedByteArray) {
+        build_map(&mut this.upcast(), &encoded);
+    }
+
     #[func(gd_self)]
     fn _adopt_tick_rate(this: Gd<Self>, rate: i64) {
         adopt_rate(&this.upcast(), rate);
