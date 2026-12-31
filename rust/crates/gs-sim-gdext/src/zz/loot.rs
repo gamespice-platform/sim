@@ -377,6 +377,36 @@ fn random_type(boxes: &mut Obj, source: &StringName, rng: &mut Rng) -> StringNam
     StringName::new()
 }
 
+pub(crate) fn limit_boxes(loot: &mut Obj, config: &Obj) {
+    let cap = int(config, "max_boxes");
+    if cap > 0 {
+        let kind = StringName::from("box");
+        loop {
+            let mut count = 0;
+            let mut oldest = i64::MAX;
+            if LOOT.own(&loot) & 48 != 0 {
+                count = loot.call("count_of", vslice![kind]).to();
+                oldest = loot.call("oldest", vslice![kind]).to();
+            } else {
+                for (key, row) in dict(loot, "entries").iter_shared() {
+                    if row
+                        .to::<VarDictionary>()
+                        .get("kind")
+                        .is_some_and(|v| v.to_string() == "box")
+                    {
+                        count += 1;
+                        oldest = oldest.min(key.to());
+                    }
+                }
+            }
+            if count < cap || oldest < 0 || oldest == i64::MAX {
+                break;
+            }
+            remove(loot, oldest, StringName::new());
+        }
+    }
+}
+
 pub(crate) fn drop_box(boxes: &mut Obj, id: &StringName, at: Vector3) -> i64 {
     if !BOXES.extends(boxes) || BOXES.own(boxes) & 1 != 0 {
         return boxes.call("drop", vslice![id, at]).to();
@@ -393,33 +423,7 @@ pub(crate) fn drop_box(boxes: &mut Obj, id: &StringName, at: Vector3) -> i64 {
     if !flag(&config, "boxes_enabled") {
         return -1;
     }
-    let cap = int(&config, "max_boxes");
-    if cap > 0 {
-        let kind = StringName::from("box");
-        loop {
-            let mut count = 0;
-            let mut oldest = i64::MAX;
-            if LOOT.own(&loot) & 48 != 0 {
-                count = loot.call("count_of", vslice![kind]).to();
-                oldest = loot.call("oldest", vslice![kind]).to();
-            } else {
-                for (key, row) in dict(&loot, "entries").iter_shared() {
-                    if row
-                        .to::<VarDictionary>()
-                        .get("kind")
-                        .is_some_and(|v| v.to_string() == "box")
-                    {
-                        count += 1;
-                        oldest = oldest.min(key.to());
-                    }
-                }
-            }
-            if count < cap || oldest < 0 || oldest == i64::MAX {
-                break;
-            }
-            remove(&mut loot, oldest, StringName::new());
-        }
-    }
+    limit_boxes(&mut loot, &config);
     let at = ground(&game, at, 1., 4.);
     let life = value(&properties, "lifetime", 0.);
     if let Some(mut sounds) = obj(boxes, "sounds") {

@@ -112,7 +112,7 @@ impl GSSimZzWalkers {
 
     /// Every living zombie on the move of `npcs` (`GSNpcInstance`) against `toys`.
     #[func]
-    fn push_zombies(&self, npcs: AnyArray, toys: Gd<Object>) {
+    pub(crate) fn push_zombies(&self, npcs: AnyArray, toys: Gd<Object>) {
         crate::calls::hit("GSSimZzWalkers.push_zombies");
         let mut rows = Rows::default();
         for (_, node) in self.living(&npcs) {
@@ -178,7 +178,7 @@ impl GSSimZzWalkers {
     /// The crates of `toys` (loot id -> `GSPropBody`) that moved over `epsilon`, turn, or were never `sent`: the new
     /// place goes into the loot's `entries` and the id into `pending`.
     #[func]
-    fn note_moved(
+    pub(crate) fn note_moved(
         &self,
         toys: AnyDictionary,
         entries: AnyDictionary,
@@ -214,7 +214,7 @@ impl GSSimZzWalkers {
 
     /// `[id, place, rotation]` of every crate in `pending`, which is emptied into `sent`.
     #[func]
-    fn take_moved(
+    pub(crate) fn take_moved(
         &self,
         toys: AnyDictionary,
         entries: AnyDictionary,

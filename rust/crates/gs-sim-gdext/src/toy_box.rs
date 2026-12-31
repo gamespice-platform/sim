@@ -629,7 +629,7 @@ impl GSSimToyBox {
 
     /// Whether [param toy] has lain still anywhere since it was added.
     #[func]
-    fn rested(&self, toy: Gd<Object>) -> bool {
+    pub(crate) fn rested(&self, toy: Gd<Object>) -> bool {
         crate::calls::hit("GSSimToyBox.rested");
         let id = toy.instance_id();
         let mut roster = self.roster.borrow_mut();
@@ -800,7 +800,7 @@ impl GSSimToyBox {
         }
         let mode = read::<i64>(of, "lost_mode").unwrap_or_default();
         if mode == REMOVE {
-            of.call("remove_toy", &[toy.to_variant()]);
+            remove_toy(of, &toy.upcast());
             return;
         }
         let rested = self.roster.borrow_mut().rest(id).and_then(|rest| {
@@ -946,6 +946,42 @@ pub(crate) fn shot(
 }
 
 /// `toy_box.advance(delta)`, without a script step.
+pub(crate) fn remove_toy(body_box: &mut Gd<Object>, toy: &Gd<Object>) {
+    if crate::zz_own::says_again(body_box, &["remove_toy", "_free_toy"]) {
+        body_box.call("remove_toy", vslice![toy]);
+        return;
+    }
+    let mut toys = body_box.get("toys").to::<AnyArray>();
+    let Some(index) = toys.iter_shared().position(|v| v == toy.to_variant()) else {
+        return;
+    };
+    toys.remove(index);
+    body_box.set("_launchers_of", &(-1i64).to_variant());
+    for i in index..toys.len() {
+        if let Ok(mut item) = toys.at(i).try_to::<Gd<Object>>()
+            && item.is_instance_valid()
+        {
+            item.set("index", &(i as i64).to_variant());
+        }
+    }
+    if let Some(mut swings) = obj(body_box, "_swings") {
+        swings.call("drop", vslice![toy]);
+    }
+    let Ok(mut node) = toy.clone().try_cast::<Node3D>() else {
+        return;
+    };
+    if node
+        .get_parent()
+        .is_some_and(|parent| parent.instance_id() == body_box.instance_id())
+    {
+        body_box
+            .clone()
+            .cast::<godot::classes::Node>()
+            .remove_child(&node);
+        node.queue_free();
+    }
+}
+
 pub(crate) fn advance(toy_box: &mut Gd<Object>, delta: f64) {
     match native(toy_box, OWN_ADVANCE) {
         Some(native) => native.bind().tick(toy_box.clone(), delta),

@@ -7,6 +7,14 @@ use godot::classes::{AStar3D, Node, Time};
 use godot::prelude::*;
 
 use crate::gs_net::input_path;
+#[cfg(all(
+    feature = "survivors",
+    feature = "zombie",
+    feature = "volumes",
+    feature = "figure",
+    feature = "present"
+))]
+pub(crate) mod crates;
 #[path = "zz_ticks/net.rs"]
 pub(crate) mod net;
 mod shelves;
@@ -598,103 +606,14 @@ impl GSSimZzTicks {
         let Some(mut game) = obj(&crates, "game") else {
             return;
         };
-        if !empty(&crates.get("_bombs")) {
-            let now = crate::zz_asks::now(&game);
-            let due = obj(&crates, "_timers")
-                .map(|mut t| {
-                    t.call(
-                        "keys_due",
-                        &[crates.get("_bombs"), text("at_time"), now.to_variant()],
-                    )
-                })
-                .unwrap_or_default();
-            for id in list(due) {
-                // An earlier one's blast may have ended the round and cleared this one.
-                let Some(live) = at(&crates.get("_bombs"), &id).and_then(as_obj) else {
-                    continue;
-                };
-                let Some(mut loot) = obj(&game, "loot") else {
-                    break;
-                };
-                let spot = loot.call("position_of", std::slice::from_ref(&id));
-                loot.call("remove", &[id]);
-                game.call(
-                    "explode",
-                    &[
-                        spot,
-                        live.get("radius"),
-                        live.get("damage"),
-                        live.get("owner"),
-                        key("box"),
-                        1.0f64.to_variant(),
-                    ],
-                );
-            }
-        }
-
-        let toys = crates.get("_toys");
-        if empty(&toys) {
-            return;
-        }
-        let Some(body_box) = obj(&crates, "_box") else {
-            return;
-        };
-        if !body_box
-            .clone()
-            .try_cast::<Node>()
-            .is_ok_and(|n| n.is_inside_tree())
-        {
-            return;
-        }
-        let (Some(config), Some(loot), Some(mut walkers)) = (
-            obj(&game, "config"),
-            obj(&game, "loot"),
-            obj(&crates, "_walkers"),
-        ) else {
-            return;
-        };
-        let mut body_box = body_box;
-        Self::box_rules(body_box.clone(), config.clone(), lost);
-        if !obj(&body_box, "rules").is_some_and(|r| flag(&r, "enabled")) {
-            return;
-        }
-        walkers.call(
-            "push_survivors",
-            &[game.get("players"), body_box.to_variant()],
-        );
-        if flag(&config, "crate_zombie_push")
-            && let Some(mut spawner) = obj(&game, "horde").and_then(|h| obj(&h, "spawner"))
-        {
-            let npcs = spawner.call("all_npcs", &[]);
-            walkers.call("push_zombies", &[npcs, body_box.to_variant()]);
-        }
-        body_box.call("advance", &[delta.to_variant()]);
-
-        let (entries, sent, pending) = (
-            loot.get("entries"),
-            crates.get("_sent"),
-            crates.get("_pending"),
-        );
-        walkers.call(
-            "note_moved",
-            &[
-                toys.clone(),
-                entries.clone(),
-                sent.clone(),
-                pending.clone(),
-                move_epsilon.to_variant(),
-            ],
-        );
-        let since = num(&crates, "_since_sync") + delta;
-        crates.set("_since_sync", &since.to_variant());
-        if empty(&pending) || since < 1.0 / num(&config, "crate_sync_hz").max(1.0) {
-            return;
-        }
-        crates.set("_since_sync", &0.0f64.to_variant());
-        let batch = walkers.call("take_moved", &[toys, entries, sent, pending]);
-        if batch.try_to::<AnyArray>().is_ok_and(|b| !b.is_empty()) {
-            crates.emit_signal("moved_many", &[batch]);
-        }
+        #[cfg(all(
+            feature = "survivors",
+            feature = "zombie",
+            feature = "volumes",
+            feature = "figure",
+            feature = "present"
+        ))]
+        crates::tick(&mut crates, &mut game, delta, move_epsilon, lost);
     }
 
     /// `ZzLoot.tick`: what has lain past its end goes.
