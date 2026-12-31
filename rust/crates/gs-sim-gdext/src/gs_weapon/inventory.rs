@@ -63,7 +63,7 @@ pub(crate) fn definition(arsenal: &Obj, weapon: &StringName) -> Option<Obj> {
     cat.call("get_def", &vslice![weapon]).try_to().ok()
 }
 
-fn front(arsenal: &Obj, number: i64) -> Option<Obj> {
+pub(crate) fn front(arsenal: &Obj, number: i64) -> Option<Obj> {
     arsenal
         .get("_slots")
         .to::<VarDictionary>()
@@ -85,7 +85,7 @@ fn shelf(arsenal: &mut Obj, number: i64) -> AnyArray {
     back.upcast_any_array()
 }
 
-fn fit_state(slot: &Obj) -> Option<VarDictionary> {
+pub(crate) fn fit_state(slot: &Obj) -> Option<VarDictionary> {
     let mut fit = slot.get("fitting").try_to::<Obj>().ok()?;
     if !FIT.extends(&fit) || FIT.own(&fit) != 0 {
         if fit.call("is_empty", &[]).booleanize() {
@@ -239,9 +239,8 @@ pub(crate) fn apply_dropped(arsenal: &mut Obj, state: &VarDictionary) {
             .and_then(|v| v.try_to::<VarDictionary>().ok())
     {
         let mut script = arsenal.get("_fitting_type").to::<Obj>();
-        let parsed = script.call("from_dictionary", &vslice![fit]).to::<Obj>();
-        if parsed.get("ok").booleanize() {
-            arsenal.call("fit", &vslice![number, parsed.get("value")]);
+        if let Some(parsed) = super::fitting::from_state(&mut script, &fit) {
+            super::fitting::apply(arsenal, number, &parsed);
         }
     }
     let rounds = state.get("magazine").map_or(0, |v| v.to::<i64>());

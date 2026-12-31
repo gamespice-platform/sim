@@ -351,7 +351,10 @@ pub(crate) fn modes_count(arsenal: &Obj, def: &Obj) -> usize {
     super::turn::with(arsenal.clone(), |turn| turn.modes(def).len())
 }
 
-static AMMO: Stock = Stock::new("gs_weapon_ammo.gd", &["count", "cap", "add", "_bump"]);
+static AMMO: Stock = Stock::new(
+    "gs_weapon_ammo.gd",
+    &["count", "cap", "add", "_bump", "set_count", "set_cap"],
+);
 static RESERVE: Stock = Stock::new("gs_weapon_arsenal.gd", &["ammo", "add_ammo"]);
 
 pub(crate) fn set_pool(ammo: &mut Obj, pool: &Variant, amount: i64, cap: bool) {

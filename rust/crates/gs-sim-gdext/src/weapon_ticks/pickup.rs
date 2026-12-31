@@ -371,12 +371,9 @@ fn trade_fit(
     if arsenal.get("attachments").is_nil() {
         return Some(false);
     }
-    let mut held = VarDictionary::new();
-    if let Ok(mut fit) = arsenal.call("fitting_at", &vslice![number]).try_to::<Obj>()
-        && !fit.call("is_empty", &[]).booleanize()
-    {
-        held = fit.call("to_dictionary", &[]).to();
-    }
+    let held = crate::gs_weapon::inventory::front(arsenal, number)
+        .and_then(|slot| crate::gs_weapon::inventory::fit_state(&slot))
+        .unwrap_or_default();
     let incoming = state
         .get("fit")
         .and_then(|v| v.try_to::<VarDictionary>().ok())
@@ -385,23 +382,12 @@ fn trade_fit(
         return Some(false);
     }
     let mut script = drops.get("_fitting_type").to::<Obj>();
-    let fit = if incoming.is_empty() {
-        script.call("make", &[def.get("id")])
-    } else {
-        let parsed = script
-            .call("from_dictionary", &vslice![incoming])
-            .try_to::<Obj>()
-            .ok()?;
-        if !parsed.get("ok").booleanize() {
-            return None;
-        }
-        parsed.get("value")
-    };
-    let applied = arsenal
-        .call("fit", &vslice![number, fit])
-        .try_to::<Obj>()
-        .ok()?;
-    if !applied.get("ok").booleanize() {
+    let mut data = incoming;
+    if data.is_empty() {
+        data.set("weapon", def.get("id").stringify())
+    }
+    let fit = crate::gs_weapon::fitting::from_state(&mut script, &data)?;
+    if !crate::gs_weapon::fitting::apply(arsenal, number, &fit) {
         return None;
     }
     if held.is_empty() {

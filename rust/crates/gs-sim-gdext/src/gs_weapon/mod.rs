@@ -11,6 +11,7 @@ pub(crate) mod bullet_bridge;
 pub(crate) mod carry;
 pub(crate) mod definitions;
 pub(crate) mod fired;
+pub(crate) mod fitting;
 mod grenade;
 pub(crate) mod keys;
 mod loan;

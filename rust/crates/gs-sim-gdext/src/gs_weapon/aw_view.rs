@@ -25,7 +25,13 @@ static VIEW: Stock = Stock::new(
 );
 static WORLD: Stock = Stock::new(
     "aw_world_model.gd",
-    &["set_spent", "on_switching", "on_reloading"],
+    &[
+        "set_spent",
+        "on_switching",
+        "on_reloading",
+        "on_charge",
+        "on_fitted",
+    ],
 );
 static RIG: Stock = Stock::new(
     "aw_weapon_rig.gd",
@@ -254,6 +260,27 @@ fn charge_fx(mut fx: Gd<Node3D>, fraction: f64) {
     {
         fx.emit_signal("fizzled", &[]);
     }
+}
+
+pub(super) fn world_charge(world: &mut Obj, fraction: f64) {
+    #[cfg(feature = "world_hold")]
+    if !world_owns(world, 8) {
+        if let Ok(fx) = world.get("_charge_fx").try_to::<Gd<Node3D>>() {
+            charge_fx(fx, fraction);
+        } else if fraction > 0.0
+            && world.get("effects").booleanize()
+            && world
+                .clone()
+                .try_cast::<Node3D>()
+                .is_ok_and(|node| node.is_inside_tree())
+        {
+            world.call("on_charge", &vslice![fraction]);
+            return;
+        }
+        world.set("_last_charge", &fraction.to_variant());
+        return;
+    }
+    world.call("on_charge", &vslice![fraction]);
 }
 
 pub(crate) fn art_table(rig: &Obj) -> Option<VarDictionary> {

@@ -598,7 +598,7 @@ impl Turn<'_> {
         keys
     }
 
-    fn select(&mut self, number: i64, tick: i64) -> bool {
+    pub(super) fn select(&mut self, number: i64, tick: i64) -> bool {
         if ARSENAL.own(&self.a) & OWN_SELECT != 0 {
             return self
                 .a
@@ -668,7 +668,10 @@ impl Turn<'_> {
         }
     }
 
-    fn set_mode(&mut self, mode: i64) -> bool {
+    pub(super) fn set_mode(&mut self, mode: i64) -> bool {
+        if ARSENAL.own(&self.a) & OWN_MODE != 0 {
+            return self.a.call("set_fire_mode", &vslice![mode]).booleanize();
+        }
         let Some(mut hand) = self.hand() else {
             return false;
         };

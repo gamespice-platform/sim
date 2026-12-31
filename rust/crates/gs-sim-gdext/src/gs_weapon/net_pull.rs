@@ -16,18 +16,9 @@ names!(Keys {
     _switch_done_tick,
     attachments,
     catalogue,
-    get_def,
-    code_bits,
-    encode,
-    decode,
-    select,
-    fit,
-    set_fire_mode,
-    set_count,
     // a slot and its weapon
     def,
     id,
-    allowed_fire_modes,
     ammo_type,
     magazine,
     fire_mode_index,
@@ -72,7 +63,6 @@ names!(Keys {
     reload_heard,
     on_switching,
     on_reloading,
-    on_charge,
     on_held,
     on_fitted,
     on_fired,
@@ -129,42 +119,32 @@ fn fitted(
     k: &Keys,
 ) -> Option<(Gd<Object>, Variant, i64)> {
     let mut attachments = alive::<Object>(arsenal, &k.attachments)?;
-    let mut catalogue = alive::<Object>(arsenal, &k.catalogue)?;
-    let base = catalogue.call(&k.get_def, &[def.get(&k.id)]);
-    if base.is_nil() {
+    let base = super::inventory::definition(arsenal, &read(def, &k.id))?;
+    if super::fitting::bits(&mut attachments, &base) > FITTED_BITS {
         return None;
     }
-    let bits = attachments.call(&k.code_bits, std::slice::from_ref(&base));
-    if bits.try_to::<i64>().unwrap_or(i64::MAX) > FITTED_BITS {
-        return None;
-    }
-    let code = match alive::<Object>(slot, &k.fitting) {
-        Some(fitting) => attachments
-            .call(&k.encode, &[base.clone(), fitting.to_variant()])
-            .try_to()
-            .unwrap_or(0),
-        None => 0,
-    };
-    Some((attachments, base, code))
+    let code = alive::<Object>(slot, &k.fitting).map_or(0, |mut fit| {
+        super::fitting::encode(&mut attachments, &base, &mut fit)
+    });
+    Some((attachments, base.to_variant(), code))
 }
 
 /// The modes the held weapon may fire in.
-fn modes(slot: &Gd<Object>, k: &Keys) -> VarArray {
-    let Some(mut def) = alive::<Object>(slot, &k.def) else {
-        return VarArray::new();
+fn modes(arsenal: &Gd<Object>, slot: &Gd<Object>, k: &Keys) -> Array<i64> {
+    let Some(def) = alive::<Object>(slot, &k.def) else {
+        return Array::new();
     };
-    let modes = def.call(&k.allowed_fire_modes, &[]).try_to::<AnyArray>();
-    modes.map(crate::any_dict::array).unwrap_or_default()
+    super::turn::with(arsenal.clone(), |turn| turn.modes(&def))
 }
 
 /// The fire mode a snapshot gives the held weapon, when it is not the one it has.
-fn new_mode(source: &Gd<Object>, slot: &Gd<Object>, k: &Keys) -> Option<i64> {
+fn new_mode(arsenal: &Gd<Object>, source: &Gd<Object>, slot: &Gd<Object>, k: &Keys) -> Option<i64> {
     let sent = source.get(&k.net_fire_mode).try_to::<i64>().ok()?;
     let has: i64 = read(slot, &k.fire_mode_index);
     if sent == has {
         return None;
     }
-    let last = (modes(slot, k).len() as i64 - 1).max(0);
+    let last = (modes(arsenal, slot, k).len() as i64 - 1).max(0);
     Some(sent.clamp(0, last)).filter(|mode| *mode != has)
 }
 
@@ -175,7 +155,7 @@ fn mode_differs(source: &Gd<Object>, arsenal: &Gd<Object>, k: &Keys) -> Option<(
         return None;
     }
     let slot = held_slot(arsenal, k)?;
-    let mode = new_mode(source, &slot, k)?;
+    let mode = new_mode(arsenal, source, &slot, k)?;
     Some((slot, mode))
 }
 
@@ -246,6 +226,27 @@ pub struct GSSimWeaponPull {}
 
 #[godot_api]
 impl GSSimWeaponPull {
+    #[func]
+    fn attachment_bits(mut catalogue: Gd<Object>, def: Gd<Object>) -> i64 {
+        super::fitting::stock_bits(&mut catalogue, &def)
+    }
+    #[func]
+    fn encode_attachment(
+        mut catalogue: Gd<Object>,
+        def: Gd<Object>,
+        mut fitting: Gd<Object>,
+    ) -> i64 {
+        super::fitting::stock_encode(&mut catalogue, &def, &mut fitting)
+    }
+    #[func]
+    fn decode_attachment(
+        mut catalogue: Gd<Object>,
+        def: Gd<Object>,
+        code: i64,
+    ) -> Option<Gd<Object>> {
+        super::fitting::stock_decode(&mut catalogue, &def, code)
+    }
+
     /// How many uses lie between two readings of the wrapping fire counter.
     #[func]
     fn uses_between(&self, previous: i64, now: i64) -> i64 {
@@ -281,13 +282,34 @@ impl GSSimWeaponPull {
                     write(&mut model, &k.reload_heard, true);
                 }
                 let switching = read::<bool>(&source, &k.net_switching);
-                model.call(&k.on_switching, &[switching.to_variant()]);
+                #[cfg(feature = "world_hold")]
+                let stock_switch = !super::aw_view::world_owns(&model, super::aw_view::SWITCH);
+                #[cfg(not(feature = "world_hold"))]
+                let stock_switch = false;
+                #[cfg(feature = "world_hold")]
+                if stock_switch {
+                    super::aw_view::switching(&mut model, switching)
+                }
+                if !stock_switch {
+                    model.call(&k.on_switching, &[switching.to_variant()]);
+                }
                 let reloading = read::<bool>(&source, &k.net_reloading);
-                model.call(&k.on_reloading, &[reloading.to_variant()]);
+                #[cfg(feature = "world_hold")]
+                let stock_reload =
+                    !super::aw_view::world_owns(&model, super::aw_view::WORLD_RELOAD);
+                #[cfg(not(feature = "world_hold"))]
+                let stock_reload = false;
+                #[cfg(feature = "world_hold")]
+                if stock_reload {
+                    super::aw_view::reloading(&mut model, reloading)
+                }
+                if !stock_reload {
+                    model.call(&k.on_reloading, &[reloading.to_variant()]);
+                }
                 // Before on_fired, so the world model still knows the draw the shot released.
                 if declares(&source, &k.net_charge) {
                     let charge = read::<i64>(&source, &k.net_charge) as f64 / charge_max;
-                    model.call(&k.on_charge, &[charge.to_variant()]);
+                    super::aw_view::world_charge(&mut model, charge);
                 }
                 let guards = declares(&source, &k.net_guard);
                 let draws = declares(&source, &k.net_draw);
@@ -315,7 +337,13 @@ impl GSSimWeaponPull {
                 }
                 if declares(&source, &k.net_fitted) {
                     let fitted = read::<i64>(&source, &k.net_fitted);
-                    model.call(&k.on_fitted, &[fitted.to_variant()]);
+                    if super::aw_view::world_owns(&model, 16)
+                        || (model.get("_fit_code").to::<i64>() != fitted
+                            && !model.get("attachments").is_nil()
+                            && !model.get("_id").to::<StringName>().is_empty())
+                    {
+                        model.call(&k.on_fitted, &vslice![fitted]);
+                    }
                 }
                 // One kick however many shots arrived in the snapshot: one per shot would put a burst's recoil into a
                 // single frame.
@@ -491,13 +519,13 @@ impl GSSimWeaponPull {
             if sent > 0 && sent != read::<i64>(&arsenal, &k._current) {
                 let slots: VarDictionary = read(&arsenal, &k._slots);
                 if slots.contains_key(&sent.to_variant()) {
-                    arsenal.call(&k.select, &[sent.to_variant(), 0_i64.to_variant()]);
+                    super::turn::with(arsenal.clone(), |turn| turn.select(sent, 0));
                 }
             }
             let Some(mut slot) = held_slot(&arsenal, k) else {
                 return;
             };
-            if with_fire_mode && let Some(mode) = new_mode(&source, &slot, k) {
+            if with_fire_mode && let Some(mode) = new_mode(&arsenal, &source, &slot, k) {
                 write(&mut slot, &k.fire_mode_index, mode);
             }
             let (Ok(code), Some(def)) = (
@@ -510,9 +538,10 @@ impl GSSimWeaponPull {
                 return;
             };
             if code != has {
-                let fitting = attachments.call(&k.decode, &[base, code.to_variant()]);
-                let current = arsenal.get(&k._current);
-                arsenal.call(&k.fit, &[current, fitting]);
+                if let Some(fit) = super::fitting::decode(&mut attachments, &base.to(), code) {
+                    let current = read(&arsenal, &k._current);
+                    super::fitting::apply(&mut arsenal, current, &fit);
+                }
             }
         });
     }
@@ -555,11 +584,10 @@ impl GSSimWeaponPull {
             if seen + 1 < grace {
                 return false;
             }
-            let Some(wanted) = modes(&slot, k).get(mode as usize) else {
+            let Some(wanted) = modes(&arsenal, &slot, k).get(mode as usize) else {
                 return false;
             };
-            let set = arsenal.call(&k.set_fire_mode, &[wanted]);
-            if !set.try_to::<bool>().unwrap_or(false) {
+            if !super::turn::with(arsenal.clone(), |turn| turn.set_mode(wanted)) {
                 return false;
             }
             arsenal.set_meta(&k.fm_mismatch, &0_i64.to_variant());
@@ -590,7 +618,7 @@ impl GSSimWeaponPull {
                 && let Some(mut ammo) = alive::<Object>(&arsenal, &k._ammo)
             {
                 let count: i64 = read(&source, &k.net_reserve);
-                ammo.call(&k.set_count, &[pool.to_variant(), count.to_variant()]);
+                super::carry::set_pool(&mut ammo, &pool.to_variant(), count, false);
             }
         });
     }
