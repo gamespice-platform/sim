@@ -164,13 +164,7 @@ impl GSSimZzFrame {
     #[func]
     fn ammo_received(id: i64, mut client: Obj) {
         if id == 0 {
-            if let Some(mut audio) = obj(&client, "audio") {
-                if crate::zz_own::says_again(&audio, &["play"]) {
-                    audio.call("play", vslice![StringName::from("healed")]);
-                } else if let Some(mut manager) = obj(&audio, "manager") {
-                    crate::audio_nodes::play(&mut manager, StringName::from("healed"), 1.);
-                }
-            }
+            super::notices::play(&client, "healed");
         } else {
             ammo(&mut client);
         }

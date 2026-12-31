@@ -206,87 +206,14 @@ pub(crate) fn play(
     at: Vector3,
     volume: f64,
 ) -> i64 {
-    static CUES: Stock = Stock::new(
-        "zz_audio.gd",
-        &["cue_at", "cue", "at", "special_voice", "_legacy"],
-    );
-    static MANAGER: Stock = Stock::new("gs_audio_manager.gd", &["play_at", "_start"]);
-    static CATALOGUE: Stock = Stock::new("gs_audio_catalogue.gd", &["has", "_ensure_index"]);
-    let key = StringName::from(what);
-    let voice = what == "voice";
-    let fallback = |audio: &mut Gd<Object>| {
-        if voice {
-            audio.call("special_voice", vslice![kind, at]).to::<i64>()
-        } else {
-            audio
-                .call("cue_at", vslice![kind, key, at, volume])
-                .to::<i64>()
-        }
-    };
-    if !CUES.extends(audio) || CUES.own(audio) != 0 {
-        return fallback(audio);
-    }
-    let Some(mut manager) = crate::game_frame::obj(audio, "manager") else {
-        return 0;
-    };
-    let cues = audio.get("_cues").to::<VarDictionary>();
-    let Some(row) = cues.get(kind) else {
-        return fallback(audio);
-    };
-    let current = crate::any_dict::element(&row)
-        .get(what)
-        .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
-    let valid = if current.is_empty() {
-        false
-    } else {
-        let Some(mut catalogue) = crate::game_frame::obj(&manager, "catalogue") else {
-            return 0;
-        };
-        let index = catalogue.get("_by_id").to::<VarDictionary>();
-        if CATALOGUE.extends(&catalogue)
-            && CATALOGUE.own(&catalogue) == 0
-            && index.len() == crate::zz_asks::list(&catalogue, "defs").len()
-        {
-            index.contains_key(&current)
-        } else {
-            catalogue.call("has", vslice![current]).booleanize()
-        }
-    };
-    let id = if valid {
-        current
-    } else {
-        match what {
-            "idle" => StringName::from("moan"),
-            "rage" => StringName::from("scream"),
-            "attack" => StringName::from("claw"),
-            "die" => StringName::from("zombie_die"),
-            "voice" => audio
-                .get_script()
-                .and_then(|script| script.get_script_constant_map().get("SPECIAL_VOICES"))
-                .and_then(|voices| crate::any_dict::element(&voices).get(kind))
-                .map_or_else(StringName::new, |v| v.to()),
-            _ => return 0,
-        }
-    };
-    if id.is_empty() {
-        return 0;
-    }
-    if voice {
-        audio.call(
-            "_duck_music",
-            vslice![StringName::from("special_voice"), 1.6f64],
-        );
-    }
-    #[cfg(feature = "audio")]
-    if MANAGER.extends(&manager)
-        && MANAGER.own(&manager) == 0
-        && let Ok(desk) = manager
-            .get("desk")
-            .try_to::<Gd<crate::audio_desk::GSSimAudioDesk>>()
-    {
-        return desk.bind().play_at(&id, at, volume, 1.);
-    }
-    manager.call("play_at", vslice![id, at, volume]).to()
+    crate::zz_music::cues::play(
+        audio,
+        kind,
+        &StringName::from(what),
+        at,
+        volume,
+        what == "voice",
+    )
 }
 
 pub(crate) fn cue(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3) {

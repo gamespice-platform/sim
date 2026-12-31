@@ -5,6 +5,7 @@
 //! stopping, shaping and reaping stay the script's. No borrow is held across a signal or a call: a `played` listener
 //! may start another sound.
 
+pub(crate) mod music;
 use godot::classes::{
     AudioStream, AudioStreamPlayer, AudioStreamPlayer2D, AudioStreamPlayer3D, Engine, Time,
 };

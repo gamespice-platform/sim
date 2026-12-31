@@ -239,9 +239,9 @@ impl GSSimZzRules {
         if let Some(mut audio) = obj(&client, "audio") {
             play(&mut audio);
             if state == 1 {
-                audio.call("music", &vslice![StringName::from("music_horde")]);
+                crate::zz_music::set(&mut audio, &StringName::from("music_horde"));
             } else if state == 2 && client.get("_brutes").to::<i64>() == 0 {
-                audio.call("music", &vslice![StringName::default()]);
+                crate::zz_music::set(&mut audio, &StringName::default());
             }
         }
         let Some(mut hud) = obj(&client, "hud") else {

@@ -683,13 +683,11 @@ impl GSSimZzFrame {
             && let (Some(mut audio), Ok(body)) =
                 (obj(c, "audio"), player.clone().try_cast::<Node3D>())
         {
-            audio.call(
-                "at",
-                &[
-                    self.s.splat.clone(),
-                    body.get_global_position().to_variant(),
-                    0.7_f64.to_variant(),
-                ],
+            crate::zz_music::cues::at(
+                &mut audio,
+                &self.s.splat.to(),
+                body.get_global_position(),
+                0.7,
             );
         }
         c.set("_last_water_level", &level.to_variant());
@@ -1003,9 +1001,9 @@ impl GSSimZzFrame {
             && !flag(c, "third_person")
             && !spectating;
         hands::defib(&mut hands, out, num(player, "use_fraction"), delta);
-        let mut audio = obj(c, "audio");
-        if let Some(audio) = audio.as_mut().filter(|_| out && !flag(c, "_defib_sound")) {
-            audio.call("play", std::slice::from_ref(&self.s.defib_charge));
+        let audio = obj(c, "audio");
+        if audio.is_some() && out && !flag(c, "_defib_sound") {
+            notices::play(c, "defib_charge");
         }
         c.set("_defib_sound", &out.to_variant());
         let (Some(mut onlookers), Some(game)) = (obj(c, "_onlookers"), obj(c, "game")) else {
@@ -1029,13 +1027,7 @@ impl GSSimZzFrame {
             .unwrap_or_default()
             .as_slice()
         {
-            audio.call(
-                "defib",
-                &[
-                    self.s.defib_charge.clone(),
-                    (*at + Vector3::UP).to_variant(),
-                ],
-            );
+            crate::zz_music::defib(&mut audio, &self.s.defib_charge.to(), *at + Vector3::UP);
         }
     }
 

@@ -215,7 +215,7 @@ impl GSSimZzFrame {
             && let Some(mut audio) = obj(&client, "audio")
         {
             let point = crate::zz_survivor::feet(body.upcast_ref()) + Vector3::UP * 0.3;
-            audio.call("defib", vslice![StringName::from("defib_zap"), point]);
+            crate::zz_music::defib(&mut audio, &StringName::from("defib_zap"), point);
         }
         if id == int(&client, "_watch_id") {
             play(&client, "you_are_up");

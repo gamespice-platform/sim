@@ -134,9 +134,7 @@ fn enter(world: &mut Obj, key: i64, kind: StringName, variant: i64, body: Option
     rows.set(key, &row);
     let mut voice = 0;
     if let Some(mut audio) = obj(world, "audio") {
-        if !dict(&audio, "_cues").contains_key(&kind) {
-            audio.call("prepare_hit_cue", vslice![kind]);
-        }
+        crate::zz_music::cues::prepare(&mut audio, &kind);
         if kind != "common" {
             let handle = views::play(&mut audio, &kind, "voice", body.get_global_position(), 1.);
             if kind == "sleeper" {
@@ -275,7 +273,7 @@ fn brute(client: &mut Obj, kind: &StringName, appeared: bool) {
     let count = (int(client, "_brutes") + if appeared { 1 } else { -1 }).max(0);
     client.set("_brutes", &count.to_variant());
     if let Some(mut audio) = obj(client, "audio") {
-        audio.call("brute_layer", vslice![count > 0]);
+        crate::zz_music::brute(&mut audio, count > 0);
     }
     if appeared {
         pins::shout(client, "A BRUTE IS COMING", 3.);

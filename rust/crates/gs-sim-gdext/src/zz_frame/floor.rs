@@ -365,9 +365,6 @@ pub(super) fn sound(client: &Obj, kind: &StringName, item: &StringName, own: boo
     let Some(mut audio) = obj(client, "audio") else {
         return;
     };
-    let Some(mut manager) = obj(&audio, "manager") else {
-        return;
-    };
     let tier = script(client, "ZzWeapons")
         .and_then(|s| dict(&s, "_by_id").get(item))
         .and_then(|v| v.try_to::<Obj>().ok())
@@ -403,16 +400,7 @@ pub(super) fn sound(client: &Obj, kind: &StringName, item: &StringName, own: boo
             name
         };
         let id = StringName::from(name.as_str());
-        if crate::zz_own::says_again(&audio, &["at"]) {
-            audio.call("at", vslice![id, at]);
-        } else if let Ok(desk) = manager
-            .get("desk")
-            .try_to::<Gd<crate::audio_desk::GSSimAudioDesk>>()
-        {
-            desk.bind().play_at(&id, at, 1., 1.);
-        } else {
-            manager.call("play_at", vslice![id, at, 1.]);
-        }
+        crate::zz_music::cues::at(&mut audio, &id, at, 1.);
     }
 }
 

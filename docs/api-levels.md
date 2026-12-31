@@ -1013,3 +1013,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1008 | Move first-person body cuts, restoration and respawn visibility into Rust. |
 | 1009 | Create and pulse spawn markers, beacons and replay visibility in Rust. |
 | 1010 | Handle arena joins, mirrored owners, inventory, timers and events in Rust. |
+| 1011 | Move Zombie Zone sound cues, music stems, mixer ducking and fades into Rust. |
