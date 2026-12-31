@@ -349,6 +349,9 @@ fn receive(mut link: Obj, route: Route, peer: i64, payload: PackedByteArray, loo
     if crate::zz_ticks::net::incoming(&bridge, route, peer, payload.clone()) {
         return;
     }
+    if super::game_io::incoming(&bridge, route, peer, payload.clone()) {
+        return;
+    }
     if route.client_to_server()
         || (matches!(route, Route::Voice) && !looped && !flag(&link, "_fc_transport"))
     {

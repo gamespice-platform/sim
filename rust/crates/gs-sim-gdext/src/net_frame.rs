@@ -118,11 +118,7 @@ impl GSSimNetManagerNode {
     fn _deliver_held(this: Gd<Self>, peer_id: i64, payload: PackedByteArray, delivery: i64) {
         let send = this.bind().send_fn.clone();
         if send.is_valid() {
-            send.call(&[
-                peer_id.to_variant(),
-                payload.to_variant(),
-                delivery.to_variant(),
-            ]);
+            crate::gs_net::game_io::deliver(&send.to_variant(), peer_id, payload, delivery);
         }
     }
 
@@ -1063,10 +1059,9 @@ impl GSSimNetFrame {
         let send = manager.get("send_fn");
         for (i, peer) in to.as_slice().iter().enumerate() {
             let payload = at(&payloads, i as i64);
-            send.call(
-                "call",
-                &[peer.to_variant(), payload.clone(), unreliable.to_variant()],
-            );
+            if let Ok(bytes) = payload.try_to::<PackedByteArray>() {
+                crate::gs_net::game_io::deliver(&send, i64::from(*peer), bytes, unreliable);
+            }
             let name = StringName::from("snapshot").to_variant();
             note_probe(&mut probe, &name, true, len(&payload));
         }

@@ -64,6 +64,8 @@ impl Command {
         let fc = crate::fc_command::packs(input);
         if fc {
             crate::fc_command::clear_optional(input);
+        } else if crate::fc_command::playlot(input) {
+            crate::fc_command::clear_view(input);
         }
         input.set("tick", &read.tick.to_variant());
         input.set("delta", &read.delta.to_variant());

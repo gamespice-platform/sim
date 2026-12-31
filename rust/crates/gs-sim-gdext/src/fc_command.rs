@@ -32,6 +32,30 @@ static ZOMBIE: Stock = Stock::new(
         "_sanitise",
     ],
 );
+static PLAYLOT: Stock = Stock::new(
+    "playlot_net_command.gd",
+    &[
+        "_write",
+        "_read",
+        "_wire_layout",
+        "_wire_names",
+        "_neutralise",
+        "_sanitise",
+    ],
+);
+
+pub(crate) fn playlot(input: &Obj) -> bool {
+    PLAYLOT.extends(input) && PLAYLOT.own(input) & 2 == 0
+}
+
+pub(crate) fn clear_view(input: &mut Obj) {
+    KEYS.with(|k| {
+        write(input, &k.view_lag_q, -1i64);
+        write(input, &k.view_back, -1i64);
+        write(input, &k.view_span, 0i64);
+    });
+}
+
 static BOUNDED: Stock = Stock::new("fc_net_command.gd", &["_sanitise"]);
 
 /// `FcContent.WEAPON_INDEX_BITS`.
@@ -68,6 +92,25 @@ pub(crate) fn packs(input: &Obj) -> bool {
 /// The movement command followed by the weapon, lag bracket and target tuples.
 #[cfg(feature = "net_bits")]
 pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArray)> {
+    if PLAYLOT.extends(input) && PLAYLOT.own(input) & 14 == 0 {
+        let rows = PackedFloat64Array::from([
+            15., 10., -1., 1., 9., 12., 0., 0., 4., 9., -90., 90., 0., 8., 0., 0., 1., 0., 0., 0.,
+            14., 4., 0., 0., 0., 12., 0., 0., 14., 2., 0., 0., 0., 10., 0., 0., 0., 6., 0., 0.,
+        ]);
+        let names = [
+            "move:move",
+            "move:yaw",
+            "move:pitch",
+            "move:buttons",
+            "aim",
+            "",
+            "view_lag_q",
+            "",
+            "view_back",
+            "view_span",
+        ];
+        return Some((rows, names.into_iter().map(GString::from).collect()));
+    }
     if ZOMBIE.extends(input) && ZOMBIE.own(input) & 14 == 0 {
         let rows = PackedFloat64Array::from([
             15., 10., -1., 1., 9., 12., 0., 0., 4., 9., -90., 90., 0., 8., 0., 0., 0., 3., 0., 0.,
@@ -125,6 +168,15 @@ pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArr
 }
 
 pub(crate) fn neutralise(input: &mut Obj) -> bool {
+    if PLAYLOT.extends(input) && PLAYLOT.own(input) & 16 == 0 {
+        let Ok(mut steps) = input.get("move").try_to::<Obj>() else {
+            return false;
+        };
+        steps.set("move", &Vector2::ZERO.to_variant());
+        steps.set("buttons", &0i64.to_variant());
+        clear_view(input);
+        return true;
+    }
     if ZOMBIE.extends(input) && ZOMBIE.own(input) & 16 == 0 {
         let Some(mut steps) = input.get("move").try_to::<Obj>().ok() else {
             return false;
@@ -240,6 +292,25 @@ fn sound(entry: &Variant) -> bool {
 /// `GSNetInput.sanitise` of Fatal Contact's command at [param rate] ticks a second. False, with nothing changed, for
 /// another command or a class with its own `_sanitise`.
 pub(crate) fn sanitise(input: &mut Obj, rate: i64) -> bool {
+    if PLAYLOT.extends(input) && PLAYLOT.own(input) & 32 == 0 {
+        return KEYS.with(|k| {
+            let Some(mut steps) = held::<Object>(input, &k.move_) else {
+                return false;
+            };
+            let delta: f64 = read(input, &k.delta);
+            write(input, &k.delta, delta.clamp(0., 2.0 / rate.max(1) as f64));
+            movement(k, &mut steps);
+            for (name, min, max) in [
+                (&k.view_lag_q, -1, 4095),
+                (&k.view_back, -1, 1023),
+                (&k.view_span, 0, 63),
+            ] {
+                let value = read::<i64>(input, name).clamp(min, max);
+                write(input, name, value);
+            }
+            true
+        });
+    }
     if ZOMBIE.extends(input) && ZOMBIE.own(input) & 32 == 0 {
         return KEYS.with(|k| {
             let Some(mut steps) = held::<Object>(input, &k.move_) else {

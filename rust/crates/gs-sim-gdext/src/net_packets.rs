@@ -62,6 +62,8 @@ const MESSAGE_HOOKS: &[&str] = &[
 static EVENT: Stock = Stock::new("fc_event.gd", MESSAGE_HOOKS);
 static REQUEST: Stock = Stock::new("fc_request.gd", MESSAGE_HOOKS);
 static WIPEOUT: Stock = Stock::new("wo_event.gd", MESSAGE_HOOKS);
+static PG_EVENT: Stock = Stock::new("playlot_event.gd", MESSAGE_HOOKS);
+static PG_REQUEST: Stock = Stock::new("playlot_request.gd", MESSAGE_HOOKS);
 static ZZ_EVENT: Stock = Stock::new("zz_event.gd", MESSAGE_HOOKS);
 static ZZ_REQUEST: Stock = Stock::new("zz_request.gd", MESSAGE_HOOKS);
 
@@ -70,6 +72,8 @@ fn arena(message: &Gd<Object>, mask: u32) -> Option<(&'static str, i64, i64)> {
         (&WIPEOUT, "wo.event", 4096, 5),
         (&EVENT, "arena.event", 1 << 20, 5),
         (&REQUEST, "arena.request", 2048, 5),
+        (&PG_EVENT, "pg.event", 16384, 5),
+        (&PG_REQUEST, "pg.request", 2048, 5),
         (&ZZ_EVENT, "zz.event", 65536 + 16 + 8, 7),
         (&ZZ_REQUEST, "zz.request", 256, 4),
     ] {
@@ -554,7 +558,7 @@ impl GSSimNetPackets {
         } else {
             field(&known, "delivery")
         };
-        send.call("call", &[peer.to_variant(), payload.to_variant(), delivery]);
+        crate::gs_net::game_io::deliver(&send, peer, payload, crate::net_glue::int(&delivery));
         sent(&mut stats, size, 1, 1);
         note_probe(&mut probe, &kind, true, size);
         success(&mut result, &size.to_variant())

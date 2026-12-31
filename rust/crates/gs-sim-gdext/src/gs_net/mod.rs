@@ -9,6 +9,8 @@ pub(crate) mod buffer_calls;
 #[cfg(feature = "snapshot")]
 pub(crate) mod codec_state;
 #[cfg(feature = "net_core")]
+pub(crate) mod game_io;
+#[cfg(feature = "net_core")]
 pub(crate) mod game_link;
 #[cfg(any(feature = "snapshot", feature = "predict"))]
 pub(crate) mod game_player_work;

@@ -844,10 +844,7 @@ fn apply_built(
     for index in 0..len(&payloads) {
         let payload = at(&payloads, index).to::<PackedByteArray>();
         let size = payload.len() as i64;
-        send.call(
-            "call",
-            &[peer.clone(), payload.to_variant(), unreliable.to_variant()],
-        );
+        crate::gs_net::game_io::deliver(&send, int(&peer), payload, unreliable);
         let largest = int(&manager.get("largest_part_bytes")).max(size);
         manager.set("largest_part_bytes", &largest.to_variant());
         net_tables::note_packet(&mut budget, &peer, size);
