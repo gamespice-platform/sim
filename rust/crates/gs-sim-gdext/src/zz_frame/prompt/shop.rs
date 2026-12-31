@@ -254,6 +254,73 @@ pub(crate) fn chat(client: &mut Obj, visible: bool) {
     }
 }
 
+pub(crate) fn bestiary(client: &mut Obj, open: bool) {
+    static CLIENT: Stock = Stock::new(
+        "zz_client_fitting.gd",
+        &[
+            "open_bestiary",
+            "close_bestiary",
+            "is_bestiary_open",
+            "is_shop_open",
+        ],
+    );
+    static MENU: Stock = Stock::new("zz_bestiary_menu.gd", &["open", "close", "is_open"]);
+    let Some(mut menu) = obj(client, "_bestiary_menu") else {
+        return;
+    };
+    let visible = if CLIENT.own(client) & 4 != 0 {
+        client.call("is_bestiary_open", &[]).booleanize()
+    } else if MENU.own(&menu) & 4 != 0 {
+        menu.call("is_open", &[]).booleanize()
+    } else {
+        flag(&menu, "visible")
+    };
+    if open == visible {
+        return;
+    }
+    if !CLIENT.extends(client) || CLIENT.own(client) & (if open { 1 } else { 2 }) != 0 {
+        client.call(
+            if open {
+                "open_bestiary"
+            } else {
+                "close_bestiary"
+            },
+            &[],
+        );
+        return;
+    }
+    if open {
+        let shop = if CLIENT.own(client) & 8 != 0 {
+            client.call("is_shop_open", &[]).booleanize()
+        } else {
+            obj(client, "_shop_menu").is_some_and(|shop| flag(&shop, "visible"))
+        };
+        if shop {
+            return;
+        }
+        for name in ["_using", "_firing", "_aiming"] {
+            client.set(name, &false.to_variant());
+        }
+        suspend(client, true);
+        if let Some(mut platform) = obj(client, "platform") {
+            crate::game_frame::pointer::hold(&mut platform, "bestiary", true);
+        }
+        chat(client, false);
+        menu.call("open", &[]);
+    } else {
+        if MENU.own(&menu) & 2 != 0 {
+            menu.call("close", &[]);
+        } else {
+            menu.set("visible", &false.to_variant());
+        }
+        chat(client, true);
+        suspend(client, false);
+        if let Some(mut platform) = obj(client, "platform") {
+            crate::game_frame::pointer::hold(&mut platform, "bestiary", false);
+        }
+    }
+}
+
 pub(crate) fn open(client: &mut Obj) {
     if !ACTION.extends(client) || ACTION.own(client) != 0 {
         client.call("open_shop", &[]);
@@ -277,7 +344,7 @@ fn show(client: &mut Obj) {
     }
     suspend(client, true);
     if let Some(mut platform) = obj(client, "platform") {
-        platform.call("hold_pointer", vslice![StringName::from("shop")]);
+        crate::game_frame::pointer::hold(&mut platform, "shop", true);
     }
     chat(client, false);
     let state: VarDictionary = client.get("shop_state").try_to().unwrap_or_default();
@@ -308,12 +375,21 @@ fn hide(client: &mut Obj) {
     chat(client, true);
     suspend(client, false);
     if let Some(mut platform) = obj(client, "platform") {
-        platform.call("release_pointer", vslice![StringName::from("shop")]);
+        crate::game_frame::pointer::hold(&mut platform, "shop", false);
     }
 }
 
 #[godot_api]
 impl GSSimZzFrame {
+    #[func]
+    fn show_bestiary(mut client: Obj, open: bool) {
+        bestiary(&mut client, open);
+    }
+    #[func]
+    fn suspend_input(held: bool, mut client: Obj) {
+        suspend(&mut client, held);
+    }
+
     #[func]
     fn shop_item(client: Obj, item: VarDictionary) -> GString {
         GString::from(status(&client, &item))
@@ -325,7 +401,9 @@ impl GSSimZzFrame {
         menu.set("money", &money.to_variant());
         menu.set("state_fn", &state_fn.to_variant());
         menu.set("visible", &true.to_variant());
-        menu.clone().cast::<godot::classes::Node>().move_to_front();
+        menu.clone()
+            .cast::<godot::classes::CanvasItem>()
+            .move_to_front();
         cards::rebuild(&mut menu);
         cards::focus(&menu);
     }

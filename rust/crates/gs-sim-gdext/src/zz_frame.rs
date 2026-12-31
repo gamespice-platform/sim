@@ -16,7 +16,7 @@ mod hazard;
 pub(crate) mod hud;
 mod hurt;
 mod kit;
-mod notices;
+pub(crate) mod notices;
 mod npc;
 mod pins;
 pub(crate) mod prompt;

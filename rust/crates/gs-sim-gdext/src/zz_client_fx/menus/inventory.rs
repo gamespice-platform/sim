@@ -224,6 +224,52 @@ fn state(client: &mut Obj) -> VarDictionary {
     out
 }
 
+fn display(menu: &mut Obj, open: bool) {
+    static PANEL: Stock = Stock::new("zz_inventory_menu.gd", &["open", "close"]);
+    static PREVIEW: Stock = Stock::new("zz_inventory_preview.gd", &["set_live"]);
+    if !PANEL.extends(menu) || PANEL.own(menu) & (if open { 1 } else { 2 }) != 0 {
+        menu.call(if open { "open" } else { "close" }, &[]);
+        return;
+    }
+    if open {
+        GSSimZzInventoryPreviewNode::load_order(menu.clone());
+    }
+    menu.set("visible", &open.to_variant());
+    if open {
+        menu.clone()
+            .cast::<godot::classes::CanvasItem>()
+            .move_to_front();
+        menu.set("_signature", &0i64.to_variant());
+    } else if let Some(mut popup) = obj(menu, "_popup") {
+        popup.set("visible", &false.to_variant());
+    }
+    let mut timer = menu.get("_timer").to::<Gd<Timer>>();
+    if !open {
+        timer.stop();
+    }
+    if let Some(mut preview) = obj(menu, "_preview") {
+        if !PREVIEW.extends(&preview) || PREVIEW.own(&preview) != 0 {
+            preview.call("set_live", vslice![open]);
+        } else {
+            preview.set("_live", &open.to_variant());
+            for key in ["_avatar_view", "_gun_view"] {
+                if let Some(mut view) = obj(&preview, key) {
+                    view.set(
+                        "render_target_update_mode",
+                        &(if open { 4i64 } else { 0 }).to_variant(),
+                    );
+                    view.set("process_mode", &(if open { 3i64 } else { 4 }).to_variant());
+                }
+            }
+            preview.cast::<godot::classes::Node>().set_process(open);
+        }
+    }
+    if open {
+        timer.start();
+        refresh(menu);
+    }
+}
+
 pub(crate) fn refresh(menu: &mut Obj) {
     if MENU.own(menu) & 1 != 0 {
         menu.call("refresh", &[]);

@@ -3,7 +3,7 @@ use super::{GSSimZzFrame, Obj, obj, pins};
 use crate::{zz_asks::dict, zz_tick::int};
 use godot::prelude::*;
 
-pub(super) fn play(client: &Obj, id: &str) {
+pub(crate) fn play(client: &Obj, id: &str) {
     let Some(mut audio) = obj(client, "audio") else {
         return;
     };

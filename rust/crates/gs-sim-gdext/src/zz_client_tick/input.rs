@@ -176,7 +176,11 @@ fn fire_mode(c: &mut Obj) {
     if let Some(mut audio) = obj(c, "audio") {
         if let Ok(def) = held_slot::current_def(&a).try_to::<Obj>() {
             if crate::gs_weapon::carry::modes_count(&a, &def) > 1 {
-                audio.call("click", &[]);
+                if crate::zz_own::says_again(&audio, &["click"]) {
+                    audio.call("click", &[]);
+                } else {
+                    crate::zz_frame::notices::play(c, "ui_click");
+                }
             }
         }
     }
@@ -335,8 +339,8 @@ pub(super) fn unhandled(c: &mut Obj, event: Gd<InputEvent>) {
         handled(c);
         return;
     }
-    if cancel && obj(c, "_bestiary_menu").is_some_and(|mut menu| said(&mut menu, "is_open")) {
-        c.call("close_bestiary", &[]);
+    if cancel && obj(c, "_bestiary_menu").is_some_and(|menu| flag(&menu, "visible")) {
+        crate::zz_frame::prompt::shop::bestiary(c, false);
         handled(c);
         return;
     }

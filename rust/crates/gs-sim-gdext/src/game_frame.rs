@@ -4,7 +4,7 @@
 use godot::classes::{Camera3D, Engine, INode, Input, InputMap, Node, Time};
 use godot::global::Key;
 #[path = "gs_net/game_runtime/pointer.rs"]
-mod pointer;
+pub(crate) mod pointer;
 #[cfg(feature="audio")]
 mod slides;
 use godot::prelude::*;

@@ -520,7 +520,7 @@ pub(super) fn rebuild(menu: &mut Obj, state: &VarDictionary) {
 #[godot_api(secondary)]
 impl GSSimZzInventoryPreviewNode {
     #[func]
-    fn load_order(menu: Obj) {
+    pub(super) fn load_order(menu: Obj) {
         let mut file = ConfigFile::new_gd();
         if file.load(ORDER) != godot::global::Error::OK {
             return;

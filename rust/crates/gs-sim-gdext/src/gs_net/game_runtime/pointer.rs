@@ -17,6 +17,59 @@ static POINTER: Stock = Stock::new(
     "gs_game_client.gd",
     &["_release_pointer_on_escape", "_pointer_wanted"],
 );
+static HOLDS: Stock = Stock::new(
+    "gs_game_client.gd",
+    &["hold_pointer", "release_pointer", "_refresh_blocked"],
+);
+fn change(host: &mut Obj, key: &Variant, on: bool) {
+    let mut holds = host.get("_pointer_holds").to::<VarDictionary>();
+    if on {
+        holds.set(key, true);
+        if active(host) {
+            if SEAMS.own(host) & 2 != 0 {
+                host.call("_free_pointer", &[]);
+            } else {
+                Input::singleton().set_mouse_mode(MouseMode::VISIBLE);
+            }
+        }
+    } else if holds.remove(key).is_none() {
+        return;
+    }
+    if HOLDS.own(host) & 4 != 0 {
+        host.call("_refresh_blocked", &[]);
+    } else {
+        GSSimGameFrame::refresh_blocked(host);
+    }
+    if !on
+        && active(host)
+        && !Os::singleton().has_feature("web")
+        && !blocked(host)
+        && requested(host)
+    {
+        Input::singleton().set_mouse_mode(MouseMode::CAPTURED);
+    }
+}
+
+pub(crate) fn hold(host: &mut Obj, key: &str, on: bool) {
+    update(host, StringName::from(key).to_variant(), on);
+}
+
+fn update(host: &mut Obj, key: Variant, on: bool) {
+    let bit = if on { 1 } else { 2 };
+    if !HOLDS.extends(host) || HOLDS.own(host) & bit != 0 {
+        host.call(
+            if on {
+                "hold_pointer"
+            } else {
+                "release_pointer"
+            },
+            &[key],
+        );
+    } else {
+        change(host, &key, on);
+    }
+}
+
 fn active(host: &Obj) -> bool {
     flag(host, "capture_pointer") && flag(host, "_set_up") && !flag(host, "gate_only")
 }
@@ -150,6 +203,14 @@ impl GSSimGameClientNode {
 pub struct GSSimGameClientPointer {}
 #[godot_api]
 impl GSSimGameClientPointer {
+    #[func]
+    fn set_hold(c: Gd<Node>, key: Variant, on: bool) {
+        change(&mut c.upcast(), &key, on);
+    }
+    #[func]
+    fn modal_mode(on: bool, c: Gd<Node>, node: Gd<Node>) {
+        update(&mut c.upcast(), node.to_variant(), on);
+    }
     #[func]
     fn escape_frees(c: Gd<Node>, event: Gd<InputEvent>) -> bool {
         escape(&mut c.upcast(), event)

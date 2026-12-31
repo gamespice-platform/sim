@@ -294,10 +294,10 @@ fn show(client: &mut Obj) {
     }
     suspend(client, true);
     if let Some(mut platform) = obj(client, "platform") {
-        platform.call("hold_pointer", vslice![StringName::from("fitting")]);
+        crate::game_frame::pointer::hold(&mut platform, "fitting", true);
     }
     chat(client, false);
-    menu.call("open", &[]);
+    super::display(&mut menu, true);
 }
 
 pub(crate) fn open(client: &mut Obj) {
@@ -312,11 +312,11 @@ fn close(client: &mut Obj) {
     let Some(mut menu) = obj(client, "_inventory").filter(|menu| flag(menu, "visible")) else {
         return;
     };
-    menu.call("close", &[]);
+    super::display(&mut menu, false);
     chat(client, true);
     suspend(client, false);
     if let Some(mut platform) = obj(client, "platform") {
-        platform.call("release_pointer", vslice![StringName::from("fitting")]);
+        crate::game_frame::pointer::hold(&mut platform, "fitting", false);
     }
 }
 
