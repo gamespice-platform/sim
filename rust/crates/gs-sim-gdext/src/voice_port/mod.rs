@@ -5,8 +5,10 @@ pub(crate) mod game;
 mod look;
 pub(crate) mod manager;
 pub(crate) mod route;
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 
+use crate::any_dict;
 use godot::prelude::*;
 use gs_sim_audio::voice::{self, Adpcm};
 
@@ -260,7 +262,13 @@ impl GSSimVoiceJitter {
 #[class(base = RefCounted, init)]
 pub struct GSSimVoicePlayback {
     accumulated_ms: f64,
+    /// Codec names already refused. A packet names its codec, so without this one client's made-up name costs a
+    /// script lookup and a log line per packet.
+    refused: RefCell<HashSet<String>>,
 }
+
+/// Refused codec names remembered: they come off the wire, so their number is bounded.
+const MAX_REFUSED: usize = 64;
 
 #[godot_api]
 impl GSSimVoicePlayback {
@@ -367,18 +375,35 @@ impl GSSimVoicePlayback {
         if let Some(found) = speakers.get(speaker) {
             return found.try_to::<VarDictionary>().unwrap_or(none);
         }
+        let name = codec_id.to_string();
+        if self.refused.borrow().contains(&name) {
+            // Registered since, perhaps: a game may add its codec late.
+            let known = object(&manager.get("_codec_script"))
+                .is_some_and(|s| any_dict::element(&s.get("_registry")).contains_key(&codec_id));
+            if !known {
+                return none;
+            }
+            self.refused.borrow_mut().remove(&name);
+        }
         // A codec instance of its own: speakers sharing a stateful decoder both come out as noise.
         let codec = object(&manager.get("_codec_script"))
             .map(|mut s| s.call("instance_for", &[codec_id.to_variant()]))
             .unwrap_or_default();
         if object(&codec).is_none() {
+            {
+                let mut refused = self.refused.borrow_mut();
+                if refused.len() >= MAX_REFUSED {
+                    refused.clear();
+                }
+                refused.insert(name.clone());
+            }
             warn(
                 &manager,
                 "voice.manager",
                 "a speaker is using a codec this build does not have",
                 speaker,
                 "codec",
-                codec_id.to_string().to_variant(),
+                name.to_variant(),
             );
             return none;
         }
@@ -552,14 +577,17 @@ impl GSSimVoiceRouter {
         match at(0) {
             1 => {
                 refuse(&mut router, "refused_format", "format");
-                return object(&router.get("_packet_script"))
-                    .map(|mut p| {
-                        p.call(
-                            "from_bytes",
-                            &[bytes.to_variant(), max_samples.to_variant()],
-                        )
-                    })
-                    .unwrap_or_default();
+                let Err(why) = Header::check(bytes.as_slice(), max_samples) else {
+                    return Variant::nil();
+                };
+                return result.call(
+                    "fail",
+                    &[
+                        why.code.to_variant(),
+                        why.message.to_variant(),
+                        why.detail.to_variant(),
+                    ],
+                );
             }
             2 => {
                 refuse(&mut router, "refused_format", "format");
@@ -885,30 +913,97 @@ struct Header {
     channel: i64,
 }
 
+/// Why a packet is refused: a `GSError` code, the message and its detail.
+struct Refusal {
+    code: &'static str,
+    message: &'static str,
+    detail: String,
+}
+
 impl Header {
     /// None for anything `GSVoicePacket.from_bytes` refuses.
     fn read(bytes: &[u8], max_samples: i64) -> Option<Self> {
-        if bytes.len() < HEADER_BYTES || bytes[0] != VERSION {
-            return None;
+        Self::check(bytes, max_samples).ok()
+    }
+
+    /// Every field bounds-checked: this is attacker-controlled, and a declared sample count must not drive an
+    /// allocation. Refused rather than clamped: a clamp would decode it as something.
+    fn check(bytes: &[u8], max_samples: i64) -> Result<Self, Refusal> {
+        let refuse = |code, message, detail| {
+            Err(Refusal {
+                code,
+                message,
+                detail,
+            })
+        };
+        if bytes.len() < HEADER_BYTES {
+            return refuse(
+                "invalid",
+                "A voice packet is shorter than its header.",
+                format!("{} bytes", bytes.len()),
+            );
+        }
+        if bytes[0] != VERSION {
+            return refuse(
+                "unsupported",
+                "This voice packet is a format this build does not read.",
+                format!("got version {}, expected {VERSION}", bytes[0]),
+            );
         }
         let at = OFFSET_SAMPLE_COUNT;
         let samples = i64::from(u16::from_le_bytes([bytes[at], bytes[at + 1]]));
         if samples <= 0 || samples > max_samples {
-            return None;
+            return refuse(
+                "invalid",
+                "A voice packet declares an unreasonable frame length.",
+                format!("{samples} samples, limit {max_samples}"),
+            );
         }
         let codec = bytes[OFFSET_CODEC];
         if codec == CODEC_EXTENDED {
-            let length = usize::from(*bytes.get(HEADER_BYTES)?);
-            if bytes.len() < HEADER_BYTES + 1 + length {
-                return None;
+            let named = bytes
+                .get(HEADER_BYTES)
+                .is_some_and(|&n| bytes.len() > HEADER_BYTES + usize::from(n));
+            if !named {
+                return refuse(
+                    "invalid",
+                    "A voice packet's codec name is truncated.",
+                    String::new(),
+                );
             }
         } else if codec >= CODEC_COUNT {
-            return None;
+            return refuse(
+                "invalid",
+                "A voice packet names a codec slot that does not exist.",
+                format!("slot {codec}"),
+            );
         }
-        Some(Self {
+        Ok(Self {
             samples,
             channel: i64::from(bytes[OFFSET_CHANNEL]),
         })
+    }
+}
+
+/// The codec a checked packet names, and where its payload starts.
+fn codec_of(raw: &[u8]) -> (StringName, usize) {
+    if raw[OFFSET_CODEC] != CODEC_EXTENDED {
+        return (
+            StringName::from(CODEC_IDS[usize::from(raw[OFFSET_CODEC])]),
+            HEADER_BYTES,
+        );
+    }
+    let from = HEADER_BYTES + 1;
+    let to = from + usize::from(raw[HEADER_BYTES]);
+    let name = String::from_utf8_lossy(&raw[from..to]);
+    (StringName::from(name.as_ref()), to)
+}
+
+/// The listener's gain in a flags byte.
+fn gain_of(flags: u8) -> f64 {
+    match flags >> GAIN_SHIFT {
+        0 => 1.0,
+        steps => f64::from(steps) / GAIN_STEPS,
     }
 }
 
@@ -1039,6 +1134,55 @@ impl GSSimVoiceCapture {
     fn gate(mut gate: Gd<Object>, samples: PackedFloat32Array, delta_ms: f64) -> bool {
         crate::calls::hit("GSSimVoiceCapture.gate");
         evaluate(&mut gate, &samples, delta_ms)
+    }
+
+    /// `GSVoicePacket.from_bytes`: fills `packet`. Empty when it parsed, else `[code, message, detail]`.
+    #[func]
+    fn parse(mut packet: Gd<Object>, bytes: PackedByteArray, max_samples: i64) -> VarArray {
+        crate::calls::hit("GSSimVoiceCapture.parse");
+        let raw = bytes.as_slice();
+        let head = match Header::check(raw, max_samples) {
+            Ok(head) => head,
+            Err(why) => return varray![why.code, why.message, why.detail.as_str()],
+        };
+        let flags = raw[OFFSET_FLAGS];
+        let speaker = &raw[OFFSET_SPEAKER..OFFSET_SPEAKER + 4];
+        let speaker = u32::from_le_bytes([speaker[0], speaker[1], speaker[2], speaker[3]]);
+        let sequence = u16::from_le_bytes([raw[OFFSET_SEQUENCE], raw[OFFSET_SEQUENCE + 1]]);
+        let (codec, at) = codec_of(raw);
+        packet.set("starts_talk_spurt", &(flags & 1 != 0).to_variant());
+        packet.set("gain", &gain_of(flags).to_variant());
+        packet.set("speaker", &i64::from(speaker).to_variant());
+        packet.set("sequence", &i64::from(sequence).to_variant());
+        packet.set("sample_count", &head.samples.to_variant());
+        packet.set("channel", &head.channel.to_variant());
+        packet.set("codec_id", &codec.to_variant());
+        packet.set("payload", &PackedByteArray::from(&raw[at..]).to_variant());
+        VarArray::new()
+    }
+
+    /// `has_frame` of the microphone and the buffer source.
+    #[func]
+    fn source_has(source: Gd<Object>, count: i64) -> bool {
+        manager::stock_has_frame(&source, count)
+    }
+
+    /// `read_frame` of the microphone and the buffer source.
+    #[func]
+    fn source_read(mut source: Gd<Object>, count: i64) -> PackedFloat32Array {
+        manager::stock_read(&mut source, count)
+    }
+
+    /// `write_frame` of the player and the buffer sink.
+    #[func]
+    fn sink_write(mut sink: Gd<Object>, frame: PackedFloat32Array) {
+        manager::stock_write(&mut sink, &frame);
+    }
+
+    /// `GSVoiceSinkPlayer.set_position`.
+    #[func]
+    fn sink_place(sink: Gd<Object>, at: Vector3) {
+        manager::stock_position(&sink, at);
     }
 }
 

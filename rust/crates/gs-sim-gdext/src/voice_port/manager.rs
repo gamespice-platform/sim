@@ -7,13 +7,7 @@ use godot::classes::{
 type Obj = Gd<Object>;
 static MIC: Stock = Stock::new(
     "gs_voice_source_microphone.gd",
-    &[
-        "is_running",
-        "has_frame",
-        "read_frame",
-        "_drain",
-        "_resampled_available",
-    ],
+    &["is_running", "has_frame", "read_frame"],
 );
 static BUFFER: Stock = Stock::new(
     "gs_voice_source_buffer.gd",
@@ -48,21 +42,25 @@ fn running(source: &mut Obj) -> bool {
 fn samples(source: &Obj, key: &str) -> PackedFloat32Array {
     source.get(key).try_to().unwrap_or_default()
 }
-pub(super) fn has_frame(source: &mut Obj, count: i64) -> bool {
-    if stock(&MIC, source, 18) {
-        let Ok(capture) = source.get("_capture").try_to::<Gd<AudioEffectCapture>>() else {
-            return false;
-        };
-        if !source.get("_running").booleanize() {
-            return false;
-        }
-        let available = f64::from(capture.get_frames_available()) * real(source, "sample_rate")
-            / real(source, "_mix_rate");
-        return samples(source, "_spill").len() as i64 + available as i64 >= count;
-    }
-    if stock(&BUFFER, source, 2) {
+/// Whether a stock source holds a frame, no hook asked: what `has_frame` of either script forwards to.
+pub(super) fn stock_has_frame(source: &Obj, count: i64) -> bool {
+    if BUFFER.extends(source) {
         return samples(source, "_pending").len() as i64 >= count
             || (source.get("loop").booleanize() && !samples(source, "_loop_source").is_empty());
+    }
+    let Ok(capture) = source.get("_capture").try_to::<Gd<AudioEffectCapture>>() else {
+        return false;
+    };
+    if !source.get("_running").booleanize() {
+        return false;
+    }
+    let available = f64::from(capture.get_frames_available()) * real(source, "sample_rate")
+        / real(source, "_mix_rate");
+    samples(source, "_spill").len() as i64 + available as i64 >= count
+}
+pub(super) fn has_frame(source: &mut Obj, count: i64) -> bool {
+    if stock(&MIC, source, 2) || stock(&BUFFER, source, 2) {
+        return stock_has_frame(source, count);
     }
     source.call("has_frame", &[count.to_variant()]).booleanize()
 }
@@ -76,42 +74,46 @@ fn take(source: &mut Obj, key: &str, all: PackedFloat32Array, count: i64) -> Pac
     source.set(key, &PackedFloat32Array::from(rest).to_variant());
     PackedFloat32Array::from(out)
 }
-pub(super) fn read(source: &mut Obj, count: i64) -> PackedFloat32Array {
-    if stock(&BUFFER, source, 4) {
+/// A stock source's next frame, no hook asked: what `read_frame` of either script forwards to.
+pub(super) fn stock_read(source: &mut Obj, count: i64) -> PackedFloat32Array {
+    if BUFFER.extends(source) {
         let mut pending = samples(source, "_pending");
         if source.get("loop").booleanize() && (pending.len() as i64) < count {
             pending.extend(samples(source, "_loop_source").as_slice().iter().copied());
         }
         return take(source, "_pending", pending, count);
     }
-    if stock(&MIC, source, 12) {
-        let Ok(mut capture) = source.get("_capture").try_to::<Gd<AudioEffectCapture>>() else {
-            return PackedFloat32Array::new();
-        };
-        if !source.get("_running").booleanize() {
-            return PackedFloat32Array::new();
+    let Ok(mut capture) = source.get("_capture").try_to::<Gd<AudioEffectCapture>>() else {
+        return PackedFloat32Array::new();
+    };
+    if !source.get("_running").booleanize() {
+        return PackedFloat32Array::new();
+    }
+    let mut spill = samples(source, "_spill");
+    let available = capture.get_frames_available();
+    if available > 0 {
+        let frames = capture.get_buffer(available);
+        if !frames.is_empty() && !source.get("_native").is_nil() {
+            let mono = voice::to_mono(frames.as_slice().iter().map(|v| (v.x, v.y)));
+            let wire = voice::resample(
+                &mono,
+                real(source, "_mix_rate") as i64,
+                real(source, "sample_rate") as i64,
+            )
+            .unwrap_or(mono);
+            spill.extend(wire);
         }
-        let mut spill = samples(source, "_spill");
-        let available = capture.get_frames_available();
-        if available > 0 {
-            let frames = capture.get_buffer(available);
-            if !frames.is_empty() && !source.get("_native").is_nil() {
-                let mono = voice::to_mono(frames.as_slice().iter().map(|v| (v.x, v.y)));
-                let wire = voice::resample(
-                    &mono,
-                    real(source, "_mix_rate") as i64,
-                    real(source, "sample_rate") as i64,
-                )
-                .unwrap_or(mono);
-                spill.extend(wire);
-            }
-        }
-        let out = take(source, "_spill", spill, count);
-        let gain = real(source, "gain");
-        if (gain - 1.0).abs() < 0.00001 || source.get("_native").is_nil() {
-            return out;
-        }
-        return PackedFloat32Array::from(voice::gained(out.as_slice(), gain));
+    }
+    let out = take(source, "_spill", spill, count);
+    let gain = real(source, "gain");
+    if (gain - 1.0).abs() < 0.00001 || source.get("_native").is_nil() {
+        return out;
+    }
+    PackedFloat32Array::from(voice::gained(out.as_slice(), gain))
+}
+pub(super) fn read(source: &mut Obj, count: i64) -> PackedFloat32Array {
+    if stock(&MIC, source, 4) || stock(&BUFFER, source, 4) {
+        return stock_read(source, count);
     }
     source
         .call("read_frame", &[count.to_variant()])
@@ -153,35 +155,22 @@ pub(super) fn encode(codec: &mut Obj, frame: PackedFloat32Array) -> PackedByteAr
         .try_to()
         .unwrap_or_default()
 }
+/// Moves a stock player sink, no hook asked: what its `set_position` forwards to.
+pub(super) fn stock_position(sink: &Obj, at: Vector3) {
+    if let Ok(mut player) = sink.get("_player").try_to::<Gd<Node3D>>() {
+        player.set_global_position(at);
+    }
+}
 pub(super) fn position(sink: &mut Obj, at: Vector3) {
     if stock(&PLAYER, sink, 2) {
-        if let Ok(mut player) = sink.get("_player").try_to::<Gd<Node3D>>() {
-            player.set_global_position(at);
-        }
+        stock_position(sink, at);
     } else {
         sink.call("set_position", &[at.to_variant()]);
     }
 }
-pub(super) fn write(sink: &mut Obj, frame: PackedFloat32Array) {
-    if stock(&PLAYER, sink, 1) {
-        let Ok(mut player) = sink
-            .get("_playback")
-            .try_to::<Gd<AudioStreamGeneratorPlayback>>()
-        else {
-            return;
-        };
-        if !sink.get("_running").booleanize()
-            || player.get_frames_available() < frame.len() as i32
-            || sink.get("_native").is_nil()
-        {
-            return;
-        }
-        let mixed: PackedVector2Array = voice::gained(frame.as_slice(), real(sink, "gain"))
-            .into_iter()
-            .map(|v| Vector2::new(v, v))
-            .collect();
-        player.push_buffer(&mixed);
-    } else if stock(&RECORD, sink, 1) {
+/// Writes a frame to a stock sink, no hook asked: what `write_frame` of either script forwards to.
+pub(super) fn stock_write(sink: &mut Obj, frame: &PackedFloat32Array) {
+    if RECORD.extends(sink) {
         let mut all = samples(sink, "samples");
         all.extend(frame.as_slice().iter().copied());
         let max = real(sink, "max_samples") as usize;
@@ -190,6 +179,31 @@ pub(super) fn write(sink: &mut Obj, frame: PackedFloat32Array) {
         }
         sink.set("samples", &all.to_variant());
         bump(sink, "frames_written", 1);
+        return;
+    }
+    let Ok(mut player) = sink
+        .get("_playback")
+        .try_to::<Gd<AudioStreamGeneratorPlayback>>()
+    else {
+        return;
+    };
+    // push_buffer drops what does not fit and says nothing, so the room is checked first.
+    if !sink.get("_running").booleanize()
+        || player.get_frames_available() < frame.len() as i32
+        || sink.get("_native").is_nil()
+    {
+        return;
+    }
+    // Mono to both channels: panning is the 3D player's business.
+    let mixed: PackedVector2Array = voice::gained(frame.as_slice(), real(sink, "gain"))
+        .into_iter()
+        .map(|v| Vector2::new(v, v))
+        .collect();
+    player.push_buffer(&mixed);
+}
+pub(super) fn write(sink: &mut Obj, frame: PackedFloat32Array) {
+    if stock(&PLAYER, sink, 1) || stock(&RECORD, sink, 1) {
+        stock_write(sink, &frame);
     } else {
         sink.call("write_frame", &[frame.to_variant()]);
     }
@@ -281,16 +295,7 @@ fn admit(manager: &mut Obj, bytes: PackedByteArray) -> bool {
     if blocked {
         return true;
     }
-    let mut at = HEADER_BYTES;
-    let codec = if raw[OFFSET_CODEC] == CODEC_EXTENDED {
-        let size = usize::from(raw[at]);
-        at += 1;
-        let name = String::from_utf8_lossy(&raw[at..at + size]);
-        at += size;
-        StringName::from(name.as_ref())
-    } else {
-        StringName::from(CODEC_IDS[usize::from(raw[OFFSET_CODEC])])
-    };
+    let (codec, at) = codec_of(raw);
     let mut row = if MANAGER.own(manager) & 4 == 0 {
         ensure(manager, peer, codec)
     } else {
@@ -303,15 +308,7 @@ fn admit(manager: &mut Obj, bytes: PackedByteArray) -> bool {
         return false;
     }
     let flags = raw[OFFSET_FLAGS];
-    let steps = flags >> GAIN_SHIFT;
-    row.set(
-        "gain",
-        if steps == 0 {
-            1.0
-        } else {
-            f64::from(steps) / GAIN_STEPS
-        },
-    );
+    row.set("gain", gain_of(flags));
     if let Some(mut jitter) = buffer(&row) {
         let sequence = i64::from(u16::from_le_bytes([
             raw[OFFSET_SEQUENCE],
