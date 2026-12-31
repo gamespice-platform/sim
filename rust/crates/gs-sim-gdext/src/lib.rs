@@ -906,6 +906,7 @@ mod port_gs_map;
 mod port_gs_npc;
 mod port_gs_player_char;
 mod port_gs_profiler;
+mod port_gs_props;
 mod port_gs_weapon;
 #[cfg(feature = "pose")]
 mod pose;

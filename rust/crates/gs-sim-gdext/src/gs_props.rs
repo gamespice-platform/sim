@@ -130,14 +130,22 @@ fn remove(spawner: &mut Obj, id: i64, reason: StringName) -> bool {
     true
 }
 
-fn target(damage: &Obj, id: i64, by: &StringName) -> Option<Obj> {
-    if !damage.get("authoritative").booleanize() {
-        return None;
-    }
-    let mut spawner = obj(damage, "_spawner")?;
-    let own = SPAWNER.own(&spawner);
-    let prop = if own & 2 != 0 {
-        spawner.call("get_prop", vslice![id]).try_to::<Obj>().ok()?
+/// Why `GSPropDamage` refuses to touch a prop, as its script words them.
+const NOT_OURS: i64 = -1;
+const NO_AMOUNT: i64 = -2;
+const NO_SPAWNER: i64 = -3;
+const NO_PROP: i64 = -4;
+const UNBREAKABLE: i64 = -5;
+const PROTECTED: i64 = -6;
+
+/// `GSPropSpawner.get_prop`, a live one only.
+pub(crate) fn prop_of(spawner: &Obj, id: i64) -> Option<Obj> {
+    let prop = if SPAWNER.own(spawner) & 2 != 0 {
+        spawner
+            .clone()
+            .call("get_prop", vslice![id])
+            .try_to::<Obj>()
+            .ok()?
     } else {
         spawner
             .get("_props")
@@ -146,23 +154,50 @@ fn target(damage: &Obj, id: i64, by: &StringName) -> Option<Obj> {
             .try_to::<Obj>()
             .ok()?
     };
-    if !alive(&prop) {
-        return None;
-    }
-    let owner = prop.get("owner_id");
-    let allowed = if own & 4 != 0 {
-        spawner.call("may_act_for", vslice![prop, by]).booleanize()
-    } else {
-        owner == by.to_variant()
-            || !spawner
-                .get("_protected")
-                .to::<AnyDictionary>()
-                .contains_key(&owner)
-    };
-    allowed.then_some(prop)
+    alive(&prop).then_some(prop)
 }
 
-fn body(prop: &Obj) -> Option<Gd<RigidBody3D>> {
+fn may_act(spawner: &Obj, prop: &Obj, by: &StringName) -> bool {
+    if SPAWNER.own(spawner) & 4 != 0 {
+        return spawner
+            .clone()
+            .call("may_act_for", vslice![prop, by])
+            .booleanize();
+    }
+    let owner = prop.get("owner_id");
+    owner == by.to_variant()
+        || !spawner
+            .get("_protected")
+            .to::<AnyDictionary>()
+            .contains_key(&owner)
+}
+
+fn target(damage: &Obj, id: i64, by: &StringName) -> Option<Obj> {
+    if !damage.get("authoritative").booleanize() {
+        return None;
+    }
+    let spawner = obj(damage, "_spawner")?;
+    let prop = prop_of(&spawner, id)?;
+    may_act(&spawner, &prop, by).then_some(prop)
+}
+
+/// The prop `by` may break, or why not, in the order the script answers.
+fn breakable(damage: &Obj, id: i64, by: &StringName) -> Result<Obj, i64> {
+    if !damage.get("authoritative").booleanize() {
+        return Err(NOT_OURS);
+    }
+    let spawner = obj(damage, "_spawner").ok_or(NO_SPAWNER)?;
+    let prop = prop_of(&spawner, id).ok_or(NO_PROP)?;
+    if !damage.get("_health").to::<AnyDictionary>().contains_key(id) {
+        return Err(UNBREAKABLE);
+    }
+    if !may_act(&spawner, &prop, by) {
+        return Err(PROTECTED);
+    }
+    Ok(prop)
+}
+
+pub(crate) fn body(prop: &Obj) -> Option<Gd<RigidBody3D>> {
     if PROP.own(prop) & 4 != 0 {
         prop.clone().call("body", &[]).try_to().ok()
     } else {
@@ -297,24 +332,46 @@ pub(crate) fn hurt(damage: &mut Obj, id: i64, amount: f64, by: &StringName) -> b
                 result.get("ok").booleanize() && num(&result, "value").abs() < 0.00001
             });
     }
-    if amount <= 0.0 {
-        return false;
+    let left = hurt_native(damage, id, amount, by);
+    (0.0..0.00001).contains(&left)
+}
+
+/// `GSPropDamage.hurt`: the health left, 0 when that broke it, or one of the refusals above.
+#[allow(clippy::cast_precision_loss)] // single-digit codes
+fn hurt_native(damage: &mut Obj, id: i64, amount: f64, by: &StringName) -> f64 {
+    if !damage.get("authoritative").booleanize() {
+        return NOT_OURS as f64;
     }
-    let Some(prop) = target(damage, id, by) else {
-        return false;
+    if amount <= 0.0 {
+        return NO_AMOUNT as f64;
+    }
+    let prop = match breakable(damage, id, by) {
+        Ok(prop) => prop,
+        Err(why) => return why as f64,
     };
     let mut health = damage.get("_health").to::<VarDictionary>();
-    let Some(old) = health.get(id) else {
-        return false;
-    };
-    let left = (old.to::<f64>() - amount).max(0.0);
+    let left = (health.get(id).map_or(0.0, |old| old.to::<f64>()) - amount).max(0.0);
     health.set(id, left);
     if left > 0.0 {
         damage.emit_signal("damaged", vslice![prop, amount, left, by]);
     } else {
         finish(damage, &prop, by);
     }
-    left < 0.00001
+    left
+}
+
+/// [`hurt_native`], a script's own `hurt` first: the health left, or below 0 when it was refused.
+#[allow(dead_code)] // for the games' ports: see cross-repo.md
+pub(crate) fn hurt_left(damage: &mut Obj, id: i64, amount: f64, by: &StringName) -> f64 {
+    if DAMAGE.extends(damage) && DAMAGE.own(damage) & 8 == 0 {
+        return hurt_native(damage, id, amount, by);
+    }
+    damage
+        .call("hurt", vslice![id, amount, by])
+        .try_to::<Obj>()
+        .ok()
+        .filter(|result| result.get("ok").booleanize())
+        .map_or(-1.0, |result| num(&result, "value"))
 }
 
 #[godot_api]
@@ -330,6 +387,22 @@ impl GSSimPropsRuntime {
     #[func]
     fn impact(&self, mut damage: Obj, id: i64, speed: f64, by: StringName) -> bool {
         impact_native(&mut damage, id, Some(speed), &by)
+    }
+    /// The health left, or why it was refused (below 0): `GSPropDamage._refused` words it.
+    #[func]
+    fn hurt(&self, mut damage: Obj, id: i64, amount: f64, by: StringName) -> f64 {
+        hurt_native(&mut damage, id, amount, &by)
+    }
+    /// 0, or why it was refused.
+    #[func]
+    fn break_now(&self, mut damage: Obj, id: i64, by: StringName) -> i64 {
+        match breakable(&damage, id, &by) {
+            Ok(prop) => {
+                finish(&mut damage, &prop, &by);
+                0
+            }
+            Err(why) => why,
+        }
     }
     #[func]
     fn break_prop(&self, mut damage: Obj, prop: Obj, by: StringName) {
