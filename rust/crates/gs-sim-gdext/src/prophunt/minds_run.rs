@@ -73,7 +73,7 @@ impl GSSimPropMinds {
     /// One tick of every stand-in of `script.game`. In a round `script._prepare()` surveys the map first; every `every` ticks
     /// `script._on_due()` hands the settings over again.
     #[func(gd_self)]
-    fn run(this: Gd<Self>, script: Gd<Object>, ray: Gd<GSSimSightRay>, every: i64) {
+    pub(crate) fn run(this: Gd<Self>, script: Gd<Object>, ray: Gd<GSSimSightRay>, every: i64) {
         crate::calls::hit("GSSimPropMinds.run");
         let (mut this, mut script, mut ray) = (this, script, ray);
         let k = this.bind().k.clone();

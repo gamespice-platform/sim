@@ -209,7 +209,7 @@ impl GSSimArmedTurn {
     /// Prop Hunt: the guns of `hunters`. A shot that stops on furniture costs its shooter and may break the piece, and
     /// a thrown grenade goes to the game's projectiles, owned by its thrower.
     #[func]
-    fn run_seek(
+    pub(crate) fn run_seek(
         &self,
         game: Gd<Object>,
         hunters: AnyArray,
@@ -309,7 +309,7 @@ impl GSSimArmedTurn {
     /// The gun a client draws, a tick on: `gun` written from the movement command (null for none), the slot and whether
     /// the player aims, then simulated. True while it is busy: firing, reloading or switching.
     #[func]
-    fn drawn(
+    pub(crate) fn drawn(
         &self,
         mut weapons: Gd<Object>,
         command: Option<Gd<Object>>,

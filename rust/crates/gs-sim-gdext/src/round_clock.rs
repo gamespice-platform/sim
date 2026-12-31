@@ -147,7 +147,7 @@ pub struct GSSimRoundClock {}
 #[godot_api]
 impl GSSimRoundClock {
     #[func]
-    fn prop_hunt(mut game: Obj, delta: f64) {
+    pub(crate) fn prop_hunt(mut game: Obj, delta: f64) {
         crate::calls::hit("GSSimRoundClock.prop_hunt");
         let phase = read::<i64>(&game, "phase");
         if phase == IDLE {

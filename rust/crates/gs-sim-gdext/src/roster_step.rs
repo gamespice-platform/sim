@@ -146,7 +146,7 @@ impl GSSimRosterStep {
     /// Prop Hunt's whole movement tick: [`Self::props`], the walk of `rows` (gs-player-controller's roster rows), then
     /// `refit` on whoever's hitboxes follow their move.
     #[func]
-    fn run_props(&self, mut rows: Gd<Object>, seated: AnyArray, tick: i64, delta: f64) {
+    pub(crate) fn run_props(&self, mut rows: Gd<Object>, seated: AnyArray, tick: i64, delta: f64) {
         crate::calls::hit("GSSimRosterStep.run_props");
         let gathered = self.props(seated.clone(), delta);
         for row in walk(&mut rows, &gathered, tick, delta).as_slice() {

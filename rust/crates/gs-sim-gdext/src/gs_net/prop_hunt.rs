@@ -251,7 +251,11 @@ fn ensure_turn(mut bridge: Obj, tick: i64) {
         wire.bind()
             .commands(bridge.get("_behaviours").to::<AnyDictionary>());
     }
-    game.call("tick_once", &[tick.to_variant()]);
+    if GAME.own(&game) & 1 != 0 {
+        game.call("tick_once", &[tick.to_variant()]);
+    } else {
+        crate::prophunt::world::tick_once(&mut game, tick);
+    }
     #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
     if let Some(wire) = wire {
         let wire = wire.bind();
@@ -364,7 +368,7 @@ pub(crate) fn client(mut bridge: Obj, tick: i64, command_move: Option<Obj>, slot
     bridge.set("_client_ticked_for", &tick.to_variant());
     crate::net_frame::predict_tick(&mut net, tick, &packet.to_variant());
     if let Some(mut projectiles) = obj(&game, "projectiles") {
-        projectiles.call("tick", &[delta.to_variant()]);
+        crate::prophunt::world::projectiles(&mut projectiles, delta);
     }
     let elapsed = num(&game, "phase_elapsed") + delta;
     game.set("phase_elapsed", &elapsed.to_variant());

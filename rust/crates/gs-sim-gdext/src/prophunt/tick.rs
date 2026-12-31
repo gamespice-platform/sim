@@ -146,7 +146,7 @@ pub struct GSSimPropTick {
 impl GSSimPropTick {
     /// Everybody pushes the loose toys of [param toys] they walk into.
     #[func]
-    fn toys(&self, players: AnyDictionary, mut toys: Gd<Object>) {
+    pub(crate) fn toys(&self, players: AnyDictionary, mut toys: Gd<Object>) {
         crate::calls::hit("GSSimPropTick.toys");
         let mut feet = PackedVector3Array::new();
         let mut velocities = PackedVector3Array::new();
@@ -174,7 +174,7 @@ impl GSSimPropTick {
     /// Who of [param side] stood still until a taunt is due at [param now]. Keeps [param taunts]' own clocks (gs-props'
     /// [code]GSPropTaunts[/code]) and everybody's meter, which reads 0 without [param shown].
     #[func]
-    fn taunts(
+    pub(crate) fn taunts(
         &self,
         players: AnyDictionary,
         sides: AnyDictionary,
@@ -245,7 +245,7 @@ impl GSSimPropTick {
     /// How long everybody of [param side] waits to show themselves, and the points of whoever stays shown: [param rate]
     /// a whole second for at most [param cap] seconds (0 for no end).
     #[func]
-    fn reveals(
+    pub(crate) fn reveals(
         &self,
         players: AnyDictionary,
         sides: AnyDictionary,
@@ -288,7 +288,7 @@ impl GSSimPropTick {
     /// `few` how few hidden start them. `remote` is a client's count of the hidden, which it cannot see all of; negative here.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn give_away(
+    pub(crate) fn give_away(
         &self,
         players: AnyDictionary,
         sides: AnyDictionary,
@@ -339,7 +339,7 @@ impl GSSimPropTick {
 
     /// Writes the weapon command of every armed player in play and answers them, in the order of [param players].
     #[func]
-    fn triggers(&self, players: AnyDictionary) -> VarArray {
+    pub(crate) fn triggers(&self, players: AnyDictionary) -> VarArray {
         crate::calls::hit("GSSimPropTick.triggers");
         let mut out = VarArray::new();
         for (_, player) in everyone(&players) {
@@ -403,7 +403,7 @@ impl GSSimPropTick {
 
     /// Who stands below [param floor].
     #[func]
-    fn fallen(&self, players: AnyDictionary, floor: f64) -> VarArray {
+    pub(crate) fn fallen(&self, players: AnyDictionary, floor: f64) -> VarArray {
         crate::calls::hit("GSSimPropTick.fallen");
         let mut out = VarArray::new();
         for (id, player) in everyone(&players) {

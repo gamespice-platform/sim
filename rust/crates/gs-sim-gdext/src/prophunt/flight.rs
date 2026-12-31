@@ -191,7 +191,7 @@ pub struct GSSimPropFlight {}
 impl GSSimPropFlight {
     /// Flies every row of `live` one tick and answers the ones that go off where they now are, newest first.
     #[func]
-    fn fly(
+    pub(crate) fn fly(
         &self,
         live: AnyArray,
         combat: Option<Obj>,
