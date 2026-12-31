@@ -7,6 +7,7 @@ use godot::classes::{INode, Node, Script};
 use godot::prelude::*;
 
 use super::object;
+mod hit;
 use crate::gs_weapon::sounds::{self, Handling};
 use crate::zz_own::says_again;
 type Obj = Gd<Object>;

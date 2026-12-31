@@ -190,7 +190,7 @@ impl GSSimFxBloodPool {
     /// The mark of one ray, or null when it meets nothing within `reach`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn splat_ray(
+    pub(crate) fn splat_ray(
         &mut self,
         world: Gd<World3D>,
         origin: Vector3,

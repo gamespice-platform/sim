@@ -786,3 +786,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 781 | Move first-person arm, glove and mesh assembly into Rust. |
 | 782 | Move horde registration, threat tracking, map wave outputs and sound drivers into Rust. |
 | 783 | Drive spectator tick, target access and life events directly from native hosts. |
+| 784 | Handle Zombie Zone hit confirmation, marker flashes, wounds and damage merging natively. |

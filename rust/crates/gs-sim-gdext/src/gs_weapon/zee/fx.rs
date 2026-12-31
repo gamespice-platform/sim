@@ -55,6 +55,11 @@ pub(super) fn local(fx: &mut Gd<Node3D>, outcome: &Obj, at: Transform3D, id: &St
     use_shot(fx, outcome, at, id)
 }
 
+pub(crate) fn body_hit(fx: &mut Gd<Node3D>, at: Vector3, direction: Vector3) {
+    #[cfg(feature = "present")]
+    draw::body_hit(fx, at, direction);
+}
+
 fn use_shot(fx: &mut Gd<Node3D>, outcome: &Obj, at: Transform3D, id: &StringName) {
     if !fx.is_inside_tree() || !outcome.get("used").booleanize() {
         return;
@@ -526,8 +531,7 @@ impl GSSimRigHooks {
     }
     #[func]
     fn zee_body_hit(mut fx: Gd<Node3D>, at: Vector3, direction: Vector3) {
-        #[cfg(feature = "present")]
-        draw::body_hit(&mut fx, at, direction)
+        body_hit(&mut fx, at, direction)
     }
     #[func]
     fn zee_impact(mut fx: Gd<Node3D>, at: Vector3, normal: Vector3, collider: Option<Obj>) {

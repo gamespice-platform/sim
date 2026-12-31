@@ -141,7 +141,7 @@ mod view;
 mod view_clips;
 mod view_motion;
 mod view_pose;
-mod views;
+pub(crate) mod views;
 #[cfg(all(feature = "volumes", feature = "survivors"))]
 pub(crate) mod volume_contacts;
 pub(crate) mod world_view;

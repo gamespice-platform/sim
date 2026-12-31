@@ -392,7 +392,7 @@ impl GSSimZombieViews {
 
     /// The view whose chest is nearest to [param point], within [param reach] metres; null for none.
     #[func]
-    fn nearest(&self, point: Vector3, reach: f64) -> Option<Gd<Node3D>> {
+    pub(crate) fn nearest(&self, point: Vector3, reach: f64) -> Option<Gd<Node3D>> {
         crate::calls::hit("GSSimZombieViews.nearest");
         self.rows
             .iter()

@@ -2,7 +2,7 @@
 
 mod beacon;
 mod beam;
-mod blood;
+pub(crate) mod blood;
 mod decal_idle;
 pub(crate) mod desk;
 pub(crate) mod goo;
