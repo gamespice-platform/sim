@@ -4,6 +4,43 @@
 use godot::prelude::*;
 
 use crate::gs_net::match_link::{self as m, MatchLink};
+use crate::gs_net::{game_io, game_link::Route};
+use crate::net_bits::stream::GSSimNetReader;
+use crate::stock::Stock;
+use godot::builtin::AnyDictionary;
+use gs_sim_snapshot::{Reader, Writer};
+type Obj = Gd<Object>;
+pub(crate) static BRIDGE: Stock = Stock::new(
+    "hs_net_bridge_state.gd",
+    &[
+        "_send",
+        "receive_event",
+        "receive_request",
+        "receive_snapshot",
+        "receive_input",
+        "receive_voice",
+        "server_tick",
+        "ensure_game_ticked",
+        "client_tick",
+        "_broadcast",
+        "_tell",
+        "_ask",
+        "_clock_body",
+        "_apply_clock",
+    ],
+);
+static CHANNEL: m::Channel = m::Channel {
+    event: "HsEvent",
+    request: "HsRequest",
+    event_name: "hs.event",
+    request_name: "hs.request",
+    request_bits: 4,
+};
+static GAME: Stock = Stock::new(
+    "hs_game.gd",
+    &["tick_once", "alive_on", "sides_are_playable"],
+);
+static HULL: Stock = Stock::new("hs_hull_view.gd", &["fill", "record"]);
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -43,31 +80,57 @@ impl GSSimHideSeekNet {
     }
 
     #[func]
-    fn server_tick(&self, mut bridge: Gd<Object>, tick: i64, clock_every: i64, clock_kind: i64) {
+    pub(crate) fn server_tick(
+        &self,
+        mut bridge: Gd<Object>,
+        tick: i64,
+        clock_every: i64,
+        clock_kind: i64,
+    ) {
         crate::calls::hit("GSSimHideSeekNet.server_tick");
         bridge.set("_tick", &tick.to_variant());
         bridge.set("_game_ticked_for", &(-1).to_variant());
         if let Some(mut net) = m::held(&bridge, "net") {
             // The toys where the physics left them, before the snapshot goes.
             if let Some(mut toys) = self.toy_net.clone() {
+                #[cfg(feature = "present")]
+                if let Ok(native) = toys
+                    .get("native")
+                    .try_to::<Gd<crate::body_mirror::GSSimBodyMirror>>()
+                {
+                    native
+                        .bind()
+                        .pull_list(bridge.get("_toy_nets").to::<godot::builtin::AnyArray>());
+                } else {
+                    toys.call("pull_list", &[bridge.get("_toy_nets")]);
+                }
+                #[cfg(not(feature = "present"))]
                 toys.call("pull_list", &[bridge.get("_toy_nets")]);
             }
             bridge.set("_in_server_tick", &true.to_variant());
-            net.call("server_tick", &[tick.to_variant()]);
+            crate::net_frame::server_tick(net.clone(), tick);
             bridge.set("_in_server_tick", &false.to_variant());
             m::forget_unregistered(&bridge, &net);
         }
         // Belt and braces: a server with nobody on it has no behaviours, and its round clock must still run.
-        bridge.call("ensure_game_ticked", &[tick.to_variant()]);
+        if BRIDGE.own(&bridge) & 128 == 0 {
+            self.ensure_ticked(bridge.clone(), tick);
+        } else {
+            bridge.call("ensure_game_ticked", &[tick.to_variant()]);
+        }
         if clock_every > 0 && tick % clock_every == 0 {
-            let body = bridge.call("_clock_body", &[]);
-            bridge.call("_broadcast", &[clock_kind.to_variant(), body]);
+            let body = if BRIDGE.own(&bridge) & 4096 == 0 {
+                clock(&bridge)
+            } else {
+                bridge.call("_clock_body", &[]).to::<PackedByteArray>()
+            };
+            broadcast(&bridge, clock_kind, &body);
         }
     }
 
     /// The whole world, once a tick.
     #[func]
-    fn ensure_ticked(&self, mut bridge: Gd<Object>, tick: i64) {
+    pub(crate) fn ensure_ticked(&self, mut bridge: Gd<Object>, tick: i64) {
         let Some(mut game) = m::held(&bridge, "game") else {
             return;
         };
@@ -77,6 +140,15 @@ impl GSSimHideSeekNet {
         crate::calls::hit("GSSimHideSeekNet.ensure_ticked");
         bridge.set("_game_ticked_for", &tick.to_variant());
         if let Some(mut wire) = self.wire.clone() {
+            #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
+            if let Ok(native) = wire.clone().try_cast::<crate::seat::GSSimSeatWire>() {
+                native
+                    .bind()
+                    .commands(bridge.get("_behaviours").to::<AnyDictionary>());
+            } else {
+                wire.call("commands", &[bridge.get("_behaviours")]);
+            }
+            #[cfg(not(all(feature = "motor", feature = "net_pack", feature = "weapon_net")))]
             wire.call("commands", &[bridge.get("_behaviours")]);
         }
         game.call("tick_once", &[tick.to_variant()]);
@@ -88,7 +160,7 @@ impl GSSimHideSeekNet {
 
     /// One tick on a connected client: the command into the history, predicted, and sent.
     #[func]
-    fn client_tick(
+    pub(crate) fn client_tick(
         &self,
         mut bridge: Gd<Object>,
         tick: i64,
@@ -115,7 +187,7 @@ impl GSSimHideSeekNet {
             return;
         };
         // A tick already sent (the clock stepped back) keeps its first command, the one the server took.
-        let packet = match m::object(&inputs.call("peek", &[tick.to_variant()])) {
+        let packet = match m::peek(&inputs, tick) {
             Some(kept) => kept,
             None => {
                 let Some(mut packet) = link.command() else {
@@ -125,10 +197,16 @@ impl GSSimHideSeekNet {
                 packet.set("delta", &dt.to_variant());
                 packet.set("move", &command.to_variant());
                 if let Some(mut hulls) = m::held(&game, "hull_view") {
-                    hulls.call(
-                        "fill",
-                        &[packet.to_variant(), tick.to_variant(), Variant::nil()],
-                    );
+                    if HULL.own(&hulls) & 1 != 0 {
+                        hulls.call(
+                            "fill",
+                            &[packet.to_variant(), tick.to_variant(), Variant::nil()],
+                        );
+                    } else if m::held(&game, "body_rules").is_some_and(|rules| {
+                        rules.get("solid").booleanize() && rules.get("unlag").booleanize()
+                    }) {
+                        game_io::fill(&mut packet, &net, tick);
+                    }
                 }
                 crate::gs_net::input_path::keep(&mut inputs, &packet);
                 packet
@@ -161,7 +239,7 @@ impl GSSimHideSeekNet {
 
     /// A replayed or fresh command onto the behaviour. An input that is not the game's command changes nothing.
     #[func]
-    fn apply_input(&self, mut behaviour: Gd<Object>, input: Gd<Object>) {
+    pub(crate) fn apply_input(&self, mut behaviour: Gd<Object>, input: Gd<Object>) {
         crate::calls::hit("GSSimHideSeekNet.apply_input");
         if m::held(&input, "move").is_none() {
             return;
@@ -176,14 +254,18 @@ impl GSSimHideSeekNet {
     /// One player's tick. On the authority the whole game ticks as one; a predicting client simulates its one player
     /// with the hold modifier the server applies, which travels in the movement state.
     #[func]
-    fn simulate(&self, behaviour: Gd<Object>, tick: i64, delta: f64, timer_scale: f64) {
+    pub(crate) fn simulate(&self, behaviour: Gd<Object>, tick: i64, delta: f64, timer_scale: f64) {
         crate::calls::hit("GSSimHideSeekNet.simulate");
         let Some(player) = m::held(&behaviour, "player") else {
             return;
         };
         if m::held(&behaviour, "identity").is_some_and(|i| i.get("is_authoritative").booleanize()) {
             if let Some(mut bridge) = m::held(&behaviour, "bridge") {
-                bridge.call("ensure_game_ticked", &[tick.to_variant()]);
+                if BRIDGE.own(&bridge) & 128 == 0 {
+                    self.ensure_ticked(bridge, tick);
+                } else {
+                    bridge.call("ensure_game_ticked", &[tick.to_variant()]);
+                }
             }
         } else {
             let Some(controller) = m::held(&player, "controller") else {
@@ -199,7 +281,216 @@ impl GSSimHideSeekNet {
             }
         }
         if let Some(mut wire) = self.wire.clone() {
+            #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
+            if let Ok(native) = wire.clone().try_cast::<crate::seat::GSSimSeatWire>() {
+                native.bind().pull(behaviour, timer_scale);
+                return;
+            }
             wire.call("pull", &[behaviour.to_variant(), timer_scale.to_variant()]);
         }
+    }
+}
+
+fn native(bridge: &Obj) -> Option<Gd<GSSimHideSeekNet>> {
+    m::held(bridge, "HsSeatWire")?.get("net").try_to().ok()
+}
+pub(crate) fn server_tick(bridge: &Obj, tick: i64) -> bool {
+    if !BRIDGE.extends(bridge) || BRIDGE.own(bridge) & 64 != 0 {
+        return false;
+    }
+    if let Some(native) = native(bridge) {
+        native.bind().server_tick(bridge.clone(), tick, 32, 5);
+    }
+    true
+}
+pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByteArray) -> bool {
+    match route {
+        Route::Input if BRIDGE.own(bridge) & 16 == 0 => {
+            game_io::input(bridge.clone(), peer, payload);
+        }
+        Route::Voice if BRIDGE.own(bridge) & 32 == 0 => {
+            m::voice(bridge, peer, payload);
+        }
+        _ => return false,
+    }
+    true
+}
+fn broadcast(bridge: &Obj, kind: i64, body: &PackedByteArray) {
+    if BRIDGE.own(bridge) & 512 != 0 {
+        bridge
+            .clone()
+            .call("_broadcast", &[kind.to_variant(), body.to_variant()]);
+    } else {
+        CHANNEL.broadcast(bridge, kind, body);
+    }
+}
+fn alive(game: &mut Obj, side: i64) -> i64 {
+    if GAME.own(game) & 2 != 0 {
+        return game.call("alive_on", &[side.to_variant()]).to::<i64>();
+    }
+    if !game.get("authoritative").booleanize() {
+        let count = m::int(
+            game,
+            if side == 1 {
+                "remote_hiders"
+            } else {
+                "remote_seekers"
+            },
+        );
+        if count >= 0 {
+            return count;
+        }
+    }
+    let Ok(round) = game
+        .get("_round")
+        .try_to::<Gd<super::rounds::GSSimHideRound>>()
+    else {
+        return 0;
+    };
+    let count = round.bind().left(
+        game.get("players").to::<AnyDictionary>(),
+        game.get("sides").to::<AnyDictionary>(),
+        side,
+    );
+    count
+}
+fn clock(bridge: &Obj) -> PackedByteArray {
+    let Some(mut game) = m::held(bridge, "game") else {
+        return PackedByteArray::new();
+    };
+    let mut w = Writer::new();
+    w.write_varint(m::int(&game, "round_number"));
+    for field in ["phase_elapsed", "seek_elapsed"] {
+        w.write_float_range(m::float(&game, field).clamp(0., 1800.), 0., 1800., 15);
+    }
+    w.write_bits(m::int(&game, "phase").clamp(0, 7), 3);
+    for side in [1, 2] {
+        w.write_bits(alive(&mut game, side).clamp(0, 255), 8);
+    }
+    let playable = if GAME.own(&game) & 4 != 0 {
+        game.call("sides_are_playable", &[]).booleanize()
+    } else if game.get("authoritative").booleanize() {
+        game.get("players").to::<AnyDictionary>().len() >= 2
+    } else {
+        game.get("remote_playable").booleanize()
+    };
+    w.write_bits(i64::from(playable), 1);
+    PackedByteArray::from(w.bytes)
+}
+fn adopt(bridge: &Obj, r: &mut Reader) {
+    let Some(mut game) = m::held(bridge, "game") else {
+        return;
+    };
+    let round = r.read_varint();
+    let elapsed = r.read_float_range(0., 1800., 15);
+    let seek = r.read_float_range(0., 1800., 15);
+    let phase = r.read_bits(3);
+    let hiders = r.read_bits(8);
+    let seekers = r.read_bits(8);
+    let playable = r.read_bits(1) != 0;
+    if r.exhausted {
+        return;
+    }
+    for (field, value) in [
+        ("round_number", round),
+        ("phase", phase),
+        ("remote_hiders", hiders),
+        ("remote_seekers", seekers),
+    ] {
+        game.set(field, &value.to_variant());
+    }
+    game.set("phase_elapsed", &elapsed.to_variant());
+    game.set("seek_elapsed", &seek.to_variant());
+    game.set("remote_playable", &playable.to_variant());
+}
+pub(crate) fn client(bridge: Obj, tick: i64, command: Option<Obj>) {
+    let Some(native) = native(&bridge) else {
+        return;
+    };
+    let command = command.or_else(|| {
+        m::held(&bridge, "FpsCommand")?
+            .call("new", &[])
+            .try_to()
+            .ok()
+    });
+    if let Some(command) = command {
+        native.bind().client_tick(bridge, tick, command, 5, 2);
+    }
+}
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimHsBridge {
+    base: Base<Node>,
+}
+#[godot_api]
+impl GSSimHsBridge {
+    #[func(gd_self)]
+    fn _send(this: Gd<Self>, peer: i64, payload: PackedByteArray, delivery: i64) {
+        game_io::outgoing(&this.upcast(), peer, payload, delivery);
+    }
+    #[func(gd_self)]
+    fn receive_event(this: Gd<Self>, payload: PackedByteArray) -> Variant {
+        game_io::message(&this.upcast(), 1, payload)
+    }
+    #[func(gd_self)]
+    fn receive_request(this: Gd<Self>, peer: i64, payload: PackedByteArray) -> Variant {
+        game_io::message(&this.upcast(), peer, payload)
+    }
+    #[func(gd_self)]
+    fn receive_snapshot(this: Gd<Self>, payload: PackedByteArray) -> Variant {
+        game_io::snapshot(&this.upcast(), payload)
+    }
+    #[func(gd_self)]
+    fn receive_input(this: Gd<Self>, peer: i64, payload: PackedByteArray) -> Variant {
+        game_io::input(this.upcast(), peer, payload)
+    }
+    #[func(gd_self)]
+    fn receive_voice(this: Gd<Self>, peer: i64, payload: PackedByteArray) -> Variant {
+        m::voice(&this.upcast(), peer, payload)
+    }
+    #[func(gd_self)]
+    fn _new_command(this: Gd<Self>) -> Option<Obj> {
+        m::held(&this.upcast(), "HsNetCommand")?
+            .call("new", &[])
+            .try_to()
+            .ok()
+    }
+    #[func(gd_self)]
+    fn _broadcast(this: Gd<Self>, kind: i64, body: PackedByteArray) {
+        CHANNEL.broadcast(&this.upcast(), kind, &body);
+    }
+    #[func(gd_self)]
+    fn _tell(this: Gd<Self>, peer: i64, kind: i64, body: PackedByteArray) {
+        CHANNEL.tell(&this.upcast(), peer, kind, &body);
+    }
+    #[func(gd_self)]
+    fn _ask(this: Gd<Self>, kind: i64, body: PackedByteArray) {
+        CHANNEL.ask(&this.upcast(), kind, &body);
+    }
+    #[func(gd_self)]
+    fn server_tick(this: Gd<Self>, tick: i64) {
+        let bridge = this.upcast::<Object>();
+        if let Some(native) = native(&bridge) {
+            native.bind().server_tick(bridge, tick, 32, 5);
+        }
+    }
+    #[func(gd_self)]
+    fn ensure_game_ticked(this: Gd<Self>, tick: i64) {
+        let bridge = this.upcast::<Object>();
+        if let Some(native) = native(&bridge) {
+            native.bind().ensure_ticked(bridge, tick);
+        }
+    }
+    #[func(gd_self)]
+    fn client_tick(this: Gd<Self>, tick: i64, command: Option<Obj>) {
+        client(this.upcast(), tick, command);
+    }
+    #[func(gd_self)]
+    fn _clock_body(this: Gd<Self>) -> PackedByteArray {
+        clock(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn _apply_clock(this: Gd<Self>, mut reader: Gd<GSSimNetReader>) {
+        reader.bind_mut().cursor(|r| adopt(&this.upcast(), r));
     }
 }

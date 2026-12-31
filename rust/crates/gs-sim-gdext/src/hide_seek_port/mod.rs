@@ -7,8 +7,8 @@
 
 mod brain;
 mod draw;
-mod net;
-mod rounds;
+pub(crate) mod net;
+pub(crate) mod rounds;
 
 use crate::crowd_step::GSSimCrowdStep;
 use crate::deathrun_port::{CROUCH, Names, Obj, VELOCITY, side_of, vec_of};

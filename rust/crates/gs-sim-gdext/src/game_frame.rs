@@ -237,6 +237,14 @@ impl GSSimGameFrame {
                 feature = "interp"
             ))]
             let handled = handled || crate::smash::net::server_tick(&mut bridge, tick.to::<i64>());
+            #[cfg(all(
+                feature = "deathrun",
+                feature = "doors",
+                feature = "crowd",
+                feature = "net_bits"
+            ))]
+            let handled =
+                handled || crate::hide_seek_port::net::server_tick(&bridge, tick.to::<i64>());
             if !handled {
                 bridge.call("server_tick", std::slice::from_ref(&tick));
             }

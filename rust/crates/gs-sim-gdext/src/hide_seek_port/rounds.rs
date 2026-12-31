@@ -325,7 +325,7 @@ impl GSSimHideRound {
 
     /// How many of `side` are up and in the round.
     #[func]
-    fn left(&self, players: AnyDictionary, sides: AnyDictionary, side: i64) -> i64 {
+    pub(crate) fn left(&self, players: AnyDictionary, sides: AnyDictionary, side: i64) -> i64 {
         crate::calls::hit("GSSimHideRound.left");
         people(&players)
             .filter(|(id, player)| side_of(&sides, id) == side && self.names.plays(player))
@@ -378,7 +378,7 @@ impl GSSimHideRound {
 
     /// Everybody's feet, by id.
     #[func]
-    fn feet(&self, players: AnyDictionary) -> VarDictionary {
+    pub(crate) fn feet(&self, players: AnyDictionary) -> VarDictionary {
         crate::calls::hit("GSSimHideRound.feet");
         let mut feet = VarDictionary::new();
         for (id, player) in people(&players) {

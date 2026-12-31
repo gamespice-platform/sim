@@ -329,6 +329,19 @@ impl GSSimNetPlayerWork {
                     .simulate(behaviour.clone(), tick, delta, Variant::nil());
                 return;
             }
+            #[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]
+            if let Ok(work) = native
+                .clone()
+                .try_cast::<crate::hide_seek_port::net::GSSimHideSeekNet>()
+            {
+                work.bind().simulate(
+                    behaviour.clone(),
+                    tick,
+                    delta,
+                    scale.get("timer_scale").to::<f64>(),
+                );
+                return;
+            }
             let scale = scale.get("timer_scale");
             native.clone().call(
                 method,
@@ -450,6 +463,14 @@ impl GSSimNetPlayerWork {
             if let Ok(work) = native
                 .clone()
                 .try_cast::<super::game_player_work::GSSimHungryPieceWork>()
+            {
+                work.bind().apply_input(behaviour, input);
+                return;
+            }
+            #[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]
+            if let Ok(work) = native
+                .clone()
+                .try_cast::<crate::hide_seek_port::net::GSSimHideSeekNet>()
             {
                 work.bind().apply_input(behaviour, input);
                 return;

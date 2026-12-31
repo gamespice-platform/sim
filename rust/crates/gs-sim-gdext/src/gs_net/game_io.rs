@@ -57,6 +57,15 @@ fn hooks(bridge: &Obj) -> Option<u32> {
     if super::prop_hunt::BRIDGE.extends(bridge) {
         return Some(super::prop_hunt::BRIDGE.own(bridge));
     }
+    #[cfg(all(
+        feature = "deathrun",
+        feature = "doors",
+        feature = "crowd",
+        feature = "net_bits"
+    ))]
+    if crate::hide_seek_port::net::BRIDGE.extends(bridge) {
+        return Some(crate::hide_seek_port::net::BRIDGE.own(bridge));
+    }
     None
 }
 
@@ -149,6 +158,18 @@ pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByt
         Route::Input | Route::Voice
             if super::prop_hunt::BRIDGE.extends(bridge)
                 && super::prop_hunt::incoming(bridge, route, peer, payload.clone()) =>
+        {
+            return true;
+        }
+        #[cfg(all(
+            feature = "deathrun",
+            feature = "doors",
+            feature = "crowd",
+            feature = "net_bits"
+        ))]
+        Route::Input | Route::Voice
+            if crate::hide_seek_port::net::BRIDGE.extends(bridge)
+                && crate::hide_seek_port::net::incoming(bridge, route, peer, payload.clone()) =>
         {
             return true;
         }

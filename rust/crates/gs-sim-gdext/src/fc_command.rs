@@ -21,6 +21,17 @@ static PACKED: Stock = Stock::new(
         "_neutralise",
     ],
 );
+static HS: Stock = Stock::new(
+    "hs_net_command.gd",
+    &[
+        "_write",
+        "_read",
+        "_wire_layout",
+        "_wire_names",
+        "_neutralise",
+        "_sanitise",
+    ],
+);
 static PH: Stock = Stock::new(
     "ph_net_command.gd",
     &[
@@ -79,7 +90,7 @@ static AIRDRIFT: Stock = Stock::new(
 );
 
 fn lagged(input: &Obj, mask: u32) -> bool {
-    [&PLAYLOT, &AIRDRIFT]
+    [&PLAYLOT, &AIRDRIFT, &HS]
         .iter()
         .any(|stock| stock.extends(input) && stock.own(input) & mask == 0)
 }
@@ -156,6 +167,24 @@ pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArr
             "command:aim",
             "command:reach",
             "command:buttons",
+        ];
+        return Some((rows, names.into_iter().map(GString::from).collect()));
+    }
+    if HS.extends(input) && HS.own(input) & 14 == 0 {
+        let rows = PackedFloat64Array::from([
+            15., 10., -1., 1., 9., 12., 0., 0., 4., 9., -90., 90., 0., 8., 0., 0., 14., 4., 0., 0.,
+            0., 12., 0., 0., 14., 2., 0., 0., 0., 10., 0., 0., 0., 6., 0., 0.,
+        ]);
+        let names = [
+            "move:move",
+            "move:yaw",
+            "move:pitch",
+            "move:buttons",
+            "",
+            "view_lag_q",
+            "",
+            "view_back",
+            "view_span",
         ];
         return Some((rows, names.into_iter().map(GString::from).collect()));
     }

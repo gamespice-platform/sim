@@ -141,3 +141,98 @@ impl MatchLink {
         input_path::queue(&buffer, &batch, &self.result)
     }
 }
+
+/// A match's reliable channel. Only ready peers get a broadcast, and a private
+/// message for peer zero must never turn into a broadcast.
+pub(crate) struct Channel {
+    pub event: &'static str,
+    pub request: &'static str,
+    pub event_name: &'static str,
+    pub request_name: &'static str,
+    pub request_bits: i64,
+}
+impl Channel {
+    pub(crate) fn tell(&self, bridge: &Gd<Object>, peer: i64, kind: i64, body: &PackedByteArray) {
+        if peer <= 0 || body.is_empty() {
+            return;
+        }
+        let (Some(mut net), Some(mut factory)) = (held(bridge, "net"), held(bridge, self.event))
+        else {
+            return;
+        };
+        crate::net_packets::send_body(&mut net, &mut factory, self.event_name, peer, kind, body, 5);
+    }
+    pub(crate) fn broadcast(&self, bridge: &Gd<Object>, kind: i64, body: &PackedByteArray) {
+        if body.is_empty()
+            || !held(bridge, "net").is_some_and(|net| net.get("is_server").booleanize())
+        {
+            return;
+        }
+        let peers = bridge
+            .get("_ready_peers")
+            .to::<godot::builtin::AnyDictionary>();
+        for peer in peers.keys_array().iter_shared() {
+            self.tell(bridge, peer.to::<i64>(), kind, body);
+        }
+    }
+    pub(crate) fn ask(&self, bridge: &Gd<Object>, kind: i64, body: &PackedByteArray) {
+        let (Some(mut net), Some(mut factory)) = (
+            held(bridge, "net").filter(|net| !net.get("is_server").booleanize()),
+            held(bridge, self.request),
+        ) else {
+            return;
+        };
+        crate::net_packets::send_body(
+            &mut net,
+            &mut factory,
+            self.request_name,
+            1,
+            kind,
+            body,
+            self.request_bits,
+        );
+    }
+}
+
+pub(crate) fn voice(bridge: &Gd<Object>, peer: i64, payload: PackedByteArray) -> Variant {
+    let Some(mut result) = held(bridge, "_io_result") else {
+        return Variant::nil();
+    };
+    if payload.is_empty() {
+        return crate::net_glue::fail(
+            &mut result,
+            &"invalid".to_variant(),
+            "An empty voice frame.",
+        );
+    }
+    let mut bridge = bridge.clone();
+    if held(&bridge, "net").is_some_and(|net| net.get("is_server").booleanize()) {
+        let peers = bridge
+            .get("_player_of_peer")
+            .to::<godot::builtin::AnyDictionary>();
+        if peer <= 0 || peers.get(peer).is_none_or(|v| v.to::<i64>() == 0) {
+            return crate::net_glue::fail(
+                &mut result,
+                &"forbidden".to_variant(),
+                "That peer has nobody in the world.",
+            );
+        }
+        let args = [peer.to_variant(), payload.to_variant()];
+        if let Ok(relay) = bridge.get("voice_relay_fn").try_to::<Callable>()
+            && relay.is_valid()
+        {
+            relay.call(&args);
+        } else {
+            bridge.emit_signal("voice_requested", &args);
+        }
+    } else {
+        bridge.emit_signal("voice_arrived", &[payload.to_variant()]);
+    }
+    crate::net_glue::success(&mut result, Variant::nil())
+}
+pub(crate) fn peek(inputs: &Gd<Object>, tick: i64) -> Option<Gd<Object>> {
+    let rows = super::server_roster::inputs_of(inputs)?;
+    let at = super::server_roster::lower_bound(&rows, tick);
+    let packet = object(&rows.get(at)?)?;
+    (int(&packet, "tick") == tick).then_some(packet)
+}
