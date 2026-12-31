@@ -603,3 +603,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 598 | Expose stock fire modes and selection for native HUD updates. |
 | 599 | Move Airdrift fixed-step simulation, hunter roster, combat and replay teleports to Rust. |
 | 600 | Move Dangerous Delivery drivetrain, steering, brakes and grip into Rust. |
+| 601 | Move Zombie Zone HUD clocks, health, team, stamina, use and loadout updates into Rust. |

@@ -1,5 +1,7 @@
 //! The local HUD clock, health cues and screen overlays.
 use super::object;
+mod plate;
+mod weapon;
 use crate::{zz_asks, zz_survivor as player};
 use godot::classes::{CanvasItem, CanvasLayer, ColorRect, ICanvasLayer, ShaderMaterial, Time};
 use godot::prelude::*;
@@ -285,6 +287,84 @@ fn hidden(hud: &Obj) {
     }
 }
 
+fn clock(hud: &mut Obj, game: &Obj) {
+    let hold = crate::zz_ticks::net::survival_state(game);
+    let index = zz_asks::current_objective(game);
+    let current = |field: &str| {
+        zz_asks::list(game, field)
+            .get(index as usize)
+            .unwrap_or_default()
+    };
+    let tenths = |sec: f64| (sec * 10.0).floor() as i64;
+    let authoritative = flag(game, "authoritative");
+    let next = if authoritative {
+        obj(game, "match_node")
+            .filter(|m| int(m, "state") == 4)
+            .and_then(|m| {
+                let rate = num(&obj(&m, "config")?, "tick_rate").max(1.0);
+                let elapsed = (int(game, "_tick") - int(&m, "state_since_tick")) as f64 / rate;
+                Some((num(&obj(&m, "rules")?, "intermission_sec") - elapsed).max(0.0))
+            })
+            .unwrap_or(-1.0)
+    } else {
+        num(game, "remote_next_round")
+    };
+    let grace = if authoritative {
+        if obj(game, "config").is_some_and(|c| int(&c, "grace_hud") == 1) {
+            obj(game, "grace")
+                .filter(|g| flag(g, "_active"))
+                .map_or(0.0, |g| num(&g, "left"))
+        } else {
+            0.0
+        }
+    } else {
+        num(game, "remote_grace_left")
+    };
+    let sig = varray![
+        game.get("phase"),
+        zz_asks::is_survival(game),
+        hold,
+        tenths(next),
+        game.get(if authoritative {
+            "next_map_id"
+        } else {
+            "remote_next_map"
+        }),
+        zz_asks::dict(game, "map_doc")
+            .get("name")
+            .unwrap_or_default(),
+        zz_asks::dict(game, "map_doc").get("id").unwrap_or_default(),
+        tenths(num(game, "survival_elapsed")),
+        game.get("survival_goal"),
+        index,
+        current("objective_states"),
+        tenths(current("objective_progress").try_to().unwrap_or_default()),
+        tenths(zz_asks::now(game)),
+        tenths(grace)
+    ]
+    .to_variant()
+    .hash_u32() as i64;
+    if sig != int(hud, "_top_sig") {
+        hud.set("_top_sig", &sig.to_variant());
+        hud.get("_top_rebuild_fn").to::<Callable>().call(&[]);
+    }
+    if let Some(mut strip) = obj(hud, "strip") {
+        let text = hud.get("_top_clock").stringify();
+        let low = flag(hud, "_top_clock_low");
+        let target = if text.is_empty() {
+            GString::new()
+        } else {
+            hud.get("_top_under").stringify()
+        };
+        if strip.get("clock").stringify() != text
+            || flag(&strip, "clock_low") != low
+            || strip.get("target").stringify() != target
+        {
+            strip.call("show_clock", &vslice![text, low, target]);
+        }
+    }
+}
+
 pub(crate) fn process(mut hud: Obj, delta: f64) {
     let Some(game) = obj(&hud, "game") else {
         return;
@@ -300,19 +380,13 @@ pub(crate) fn process(mut hud: Obj, delta: f64) {
     };
     timer(&mut hud, "_shout_for", &["_shout"], delta);
     timer(&mut hud, "_banner_for", &["_banner", "_banner_line"], delta);
-    hud.call("_draw_top", &[]);
-    hud.call("_draw_health", &[]);
+    clock(&mut hud, &game);
+    plate::health(&mut hud, &game, &me);
     streak(&mut hud, &game, &me);
-    for method in [
-        "_draw_stamina",
-        "_draw_team",
-        "_draw_weapon",
-        "_draw_weight",
-        "_draw_use",
-        "_draw_carry",
-    ] {
-        hud.call(method, &[]);
-    }
+    plate::stamina(&mut hud, &me);
+    plate::team(&mut hud, &game, &me);
+    weapon::draw(&mut hud, &me);
+    plate::hands(&hud, &me);
     overlays(&hud, &game, &me, delta);
     hurt(&hud, delta);
     hidden(&hud);
