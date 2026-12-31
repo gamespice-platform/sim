@@ -329,7 +329,7 @@ impl GSSimFigureSteps {
     /// release, and 1 to draw the shoes on the legs.
     /// [method lower_told] needs it, and [method bind_body] forgets it. Returns whether it was taken.
     #[func]
-    fn limits_body(&mut self, slot: i32, values: PackedFloat64Array) -> bool {
+    pub(crate) fn limits_body(&mut self, slot: i32, values: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimFigureSteps.limits_body");
         let Ok(values) = <&[f64; Limits::VALUES]>::try_from(values.as_slice()) else {
             return false;

@@ -40,7 +40,7 @@ const MOVE_LANDS: f64 = 0.15;
 
 names! {
     _apply_swim, _cap, _hand, _in_slide, _leg_turns, _mesh_layers, _raw, _shadow,
-    _left, _struck_gun, _time, _tell_limits, _to_figure, _traverse, _traverse_weight, air_legs_free, alive, ankle_deg, sling_back, dash,
+    _left, _struck_gun, _step_rate, _time, _to_figure, _traverse, _traverse_weight, air_legs_free, alive, ankle_deg, sling_back, dash,
     direction, ease_seconds, emote_stows_gun, hips, lean_deg, reach, rides_grip, side, sole_deg, struck, _strike_n, _struck, foot_hold_reach, foot_land_plant, foot_step_off, free_hand, gives_way, ladder_reach, ladder_rung, on_floor,
     launch, posed, punch, slash, stab, strength, strike, strike_turn_rate, velocity, vertical, wall_jump,
 }
@@ -625,6 +625,36 @@ fn legs_of(this: &mut Gd<GSSimFigureSteps>, slot: i32) -> Option<Gd<crate::figur
     this.bind_mut().bones(slot).map(|bones| bones.legs.clone())
 }
 
+/// Hands the body's floor settings to the list, after one changed. False: the list refused them.
+fn tell_limits(
+    this: &mut Gd<GSSimFigureSteps>,
+    k: &Kit,
+    n: &Names,
+    f: &Script,
+    slot: i32,
+) -> bool {
+    let limits = PackedFloat64Array::from(
+        &[
+            real(f, &k.b.height),
+            real(f, &k.b.run_flight_floor_m),
+            real(f, &n.foot_hold_reach),
+            FOOT_HOLD_SETTLE,
+            FOOT_STEP_LIFT,
+            real(f, &n.foot_land_plant),
+            real(f, &n._step_rate),
+            FOOT_HOLD_HEIGHT,
+            FOOT_HOLD_RELEASE,
+            1.0,
+        ][..],
+    );
+    set(f, &k.b._limit_args, limits.clone());
+    if !this.bind_mut().limits_body(slot, limits) {
+        return false;
+    }
+    set(f, &k.b._lower_tune, false);
+    true
+}
+
 fn lower_figure(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
     let (Some(run), Some(legs)) = (part(f, &k.b.wall_run), part(f, &k.b.legs)) else {
         return;
@@ -649,7 +679,7 @@ fn lower_figure(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script)
     if weight <= 0.0 && run_weight <= 0.0 {
         lift(k, f, state, native);
         let told =
-            !f.get(&k.b._lower_tune).booleanize() || call(f, &n._tell_limits, &[]).booleanize();
+            !f.get(&k.b._lower_tune).booleanize() || tell_limits(this, k, n, f, slot);
         if told {
             let shoes = seen
                 && field::<PackedFloat64Array>(f, &k.b._limit_args)

@@ -1,5 +1,5 @@
 //! The clip stage of the figures posed in stages: every one's limits undone, then its clip stepped at the matched rate on
-//! the pool, the bones written here in order. Script is called when a clip changes, seeks or drops its fingers.
+//! the pool, the bones written here in order. Script is called when a figure's detail changes.
 
 use super::*;
 use crate::clip_batch::Job;
@@ -13,7 +13,7 @@ const RUN: usize = 2;
 const CROUCH_WALK: usize = 4;
 
 names! {
-    _action_from, _play, _seek_clip, _set_clip_detail, velocity,
+    _action_from, _set_clip_detail, velocity,
 }
 
 thread_local! {
@@ -36,22 +36,14 @@ fn played(k: &Kit, n: &Names, f: &mut Script) {
         .and_then(|rate| rate.try_to().ok())
         .unwrap_or(1.0);
     if field::<StringName>(f, &b.clip).is_some_and(|now| now == clip) {
-        if num(f, &b._rate_set) != Some(rate)
-            || !same(f, &b._rate_clips, f, &b._clips)
-            || !same(f, &b._rate_anim, f, &b._anim)
-        {
-            write_rate(b, f, rate);
-            if let Some(mut clips) = field::<Gd<GSSimClipPlayer>>(f, &b._clips) {
-                clips.bind_mut().scale(rate as f32);
-            }
-        }
+        play::set_rate(k, f, rate);
         put(f, &b._clip_seeded, true);
     } else {
-        call(f, &n._play, &[clip.to_variant(), rate.to_variant()]);
+        play::play(k, f, clip, rate);
     }
     let from = num(f, &n._action_from).unwrap_or(-1.0);
     if from >= 0.0 && field::<StringName>(f, &b.clip) == field(f, &b._action_full) {
-        call(f, &n._seek_clip, &[from.to_variant()]);
+        play::seek(k, f, from);
         put(f, &n._action_from, -1.0);
     }
 }

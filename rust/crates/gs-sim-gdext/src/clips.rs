@@ -219,14 +219,14 @@ impl GSSimClipPlayer {
     }
 
     #[func]
-    fn has_animation(&self, name: StringName) -> bool {
+    pub(crate) fn has_animation(&self, name: StringName) -> bool {
         crate::calls::hit("GSSimClipPlayer.has_animation");
         self.names.contains_key(&name)
     }
 
     /// `AnimationPlayer.play(name, custom_blend)`; false (nothing changed) for an unknown clip.
     #[func]
-    fn play(&mut self, name: StringName, custom_blend: f64) -> bool {
+    pub(crate) fn play(&mut self, name: StringName, custom_blend: f64) -> bool {
         crate::calls::hit("GSSimClipPlayer.play");
         let (Some(set), Some(p), Some(&clip)) = (
             self.set.as_ref(),

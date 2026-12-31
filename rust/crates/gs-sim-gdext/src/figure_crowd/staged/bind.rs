@@ -49,29 +49,6 @@ fn arm(
         return None;
     }
     let style = part(carry, &b.style)?;
-    let key = animation.to_variant();
-    let cached = field::<AnyDictionary>(carry, &"_bones_packed".into()).and_then(|d| d.get(&key));
-    if CARRY.own(carry) != 0
-        || !same(carry, &b._native, f, &b._carry_n)
-        || yes(carry, &b._native_stale)
-        || field::<i64>(carry, &"_skeleton_id".into()) != Some(skeleton.instance_id().to_i64())
-        || cached.is_none()
-    {
-        // The body, style and clip measurements are cached by the addon.
-        let args = call(f, &"_carry_args".into(), &[])
-            .try_to::<AnyArray>()
-            .ok()?;
-        return Some(Arm {
-            bones: args.get(0)?.try_to().ok()?,
-            keyed: args.get(1)?.try_to().ok()?,
-            frame: args.get(2)?.try_to().ok()?,
-        });
-    }
-    let bones = cached?.try_to().ok()?;
-    let keyed = field::<AnyDictionary>(carry, &"_finger_keyed".into())
-        .and_then(|d| d.get(&key))
-        .and_then(|v| v.try_to().ok())
-        .unwrap_or_default();
     let climb = real(f, &"_climb".into());
     let pitch = crate::figure_held::carry_pitch(
         real(f, &b.aim_pitch),
@@ -80,14 +57,46 @@ fn arm(
         real(f, &"_fold".into()),
         climb,
     );
+    let size = real(f, &b.height) / 1.8;
+    let sprint = real(f, &"_sprint".into()).max(climb);
+    let stride = stride_fraction(k, f);
+    if CARRY.own(carry) & 1 != 0 {
+        // A game's own carry pose answers for its arm.
+        let args = call(
+            carry,
+            &"native_args".into(),
+            &[
+                f.get(&b._carry_n),
+                skeleton.to_variant(),
+                f.get(&b._model),
+                f.get(&b._anim),
+                pose::space(f).to_variant(),
+                animation.to_variant(),
+                stride.to_variant(),
+                pitch.to_variant(),
+                size.to_variant(),
+                sprint.to_variant(),
+                real(f, &b._speed).to_variant(),
+                real(f, &b._overlay_weight).to_variant(),
+            ],
+        )
+        .try_to::<AnyArray>()
+        .ok()?;
+        return Some(Arm {
+            bones: args.get(0)?.try_to().ok()?,
+            keyed: args.get(1)?.try_to().ok()?,
+            frame: args.get(2)?.try_to().ok()?,
+        });
+    }
+    let (bones, keyed) = carry_args::ready(k, f, carry, &style, animation, skeleton)?;
     let two = yes(&style, &b.two_handed) && yes(carry, &b.explicit) && real(carry, &b.swap) < 0.3;
     let frame = PackedFloat64Array::from(
         &[
             weight,
-            real(f, &"_sprint".into()).max(climb),
-            stride_fraction(k, f),
+            sprint,
+            stride,
             pitch,
-            real(f, &b.height) / 1.8,
+            size,
             real(f, &b._speed),
             f64::from(u8::from(two)),
         ][..],

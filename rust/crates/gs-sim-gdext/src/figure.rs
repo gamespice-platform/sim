@@ -1321,7 +1321,7 @@ impl GSSimFigurePose {
     /// What `GSHumanoidCarryPose._measure` found on a body, quaternions packed four floats each.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn carry_body(
+    pub(crate) fn carry_body(
         &mut self,
         chest_chain: PackedInt32Array,
         shoulder: i32,
@@ -1394,7 +1394,7 @@ impl GSSimFigurePose {
     /// aim, reload, swap), `values` = follow, kick, kick_climb, bolt, bolt_back, bolt_roll[, body_kick
     /// [, grip_pitch_up[, look_raise]]].
     #[func]
-    fn carry_style(
+    pub(crate) fn carry_style(
         &mut self,
         grips: PackedVector3Array,
         turns: PackedFloat32Array,
@@ -1447,7 +1447,7 @@ impl GSSimFigurePose {
 
     /// The reload's choreography for the style just given (`gs_sim_figure::reload`), 0 the shared path.
     #[func]
-    fn carry_reload(&mut self, kind: i64) {
+    pub(crate) fn carry_reload(&mut self, kind: i64) {
         crate::calls::hit("GSSimFigurePose.carry_reload");
         if let Some(style) = self.carry_style.as_mut() {
             style.reload_kind = u8::try_from(kind).unwrap_or(0);
@@ -1457,7 +1457,7 @@ impl GSSimFigurePose {
     /// The carry whose eases a short frame takes: weight drawn, sprint, phase, pitch, size, speed, 1
     /// for the other hand on the gun. Null: every frame is a full one.
     #[func]
-    fn set_carry_state(&mut self, state: Option<Gd<GSSimCarryState>>) {
+    pub(crate) fn set_carry_state(&mut self, state: Option<Gd<GSSimCarryState>>) {
         crate::calls::hit("GSSimFigurePose.set_carry_state");
         self.carry_state = state;
     }

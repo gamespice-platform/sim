@@ -8,9 +8,11 @@ use crate::clips::GSSimClipPlayer;
 use crate::figure_mind::GSSimFigureMind;
 
 mod bind;
+mod carry_args;
 mod clip;
 mod grip;
 mod lower;
+mod play;
 mod pose;
 mod settle;
 pub(crate) mod upper;
@@ -94,7 +96,7 @@ const CLIP_AIR_TUCK: usize = 21;
 
 names! {
     _apply_support, _details, _mesh, _mind_told, _overlay_stopping, _regrip, _shrunk, _skeleton_up,
-    _step_join, _step_shut, _stop_time, _stride_for, _stride_fraction, _strides, _tell_sprint, _worn_step, crawl,
+    _step_join, _step_shut, _stop_time, _stride_for, _strides, _tell_sprint, _worn_step, crawl,
     crouched, downed_clips, mesh, ready_pose, settle, side, step, stop_action, wall, wall_running,
 }
 
@@ -313,12 +315,9 @@ fn stride_fraction(k: &Kit, f: &Script) -> f64 {
         return -1.0;
     }
     let Some(player) = field::<Gd<GSSimClipPlayer>>(f, &k.b._clips) else {
-        return call(f, &k.n._stride_fraction, &[]).try_to().unwrap_or(-1.0);
+        return play::mixer_fraction(k, f, &clip);
     };
-    let known =
-        field::<AnyDictionary>(f, &k.n._strides).and_then(|all| all.get(&clip.to_variant()));
-    let table = known.unwrap_or_else(|| call(f, &k.n._stride_for, &[clip.to_variant()]));
-    let table: PackedFloat32Array = table.try_to().unwrap_or_default();
+    let table = clip::stride_table(k, f, &clip);
     player.bind().stride_fraction(clip, table)
 }
 
@@ -807,5 +806,25 @@ impl GSSimFigureSteps {
     #[func]
     fn figure_stop(figure: Gd<Object>) {
         pose::stop(&Kit::hooks(), &figure);
+    }
+    /// Plays [param clip] on [param figure] outside its step: the clip it is built in.
+    #[func]
+    fn figure_play(figure: Gd<Object>, clip: StringName, rate: f64) {
+        play::play(&Kit::hooks(), &mut figure.clone(), clip, rate);
+    }
+    /// The skeleton-space origins of [param feet] at [param steps] + 1 even steps through [param animation], each step's
+    /// feet in order. [param prefix] is the skeleton's path in the animation's tracks.
+    #[func]
+    fn foot_origins(
+        animation: Gd<Animation>,
+        skeleton: Gd<godot::classes::Skeleton3D>,
+        prefix: GString,
+        feet: PackedInt32Array,
+        steps: i64,
+    ) -> PackedVector3Array {
+        let steps = usize::try_from(steps).unwrap_or(0);
+        let prefix = prefix.to_string();
+        let walk = play::walk(&animation, &skeleton, &prefix, feet.as_slice(), steps);
+        PackedVector3Array::from(walk.as_slice())
     }
 }
