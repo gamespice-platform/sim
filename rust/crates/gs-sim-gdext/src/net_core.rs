@@ -31,7 +31,7 @@ mod batch;
 #[path = "net_core_ledger.rs"]
 mod ledger;
 #[path = "net_core_position.rs"]
-mod position;
+pub(crate) mod position;
 #[path = "gs_net/send_roster.rs"]
 mod roster;
 

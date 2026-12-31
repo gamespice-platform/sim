@@ -64,8 +64,11 @@ fn take_from(buffer: &mut Gd<Object>, tick: i64) -> Option<Gd<Object>> {
         inputs
             .to_variant()
             .call("remove_at", &[(index as i64).to_variant()]);
-        if let Some(mut mirror) = mirror_of(buffer) {
-            mirror.call("take_input", &[tick.to_variant()]);
+        #[cfg(feature = "predict")]
+        if let Some(mirror) =
+            mirror_of(buffer).and_then(|v| v.try_cast::<crate::predict::GSSimPredictor>().ok())
+        {
+            mirror.bind().take_input(tick);
         }
     }
     buffer.set("_last_consumed_tick", &consumed.to_variant());
@@ -111,11 +114,13 @@ pub(crate) fn offer_to(buffer: &mut Gd<Object>, input: &Gd<Object>, measure: boo
         }
         held.call("pop_front", &[]);
     }
-    if let Some(mut mirror) = mirror_of(buffer) {
-        mirror.call(
-            "push_input",
-            &[tick.to_variant(), input.to_variant(), capacity.to_variant()],
-        );
+    #[cfg(feature = "predict")]
+    if let Some(mirror) =
+        mirror_of(buffer).and_then(|v| v.try_cast::<crate::predict::GSSimPredictor>().ok())
+    {
+        mirror
+            .bind()
+            .push_input(tick, input.to_variant(), int(buffer, "capacity"));
     }
     TAKEN
 }
@@ -373,7 +378,7 @@ pub(super) fn reconcile_one(
     tick: &Variant,
     values: &Variant,
 ) {
-    let (Some(mut predictor), Some(mut inputs), Some(clock)) = (
+    let (Some(mut predictor), Some(inputs), Some(clock)) = (
         object(&manager.get("predictor")),
         object(&manager.get("_local_inputs")),
         object(&manager.get("clock")),
@@ -383,23 +388,37 @@ pub(super) fn reconcile_one(
     let started = std::time::Instant::now();
     let now = clock.get("tick");
     let step = crate::net_clock_frame::tick_duration(&clock).to_variant();
-    predictor.call(
-        "reconcile",
-        &[
-            identity.clone(),
-            tick.clone(),
-            values.clone(),
-            inputs.to_variant(),
-            now,
-            step,
-        ],
+    #[cfg(all(feature = "predict", feature = "net_core"))]
+    let replayed = super::predict_roster::reconcile(
+        &mut predictor,
+        identity,
+        tick,
+        values,
+        &inputs,
+        &now,
+        &step,
     );
-    inputs.call("acknowledge", std::slice::from_ref(tick));
+    #[cfg(not(all(feature = "predict", feature = "net_core")))]
+    let replayed = {
+        predictor.call(
+            "reconcile",
+            &[
+                identity.clone(),
+                tick.clone(),
+                values.clone(),
+                inputs.to_variant(),
+                now,
+                step,
+            ],
+        );
+        int(&predictor, "_last_replay_ticks")
+    };
+    GSSimNetServerTick {}.acknowledge(inputs, tick.try_to::<i64>().unwrap_or_default());
     let spent = i64::try_from(started.elapsed().as_micros()).unwrap_or(0);
     let usec = int(manager, "_perf_reconcile_usec") + spent;
     manager.set("_perf_reconcile_usec", &usec.to_variant());
     add(manager, "_perf_reconciles");
-    let replayed = int(manager, "_perf_replayed_ticks") + int(&predictor, "_last_replay_ticks");
+    let replayed = int(manager, "_perf_replayed_ticks") + replayed;
     manager.set("_perf_replayed_ticks", &replayed.to_variant());
 }
 
@@ -491,7 +510,7 @@ impl GSSimNetServerTick {
 
     /// Drops [param buffer]'s inputs at or before [param tick], keeping the last as acknowledged.
     #[func]
-    fn acknowledge(&self, mut buffer: Gd<Object>, tick: i64) -> i64 {
+    pub(crate) fn acknowledge(&self, mut buffer: Gd<Object>, tick: i64) -> i64 {
         crate::calls::hit("GSSimNetServerTick.acknowledge");
         let Some(inputs) = inputs_of(&buffer) else {
             return 0;
@@ -504,9 +523,11 @@ impl GSSimNetServerTick {
         let held = buffer.get("_inputs");
         let rest = held.call("slice", &[(removed as i64).to_variant()]);
         held.call("assign", &[rest]);
-        let mirror = buffer.get("mirror");
-        if !mirror.is_nil() {
-            mirror.call("acknowledge_inputs", &[tick.to_variant()]);
+        #[cfg(feature = "predict")]
+        if let Some(mirror) =
+            mirror_of(&buffer).and_then(|v| v.try_cast::<crate::predict::GSSimPredictor>().ok())
+        {
+            mirror.bind().acknowledge_inputs(tick);
         }
         removed as i64
     }
@@ -551,7 +572,7 @@ impl GSSimNetServerTick {
 
     /// Reconciles every row of [param waiting] whose entity is still registered as itself.
     #[func]
-    fn flush_reconciles(&self, mut manager: Gd<Object>, waiting: AnyDictionary) {
+    pub(crate) fn flush_reconciles(&self, mut manager: Gd<Object>, waiting: AnyDictionary) {
         crate::calls::hit("GSSimNetServerTick.flush_reconciles");
         let Some(mut registry) = object(&manager.get("registry")) else {
             return;
@@ -574,7 +595,7 @@ impl GSSimNetServerTick {
     /// Hands each waiting entity its prediction back, once: reading the snapshot ran `_net_state_applied` with the
     /// server's older state, and its replay waits for a later flush.
     #[func]
-    fn hold_reconciles(&self, manager: Gd<Object>) {
+    pub(crate) fn hold_reconciles(&self, manager: Gd<Object>) {
         crate::calls::hit("GSSimNetServerTick.hold_reconciles");
         let Some(mut registry) = object(&manager.get("registry")) else {
             return;

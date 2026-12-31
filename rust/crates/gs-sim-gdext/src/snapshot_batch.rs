@@ -349,7 +349,7 @@ impl GSSimSnapshotBatch {
     /// `GSSimInterpolator` holds the samples alone). Returns
     /// false, holding nothing, if anything is not as described.
     #[func]
-    fn register(&self, net_id: i64, parts: AnyArray, track: Option<Gd<Object>>) -> bool {
+    pub(crate) fn register(&self, net_id: i64, parts: AnyArray, track: Option<Gd<Object>>) -> bool {
         crate::calls::hit("GSSimSnapshotBatch.register");
         let parts = any_dict::array(parts);
         self.hold(net_id, read_parts(&parts, false), track, false)
@@ -361,7 +361,7 @@ impl GSSimSnapshotBatch {
     /// behaviours whose values are read and written directly. Applied while `set_apply_predicted`
     /// is on. Returns false, holding nothing, if anything is not as described.
     #[func]
-    fn register_predicted(&self, net_id: i64, parts: AnyArray) -> bool {
+    pub(crate) fn register_predicted(&self, net_id: i64, parts: AnyArray) -> bool {
         crate::calls::hit("GSSimSnapshotBatch.register_predicted");
         let parts = any_dict::array(parts);
         self.hold(net_id, read_parts(&parts, true), None, true)

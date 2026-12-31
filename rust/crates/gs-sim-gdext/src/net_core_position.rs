@@ -9,7 +9,7 @@ use godot::prelude::*;
 
 /// `GSNetIdentity.world_position` for one that is not frozen: its entity's, or zero for an
 /// entity that is gone, outside the tree or without a transform.
-fn entity_position(identity: &Gd<Object>) -> [f32; 3] {
+pub(crate) fn entity_position(identity: &Gd<Object>) -> [f32; 3] {
     let Some(node) = object(&identity.get("entity")).and_then(|e| e.try_cast::<Node>().ok()) else {
         return [0.0; 3];
     };
@@ -28,27 +28,23 @@ fn entity_position(identity: &Gd<Object>) -> [f32; 3] {
     }
 }
 
+pub(crate) fn world_position(identity: &Gd<Object>) -> [f32; 3] {
+    static IDENTITY: crate::stock::Stock =
+        crate::stock::Stock::new("gs_net_identity.gd", &["world_position"]);
+    if !IDENTITY.extends(identity) || IDENTITY.own(identity) != 0 {
+        return v3(&identity.clone().call("world_position", &[]));
+    }
+    if identity.get("_position_frozen").booleanize() {
+        v3(&identity.get("_frozen_position"))
+    } else {
+        entity_position(identity)
+    }
+}
+
 impl GSSimNetCore {
     /// The C++ core's `_position_of`, and with `own_positions` the entity's without a script call.
     pub(super) fn position_of(&mut self, obj: &mut Gd<Object>) -> [f32; 3] {
-        if self.read_mode == 0 {
-            return v3(&obj.call("world_position", &[]));
-        }
-        let pos = if obj.get("_position_frozen").booleanize() {
-            v3(&obj.get("_frozen_position"))
-        } else if self.own_positions {
-            entity_position(obj)
-        } else {
-            return v3(&obj.call("world_position", &[]));
-        };
-        if self.read_mode == 2 {
-            let scripted = v3(&obj.call("world_position", &[]));
-            if pos.map(f32::to_bits) != scripted.map(f32::to_bits) {
-                self.mismatch("position", obj);
-                return scripted;
-            }
-        }
-        pos
+        world_position(obj)
     }
 
     /// A peer's observer: its position and owner as this snapshot already read them, else asked.

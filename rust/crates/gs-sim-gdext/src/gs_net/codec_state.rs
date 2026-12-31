@@ -328,6 +328,14 @@ impl GSSimSnapshotCodec {
 }
 
 impl GSSimSnapshotCodec {
+    pub(crate) fn hooks(&self) -> (bool, bool, bool) {
+        (
+            self.layout.direct_reads,
+            self.layout.direct_writes,
+            self.layout.listens,
+        )
+    }
+
     /// `GSNetBehaviour._net_read_property`; the script is asked only where it is overridden.
     pub(crate) fn property(&self, behaviour: &mut Gd<Object>, name: &Variant) -> Variant {
         if self.layout.direct_reads {

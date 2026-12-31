@@ -23,6 +23,7 @@ const MOST_PARTS: i64 = 16;
 
 /// The manager's calls a game may override; each runs here while the class is the stock one.
 static PREDICTOR: Stock = Stock::new("gs_net_predictor.gd", &["predict"]);
+static INTERPOLATOR: Stock = Stock::new("gs_net_interpolator.gd", &["draw_frame"]);
 static MANAGER: Stock = Stock::new(
     "gs_net_manager.gd",
     &[
@@ -202,14 +203,21 @@ fn interpolate_now(manager: &mut Gd<Object>, alpha: f64) {
     let base = received(&clock) as f64 + alpha.clamp(-1.0, 2.0);
     let time = base + receive_slip(&clock, -1.0, -1.0);
     let identities = net_tables::all(&mut registry);
-    interpolator.call(
-        "draw_frame",
-        &[
-            identities,
-            time.to_variant(),
-            elapsed.min(0.25).to_variant(),
-        ],
-    );
+    if INTERPOLATOR.own(&interpolator) != 0 || !INTERPOLATOR.extends(&interpolator) {
+        interpolator.call("draw_frame", &vslice![identities, time, elapsed.min(0.25)]);
+        return;
+    }
+    let (Some(config), Ok(mut native), Ok(identities)) = (
+        object(&interpolator, "config"),
+        interpolator
+            .get("_native")
+            .try_to::<Gd<crate::interp::GSSimInterpolator>>(),
+        identities.try_to::<godot::builtin::AnyArray>(),
+    ) else {
+        return;
+    };
+    crate::gs_net::batch_calls::match_interpolator(&interpolator, &config);
+    native.bind_mut().frame(identities, time, elapsed.min(0.25));
 }
 
 fn flush_waiting(manager: &mut Gd<Object>, free_usec: i64, most_usec: i64) {
@@ -217,34 +225,35 @@ fn flush_waiting(manager: &mut Gd<Object>, free_usec: i64, most_usec: i64) {
     if !waiting.booleanize() {
         return;
     }
-    let (Some(mut receive), Some(mut roster)) =
-        (object(manager, "_receive"), object(manager, "_roster"))
-    else {
+    let (Some(receive), Some(roster)) = (
+        object(manager, "_receive")
+            .and_then(|v| v.try_cast::<crate::gs_net::receive::GSSimNetReceive>().ok()),
+        object(manager, "_roster").and_then(|v| {
+            v.try_cast::<crate::gs_net::server_roster::GSSimNetServerTick>()
+                .ok()
+        }),
+    ) else {
         return;
     };
-    let me = manager.to_variant();
-    let held = receive.call("replays_held", std::slice::from_ref(&me));
-    if held.booleanize() {
+    if receive.bind().replays_held(manager.clone()) {
         add(manager, "_flushes_held", 1);
-        roster.call("hold_reconciles", &[me]);
+        roster.bind().hold_reconciles(manager.clone());
         return;
     }
+    let Ok(mut rows) = waiting.try_to::<godot::builtin::AnyDictionary>() else {
+        return;
+    };
     let started = usec();
     let spare = manager.get("_reconcile_spare");
     manager.set("_pending_reconcile", &spare);
-    roster.call("flush_reconciles", &[me.clone(), waiting.clone()]);
-    waiting.call("clear", &[]);
+    roster
+        .bind()
+        .flush_reconciles(manager.clone(), rows.clone());
+    rows.clear();
     manager.set("_reconcile_spare", &waiting);
-    let spent = usec() - started;
-    receive.call(
-        "note_flush_cost",
-        &[
-            me,
-            spent.to_variant(),
-            free_usec.to_variant(),
-            most_usec.to_variant(),
-        ],
-    );
+    receive
+        .bind()
+        .note_flush_cost(manager.clone(), usec() - started, free_usec, most_usec);
 }
 
 fn send_now(
@@ -481,7 +490,8 @@ fn freeze(identities: &Variant, on: bool) {
         };
         identity.set("_position_frozen", &false.to_variant());
         if on {
-            let position = identity.call("world_position", &[]);
+            let [x, y, z] = crate::net_core::position::entity_position(&identity);
+            let position = Vector3::new(x, y, z).to_variant();
             identity.set("_frozen_position", &position);
             identity.set("_position_frozen", &true.to_variant());
         }

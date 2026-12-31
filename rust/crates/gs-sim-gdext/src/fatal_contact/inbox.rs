@@ -8,7 +8,7 @@ use std::collections::VecDeque;
 use godot::classes::{Engine, Node, SceneTree};
 use godot::prelude::*;
 
-use crate::fc_tick::{float, int, probe::Probe};
+use crate::fc_tick::{float, probe::Probe};
 use crate::names::{held, names, read};
 use crate::net_glue;
 
@@ -26,8 +26,6 @@ names!(Names {
     predictor,
     interval,
     event_budget_usec,
-    replays,
-    last_replay_ticks = "_last_replay_ticks",
 });
 
 /// The scripts Rust cannot name.
@@ -82,7 +80,12 @@ impl GSSimFcInbox {
         if let (Some(predictor), Some(before)) = (held::<Object>(&net, &k.predictor), before)
             && self.replays(&net) != Some(before)
         {
-            probe.count("replay_n", predictor.get(&k.last_replay_ticks));
+            if let Ok(native) = predictor
+                .get("_native")
+                .try_to::<Gd<crate::predict::GSSimPredictor>>()
+            {
+                probe.count("replay_n", native.bind().last_replay_ticks().to_variant());
+            }
         }
         probe.add("snapshot", since);
         received
@@ -193,7 +196,12 @@ impl GSSimFcInbox {
 
     /// The predictor's reconciliations so far.
     fn replays(&self, net: &Obj) -> Option<i64> {
-        held::<Object>(net, &self.k.predictor).map(|mut p| int(&p.call(&self.k.replays, &[])))
+        let predictor = held::<Object>(net, &self.k.predictor)?;
+        let native = predictor
+            .get("_native")
+            .try_to::<Gd<crate::predict::GSSimPredictor>>()
+            .ok()?;
+        Some(native.bind().replays())
     }
 
     fn receive(&self, net: Obj, payload: &PackedByteArray) -> Variant {

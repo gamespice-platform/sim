@@ -18,7 +18,7 @@ impl GSSimInterpolator {
     /// The buffer's settings, in `GSNetConfig` order: adaptive, tick rate, ticks per snapshot, longest extrapolation
     /// (seconds), and the resume ease's longest gap and length.
     #[func]
-    fn buffer_configure(
+    pub(crate) fn buffer_configure(
         &mut self,
         adaptive: bool,
         tick_rate: f64,
@@ -40,7 +40,7 @@ impl GSSimInterpolator {
 
     /// A snapshot arrived. Whether the drawn delay crossed a whole snapshot.
     #[func]
-    fn note_arrival(&mut self) -> bool {
+    pub(crate) fn note_arrival(&mut self) -> bool {
         crate::calls::hit("GSSimInterpolator.note_arrival");
         let now = Time::singleton().get_ticks_msec() as i64;
         self.buffer.arrival(now).is_some()
@@ -48,7 +48,7 @@ impl GSSimInterpolator {
 
     /// The snapshot of `tick` was read with the receive timeline at `received`. Returns as `note_arrival`.
     #[func]
-    fn note_lateness(&mut self, tick: i64, received: i64) -> bool {
+    pub(crate) fn note_lateness(&mut self, tick: i64, received: i64) -> bool {
         crate::calls::hit("GSSimInterpolator.note_lateness");
         self.buffer.late(tick, received).is_some()
     }
@@ -63,7 +63,7 @@ impl GSSimInterpolator {
     /// One frame: `advance`, then every identity drawn the delay behind `server_tick`. A negative `elapsed` leaves the
     /// delay where it is. Returns how many entities were sampled.
     #[func]
-    fn frame(&mut self, identities: AnyArray, server_tick: f64, elapsed: f64) -> i64 {
+    pub(crate) fn frame(&mut self, identities: AnyArray, server_tick: f64, elapsed: f64) -> i64 {
         crate::calls::hit("GSSimInterpolator.frame");
         if elapsed >= 0.0 {
             self.buffer.advance(elapsed);
@@ -119,7 +119,7 @@ impl GSSimInterpolator {
     }
 
     #[func]
-    fn delay_ticks(&self) -> f64 {
+    pub(crate) fn delay_ticks(&self) -> f64 {
         crate::calls::hit("GSSimInterpolator.delay_ticks");
         self.buffer.delay_ticks()
     }

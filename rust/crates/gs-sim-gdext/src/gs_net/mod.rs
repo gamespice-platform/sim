@@ -1,7 +1,7 @@
 //! gs-net's per-frame and per-snapshot code ported on rust-all.
 
 #[cfg(feature = "net_core")]
-mod batch_calls;
+pub(crate) mod batch_calls;
 #[cfg(feature = "interp")]
 pub(crate) mod buffer;
 #[cfg(feature = "interp")]
@@ -18,7 +18,7 @@ pub(crate) mod input_path;
 pub(crate) mod match_link;
 pub(crate) mod player_work;
 #[cfg(feature = "predict")]
-mod predict_roster;
+pub(crate) mod predict_roster;
 #[cfg(feature = "net_core")]
 pub(crate) mod receive;
 #[cfg(any(feature = "snapshot", feature = "predict"))]

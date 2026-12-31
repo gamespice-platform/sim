@@ -106,13 +106,21 @@ impl Bound {
         if !self.identity.is_instance_valid() {
             return [0.0; 3];
         }
-        let at = self
-            .identity
-            .clone()
-            .call(&names.world_position, &[])
-            .try_to::<Vector3>()
-            .unwrap_or_default();
-        [at.x, at.y, at.z]
+        #[cfg(feature = "net_core")]
+        {
+            let _ = names;
+            crate::net_core::position::world_position(&self.identity)
+        }
+        #[cfg(not(feature = "net_core"))]
+        {
+            let at = self
+                .identity
+                .clone()
+                .call(&names.world_position, &[])
+                .try_to::<Vector3>()
+                .unwrap_or_default();
+            [at.x, at.y, at.z]
+        }
     }
 }
 
@@ -303,6 +311,12 @@ impl GSSimPredictor {
                 return false;
             };
             let same = judge(&decl.rule, predicted, &received).unwrap_or_else(|| {
+                #[cfg(feature = "net_core")]
+                if let Some(same) =
+                    crate::gs_net::predict_roster::compare(&decl.declaration, predicted, &received)
+                {
+                    return same;
+                }
                 decl.declaration
                     .clone()
                     .call(&self.names.matches, &[predicted.clone(), received.clone()])
@@ -405,7 +419,13 @@ impl GSSimPredictor {
     /// row `[property, declaration, client_predicts, [kind, slack, epsilon, lo, hi, length]]`. `version` is compared by
     /// every later call. Kept ticks stay. False, holding nothing new, if anything is not as described.
     #[func]
-    fn bind(&self, net_id: i64, identity: Gd<Object>, version: i64, parts: VarArray) -> bool {
+    pub(crate) fn bind(
+        &self,
+        net_id: i64,
+        identity: Gd<Object>,
+        version: i64,
+        parts: VarArray,
+    ) -> bool {
         crate::calls::hit("GSSimPredictor.bind");
         let mut slots = match self.bound.borrow().get(&net_id) {
             Some(old) => old.slots.clone(),
@@ -531,9 +551,7 @@ impl GSSimPredictor {
             // The snapshot's own hook left the server's state in the game's simulation; the properties hold the
             // prediction again.
             for part in entity.live().filter(|p| p.hooked) {
-                part.object
-                    .clone()
-                    .call(&self.names.state_applied, &[server_tick.to_variant()]);
+                crate::body_mirror::applied(&mut part.object.clone(), &server_tick.to_variant());
             }
             self.state.borrow_mut().skip(net_id, server_tick);
             return 0;
@@ -544,7 +562,12 @@ impl GSSimPredictor {
             return 0;
         }
         let through = self.state.borrow().replay_through(net_id, current_tick);
+        static PREDICTS: crate::stock::Stock =
+            crate::stock::Stock::new("gs_net_behaviour.gd", &["_net_predicts"]);
         let predicting = entity.live().any(|p| {
+            if PREDICTS.extends(&p.object) && PREDICTS.own(&p.object) == 0 {
+                return true;
+            }
             p.object
                 .clone()
                 .call(&self.names.predicts, &[])
@@ -593,7 +616,7 @@ impl GSSimPredictor {
 
     /// `GSNetInput.Buffer` took `input` for `tick`.
     #[func]
-    fn push_input(&self, tick: i64, input: Variant, capacity: i64) {
+    pub(crate) fn push_input(&self, tick: i64, input: Variant, capacity: i64) {
         crate::calls::hit("GSSimPredictor.push_input");
         self.inputs
             .borrow_mut()
@@ -602,27 +625,27 @@ impl GSSimPredictor {
 
     /// The buffer handed out the input of `tick`.
     #[func]
-    fn take_input(&self, tick: i64) {
+    pub(crate) fn take_input(&self, tick: i64) {
         crate::calls::hit("GSSimPredictor.take_input");
         self.inputs.borrow_mut().take(tick);
     }
 
     /// The server confirmed every input through `tick`.
     #[func]
-    fn acknowledge_inputs(&self, tick: i64) {
+    pub(crate) fn acknowledge_inputs(&self, tick: i64) {
         crate::calls::hit("GSSimPredictor.acknowledge_inputs");
         self.inputs.borrow_mut().acknowledge(tick);
     }
 
     #[func]
-    fn clear_inputs(&self) {
+    pub(crate) fn clear_inputs(&self) {
         crate::calls::hit("GSSimPredictor.clear_inputs");
         self.inputs.borrow_mut().clear();
     }
 
     /// The newest input the buffer had dropped as confirmed when it was attached.
     #[func]
-    fn set_acknowledged_input(&self, tick: i64, input: Variant) {
+    pub(crate) fn set_acknowledged_input(&self, tick: i64, input: Variant) {
         crate::calls::hit("GSSimPredictor.set_acknowledged_input");
         self.inputs.borrow_mut().set_acknowledged(tick, input);
     }
@@ -660,13 +683,13 @@ impl GSSimPredictor {
     }
 
     #[func]
-    fn replays(&self) -> i64 {
+    pub(crate) fn replays(&self) -> i64 {
         crate::calls::hit("GSSimPredictor.replays");
         self.state.borrow().counters.replays
     }
 
     #[func]
-    fn last_replay_ticks(&self) -> i64 {
+    pub(crate) fn last_replay_ticks(&self) -> i64 {
         crate::calls::hit("GSSimPredictor.last_replay_ticks");
         self.state.borrow().counters.last_replay_ticks
     }

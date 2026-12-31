@@ -8,6 +8,7 @@ use std::cell::RefCell;
 
 use crate::interp::GSSimInterpolator;
 use crate::net_clock_frame;
+use crate::net_glue::GSSimNetGlue;
 use crate::snapshot::GSSimSnapshotCodec;
 use crate::snapshot_batch::GSSimSnapshotBatch;
 
@@ -61,11 +62,15 @@ fn match_batch(batch: &mut Gd<Object>, native: &Gd<GSSimSnapshotBatch>, config: 
     }
 }
 
-fn match_interpolator(interpolator: &Gd<Object>, config: &Gd<Object>) {
-    interpolator.get("_config_glue").call(
-        "match_config",
-        &[interpolator.get("_native"), config.to_variant()],
-    );
+pub(crate) fn match_interpolator(interpolator: &Gd<Object>, config: &Gd<Object>) {
+    let Ok(mut glue) = interpolator
+        .get("_config_glue")
+        .try_to::<Gd<GSSimNetGlue>>()
+    else {
+        return;
+    };
+    glue.bind_mut()
+        .match_config(interpolator.get("_native"), config.clone());
 }
 
 fn config_of(interpolator: &Gd<Object>) -> Option<Gd<Object>> {
@@ -155,19 +160,116 @@ pub(super) fn take_predicted(batch: &mut Gd<Object>) -> VarArray {
     }
 }
 
-/// Offers `identity` to the batch, whose script registers it; one it holds, or never can, is not offered again.
+/// Register an entity once its first snapshot has supplied a track or an authoritative baseline.
 pub(super) fn hold(batch: &mut Gd<Object>, interpolator: &Gd<Object>, identity: &Gd<Object>) {
-    let net_id = int(identity, "net_id");
-    let never = batch
-        .get("_never")
-        .try_to::<AnyDictionary>()
-        .is_ok_and(|never| never.contains_key(&net_id.to_variant()));
-    let held = batch
-        .get("_native")
-        .try_to::<Gd<GSSimSnapshotBatch>>()
-        .is_ok_and(|native| native.bind().has(net_id));
-    if !never && !held {
+    use crate::stock::Stock;
+    static BATCH: Stock = Stock::new("gs_net_snapshot_batch.gd", &["hold"]);
+    if BATCH.own(batch) != 0 {
         batch.call("hold", &[interpolator.to_variant(), identity.to_variant()]);
+        return;
+    }
+    hold_stock(batch, interpolator, identity);
+}
+
+fn hold_stock(batch: &mut Gd<Object>, interpolator: &Gd<Object>, identity: &Gd<Object>) {
+    let net_id = int(identity, "net_id");
+    let Ok(never) = batch.get("_never").try_to::<VarDictionary>() else {
+        return;
+    };
+    let Some((native, interp)) = natives(batch, interpolator) else {
+        return;
+    };
+    if never.contains_key(net_id) || native.bind().has(net_id) {
+        return;
+    }
+    let predicted = flag(identity, "predicted");
+    if predicted {
+        if !config_of(interpolator).is_some_and(|c| flag(&c, "reconcile_once_per_frame")) {
+            return;
+        }
+    } else if interp.bind().newest(net_id) < 0 {
+        return;
+    }
+    let Ok(behaviours) = identity.get("behaviours").try_to::<AnyArray>() else {
+        return;
+    };
+    let mut parts = VarArray::new();
+    let mut never = never;
+    for entry in behaviours.iter_shared() {
+        let Ok(mut behaviour) = entry.try_to::<Gd<Object>>() else {
+            return;
+        };
+        if !flag(&behaviour, "_registered") {
+            return;
+        }
+        let Some(codec) = codec(&behaviour) else {
+            return;
+        };
+        let (reads, writes, listen) = codec.bind().hooks();
+        if !flag(&behaviour, "batch_writes") || predicted && !(reads && writes) {
+            never.set(net_id, true);
+            return;
+        }
+        let Ok(vars) = behaviour.get("net_vars").try_to::<AnyArray>() else {
+            return;
+        };
+        let mut names = VarArray::new();
+        let mut flags = PackedByteArray::new();
+        let mut rules = PackedByteArray::new();
+        for (i, var) in vars.iter_shared().enumerate() {
+            let Ok(var) = var.try_to::<Gd<Object>>() else {
+                return;
+            };
+            let custom = var
+                .get("change_handler")
+                .try_to::<Callable>()
+                .is_ok_and(|h| h.is_valid());
+            if custom || !codec.bind().decls().get(i).is_some_and(|d| d.native) {
+                never.set(net_id, true);
+                return;
+            }
+            names.push(&var.get("property"));
+            flags.push(u8::from(flag(&var, "interpolate")));
+            if predicted {
+                let rated = var.get("max_rate").to::<f64>() > 0.0;
+                rules.push(u8::from(flag(&var, "client_predicts")) + 2 * u8::from(rated));
+            }
+        }
+        let mut row = varray![
+            behaviour.clone(),
+            codec,
+            names,
+            flags,
+            listen,
+            behaviour.get("state_applied_every_snapshot")
+        ];
+        let groups = behaviour.get("state_groups").to::<PackedByteArray>();
+        if predicted || !groups.is_empty() {
+            row.push(&groups.to_variant());
+        }
+        if predicted {
+            row.push(&rules.to_variant());
+        }
+        behaviour.set("_changed_groups", &(-1i64).to_variant());
+        parts.push(&row.to_variant());
+    }
+    let held = if predicted {
+        native
+            .bind()
+            .register_predicted(net_id, parts.upcast_any_array())
+    } else {
+        native
+            .bind()
+            .register(net_id, parts.upcast_any_array(), None)
+    };
+    if !held {
+        never.set(net_id, true);
+        return;
+    }
+    let changed = Callable::from_object_method(batch, "_on_owner_changed").bind(&vslice![net_id]);
+    let mut identity = identity.clone();
+    if !identity.is_connected("owner_changed", &changed) {
+        identity.connect("owner_changed", &changed);
     }
 }
 
@@ -185,7 +287,7 @@ pub(super) fn push(interpolator: &Gd<Object>, net_id: i64, tick: i64, values: &V
     native.bind_mut().push_values(net_id, tick, values);
 }
 
-pub(super) fn codec(behaviour: &Gd<Object>) -> Option<Gd<GSSimSnapshotCodec>> {
+pub(crate) fn codec(behaviour: &Gd<Object>) -> Option<Gd<GSSimSnapshotCodec>> {
     behaviour.get("_sim_codec").try_to().ok()
 }
 
@@ -270,4 +372,12 @@ fn log_script() -> Option<Gd<Object>> {
     ResourceLoader::singleton()
         .load(&row.get("path")?.stringify())
         .map(|script| script.upcast::<Object>())
+}
+
+#[godot_api(secondary)]
+impl GSSimSnapshotBatch {
+    #[func]
+    fn offer_entity(&self, mut batch: Gd<Object>, interpolator: Gd<Object>, identity: Gd<Object>) {
+        hold_stock(&mut batch, &interpolator, &identity);
+    }
 }

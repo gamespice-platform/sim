@@ -162,15 +162,23 @@ pub(crate) fn received_tick(clock: &Gd<Object>) -> i64 {
 
 /// `GSNetInterpolator.note_arrival`, or `note_lateness` of `[tick, received]`.
 pub(crate) fn note_timing(interpolator: &mut Gd<Object>, method: &str, args: &[Variant]) {
-    let config = interpolator.get("config");
-    let native = interpolator.get("_native");
-    if native.try_to::<Gd<Object>>().is_err() {
+    let (Some(config), Ok(mut native)) = (
+        crate::game_frame::obj(interpolator, "config"),
+        interpolator
+            .get("_native")
+            .try_to::<Gd<crate::interp::GSSimInterpolator>>(),
+    ) else {
         return;
-    }
-    interpolator
-        .get("_config_glue")
-        .call("match_config", &[native.clone(), config]);
-    if native.call(method, args).booleanize() {
+    };
+    crate::gs_net::batch_calls::match_interpolator(interpolator, &config);
+    let moved = match (method, args) {
+        ("note_arrival", []) => native.bind_mut().note_arrival(),
+        ("note_lateness", [tick, received]) => {
+            native.bind_mut().note_lateness(tick.to(), received.to())
+        }
+        _ => false,
+    };
+    if moved {
         interpolator.call("_log_moved", &[]);
     }
 }

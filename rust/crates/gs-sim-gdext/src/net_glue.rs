@@ -529,7 +529,7 @@ impl GSSimNetGlue {
 
     /// Makes `buffer` the one the predictor's core mirrors.
     #[func]
-    fn mirror_inputs(&self, mut predictor: Gd<Object>, mut buffer: Gd<Object>) {
+    pub(crate) fn mirror_inputs(&self, mut predictor: Gd<Object>, mut buffer: Gd<Object>) {
         crate::calls::hit("GSSimNetGlue.mirror_inputs");
         let native = predictor.get("_native");
         let old = predictor.get("_buffer");
@@ -537,22 +537,22 @@ impl GSSimNetGlue {
             set_prop(&old, "mirror", &Variant::nil());
         }
         predictor.set("_buffer", &buffer.to_variant());
-        native.call("clear_inputs", &[]);
-        let acknowledged = buffer.get("_acknowledged");
-        if !acknowledged.is_nil() {
-            native.call(
-                "set_acknowledged_input",
-                &[prop(&acknowledged, "tick"), acknowledged],
-            );
-        }
-        let inputs = buffer.get("_inputs");
-        let capacity = buffer.get("capacity");
-        for i in 0..len(&inputs) {
-            let input = at(&inputs, i);
-            native.call(
-                "push_input",
-                &[prop(&input, "tick"), input, capacity.clone()],
-            );
+        #[cfg(feature = "predict")]
+        if let Ok(core) = native.try_to::<Gd<crate::predict::GSSimPredictor>>() {
+            let core = core.bind();
+            core.clear_inputs();
+            let acknowledged = buffer.get("_acknowledged");
+            if let Ok(input) = acknowledged.try_to::<Gd<Object>>() {
+                core.set_acknowledged_input(whole(&input, "tick"), acknowledged);
+            }
+            let capacity = whole(&buffer, "capacity");
+            if let Ok(inputs) = buffer.get("_inputs").try_to::<godot::builtin::AnyArray>() {
+                for input in inputs.iter_shared() {
+                    if let Ok(command) = input.try_to::<Gd<Object>>() {
+                        core.push_input(whole(&command, "tick"), input, capacity);
+                    }
+                }
+            }
         }
         buffer.set("mirror", &native);
     }
@@ -560,7 +560,7 @@ impl GSSimNetGlue {
     /// How the predictor compares a value of `declaration`, as `GSNetVar.matches` does:
     /// `[kind, slack, epsilon, lo, hi, length]`. Kinds follow `GSNetVar.Type`'s order.
     #[func]
-    fn compare_rule(&self, declaration: Gd<Object>) -> PackedFloat64Array {
+    pub(crate) fn compare_rule(&self, declaration: Gd<Object>) -> PackedFloat64Array {
         crate::calls::hit("GSSimNetGlue.compare_rule");
         let spec = crate::net_bits::var::declaration(&declaration);
         let kind = match spec.kind {
@@ -591,15 +591,18 @@ impl GSSimNetGlue {
 
     /// Tells the interpolator's core of a config change at run time (a cvar).
     #[func]
-    fn match_config(&mut self, native: Variant, config: Gd<Object>) {
+    pub(crate) fn match_config(&mut self, native: Variant, config: Gd<Object>) {
         crate::calls::hit("GSSimNetGlue.match_config");
+        let Ok(mut native) = native.try_to::<Gd<crate::interp::GSSimInterpolator>>() else {
+            return;
+        };
         let float = |v: Variant| v.try_to::<f64>().unwrap_or_default();
         let distance = float(config.get("teleport_distance"));
         let property = config.get("teleport_property");
         let cut = (distance, property.to_string());
         let was = self.cut.clone().unwrap_or((0.0, String::new()));
         if cut != was {
-            native.call("set_teleport_cut", &[property, distance.to_variant()]);
+            native.bind_mut().set_teleport_cut(property.to(), distance);
             self.cut = Some(cut);
         }
         let now = Buffered {
@@ -613,16 +616,13 @@ impl GSSimNetGlue {
         if self.buffered.as_ref() == Some(&now) {
             return;
         }
-        native.call(
-            "buffer_configure",
-            &[
-                now.adaptive.to_variant(),
-                (now.tick_rate as f64).to_variant(),
-                (net_tables::ticks_per_snapshot(&config) as f64).to_variant(),
-                now.extrapolation.to_variant(),
-                now.ease_max.to_variant(),
-                now.ease_sec.to_variant(),
-            ],
+        native.bind_mut().buffer_configure(
+            now.adaptive,
+            now.tick_rate as f64,
+            net_tables::ticks_per_snapshot(&config) as f64,
+            now.extrapolation,
+            now.ease_max,
+            now.ease_sec,
         );
         self.buffered = Some(now);
     }

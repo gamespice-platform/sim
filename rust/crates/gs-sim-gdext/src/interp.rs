@@ -539,6 +539,8 @@ impl GSSimInterpolator {
         let net_id_name = StringName::from("net_id");
         let behaviours_name = StringName::from("behaviours");
         let predicted_name = StringName::from("predicted");
+        static IDENTITY: crate::stock::Stock =
+            crate::stock::Stock::new("gs_net_identity.gd", &["is_predicted"]);
         let mut sampled = 0;
         let frame = if self.settle || self.lean {
             self.frame += 1;
@@ -550,13 +552,11 @@ impl GSSimInterpolator {
             let Ok(mut identity) = identity.try_to::<Gd<Object>>() else {
                 continue;
             };
-            // GameSpice Net's field (its API 34), the method when there is none.
-            let field = self
-                .lean
-                .then(|| identity.get(&predicted_name).try_to::<bool>().ok())
-                .flatten();
-            let predicted =
-                field.unwrap_or_else(|| identity.call("is_predicted", &[]).booleanize());
+            let predicted = if IDENTITY.extends(&identity) && IDENTITY.own(&identity) == 0 {
+                identity.get(&predicted_name).booleanize()
+            } else {
+                identity.call("is_predicted", &[]).booleanize()
+            };
             if predicted {
                 continue;
             }
@@ -589,7 +589,7 @@ impl GSSimInterpolator {
     /// further than `distance` since the entity's newest sample, more than a tick older, is drawn
     /// at the new place from the tick before it, not glided to across the gap.
     #[func]
-    fn set_teleport_cut(&mut self, property: StringName, distance: f64) {
+    pub(crate) fn set_teleport_cut(&mut self, property: StringName, distance: f64) {
         crate::calls::hit("GSSimInterpolator.set_teleport_cut");
         let key = self.key(property);
         self.interp.cut = (distance > 0.0).then_some(Cut { key, distance });

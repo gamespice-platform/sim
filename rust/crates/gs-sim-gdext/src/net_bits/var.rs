@@ -263,7 +263,7 @@ fn equal(a: &Variant, b: &Variant) -> bool {
     a.get_type() == b.get_type() && a == b
 }
 
-fn matches(var: &Obj, d: &Decl, predicted: &Variant, received: &Variant) -> bool {
+pub(crate) fn matches(var: &Obj, d: &Decl, predicted: &Variant, received: &Variant) -> bool {
     let epsilon = number(&var.get("epsilon"));
     let slack = epsilon.max(quantum(d) * 1.5);
     match d.kind {
