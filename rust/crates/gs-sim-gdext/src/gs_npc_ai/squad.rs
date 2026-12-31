@@ -189,7 +189,7 @@ impl GSSimNpcAiSquad {
 
     /// Leaves, letting go of every slot and token held.
     #[func]
-    fn leave(&mut self, member: Option<Gd<Object>>) {
+    pub(super) fn leave(&mut self, member: Option<Gd<Object>>) {
         crate::calls::hit("GSSimNpcAiSquad.leave");
         let Some(id) = id_of(&member) else {
             return;

@@ -7,6 +7,8 @@ pub(crate) mod director;
 #[cfg(feature = "npc_ai_think")]
 mod drive;
 #[cfg(feature = "npc_ai_think")]
+pub(crate) mod events;
+#[cfg(feature = "npc_ai_think")]
 pub(crate) mod paths;
 pub(crate) mod reach;
 #[cfg(all(feature = "navbuild", feature = "npc_ai_think"))]

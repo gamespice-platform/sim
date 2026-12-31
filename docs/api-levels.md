@@ -739,3 +739,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 734 | Own weapon stock cuts, sight visibility and reveal passes in Rust. |
 | 735 | Run map branches, comparisons, counters, case selection and global state in Rust. |
 | 736 | Replay Fatal Contact muzzle effects, ejections and camera kick in Rust. |
+| 737 | Move NPC damage, death, reclamation and scheduler wakeups into Rust. |

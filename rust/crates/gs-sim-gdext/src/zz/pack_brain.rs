@@ -602,6 +602,8 @@ pub(crate) fn stagger_stock(
     let until = crate::game_frame::num(brain, "stagger_until").max(clock + seconds);
     brain.set("stagger_until", &until.to_variant());
     brain.set("_every", &1i64.to_variant());
+    #[cfg(all(feature = "npc_ai_think", feature = "senses"))]
+    crate::gs_npc::events::pace_every(brain, 1);
     brain.set("_swing_at", &f64::INFINITY.to_variant());
     if let Some(mut body) =
         crate::game_frame::obj(brain, "npc").and_then(|npc| crate::game_frame::obj(&npc, "node"))

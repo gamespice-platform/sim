@@ -169,7 +169,7 @@ impl GSSimNpcAiSched {
     }
 
     #[func]
-    fn unregister(&self, brain: Gd<Object>) {
+    pub(super) fn unregister(&self, brain: Gd<Object>) {
         crate::calls::hit("GSSimNpcAiSched.unregister");
         let Some(i) = self
             .by_brain
@@ -317,7 +317,7 @@ impl GSSimNpcAiSched {
 
     /// Retiers `brain` now, alert for the config's while, and lets it think this tick.
     #[func]
-    fn wake(&self, brain: Gd<Object>) {
+    pub(super) fn wake(&self, brain: Gd<Object>) {
         crate::calls::hit("GSSimNpcAiSched.wake");
         if let Some(i) = self.of(&brain) {
             self.woken(i);

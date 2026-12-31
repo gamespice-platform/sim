@@ -5,6 +5,8 @@ mod avoid;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod character;
 #[cfg(feature = "npc_ai_think")]
+pub(crate) mod events;
+#[cfg(feature = "npc_ai_think")]
 pub(crate) mod game_leaf;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod leaves;

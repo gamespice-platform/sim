@@ -379,6 +379,10 @@ fn hold_range(
     RUNNING
 }
 
+pub(super) fn hurt(brain: &Gd<Object>, by: &StringName, amount: f64) {
+    KEYS.with(|k| hurt_by(k, brain, by, amount));
+}
+
 fn hurt_by(k: &Keys, b: &Gd<Object>, by: &StringName, amount: f64) {
     let mut brain = b.clone();
     write(

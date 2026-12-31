@@ -116,7 +116,7 @@ impl GSSimNpcPacing {
 
     /// A removed NPC. Its brain is being let go, so its counters are dropped.
     #[func]
-    fn removed(&mut self, id: i64) {
+    pub(super) fn removed(&mut self, id: i64) {
         crate::calls::hit("GSSimNpcPacing.removed");
         if self.rows.on {
             self.rows.pacer.remove(id);
@@ -154,7 +154,7 @@ impl GSSimNpcPacing {
 
     /// A brain set its think interval to `n` ticks outside its own think.
     #[func(gd_self)]
-    fn every(mut this: Gd<Self>, npc: Option<Gd<Object>>, n: i64) {
+    pub(crate) fn every(mut this: Gd<Self>, npc: Option<Gd<Object>>, n: i64) {
         crate::calls::hit("GSSimNpcPacing.every");
         let Some(npc) = npc.filter(|npc| this.bind().rows.on && brains::wants_pace(npc)) else {
             return;

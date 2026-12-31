@@ -53,7 +53,6 @@ names!(Keys {
     reclaim_count,
     reclaim_distance,
     reclaim_grace,
-    remove,
     rows,
     row_faction = "_faction",
     seen_at = "now",
@@ -429,11 +428,11 @@ fn reclaim(k: &Keys, mut spawner: Gd<Object>) {
         }
         let count = read::<i64>(&spawner, &k.reclaim_count) + 1;
         write(&mut spawner, &k.reclaim_count, count);
-        let args = [
-            npc.get(&k.instance_id),
-            StringName::from(RECLAIMED).to_variant(),
-        ];
-        spawner.call(&k.remove, &args);
+        super::events::remove(
+            &mut spawner,
+            read(&npc, &k.instance_id),
+            StringName::from(RECLAIMED),
+        );
         near = places(k, &spawner, &perception);
     }
 }

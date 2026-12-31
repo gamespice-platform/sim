@@ -232,6 +232,10 @@ fn run_with(k: &Keys, b: &Gd<Object>, delta: f64) {
 }
 
 /// The brain's scheduler while it lives; every so often a brain without one looks for it.
+pub(super) fn schedule(brain: &Gd<Object>) -> Option<Gd<Object>> {
+    KEYS.with(|k| scheduler(k, brain))
+}
+
 fn scheduler(k: &Keys, b: &Gd<Object>) -> Option<Gd<Object>> {
     if let Some(s) = held::<Object>(b, &k.scheduler) {
         return Some(s);
