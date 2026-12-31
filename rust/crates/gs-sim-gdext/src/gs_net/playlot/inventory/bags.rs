@@ -93,6 +93,7 @@ pub(in crate::gs_net::playlot) fn carries(
         .and_then(|v| v.try_to::<Obj>().ok())
         .map_or(0, |m| inventory_runtime::count_of(&m, item))
 }
+
 pub(in crate::gs_net::playlot) fn take(
     bags: &mut Obj,
     key: &StringName,
@@ -117,9 +118,9 @@ pub(in crate::gs_net::playlot) fn take(
             .get("item")
             .is_some_and(|v| StringName::from(&v.stringify()) == *item)
         {
-            let Some(mut op) =
-                inventory_runtime::operation(&vdict! {"kind"=>5i64,"from"=>backpack,"from_uid"=>uid,"count"=>1i64})
-            else {
+            let Some(mut op) = inventory_runtime::operation(
+                &vdict! {"kind"=>5i64,"from"=>backpack,"from_uid"=>uid,"count"=>1i64},
+            ) else {
                 return Variant::nil();
             };
             return inventory_runtime::apply(&mut manager, &mut op, &StringName::from("server"));

@@ -17,7 +17,7 @@ static MANAGER: Stock = Stock::new(
 );
 static DOCUMENT: Stock = Stock::new("gs_inv_doc.gd", &["adopt"]);
 
-/// `GSInvManager.MAX_HISTORY`.
+/// The oldest snapshot goes first; a rewind past it is refused.
 const KEPT: usize = 64;
 const CHANNEL: &str = "inventory";
 
