@@ -15,6 +15,8 @@ pub(crate) fn preview_fit(held: &mut Obj, fit: Obj) {
 }
 pub(crate) mod audio;
 pub(crate) mod fx;
+#[cfg(feature = "world_hold")]
+pub(crate) mod held;
 pub(crate) mod shot;
 #[cfg(feature = "world_hold")]
 mod slot;
