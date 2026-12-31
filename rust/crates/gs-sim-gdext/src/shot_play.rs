@@ -206,6 +206,46 @@ impl GSSimShotFrame {
         crate::gs_weapon::cases::build(fx)
     }
 
+    fn launch(fx: &mut Gd<Node3D>, throw: &Throw, follow: &Callable) {
+        let shell = vdict! {
+            "node" => &throw.node.to_variant(),
+            "pos" => throw.pos,
+            "gravity" => throw.gravity,
+            "vel" => throw.vel,
+            "spin" => throw.spin,
+            "age" => 0.0,
+            "delay" => throw.delay,
+            "basis" => throw.basis,
+            "drawn" => throw.drawn,
+            "life_size" => throw.life_size,
+        };
+        Self::let_fly(fx, &shell, throw, follow);
+    }
+
+    pub(crate) fn magazine(
+        fx: &mut Gd<Node3D>,
+        node: Gd<MeshInstance3D>,
+        at: Transform3D,
+        port: Transform3D,
+        velocity: Vector3,
+        spin: Vector3,
+        size_scale: f64,
+    ) {
+        let drawn = size_scale.clamp(0.25, 2.0);
+        let throw = Throw {
+            node,
+            pos: at.origin,
+            vel: port.basis.orthonormalized() * velocity * drawn as f32,
+            gravity: 9.8 * drawn,
+            spin,
+            basis: at.basis.orthonormalized(),
+            delay: 0.0,
+            drawn,
+            life_size: at.basis.get_scale() / drawn as f32,
+        };
+        Self::launch(fx, &throw, &Callable::invalid());
+    }
+
     /// Holds a case thrown from a moving port until its delay is up; otherwise lets it fly now.
     fn let_fly(fx: &mut Gd<Node3D>, shell: &VarDictionary, throw: &Throw, follow: &Callable) {
         let script = fx.clone().upcast::<Object>();
@@ -436,19 +476,7 @@ impl GSSimShotFrame {
             drawn,
             life_size: size / drawn as f32,
         };
-        let shell = vdict! {
-            "node" => &throw.node.to_variant(),
-            "pos" => throw.pos,
-            "gravity" => throw.gravity,
-            "vel" => throw.vel,
-            "spin" => throw.spin,
-            "age" => 0.0,
-            "delay" => throw.delay,
-            "basis" => throw.basis,
-            "drawn" => throw.drawn,
-            "life_size" => throw.life_size,
-        };
-        Self::let_fly(&mut fx, &shell, &throw, &follow);
+        Self::launch(&mut fx, &throw, &follow);
     }
 
     /// `AwShotFx.trace_ray`: where the ray from [param eye] along [param dir] lands within [param reach] (position,

@@ -504,6 +504,37 @@ pub(super) fn seat(view: &Gd<Node3D>) -> Seat {
     })
 }
 
+fn scale(view: &Gd<Node3D>, weapon: Option<&Gd<Node3D>>, k: &Keys) -> f64 {
+    match own(view, EJECT_SCALE, &k.eject_scale, &[]) {
+        Some(v) if v.is_nil() => 1.0,
+        Some(v) => crate::game_frame::float(&v),
+        None => weapon.filter(|w| w.is_inside_tree()).map_or(1.0, |w| {
+            let s = w.get_global_transform().basis.get_scale();
+            f64::from(s.x.abs() + s.y.abs() + s.z.abs()) / 3.0
+        }),
+    }
+}
+
+/// A magazine leaves the port even on a gun with no spent cases.
+pub(super) fn magazine_port(view: &Gd<Node3D>) -> (Transform3D, f64) {
+    KEYS.with(|k| {
+        let weapon = alive::<Node3D>(view, &k._weapon);
+        let port = if let Some(told) = own(view, EJECT_TRANSFORM, &k.eject_transform, &[]) {
+            told.to()
+        } else if let Some(gun) = weapon.as_ref() {
+            let world = gun.get_global_transform();
+            let art = held::<Object>(view, &k._art);
+            Transform3D::new(
+                world.basis.orthonormalized(),
+                world * port_local(gun, art.as_ref()),
+            )
+        } else {
+            view.get_global_transform()
+        };
+        (port, scale(view, weapon.as_ref(), k))
+    })
+}
+
 /// The case this shot throws; none for a gun that keeps its cases.
 pub(super) fn case(view: &Gd<Node3D>) -> Option<Case> {
     KEYS.with(|k| {
@@ -527,16 +558,7 @@ pub(super) fn case(view: &Gd<Node3D>) -> Option<Case> {
             Some(v) => told(v),
             None => art.as_ref().map_or(1.0, |a| number(a, &k.eject_speed)),
         };
-        let scale = match own(view, EJECT_SCALE, &k.eject_scale, &[]) {
-            Some(v) => told(v),
-            None => weapon
-                .as_ref()
-                .filter(|w| w.is_inside_tree())
-                .map_or(1.0, |w| {
-                    let s = w.get_global_transform().basis.get_scale();
-                    f64::from(s.x.abs() + s.y.abs() + s.z.abs()) / 3.0
-                }),
-        };
+        let scale = scale(view, weapon.as_ref(), k);
         let follow = match own(view, EJECT_FOLLOW, &k.eject_follow, &[]) {
             Some(v) => v.try_to().unwrap_or_else(|_| Callable::invalid()),
             None => weapon.as_ref().map_or_else(Callable::invalid, |w| {

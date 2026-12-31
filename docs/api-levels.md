@@ -774,3 +774,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 769 | Run spectator input, targets, free camera and death transitions in Rust. |
 | 770 | Move entity maker and NPC scheduler callbacks to Rust. |
 | 771 | Route Wipeout, Smash Copter, Buses, Look At Me and template inputs through Rust. |
+| 772 | Bind thrown magazine flight and part effects directly in Rust. |

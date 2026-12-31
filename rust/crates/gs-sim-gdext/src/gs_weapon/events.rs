@@ -15,6 +15,7 @@ static RIG: Stock = Stock::new(
         "_on_reload_cue",
         "reload_motion_ticks",
         "_reload_sound",
+        "_on_part_thrown",
     ],
 );
 static ZEE: Stock = Stock::new(
@@ -143,6 +144,13 @@ impl GSSimRigHooks {
             return;
         }
         if let Ok(mut view) = rig.get("_view").try_to::<Obj>() {
+            if view.has_signal("part_thrown") {
+                connect(
+                    &mut view,
+                    "part_thrown",
+                    listener(&this, &rig, "part_thrown", "_on_part_thrown", 256),
+                );
+            }
             connect(
                 &mut view,
                 "cycle_cue",

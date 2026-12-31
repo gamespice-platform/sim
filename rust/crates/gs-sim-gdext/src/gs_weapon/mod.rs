@@ -77,6 +77,7 @@ mod reload_phase;
 pub(crate) mod sounds;
 #[cfg(feature = "world_hold")]
 mod stock_cut;
+mod thrown_part;
 #[cfg(feature = "world_hold")]
 mod watched;
 pub(crate) mod zee;
