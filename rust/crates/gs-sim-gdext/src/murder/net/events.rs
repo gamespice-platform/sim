@@ -67,7 +67,7 @@ fn point(r: &mut Reader) -> Vector3 {
         r.read_float32() as f32,
     )
 }
-fn write_point(w: &mut Writer, p: Vector3) {
+pub(super) fn write_point(w: &mut Writer, p: Vector3) {
     for axis in [p.x, p.y, p.z] {
         w.write_float32(f64::from(axis));
     }
@@ -79,7 +79,7 @@ fn peer_for(bridge: &Obj, id: i64) -> i64 {
         .get(id)
         .map_or(0, |v| v.to::<i64>())
 }
-fn side(bridge: &Obj, game: &Obj, id: i64, mut team: i64) {
+pub(super) fn side(bridge: &Obj, game: &Obj, id: i64, mut team: i64) {
     if id == m::int(bridge, "local_player_id") && team > 0 && m::int(bridge, "local_role") > 0 {
         team = m::int(bridge, "local_role");
     }
@@ -87,6 +87,7 @@ fn side(bridge: &Obj, game: &Obj, id: i64, mut team: i64) {
         .call("set", &[key(id).to_variant(), team.to_variant()]);
     if let Some(mut p) = player(game, id) {
         p.set("team", &team.to_variant());
+        super::roster::retune(&mut p);
     }
 }
 pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
@@ -126,28 +127,34 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     {
         return false;
     }
-    let (Some(mut game), Some(net)) = (m::held(&bridge, "game"), m::held(&bridge, "net")) else {
+    event(&mut bridge, kind, &mut r)
+}
+pub(super) fn event(bridge: &mut Obj, kind: i64, r: &mut Reader) -> bool {
+    let (Some(mut game), Some(net)) = (m::held(bridge, "game"), m::held(bridge, "net")) else {
         return true;
     };
     if net.get("is_server").booleanize() {
         return true;
     }
+    if super::roster::receive(bridge, &mut game, kind, r) {
+        return true;
+    }
     match kind {
-        11 => views::receive(&mut bridge, &mut r),
+        11 => views::receive(bridge, r),
         4 => {
             let id = r.read_varint();
             let team = r.read_varint();
             if !r.exhausted {
-                side(&bridge, &game, id, team);
+                side(bridge, &game, id, team);
                 bridge.emit_signal("roster_changed", &[id.to_variant()]);
             }
         }
-        5 => adopt(&bridge, &mut r),
+        5 => adopt(bridge, r),
         6 => {
             let number = r.read_varint();
             let began = r.read_bits(1) != 0;
             let winner = r.read_varint();
-            let why = text(&mut r, 256);
+            let why = text(r, 256);
             let killer = r.read_varint();
             if r.exhausted {
                 return true;
@@ -159,7 +166,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
                 if let Some(mut doors) =
                     m::held(&game, "map").and_then(|map| m::held(&map, "doors"))
                 {
-                    doors.call("reset", &[]);
+                    crate::gs_net::arena_roster::reset_doors(&mut doors);
                 }
             } else {
                 bridge.set("local_role", &0i64.to_variant());
@@ -186,9 +193,9 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
         8 => {
             let id = r.read_varint();
             let by = r.read_varint();
-            let why = StringName::from(&text(&mut r, 64));
+            let why = StringName::from(&text(r, 64));
             if r.bit_pos + 8 <= r.bytes.len() as i64 * 8 {
-                let death = read_death(&bridge, &mut r);
+                let death = read_death(bridge, r);
                 if !r.exhausted
                     && let Some(mut player) = player(&game, id)
                 {
@@ -203,13 +210,13 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
             }
         }
         9 => {
-            let notice = text(&mut r, 256);
+            let notice = text(r, 256);
             if !r.exhausted {
                 bridge.emit_signal("notice_received", &[notice.to_variant()]);
             }
         }
         10 => {
-            let chat = crate::gs_net::chat::read(&bridge, &mut r);
+            let chat = crate::gs_net::chat::read(bridge, r);
             if !r.exhausted {
                 bridge.emit_signal("chat_received", &[chat.to_variant()]);
             }
@@ -217,7 +224,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
         12 => {
             let team = r.read_varint();
             let gun = r.read_bits(1) != 0;
-            let weapon = StringName::from(&text(&mut r, 64));
+            let weapon = StringName::from(&text(r, 64));
             if r.exhausted {
                 return true;
             }
@@ -227,11 +234,11 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
                     p.set("weapon_id", &weapon.to_variant());
                 }
             }
-            let id = m::int(&bridge, "local_player_id");
+            let id = m::int(bridge, "local_player_id");
             if let Some(mut p) = player(&game, id) {
                 p.set("has_gun", &gun.to_variant());
             }
-            side(&bridge, &game, id, team);
+            side(bridge, &game, id, team);
             bridge.emit_signal(
                 "role_received",
                 &[team.to_variant(), gun.to_variant(), weapon.to_variant()],
@@ -239,8 +246,8 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
         }
         13 => {
             let id = r.read_varint();
-            let from = point(&mut r);
-            let to = point(&mut r);
+            let from = point(r);
+            let to = point(r);
             let hit = r.read_bits(1) != 0;
             if !r.exhausted {
                 bridge.emit_signal(
@@ -257,7 +264,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
         16 => {
             let id = r.read_varint();
             let down = r.read_bits(1) != 0;
-            let at = point(&mut r);
+            let at = point(r);
             if r.exhausted {
                 return true;
             }
@@ -282,19 +289,8 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
             let flip = r.read_bits(1) != 0;
             let tick = r.read_varint();
             if !r.exhausted
-                && let Some(mut doors) =
-                    m::held(&game, "map").and_then(|map| m::held(&map, "doors"))
-                && index < doors.call("count", &[]).to::<i64>()
+                && crate::gs_net::arena_roster::apply_door(&mut game, index, open, flip, tick)
             {
-                game.call(
-                    "apply_door",
-                    &[
-                        index.to_variant(),
-                        open.to_variant(),
-                        flip.to_variant(),
-                        tick.to_variant(),
-                    ],
-                );
                 bridge.emit_signal(
                     "door_received",
                     &[index.to_variant(), open.to_variant(), tick.to_variant()],
@@ -316,7 +312,7 @@ fn request(bridge: &mut Obj, peer: i64, kind: i64, r: &mut Reader) {
         .map_or(0, |v| v.to::<i64>());
     match kind {
         0 => {
-            bridge.call("_admit", &[peer.to_variant()]);
+            super::roster::admit(bridge, peer);
         }
         1 => {
             let channel = StringName::from(&text(r, 24));
@@ -365,7 +361,7 @@ fn gun(bridge: &Obj, id: i64, down: bool, at: Vector3) {
     write_point(&mut w, at);
     CHANNEL.broadcast(bridge, 16, &PackedByteArray::from(w.bytes));
 }
-fn tell_role(bridge: &Obj, id: i64) {
+pub(super) fn tell_role(bridge: &Obj, id: i64) {
     let peer = peer_for(bridge, id);
     if peer <= 0
         || !bridge

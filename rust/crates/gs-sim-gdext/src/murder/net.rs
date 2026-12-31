@@ -1,6 +1,7 @@
 //! The match's round clock and reliable channels, one turn per authority tick.
 //! Attack lag and hull lag use distinct timelines and distinct widths.
 pub(crate) mod events;
+pub(crate) mod roster;
 use crate::gs_net::{
     game_io,
     game_link::{Route, send},

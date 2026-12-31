@@ -233,6 +233,9 @@ pub(crate) fn add(bridge: &mut Obj, peer: i64, id: i64, name: GString) -> Option
         } else if stock(bridge).file() == "hs_net_bridge_state.gd" {
             #[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]
             crate::hide_seek_port::net::roster::admit(bridge, peer);
+        } else if MM.extends(bridge) {
+            #[cfg(all(feature = "brain", feature = "doors", feature = "crowd"))]
+            crate::murder::net::roster::admit(bridge, peer);
         } else {
             bridge.call("_admit", vslice![peer]);
         }
@@ -447,8 +450,11 @@ pub(crate) fn toy(bridge: &mut Obj, toy: Option<Obj>, parent: Obj, id: i64) -> O
     identity.set("name", &"Identity".to_variant());
     identity.set("owner_peer_id", &0i64.to_variant());
     identity.set("authority", &0i64.to_variant());
-    identity.set("always_relevant", &false.to_variant());
-    identity.set("interest_linger_sec", &0f64.to_variant());
+    let always = MM.extends(bridge);
+    identity.set("always_relevant", &always.to_variant());
+    if !always {
+        identity.set("interest_linger_sec", &0f64.to_variant());
+    }
     at.add_child(&identity.clone().try_cast::<Node>().ok()?);
     if !join::register_body(bridge, identity.clone(), id)
         .is_some_and(|r| r.try_to::<Obj>().is_ok_and(|result| flag(&result, "ok")))
@@ -826,7 +832,7 @@ fn set_door(doors: &Obj, index: i64, row: &VarDictionary) {
         );
     }
 }
-fn reset_doors(doors: &mut Obj) {
+pub(crate) fn reset_doors(doors: &mut Obj) {
     static HS: Stock = Stock::new("hs_doors.gd", &["reset", "_state_sync"]);
     static MM: Stock = Stock::new("mm_doors.gd", &["reset", "_state_sync"]);
     #[cfg(feature = "doors")]
