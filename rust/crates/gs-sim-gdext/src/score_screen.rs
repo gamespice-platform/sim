@@ -336,6 +336,11 @@ pub struct GSSimScreenNode {
 }
 #[godot_api]
 impl IControl for GSSimScreenNode {
+    fn unhandled_key_input(&mut self, event: Gd<InputEvent>) {
+        let control = self.to_gd().upcast::<Control>();
+        let _free = self.base_mut();
+        games::search(control, event);
+    }
     fn process(&mut self, delta: f64) {
         let mut screen = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();

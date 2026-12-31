@@ -291,3 +291,20 @@ impl ICanvasLayer for GSSimProfilerWindowNode {
         window(&mut node, event);
     }
 }
+
+#[derive(GodotClass)]
+#[class(base=CanvasLayer,init)]
+pub struct GSSimProfilerCatalogNode {
+    base: Base<CanvasLayer>,
+}
+#[godot_api]
+impl ICanvasLayer for GSSimProfilerCatalogNode {
+    fn unhandled_key_input(&mut self, event: Gd<InputEvent>) {
+        if event.is_action_pressed("ui_cancel") {
+            let mut node = self.to_gd().upcast::<Node>();
+            let _free = self.base_mut();
+            node.queue_free();
+            handled(&node);
+        }
+    }
+}

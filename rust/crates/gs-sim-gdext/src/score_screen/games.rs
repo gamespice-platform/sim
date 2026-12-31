@@ -1,5 +1,5 @@
 use super::{Obj, Stock, num, obj};
-use godot::classes::{Control, IControl, Input};
+use godot::classes::{Control, IControl, Input, InputEvent, InputEventKey, LineEdit};
 use godot::global::MouseButton;
 use godot::prelude::*;
 
@@ -63,5 +63,27 @@ impl IControl for GSSimBrowserScreenNode {
                 refresh(&mut screen, delta);
             }
         }
+    }
+}
+
+pub(super) fn search(control: Gd<Control>, event: Gd<InputEvent>) {
+    static SPAWN: Stock = Stock::new("playlot_spawn_menu_base.gd", &[]);
+    let owner = control.clone().upcast::<Object>();
+    if !SPAWN.extends(&owner) || !owner.get("is_top").booleanize() {
+        return;
+    }
+    let Ok(key) = event.try_cast::<InputEventKey>() else {
+        return;
+    };
+    if !key.is_pressed() || key.is_echo() || key.get_physical_keycode() != godot::global::Key::SLASH
+    {
+        return;
+    }
+    if let Ok(mut search) = owner.get("_search_box").try_to::<LineEdit>() {
+        search.grab_focus();
+        search.select_all();
+    }
+    if let Some(mut vp) = control.get_viewport() {
+        vp.set_input_as_handled();
     }
 }

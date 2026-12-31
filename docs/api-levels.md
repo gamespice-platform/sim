@@ -1115,3 +1115,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1110 | Move vehicle HUD, Airdrift inputs and replay crosshairs into Rust. |
 | 1111 | Draw, scale and animate Hungario riders natively. |
 | 1112 | Move server browser polling, packet handling and screen refresh into Rust. |
+| 1113 | Handle Playlot spawn search and profiler dismissal in native input callbacks. |
