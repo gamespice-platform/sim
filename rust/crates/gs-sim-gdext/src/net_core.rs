@@ -1109,7 +1109,7 @@ impl GSSimNetCore {
     }
 
     #[func]
-    fn begin_snapshot(&mut self, identities: Variant, params: Variant) {
+    pub(crate) fn begin_snapshot(&mut self, identities: Variant, params: Variant) {
         crate::calls::hit("GSSimNetCore.begin_snapshot");
         if self.open {
             self.finish_snapshot();
@@ -1159,7 +1159,7 @@ impl GSSimNetCore {
     }
 
     #[func]
-    fn submit_peer(
+    pub(crate) fn submit_peer(
         &mut self,
         relevant: Variant,
         info: Variant,
@@ -1207,7 +1207,7 @@ impl GSSimNetCore {
     }
 
     #[func]
-    fn set_interest(&mut self, cfg: Variant) {
+    pub(crate) fn set_interest(&mut self, cfg: Variant) {
         crate::calls::hit("GSSimNetCore.set_interest");
         if self.open {
             godot_error!("GSSimNetCore.set_interest inside a snapshot.");
@@ -1303,7 +1303,7 @@ impl GSSimNetCore {
     }
 
     #[func]
-    fn finish_snapshot(&mut self) -> VarArray {
+    pub(crate) fn finish_snapshot(&mut self) -> VarArray {
         crate::calls::hit("GSSimNetCore.finish_snapshot");
         let mut out = VarArray::new();
         if !self.open {
@@ -1333,7 +1333,12 @@ impl GSSimNetCore {
     }
 
     #[func]
-    fn export_budget(&mut self, peer_id: i64, accumulators: Variant, starved_ticks: Variant) {
+    pub(crate) fn export_budget(
+        &mut self,
+        peer_id: i64,
+        accumulators: Variant,
+        starved_ticks: Variant,
+    ) {
         crate::calls::hit("GSSimNetCore.export_budget");
         if self.open {
             godot_error!(
@@ -1365,7 +1370,7 @@ impl GSSimNetCore {
     }
 
     #[func]
-    fn forget_view(&mut self, behaviour: Variant, peer_id: i64) {
+    pub(crate) fn forget_view(&mut self, behaviour: Variant, peer_id: i64) {
         crate::calls::hit("GSSimNetCore.forget_view");
         if self.open {
             godot_error!("GSSimNetCore.forget_view inside a snapshot.");

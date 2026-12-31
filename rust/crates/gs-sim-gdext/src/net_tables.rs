@@ -240,7 +240,7 @@ fn new_record(budget: &Gd<Object>, peer: &Variant) -> Option<Gd<Object>> {
 }
 
 /// `GSNetBudget.record`: the peer's record, its counters read back from the core first when that holds newer ones.
-fn record(budget: &mut Gd<Object>, peer: &Variant) -> Option<Gd<Object>> {
+pub(crate) fn record(budget: &mut Gd<Object>, peer: &Variant) -> Option<Gd<Object>> {
     let held = budget.get("_peers").call("get", std::slice::from_ref(peer));
     let Ok(mut row) = held.try_to::<Gd<Object>>() else {
         return new_record(budget, peer);
@@ -248,10 +248,14 @@ fn record(budget: &mut Gd<Object>, peer: &Variant) -> Option<Gd<Object>> {
     let Some(mut ledger) = obj(&row, "_ledger") else {
         return Some(row);
     };
-    let kept = ledger
-        .call("export_ledger", std::slice::from_ref(peer))
-        .try_to::<PackedFloat64Array>()
-        .unwrap_or_default();
+    let kept = if let Ok(native) = ledger.clone().try_cast::<crate::net_core::GSSimNetCore>() {
+        native.bind().export_ledger(int(peer))
+    } else {
+        ledger
+            .call("export_ledger", std::slice::from_ref(peer))
+            .try_to::<PackedFloat64Array>()
+            .unwrap_or_default()
+    };
     row.set("_ledger", &Variant::nil());
     if let &[
         bytes,
@@ -280,14 +284,15 @@ fn record(budget: &mut Gd<Object>, peer: &Variant) -> Option<Gd<Object>> {
 pub(crate) fn for_peer(budget: &mut Gd<Object>, peer: &Variant) -> Option<Gd<Object>> {
     let mut row = record(budget, peer)?;
     if let Some(mut core) = obj(&row, "_native") {
-        core.call(
-            "export_budget",
-            &[
-                peer.clone(),
-                row.get("accumulators"),
-                row.get("starved_ticks"),
-            ],
-        );
+        let accumulators = row.get("accumulators");
+        let starved = row.get("starved_ticks");
+        if let Ok(mut native) = core.clone().try_cast::<crate::net_core::GSSimNetCore>() {
+            native
+                .bind_mut()
+                .export_budget(int(peer), accumulators, starved);
+        } else {
+            core.call("export_budget", &[peer.clone(), accumulators, starved]);
+        }
         row.set("_native", &Variant::nil());
     }
     Some(row)

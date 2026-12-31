@@ -4,7 +4,96 @@
 //! are handed in, so no path into gs-net is spelled here.
 
 use crate::game_frame::obj;
+use crate::net_core::GSSimNetCore;
+use crate::net_frame::GSSimNetFrame;
 use crate::net_tables;
+use crate::stock::Stock;
+
+static LEDGER: Stock = Stock::new(
+    "gs_net_manager.gd",
+    &["_ledger_load", "_ledger_apply", "_ledger_off"],
+);
+static VIEWS: Stock = Stock::new("gs_net_behaviour.gd", &["forget_peer"]);
+
+fn load_peer(manager: &Gd<Object>, core: &Gd<Object>, loads: &mut VarArray, id: i64, version: i64) {
+    let (Some(mut budget), Some(messages)) = (obj(manager, "budget"), obj(manager, "messages"))
+    else {
+        return;
+    };
+    let peer = id.to_variant();
+    let Some(mut row) = net_tables::record(&mut budget, &peer) else {
+        return;
+    };
+    if let Some(previous) = obj(&row, "_native")
+        && previous.instance_id() != core.instance_id()
+    {
+        net_tables::for_peer(&mut budget, &peer);
+    }
+    let fresh = row.get("_native").is_nil();
+    let compact = net_tables::peer_supports(&messages, &peer, 1);
+    let leads = net_tables::peer_supports(&messages, &peer, 2);
+    let flags = i64::from(compact) | (i64::from(leads) << 1);
+    let ack = int(&manager
+        .get("_acks")
+        .call("get", std::slice::from_ref(&peer)));
+    let wired = manager
+        .get("_ack_wired")
+        .call("get", std::slice::from_ref(&peer))
+        .booleanize();
+    let values = PackedFloat64Array::from([
+        ack as f64,
+        i64::from(wired) as f64,
+        flags as f64,
+        whole(&row, "bytes_this_second") as f64,
+        whole(&row, "packets_this_second") as f64,
+        whole(&row, "window_started_ms") as f64,
+        crate::game_frame::num(&row, "bytes_per_sec"),
+        crate::game_frame::num(&row, "packets_per_sec"),
+        whole(&row, "starved_this_tick") as f64,
+        whole(&row, "total_starved") as f64,
+        i64::from(flag(&row, "was_starving")) as f64,
+    ]);
+    let ring = manager
+        .get("_acked_rings")
+        .call("get", std::slice::from_ref(&peer))
+        .try_to::<PackedInt64Array>()
+        .unwrap_or_default();
+    loads.push(&peer);
+    loads.push(&values.to_variant());
+    loads.push(&ring.to_variant());
+    for name in ["accumulators", "starved_ticks"] {
+        loads.push(&if fresh { row.get(name) } else { Variant::nil() });
+    }
+    row.set("_native", &core.to_variant());
+    row.set("_ledger", &core.to_variant());
+    row.set("_ledger_at", &version.to_variant());
+}
+
+fn stop_ledger(manager: &mut Gd<Object>) {
+    if !flag(manager, "_ledger_live") {
+        return;
+    }
+    if LEDGER.own(manager) & 4 != 0 {
+        manager.call("_ledger_off", &[]);
+        return;
+    }
+    manager.set("_ledger_live", &false.to_variant());
+    manager.set("_ledger_acks", &PackedInt64Array::new().to_variant());
+    let Some(mut budget) = obj(manager, "budget") else {
+        return;
+    };
+    let records = budget.get("_peers");
+    let peers = manager.get("_peers");
+    for i in 0..len(&peers) {
+        let peer = at(&peers, i);
+        if records
+            .call("has", std::slice::from_ref(&peer))
+            .booleanize()
+        {
+            net_tables::record(&mut budget, &peer);
+        }
+    }
+}
 use godot::classes::{ClassDb, Time};
 use godot::prelude::*;
 
@@ -33,10 +122,15 @@ pub(crate) fn send_ledger(
     let version = prop(&messages, "peers_version");
     let listed = manager.get("_peers");
     let peers: PackedInt64Array = (0..len(&listed)).map(|i| int(&at(&listed, i))).collect();
-    let loads = VarArray::new().to_variant();
+    let mut loads = VarArray::new();
     let held = prop(&manager.get("budget"), "_peers");
-    let unheld = core
-        .call(
+    let mut native = core.clone().try_cast::<GSSimNetCore>().ok();
+    let hooks = LEDGER.own(manager);
+    let unheld = if let Some(core) = &native {
+        core.bind()
+            .ledger_unheld(peers.clone(), held.to(), phase, period, int(&version))
+    } else {
+        core.call(
             "ledger_unheld",
             &[
                 peers.to_variant(),
@@ -46,17 +140,22 @@ pub(crate) fn send_ledger(
                 version.clone(),
             ],
         )
-        .to::<PackedInt64Array>();
+        .to::<PackedInt64Array>()
+    };
     for &peer_id in unheld.as_slice() {
-        manager.call(
-            "_ledger_load",
-            &[
-                core.to_variant(),
-                loads.clone(),
-                peer_id.to_variant(),
-                version.clone(),
-            ],
-        );
+        if hooks & 1 != 0 {
+            manager.call(
+                "_ledger_load",
+                &[
+                    core.to_variant(),
+                    loads.to_variant(),
+                    peer_id.to_variant(),
+                    version.clone(),
+                ],
+            );
+        } else {
+            load_peer(manager, &core, &mut loads, peer_id, int(&version));
+        }
     }
     let submit_at = usec();
     add(
@@ -73,17 +172,28 @@ pub(crate) fn send_ledger(
             int(&prop(&manager.get("registry"), "owners_version")),
         ][..],
     );
-    let queued = int(&core.call(
-        "submit_ledger_roster",
-        &[
-            manager.to_variant(),
-            asked.to_variant(),
-            manager.get("_ledger_acks"),
+    let queued = if let Some(core) = &mut native {
+        core.bind_mut().submit_ledger_roster(
+            manager.clone(),
+            asked,
+            manager.get("_ledger_acks").to(),
             loads,
-            peers.to_variant(),
-            manager.get("_input_buffers"),
-        ],
-    ));
+            peers,
+            manager.get("_input_buffers").to(),
+        )
+    } else {
+        int(&core.call(
+            "submit_ledger_roster",
+            &[
+                manager.to_variant(),
+                asked.to_variant(),
+                manager.get("_ledger_acks"),
+                loads.to_variant(),
+                peers.to_variant(),
+                manager.get("_input_buffers"),
+            ],
+        ))
+    };
     manager.set("_ledger_acks", &PackedInt64Array::new().to_variant());
     manager.set("_ledger_live", &true.to_variant());
     let finish_at = usec();
@@ -92,15 +202,26 @@ pub(crate) fn send_ledger(
         "_snapshot_submit_usec_total",
         finish_at - submit_at,
     );
-    let result = core.call("finish_ledger", &[]);
+    let result = if let Some(core) = &mut native {
+        core.bind_mut().finish_ledger().to_variant()
+    } else {
+        core.call("finish_ledger", &[])
+    };
     let apply_at = usec();
     add(manager, "_snapshot_join_usec_total", apply_at - finish_at);
-    manager.call("_ledger_apply", &[result, context.clone()]);
+    if hooks & 2 != 0 {
+        manager.call("_ledger_apply", &[result, context.clone()]);
+    } else if let (Some(budget), Some(probe)) = (
+        obj(manager, "_budget_script"),
+        obj(manager, "_packet_probe"),
+    ) {
+        GSSimNetFrame {}.ledger_apply(manager.clone(), result, context.clone(), budget, probe, 1);
+    }
     add(manager, "_snapshot_apply_usec_total", usec() - apply_at);
     queued
 }
 
-#[derive(GodotClass)]
+#[derive(GodotClass, Default)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNetGlue {
     buffered: Option<Buffered>,
@@ -241,7 +362,7 @@ impl GSSimNetGlue {
 
     /// A peer's first acknowledgement: what it missed for longer than `window` is sent again.
     #[func]
-    fn first_ack(
+    pub(crate) fn first_ack(
         &self,
         manager: Gd<Object>,
         mut log: Gd<Object>,
@@ -255,11 +376,26 @@ impl GSSimNetGlue {
             .get("_peer_added_tick")
             .call("get", &[peer.clone(), 0.to_variant()]));
         if int(&manager.get("_last_snapshot_tick")) - added > window {
-            let identities = manager.get("registry").call("all", &[]);
+            let Some(mut registry) = obj(&manager, "registry") else {
+                return;
+            };
+            let identities = net_tables::all(&mut registry);
             for i in 0..len(&identities) {
                 let behaviours = prop(&at(&identities, i), "behaviours");
                 for b in 0..len(&behaviours) {
-                    at(&behaviours, b).call("forget_peer", std::slice::from_ref(&peer));
+                    let value = at(&behaviours, b);
+                    let Ok(mut behaviour) = value.try_to::<Gd<Object>>() else {
+                        continue;
+                    };
+                    if VIEWS.own(&behaviour) != 0 {
+                        behaviour.call("forget_peer", std::slice::from_ref(&peer));
+                    } else if let Some(mut core) = obj(&behaviour, "_native_core") {
+                        if let Ok(mut native) = core.clone().try_cast::<GSSimNetCore>() {
+                            native.bind_mut().forget_view(value, peer_id);
+                        } else {
+                            core.call("forget_view", &[value, peer.clone()]);
+                        }
+                    }
                 }
             }
         }
@@ -367,7 +503,7 @@ impl GSSimNetGlue {
     /// peer's entities in order, the core builds them all. Returns how many peers were sent to.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn send_ranked(
+    pub(crate) fn send_ranked(
         &self,
         manager: Gd<Object>,
         mut core: Gd<Object>,
@@ -384,9 +520,7 @@ impl GSSimNetGlue {
     ) -> i64 {
         crate::calls::hit("GSSimNetGlue.send_ranked");
         let mut manager = manager;
-        if manager.get("_ledger_live").booleanize() {
-            manager.call("_ledger_off", &[]);
-        }
+        stop_ledger(&mut manager);
         let started = usec();
         let mut to = Vec::new();
         let peers = manager.get("_peers");
@@ -445,15 +579,18 @@ impl GSSimNetGlue {
             );
             info.extend_array(&ring);
             let record = net_tables::for_peer(&mut budget, &peer).to_variant();
-            core.call(
-                "submit_peer",
-                &[
-                    ordered,
-                    info.to_variant(),
-                    prop(&record, "accumulators"),
-                    prop(&record, "starved_ticks"),
-                ],
-            );
+            let accumulators = prop(&record, "accumulators");
+            let starved = prop(&record, "starved_ticks");
+            if let Ok(mut native) = core.clone().try_cast::<GSSimNetCore>() {
+                native
+                    .bind_mut()
+                    .submit_peer(ordered, info.to_variant(), accumulators, starved);
+            } else {
+                core.call(
+                    "submit_peer",
+                    &[ordered, info.to_variant(), accumulators, starved],
+                );
+            }
             to.push(peer_id);
         }
         let join_at = usec();
@@ -462,7 +599,11 @@ impl GSSimNetGlue {
             "_snapshot_interest_usec_total",
             join_at - started,
         );
-        let results = core.call("finish_snapshot", &[]);
+        let results = if let Ok(mut native) = core.clone().try_cast::<GSSimNetCore>() {
+            native.bind_mut().finish_snapshot().to_variant()
+        } else {
+            core.call("finish_snapshot", &[])
+        };
         let apply_at = usec();
         add(
             &mut manager,

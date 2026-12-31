@@ -215,7 +215,7 @@ impl GSSimNetServerTick {
     /// Hands every peer of [param manager] (a `GSNetManager`) its input for [param tick]. A peer without one repeats its
     /// last, so a lost packet keeps it moving; past [param hold] ticks it is given that input neutralised.
     #[func]
-    fn take_inputs(&self, manager: Gd<Object>, tick: i64, hold: i64) {
+    pub(crate) fn take_inputs(&self, manager: Gd<Object>, tick: i64, hold: i64) {
         crate::calls::hit("GSSimNetServerTick.take_inputs");
         let (Some(mut registry), Some(config)) = (
             object(&manager.get("registry")),
@@ -268,7 +268,7 @@ impl GSSimNetServerTick {
     /// Simulates [param tick] for every one of [param identities] that may. The list was taken when the registry's
     /// `_changes` read [param table]: an entity another behaviour unregistered since is skipped (gs-net history.md 30).
     #[func]
-    fn simulate(
+    pub(crate) fn simulate(
         &self,
         mut registry: Gd<Object>,
         identities: AnyArray,
@@ -306,7 +306,7 @@ impl GSSimNetServerTick {
     /// Those of [param identities] still registered as themselves: the same array while nothing left. One registered
     /// during the tick is in the next tick's list.
     #[func]
-    fn still_registered(
+    pub(crate) fn still_registered(
         &self,
         mut registry: Gd<Object>,
         identities: AnyArray,

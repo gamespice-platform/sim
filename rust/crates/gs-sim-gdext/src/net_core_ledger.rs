@@ -128,7 +128,7 @@ impl GSSimNetCore {
     /// bytes, messages), starvation edges (peer, starving, starved, bytes, starved in all), and
     /// (peer, entities wanted) a job].
     #[func]
-    fn finish_ledger(&mut self) -> VarArray {
+    pub(crate) fn finish_ledger(&mut self) -> VarArray {
         crate::calls::hit("GSSimNetCore.finish_ledger");
         let mut out = VarArray::new();
         if !self.open {
@@ -180,7 +180,7 @@ impl GSSimNetCore {
     /// start in ms, bytes and packets a second, starved this tick, starved in all, was starving);
     /// empty for a peer the ledger does not hold.
     #[func]
-    fn export_ledger(&self, peer_id: i64) -> PackedFloat64Array {
+    pub(crate) fn export_ledger(&self, peer_id: i64) -> PackedFloat64Array {
         crate::calls::hit("GSSimNetCore.export_ledger");
         self.sends
             .get(&peer_id)

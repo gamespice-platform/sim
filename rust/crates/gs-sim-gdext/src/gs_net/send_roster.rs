@@ -61,7 +61,7 @@ impl GSSimNetCore {
     /// The peers of [param peers] due on [param phase] whose record in [param records]
     /// (`GSNetBudget._peers`) this core does not hold at feature version [param version].
     #[func]
-    fn ledger_unheld(
+    pub(crate) fn ledger_unheld(
         &self,
         peers: PackedInt64Array,
         records: AnyDictionary,
@@ -92,7 +92,7 @@ impl GSSimNetCore {
     /// lead value that means none, phase, period, the registry's owners version); [param buffers] is
     /// each peer's `GSNetInput.Buffer`. Answers the peers queued.
     #[func]
-    fn submit_ledger_roster(
+    pub(crate) fn submit_ledger_roster(
         &mut self,
         mut owner: Gd<Object>,
         asked: PackedInt64Array,

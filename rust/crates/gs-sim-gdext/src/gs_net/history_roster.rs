@@ -14,25 +14,29 @@ fn body_of(identity: &Gd<Object>) -> Option<Body> {
         .flatten()
 }
 
-/// The behaviours of [param identity] that add state, listed again by [param owner] when their number changed.
-fn extra_behaviours(owner: &mut Gd<Object>, identity: &Gd<Object>) -> VarArray {
-    let count = identity
-        .get("behaviours")
-        .call("size", &[])
-        .try_to::<i64>()
-        .unwrap_or(0);
-    if identity.get("history_seen").try_to::<i64>().unwrap_or(-1) != count {
-        owner.call("_extra_behaviours", &[identity.to_variant()]);
-    }
+/// Cache the scripts that add history when the entity's behaviour list changes.
+fn extra_behaviours(identity: &mut Gd<Object>) -> AnyArray {
+    static HISTORY: crate::stock::Stock =
+        crate::stock::Stock::new("gs_net_behaviour.gd", &["_net_record_history"]);
     let listed = identity.get("history_behaviours");
-    let size = listed.call("size", &[]).try_to::<i64>().unwrap_or(0);
-    (0..size)
-        .map(|i| listed.call("get", &[i.to_variant()]))
-        .collect()
+    let behaviours = identity.get("behaviours").to::<AnyArray>();
+    let count = behaviours.len() as i64;
+    if identity.get("history_seen").try_to::<i64>().unwrap_or(-1) != count {
+        identity.set("history_seen", &count.to_variant());
+        listed.call("clear", &[]);
+        for value in behaviours.iter_shared() {
+            if let Ok(behaviour) = value.try_to::<Gd<Object>>()
+                && HISTORY.own(&behaviour) != 0
+            {
+                listed.call("append", &[value]);
+            }
+        }
+    }
+    listed.to()
 }
 
 /// What those behaviours say, merged; a later one wins.
-fn extra_of(behaviours: &VarArray) -> Option<VarDictionary> {
+fn extra_of(behaviours: &AnyArray) -> Option<VarDictionary> {
     let mut extra: Option<VarDictionary> = None;
     for behaviour in behaviours.iter_shared() {
         let Ok(mut behaviour) = behaviour.try_to::<Gd<Object>>() else {
@@ -56,18 +60,17 @@ fn extra_of(behaviours: &VarArray) -> Option<VarDictionary> {
 #[godot_api(secondary)]
 impl GSSimNetHistory {
     /// Records tick [param tick] for every one of [param identities] in the scene tree, [param capacity] samples each.
-    /// [param owner] is the `GSNetHistory`, asked which behaviours add state when an entity's behaviours changed.
     #[func(gd_self)]
-    fn record_identities(
+    pub(crate) fn record_identities(
         mut this: Gd<Self>,
-        mut owner: Gd<Object>,
+        _owner: Gd<Object>,
         identities: AnyArray,
         tick: i64,
         capacity: i64,
     ) {
         crate::calls::hit("GSSimNetHistory.record_identities");
         for identity in identities.iter_shared() {
-            let Ok(identity) = identity.try_to::<Gd<Object>>() else {
+            let Ok(mut identity) = identity.try_to::<Gd<Object>>() else {
                 continue;
             };
             let Some(body) = body_of(&identity) else {
@@ -83,7 +86,7 @@ impl GSSimNetHistory {
                 body.position()
             };
             // Not bound here: a behaviour's hook may ask this history.
-            let extra = extra_of(&extra_behaviours(&mut owner, &identity));
+            let extra = extra_of(&extra_behaviours(&mut identity));
             let id = identity.get("net_id").try_to::<i64>().unwrap_or(0);
             let sample = Sample {
                 tick,

@@ -4,7 +4,9 @@
 //! game's own class says it again.
 
 use crate::game_frame::{num as number, obj as object};
+use crate::gs_net::server_roster::GSSimNetServerTick;
 use crate::net_clock_frame::{receive_slip, received, render_alpha, synced};
+use crate::net_core::GSSimNetCore;
 use crate::net_glue::{add, at, empty_like, flag, int, len, prop, usec, whole};
 use crate::net_interest;
 use crate::net_packets::{note_probe, roll};
@@ -36,6 +38,7 @@ static MANAGER: Stock = Stock::new(
         "is_running",
         "step",
         "client_tick",
+        "_send_ranked",
     ],
 );
 const OWN_FLUSH: u32 = 1;
@@ -47,6 +50,7 @@ const OWN_SERVER: u32 = 1 << 5;
 const OWN_RUNNING: u32 = 1 << 6;
 const OWN_STEP: u32 = 1 << 7;
 const OWN_CLIENT: u32 = 1 << 8;
+const OWN_RANKED: u32 = 1 << 9;
 
 /// The manager runs on its own node so its pause mode and physics priority apply unchanged.
 #[derive(GodotClass)]
@@ -319,7 +323,12 @@ fn send_now(
             ranking.set(name, &budget.get(name));
         }
     }
-    core.call("set_interest", &[ranking.to_variant()]);
+    let mut native = core.try_to::<Gd<GSSimNetCore>>().ok();
+    if let Some(core) = &mut native {
+        core.bind_mut().set_interest(ranking.to_variant());
+    } else {
+        core.call("set_interest", &[ranking.to_variant()]);
+    }
     let every = net_tables::ticks_per_snapshot(&config);
     let window = whole(&config, "ack_window_snapshots") * every;
     let threads = workers(&config);
@@ -336,22 +345,50 @@ fn send_now(
             net_tables::part_cap(&config, MOST_PARTS),
         ][..],
     );
-    core.call("begin_snapshot", &[identities.clone(), asked.to_variant()]);
+    if let Some(core) = &mut native {
+        core.bind_mut()
+            .begin_snapshot(identities.clone(), asked.to_variant());
+    } else {
+        core.call("begin_snapshot", &[identities.clone(), asked.to_variant()]);
+    }
     add(manager, "_ph_begin_usec", usec() - begin_at);
 
     let sent_to = if ranks {
         send_ledger(manager, core, phase, period, context)
     } else {
-        let sent = manager.call(
-            "_send_ranked",
-            &[
-                core,
-                identities.clone(),
-                phase.to_variant(),
-                period.to_variant(),
-                context,
-            ],
-        );
+        let sent = if MANAGER.own(manager) & OWN_RANKED == 0
+            && let (Ok(core), Some(probe)) = (
+                core.try_to::<Gd<Object>>(),
+                object(manager, "_packet_probe"),
+            ) {
+            crate::net_glue::GSSimNetGlue::default()
+                .send_ranked(
+                    manager.clone(),
+                    core,
+                    identities.clone(),
+                    phase,
+                    period,
+                    context,
+                    LEAD_NONE,
+                    2.to_variant(),
+                    1.to_variant(),
+                    probe,
+                    1.to_variant(),
+                    1,
+                )
+                .to_variant()
+        } else {
+            manager.call(
+                "_send_ranked",
+                &[
+                    core,
+                    identities.clone(),
+                    phase.to_variant(),
+                    period.to_variant(),
+                    context,
+                ],
+            )
+        };
         let thaw_at = usec();
         interest.call("index_snapshot", &[empty_like(identities)]);
         freeze(identities, false);
@@ -388,8 +425,7 @@ fn charge(
 ) {
     add(manager, total, spent);
     if flag(costs, "enabled") {
-        let section = StringName::from(section).to_variant();
-        costs.call("add_usec", &[section, spent.to_variant()]);
+        crate::fc_process::charge(costs, section, usec() - spent);
     }
 }
 
@@ -403,7 +439,28 @@ fn record_and_send(
     since: i64,
 ) {
     if let Some(mut history) = object(manager, "history") {
-        history.call("record", &[identities.clone(), tick.to_variant()]);
+        static HISTORY: Stock = Stock::new("gs_net_history.gd", &["record"]);
+        if HISTORY.own(&history) != 0 || !HISTORY.extends(&history) {
+            history.call("record", &[identities.clone(), tick.to_variant()]);
+        } else {
+            #[cfg(feature = "net_history")]
+            if let Some(config) = object(&history, "config")
+                && flag(&config, "enable_lag_compensation")
+                && let Ok(native) = history
+                    .get("_native")
+                    .try_to::<Gd<crate::net_history::GSSimNetHistory>>()
+            {
+                let seconds = number(&config, "history_sec");
+                let capacity = ((seconds * number(&config, "tick_rate")).ceil() as i64 + 2).max(2);
+                crate::net_history::GSSimNetHistory::record_identities(
+                    native,
+                    history,
+                    identities.to(),
+                    tick,
+                    capacity,
+                );
+            }
+        }
     }
     let spent = usec() - since;
     charge(
@@ -549,7 +606,7 @@ impl GSSimNetFrame {
     #[func]
     fn server_tick(&self, mut manager: Gd<Object>, tick: i64, mut costs: Gd<Object>) {
         crate::calls::hit("GSSimNetFrame.server_tick");
-        let (Some(mut clock), Some(mut registry), Some(config), Some(mut roster)) = (
+        let (Some(mut clock), Some(mut registry), Some(config), Some(roster)) = (
             object(&manager, "clock"),
             object(&manager, "registry"),
             object(&manager, "config"),
@@ -569,10 +626,10 @@ impl GSSimNetFrame {
 
         let input_started = usec();
         let hold = hold_ticks(&config, number(&config, "starved_input_hold_sec"));
-        roster.call(
-            "take_inputs",
-            &[manager.to_variant(), tick.to_variant(), hold.to_variant()],
-        );
+        let Ok(roster) = roster.try_cast::<GSSimNetServerTick>() else {
+            return;
+        };
+        roster.bind().take_inputs(manager.clone(), tick, hold);
         let step = 1.0 / number(&clock, "tick_rate");
         let started = usec();
         add(&mut manager, "_perf_server_ticks", 1);
@@ -587,21 +644,13 @@ impl GSSimNetFrame {
         // The list was taken before anything ran and a behaviour can change the world: a round
         // re-laying its map unregisters entities this walk would then simulate and send after
         // clients were told they were gone.
-        roster.call(
-            "simulate",
-            &[
-                registry.to_variant(),
-                simulating,
-                table.clone(),
-                tick.to_variant(),
-                step.to_variant(),
-            ],
-        );
+        roster
+            .bind()
+            .simulate(registry.clone(), simulating.to(), int(&table), tick, step);
         let check_started = usec();
-        let identities = roster.call(
-            "still_registered",
-            &[registry.to_variant(), identities, table],
-        );
+        let identities = roster
+            .bind()
+            .still_registered(registry, identities.to(), int(&table));
         let period = net_tables::ticks_per_snapshot(&config);
         let simulated = usec();
         add(&mut manager, "_perf_server_sim_usec", simulated - started);
@@ -676,7 +725,7 @@ impl GSSimNetFrame {
     /// `GSNetManager._ledger_apply`: what the core built for every peer, sent and counted.
     /// [param budget_script] and [param probe] are the `GSNetBudget` and `GSNetCostProbe` scripts.
     #[func]
-    fn ledger_apply(
+    pub(crate) fn ledger_apply(
         &self,
         mut manager: Gd<Object>,
         result: Variant,

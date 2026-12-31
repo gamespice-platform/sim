@@ -591,10 +591,22 @@ fn ack(manager: &mut Gd<Object>, peer_id: i64, tick: i64) -> Result<Variant, Ref
         && !wired.get(peer_id).is_some_and(|v| v.booleanize())
     {
         wired.set(peer_id, true);
-        manager.call(
-            "_first_ack",
-            &[peer_id.to_variant(), (ring / 2).to_variant()],
-        );
+        static FIRST: crate::stock::Stock =
+            crate::stock::Stock::new("gs_net_manager.gd", &["_first_ack"]);
+        if FIRST.own(manager) != 0 {
+            manager.call(
+                "_first_ack",
+                &[peer_id.to_variant(), (ring / 2).to_variant()],
+            );
+        } else if let Some(log) = member(manager, "_packet_log") {
+            crate::net_glue::GSSimNetGlue::default().first_ack(
+                manager.clone(),
+                log,
+                GString::from("net"),
+                peer_id,
+                ring / 2,
+            );
+        }
     }
     let newest = newest.max(tick);
     acks.set(peer_id, newest);
