@@ -451,7 +451,7 @@ impl GSSimNetGlue {
 
     /// The snapshot codec's failure `code` (stop in the low three bits, index above) as a `GSResult`.
     #[func]
-    fn codec_failure(
+    pub(crate) fn codec_failure(
         &self,
         mut result: Gd<Object>,
         code: i64,

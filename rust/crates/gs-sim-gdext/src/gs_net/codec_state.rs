@@ -443,3 +443,286 @@ fn declaration(behaviour: &Gd<Object>, index: usize) -> Variant {
         .get("net_vars")
         .call("get", &[(index as i64).to_variant()])
 }
+
+#[cfg(feature = "net_core")]
+#[derive(GodotClass)]
+#[class(base=Node,init,tool)]
+pub struct GSSimNetBehaviourNode {
+    base: Base<Node>,
+}
+
+#[cfg(feature = "net_core")]
+mod behaviour {
+    use super::GSSimNetBehaviourNode;
+    use crate::game_frame::{num, obj};
+    use crate::gs_net::batch_calls;
+    use crate::net_bits::var;
+    use crate::net_core::GSSimNetCore;
+    use crate::net_glue::{GSSimNetGlue, success, whole};
+    use crate::stock::Stock;
+    use godot::builtin::AnyArray;
+    use godot::prelude::*;
+
+    type Obj = Gd<Object>;
+    static BEHAVIOUR: Stock = Stock::new(
+        "gs_net_behaviour.gd",
+        &["_net_read_property", "estimated_bits"],
+    );
+    static VAR: Stock = Stock::new("gs_net_var.gd", &["visible_to", "estimated_bits"]);
+
+    fn declarations(behaviour: &Obj) -> impl Iterator<Item = Obj> {
+        let vars = behaviour
+            .get("net_vars")
+            .try_to::<AnyArray>()
+            .unwrap_or_else(|_| crate::any_dict::no_array());
+        let values: Vec<Obj> = vars.iter_shared().filter_map(|v| v.try_to().ok()).collect();
+        values.into_iter()
+    }
+
+    fn property(behaviour: &mut Obj, name: &StringName) -> Variant {
+        if BEHAVIOUR.own(behaviour) & 1 != 0 {
+            return behaviour.call("_net_read_property", &[name.to_variant()]);
+        }
+        #[cfg(feature = "vehicle")]
+        if let Some(values) = crate::gs_net::vehicle::read(behaviour) {
+            return values.get(name).unwrap_or_default();
+        }
+        behaviour.get(name)
+    }
+
+    fn estimate(behaviour: &mut Obj, peer: i64, owner: i64) -> i64 {
+        let count = crate::net_glue::len(&behaviour.get("net_vars"));
+        if whole(behaviour, "_estimate_for") != count {
+            behaviour.set("_estimate_owner", &(-1_i64).to_variant());
+            behaviour.set("_estimate_other", &(-1_i64).to_variant());
+            behaviour.set("_estimate_for", &count.to_variant());
+        }
+        let key = if peer == owner {
+            "_estimate_owner"
+        } else {
+            "_estimate_other"
+        };
+        let cached = whole(behaviour, key);
+        if cached >= 0 {
+            return cached;
+        }
+        let mut total = 6;
+        for mut decl in declarations(behaviour) {
+            let hooks = VAR.own(&decl);
+            let visible = if hooks & 1 != 0 {
+                decl.call("visible_to", &[peer.to_variant(), owner.to_variant()])
+                    .booleanize()
+            } else {
+                match whole(&decl, "audience") {
+                    1 => peer == owner,
+                    2 => peer != owner,
+                    _ => true,
+                }
+            };
+            if visible {
+                let bits = if hooks & 2 != 0 {
+                    crate::net_glue::int(&decl.call("estimated_bits", &[]))
+                } else {
+                    var::estimate(&var::declaration(&decl))
+                };
+                total += 6 + bits;
+            }
+        }
+        behaviour.set(key, &total.to_variant());
+        total
+    }
+
+    fn core(behaviour: &Obj) -> Option<Gd<GSSimNetCore>> {
+        behaviour.get("_native_core").try_to().ok()
+    }
+
+    #[godot_api]
+    impl GSSimNetBehaviourNode {
+        #[func(gd_self)]
+        fn is_bound(this: Gd<Self>) -> bool {
+            this.upcast::<Object>().get("_registered").booleanize()
+        }
+
+        #[func(gd_self)]
+        fn read_state(
+            this: Gd<Self>,
+            reader: Obj,
+            tick: i64,
+            #[opt(default = false)] rewind: bool,
+        ) -> Variant {
+            let behaviour = this.upcast::<Object>();
+            let Some(mut result) = obj(&behaviour, "_state_result") else {
+                return Variant::nil();
+            };
+            let count = batch_calls::read_state(&behaviour, Some(&reader), tick, rewind);
+            if count < 0 {
+                return GSSimNetGlue::default().codec_failure(
+                    result,
+                    count,
+                    behaviour.get("net_vars"),
+                    "parse".to_variant(),
+                    "version".to_variant(),
+                );
+            }
+            success(&mut result, &count.to_variant())
+        }
+
+        #[func(gd_self)]
+        fn extrapolated_value(
+            this: Gd<Self>,
+            property: StringName,
+            velocity_property: StringName,
+            tick: i64,
+        ) -> Variant {
+            let behaviour = this.upcast::<Object>();
+            let Ok(baseline) = behaviour.get("_baseline").try_to::<VarDictionary>() else {
+                return Variant::nil();
+            };
+            let Some(heard) = baseline.get(&property) else {
+                return Variant::nil();
+            };
+            let Some(config) = obj(&behaviour, "_config") else {
+                return heard;
+            };
+            let cap = num(&config, "remote_extrapolation_sec");
+            let at = whole(&behaviour, "_read_tick");
+            let rate = num(&config, "tick_rate");
+            if cap <= 0.0 || at < 0 || rate <= 0.0 {
+                return heard;
+            }
+            let Some(velocity) = baseline.get(&velocity_property) else {
+                return heard;
+            };
+            let seconds = ((tick - at) as f64 / rate).clamp(0.0, cap) as f32;
+            if let (Ok(point), Ok(speed)) =
+                (heard.try_to::<Vector3>(), velocity.try_to::<Vector3>())
+            {
+                return (point + speed * seconds).to_variant();
+            }
+            if let (Ok(point), Ok(speed)) =
+                (heard.try_to::<Vector2>(), velocity.try_to::<Vector2>())
+            {
+                return (point + speed * seconds).to_variant();
+            }
+            heard
+        }
+
+        #[func(gd_self)]
+        fn _authoritative_into(this: Gd<Self>, mut out: VarDictionary) {
+            batch_calls::authoritative_into(&this.upcast(), &mut out);
+        }
+
+        #[func(gd_self)]
+        fn authoritative_values(this: Gd<Self>) -> VarDictionary {
+            let mut out = VarDictionary::new();
+            batch_calls::authoritative_into(&this.upcast(), &mut out);
+            out
+        }
+
+        #[func(gd_self)]
+        fn received_values(this: Gd<Self>) -> VarDictionary {
+            let behaviour = this.upcast::<Object>();
+            let mut out = VarDictionary::new();
+            if let Ok(baseline) = behaviour.get("_baseline").try_to::<VarDictionary>() {
+                for decl in declarations(&behaviour) {
+                    let name = decl.get("property");
+                    if let Some(value) = baseline.get(&name) {
+                        out.set(&name, &value);
+                    }
+                }
+            }
+            out
+        }
+
+        #[func(gd_self)]
+        fn snapshot_values(this: Gd<Self>) -> VarDictionary {
+            let mut behaviour = this.upcast::<Object>();
+            let mut out = VarDictionary::new();
+            for decl in declarations(&behaviour) {
+                let name = decl.get("property").to::<StringName>();
+                out.set(&name, &property(&mut behaviour, &name));
+            }
+            out
+        }
+
+        #[func(gd_self)]
+        fn estimated_bits(this: Gd<Self>, peer_id: i64) -> i64 {
+            let mut behaviour = this.upcast::<Object>();
+            let owner =
+                obj(&behaviour, "identity").map_or(0, |identity| whole(&identity, "owner_peer_id"));
+            estimate(&mut behaviour, peer_id, owner)
+        }
+
+        #[func(gd_self)]
+        fn find_var(this: Gd<Self>, property: StringName) -> Variant {
+            declarations(&this.upcast())
+                .find(|decl| decl.get("property") == property.to_variant())
+                .to_variant()
+        }
+
+        #[func(gd_self)]
+        fn _native_values(this: Gd<Self>) -> VarArray {
+            let mut behaviour = this.upcast::<Object>();
+            let mut out = VarArray::new();
+            if let Ok(props) = behaviour.get("_native_props").try_to::<Array<StringName>>() {
+                for name in props.iter_shared() {
+                    out.push(&property(&mut behaviour, &name));
+                }
+            }
+            let owner =
+                obj(&behaviour, "identity").map_or(0, |identity| whole(&identity, "owner_peer_id"));
+            let custom = BEHAVIOUR.own(&behaviour) & 2 != 0;
+            for peer in [owner, owner.wrapping_add(1)] {
+                let bits = if custom {
+                    behaviour.call("estimated_bits", &[peer.to_variant()])
+                } else {
+                    estimate(&mut behaviour, peer, owner).to_variant()
+                };
+                out.push(&bits);
+            }
+            let count = if core(&behaviour).is_some() {
+                crate::net_glue::len(&behaviour.get("net_vars"))
+            } else {
+                -1
+            };
+            out.push(&count.to_variant());
+            out
+        }
+
+        #[func(gd_self)]
+        fn forget_peer(this: Gd<Self>, peer_id: i64) {
+            let behaviour = this.upcast::<Object>();
+            if let Some(mut core) = core(&behaviour) {
+                core.bind_mut().forget_view(behaviour.to_variant(), peer_id);
+            }
+        }
+
+        #[func(gd_self)]
+        fn reset_baseline(this: Gd<Self>, #[opt(default=-1)] peer_id: i64) {
+            let behaviour = this.upcast::<Object>();
+            if let Some(mut core) = core(&behaviour) {
+                core.bind_mut().forget_view(behaviour.to_variant(), peer_id);
+            }
+            if peer_id < 0 {
+                behaviour.get("_baseline").call("clear", &[]);
+                behaviour.get("_read_now").call("clear", &[]);
+            }
+        }
+
+        #[func(gd_self)]
+        fn peer_view_state(this: Gd<Self>, peer_id: i64) -> VarDictionary {
+            let behaviour = this.upcast::<Object>();
+            core(&behaviour).map_or_else(VarDictionary::new, |core| {
+                core.bind().view_state(behaviour.to_variant(), peer_id)
+            })
+        }
+
+        #[func(gd_self)]
+        fn peer_view_snapshot(this: Gd<Self>, peer_id: i64) -> VarDictionary {
+            let behaviour = this.upcast::<Object>();
+            core(&behaviour).map_or_else(VarDictionary::new, |core| {
+                core.bind().view_snapshot(behaviour.to_variant(), peer_id)
+            })
+        }
+    }
+}

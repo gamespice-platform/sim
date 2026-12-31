@@ -503,3 +503,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 498 | Run player roster fill, head passes, walk lanes, motor returns and turn handoffs directly in Rust. |
 | 499 | Move network rewind, history sampling and restoration to native code. |
 | 500 | Move attachment codecs, refits, trades and weapon state replication into Rust. |
+| 501 | Use native network behaviour reads, peer views and extrapolation. |

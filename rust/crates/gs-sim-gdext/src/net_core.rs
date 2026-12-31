@@ -1403,7 +1403,7 @@ impl GSSimNetCore {
     }
 
     #[func]
-    fn view_snapshot(&self, behaviour: Variant, peer_id: i64) -> VarDictionary {
+    pub(crate) fn view_snapshot(&self, behaviour: Variant, peer_id: i64) -> VarDictionary {
         crate::calls::hit("GSSimNetCore.view_snapshot");
         self.rec_index(&behaviour)
             .and_then(|bi| self.view_dict(bi, peer_id))
@@ -1411,7 +1411,7 @@ impl GSSimNetCore {
     }
 
     #[func]
-    fn view_state(&self, behaviour: Variant, peer_id: i64) -> VarDictionary {
+    pub(crate) fn view_state(&self, behaviour: Variant, peer_id: i64) -> VarDictionary {
         crate::calls::hit("GSSimNetCore.view_state");
         let mut out = VarDictionary::new();
         let Some(v) = self
