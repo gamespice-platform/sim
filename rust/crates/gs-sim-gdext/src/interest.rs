@@ -16,7 +16,12 @@ pub struct GSSimInterestGrid {
 impl GSSimInterestGrid {
     /// Rebuilds the index from [param positions] (slot = array index).
     #[func]
-    fn build(&mut self, positions: PackedVector3Array, cell_size: f64, ignore_vertical: bool) {
+    pub(crate) fn build(
+        &mut self,
+        positions: PackedVector3Array,
+        cell_size: f64,
+        ignore_vertical: bool,
+    ) {
         crate::calls::hit("GSSimInterestGrid.build");
         let xyz: Vec<[f32; 3]> = positions
             .as_slice()
@@ -42,7 +47,7 @@ impl GSSimInterestGrid {
 
     /// The slots in the cells [param radius] around [param centre] touches.
     #[func]
-    fn query(&self, centre: Vector3, radius: f64) -> PackedInt32Array {
+    pub(crate) fn query(&self, centre: Vector3, radius: f64) -> PackedInt32Array {
         crate::calls::hit("GSSimInterestGrid.query");
         let mut out = Vec::new();
         self.grid

@@ -461,51 +461,31 @@ pub(crate) fn ranked(
     identities: &Variant,
     context: &Variant,
 ) -> Variant {
-    let interest = manager.get("interest");
+    let Some(mut interest) = obj(manager, "interest") else {
+        return identities.clone();
+    };
     let observer = observer(manager, peer);
-    let mut relevant = interest.call(
-        "relevant_for",
-        &[
-            observer.clone(),
-            identities.clone(),
-            peer.clone(),
-            context.clone(),
-        ],
-    );
-    if thins(&interest) {
-        let kept = empty_like(identities);
-        interest.call(
-            "thin_into",
-            &[
-                kept.clone(),
-                observer.clone(),
-                relevant,
-                peer.clone(),
-                context.clone(),
-            ],
-        );
-        relevant = kept;
+    let id = int(peer);
+    let mut relevant =
+        crate::net_interest::strategy::relevant(&mut interest, &observer, identities, id, context);
+    if thins(&interest.to_variant()) {
+        relevant =
+            crate::net_interest::strategy::thin(&mut interest, &observer, &relevant, id, context);
     }
-    let scores = interest.call(
-        "scores_for",
-        &[observer.clone(), relevant.clone(), context.clone()],
-    );
+    let scores =
+        crate::net_interest::strategy::scores(&mut interest, &observer, &relevant, context);
     let (Some(config), Some(mut budget)) = (obj(manager, "config"), obj(manager, "budget")) else {
         return relevant;
     };
-    // Both caps at once (`GSNetConfig.entity_cap`), by prioritise, which pins always_relevant.
-    relevant = interest.call(
-        "prioritise",
-        &[
-            observer.clone(),
-            relevant,
-            entity_cap(&config).to_variant(),
-            context.clone(),
-            peer.clone(),
-            scores.clone(),
-        ],
+    relevant = crate::net_interest::strategy::prioritise(
+        &mut interest,
+        &observer,
+        &relevant,
+        entity_cap(&config),
+        context,
+        id,
+        &scores,
     );
-    let scores = scores.try_to::<VarDictionary>().unwrap_or_default();
     relevant = accumulate(&mut budget, peer, &relevant, &scores);
     let limit = whole(&config, "peer_send_budget");
     if limit <= 0 || len(&relevant) <= limit {
@@ -530,6 +510,16 @@ pub(crate) fn ranked(
 
 #[godot_api]
 impl GSSimNetTables {
+    #[func]
+    fn prepare_grid(mut interest: Gd<Object>, identities: Variant) {
+        crate::net_interest::strategy::prepare_grid(&mut interest, &identities);
+    }
+
+    #[func]
+    fn grid_candidates(interest: Gd<Object>, observer: Variant, identities: Variant) -> Variant {
+        crate::net_interest::strategy::grid_candidates(&interest, &observer, &identities)
+    }
+
     #[func]
     fn note_cap(interest: Gd<Object>, peer: i64, count: i64, cap: i64, context: Variant) {
         crate::net_interest::cap_edge(&interest, peer, count, cap, &context);

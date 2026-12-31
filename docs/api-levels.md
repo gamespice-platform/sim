@@ -468,3 +468,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 463 | Rank network interest and maintain distance caps and hysteresis in Rust. |
 | 464 | Move active map volumes, geometry and soundscapes to native dispatch. |
 | 465 | Move inventory, death drops, throws and pickup pooling into Rust. |
+| 466 | Move grid interest, strategy caching and thinning into Rust. |

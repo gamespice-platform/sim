@@ -7,6 +7,9 @@ use crate::net_tables;
 use crate::stock::Stock;
 use godot::prelude::*;
 
+#[path = "net_interest/strategy.rs"]
+pub(crate) mod strategy;
+
 /// The strategy class the core ports line for line.
 const DISTANCE: &str = "GSNetInterestDistance";
 const ALL: &str = "GSNetInterestAll";
@@ -71,6 +74,8 @@ pub(crate) fn prepare(
         if clusters.booleanize() {
             clusters.call("clear", &[]);
         }
+    } else if strategy::is_grid(interest) {
+        strategy::prepare_grid(interest, identities);
     } else if INTEREST.own(interest) & PREPARE != 0 {
         interest.call("_prepare", &[identities.clone(), context.clone()]);
     }
@@ -167,7 +172,7 @@ pub(crate) fn cap_edge(interest: &Gd<Object>, peer: i64, count: i64, cap: i64, c
     if peer == 0 || cap <= 0 {
         return;
     }
-    let Ok(mut states) = interest.get("_cap_state").try_to::<AnyDictionary>() else {
+    let Ok(states) = interest.get("_cap_state").try_to::<AnyDictionary>() else {
         return;
     };
     let mut state = states
@@ -205,7 +210,9 @@ pub(crate) fn cap_edge(interest: &Gd<Object>, peer: i64, count: i64, cap: i64, c
             )
         }
     };
-    states.set(peer, state);
+    states
+        .to_variant()
+        .call("set", &[peer.to_variant(), state.to_variant()]);
     if let Some(mut log) = obj(interest, "_interest_log") {
         log.call(
             severity,

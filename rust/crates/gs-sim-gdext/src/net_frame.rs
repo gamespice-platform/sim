@@ -308,7 +308,7 @@ fn send_now(
     }
     net_interest::prepare(&mut interest, ranks, identities, &context);
     if !ranks {
-        interest.call("index_snapshot", std::slice::from_ref(identities));
+        net_interest::strategy::index(&mut interest, identities);
     }
     let begin_at = usec();
     add(manager, "_ph_prepare_usec", begin_at - started);
@@ -390,7 +390,7 @@ fn send_now(
             )
         };
         let thaw_at = usec();
-        interest.call("index_snapshot", &[empty_like(identities)]);
+        net_interest::strategy::index(&mut interest, &empty_like(identities));
         freeze(identities, false);
         add(manager, "_ph_thaw_usec", usec() - thaw_at);
         sent
