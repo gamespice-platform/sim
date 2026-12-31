@@ -40,7 +40,14 @@ fn lift_map(lift: f64) -> Option<Gd<ImageTexture>> {
     cache.call("set", &vslice![weight, texture]);
     Some(texture)
 }
-fn matte(source: &Mat, metal: f64, rough: f64, spec: f64, tint: Color, lift: f64) -> Option<Mat> {
+pub(super) fn matte(
+    source: &Mat,
+    metal: f64,
+    rough: f64,
+    spec: f64,
+    tint: Color,
+    lift: f64,
+) -> Option<Mat> {
     let base = source.clone().try_cast::<BaseMaterial3D>().ok()?;
     if tint.a <= 0.0
         && lift <= 0.0

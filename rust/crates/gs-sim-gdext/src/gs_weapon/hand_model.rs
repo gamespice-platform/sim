@@ -31,7 +31,6 @@ pub(super) const AW_POSE: &str = "res://addons/fc_weapons/view/aw_weapon_pose.gd
 pub(super) const ZEE_POSE: &str = "res://addons/zee_weapons/view/zee_weapon_pose.gd";
 const AW_TABLE: &str = "res://addons/fc_weapons/art/aw_weapon_art_table.gd";
 const ZEE_CACHE: &str = "res://addons/zee_weapons/art/zee_model_cache.gd";
-const ZEE_DRESS: &str = "res://addons/zee_weapons/view/zee_attachment_dress.gd";
 const ZEE_LATE: &str = "res://addons/zee_weapons/view/zee_late_model.gd";
 fn script(path: &str) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(path).ok()
@@ -259,7 +258,7 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
         };
         view.set("_reused", &reused.to_variant());
         if reused {
-            view.call("_show_own_scope", &[]);
+            super::mount::show(view, false);
             bind_pin(view, &art);
             return success(view.get("_weapon"));
         }
@@ -300,9 +299,7 @@ pub(super) fn zee_model(view: &Obj, path: &Variant) -> Option<Model> {
         .ok()
 }
 fn ensure(weapon: &Model, art: &Obj) {
-    if let Some(mut dress) = script(ZEE_DRESS) {
-        dress.call("ensure_sockets", &vslice![weapon, art]);
-    }
+    super::mount::sockets(weapon, art);
 }
 fn retry(view: &Obj, art: &Obj) {
     if let Some(mut late) = script(ZEE_LATE) {
@@ -311,20 +308,11 @@ fn retry(view: &Obj, art: &Obj) {
 }
 
 fn add_art(view: &mut Obj, art: &Obj, zee: bool, world: bool) {
-    let Some(mut dress) = script(if zee {
-        ZEE_DRESS
-    } else {
-        "res://addons/fc_weapons/view/aw_attachment_dress.gd"
-    }) else {
+    let Ok(mut holder) = view.get("_holder").try_to::<Model>() else {
         return;
     };
-    let holder = view.get("_holder");
     let mut parts = view.get("_attachments").to::<Array<Gd<Node3D>>>();
-    for part in dress
-        .call("art_parts", &vslice![art, holder])
-        .to::<Array<Gd<Node3D>>>()
-        .iter_shared()
-    {
+    for part in super::mount::parts(art, &mut holder, zee).iter_shared() {
         if !world {
             super::materials::on_top(view, part.clone().upcast(), zee);
         }
@@ -353,7 +341,7 @@ fn model_stage(view: &mut Obj, art: &Obj, zee: bool) {
         view.set("_dressed", &state.to_variant());
         view.set("_worn_key", &GString::new().to_variant());
         super::hand_setup::forget(view);
-        view.call("_show_own_scope", &[]);
+        super::mount::show(view, false);
     }
     let muzzle = if zee {
         zee::dress::measure(view, art)
@@ -390,6 +378,7 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
                     super::sight_fit::cut(view, art, false);
                 }
                 4 => super::hand_setup::magazine(view, art, false),
+                5 => super::mount::first(view, art),
                 6 => {
                     if let Ok(holder) = view.get("_holder").try_to::<Model>() {
                         let weapon = view.get("_weapon").try_to::<Model>().ok();

@@ -331,12 +331,7 @@ pub(super) fn apply(
         let Some(path) = data.get("path") else {
             continue;
         };
-        let Some(mut part) = script(CACHE).and_then(|mut cache| {
-            cache
-                .call("instantiate_merged", &[path])
-                .try_to::<Model>()
-                .ok()
-        }) else {
+        let Some(mut part) = super::mount::merged(&path, false) else {
             continue;
         };
         socket.add_child(&part);
@@ -420,8 +415,8 @@ fn stock(model: &mut Obj, fit: Option<Obj>, world: bool) {
         if let Ok(mut gun) = model.clone().try_cast::<Node3D>() {
             super::aw_build::shadows(&mut gun);
         }
-        model.call("_show_scope_housing", &[]);
-        model.call("_lift_attachments", &[]);
+        super::mount::show(model, true);
+        super::mount::lift(model);
         let point = if fit.as_ref().is_some_and(|f| {
             f.get("_fitted")
                 .to::<VarDictionary>()
@@ -459,7 +454,7 @@ fn stock(model: &mut Obj, fit: Option<Obj>, world: bool) {
     if model.get("_worn_key") == current.to_variant() {
         return;
     }
-    if model.call("_equip_key", &vslice![art]) != model.get("_build_key") {
+    if super::hand_cache::key(model, &art).to_variant() != model.get("_build_key") {
         model.set("_build_key", &GString::new().to_variant());
     }
     if own & 2 != 0 {
@@ -481,13 +476,13 @@ fn stock(model: &mut Obj, fit: Option<Obj>, world: bool) {
             props.call("use_own", &[mag, rest]);
         }
         model.set("_worn_key", &current.to_variant());
-        model.call("_forget_mesh_walks", &[]);
+        super::hand_setup::forget(model);
         for part in state.at("parts").to::<VarArray>().iter_shared() {
             if let Ok(node) = part.try_to::<Gd<Node>>() {
                 super::materials::on_top(model, node, false);
             }
         }
-        model.call("_show_own_scope", &[]);
+        super::mount::show(model, false);
     }
     let muzzle: Vector3 = if own & 8 != 0 {
         model.call("_measure_muzzle", &vslice![art]).to()

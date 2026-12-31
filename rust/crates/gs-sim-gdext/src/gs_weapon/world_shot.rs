@@ -647,6 +647,9 @@ pub(super) fn local_muzzle(model: &Gd<Node3D>, art: &Gd<Object>) -> Vector3 {
     })
 }
 
+pub(super) fn barrel_length(art: &Gd<Object>, forward: Vector3) -> f64 {
+    KEYS.with(|k| length(art, forward, k))
+}
 fn length(art: &Gd<Object>, forward: Vector3, k: &Keys) -> f64 {
     let path = read::<GString>(art, &k.model_path);
     let axis = forward.to_array().map(f32::to_bits);

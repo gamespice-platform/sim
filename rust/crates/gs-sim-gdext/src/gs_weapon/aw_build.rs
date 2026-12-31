@@ -12,7 +12,6 @@ const CACHE: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
 const SPARES: &str = "res://addons/fc_weapons/art/aw_model_spares.gd";
 const TABLE: &str = "res://addons/fc_weapons/art/aw_weapon_art_table.gd";
 const STATE: &str = "res://addons/fc_weapons/view/aw_world_model_state.gd";
-const DRESS: &str = "res://addons/fc_weapons/view/aw_attachment_dress.gd";
 const HOUSING: &str = "res://addons/fc_weapons/view/aw_scope_housing.gd";
 const OPTICS: &str = "res://addons/fc_weapons/view/aw_optic_materials.gd";
 const RESULT: &str = "res://addons/gs_core/core/gs_result.gd";
@@ -359,14 +358,8 @@ fn build(model: &mut Model, art: &Obj) -> bool {
     weapon.set_name("Weapon");
     holder.add_child(&weapon);
     let mut attachments = model.get("_attachments").to::<Array<Gd<Node3D>>>();
-    if let Some(mut dress) = script(DRESS)
-        && let Ok(parts) = dress
-            .call("art_parts", &vslice![art, holder])
-            .try_to::<Array<Gd<Node3D>>>()
-    {
-        for part in parts.iter_shared() {
-            attachments.push(&part);
-        }
+    for part in super::mount::parts(art, &mut holder, false).iter_shared() {
+        attachments.push(&part);
     }
     let scope = art.get("world_scope");
     if !scope.to::<VarDictionary>().is_empty()
@@ -378,7 +371,7 @@ fn build(model: &mut Model, art: &Obj) -> bool {
         holder.add_child(&node);
         attachments.push(&node);
     }
-    model.call("_build_seated", &vslice![art]);
+    super::mount::seated(model, art);
     shadows(model);
     super::matte::apply(model, art);
     let point = support_point(model, art);
