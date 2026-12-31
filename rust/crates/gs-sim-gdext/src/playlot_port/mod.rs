@@ -60,6 +60,19 @@ pub(crate) mod hands;
 mod held;
 #[cfg(feature = "net_bits")]
 pub(crate) mod hulls;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "volumes",
+    feature = "net_pull_batch",
+    feature = "net_bits",
+    feature = "figure"
+))]
+mod picture;
 pub(crate) mod players;
 mod riders;
 #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]

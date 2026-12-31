@@ -859,7 +859,7 @@ impl GSSimFxDesk {
     }
 
     #[func(gd_self)]
-    fn spawn(
+    pub(crate) fn spawn(
         mut this: Gd<Self>,
         id: StringName,
         at: Transform3D,

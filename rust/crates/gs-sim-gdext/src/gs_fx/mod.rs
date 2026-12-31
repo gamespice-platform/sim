@@ -30,3 +30,24 @@ pub(crate) fn blood_frame(blood: &Gd<Object>, delta: f64) {
         pool.bind_mut().advance(delta);
     }
 }
+
+pub(crate) fn shake_offset(manager: &Gd<Object>) -> Vector3 {
+    let Some(shake) = manager.get("shake").try_to::<Gd<Object>>().ok() else {
+        return Vector3::ZERO;
+    };
+    let Ok(native) = shake.get("_n").try_to::<Gd<shake::GSSimFxShake>>() else {
+        return Vector3::ZERO;
+    };
+    native.bind().offset()
+}
+
+pub(crate) fn spawn_at(manager: &Gd<Object>, id: &str, at: Vector3) {
+    if let Ok(desk) = manager.get("_desk").try_to::<Gd<desk::GSSimFxDesk>>() {
+        desk::GSSimFxDesk::spawn(
+            desk,
+            StringName::from(id),
+            Transform3D::new(Basis::IDENTITY, at),
+            1.0,
+        );
+    }
+}

@@ -113,7 +113,7 @@ impl GSSimFxShake {
 
     /// What to add to a camera's position; the axes read far apart in the field, so they do not move together.
     #[func]
-    fn offset(&self) -> Vector3 {
+    pub(crate) fn offset(&self) -> Vector3 {
         crate::calls::hit("GSSimFxShake.offset");
         if !self.shaking() {
             return Vector3::ZERO;

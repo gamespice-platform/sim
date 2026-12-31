@@ -362,7 +362,7 @@ impl GSSimPlaylot {
 
     /// Forgets who was wet and takes the liquids' splash boxes, with each one's surface height.
     #[func]
-    fn set_liquids(&mut self, boxes: AnyArray, tops: PackedFloat32Array) {
+    pub(crate) fn set_liquids(&mut self, boxes: AnyArray, tops: PackedFloat32Array) {
         crate::calls::hit("GSSimPlaylot.set_liquids");
         self.wet.clear();
         self.liquids = boxes
@@ -378,7 +378,7 @@ impl GSSimPlaylot {
     /// Where a body crossed into a liquid since the last call: `players` (id to node), then the `props` (gs-props
     /// instances), then the nodes behind `nets` (id to behaviour with `prop`).
     #[func]
-    fn splashes(
+    pub(crate) fn splashes(
         &mut self,
         players: AnyDictionary,
         props: AnyArray,

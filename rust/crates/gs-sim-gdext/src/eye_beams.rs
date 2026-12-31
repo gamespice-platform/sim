@@ -109,7 +109,7 @@ impl GSSimEyeBeams {
     /// motor's eye. [param own] is the player whose eye the camera is, unlit here; null when it is nobody's. Nobody is
     /// lit unless [param allowed].
     #[func]
-    fn place_moved(
+    pub(crate) fn place_moved(
         &self,
         players: AnyDictionary,
         own: Option<Gd<Object>>,

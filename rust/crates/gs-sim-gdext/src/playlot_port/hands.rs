@@ -404,22 +404,39 @@ impl Pass<'_> {
     }
 }
 
+pub(super) fn eye_at(
+    player: &Gd<Object>,
+    controller: &Gd<Object>,
+    state: &Gd<Object>,
+) -> Option<Vector3> {
+    KEYS.with(|k| {
+        let motor = held::<Object>(controller, &k.motor)?;
+        let own = PLAYER.own(player);
+        let from = if own & 1 != 0 && state == &controller.get("state").to::<Gd<Object>>() {
+            player.clone().call(&k.eye_position, &[]).try_to().ok()?
+        } else if MOTOR.own(&motor) != 0 {
+            motor
+                .clone()
+                .call(&k.eye_position, &[state.to_variant()])
+                .to()
+        } else {
+            let tunables = held::<Object>(&motor, &k.tunables)?;
+            let stand: f64 = read(&tunables, &k.stand_height);
+            let crouch: f64 = read(&tunables, &k.crouch_height);
+            let share = read::<f64>(state, &k.crouch_fraction).clamp(0.0, 1.0);
+            let up = stand + (crouch - stand) * share - read::<f64>(&tunables, &k.radius) * 0.5;
+            read::<Vector3>(state, &k.position) + Vector3::new(0.0, up as f32, 0.0)
+        };
+        Some(from)
+    })
+}
+
 /// `PlaylotPlayer.eye_position` and `aim_direction`.
 fn eye(k: &Keys, player: &Gd<Object>) -> Option<(Vector3, Vector3)> {
     let controller = held::<Object>(player, &k.controller)?;
     let state = held::<Object>(&controller, &k.state)?;
-    let motor = held::<Object>(&controller, &k.motor)?;
     let own = PLAYER.own(player);
-    let from = if own & 1 != 0 || MOTOR.own(&motor) != 0 {
-        player.clone().call(&k.eye_position, &[]).try_to().ok()?
-    } else {
-        let tunables = held::<Object>(&motor, &k.tunables)?;
-        let stand: f64 = read(&tunables, &k.stand_height);
-        let crouch: f64 = read(&tunables, &k.crouch_height);
-        let share = read::<f64>(&state, &k.crouch_fraction).clamp(0.0, 1.0);
-        let up = stand + (crouch - stand) * share - read::<f64>(&tunables, &k.radius) * 0.5;
-        read::<Vector3>(&state, &k.position) + Vector3::new(0.0, up as f32, 0.0)
-    };
+    let from = eye_at(player, &controller, &state)?;
     let aim = if own & 2 != 0 {
         player.clone().call(&k.aim_direction, &[]).try_to().ok()?
     } else {

@@ -20,8 +20,6 @@ names!(Keys {
     _input_busy,
     _multi_present,
     _multi_tick,
-    _present_flashlights,
-    _present_splashes,
     _present_tool_beam,
     _present_view_arms,
     _sampler,
@@ -29,7 +27,6 @@ names!(Keys {
     _was_driving,
     aim_input,
     camera,
-    camera_shake,
     controller,
     downed,
     field_of_view,
@@ -38,7 +35,6 @@ names!(Keys {
     fx,
     get_int,
     hud,
-    keep_walkers,
     layout,
     look_scale,
     mask_of,
@@ -50,8 +46,6 @@ names!(Keys {
     player_stack,
     players,
     playlot,
-    present,
-    present_camera,
     presentation,
     roof,
     sampler,
@@ -150,7 +144,7 @@ fn frame(k: &Keys, mut client: Gd<Object>, delta: f64) {
         effects(k, &mut client, &mut presentation, delta);
     }
     pose(&client);
-    client.call(&k._present_splashes, &[]);
+    super::picture::splashes(&mut client);
     if let Some(view) = stock(k, &client, SELECTION_BOX) {
         view.bind().selection_box(client.clone());
     } else {
@@ -158,7 +152,7 @@ fn frame(k: &Keys, mut client: Gd<Object>, delta: f64) {
     }
     // After the interpolation, so a remote player's marker is placed where this frame draws them.
     beacons(&client, delta);
-    client.call(&k._present_flashlights, &[]);
+    super::picture::lights(&mut client);
     let Some(player) = alive::<Node>(&client, &k.player) else {
         return;
     };
@@ -195,11 +189,22 @@ fn effects(k: &Keys, client: &mut Gd<Object>, presentation: &mut Gd<Object>, del
     {
         steps.set(&k.surf_rules, &slides.get(&k.surf_rules));
     }
-    let with = [delta.to_variant(), eye.to_variant(), forward.to_variant()];
-    presentation.call(&k.present, &with);
+    if let Some(mut audio) = super::child(presentation, "audio") {
+        audio.set("listener_position", &eye.to_variant());
+    }
+    if let Some(mut fx) = super::child(presentation, "fx") {
+        fx.set("viewer_position", &eye.to_variant());
+        fx.set("viewer_forward", &forward.to_variant());
+        crate::gs_fx::manager_frame(&fx, delta);
+    }
+    if let Some(blood) = super::child(presentation, "blood") {
+        crate::gs_fx::blood_frame(&blood, delta);
+    }
     if let Some(game) = alive::<Object>(client, &k.playlot) {
         let bodies = read_dict(&game, &k.players).values_array();
-        presentation.call(&k.keep_walkers, &[bodies.to_variant()]);
+        if let Some(mut steps) = super::child(presentation, "steps") {
+            steps.call("keep", &[bodies.to_variant()]);
+        }
         roof(k, client, &game, presentation, eye, delta);
     }
     if let Some(view) = stock(k, client, TOOL_BEAM) {
@@ -284,7 +289,8 @@ fn eyes(
     let shake = presentation
         .clone()
         .filter(|presentation| held::<Object>(presentation, &k.fx).is_some())
-        .and_then(|mut presentation| presentation.call(&k.camera_shake, &[]).try_to().ok())
+        .and_then(|presentation| held::<Object>(&presentation, &k.fx))
+        .map(|fx| crate::gs_fx::shake_offset(&fx))
         .unwrap_or(Vector3::ZERO);
     let fov: i64 = presentation
         .and_then(|presentation| held::<Object>(&presentation, &k.settings))
@@ -305,15 +311,7 @@ fn eyes(
     for mut sampler in samplers.into_iter().flatten() {
         write(&mut sampler, &k.look_scale, zoom);
     }
-    let with = [
-        camera.to_variant(),
-        delta.to_variant(),
-        (fov as f64).to_variant(),
-        shake.to_variant(),
-        punch.to_variant(),
-        zoom.to_variant(),
-    ];
-    player.call(&k.present_camera, &with);
+    super::picture::camera(player, camera, delta, fov as f64, shake, punch, zoom);
     if let Some(view) = stock(k, client, VIEW_ARMS) {
         view.bind().view_arms(client.clone(), delta);
     } else {
@@ -397,7 +395,7 @@ pub(super) fn beacons(client: &Gd<Object>, delta: f64) {
     );
     if let Some(mut presentation) = super::child(client, "presentation") {
         for at in pings.as_slice() {
-            presentation.call("on_beacon", &[at.to_variant()]);
+            super::picture::beacon(&mut presentation, *at);
         }
     }
 }
