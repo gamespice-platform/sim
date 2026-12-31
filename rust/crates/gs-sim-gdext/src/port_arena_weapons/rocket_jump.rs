@@ -8,7 +8,7 @@ type Obj = Gd<Object>;
 /// `AwRocketJump.PARAM`: the def param the warhead sets.
 const PARAM: &str = "rocketjump";
 
-fn is_rocketjump(def: &Obj) -> bool {
+pub(crate) fn is_rocketjump(def: &Obj) -> bool {
     crate::any_dict::element(&def.get("params"))
         .get(PARAM)
         .is_some_and(|on| on.booleanize())
@@ -23,14 +23,19 @@ fn unit(v: Vector3, fallback: Vector3) -> Vector3 {
 }
 
 /// The body one blast reaches.
-struct Thrown {
-    velocity: Vector3,
-    center: Vector3,
-    on_floor: bool,
-    move_dir: Vector3,
+pub(crate) struct Thrown {
+    pub(crate) velocity: Vector3,
+    pub(crate) center: Vector3,
+    pub(crate) on_floor: bool,
+    pub(crate) move_dir: Vector3,
 }
 
-fn launched(def: &Obj, rules: &Obj, body: &Thrown, blast_at: Vector3) -> Option<Vector3> {
+pub(crate) fn launched(
+    def: &Obj,
+    rules: &Obj,
+    body: &Thrown,
+    blast_at: Vector3,
+) -> Option<Vector3> {
     let strength = if is_rocketjump(def) {
         1.0
     } else {

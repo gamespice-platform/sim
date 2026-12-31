@@ -1,7 +1,7 @@
 //! arena-weapons' view code that ran in GDScript: the pose's springs and postures, and what the view model does per frame.
 
 mod pose;
-mod rocket_jump;
+pub(crate) mod rocket_jump;
 #[cfg(feature = "world_hold")]
 mod view_model;
 #[cfg(feature = "world_hold")]

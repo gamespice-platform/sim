@@ -60,6 +60,7 @@ pub(crate) mod posture;
 pub(crate) mod probe;
 mod respawn;
 pub(crate) mod rides;
+mod rocket_jump;
 mod roles;
 #[cfg(feature = "volumes")]
 pub(crate) mod places;

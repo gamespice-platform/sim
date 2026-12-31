@@ -3,8 +3,9 @@
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
-use super::{as_object, float, int, object, vec3};
+use super::{as_object, float, int, object, rocket_jump, vec3};
 use crate::flights::GSSimFlights;
+use crate::port_arena_weapons::rocket_jump::is_rocketjump;
 use crate::shots::GSSimShots;
 
 pub(super) fn make_shot(
@@ -46,9 +47,8 @@ pub struct GSSimFcWorld {}
 #[godot_api]
 impl GSSimFcWorld {
     /// A projectile goes off at `at`: the blast resolved, the cook's own harm, the launcher's throw, the signal.
-    /// The scripts are GSShot, GSDamage and fc_rocket_jump.gd; `in_hand` is `FcGrenadeCook.IN_HAND_DAMAGE`.
+    /// The scripts are GSShot and GSDamage; `in_hand` is `FcGrenadeCook.IN_HAND_DAMAGE`.
     #[func]
-    #[allow(clippy::too_many_arguments)]
     fn detonate(
         &self,
         mut layer: Gd<Object>,
@@ -56,7 +56,6 @@ impl GSSimFcWorld {
         at: Vector3,
         mut shots: Gd<Object>,
         mut damages: Gd<Object>,
-        mut rockets: Gd<Object>,
         in_hand: f64,
     ) {
         crate::calls::hit("GSSimFcWorld.detonate");
@@ -90,18 +89,15 @@ impl GSSimFcWorld {
             if fuse <= 0
                 && let Some(def) = def.as_ref()
                 && let Some(rules) = rules.as_ref()
-                && rockets
-                    .call("is_rocketjump", &[def.to_variant()])
-                    .booleanize()
+                && is_rocketjump(def)
             {
                 let mut base = kind.clone();
                 if base.is_nil() {
                     base = combat.call("damage_type", &[StringName::default().to_variant()]);
                 }
-                let scale =
-                    rockets.call("self_damage_scale", &[def.to_variant(), rules.to_variant()]);
-                let scaled = rockets.call("self_scaled_type", &[base, scale]);
-                shot.set("splash_type", &scaled);
+                if let Some(scaled) = rocket_jump::own_type(def, rules, &base) {
+                    shot.set("splash_type", &scaled);
+                }
             }
             let splash = spawn.get("splash_damage");
             shot.set("splash_radius", &spawn.get("splash_radius"));
@@ -138,17 +134,30 @@ impl GSSimFcWorld {
                 own.set("tick", &tick);
                 crate::gs_combat::direct::apply(&mut combat, own);
             }
-            // A launcher's missile throws its own shooter (`FcRocketJump` leaves be what it should not push).
+            // A launcher's missile throws its own shooter (`rocket_jump` leaves be what it should not push).
             if fuse <= 0
                 && let Some(def) = def
-                && rules.is_some()
-                && let Ok(launch) = layer.get("launch_owner").try_to::<Callable>()
-                && launch.is_valid()
+                && let Some(rules) = rules
+                && let Some(mut game) = object(&layer, "_origin_game")
+                && let Some(player) = super::who::player_of(&mut game, int(&owner))
             {
-                launch.call(&[owner, def.to_variant(), at.to_variant()]);
+                let _pushed = rocket_jump::throw(&player, &def, &rules, at);
             }
         }
         layer.emit_signal("detonated", &[at.to_variant(), spawn.to_variant()]);
+    }
+
+    /// Throws `player` off their own blast at `at` by `def`'s and `rules`' numbers. Returns whether it pushed.
+    #[func]
+    fn throw_owner(
+        &self,
+        player: Gd<Object>,
+        def: Gd<Object>,
+        rules: Gd<Object>,
+        at: Vector3,
+    ) -> bool {
+        crate::calls::hit("GSSimFcWorld.throw_owner");
+        rocket_jump::throw(&player, &def, &rules, at).unwrap_or(false)
     }
 
     /// Everything a tick of weapon use produced. `made` is fc_projectiles.gd's `Flying`.
@@ -299,10 +308,9 @@ pub(super) fn detonate(layer: &Gd<Object>, body: &Gd<Object>, at: Vector3) {
     else {
         return;
     };
-    let (Some(shots), Some(damages), Some(rockets), Some(cook)) = (
+    let (Some(shots), Some(damages), Some(cook)) = (
         super::global("GSShot"),
         super::global("GSDamage"),
-        object(layer, "FcRocketJump"),
         object(layer, "FcGrenadeCook"),
     ) else {
         return;
@@ -313,7 +321,6 @@ pub(super) fn detonate(layer: &Gd<Object>, body: &Gd<Object>, at: Vector3) {
         at,
         shots,
         damages,
-        rockets,
         float(&cook.get("IN_HAND_DAMAGE")),
     );
 }
