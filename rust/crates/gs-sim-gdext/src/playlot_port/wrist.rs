@@ -4,7 +4,7 @@
 use godot::classes::{Camera3D, Marker3D, MeshInstance3D, Node3D, Skeleton3D, StandardMaterial3D};
 use godot::prelude::*;
 
-use super::effects::facing;
+use super::effects::{burst, facing};
 use crate::gs_core::view_lens::{lens_scale, place};
 use crate::names::{alive, held, names, read, read_array, write};
 
@@ -480,5 +480,39 @@ impl INode3D for GSSimPlaylotWristNode {
         if let Ok(mut wrist) = node.get("_wrist").try_to::<Gd<GSSimPlaylotWrist>>() {
             wrist.bind_mut().frame(delta, node.get("hands_fov").to());
         }
+    }
+}
+
+#[godot_api]
+impl GSSimPlaylotWristNode {
+    /// A shot: the device kicks and the mode's effect leaves the palm along `aim` (world). Without one, the first-person
+    /// device fires along the camera and a worn one along its emitter.
+    #[func(gd_self)]
+    fn kick(this: Gd<Self>, #[opt(default = Vector3::ZERO)] aim: Vector3) {
+        crate::calls::hit("GSSimPlaylotWristNode.kick");
+        let Ok(mut wrist) = this.get("_wrist").try_to::<Gd<GSSimPlaylotWrist>>() else {
+            return;
+        };
+        wrist.bind_mut().kick();
+        let Ok(muzzle) = this.get("_muzzle").try_to::<Gd<Node3D>>() else {
+            return;
+        };
+        let Ok(mut effects) = this.get("_effects").try_to::<Gd<Node3D>>() else {
+            return;
+        };
+        let aim = if aim.length_squared() < 0.0001 {
+            let camera = this.get("_camera").try_to::<Gd<Camera3D>>().ok();
+            let basis = camera
+                .filter(Gd::is_instance_valid)
+                .map_or_else(
+                    || muzzle.get_global_transform().basis,
+                    |camera| camera.get_global_transform().basis,
+                );
+            -basis.col_c()
+        } else {
+            aim
+        };
+        let mode = StringName::from(&this.get("_mode").stringify());
+        burst(&mut effects, &mode, muzzle.get_global_position(), aim);
     }
 }

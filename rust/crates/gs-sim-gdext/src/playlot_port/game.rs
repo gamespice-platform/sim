@@ -7,6 +7,8 @@ use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{INode3D, Node, Node3D, Script};
 use godot::prelude::*;
+use std::cell::RefCell;
+use std::collections::HashMap;
 
 type Obj = Gd<Object>;
 static GAME: Stock = Stock::new(
@@ -43,6 +45,25 @@ fn real(of: &Obj, field: &str) -> f64 {
 }
 fn step(game: &Obj) -> f64 {
     1.0 / int(game, "tick_rate").max(1) as f64
+}
+/// `PlaylotMaterials.is_swimmable`: the standard surfaces never change, so each is asked for once.
+fn swimmable(game: &Obj, material: &Variant) -> bool {
+    /// `GSPhysicsSurfaceSet.SWIM_DENSITY`.
+    const SWIM_DENSITY: f64 = 1200.0;
+    thread_local! {
+        static KNOWN: RefCell<HashMap<String, bool>> = RefCell::default();
+    }
+    let id = material.stringify().to_string();
+    if let Some(known) = KNOWN.with_borrow(|known| known.get(&id).copied()) {
+        return known;
+    }
+    let Ok(surface_of) = game.get("_surface_of").try_to::<Callable>() else {
+        return false;
+    };
+    let swims = object(&surface_of.call(&[material.clone()]))
+        .is_some_and(|s| flag(&s, "liquid") && real(&s, "density") <= SWIM_DENSITY);
+    KNOWN.with_borrow_mut(|known| known.insert(id, swims));
+    swims
 }
 fn players(game: &Obj) -> Option<AnyDictionary> {
     game.get("players").try_to().ok()
@@ -526,6 +547,38 @@ fn simulate(mut game: Obj, delta: f64) {
 
 #[godot_api]
 impl GSSimPlaylotGame {
+    /// The swimmable surface over (x, z), or NAN where there is none. Asked every physics step by a boat.
+    #[func(gd_self)]
+    fn water_surface(this: Gd<Self>, x: f64, z: f64) -> f64 {
+        crate::calls::hit("GSSimPlaylotGame.water_surface");
+        let game = this.upcast::<Object>();
+        let mut best = f64::NAN;
+        let Ok(liquids) = game.get("liquids").try_to::<AnyArray>() else {
+            return best;
+        };
+        for liquid in liquids.iter_shared() {
+            let Ok(liquid) = liquid.try_to::<AnyDictionary>() else {
+                continue;
+            };
+            let Some(area) = liquid.get("box").and_then(|b| b.try_to::<Aabb>().ok()) else {
+                continue;
+            };
+            let (low, high) = (area.position, area.end());
+            let over = x >= f64::from(low.x)
+                && x <= f64::from(high.x)
+                && z >= f64::from(low.z)
+                && z <= f64::from(high.z);
+            let top = f64::from(high.y);
+            if over
+                && (best.is_nan() || top > best)
+                && let Some(material) = liquid.get("material")
+                && swimmable(&game, &material)
+            {
+                best = top;
+            }
+        }
+        best
+    }
     #[func(gd_self)]
     fn tick_once(this: Gd<Self>, tick: i64) {
         tick_once(this.upcast(), tick)

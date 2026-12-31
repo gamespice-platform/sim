@@ -22,7 +22,22 @@ names!(Keys {
     hold = "_hold",
     hold_at = "_hold_at",
     spin = "_spin",
+    last_fired = "_last_fired",
 });
+
+/// The tool's modes in menu order (`PlaylotMultitool.MODES`) and their colours.
+pub(super) const MODES: [(&str, [f32; 3]); 6] = [
+    ("phys", [0.25, 0.65, 1.0]),
+    ("grav", [1.0, 0.55, 0.15]),
+    ("impulse", [0.95, 0.9, 0.3]),
+    ("spawn", [0.4, 1.0, 0.5]),
+    ("remover", [1.0, 0.25, 0.25]),
+    ("toolgun", [0.7, 0.45, 1.0]),
+];
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -215,6 +230,48 @@ fn frame(k: &Keys, mut effects: Gd<Node3D>, delta: f64) {
     let t = age / life;
     if t < 1.0 {
         burst.draw(&mode, reach, age, t);
+    }
+}
+
+/// Starts `mode`'s burst from `from` along `aim` (world space), its parts in the mode's colour. A mode the tool does not
+/// have is white.
+pub(super) fn burst(effects: &mut Gd<Node3D>, mode: &StringName, from: Vector3, aim: Vector3) {
+    let id = mode.to_string();
+    let colour = MODES
+        .iter()
+        .find(|(name, _)| *name == id)
+        .map_or(Color::WHITE, |(_, [r, g, b])| Color::from_rgb(*r, *g, *b));
+    let aim = if aim.length_squared() > 0.0001 {
+        aim.normalized()
+    } else {
+        Vector3::FORWARD
+    };
+    KEYS.with(|k| light(k, effects, mode, from, aim, colour));
+}
+
+fn light(
+    k: &Keys,
+    effects: &mut Gd<Node3D>,
+    mode: &StringName,
+    from: Vector3,
+    aim: Vector3,
+    colour: Color,
+) {
+    effects.set(&k.mode, &mode.to_variant());
+    effects.set(&k.last_fired, &mode.to_variant());
+    effects.set(&k.from, &from.to_variant());
+    effects.set(&k.aim, &aim.to_variant());
+    effects.set(&k.age, &0.0.to_variant());
+    let mut lit = parts(&read_array(effects, &k.rings));
+    lit.extend(held::<MeshInstance3D>(effects, &k.tracer));
+    lit.extend(held::<MeshInstance3D>(effects, &k.orb));
+    for part in lit {
+        if let Some(mut material) = part
+            .get_material_override()
+            .and_then(|m| m.try_cast::<StandardMaterial3D>().ok())
+        {
+            material.set_albedo(colour);
+        }
     }
 }
 

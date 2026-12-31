@@ -211,7 +211,8 @@ fn repeat(mut client: Obj, delta: f64) {
         .ok()
         .and_then(|body| body.get_world_3d())
         .and_then(|mut world| world.get_direct_space_state());
-    let Some(result) = object(&weapon.call("held", &vslice![space, origin, aim, delta])) else {
+    let placed = hands::hold_toy(&mut weapon, &space.to_variant(), origin, aim, delta);
+    let Some(result) = object(&placed) else {
         return;
     };
     client.call("_report", &[result.to_variant()]);

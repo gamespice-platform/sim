@@ -29,13 +29,14 @@ static CONTROLLER: Stock = Stock::new("gs_fps_controller.gd", &["apply_command"]
 static PLAYER: Stock = Stock::new("playlot_player_base.gd", &["eye_position", "aim_direction"]);
 static MOTOR: Stock = Stock::new("gs_fps_motor.gd", &["eye_position", "_height"]);
 static TOY: Stock = Stock::new("playlot_weapon.gd", &["tick", "_tick", "held", "_held"]);
+static SPAWN: Stock = Stock::new("swep_spawn.gd", &["held", "_held"]);
 const TOY_TICK: u32 = 1 | 2;
 const TOY_HELD: u32 = 4 | 8;
 
 names!(Keys {
     age, aim_direction, apply_command, arsenal, buttons, carried, config, controller, crouch_fraction, crouch_height,
-    current_tick, drop, eye_position, freeze_held, grav_gun, held, holds = "_holds", identity, last_aim, last_move,
-    motor, moves = "move", multi_fire, on_grab_pressed = "_on_grab_pressed",
+    current_tick, drop, eye_position, freeze_held, game, grav_gun, held, holds = "_holds", identity, last_aim, last_move,
+    motor, moves = "move", multi_fire, multi_spawn_repeat, place, since = "_since", on_grab_pressed = "_on_grab_pressed",
     on_held_changed = "_on_held_changed", owner_peer_id, phys_gun, phys_gun_release,
     pickup, pitch, player, player_id, position, prev_buttons = "_prev_buttons", primary, pull, punt, radius, reload,
     secondary, shot_fn, shots, slot, stand_height, state, tick, tick_rate, tool_of = "_tool_of",
@@ -53,6 +54,20 @@ pub struct GSSimPlaylotHands {}
 
 #[godot_api]
 impl GSSimPlaylotHands {
+    /// `swep_spawn.gd`'s `_held`, for a mode of a mod's own that calls it.
+    #[func]
+    fn hold_spawn(
+        toy: Gd<Object>,
+        space: Variant,
+        from: Vector3,
+        aim: Vector3,
+        delta: f64,
+    ) -> Variant {
+        crate::calls::hit("GSSimPlaylotHands.hold_spawn");
+        let mut toy = toy;
+        KEYS.with(|k| repeat_place(k, &mut toy, &space, from, aim, delta))
+    }
+
     /// Hands each of [param behaviours] (session id to `PlaylotPlayerNet`) the last command its peer sent. A bot has no
     /// peer, and an empty command over its own would stand it still.
     #[func]
@@ -276,7 +291,7 @@ impl Pass<'_> {
                 let result = toy.call(&k.primary, &sight.args());
                 self.tell(session, player, &toy, result);
             } else if repeats && buttons.down & PRIMARY != 0 {
-                let again = toy.call(&k.held, &sight.with(self.delta.to_variant()));
+                let again = hold(k, &mut toy, &sight.space, sight.from, sight.aim, self.delta);
                 if !again.is_nil() {
                     self.kick(player);
                     self.tell(session, player, &toy, again);
@@ -479,6 +494,66 @@ fn eye(k: &Keys, player: &Gd<Object>) -> Option<(Vector3, Vector3)> {
         state_aim(k, &state)
     };
     Some((from, aim))
+}
+
+/// `held` of the toy `toy`, the trigger down past its press; nil when nothing came of it.
+fn hold(
+    k: &Keys,
+    toy: &mut Gd<Object>,
+    space: &Variant,
+    from: Vector3,
+    aim: Vector3,
+    delta: f64,
+) -> Variant {
+    if SPAWN.extends(toy) && SPAWN.own(toy) == 0 {
+        return repeat_place(k, toy, space, from, aim, delta);
+    }
+    let with = [
+        space.clone(),
+        from.to_variant(),
+        aim.to_variant(),
+        delta.to_variant(),
+    ];
+    toy.call(&k.held, &with)
+}
+
+/// The spawn mode's repeat: another item every `multi_spawn_repeat` seconds, 0 every tick. The script is called only for
+/// the item that is due.
+fn repeat_place(
+    k: &Keys,
+    toy: &mut Gd<Object>,
+    space: &Variant,
+    from: Vector3,
+    aim: Vector3,
+    delta: f64,
+) -> Variant {
+    let every = held::<Object>(toy, &k.game)
+        .and_then(|game| held::<Object>(&game, &k.config))
+        .map_or(0.15, |config| {
+            read::<f64>(&config, &k.multi_spawn_repeat).max(0.0)
+        });
+    let since = read::<f64>(toy, &k.since) + delta;
+    if since < every {
+        write(toy, &k.since, since);
+        return Variant::nil();
+    }
+    write(toy, &k.since, if every <= 0.0 { 0.0 } else { since % every });
+    let aim = aim.try_normalized().unwrap_or(Vector3::ZERO);
+    toy.call(
+        &k.place,
+        &[space.clone(), from.to_variant(), aim.to_variant()],
+    )
+}
+
+/// [`hold`], for the client's own tick.
+pub(super) fn hold_toy(
+    toy: &mut Gd<Object>,
+    space: &Variant,
+    from: Vector3,
+    aim: Vector3,
+    delta: f64,
+) -> Variant {
+    KEYS.with(|k| hold(k, toy, space, from, aim, delta))
 }
 
 /// `PlaylotPlayer.eye_position` and `aim_direction`, for the client's own tick.

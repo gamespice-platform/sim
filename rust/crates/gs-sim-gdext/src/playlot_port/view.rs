@@ -10,7 +10,7 @@ use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::{BoxMesh, Camera3D, GeometryInstance3D, MeshInstance3D, Node3D};
 use godot::prelude::*;
 
-use super::effects::facing;
+use super::effects::{MODES, facing};
 use super::wrist::GSSimPlaylotWrist;
 use super::{number, object};
 use crate::names::{alive, held, names, read, read_dict, write};
@@ -100,15 +100,6 @@ names!(Keys {
     zee_world,
 });
 
-/// The tool's modes in menu order (`PlaylotMultitool.MODES`) and their colours.
-const MODES: [(&str, [f32; 3]); 6] = [
-    ("phys", [0.25, 0.65, 1.0]),
-    ("grav", [1.0, 0.55, 0.15]),
-    ("impulse", [0.95, 0.9, 0.3]),
-    ("spawn", [0.4, 1.0, 0.5]),
-    ("remover", [1.0, 0.25, 0.25]),
-    ("toolgun", [0.7, 0.45, 1.0]),
-];
 /// Seconds between looks for a mesh added late to the gun in hand.
 const HELD_RESCAN: f64 = 0.5;
 /// Where the eye's own beam starts, in the camera's frame.
