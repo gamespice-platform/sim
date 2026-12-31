@@ -31,7 +31,7 @@ fn g(p: Vec3) -> Vector3 {
 impl GSSimPackPose {
     /// The modern pack's key table 0 draw, 1 reload, 2 action, 3 slide, 4 slide on empty: rows of time, position, turn (degrees).
     #[func]
-    fn set_keys(&mut self, table: i64, rows: PackedFloat64Array) {
+    pub(crate) fn set_keys(&mut self, table: i64, rows: PackedFloat64Array) {
         crate::calls::hit("GSSimPackPose.set_keys");
         let keys = keys_from_rows(rows.as_slice());
         match table {

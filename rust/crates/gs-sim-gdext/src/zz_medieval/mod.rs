@@ -1,6 +1,6 @@
 //! zz-medieval-weapons: the held weapon's per-frame code.
 
-mod anim;
+pub(crate) mod anim;
 mod arms;
 mod cord;
 mod flight;

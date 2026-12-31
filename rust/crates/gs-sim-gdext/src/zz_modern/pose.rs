@@ -163,6 +163,81 @@ pub(super) fn slide_back(pose: &Pose) -> f64 {
     })
 }
 
+pub(super) fn action(pose: &mut Pose, name: &str, seconds: f64) {
+    use godot::classes::Script;
+    let Some(mut kernel) = pose.get("_kernel").try_to::<Gd<GSSimPackPose>>().ok() else {
+        return;
+    };
+    let Some(keys) =
+        godot::tools::try_load::<Script>("res://addons/zz_modern_weapons/view/zz_weapon_pose.gd")
+            .ok()
+            .and_then(|script| script.get_script_constant_map().get(name))
+            .and_then(|v| v.try_to::<VarArray>().ok())
+    else {
+        return;
+    };
+    let mut rows = PackedFloat64Array::new();
+    for row in keys.iter_shared() {
+        let key = row.to::<VarArray>();
+        let pos = key.at(1).to::<Vector3>();
+        let rot = key.at(2).to::<Vector3>();
+        rows.push(key.at(0).try_to_relaxed::<f64>().unwrap_or_default());
+        for component in [pos.x, pos.y, pos.z, rot.x, rot.y, rot.z] {
+            rows.push(component.into());
+        }
+    }
+    kernel.bind_mut().set_keys(2, rows);
+    pose.set("_action", &0.0.to_variant());
+    pose.set("_action_seconds", &seconds.to_variant());
+}
+
+pub(super) fn fire(pose: &mut Pose, strength: f64, yaw: f64) {
+    let motion = pose.get("motion").to::<StringName>();
+    if motion != StringName::from("gun") {
+        if motion == StringName::from("melee") {
+            action(pose, "SWING_KEYS", 0.42);
+        } else {
+            action(pose, "THROW_KEYS", 0.6);
+        }
+        return;
+    }
+    let profile = profile(pose);
+    let strength = strength.clamp(0., 4.);
+    let kick = (profile
+        .get("kick")
+        .and_then(|v| v.try_to_relaxed::<f64>().ok())
+        .unwrap_or_default()
+        * strength)
+        .min(KICK_LIMIT_DEG);
+    let back = profile
+        .get("back")
+        .and_then(|v| v.try_to_relaxed::<f64>().ok())
+        .unwrap_or_default()
+        * strength;
+    let side = pose.get("_yaw_side").to::<f64>();
+    let direction = if yaw.is_nan() {
+        side
+    } else {
+        yaw.clamp(-1., 1.)
+    };
+    for (key, amount) in [
+        ("_kick_pitch_v", kick),
+        ("_kick_back_v", back),
+        ("_kick_yaw_v", kick * direction * 0.25),
+    ] {
+        let velocity = pose.get(key).to::<f64>() + amount * SPRING_OMEGA * 2.7;
+        pose.set(key, &velocity.to_variant());
+    }
+    pose.set("_yaw_side", &(-side).to_variant());
+}
+
+pub(super) fn start_reload(pose: &mut Pose, seconds: f64, empty: bool) {
+    let empty = empty || pose.get("slide_locked").booleanize();
+    pose.set("_reload", &0.0.to_variant());
+    pose.set("_reload_empty", &empty.to_variant());
+    pose.set("_reload_seconds", &seconds.max(0.2).to_variant());
+}
+
 /// The reload's progress, below zero while none runs.
 pub(super) fn reload(pose: &Pose) -> f64 {
     KEYS.with(|k| read(pose, &k.reload))

@@ -433,6 +433,23 @@ impl GSSimWeaponPull {
         KEYS.with(|k| {
             let seq = read::<i64>(&source, &k.net_use_seq);
             let blocking = read::<bool>(&source, &k.net_blocking);
+            #[cfg(feature = "world_hold")]
+            if crate::zz_medieval::anim::controls::ANIM.extends(&anim) {
+                use crate::zz_medieval::anim::controls;
+                controls::block(&mut anim, blocking);
+                let draw = read::<i64>(&source, &k.net_draw) as f64;
+                controls::draw(&mut anim, draw.clamp(0., draw_max) / draw_max);
+                controls::reload(&mut anim, read::<bool>(&source, &k.net_reloading), 0.);
+                if uses(previous_seq, seq) > 0 {
+                    let style = read::<i64>(&source, &k.net_use_style);
+                    if style == loose || style == fire {
+                        controls::loose(&mut anim);
+                    } else {
+                        controls::swing(&mut anim, style, 0.);
+                    }
+                }
+                return seq;
+            }
             anim.call(&k.set_blocking, &[blocking.to_variant()]);
             let draw = read::<i64>(&source, &k.net_draw) as f64;
             let draw = draw.clamp(0.0, draw_max) / draw_max;

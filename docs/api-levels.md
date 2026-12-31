@@ -828,3 +828,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 823 | Move bot objective selection, capture sites and think tier setup into Rust. |
 | 824 | Move modern and medieval equipment and arm signal callbacks into Rust. |
 | 825 | Move navmesh watcher thinning, portal traffic and hiding ranks into Rust. |
+| 826 | Move weapon pose, muzzle effects and medieval animation controls into Rust. |

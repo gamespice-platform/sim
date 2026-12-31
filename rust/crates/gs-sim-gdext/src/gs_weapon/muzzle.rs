@@ -186,11 +186,11 @@ impl GSSimWeaponMuzzle {
         )
     }
     #[func]
-    fn fire(mut node: Fx) -> bool {
+    pub(crate) fn fire(mut node: Fx) -> bool {
         flash::fire(&mut node)
     }
     #[func]
-    fn aim(mut node: Fx, on: bool) {
+    pub(crate) fn aim(mut node: Fx, on: bool) {
         let Ok(script) = try_load::<Script>(BRIDGE) else {
             return;
         };

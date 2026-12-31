@@ -6,6 +6,8 @@ use godot::prelude::*;
 use gs_sim_hold::pack_pose::{MedievalIn, smoothstep};
 use gs_sim_math::Vec3;
 
+pub(crate) mod controls;
+
 use super::toward;
 use crate::any_dict;
 use crate::names::{held, names, read, write};
@@ -335,6 +337,35 @@ pub struct GSSimMedievalAnim {}
 
 #[godot_api]
 impl GSSimMedievalAnim {
+    #[func]
+    fn block(mut anim: Gd<Object>, on: bool) {
+        controls::block(&mut anim, on);
+    }
+    #[func]
+    fn draw(mut anim: Gd<Object>, fraction: f64) {
+        controls::draw(&mut anim, fraction);
+    }
+    #[func]
+    fn reload(mut anim: Gd<Object>, on: bool, duration: f64) {
+        controls::reload(&mut anim, on, duration);
+    }
+    #[func]
+    fn loose(mut anim: Gd<Object>) {
+        controls::loose(&mut anim);
+    }
+    #[func]
+    fn swing(mut anim: Gd<Object>, style: i64, duration: f64) -> i64 {
+        controls::swing(&mut anim, style, duration)
+    }
+    #[func]
+    fn use_count(&self, style: i64, sender: Gd<Object>) {
+        controls::count(sender, style);
+    }
+    #[func]
+    fn loose_count(&self, _charge: f64, style: i64, sender: Gd<Object>) {
+        controls::count(sender, style);
+    }
+
     /// Steps a `ZzWeaponAnim` by `dt` seconds and emits its `struck` and `cue` signals.
     #[func]
     fn advance(mut anim: Gd<Object>, dt: f64) {
