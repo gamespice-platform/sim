@@ -48,7 +48,7 @@ pub(crate) fn seat_name(vehicle: &Obj, rider: &StringName) -> StringName {
         .find_map(|(key, value)| (value.to::<StringName>() == *rider).then(|| key.to()))
         .unwrap_or_default()
 }
-fn driver(vehicle: &Obj) -> StringName {
+pub(crate) fn driver(vehicle: &Obj) -> StringName {
     if VEHICLE.own(vehicle) & 1 != 0 {
         return vehicle.clone().call("driver", &[]).to();
     }

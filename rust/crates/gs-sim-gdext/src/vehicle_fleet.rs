@@ -1,8 +1,8 @@
 //! `GSSimVehicleFleet`: whose command drives each vehicle this tick, and the drive itself, in one call for the stock
 //! ones. `GSSimVehiclePads`: a look at every spawn pad. `GSSimVehicleWreckClock`: a crash's clock and its smoke.
 //!
-//! What a game overrides stays script: a vehicle whose attach answers no rig, one with an autopilot and one with a command
-//! of another class are handed back to the caller each tick.
+//! A vehicle whose attach answers no rig, one with an autopilot and one with a command of another class go through
+//! `vehicle::chassis` instead, which calls what a game's own script overrides and does the rest.
 
 use std::collections::HashMap;
 
@@ -29,11 +29,10 @@ names!(SpawnerKeys {
     run_deferred = "_run_deferred",
     vehicles = "_vehicles",
     fleet = "_fleet",
-    batch = "_batch",
-    command_for = "_command_for",
     chassis,
-    drive,
-    flush,
+    command,
+    autopilot,
+    node,
 });
 
 thread_local! {
@@ -49,33 +48,57 @@ pub(crate) fn spawner_tick(spawner: &mut Gd<Object>, delta: f64) {
     turn(spawner, delta);
 }
 
-/// The vehicles with a script of their own (an autopilot, an overridden step): each is asked for its command and handed
-/// to the batch. Looked up again one by one, since a step may destroy a vehicle.
-fn drive_own(k: &SpawnerKeys, spawner: &mut Gd<Object>, ids: &PackedInt64Array, delta: f64) {
-    let Some(mut batch) = held::<RefCounted>(spawner, &k.batch) else {
-        return;
-    };
-    let delta = delta.to_variant();
+/// The vehicles the fleet has no rig for (a craft, an autopilot, an overridden step): each one's command, then its
+/// chassis' tick. Looked up again one by one, since a step may destroy a vehicle. `fleet`: which of them the brake
+/// holds, and below what speed.
+fn drive_own(
+    k: &SpawnerKeys,
+    spawner: &Gd<Object>,
+    fleet: Option<&Gd<GSSimVehicleFleet>>,
+    ids: &PackedInt64Array,
+    delta: f64,
+) {
     for &id in ids.as_slice() {
         let found = read_dict(spawner, &k.vehicles).get(id);
-        let Some(Ok(vehicle)) = found.map(|v| v.try_to::<Gd<RefCounted>>()) else {
+        let Some(Ok(vehicle)) = found.map(|v| v.try_to::<Gd<Object>>()) else {
             continue;
         };
-        if !crate::vehicle_people::lives(&vehicle.clone().upcast()) {
+        if !crate::vehicle_people::lives(&vehicle) {
             continue;
         }
-        let chassis = vehicle.get(&k.chassis);
-        if !chassis.booleanize() {
+        let Some(mut chassis) = held::<Object>(&vehicle, &k.chassis) else {
             continue;
-        }
-        let command = spawner.call(&k.command_for, &[vehicle.to_variant(), delta.clone()]);
-        batch.call(&k.drive, &[chassis, command, delta.clone()]);
+        };
+        // Bound for the answer alone: a chassis' own script may ask the spawner anything.
+        let park = fleet.and_then(|fleet| fleet.bind().parks(id));
+        let command = command_of(k, &vehicle, park, delta);
+        crate::vehicle::chassis::ask(&mut chassis, &command, delta);
     }
-    batch.call(&k.flush, &[delta]);
+}
+
+/// The command a vehicle is driven by this tick; nil for nobody's, which still ticks: it coasts, and rolls down hills.
+/// A person in the seat beats the autopilot, and with neither the foot brake holds a vehicle that is all but still, or
+/// a motorcycle left on a slope rolls until it finds the sea.
+fn command_of(k: &SpawnerKeys, vehicle: &Gd<Object>, park: Option<(f64, Gd<Object>)>, delta: f64) -> Variant {
+    if !crate::vehicle_ride::driver(vehicle).is_empty() {
+        return vehicle.get(&k.command);
+    }
+    if let Some(mut pilot) = held::<Object>(vehicle, &k.autopilot) {
+        return crate::vehicle_people::autopilot(&mut pilot, vehicle, delta);
+    }
+    let still = |limit: f64| {
+        let speed = held::<RigidBody3D>(vehicle, &k.node)
+            .map_or(0.0, |body| motion(&body).forward_speed());
+        speed.abs() < limit
+    };
+    match park {
+        Some((limit, brake)) if still(limit) => brake.to_variant(),
+        _ => Variant::nil(),
+    }
 }
 
 /// One tick: what was asked between ticks, then every vehicle's drive. The script hears of the queue only when it holds
-/// something, and drives only the vehicles that are its own (an autopilot, an overridden step).
+/// something, and of a vehicle only through what a game's own script overrides.
 fn turn(spawner: &mut Gd<Object>, delta: f64) {
     SPAWNER_KEYS.with(|k| {
         if !read::<bool>(spawner, &k.authoritative) {
@@ -90,15 +113,15 @@ fn turn(spawner: &mut Gd<Object>, delta: f64) {
         let vehicles = read_dict(spawner, &k.vehicles);
         let fleet = held::<RefCounted>(spawner, &k.fleet)
             .and_then(|fleet| fleet.try_cast::<GSSimVehicleFleet>().ok());
-        let left = match fleet {
-            Some(mut fleet) => fleet.bind_mut().tick(vehicles, delta),
+        let left = match &fleet {
+            Some(fleet) => fleet.clone().bind_mut().tick(vehicles, delta),
             None => vehicles
                 .iter_shared()
                 .filter_map(|(id, _)| id.try_to::<i64>().ok())
                 .collect(),
         };
         if !left.is_empty() {
-            drive_own(k, spawner, &left, delta);
+            drive_own(k, spawner, fleet.as_ref(), &left, delta);
         }
         write(spawner, &k.stepping, false);
     });
@@ -160,7 +183,7 @@ struct Attached {
     vehicle: Gd<RefCounted>,
     parts: Parts,
     def: Option<Gd<Object>>,
-    /// None: the script drives it.
+    /// None: `drive_own` drives it.
     rig: Option<Gd<GSSimVehicleRig>>,
     /// Nobody aboard and all but still, its brake holds it.
     parks: bool,
@@ -173,6 +196,8 @@ pub struct GSSimVehicleFleet {
     stock: Option<Gd<Script>>,
     ask: Option<Callable>,
     park_speed: f64,
+    /// A command with the foot brake down.
+    brake: Option<Gd<Object>>,
     attached: HashMap<i64, Attached>,
     keys: Keys,
     axes: Axes,
@@ -187,6 +212,10 @@ impl GSSimVehicleFleet {
     #[func]
     fn configure(&mut self, command: Gd<Script>, park_speed: f64, attach: Callable) {
         crate::calls::hit("GSSimVehicleFleet.configure");
+        self.brake = command.clone().call("new", &[]).try_to::<Gd<Object>>().ok();
+        if let Some(brake) = &mut self.brake {
+            brake.set("brake", &1.0.to_variant());
+        }
         self.stock = Some(command);
         self.park_speed = park_speed;
         self.ask = Some(attach);
@@ -231,6 +260,12 @@ impl GSSimVehicleFleet {
 }
 
 impl GSSimVehicleFleet {
+    /// The speed under which an empty vehicle's brake holds it, and the command that does; None for one that rolls.
+    fn parks(&self, id: i64) -> Option<(f64, Gd<Object>)> {
+        let parks = self.attached.get(&id).is_some_and(|at| at.parks);
+        parks.then_some(self.park_speed).zip(self.brake.clone())
+    }
+
     /// None for a vehicle there is nothing to drive of.
     fn parts(&self, vehicle: &Gd<RefCounted>) -> Option<Parts> {
         let k = &self.keys;
@@ -289,11 +324,10 @@ impl GSSimVehicleFleet {
             .ask
             .as_ref()
             .and_then(|ask| ask.call(&[vehicle.to_variant()]).try_to().ok());
-        let parks = rig.is_some()
-            && parts
-                .chassis
-                .call(&self.keys.parks_on_brake, &[])
-                .booleanize();
+        let parks = parts
+            .chassis
+            .call(&self.keys.parks_on_brake, &[])
+            .booleanize();
         self.attached.insert(
             id,
             Attached {

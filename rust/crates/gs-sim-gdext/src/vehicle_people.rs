@@ -556,72 +556,110 @@ impl GSSimVehiclePilot {
     }
 }
 
-#[derive(GodotClass)]
-#[class(base = RefCounted, init)]
-pub struct GSSimVehicleDriver {}
+/// The autopilot of a game's own may answer its command itself.
+static PILOT: Stock = Stock::new("gs_vehicle_driver.gd", &["drive", "drive_from"]);
 
-#[godot_api]
-impl GSSimVehicleDriver {
-    /// One `GSVehicleDriver.drive_from`. [param n] is the script's fields in its order (`waypoint_radius` to
-    /// `counter_steer_reversing`), then the last command's throttle, `_stuck_for`, `_reversing_for`, `state`, `index`
-    /// and the delta. Answers throttle, steer, brake, handbrake, state, index, `_stuck_for`, `_reversing_for`.
-    #[func]
-    fn step(
-        n: PackedFloat64Array,
-        route: PackedVector3Array,
-        position: Vector3,
-        forward: Vector3,
-        right: Vector3,
-        velocity: Vector3,
-    ) -> PackedFloat64Array {
-        crate::calls::hit("GSSimVehicleDriver.step");
-        let &[
-            wr,
-            ar,
-            la,
-            ts,
-            cs,
-            bg,
-            als,
-            srd,
-            had,
-            hms,
-            sts,
-            stt,
-            rt,
-            counter,
-            asked,
-            stuck,
-            reversing,
-            state,
-            index,
-            delta,
-        ] = n.as_slice()
-        else {
-            return PackedFloat64Array::new();
-        };
+names!(PilotKeys {
+    waypoint_radius,
+    arrive_radius,
+    look_ahead,
+    target_speed,
+    corner_slowdown,
+    brake_gain,
+    arrive_slowdown,
+    steering_response_deg,
+    handbrake_angle_deg,
+    handbrake_min_speed,
+    stuck_speed,
+    stuck_time,
+    reverse_time,
+    counter_steer_reversing,
+    route,
+    state,
+    index,
+    stuck_for = "_stuck_for",
+    reversing_for = "_reversing_for",
+    last_command = "_last_command",
+    blank = "_blank",
+    log_stuck = "_log_stuck",
+    throttle,
+    steer,
+    brake,
+    handbrake,
+});
+
+thread_local! {
+    static PILOT_KEYS: PilotKeys = PilotKeys::default();
+}
+
+/// `GSVehicleDriver.State`.
+const IDLE: i64 = 0;
+const REVERSING: i64 = 3;
+
+/// An autopilot's command for `vehicle` this tick, for the spawner.
+pub(crate) fn autopilot(pilot: &mut Gd<Object>, vehicle: &Gd<Object>, delta: f64) -> Variant {
+    if !PILOT.extends(pilot) || PILOT.own(pilot) & 1 != 0 {
+        return pilot.call("drive", vslice![vehicle, delta]);
+    }
+    pilot_drive(pilot, Some(vehicle), delta)
+}
+
+fn pilot_drive(pilot: &mut Gd<Object>, vehicle: Option<&Gd<Object>>, delta: f64) -> Variant {
+    let node = vehicle
+        .filter(|vehicle| lives(vehicle))
+        .and_then(|vehicle| KEYS.with(|k| alive::<Node3D>(vehicle, &k.node)));
+    let (Some(vehicle), Some(node)) = (vehicle, node) else {
+        return PILOT_KEYS.with(|k| {
+            pilot.set(&k.state, &IDLE.to_variant());
+            pilot.call(&k.blank, &[])
+        });
+    };
+    let at = node.get_global_transform();
+    let velocity = KEYS.with(|k| k.velocity_of(vehicle, hooks(vehicle)));
+    let (forward, right) = (-at.basis.col_c(), at.basis.col_a());
+    if PILOT.own(pilot) & 2 != 0 {
+        return pilot.call(
+            "drive_from",
+            vslice![at.origin, forward, right, velocity, delta],
+        );
+    }
+    pilot_from(pilot, at.origin, [forward, right, velocity], delta)
+}
+
+/// The decision, the driver's timers and a fresh command (a caller may keep several).
+fn pilot_from(
+    pilot: &mut Gd<Object>,
+    position: Vector3,
+    [forward, right, velocity]: [Vector3; 3],
+    delta: f64,
+) -> Variant {
+    PILOT_KEYS.with(|k| {
+        let n = |name: &StringName| read::<f64>(pilot, name);
         let setup = Setup {
-            waypoint_radius: wr,
-            arrive_radius: ar,
-            look_ahead: la,
-            target_speed: ts,
-            corner_slowdown: cs,
-            brake_gain: bg,
-            arrive_slowdown: als,
-            steering_response_deg: srd,
-            handbrake_angle_deg: had,
-            handbrake_min_speed: hms,
-            stuck_speed: sts,
-            stuck_time: stt,
-            reverse_time: rt,
-            counter_steer: counter != 0.0,
+            waypoint_radius: n(&k.waypoint_radius),
+            arrive_radius: n(&k.arrive_radius),
+            look_ahead: n(&k.look_ahead),
+            target_speed: n(&k.target_speed),
+            corner_slowdown: n(&k.corner_slowdown),
+            brake_gain: n(&k.brake_gain),
+            arrive_slowdown: n(&k.arrive_slowdown),
+            steering_response_deg: n(&k.steering_response_deg),
+            handbrake_angle_deg: n(&k.handbrake_angle_deg),
+            handbrake_min_speed: n(&k.handbrake_min_speed),
+            stuck_speed: n(&k.stuck_speed),
+            stuck_time: n(&k.stuck_time),
+            reverse_time: n(&k.reverse_time),
+            counter_steer: read(pilot, &k.counter_steer_reversing),
         };
         let mut d = Drive {
-            state: state as i64,
-            index: index as i64,
-            stuck_for: stuck,
-            reversing_for: reversing,
+            state: read(pilot, &k.state),
+            index: read(pilot, &k.index),
+            stuck_for: n(&k.stuck_for),
+            reversing_for: n(&k.reversing_for),
         };
+        let asked = alive::<Object>(pilot, &k.last_command)
+            .map_or(0.0, |last| read(&last, &k.throttle));
+        let route: PackedVector3Array = read(pilot, &k.route);
         let points: Vec<Vec3> = route.as_slice().iter().map(|&p| v3(p)).collect();
         let at = Body {
             position: v3(position),
@@ -629,17 +667,53 @@ impl GSSimVehicleDriver {
             right: v3(right),
             velocity: v3(velocity),
         };
+        let was = d.state;
         let s = setup.drive(&mut d, &points, &at, asked, delta);
-        PackedFloat64Array::from([
-            s.throttle,
-            s.steer,
-            s.brake,
-            if s.handbrake { 1.0 } else { 0.0 },
-            d.state as f64,
-            d.index as f64,
-            d.stuck_for,
-            d.reversing_for,
-        ])
+        pilot.set(&k.state, &d.state.to_variant());
+        pilot.set(&k.index, &d.index.to_variant());
+        pilot.set(&k.stuck_for, &d.stuck_for.to_variant());
+        pilot.set(&k.reversing_for, &d.reversing_for.to_variant());
+        if d.state == REVERSING && was != REVERSING {
+            pilot.call(&k.log_stuck, vslice![position]);
+        }
+        let command = pilot.call(&k.blank, &[]);
+        if let Ok(mut command) = command.try_to::<Gd<Object>>() {
+            let safe = |v: f64, low: f64| if v.is_finite() { v.clamp(low, 1.0) } else { 0.0 };
+            command.set(&k.throttle, &safe(s.throttle, -1.0).to_variant());
+            command.set(&k.steer, &safe(s.steer, -1.0).to_variant());
+            command.set(&k.brake, &safe(s.brake, 0.0).to_variant());
+            command.set(&k.handbrake, &s.handbrake.to_variant());
+        }
+        pilot.set(&k.last_command, &command);
+        command
+    })
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimVehicleDriver {}
+
+#[godot_api]
+impl GSSimVehicleDriver {
+    /// `GSVehicleDriver.drive`: one tick's command for [param vehicle].
+    #[func]
+    fn drive(mut driver: Gd<Object>, vehicle: Option<Gd<Object>>, delta: f64) -> Variant {
+        crate::calls::hit("GSSimVehicleDriver.drive");
+        pilot_drive(&mut driver, vehicle.as_ref(), delta)
+    }
+
+    /// `GSVehicleDriver.drive_from`: the same from raw numbers.
+    #[func]
+    fn drive_from(
+        mut driver: Gd<Object>,
+        position: Vector3,
+        forward: Vector3,
+        right: Vector3,
+        velocity: Vector3,
+        delta: f64,
+    ) -> Variant {
+        crate::calls::hit("GSSimVehicleDriver.drive_from");
+        pilot_from(&mut driver, position, [forward, right, velocity], delta)
     }
 }
 
