@@ -261,7 +261,19 @@ fn simulate(game: &mut Obj, delta: f64) {
     let tick = int(game, "_tick") + 1;
     game.set("_tick", &tick.to_variant());
     let hold = game.get("hold_clock").try_to::<Callable>().ok();
-    if hold.is_some_and(|clock| clock.is_valid() && clock.call(&[]).booleanize()) {
+    let held = hold.is_some_and(|clock| {
+        if !clock.is_valid() {
+            return false;
+        }
+        // The stock clock is the client's cover: read natively, no script call a tick.
+        if clock.method_name().is_some_and(|name| name == "_covered")
+            && let Some(mut client) = clock.object()
+        {
+            return super::input::covered(&mut client);
+        }
+        clock.call(&[]).booleanize()
+    });
+    if held {
         if GAME.own(game) & 4 != 0 {
             game.call("_step_bodies_only", vslice![delta]);
         } else {

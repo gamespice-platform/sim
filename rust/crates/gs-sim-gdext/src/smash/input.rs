@@ -239,6 +239,27 @@ fn drawn(client: &mut Obj, command: Option<Obj>) {
     correct(client);
 }
 
+/// Binds the settings' sensitivity and invert to the tunables the offline sampler reads now: a
+/// respawn builds fresh ones. The old object is unbound, so a session does not collect one a round.
+fn look(client: &mut Obj, sampler: &Obj) {
+    if CLIENT.own(client) & 128 != 0 {
+        client.call("_follow_look", &[]);
+        return;
+    }
+    if let Some(mut settings) = obj(client, "settings")
+        && let Some(tuned) = obj(sampler, "tunables")
+        && client.get("_look_tunables") != tuned.to_variant()
+    {
+        if let Some(old) = obj(client, "_look_tunables")
+            && let Some(mut applier) = obj(&settings, "applier")
+        {
+            applier.call("unbind", vslice![old]);
+        }
+        client.set("_look_tunables", &tuned.to_variant());
+        settings.call("bind_look", vslice![tuned]);
+    }
+}
+
 fn offline(client: &mut Obj, delta: f64) {
     if CLIENT.own(client) & 256 != 0 {
         client.call("_drive_offline", vslice![delta]);
@@ -250,20 +271,7 @@ fn offline(client: &mut Obj, delta: f64) {
     let Some(sampler) = obj(&player, "sampler") else {
         return;
     };
-    if CLIENT.own(client) & 128 != 0 {
-        client.call("_follow_look", &[]);
-    } else if let Some(mut settings) = obj(client, "settings")
-        && let Some(tuned) = obj(&sampler, "tunables")
-        && client.get("_look_tunables") != tuned.to_variant()
-    {
-        if let Some(old) = obj(client, "_look_tunables")
-            && let Some(mut applier) = obj(&settings, "applier")
-        {
-            applier.call("unbind", vslice![old]);
-        }
-        client.set("_look_tunables", &tuned.to_variant());
-        settings.call("bind_look", vslice![tuned]);
-    }
+    look(client, &sampler);
     let mut pending =
         obj(&player, "controller").and_then(|controller| obj(&controller, "current_command"));
     if let Some(command) = pending.as_mut() {
@@ -327,6 +335,18 @@ impl GSSimCopter {
     #[func]
     fn drawn_client(mut client: Obj, command: Option<Obj>) {
         drawn(&mut client, command)
+    }
+    /// Once, when a client adopts its offline player.
+    #[func]
+    fn follow_look(mut client: Obj) {
+        if let Some(sampler) = obj(&client, "player").and_then(|p| obj(&p, "sampler")) {
+            look(&mut client, &sampler)
+        }
+    }
+    /// What the command says about the sights; for a tool.
+    #[func]
+    fn aim_sent(mut client: Obj) -> bool {
+        sent(&mut client)
     }
     #[func]
     fn correct_drawn(mut client: Obj) -> bool {

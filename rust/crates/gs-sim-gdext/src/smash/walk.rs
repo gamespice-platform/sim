@@ -29,8 +29,22 @@ fn take(rows: &mut Obj, taken: bool) {
     }
     rows.set("_taken", &taken.to_variant());
     for v in rows.get("_seated").to::<AnyArray>().iter_shared() {
-        if let Ok(mut player) = v.try_to::<Obj>() {
-            player.call("hear_ticks", vslice![!taken]);
+        let Ok(player) = v.try_to::<Obj>() else {
+            continue;
+        };
+        let (Some(mut controller), Ok(carry)) = (
+            obj(&player, "controller"),
+            player.get("_carry").try_to::<Callable>(),
+        ) else {
+            continue;
+        };
+        // The carry is the roster's while it walks everybody, and the controller's signal's otherwise.
+        if controller.is_connected("simulated", &carry) == taken {
+            if taken {
+                controller.disconnect("simulated", &carry);
+            } else {
+                controller.connect("simulated", &carry);
+            }
         }
     }
 }
@@ -380,20 +394,36 @@ impl crate::copter::GSSimCopter {
     fn move_player(mut player: Obj, tick: i64, delta: f64, served: bool) {
         controller(&mut player, tick, delta, served)
     }
+    /// Bound to its player and connected to the controller's `simulated`: whoever moved rides what
+    /// they stand on, which can only be asked after the move.
     #[func]
-    fn carry_player(player: Obj) {
+    fn carry_signal(tick: i64, state: Option<Obj>, mut player: Obj) {
+        let Some(state) = state else {
+            return;
+        };
+        let own = crate::copter::AFTER.own(&player);
+        if own & 2 != 0 {
+            player.call("_on_simulated", vslice![tick, state]);
+            return;
+        }
+        if own != 0 {
+            player.call("after_tick", &[]);
+            return;
+        }
         let Some(native) =
             obj(&player, "_native").and_then(|n| n.get("sim").try_to::<Gd<Self>>().ok())
         else {
             return;
         };
-        let Some(platforms) = obj(&player, "platforms") else {
+        let platforms = obj(&player, "platforms");
+        if platforms.is_none() {
+            player.set("standing_on", &(-1i64).to_variant());
+        }
+        let Ok(mut node) = player.try_cast::<godot::classes::Node3D>() else {
             return;
         };
-        let Some(state) = obj(&player, "controller").and_then(|c| obj(&c, "state")) else {
-            return;
-        };
-        let Ok(node) = player.try_cast::<godot::classes::Node3D>() else {
+        let Some(platforms) = platforms else {
+            node.set_global_position(state.get("position").to());
             return;
         };
         native.bind().carry(

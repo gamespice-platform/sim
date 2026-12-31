@@ -41,7 +41,7 @@ names! {
     sc_carrier,
 }
 
-static AFTER: crate::stock::Stock =
+pub(crate) static AFTER: crate::stock::Stock =
     crate::stock::Stock::new("sc_player.gd", &["after_tick", "_on_simulated"]);
 
 fn vec3(v: Vector3) -> Vec3 {
@@ -301,7 +301,12 @@ impl GSSimCopter {
             };
             let mut me = player.clone().upcast::<Object>();
             if AFTER.own(&me) != 0 {
-                me.call(&k.after_tick, &[]);
+                if AFTER.own(&me) & 1 != 0 {
+                    me.call(&k.after_tick, &[]);
+                } else {
+                    let state = me.get("controller").to::<Gd<Object>>().get("state");
+                    me.call("_on_simulated", &[0i64.to_variant(), state]);
+                }
                 continue;
             }
             let Some(state) = field::<Gd<Object>>(&me, &k.controller)

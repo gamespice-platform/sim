@@ -162,6 +162,14 @@ fn fly(
     Some(Transform3D::new(basis, position))
 }
 
+/// The line over a watched player, written to the HUD only when it changes.
+fn watching(client: &mut Obj, hud: &mut Obj, line: GString) {
+    if client.get("_watching_line").stringify() != line {
+        client.set("_watching_line", &line.to_variant());
+        hud.call("set_watching", vslice![line]);
+    }
+}
+
 fn spectator(
     client: &mut Obj,
     player: &Obj,
@@ -187,7 +195,7 @@ fn spectator(
             }
         }
         if let Some(mut hud) = obj(client, "hud") {
-            hud.call("set_watching", vslice![GString::new()]);
+            watching(client, &mut hud, GString::new());
         }
         return false;
     }
@@ -234,17 +242,21 @@ fn spectator(
         camera.set_global_transform(pose);
     }
     if let Some(mut hud) = obj(client, "hud") {
-        let binding = client.get("_roam_binding");
-        let text = client.call("_key", &[binding]);
-        if text != host.get("roam_key") {
-            host.set("roam_key", &text);
+        // A key is only rebound under a menu, so its name is asked for when the view opens and
+        // while the pointer is free, never on an ordinary watched frame.
+        if client.get("_watching_line").stringify().is_empty() || !pointer(client) {
+            let binding = client.get("_roam_binding");
+            let text = client.call("_key", &[binding]);
+            if text != host.get("roam_key") {
+                host.set("roam_key", &text);
+            }
         }
         let line = if HOST.own(&host) & 16 != 0 {
             host.call("line_for", vslice![key]).stringify()
         } else {
             host::line(&host, &key)
         };
-        hud.call("set_watching", vslice![line]);
+        watching(client, &mut hud, line);
     }
     true
 }
