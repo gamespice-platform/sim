@@ -1357,6 +1357,7 @@ mod zz_stuck;
 mod zz_survivor;
 #[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
 mod zz_team;
+mod zz_surfaces;
 mod zz_tick;
 mod zz_ticks;
 #[cfg(feature = "survivors")]

@@ -191,6 +191,8 @@ fn seen(horde: &mut Obj, point: Vector3) -> bool {
     })
 }
 
+/// The first of `spots` (best first) that reaches somebody and nobody sees, else infinity. Looked at in order, not all of
+/// them: ninety spots times a dozen survivors' eyes was over a thousand rays.
 fn first(horde: &mut Obj, spots: &PackedVector3Array) -> Vector3 {
     if HORDE.own(horde) & 16 != 0 {
         return horde.call("_first_unseen", vslice![spots]).to();
@@ -487,6 +489,13 @@ impl GSSimZzHordeTick {
     #[func]
     fn wave_origin(mut horde: Obj) -> Vector3 {
         origin(&mut horde)
+    }
+    /// Whether a zombie at `point` could walk to any survivor. A graph cut by a shut gate is two pieces, and a mob spawned
+    /// in the other one presses against the gate for the whole hold-out.
+    #[func]
+    fn reaches_somebody(mut horde: Obj, point: Vector3) -> bool {
+        let nodes = nodes(&mut horde);
+        reaches(&mut horde, point, &nodes)
     }
     #[func]
     fn spawn_point(
