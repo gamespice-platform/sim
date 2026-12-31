@@ -1,5 +1,7 @@
 Optional native (Rust GDExtension) versions of hot simulation code from the GameSpice addons. Each module gives the same answers as the script it replaces. A game without the library, and every web export, simply runs the script.
 
+Requires Godot 4.7+.
+
 This is a GameSpice addon (MIT, built with Claude Code). `examples/sim_selftest.tscn` is the headless suite, and `cargo test` in `rust/` covers the kernels. The games in [Zee's Games](https://zeesgames.com) run on GameSpice addons and live servers, and they load this library where a build ships it. Bug reports go to the [issue tracker](https://github.com/gamespice-platform/sim/issues).
 
 | Module | Replaces |
