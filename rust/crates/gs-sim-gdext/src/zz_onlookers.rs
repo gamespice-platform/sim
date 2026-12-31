@@ -49,16 +49,6 @@ pub struct GSSimZzOnlookers {
 
 #[godot_api]
 impl GSSimZzOnlookers {
-    /// Everybody but `own`.
-    #[func]
-    fn others(&self, players: AnyDictionary, own: Option<Gd<Object>>) -> VarArray {
-        crate::calls::hit("GSSimZzOnlookers.others");
-        others(&players, own.as_ref())
-            .iter()
-            .map(|(_, player)| player.to_variant())
-            .collect()
-    }
-
     /// The feet of whoever but `own` held up a defibrillator since the last call, within `reach` metres of `own`.
     #[func]
     pub(crate) fn charges(

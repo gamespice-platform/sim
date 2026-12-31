@@ -3,7 +3,7 @@
 //! `players` is the game's id -> player dictionary and `sides` its id -> side one, both in script.
 
 use crate::names::{held, names, read, write};
-use godot::builtin::{AnyDictionary, VarArray, VarDictionary};
+use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
 use godot::prelude::*;
 use std::collections::HashSet;
 
@@ -66,6 +66,20 @@ fn roster(players: AnyDictionary) -> impl Iterator<Item = (Variant, Obj)> {
         .filter_map(|(id, p)| Some((id, object(&p)?)))
         .collect::<Vec<_>>()
         .into_iter()
+}
+
+fn has_players(game: &Obj) -> bool {
+    game.get("players").try_to::<AnyDictionary>().is_ok()
+}
+
+fn everybody_but(game: &Obj, me: Option<&Obj>) -> VarArray {
+    let Ok(players) = game.get("players").try_to::<AnyDictionary>() else {
+        return VarArray::new();
+    };
+    roster(players)
+        .filter(|(_, p)| p.is_instance_valid() && Some(p) != me)
+        .map(|(_, p)| p.to_variant())
+        .collect()
 }
 
 #[derive(GodotClass)]
@@ -231,6 +245,32 @@ impl GSSimSides {
             }
         }
         best
+    }
+
+    /// Everybody in [param client]'s game but its own player, for the camera that fades the bodies it stands in
+    /// (`GSCameraFade.bodies_fn`, bound to the client). A client that declares `_other_players` answers itself.
+    #[func]
+    fn fade_bodies(mut client: Gd<Object>) -> VarArray {
+        crate::calls::hit("GSSimSides.fade_bodies");
+        if client.has_method("_other_players") {
+            return client
+                .call("_other_players", &[])
+                .try_to::<AnyArray>()
+                .map(|bodies| bodies.iter_shared().collect())
+                .unwrap_or_default();
+        }
+        ["game", "playlot"]
+            .iter()
+            .find_map(|name| crate::game_frame::obj(&client, name).filter(|g| has_players(g)))
+            .map(|game| everybody_but(&game, crate::game_frame::obj(&client, "player").as_ref()))
+            .unwrap_or_default()
+    }
+
+    /// Everybody in [param game] but [param me], as [method fade_bodies], for a camera whose game wires it itself.
+    #[func]
+    fn game_others(game: Gd<Object>, me: Gd<Object>) -> VarArray {
+        crate::calls::hit("GSSimSides.game_others");
+        everybody_but(&game, Some(&me))
     }
 
     /// Everybody but [param me], for the camera that fades the bodies it stands in.

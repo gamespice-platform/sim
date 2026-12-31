@@ -1,6 +1,6 @@
 //! `GSSimCrowdLook`: what a client asks of every player's own objects each frame or look, in one call: who lost health
 //! since the last look, and the figures the camera may fade. Fatal Contact's `fc_hurt_voices.gd` `look` and
-//! `fc_client_hud_and_camera.gd` `_other_figures` are the specification.
+//! the camera fade it wires in `fc_client_hud_and_camera.gd` are what it serves.
 
 use godot::builtin::AnyArray;
 use godot::prelude::*;
@@ -82,39 +82,66 @@ impl GSSimCrowdLook {
     #[func]
     fn figures(&self, players: AnyArray, but: Variant) -> VarArray {
         crate::calls::hit("GSSimCrowdLook.figures");
-        self.bodies(&players, but)
+        bodies(&players, but, &self.body_mesh)
     }
 
-    /// [method figures] of everybody in Fatal Contact's [param game]: the roster is read here, not handed over.
-    #[cfg(feature = "motor")]
+    /// Everybody else's drawn figure for Fatal Contact's [param client] camera fade (`GSCameraFade.bodies_fn`, bound to
+    /// the client). In a replay our own body is posed like theirs and can stand at its lens, so it counts too. A client
+    /// that declares `_other_figures` answers itself.
+    #[cfg(feature = "remote_render")]
     #[func]
-    fn others(&self, mut game: Gd<Object>, but: Variant) -> VarArray {
-        crate::calls::hit("GSSimCrowdLook.others");
+    fn fade_figures(mut client: Gd<Object>) -> VarArray {
+        crate::calls::hit("GSSimCrowdLook.fade_figures");
+        if client.has_method("_other_figures") {
+            return client
+                .call("_other_figures", &[])
+                .try_to::<AnyArray>()
+                .map(|bodies| bodies.iter_shared().collect())
+                .unwrap_or_default();
+        }
+        let Some(mut game) = crate::game_frame::obj(&client, "game") else {
+            return VarArray::new();
+        };
+        let but = if crate::fc_client::killcam::replay_lens(&client).is_some() {
+            Variant::nil()
+        } else {
+            client.get("player")
+        };
         crate::fc_tick::who::players(&mut game)
             .try_to::<AnyArray>()
-            .map_or_else(|_| VarArray::new(), |players| self.bodies(&players, but))
+            .map(|players| bodies(&players, but, &"body_mesh".into()))
+            .unwrap_or_default()
+    }
+
+    /// The camera a kill view or final killcam draws through for [param client], or null when neither plays.
+    #[cfg(feature = "remote_render")]
+    #[func]
+    fn replay_lens(client: Gd<Object>) -> Option<Gd<godot::classes::Camera3D>> {
+        crate::calls::hit("GSSimCrowdLook.replay_lens");
+        crate::fc_client::killcam::replay_lens(&client)
     }
 }
 
-impl GSSimCrowdLook {
-    fn bodies(&self, players: &AnyArray, but: Variant) -> VarArray {
-        let but = but.object_id();
-        let mut out = VarArray::new();
-        for player in players.iter_shared() {
-            let Ok(player) = player.try_to::<Gd<Object>>() else {
-                continue;
-            };
-            if Some(player.instance_id()) == but {
-                continue;
-            }
-            let body = player.get(&self.body_mesh);
-            if body.try_to::<Gd<Object>>().is_ok() {
-                out.push(&body);
-            }
+/// The `body_mesh` of each of `players` that has one, but for `but`.
+fn bodies(players: &AnyArray, but: Variant, body_mesh: &StringName) -> VarArray {
+    let but = but.object_id();
+    let mut out = VarArray::new();
+    for player in players.iter_shared() {
+        let Ok(player) = player.try_to::<Gd<Object>>() else {
+            continue;
+        };
+        if Some(player.instance_id()) == but {
+            continue;
         }
-        out
+        let body = player.get(body_mesh);
+        if body.try_to::<Gd<Object>>().is_ok() {
+            out.push(&body);
+        }
     }
+    out
+}
 
+impl GSSimCrowdLook {
     /// A player's id and health; `None` when he has no health yet.
     fn read(&self, player: &mut Gd<Object>) -> Option<(i64, f64)> {
         let health = player.get(&self.health).try_to::<Gd<Object>>().ok()?;

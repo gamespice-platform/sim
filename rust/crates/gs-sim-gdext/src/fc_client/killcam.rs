@@ -9,7 +9,7 @@ use godot::prelude::*;
 
 crate::killview_roster::names! {
     game, player, hud, view_model, killcam, killview, winner_reveal, camera, killcam_shots, _offline, _reveal_hid,
-    _killview_eye_killer, _keep_killview_killer_hidden, _replay_lens, _begin_match_end, hide_while_playing,
+    _killview_eye_killer, _keep_killview_killer_hidden, _begin_match_end, hide_while_playing,
     world_mask, crowd_players, crowd_hz, record_hz, _again, now_fn, record, frame, repose, pose, set_replay_on_screen, is_active,
     is_playing, visible, match_node, state, update,
 }
@@ -34,6 +34,21 @@ pub(crate) struct Killcam {
     bodies_rate: Option<Script>,
     player_class: Option<Script>,
     names: Option<std::rc::Rc<Names>>,
+}
+
+/// The camera a kill view or final killcam draws through; `None` when neither plays.
+pub(crate) fn replay_lens(client: &Script) -> Option<Gd<Camera3D>> {
+    static CLIENT: crate::stock::Stock =
+        crate::stock::Stock::new("fc_client_hud_and_camera.gd", &["_replay_lens"]);
+    if CLIENT.own(client) != 0 {
+        return client.clone().call("_replay_lens", &[]).try_to().ok();
+    }
+    ["killview", "killcam"]
+        .iter()
+        .filter_map(|key| crate::game_frame::obj(client, key))
+        .filter_map(|view| crate::game_frame::obj(&view, "camera"))
+        .filter_map(|cam| cam.try_cast::<Camera3D>().ok())
+        .find(|cam| cam.is_current())
 }
 
 impl Killcam {
@@ -110,7 +125,7 @@ impl Killcam {
         if self.player_class.is_none() {
             self.player_class = load("res://game/fc_player.gd");
         }
-        let replaying = self.lens(&me, &k).is_some();
+        let replaying = replay_lens(&me).is_some();
         if let Some(players) = self.player_class.as_mut() {
             if replaying
                 && !players.get("replay_on_screen").booleanize()
@@ -139,21 +154,6 @@ impl Killcam {
         self.seen_match_state = Some(state);
     }
 
-    fn lens(&self, client: &Script, k: &Names) -> Option<Gd<Camera3D>> {
-        let _ = k;
-        static CLIENT: crate::stock::Stock =
-            crate::stock::Stock::new("fc_client_hud_and_camera.gd", &["_replay_lens"]);
-        if CLIENT.own(client) != 0 {
-            return client.clone().call("_replay_lens", &[]).try_to().ok();
-        }
-        ["killview", "killcam"]
-            .iter()
-            .filter_map(|key| crate::game_frame::obj(client, key))
-            .filter_map(|view| crate::game_frame::obj(&view, "camera"))
-            .filter_map(|cam| cam.try_cast::<Camera3D>().ok())
-            .find(|cam| cam.is_current())
-    }
-
     /// The camera fade follows the camera on screen. It hangs off the player's camera, which a dead player's death
     /// camera keeps moving while a replay plays, so during one it focuses on the replay's own lens instead: the near
     /// test only, at once (an eased fade left a torso solid for a frame). Called after the replay posed the bodies.
@@ -169,7 +169,7 @@ impl Killcam {
         else {
             return;
         };
-        let Some(lens) = self.lens(&me, &k) else {
+        let Some(lens) = replay_lens(&me) else {
             if !fade.is_processing() {
                 fade.set_process(true);
             }
