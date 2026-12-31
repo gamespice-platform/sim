@@ -130,10 +130,7 @@ fn frame(k: &Keys, mut client: Gd<Object>, delta: f64) {
         client.call(&k._multi_present, &[]);
     }
     if let Some(touch) = held::<Object>(&client, &k._touch) {
-        let busy = super::client::menu(&client)
-            || super::input::busy(&client)
-            || super::child(&client, "game_menu")
-                .is_some_and(|mut menu| menu.call("any_open", &[]).booleanize());
+        let busy = super::client::menu(&client) || super::input::busy(&client);
         if let Some(mut controls) = super::child(&touch, "controls") {
             controls.set("paused", &busy.to_variant());
         }

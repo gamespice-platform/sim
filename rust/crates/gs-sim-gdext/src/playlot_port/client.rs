@@ -41,15 +41,23 @@ pub(super) fn driving(client: &Obj) -> bool {
 }
 
 pub(super) fn menu(client: &Obj) -> bool {
-    [
-        ("screens", "any_open"),
-        ("game_menu", "any_open"),
-        ("map_edit_view", "panel_open"),
-    ]
-    .iter()
-    .any(|&(key, method)| {
-        child(client, key).is_some_and(|mut panel| panel.call(method, &[]).booleanize())
-    })
+    if ["screens", "game_menu"]
+        .iter()
+        .any(|field| child(client, field).is_some_and(crate::input_gates::screens))
+    {
+        return true;
+    }
+    let Some(mut view) = child(client, "map_edit_view") else {
+        return false;
+    };
+    static EDIT: crate::stock::Stock =
+        crate::stock::Stock::new("playlot_map_edit_view.gd", &["panel_open"]);
+    if !EDIT.extends(&view) || EDIT.own(&view) != 0 {
+        return view.call("panel_open", &[]).booleanize();
+    }
+    child(&view, "overlay")
+        .and_then(|o| child(&o, "panel"))
+        .is_some_and(|panel| panel.get("visible").booleanize())
 }
 
 pub(super) fn mode(player: &Obj) -> StringName {

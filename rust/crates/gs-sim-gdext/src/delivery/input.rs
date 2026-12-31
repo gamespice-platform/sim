@@ -181,7 +181,7 @@ fn intent(client: &mut Obj, covered: bool) -> Option<Obj> {
     let mut intent = fresh(client, "_intent_type")?;
     let menu = obj(client, "settings")
         .and_then(|settings| obj(&settings, "menu"))
-        .is_some_and(|mut menu| menu.call("any_open", &[]).booleanize());
+        .is_some_and(crate::input_gates::screens);
     let mouse = client.get("_mouse").to::<Vector2>();
     let jump = client.get("_wheel_jump").booleanize();
     client.set("_mouse", &Vector2::ZERO.to_variant());

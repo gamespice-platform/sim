@@ -786,14 +786,14 @@ impl GSSimGameFrame {
     fn menu(client: &Obj) -> bool {
         let menu = obj(client, "menu");
         let said = flag(client, "_menu_open");
-        let Some(mut settings) = obj(client, "settings") else {
+        let Some(settings) = obj(client, "settings") else {
             // A menu adopted without settings: its own answer, else what its signal last said.
             return menu.map_or(said, |menu| Self::menu_answer(menu, said));
         };
         if !settings.has_method("is_open") {
             return said;
         }
-        if told(&mut settings, "is_open") {
+        if crate::input_gates::open(settings.clone()) {
             return true;
         }
         let own = obj(&settings, "menu");
@@ -801,13 +801,14 @@ impl GSSimGameFrame {
             .is_some_and(|menu| Self::menu_answer(menu, false))
     }
 
-    fn menu_answer(mut menu: Obj, fallback: bool) -> bool {
-        for method in ["any_open", "is_open"] {
-            if menu.has_method(method) {
-                return told(&mut menu, method);
-            }
+    fn menu_answer(menu: Obj, fallback: bool) -> bool {
+        if menu.has_method("any_open") {
+            crate::input_gates::screens(menu)
+        } else if menu.has_method("is_open") {
+            crate::input_gates::open(menu)
+        } else {
+            fallback
         }
-        fallback
     }
 
     fn types(client: &Obj) -> bool {

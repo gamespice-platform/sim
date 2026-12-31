@@ -24,17 +24,7 @@ fn call(client: &mut Obj, method: &str) {
 }
 
 pub(super) fn busy(client: &Obj) -> bool {
-    child(client, "presentation").is_some_and(|p| {
-        [
-            ("console", "is_open"),
-            ("console_panel", "has_keyboard_focus"),
-            ("chat_window", "is_open"),
-        ]
-        .iter()
-        .any(|&(key, method)| {
-            child(&p, key).is_some_and(|mut field| field.call(method, &[]).booleanize())
-        })
-    })
+    child(client, "presentation").is_some_and(|p| crate::input_gates::busy(&p))
 }
 
 fn touch_owns(client: &Obj, event: &Event) -> bool {

@@ -89,14 +89,7 @@ pub(super) fn pointer_mode(client: &mut Obj, me: &Option<Obj>, walking: bool) ->
     } else {
         let menu = obj(client, "settings")
             .and_then(|settings| obj(&settings, "menu"))
-            .is_some_and(|mut menu| {
-                static MENU: Stock = Stock::new("gs_screen_stack.gd", &["any_open"]);
-                if MENU.extends(&menu) && MENU.own(&menu) == 0 {
-                    !menu.get("_stack").to::<Array<StringName>>().is_empty()
-                } else {
-                    menu.call("any_open", &[]).booleanize()
-                }
-            });
+            .is_some_and(crate::input_gates::screens);
         let typing = super::nodes::typing(client);
         let held = obj(client, "platform").is_some_and(|mut platform| {
             static PLATFORM: Stock = Stock::new("gs_game_client.gd", &["is_input_blocked"]);

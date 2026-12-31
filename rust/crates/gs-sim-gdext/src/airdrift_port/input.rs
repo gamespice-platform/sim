@@ -27,20 +27,10 @@ fn clear_prompt(client: &mut Obj) {
 }
 
 fn busy(client: &Obj) -> bool {
-    if obj(client, "menu").is_some_and(|mut menu| menu.call("any_open", &[]).booleanize()) {
+    if obj(client, "menu").is_some_and(crate::input_gates::screens) {
         return true;
     }
-    obj(client, "presentation").is_some_and(|p| {
-        [
-            ("console", "is_open"),
-            ("console_panel", "has_keyboard_focus"),
-            ("chat_window", "is_open"),
-        ]
-        .iter()
-        .any(|&(field, method)| {
-            obj(&p, field).is_some_and(|mut panel| panel.call(method, &[]).booleanize())
-        })
-    })
+    obj(client, "presentation").is_some_and(|p| crate::input_gates::busy(&p))
 }
 
 fn roaming(client: &mut Obj, relative: Vector2) {

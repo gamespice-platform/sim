@@ -288,9 +288,8 @@ impl Inner {
 
     pub(super) fn stock_menu_open(client: &Script) -> bool {
         if client.get("_workbench_open").booleanize()
-            || object(client, "attach_panel")
-                .is_some_and(|mut a| a.call("is_open", &[]).booleanize())
-            || object(client, "game_menu").is_some_and(|mut m| m.call("any_open", &[]).booleanize())
+            || object(client, "attach_panel").is_some_and(crate::input_gates::open)
+            || object(client, "game_menu").is_some_and(crate::input_gates::screens)
         {
             return true;
         }
@@ -300,15 +299,7 @@ impl Inner {
         else {
             return false;
         };
-        let group = StringName::from("gs_pointer_modal");
-        tree.has_group(&group)
-            && tree
-                .get_nodes_in_group(&group)
-                .iter_shared()
-                .any(|mut node| {
-                    node.has_method("is_pointer_mode")
-                        && node.call("is_pointer_mode", &[]).booleanize()
-                })
+        crate::input_gates::modal(&tree)
     }
 }
 
@@ -320,15 +311,7 @@ pub(crate) fn swallows(client: &Script) -> bool {
     if !PRESENT.extends(&present) || PRESENT.own(&present) != 0 {
         return present.call("swallows_input", &[]).booleanize();
     }
-    for panel in ["console", "chat_window"] {
-        if object(&present, panel)
-            .is_some_and(|mut window| window.call("is_open", &[]).booleanize())
-        {
-            return true;
-        }
-    }
-    object(&present, "console_panel")
-        .is_some_and(|mut panel| panel.call("has_keyboard_focus", &[]).booleanize())
+    crate::input_gates::busy(&present)
 }
 
 pub(crate) fn menu_open(client: &Script) -> bool {

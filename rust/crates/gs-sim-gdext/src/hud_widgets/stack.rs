@@ -15,7 +15,6 @@ pub(super) static STACK: Stock = Stock::new(
         "pop",
     ],
 );
-static BALLOT: Stock = Stock::new("gs_ballot_panel.gd", &["is_pointer_mode"]);
 static SCREEN: Stock = Stock::new("gs_screen.gd", &["can_pop", "_can_pop"]);
 
 fn top(panel: &mut Panel) -> Option<Gd<Object>> {
@@ -39,18 +38,7 @@ fn modal(panel: &mut Panel) -> bool {
     let Some(tree) = panel.get_tree() else {
         return false;
     };
-    if !tree.has_group("gs_pointer_modal") {
-        return false;
-    }
-    tree.get_nodes_in_group("gs_pointer_modal")
-        .iter_shared()
-        .any(|mut node| {
-            if BALLOT.extends(&node) && BALLOT.own(&node) == 0 {
-                node.get("_pointer").booleanize()
-            } else {
-                node.has_method("is_pointer_mode") && node.call("is_pointer_mode", &[]).booleanize()
-            }
-        })
+    crate::input_gates::modal(&tree)
 }
 
 pub(super) fn input(panel: &mut Panel, event: Gd<InputEvent>) {
