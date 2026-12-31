@@ -464,6 +464,11 @@ fn pick_crowd(horde: &mut Obj) {
         horde.call("_pick_crowd", &[]);
         return;
     }
+    stock_crowd(horde);
+}
+
+/// The stock `_pick_crowd`, which an override reaches through `super` and so must not dispatch back to it.
+fn stock_crowd(horde: &mut Obj) {
     if let Some(mut senses) = obj(horde, "senses") {
         senses.set("native_enabled", &true.to_variant());
     }
@@ -1199,7 +1204,7 @@ impl GSSimZzHordeTick {
 
     #[func]
     fn pick_crowd(mut horde: Obj) {
-        pick_crowd(&mut horde);
+        stock_crowd(&mut horde);
     }
 
     /// The crowd's grid alone, for a tool.
