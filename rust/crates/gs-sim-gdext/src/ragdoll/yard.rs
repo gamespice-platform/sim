@@ -227,7 +227,7 @@ impl INode for GSSimRagdollYard {
 impl GSSimRagdollYard {
     /// Gives the yard `GSPlayerRagdoll`'s script, whose static switches it obeys, and `GSFrameCost`'s to report to.
     #[func]
-    fn open(&mut self, ragdoll: Gd<Script>, cost: Option<Gd<Script>>) {
+    pub(super) fn open(&mut self, ragdoll: Gd<Script>, cost: Option<Gd<Script>>) {
         crate::calls::hit("GSSimRagdollYard.open");
         self.script = Some(ragdoll);
         self.cost = cost;

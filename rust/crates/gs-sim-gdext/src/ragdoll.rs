@@ -935,7 +935,7 @@ impl GSSimRagdollPose {
 
     /// Starts the rest clock again (the script's `_still_for = 0.0`).
     #[func]
-    fn stir(&mut self) {
+    pub(super) fn stir(&mut self) {
         crate::calls::hit("GSSimRagdollPose.stir");
         if let Some(fall) = &mut self.fall {
             fall.clock.still_for = 0.0;

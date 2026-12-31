@@ -985,3 +985,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 980 | Bake ragdoll skin arrays and construct limb and stump meshes in Rust. |
 | 981 | Bind native bot marks, wall and waypoint probes, pickup state and phase accounting. |
 | 982 | Move server command queues, session retries, spawn and teardown handling into Rust. |
+| 983 | Handle ragdoll caps, spawning, shot impulses, wake and expiry in Rust. |

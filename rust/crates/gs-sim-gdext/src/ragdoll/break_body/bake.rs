@@ -42,7 +42,7 @@ pub(super) fn bake(
     for i in 0..skin.get_bind_count() {
         let mut bone = skin.get_bind_bone(i);
         if bone < 0 {
-            bone = skeleton.find_bone(&skin.get_bind_name(i));
+            bone = skeleton.find_bone(&skin.get_bind_name(i).to_string());
         }
         binds.push(bone);
         wanted.push(u8::from(bone >= 0 && bones.as_slice().contains(&bone)));

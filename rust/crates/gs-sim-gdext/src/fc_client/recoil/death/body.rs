@@ -224,6 +224,9 @@ fn fall_stock(player: &mut Obj, yard: Variant, death: &Obj, prop: bool) -> Varia
         held.set("visible", &false.to_variant());
     }
     glow(player, false);
+    #[cfg(feature = "ragdoll")]
+    let made = crate::ragdoll::bodies::live::spawn(&mut yard, &body, death, velocity);
+    #[cfg(not(feature = "ragdoll"))]
     let made = yard.call("spawn", &vslice![body, death, velocity]);
     player.set("_ragdoll", &made);
     let fell = !made.is_nil() || !body.is_visible();

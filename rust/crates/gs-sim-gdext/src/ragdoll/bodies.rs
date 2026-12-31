@@ -1,4 +1,5 @@
 //! Native entry points shared by the body's break effects and the ragdoll yard.
+pub(crate) mod live;
 use crate::stock::Stock;
 use godot::classes::{MeshInstance3D, Node, Node3D};
 use godot::prelude::*;
@@ -15,7 +16,7 @@ pub(crate) fn drop_weapon(yard: &mut Gd<Object>, model: &Gd<Object>, velocity: V
         && let Ok(parent) = yard.clone().try_cast::<Node3D>()
         && let Ok(model) = model.clone().try_cast::<Node3D>()
     {
-        GSSimRagdollBodies::drop_prop(native, parent, model, velocity);
+        GSSimRagdollBodies::drop_prop(native, parent, Some(model), velocity);
     } else {
         yard.call("drop_prop", &vslice![model, velocity]);
     }
