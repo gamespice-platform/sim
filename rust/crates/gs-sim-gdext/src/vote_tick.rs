@@ -2,8 +2,10 @@
 //! client's clock went stale and whether the open ballot changed. The numbers stay the script's own fields, read and
 //! written back here; a script method runs only when something is due.
 
+use godot::global::snappedf;
 use godot::prelude::*;
 
+use crate::any_dict;
 use crate::stock::Stock;
 
 type Obj = Gd<Object>;
@@ -74,9 +76,7 @@ fn flag(of: &Obj, name: &str) -> bool {
     of.get(name).booleanize()
 }
 fn num(of: &Obj, name: &str) -> f64 {
-    let v = of.get(name);
-    v.try_to::<f64>()
-        .unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
+    real(&of.get(name))
 }
 fn int(of: &Obj, name: &str) -> i64 {
     of.get(name).try_to::<i64>().unwrap_or_default()
@@ -89,19 +89,415 @@ fn asked(of: &Obj, name: &str) -> Option<Variant> {
     asks.is_valid().then(|| asks.call(&[]))
 }
 
+/// The questions a director's own class may answer instead of the ones here.
+static ASKED: Stock = Stock::new(
+    "gs_vote_director.gd",
+    &[
+        "_ready_to_apply",
+        "is_finishing_round",
+        "_busy",
+        "player_count",
+        "_can_open",
+    ],
+);
+const READY: u32 = 1;
+const FINISHING: u32 = 2;
+const BUSY: u32 = 4;
+const COUNT: u32 = 8;
+const CAN_OPEN: u32 = 16;
+
+fn real(v: &Variant) -> f64 {
+    v.try_to::<f64>()
+        .unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
+}
+fn whole(v: &Variant) -> i64 {
+    v.try_to::<i64>()
+        .unwrap_or_else(|_| v.try_to::<f64>().unwrap_or_default() as i64)
+}
+fn size(list: &Variant) -> i64 {
+    list.try_to::<AnyArray>().map_or(0, |l| l.len() as i64)
+}
+
+/// The game whose stock method `key` of `director` is, with that method's name: its answer is read from the game's own
+/// callable instead of through the script.
+fn wrapper(director: &Obj, key: &str) -> Option<(Obj, String)> {
+    static TIMED: Stock = Stock::new("gs_vote_timed_game.gd", &["_voters", "_player_count"]);
+    static WRAPPED: Stock = Stock::new("gs_vote_round_game.gd", &["_voters"]);
+    let asks = director.get(key).try_to::<Callable>().ok()?;
+    if !asks.is_valid() {
+        return None;
+    }
+    let method = asks.method_name()?.to_string();
+    let game = asks.object()?;
+    let stock = match method.as_str() {
+        "_voters" => {
+            TIMED.extends(&game) && TIMED.own(&game) & 1 == 0
+                || WRAPPED.extends(&game) && WRAPPED.own(&game) == 0
+        }
+        "_player_count" => TIMED.extends(&game) && TIMED.own(&game) == 0,
+        _ => false,
+    };
+    stock.then_some((game, method))
+}
+
+/// The size of `voters_fn`'s list, or None without one.
+fn listed(director: &Obj) -> Option<i64> {
+    if let Some((game, _)) = wrapper(director, "voters_fn") {
+        return Some(asked(&game, "voters_fn").map_or(0, |list| size(&list)));
+    }
+    asked(director, "voters_fn").map(|list| size(&list))
+}
+/// What `player_count_fn` answers, or None without one.
+fn counted(director: &Obj) -> Option<i64> {
+    if let Some((game, method)) = wrapper(director, "player_count_fn")
+        && method == "_player_count"
+    {
+        let own = asked(&game, "player_count_fn").map(|count| whole(&count));
+        return own.or_else(|| Some(asked(&game, "voters_fn").map_or(0, |list| size(&list))));
+    }
+    asked(director, "player_count_fn").map(|count| whole(&count))
+}
 /// How many may vote now: `voters_fn`'s list, else the players.
 fn voters(director: &Obj) -> i64 {
-    match asked(director, "voters_fn") {
-        Some(list) => list.try_to::<AnyArray>().map_or(0, |l| l.len() as i64),
-        None => players(director),
+    listed(director)
+        .or_else(|| counted(director))
+        .unwrap_or_default()
+}
+/// The director's `player_count`: `player_count_fn`, else the size of `voters_fn`'s list.
+fn players(director: &mut Obj) -> i64 {
+    if ASKED.own(director) & COUNT != 0 {
+        return whole(&director.call("player_count", &[]));
+    }
+    counted(director)
+        .or_else(|| listed(director))
+        .unwrap_or_default()
+}
+
+/// Whether the clock has run out and the change waits for the round in progress to end.
+fn finishing(director: &Obj) -> bool {
+    /// `GSVoteRules.TimeUp.FINISH_ROUND`.
+    const FINISH_ROUND: i64 = 1;
+    let Some(rules) = obj(director, "rules") else {
+        return false;
+    };
+    if int(&rules, "time_up") != FINISH_ROUND
+        || !flag(director, "round_based")
+        || !obj(director, "clock").is_some_and(|clock| flag(&clock, "_expired"))
+        || flag(director, "_round_ended_since_expiry")
+        || asked(director, "round_in_progress_fn").is_some_and(|playing| !playing.booleanize())
+    {
+        return false;
+    }
+    let reason = director.get("_expired_reason").stringify().to_string();
+    if reason != "time" && reason != "score" {
+        return false;
+    }
+    let most = num(&rules, "finish_round_max_sec");
+    most <= 0.0 || num(director, "_since_expiry") < most
+}
+
+/// Whether the moment the pending change waits for has arrived.
+fn ready(director: &mut Obj) -> bool {
+    let waits = if ASKED.own(director) & FINISHING != 0 {
+        director.call("is_finishing_round", &[]).booleanize()
+    } else {
+        finishing(director)
+    };
+    if waits {
+        return false;
+    }
+    let clock = obj(director, "clock");
+    let expired = clock.as_ref().is_some_and(|clock| flag(clock, "_expired"));
+    // `GSVoteRules.Apply`. END_OF_ROUND is driven by `note_round_end`: a round that never ends keeps its winner pending.
+    match int(director, "_pending_moment") {
+        1 => expired && clock.is_some_and(|clock| int(&clock, "round_limit") <= 0),
+        2 => expired,
+        _ => true,
     }
 }
-/// `player_count_fn`, asked of a director without `voters_fn`.
-fn players(director: &Obj) -> i64 {
-    let count = asked(director, "player_count_fn").unwrap_or_default();
-    count
-        .try_to::<i64>()
-        .unwrap_or_else(|_| count.try_to::<f64>().unwrap_or_default() as i64)
+
+/// Whether a ballot that fell due could open now, so the script is only asked to open one that can.
+fn can_open(director: &mut Obj, rules: &Obj) -> bool {
+    let own = ASKED.own(director);
+    let busy = if own & BUSY != 0 {
+        director.call("_busy", &[]).booleanize()
+    } else {
+        asked(director, "busy_fn").is_some_and(|busy| busy.booleanize())
+    };
+    !busy
+        && (own & CAN_OPEN != 0
+            || obj(director, "source").is_some()
+                && players(director) >= int(rules, "min_players_to_vote"))
+}
+
+/// The pseudo-options, as bits.
+const EXTEND: i64 = 1;
+const KEEP: i64 = 2;
+const ABSTAIN: i64 = 4;
+/// `GSVoteBallot`'s ids for them in the order they are listed, with what a player reads.
+const PSEUDO: [(i64, &str, &str); 3] = [
+    (EXTEND, "__extend__", "Extend"),
+    (KEEP, "__keep__", "Don't change"),
+    (ABSTAIN, "__abstain__", "No vote"),
+];
+/// `GSVoteBallotView`'s limits.
+const MAX_OPTIONS: usize = 32;
+const MAX_VOTERS: usize = 64;
+const MAX_LABEL: usize = 48;
+const MAX_AVATAR: usize = 512;
+
+/// The pseudo-options `ballot` (a `GSVoteBallot`) offers.
+fn offered(ballot: &Obj) -> i64 {
+    let Some(rules) = obj(ballot, "rules") else {
+        return 0;
+    };
+    let first = int(ballot, "runoffs_held") == 0;
+    let early = flag(ballot, "early") && flag(&rules, "early_vote_keep");
+    let mut bits = 0;
+    if flag(&rules, "include_extend")
+        && flag(ballot, "extend_available")
+        && !early
+        && (first || flag(ballot, "_runoff_extend"))
+    {
+        bits |= EXTEND;
+    }
+    if (flag(&rules, "include_keep") || early) && (first || flag(ballot, "_runoff_keep")) {
+        bits |= KEEP;
+    }
+    if flag(&rules, "include_abstain") {
+        bits |= ABSTAIN;
+    }
+    bits
+}
+
+/// The choices on `ballot`, in order.
+fn choices(ballot: &Obj) -> Vec<Obj> {
+    let list = ballot.get("options").try_to::<AnyArray>();
+    list.map_or_else(
+        |_| Vec::new(),
+        |list| {
+            list.iter_shared()
+                .filter_map(|choice| choice.try_to::<Obj>().ok())
+                .collect()
+        },
+    )
+}
+
+/// The ids on `ballot`: as a player sees them when `shown`, else the ones a vote counts toward, choices first.
+fn ids(ballot: &Obj, shown: bool) -> Vec<StringName> {
+    let bits = offered(ballot);
+    let pseudo = PSEUDO
+        .iter()
+        .filter(|(bit, ..)| bits & bit != 0 && (shown || *bit != ABSTAIN))
+        .map(|(_, id, _)| StringName::from(*id));
+    let own = choices(ballot).into_iter().map(|choice| {
+        choice
+            .get("id")
+            .try_to::<StringName>()
+            .unwrap_or_default()
+    });
+    let first = shown && obj(ballot, "rules").is_some_and(|r| flag(&r, "pseudo_options_first"));
+    if first {
+        pseudo.chain(own).collect()
+    } else {
+        own.chain(pseudo).collect()
+    }
+}
+
+/// The counts of `ballot` by id, options nobody chose included. Approval counts every entry, the rest the first.
+fn count(ballot: &Obj) -> VarDictionary {
+    /// `GSVoteRules.Method.APPROVAL`.
+    const APPROVAL: i64 = 3;
+    let mut counts = VarDictionary::new();
+    for id in ids(ballot, false) {
+        counts.set(&id.to_variant(), &0.0_f64.to_variant());
+    }
+    let approval = obj(ballot, "rules").is_some_and(|rules| int(&rules, "method") == APPROVAL);
+    let weights = any_dict::element(&ballot.get("weights"));
+    for (voter, chosen) in any_dict::element(&ballot.get("ballots")).iter_shared() {
+        let Ok(chosen) = chosen.try_to::<AnyArray>() else {
+            continue;
+        };
+        let weight = weights.get(&voter).map_or(1.0, |w| real(&w));
+        let entries = if approval { chosen.len() } else { 1 };
+        for id in chosen.iter_shared().take(entries) {
+            let sum = counts.get(&id).map_or(0.0, |sum| real(&sum)) + weight;
+            counts.set(&id, &sum.to_variant());
+        }
+    }
+    counts
+}
+
+fn text(of: &Obj, name: &str) -> String {
+    of.get(name).stringify().to_string()
+}
+fn cut(text: &str, most: usize) -> String {
+    text.chars().take(most).collect()
+}
+
+/// A name as a ballot shows it, marked when it is unofficial.
+fn marked(rules: Option<&Obj>, name: String, official: bool) -> String {
+    let marker = rules.map_or_else(String::new, |rules| text(rules, "unofficial_marker"));
+    if official || marker.is_empty() {
+        name
+    } else if marker.contains("%s") {
+        marker.replace("%s", &name)
+    } else {
+        name + &marker
+    }
+}
+
+/// `choice` (a `GSVoteChoice`) as a ballot shows it: "Name [Pack]", marked when it is unofficial.
+fn shown_name(rules: Option<&Obj>, choice: &Obj) -> String {
+    let mut name = text(choice, "display_name");
+    if name.is_empty() {
+        name = text(choice, "id");
+    }
+    let pack = text(choice, "pack_title");
+    if !pack.is_empty() {
+        name = format!("{name} [{pack}]");
+    }
+    marked(rules, name, flag(choice, "official"))
+}
+
+/// What a player reads for `id` on `director`'s ballot, pseudo-options included.
+fn label(director: &Obj, id: &StringName) -> String {
+    let plain = id.to_string();
+    if let Some((_, _, words)) = PSEUDO.iter().find(|(_, pseudo, _)| *pseudo == plain) {
+        return (*words).to_string();
+    }
+    let key = id.to_variant();
+    let on_it = obj(director, "ballot")
+        .and_then(|ballot| choices(&ballot).into_iter().find(|c| c.get("id") == key));
+    let choice = on_it.or_else(|| {
+        let found = obj(director, "source")?.call("find", &[key]);
+        found.try_to::<Option<Obj>>().ok().flatten()
+    });
+    choice.map_or(plain, |choice| {
+        shown_name(obj(director, "rules").as_ref(), &choice)
+    })
+}
+
+/// `GSVoteBallotView.state_of`: the ballot `director` has open as a client draws it, or a closed one.
+fn state(director: Option<&Obj>, people_fn: &Callable) -> VarDictionary {
+    let mut out = VarDictionary::new();
+    let open = director.and_then(|director| {
+        let ballot = obj(director, "ballot").filter(|ballot| flag(ballot, "open"))?;
+        Some((director, ballot, obj(director, "rules")?))
+    });
+    let Some((director, ballot, rules)) = open else {
+        out.set("open", false);
+        return out;
+    };
+    let counts = count(&ballot);
+    let mut index = VarDictionary::new();
+    let mut options = VarArray::new();
+    for (at, id) in ids(&ballot, true).into_iter().take(MAX_OPTIONS).enumerate() {
+        let key = id.to_variant();
+        let mut row = VarDictionary::new();
+        row.set("id", &id.to_string().to_variant());
+        row.set(
+            "label",
+            &cut(&label(director, &id), MAX_LABEL).to_variant(),
+        );
+        row.set("votes", counts.get(&key).map_or(0.0, |votes| real(&votes)));
+        index.set(&key, &(at as i64).to_variant());
+        options.push(&row.to_variant());
+    }
+    let left = if int(director, "state") == VOTING {
+        num(director, "_vote_remaining")
+    } else {
+        0.0
+    };
+    let input = match int(&rules, "ballot_input") {
+        0 => "numbers",
+        1 => "pointer",
+        _ => "both",
+    };
+    out.set("open", true);
+    out.set("runoff", int(&ballot, "runoffs_held") > 0);
+    out.set("seconds", snappedf(left, 0.1));
+    out.set("input", input);
+    // INSTANT_RUNOFF and APPROVAL take more than one entry.
+    out.set("multi", matches!(int(&rules, "method"), 2 | 3));
+    out.set("options", &options.to_variant());
+    if !flag(&rules, "ballot_show_voters") {
+        return out;
+    }
+
+    let mut named = VarDictionary::new();
+    let mut people = VarDictionary::new();
+    let asks = people_fn.is_valid();
+    for (voter, chosen) in any_dict::element(&ballot.get("ballots")).iter_shared() {
+        if named.len() >= MAX_VOTERS {
+            break;
+        }
+        // An abstention is an empty ballot: answered, and nowhere on the board.
+        let first = chosen
+            .try_to::<AnyArray>()
+            .ok()
+            .and_then(|chosen| chosen.iter_shared().next());
+        let Some(at) = first.and_then(|id| index.get(&id)) else {
+            continue;
+        };
+        let key = voter.stringify();
+        named.set(&key.to_variant(), &at);
+        if !asks {
+            continue;
+        }
+        let who = people_fn.call(&[StringName::from(&key).to_variant()]);
+        if who.get_type() != VariantType::DICTIONARY {
+            continue;
+        }
+        let who = any_dict::element(&who);
+        let said = |field: &str, most: usize| {
+            who.get(field)
+                .map(|v| cut(&v.stringify().to_string(), most))
+        };
+        let name = said("name", MAX_LABEL).unwrap_or_else(|| cut(&key.to_string(), MAX_LABEL));
+        let mut row = VarDictionary::new();
+        row.set("name", &name.to_variant());
+        row.set(
+            "avatar",
+            &said("avatar", MAX_AVATAR).unwrap_or_default().to_variant(),
+        );
+        people.set(&key.to_variant(), &row.to_variant());
+    }
+    out.set("voters", &named.to_variant());
+    if !people.is_empty() {
+        out.set("people", &people.to_variant());
+    }
+    out
+}
+
+/// `state` with the heading and the command of `feed` (a `GSVoteBallotFeed`).
+fn headed(feed: &Obj, mut state: VarDictionary) -> VarDictionary {
+    state.set("title", &feed.get("title"));
+    state.set("command", &feed.get("command"));
+    state
+}
+
+/// What `feed` would send now. Its own `people_fn` names the voters, else the director's.
+fn current(feed: &Obj) -> VarDictionary {
+    let director = obj(feed, "director");
+    let people = |of: &Obj| {
+        let asks = of.get("people_fn").try_to::<Callable>().ok();
+        asks.filter(Callable::is_valid)
+    };
+    let people = people(feed)
+        .or_else(|| director.as_ref().and_then(people))
+        .unwrap_or_else(Callable::invalid);
+    headed(feed, state(director.as_ref(), &people))
+}
+
+/// Whether two states draw the same ballot. The seconds are left out: a client counts them for itself.
+fn same(a: &VarDictionary, b: &VarDictionary) -> bool {
+    let drawn = |state: &VarDictionary| {
+        let mut state = state.duplicate_shallow();
+        state.remove("seconds");
+        state.to_variant().hash_u32()
+    };
+    drawn(a) == drawn(b)
 }
 
 /// What the open ballot looked like when it was last asked about.
@@ -121,7 +517,12 @@ pub struct GSSimVoteTick {
     text: PackedStringArray,
     marks: PackedFloat32Array,
     seen: Option<Seen>,
+    /// Seconds until a due ballot that was refused is asked for again.
+    retry: f64,
 }
+
+/// How long a due ballot that could open and was still refused waits.
+const RETRY_SEC: f64 = 1.0;
 
 #[godot_api]
 impl GSSimVoteTick {
@@ -145,7 +546,7 @@ impl GSSimVoteTick {
     /// One tick of [param director] (a `GSVoteDirector`) and its clock. No borrow is held across a script call, so a
     /// handler may open, close or extend.
     #[func(gd_self)]
-    pub(crate) fn advance(this: Gd<Self>, mut director: Obj, delta: f64) {
+    pub(crate) fn advance(mut this: Gd<Self>, mut director: Obj, delta: f64) {
         crate::calls::hit("GSSimVoteTick.advance");
         let Some(rules) = obj(&director, "rules") else {
             return;
@@ -171,8 +572,8 @@ impl GSSimVoteTick {
         if flag(&director, "_rtv_recount") {
             director.set("_rtv_recount", &false.to_variant());
             if matches!(int(&director, "state"), RUNNING | PENDING) {
-                let players = director.call("player_count", &[]);
-                clock.call("recount_rtv", &[players]);
+                let here = players(&mut director);
+                clock.call("recount_rtv", &[here.to_variant()]);
             }
         }
         match int(&director, "state") {
@@ -188,19 +589,31 @@ impl GSSimVoteTick {
             PENDING => {
                 let left = (num(&director, "_pending_delay") - delta).max(0.0);
                 put(&mut director, "_pending_delay", left);
-                if left <= 0.0 && director.call("_ready_to_apply", &[]).booleanize() {
-                    director.call("_do_change", &[]);
+                if left <= 0.0 {
+                    let now = if ASKED.own(&director) & READY != 0 {
+                        director.call("_ready_to_apply", &[]).booleanize()
+                    } else {
+                        ready(&mut director)
+                    };
+                    if now {
+                        director.call("_do_change", &[]);
+                    }
                 }
             }
             RUNNING
                 if flag(&director, "_vote_due_pending")
-                    && num(&director, "_cooldown_remaining") <= 0.0
-                    && !director.call("_busy", &[]).booleanize() =>
+                    && num(&director, "_cooldown_remaining") <= 0.0 =>
             {
-                let reason = director.get("_vote_due_reason");
-                let opened = director.call("start_vote", &[reason]);
-                if opened.try_to::<Obj>().is_ok_and(|r| flag(&r, "ok")) {
-                    director.set("_vote_due_pending", &false.to_variant());
+                let wait = this.bind().retry - delta;
+                this.bind_mut().retry = wait.max(0.0);
+                if wait <= 0.0 && can_open(&mut director, &rules) {
+                    let reason = director.get("_vote_due_reason");
+                    let opened = director.call("start_vote", &[reason]);
+                    if opened.try_to::<Obj>().is_ok_and(|r| flag(&r, "ok")) {
+                        director.set("_vote_due_pending", &false.to_variant());
+                    } else {
+                        this.bind_mut().retry = RETRY_SEC;
+                    }
                 }
             }
             _ => {}
@@ -331,14 +744,98 @@ impl GSSimVoteTick {
         let Some(director) = obj(&feed, "director") else {
             return;
         };
-        let sends = feed.get("send_fn").try_to::<Callable>();
-        if !sends.is_ok_and(|send| send.is_valid()) {
+        let sends = feed.get("send_fn").try_to::<Callable>().ok();
+        let Some(send) = sends.filter(Callable::is_valid) else {
+            return;
+        };
+        let moved = this.bind_mut().ballot_moved(director);
+        let closed = any_dict::element(&feed.get("_closed"));
+        if !moved && closed.is_empty() {
             return;
         }
-        let moved = this.bind_mut().ballot_moved(director);
-        if moved || feed.get("_closed").booleanize() {
-            feed.call("_send", &[]);
+        let mut state = current(&feed);
+        if !closed.is_empty() {
+            // A runoff closes one ballot and opens the next inside one tick: only a ballot that is really gone says
+            // what won.
+            if !state.get("open").is_some_and(|open| open.booleanize()) {
+                state = headed(&feed, closed.duplicate_shallow());
+            }
+            feed.set("_closed", &VarDictionary::new().to_variant());
         }
+        let last = any_dict::element(&feed.get("_last"));
+        if !last.is_empty() && same(&state, &last) {
+            return;
+        }
+        feed.set("_last", &state.to_variant());
+        send.call(&[state.to_variant()]);
+    }
+
+    /// What [param feed] (a `GSVoteBallotFeed`) would send now, its heading and command included.
+    #[func(gd_self)]
+    fn feed_state(_this: Gd<Self>, feed: Obj) -> VarDictionary {
+        crate::calls::hit("GSSimVoteTick.feed_state");
+        current(&feed)
+    }
+
+    /// The ballot [param director] has open as a client draws it, or a closed one when it has none or is null.
+    #[func(gd_self)]
+    fn ballot_state(
+        _this: Gd<Self>,
+        director: Option<Obj>,
+        people_fn: Callable,
+    ) -> VarDictionary {
+        crate::calls::hit("GSSimVoteTick.ballot_state");
+        state(director.as_ref(), &people_fn)
+    }
+
+    /// The counts of [param ballot] (a `GSVoteBallot`) by id, options nobody chose included.
+    #[func(gd_self)]
+    fn tally(_this: Gd<Self>, ballot: Obj) -> VarDictionary {
+        crate::calls::hit("GSSimVoteTick.tally");
+        count(&ballot)
+    }
+
+    /// The pseudo-options [param ballot] offers: 1 extend, 2 keep, 4 abstain.
+    #[func(gd_self)]
+    fn offers(_this: Gd<Self>, ballot: Obj) -> i64 {
+        crate::calls::hit("GSSimVoteTick.offers");
+        offered(&ballot)
+    }
+
+    /// The ids on [param ballot]: in the order a player sees them when [param shown], else the ones a vote counts
+    /// toward, choices first.
+    #[func(gd_self)]
+    fn option_ids(_this: Gd<Self>, ballot: Obj, shown: bool) -> Array<StringName> {
+        crate::calls::hit("GSSimVoteTick.option_ids");
+        ids(&ballot, shown).into_iter().collect()
+    }
+
+    /// What a player reads for [param id] on [param director]'s ballot, pseudo-options included.
+    #[func(gd_self)]
+    fn option_label(_this: Gd<Self>, director: Obj, id: StringName) -> GString {
+        crate::calls::hit("GSSimVoteTick.option_label");
+        GString::from(&label(&director, &id))
+    }
+
+    /// [param choice] (a `GSVoteChoice`) as a ballot under [param rules] shows it.
+    #[func(gd_self)]
+    fn ballot_name(_this: Gd<Self>, rules: Option<Obj>, choice: Obj) -> GString {
+        crate::calls::hit("GSSimVoteTick.ballot_name");
+        GString::from(&shown_name(rules.as_ref(), &choice))
+    }
+
+    /// Whether [param director]'s clock has run out and its change waits for the round in progress to end.
+    #[func(gd_self)]
+    pub(crate) fn finishing_round(_this: Gd<Self>, director: Obj) -> bool {
+        crate::calls::hit("GSSimVoteTick.finishing_round");
+        finishing(&director)
+    }
+
+    /// Whether the moment [param director]'s pending change waits for has arrived.
+    #[func(gd_self)]
+    fn ready_to_apply(_this: Gd<Self>, mut director: Obj) -> bool {
+        crate::calls::hit("GSSimVoteTick.ready_to_apply");
+        ready(&mut director)
     }
 
     /// How many may vote on [param director]'s ballot now.
@@ -454,9 +951,9 @@ impl GSSimVoteTick {
                 if next <= 0.0 { every } else { next },
             );
             if next <= 0.0
-                && let Some(mut ballot) = obj(director, "ballot")
+                && let Some(ballot) = obj(director, "ballot")
             {
-                let tally = ballot.call("tally", &[]);
+                let tally = count(&ballot).to_variant();
                 director.emit_signal("tally_updated", &[tally]);
             }
         }
