@@ -22,6 +22,8 @@ pub(crate) mod game_link;
 pub(crate) mod game_player_work;
 #[cfg(feature = "net_history")]
 pub(crate) mod history_roster;
+#[cfg(all(feature = "net_bits", feature = "hunger", feature = "motor2d"))]
+pub(crate) mod hungry;
 #[cfg(feature = "net_bits")]
 pub(crate) mod input_path;
 #[cfg(any(feature = "buses", feature = "deathrun", feature = "witches"))]

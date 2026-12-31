@@ -49,6 +49,10 @@ fn hooks(bridge: &Obj) -> Option<u32> {
     if super::airdrift::BRIDGE.extends(bridge) {
         return Some(super::airdrift::BRIDGE.own(bridge));
     }
+    #[cfg(all(feature = "net_bits", feature = "hunger", feature = "motor2d"))]
+    if super::hungry::BRIDGE.extends(bridge) {
+        return Some(super::hungry::BRIDGE.own(bridge));
+    }
     None
 }
 
@@ -127,6 +131,13 @@ pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByt
         Route::Input | Route::Voice | Route::VoiceFrame
             if super::airdrift::BRIDGE.extends(bridge)
                 && super::airdrift::incoming(bridge, route, peer, payload.clone()) =>
+        {
+            return true;
+        }
+        #[cfg(all(feature = "net_bits", feature = "hunger", feature = "motor2d"))]
+        Route::Input | Route::Voice
+            if super::hungry::BRIDGE.extends(bridge)
+                && super::hungry::incoming(bridge, route, peer, payload.clone()) =>
         {
             return true;
         }

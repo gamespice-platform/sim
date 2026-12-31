@@ -7,9 +7,9 @@
 mod camera;
 pub(crate) mod command;
 mod controller;
-mod grid;
+pub(crate) mod grid;
 pub(crate) mod net;
-mod piece;
+pub(crate) mod piece;
 
 use godot::builtin::AnyDictionary;
 use godot::classes::{Camera2D, Node2D};

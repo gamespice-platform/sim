@@ -199,7 +199,7 @@ fn weight(names: &Names, monster: &Gd<Object>) -> Option<f64> {
 impl GSSimHunger {
     /// Forgets every effect that has run out.
     #[func]
-    fn expire(&mut self, monsters: AnyArray, tick: i64) {
+    pub(crate) fn expire(&mut self, monsters: AnyArray, tick: i64) {
         crate::calls::hit("GSSimHunger.expire");
         let names = self.names.get_or_insert_with(Names::new);
         for monster in monsters.iter_shared() {
@@ -225,7 +225,7 @@ impl GSSimHunger {
     /// kept as the last one. A monster without one repeats its last. Pairs of a place in `monsters` and the ruled
     /// buttons it just pressed, for the script to split, throw and eject; none on a client and none from the frozen.
     #[func]
-    fn orders(
+    pub(crate) fn orders(
         &mut self,
         monsters: AnyArray,
         commands: AnyDictionary,
@@ -276,7 +276,7 @@ impl GSSimHunger {
     /// `top` (the empty name's for an unknown one). `adopt` writes a monster's admin bits onto its pieces first (the
     /// authority). False, and nothing moved, when something did not read.
     #[func]
-    fn roam_all(
+    pub(crate) fn roam_all(
         &mut self,
         monsters: AnyArray,
         speeds: AnyDictionary,
@@ -321,7 +321,7 @@ impl GSSimHunger {
     /// null for none.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn roam_piece(
+    pub(crate) fn roam_piece(
         &mut self,
         piece: Gd<Object>,
         monster: Option<Gd<Object>>,
@@ -367,7 +367,7 @@ impl GSSimHunger {
 
     /// Pushes one monster's own pieces apart, only their places written.
     #[func]
-    fn separate(&mut self, pieces: AnyArray, tick: i64) {
+    pub(crate) fn separate(&mut self, pieces: AnyArray, tick: i64) {
         crate::calls::hit("GSSimHunger.separate");
         if pieces.len() < 2 {
             return;
@@ -390,7 +390,12 @@ impl GSSimHunger {
 
     /// Writes each monster's mass (`sweep`'s answer) into its score record, `records` by the id as text.
     #[func]
-    fn scores(&mut self, monsters: AnyArray, masses: PackedFloat64Array, records: AnyDictionary) {
+    pub(crate) fn scores(
+        &mut self,
+        monsters: AnyArray,
+        masses: PackedFloat64Array,
+        records: AnyDictionary,
+    ) {
         crate::calls::hit("GSSimHunger.scores");
         let names = self.names.get_or_insert_with(Names::new);
         let score = StringName::from("score");
@@ -412,7 +417,7 @@ impl GSSimHunger {
 
     /// The places in `monsters` of the `count` heaviest, the heaviest first and the lower id at a tie.
     #[func]
-    fn leaders(&mut self, monsters: AnyArray, count: i64) -> PackedInt64Array {
+    pub(crate) fn leaders(&mut self, monsters: AnyArray, count: i64) -> PackedInt64Array {
         crate::calls::hit("GSSimHunger.leaders");
         let names = self.names.get_or_insert_with(Names::new);
         let mut all: Vec<(f64, i64, usize)> = Vec::with_capacity(monsters.len());
@@ -436,7 +441,7 @@ impl GSSimHunger {
 
     /// `mergers` as the monsters themselves, in an array typed as `monsters` is.
     #[func]
-    fn merging(&mut self, monsters: AnyArray, tick: i64) -> AnyArray {
+    pub(crate) fn merging(&mut self, monsters: AnyArray, tick: i64) -> AnyArray {
         crate::calls::hit("GSSimHunger.merging");
         let places = self.mergers(monsters.clone(), tick);
         chosen(&monsters, &places)

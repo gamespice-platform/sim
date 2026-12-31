@@ -41,7 +41,13 @@ impl GSSimHungerFeast {
     /// Eats what may be eaten of `pairs` (eater piece and prey piece, from `GSSimHunger.prey_pairs`), in their order.
     /// Everything is read as the meal before left it, and a piece is eaten once. `maw` is the fruit's ratio multiplier.
     #[func]
-    fn feast(&self, mut world: Gd<Object>, pairs: PackedInt64Array, tick: i64, maw: f64) {
+    pub(crate) fn feast(
+        &self,
+        mut world: Gd<Object>,
+        pairs: PackedInt64Array,
+        tick: i64,
+        maw: f64,
+    ) {
         crate::calls::hit("GSSimHungerFeast.feast");
         if pairs.is_empty() {
             return;
@@ -100,7 +106,14 @@ impl GSSimHungerFeast {
     /// Forgets the throws of `shots` (id to shot) that have flown further than `range` at `speed`: the server's word
     /// that they landed was lost.
     #[func]
-    fn forget_throws(&self, shots: AnyDictionary, tick: i64, rate: i64, speed: f64, range: f64) {
+    pub(crate) fn forget_throws(
+        &self,
+        shots: AnyDictionary,
+        tick: i64,
+        rate: i64,
+        speed: f64,
+        range: f64,
+    ) {
         crate::calls::hit("GSSimHungerFeast.forget_throws");
         if shots.is_empty() {
             return;

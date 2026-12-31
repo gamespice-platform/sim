@@ -25,6 +25,14 @@ impl Seats {
         }
         match &self.wire {
             Some(wire) if stock.own(&behaviour) == 0 => {
+                #[cfg(all(feature = "grid2d", feature = "motor2d"))]
+                if let Ok(native) = wire
+                    .clone()
+                    .try_cast::<crate::gs_2d::piece::GSSimHungryPieceSeat>()
+                {
+                    native.bind().pull(behaviour, Variant::nil());
+                    return;
+                }
                 #[cfg(all(
                     feature = "playlot",
                     feature = "motor",

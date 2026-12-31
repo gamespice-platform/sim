@@ -176,6 +176,14 @@ impl GSSimNetPlayerWork {
             Some((native, method, scale))
                 if behaviour.get(&self.names.pull_native).booleanize() =>
             {
+                if let Ok(step) = native
+                    .clone()
+                    .try_cast::<super::game_player_work::GSSimHungryPieceWork>()
+                {
+                    step.bind()
+                        .simulate(behaviour.clone(), tick, delta, Variant::nil());
+                    return;
+                }
                 let scale = scale.get("timer_scale");
                 native
                     .clone()
@@ -339,6 +347,13 @@ impl GSSimNetPlayerWork {
                 .try_cast::<super::game_player_work::GSSimAirdriftPlayerWork>()
             {
                 work.bind().after_input(behaviour, input);
+                return;
+            }
+            if let Ok(work) = native
+                .clone()
+                .try_cast::<super::game_player_work::GSSimHungryPieceWork>()
+            {
+                work.bind().apply_input(behaviour, input);
                 return;
             }
             let mut args = vec![behaviour.to_variant(), input.to_variant()];

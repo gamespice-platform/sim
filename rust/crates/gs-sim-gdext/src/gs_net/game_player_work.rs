@@ -239,7 +239,7 @@ impl GSSimHungryPieceWork {
     /// A command for the piece's owner. A replay hands each tick its own recorded command; `predict_piece` reads the
     /// monster's last one.
     #[func]
-    fn apply_input(&self, behaviour: Obj, input: Obj) {
+    pub(crate) fn apply_input(&self, behaviour: Obj, input: Obj) {
         crate::calls::hit("GSSimHungryPieceWork.apply_input");
         let (Some(mut bridge), Some(piece), Some(command)) = (
             held(&behaviour, "bridge"),
@@ -259,7 +259,13 @@ impl GSSimHungryPieceWork {
         }
         if held(&behaviour, "identity").is_some_and(|i| !flag(&i, "is_authoritative")) {
             let monster = held(&bridge, "world")
-                .and_then(|mut world| world.call("monster_for", &[owner]).try_to::<Obj>().ok());
+                .and_then(|world| {
+                    world
+                        .get("_monsters")
+                        .to::<godot::builtin::AnyDictionary>()
+                        .get(&owner)
+                })
+                .and_then(|v| v.try_to::<Obj>().ok());
             if let Some(mut monster) = monster {
                 monster.set("last_command", &command_copy::of(&command));
             }
@@ -268,11 +274,27 @@ impl GSSimHungryPieceWork {
 
     /// On the authority the whole world's tick. A predicting client predicts its own piece.
     #[func]
-    fn simulate(&self, behaviour: Obj, tick: i64, delta: f64, timer_scale: Variant) {
+    pub(crate) fn simulate(&self, behaviour: Obj, tick: i64, delta: f64, timer_scale: Variant) {
         crate::calls::hit("GSSimHungryPieceWork.simulate");
         let Some(piece) = held(&behaviour, "piece") else {
             return;
         };
+        #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+        if let Some(mut bridge) = held(&behaviour, "bridge")
+            && super::hungry::BRIDGE.extends(&bridge)
+        {
+            let hooks = super::hungry::BRIDGE.own(&bridge);
+            if authority(&behaviour) && hooks & 128 == 0 {
+                super::hungry::ensure(&mut bridge, tick);
+                self.seats.pull(&HUNGARIO, behaviour, &timer_scale);
+                return;
+            }
+            if !authority(&behaviour) && hooks & 8192 == 0 {
+                super::hungry::predict_piece(&bridge, piece, tick, delta);
+                self.seats.pull(&HUNGARIO, behaviour, &timer_scale);
+                return;
+            }
+        }
         if authority(&behaviour) {
             ticked(&behaviour, "ensure_world_ticked", tick);
         } else if let Some(mut bridge) = held(&behaviour, "bridge") {

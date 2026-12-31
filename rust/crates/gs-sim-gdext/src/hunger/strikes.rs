@@ -68,7 +68,7 @@ impl GSSimHunger {
     /// people. Pieces are the grid's ids under `edible_from`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn landings(
+    pub(crate) fn landings(
         &mut self,
         grid: Gd<GSSimGrid2D>,
         shots: AnyArray,

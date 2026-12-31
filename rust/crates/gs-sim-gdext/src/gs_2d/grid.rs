@@ -32,7 +32,7 @@ pub(super) fn place(grid: &Gd<Object>, id: i64, at: Vector2, radius: f64) {
     }
 }
 
-pub(super) fn sync(grid: &Gd<Object>, states: AnyDictionary) {
+pub(crate) fn sync(grid: &Gd<Object>, states: AnyDictionary) {
     let own = GRID.own(grid);
     KEYS.with(|keys| {
         let Some(mut native) = held::<GSSimGrid2D>(grid, &keys.native) else {

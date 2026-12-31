@@ -1,0 +1,419 @@
+//! One authority move, then collisions, merges, projectiles, field and scoring.
+//! Mode overrides still receive their own stage or individual mover.
+use super::{AnyArray, AnyDictionary, Obj, body, flag, monster, monsters, num, obj, place, whole};
+use crate::grid2d::GSSimGrid2D;
+use crate::hunger::feast::GSSimHungerFeast;
+use crate::stock::Stock;
+use godot::prelude::*;
+static WORLD: Stock = Stock::new(
+    "hungry_world.gd",
+    &[
+        "_simulate_monsters",
+        "_resolve_field",
+        "_resolve_pieces",
+        "_resolve_merges",
+        "_resolve_projectiles",
+        "_refill_field",
+        "_sync_flags",
+        "_sync_scores",
+        "_shed_outgrown",
+    ],
+);
+static ARENA: Stock = Stock::new("gs_2d_arena.gd", &["sync_grid"]);
+const EDIBLE: i64 = 1_000_000;
+const MAW: f64 = 0.80;
+#[derive(GodotClass)]
+#[class(base=Node,init,tool)]
+pub struct GSSimHungryWorldNode {
+    base: Base<Node>,
+}
+
+pub(super) fn sync_grid(world: &Obj) {
+    let Some(mut arena) = obj(world, "arena") else {
+        return;
+    };
+    if ARENA.own(&arena) != 0 {
+        arena.call("sync_grid", &[]);
+    } else if let Some(grid) = obj(&arena, "grid") {
+        crate::gs_2d::grid::sync(&grid, arena.get("_states").to::<AnyDictionary>());
+    }
+}
+
+fn grid(world: &Obj) -> Option<Gd<GSSimGrid2D>> {
+    let mut grid = obj(&obj(world, "arena")?, "grid")?;
+    if let Ok(native) = grid.get("_native").try_to::<Gd<GSSimGrid2D>>() {
+        return Some(native);
+    }
+    grid.call("native", &[]).try_to().ok()
+}
+fn rules(world: &Obj) -> Option<Obj> {
+    obj(&obj(world, "tunables")?, "mass_rules")
+}
+fn simulate(world: &mut Obj, commands: AnyDictionary, delta: f64) {
+    let Some((wrapper, mut native)) = place(world, delta) else {
+        return;
+    };
+    let all = monsters(world);
+    let authority = flag(world, "is_authority");
+    let asked = native
+        .bind_mut()
+        .orders(all.clone(), commands.clone(), 1200., authority);
+    for &[at, pressed] in asked.as_slice().as_chunks::<2>().0 {
+        let monster = all.at(at as usize).to::<Obj>();
+        let Some(command) = commands.get(whole(&monster, "id")) else {
+            continue;
+        };
+        for (bit, method) in [(8, "_split"), (1, "_throw"), (16, "_eject")] {
+            if pressed & bit != 0 {
+                world.call(method, &[monster.to_variant(), command.clone()]);
+            }
+        }
+    }
+    if flag(&wrapper, "roams_itself") {
+        for row in all.iter_shared() {
+            let monster = row.to::<Obj>();
+            if flag(&monster, "alive") {
+                world.call(
+                    "_roam",
+                    &[row, monster.get("last_command"), delta.to_variant()],
+                );
+            }
+        }
+    } else {
+        let top = obj(world, "tunables").map_or(0., |by| num(&by, "max_speed"));
+        native.bind_mut().roam_all(
+            all,
+            wrapper.get("_speeds").to::<AnyDictionary>(),
+            top,
+            whole(world, "_tick"),
+            authority,
+        );
+    }
+    if WORLD.own(world) & 256 != 0 || whole(world, "outgrown") == 2 && authority {
+        world.call("_shed_outgrown", &[]);
+    }
+}
+
+fn meals(world: &mut Obj) {
+    let (Some((_, mut native)), Some(grid), Some(rules)) = (body(world), grid(world), rules(world))
+    else {
+        return;
+    };
+    let meals = native
+        .bind_mut()
+        .meals(grid, monsters(world), num(&rules, "eat_overlap"), EDIBLE);
+    let pieces = world.get("_pieces").to::<AnyDictionary>();
+    let mut touched = false;
+    for &[piece, id] in meals.as_slice().as_chunks::<2>().0 {
+        let Some(piece) = pieces.get(piece).and_then(|v| v.try_to::<Obj>().ok()) else {
+            continue;
+        };
+        let Some(monster) = monster(world, whole(&piece, "owner_id")) else {
+            continue;
+        };
+        let accepted = match id {
+            2_000_000..=2_999_999 => world.call(
+                "_eat_fruit",
+                &[monster.to_variant(), piece.to_variant(), id.to_variant()],
+            ),
+            3_000_000..=3_999_999 => {
+                world.call("_take_item", &[monster.to_variant(), id.to_variant()])
+            }
+            _ => world.call(
+                "_eat_food",
+                &[monster.to_variant(), piece.to_variant(), id.to_variant()],
+            ),
+        };
+        touched |= accepted.booleanize();
+    }
+    if touched {
+        world.emit_signal("field_changed", &[]);
+    }
+}
+
+fn feast(world: &mut Obj) {
+    let Ok(feast) = world.get("_feast").try_to::<Gd<GSSimHungerFeast>>() else {
+        return;
+    };
+    let (Some((_, mut native)), Some(grid), Some(rules)) = (body(world), grid(world), rules(world))
+    else {
+        return;
+    };
+    let tick = whole(world, "_tick");
+    let prey = native.bind_mut().prey_pairs(
+        grid,
+        monsters(world),
+        tick,
+        num(&rules, "eat_overlap"),
+        num(&rules, "eat_ratio"),
+        MAW,
+        EDIBLE,
+    );
+    if !prey.is_empty() {
+        feast.bind().feast(world.clone(), prey, tick, MAW);
+    }
+}
+
+fn merge(world: &mut Obj, monster: &Obj, tick: i64) -> bool {
+    let pieces = monster.get("pieces").to::<AnyArray>();
+    for i in 0..pieces.len() {
+        let first = pieces.at(i).to::<Obj>();
+        if whole(&first, "merge_tick") > tick {
+            continue;
+        }
+        let Some(a) = obj(&first, "state") else {
+            continue;
+        };
+        for j in i + 1..pieces.len() {
+            let second = pieces.at(j).to::<Obj>();
+            if whole(&second, "merge_tick") > tick {
+                continue;
+            }
+            let Some(b) = obj(&second, "state") else {
+                continue;
+            };
+            let distance = a
+                .get("position")
+                .to::<Vector2>()
+                .distance_to(b.get("position").to::<Vector2>());
+            if f64::from(distance) > num(&a, "radius").max(num(&b, "radius")) {
+                continue;
+            }
+            let (keeper, absorbed, state) = if num(&a, "mass") >= num(&b, "mass") {
+                (&first, &second, &a)
+            } else {
+                (&second, &first, &b)
+            };
+            world.call(
+                "_grow",
+                &[
+                    keeper.to_variant(),
+                    (num(&a, "mass") + num(&b, "mass")).to_variant(),
+                ],
+            );
+            let flags = whole(state, "flags") & !(1 << 7);
+            state.clone().set("flags", &flags.to_variant());
+            world.call("_destroy_piece", &[absorbed.to_variant()]);
+            return true;
+        }
+    }
+    false
+}
+fn merges(world: &mut Obj) {
+    let Some((_, mut native)) = body(world) else {
+        return;
+    };
+    let tick = whole(world, "_tick");
+    let candidates = native.bind_mut().merging(monsters(world), tick);
+    for row in candidates.iter_shared() {
+        let monster = row.to::<Obj>();
+        while merge(world, &monster, tick) {}
+    }
+}
+fn shots(world: &mut Obj) {
+    let shots = world.get("_shots").to::<AnyDictionary>();
+    if shots.is_empty() {
+        return;
+    }
+    let (Some((_, mut native)), Some(grid), Some(mut arena)) =
+        (body(world), grid(world), obj(world, "arena"))
+    else {
+        return;
+    };
+    let mut ids = shots
+        .keys_array()
+        .iter_shared()
+        .map(|v| v.to::<i64>())
+        .collect::<Vec<_>>();
+    ids.sort_unstable();
+    let mut rows = VarArray::new();
+    for id in ids {
+        if let Some(shot) = shots.get(id) {
+            rows.push(&shot);
+        }
+    }
+    let rows = rows.upcast_any_array();
+    let tick = whole(world, "_tick");
+    let rate = whole(world, "tick_rate");
+    let landed = native.bind_mut().landings(
+        grid,
+        rows.clone(),
+        monsters(world),
+        arena.get("bounds").to::<Rect2>(),
+        Vector2i::new(tick as i32, rate as i32),
+        Vector3::new(900., 1150., 13.),
+        StringName::from("lure"),
+        EDIBLE,
+    );
+    for &[at, hit, player] in landed.as_slice().as_chunks::<3>().0 {
+        let mut shot = rows.at(at as usize).to::<Obj>();
+        let mut point = shot.call("position_at", &[tick.to_variant(), rate.to_variant()]);
+        if hit == 0 {
+            point = arena.call("clamp_position", &[point, 13.0f64.to_variant()]);
+        }
+        world.call("_land", &[shot.to_variant(), point, player.to_variant()]);
+    }
+}
+
+fn flags(world: &mut Obj) {
+    if let Some((_, mut native)) = body(world) {
+        let masses = native
+            .bind_mut()
+            .sweep(monsters(world), whole(world, "_tick"));
+        world.set("_masses", &masses.to_variant());
+    }
+}
+fn scores(world: &Obj) {
+    let Some((_, mut native)) = body(world) else {
+        return;
+    };
+    let Some(board) = obj(world, "match_node").and_then(|game| obj(&game, "scoreboard")) else {
+        return;
+    };
+    native.bind_mut().scores(
+        monsters(world),
+        world.get("_masses").to::<PackedFloat64Array>(),
+        board.get("_records").to::<AnyDictionary>(),
+    );
+}
+
+pub(super) fn tick(world: &mut Obj, commands: AnyDictionary) {
+    let tick = whole(world, "_tick") + 1;
+    world.set("_tick", &tick.to_variant());
+    let delta = 1. / whole(world, "tick_rate") as f64;
+    if let Some((_, mut native)) = body(world) {
+        native.bind_mut().expire(monsters(world), tick);
+    }
+    let own = WORLD.own(world);
+    if own & 1 != 0 {
+        world.call(
+            "_simulate_monsters",
+            &[commands.to_variant(), delta.to_variant()],
+        );
+    } else {
+        simulate(world, commands, delta);
+    }
+    sync_grid(world);
+    if !flag(world, "is_authority") {
+        return;
+    }
+    for (bit, method, stage) in [
+        (2, "_resolve_field", meals as fn(&mut Obj)),
+        (4, "_resolve_pieces", feast),
+        (8, "_resolve_merges", merges),
+        (16, "_resolve_projectiles", shots),
+    ] {
+        if own & bit != 0 {
+            world.call(method, &[]);
+        } else {
+            stage(world);
+        }
+    }
+    world.call("_refill_field", &[]);
+    if own & 64 != 0 {
+        world.call("_sync_flags", &[]);
+    } else {
+        flags(world);
+    }
+    if own & 128 != 0 {
+        world.call("_sync_scores", &[]);
+    } else {
+        scores(world);
+    }
+    if let Some(mut spectate) = obj(world, "spectate") {
+        spectate.call("tick", &[delta.to_variant()]);
+    }
+    if let Some(mut players) = obj(world, "player_stack") {
+        players.call("tick", &[tick.to_variant()]);
+    }
+    if let Some(mut game) = obj(world, "match_node") {
+        game.call("tick", &[tick.to_variant()]);
+    }
+}
+
+pub(super) fn simulate_piece(
+    world: &Obj,
+    piece: Obj,
+    monster: Option<Obj>,
+    command: Option<Obj>,
+    delta: f64,
+    tick: i64,
+) {
+    if let Some((wrapper, mut native)) = place(world, delta) {
+        let top = obj(world, "tunables").map_or(0., |by| num(&by, "max_speed"));
+        native.bind_mut().roam_piece(
+            piece,
+            monster,
+            command,
+            wrapper.get("_speeds").to::<AnyDictionary>(),
+            top,
+            tick,
+        );
+    }
+}
+pub(super) fn separate_local(world: &Obj, monster: Option<Obj>, delta: f64) {
+    if let Some(monster) = monster {
+        let pieces = monster.get("pieces").to::<AnyArray>();
+        if pieces.len() > 1
+            && let Some((_, mut native)) = place(world, delta)
+        {
+            native.bind_mut().separate(pieces, whole(world, "_tick"));
+        }
+    }
+}
+#[godot_api]
+impl GSSimHungryWorldNode {
+    #[func(gd_self)]
+    fn tick(this: Gd<Self>, #[opt(default=crate::any_dict::no_dict())] commands: AnyDictionary) {
+        tick(&mut this.upcast(), commands);
+    }
+    #[func(gd_self)]
+    fn client_tick(this: Gd<Self>, tick_value: i64) {
+        super::client_world(&mut this.upcast(), tick_value);
+    }
+    #[func(gd_self)]
+    fn simulate_piece(
+        this: Gd<Self>,
+        piece: Option<Obj>,
+        monster: Option<Obj>,
+        command: Option<Obj>,
+        delta: f64,
+        tick_value: i64,
+    ) {
+        if let Some(piece) = piece {
+            simulate_piece(&this.upcast(), piece, monster, command, delta, tick_value);
+        }
+    }
+    #[func(gd_self)]
+    fn separate_local(this: Gd<Self>, monster: Option<Obj>, delta: f64) {
+        separate_local(&this.upcast(), monster, delta);
+    }
+    #[func(gd_self)]
+    fn _simulate_monsters(this: Gd<Self>, commands: AnyDictionary, delta: f64) {
+        simulate(&mut this.upcast(), commands, delta);
+    }
+    #[func(gd_self)]
+    fn _resolve_field(this: Gd<Self>) {
+        meals(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _resolve_pieces(this: Gd<Self>) {
+        feast(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _resolve_merges(this: Gd<Self>) {
+        merges(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _resolve_projectiles(this: Gd<Self>) {
+        shots(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _sync_flags(this: Gd<Self>) {
+        flags(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _sync_scores(this: Gd<Self>) {
+        scores(&this.upcast());
+    }
+}

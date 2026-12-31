@@ -83,7 +83,7 @@ impl GSSimHungryPieceSeat {
     /// The simulation into the replicated properties, and onto the node. A beaconed monster is relevant to everybody,
     /// which only the authority decides.
     #[func]
-    fn pull(&self, mut behaviour: Obj, _timer_scale: Variant) {
+    pub(crate) fn pull(&self, mut behaviour: Obj, _timer_scale: Variant) {
         crate::calls::hit("GSSimHungryPieceSeat.pull");
         KEYS.with(|k| {
             let Some(piece) = child(&behaviour, &k.piece) else {
@@ -110,7 +110,7 @@ impl GSSimHungryPieceSeat {
 
     /// A snapshot onto the piece and its monster. The node of a predicted piece stays where the prediction drew it.
     #[func]
-    fn applied(&self, mut behaviour: Obj, tick: i64) {
+    pub(crate) fn applied(&self, mut behaviour: Obj, tick: i64) {
         crate::calls::hit("GSSimHungryPieceSeat.applied");
         KEYS.with(|k| {
             let Some(piece) = child(&behaviour, &k.piece) else {
@@ -144,7 +144,7 @@ impl GSSimHungryPieceSeat {
 
     /// A frame between snapshots, onto a remote piece.
     #[func]
-    fn interpolated(&self, behaviour: Obj) {
+    pub(crate) fn interpolated(&self, behaviour: Obj) {
         crate::calls::hit("GSSimHungryPieceSeat.interpolated");
         KEYS.with(|k| {
             let Some(state) = child(&behaviour, &k.piece).and_then(|piece| child(&piece, &k.state))

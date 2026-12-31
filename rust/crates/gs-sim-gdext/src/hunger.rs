@@ -6,7 +6,7 @@
 //! `hunger/strikes.rs` say who met a hunter, a thrown thing or a hazard. Everything is read before anything is written. There is no script twin; `gs_sim_hunger` is the maths.
 
 mod body;
-mod feast;
+pub(crate) mod feast;
 mod hunters;
 mod orders;
 mod strikes;
@@ -360,7 +360,7 @@ impl GSSimHunger {
     /// bounds, the motor body's (`bodied` false for a motor without one; a size of zero is no bounds) and the rocks as
     /// x, y, radius. False, and nothing kept, when `rules` is not that long.
     #[func]
-    fn set_place(
+    pub(crate) fn set_place(
         &mut self,
         rules: PackedFloat64Array,
         arena: Rect2,
@@ -387,7 +387,7 @@ impl GSSimHunger {
     /// Everything edible (an id of `edible_from` or more) under each piece, as pairs of the piece's id and the edible's,
     /// the pieces in id order and each one's in the grid's. Empty when something did not read.
     #[func]
-    fn meals(
+    pub(crate) fn meals(
         &mut self,
         grid: Gd<GSSimGrid2D>,
         monsters: AnyArray,
@@ -416,7 +416,7 @@ impl GSSimHunger {
     /// eater's in the grid's. Who eats whom is the script's rule. Empty for no eater or when something did not read.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn prey_pairs(
+    pub(crate) fn prey_pairs(
         &mut self,
         grid: Gd<GSSimGrid2D>,
         monsters: AnyArray,
@@ -452,7 +452,7 @@ impl GSSimHunger {
 
     /// `HungryWorld._sync_flags`, and each monster's mass in order. Empty when something did not read.
     #[func]
-    fn sweep(&mut self, monsters: AnyArray, tick: i64) -> PackedFloat64Array {
+    pub(crate) fn sweep(&mut self, monsters: AnyArray, tick: i64) -> PackedFloat64Array {
         crate::calls::hit("GSSimHunger.sweep");
         let names = self.names.get_or_insert_with(Names::new);
         let rows: Option<Vec<(Eater, Vec<Marked>)>> =

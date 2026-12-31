@@ -210,6 +210,8 @@ impl GSSimGameFrame {
                 }
                 stock
             };
+            #[cfg(all(feature = "net_bits", feature = "hunger", feature = "motor2d"))]
+            let handled = handled || crate::gs_net::hungry::server_tick(&bridge, tick.to::<i64>());
             if !handled {
                 bridge.call("server_tick", std::slice::from_ref(&tick));
             }
