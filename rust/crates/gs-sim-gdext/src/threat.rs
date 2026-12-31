@@ -91,7 +91,7 @@ impl GSSimBotThreat {
     }
 
     #[func]
-    fn forget(&mut self, id: i64) {
+    pub(crate) fn forget(&mut self, id: i64) {
         crate::calls::hit("GSSimBotThreat.forget");
         self.table.remove(id);
     }

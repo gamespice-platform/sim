@@ -61,3 +61,61 @@ impl GSSimCombatShots {
         make(by, to, amount, kind)
     }
 }
+
+pub(crate) fn forget(manager: &mut Obj, id: i64) {
+    static MANAGER: Stock = Stock::new("gs_combat_base.gd", &["forget", "_rebuild_set_list"]);
+    if !MANAGER.extends(manager) || MANAGER.own(manager) & 1 != 0 {
+        manager.call("forget", vslice![id]);
+        return;
+    }
+    let mut owners = manager
+        .get("_owner_ids")
+        .to::<godot::builtin::AnyDictionary>();
+    for key in owners.keys_array().iter_shared() {
+        if owners
+            .get(&key)
+            .is_some_and(|v| v.try_to::<i64>().ok() == Some(id))
+        {
+            owners.remove(&key);
+        }
+    }
+    let mut sets = manager.get("_sets").to::<godot::builtin::AnyDictionary>();
+    sets.remove(id);
+    manager
+        .get("_healths")
+        .to::<godot::builtin::AnyDictionary>()
+        .remove(id);
+    let revision = manager.get("healths_revision").to::<i64>() + 1;
+    manager.set("healths_revision", &revision.to_variant());
+    manager
+        .get("_origins")
+        .to::<godot::builtin::AnyDictionary>()
+        .remove(id);
+    if let Some(mut limiter) = crate::game_frame::obj(manager, "_shot_limiter") {
+        static LIMIT: Stock = Stock::new("gs_rate_limiter.gd", &["reset"]);
+        if LIMIT.extends(&limiter) && LIMIT.own(&limiter) == 0 {
+            limiter
+                .get("_buckets")
+                .to::<godot::builtin::AnyDictionary>()
+                .remove(id);
+        } else {
+            limiter.call("reset", vslice![id]);
+        }
+    }
+    if MANAGER.own(manager) & 2 != 0 {
+        manager.call("_rebuild_set_list", &[]);
+        return;
+    }
+    let revision = manager.get("sets_revision").to::<i64>() + 1;
+    manager.set("sets_revision", &revision.to_variant());
+    let mut list = manager.get("_set_list").to::<godot::builtin::AnyArray>();
+    list.clear();
+    for node in sets.values_array().iter_shared() {
+        if node
+            .try_to::<Obj>()
+            .is_ok_and(|obj| obj.is_instance_valid())
+        {
+            list.push(&node);
+        }
+    }
+}

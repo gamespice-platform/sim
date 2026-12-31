@@ -47,7 +47,6 @@ pub(crate) fn survivors_array(game: &Obj) -> AnyArray {
     all.upcast_any_array()
 }
 
-static ENTITIES: Stock = Stock::new("gs_entity_table.gd", &["id_for_node", "key_for_id"]);
 static HORDE_NEAR: Stock = Stock::new("zz_horde.gd", &["zombies_near", "entity_id_for"]);
 
 pub(crate) fn npc_id(game: &Obj, horde: &mut Obj, npc: &Obj) -> i64 {
@@ -64,18 +63,7 @@ pub(crate) fn npc_id(game: &Obj, horde: &mut Obj, npc: &Obj) -> i64 {
 }
 
 pub(crate) fn node_id(table: &mut Obj, node: &Obj) -> i64 {
-    if !ENTITIES.extends(table) || ENTITIES.own(table) & 1 != 0 {
-        return table
-            .call("id_for_node", vslice![node])
-            .try_to()
-            .unwrap_or_default();
-    }
-    table
-        .get("_by_instance")
-        .to::<VarDictionary>()
-        .get(node.instance_id().to_i64())
-        .and_then(|v| v.try_to().ok())
-        .unwrap_or_default()
+    crate::gs_entity::id_for_node(table, node)
 }
 
 pub(crate) fn zombies_near(horde: &mut Obj, at: Vector3, radius: f64) -> AnyArray {
@@ -114,12 +102,7 @@ pub(crate) fn player_for_entity(game: &mut Obj, id: i64) -> Option<Obj> {
         return None;
     }
     let mut table = obj(game, "entities")?;
-    let key = if !ENTITIES.extends(&table) || ENTITIES.own(&table) & 2 != 0 {
-        table.call("key_for_id", vslice![id])
-    } else {
-        let handle = as_obj(&dict(&table, "_by_id").get(id)?)?;
-        handle.get("key")
-    };
+    let key = crate::gs_entity::key_for_id(&mut table, id).to_variant();
     player(game, &key)
 }
 

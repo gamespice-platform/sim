@@ -263,6 +263,9 @@ fn spawn(game: &Obj, row: &AnyDictionary) {
         }
     };
     if !made && let Some(mut mechanics) = obj(game, "map").and_then(|m| obj(&m, "mechanics")) {
+        #[cfg(feature = "movers")]
+        super::maker::gone(&mut mechanics, maker);
+        #[cfg(not(feature = "movers"))]
         mechanics.call("maker_child_gone", vslice![maker]);
     }
 }

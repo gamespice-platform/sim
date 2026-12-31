@@ -18,7 +18,7 @@ fn roll_seed(subject: i64, tick: i64) -> i64 {
     h ^ (h >> 12)
 }
 
-pub(super) fn weapon(game: &Obj, id: &Variant) -> Option<Obj> {
+pub(crate) fn weapon(game: &Obj, id: &Variant) -> Option<Obj> {
     if id.to_string().is_empty() {
         return None;
     }
@@ -201,7 +201,7 @@ fn mob(horde: &mut Obj, config: &Obj, victim: &StringName) {
     );
 }
 
-fn forced(brain: &mut Obj, victim: &StringName) -> bool {
+pub(crate) fn forced(brain: &mut Obj, victim: &StringName) -> bool {
     static COMMON: Stock = Stock::new("zz_common_brain.gd", &["force_target", "_begin_alert"]);
     static PACK: Stock = Stock::new("zz_pack_brains.gd", &["force_target"]);
     if PACK.extends(brain) && PACK.own(brain) == 0 {
@@ -378,7 +378,7 @@ impl GSSimZzTick {
     }
 
     #[func]
-    fn zombie_reaction(horde: Obj, npc: Obj, damage: Option<Obj>) -> Variant {
+    pub(crate) fn zombie_reaction(horde: Obj, npc: Obj, damage: Option<Obj>) -> Variant {
         let dir = damage
             .as_ref()
             .map_or(Vector3::ZERO, |d| d.get("direction").to());

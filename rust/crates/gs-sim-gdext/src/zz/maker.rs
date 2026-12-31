@@ -1,0 +1,212 @@
+//! The map's NPC maker. A failed placement and a death both return a live
+//! slot, but never reclaim one of the maker's lifetime spawn count.
+use crate::{
+    game_frame::obj,
+    map_entities::{event, key, origin, output},
+    map_queue::schedule,
+    stock::Stock,
+    zz_asks::dict,
+    zz_tick::{GSSimZzTick, Obj, flag, int},
+};
+use godot::prelude::*;
+static MAKER: Stock = Stock::new(
+    "zz_npc_maker.gd",
+    &["_input", "_enabled_changed", "child_gone", "key_float"],
+);
+static MECHANICS: Stock = Stock::new("zz_mechanics.gd", &["maker_child_gone"]);
+
+fn number(node: &Obj, name: &str, default: f64) -> f64 {
+    if MAKER.own(node) & 8 != 0 {
+        return node.clone().call("key_float", vslice![name, default]).to();
+    }
+    let value = key(node, name);
+    if value.is_empty() {
+        default
+    } else {
+        value.to_string().parse().unwrap_or_default()
+    }
+}
+
+fn limit(node: &Obj) -> i64 {
+    let count = number(node, "maxnpccount", 1.) as i64;
+    if count >= 0 { count } else { 1 << 30 }
+}
+
+fn arm(node: &mut Obj, io: &mut Obj) {
+    let seconds = number(node, "spawnfrequency", 5.);
+    if seconds <= 0. || int(node, "_spawned") >= limit(node) {
+        node.set("_armed", &false.to_variant());
+        return;
+    }
+    let generation = int(node, "_gen") + 1;
+    node.set("_gen", &generation.to_variant());
+    node.set("_armed", &true.to_variant());
+    schedule(
+        io,
+        node.clone(),
+        "__beat".into(),
+        GString::from(generation.to_string().as_str()),
+        seconds,
+    );
+}
+
+fn spawn(node: &mut Obj, io: &mut Obj, actor: &Variant) {
+    let cap = number(node, "maxlivechildren", 5.) as i64;
+    let live = int(node, "_live");
+    let spawned = int(node, "_spawned");
+    if spawned >= limit(node) || (cap > 0 && live >= cap) {
+        return;
+    }
+    node.set("_spawned", &(spawned + 1).to_variant());
+    node.set("_live", &(live + 1).to_variant());
+    let place = origin(node, io);
+    event(
+        io,
+        "npc_spawn",
+        vdict! {"maker"=>int(node,"index"),"template"=>key(node,"templatename"),"at"=>place,"yaw"=>0.0},
+    );
+    output(io, node, "OnSpawnNPC", actor.clone(), GString::new());
+    if int(node, "_spawned") >= limit(node) {
+        output(io, node, "OnAllSpawned", actor.clone(), GString::new());
+    }
+}
+
+pub(crate) fn input(
+    node: &mut Obj,
+    io: &mut Obj,
+    name: &str,
+    param: &GString,
+    actor: &Variant,
+) -> Option<bool> {
+    if !MAKER.extends(node) || MAKER.own(node) & 1 != 0 {
+        return None;
+    }
+    Some(command(node, io, name, param, actor))
+}
+
+fn command(node: &mut Obj, io: &mut Obj, name: &str, param: &GString, actor: &Variant) -> bool {
+    match name {
+        "spawn" => spawn(node, io, actor),
+        "__beat" => {
+            if flag(node, "enabled")
+                && flag(node, "_armed")
+                && param.to_string() == int(node, "_gen").to_string()
+            {
+                spawn(node, io, actor);
+                arm(node, io);
+            }
+        }
+        "setmaxchildren" => dict(node, "keys").set("maxnpccount", param),
+        "addmaxchildren" => {
+            let value = number(node, "maxnpccount", 1.)
+                + param.to_string().parse::<f64>().unwrap_or_default();
+            dict(node, "keys").set("maxnpccount", value.to_variant().stringify());
+        }
+        "setspawnfrequency" => dict(node, "keys").set("spawnfrequency", param),
+        "setmaxlivechildren" => dict(node, "keys").set("maxlivechildren", param),
+        "setminspawndistance" => {}
+        _ => return false,
+    }
+    true
+}
+
+pub(crate) fn enable(node: &mut Obj, io: &mut Obj, on: bool) {
+    node.set("_gen", &(int(node, "_gen") + 1).to_variant());
+    node.set("_armed", &false.to_variant());
+    if on {
+        arm(node, io);
+    }
+}
+
+pub(crate) fn manages(node: &Obj) -> bool {
+    MAKER.extends(node) && MAKER.own(node) & 2 == 0
+}
+
+fn child_gone(node: &mut Obj, io: &mut Obj) {
+    let live = (int(node, "_live") - 1).max(0);
+    node.set("_live", &live.to_variant());
+    if live == 0 {
+        output(
+            io,
+            node,
+            "OnAllLiveChildrenDead",
+            Variant::nil(),
+            GString::new(),
+        );
+    }
+    if flag(node, "enabled") && !flag(node, "_armed") {
+        arm(node, io);
+    }
+}
+
+pub(crate) fn gone(mechanics: &mut Obj, maker: i64) {
+    if !MECHANICS.extends(mechanics) || MECHANICS.own(mechanics) != 0 {
+        mechanics.call("maker_child_gone", vslice![maker]);
+        return;
+    }
+    let Some(mut io) = obj(mechanics, "_logic") else {
+        return;
+    };
+    let Some(mut node) = dict(&io, "_by_index")
+        .get(maker)
+        .and_then(|v| v.try_to::<Obj>().ok())
+    else {
+        return;
+    };
+    if !node.has_method("child_gone") {
+        return;
+    }
+    if MAKER.extends(&node) && MAKER.own(&node) & 4 == 0 {
+        child_gone(&mut node, &mut io);
+    } else {
+        node.call("child_gone", vslice![io]);
+    }
+    crate::map_io::settle(&mut io);
+}
+
+#[godot_api(secondary)]
+impl GSSimZzTick {
+    #[func(gd_self)]
+    fn connect_maker(this: Gd<Self>, game: Obj, mut horde: Obj) {
+        horde.connect(
+            "maker_child_gone",
+            &this.callable("maker_removed").bindv(&varray![game]),
+        );
+    }
+
+    #[func]
+    fn maker_removed(&self, maker: i64, game: Obj) {
+        if let Some(mut mechanics) = obj(&game, "map").and_then(|map| obj(&map, "mechanics")) {
+            gone(&mut mechanics, maker);
+        }
+    }
+
+    #[func]
+    fn maker_gone(mut mechanics: Obj, maker: i64) {
+        gone(&mut mechanics, maker);
+    }
+    #[func]
+    fn child_gone(mut node: Obj, mut io: Obj) {
+        child_gone(&mut node, &mut io);
+    }
+    #[func]
+    fn start_maker(mut node: Obj, mut io: Obj) {
+        if flag(&node, "enabled") {
+            arm(&mut node, &mut io);
+        }
+    }
+    #[func]
+    fn enable_maker(mut node: Obj, mut io: Obj, on: bool) {
+        enable(&mut node, &mut io, on);
+    }
+    #[func]
+    fn maker_input(
+        mut node: Obj,
+        mut io: Obj,
+        name: GString,
+        param: GString,
+        actor: Variant,
+    ) -> bool {
+        command(&mut node, &mut io, &name.to_string(), &param, &actor)
+    }
+}

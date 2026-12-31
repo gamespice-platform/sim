@@ -62,7 +62,7 @@ pub(crate) mod brains_move;
 mod brains_special;
 mod corpse_floor;
 #[cfg(all(feature = "survivors", feature = "volumes"))]
-mod deaths;
+pub(crate) mod deaths;
 pub(crate) mod events;
 pub(crate) mod hazards;
 #[cfg(all(
@@ -76,6 +76,8 @@ pub(crate) mod horde;
 pub(crate) mod life;
 #[cfg(all(feature = "survivors", feature = "volumes"))]
 pub(crate) mod loot;
+#[cfg(all(feature = "survivors", feature = "volumes", feature = "movers"))]
+pub(crate) mod maker;
 #[cfg(all(feature = "survivors", feature = "volumes"))]
 pub(crate) mod map_events;
 #[cfg(feature = "volumes")]

@@ -499,6 +499,18 @@ fn enable_stock(io: &mut Obj, node: &mut Obj, on: bool) {
         && !crate::map_actions::enabled(io, node, on)
         && ENTITY.own(node) & 16 != 0
     {
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "volumes"
+        ))]
+        if crate::zz::maker::manages(node) {
+            crate::zz::maker::enable(node, io, on);
+            report(io, node, "enabled", on.to_variant());
+            return;
+        }
         node.call("_enabled_changed", &vslice![io, on]);
     }
     report(io, node, "enabled", on.to_variant());
@@ -581,6 +593,18 @@ fn accept_stock(
     }
     let name = input.to_string().to_lowercase();
     let value = param.stringify();
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "volumes"
+    ))]
+    if let Some(answer) = crate::zz::maker::input(node, io, &name, &value, actor)
+        && answer
+    {
+        return true;
+    }
     let handled = if crate::map_orders::stock(node) {
         crate::map_orders::input(io, node, &name, &value, actor.clone())
     } else if let Some(answer) = crate::map_timers::input(io, node, &name, &value, actor) {

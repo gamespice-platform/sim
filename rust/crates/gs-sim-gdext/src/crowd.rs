@@ -148,13 +148,13 @@ impl GSSimCrowdGrid {
     }
 
     #[func]
-    fn index_of(&self, id: i64) -> i32 {
+    pub(crate) fn index_of(&self, id: i64) -> i32 {
         crate::calls::hit("GSSimCrowdGrid.index_of");
         self.grid.index_of(id)
     }
 
     #[func]
-    fn forget(&mut self, index: i32) {
+    pub(crate) fn forget(&mut self, index: i32) {
         crate::calls::hit("GSSimCrowdGrid.forget");
         self.grid.forget(index);
     }

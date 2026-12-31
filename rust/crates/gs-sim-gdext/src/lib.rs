@@ -316,6 +316,7 @@ mod gs_bot;
 ))]
 mod gs_client;
 mod gs_combat;
+mod gs_entity;
 #[cfg(feature = "net_history")]
 mod gs_core;
 mod gs_fx;

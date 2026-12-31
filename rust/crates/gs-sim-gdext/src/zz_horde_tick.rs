@@ -5,6 +5,14 @@
     feature = "zombie",
     feature = "figure",
     feature = "present",
+    feature = "survivors",
+    feature = "volumes"
+))]
+mod events;
+#[cfg(all(
+    feature = "zombie",
+    feature = "figure",
+    feature = "present",
     feature = "survivors"
 ))]
 mod monster;
@@ -858,13 +866,27 @@ fn release(horde: &mut Obj, entry: &[Variant]) {
     }
     if let Some(mut body) = obj(&npc, "node") {
         let bit = float(body_flag) as i64;
-        body.call("set_flag", &[bit.to_variant(), true.to_variant()]);
+        if crate::zz_own::says_again(&body, &["set_flag"]) {
+            body.call("set_flag", vslice![bit, true]);
+        } else {
+            body.set("flags", &(int(&body, "flags") | bit).to_variant());
+        }
     }
     let scale = num(horde, "wave_health_scale");
     if wave && scale != 1.0 {
         horde.call("_rescale_health", &[made, scale.to_variant()]);
     }
     if let Some(mut brain) = obj(&npc, "brain").filter(|_| !is_text(target, "")) {
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "volumes"
+        ))]
+        if crate::zz::deaths::forced(&mut brain, &target.to()) {
+            return;
+        }
         brain.call("force_target", std::slice::from_ref(target));
     }
 }
