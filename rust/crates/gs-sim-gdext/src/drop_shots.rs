@@ -19,7 +19,7 @@ pub struct GSSimDropShots {
 impl GSSimDropShots {
     /// Lets the rays and splashes of `trace` push the weapons of `drops`. False when somebody hears its rays already.
     #[func]
-    fn hook(mut trace: Gd<Object>, drops: Gd<Object>) -> bool {
+    pub(crate) fn hook(mut trace: Gd<Object>, drops: Gd<Object>) -> bool {
         crate::calls::hit("GSSimDropShots.hook");
         let heard = trace.get("ray_observer").try_to::<Callable>();
         if heard.is_ok_and(|observer| observer.is_valid()) {

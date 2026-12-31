@@ -898,3 +898,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 893 | Drive arm modes, grips and skeleton reads in Rust. |
 | 894 | Handle zombie limb damage, kills, caps and hit zones in Rust. |
 | 895 | Cache zombie skeleton geometry and bind native weapon exporters and seats. |
+| 896 | Handle Zombie Zone weapon pickup, throws and ground shot state in Rust. |

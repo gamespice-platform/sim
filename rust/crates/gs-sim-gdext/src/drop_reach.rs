@@ -81,6 +81,20 @@ fn revision(drops: &mut Gd<Object>, rows: &Gd<crate::drop_clock::GSSimDropClock>
     now
 }
 
+#[cfg(feature = "weapon")]
+pub(crate) fn current_revision(
+    drops: &mut Gd<Object>,
+    rows: &Gd<crate::drop_clock::GSSimDropClock>,
+) -> i64 {
+    static CLOCK: crate::stock::Stock =
+        crate::stock::Stock::new("gs_weapon_drops_clock.gd", &["revision"]);
+    if CLOCK.extends(drops) && CLOCK.own(drops) == 0 {
+        KEYS.with(|k| revision(drops, rows, k))
+    } else {
+        drops.call("revision", &[]).try_to().unwrap_or(-1)
+    }
+}
+
 /// Whether the script has to be asked about a drop near `at`, for a player of class `class`: one may be in reach, or a
 /// game's own class answers it. `walk` for walking over it, else for the use key.
 pub(crate) fn may_reach(drops: &Gd<Object>, at: Vector3, class: &Variant, walk: bool) -> bool {

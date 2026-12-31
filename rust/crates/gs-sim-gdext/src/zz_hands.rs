@@ -317,7 +317,7 @@ impl GSSimZzHands {
     /// `GSWeaponUseKey.step` for `player`, a grenade picked up joining the ones carried instead of swapping one out.
     /// Remembers who has Use down, so the tap that lands on release is widened too.
     #[func]
-    fn use_drop(
+    pub(crate) fn use_drop(
         &self,
         mut drops: Gd<Object>,
         mut key: Gd<Object>,
