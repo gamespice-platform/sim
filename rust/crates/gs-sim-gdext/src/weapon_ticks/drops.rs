@@ -56,7 +56,7 @@ pub(crate) fn rows(drops: &Obj) -> Option<Gd<GSSimDropClock>> {
     drops.get("_rows").try_to().ok()
 }
 
-pub(super) fn entries(drops: &Obj) -> VarDictionary {
+pub(crate) fn entries(drops: &Obj) -> VarDictionary {
     drops.get("_entries").to()
 }
 

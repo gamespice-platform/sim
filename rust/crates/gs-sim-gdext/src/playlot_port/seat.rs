@@ -188,12 +188,7 @@ fn correct_drawn(behaviour: &Obj, player: &Obj) {
         return;
     }
     let reserve = whole(behaviour, "net_reserve");
-    if ammo
-        .call("count", std::slice::from_ref(&pool))
-        .try_to::<i64>()
-        .unwrap_or(-1)
-        != reserve
-    {
-        ammo.call("set_count", &[pool, reserve.max(0).to_variant()]);
+    if crate::gs_weapon::carry::pool_count(&mut ammo, &pool) != reserve {
+        crate::gs_weapon::carry::set_pool(&mut ammo, &pool, reserve.max(0), false);
     }
 }

@@ -446,6 +446,17 @@ pub(crate) fn set_pool(ammo: &mut Obj, pool: &Variant, amount: i64, cap: bool) {
     }
 }
 
+/// Rounds in one pool of a GSWeaponAmmo.
+pub(crate) fn pool_count(ammo: &mut Obj, pool: &Variant) -> i64 {
+    if !AMMO.extends(ammo) || AMMO.own(ammo) & 1 != 0 {
+        return ammo.call("count", std::slice::from_ref(pool)).to();
+    }
+    ammo.get("_pools")
+        .to::<VarDictionary>()
+        .get(pool)
+        .map_or(0, |v| v.to())
+}
+
 pub(crate) fn counts(arsenal: &Obj, pool: &StringName) -> (i64, i64) {
     let ammo = if RESERVE.own(arsenal) & 1 != 0 || !RESERVE.extends(arsenal) {
         arsenal.clone().call("ammo", &[])

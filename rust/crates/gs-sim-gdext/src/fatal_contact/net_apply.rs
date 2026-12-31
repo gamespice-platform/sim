@@ -3,6 +3,7 @@
 //! a change of weapon, carry, fitting or fire mode, a death, a respawn, the first snapshot.
 
 use crate::fitting_code::{self, FittingNames};
+use crate::gs_weapon::carry;
 use crate::roster_tick::{field, put};
 use godot::builtin::{AnyArray, VarDictionary};
 use godot::prelude::*;
@@ -38,7 +39,7 @@ names! {
     net_slot, net_fire_mode, net_fitted, net_magazine, net_reserve, net_weapon, net_carry, net_carry_hi,
     net_fire_seq, net_fire_kind, net_switching, net_charge, net_reloading,
     _current, _slots, _ammo, _revision_box, attachments, fitting, fire_mode_index, magazine, def, ammo_type,
-    count, set_count, empty_hand, fm_mismatch,
+    empty_hand, fm_mismatch,
     mirrored, mirror_weapon, mirror_fire_seq, mirror_fire_kind, mirror_switching, mirror_charge, windup,
     mirror_reloading, mirror_fitted, mirror_mode_click,
     net_blind, blinded, net_challenge, challenge, net_challenge_value, challenge_value, net_app_points_on,
@@ -391,9 +392,9 @@ impl GSSimFcNetApply {
             let kind = field::<Obj>(&held, &k.def)?.get(&k.ammo_type);
             if !kind.try_to::<StringName>().ok()?.is_empty() {
                 let mut pools: Obj = field(&arsenal, &k._ammo)?;
-                let reserve = net.get(&k.net_reserve);
-                if pools.call(&k.count, std::slice::from_ref(&kind)) != reserve {
-                    pools.call(&k.set_count, &[kind, reserve]);
+                let reserve = int(net, &k.net_reserve);
+                if carry::pool_count(&mut pools, &kind) != reserve {
+                    carry::set_pool(&mut pools, &kind, reserve, false);
                 }
             }
         }

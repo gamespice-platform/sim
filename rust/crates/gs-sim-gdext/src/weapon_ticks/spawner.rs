@@ -92,12 +92,30 @@ fn pick(pool: &mut Obj, filter: &VarDictionary, unit: f64) -> VarDictionary {
     } else {
         pool.get("entries").to::<AnyArray>()
     };
+    let mut allowed = allowed(&entries, filter);
+    let total: f64 = allowed.iter().map(|(weight, _)| weight).sum();
+    if total <= 0.0 {
+        return VarDictionary::new();
+    }
+    let mut target = unit.clamp(0.0, 0.9999999) * total;
+    for (weight, row) in &allowed {
+        target -= weight;
+        if target < 0.0 {
+            return row.clone();
+        }
+    }
+    allowed
+        .pop()
+        .map_or_else(VarDictionary::new, |(_, row)| row)
+}
+
+/// The entries a filter lets through, with their weights, in pool order.
+fn allowed(entries: &AnyArray, filter: &VarDictionary) -> Vec<(f64, VarDictionary)> {
     let any = strings(filter, "tags_any");
     let all = strings(filter, "tags_all");
     let none = strings(filter, "tags_none");
     let ids = strings(filter, "ids");
-    let mut total = 0.0;
-    let mut allowed = Vec::new();
+    let mut out = Vec::new();
     for entry in entries.iter_shared() {
         let row = entry.to::<VarDictionary>();
         let weight = row.at("weight").to::<f64>();
@@ -112,22 +130,9 @@ fn pick(pool: &mut Obj, filter: &VarDictionary, unit: f64) -> VarDictionary {
         {
             continue;
         }
-        total += weight;
-        allowed.push((weight, row));
+        out.push((weight, row));
     }
-    if total <= 0.0 {
-        return VarDictionary::new();
-    }
-    let mut target = unit.clamp(0.0, 0.9999999) * total;
-    for (weight, row) in &allowed {
-        target -= weight;
-        if target < 0.0 {
-            return row.clone();
-        }
-    }
-    allowed
-        .pop()
-        .map_or_else(VarDictionary::new, |(_, row)| row)
+    out
 }
 
 fn roll(spawner: &mut Obj, site: &Obj, index: i64) -> VarDictionary {
@@ -408,6 +413,19 @@ impl GSSimWeaponTicks {
             return VarDictionary::new();
         };
         roll(&mut spawner, &site, index)
+    }
+    /// One weighted draw from a spawn pool, `unit` in 0..1; empty when nothing fits.
+    #[func]
+    fn pool_pick(mut pool: Obj, filter: VarDictionary, unit: f64) -> VarDictionary {
+        pick(&mut pool, &filter, unit)
+    }
+    /// The entries of a spawn pool that `filter` lets through.
+    #[func]
+    fn pool_candidates(pool: Obj, filter: VarDictionary) -> Array<VarDictionary> {
+        allowed(&pool.get("entries").to::<AnyArray>(), &filter)
+            .into_iter()
+            .map(|(_, row)| row)
+            .collect()
     }
     #[func]
     fn spawner_remove(mut spawner: Obj, instance: i64, taker: StringName) {

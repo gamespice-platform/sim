@@ -156,7 +156,12 @@ fn correct(client: &Obj, rig: &Obj, arsenal: &Obj) {
         && reserve(arsenal, &pool) != source.reserve
         && let Some(mut ammo) = child(arsenal, "_ammo")
     {
-        ammo.call("set_count", vslice![pool, source.reserve.max(0)]);
+        crate::gs_weapon::carry::set_pool(
+            &mut ammo,
+            &pool.to_variant(),
+            source.reserve.max(0),
+            false,
+        );
     }
 }
 
