@@ -493,41 +493,206 @@ pub(super) fn line(view: &mut Obj, art: &Obj, zee: bool) {
     }
 }
 
+static AW_CUT: Stock = Stock::new(
+    "aw_view_model.gd",
+    &["_cut_roots", "_aim_target", "_place_sight"],
+);
+static ZEE_CUT: Stock = Stock::new("zee_view_model.gd", &["_aim_target"]);
+static AW_RULES: Stock = Stock::new("aw_ads_rules.gd", &["red_dot_for", "sight_cut_for"]);
+static ZEE_RULESET: Stock = Stock::new("zee_ads_rules.gd", &["red_dot_for", "sight_cut_for"]);
+static ART: Stock = Stock::new("aw_weapon_visual.gd", &["aim_transform", "orientation"]);
+static ZEE_ART: Stock = Stock::new("zee_weapon_art.gd", &["aim_transform", "orientation"]);
+fn target(view: &mut Obj, art: &Obj, zee: bool) -> Transform3D {
+    let changed = if zee {
+        ZEE_CUT.own(view) != 0
+    } else {
+        AW_CUT.own(view) & 2 != 0
+    };
+    if changed {
+        return view.call("_aim_target", &[]).to();
+    }
+    if !view.get("_sight_line").to::<VarDictionary>().is_empty() {
+        return view.get("_sight_aim").to();
+    }
+    let hooks = if zee { &ZEE_ART } else { &ART };
+    if !hooks.extends(art) || hooks.own(art) != 0 {
+        return art.clone().call("aim_transform", &[]).to();
+    }
+    let basis = crate::weapon_fx::aim::orientation(art.get("model_forward").to())
+        * crate::weapon_fx::aim::degrees(art.get("aim_rotation").to());
+    Transform3D::new(
+        basis.scaled(Vector3::ONE * art.get("view_scale").to::<f64>() as f32),
+        art.get("aim_offset").to(),
+    )
+}
+fn degrees(roots: &VarArray, holder: &Model, aim: Transform3D) -> f64 {
+    let inv = aim.affine_inverse();
+    let axis = (inv.basis * Vector3::FORWARD).normalized_or_zero();
+    for root in roots.iter_shared() {
+        let Ok(root) = root.try_to::<Gd<Node>>() else {
+            continue;
+        };
+        for found in root
+            .find_children_ex("*_glass")
+            .type_("MeshInstance3D")
+            .owned(false)
+            .done()
+            .iter_shared()
+        {
+            let Ok(glass) = found.try_cast::<godot::classes::MeshInstance3D>() else {
+                continue;
+            };
+            let Some(mesh) = glass.get_mesh() else {
+                continue;
+            };
+            let bounds = super::aw_dress::relative(glass.upcast_ref(), holder) * mesh.get_aabb();
+            let away = (bounds.center() - inv.origin).dot(axis);
+            if away > 0.0 {
+                let mut widths = bounds.size.to_array();
+                widths.sort_by(f32::total_cmp);
+                return (widths[1] * 0.5 * 0.95 / away).atan().to_degrees() as f64;
+            }
+        }
+    }
+    0.7
+}
+fn red(rules: &mut Obj, id: &StringName, zee: bool) -> VarDictionary {
+    let hooks = if zee { &ZEE_RULESET } else { &AW_RULES };
+    if !hooks.extends(rules) || hooks.own(rules) & 1 != 0 {
+        return rules.call("red_dot_for", &vslice![id]).to();
+    }
+    let value = |key: &str| ads::rule(rules, id, key);
+    let colour = Color::from_html(&value("red_dot_color").stringify()).unwrap_or(Color::WHITE);
+    let mut row = vdict! {"window"=>value("red_dot_window"),"size"=>value("red_dot_size"),"brightness"=>value("red_dot_brightness"),"color"=>colour,"on"=>value("red_dot").booleanize()};
+    if !zee {
+        row.set("hip", value("red_dot_hip").booleanize());
+    }
+    row
+}
+fn aperture(
+    art: &Obj,
+    rules: Option<Obj>,
+    roots: &VarArray,
+    holder: &Model,
+    aim: Transform3D,
+    line: &VarDictionary,
+    zee: bool,
+) -> Option<Model> {
+    let fitted = !zee && line.get("fitted").is_some_and(|v| v.booleanize());
+    if !art.get("aim_enabled").booleanize() || art.get("aim_scoped").booleanize() && !fitted {
+        return None;
+    }
+    let weapon = roots.get(0)?.try_to::<Gd<Node>>().ok()?;
+    let id = art.get("id").to::<StringName>();
+    let default = rules.is_none();
+    let mut rules = rules.or_else(|| {
+        script(if zee { ZEE_RULES } else { RULES })?
+            .call("new", &[])
+            .try_to()
+            .ok()
+    })?;
+    let mut red = red(&mut rules, &id, zee);
+    let is_red = art.get("sight_red_dot").booleanize() || red.at("on").booleanize();
+    let marks = line.get("marked").is_some_and(|v| v.booleanize());
+    let post = line.get("post").is_some_and(|v| v.booleanize()) || !zee && marks;
+    let hooks = if zee { &ZEE_RULESET } else { &AW_RULES };
+    let mut angle = if default {
+        script(if zee { ZEE_RULES } else { RULES })
+            .and_then(|s| aw_sound::table(&s, "SPECS").get("sight_cut"))
+            .and_then(|v| crate::any_dict::element(&v).get("default"))
+            .map_or(0.0, |v| v.to())
+    } else if hooks.own(&rules) & 2 != 0 {
+        rules.call("sight_cut_for", &vslice![id]).to()
+    } else {
+        crate::game_frame::float(&ads::rule(&rules, &id, "sight_cut"))
+    };
+    if fitted {
+        if angle > 0.0 {
+            angle = degrees(roots, holder, aim);
+        }
+    } else if is_red {
+        angle = crate::game_frame::float(&red.at("window"));
+        if zee {
+            let limit = art.get("sight_window").to::<f64>();
+            if limit > 0.0 {
+                angle = angle.min(limit);
+                red.set("window", angle);
+            }
+        }
+    } else if !zee && (marks || line.get("own").is_some_and(|v| v.booleanize())) {
+        let override_ = crate::game_frame::float(&ads::rule(&rules, &id, "iron_cut"));
+        if override_ >= 0.0 {
+            angle = override_;
+        }
+    }
+    let through = is_red || fitted;
+    let front = if post && !through {
+        line.get("front").and_then(|v| v.try_to().ok())
+    } else {
+        None
+    };
+    let mut cone = super::cut::cone(aim, angle, front, zee);
+    if cone.is_empty() {
+        return None;
+    }
+    if !zee && marks && !through {
+        let past = crate::game_frame::float(&ads::rule(&rules, &id, "iron_cut_past"));
+        if past >= 0.0 {
+            let axis = cone.at("axis").to::<Vector3>();
+            let start = (line.at("rear").to::<Vector3>() - cone.at("eye").to::<Vector3>()).dot(axis)
+                as f64
+                + past;
+            cone.set("start", start);
+        }
+    }
+    if !through {
+        cone = super::cut::front(cone, &weapon, holder, 0.55);
+    }
+    cone.set("red", is_red && !fitted);
+    let done = super::cut::apply(roots, holder, &cone, zee);
+    if !is_red || fitted {
+        return None;
+    }
+    let depth = if done.at("removed").to::<i64>() > 0 {
+        done.at("far").to::<f64>()
+    } else {
+        art.get("aim_eye_relief").to::<f64>() / art.get("view_scale").to::<f64>().max(0.01)
+    };
+    Some(super::red::build(&cone, depth, &red, zee))
+}
+
 pub(super) fn cut(view: &mut Obj, art: &Obj, zee: bool) {
     if !zee && FIRST.own(view) & 4 != 0 {
         view.call("_cut_sight", &vslice![art]);
         return;
     }
-    let Some(mut fit) = script(if zee { ZEE } else { AW }) else {
+    let Ok(holder) = view.get("_holder").try_to::<Model>() else {
         return;
     };
-    let roots = if zee {
-        let mut roots = VarArray::new();
-        roots.push(&view.get("_weapon"));
-        if let Some(parts) = view.get("_dressed").to::<VarDictionary>().get("parts") {
-            for part in parts.to::<VarArray>().iter_shared() {
-                roots.push(&part);
-            }
-        }
-        roots.to_variant()
+    let dressed = crate::any_dict::element(&view.get("_dressed"));
+    let roots = if !zee && AW_CUT.own(view) & 1 != 0 {
+        view.call("_cut_roots", &[]).to()
     } else {
-        view.call("_cut_roots", &[])
+        super::cut::roots(view.get("_weapon").try_to().ok(), &dressed, zee)
     };
-    let target = view.call("_aim_target", &[]);
-    let red = fit.call(
-        "cut",
-        &vslice![
-            art,
-            view.get("ads_rules"),
-            roots,
-            view.get("_holder"),
-            target,
-            view.get("_sight_line")
-        ],
-    );
-    if !zee {
+    let target = target(view, art, zee);
+    let line = crate::any_dict::element(&view.get("_sight_line"));
+    let red = aperture(
+        art,
+        view.get("ads_rules").try_to().ok(),
+        &roots,
+        &holder,
+        target,
+        &line,
+        zee,
+    )
+    .to_variant();
+    if !zee && AW_CUT.own(view) & 4 != 0 {
         view.call("_place_sight", &[red]);
         return;
+    }
+    if !zee {
+        view.set("_sight_plugs", &super::cut::plugs(&roots).to_variant());
     }
     if let Ok(red) = red.try_to::<Model>() {
         if let Ok(mut sight) = view.get("_sight").try_to::<Model>() {
@@ -540,7 +705,7 @@ pub(super) fn cut(view: &mut Obj, art: &Obj, zee: bool) {
         && let Ok(mut holder) = view.get("_holder").try_to::<Model>()
     {
         holder.add_child(&sight);
-        super::materials::on_top(view, sight.upcast(), true);
+        super::materials::on_top(view, sight.upcast(), zee);
     }
 }
 
@@ -633,6 +798,18 @@ impl GSSimRigHooks {
         script(ZEE).map_or_else(VarDictionary::new, |mut fit| {
             zee_measure(&mut fit, &weapon, &holder, forward)
         })
+    }
+    #[func]
+    fn sight_aperture(
+        art: Option<Obj>,
+        rules: Option<Obj>,
+        roots: VarArray,
+        holder: Model,
+        aim: Transform3D,
+        line: VarDictionary,
+        zee: bool,
+    ) -> Option<Model> {
+        aperture(&art?, rules, &roots, &holder, aim, &line, zee)
     }
     #[func]
     fn fit_sight(

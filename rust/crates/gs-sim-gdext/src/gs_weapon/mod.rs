@@ -25,6 +25,8 @@ mod carve;
 pub(crate) mod cases;
 #[cfg(feature = "world_hold")]
 mod charge;
+#[cfg(feature = "world_hold")]
+mod cut;
 pub(crate) mod definitions;
 mod events;
 #[cfg(feature = "world_hold")]
@@ -62,6 +64,8 @@ pub(crate) mod muzzle;
 mod optic;
 #[cfg(feature = "world_hold")]
 mod reach;
+#[cfg(feature = "world_hold")]
+mod red;
 #[cfg(feature = "world_hold")]
 pub(crate) mod reload;
 #[cfg(feature = "world_hold")]
