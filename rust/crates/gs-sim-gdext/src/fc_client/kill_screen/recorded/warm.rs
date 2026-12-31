@@ -212,3 +212,132 @@ impl GSSimFcKillViewNode {
         true
     }
 }
+
+#[cfg(feature = "arms")]
+fn killers(screen: &mut Script, most: i64) -> bool {
+    let node = screen.clone().cast::<Node>();
+    let Some(mut rules) = obj(screen, "rules").filter(|r| r.has_method("players")) else {
+        return true;
+    };
+    if !node.is_inside_tree() || live(screen.get("arms")).is_some() {
+        return true;
+    }
+    if obj(screen, "_building_arms").is_some() {
+        super::pool::step(screen);
+        return false;
+    }
+    let rigs = screen.get("_rigs").to::<godot::builtin::AnyArray>();
+    if rigs.is_empty() || !live(rigs.at(0)).is_some_and(|rig| rig.has_signal("hands_reached")) {
+        return false;
+    }
+    let pool = super::pool::pool(screen);
+    let full = pool.len() >= 4;
+    let people = crate::fc_tick::who::players(&mut rules).to::<godot::builtin::AnyArray>();
+    let n = people.len();
+    let turns = if most <= 0 { n } else { n.min(most as usize) };
+    let first = if most <= 0 {
+        0
+    } else {
+        screen.get("_warm_from").to::<i64>() as usize
+    };
+    let mut last = first;
+    for turn in 0..turns {
+        last = (first + turn) % n;
+        screen.set("_warm_from", &(last as i64).to_variant());
+        let Ok(player) = people.at(last).try_to::<Script>() else {
+            continue;
+        };
+        let id = player.get("player_id").to::<i64>();
+        if id == 0 {
+            continue;
+        }
+        let Some((key, look)) = super::look::player(Some(rules.clone()), id) else {
+            continue;
+        };
+        if pool
+            .iter_shared()
+            .any(|row| row.to::<VarArray>().at(0).to::<GString>() == key)
+            || (full
+                && screen
+                    .get("_built_bodies")
+                    .call("has", &[look.get("body")])
+                    .booleanize())
+        {
+            continue;
+        }
+        super::pool::begin(screen, key, look);
+        return false;
+    }
+    screen.set("_warm_from", &(last as i64 + 1).to_variant());
+    true
+}
+#[cfg(feature = "arms")]
+fn spare(screen: &mut Script) {
+    let mut node = screen.clone().cast::<Node>();
+    if !node.is_inside_tree() {
+        return;
+    }
+    let mut models = screen.get("_rigs");
+    let rigs = models.to::<godot::builtin::AnyArray>();
+    for i in (0..rigs.len()).rev() {
+        if live(rigs.at(i)).is_none() {
+            models.call("remove_at", &vslice![i as i64]);
+        }
+    }
+    if rigs.is_empty()
+        && let Ok(rig) = screen.call("_new_hands", &[]).try_to::<Rig>()
+    {
+        node.add_child(&rig);
+        rig::park(&mut node, rig);
+    }
+    let mut pool = super::pool::pool(screen);
+    if pool.is_empty()
+        && live(screen.get("arms")).is_none()
+        && !rigs.is_empty()
+        && live(rigs.at(0)).is_some_and(|rig| rig.has_signal("hands_reached"))
+        && let Some(look) = crate::view_follow::dress::stock(1)
+        && let Some(mut rig) = super::pool::new(screen, &GString::new(), &look)
+    {
+        crate::arms_tick::build::build(&mut rig, Some(look), 1.8);
+        node.remove_child(&rig);
+        pool.push(&varray![GString::new(), rig].to_variant());
+    }
+    for (current, slot, make) in [
+        ("flashes", "_spare_fx", "_new_fx"),
+        ("crosshair", "_spare_crosshair", "_new_crosshair"),
+        ("label", "_spare_label", "_new_label"),
+    ] {
+        if obj(screen, current).is_some()
+            || obj(screen, slot)
+                .and_then(|v| v.try_cast::<Node>().ok())
+                .is_some_and(|n| n.is_instance_valid() && !n.is_queued_for_deletion())
+        {
+            continue;
+        }
+        let Ok(mut item) = screen.call(make, &[]).try_to::<Gd<Node>>() else {
+            continue;
+        };
+        if current == "flashes" {
+            node.add_child(&item);
+        } else {
+            item.set("visible", &false.to_variant());
+        }
+        screen.set(slot, &item.to_variant());
+    }
+}
+#[cfg(feature = "arms")]
+#[godot_api(secondary)]
+impl GSSimFcKillViewNode {
+    #[func]
+    fn warm_arms(&mut self, most: i64) -> bool {
+        let mut screen = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        killers(&mut screen, most)
+    }
+    #[func]
+    fn prepare_spare(&mut self) {
+        let mut screen = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        spare(&mut screen);
+    }
+}

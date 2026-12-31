@@ -1076,3 +1076,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1071 | Call native command, spacing, bot and snapshot batches directly from the server tick. |
 | 1072 | Resolve killcam appearance and team colours through live avatar state. |
 | 1073 | Move stat feeds, achievement progress and session flush into native code. |
+| 1074 | Prepare killcam players and spare rigs in Rust. |

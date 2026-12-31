@@ -16,7 +16,7 @@ fn live(value: &Variant) -> Option<Rig> {
 fn layer(screen: &Script) -> Gd<CanvasLayer> {
     screen.clone().cast()
 }
-fn pool(screen: &Script) -> VarArray {
+pub(super) fn pool(screen: &Script) -> VarArray {
     let mut pool = screen.get("_parked_arms").to::<VarArray>();
     for i in (0..pool.len()).rev() {
         let entry = pool.at(i).to::<VarArray>();
@@ -98,7 +98,7 @@ fn decorate(screen: &Script, rig: &mut Rig, key: &GString, look: &Script) {
         dress::dress(&script, rig.upcast_mut(), &look.get("body").to());
     }
 }
-fn new(screen: &Script, key: &GString, look: &Script) -> Option<Rig> {
+pub(super) fn new(screen: &Script, key: &GString, look: &Script) -> Option<Rig> {
     let mut cls = try_load::<godot::classes::Script>(ARMS).ok()?;
     let mut rig = cls.call("new", &[]).try_to::<Rig>().ok()?;
     if let Some(tuning) = obj(screen, "_replay_arms") {
@@ -109,7 +109,7 @@ fn new(screen: &Script, key: &GString, look: &Script) -> Option<Rig> {
     layer(screen).add_child(&rig);
     Some(rig)
 }
-fn begin(screen: &mut Script, key: GString, look: Script) {
+pub(super) fn begin(screen: &mut Script, key: GString, look: Script) {
     let Some(mut rig) = new(screen, &key, &look) else {
         return;
     };
