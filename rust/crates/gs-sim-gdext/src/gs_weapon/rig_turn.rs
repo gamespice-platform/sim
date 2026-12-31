@@ -33,10 +33,10 @@ static BALLISTICS: Stock = Stock::new("gs_weapon_ballistics.gd", &[]);
 names!(Keys {
     _player, _fx, _bash, _bash_ready_tick, _reload_started, _drive_strafe, _outcome_class, _slots, _reloading,
     _next_use_tick, _previous_command, _ads_move, _ads_progress, _aim_ticks, allow_bash, bash_damage, bashed, ads_button,
-    ads_rules, aim_row_for, authority, _class_preset, _sprint_rotation, pose,
+    ads_rules, aim_row_for, authority, _sprint_rotation, pose,
     collision_mask, wall_shot_mask, wall_extra_mask, tick_rate, tick, sprinting, sprint_shot_follows_barrel,
     sprint_blocks_aim, origin, direction, speed, extra, strafe, id, params, tuning, buttons, sprint_rotation, aim_enabled,
-    aim_time, aim_scoped, hip_muzzle, fitting_at, fitting_ref, current_art, is_idle_for, is_cooling_for, idle_tick_row,
+    aim_time, aim_scoped, hip_muzzle, fitting_ref, current_art, is_idle_for, is_cooling_for, idle_tick_row,
     cooling_tick_row, for_def, cancel_reload, cooldown_ticks, used, kind, shot, shots,
     quickscope, ads_progress, accuracy_class, disabled,
     spread, spread_moving, spread_airborne, bloom, recoil_pitch, recoil_yaw, spread_aim, spread_hip, recoil_aim,
@@ -189,6 +189,9 @@ impl<'a> Held<'a> {
         let k = self.k;
         self.art
             .get_or_insert_with(|| {
+                if rig.aw {
+                    return super::aw_view::current_art(&rig.me, self.def.as_ref());
+                }
                 rig.me
                     .clone()
                     .call(&k.current_art, &[])
@@ -268,19 +271,32 @@ struct Barrel<'a> {
 fn wall_turn(rig: &Rig, eye: Transform3D, gun: &Barrel, k: &Keys) -> Option<Basis> {
     let node = held::<Node3D>(&rig.me, &k._player).filter(|n| n.is_inside_tree())?;
     let mut space = node.get_world_3d()?.get_direct_space_state()?;
-    let slot = turn::with(rig.a.clone(), |t| t.current());
-    let fitting = if rig.aw {
-        &k.fitting_at
+    #[cfg(feature = "world_hold")]
+    let muzzle = if rig.aw {
+        let fitting = turn::with(rig.a.clone(), |t| {
+            t.hand()
+                .and_then(|h| h.slot.get("fitting").try_to::<Gd<Object>>().ok())
+        });
+        super::aw_view::hip(gun.art, fitting)?
     } else {
-        &k.fitting_ref
+        let slot = turn::with(rig.a.clone(), |t| t.current());
+        let fitting = rig.a.clone().call(&k.fitting_ref, &[slot.to_variant()]);
+        gun.art
+            .clone()
+            .call(&k.hip_muzzle, &[fitting])
+            .try_to::<Vector3>()
+            .ok()?
     };
-    let fitting = rig.a.clone().call(fitting, &[slot.to_variant()]);
-    let muzzle = gun
-        .art
-        .clone()
-        .call(&k.hip_muzzle, &[fitting])
-        .try_to::<Vector3>()
-        .ok()?;
+    #[cfg(not(feature = "world_hold"))]
+    let muzzle = {
+        let slot = turn::with(rig.a.clone(), |t| t.current());
+        let fitting = rig.a.clone().call(&k.fitting_ref, &[slot.to_variant()]);
+        gun.art
+            .clone()
+            .call(&k.hip_muzzle, &[fitting])
+            .try_to::<Vector3>()
+            .ok()?
+    };
     let mask = held::<Object>(&rig.me, &k._fx).map_or_else(
         || read::<i64>(&rig.me, &k.wall_shot_mask),
         |fx| read::<i64>(&fx, &k.collision_mask),
@@ -413,11 +429,7 @@ fn preset(rig: &mut Rig, b: &Gd<Object>, def: &Gd<Object>, k: &Keys) -> Vector3 
     if let Some(known) = PRESET.with_borrow(|p| p.get(&key).copied()) {
         return known;
     }
-    let made = rig
-        .me
-        .call(&k._class_preset, &[b.to_variant(), def.to_variant()])
-        .try_to()
-        .unwrap_or(Vector3::ONE);
+    let made = super::aw_view::class_preset(&mut rig.me, b, def);
     PRESET.with_borrow_mut(|p| {
         if p.len() >= PRESETS {
             p.clear();

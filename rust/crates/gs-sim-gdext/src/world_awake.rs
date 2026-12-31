@@ -689,7 +689,7 @@ impl GSSimWorldAwake {
 
     /// `AwWorldModel.on_reloading`: a reload that starts runs its clock from zero over [param period].
     #[func]
-    fn set_reloading(&mut self, slot: i64, reloading: bool, period: f64) {
+    pub(crate) fn set_reloading(&mut self, slot: i64, reloading: bool, period: f64) {
         crate::calls::hit("GSSimWorldAwake.set_reloading");
         if let Some(s) = self.slot(slot) {
             if reloading && !s.gun.reloading {

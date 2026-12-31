@@ -39,7 +39,7 @@ impl GSSimGrenadePin {
 
     /// Starts the pull, once per grenade.
     #[func]
-    fn pull(&mut self) {
+    pub(crate) fn pull(&mut self) {
         crate::calls::hit("GSSimGrenadePin.pull");
         if self.since.is_none() && !self.parts.is_empty() {
             self.since = Some(0.0);

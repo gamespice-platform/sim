@@ -105,7 +105,12 @@ impl GSSimChargeFx {
 
     /// Takes the weapon's charge, 0 to 1. True when a held charge was let go without a shot, so the ball fizzles.
     #[func]
-    fn charge_to(&mut self, mut node: Gd<Node3D>, fraction: f64, follow: Callable) -> bool {
+    pub(crate) fn charge_to(
+        &mut self,
+        mut node: Gd<Node3D>,
+        fraction: f64,
+        follow: Callable,
+    ) -> bool {
         crate::calls::hit("GSSimChargeFx.charge_to");
         let f = fraction.clamp(0.0, 1.0);
         let mut fizzled = false;

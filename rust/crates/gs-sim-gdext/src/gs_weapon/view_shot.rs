@@ -187,6 +187,9 @@ fn stock_used(view: &mut Gd<Node3D>, outcome: &Gd<Object>, k: &Keys) {
         if loaded_round(view, k).is_some() {
             // The round left: hidden before the rig's next count says so.
             write(view, &k._rounds_in, 0_i64);
+            #[cfg(feature = "world_hold")]
+            crate::weapon_fx::reload_step::GSSimViewReloadStep::rounds(view.clone());
+            #[cfg(not(feature = "world_hold"))]
             if let Some(mut step) = held::<Object>(view, &k._reload_step) {
                 step.call(&k.rounds, &[view.to_variant()]);
             }

@@ -5,6 +5,7 @@
 //! Every method takes `&self`: the rig's own scripts call back in here while a tick is told.
 
 use super::arsenal::read_any;
+use super::aw_view;
 use super::rig::{AW, SERVER, entry};
 use super::turn::{self, CHARGE, Hand, Turn};
 use crate::any_dict::array;
@@ -40,7 +41,6 @@ names!(Keys {
     _charge_started,
     _weapon_shown,
     _show_fitting,
-    _listen_at,
     _stop_spin,
     // the models
     rig_told,
@@ -213,10 +213,11 @@ impl GSSimRigPicture {
             .unwrap_or_default();
         if id != read::<StringName>(&rig, &k._shown) {
             self.told.set(Told::default());
-            rig.call(
-                &k._weapon_shown,
-                &[id.to_variant(), def.cloned().to_variant()],
-            );
+            if aw {
+                aw_view::weapon_shown(&mut rig, id.clone(), def.cloned());
+            } else {
+                rig.call(&k._weapon_shown, &vslice![id, def.cloned()]);
+            }
             view = held::<Object>(&rig, &k._view);
         }
         let mut world = held::<Object>(&rig, &k._world);
@@ -362,7 +363,7 @@ impl GSSimRigPicture {
         if self.rounds.get().is_some_and(|was| now > was)
             && let Some(fx) = fx
         {
-            let at = rig.call(&k._listen_at, &[]);
+            let at = aw_view::listen(rig);
             if aw {
                 fx.call(&k.play_reload_shell, &[at, hand.def.get(&k.id)]);
             } else {
@@ -386,7 +387,7 @@ impl GSSimRigPicture {
             return;
         }
         if let Some(part) = self.turn_barrels(want, SPIN_DT, k) {
-            let at = rig.call(&k._listen_at, &[]);
+            let at = aw_view::listen(rig);
             fx.call(&k.play_spin, &[part.to_variant(), at]);
         }
     }
@@ -420,25 +421,38 @@ fn tell_view(
     k: &Keys,
 ) {
     if aw && was.is_none_or(|w| w.spent != now.spent) {
-        view.call(&k.set_spent, &[now.spent.to_variant()]);
+        if aw_view::view_owns(view, aw_view::SPENT) {
+            view.call(&k.set_spent, &[now.spent.to_variant()]);
+        } else {
+            view.set("_spent", &now.spent.to_variant());
+        }
     }
     if was.is_none_or(|w| w.deploy != now.deploy) {
-        let [fraction, per_tick] = now.deploy.map(|n| n.to_variant());
-        if aw {
-            view.call(&k.on_deploy, &[fraction, per_tick]);
+        #[cfg(feature = "world_hold")]
+        if aw && !aw_view::view_owns(view, aw_view::DEPLOY) {
+            aw_view::deploy(view, now.deploy[0], now.deploy[1]);
         } else {
-            view.call(&k.on_deploy, &[fraction]);
+            deploy_script(view, now, aw, k);
         }
+        #[cfg(not(feature = "world_hold"))]
+        deploy_script(view, now, aw, k);
     }
     if running || was.is_none_or(|w| w.reload != now.reload || w.rounds != now.rounds) {
-        let [fraction, per_tick] = now.reload.map(|n| n.to_variant());
-        if aw {
-            view.call(&k.on_reload, &[fraction, per_tick, now.rounds.to_variant()]);
+        #[cfg(feature = "world_hold")]
+        if aw && !aw_view::view_owns(view, aw_view::RELOAD) {
+            aw_view::reload(view, now.reload[0], now.reload[1], now.rounds);
         } else {
-            view.call(&k.on_reload, &[fraction]);
+            reload_script(view, now, aw, k);
         }
+        #[cfg(not(feature = "world_hold"))]
+        reload_script(view, now, aw, k);
     }
     if was.is_none_or(|w| w.charge != now.charge) {
+        #[cfg(all(feature = "world_hold", feature = "present"))]
+        if aw && !aw_view::view_owns(view, aw_view::CHARGE) {
+            aw_view::charge(view, now.charge[0], now.charge[1]);
+            return;
+        }
         let [fraction, strain] = now.charge.map(|n| n.to_variant());
         if aw {
             view.call(&k.on_charge, &[fraction, strain]);
@@ -448,14 +462,58 @@ fn tell_view(
     }
 }
 
+fn deploy_script(view: &mut Gd<Object>, now: &View, aw: bool, k: &Keys) {
+    let [fraction, per_tick] = now.deploy.map(|n| n.to_variant());
+    if aw {
+        view.call(&k.on_deploy, &[fraction, per_tick]);
+    } else {
+        view.call(&k.on_deploy, &[fraction]);
+    }
+}
+
+fn reload_script(view: &mut Gd<Object>, now: &View, aw: bool, k: &Keys) {
+    let [fraction, per_tick] = now.reload.map(|n| n.to_variant());
+    if aw {
+        view.call(&k.on_reload, &[fraction, per_tick, now.rounds.to_variant()]);
+    } else {
+        view.call(&k.on_reload, &[fraction]);
+    }
+}
+
 fn tell_world(world: &mut Gd<Object>, now: World, was: Option<World>, aw: bool, k: &Keys) {
     if aw && was.is_none_or(|w| w.spent != now.spent) {
+        #[cfg(feature = "world_hold")]
+        if !aw_view::world_owns(world, aw_view::SPENT) {
+            if now.spent || world.get("_spent").booleanize() {
+                world.set("_spent", &now.spent.to_variant());
+                if let Ok(mut node) = world.clone().try_cast::<Node3D>() {
+                    crate::aw_world_ticks::show(&mut node, !now.spent);
+                }
+            }
+        } else {
+            world.call(&k.set_spent, &[now.spent.to_variant()]);
+        }
+        #[cfg(not(feature = "world_hold"))]
         world.call(&k.set_spent, &[now.spent.to_variant()]);
     }
     if was.is_none_or(|w| w.switching != now.switching) {
+        #[cfg(feature = "world_hold")]
+        if aw && !aw_view::world_owns(world, aw_view::SWITCH) {
+            aw_view::switching(world, now.switching);
+        } else {
+            world.call(&k.on_switching, &[now.switching.to_variant()]);
+        }
+        #[cfg(not(feature = "world_hold"))]
         world.call(&k.on_switching, &[now.switching.to_variant()]);
     }
     if was.is_none_or(|w| w.reloading != now.reloading) {
+        #[cfg(feature = "world_hold")]
+        if aw && !aw_view::world_owns(world, aw_view::WORLD_RELOAD) {
+            aw_view::reloading(world, now.reloading);
+        } else {
+            world.call(&k.on_reloading, &[now.reloading.to_variant()]);
+        }
+        #[cfg(not(feature = "world_hold"))]
         world.call(&k.on_reloading, &[now.reloading.to_variant()]);
     }
 }

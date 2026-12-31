@@ -18,10 +18,8 @@ names!(Keys {
     _fx_origin_known,
     _empty_hand_shown,
     _empty_hand_art,
-    _listen_at,
     ads_rules,
     set_def_row,
-    set_sprinting,
     set_kick_params,
     _sprinting,
     equip,
@@ -62,7 +60,7 @@ pub(super) fn tell_sprint(rig: &Gd<Object>, on: &Variant) {
         if let Some(mut view) = held::<Object>(rig, &k._view)
             && view.get(&k._sprinting) != *on
         {
-            view.call(&k.set_sprinting, &[on.clone()]);
+            super::aw_view::sprint(&mut view, on);
         }
     });
 }
@@ -106,7 +104,7 @@ impl GSSimRigHooks {
 
     /// The class's `spread_aim`, `spread_hip` and `recoil_aim` for ballistics that set none of their own.
     #[func]
-    fn class_preset(b: Gd<Object>, def: Gd<Object>) -> Vector3 {
+    pub(super) fn class_preset(b: Gd<Object>, def: Gd<Object>) -> Vector3 {
         crate::calls::hit("GSSimRigHooks.class_preset");
         KEYS.with(|k| {
             let Ok(mut accuracy) = godot::tools::try_load::<GDScript>(ACCURACY) else {
@@ -132,7 +130,7 @@ impl GSSimRigHooks {
 
     /// The weapon in hand changed: the models, the aim row and the equip sound. `table` is the art table.
     #[func]
-    fn weapon_shown(
+    pub(super) fn weapon_shown(
         mut rig: Gd<Object>,
         id: StringName,
         def: Option<Gd<Object>>,
@@ -187,7 +185,7 @@ impl GSSimRigHooks {
                         .call(&k.has, &[k.thrown.to_variant()])
                         .booleanize()
                 });
-                let at = rig.call(&k._listen_at, &[]);
+                let at = super::aw_view::listen(&mut rig);
                 fx.call(&k.play_equip, &[at, thrown.to_variant(), id.to_variant()]);
             }
         });

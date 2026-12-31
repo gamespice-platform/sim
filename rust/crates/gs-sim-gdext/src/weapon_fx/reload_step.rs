@@ -318,6 +318,18 @@ fn deploy(pose: &mut Gd<Object>, fraction: f64, k: &StepNames) {
         write(pose, &k.holstering, false);
     }
     write(pose, &k.pose_deploy, next);
+    if next < 1.0 {
+        let inspect = pose.get("_inspect").to::<f64>();
+        if inspect < 1.0 {
+            pose.set("_inspect", &inspect.max(0.0).to_variant());
+            let weight = pose.get("_inspect_weight").to::<f64>().min(0.999);
+            pose.set("_inspect_weight", &weight.to_variant());
+        }
+    }
+}
+
+pub(crate) fn set_deploy(pose: &mut Gd<Object>, fraction: f64) {
+    KEYS.with(|k| deploy(pose, fraction, k));
 }
 
 #[derive(GodotClass)]
@@ -328,7 +340,7 @@ pub struct GSSimViewReloadStep {}
 impl GSSimViewReloadStep {
     /// The view's reload at the share `f` the simulation set.
     #[func]
-    fn step(mut view: Gd<Node3D>, f: f64) {
+    pub(crate) fn step(mut view: Gd<Node3D>, f: f64) {
         crate::calls::hit("GSSimViewReloadStep.step");
         KEYS.with(|k| step(&mut view, f, k));
     }
@@ -356,7 +368,7 @@ impl GSSimViewReloadStep {
 
     /// Shows the loaded round and the spent tubes for the rounds in the gun.
     #[func]
-    fn rounds(view: Gd<Node3D>) {
+    pub(crate) fn rounds(view: Gd<Node3D>) {
         crate::calls::hit("GSSimViewReloadStep.rounds");
         KEYS.with(|k| show_rounds(&view, k));
     }

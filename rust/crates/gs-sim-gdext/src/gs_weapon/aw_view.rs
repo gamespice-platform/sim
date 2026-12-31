@@ -1,0 +1,457 @@
+//! Native handoff from an arena weapon rig to the view and world models it drives.
+use super::picture::GSSimRigPicture;
+use crate::stock::Stock;
+use godot::prelude::*;
+
+type Obj = Gd<Object>;
+pub(super) const SPENT: u32 = 1;
+pub(super) const DEPLOY: u32 = 2;
+pub(super) const RELOAD: u32 = 4;
+pub(super) const CHARGE: u32 = 8;
+const SPRINT: u32 = 16;
+const DRIVE: u32 = 32;
+pub(super) const SWITCH: u32 = 2;
+pub(super) const WORLD_RELOAD: u32 = 4;
+static VIEW: Stock = Stock::new(
+    "aw_view_model.gd",
+    &[
+        "set_spent",
+        "on_deploy",
+        "on_reload",
+        "on_charge",
+        "set_sprinting",
+        "drive",
+    ],
+);
+static WORLD: Stock = Stock::new(
+    "aw_world_model.gd",
+    &["set_spent", "on_switching", "on_reloading"],
+);
+static RIG: Stock = Stock::new(
+    "aw_weapon_rig.gd",
+    &[
+        "current_art",
+        "drive_view",
+        "_listen_at",
+        "_weapon_shown",
+        "_show_fitting",
+        "_class_preset",
+    ],
+);
+static ART: Stock = Stock::new(
+    "aw_weapon_visual.gd",
+    &["hip_muzzle", "view_transform", "orientation"],
+);
+
+pub(super) fn view_owns(view: &Obj, hook: u32) -> bool {
+    !VIEW.extends(view) || VIEW.own(view) & hook != 0
+}
+
+pub(super) fn world_owns(world: &Obj, hook: u32) -> bool {
+    !WORLD.extends(world) || WORLD.own(world) & hook != 0
+}
+
+pub(super) fn sprint(view: &mut Obj, on: &Variant) {
+    if view_owns(view, SPRINT) {
+        view.call("set_sprinting", &[on.clone()]);
+    } else {
+        view.set("_sprinting", on);
+    }
+}
+
+pub(super) fn drive(
+    view: &mut Obj,
+    look: Vector2,
+    speed: f64,
+    floor: bool,
+    crouch: bool,
+    strafe: f64,
+) {
+    view.set("_strafe_given", &strafe.to_variant());
+    view.set("_look", &look.to_variant());
+    view.set("_speed", &speed.to_variant());
+    view.set("_on_floor", &floor.to_variant());
+    view.set("_crouched", &crouch.to_variant());
+}
+
+fn finite(value: f64, otherwise: f64) -> f64 {
+    if value.is_finite() { value } else { otherwise }
+}
+
+#[cfg(feature = "world_hold")]
+pub(super) fn deploy(view: &mut Obj, fraction: f64, per_tick: f64) {
+    let base = finite(fraction, 1.0);
+    view.set("_deploy_base", &base.to_variant());
+    view.set("_deploy_per_tick", &finite(per_tick, 0.0).to_variant());
+    if let Ok(mut pose) = view.get("_pose").try_to::<Obj>() {
+        crate::weapon_fx::reload_step::set_deploy(&mut pose, base);
+    }
+}
+
+#[cfg(feature = "world_hold")]
+pub(super) fn reload(view: &mut Obj, fraction: f64, per_tick: f64, rounds: i64) {
+    use crate::weapon_fx::reload_step::GSSimViewReloadStep;
+    let base = finite(fraction, 0.0).clamp(0.0, 1.0);
+    if rounds >= 0 {
+        view.set("_rounds_in", &rounds.to_variant());
+    }
+    view.set("_reload_base", &base.to_variant());
+    view.set(
+        "_reload_per_tick",
+        &finite(per_tick, 0.0).max(0.0).to_variant(),
+    );
+    if let Ok(node) = view.clone().try_cast::<Node3D>() {
+        GSSimViewReloadStep::step(node, base);
+    }
+}
+
+#[cfg(all(feature = "world_hold", feature = "present"))]
+pub(super) fn charge(view: &mut Obj, fraction: f64, strain: f64) {
+    use crate::grenade_pin::GSSimGrenadePin;
+    let Ok(mut pose) = view.get("_pose").try_to::<Obj>() else {
+        return;
+    };
+    let thrown = view.get("_art").try_to::<Obj>().is_ok_and(|a| {
+        a.get("pose")
+            .try_to::<StringName>()
+            .is_ok_and(|p| p == "thrown")
+    });
+    let strain = if thrown {
+        0.0
+    } else {
+        finite(strain, 0.0).clamp(0.0, 1.0)
+    };
+    pose.set("_strain", &strain.to_variant());
+    if thrown {
+        let windup = if fraction.is_finite() && fraction > 0.0 {
+            (fraction / 0.1).min(1.0)
+        } else {
+            -1.0
+        };
+        view.set("_cook_windup", &windup.to_variant());
+        if windup > 0.0
+            && let Ok(pin) = view.get("_pin").try_to::<Obj>()
+            && let Ok(mut native) = pin.get("_native").try_to::<Gd<GSSimGrenadePin>>()
+        {
+            native.bind_mut().pull();
+        }
+        let shown = windup.max(view.get("_game_windup").to::<f64>());
+        pose.set("_windup_target", &shown.to_variant());
+        return;
+    }
+    if fraction.is_finite() {
+        let target = fraction.clamp(0.0, 1.0);
+        pose.set("_charge_target", &target.to_variant());
+        let shown = target.max(pose.get("_charge").to::<f64>());
+        pose.set("_charge", &shown.to_variant());
+    }
+    let mut fx = view.get("_charge_fx").try_to::<Gd<Node3D>>().ok();
+    if fx.is_none()
+        && fraction > 0.0
+        && view.get("_built").booleanize()
+        && let Ok(mut factory) = view.get("_charge_type").try_to::<Obj>()
+        && let Ok(mut node) = factory
+            .call(
+                "new",
+                &[
+                    view.get("view_layer"),
+                    view.callable("is_scoped").to_variant(),
+                ],
+            )
+            .try_to::<Gd<Node3D>>()
+    {
+        node.set_name("ChargeFx");
+        node.set("follow", &view.callable("muzzle_transform").to_variant());
+        view.clone().cast::<Node>().add_child(&node);
+        view.set("_charge_fx", &node.to_variant());
+        fx = Some(node);
+    }
+    if let Some(fx) = fx {
+        charge_fx(fx, fraction);
+    }
+}
+
+#[cfg(feature = "world_hold")]
+fn charge_fx(mut fx: Gd<Node3D>, fraction: f64) {
+    use crate::weapon_fx::charge::GSSimChargeFx;
+    let Ok(mut ball) = fx.get("_drawn").try_to::<Gd<GSSimChargeFx>>() else {
+        return;
+    };
+    if fraction > 0.0 {
+        if fx.get("_ball").is_nil() {
+            fx.call("_build", &[]);
+        }
+        fx.set_process(true);
+    }
+    if ball
+        .bind_mut()
+        .charge_to(fx.clone(), fraction, fx.get("follow").to())
+    {
+        fx.emit_signal("fizzled", &[]);
+    }
+}
+
+pub(super) fn art_table(rig: &Obj) -> Option<VarDictionary> {
+    let mut table = rig.get("_art_table").try_to::<Obj>().ok()?;
+    let mut rows = table.get("_table").to::<VarDictionary>();
+    if rows.is_empty() || table.get("_built_pending").booleanize() {
+        rows = table.call("table", &[]).to();
+    }
+    Some(rows)
+}
+
+pub(super) fn current_art(rig: &Obj, def: Option<&Obj>) -> Option<Obj> {
+    if !RIG.extends(rig) || RIG.own(rig) & 1 != 0 {
+        return rig.clone().call("current_art", &[]).try_to().ok();
+    }
+    art_table(rig)?.get(&def?.get("id"))?.try_to().ok()
+}
+
+pub(super) fn weapon_shown(rig: &mut Obj, id: StringName, def: Option<Obj>) {
+    if !RIG.extends(rig) || RIG.own(rig) & 8 != 0 {
+        rig.call("_weapon_shown", &vslice![id, def]);
+        return;
+    }
+    if let Some(table) = art_table(rig) {
+        super::rig_hooks::GSSimRigHooks::weapon_shown(rig.clone(), id, def, table);
+    }
+}
+
+pub(super) fn listen(rig: &mut Obj) -> Variant {
+    if !RIG.extends(rig) || RIG.own(rig) & 4 != 0 {
+        return rig.call("_listen_at", &[]);
+    }
+    rig.get("_player")
+        .try_to::<Gd<Node3D>>()
+        .map_or(Vector3::ZERO, |player| player.get_global_position())
+        .to_variant()
+}
+
+pub(super) fn class_preset(rig: &mut Obj, b: &Obj, def: &Obj) -> Vector3 {
+    if !RIG.extends(rig) || RIG.own(rig) & 32 != 0 {
+        return rig.call("_class_preset", &vslice![b, def]).to();
+    }
+    super::rig_hooks::GSSimRigHooks::class_preset(b.clone(), def.clone())
+}
+
+#[cfg(feature = "world_hold")]
+pub(super) fn hip(art: &Obj, fitting: Option<Obj>) -> Option<Vector3> {
+    if !ART.extends(art) || ART.own(art) != 0 {
+        return art
+            .clone()
+            .call("hip_muzzle", &[fitting.to_variant()])
+            .try_to()
+            .ok();
+    }
+    let forward = art.get("model_forward").to::<Vector3>();
+    let mut local = art.get("muzzle_socket").to::<Vector3>();
+    if !local.is_finite() {
+        let mut distance = art.get("muzzle_distance").to::<f64>();
+        if distance <= 0.0 {
+            let mut models = godot::tools::try_load::<godot::classes::GDScript>(
+                "res://addons/fc_weapons/art/aw_model_cache.gd",
+            )
+            .ok()?;
+            distance = models
+                .call(
+                    "muzzle_distance",
+                    &[art.get("model_path"), forward.to_variant()],
+                )
+                .to();
+        }
+        if let Some(fitting) = fitting {
+            let mut dress = godot::tools::try_load::<godot::classes::GDScript>(
+                "res://addons/fc_weapons/view/aw_attachment_dress.gd",
+            )
+            .ok()?;
+            let reach = dress
+                .call("muzzle_reach", &vslice![art, fitting])
+                .to::<f64>();
+            distance = distance.max(reach);
+        }
+        local = forward.normalized() * distance as f32 + art.get("muzzle_offset").to::<Vector3>();
+    }
+    let orientation = crate::weapon_fx::aim::orientation(forward);
+    let rotation = crate::weapon_fx::aim::degrees(art.get("view_rotation").to());
+    let scale = art.get("view_scale").to::<f64>();
+    let basis = (orientation * rotation).scaled(Vector3::ONE * scale as f32);
+    Some(basis * local + art.get("view_offset").to::<Vector3>())
+}
+
+#[cfg(feature = "world_hold")]
+fn carry(world: &mut Obj) {
+    let current = world.get("_carry");
+    let script = world.get_script();
+    let enabled = script
+        .as_ref()
+        .is_some_and(|s| s.get("person_carry").booleanize());
+    let cached = script
+        .as_ref()
+        .is_some_and(|s| s.get("person_cache").booleanize());
+    let owner = world.get("_owner_cache").try_to::<Obj>().ok();
+    let known = owner
+        .as_ref()
+        .is_some_and(|person| person.get("carry") == current);
+    if !enabled
+        && current.is_nil()
+        && world
+            .get("_carry_for")
+            .try_to::<StringName>()
+            .is_ok_and(|name| name == "off")
+    {
+        return;
+    }
+    if !enabled || !cached || !known || world.get("_carry_for") != world.get("_id") {
+        // New carrier or weapon: bind its class and kick, then the pose flags.
+        world.call("_tell_carry", &[]);
+        return;
+    }
+    let Ok(mut carry) = current.try_to::<Obj>() else {
+        return;
+    };
+    for (name, flag, prior) in [
+        ("switching", "_switching", "_told_switching"),
+        ("reloading", "_reloading", "_told_reloading"),
+    ] {
+        let value = world.get(flag).booleanize();
+        let state = i64::from(value);
+        if world.get(prior).to::<i64>() != state {
+            world.set(prior, &state.to_variant());
+            carry.set(name, &value.to_variant());
+        }
+    }
+}
+
+#[cfg(feature = "world_hold")]
+pub(super) fn switching(world: &mut Obj, on: bool) {
+    world.set("_switching", &on.to_variant());
+    carry(world);
+    if world.get("hide_while_switching").booleanize() {
+        world.set("visible", &(!on).to_variant());
+    }
+}
+
+#[cfg(feature = "world_hold")]
+pub(super) fn reloading(world: &mut Obj, on: bool) {
+    use crate::world_awake::GSSimWorldAwake;
+    let was = world.get("_reloading").booleanize();
+    let owner = world.get("_awake_by").try_to::<Obj>().ok();
+    if was && !on && owner.is_some() {
+        world.call("_pull_awake", &[]);
+    }
+    if was != on {
+        let elapsed = world.get("_reload_time").to::<f64>();
+        let period = world.get("_reload_period").to::<f64>();
+        if on || elapsed >= 0.7 * period {
+            world.set("_seated_in", &(!on).to_variant());
+            if let Ok(mut seated) = world.get("_seated").try_to::<Gd<Node3D>>() {
+                seated.set_visible(!on);
+            }
+        }
+        if on {
+            world.set("_reload_time", &0.0f64.to_variant());
+            let period = world.call("_cycle_seconds", &[]);
+            world.set("_reload_period", &period);
+            world.call("_detach_magazine", &[]);
+            world.call("_open_sequence", &[]);
+            if world.get("reload_heard").booleanize() {
+                world.call("_hear_reload", &[]);
+            }
+        } else if world.get("_seq_slot").to::<i64>() >= 0 {
+            world.call("_close_sequence", &[]);
+            world.call("_rest_support", &[]);
+        }
+        if let Some(owner) = owner.as_ref()
+            && let Ok(mut awake) = owner.get("awake").try_to::<Gd<GSSimWorldAwake>>()
+        {
+            awake.bind_mut().set_reloading(
+                world.get("_awake_slot").to(),
+                on,
+                world.get("_reload_period").to(),
+            );
+        } else {
+            world.call("_wake", &[]);
+        }
+    }
+    world.set("_reloading", &on.to_variant());
+    if !world.get("_tick_wanted").booleanize() {
+        world.call("_run_stopped", &[]);
+    }
+    if !world.get("_awake_by").is_nil() {
+        world.call("_tell_parts", &[]);
+    }
+    carry(world);
+}
+
+#[godot_api(secondary)]
+impl GSSimRigPicture {
+    #[cfg(feature = "world_hold")]
+    #[func]
+    fn world_switching(mut world: Obj, on: bool) {
+        switching(&mut world, on);
+    }
+
+    #[cfg(feature = "world_hold")]
+    #[func]
+    fn world_reloading(mut world: Obj, on: bool) {
+        reloading(&mut world, on);
+    }
+
+    #[func]
+    pub(crate) fn drive_view(
+        mut rig: Obj,
+        look: Vector2,
+        speed: f64,
+        floor: bool,
+        crouch: bool,
+        strafe: f64,
+    ) {
+        if !strafe.is_nan() {
+            rig.set("_drive_strafe", &strafe.to_variant());
+        }
+        let Ok(mut view) = rig.get("_view").try_to::<Obj>() else {
+            return;
+        };
+        if view_owns(&view, DRIVE) {
+            view.call("drive", &vslice![look, speed, floor, crouch, strafe]);
+        } else {
+            drive(&mut view, look, speed, floor, crouch, strafe);
+        }
+    }
+
+    #[func]
+    fn drive_model(
+        mut view: Obj,
+        look: Vector2,
+        speed: f64,
+        floor: bool,
+        crouch: bool,
+        strafe: f64,
+    ) {
+        drive(&mut view, look, speed, floor, crouch, strafe);
+    }
+
+    #[cfg(feature = "world_hold")]
+    #[func]
+    fn deploy_view(mut view: Obj, fraction: f64, per_tick: f64) {
+        deploy(&mut view, fraction, per_tick);
+    }
+
+    #[cfg(feature = "world_hold")]
+    #[func]
+    fn reload_view(mut view: Obj, fraction: f64, per_tick: f64, rounds: i64) {
+        reload(&mut view, fraction, per_tick, rounds);
+    }
+
+    #[cfg(all(feature = "world_hold", feature = "present"))]
+    #[func]
+    fn charge_view(mut view: Obj, fraction: f64, strain: f64) {
+        charge(&mut view, fraction, strain);
+    }
+
+    #[cfg(feature = "world_hold")]
+    #[func]
+    fn set_charge(fx: Gd<Node3D>, fraction: f64) {
+        charge_fx(fx, fraction);
+    }
+}

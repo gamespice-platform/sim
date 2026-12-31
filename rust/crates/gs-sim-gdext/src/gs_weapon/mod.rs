@@ -1,6 +1,7 @@
 //! GameSpice Weapon's per-tick and per-shot code.
 
 mod arsenal;
+mod aw_view;
 mod behaviour;
 mod bridge;
 pub(crate) mod carry;
@@ -14,6 +15,7 @@ mod net_pull;
 pub(crate) use net_pull::GSSimWeaponPull;
 mod outcome;
 mod picture;
+pub(crate) use picture::GSSimRigPicture;
 mod record;
 mod rig;
 pub(crate) use rig::GSSimRigIdle;
