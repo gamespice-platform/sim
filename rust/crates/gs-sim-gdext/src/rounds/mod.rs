@@ -265,7 +265,12 @@ impl GSSimRoundFrame {
 
     /// One recorded frame of the killcam: a row for each player by its id as text.
     #[func]
-    fn shot(&self, players: AnyArray, networked: bool, own: Option<Obj>) -> VarDictionary {
+    pub(crate) fn shot(
+        &self,
+        players: AnyArray,
+        networked: bool,
+        own: Option<Obj>,
+    ) -> VarDictionary {
         crate::calls::hit("GSSimRoundFrame.shot");
         self.record(&players, networked, own.map(|own| own.instance_id()))
     }
@@ -276,7 +281,7 @@ impl GSSimRoundFrame {
     /// there, its eye, the [param victim]'s chest or null, and what else the subject's row carried.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn replay(
+    pub(crate) fn replay(
         &mut self,
         players: AnyArray,
         from: VarDictionary,

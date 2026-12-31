@@ -746,6 +746,8 @@ impl GSSimNetBehaviourNode {
         if crate::gs_net::airdrift::player_update(&behaviour, 0, 0) {
             return;
         }
+        #[cfg(all(feature="brain",feature="decks",feature="motor",feature="volumes",feature="players",feature="weapon",feature="killview",feature="events",feature="present",feature="hull_view",feature="rank",feature="doors",feature="crowd",feature="net_core",feature="net_bits",feature="snapshot",feature="net_pack",feature="weapon_net",feature="interp"))]
+        if crate::smash::net::player_update(&behaviour,0,0){return}
         if !crate::zz_ticks::net::player_update(&behaviour, 0, 0) {
             crate::body_mirror::pull_one(&mut behaviour);
         }

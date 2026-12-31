@@ -254,7 +254,7 @@ impl GSSimVoteTick {
     /// One tick of [param game], a `GSVoteRoundGame`: its director, its ballot's feed, the game's own work and the
     /// seconds this map ran, until its ballot is due.
     #[func(gd_self)]
-    fn round_game(this: Gd<Self>, mut game: Obj, delta: f64) {
+    pub(crate) fn round_game(this: Gd<Self>, mut game: Obj, delta: f64) {
         crate::calls::hit("GSSimVoteTick.round_game");
         let Some(director) = obj(&game, "director") else {
             return;

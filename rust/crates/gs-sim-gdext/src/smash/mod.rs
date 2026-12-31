@@ -68,3 +68,92 @@ mod world;
     feature = "interp"
 ))]
 pub(crate) mod net;
+
+#[cfg(all(
+    feature = "brain",
+    feature = "decks",
+    feature = "motor",
+    feature = "volumes",
+    feature = "players",
+    feature = "weapon",
+    feature = "killview",
+    feature = "events",
+    feature = "present",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "doors",
+    feature = "crowd",
+    feature = "net_core",
+    feature = "net_bits",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net",
+    feature = "interp"
+))]
+mod camera;
+#[cfg(all(
+    feature = "brain",
+    feature = "decks",
+    feature = "motor",
+    feature = "volumes",
+    feature = "players",
+    feature = "weapon",
+    feature = "killview",
+    feature = "events",
+    feature = "present",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "doors",
+    feature = "crowd",
+    feature = "net_core",
+    feature = "net_bits",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net",
+    feature = "interp"
+))]
+mod frame;
+#[cfg(all(
+    feature = "brain",
+    feature = "decks",
+    feature = "motor",
+    feature = "volumes",
+    feature = "players",
+    feature = "weapon",
+    feature = "killview",
+    feature = "events",
+    feature = "present",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "doors",
+    feature = "crowd",
+    feature = "net_core",
+    feature = "net_bits",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net",
+    feature = "interp"
+))]
+mod input;
+#[cfg(all(
+    feature = "brain",
+    feature = "decks",
+    feature = "motor",
+    feature = "volumes",
+    feature = "players",
+    feature = "weapon",
+    feature = "killview",
+    feature = "events",
+    feature = "present",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "doors",
+    feature = "crowd",
+    feature = "net_core",
+    feature = "net_bits",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net",
+    feature = "interp"
+))]
+pub(crate) mod module;

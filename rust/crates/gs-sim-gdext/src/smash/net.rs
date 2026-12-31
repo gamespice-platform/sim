@@ -12,7 +12,7 @@ use godot::builtin::AnyArray;
 use godot::prelude::*;
 use gs_sim_snapshot::Writer;
 
-static BRIDGE: Stock = Stock::new(
+pub(super) static BRIDGE: Stock = Stock::new(
     "sc_net_bridge.gd",
     &[
         "ensure_game_ticked",

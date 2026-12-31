@@ -65,7 +65,7 @@ pub(crate) fn wanted(mut quota: Obj, humans: i64, slots: i64) -> i64 {
     count.max(0)
 }
 
-fn roster(module: &mut Obj) {
+pub(crate) fn roster(module: &mut Obj) {
     let (Some(game), Some(mut bridge), Some(quota)) = (
         child(module, "game"),
         child(module, "bridge"),
