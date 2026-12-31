@@ -615,6 +615,25 @@ fn stock_muzzle(model: &Gd<Node3D>, k: &Keys) -> Transform3D {
 }
 
 /// `AwModelCache.muzzle_distance`, measured by the script once per model.
+pub(super) fn local_muzzle(model: &Gd<Node3D>, art: &Gd<Object>) -> Vector3 {
+    KEYS.with(|k| {
+        let forward = art.get("model_forward").to::<Vector3>();
+        let distance = art.get("muzzle_distance").to::<f64>();
+        let distance = if distance > 0.0 {
+            distance
+        } else {
+            length(art, forward, k)
+        };
+        let reach = model
+            .get("_dressed")
+            .to::<VarDictionary>()
+            .get("reach")
+            .map_or(0.0, |v| v.to::<f64>());
+        forward.normalized_or_zero() * distance.max(reach) as f32
+            + art.get("muzzle_offset").to::<Vector3>()
+    })
+}
+
 fn length(art: &Gd<Object>, forward: Vector3, k: &Keys) -> f64 {
     let path = read::<GString>(art, &k.model_path);
     let axis = forward.to_array().map(f32::to_bits);

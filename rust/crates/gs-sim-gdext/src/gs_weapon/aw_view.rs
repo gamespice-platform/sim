@@ -637,13 +637,13 @@ pub(crate) fn reloading(world: &mut Obj, on: bool) {
             world.set("_reload_time", &0.0f64.to_variant());
             let period = cycle_seconds(world).to_variant();
             world.set("_reload_period", &period);
-            world.call("_detach_magazine", &[]);
-            world.call("_open_sequence", &[]);
+            super::watched::detach(&mut model);
+            super::watched::open(&mut model);
             if world.get("reload_heard").booleanize() {
-                world.call("_hear_reload", &[]);
+                super::watched::hear(&mut model);
             }
         } else if world.get("_seq_slot").to::<i64>() >= 0 {
-            world.call("_close_sequence", &[]);
+            super::watched::close(&mut model);
             world.call("_rest_support", &[]);
         }
         if let Some(owner) = owner.as_ref()

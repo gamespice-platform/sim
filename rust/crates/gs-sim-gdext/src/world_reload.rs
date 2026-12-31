@@ -193,7 +193,7 @@ impl GSSimWorldReload {
     /// scales the built parts. With [param per_round] the sequence is one round and repeats. Gives the slot.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn open(
+    pub(crate) fn open(
         &mut self,
         model: Gd<Node3D>,
         holder: Gd<Node3D>,
@@ -237,7 +237,13 @@ impl GSSimWorldReload {
 
     /// The gun's own magazine [param mag], seated at [param seated] and carried by [param carried].
     #[func]
-    fn set_own(&mut self, slot: i64, mag: Gd<Node3D>, seated: Transform3D, carried: Transform3D) {
+    pub(crate) fn set_own(
+        &mut self,
+        slot: i64,
+        mag: Gd<Node3D>,
+        seated: Transform3D,
+        carried: Transform3D,
+    ) {
         crate::calls::hit("GSSimWorldReload.set_own");
         if let Some(s) = self.slot(slot) {
             s.own = Some(OwnMagazine {
@@ -250,7 +256,13 @@ impl GSSimWorldReload {
 
     /// The support arm, as [method GSSimWorldSettled.set_arm]: the hand is pulled in to what it reaches.
     #[func]
-    fn set_arm(&mut self, slot: i64, skeleton: Gd<Skeleton3D>, shoulder: i32, rest: f64) {
+    pub(crate) fn set_arm(
+        &mut self,
+        slot: i64,
+        skeleton: Gd<Skeleton3D>,
+        shoulder: i32,
+        rest: f64,
+    ) {
         crate::calls::hit("GSSimWorldReload.set_arm");
         if let Some(s) = self.slot(slot) {
             s.arm = Some(Arm {
@@ -263,7 +275,7 @@ impl GSSimWorldReload {
 
     /// The feed cover [param lid], hinged at [param pivot] and [param open] degrees fully open.
     #[func]
-    fn set_cover(&mut self, slot: i64, lid: Gd<Node3D>, pivot: Vector3, open: f64) {
+    pub(crate) fn set_cover(&mut self, slot: i64, lid: Gd<Node3D>, pivot: Vector3, open: f64) {
         crate::calls::hit("GSSimWorldReload.set_cover");
         if let Some(s) = self.slot(slot) {
             s.cover = Some(Cover {
@@ -278,7 +290,13 @@ impl GSSimWorldReload {
     /// The optic mount the cover carries: [param rest] with the cover shut, [param body] the cover's parent in the
     /// mount's space.
     #[func]
-    fn set_optic(&mut self, slot: i64, mount: Gd<Node3D>, rest: Transform3D, body: Transform3D) {
+    pub(crate) fn set_optic(
+        &mut self,
+        slot: i64,
+        mount: Gd<Node3D>,
+        rest: Transform3D,
+        body: Transform3D,
+    ) {
         crate::calls::hit("GSSimWorldReload.set_optic");
         if let Some(cover) = self.slot(slot).and_then(|s| s.cover.as_mut()) {
             cover.optic = Some((mount.instance_id(), rest, body));
@@ -287,7 +305,7 @@ impl GSSimWorldReload {
 
     /// A drum, cylinder or break-open barrels turning about the line along [param axis] (unit) through [param pivot].
     #[func]
-    fn set_drum(
+    pub(crate) fn set_drum(
         &mut self,
         slot: i64,
         drum: Gd<Node3D>,
@@ -308,7 +326,7 @@ impl GSSimWorldReload {
 
     /// The reload is over or the gun changed: parts away, magazine seated, hand let go.
     #[func]
-    fn close(&mut self, slot: i64) {
+    pub(crate) fn close(&mut self, slot: i64) {
         crate::calls::hit("GSSimWorldReload.close");
         if let Some(s) = self.slots.get_mut(slot as usize).and_then(Option::take) {
             s.close(&self.grip);

@@ -56,7 +56,7 @@ impl GSSimFeedCover {
     /// Takes the cover of `weapon` off its seat, a node of its own named by `row` (`material`): the library swings it about
     /// the row's `hinge` and carries the optic from the place kept here.
     #[func]
-    fn lift(weapon: Option<Gd<Node3D>>, row: VarDictionary) {
+    pub(crate) fn lift(weapon: Option<Gd<Node3D>>, row: VarDictionary) {
         crate::calls::hit("GSSimFeedCover.lift");
         if let Some(weapon) = weapon {
             lift_cover(&weapon, &row);
@@ -65,7 +65,7 @@ impl GSSimFeedCover {
 
     /// Puts the cover of `weapon` back: the node hidden, the body and stock their own meshes again, the optic where it was.
     #[func]
-    fn seat(weapon: Option<Gd<Node3D>>) {
+    pub(crate) fn seat(weapon: Option<Gd<Node3D>>) {
         crate::calls::hit("GSSimFeedCover.seat");
         if let Some(weapon) = weapon {
             seat_cover(&weapon);

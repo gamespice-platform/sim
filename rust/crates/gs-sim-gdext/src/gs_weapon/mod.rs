@@ -18,6 +18,8 @@ pub(crate) mod grenade_effects;
 pub(crate) mod keys;
 mod loan;
 pub(crate) mod sounds;
+#[cfg(feature = "world_hold")]
+mod watched;
 pub(crate) mod zee;
 pub(crate) use fired::load_round;
 pub(crate) use tuned::rebuild;
