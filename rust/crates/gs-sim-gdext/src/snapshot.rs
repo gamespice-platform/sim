@@ -97,7 +97,7 @@ impl GSSimSnapshotCodec {
     /// The declarations, one `PackedFloat64Array` per `GSNetVar` in registration order. Returns
     /// how many of them the codec does itself (the rest stop it, and the script does them).
     #[func]
-    fn set_spec(&mut self, rows: VarArray) -> i64 {
+    pub(crate) fn set_spec(&mut self, rows: VarArray) -> i64 {
         crate::calls::hit("GSSimSnapshotCodec.set_spec");
         self.decls = rows
             .iter_shared()
@@ -111,7 +111,7 @@ impl GSSimSnapshotCodec {
 
     /// The writer script the declarations the codec does not do are written with.
     #[func]
-    fn set_writer(&mut self, script: Gd<Object>) {
+    pub(crate) fn set_writer(&mut self, script: Gd<Object>) {
         crate::calls::hit("GSSimSnapshotCodec.set_writer");
         self.script_writer = Some(script);
     }

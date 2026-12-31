@@ -807,3 +807,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 802 | Use native delivery client feedback and placement signals. |
 | 803 | Connect objective completion, CTF events and sweeps directly in Rust. |
 | 804 | Own replay playback, killcam input, avatar actions, trail emitters and disaster callbacks in Rust. |
+| 805 | Move network admission, ownership and behaviour codec setup into Rust. |

@@ -8,6 +8,8 @@ use godot::classes::Time;
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
+mod join;
+pub(crate) use join::{change_owner, register};
 static IDENTITY: Stock = Stock::new("gs_net_identity.gd", &["_on_unregistered"]);
 static BEHAVIOUR: Stock = Stock::new("gs_net_behaviour.gd", &["_net_removed"]);
 static REGISTRY: Stock = Stock::new(

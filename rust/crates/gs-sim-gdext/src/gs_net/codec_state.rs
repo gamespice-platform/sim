@@ -133,7 +133,12 @@ impl GSSimSnapshotCodec {
     /// What `set_spec`'s rows do not say, per declaration of `net_vars`: names, change handlers, rate limits; `groups`
     /// is `state_groups`. `hooks` is [direct reads, direct writes, `_net_state_applied` is listened to].
     #[func]
-    fn set_layout(&mut self, net_vars: AnyArray, groups: PackedByteArray, hooks: PackedByteArray) {
+    pub(crate) fn set_layout(
+        &mut self,
+        net_vars: AnyArray,
+        groups: PackedByteArray,
+        hooks: PackedByteArray,
+    ) {
         crate::calls::hit("GSSimSnapshotCodec.set_layout");
         let mut l = Layout::default();
         let on = |i: usize| hooks.as_slice().get(i).is_some_and(|v| *v != 0);
@@ -449,6 +454,94 @@ fn declaration(behaviour: &Gd<Object>, index: usize) -> Variant {
 #[class(base=Node,init,tool)]
 pub struct GSSimNetBehaviourNode {
     base: Base<Node>,
+}
+
+#[cfg(feature = "net_core")]
+pub(crate) fn bind(behaviour: &mut Gd<Object>, config: &Variant) {
+    use crate::stock::Stock;
+    static BEHAVIOUR: Stock = Stock::new(
+        "gs_net_behaviour.gd",
+        &[
+            "_register_net_vars",
+            "_net_read_property",
+            "_net_write_property",
+            "_net_state_applied",
+            "_overrides",
+            "listens_state_applied",
+        ],
+    );
+    static VAR: Stock = Stock::new("gs_net_var.gd", &["bind_config", "spec"]);
+    behaviour.set("_config", config);
+    if behaviour.get("_registered").booleanize() {
+        return;
+    }
+    behaviour.get("net_vars").call("clear", &[]);
+    let own = BEHAVIOUR.own(behaviour);
+    if own & 1 != 0 {
+        behaviour.call("_register_net_vars", &[]);
+    }
+    let Ok(vars) = behaviour.get("net_vars").try_to::<AnyArray>() else {
+        return;
+    };
+    let mut rows = VarArray::new();
+    for mut var in vars
+        .iter_shared()
+        .filter_map(|v| v.try_to::<Gd<Object>>().ok())
+    {
+        if VAR.own(&var) & 1 != 0 {
+            var.call("bind_config", std::slice::from_ref(config));
+        } else {
+            var.set("_config", config);
+        }
+        let row = if VAR.own(&var) & 2 != 0 {
+            var.call("spec", vslice![0i64])
+        } else {
+            crate::net_bits::var::spec_row(&var, 0).to_variant()
+        };
+        rows.push(&row);
+    }
+    let mut codec = GSSimSnapshotCodec::new_gd();
+    let hook = |behaviour: &mut Gd<Object>, name: &str, mask: u32| {
+        if own & 16 != 0 {
+            behaviour
+                .call("_overrides", vslice![StringName::from(name)])
+                .booleanize()
+        } else {
+            own & mask != 0
+        }
+    };
+    let read = hook(behaviour, "_net_read_property", 2);
+    let write = hook(behaviour, "_net_write_property", 4);
+    let listens = if own & 32 != 0 {
+        behaviour.call("listens_state_applied", &[]).booleanize()
+    } else {
+        let listens = hook(behaviour, "_net_state_applied", 8);
+        behaviour.set("_listens_state_applied", &i64::from(listens).to_variant());
+        listens
+    };
+    let hooks = PackedByteArray::from(&[u8::from(!read), u8::from(!write), u8::from(listens)][..]);
+    let groups = behaviour.get("state_groups").to::<PackedByteArray>();
+    {
+        let mut codec = codec.bind_mut();
+        codec.set_spec(rows);
+        if let Some(writer) = crate::game_frame::obj(behaviour, "_net_writer") {
+            codec.set_writer(writer);
+        }
+        codec.set_layout(vars, groups, hooks);
+    }
+    behaviour.set("_registered", &true.to_variant());
+    behaviour.set("_sim_codec", &codec.to_variant());
+    if let Some(mut statics) = crate::game_frame::obj(behaviour, "_net_statics") {
+        crate::net_glue::add(&mut statics, "layout_version", 1);
+    }
+}
+#[cfg(feature = "net_core")]
+#[godot_api(secondary)]
+impl GSSimNetBehaviourNode {
+    #[func(gd_self)]
+    fn _bind(this: Gd<Self>, config: Variant) {
+        bind(&mut this.upcast(), &config);
+    }
 }
 
 #[cfg(feature = "net_core")]

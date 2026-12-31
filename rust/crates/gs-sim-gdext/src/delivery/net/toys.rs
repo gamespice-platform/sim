@@ -56,7 +56,13 @@ fn entity(bridge: &mut Obj, toy: Option<Obj>, parent: &Obj, id: i64) -> Option<O
     let identity_node = identity.clone().cast::<Node>();
     at.add_child(&identity_node);
     let tick = obj(&net, "clock").map_or(0, |c| c.get("tick").to::<i64>());
-    let result = registry.call("register", vslice![identity, id, tick, net.get("config")]);
+    let result = crate::gs_net::registry::register(
+        &mut registry,
+        Some(identity.clone()),
+        id,
+        tick,
+        &net.get("config"),
+    );
     if !result
         .try_to::<Obj>()
         .is_ok_and(|r| r.get("ok").booleanize())

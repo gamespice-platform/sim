@@ -62,9 +62,12 @@ fn replicate(bridge: &mut Obj, mut behaviour: Obj, body: &Obj, peer: i64, net_id
     identity.set("always_relevant", &true.to_variant());
     parent.add_child(&node(&identity));
     let tick = obj(&net, "clock").map_or(0, |c| c.get("tick").to::<i64>());
-    let result = registry.call(
-        "register",
-        vslice![identity, net_id, tick, net.get("config")],
+    let result = crate::gs_net::registry::register(
+        &mut registry,
+        Some(identity.clone()),
+        net_id,
+        tick,
+        &net.get("config"),
     );
     if !result
         .try_to::<Obj>()
