@@ -1,6 +1,7 @@
 //! One model thumbnail at a time, and the inventory's live avatar.
 #[cfg(all(feature = "weapon", feature = "zombie"))]
 mod inventory;
+pub(crate) mod pictures;
 use godot::classes::{
     HBoxContainer, IHBoxContainer, INode, Node, ResourceLoader, resource_loader::ThreadLoadStatus,
 };
@@ -21,7 +22,7 @@ impl INode for GSSimZzPicturesNode {
             let wait = worker.get("_wait").to::<i64>() - 1;
             worker.set("_wait", &wait.to_variant());
             if wait <= 0 {
-                worker.call("_take", &[]);
+                pictures::take(&mut worker);
             }
             return;
         }
@@ -32,7 +33,7 @@ impl INode for GSSimZzPicturesNode {
                 return;
             };
             worker.set("_id", &id.to_variant());
-            worker.call("_request", &[]);
+            pictures::request(&mut worker);
         }
         let path = worker.get("_loading").stringify();
         if !path.is_empty() {
@@ -46,7 +47,7 @@ impl INode for GSSimZzPicturesNode {
             }
             worker.set("_loading", &GString::new().to_variant());
         }
-        worker.call("_build_view", &[]);
+        pictures::build(&mut worker);
     }
 }
 

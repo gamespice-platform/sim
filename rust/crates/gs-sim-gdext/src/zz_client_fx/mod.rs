@@ -10,7 +10,7 @@ pub(crate) mod hud;
 mod lamp_budget;
 pub(crate) mod map;
 #[cfg(all(feature = "survivors", feature = "present"))]
-mod menus;
+pub(crate) mod menus;
 #[cfg(all(feature = "zombie", feature = "survivors", feature = "weapon"))]
 mod pickup;
 mod sky_flight;
