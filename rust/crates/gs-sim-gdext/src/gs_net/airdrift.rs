@@ -561,7 +561,7 @@ mod weapons;
 
 #[cfg(feature = "killview")]
 #[path = "airdrift/killview.rs"]
-mod killview;
+pub(crate) mod killview;
 
 #[path = "airdrift/requests.rs"]
 pub(crate) mod requests;

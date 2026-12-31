@@ -79,9 +79,9 @@ fn eyes(host: &Obj) -> VarArray {
     eyes
 }
 
-pub(super) fn turn(host: Obj, tick: i64) -> VarArray {
-    let mut out = VarArray::new();
-    let (Some(game), Some(mut server)) = (obj(&host, "_game"), obj(&host, "server")) else {
+pub(crate) fn collect(host: &Obj, tick: i64) -> AnyArray {
+    let out = AnyArray::new();
+    let (Some(game), Some(mut server)) = (obj(host, "_game"), obj(host, "server")) else {
         return out;
     };
     let now = tick as f64 / whole(&game, "tick_rate").max(1) as f64;
@@ -96,7 +96,7 @@ pub(super) fn turn(host: Obj, tick: i64) -> VarArray {
         if obj(&server, "rules").is_some_and(|rules| flag(&rules, "enabled")) {
             server.set("_now", &now.to_variant());
             let fov = num(&server, "default_fov");
-            let rows = eyes(&host);
+            let rows = eyes(host);
             native
                 .bind()
                 .record(ring, now, rows.upcast_any_array(), fov, 0);
@@ -124,6 +124,18 @@ pub(super) fn turn(host: Obj, tick: i64) -> VarArray {
         .call("collect", &[now.to_variant(), tick.to_variant()])
         .try_to::<AnyArray>()
     else {
+        return out;
+    };
+    clips
+}
+
+pub(super) fn turn(host: Obj, tick: i64) -> VarArray {
+    let mut out = VarArray::new();
+    let clips = collect(&host, tick);
+    if clips.is_empty() {
+        return out;
+    }
+    let Some(game) = obj(&host, "_game") else {
         return out;
     };
     let (Some(mut combat), Some(mut packer)) = (obj(&game, "combat"), obj(&host, "Clip")) else {

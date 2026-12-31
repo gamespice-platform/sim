@@ -30,6 +30,23 @@ pub(crate) mod feet;
 ))]
 pub(crate) mod game;
 mod hands;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "volumes",
+    feature = "zones",
+    feature = "arms",
+    feature = "net_bits",
+    feature = "predict",
+    feature = "figure"
+))]
+mod input;
+#[cfg(all(feature = "net_bits", feature = "killview"))]
+mod module;
 mod nav_graph;
 mod present;
 mod rides;

@@ -665,3 +665,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 660 | Drive Airdrift client clock, render poses, prediction corrections, lights and spectator cameras in Rust. |
 | 661 | Run Hide and Seek client input, interpolation, camera and drawing in Rust. |
 | 662 | Cache first-person weapon materials and switch layers and reveal passes in Rust. |
+| 663 | Route Airdrift client input, server module turns and solo kill views in Rust. |

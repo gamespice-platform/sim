@@ -19,6 +19,11 @@ pub struct GSSimAirdriftClientNode {
 
 #[godot_api]
 impl INode for GSSimAirdriftClientNode {
+    fn unhandled_input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        super::input::event(&mut client, event);
+    }
     fn physics_process(&mut self, delta: f64) {
         let client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
@@ -39,7 +44,7 @@ impl INode for GSSimAirdriftClientNode {
     }
 }
 
-fn covered(client: &Obj) -> bool {
+pub(super) fn covered(client: &Obj) -> bool {
     static GATE: Stock = Stock::new("gs_load_gate.gd", &["is_open"]);
     obj(client, "gate").is_some_and(|mut gate| {
         if GATE.extends(&gate) && GATE.own(&gate) == 0 {
@@ -83,7 +88,7 @@ fn drive(client: &Obj, delta: f64) {
     }
 }
 
-fn sampler(client: &Obj) -> Option<Obj> {
+pub(super) fn sampler(client: &Obj) -> Option<Obj> {
     if flag(client, "_offline")
         && let Some(player) = obj(client, "player")
     {
