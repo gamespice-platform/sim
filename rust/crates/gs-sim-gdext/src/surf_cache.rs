@@ -73,7 +73,7 @@ impl GSSimSurfCache {
 impl GSSimSurfCache {
     /// Files [param rides]: rows of x, y, z, vx, vy, vz, action, in metres.
     #[func]
-    fn load(&mut self, rides: PackedFloat32Array) {
+    pub(crate) fn load(&mut self, rides: PackedFloat32Array) {
         crate::calls::hit("GSSimSurfCache.load");
         self.cache = SurfCache::new(rides.as_slice());
         let entries = rides.as_slice().as_chunks::<RIDE>().0;
@@ -82,7 +82,7 @@ impl GSSimSurfCache {
 
     /// Where each entry's ride ends (one past its last entry), for a tracking pilot.
     #[func]
-    fn set_ride_ends(&mut self, ends: PackedInt32Array) {
+    pub(crate) fn set_ride_ends(&mut self, ends: PackedInt32Array) {
         crate::calls::hit("GSSimSurfCache.set_ride_ends");
         self.ride_ends = ends.to_vec();
     }
@@ -91,7 +91,7 @@ impl GSSimSurfCache {
     /// none) and whether it jumps. Actions from [param anchored_from] on are held against the course's heading; a ride
     /// slower than [param heading_speed] has that heading.
     #[func]
-    fn set_moves(
+    pub(crate) fn set_moves(
         &mut self,
         turns: PackedFloat64Array,
         jumps: PackedByteArray,

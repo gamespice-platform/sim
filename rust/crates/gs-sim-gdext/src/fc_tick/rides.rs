@@ -51,7 +51,14 @@ impl GSSimFcRides {
         #[cfg(not(feature = "demo_take"))]
         recorder.call("process", &[delta.to_variant()]);
         if let Some(mut job) = object(&rides, "_job") {
-            if !job.call("is_settled", &[]).booleanize() {
+            let settled = job
+                .get("state")
+                .try_to::<i64>()
+                .is_ok_and(|state| state >= 2);
+            if !settled {
+                #[cfg(all(feature = "brain", feature = "surf_cache"))]
+                crate::gs_bot::harvest::step(&mut job);
+                #[cfg(not(all(feature = "brain", feature = "surf_cache")))]
                 job.call("step", &[]);
             } else if !rides.get("_busy").booleanize() {
                 rides.call("_commit_job", &[]);

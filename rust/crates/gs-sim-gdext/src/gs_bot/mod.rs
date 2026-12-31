@@ -29,6 +29,8 @@ pub(crate) mod spread;
 #[cfg(feature = "brain")]
 pub(crate) mod world;
 // A think's row and answer: a brain's own methods it calls by name, so a game's own still run.
+#[cfg(all(feature = "brain", feature = "motor", feature = "surf_cache"))]
+pub(crate) mod harvest;
 #[cfg(feature = "brain")]
 pub(crate) mod plain;
 #[cfg(feature = "brain")]

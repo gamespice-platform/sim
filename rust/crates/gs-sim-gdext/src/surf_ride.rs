@@ -30,7 +30,7 @@ const EVENT_BELOW: i64 = 3;
 /// `GSFpsState.Mode.GROUND`.
 const GROUND: i64 = 0;
 /// `GSBotSurfPilot.ACTIONS` (degrees off the heading or no key, and jump), `ANCHORED_FROM` and `HEADING_SPEED`.
-const ACTIONS: [(Option<f64>, bool); 11] = [
+pub(crate) const ACTIONS: [(Option<f64>, bool); 11] = [
     (None, false),
     (Some(-90.0), false),
     (Some(-60.0), false),
@@ -43,8 +43,8 @@ const ACTIONS: [(Option<f64>, bool); 11] = [
     (Some(-90.0), false),
     (Some(90.0), false),
 ];
-const ANCHORED_FROM: usize = 9;
-const HEADING_SPEED: f64 = 1.143;
+pub(crate) const ANCHORED_FROM: usize = 9;
+pub(crate) const HEADING_SPEED: f64 = 1.143;
 /// Falling slower than this, m/s, a rider over a landing island has landed (Fatal Contact's `LANDED_FALL`), and how far
 /// off its floor still counts, metres.
 const LANDED_FALL: f64 = 3.0;
@@ -160,6 +160,14 @@ pub(crate) fn event_of(course: &mut Obj, state: &Obj) -> i64 {
 }
 
 fn event(k: &Keys, course: &mut Obj, state: &Obj, p: Vector3) -> i64 {
+    static REPLAY: Stock = Stock::new("fc_surf_rides.gd", &["event_at"]);
+    if REPLAY.extends(course)
+        && REPLAY.own(course) == 0
+        && course.get("current").try_to::<Gd<Object>>().is_ok()
+    {
+        let mut active = course.get("current").to::<Obj>();
+        return event(k, &mut active, state, p);
+    }
     if COURSE.own(course) != 0 {
         return course
             .call(&k.event_at, &[state.to_variant()])
@@ -304,7 +312,7 @@ fn legs(k: &Keys, state: &Obj, intent: &mut Obj, action: usize, reference: f64) 
 }
 
 /// `GSBotSurfPilot.heading_of`: the velocity's yaw, or `reference` when there is too little of it.
-fn heading_of(v: Vector3, reference: f64) -> f64 {
+pub(crate) fn heading_of(v: Vector3, reference: f64) -> f64 {
     if f64::from((v.x * v.x + v.z * v.z).sqrt()) < HEADING_SPEED {
         return reference;
     }
