@@ -1,7 +1,8 @@
 //! Every zombie a client draws, once a frame: how much each is worth, its pose, its flinch and its voice; and the dead
 //! ones until they sink.
 
-use godot::classes::{AnimationPlayer, Camera3D, Node3D};
+use crate::stock::Stock;
+use godot::classes::{AnimationPlayer, AudioStreamPlayer2D, AudioStreamPlayer3D, Camera3D, Node3D};
 use godot::prelude::*;
 use gs_sim_present::{Config, Plane as P, classify};
 
@@ -66,17 +67,55 @@ fn alive(row: &Row) -> bool {
 
 /// Each row's code from the crowd's LOD object, empty at full cost; and its `offscreen_every`.
 fn codes_of(rows: &[Row], lod: &mut Gd<Object>, camera: Option<&Gd<Camera3D>>) -> (Vec<i32>, i64) {
-    let camera = camera.map_or_else(Variant::nil, |c| c.to_variant());
-    lod.call("refresh", &[camera]);
+    static LOD: Stock = Stock::new("gs_game_crowd_lod.gd", &["refresh", "judges", "settings"]);
     let every = lod.get("offscreen_every").try_to::<i64>().unwrap_or(1);
     let mut codes = Vec::new();
-    if !lod.call("judges", &[]).booleanize() {
-        return (codes, every);
-    }
-    let Ok(s) = lod.call("settings", &[]).try_to::<PackedFloat64Array>() else {
-        return (codes, every);
+    let stock = LOD.extends(lod) && LOD.own(lod) == 0;
+    let settings = if stock {
+        let mut planes = lod.get("_planes").to::<Array<Plane>>();
+        let Some(camera) =
+            camera.filter(|camera| lod.get("enabled").booleanize() && camera.is_inside_tree())
+        else {
+            lod.set("camera_at", &Vector3::INF.to_variant());
+            planes.clear();
+            return (codes, every);
+        };
+        let at = camera.get_global_position();
+        let forward = -camera.get_global_transform().basis.col_c();
+        lod.set("camera_at", &at.to_variant());
+        lod.set("_forward", &forward.to_variant());
+        planes.clear();
+        planes.extend_array(&camera.get_frustum());
+        if planes.is_empty() {
+            return (codes, every);
+        }
+        let square = |name: &str| real(&lod.get(name)).powi(2);
+        let settings = PackedFloat64Array::from([
+            -1.,
+            0.,
+            1.5,
+            square("far"),
+            square("near"),
+            1.e30,
+            1.e30,
+            square("shadow_until"),
+            1.,
+            0.,
+        ]);
+        lod.set("_settings", &settings.to_variant());
+        settings
+    } else {
+        let camera = camera.map_or_else(Variant::nil, |c| c.to_variant());
+        lod.call("refresh", &[camera]);
+        if !lod.call("judges", &[]).booleanize() {
+            return (codes, every);
+        }
+        let Ok(settings) = lod.call("settings", &[]).try_to::<PackedFloat64Array>() else {
+            return (codes, every);
+        };
+        settings
     };
-    let s = s.as_slice();
+    let s = settings.as_slice();
     if s.len() < 10 {
         return (codes, every);
     }
@@ -196,10 +235,57 @@ fn speak(audio: &mut Gd<Object>, row: &Row, a: i64, at: Vector3) {
     }
 }
 
+fn move_voice(audio: &mut Gd<Object>, handle: i64, at: Vector3) {
+    static AUDIO: Stock = Stock::new("zz_audio.gd", &["move"]);
+    static MANAGER: Stock = Stock::new("gs_audio_manager.gd", &["move"]);
+    static SINK: Stock = Stock::new("gs_audio_sink_godot.gd", &["move"]);
+    if !AUDIO.extends(audio) || AUDIO.own(audio) != 0 {
+        audio.call("move", vslice![handle, at]);
+        return;
+    }
+    let Some(mut manager) = crate::game_frame::obj(audio, "manager") else {
+        return;
+    };
+    if !MANAGER.extends(&manager) || MANAGER.own(&manager) != 0 {
+        manager.call("move", vslice![handle, at]);
+        return;
+    }
+    if !manager
+        .get("_playing")
+        .to::<VarDictionary>()
+        .contains_key(handle)
+    {
+        return;
+    }
+    let Some(mut sink) = crate::game_frame::obj(&manager, "sink") else {
+        return;
+    };
+    if !SINK.extends(&sink) || SINK.own(&sink) != 0 {
+        sink.call("move", vslice![handle, at]);
+        return;
+    }
+    let Some(row) = sink
+        .get("_busy")
+        .to::<VarDictionary>()
+        .get(handle)
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+    else {
+        return;
+    };
+    let Some(player) = row.get("player") else {
+        return;
+    };
+    if let Ok(mut node) = player.try_to::<Gd<AudioStreamPlayer3D>>() {
+        node.set_global_position(at);
+    } else if let Ok(mut node) = player.try_to::<Gd<AudioStreamPlayer2D>>() {
+        node.set_global_position(Vector2::new(at.x, at.z));
+    }
+}
+
 fn voice(audio: &mut Gd<Object>, row: &mut Row, a: i64, delta: f64, listener: Vector3) {
     let at = row.body.get_global_position();
     if row.voice != 0 {
-        audio.call("move", &[row.voice.to_variant(), at.to_variant()]);
+        move_voice(audio, row.voice, at);
     }
     if at.distance_to(listener) <= HEARD {
         if a != row.last {

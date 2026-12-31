@@ -131,6 +131,37 @@ fn stretch(piece: &mut Gd<Node3D>, a: Vector3, b: Vector3) {
     piece.set_global_transform(Transform3D::new(basis, (a + b) * 0.5));
 }
 
+fn mouth(mut view: Gd<Node>) -> Option<Vector3> {
+    static VIEW: crate::stock::Stock = crate::stock::Stock::new("zz_zombie_view.gd", &["mouth"]);
+    if !VIEW.extends(&view) || VIEW.own(&view) != 0 {
+        return view.call("mouth", &[]).try_to().ok();
+    }
+    let head = view
+        .get("_bones")
+        .to::<VarDictionary>()
+        .get(StringName::from("Head"))
+        .and_then(|head| head.try_to::<i32>().ok())
+        .unwrap_or(-1);
+    if head >= 0
+        && let Ok(skeleton) = view
+            .get("_skeleton")
+            .try_to::<Gd<godot::classes::Skeleton3D>>()
+    {
+        let scale = crate::game_frame::float(&view.get("_scale")).max(0.01) as f32;
+        let at = Vector3::new(0., 0.1, 0.16) / scale;
+        return Some(skeleton.get_global_transform() * skeleton.get_bone_global_pose(head) * at);
+    }
+    let height = view
+        .get("_look")
+        .to::<VarDictionary>()
+        .get("height")
+        .map_or(1.75, |height| crate::game_frame::float(&height));
+    Some(
+        view.try_cast::<Node3D>().ok()?.get_global_position()
+            + Vector3::UP * (height * 0.88) as f32,
+    )
+}
+
 impl Tongue {
     fn cut(&mut self) {
         for piece in &mut self.pieces {
@@ -145,7 +176,7 @@ impl Tongue {
             .get_node_or_null("View")
             .filter(|view| view.has_method("mouth"));
         let from = view
-            .and_then(|mut view| view.call("mouth", &[]).try_to::<Vector3>().ok())
+            .and_then(mouth)
             .unwrap_or_else(|| self.holder.get_global_position() + Vector3::new(0.0, 1.7, 0.0));
         let to = self.victim.get_global_position() + Vector3::new(0.0, 1.15, 0.0);
         let length = from.distance_to(to);
