@@ -84,7 +84,7 @@ pub(crate) fn callback(owner: &mut Obj, method: &StringName, args: &[Variant]) -
     true
 }
 
-fn vulnerable(game: &mut Obj, player: &mut Obj) -> bool {
+pub(crate) fn vulnerable(game: &mut Obj, player: &mut Obj) -> bool {
     let id = player.get("player_id");
     let live = if SURVIVOR.own(player) & 2 != 0 {
         player.call("is_alive", &[]).booleanize()
@@ -173,7 +173,7 @@ fn damage(game: &mut Obj, body: &Variant, amount: f64, kind: &str, entity: i64) 
     }
 }
 
-fn warp_player(player: &mut Obj, at: Vector3, yaw: f64) {
+pub(crate) fn warp_player(player: &mut Obj, at: Vector3, yaw: f64) {
     #[cfg(all(
         feature = "killview",
         feature = "motor",
@@ -257,7 +257,7 @@ fn throw(mut node: Gd<Node3D>, velocity: Vector3) {
     node.set("wish", &Vector3::ZERO.to_variant());
 }
 
-fn move_body(game: &Obj, body: &Variant, motion: &Variant) {
+pub(crate) fn move_body(game: &Obj, body: &Variant, motion: &Variant) {
     let Ok(mut body) = body.try_to::<Obj>() else {
         return;
     };

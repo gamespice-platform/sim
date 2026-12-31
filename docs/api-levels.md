@@ -714,3 +714,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 709 | Move Hungario camera, layered drawing, beacons and falls into Rust. |
 | 710 | Move optic materials, reticles, emitters and lens treatments to Rust. |
 | 711 | Run Hungario authority module, hunter steering, hazard and vote ticks in Rust. |
+| 712 | Bind Zombie Zone map events, scoring, hazards and body recovery in Rust. |

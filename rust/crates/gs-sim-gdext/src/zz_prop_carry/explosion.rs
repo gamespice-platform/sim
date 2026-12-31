@@ -99,7 +99,7 @@ fn fling(crates: &mut Obj, at: Vector3, radius: f64, speed: f64) {
 #[godot_api]
 impl GSSimZzPropCarry {
     #[func]
-    fn blast_props(mut game: Obj, at: Vector3, radius: f64, kind: StringName) {
+    pub(crate) fn blast_props(mut game: Obj, at: Vector3, radius: f64, kind: StringName) {
         let speed = 12. * props::multiplier(&mut game, &kind.to_variant(), &"default".to_variant());
         if !flag(&game, "authoritative") {
             return;

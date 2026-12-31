@@ -583,6 +583,21 @@ fn bodies(game: &mut Obj, delta: f64) {
     #[cfg(not(feature = "survivors"))]
     let told = Variant::nil();
     for told in rows(&told).as_chunks::<3>().0 {
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "volumes"
+        ))]
+        crate::zz::map_events::body_event(game, told);
+        #[cfg(not(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "volumes"
+        )))]
         game.call("_body_told", told);
     }
 }
