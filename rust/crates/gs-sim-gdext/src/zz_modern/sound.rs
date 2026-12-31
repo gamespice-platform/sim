@@ -11,7 +11,7 @@ thread_local! {
 }
 
 #[cfg(feature = "weapon")]
-fn stock(id: &StringName, kind: &StringName) -> Option<Gd<AudioStream>> {
+pub(super) fn stock(id: &StringName, kind: &StringName) -> Option<Gd<AudioStream>> {
     use crate::gs_weapon::sounds::stock;
     let class = CLASSES
         .with(|table| table.get(id))?
@@ -56,6 +56,11 @@ fn stock(id: &StringName, kind: &StringName) -> Option<Gd<AudioStream>> {
     stock(&cue, roll)
 }
 
+#[cfg(not(feature = "weapon"))]
+pub(super) fn stock(_id: &StringName, _kind: &StringName) -> Option<Gd<AudioStream>> {
+    None
+}
+
 pub(super) fn play(view: &mut Gd<Node3D>, kind: StringName) {
     if VIEW.own(view) != 0 {
         view.call("_sound", &vslice![kind]);
@@ -75,15 +80,7 @@ pub(super) fn play(view: &mut Gd<Node3D>, kind: StringName) {
     {
         return;
     }
-    #[cfg(feature = "weapon")]
     let stream = stock(&id, &kind);
-    #[cfg(not(feature = "weapon"))]
-    let stream = try_load::<Script>(SOUND).ok().and_then(|mut script| {
-        script
-            .call("stream_for", &vslice![id, kind])
-            .try_to::<Gd<AudioStream>>()
-            .ok()
-    });
     if let Some(stream) = stream
         && let Ok(mut player) = view.get("_audio").try_to::<Gd<AudioStreamPlayer3D>>()
     {

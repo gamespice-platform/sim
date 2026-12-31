@@ -2,7 +2,7 @@
 //! the scope's hiding of the gun, the hands and the reload in them.
 
 use godot::builtin::{EulerOrder, VarDictionary};
-use godot::classes::{Node3D, RefCounted};
+use godot::classes::{AudioStream, Node3D, RefCounted};
 use godot::prelude::*;
 
 use super::{alive, live, pose};
@@ -228,6 +228,12 @@ impl GSSimModernView {
                 rig.call(&k.tick, &[speed.to_variant(), delta.to_variant()]);
             }
         });
+    }
+
+    /// gs-audio's stock sound for a weapon's use, or null.
+    #[func]
+    fn stock_sound(id: StringName, kind: StringName) -> Option<Gd<AudioStream>> {
+        super::sound::stock(&id, &kind)
     }
 
     /// Draws the pose as it stands, without a step: after a shot, a new weapon or a fitting.
