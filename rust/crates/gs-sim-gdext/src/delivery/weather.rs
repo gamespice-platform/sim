@@ -10,7 +10,7 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 static ROUTE: Stock = Stock::new("dd_route.gd", &["paint_zone"]);
 
-fn unit(text: &str) -> f64 {
+pub(super) fn unit(text: &str) -> f64 {
     let digest = GString::from(text)
         .to_variant()
         .call("md5_text", &[])

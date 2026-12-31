@@ -609,3 +609,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 604 | Move Dangerous Delivery boulder spawning, payment and collision placement into Rust. |
 | 605 | Move Airdrift killview, spectate and movement requests into Rust. |
 | 606 | Move HUD cover checks, inventory preview, weapon thumbnails and pickup labels into Rust. |
+| 607 | Move Dangerous Delivery hazard warnings, strikes and wind into Rust. |

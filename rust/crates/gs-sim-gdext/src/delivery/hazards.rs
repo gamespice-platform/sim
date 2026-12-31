@@ -6,7 +6,214 @@ use std::collections::HashMap;
 use godot::builtin::{AnyDictionary, VarArray};
 use godot::prelude::*;
 
+use crate::game_frame::{float, obj};
 use crate::names::{held, names, read, read_array, read_dict};
+use crate::stock::Stock;
+use godot::builtin::AnyArray;
+
+type Obj = Gd<Object>;
+static OWNER: Stock = Stock::new(
+    "dd_disasters.gd",
+    &["_setup_sites", "kinds_for", "_warn", "_strike", "wind_at"],
+);
+static MANAGER: Stock = Stock::new("gs_disaster_manager.gd", &["active", "get_kind"]);
+static STORM: Stock = Stock::new("gs_disaster_kind.gd", &["wind_at"]);
+static ROAD: Stock = Stock::new("dd_route_base.gd", &["transform_at", "index_at_distance"]);
+
+pub(super) fn active(owner: &Obj) -> bool {
+    let Some(mut manager) = obj(owner, "manager") else {
+        return false;
+    };
+    if MANAGER.extends(&manager) && MANAGER.own(&manager) & 1 == 0 {
+        return manager
+            .get("_events")
+            .try_to::<AnyArray>()
+            .is_ok_and(|events| !events.is_empty());
+    }
+    manager
+        .call("active", &[])
+        .try_to::<AnyArray>()
+        .is_ok_and(|events| !events.is_empty())
+}
+
+pub(super) fn wind(owner: &mut Obj, at: Vector3) -> Vector3 {
+    if !OWNER.extends(owner) || OWNER.own(owner) & 16 != 0 {
+        return owner.call("wind_at", vslice![at]).to();
+    }
+    let Some(mut manager) = obj(owner, "manager") else {
+        return Vector3::ZERO;
+    };
+    let events = if MANAGER.extends(&manager) && MANAGER.own(&manager) & 1 == 0 {
+        manager.get("_events")
+    } else {
+        manager.call("active", &[])
+    };
+    let Ok(events) = events.try_to::<AnyArray>() else {
+        return Vector3::ZERO;
+    };
+    let mut out = Vector3::ZERO;
+    for event in events.iter_shared().filter_map(|v| v.try_to::<Obj>().ok()) {
+        if event.get("kind").stringify() != "thunderstorm" {
+            continue;
+        }
+        let kind = if MANAGER.extends(&manager) && MANAGER.own(&manager) & 2 == 0 {
+            super::game::dict(&manager, "_kinds")
+                .get("thunderstorm")
+                .unwrap_or_default()
+        } else {
+            manager.call("get_kind", vslice![StringName::from("thunderstorm")])
+        };
+        if let Ok(mut kind) = kind.try_to::<Obj>()
+            && (!STORM.extends(&kind) || STORM.own(&kind) != 0)
+        {
+            out += kind.call("wind_at", vslice![event, at]).to::<Vector3>();
+        }
+    }
+    out
+}
+
+fn sites(
+    seed: i64,
+    route: &StringName,
+    kind: &StringName,
+    length: f64,
+    cfg: &AnyDictionary,
+) -> PackedFloat32Array {
+    let from = setting(cfg, "start_margin_m", 150.);
+    let span = length - from - setting(cfg, "finish_margin_m", 120.);
+    if span <= 0. {
+        return PackedFloat32Array::new();
+    }
+    let count = ((span / setting(cfg, "site_spacing_m", 900.).max(100.)) as usize).max(1);
+    (0..count)
+        .map(|i| {
+            let u = super::weather::unit(&format!("{seed}|{route}|{kind}|{i}"));
+            (from + span * (i as f64 + 0.15 + 0.7 * u) / count as f64) as f32
+        })
+        .collect()
+}
+
+fn kinds(owner: &mut Obj, route: &StringName, cfg: &AnyDictionary) -> Array<StringName> {
+    if !OWNER.extends(owner) || OWNER.own(owner) & 2 != 0 {
+        return owner.call("kinds_for", vslice![route]).to();
+    }
+    let mut out = Array::new();
+    if cfg.get("enabled").is_some_and(|v| !v.booleanize())
+        || !obj(owner, "_game")
+            .and_then(|g| obj(&g, "config"))
+            .is_some_and(|c| c.get("stage_hazards").booleanize())
+    {
+        return out;
+    }
+    let Some(rows) = cfg
+        .get("stages")
+        .and_then(|v| v.try_to::<AnyDictionary>().ok())
+        .and_then(|stages| stages.get(route))
+        .and_then(|v| v.try_to::<AnyArray>().ok())
+    else {
+        return out;
+    };
+    for item in rows.iter_shared() {
+        let name = item.stringify().to_string();
+        if !matches!(name.as_str(), "tornado" | "quake" | "wind") {
+            continue;
+        }
+        let kind = StringName::from(&name);
+        if !out.contains(&kind) {
+            out.push(&kind);
+        }
+    }
+    out
+}
+
+fn setup(
+    native: &mut Gd<GSSimDeliveryHazards>,
+    owner: &mut Obj,
+    game: &Obj,
+    routes: &AnyDictionary,
+    cfg: &AnyDictionary,
+) {
+    if !OWNER.extends(owner) || OWNER.own(owner) & 1 != 0 {
+        owner.call("_setup_sites", &[]);
+        return;
+    }
+    native.bind_mut().clear_sites();
+    let seed = super::game::int(game, "seed_value");
+    for (id, road) in routes.iter_shared() {
+        let (Ok(route), Ok(mut road)) = (id.try_to::<StringName>(), road.try_to::<Obj>()) else {
+            continue;
+        };
+        let length = super::trip::length(&mut road);
+        for kind in kinds(owner, &route, cfg).iter_shared() {
+            let positions = sites(seed, &route, &kind, length, cfg);
+            native.bind_mut().tell(route.clone(), kind, positions);
+        }
+    }
+}
+
+fn warn(owner: &mut Obj, game: &Obj, row: &VarArray, road: Variant, cfg: &AnyDictionary) {
+    if !OWNER.extends(owner) || OWNER.own(owner) & 4 != 0 {
+        owner.call("_warn", &[row.at(0), road, row.at(1), row.at(3), row.at(2)]);
+        return;
+    }
+    let Ok(mut road) = road.try_to::<Obj>() else {
+        return;
+    };
+    let route = row.at(0).to::<StringName>();
+    let kind = row.at(1).to::<StringName>();
+    let n = row.at(2).to::<i64>();
+    let d = float(&row.at(3));
+    let i = super::trip::index(&mut road, d);
+    let yaw = road.get("yaws").to::<PackedFloat32Array>().as_slice()[i];
+    let offset = if !ROAD.extends(&road) || ROAD.own(&road) & 1 != 0 {
+        road.call("transform_at", vslice![d])
+            .to::<Transform3D>()
+            .origin
+    } else {
+        road.get("points").to::<PackedVector3Array>().as_slice()[i] + Vector3::UP
+    };
+    let at = road.get("position").to::<Vector3>() + offset;
+    let seed = super::game::int(game, "seed_value");
+    let flip = if super::weather::unit(&format!("{seed}|{route}|{kind}|{n}|side")) < 0.5 {
+        -1.
+    } else {
+        1.
+    };
+    let heading = f64::from((yaw.cos() * flip).atan2(-yaw.sin() * flip));
+    let seconds = setting(cfg, "warning_seconds", 6.);
+    owner
+        .get("_pending")
+        .to::<Array<VarDictionary>>()
+        .push(&vdict! {"at"=>at,"left"=>seconds,"kind"=>kind,"route"=>route,"heading"=>heading});
+    let send = owner.get("send_fn").to::<Callable>();
+    if send.is_valid() {
+        let msg = vdict! {"v"=>1_i64,"t"=>"dd_warn","k"=>kind.to_string(),"o"=>varray![at.x,at.y,at.z],"s"=>seconds};
+        send.call(vslice![msg]);
+    }
+    owner.emit_signal("warned", vslice![kind, at, seconds]);
+}
+
+fn strike(owner: &mut Obj, row: &VarDictionary) {
+    if !OWNER.extends(owner) || OWNER.own(owner) & 8 != 0 {
+        owner.call("_strike", vslice![row]);
+        return;
+    }
+    let Some(mut manager) = obj(owner, "manager") else {
+        return;
+    };
+    let kind = row.at("kind").to::<StringName>();
+    let cfg = super::game::dict(owner, "hazards")
+        .get(&kind)
+        .and_then(|v| v.try_to::<AnyDictionary>().ok())
+        .unwrap_or_else(crate::any_dict::no_dict);
+    let id = if kind == "quake" {
+        StringName::from("earthquake")
+    } else {
+        kind
+    };
+    let params = vdict! {"origin"=>row.at("at"),"heading"=>row.at("heading"),"intensity"=>setting(&cfg,"intensity",0.2),"duration"=>setting(&cfg,"duration",20.),"radius"=>setting(&cfg,"radius",50.)};
+    manager.call("start", vslice![id, params]);
+}
 
 /// A trip's state while its truck is on the way.
 const DRIVING: i64 = 1;
@@ -29,9 +236,6 @@ names!(Keys {
     seed_value,
     config,
     stage_hazards,
-    _strike,
-    _setup_sites,
-    _warn,
 });
 
 /// A number of the hazards' settings.
@@ -95,7 +299,7 @@ impl GSSimDeliveryHazards {
             row.set("left", left);
             if left <= 0.0 {
                 pending.remove(i);
-                owner.call(&k._strike, &[row.to_variant()]);
+                strike(&mut owner, &row);
             }
         }
 
@@ -111,7 +315,7 @@ impl GSSimDeliveryHazards {
         ));
         if this.bind().told != told {
             this.bind_mut().told = told;
-            owner.call(&k._setup_sites, &[]);
+            setup(&mut this, &mut owner, &game, &routes, &hazards);
         }
 
         let due = this.bind_mut().due(
@@ -125,11 +329,29 @@ impl GSSimDeliveryHazards {
                 continue;
             };
             let road = routes.get(&row.at(0)).unwrap_or_default();
-            owner.call(
-                &k._warn,
-                &[row.at(0), road, row.at(1), row.at(3), row.at(2)],
-            );
+            warn(&mut owner, &game, &row, road, &hazards);
         }
+    }
+
+    #[func]
+    fn setup_sites(mut this: Gd<Self>, mut owner: Obj) {
+        let Some(game) = obj(&owner, "_game") else {
+            return;
+        };
+        let cfg = super::game::dict(&owner, "hazards");
+        let routes = super::game::dict(&game, "routes");
+        setup(&mut this, &mut owner, &game, &routes, &cfg);
+    }
+
+    #[func]
+    fn site_distances(
+        seed: i64,
+        route: StringName,
+        kind: StringName,
+        length: f64,
+        cfg: AnyDictionary,
+    ) -> PackedFloat32Array {
+        sites(seed, &route, &kind, length, &cfg)
     }
 
     /// Forgets the sites, for a changed config or road; the rests go on.

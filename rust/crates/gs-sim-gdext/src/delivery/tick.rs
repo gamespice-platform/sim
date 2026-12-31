@@ -475,14 +475,7 @@ impl GSSimDeliveryTick {
             return out;
         };
         let rate = f64::max(read::<i64>(&game, &k.tick_rate) as f64, 1.0);
-        let disasters = held::<Object>(&game, &k.disasters).filter(|d| {
-            // Nothing blows while no storm is up, which is nearly always.
-            held::<Object>(d, &k.manager).is_some_and(|mut m| {
-                m.call(&k.active, &[])
-                    .try_to::<AnyArray>()
-                    .is_ok_and(|a| !a.is_empty())
-            })
-        });
+        let disasters = held::<Object>(&game, &k.disasters).filter(super::hazards::active);
         let scene = Scene {
             rules: Rules::of(&config),
             now: read(&game, &k._now),
@@ -964,11 +957,7 @@ impl GSSimDeliveryTick {
             truck.apply_central_force(on.side * push as f32);
         }
         if let Some(mut disasters) = scene.disasters.clone() {
-            let at = truck.get_global_position().to_variant();
-            let blown: Vector3 = disasters
-                .call(&k.wind_at, &[at])
-                .try_to()
-                .unwrap_or_default();
+            let blown = super::hazards::wind(&mut disasters, truck.get_global_position());
             if blown != Vector3::ZERO {
                 truck.apply_central_force(blown * mass as f32);
             }
