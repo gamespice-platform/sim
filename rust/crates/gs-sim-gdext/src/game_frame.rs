@@ -193,6 +193,9 @@ impl GSSimGameFrame {
                 feature = "weapon_net"
             )))]
             let handled = false;
+            #[cfg(feature = "net_bits")]
+            let handled =
+                handled || crate::zz_ticks::net::server_tick(&mut bridge, tick.to::<i64>());
             if !handled {
                 bridge.call("server_tick", std::slice::from_ref(&tick));
             }

@@ -159,6 +159,15 @@ fn declared(script: &Gd<Script>) -> [usize; 4] {
 
 /// Whether a snapshot has to reach `behaviour` although its script has no `_net_state_applied`.
 pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
+    #[cfg(all(
+        feature = "net_bits",
+        feature = "motor",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::zz_ticks::net::player_listens(behaviour) {
+        return true;
+    }
     #[cfg(feature = "vehicle")]
     if crate::gs_net::vehicle::handles(behaviour) {
         return true;
@@ -168,6 +177,15 @@ pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
 
 /// `behaviour._net_state_applied(tick)`, done here for a bound one.
 pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
+    #[cfg(all(
+        feature = "net_bits",
+        feature = "motor",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::zz_ticks::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 1) {
+        return;
+    }
     #[cfg(all(
         feature = "course",
         feature = "hazards",
@@ -207,6 +225,15 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
 
 /// `behaviour._net_interpolated(tick)`, done here for a bound one.
 pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
+    #[cfg(all(
+        feature = "net_bits",
+        feature = "motor",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::zz_ticks::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 2) {
+        return;
+    }
     #[cfg(all(
         feature = "course",
         feature = "hazards",
@@ -383,7 +410,7 @@ impl GSSimBodyMirror {
     /// Reads every body in `nets` (its values are the behaviours) into its behaviour. One nothing is bound for pulls
     /// itself. The number read.
     #[func]
-    fn pull_all(&self, nets: AnyDictionary) -> i64 {
+    pub(crate) fn pull_all(&self, nets: AnyDictionary) -> i64 {
         crate::calls::hit("GSSimBodyMirror.pull_all");
         let list: Vec<Variant> = nets.iter_shared().map(|(_, net)| net).collect();
         Self::pull_rows(list)
@@ -391,7 +418,7 @@ impl GSSimBodyMirror {
 
     /// `pull_all` for a list.
     #[func]
-    fn pull_list(&self, nets: AnyArray) -> i64 {
+    pub(crate) fn pull_list(&self, nets: AnyArray) -> i64 {
         crate::calls::hit("GSSimBodyMirror.pull_list");
         let list: Vec<Variant> = nets.iter_shared().collect();
         Self::pull_rows(list)

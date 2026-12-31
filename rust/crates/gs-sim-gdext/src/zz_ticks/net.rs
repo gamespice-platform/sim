@@ -109,20 +109,57 @@ pub(crate) fn client_tick(
     }
 }
 
-pub(crate) fn server_tick(bridge: &mut Obj, tick: i64) {
+pub(crate) fn server_tick(bridge: &mut Obj, tick: i64) -> bool {
     if !BRIDGE.extends(bridge) || BRIDGE.own(bridge) & 2 != 0 {
-        bridge.call("server_tick", &[tick.to_variant()]);
-    } else if let Some(ctx) = ctx(bridge, "_tick_ctx") {
-        GSSimZzTicks::server_tick(bridge.clone(), tick, ctx);
+        return false;
     }
+    let Some(ctx) = ctx(bridge, "_tick_ctx") else {
+        return false;
+    };
+    GSSimZzTicks::server_tick(bridge.clone(), tick, ctx);
+    true
 }
 
-pub(crate) fn ensure_game_ticked(bridge: &mut Obj, tick: i64) {
+pub(crate) fn ensure_game_ticked(bridge: &mut Obj, tick: i64) -> bool {
     if !BRIDGE.extends(bridge) || BRIDGE.own(bridge) & 4 != 0 {
-        bridge.call("ensure_game_ticked", &[tick.to_variant()]);
-    } else if let Some(ctx) = ctx(bridge, "_tick_ctx") {
-        GSSimZzTicks::ensure_game_ticked(bridge.clone(), tick, ctx);
+        return false;
     }
+    let Some(ctx) = ctx(bridge, "_tick_ctx") else {
+        return false;
+    };
+    GSSimZzTicks::ensure_game_ticked(bridge.clone(), tick, ctx);
+    true
+}
+
+#[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
+pub(crate) fn player_listens(behaviour: &Obj) -> bool {
+    static PLAYER: Stock = Stock::new("zz_player_net.gd", &[]);
+    PLAYER.extends(behaviour)
+}
+
+#[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
+pub(crate) fn player_update(behaviour: &Obj, tick: i64, hook: u32) -> bool {
+    static PLAYER: Stock = Stock::new(
+        "zz_player_net.gd",
+        &["pull", "_net_state_applied", "_net_interpolated"],
+    );
+    if !PLAYER.extends(behaviour) || PLAYER.own(behaviour) & (1 << hook) != 0 {
+        return false;
+    }
+    let Ok(wire) = behaviour
+        .get("_seat_native")
+        .try_to::<Gd<crate::seat::GSSimSeatWire>>()
+    else {
+        return false;
+    };
+    let scale = obj(behaviour, "_seat_scale").map_or(1.0, |sync| num(&sync, "timer_scale"));
+    let wire = wire.bind();
+    match hook {
+        0 => wire.pull(behaviour.clone(), scale),
+        1 => wire.applied(behaviour.clone(), tick, scale, false),
+        _ => wire.interpolated(behaviour.clone(), scale),
+    }
+    true
 }
 
 pub(super) fn interest(bridge: &mut Obj, mut interest: Obj, config: Obj) {

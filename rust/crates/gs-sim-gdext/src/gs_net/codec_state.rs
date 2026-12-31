@@ -726,3 +726,20 @@ mod behaviour {
         }
     }
 }
+
+#[cfg(all(
+    feature = "net_bits",
+    feature = "motor",
+    feature = "net_pack",
+    feature = "weapon_net"
+))]
+#[godot_api(secondary)]
+impl GSSimNetBehaviourNode {
+    #[func(gd_self)]
+    fn pull(this: Gd<Self>) {
+        let mut behaviour = this.upcast::<Object>();
+        if !crate::zz_ticks::net::player_update(&behaviour, 0, 0) {
+            crate::body_mirror::pull_one(&mut behaviour);
+        }
+    }
+}

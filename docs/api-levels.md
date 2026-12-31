@@ -535,3 +535,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 530 | Move Zombie Zone bridge ticks, input, packet delivery, clock and voice into Rust. |
 | 531 | Drive Zombie Zone weapons, carry modifiers and ballistics from native rows. |
 | 532 | Drive Zombie Zone crowd, corpses, flying entities and fades from native world frames. |
+| 533 | Run Zombie Zone server entry, seat pulls and mirror updates through shared transport. |
