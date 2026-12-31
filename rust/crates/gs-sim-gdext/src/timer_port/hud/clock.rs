@@ -275,6 +275,24 @@ fn card(view: &mut Control, rect: Rect2) {
     );
     box_at(view, "_accent_line", line, 1.5, accent, accent, 0);
 }
+/// Where a plate of this size sits for the view's `corner` and `margin`.
+pub(super) fn plate_origin(view: &Control, plate: Vector2) -> Vector2 {
+    let corner = integer(view, "corner");
+    let margin = view.get("margin").to::<Vector2>();
+    let space = view.get_size() - plate;
+    Vector2::new(
+        match corner % 3 {
+            1 => space.x * 0.5,
+            2 => space.x - margin.x,
+            _ => margin.x,
+        },
+        if corner >= 3 {
+            space.y - margin.y
+        } else {
+            margin.y
+        },
+    )
+}
 pub(super) fn layout(view: &mut Gd<Control>, draw: bool) -> Vector2 {
     let Some(font) = font(view) else {
         return Vector2::ZERO;
@@ -306,20 +324,7 @@ pub(super) fn layout(view: &mut Gd<Control>, draw: bool) -> Vector2 {
         return plate;
     }
     let corner = integer(view, "corner");
-    let margin = view.get("margin").to::<Vector2>();
-    let space = view.get_size() - plate;
-    let origin = Vector2::new(
-        match corner % 3 {
-            1 => space.x * 0.5,
-            2 => space.x - margin.x,
-            _ => margin.x,
-        },
-        if corner >= 3 {
-            space.y - margin.y
-        } else {
-            margin.y
-        },
-    );
+    let origin = plate_origin(view, plate);
     card(view, Rect2::new(origin, plate));
     let mut edge = theme(view, "keycap_edge", Color { a: 0.5, ..accent() });
     edge.a *= 0.6;

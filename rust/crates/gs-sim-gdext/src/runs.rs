@@ -267,7 +267,7 @@ impl GSSimRunBook {
 
     /// A row for a player, detached until `attach`.
     #[func]
-    fn open(&mut self) -> i64 {
+    pub(crate) fn open(&mut self) -> i64 {
         crate::calls::hit("GSSimRunBook.open");
         let slot = self.free.pop().unwrap_or(self.book.rows.len());
         if slot == self.book.rows.len() {
@@ -289,7 +289,7 @@ impl GSSimRunBook {
 
     /// The recorder a row's frames go to.
     #[func]
-    fn set_feed(&mut self, slot: i64, feed: Option<Gd<GSSimRunFeed>>) {
+    pub(crate) fn set_feed(&mut self, slot: i64, feed: Option<Gd<GSSimRunFeed>>) {
         crate::calls::hit("GSSimRunBook.set_feed");
         if let Some(row) = self.row_mut(slot) {
             row.feed = feed.map(|feed| feed.bind().feed.clone());
@@ -303,7 +303,7 @@ impl GSSimRunBook {
     /// tick interval, time scale, summed offset in ticks, time to beat. False when a row is short.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn attach(
+    pub(crate) fn attach(
         &mut self,
         slot: i64,
         ints: PackedInt64Array,

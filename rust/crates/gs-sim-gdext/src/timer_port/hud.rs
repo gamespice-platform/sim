@@ -120,6 +120,11 @@ impl GSSimTimerHudNode {
     fn block_size(this: Gd<Self>) -> Vector2 {
         clock::layout(&mut this.upcast(), false)
     }
+    /// Where a block of `block_size` is drawn.
+    #[func(gd_self)]
+    fn plate_origin(this: Gd<Self>, block: Vector2) -> Vector2 {
+        clock::plate_origin(&this.upcast(), block)
+    }
 }
 #[derive(GodotClass)]
 #[class(base=Control,init,tool)]
