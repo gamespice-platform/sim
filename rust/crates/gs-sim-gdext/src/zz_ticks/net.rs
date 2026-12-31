@@ -22,7 +22,6 @@ static BRIDGE: Stock = Stock::new(
         "_ask",
     ],
 );
-static MANAGER: Stock = Stock::new("gs_net_manager.gd", &["send"]);
 static PROPS: Stock = Stock::new("zz_phys_props.gd", &["hear"]);
 
 pub(super) fn send_message(
@@ -33,55 +32,12 @@ pub(super) fn send_message(
     body: &PackedByteArray,
     request: bool,
 ) {
-    let Some(mut registry) = obj(net, "messages") else {
-        return;
+    let (name, width) = if request {
+        ("zz.request", 4)
+    } else {
+        ("zz.event", 7)
     };
-    let name = if request { "zz.request" } else { "zz.event" };
-    let key = StringName::from(name).to_variant();
-    let entry = registry
-        .get("_by_name")
-        .call("get", std::slice::from_ref(&key));
-    let custom = MANAGER.own(net) != 0
-        || !MANAGER.extends(net)
-        || !entry.is_nil() && crate::net_glue::prop(&entry, "script") != factory.to_variant();
-    if custom {
-        let message = factory.call("new", &[kind.to_variant(), body.to_variant()]);
-        net.call("send", &[message, peer.to_variant()]);
-        return;
-    }
-    let Some(mut stats) = obj(net, "stats") else {
-        return;
-    };
-    let Some(mut probe) = obj(net, "_packet_probe") else {
-        return;
-    };
-    let Ok(deliver) = net.get("send_fn").try_to::<Callable>() else {
-        return;
-    };
-    if !deliver.is_valid() {
-        return;
-    }
-    let id = crate::net_glue::id_in(&mut registry, &key);
-    if id < 0 {
-        return;
-    }
-    let mut inner = Writer::new();
-    inner.write_bits(kind, if request { 4 } else { 7 });
-    inner.write_bytes(body.as_slice());
-    if inner.overflowed {
-        return;
-    }
-    let mut packet = Writer::new();
-    packet.write_bits(id, crate::net_packets::ID_BITS);
-    packet.write_varint(inner.bit_pos as i64);
-    packet.align();
-    packet.append_aligned(&inner.bytes);
-    let payload = PackedByteArray::from(packet.bytes);
-    let length = payload.len() as i64;
-    let delivery = crate::net_glue::prop(&entry, "delivery");
-    deliver.call(&[peer.to_variant(), payload.to_variant(), delivery]);
-    crate::net_packets::sent(&mut stats, length, 1, 1);
-    crate::net_packets::note_probe(&mut probe, &key, true, length);
+    crate::net_packets::send_body(net, factory, name, peer, kind, body, width);
 }
 
 fn ctx(bridge: &Obj, name: &str) -> Option<AnyDictionary> {

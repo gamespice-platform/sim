@@ -212,51 +212,128 @@ fn watch(bridge: &Obj, game: &Obj) {
     }
 }
 
+#[path = "playlot/inventory.rs"]
+mod inventory;
+
 fn inventory(bridge: &Obj, server: bool) {
-    let Some(mut inventory) = obj(bridge, "inventory_net") else {
+    let Some(inventory) = obj(bridge, "inventory_net") else {
         return;
     };
     if server {
-        let dirty = inventory.get("_dirty");
-        if !dirty.booleanize() {
-            return;
-        }
-        let Ok(keys) = dirty.call("keys", &[]).try_to::<AnyArray>() else {
-            return;
-        };
-        dirty.call("clear", &[]);
-        for key in keys.iter_shared() {
-            let peer = inventory
-                .get("_peer_of_bag")
-                .call("get", std::slice::from_ref(&key));
-            if crate::net_glue::int(&peer) > 0 {
-                let through = inventory
-                    .get("_last_seq")
-                    .call("get", std::slice::from_ref(&peer));
-                inventory.call(
-                    "_send_doc",
-                    &[peer, key, crate::net_glue::int(&through).to_variant()],
-                );
-            }
-        }
+        inventory::flush(inventory)
     } else {
-        let Ok(pending) = inventory.get("_in_flight").try_to::<AnyArray>() else {
-            return;
-        };
-        if pending.is_empty() {
-            return;
-        }
-        let Ok(now) = inventory.get("now_fn").try_to::<Callable>() else {
-            return;
-        };
-        let now = crate::net_glue::int(&now.call(&[]));
-        let first = pending.at(0).call("get", &["at".to_variant()]);
-        if now - crate::net_glue::int(&first) >= 3000
-            && now - whole(&inventory, "_last_resync_at") >= 3000
-        {
-            inventory.call("resync", &[]);
+        inventory::poll(inventory)
+    }
+}
+
+fn message(bridge: &Obj, peer: i64, kind: i64, body: &PackedByteArray, request: bool) {
+    let Some(mut net) = obj(bridge, "net").filter(|net| flag(net, "is_server") != request) else {
+        return;
+    };
+    let (name, script) = if request {
+        ("pg.request", "PlaylotRequest")
+    } else {
+        ("pg.event", "PlaylotEvent")
+    };
+    if let Some(mut factory) = obj(bridge, script) {
+        crate::net_packets::send_body(&mut net, &mut factory, name, peer, kind, body, 5);
+    }
+}
+
+fn tell(bridge: &Obj, peer: i64, kind: i64, body: &PackedByteArray) {
+    if peer <= 0 || body.is_empty() {
+        return;
+    }
+    if BRIDGE.own(bridge) & 1024 != 0 {
+        bridge.clone().call(
+            "_tell",
+            &[peer.to_variant(), kind.to_variant(), body.to_variant()],
+        );
+        return;
+    }
+    message(bridge, peer, kind, body, false);
+}
+
+fn broadcast(bridge: &Obj, kind: i64, body: &PackedByteArray) {
+    if body.is_empty() {
+        return;
+    }
+    if BRIDGE.own(bridge) & 2048 != 0 {
+        bridge
+            .clone()
+            .call("_broadcast", &[kind.to_variant(), body.to_variant()]);
+        return;
+    }
+    let Ok(peers) = bridge.get("_ready_peers").try_to::<AnyDictionary>() else {
+        return;
+    };
+    for peer in peers.keys_array().iter_shared() {
+        let id = crate::net_glue::int(&peer);
+        if id > 0 {
+            message(bridge, id, kind, body, false);
         }
     }
+}
+
+fn ask(bridge: &Obj, kind: i64, body: &PackedByteArray) {
+    if BRIDGE.own(bridge) & 4096 != 0 {
+        bridge
+            .clone()
+            .call("_ask", &[kind.to_variant(), body.to_variant()]);
+    } else {
+        message(bridge, 1, kind, body, true)
+    }
+}
+
+pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
+    static EVENTS: Stock = Stock::new("playlot_net_bridge.gd", &["_on_event", "_on_request"]);
+    let Some(bridge) = handler.object() else {
+        return false;
+    };
+    if !EVENTS.extends(&bridge) {
+        return false;
+    }
+    let Ok(message) = message.try_to::<Obj>() else {
+        return false;
+    };
+    let Some(name) = crate::net_packets::stock_name(&message) else {
+        return false;
+    };
+    let request = name.stringify() == "pg.request";
+    if !request && name.stringify() != "pg.event" {
+        return false;
+    }
+    let method = if request { "_on_request" } else { "_on_event" };
+    if handler.method_name().is_none_or(|actual| actual != method)
+        || EVENTS.own(&bridge) & if request { 2 } else { 1 } != 0
+    {
+        return false;
+    }
+    if !obj(&bridge, "net").is_some_and(|net| flag(&net, "is_server") == request) {
+        return true;
+    }
+    let kind = whole(&message, "kind");
+    let Ok(body) = message.get("body").try_to::<PackedByteArray>() else {
+        return false;
+    };
+    let mut reader = gs_sim_snapshot::Reader::new(body.as_slice());
+    if kind == if request { 14 } else { 18 } {
+        if let Some(inventory) = obj(&bridge, "inventory_net") {
+            if request {
+                let peer = whole(&message, "sender_peer_id");
+                let session = crate::net_glue::int(
+                    &bridge
+                        .get("_player_of_peer")
+                        .call("get", &[peer.to_variant()]),
+                );
+                inventory::asked(inventory, peer, session, &mut reader);
+            } else {
+                inventory::heard(inventory, &mut reader);
+            }
+        }
+        return true;
+    }
+    false
 }
 
 pub(crate) fn server_tick(bridge: &Obj, tick: i64) -> bool {
@@ -538,6 +615,33 @@ pub(crate) fn client_tick(mut bridge: Obj, tick: i64, move_: Variant, aim: bool)
 
 #[godot_api]
 impl GSSimPlaylotNet {
+    #[func(gd_self)]
+    fn _tell(this: Gd<Self>, peer_id: i64, kind: i64, body: PackedByteArray) {
+        if peer_id > 0 && !body.is_empty() {
+            message(&this.upcast(), peer_id, kind, &body, false);
+        }
+    }
+
+    #[func(gd_self)]
+    fn _broadcast(this: Gd<Self>, kind: i64, body: PackedByteArray) {
+        broadcast(&this.upcast(), kind, &body);
+    }
+
+    #[func(gd_self)]
+    fn _ask(this: Gd<Self>, kind: i64, body: PackedByteArray) {
+        message(&this.upcast(), 1, kind, &body, true);
+    }
+
+    #[func(gd_self)]
+    fn _inventory_tell(this: Gd<Self>, peer_id: i64, body: PackedByteArray) {
+        tell(&this.upcast(), peer_id, 18, &body);
+    }
+
+    #[func(gd_self)]
+    fn _inventory_ask(this: Gd<Self>, body: PackedByteArray) {
+        ask(&this.upcast(), 14, &body);
+    }
+
     #[func(gd_self)]
     fn _send(this: Gd<Self>, peer_id: i64, payload: PackedByteArray, delivery: i64) {
         game_io::outgoing(&this.upcast(), peer_id, payload, delivery)

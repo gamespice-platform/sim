@@ -107,6 +107,61 @@ fn read_arena(
     );
 }
 
+/// Send a stock game's body without first allocating a message and writer object.
+pub(crate) fn send_body(
+    net: &mut Gd<Object>,
+    factory: &mut Gd<Object>,
+    name: &str,
+    peer: i64,
+    kind: i64,
+    body: &PackedByteArray,
+    width: i64,
+) {
+    static SEND: Stock = Stock::new("gs_net_manager.gd", &["send"]);
+    let Some(mut registry) = object(net, "messages") else {
+        return;
+    };
+    let key = StringName::from(name).to_variant();
+    let id = crate::net_glue::id_in(&mut registry, &key);
+    if id < 0 {
+        return;
+    }
+    let declared = entry(&registry.get("_by_name"), &key);
+    if !SEND.extends(net)
+        || SEND.own(net) != 0
+        || REGISTRY.own(&registry) & 1 != 0
+        || field(&declared, "script") != factory.to_variant()
+    {
+        let message = factory.call("new", &[kind.to_variant(), body.to_variant()]);
+        net.call("send", &[message, peer.to_variant()]);
+        return;
+    }
+    let (Some(mut stats), Some(mut probe)) = (object(net, "stats"), object(net, "_packet_probe"))
+    else {
+        return;
+    };
+    let callback = net.get("send_fn");
+    if !callback.call("is_valid", &[]).booleanize() {
+        return;
+    }
+    let mut inner = gs_sim_snapshot::Writer::new();
+    inner.write_bits(kind, width);
+    inner.write_bytes(body.as_slice());
+    if inner.overflowed {
+        return;
+    }
+    let mut packet = gs_sim_snapshot::Writer::new();
+    packet.write_bits(id, ID_BITS);
+    packet.write_varint(inner.bit_pos as i64);
+    packet.align();
+    packet.append_aligned(&inner.bytes);
+    let payload = PackedByteArray::from(packet.bytes);
+    let size = payload.len() as i64;
+    crate::gs_net::game_io::deliver(&callback, peer, payload, int(&field(&declared, "delivery")));
+    sent(&mut stats, size, 1, 1);
+    note_probe(&mut probe, &key, true, size);
+}
+
 pub(crate) fn encode_body(
     message: &Gd<Object>,
     writer_type: &mut Gd<Object>,
@@ -704,6 +759,10 @@ impl GSSimNetPackets {
             }
             #[cfg(feature = "net_bits")]
             if crate::zz_ticks::net::events::dispatch(&handler, &message) {
+                return;
+            }
+            #[cfg(all(feature = "playlot", feature = "net_bits"))]
+            if crate::gs_net::playlot::dispatch(&handler, &message) {
                 return;
             }
             handler.call(&[message]);
