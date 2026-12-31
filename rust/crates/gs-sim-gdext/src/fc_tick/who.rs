@@ -308,31 +308,19 @@ fn is_stock(rust: &Gd<Object>, player: &Gd<Object>) -> bool {
 /// What the round sets on somebody it holds: no harm, no shots (the hands still switch weapons) and no steps. An admin's
 /// own freeze or god mode is left alone.
 pub(super) fn hold(game: &Gd<Object>, id: i64, player: &Gd<Object>, on: bool) -> Option<()> {
-    let held = game.get("_round_frozen_ids");
-    let controller = player.get("controller");
+    let mut held = game.get("_round_frozen_ids").to::<Dictionary<i64, bool>>();
+    let mut controller = object(player, "controller")?;
     let mut health = object(player, "health")?;
     let mut arsenal = object(player, "arsenal")?;
-    let mut admin = global("GSFpsAdminModifiers")?;
-    let key = id.to_variant();
-    let has = held.call("has", std::slice::from_ref(&key)).booleanize();
+    let freeze = StringName::from("admin_freeze");
     let god = if on {
-        if has
-            || admin
-                .call("is_frozen", std::slice::from_ref(&controller))
-                .booleanize()
-        {
+        if held.contains_key(id) || crate::movement_modifiers::has(&mut controller, &freeze) {
             return None;
         }
-        let god = health.get("invulnerable");
-        held.call("set", &[key, god]);
+        held.set(id, health.get("invulnerable").booleanize());
         true.to_variant()
     } else {
-        if !has {
-            return None;
-        }
-        let god = held.call("get", std::slice::from_ref(&key));
-        held.call("erase", &[key]);
-        god
+        held.remove(id)?.to_variant()
     };
     health.set("invulnerable", &god);
     // An older gs-weapon can only disable the whole arsenal.
@@ -342,7 +330,11 @@ pub(super) fn hold(game: &Gd<Object>, id: i64, player: &Gd<Object>, on: bool) ->
         "holds_fire"
     };
     arsenal.set(trigger, &on.to_variant());
-    admin.call("set_frozen", &[controller, on.to_variant()]);
+    if let Some(mut motor) = object(&controller, "motor")
+        && crate::movement_modifiers::index(&mut motor, &StringName::from("admin_noclip")) >= 0
+    {
+        crate::movement_modifiers::change(&mut controller, &freeze, on);
+    }
     Some(())
 }
 

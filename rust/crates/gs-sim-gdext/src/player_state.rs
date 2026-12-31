@@ -278,7 +278,7 @@ impl GSSimPlayerState {
     /// The roster ids whose hold must change ([param held] are held now, [param want] whether the living are to be):
     /// Fatal Contact's round freeze then visits only those.
     #[func]
-    fn hold_moves(&self, held: PackedInt64Array, want: bool) -> PackedInt64Array {
+    pub(crate) fn hold_moves(&self, held: PackedInt64Array, want: bool) -> PackedInt64Array {
         crate::calls::hit("GSSimPlayerState.hold_moves");
         PackedInt64Array::from(self.states.hold_moves(held.as_slice(), want).as_slice())
     }

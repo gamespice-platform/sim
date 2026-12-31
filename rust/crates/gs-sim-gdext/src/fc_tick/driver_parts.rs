@@ -318,8 +318,12 @@ pub(super) fn bind_mirror(game: &Gd<Object>, players: &Variant) -> Option<()> {
         .as_ref()
         .and_then(|_| path(game, &["map", "collision_root"]));
     let delta = 1.0 / float(&game.get("tick_rate")).max(1.0);
-    let mut near =
-        object(&script, "_near").or_else(|| as_object(&script.call("_near_check", &[])))?;
+    let mut near = object(&script, "_near").unwrap_or_else(|| {
+        let mut native = crate::fc_near::GSSimTraceNear::new_gd();
+        native.set("radius", &2.5f64.to_variant());
+        script.set("_near", &native.to_variant());
+        native.upcast()
+    });
     near.set("props_held", &script.get("_props_held"));
     let mut native = near.try_cast::<crate::fc_near::GSSimTraceNear>().ok()?;
     let told = native.bind_mut().bind_all(

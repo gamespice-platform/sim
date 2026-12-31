@@ -206,23 +206,28 @@ impl GSSimFcTickGame {
         crate::calls::hit("GSSimFcTickGame.sync_round_freeze");
         let want = super::asks::frozen(&game);
         game.set("_round_frozen_want", &want.to_variant());
-        let held = game.get("_round_frozen_ids");
-        if !want && held.call("is_empty", &[]).booleanize() {
+        let held = game.get("_round_frozen_ids").to::<Dictionary<i64, bool>>();
+        if !want && held.is_empty() {
             return;
         }
         let Some(mut table) = as_object(&super::table(&game)) else {
             return;
         };
-        let mut ids = PackedInt64Array::new();
-        if let Ok(keys) = held.call("keys", &[]).try_to::<AnyArray>() {
-            for key in keys.iter_shared() {
-                ids.push(int(&key));
-            }
-        }
-        let moves = table.call("hold_moves", &[ids.to_variant(), want.to_variant()]);
-        let Ok(moves) = moves.try_to::<PackedInt64Array>() else {
-            return;
+        let ids: PackedInt64Array = held.keys_array().iter_shared().collect();
+        #[cfg(all(feature = "players", feature = "events"))]
+        let moves = if let Ok(native) = table
+            .clone()
+            .try_cast::<crate::player_state::GSSimPlayerState>()
+        {
+            native.bind().hold_moves(ids, want)
+        } else {
+            table.call("hold_moves", vslice![ids, want]).to()
         };
+
+        #[cfg(not(all(feature = "players", feature = "events")))]
+        let moves = table
+            .call("hold_moves", vslice![ids, want])
+            .to::<PackedInt64Array>();
         let players = game.get("_players");
         for &id in moves.as_slice() {
             let Some(who) = player(&players, id) else {
@@ -297,21 +302,21 @@ impl GSSimFcTickGame {
             return;
         }
         let roster = game.get("_roster");
-        let at = game.get("_roster_at");
-        let players = game.get("_players");
+        let mut at = game.get("_roster_at").to::<Dictionary<i64, i64>>();
+        let players = game.get("_players").to::<godot::builtin::AnyDictionary>();
         roster.call("clear", &[]);
-        at.call("clear", &[]);
+        at.clear();
         let mut ids: Vec<i64> = players
-            .call("keys", &[])
-            .try_to::<AnyArray>()
-            .map(|keys| keys.iter_shared().map(|key| int(&key)).collect())
-            .unwrap_or_default();
+            .keys_array()
+            .iter_shared()
+            .map(|key| int(&key))
+            .collect();
         ids.sort_unstable();
         let mut packed = PackedInt64Array::new();
         for (row, &id) in ids.iter().enumerate() {
             packed.push(id);
-            at.call("set", &[id.to_variant(), (row as i64).to_variant()]);
-            roster.call("append", &[players.call("get", &[id.to_variant()])]);
+            at.set(id, row as i64);
+            roster.call("append", vslice![players.get(id).unwrap_or_default()]);
         }
         game.set("_roster_ids", &packed.to_variant());
         game.set("_roster_dirty", &false.to_variant());
