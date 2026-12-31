@@ -13,6 +13,11 @@ use super::vehicles::GSSimFcTickVehicles;
 use super::{
     driver_parts, falls_air, float, gun_turn, int, object, path, vehicles_after, world_pass,
 };
+use crate::stock::Stock;
+
+/// An override hook: a game that declares `_shoot_toys(shots: Array[GSShot])` is asked instead of the stock push,
+/// which it can still run as `_tick_walks.shoot_toys(self, shots)`.
+static GAME: Stock = Stock::new("fc_game.gd", &["_shoot_toys"]);
 
 /// Fatal Contact's server tick.
 #[derive(GodotClass)]
@@ -101,7 +106,12 @@ impl GSSimFcDriver {
         // before the combat resolves the shot, which a toy never stops.
         if turn.authority {
             world_pass::advance_toys(turn.game.clone(), turn.delta);
-            world_pass::shoot_toys(turn.game.clone(), turn.shots.clone());
+            if GAME.own(&turn.game) == 0 {
+                world_pass::shoot_toys(turn.game.clone(), turn.shots.clone());
+            } else {
+                turn.game
+                    .call("_shoot_toys", std::slice::from_ref(&turn.shots));
+            }
             walks.respawn_in_warmup(turn.game.clone(), self.warmup.get());
         }
         if let Some(vehicles) = &vehicles {

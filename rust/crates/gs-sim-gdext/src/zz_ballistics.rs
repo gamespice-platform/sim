@@ -5,6 +5,7 @@
 //! What a shot touches on the game (toys, impact marks) is told at once for a hitscan shot and, for a flown one, when
 //! each of its bullets hits or runs out.
 
+use crate::stock::Stock;
 use crate::zz_bullet_wire::{self, Spawned};
 use crate::zz_shot_hits::{self, Fired, ShotTuning};
 use godot::classes::{INode, Node, Node3D};
@@ -12,6 +13,24 @@ use godot::prelude::*;
 use gs_sim_zombie::hands::Mirrors;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+
+/// An override hook: a game that declares `_shoot_toys(shot: GSShot)` is asked instead of the stock push, which it can
+/// still run as `ballistics.native.shoot_toys(self, shot)`.
+static GAME: Stock = Stock::new("zz_game.gd", &["_shoot_toys"]);
+
+/// The straight path a flown bullet of `shot` took, as a shot of its own for the hook.
+fn leg_shot(shot: &Gd<Object>, leg: &Fired) -> Option<Variant> {
+    let mut script = shot.get_script()?;
+    let made = script.call("new", &[]);
+    let mut out = made.try_to::<Gd<Object>>().ok()?;
+    out.set("origin", &leg.origin.to_variant());
+    out.set("direction", &leg.directions.first()?.to_variant());
+    out.set("max_range", &leg.max_range.to_variant());
+    out.set("damage", &leg.damage.to_variant());
+    out.set("weapon_id", &leg.weapon_id);
+    out.set("attacker", &shot.get("attacker"));
+    Some(made)
+}
 
 #[derive(GodotClass)]
 #[class(base = Node)]
@@ -129,7 +148,11 @@ impl GSSimZzBallistics {
         if !self.flew.get()
             && let Ok(shot) = shot.try_to::<Gd<Object>>()
         {
-            zz_shot_hits::shoot_toys(&self.shot, &mut game, &zz_shot_hits::fired(&shot));
+            if GAME.own(&game) == 0 {
+                zz_shot_hits::shoot_toys(&self.shot, &mut game, &zz_shot_hits::fired(&shot));
+            } else {
+                game.call("_shoot_toys", &[shot.to_variant()]);
+            }
             zz_shot_hits::mark_shot(&mut game, &shot);
         }
         resolved
@@ -507,7 +530,11 @@ impl GSSimZzBallistics {
             damage: shot.get("damage").try_to().unwrap_or_default(),
             weapon_id: shot.get("weapon_id"),
         };
-        zz_shot_hits::shoot_toys(&self.shot, &mut game, &leg);
+        if GAME.own(&game) == 0 {
+            zz_shot_hits::shoot_toys(&self.shot, &mut game, &leg);
+        } else if let Some(leg) = leg_shot(shot, &leg) {
+            game.call("_shoot_toys", &[leg]);
+        }
         zz_shot_hits::mark_face(&mut game, end, normal);
     }
 
