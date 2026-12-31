@@ -11,6 +11,8 @@ use crate::zz_survivor::{aim, is_pinned, is_up, read as say, stand};
 const DOWN: i64 = 1;
 
 /// `ZzGame.player_for_entity`.
+pub(super) mod finish;
+
 fn by_entity(scene: &Scene, entity: i64) -> Option<Gd<Object>> {
     KEYS.with(|k| {
         scene
@@ -115,13 +117,57 @@ pub(super) fn valid_here(scene: &mut Scene, player: &Gd<Object>) -> Option<bool>
             hands::carries(player)
                 && f64::from(drift(player)?) <= scene.setting("box_deploy_radius")
         }
+        "defib" => {
+            let body = by_entity(scene, target)?;
+            let config = scene.config.as_ref()?;
+            say::<i64>(&body, "life") == crate::zz_survivor::DEAD
+                && crate::zz_prop_carry::actions::defib_problem(
+                    &mut scene.game,
+                    player,
+                    &body,
+                    config,
+                )
+                .is_none()
+                && f64::from(drift(player)?) <= scene.setting("defib_move_tolerance")
+        }
+        "loot" => {
+            let loot = crate::game_frame::obj(&scene.game, "loot")?;
+            let entry = crate::zz_asks::dict(&loot, "entries")
+                .get(target)?
+                .try_to::<VarDictionary>()
+                .ok()?;
+            let at = entry.get("at")?.try_to::<Vector3>().ok()?;
+            f64::from(at.distance_to(stand(player)?.1)) <= scene.setting("use_reach") + 0.8
+        }
+        "objective" => {
+            crate::zz_asks::current_objective(&scene.game) == target
+                && crate::zz_asks::list(&scene.game, "objective_states")
+                    .get(target as usize)
+                    .is_some_and(|v| v.stringify() == "waiting")
+        }
+        "repair" => {
+            let map = crate::game_frame::obj(&scene.game, "map")?;
+            let reach = scene.setting("use_reach");
+            crate::zz_prop_carry::actions::mend(
+                &mut scene.game,
+                &map,
+                player,
+                stand(player)?.1,
+                reach,
+            ) == target
+        }
         _ => return None,
     })
 }
 
 /// `ZzGame._use_still_valid`. The game's script answers for the uses its rules decide (defib, loot, objective, repair).
 fn still_valid(scene: &mut Scene, player: &Gd<Object>, what: &str) -> bool {
-    if scene.theirs.valid || !matches!(what, "revive" | "heal" | "pills" | "deploy") {
+    if scene.theirs.valid
+        || !matches!(
+            what,
+            "revive" | "heal" | "pills" | "deploy" | "defib" | "loot" | "objective" | "repair"
+        )
+    {
         return scene
             .tell("_use_still_valid", &[player.to_variant()])
             .try_to()
@@ -175,6 +221,9 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, held: i64, fire_no
     scene.cancel(&player);
     #[cfg(feature = "survivors")]
     if what == "objective" && crate::zz_rules::objective::finish_hold(&mut scene.game, target) {
+        return;
+    }
+    if finish::complete(&mut scene.game, &mut player, &what, target) {
         return;
     }
     let args = [

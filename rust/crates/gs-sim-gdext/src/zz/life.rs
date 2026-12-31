@@ -463,6 +463,64 @@ pub(crate) fn die(
     game.emit_signal("player_died", vslice![id, by, why]);
 }
 
+pub(crate) fn defib(game: &mut Obj, body: &mut Obj, by: &mut Obj) {
+    if int(body, "life") != DEAD {
+        return;
+    }
+    let (Some(config), Some(mut health)) = (obj(game, "config"), obj(body, "health")) else {
+        return;
+    };
+    if let Some(reason) = crate::zz_prop_carry::actions::defib_problem(game, by, body, &config) {
+        game.emit_signal("refused", vslice![by.get("player_id"), reason]);
+        return;
+    }
+    let at = now(game);
+    by.set("defibs", &(int(by, "defibs") - 1).max(0).to_variant());
+    by.set(
+        "defib_ready_at",
+        &(at + num(&config, "defib_cooldown_seconds")).to_variant(),
+    );
+    body.set("life", &UP.to_variant());
+    body.set("watching", &false.to_variant());
+    body.set(
+        "incaps",
+        &(int(&config, "max_incaps") - 1).max(0).to_variant(),
+    );
+    body.set("died_at", &(-1f64).to_variant());
+    body.set("respawn_at", &(-1f64).to_variant());
+    body.set("temp_health", &0f64.to_variant());
+    health.set("max_health", &class_health(game, body).to_variant());
+    restore(&mut health, num(&config, "defib_revive_fraction"));
+    body.set(
+        "shield_until",
+        &(at + num(&config, "defib_invulnerable_seconds")).to_variant(),
+    );
+    fit(body);
+    game.call("_equip", vslice![body, false]);
+    let id = body.get("player_id");
+    if let Some(mut spec) = obj(game, "spectate") {
+        #[cfg(all(feature = "motor", feature = "players"))]
+        crate::spectate::zz_spawned(&mut spec, &id);
+        #[cfg(not(all(feature = "motor", feature = "players")))]
+        spec.call("on_spawned", vslice![id]);
+    }
+    by.set("revives_done", &(int(by, "revives_done") + 1).to_variant());
+    by.set("points", &(int(by, "points") + 5).to_variant());
+    let user = by.get("player_id");
+    if let Some(mut progress) = obj(game, "progress") {
+        super::progress::event(&mut progress, &user, 1);
+    }
+    game.emit_signal("defibbed", vslice![id, user]);
+    game.emit_signal(
+        "notice",
+        vslice![format!(
+            "{} shocked {} back.",
+            by.get("display_name"),
+            body.get("display_name")
+        )],
+    );
+}
+
 pub(crate) fn rescue(game: &mut Obj, player: &mut Obj) -> bool {
     if override_of(game, 4) {
         return game.call("rescue", vslice![player]).booleanize();

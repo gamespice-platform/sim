@@ -906,3 +906,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 901 | Draw native team strips, portraits, kill feeds, medal badges and lock HUD. |
 | 902 | Resolve Zombie Zone shoves, pins, fatigue and rescues in Rust. |
 | 903 | Move server chat filtering, event bus delivery, notices and cvar replication to Rust. |
+| 904 | Validate and complete Zombie Zone held uses, revives, loot and medkits in Rust. |

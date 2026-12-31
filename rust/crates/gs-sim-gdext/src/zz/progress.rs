@@ -154,7 +154,7 @@ pub(super) fn survived(progress: &mut Obj, id: &Variant, hold: bool) {
     );
 }
 
-pub(super) fn event(progress: &mut Obj, id: &Variant, action: usize) {
+pub(crate) fn event(progress: &mut Obj, id: &Variant, action: usize) {
     if !PROGRESS.extends(progress) || PROGRESS.own(progress) & (1 << action) != 0 {
         progress.call(CALLS[action], vslice![id]);
         return;

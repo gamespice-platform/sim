@@ -147,7 +147,7 @@ pub(super) fn share(game: &mut Obj, player: &mut Obj, pressed: i64) {
                     vslice![player.get("player_id"), "You are not hurt."],
                 );
             } else if seconds <= 0. {
-                game.call("_take_pills", vslice![player]);
+                super::super::held_use::finish::pills(game, player);
             } else {
                 actions::start(game, player, "pills", int(player, "entity_id"), seconds);
                 watch(&mut consumables, player);

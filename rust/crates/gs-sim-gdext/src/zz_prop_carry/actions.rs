@@ -280,7 +280,7 @@ fn press(game: &Obj, map: &Obj, eye: Vector3, aim: Vector3, reach: f64) -> bool 
         .booleanize()
 }
 
-fn mend(game: &mut Obj, map: &Obj, player: &Obj, eye: Vector3, reach: f64) -> i64 {
+pub(crate) fn mend(game: &mut Obj, map: &Obj, player: &Obj, eye: Vector3, reach: f64) -> i64 {
     #[cfg(feature = "present")]
     if ACTIONS.own(game) & 32 == 0 {
         let list = dict(game, "map_doc")
@@ -308,7 +308,12 @@ static DEFIB: Stock = Stock::new(
     ],
 );
 
-fn defib_problem(game: &mut Obj, player: &Obj, body: &Obj, config: &Obj) -> Option<GString> {
+pub(crate) fn defib_problem(
+    game: &mut Obj,
+    player: &Obj,
+    body: &Obj,
+    config: &Obj,
+) -> Option<GString> {
     if DEFIB.own(game) & 12 != 0 {
         let result = game
             .call("_defib_check", vslice![player, body])
@@ -349,7 +354,7 @@ pub(crate) fn ready(game: &mut Obj, player: &Obj) -> bool {
         .is_some_and(|body| defib_problem(game, player, &body, &config).is_none())
 }
 
-fn can_take(game: &mut Obj, spawners: &mut Obj, id: i64, player: &Obj) -> bool {
+pub(crate) fn can_take(game: &mut Obj, spawners: &mut Obj, id: i64, player: &Obj) -> bool {
     static SPAWN: Stock = Stock::new("zz_spawners.gd", &["may_use", "refusal", "price_of"]);
     if !SPAWN.extends(spawners) || SPAWN.own(spawners) != 0 {
         return spawners.call("may_use", vslice![id, player]).booleanize();
