@@ -113,7 +113,7 @@ pub(crate) fn flinch_seen(player: &mut Figure) {
     }
 }
 
-fn swing(figure: &mut Figure, mut which: StringName) {
+pub(crate) fn swing(figure: &mut Figure, mut which: StringName) {
     if which.is_empty() {
         which = if figure.get("hold").to::<i64>() == 0 {
             "punch".into()

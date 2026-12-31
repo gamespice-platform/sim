@@ -11,6 +11,7 @@ mod grips;
 mod hands;
 mod hazard;
 mod hud;
+mod hurt;
 mod notices;
 mod npc;
 mod pins;
