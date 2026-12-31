@@ -854,3 +854,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 849 | Encode native knife and weapon pack mirrors on Fatal Contact MORE events. |
 | 850 | Dress stock weapon sockets and attachment models in Rust. |
 | 851 | Drive zombie death poses and blood trails in Rust. |
+| 852 | Switch modern weapon models, grips and reload state in Rust. |

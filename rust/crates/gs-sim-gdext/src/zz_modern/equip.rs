@@ -1,3 +1,4 @@
+pub(super) mod build;
 pub(super) mod dress;
 use super::{shot, view::GSSimModernView};
 use crate::stock::Stock;
@@ -65,7 +66,7 @@ pub(super) fn changed(mut view: View, switch: Option<(i64, i64)>) {
     }
     view.set("fitting", &fitting.to_variant());
     if switch.is_some() {
-        view.call("show_weapon", &vslice![id, true]);
+        build::show(view, id.to(), true);
     } else {
         if mask & 4 != 0 {
             view.call("_dress", &[]);

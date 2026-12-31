@@ -159,6 +159,11 @@ pub struct GSSimModernView {}
 #[godot_api]
 impl GSSimModernView {
     #[func]
+    fn show_weapon(view: Gd<Node3D>, id: StringName, draw: bool) {
+        super::equip::build::show(view, id, draw);
+    }
+
+    #[func]
     fn dress(view: Gd<Node3D>, world: bool) {
         super::equip::dress::apply(view, world);
     }

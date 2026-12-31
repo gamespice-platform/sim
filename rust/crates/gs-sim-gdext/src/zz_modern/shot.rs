@@ -116,7 +116,7 @@ pub(super) fn current(view: &View) -> Option<(Obj, Obj, Obj)> {
     Some((arsenal, slot, def))
 }
 
-fn seconds(arsenal: &Obj, def: &Obj, ticks: i64) -> f64 {
+pub(super) fn seconds(arsenal: &Obj, def: &Obj, ticks: i64) -> f64 {
     #[cfg(feature = "weapon")]
     let ticks = crate::gs_weapon::carry::ticks_for(arsenal, def, ticks);
     #[cfg(not(feature = "weapon"))]
