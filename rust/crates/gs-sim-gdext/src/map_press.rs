@@ -168,11 +168,11 @@ pub(crate) fn carry(io: &mut Obj, body: Variant, speed: Vector3, mover: &Variant
     if IO.own(io) & 1 != 0 || !IO.extends(io) {
         io.call("carry_body", &[body, speed.to_variant(), mover.clone()]);
     } else if let Some(carry) = callback(io, "carry_fn") {
-        carry.call(&[body, speed.to_variant(), mover.clone()]);
+        crate::map_entities::send(&carry, &[body, speed.to_variant(), mover.clone()]);
     } else if IO.own(io) & 2 != 0 {
         io.call("move_body", &[body, speed.to_variant()]);
     } else if let Some(move_body) = callback(io, "move_fn") {
-        move_body.call(&[body, speed.to_variant()]);
+        crate::map_entities::send(&move_body, &[body, speed.to_variant()]);
     } else {
         missing(io, "move_body");
     }
@@ -188,7 +188,7 @@ fn damage(io: &mut Obj, body: Variant, amount: f64, node: &Obj) {
     if IO.own(io) & 4 != 0 || !IO.extends(io) {
         io.call("damage", &args);
     } else if let Some(damage) = callback(io, "damage_fn") {
-        damage.call(&args);
+        crate::map_entities::send(&damage, &args);
     } else {
         missing(io, "damage");
     }

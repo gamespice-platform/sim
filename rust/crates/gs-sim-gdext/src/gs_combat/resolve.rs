@@ -1691,6 +1691,10 @@ fn broken(k: &Keys, flight: &Flight, dir: Vector3, point: Vector3, met: &Met) ->
     let Some(mut pane) = met.collider.try_to::<Option<Gd<Node>>>().ok().flatten() else {
         return false;
     };
+    #[cfg(feature = "movers")]
+    if let Some(broken) = crate::map_glass::bullet(&pane, flight.amount, point, flight.attacker) {
+        return broken;
+    }
     if !pane.has_method(&k.hurt) || !pane.has_method(&k.is_broken) {
         return false;
     }
@@ -2091,7 +2095,7 @@ impl GSSimCombatShots {
 
     /// `apply_damage`.
     #[func]
-    fn apply_damage(&self, mut manager: Obj, mut damage: Obj) {
+    pub(super) fn apply_damage(&self, mut manager: Obj, mut damage: Obj) {
         crate::calls::hit("GSSimCombatShots.apply_damage");
         KEYS.with(|k| deal(k, &mut manager, &mut damage));
     }

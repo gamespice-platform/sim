@@ -705,6 +705,10 @@ mod frame_tree;
 #[cfg(feature = "volumes")]
 mod map_bombs;
 mod map_clock;
+#[cfg(feature = "motor")]
+mod map_warp;
+#[cfg(all(feature = "motor", feature = "movers"))]
+mod fc_map_moves;
 #[cfg(feature = "movers")]
 mod map_glass;
 #[cfg(feature = "movers")]

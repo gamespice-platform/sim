@@ -69,11 +69,23 @@ pub(crate) fn event(io: &mut Obj, name: &str, data: VarDictionary) {
     event_stock(io, name, data);
 }
 
+pub(crate) fn send(callback: &Callable, args: &[Variant]) {
+    #[cfg(feature = "motor")]
+    if callback.get_bound_arguments_count() == 0
+        && let Some(method) = callback.method_name()
+        && let Some(owner) = callback.object()
+        && crate::fc_map_moves::callback(&owner, &method, args)
+    {
+        return;
+    }
+    callback.call(args);
+}
+
 fn event_stock(io: &mut Obj, name: &str, data: VarDictionary) {
     if let Ok(send) = io.get("event_fn").try_to::<Callable>()
         && send.is_valid()
     {
-        send.call(&vslice![name, data]);
+        self::send(&send, vslice![name, data]);
     } else {
         missing(io, &format!("event.{name}"));
     }
@@ -91,7 +103,7 @@ fn move_stock(io: &mut Obj, body: Variant, motion: Variant) {
     if let Ok(send) = io.get("move_fn").try_to::<Callable>()
         && send.is_valid()
     {
-        send.call(&[body, motion]);
+        self::send(&send, &[body, motion]);
     } else {
         missing(io, "move_body");
     }
@@ -110,7 +122,7 @@ fn damage_stock(io: &mut Obj, body: Variant, amount: f64, kind: &Variant, by: &V
     if let Ok(send) = io.get("damage_fn").try_to::<Callable>()
         && send.is_valid()
     {
-        send.call(&args);
+        self::send(&send, &args);
     } else {
         missing(io, "damage");
     }

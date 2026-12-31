@@ -236,6 +236,34 @@ fn hit(pane: &mut Gd<Node3D>, amount: f64, at: Vector3, by: StringName, attacker
     true
 }
 
+pub(crate) fn bullet(body: &Gd<Node>, amount: f64, point: Vector3, attacker: i64) -> Option<bool> {
+    static BRUSH: Stock = Stock::new("gs_map_shot_body.gd", &["shot", "is_broken"]);
+    if BRUSH.extends(body) && BRUSH.own(body) == 0 {
+        if let Ok(mut io) = body.get("io").try_to::<Obj>() {
+            crate::map_shots::hurt(
+                &mut io,
+                whole(body.upcast_ref(), "index"),
+                amount,
+                point,
+                attacker.to_variant(),
+            );
+        }
+        return Some(false);
+    }
+    if !GLASS.extends(body) || GLASS.own(body) != 0 {
+        return None;
+    }
+    let mut pane = body.clone().try_cast::<Node3D>().ok()?;
+    hit(
+        &mut pane,
+        amount,
+        point,
+        "bullet".into(),
+        attacker.to_variant(),
+    );
+    Some(!pane.is_instance_valid() || flag(pane.upcast_ref(), "_broken"))
+}
+
 #[godot_api(secondary)]
 impl crate::map_io::GSSimMapIo {
     #[func]

@@ -1,6 +1,7 @@
 //! gs-combat's tick code ported on rust-all.
 
 pub(crate) mod body_ray;
+pub(crate) mod direct;
 mod healths;
 pub(crate) mod resolve;
 pub(crate) mod seats;
