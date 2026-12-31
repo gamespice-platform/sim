@@ -1243,7 +1243,7 @@ impl GSSimViewModelFrame {
     }
 
     #[func(gd_self)]
-    fn is_scoped(this: Gd<Self>, view: Gd<Node3D>) -> bool {
+    pub(crate) fn is_scoped(this: Gd<Self>, view: Gd<Node3D>) -> bool {
         crate::calls::hit("GSSimViewModelFrame.is_scoped");
         Look::new(&this, &view).stock_scoped()
     }
@@ -1309,7 +1309,7 @@ impl GSSimViewModelFrame {
 
     /// `AwViewModel.aim_fov_scale`.
     #[func(gd_self)]
-    fn aim_fov_scale(this: Gd<Self>, view: Gd<Node3D>) -> f64 {
+    pub(crate) fn aim_fov_scale(this: Gd<Self>, view: Gd<Node3D>) -> f64 {
         crate::calls::hit("GSSimViewModelFrame.aim_fov_scale");
         Look::new(&this, &view).aim_zoom()
     }

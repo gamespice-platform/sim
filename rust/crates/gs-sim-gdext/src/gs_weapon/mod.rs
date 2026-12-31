@@ -1,5 +1,6 @@
 //! GameSpice Weapon's per-tick and per-shot code.
 
+mod action;
 pub(crate) mod ads;
 mod arsenal;
 pub(crate) mod aw_view;
@@ -38,4 +39,5 @@ mod turn;
 mod uses;
 pub(crate) mod view_hooks;
 mod view_shot;
+pub(crate) use view_shot::follow;
 pub(crate) mod world_shot;

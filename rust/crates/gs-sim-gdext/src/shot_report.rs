@@ -859,7 +859,7 @@ impl GSSimShotFrame {
         let ray = PackedVector3Array::from([muzzle.origin, direction]);
         if !launch && drawn == ROUNDS && !hooked && (!rides || carrier.is_some()) {
             let (on, barrel) = if rides {
-                (carrier, follow.call(&[]).try_to().unwrap_or(muzzle))
+                (carrier, crate::gs_weapon::follow(&follow).unwrap_or(muzzle))
             } else {
                 (None, muzzle)
             };

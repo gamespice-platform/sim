@@ -661,7 +661,13 @@ impl GSSimWorldAwake {
 
     /// `AwWorldModel._start_action`.
     #[func]
-    fn start_action(&mut self, slot: i64, keys: PackedFloat64Array, seconds: f64, hides: bool) {
+    pub(crate) fn start_action(
+        &mut self,
+        slot: i64,
+        keys: PackedFloat64Array,
+        seconds: f64,
+        hides: bool,
+    ) {
         crate::calls::hit("GSSimWorldAwake.start_action");
         if let Some(s) = self.slot(slot) {
             s.gun.keys = keys_from_rows(keys.as_slice());
@@ -678,7 +684,7 @@ impl GSSimWorldAwake {
     /// The playing action's own empty hand, after [method start_action]: gone from [param release] to
     /// [param back], then growing in from [param scale] of its size.
     #[func]
-    fn set_throw(&mut self, slot: i64, release: f64, back: f64, scale: f64) {
+    pub(crate) fn set_throw(&mut self, slot: i64, release: f64, back: f64, scale: f64) {
         crate::calls::hit("GSSimWorldAwake.set_throw");
         if let Some(s) = self.slot(slot) {
             s.gun.release = release;

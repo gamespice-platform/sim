@@ -42,9 +42,6 @@ names!(Keys {
     flash_hidden,
     fitting,
     _fitted,
-    suppresses,
-    report_scale_for,
-    hides_flash,
     muzzle_transform,
     recoil,
     effects,
@@ -175,15 +172,74 @@ fn fitted_parts(fitting: &Gd<Object>, k: &Keys) -> Parts {
     let Ok(pack) = try_load::<Script>(ATTACHMENTS) else {
         return BARE;
     };
-    let (mut pack, asked) = (pack.upcast::<Object>(), [fitting.to_variant()]);
-    let found = Parts {
-        suppressed: pack.call(&k.suppresses, &asked).booleanize(),
-        report: pack
-            .call(&k.report_scale_for, &asked)
-            .try_to()
-            .unwrap_or(1.0),
-        hidden: pack.call(&k.hides_flash, &asked).booleanize(),
+    let constants = pack.get_script_constant_map();
+    let Some(rows) = constants
+        .get("ROWS")
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+    else {
+        return BARE;
     };
+    let mut ids = fitted
+        .values_array()
+        .iter_shared()
+        .map(|id| id.stringify().to_string())
+        .collect::<Vec<_>>();
+    ids.sort();
+    let mut found = BARE;
+    let art = try_load::<Script>("res://addons/fc_weapons/art/aw_attachment_art.gd").ok();
+    let sources = art
+        .and_then(|art| art.get("_sources").try_to::<VarDictionary>().ok())
+        .unwrap_or_default();
+    for name in ids {
+        let id = StringName::from(name.as_str());
+        let row = rows
+            .get(&id)
+            .and_then(|v| v.try_to::<VarDictionary>().ok())
+            .unwrap_or_default();
+        let params = row
+            .get("params")
+            .and_then(|v| v.try_to::<VarDictionary>().ok())
+            .unwrap_or_default();
+        let flag = |key: &str| params.get(key).is_some_and(|v| v.booleanize());
+        if flag("loud") {
+            found.report *= 1.4
+        }
+        if flag("subsonic") {
+            found.report *= 0.7
+        }
+        found.hidden |= params
+            .get("muzzle_flash")
+            .is_some_and(|v| v.stringify().to_string() == "none");
+        found.suppressed |= flag("suppressed");
+        if !found.suppressed {
+            for (_, source) in sources.iter_shared() {
+                let Some(source) = source.try_to::<Callable>().ok().filter(Callable::is_valid)
+                else {
+                    continue;
+                };
+                if source.method_name() == Some(StringName::from("art_of"))
+                    && source
+                        .object()
+                        .is_some_and(|owner| owner.instance_id() == pack.instance_id())
+                {
+                    if row.contains_key("path") {
+                        break;
+                    }
+                    continue;
+                }
+                let Some(art) = source
+                    .call(&vslice![id])
+                    .try_to::<VarDictionary>()
+                    .ok()
+                    .filter(|row| !row.is_empty())
+                else {
+                    continue;
+                };
+                found.suppressed = art.get("suppressed").is_some_and(|v| v.booleanize());
+                break;
+            }
+        }
+    }
     PARTS.with_borrow_mut(|parts| parts.insert(key, found));
     found
 }

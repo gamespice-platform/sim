@@ -3,11 +3,17 @@
 
 use crate::names::{alive, held, names, read, write};
 use crate::stock::Stock;
-use godot::classes::RandomNumberGenerator;
+use godot::classes::{Geometry3D, MeshInstance3D, RandomNumberGenerator, Script};
 use godot::global::is_zero_approx;
 use godot::prelude::*;
 use std::cell::RefCell;
 use std::collections::HashMap;
+
+#[cfg(feature = "world_hold")]
+static CHARGE: Stock = Stock::new("aw_charge_fx.gd", &["note_fired"]);
+static RIG: Stock = Stock::new("aw_weapon_rig.gd", &["muzzle_transform"]);
+static WORLD: Stock = Stock::new("aw_world_model.gd", &["muzzle_transform", "_eject_port_of"]);
+static PORT_HOOK: Stock = Stock::new("aw_view_model.gd", &["_eject_port_of"]);
 
 const HOOKS: &[&str] = &[
     "on_used",
@@ -196,9 +202,9 @@ fn stock_used(view: &mut Gd<Node3D>, outcome: &Gd<Object>, k: &Keys) {
         }
         start_cycle(view, gap, k);
     } else if kind == "swing" {
-        pose.call(&k.swing, &[]);
+        super::action::swing(&mut pose);
     } else if kind == "throw" {
-        pose.call(&k.throw, &[]);
+        super::action::throw(&mut pose);
     }
 }
 
@@ -324,11 +330,31 @@ fn scoped(view: &Gd<Node3D>, k: &Keys) -> bool {
     if let Some(told) = own(view, IS_SCOPED, &k.is_scoped, &[]) {
         return told.booleanize();
     }
+    #[cfg(all(feature = "world_hold", feature = "net_history"))]
+    if let Some(frame) = held::<crate::view_frame::GSSimViewModelFrame>(view, &k._frame) {
+        return crate::view_frame::GSSimViewModelFrame::is_scoped(frame, view.clone());
+    }
     let Some(mut frame) = held::<Object>(view, &k._frame) else {
         return false;
     };
     let told = frame.call(&k.is_scoped, &[view.to_variant()]);
     told.booleanize()
+}
+
+pub(super) fn charge_fired(ball: &mut Gd<Object>) {
+    #[cfg(feature = "world_hold")]
+    if CHARGE.extends(ball)
+        && CHARGE.own(ball) == 0
+        && let Some(mut drawn) =
+            held::<crate::weapon_fx::charge::GSSimChargeFx>(ball, &"_drawn".into())
+    {
+        if let Ok(mut node) = ball.clone().try_cast::<Node>() {
+            node.set_process(true)
+        }
+        drawn.bind_mut().note_fired();
+        return;
+    }
+    ball.call("note_fired", &[]);
 }
 
 /// `AwViewModel.note_fired`.
@@ -338,7 +364,7 @@ pub(super) fn note_fired(view: &Gd<Node3D>) {
             return;
         }
         if let Some(mut ball) = alive::<Object>(view, &k._charge_fx) {
-            ball.call(&k.note_fired, &[]);
+            charge_fired(&mut ball);
         }
     });
 }
@@ -355,6 +381,16 @@ pub(super) fn flash_scale(view: &Gd<Node3D>) -> f64 {
         }
         if scoped(view, k) {
             let zoom = held::<Object>(view, &k._frame).map_or(1.0, |mut frame| {
+                #[cfg(all(feature = "world_hold", feature = "net_history"))]
+                if let Ok(frame) = frame
+                    .clone()
+                    .try_cast::<crate::view_frame::GSSimViewModelFrame>()
+                {
+                    return crate::view_frame::GSSimViewModelFrame::aim_fov_scale(
+                        frame,
+                        view.clone(),
+                    );
+                }
                 crate::game_frame::float(&frame.call(&k.aim_fov_scale, &[view.to_variant()]))
             });
             return zoom.clamp(0.1, 1.0);
@@ -372,18 +408,83 @@ pub(super) fn barrel(view: &Gd<Node3D>) -> Option<Gd<Node3D>> {
     })
 }
 
+fn muzzle(view: &Gd<Node3D>, k: &Keys) -> Transform3D {
+    let eye = view.get_global_transform();
+    match own(view, MUZZLE, &k.muzzle_transform, &[]) {
+        Some(told) => told.try_to().unwrap_or(eye),
+        None => alive::<Node3D>(view, &k._weapon).map_or(eye, |weapon| {
+            let at = weapon.get_global_transform();
+            Transform3D::new(at.basis, at * read::<Vector3>(view, &k._muzzle))
+        }),
+    }
+}
+
+fn rig_muzzle(rig: &Gd<Object>, k: &Keys) -> Transform3D {
+    let view = alive::<Node3D>(rig, &"_view".into());
+    let world = alive::<Node3D>(rig, &"_world".into());
+    if let Some(view) = view
+        && (world.is_none() || view.is_visible_in_tree())
+    {
+        return muzzle(&view, k);
+    }
+    world.map_or(Transform3D::IDENTITY, |world| {
+        super::world_shot::model_muzzle(&world)
+    })
+}
+
+pub(crate) fn follow(call: &Callable) -> Option<Transform3D> {
+    let owner = call.object()?;
+    let method = call.method_name()?;
+    KEYS.with(|k| {
+        if method == k.muzzle_transform && call.get_bound_arguments_count() == 0 {
+            if RIG.extends(&owner) && RIG.own(&owner) == 0 {
+                return Some(rig_muzzle(&owner, k));
+            }
+            if VIEW.extends(&owner) {
+                return Some(muzzle(&owner.try_cast::<Node3D>().ok()?, k));
+            }
+            if WORLD.extends(&owner) {
+                return Some(super::world_shot::model_muzzle(
+                    &owner.try_cast::<Node3D>().ok()?,
+                ));
+            }
+        }
+        if method == k._eject_port_of && call.get_bound_arguments_count() == 1 {
+            let view = PORT_HOOK.extends(&owner) && PORT_HOOK.own(&owner) == 0;
+            let world = WORLD.extends(&owner) && WORLD.own(&owner) & 2 == 0;
+            if view || world {
+                let model = owner.try_cast::<Node3D>().ok()?;
+                let args = call
+                    .to_variant()
+                    .call("get_bound_arguments", &[])
+                    .try_to::<godot::builtin::AnyArray>()
+                    .ok()?;
+                let id = args.get(0)?.to::<i64>();
+                let Some(weapon) = alive::<Node3D>(&model, &k._weapon)
+                    .filter(|gun| gun.instance_id().to_i64() == id)
+                else {
+                    return Some(Transform3D::new(Basis::IDENTITY, Vector3::INF));
+                };
+                if world {
+                    return Some(super::world_shot::model_port(&model, &weapon));
+                }
+                if let Some(told) = own(&model, EJECT_TRANSFORM, &k.eject_transform, &[]) {
+                    return told.try_to().ok();
+                }
+                let art = held::<Object>(&model, &k._art)?;
+                return Some(port(&model, &weapon, &art, k));
+            }
+        }
+        call.call(&[]).try_to().ok()
+    })
+}
+
 /// Where the shot is drawn from. Through a scope the gun is magnified and off the line of sight, so its muzzle is not
 /// where the barrel looks from: the shot starts on the sight line, just ahead of the eye.
 pub(super) fn seat(view: &Gd<Node3D>) -> Seat {
     KEYS.with(|k| {
         let eye = view.get_global_transform();
-        let muzzle = match own(view, MUZZLE, &k.muzzle_transform, &[]) {
-            Some(told) => told.try_to().unwrap_or(eye),
-            None => alive::<Node3D>(view, &k._weapon).map_or(eye, |weapon| {
-                let at = weapon.get_global_transform();
-                Transform3D::new(at.basis, at * read::<Vector3>(view, &k._muzzle))
-            }),
-        };
+        let muzzle = muzzle(view, k);
         if !scoped(view, k) {
             return Seat::Gun(muzzle);
         }
@@ -447,25 +548,119 @@ pub(super) fn case(view: &Gd<Node3D>) -> Option<Case> {
     })
 }
 
-/// `AwViewModel.eject_transform`. The script measures a model's port the first time.
-fn port(view: &Gd<Node3D>, weapon: &Gd<Node3D>, art: &Gd<Object>, k: &Keys) -> Transform3D {
-    let world = weapon.get_global_transform();
-    let path = read::<GString>(art, &k.model_path).to_string();
-    let own = read::<Vector3>(art, &k.eject_port);
-    let at = if own == Vector3::ZERO { PORT } else { own };
-    let key = (path, [at.x.to_bits(), at.y.to_bits(), at.z.to_bits()]);
-    if let Some(local) = PORTS.with_borrow(|ports| ports.get(&key).copied()) {
-        return Transform3D::new(world.basis.orthonormalized(), world * local);
+fn measured_port(gun: &Gd<Node3D>, f: Vector3) -> Vector3 {
+    let mut stack = vec![(gun.clone().upcast::<Node>(), Transform3D::IDENTITY)];
+    let mut bounds = None;
+    let mut faces = Vec::new();
+    while let Some((node, local)) = stack.pop() {
+        if let Ok(mesh) = node.clone().try_cast::<MeshInstance3D>()
+            && let Some(mesh) = mesh.get_mesh()
+        {
+            let own = local * mesh.get_aabb();
+            bounds = Some(bounds.map_or(own, |old: Aabb| old.merge(own)));
+            faces.extend(
+                mesh.get_faces()
+                    .as_slice()
+                    .iter()
+                    .map(|point| local * *point),
+            );
+        }
+        for child in node.get_children().iter_shared() {
+            let at = child
+                .clone()
+                .try_cast::<Node3D>()
+                .map_or(local, |part| local * part.get_transform());
+            stack.push((child, at))
+        }
     }
-    let asked = view.clone().call(&k.eject_transform, &[]);
-    let measured = asked.try_to::<Transform3D>().unwrap_or(world);
-    let local = world.affine_inverse() * measured.origin;
-    if !key.0.is_empty() && local.is_finite() {
-        PORTS.with_borrow_mut(|ports| ports.insert(key, local));
+    let Some(bounds) = bounds.filter(|bounds| bounds.size != Vector3::ZERO) else {
+        return Vector3::ZERO;
+    };
+    let right = bounds.position.x + bounds.size.x;
+    let port = Vector3::new(
+        right * f.x,
+        bounds.position.y + bounds.size.y * f.y,
+        bounds.position.z + bounds.size.z * f.z,
+    );
+    let mut geometry = Geometry3D::singleton();
+    let mut best = None;
+    for step in 0..24 {
+        let y = port.y - 0.004 * step as f32;
+        let from = Vector3::new(right + 0.1, y, port.z);
+        let mut wall = f32::NEG_INFINITY;
+        for triangle in faces.chunks_exact(3) {
+            let hit = geometry.ray_intersects_triangle(
+                from,
+                Vector3::LEFT,
+                triangle[0],
+                triangle[1],
+                triangle[2],
+            );
+            if let Ok(hit) = hit.try_to::<Vector3>() {
+                wall = wall.max(hit.x)
+            }
+        }
+        if wall >= 0.009 {
+            return Vector3::new(wall, y, port.z);
+        }
+        if wall > 0.0 && best.is_none() {
+            best = Some(Vector3::new(wall, y, port.z))
+        }
     }
-    measured
+    best.unwrap_or(port)
 }
 
+pub(super) fn port_local(weapon: &Gd<Node3D>, art: Option<&Gd<Object>>) -> Vector3 {
+    KEYS.with(|k| {
+        let path = art.map_or_else(String::new, |art| {
+            read::<GString>(art, &k.model_path).to_string()
+        });
+        let own = art.map_or(Vector3::ZERO, |art| read::<Vector3>(art, &k.eject_port));
+        let at = if own == Vector3::ZERO { PORT } else { own };
+        let key = (path, [at.x.to_bits(), at.y.to_bits(), at.z.to_bits()]);
+        if let Some(local) = PORTS.with_borrow(|ports| ports.get(&key).copied()) {
+            return local;
+        }
+        let bare = if key.0.is_empty() {
+            None
+        } else {
+            godot::tools::try_load::<Script>("res://addons/fc_weapons/art/aw_model_cache.gd")
+                .ok()
+                .and_then(|mut models| {
+                    models
+                        .call("instantiate", &vslice![GString::from(key.0.as_str())])
+                        .try_to::<Gd<Node3D>>()
+                        .ok()
+                })
+        };
+        let local = measured_port(bare.as_ref().unwrap_or(weapon), at);
+        if let Some(bare) = bare {
+            bare.free();
+            PORTS.with_borrow_mut(|ports| ports.insert(key, local));
+        }
+        local
+    })
+}
+
+fn port(_view: &Gd<Node3D>, weapon: &Gd<Node3D>, art: &Gd<Object>, _k: &Keys) -> Transform3D {
+    let world = weapon.get_global_transform();
+    Transform3D::new(
+        world.basis.orthonormalized(),
+        world * port_local(weapon, Some(art)),
+    )
+}
+
+#[godot_api(secondary)]
+impl super::rig_hooks::GSSimRigHooks {
+    #[func]
+    fn eject_local(weapon: Gd<Node3D>, art: Option<Gd<Object>>) -> Vector3 {
+        port_local(&weapon, art.as_ref())
+    }
+    #[func]
+    fn muzzle_transform(rig: Gd<Object>) -> Transform3D {
+        KEYS.with(|k| rig_muzzle(&rig, k))
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

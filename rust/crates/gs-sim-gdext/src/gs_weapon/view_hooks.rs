@@ -131,7 +131,7 @@ impl GSSimWeaponViewHooks {
             if let Some(follow) = held.get("follow").and_then(|v| v.try_to::<Callable>().ok())
                 && follow.is_valid()
             {
-                port = follow.call(&[]).try_to().unwrap_or(port);
+                port = crate::gs_weapon::follow(&follow).unwrap_or(port);
             }
             if !port.origin.is_finite() || native.is_nil() {
                 crate::shell_flight::retire(&fx, node);

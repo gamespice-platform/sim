@@ -23,6 +23,19 @@ const SHOT_TRANSFORM: u32 = 4;
 const MUZZLE: u32 = 8;
 const EJECT_TRANSFORM: u32 = 16;
 static MODEL: Stock = Stock::new("aw_world_model.gd", HOOKS);
+static ACTION: Stock = Stock::new(
+    "aw_world_model.gd",
+    &[
+        "swing",
+        "throw",
+        "_start_action",
+        "_ask_release",
+        "_person",
+        "_walk_for_carrier_fx",
+        "carry_class",
+    ],
+);
+static FX: Stock = Stock::new("aw_weapon_rig.gd", &["shot_fx"]);
 static RIG: Stock = Stock::new("aw_weapon_rig.gd", &["draws_shots"]);
 
 const MODELS: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
@@ -173,6 +186,13 @@ pub(super) fn line(model: &Gd<Node3D>) -> Transform3D {
     KEYS.with(|k| stock_shot(model, muzzle(model, k), k))
 }
 
+pub(super) fn model_muzzle(model: &Gd<Node3D>) -> Transform3D {
+    KEYS.with(|k| muzzle(model, k))
+}
+pub(super) fn model_port(model: &Gd<Node3D>, weapon: &Gd<Node3D>) -> Transform3D {
+    KEYS.with(|k| port(model, weapon, k))
+}
+
 /// The stock `muzzle_transform`.
 pub(super) fn mouth(model: &Gd<Node3D>) -> Transform3D {
     KEYS.with(|k| stock_muzzle(model, k))
@@ -203,12 +223,14 @@ fn stock_fired(model: &mut Gd<Node3D>, recoil: Vector2, kind: i64, shown: bool, 
                 carry = None;
             }
             match carry {
-                Some(mut carry) => carry.call(&k.bashed, &[]),
-                None => model.call(&k.swing, &[]),
+                Some(mut carry) => {
+                    carry.call(&k.bashed, &[]);
+                }
+                None => world_action(model, false, k),
             };
         }
         THROW => {
-            model.call(&k.throw, &[]);
+            world_action(model, true, k);
         }
         _ => {
             write(model, &k._seated_in, false);
@@ -218,7 +240,7 @@ fn stock_fired(model: &mut Gd<Node3D>, recoil: Vector2, kind: i64, shown: bool, 
             if let Some(mut carry) = person_carry(model, k) {
                 carry.call(&k.fired, &[]);
             } else {
-                model.call(&k._wake, &[]);
+                wake(model, k);
                 let kick = number(model, &k._kick) + f64::from(recoil.x) * KICK;
                 write(model, &k._kick, kick.min(KICK_MAX));
             }
@@ -235,7 +257,132 @@ fn stock_fired(model: &mut Gd<Node3D>, recoil: Vector2, kind: i64, shown: bool, 
 
 fn has_carry_class(model: &Gd<Node3D>, k: &Keys) -> bool {
     let art = model.get(&k._art);
-    !model.clone().call(&k.carry_class, &[art]).is_nil()
+    if ACTION.own(model) & 64 != 0 {
+        return !model.clone().call(&k.carry_class, &[art]).is_nil();
+    }
+    art.try_to::<Gd<Object>>().is_ok_and(|art| {
+        !matches!(
+            art.get("pose").stringify().to_string().as_str(),
+            "melee" | "thrown"
+        )
+    })
+}
+
+fn wake(model: &mut Gd<Node3D>, _k: &Keys) {
+    #[cfg(feature = "world_hold")]
+    crate::aw_world_ticks::lost(model);
+    #[cfg(not(feature = "world_hold"))]
+    model.call(&_k._wake, &[]);
+}
+
+fn world_action(model: &mut Gd<Node3D>, throwing: bool, k: &Keys) {
+    let hook = if throwing { 30 } else { 5 };
+    let method = if throwing { &k.throw } else { &k.swing };
+    if !ACTION.extends(model) || ACTION.own(model) & hook != 0 {
+        model.call(method, &[]);
+        return;
+    }
+    let Some(script) = model.get_script() else {
+        return;
+    };
+    let constants = script.get_script_constant_map();
+    let lob = throwing
+        && held::<Object>(model, &k._art)
+            .is_some_and(|art| art.get("pose").stringify().to_string() == "thrown");
+    let (table, seconds) = if lob {
+        ("LOB_KEYS", "LOB_SECONDS")
+    } else if throwing {
+        ("THROW_KEYS", "THROW_SECONDS")
+    } else {
+        ("SWING_KEYS", "SWING_SECONDS")
+    };
+    let Some(keys) = constants
+        .get(table)
+        .and_then(|v| v.try_to::<VarArray>().ok())
+    else {
+        model.call(method, &[]);
+        return;
+    };
+    let seconds = constants.at(seconds).to::<f64>();
+    let mut rows = Vec::with_capacity(keys.len() * 7);
+    for row in keys.iter_shared() {
+        let row = row.to::<VarArray>();
+        let pos = row.at(1).to::<Vector3>();
+        let rot = row.at(2).to::<Vector3>();
+        rows.extend([
+            row.at(0).to::<f64>(),
+            f64::from(pos.x),
+            f64::from(pos.y),
+            f64::from(pos.z),
+            f64::from(rot.x),
+            f64::from(rot.y),
+            f64::from(rot.z),
+        ]);
+    }
+    let keys = PackedFloat64Array::from(rows.as_slice());
+    model.set("_action_keys_native", &keys.to_variant());
+    let release = if lob { 0.1 } else { 0.36 };
+    let back = if lob { 0.72 } else { 0.9 };
+    let scale = if lob { 0.35 } else { 1.0 };
+    #[cfg(feature = "world_hold")]
+    let awake = held::<Object>(model, &"_awake_by".into()).and_then(|owner| {
+        owner
+            .get("awake")
+            .try_to::<Gd<crate::world_awake::GSSimWorldAwake>>()
+            .ok()
+    });
+    #[cfg(feature = "world_hold")]
+    if let Some(mut awake) = awake {
+        let slot = model.get("_awake_slot").to::<i64>();
+        awake.bind_mut().start_action(slot, keys, seconds, throwing);
+        if lob {
+            awake.bind_mut().set_throw(slot, release, back, scale)
+        }
+    } else {
+        wake(model, k)
+    }
+    #[cfg(not(feature = "world_hold"))]
+    wake(model, k);
+    write(model, &"_action_seconds".into(), seconds);
+    write(model, &"_action_hides".into(), throwing);
+    write(model, &"_action_release".into(), release);
+    write(model, &"_action_back".into(), back);
+    write(model, &"_action_back_scale".into(), scale);
+    write(model, &"_action".into(), 0.0f64);
+    write(model, &k._kick, 0.0f64);
+    if throwing && let Some(mut person) = person(model, told(Some(&script), &k.person_cache), k) {
+        if lob && person.has_method("throw_release") {
+            person.call("throw_release", &[]);
+        } else {
+            person.call("swing", &vslice![StringName::from("slash")]);
+        }
+    }
+}
+
+fn walk_for_fx(model: &mut Gd<Node3D>, k: &Keys) -> bool {
+    if ACTION.own(model) & 32 != 0 {
+        return model.call(&k._walk_for_carrier_fx, &[]).booleanize();
+    }
+    model.set(&k._draws_own_rig, &Variant::nil());
+    let mut at = model.get_parent();
+    for _ in 0..8 {
+        let Some(node) = at else { break };
+        for mut child in node.get_children().iter_shared() {
+            let fx = if FX.extends(&child) && FX.own(&child) == 0 {
+                child.get(&k._fx)
+            } else if child.has_method("shot_fx") {
+                child.call("shot_fx", &[])
+            } else {
+                continue;
+            };
+            if !fx.is_nil() {
+                write(model, &k._draws_own_rig, child);
+                return true;
+            }
+        }
+        at = node.get_parent();
+    }
+    false
 }
 
 fn told(script: Option<&Gd<Script>>, name: &StringName) -> bool {
@@ -297,8 +444,8 @@ fn carrier_draws(model: &mut Gd<Node3D>, k: &Keys) -> bool {
         .get_script()
         .map_or(0, |s| read::<i64>(&s, &k.rig_epoch));
     if read::<i64>(model, &k._draws_own_epoch) != epoch {
-        let found = model.call(&k._walk_for_carrier_fx, &[]);
-        model.set(&k._draws_own, &found);
+        let found = walk_for_fx(model, k);
+        write(model, &k._draws_own, found);
         write(model, &k._draws_own_epoch, epoch);
     }
     if !read::<bool>(model, &k._draws_own) {
@@ -329,7 +476,7 @@ fn effects(model: &mut Gd<Node3D>, k: &Keys) -> Option<Gd<Node3D>> {
 /// The flash, tracer, report and spent case, from the gun in this hand.
 fn draw(model: &mut Gd<Node3D>, kind: i64, k: &Keys) {
     if let Some(mut ball) = alive::<Object>(model, &k._charge_fx) {
-        ball.call(&k.note_fired, &[]);
+        super::view_shot::charge_fired(&mut ball);
     }
     let muzzle = muzzle(model, k);
     let shot = own(model, SHOT_TRANSFORM, &k.shot_transform)
@@ -470,8 +617,23 @@ fn length(art: &Gd<Object>, forward: Vector3, k: &Keys) -> f64 {
     let Ok(mut models) = try_load::<Script>(MODELS) else {
         return 0.0;
     };
-    let asked = [path.to_variant(), forward.to_variant()];
-    let found = crate::game_frame::float(&models.call(&k.muzzle_distance, &asked));
+    let bounds = models
+        .get("_bounds")
+        .try_to::<VarDictionary>()
+        .ok()
+        .and_then(|map| map.get(&path));
+    let found = if let Some(bounds) = bounds.and_then(|v| v.try_to::<Aabb>().ok()) {
+        let axis = forward.try_normalized().unwrap_or(Vector3::ZERO);
+        let extent = Vector3::new(
+            if axis.x > 0.0 { bounds.size.x } else { 0.0 },
+            if axis.y > 0.0 { bounds.size.y } else { 0.0 },
+            if axis.z > 0.0 { bounds.size.z } else { 0.0 },
+        );
+        f64::from((bounds.position + extent).dot(axis).max(0.0))
+    } else {
+        let asked = [path.to_variant(), forward.to_variant()];
+        crate::game_frame::float(&models.call(&k.muzzle_distance, &asked))
+    };
     if found > 0.0 {
         LENGTHS.with_borrow_mut(|lengths| lengths.insert(key, found));
     }
@@ -484,10 +646,11 @@ fn port(model: &Gd<Node3D>, weapon: &Gd<Node3D>, k: &Keys) -> Transform3D {
     if let Some(told) = own(model, EJECT_TRANSFORM, &k.eject_transform) {
         return told;
     }
-    let local = read::<Vector3>(model, &k._eject_local);
+    let mut local = read::<Vector3>(model, &k._eject_local);
     if !local.is_finite() {
-        let asked = model.clone().call(&k.eject_transform, &[]);
-        return asked.try_to().unwrap_or(world);
+        let art = held::<Object>(model, &k._art);
+        local = super::view_shot::port_local(weapon, art.as_ref());
+        write(&mut model.clone(), &k._eject_local, local);
     }
     Transform3D::new(world.basis.orthonormalized(), world * local)
 }

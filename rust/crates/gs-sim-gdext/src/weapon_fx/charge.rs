@@ -183,7 +183,7 @@ impl GSSimChargeFx {
 
     /// The gun fired: a ball that is already collapsing bursts instead of fizzling.
     #[func]
-    fn note_fired(&mut self) {
+    pub(crate) fn note_fired(&mut self) {
         crate::calls::hit("GSSimChargeFx.note_fired");
         self.fired_ago = 0.0;
         if self.collapse >= 0.0 {
@@ -335,7 +335,7 @@ fn follow_to(node: &mut Gd<Node3D>, follow: &Callable) {
     if !follow.is_valid() || !node.is_inside_tree() {
         return;
     }
-    if let Ok(at) = follow.call(&[]).try_to::<Transform3D>() {
+    if let Some(at) = crate::gs_weapon::follow(follow) {
         node.set_global_position(at.origin);
     }
 }
