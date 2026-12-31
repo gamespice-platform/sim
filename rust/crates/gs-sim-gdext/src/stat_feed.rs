@@ -1,6 +1,7 @@
 //! `GSSimStatFeed`: gs-stats' `GSStatsEventFeed` between a hit and the tally. A shot or a hit is read off its object,
 //! its players and cells are looked up, and every reading goes into `GSSimStatTally` here. The feed's script is asked
-//! once per player, and once per player and breakdown after their totals were written out.
+//! who somebody is once per player, and the tracker's takes the first reading of a player and breakdown after their
+//! totals were written out.
 
 use std::collections::HashMap;
 
@@ -41,11 +42,20 @@ names!(K {
     penetration_kills,
     penetration_passes,
     penetration_cost,
-    _who,
-    _cold,
-    _refuse,
-    _has_shots,
-    _apply,
+    tracker,
+    is_bot,
+    _key,
+    _open,
+    schema,
+    has,
+    refused,
+    record_later,
+    apply_pending,
+    log_events,
+    _tally,
+    sim,
+    slot_of,
+    kind_of,
 });
 
 thread_local! {
@@ -80,13 +90,63 @@ pub(crate) fn now() -> f64 {
     Time::singleton().get_ticks_msec() as f64 / 1000.0
 }
 
-/// A breakdown as the script names it: its sort (`h`it, `p`enetration, `w`all, `s`hot, `t`otal) and its words.
+/// A breakdown: its sort (`h`it, `p`enetration, `w`all, `s`hot, `t`otal) and its words.
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct Cell {
     sort: char,
     weapon: StringName,
     part: StringName,
     side: StringName,
+}
+
+impl Cell {
+    /// The name the tracker keeps this breakdown's cells under.
+    fn tag(&self) -> String {
+        let Self {
+            sort,
+            weapon,
+            part,
+            side,
+        } = self;
+        match self.sort {
+            't' => String::new(),
+            's' => format!("{sort}\n{weapon}"),
+            'h' if *side != StringName::default() => {
+                format!("{sort}\n{weapon}\n{part}\n{side}")
+            }
+            _ => format!("{sort}\n{weapon}\n{part}"),
+        }
+    }
+
+    /// The axes the tracker breaks the reading down by. The joint ones are what lets the site show one weapon's
+    /// zones: separate cells cannot be crossed.
+    fn dims(&self) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        let mut put = |axis: &str, word: String| out.set(axis, word.as_str());
+        let (weapon, part) = (self.weapon.to_string(), self.part.to_string());
+        match self.sort {
+            's' => put("weapon", weapon),
+            'w' => {
+                put("weapon_material", format!("{weapon}.{part}"));
+                put("material", part);
+            }
+            'p' => {
+                put("weapon", weapon);
+                put("kind", part);
+            }
+            'h' => {
+                put("weapon_zone", format!("{weapon}.{part}"));
+                if self.side != StringName::default() {
+                    put("weapon_side", format!("{weapon}.{}", self.side));
+                    put("side", self.side.to_string());
+                }
+                put("weapon", weapon);
+                put("zone", part);
+            }
+            _ => {}
+        }
+        out
+    }
 }
 
 /// A player as the feed's script names them. `slot` is their place in the tally, -1 before it gave one.
@@ -104,9 +164,6 @@ struct Totals {
     dealt: StringName,
     taken: StringName,
 }
-
-/// A counter the schema does not have: nothing is filed under it until the feed forgets.
-const UNDECLARED: i64 = -2;
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -129,6 +186,7 @@ pub struct GSSimStatFeed {
 struct Filing {
     this: Gd<GSSimStatFeed>,
     host: Gd<Object>,
+    tracker: Gd<Object>,
     id: Variant,
     who: Person,
 }
@@ -137,10 +195,12 @@ impl Filing {
     /// None for the world and for whoever the script gives no key.
     fn of(this: &Gd<GSSimStatFeed>, id: &Variant) -> Option<Self> {
         let host = this.bind().host()?;
+        let tracker = tracker_of(&host)?;
         let who = person(this, &host, id)?;
         (who.key != StringName::default()).then(|| Self {
             this: this.clone(),
             host,
+            tracker,
             id: id.clone(),
             who,
         })
@@ -155,7 +215,6 @@ impl Filing {
                 .zip(feed.tally.clone())
         };
         match known {
-            Some((UNDECLARED, _)) => return false,
             Some((kind, mut tally)) => {
                 let why = tally.bind_mut().offer_now(self.who.slot, kind, value, now);
                 match why {
@@ -165,8 +224,8 @@ impl Filing {
                     }
                     Offer::Ask => {}
                     refused => {
-                        self.host.call(
-                            &k(|k| k._refuse.clone()),
+                        self.tracker.emit_signal(
+                            &k(|k| k.refused.clone()),
                             &[
                                 self.who.key.to_variant(),
                                 stat.to_variant(),
@@ -182,46 +241,52 @@ impl Filing {
         self.cold(cell, stat, value)
     }
 
-    /// The script opens the player, names the breakdown and gives the totals their starts: it files this one itself.
+    /// The tracker's script takes the reading and gives the totals their starts; what it keeps is kept here too.
     fn cold(&mut self, cell: &Cell, stat: &StringName, value: f64) -> bool {
-        let words: PackedStringArray = [
-            GString::from(&cell.sort.to_string()),
-            GString::from(&cell.weapon),
-            GString::from(&cell.part),
-            GString::from(&cell.side),
-        ]
-        .into_iter()
-        .collect();
-        let said = self.host.call(
-            &k(|k| k._cold.clone()),
+        let key = self.who.key.to_variant();
+        self.host
+            .call(&k(|k| k._open.clone()), &[key.clone(), self.id.clone()]);
+        let tag = cell.tag().to_variant();
+        let filed = self.tracker.call(
+            &k(|k| k.record_later.clone()),
             &[
-                self.who.key.to_variant(),
-                self.id.clone(),
+                key.clone(),
                 stat.to_variant(),
                 value.to_variant(),
-                words.to_variant(),
+                cell.dims().to_variant(),
+                tag.clone(),
             ],
         );
-        let Ok(said) = said.try_to::<VarArray>() else {
-            return false;
-        };
-        let at = |i: usize| said.get(i).unwrap_or_default();
-        let kind = at(2).try_to::<i64>().unwrap_or(-1);
-        self.who.slot = at(1).try_to::<i64>().unwrap_or(-1);
-        {
-            let mut feed = self.this.bind_mut();
-            if let Ok(tally) = at(3).try_to::<Gd<GSSimStatTally>>() {
-                feed.tally = Some(tally);
-                if kind >= 0 || kind == UNDECLARED {
-                    feed.kinds.insert((cell.clone(), stat.clone()), kind);
-                }
-            }
-            if let Ok(id) = self.id.try_to::<i64>() {
-                feed.people.insert(id, self.who.clone());
-            }
-        }
+        self.keep(cell, stat, &key, tag);
         self.owe();
-        at(0).booleanize()
+        filed.booleanize()
+    }
+
+    /// Remembers the tally's handles, unless the tracker holds nothing back (or not this counter).
+    fn keep(&mut self, cell: &Cell, stat: &StringName, key: &Variant, tag: Variant) {
+        self.who.slot = -1;
+        let (tally, logs) = k(|k| (k._tally.clone(), k.log_events.clone()));
+        if self.tracker.get(&logs).booleanize() {
+            return;
+        }
+        let Some(mut held) = object(&self.tracker.get(&tally)) else {
+            return;
+        };
+        let (sim, slot_of, kind_of) = k(|k| (k.sim.clone(), k.slot_of.clone(), k.kind_of.clone()));
+        let Ok(sums) = held.get(&sim).try_to::<Gd<GSSimStatTally>>() else {
+            return;
+        };
+        let handle = |v: Variant| v.try_to::<i64>().unwrap_or(-1);
+        self.who.slot = handle(held.call(&slot_of, std::slice::from_ref(key)));
+        let kind = handle(held.call(&kind_of, &[stat.to_variant(), tag]));
+        let mut feed = self.this.bind_mut();
+        feed.tally = Some(sums);
+        if kind >= 0 {
+            feed.kinds.insert((cell.clone(), stat.clone()), kind);
+        }
+        if let Ok(id) = self.id.try_to::<i64>() {
+            feed.people.insert(id, self.who.clone());
+        }
     }
 
     /// A game that does not apply per tick gets its `recorded` signals at the end of the frame.
@@ -262,6 +327,11 @@ impl Filing {
     }
 }
 
+/// The tracker the feed's script files with, while there is one.
+fn tracker_of(host: &Gd<Object>) -> Option<Gd<Object>> {
+    object(&host.get(&k(|k| k.tracker.clone()))).filter(|t| t.is_instance_valid())
+}
+
 fn person(this: &Gd<GSSimStatFeed>, host: &Gd<Object>, id: &Variant) -> Option<Person> {
     if id.is_nil() {
         return None;
@@ -272,12 +342,11 @@ fn person(this: &Gd<GSSimStatFeed>, host: &Gd<Object>, id: &Variant) -> Option<P
     }
     let said = host
         .clone()
-        .call(&k(|k| k._who.clone()), std::slice::from_ref(id))
-        .try_to::<VarArray>()
-        .ok()?;
+        .call(&k(|k| k._key.clone()), std::slice::from_ref(id));
+    let asked = host.get(&k(|k| k.is_bot.clone())).try_to::<Callable>();
     let who = Person {
-        key: name_of(&said.get(0)?),
-        bot: said.get(1)?.booleanize(),
+        key: name_of(&said),
+        bot: asked.is_ok_and(|f| f.is_valid() && f.call(std::slice::from_ref(id)).booleanize()),
         slot: -1,
     };
     if let Some(n) = number {
@@ -349,10 +418,13 @@ impl GSSimStatFeed {
 
     fn file_outcome(this: &Gd<Self>, shooter: &Variant, by: &StringName, hit: bool) -> bool {
         if !this.bind().shots {
-            let Some(mut host) = this.bind().host() else {
-                return false;
-            };
-            if !host.call(&k(|k| k._has_shots.clone()), &[]).booleanize() {
+            let tracker = this.bind().host().as_ref().and_then(tracker_of);
+            let schema = tracker.and_then(|t| object(&t.get(&k(|k| k.schema.clone()))));
+            let declared = schema.is_some_and(|mut schema| {
+                let (has, shots) = k(|k| (k.has.clone(), k.shots.to_variant()));
+                schema.call(&has, &[shots]).booleanize()
+            });
+            if !declared {
                 return false;
             }
             this.clone().bind_mut().shots = true;
@@ -517,10 +589,10 @@ impl GSSimStatFeed {
 #[godot_api]
 impl GSSimStatFeed {
     #[constant]
-    const API: i64 = 1;
+    const API: i64 = 2;
 
-    /// The script feed this works for; it must own this object. It answers `_who`, `_cold`, `_refuse`, `_has_shots`
-    /// and `_apply`.
+    /// The script feed this works for; it must own this object. It has a `tracker` and an `is_bot` and answers `_key`
+    /// and `_open`.
     #[func]
     fn serve(&mut self, host: Gd<Object>) {
         crate::calls::hit("GSSimStatFeed.serve");
@@ -578,8 +650,8 @@ impl GSSimStatFeed {
         crate::calls::hit("GSSimStatFeed.apply");
         this.clone().bind_mut().owed = false;
         let host = this.bind().host();
-        if let Some(mut host) = host {
-            host.call(&k(|k| k._apply.clone()), &[]);
+        if let Some(mut tracker) = host.as_ref().and_then(tracker_of) {
+            tracker.call(&k(|k| k.apply_pending.clone()), &[]);
         }
     }
 
