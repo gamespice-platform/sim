@@ -10,7 +10,7 @@ use godot::prelude::*;
 use gs_sim_math::{Vec3, maxf};
 use std::collections::HashMap;
 
-use gs_sim_playlot::{RopeEnd, drive, facing, in_box, in_reach, is_fast, is_near, rope_pull};
+use gs_sim_playlot::{RopeEnd, drive, facing, in_box, is_fast, is_near, rope_pull};
 
 /// The names read, made once.
 struct Names {
@@ -70,21 +70,6 @@ fn vec3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
-/// Whether the body of `prop` is in the spinner's reach; `Err` when the row does not read.
-fn prop_in_reach(names: &Names, prop: &Variant, centre: Vec3, reach: f64) -> Result<bool, ()> {
-    let prop = object(prop)?.ok_or(())?;
-    let Some(node) = object(&prop.get(&names.node))? else {
-        return Ok(false);
-    };
-    let Ok(body) = node.try_cast::<RigidBody3D>() else {
-        return Ok(false);
-    };
-    if !body.is_inside_tree() {
-        return Err(());
-    }
-    Ok(in_reach(vec3(body.get_global_position()), centre, reach))
-}
-
 /// Stops `body` turning and points it along `direction`, upright. False when there is no direction.
 fn face(body: &mut Gd<RigidBody3D>, direction: Vec3) -> bool {
     let Some(rows) = facing(direction) else {
@@ -95,6 +80,28 @@ fn face(body: &mut Gd<RigidBody3D>, direction: Vec3) -> bool {
     let mut at = body.get_global_transform();
     at.basis = Basis::from_rows(rows[0], rows[1], rows[2]);
     body.set_global_transform(at);
+    true
+}
+
+/// [`face`], for the entity brains of `playlot_port`.
+pub(crate) fn turn_to(body: &mut Gd<RigidBody3D>, direction: Vector3) -> bool {
+    face(body, vec3(direction))
+}
+
+/// Pulls `body` toward `speed` along `direction` on the ground axes only, so gravity and a shove are kept. False when
+/// there is no direction.
+pub(crate) fn steer(
+    body: &mut Gd<RigidBody3D>,
+    direction: Vector3,
+    speed: f64,
+    delta: f64,
+    grip: f64,
+) -> bool {
+    let current = vec3(body.get_linear_velocity());
+    let Some(next) = drive(current, vec3(direction), speed, delta, grip) else {
+        return false;
+    };
+    body.set_linear_velocity(Vector3::new(next.x, next.y, next.z));
     true
 }
 
@@ -221,21 +228,6 @@ impl GSSimPlaylot {
         PackedInt32Array::from(found)
     }
 
-    /// Where in `props` (gs-props instances) the bodies within `reach` of `centre` along the ground are.
-    #[func]
-    fn near_bodies(&mut self, props: AnyArray, centre: Vector3, reach: f64) -> PackedInt32Array {
-        crate::calls::hit("GSSimPlaylot.near_bodies");
-        let names = self.names.get_or_insert_with(Names::new);
-        let centre = vec3(centre);
-        let found: Vec<i32> = props
-            .iter_shared()
-            .enumerate()
-            .filter(|(_, prop)| prop_in_reach(names, prop, centre, reach).unwrap_or(true))
-            .map(|(at, _)| index(at))
-            .collect();
-        PackedInt32Array::from(found)
-    }
-
     /// The positions of the `nodes` within `radius` of `node`, in order, without `node` itself and any that are gone.
     #[func]
     fn near_nodes(&self, nodes: AnyArray, node: Gd<Node3D>, radius: f64) -> PackedVector3Array {
@@ -264,12 +256,7 @@ impl GSSimPlaylot {
         turn: bool,
     ) -> bool {
         crate::calls::hit("GSSimPlaylot.drive");
-        let current = vec3(body.get_linear_velocity());
-        let Some(next) = drive(current, vec3(direction), speed, delta, grip) else {
-            return false;
-        };
-        body.set_linear_velocity(Vector3::new(next.x, next.y, next.z));
-        !turn || face(&mut body, vec3(direction))
+        steer(&mut body, direction, speed, delta, grip) && (!turn || turn_to(&mut body, direction))
     }
 
     /// Stops `body` turning and points it along `direction`, upright. False when it was left alone.

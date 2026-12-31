@@ -2,6 +2,7 @@
 
 pub(crate) mod after_move;
 mod blasts;
+mod brains;
 #[cfg(all(
     feature = "killview",
     feature = "motor",

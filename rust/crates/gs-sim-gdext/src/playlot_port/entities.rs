@@ -6,9 +6,10 @@
 use std::cell::Cell;
 
 use godot::builtin::{AnyArray, VarArray};
+use godot::classes::Node3D;
 use godot::prelude::*;
 
-use super::{object, soldier};
+use super::{brains, object, soldier};
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 
@@ -64,7 +65,7 @@ fn tick_one(mut entity: Gd<Object>, delta: f64, own: u32, at: &Cell<Option<i64>>
     write(&mut entity, &k.targeted, false);
     if soldier::stock_tick(&entity) {
         soldier::tick(entity.clone(), delta, at);
-    } else {
+    } else if !brains::stock_tick(&entity, delta) {
         entity.call(&k.hook, &[delta.to_variant()]);
     }
     if entity.is_instance_valid() {
@@ -130,6 +131,55 @@ impl GSSimPlaylotEntities {
         let own = ENTITY.own(&entity);
         let at = Cell::new(None);
         KEYS.with(|k| tick_one(entity, delta, own, &at, k));
+    }
+
+    /// A wanderer's, chaser's or spinner's `_entity_tick`, for a script that calls it itself.
+    #[func]
+    fn brain_tick(&self, entity: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimPlaylotEntities.brain_tick");
+        brains::tick(entity, delta);
+    }
+
+    /// The wanderer's `_reconsider`, for a script that calls it itself.
+    #[func]
+    fn wanderer_reconsider(&self, mut entity: Gd<Object>, speed: f64) {
+        crate::calls::hit("GSSimPlaylotEntities.wanderer_reconsider");
+        brains::reconsider(&mut entity, speed);
+    }
+
+    /// The wanderer's `_random_heading`.
+    #[func]
+    fn wanderer_heading(&self, entity: Gd<Object>) -> Vector3 {
+        crate::calls::hit("GSSimPlaylotEntities.wanderer_heading");
+        brains::stock_heading(&entity)
+    }
+
+    /// `PlaylotEntity.target`.
+    #[func]
+    fn target_of(&self, mut entity: Gd<Object>) -> Option<Gd<Node3D>> {
+        crate::calls::hit("GSSimPlaylotEntities.target_of");
+        brains::stock_target(&mut entity)
+    }
+
+    /// `PlaylotEntity.is_on_ground`.
+    #[func]
+    fn on_ground(&self, entity: Gd<Object>, reach: f64) -> bool {
+        crate::calls::hit("GSSimPlaylotEntities.on_ground");
+        brains::stock_on_ground(&entity, reach)
+    }
+
+    /// `PlaylotEntity.hop`.
+    #[func]
+    fn hop(&self, mut entity: Gd<Object>, speed: f64) -> bool {
+        crate::calls::hit("GSSimPlaylotEntities.hop");
+        brains::stock_hop(&mut entity, speed)
+    }
+
+    /// The armed NPC's `take_damage`, for a script that calls it itself.
+    #[func]
+    fn soldier_damage(&self, entity: Gd<Object>, amount: f64, by: StringName) {
+        crate::calls::hit("GSSimPlaylotEntities.soldier_damage");
+        soldier::take_damage(entity, amount, &by);
     }
 
     /// The armed NPC's `_entity_tick`, for a script that calls it itself.

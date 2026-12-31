@@ -68,7 +68,6 @@ names!(Keys {
     shots,
     spawner,
     spawns,
-    take_damage,
     target,
     toys,
     used,
@@ -441,9 +440,7 @@ impl Hit {
 
     /// Hurts something with health of its own: a `take_damage`, or a pack's monster.
     fn hurts(&self, k: &Keys, game: &Gd<Object>, node: &Gd<Node>, by: &StringName) -> bool {
-        if node.has_method(&k.take_damage) {
-            let with = [self.damage.to_variant(), by.to_variant()];
-            node.clone().call(&k.take_damage, &with);
+        if super::soldier::hurt(&node.clone().upcast(), self.damage, by) {
             return true;
         }
         alive::<Object>(game, &k.addons).is_some()

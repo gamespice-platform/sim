@@ -16,7 +16,7 @@ type Obj = Gd<Object>;
 
 /// `GSEntity.STRIDE` and its kinds.
 const STRIDE: i64 = 1_000_000_000_000;
-const KIND_NPC: i64 = 2;
+pub(super) const KIND_NPC: i64 = 2;
 const KIND_PROP: i64 = 4;
 /// A grenade's or a barrel's blast at its centre, m/s to a toy of up to 3 kg.
 const TOY_BLAST_SPEED: f64 = 12.0;
@@ -275,7 +275,7 @@ fn exploded(game: &mut Obj, at: Vector3, radius: f64, damage: f64, by: &StringNa
             let Some(prop) = object(&prop) else {
                 continue;
             };
-            let Some(mut node) = standing(&prop) else {
+            let Some(node) = standing(&prop) else {
                 continue;
             };
             if table(game, "_breaking").contains_key(int(&prop, "instance_id")) {
@@ -285,9 +285,9 @@ fn exploded(game: &mut Obj, at: Vector3, radius: f64, damage: f64, by: &StringNa
             if distance > radius {
                 continue;
             }
-            if node.has_method("take_damage") {
-                node.call("take_damage", vslice![left(distance), by]);
-            } else if let Ok(node) = node.try_cast::<Node>() {
+            if !super::soldier::hurt(&node, left(distance), by)
+                && let Ok(node) = node.try_cast::<Node>()
+            {
                 hurt_prop(game, &node, left(distance), by);
             }
         }

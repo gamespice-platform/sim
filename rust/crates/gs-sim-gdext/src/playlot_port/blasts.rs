@@ -756,10 +756,9 @@ fn hurt(
     distance: f64,
     at: Option<Vector3>,
 ) {
-    let mut target: Obj = body.clone().upcast();
-    if target.has_method("take_damage") {
-        target.call("take_damage", &[damage.to_variant(), owner.to_variant()]);
-    } else if !hurt_monster(game, body, damage, owner, at)
+    let target: Obj = body.clone().upcast();
+    if !super::soldier::hurt(&target, damage, owner)
+        && !hurt_monster(game, body, damage, owner, at)
         && is_player(body)
         && let Some(game) = game
         && let Ok(arena) = game.get("arena_hurt").try_to::<Callable>()

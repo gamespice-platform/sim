@@ -8,7 +8,7 @@ use godot::builtin::AnyDictionary;
 use godot::classes::Node3D;
 use godot::prelude::*;
 
-use super::{object, shots};
+use super::{harm, object, shots};
 use crate::names::{alive, names, read, write};
 use crate::stock::Stock;
 
@@ -24,6 +24,7 @@ static SOLDIER: Stock = Stock::new(
         "_refresh_rig",
         "_fresh_context",
         "_top_up",
+        "take_damage",
     ],
 );
 const ENTITY_TICK: u32 = 1;
@@ -35,6 +36,7 @@ const MUZZLE: u32 = 32;
 const REFRESH_RIG: u32 = 64;
 const FRESH_CONTEXT: u32 = 128;
 const TOP_UP: u32 = 256;
+const TAKE_DAMAGE: u32 = 512;
 
 static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["current"]);
 static SLOT: Stock = Stock::new("gs_weapon_slot.gd", &["magazine_empty"]);
@@ -66,8 +68,10 @@ names!(Keys {
     current,
     current_slot = "_current",
     current_tick,
+    damaged,
     dead = "_dead",
     def,
+    die = "_die",
     direction,
     drive = "_drive_weapon",
     drive_rig = "_drive_rig",
@@ -75,6 +79,7 @@ names!(Keys {
     fire_mode,
     fresh_context = "_fresh_context",
     hands = "_hands",
+    health,
     held_trigger = "_held_trigger",
     holds_melee,
     idle_rig_ticks,
@@ -87,7 +92,6 @@ names!(Keys {
     named_rig = "_named_rig",
     npc,
     npc_candidates_all,
-    npc_entity_id,
     npc_senses,
     origin,
     pools = "_pools",
@@ -101,6 +105,7 @@ names!(Keys {
     slot,
     slots = "_slots",
     tags,
+    take_damage,
     think,
     tick,
     top_up = "_top_up",
@@ -119,6 +124,56 @@ thread_local! {
 /// Whether `entity` is a soldier whose tick is the stock one, so it is run here without the script.
 pub(super) fn stock_tick(entity: &Gd<Object>) -> bool {
     SOLDIER.extends(entity) && SOLDIER.own(entity) & ENTITY_TICK == 0
+}
+
+/// Damage to anything with health of its own; false when it has none to take.
+pub(super) fn hurt(node: &Gd<Object>, amount: f64, by: &StringName) -> bool {
+    if SOLDIER.extends(node) && SOLDIER.own(node) & TAKE_DAMAGE == 0 {
+        take_damage(node.clone(), amount, by);
+        return true;
+    }
+    KEYS.with(|k| {
+        if !node.has_method(&k.take_damage) {
+            return false;
+        }
+        node.clone()
+            .call(&k.take_damage, &[amount.to_variant(), by.to_variant()]);
+        true
+    })
+}
+
+/// `npc_soldier.gd` `take_damage`: `by` is a candidate id and becomes what the brain is angry with.
+pub(super) fn take_damage(mut entity: Gd<Object>, amount: f64, by: &StringName) {
+    KEYS.with(|k| {
+        if read::<bool>(&entity, &k.dead) || amount <= 0.0 {
+            return;
+        }
+        let before: f64 = read(&entity, &k.health);
+        let left = before - amount;
+        write(&mut entity, &k.health, left);
+        // Above the middle of the body, where a number reads, rather than where the pellet went.
+        if let Some(game) = alive::<Object>(&entity, &k.game)
+            && let Ok(node) = entity.clone().try_cast::<Node3D>()
+            && node.is_inside_tree()
+        {
+            let id = entity.instance_id().to_i64();
+            harm::confirm_hit(
+                &game,
+                by,
+                harm::victim_id(harm::KIND_NPC, id),
+                amount.min(before.max(0.0)),
+                node.get_global_position() + Vector3::UP * 1.4,
+                left <= 0.0,
+                false,
+            );
+        }
+        if let Some(mut brain) = alive::<Object>(&entity, &k.brain) {
+            brain.call(&k.damaged, &[amount.to_variant(), by.to_variant()]);
+        }
+        if entity.is_instance_valid() && read::<f64>(&entity, &k.health) <= 0.0 {
+            entity.call(&k.die, &[by.to_variant()]);
+        }
+    });
 }
 
 /// The game's `current_tick`, asked once a pass.
@@ -376,8 +431,8 @@ fn drive(entity: &mut Gd<Object>, own: u32, tick: &Cell<Option<i64>>, k: &Keys) 
     write(&mut ctx, &k.tick, at);
     write(&mut ctx, &k.origin, origin);
     write(&mut ctx, &k.direction, direction);
-    let id = game.call(&k.npc_entity_id, &[entity.to_variant()]);
-    ctx.set(&k.entity, &id);
+    // The combat id it shoots as: unique, stable for its life, and never a player's, because those are small.
+    write(&mut ctx, &k.entity, entity.instance_id().to_i64());
     write(&mut ctx, &k.authority, true);
 
     let outcome = rig.call(

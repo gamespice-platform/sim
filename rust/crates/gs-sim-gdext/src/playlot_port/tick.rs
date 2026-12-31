@@ -49,7 +49,7 @@ pub struct GSSimPlaylotTick {
 }
 
 /// `PlaylotProp.extent_of`.
-fn extent_of(def: &Gd<Object>) -> Vector3 {
+pub(super) fn extent_of(def: &Gd<Object>) -> Vector3 {
     let meta = def.get("meta").try_to::<AnyDictionary>().ok();
     let raw = meta
         .and_then(|m| m.get("extent"))
