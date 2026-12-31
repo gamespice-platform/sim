@@ -7,7 +7,7 @@ pub(crate) mod batch_rows;
 #[cfg(feature = "motor")]
 pub(crate) use crate::fps_bodies as bodies;
 #[cfg(feature = "motor")]
-mod clocks;
+pub(crate) mod clocks;
 mod controller_draw;
 #[cfg(feature = "motor")]
 pub(crate) mod controller_row;
@@ -18,6 +18,8 @@ mod hull_sweep;
 #[cfg(feature = "volumes")]
 mod nodes;
 pub(crate) mod sampler;
+#[cfg(feature = "motor")]
+pub(crate) mod step;
 mod tps;
 pub(crate) mod view;
 pub(crate) mod view_motion;

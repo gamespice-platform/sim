@@ -67,6 +67,7 @@ const HOOKS: &[&str] = &[
     "_hull_list",
     "collider_node",
     "refuse_ground",
+    "overlaps",
 ];
 const BEGIN: u32 = 1;
 const END: u32 = 1 << 1;
@@ -80,6 +81,7 @@ const NATIVE: u32 = 1 << 8;
 const HULL_LIST: u32 = 1 << 9;
 const COLLIDER: u32 = 1 << 10;
 const REFUSE: u32 = 1 << 11;
+const OVERLAPS: u32 = 1 << 12;
 /// What a tick opened by the batch leaves out.
 const TICK: u32 = BEGIN | END | BATCH | OPEN | SYNC;
 
@@ -333,6 +335,49 @@ fn native(k: &Keys, body: &mut Obj, kind: Kind, own: u32) -> Option<Gd<GSSimFpsB
     Some(native)
 }
 
+pub(crate) fn overlaps(body: &mut Obj, at: gs_sim_math::Vec3, h: f64, r: f64) -> bool {
+    let (kind, own) = kind(body);
+    if own & OVERLAPS != 0 {
+        return body
+            .call("overlaps", &vslice![Vector3::new(at.x, at.y, at.z), h, r])
+            .booleanize();
+    }
+    if kind == Kind::Hull {
+        let mut hit = false;
+        if let Ok(mut inner) = body.get("inner").try_to::<Obj>() {
+            for name in ["collision_mask", "exclude", "pass_out_mask"] {
+                let ours = body.get(name);
+                if inner.get(name) != ours {
+                    inner.set(name, &ours);
+                }
+            }
+            hit = overlaps(&mut inner, at, h, r);
+        }
+        if hit {
+            return true;
+        }
+        let list = hulls(body);
+        let boxes = list
+            .iter_shared()
+            .filter_map(|v| v.try_to::<Aabb>().ok())
+            .map(|b| {
+                let v = |p: Vector3| gs_sim_math::Vec3::new(p.x, p.y, p.z);
+                (v(b.position), v(b.size))
+            });
+        return gs_sim_motor::crouch::hull_above(boxes, at, h, r);
+    }
+    KEYS.with(|k| native(k, body, kind, own))
+        .is_some_and(|mut native| {
+            native.bind_mut().crouch_overlaps(
+                at,
+                h,
+                r,
+                body.get("collision_mask").to(),
+                body.get("pass_out_mask").to(),
+            )
+        })
+}
+
 pub(crate) fn collider(body: &Obj, id: i64) -> Variant {
     let (kind, own) = kind(body);
     if own & COLLIDER != 0 {
@@ -377,7 +422,9 @@ pub(crate) fn hulls(body: &mut Obj) -> VarArray {
         return body.get("_boxes").to();
     }
     let source = body.get("hulls_fn").to::<Callable>();
-    let boxes = if source.is_valid() {
+    let boxes = if let Some(boxes) = crate::fc_tick::hulls::gather_player(&source) {
+        boxes
+    } else if source.is_valid() {
         source.callv(&VarArray::new()).try_to().unwrap_or_default()
     } else {
         VarArray::new()

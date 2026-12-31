@@ -19,20 +19,32 @@ pub(crate) struct Rebuilt {
     ended: Vec<usize>,
     /// Whether nothing is held any more.
     pub(crate) clean: bool,
+    pub(crate) force: bool,
+    pub(crate) grant: bool,
 }
 
 impl GSSimRosterTick {
-    /// The effects of `motor` on `state`'s next tick; reads only. `None` for a modifier that touches noclip, whose tick
-    /// start is the script's.
+    /// The effects of the next tick. Noclip needs the full native motor path.
     pub(crate) fn rebuilt(&self, motor: &Gd<Object>, state: &Gd<Object>) -> Option<Rebuilt> {
+        self.effects_at(motor, state, 1)
+    }
+
+    pub(crate) fn effects_at(
+        &self,
+        motor: &Gd<Object>,
+        state: &Gd<Object>,
+        ahead: i64,
+    ) -> Option<Rebuilt> {
         let k = &self.k;
         let held: AnyArray = field(state, &k.modifiers)?;
-        let tick = field::<i64>(state, &k.tick)? + 1;
+        let tick = field::<i64>(state, &k.tick)? + ahead;
         let mut out = Rebuilt {
             aggregate: field(motor, &k._effects)?,
             effects: Effects::default(),
             ended: Vec::new(),
             clean: true,
+            force: false,
+            grant: false,
         };
         if held.is_empty() {
             return Some(out);
@@ -51,17 +63,21 @@ impl GSSimRosterTick {
                 Some(v) => Some(v.try_to::<Gd<Object>>().ok()?),
                 None => None,
             };
-            let def = match &def {
-                Some(d) => Some(self.definition(d)??),
-                None => None,
-            };
+
             if expired(i64::from(entry.y), tick) {
                 out.ended.insert(0, i);
                 continue;
             }
             out.clean = false;
             if let Some(d) = &def {
-                out.effects.apply(d);
+                let force = field::<bool>(d, &k.forces_noclip)?;
+                let grant = field::<bool>(d, &k.grants_noclip)?;
+                if ahead == 1 && (force || grant) {
+                    return None;
+                }
+                out.force |= force;
+                out.grant |= grant;
+                out.effects.apply(self.definition(d)??);
             }
         }
         Some(out)
@@ -110,8 +126,8 @@ impl GSSimRosterTick {
         put(&mut a, &k.deny_jump, e.deny_jump);
         put(&mut a, &k.deny_crouch, e.deny_crouch);
         put(&mut a, &k.deny_move, e.deny_move);
-        put(&mut a, &k.force_noclip, false);
-        put(&mut a, &k.grant_noclip, false);
+        put(&mut a, &k.force_noclip, r.force);
+        put(&mut a, &k.grant_noclip, r.grant);
         put(motor, &k._effects_clean, r.clean);
     }
 
@@ -122,21 +138,17 @@ impl GSSimRosterTick {
             return Some(*kept);
         }
         let k = &self.k;
-        let read = if field::<bool>(d, &k.forces_noclip)? || field::<bool>(d, &k.grants_noclip)? {
-            None
-        } else {
-            Some(Effects {
-                max_speed: field(d, &k.max_speed_scale)?,
-                accelerate: field(d, &k.accelerate_scale)?,
-                air_accelerate: field(d, &k.air_accelerate_scale)?,
-                friction: field(d, &k.friction_scale)?,
-                gravity: field(d, &k.gravity_scale)?,
-                jump: field(d, &k.jump_scale)?,
-                deny_jump: field(d, &k.deny_jump)?,
-                deny_crouch: field(d, &k.deny_crouch)?,
-                deny_move: field(d, &k.deny_move)?,
-            })
-        };
+        let read = Some(Effects {
+            max_speed: field(d, &k.max_speed_scale)?,
+            accelerate: field(d, &k.accelerate_scale)?,
+            air_accelerate: field(d, &k.air_accelerate_scale)?,
+            friction: field(d, &k.friction_scale)?,
+            gravity: field(d, &k.gravity_scale)?,
+            jump: field(d, &k.jump_scale)?,
+            deny_jump: field(d, &k.deny_jump)?,
+            deny_crouch: field(d, &k.deny_crouch)?,
+            deny_move: field(d, &k.deny_move)?,
+        });
         self.definitions.borrow_mut().push((id, read));
         Some(read)
     }

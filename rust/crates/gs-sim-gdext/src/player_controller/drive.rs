@@ -195,12 +195,12 @@ pub(crate) fn own_tick(mut controller: Obj, tick: i64, delta: f64, timed: bool) 
         return;
     }
     if let Some(mut motor) = obj(&controller, "motor") {
-        let step = [
-            controller.get("state"),
-            controller.get("current_command"),
-            delta.to_variant(),
-        ];
-        motor.call("simulate", &step);
+        if let (Ok(state), Ok(command)) = (
+            controller.get("state").try_to(),
+            controller.get("current_command").try_to(),
+        ) {
+            super::step::simulate(&mut motor, state, command, delta);
+        }
     }
     if timed {
         controller.call("_lap_ctrl", &[2i64.to_variant(), 0i64.to_variant()]);

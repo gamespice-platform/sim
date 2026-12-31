@@ -18,7 +18,7 @@ static TUN: Stock = Stock::new(
 );
 static MOTOR: Stock = Stock::new("gs_fps_motor.gd", &["_height"]);
 
-fn value(t: &Obj, name: &str) -> f64 {
+pub(crate) fn value(t: &Obj, name: &str) -> f64 {
     let v = t.get(name);
     match v.get_type() {
         VariantType::BOOL => i64::from(v.booleanize()) as f64,
@@ -194,7 +194,6 @@ pub(crate) fn tick(motor: &mut Obj) -> PackedFloat64Array {
     let row = head(&t, scale.to());
     motor.set("_tun_cache", &row.to_variant());
     motor.set("_tun_full_cache", &PackedFloat64Array::new().to_variant());
-    motor.set("_custom_tun", &PackedFloat64Array::new().to_variant());
     motor.set("_tun_for", &t.to_variant());
     motor.set("_tun_rev", &rev);
     motor.set("_tun_scale", &scale);

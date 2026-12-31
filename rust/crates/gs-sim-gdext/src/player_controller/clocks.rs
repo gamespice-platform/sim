@@ -39,7 +39,6 @@ crate::names::names!(Keys {
     stamina_exhausted,
     stamina_delay_left,
     batch_dirty,
-    mark_dirty,
     buttons,
     wish = "move",
     yaw,
@@ -73,7 +72,7 @@ impl GSSimMotorClocks {
     /// to the batch row or to [`Self::settle`]. True when the tick began on the ground.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn begin(
+    pub(crate) fn begin(
         &self,
         mut state: Obj,
         command: Obj,
@@ -118,7 +117,14 @@ impl GSSimMotorClocks {
 
     /// The clocks a tick begun with `wait` still owes.
     #[func]
-    fn settle(&self, mut state: Obj, command: Obj, tunables: Obj, delta: f64, grounded: bool) {
+    pub(crate) fn settle(
+        &self,
+        mut state: Obj,
+        command: Obj,
+        tunables: Obj,
+        delta: f64,
+        grounded: bool,
+    ) {
         crate::calls::hit("GSSimMotorClocks.settle");
         let mut cols: PackedFloat64Array = read(&state, &self.k._f);
         if cols.len() < CLOCKS_END {
@@ -133,7 +139,7 @@ impl GSSimMotorClocks {
     /// it would have over clocks run when the row was filled.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn settle_row(
+    pub(crate) fn settle_row(
         &self,
         mut state: Obj,
         command: Obj,
@@ -257,7 +263,7 @@ impl GSSimMotorClocks {
     /// Tells a batch slot that holds these columns that they moved.
     fn touch(&self, state: &mut Obj) {
         if !read::<bool>(state, &self.k.batch_dirty) {
-            state.call(&self.k.mark_dirty, &[]);
+            super::step::dirty(state);
         }
     }
 }

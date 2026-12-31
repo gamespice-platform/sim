@@ -181,7 +181,7 @@ pub struct GSSimFpsSettle {}
 #[godot_api]
 impl GSSimFpsSettle {
     #[func]
-    fn full_tick(
+    pub(crate) fn full_tick(
         &self,
         mut motor: Obj,
         mut state: Obj,

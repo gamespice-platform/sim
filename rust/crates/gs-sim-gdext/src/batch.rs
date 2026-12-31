@@ -300,7 +300,7 @@ impl GSSimMotorBatch {
     /// (`run_rows`' tun) and motor state. Answers its slot; the row ticks once the script wrote its
     /// columns ([`Self::slot_push`]). A removed slot is given to a later player.
     #[func]
-    fn slot_add(
+    pub(crate) fn slot_add(
         &mut self,
         body: Gd<GSSimFpsBody>,
         state: Gd<GSSimMotorState>,
@@ -320,7 +320,7 @@ impl GSSimMotorBatch {
     /// slot; -1 for none), so the table finds this motor row by itself. The name goes when the slot
     /// is removed. False when there is no such row.
     #[func]
-    fn slot_key(&mut self, slot: i64, key: i64) -> bool {
+    pub(crate) fn slot_key(&mut self, slot: i64, key: i64) -> bool {
         crate::calls::hit("GSSimMotorBatch.slot_key");
         let Some(row) = usize::try_from(slot)
             .ok()
@@ -341,7 +341,7 @@ impl GSSimMotorBatch {
 
     /// Drops a player's row; false when there was none.
     #[func]
-    fn slot_remove(&mut self, slot: i64) -> bool {
+    pub(crate) fn slot_remove(&mut self, slot: i64) -> bool {
         crate::calls::hit("GSSimMotorBatch.slot_remove");
         let Some(data) = usize::try_from(slot)
             .ok()
@@ -366,7 +366,7 @@ impl GSSimMotorBatch {
     /// Says that the script's state changed since its columns were last written or answered (gs-player-controller 72);
     /// the next write or run of the row ends it. False when there is no such row.
     #[func]
-    fn slot_stale(&mut self, slot: i64) -> bool {
+    pub(crate) fn slot_stale(&mut self, slot: i64) -> bool {
         crate::calls::hit("GSSimMotorBatch.slot_stale");
         let row = usize::try_from(slot)
             .ok()
@@ -388,7 +388,7 @@ impl GSSimMotorBatch {
 
     /// Sets a player's tunables (when its motor's changed); false when there is no such row.
     #[func]
-    fn slot_tun(&mut self, slot: i64, tun: PackedFloat64Array) -> bool {
+    pub(crate) fn slot_tun(&mut self, slot: i64, tun: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimMotorBatch.slot_tun");
         let Some(row) = usize::try_from(slot)
             .ok()

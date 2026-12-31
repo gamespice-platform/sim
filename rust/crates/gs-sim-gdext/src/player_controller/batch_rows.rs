@@ -63,12 +63,6 @@ crate::names::names!(Keys {
     batch_key,
     batch_sink,
     batch_sink_slot,
-    batch_motor_state,
-    batch_slot_release,
-    batch_slot_name,
-    batch_refill,
-    batch_resume,
-    batch_crouch_now,
     _delta,
     _grow,
     _loop_flags,
@@ -77,7 +71,6 @@ crate::names::names!(Keys {
     native_crouch,
     _fill_ok,
     native_fill,
-    batch_prepare,
     _before_ok,
     _use_steady,
     opens_bodies,
@@ -351,10 +344,9 @@ impl GSSimMotorRows {
                 return self.apply_row(&mut batch, row, &mut motor, &mut state);
             }
         }
-        motor.call(
-            &k.batch_resume,
-            &[state.to_variant(), command, delta.to_variant()],
-        );
+        if let Ok(command) = command.try_to() {
+            super::step::resume(&mut motor, &mut state, &command, delta);
+        }
         false
     }
 
@@ -418,10 +410,16 @@ impl GSSimMotorRows {
             || motor.get(&n.batch_slot_body) != body
             || !is(&motor.get(&n.batch_slot_state), state.instance_id())
         {
-            motor.call(&k.batch_slot_release, &[]);
-            let kept = motor.call(&k.batch_motor_state, &[]);
-            let added = native.call("slot_add", &[body.clone(), kept, motor.get(&k.batch_tun)]);
-            slot = added.try_to().unwrap_or(-1);
+            super::step::release(&mut motor);
+            let Some(kept) = super::step::motor_state(&mut motor) else {
+                return -1;
+            };
+            let Ok(physics) = body.try_to() else {
+                return -1;
+            };
+            slot = native
+                .bind_mut()
+                .slot_add(physics, kept, motor.get(&k.batch_tun).to());
             put(&mut motor, &n.batch_slot, slot);
             motor.set(&n.batch_slot_owner, &native.to_variant());
             motor.set(&n.batch_slot_body, &body);
@@ -431,7 +429,9 @@ impl GSSimMotorRows {
                 put(&mut state, &k.batch_sink_slot, slot);
             }
             if field::<i64>(&motor, &k.batch_key).unwrap_or(-1) >= 0 {
-                motor.call(&k.batch_slot_name, &[]);
+                native
+                    .bind_mut()
+                    .slot_key(slot, motor.get(&k.batch_key).to());
             }
             self.mark(&mut state);
             add(&mut batch, &k._made, 1);
@@ -442,7 +442,9 @@ impl GSSimMotorRows {
             || custom
             || self.flag(&motor, &n.batch_slot_tun_custom)
         {
-            native.call("slot_tun", &[slot.to_variant(), motor.get(&k.batch_tun)]);
+            native
+                .bind_mut()
+                .slot_tun(slot, motor.get(&k.batch_tun).to());
         } else if !self.flag(&state, &n.batch_dirty) {
             let f: PackedFloat64Array = field(&state, &n._f).unwrap_or_default();
             if f.len() >= 6
@@ -542,7 +544,7 @@ impl GSSimMotorRows {
     ) {
         let (k, n) = (&self.k, &self.n);
         let resident = self.flag(batch, &k._use_states);
-        let states = resident && !motor.call(&k.batch_motor_state, &[]).is_nil();
+        let states = resident && super::step::motor_state(motor).is_some();
         let on =
             |a: &StringName, b: &StringName| states && self.flag(batch, a) && self.flag(batch, b);
         let (crouch, fill) = (
@@ -556,19 +558,18 @@ impl GSSimMotorRows {
             && self.flag(batch, &k._before_slots)
             && self.flag(motor, &n.batch_events_allowed)
             && self.push_before(batch.clone(), motor.clone(), state.clone()) >= 0;
-        let args = [
-            state.to_variant(),
-            command,
-            delta.to_variant(),
-            batch.get(&n._extra),
-            batch.get(&n._meta),
-            (r as i64).to_variant(),
-            batch.get(&k._meta_len),
-        ];
-        let stage: i64 = motor
-            .call(&k.batch_prepare, &args)
-            .try_to()
-            .unwrap_or(self.done);
+        let stage = command.try_to::<Obj>().map_or(self.done, |command| {
+            super::step::prepare(
+                motor,
+                state,
+                &command,
+                delta,
+                &batch.get(&n._extra),
+                &batch.get(&n._meta),
+                r,
+                self.whole(batch, &k._meta_len) as usize,
+            )
+        });
         place(&batch.get(&n._stage), r, stage.to_variant());
         if stage != self.ready {
             return;
@@ -639,7 +640,7 @@ impl GSSimMotorRows {
     /// Marks a state the script changed; its setter-side call also tells the resident row.
     fn mark(&self, state: &mut Obj) {
         if !self.flag(state, &self.n.batch_dirty) {
-            state.call(&self.n.mark_dirty, &[]);
+            super::step::dirty(state);
         }
     }
 
@@ -796,9 +797,11 @@ impl GSSimMotorRows {
         delta: f64,
     ) {
         let (k, n) = (&self.k, &self.n);
-        let said = [state.to_variant(), command.clone(), delta.to_variant()];
+        let Ok(command) = command.try_to::<Obj>() else {
+            return;
+        };
         // The refill reads the state, so a crouch left to the batch is run first.
-        motor.call(&k.batch_crouch_now, &said);
+        super::step::crouch_now(motor, state, &command, delta);
         let states = self.flag(batch, &k._use_states);
         let cols: PackedFloat64Array = if states {
             field(state, &n._f)
@@ -814,22 +817,9 @@ impl GSSimMotorRows {
         for i in 0..self.clock_count.min(ROW_IN - ROW_CLOCKS) {
             whole[ROW_CLOCKS + i] = cols.as_slice()[self.clocks + i];
         }
-        // The motor writes into the array this variant holds.
-        let filled = packed(&whole).to_variant();
-        let [state_v, command_v, delta_v] = said;
-        motor.call(
-            &k.batch_refill,
-            &[
-                state_v.clone(),
-                command_v,
-                delta_v,
-                filled.clone(),
-                0i64.to_variant(),
-            ],
-        );
-        let filled: PackedFloat64Array = filled.try_to().unwrap_or_default();
+        super::step::refill(motor, state, &command, delta, &mut whole);
         let into = &mut extra.as_mut_slice()[e..e + EXTRA];
-        into.copy_from_slice(&filled.as_slice()[ROW_COLS..ROW_CLOCKS]);
+        into.copy_from_slice(&whole[ROW_COLS..ROW_CLOCKS]);
         if self.flag(motor, &n.batch_states) {
             into[1] = crate::fps_rows::rest_bits(motor, state) as f64;
         }

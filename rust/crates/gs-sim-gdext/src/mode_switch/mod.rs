@@ -142,7 +142,13 @@ impl GSSimFpsVolumes {
 
     /// `GSFpsLadderMode.touching`: the first ladder a hull at `feet` touches, or an empty box.
     #[func]
-    fn touching(&self, mode: Gd<Object>, feet: Vector3, radius: f64, height: f64) -> Aabb {
+    pub(crate) fn touching(
+        &self,
+        mode: Gd<Object>,
+        feet: Vector3,
+        radius: f64,
+        height: f64,
+    ) -> Aabb {
         crate::calls::hit("GSSimFpsVolumes.touching");
         KEYS.with(|k| {
             touched(

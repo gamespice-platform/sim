@@ -66,6 +66,12 @@ fn edit(state: &mut Gd<Object>, k: &Keys, change: impl FnOnce(&mut [f64])) {
     }
 }
 
+pub(crate) fn snap_stamina(state: &mut Gd<Object>) {
+    let k = keys();
+    let code = wire::pack_stamina_of(stamina_of(state, &k));
+    put_stamina(state, &k, wire::unpack_stamina(code));
+}
+
 fn stamina_of(state: &Gd<Object>, k: &Keys) -> Stamina {
     Stamina {
         left: read(state, &k.stamina),
@@ -205,9 +211,7 @@ impl GSSimFpsNetPack {
     #[func]
     fn snap_stamina(&self, mut state: Gd<Object>) {
         crate::calls::hit("GSSimFpsNetPack.snap_stamina");
-        let k = keys();
-        let code = wire::pack_stamina_of(stamina_of(&state, &k));
-        put_stamina(&mut state, &k, wire::unpack_stamina(code));
+        snap_stamina(&mut state);
     }
 
     /// An exact movement record of the state, empty for an object without columns.
