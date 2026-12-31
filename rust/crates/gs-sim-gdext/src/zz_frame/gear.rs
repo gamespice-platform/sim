@@ -75,22 +75,24 @@ fn strip(client: &mut Obj) {
     }
 }
 
+/// The client's copy of the carry rules; a mod's own `sync` is still called.
+static LAYER: crate::stock::Stock = crate::stock::Stock::new("zz_carry.gd", &["sync"]);
+
 pub(super) fn mirror(client: &Obj, game: &Obj, arsenal: &mut Obj) {
     let (Some(mut layer), Some(config)) = (obj(client, "_mirror"), obj(game, "config")) else {
         return;
     };
     layer.set("mirror", &true.to_variant());
-    if !crate::zz_own::says_again(&layer, &["sync"])
-        && let Ok(mut watch) = layer
-            .get("watch")
-            .try_to::<Gd<crate::zz_carry_watch::GSSimZzCarryWatch>>()
+    if LAYER.own(&layer) != 0 {
+        layer.call("sync", vslice![config]);
+    } else if let Ok(mut watch) = layer
+        .get("watch")
+        .try_to::<Gd<crate::zz_carry_watch::GSSimZzCarryWatch>>()
     {
         let effects = crate::any_dict::no_array();
         if watch.bind_mut().moved(config.clone(), effects.clone()) {
             crate::zz_carry_watch::sync(&watch.bind(), &mut layer, &config, &effects);
         }
-    } else {
-        layer.call("sync", vslice![config]);
     }
     arsenal.set("carry", &layer.get("carry"));
 }

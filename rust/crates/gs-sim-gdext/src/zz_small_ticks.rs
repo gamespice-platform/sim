@@ -211,7 +211,7 @@ impl GSSimZzSmallTicks {
 
     #[func]
     fn killcam_zombies(&self, client: Obj) -> VarArray {
-        let (Some(mut world), Some(player)) = (obj(&client, "world_view"), obj(&client, "player"))
+        let (Some(world), Some(player)) = (obj(&client, "world_view"), obj(&client, "player"))
         else {
             return VarArray::new();
         };
@@ -223,7 +223,9 @@ impl GSSimZzSmallTicks {
         {
             return views.bind().around(centre, 40.);
         }
-        world.call("snapshot", vslice![centre, 40.0f64]).to()
+        #[cfg(not(all(feature = "figure", feature = "present")))]
+        let _ = (world, centre);
+        VarArray::new()
     }
 
     #[func]

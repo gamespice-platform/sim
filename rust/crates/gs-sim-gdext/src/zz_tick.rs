@@ -656,23 +656,24 @@ fn carry(game: &mut Obj) {
     let Some(mut carry) = obj(game, "carry") else {
         return;
     };
-    let Some(mut watch) = obj(&carry, "watch") else {
+    let Some(watch) = obj(&carry, "watch") else {
         return;
     };
     #[cfg(feature = "survivors")]
-    let due = if let Ok(mut native) = watch
-        .clone()
-        .try_cast::<crate::zz_carry_watch::GSSimZzCarryWatch>()
-    {
-        crate::zz_carry_watch::due(&mut native, &mut carry, game)
-    } else {
-        let rules = carry.call("sync", &[game.get("config"), game.get("boxes")]);
-        rows(&watch.call("due", &[game.get("players"), rules]))
+    let due = match watch.try_cast::<crate::zz_carry_watch::GSSimZzCarryWatch>() {
+        Ok(mut native) => crate::zz_carry_watch::due(&mut native, &mut carry, game),
+        // A mod's own watch comes with a carry layer that follows the rules itself.
+        Err(mut watch) if carry.has_method("sync") => {
+            let rules = carry.call("sync", &[game.get("config"), game.get("boxes")]);
+            rows(&watch.call("due", &[game.get("players"), rules]))
+        }
+        Err(_) => return,
     };
+    // Without the feature there is no `GSSimZzCarryWatch`, so no rules to follow.
     #[cfg(not(feature = "survivors"))]
-    let due = {
-        let rules = carry.call("sync", &[game.get("config"), game.get("boxes")]);
-        rows(&watch.call("due", &[game.get("players"), rules]))
+    let due: Vec<Variant> = {
+        let _ = (&watch, &mut carry);
+        return;
     };
     if due.is_empty() {
         return;

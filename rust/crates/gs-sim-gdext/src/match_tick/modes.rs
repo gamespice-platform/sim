@@ -1,5 +1,6 @@
 //! Fatal Contact's own ends of a round, asked every live tick: gun game (`fc_gun_game_rules.gd`) and control point
-//! (`fc_cp_rules.gd`). The scripts keep the settings and the winner, which is asked once.
+//! (`fc_cp_rules.gd`); and Zombie Zone's (`zz_rules.gd`), whose game decides. The scripts keep the settings and the
+//! winner, which is asked once.
 
 use super::{Keys, Look, NONE, SCORE, TIME, num, read, stock_outcome};
 use crate::stock::Stock;
@@ -8,6 +9,11 @@ use godot::prelude::*;
 const HOOKS: &[&str] = &["round_outcome", "_round_outcome"];
 static GUN_GAME: Stock = Stock::new("fc_gun_game_rules.gd", HOOKS);
 static CONTROL_POINT: Stock = Stock::new("fc_cp_rules.gd", HOOKS);
+static ZOMBIE: Stock = Stock::new("zz_rules.gd", HOOKS);
+static ZOMBIE_GAME: Stock = Stock::new("zz_game.gd", &["_decision"]);
+
+/// `GSMatchRules.Outcome.CUSTOM`.
+const CUSTOM: i64 = 5;
 
 /// How the round stands under one of these modes' rules; `None` for any other rules, or a script that replaces them.
 pub(super) fn outcome(k: &Keys, look: &mut Look, teams: &Variant) -> Option<i64> {
@@ -19,7 +25,36 @@ pub(super) fn outcome(k: &Keys, look: &mut Look, teams: &Variant) -> Option<i64>
         kept_by_holder(k, look);
         return Some(stock_outcome(k, look, teams));
     }
+    if stock(&ZOMBIE, &look.rules) {
+        return Some(zombie(k, look, teams));
+    }
     None
+}
+
+/// Zombie Zone's game says when a round is over; only the backstop clock is left to the stock rules.
+fn zombie(k: &Keys, look: &mut Look, teams: &Variant) -> i64 {
+    let asks = look.rules.get("decision_fn").try_to::<Callable>();
+    let Some(asks) = asks.ok().filter(Callable::is_valid) else {
+        return NONE;
+    };
+    let game = asks
+        .object()
+        .filter(|_| asks.method_name() == Some(StringName::from("_decision")))
+        .filter(|game| ZOMBIE_GAME.extends(game) && ZOMBIE_GAME.own(game) == 0);
+    let decided = match game {
+        Some(game) => game.get("_decided").booleanize(),
+        None => asks
+            .call(&[])
+            .try_to::<VarDictionary>()
+            .ok()
+            .and_then(|said| said.get("decided"))
+            .is_some_and(|v| v.booleanize()),
+    };
+    if decided {
+        CUSTOM
+    } else {
+        stock_outcome(k, look, teams)
+    }
 }
 
 /// The clock has run out, on rules that have one.

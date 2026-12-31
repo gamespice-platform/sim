@@ -641,7 +641,7 @@ fn land_alerts(horde: &mut Obj) {
         let Some(npc) = npc::by_id(&spawner, id).filter(npc::is_alive) else {
             continue;
         };
-        if let Some(mut brain) = obj(&npc, "brain").filter(|b| b.has_method("wake")) {
+        if let Some(mut brain) = obj(&npc, "brain") {
             #[cfg(all(
                 feature = "zombie",
                 feature = "figure",
@@ -654,7 +654,10 @@ fn land_alerts(horde: &mut Obj) {
             if crate::zz::brains_common::wake(&brain, &at.to(), who.to()) {
                 continue;
             }
-            brain.call("wake", &[at.clone(), who.clone(), 0.0.to_variant()]);
+            // Another brain that can be woken: a mod's, or one that is not a common's.
+            if brain.has_method("wake") {
+                brain.call("wake", &[at.clone(), who.clone(), 0.0.to_variant()]);
+            }
         }
     }
 }

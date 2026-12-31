@@ -1,7 +1,9 @@
 //! What the weapons and the hit sounds of Zombie Zone ask about a survivor: whether an idle gun may rest, what is in
-//! hand, and whether that is a blade.
+//! hand, and whether that is a blade; the gear a step rattles; and where a map's ground ends.
 
-use godot::prelude::*;
+use std::cell::OnceCell;
+
+use godot::{classes::Script, prelude::*};
 
 use crate::{
     game_frame::{num, obj},
@@ -26,6 +28,45 @@ const BLADES: [&str; 8] = [
     "war_axe",
     "double_axe",
 ];
+
+thread_local! {
+    /// `GSAudioStock._WEAPON_GEAR` in its own order: a gear class and the words that name it.
+    static GEAR: OnceCell<Vec<(StringName, Vec<String>)>> = const { OnceCell::new() };
+}
+
+fn gear_words() -> Option<Vec<(StringName, Vec<String>)>> {
+    let stock = try_load::<Script>("res://addons/gs_audio/core/gs_audio_stock.gd").ok()?;
+    let table = stock
+        .get_script_constant_map()
+        .get("_WEAPON_GEAR")?
+        .try_to::<VarDictionary>()
+        .ok()?;
+    let words = |words: Variant| {
+        let words = words.stringify().to_string();
+        words.split(' ').map(str::to_owned).collect()
+    };
+    Some(
+        table
+            .iter_shared()
+            .map(|(kind, known)| (StringName::from(&kind.stringify()), words(known)))
+            .collect(),
+    )
+}
+
+/// `GSAudioStock.gear_of_weapon`: the first class one of the id's words names, empty for none.
+fn gear_of_weapon(id: &str) -> StringName {
+    let id = id.to_lowercase();
+    GEAR.with(|gear| {
+        gear.get_or_init(|| gear_words().unwrap_or_default())
+            .iter()
+            .find(|(_, known)| {
+                id.split('_')
+                    .any(|word| !word.is_empty() && known.iter().any(|k| k == word))
+            })
+            .map(|(kind, _)| kind.clone())
+            .unwrap_or_default()
+    })
+}
 
 /// `ZzPlayer.held_id`: the weapon in the hands of the world's rig, empty with none.
 pub(crate) fn held_id(player: &mut Obj) -> StringName {
@@ -86,5 +127,30 @@ impl GSSimZzTick {
     fn own_weapon_still(player: Obj) -> bool {
         crate::calls::hit("GSSimZzTick.own_weapon_still");
         !PLAYER.extends(&player) || PLAYER.own(&player) != 0
+    }
+
+    /// The gear class that rattles as `body` steps (`GSFootsteps.gear_of`): by what a survivor has in hand.
+    #[func]
+    fn step_gear(body: Variant) -> StringName {
+        crate::calls::hit("GSSimZzTick.step_gear");
+        match body.try_to::<Obj>() {
+            Ok(mut body) if PLAYER.extends(&body) => {
+                gear_of_weapon(&held_id(&mut body).to_string())
+            }
+            _ => StringName::default(),
+        }
+    }
+
+    /// The height under which nobody of `map` stands on anything the map meant; the footing net's own.
+    #[func]
+    fn floor_plane(map: Obj) -> f64 {
+        crate::zz_asks::floor_plane(&map)
+    }
+
+    /// Under the floor plane, but above the kill height: below that the map's own death applies.
+    #[func]
+    fn out_of_map(map: Obj, feet: Vector3) -> bool {
+        let y = f64::from(feet.y);
+        y < crate::zz_asks::floor_plane(&map) && y >= crate::zz_asks::kill_height(&map)
     }
 }

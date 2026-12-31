@@ -65,6 +65,22 @@ impl GSSimZzCarryWatch {
 
 #[godot_api]
 impl GSSimZzCarryWatch {
+    /// `zz_weight_modifiers` as read: name to [weight factor, limit factor, limit addition], each per stack.
+    #[func]
+    fn modifiers_of(text: GString) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        for (name, row) in specs(&text.to_string()) {
+            out.set(name.as_str(), &varray![row[0], row[1], row[2]]);
+        }
+        out
+    }
+
+    /// A comma-separated setting as numbers; what is none is left out.
+    #[func]
+    fn floats_of(text: GString) -> PackedFloat32Array {
+        parse(&text.to_string())
+    }
+
     #[func]
     fn weight_scale(controller: Obj, scale: f64) {
         crate::zz_modifiers::ZzModifiers::default().weight(&controller, scale)
@@ -128,17 +144,30 @@ fn parse(text: &str) -> PackedFloat32Array {
         .collect()
 }
 
-fn modifiers(watch: &GSSimZzCarryWatch, carry: &mut Obj, specs: &str, effects: &AnyArray) {
+/// `a=1.2,b=1/0.8/-2`: weight factor, limit factor and limit addition of each named effect.
+fn specs(text: &str) -> Vec<(String, [f64; 3])> {
+    text.split(',')
+        .filter_map(|item| item.trim().split_once('='))
+        .map(|(name, values)| {
+            let mut row = [1.0, 1.0, 0.0];
+            let values = values.split('/').filter(|s| !s.is_empty());
+            for (slot, value) in row.iter_mut().zip(values) {
+                if let Ok(number) = value.trim().parse() {
+                    *slot = number;
+                }
+            }
+            (name.trim().to_owned(), row)
+        })
+        .collect()
+}
+
+fn modifiers(watch: &GSSimZzCarryWatch, carry: &mut Obj, text: &str, effects: &AnyArray) {
     let mut current = carry.get("_mods").to::<VarDictionary>();
     let mut names = std::collections::HashSet::new();
-    for item in specs.split(',') {
-        let Some((name, values)) = item.trim().split_once('=') else {
-            continue;
-        };
-        let name = name.trim();
+    for (name, row) in specs(text) {
         let key = StringName::from(format!("fx_{name}").as_str());
         names.insert(key.clone());
-        let count = watch.stacks(effects, name);
+        let count = watch.stacks(effects, &name);
         if count <= 0 {
             if CARRY.own(carry) & 4 != 0 {
                 carry.call("clear_modifier", &vslice![key]);
@@ -146,17 +175,6 @@ fn modifiers(watch: &GSSimZzCarryWatch, carry: &mut Obj, specs: &str, effects: &
                 carry.emit_signal("changed", &[]);
             }
             continue;
-        }
-        let mut row = [1.0, 1.0, 0.0];
-        for (i, v) in values
-            .split('/')
-            .filter(|s| !s.is_empty())
-            .take(3)
-            .enumerate()
-        {
-            if let Ok(f) = v.trim().parse::<f64>() {
-                row[i] = f
-            }
         }
         let factor = row[0].powf(count as f64);
         let limit = row[1].powf(count as f64);

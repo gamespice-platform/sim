@@ -5,7 +5,7 @@
 use crate::stock::Stock;
 pub(crate) mod objective;
 mod roster;
-use godot::builtin::VarDictionary;
+use godot::builtin::{AnyArray, AnyDictionary, VarDictionary};
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
@@ -422,7 +422,7 @@ impl GSSimZzRules {
             return;
         }
         let few = |list: Variant| list.try_to::<AnyArray>().map_or(true, |a| a.len() < 2);
-        if few(vote.call("_voters", &[])) {
+        if voters(&mut vote).len() < 2 {
             return;
         }
         vote.set("_opened_this_map", &true.to_variant());
@@ -433,6 +433,66 @@ impl GSSimZzRules {
             vote.call("_open_vote", &[]);
         }
     }
+
+    /// `GSVoteDirector.voters_fn` of the ZzVote with this instance id, asked every tick a ballot is open. By id, so the
+    /// director holds no reference to its owner.
+    #[func]
+    fn voters_of(vote: i64) -> AnyArray {
+        crate::calls::hit("GSSimZzRules.voters_of");
+        by_id(vote).map_or_else(crate::any_dict::no_array, |mut vote| voters(&mut vote))
+    }
+
+    /// `GSVoteDirector.player_count_fn` of the same vote.
+    #[func]
+    fn voter_count_of(vote: i64) -> i64 {
+        crate::calls::hit("GSSimZzRules.voter_count_of");
+        by_id(vote).map_or(0, |mut vote| voters(&mut vote).len() as i64)
+    }
+
+    /// `ZzVote.voters_fn` of the ZzGame with this instance id: the session number of everybody who is not a bot.
+    #[func]
+    fn humans_of(world: i64) -> VarArray {
+        crate::calls::hit("GSSimZzRules.humans_of");
+        let mut out = VarArray::new();
+        let Some(players) =
+            by_id(world).and_then(|w| w.get("players").try_to::<AnyDictionary>().ok())
+        else {
+            return out;
+        };
+        for (id, player) in players.iter_shared() {
+            let Ok(Some(player)) = player.try_to::<Option<Obj>>() else {
+                continue;
+            };
+            if flag(&player, "is_bot") {
+                continue;
+            }
+            let id = id.stringify().to_string();
+            let seat = id.strip_prefix('u').unwrap_or(&id).parse::<i64>();
+            if let Some(seat) = seat.ok().filter(|seat| *seat > 0) {
+                out.push(&StringName::from(seat.to_string().as_str()).to_variant());
+            }
+        }
+        out
+    }
+}
+
+fn by_id(id: i64) -> Option<Obj> {
+    Obj::try_from_instance_id(InstanceId::try_from_i64(id)?).ok()
+}
+
+/// Who may vote on the next map: `voters_fn`'s list, nobody without one. A mod's `_voters` is still asked.
+fn voters(vote: &mut Obj) -> AnyArray {
+    static VOTE: Stock = Stock::new("zz_vote.gd", &["_voters"]);
+    let list = if VOTE.own(vote) != 0 {
+        vote.call("_voters", &[])
+    } else {
+        match vote.get("voters_fn").try_to::<Callable>() {
+            Ok(asks) if asks.is_valid() => asks.call(&[]),
+            _ => return crate::any_dict::no_array(),
+        }
+    };
+    list.try_to()
+        .unwrap_or_else(|_| crate::any_dict::no_array())
 }
 
 static GAME: Stock = Stock::new(
