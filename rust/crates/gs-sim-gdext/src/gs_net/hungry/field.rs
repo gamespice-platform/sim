@@ -1,0 +1,365 @@
+//! Field slots are keyed by their grid id. Only planted food carries a position.
+use super::world::GSSimHungryWorldNode;
+use super::{AnyArray, AnyDictionary, Obj, flag, obj, whole};
+use crate::grid2d::GSSimGrid2D;
+use crate::gs_2d::scatter;
+use crate::hunger_level::GSSimHungerLevel;
+use crate::stock::Stock;
+use godot::classes::RefCounted;
+use godot::prelude::*;
+use gs_sim_hunger::scatter::tier;
+const SPAN: i64 = 1_000_000;
+const MASS: [f64; 4] = [1., 3., 9., 24.];
+const RADIUS: [f64; 4] = [5., 8., 12., 17.];
+const CUTS: [f64; 4] = [0.58, 0.84, 0.96, 1.];
+static FIELD: Stock = Stock::new(
+    "hungry_field.gd",
+    &[
+        "take",
+        "apply_delta",
+        "position_of",
+        "radius_of",
+        "mass_of",
+        "refill",
+    ],
+);
+static WORLD: Stock = Stock::new("hungry_world.gd", &["apply_field_delta", "_cull_blocked"]);
+static GRID: Stock = Stock::new("hungry_grid.gd", &["place", "remove"]);
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimHungryField {
+    base: Base<RefCounted>,
+}
+
+fn slots(field: &Obj, id: i64) -> Option<Obj> {
+    obj(
+        field,
+        match id / SPAN {
+            1 => "food",
+            2 => "fruit",
+            3 => "items",
+            _ => return None,
+        },
+    )
+}
+fn planted(field: &Obj, id: i64) -> VarDictionary {
+    field
+        .get("_planted")
+        .to::<VarDictionary>()
+        .get(id % SPAN)
+        .map_or_else(VarDictionary::new, |v| crate::any_dict::element(&v))
+}
+fn variety(field: &Obj, id: i64) -> f64 {
+    let Some(mut slot) = slots(field, id) else {
+        return 0.;
+    };
+    if scatter::stock(&slot, 8) {
+        scatter::scatter(&slot).variant(id % SPAN)
+    } else {
+        slot.call("variant_of", &[(id % SPAN).to_variant()])
+            .to::<f64>()
+    }
+}
+fn grade(field: &Obj, id: i64) -> usize {
+    if id >= 4 * SPAN {
+        planted(field, id)
+            .get("tier")
+            .map_or(1, |v| v.to::<i64>().clamp(0, 3) as usize)
+    } else if id / SPAN == 1 {
+        tier(variety(field, id), &CUTS)
+    } else {
+        0
+    }
+}
+fn position(field: &Obj, id: i64) -> Vector2 {
+    if id >= 4 * SPAN {
+        return planted(field, id)
+            .get("position")
+            .and_then(|v| v.try_to().ok())
+            .unwrap_or_default();
+    }
+    let Some(mut slot) = slots(field, id) else {
+        return Vector2::ZERO;
+    };
+    if !scatter::stock(&slot, 4) {
+        return slot
+            .call("position_of", &[(id % SPAN).to_variant()])
+            .to::<Vector2>();
+    }
+    crate::hunger::vector(scatter::scatter(&slot).position(id % SPAN))
+}
+fn radius(field: &Obj, id: i64) -> f64 {
+    match id / SPAN {
+        1 | 4.. => RADIUS[grade(field, id)],
+        2 => 22.,
+        3 => 19.,
+        _ => 0.,
+    }
+}
+fn mass(field: &Obj, id: i64) -> f64 {
+    match id / SPAN {
+        1 | 4.. => MASS[grade(field, id)],
+        2 => 90.,
+        _ => 0.,
+    }
+}
+fn change(field: &mut Obj, id: i64, add: bool, row: Option<Variant>) -> bool {
+    let index = id % SPAN;
+    if id >= 4 * SPAN {
+        let mut rows = field.get("_planted").to::<VarDictionary>();
+        if !add {
+            return rows.remove(index).is_some();
+        }
+        let Some(row) = row.filter(|v| v.get_type() == VariantType::DICTIONARY) else {
+            return false;
+        };
+        rows.set(index, row);
+        let next = whole(field, "_next_planted").max(index + 1);
+        field.set("_next_planted", &next.to_variant());
+        return true;
+    }
+    let Some(mut slot) = slots(field, id) else {
+        return false;
+    };
+    if !scatter::stock(&slot, if add { 2 } else { 1 }) {
+        return slot
+            .call(if add { "adopt" } else { "take" }, &[index.to_variant()])
+            .booleanize();
+    }
+    if add {
+        scatter::adopt(&mut slot, index)
+    } else {
+        scatter::take(&mut slot, index)
+    }
+}
+fn take(field: &mut Obj, id: i64) -> bool {
+    if !change(field, id, false, None) {
+        return false;
+    }
+    if field
+        .get("_added")
+        .to::<VarDictionary>()
+        .remove(id)
+        .is_none()
+    {
+        field.get("_removed").to::<VarDictionary>().set(id, true);
+    }
+    true
+}
+fn delta(field: &mut Obj, added: &AnyArray, removed: &AnyArray, planted: &AnyDictionary) {
+    for item in removed.iter_shared() {
+        change(field, item.to::<i64>(), false, None);
+    }
+    for item in added.iter_shared() {
+        let id = item.to::<i64>();
+        change(field, id, true, planted.get(id));
+    }
+}
+fn place(grid: &mut Obj, field: &mut Obj, id: i64) {
+    let hooks = FIELD.own(field);
+    let at = if hooks & 4 != 0 {
+        field
+            .call("position_of", &[id.to_variant()])
+            .to::<Vector2>()
+    } else {
+        position(field, id)
+    };
+    let size = if hooks & 8 != 0 {
+        field.call("radius_of", &[id.to_variant()]).to::<f64>()
+    } else {
+        radius(field, id)
+    };
+    if GRID.extends(grid)
+        && GRID.own(grid) & 1 == 0
+        && let Ok(mut native) = grid.get("_sim").try_to::<Gd<GSSimGrid2D>>()
+    {
+        native.bind_mut().place_sized(id, at, size);
+        if !grid.get("_native").is_nil() {
+            let value = if hooks & 16 != 0 {
+                field.call("mass_of", &[id.to_variant()]).to::<f64>()
+            } else {
+                mass(field, id)
+            };
+            native.bind_mut().set_worth(id, value);
+        }
+    } else {
+        grid.call(
+            "place",
+            &[id.to_variant(), at.to_variant(), size.to_variant()],
+        );
+    }
+}
+pub(super) fn apply(world: &mut Obj, added: AnyArray, removed: AnyArray, planted: AnyDictionary) {
+    if WORLD.own(world) & 1 != 0 {
+        world.call(
+            "apply_field_delta",
+            &[
+                added.to_variant(),
+                removed.to_variant(),
+                planted.to_variant(),
+            ],
+        );
+        return;
+    }
+    apply_stock(world, added, removed, planted);
+}
+fn apply_stock(world: &mut Obj, added: AnyArray, removed: AnyArray, planted: AnyDictionary) {
+    let (Some(mut field), Some(mut grid)) = (
+        obj(world, "field"),
+        obj(world, "arena").and_then(|arena| obj(&arena, "grid")),
+    ) else {
+        return;
+    };
+    for item in removed.iter_shared() {
+        if GRID.own(&grid) & 2 == 0
+            && let Ok(mut native) = grid.get("_sim").try_to::<Gd<GSSimGrid2D>>()
+        {
+            native.bind_mut().remove(item.to::<i64>());
+        } else {
+            grid.call("remove", &[item]);
+        }
+    }
+    if FIELD.own(&field) & 2 != 0 {
+        field.call(
+            "apply_delta",
+            &[
+                added.to_variant(),
+                removed.to_variant(),
+                planted.to_variant(),
+            ],
+        );
+    } else {
+        delta(&mut field, &added, &removed, &planted);
+    }
+    for item in added.iter_shared() {
+        place(&mut grid, &mut field, item.to::<i64>());
+    }
+    for key in ["_added", "_removed"] {
+        field.get(key).to::<VarDictionary>().clear();
+    }
+    world.emit_signal("field_changed", &[]);
+}
+pub(super) fn refill(world: &mut Obj) {
+    let (Some(mut field), Some(mut grid)) = (
+        obj(world, "field"),
+        obj(world, "arena").and_then(|arena| obj(&arena, "grid")),
+    ) else {
+        return;
+    };
+    let mut level = GSSimHungerLevel::new_gd();
+    let ids = if FIELD.own(&field) & 32 != 0 {
+        field.call("refill", &[]).to::<Array<i64>>()
+    } else {
+        level
+            .bind()
+            .refill(field.clone())
+            .as_slice()
+            .iter()
+            .copied()
+            .collect::<Array<i64>>()
+    };
+    let ids = if WORLD.own(world) & 2 != 0 {
+        world
+            .call("_cull_blocked", &[ids.to_variant()])
+            .to::<Array<i64>>()
+    } else {
+        ids
+    };
+    if ids.is_empty() {
+        return;
+    }
+    let blocks = obj(world, "layout").map_or_else(PackedVector3Array::new, |layout| {
+        layout.get("blocks").to::<PackedVector3Array>()
+    });
+    let blocked = if flag(world, "is_authority") && !blocks.is_empty() && WORLD.own(world) & 2 == 0
+    {
+        level.bind_mut().slots_blocked(
+            field.clone(),
+            ids.clone().upcast_any_array(),
+            PackedFloat64Array::from([22., 19., 5., 8., 12., 17.]),
+            PackedFloat64Array::from(CUTS),
+            blocks,
+        )
+    } else {
+        PackedByteArray::new()
+    };
+    let mut any = false;
+    for (at, id) in ids.iter_shared().enumerate() {
+        if blocked.as_slice().get(at) == Some(&1) {
+            if FIELD.own(&field) & 1 == 0 {
+                take(&mut field, id);
+            } else {
+                field.call("take", &[id.to_variant()]);
+            }
+            continue;
+        }
+        place(&mut grid, &mut field, id);
+        any = true;
+    }
+    if any {
+        world.emit_signal("field_changed", &[]);
+    }
+}
+
+#[godot_api]
+impl GSSimHungryField {
+    #[func(gd_self)]
+    fn position_of(this: Gd<Self>, grid_id: i64) -> Vector2 {
+        position(&this.upcast(), grid_id)
+    }
+    #[func(gd_self)]
+    fn radius_of(this: Gd<Self>, grid_id: i64) -> f64 {
+        radius(&this.upcast(), grid_id)
+    }
+    #[func(gd_self)]
+    fn mass_of(this: Gd<Self>, grid_id: i64) -> f64 {
+        mass(&this.upcast(), grid_id)
+    }
+    #[func(gd_self)]
+    fn tier_of(this: Gd<Self>, grid_id: i64) -> i64 {
+        grade(&this.upcast(), grid_id) as i64
+    }
+    #[func(gd_self)]
+    fn fruit_kind_of(this: Gd<Self>, grid_id: i64) -> i64 {
+        (variety(&this.upcast(), grid_id) * 3.) as i64 % 3
+    }
+    #[func(gd_self)]
+    fn item_id_of(this: Gd<Self>, grid_id: i64) -> StringName {
+        StringName::from(
+            ["pepper", "frost", "lure"][(variety(&this.upcast(), grid_id) * 3.) as usize % 3],
+        )
+    }
+    #[func(gd_self)]
+    fn _planted_tier(this: Gd<Self>, index: i64) -> i64 {
+        grade(&this.upcast(), index + 4 * SPAN) as i64
+    }
+    #[func(gd_self)]
+    fn take(this: Gd<Self>, grid_id: i64) -> bool {
+        take(&mut this.upcast(), grid_id)
+    }
+    #[func(gd_self)]
+    fn apply_delta(
+        this: Gd<Self>,
+        added: AnyArray,
+        removed: AnyArray,
+        #[opt(default=crate::any_dict::no_dict())] planted: AnyDictionary,
+    ) {
+        delta(&mut this.upcast(), &added, &removed, &planted);
+    }
+}
+#[godot_api(secondary)]
+impl GSSimHungryWorldNode {
+    #[func(gd_self)]
+    fn apply_field_delta(
+        this: Gd<Self>,
+        added: AnyArray,
+        removed: AnyArray,
+        #[opt(default=crate::any_dict::no_dict())] planted: AnyDictionary,
+    ) {
+        apply_stock(&mut this.upcast(), added, removed, planted);
+    }
+    #[func(gd_self)]
+    fn _refill_field(this: Gd<Self>) {
+        refill(&mut this.upcast());
+    }
+}

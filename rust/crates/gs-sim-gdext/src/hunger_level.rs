@@ -57,7 +57,7 @@ impl GSSimHungerLevel {
     /// [method blocked_many] for the slots `ids` of a `HungryField`, which are crumbs, fruit or item drops: `sizes` is
     /// a fruit's radius, an item's, then each crumb tier's. Any other id answers 0.
     #[func]
-    fn slots_blocked(
+    pub(crate) fn slots_blocked(
         &mut self,
         field: Gd<Object>,
         ids: AnyArray,
@@ -204,7 +204,7 @@ impl GSSimHungerLevel {
     /// `HungryField.refill`: each of its three scatters places up to its budget, and the grid ids placed are noted as
     /// added (or no longer removed). Answers those ids.
     #[func]
-    fn refill(&self, field: Gd<Object>) -> PackedInt64Array {
+    pub(crate) fn refill(&self, field: Gd<Object>) -> PackedInt64Array {
         crate::calls::hit("GSSimHungerLevel.refill");
         let mut out: Vec<i64> = Vec::new();
         for (name, base) in [

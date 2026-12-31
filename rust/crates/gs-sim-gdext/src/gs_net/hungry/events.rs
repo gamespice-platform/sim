@@ -180,13 +180,11 @@ fn field(world: &mut Obj, r: &mut Reader) {
             return;
         }
     }
-    world.call(
-        "apply_field_delta",
-        &[
-            added.to_variant(),
-            removed.to_variant(),
-            planted.to_variant(),
-        ],
+    super::field::apply(
+        world,
+        added.upcast_any_array(),
+        removed.upcast_any_array(),
+        planted.upcast_any_dictionary(),
     );
 }
 

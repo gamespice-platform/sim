@@ -14,6 +14,7 @@ use godot::prelude::*;
 use gs_sim_snapshot::Writer;
 type Obj = Gd<Object>;
 pub(crate) mod events;
+mod field;
 pub(crate) mod interest;
 mod snapshots;
 mod world;

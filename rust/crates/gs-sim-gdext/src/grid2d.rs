@@ -111,7 +111,7 @@ impl GSSimGrid2D {
 
     /// What eating a placed id is worth to `forage`.
     #[func]
-    fn set_worth(&mut self, id: i64, worth: f64) {
+    pub(crate) fn set_worth(&mut self, id: i64, worth: f64) {
         crate::calls::hit("GSSimGrid2D.set_worth");
         self.grid.set_worth(id, worth);
     }

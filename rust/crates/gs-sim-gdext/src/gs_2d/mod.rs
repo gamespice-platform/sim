@@ -10,6 +10,7 @@ mod controller;
 pub(crate) mod grid;
 pub(crate) mod net;
 pub(crate) mod piece;
+pub(crate) mod scatter;
 
 use godot::builtin::AnyDictionary;
 use godot::classes::{Camera2D, Node2D};

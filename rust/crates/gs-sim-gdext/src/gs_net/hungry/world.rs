@@ -309,7 +309,11 @@ pub(super) fn tick(world: &mut Obj, commands: AnyDictionary) {
             stage(world);
         }
     }
-    world.call("_refill_field", &[]);
+    if own & 32 != 0 {
+        world.call("_refill_field", &[]);
+    } else {
+        super::field::refill(world);
+    }
     if own & 64 != 0 {
         world.call("_sync_flags", &[]);
     } else {
