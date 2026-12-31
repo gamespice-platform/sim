@@ -92,20 +92,7 @@ fn interval(io: &mut Obj, node: &Obj) -> f64 {
     let a = number(node, "_lo");
     let b = number(node, "_hi");
     let (lo, hi) = (a.min(b), a.max(b));
-    let stream = if IO.own(io) & 1 == 0 {
-        io.get("_streams")
-            .try_to::<VarDictionary>()
-            .ok()
-            .and_then(|streams| streams.get(&node.get("index")))
-            .and_then(|v| v.try_to::<Obj>().ok())
-    } else {
-        None
-    };
-    let Some(mut stream) =
-        stream.or_else(|| io.call("stream_for", &[node.to_variant()]).try_to().ok())
-    else {
-        return lo;
-    };
+    let mut stream = stream(io, node);
     if STREAM.own(&stream) != 0 {
         return stream
             .call("next_range_f", &vslice![lo, hi])
@@ -526,4 +513,26 @@ impl crate::map_io::GSSimMapIo {
     fn round_tell(&self, mut io: Obj, node: Obj) {
         tell(&mut io, &node);
     }
+}
+
+pub(crate) fn stream(io: &mut Obj, node: &Obj) -> Obj {
+    if IO.own(io) & 1 != 0 {
+        return io.call("stream_for", &[node.to_variant()]).to();
+    }
+    let mut streams = io.get("_streams").to::<VarDictionary>();
+    let index = whole(node, "index");
+    if let Some(stream) = streams.get(index) {
+        return stream.to();
+    }
+    let mut script = io.get("_stream_type").to::<Obj>();
+    let mut stream = script.call("new", &[]).to::<Obj>();
+    let name = format!("io{index}");
+    let seed = crate::random::mix(whole(io, "rng_seed") as u64);
+    stream.set(
+        "_key",
+        &(crate::random::child(seed, &name) as i64).to_variant(),
+    );
+    stream.set("_name", &StringName::from(name.as_str()).to_variant());
+    streams.set(index, &stream);
+    stream
 }

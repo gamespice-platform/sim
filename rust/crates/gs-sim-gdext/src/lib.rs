@@ -731,6 +731,8 @@ mod map_charges;
 mod fc_map_use;
 #[cfg(feature = "movers")]
 mod map_entities;
+#[cfg(feature = "movers")]
+mod map_logic;
 mod map_prop_batch;
 #[cfg(feature = "movers")]
 mod map_io;
