@@ -357,7 +357,7 @@ fn probe(fx: &mut Gd<Node3D>, delta: f64) {
     if layers.get("_ready_ok").booleanize()
         && let Ok(mut enclosure) = layers.get("enclosure").try_to::<Obj>()
     {
-        enclosure.call("step", &vslice![delta, at, space]);
+        crate::shot_frame::probe_room(&mut enclosure, delta, at, space);
     }
 }
 

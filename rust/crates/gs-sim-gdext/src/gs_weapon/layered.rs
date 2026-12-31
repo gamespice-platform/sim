@@ -127,7 +127,7 @@ pub(super) fn setup(layers: &mut Gd<Node>, bus: &StringName, first: bool) -> boo
     setup_stock(layers, bus, first)
 }
 
-fn setup_stock(layers: &mut Gd<Node>, bus: &StringName, first: bool) -> bool {
+pub(super) fn setup_stock(layers: &mut Gd<Node>, bus: &StringName, first: bool) -> bool {
     if layers.get("_ready_ok").booleanize() {
         return true;
     }
@@ -181,7 +181,7 @@ fn setup_stock(layers: &mut Gd<Node>, bus: &StringName, first: bool) -> bool {
         return false;
     };
     layers.add_child(&player);
-    let Ok(config) = try_load::<Script>(LAYERS) else {
+    let Some(config) = layers.get_script() else {
         return false;
     };
     let names = config
@@ -195,6 +195,14 @@ fn setup_stock(layers: &mut Gd<Node>, bus: &StringName, first: bool) -> bool {
         if !register::register(&mut player, def) {
             return false;
         }
+    }
+    if config
+        .get_path()
+        .to_string()
+        .ends_with("/zee_shot_layers.gd")
+    {
+        layers.set("_ready_ok", &true.to_variant());
+        return true;
     }
     let Ok(pack) = try_load::<Script>(PACK) else {
         return false;

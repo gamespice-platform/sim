@@ -175,26 +175,34 @@ fn probe(layers: &Obj, near: &Node, delta: f64) {
         .get_world_3d()
         .and_then(|w| w.get_direct_space_state());
     if let Some(mut enclosure) = obj(layers, "enclosure") {
-        static ROOM: crate::stock::Stock = crate::stock::Stock::new(
-            "gs_audio_enclosure.gd",
-            &["step", "_room_rays", "_bind_native"],
-        );
-        let at = camera.get_global_position();
-        if ROOM.extends(&enclosure) && ROOM.own(&enclosure) == 0 {
-            if enclosure.get("_native").is_nil() && !enclosure.get("_native_asked").booleanize() {
-                enclosure.set(
-                    "_native",
-                    &crate::room_rays::GSSimRoomRays::new_gd().to_variant(),
-                );
-                enclosure.set("_native_asked", &true.to_variant());
-            }
-            crate::audio_ear::enclosure(&mut enclosure, delta, at, &space);
-        } else {
-            enclosure.call(
-                "step",
-                &[delta.to_variant(), at.to_variant(), space.to_variant()],
+        probe_room(&mut enclosure, delta, camera.get_global_position(), space);
+    }
+}
+
+pub(crate) fn probe_room(
+    enclosure: &mut Obj,
+    delta: f64,
+    at: Vector3,
+    space: Option<Gd<godot::classes::PhysicsDirectSpaceState3D>>,
+) {
+    static ROOM: crate::stock::Stock = crate::stock::Stock::new(
+        "gs_audio_enclosure.gd",
+        &["step", "_room_rays", "_bind_native"],
+    );
+    if ROOM.extends(enclosure) && ROOM.own(enclosure) == 0 {
+        if enclosure.get("_native").is_nil() && !enclosure.get("_native_asked").booleanize() {
+            enclosure.set(
+                "_native",
+                &crate::room_rays::GSSimRoomRays::new_gd().to_variant(),
             );
+            enclosure.set("_native_asked", &true.to_variant());
         }
+        crate::audio_ear::enclosure(enclosure, delta, at, &space);
+    } else {
+        enclosure.call(
+            "step",
+            &[delta.to_variant(), at.to_variant(), space.to_variant()],
+        );
     }
 }
 

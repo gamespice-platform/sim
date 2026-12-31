@@ -24,6 +24,7 @@ static AUDIO: Stock = Stock::new(
         "_layered",
         "_play_tail",
         "_schedule_casing",
+        "_play_casing",
     ],
 );
 static PROVIDER: Stock = Stock::new("zee_art_provider.gd", &["sound_class"]);
@@ -253,7 +254,11 @@ fn layered(
         else {
             return false;
         };
-        if !script.call("available", &[]).booleanize() {
+        #[cfg(feature = "audio")]
+        let available = crate::gs_weapon::layered::available();
+        #[cfg(not(feature = "audio"))]
+        let available = false;
+        if !available {
             fx.set("layered_shots", &false.to_variant());
             return false;
         }
@@ -262,7 +267,16 @@ fn layered(
         };
         fx.add_child(&node);
         fx.set("_layers", &node.to_variant());
-        if !node.call("setup", &[fx.get("bus")]).booleanize() {
+        static SETUP: Stock = Stock::new("zee_shot_layers.gd", &["setup"]);
+        #[cfg(feature = "audio")]
+        let ready = if SETUP.own(&node) == 0 {
+            crate::gs_weapon::layered::setup_stock(&mut node, &fx.get("bus").to(), false)
+        } else {
+            node.call("setup", &[fx.get("bus")]).booleanize()
+        };
+        #[cfg(not(feature = "audio"))]
+        let ready = false;
+        if !ready {
             fx.set("layered_shots", &false.to_variant());
             return false;
         }
@@ -288,10 +302,10 @@ fn layered(
         return false;
     };
     manager.set("listener_position", &listener.to_variant());
-    let Ok(mut script) = layers.get("_stock").try_to::<Gd<Script>>() else {
+    if layers.get("_stock").is_nil() {
         return false;
-    };
-    let id = script.call("id_of", &vslice![stock]).to::<StringName>();
+    }
+    let id = StringName::from(&format!("shot_{stock}"));
     let Ok(mut player) = layers.get("player").try_to::<Gd<Object>>() else {
         return false;
     };
@@ -338,14 +352,7 @@ pub(super) fn report(fx: &mut Gd<Node3D>, id: &StringName, kind: &StringName, at
             .to::<VarDictionary>()
             .contains_key(&class)
     {
-        godot::tools::try_load::<Script>(STOCK)
-            .ok()
-            .and_then(|mut stock| {
-                stock
-                    .call("pick_far", &vslice![class, randi() as i64])
-                    .try_to()
-                    .ok()
-            })
+        sounds::far(&class, randi() as i64)
     } else {
         None
     };
@@ -354,15 +361,40 @@ pub(super) fn report(fx: &mut Gd<Node3D>, id: &StringName, kind: &StringName, at
         fx.call("_play_tail", &vslice![id, kind, at]);
         return;
     }
-    if let Ok(mut stock) = godot::tools::try_load::<Script>(STOCK)
-        && let Ok(tail) = stock
-            .call("pick_tail", &vslice![class, indoors, randi() as i64])
-            .try_to::<Stream>()
-        && fx.is_inside_tree()
-    {
-        let play = fx.callable("_play").bind(&vslice![tail, at, -9.0]);
-        fx.get_tree().create_timer(0.06).connect("timeout", &play);
+    tail(fx, &class, indoors, at)
+}
+
+fn tail(fx: &mut Gd<Node3D>, class: &StringName, indoors: bool, at: Vector3) {
+    if !fx.is_inside_tree() {
+        return;
     }
+    let Ok(stock) = godot::tools::try_load::<Script>(STOCK) else {
+        return;
+    };
+    let picker = stock.get("tail_picker").to::<Callable>();
+    let roll = randi() as i64;
+    let stream = if picker.is_valid() {
+        picker
+            .call(&vslice![class, indoors, roll])
+            .try_to::<Stream>()
+            .ok()
+    } else if indoors {
+        sounds::far(class, roll)
+    } else {
+        None
+    };
+    let Some(stream) = stream else { return };
+    let id = fx.instance_id();
+    let sound = stream.instance_id();
+    let play = Callable::from_fn("zee_tail", move |_| {
+        if let Ok(mut fx) = Gd::<Node3D>::try_from_instance_id(id)
+            && fx.is_inside_tree()
+            && let Ok(stream) = Gd::<AudioStream>::try_from_instance_id(sound)
+        {
+            say(&mut fx, Some(stream), at, -9.0);
+        }
+    });
+    fx.get_tree().create_timer(0.06).connect("timeout", &play);
 }
 
 pub(super) fn impact(fx: &mut Gd<Node3D>, at: Vector3, db: f64) {
@@ -376,18 +408,71 @@ pub(super) fn casing(fx: &mut Gd<Node3D>, at: Vector3, delay: f64) {
         return;
     }
     let now = Time::singleton().get_ticks_msec() as i64;
-    if !fx.get("sounds").booleanize() || now - fx.get("_last_casing_msec").to::<i64>() < 90 {
+    if !fx.get("sounds").booleanize()
+        || !fx.is_inside_tree()
+        || now - fx.get("_last_casing_msec").to::<i64>() < 90
+    {
         return;
     }
     fx.set("_last_casing_msec", &now.to_variant());
-    let land = fx.callable("_play_casing").bind(&vslice![at]);
+    let id = fx.instance_id();
+    let land = Callable::from_fn("zee_casing", move |_| {
+        if let Ok(mut fx) = Gd::<Node3D>::try_from_instance_id(id)
+            && fx.is_inside_tree()
+        {
+            if AUDIO.own(&fx) & 8192 != 0 {
+                fx.call("_play_casing", &vslice![at]);
+            } else {
+                play_case(&mut fx, at);
+            }
+        }
+    });
     fx.get_tree()
         .create_timer(0.38 + delay)
         .connect("timeout", &land);
 }
 
+fn play_case(fx: &mut Gd<Node3D>, at: Vector3) {
+    let stream = sound().and_then(|mut sound| sounds::stream(&mut sound, &"casing".into()));
+    say(fx, stream, at - Vector3::new(0.0, 1.2, 0.0), -2.0);
+}
+
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    #[cfg(feature = "audio")]
+    #[func]
+    fn zee_layer_setup(mut layers: Gd<Node>, bus: StringName) -> bool {
+        crate::gs_weapon::layered::setup_stock(&mut layers, &bus, false)
+    }
+    #[func]
+    fn zee_report(mut fx: Gd<Node3D>, id: StringName, kind: StringName, at: Vector3) {
+        report(&mut fx, &id, &kind, at)
+    }
+    #[func]
+    fn zee_schedule_case(mut fx: Gd<Node3D>, at: Vector3, delay: f64) {
+        casing(&mut fx, at, delay)
+    }
+    #[func]
+    fn zee_case(mut fx: Gd<Node3D>, at: Vector3) {
+        play_case(&mut fx, at)
+    }
+    #[func]
+    fn zee_tail(mut fx: Gd<Node3D>, id: StringName, kind: StringName, at: Vector3) {
+        let indoors = fx
+            .get("roof")
+            .try_to::<Obj>()
+            .is_ok_and(|roof| roof.get("roofed").booleanize());
+        tail(&mut fx, &class(&id, &kind), indoors, at)
+    }
+    #[func]
+    fn zee_layered(mut fx: Gd<Node3D>, id: StringName, kind: StringName, at: Vector3) -> bool {
+        let class = class(&id, &kind);
+        let played = layered(&mut fx, &id, &kind, &class, at);
+        if played {
+            fx.emit_signal("heard", &vslice![single(&id, &class)]);
+        }
+        played
+    }
     #[func]
     fn zee_voice(mut fx: Gd<Node3D>, stream: Option<Stream>, at: Vector3, db: f64) {
         say(&mut fx, stream, at, db)

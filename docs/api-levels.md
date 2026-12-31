@@ -637,3 +637,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 632 | Decode Hungario field updates and deliver reliable world events in Rust. |
 | 633 | Run first-person charge, scoped lighting and lens updates in Rust. |
 | 634 | Apply Hungario field changes, scatter slots and refill in Rust. |
+| 635 | Handle Zee room probes, weapon audio layers and shot tails in Rust. |
