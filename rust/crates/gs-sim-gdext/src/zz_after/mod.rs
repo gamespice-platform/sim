@@ -265,7 +265,7 @@ impl GSSimZzAfterMove {
 
     /// The controller's `before_fn`: the movers posed for [param tick] before the move.
     #[func]
-    fn before(&mut self, tick: i64) {
+    pub(crate) fn before(&mut self, tick: i64) {
         crate::calls::hit("GSSimZzAfterMove.before");
         let Some(b) = self.bound.as_ref() else { return };
         let mut player = b.player.clone();

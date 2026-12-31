@@ -130,10 +130,24 @@ pub(crate) fn timers(mut game: Obj, tick: i64) {
     timer(&game, tick);
 }
 
+/// The run timer, with the positions the moves just made. A timer with a `tick` of its own is asked; the shipped hook
+/// has none, and its gs-timer manager takes every player at once.
 fn timer(game: &Obj, tick: i64) {
-    if let Some(mut timer) = child(game, "run_timer") {
+    let Some(mut timer) = child(game, "run_timer") else {
+        return;
+    };
+    if timer.has_method("tick") {
         timer.call("tick", &[tick.to_variant()]);
+        return;
     }
+    let Some(mut manager) = child(&timer, "manager") else {
+        return;
+    };
+    #[cfg(feature = "runs")]
+    if crate::runs::manager::tick_movers(&mut manager).is_some() {
+        return;
+    }
+    manager.call("tick_movers", &[]);
 }
 
 fn stage(game: &mut Obj, mask: u32, name: &str, args: &[Variant]) -> bool {

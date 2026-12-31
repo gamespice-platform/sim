@@ -1,5 +1,5 @@
 //! What a game's own controller does before and after its motor runs, for every walk that ticks one: Wipeout's course,
-//! and the toys of Hide n Seek and Murder Mystery that throw a person or carry them round.
+//! the toys of Hide n Seek and Murder Mystery that throw a person or carry them round, and Zombie Zone's movers.
 //!
 //! A controller whose class overrides the hook further is not answered here, so the walk calls its script.
 
@@ -20,6 +20,8 @@ const POST: u32 = 2;
 const THROWN: u32 = 4;
 static HIDE_SEEK: Stock = Stock::new("hs_controller.gd", HOOKS);
 static MURDER: Stock = Stock::new("mm_controller.gd", HOOKS);
+/// Zombie Zone's controller only poses the map's movers first.
+static ZOMBIE: Stock = Stock::new("zz_controller.gd", HOOKS);
 /// The games those controllers ask, and the two answers a game of a developer's own may replace.
 const ASKED: &[&str] = &["_launch", "_carry"];
 const LAUNCH: u32 = 1;
@@ -34,6 +36,7 @@ const AIR: i64 = 1;
 const LONG_GONE: f64 = 1000.0;
 
 names!(Keys {
+    before_fn,
     launcher,
     carrier,
     state,
@@ -186,11 +189,38 @@ fn stock_after(controller: &Obj, delta: f64) {
     });
 }
 
+/// Zombie Zone's `_on_pre_simulate`: the map poses its movers. False when `before_fn` is not gs-sim's own, so the script
+/// calls whatever a game of a developer's own put there.
+fn pose_movers(controller: &Obj, tick: i64) -> bool {
+    let before = KEYS.with(|k| read(controller, &k.before_fn));
+    let Ok(before) = before.try_to::<Callable>() else {
+        return true;
+    };
+    if !before.is_valid() {
+        return true;
+    }
+    let native = before.get_bound_arguments().is_empty()
+        && before.method_name().is_some_and(|name| name == StringName::from("before"));
+    let walk = before
+        .object()
+        .and_then(|of| of.try_cast::<crate::zz_after::GSSimZzAfterMove>().ok());
+    match walk {
+        Some(mut walk) if native => {
+            walk.bind_mut().before(tick);
+            true
+        }
+        _ => false,
+    }
+}
+
 /// Before the motor. False when the controller's script has to be called.
 pub(crate) fn before(controller: &Obj, tick: i64) -> bool {
     #[cfg(all(feature = "course", feature = "hazards"))]
     if crate::wipeout::walk::before(controller, tick) {
         return true;
+    }
+    if ZOMBIE.extends(controller) {
+        return ZOMBIE.own(controller) & PRE == 0 && pose_movers(controller, tick);
     }
     if own(controller).is_none_or(|bits| bits & PRE != 0) {
         return false;

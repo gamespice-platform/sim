@@ -310,6 +310,15 @@ impl GSSimStatsBoard {
         own
     }
 
+    /// What `GSGameModule._game_board_fields` answers when a module does not declare it, or calls `super`.
+    #[func]
+    fn columns(module: Gd<Object>, session: Option<Gd<Object>>) -> VarDictionary {
+        crate::calls::hit("GSSimStatsBoard.columns");
+        session.map_or_else(VarDictionary::new, |session| {
+            super::columns::of(&module, &session)
+        })
+    }
+
     /// GameSpice Server's `scoreboard_extra`, the same way.
     #[func(gd_self)]
     fn head(mut this: Gd<Self>) -> VarDictionary {
@@ -325,9 +334,16 @@ impl GSSimStatsBoard {
 fn hook(module: i64, bit: u32, args: &[Variant]) -> VarDictionary {
     let module = InstanceId::try_from_i64(module)
         .and_then(|id| Gd::<Object>::try_from_instance_id(id).ok());
-    let Some(mut module) = module.filter(|m| MODULE.own(m) & bit != 0) else {
+    let Some(mut module) = module else {
         return VarDictionary::new();
     };
+    if MODULE.own(&module) & bit == 0 {
+        // The shipped games' own columns, unless the module declares the hook itself.
+        let session = args.first().and_then(|v| v.try_to::<Obj>().ok());
+        return session.map_or_else(VarDictionary::new, |session| {
+            super::columns::of(&module, &session)
+        });
+    }
     let name = if bit == 1 {
         "_game_board_fields"
     } else {
