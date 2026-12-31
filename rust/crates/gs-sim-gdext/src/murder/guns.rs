@@ -51,7 +51,7 @@ impl GSSimMurderGuns {
 
     /// [method frame], and `client._build_gun(id)` for each gun that has just hit the floor, which puts its node in `nodes`.
     #[func]
-    fn draw(&self, client: Gd<Object>, drops: AnyDictionary, nodes: VarDictionary) {
+    pub(crate) fn draw(&self, client: Gd<Object>, drops: AnyDictionary, nodes: VarDictionary) {
         crate::calls::hit("GSSimMurderGuns.draw");
         let missing = self.frame(drops.clone(), nodes.clone());
         if missing.is_empty() {

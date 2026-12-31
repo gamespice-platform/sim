@@ -80,7 +80,7 @@ impl GSSimMurderHand {
     /// [param model] is the drawn weapon, [param holder] the `mm_view_arms.gd` node; both may be null.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn frame(
+    pub(crate) fn frame(
         &mut self,
         camera: Gd<Node3D>,
         player: Gd<Object>,

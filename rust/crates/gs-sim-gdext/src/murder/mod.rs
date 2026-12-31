@@ -1,6 +1,8 @@
 //! Murder Mystery's stand-ins: what they notice, whom they trust, where they walk and what they do
 //! about doors, all of them in one call a tick (`GSSimMurderMinds`).
 
+#[cfg(feature = "net_bits")]
+mod client_frame;
 mod doors;
 mod gather;
 mod guns;

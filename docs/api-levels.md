@@ -674,3 +674,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 669 | Store and restore first-person weapon models with native cache eviction. |
 | 670 | Run Murder Mystery authority and offline round turns in Rust. |
 | 671 | Route Buses from Hell bridge, seat commands and snapshots through Rust. |
+| 672 | Move Murder Mystery camera, held and dropped gun presentation and client input to Rust. |
