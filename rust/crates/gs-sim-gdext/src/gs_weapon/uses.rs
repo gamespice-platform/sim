@@ -857,30 +857,11 @@ impl GSSimWeaponUse {
         super::spread::advance_hitscan(behaviour, ballistics, ctx);
     }
 
-    /// Whether the behaviour's twin holds its rows for [param ballistics], bringing them up to date first.
+    /// `GSWeaponHitscan.spread_now`: the kept cone, worked out again when a rest tick skipped it.
     #[func]
-    fn ready_hitscan(&self, behaviour: Obj, ballistics: Obj) -> bool {
-        crate::calls::hit("GSSimWeaponUse.ready_hitscan");
-        super::spread::cones_for(behaviour, &ballistics).is_some()
-    }
-
-    /// `GSWeaponHitscan._refresh_shown`: the cone for [param posture] over today's state, else [param shown].
-    #[func]
-    fn shown_hitscan(
-        &self,
-        behaviour: Obj,
-        ballistics: Obj,
-        posture: PackedFloat64Array,
-        shown: f64,
-    ) -> f64 {
-        crate::calls::hit("GSSimWeaponUse.shown_hitscan");
-        let Some(twin) = super::spread::cones_for(behaviour.clone(), &ballistics) else {
-            return shown;
-        };
-        match super::loan::state(&behaviour).try_to::<AnyDictionary>() {
-            Ok(state) => twin.bind().spread(state, posture),
-            Err(_) => shown,
-        }
+    fn stock_spread(behaviour: Obj) -> f64 {
+        crate::calls::hit("GSSimWeaponUse.stock_spread");
+        super::spread::stock_spread(&behaviour)
     }
 
     /// `GSWeaponHitscan._class_of`.

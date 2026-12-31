@@ -9,9 +9,12 @@ use godot::prelude::*;
 use crate::fc_tick::{drop_input, global, who};
 use crate::game_frame::obj;
 use crate::gs_weapon::keys::GSSimWeaponKeys;
+use crate::stock::Stock;
 use crate::weapon_ticks::{drops, pickup};
 
 type Obj = Gd<Object>;
+
+static DEF: Stock = Stock::new("gs_weapon_def.gd", &["name_or_id"]);
 
 const VIEW: &str = "pickup_view";
 const HOLD: &str = "pickup_hold";
@@ -43,7 +46,11 @@ fn title(client: InstanceId, id: &Variant) -> GString {
         .and_then(|arsenal| obj(&arsenal, "catalogue"))
         .and_then(|mut all| all.call("get_def", &[id.clone()]).try_to::<Obj>().ok());
     match def {
-        Some(mut def) => def.call("name_or_id", &[]).stringify(),
+        Some(mut def) if !DEF.extends(&def) || DEF.own(&def) != 0 => def.call("name_or_id", &[]).stringify(),
+        Some(def) => {
+            let shown = def.get("display_name").stringify();
+            if shown.is_empty() { def.get("id").stringify() } else { shown }
+        }
         None => id.stringify(),
     }
 }

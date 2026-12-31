@@ -300,7 +300,7 @@ pub(super) fn cones_for(mut h: Obj, b: &Obj) -> Option<Gd<GSSimWeaponSpread>> {
 
 static HITSCAN: Stock = Stock::new(
     "gs_weapon_hitscan.gd",
-    &["spread_now", "_refresh_shown", "_ballistics"],
+    &["spread_now", "_ballistics"],
 );
 static BEHAVIOUR: Stock = Stock::new("gs_weapon_behaviour.gd", &["spread_now"]);
 static BALLISTICS: Stock = Stock::new("gs_weapon_ballistics.gd", &[]);
@@ -310,16 +310,22 @@ pub(crate) fn spread_now(behaviour: &Obj) -> f64 {
     let k = cached();
     let hitscan = HITSCAN.extends(behaviour);
     if hitscan && HITSCAN.own(behaviour) == 0 {
-        if !behaviour.get(&k._loan).is_nil() {
-            super::loan::recall(&mut behaviour.clone());
-        }
-        return shown(&k, behaviour);
+        return stock_spread(behaviour);
     }
     if !hitscan && BEHAVIOUR.extends(behaviour) && BEHAVIOUR.own(behaviour) == 0 {
         return 0.0;
     }
     let told = behaviour.clone().call("spread_now", &[]);
     told.try_to().unwrap_or(0.0)
+}
+
+/// The stock hitscan's answer, its lent state taken back first.
+pub(super) fn stock_spread(behaviour: &Obj) -> f64 {
+    let k = cached();
+    if !behaviour.get(&k._loan).is_nil() {
+        super::loan::recall(&mut behaviour.clone());
+    }
+    shown(&k, behaviour)
 }
 
 /// The hitscan's kept cone, worked out again when a rule moved it.
