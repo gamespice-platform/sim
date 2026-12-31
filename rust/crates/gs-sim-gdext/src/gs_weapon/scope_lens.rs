@@ -1,5 +1,5 @@
 //! `GSWeaponScopeOverlay`'s frame: the lens viewport and its camera follow the player's camera, and the overlay is
-//! redrawn while it is up. The drawing itself (and its reticle hooks) stays the script's.
+//! redrawn while it is up. The view and the draw pass share the ocular projection.
 
 use godot::classes::sub_viewport::UpdateMode;
 use godot::classes::viewport::Msaa;
@@ -62,6 +62,15 @@ struct Readings {
     zoom: Variant,
     points: Option<[Vector3; 2]>,
     offset: Vector2,
+}
+
+pub(super) fn ocular_points(mut view: Gd<Object>) -> Option<[Vector3; 2]> {
+    #[cfg(all(feature = "world_hold", feature = "net_history"))]
+    if let Some(row) = crate::view_frame::scope(&view, true) {
+        return row.points;
+    }
+    let row = crate::any_dict::element(&view.call("scope_ocular_points", &[]));
+    Some([row.get("centre")?.to(), row.get("edge")?.to()])
 }
 
 fn read(view: &mut Gd<Object>, arena: bool) -> Readings {
@@ -278,6 +287,9 @@ fn sync(overlay: &mut Gd<Control>) {
         && f(overlay, "clear") < 1.0
         && DisplayServer::singleton().get_name() != "headless";
     let Some(source) = source.filter(|_| active) else {
+        if !overlay.get("_lens_armed").is_nil() && f(overlay, "_lens_armed") >= 0. {
+            overlay.set("_lens_armed", &(-1i64).to_variant());
+        }
         if let Some(mut port) = port
             && port.get_update_mode() != UpdateMode::DISABLED
         {
@@ -333,8 +345,12 @@ fn sync(overlay: &mut Gd<Control>) {
     cam.set_global_transform(source.get_global_transform());
     cam.set_current(true);
     // An overlay that holds the picture back until the target has been drawn is told when a new one was allocated.
-    if overlay.has_method("_lens_now") && (resized || f(overlay, "_lens_armed") < 0.0) {
-        let now = overlay.call("_lens_now", &[]);
+    if !overlay.get("_lens_armed").is_nil() && (resized || f(overlay, "_lens_armed") < 0.0) {
+        let now = if overlay.has_method("_lens_now") {
+            overlay.call("_lens_now", &[])
+        } else {
+            super::scope_draw::frame(overlay).to_variant()
+        };
         overlay.set("_lens_armed", &now);
     }
 }

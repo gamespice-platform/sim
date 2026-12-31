@@ -106,6 +106,7 @@ pub(crate) use rig_hooks::sprint_carry;
 pub(crate) mod measure;
 pub(crate) mod rig_turn;
 pub(crate) mod scope_lens;
+pub(crate) mod scope_draw;
 pub(crate) mod seat;
 #[cfg(feature = "world_hold")]
 mod sight_fit;

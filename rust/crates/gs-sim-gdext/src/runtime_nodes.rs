@@ -98,11 +98,68 @@ impl INode3D for GSSimWeaponKnivesNode {
 #[derive(GodotClass)]
 #[class(base = Control, init)]
 pub struct GSSimWeaponScopeNode {
+    #[export(range=(0.0,1.0,0.01))]
+    #[var(set=set_fraction)]
+    #[init(val = 0.0)]
+    fraction: f64,
+    #[export(range=(0.05,1.0,0.01))]
+    #[var(set=set_lens_scale)]
+    #[init(val = 1.0)]
+    lens_scale: f64,
+    #[export(range=(1,2,1))]
+    #[var(set=set_mode)]
+    #[init(val = 1)]
+    mode: i64,
+    #[export(range=(0.0,1.0,0.01))]
+    #[var(set=set_clear)]
+    #[init(val = 0.0)]
+    clear: f64,
+
     base: Base<Control>,
 }
 
 #[godot_api]
+impl GSSimWeaponScopeNode {
+    #[func]
+    fn set_fraction(&mut self, value: f64) {
+        let value = value.clamp(0.0, 1.0);
+        if self.fraction != value {
+            self.fraction = value;
+            self.base_mut().queue_redraw();
+        }
+    }
+    #[func]
+    fn set_lens_scale(&mut self, value: f64) {
+        let value = value.clamp(0.05, 1.0);
+        if self.lens_scale != value {
+            self.lens_scale = value;
+            self.base_mut().queue_redraw();
+        }
+    }
+    #[func]
+    fn set_mode(&mut self, value: i64) {
+        let value = value.clamp(1, 2);
+        if self.mode != value {
+            self.mode = value;
+            self.base_mut().queue_redraw();
+        }
+    }
+    #[func]
+    fn set_clear(&mut self, value: f64) {
+        let value = value.clamp(0.0, 1.0);
+        if self.clear != value {
+            self.clear = value;
+            self.base_mut().queue_redraw();
+        }
+    }
+}
+#[godot_api]
 impl IControl for GSSimWeaponScopeNode {
+    fn draw(&mut self) {
+        let mut overlay = self.to_gd().upcast::<Control>();
+        let _free = self.base_mut();
+        crate::gs_weapon::scope_draw::draw(&mut overlay);
+    }
     fn process(&mut self, delta: f64) {
         let node = self.to_gd().upcast::<Control>();
         let _free = self.base_mut();

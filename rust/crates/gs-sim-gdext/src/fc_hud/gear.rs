@@ -83,6 +83,28 @@ fn health(frame: &Frame) {
     }
     vitals.queue_redraw();
 }
+fn mode_label(arsenal: &Obj, def: &Obj, key: &GString) -> Variant {
+    let name = def.get("display_name");
+    let modes = crate::gs_weapon::turn::fire_modes_available(arsenal);
+    if modes.len() < 2 {
+        return name;
+    }
+    let index = crate::gs_weapon::turn::fire_mode(arsenal);
+    let mode = match index {
+        0 => "SEMI",
+        1 => "AUTO",
+        2 => "BURST",
+        3 => "CHARGE",
+        4 => "HOLD",
+        _ => return name,
+    };
+    let suffix = if key.is_empty() {
+        String::new()
+    } else {
+        format!(" [{key}]")
+    };
+    GString::from(&format!("{}  {mode}{suffix}", name.stringify())).to_variant()
+}
 fn ammo(frame: &mut Frame) {
     let Some(mut display) = child(&frame.hud, "ammo") else {
         return;
@@ -106,7 +128,7 @@ fn ammo(frame: &mut Frame) {
             frame.hud.set("_label_def", &def.to_variant());
             frame.hud.set("_label_mode", &mode.to_variant());
             frame.hud.set("_label_key", &key.to_variant());
-            let label = frame.hud.call("mode_label", vslice![slot, key]);
+            let label = mode_label(arsenal, &def, &key);
             frame.hud.set("_weapon_label", &label);
         }
         name = frame.hud.get("_weapon_label").stringify();

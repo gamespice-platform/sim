@@ -2,14 +2,12 @@
 //! geometry, never a second pass through walls or smoke.
 use super::*;
 use godot::classes::{
-    Camera3D, ColorRect, DisplayServer, GeometryInstance3D, IColorRect, Node, Shader,
-    ShaderMaterial, SubViewport, Timer,
+    ColorRect, GeometryInstance3D, IColorRect, Node, Shader, ShaderMaterial, Timer,
 };
 static THERMAL: Stock = Stock::new(
     "fc_thermal_hud.gd",
     &["_wanted", "_fit_glass", "_cool", "_light"],
 );
-static SCOPE_GLASS: Stock = Stock::new("aw_scope_overlay.gd", &["glass_circle", "lens_picture"]);
 static CLIENT: Stock = Stock::new("fc_client.gd", &["_scoped"]);
 fn scoped(client: &mut Obj) -> bool {
     if CLIENT.own(client) != 0 {
@@ -60,47 +58,6 @@ fn wanted(node: &mut Obj) -> bool {
     }
     flag(node, "_thermal")
 }
-fn circle(scope: &Gd<Control>) -> Vector3 {
-    if SCOPE_GLASS.own(scope) & 1 != 0 {
-        return scope.clone().call("glass_circle", &[]).to();
-    }
-    let src = scope.upcast_ref();
-    if num(src, "fraction") <= 0. {
-        return Vector3::ZERO;
-    }
-    let size = scope.get_size();
-    let lens = whole(src, "mode") == 1;
-    #[cfg(feature = "net_history")]
-    if lens
-        && let Some(view) = obj(src, "_body_view")
-        && let Some(points) = crate::view_frame::scope(&view, true).and_then(|row| row.points)
-        && let Ok(camera) = scope.get("_source").try_to::<Gd<Camera3D>>()
-        && camera.is_inside_tree()
-        && !camera.is_position_behind(points[0])
-        && let Some(viewport) = camera.get_viewport()
-    {
-        let screen = viewport.get_visible_rect().size;
-        let project = |p| {
-            let at = camera.unproject_position(p);
-            if screen.x > 0. && screen.y > 0. {
-                at / screen * size
-            } else {
-                at
-            }
-        };
-        let centre = project(points[0]);
-        let radius = centre
-            .distance_to(project(points[1]))
-            .max(size.y * num(src, "body_min_radius") as f32);
-        if radius > 0.5 {
-            return Vector3::new(centre.x, centre.y, radius);
-        }
-    }
-    let share = num(src, if lens { "lens_circle" } else { "circle" });
-    let radius = size.x.min(size.y) * 0.5 * (num(src, "lens_scale") * share) as f32;
-    let centre = size * 0.5 + scope.get("motion").to::<Vector2>() * radius;
-    Vector3::new(centre.x, centre.y, radius)
-}
 fn fit(node: &mut Obj, control: &Gd<ColorRect>) {
     if THERMAL.own(node) & 2 != 0 {
         node.call("_fit_glass", &[]);
@@ -110,23 +67,9 @@ fn fit(node: &mut Obj, control: &Gd<ColorRect>) {
     let mut glass = Vector3::new(size.x * 0.5, size.y * 0.5, size.x.min(size.y) * 0.3);
     let mut lens = Vector2::ZERO;
     if let Some(scope) = obj(node, "hud").and_then(|hud| child(&hud, "scope")) {
-        glass = circle(&scope);
-        if SCOPE_GLASS.own(&scope) & 2 != 0 {
-            if let Ok(picture) = scope
-                .clone()
-                .call("lens_picture", &[])
-                .try_to::<Gd<godot::classes::Texture2D>>()
-            {
-                lens = picture.get_size();
-            }
-        } else if whole(scope.upcast_ref(), "mode") == 1
-            && num(scope.upcast_ref(), "fraction") > 0.
-            && num(scope.upcast_ref(), "clear") < 1.
-            && whole(scope.upcast_ref(), "_lens_armed") >= 0
-            && DisplayServer::singleton().get_name() != "headless"
-            && let Ok(port) = scope.get("_port").try_to::<Gd<SubViewport>>()
-        {
-            lens = port.get_size().cast_float();
+        glass = crate::gs_weapon::scope_draw::circle(&scope);
+        if let Some(picture) = crate::gs_weapon::scope_draw::picture(&scope) {
+            lens = picture.get_size();
         }
     }
     if let Ok(mut screen) = node.get("material").try_to::<Gd<ShaderMaterial>>() {
