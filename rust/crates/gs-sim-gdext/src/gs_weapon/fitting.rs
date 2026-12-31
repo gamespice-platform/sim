@@ -152,7 +152,7 @@ fn layout(catalogue: &mut Obj, def: &Obj) -> Layout {
     }
 }
 
-pub(super) fn bits(catalogue: &mut Obj, def: &Obj) -> i64 {
+pub(crate) fn bits(catalogue: &mut Obj, def: &Obj) -> i64 {
     if !CATALOGUE.extends(catalogue) || CATALOGUE.own(catalogue) & 1 != 0 {
         return catalogue.call("code_bits", &vslice![def]).to();
     }
@@ -168,7 +168,7 @@ pub(super) fn stock_bits(catalogue: &mut Obj, def: &Obj) -> i64 {
         .sum()
 }
 
-pub(super) fn encode(catalogue: &mut Obj, def: &Obj, fit: &mut Obj) -> i64 {
+pub(crate) fn encode(catalogue: &mut Obj, def: &Obj, fit: &mut Obj) -> i64 {
     if !CATALOGUE.extends(catalogue) || CATALOGUE.own(catalogue) & 2 != 0 {
         return catalogue.call("encode", &vslice![def, fit]).to();
     }

@@ -96,7 +96,7 @@ impl GSSimFcVehicleDraw {
     /// `player` is this machine's own, null when it has none; `third` whether it sees its vehicle from outside.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn frame(
+    pub(crate) fn frame(
         mut this: Gd<Self>,
         mut vehicles: Gd<Object>,
         known: VarDictionary,

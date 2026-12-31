@@ -122,7 +122,7 @@ impl GSSimVehicleRider {
 
     /// The vehicle HUD's numbers for one frame, written into `held`.
     #[func]
-    fn hud(
+    pub(crate) fn hud(
         mut held: VarDictionary,
         vehicle: Gd<Node3D>,
         health: f64,
@@ -145,7 +145,7 @@ impl GSSimVehicleRider {
 
     /// The HUD's gun numbers, and where the barrel points on screen when that is ahead of the camera.
     #[func]
-    fn hud_gun(
+    pub(crate) fn hud_gun(
         mut held: VarDictionary,
         camera: Gd<Camera3D>,
         muzzle: Transform3D,

@@ -1,12 +1,13 @@
 //! The local seat's frame (camera, look, readout, throttle, kick) and its tick (two quiet commands to the bridge).
 
-use godot::classes::{Camera3D, CanvasItem, ClassDb, Node3D, PhysicsRayQueryParameters3D};
+use godot::classes::{Camera3D, CanvasItem, Node3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 
 use super::{as_object, float, int, object, vehicle_sky};
 use crate::script_answers::{self, look_at};
 use crate::stock::Stock;
 use crate::vehicle_eye;
+use crate::vehicle_game::GSSimVehicleRider;
 
 const CANNON_KICK: f64 = 0.035;
 const GUN_KICK: f64 = 0.008;
@@ -125,19 +126,19 @@ impl GSSimFcVehicleView {
         let Some(mut camera_rig) = object(&view, "_camera") else {
             return;
         };
-        if let Some(mut draw) = object(&view, "_draw") {
-            let chase = camera_rig.get("mode") == third;
-            draw.call(
-                "frame",
-                &[
-                    vehicles.to_variant(),
-                    view.get("_known"),
-                    game.to_variant(),
-                    client.get("player"),
-                    chase.to_variant(),
-                    follow.get("pedal"),
-                    delta.to_variant(),
-                ],
+        #[cfg(feature = "figure")]
+        if let Some(draw) = object(&view, "_draw")
+            .and_then(|d| d.try_cast::<crate::fc_vehicles::GSSimFcVehicleDraw>().ok())
+        {
+            crate::fc_vehicles::GSSimFcVehicleDraw::frame(
+                draw,
+                vehicles.clone(),
+                view.get("_known").try_to().unwrap_or_default(),
+                game.clone(),
+                object(&client, "player"),
+                camera_rig.get("mode") == third,
+                float(&follow.get("pedal")),
+                delta,
             );
         }
         let held_seat = seat_of(&client);
@@ -348,7 +349,7 @@ impl GSSimFcVehicleView {
         held: Vector2,
         mut ring: Array<Gd<Object>>,
         at: i64,
-        mut rider: Variant,
+        rider: Variant,
     ) -> VarArray {
         crate::calls::hit("GSSimFcVehicleView.client_tick");
         let out = |held: Vector2, at: i64, rider: Variant| varray![held, at, &rider];
@@ -404,23 +405,7 @@ impl GSSimFcVehicleView {
         }
         let at = (at + 1) % size as i64;
         let (quiet, fire) = (ring.at(at as usize * 2), ring.at(at as usize * 2 + 1));
-        if rider.is_nil() {
-            let class = StringName::from("GSSimVehicleRider");
-            if ClassDb::singleton().class_exists(&class) {
-                rider = ClassDb::singleton().instantiate(&class);
-            }
-        }
-        if let Some(mut rider) = as_object(&rider) {
-            rider.call(
-                "still",
-                &[
-                    movement.to_variant(),
-                    quiet.to_variant(),
-                    held_fire,
-                    fire.to_variant(),
-                ],
-            );
-        }
+        GSSimVehicleRider::put_still(movement, quiet.clone(), as_object(&held_fire), fire.clone());
         #[cfg(feature = "remote_render")]
         crate::fc_client::client_loop::net_tick::predict(
             &bridge,
@@ -490,9 +475,13 @@ fn throttle(
         return (collective + 1.0) * 0.5;
     }
     let mut chassis = object(vehicle, "chassis");
+    static JET: Stock = Stock::new("gs_vehicle_jet.gd", &["lever"]);
     if client.get("_offline").booleanize()
         && let Some(chassis) = chassis.as_mut().filter(|c| c.has_method("lever"))
     {
+        if JET.extends(chassis) && JET.own(chassis) == 0 {
+            return float(&chassis.get("_state").call("get", &[0i64.to_variant()]));
+        }
         return float(&chassis.call("lever", &[]));
     }
     let rate = chassis
@@ -510,14 +499,8 @@ fn update_hud(
     vehicle: &Gd<Object>,
     view_yaw: f64,
     camera: &Gd<Camera3D>,
-    input: &mut Gd<Object>,
+    _input: &mut Gd<Object>,
 ) {
-    if object(input, "rider_frame").is_none() && !input.get("_rider_probed").booleanize() {
-        input.call("probe_rider", &[]);
-    }
-    let Some(mut frame) = object(input, "rider_frame") else {
-        return;
-    };
     let held = view
         .get("_held")
         .try_to::<VarDictionary>()
@@ -534,16 +517,16 @@ fn update_hud(
             || crate::vehicle_people::speed(vehicle),
             |speed| float(&speed),
         );
-    frame.call(
-        "hud",
-        &[
-            held.to_variant(),
-            vehicle.get("node"),
-            vehicle.get("health"),
-            def.get("max_health"),
-            view_yaw.to_variant(),
-            speed.to_variant(),
-        ],
+    let Ok(node) = vehicle.get("node").try_to::<Gd<Node3D>>() else {
+        return;
+    };
+    GSSimVehicleRider::hud(
+        held.clone(),
+        node,
+        float(&vehicle.get("health")),
+        float(&def.get("max_health")),
+        view_yaw,
+        speed,
     );
     let gun = held.get("gun").unwrap_or_default();
     if gun.to_string().is_empty() {
@@ -565,19 +548,16 @@ fn update_hud(
         } else {
             GUN_KICK
         };
-        rig.call("kick", &[kick.to_variant()]);
+        vehicle_eye::kick(&mut rig, kick);
     }
     view.set("_rounds", &rounds.to_variant());
     let muzzle = script_answers::muzzle(&mounts, &id);
-    frame.call(
-        "hud_gun",
-        &[
-            held.to_variant(),
-            camera.to_variant(),
-            muzzle.to_variant(),
-            state.aim.x.to_variant(),
-            rounds.to_variant(),
-            state.reloading.to_variant(),
-        ],
+    GSSimVehicleRider::hud_gun(
+        held,
+        camera.clone(),
+        muzzle,
+        state.aim.x as f64,
+        rounds,
+        state.reloading,
     );
 }
