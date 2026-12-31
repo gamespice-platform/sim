@@ -1099,7 +1099,7 @@ impl GSSimZzTicks {
 
     /// `ZzNavJob.step`: works for about `budget_ms` (0 = to the end); true when finished.
     #[func]
-    fn nav_step(mut job: Obj, budget_ms: f64) -> bool {
+    pub(crate) fn nav_step(mut job: Obj, budget_ms: f64) -> bool {
         crate::calls::hit("GSSimZzTicks.nav_step");
         let deadline = if budget_ms > 0.0 {
             Time::singleton().get_ticks_usec() as i64 + (budget_ms * 1000.0) as i64

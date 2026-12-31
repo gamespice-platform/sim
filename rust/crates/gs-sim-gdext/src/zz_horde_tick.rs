@@ -53,6 +53,7 @@ pub(crate) mod ground;
     feature = "survivors"
 ))]
 mod monster;
+mod navigation;
 #[cfg(all(
     feature = "zombie",
     feature = "figure",
@@ -223,7 +224,7 @@ fn tick(horde: &mut Obj, step: f64, ticks: i64) {
         since: usec(),
     };
     if !horde.get("_warming").is_nil() || obj(horde, "_nav_job").is_some() {
-        horde.call("_poll_nav", &[]);
+        navigation::poll(horde);
     }
     laps.lap("poll_nav");
     if flag(horde, "_map_nav_pending") {
@@ -346,20 +347,20 @@ fn land_plan(notes: &mut Obj) -> i64 {
     let mut dropped = list(notes, "_dropped");
     for i in (0..dropped.len()).rev() {
         if let Some(mut job) = as_obj(&dropped.at(i))
-            && job.call("done", &[]).booleanize()
+            && navigation::plan_ready(&mut job)
         {
-            job.call("release", &[]);
+            navigation::release(&mut job);
             dropped.remove(i);
         }
     }
     let Some(mut job) = obj(notes, "_planning") else {
         return 0;
     };
-    if !job.call("done", &[]).booleanize() {
+    if !navigation::plan_ready(&mut job) {
         return 0;
     }
     notes.set("_planning", &Variant::nil());
-    if !job.call("finish", &[]).booleanize() {
+    if !navigation::land(&mut job) {
         return -1;
     }
     notes.set("routes", &job.get("routes"));
@@ -370,7 +371,7 @@ fn land_plan(notes: &mut Obj) -> i64 {
 fn plan(horde: &mut Obj, delta: f64, laps: &mut Laps) {
     if flag(horde, "_plan_due") {
         horde.set("_plan_due", &false.to_variant());
-        horde.call("_plan_notes", &[]);
+        navigation::plan(horde);
         laps.lap("plan_notes");
     }
     let Some(mut notes) = obj(horde, "notes") else {

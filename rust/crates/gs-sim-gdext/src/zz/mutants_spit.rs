@@ -234,6 +234,21 @@ pub(super) fn ahead_on_the_way(s: &Special, at: Vector3) -> f64 {
     let Some(mut flow) = flow else {
         return 0.0;
     };
+    #[cfg(feature = "npc_director")]
+    {
+        static FLOW: crate::stock::Stock =
+            crate::stock::Stock::new("gs_npc_director_flow.gd", &["has_route", "flow_of"]);
+        if FLOW.extends(&flow) && FLOW.own(&flow) == 0 {
+            let points = flow.get("points").to::<PackedVector3Array>();
+            if points.len() < 2 {
+                return 0.;
+            }
+            return crate::npc_director::route_flow(&points, &[at])
+                .get(0)
+                .unwrap_or_default()
+                * 0.4;
+        }
+    }
     if !flow.call("has_route", &[]).booleanize() {
         return 0.0;
     }
