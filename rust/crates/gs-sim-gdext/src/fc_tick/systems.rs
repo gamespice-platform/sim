@@ -126,16 +126,7 @@ pub(super) fn map_props(props: &mut Gd<Object>, delta: f64) {
     if !field.get("authoritative").booleanize() {
         return;
     }
-    let missiles = object(&game, "projectiles");
-    if missiles != object(props, "_projectiles") {
-        props.set("_projectiles", &missiles.to_variant());
-        if let Some(mut missiles) = missiles {
-            let told = props.callable("_on_detonated");
-            if !missiles.is_connected("detonated", &told) {
-                missiles.connect("detonated", &told);
-            }
-        }
-    }
+    super::map_props::prepare(props, &game);
     // Not before the physics server has stepped the new bodies once: a push before that step goes off hundreds of times
     // too hard, so a map that loaded in a storm threw its props.
     let made = int(&props.get("_made_at"));

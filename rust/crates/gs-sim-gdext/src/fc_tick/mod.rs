@@ -41,6 +41,7 @@ mod killview_tick;
 pub(crate) mod late;
 mod launch;
 mod map_clock;
+mod map_props;
 mod net;
 mod objectives;
 pub(crate) mod player_net;

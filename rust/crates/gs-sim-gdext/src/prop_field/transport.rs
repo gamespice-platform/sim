@@ -10,7 +10,18 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 static FIELD: Stock = Stock::new(
     "gs_prop_phys_field.gd",
-    &["step", "publish", "receive", "_tell"],
+    &[
+        "step",
+        "publish",
+        "receive",
+        "_tell",
+        "blast",
+        "reset",
+        "_hide_looks",
+        "_explode",
+        "_put_out",
+        "_make_looks",
+    ],
 );
 const STEP: u32 = 1;
 const PUBLISH: u32 = 2;
@@ -25,12 +36,133 @@ fn custom(field: &Obj, hook: u32) -> bool {
     !FIELD.extends(field) || FIELD.own(field) & hook != 0
 }
 
+pub(crate) fn blast(field: &mut Obj, at: Vector3, radius: f64, amount: f64, force: f64, by: i64) {
+    if custom(field, 16) {
+        field.call("blast", vslice![at, radius, amount, force, by]);
+        return;
+    }
+    if !field.get("_telling").booleanize()
+        && let Some(mut core) = native(field)
+    {
+        core.bind_mut().blast(at, radius, amount, force, by)
+    }
+}
+
+pub(crate) fn reset(field: &mut Obj) {
+    if custom(field, 32) {
+        field.call("reset", &[]);
+        return;
+    }
+    if let Some(mut core) = native(field) {
+        core.bind_mut().reset();
+    }
+    field.call("_hide_looks", &[]);
+}
+
 pub(crate) fn tell(field: &mut Obj) {
     if custom(field, TELL) {
         field.call("_tell", &[]);
     } else {
         tell_stock(field);
     }
+}
+
+fn put_out(field: &mut Obj, id: i64) {
+    if custom(field, 256) {
+        field.call("_put_out", vslice![id]);
+        return;
+    }
+    if let Some(mut fire) = field
+        .get("_fires")
+        .to::<VarDictionary>()
+        .remove(id)
+        .and_then(|v| v.try_to::<Obj>().ok())
+        .filter(Gd::is_instance_valid)
+    {
+        fire.call("put_out", &[]);
+    }
+}
+
+fn explode(field: &mut Obj, id: i64, at: Vector3, by: i64, along: Vector3, seed: i64) {
+    if custom(field, 128) {
+        field.call("_explode", vslice![id, at, by, along, seed]);
+        return;
+    }
+    put_out(field, id);
+    let Some(row) = field
+        .get("_rows")
+        .to::<godot::builtin::AnyArray>()
+        .get(id as usize)
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+    else {
+        return;
+    };
+    let phys = row
+        .get("phys")
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+        .unwrap_or_default();
+    let how = phys
+        .get("explode")
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+        .unwrap_or_default();
+    let number = |key: &str, default: f64| {
+        how.get(key)
+            .map_or(default, |v| crate::game_frame::float(&v))
+    };
+    let radius = number("radius", 6.0);
+    let draw = field.get("draw").booleanize()
+        && ((obj(field, "look").is_some()
+            && obj(field, "debris").is_some()
+            && !custom(field, 512))
+            || field.call("_make_looks", &[]).booleanize());
+    if draw {
+        if let Ok(blast) = field.get("draw_blast").try_to::<Callable>()
+            && blast.is_valid()
+        {
+            blast.call(vslice![at, radius]);
+        } else if let Some(mut look) = obj(field, "look") {
+            look.call("play_blast", vslice![at, radius, field.get("blast_sound")]);
+        }
+        if let Some(body) = field
+            .get("_bodies")
+            .to::<godot::builtin::AnyArray>()
+            .get(id as usize)
+            .and_then(|v| v.try_to::<Gd<RigidBody3D>>().ok())
+        {
+            let material = phys
+                .get("material")
+                .map(|v| v.stringify())
+                .unwrap_or_default();
+            let extent = body.get("extent").to::<Vector3>();
+            if matches!(
+                material.to_string().as_str(),
+                "wood" | "plastic" | "glass" | "stone"
+            ) {
+                if let Some(mut breaker) = obj(field, "breaker") {
+                    breaker.call("burst", vslice![material, at, Vector3::UP, extent.length()]);
+                }
+            } else if let Some(mut debris) = obj(field, "debris") {
+                let from = Transform3D::new(body.get_global_basis().orthonormalized(), at);
+                let tint = field
+                    .get("_tints")
+                    .to::<PackedColorArray>()
+                    .get(id as usize)
+                    .unwrap_or_default();
+                debris.call("burst", vslice![from, extent, tint, along, seed]);
+            }
+        }
+    }
+    field.emit_signal(
+        "exploded",
+        vslice![
+            id,
+            at,
+            number("damage", 150.),
+            radius,
+            number("force", 12.),
+            by
+        ],
+    );
 }
 
 fn tell_stock(field: &mut Obj) {
@@ -72,13 +204,17 @@ fn tell_stock(field: &mut Obj) {
         let along = event.get("along").unwrap_or_default();
         match what.as_str() {
             "exploded" => {
-                field.call(
-                    "_explode",
-                    &[id, at, by, along, event.get("seed").unwrap_or_default()],
+                explode(
+                    field,
+                    id.to(),
+                    at.to(),
+                    by.to(),
+                    along.to(),
+                    event.get("seed").map_or(0, |v| v.to()),
                 );
             }
             "broke" => {
-                field.call("_put_out", std::slice::from_ref(&id));
+                put_out(field, id.to());
                 if field.get("draw").booleanize()
                     && let Some(mut breaker) = obj(field, "breaker")
                 {
@@ -115,7 +251,7 @@ fn tell_stock(field: &mut Obj) {
                 field.emit_signal("ignited", &[id, at, by]);
             }
             "out" | "lost" => {
-                field.call("_put_out", std::slice::from_ref(&id));
+                put_out(field, id.to());
                 field.emit_signal(if what == "out" { "fire_out" } else { "lost" }, &[id]);
             }
             _ => {}
@@ -226,6 +362,20 @@ pub struct GSSimPropFieldNode {
 
 #[godot_api]
 impl GSSimPropFieldNode {
+    #[func(gd_self)]
+    fn _put_out(this: Gd<Self>, id: i64) {
+        let mut field = this.upcast::<Object>();
+        if let Some(mut fire) = field
+            .get("_fires")
+            .to::<VarDictionary>()
+            .remove(id)
+            .and_then(|v| v.try_to::<Obj>().ok())
+            .filter(Gd::is_instance_valid)
+        {
+            fire.call("put_out", &[]);
+        }
+    }
+
     #[func(gd_self)]
     fn step(
         this: Gd<Self>,

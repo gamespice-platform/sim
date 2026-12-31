@@ -7,6 +7,33 @@ use super::{as_object, float, int, object, vec3};
 use crate::flights::GSSimFlights;
 use crate::shots::GSSimShots;
 
+pub(super) fn make_shot(
+    shots: &mut Gd<Object>,
+    weapon: Variant,
+    owner: Variant,
+    tick: Variant,
+) -> Option<Gd<Object>> {
+    let mut shot = as_object(&shots.call("new", &[]))?;
+    shot.set("weapon_id", &weapon);
+    shot.set("attacker", &owner);
+    shot.set("tick", &tick);
+    shot.set("index", &0i64.to_variant());
+    Some(shot)
+}
+
+/// A game's own origin callback takes precedence. Stock throwers have their
+/// muzzle read from the same player as the tick that launched the projectile.
+pub(super) fn origin(layer: &Gd<Object>, id: i64) -> Option<Vector3> {
+    if let Ok(hook) = layer.get("origin_of").try_to::<Callable>()
+        && hook.is_valid()
+    {
+        return hook.call(vslice![id]).try_to().ok();
+    }
+    let mut game = object(layer, "_origin_game")?;
+    let mut player = super::who::player_of(&mut game, id)?;
+    Some(super::who::muzzle(&mut player))
+}
+
 /// A fused grenade's bounce without `sv_grenade_*` rules: the speed kept into the surface and along it, the speed it stops
 /// below on a floor, and the bounces it stops after. Low into it (rubber otherwise), higher along it (it rolls on).
 const PLAIN_BOUNCE: (f64, f64, f64, i64) = (0.35, 0.7, 1.2, 12);
@@ -44,9 +71,7 @@ impl GSSimFcWorld {
             let fuse = int(&spawn.get("fuse_ticks"));
             let def = object(&flying, "def");
             let rules = object(&layer, "rocket_rules");
-            let Some(mut shot) =
-                as_object(&shots.call("make", &[id, owner.clone(), tick.clone(), 0.to_variant()]))
-            else {
+            let Some(mut shot) = make_shot(&mut shots, id, owner.clone(), tick.clone()) else {
                 return;
             };
             let velocity = super::launch::velocity(&flying);
@@ -90,12 +115,7 @@ impl GSSimFcWorld {
                 .call("append", &[direction.to_variant()]);
             // resolve_shot moves a far origin back to the attacker and traces again, which put every blast in the
             // owner's face: the believed origin is the blast for this one resolution.
-            let origin_of = layer.get("origin_of").try_to::<Callable>();
-            let eye = origin_of
-                .ok()
-                .filter(Callable::is_valid)
-                .map(|f| f.call(std::slice::from_ref(&owner)))
-                .filter(|eye| eye.get_type() == VariantType::VECTOR3);
+            let eye = origin(&layer, int(&owner)).map(|at| at.to_variant());
             if eye.is_some() {
                 crate::gs_combat::set_origin(&mut combat, int(&owner), at);
             }
