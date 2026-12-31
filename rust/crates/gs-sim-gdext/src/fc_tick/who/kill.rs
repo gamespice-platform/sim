@@ -1,7 +1,7 @@
 //! A lethal damage event, including the unlag timestamp, match entry, medals and rewards.
 use super::{GSSimFcWho, living, player_of};
-mod reaction;
 mod delay;
+mod reaction;
 use crate::fc_tick::{awards::GSSimFcMedals, player_row::GSSimFcPlayerRow};
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
@@ -257,7 +257,7 @@ impl GSSimFcWho {
 
     #[func]
     fn respawn_delay(mut game: Obj, entity: i64, warmup: bool) {
-        delay::apply(&mut game,entity,warmup);
+        delay::apply(&mut game, entity, warmup);
     }
 
     #[func]

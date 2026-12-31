@@ -922,3 +922,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 917 | Resolve kill rewards, health, armour and effect stacking in Rust. |
 | 918 | Use native profile discovery, tier precedence and platform admission. |
 | 919 | Schedule radio playback, queue and HTTP polling in Rust. |
+| 920 | Schedule Fatal Contact respawns, warmup delays and team waits in Rust. |
