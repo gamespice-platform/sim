@@ -138,7 +138,7 @@ fn report_stock(spawner: &mut Obj, id: i64, by: StringName) -> bool {
     remove(spawner, id, StringName::from("killed"))
 }
 
-fn damage(spawner: &mut Obj, id: i64, amount: f64, by: StringName) -> f64 {
+pub(crate) fn damage(spawner: &mut Obj, id: i64, amount: f64, by: StringName) -> f64 {
     if !spawner.get("authoritative").booleanize() || amount <= 0. {
         return 0.;
     }
