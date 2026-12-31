@@ -29,23 +29,25 @@ static GAME: Stock = Stock::new(
     ],
 );
 static ROWS: Stock = Stock::new("mm_rows.gd", &["ready", "tick"]);
+static STEP: Stock = Stock::new("mm_game.gd", &["step_against_view"]);
+static MAP: Stock = Stock::new("gs_map_box_world.gd", &["kill_height"]);
 static BOTS: Stock = Stock::new("mm_bots.gd", &["drive"]);
-fn whole(o: &Obj, key: &str) -> i64 {
+pub(super) fn whole(o: &Obj, key: &str) -> i64 {
     o.get(key).to::<i64>()
 }
-fn flag(o: &Obj, key: &str) -> bool {
+pub(super) fn flag(o: &Obj, key: &str) -> bool {
     o.get(key).booleanize()
 }
-fn players(o: &Obj) -> AnyDictionary {
+pub(super) fn players(o: &Obj) -> AnyDictionary {
     o.get("players").to::<AnyDictionary>()
 }
-fn sides(o: &Obj) -> AnyDictionary {
+pub(super) fn sides(o: &Obj) -> AnyDictionary {
     o.get("sides").to::<AnyDictionary>()
 }
-fn native(o: &Obj) -> Option<Gd<GSSimMurderTick>> {
+pub(super) fn native(o: &Obj) -> Option<Gd<GSSimMurderTick>> {
     o.get("_native_tick").try_to().ok()
 }
-fn now(game: &Obj) -> f64 {
+pub(super) fn now(game: &Obj) -> f64 {
     whole(game, "_tick") as f64 / whole(game, "tick_rate").max(1) as f64
 }
 #[derive(GodotClass)]
@@ -91,15 +93,41 @@ fn uses(game: &mut Obj) {
 fn movement(game: &mut Obj, delta: f64) {
     #[cfg(feature = "deathrun")]
     if let Some(mut rows) = obj(game, "_rows")
-        && ROWS.own(&rows) == 0
         && let Some(mut walk) = obj(&rows, "_rows")
         && let Ok(round) = rows
             .get("_gather")
             .try_to::<Gd<crate::hide_seek_port::rounds::GSSimHideRound>>()
     {
+        let own = ROWS.own(&rows);
         let roster = players(game);
         if flag(&rows, "_stale") || rows.get("_seated").to::<AnyArray>().len() != roster.len() {
             rows.call("_on_roster_changed", &[roster.to_variant()]);
+        }
+        // A subclass's own `ready` or `tick` is asked.
+        let walk_all = |game: &mut Obj, rows: &mut Obj, walk: Obj| {
+            let falls = game.get("_pre_vy");
+            if own & 2 != 0 {
+                rows.call("tick", vslice![game.get("_tick"), delta, falls]);
+                return;
+            }
+            round.bind().step_rows(
+                game.clone(),
+                walk,
+                rows.get("_seated").to::<AnyArray>(),
+                rows.get("_ids").to::<AnyArray>(),
+                whole(game, "_tick"),
+                delta,
+                falls.to::<AnyDictionary>(),
+                flag(rows, "_own_launch"),
+            );
+        };
+        if own & 1 != 0 {
+            if rows.call("ready", vslice![roster]).booleanize() {
+                walk_all(game, &mut rows, walk);
+            } else {
+                walk_each(game, delta);
+            }
+            return;
         }
         let view = obj(game, "hull_view").and_then(|hulls| obj(&hulls, "view"));
         let rules = obj(game, "body_rules");
@@ -115,21 +143,116 @@ fn movement(game: &mut Obj, delta: f64) {
             walk.set("view", &view.to_variant());
             walk.set("bodies", &roster.to_variant());
             if walk.call("ready", &[]).booleanize() {
-                round.bind().step_rows(
-                    game.clone(),
-                    walk,
-                    rows.get("_seated").to::<AnyArray>(),
-                    rows.get("_ids").to::<AnyArray>(),
-                    whole(game, "_tick"),
-                    delta,
-                    game.get("_pre_vy").to::<AnyDictionary>(),
-                    flag(&rows, "_own_launch"),
-                );
+                walk_all(game, &mut rows, walk);
                 return;
             }
         }
     }
-    game.call("_move_players", &[delta.to_variant()]);
+    walk_each(game, delta);
+}
+
+/// Everybody alive and in play, one after another: where the rows cannot take them (somebody's own step or controller, a
+/// client's own hulls).
+fn walk_each(game: &mut Obj, delta: f64) {
+    let tick = whole(game, "_tick");
+    let least = obj(game, "stomp")
+        .and_then(|stomp| obj(&stomp, "rules"))
+        .filter(|rules| flag(rules, "enabled"))
+        .map(|rules| num(&rules, "min_speed"));
+    let own_step = STEP.own(game) != 0;
+    let falls = game.get("_pre_vy").to::<AnyDictionary>();
+    let args = [tick.to_variant(), delta.to_variant()];
+    for (id, player) in players(game).iter_shared() {
+        let Ok(mut player) = player.try_to::<Obj>() else {
+            continue;
+        };
+        if !super::body::alive(&mut player) || flag(&player, "watching") {
+            continue;
+        }
+        if let Some(least) = least
+            && let Some(state) = obj(&player, "controller").and_then(|c| obj(&c, "state"))
+        {
+            // Only a fall that can stomp is kept: nothing to resolve on other ticks.
+            let rise = f64::from(state.get("velocity").to::<Vector3>().y);
+            if -rise >= least {
+                crate::any_dict::edit(falls.clone(), |falls| {
+                    falls.set(&id, &rise.to_variant());
+                });
+            }
+        }
+        if own_step {
+            let work = Callable::from_object_method(&player, "simulate").bind(&args);
+            game.call("step_against_view", vslice![id, tick, work]);
+        } else {
+            crate::hull_step::against(game, &id, tick, || {
+                player.call("simulate", &args);
+            });
+        }
+    }
+}
+
+/// Somebody below the map has fallen. A height test, not a trigger volume: something falling fast crosses a thin trigger
+/// between two ticks without ever being inside it.
+fn watch(game: &Obj) {
+    let (Some(all), Some(mut map), Some(mut combat)) =
+        (native(game), obj(game, "map"), obj(game, "combat"))
+    else {
+        return;
+    };
+    let doc = map.get("doc").to::<AnyDictionary>();
+    if doc.is_empty() {
+        return;
+    }
+    let floor = if MAP.extends(&map) && MAP.own(&map) == 0 {
+        doc.get(&"kill_y".to_variant())
+            .map_or(-30.0, |y| crate::game_frame::float(&y))
+    } else {
+        map.call("kill_height", &[]).to::<f64>()
+    };
+    let people = players(game);
+    let fallen = all.bind().fallen(people.clone(), floor);
+    for id in fallen.iter_shared() {
+        let Some(player) = people.get(&id).and_then(|p| p.try_to::<Obj>().ok()) else {
+            continue;
+        };
+        let most = obj(&player, "health").map_or(0.0, |health| num(&health, "max_health"));
+        let to = whole(&player, "entity_id");
+        let Some(mut fall) = crate::gs_combat::direct::make(0, to, most * 10.0, Variant::nil())
+        else {
+            continue;
+        };
+        let mut why = VarDictionary::new();
+        why.set("why", &StringName::from("fell"));
+        fall.set("tick", &game.get("_tick"));
+        fall.set("context", &why.to_variant());
+        crate::gs_combat::direct::apply(&mut combat, fall);
+    }
+}
+
+/// A new map sets everybody's light by the map (dark ones start lit), and a joiner gets it too. The server's.
+fn flashlights(game: &mut Obj) {
+    if !flag(game, "authoritative") {
+        return;
+    }
+    let Some(all) = native(game) else {
+        return;
+    };
+    let id = game
+        .get("map_doc")
+        .to::<AnyDictionary>()
+        .get(&"id".to_variant())
+        .map_or_else(GString::new, |id| id.stringify());
+    let anew = id != game.get("_flashlight_map").stringify();
+    if anew {
+        game.set("_flashlight_map", &id.to_variant());
+    }
+    if all.bind().unlit(players(game), anew) {
+        let on = game.call("_flashlight_start", &[]).booleanize();
+        all.bind().light(players(game), on);
+    }
+}
+fn toy_box(game: &Obj) -> Option<Obj> {
+    obj(game, "map").and_then(|map| obj(&map, "toys"))
 }
 fn stomps(game: &Obj) {
     let falls = game.get("_pre_vy").to::<AnyDictionary>();
@@ -226,13 +349,10 @@ fn weapons(game: &mut Obj) {
             continue;
         };
         if marks & 1 != 0 {
-            game.call(
-                "set_weapon_drawn",
-                &[id.clone(), (!flag(&player, "weapon_drawn")).to_variant()],
-            );
+            super::attack::draw(game, &id, !flag(&player, "weapon_drawn"));
         }
         if marks & 2 != 0 {
-            game.call("attack_now", &[id]);
+            super::attack::attack(game, &id);
         }
     }
     if GAME.own(game) & 8192 != 0 {
@@ -294,10 +414,16 @@ fn step(game: &mut Obj, delta: f64) {
     } else {
         toys(game, delta);
     }
-    if own & 1024 != 0 || flag(game, "authoritative") {
+    if own & 1024 != 0 {
         game.call("_advance_flashlights", &[]);
+    } else {
+        flashlights(game);
     }
-    game.call("_watch_world", &[]);
+    if own & 2048 != 0 {
+        game.call("_watch_world", &[]);
+    } else {
+        watch(game);
+    }
     if own & 4096 != 0 {
         game.call("_advance_weapons", &[]);
     } else {
@@ -435,6 +561,44 @@ impl GSSimMmGame {
 }
 #[godot_api(secondary)]
 impl GSSimMmGame {
+    #[func(gd_self)]
+    fn _move_players(this: Gd<Self>, delta: f64) {
+        movement(&mut this.upcast(), delta);
+    }
+    /// Runs `work` (a mover's step, at `tick`) against the hulls where the mover's own view drew them when the rules ask
+    /// (mp_solidplayers_unlag), else as it is.
+    #[func(gd_self)]
+    fn step_against_view(this: Gd<Self>, id: StringName, tick: i64, work: Callable) {
+        crate::hull_step::against(&this.upcast(), &id.to_variant(), tick, || {
+            work.call(&[]);
+        });
+    }
+    #[func(gd_self)]
+    fn _watch_world(this: Gd<Self>) {
+        watch(&this.upcast());
+    }
+    #[func(gd_self)]
+    fn _advance_flashlights(this: Gd<Self>) {
+        flashlights(&mut this.upcast());
+    }
+    /// The trampolines and bounce pads, for every player's movement on both ends: `{velocity, index}` or empty.
+    #[func(gd_self)]
+    fn _launch(this: Gd<Self>, feet: Vector3, velocity: Vector3) -> VarDictionary {
+        toy_box(&this.upcast())
+            .map(|mut toys| {
+                crate::any_dict::element(&toys.call("launch_for", vslice![feet, velocity]))
+            })
+            .unwrap_or_default()
+    }
+    /// A turning roundabout under a person, for their movement on both ends: `{offset, yaw, index}` or empty.
+    #[func(gd_self)]
+    fn _carry(this: Gd<Self>, feet: Vector3, delta: f64, ground_id: i64) -> VarDictionary {
+        toy_box(&this.upcast())
+            .map(|mut toys| {
+                crate::any_dict::element(&toys.call("carry_for", vslice![feet, delta, ground_id]))
+            })
+            .unwrap_or_default()
+    }
     #[func(gd_self)]
     fn toggle_flashlight(this: Gd<Self>, id: StringName) -> bool {
         crate::round_use::controls::light(&mut this.upcast(), &id)

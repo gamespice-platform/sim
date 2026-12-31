@@ -420,7 +420,7 @@ impl GSSimMurderTick {
     /// and the cosine of the cone; [param at] the tick to judge people at (below 0 where they stand); [param harmed] and
     /// [param clear] are the game's own answers, asked only of somebody the blade would reach.
     #[func]
-    fn stabbed(
+    pub(crate) fn stabbed(
         &self,
         people: VarArray,
         by: Gd<Object>,
@@ -463,7 +463,7 @@ impl GSSimMurderTick {
     /// The first person a shot from [param eye] along [param aim] meets within [param limit], null for nobody.
     /// [param size] is how tall a standing person is to a shot, and how wide.
     #[func]
-    fn shot(
+    pub(crate) fn shot(
         &self,
         people: VarArray,
         by: Gd<Object>,
