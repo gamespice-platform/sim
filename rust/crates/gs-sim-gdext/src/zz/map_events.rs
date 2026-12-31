@@ -312,6 +312,66 @@ fn object_place(game: &mut Obj, row: &AnyDictionary) -> Vector3 {
     bounds.map_or(Vector3::INF, |box_| box_.center())
 }
 
+pub(crate) fn decide(game: &mut Obj, won: bool, why: &GString) {
+    if !GAME.extends(game) || GAME.own(game) & 64 != 0 {
+        game.call("_decide", vslice![won, why]);
+        return;
+    }
+    if flag(game, "_decided") {
+        return;
+    }
+    game.set("_decided", &true.to_variant());
+    game.set("_won", &won.to_variant());
+    game.set("_why", &why.to_variant());
+    if let Some(mut grace) = obj(game, "grace") {
+        grace.call("clear", &[]);
+    }
+    if let Some(mut horde) = obj(game, "horde") {
+        #[cfg(all(
+            feature = "threat",
+            feature = "brain",
+            feature = "crowd",
+            feature = "npc_director",
+            feature = "npc_ai_think",
+            feature = "spawn"
+        ))]
+        crate::zz_horde_tick::waves::pace(&mut horde, false, false, false);
+        #[cfg(not(all(
+            feature = "threat",
+            feature = "brain",
+            feature = "crowd",
+            feature = "npc_director",
+            feature = "npc_ai_think",
+            feature = "spawn"
+        )))]
+        horde.call("stop_pacing", &[]);
+    }
+    if won {
+        let hold = crate::zz_asks::is_survival(game);
+        for mut player in active(game) {
+            let added = if zz_survivor::is_up(&player) { 15 } else { 10 };
+            player.set("points", &(int(&player, "points") + added).to_variant());
+            if let Some(mut progress) = obj(game, "progress") {
+                super::progress::survived(&mut progress, &player.get("player_id"), hold);
+            }
+        }
+    }
+    if let Some(mut owner) = obj(game, "map").and_then(|map| obj(&map, "mechanics")) {
+        #[cfg(feature = "movers")]
+        super::mechanics::events::rounds::decided(&mut owner, won);
+        #[cfg(not(feature = "movers"))]
+        owner.call("round_decided", vslice![won]);
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimZzTick {
+    #[func]
+    fn decide(mut game: Obj, won: bool, why: GString) {
+        decide(&mut game, won, &why)
+    }
+}
+
 fn event(game: &mut Obj, kind: &str, row: &AnyDictionary) {
     match kind {
         "hud_text" | "say" => {
@@ -336,7 +396,7 @@ fn event(game: &mut Obj, kind: &str, row: &AnyDictionary) {
                 .get("why")
                 .map(|v| v.stringify())
                 .unwrap_or_else(|| GString::from("the map ended it"));
-            game.call("_decide", vslice![field(row, "won").booleanize(), why]);
+            decide(game, field(row, "won").booleanize(), &why);
         }
         "round_end" => {
             game.emit_signal(

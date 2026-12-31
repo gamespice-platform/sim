@@ -132,7 +132,7 @@ pub(crate) fn remove(loot: &mut Obj, id: i64, by: StringName) {
     }
 }
 
-fn add(
+pub(crate) fn add(
     loot: &mut Obj,
     kind: StringName,
     mut item: StringName,

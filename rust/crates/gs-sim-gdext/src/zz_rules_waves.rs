@@ -1,6 +1,26 @@
 //! game-zombie-zone's infection timer and survival wave tick. The rare events they lead to (turning survivors, sending a
 //! special) stay with the script and are asked for by name.
 
+#[cfg(all(
+    feature = "zombie",
+    feature = "figure",
+    feature = "present",
+    feature = "survivors",
+    feature = "threat",
+    feature = "brain",
+    feature = "crowd",
+    feature = "npc_director",
+    feature = "npc_ai_think",
+    feature = "volumes",
+    feature = "spawn",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "hull_view",
+    feature = "weapon",
+    feature = "timer"
+))]
+mod stage;
 use godot::builtin::VarDictionary;
 use godot::prelude::*;
 

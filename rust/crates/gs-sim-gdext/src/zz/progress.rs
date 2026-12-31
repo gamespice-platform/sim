@@ -137,6 +137,23 @@ fn award(progress: &Obj, id: &Variant, source: &str, scale: f64) {
     points.emit_signal("awarded", vslice![id, source, amount, total]);
 }
 
+pub(super) fn survived(progress: &mut Obj, id: &Variant, hold: bool) {
+    static SURVIVAL: Stock = Stock::new("zz_progress.gd", &["on_survived"]);
+    if !SURVIVAL.extends(progress) || SURVIVAL.own(progress) != 0 {
+        progress.call("on_survived", vslice![id, hold]);
+        return;
+    }
+    record(
+        progress,
+        id,
+        if hold {
+            "zz.holds_survived"
+        } else {
+            "zz.maps_won"
+        },
+    );
+}
+
 pub(super) fn event(progress: &mut Obj, id: &Variant, action: usize) {
     if !PROGRESS.extends(progress) || PROGRESS.own(progress) & (1 << action) != 0 {
         progress.call(CALLS[action], vslice![id]);

@@ -104,6 +104,23 @@ fn advance_objectives(world: &mut Obj) {
     }
 }
 
+fn decide(world: &mut Obj, won: bool, why: &str) {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "volumes"
+    ))]
+    crate::zz::map_events::decide(world, won, &GString::from(why));
+    #[cfg(not(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "volumes"
+    )))]
+    world.call("_decide", vslice![won, why]);
+}
+
 fn check_round(world: &mut Obj) {
     if flag(world, "_decided") {
         return;
@@ -138,10 +155,7 @@ fn check_round(world: &mut Obj) {
             } else {
                 "everybody is dead"
             };
-            world.call(
-                "_decide",
-                &[false.to_variant(), GString::from(why).to_variant()],
-            );
+            decide(world, false, why);
         }
         return;
     }
@@ -164,13 +178,7 @@ fn check_round(world: &mut Obj) {
     world.set("end_hold", &held.to_variant());
     let needed = obj(world, "config").map_or(0.0, |c| num(&c, "end_hold_seconds"));
     if held >= needed {
-        world.call(
-            "_decide",
-            &[
-                true.to_variant(),
-                GString::from("made it to the shelter").to_variant(),
-            ],
-        );
+        decide(world, true, "made it to the shelter");
     }
 }
 

@@ -788,3 +788,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 783 | Drive spectator tick, target access and life events directly from native hosts. |
 | 784 | Handle Zombie Zone hit confirmation, marker flashes, wounds and damage merging natively. |
 | 785 | Route spectator requests, private views and remote hit effects through native handlers. |
+| 786 | Move Zombie Zone survival stages, restock and round decisions into Rust. |

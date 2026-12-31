@@ -2,6 +2,22 @@
 //! stays the scripts' fields; a script method runs only for what fell due (a landing, an effect that ended, a body lost).
 
 mod sky;
+
+pub(crate) fn end_round(boxes: &mut Obj) {
+    let effects = boxes.get("effects").to::<AnyArray>();
+    let mut gone = VarArray::new();
+    for effect in effects.iter_shared() {
+        let row = crate::any_dict::element(&effect);
+        let until = row.get("until").map_or(0., |v| float(&v));
+        let game = row.get("impact").is_none_or(|v| v.stringify() == "game");
+        if until < 0. || (game && !row.get("survives_round").is_some_and(|v| v.booleanize())) {
+            gone.push(&effect);
+        }
+    }
+    if !gone.is_empty() {
+        boxes.call("_end", vslice![gone]);
+    }
+}
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node3D, RandomNumberGenerator};
 use godot::prelude::*;
