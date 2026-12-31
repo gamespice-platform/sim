@@ -69,16 +69,34 @@ impl GSSimPlaylotPlayerWork {
     /// On the authority the whole game's tick. A predicting client steps its one player, against the players as it
     /// sees them while the hull view is live; a rider takes the command and is not walked.
     #[func]
-    fn simulate(&self, behaviour: Obj, tick: i64, delta: f64, timer_scale: Variant) {
+    pub(crate) fn simulate(&self, behaviour: Obj, tick: i64, delta: f64, timer_scale: Variant) {
         crate::calls::hit("GSSimPlaylotPlayerWork.simulate");
         let Some(player) = held(&behaviour, "player") else {
             return;
         };
         if authority(&behaviour) {
+            #[cfg(all(feature = "playlot", feature = "net_bits"))]
+            if let Some(bridge) = held(&behaviour, "bridge")
+                && super::playlot::ensure_game_ticked(&bridge, tick)
+            {
+                self.seats.pull(&PLAYLOT, behaviour, &timer_scale);
+                return;
+            }
             ticked(&behaviour, "ensure_game_ticked", tick);
         } else if let Some(_controller) = commanded(&behaviour, &player)
             && !flag(&player, "riding")
         {
+            #[cfg(all(feature = "playlot", feature = "net_bits"))]
+            if let Some(game) = held(&behaviour, "bridge").and_then(|bridge| held(&bridge, "game"))
+            {
+                crate::hull_step::against(&game, &player.get("player_id"), tick, || {
+                    player
+                        .clone()
+                        .call("step_controller", &[tick.to_variant(), delta.to_variant()]);
+                });
+                self.seats.pull(&PLAYLOT, behaviour, &timer_scale);
+                return;
+            }
             let step = Callable::from_object_method(&player, "step_controller")
                 .bind(&[tick.to_variant(), delta.to_variant()]);
             let hulls = held(&behaviour, "bridge")

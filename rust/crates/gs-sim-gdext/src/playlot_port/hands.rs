@@ -56,7 +56,7 @@ impl GSSimPlaylotHands {
     /// Hands each of [param behaviours] (session id to `PlaylotPlayerNet`) the last command its peer sent. A bot has no
     /// peer, and an empty command over its own would stand it still.
     #[func]
-    fn command(&self, behaviours: AnyDictionary) {
+    pub(crate) fn command(&self, behaviours: AnyDictionary) {
         crate::calls::hit("GSSimPlaylotHands.command");
         KEYS.with(|k| {
             for (_, behaviour) in rows(&behaviours) {
@@ -82,7 +82,7 @@ impl GSSimPlaylotHands {
     /// One tick of the tool in each connected player's hand, from the buttons their command carried, after the move:
     /// a gun is aimed from where the player ended the tick. [param bridge] is the `PlaylotNetBridge`.
     #[func]
-    fn run(&self, bridge: Gd<Object>, behaviours: AnyDictionary, game: Gd<Object>) {
+    pub(crate) fn run(&self, bridge: Gd<Object>, behaviours: AnyDictionary, game: Gd<Object>) {
         crate::calls::hit("GSSimPlaylotHands.run");
         KEYS.with(|k| {
             let may_touch = held::<Object>(&game, &k.config)

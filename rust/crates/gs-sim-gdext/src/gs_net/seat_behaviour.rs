@@ -25,6 +25,21 @@ impl Seats {
         }
         match &self.wire {
             Some(wire) if stock.own(&behaviour) == 0 => {
+                #[cfg(all(
+                    feature = "playlot",
+                    feature = "motor",
+                    feature = "net_pack",
+                    feature = "weapon_net"
+                ))]
+                if let Ok(native) = wire
+                    .clone()
+                    .try_cast::<crate::playlot_port::seat::GSSimPlaylotSeatWire>()
+                {
+                    native
+                        .bind()
+                        .pull(behaviour, timer_scale.try_to().unwrap_or(1.0));
+                    return;
+                }
                 wire.clone()
                     .call("pull", &[behaviour.to_variant(), timer_scale.clone()]);
             }

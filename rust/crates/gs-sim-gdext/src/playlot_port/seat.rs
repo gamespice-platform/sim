@@ -73,7 +73,7 @@ impl GSSimPlaylotSeatWire {
 
     /// A player onto its behaviour. A rig that has gone leaves the last values: the counter stops, so nothing fires.
     #[func]
-    fn pull(&self, mut behaviour: Obj, timer_scale: f64) {
+    pub(crate) fn pull(&self, mut behaviour: Obj, timer_scale: f64) {
         crate::calls::hit("GSSimPlaylotSeatWire.pull");
         let Some(player) = child(&behaviour, "player") else {
             return;
@@ -90,7 +90,7 @@ impl GSSimPlaylotSeatWire {
 
     /// A snapshot, onto the player it is about.
     #[func]
-    fn applied(&self, behaviour: Obj, tick: i64, timer_scale: f64) {
+    pub(crate) fn applied(&self, behaviour: Obj, tick: i64, timer_scale: f64) {
         crate::calls::hit("GSSimPlaylotSeatWire.applied");
         let Some(mut player) = child(&behaviour, "player") else {
             return;
@@ -116,14 +116,14 @@ impl GSSimPlaylotSeatWire {
 
     /// A frame between snapshots, onto a remote player.
     #[func]
-    fn interpolated(&self, behaviour: Obj, timer_scale: f64) {
+    pub(crate) fn interpolated(&self, behaviour: Obj, timer_scale: f64) {
         crate::calls::hit("GSSimPlaylotSeatWire.interpolated");
         self.rows.bind().interpolated(behaviour, timer_scale);
     }
 
     /// Somebody's zee weapon as a watcher sees it: the model kicks once per snapshot the fire counter moved in.
     #[func]
-    fn held(&self, mut behaviour: Obj) {
+    pub(crate) fn held(&self, mut behaviour: Obj) {
         crate::calls::hit("GSSimPlaylotSeatWire.held");
         let model = child(&behaviour, "player")
             .and_then(|player| child(&player, "zee_world"))

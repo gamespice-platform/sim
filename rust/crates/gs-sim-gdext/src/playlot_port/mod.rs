@@ -28,12 +28,12 @@ mod frame;
     feature = "volumes",
     feature = "net_pull_batch"
 ))]
-mod hands;
+pub(crate) mod hands;
 mod held;
-mod players;
+pub(crate) mod players;
 mod riders;
 #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
-mod seat;
+pub(crate) mod seat;
 mod shots;
 mod soldier;
 mod tick;

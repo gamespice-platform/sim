@@ -21,6 +21,8 @@ pub(crate) mod input_path;
 #[cfg(any(feature = "buses", feature = "deathrun", feature = "witches"))]
 pub(crate) mod match_link;
 pub(crate) mod player_work;
+#[cfg(all(feature = "playlot", feature = "net_bits"))]
+pub(crate) mod playlot;
 #[cfg(feature = "predict")]
 pub(crate) mod predict_roster;
 #[cfg(feature = "net_core")]

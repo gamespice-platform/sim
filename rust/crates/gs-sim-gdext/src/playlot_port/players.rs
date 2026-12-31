@@ -181,7 +181,7 @@ impl GSSimPlaylotPlayers {
 
     /// Where the simulation has everybody in `players`, id to feet, for the lagged hulls' ring.
     #[func]
-    fn positions(&self, players: AnyDictionary) -> VarDictionary {
+    pub(crate) fn positions(&self, players: AnyDictionary) -> VarDictionary {
         crate::calls::hit("GSSimPlaylotPlayers.positions");
         let mut out = VarDictionary::new();
         for (id, player) in rows(&players) {

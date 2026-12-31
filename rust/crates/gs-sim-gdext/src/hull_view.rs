@@ -172,7 +172,7 @@ impl GSSimHullView {
     /// Records every player's feet at [param tick], snapped. [param positions] is `{key: Vector3}`; a player absent from it
     /// is forgotten.
     #[func(gd_self)]
-    fn record(
+    pub(crate) fn record(
         mut this: Gd<Self>,
         tick: i64,
         positions: AnyDictionary,

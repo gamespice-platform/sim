@@ -738,8 +738,27 @@ impl GSSimNetBehaviourNode {
     #[func(gd_self)]
     fn pull(this: Gd<Self>) {
         let mut behaviour = this.upcast::<Object>();
+        #[cfg(feature = "playlot")]
+        if crate::gs_net::playlot::player_update(&behaviour, 0, 0) {
+            return;
+        }
         if !crate::zz_ticks::net::player_update(&behaviour, 0, 0) {
             crate::body_mirror::pull_one(&mut behaviour);
         }
+    }
+}
+
+#[cfg(all(
+    feature = "playlot",
+    feature = "net_bits",
+    feature = "motor",
+    feature = "net_pack",
+    feature = "weapon_net"
+))]
+#[godot_api(secondary)]
+impl GSSimNetBehaviourNode {
+    #[func(gd_self)]
+    fn held_changed(this: Gd<Self>) {
+        crate::gs_net::playlot::player_update(&this.upcast(), 0, 3);
     }
 }

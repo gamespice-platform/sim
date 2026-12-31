@@ -225,6 +225,19 @@ impl GSSimNetPlayerWork {
                     .simulate(behaviour.clone(), tick, delta, Variant::nil());
                 return;
             }
+            #[cfg(all(
+                feature = "playlot",
+                feature = "net_bits",
+                any(feature = "snapshot", feature = "predict")
+            ))]
+            if let Ok(step) = native
+                .clone()
+                .try_cast::<super::game_player_work::GSSimPlaylotPlayerWork>()
+            {
+                step.bind()
+                    .simulate(behaviour.clone(), tick, delta, scale.get("timer_scale"));
+                return;
+            }
             let scale = scale.get("timer_scale");
             native.clone().call(
                 method,

@@ -23,7 +23,7 @@ pub struct GSSimGameNetIo {
     base: Base<Node>,
 }
 
-fn outgoing(bridge: &Obj, peer: i64, payload: PackedByteArray, delivery: i64) {
+pub(crate) fn outgoing(bridge: &Obj, peer: i64, payload: PackedByteArray, delivery: i64) {
     let Some(mut link) = obj(bridge, "link") else {
         return;
     };
@@ -37,6 +37,17 @@ fn outgoing(bridge: &Obj, peer: i64, payload: PackedByteArray, delivery: i64) {
     send(&mut link, route, peer, payload);
 }
 
+fn hooks(bridge: &Obj) -> Option<u32> {
+    if IO.extends(bridge) {
+        return Some(IO.own(bridge));
+    }
+    #[cfg(all(feature = "playlot", feature = "net_bits"))]
+    if super::playlot::BRIDGE.extends(bridge) {
+        return Some(super::playlot::BRIDGE.own(bridge));
+    }
+    None
+}
+
 pub(crate) fn deliver(callback: &Variant, peer: i64, payload: PackedByteArray, delivery: i64) {
     let Ok(callable) = callback.try_to::<Callable>() else {
         return;
@@ -45,8 +56,7 @@ pub(crate) fn deliver(callback: &Variant, peer: i64, payload: PackedByteArray, d
         .method_name()
         .is_some_and(|method| method == "_send")
         && let Some(bridge) = callable.object()
-        && IO.extends(&bridge)
-        && IO.own(&bridge) & 1 == 0
+        && hooks(&bridge).is_some_and(|hooks| hooks & 1 == 0)
     {
         outgoing(&bridge, peer, payload, delivery);
         return;
@@ -58,7 +68,7 @@ pub(crate) fn deliver(callback: &Variant, peer: i64, payload: PackedByteArray, d
     ]);
 }
 
-fn message(bridge: &Obj, peer: i64, payload: PackedByteArray) -> Variant {
+pub(crate) fn message(bridge: &Obj, peer: i64, payload: PackedByteArray) -> Variant {
     let Some(mut result) = obj(bridge, "_io_result") else {
         return Variant::nil();
     };
@@ -68,7 +78,7 @@ fn message(bridge: &Obj, peer: i64, payload: PackedByteArray) -> Variant {
     crate::net_packets::packet(net, payload, peer, result)
 }
 
-fn snapshot(bridge: &Obj, payload: PackedByteArray) -> Variant {
+pub(crate) fn snapshot(bridge: &Obj, payload: PackedByteArray) -> Variant {
     let Some(mut result) = obj(bridge, "_io_result") else {
         return Variant::nil();
     };
@@ -95,14 +105,20 @@ fn snapshot(bridge: &Obj, payload: PackedByteArray) -> Variant {
 }
 
 pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByteArray) -> bool {
-    if !IO.extends(bridge) {
+    let Some(hooks) = hooks(bridge) else {
         return false;
-    }
-    let hooks = IO.own(bridge);
+    };
     match route {
         Route::Snapshot if hooks & 8 == 0 => snapshot(bridge, payload),
         Route::Event if hooks & 2 == 0 => message(bridge, 1, payload),
         Route::Request if hooks & 4 == 0 => message(bridge, peer, payload),
+        #[cfg(all(feature = "playlot", feature = "net_bits"))]
+        Route::Input | Route::Voice
+            if super::playlot::BRIDGE.extends(bridge)
+                && super::playlot::incoming(bridge, route, peer, payload.clone()) =>
+        {
+            return true;
+        }
         _ => return false,
     };
     true

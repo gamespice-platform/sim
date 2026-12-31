@@ -563,3 +563,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 558 | Own shared game transport and Playlot command, event and request framing natively. |
 | 559 | Use native sight controls and view-arm poses for Zombie Zone and Fatal Contact. |
 | 560 | Move Zombie Zone pickups, cooked grenades, launcher rounds and horde shot timing to Rust. |
+| 561 | Move Playlot network loops, command batches, voice, packet routing, hull history and seat sync to Rust. |
