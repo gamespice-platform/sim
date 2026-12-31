@@ -295,6 +295,7 @@ mod fps_style;
 mod fx_graphics;
 mod fx_sweep;
 mod fx_weather;
+mod radio;
 mod avatar_actions;
 mod score_screen;
 mod winner_reveal;

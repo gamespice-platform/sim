@@ -810,3 +810,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 805 | Move network admission, ownership and behaviour codec setup into Rust. |
 | 806 | Route objective scoring, flag returns and capture events to native match handlers. |
 | 807 | Move zombie navigation and horde queries, message serialization and validation into Rust. |
+| 808 | Move radio playback and input, Zombie Zone objectives and gate events into Rust. |

@@ -169,6 +169,10 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, held: i64, fire_no
         return;
     }
     scene.cancel(&player);
+    #[cfg(feature = "survivors")]
+    if what == "objective" && crate::zz_rules::objective::finish_hold(&mut scene.game, target) {
+        return;
+    }
     let args = [
         player.to_variant(),
         StringName::from(what.as_str()).to_variant(),

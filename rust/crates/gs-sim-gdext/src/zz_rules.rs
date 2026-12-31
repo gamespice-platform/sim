@@ -3,6 +3,7 @@
 //! that overrides one is still asked.
 
 use crate::stock::Stock;
+pub(crate) mod objective;
 mod roster;
 use godot::builtin::VarDictionary;
 use godot::prelude::*;
@@ -89,7 +90,7 @@ fn advance_objectives(world: &mut Obj) {
                     real(&o.get("radius").unwrap_or_default()),
                 )
             {
-                world.call("_objective_used", &[at]);
+                objective::used(world, index);
             }
         }
         "holding" => {
@@ -97,7 +98,7 @@ fn advance_objectives(world: &mut Obj) {
                 .get("objective_progress")
                 .call("get", std::slice::from_ref(&at));
             if crate::zz_asks::now(world) >= real(&until) {
-                world.call("_finish_objective", &[at]);
+                objective::finish(world, index);
             }
         }
         _ => {}
@@ -185,9 +186,8 @@ fn check_round(world: &mut Obj) {
 fn advance_play(world: &mut Obj, delta: &Variant, grace: &mut Option<Obj>) {
     let mut graced = || grace.as_mut().is_some_and(|g| active(g));
     if crate::zz_asks::is_survival(world) && flag(world, "authoritative") && !graced() {
-        let states = world.get("objective_states");
-        let ready = states.call("is_empty", &[]).booleanize()
-            || states.call("get", &[0.to_variant()]).to_string() == "done";
+        let states = world.get("objective_states").to::<Array<StringName>>();
+        let ready = states.is_empty() || states.at(0) == "done";
         if ready {
             if obj(world, "survival").is_none() {
                 world.call("_start_survival", &[]);

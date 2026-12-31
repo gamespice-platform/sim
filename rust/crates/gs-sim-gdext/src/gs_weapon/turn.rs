@@ -1140,7 +1140,7 @@ impl GSSimArsenalTurn {
         })
     }
     #[func]
-    fn set_fire_mode(arsenal: Gd<Object>, mode: i64) -> bool {
+    pub(crate) fn set_fire_mode(arsenal: Gd<Object>, mode: i64) -> bool {
         with(arsenal, |t| t.set_mode(mode))
     }
 }
