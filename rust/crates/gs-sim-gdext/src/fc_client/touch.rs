@@ -111,7 +111,7 @@ impl GSSimFcTouch {
 impl GSSimFcTouch {
     /// Who looks, and on which side (0 is none).
     #[func]
-    fn set_viewer(&mut self, id: i64, team: i64) {
+    pub(crate) fn set_viewer(&mut self, id: i64, team: i64) {
         crate::calls::hit("GSSimFcTouch.set_viewer");
         self.viewer_id = id;
         self.viewer_team = team;
@@ -120,7 +120,7 @@ impl GSSimFcTouch {
     /// What the crosshair is on: the nearest body the view's ray passes through. A living opponent with no wall in
     /// front is an enemy, a team-mate or the dead a friend, and anything else nothing. At most one physics ray.
     #[func]
-    fn crosshair_kind(
+    pub(crate) fn crosshair_kind(
         &mut self,
         eye: Vector3,
         forward: Vector3,
@@ -167,7 +167,7 @@ impl GSSimFcTouch {
     /// The chests of the living opponents within `cone_deg` of the view and `reach` metres, with no wall between.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn assist_targets(
+    pub(crate) fn assist_targets(
         &mut self,
         eye: Vector3,
         forward: Vector3,

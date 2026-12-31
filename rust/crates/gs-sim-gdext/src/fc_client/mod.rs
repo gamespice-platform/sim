@@ -29,6 +29,8 @@ mod tag_rules;
 #[cfg(feature = "present")]
 pub(crate) mod touch;
 #[cfg(feature = "remote_render")]
+mod touch_asks;
+#[cfg(feature = "remote_render")]
 pub(crate) mod view;
 #[cfg(feature = "remote_render")]
 pub(crate) mod view_model;
