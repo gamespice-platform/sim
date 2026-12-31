@@ -1,8 +1,8 @@
 <p align="right"><a href="../README.md">← Back to README</a></p>
 
-# Native build, CI and release
+## Native build, CI and release
 
-**For**: whoever changes the Rust crate or cuts a GameSpice Sim release. The library is optional: every native function has a GDScript twin, and a web client runs them unless it was exported with the dlink template ([web](web.md)).
+**For**: whoever changes the Rust crate or cuts a GameSpice Sim release. The library is required. A web client has it only when exported with the dlink template ([web](web.md)).
 
 ## Layout
 
@@ -17,7 +17,7 @@
 
 ## Workflows
 
-- `ci.yml`: gs-ci `validate` (GDScript), `ci/check.sh`, then a native job per platform: fmt and clippy (linux-x86_64 only), `cargo test`, `ci/install.sh`, the library uploaded as an artifact. Linux x86_64 and arm64, Windows x86_64, macOS arm64 and x86_64, Android arm64 and x86_64 (emulators), iOS arm64 (devices; the simulator has no library and runs GDScript). The phone rows are cross-builds, so they skip `cargo test`. Job `macos-universal` then joins the two Apple libraries those rows built into one dylib (`ci/install.sh --no-build` with `llvm-lipo`, on Linux, about a minute); it must not compile them again, which took 25 to 40 minutes on one macOS runner. Job `web` builds the side module with `ci/web.sh` (nightly-2026-01-10 with `rust-src`, emsdk 3.1.74, Godot for the API dump) and uploads it.
+- `ci.yml`: gs-ci `validate` (GDScript), `ci/check.sh`, then a native job per platform: fmt and clippy (linux-x86_64 only), `cargo test`, `ci/install.sh`, the library uploaded as an artifact. Linux x86_64 and arm64, Windows x86_64, macOS arm64 and x86_64, Android arm64 and x86_64 (emulators), iOS arm64 (devices; the simulator has no library). The phone rows are cross-builds, so they skip `cargo test`. Job `macos-universal` then joins the two Apple libraries those rows built into one dylib (`ci/install.sh --no-build` with `llvm-lipo`, on Linux, about a minute); it must not compile them again, which took 25 to 40 minutes on one macOS runner. Job `web` builds the side module with `ci/web.sh` (nightly-2026-01-10 with `rust-src`, emsdk 3.1.74, Godot for the API dump) and uploads it.
 - `release.yml` (tag `v*`): validate, gs-ci's addon release (the GDScript zip), the native matrix, job `macos-universal` as in `ci.yml`, job `web` packs `web-wasm32` the same way, then `attach` uploads `gs_sim-<version>-<platform>.zip`, `natives.json` and `SHA256SUMS.natives` to the same GitHub release, verifying the sums first.
 
 ## How it reaches the CDN

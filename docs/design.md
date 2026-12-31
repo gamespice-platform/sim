@@ -1,10 +1,10 @@
 <p align="right"><a href="../README.md">← Back to README</a></p>
 
-# GameSpice Sim design
+## GameSpice Sim design
 
 ## What it is
 
-Native (Rust, GDExtension) twins of hot script code in the Gamespice family, one module per job. Each module has a script original that stays the specification and the fallback: the game chooses at run time with `ClassDB.class_exists`, and the suite holds the two to the same answers. Nothing in a game may need gs-sim to run.
+Native (Rust, GDExtension) code behind the hot paths in the Gamespice family, one module per job. The library is required. New hot code is Rust only; where a module still has a script original, that original is the specification and the suite holds the two to the same answers, until it is removed.
 
 | Module | Crate | Native class | Script original | State |
 | --- | --- | --- | --- | --- |
@@ -513,6 +513,6 @@ With GameSpice Net's core off, a server's send is mostly per-pair bookkeeping, n
 
 ## Shipping
 
-The libraries are built per platform (linux, windows, macos; x86_64 and arm64) by CI and shipped as release-asset zips, never committed ([native-ci.md](native-ci.md)). A dedicated server unpacks the zip for its platform at the project root (or builds with `ci/install.sh`) and imports once so the engine lists the extension. Web exports do not carry them (the dlink web build is opt-in and not shipped, [web.md](web.md)), so the web build and its size gate are untouched.
+The libraries are built per platform (every row of `ci/targets.tsv`) by CI and shipped as release-asset zips, never committed ([native-ci.md](native-ci.md)). A dedicated server unpacks the zip for its platform at the project root (or builds with `ci/install.sh`) and imports once so the engine lists the extension. A web export carries one only when made with the dlink template ([web.md](web.md)).
 
 Sight LOD (GameSpice Bot API 25): `GSSimBotMind.set_sight_lod(far, far_reuse)`, `GSSimBotSenses.load_positions` and `sight_cached_far(id, now, stamp, reuse)` give the native mind GameSpice Bot's `sight_far` rule: a "not seen" about a body farther than `far` (f32 squared distance from the eye to the feet, never the current target) is held `far_reuse` s instead of `SIGHT_REUSE`. `sim_selftest` plays the same fight in script and native with it on (same intents, same ray count) and measures the saving: 24 bots thinking every third tick among 80 pillars, rays 29830 to 19853 (-33%), wall -20% with a free ray. A library without these methods keeps the plain reuse; GameSpice Bot checks with `class_has_method`.
