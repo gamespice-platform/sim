@@ -31,17 +31,14 @@ fn entry(id: &StringName) -> VarDictionary {
             if let Ok(source) = value.try_to::<Callable>()
                 && source.is_valid()
             {
-                let result = source.call(&vslice![id]).to::<VarDictionary>();
+                let result = crate::gs_weapon::aw_dress::art::registered(&source, id);
                 if !result.is_empty() {
                     return result;
                 }
             }
         }
     }
-    let Ok(mut table) = godot::tools::try_load::<Script>(super::TABLE) else {
-        return VarDictionary::new();
-    };
-    table.call("attachment_art", &vslice![id]).to()
+    crate::gs_weapon::aw_dress::art::zee(id)
 }
 
 pub(in crate::gs_weapon) fn child(model: &Model, name: &str) -> Option<Model> {

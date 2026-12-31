@@ -1,4 +1,5 @@
 //! Arena models' completed fittings, sockets and sight geometry.
+pub(super) mod art;
 use super::{aw_sound, fitting, rig_hooks::GSSimRigHooks, zee::dress};
 use crate::stock::Stock;
 use godot::classes::Script;
@@ -33,7 +34,7 @@ fn entry(id: &StringName) -> VarDictionary {
         if let Ok(source) = source.try_to::<Callable>()
             && source.is_valid()
         {
-            let row = crate::any_dict::element(&source.call(&vslice![id]));
+            let row = art::registered(&source, id);
             if !row.is_empty() {
                 return row;
             }
@@ -582,6 +583,22 @@ pub(super) fn measure(model: &Obj, art: &Obj) -> Vector3 {
 
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    #[func]
+    fn arena_attachment(id: StringName) -> VarDictionary {
+        script("res://addons/fc_weapons/content/aw_attachment_pack.gd")
+            .map_or_else(VarDictionary::new, |source| art::arena(&source, &id))
+    }
+
+    #[func]
+    fn zee_attachment(id: StringName) -> VarDictionary {
+        art::zee(&id)
+    }
+
+    #[func]
+    fn modern_attachment(id: StringName) -> VarDictionary {
+        art::modern(&id)
+    }
+
     #[func]
     fn aw_dress(
         weapon: Option<Model>,

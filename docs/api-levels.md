@@ -847,3 +847,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 842 | Dispatch shot groups, materials and limb hits in Rust. |
 | 843 | Drive possessed zombies, pin attacks and spectator release in Rust. |
 | 844 | Drain match respawns and select spawn points in Rust. |
+| 845 | Route stock attachment art and pack equip callbacks in Rust. |
