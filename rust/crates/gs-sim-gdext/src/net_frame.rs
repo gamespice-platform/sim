@@ -22,6 +22,7 @@ const READS_NATIVE: i64 = 1;
 const MOST_PARTS: i64 = 16;
 
 /// The manager's calls a game may override; each runs here while the class is the stock one.
+static PREDICTOR: Stock = Stock::new("gs_net_predictor.gd", &["predict"]);
 static MANAGER: Stock = Stock::new(
     "gs_net_manager.gd",
     &[
@@ -422,23 +423,47 @@ fn predict(manager: &mut Gd<Object>, clock: &Gd<Object>, tick: i64, input: &Vari
         // Rounded in place: the server decodes exactly this whether it was sent before or after,
         // and the buffered input is this object, so the replays run on the rounded one too.
         if flag(&config, "predict_wire_input") {
+            #[cfg(feature = "net_bits")]
+            if let Ok(mut input) = input.try_to::<Gd<Object>>() {
+                crate::gs_net::input_path::round_trip(&mut input);
+            }
+            #[cfg(not(feature = "net_bits"))]
             input.call("round_trip", &[]);
         }
         // The hold predicts on a neutral copy and leaves the caller's input as sent.
         let heard = whole(manager, "_snapshot_heard_tick");
         let hold = number(&config, "prediction_hold_sec");
         if heard >= 0 && tick - heard > hold_ticks(&config, hold) {
-            predicted = input.call("neutralised", &[prop(input, "tick")]);
+            #[cfg(feature = "net_bits")]
+            if let Ok(mut input) = input.try_to::<Gd<Object>>() {
+                let at = whole(&input, "tick");
+                predicted = crate::gs_net::input_path::neutralised(&mut input, at).to_variant();
+            }
+            #[cfg(not(feature = "net_bits"))]
+            {
+                predicted = input.call("neutralised", &[prop(input, "tick")]);
+            }
             add(manager, "_held_ticks", 1);
         }
     }
     let list = net_tables::predicted(&mut registry);
     let duration = 1.0 / number(clock, "tick_rate");
-    let mut args = vec![list, tick.to_variant(), duration.to_variant()];
-    if !predicted.is_nil() {
-        args.push(predicted);
+    if PREDICTOR.own(&predictor) != 0 || !PREDICTOR.extends(&predictor) {
+        predictor.call("predict", &vslice![list, tick, duration, predicted]);
+    } else if flag(&config, "enable_prediction") {
+        #[cfg(feature = "predict")]
+        if let (Some(native), Ok(identities)) = (
+            object(&predictor, "_native")
+                .and_then(|n| n.try_cast::<crate::predict::GSSimPredictor>().ok()),
+            list.try_to::<godot::builtin::AnyArray>(),
+        ) {
+            let version =
+                object(&predictor, "_layout_statics").map_or(0, |s| whole(&s, "layout_version"));
+            native.bind().predict_all(
+                predictor, config, identities, version, tick, duration, predicted,
+            );
+        }
     }
-    predictor.call("predict", &args);
     add(manager, "_perf_predict_usec", usec() - started);
     add(manager, "_perf_client_ticks", 1);
 }

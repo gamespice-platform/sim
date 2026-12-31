@@ -176,6 +176,9 @@ fn call_each(
 
 /// Sanitises [param input] (everything in it came from a client) and hands it to what [param peer] owns.
 fn apply(registry: &mut Gd<Object>, peer: &Variant, input: &mut Gd<Object>, tick: i64, rate: i64) {
+    #[cfg(feature = "net_bits")]
+    super::input_path::sanitise(input, rate);
+    #[cfg(not(feature = "net_bits"))]
     if !crate::fc_command::sanitise(input, rate) {
         input.call("sanitise", &[rate.to_variant()]);
     }
@@ -247,7 +250,11 @@ impl GSSimNetServerTick {
             let Some(mut kept) = object(&last.call("get", std::slice::from_ref(peer))) else {
                 continue;
             };
-            if let Some(mut input) = object(&kept.call("neutralised", &[tick.to_variant()])) {
+            #[cfg(feature = "net_bits")]
+            let held = super::input_path::neutralised(&mut kept, tick);
+            #[cfg(not(feature = "net_bits"))]
+            let held = object(&kept.call("neutralised", &[tick.to_variant()]));
+            if let Some(mut input) = held {
                 apply(&mut registry, peer, &mut input, tick, rate);
             }
         }

@@ -61,12 +61,19 @@ impl Command {
     }
 
     pub fn apply(&self, read: Read, input: &mut Gd<Object>) {
+        let fc = crate::fc_command::packs(input);
+        if fc {
+            crate::fc_command::clear_optional(input);
+        }
         input.set("tick", &read.tick.to_variant());
         input.set("delta", &read.delta.to_variant());
         for (row, value) in read.values {
             if let Some(path) = &self.paths[row] {
                 input.set_indexed(path, &to_variant(value, &self.names));
             }
+        }
+        if fc {
+            crate::fc_command::finish_read(input);
         }
     }
 }
@@ -84,7 +91,7 @@ impl GSSimInputRead {
     /// sets, one of [param names] per row: `move`, `move:yaw` for a member's, empty for none.
     /// False for a layout this library does not know.
     #[func]
-    fn configure(&self, layout: PackedFloat64Array, names: PackedStringArray) -> bool {
+    pub(crate) fn configure(&self, layout: PackedFloat64Array, names: PackedStringArray) -> bool {
         crate::calls::hit("GSSimInputRead.configure");
         let Some(command) = Command::parse(&layout, &names) else {
             return false;
@@ -133,6 +140,19 @@ impl GSSimInputRead {
 }
 
 impl GSSimInputRead {
+    pub(crate) fn body(&self, r: &mut Reader, input: &mut Gd<Object>) {
+        let command = self.command.borrow();
+        let mut values = Vec::with_capacity(command.rows.len());
+        let ok = fields::read(r, &command.rows, &mut values);
+        let read = Read {
+            tick: input.get("tick").to(),
+            delta: input.get("delta").to(),
+            values,
+        };
+        command.apply(read, input);
+        r.exhausted |= !ok;
+    }
+
     /// The `count` commands `r` stands at, `first` and then what `make` returns, and whether none ran out.
     pub(crate) fn batch(
         &self,

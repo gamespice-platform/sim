@@ -11,7 +11,16 @@ use crate::stock::Stock;
 type Obj = Gd<Object>;
 
 /// `FcNetCommand` for its packing, and for its bounds.
-static PACKED: Stock = Stock::new("fc_net_command.gd", &["_write"]);
+static PACKED: Stock = Stock::new(
+    "fc_net_command.gd",
+    &[
+        "_write",
+        "_read",
+        "_wire_layout",
+        "_wire_names",
+        "_neutralise",
+    ],
+);
 static BOUNDED: Stock = Stock::new("fc_net_command.gd", &["_sanitise"]);
 
 /// `FcContent.WEAPON_INDEX_BITS`.
@@ -42,7 +51,96 @@ thread_local! { static KEYS: Keys = Keys::default(); }
 
 /// Whether [param input] is Fatal Contact's command, packed as its own `_write` does.
 pub(crate) fn packs(input: &Obj) -> bool {
-    PACKED.extends(input) && PACKED.own(input) == 0
+    PACKED.extends(input) && PACKED.own(input) & 1 == 0
+}
+
+/// The movement command followed by the weapon, lag bracket and target tuples.
+#[cfg(feature = "net_bits")]
+pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArray)> {
+    if !PACKED.extends(input) || PACKED.own(input) & 14 != 0 {
+        return None;
+    }
+    let rows = PackedFloat64Array::from([
+        15., 10., -1., 1., 9., 12., 0., 0., 4., 9., -90., 90., 0., 8., 0., 0., 0., 4., 0., 0., 0.,
+        13., 0., 0., 16., 5., 1., 1., 9., 16., 0., 0., 4., 16., -90., 90., 0., 8., 0., 0., 14., 1.,
+        0., 0., 15., 10., -3., 3., 14., 13., 0., 0., 0., 10., 0., 0., 14., 2., 0., 0., 0., 7., 0.,
+        0., 0., 5., 0., 0., 14., 8., 0., 0., 17., 7., 1., 0., 2., 0., 0., 0., 2., 0., 0., 0., 2.,
+        0., 0., 0., 14., 3., 0., 0., 3., 0., 0., 0., 3., 0., 0., 0., 3., 0., 0., 0.,
+    ]);
+    let names = [
+        "move:move",
+        "move:yaw",
+        "move:pitch",
+        "move:buttons",
+        "fire:slot",
+        "fire:buttons",
+        "",
+        "move:yaw",
+        "move:pitch",
+        "weapon",
+        "",
+        "fire:reticle",
+        "",
+        "view_lag_q",
+        "",
+        "view_back",
+        "view_span",
+        "",
+        "view_targets",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+    ];
+    Some((rows, names.into_iter().map(GString::from).collect()))
+}
+
+pub(crate) fn neutralise(input: &mut Obj) -> bool {
+    if !PACKED.extends(input) || PACKED.own(input) & 16 != 0 {
+        return false;
+    }
+    KEYS.with(|k| {
+        let (Some(mut steps), Some(mut fire)) = (
+            held::<Object>(input, &k.move_),
+            held::<Object>(input, &k.fire),
+        ) else {
+            return false;
+        };
+        write(&mut steps, &k.move_, Vector2::ZERO);
+        write(&mut steps, &k.buttons, 0i64);
+        write(&mut fire, &k.buttons, 0i64);
+        true
+    })
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn clear_optional(input: &mut Obj) {
+    KEYS.with(|k| {
+        write(input, &k.view_lag_q, -1i64);
+        write(input, &k.view_back, -1i64);
+        write(input, &k.view_span, 0i64);
+        write(input, &k.view_targets, VarArray::new());
+        write(input, &k.weapon, 0i64);
+        if let Some(mut fire) = held::<Object>(input, &k.fire) {
+            fire.set("reticle", &Vector2::ZERO.to_variant());
+        }
+    });
+}
+
+#[cfg(feature = "net_bits")]
+pub(crate) fn finish_read(input: &mut Obj) {
+    KEYS.with(|k| {
+        if let (Some(steps), Some(mut fire)) = (
+            held::<Object>(input, &k.move_),
+            held::<Object>(input, &k.fire),
+        ) {
+            fire.set(&k.yaw, &steps.get(&k.yaw));
+            fire.set(&k.pitch, &steps.get(&k.pitch));
+        }
+    });
 }
 
 fn whole(v: Option<Variant>) -> i64 {

@@ -16,6 +16,8 @@ use gs_sim_snapshot::{Reader, Writer};
 use super::{receive, server_roster};
 use crate::input_read::{GSSimInputRead, MAX_TICK};
 use crate::input_wire::GSSimInputWire;
+use crate::net_bits::stream::{GSSimNetReader, GSSimNetWriter};
+use crate::stock::Stock;
 
 /// The most commands of a packet: `GSNetInput.BATCH_MAX`, four bits.
 const BATCH_MAX: usize = 15;
@@ -55,20 +57,42 @@ struct End {
 }
 
 impl Kinds {
-    /// `GSNetInputWire.of(input)`, which proves the layout against the script's own hooks the first time.
+    /// A command class supplies its layout once. The stock Fatal Contact command has its layout here.
     fn of(&self, input: &Obj) -> Kind {
-        let Some(own) = object(&input.get("script")) else {
+        let Some(own) = input.get_script() else {
             return Kind::default();
         };
         let id = own.instance_id();
         if let Some(kind) = self.known.borrow().get(&id) {
             return kind.clone();
         }
+        if let Some((layout, names)) = crate::fc_command::layout(input) {
+            let reader = GSSimInputRead::new_gd();
+            let writer = GSSimInputWire::new_gd();
+            let reader = reader
+                .bind()
+                .configure(layout.clone(), names.clone())
+                .then_some(reader.clone());
+            let writer = (crate::fc_command::packs(input)
+                && writer
+                    .bind()
+                    .configure(layout, names, own.to_variant(), false))
+            .then_some(writer.clone());
+            let kind = Kind { reader, writer };
+            self.known.borrow_mut().insert(id, kind.clone());
+            return kind;
+        }
         let wire =
             script(WIRE).and_then(|mut wire| object(&wire.call("of", &[input.to_variant()])));
         let kind = wire.map_or_else(Kind::default, |wire| Kind {
             reader: wire.get("_reader").try_to().ok(),
-            writer: wire.get("_writer").try_to().ok(),
+            writer: if INPUT.own(input) & WRITE_BODY == 0
+                || input.has_method("native_row") && input.has_method("native_targets")
+            {
+                wire.get("_writer").try_to().ok()
+            } else {
+                None
+            },
         });
         self.known.borrow_mut().insert(id, kind.clone());
         kind
@@ -83,6 +107,58 @@ impl Kinds {
     fn script_writer(&self) -> Option<Obj> {
         let made = self.writer.get_or_init(|| script(WRITER)).clone()?;
         object(&made.clone().call("new", &[]))
+    }
+
+    fn write_body(&self, input: &mut Obj, writer: &mut Gd<GSSimNetWriter>) {
+        if let Some(native) = self.of(input).writer {
+            let mut body = Writer::new();
+            if native.bind().write_into(input, &mut body) {
+                writer
+                    .bind_mut()
+                    .bits
+                    .write_run(&body.bytes, 0, body.bit_pos as i64);
+                return;
+            }
+        }
+        if INPUT.own(input) & WRITE_BODY != 0 {
+            input.call("_write", &[writer.to_variant()]);
+        } else {
+            godot_error!("GSNetInput requires a layout or a custom writer");
+            writer.bind_mut().bits.overflowed = true;
+        }
+    }
+
+    fn read_body(&self, input: &mut Obj, reader: &mut Gd<GSSimNetReader>) {
+        if let Some(native) = self.of(input).reader {
+            reader
+                .bind_mut()
+                .cursor(|bits| native.bind().body(bits, input));
+        } else if INPUT.own(input) & READ_BODY != 0 {
+            input.call("_read", &[reader.to_variant()]);
+        } else {
+            godot_error!("GSNetInput requires a layout or a custom reader");
+            reader.bind_mut().exhausted = true;
+        }
+    }
+
+    fn read_one(&self, input: &mut Obj, reader: &mut Gd<GSSimNetReader>) {
+        let (tick, delta) = reader
+            .bind_mut()
+            .cursor(|r| (r.read_bits(32), r.read_float_range(0., 0.5, 12)));
+        input.set("tick", &tick.to_variant());
+        input.set("delta", &delta.to_variant());
+        self.read_body(input, reader);
+    }
+
+    fn write_one(&self, input: &mut Obj, writer: &mut Gd<GSSimNetWriter>) {
+        let tick = server_roster::int(input, "tick");
+        let delta = input.get("delta").to::<f64>();
+        {
+            let mut native = writer.bind_mut();
+            native.bits.write_bits(tick, 32);
+            native.bits.write_float_range(delta, 0., 0.5, 12);
+        }
+        self.write_body(input, writer);
     }
 
     /// The commands of a packet, oldest first, each what `make` returns: `GSNetInput.read_batch` from bit 0.
@@ -153,14 +229,14 @@ impl Kinds {
             previous = tick;
             let delta = input.get("delta").try_to::<f64>().unwrap_or(0.0);
             w.write_float_range(delta, 0.0, 0.5, 12);
-            let mut own = self.script_writer()?;
-            input.call("_write", &[own.to_variant()]);
-            let bits = server_roster::int(&own, "_bit_pos");
-            let bytes: PackedByteArray = own.call("to_bytes", &[]).try_to().ok()?;
-            if own.get("overflowed").booleanize() {
+            let own = self.script_writer()?;
+            let mut own = own.try_cast::<GSSimNetWriter>().ok()?;
+            self.write_body(&mut input, &mut own);
+            let native = own.bind();
+            if native.bits.overflowed {
                 return None;
             }
-            append(&mut w, bytes.as_slice(), bits);
+            w.write_run(&native.bits.bytes, 0, native.bits.bit_pos as i64);
         }
         (!w.overflowed).then_some(w)
     }
@@ -191,6 +267,222 @@ impl Kinds {
             return false;
         };
         writer.bind().copy(input.clone(), fresh.clone())
+    }
+}
+
+static INPUT: Stock = Stock::new(
+    "gs_net_input.gd",
+    &[
+        "round_trip",
+        "neutralised",
+        "_neutralise",
+        "_read",
+        "_write",
+        "read",
+        "write",
+        "sanitise",
+        "_sanitise",
+    ],
+);
+const ROUND: u32 = 1;
+const NEUTRAL: u32 = 2;
+const CLEAR: u32 = 4;
+const READ_BODY: u32 = 8;
+const WRITE_BODY: u32 = 16;
+const READ: u32 = 32;
+const WRITE: u32 = 64;
+const SANITISE: u32 = 128;
+const CLAMP: u32 = 256;
+
+thread_local! {
+    static KINDS:Kinds=Kinds::default();
+    static MEMBERS:RefCell<HashMap<InstanceId,Vec<StringName>>>=RefCell::default();
+}
+
+fn clear(input: &mut Obj) {
+    if crate::fc_command::neutralise(input) {
+        return;
+    }
+    if INPUT.own(input) & CLEAR != 0 {
+        input.call("_neutralise", &[]);
+        return;
+    }
+    let Some(script) = input.get_script() else {
+        return;
+    };
+    let id = script.instance_id();
+    let names = MEMBERS.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        cache
+            .entry(id)
+            .or_insert_with(|| {
+                input
+                    .get_property_list()
+                    .iter_shared()
+                    .filter_map(|prop| {
+                        let usage = prop.get("usage")?.try_to::<i64>().ok()?;
+                        let kind = prop.get("type")?.try_to::<i64>().ok()?;
+                        if usage & 4096 == 0 || !matches!(kind, 0 | 24) {
+                            return None;
+                        }
+                        prop.get("name")?.try_to().ok()
+                    })
+                    .collect()
+            })
+            .clone()
+    });
+    for name in names {
+        if let Ok(mut member) = input.get(&name).try_to::<Obj>()
+            && member.has_method("neutralise")
+        {
+            member.call("neutralise", &[]);
+        }
+    }
+}
+
+pub(crate) fn sanitise(input: &mut Obj, rate: i64) {
+    if INPUT.own(input) & SANITISE != 0 {
+        input.call("sanitise", &[rate.to_variant()]);
+        return;
+    }
+    if crate::fc_command::sanitise(input, rate) {
+        return;
+    }
+    let delta = input
+        .get("delta")
+        .to::<f64>()
+        .clamp(0.0, 2.0 / rate.max(1) as f64);
+    input.set("delta", &delta.to_variant());
+    if INPUT.own(input) & CLAMP != 0 {
+        input.call("_sanitise", &[]);
+    }
+}
+
+fn fresh(input: &Obj) -> Option<Obj> {
+    object(&input.get_script()?.call("new", &[]))
+}
+
+fn through(kinds: &Kinds, input: &mut Obj, target: &mut Obj) -> Option<()> {
+    let mut writer = kinds.script_writer()?.try_cast::<GSSimNetWriter>().ok()?;
+    let hooks = INPUT.own(input);
+    if hooks & WRITE != 0 {
+        input.call("write", &[writer.to_variant()]);
+    } else {
+        kinds.write_one(input, &mut writer);
+    }
+    let bytes = PackedByteArray::from(writer.bind().bits.bytes.as_slice());
+    let mut reader = kinds
+        .script_reader(&bytes)?
+        .try_cast::<GSSimNetReader>()
+        .ok()?;
+    if hooks & READ != 0 {
+        target.call("read", &[reader.to_variant()]);
+    } else {
+        kinds.read_one(target, &mut reader);
+    }
+    Some(())
+}
+
+pub(crate) fn round_trip(input: &mut Obj) {
+    if INPUT.own(input) & ROUND != 0 {
+        input.call("round_trip", &[]);
+        return;
+    }
+    KINDS.with(|kinds| {
+        let kind = kinds.of(input);
+        if let Some(writer) = kind.writer {
+            if crate::fc_command::packs(input) {
+                if writer.bind().copy(input.clone(), input.clone()) {
+                    return;
+                }
+            }
+            if let Some(fresh) = fresh(input)
+                && writer.bind().round_trip(input.clone(), fresh)
+            {
+                return;
+            }
+        }
+        let mut target = input.clone();
+        let _ = through(kinds, input, &mut target);
+    });
+}
+
+pub(crate) fn neutralised(input: &mut Obj, tick: i64) -> Option<Obj> {
+    if INPUT.own(input) & NEUTRAL != 0 {
+        return object(&input.call("neutralised", &[tick.to_variant()]));
+    }
+    let mut new = fresh(input)?;
+    KINDS.with(|kinds| {
+        if !kinds.copy(input, &new) {
+            through(kinds, input, &mut new)?;
+        }
+        Some(())
+    })?;
+    new.set("tick", &tick.to_variant());
+    clear(&mut new);
+    Some(new)
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted,init,tool)]
+pub struct GSSimNetInput {
+    #[var]
+    tick: i64,
+    #[var]
+    delta: f64,
+}
+
+#[godot_api]
+impl GSSimNetInput {
+    #[func(gd_self)]
+    fn stock_layout(this: Gd<Self>) -> PackedFloat64Array {
+        crate::fc_command::layout(&this.upcast())
+            .map_or_else(PackedFloat64Array::new, |pair| pair.0)
+    }
+
+    #[func(gd_self)]
+    fn stock_names(this: Gd<Self>) -> PackedStringArray {
+        crate::fc_command::layout(&this.upcast()).map_or_else(PackedStringArray::new, |pair| pair.1)
+    }
+
+    #[func(gd_self)]
+    fn write(this: Gd<Self>, mut writer: Gd<GSSimNetWriter>) {
+        KINDS.with(|k| k.write_one(&mut this.upcast(), &mut writer));
+    }
+
+    #[func(gd_self)]
+    fn read(this: Gd<Self>, mut reader: Gd<GSSimNetReader>) {
+        KINDS.with(|k| k.read_one(&mut this.upcast(), &mut reader));
+    }
+
+    #[func(gd_self)]
+    fn write_body(this: Gd<Self>, mut writer: Gd<GSSimNetWriter>) {
+        KINDS.with(|k| k.write_body(&mut this.upcast(), &mut writer));
+    }
+
+    #[func(gd_self)]
+    fn read_body(this: Gd<Self>, mut reader: Gd<GSSimNetReader>) {
+        KINDS.with(|k| k.read_body(&mut this.upcast(), &mut reader));
+    }
+
+    #[func(gd_self)]
+    fn round_trip(this: Gd<Self>) {
+        round_trip(&mut this.upcast());
+    }
+
+    #[func(gd_self)]
+    fn neutral_copy(this: Gd<Self>, tick: i64) -> Option<Obj> {
+        neutralised(&mut this.upcast(), tick)
+    }
+
+    #[func(gd_self)]
+    fn neutral_body(this: Gd<Self>) {
+        clear(&mut this.upcast());
+    }
+
+    #[func(gd_self)]
+    fn sanitise(this: Gd<Self>, tick_rate: i64) {
+        sanitise(&mut this.upcast(), tick_rate);
     }
 }
 
@@ -233,18 +525,6 @@ fn own_batch(
             return;
         }
         out.push(input);
-    }
-}
-
-/// The first `bits` bits of `bytes` behind what `w` holds.
-fn append(w: &mut Writer, bytes: &[u8], bits: i64) {
-    let mut left = bits;
-    for byte in bytes {
-        if left <= 0 {
-            return;
-        }
-        w.write_bits(i64::from(*byte), left.min(8));
-        left -= 8;
     }
 }
 
@@ -343,17 +623,18 @@ impl GSSimNetInputs {
     /// `GSNetWriter`: a count, the first tick in full and each later one as the step from the one before, then each
     /// command's delta and fields.
     #[func(gd_self)]
-    fn write(this: Gd<Self>, mut writer: Gd<Object>, inputs: AnyArray) {
+    fn write(this: Gd<Self>, writer: Gd<Object>, inputs: AnyArray) {
         crate::calls::hit("GSSimNetInputs.write");
-        let Some(w) = this.bind().kinds.write(&inputs) else {
-            writer.set("overflowed", &true.to_variant());
+        let Ok(mut native) = writer.try_cast::<GSSimNetWriter>() else {
             return;
         };
-        let bytes = PackedByteArray::from(w.bytes.as_slice());
-        let bits = w.bit_length() as i64;
-        writer.call(
-            "write_shifted_run",
-            &[bytes.to_variant(), bits.to_variant()],
-        );
+        let Some(w) = this.bind().kinds.write(&inputs) else {
+            native.bind_mut().bits.overflowed = true;
+            return;
+        };
+        native
+            .bind_mut()
+            .bits
+            .write_run(&w.bytes, 0, w.bit_pos as i64);
     }
 }

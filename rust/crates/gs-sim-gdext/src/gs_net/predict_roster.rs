@@ -44,7 +44,7 @@ impl GSSimPredictor {
     /// `GSNetPredictor`, asked to bind an entity whose behaviours changed; one it cannot bind stands still.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn predict_all(
+    pub(crate) fn predict_all(
         &self,
         mut owner: Gd<Object>,
         config: Gd<Object>,

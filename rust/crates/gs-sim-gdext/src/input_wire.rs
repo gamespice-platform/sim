@@ -71,7 +71,9 @@ impl Wire {
     fn fields(&self, w: &mut Writer, input: &mut Gd<Object>) -> Option<()> {
         if crate::fc_command::packs(input) {
             let (row, targets) = crate::fc_command::row(input)?;
-            FpsCommand::from_row(&row)?.write(w, &targets);
+            let mut command = FpsCommand::from_row(&row)?;
+            command.reticle = Some(crate::shot_aim::reticle_of(&input.get("fire")));
+            command.write(w, &targets);
             return (!w.overflowed).then_some(());
         }
         if self.by_row {
@@ -156,7 +158,7 @@ impl GSSimInputWire {
     /// [code]GSSimInputBatch.push_command[/code] takes them, in place of a property per row. False
     /// for a layout this library does not know.
     #[func]
-    fn configure(
+    pub(crate) fn configure(
         &self,
         layout: PackedFloat64Array,
         names: PackedStringArray,
@@ -208,7 +210,7 @@ impl GSSimInputWire {
     /// each property the layout sets. The members it held are left as they were, being the
     /// caller's.
     #[func]
-    fn round_trip(&self, mut input: Gd<Object>, mut fresh: Gd<Object>) -> bool {
+    pub(crate) fn round_trip(&self, mut input: Gd<Object>, mut fresh: Gd<Object>) -> bool {
         crate::calls::hit("GSSimInputWire.round_trip");
         let wire = self.wire.borrow();
         if wire.copy(&mut input, &mut fresh).is_none() {
@@ -238,6 +240,10 @@ impl GSSimInputWire {
 }
 
 impl GSSimInputWire {
+    pub(crate) fn write_into(&self, input: &mut Gd<Object>, writer: &mut Writer) -> bool {
+        self.wire.borrow().fields(writer, input).is_some()
+    }
+
     /// The last `most` of `inputs` as one batch; none for a command this cannot write or of another script.
     pub(crate) fn batch(&self, inputs: &AnyArray, most: usize) -> Option<Writer> {
         crate::calls::hit("GSSimInputWire.write_batch");
