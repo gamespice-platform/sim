@@ -81,7 +81,7 @@ pub(crate) fn rear(chassis: &mut Obj, tunables: &Obj, hand: bool) {
     if chassis.get("_rear_grip_held").booleanize() == hand {
         return;
     }
-    if WHEELS.own(chassis) & 4 != 0 {
+    if !WHEELS.extends(chassis) || WHEELS.own(chassis) & 4 != 0 {
         chassis.call("_set_rear_grip", vslice![hand]);
         return;
     }
@@ -229,6 +229,12 @@ pub(crate) fn drive(chassis: &mut Obj, command_value: Variant, delta: f64) {
 
 #[godot_api]
 impl GSSimVehicleRig {
+    #[func]
+    fn rear_grip(mut chassis: Obj, hand: bool) {
+        if let Some(tunables) = obj(&chassis, "tunables") {
+            rear(&mut chassis, &tunables, hand);
+        }
+    }
     #[func]
     fn apply_wheels(mut chassis: Obj) {
         apply(&mut chassis);

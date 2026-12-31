@@ -358,7 +358,7 @@ impl GSSimAudioDesk {
 
     /// `GSAudioManager._start`: the handle, or 0 with the reason on `played`.
     #[func]
-    fn start(
+    pub(crate) fn start(
         &self,
         id: StringName,
         position: Vector3,
@@ -465,6 +465,68 @@ impl GSSimAudioDesk {
             if !sounding {
                 release(b, &handle);
             }
+        }
+    }
+
+    /// The manager's stock stop path. A custom sink still owns its own pool.
+    pub(crate) fn stop_voice(&self, handle: i64) {
+        let Some(b) = self.bound.borrow().clone() else {
+            return;
+        };
+        let key = handle.to_variant();
+        if !b.playing.contains_key(&key) {
+            return;
+        }
+        if b.pool {
+            if let Some(entry) = b
+                .busy
+                .clone()
+                .remove(&key)
+                .and_then(|v| v.try_to::<VarDictionary>().ok())
+                && let Some(mut player) = entry
+                    .get(&self.names.key_player)
+                    .and_then(|v| v.try_to::<Gd<Node>>().ok())
+                    .and_then(Player::any)
+            {
+                b.sink.clone().call("_note_ended", vslice![handle]);
+                player.stop();
+                let node = player.node();
+                if !b.free.contains(&node) {
+                    b.free.clone().push(&node);
+                }
+            }
+        } else {
+            b.sink.clone().call("stop", vslice![handle]);
+        }
+        release(&b, &key);
+    }
+
+    pub(crate) fn move_voice(&self, handle: i64, at: Vector3) {
+        let Some(b) = self.bound.borrow().clone() else {
+            return;
+        };
+        let key = handle.to_variant();
+        if !b.playing.contains_key(&key) {
+            return;
+        }
+        if !b.pool {
+            b.sink.clone().call("move", vslice![handle, at]);
+            return;
+        }
+        let Some(player) = b
+            .busy
+            .get(&key)
+            .and_then(|v| v.try_to::<VarDictionary>().ok())
+            .and_then(|row| row.get(&self.names.key_player))
+            .and_then(|v| v.try_to::<Gd<Node>>().ok())
+            .and_then(Player::any)
+        else {
+            return;
+        };
+        match player {
+            Player::Three(mut node) => node.set_global_position(at),
+            Player::Two(mut node) => node.set_global_position(Vector2::new(at.x, at.z)),
+            Player::Flat(_) => {}
         }
     }
 

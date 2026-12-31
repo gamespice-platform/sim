@@ -56,6 +56,99 @@ fn gear_pitch(speed: f64, gear: i64, rev: f64) -> f64 {
     0.55 + rev * (f / 0.03).clamp(0.0, 1.0) * 0.9
 }
 
+static MANAGER: crate::stock::Stock = crate::stock::Stock::new(
+    "gs_audio_manager.gd",
+    &[
+        "play",
+        "play_at",
+        "_start",
+        "stop",
+        "_release",
+        "move",
+        "shape",
+        "is_playing",
+    ],
+);
+#[cfg(feature = "audio")]
+static SINK: crate::stock::Stock =
+    crate::stock::Stock::new("gs_audio_sink_godot.gd", &["stop", "move"]);
+
+fn play(manager: &mut Obj, id: StringName, at: Option<Vector3>, volume: f64, pitch: f64) -> i64 {
+    #[cfg(feature = "audio")]
+    if MANAGER.extends(manager)
+        && MANAGER.own(manager) & (if at.is_some() { 6 } else { 5 }) == 0
+        && let Ok(desk) = manager
+            .get("desk")
+            .try_to::<Gd<crate::audio_desk::GSSimAudioDesk>>()
+    {
+        return desk
+            .bind()
+            .start(id, at.unwrap_or_default(), at.is_some(), volume, pitch);
+    }
+    if let Some(at) = at {
+        manager
+            .call("play_at", vslice![id, at, volume, pitch])
+            .try_to()
+            .unwrap_or_default()
+    } else {
+        manager
+            .call("play", vslice![id, volume, pitch])
+            .try_to()
+            .unwrap_or_default()
+    }
+}
+
+fn stop(manager: &mut Obj, handle: i64) {
+    #[cfg(feature = "audio")]
+    if MANAGER.extends(manager)
+        && MANAGER.own(manager) & 24 == 0
+        && let Ok(desk) = manager
+            .get("desk")
+            .try_to::<Gd<crate::audio_desk::GSSimAudioDesk>>()
+        && object(manager, "sink")
+            .is_some_and(|sink| SINK.extends(&sink) && SINK.own(&sink) & 1 == 0)
+    {
+        desk.bind().stop_voice(handle);
+        return;
+    }
+    manager.call("stop", vslice![handle]);
+}
+
+fn move_loop(manager: &mut Obj, handle: i64, at: Vector3) {
+    #[cfg(feature = "audio")]
+    if MANAGER.extends(manager)
+        && MANAGER.own(manager) & 32 == 0
+        && let Ok(desk) = manager
+            .get("desk")
+            .try_to::<Gd<crate::audio_desk::GSSimAudioDesk>>()
+        && object(manager, "sink")
+            .is_some_and(|sink| SINK.extends(&sink) && SINK.own(&sink) & 2 == 0)
+    {
+        desk.bind().move_voice(handle, at);
+        return;
+    }
+    manager.call("move", vslice![handle, at]);
+}
+
+fn playing(manager: &mut Obj, handle: i64) -> bool {
+    if MANAGER.extends(manager) && MANAGER.own(manager) & 128 == 0 {
+        return table(manager, "_playing").contains_key(handle);
+    }
+    manager.call("is_playing", vslice![handle]).booleanize()
+}
+
+fn shape(manager: &mut Obj, handle: i64, volume: f64, pitch: f64) {
+    #[cfg(feature = "audio")]
+    if let Ok(desk) = manager
+        .get("shape_desk")
+        .try_to::<Gd<crate::audio_desk::GSSimAudioDesk>>()
+    {
+        desk.bind().shape(handle, volume, pitch);
+        return;
+    }
+    manager.call("shape", vslice![handle, volume, pitch]);
+}
+
 /// Eases loop `key` of `loops` towards `target` (dB, pitch), starting it when it becomes audible and stopping it when it
 /// does not. `at` places a positional one. Started again whenever idle: the manager refuses a distant positional sound
 /// at its start.
@@ -93,34 +186,20 @@ pub(super) fn shape_loop(
     let mut handle = handle_of(&state);
     if db < SILENT_DB {
         if handle != 0 {
-            manager.call("stop", &[handle.to_variant()]);
+            stop(manager, handle);
             state.set("handle", 0);
         }
         return;
     }
-    let volume = db_to_linear(db).to_variant();
-    let playing = handle != 0
-        && manager
-            .call("is_playing", &[handle.to_variant()])
-            .booleanize();
-    if !playing {
-        let id = state.get("id").unwrap_or_default();
-        let started = match at {
-            Some(at) => manager.call(
-                "play_at",
-                &[id, at.to_variant(), volume.clone(), pitch.to_variant()],
-            ),
-            None => manager.call("play", &[id, volume.clone(), pitch.to_variant()]),
-        };
-        handle = started.try_to().unwrap_or(0);
+    let volume = db_to_linear(db);
+    if handle == 0 || !playing(manager, handle) {
+        handle = play(manager, StringName::from(id), at, volume, pitch);
         state.set("handle", handle);
     } else if let Some(at) = at {
-        manager.call("move", &[handle.to_variant(), at.to_variant()]);
+        move_loop(manager, handle, at);
     }
-    // The same units it was started with, so a loop just started is shaped to where it already is, and the definition's
-    // gain and rolled pitch stay underneath.
     if handle != 0 {
-        manager.call("shape", &[handle.to_variant(), volume, pitch.to_variant()]);
+        shape(manager, handle, volume, pitch);
     }
 }
 
@@ -228,7 +307,7 @@ impl GSSimDeliverySound {
             shape_loop(&mut manager, &mut loops, &key, id, (db, pitch), k, None);
         }
         if braking && !flag(&audio, "_was_braking") && pace > 3.0 && driving {
-            manager.call("play", &[StringName::from("brake_hiss").to_variant()]);
+            play(&mut manager, "brake_hiss".into(), None, 1., 1.);
         }
         audio.set("_was_braking", &braking.to_variant());
         let foot = real(&audio, "_foot");
@@ -258,7 +337,7 @@ impl GSSimDeliverySound {
                 .and_then(|state| state.try_to::<VarDictionary>().ok())
                 .map_or(0, |state| handle_of(&state));
             if handle != 0 {
-                manager.call("stop", &[handle.to_variant()]);
+                stop(&mut manager, handle);
             }
             loops.remove(&key);
         }

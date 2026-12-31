@@ -123,7 +123,6 @@ names!(Keys {
     ground_mask,
     _rear_grip_held,
     handbrake_grip_fraction,
-    _set_rear_grip,
     parks_on_brake,
 });
 
@@ -274,7 +273,9 @@ impl GSSimVehicleFleet {
                 && held::<Object>(chassis, &k.tunables)
                     .is_some_and(|t| number(&t, &k.handbrake_grip_fraction) < 1.0);
             if loose != was {
-                chassis.call(&k._set_rear_grip, &[loose.to_variant()]);
+                if let Some(tunables) = held::<Object>(chassis, &k.tunables) {
+                    crate::vehicle::wheeled::rear(&mut chassis.clone().upcast(), &tunables, loose);
+                }
             }
         }
         let turned = rig.drive(&self.names, &inputs, step, delta);
