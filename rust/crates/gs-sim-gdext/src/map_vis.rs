@@ -417,7 +417,7 @@ fn shown(mut item: VarDictionary, show: bool, cast: bool) {
 
 fn display(view: &mut Gd<Node>, item: Variant, show: bool, cast: bool) {
     if VIEW.own(view) & 4 != 0 {
-        view.call("_set_shown", &vslice![item, show, cast]);
+        view.call("_set_shown", vslice![item, show, cast]);
     } else if let Ok(item) = item.try_to::<VarDictionary>() {
         shown(item, show, cast);
     }

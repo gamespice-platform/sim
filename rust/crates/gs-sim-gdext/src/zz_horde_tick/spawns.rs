@@ -91,7 +91,7 @@ fn monsters(packs: &Obj, wave: i64, boss: bool) -> Vec<Obj> {
 
 fn count(spawner: &mut Obj, id: &StringName) -> i64 {
     if !SPAWNER.extends(spawner) || SPAWNER.own(spawner) != 0 {
-        return spawner.call("count_of", vslice![id]).to();
+        return spawner.call("count_of", vslice![*id]).to();
     }
     dict(spawner, "_by_kind")
         .get(&id.to_variant())
@@ -226,7 +226,7 @@ fn health(npc: &Obj) -> Option<Gd<Node>> {
 
 fn set_health(horde: &mut Obj, npc: &Obj, amount: f64) {
     if HORDE.own(horde) & 512 != 0 {
-        horde.call("_set_health", vslice![npc, amount]);
+        horde.call("_set_health", vslice![*npc, amount]);
     } else if let Some(mut health) = health(npc) {
         health.set("max_health", &amount.to_variant());
         health.set("health", &amount.to_variant());
@@ -236,7 +236,7 @@ fn set_health(horde: &mut Obj, npc: &Obj, amount: f64) {
 
 pub(super) fn rescale(horde: &mut Obj, npc: &Obj, scale: f64) {
     if HORDE.own(horde) & 1024 != 0 {
-        horde.call("_rescale_health", vslice![npc, scale]);
+        horde.call("_rescale_health", vslice![*npc, scale]);
     } else if let Some(health) = health(npc) {
         set_health(horde, npc, num(health.upcast_ref(), "max_health") * scale);
     }
@@ -407,7 +407,7 @@ pub(crate) fn send_special(horde: &mut Obj) {
 pub(crate) fn wave_special(survival: &mut Obj, horde: &mut Obj) {
     static SURVIVAL: Stock = Stock::new("zz_survival.gd", &["_send_special"]);
     if !SURVIVAL.extends(survival) || SURVIVAL.own(survival) != 0 {
-        survival.call("_send_special", vslice![horde]);
+        survival.call("_send_special", vslice![*horde]);
         return;
     }
     if let Some(id) = special_id(horde, survival, true)

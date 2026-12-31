@@ -76,7 +76,7 @@ static HORDE_NEAR: Stock = Stock::new("zz_horde.gd", &["zombies_near", "entity_i
 pub(crate) fn npc_id(game: &Obj, horde: &mut Obj, npc: &Obj) -> i64 {
     if !HORDE_NEAR.extends(horde) || HORDE_NEAR.own(horde) & 2 != 0 {
         return horde
-            .call("entity_id_for", vslice![npc])
+            .call("entity_id_for", vslice![*npc])
             .try_to()
             .unwrap_or_default();
     }

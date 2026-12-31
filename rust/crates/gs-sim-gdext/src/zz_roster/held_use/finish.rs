@@ -20,7 +20,7 @@ static GAME: Stock = Stock::new(
 
 pub(in crate::zz_roster) fn pills(game: &mut Obj, player: &mut Obj) {
     if GAME.own(game) & 2 != 0 {
-        game.call("_take_pills", vslice![player]);
+        game.call("_take_pills", vslice![*player]);
         return;
     }
     let count = int(player, "pills");
@@ -53,7 +53,7 @@ pub(in crate::zz_roster) fn pills(game: &mut Obj, player: &mut Obj) {
 
 fn heal(game: &mut Obj, healer: &mut Obj, who: &mut Obj) {
     if GAME.own(game) & 4 != 0 {
-        game.call("_heal_with_kit", vslice![who, healer]);
+        game.call("_heal_with_kit", vslice![*who, *healer]);
         return;
     }
     let count = int(healer, "medkits");
@@ -116,7 +116,7 @@ pub(super) fn complete(game: &mut Obj, player: &mut Obj, what: &str, target: i64
         "defib" => {
             if let Some(mut who) = player_for_entity(game, target) {
                 if GAME.own(game) & 8 != 0 {
-                    game.call("_defib_revive", vslice![who, player]);
+                    game.call("_defib_revive", vslice![who, *player]);
                 } else {
                     crate::zz::life::defib(game, &mut who, player);
                 }
@@ -146,7 +146,7 @@ pub(super) fn complete(game: &mut Obj, player: &mut Obj, what: &str, target: i64
         "deploy" => {
             if let Some(mut boxes) = obj(game, "boxes") {
                 if crate::zz_own::says_again(&boxes, &["deploy"]) {
-                    boxes.call("deploy", vslice![player]);
+                    boxes.call("deploy", vslice![*player]);
                 } else if let Some(id) = crate::zz_asks::list(player, "carried").pop_front() {
                     #[cfg(all(feature = "figure", feature = "present", feature = "volumes"))]
                     crate::zz::loot::opening::open(

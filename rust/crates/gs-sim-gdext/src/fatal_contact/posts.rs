@@ -554,7 +554,7 @@ fn input_row(player: &Obj, batch: Option<Obj>, row: i64, k: &Keys) -> [f64; ROW]
 fn hear_shot(horde: &mut Obj, id: i64, origin: Variant) {
     static HORDE: Stock = Stock::new("fc_horde.gd", &["note_fire"]);
     if !HORDE.extends(horde) || HORDE.own(horde) != 0 {
-        horde.call("note_fire", &vslice![id, origin]);
+        horde.call("note_fire", vslice![id, origin]);
         return;
     }
     let Ok(mut spawner) = horde.get("spawner").try_to::<Obj>() else {
@@ -574,5 +574,5 @@ fn hear_shot(horde: &mut Obj, id: i64, origin: Variant) {
     #[cfg(feature = "npc_ai_world")]
     crate::npc_ai_world::sound(&mut sounds, 2, origin.to(), radius, now, 0.5, owner, -1.0);
     #[cfg(not(feature = "npc_ai_world"))]
-    sounds.call("emit", &vslice![2i64, origin, radius, now, 0.5, owner]);
+    sounds.call("emit", vslice![2i64, origin, radius, now, 0.5, owner]);
 }

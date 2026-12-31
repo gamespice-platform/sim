@@ -161,7 +161,7 @@ impl GSSimFcKillviewRows {
             }
             if due_only {
                 let due = if hooks & 1 != 0 {
-                    ring.call("is_due", &vslice![id, time]).booleanize()
+                    ring.call("is_due", vslice![id, time]).booleanize()
                 } else {
                     newest
                         .get(id)
@@ -173,7 +173,7 @@ impl GSSimFcKillviewRows {
             }
             let eye = if own {
                 server
-                    .call("eye_transform", &vslice![p])
+                    .call("eye_transform", vslice![p])
                     .to::<Transform3D>()
             } else {
                 super::side_bits::GSSimFcSideBits {}
@@ -193,7 +193,7 @@ impl GSSimFcKillviewRows {
                     .bind()
                     .sample(held, id.to_variant(), time, eye, fov, cursor, aux);
             } else {
-                ring.call("record", &vslice![id, time, eye, fov, cursor, aux]);
+                ring.call("record", vslice![id, time, eye, fov, cursor, aux]);
             }
         }
     }

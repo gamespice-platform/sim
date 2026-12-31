@@ -18,7 +18,7 @@ static NET: Stock = Stock::new(
 );
 fn reply(inventory: &mut Obj, peer: i64, sequence: i64, ok: bool, reason: &GString) {
     if NET.own(inventory) & 128 != 0 {
-        inventory.call("_ack", vslice![peer, sequence, ok, reason]);
+        inventory.call("_ack", vslice![peer, sequence, ok, *reason]);
     } else {
         answer(inventory, peer, sequence, ok, reason);
     }
@@ -43,7 +43,7 @@ pub(super) fn serve(
     row: &VarDictionary,
 ) {
     if NET.own(inventory) & 1 != 0 {
-        inventory.call("_server_op", vslice![peer, session, key, seq, row]);
+        inventory.call("_server_op", vslice![peer, session, *key, seq, *row]);
         return;
     }
     let mut last = inventory.get("_last_seq").to::<VarDictionary>();
@@ -83,7 +83,7 @@ pub(super) fn serve(
 
 pub(super) fn buy(inventory: &mut Obj, peer: i64, session: i64, item: &StringName) -> Variant {
     if NET.own(inventory) & 2 != 0 {
-        return inventory.call("buy", vslice![peer, session, item]);
+        return inventory.call("buy", vslice![peer, session, *item]);
     }
     let Some(mut bags) = obj(inventory, "inventory").filter(|_| flag(inventory, "is_server"))
     else {
@@ -99,7 +99,7 @@ pub(super) fn buy(inventory: &mut Obj, peer: i64, session: i64, item: &StringNam
         && let Ok(charge) = inventory.get("charge_fn").try_to::<Callable>()
         && charge.is_valid()
     {
-        result = charge.call(vslice![StringName::from(&format!("u{session}")), item]);
+        result = charge.call(vslice![StringName::from(&format!("u{session}")), *item]);
     }
     if !ok(&result) {
         if peer > 0
@@ -127,7 +127,7 @@ fn apply(manager: &mut Obj, row: &VarDictionary) -> bool {
 }
 fn rewind(inventory: &mut Obj, manager: &mut Obj, queue: &Array<VarDictionary>) {
     if NET.own(inventory) & 16 != 0 {
-        inventory.call("_rewind", vslice![manager]);
+        inventory.call("_rewind", vslice![*manager]);
         return;
     }
     for index in (0..queue.len()).rev() {
@@ -143,7 +143,7 @@ fn replay(inventory: &mut Obj, manager: &mut Obj, entries: Vec<VarDictionary>) {
         for entry in entries {
             rows.push(&entry.to_variant());
         }
-        inventory.call("_replay", vslice![manager, rows]);
+        inventory.call("_replay", vslice![*manager, rows]);
         return;
     }
     inventory.set("_replaying", &true.to_variant());
@@ -158,7 +158,7 @@ fn replay(inventory: &mut Obj, manager: &mut Obj, entries: Vec<VarDictionary>) {
 
 pub(super) fn received(inventory: &mut Obj, seq: i64, accepted: bool, reason: &GString) {
     if NET.own(inventory) & 4 != 0 {
-        inventory.call("_on_ack", vslice![seq, accepted, reason]);
+        inventory.call("_on_ack", vslice![seq, accepted, *reason]);
         return;
     }
     let Some(mut manager) = bags::local(inventory) else {
@@ -213,7 +213,7 @@ pub(super) fn received(inventory: &mut Obj, seq: i64, accepted: bool, reason: &G
     );
     replay(inventory, &mut manager, rest);
     if !accepted {
-        inventory.emit_signal("refused", vslice![reason]);
+        inventory.emit_signal("refused", vslice![*reason]);
     }
     if diverged {
         resync(inventory);
@@ -222,7 +222,7 @@ pub(super) fn received(inventory: &mut Obj, seq: i64, accepted: bool, reason: &G
 
 pub(super) fn adopt(inventory: &mut Obj, through: i64, document: &VarDictionary) {
     if NET.own(inventory) & 8 != 0 {
-        inventory.call("_on_doc", vslice![through, document]);
+        inventory.call("_on_doc", vslice![through, *document]);
         return;
     }
     let Some(mut manager) = bags::local(inventory) else {

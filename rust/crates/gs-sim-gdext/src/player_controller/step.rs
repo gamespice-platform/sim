@@ -152,7 +152,7 @@ fn lap(m: &mut Obj, phase: usize) {
 
 fn crouch(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64) {
     if MOTOR.own(m) & 32 != 0 {
-        m.call("_update_crouch", &vslice![s, c, delta]);
+        m.call("_update_crouch", vslice![*s, *c, delta]);
         return;
     }
     let t = m.get("tunables").to::<Obj>();
@@ -186,7 +186,7 @@ fn crouch(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64) {
 
 fn switch_noclip(m: &mut Obj, s: &mut Obj, c: &Obj, t: &Obj, e: &Obj) {
     if MOTOR.own(m) & 256 != 0 {
-        m.call("_update_noclip", &vslice![s, c]);
+        m.call("_update_noclip", vslice![*s, *c]);
         return;
     }
     let current = number(s, "mode");
@@ -206,7 +206,7 @@ fn switch_noclip(m: &mut Obj, s: &mut Obj, c: &Obj, t: &Obj, e: &Obj) {
 
 fn fly(m: &mut Obj, s: &mut Obj, c: &Obj, t: &Obj, e: &Obj, delta: f64) {
     if MOTOR.own(m) & 512 != 0 {
-        m.call("_simulate_noclip", &vslice![s, c, delta]);
+        m.call("_simulate_noclip", vslice![*s, *c, delta]);
         return;
     }
     let (sy, cy) = value(s, "yaw").to_radians().sin_cos();
@@ -275,7 +275,7 @@ fn custom_tun(
     let Some(known) = stock else {
         let data = row.to_variant();
         if !custom
-            .call("_native_tail", &vslice![s, c, m, &data, 84i64])
+            .call("_native_tail", vslice![*s, *c, *m, data, 84i64])
             .booleanize()
         {
             return None;
@@ -405,7 +405,7 @@ pub(crate) fn can_wait(m: &Obj, s: &Obj, c: &Obj, t: &Obj) -> bool {
 fn head(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64, batch: bool, wait: bool) -> bool {
     if MOTOR.own(m) & 64 != 0 {
         set(m, "_custom_to_batch", batch);
-        let done = m.call("_simulate_head", &vslice![s, c, delta]).booleanize();
+        let done = m.call("_simulate_head", vslice![*s, *c, delta]).booleanize();
         set(m, "_custom_to_batch", false);
         return done;
     }
@@ -464,10 +464,10 @@ fn head(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64, batch: bool, wait: bool) 
             if full(m, s, c, delta, tun) {
                 inc(m, "custom_native_ticks");
             } else if stock.is_none() {
-                custom.call("_simulate", &vslice![s, c, delta, m]);
+                custom.call("_simulate", vslice![*s, *c, delta, *m]);
             }
         } else if stock.is_none() {
-            custom.call("_simulate", &vslice![s, c, delta, m]);
+            custom.call("_simulate", vslice![*s, *c, delta, *m]);
         }
     } else if id == NOCLIP {
         fly(m, s, c, &t, &e, delta);
@@ -480,7 +480,7 @@ fn head(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64, batch: bool, wait: bool) 
 
 fn tail(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64, crouched: bool) {
     if MOTOR.own(m) & 128 != 0 {
-        m.call("_simulate_tail", &vslice![s, c, delta, crouched]);
+        m.call("_simulate_tail", vslice![*s, *c, delta, crouched]);
         return;
     }
     if !crouched {
@@ -499,7 +499,7 @@ fn tail(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64, crouched: bool) {
 
 pub(crate) fn simulate(m: &mut Obj, s: Obj, c: Obj, delta: f64) {
     if MOTOR.own(m) & 1 != 0 {
-        m.call("simulate", &vslice![s, c, delta]);
+        m.call("simulate", vslice![s, c, delta]);
         return;
     }
     stock_simulate(m, s, c, delta);
@@ -535,7 +535,7 @@ fn settle_clocks(m: &mut Obj, s: &Obj, c: &Obj, delta: f64) {
 
 pub(crate) fn crouch_now(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64) {
     if MOTOR.own(m) & 16 != 0 {
-        m.call("batch_crouch_now", &vslice![s, c, delta]);
+        m.call("batch_crouch_now", vslice![*s, *c, delta]);
         return;
     }
     stock_crouch_now(m, s, c, delta);
@@ -554,7 +554,7 @@ fn stock_crouch_now(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64) {
 
 pub(crate) fn resume(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64) {
     if MOTOR.own(m) & 4 != 0 {
-        m.call("batch_resume", &vslice![s, c, delta]);
+        m.call("batch_resume", vslice![*s, *c, delta]);
         return;
     }
     stock_resume(m, s, c, delta);
@@ -581,7 +581,7 @@ fn stock_resume(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64) {
 pub(crate) fn refill(m: &mut Obj, s: &Obj, c: &Obj, delta: f64, row: &mut [f64]) {
     if MOTOR.own(m) & 8 != 0 {
         let data = PackedFloat64Array::from(&row[..]).to_variant();
-        m.call("batch_refill", &vslice![s, c, delta, &data, 0i64]);
+        m.call("batch_refill", vslice![*s, *c, delta, data, 0i64]);
         row.copy_from_slice(data.to::<PackedFloat64Array>().as_slice());
         return;
     }
@@ -617,7 +617,7 @@ pub(crate) fn prepare(
         return m
             .call(
                 "batch_prepare",
-                &vslice![s, c, delta, input, meta, row as i64, width as i64],
+                vslice![*s, *c, delta, *input, *meta, row as i64, width as i64],
             )
             .to();
     }
@@ -676,7 +676,7 @@ fn stock_prepare(
             } else if let Some(mut mode) = mode(m, number(s, "mode"))
                 && stock_mode(&mode).is_none()
             {
-                mode.call("_simulate", &vslice![s, c, delta, m]);
+                mode.call("_simulate", vslice![*s, *c, delta, *m]);
             }
             s.set("previous_buttons", &c.get("buttons"));
             bodies::end(&mut body);
@@ -687,7 +687,7 @@ fn stock_prepare(
     }
     let clocks = number(m, "batch_clocks");
     if width > 3 {
-        meta.call("set", &vslice![at + 3, clocks]);
+        meta.call("set", vslice![at + 3, clocks]);
     }
     if custom {
         inc(m, "custom_native_ticks");
@@ -718,7 +718,7 @@ fn stock_prepare(
         if states && (2..5).contains(&index) || index >= 11 && flags & 4 != 0 {
             continue;
         }
-        input.call("set", &vslice![(row * 27 + index) as i64, *value]);
+        input.call("set", vslice![(row * 27 + index) as i64, *value]);
     }
     READY
 }

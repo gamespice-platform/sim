@@ -222,7 +222,7 @@ impl Ground {
         } else {
             self.layer
                 .clone()
-                .call("use_key", vslice![player, held, delta])
+                .call("use_key", vslice![*player, held, delta])
                 .booleanize()
         };
         took && !busy(player)

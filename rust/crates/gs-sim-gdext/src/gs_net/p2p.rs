@@ -29,7 +29,7 @@ fn fail(host: &Obj, code: &str, text: &str) -> Variant {
     })
 }
 fn seen(session: &Obj, id: &StringName) {
-    session.get("_last_seen").call("set", vslice![id, time()]);
+    session.get("_last_seen").call("set", vslice![*id, time()]);
 }
 fn settle(session: &mut Obj) {
     let Some(mut lobby) = obj(session, "lobby") else {

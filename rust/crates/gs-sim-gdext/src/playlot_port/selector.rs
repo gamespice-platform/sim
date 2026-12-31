@@ -103,7 +103,7 @@ pub(super) fn press(client: &mut Obj) {
         .and_then(|shown| child(&shown, "settings"))
         .and_then(|mut settings| {
             let id = StringName::from("multitool_hold_seconds");
-            super::number(&settings.call("get_float", &vslice![id, HOLD_SECONDS]))
+            super::number(&settings.call("get_float", vslice![id, HOLD_SECONDS]))
         })
         .unwrap_or(HOLD_SECONDS);
     set_flag(client, "_multi_held", true);

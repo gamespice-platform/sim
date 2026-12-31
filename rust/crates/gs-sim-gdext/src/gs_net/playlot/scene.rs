@@ -68,7 +68,7 @@ fn remove(node: Obj) {
 fn toy(bridge: &mut Obj, toy: Option<Obj>, parent: &Obj, id: i64) -> Option<Obj> {
     if BASE.own(bridge) & 1 != 0 {
         return bridge
-            .call("_toy_entity", vslice![toy, parent, id])
+            .call("_toy_entity", vslice![toy, *parent, id])
             .try_to()
             .ok();
     }
@@ -236,7 +236,7 @@ fn register_toys(bridge: &mut Obj) {
 }
 fn behaviour(bridge: &mut Obj, def: Option<&Obj>) -> Option<Obj> {
     if BASE.own(bridge) & 16 != 0 {
-        return bridge.call("_behaviour_for", vslice![def]).try_to().ok();
+        return bridge.call("_behaviour_for", vslice![def.cloned()]).try_to().ok();
     }
     let meta = def.map_or_else(VarDictionary::new, |def| def.get("meta").to());
     let kind = meta
@@ -253,7 +253,7 @@ fn behaviour(bridge: &mut Obj, def: Option<&Obj>) -> Option<Obj> {
 }
 fn arrived(bridge: &mut Obj, id: i64, net: Option<&Obj>) {
     if BRIDGE.own(bridge) & 2 != 0 {
-        bridge.call("_mirror_arrived", vslice![id, net]);
+        bridge.call("_mirror_arrived", vslice![id, net.cloned()]);
         return;
     }
     if let Some(net) = net {
@@ -268,7 +268,7 @@ fn arrived(bridge: &mut Obj, id: i64, net: Option<&Obj>) {
 }
 pub(super) fn apply_prop(bridge: &mut Obj, info: &VarDictionary) {
     if BRIDGE.own(bridge) & 1 != 0 {
-        bridge.call("_apply_prop", vslice![info]);
+        bridge.call("_apply_prop", vslice![*info]);
         return;
     }
     if !info.get("ok").is_some_and(|v| v.booleanize()) {
@@ -334,12 +334,12 @@ pub(super) fn apply_prop(bridge: &mut Obj, info: &VarDictionary) {
     if let Some(def) = def.as_ref() {
         static PROP: Stock = Stock::new("playlot_prop.gd", &[]);
         if PROP.extends(&body) {
-            body.call("configure", vslice![def]);
+            body.call("configure", vslice![*def]);
         }
         if let Some(mut stack) = obj(&game, "player_stack")
             && let Some(mut factory) = obj(bridge, "Playlot")
         {
-            let layer = factory.call("layer_for", vslice![def, false]);
+            let layer = factory.call("layer_for", vslice![*def, false]);
             stack.call("classify", vslice![body, layer]);
         }
     } else if let Some(waves) = waves.as_mut() {

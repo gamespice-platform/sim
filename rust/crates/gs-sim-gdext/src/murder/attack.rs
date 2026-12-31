@@ -245,7 +245,7 @@ fn spend(game: &Obj, by: &mut Obj, cooldown: f64) {
 /// Everybody else goes back to where `by` saw them until the target is chosen.
 fn rewind(game: &mut Obj, by: &Obj) {
     let at = if owns(game, UNLAG) {
-        game.call("unlag_tick_for", vslice![by]).to::<f64>()
+        game.call("unlag_tick_for", vslice![*by]).to::<f64>()
     } else {
         unlag_tick(game, by)
     };
@@ -331,7 +331,7 @@ fn tally(game: &Obj, what: usize, id: &Variant) {
     if PROGRESS.own(&progress) & (1 << what) != 0 {
         progress.call(method, std::slice::from_ref(id));
     } else if PROGRESS.extends(&progress) {
-        progress.call("record", vslice![id, StringName::from(stat)]);
+        progress.call("record", vslice![*id, StringName::from(stat)]);
     }
 }
 
@@ -341,11 +341,11 @@ fn outcome(game: &Obj, id: &Variant, landed: bool) {
         return;
     };
     if PROGRESS.own(&progress) & 1 != 0 {
-        progress.call(RESULTS[0].0, vslice![id, landed]);
+        progress.call(RESULTS[0].0, vslice![*id, landed]);
     } else if PROGRESS.extends(&progress)
         && let Some(mut feed) = obj(&progress, "feed").and_then(|feed| obj(&feed, "native"))
     {
-        feed.call("outcome", vslice![id, "gun", landed]);
+        feed.call("outcome", vslice![*id, "gun", landed]);
     }
 }
 
@@ -379,7 +379,7 @@ fn shoot(game: &mut Obj, mut by: Obj) {
     };
     let to = match &hit {
         Some(hit) if owns(game, BODY) => {
-            game.call("body_position", vslice![hit]).to::<Vector3>() + CHEST
+            game.call("body_position", vslice![*hit]).to::<Vector3>() + CHEST
         }
         Some(hit) => body_position(game, hit) + CHEST,
         None => from + aim * wall as f32,

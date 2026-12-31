@@ -94,7 +94,7 @@ pub(crate) fn aim(fc: &Obj, from: Vector3, dir: Vector3, id: i64) -> VarDictiona
     if FC.own(fc) & 1 != 0 || !FC.extends(fc) {
         return fc
             .clone()
-            .call("aim_from", &vslice![from, dir, id])
+            .call("aim_from", vslice![from, dir, id])
             .try_to()
             .unwrap_or_default();
     }
@@ -139,7 +139,7 @@ fn press_stock(fc: &Obj, player: &Obj, id: i64) -> bool {
 
 pub(crate) fn press(fc: &mut Obj, player: &Obj, id: i64) -> bool {
     if FC.own(fc) & 4 != 0 || !FC.extends(fc) {
-        return fc.call("press_for", &vslice![player, id]).booleanize();
+        return fc.call("press_for", vslice![*player, id]).booleanize();
     }
     press_stock(fc, player, id)
 }

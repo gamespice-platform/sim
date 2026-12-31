@@ -259,7 +259,7 @@ pub(crate) fn hit(secondary: &mut Gd<Object>, strength: f64) {
     static SECONDARY: crate::stock::Stock =
         crate::stock::Stock::new("gs_humanoid_secondary.gd", &["hit", "_tune"]);
     if !SECONDARY.extends(secondary) || SECONDARY.own(secondary) != 0 {
-        secondary.call("hit", &vslice![strength]);
+        secondary.call("hit", vslice![strength]);
         return;
     }
     let Ok(mut native) = secondary.get("_native").try_to::<Gd<GSSimSecondary>>() else {

@@ -93,7 +93,7 @@ fn stock_toy_of(collider: &Obj) -> Option<Obj> {
 
 fn toy_of(toys: &mut Obj, collider: &Obj) -> Option<Obj> {
     if own(toys, TOY_OF) {
-        return toys.call("toy_of", vslice![collider]).try_to().ok();
+        return toys.call("toy_of", vslice![*collider]).try_to().ok();
     }
     stock_toy_of(collider)
 }
@@ -231,7 +231,7 @@ fn stock_shot(toys: &mut Obj, on: &Obj, point: Vector3, direction: Vector3, dama
     let speed = (damage * SHOT_SPEED_PER_DAMAGE).clamp(SHOT_SPEED.0, SHOT_SPEED.1);
     if own(toys, HIT) {
         return toys
-            .call("hit", vslice![on, point, direction, speed * mass])
+            .call("hit", vslice![*on, point, direction, speed * mass])
             .try_to()
             .unwrap_or(-1);
     }

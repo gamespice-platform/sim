@@ -58,7 +58,7 @@ impl INode for GSSimPlaylotConstraintsNode {
         if custom {
             for row in items.values_array().iter_shared() {
                 if object(&row).is_some_and(|con| con.get("kind").to::<i64>() == 2) {
-                    host.call("_hold_rope", &vslice![row, delta]);
+                    host.call("_hold_rope", vslice![row, delta]);
                 }
             }
         }
@@ -97,7 +97,7 @@ impl GSSimPlaylotShotSoundNode {
         if !node.is_inside_tree() || !flag(&fx, "layered_shots") {
             return false;
         }
-        let class = zee("zee_sound_class", &vslice![&id, &kind]);
+        let class = zee("zee_sound_class", vslice![id, kind]);
         let stock = zee("zee_layer_class", std::slice::from_ref(&class));
         if stock.stringify().is_empty() {
             return false;
@@ -113,13 +113,13 @@ impl GSSimPlaylotShotSoundNode {
             .get_viewport()
             .and_then(|view| view.get_camera_3d())
             .map_or(at, |camera| camera.get_global_position());
-        if !zee("zee_layer_fire", &vslice![layers, class, at, ear]).booleanize() {
+        if !zee("zee_layer_fire", vslice![layers, class, at, ear]).booleanize() {
             return false;
         }
         node.set("_heard", &true.to_variant());
         let played = node.get("played").to::<i64>() + 1;
         node.set("played", &played.to_variant());
-        fx.emit_signal("heard", &[zee("zee_stream", &vslice![&id, &kind])]);
+        fx.emit_signal("heard", &[zee("zee_stream", vslice![id, kind])]);
         true
     }
 }

@@ -142,7 +142,7 @@ impl GSSimPlaylotShots {
                 };
                 let at = super::vector(&state, "position") + Vector3::UP * lift as f32;
                 let entity = layer.clone().call(&k._entity, std::slice::from_ref(&id));
-                let took = drops.call(&k.take_for, &vslice![hands, at, entity]);
+                let took = drops.call(&k.take_for, vslice![hands, at, entity]);
                 if took.booleanize() {
                     let gun: VarDictionary = read(&hands, &k.state);
                     write(&mut hands, &k.state, VarDictionary::new());

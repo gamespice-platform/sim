@@ -82,7 +82,7 @@ fn passes(combat: &mut Gd<Object>, spawn: &Gd<Object>) -> Option<AnyArray> {
     return crate::gs_combat::resolve::bullets::passes(combat, &shot);
     #[cfg(not(feature = "weapon"))]
     combat
-        .call("pass_through_sets", &vslice![shot])
+        .call("pass_through_sets", vslice![shot])
         .try_to()
         .ok()
 }

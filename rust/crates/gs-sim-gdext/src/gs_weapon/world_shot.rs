@@ -368,7 +368,7 @@ fn world_action(model: &mut Gd<Node3D>, throwing: bool, k: &Keys) {
         if lob && person.has_method("throw_release") {
             person.call("throw_release", &[]);
         } else {
-            person.call("swing", &vslice![StringName::from("slash")]);
+            person.call("swing", vslice![StringName::from("slash")]);
         }
     }
 }
@@ -667,7 +667,7 @@ fn length(art: &Gd<Object>, forward: Vector3, k: &Keys) -> f64 {
     let found = godot::tools::try_load::<Script>(MODELS)
         .ok()
         .map_or(0.0, |mut models| {
-            crate::game_frame::float(&models.call(&k.muzzle_distance, &vslice![path, forward]))
+            crate::game_frame::float(&models.call(&k.muzzle_distance, vslice![path, forward]))
         });
     if found > 0.0 {
         LENGTHS.with_borrow_mut(|lengths| lengths.insert(key, found));

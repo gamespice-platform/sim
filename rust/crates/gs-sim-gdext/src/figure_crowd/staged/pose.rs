@@ -71,7 +71,7 @@ pub(super) fn worn(k: &Kit, f: &Script) {
     if let Ok(mut node) = worn.clone().try_cast::<Node3D>() {
         crate::worn_pose::copy::follow(&mut node, skeleton);
     } else if WORN.own(&worn) != 0 {
-        worn.call("follow", &vslice![skeleton]);
+        worn.call("follow", vslice![skeleton]);
     }
 }
 

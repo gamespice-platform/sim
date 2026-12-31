@@ -104,7 +104,7 @@ fn note(client: &Obj, kind: i64, data: &VarDictionary) {
         return;
     };
     if HUD.own(&hud) & 1 != 0 {
-        hud.call("note", vslice![kind, data]);
+        hud.call("note", vslice![kind, *data]);
         return;
     }
     if !matches!(kind, 9 | 10) {

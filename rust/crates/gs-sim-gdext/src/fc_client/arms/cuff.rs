@@ -226,7 +226,7 @@ pub(super) fn fit(script: &Gd<Object>, mesh: &Hand, sk: &mut Bones) -> Option<i3
     sk.set_bone_pose_scale(index, Vector3::new(girth, script.get("length").to(), girth));
     skin.call(
         "add_named_bind",
-        &vslice![StringName::from("Cuff"), Transform3D::IDENTITY],
+        vslice![StringName::from("Cuff"), Transform3D::IDENTITY],
     );
     drawn.set_skin(&skin);
     drawn.set_mesh(&weighted);

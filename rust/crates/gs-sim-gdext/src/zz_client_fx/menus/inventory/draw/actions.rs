@@ -50,15 +50,15 @@ pub(super) fn options(row: Option<&Item>, held: &StringName) -> Vec<(i64, String
 pub(super) fn act(menu: &mut Obj, action: i64, id: &StringName) {
     match action {
         0 => {
-            menu.emit_signal("equip_requested", vslice![id]);
+            menu.emit_signal("equip_requested", vslice![*id]);
         }
         1 => {
-            menu.emit_signal("drop_requested", vslice![id]);
+            menu.emit_signal("drop_requested", vslice![*id]);
         }
         _ => {
             menu.emit_signal(
                 "assign_requested",
-                vslice![id, if action == 2 { 0 } else { action }],
+                vslice![*id, if action == 2 { 0 } else { action }],
             );
         }
     }
@@ -76,7 +76,7 @@ pub(super) fn fit_item(
         && let Some(fit) = fitting(menu, row)
         && text(crate::zz_asks::dict(&fit, "_fitted").get(mount)) != *attachment
     {
-        menu.emit_signal("fit_requested", vslice![id, mount, attachment]);
+        menu.emit_signal("fit_requested", vslice![*id, *mount, *attachment]);
     }
     refresh_now(menu);
 }
@@ -165,19 +165,19 @@ fn drop_item(menu: &mut Obj, id: &StringName, on: &str) {
     let items = carried(menu, &state);
     menu.set("_selected", &id.to_variant());
     if on == "pack" {
-        menu.emit_signal("assign_requested", vslice![id, 0]);
+        menu.emit_signal("assign_requested", vslice![*id, 0]);
     } else if let Some(target) = on.strip_prefix("row:") {
         reorder(menu, &items, id, target);
     } else if let Some(key) = on.strip_prefix("slot:").and_then(|n| n.parse::<i64>().ok()) {
         if named(id).is_some() || !items.iter().any(|item| item.id == *id && item.key == key) {
-            menu.emit_signal("assign_requested", vslice![id, key]);
+            menu.emit_signal("assign_requested", vslice![*id, key]);
         } else {
-            menu.emit_signal("equip_requested", vslice![id]);
+            menu.emit_signal("equip_requested", vslice![*id]);
         }
     }
     menu.set("_signature", &0i64.to_variant());
     if let Some(mut preview) = obj(menu, "_preview") {
-        preview.call_deferred("refresh_menu", vslice![menu]);
+        preview.call_deferred("refresh_menu", vslice![*menu]);
     }
 }
 

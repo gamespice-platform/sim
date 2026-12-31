@@ -22,7 +22,7 @@ const SAVED: [&str; 8] = [
 
 fn warn(message: &str, fields: &VarDictionary) {
     if let Some(mut log) = crate::zz_tick::global("GSLog") {
-        log.call("warn", vslice!["weather", message, fields]);
+        log.call("warn", vslice!["weather", message, *fields]);
     }
 }
 
@@ -35,7 +35,7 @@ impl GSSimWeather {
         }
         if let Some(mut reference) = held::<Object>(node, &k.environment_ref) {
             let found = reference
-                .call("resolve", vslice![node])
+                .call("resolve", vslice![*node])
                 .try_to::<Gd<Object>>()
                 .ok()
                 .filter(|answer| answer.get("ok").booleanize())

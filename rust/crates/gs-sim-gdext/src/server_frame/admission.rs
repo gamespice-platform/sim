@@ -192,14 +192,14 @@ fn guard(guard: &mut Obj, address: &GString, items: &PackedStringArray) -> Optio
     }
     let hooks = GUARD.own(guard);
     if if hooks & 2 != 0 {
-        guard.call("is_exempt", vslice![address]).booleanize()
+        guard.call("is_exempt", vslice![*address]).booleanize()
     } else {
         is_exempt(guard, address)
     } {
         return success(0i64.to_variant());
     }
     let current: i64 = if hooks & 4 != 0 {
-        guard.call("count_for", vslice![address, items]).to()
+        guard.call("count_for", vslice![*address, *items]).to()
     } else {
         count(address, items)
     };
@@ -297,7 +297,7 @@ fn check(bans: &mut Obj, key: &str) -> Option<Obj> {
 }
 fn check_address(bans: &mut Obj, address: &GString) -> Option<Obj> {
     if BAN.own(bans) & 4 != 0 {
-        return bans.call("check_address", vslice![address]).try_to().ok();
+        return bans.call("check_address", vslice![*address]).try_to().ok();
     }
     if address.is_empty() {
         return success(Variant::nil());
@@ -312,7 +312,7 @@ fn uid(session: &Obj) -> GString {
 }
 fn check_uid(bans: &mut Obj, uid: &GString) -> Option<Obj> {
     if BAN.own(bans) & 8 != 0 {
-        return bans.call("check_uid", vslice![uid]).try_to().ok();
+        return bans.call("check_uid", vslice![*uid]).try_to().ok();
     }
     if uid.is_empty() {
         return success(Variant::nil());
@@ -324,7 +324,7 @@ fn denied(result: &Obj) -> bool {
 }
 fn check_session(bans: &mut Obj, session: &Obj) -> Option<Obj> {
     if BAN.own(bans) & 16 != 0 {
-        return bans.call("check_session", vslice![session]).try_to().ok();
+        return bans.call("check_session", vslice![*session]).try_to().ok();
     }
     let address = session.get("address").stringify();
     let result = check_address(bans, &address)?;
@@ -366,7 +366,7 @@ fn admission(server: &mut Obj, address: &GString, session: Option<&Obj>) -> Opti
             moderation::admission(&mut source, &uid, address)
         } else if source.has_method("check_admission") {
             source
-                .call("check_admission", vslice![uid, address])
+                .call("check_admission", vslice![uid, *address])
                 .try_to::<Obj>()
                 .ok()
                 .filter(|v| v.has_method("value_or"))
@@ -395,7 +395,7 @@ fn admission(server: &mut Obj, address: &GString, session: Option<&Obj>) -> Opti
             session_api::addresses(server)
         };
         let result = if GUARD.own(&limit) & 1 != 0 {
-            limit.call("check", vslice![address, used]).try_to().ok()
+            limit.call("check", vslice![*address, used]).try_to().ok()
         } else {
             guard(&mut limit, address, &used)
         }?;

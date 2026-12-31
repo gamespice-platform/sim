@@ -55,7 +55,7 @@ pub(super) fn apply_weather(game: &mut Obj, data: &VarDictionary) {
 }
 pub(super) fn hello(bridge: &mut Obj, data: &VarDictionary) {
     if WIRE.own(bridge) & 2 != 0 {
-        bridge.call("_apply_hello", vslice![data]);
+        bridge.call("_apply_hello", vslice![*data]);
         return;
     }
     let Some(mut game) = obj(bridge, "game") else {
@@ -147,7 +147,7 @@ pub(super) fn admit(bridge: &mut Obj, peer: i64) {
         && let Some(native) = obj(&game, "_native_tick")
     {
         let callback =
-            Callable::from_object_method(&native, "wire_disaster").bind(&vslice![peer, bridge]);
+            Callable::from_object_method(&native, "wire_disaster").bind(vslice![peer, *bridge]);
         disasters.call("send_snapshot", vslice![callback]);
     }
     for (route, raw) in dict(&game, "routes").iter_shared() {

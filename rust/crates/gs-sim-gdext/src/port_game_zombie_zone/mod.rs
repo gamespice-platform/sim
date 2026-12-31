@@ -96,7 +96,7 @@ pub(crate) fn is_melee(sounds: &mut Obj, id: &StringName) -> bool {
     }
     match dict(sounds, "_classes").get(&id.to_variant()) {
         Some(kind) => matches!(kind.stringify().to_string().as_str(), "swing" | "bash"),
-        None => sounds.call("is_melee", vslice![id]).booleanize(),
+        None => sounds.call("is_melee", vslice![*id]).booleanize(),
     }
 }
 

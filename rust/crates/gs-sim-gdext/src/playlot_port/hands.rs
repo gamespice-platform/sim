@@ -612,5 +612,5 @@ pub(super) fn simulate(rig: &mut Gd<Object>, command: Gd<Object>, tick: i64) -> 
             false,
         );
     }
-    object(&rig.call("simulate_tick", &vslice![command, tick]))
+    object(&rig.call("simulate_tick", vslice![command, tick]))
 }

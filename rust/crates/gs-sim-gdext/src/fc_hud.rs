@@ -218,7 +218,7 @@ impl Frame {
         if let Some(scope) = scope.as_mut() {
             if let Some(hands) = &self.hands {
                 if SCOPE.own(scope) & 1 != 0 {
-                    scope.call("follow", vslice![hands]);
+                    scope.call("follow", vslice![*hands]);
                 } else {
                     crate::gs_weapon::scope_lens::GSSimScopeLens::follow_arena(
                         scope.clone(),

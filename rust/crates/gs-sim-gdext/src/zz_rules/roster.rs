@@ -134,7 +134,7 @@ pub(super) fn fill(module: &mut Obj) {
     }
     for _ in ids.len() as i64..target {
         let display = name(module, &players);
-        let Ok(bot) = bridge.call("add_bot", &vslice![display]).try_to::<Obj>() else {
+        let Ok(bot) = bridge.call("add_bot", vslice![display]).try_to::<Obj>() else {
             break;
         };
         ids.push(&bot.get("player_id").to::<StringName>());
@@ -146,7 +146,7 @@ pub(super) fn fill(module: &mut Obj) {
             .trim_start_matches('u')
             .parse::<i64>()
             .unwrap_or_default();
-        bridge.call("remove_player", &vslice![session]);
+        bridge.call("remove_player", vslice![session]);
     }
 }
 

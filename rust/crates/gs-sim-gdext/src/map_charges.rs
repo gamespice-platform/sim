@@ -103,7 +103,7 @@ fn announce(io: &mut Obj, node: &mut Obj, name: &str, actor: Variant) {
 
 pub(crate) fn touched(io: &mut Obj, node: &mut Obj, actor: Variant) -> bool {
     if BOMB.own(node) & 0x1e0f != 0 {
-        return node.call("touched", &vslice![io, actor, true]).booleanize();
+        return node.call("touched", vslice![*io, actor, true]).booleanize();
     }
     touch_stock(io, node, actor)
 }
@@ -152,7 +152,7 @@ pub(crate) fn hold(
     near: Option<Obj>,
 ) {
     if BOMB.own(node) & 16 != 0 {
-        node.call("hold", &vslice![io, user, actor, team, seconds, still]);
+        node.call("hold", vslice![*io, user, actor, team, seconds, still]);
         return;
     }
     hold_stock(io, node, user, actor, team, seconds, still, near)

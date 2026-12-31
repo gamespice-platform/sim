@@ -56,7 +56,7 @@ fn scheduler(brain: &Obj, release: bool) {
             return;
         }
     }
-    sched.call(if release { "unregister" } else { "wake" }, vslice![brain]);
+    sched.call(if release { "unregister" } else { "wake" }, vslice![*brain]);
 }
 
 fn leave(brain: &Obj) {
@@ -74,18 +74,18 @@ fn leave(brain: &Obj) {
             return;
         }
     }
-    squad.call("leave", vslice![brain]);
+    squad.call("leave", vslice![*brain]);
 }
 
 fn damaged_ai(brain: &mut Obj, amount: f64, by: &StringName) {
     if AI.own(brain) & 2 != 0 {
-        brain.call("_hurt_by", vslice![by, amount]);
+        brain.call("_hurt_by", vslice![*by, amount]);
     } else {
         super::leaves::hurt(brain, by, amount);
     }
     scheduler(brain, false);
     if AI.own(brain) & 4 != 0 {
-        brain.call("_npc_damaged", vslice![amount, by]);
+        brain.call("_npc_damaged", vslice![amount, *by]);
     }
 }
 
@@ -93,9 +93,9 @@ pub(crate) fn damaged(brain: &mut Obj, amount: f64, by: &StringName) {
     if AI.extends(brain) && AI.own(brain) & 1 == 0 {
         damaged_ai(brain, amount, by);
     } else if !BASE.extends(brain) || BASE.own(brain) & 1 != 0 {
-        brain.call("damaged", vslice![amount, by]);
+        brain.call("damaged", vslice![amount, *by]);
     } else if BASE.own(brain) & 8 != 0 {
-        brain.call("_npc_damaged", vslice![amount, by]);
+        brain.call("_npc_damaged", vslice![amount, *by]);
     }
 }
 
@@ -110,7 +110,7 @@ fn died_ai(brain: &Obj) {
 
 pub(crate) fn died(brain: &mut Obj, by: &StringName) {
     if !BASE.extends(brain) || BASE.own(brain) & 2 != 0 {
-        brain.call("died", vslice![by]);
+        brain.call("died", vslice![*by]);
         return;
     }
     if ZOMBIE.extends(brain) && ZOMBIE.own(brain) == 0 {
@@ -122,7 +122,7 @@ pub(crate) fn died(brain: &mut Obj, by: &StringName) {
     } else if AI.extends(brain) && AI.own(brain) & 16 == 0 {
         died_ai(brain);
     } else if BASE.own(brain) & 16 != 0 {
-        brain.call("_npc_died", vslice![by]);
+        brain.call("_npc_died", vslice![*by]);
     }
 }
 

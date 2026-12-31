@@ -33,11 +33,11 @@ fn now(station: &mut Obj) -> f64 {
 fn track(station: &Obj, id: &GString) -> Option<VarDictionary> {
     let mut library = obj(station, "library")?;
     let hooks = LIBRARY.own(&library);
-    if hooks & 2 != 0 && !library.call("has", vslice![id]).booleanize() {
+    if hooks & 2 != 0 && !library.call("has", vslice![*id]).booleanize() {
         return None;
     }
     if hooks & 1 != 0 {
-        let row = library.call("get_track", vslice![id]).to::<VarDictionary>();
+        let row = library.call("get_track", vslice![*id]).to::<VarDictionary>();
         return (!row.is_empty()).then_some(row);
     }
     library
@@ -121,7 +121,7 @@ fn next(station: &mut Obj) -> GString {
 fn rating(station: &Obj, id: &GString) -> VarDictionary {
     static RATINGS: Stock = Stock::new("gs_radio_station.gd", &["rating_of"]);
     if RATINGS.own(station) != 0 {
-        return station.clone().call("rating_of", vslice![id]).to();
+        return station.clone().call("rating_of", vslice![*id]).to();
     }
     let ratings = station
         .get("_ratings")

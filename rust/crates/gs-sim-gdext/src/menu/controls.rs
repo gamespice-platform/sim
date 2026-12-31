@@ -280,7 +280,7 @@ fn locked(screen: &mut Obj) -> bool {
 }
 fn over(screen: &mut Obj, id: &GString, item: &VarDictionary) -> i64 {
     if OFFER.own(screen) & 64 != 0 {
-        return screen.call("over_budget_by", vslice![id, item]).to();
+        return screen.call("over_budget_by", vslice![*id, *item]).to();
     }
     let budget = screen
         .get("offer")
@@ -447,7 +447,7 @@ fn handle(screen: &mut Obj, event: &Event, team_screen: bool) -> bool {
         LOADOUT.own(screen)
     };
     if hooks & 1 != 0 {
-        return screen.call("handle_key", vslice![event]).booleanize();
+        return screen.call("handle_key", vslice![*event]).booleanize();
     }
     if event.is_class("InputEventMouse") {
         return false;

@@ -109,7 +109,7 @@ pub(crate) fn gun_shot(gun: &StringName) -> Option<Obj> {
 
 pub(crate) fn register_gun(layers: &mut Obj, gun: &StringName) {
     if !HOOKS.extends(layers) || HOOKS.own(layers) & 2 != 0 {
-        layers.call("_register_gun", &vslice![gun]);
+        layers.call("_register_gun", vslice![*gun]);
         return;
     }
     let Some(shot) = gun_shot(gun) else { return };
@@ -122,7 +122,7 @@ pub(crate) fn register_gun(layers: &mut Obj, gun: &StringName) {
 
 pub(super) fn setup(layers: &mut Gd<Node>, bus: &StringName, first: bool) -> bool {
     if !HOOKS.extends(layers) || HOOKS.own(layers) & 1 != 0 {
-        return layers.call("setup", &vslice![bus, first]).booleanize();
+        return layers.call("setup", vslice![*bus, first]).booleanize();
     }
     setup_stock(layers, bus, first)
 }

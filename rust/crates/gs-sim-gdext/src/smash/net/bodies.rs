@@ -144,7 +144,7 @@ fn scene_path(game: &Obj, kind: &StringName, copter: bool) -> GString {
     };
     obj(game, owner)
         .and_then(|spawner| obj(&spawner, "catalogue"))
-        .and_then(|mut catalogue| catalogue.call(find, vslice![kind]).try_to::<Obj>().ok())
+        .and_then(|mut catalogue| catalogue.call(find, vslice![*kind]).try_to::<Obj>().ok())
         .map_or_else(GString::new, |def| def.get("scene_path").stringify())
 }
 

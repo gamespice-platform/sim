@@ -39,7 +39,7 @@ fn draw(boxes: &Obj, range: Vector2) -> f64 {
 
 fn span(boxes: &Obj, id: &StringName, key: &str, low: f64, high: f64) -> Vector2 {
     if BOXES.own(boxes) & 256 != 0 {
-        return boxes.clone().call("span", vslice![id, key, low, high]).to();
+        return boxes.clone().call("span", vslice![*id, key, low, high]).to();
     }
     loot::span(boxes, id, key, low, high)
 }
@@ -48,7 +48,7 @@ pub(crate) fn number(boxes: &Obj, id: &StringName, key: &str, low: f64, high: f6
     if BOXES.own(boxes) & 64 != 0 {
         return boxes
             .clone()
-            .call("number", vslice![id, key, low, high])
+            .call("number", vslice![*id, key, low, high])
             .to();
     }
     draw(boxes, span(boxes, id, key, low, high))
@@ -58,7 +58,7 @@ fn count(boxes: &Obj, id: &StringName, key: &str, low: i64, high: i64) -> i64 {
     if BOXES.own(boxes) & 128 != 0 {
         return boxes
             .clone()
-            .call("count", vslice![id, key, low, high])
+            .call("count", vslice![*id, key, low, high])
             .to();
     }
     let range = span(boxes, id, key, low as f64, high as f64);
@@ -72,7 +72,7 @@ fn count(boxes: &Obj, id: &StringName, key: &str, low: i64, high: i64) -> i64 {
 
 fn handler(boxes: &mut Obj, effect: &StringName) -> Option<Obj> {
     if BOXES.own(boxes) & 4 != 0 {
-        return as_obj(&boxes.call("_handler", vslice![effect]));
+        return as_obj(&boxes.call("_handler", vslice![*effect]));
     }
     let key = GString::from(effect);
     let mut handlers = dict(boxes, "_handlers");
@@ -94,7 +94,7 @@ fn duration(
     row: &VarDictionary,
 ) -> f64 {
     if BOXES.own(boxes) & 2 != 0 {
-        return boxes.call("roll_duration", vslice![id, effect]).to();
+        return boxes.call("roll_duration", vslice![*id, *effect]).to();
     }
     let mut spec = row.get("duration").map_or_else(
         || vdict! {"mode"=>"instant","min"=>0.,"max"=>0.},
@@ -118,7 +118,7 @@ fn duration(
                 }
             }
         } else if crate::zz_own::says_again(handler, &["duration"]) {
-            spec = handler.clone().call("duration", vslice![config, spec]).to();
+            spec = handler.clone().call("duration", vslice![*config, spec]).to();
         }
     }
     let mut lo = real(&at(&spec, "min"));
@@ -160,7 +160,7 @@ fn holders(
     if BOXES.own(boxes) & 32 != 0 {
         let who = if impact == "everyone" { "team" } else { "near" };
         return boxes
-            .call("_who", vslice![vdict! {"who"=>who,"radius"=>radius}, ctx])
+            .call("_who", vslice![vdict! {"who"=>who,"radius"=>radius}, *ctx])
             .to::<VarArray>()
             .iter_shared()
             .filter_map(|v| as_obj(&v))
@@ -181,7 +181,7 @@ fn holders(
 fn find(boxes: &mut Obj, effect: &StringName, who: &StringName) -> VarDictionary {
     if BOXES.own(boxes) & 16 != 0 {
         return boxes
-            .call("_find", vslice![GString::from(effect), who])
+            .call("_find", vslice![GString::from(effect), *who])
             .to();
     }
     list(boxes, "effects")
@@ -266,14 +266,14 @@ fn start(
         fx.set("until", -1.);
     } else if stacked {
         if crate::zz_own::says_again(handler, &["on_stack"]) {
-            handler.clone().call("on_stack", vslice![boxes, fx]);
+            handler.clone().call("on_stack", vslice![*boxes, *fx]);
         }
     } else if once::start(boxes, game, handler, fx, ctx, &id, &mut data) {
         return;
     } else if simple(boxes, game, handler, fx, ctx, &id, &mut data) {
         return;
     } else if crate::zz_own::says_again(handler, &["on_start"]) {
-        handler.clone().call("on_start", vslice![boxes, fx, ctx]);
+        handler.clone().call("on_start", vslice![*boxes, *fx, *ctx]);
     }
 }
 
@@ -538,7 +538,7 @@ pub(crate) fn activate(
     ctx: &VarDictionary,
 ) -> VarDictionary {
     if !BOXES.extends(boxes) || BOXES.own(boxes) & 1 != 0 {
-        return boxes.call("activate", vslice![effect, id, ctx]).to();
+        return boxes.call("activate", vslice![*effect, *id, *ctx]).to();
     }
     let Some(handler) = handler(boxes, effect) else {
         return VarDictionary::new();
@@ -579,7 +579,7 @@ pub(crate) fn activate(
             boxes
                 .call(
                     "_start_one",
-                    vslice![handler, effect, row, id, seconds, who, ctx, impact, reach],
+                    vslice![handler, *effect, row, *id, seconds, *who, *ctx, impact, reach],
                 )
                 .to::<VarDictionary>()
         } else {

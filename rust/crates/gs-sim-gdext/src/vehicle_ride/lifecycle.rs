@@ -17,7 +17,7 @@ static LIFE: Stock = Stock::new(
 );
 fn evacuate(spawner: &mut Obj, vehicle: &mut Obj) {
     if LIFE.own(spawner) & 16 != 0 {
-        spawner.call("_evacuate", vslice![vehicle]);
+        spawner.call("_evacuate", vslice![*vehicle]);
         return;
     }
     let Some(mut ride) = obj(spawner, "ride") else {
@@ -33,7 +33,7 @@ fn evacuate(spawner: &mut Obj, vehicle: &mut Obj) {
 }
 fn unbind(spawner: &mut Obj, vehicle: &mut Obj) {
     if LIFE.own(spawner) & 32 != 0 {
-        spawner.call("_unbind", vslice![vehicle]);
+        spawner.call("_unbind", vslice![*vehicle]);
         return;
     }
     if let Some(mut chassis) = obj(vehicle, "chassis") {
@@ -51,7 +51,7 @@ pub(super) fn remove_now(
     let hooks = LIFE.own(spawner);
     if hooks & 8 != 0 {
         return spawner
-            .call("_remove_now", vslice![vehicle, id, reason])
+            .call("_remove_now", vslice![*vehicle, id, *reason])
             .booleanize();
     }
     if !vehicle.get("occupants").to::<VarDictionary>().is_empty() {
@@ -62,7 +62,7 @@ pub(super) fn remove_now(
     if let Some(ids) = spawner.get("_by_owner").to::<VarDictionary>().get(&owner) {
         ids.call("erase", vslice![id]);
     }
-    spawner.emit_signal("removed", vslice![vehicle, reason]);
+    spawner.emit_signal("removed", vslice![*vehicle, *reason]);
     vehicle.set("alive", &false.to_variant());
     unbind(spawner, vehicle);
     let adopted = vehicle
@@ -79,7 +79,7 @@ pub(super) fn remove_now(
 pub(super) fn destroy_now(spawner: &mut Obj, vehicle: &mut Obj, id: i64, by: &StringName) -> bool {
     if LIFE.own(spawner) & 4 != 0 {
         return spawner
-            .call("_destroy_now", vslice![vehicle, id, by])
+            .call("_destroy_now", vslice![*vehicle, id, *by])
             .booleanize();
     }
     vehicle.set("health", &0f64.to_variant());
@@ -88,7 +88,7 @@ pub(super) fn destroy_now(spawner: &mut Obj, vehicle: &mut Obj, id: i64, by: &St
         &(whole(spawner, "destroy_count") + 1).to_variant(),
     );
     evacuate(spawner, vehicle);
-    spawner.emit_signal("destroyed", vslice![vehicle, by]);
+    spawner.emit_signal("destroyed", vslice![*vehicle, *by]);
     remove(spawner, id, &StringName::from("destroyed"), false)
 }
 pub(super) fn remove(spawner: &mut Obj, id: i64, reason: &StringName, destroy: bool) -> bool {
@@ -97,7 +97,7 @@ pub(super) fn remove(spawner: &mut Obj, id: i64, reason: &StringName, destroy: b
         return spawner
             .call(
                 if destroy { "destroy" } else { "remove" },
-                vslice![id, reason],
+                vslice![id, *reason],
             )
             .booleanize();
     }
@@ -135,7 +135,7 @@ pub(super) fn remove(spawner: &mut Obj, id: i64, reason: &StringName, destroy: b
 }
 pub(crate) fn damage(spawner: &mut Obj, id: i64, amount: f64, by: &StringName) -> f64 {
     if !LIFE.extends(spawner) || LIFE.own(spawner) & 256 != 0 {
-        return spawner.call("damage", vslice![id, amount, by]).to();
+        return spawner.call("damage", vslice![id, amount, *by]).to();
     }
     let Some(mut vehicle) = vehicle(spawner, id).filter(lives) else {
         return 0.;

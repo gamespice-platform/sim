@@ -42,7 +42,7 @@ impl GSSimZzHandsWatch {
         mut client: Obj,
     ) {
         if says_again(&client, &["_on_hit"]) {
-            client.call("_on_hit", &vslice![victim, amount, point, killed, headshot]);
+            client.call("_on_hit", vslice![victim, amount, point, killed, headshot]);
         } else {
             Self::hit_stock(client, victim, amount, point, killed, headshot);
         }
@@ -62,7 +62,7 @@ impl GSSimZzHandsWatch {
             if !HUD.extends(&hud) || HUD.own(&hud) != 0 {
                 hud.call(
                     "confirm_hit",
-                    &vslice![victim, amount, point, killed, headshot],
+                    vslice![victim, amount, point, killed, headshot],
                 );
             } else {
                 Self::marker(hud, victim, amount, point, killed, headshot);
@@ -70,7 +70,7 @@ impl GSSimZzHandsWatch {
         }
         let rig = obj(&client, "weapons");
         if says_again(&client, &["_draw_body_hit"]) {
-            client.call("_draw_body_hit", &vslice![rig, point]);
+            client.call("_draw_body_hit", vslice![rig, point]);
         } else {
             Self::draw_body_hit(client.clone(), rig, point);
         }
@@ -82,14 +82,14 @@ impl GSSimZzHandsWatch {
         if let Some(mut world) = obj(&client, "world_view") {
             if !killed {
                 if !WORLD.extends(&world) || WORLD.own(&world) & 2 != 0 {
-                    world.call("wound_near", &vslice![point]);
+                    world.call("wound_near", vslice![point]);
                 } else {
                     Self::wound_near(world.clone(), point);
                 }
             }
             if let Some(audio) = obj(&client, "audio") {
                 let kind = if !WORLD.extends(&world) || WORLD.own(&world) & 1 != 0 {
-                    world.call("kind_of", &vslice![victim]).to::<StringName>()
+                    world.call("kind_of", vslice![victim]).to::<StringName>()
                 } else {
                     world
                         .get("_zombies")
@@ -112,7 +112,7 @@ impl GSSimZzHandsWatch {
         if let (Some(camera), Some(mut blood)) = (camera, obj(&client, "blood")) {
             let from = camera.get_global_position();
             if !BLOOD.extends(&blood) || BLOOD.own(&blood) != 0 {
-                blood.call("on_body_hit", &vslice![victim, point, from]);
+                blood.call("on_body_hit", vslice![victim, point, from]);
             } else {
                 Self::blood(blood, victim, point, from, 4.0);
             }
@@ -133,7 +133,7 @@ impl GSSimZzHandsWatch {
             if let Some(mut view) = hit {
                 static VIEW: Stock = Stock::new("zz_zombie_view.gd", &["wound_at"]);
                 if !VIEW.extends(&view) || VIEW.own(&view) != 0 {
-                    view.call("wound_at", &vslice![point]);
+                    view.call("wound_at", vslice![point]);
                 } else {
                     Self::wound(view, point, 0.09);
                 }
@@ -201,7 +201,7 @@ impl GSSimZzHandsWatch {
         };
         static SPLATS: Stock = Stock::new("gs_fx_blood.gd", &["splat_at"]);
         if !SPLATS.extends(&blood) || SPLATS.own(&blood) != 0 {
-            blood.call("splat_at", &vslice![point, normal]);
+            blood.call("splat_at", vslice![point, normal]);
         } else {
             crate::gs_fx::blood::splat_at(&mut blood, point, normal, 60.0);
         }
@@ -252,7 +252,7 @@ impl GSSimZzHandsWatch {
                 crate::gs_fx::desk::GSSimFxDesk::spawn_on(desk.clone(), id.clone(), at, true)
                     .is_some()
             } else {
-                !fx.call("spawn_decal", &vslice![id, at]).is_nil()
+                !fx.call("spawn_decal", vslice![id, at]).is_nil()
             };
             if made {
                 placed += 1;
@@ -283,7 +283,7 @@ impl GSSimZzHandsWatch {
         {
             crate::gs_weapon::zee::fx::body_hit(&mut node, point, point - from);
         } else if fx.has_method("play_body_hit") {
-            fx.call("play_body_hit", &vslice![point, point - from]);
+            fx.call("play_body_hit", vslice![point, point - from]);
         }
     }
 }
@@ -292,7 +292,7 @@ fn sound(mut audio: Obj, kind: StringName, point: Vector3, killed: bool, headsho
     let hooks = AUDIO.own(&audio);
     if killed {
         if !AUDIO.extends(&audio) || hooks & 1 != 0 {
-            audio.call("gore_at", &vslice![point, headshot]);
+            audio.call("gore_at", vslice![point, headshot]);
             return;
         }
         let sound = if headshot {
@@ -305,11 +305,11 @@ fn sound(mut audio: Obj, kind: StringName, point: Vector3, killed: bool, headsho
     }
     let hurt = StringName::from("hurt");
     if !AUDIO.extends(&audio) || hooks & 2 != 0 {
-        audio.call("cue_at", &vslice![kind, hurt, point, 0.8]);
+        audio.call("cue_at", vslice![kind, hurt, point, 0.8]);
         return;
     }
     let sound = if hooks & 4 != 0 {
-        audio.call("cue", &vslice![kind, hurt]).to::<StringName>()
+        audio.call("cue", vslice![kind, hurt]).to::<StringName>()
     } else {
         let cues = audio.get("_cues").to::<VarDictionary>();
         let Some(row) = cues.get(&kind) else { return };
@@ -348,5 +348,5 @@ fn play(audio: &mut Obj, id: StringName, point: Vector3, volume: f64) {
         desk.bind().play_at(&id, point, volume, 1.0);
         return;
     }
-    audio.call("at", &vslice![id, point, volume]);
+    audio.call("at", vslice![id, point, volume]);
 }

@@ -801,7 +801,7 @@ pub(super) fn unlocked(game: &mut Obj, key: &Variant, route: &StringName) -> boo
         return false;
     };
     if !GAME.extends(game) || GAME.own(game) != 0 || !BANK.extends(&bank) || BANK.own(&bank) != 0 {
-        return game.call("is_unlocked", vslice![key, route]).booleanize();
+        return game.call("is_unlocked", vslice![*key, *route]).booleanize();
     }
     if !crate::game_frame::obj(game, "config")
         .is_some_and(|config| config.get("levels_unlock_in_order").booleanize())

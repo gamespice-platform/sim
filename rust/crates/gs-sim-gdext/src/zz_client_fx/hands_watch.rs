@@ -137,7 +137,7 @@ pub(crate) fn held(who: &Obj) -> StringName {
 
 pub(crate) fn at(audio: &mut Obj, id: &StringName, where_: Vector3) -> bool {
     if says_again(audio, &["at"]) {
-        return audio.call("at", &vslice![id, where_]).to::<i64>() != 0;
+        return audio.call("at", vslice![*id, where_]).to::<i64>() != 0;
     }
     let Some(mut manager) = object(audio.get("manager")) else {
         return false;
@@ -149,14 +149,14 @@ pub(crate) fn at(audio: &mut Obj, id: &StringName, where_: Vector3) -> bool {
         return desk.bind().play_at(id, where_, 1.0, 1.0) != 0;
     }
     manager
-        .call("play_at", &vslice![id, where_, 1.0])
+        .call("play_at", vslice![*id, where_, 1.0])
         .to::<i64>()
         != 0
 }
 
 fn shot(audio: &mut Obj, where_: Vector3, kind: i64, id: &StringName) {
     if says_again(audio, &["on_weapon"]) {
-        audio.call("on_weapon", &vslice![where_, kind, id]);
+        audio.call("on_weapon", vslice![where_, kind, *id]);
         return;
     }
     if kind != 2
@@ -187,7 +187,7 @@ fn shot(audio: &mut Obj, where_: Vector3, kind: i64, id: &StringName) {
 
 fn layered(shots: &mut Obj, id: &StringName, kind: i64, at: Vector3) -> bool {
     if says_again(shots, &["fire", "class_of"]) {
-        return shots.call("fire", &vslice![id, kind, at]).booleanize();
+        return shots.call("fire", vslice![*id, kind, at]).booleanize();
     }
     let Some(mut player) = object(shots.get("player")) else {
         return false;
@@ -235,14 +235,14 @@ fn layered(shots: &mut Obj, id: &StringName, kind: i64, at: Vector3) -> bool {
         return crate::shot_report::fire_layers(&player, &name, at, suppressed, 0.0);
     }
     player
-        .call("fire", &vslice![name, at, suppressed])
+        .call("fire", vslice![name, at, suppressed])
         .try_to::<Obj>()
         .is_ok_and(|result| result.get("ok").booleanize() && result.get("value").to::<i64>() > 0)
 }
 
 fn report(node: &mut Obj, who: &Obj, kind: i64) {
     if says_again(node, &["used_by"]) {
-        node.call("used_by", &vslice![who, kind]);
+        node.call("used_by", vslice![*who, kind]);
         return;
     }
     let Some(mut audio) = object(node.get("audio")) else {
@@ -252,13 +252,13 @@ fn report(node: &mut Obj, who: &Obj, kind: i64) {
     shot(&mut audio, who.get("global_position").to(), kind, &id);
     node.emit_signal(
         "heard",
-        &vslice![who.get("player_id"), StringName::from("use")],
+        vslice![who.get("player_id"), StringName::from("use")],
     );
 }
 
 fn dry(node: &mut Obj, who: &Obj) {
     if says_again(node, &["dry"]) {
-        node.call("dry", &vslice![who]);
+        node.call("dry", vslice![*who]);
         return;
     }
     let Ok(mut fx) = node.get("_fx").try_to::<Gd<Node3D>>() else {
@@ -272,7 +272,7 @@ fn dry(node: &mut Obj, who: &Obj) {
     );
     node.emit_signal(
         "heard",
-        &vslice![who.get("player_id"), StringName::from("dry")],
+        vslice![who.get("player_id"), StringName::from("dry")],
     );
 }
 
@@ -304,7 +304,7 @@ fn player(node: &Obj, id: &StringName) -> Option<Obj> {
 
 fn hit(node: &mut Obj, who: &Obj, point: Vector3) {
     if says_again(node, &["hit"]) {
-        node.call("hit", &vslice![who, point]);
+        node.call("hit", vslice![*who, point]);
         return;
     }
     hit_stock(node, who, point);
@@ -331,7 +331,7 @@ fn hit_stock(node: &mut Obj, who: &Obj, point: Vector3) {
         at(&mut audio, &StringName::from("zz_melee_hit"), point);
         node.emit_signal(
             "heard",
-            &vslice![who.get("player_id"), StringName::from("hit")],
+            vslice![who.get("player_id"), StringName::from("hit")],
         );
     }
 }
@@ -346,7 +346,7 @@ fn heard(node: &mut Obj, who: &Obj, was_hit: bool, point: Vector3) {
 
 fn change(node: &mut Obj, players: &AnyDictionary, id: Variant, held: StringName, what: i64) {
     if says_again(node, &["_on_change"]) {
-        node.call("_on_change", &vslice![id, held, what]);
+        node.call("_on_change", vslice![id, held, what]);
         return;
     }
     if watched(node, &id) == Some(true) {
@@ -371,7 +371,7 @@ fn change(node: &mut Obj, players: &AnyDictionary, id: Variant, held: StringName
             return;
         }
         if says_again(node, &["_draw"]) {
-            node.call("_draw", &vslice![id, who, held]);
+            node.call("_draw", vslice![id, who, held]);
             return;
         }
         Handling::Equip(def.is_some_and(|def| {
@@ -381,7 +381,7 @@ fn change(node: &mut Obj, players: &AnyDictionary, id: Variant, held: StringName
         }))
     } else {
         if says_again(node, &["_reload"]) {
-            node.call("_reload", &vslice![id, who, held, what == RELOAD_BEGAN]);
+            node.call("_reload", vslice![id, who, held, what == RELOAD_BEGAN]);
             return;
         }
         if def.is_some_and(|def| flag(&def, "reload_per_round")) {
@@ -394,7 +394,7 @@ fn change(node: &mut Obj, players: &AnyDictionary, id: Variant, held: StringName
         }
     };
     sounds::play(&mut fx, &held, who.get("global_position").to(), action);
-    node.emit_signal("heard", &vslice![id, StringName::from(stage)]);
+    node.emit_signal("heard", vslice![id, StringName::from(stage)]);
 }
 
 #[derive(GodotClass)]
@@ -461,7 +461,7 @@ impl GSSimZzHandsWatch {
             && let Some(who) = player(&client, &id)
         {
             if says_again(&hands, &["reported"]) {
-                hands.call("reported", &vslice![who, was_hit, point]);
+                hands.call("reported", vslice![who, was_hit, point]);
             } else {
                 heard(&mut hands, &who, was_hit, point);
             }
@@ -508,13 +508,13 @@ impl GSSimZzHandsWatch {
         if let Some(mut fx) = object(rig.get("_fx")) {
             fx.set(
                 "shot_sound",
-                &this.callable("muted").bind(&vslice![node]).to_variant(),
+                &this.callable("muted").bind(vslice![node]).to_variant(),
             )
         }
         let callback = if node.has_method("_on_own_used") {
-            node.callable("_on_own_used").bind(&vslice![camera, own])
+            node.callable("_on_own_used").bind(vslice![camera, own])
         } else {
-            this.callable("own_used").bind(&vslice![camera, own, node])
+            this.callable("own_used").bind(vslice![camera, own, node])
         };
         rig.connect("used", &callback);
     }
@@ -552,9 +552,9 @@ impl GSSimZzHandsWatch {
             return;
         };
         let callback = if node.has_method("_on_rig_used") {
-            node.callable("_on_rig_used").bind(&vslice![armed])
+            node.callable("_on_rig_used").bind(vslice![armed])
         } else {
-            this.callable("rig_used").bind(&vslice![armed, node])
+            this.callable("rig_used").bind(vslice![armed, node])
         };
         if rig.is_connected("used", &callback) {
             return;
@@ -562,9 +562,9 @@ impl GSSimZzHandsWatch {
         rig.connect("used", &callback);
         if let Some(mut arsenal) = object(rig.get("arsenal")) {
             let callback = if node.has_method("_on_rig_dry") {
-                node.callable("_on_rig_dry").bind(&vslice![armed])
+                node.callable("_on_rig_dry").bind(vslice![armed])
             } else {
-                this.callable("rig_dry").bind(&vslice![armed, node])
+                this.callable("rig_dry").bind(vslice![armed, node])
             };
             arsenal.connect("dry_used", &callback);
         }

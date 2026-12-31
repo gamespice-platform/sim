@@ -261,7 +261,7 @@ pub(super) fn pose_seconds(stage: &mut Obj, seconds: f64) {
     for row in changed.as_slice().chunks_exact(2) {
         let (lit, ready) = (row[1] & 1 != 0, row[1] & 2 != 0);
         if own {
-            stage.call("_draw_trap", &vslice![row[0], lit, ready]);
+            stage.call("_draw_trap", vslice![row[0], lit, ready]);
         } else if let Some(trap) = traps.get(row[0] as usize) {
             draw_trap(stage, &mut trap.to(), lit, ready);
         }
@@ -415,7 +415,7 @@ pub(super) fn button(stage: &mut Obj, player: &Obj, config: &Obj) -> Option<i64>
     if COURSE.own(stage) & 4 != 0 {
         return Some(
             stage
-                .call("button_for", &vslice![eyes, aim, reach, cone])
+                .call("button_for", vslice![eyes, aim, reach, cone])
                 .to(),
         );
     }
@@ -546,7 +546,7 @@ fn course(
                     2 => "trap",
                     _ => "pit",
                 };
-                game.call("_kill", &vslice![player, trap, StringName::from(why)]);
+                game.call("_kill", vslice![player, trap, StringName::from(why)]);
             }
             1 => {
                 sent(game, &doc, &id, player, side_of(sides, &id) == RUNNERS);
@@ -629,20 +629,20 @@ fn asked(
     let tick = i64::from(when.x);
     let entity = names.entity(&player);
     let at = state.get("position");
-    let near: i64 = stage.call("trap_around", &vslice![at, tick]).to();
+    let near: i64 = stage.call("trap_around", vslice![at, tick]).to();
     if near >= 0 {
         watch.bind_mut().note(entity, near as i32, tick);
     }
     let crouched = state.call("is_crouched", &[]);
-    let lethal: i64 = stage.call("lethal_at", &vslice![at, crouched, tick]).to();
+    let lethal: i64 = stage.call("lethal_at", vslice![at, crouched, tick]).to();
     // DrCourse.KILLED_BY_COURSE.
     if lethal >= 0 {
-        game.call("_kill", &vslice![player, lethal, StringName::from("trap")]);
+        game.call("_kill", vslice![player, lethal, StringName::from("trap")]);
     } else if lethal == -2 {
         let trap = watch
             .bind()
             .credited(entity, tick, i64::from(when.y));
-        game.call("_kill", &vslice![player, trap, StringName::from("pit")]);
+        game.call("_kill", vslice![player, trap, StringName::from("pit")]);
     } else if runs
         && stage.call("in_finish", &[at]).booleanize()
         && whole(game, "phase") >= 2

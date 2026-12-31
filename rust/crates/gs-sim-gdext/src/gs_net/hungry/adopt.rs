@@ -62,7 +62,7 @@ fn layout(world: &mut Obj, id: StringName) {
 }
 fn rules(world: &mut Obj, remote: &Obj) {
     if ADOPT.own(world) & 2 != 0 {
-        world.call("adopt_predicted", vslice![remote]);
+        world.call("adopt_predicted", vslice![*remote]);
         return;
     }
     if !["rush_multiplier", "frost_multiplier", "max_speed"]
@@ -172,7 +172,7 @@ pub(super) fn hello(
 }
 pub(super) fn shot(world: &mut Obj, shot: &Variant) {
     if ADOPT.own(world) & 4 != 0 {
-        world.call("adopt_projectile", vslice![shot]);
+        world.call("adopt_projectile", vslice![*shot]);
         return;
     }
     let Ok(projectile) = shot.try_to::<Obj>() else {

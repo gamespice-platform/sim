@@ -36,7 +36,7 @@ pub(super) fn try_drop(
     {
         return carry
             .clone()
-            .call("try_drop", &vslice![game, id, player])
+            .call("try_drop", vslice![*game, id, *player])
             .booleanize();
     }
     if !carry.get("drop_key").booleanize() || !game.get("is_authority").booleanize() {
@@ -60,7 +60,7 @@ pub(super) fn try_drop(
                 })
         })
     } else {
-        as_object(&ctf.call("carried_by", &vslice![key]))
+        as_object(&ctf.call("carried_by", vslice![key]))
     };
     let Some(mut flag) = held else { return false };
     let eye = super::who::muzzle(&mut player.clone());
@@ -72,7 +72,7 @@ pub(super) fn try_drop(
         return crate::gs_combat::resolve::bullets::world_hit(trace, from, dir, limit);
         #[cfg(not(feature = "weapon"))]
         {
-            let hit = as_object(&trace.clone().call("_world_ray", &vslice![from, dir, limit]))?;
+            let hit = as_object(&trace.clone().call("_world_ray", vslice![from, dir, limit]))?;
             (float(&hit.get("distance")) >= 0.0).then(|| vec3(&hit.get("point")))
         }
     };
@@ -92,7 +92,7 @@ pub(super) fn try_drop(
             return false;
         }
         crate::gs_objective::drive::drop_flag(&mut flag, at);
-    } else if !as_object(&flag.call("drop", &vslice![at]))
+    } else if !as_object(&flag.call("drop", vslice![at]))
         .is_some_and(|result| result.get("ok").booleanize())
     {
         return false;
@@ -107,7 +107,7 @@ pub(super) fn try_drop(
     let team = home_team(&mut flag);
     objectives
         .get("flag_motion")
-        .call("set", &vslice![team, velocity]);
+        .call("set", vslice![team, velocity]);
     true
 }
 

@@ -174,7 +174,7 @@ fn step(watch: &Obj, id: i64, verdict: &Obj) {
 
 fn fallen(horde: &mut Obj, npc: &Obj) {
     if HORDE.own(horde) != 0 {
-        horde.call("note_fallen", vslice![npc]);
+        horde.call("note_fallen", vslice![*npc]);
         return;
     }
     let body = obj(npc, "node").filter(|body| BODY.extends(body));

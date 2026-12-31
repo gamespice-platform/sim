@@ -210,7 +210,7 @@ pub(crate) fn heal(health: &mut Gd<Object>, amount: f64, source: i64) {
 pub(crate) fn armour(health: &mut Gd<Object>, amount: f64) {
     static HEALTH: Stock = Stock::new("gs_health.gd", &["add_armour"]);
     if !HEALTH.extends(health) || HEALTH.own(health) != 0 {
-        health.call("add_armour", &vslice![amount]);
+        health.call("add_armour", vslice![amount]);
         return;
     }
     if !health.get("alive").booleanize() || amount <= 0.0 {

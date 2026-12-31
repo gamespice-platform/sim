@@ -266,7 +266,7 @@ fn hold_stock(batch: &mut Gd<Object>, interpolator: &Gd<Object>, identity: &Gd<O
         never.set(net_id, true);
         return;
     }
-    let changed = Callable::from_object_method(batch, "_on_owner_changed").bind(&vslice![net_id]);
+    let changed = Callable::from_object_method(batch, "_on_owner_changed").bind(vslice![net_id]);
     let mut identity = identity.clone();
     if !identity.is_connected("owner_changed", &changed) {
         identity.connect("owner_changed", &changed);

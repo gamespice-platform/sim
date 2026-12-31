@@ -35,7 +35,7 @@ fn sum(window: &Obj, list: &mut VarArray, now: i64) -> f64 {
 }
 pub(super) fn clear(window: &mut Obj, subject: &GString) {
     if WINDOW.own(window) & 16 != 0 {
-        window.call("clear_subject", vslice![subject]);
+        window.call("clear_subject", vslice![*subject]);
         return;
     }
     table(window, "_entries").remove(subject);
@@ -71,14 +71,14 @@ fn sweep(window: &mut Obj, now: i64) {
 }
 fn count(window: &mut Obj, list: &mut VarArray, now: i64) -> f64 {
     if WINDOW.own(window) & 2 != 0 {
-        return window.call("_sum", vslice![list, now]).to();
+        return window.call("_sum", vslice![*list, now]).to();
     }
     sum(window, list, now)
 }
 pub(super) fn add(window: &mut Obj, subject: &GString, weight: f64) -> f64 {
     let hooks = WINDOW.own(window);
     if hooks & 1 != 0 {
-        return window.call("add", vslice![subject, weight]).to();
+        return window.call("add", vslice![*subject, weight]).to();
     }
     let now = ticks();
     if hooks & 4 != 0 {

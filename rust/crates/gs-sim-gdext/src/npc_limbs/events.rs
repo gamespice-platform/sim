@@ -55,10 +55,10 @@ fn draw(
             return joint;
         }
         if silent && limbs.get("_view_stumps").booleanize() {
-            return view.call("stump_limb", vslice![key, def]).to();
+            return view.call("stump_limb", vslice![*key, *def]).to();
         }
         if limbs.get("_view_severs").booleanize() {
-            return view.call("sever_limb", vslice![key, def, impulse]).to();
+            return view.call("sever_limb", vslice![*key, *def, impulse]).to();
         }
     }
     if let (Ok(sk), Ok(model)) = (
@@ -79,7 +79,7 @@ pub(super) fn sever(
     silent: bool,
 ) {
     if !LIMBS.extends(limbs) || LIMBS.own(limbs) & 4 != 0 {
-        limbs.call("sever", vslice![key, point, impulse, silent]);
+        limbs.call("sever", vslice![*key, point, impulse, silent]);
         return;
     }
     let mut gone = limbs.get("_gone").to::<VarDictionary>();
@@ -106,7 +106,7 @@ pub(super) fn sever(
     }
     limbs.emit_signal(
         "severed",
-        vslice![key, vdict! {"point"=>at,"impulse"=>impulse,"def"=>&def}],
+        vslice![*key, vdict! {"point"=>at,"impulse"=>impulse,"def"=>&def}],
     );
 }
 
@@ -120,7 +120,7 @@ fn body_severed(body: &mut Obj, limb: &StringName, info: &VarDictionary) {
         mask(&limbs)
     };
     body.set("limb_mask", &value.to_variant());
-    body.emit_signal("limb_severed", vslice![limb, info]);
+    body.emit_signal("limb_severed", vslice![*limb, *info]);
 }
 
 fn rest(view: &mut Obj, kind: &StringName, variant: i64) -> Variant {
@@ -130,7 +130,7 @@ fn rest(view: &mut Obj, kind: &StringName, variant: i64) -> Variant {
     {
         return crate::zz::view::build::rest(&mut class, kind, variant).to_variant();
     }
-    view.call("limb_rest", vslice![kind, variant])
+    view.call("limb_rest", vslice![*kind, variant])
 }
 
 pub(crate) fn attach(

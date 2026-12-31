@@ -265,7 +265,7 @@ fn centred(mesh: &Gd<Mesh>, xf: Transform3D) -> Option<Shape> {
             source.set(channel.ord() as usize, &Variant::nil());
         }
         let mut tool = SurfaceTool::new_gd();
-        tool.call("create_from_arrays", &vslice![source]);
+        tool.call("create_from_arrays", vslice![source]);
         tool.call("deindex", &[]);
         tool.call("index", &[]);
         let mut arrays = tool.call("commit_to_arrays", &[]).to::<VarArray>();

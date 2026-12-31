@@ -182,7 +182,7 @@ fn pilot(
         pilot.set("reference_yaw", &course.get("start_yaw"));
         pilot.set("score", &course.get("score"));
     } else {
-        host.clone().call("pilot_setup", vslice![&pilot, ep]);
+        host.clone().call("pilot_setup", vslice![pilot, *ep]);
     }
     let rows = entries(
         ep,
@@ -271,7 +271,7 @@ fn landing(host: &Obj, state: &Obj, ep: &Obj, event: i64) -> i64 {
         };
     }
     host.clone()
-        .call("landing", vslice![state, event, ep])
+        .call("landing", vslice![*state, event, *ep])
         .try_to()
         .unwrap_or_default()
 }
@@ -353,7 +353,7 @@ fn open_loop(harvest: &Obj, ep: &Obj, state: &Obj, hold: i64, count: i64) -> i64
                 host.clone()
                     .call(
                         "replay_command",
-                        vslice![&sim, PackedFloat32Array::from(action), state],
+                        vslice![sim, PackedFloat32Array::from(action), *state],
                     )
                     .try_to()
                     .ok()
@@ -373,7 +373,7 @@ fn open_loop(harvest: &Obj, ep: &Obj, state: &Obj, hold: i64, count: i64) -> i64
 pub(crate) fn pilot_command(pilot: &Obj, state: &Obj) -> Option<Obj> {
     static PILOT: Stock = Stock::new("gs_bot_surf_pilot.gd", &["command", "action"]);
     if !stock(pilot, &PILOT) {
-        return pilot.clone().call("command", vslice![state]).try_to().ok();
+        return pilot.clone().call("command", vslice![*state]).try_to().ok();
     }
     command_stock(pilot, state)
 }
@@ -454,7 +454,7 @@ fn perturb(host: &Obj, state: &Obj, job: &Obj, cfg: &Obj) -> Option<Obj> {
     if !stock(host, &HOST) {
         return host
             .clone()
-            .call("perturb", vslice![state, &rng, metres, speed])
+            .call("perturb", vslice![*state, rng, metres, speed])
             .try_to()
             .ok();
     }
@@ -539,7 +539,7 @@ fn one(
     } else {
         let Some(state) = host
             .clone()
-            .call("replay_start", vslice![ep])
+            .call("replay_start", vslice![*ep])
             .try_to::<Obj>()
             .ok()
         else {

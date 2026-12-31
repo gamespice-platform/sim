@@ -217,7 +217,7 @@ impl Frame {
             if words.is_empty() {
                 prompt.call("clear", &[]);
             } else {
-                prompt.call("show_prompt", &vslice![words, key]);
+                prompt.call("show_prompt", vslice![words, key]);
             }
         } else {
             change(
@@ -240,7 +240,7 @@ impl Frame {
         };
         let low = (self.kind == Kind::Course || running) && self.left <= 10.0;
         if SCORE.own(&strip) & 1 != 0 {
-            strip.call("show_clock", &vslice![value, low, caption, mode]);
+            strip.call("show_clock", vslice![value, low, caption, mode]);
         } else {
             change(
                 &mut strip,
@@ -333,7 +333,7 @@ impl Frame {
             ),
         };
         if hooks & 2 != 0 {
-            strip.call("show_scores", &vslice![left, right, a, b, first, second]);
+            strip.call("show_scores", vslice![left, right, a, b, first, second]);
         } else {
             change(
                 &mut strip,
@@ -409,7 +409,7 @@ impl Frame {
         let max = num(&health, "max_health").max(0.001);
         static VITALS: Stock = Stock::new("gs_vitals.gd", &["show_vitals"]);
         if VITALS.own(&vital) != 0 {
-            vital.call("show_vitals", &vslice![hp, max]);
+            vital.call("show_vitals", vslice![hp, max]);
             return;
         }
         if !flag(vital.upcast_ref(), "_primed") {

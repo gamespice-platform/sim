@@ -62,10 +62,10 @@ fn surface(
 ) {
     let mut tool = SurfaceTool::new_gd();
     for (part, at) in parts {
-        tool.call("append_from", &vslice![part, 0i64, xf * *at]);
+        tool.call("append_from", vslice![*part, 0i64, xf * *at]);
     }
     let index = mesh.get_surface_count();
-    tool.call("commit", &vslice![mesh]);
+    tool.call("commit", vslice![*mesh]);
     if mesh.get_surface_count() == index {
         return;
     }

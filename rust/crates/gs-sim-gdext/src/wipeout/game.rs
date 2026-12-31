@@ -60,7 +60,7 @@ fn clock(game: &mut Obj, delta: f64) {
     crate::round_clock::GSSimRoundClock::wipeout(game.clone(), delta, watch);
     #[cfg(not(feature = "survivors"))]
     if let Some(mut clock) = child(game, "_clock") {
-        clock.call("wipeout", &vslice![game, delta, watch]);
+        clock.call("wipeout", vslice![*game, delta, watch]);
     }
 }
 
@@ -115,7 +115,7 @@ fn roster(game: &Obj, delta: f64) {
     if AFTER.own(&after) != 0 || !AFTER.extends(&after) {
         after.call(
             "step_roster",
-            &vslice![stage, game.get("players"), tick, delta],
+            vslice![stage, game.get("players"), tick, delta],
         );
     } else if let Ok(native) = after.get("_native").try_to::<Gd<GSSimWipeoutAfter>>() {
         native.bind().step_roster(after, stage, tick, delta);
@@ -230,7 +230,7 @@ fn thrown(game: &mut Obj) {
         };
         let by = info.at("by").to::<StringName>();
         if GAME.own(game) & 2048 != 0 {
-            game.call("_on_hit_by_thrown", &vslice![player, prop, by]);
+            game.call("_on_hit_by_thrown", vslice![player, prop, by]);
         } else {
             super::damage::impact(game, &player, &prop, by);
         }
@@ -301,7 +301,7 @@ fn combat(game: &Obj, tick: i64, delta: f64) {
         return;
     };
     if COMBAT.own(&manager) != 0 || !COMBAT.extends(&manager) {
-        manager.call("tick", &vslice![tick, delta]);
+        manager.call("tick", vslice![tick, delta]);
     } else if let Ok(table) = manager.get("_healths").try_to::<AnyDictionary>() {
         crate::gs_combat::healths::tick_all(table, tick, delta);
     }

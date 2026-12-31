@@ -98,10 +98,10 @@ impl GSSimWeaponTicks {
         lying.remove(drop_id);
         if taken {
             let mut picked = game.get("gungame_picked");
-            picked.call("set", &vslice![id, true]);
+            picked.call("set", vslice![id, true]);
             let mut counts = game.get("weapon_takes");
-            let count = counts.call("get", &vslice![id, 0i64]).to::<i64>();
-            counts.call("set", &vslice![id, count + 1]);
+            let count = counts.call("get", vslice![id, 0i64]).to::<i64>();
+            counts.call("set", vslice![id, count + 1]);
         }
     }
 
@@ -149,7 +149,7 @@ impl GSSimWeaponTicks {
         #[cfg(feature = "world_hold")]
         crate::gs_weapon::aw_build::equip(model.upcast_mut(), Some(art));
         #[cfg(not(feature = "world_hold"))]
-        model.call("equip", &vslice![art]);
+        model.call("equip", vslice![art]);
         script.set("equip_budget_usec", &budget);
         Some(model)
     }
@@ -170,7 +170,7 @@ impl GSSimWeaponTicks {
         #[cfg(feature = "world_hold")]
         crate::gs_weapon::hand_model::zee_world(model.upcast_mut(), Some(art));
         #[cfg(not(feature = "world_hold"))]
-        model.call("equip", &vslice![art]);
+        model.call("equip", vslice![art]);
         Some(model)
     }
 }

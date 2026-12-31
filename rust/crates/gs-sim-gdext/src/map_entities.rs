@@ -55,7 +55,7 @@ pub(crate) fn output(io: &mut Obj, node: &Obj, name: &str, actor: Variant, param
     if ENTITY.own(node) & 4 != 0 {
         return node
             .clone()
-            .call("fire", &vslice![io, name, actor, param])
+            .call("fire", vslice![*io, name, actor, param])
             .try_to()
             .unwrap_or(0);
     }
@@ -64,7 +64,7 @@ pub(crate) fn output(io: &mut Obj, node: &Obj, name: &str, actor: Variant, param
 
 pub(crate) fn event(io: &mut Obj, name: &str, data: VarDictionary) {
     if IO.own(io) & 16 != 0 {
-        io.call("event", &vslice![name, data]);
+        io.call("event", vslice![name, data]);
         return;
     }
     event_stock(io, name, data);
@@ -135,7 +135,7 @@ fn move_stock(io: &mut Obj, body: Variant, motion: Variant) {
 
 pub(crate) fn damage(io: &mut Obj, body: Variant, amount: f64, kind: &Variant, by: &Variant) {
     if IO.own(io) & 64 != 0 {
-        io.call("damage", &vslice![body, amount, kind, by]);
+        io.call("damage", vslice![body, amount, *kind, *by]);
         return;
     }
     damage_stock(io, body, amount, kind, by);
@@ -195,7 +195,7 @@ pub(crate) fn set_active(mut model: Gd<Node3D>, on: bool) {
 
 pub(crate) fn report(io: &mut Obj, node: &Obj, key: &str, value: Variant) {
     if IO.own(io) & 1 != 0 || !IO.extends(io) {
-        io.call("report_state", &vslice![node, key, value]);
+        io.call("report_state", vslice![*node, key, value]);
         return;
     }
     report_stock(io, node, key, value);
@@ -209,7 +209,7 @@ fn report_stock(io: &mut Obj, node: &Obj, key: &str, value: Variant) {
         && !crate::map_actions::view(node, key)
         && hooks & 32 != 0
     {
-        node.clone().call("_view_changed", &vslice![key, value]);
+        node.clone().call("_view_changed", vslice![key, value]);
     } else if key == "alive"
         && !value.booleanize()
         && let Ok(model) = node.get("node").try_to::<Gd<Node3D>>()
@@ -231,7 +231,7 @@ fn report_stock(io: &mut Obj, node: &Obj, key: &str, value: Variant) {
         }
     }
     let now = whole(io, "now");
-    io.emit_signal("state_changed", &vslice![node, key, value, now]);
+    io.emit_signal("state_changed", vslice![*node, key, value, now]);
     if flag(io, "record_history") {
         let entry = vdict! {"tick":now,"entity":&node.get("index"),"name":&node.get("targetname"),"key":key,"value":&value};
         if let Ok(mut history) = io.get("history").try_to::<VarArray>() {
@@ -383,7 +383,7 @@ pub(crate) fn reparent(io: &mut Obj, node: &mut Obj) {
 
 fn parent(io: &mut Obj, node: &mut Obj, param: &GString) {
     if ENTITY.own(node) & 128 != 0 {
-        node.call("set_parent", &vslice![io, param]);
+        node.call("set_parent", vslice![*io, *param]);
         return;
     }
     parent_stock(io, node, param);
@@ -403,7 +403,7 @@ fn parent_stock(io: &mut Obj, node: &mut Obj, param: &GString) {
 
 fn rename(io: &mut Obj, node: &mut Obj, name: &str) {
     if IO.own(io) & 8 != 0 || IO.own(io) & 256 != 0 {
-        io.call("rename", &vslice![node, name]);
+        io.call("rename", vslice![*node, name]);
         return;
     }
     rename_stock(io, node, name);
@@ -442,7 +442,7 @@ fn changed(io: &Obj) {
 
 fn add_output(io: &mut Obj, node: &mut Obj, param: &GString) {
     if ENTITY.own(node) & 512 != 0 {
-        node.call("add_output", &vslice![io, param]);
+        node.call("add_output", vslice![*io, *param]);
         return;
     }
     add_output_stock(io, node, param);
@@ -476,7 +476,7 @@ fn add_output_stock(io: &mut Obj, node: &mut Obj, param: &GString) {
     if key == "targetname" {
         rename(io, node, value);
     } else if ENTITY.own(node) & 1024 != 0 {
-        node.call("_key_changed", &vslice![io, key, value]);
+        node.call("_key_changed", vslice![*io, key, value]);
     }
 }
 
@@ -485,7 +485,7 @@ pub(crate) fn enable(io: &mut Obj, node: &mut Obj, on: bool) {
         return;
     }
     if ENTITY.own(node) & 8 != 0 {
-        node.call("set_enabled", &vslice![io, on]);
+        node.call("set_enabled", vslice![*io, on]);
         return;
     }
     enable_stock(io, node, on);
@@ -518,7 +518,7 @@ pub(crate) fn enabled_hooks(io: &mut Obj, node: &mut Obj, on: bool) {
             return;
         }
         if ENTITY.own(node) & 16 != 0 {
-            node.call("_enabled_changed", &vslice![io, on]);
+            node.call("_enabled_changed", vslice![*io, on]);
         }
     }
 }
@@ -581,7 +581,7 @@ pub(crate) fn accept(
 ) -> bool {
     if ENTITY.own(node) & 1 != 0 || !ENTITY.extends(node) {
         return node
-            .call("accept", &vslice![io, input, param, actor, caller])
+            .call("accept", vslice![*io, *input, *param, *actor, *caller])
             .booleanize();
     }
     accept_stock(io, node, input, param, actor, caller)
@@ -643,7 +643,7 @@ fn accept_stock(
     } else {
         ENTITY.own(node) & 2 != 0
             && node
-                .call("_input", &vslice![io, name, value, actor, caller])
+                .call("_input", vslice![*io, name, value, *actor, *caller])
                 .booleanize()
     };
     if handled {

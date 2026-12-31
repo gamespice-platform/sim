@@ -223,11 +223,11 @@ impl GSSimFcAirWire {
         side.set("_hooked", &true.to_variant());
         air.connect(
             "changed",
-            &Callable::from_object_method(&side, "_tell").bind(&vslice![0i64]),
+            &Callable::from_object_method(&side, "_tell").bind(vslice![0i64]),
         );
         air.connect(
             "disaster_said",
-            &Callable::from_object_method(&side, "_disaster_said").bind(&vslice![0i64]),
+            &Callable::from_object_method(&side, "_disaster_said").bind(vslice![0i64]),
         );
         tell(&mut side, 0);
     }
@@ -240,7 +240,7 @@ impl GSSimFcAirWire {
         tell(&mut side, peer_id);
         if let Some(mut manager) = obj(&air, "disasters").and_then(|d| obj(&d, "manager")) {
             let receive =
-                Callable::from_object_method(&side, "_disaster_said").bind(&vslice![peer_id]);
+                Callable::from_object_method(&side, "_disaster_said").bind(vslice![peer_id]);
             manager.call("send_snapshot", &[receive.to_variant()]);
         }
     }

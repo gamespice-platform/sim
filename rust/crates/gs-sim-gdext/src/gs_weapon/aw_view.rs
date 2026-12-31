@@ -104,7 +104,7 @@ pub(crate) fn drive_rig(
     if stock {
         GSSimRigPicture::drive_view(rig, look, speed, floor, crouch, strafe);
     } else {
-        rig.call("drive_view", &vslice![look, speed, floor, crouch, strafe]);
+        rig.call("drive_view", vslice![look, speed, floor, crouch, strafe]);
     }
 }
 
@@ -288,7 +288,7 @@ pub(crate) fn world_aiming(world: &mut Obj, on: bool) {
         }
         return;
     }
-    world.call("on_aiming", &vslice![on]);
+    world.call("on_aiming", vslice![on]);
 }
 
 pub(crate) fn inspect(world: &mut Obj, fraction: f64) {
@@ -314,7 +314,7 @@ pub(crate) fn inspect(world: &mut Obj, fraction: f64) {
         }
         return;
     }
-    world.call("on_inspect", &vslice![fraction]);
+    world.call("on_inspect", vslice![fraction]);
 }
 
 pub(crate) fn world_charge(world: &mut Obj, fraction: f64) {
@@ -327,7 +327,7 @@ pub(crate) fn world_charge(world: &mut Obj, fraction: f64) {
         super::charge::world(world, fraction);
         return;
     }
-    world.call("on_charge", &vslice![fraction]);
+    world.call("on_charge", vslice![fraction]);
 }
 
 pub(crate) fn art_table(rig: &Obj) -> Option<VarDictionary> {
@@ -348,7 +348,7 @@ pub(super) fn current_art(rig: &Obj, def: Option<&Obj>) -> Option<Obj> {
 
 pub(super) fn weapon_shown(rig: &mut Obj, id: StringName, def: Option<Obj>) {
     if !RIG.extends(rig) || RIG.own(rig) & 8 != 0 {
-        rig.call("_weapon_shown", &vslice![id, def]);
+        rig.call("_weapon_shown", vslice![id, def]);
         return;
     }
     if let Some(table) = art_table(rig) {
@@ -393,7 +393,7 @@ pub(super) fn stock_fitting(rig: &mut Obj, arsenal: &Obj) {
             super::aw_dress::set(&mut view, fit, false);
         }
         #[cfg(not(feature = "world_hold"))]
-        view.call("set_fitting", &vslice![fit]);
+        view.call("set_fitting", vslice![fit]);
     }
     if let Some(mut model) = world {
         #[cfg(feature = "world_hold")]
@@ -403,7 +403,7 @@ pub(super) fn stock_fitting(rig: &mut Obj, arsenal: &Obj) {
             super::aw_dress::set(&mut model, fit, true);
         }
         #[cfg(not(feature = "world_hold"))]
-        model.call("set_fitting", &vslice![fit]);
+        model.call("set_fitting", vslice![fit]);
     }
 }
 
@@ -427,7 +427,7 @@ pub(super) fn listen(rig: &mut Obj) -> Variant {
 
 pub(super) fn class_preset(rig: &mut Obj, b: &Obj, def: &Obj) -> Vector3 {
     if !RIG.extends(rig) || RIG.own(rig) & 32 != 0 {
-        return rig.call("_class_preset", &vslice![b, def]).to();
+        return rig.call("_class_preset", vslice![*b, *def]).to();
     }
     super::rig_hooks::GSSimRigHooks::class_preset(b.clone(), def.clone())
 }
@@ -559,7 +559,7 @@ pub(crate) fn model_fitting(world: &mut Obj, code: i64) {
         return;
     }
     if world_owns(world, 16) {
-        world.call("on_fitted", &vslice![code]);
+        world.call("on_fitted", vslice![code]);
         return;
     }
     stock_model_fitting(world, code);
@@ -581,7 +581,7 @@ pub(super) fn stock_model_fitting(world: &mut Obj, code: i64) {
         #[cfg(feature = "world_hold")]
         super::aw_dress::set(world, fit, true);
         #[cfg(not(feature = "world_hold"))]
-        world.call("set_fitting", &vslice![fit]);
+        world.call("set_fitting", vslice![fit]);
     }
 }
 
@@ -674,7 +674,7 @@ impl GSSimRigPicture {
             return;
         };
         if view_owns(&view, DRIVE) {
-            view.call("drive", &vslice![look, speed, floor, crouch, strafe]);
+            view.call("drive", vslice![look, speed, floor, crouch, strafe]);
         } else {
             drive(&mut view, look, speed, floor, crouch, strafe);
         }

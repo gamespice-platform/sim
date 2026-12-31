@@ -43,7 +43,7 @@ impl GSSimFcRecoil {
 
 fn label(hud: &mut Obj, weapon: &StringName) -> GString {
     if BASE.own(hud) & 2 != 0 {
-        return hud.call("cause_label", &vslice![weapon]).stringify();
+        return hud.call("cause_label", vslice![*weapon]).stringify();
     }
     crate::fc_tick::weapon_def(&weapon.to_variant()).map_or_else(
         || GString::from(weapon),
@@ -82,7 +82,7 @@ fn colour(hud: &Obj, key: &GString, me: &GString, team: i64) -> Color {
 
 pub(super) fn show(hud: &mut Obj, entry: Obj) {
     if !HUD.extends(hud) || HUD.own(hud) != 0 {
-        hud.call("show_kill", &vslice![entry]);
+        hud.call("show_kill", vslice![entry]);
     } else {
         show_stock(hud, entry);
     }
@@ -110,7 +110,7 @@ fn show_stock(hud: &mut Obj, entry: Obj) {
     if !ROW.extends(&feed) || ROW.own(&feed) != 0 {
         feed.call(
             "add_kill",
-            &vslice![name, by, cause, text, target, of, head, involved],
+            vslice![name, by, cause, text, target, of, head, involved],
         );
         return;
     }
@@ -145,7 +145,7 @@ fn add(
 
 pub(super) fn note(hud: &mut Obj, info: &VarDictionary, own: i64, name: GString) {
     if !BASE.extends(hud) || BASE.own(hud) & 1 != 0 {
-        hud.call("note_kill", &vslice![info, own, name]);
+        hud.call("note_kill", vslice![*info, own, name]);
     } else {
         note_stock(hud, info, own, name);
     }

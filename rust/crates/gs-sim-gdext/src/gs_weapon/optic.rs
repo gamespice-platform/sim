@@ -27,12 +27,12 @@ pub(super) fn rain() {
     optics.set("_rain_ready", &true.to_variant());
     RenderingServer::singleton().call(
         "global_shader_parameter_add",
-        &vslice![StringName::from("aw_rain"), 13i64, 0.0f64],
+        vslice![StringName::from("aw_rain"), 13i64, 0.0f64],
     );
 }
 fn shader(extra: &GString) -> Option<Gd<Shader>> {
     let cache = script(OPTICS)?.get("_shaders");
-    if let Ok(hit) = cache.call("get", &vslice![extra]).try_to() {
+    if let Ok(hit) = cache.call("get", vslice![*extra]).try_to() {
         return Some(hit);
     }
     rain();
@@ -42,7 +42,7 @@ fn shader(extra: &GString) -> Option<Gd<Shader>> {
     shader.set_code(&GString::from(
         format!("{}{extra}{}{}", source[0], source[1], source[2]).as_str(),
     ));
-    cache.call("set", &vslice![extra, shader]);
+    cache.call("set", vslice![*extra, shader]);
     Some(shader)
 }
 pub(super) fn window(
@@ -59,7 +59,7 @@ pub(super) fn window(
         "{}|{shape}|{density:.6}|{eye}|{up}|{one}|{quality}",
         box_.to_variant().stringify()
     );
-    if let Ok(hit) = cache.call("get", &vslice![key]).try_to() {
+    if let Ok(hit) = cache.call("get", vslice![key]).try_to() {
         return Some(hit);
     }
     let mut mat = ShaderMaterial::new_gd();
@@ -81,7 +81,7 @@ pub(super) fn window(
         mat.set_shader_parameter(key, &value);
     }
     mat.set_render_priority(if shape == 0 { 1 } else { 2 });
-    cache.call("set", &vslice![key, mat]);
+    cache.call("set", vslice![key, mat]);
     Some(mat)
 }
 fn pane(box_: Aabb, shape: i64, density: f64) -> Option<Pane> {
@@ -89,12 +89,12 @@ fn pane(box_: Aabb, shape: i64, density: f64) -> Option<Pane> {
 }
 pub(super) fn is_window(material: &Pane) -> bool {
     script(OPTICS).is_some_and(|s| {
-        s.get("_shaders").call("get", &vslice![""]) == material.get_shader().to_variant()
+        s.get("_shaders").call("get", vslice![""]) == material.get_shader().to_variant()
     })
 }
 pub(super) fn reveal(source: &Pane) -> Option<Pane> {
     let cache = script(OPTICS)?.get("_revealed");
-    if let Ok(hit) = cache.call("get", &vslice![source]).try_to() {
+    if let Ok(hit) = cache.call("get", vslice![*source]).try_to() {
         return Some(hit);
     }
     let mut seen = source.duplicate()?.try_cast::<ShaderMaterial>().ok()?;
@@ -104,7 +104,7 @@ pub(super) fn reveal(source: &Pane) -> Option<Pane> {
     seen.set_render_priority(127);
     hidden.set_render_priority(0);
     seen.set_meta("hidden_pass", &hidden.to_variant());
-    cache.call("set", &vslice![source, seen]);
+    cache.call("set", vslice![*source, seen]);
     Some(seen)
 }
 fn lit(source: &Gd<Material>, colour: Color, energy: f64) -> Mat {
@@ -122,7 +122,7 @@ fn lit(source: &Gd<Material>, colour: Color, energy: f64) -> Mat {
     if !mat.get("albedo_texture").is_nil()
         && let Some(mut tiers) = script(TIERS)
     {
-        tiers.call("register", &vslice![mat]);
+        tiers.call("register", vslice![mat]);
     }
     mat
 }
@@ -144,14 +144,14 @@ fn reticle() -> Option<Mat> {
 }
 fn marker(painted: &Mat) -> Option<Mat> {
     let cache = script(OPTICS)?.get("_markers");
-    if let Ok(hit) = cache.call("get", &vslice![painted]).try_to() {
+    if let Ok(hit) = cache.call("get", vslice![*painted]).try_to() {
         return Some(hit);
     }
     let mut mat = painted.duplicate()?.try_cast::<StandardMaterial3D>().ok()?;
     let mut colour = mat.get("albedo_color").to::<Color>();
     colour.a = 0.;
     mat.set_albedo(colour);
-    cache.call("set", &vslice![painted, mat]);
+    cache.call("set", vslice![*painted, mat]);
     Some(mat)
 }
 pub(super) fn restyle(root: &Model) {
@@ -181,7 +181,7 @@ pub(super) fn restyle(root: &Model) {
             ) {
                 continue;
             }
-            let copy = if let Ok(hit) = cache.call("get", &vslice![source]).try_to::<Gd<Material>>()
+            let copy = if let Ok(hit) = cache.call("get", vslice![source]).try_to::<Gd<Material>>()
             {
                 hit
             } else {
@@ -201,7 +201,7 @@ pub(super) fn restyle(root: &Model) {
                     pane.set_shader_parameter("one_sided", &false.to_variant());
                     pane.upcast()
                 };
-                cache.call("set", &vslice![source, copy]);
+                cache.call("set", vslice![source, copy]);
                 copy
             };
             mesh.set_surface_override_material(i, &copy);
@@ -356,7 +356,7 @@ fn paint(mat: &Gd<BaseMaterial3D>) -> f64 {
 fn toned(mat: &Mat) -> Option<Mat> {
     let cache = script(DRESS)?.get("_toned");
     let id = mat.instance_id().to_i64();
-    if let Ok(hit) = cache.call("get", &vslice![id]).try_to() {
+    if let Ok(hit) = cache.call("get", vslice![id]).try_to() {
         return Some(hit);
     }
     let mut copy = mat.duplicate()?.try_cast::<StandardMaterial3D>().ok()?;
@@ -397,7 +397,7 @@ fn toned(mat: &Mat) -> Option<Mat> {
     let k = kept as f32;
     copy.set_albedo(Color::from_rgba(c.r * k, c.g * k, c.b * k, c.a));
     copy.set_meta("src", &mat.to_variant());
-    cache.call("set", &vslice![id, copy]);
+    cache.call("set", vslice![id, copy]);
     Some(copy)
 }
 fn tone(part: &Model) -> i64 {

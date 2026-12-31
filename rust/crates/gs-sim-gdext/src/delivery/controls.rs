@@ -82,7 +82,7 @@ pub(super) fn show(client: &mut Obj, visible: bool) {
 }
 pub(super) fn notice(garage: &mut Obj, text: &GString) {
     if !GARAGE.extends(garage) || GARAGE.own(garage) & 2 != 0 {
-        garage.call("notice", vslice![text]);
+        garage.call("notice", vslice![*text]);
     } else if let Some(mut label) = obj(garage, "_notice").and_then(|n| n.try_cast::<Label>().ok())
     {
         label.set_text(text);

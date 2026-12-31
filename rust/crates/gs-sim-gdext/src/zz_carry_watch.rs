@@ -170,7 +170,7 @@ fn modifiers(watch: &GSSimZzCarryWatch, carry: &mut Obj, text: &str, effects: &A
         let count = watch.stacks(effects, &name);
         if count <= 0 {
             if CARRY.own(carry) & 4 != 0 {
-                carry.call("clear_modifier", &vslice![key]);
+                carry.call("clear_modifier", vslice![key]);
             } else if current.remove(&key).is_some() {
                 carry.emit_signal("changed", &[]);
             }
@@ -180,7 +180,7 @@ fn modifiers(watch: &GSSimZzCarryWatch, carry: &mut Obj, text: &str, effects: &A
         let limit = row[1].powf(count as f64);
         let extra = row[2] * count as f64;
         if CARRY.own(carry) & 2 != 0 {
-            carry.call("set_modifier", &vslice![key, factor, limit, extra]);
+            carry.call("set_modifier", vslice![key, factor, limit, extra]);
             continue;
         }
         let mut values = VarDictionary::new();
@@ -206,7 +206,7 @@ fn modifiers(watch: &GSSimZzCarryWatch, carry: &mut Obj, text: &str, effects: &A
             continue;
         }
         if CARRY.own(carry) & 4 != 0 {
-            carry.call("clear_modifier", &vslice![key]);
+            carry.call("clear_modifier", vslice![key]);
         } else if current.remove(&key).is_some() {
             carry.emit_signal("changed", &[]);
         }
@@ -295,7 +295,7 @@ pub(crate) fn weigh(game: &mut Obj, layer: &Obj, value: &Variant, arsenal: &Obj)
         return;
     };
     if !GAME.extends(game) || GAME.own(game) != 0 {
-        game.call("_weigh", &vslice![player, arsenal]);
+        game.call("_weigh", vslice![player, *arsenal]);
         return;
     }
     let Some(mut carry) = object(layer.get("carry")) else {
@@ -304,7 +304,7 @@ pub(crate) fn weigh(game: &mut Obj, layer: &Obj, value: &Variant, arsenal: &Obj)
     let enabled = carry.get("enabled").booleanize();
     let mut weight = crate::gs_weapon::carry::weight(arsenal);
     if LAYER.own(layer) & 2 != 0 {
-        weight = layer.clone().call("loaded", &vslice![player, arsenal]).to();
+        weight = layer.clone().call("loaded", vslice![player, *arsenal]).to();
     } else if enabled && let Some(kits) = object(layer.get("kits")) {
         for (count, price) in [("medkits", "weight_medkit"), ("pills", "weight_pills")] {
             weight += player.get(count).to::<i64>() as f64 * kits.get(price).to::<f64>().max(0.0);
@@ -321,7 +321,7 @@ pub(crate) fn weigh(game: &mut Obj, layer: &Obj, value: &Variant, arsenal: &Obj)
         motor.set("load_fraction", &fraction.to_variant());
     }
     let scale = if CARRY.own(&carry) & 1 != 0 {
-        carry.call("speed_scale", &vslice![weight, limit]).to()
+        carry.call("speed_scale", vslice![weight, limit]).to()
     } else if !enabled
         || carry.get("over_limit").to::<i64>() != 0
         || weight <= limit
@@ -356,7 +356,7 @@ pub(crate) fn weigh(game: &mut Obj, layer: &Obj, value: &Variant, arsenal: &Obj)
             {
                 crate::zz_modifiers::ZzModifiers::default().weight(&controller, scale);
             } else {
-                controller.call("set_weight_scale", &vslice![scale]);
+                controller.call("set_weight_scale", vslice![scale]);
             }
         }
     }

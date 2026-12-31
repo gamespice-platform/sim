@@ -47,7 +47,7 @@ fn killed(host: &mut Obj, key: GString, by: GString, local: bool) {
 }
 pub(crate) fn kill(host: &mut Obj, info: &Variant) {
     if !FC.extends(host) || FC.own(host) & 1 != 0 {
-        host.call("on_kill_event", vslice![info]);
+        host.call("on_kill_event", vslice![*info]);
         return;
     }
     let Ok(info) = info.try_to::<AnyDictionary>() else {

@@ -53,7 +53,7 @@ fn immunity(game: &Obj, entity: i64) {
 
 fn disarm(game: &mut Obj, player: &mut Obj) {
     if GAME.own(game) & 2 != 0 {
-        game.call("_disarm", vslice![player]);
+        game.call("_disarm", vslice![*player]);
         return;
     }
     let Some(mut node) = obj(player, "weapons").and_then(|rig| rig.try_cast::<Node>().ok()) else {
@@ -69,7 +69,7 @@ fn disarm(game: &mut Obj, player: &mut Obj) {
 
 pub(crate) fn equip(game: &mut Obj, player: &mut Obj, fresh: bool) {
     if !GAME.extends(game) || GAME.own(game) & 1 != 0 {
-        game.call("_equip", vslice![player, fresh]);
+        game.call("_equip", vslice![*player, fresh]);
         return;
     }
     disarm(game, player);

@@ -82,7 +82,7 @@ pub(crate) fn state(layer: &mut Obj, player: &Obj) -> VarDictionary {
     }
     let mut loaded = carry::weight(&arsenal);
     if LAYER.own(layer) & 4 != 0 {
-        loaded = layer.call("loaded", vslice![player, arsenal]).to();
+        loaded = layer.call("loaded", vslice![*player, arsenal]).to();
     } else if let Some(kits) = kits {
         loaded += int(player, "medkits") as f64 * num(&kits, "weight_medkit").max(0.);
         loaded += int(player, "pills") as f64 * num(&kits, "weight_pills").max(0.);
@@ -111,14 +111,14 @@ pub(crate) fn state(layer: &mut Obj, player: &Obj) -> VarDictionary {
 
 pub(crate) fn state_json(layer: &mut Obj, player: &Obj) -> GString {
     if !LAYER.extends(layer) || LAYER.own(layer) & 1 != 0 {
-        return layer.call("state_json", vslice![player]).to();
+        return layer.call("state_json", vslice![*player]).to();
     }
     Json::stringify(&state(layer, player).to_variant())
 }
 
 pub(crate) fn drop_overweight(game: &mut Obj, player: &Obj, id: &StringName) {
     if !GAME.extends(game) || GAME.own(game) != 0 {
-        game.call("_too_heavy", vslice![player, id]);
+        game.call("_too_heavy", vslice![*player, *id]);
         return;
     }
     let title = obj(player, "weapons")

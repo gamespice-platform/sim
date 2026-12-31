@@ -249,13 +249,13 @@ fn shots(
     if recoil.get("_id") != id.to_variant() {
         recoil.set("_id", &id.to_variant());
         if RECOIL.own(recoil) & 8 != 0 {
-            recoil.call("_new_weapon", vslice![id]);
+            recoil.call("_new_weapon", vslice![*id]);
         } else {
             recoil.get("_state").call("clear", &[]);
             if let Ok(on) = recoil.get("on_weapon").try_to::<Callable>()
                 && on.is_valid()
             {
-                on.call(vslice![id]);
+                on.call(vslice![*id]);
             }
         }
     }
@@ -306,7 +306,7 @@ impl GSSimFcKillScreen {
 }
 pub(super) fn fire(screen: &Script, aux: &PackedFloat32Array, cam: &Gd<Camera3D>, delta: f64) {
     if SCREEN.own(screen) & 4 != 0 {
-        screen.clone().call("_fire", vslice![aux, cam, delta]);
+        screen.clone().call("_fire", vslice![*aux, *cam, delta]);
         return;
     }
     let Some(mut recoil) = obj(screen, "recoil") else {
@@ -325,7 +325,7 @@ pub(super) fn fire(screen: &Script, aux: &PackedFloat32Array, cam: &Gd<Camera3D>
         };
         let gun = screen.get("_gun_id");
         if SCREEN.own(screen) & 16 != 0 {
-            screen.clone().call("_fired", vslice![gun, outcome, cam]);
+            screen.clone().call("_fired", vslice![gun, outcome, *cam]);
             continue;
         }
         let Some(mut hands) =
@@ -341,7 +341,7 @@ pub(super) fn fire(screen: &Script, aux: &PackedFloat32Array, cam: &Gd<Camera3D>
         }
         if obj(screen, "flashes").is_some() {
             if SCREEN.own(screen) & 32 != 0 {
-                screen.clone().call("_fire_fx", vslice![gun, outcome, cam]);
+                screen.clone().call("_fire_fx", vslice![gun, outcome, *cam]);
             } else {
                 crate::gs_weapon::record::replay(screen, gun.to(), outcome, cam.clone());
             }
@@ -357,7 +357,7 @@ fn outcome(
 ) -> Option<Script> {
     if RECOIL.own(recoil) & 2 != 0 {
         return recoil
-            .call("_one", vslice![aux, id, tuning, tick])
+            .call("_one", vslice![*aux, *id, tuning.cloned(), tick])
             .try_to()
             .ok();
     }
@@ -406,10 +406,10 @@ fn outcome(
                 "apply",
                 vslice![
                     shot,
-                    tuning,
+                    *tuning,
                     recoil.get("_state"),
                     ctx,
-                    id,
+                    *id,
                     whole(recoil, "tick_rate")
                 ],
             );

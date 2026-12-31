@@ -618,7 +618,7 @@ fn press(k: &Names, game: &Obj, shooter: &Obj, shot: &Obj, mask: i64) {
         let index = world
             .call(
                 &k.shoot,
-                &vslice![space, origin, to, shot.get(&k.damage), by, mask, limit],
+                vslice![space, origin, to, shot.get(&k.damage), by, mask, limit],
             )
             .try_to::<i64>()
             .unwrap_or(-1);

@@ -37,7 +37,7 @@ fn screen_text(announcer: &mut Obj, game: &mut Obj) -> GString {
 /// Writes `text` on every big screen this course has.
 fn show(stage: &mut Obj, text: &GString) {
     if !COURSE.extends(stage) || COURSE.own(stage) & 2 != 0 {
-        stage.call("show_on_screens", vslice![text]);
+        stage.call("show_on_screens", vslice![*text]);
         return;
     }
     for screen in stage.get("_screens").to::<AnyArray>().iter_shared() {

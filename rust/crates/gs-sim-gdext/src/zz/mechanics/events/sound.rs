@@ -42,7 +42,7 @@ fn value(data: &VarDictionary, key: &str, default: f64) -> f64 {
 
 fn sound(driver: &mut Obj, kind: &str, data: &VarDictionary) {
     if !DRIVER.extends(driver) || DRIVER.own(driver) != 0 {
-        driver.call("handle", vslice![kind, data]);
+        driver.call("handle", vslice![kind, *data]);
         return;
     }
     if !matches!(kind, "sound_spin" | "sound_fade") {

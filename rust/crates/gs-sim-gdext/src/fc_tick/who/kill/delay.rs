@@ -16,7 +16,7 @@ pub(super) fn queue(game: &mut Obj, entity: i64) {
     if GAME.extends(game) && GAME.own(game) == 0 {
         apply(game, entity, true);
     } else {
-        game.call("_apply_respawn_delay", &vslice![entity]);
+        game.call("_apply_respawn_delay", vslice![entity]);
     }
 }
 
@@ -34,7 +34,7 @@ pub(super) fn apply(game: &mut Obj, entity: i64, warmup: bool) {
             if disabled == 1 || (disabled < 0 && rules.get("respawn_disabled").booleanize()) {
                 let delay = num(&rules, "respawn_delay_sec");
                 if !QUEUE.extends(&queue) || QUEUE.own(&queue) & 1 != 0 {
-                    queue.call("enqueue", &vslice![key, tick, delay]);
+                    queue.call("enqueue", vslice![key, tick, delay]);
                 } else {
                     let due = tick + (delay * num(&queue, "_tick_rate")).round().max(0.0) as i64;
                     queue.get("_waiting").to::<VarDictionary>().set(&key, due);
@@ -45,7 +45,7 @@ pub(super) fn apply(game: &mut Obj, entity: i64, warmup: bool) {
             let team = who::side(game, entity);
             let custom = !DELAY.extends(&delay) || DELAY.own(&delay) != 0;
             let sec = if custom {
-                delay.call("pick", &vslice![team, entity, tick]).to::<f64>()
+                delay.call("pick", vslice![team, entity, tick]).to::<f64>()
             } else {
                 pick(&delay, team, entity, tick)
             };
@@ -53,7 +53,7 @@ pub(super) fn apply(game: &mut Obj, entity: i64, warmup: bool) {
                 let rate = game.get("tick_rate").to::<i64>();
                 let due = if custom {
                     delay
-                        .call("hold", &vslice![entity, tick, sec, rate])
+                        .call("hold", vslice![entity, tick, sec, rate])
                         .to::<i64>()
                 } else {
                     let due = tick + (sec * rate as f64).round().max(0.0) as i64;
@@ -61,23 +61,23 @@ pub(super) fn apply(game: &mut Obj, entity: i64, warmup: bool) {
                     due
                 };
                 if !QUEUE.extends(&queue) || QUEUE.own(&queue) & 2 != 0 {
-                    queue.call("enqueue_at", &vslice![key, due]);
+                    queue.call("enqueue_at", vslice![key, due]);
                 } else {
                     queue.get("_waiting").to::<VarDictionary>().set(&key, due);
                 }
                 if custom {
-                    delay.call("note", &vslice![entity, sec]);
+                    delay.call("note", vslice![entity, sec]);
                 } else {
                     let until =
                         Time::singleton().get_ticks_msec() as i64 + (sec * 1000.0).round() as i64;
                     delay.get("waits").to::<VarDictionary>().set(entity, until);
                 }
-                game.emit_signal("respawn_wait_started", &vslice![entity, sec]);
+                game.emit_signal("respawn_wait_started", vslice![entity, sec]);
             }
         }
     }
     if warmup {
-        game.emit_signal("death_queued", &vslice![entity]);
+        game.emit_signal("death_queued", vslice![entity]);
     }
 }
 

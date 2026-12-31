@@ -122,7 +122,7 @@ fn stock_floor(layer: &mut Obj, game: &Obj) {
     let near = drops
         .call(
             "players_in_reach",
-            &vslice![players, 0.5, super::map::real(&rules, "pickup_radius")],
+            vslice![players, 0.5, super::map::real(&rules, "pickup_radius")],
         )
         .to::<AnyArray>();
     for id in near.iter_shared() {
@@ -165,7 +165,7 @@ fn stock_floor(layer: &mut Obj, game: &Obj) {
         );
         #[cfg(not(feature = "weapon"))]
         let count = drops
-            .call("take_for", &vslice![arsenal, at, entity])
+            .call("take_for", vslice![arsenal, at, entity])
             .try_to::<i64>()
             .unwrap_or_default();
         if count != 0 {

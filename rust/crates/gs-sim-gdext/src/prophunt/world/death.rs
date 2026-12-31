@@ -44,23 +44,23 @@ fn team(sides: &AnyDictionary, id: &StringName) -> i64 {
 }
 fn progress(progress: &mut Obj, id: &StringName, by: &StringName, why: &StringName) {
     if !PROGRESS.extends(progress) || PROGRESS.own(progress) != 0 {
-        progress.call("on_died", &vslice![id, by, why]);
+        progress.call("on_died", vslice![*id, *by, *why]);
         return;
     }
-    progress.call("record", &vslice![id, StringName::from("ph.deaths")]);
+    progress.call("record", vslice![*id, StringName::from("ph.deaths")]);
     if why == &StringName::from("decoy") {
-        progress.call("record", &vslice![id, StringName::from("ph.decoy_deaths")]);
+        progress.call("record", vslice![*id, StringName::from("ph.decoy_deaths")]);
         return;
     }
     let sides = progress.get("sides").to::<AnyDictionary>();
     if team(&sides, id) != 1 {
         return;
     }
-    progress.call("record", &vslice![id, StringName::from("ph.times_found")]);
+    progress.call("record", vslice![*id, StringName::from("ph.times_found")]);
     if by.is_empty() || by == id || !players(progress).contains_key(by) || team(&sides, by) != 2 {
         return;
     }
-    progress.call("record", &vslice![by, StringName::from("ph.props_found")]);
+    progress.call("record", vslice![*by, StringName::from("ph.props_found")]);
     let mut found = progress.get("_round_found").to::<AnyDictionary>();
     let count = found.get(by).map_or(0, |v| v.to::<i64>());
     found.set(by, count + 1);
@@ -89,7 +89,7 @@ fn died(game: &mut Obj, mut player: Obj, damage: Obj) {
                 + 8.;
             spectate.call(
                 "on_died",
-                &vslice![&id, &by, why == StringName::from("fell"), point, deck, tick],
+                vslice![id, by, why == StringName::from("fell"), point, deck, tick],
             );
         }
         let sides = sides(game);
@@ -105,7 +105,7 @@ fn died(game: &mut Obj, mut player: Obj, damage: Obj) {
     if let Some(mut stats) = obj(game, "progress") {
         progress(&mut stats, &id, &by, &why);
         if !by.is_empty() && shooter.is_some() {
-            stats.call("report_kill", &vslice![&by, &id]);
+            stats.call("report_kill", vslice![by, id]);
         }
     }
     player.set("marked", &false.to_variant());
@@ -124,24 +124,24 @@ fn died(game: &mut Obj, mut player: Obj, damage: Obj) {
         #[cfg(not(feature = "rank"))]
         matched.call(
             "report_kill",
-            &vslice![GString::from(&by), GString::from(&id), &why, tick],
+            vslice![GString::from(&by), GString::from(&id), &why, tick],
         );
     }
     if authority && let Some(mut layer) = obj(game, "weapon_layer") {
         #[cfg(feature = "weapon")]
         crate::weapon_ticks::arena::drop_dead(&mut layer, &id);
         #[cfg(not(feature = "weapon"))]
-        layer.call("drop_dead", &vslice![&id]);
+        layer.call("drop_dead", vslice![&id]);
     }
     let fall = if GAME.own(game) != 0 {
-        game.call("decide_death", &vslice![&player, &damage])
+        game.call("decide_death", vslice![player, damage])
     } else {
         reaction(game, &player, &damage, shooter.as_ref()).to_variant()
     };
     player.set("death", &fall);
     game.emit_signal(
         "player_died",
-        &vslice![&id, &by, &why, damage.get("weapon_id")],
+        vslice![id, by, why, damage.get("weapon_id")],
     );
 }
 #[godot_api(secondary)]

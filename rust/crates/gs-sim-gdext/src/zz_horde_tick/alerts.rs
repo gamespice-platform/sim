@@ -40,7 +40,7 @@ fn queue(horde: &mut Obj, source: &Obj, who: &StringName, noise: Vector3, scream
 
 pub(crate) fn spread(horde: &mut Obj, source: &Obj, who: &StringName, noise: Vector3) {
     if !HORDE.extends(horde) || HORDE.own(horde) & 1 != 0 {
-        horde.call("spread_alert", vslice![source, who, noise]);
+        horde.call("spread_alert", vslice![*source, *who, noise]);
         return;
     }
     queue(horde, source, who, noise, false);
@@ -48,14 +48,14 @@ pub(crate) fn spread(horde: &mut Obj, source: &Obj, who: &StringName, noise: Vec
 
 pub(crate) fn scream(horde: &mut Obj, source: &Obj, victim: &StringName, size: i64) -> i64 {
     if !HORDE.extends(horde) || HORDE.own(horde) & 2 != 0 {
-        return horde.call("scream", vslice![source, victim, size]).to();
+        return horde.call("scream", vslice![*source, *victim, size]).to();
     }
     if obj(horde, "spawner").is_none() || !npc::is_alive(source) {
         return 0;
     }
     horde.set("screams", &(int(horde, "screams") + 1).to_variant());
     let noise = if HORDE.own(horde) & 4 != 0 {
-        horde.call("survivor_position", vslice![victim]).to()
+        horde.call("survivor_position", vslice![*victim]).to()
     } else {
         dict(horde, "_survivors")
             .get(&victim.to_variant())

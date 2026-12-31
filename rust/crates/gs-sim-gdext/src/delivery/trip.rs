@@ -32,7 +32,7 @@ static RULES: Stock = Stock::new("gs_player_body_rules.gd", &["blocks"]);
 
 pub(super) fn pay(trip: &mut Obj, config: &Obj) -> i64 {
     if !TRIP.extends(trip) || TRIP.own(trip) != 0 {
-        return trip.call("pay_now", vslice![config]).to();
+        return trip.call("pay_now", vslice![*config]).to();
     }
     let mut amount = num(trip, "base_pay");
     amount *= 1. + num(config, "level_pay_step") * (int(trip, "level") - 1) as f64;
@@ -54,7 +54,7 @@ fn note(bank: &mut Obj, key: &Variant, route: &Variant, amount: i64, distance: f
     if !BANK.extends(bank) || BANK.own(bank) != 0 {
         bank.call(
             "note_delivery",
-            vslice![key, route, amount, distance, falls],
+            vslice![*key, *route, amount, distance, falls],
         );
         return;
     }
@@ -64,7 +64,7 @@ fn note(bank: &mut Obj, key: &Variant, route: &Variant, amount: i64, distance: f
     else {
         bank.call(
             "note_delivery",
-            vslice![key, route, amount, distance, falls],
+            vslice![*key, *route, amount, distance, falls],
         );
         return;
     };
@@ -88,8 +88,8 @@ fn note(bank: &mut Obj, key: &Variant, route: &Variant, amount: i64, distance: f
         account.set("earned", earned);
     }
     let why = GString::from(&format!("delivery:{}", route.stringify()));
-    bank.emit_signal("money_moved", vslice![key, money - before, why]);
-    bank.call("_changed", vslice![key]);
+    bank.emit_signal("money_moved", vslice![*key, money - before, why]);
+    bank.call("_changed", vslice![*key]);
 }
 
 pub(super) fn length(road: &mut Obj) -> f64 {
@@ -114,7 +114,7 @@ pub(super) fn index(road: &mut Obj, d: f64) -> usize {
 
 pub(super) fn deliver(game: &mut Obj, driver: &Obj) {
     if !GAME.extends(game) || GAME.own(game) & 1 != 0 {
-        game.call("_deliver", vslice![driver]);
+        game.call("_deliver", vslice![*driver]);
         return;
     }
     let (Some(mut trip), Some(config), Some(mut bank)) =
@@ -146,7 +146,7 @@ pub(super) fn deliver(game: &mut Obj, driver: &Obj) {
 
 fn may_collide(game: &mut Obj, a: &Obj, b: &Obj) -> bool {
     if GAME.own(game) & 8 != 0 {
-        return game.call("may_collide", vslice![a, b]).booleanize();
+        return game.call("may_collide", vslice![*a, *b]).booleanize();
     }
     if !obj(game, "config").is_some_and(|config| config.get("trucks_collide").booleanize())
         || a.get("solo").booleanize()
@@ -262,7 +262,7 @@ fn place(truck: &mut Obj, at: Transform3D) {
 
 pub(super) fn put_at(game: &mut Obj, driver: &Obj, stage: i64) {
     if !GAME.extends(game) || GAME.own(game) & 2 != 0 {
-        game.call("_put_at", vslice![driver, stage]);
+        game.call("_put_at", vslice![*driver, stage]);
         return;
     }
     let (Some(mut trip), Some(mut truck), Some(config)) = (

@@ -22,7 +22,7 @@ fn clear(game: &Obj, from: Vector3, to: Vector3) -> bool {
     if GAME.own(game) & 4 != 0 {
         return game
             .clone()
-            .call("_clear_between", &vslice![from, to])
+            .call("_clear_between", vslice![from, to])
             .booleanize();
     }
     super::clock::clear(game, from, to, false)
@@ -49,7 +49,7 @@ fn cost(game: &Obj, at: Vector3, radius: f64, amount: f64, shot: Option<&Obj>) -
     if GAME.own(game) & 2 != 0 {
         return game
             .clone()
-            .call("blast_cost", &vslice![at, radius, amount, shot])
+            .call("blast_cost", vslice![at, radius, amount, shot.cloned()])
             .to();
     }
     let (Some(config), Some(mut map)) = (obj(game, "config"), obj(game, "map")) else {
@@ -94,14 +94,14 @@ fn cost(game: &Obj, at: Vector3, radius: f64, amount: f64, shot: Option<&Obj>) -
         .unwrap_or_default();
     let point_on = |map: &mut Obj, i: i64, row: &VarDictionary| -> Vector3 {
         if !stock || own & 2 != 0 {
-            map.call("nearest_on_prop", &vslice![i, at]).to()
+            map.call("nearest_on_prop", vslice![i, at]).to()
         } else {
             nearest(row, at)
         }
     };
     if !stock || own & 1 != 0 {
         let list = map
-            .call("props_near", &vslice![at, radius])
+            .call("props_near", vslice![at, radius])
             .to::<Array<i64>>();
         for i in list.iter_shared() {
             let row = props.get(i as usize).unwrap_or_default();
@@ -112,7 +112,7 @@ fn cost(game: &Obj, at: Vector3, radius: f64, amount: f64, shot: Option<&Obj>) -
     } else {
         for (i, row) in props.iter_shared().enumerate() {
             let live = if own & 8 != 0 {
-                map.call("_prop_live", &vslice![i as i64]).booleanize()
+                map.call("_prop_live", vslice![i as i64]).booleanize()
             } else {
                 !row.at("broken").booleanize()
             };
@@ -129,7 +129,7 @@ fn cost(game: &Obj, at: Vector3, radius: f64, amount: f64, shot: Option<&Obj>) -
 }
 pub(crate) fn charge(game: &Obj, who: &Obj, amount: f64) {
     if !GAME.extends(game) || GAME.own(game) & 8 != 0 {
-        game.clone().call("_charge", &vslice![who, amount]);
+        game.clone().call("_charge", vslice![*who, amount]);
         return;
     }
     let (Some(mut combat), Some(state)) = (
@@ -166,19 +166,19 @@ pub(crate) fn charge(game: &Obj, who: &Obj, amount: f64) {
     if let Some(mut progress) = obj(game, "progress") {
         static PROGRESS: Stock = Stock::new("ph_progress.gd", &["on_decoy"]);
         if PROGRESS.extends(&progress) && PROGRESS.own(&progress) == 0 {
-            progress.call("record", &vslice![id, StringName::from("ph.decoys_shot")]);
+            progress.call("record", vslice![id, StringName::from("ph.decoys_shot")]);
         } else {
             progress.call("on_decoy", &[id.clone()]);
         }
     }
-    game.clone().emit_signal("decoy_hit", &vslice![id, amount]);
+    game.clone().emit_signal("decoy_hit", vslice![id, amount]);
 }
 fn throw_toys(game: &Obj, at: Vector3, radius: f64) {
     let Some(mut toys) = obj(game, "map").and_then(|map| obj(&map, "toys")) else {
         return;
     };
     if !TOYS.extends(&toys) || TOYS.own(&toys) & 1 != 0 {
-        toys.call("blast", &vslice![at, radius, 12.0]);
+        toys.call("blast", vslice![at, radius, 12.0]);
         return;
     }
     if !flag(&toys, "authoritative")
@@ -213,7 +213,7 @@ fn throw_toys(game: &Obj, at: Vector3, radius: f64) {
             .map_or(1., |v| crate::game_frame::float(&v))
             .max(0.25);
         let impulse = 12. * (1. - dist / radius) * mass;
-        if sight.is_valid() && !sight.call(&vslice![at, position]).booleanize() {
+        if sight.is_valid() && !sight.call(vslice![at, position]).booleanize() {
             continue;
         }
         #[cfg(feature = "zombie")]
@@ -227,7 +227,7 @@ fn throw_toys(game: &Obj, at: Vector3, radius: f64) {
         );
         #[cfg(not(feature = "zombie"))]
         if toy
-            .call("hit", &vslice![position, direction, impulse])
+            .call("hit", vslice![position, direction, impulse])
             .booleanize()
         {
             toy.set("touched_at", &toys.get("_now"));
@@ -280,6 +280,6 @@ impl GSSimPhGame {
     fn blast_draw(this: Gd<Self>, at: Vector3, spawn: Option<Obj>) {
         let id = spawn.map_or_else(StringName::new, |s| s.get("id").to());
         this.upcast::<Object>()
-            .emit_signal("blast_drawn", &vslice![at, id]);
+            .emit_signal("blast_drawn", vslice![at, id]);
     }
 }

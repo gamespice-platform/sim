@@ -25,9 +25,9 @@ fn remaining(ledger: &Obj, victim: i64) -> f64 {
 fn blind(ledger: &mut Obj, victim: i64, seconds: f64, strength: f64) -> (f64, f64) {
     if !LEDGER.extends(ledger) || LEDGER.own(ledger) & 30 != 0 {
         let left = ledger
-            .call("blind", &vslice![victim, seconds, strength])
+            .call("blind", vslice![victim, seconds, strength])
             .to();
-        return (left, ledger.call("strength", &vslice![victim]).to());
+        return (left, ledger.call("strength", vslice![victim]).to());
     }
     let mut ends = ledger.get("_ends").to::<VarDictionary>();
     let mut strengths = ledger.get("_strengths").to::<VarDictionary>();
@@ -43,7 +43,7 @@ fn blind(ledger: &mut Obj, victim: i64, seconds: f64, strength: f64) -> (f64, f6
 
 pub(crate) fn tick(zones: &mut Obj, delta: f64) {
     if !ZONES.extends(zones) || ZONES.own(zones) & 1 != 0 {
-        zones.call("tick", &vslice![delta]);
+        zones.call("tick", vslice![delta]);
         return;
     }
     GSSimGrenade {}.utility_tick(zones.clone(), delta);
@@ -98,12 +98,12 @@ pub(super) fn damage(
         }
         return;
     }
-    call.call(&vslice![by, to, amount, kind, weapon]);
+    call.call(vslice![by, to, amount, *kind, *weapon]);
 }
 
 fn blast(g: &Obj, def: &Obj, rows: VarArray, los: &Callable) -> Array<VarDictionary> {
     blast_seen(g, def, rows, |at, eye| {
-        !los.is_valid() || los.call(&vslice![at, eye]).booleanize()
+        !los.is_valid() || los.call(vslice![at, eye]).booleanize()
     })
 }
 
@@ -209,7 +209,7 @@ fn effect(
     strength: f64,
 ) {
     if ZONES.own(zones) & 2 != 0 {
-        zones.call("_emit", &vslice![fx, at, radius, seconds, victim, strength]);
+        zones.call("_emit", vslice![fx, at, radius, seconds, victim, strength]);
         return;
     }
     let mut info = VarDictionary::new();
@@ -219,7 +219,7 @@ fn effect(
     info.set("seconds", seconds);
     info.set("victim", victim);
     info.set("strength", strength);
-    zones.emit_signal("effect", &vslice![info]);
+    zones.emit_signal("effect", vslice![info]);
 }
 
 #[godot_api(secondary)]
@@ -284,14 +284,14 @@ impl GSSimGrenade {
                 }
             }
         }
-        !blocked.call(&vslice![from, direction, dist]).booleanize()
+        !blocked.call(vslice![from, direction, dist]).booleanize()
     }
 
     #[func]
     pub(super) fn utility_tick(&self, zones: Obj, delta: f64) {
         if let Ok(mut ledger) = zones.get("ledger").try_to::<Obj>() {
             if !LEDGER.extends(&ledger) || LEDGER.own(&ledger) & 1 != 0 {
-                ledger.call("tick", &vslice![delta]);
+                ledger.call("tick", vslice![delta]);
             } else {
                 self.blind_tick(ledger, delta)
             }

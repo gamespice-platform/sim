@@ -285,8 +285,8 @@ fn clips(
     let key = StringName::from(format!("ual:{body}").as_str());
     let mut own = table(view, "_libraries").get(&key);
     if own.is_none() {
-        let library = view.call("_library_for", vslice![body, skeleton]);
-        own = Some(view.call("_with_ual", vslice![body, skeleton, library]));
+        let library = view.call("_library_for", vslice![*body, *skeleton]);
+        own = Some(view.call("_with_ual", vslice![*body, *skeleton, library]));
     }
     let library = own?.try_to::<Gd<AnimationLibrary>>().ok()?;
     let turns = look
@@ -302,7 +302,7 @@ fn clips(
 
 pub(crate) fn build(owner: &mut Gd<Node3D>, kind: &StringName, variant: i64) {
     if !VIEW.extends(owner) || VIEW.own(owner) & 1 != 0 {
-        owner.call("build", vslice![kind, variant]);
+        owner.call("build", vslice![*kind, variant]);
         return;
     }
     stock(owner, kind, variant)

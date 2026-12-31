@@ -136,7 +136,7 @@ fn side(sk: &Skel, clip: &Gd<Animation>, model: &Rig, letter: &str) -> Vec<i32> 
 
 pub(super) fn reach(arms: &mut Rig, sk: &Skel, figure: &Rig) {
     if !ARMS.extends(arms) || ARMS.own(arms) & 18 != 0 {
-        arms.call("_bind_reach", &vslice![sk, figure]);
+        arms.call("_bind_reach", vslice![*sk, *figure]);
         return;
     }
     let (right, left) = clip(figure)
@@ -179,7 +179,7 @@ fn track(clip: &Gd<Animation>, name: &str, kind: TrackType) -> Option<i32> {
 
 pub(super) fn trunk(arms: &mut Rig, sk: &Skel, figure: &Rig) {
     if !ARMS.extends(arms) || ARMS.own(arms) & 20 != 0 {
-        arms.call("_trunk_bind", &vslice![sk, figure]);
+        arms.call("_trunk_bind", vslice![*sk, *figure]);
         return;
     }
     arms.set("_trunk_skeleton", &sk.to_variant());

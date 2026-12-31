@@ -64,7 +64,7 @@ pub(super) fn confirm_hit(
     }
     game.clone().emit_signal(
         "hit_landed",
-        vslice![by, victim, amount, point, killed, headshot],
+        vslice![*by, victim, amount, point, killed, headshot],
     );
 }
 
@@ -145,7 +145,7 @@ fn monsters(game: &Obj) -> Vec<(Obj, Obj)> {
 fn wound(spawner: &mut Obj, id: i64, amount: f64, by: &StringName) -> f64 {
     static SPAWNER: Stock = Stock::new("gs_npc_spawner.gd", &["damage"]);
     if !SPAWNER.extends(spawner) || SPAWNER.own(spawner) != 0 {
-        return number(&spawner.call("damage", vslice![id, amount, by])).unwrap_or_default();
+        return number(&spawner.call("damage", vslice![id, amount, *by])).unwrap_or_default();
     }
     crate::gs_npc::events::damage(spawner, id, amount, by.clone())
 }

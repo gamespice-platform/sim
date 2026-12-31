@@ -161,7 +161,7 @@ pub(crate) fn dress(script: &Obj, rig: &mut Obj, id: &StringName) {
 fn replace(arms: &mut Obj, look: Option<Obj>) {
     static ARMS: Stock = Stock::new("gs_player_view_arms.gd", &["set_look_override"]);
     if !ARMS.extends(arms) || ARMS.own(arms) != 0 {
-        arms.call("set_look_override", &vslice![look]);
+        arms.call("set_look_override", vslice![look]);
         return;
     }
     arms.set("_override", &look.to_variant());
@@ -173,7 +173,7 @@ fn replace(arms: &mut Obj, look: Option<Obj>) {
             crate::arms_tick::build::build(&mut rig, Some(own), arms.get("height").to());
             return;
         }
-        arms.call("build", &vslice![own, arms.get("height")]);
+        arms.call("build", vslice![own, arms.get("height")]);
     }
 }
 

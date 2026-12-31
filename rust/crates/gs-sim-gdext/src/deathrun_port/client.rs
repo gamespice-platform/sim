@@ -262,7 +262,7 @@ fn course(client: &mut Obj, game: &Obj, net: Option<&Obj>) {
             audio.call("on_countdown", &[]);
         }
         if let Some(mut hud) = obj(client, "hud") {
-            hud.call("shout", &vslice![GString::from(&second.to_string()), 0.9]);
+            hud.call("shout", vslice![GString::from(&second.to_string()), 0.9]);
         }
     }
 }

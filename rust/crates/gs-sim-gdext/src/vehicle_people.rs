@@ -599,7 +599,7 @@ const REVERSING: i64 = 3;
 /// An autopilot's command for `vehicle` this tick, for the spawner.
 pub(crate) fn autopilot(pilot: &mut Gd<Object>, vehicle: &Gd<Object>, delta: f64) -> Variant {
     if !PILOT.extends(pilot) || PILOT.own(pilot) & 1 != 0 {
-        return pilot.call("drive", vslice![vehicle, delta]);
+        return pilot.call("drive", vslice![*vehicle, delta]);
     }
     pilot_drive(pilot, Some(vehicle), delta)
 }

@@ -74,7 +74,7 @@ fn bind_owner(owner: &mut Gd<Object>, identity: &Gd<Object>) -> bool {
             if accepted {
                 refused.remove(&id.to_variant());
             } else if !refused.contains_key(&id.to_variant()) {
-                refused.to_variant().call("set", &vslice![id, true]);
+                refused.to_variant().call("set", vslice![id, true]);
                 godot_error!(
                     "GSSimPredictor refused entity {id}: a behaviour is freed or malformed."
                 );

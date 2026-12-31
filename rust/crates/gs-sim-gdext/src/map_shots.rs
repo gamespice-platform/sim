@@ -58,7 +58,7 @@ pub(crate) fn shoot(
 ) -> i64 {
     if WORLD.own(world) != 0 || !WORLD.extends(world) {
         return world
-            .call("shoot", &vslice![space, from, to, amount, by, mask, limit])
+            .call("shoot", vslice![space, from, to, amount, by, mask, limit])
             .try_to()
             .unwrap_or(-1);
     }
@@ -215,7 +215,7 @@ fn custom(node: &Obj) -> bool {
 pub(crate) fn hurt(io: &mut Obj, index: i64, amount: f64, at: Vector3, by: Variant) -> bool {
     if IO.own(io) & 1 != 0 || !IO.extends(io) {
         return io
-            .call("hurt", &vslice![index, amount, at, by])
+            .call("hurt", vslice![index, amount, at, by])
             .booleanize();
     }
     hurt_stock(io, index, amount, at, by)
@@ -235,13 +235,13 @@ fn hurt_stock(io: &mut Obj, index: i64, amount: f64, at: Vector3, by: Variant) -
     };
     let taken = if MOVER.extends(&node) {
         if MOVER.own(&node) != 0 {
-            node.call("shot", &vslice![io, amount, by]).booleanize()
+            node.call("shot", vslice![*io, amount, by]).booleanize()
         } else {
             shot(io, &mut node, amount, by)
         }
     } else if BREAKABLE.extends(&node) {
         if custom(&node) {
-            node.call("hurt", &vslice![io, amount, at, by]).booleanize()
+            node.call("hurt", vslice![*io, amount, at, by]).booleanize()
         } else {
             damage(io, &mut node, amount, at, by)
         }
@@ -359,7 +359,7 @@ fn view_stock(node: &Obj, key: &str, value: &Variant) {
 
 pub(crate) fn effect(io: &mut Obj, name: &str, node: &Obj, on: bool) {
     if IO.own(io) & 2 != 0 {
-        io.call("effect", &vslice![name, node, on]);
+        io.call("effect", vslice![name, *node, on]);
     } else {
         stock_effect(io, name, node, on);
     }
@@ -370,7 +370,7 @@ pub(crate) fn stock_effect(io: &mut Obj, name: &str, node: &Obj, on: bool) {
         && send.is_valid()
     {
         if !crate::map_glass::effect(&send, name, node, on) {
-            send.call(&vslice![name, node, on]);
+            send.call(vslice![name, *node, on]);
         }
     } else {
         crate::map_entities::missing(io, &format!("effect.{name}"));

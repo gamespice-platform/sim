@@ -32,7 +32,7 @@ fn script(path: &str) -> Option<Gd<Script>> {
 
 pub(super) fn tints(view: &mut Obj, art: &Obj) {
     if FIRST.own(view) & 16 != 0 {
-        view.call("_set_view_tints", &vslice![art]);
+        view.call("_set_view_tints", vslice![*art]);
         return;
     }
     for (field, key) in [
@@ -43,7 +43,7 @@ pub(super) fn tints(view: &mut Obj, art: &Obj) {
         let values = view.get(field);
         values.call("clear", &[]);
         for (name, value) in crate::any_dict::element(&art.get(key)).iter_shared() {
-            values.call("set", &vslice![name.stringify(), value]);
+            values.call("set", vslice![name.stringify(), value]);
         }
     }
 }
@@ -98,7 +98,7 @@ fn finish(
             super::finish::paint::regions(material, crate::any_dict::array(rows));
         }
         if let Some(mut tiers) = script(TIERS) {
-            tiers.call("register", &vslice![material]);
+            tiers.call("register", vslice![*material]);
         }
         if view.get("_reveal").booleanize() && material.get("next_pass").is_nil() {
             add_reveal(view, material);
@@ -108,7 +108,7 @@ fn finish(
 
 fn add_reveal(view: &mut Obj, base: &mut Gd<BaseMaterial3D>) {
     if FIRST.own(view) & 4 != 0 {
-        view.call("_add_reveal_pass", &vslice![base]);
+        view.call("_add_reveal_pass", vslice![*base]);
         return;
     }
     let Some(script) = script(AW) else { return };
@@ -142,7 +142,7 @@ fn add_reveal(view: &mut Obj, base: &mut Gd<BaseMaterial3D>) {
 }
 pub(super) fn reveal_caps(view: &mut Obj, root: Gd<Node>) {
     if FIRST.own(view) & 64 != 0 {
-        view.call("_reveal_caps", &vslice![root]);
+        view.call("_reveal_caps", vslice![root]);
         return;
     }
     let Some(script) = script(AW) else { return };
@@ -182,7 +182,7 @@ pub(super) fn reveal_caps(view: &mut Obj, root: Gd<Node>) {
 fn material(view: &mut Obj, source: Option<Mat>, zee: bool) -> Option<Mat> {
     let hooks = if zee { &SECOND } else { &FIRST };
     if hooks.own(view) & 2 != 0 {
-        return view.call("_view_material", &vslice![source]).try_to().ok();
+        return view.call("_view_material", vslice![source]).try_to().ok();
     }
     let script = script(if zee { ZEE } else { AW })?;
     let mut cache = script.get("_view_materials").to::<VarDictionary>();
@@ -194,7 +194,7 @@ fn material(view: &mut Obj, source: Option<Mat>, zee: bool) -> Option<Mat> {
     if !zee
         && source
             .as_ref()
-            .is_some_and(|source| kept.call("has", &vslice![source]).booleanize())
+            .is_some_and(|source| kept.call("has", vslice![*source]).booleanize())
     {
         return source;
     }
@@ -291,9 +291,9 @@ fn material(view: &mut Obj, source: Option<Mat>, zee: bool) -> Option<Mat> {
     }
     cache.set(key.as_str(), &copy);
     if !zee {
-        kept.call("set", &vslice![copy, true]);
+        kept.call("set", vslice![copy, true]);
     }
-    script.get("_view_sources").call("append", &vslice![source]);
+    script.get("_view_sources").call("append", vslice![source]);
     Some(copy)
 }
 
@@ -344,7 +344,7 @@ fn part(base: &Mat, colour: Color, grain: f64) -> Option<Mat> {
         );
     }
     parts.set(&key, &own);
-    script.get("_view_made").call("set", &vslice![own, true]);
+    script.get("_view_made").call("set", vslice![own, true]);
     Some(own.upcast())
 }
 pub(super) fn zclip(root: &Gd<Node>) {
@@ -404,7 +404,7 @@ fn top(view: &mut Obj, root: Gd<Node>, zee: bool) {
                         0.0
                     };
                     copy = if FIRST.own(view) & 32 != 0 {
-                        view.call("_part_material", &vslice![base, colour, grain])
+                        view.call("_part_material", vslice![*base, colour, grain])
                             .try_to()
                             .ok()
                     } else {
@@ -426,7 +426,7 @@ fn top(view: &mut Obj, root: Gd<Node>, zee: bool) {
 pub(super) fn on_top(view: &mut Obj, root: Gd<Node>, zee: bool) {
     let hooks = if zee { &SECOND } else { &FIRST };
     if !hooks.extends(view) || hooks.own(view) & 1 != 0 {
-        view.call("_set_on_top", &vslice![root]);
+        view.call("_set_on_top", vslice![root]);
         return;
     }
     top(view, root, zee)
@@ -434,7 +434,7 @@ pub(super) fn on_top(view: &mut Obj, root: Gd<Node>, zee: bool) {
 
 pub(crate) fn reveal(view: &mut Model, on: bool) {
     if !FIRST.extends(view) || FIRST.own(view) & 8 != 0 {
-        view.call("_set_reveal", &vslice![on]);
+        view.call("_set_reveal", vslice![on]);
         return;
     }
     let Some(mut script) = script(AW) else { return };

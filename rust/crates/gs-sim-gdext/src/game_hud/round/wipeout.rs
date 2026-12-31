@@ -66,7 +66,7 @@ fn damage(f: &mut Frame, health: Option<Obj>, delta: f64) {
     if let Some(hp) = health {
         value = num(&hp, "health");
         if f.hooks & 16 != 0 {
-            f.hud.call("_feel_damage", &vslice![value, delta]);
+            f.hud.call("_feel_damage", vslice![value, delta]);
             return;
         }
         let previous = num(&f.hud, "_health_seen");
@@ -252,7 +252,7 @@ pub(super) fn present(f: &mut Frame, delta: f64) {
                 whole(&f.config, "courses_per_round")
             );
             if BASE.own(&f.hud) & 2 != 0 {
-                f.hud.call("shout", &vslice![text, 3.0f64]);
+                f.hud.call("shout", vslice![text, 3.0f64]);
             } else {
                 label(&f.hud, "_shout", &text);
                 f.hud.set("_shout_for", &3.0f64.to_variant());

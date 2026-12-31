@@ -92,7 +92,7 @@ fn stock_detach(model: &mut Gun) {
 
 fn local(model: &mut Gun, part: &Gun) -> Transform3D {
     if RELOAD.own(model) & 16 != 0 {
-        return model.call("_in_holder_space", &vslice![part]).to();
+        return model.call("_in_holder_space", vslice![*part]).to();
     }
     let mut at = Transform3D::IDENTITY;
     let mut node = Some(part.clone().upcast::<Node>());
@@ -136,7 +136,7 @@ fn centre(mag: &Gun) -> Vector3 {
 
 fn compose(model: &mut Gun, def: &Obj, weapon: &Gun, art: &Obj, mag: Option<&Gun>) -> Option<Obj> {
     if RELOAD.own(model) & 4 != 0 {
-        return model.call("_compose_reload", &vslice![def]).try_to().ok();
+        return model.call("_compose_reload", vslice![*def]).try_to().ok();
     }
     let support = model.get("_support_local").to::<Vector3>();
     if !support.is_finite() || model.get("_round_native").booleanize() {
@@ -187,7 +187,7 @@ fn driver(model: &Gun) -> Option<Gd<Node>> {
         return Some(driver);
     }
     class
-        .call("shared", &vslice![model.get_tree()])
+        .call("shared", vslice![model.get_tree()])
         .try_to()
         .ok()
 }
@@ -210,7 +210,7 @@ fn cover(
     row: &VarDictionary,
 ) {
     if RELOAD.own(model) & 8 != 0 {
-        model.call("_hand_over_cover", &vslice![core]);
+        model.call("_hand_over_cover", vslice![*core]);
         return;
     }
     let Some(cover) = row
@@ -428,7 +428,7 @@ fn stock_hear(model: &mut Gun) {
     let id = model.get("_id").to::<StringName>();
     let art = model.get("_art");
     if !VOICE.extends(&heard) || VOICE.own(&heard) != 0 {
-        heard.call("begin", &vslice![model, id, art]);
+        heard.call("begin", vslice![*model, id, art]);
         return;
     }
     begin(&mut heard, model, id, art)

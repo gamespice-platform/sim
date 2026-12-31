@@ -179,7 +179,7 @@ pub(crate) fn remote_for(feet: &Callable, other: i64, id: i64, tick: i64) -> Var
     {
         return remote(&bridge, other, id, tick);
     }
-    feet.call(&vslice![other, id, tick])
+    feet.call(vslice![other, id, tick])
 }
 
 pub(crate) fn remote(bridge: &Gd<Object>, other: i64, id: i64, tick: i64) -> Variant {
@@ -194,7 +194,7 @@ pub(crate) fn remote(bridge: &Gd<Object>, other: i64, id: i64, tick: i64) -> Var
         if BRIDGE.own(bridge) & 4 != 0 {
             return bridge.clone().call(
                 "_remote_feet_at",
-                &vslice![other, at_tick, older as i64, span as i64],
+                vslice![other, at_tick, older as i64, span as i64],
             );
         }
         at(bridge, other, [at_tick, older, span])
@@ -206,7 +206,7 @@ pub(crate) fn remote(bridge: &Gd<Object>, other: i64, id: i64, tick: i64) -> Var
         );
         bridge
             .clone()
-            .call("_trace_feet", &vslice![other, mover, tick, lag, answer]);
+            .call("_trace_feet", vslice![other, mover, tick, lag, answer]);
     }
     answer
 }
@@ -224,11 +224,11 @@ pub(crate) fn at(bridge: &Gd<Object>, other: i64, view: View) -> Variant {
             let wire = bridge.clone().call("_position_wire", &[other.to_variant()]);
             return game.call(
                 "unlag_position_between",
-                &vslice![other, older as i64, (older + span) as i64, tick, wire],
+                vslice![other, older as i64, (older + span) as i64, tick, wire],
             );
         }
         if older < 0.0 && GAME.own(&game) & 2 != 0 {
-            return game.call("unlag_position_at", &vslice![other, tick]);
+            return game.call("unlag_position_at", vslice![other, tick]);
         }
         #[cfg(feature = "unlag")]
         {
@@ -259,10 +259,10 @@ pub(crate) fn at(bridge: &Gd<Object>, other: i64, view: View) -> Variant {
         return if older >= 0.0 {
             interp.call(
                 "value_between",
-                &vslice![id, key, older as i64, (older + span) as i64, tick, cut],
+                vslice![id, key, older as i64, (older + span) as i64, tick, cut],
             )
         } else {
-            interp.call("value_at", &vslice![id, key, tick, cut])
+            interp.call("value_at", vslice![id, key, tick, cut])
         };
     }
     #[cfg(feature = "interp")]

@@ -136,7 +136,7 @@ impl Pose<'_> {
             base
         } else if self.hooks & 512 != 0 {
             self.node
-                .call("_fit_font", vslice![label, base, width])
+                .call("_fit_font", vslice![*label, base, width])
                 .to()
         } else {
             fit(label, base, width)

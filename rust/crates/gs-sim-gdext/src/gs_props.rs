@@ -170,7 +170,7 @@ fn may_act(spawner: &Obj, prop: &Obj, by: &StringName) -> bool {
     if SPAWNER.own(spawner) & 4 != 0 {
         return spawner
             .clone()
-            .call("may_act_for", vslice![prop, by])
+            .call("may_act_for", vslice![*prop, *by])
             .booleanize();
     }
     let owner = prop.get("owner_id");
@@ -260,7 +260,7 @@ fn broken(damage: &mut Obj, prop: &Obj, by: &StringName) {
             .ok()
             .map_or(Vector3::ZERO, |n| n.get_global_position())
     };
-    damage.emit_signal("broken", vslice![prop, at, by]);
+    damage.emit_signal("broken", vslice![*prop, at, *by]);
     let Some(mut spawner) = obj(damage, "_spawner") else {
         return;
     };
@@ -269,9 +269,9 @@ fn broken(damage: &mut Obj, prop: &Obj, by: &StringName) {
         if radius > 0.0 {
             let amount = num(&def, "explode_damage");
             let force = num(&def, "explode_force");
-            damage.emit_signal("exploded", vslice![at, radius, amount, force, by]);
+            damage.emit_signal("exploded", vslice![at, radius, amount, force, *by]);
             if DAMAGE.own(damage) & 32 != 0 {
-                damage.call("_shove_nearby", vslice![prop, at, radius, force]);
+                damage.call("_shove_nearby", vslice![*prop, at, radius, force]);
             } else {
                 shove(&mut spawner, id, at, radius, force)
             }
@@ -284,7 +284,7 @@ fn broken(damage: &mut Obj, prop: &Obj, by: &StringName) {
 
 fn finish(damage: &mut Obj, prop: &Obj, by: &StringName) {
     if DAMAGE.own(damage) & 16 != 0 {
-        damage.call("_break", vslice![prop, by]);
+        damage.call("_break", vslice![*prop, *by]);
     } else {
         broken(damage, prop, by)
     }
@@ -295,10 +295,10 @@ pub(crate) fn impact(damage: &mut Obj, id: i64, speed: Option<f64>, by: &StringN
     let hook = if speed.is_some() { 1 } else { 2 };
     if !DAMAGE.extends(damage) || own & hook != 0 {
         return if let Some(speed) = speed {
-            damage.call("impact", vslice![id, speed, by]).booleanize()
+            damage.call("impact", vslice![id, speed, *by]).booleanize()
         } else {
             damage
-                .call("break_now", vslice![id, by])
+                .call("break_now", vslice![id, *by])
                 .try_to::<Obj>()
                 .is_ok_and(|result| result.get("ok").booleanize())
         };
@@ -331,7 +331,7 @@ pub(crate) fn hurt(damage: &mut Obj, id: i64, amount: f64, by: &StringName) -> b
             return false;
         }
         return damage
-            .call("hurt", vslice![id, amount, by])
+            .call("hurt", vslice![id, amount, *by])
             .try_to::<Obj>()
             .is_ok_and(|result| {
                 result.get("ok").booleanize() && num(&result, "value").abs() < 0.00001
@@ -358,7 +358,7 @@ fn hurt_native(damage: &mut Obj, id: i64, amount: f64, by: &StringName) -> f64 {
     let left = (health.get(id).map_or(0.0, |old| old.to::<f64>()) - amount).max(0.0);
     health.set(id, left);
     if left > 0.0 {
-        damage.emit_signal("damaged", vslice![prop, amount, left, by]);
+        damage.emit_signal("damaged", vslice![prop, amount, left, *by]);
     } else {
         finish(damage, &prop, by);
     }
@@ -371,7 +371,7 @@ pub(crate) fn hurt_left(damage: &mut Obj, id: i64, amount: f64, by: &StringName)
         return hurt_native(damage, id, amount, by);
     }
     damage
-        .call("hurt", vslice![id, amount, by])
+        .call("hurt", vslice![id, amount, *by])
         .try_to::<Obj>()
         .ok()
         .filter(|result| result.get("ok").booleanize())

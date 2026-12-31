@@ -37,7 +37,7 @@ fn position(player: &Obj) -> Vector3 {
 
 fn possess(possession: &mut Obj, player: &Obj, npc: &mut Obj) {
     if !POSSESSION.extends(possession) || POSSESSION.own(possession) != 0 {
-        possession.call("possess", vslice![player, npc]);
+        possession.call("possess", vslice![*player, *npc]);
         return;
     }
     let Some(mut brain) = obj(npc, "brain").filter(|brain| brain.has_method("_npc_driven")) else {
@@ -64,7 +64,7 @@ fn possess(possession: &mut Obj, player: &Obj, npc: &mut Obj) {
 
 fn turn(infection: &mut Obj, player: &mut Obj) {
     if INFECTION.own(infection) & 4 != 0 {
-        infection.call("turn", vslice![player]);
+        infection.call("turn", vslice![*player]);
         return;
     }
     let Some(mut game) = obj(infection, "game") else {

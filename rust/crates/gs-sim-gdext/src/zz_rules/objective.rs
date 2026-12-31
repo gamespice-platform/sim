@@ -40,7 +40,7 @@ fn message(row: &VarDictionary) -> GString {
 
 pub(crate) fn used(game: &mut Obj, index: i64) {
     if GAME.own(game) & 1 != 0 {
-        game.call("_objective_used", &vslice![index]);
+        game.call("_objective_used", vslice![index]);
     } else {
         GSSimZzRules::objective_used(game.clone(), index);
     }
@@ -56,7 +56,7 @@ pub(crate) fn finish_hold(game: &mut Obj, index: i64) -> bool {
 
 pub(crate) fn finish(game: &mut Obj, index: i64) {
     if GAME.own(game) & 2 != 0 {
-        game.call("_finish_objective", &vslice![index]);
+        game.call("_finish_objective", vslice![index]);
     } else {
         GSSimZzRules::finish_objective(game.clone(), index);
     }
@@ -73,7 +73,7 @@ fn state(game: &mut Obj, index: i64, value: &str, until: Option<f64>) {
         let mut progress = game.get("objective_progress").to::<Array<f64>>();
         progress.set(index as usize, until);
     }
-    game.emit_signal("objective_changed", &vslice![index, state]);
+    game.emit_signal("objective_changed", vslice![index, state]);
 }
 
 #[godot_api(secondary)]
@@ -99,7 +99,7 @@ impl GSSimZzRules {
             && let Some(mut horde) = obj(&game, "horde")
         {
             if !HORDE.extends(&horde) || HORDE.own(&horde) & 1 != 0 {
-                horde.call("panic", &vslice![holdout]);
+                horde.call("panic", vslice![holdout]);
             } else {
                 Self::horde_panic(horde.clone(), holdout);
             }
@@ -116,7 +116,7 @@ impl GSSimZzRules {
                 seconds % 60
             ));
         }
-        game.emit_signal("notice", &vslice![text]);
+        game.emit_signal("notice", vslice![text]);
     }
 
     #[func]
@@ -131,7 +131,7 @@ impl GSSimZzRules {
             .unwrap_or_default();
         for gate in gates.as_slice() {
             if GAME.own(&game) & 8 != 0 {
-                game.call("open_gate", &vslice![gate]);
+                game.call("open_gate", vslice![*gate]);
             } else {
                 Self::open_gate(game.clone(), gate.clone());
             }
@@ -142,7 +142,7 @@ impl GSSimZzRules {
             message(&row)
         };
         if !text.is_empty() {
-            game.emit_signal("notice", &vslice![text]);
+            game.emit_signal("notice", vslice![text]);
         }
     }
 
@@ -150,19 +150,19 @@ impl GSSimZzRules {
     fn open_gate(mut game: Obj, gate: GString) {
         if let Some(mut map) = obj(&game, "map") {
             if !MAP.extends(&map) || MAP.own(&map) != 0 {
-                map.call("open_gate", &vslice![gate]);
+                map.call("open_gate", vslice![gate]);
             } else {
                 Self::clear_gate(map, gate.clone());
             }
         }
         if let Some(mut horde) = obj(&game, "horde") {
             if !HORDE.extends(&horde) || HORDE.own(&horde) & 2 != 0 {
-                horde.call("open_gate", &vslice![gate]);
+                horde.call("open_gate", vslice![gate]);
             } else {
                 Self::horde_gate(horde, gate.clone());
             }
         }
-        game.emit_signal("gate_opened", &vslice![gate]);
+        game.emit_signal("gate_opened", vslice![gate]);
     }
 
     #[func]
@@ -228,7 +228,7 @@ impl GSSimZzRules {
     #[func]
     fn objective_received(&self, index: i64, state: i64, mut client: Obj) {
         if CLIENT.own(&client) != 0 {
-            client.call("_on_objective", &vslice![index, state]);
+            client.call("_on_objective", vslice![index, state]);
         } else {
             Self::objective_notice(client, index, state);
         }
@@ -258,7 +258,7 @@ impl GSSimZzRules {
             if state == 1 { "HOLD OUT" } else { "DONE" }
         ));
         if !HUD.extends(&hud) || HUD.own(&hud) != 0 {
-            hud.call("shout", &vslice![text, 2.5]);
+            hud.call("shout", vslice![text, 2.5]);
         } else if let Some(mut shout) = obj(&hud, "_shout") {
             shout.set("text", &text.to_variant());
             hud.set("_shout_for", &2.5f64.to_variant());
@@ -277,5 +277,5 @@ fn play(audio: &mut Obj) {
         desk.bind().start(id, Vector3::ZERO, false, 1.0, 1.0);
         return;
     }
-    audio.call("play", &vslice![id]);
+    audio.call("play", vslice![id]);
 }

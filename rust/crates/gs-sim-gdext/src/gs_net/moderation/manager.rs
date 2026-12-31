@@ -26,11 +26,11 @@ static SERVER: Stock = Stock::new("gs_server.gd", &["session_of"]);
 fn index(manager: &mut Obj, item: &Obj, change: bool) {
     let id = item.get("id").stringify();
     if change && MANAGER.own(manager) & 1024 != 0 {
-        manager.call("_index_change", vslice![item]);
+        manager.call("_index_change", vslice![*item]);
         return;
     }
     if MANAGER.own(manager) & 512 != 0 {
-        manager.call("_index", vslice![item]);
+        manager.call("_index", vslice![*item]);
     } else {
         table(manager, "_records").set(&id, item);
         let subject = item.get("subject").stringify();
@@ -47,7 +47,7 @@ fn index(manager: &mut Obj, item: &Obj, change: bool) {
     if change && field(manager, "_loading") > 0 {
         manager
             .get("_changed_while_loading")
-            .call("set", vslice![id, item]);
+            .call("set", vslice![id, *item]);
     }
 }
 fn expired(manager: &mut Obj, item: &Obj) {
@@ -58,12 +58,12 @@ fn expired(manager: &mut Obj, item: &Obj) {
         return;
     }
     seen.call("set", vslice![id, expiry]);
-    manager.emit_signal("expired", vslice![item]);
+    manager.emit_signal("expired", vslice![*item]);
 }
 fn active(manager: &mut Obj, key: &GString) -> Vec<Obj> {
     if MANAGER.own(manager) & 1 != 0 {
         return manager
-            .call("active_for", vslice![key])
+            .call("active_for", vslice![*key])
             .to::<godot::builtin::AnyArray>()
             .iter_shared()
             .filter_map(|item| item.try_to().ok())
@@ -102,7 +102,7 @@ fn active(manager: &mut Obj, key: &GString) -> Vec<Obj> {
 fn of_kind(manager: &mut Obj, key: &GString, kind: i64) -> Option<Obj> {
     if MANAGER.own(manager) & 2 != 0 {
         return manager
-            .call("active_of_kind", vslice![key, kind])
+            .call("active_of_kind", vslice![*key, kind])
             .try_to()
             .ok();
     }
@@ -231,7 +231,7 @@ fn immunity(manager: &Obj, actor: i64, target: i64) -> bool {
 fn protection(manager: &mut Obj, key: &GString, actor: i64) -> Option<Obj> {
     if MANAGER.own(manager) & 2048 != 0 {
         return manager
-            .call("_immunity_blocking", vslice![key, actor])
+            .call("_immunity_blocking", vslice![*key, actor])
             .try_to()
             .ok();
     }
@@ -249,7 +249,7 @@ fn protection(manager: &mut Obj, key: &GString, actor: i64) -> Option<Obj> {
 }
 fn refusal(manager: &mut Obj, key: &GString) -> Option<Obj> {
     if MANAGER.own(manager) & 8192 != 0 {
-        return manager.call("_refusal", vslice![key]).try_to().ok();
+        return manager.call("_refusal", vslice![*key]).try_to().ok();
     }
     if key.is_empty() {
         return None;

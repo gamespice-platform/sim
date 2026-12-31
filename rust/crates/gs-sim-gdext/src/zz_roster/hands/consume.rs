@@ -23,7 +23,7 @@ static GAME: Stock = Stock::new(
 
 pub(super) fn weapons(game: &mut Obj, player: &mut Obj, pressed: i64) {
     if GAME.own(game) & 1 != 0 {
-        game.call("_weapon_keys", vslice![player, pressed]);
+        game.call("_weapon_keys", vslice![*player, pressed]);
         return;
     }
     let Some(mut arsenal) = obj(player, "weapons").and_then(|w| obj(&w, "arsenal")) else {
@@ -76,7 +76,7 @@ fn mood(game: &Obj, doc: &godot::builtin::AnyDictionary, id: &GString) -> GStrin
 
 pub(super) fn light(game: &mut Obj, player: &mut Obj, pressed: i64) {
     if GAME.own(game) & 2 != 0 {
-        game.call("_flashlight_hands", vslice![player, pressed]);
+        game.call("_flashlight_hands", vslice![*player, pressed]);
         return;
     }
     let Some(cfg) =
@@ -119,7 +119,7 @@ pub(super) fn light(game: &mut Obj, player: &mut Obj, pressed: i64) {
 
 fn watch(consumables: &mut Obj, player: &Obj) {
     if crate::zz_own::says_again(consumables, &["watch"]) {
-        consumables.call("watch", vslice![player]);
+        consumables.call("watch", vslice![*player]);
     } else {
         dict(consumables, "_health_at").set(player.get("player_id"), real_health(player));
     }
@@ -139,7 +139,7 @@ fn give(game: &mut Obj, kits: &mut Obj, player: &mut Obj, pills: bool) -> bool {
     let item = if pills { "pills" } else { "medkit" };
     if !KITS.extends(kits) || KITS.own(kits) != 0 {
         return kits
-            .call("give", vslice![player, StringName::from(item)])
+            .call("give", vslice![*player, StringName::from(item)])
             .booleanize();
     }
     if !crate::zz_survivor::is_up(player) || flag(player, "watching") {
@@ -209,7 +209,7 @@ fn give(game: &mut Obj, kits: &mut Obj, player: &mut Obj, pills: bool) -> bool {
 
 pub(super) fn share(game: &mut Obj, player: &mut Obj, pressed: i64) {
     if GAME.own(game) & 4 != 0 {
-        game.call("_share_keys", vslice![player, pressed]);
+        game.call("_share_keys", vslice![*player, pressed]);
         return;
     }
     let Some(mut consumables) = obj(game, "consumables") else {
@@ -217,7 +217,7 @@ pub(super) fn share(game: &mut Obj, player: &mut Obj, pressed: i64) {
     };
     if pressed & PILLS != 0 {
         if crate::zz_own::says_again(&consumables, &["begin_pills"]) {
-            consumables.call("begin_pills", vslice![player]);
+            consumables.call("begin_pills", vslice![*player]);
         } else if int(player, "pills") > 0
             && player.get("using").stringify().is_empty()
             && let Some(health) = obj(player, "health")
@@ -264,7 +264,7 @@ pub(super) fn share(game: &mut Obj, player: &mut Obj, pressed: i64) {
 
 pub(super) fn deploy(game: &mut Obj, player: &mut Obj) {
     if GAME.own(game) & 8 != 0 {
-        game.call("_begin_deploy", vslice![player]);
+        game.call("_begin_deploy", vslice![*player]);
         return;
     }
     if list(player, "carried").is_empty() {
@@ -285,7 +285,7 @@ pub(super) fn deploy(game: &mut Obj, player: &mut Obj) {
 
 pub(super) fn heal(game: &mut Obj, player: &mut Obj) {
     if GAME.own(game) & 16 != 0 {
-        game.call("_begin_heal", vslice![player]);
+        game.call("_begin_heal", vslice![*player]);
         return;
     }
     let Some(mut kits) = obj(game, "consumables") else {

@@ -48,7 +48,7 @@ static FACTORY: &str = "res://addons/gs_weapon/core/gs_weapon_fitting.gd";
 
 fn fits(att: &mut Obj, def: &Obj) -> bool {
     if !ATTACHMENT.extends(att) || ATTACHMENT.own(att) & 1 != 0 {
-        return att.call("fits", &vslice![def]).booleanize();
+        return att.call("fits", vslice![*def]).booleanize();
     }
     let mounts = def.get("mounts").to::<Array<StringName>>();
     if !mounts.contains(&att.get("mount").to::<StringName>()) {
@@ -114,7 +114,7 @@ fn layout(catalogue: &mut Obj, def: &Obj) -> Layout {
         let provided = if CATALOGUE.own(catalogue) & 8 != 0 {
             Some(
                 catalogue
-                    .call("choices_for", &vslice![def])
+                    .call("choices_for", vslice![*def])
                     .to::<VarDictionary>(),
             )
         } else {
@@ -164,7 +164,7 @@ fn layout(catalogue: &mut Obj, def: &Obj) -> Layout {
 
 pub(crate) fn bits(catalogue: &mut Obj, def: &Obj) -> i64 {
     if !CATALOGUE.extends(catalogue) || CATALOGUE.own(catalogue) & 1 != 0 {
-        return catalogue.call("code_bits", &vslice![def]).to();
+        return catalogue.call("code_bits", vslice![*def]).to();
     }
     stock_bits(catalogue, def)
 }
@@ -180,7 +180,7 @@ pub(super) fn stock_bits(catalogue: &mut Obj, def: &Obj) -> i64 {
 
 pub(crate) fn encode(catalogue: &mut Obj, def: &Obj, fit: &mut Obj) -> i64 {
     if !CATALOGUE.extends(catalogue) || CATALOGUE.own(catalogue) & 2 != 0 {
-        return catalogue.call("encode", &vslice![def, fit]).to();
+        return catalogue.call("encode", vslice![*def, *fit]).to();
     }
     stock_encode(catalogue, def, fit)
 }
@@ -192,7 +192,7 @@ pub(super) fn stock_encode(catalogue: &mut Obj, def: &Obj, fit: &mut Obj) -> i64
     let mut code = 0i64;
     for (i, mount) in layout.mounts.iter_shared().enumerate() {
         let id = if !FIT.extends(fit) || FIT.own(fit) & 1 != 0 {
-            Some(fit.call("attachment_on", &vslice![mount]))
+            Some(fit.call("attachment_on", vslice![mount]))
         } else {
             fitted.get(&mount)
         };
@@ -232,7 +232,7 @@ pub(super) fn fitting(class: &mut Obj, id: &Variant) -> Obj {
 
 pub(crate) fn decode(catalogue: &mut Obj, def: &Obj, code: i64) -> Option<Obj> {
     if !CATALOGUE.extends(catalogue) || CATALOGUE.own(catalogue) & 4 != 0 {
-        return catalogue.call("decode", &vslice![def, code]).try_to().ok();
+        return catalogue.call("decode", vslice![*def, code]).try_to().ok();
     }
     stock_decode(catalogue, def, code)
 }
@@ -332,13 +332,13 @@ pub(crate) fn fitted(catalogue: &Obj, def: &Obj, mounted: &VarDictionary) -> Opt
     }
     let mut copy = def
         .clone()
-        .call("duplicate_deep", &vslice![2i64])
+        .call("duplicate_deep", vslice![2i64])
         .try_to::<Obj>()
         .ok()?;
     for mut attachment in attachments {
         if !ATTACHMENT.extends(&attachment) || ATTACHMENT.own(&attachment) & 14 != 0 {
             let result = attachment
-                .call("apply_to", &vslice![copy])
+                .call("apply_to", vslice![copy])
                 .try_to::<Obj>()
                 .ok()?;
             if !result.get("ok").booleanize() {
@@ -440,7 +440,7 @@ fn conform(catalogue: &mut Obj, def: &Obj, requested: &Obj) -> Option<Obj> {
         || FIT.own(requested) != 0
     {
         return catalogue
-            .call("conform", &vslice![def, requested])
+            .call("conform", vslice![*def, *requested])
             .try_to()
             .ok();
     }
@@ -489,7 +489,7 @@ pub(crate) fn apply_saved(arsenal: &mut Obj, saved: &VarDictionary) -> i64 {
     let custom = !ARSENAL.extends(arsenal) || ARSENAL.own(arsenal) & 4 != 0;
     for number in crate::held_slot::slots(arsenal) {
         let (id, now) = if custom {
-            let Ok(now) = arsenal.call("fitting_at", &vslice![number]).try_to::<Obj>() else {
+            let Ok(now) = arsenal.call("fitting_at", vslice![number]).try_to::<Obj>() else {
                 continue;
             };
             (now.get("weapon_id").to::<StringName>(), Some(now))
@@ -551,7 +551,7 @@ impl GSSimArsenalTurn {
 pub(crate) fn apply(arsenal: &mut Obj, number: i64, fit: &Obj) -> bool {
     let fallback = |arsenal: &mut Obj| {
         arsenal
-            .call("fit", &vslice![number, fit])
+            .call("fit", vslice![number, *fit])
             .try_to::<Obj>()
             .is_ok_and(|r| r.get("ok").booleanize())
     };

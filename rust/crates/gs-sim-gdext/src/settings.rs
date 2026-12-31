@@ -22,7 +22,7 @@ static SCHEMA: Stock = Stock::new("gs_settings_schema.gd", &["find", "_ensure_in
 fn definition(manager: &Obj, key: &StringName) -> Option<Obj> {
     let mut schema = obj(manager, "schema")?;
     if !SCHEMA.extends(&schema) || SCHEMA.own(&schema) != 0 {
-        return schema.call("find", vslice![key]).try_to().ok();
+        return schema.call("find", vslice![*key]).try_to().ok();
     }
     let mut index = schema.get("_by_key").to::<VarDictionary>();
     let defs = schema.get("defs").to::<AnyArray>();
@@ -42,7 +42,7 @@ fn current(manager: &mut Obj, key: &StringName) -> Variant {
     if let Some(bound) = clamps.get(key) {
         let own = values.get(key).unwrap_or_default();
         if STORE.own(manager) & 64 != 0 {
-            return manager.call("_clamped_value", vslice![key, own]);
+            return manager.call("_clamped_value", vslice![*key, own]);
         }
         let Some(def) = definition(manager, key) else {
             return own;
@@ -60,14 +60,14 @@ fn current(manager: &mut Obj, key: &StringName) -> Variant {
         return value;
     }
     if STORE.own(manager) & 32 != 0 {
-        return manager.call("_default_of", vslice![key]);
+        return manager.call("_default_of", vslice![*key]);
     }
     definition(manager, key).map_or_else(Variant::nil, |def| def.get("default_value"))
 }
 pub(crate) fn value(manager: &Obj, key: &StringName) -> Variant {
     let mut manager = manager.clone();
     if !STORE.extends(&manager) || STORE.own(&manager) & 1 != 0 {
-        return manager.call("get_value", vslice![key]);
+        return manager.call("get_value", vslice![*key]);
     }
     current(&mut manager, key)
 }
@@ -81,7 +81,7 @@ pub(crate) fn read(manager: &Obj, key: &StringName, fallback: Variant, method: &
         _ => 1,
     };
     if !STORE.extends(manager) || STORE.own(manager) & bit != 0 {
-        return manager.clone().call(method, vslice![key, fallback]);
+        return manager.clone().call(method, vslice![*key, fallback]);
     }
     let v = value(manager, key);
     if v.is_nil() {

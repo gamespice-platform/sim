@@ -595,7 +595,7 @@ pub(crate) fn splat_at(
     let mut decals = obj(blood, "decals")?;
     if !DECALS.extends(&decals) || DECALS.own(&decals) & 2 != 0 {
         return decals
-            .call("splatter", &vslice![point, normal])
+            .call("splatter", vslice![point, normal])
             .try_to()
             .ok();
     }

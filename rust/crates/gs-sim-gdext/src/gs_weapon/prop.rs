@@ -265,7 +265,7 @@ pub(crate) fn build(part: StringName, zee: bool) -> Option<Model> {
         godot::tools::try_load::<Script>(ZEE)
             .ok()?
             .get("_registered")
-            .call("get", &vslice![part])
+            .call("get", vslice![part])
             .try_to::<Callable>()
             .ok()
     } else {
@@ -347,7 +347,7 @@ pub(crate) fn track(root: &mut Model, index: i64) -> Option<Model> {
     let zee = ZEE_RIG.extends(root);
     let hooks = if zee { &ZEE_RIG } else { &RIG };
     if !hooks.extends(root) || hooks.own(root) != 0 {
-        return root.call("_build", &vslice![index]).try_to().ok();
+        return root.call("_build", vslice![index]).try_to().ok();
     }
     stock(root, index, zee)
 }

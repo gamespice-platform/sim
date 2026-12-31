@@ -20,7 +20,7 @@ fn wrap(value: f64) -> f64 {
 }
 pub(crate) fn aim(guns: &mut Obj, seat: &StringName, yaw: f64, pitch: f64) {
     if !GUNS.extends(guns) || GUNS.own(guns) & 1 != 0 {
-        guns.call("set_aim", vslice![seat, yaw, pitch]);
+        guns.call("set_aim", vslice![*seat, yaw, pitch]);
         return;
     }
     if !yaw.is_finite() || !pitch.is_finite() {
@@ -49,7 +49,7 @@ pub(crate) fn aim(guns: &mut Obj, seat: &StringName, yaw: f64, pitch: f64) {
 }
 fn muzzle(guns: &mut Obj, i: usize, id: &StringName, rows: &PackedFloat64Array) -> Transform3D {
     if GUNS.own(guns) & 8 != 0 {
-        return guns.call("muzzle_transform", vslice![id]).to();
+        return guns.call("muzzle_transform", vslice![*id]).to();
     }
     if let Some(muzzle) = guns
         .get("_muzzles")
@@ -93,7 +93,7 @@ fn reload(guns: &mut Obj, id: &StringName) -> bool {
 }
 pub(crate) fn fire(guns: &mut Obj, id: &StringName) -> VarDictionary {
     if !GUNS.extends(guns) || GUNS.own(guns) & 2 != 0 {
-        return guns.call("try_fire", vslice![id]).to();
+        return guns.call("try_fire", vslice![*id]).to();
     }
     let Some(i) = index(guns, id) else {
         return VarDictionary::new();
@@ -121,7 +121,7 @@ pub(crate) fn fire(guns: &mut Obj, id: &StringName) -> VarDictionary {
         guns.set("_ammo", &ammo.to_variant());
         if ammo[i] == 0 {
             if GUNS.own(guns) & 4 != 0 {
-                guns.call("reload", vslice![id]);
+                guns.call("reload", vslice![*id]);
             } else {
                 reload(guns, id);
             }

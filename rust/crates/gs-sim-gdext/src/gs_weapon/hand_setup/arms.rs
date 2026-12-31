@@ -35,7 +35,7 @@ fn hooks(zee: bool) -> &'static Stock {
 pub(super) fn attach(view: &mut Obj, zee: bool) {
     let provided = obj(view, "arms_ref").and_then(|mut reference| {
         let answer = reference
-            .call("resolve", &vslice![view])
+            .call("resolve", vslice![*view])
             .try_to::<Obj>()
             .ok()?;
         let arms = obj(&answer, "value")?;
@@ -91,7 +91,7 @@ fn rigged(arms: &mut Obj, zee: bool) -> bool {
         if own & 1 != 0 || !PROVIDER.extends(&provider) {
             path = provider.call("rigged_arms_model", &[]).to();
         }
-        if own & 2 != 0 && !provider.call("model_exists", &vslice![path]).booleanize() {
+        if own & 2 != 0 && !provider.call("model_exists", vslice![path]).booleanize() {
             return false;
         }
     }
@@ -154,7 +154,7 @@ fn build(arms: &mut Obj, zee: bool) -> bool {
     if style == "gloves" {
         for (name, field) in [("arm-right", "_right"), ("arm-left", "_left")] {
             let part = if own & 4 != 0 {
-                arms.call("_build_glove_arm", &vslice![name]).try_to().ok()
+                arms.call("_build_glove_arm", vslice![name]).try_to().ok()
             } else {
                 glove(arms, name)
             };
@@ -169,7 +169,7 @@ fn build(arms: &mut Obj, zee: bool) -> bool {
         };
         for (name, field) in [("arm-left", "_left"), ("arm-right", "_right")] {
             let part = if own & 8 != 0 {
-                arms.call("_find_named", &vslice![model, name])
+                arms.call("_find_named", vslice![model, name])
                     .try_to()
                     .ok()
             } else {
@@ -187,7 +187,7 @@ fn build(arms: &mut Obj, zee: bool) -> bool {
         model.queue_free();
         if !arms.get("skin").to::<GString>().is_empty() {
             if own & 16 != 0 {
-                arms.call("_apply_skin", &vslice![parent]);
+                arms.call("_apply_skin", vslice![parent]);
             } else {
                 skin(arms, &parent);
             }
@@ -198,7 +198,7 @@ fn build(arms: &mut Obj, zee: bool) -> bool {
             return false;
         };
         if own & 32 != 0 {
-            arms.call("_set_on_top", &vslice![root]);
+            arms.call("_set_on_top", vslice![root]);
         } else {
             top(arms, &root);
         }

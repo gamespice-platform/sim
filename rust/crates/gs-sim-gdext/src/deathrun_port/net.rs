@@ -239,7 +239,7 @@ impl GSSimDeathrunNet {
                 clock(&bridge)
             };
             if BRIDGE.own(&bridge) & 512 != 0 {
-                bridge.call("_broadcast", &vslice![clock_kind, body]);
+                bridge.call("_broadcast", vslice![clock_kind, body]);
             } else {
                 CHANNEL.broadcast(&bridge, clock_kind, &body);
             }
@@ -459,7 +459,7 @@ impl GSSimDeathrunNet {
                     )))]
                     player
                         .clone()
-                        .call("step_controller", &vslice![tick, delta]);
+                        .call("step_controller", vslice![tick, delta]);
                 });
             }
         }
@@ -467,7 +467,7 @@ impl GSSimDeathrunNet {
             if let Ok(native) = wire.clone().try_cast::<crate::seat::GSSimSeatWire>() {
                 native.bind().pull(behaviour, timer_scale);
             } else {
-                wire.call("pull", &vslice![behaviour, timer_scale]);
+                wire.call("pull", vslice![behaviour, timer_scale]);
             }
         }
     }

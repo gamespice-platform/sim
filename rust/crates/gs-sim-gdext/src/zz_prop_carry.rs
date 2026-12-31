@@ -78,7 +78,7 @@ pub(crate) fn pick_up(
 ) -> i64 {
     if !CARRY.extends(carry) || CARRY.own(carry) & 2 != 0 {
         return carry
-            .call("pick_up", vslice![box_, id, eye, direction, mask])
+            .call("pick_up", vslice![*box_, *id, eye, direction, mask])
             .to();
     }
     let Some(rules) = obj(box_, "rules") else {
@@ -149,7 +149,7 @@ pub(crate) fn put_down(carry: &mut Obj, box_: Option<&Obj>, id: &Variant) -> i64
         return carry
             .call(
                 "put_down",
-                vslice![box_.map_or_else(Variant::nil, ToGodot::to_variant), id],
+                vslice![box_.map_or_else(Variant::nil, ToGodot::to_variant), *id],
             )
             .to();
     }
@@ -179,7 +179,7 @@ pub(crate) fn throw_held(
 ) -> i64 {
     if !CARRY.extends(carry) || CARRY.own(carry) & 4 != 0 {
         return carry
-            .call("throw_held", vslice![box_, id, direction, scale])
+            .call("throw_held", vslice![*box_, *id, direction, scale])
             .to();
     }
     let index = put_down(carry, Some(box_), id);
@@ -199,7 +199,7 @@ pub(crate) fn move_held(game: &Obj, box_: &Obj, mask: i64) {
         return;
     };
     if !CARRY.extends(&carry) || CARRY.own(&carry) & 8 != 0 {
-        carry.call("advance", vslice![box_, game, mask]);
+        carry.call("advance", vslice![*box_, *game, mask]);
         return;
     }
     let Ok(mut held) = carry.get("held").try_to::<AnyDictionary>() else {

@@ -43,7 +43,7 @@ fn has_slot(arsenal: &Obj, number: i64) -> bool {
     if !ARSENAL.extends(arsenal) || ARSENAL.own(arsenal) & 1 != 0 {
         return arsenal
             .clone()
-            .call("has_slot", &vslice![number])
+            .call("has_slot", vslice![number])
             .booleanize();
     }
     arsenal
@@ -80,7 +80,7 @@ impl Inventory {
         } else {
             let items = arsenal
                 .clone()
-                .call("weapons_in", &vslice![number])
+                .call("weapons_in", vslice![number])
                 .to::<AnyArray>();
             count = items.len() as i64;
             front = items.get(0).and_then(|value| value.try_to().ok());
@@ -88,7 +88,7 @@ impl Inventory {
         if !stock || hooks & 6 != 0 {
             carries = arsenal
                 .clone()
-                .call("carries", &vslice![weapon])
+                .call("carries", vslice![*weapon])
                 .booleanize();
         }
         let capacity = if !stock || hooks & 8 != 0 {
@@ -119,7 +119,7 @@ impl Inventory {
 
 pub(super) fn team(drops: &mut Obj, player: i64) -> i64 {
     if custom(drops, 16) {
-        return drops.call("_team", &vslice![player]).to();
+        return drops.call("_team", vslice![player]).to();
     }
     let team = drops.get("team_of").to::<Callable>();
     if team.is_valid() {
@@ -249,7 +249,7 @@ pub(crate) fn prompt(
 ) -> VarDictionary {
     if custom(drops, 1) {
         return drops
-            .call("prompt_for", &vslice![arsenal, at, aim, source, team])
+            .call("prompt_for", vslice![arsenal, at, aim, *source, team])
             .to();
     }
     let mut answer = VarDictionary::new();
@@ -316,7 +316,7 @@ pub(crate) fn prompt(
 
 fn changed(drops: &mut Obj, id: i64, state: &VarDictionary) {
     if custom(drops, 32) {
-        drops.call("_touch", &vslice![id]);
+        drops.call("_touch", vslice![id]);
     } else {
         let clock = drops.get("_clock").to::<f64>();
         drops::entries(drops)
@@ -329,7 +329,7 @@ fn changed(drops: &mut Obj, id: i64, state: &VarDictionary) {
     }
     drops::bump(drops, "_revision");
     drops::bump(drops, "_contents_revision");
-    drops.emit_signal("ammo_changed", &vslice![id, state]);
+    drops.emit_signal("ammo_changed", vslice![id, *state]);
 }
 
 fn unload(
@@ -534,7 +534,7 @@ pub(crate) fn use_key(
 ) -> i64 {
     if custom(drops, 4) {
         return drops
-            .call("use", &vslice![arsenal, at, aim, taker, source, held])
+            .call("use", vslice![arsenal, at, aim, taker, *source, held])
             .to();
     }
     let Some(arsenal) = arsenal else { return 0 };
@@ -568,7 +568,7 @@ pub(crate) fn use_key(
 pub(super) fn walk(drops: &mut Obj, arsenal: Obj, at: Vector3, taker: i64, rules: Obj) -> i64 {
     if custom(drops, 8) {
         return drops
-            .call("_take_near", &vslice![arsenal, at, taker, rules])
+            .call("_take_near", vslice![arsenal, at, taker, rules])
             .to();
     }
     let side = team(drops, taker);
@@ -606,7 +606,7 @@ pub(crate) fn take_for(
 ) -> i64 {
     if custom(drops, 2) {
         return drops
-            .call("take_for", &vslice![arsenal, at, taker, source])
+            .call("take_for", vslice![arsenal, at, taker, *source])
             .to();
     }
     let Some(arsenal) = arsenal else { return 0 };

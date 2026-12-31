@@ -63,7 +63,7 @@ pub(super) fn stock(_id: &StringName, _kind: &StringName) -> Option<Gd<AudioStre
 
 pub(super) fn play(view: &mut Gd<Node3D>, kind: StringName) {
     if VIEW.own(view) != 0 {
-        view.call("_sound", &vslice![kind]);
+        view.call("_sound", vslice![kind]);
         return;
     }
     let id = view.get("weapon_id").to::<StringName>();
@@ -73,7 +73,7 @@ pub(super) fn play(view: &mut Gd<Node3D>, kind: StringName) {
         .ok()
         .filter(|m| m.is_inside_tree())
         .map_or(Vector3::ZERO, |m| m.get_global_position());
-    view.emit_signal("sound_requested", &vslice![kind, id, at]);
+    view.emit_signal("sound_requested", vslice![kind, id, at]);
     if !view.is_instance_valid()
         || !view.get("play_builtin_sounds").booleanize()
         || !view.is_inside_tree()

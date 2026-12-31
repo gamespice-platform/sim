@@ -473,7 +473,7 @@ pub(crate) fn class_def(game: &Gd<Object>, id: &Variant) -> Variant {
         || object(&classes, "catalogue")
             .is_some_and(|cat| !CATALOGUE.extends(&cat) || CATALOGUE.own(&cat) != 0)
     {
-        return classes.call("def_of", &vslice![key]);
+        return classes.call("def_of", vslice![key]);
     }
     let Some(mut catalogue) = object(&classes, "catalogue") else {
         return Variant::nil();
@@ -489,7 +489,7 @@ pub(crate) fn class_def(game: &Gd<Object>, id: &Variant) -> Variant {
             .len()
             != rows.len()
     {
-        return catalogue.call("get_class_def", &vslice![current]);
+        return catalogue.call("get_class_def", vslice![current]);
     }
     rows.get(&current).unwrap_or_default()
 }

@@ -53,7 +53,7 @@ fn paint(road: &mut Obj, zone: &GString, sky: i64) {
     let snowy = sky == 2;
     let rainy = sky == 1;
     if !ROUTE.extends(road) || ROUTE.own(road) != 0 {
-        road.call("paint_zone", vslice![zone, snowy, rainy]);
+        road.call("paint_zone", vslice![*zone, snowy, rainy]);
         return;
     }
     let Some(mut material) = dict(road, "zone_materials")
@@ -75,7 +75,7 @@ fn paint(road: &mut Obj, zone: &GString, sky: i64) {
     if let Some(mut terrain) = obj(road, "terrain") {
         terrain.call(
             "paint",
-            vslice![road.get("_terrain_node"), zone, snowy, rainy],
+            vslice![road.get("_terrain_node"), *zone, snowy, rainy],
         );
     }
 }

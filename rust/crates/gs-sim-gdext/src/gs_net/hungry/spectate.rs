@@ -44,7 +44,7 @@ fn team(world: &Obj, key: &GString) -> i64 {
         return 0;
     };
     if STACK.own(&stack) != 0 || ROSTER.own(&roster) != 0 || SET.own(&set) != 0 {
-        return stack.call("team_index_of", vslice![key]).to();
+        return stack.call("team_index_of", vslice![*key]).to();
     }
     let Some(side) = roster
         .get("_team_of")

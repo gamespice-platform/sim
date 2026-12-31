@@ -244,7 +244,7 @@ fn fitted_parts(fitting: &Gd<Object>, k: &Keys) -> Parts {
                 let art = super::aw_dress::art::registered(&source, &id);
                 #[cfg(not(feature = "world_hold"))]
                 let art = source
-                    .call(&vslice![id])
+                    .call(vslice![id])
                     .try_to::<VarDictionary>()
                     .unwrap_or_default();
                 if art.is_empty() {
@@ -294,7 +294,7 @@ pub(crate) fn replay(screen: &Gd<Object>, id: StringName, outcome: Gd<Object>, c
     shot.set("max_range", &200.0f64.to_variant());
     let shots = outcome.get("shots");
     shots.call("clear", &[]);
-    shots.call("append", &vslice![shot]);
+    shots.call("append", vslice![shot]);
     KEYS.with(|k| {
         write(
             &mut fx,
@@ -311,7 +311,7 @@ pub(crate) fn replay(screen: &Gd<Object>, id: StringName, outcome: Gd<Object>, c
         let frame = held::<GSSimShotFrame>(&fx, &k._frame);
         let own = FX.own(&fx);
         if own & 1 != 0 {
-            fx.call("play_use", &vslice![outcome, muzzle, id, follow]);
+            fx.call("play_use", vslice![outcome, muzzle, id, follow]);
         } else if let Some(frame) = frame.as_ref() {
             GSSimShotFrame::use_shot(
                 frame.clone(),
@@ -328,7 +328,7 @@ pub(crate) fn replay(screen: &Gd<Object>, id: StringName, outcome: Gd<Object>, c
         if own & 2 != 0 {
             fx.call(
                 "play_eject",
-                &vslice![case.port, id, case.speed, case.scale],
+                vslice![case.port, id, case.speed, case.scale],
             );
         } else if let Some(mut frame) = frame {
             let profile = profile(&mut frame, &fx, &id);

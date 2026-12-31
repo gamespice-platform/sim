@@ -184,7 +184,7 @@ fn motion(script: &Gd<Script>, body: &mut Body, figure: &Body, mesh: &Gd<Node>) 
                         .and_then(|p| p.get_animation(&clip))
                         .to_variant()
                 } else {
-                    node.call("death_clip", &vslice![clip])
+                    node.call("death_clip", vslice![clip])
                 };
                 body.set("_clip", &value);
             }
@@ -312,7 +312,7 @@ pub(super) fn build(
     if !sound.is_empty() {
         made.call_deferred(
             "emit_signal",
-            &vslice!["sound", sound, feet + Vector3::UP, 1.0],
+            vslice!["sound", sound, feet + Vector3::UP, 1.0],
         );
     }
     Some(made)

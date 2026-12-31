@@ -185,7 +185,7 @@ pub(crate) fn players_within(
                 .to();
         }
         drops
-            .call(&k.players_in_reach, &vslice![players, lift, radius])
+            .call(&k.players_in_reach, vslice![players, lift, radius])
             .to()
     })
 }

@@ -34,7 +34,7 @@ fn visible(hud: &Obj, key: &str, on: bool) {
 
 pub(super) fn show(hud: &mut Obj, facts: &VarDictionary) {
     if !HUD.extends(hud) || HUD.own(hud) & 1 != 0 {
-        hud.call("show_trip", vslice![facts]);
+        hud.call("show_trip", vslice![*facts]);
         return;
     }
     for name in ["_bar", "_cargo", "_speed_plate"] {

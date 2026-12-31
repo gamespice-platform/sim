@@ -70,7 +70,7 @@ pub(crate) fn apply(game: &mut Obj, id: GString, fraction: f64, intact: bool) {
 
 fn show(map: &mut Obj, id: &GString, intact: bool, fraction: f64) {
     if MAP.own(map) & 1 != 0 {
-        map.call("set_barricade", vslice![id, intact, fraction]);
+        map.call("set_barricade", vslice![*id, intact, fraction]);
         return;
     }
     let Some(mut row) = entry(map, "_barricades", id) else {
@@ -161,7 +161,7 @@ pub(super) fn blocked(horde: &mut Obj, at: Vector3, wish: Vector3) -> bool {
 
 pub(super) fn centre(horde: &mut Obj, id: &GString) -> Vector3 {
     if HORDE.own(horde) & 2 != 0 {
-        return horde.call("barricade_centre", vslice![id]).to();
+        return horde.call("barricade_centre", vslice![*id]).to();
     }
     entry(horde, "barricades", id).map_or(Vector3::INF, |row| row.at("centre").to())
 }
@@ -204,7 +204,7 @@ fn tell(game: &mut Obj) {
 
 fn hit(game: &mut Obj, id: &GString, amount: f64) {
     if GAME.own(game) & 1 != 0 {
-        game.call("bash_barricade", vslice![id, amount]);
+        game.call("bash_barricade", vslice![*id, amount]);
         return;
     }
     let Some(mut board) = entry(game, "barricades", id) else {
@@ -230,7 +230,7 @@ fn hit(game: &mut Obj, id: &GString, amount: f64) {
     if !intact {
         tell(game);
     }
-    game.emit_signal("barricade_changed", vslice![id, fraction, intact]);
+    game.emit_signal("barricade_changed", vslice![*id, fraction, intact]);
     if !intact {
         game.emit_signal(
             "notice",
@@ -241,7 +241,7 @@ fn hit(game: &mut Obj, id: &GString, amount: f64) {
 
 pub(super) fn bash(horde: &mut Obj, id: &GString, npc: &Obj, delta: f64) {
     if HORDE.own(horde) & 1 != 0 {
-        horde.call("bash", vslice![id, npc, delta]);
+        horde.call("bash", vslice![*id, *npc, delta]);
         return;
     }
     if !npc::is_alive(npc) {
@@ -269,7 +269,7 @@ pub(super) fn bash(horde: &mut Obj, id: &GString, npc: &Obj, delta: f64) {
 
 pub(super) fn melee(horde: &mut Obj, npc: &Obj, victim: &StringName, amount: f64) {
     if HORDE.own(horde) & 16 != 0 {
-        horde.call("melee", vslice![npc, victim, amount]);
+        horde.call("melee", vslice![*npc, *victim, amount]);
         return;
     }
     if !npc::is_alive(npc) {
@@ -290,7 +290,7 @@ pub(super) fn melee(horde: &mut Obj, npc: &Obj, victim: &StringName, amount: f64
         body.clone().call("limb_attack_scale", &[]).to()
     });
     if GAME.own(&game) & 4 != 0 {
-        game.call("zombie_hit", vslice![npc, entity, victim, amount * scale]);
+        game.call("zombie_hit", vslice![*npc, entity, *victim, amount * scale]);
     } else {
         super::hazards::hits::strike(
             &mut game,

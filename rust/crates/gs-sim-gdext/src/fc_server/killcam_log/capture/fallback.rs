@@ -23,7 +23,7 @@ impl GSSimFcKillcamLog {
             if !MOTOR.extends(&motor) || MOTOR.own(&motor) != 0 {
                 return f64::from(
                     motor
-                        .call("eye_position", &vslice![state])
+                        .call("eye_position", vslice![state])
                         .to::<Vector3>()
                         .y
                         - position.y,
@@ -57,7 +57,7 @@ impl GSSimFcKillcamLog {
             feet = if let Ok(native) = eye.clone().try_cast::<crate::local_eye::GSSimLocalEye>() {
                 native.bind().drawn_position(player.clone())
             } else {
-                eye.call("drawn_position", &vslice![player]).to()
+                eye.call("drawn_position", vslice![player]).to()
             };
         }
         let mut row = varray![feet, yaw, pitch, who::living(&mut player), eye];
@@ -113,7 +113,7 @@ impl GSSimFcKillcamLog {
                 return;
             }
             let avatar = player.get("avatar");
-            player.call("attach_body_mesh", &vslice![Color::WHITE, avatar]);
+            player.call("attach_body_mesh", vslice![Color::WHITE, avatar]);
         }
         let Some(mut body) = obj(&player, "body_mesh").and_then(|b| b.try_cast::<Node3D>().ok())
         else {
@@ -219,7 +219,7 @@ impl GSSimFcKillcamLog {
             return;
         };
         if figure.has_method("pose_apply") {
-            figure.call("pose_apply", &vslice![a, b, alpha]);
+            figure.call("pose_apply", vslice![a, b, alpha]);
         } else if let Ok(mut figure) = figure.try_cast::<Node3D>() {
             replay_pose::draw(&mut figure, a, b, alpha);
         }

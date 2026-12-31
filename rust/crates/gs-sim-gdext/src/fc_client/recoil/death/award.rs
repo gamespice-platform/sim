@@ -49,7 +49,7 @@ impl GSSimFcRecoil {
         let victim_name = name(victim.as_ref(), "?");
         let killer_name = name(killer.as_ref(), "?");
         if !HUD.extends(&hud) || HUD.own(&hud) & 1 != 0 {
-            hud.call("note_award", &vslice![info, me, victim_name, killer_name]);
+            hud.call("note_award", vslice![info, me, victim_name, killer_name]);
         } else {
             Self::note_award(hud, info.clone(), me, victim_name, killer_name);
         }
@@ -62,12 +62,12 @@ impl GSSimFcRecoil {
         let awards = medals(&info);
         let streak = as_id(&info, "streak");
         if !VIEW.extends(&view) || VIEW.own(&view) != 0 {
-            view.call("on_medals", &vslice![awards]);
+            view.call("on_medals", vslice![awards]);
         } else {
             Self::medals(view.clone(), awards.clone());
         }
         if !OWN.extends(&view) || OWN.own(&view) != 0 {
-            view.call("on_own_kill", &vslice![streak, awards]);
+            view.call("on_own_kill", vslice![streak, awards]);
         } else {
             Self::own_kill(view, streak, awards);
         }
@@ -113,10 +113,10 @@ impl GSSimFcRecoil {
                     2.6,
                 );
             } else {
-                hud.call("popup", &vslice![text, victim_name, 2.6]);
+                hud.call("popup", vslice![text, victim_name, 2.6]);
             }
             #[cfg(not(feature = "world_hold"))]
-            hud.call("popup", &vslice![text, victim_name, 2.6]);
+            hud.call("popup", vslice![text, victim_name, 2.6]);
             let names = table("res://game/fc_awards.gd", "MEDALS").unwrap_or_default();
             if let Some(mut row) = obj(&hud, "medal_row") {
                 static ROW: Stock = Stock::new("fc_hud_medal_row.gd", &["add"]);
@@ -131,7 +131,7 @@ impl GSSimFcRecoil {
                     if stock {
                         Self::add_medal(row.clone(), medal, label, delay);
                     } else {
-                        row.call("add", &vslice![medal, label, delay]);
+                        row.call("add", vslice![medal, label, delay]);
                     }
                 }
             }
@@ -161,7 +161,7 @@ impl GSSimFcRecoil {
         let icons = looks.get("_icons").to::<VarDictionary>();
         let icon = icons
             .get(&file)
-            .unwrap_or_else(|| looks.call("medal_icon", &vslice![file]));
+            .unwrap_or_else(|| looks.call("medal_icon", vslice![file]));
         let mut shown = row.get("shown").to::<AnyArray>();
         shown.push(&vdict!{"medal"=>medal,"label"=>&label,"icon"=>&icon,"colour"=>&look.at(1),"age"=>-delay,"x"=>f64::NAN}.to_variant());
         while shown.len() > 6 {
@@ -188,7 +188,7 @@ impl GSSimFcRecoil {
             if let Ok(native) = announcer.clone().try_cast::<GSSimFcAnnouncer>() {
                 GSSimFcAnnouncer::request_cue(native, sound, now);
             } else {
-                announcer.call("request_cue", &vslice![sound, now]);
+                announcer.call("request_cue", vslice![sound, now]);
             }
         }
     }
@@ -203,7 +203,7 @@ impl GSSimFcRecoil {
         if let Ok(native) = announcer.clone().try_cast::<GSSimFcAnnouncer>() {
             GSSimFcAnnouncer::on_own_kill(native, now, streak, has(1), has(0), false);
         } else {
-            announcer.call("on_own_kill", &vslice![now, streak, has(1), has(0)]);
+            announcer.call("on_own_kill", vslice![now, streak, has(1), has(0)]);
         }
     }
 }

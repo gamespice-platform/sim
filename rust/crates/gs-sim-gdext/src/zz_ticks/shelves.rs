@@ -192,7 +192,7 @@ fn price(spawners: &mut Obj, data: &VarDictionary, id: &StringName, shop: &VarDi
         if !merged.contains_key("tier_price") {
             merged.set("tier_price", true);
         }
-        return spawners.call("_price_for", vslice![id, merged]).to();
+        return spawners.call("_price_for", vslice![*id, merged]).to();
     }
     let amount = data.get("price").unwrap_or_else(|| {
         if data.get("tier_price").is_some_and(|v| !v.booleanize()) {
@@ -219,7 +219,7 @@ fn retry(spawners: &Obj, game: &Obj, trader: &VarDictionary, id: &StringName, sl
 
 pub(super) fn stock(spawners: &mut Obj, id: &StringName, slot: i64) {
     if !TRADER.extends(spawners) || TRADER.own(spawners) & 64 != 0 {
-        spawners.call("_stock", vslice![id, slot]);
+        spawners.call("_stock", vslice![*id, slot]);
         return;
     }
     if !flag(spawners, "_present") {
@@ -245,7 +245,7 @@ pub(super) fn stock(spawners: &mut Obj, id: &StringName, slot: i64) {
     let generation = generations.get(id).map_or(0, |v| v.to::<i64>());
     let rolled = if crate::zz_own::says_again(&source, &["roll"]) {
         source
-            .call("roll", vslice![id, generation])
+            .call("roll", vslice![*id, generation])
             .to::<VarDictionary>()
     } else {
         crate::weapon_ticks::GSSimWeaponTicks::spawner_roll(source, id.clone(), generation)

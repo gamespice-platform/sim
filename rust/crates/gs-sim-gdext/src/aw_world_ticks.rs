@@ -643,7 +643,7 @@ fn tell_parts_stock(model: &Gun) {
 
 pub(crate) fn set_ticking(model: &mut Gun, on: bool) {
     if !MODEL.extends(model) || MODEL.own(model) & 2048 != 0 {
-        model.call("set_ticking", &vslice![on]);
+        model.call("set_ticking", vslice![on]);
         return;
     }
     KEYS.with(|k| {

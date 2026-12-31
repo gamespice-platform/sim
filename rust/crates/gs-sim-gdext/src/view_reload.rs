@@ -49,7 +49,7 @@ fn finish_stock(reload: &mut Obj, grip: Variant) {
 
 pub(crate) fn apply(reload: &mut Obj, grip: Variant, t: f64) {
     if RELOAD.own(reload) & 1 != 0 {
-        reload.call("apply", &vslice![grip, t]);
+        reload.call("apply", vslice![grip, t]);
         return;
     }
     apply_stock(reload, grip, t);
@@ -163,7 +163,7 @@ impl GSSimViewReload {
 
 pub(crate) fn sample_into(reload: &mut Obj, t: f64, home: Vector3) {
     if RELOAD.own(reload) & 4 != 0 {
-        reload.call("sample", &vslice![t, home]);
+        reload.call("sample", vslice![t, home]);
         return;
     }
     sample_stock(reload, t, home);

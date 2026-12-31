@@ -204,7 +204,7 @@ fn legacy(set: &Obj, dir: &GString, path: &GString) -> bool {
     let next = new.path_join(full.strip_prefix(&prefix).unwrap_or(&full));
     LEGACY.with(|shim| {
         shim.as_ref().is_some_and(|script| {
-            script.clone().call("find", vslice![path, next]).stringify() == *path
+            script.clone().call("find", vslice![*path, next]).stringify() == *path
         })
     })
 }
@@ -242,7 +242,7 @@ fn files(set: &mut Obj, id: &GString) -> VarArray {
 }
 fn removed(set: &mut Obj, id: &GString) -> bool {
     if SET.own(set) & 32 != 0 {
-        return set.call("is_removed", vslice![id]).booleanize();
+        return set.call("is_removed", vslice![*id]).booleanize();
     }
     if set
         .get("removed_ids")

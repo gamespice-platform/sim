@@ -57,7 +57,7 @@ fn key(host: &Obj, item: &VarDictionary) -> Vector3i {
 }
 fn cell(host: &Obj, item: &VarDictionary) -> Vector3i {
     if PROPS.own(host) & 2 != 0 {
-        return host.clone().call("_key_of", vslice![item]).to();
+        return host.clone().call("_key_of", vslice![*item]).to();
     }
     key(host, item)
 }
@@ -76,12 +76,12 @@ fn items(host: &Obj) -> VarDictionary {
 pub(super) fn instantiate(host: &Obj, prop: &GString) -> Option<Gd<Node3D>> {
     let mut catalogue = field(host, "catalogue")?;
     if !CATALOGUE.extends(&catalogue) || CATALOGUE.own(&catalogue) & 1 != 0 {
-        return catalogue.call("instance", vslice![prop]).try_to().ok();
+        return catalogue.call("instance", vslice![*prop]).try_to().ok();
     }
     let meta = table(&catalogue, "_props").get(prop)?.to::<VarDictionary>();
     let packed = if CATALOGUE.own(&catalogue) & 2 != 0 {
         catalogue
-            .call("scene", vslice![prop])
+            .call("scene", vslice![*prop])
             .try_to::<Gd<PackedScene>>()
             .ok()?
     } else {
@@ -142,7 +142,7 @@ fn gather(node: Gd<Node>, at: Transform3D, exact: bool, out: &mut Array<PackedVe
 }
 fn meshes(host: &mut Obj, prop: &GString) -> Array<PackedVector3Array> {
     if PROPS.own(host) & 128 != 0 {
-        return host.call("_meshes_of", vslice![prop]).to();
+        return host.call("_meshes_of", vslice![*prop]).to();
     }
     let mut cache = table(host, "_meshes");
     if let Some(found) = cache.get(prop) {
@@ -162,7 +162,7 @@ fn meshes(host: &mut Obj, prop: &GString) -> Array<PackedVector3Array> {
         }
         root.free();
     } else {
-        host.call("_say_missing", vslice![prop]);
+        host.call("_say_missing", vslice![*prop]);
     }
     cache.set(prop, &out);
     out
@@ -223,7 +223,7 @@ fn fewer(points: PackedVector3Array, tolerance: f32) -> PackedVector3Array {
 }
 fn shapes(host: &mut Obj, prop: &GString, size: Vector3) -> Array<Gd<Shape3D>> {
     if PROPS.own(host) & 64 != 0 {
-        return host.call("_shapes_of", vslice![prop, size]).to();
+        return host.call("_shapes_of", vslice![*prop, size]).to();
     }
     let mut all = table(host, "_shapes");
     let mut by_size = all
@@ -308,7 +308,7 @@ fn place(host: &mut Obj, id: &GString, item: &VarDictionary) {
         && !table(host, "_carried").contains_key(id)
     {
         if PROPS.own(host) & 32 != 0 {
-            host.call("_collide", vslice![key, id, item]);
+            host.call("_collide", vslice![key, *id, *item]);
         } else {
             collide(host, key, id, item);
         }
@@ -420,7 +420,7 @@ fn build(host: &mut Obj, budget: f64) -> bool {
         };
         let key = cell(host, &item);
         if PROPS.own(host) & 4 != 0 {
-            host.call("_place", vslice![id, item]);
+            host.call("_place", vslice![*id, item]);
         } else {
             place(host, id, &item);
         }

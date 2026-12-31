@@ -34,10 +34,10 @@ pub(super) fn resolve(game: &Obj, id: StringName) -> StringName {
 
 pub(super) fn give(game: &mut Obj, player: &mut Obj, id: &StringName) -> bool {
     if GAME.own(game) & 1 != 0 {
-        return game.call("arm", vslice![player, id]).booleanize();
+        return game.call("arm", vslice![*player, *id]).booleanize();
     }
     game.set("arm_failure", &GString::new().to_variant());
-    if obj(player, "weapons").is_none() && !game.call("_build_rig", vslice![player]).booleanize() {
+    if obj(player, "weapons").is_none() && !game.call("_build_rig", vslice![*player]).booleanize() {
         return false;
     }
     let mut rig = obj(player, "weapons");
@@ -56,7 +56,7 @@ pub(super) fn give(game: &mut Obj, player: &mut Obj, id: &StringName) -> bool {
             None
         };
         let answer = if !flag(rig, "_ready_for_use") || crate::zz_own::says_again(rig, &["give"]) {
-            rig.call("give", vslice![id, true]).try_to::<Obj>().ok()
+            rig.call("give", vslice![*id, true]).try_to::<Obj>().ok()
         } else {
             Some(inventory::give(arsenal, id, true))
         };
@@ -64,7 +64,7 @@ pub(super) fn give(game: &mut Obj, player: &mut Obj, id: &StringName) -> bool {
             rules.set("slot_capacity", &capacity.to_variant());
         }
         if answer.as_ref().is_some_and(|result| flag(result, "ok")) {
-            game.emit_signal("player_armed", vslice![player.get("player_id"), id]);
+            game.emit_signal("player_armed", vslice![player.get("player_id"), *id]);
             true
         } else {
             if let Some(error) = answer.and_then(|result| obj(&result, "error"))
@@ -94,7 +94,7 @@ fn arm(game: &mut Obj, player: &mut Obj, item: &StringName, draw: bool) -> bool 
 
 pub(super) fn select(game: &mut Obj, player: &Obj, id: &StringName) {
     if GAME.own(game) & 2 != 0 {
-        game.call("_draw", vslice![player, id]);
+        game.call("_draw", vslice![*player, *id]);
         return;
     }
     let Some(mut arsenal) = arsenal(player) else {
@@ -158,7 +158,7 @@ pub(crate) fn kit(game: &mut Obj, player: &mut Obj, pills: bool, say: bool) -> b
         )
     };
     if !KITS.extends(&kits) || KITS.own(&kits) != 0 {
-        return kits.call(method, vslice![player, say]).booleanize();
+        return kits.call(method, vslice![*player, say]).booleanize();
     }
     let count = int(player, field);
     let max = int(&kits, limit);
@@ -168,7 +168,7 @@ pub(crate) fn kit(game: &mut Obj, player: &mut Obj, pills: bool, say: bool) -> b
             return true;
         };
         if crate::zz_own::says_again(&layer, &["kit_fits", "loaded"]) {
-            return layer.call("kit_fits", vslice![player, item]).booleanize();
+            return layer.call("kit_fits", vslice![*player, item]).booleanize();
         }
         if !obj(&layer, "carry").is_some_and(|rules| flag(&rules, "enabled")) {
             return true;
@@ -201,7 +201,7 @@ pub(crate) fn kit(game: &mut Obj, player: &mut Obj, pills: bool, say: bool) -> b
 fn backpack(game: &mut Obj, player: &Obj, tier: i64) -> bool {
     if GAME.own(game) & 4 != 0 {
         return game
-            .call("wear_backpack", vslice![player, tier])
+            .call("wear_backpack", vslice![*player, tier])
             .booleanize();
     }
     let id = player.get("player_id");
@@ -243,7 +243,7 @@ fn backpack(game: &mut Obj, player: &Obj, tier: i64) -> bool {
 
 pub(crate) fn take(loot: &mut Obj, id: i64, player: &mut Obj) {
     if !LOOT.extends(loot) || LOOT.own(loot) & 1 != 0 {
-        loot.call("use", vslice![id, player]);
+        loot.call("use", vslice![id, *player]);
         return;
     }
     let Some(row) = dict(loot, "entries")
@@ -316,7 +316,7 @@ pub(crate) fn take(loot: &mut Obj, id: i64, player: &mut Obj) {
                 }
                 super::remove(loot, id, by);
                 if crate::zz_own::says_again(&boxes, &["carry", "can_carry"]) {
-                    boxes.call("carry", vslice![player, item]);
+                    boxes.call("carry", vslice![*player, item]);
                 } else if dict(&boxes, "types").contains_key(&item) {
                     carried.push(&item.to_variant());
                 }

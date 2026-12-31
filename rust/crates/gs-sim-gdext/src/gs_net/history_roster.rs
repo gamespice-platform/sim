@@ -198,7 +198,7 @@ pub(crate) fn rewind(
             detail.set("max", max);
             log.call(
                 "debug",
-                &vslice!["net.lagcomp", "rewind clamped to the maximum", detail],
+                vslice!["net.lagcomp", "rewind clamped to the maximum", detail],
             );
         }
     }

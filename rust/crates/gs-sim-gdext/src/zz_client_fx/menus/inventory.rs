@@ -62,7 +62,7 @@ fn catalogue(weapons: &Obj) -> Option<Obj> {
 
 fn fit(client: &mut Obj, id: &StringName, code: i64) -> Option<Obj> {
     if CLIENT.own(client) & 2 != 0 {
-        return as_obj(&client.call("_fitting_of", vslice![id, code]));
+        return as_obj(&client.call("_fitting_of", vslice![*id, code]));
     }
     if !flag(client, "_fittings_read") || CLIENT.own(client) & 4 != 0 {
         fits::saved(client);
@@ -89,7 +89,7 @@ fn carried(client: &Obj, game: &Obj, player: &Obj, arsenal: &mut Obj) -> VarDict
         return VarDictionary::new();
     };
     if CARRY.own(&layer) != 0 || ARSENAL.own(arsenal) & 12 != 0 {
-        let json = layer.call("state_json", vslice![player]).stringify();
+        let json = layer.call("state_json", vslice![*player]).stringify();
         return godot::classes::Json::parse_string(&json)
             .try_to()
             .unwrap_or_default();

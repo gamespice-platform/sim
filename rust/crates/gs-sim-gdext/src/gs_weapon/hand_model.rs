@@ -60,12 +60,12 @@ fn failure(art: Option<&Obj>, zee: bool) -> Option<Obj> {
             format!("No model loads for {id}.")
         };
         return result
-            .call("fail", &vslice!["io", message, art.get("model_path")])
+            .call("fail", vslice!["io", message, art.get("model_path")])
             .try_to()
             .ok();
     }
     result
-        .call("fail", &vslice!["invalid", "No art to equip."])
+        .call("fail", vslice!["invalid", "No art to equip."])
         .try_to()
         .ok()
 }
@@ -219,7 +219,7 @@ fn pose(view: &mut Obj, art: &Obj, zee: bool) -> Option<()> {
     let (off, rotation) = if authored & 1 != 0 {
         let mut provider = provider.clone()?;
         let values = provider
-            .call("sprint_view", &vslice![stance])
+            .call("sprint_view", vslice![stance])
             .to::<VarArray>();
         (values.at(0).to(), values.at(1).to())
     } else if zee {
@@ -235,7 +235,7 @@ fn pose(view: &mut Obj, art: &Obj, zee: bool) -> Option<()> {
         );
     }
     let bob: Vector2 = if authored & 2 != 0 {
-        provider?.call("sprint_bob", &vslice![stance]).to()
+        provider?.call("sprint_bob", vslice![stance]).to()
     } else {
         sprint_bob(&stance)
     };
@@ -298,7 +298,7 @@ fn bind_pin(view: &mut Obj, art: &Obj) {
 
 fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj> {
     if !zee && AW.own(view) & 2 != 0 {
-        return view.call("_equip_head", &vslice![art, reuse]).try_to().ok();
+        return view.call("_equip_head", vslice![art, reuse]).try_to().ok();
     }
     super::hand_setup::structure(view, zee);
     let Some(art) = art else {
@@ -395,7 +395,7 @@ fn ensure(weapon: &Model, art: &Obj) {
 }
 fn retry(view: &Obj, art: &Obj) {
     if let Some(mut late) = script(ZEE_LATE) {
-        late.call("again", &vslice![view, art]);
+        late.call("again", vslice![*view, *art]);
     }
 }
 
@@ -489,7 +489,7 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
         let custom = AW.own(view) & 4 != 0;
         for stage in 0i64..10 {
             if custom {
-                view.call("_equip_stage", &vslice![art, stage]);
+                view.call("_equip_stage", vslice![*art, stage]);
                 continue;
             }
             stage_view(view, art, stage);
@@ -525,7 +525,7 @@ fn stock(view: &mut Obj, art: Option<Obj>, zee: bool) -> Option<Obj> {
 pub(crate) fn equip(view: &mut Obj, art: Option<Obj>, zee: bool) {
     let hooks = if zee { &ZEE } else { &AW };
     if !hooks.extends(view) || hooks.own(view) & 1 != 0 {
-        view.call("equip", &vslice![art]);
+        view.call("equip", vslice![art]);
         return;
     }
     stock(view, art, zee);
@@ -587,7 +587,7 @@ pub(super) fn world_rest(view: &Obj) -> Transform3D {
     if let Ok(mut provider) = view.get("art_provider").try_to::<Obj>()
         && (!SCALE.extends(&provider) || SCALE.own(&provider) != 0)
     {
-        size = provider.call("pose_world_factor", &vslice![pose]).to();
+        size = provider.call("pose_world_factor", vslice![pose]).to();
     }
     Transform3D::new(crate::weapon_fx::aim::scaled(rest.basis, size), rest.origin)
 }
@@ -663,7 +663,7 @@ fn watched(view: &mut Obj, art: Option<Obj>) -> Option<Obj> {
     add_art(view, &art, true, true);
     zee::dress::shadows(view);
     let at = if own & 16 != 0 {
-        view.call("_support_point_for", &vslice![art])
+        view.call("_support_point_for", vslice![art])
     } else {
         world_support(view, &art).to_variant()
     };
@@ -675,13 +675,13 @@ pub(crate) fn zee_world(view: &mut Obj, art: Option<Obj>) {
     if WORLD.extends(view) && WORLD.own(view) & 1 == 0 {
         watched(view, art);
     } else {
-        view.call("equip", &vslice![art]);
+        view.call("equip", vslice![art]);
     }
 }
 
 pub(crate) fn late(view: &mut Model, art: Obj) {
     if !AW.extends(view) || AW.own(view) & 8 != 0 {
-        view.call("_finish_late_art", &vslice![art]);
+        view.call("_finish_late_art", vslice![art]);
         return;
     }
     let next = script(AW_TABLE)

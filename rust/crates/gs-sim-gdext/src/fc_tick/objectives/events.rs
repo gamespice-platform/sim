@@ -38,13 +38,13 @@ pub(super) fn live(matched: &mut Obj) -> bool {
 
 pub(super) fn may_capture(effects: &mut Obj, id: i64) -> bool {
     if !EFFECTS.extends(effects) || EFFECTS.own(effects) != 0 {
-        return effects.call("may_capture", &vslice![id]).booleanize();
+        return effects.call("may_capture", vslice![id]).booleanize();
     }
     let Some(mut manager) = obj(effects, "manager") else {
         return true;
     };
     if !MANAGER.extends(&manager) || MANAGER.own(&manager) != 0 {
-        return manager.call("may_capture", &vslice![id]).booleanize();
+        return manager.call("may_capture", vslice![id]).booleanize();
     }
     let get = |key: &str| {
         manager
@@ -103,7 +103,7 @@ fn score(game: &mut Obj, by: GString, id: StringName, points: i64) {
     #[cfg(feature = "rank")]
     crate::match_tick::score::objective(&mut matched, by, id, tick, points);
     #[cfg(not(feature = "rank"))]
-    matched.call("report_objective", &vslice![by, id, tick, points]);
+    matched.call("report_objective", vslice![by, id, tick, points]);
 }
 
 fn team_score(game: &Obj, team: i64, points: i64) {
@@ -119,7 +119,7 @@ fn team_score(game: &Obj, team: i64, points: i64) {
             return;
         }
     }
-    board.call("add_team_score", &vslice![team, points]);
+    board.call("add_team_score", vslice![team, points]);
 }
 
 fn cp(host: &Obj) -> bool {
@@ -139,7 +139,7 @@ impl GSSimFcObjectives {
         mut host: Obj,
     ) {
         if HOST.own(&host) & 1 != 0 {
-            host.call("_score", &vslice![id, team, by, points, personal]);
+            host.call("_score", vslice![id, team, by, points, personal]);
         } else {
             Self::score_stock(host, id, team, by, points, personal);
         }
@@ -160,7 +160,7 @@ impl GSSimFcObjectives {
     #[func]
     fn event(&self, id: StringName, what: StringName, data: VarDictionary, mut host: Obj) {
         if HOST.own(&host) & 2 != 0 {
-            host.call("_on_event", &vslice![id, what, data]);
+            host.call("_on_event", vslice![id, what, data]);
         } else {
             Self::event_stock(host, id, what, data);
         }
@@ -168,27 +168,27 @@ impl GSSimFcObjectives {
 
     #[func]
     fn event_stock(mut host: Obj, id: StringName, what: StringName, data: VarDictionary) {
-        host.emit_signal("objective_event", &vslice![id, what, data]);
+        host.emit_signal("objective_event", vslice![id, what, data]);
     }
 
     #[func]
     fn completed(&self, id: StringName, team: i64, by: GString, mut host: Obj) {
         if HOST.own(&host) & 512 != 0 {
-            host.call("_on_completed", &vslice![id, team, by]);
+            host.call("_on_completed", vslice![id, team, by]);
         }
     }
 
     #[func]
     fn round_met(&self, id: StringName, team: i64, by: GString, mut host: Obj) {
         if HOST.own(&host) & 1024 != 0 {
-            host.call("_on_round_met", &vslice![id, team, by]);
+            host.call("_on_round_met", vslice![id, team, by]);
         }
     }
 
     #[func]
     fn player_killed(&self, entry: Obj, mut host: Obj) {
         if HOST.own(&host) & 4 != 0 {
-            host.call("_on_player_killed", &vslice![entry]);
+            host.call("_on_player_killed", vslice![entry]);
         } else {
             Self::player_killed_stock(host, entry);
         }
@@ -224,7 +224,7 @@ impl GSSimFcObjectives {
     #[func]
     fn announce_flag(&self, team: i64, what: StringName, data: VarDictionary, mut host: Obj) {
         if HOST.own(&host) & 8 != 0 {
-            host.call("_announce_flag", &vslice![team, what, data]);
+            host.call("_announce_flag", vslice![team, what, data]);
         } else {
             Self::announce_flag_stock(host, team, what, data);
         }
@@ -242,7 +242,7 @@ impl GSSimFcObjectives {
             .get("by")
             .map_or_else(GString::new, |by| by.stringify());
         if let Some(mut round) = round(&mut host, &game) {
-            round.call("flag", &vslice![team, what, who]);
+            round.call("flag", vslice![team, what, who]);
         }
         let mut text = match what.to_string().as_str() {
             "taken" => format!("Team {team}'s flag was taken"),
@@ -259,13 +259,13 @@ impl GSSimFcObjectives {
         {
             text.push_str(&format!(" by {name}"));
         }
-        game.emit_signal("ctf_announced", &vslice![text]);
+        game.emit_signal("ctf_announced", vslice![text]);
     }
 
     #[func]
     fn ctf_ended(&self, winner: i64, reason: StringName, mut host: Obj) {
         if HOST.own(&host) & 16 != 0 {
-            host.call("_on_ctf_ended", &vslice![winner, reason]);
+            host.call("_on_ctf_ended", vslice![winner, reason]);
         } else {
             Self::ctf_ended_stock(host, winner, reason);
         }
@@ -276,14 +276,14 @@ impl GSSimFcObjectives {
         if let Some(game) = obj(&host, "game")
             && let Some(mut map) = round(&mut host, &game)
         {
-            map.call("won", &vslice![winner]);
+            map.call("won", vslice![winner]);
         }
     }
 
     #[func]
     fn cp_captured(&self, id: StringName, team: i64, by: GString, mut host: Obj) {
         if HOST.own(&host) & 32 != 0 {
-            host.call("_on_cp_captured", &vslice![id, team, by]);
+            host.call("_on_cp_captured", vslice![id, team, by]);
         } else {
             Self::cp_captured_stock(host, id, team, by);
         }
@@ -299,7 +299,7 @@ impl GSSimFcObjectives {
         };
         host.set("_cp_last_by", &by.to_variant());
         if let Some(mut map) = round(&mut host, &game) {
-            map.call("captured", &vslice![id, team, by]);
+            map.call("captured", vslice![id, team, by]);
         }
         if !by.is_empty() {
             score(&mut game, by.clone(), StringName::from("cp_captures"), 0);
@@ -317,15 +317,15 @@ impl GSSimFcObjectives {
         if let Some(name) = player_name(&mut game, &by) {
             text.push_str(&format!(" ({name})"));
         }
-        game.emit_signal("ctf_announced", &vslice![text]);
+        game.emit_signal("ctf_announced", vslice![text]);
         host.get("_cp_owners").to::<VarDictionary>().set(&id, team);
-        game.emit_signal("cp_seen", &vslice![StringName::from("captured"), id, team]);
+        game.emit_signal("cp_seen", vslice![StringName::from("captured"), id, team]);
     }
 
     #[func]
     fn cp_started(&self, id: StringName, team: i64, by: GString, mut host: Obj) {
         if HOST.own(&host) & 64 != 0 {
-            host.call("_on_cp_started", &vslice![id, team, by]);
+            host.call("_on_cp_started", vslice![id, team, by]);
         } else {
             Self::cp_started_stock(host, id, team, by);
         }
@@ -337,14 +337,14 @@ impl GSSimFcObjectives {
             && let Some(game) = obj(&host, "game")
             && let Some(mut map) = round(&mut host, &game)
         {
-            map.call("capturing", &vslice![id, team, by, true]);
+            map.call("capturing", vslice![id, team, by, true]);
         }
     }
 
     #[func]
     fn cp_broken(&self, id: StringName, team: i64, reason: StringName, mut host: Obj) {
         if HOST.own(&host) & 128 != 0 {
-            host.call("_on_cp_broken", &vslice![id, team, reason]);
+            host.call("_on_cp_broken", vslice![id, team, reason]);
         } else {
             Self::cp_broken_stock(host, id, team, reason);
         }
@@ -356,14 +356,14 @@ impl GSSimFcObjectives {
             && let Some(game) = obj(&host, "game")
             && let Some(mut map) = round(&mut host, &game)
         {
-            map.call("capturing", &vslice![id, team, "", false]);
+            map.call("capturing", vslice![id, team, "", false]);
         }
     }
 
     #[func]
     fn cp_swept(&self, team: i64, mut host: Obj) {
         if HOST.own(&host) & 256 != 0 {
-            host.call("_on_cp_swept", &vslice![team]);
+            host.call("_on_cp_swept", vslice![team]);
         } else {
             Self::cp_swept_stock(host, team);
         }
@@ -378,15 +378,15 @@ impl GSSimFcObjectives {
             return;
         }
         if let Some(mut map) = round(&mut host, &game) {
-            map.call("won", &vslice![team]);
+            map.call("won", vslice![team]);
         }
         game.emit_signal(
             "ctf_announced",
-            &vslice![format!("{} holds every point", team_name(team))],
+            vslice![format!("{} holds every point", team_name(team))],
         );
         game.emit_signal(
             "cp_seen",
-            &vslice![StringName::from("swept"), StringName::default(), team],
+            vslice![StringName::from("swept"), StringName::default(), team],
         );
         let by = host.get("_cp_last_by").to::<GString>();
         if by
@@ -396,7 +396,7 @@ impl GSSimFcObjectives {
         {
             let counter = StringName::from("cp_sweeps");
             if HOST.own(&host) & 1 != 0 {
-                host.call("_score", &vslice![counter, team, by, 1i64, 1i64]);
+                host.call("_score", vslice![counter, team, by, 1i64, 1i64]);
             } else {
                 score(&mut game, by, counter, 1);
             }

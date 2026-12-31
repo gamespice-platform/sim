@@ -65,7 +65,7 @@ fn row(model: &Obj, id: &GString) -> VarDictionary {
 }
 pub(super) fn label(model: &mut Obj, id: &GString) -> GString {
     if MODEL.own(model) & 4 != 0 {
-        return model.call("label_of", vslice![id]).to();
+        return model.call("label_of", vslice![*id]).to();
     }
     row(model, id)
         .get("name")
@@ -73,11 +73,11 @@ pub(super) fn label(model: &mut Obj, id: &GString) -> GString {
 }
 fn box_of(host: &Obj, prop: &GString) -> Aabb {
     if PROPS.own(host) & 8 != 0 {
-        return host.clone().call("_box", vslice![prop]).to();
+        return host.clone().call("_box", vslice![*prop]).to();
     }
     let mut cache = host.get("_boxes");
-    if cache.call("has", vslice![prop]).booleanize() {
-        return cache.call("get", vslice![prop]).to();
+    if cache.call("has", vslice![*prop]).booleanize() {
+        return cache.call("get", vslice![*prop]).to();
     }
     let mut out = Aabb::new(Vector3::new(-0.5, 0., -0.5), Vector3::ONE);
     if let Some(layers) = field(host, "layers")
@@ -89,12 +89,12 @@ fn box_of(host: &Obj, prop: &GString) -> Aabb {
         }
         node.free();
     }
-    cache.call("set", vslice![prop, out]);
+    cache.call("set", vslice![*prop, out]);
     out
 }
 fn prop(host: &Obj, id: &GString) -> VarDictionary {
     if PROPS.own(host) & 4 != 0 {
-        return host.clone().call("_item", vslice![id]).to();
+        return host.clone().call("_item", vslice![*id]).to();
     }
     let Some(layer) = field(host, "layers").and_then(|layers| field(&layers, "layer")) else {
         return VarDictionary::new();
@@ -110,7 +110,7 @@ fn prop(host: &Obj, id: &GString) -> VarDictionary {
 }
 fn placement(provider: &mut Obj, id: &GString) -> VarDictionary {
     if PROVIDER.own(provider) & 1 != 0 {
-        return provider.call("placement", vslice![id]).to();
+        return provider.call("placement", vslice![*id]).to();
     }
     stock_placement(provider, id)
 }
@@ -163,7 +163,7 @@ fn stock_placement(provider: &mut Obj, id: &GString) -> VarDictionary {
 }
 fn outline(provider: &mut Obj, id: &GString, spot: &VarDictionary) -> Aabb {
     if !PROVIDER.extends(provider) || PROVIDER.own(provider) & 2 != 0 {
-        return provider.call("outline", vslice![id]).to();
+        return provider.call("outline", vslice![*id]).to();
     }
     stock_outline(provider, id, spot)
 }

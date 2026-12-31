@@ -34,14 +34,14 @@ pub(super) fn ids(lobby: &mut Obj) -> PackedStringArray {
 }
 pub(super) fn has(lobby: &mut Obj, id: &StringName) -> bool {
     if LOBBY.own(lobby) & 8 != 0 {
-        lobby.call("has", vslice![id]).booleanize()
+        lobby.call("has", vslice![*id]).booleanize()
     } else {
         members(lobby).contains_key(id)
     }
 }
 pub(super) fn is_host(lobby: &mut Obj, id: &StringName) -> bool {
     if LOBBY.own(lobby) & 128 != 0 {
-        lobby.call("is_host", vslice![id]).booleanize()
+        lobby.call("is_host", vslice![*id]).booleanize()
     } else {
         lobby.get("host_id") == id.to_variant()
     }
@@ -53,7 +53,7 @@ fn update(lobby: &Obj, id: &StringName, field: &str, value: Variant) {
 }
 pub(super) fn ready(lobby: &mut Obj, id: &StringName, ready: bool) {
     if LOBBY.own(lobby) & 16 != 0 {
-        lobby.call("set_ready", vslice![id, ready]);
+        lobby.call("set_ready", vslice![*id, ready]);
     } else {
         update(lobby, id, "ready", ready.to_variant());
     }
@@ -85,7 +85,7 @@ fn insert(
 pub(super) fn add(lobby: &mut Obj, id: &StringName, name: GString, now: i64) -> bool {
     if LOBBY.own(lobby) & 1 != 0 {
         return lobby
-            .call("add_member", vslice![id, name, now])
+            .call("add_member", vslice![*id, name, now])
             .call("get", vslice!["ok"])
             .booleanize();
     }
@@ -100,7 +100,7 @@ fn erase(lobby: &mut Obj, id: &StringName) {
 }
 pub(super) fn remove(lobby: &mut Obj, id: &StringName) {
     if LOBBY.own(lobby) & 2 != 0 {
-        lobby.call("remove_member", vslice![id]);
+        lobby.call("remove_member", vslice![*id]);
     } else {
         erase(lobby, id);
     }
@@ -130,7 +130,7 @@ fn choose(lobby: &mut Obj, exclude: &StringName) -> StringName {
 }
 pub(super) fn elect(lobby: &mut Obj, exclude: &StringName) -> StringName {
     if LOBBY.own(lobby) & 32 != 0 {
-        lobby.call("elect_host", vslice![exclude]).to()
+        lobby.call("elect_host", vslice![*exclude]).to()
     } else {
         choose(lobby, exclude)
     }
@@ -147,7 +147,7 @@ fn apply(lobby: &mut Obj, gone: &StringName) -> StringName {
 }
 pub(super) fn migrate(lobby: &mut Obj, gone: &StringName) -> StringName {
     if LOBBY.own(lobby) & 64 != 0 {
-        lobby.call("migrate_from", vslice![gone]).to()
+        lobby.call("migrate_from", vslice![*gone]).to()
     } else {
         apply(lobby, gone)
     }

@@ -321,8 +321,8 @@ fn add_row(
 /// Forgets one body (freed or not) and stops its loop.
 fn drop_row(owner: &mut Obj, tracked: &mut VarDictionary, key: &Variant, walking: bool) {
     if walking {
-        owner.get("_gear").call("erase", vslice![key]);
-        owner.get("_wet").call("erase", vslice![key]);
+        owner.get("_gear").call("erase", vslice![*key]);
+        owner.get("_wet").call("erase", vslice![*key]);
     } else if let Ok(body) = key.try_to::<Gd<Node3D>>() {
         crate::audio_passes::slide::stop_body(owner, body);
     } else if let Some(row) = tracked.get(key) {
@@ -338,7 +338,7 @@ fn drop_row(owner: &mut Obj, tracked: &mut VarDictionary, key: &Variant, walking
 
 pub(crate) fn walkers(owner: &mut Obj, bodies: &AnyArray) {
     if STEPS.own(owner) & 1 != 0 {
-        owner.call("keep", vslice![bodies]);
+        owner.call("keep", vslice![*bodies]);
         return;
     }
     keep(owner, bodies, VarDictionary::new().to_variant(), true, None);
@@ -347,14 +347,14 @@ pub(crate) fn walkers(owner: &mut Obj, bodies: &AnyArray) {
 pub(crate) fn slides(owner: &mut Obj, bodies: &AnyArray, probes: &VarDictionary, host: &Obj) {
     let sliding = Callable::from_object_method(host, "_sliding");
     if SLIDE.own(owner) & 1 != 0 {
-        owner.call("keep", vslice![bodies, sliding]);
+        owner.call("keep", vslice![*bodies, sliding]);
         return;
     }
     keep(owner, bodies, sliding.to_variant(), false, Some(probes));
 }
 pub(crate) fn surfers(owner: &mut Obj, bodies: &AnyArray) {
     if SURF.own(owner) & 32 != 0 {
-        owner.call("keep_surfers", vslice![bodies]);
+        owner.call("keep_surfers", vslice![*bodies]);
         return;
     }
     let sliding = Callable::from_object_method(owner, "_is_surfer");

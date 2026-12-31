@@ -129,7 +129,7 @@ fn stock(
                 crate::arms_tick::build::build(&mut rig, Some(look), 1.8);
             }
             #[cfg(not(feature = "arms"))]
-            arms.clone().call("build", &vslice![look, 1.8]);
+            arms.clone().call("build", vslice![look, 1.8]);
         }
         guard.bind_mut().reset();
     } else if action == 2 {
@@ -153,7 +153,7 @@ pub(super) fn tick(
     static FALLBACK: Stock = Stock::new("fc_view_arms_fallback.gd", &["tick"]);
     if !FALLBACK.extends(fallback) || FALLBACK.own(fallback) != 0 {
         return fallback
-            .call("tick", &vslice![arms, model, camera, depth])
+            .call("tick", vslice![*arms, *model, *camera, depth])
             .booleanize();
     }
     stock(fallback, arms, model, camera, depth)

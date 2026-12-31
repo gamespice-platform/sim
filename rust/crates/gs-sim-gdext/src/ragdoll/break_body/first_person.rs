@@ -60,7 +60,7 @@ fn restore_stock(cut: &mut Obj) {
 
 pub(crate) fn apply(cut: &mut Obj, body: Body) {
     if !CUT.extends(cut) || CUT.own(cut) != 0 {
-        cut.call("apply", &vslice![body]);
+        cut.call("apply", vslice![body]);
         return;
     }
     apply_stock(cut, body);

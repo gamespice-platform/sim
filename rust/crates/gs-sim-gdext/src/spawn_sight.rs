@@ -234,7 +234,7 @@ pub(crate) fn shove(
     };
     #[cfg(not(feature = "weapon"))]
     let row = boxes
-        .call("raycast", &vslice![from, from + seg])
+        .call("raycast", vslice![from, from + seg])
         .try_to::<PackedFloat64Array>()
         .unwrap_or_default();
     if let [id, along, ..] = *row.as_slice() {
@@ -242,7 +242,7 @@ pub(crate) fn shove(
         #[cfg(feature = "weapon")]
         crate::weapon_ticks::drops::hit(drops, id as i64, point, dir, 3.0);
         #[cfg(not(feature = "weapon"))]
-        drops.call("hit", &vslice![id as i64, point, dir, 3.0f64]);
+        drops.call("hit", vslice![id as i64, point, dir, 3.0f64]);
     }
 }
 

@@ -146,7 +146,7 @@ impl GSSimKillcam {
         let id = |key: &str| data.get(key).unwrap_or_else(|| host.get("no_id"));
         let (killer, victim) = (id("killer"), id("victim"));
         let posed = if HOST.own(&host) & 8 != 0 {
-            host.call("pose", &vslice![sample, killer, victim])
+            host.call("pose", vslice![sample, killer, victim])
                 .to::<VarDictionary>()
         } else {
             pose_sample(&mut host, sample, killer, victim)
@@ -175,7 +175,7 @@ impl GSSimKillcam {
                 framing
             } else {
                 let Some(framing) =
-                    super::new("GSKillcamFraming", &vslice![camera.get_world_3d(), mask])
+                    super::new("GSKillcamFraming", vslice![camera.get_world_3d(), mask])
                 else {
                     return;
                 };
@@ -225,6 +225,6 @@ impl GSSimKillcam {
             camera.make_current();
         }
         host.set("_previous_camera", &Variant::nil());
-        host.emit_signal("over", &vslice![skipped]);
+        host.emit_signal("over", vslice![skipped]);
     }
 }

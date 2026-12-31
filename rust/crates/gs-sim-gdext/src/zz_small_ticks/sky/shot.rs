@@ -157,7 +157,7 @@ pub(in crate::zz_small_ticks) fn fly(
     now: f64,
 ) {
     if !STRIKE.extends(owner) || STRIKE.own(owner) & 1 != 0 {
-        owner.call("_fly", vslice![run, plane, now]);
+        owner.call("_fly", vslice![*run, plane, now]);
         return;
     }
     let (Some(mut shot), Ok(mut plane)) =
@@ -198,7 +198,7 @@ pub(in crate::zz_small_ticks) fn release(
     now: f64,
 ) {
     if !STRIKE.extends(owner) || STRIKE.own(owner) & 2 != 0 {
-        owner.call("_release", vslice![run, now]);
+        owner.call("_release", vslice![*run, now]);
         return;
     }
     let Some(mut shot) = Shot::new(owner, rng, run) else {
@@ -247,7 +247,7 @@ pub(in crate::zz_small_ticks) fn drop_rock(
     now: f64,
 ) {
     if !METEOR.extends(owner) || METEOR.own(owner) & 1 != 0 {
-        owner.call("_drop", vslice![run, now]);
+        owner.call("_drop", vslice![*run, now]);
         return;
     }
     let Some(mut shot) = Shot::new(owner, rng, run) else {
@@ -281,7 +281,7 @@ pub(in crate::zz_small_ticks) fn impact(
 ) {
     let (stock, mask) = if planes { (&STRIKE, 4) } else { (&METEOR, 2) };
     if !stock.extends(owner) || stock.own(owner) & mask != 0 {
-        owner.call("_impact", vslice![run, piece]);
+        owner.call("_impact", vslice![*run, piece]);
         return;
     }
     let (Some(mut shot), Ok(piece)) = (Shot::new(owner, rng, run), piece.try_to::<VarDictionary>())

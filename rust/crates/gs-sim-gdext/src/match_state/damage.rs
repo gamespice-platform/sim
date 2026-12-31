@@ -9,7 +9,7 @@ static SCORE: Stock = Stock::new("gs_scoreboard.gd", &["note_damage", "record_fo
 
 pub(crate) fn note(board: &mut Obj, dealer: &GString, victim: &GString, amount: f64) {
     if !SCORE.extends(board) || SCORE.own(board) & 1 != 0 {
-        board.call("note_damage", &vslice![dealer, victim, amount]);
+        board.call("note_damage", vslice![*dealer, *victim, amount]);
         return;
     }
     stock(board, dealer, victim, amount);
@@ -35,7 +35,7 @@ fn add(board: &mut Obj, key: &GString, name: &str, amount: f64) {
             .and_then(|row| row.try_to::<Obj>().ok())
     };
     let Some(mut record) =
-        record.or_else(|| board.call("record_for", &vslice![key]).try_to::<Obj>().ok())
+        record.or_else(|| board.call("record_for", vslice![*key]).try_to::<Obj>().ok())
     else {
         return;
     };

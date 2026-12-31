@@ -579,14 +579,14 @@ fn bash(
     if native {
         bash.set("def", &def.to_variant());
     } else {
-        bash.call(&k.for_def, &vslice![def]);
+        bash.call(&k.for_def, vslice![def]);
     }
     turn::cancel_reload(&mut rig.a);
     write(&mut rig.me, &k._reload_started, -1_i64);
     let out = if native {
         super::uses::GSSimWeaponUse {}.bash(bash, ctx.clone())?
     } else {
-        bash.call(&k.use_it, &vslice![ctx])
+        bash.call(&k.use_it, vslice![*ctx])
             .try_to::<Gd<Object>>()
             .ok()?
     };
@@ -759,7 +759,7 @@ impl GSSimRigTurn {
             }
             let out = if ROW_HOOKS.own(&rig.a) & 2 != 0 {
                 rig.a
-                    .call(&k.cooling_tick_row, &vslice![tick, row])
+                    .call(&k.cooling_tick_row, vslice![tick, row])
                     .try_to()
                     .ok()
             } else {

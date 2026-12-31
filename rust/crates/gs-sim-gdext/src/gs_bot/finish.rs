@@ -727,7 +727,7 @@ pub(crate) fn stock_floor(brain: &Obj, t: &Think) -> bool {
 pub(crate) fn fold(clock: &mut Obj, us: &mut PackedInt64Array, calls: &mut PackedInt64Array) {
     static CLOCK: Stock = Stock::new("gs_bot_clock.gd", &["fold"]);
     if CLOCK.own(clock) != 0 {
-        clock.call("fold", vslice![&*us, &*calls]);
+        clock.call("fold", vslice![*us, *calls]);
         return;
     }
     let elapsed = clock.get("us").to::<PackedInt64Array>();

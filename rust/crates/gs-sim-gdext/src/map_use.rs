@@ -149,7 +149,7 @@ fn label(rules: &Obj, node: &Obj, state: &StringName) -> GString {
     if RULES.own(rules) & 4 != 0 {
         return rules
             .clone()
-            .call("_label", &vslice![node, state])
+            .call("_label", vslice![*node, *state])
             .stringify();
     }
     let text = match state.to_string().as_str() {
@@ -226,7 +226,7 @@ pub(crate) fn aim(
     if RULES.own(rules) & 1 != 0 || !RULES.extends(rules) {
         return rules
             .clone()
-            .call("aim", &vslice![space, from, dir, exclude, team])
+            .call("aim", vslice![space, from, dir, exclude, team])
             .try_to()
             .unwrap_or_default();
     }
@@ -259,7 +259,7 @@ fn touch(io: &mut Obj, node: &mut Obj, actor: Variant) -> bool {
     if MOVER.extends(node) && MOVER.own(node) & 1 == 0 {
         return mover_touch(io, node, actor);
     }
-    ENTITY.own(node) & 4 != 0 && node.call("touched", &vslice![io, actor, true]).booleanize()
+    ENTITY.own(node) & 4 != 0 && node.call("touched", vslice![*io, actor, true]).booleanize()
 }
 
 fn mover_touch(io: &mut Obj, node: &mut Obj, actor: Variant) -> bool {
@@ -397,7 +397,7 @@ fn press(
         } else {
             "press"
         };
-        effect.call(&vslice![StringName::from(kind), node, at]);
+        effect.call(vslice![StringName::from(kind), node, at]);
     }
     VarDictionary::new()
 }
@@ -411,7 +411,7 @@ pub(crate) fn press_entity(
     team: i64,
 ) {
     if RULES.own(rules) & 16 != 0 || !RULES.extends(rules) {
-        rules.call("press_entity", &vslice![index, user, actor, at, team]);
+        rules.call("press_entity", vslice![index, user, actor, at, team]);
     } else {
         press(rules, index, user, actor, at, team);
     }

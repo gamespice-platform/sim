@@ -559,7 +559,7 @@ fn incoming(host: &Obj, message: &Obj) -> PackedByteArray {
     if stock(&READ, &pipe, 1) {
         take(&pipe, message)
     } else {
-        pipe.call("take", vslice![message]).to()
+        pipe.call("take", vslice![*message]).to()
     }
 }
 fn flush_now(host: &mut Obj) {
@@ -606,7 +606,7 @@ fn may(host: &mut Obj, peer: i64, op: &str, tell: bool) -> bool {
 }
 fn answer(host: &mut Obj, peer: i64, seq: i64, res: Variant, done: &GString) {
     if LAYERS.own(host) & 1024 != 0 {
-        host.call("_answer", vslice![peer, seq, res, done]);
+        host.call("_answer", vslice![peer, seq, res, *done]);
         return;
     }
     let (Ok(result), Some(mut message)) = (res.try_to::<Obj>(), frame(host, 8)) else {
@@ -671,7 +671,7 @@ fn serve(host: &mut Obj, message: &Obj) {
             } else {
                 let body = incoming(host, message);
                 if !body.is_empty() {
-                    let edited = host.call("_edit_from", vslice![peer, message, body]);
+                    let edited = host.call("_edit_from", vslice![peer, *message, body]);
                     answer(host, peer, seq, edited, &GString::new());
                 }
             }
@@ -723,7 +723,7 @@ fn follow(host: &mut Obj, message: &Obj) {
         OPS => {
             let body = incoming(host, message);
             if !body.is_empty() && host.get("_synced").booleanize() {
-                host.call("_follow_ops", vslice![message, body]);
+                host.call("_follow_ops", vslice![*message, body]);
             }
         }
         8 => {
@@ -762,12 +762,12 @@ fn receive(host: &mut Obj, message: &Obj) {
     };
     if net.get("is_server").booleanize() {
         if LAYERS.own(host) & 16 != 0 {
-            host.call("_serve", vslice![message]);
+            host.call("_serve", vslice![*message]);
         } else {
             serve(host, message);
         }
     } else if LAYERS.own(host) & 32 != 0 {
-        host.call("_follow", vslice![message]);
+        host.call("_follow", vslice![*message]);
     } else {
         follow(host, message);
     }

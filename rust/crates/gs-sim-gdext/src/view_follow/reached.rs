@@ -37,7 +37,7 @@ pub(super) fn rule(host: &Obj) -> f64 {
             .and_then(|v| super::num(&v))
             .unwrap_or(0.);
     }
-    super::num(&rules.call("rule", &vslice!["fp_arms"])).unwrap_or(0.)
+    super::num(&rules.call("rule", vslice!["fp_arms"])).unwrap_or(0.)
 }
 
 fn art(host: &Obj) -> Option<Obj> {
@@ -104,10 +104,10 @@ impl GSSimViewFollow {
             if let Ok(mut node) = arms.clone().try_cast::<Node3D>() {
                 crate::arms_tick::set_held(&mut node, grip.to_variant());
             } else {
-                arms.call("set_held", &vslice![grip]);
+                arms.call("set_held", vslice![grip]);
             }
             #[cfg(not(feature = "arms"))]
-            arms.call("set_held", &vslice![grip]);
+            arms.call("set_held", vslice![grip]);
         }
         let art = art(&fields);
         let mut name = fields.get("_kind").to::<StringName>();

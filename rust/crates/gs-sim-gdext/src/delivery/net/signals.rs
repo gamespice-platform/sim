@@ -7,7 +7,7 @@ use godot::prelude::*;
 fn say(bridge: &mut Obj, key: &StringName, text: &str, tone: &str) {
     static WIRE: Stock = Stock::new("dd_net_bridge.gd", &["_say_to"]);
     if WIRE.own(bridge) != 0 {
-        bridge.call("_say_to", vslice![key, text, tone]);
+        bridge.call("_say_to", vslice![*key, text, tone]);
         return;
     }
     let peer = peer_of(bridge, key);
@@ -21,7 +21,7 @@ fn say(bridge: &mut Obj, key: &StringName, text: &str, tone: &str) {
     }
 }
 fn bind(sender: &mut Obj, native: &Obj, bridge: &Obj, signal: &str, method: &str) {
-    let callback = Callable::from_object_method(native, method).bind(&vslice![bridge]);
+    let callback = Callable::from_object_method(native, method).bind(vslice![*bridge]);
     if !sender.is_connected(signal, &callback) {
         sender.connect(signal, &callback);
     }

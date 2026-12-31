@@ -290,7 +290,7 @@ fn camera(
     }
     if mode != 0 {
         if own & 512 != 0 {
-            client.call("present_spectator_camera", vslice![game, player, camera]);
+            client.call("present_spectator_camera", vslice![*game, *player, camera]);
         } else {
             frame.buses_spectator_camera(
                 Some(game.clone()),

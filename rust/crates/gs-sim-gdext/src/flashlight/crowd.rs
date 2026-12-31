@@ -29,7 +29,7 @@ fn table(crowd: &Obj, name: &str) -> VarDictionary {
 }
 fn origin(crowd: &mut Obj, key: &Variant) -> Vector3 {
     if CROWD.own(crowd) & 32 != 0 {
-        return crowd.call("_origin_of", vslice![key]).to();
+        return crowd.call("_origin_of", vslice![*key]).to();
     }
     let fallback = table(crowd, "_origins")
         .get(key)
@@ -102,7 +102,7 @@ fn beam(cfg: &Obj) -> Gd<SpotLight3D> {
 }
 pub(crate) fn lit(crowd: &mut Obj, key: &Variant, on: bool) {
     if !CROWD.extends(crowd) || CROWD.own(crowd) & 1 != 0 {
-        crowd.call("set_lit", vslice![key, on]);
+        crowd.call("set_lit", vslice![*key, on]);
         return;
     }
     let mut states = table(crowd, "_lit");
@@ -141,7 +141,7 @@ pub(crate) fn lit(crowd: &mut Obj, key: &Variant, on: bool) {
 }
 pub(crate) fn place(crowd: &mut Obj, key: &Variant, at: Vector3, direction: Vector3) {
     if !CROWD.extends(crowd) || CROWD.own(crowd) & 2 != 0 {
-        crowd.call("place", vslice![key, at, direction]);
+        crowd.call("place", vslice![*key, at, direction]);
         return;
     }
     table(crowd, "_origins").set(key, at);
@@ -153,7 +153,7 @@ pub(crate) fn place(crowd: &mut Obj, key: &Variant, at: Vector3, direction: Vect
 }
 fn remove(crowd: &mut Obj, key: &Variant) {
     if CROWD.own(crowd) & 4 != 0 {
-        crowd.call("remove", vslice![key]);
+        crowd.call("remove", vslice![*key]);
         return;
     }
     if let Some(mut beam) = table(crowd, "_beams")
@@ -172,7 +172,7 @@ fn remove(crowd: &mut Obj, key: &Variant) {
 }
 pub(crate) fn retain(crowd: &mut Obj, keys: &VarArray) {
     if !CROWD.extends(crowd) || CROWD.own(crowd) & 8 != 0 {
-        crowd.call("retain", vslice![keys]);
+        crowd.call("retain", vslice![*keys]);
         return;
     }
     for key in table(crowd, "_beams").keys_array().iter_shared() {
@@ -183,7 +183,7 @@ pub(crate) fn retain(crowd: &mut Obj, keys: &VarArray) {
 }
 pub(crate) fn beam_ids(crowd: &mut Obj, keys: &VarArray) -> PackedInt64Array {
     if !CROWD.extends(crowd) || CROWD.own(crowd) & 16 != 0 {
-        return crowd.call("beam_ids", vslice![keys]).to();
+        return crowd.call("beam_ids", vslice![*keys]).to();
     }
     let mut out = PackedInt64Array::new();
     if native(crowd).is_some() && !crowd.get("_places_itself").booleanize() {

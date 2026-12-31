@@ -131,7 +131,7 @@ fn stock(arms: &Obj, weapon: Option<Gd<Node>>, zee: bool) -> Color {
             continue;
         }
         if hooks.own(&arm) != 0 {
-            arm.call("set_colors", &vslice![colour, sleeve]);
+            arm.call("set_colors", vslice![colour, sleeve]);
             continue;
         }
         for (name, paint) in [
@@ -150,7 +150,7 @@ pub(super) fn fit(view: &Obj, zee: bool) {
     if let Ok(mut arms) = view.get("_arms").try_to::<Obj>() {
         let hooks = if zee { &ZEE } else { &AW };
         if !hooks.extends(&arms) || hooks.own(&arms) != 0 {
-            arms.call("fit_glove_to", &vslice![weapon]);
+            arms.call("fit_glove_to", vslice![weapon]);
         } else {
             stock(&arms, weapon, zee);
         }

@@ -18,7 +18,7 @@ static BASE: Stock = Stock::new("playlot_net_bridge_base.gd", &["_restore_tool_m
 pub(super) const MODES: [&str; 6] = ["phys", "grav", "impulse", "spawn", "remover", "toolgun"];
 fn sync(bridge: &mut Obj, game: &Obj, id: i64, player_id: &Variant) {
     if MID.own(bridge) & 2 != 0 {
-        bridge.call("_sync_multi", vslice![id, player_id]);
+        bridge.call("_sync_multi", vslice![id, *player_id]);
         return;
     }
     let Some(mut player) = join::player(game, player_id) else {
@@ -44,7 +44,7 @@ fn announce(bridge: &Obj, id: i64, weapon: &StringName) {
     broadcast(bridge, 7, &PackedByteArray::from(writer.bytes));
 }
 fn release(game: &Obj, player: &Obj) {
-    game.clone().call("phys_gun_release", vslice![player]);
+    game.clone().call("phys_gun_release", vslice![*player]);
     if let Some(mut gun) = obj(player, "grav_gun") {
         gun.call("drop", &[]);
     }
@@ -64,8 +64,8 @@ fn draw(bridge: &Obj, game: &Obj, player: &Obj, def: &Obj) -> Option<Obj> {
     zee.call(
         "arm",
         vslice![
-            player,
-            def,
+            *player,
+            *def,
             2i64,
             true,
             game.get("tick_rate"),
@@ -102,7 +102,7 @@ pub(super) fn select(
     tool: &StringName,
 ) {
     if MID.own(bridge) & 1 != 0 {
-        bridge.call("_select_tool", vslice![id, player_id, tool]);
+        bridge.call("_select_tool", vslice![id, *player_id, *tool]);
         return;
     }
     if !matches!(tool.to_string().as_str(), "phys" | "grav") {
@@ -126,7 +126,7 @@ pub(super) fn give(
     weapon: &StringName,
 ) {
     if ASK.own(bridge) != 0 {
-        bridge.call("_give_weapon", vslice![id, player_id, weapon]);
+        bridge.call("_give_weapon", vslice![id, *player_id, *weapon]);
         return;
     }
     let Some(mut player) = join::player(game, player_id) else {
@@ -134,7 +134,7 @@ pub(super) fn give(
     };
     let Ok(def) = game
         .clone()
-        .call("weapon_def", vslice![weapon])
+        .call("weapon_def", vslice![*weapon])
         .try_to::<Obj>()
     else {
         return;
@@ -168,7 +168,7 @@ pub(super) fn give(
             && let Ok(mut toy) = factory.call("make", vslice![def]).try_to::<Obj>()
         {
             release(game, &player);
-            toy.call("equip", vslice![game, def]);
+            toy.call("equip", vslice![*game, def]);
             toy.set("wielder", player_id);
             let armed = bridge
                 .get("_armed_of")

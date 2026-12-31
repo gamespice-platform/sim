@@ -8,7 +8,7 @@ use godot::prelude::*;
 type Peer = Gd<StreamPeerTcp>;
 
 fn reject(node: &mut Obj, peer: &Peer, status: i64, text: &str) -> bool {
-    node.call("_respond", vslice![peer, status, vdict! {"error":text}]);
+    node.call("_respond", vslice![*peer, status, vdict! {"error":text}]);
     false
 }
 
@@ -65,7 +65,7 @@ fn request(
     node.call(
         "_dispatch",
         vslice![
-            conn,
+            *conn,
             GString::from(method),
             GString::from(path),
             lines,

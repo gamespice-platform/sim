@@ -328,7 +328,7 @@ fn log(level: &str, message: &str, fields: &VarDictionary) {
     if let Ok(mut script) =
         godot::tools::try_load::<Script>("res://addons/gs_core/core/gs_log.gd")
     {
-        script.call(level, vslice![CHANNEL, message, fields]);
+        script.call(level, vslice![CHANNEL, message, *fields]);
     }
 }
 

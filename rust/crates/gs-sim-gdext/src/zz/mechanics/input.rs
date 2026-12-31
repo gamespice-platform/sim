@@ -47,7 +47,7 @@ fn changed(owner: &mut Obj, row: &VarDictionary) {
 
 fn lock(owner: &mut Obj, row: &mut VarDictionary, value: bool) {
     if INPUT.own(owner) & 64 != 0 {
-        owner.call("_set_locked", vslice![row, value]);
+        owner.call("_set_locked", vslice![*row, value]);
         return;
     }
     if flag(row, "locked") == value {
@@ -59,7 +59,7 @@ fn lock(owner: &mut Obj, row: &mut VarDictionary, value: bool) {
 
 fn open(owner: &mut Obj, row: &mut VarDictionary, dir: i64, tick: i64) {
     if INPUT.own(owner) & 128 != 0 {
-        owner.call("_open_to", vslice![row, dir, tick]);
+        owner.call("_open_to", vslice![*row, dir, tick]);
         return;
     }
     if flag(row, "locked") {
@@ -79,7 +79,7 @@ fn open(owner: &mut Obj, row: &mut VarDictionary, dir: i64, tick: i64) {
 
 fn toggle(owner: &mut Obj, row: &mut VarDictionary, tick: i64) {
     if INPUT.own(owner) & 256 != 0 {
-        owner.call("_toggle", vslice![row, tick]);
+        owner.call("_toggle", vslice![*row, tick]);
         return;
     }
     let dir = whole(row, "dir");
@@ -89,7 +89,7 @@ fn toggle(owner: &mut Obj, row: &mut VarDictionary, tick: i64) {
 
 fn press(owner: &mut Obj, row: &mut VarDictionary, tick: i64) {
     if INPUT.own(owner) & 32 != 0 {
-        owner.call("_press", vslice![row, tick]);
+        owner.call("_press", vslice![*row, tick]);
         return;
     }
     if flag(row, "locked") || tick < whole(row, "ready") {
@@ -159,7 +159,7 @@ fn mover(owner: &mut Obj, mut row: VarDictionary, name: &str, tick: i64) {
 
 fn push(owner: &mut Obj, row: &mut VarDictionary, velocity: Vector3) {
     if INPUT.own(owner) & 1024 != 0 {
-        owner.call("_set_push", vslice![row, velocity]);
+        owner.call("_set_push", vslice![*row, velocity]);
         return;
     }
     let length = velocity.length();
@@ -193,7 +193,7 @@ fn switch(owner: &mut Obj, mut row: VarDictionary, name: &str, param: &Variant, 
         if volume {
             owner.call("_volume_input", vslice![row, name]);
         } else {
-            owner.call("_toggle_input", vslice![row, name, param]);
+            owner.call("_toggle_input", vslice![row, name, *param]);
         }
         return;
     }
@@ -264,7 +264,7 @@ fn switch(owner: &mut Obj, mut row: VarDictionary, name: &str, param: &Variant, 
 
 pub(super) fn apply(owner: &mut Obj, entity: i64, input: &str, param: &Variant, tick: i64) {
     if !INPUT.extends(owner) || INPUT.own(owner) & 2 != 0 {
-        owner.call("_apply_input", vslice![entity, input, param, tick]);
+        owner.call("_apply_input", vslice![entity, input, *param, tick]);
         return;
     }
     let Some(entry) = table(owner, "_by_entity")
@@ -304,7 +304,7 @@ pub(super) fn apply(owner: &mut Obj, entity: i64, input: &str, param: &Variant, 
 fn copy_door(owner: &mut Obj, node: &Obj, input: &str, actor: &Variant) -> bool {
     if INPUT.own(owner) & 4096 != 0 {
         return owner
-            .call("_copy_door_input", vslice![node, input, actor])
+            .call("_copy_door_input", vslice![*node, input, *actor])
             .booleanize();
     }
     if !table(owner, "_copies").contains_key(int(node, "index"))

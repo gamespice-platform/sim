@@ -215,7 +215,7 @@ pub(crate) fn camera(
         motion.call("snap", &[]);
         return (Vector3::ZERO, 0.0);
     }
-    motion.call("advance", &vslice![state, delta]);
+    motion.call("advance", vslice![state, delta]);
     let mut ask = |name: &str| motion.call(name, &[]).to::<f64>();
     (
         Vector3::new(

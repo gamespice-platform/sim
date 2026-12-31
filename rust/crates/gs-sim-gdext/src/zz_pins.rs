@@ -129,14 +129,14 @@ pub(crate) fn pin(
 ) -> bool {
     if !BIND.extends(pins) || BIND.own(pins) & 1 != 0 {
         return pins
-            .call("pin", vslice![entity, npc, victim, kind])
+            .call("pin", vslice![entity, *npc, *victim, *kind])
             .booleanize();
     }
     let Some(mut game) = object(pins.get("game")) else {
         return false;
     };
     let mut player = if says_again(&game, &["player_by_id"]) {
-        object(game.call("player_by_id", vslice![victim]))
+        object(game.call("player_by_id", vslice![*victim]))
     } else {
         crate::zz_asks::player(&game, &victim.to_variant())
     };
@@ -196,7 +196,7 @@ pub(crate) fn pin(
         feature = "volumes"
     )))]
     game.call("cancel_use", vslice![player]);
-    pins.emit_signal("pinned", vslice![victim, kind, entity]);
+    pins.emit_signal("pinned", vslice![*victim, *kind, entity]);
     true
 }
 
@@ -226,7 +226,7 @@ pub(crate) fn release(pins: &mut Gd<Object>, victim: &Variant, why: &str) {
     static PINS: crate::stock::Stock = crate::stock::Stock::new("zz_pins.gd", &["release"]);
     let why = StringName::from(why);
     if !PINS.extends(pins) || PINS.own(pins) != 0 {
-        pins.call("release", vslice![victim, why]);
+        pins.call("release", vslice![*victim, why]);
         return;
     }
     let mut pinned: VarDictionary = read(pins, "pins");
@@ -238,7 +238,7 @@ pub(crate) fn release(pins: &mut Gd<Object>, victim: &Variant, why: &str) {
     };
     if let Some(mut game) = object(pins.get("game")) {
         let player = if says_again(&game, &["player_by_id"]) {
-            object(game.call("player_by_id", vslice![victim]))
+            object(game.call("player_by_id", vslice![*victim]))
         } else {
             read::<VarDictionary>(&game, "players")
                 .get(victim)
@@ -264,12 +264,12 @@ pub(crate) fn release(pins: &mut Gd<Object>, victim: &Variant, why: &str) {
             && let Some(mut brain) = object(npc.get("brain"))
             && brain.has_method("pin_released")
         {
-            brain.call("pin_released", vslice![victim, why]);
+            brain.call("pin_released", vslice![*victim, why]);
         }
     }
     pins.emit_signal(
         "released",
-        vslice![victim, held.get("kind").unwrap_or_default(), why],
+        vslice![*victim, held.get("kind").unwrap_or_default(), why],
     );
 }
 

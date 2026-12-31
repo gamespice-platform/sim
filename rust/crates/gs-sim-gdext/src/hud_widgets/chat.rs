@@ -53,7 +53,7 @@ pub(super) fn frame(panel: &mut Panel) {
 fn pressed(panel: &mut Panel, event: &Gd<InputEvent>, field: &str) -> bool {
     let action = panel.get(field).to::<StringName>();
     if CHAT.own(panel) & 4 != 0 {
-        return panel.call("_pressed", &vslice![event, action]).booleanize();
+        return panel.call("_pressed", vslice![*event, action]).booleanize();
     }
     action.len() != 0
         && InputMap::singleton().has_action(&action)

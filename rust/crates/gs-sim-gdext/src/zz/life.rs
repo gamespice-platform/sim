@@ -92,7 +92,7 @@ fn furthest(game: &Obj, except: &StringName) -> Option<Obj> {
 
 fn class_health(game: &Obj, player: &Obj) -> f64 {
     if override_of(game, 16) {
-        return game.clone().call("class_health", vslice![player]).to();
+        return game.clone().call("class_health", vslice![*player]).to();
     }
     let max = obj(game, "config").map_or(0., |c| num(&c, "max_health"));
     obj(player, "class_def").map_or(max, |def| (max * num(&def, "max_health") / 100.).max(1.))
@@ -182,7 +182,7 @@ fn modifier(player: &Obj, id: &str, on: bool) {
 
 pub(crate) fn cancel(game: &mut Obj, player: &mut Obj) {
     if override_of(game, 8) {
-        game.call("cancel_use", vslice![player]);
+        game.call("cancel_use", vslice![*player]);
         return;
     }
     let using = player.get("using").to_string();
@@ -208,7 +208,7 @@ fn drop_boxes(game: &mut Obj, player: &Obj) {
     };
     static BOXES: Stock = Stock::new("zz_boxes.gd", &["drop_carried"]);
     if !BOXES.extends(&boxes) || BOXES.own(&boxes) != 0 {
-        boxes.call("drop_carried", vslice![player]);
+        boxes.call("drop_carried", vslice![*player]);
     } else {
         let mut carried = list(player, "carried");
         for (i, id) in carried.iter_shared().enumerate() {
@@ -237,7 +237,7 @@ fn drop_boxes(game: &mut Obj, player: &Obj) {
         );
         return;
     }
-    game.call("_sync_carry", vslice![player]);
+    game.call("_sync_carry", vslice![*player]);
 }
 
 fn damaged(game: &mut Obj, player: &mut Obj, damage: &Obj) {
@@ -330,7 +330,7 @@ fn down(game: &mut Obj, player: &mut Obj, cfg: &Obj, by: StringName, why: String
 
 pub(crate) fn revive(game: &mut Obj, player: &mut Obj, by: Option<Obj>) {
     if override_of(game, 2) {
-        game.call("_revive", vslice![player, by]);
+        game.call("_revive", vslice![*player, by]);
         return;
     }
     if int(player, "life") != DOWN {
@@ -367,7 +367,7 @@ pub(crate) fn die(
     damage: Option<Obj>,
 ) {
     if override_of(game, 1) {
-        game.call("_die", vslice![player, by, why, damage]);
+        game.call("_die", vslice![*player, by, why, damage]);
         return;
     }
     if int(player, "life") == DEAD {
@@ -382,7 +382,7 @@ pub(crate) fn die(
     player.set("died_at", &now(game).to_variant());
     let respawn = if flag(&cfg, "timed_respawn") {
         let delay = if override_of(game, 32) {
-            game.call("respawn_delay_for", vslice![player]).to::<f64>()
+            game.call("respawn_delay_for", vslice![*player]).to::<f64>()
         } else {
             respawn_delay(game, player)
         };
@@ -544,7 +544,7 @@ pub(crate) fn defib(game: &mut Obj, body: &mut Obj, by: &mut Obj) {
 
 pub(crate) fn rescue(game: &mut Obj, player: &mut Obj) -> bool {
     if override_of(game, 4) {
-        return game.call("rescue", vslice![player]).booleanize();
+        return game.call("rescue", vslice![*player]).booleanize();
     }
     if int(player, "life") != DEAD || int(game, "phase") == 0 {
         return false;

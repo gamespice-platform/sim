@@ -249,7 +249,7 @@ pub(super) fn copy(
             }
         }
         let out = VarArray::new();
-        let call = script.callable("decode").bind(&vslice![stream, rate, out]);
+        let call = script.callable("decode").bind(vslice![*stream, rate, out]);
         let task = WorkerThreadPool::singleton()
             .add_task_ex(&call)
             .description("gs-audio pcm")

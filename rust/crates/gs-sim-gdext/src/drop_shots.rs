@@ -52,7 +52,7 @@ impl GSSimDropShots {
             #[cfg(feature = "weapon")]
             crate::weapon_ticks::drops::blast(&mut drops, centre, radius, BLAST);
             #[cfg(not(feature = "weapon"))]
-            drops.call("blast", &vslice![centre, radius, BLAST]);
+            drops.call("blast", vslice![centre, radius, BLAST]);
         }
     }
 }

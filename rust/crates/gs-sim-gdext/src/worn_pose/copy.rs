@@ -53,7 +53,7 @@ fn bind(worn: &Worn) -> Option<Gd<GSSimWornPose>> {
 }
 pub(crate) fn follow(worn: &mut Worn, sk: Skel) {
     if WORN.own(worn) & 1 != 0 {
-        worn.call("follow", &vslice![sk]);
+        worn.call("follow", vslice![sk]);
         return;
     }
     if !worn.get("_asked").booleanize() {

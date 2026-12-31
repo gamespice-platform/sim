@@ -62,7 +62,7 @@ fn hint(panel: &Panel, count: usize) -> GString {
 fn initial(panel: &mut Panel, voter: &GString, custom: bool) -> GString {
     let name = if custom {
         panel
-            .call("_name_of", vslice![voter])
+            .call("_name_of", vslice![*voter])
             .to::<GString>()
             .to_string()
     } else {
@@ -101,7 +101,7 @@ fn avatar(
     hooks: u32,
 ) {
     if hooks & 4096 != 0 {
-        panel.call("_draw_avatar", vslice![id, at, font]);
+        panel.call("_draw_avatar", vslice![*id, at, *font]);
         return;
     }
     let r = size * 0.5;

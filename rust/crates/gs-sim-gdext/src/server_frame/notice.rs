@@ -165,7 +165,7 @@ fn send(server: &mut Obj, session: &Obj, payload: VarDictionary) -> bool {
 fn put(server: &mut Obj, session: &Obj, payload: VarDictionary) -> bool {
     if WIRE.own(server) & 1 != 0 {
         server
-            .call("_put_notice", vslice![session, payload])
+            .call("_put_notice", vslice![*session, payload])
             .booleanize()
     } else {
         send(server, session, payload)

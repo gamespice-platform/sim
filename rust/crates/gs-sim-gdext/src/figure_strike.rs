@@ -18,7 +18,7 @@ static CLIPS: Stock = Stock::new("gs_humanoid_figure_clips.gd", &["_start_overla
 static ARM: Stock = Stock::new("gs_humanoid_arm_pose.gd", &["release", "_cock_share"]);
 fn overlay(figure: &mut Figure, which: &StringName, rate: f64) {
     if CLIPS.own(figure) != 0 {
-        figure.call("_start_overlay", &vslice![which, rate]);
+        figure.call("_start_overlay", vslice![*which, rate]);
         return;
     }
     let Ok(anim) = figure.get("_anim").try_to::<Gd<AnimationPlayer>>() else {
@@ -39,7 +39,7 @@ fn overlay(figure: &mut Figure, which: &StringName, rate: f64) {
 }
 fn start(figure: &mut Figure, which: &str, entry: f64, stock: bool) {
     if !stock && OVERLAY.own(figure) != 0 {
-        figure.call("_begin_strike", &vslice![which, entry]);
+        figure.call("_begin_strike", vslice![which, entry]);
         return;
     }
     let gun = which == "BASH";
@@ -159,7 +159,7 @@ pub(crate) fn throw_in_hand(figure: &mut Figure, lob: bool) {
             release(figure);
         }
     } else if custom & 1 != 0 {
-        figure.call("swing", &vslice![StringName::from("slash")]);
+        figure.call("swing", vslice![StringName::from("slash")]);
     } else {
         swing(figure, "slash".into());
     }

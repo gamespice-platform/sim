@@ -134,7 +134,7 @@ impl GSSimFcKillcamLog {
         static FX: Stock = Stock::new("aw_shot_fx.gd", &["exclude_carrier", "play_remote"]);
         let hooks = FX.own(&fx);
         if hooks & 1 != 0 || !FX.extends(&fx) {
-            fx.call("exclude_carrier", &vslice![player]);
+            fx.call("exclude_carrier", vslice![player]);
         } else if let Ok(node) = player.clone().try_cast::<Node>() {
             let mut exclude = fx.get("exclude").to::<Array<Rid>>();
             exclude.clear();
@@ -158,7 +158,7 @@ impl GSSimFcKillcamLog {
             shot.at("origin").to(),
         );
         if hooks & 2 != 0 || !FX.extends(&fx) {
-            fx.call("play_remote", &vslice![kind, muzzle, direction, id]);
+            fx.call("play_remote", vslice![kind, muzzle, direction, id]);
         } else if let Ok(frame) = fx
             .get("_frame")
             .try_to::<Gd<crate::shot_frame::GSSimShotFrame>>()
@@ -240,7 +240,7 @@ fn weapon(hash: f64) -> Option<StringName> {
 
 fn gun(player: &mut Obj, id: StringName) {
     if PLAYER.own(player) & 1 != 0 {
-        player.call("replay_gun", &vslice![id]);
+        player.call("replay_gun", vslice![id]);
     } else if let Some(held) = side() {
         held.bind().replay_gun(player.clone(), id);
     }
@@ -280,7 +280,7 @@ fn fire(player: &mut Obj, body: Option<&Gd<Node3D>>, row: &AnyArray, shots: Opti
         .map_or_else(VarDictionary::new, |shots| {
             let id = player.get("player_id").to::<i64>();
             if !SHOTS.extends(shots) || SHOTS.own(shots) & 1 != 0 {
-                return shots.clone().call("take", &vslice![id, at]).to();
+                return shots.clone().call("take", vslice![id, at]).to();
             }
             shots
                 .get("_log")
@@ -293,7 +293,7 @@ fn fire(player: &mut Obj, body: Option<&Gd<Node3D>>, row: &AnyArray, shots: Opti
         && let Some(mut shots) = shots
     {
         if !SHOTS.extends(&shots) || SHOTS.own(&shots) & 6 != 0 {
-            shots.call("play_shot", &vslice![shot, player, kind]);
+            shots.call("play_shot", vslice![shot, *player, kind]);
         } else {
             GSSimFcKillcamLog::play_shot(shots, shot, player.clone(), kind);
         }

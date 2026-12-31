@@ -22,7 +22,7 @@ pub(crate) fn rolling_hits(
     static TOY: Stock = Stock::new("gs_prop_toy_parts.gd", &["radius"]);
     if !ROLLING.extends(rule) || ROLLING.own(rule) & 1 != 0 {
         return rule
-            .call("scan", vslice![box_, victims, delta])
+            .call("scan", vslice![*box_, *victims, delta])
             .try_to::<AnyArray>()
             .map_or_else(Vec::new, |hits| {
                 hits.iter_shared()
@@ -880,7 +880,7 @@ pub(crate) fn shot(
     );
     if !BOX_SHOT.extends(toys) || BOX_SHOT.own(toys) != 0 {
         return toys
-            .call("shot", vslice![collider, point, direction, damage])
+            .call("shot", vslice![*collider, point, direction, damage])
             .try_to()
             .unwrap_or(-1);
     }
@@ -948,7 +948,7 @@ pub(crate) fn shot(
 /// `toy_box.advance(delta)`, without a script step.
 pub(crate) fn remove_toy(body_box: &mut Gd<Object>, toy: &Gd<Object>) {
     if crate::zz_own::says_again(body_box, &["remove_toy", "_free_toy"]) {
-        body_box.call("remove_toy", vslice![toy]);
+        body_box.call("remove_toy", vslice![*toy]);
         return;
     }
     let mut toys = body_box.get("toys").to::<AnyArray>();
@@ -965,7 +965,7 @@ pub(crate) fn remove_toy(body_box: &mut Gd<Object>, toy: &Gd<Object>) {
         }
     }
     if let Some(mut swings) = obj(body_box, "_swings") {
-        swings.call("drop", vslice![toy]);
+        swings.call("drop", vslice![*toy]);
     }
     let Ok(mut node) = toy.clone().try_cast::<Node3D>() else {
         return;

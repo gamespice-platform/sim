@@ -140,7 +140,7 @@ fn sites(spawners: &mut Obj, visible: bool) -> Vec<Vector3> {
 
 fn reach(shop: &mut Obj, game: &Obj, player: &Obj) -> bool {
     if SHOP.own(shop) & 4 != 0 {
-        return shop.call("in_reach", vslice![player]).booleanize();
+        return shop.call("in_reach", vslice![*player]).booleanize();
     }
     let Some(mut spawners) = obj(game, "spawners") else {
         return false;
@@ -464,7 +464,7 @@ fn give(
     item: &VarDictionary,
 ) -> GString {
     if SHOP.own(shop) & 64 != 0 {
-        return shop.call("_give", vslice![player, id, item]).stringify();
+        return shop.call("_give", vslice![*player, *id, *item]).stringify();
     }
     let key = id.to_string();
     let mut arsenal = obj(player, "weapons").and_then(|rig| obj(&rig, "arsenal"));
@@ -545,7 +545,7 @@ fn give(
         let mut carried = list(player, "carried");
         let cap = obj(game, "config").map_or(0, |config| int(&config, "box_carry"));
         if crate::zz_own::says_again(&boxes, &["carry", "can_carry"]) {
-            if !boxes.call("carry", vslice![player, kind]).booleanize() {
+            if !boxes.call("carry", vslice![*player, kind]).booleanize() {
                 return refuse("Your hands are full.");
             }
         } else if carried.len() as i64 >= cap || !dict(&boxes, "types").contains_key(&kind) {
@@ -622,7 +622,7 @@ fn give(
 
 pub(crate) fn buy(shop: &mut Obj, player: &mut Obj, id: &GString) -> bool {
     if !SHOP.extends(shop) || SHOP.own(shop) & 2 != 0 {
-        return shop.call("buy", vslice![player, id]).booleanize();
+        return shop.call("buy", vslice![*player, *id]).booleanize();
     }
     let Some(mut game) = obj(shop, "game") else {
         return false;

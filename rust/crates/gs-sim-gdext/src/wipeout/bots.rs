@@ -107,7 +107,7 @@ fn ready(game: &Obj, wrapper: &mut Obj) -> Option<Gd<GSSimWipeoutRunners>> {
 fn run(game: &Obj, wrapper: &mut Obj, mode: i64) -> AnyArray {
     if RUNNERS.own(wrapper) & 1 != 0 || !RUNNERS.extends(wrapper) {
         return wrapper
-            .call("run", &vslice![game, mode])
+            .call("run", vslice![*game, mode])
             .try_to()
             .unwrap_or_else(|_| crate::any_dict::no_array());
     }
@@ -157,14 +157,14 @@ fn local(game: &mut Obj, walkers: AnyArray) {
             return;
         };
         let tunables = child(&player, "controller").and_then(|c| child(&c, "tunables"));
-        game.call("_build_io_bot", &vslice![source, tunables]);
+        game.call("_build_io_bot", vslice![source, tunables]);
     }
     let Some(mut bot) = child(game, "_io_bot") else {
         return;
     };
     let tick = num(game, "_tick");
     if IO.own(&bot) & 1 != 0 || !IO.extends(&bot) {
-        bot.call("run", &vslice![walkers, tick]);
+        bot.call("run", vslice![walkers, tick]);
         return;
     }
     let Ok(mut native) = bot.get("_mind").try_to::<Gd<GSSimWipeoutIoBot>>() else {
@@ -235,7 +235,7 @@ pub(super) fn order(game: &mut Obj) -> Array<StringName> {
                 native.bind().race_order(game.get("players").to())
             });
         }
-        return names(&runners.call("race_order", vslice![game]));
+        return names(&runners.call("race_order", vslice![*game]));
     }
     names(&game.call("race_order", &[]))
 }
@@ -287,7 +287,7 @@ pub(super) fn sent(game: &Obj, player: &Obj, at: Vector3) {
         }
         return;
     }
-    runners.call("sent", &vslice![game, id, at]);
+    runners.call("sent", vslice![*game, id, at]);
 }
 
 #[godot_api(secondary)]

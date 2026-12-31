@@ -95,7 +95,7 @@ fn sites(
 
 fn kinds(owner: &mut Obj, route: &StringName, cfg: &AnyDictionary) -> Array<StringName> {
     if !OWNER.extends(owner) || OWNER.own(owner) & 2 != 0 {
-        return owner.call("kinds_for", vslice![route]).to();
+        return owner.call("kinds_for", vslice![*route]).to();
     }
     let mut out = Array::new();
     if cfg.get("enabled").is_some_and(|v| !v.booleanize())
@@ -195,7 +195,7 @@ fn warn(owner: &mut Obj, game: &Obj, row: &VarArray, road: Variant, cfg: &AnyDic
 
 fn strike(owner: &mut Obj, row: &VarDictionary) {
     if !OWNER.extends(owner) || OWNER.own(owner) & 8 != 0 {
-        owner.call("_strike", vslice![row]);
+        owner.call("_strike", vslice![*row]);
         return;
     }
     let Some(mut manager) = obj(owner, "manager") else {

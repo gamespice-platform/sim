@@ -218,7 +218,7 @@ impl GSSimRigHooks {
                         super::sounds::Handling::Equip(thrown),
                     );
                 } else {
-                    fx.call("play_equip", &vslice![at, thrown, id]);
+                    fx.call("play_equip", vslice![at, thrown, id]);
                 }
             }
         });

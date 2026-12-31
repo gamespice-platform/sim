@@ -145,7 +145,7 @@ pub(super) fn hip(art: &Obj, fitted: Option<Obj>) -> Option<Vector3> {
     if !ART.extends(art) || ART.own(art) != 0 {
         return art
             .clone()
-            .call("hip_muzzle", &vslice![fitted])
+            .call("hip_muzzle", vslice![fitted])
             .try_to()
             .ok();
     }
@@ -182,7 +182,7 @@ pub(crate) fn view(view: &Obj, mask: u32) -> bool {
 
 pub(super) fn class_preset(rig: &mut Obj, b: &Obj, def: &Obj) -> Vector3 {
     if !RIG.extends(rig) || RIG.own(rig) & 32 != 0 {
-        return rig.call("_class_preset", &vslice![b, def]).to();
+        return rig.call("_class_preset", vslice![*b, *def]).to();
     }
     GSSimRigHooks::class_preset(b.clone(), def.clone())
 }
@@ -199,7 +199,7 @@ pub(super) fn listen(rig: &mut Obj) -> Variant {
 
 pub(super) fn shown(rig: &mut Obj, id: StringName, def: Option<Obj>) {
     if !RIG.extends(rig) || RIG.own(rig) & 4 != 0 {
-        rig.call("_weapon_shown", &vslice![id, def]);
+        rig.call("_weapon_shown", vslice![id, def]);
         return;
     }
     stock_shown(rig, id, def)
@@ -233,18 +233,18 @@ fn stock_shown(rig: &mut Obj, id: StringName, def: Option<Obj>) {
         #[cfg(feature = "world_hold")]
         super::hand_model::equip(&mut view, art.clone(), true);
         #[cfg(not(feature = "world_hold"))]
-        view.call("equip", &vslice![art]);
+        view.call("equip", vslice![art]);
         super::appearance::kick(&mut view, &params);
     }
     if let Ok(mut model) = rig.get("_world").try_to::<Obj>() {
         #[cfg(feature = "world_hold")]
         super::hand_model::zee_world(&mut model, art);
         #[cfg(not(feature = "world_hold"))]
-        model.call("equip", &vslice![art]);
+        model.call("equip", vslice![art]);
     }
     rig.set("_shown_fit", &GString::new().to_variant());
     rig.set("_shown_fit_known", &false.to_variant());
-    rig.emit_signal("equipped", &vslice![id]);
+    rig.emit_signal("equipped", vslice![id]);
     if rig.get("_fx_origin_known").booleanize()
         && !id.is_empty()
         && let Ok(mut fx) = rig.get("_fx").try_to::<Obj>()
@@ -263,7 +263,7 @@ fn stock_shown(rig: &mut Obj, id: StringName, def: Option<Obj>) {
                 super::sounds::Handling::Equip(thrown),
             );
         } else {
-            fx.call("play_equip", &vslice![at, thrown, id]);
+            fx.call("play_equip", vslice![at, thrown, id]);
         }
     }
 }
@@ -351,7 +351,7 @@ pub(super) fn reload(model: &mut Obj, fraction: f64) {
         );
     }
     if !view(model, 32) {
-        model.call("_animate_magazine", &vslice![now]);
+        model.call("_animate_magazine", vslice![now]);
         return;
     }
     #[cfg(feature = "world_hold")]
@@ -365,7 +365,7 @@ fn magazine(model: &mut Obj, now: f64) {
     };
     if let Ok(seq) = model.get("_seq").try_to::<Obj>() {
         if !view(model, 128) {
-            model.call("_animate_sequence", &vslice![now]);
+            model.call("_animate_sequence", vslice![now]);
         } else if let Ok(native) = seq
             .get("_native")
             .try_to::<Gd<crate::reload_seq::GSSimReloadSequence>>()
@@ -535,7 +535,7 @@ fn definition(model: &Obj) -> Option<Obj> {
     }
     let mut provider = model.get("art_provider").try_to::<Obj>().ok()?;
     if !PROVIDER.extends(&provider) || PROVIDER.own(&provider) & 1 != 0 {
-        return provider.call("def_of", &vslice![id]).try_to().ok();
+        return provider.call("def_of", vslice![id]).try_to().ok();
     }
     definition_of(&id)
 }
@@ -555,7 +555,7 @@ pub(super) fn fitted(model: &mut Obj, code: i64) {
         #[cfg(feature = "world_hold")]
         dress::set(model, fit, true);
         #[cfg(not(feature = "world_hold"))]
-        model.call("set_fitting", &vslice![fit]);
+        model.call("set_fitting", vslice![fit]);
     }
 }
 

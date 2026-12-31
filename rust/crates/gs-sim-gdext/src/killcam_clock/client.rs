@@ -186,7 +186,7 @@ fn start(cam: &mut Obj, buffer: Obj, kill: VarDictionary, info: VarDictionary) -
         }
     }
     if let Some(mut banner) = child(cam, "banner") {
-        banner.call("present", &vslice![info]);
+        banner.call("present", vslice![info]);
         if let Some(mut button) = child(&banner, "skip_button") {
             button.set("visible", &cam.get("skip_allowed"));
         }
@@ -198,7 +198,7 @@ fn start(cam: &mut Obj, buffer: Obj, kill: VarDictionary, info: VarDictionary) -
 pub(crate) fn play(view: &mut Obj, clip: VarDictionary, info: VarDictionary) -> bool {
     static CLIENT: Stock = Stock::new("gs_killview_client.gd", &["play"]);
     if !CLIENT.extends(view) || CLIENT.own(view) != 0 {
-        return view.call("play", &vslice![clip, info]).booleanize();
+        return view.call("play", vslice![clip, info]).booleanize();
     }
     play_stock(view, clip, info).is_some()
 }
@@ -245,7 +245,7 @@ fn play_stock(view: &mut Obj, clip: VarDictionary, info: VarDictionary) -> Optio
     if child(view, "_framing").is_none() && child(&player, "rules")?.get("camera").to::<i64>() == 1
     {
         let mask = stage.map_or(1, |s| s.get("world_mask").to::<i64>());
-        let framing = new("GSKillcamFraming", &vslice![camera.get_world_3d(), mask])?;
+        let framing = new("GSKillcamFraming", vslice![camera.get_world_3d(), mask])?;
         view.set("_framing", &framing.to_variant());
     }
     if let Some(mut framing) = child(view, "_framing") {
@@ -254,7 +254,7 @@ fn play_stock(view: &mut Obj, clip: VarDictionary, info: VarDictionary) -> Optio
     static PLAYER: Stock = Stock::new("gs_killview_player.gd", &["play_clip", "_build_killcam"]);
     if !PLAYER.extends(&player) || PLAYER.own(&player) != 0 {
         let result = player
-            .call("play_clip", &vslice![clip, info])
+            .call("play_clip", vslice![clip, info])
             .try_to::<Obj>()
             .ok()?;
         if !result.get("ok").booleanize() {
@@ -311,7 +311,7 @@ impl GSSimKillcam {
 
     #[func]
     fn view_player_finished(&self, skipped: bool, mut player: Obj) {
-        player.emit_signal("finished", &vslice![skipped]);
+        player.emit_signal("finished", vslice![skipped]);
         if skipped {
             player.emit_signal("respawn_requested", &[]);
             if let Ok(f) = player.get("respawn_fn").try_to::<Callable>()
@@ -401,7 +401,7 @@ impl GSSimKillcam {
             camera.make_current();
         }
         view.set("_previous_camera", &Variant::nil());
-        view.emit_signal("over", &vslice![skipped]);
+        view.emit_signal("over", vslice![skipped]);
     }
 }
 
@@ -409,7 +409,7 @@ fn present(view: &Obj, data: VarDictionary) {
     if let Ok(f) = view.get("present_fn").try_to::<Callable>()
         && f.is_valid()
     {
-        f.call(&vslice![data]);
+        f.call(vslice![data]);
     }
 }
 
@@ -426,7 +426,7 @@ static HOST: Stock = Stock::new(
 
 fn pose(host: &mut Obj, time: f64, killer: Variant, victim: Variant) -> VarDictionary {
     if !HOST.extends(host) || HOST.own(host) & 15 != 0 {
-        return host.call("pose_at", &vslice![time, killer, victim]).to();
+        return host.call("pose_at", vslice![time, killer, victim]).to();
     }
     let Some(buffer) = child(host, "buffer").and_then(|b| ring(&b)) else {
         return VarDictionary::new();
@@ -522,7 +522,7 @@ fn pose_sample(
                 -1
             }
         } else {
-            hook.call(&vslice![host, drawn, cull, left]).to::<i64>()
+            hook.call(vslice![*host, drawn, cull, left]).to::<i64>()
         };
         partial = culled >= 0;
         let count = host.get("poses_culled").to::<i64>() + culled.max(0);

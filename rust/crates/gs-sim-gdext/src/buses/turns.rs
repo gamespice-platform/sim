@@ -209,7 +209,7 @@ pub(crate) fn loading(game: &mut Gd<Object>, body: &Gd<Object>) -> bool {
     let key = body.get("player_id");
     static LOADING: Stock = Stock::new("bfh_game.gd", &["is_loading"]);
     if LOADING.own(game) != 0 {
-        game.call("is_loading", vslice![body]).booleanize()
+        game.call("is_loading", vslice![*body]).booleanize()
     } else {
         game.get("loading_fn")
             .try_to::<Callable>()
@@ -256,7 +256,7 @@ fn bus_hit(game: &Gd<Object>, player: &Gd<Node3D>, by: &StringName, closing: f64
     );
     crate::gs_combat::direct::apply(&mut combat, hit);
     let down = obj(&body, "health").is_some_and(|health| !health.get("alive").booleanize());
-    game.emit_signal("run_over", vslice![key, by, down]);
+    game.emit_signal("run_over", vslice![key, *by, down]);
     let sound = StringName::from(if down { "runner_down" } else { "runner_hit" });
     game.emit_signal("noise", vslice![sound, player.get_global_position()]);
     if let Some(mut state) = obj(&body, "controller").and_then(|c| obj(&c, "state")) {

@@ -64,7 +64,7 @@ fn turn(host: &Obj, by: Vector2) {
 }
 fn hit(host: &Obj, ray: &Array<Vector3>) -> VarDictionary {
     if SHELL.own(host) & 8 != 0 {
-        return host.clone().call("_hit", vslice![ray]).to();
+        return host.clone().call("_hit", vslice![*ray]).to();
     }
     if let Ok(get) = host.get("ray_fn").try_to::<Callable>()
         && get.is_valid()

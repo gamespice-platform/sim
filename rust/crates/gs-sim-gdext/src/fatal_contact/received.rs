@@ -211,7 +211,7 @@ fn objective_stock(objectives: &mut Obj, text: GString) {
         }
     }
     if let Some(mut carry) = obj(objectives, "_carry_wire") {
-        carry.call("read_wire", vslice![objectives, doc]);
+        carry.call("read_wire", vslice![*objectives, doc]);
     }
 }
 pub(crate) fn objective(objectives: &mut Obj, text: GString) {
@@ -303,7 +303,7 @@ fn take(held: &Obj, game: &Obj, row: VarDictionary) {
 }
 pub(crate) fn map(held: &mut Obj, game: &Obj, row: VarDictionary) {
     if !HELD.extends(held) || HELD.own(held) != 0 {
-        held.call("take", vslice![game, row]);
+        held.call("take", vslice![*game, row]);
     } else {
         take(held, game, row);
     }

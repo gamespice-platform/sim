@@ -804,7 +804,7 @@ impl GSSimZzFrame {
             static HOST: crate::stock::Stock =
                 crate::stock::Stock::new("zz_spectate.gd", &["line_for"]);
             let line = if HOST.own(&spectate) != 0 {
-                spectate.clone().call("line_for", &vslice![id]).stringify()
+                spectate.clone().call("line_for", vslice![id]).stringify()
             } else {
                 crate::spectate_camera::host::line(&spectate, &id)
             };
@@ -1022,7 +1022,7 @@ impl GSSimZzFrame {
                 .charges(game.get("players").to(), player.clone(), real(range))
                 .to_variant()
         } else {
-            onlookers.call("charges", vslice![game.get("players"), player, range])
+            onlookers.call("charges", vslice![game.get("players"), *player, range])
         };
         let Some(mut audio) = audio else { return };
         for at in feet

@@ -60,7 +60,7 @@ fn size(meta: &VarDictionary, key: &str, default: f64) -> f64 {
 
 fn configure(body: &mut Obj, def: &Obj, meta: &VarDictionary) {
     if BODY.own(body) != 0 {
-        body.call("configure", vslice![def]);
+        body.call("configure", vslice![*def]);
         return;
     }
     let radius = size(meta, "radius", num(body, "radius"));
@@ -102,7 +102,7 @@ pub(crate) fn layer(mut physics: Obj, body: &mut Obj, id: &str) {
             for other in rows(&layer.get("collides_with")) {
                 if let Some(other) = layers.get(&other).and_then(|v| as_obj(&v)) {
                     if LAYER.own(&other) != 0 {
-                        physics.call("apply_to", vslice![body, name]);
+                        physics.call("apply_to", vslice![*body, name]);
                         return;
                     }
                     collision |= mask(&other);
@@ -113,7 +113,7 @@ pub(crate) fn layer(mut physics: Obj, body: &mut Obj, id: &str) {
             return;
         }
     }
-    physics.call("apply_to", vslice![body, name]);
+    physics.call("apply_to", vslice![*body, name]);
     if id == "zombie" {
         body.set(
             "collision_mask",
@@ -124,7 +124,7 @@ pub(crate) fn layer(mut physics: Obj, body: &mut Obj, id: &str) {
 
 pub(crate) fn arms(horde: &mut Obj, npc: &Obj, def: &Obj) -> f64 {
     if HORDE.own(horde) & 8 != 0 {
-        return horde.call("arms_of", vslice![npc]).to();
+        return horde.call("arms_of", vslice![*npc]).to();
     }
     let id = def.get("id");
     let kind = id.to_string();
@@ -246,7 +246,7 @@ fn health(horde: &Obj, body: &mut Gd<Node3D>, game: &Obj, def: &Obj) -> Option<G
 
 fn register(horde: &mut Obj, npc: &mut Obj, game: &Obj, def: &Obj, meta: &VarDictionary) {
     if HORDE.own(horde) & 2 != 0 {
-        horde.call("_register_combat", vslice![npc]);
+        horde.call("_register_combat", vslice![*npc]);
         return;
     }
     let Some(mut body) = obj(npc, "node").and_then(|n| n.try_cast::<Node3D>().ok()) else {
@@ -278,12 +278,12 @@ fn register(horde: &mut Obj, npc: &mut Obj, game: &Obj, def: &Obj, meta: &VarDic
         health.upcast_ref(),
     );
     gs_combat::set_origin(&mut combat, id, npc::position(npc));
-    horde.get("_by_entity").call("set", vslice![id, npc]);
+    horde.get("_by_entity").call("set", vslice![id, *npc]);
 }
 
 pub(super) fn threat(horde: &mut Obj, npc: &Obj) {
     if HORDE.own(horde) & 4 != 0 {
-        horde.call("_register_threat", vslice![npc]);
+        horde.call("_register_threat", vslice![*npc]);
         return;
     }
     let Ok(mut table) = horde.get("threat_native").try_to::<Gd<GSSimBotThreat>>() else {
@@ -335,7 +335,7 @@ fn limbs(horde: &Obj, body: &mut Obj, def: &Obj) {
 
 pub(super) fn spawned(horde: &mut Obj, npc: &mut Obj) {
     if HORDE.own(horde) & 1 != 0 {
-        horde.call("_on_spawned", vslice![npc]);
+        horde.call("_on_spawned", vslice![*npc]);
         return;
     }
     let (Some(game), Some(def)) = (obj(horde, "game"), obj(npc, "def")) else {
@@ -358,7 +358,7 @@ pub(super) fn spawned(horde: &mut Obj, npc: &mut Obj) {
     if let Some(mut body) = body {
         limbs(horde, &mut body, &def);
     }
-    horde.emit_signal("zombie_spawned", vslice![npc]);
+    horde.emit_signal("zombie_spawned", vslice![*npc]);
 }
 
 #[godot_api(secondary)]

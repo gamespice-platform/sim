@@ -133,7 +133,7 @@ fn put_track(w: &mut Writer, track: i64) {
 }
 pub(super) fn track(bridge: &mut Obj, game: &Obj, id: &Variant) -> i64 {
     if WORLD.own(bridge) & 1 != 0 {
-        return bridge.call("_track_of", vslice![id]).to();
+        return bridge.call("_track_of", vslice![*id]).to();
     }
     join::player(game, id)
         .and_then(|p| obj(&p, "timer"))
@@ -348,7 +348,7 @@ pub(super) fn request(
                 .call("set_player_track", vslice![join::record(game, key), track])
                 .booleanize()
             {
-                game.call("spawn_player", vslice![key]);
+                game.call("spawn_player", vslice![*key]);
                 let body = join_body(bridge, id);
                 broadcast(bridge, 1, &body);
             }
@@ -383,7 +383,7 @@ fn movement_body(bridge: &Obj, config: &mut Obj) -> Vec<u8> {
         }
     }
     if let Some(mut factory) = obj(bridge, "_movement_type") {
-        let tunables = factory.call("tunables_for", vslice![config]);
+        let tunables = factory.call("tunables_for", vslice![*config]);
         if let Ok(mut tunables) = tunables.try_to::<Obj>() {
             let value = tunables.call("fingerprint", &[]).stringify();
             write_text(&mut w, &value.to_string(), 32);

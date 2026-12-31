@@ -48,7 +48,7 @@ impl INode for GSSimModernFrame {
         let world = self.world;
         let _free = self.base_mut();
         if (if world { &WORLD } else { &VIEW }).own(&parent) != 0 {
-            parent.call("step", &vslice![delta]);
+            parent.call("step", vslice![delta]);
         } else if world {
             GSSimModernWorld::step(parent, delta);
         } else {

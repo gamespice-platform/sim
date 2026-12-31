@@ -133,7 +133,7 @@ pub(crate) fn throw(
         &["throw", "_body", "_bounds", "_add_box", "_keep"],
     );
     if !DEBRIS.extends(host) || DEBRIS.own(host) != 0 {
-        host.call("throw", &vslice![node, velocity, spin, mass]);
+        host.call("throw", vslice![node, velocity, spin, mass]);
         return;
     }
     let Ok(mut pool) = host.get("_pieces").try_to::<Gd<GSSimVehicleDebris>>() else {

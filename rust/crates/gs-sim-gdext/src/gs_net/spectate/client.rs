@@ -68,7 +68,7 @@ pub(crate) fn through(client: &mut Obj) -> Option<Obj> {
 }
 fn notice(client: &Obj, text: &GString) {
     if let Some(mut chat) = obj(client, "chat") {
-        chat.call("notice", vslice![text]);
+        chat.call("notice", vslice![*text]);
     }
 }
 fn relay(bridge: &mut Obj, direction: i64, roam: bool, prop: bool) {

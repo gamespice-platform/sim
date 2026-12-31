@@ -67,7 +67,7 @@ fn capture(cam: &mut Obj) {
         return;
     };
     if BUFFER.own(&buffer) & 1 != 0 {
-        buffer.call("push_frame", &vslice![time, data]);
+        buffer.call("push_frame", vslice![time, data]);
     } else if let Ok(mut ring) = buffer.get("_ring").try_to::<Gd<GSSimKillcamRing>>() {
         ring.bind_mut().push(time, data);
     }
@@ -90,7 +90,7 @@ fn note(cam: &mut Obj, subject: StringName, what: GString, victim: GString, weap
     let time = now(cam);
     let kind = StringName::from("moment");
     if BUFFER.own(&buffer) & 2 != 0 {
-        buffer.call("note_event", &vslice![time, kind, data]);
+        buffer.call("note_event", vslice![time, kind, data]);
     } else if let Ok(mut ring) = buffer.get("_ring").try_to::<Gd<GSSimKillcamRing>>() {
         ring.bind_mut().note(time, kind, data);
     }
@@ -115,7 +115,7 @@ pub(super) fn death(client: &Obj, victim: &Obj, by: Option<&Obj>, weapon: &Strin
         )
     };
     if !CAM.extends(&cam) || CAM.own(&cam) & 4 != 0 {
-        cam.call("note_moment", &vslice![subject, what, name, id]);
+        cam.call("note_moment", vslice![subject, what, name, id]);
     } else {
         note(&mut cam, subject, what, name, id);
     }
@@ -131,7 +131,7 @@ fn framing(cam: &mut Obj, camera: &Gd<Camera3D>) -> Option<Obj> {
         None
     };
     let framing = class
-        .call("new", &vslice![world, whole(cam, "world_mask")])
+        .call("new", vslice![world, whole(cam, "world_mask")])
         .try_to::<Obj>()
         .ok()?;
     cam.set("_framing", &framing.to_variant());
@@ -200,7 +200,7 @@ fn apply(cam: &mut Obj, sample: VarDictionary) {
     let fov = num(cam, "_base_fov");
     let pose = if FRAMING.own(&framing) != 0 {
         framing
-            .call("place", &vslice![mode, eye, fov, put.at(2), delta])
+            .call("place", vslice![mode, eye, fov, put.at(2), delta])
             .to::<VarDictionary>()
     } else if mode == 1 {
         GSSimKillcamStage::new_gd()

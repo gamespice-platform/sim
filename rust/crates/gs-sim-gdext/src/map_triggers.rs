@@ -111,7 +111,7 @@ fn queue_hurt(io: &mut Obj, node: &Obj, delay: f64) {
     if IO.own(io) & 1 != 0 {
         io.call(
             "schedule_self",
-            &vslice![node, "__think", generation, delay],
+            vslice![*node, "__think", generation, delay],
         );
     } else {
         schedule(io, node.clone(), "__think".into(), generation, delay);
@@ -256,7 +256,7 @@ fn edge(io: &mut Obj, node: &mut Obj, info: &AnyDictionary, entering: bool) {
     } else if ENTITY.own(node) & (if entering { 1 } else { 2 }) != 0 {
         node.call(
             if entering { "body_enter" } else { "body_leave" },
-            &vslice![io, info],
+            vslice![*io, *info],
         );
     } else {
         fire(
@@ -350,7 +350,7 @@ fn input_stock(io: &mut Obj, node: &mut Obj, name: &str, param: &GString, actor:
             keys.set("target", &target);
         }
         if ENTITY.own(node) & 8 != 0 {
-            node.call("_key_changed", &vslice![io, "target", target]);
+            node.call("_key_changed", vslice![*io, "target", target]);
         }
         report(io, node, "target", target);
     } else {
@@ -460,7 +460,7 @@ pub(crate) fn volume_edge(io: &mut Obj, node: &mut Obj, info: &Variant, entering
     if VOLUME.own(node) & (if entering { 1 } else { 2 }) != 0 {
         node.call(
             if entering { "_enter" } else { "_leave" },
-            &vslice![io, info],
+            vslice![*io, *info],
         );
         return;
     }
@@ -481,7 +481,7 @@ fn volume_edge_stock(io: &mut Obj, node: &mut Obj, info: &Variant, entering: boo
     match volume.get("kind").to_string().as_str() {
         "teleport" if entering => {
             if VOLUME.own(node) & 4 != 0 {
-                node.call("_teleport", &vslice![io, info]);
+                node.call("_teleport", vslice![*io, info]);
             } else {
                 teleport(io, &volume, entity.as_ref(), &info);
             }

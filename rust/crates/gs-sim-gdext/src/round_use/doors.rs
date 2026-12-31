@@ -174,7 +174,7 @@ fn open(
             };
             game.emit_signal(
                 "refused",
-                vslice![id, format!("Somebody is in the way of the {name}.")],
+                vslice![*id, format!("Somebody is in the way of the {name}.")],
             );
         }
         return false;
@@ -193,11 +193,11 @@ fn open(
                 .set_state(index, open, flip, tick, row.at("ticks").to());
         }
     }
-    game.emit_signal("door_used", vslice![index, open, flip, tick, id]);
+    game.emit_signal("door_used", vslice![index, open, flip, tick, *id]);
     if players.contains_key(id)
         && let Some(mut progress) = obj(game, "progress")
     {
-        progress.call("on_door", vslice![id]);
+        progress.call("on_door", vslice![*id]);
     }
     true
 }

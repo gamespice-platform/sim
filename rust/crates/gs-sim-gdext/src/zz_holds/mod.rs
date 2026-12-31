@@ -61,7 +61,7 @@ fn release(possession: &mut Gd<Object>, player: &Variant) {
             drive.call("release", &[]);
         }
     }
-    possession.emit_signal("changed", vslice![player, 0i64]);
+    possession.emit_signal("changed", vslice![*player, 0i64]);
 }
 
 pub(crate) fn body_lost(possession: &mut Gd<Object>, player: &Variant) {

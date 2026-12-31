@@ -26,7 +26,7 @@ fn call(owner: &Obj, name: &str, key: &GString) -> Option<Variant> {
     if let Some(answer) = answer(&hook, key) {
         return Some(answer);
     }
-    hook.is_valid().then(|| hook.call(&vslice![key]))
+    hook.is_valid().then(|| hook.call(vslice![*key]))
 }
 
 #[derive(Clone, Copy, PartialEq)]

@@ -40,7 +40,7 @@ fn can_cycle(view: &Gd<Node3D>, dressed: &VarDictionary) -> bool {
 
 fn build_canted(view: &mut Gd<Node3D>, mut dressed: VarDictionary, on: bool) {
     if SIGHT.own(view) & 16 != 0 {
-        view.call("_build_canted_view", &vslice![on]);
+        view.call("_build_canted_view", vslice![on]);
         return;
     }
     view.set(

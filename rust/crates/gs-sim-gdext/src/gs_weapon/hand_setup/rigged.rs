@@ -25,7 +25,7 @@ pub(super) fn setup(
     let hooks = if zee { &ZEE } else { &AW };
     if !hooks.extends(arm) || hooks.own(arm) & 1 != 0 {
         return arm
-            .call("setup", &vslice![model, glove, sleeve, layer])
+            .call("setup", vslice![model, glove, sleeve, layer])
             .booleanize();
     }
     stock(arm, model, glove, sleeve, layer, zee)
@@ -77,9 +77,9 @@ fn stock(
         };
         let surface = if hooks & 4 != 0 {
             if zee {
-                arm.call("_material", &vslice![colour, rough, layer, weave])
+                arm.call("_material", vslice![colour, rough, layer, weave])
             } else {
-                arm.call("_material", &vslice![colour, rough, layer, weave, cloth])
+                arm.call("_material", vslice![colour, rough, layer, weave, cloth])
             }
         } else {
             material::make(arm, colour, rough, weave, zee, cloth).to_variant()
@@ -87,7 +87,7 @@ fn stock(
         arm.set(field, &surface);
     }
     if hooks & 8 != 0 {
-        arm.call("_paint", &vslice![model, layer]);
+        arm.call("_paint", vslice![model, layer]);
     } else {
         material::paint(arm, model.upcast_ref(), layer);
     }
@@ -174,7 +174,7 @@ fn measure(arm: &mut Model, sk: &Gd<Skeleton3D>) -> bool {
     let custom = AW.own(arm) & 16 != 0;
     for bone in 0..count {
         let next = if custom {
-            arm.call("_child_of", &vslice![i64::from(bone)]).to::<i64>() as i32
+            arm.call("_child_of", vslice![i64::from(bone)]).to::<i64>() as i32
         } else if bone == hand {
             middle
         } else {

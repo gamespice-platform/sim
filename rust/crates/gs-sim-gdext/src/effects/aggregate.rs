@@ -24,7 +24,7 @@ pub(super) fn recompute(manager: &mut Obj, state: Variant) {
         return;
     };
     if !MANAGER.extends(manager) || MANAGER.own(manager) & 2 != 0 {
-        manager.call("_recompute", &vslice![state]);
+        manager.call("_recompute", vslice![state]);
         return;
     }
     committed(manager, &mut state);
@@ -92,7 +92,7 @@ pub(super) fn stock(state: &mut Obj) {
 /// Remove all sources of one named effect. The caller does not retain a GSResult.
 pub(crate) fn remove(manager: &mut Obj, name: &StringName, entity: i64) {
     if !MANAGER.extends(manager) || MANAGER.own(manager) & 1 != 0 {
-        manager.call("remove", &vslice![name, entity]);
+        manager.call("remove", vslice![*name, entity]);
         return;
     }
     take(manager, name, entity, -1);
@@ -122,7 +122,7 @@ pub(super) fn take(manager: &mut Obj, name: &StringName, entity: i64, source: i6
         recompute(manager, state);
         manager.emit_signal(
             "removed",
-            &vslice![entity, name, StringName::from("removed")],
+            vslice![entity, *name, StringName::from("removed")],
         );
     }
     taken

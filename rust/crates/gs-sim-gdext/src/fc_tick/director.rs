@@ -486,7 +486,7 @@ fn grant(
             let Some(mut class) = global("GSSpawnProtection") else {
                 return 0;
             };
-            let Ok(p) = class.call("new", vslice![rules]).try_to::<Obj>() else {
+            let Ok(p) = class.call("new", vslice![*rules]).try_to::<Obj>() else {
                 return 0;
             };
             director.set("protection", &p.to_variant());
@@ -497,7 +497,7 @@ fn grant(
     let id = site.get("id");
     static LEDGER: Stock = Stock::new("gs_spawn_protection.gd", &["grant"]);
     if !stock(&LEDGER, &ledger) {
-        return ledger.call("grant", vslice![key, tick, rate, id, at]).to();
+        return ledger.call("grant", vslice![*key, tick, rate, id, at]).to();
     }
     let ticks = (num(rules, "protection_sec") * rate.max(1) as f64).round() as i64;
     let mut waiting = ledger.get("_until").to::<VarDictionary>();
@@ -519,7 +519,7 @@ fn grant(
     waiting.set(key, until);
     origin.set(key, &id);
     anchors.set(key, at);
-    ledger.emit_signal("granted", vslice![key, until]);
+    ledger.emit_signal("granted", vslice![*key, until]);
     until
 }
 
@@ -555,13 +555,13 @@ fn commit(
         }
     }
     if let Some(why) = reason {
-        director.emit_signal("fell_back", vslice![key, why, tick]);
+        director.emit_signal("fell_back", vslice![*key, why, tick]);
     }
     if num(rules, "protection_sec") > 0.0 {
         let until = grant(director, rules, key, tick, &site, at.origin);
         choice.set("protected_until", &until.to_variant());
     }
-    director.emit_signal("chosen", vslice![key, choice]);
+    director.emit_signal("chosen", vslice![*key, choice]);
     Some(at)
 }
 

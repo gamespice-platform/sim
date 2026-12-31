@@ -223,7 +223,7 @@ impl Places {
 pub(super) fn batch(pre: &mut Obj, native: &Obj, map: &Obj, gravity: f64) -> bool {
     let Ok(mut batch) = native.clone().try_cast::<crate::batch::GSSimMotorBatch>() else {
         return pre
-            .call("_tell_batch", &vslice![native, map, gravity])
+            .call("_tell_batch", vslice![*native, *map, gravity])
             .booleanize();
     };
     let p = Places::new(map, gravity, false);
@@ -317,7 +317,7 @@ fn pit(map: &Obj, index: i64, tick: i64) -> Option<AnyDictionary> {
     };
     static JAIL: Stock = Stock::new("fc_jail.gd", &["resolve", "cell", "cell_yaw", "is_open"]);
     if !JAIL.extends(&jail) || JAIL.own(&jail) != 0 {
-        return jail.call("resolve", &vslice![index, tick]).try_to().ok();
+        return jail.call("resolve", vslice![index, tick]).try_to().ok();
     }
     let roles = crate::any_dict::element(&jail.get("roles"));
     let role = if jail.get("enabled").booleanize() {
@@ -349,7 +349,7 @@ pub(crate) fn send(
 ) -> bool {
     let destination = if pre.get("_own_pits").booleanize() {
         map.clone()
-            .call("pit_at", &vslice![feet, tick])
+            .call("pit_at", vslice![feet, tick])
             .try_to::<AnyDictionary>()
             .ok()
     } else {

@@ -50,7 +50,7 @@ fn stale(mut box_: VarArray) {
     }) {
         super::seat::lane_stale(&mut table, slot);
     } else {
-        table.call("lane_stale", &vslice![slot]);
+        table.call("lane_stale", vslice![slot]);
     }
 }
 
@@ -159,7 +159,7 @@ fn push(arsenal: &mut Obj, table_obj: &Obj, slot: i64, always: bool) -> bool {
     }
     table_obj
         .clone()
-        .call("write_lane", &vslice![slot, row])
+        .call("write_lane", vslice![slot, row])
         .booleanize()
 }
 
@@ -181,12 +181,12 @@ pub(crate) fn push_row(
         && ARSENAL.extends(&arsenal)
     {
         if ARSENAL.own(&arsenal) & 4 != 0 {
-            call.call(&vslice![table, slot, true]);
+            call.call(vslice![*table, slot, true]);
         } else {
             push(&mut arsenal, table.upcast_ref(), slot, true);
         }
     } else {
-        call.call(&vslice![table, slot, true]);
+        call.call(vslice![*table, slot, true]);
     }
 }
 
@@ -256,7 +256,7 @@ pub(crate) fn rig_lane(
         return rig
             .call(
                 "lane_for",
-                &vslice![command, tick, sprinting, blocks_fire, cool_ok],
+                vslice![*command, tick, sprinting, blocks_fire, cool_ok],
             )
             .to();
     }
@@ -286,7 +286,7 @@ fn stock_rig(
         return arsenal
             .call(
                 "lane_for",
-                &vslice![command, previous, tick, sprinting, blocks_fire, cool],
+                vslice![*command, previous, tick, sprinting, blocks_fire, cool],
             )
             .to();
     }

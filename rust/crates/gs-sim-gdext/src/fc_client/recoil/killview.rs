@@ -29,7 +29,7 @@ fn blocked(client: &Obj) -> bool {
     }
     static GAME: Stock = Stock::new("fc_game_combat.gd", &["rule"]);
     let seconds = if !GAME.extends(&game) || GAME.own(&game) != 0 {
-        game.call("rule", &vslice!["killcam"]).to::<f64>()
+        game.call("rule", vslice!["killcam"]).to::<f64>()
     } else {
         game.get("movement_rules")
             .to::<VarDictionary>()
@@ -164,7 +164,7 @@ impl GSSimFcRecoil {
                 native.bind().eye_body(client, true);
                 return;
             }
-            spectator.call("eye_body", &vslice![client, true]);
+            spectator.call("eye_body", vslice![client, true]);
         }
     }
 }
@@ -199,7 +199,7 @@ fn play(client: &mut Obj, clip: VarDictionary, info: VarDictionary) {
         arms.set("kill_weapon", &id.to_variant());
     }
     if let Some(mut timeline) = crate::fc_tick::global("res://game/fc_load_timeline.gd") {
-        timeline.call("first_use", &vslice!["killview"]);
+        timeline.call("first_use", vslice!["killview"]);
     }
     if let Some(mut board) = path(client, &["game_menu", "scoreboard"])
         && board.get("visible").booleanize()
@@ -212,7 +212,7 @@ fn play(client: &mut Obj, clip: VarDictionary, info: VarDictionary) {
     #[cfg(feature = "killview")]
     let started = crate::killcam_clock::client::play(&mut view, clip, shown);
     #[cfg(not(feature = "killview"))]
-    let started = view.call("play", &vslice![clip, shown]).booleanize();
+    let started = view.call("play", vslice![clip, shown]).booleanize();
     if started {
         GSSimFcRecoil::hide_killer(client.clone(), killer);
     }

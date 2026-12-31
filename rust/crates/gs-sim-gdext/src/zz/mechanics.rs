@@ -690,7 +690,7 @@ fn swing(owner: &mut Gd<Object>, mover: &Mover, live: &mut VarDictionary) {
     static GAME: crate::stock::Stock =
         crate::stock::Stock::new("zz_game.gd", &["_mechanics_opener"]);
     if MECHANICS.own(owner) & 64 != 0 {
-        owner.call("_swing_away", vslice![live]);
+        owner.call("_swing_away", vslice![*live]);
         return;
     }
     let Some(mut mv) = live.get("mv").and_then(object) else {

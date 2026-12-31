@@ -10,7 +10,7 @@ pub(crate) fn knives(game: &Gd<Object>, tick: i64, delta: f64) {
         return;
     };
     if says_again(&layer, &["knife_tick"]) {
-        layer.call("knife_tick", &vslice![tick, delta]);
+        layer.call("knife_tick", vslice![tick, delta]);
         return;
     }
     let Ok(mut knives) = layer.get("knives").try_to::<Gd<Object>>() else {
@@ -21,7 +21,7 @@ pub(crate) fn knives(game: &Gd<Object>, tick: i64, delta: f64) {
     }
     knives.set("combat", &game.get("combat"));
     if says_again(&knives, &["tick"]) {
-        knives.call("tick", &vslice![tick, delta]);
+        knives.call("tick", vslice![tick, delta]);
     } else if let Ok(native) = knives
         .get("_native")
         .try_to::<Gd<crate::knives::GSSimKnives>>()
@@ -42,7 +42,7 @@ fn knife_input(
     if says_again(layer, &["knife_input", "_free"])
         || says_again(player, &["is_alive", "is_down", "is_held"])
     {
-        layer.call(&k.knife_input, &vslice![player, command]);
+        layer.call(&k.knife_input, vslice![*player, *command]);
         return;
     }
     let Some(mut knives) = alive::<Object>(layer, &k.knives) else {
@@ -234,7 +234,7 @@ impl GSSimZzArms {
             return;
         };
         if says_again(&progress, &["on_damage"]) {
-            progress.call("on_damage", &vslice![damage]);
+            progress.call("on_damage", vslice![damage]);
         } else {
             Self::report_damage(progress, damage.to_variant())
         }
@@ -454,7 +454,7 @@ impl Walk {
             #[cfg(feature = "present")]
             knife_input(layer, player, command, aim, k);
             #[cfg(not(feature = "present"))]
-            layer.call(&k.knife_input, &vslice![player, command]);
+            layer.call(&k.knife_input, vslice![player, command]);
         }
     }
 
@@ -644,7 +644,7 @@ fn drop_armed(game: &mut Gd<Object>, player: &Gd<Object>, arsenal: &mut Gd<Objec
         }
     }
     if says_again(game, &["_throw"]) {
-        game.call("_throw", vslice![player, spawn]);
+        game.call("_throw", vslice![*player, spawn]);
     } else {
         thrown::throw(game, player, &spawn);
     }
@@ -664,7 +664,7 @@ pub(crate) fn drop_dead(game: &mut Gd<Object>, player: &Gd<Object>) {
         return;
     };
     if says_again(&layer, &["drop_dead"]) {
-        layer.call("drop_dead", vslice![player]);
+        layer.call("drop_dead", vslice![*player]);
         return;
     }
     let Some(mut arsenal) = obj(player, "weapons").and_then(|w| obj(&w, "arsenal")) else {

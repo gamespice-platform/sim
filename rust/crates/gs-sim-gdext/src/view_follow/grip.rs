@@ -165,7 +165,7 @@ pub(super) fn fit(curl: &Obj, rig: &Obj, kind: &StringName, radius: f64) -> Opti
         let mut copy = own.duplicate_shallow();
         let hand = firing.duplicate_shallow();
         copy.set(&tooth("firing"), &hand);
-        rig.get("hand_poses").call("set", &vslice![twin, copy]);
+        rig.get("hand_poses").call("set", vslice![twin, copy]);
         hand
     };
     if fitted

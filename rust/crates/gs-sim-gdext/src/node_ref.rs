@@ -45,7 +45,7 @@ fn failure(message: &str, detail: &GString) -> Option<Obj> {
 fn matches(reference: &mut Obj, node: &Target, name: &StringName) -> bool {
     if REFERENCE.own(reference) & 8 != 0 {
         return reference
-            .call("_matches_type", vslice![node, name])
+            .call("_matches_type", vslice![*node, *name])
             .booleanize();
     }
     if node.is_class(name.to_string().as_str()) {
@@ -63,7 +63,7 @@ fn matches(reference: &mut Obj, node: &Target, name: &StringName) -> bool {
 fn find(reference: &mut Obj, context: &Target) -> Option<Target> {
     let hooks = REFERENCE.own(reference);
     if hooks & 4 != 0 {
-        return reference.call("_find", vslice![context]).try_to().ok();
+        return reference.call("_find", vslice![*context]).try_to().ok();
     }
     match reference.get("mode").to::<i64>() {
         0 | 1 => {
@@ -118,7 +118,7 @@ fn find(reference: &mut Obj, context: &Target) -> Option<Target> {
             } else {
                 if hooks & 16 != 0 {
                     return reference
-                        .call("_find_descendant", vslice![context, name])
+                        .call("_find_descendant", vslice![*context, name])
                         .try_to()
                         .ok();
                 }
@@ -154,7 +154,7 @@ fn lookup(reference: &mut Obj, context: &Target) -> Result<Option<Target>, Obj> 
         None => match reference.get("on_missing").to::<i64>() {
             1 => return Ok(None),
             2 => {
-                let Ok(created) = reference.call("_create", vslice![context]).try_to::<Obj>()
+                let Ok(created) = reference.call("_create", vslice![*context]).try_to::<Obj>()
                 else {
                     return Ok(None);
                 };
@@ -195,13 +195,13 @@ pub(crate) fn resolve_or_null(
     let hooks = REFERENCE.own(reference);
     if !REFERENCE.extends(reference) || hooks & 1 != 0 {
         return reference
-            .call("resolve_or_null", vslice![context, channel])
+            .call("resolve_or_null", vslice![*context, channel])
             .try_to()
             .ok();
     }
     let answer = if hooks & 2 != 0 {
         let value = reference
-            .call("resolve", vslice![context])
+            .call("resolve", vslice![*context])
             .try_to::<Obj>()
             .ok()?;
         if value.get("ok").booleanize() {

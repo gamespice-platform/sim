@@ -23,7 +23,7 @@ fn grip(anchor: &Gd<Node3D>, previous: Option<Obj>, two: bool) -> Option<Obj> {
 fn medieval(item: &mut Obj, anchor: &Gd<Node3D>) -> Option<Obj> {
     static ITEM: Stock = Stock::new("zz_held_grips.gd", &["grip"]);
     if !ITEM.extends(item) || ITEM.own(item) != 0 {
-        return item.call("grip", vslice![anchor]).try_to().ok();
+        return item.call("grip", vslice![*anchor]).try_to().ok();
     }
     let kind = item.get("_kind").to::<StringName>();
     if kind.is_empty() {

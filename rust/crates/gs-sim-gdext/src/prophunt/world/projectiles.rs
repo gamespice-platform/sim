@@ -26,7 +26,7 @@ fn shot(spawn: &Obj) -> Option<Obj> {
 
 fn passes(host: &mut Obj, spawn: &Obj) -> AnyArray {
     if FLIGHT.own(host) & 4 != 0 {
-        return host.call("_passes_at_launch", &vslice![spawn]).to();
+        return host.call("_passes_at_launch", vslice![*spawn]).to();
     }
     let Some(mut combat) = obj(host, "_combat").filter(|c| c.has_method("pass_through_sets"))
     else {
@@ -37,11 +37,11 @@ fn passes(host: &mut Obj, spawn: &Obj) -> AnyArray {
     };
     shot.set("origin", &spawn.get("origin"));
     crate::gs_combat::resolve::bullets::passes(&mut combat, &shot)
-        .unwrap_or_else(|| combat.call("pass_through_sets", &vslice![shot]).to())
+        .unwrap_or_else(|| combat.call("pass_through_sets", vslice![shot]).to())
 }
 fn sticks(host: &mut Obj, spawn: &Obj) -> bool {
     if FLIGHT.own(host) & 8 != 0 {
-        return host.call("_sticks", &vslice![spawn]).booleanize();
+        return host.call("_sticks", vslice![*spawn]).booleanize();
     }
     let key = StringName::from("sticks");
     if let Some(value) = spawn.get("meta").to::<VarDictionary>().get(&key) {
@@ -61,7 +61,7 @@ fn sticks(host: &mut Obj, spawn: &Obj) -> bool {
 }
 fn launch(host: &mut Obj, spawn: Obj, id: i64) -> Option<Obj> {
     if FLIGHT.own(host) & 2 != 0 {
-        return host.call("launch", &vslice![spawn, id]).try_to().ok();
+        return host.call("launch", vslice![spawn, id]).try_to().ok();
     }
     let mut class = host.get("_flight_class").try_to::<Obj>().ok()?;
     let mut flying = class.call("new", &[]).try_to::<Obj>().ok()?;
@@ -78,8 +78,8 @@ fn launch(host: &mut Obj, spawn: Obj, id: i64) -> Option<Obj> {
     flying.set("velocity", &spawn.get("velocity"));
     flying.set("sticks", &sticks(host, &spawn).to_variant());
     flying.set("passes", &passes(host, &spawn).to_variant());
-    host.get("_live").call("append", &vslice![flying]);
-    host.emit_signal("launched", &vslice![flying]);
+    host.get("_live").call("append", vslice![flying]);
+    host.emit_signal("launched", vslice![flying]);
     Some(flying)
 }
 pub(crate) fn accept(host: &mut Obj, outcome: &Obj) -> bool {
@@ -96,7 +96,7 @@ pub(crate) fn accept(host: &mut Obj, outcome: &Obj) -> bool {
 
 pub(super) fn detonate(host: &mut Obj, flight: &Obj, at: Vector3) {
     if FLIGHT.own(host) & 16 != 0 {
-        host.call("_detonate", &vslice![flight, at]);
+        host.call("_detonate", vslice![*flight, at]);
         return;
     }
     let Some(spawn) = obj(flight, "spawn") else {
@@ -132,11 +132,11 @@ pub(super) fn detonate(host: &mut Obj, flight: &Obj, at: Vector3) {
         {
             resolver.bind().resolve(combat, shot.clone(), -1.);
         } else {
-            combat.call("resolve_shot", &vslice![shot]);
+            combat.call("resolve_shot", vslice![shot]);
         }
-        host.emit_signal("blasted", &vslice![at, spawn, shot]);
+        host.emit_signal("blasted", vslice![at, spawn, shot]);
     }
-    host.emit_signal("detonated", &vslice![at, spawn]);
+    host.emit_signal("detonated", vslice![at, spawn]);
 }
 #[godot_api(secondary)]
 impl GSSimPhProjectiles {

@@ -295,7 +295,7 @@ fn write(
         {
             roster.bind().drive(nets.to(), out.to());
         } else {
-            pairs.call("drive", vslice![nets, out]);
+            pairs.call("drive", vslice![nets, *out]);
         }
         #[cfg(not(feature = "coast"))]
         pairs.call("drive", vslice![nets, out]);
@@ -341,7 +341,7 @@ fn read_table(
             "table",
             vslice![
                 bridge.get("_behaviours"),
-                table,
+                *table,
                 bridge.get("_bot_minds"),
                 tell
             ],

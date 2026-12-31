@@ -32,7 +32,7 @@ fn play(audio: &mut Obj, id: &StringName, at: Vector3, volume: f64) -> bool {
     {
         return desk.bind().play_at(id, at, volume, 1.) != 0;
     }
-    audio.call("_at", vslice![id, at, volume]).booleanize()
+    audio.call("_at", vslice![*id, at, volume]).booleanize()
 }
 
 /// `ZeeWeaponNet.kind_number`: a kind the pack does not know is a shot.

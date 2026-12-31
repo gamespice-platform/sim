@@ -69,7 +69,7 @@ fn load(path: &GString, merged: bool) -> Option<Model> {
         return scene.instantiate()?.try_cast().ok();
     }
     cache
-        .call("instantiate_merged", &vslice![path])
+        .call("instantiate_merged", vslice![*path])
         .try_to()
         .ok()
 }

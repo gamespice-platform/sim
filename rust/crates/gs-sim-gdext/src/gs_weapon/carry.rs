@@ -171,7 +171,7 @@ pub(super) fn cancel(arsenal: &mut Obj) {
 
 pub(crate) fn cycle_slot(arsenal: &mut Obj, tick: i64) -> bool {
     if !ARSENAL.extends(arsenal) || ARSENAL.own(arsenal) & 1024 != 0 {
-        return arsenal.call("cycle_slot", &vslice![tick]).booleanize();
+        return arsenal.call("cycle_slot", vslice![tick]).booleanize();
     }
     stock_cycle(arsenal, tick)
 }
@@ -179,7 +179,7 @@ pub(crate) fn cycle_slot(arsenal: &mut Obj, tick: i64) -> bool {
 pub(crate) fn behind(arsenal: &mut Obj, number: i64) -> usize {
     if !ARSENAL.extends(arsenal) || ARSENAL.own(arsenal) & 8 != 0 {
         return arsenal
-            .call("weapons_in", &vslice![number])
+            .call("weapons_in", vslice![number])
             .to::<AnyArray>()
             .len()
             .saturating_sub(1);
@@ -213,7 +213,7 @@ fn stock_cycle(arsenal: &mut Obj, tick: i64) -> bool {
     arsenal.set("_switch_to", &number.to_variant());
     arsenal.set("_holstering", &false.to_variant());
     arsenal.set("_switch_done_tick", &(tick + duration).to_variant());
-    arsenal.emit_signal("switched", &vslice![number, number]);
+    arsenal.emit_signal("switched", vslice![number, number]);
     arsenal.emit_signal("carried_changed", &[]);
     true
 }
@@ -234,7 +234,7 @@ pub(crate) fn force(arsenal: &mut Obj, number: i64) {
     arsenal.set("_switch_done_tick", &(-1i64).to_variant());
     arsenal.set("_holstering", &false.to_variant());
     cancel(arsenal);
-    arsenal.emit_signal("switched", &vslice![from, number]);
+    arsenal.emit_signal("switched", vslice![from, number]);
 }
 
 /// Puts `number` in hand ready to use now, ending the switch still pending on it. The use clock is kept. True when it
@@ -392,7 +392,7 @@ impl GSSimArsenalTurn {
         if rules.custom & 16 != 0 {
             return rules
                 .carry
-                .call("speed_scale", &vslice![weight, rules.limit])
+                .call("speed_scale", vslice![weight, rules.limit])
                 .to();
         }
         if rules.carry.get("over_limit").to::<i64>() != 0 || weight <= rules.limit || weight <= 0.0
@@ -441,7 +441,7 @@ pub(crate) fn set_pool(ammo: &mut Obj, pool: &Variant, amount: i64, cap: bool) {
     if !AMMO.extends(ammo) || AMMO.own(ammo) != 0 {
         ammo.call(
             if cap { "set_cap" } else { "set_count" },
-            &vslice![pool, amount],
+            vslice![*pool, amount],
         );
         return;
     }
@@ -490,8 +490,8 @@ pub(crate) fn counts(arsenal: &Obj, pool: &StringName) -> (i64, i64) {
     };
     if AMMO.own(&ammo) != 0 || !AMMO.extends(&ammo) {
         return (
-            ammo.call("count", &vslice![pool]).to(),
-            ammo.call("cap", &vslice![pool]).to(),
+            ammo.call("count", vslice![*pool]).to(),
+            ammo.call("cap", vslice![*pool]).to(),
         );
     }
     let get = |key: &str| {
@@ -505,17 +505,17 @@ pub(crate) fn counts(arsenal: &Obj, pool: &StringName) -> (i64, i64) {
 
 pub(crate) fn add_ammo(arsenal: &mut Obj, pool: &StringName, amount: i64) -> i64 {
     if RESERVE.own(arsenal) & 2 != 0 || !RESERVE.extends(arsenal) {
-        return arsenal.call("add_ammo", &vslice![pool, amount]).to();
+        return arsenal.call("add_ammo", vslice![*pool, amount]).to();
     }
     if pool.is_empty() || amount <= 0 {
         return 0;
     }
     let mut ammo = arsenal.get("_ammo").to::<Obj>();
     if AMMO.own(&ammo) != 0 || !AMMO.extends(&ammo) {
-        let added = ammo.call("add", &vslice![pool, amount]).to::<i64>();
+        let added = ammo.call("add", vslice![*pool, amount]).to::<i64>();
         if added > 0 {
-            let count = ammo.call("count", &vslice![pool]);
-            arsenal.emit_signal("ammo_changed", &vslice![pool, count]);
+            let count = ammo.call("count", vslice![*pool]);
+            arsenal.emit_signal("ammo_changed", vslice![*pool, count]);
         }
         return added;
     }
@@ -530,7 +530,7 @@ pub(crate) fn add_ammo(arsenal: &mut Obj, pool: &StringName, amount: i64) -> i64
             .to::<VarDictionary>()
             .set(pool, have + added);
         super::lanes::bump(ammo.get("revision_box").to());
-        arsenal.emit_signal("ammo_changed", &vslice![pool, have + added]);
+        arsenal.emit_signal("ammo_changed", vslice![*pool, have + added]);
     }
     added
 }

@@ -151,15 +151,15 @@ fn cached(source: &Texture, kind: &str, spec: Variant) -> Option<Texture> {
         )
         .as_str(),
     );
-    if cache.call("has", &vslice![key]).booleanize() {
-        return cache.call("get", &vslice![key]).try_to().ok();
+    if cache.call("has", vslice![key]).booleanize() {
+        return cache.call("get", vslice![key]).try_to().ok();
     }
     let result = if kind == "_remapped" {
         rough_copy(source, spec.to(), side)
     } else {
         painted_copy(source, &spec.to(), side)
     };
-    cache.call("set", &vslice![key, result]);
+    cache.call("set", vslice![key, result]);
     result
 }
 fn copy_for(source: &Texture, kind: &'static str, spec: Variant) -> Option<Texture> {

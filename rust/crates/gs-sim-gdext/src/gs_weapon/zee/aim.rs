@@ -60,7 +60,7 @@ fn toggle(view: &Obj) -> bool {
         return false;
     };
     if !RULES.extends(&rules) || RULES.own(&rules) & 1 != 0 {
-        return rules.call("toggle_for", &vslice![id]).booleanize();
+        return rules.call("toggle_for", vslice![id]).booleanize();
     }
     super::super::ads::rule(&rules, &id, "toggle").booleanize()
 }
@@ -72,7 +72,7 @@ pub(crate) fn aim_input(view: &mut Obj, pressed: bool) {
         if crate::port_arena_weapons::aim_input(view, pressed) {
             return;
         }
-        view.call("aim_input", &vslice![pressed]);
+        view.call("aim_input", vslice![pressed]);
         return;
     }
     stock_input(view, pressed)
@@ -99,7 +99,7 @@ pub(crate) fn is_aim_held(view: &Obj) -> bool {
 fn eased(view: &Obj) -> f64 {
     let aim = view.get("_aim_fraction").to::<f64>();
     if custom(view, 16384) {
-        return view.clone().call("_ease", &vslice![aim]).to();
+        return view.clone().call("_ease", vslice![aim]).to();
     }
     aim * aim * (3.0 - 2.0 * aim)
 }
@@ -183,7 +183,7 @@ fn mode(view: &Obj, wanted: i64) -> i64 {
     if custom(view, 64) {
         return view
             .clone()
-            .call("resolve_scope_mode", &vslice![wanted])
+            .call("resolve_scope_mode", vslice![wanted])
             .to();
     }
     stock_mode(view, wanted)
@@ -194,10 +194,10 @@ fn stock_mode(view: &Obj, wanted: i64) -> i64 {
         return wanted.clamp(1, 2);
     };
     if !RULES.extends(&rules) || RULES.own(&rules) & 4 != 0 {
-        return rules.call("resolve_scope_mode", &vslice![id, wanted]).to();
+        return rules.call("resolve_scope_mode", vslice![id, wanted]).to();
     }
     let forced = if RULES.own(&rules) & 2 != 0 {
-        rules.call("scope_mode_for", &vslice![id]).to()
+        rules.call("scope_mode_for", vslice![id]).to()
     } else {
         super::super::ads::rule(&rules, &id, "scope_mode").to::<f64>() as i64
     };
@@ -217,7 +217,7 @@ pub(crate) fn apply_prefs(view: &mut Obj, prefs: &Obj) {
         .try_cast::<godot::classes::Script>()
         .is_ok_and(|script| script.get_path().to_string() == PREFS)
     {
-        prefs.clone().call("apply", &vslice![view]);
+        prefs.clone().call("apply", vslice![*view]);
         return;
     }
     let wanted = prefs.get("mode").to::<i64>();
@@ -231,7 +231,7 @@ fn number(view: &Obj, key: &str, method: &str, bit: u32, fallback: f64) -> f64 {
         return fallback;
     };
     if !RULES.extends(&rules) || RULES.own(&rules) & bit != 0 {
-        return rules.call(method, &vslice![id]).to();
+        return rules.call(method, vslice![id]).to();
     }
     super::super::ads::rule(&rules, &id, key).to()
 }

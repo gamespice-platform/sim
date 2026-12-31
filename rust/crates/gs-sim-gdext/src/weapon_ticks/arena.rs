@@ -71,7 +71,7 @@ fn arsenal(player: &Obj) -> Option<Obj> {
 }
 fn may_carry(layer: &mut Obj, game: &Obj, player: &Obj) -> bool {
     if hooks(layer) & 8 != 0 {
-        return layer.call("_may_carry", vslice![player]).booleanize();
+        return layer.call("_may_carry", vslice![*player]).booleanize();
     }
     if flag(player, "watching") {
         return false;
@@ -99,7 +99,7 @@ fn may_carry(layer: &mut Obj, game: &Obj, player: &Obj) -> bool {
 }
 fn held(layer: &mut Obj, player: &Obj) -> Array<StringName> {
     if hooks(layer) & 16 != 0 {
-        return layer.call("_held", vslice![player]).to();
+        return layer.call("_held", vslice![*player]).to();
     }
     let mut out = Array::new();
     let Some(mut arsenal) = arsenal(player) else {
@@ -136,7 +136,7 @@ fn held(layer: &mut Obj, player: &Obj) -> Array<StringName> {
 }
 fn take(layer: &mut Obj, player: &Obj) -> VarDictionary {
     if hooks(layer) & 32 != 0 {
-        return layer.call("_take_gun", vslice![player]).to();
+        return layer.call("_take_gun", vslice![*player]).to();
     }
     arsenal(player).map_or_else(VarDictionary::new, |mut arsenal| {
         inventory::drop_current(&mut arsenal, &crate::any_dict::no_array())
@@ -144,13 +144,13 @@ fn take(layer: &mut Obj, player: &Obj) -> VarDictionary {
 }
 fn entity(layer: &mut Obj, game: &Obj, id: &StringName) -> i64 {
     if hooks(layer) & 64 != 0 {
-        return layer.call("_entity", vslice![id]).to();
+        return layer.call("_entity", vslice![*id]).to();
     }
     let Some(mut table) = obj(game, "entities") else {
         return 0;
     };
     if !TABLE.extends(&table) || TABLE.own(&table) != 0 {
-        return table.call("id_for_key", vslice![id]).to();
+        return table.call("id_for_key", vslice![*id]).to();
     }
     table
         .get("_by_key")
@@ -233,19 +233,19 @@ fn drop(layer: &mut Obj, id: &StringName, dead: bool) -> i64 {
         &rules,
         Vector3::ZERO,
     );
-    layer.emit_signal("lost", vslice![id, weapon]);
+    layer.emit_signal("lost", vslice![*id, weapon]);
     dropped
 }
 pub(crate) fn drop_dead(layer: &mut Obj, id: &StringName) {
     if hooks(layer) & 4 != 0 {
-        layer.call("drop_dead", vslice![id]);
+        layer.call("drop_dead", vslice![*id]);
         return;
     }
     drop(layer, id, true);
 }
 pub(crate) fn throw(layer: &mut Obj, id: &StringName) -> i64 {
     if hooks(layer) & 2 != 0 {
-        return layer.call("throw_for", vslice![id]).to();
+        return layer.call("throw_for", vslice![*id]).to();
     }
     drop(layer, id, false)
 }

@@ -22,7 +22,7 @@ static CLIENT: Stock = Stock::new(
 
 pub(super) fn player(bags: &mut Obj, key: &StringName) -> Option<Obj> {
     if !BAGS.extends(bags) || BAGS.own(bags) & 1 != 0 {
-        return bags.call("for_player", vslice![key]).try_to().ok();
+        return bags.call("for_player", vslice![*key]).try_to().ok();
     }
     let mut managers = bags.get("_managers").to::<VarDictionary>();
     if let Some(m) = managers.get(key) {
@@ -69,7 +69,7 @@ pub(super) fn player(bags: &mut Obj, key: &StringName) -> Option<Obj> {
 
 pub(super) fn forget(bags: &mut Obj, key: &StringName) {
     if !BAGS.extends(bags) || BAGS.own(bags) & 2 != 0 {
-        bags.call("forget", vslice![key]);
+        bags.call("forget", vslice![*key]);
         return;
     }
     if let Some(value) = bags.get("_managers").to::<VarDictionary>().remove(key)
@@ -85,7 +85,7 @@ pub(in crate::gs_net::playlot) fn carries(
     item: &StringName,
 ) -> i64 {
     if !BAGS.extends(bags) || BAGS.own(bags) & 4 != 0 {
-        return bags.call("carries", vslice![key, item]).to();
+        return bags.call("carries", vslice![*key, *item]).to();
     }
     bags.get("_managers")
         .to::<VarDictionary>()
@@ -100,7 +100,7 @@ pub(in crate::gs_net::playlot) fn take(
     item: &StringName,
 ) -> Variant {
     if !BAGS.extends(bags) || BAGS.own(bags) & 8 != 0 {
-        return bags.call("take", vslice![key, item]);
+        return bags.call("take", vslice![*key, *item]);
     }
     let Some(mut manager) = player(bags, key) else {
         return Variant::nil();
@@ -132,7 +132,7 @@ pub(in crate::gs_net::playlot) fn take(
 pub(super) fn give(bags: &mut Obj, key: &StringName, item: &StringName, check: bool) -> Variant {
     let bit = if check { 32 } else { 16 };
     if !BAGS.extends(bags) || BAGS.own(bags) & bit != 0 {
-        return bags.call(if check { "may_give" } else { "give" }, vslice![key, item]);
+        return bags.call(if check { "may_give" } else { "give" }, vslice![*key, *item]);
     }
     let Some(mut manager) = player(bags, key) else {
         return Variant::nil();

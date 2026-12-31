@@ -10,7 +10,7 @@ static FIT: Stock = Stock::new("gs_weapon_fitting.gd", &["mounts", "attachment_o
 
 fn part(catalogue: &mut Obj, id: &StringName) -> Option<Obj> {
     if !CATALOGUE.extends(catalogue) || CATALOGUE.own(catalogue) != 0 {
-        return catalogue.call("get_attachment", &vslice![id]).try_to().ok();
+        return catalogue.call("get_attachment", vslice![*id]).try_to().ok();
     }
     catalogue
         .get("_by_id")
@@ -78,7 +78,7 @@ pub(crate) fn dress(root: &Gd<Node>, catalogue: Option<Obj>, fit: Option<Obj>) -
     let mut placed = 0;
     for mount in mounts {
         let id = if own & 2 != 0 {
-            fit.call("attachment_on", &vslice![mount])
+            fit.call("attachment_on", vslice![mount])
         } else {
             pairs.get(&mount).unwrap_or_default()
         };

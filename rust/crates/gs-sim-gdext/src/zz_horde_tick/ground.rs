@@ -35,7 +35,7 @@ fn gap(point: Vector3, team: &PackedVector3Array) -> f64 {
 
 fn around(ground: &mut Obj, team: &PackedVector3Array, near: f64, far: f64) -> PackedVector3Array {
     if !GROUND.extends(ground) || GROUND.own(ground) & 1 != 0 {
-        return ground.call("around", vslice![team, near, far]).to();
+        return ground.call("around", vslice![*team, near, far]).to();
     }
     let mut taken = HashSet::new();
     let cells = dict(ground, "_cells");
@@ -94,7 +94,7 @@ fn ranked(
         return ground
             .call(
                 "ranked",
-                vslice![points, team, near, far, flow, party, rng, draws as i64],
+                vslice![*points, *team, near, far, flow, party, *rng, draws as i64],
             )
             .to();
     }
@@ -145,7 +145,7 @@ fn nodes(horde: &mut Obj) -> PackedInt32Array {
 fn reaches(horde: &mut Obj, point: Vector3, nodes: &PackedInt32Array) -> bool {
     if HORDE.own(horde) & 64 != 0 {
         return horde
-            .call("_reaches_somebody", vslice![point, nodes])
+            .call("_reaches_somebody", vslice![point, *nodes])
             .booleanize();
     }
     if nodes.is_empty() {
@@ -171,7 +171,7 @@ fn reaches(horde: &mut Obj, point: Vector3, nodes: &PackedInt32Array) -> bool {
     } else {
         nav.call(
             "reaching",
-            vslice![PackedInt32Array::from(vec![index]), nodes],
+            vslice![PackedInt32Array::from(vec![index]), *nodes],
         )
         .to()
     };
@@ -195,7 +195,7 @@ fn seen(horde: &mut Obj, point: Vector3) -> bool {
 /// them: ninety spots times a dozen survivors' eyes was over a thousand rays.
 fn first(horde: &mut Obj, spots: &PackedVector3Array) -> Vector3 {
     if HORDE.own(horde) & 16 != 0 {
-        return horde.call("_first_unseen", vslice![spots]).to();
+        return horde.call("_first_unseen", vslice![*spots]).to();
     }
     let nodes = nodes(horde);
     spots
@@ -238,7 +238,7 @@ pub(super) fn point(
 ) -> Vector3 {
     if !HORDE.extends(horde) || HORDE.own(horde) & 4 != 0 {
         return horde
-            .call("_spawn_point", vslice![near, far, ahead, around_id])
+            .call("_spawn_point", vslice![near, far, ahead, *around_id])
             .to();
     }
     let (Some(director), Some(mut ground), Ok(mut rng)) = (
@@ -391,7 +391,7 @@ pub(crate) fn mob_size(horde: &mut Obj) -> i64 {
 
 pub(crate) fn mob(horde: &mut Obj, size: i64, target: &StringName) -> i64 {
     if !HORDE.extends(horde) || HORDE.own(horde) & 1 != 0 {
-        return horde.call("spawn_mob", vslice![size, target]).to();
+        return horde.call("spawn_mob", vslice![size, *target]).to();
     }
     let room = int(horde, "wave_room");
     let size = if flag(horde, "waves_mode") && room >= 0 {

@@ -425,7 +425,7 @@ fn seeded(brain: &mut Obj, npc: Option<&Obj>, base: &Obj) -> Option<Obj> {
     static BRAIN: crate::stock::Stock =
         crate::stock::Stock::new("gs_npc_ai_brain.gd", &["_seeded"]);
     if BRAIN.own(brain) != 0 {
-        return brain.call("_seeded", vslice![base]).try_to().ok();
+        return brain.call("_seeded", vslice![*base]).try_to().ok();
     }
     let seed = npc.map_or(0, |npc| npc.get("seed").to::<i64>());
     if seed == 0 || base.get("seed_value").to::<i64>() > 1 {
@@ -474,7 +474,7 @@ pub(super) fn refresh(brain: &Obj) {
         if SKILL.extends(&skill) && SKILL.own(&skill) == 0 {
             apply(&skill, base)
         } else {
-            skill.call("apply", vslice![base]).try_to().ok()
+            skill.call("apply", vslice![*base]).try_to().ok()
         }
     } else {
         base

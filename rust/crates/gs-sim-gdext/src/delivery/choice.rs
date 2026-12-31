@@ -195,7 +195,7 @@ fn choose(
     };
     let parked = truck.filter(|truck| {
         if GAME.own(game) & 2 != 0 {
-            return game.call("_beside", vslice![truck, here]).booleanize();
+            return game.call("_beside", vslice![*truck, here]).booleanize();
         }
         let p = local(truck, here);
         p.z.abs() as f64 <= num(truck, "half_length") + 1. && p.x.abs() <= 4.5 && p.y.abs() < 4.
@@ -265,7 +265,7 @@ pub(super) fn account(game: &mut Obj, key: &Variant, at: Vector3) -> VarDictiona
         let owner = Callable::from_fn("delivery_owns", move |args| {
             bank.call("owns", &[key_copy.clone(), (*args[0]).clone()])
         });
-        return game.call("use_choice", vslice![key, owner, money, at]).to();
+        return game.call("use_choice", vslice![*key, owner, money, at]).to();
     }
     let trucks = data.at("trucks").to::<AnyArray>();
     choose(game, key, at, data.at("money").to(), |id| {
@@ -322,7 +322,7 @@ fn on_lot(lot: &mut Obj, point: Vector3) -> bool {
 pub(super) fn in_lot(game: &mut Obj, key: &StringName) -> bool {
     static LOT_RULE: Stock = Stock::new("dd_game.gd", &["in_lot"]);
     if LOT_RULE.own(game) != 0 {
-        return game.call("in_lot", vslice![key]).booleanize();
+        return game.call("in_lot", vslice![*key]).booleanize();
     }
     let (Some(driver), Some(mut lot)) = (
         super::game::driver(game, &key.to_variant()),

@@ -34,7 +34,7 @@ fn remove(world: &Obj, field: &mut Obj, id: i64) -> bool {
 fn food(world: &mut Obj, monster: &mut Obj, piece: &Obj, id: i64) -> bool {
     if WORLD.own(world) & 1 != 0 {
         return world
-            .call("_eat_food", vslice![monster, piece, id])
+            .call("_eat_food", vslice![*monster, *piece, id])
             .booleanize();
     }
     let (Some(mut field), Some(state)) = (obj(world, "field"), obj(piece, "state")) else {
@@ -58,7 +58,7 @@ fn food(world: &mut Obj, monster: &mut Obj, piece: &Obj, id: i64) -> bool {
 fn fruit(world: &mut Obj, monster: &mut Obj, piece: &Obj, id: i64) -> bool {
     if WORLD.own(world) & 2 != 0 {
         return world
-            .call("_eat_fruit", vslice![monster, piece, id])
+            .call("_eat_fruit", vslice![*monster, *piece, id])
             .booleanize();
     }
     let (Some(mut field), Some(state)) = (obj(world, "field"), obj(piece, "state")) else {
@@ -86,7 +86,7 @@ fn fruit(world: &mut Obj, monster: &mut Obj, piece: &Obj, id: i64) -> bool {
 }
 fn item(world: &mut Obj, monster: &mut Obj, id: i64) -> bool {
     if WORLD.own(world) & 4 != 0 {
-        return world.call("_take_item", vslice![monster, id]).booleanize();
+        return world.call("_take_item", vslice![*monster, id]).booleanize();
     }
     if monster.get("carried").to::<Array<StringName>>().len() >= 3 {
         return false;
@@ -152,7 +152,7 @@ pub(super) fn eat(world: &mut Obj, monster: &Obj, piece: &Obj, id: i64) -> bool 
 }
 pub(crate) fn absorb(world: &mut Obj, eater: &Obj, victim: &Obj, rules: &Obj) {
     if !WORLD.extends(world) || WORLD.own(world) & 8 != 0 {
-        world.call("_absorb", vslice![eater, victim, rules]);
+        world.call("_absorb", vslice![*eater, *victim, *rules]);
         return;
     }
     let (Some(a), Some(b)) = (obj(eater, "state"), obj(victim, "state")) else {

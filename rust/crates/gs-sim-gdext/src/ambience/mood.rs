@@ -88,7 +88,7 @@ fn fade(layer: &Obj) {
 }
 fn register(layer: &mut Obj, mood: &mut Obj, id: &StringName, manager: &Obj) {
     if MOOD.own(layer) & 16 != 0 {
-        layer.call("_register", vslice![id]);
+        layer.call("_register", vslice![*id]);
         return;
     }
     let mut known = layer.get("_registered").to::<VarDictionary>();
@@ -268,7 +268,7 @@ fn shot(
     rng: &mut Gd<RandomNumberGenerator>,
 ) {
     if MOOD.own(layer) & 64 != 0 {
-        layer.call("_play_shot", vslice![mood, index as i64, row]);
+        layer.call("_play_shot", vslice![*mood, index as i64, *row]);
         return;
     }
     let Some(mut manager) = obj(layer, "manager") else {
@@ -304,7 +304,7 @@ fn shot(
     layer.set("_last_shot", &message.to_variant());
     let files = row.at("files").to::<PackedStringArray>();
     if let Some(file) = files.as_slice().first() {
-        layer.emit_signal("oneshot_played", vslice![name, file, pos]);
+        layer.emit_signal("oneshot_played", vslice![name, *file, pos]);
     }
 }
 pub(super) fn shots(layer: &mut Obj, config: &Obj) {
@@ -397,7 +397,7 @@ pub(super) fn wanted(native: &GSSimAmbience, layer: &mut Obj, manager: &Gd<Node>
 fn bed_start(layer: &mut Obj, id: &StringName, fade: f64) {
     let custom = BED.own(layer);
     if custom & 4 != 0 {
-        layer.call("_start", vslice![id, fade]);
+        layer.call("_start", vslice![*id, fade]);
         return;
     }
     let Some(mut manager) = obj(layer, "manager") else {
@@ -405,7 +405,7 @@ fn bed_start(layer: &mut Obj, id: &StringName, fade: f64) {
     };
     let mut voices = layer.get("_voices").to::<VarDictionary>();
     let existing = if custom & 8 != 0 {
-        layer.call("_handle_of", vslice![id]).to::<i64>()
+        layer.call("_handle_of", vslice![*id]).to::<i64>()
     } else {
         voices
             .iter_shared()

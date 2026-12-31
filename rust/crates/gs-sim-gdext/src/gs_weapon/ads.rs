@@ -85,7 +85,7 @@ fn custom(rules: &Obj, aw: u32, zee_mask: u32) -> bool {
 
 pub(crate) fn set_row(rules: &Obj, id: &StringName, row: &Variant) {
     if custom(rules, 1 << 21, 32) {
-        rules.clone().call("set_def_row", &vslice![id, row]);
+        rules.clone().call("set_def_row", vslice![*id, *row]);
         return;
     }
     stock_set_row(rules, id, row)
@@ -264,7 +264,7 @@ fn seed_once(rules: &Obj, id: &StringName) {
 fn base(rules: &mut Obj, id: &StringName, key: &GString) -> Variant {
     let zee = zee(rules);
     if !zee && owns(rules, NOW) {
-        return rules.call("_value_now", &vslice![id, key]);
+        return rules.call("_value_now", vslice![*id, *key]);
     }
     let name = GString::from(id);
     if !zee {
@@ -336,7 +336,7 @@ pub(super) fn value(rules: &mut Obj, id: &StringName, key: &GString) -> Variant 
 
 pub(super) fn build_key(rules: &mut Obj, id: &StringName) -> GString {
     if !RULES.extends(rules) || RULES.own(rules) & (1 << 22) != 0 {
-        return rules.call("build_key", &vslice![id]).to();
+        return rules.call("build_key", vslice![*id]).to();
     }
     stock_key(rules, id)
 }
@@ -375,7 +375,7 @@ pub(crate) fn rule(rules: &Obj, id: &StringName, key: &str) -> Variant {
     let mut rules = rules.clone();
     let key = GString::from(key);
     if custom(&rules, VALUE, 1) {
-        return rules.call("value_for", &vslice![id, key]);
+        return rules.call("value_for", vslice![*id, key]);
     }
     value(&mut rules, id, &key)
 }
@@ -503,7 +503,7 @@ pub(super) fn stock_view_row(rules: &Obj, id: &StringName) -> Variant {
 
 pub(crate) fn zoom(rules: &Obj, id: &StringName, base: f64) -> f64 {
     if custom(rules, ZOOM, 65536) {
-        return rules.clone().call("zoom_for", &vslice![id, base]).to();
+        return rules.clone().call("zoom_for", vslice![*id, base]).to();
     }
     let value = number(rules, id, "zoom");
     if value > 0.0 { value } else { base }

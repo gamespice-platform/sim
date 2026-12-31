@@ -22,7 +22,7 @@ fn colour(step: &Obj, i: usize, fallback: Color) -> Color {
 
 fn part(view: &mut Gd<Node2D>, step: &Obj, unit: f32) {
     if RIDER.own(view) & 3 != 0 {
-        view.call("_draw_part", vslice![step, unit]);
+        view.call("_draw_part", vslice![*step, unit]);
         return;
     }
     let main = colour(step, 0, Color::from_rgb(0.95, 0.95, 0.98));

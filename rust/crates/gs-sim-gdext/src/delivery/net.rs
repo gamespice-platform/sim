@@ -130,7 +130,7 @@ fn read(body: &PackedByteArray) -> VarDictionary {
 }
 pub(crate) fn tell(bridge: &mut Obj, peer: i64, kind: i64, data: &Variant) {
     if WIRE.own(bridge) & 1 != 0 {
-        bridge.call("_tell", vslice![peer, kind, data]);
+        bridge.call("_tell", vslice![peer, kind, *data]);
         return;
     }
     if peer <= 0 {
@@ -151,7 +151,7 @@ pub(crate) fn tell(bridge: &mut Obj, peer: i64, kind: i64, data: &Variant) {
 }
 pub(crate) fn broadcast(bridge: &mut Obj, kind: i64, data: &VarDictionary) {
     if WIRE.own(bridge) & 4 != 0 {
-        bridge.call("_broadcast", vslice![kind, data]);
+        bridge.call("_broadcast", vslice![kind, *data]);
         return;
     }
     if data.is_empty() {
@@ -167,7 +167,7 @@ pub(crate) fn broadcast(bridge: &mut Obj, kind: i64, data: &VarDictionary) {
     for peer in dict(bridge, "_ready_peers").keys_shared() {
         let peer = peer.to::<i64>();
         if WIRE.own(bridge) & 1 != 0 {
-            bridge.call("_tell", vslice![peer, kind, data]);
+            bridge.call("_tell", vslice![peer, kind, *data]);
         } else if peer > 0 {
             crate::net_packets::send_body(
                 &mut net,
@@ -183,7 +183,7 @@ pub(crate) fn broadcast(bridge: &mut Obj, kind: i64, data: &VarDictionary) {
 }
 fn ask(bridge: &mut Obj, kind: i64, data: &VarDictionary) {
     if WIRE.own(bridge) & 2 != 0 {
-        bridge.call("_ask", vslice![kind, data]);
+        bridge.call("_ask", vslice![kind, *data]);
         return;
     }
     let (Some(mut net), Some(mut factory)) = (obj(bridge, "net"), obj(bridge, "DdRequest")) else {
@@ -204,7 +204,7 @@ fn ask(bridge: &mut Obj, kind: i64, data: &VarDictionary) {
 }
 pub(crate) fn ask_act(bridge: &mut Obj, action: &GString, args: VarDictionary) {
     if WIRE.own(bridge) & 32 != 0 {
-        bridge.call("ask_act", vslice![action, args]);
+        bridge.call("ask_act", vslice![*action, args]);
         return;
     }
     let mut body = args.duplicate_shallow();
@@ -213,7 +213,7 @@ pub(crate) fn ask_act(bridge: &mut Obj, action: &GString, args: VarDictionary) {
 }
 pub(crate) fn act(bridge: &mut Obj, key: &StringName, args: VarDictionary) -> Variant {
     if WIRE.own(bridge) & 16 != 0 {
-        return bridge.call("act", vslice![key, args]);
+        return bridge.call("act", vslice![*key, args]);
     }
     let Some(mut game) = obj(bridge, "game") else {
         return Variant::nil();
@@ -222,13 +222,13 @@ pub(crate) fn act(bridge: &mut Obj, key: &StringName, args: VarDictionary) -> Va
 }
 fn peer_of(bridge: &mut Obj, key: &StringName) -> i64 {
     if WIRE.own(bridge) & 8192 != 0 {
-        return bridge.call("peer_of", vslice![key]).to();
+        return bridge.call("peer_of", vslice![*key]).to();
     }
     dict(bridge, "_peer_of_key").get(key).map_or(0, |v| v.to())
 }
 fn garage(bridge: &mut Obj, key: &StringName) {
     if WIRE.own(bridge) & 8 != 0 {
-        bridge.call("_send_garage", vslice![key]);
+        bridge.call("_send_garage", vslice![*key]);
         return;
     }
     let peer = peer_of(bridge, key);
@@ -243,7 +243,7 @@ fn garage(bridge: &mut Obj, key: &StringName) {
 }
 fn notice(bridge: &mut Obj, peer: i64, text: &GString) {
     if WIRE.own(bridge) & 256 != 0 {
-        bridge.call("notice", vslice![peer, text]);
+        bridge.call("notice", vslice![peer, *text]);
         return;
     }
     tell(

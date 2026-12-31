@@ -335,7 +335,7 @@ fn spawn_object(objects: &mut Obj, object: i64, at: Vector3) -> i64 {
 
 fn object_place(game: &mut Obj, row: &AnyDictionary) -> Vector3 {
     if GAME.own(game) & 128 != 0 {
-        return game.call("_object_place", vslice![row]).to();
+        return game.call("_object_place", vslice![*row]).to();
     }
     if let Ok(at) = field(row, "at").try_to::<Vector3>()
         && at != Vector3::ZERO
@@ -374,7 +374,7 @@ fn object_place(game: &mut Obj, row: &AnyDictionary) -> Vector3 {
 
 pub(crate) fn decide(game: &mut Obj, won: bool, why: &GString) {
     if !GAME.extends(game) || GAME.own(game) & 64 != 0 {
-        game.call("_decide", vslice![won, why]);
+        game.call("_decide", vslice![won, *why]);
         return;
     }
     if flag(game, "_decided") {

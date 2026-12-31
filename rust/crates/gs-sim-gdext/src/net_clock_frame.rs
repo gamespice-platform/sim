@@ -247,7 +247,7 @@ fn log_note(clock: &Gd<Object>, note: &[f64]) {
         }
         _ => return,
     }
-    log.call(method, &vslice![channel, text, fields]);
+    log.call(method, vslice![channel, text, fields]);
 }
 
 fn move_toward(from: f64, to: f64, step: f64) -> f64 {

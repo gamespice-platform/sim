@@ -29,7 +29,7 @@ fn knows(envelope: &Obj, peer: i64, kind: &StringName) -> bool {
 }
 fn note(envelope: &mut Obj, peer: i64, kind: &StringName, what: &str) {
     if ENVELOPE.own(envelope) & 4 != 0 {
-        envelope.call("_note", vslice![peer, kind, what]);
+        envelope.call("_note", vslice![peer, *kind, what]);
         return;
     }
     let key = GString::from(&format!("{peer}:{kind}"));
@@ -38,7 +38,7 @@ fn note(envelope: &mut Obj, peer: i64, kind: &StringName, what: &str) {
         return;
     }
     noted.set(&key, true);
-    envelope.call("_log_drop", vslice![peer, kind, what]);
+    envelope.call("_log_drop", vslice![peer, *kind, what]);
 }
 fn count(envelope: &mut Obj, key: &str) {
     envelope.set(key, &(whole(envelope, key) + 1).to_variant())
@@ -46,7 +46,7 @@ fn count(envelope: &mut Obj, key: &str) {
 fn allowed(envelope: &mut Obj, peer: i64, kind: &StringName) -> bool {
     let understood = if ENVELOPE.own(envelope) & 2 != 0 {
         envelope
-            .call("peer_knows", vslice![peer, kind])
+            .call("peer_knows", vslice![peer, *kind])
             .booleanize()
     } else {
         knows(envelope, peer, kind)
@@ -156,7 +156,7 @@ fn rpc(
     };
     let ok = if ENVELOPE.own(&envelope) & 1 != 0 {
         envelope
-            .call("should_send", vslice![peer, kind])
+            .call("should_send", vslice![peer, *kind])
             .booleanize()
     } else {
         allowed(&mut envelope, peer, kind)
@@ -197,7 +197,7 @@ pub(crate) fn send(
 ) -> bool {
     if SERVER.own(server) & 1 != 0 {
         return server
-            .call("send_kind", vslice![peer, kind, payload, lane])
+            .call("send_kind", vslice![peer, *kind, payload, lane])
             .booleanize();
     }
     rpc(server, peer, kind, payload, lane, false)
@@ -210,7 +210,7 @@ pub(crate) fn reply(
 ) -> bool {
     if CLIENT.own(client) & 1 != 0 {
         return client
-            .call("send_kind", vslice![kind, payload, lane])
+            .call("send_kind", vslice![*kind, payload, lane])
             .booleanize();
     }
     rpc(client, 1, kind, payload, lane, true)

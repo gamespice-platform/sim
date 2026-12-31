@@ -106,7 +106,7 @@ impl GSSimAirdriftTails {
         let Some(mut audio) = obj(&presentation, "audio") else {
             return;
         };
-        audio.call("play_at", &vslice![StringName::from(sound), at]);
+        audio.call("play_at", vslice![StringName::from(sound), at]);
         if !deagle || !obj(&presentation, "shot_roof").is_some_and(|roof| flag(&roof, "roofed")) {
             return;
         }
@@ -154,16 +154,16 @@ impl GSSimAirdriftTails {
                     let pitch = (0.75 + speed / 2000.0).clamp(0.6, 1.6);
                     audio.call(
                         "play_at",
-                        &vslice![StringName::from("land"), at, 1.0, pitch],
+                        vslice![StringName::from("land"), at, 1.0, pitch],
                     );
                 } else {
-                    audio.call("play", &vslice![StringName::from("jump")]);
+                    audio.call("play", vslice![StringName::from("jump")]);
                 }
             }
             if grounded && let Some(mut fx) = obj(&presentation, "fx") {
                 fx.call(
                     "spawn",
-                    &vslice![StringName::from("land_shake"), Transform3D::IDENTITY],
+                    vslice![StringName::from("land_shake"), Transform3D::IDENTITY],
                 );
             }
         }
@@ -174,7 +174,7 @@ impl GSSimAirdriftTails {
         ) {
             let mut asked = |name: &str, fallback: f64| {
                 crate::game_frame::float(
-                    &settings.call("get_float", &vslice![StringName::from(name), fallback]),
+                    &settings.call("get_float", vslice![StringName::from(name), fallback]),
                 )
             };
             let level = Self::wind_level(
@@ -266,7 +266,7 @@ impl GSSimAirdriftTails {
             return known;
         }
         let found = !sounds
-            .call("pick_tail", &vslice![StringName::from("magnum"), true])
+            .call("pick_tail", vslice![StringName::from("magnum"), true])
             .is_nil();
         if !picked {
             this.bind_mut().recorded = Some(found);
@@ -303,6 +303,6 @@ pub(super) fn roof(
             crate::audio_ear::follow_roof(&ambient, delta, eye, space, mask);
         }
     } else if ambient.call("has_moods", &[]).booleanize() {
-        ambient.call("follow_roof", &vslice![delta, eye, space.clone(), mask]);
+        ambient.call("follow_roof", vslice![delta, eye, space.clone(), mask]);
     }
 }

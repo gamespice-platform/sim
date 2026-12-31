@@ -115,7 +115,7 @@ fn work(client: &mut Obj, weapon: &mut Obj, button: &str) {
     let Some(at) = child(client, "player").and_then(|player| sight(&player)) else {
         return;
     };
-    let result = weapon.call(button, &vslice![at.space, at.eye, at.aim]);
+    let result = weapon.call(button, vslice![at.space, at.eye, at.aim]);
     if object(&result).is_some() {
         client.call("_report", &[result]);
     }
@@ -152,7 +152,7 @@ fn pull(client: &mut Obj, player: &Obj) {
         return;
     };
     let others = game.call("may_touch_others", &[]);
-    let pulled = object(&gun.call("pull", &vslice![at.space, at.eye, at.aim, others]));
+    let pulled = object(&gun.call("pull", vslice![at.space, at.eye, at.aim, others]));
     let ok = pulled.as_ref().is_some_and(|result| flag(result, "ok"));
     client.set("_pulling", &ok.to_variant());
     if let Some(result) = pulled.filter(|_| !ok) {
@@ -207,7 +207,7 @@ fn body_burst(client: &Obj, point: Vector3) {
         .map_or(point + Vector3::UP, |body| {
             body.get_global_position() + Vector3::new(0.0, 1.6, 0.0)
         });
-    fx.call("play_body_hit", &vslice![point, point - from]);
+    fx.call("play_body_hit", vslice![point, point - from]);
 }
 
 /// The hand pose kind the fingers close in for a zee pose (`playlot_view_grip.gd` `POSE_KINDS`).
@@ -370,7 +370,7 @@ impl GSSimPlaylotClientNode {
         if let Some(mut hud) = child(&client, "hud") {
             hud.call(
                 "confirm_hit",
-                &vslice![victim, amount, point, killed, headshot],
+                vslice![victim, amount, point, killed, headshot],
             );
         }
         body_burst(&client, point);
@@ -379,7 +379,7 @@ impl GSSimPlaylotClientNode {
         {
             drawn.call(
                 "on_body_hit",
-                &vslice![victim, point, camera.get_global_position()],
+                vslice![victim, point, camera.get_global_position()],
             );
         }
     }

@@ -87,7 +87,7 @@ pub(super) fn arm_pose(arms: &mut Obj, pose: StringName, zee: bool, stock: bool)
     let hooks = if zee { &ZOMBIE_ARMS } else { &ARENA_ARMS };
     let own = hooks.own(arms);
     if !stock && (!hooks.extends(arms) || own & 1 != 0) {
-        arms.call("set_pose", &vslice![pose]);
+        arms.call("set_pose", vslice![pose]);
         return;
     }
     arms.set("_pose", &pose.to_variant());
@@ -105,7 +105,7 @@ pub(super) fn arm_pose(arms: &mut Obj, pose: StringName, zee: bool, stock: bool)
         let radius = arms.get("_reach_radius").to::<f64>();
         if zee {
             if own & 2 != 0 {
-                arms.call("reach", &vslice![grip, fore, pose, axis, other, radius]);
+                arms.call("reach", vslice![grip, fore, pose, axis, other, radius]);
             } else {
                 crate::zee_weapons::arms::GSSimZeeArms::reach(
                     node, grip, fore, pose, axis, other, radius,
@@ -119,7 +119,7 @@ pub(super) fn arm_pose(arms: &mut Obj, pose: StringName, zee: bool, stock: bool)
     }
     let rigged = arms.get("_style_built").to::<StringName>() == "rigged";
     let row = if own & 4 != 0 {
-        arms.call("_placement_for", &vslice![pose]).to()
+        arms.call("_placement_for", vslice![pose]).to()
     } else {
         placement(&pose)
     };
@@ -140,7 +140,7 @@ pub(super) fn arm_pose(arms: &mut Obj, pose: StringName, zee: bool, stock: bool)
         let position = row.at(at).to::<Vector3>();
         let rotation = row.at(turn).to::<Vector3>();
         let xf = if own & 8 != 0 {
-            arms.call("_arm_transform", &vslice![position, rotation])
+            arms.call("_arm_transform", vslice![position, rotation])
                 .to()
         } else {
             arm_transform(arms, position, rotation)
@@ -263,7 +263,7 @@ fn light(view: &mut Obj, zee: bool) {
     if zee {
         watch.bind_mut().watch(root.upcast(), layer, group);
     } else {
-        watch.call_deferred("watch", &vslice![root, layer, group]);
+        watch.call_deferred("watch", vslice![root, layer, group]);
     }
 }
 
@@ -299,7 +299,7 @@ fn lens_stock(view: &Obj) -> Vector2 {
 }
 pub(super) fn drop_parts(view: &mut Obj, art: &Obj) {
     if AW.own(view) & 4 != 0 {
-        view.call("_drop_parts", &vslice![art]);
+        view.call("_drop_parts", vslice![*art]);
         return;
     }
     drop_stock(view, art)
@@ -356,13 +356,13 @@ pub(super) fn magazine(view: &mut Obj, art: &Obj, zee: bool) {
     };
     let own = if zee { ZEE.own(view) } else { AW.own(view) };
     let item = if imported && own & 2 != 0 {
-        view.call("_add_part", &vslice![path, at]).try_to().ok()
+        view.call("_add_part", vslice![path, at]).try_to().ok()
     } else if imported {
         attach(view, load(view, &path, zee), at, zee)
     } else {
         let piece = prop::build(part, zee);
         if own & 1 != 0 {
-            view.call("_add_built", &vslice![piece, at]).try_to().ok()
+            view.call("_add_built", vslice![piece, at]).try_to().ok()
         } else {
             attach(view, piece, at, zee)
         }

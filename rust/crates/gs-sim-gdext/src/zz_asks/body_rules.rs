@@ -85,7 +85,7 @@ fn apply_mask(game: &mut Obj, player: &mut Obj) {
     let height = num(&t, "stand_height");
     let radius = num(&t, "radius");
     if !stock {
-        rules.call("apply_hull", vslice![player, height, radius]);
+        rules.call("apply_hull", vslice![*player, height, radius]);
         return;
     }
     let Ok(mut node) = player.clone().try_cast::<CollisionObject3D>() else {
@@ -171,7 +171,7 @@ fn blocks(pair: &Callable, a: &Variant, b: &Variant) -> bool {
             first == 1 && second == 1
         };
     }
-    pair.call(vslice![a, b]).booleanize()
+    pair.call(vslice![*a, *b]).booleanize()
 }
 
 fn exceptions(game: &Obj) {
@@ -299,7 +299,7 @@ pub(crate) fn reload(lane: &mut Obj, boxes: Array<Aabb>) {
 
 fn water_for(lane: &mut Obj, boxes: &Array<Aabb>) -> Option<Gd<GSSimWaterBoxes>> {
     if !LANE.extends(lane) || LANE.own(lane) & 2 != 0 {
-        return lane.call("water_for", vslice![boxes]).try_to().ok();
+        return lane.call("water_for", vslice![*boxes]).try_to().ok();
     }
     if boxes.is_empty() {
         return None;
@@ -314,7 +314,7 @@ fn water_for(lane: &mut Obj, boxes: &Array<Aabb>) -> Option<Gd<GSSimWaterBoxes>>
 
 fn give(lane: &mut Obj, player: &mut Obj, boxes: &Array<Aabb>) {
     if !LANE.extends(lane) || LANE.own(lane) & 4 != 0 {
-        lane.call("give_water", vslice![player]);
+        lane.call("give_water", vslice![*player]);
         return;
     }
     player.set("water_native", &water_for(lane, boxes).to_variant());
@@ -347,7 +347,7 @@ fn give(lane: &mut Obj, player: &mut Obj, boxes: &Array<Aabb>) {
 
 fn set_water(player: &mut Obj, boxes: &Array<Aabb>, rules: &Obj) {
     if !PLAYER.extends(player) || PLAYER.own(player) & 2 != 0 {
-        player.call("set_water", vslice![boxes, rules]);
+        player.call("set_water", vslice![*boxes, *rules]);
         return;
     }
     player.set("water", &boxes.to_variant());

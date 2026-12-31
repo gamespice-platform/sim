@@ -74,7 +74,7 @@ pub(crate) fn summary(boxes: &mut Obj) -> VarArray {
 
 pub(crate) fn scale(boxes: &mut Obj, id: &StringName) -> f64 {
     if !BOXES.extends(boxes) || BOXES.own(boxes) & 4 != 0 {
-        return float(&boxes.call("damage_scale_for", vslice![id]));
+        return float(&boxes.call("damage_scale_for", vslice![*id]));
     }
     let holder = GString::from(id);
     list(boxes, "effects")
@@ -93,7 +93,7 @@ pub(crate) fn damage(
     by: &StringName,
 ) -> f64 {
     if !BOXES.extends(boxes) || BOXES.own(boxes) & 8 != 0 {
-        return float(&boxes.call("zombie_damage", vslice![kind, maximum, amount, by]));
+        return float(&boxes.call("zombie_damage", vslice![*kind, maximum, amount, *by]));
     }
     static INSTANT: Stock = Stock::new("zz_box_instakill.gd", &["modify_zombie_damage"]);
     static BASE: Stock = Stock::new("zz_box_effect.gd", &["modify_zombie_damage"]);
@@ -122,7 +122,7 @@ pub(crate) fn damage(
         } else if !BASE.extends(&handler) || BASE.own(&handler) != 0 {
             amount = float(&handler.call(
                 "modify_zombie_damage",
-                vslice![boxes, row, kind, maximum, amount],
+                vslice![*boxes, row, *kind, maximum, amount],
             ));
         }
     }

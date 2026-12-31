@@ -50,7 +50,7 @@ fn find(board: &Obj, key: &str) -> Option<Obj> {
 /// The game's own Tab field first, then its scoreboard (userid, or "u" and the userid), then what the session holds.
 fn score(fields: &Callable, board: Option<&Obj>, session: &Obj) -> i64 {
     if fields.is_valid() {
-        if let Ok(row) = fields.call(vslice![session]).try_to::<AnyDictionary>() {
+        if let Ok(row) = fields.call(vslice![*session]).try_to::<AnyDictionary>() {
             for key in FIELDS {
                 if let Some(value) = row.get(&key.to_variant()).as_ref().and_then(whole) {
                     return value.clamp(-LIMIT, LIMIT);

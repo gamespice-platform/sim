@@ -172,7 +172,7 @@ pub(crate) fn near(horde: &Obj, at: Vector3, radius: f64) -> Vec<Obj> {
 
 pub(crate) fn heeds(horde: &mut Obj, kind: &Variant) -> bool {
     if HORDE.own(horde) & 4 != 0 {
-        return horde.call("_heeds_lures", vslice![kind]).booleanize();
+        return horde.call("_heeds_lures", vslice![*kind]).booleanize();
     }
     if kind.stringify() == "common" {
         return true;
@@ -194,7 +194,7 @@ pub(crate) fn heeds(horde: &mut Obj, kind: &Variant) -> bool {
         feature = "npc_director",
         feature = "npc_ai_think"
     )))]
-    horde.call("_heeds_lures", vslice![kind]).booleanize()
+    horde.call("_heeds_lures", vslice![*kind]).booleanize()
 }
 
 pub(crate) fn lure(horde: &mut Obj, at: Vector3, seconds: f64, radius: f64) {

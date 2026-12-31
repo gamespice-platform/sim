@@ -202,7 +202,7 @@ fn receive(host: &mut Obj, peer: i64, payload: VarDictionary, server: &mut Obj) 
         .and_then(|v| v.try_to::<VarDictionary>().ok())
         .unwrap_or_default();
     if op == "map" || SERVER.own(host) & 2 != 0 {
-        host.call("_await_host_call", vslice![peer, id, server, op, args]);
+        host.call("_await_host_call", vslice![peer, id, *server, op, args]);
         return;
     }
     output(server, peer, id, action(host, server, &op, &args));

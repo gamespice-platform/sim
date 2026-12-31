@@ -29,7 +29,7 @@ fn index(defs: &Obj, key: &Variant, table: &str, numbers: &str) -> i64 {
     }
     let list = defs.get(table);
     let next = list.to::<AnyArray>().len() as i64;
-    map.call("set", &vslice![key, next]);
+    map.call("set", vslice![*key, next]);
     list.call("append", std::slice::from_ref(key));
     next
 }
@@ -43,7 +43,7 @@ pub(crate) fn number(defs: &mut Obj, def: &Variant) -> i64 {
 
 pub(crate) fn pool_of(defs: &mut Obj, pool: &StringName) -> i64 {
     if own(defs, 2) {
-        return defs.call("pool_of", &vslice![pool]).to();
+        return defs.call("pool_of", vslice![*pool]).to();
     }
     if pool.is_empty() {
         return -1;
@@ -63,7 +63,7 @@ pub(crate) fn type_of(defs: &mut Obj, kind: &Variant) -> i64 {
 
 fn projectile(defs: &mut Obj, id: &StringName) -> i64 {
     if own(defs, 8) {
-        return defs.call("projectile_of", &vslice![id]).to();
+        return defs.call("projectile_of", vslice![*id]).to();
     }
     let mut list = defs.get("projectiles").to::<Array<StringName>>();
     if let Some(index) = list.iter_shared().position(|item| item == *id) {
@@ -206,7 +206,7 @@ fn action(defs: &mut Obj, row: &mut VarDictionary, def: &Obj, params: &VarDictio
 
 pub(super) fn row_of(defs: &mut Obj, def: &Obj, arsenal: &Obj) -> VarDictionary {
     if own(defs, 16) {
-        return defs.call("row_of", &vslice![def, arsenal]).to();
+        return defs.call("row_of", vslice![*def, *arsenal]).to();
     }
     let b = def
         .get("tuning")
@@ -292,7 +292,7 @@ pub(super) fn row_of(defs: &mut Obj, def: &Obj, arsenal: &Obj) -> VarDictionary 
         if crate::fc_tick::gun_turn::weapon_rows::extend(&extend, def, &mut row) {
             return row;
         }
-        extend.call(&vslice![def, row]);
+        extend.call(vslice![*def, row]);
     }
     row
 }

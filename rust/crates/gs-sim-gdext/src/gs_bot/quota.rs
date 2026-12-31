@@ -166,7 +166,7 @@ pub(crate) fn pick(
         .iter()
         .any(|stock| stock.extends(module) && stock.own(module) != 0)
     {
-        return module.call("_bot_name", vslice![world]).stringify();
+        return module.call("_bot_name", vslice![*world]).stringify();
     }
     let used: Vec<_> = players
         .values_array()

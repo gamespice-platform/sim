@@ -254,7 +254,7 @@ fn draw(
     present.bind().hats(players.clone());
     let player = obj(client, "player");
     let hide = settings(client).is_some_and(|mut s| {
-        s.call("get_bool", &vslice![StringName::from("hide_others"), false])
+        s.call("get_bool", vslice![StringName::from("hide_others"), false])
             .booleanize()
     });
     let (mode, target) = player
@@ -292,13 +292,13 @@ fn look(client: &Obj) {
         return;
     };
     let sensitivity = settings
-        .call("get_float", &vslice![StringName::from("sensitivity"), 2.5])
+        .call("get_float", vslice![StringName::from("sensitivity"), 2.5])
         .to::<f64>()
         .max(0.0)
         * 0.022;
     let invert = settings.call(
         "get_bool",
-        &vslice![StringName::from("invert_mouse"), false],
+        vslice![StringName::from("invert_mouse"), false],
     );
     if num(&tunables, "mouse_sensitivity") != sensitivity {
         tunables.set("mouse_sensitivity", &sensitivity.to_variant());

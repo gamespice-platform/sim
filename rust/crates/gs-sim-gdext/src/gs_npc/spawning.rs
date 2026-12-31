@@ -51,19 +51,19 @@ fn number(of: &Obj, key: &str) -> i64 {
 
 fn refused(s: &mut Obj, owner: &StringName, id: &StringName, error: &str) {
     if SPAWNER.own(s) & 4 != 0 {
-        s.call("_refuse", vslice![owner, id, error]);
+        s.call("_refuse", vslice![*owner, *id, error]);
         return;
     }
     s.set(
         "refusal_count",
         &(number(s, "refusal_count") + 1).to_variant(),
     );
-    s.emit_signal("refused", vslice![owner, id, error]);
+    s.emit_signal("refused", vslice![*owner, *id, error]);
 }
 
 pub(crate) fn def_of(catalogue: &mut Obj, id: &StringName) -> Option<Obj> {
     if !CATALOGUE.extends(catalogue) || CATALOGUE.own(catalogue) != 0 {
-        return catalogue.call("get_npc", vslice![id]).try_to().ok();
+        return catalogue.call("get_npc", vslice![*id]).try_to().ok();
     }
     let mut indexed = table(catalogue, "_by_id");
     let defs = catalogue.get("npcs").to::<AnyArray>();
@@ -168,7 +168,7 @@ fn scene(s: &mut Obj, path: &GString) -> Option<Gd<PackedScene>> {
         return scene.try_to().ok();
     }
     if SPAWNER.own(s) & 8 != 0 {
-        return s.call("_resource", vslice![path]).try_to().ok();
+        return s.call("_resource", vslice![*path]).try_to().ok();
     }
     let loaded = ResourceLoader::singleton().load(path)?;
     held.set(path, &loaded);
@@ -189,9 +189,9 @@ fn pacing(s: &Obj, npc: &Obj, attached: bool) {
     };
     if !PACER.extends(&pacing) || PACER.own(&pacing) != 0 {
         if attached {
-            pacing.call("changed", vslice![npc, true]);
+            pacing.call("changed", vslice![*npc, true]);
         } else {
-            pacing.call("added", vslice![npc]);
+            pacing.call("added", vslice![*npc]);
         }
     } else if let Ok(mut turns) = pacing.get("_turns").try_to::<Gd<GSSimNpcPacing>>() {
         if attached {
@@ -208,7 +208,7 @@ fn attach(layer: &mut Obj, s: &mut Obj, npc: &mut Obj, def: &Obj) {
         return;
     }
     let fallback = |layer: &mut Obj, npc: &Obj| {
-        layer.call("attach_brain", vslice![npc]);
+        layer.call("attach_brain", vslice![*npc]);
     };
     let Some(mut script) = table(s, "_held")
         .get(&path)
@@ -231,7 +231,7 @@ fn attach(layer: &mut Obj, s: &mut Obj, npc: &mut Obj, def: &Obj) {
     };
     npc.set("brain", &brain.to_variant());
     if BRAIN.own(&brain) & 1 != 0 {
-        brain.call("bind", vslice![npc, s]);
+        brain.call("bind", vslice![*npc, *s]);
     } else {
         brain.set("npc", &npc.to_variant());
         brain.set("director", &s.to_variant());

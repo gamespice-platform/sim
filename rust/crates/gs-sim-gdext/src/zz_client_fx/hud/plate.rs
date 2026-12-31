@@ -174,7 +174,7 @@ pub(super) fn health(hud: &mut Obj, game: &Obj, me: &Obj) {
                 widget.queue_redraw();
             }
         } else {
-            vitals.call("show_vitals", &vslice![value, maximum, 0.0, 100.0, bonus]);
+            vitals.call("show_vitals", vslice![value, maximum, 0.0, 100.0, bonus]);
         }
     }
     if vitals.get("status").stringify() != words {
@@ -184,7 +184,7 @@ pub(super) fn health(hud: &mut Obj, game: &Obj, me: &Obj) {
                 widget.queue_redraw();
             }
         } else {
-            vitals.call("show_status", &vslice![words]);
+            vitals.call("show_status", vslice![words]);
         }
     }
     if status != int(hud, "_status_sig") {
@@ -193,7 +193,7 @@ pub(super) fn health(hud: &mut Obj, game: &Obj, me: &Obj) {
         let lines = if build.method_name() == Some(StringName::from("_words_for_status")) {
             status_words(status).to_variant()
         } else {
-            build.call(&vslice![status])
+            build.call(vslice![status])
         };
         hud.set("_status_lines", &lines);
         if let Some(mut widget) = obj(hud, "_status") {
@@ -327,7 +327,7 @@ pub(super) fn team(hud: &mut Obj, game: &Obj, me: &Obj) {
             };
         let row = rows
             .get(shown)
-            .unwrap_or_else(|| hud.call("_team_row", &vslice![shown as i64]));
+            .unwrap_or_else(|| hud.call("_team_row", vslice![shown as i64]));
         let Ok(mut row) = row.try_to::<VarDictionary>() else {
             continue;
         };
@@ -359,7 +359,7 @@ pub(super) fn team(hud: &mut Obj, game: &Obj, me: &Obj) {
             let words = if build.method_name() == Some(StringName::from("_words_for_team")) {
                 team_words(kind, value, &other)
             } else {
-                build.call(&vslice![kind, value, other]).stringify()
+                build.call(vslice![kind, value, other]).stringify()
             };
             state.set_text(&words);
         }

@@ -155,7 +155,7 @@ pub(super) fn slide(t: &mut Obj, config: Option<&Obj>, rules: Option<Obj>) {
         .clone()
         .filter(|rules| !SLIDE.extends(rules) || SLIDE.own(rules) != 0)
     {
-        rules.call("apply", vslice![t, max, sprint]);
+        rules.call("apply", vslice![*t, max, sprint]);
         return;
     }
     let value = |field: &str, default: f64| rules.as_ref().map_or(default, |r| num(r, field));
@@ -276,7 +276,7 @@ fn tune(player: &mut Obj) {
 
 pub(crate) fn track(feel: &mut Obj, t: &Obj) {
     if !FEEL.extends(feel) || FEEL.own(feel) != 0 {
-        feel.call("track_tunables", vslice![t]);
+        feel.call("track_tunables", vslice![*t]);
         return;
     }
     let mut kept = VarArray::new();
@@ -334,7 +334,7 @@ fn apply(player: &mut Obj, id: &StringName, skin: &StringName, def: Option<Obj>)
 
 fn set(game: &mut Obj, player: &mut Obj, id: &StringName, skin: &StringName, def: Option<Obj>) {
     if !PLAYER.extends(player) || PLAYER.own(player) & 1 != 0 {
-        player.call("apply_class", vslice![id, skin, def]);
+        player.call("apply_class", vslice![*id, *skin, def]);
     } else {
         apply(player, id, skin, def.clone())
     }
@@ -372,7 +372,7 @@ pub(crate) fn receive(
         .or_else(|| all.get(&default_id(&all)))
         .and_then(|v| as_obj(&v));
     if !GAME.extends(game) || GAME.own(game) & 2 != 0 {
-        game.call("set_class", vslice![player, id, skin, def]);
+        game.call("set_class", vslice![*player, *id, *skin, def]);
     } else {
         set(game, player, id, skin, def)
     }
@@ -421,7 +421,7 @@ fn assign(game: &mut Obj, player: &mut Obj, script: &mut Obj) {
     let id = StringName::from(&id);
     let model = StringName::from(&model);
     if GAME.own(game) & 2 != 0 {
-        game.call("set_class", vslice![player, id, model, def]);
+        game.call("set_class", vslice![*player, id, model, def]);
     } else {
         set(game, player, &id, &model, def)
     }

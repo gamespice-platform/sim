@@ -247,7 +247,7 @@ impl GSSimZzFrame {
         static HUD: crate::stock::Stock =
             crate::stock::Stock::new("zz_hud_base.gd", &["set_prompt"]);
         if !HUD.extends(&hud) || HUD.own(&hud) != 0 {
-            hud.call("set_prompt", &vslice![text]);
+            hud.call("set_prompt", vslice![text]);
         }
         if shop.is_some() {
             shop::follow(c);

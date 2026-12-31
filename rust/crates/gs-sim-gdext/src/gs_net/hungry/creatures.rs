@@ -55,7 +55,7 @@ pub(super) fn starter(monster: &Obj) -> StringName {
         .unwrap_or_else(|| StringName::from("pepper"))
 }
 pub(super) fn add(monster: &mut Obj, piece: &Obj) {
-    monster.get("pieces").call("append", vslice![piece]);
+    monster.get("pieces").call("append", vslice![*piece]);
     monster.set("alive", &true.to_variant());
     let best = num(monster, "best_mass").max(pieces::mass(monster));
     monster.set("best_mass", &best.to_variant());

@@ -215,7 +215,7 @@ pub(crate) fn build(hand: &mut Gd<Node3D>) {
     for i in 0..sk.get_bone_count() {
         skin.call(
             "add_named_bind",
-            &vslice![
+            vslice![
                 sk.get_bone_name(i),
                 sk.get_bone_global_rest(i).affine_inverse()
             ],

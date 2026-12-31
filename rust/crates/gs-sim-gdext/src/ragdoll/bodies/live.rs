@@ -31,7 +31,7 @@ pub(crate) fn spawn(yard: &mut Obj, figure: &Body, death: &Obj, velocity: Vector
         )
         .to_variant();
     }
-    yard.call("spawn", &vslice![figure, death, velocity])
+    yard.call("spawn", vslice![*figure, *death, velocity])
 }
 
 pub(crate) fn live(yard: &Obj) -> AnyArray {
@@ -152,7 +152,7 @@ fn open(parent: &mut Body, script: Gd<Script>) -> Gd<Node> {
         script,
         try_load::<Script>("res://addons/gs_core/profile/gs_frame_cost.gd").ok(),
     );
-    parent.call("add_child", &vslice![yard, false, 2i64]);
+    parent.call("add_child", vslice![yard, false, 2i64]);
     parent.set("_yard", &yard.to_variant());
     yard.upcast()
 }
@@ -211,14 +211,14 @@ impl GSSimRagdollBodies {
             .get("_yard")
             .try_to::<Gd<Node>>()
             .unwrap_or_else(|_| open(&mut yard, script));
-        tick.call_deferred("add", &vslice![made]);
-        yard.emit_signal("spawned", &vslice![made]);
+        tick.call_deferred("add", vslice![made]);
+        yard.emit_signal("spawned", vslice![made]);
         Some(made)
     }
 
     #[func]
     fn sound(&self, id: StringName, at: Vector3, strength: f64, mut yard: Body) {
-        yard.emit_signal("sound", &vslice![id, at, strength]);
+        yard.emit_signal("sound", vslice![id, at, strength]);
         let play = yard.get("sound_fn").to::<Callable>();
         if play.is_valid() {
             play.callv(&varray![&id, at, strength]);

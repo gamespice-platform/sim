@@ -70,7 +70,7 @@ fn environment(node: &mut Gd<Node>, mut env: Obj, hooks: u32) {
 pub(super) fn camera(node: &mut Gd<Node>, vp: &Gd<Viewport>) {
     let hooks = GRAPHICS.own(node);
     if hooks & 2 != 0 {
-        node.call("_apply_camera", vslice![vp]);
+        node.call("_apply_camera", vslice![*vp]);
         return;
     }
     let cam = vp.get_camera_3d();
@@ -184,7 +184,7 @@ fn update(node: &mut Gd<Node>, mut target: Obj, hooks: u32) {
 }
 fn prop(node: &mut Gd<Node>, mesh: &Gd<GeometryInstance3D>, hooks: u32) -> bool {
     if hooks & 128 != 0 {
-        return node.call("is_prop", vslice![mesh]).booleanize();
+        return node.call("is_prop", vslice![*mesh]).booleanize();
     }
     if mesh.is_in_group("gs_no_cull")
         || mesh.is_class("MultiMeshInstance3D")
@@ -221,7 +221,7 @@ fn anisotropic(value: Variant) {
 }
 fn capture(node: &mut Gd<Node>, target: &Gd<Node>, hooks: u32) -> VarDictionary {
     if hooks & 64 != 0 {
-        return node.call("_capture", vslice![target]).to();
+        return node.call("_capture", vslice![*target]).to();
     }
     let mut row = VarDictionary::new();
     if target.is_class("Light3D") {

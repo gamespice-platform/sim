@@ -105,9 +105,9 @@ fn add(catalogue: &mut Obj, def: &Obj) {
         })
     });
     if let Some(index) = prior {
-        all.call("set", &vslice![index as i64, def]);
+        all.call("set", vslice![index as i64, *def]);
     } else {
-        all.call("push_back", &vslice![def]);
+        all.call("push_back", vslice![*def]);
     }
     catalogue.get("_by_id").to::<VarDictionary>().clear();
 }
@@ -211,7 +211,7 @@ pub(crate) fn register(player: &mut Gd<Node>, mut shot: Obj) -> bool {
     let defs = if stock {
         definitions(&shot, &tail)
     } else {
-        shot.call("defs", &vslice![tail]).try_to().ok()
+        shot.call("defs", vslice![tail]).try_to().ok()
     };
     let Some(defs) = defs else { return false };
     for def in defs.iter_shared() {
@@ -235,7 +235,7 @@ pub(crate) fn register(player: &mut Gd<Node>, mut shot: Obj) -> bool {
         let paths = if stock {
             shot.get(layer)
         } else {
-            shot.call("layer", &vslice![StringName::from(layer)])
+            shot.call("layer", vslice![StringName::from(layer)])
         };
         counts.set(
             &StringName::from(layer),
@@ -259,7 +259,7 @@ impl INode for GSSimShotPlayerNode {
         let _free = self.base_mut();
         let hooks = PLAYER.own(&player);
         if hooks & 2 != 0 {
-            player.call("advance", &vslice![delta]);
+            player.call("advance", vslice![delta]);
         } else {
             play_due(&mut player, delta);
         }

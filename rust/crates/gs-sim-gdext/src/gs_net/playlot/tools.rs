@@ -58,12 +58,12 @@ fn payment(bridge: &Obj, id: &Variant, item: &StringName, preview: bool) -> Vari
         (1, "_charge", "charge_fn")
     };
     if BASE.own(bridge) & hook != 0 {
-        return bridge.clone().call(method, vslice![id, item]);
+        return bridge.clone().call(method, vslice![*id, *item]);
     }
     if let Ok(charge) = bridge.get(field).try_to::<Callable>()
         && charge.is_valid()
     {
-        return charge.call(vslice![id, item]);
+        return charge.call(vslice![*id, *item]);
     }
     moderation::success(Variant::nil()).to_variant()
 }
@@ -89,7 +89,7 @@ fn catalogue(game: &Obj) -> Option<Obj> {
 }
 fn prop(game: &Obj, item: &StringName) -> Option<Obj> {
     catalogue(game)?
-        .call("get_prop", vslice![item])
+        .call("get_prop", vslice![*item])
         .try_to()
         .ok()
 }
@@ -114,7 +114,7 @@ fn aim(player: &mut Obj) -> Option<Vector3> {
 }
 pub(super) fn spawn(bridge: &mut Obj, game: &Obj, id: &Variant, item: &StringName) {
     if ASK.own(bridge) & 1 != 0 {
-        bridge.call("_spawn_for", vslice![id, item]);
+        bridge.call("_spawn_for", vslice![*id, *item]);
         return;
     }
     let Some(mut player) = join::player(game, id) else {
@@ -146,7 +146,7 @@ pub(super) fn spawn(bridge: &mut Obj, game: &Obj, id: &Variant, item: &StringNam
         return;
     }
     let Some(at) = aim(&mut player) else { return };
-    let Ok(spawned) = props.call("spawn", vslice![item, id, at]).try_to::<Obj>() else {
+    let Ok(spawned) = props.call("spawn", vslice![item, *id, at]).try_to::<Obj>() else {
         return;
     };
     if let Some((mut inv, key)) = carried {
@@ -295,7 +295,7 @@ fn pickup(item: &StringName) -> StringName {
 fn refusal(bridge: &mut Obj, game: &Obj, kind: &GString, item: &StringName) -> String {
     if ASK.own(bridge) & 32 != 0 {
         return bridge
-            .call("_multi_pick_refusal", vslice![kind, item])
+            .call("_multi_pick_refusal", vslice![*kind, *item])
             .stringify()
             .to_string();
     }
@@ -305,7 +305,7 @@ fn refusal(bridge: &mut Obj, game: &Obj, kind: &GString, item: &StringName) -> S
     match kind.to_string().as_str() {
         "prop" if prop(game, item).is_none() => format!("There is no prop '{item}'."),
         "weapon"
-            if game.clone().call("weapon_def", vslice![item]).is_nil()
+            if game.clone().call("weapon_def", vslice![*item]).is_nil()
                 || prop(game, &pickup(item)).is_none() =>
         {
             format!("There is no weapon '{item}' to put down.")
@@ -332,7 +332,7 @@ fn multi_spawn(
     if ASK.own(bridge) & 8 != 0 {
         bridge.call(
             "_set_multi_spawn",
-            vslice![peer_id, id, player_id, kind, item],
+            vslice![peer_id, id, *player_id, kind, item],
         );
         return;
     }
@@ -362,7 +362,7 @@ fn mode(
     item: StringName,
 ) {
     if ASK.own(bridge) & 16 != 0 {
-        bridge.call("_set_multi_mode", vslice![peer_id, id, player_id, item]);
+        bridge.call("_set_multi_mode", vslice![peer_id, id, *player_id, item]);
         return;
     }
     let mode = item.to_string();
@@ -408,7 +408,7 @@ pub(super) fn arm(
     arm: VarDictionary,
 ) {
     if BRIDGE.own(bridge) & 1 != 0 {
-        bridge.call("_on_arm", vslice![peer_id, id, player_id, arm]);
+        bridge.call("_on_arm", vslice![peer_id, id, *player_id, arm]);
         return;
     }
     let item = arm.at("id").to::<StringName>();
@@ -417,7 +417,7 @@ pub(super) fn arm(
         1 => tool_mode(bridge, id, item, text),
         2 => {
             if let Some(reason) =
-                error(&game.call("set_npc_weapon_choice", vslice![player_id, item]))
+                error(&game.call("set_npc_weapon_choice", vslice![*player_id, item]))
             {
                 notice(bridge, id, &reason);
             }
@@ -436,7 +436,7 @@ pub(super) fn arm(
         6 => {
             let started = game.call(
                 "activate_addon_item",
-                vslice![item.to_string(), id, point(&text), player_id],
+                vslice![item.to_string(), id, point(&text), *player_id],
             );
             if let Some(reason) = error(&started) {
                 notice(bridge, id, &reason);
@@ -444,11 +444,11 @@ pub(super) fn arm(
         }
         7 => {
             if let Some(mut layer) = obj(game, "weapon_layer") {
-                layer.call("throw_for", vslice![player_id]);
+                layer.call("throw_for", vslice![*player_id]);
             }
         }
         8 => {
-            game.call("toggle_flashlight", vslice![player_id]);
+            game.call("toggle_flashlight", vslice![*player_id]);
         }
         9 => mode(bridge, game, peer_id, id, player_id, item),
         10 => {

@@ -210,7 +210,7 @@ fn park(field: &mut Obj, body: &mut Gd<Node>, pool: &str) {
     if let Some(mut parent) = body.get_parent() {
         parent.remove_child(&*body)
     }
-    field.get(pool).call("append", vslice![body]);
+    field.get(pool).call("append", vslice![*body]);
 }
 
 pub(crate) fn transition(field: &mut Obj, deck: &mut Obj, state: i64) {

@@ -183,7 +183,7 @@ fn drive(client: &Obj, world: &Obj, bots: &AnyDictionary, tick: i64) {
         row,
     );
     if asks && let Some(mut script) = obj(client, "_bot_script") {
-        script.call("_on_split_asked", vslice![world, bots]);
+        script.call("_on_split_asked", vslice![*world, *bots]);
     }
 }
 fn physics(client: &mut Obj, delta: f64) {

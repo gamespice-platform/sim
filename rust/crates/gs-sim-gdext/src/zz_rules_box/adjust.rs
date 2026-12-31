@@ -24,7 +24,7 @@ static TEAM: Stock = Stock::new(
 
 fn playtime(game: &mut Obj, player: &Obj) -> f64 {
     if GAME.own(game) & 8 != 0 {
-        return float(&game.call("_playtime_of", vslice![player]));
+        return float(&game.call("_playtime_of", vslice![*player]));
     }
     let held = obj(game, "progress").map_or(0., |mut progress| {
         let id = player.get("player_id");
@@ -53,7 +53,7 @@ fn playtime(game: &mut Obj, player: &Obj) -> f64 {
 
 fn reflects(team: &mut Obj, player: &Obj) -> bool {
     if !TEAM.extends(team) || TEAM.own(team) & 12 != 0 {
-        return team.call("reflects", vslice![player]).booleanize();
+        return team.call("reflects", vslice![*player]).booleanize();
     }
     let Some(config) = obj(team, "config") else {
         return false;
@@ -73,7 +73,7 @@ fn reflects(team: &mut Obj, player: &Obj) -> bool {
             {
                 playtime(&mut game, player)
             } else {
-                float(&hook.call(vslice![player]))
+                float(&hook.call(vslice![*player]))
             };
             seconds < minutes * 60.
         }
@@ -83,7 +83,7 @@ fn reflects(team: &mut Obj, player: &Obj) -> bool {
 
 fn record(team: &mut Obj, player: &Obj, amount: f64, time: f64) {
     if !TEAM.extends(team) || TEAM.own(team) & 3 != 0 {
-        team.call("record", vslice![player, amount, time]);
+        team.call("record", vslice![*player, amount, time]);
         return;
     }
     let Some(config) = obj(team, "config").filter(|_| !flag(player, "is_bot") && amount > 0.)
@@ -134,7 +134,7 @@ fn record(team: &mut Obj, player: &Obj, amount: f64, time: f64) {
 
 fn team_hit(game: &mut Obj, shot: &mut Obj) {
     if GAME.own(game) & 2 != 0 {
-        game.call("_team_damage_hit", vslice![shot]);
+        game.call("_team_damage_hit", vslice![*shot]);
         return;
     }
     let amount = num(shot, "amount");

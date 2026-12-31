@@ -82,7 +82,7 @@ fn sent(client: &mut Obj) -> bool {
 
 fn stamp(client: &mut Obj, command: &mut Obj) {
     if CLIENT.own(client) & 2 != 0 {
-        client.call("_stamp", vslice![command]);
+        client.call("_stamp", vslice![*command]);
         return;
     }
     if camera::mode(client) == 6 {

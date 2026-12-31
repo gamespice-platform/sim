@@ -81,7 +81,7 @@ fn wire(response: &Obj, head_only: bool) -> PackedByteArray {
 }
 fn respond(host: &mut Obj, conn: &mut Obj, mut res: Obj) {
     if HTTP.own(host) & 64 != 0 {
-        host.call("_respond", vslice![conn, res]);
+        host.call("_respond", vslice![*conn, res]);
         return;
     }
     let head = conn.get("head_only").booleanize();
@@ -98,7 +98,7 @@ fn respond(host: &mut Obj, conn: &mut Obj, mut res: Obj) {
 fn reject(host: &mut Obj, conn: &mut Obj, status: i64, detail: &str) -> bool {
     if HTTP.own(host) & 32 != 0 {
         return host
-            .call("_reject", vslice![conn, status, detail])
+            .call("_reject", vslice![*conn, status, detail])
             .booleanize();
     }
     add(host, "rejected");
@@ -116,7 +116,7 @@ fn reject(host: &mut Obj, conn: &mut Obj, status: i64, detail: &str) -> bool {
 }
 fn dispatch(host: &mut Obj, conn: &mut Obj, body: PackedByteArray) {
     if HTTP.own(host) & 16 != 0 {
-        host.call("_dispatch", vslice![conn, body]);
+        host.call("_dispatch", vslice![*conn, body]);
         return;
     }
     let Some(mut factory) = field(host, "_request_script") else {
@@ -152,7 +152,7 @@ fn dispatch(host: &mut Obj, conn: &mut Obj, body: PackedByteArray) {
 }
 fn parse(host: &mut Obj, conn: &mut Obj) {
     if HTTP.own(host) & 8 != 0 {
-        host.call("_parse", vslice![conn]);
+        host.call("_parse", vslice![*conn]);
         return;
     }
     let buffer = conn.get("buf").to::<PackedByteArray>();
@@ -247,7 +247,7 @@ fn parse(host: &mut Obj, conn: &mut Obj) {
 
 fn send(host: &mut Obj, conn: &mut Obj, now: i64) -> bool {
     if HTTP.own(host) & 128 != 0 {
-        return host.call("_write", vslice![conn, now]).booleanize();
+        return host.call("_write", vslice![*conn, now]).booleanize();
     }
     if (now - number(conn, "write_started_msec")) as f64 / 1000.
         > crate::game_frame::num(host, "write_timeout_sec")
@@ -685,7 +685,7 @@ fn route(host: &mut Obj, req: &mut Obj) -> Option<Obj> {
     }
     let mut factory = field(host, "_response_script")?;
     if let Some(handler) = handler.filter(Callable::is_valid) {
-        if let Ok(result) = handler.call(vslice![req]).try_to::<Obj>()
+        if let Ok(result) = handler.call(vslice![*req]).try_to::<Obj>()
             && RESPONSE.extends(&result)
         {
             return Some(result);

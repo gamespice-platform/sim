@@ -468,7 +468,7 @@ fn prey(k: &Names, brain: &mut Obj, t: &Think, mind: &Gd<GSSimBotMind>, here: Ve
     }
     static SEARCH: Stock = Stock::new("gs_bot_brain.gd", &["_nearest_enemy"]);
     if SEARCH.own(brain) != 0 {
-        return brain.call(&k.nearest_enemy, vslice![t.me, t.world()]).to();
+        return brain.call(&k.nearest_enemy, vslice![*t.me, t.world()]).to();
     }
     stock_nearest(k, t, here)
 }

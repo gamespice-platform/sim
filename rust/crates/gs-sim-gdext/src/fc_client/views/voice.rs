@@ -13,7 +13,7 @@ static RULES: Stock = Stock::new("fc_hurt_rules.gd", &["voice_of"]);
 pub(crate) fn part(avatar: &Obj, slot: &str) -> StringName {
     let name = StringName::from(slot);
     if !AVATAR.extends(avatar) || AVATAR.own(avatar) & 1 != 0 {
-        return avatar.clone().call("part_in", &vslice![name]).to();
+        return avatar.clone().call("part_in", vslice![name]).to();
     }
     avatar
         .get("parts")
@@ -28,7 +28,7 @@ pub(crate) fn colour(avatar: &Obj, slot: &str) -> Color {
     if !AVATAR.extends(avatar) || AVATAR.own(avatar) & 2 != 0 {
         return avatar
             .clone()
-            .call("colour_of", &vslice![StringName::from(slot), 0])
+            .call("colour_of", vslice![StringName::from(slot), 0])
             .to();
     }
     avatar
@@ -150,7 +150,7 @@ pub(super) fn body(view: &Obj, game: &mut Obj, player: &Obj) -> StringName {
 
 pub(super) fn grunt(view: &mut Obj, game: &mut Obj, player: &Obj, amount: f64, own: bool) {
     if !VOICES.extends(view) || VOICES.own(view) & 1 != 0 {
-        view.call("_grunt", &vslice![player, amount, false, own]);
+        view.call("_grunt", vslice![*player, amount, false, own]);
         return;
     }
     grunt_stock(view, game, player, amount, own);
@@ -169,13 +169,13 @@ pub(super) fn grunt_stock(view: &mut Obj, game: &mut Obj, player: &Obj, amount: 
         return;
     }
     let body = if VOICES.own(view) & 2 != 0 {
-        view.call("body_of", &vslice![player]).to::<StringName>()
+        view.call("body_of", vslice![*player]).to::<StringName>()
     } else {
         body(view, game, player)
     };
     let voice = if !RULES.extends(&rules) || RULES.own(&rules) != 0 {
         rules
-            .call("voice_of", &vslice![body])
+            .call("voice_of", vslice![body])
             .stringify()
             .to_string()
     } else {
@@ -239,8 +239,8 @@ pub(super) fn grunt_stock(view: &mut Obj, game: &mut Obj, player: &Obj, amount: 
         }
     }
     if own {
-        audio.call("play", &vslice![sound, volume, pitch]);
+        audio.call("play", vslice![sound, volume, pitch]);
     } else {
-        audio.call("play_at", &vslice![sound, at, volume, pitch]);
+        audio.call("play_at", vslice![sound, at, volume, pitch]);
     }
 }

@@ -293,7 +293,7 @@ impl GSSimBodyQueries {
         let k = &self.keys;
         let (kind, own) = bodies::kind(body);
         if !stock && own & bodies::SWEEP != 0 {
-            let answer = body.call("sweep", &vslice![c.at, motion, c.height, c.radius]);
+            let answer = body.call("sweep", vslice![c.at, motion, c.height, c.radius]);
             return self.from_script(&answer);
         }
         if kind != Kind::Hull {
@@ -351,7 +351,7 @@ impl GSSimBodyQueries {
         let k = &self.keys;
         let (kind, own) = bodies::kind(body);
         if !stock && own & bodies::REST != 0 {
-            let answer = body.call("rest_contact", &vslice![c.at, c.height, c.radius]);
+            let answer = body.call("rest_contact", vslice![c.at, c.height, c.radius]);
             return self.from_script(&answer);
         }
         if kind == Kind::Hull {
@@ -379,7 +379,7 @@ impl GSSimBodyQueries {
         let (kind, own) = bodies::kind(body);
         if !stock && own & bodies::OVERLAPS != 0 {
             return body
-                .call("overlaps", &vslice![c.at, c.height, c.radius])
+                .call("overlaps", vslice![c.at, c.height, c.radius])
                 .booleanize();
         }
         if kind == Kind::Hull {

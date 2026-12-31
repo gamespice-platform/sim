@@ -170,7 +170,7 @@ pub(crate) fn refresh(field: &mut Gd<Object>) {
             && pickup.get("_waits") == old_waits
         {
             if PICKUP.own(&pickup) & 2 != 0 {
-                pickup.call("watch_wait", &vslice![Variant::nil(), -1]);
+                pickup.call("watch_wait", vslice![Variant::nil(), -1]);
             } else {
                 pickup.set("_waits", &Variant::nil());
                 pickup.set("_wait_key", &(-1i64).to_variant());
@@ -198,13 +198,13 @@ pub(crate) fn refresh(field: &mut Gd<Object>) {
         let mut pickup = value.to::<Gd<Object>>();
         let hooks = PICKUP.own(&pickup);
         if hooks & 1 != 0 {
-            pickup.call("set_tick_rate", &vslice![rate]);
+            pickup.call("set_tick_rate", vslice![rate]);
         } else {
             pickup.set("_tick_rate", &rate.to_variant());
         }
         let key = index as i64;
         if hooks & 2 != 0 {
-            pickup.call("watch_wait", &vslice![waits, key]);
+            pickup.call("watch_wait", vslice![waits, key]);
         } else {
             pickup.set("_waits", &waits.to_variant());
             pickup.set("_wait_key", &key.to_variant());

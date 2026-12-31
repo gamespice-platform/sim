@@ -133,7 +133,7 @@ impl GSSimSeatWire {
     /// A mirrored use is announced on the game's bridge with the owning session prepended.
     #[func]
     fn weapon_used(&self, times: i64, kind: i64, mut bridge: Obj, session_id: i64) {
-        bridge.emit_signal("weapon_used_by", &vslice![session_id, times, kind]);
+        bridge.emit_signal("weapon_used_by", vslice![session_id, times, kind]);
     }
 
     #[func]

@@ -45,7 +45,7 @@ fn full(game: &Obj, player: &Obj, kit: bool) -> bool {
         ("pills_full", "pills", "pills_max")
     };
     if crate::zz_own::says_again(&use_items, &["medkits_full", "pills_full"]) {
-        return use_items.call(method, vslice![player]).booleanize();
+        return use_items.call(method, vslice![*player]).booleanize();
     }
     let cap = int(&use_items, limit);
     cap > 0 && int(player, field) >= cap
@@ -139,7 +139,7 @@ fn state(menu: &Obj, item: &VarDictionary) -> GString {
     {
         return GString::from(status(&client, item));
     }
-    callback.call(vslice![item]).stringify()
+    callback.call(vslice![*item]).stringify()
 }
 
 fn signature(menu: &mut Obj) -> i64 {

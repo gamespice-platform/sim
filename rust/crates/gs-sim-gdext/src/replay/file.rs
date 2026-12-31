@@ -93,7 +93,7 @@ fn hash(key: &PackedByteArray, parts: &[&[u8]]) -> PackedByteArray {
                 crypto
                     .call(
                         "hmac_digest",
-                        vslice![HashType::SHA256.ord(), key, joined],
+                        vslice![HashType::SHA256.ord(), *key, joined],
                     )
                     .try_to()
                     .ok()
@@ -284,7 +284,7 @@ pub(super) fn keep(ring: &mut Gd<Object>, chunk: &Gd<Object>) {
 pub(crate) fn debug(channel: &str, message: &str, fields: &VarDictionary) {
     LOG.with(|s| {
         if let Some(mut log) = s.clone() {
-            log.call("debug", vslice![StringName::from(channel), message, fields]);
+            log.call("debug", vslice![StringName::from(channel), message, *fields]);
         }
     });
 }

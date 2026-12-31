@@ -177,7 +177,7 @@ fn feed_buttons(io: &mut Gd<Object>, entity: &mut Gd<Object>, buttons: &VarDicti
     let player = entity.get("player");
     if held("use") && has(entity, 128) || held("jump") && has(entity, 256) {
         if own & 2 != 0 {
-            entity.call("release", vslice![io]);
+            entity.call("release", vslice![*io]);
         } else {
             crate::map_actions::release(io, entity);
         }

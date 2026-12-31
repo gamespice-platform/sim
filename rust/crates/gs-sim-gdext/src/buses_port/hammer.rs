@@ -50,7 +50,7 @@ fn target(spawner: &mut Obj, collider: &Obj) -> Option<Obj> {
     static PROPS: Stock = Stock::new("gs_prop_spawner.gd", &["prop_for_node"]);
     if !PROPS.extends(spawner) || PROPS.own(spawner) != 0 {
         return spawner
-            .call("prop_for_node", vslice![collider])
+            .call("prop_for_node", vslice![*collider])
             .try_to()
             .ok();
     }

@@ -17,7 +17,7 @@ static BLOOD: Stock = Stock::new(
 );
 pub(super) fn fill(hud: &Gd<Control>, piece: &mut Gd<Control>) {
     if OVERLAYS.own(hud) & 4 != 0 {
-        hud.clone().call("_fill_viewport", vslice![piece]);
+        hud.clone().call("_fill_viewport", vslice![*piece]);
         return;
     }
     if !hud.is_inside_tree() {

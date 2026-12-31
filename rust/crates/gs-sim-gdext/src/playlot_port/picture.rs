@@ -82,7 +82,7 @@ pub(super) fn camera(
     if PLAYER.own(player) & 1 != 0 {
         player.call(
             "present_camera",
-            &vslice![camera, delta, fov, shake, punch, zoom],
+            vslice![*camera, delta, fov, shake, punch, zoom],
         );
         return;
     }
@@ -287,5 +287,5 @@ fn sound(presentation: &Obj, id: &str, at: Vector3) {
         desk.bind().play_at(&StringName::from(id), at, 1.0, 1.0);
         return;
     }
-    audio.call("play_at", &vslice![StringName::from(id), at]);
+    audio.call("play_at", vslice![StringName::from(id), at]);
 }

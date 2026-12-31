@@ -83,7 +83,7 @@ pub(crate) fn count(node: &mut Obj) -> i64 {
 
 pub(crate) fn remove(node: &mut Obj, id: i64) {
     if custom(node, &BULLETS, 96) {
-        node.call("despawn", &vslice![id]);
+        node.call("despawn", vslice![id]);
         return;
     }
     if let Some(mut bullets) = native(node) {
@@ -96,7 +96,7 @@ pub(crate) fn remove(node: &mut Obj, id: i64) {
 
 pub(crate) fn fly(node: &mut Obj, now: f64) {
     if custom(node, &BULLETS, 1) {
-        node.call("step", &vslice![now]);
+        node.call("step", vslice![now]);
     } else {
         step(node.clone(), now)
     }
@@ -111,7 +111,7 @@ fn advance(bridge: &Obj, now: f64) {
 
 pub(crate) fn tick(bridge: &mut Obj, now: i64) {
     if custom(bridge, &BRIDGE, 1) {
-        bridge.call("tick", &vslice![now as f64]);
+        bridge.call("tick", vslice![now as f64]);
     } else {
         advance(bridge, now as f64)
     }
@@ -144,7 +144,7 @@ fn scaled(node: &Obj, tuning: &Obj) -> Obj {
     }
     let mut rules = node.get("rules").to::<Obj>();
     let copy = if custom(&rules, &RULES, 1) {
-        rules.call("scaled", &vslice![tuning]).to()
+        rules.call("scaled", vslice![*tuning]).to()
     } else {
         multiply(
             tuning,
@@ -175,7 +175,7 @@ pub(crate) fn spawn(
 ) -> i64 {
     if custom(node, &BULLETS, 2) {
         return node
-            .call("spawn", &vslice![owner, origin, dir, tuning, lag])
+            .call("spawn", vslice![owner, origin, dir, *tuning, lag])
             .to();
     }
     spawn_stock(node, owner, origin, dir, tuning, lag)
@@ -218,7 +218,7 @@ fn spawn_stock(
 
 fn velocity(node: &mut Obj, id: i64) -> Vector3 {
     if custom(node, &BULLETS, 8) {
-        return node.call("velocity_of", &vslice![id]).to();
+        return node.call("velocity_of", vslice![id]).to();
     }
     native(node).map_or(Vector3::ZERO, |bullets| bullets.bind().velocity_of(id))
 }
@@ -245,8 +245,8 @@ fn flown(bridge: &mut Obj, tuning: &Obj, round: Option<&Obj>) -> Obj {
         return bridge
             .call(
                 "_flown",
-                &vslice![
-                    tuning,
+                vslice![
+                    *tuning,
                     round.map(|round| round.to_variant()).unwrap_or_default()
                 ],
             )
@@ -271,7 +271,7 @@ fn flown(bridge: &mut Obj, tuning: &Obj, round: Option<&Obj>) -> Obj {
         return row.to::<VarArray>().at(2).to();
     }
     let copy = if custom(round, &AMMO, 2) {
-        round.clone().call("apply_to", &vslice![tuning]).to()
+        round.clone().call("apply_to", vslice![*tuning]).to()
     } else {
         multiply(
             tuning,
@@ -286,7 +286,7 @@ fn flown(bridge: &mut Obj, tuning: &Obj, round: Option<&Obj>) -> Obj {
 pub(crate) fn resolve_combat(mut combat: Obj, shot: Obj, view: f64) -> Obj {
     if custom(&combat, &COMBAT, 1) {
         combat
-            .call("resolve_shot", &vslice![shot, view])
+            .call("resolve_shot", vslice![shot, view])
             .try_to::<Obj>()
             .unwrap_or_else(|_| shot.clone())
     } else {
@@ -324,7 +324,7 @@ fn resolve(bridge: &mut Obj, shot: Obj, tuning: Option<Obj>, view: f64) -> Obj {
         let velocity = velocity(&mut node, id);
         bridge.emit_signal(
             "bullet_spawned",
-            &vslice![id, owner, shot.get("weapon_id"), origin, velocity],
+            vslice![id, owner, shot.get("weapon_id"), origin, velocity],
         );
         if let Some(round) = round.as_ref() {
             bridge.get("_ammo").to::<VarDictionary>().set(id, round)
@@ -336,7 +336,7 @@ fn resolve(bridge: &mut Obj, shot: Obj, tuning: Option<Obj>, view: f64) -> Obj {
 pub(crate) fn resolve_shot(bridge: &mut Obj, shot: Obj, tuning: Option<Obj>, view: f64) -> Obj {
     if custom(bridge, &BRIDGE, 2) {
         return bridge
-            .call("resolve_shot", &vslice![shot, tuning, view])
+            .call("resolve_shot", vslice![shot, tuning, view])
             .try_to()
             .unwrap_or(shot);
     }
@@ -348,7 +348,7 @@ fn multiplier(zones: &mut Obj, hit: &Obj, pierce: f64) -> f64 {
     let entity = hit.get("entity");
     if custom(zones, &ZONES, 1) {
         return zones
-            .call("multiplier", &vslice![group, entity, pierce])
+            .call("multiplier", vslice![group, entity, pierce])
             .to();
     }
     let mut armour = zones
@@ -369,7 +369,7 @@ fn multiplier(zones: &mut Obj, hit: &Obj, pierce: f64) -> f64 {
 fn hitbox(damage: &mut Obj, box_: &Obj) {
     let scale = box_.get("damage_scale").to::<f64>();
     if custom(damage, &DAMAGE, 1) {
-        damage.call("scale_by", &vslice![scale, "hitbox"]);
+        damage.call("scale_by", vslice![scale, "hitbox"]);
         return;
     }
     if (scale - 1.0).abs() < 0.00001 {
@@ -410,7 +410,7 @@ fn hit(bridge: &mut Obj, id: i64, owner: i64, info: AnyDictionary, distance: f64
     };
     let mut combat = bridge.get("combat").to::<Obj>();
     let victim = if custom(&combat, &COMBAT, 6) {
-        combat.call("entity_id_of", &vslice![entity]).to()
+        combat.call("entity_id_of", vslice![entity]).to()
     } else {
         combat
             .get("_owner_ids")
@@ -457,7 +457,7 @@ fn hit(bridge: &mut Obj, id: i64, owner: i64, info: AnyDictionary, distance: f64
         hitbox(&mut damage, &box_)
     }
     direct::apply(&mut combat, damage.clone());
-    bridge.emit_signal("bullet_hit", &vslice![id, damage]);
+    bridge.emit_signal("bullet_hit", vslice![id, damage]);
 }
 
 pub(crate) fn cast(
@@ -483,7 +483,7 @@ pub(crate) fn cast(
                 .to(),
         );
     }
-    call.call(&vslice![from, to, owner]).try_to().ok()
+    call.call(vslice![from, to, owner]).try_to().ok()
 }
 
 pub(crate) fn rewind(call: &Callable, tick: f64) {
@@ -497,11 +497,11 @@ pub(crate) fn rewind(call: &Callable, tick: f64) {
             .get("rewind_fn")
             .to::<Callable>();
         if rewind.is_valid() {
-            rewind.call(&vslice![tick]);
+            rewind.call(vslice![tick]);
         }
         return;
     }
-    call.call(&vslice![tick]);
+    call.call(vslice![tick]);
 }
 
 pub(crate) fn restore(call: &Callable) {
@@ -573,6 +573,6 @@ impl GSSimBullets {
     }
     #[func]
     fn bridge_rewinding(&self, owner: i64, mut bridge: Obj) {
-        bridge.emit_signal("rewinding", &vslice![owner]);
+        bridge.emit_signal("rewinding", vslice![owner]);
     }
 }

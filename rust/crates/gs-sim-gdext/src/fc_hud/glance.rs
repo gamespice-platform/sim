@@ -77,7 +77,7 @@ fn text(
             vslice![
                 f,
                 at,
-                words,
+                *words,
                 align,
                 width,
                 size,

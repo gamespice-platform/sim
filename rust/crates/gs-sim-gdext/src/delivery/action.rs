@@ -157,7 +157,7 @@ fn on_road(game: &mut Obj, key: &StringName, action: &str, route: StringName) ->
     trip.set("skips", &skips.to_variant());
     trip.set("state", &1i64.to_variant());
     trip::put_at(game, &driver, stage);
-    game.emit_signal("stage_reached", vslice![key, stage]);
+    game.emit_signal("stage_reached", vslice![*key, stage]);
     success(stage)
 }
 fn solo(game: &mut Obj, key: &StringName, on: bool) -> Variant {
@@ -170,13 +170,13 @@ fn solo(game: &mut Obj, key: &StringName, on: bool) -> Variant {
     if driver.get("solo").booleanize() != on {
         driver.set("solo", &on.to_variant());
         trip::exceptions(game);
-        game.emit_signal("solo_changed", vslice![key, on]);
+        game.emit_signal("solo_changed", vslice![*key, on]);
     }
     success(on)
 }
 fn flashlight(game: &mut Obj, key: &StringName) -> Variant {
     if !FLASH.extends(game) || FLASH.own(game) & 1 != 0 {
-        return game.call("toggle_flashlight", vslice![key]);
+        return game.call("toggle_flashlight", vslice![*key]);
     }
     let Some(mut driver) = driver(game, key).filter(|p| !p.get("is_bot").booleanize()) else {
         return failure("state", "Nobody by that key.");
@@ -197,7 +197,7 @@ fn flashlight(game: &mut Obj, key: &StringName) -> Variant {
     }
     let on = !driver.get("flashlight").booleanize();
     driver.set("flashlight", &on.to_variant());
-    game.emit_signal("flashlight_changed", vslice![key, on]);
+    game.emit_signal("flashlight_changed", vslice![*key, on]);
     success(on)
 }
 fn accept(game: &mut Obj, key: &StringName) -> Variant {
@@ -208,14 +208,14 @@ fn accept(game: &mut Obj, key: &StringName) -> Variant {
     let Some(gate) = gate else {
         return failure("state", "Drive up to a route's gate first.");
     };
-    game.call("start_trip", vslice![key, gate.get("route_id")])
+    game.call("start_trip", vslice![*key, gate.get("route_id")])
 }
 pub(crate) fn act(game: &mut Obj, key: &StringName, mut args: VarDictionary) -> Variant {
     let mut action = field(&args, "action").to_string();
     let hooks = WORLD.own(game);
     if action == "use" {
         if hooks & 1 != 0 {
-            return game.call("use", vslice![key]);
+            return game.call("use", vslice![*key]);
         }
         args = choice::account(game, &key.to_variant(), Vector3::INF);
         action = field(&args, "action").to_string();
@@ -238,38 +238,38 @@ pub(crate) fn act(game: &mut Obj, key: &StringName, mut args: VarDictionary) -> 
     let truck = StringName::from(&field(&args, "truck"));
     let route = StringName::from(&field(&args, "route"));
     match action.as_str() {
-        "start" => game.call("go_to_gate", vslice![key, route]),
+        "start" => game.call("go_to_gate", vslice![*key, route]),
         "accept" if hooks & 64 == 0 => accept(game, key),
-        "buy_truck" | "select_truck" => game.call(action.as_str(), vslice![key, truck]),
-        "drive" => game.call("drive_off", vslice![key, truck]),
+        "buy_truck" | "select_truck" => game.call(action.as_str(), vslice![*key, truck]),
+        "drive" => game.call("drive_off", vslice![*key, truck]),
         "upgrade" => {
             let Some(mut bank) = obj(game, "bank") else {
                 return failure("state", "Nobody by that key.");
             };
             let account = dict(&bank, "accounts")
                 .get(key)
-                .unwrap_or_else(|| bank.call("account", vslice![key]))
+                .unwrap_or_else(|| bank.call("account", vslice![*key]))
                 .to::<VarDictionary>();
             let own = StringName::from(&account.at("truck").stringify());
-            game.call("buy_upgrade", vslice![key, own, field(&args, "kind")])
+            game.call("buy_upgrade", vslice![*key, own, field(&args, "kind")])
         }
         "solo" => {
             let on = driver(game, key).is_none_or(|d| !d.get("solo").booleanize());
             if hooks & 32 != 0 {
-                game.call("set_solo", vslice![key, on])
+                game.call("set_solo", vslice![*key, on])
             } else {
                 solo(game, key, on)
             }
         }
-        "restart" if hooks & 4 != 0 => game.call("restart", vslice![key, route]),
-        "respawn" if hooks & 8 != 0 => game.call("respawn", vslice![key]),
-        "skip" if hooks & 16 != 0 => game.call("skip", vslice![key]),
+        "restart" if hooks & 4 != 0 => game.call("restart", vslice![*key, route]),
+        "respawn" if hooks & 8 != 0 => game.call("respawn", vslice![*key]),
+        "skip" if hooks & 16 != 0 => game.call("skip", vslice![*key]),
         "restart" | "skip" | "respawn" => on_road(game, key, &action, route),
-        "accept" | "get_in" | "get_out" => game.call(action.as_str(), vslice![key]),
-        "lot" => game.call("back_to_lot", vslice![key]),
+        "accept" | "get_in" | "get_out" => game.call(action.as_str(), vslice![*key]),
+        "lot" => game.call("back_to_lot", vslice![*key]),
         "flashlight" => flashlight(game, key),
         "garage" => {
-            game.call("end_trip", vslice![key]);
+            game.call("end_trip", vslice![*key]);
             success(Variant::nil())
         }
         _ => failure("invalid", &format!("Nothing called '{action}'.")),

@@ -342,7 +342,7 @@ fn shoot_supports(
         if let Some(mut script) = first.get_script() {
             script.call(
                 "shoot",
-                &vslice![supports, shot.origin, direction, reach, shot.damage, wall],
+                vslice![supports, shot.origin, direction, reach, shot.damage, wall],
             );
         }
         return;

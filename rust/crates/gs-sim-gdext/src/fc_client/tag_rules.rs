@@ -84,7 +84,7 @@ fn mask(rules: &mut Script, text: &GString) -> i64 {
     if let Some(known) = KNOWN.with_borrow(|k| k.masks.get(&key).copied()) {
         return known;
     }
-    let said = rules.call("parse", vslice![text]);
+    let said = rules.call("parse", vslice![*text]);
     let said = crate::fc_tick::int(&said).max(0);
     KNOWN.with_borrow_mut(|k| k.masks.insert(key, said));
     said
@@ -95,7 +95,7 @@ fn colour(rules: &mut Script, text: &GString) -> Color {
     if let Some(known) = KNOWN.with_borrow(|k| k.colours.get(&key).copied()) {
         return known;
     }
-    let said = rules.call("enemy_colour_named", vslice![text]);
+    let said = rules.call("enemy_colour_named", vslice![*text]);
     let said = said.try_to::<Color>().unwrap_or(Color::RED);
     KNOWN.with_borrow_mut(|k| k.colours.insert(key, said));
     said
@@ -177,7 +177,7 @@ fn follow_settings(client: &Script, settings: &Script, rules: &mut Script, k: &N
     }
     let now = now.to_variant().hash_u32();
     if KNOWN.with_borrow_mut(|known| known.radar.replace(now)) != Some(now) {
-        hud.call("set_radar_settings", vslice![settings]);
+        hud.call("set_radar_settings", vslice![*settings]);
     }
 }
 

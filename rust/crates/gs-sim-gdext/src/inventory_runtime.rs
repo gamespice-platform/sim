@@ -106,7 +106,7 @@ pub(crate) fn count_of(manager: &Obj, item: &StringName) -> i64 {
         return 0;
     };
     if DOC.own(&doc) != 0 {
-        return doc.call("count_of", vslice![item]).to();
+        return doc.call("count_of", vslice![*item]).to();
     }
     doc_count(&doc, item)
 }
@@ -118,7 +118,7 @@ fn doc_count(doc: &Obj, item: &StringName) -> i64 {
         .filter_map(|(_, held)| held.try_to::<Obj>().ok())
         .map(|mut bag| {
             if BAG.own(&bag) != 0 {
-                bag.call("count_of", vslice![item]).to()
+                bag.call("count_of", vslice![*item]).to()
             } else {
                 bag_count(&bag, item)
             }

@@ -341,7 +341,7 @@ impl Special<'_> {
         static GAME: crate::stock::Stock =
             crate::stock::Stock::new("zz_game.gd", &["player_by_id"]);
         if !GAME.extends(&game) || GAME.own(&game) != 0 {
-            return game.call(&self.m.player_by_id, vslice![id]).try_to().ok();
+            return game.call(&self.m.player_by_id, vslice![*id]).try_to().ok();
         }
         crate::zz_asks::player(&game, &id.to_variant())
     }

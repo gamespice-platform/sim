@@ -121,7 +121,7 @@ pub(in crate::zz) fn primary(owner: &mut Obj) -> PackedInt64Array {
 pub(in crate::zz) fn refused(spawners: &mut Obj, who: &Obj, id: i64) -> bool {
     if !SPAWNERS.extends(spawners) || SPAWNERS.own(spawners) != 0 {
         return !spawners
-            .call("refusal", vslice![id, who])
+            .call("refusal", vslice![id, *who])
             .to_string()
             .is_empty();
     }

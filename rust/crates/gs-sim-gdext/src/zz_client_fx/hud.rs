@@ -85,7 +85,7 @@ fn streak(hud: &mut Obj, game: &Obj, me: &Obj) {
                 control.queue_redraw();
             }
         } else {
-            vitals.call("show_streak", &vslice![run, full]);
+            vitals.call("show_streak", vslice![run, full]);
         }
     }
 }
@@ -178,7 +178,7 @@ fn overlays(hud: &Obj, game: &Obj, me: &Obj, delta: f64) {
         let flashed = flag(me, "flashed");
         if flashed != flag(&senses, "_was_flashed") {
             if flashed {
-                senses.call("flash", &vslice![me]);
+                senses.call("flash", vslice![*me]);
             } else {
                 senses.set("_was_flashed", &false.to_variant())
             }
@@ -333,7 +333,7 @@ fn effects(hud: &mut Obj, me: &Obj, root: &Obj) {
     if int(hud, "_effects_sig") != sig {
         hud.set("_effects_sig", &sig.to_variant());
         if crate::zz_own::says_again(hud, &["_effects_rebuild", "_effect_on"]) {
-            hud.call("_effects_rebuild", &vslice![since]);
+            hud.call("_effects_rebuild", vslice![since]);
         } else {
             effect_lines(hud, since);
         }
@@ -341,7 +341,7 @@ fn effects(hud: &mut Obj, me: &Obj, root: &Obj) {
     if let Some(mut senses) = obj(hud, "senses") {
         let target = if rush { 0.35 } else { 0.0 };
         if num(&senses, "_rush") != target {
-            senses.call("set_rush", &vslice![target]);
+            senses.call("set_rush", vslice![target]);
         }
     }
     let layer = if hide { 0 } else { 1 };
@@ -476,7 +476,7 @@ fn clock(hud: &mut Obj, game: &Obj, force: bool) {
                     control.queue_redraw();
                 }
             } else {
-                strip.call("show_clock", &vslice![text, low, target]);
+                strip.call("show_clock", vslice![text, low, target]);
             }
         }
     }
@@ -538,7 +538,7 @@ pub(crate) fn process(mut hud: Obj, delta: f64) {
     if let Some(mut bar) = obj(&hud, "_nav_bar") {
         let percent = crate::zz_ticks::net::nav_percent(&game);
         if percent >= 0 || int(&bar, "shown_percent") != percent {
-            bar.call("show_percent", &vslice![percent]);
+            bar.call("show_percent", vslice![percent]);
         }
     }
     let (Some(root), Some(me)) = (obj(&hud, "_root"), obj(&hud, "player")) else {

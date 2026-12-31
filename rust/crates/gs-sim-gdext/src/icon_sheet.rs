@@ -43,7 +43,7 @@ fn sprite(set: &mut Obj, key: &Variant) -> Option<Gd<Texture2D>> {
     }
     let sheet = set
         .get("_own_sheets")
-        .call("get", vslice![key, set.get("_sheet")]);
+        .call("get", vslice![*key, set.get("_sheet")]);
     let Some(sheet) = sheet.try_to::<Gd<Texture2D>>().ok() else {
         cache.set(key, &Variant::nil());
         return None;
@@ -75,7 +75,7 @@ fn sprite(set: &mut Obj, key: &Variant) -> Option<Gd<Texture2D>> {
 
 fn resolve(set: &mut Obj, id: &StringName, tag: &StringName) -> Option<Gd<Texture2D>> {
     if SET.own(set) & 4 != 0 {
-        return set.call("_resolve", vslice![id, tag]).try_to().ok();
+        return set.call("_resolve", vslice![*id, *tag]).try_to().ok();
     }
     let overrides = set.get("_overrides").to::<VarDictionary>();
     if !overrides.is_empty() {
@@ -133,7 +133,7 @@ fn flat(
     let hooks = SET.own(set);
     if hooks & 16 != 0 {
         return set
-            .call("_flat_of", vslice![id, tag, tex, color])
+            .call("_flat_of", vslice![*id, *tag, tex, color])
             .try_to()
             .ok();
     }
@@ -153,7 +153,7 @@ fn flat(
 
 fn picture(set: &mut Obj, id: &StringName, tag: &StringName) -> Option<Gd<Texture2D>> {
     if SET.own(set) & 1 != 0 {
-        return set.call("texture_for", vslice![id, tag]).try_to().ok();
+        return set.call("texture_for", vslice![*id, *tag]).try_to().ok();
     }
     let tex = resolve(set, id, tag)?;
     if !set.get("flat").booleanize() {
@@ -171,7 +171,7 @@ pub(crate) fn halo(
 ) -> Option<Gd<Texture2D>> {
     if SET.own(set) & 2 != 0 {
         return set
-            .call("silhouette_for", vslice![id, tag, color])
+            .call("silhouette_for", vslice![*id, *tag, color])
             .try_to()
             .ok();
     }
@@ -216,7 +216,7 @@ fn icon_set(style: &mut Obj) -> Option<Obj> {
 
 pub(crate) fn weapon(style: &mut Obj, id: &StringName) -> Option<Gd<Texture2D>> {
     if STYLE.own(style) & 1 != 0 {
-        return style.call("texture", vslice![id]).try_to().ok();
+        return style.call("texture", vslice![*id]).try_to().ok();
     }
     if style.get("style").stringify() == "silhouette" || id.is_empty() {
         return None;

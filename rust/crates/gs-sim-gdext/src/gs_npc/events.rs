@@ -29,7 +29,7 @@ fn taken(spawner: &Obj, npc: &Obj, id: i64) {
         return;
     };
     if !PACING.extends(&pacing) || PACING.own(&pacing) & 1 != 0 {
-        pacing.call("removed", vslice![npc]);
+        pacing.call("removed", vslice![*npc]);
     } else if let Ok(mut turns) = pacing
         .get("_turns")
         .try_to::<Gd<super::turns::GSSimNpcPacing>>()

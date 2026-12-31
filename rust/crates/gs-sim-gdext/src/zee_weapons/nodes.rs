@@ -22,7 +22,7 @@ impl INode3D for GSSimZeeModelNode {
         let mut node = self.to_gd().upcast::<Node3D>();
         let _free = self.base_mut();
         if VIEW.own(&node) != 0 {
-            node.call("advance", &vslice![delta]);
+            node.call("advance", vslice![delta]);
             return;
         }
         if let Ok(frame) = node.get("_view").try_to::<Gd<GSSimZeeView>>() {
@@ -60,7 +60,7 @@ impl INode3D for GSSimZeeShotNode {
         let mut node = self.to_gd().upcast::<Node3D>();
         let _free = self.base_mut();
         if SHOTS.own(&node) != 0 {
-            node.call("advance", &vslice![delta]);
+            node.call("advance", vslice![delta]);
             return;
         }
         #[cfg(feature = "present")]
@@ -80,7 +80,7 @@ impl INode3D for GSSimZeeChargeNode {
         let mut node = self.to_gd().upcast::<Node3D>();
         let _free = self.base_mut();
         if CHARGE.own(&node) != 0 {
-            node.call("advance", &vslice![delta]);
+            node.call("advance", vslice![delta]);
             return;
         }
         if let Ok(mut drawn) = node.get("_drawn").try_to::<Gd<GSSimChargeFx>>() {

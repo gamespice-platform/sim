@@ -94,7 +94,7 @@ fn set_flags(set: &Gd<Object>) -> Option<AnyArray> {
     }
     let mut set = set.clone();
     let mut typed = next.to_variant();
-    typed.call("assign", &vslice![selected]);
+    typed.call("assign", vslice![selected]);
     set.set("_flags", &typed);
     set.set("_flags_of", &(all.len() as i64).to_variant());
     Some(next)
@@ -538,7 +538,7 @@ impl GSSimObjectiveTick {
 pub(crate) fn drop_flag(flag: &mut Gd<Object>, at: Vector3) {
     static FLAG: Stock = Stock::new("gs_objective_flag.gd", &["drop"]);
     if !FLAG.extends(flag) || FLAG.own(flag) != 0 {
-        flag.call("drop", &vslice![at]);
+        flag.call("drop", vslice![at]);
         return;
     }
     if int(flag, "state") != CARRIED {
@@ -559,15 +559,15 @@ pub(crate) fn drop_flag(flag: &mut Gd<Object>, at: Vector3) {
     flag.set("pickup_delay_left", &def.get("flag_pickup_delay_ticks"));
     flag.set("phase", &1i64.to_variant());
     flag.set("_last_fraction", &(-1.0f64).to_variant());
-    flag.emit_signal("interrupted", &vslice![team, StringName::from("dropped")]);
+    flag.emit_signal("interrupted", vslice![team, StringName::from("dropped")]);
     let data = vdict! {"by" => &was, "at" => at, "returns_in" => &left};
-    flag.emit_signal("event", &vslice![StringName::from("dropped"), data]);
+    flag.emit_signal("event", vslice![StringName::from("dropped"), data]);
 }
 
 pub(crate) fn return_flag(flag: &mut Gd<Object>, by: GString) {
     static FLAG: Stock = Stock::new("gs_objective_flag.gd", &["send_home", "_send_home"]);
     if !FLAG.extends(flag) || FLAG.own(flag) != 0 {
-        flag.call("send_home", &vslice![by]);
+        flag.call("send_home", vslice![by]);
         return;
     }
     if int(flag, "state") == 0 {
@@ -584,7 +584,7 @@ pub(crate) fn return_flag(flag: &mut Gd<Object>, by: GString) {
     flag.set("pickup_delay_left", &0i64.to_variant());
     flag.set("phase", &1i64.to_variant());
     let data = vdict! {"by" => &by, "from" => &was};
-    flag.emit_signal("event", &vslice![StringName::from("returned"), data]);
+    flag.emit_signal("event", vslice![StringName::from("returned"), data]);
 }
 
 fn set_live(manager: &mut Gd<Object>, live: bool) {

@@ -154,7 +154,7 @@ pub(super) fn tick(b: &mut Obj, ctx: Option<Obj>, framed: Option<(Option<Obj>, b
     let (kind, hooks) = identify(b);
     if hooks & TICK != 0 || kind == Kind::Hitscan && hooks & 4 != 0 {
         if let Some((rules, cone, rate)) = framed {
-            b.call("tick_framed", &vslice![ctx, rules, cone, rate]);
+            b.call("tick_framed", vslice![ctx, rules, cone, rate]);
         } else {
             b.call("tick", &[ctx.to_variant()]);
         }

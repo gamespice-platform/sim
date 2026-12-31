@@ -44,7 +44,7 @@ fn spawn(bridge: &mut Obj, parent: &Obj, script: &str, peer: i64, net_id: i64) -
 fn replicate(bridge: &mut Obj, mut behaviour: Obj, body: &Obj, peer: i64, net_id: i64) -> i64 {
     if WIRE.own(bridge) & 1 != 0 {
         return bridge
-            .call("_replicate", vslice![behaviour, body, peer, net_id])
+            .call("_replicate", vslice![behaviour, *body, peer, net_id])
             .to();
     }
     let Some(net) = obj(bridge, "net") else {
@@ -79,7 +79,7 @@ fn replicate(bridge: &mut Obj, mut behaviour: Obj, body: &Obj, peer: i64, net_id
     }
     let id = identity.get("net_id").to::<i64>();
     bridge.get("_entities").call("set", vslice![id, behaviour]);
-    bridge.get("_net_of").call("set", vslice![body, id]);
+    bridge.get("_net_of").call("set", vslice![*body, id]);
     if !crate::body_mirror::pull_one(&mut behaviour) && behaviour.has_method("pull") {
         behaviour.call("pull", &[]);
     }
@@ -101,11 +101,11 @@ pub(super) fn unregister(bridge: &Obj, id: i64) {
 }
 pub(super) fn forget(bridge: &mut Obj, body: &Obj) {
     if WIRE.own(bridge) & 2 != 0 {
-        bridge.call("_forget", vslice![body]);
+        bridge.call("_forget", vslice![*body]);
         return;
     }
     let id = drivers::net_id(bridge, body);
-    bridge.get("_net_of").call("erase", vslice![body]);
+    bridge.get("_net_of").call("erase", vslice![*body]);
     bridge.get("_entities").call("erase", vslice![id]);
     if id != 0 {
         unregister(bridge, id);
@@ -113,7 +113,7 @@ pub(super) fn forget(bridge: &mut Obj, body: &Obj) {
 }
 fn walker(bridge: &mut Obj, driver: &Obj) {
     if WIRE.own(bridge) & 16384 != 0 {
-        bridge.call("_replicate_walker", vslice![driver]);
+        bridge.call("_replicate_walker", vslice![*driver]);
         return;
     }
     let Some(walker) = obj(driver, "walker") else {
@@ -131,7 +131,7 @@ fn walker(bridge: &mut Obj, driver: &Obj) {
 }
 pub(super) fn mirror_walker(bridge: &mut Obj, driver: &mut Obj, id: i64) {
     if WIRE.own(bridge) & 32 != 0 {
-        bridge.call("_mirror_walker", vslice![driver, id]);
+        bridge.call("_mirror_walker", vslice![*driver, id]);
         return;
     }
     let Some(game) = obj(bridge, "game") else {
@@ -180,7 +180,7 @@ fn connect(_bridge: &Obj, game: &mut Obj, body: &mut Obj, key: &StringName, trai
         return;
     };
     let damaged =
-        Callable::from_object_method(&native, "mirror_damage").bind(&vslice![key, trailer, game]);
+        Callable::from_object_method(&native, "mirror_damage").bind(vslice![*key, trailer, *game]);
     body.connect("damaged", &damaged);
 }
 
@@ -221,12 +221,12 @@ fn mirror_trailer(
     let definition = data.get("def").unwrap_or_default();
     let load = data.get("trailer_load").unwrap_or_default();
     if WIRE.own(bridge) & 8 != 0 {
-        bridge.call("_mirror_trailer", vslice![driver, id, definition, load]);
+        bridge.call("_mirror_trailer", vslice![*driver, id, definition, load]);
         return;
     }
     if WIRE.own(bridge) & 16 != 0 {
         if let Ok(body) = bridge
-            .call("_make_mirror_trailer", vslice![driver, definition, load])
+            .call("_make_mirror_trailer", vslice![*driver, definition, load])
             .try_to::<Obj>()
         {
             spawn(bridge, &body, "DdBodyNet", 0, id);
@@ -279,7 +279,7 @@ pub(super) fn mirror_truck(
         return;
     };
     if WIRE.own(bridge) & 4 != 0 {
-        bridge.call("_mirror_truck", vslice![driver, id, truck_id, definition]);
+        bridge.call("_mirror_truck", vslice![*driver, id, truck_id, definition]);
     } else {
         let (Some(mut trucks), Some(mut truck)) =
             (obj(&game, "trucks"), factory(bridge, "DdTruck"))
@@ -315,7 +315,7 @@ fn driver(bridge: &Obj, key: &StringName) -> Option<Obj> {
 }
 pub(super) fn remove(bridge: &mut Obj, key: &StringName, announce: bool) {
     if WIRE.own(bridge) & 256 != 0 {
-        bridge.call("_on_truck_gone", vslice![key, announce]);
+        bridge.call("_on_truck_gone", vslice![*key, announce]);
         return;
     }
     let driver = driver(bridge, key);
@@ -355,7 +355,7 @@ pub(super) fn remove(bridge: &mut Obj, key: &StringName, announce: bool) {
 }
 pub(super) fn made(bridge: &mut Obj, key: &StringName) {
     if WIRE.own(bridge) & 512 != 0 {
-        bridge.call("_on_truck_made", vslice![key]);
+        bridge.call("_on_truck_made", vslice![*key]);
         return;
     }
     let Some(driver) = driver(bridge, key) else {
@@ -380,7 +380,7 @@ pub(super) fn boulder(bridge: &mut Obj, body: &Obj, added: bool) {
             } else {
                 "_on_boulder_gone"
             },
-            vslice![body],
+            vslice![*body],
         );
         return;
     }
@@ -413,7 +413,7 @@ pub(super) fn apply(bridge: &mut Obj, kind: i64, data: &VarDictionary) {
             } else {
                 "_apply_body_gone"
             },
-            vslice![data],
+            vslice![*data],
         );
         return;
     }

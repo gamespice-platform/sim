@@ -59,7 +59,7 @@ pub(in crate::zz) fn pin(s: &Special, victim: &StringName, how: &str) -> bool {
     if !stock(s, 1) {
         return s
             .z
-            .ask(&s.m.pin, vslice![s.z.npc, victim, kind])
+            .ask(&s.m.pin, vslice![s.z.npc, *victim, kind])
             .booleanize();
     }
     let Some((game, owner)) = source(s) else {
@@ -133,14 +133,14 @@ pub(in crate::zz) fn projectile(
 
 pub(in crate::zz) fn knock(s: &Special, victim: &StringName, from: Vector3, amount: f64) {
     if !stock(s, 16) {
-        s.z.ask(&s.m.knock, vslice![victim, from, amount, s.z.npc]);
+        s.z.ask(&s.m.knock, vslice![*victim, from, amount, s.z.npc]);
         return;
     }
     let Some((mut game, owner)) = source(s) else {
         return;
     };
     if GAME.own(&game) & 1 != 0 {
-        game.call("knock_survivor", vslice![victim, from, amount, owner]);
+        game.call("knock_survivor", vslice![*victim, from, amount, owner]);
         return;
     }
     crate::zz::hazards::hits::knock(&mut game, &victim.to_variant(), from, amount, owner);
@@ -148,7 +148,7 @@ pub(in crate::zz) fn knock(s: &Special, victim: &StringName, from: Vector3, amou
 
 pub(in crate::zz) fn bile(s: &Special, victim: &StringName, seconds: f64) {
     if !stock(s, 32) {
-        s.z.ask(&s.m.bile, vslice![victim, seconds, s.z.npc]);
+        s.z.ask(&s.m.bile, vslice![*victim, seconds, s.z.npc]);
         return;
     }
     let Some((mut game, owner)) = source(s) else {
@@ -159,12 +159,12 @@ pub(in crate::zz) fn bile(s: &Special, victim: &StringName, seconds: f64) {
         crate::zz::deaths::bile_survivor(&mut game, victim, seconds, owner);
         return;
     }
-    game.call("bile_survivor", vslice![victim, seconds, owner]);
+    game.call("bile_survivor", vslice![*victim, seconds, owner]);
 }
 
 pub(in crate::zz) fn eaten(s: &Special, victim: &StringName) {
     if !stock(s, 64) {
-        s.z.ask(&s.m.eat_finished, vslice![s.z.npc, victim]);
+        s.z.ask(&s.m.eat_finished, vslice![s.z.npc, *victim]);
         return;
     }
     let Some((mut game, owner)) = source(s) else {
@@ -187,7 +187,7 @@ pub(in crate::zz) fn eaten(s: &Special, victim: &StringName) {
         crate::zz::life::die(&mut game, &mut p, by, StringName::from("eaten"), None);
         return;
     }
-    game.call("eat_victim", vslice![owner, victim]);
+    game.call("eat_victim", vslice![owner, *victim]);
 }
 
 pub(in crate::zz) fn beam(s: &Special, kind: &str, from: Vector3, to: Vector3) {
@@ -297,7 +297,7 @@ pub(in crate::zz) fn prop(
     if !stock(s, 1024) {
         return s
             .z
-            .ask(&s.m.loose_prop_near, vslice![at, radius, mass, taken])
+            .ask(&s.m.loose_prop_near, vslice![at, radius, mass, *taken])
             .try_to()
             .ok();
     }

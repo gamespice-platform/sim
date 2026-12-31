@@ -137,7 +137,7 @@ fn cone(body: &mut Body, parent: &Obj, part: &mut Obj, looseness: f32) {
         .into_iter()
         .enumerate()
     {
-        joint.call("set_param", &vslice![index as i64, value]);
+        joint.call("set_param", vslice![index as i64, value]);
     }
     joint.set_node_a(&joint.get_path_to(&upper));
     joint.set_node_b(&joint.get_path_to(&child));
@@ -231,9 +231,9 @@ fn hinge(body: &mut Body, upper: &Obj, lower: &mut Obj, forward: Vector3) {
         Basis::from_cols(x, axis.cross(x), axis),
         p,
     ));
-    joint.call("set_flag", &vslice![0i64, true]);
-    joint.call("set_param", &vslice![2i64, -(most - now).max(give)]);
-    joint.call("set_param", &vslice![1i64, now.max(0.0) + give]);
+    joint.call("set_flag", vslice![0i64, true]);
+    joint.call("set_param", vslice![2i64, -(most - now).max(give)]);
+    joint.call("set_param", vslice![1i64, now.max(0.0) + give]);
     let parent = rigid(upper);
     let child = rigid(lower);
     joint.set_node_a(&joint.get_path_to(&parent));

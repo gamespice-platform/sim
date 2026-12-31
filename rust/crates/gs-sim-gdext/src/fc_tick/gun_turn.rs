@@ -135,7 +135,7 @@ fn seat(game: &Obj, rust: &Obj, guns: &mut Obj, tick: &Variant) -> Option<()> {
                 #[cfg(all(feature = "world", feature = "present", feature = "players"))]
                 weapon_rows::seat_player(guns, id, &player);
                 #[cfg(not(all(feature = "world", feature = "present", feature = "players")))]
-                guns.call("_seat", &vslice![id, player]);
+                guns.call("_seat", vslice![id, player]);
             }
         }
     }
@@ -737,7 +737,7 @@ fn take_turns(
 pub(crate) fn launches(layer: &mut Obj, outcome: &Obj) {
     static PROJECTILES: Stock = Stock::new("fc_projectiles.gd", &["accept"]);
     if !PROJECTILES.extends(layer) || PROJECTILES.own(layer) != 0 {
-        layer.call("accept", &vslice![outcome]);
+        layer.call("accept", vslice![*outcome]);
         return;
     }
     let Ok(spawns) = outcome.get("spawns").try_to::<AnyArray>() else {

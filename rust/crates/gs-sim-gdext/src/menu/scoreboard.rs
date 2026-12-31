@@ -89,7 +89,7 @@ fn columns(board: &mut Obj) -> Array<VarDictionary> {
 }
 fn signature(board: &mut Obj, snap: &VarDictionary) -> i64 {
     if BOARD.own(board) & 8 != 0 {
-        return board.call("_signature", vslice![snap]).to();
+        return board.call("_signature", vslice![*snap]).to();
     }
     let mut keys = 0i64;
     for col in columns(board).iter_shared() {
@@ -124,9 +124,9 @@ fn before(
     if custom || sort.is_valid() {
         let mut compare = |left: &VarDictionary, right: &VarDictionary| {
             if custom {
-                board.call("_before", vslice![left, right]).booleanize()
+                board.call("_before", vslice![*left, *right]).booleanize()
             } else {
-                sort.call(vslice![left, right]).booleanize()
+                sort.call(vslice![*left, *right]).booleanize()
             }
         };
         if compare(a, b) {
@@ -154,7 +154,7 @@ fn before(
 fn rows(board: &mut Obj, snap: &VarDictionary) -> VarArray {
     let hooks = BOARD.own(board);
     if hooks & 16 != 0 {
-        return board.call("rows", vslice![snap]).to();
+        return board.call("rows", vslice![*snap]).to();
     }
     let mut rows = Vec::new();
     let you = snap.get("you").filter(|v| !v.is_nil());
@@ -185,7 +185,7 @@ fn rows(board: &mut Obj, snap: &VarDictionary) -> VarArray {
 }
 fn teams(board: &mut Obj, snap: &VarDictionary) -> VarArray {
     if BOARD.own(board) & 32 != 0 {
-        return board.call("teams", vslice![snap]).to();
+        return board.call("teams", vslice![*snap]).to();
     }
     snap.get("teams")
         .and_then(|v| v.try_to::<AnyArray>().ok())

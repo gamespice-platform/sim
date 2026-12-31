@@ -135,7 +135,7 @@ fn turn(host: &mut Obj) {
         if HOST.own(host) & 1 == 0 {
             request(host, path.clone());
         } else {
-            host.call("_request", vslice![path]);
+            host.call("_request", vslice![*path]);
         }
     }
     if running {

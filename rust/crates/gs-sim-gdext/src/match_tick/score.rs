@@ -35,7 +35,7 @@ fn number(of: &Obj, key: &str) -> i64 {
 
 fn record(board: &mut Obj, key: &GString) -> Option<Obj> {
     if !BOARD.extends(board) || BOARD.own(board) & 1 != 0 {
-        return board.call("record_for", vslice![key]).try_to().ok();
+        return board.call("record_for", vslice![*key]).try_to().ok();
     }
     let mut records = board.get("_records").to::<VarDictionary>();
     if let Some(value) = records.get(key) {
@@ -47,7 +47,7 @@ fn record(board: &mut Obj, key: &GString) -> Option<Obj> {
     }
     let mut script = crate::zz_tick::global("GSPlayerScore")?;
     let score = script
-        .call("make", vslice![key])
+        .call("make", vslice![*key])
         .try_to::<Gd<GSSimPlayerScore>>()
         .ok()?;
     records.set(key, &score);
@@ -102,12 +102,12 @@ fn count(
             }
             add_team_score(board, team, points);
         }
-        board.emit_signal("score_changed", vslice![killer]);
+        board.emit_signal("score_changed", vslice![*killer]);
     } else {
         victim.set("suicides", &(number(victim, "suicides") + 1).to_variant());
         victim.set("score", &(number(victim, "score") + suicide).to_variant());
     }
-    board.emit_signal("score_changed", vslice![victim]);
+    board.emit_signal("score_changed", vslice![*victim]);
 }
 
 fn feed(
@@ -123,8 +123,8 @@ fn feed(
             "add_kill",
             vslice![
                 killer.map(ToGodot::to_variant).unwrap_or_default(),
-                victim,
-                cause,
+                *victim,
+                *cause,
                 tick,
                 headshot
             ],
@@ -212,13 +212,13 @@ fn enqueue(matched: &Obj, config: &Obj, rules: &mut Obj, victim: &Obj, key: &GSt
     let mut delay = num(config, "respawn_delay_sec");
     if delay < 0. {
         delay = if !RULES.extends(rules) || RULES.own(rules) & 12 != 0 {
-            rules.call("respawn_delay", vslice![victim]).to()
+            rules.call("respawn_delay", vslice![*victim]).to()
         } else {
             num(rules, "respawn_delay_sec")
         };
     }
     if !QUEUE.extends(&queue) || QUEUE.own(&queue) != 0 {
-        queue.call("enqueue", vslice![key, tick, delay]);
+        queue.call("enqueue", vslice![*key, tick, delay]);
         return;
     }
     let target = tick
@@ -236,7 +236,7 @@ pub(crate) fn objective(
     points: i64,
 ) {
     if !MATCH.extends(matched) || MATCH.own(matched) & 8 != 0 {
-        matched.call("report_objective", &vslice![key, counter, tick, points]);
+        matched.call("report_objective", vslice![key, counter, tick, points]);
         return;
     }
     stock_objective(matched, key, counter, tick, points);
@@ -257,7 +257,7 @@ fn stock_objective(matched: &mut Obj, key: GString, counter: StringName, tick: i
         return;
     };
     if BOARD.own(&board) & 4 != 0 {
-        board.call("note_objective", &vslice![key, counter, tick, points]);
+        board.call("note_objective", vslice![key, counter, tick, points]);
     } else {
         note_objective(&mut board, key, counter, tick, points);
     }
@@ -287,7 +287,7 @@ fn note_objective(board: &mut Obj, key: GString, counter: StringName, tick: i64,
     score.set("score", &total.to_variant());
     score.set("last_active_tick", &tick.to_variant());
     add_team_score(board, number(&score, "team"), points);
-    board.emit_signal("score_changed", &vslice![score]);
+    board.emit_signal("score_changed", vslice![score]);
 }
 
 pub(crate) fn report(

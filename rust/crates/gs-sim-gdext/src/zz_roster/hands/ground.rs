@@ -157,7 +157,7 @@ pub(super) fn use_key(layer: &Obj, player: &Obj, held: bool, delta: f64) -> bool
     }
     if let Ok(mut hands) = hands.try_to::<Obj>() {
         return hands
-            .call("use_drop", vslice![drops, key, player, held, delta])
+            .call("use_drop", vslice![drops, key, *player, held, delta])
             .booleanize();
     }
     false
@@ -172,7 +172,7 @@ fn gear(layer: &Obj, player: &mut Obj, id: &StringName, drop: bool) -> bool {
         return false;
     };
     let free = if LAYER.own(layer) & 32 != 0 {
-        layer.clone().call("_free", vslice![player]).booleanize()
+        layer.clone().call("_free", vslice![*player]).booleanize()
     } else {
         flag(&drops, "is_authority")
             && crate::zz_survivor::is_alive(player)
@@ -253,7 +253,7 @@ fn gear(layer: &Obj, player: &mut Obj, id: &StringName, drop: bool) -> bool {
 
 pub(crate) fn command(layer: &mut Obj, player: &mut Obj, id: &StringName, drop: bool) -> bool {
     if !LAYER.extends(layer) || LAYER.own(layer) & 64 != 0 {
-        layer.call("gear", vslice![player, id, drop]).booleanize()
+        layer.call("gear", vslice![*player, *id, drop]).booleanize()
     } else {
         gear(layer, player, id, drop)
     }

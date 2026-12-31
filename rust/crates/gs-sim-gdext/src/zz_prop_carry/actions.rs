@@ -23,7 +23,7 @@ static MECHANICS: Stock = Stock::new("zz_mechanics.gd", &["try_press"]);
 
 pub(crate) fn throw_prop(game: &mut Obj, player: &Obj) {
     if !ACTIONS.extends(game) || ACTIONS.own(game) & 1 != 0 {
-        game.call("_throw_prop", vslice![player]);
+        game.call("_throw_prop", vslice![*player]);
         return;
     }
     let Some(mut carry) = obj(game, "prop_carry") else {
@@ -160,7 +160,7 @@ pub(crate) fn aimed(game: &mut Obj, player: &Obj, reach: f64, down: bool) -> Opt
             game.callable("clear_between"),
         );
     }
-    game.call("_looked_at_survivor", vslice![player, reach, down])
+    game.call("_looked_at_survivor", vslice![*player, reach, down])
         .try_to()
         .ok()
 }
@@ -183,13 +183,13 @@ fn body(game: &mut Obj, player: &Obj, config: &Obj) -> Option<Obj> {
             num(config, "defib_range"),
         );
     }
-    game.call("_body_to_defib", vslice![player]).try_to().ok()
+    game.call("_body_to_defib", vslice![*player]).try_to().ok()
 }
 
 pub(crate) fn start(game: &mut Obj, player: &mut Obj, what: &str, target: i64, seconds: f64) {
     let name = StringName::from(what);
     if ACTIONS.own(game) & 16 != 0 {
-        game.call("_start", vslice![player, name, target, seconds]);
+        game.call("_start", vslice![*player, name, target, seconds]);
         return;
     }
     player.set("using", &name.to_variant());
@@ -295,7 +295,7 @@ pub(crate) fn mend(game: &mut Obj, map: &Obj, player: &Obj, eye: Vector3, reach:
             reach + 0.6,
         );
     }
-    game.call("barricade_to_mend", vslice![player]).to()
+    game.call("barricade_to_mend", vslice![*player]).to()
 }
 
 static DEFIB: Stock = Stock::new(
@@ -316,7 +316,7 @@ pub(crate) fn defib_problem(
 ) -> Option<GString> {
     if DEFIB.own(game) & 12 != 0 {
         let result = game
-            .call("_defib_check", vslice![player, body])
+            .call("_defib_check", vslice![*player, *body])
             .try_to::<Obj>()
             .ok()?;
         if flag(&result, "ok") {
@@ -345,7 +345,7 @@ pub(crate) fn defib_problem(
 
 pub(crate) fn ready(game: &mut Obj, player: &Obj) -> bool {
     if DEFIB.own(game) & 1 != 0 {
-        return game.call("_defib_ready_for", vslice![player]).booleanize();
+        return game.call("_defib_ready_for", vslice![*player]).booleanize();
     }
     let Some(config) = obj(game, "config") else {
         return false;
@@ -357,7 +357,7 @@ pub(crate) fn ready(game: &mut Obj, player: &Obj) -> bool {
 pub(crate) fn can_take(game: &mut Obj, spawners: &mut Obj, id: i64, player: &Obj) -> bool {
     static SPAWN: Stock = Stock::new("zz_spawners.gd", &["may_use", "refusal", "price_of"]);
     if !SPAWN.extends(spawners) || SPAWN.own(spawners) != 0 {
-        return spawners.call("may_use", vslice![id, player]).booleanize();
+        return spawners.call("may_use", vslice![id, *player]).booleanize();
     }
     let price = dict(spawners, "_price_of")
         .get(id)
@@ -375,7 +375,7 @@ pub(crate) fn can_take(game: &mut Obj, spawners: &mut Obj, id: i64, player: &Obj
 
 pub(crate) fn begin_use(game: &mut Obj, player: &mut Obj) {
     if !ACTIONS.extends(game) || ACTIONS.own(game) & 2 != 0 {
-        game.call("_begin_use", vslice![player]);
+        game.call("_begin_use", vslice![*player]);
         return;
     }
     let id = player.get("player_id");
@@ -403,7 +403,7 @@ pub(crate) fn begin_use(game: &mut Obj, player: &mut Obj) {
     }
     if let Some(body) = body(game, player, &config) {
         if DEFIB.own(game) & 2 != 0 {
-            game.call("_begin_defib", vslice![player, body]);
+            game.call("_begin_defib", vslice![*player, body]);
         } else if let Some(reason) = defib_problem(game, player, &body, &config) {
             game.emit_signal("refused", vslice![player.get("player_id"), reason]);
         } else {

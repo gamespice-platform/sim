@@ -158,7 +158,7 @@ impl GSSimFcBullets {
             0.0,
         );
         #[cfg(not(feature = "weapon"))]
-        let id = int(&bullets.call("spawn", &vslice![owner, origin, velocity, tuning]));
+        let id = int(&bullets.call("spawn", vslice![owner, origin, velocity, tuning]));
         if id > 0 {
             game.get("_mirror_ids")
                 .call("set", &[server_id.to_variant(), id.to_variant()]);

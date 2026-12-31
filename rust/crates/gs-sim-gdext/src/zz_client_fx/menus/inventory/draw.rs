@@ -245,7 +245,7 @@ fn picture(menu: &Obj, id: &StringName) -> Variant {
     else {
         return Variant::nil();
     };
-    icons.call("menu_texture", vslice![id])
+    icons.call("menu_texture", vslice![*id])
 }
 
 fn pack(

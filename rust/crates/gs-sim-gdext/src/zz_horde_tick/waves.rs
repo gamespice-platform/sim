@@ -48,7 +48,7 @@ fn target(team: &[(StringName, Vector3)], rng: &mut Gd<RandomNumberGenerator>, n
     }
     let id = &team[rng.randi_range(0, team.len() as i32 - 1) as usize].0;
     if !crate::zz::deaths::forced(&mut brain, id) {
-        brain.call("force_target", vslice![id]);
+        brain.call("force_target", vslice![*id]);
     }
     true
 }

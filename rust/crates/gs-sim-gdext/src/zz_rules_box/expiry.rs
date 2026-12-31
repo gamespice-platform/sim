@@ -32,7 +32,7 @@ fn player(game: &mut Obj, fx: &VarDictionary) -> Option<Obj> {
 
 fn has(boxes: &mut Obj, who: &StringName, what: &str) -> bool {
     if BOXES.own(boxes) & 4 != 0 {
-        return boxes.call("_has", vslice![who, what]).booleanize();
+        return boxes.call("_has", vslice![*who, what]).booleanize();
     }
     rows(&boxes.get("effects")).iter().any(|row| {
         let fx = crate::any_dict::element(row);
@@ -183,7 +183,7 @@ pub(super) fn handler(effect: &mut Obj, boxes: &Obj, game: &mut Obj, fx: &VarDic
             }
         }
     } else if !stock(&BASE) {
-        effect.call("on_end", vslice![boxes, fx]);
+        effect.call("on_end", vslice![*boxes, *fx]);
     }
 }
 

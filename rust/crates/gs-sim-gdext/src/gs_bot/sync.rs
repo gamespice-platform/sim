@@ -673,7 +673,7 @@ pub(crate) fn errand(brain: &mut Obj, me: &Obj, world: &Obj, table: &Variant) ->
             return yes(
                 &mut pickup,
                 &k.hand_to,
-                vslice![brain.get(&k.mind), me, world],
+                vslice![brain.get(&k.mind), *me, *world],
             );
         }
         let Some(mut mind) = held::<crate::brain::GSSimBotMind>(brain, &k.mind) else {
@@ -821,7 +821,7 @@ fn hook_mask(k: &Names, brain: &mut Obj, marks: i64) -> i64 {
 pub(crate) fn marks_ok(brain: &mut Obj, world: &Obj, world_id: i64, marks: i64) -> i64 {
     if BRAIN.own(brain) & MARKS != 0 {
         return brain
-            .call("_marks_ok", vslice![world, world_id])
+            .call("_marks_ok", vslice![*world, world_id])
             .try_to()
             .unwrap_or(0);
     }

@@ -40,7 +40,7 @@ impl GSSimZzSlideView {
         {
             native.bind_mut().note_landing(motion, impact);
         } else {
-            motion.call("note_landing", &vslice![impact]);
+            motion.call("note_landing", vslice![impact]);
         }
     }
 
@@ -82,7 +82,7 @@ impl GSSimZzSlideView {
             return;
         };
         let mut tween = gun.create_tween();
-        let apply = self.to_gd().callable("apply").bind(&vslice![gun]);
+        let apply = self.to_gd().callable("apply").bind(vslice![gun]);
         let mut callback = tween.tween_callback(&apply);
         callback.set_delay(0.05);
     }

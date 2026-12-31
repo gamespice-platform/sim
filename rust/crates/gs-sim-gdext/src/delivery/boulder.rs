@@ -19,7 +19,7 @@ static ROAD: Stock = Stock::new(
 
 pub(super) fn drop(game: &mut Obj, route: &Variant, road: &mut Obj, site: &Variant, lead: f64) {
     if !GAME.extends(game) || GAME.own(game) != 0 {
-        game.call("_drop_boulder", vslice![route, road, site, lead]);
+        game.call("_drop_boulder", vslice![*route, *road, *site, lead]);
         return;
     }
     let Ok(site) = site.try_to::<VarDictionary>() else {
@@ -130,7 +130,7 @@ pub(super) fn drop(game: &mut Obj, route: &Variant, road: &mut Obj, site: &Varia
             }
         }
     }
-    game.emit_signal("boulder_dropped", vslice![route, at]);
+    game.emit_signal("boulder_dropped", vslice![*route, at]);
 }
 
 #[godot_api(secondary)]

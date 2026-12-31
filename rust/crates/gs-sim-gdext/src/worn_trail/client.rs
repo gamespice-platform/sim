@@ -28,7 +28,7 @@ static FLAT: Stock = Stock::new("gs_trail_emitter_2d.gd", &["set_trail"]);
 static SOLID: Stock = Stock::new("gs_trail_emitter.gd", &["set_trail", "_material"]);
 fn definition(reg: &Obj, id: &GString) -> Option<Obj> {
     if REGISTRY.own(reg) & 1 != 0 {
-        return reg.clone().call("get_def", vslice![id]).try_to().ok();
+        return reg.clone().call("get_def", vslice![*id]).try_to().ok();
     }
     reg.get("_defs")
         .to::<VarDictionary>()
@@ -78,7 +78,7 @@ fn texture(reg: &Obj, def: &Obj) -> Option<Gd<Texture2D>> {
 }
 fn waiting(client: &mut Obj, reg: &Obj, def: &Obj) -> bool {
     if CLIENT.own(client) & 4 != 0 {
-        return client.call("_awaiting_image", vslice![def]).booleanize();
+        return client.call("_awaiting_image", vslice![*def]).booleanize();
     }
     let id = def.get("id");
     let hooks = REGISTRY.own(reg);
@@ -109,7 +109,7 @@ fn waiting(client: &mut Obj, reg: &Obj, def: &Obj) -> bool {
         return false;
     }
     fetching.call("set", vslice![url, true]);
-    client.call_deferred("_fetch_image", vslice![def]);
+    client.call_deferred("_fetch_image", vslice![*def]);
     true
 }
 

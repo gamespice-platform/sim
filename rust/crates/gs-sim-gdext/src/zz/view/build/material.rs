@@ -40,7 +40,7 @@ fn load(path: &GString) -> Option<Gd<Texture2D>> {
         return Some(texture);
     }
     crate::zz_tick::global("GSHumanoidFigure")?
-        .call("load_texture", vslice![path])
+        .call("load_texture", vslice![*path])
         .try_to()
         .ok()
 }
@@ -79,7 +79,7 @@ fn normal(view: &Gd<Script>, body: &StringName, path: &GString) -> Variant {
     }
     let path = constant(view, "ZzPaths").try_to::<Obj>().ok().map_or_else(
         || path.clone(),
-        |mut paths| paths.call("rebase", vslice![path]).stringify(),
+        |mut paths| paths.call("rebase", vslice![*path]).stringify(),
     );
     let image = load(&path).to_variant();
     images.set(&name, &image);

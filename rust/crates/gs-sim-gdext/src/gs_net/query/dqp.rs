@@ -156,7 +156,7 @@ pub(super) fn body(
     sections: PackedStringArray,
 ) -> VarDictionary {
     if HOST.own(host) & 8 != 0 {
-        host.call("_build_body", vslice![request, sections]).to()
+        host.call("_build_body", vslice![*request, sections]).to()
     } else {
         source::body(host, request, sections)
     }

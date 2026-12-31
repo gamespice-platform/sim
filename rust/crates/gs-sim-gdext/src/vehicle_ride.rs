@@ -41,7 +41,7 @@ static SPAWNER: Stock = Stock::new(
 static DEF: Stock = Stock::new("gs_vehicle_def.gd", &["driver_seats", "get_seat", "tuning"]);
 pub(crate) fn seat_name(vehicle: &Obj, rider: &StringName) -> StringName {
     if VEHICLE.own(vehicle) & 2 != 0 {
-        return vehicle.clone().call("seat_of", vslice![rider]).to();
+        return vehicle.clone().call("seat_of", vslice![*rider]).to();
     }
     seat_held(vehicle, rider)
 }
@@ -83,7 +83,7 @@ pub(crate) fn at_the_wheel(vehicle: &Obj) -> StringName {
 fn seat(vehicle: &Obj, id: &StringName) -> Option<Obj> {
     let mut def = obj(vehicle, "def")?;
     if !id.is_empty() && DEF.own(&def) & 2 != 0 {
-        return def.call("get_seat", vslice![id]).try_to().ok();
+        return def.call("get_seat", vslice![*id]).try_to().ok();
     }
     if id.is_empty() && VEHICLE.own(vehicle) & 4 != 0 {
         return vehicle.clone().call("first_free_seat", &[]).try_to().ok();
@@ -109,7 +109,7 @@ fn turn_away(ride: &mut Obj, rider: &StringName, vehicle: &Variant, reason: &GSt
         "refusal_count",
         &(whole(ride, "refusal_count") + 1).to_variant(),
     );
-    ride.emit_signal("refused", vslice![rider, vehicle, reason]);
+    ride.emit_signal("refused", vslice![*rider, *vehicle, *reason]);
     Refused::new("forbidden", &reason.to_string(), String::new())
 }
 /// `_refuse`, the game's own when it has one. No vehicle is an empty id.
@@ -118,7 +118,7 @@ fn refusal(ride: &mut Obj, rider: &StringName, vehicle: Option<&Obj>, reason: &G
         .and_then(|v| obj(v, "def"))
         .map_or_else(|| StringName::new().to_variant(), |def| def.get("id"));
     if RIDE.own(ride) & 4 != 0 {
-        let told = ride.call("_refuse", vslice![rider, id, reason]);
+        let told = ride.call("_refuse", vslice![*rider, id, *reason]);
         let mut why = Refused::told(told.try_to::<Obj>().ok());
         why.message = reason.clone();
         return why;
@@ -143,9 +143,9 @@ fn note(
         call.call(&args.iter_shared().collect::<Vec<_>>());
     }
     if let Some(at) = at {
-        ride.emit_signal(signal, vslice![vehicle, rider, seat, at]);
+        ride.emit_signal(signal, vslice![*vehicle, *rider, *seat, at]);
     } else {
-        ride.emit_signal(signal, vslice![vehicle, rider, seat]);
+        ride.emit_signal(signal, vslice![*vehicle, *rider, *seat]);
     }
 }
 pub(crate) fn enter(
@@ -156,7 +156,7 @@ pub(crate) fn enter(
 ) -> Option<StringName> {
     if !RIDE.extends(ride) || RIDE.own(ride) & 1 != 0 {
         let result = ride
-            .call("enter", vslice![vehicle, rider, Variant::nil(), id])
+            .call("enter", vslice![*vehicle, *rider, Variant::nil(), *id])
             .try_to::<Obj>()
             .ok()?;
         return flag(&result, "ok").then(|| seat_name(vehicle, rider));
@@ -189,7 +189,7 @@ fn seated(
     }
     let check = ride.get("entry_check").to::<Callable>();
     if check.is_valid() {
-        let why = check.call(vslice![rider, vehicle]).stringify();
+        let why = check.call(vslice![*rider, *vehicle]).stringify();
         if !why.is_empty() {
             return Err(refusal(ride, rider, Some(vehicle), &why));
         }
@@ -253,7 +253,7 @@ fn clearance(
     node: &Gd<Node3D>,
 ) -> Result<Vector3, Refused> {
     if RIDE.own(ride) & 32 != 0 {
-        let told = ride.call("find_exit_position", vslice![vehicle, seat]);
+        let told = ride.call("find_exit_position", vslice![*vehicle, *seat]);
         return read(&told).map(|at| at.to());
     }
     place(ride, vehicle, seat, node)
@@ -285,7 +285,7 @@ fn place(
     query.set_shape(&capsule);
     query.set_collision_mask(whole(ride, "exit_mask") as u32);
     let excluded = if RIDE.own(ride) & 64 != 0 {
-        ride.call("_exclusions", vslice![vehicle]).to::<Array<Rid>>()
+        ride.call("_exclusions", vslice![*vehicle]).to::<Array<Rid>>()
     } else {
         aboard(ride, vehicle)
     };
@@ -326,7 +326,7 @@ fn can_leave(ride: &mut Obj, vehicle: &Obj) -> Result<(), Refused> {
     let tuning = tuning(vehicle);
     if RIDE.own(ride) & 16 != 0 {
         let tuning = tuning.map_or_else(Variant::nil, |t| t.to_variant());
-        let told = ride.call("may_exit", vslice![vehicle, tuning]);
+        let told = ride.call("may_exit", vslice![*vehicle, tuning]);
         return read(&told).map(|_| ());
     }
     may_leave(vehicle, tuning.as_ref())
@@ -367,7 +367,7 @@ fn leave(
     force: bool,
 ) -> Result<Variant, Refused> {
     if !RIDE.extends(ride) || RIDE.own(ride) & 2 != 0 {
-        let told = ride.call("exit", vslice![vehicle, rider, force]);
+        let told = ride.call("exit", vslice![*vehicle, *rider, force]);
         return read(&told);
     }
     unseated(ride, Some(vehicle), rider, force).map(|at| at.to_variant())
@@ -430,7 +430,7 @@ fn vehicle(spawner: &mut Obj, instance: i64) -> Option<Obj> {
 }
 pub(crate) fn command(spawner: &mut Obj, instance: i64, rider: &StringName, command: &Variant) {
     if !SPAWNER.extends(spawner) || SPAWNER.own(spawner) & 1 != 0 {
-        spawner.call("set_command", vslice![instance, rider, command]);
+        spawner.call("set_command", vslice![instance, *rider, *command]);
         return;
     }
     let _ = ordered(spawner, instance, rider, command);

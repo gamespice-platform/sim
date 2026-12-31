@@ -181,7 +181,7 @@ fn team(
         .to_string()
         .to_uppercase();
     if hooks & 1 != 0 {
-        label = hud.call("_side_tag", vslice![side]).stringify().to_string();
+        label = hud.call("_side_tag", vslice![*side]).stringify().to_string();
     } else if let Some(ctf) = ctf
         && let Some(flag) = flags.iter().find(|f| super::objectives::home(f) == id)
     {
@@ -199,7 +199,7 @@ fn team(
         }
     }
     let score = if hooks & 2 != 0 {
-        hud.call("_side_score", vslice![side]).to::<i64>()
+        hud.call("_side_score", vslice![*side]).to::<i64>()
     } else if let Some(ctf) = ctf {
         ctf.get("scores")
             .to::<AnyDictionary>()

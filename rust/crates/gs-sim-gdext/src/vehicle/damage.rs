@@ -76,7 +76,7 @@ fn impact(model: &Obj, at: Vector3, dv: f64) -> Events {
         if DAMAGE.own(model) & 2 != 0 {
             let changes = model
                 .clone()
-                .call("hit_wheel", &vslice![i as i64, speed])
+                .call("hit_wheel", vslice![i as i64, speed])
                 .to::<Events>();
             for event in changes.iter_shared() {
                 out.push(&event);
@@ -133,14 +133,14 @@ fn wheel_hit(model: &Obj, mut wheel: Obj, index: usize, dv: f64, out: &mut Event
 
 pub(super) fn hit(model: &mut Obj, at: Vector3, dv: f64) -> Events {
     if !DAMAGE.extends(model) || DAMAGE.own(model) & 5 != 0 {
-        return model.call("hit", &vslice![at, dv]).to();
+        return model.call("hit", vslice![at, dv]).to();
     }
     impact(model, at, dv)
 }
 
 pub(super) fn land(model: &mut Obj, index: usize, dv: f64) -> Events {
     if !DAMAGE.extends(model) || DAMAGE.own(model) & 2 != 0 {
-        return model.call("hit_wheel", &vslice![index as i64, dv]).to();
+        return model.call("hit_wheel", vslice![index as i64, dv]).to();
     }
     let mut out = Events::new();
     if let Some(wheel) = wheels(model).get(index) {

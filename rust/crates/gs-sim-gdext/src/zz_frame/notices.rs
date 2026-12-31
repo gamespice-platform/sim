@@ -98,7 +98,7 @@ fn moment(
     if crate::zz_own::says_again(&cam, &["note_moment"]) {
         cam.call(
             "note_moment",
-            vslice![subject, what, "THE LAST STAND", weapon],
+            vslice![subject, what, "THE LAST STAND", *weapon],
         );
         return;
     }

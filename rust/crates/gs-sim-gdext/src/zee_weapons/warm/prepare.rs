@@ -30,7 +30,7 @@ pub(super) fn request(warm: &Warm, arts: &AnyArray) {
             if pending.contains_key(&real) || loader.has_cached(&real) || !loader.exists(&real) {
                 continue;
             }
-            let status = loader.call("load_threaded_request", &vslice![real, "", true]);
+            let status = loader.call("load_threaded_request", vslice![real, "", true]);
             if status.to::<i64>() == 0 {
                 pending.set(&real, true);
             }
@@ -59,7 +59,7 @@ pub(super) fn ready(warm: &Warm, art: &Obj) -> bool {
         pending.remove(&real);
         if status == ThreadLoadStatus::LOADED {
             let held = loader.load_threaded_get(&real);
-            warm.get("_held").call("append", &vslice![held]);
+            warm.get("_held").call("append", vslice![held]);
         }
     }
     true
@@ -104,7 +104,7 @@ fn collect(root: Gd<Node>, rows: &mut VarArray) {
         if node.is_class("GPUParticles3D") {
             add(node.get("process_material"));
             for i in 0..node.get("draw_passes").to::<i64>() {
-                add(node.call("get_draw_pass_mesh", &vslice![i]));
+                add(node.call("get_draw_pass_mesh", vslice![i]));
             }
         } else if node.is_class("CPUParticles3D") {
             add(node.get("mesh"));
@@ -157,7 +157,7 @@ fn draw(warm: &mut Warm, rows: VarArray, play: bool) {
                 }
             }
         } else {
-            gate.call("warm_up", &vslice![rows]);
+            gate.call("warm_up", vslice![rows]);
         }
         return;
     }
@@ -174,7 +174,7 @@ fn draw(warm: &mut Warm, rows: VarArray, play: bool) {
     stage.set("follow_camera", &true.to_variant());
     stage.set("budget_msec", &warm.get("play_slice_msec"));
     stage.set("dear_decay", &1.0f64.to_variant());
-    stage.call("add_items", &vslice![rows]);
+    stage.call("add_items", vslice![rows]);
     camera.add_child(&stage);
     stage.call("start", &[]);
     warm.set("_play_warm", &stage.to_variant());
@@ -236,7 +236,7 @@ pub(super) fn step(warm: &mut Warm, until: u64) {
     let complete = if let Ok(mut native) = job.try_to::<Gd<GSSimSightJob>>() {
         native.bind_mut().step(budget)
     } else {
-        job.call("step", &vslice![budget]).booleanize()
+        job.call("step", vslice![budget]).booleanize()
     };
     let elapsed = (Time::singleton().get_ticks_usec() - began) as i64;
     let worst = warm.get("_worst_step_usec").to::<i64>().max(elapsed);

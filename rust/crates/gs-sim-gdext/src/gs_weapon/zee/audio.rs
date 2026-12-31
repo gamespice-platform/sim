@@ -55,7 +55,7 @@ pub(crate) fn class(id: &StringName, kind: &StringName) -> StringName {
         let provider = sound.get("art_provider").try_to::<Obj>().ok();
         let class = match provider {
             Some(provider) if !PROVIDER.extends(&provider) || PROVIDER.own(&provider) != 0 => {
-                provider.clone().call("sound_class", &vslice![id]).to()
+                provider.clone().call("sound_class", vslice![*id]).to()
             }
             _ => table(&sound, "WEAPONS")
                 .get(id)
@@ -146,11 +146,11 @@ fn say(fx: &mut Gd<Node3D>, stream: Option<Stream>, at: Vector3, db: f64) {
     }
     let Some(stream) = stream else { return };
     if AUDIO.own(fx) & 64 != 0 {
-        fx.call("_play", &vslice![stream, at, db]);
+        fx.call("_play", vslice![stream, at, db]);
         return;
     }
     let Some(mut voice) = voice(fx) else { return };
-    fx.emit_signal("heard", &vslice![stream]);
+    fx.emit_signal("heard", vslice![stream]);
     voice.set_bus(&fx.get("bus").to::<StringName>());
     voice.set_stream(&stream);
     voice.set_volume_db((fx.get("volume_db").to::<f64>() + db) as f32);
@@ -218,7 +218,7 @@ fn layered(
     at: Vector3,
 ) -> bool {
     if AUDIO.own(fx) & 1024 != 0 {
-        return fx.call("_layered", &vslice![id, kind, at]).booleanize();
+        return fx.call("_layered", vslice![*id, *kind, at]).booleanize();
     }
     if !fx.get("layered_shots").booleanize() || !fx.is_inside_tree() {
         return false;
@@ -271,7 +271,7 @@ fn layered(
     static LAYERS: Stock = Stock::new("zee_shot_layers.gd", &["fire"]);
     if !LAYERS.extends(&layers) || LAYERS.own(&layers) != 0 {
         return layers
-            .call("fire", &vslice![class, at, listener])
+            .call("fire", vslice![*class, at, listener])
             .booleanize();
     }
     fire_class(&layers, class, at, listener)
@@ -311,14 +311,14 @@ fn fire_class(layers: &Gd<Node>, class: &StringName, at: Vector3, listener: Vect
         return crate::shot_report::fire_layers(&player, &id, at, class == "suppressed", 0.0);
     }
     player
-        .call("fire", &vslice![id, at, class == "suppressed"])
+        .call("fire", vslice![id, at, class == "suppressed"])
         .try_to::<Gd<Object>>()
         .is_ok_and(|result| result.get("ok").booleanize() && result.get("value").to::<i64>() > 0)
 }
 
 pub(super) fn report(fx: &mut Gd<Node3D>, id: &StringName, kind: &StringName, at: Vector3) {
     if !stock(fx, 512) {
-        fx.call("_report", &vslice![id, kind, at]);
+        fx.call("_report", vslice![*id, *kind, at]);
         return;
     }
     if !fx.get("sounds").booleanize() || kind == "none" {
@@ -330,13 +330,13 @@ pub(super) fn report(fx: &mut Gd<Node3D>, id: &StringName, kind: &StringName, at
         .is_ok_and(|roof| roof.get("roofed").booleanize());
     if let Ok(host) = fx.get("shot_sound").try_to::<Callable>()
         && host.is_valid()
-        && host.call(&vslice![id, kind, at, indoors]).booleanize()
+        && host.call(vslice![*id, *kind, at, indoors]).booleanize()
     {
         return;
     }
     let class = class(id, kind);
     if layered(fx, id, kind, &class, at) {
-        fx.emit_signal("heard", &vslice![single(id, &class)]);
+        fx.emit_signal("heard", vslice![single(id, &class)]);
         return;
     }
     let far = if crate::shot_play::away(fx, at).is_some_and(|d| d > 60.0)
@@ -356,7 +356,7 @@ pub(super) fn report(fx: &mut Gd<Node3D>, id: &StringName, kind: &StringName, at
     };
     say(fx, far.or_else(|| single(id, &class)), at, 0.0);
     if !stock(fx, 2048) {
-        fx.call("_play_tail", &vslice![id, kind, at]);
+        fx.call("_play_tail", vslice![*id, *kind, at]);
         return;
     }
     tail(fx, &class, indoors, at)
@@ -373,7 +373,7 @@ fn tail(fx: &mut Gd<Node3D>, class: &StringName, indoors: bool, at: Vector3) {
     let roll = randi() as i64;
     let stream = if picker.is_valid() {
         picker
-            .call(&vslice![class, indoors, roll])
+            .call(vslice![*class, indoors, roll])
             .try_to::<Stream>()
             .ok()
     } else if indoors {
@@ -402,7 +402,7 @@ pub(super) fn impact(fx: &mut Gd<Node3D>, at: Vector3, db: f64) {
 
 pub(super) fn casing(fx: &mut Gd<Node3D>, at: Vector3, delay: f64) {
     if !stock(fx, 4096) {
-        fx.call("_schedule_casing", &vslice![at, delay]);
+        fx.call("_schedule_casing", vslice![at, delay]);
         return;
     }
     let now = Time::singleton().get_ticks_msec() as i64;
@@ -419,7 +419,7 @@ pub(super) fn casing(fx: &mut Gd<Node3D>, at: Vector3, delay: f64) {
             && fx.is_inside_tree()
         {
             if AUDIO.own(&fx) & 8192 != 0 {
-                fx.call("_play_casing", &vslice![at]);
+                fx.call("_play_casing", vslice![at]);
             } else {
                 play_case(&mut fx, at);
             }
@@ -490,7 +490,7 @@ impl GSSimRigHooks {
         let class = class(&id, &kind);
         let played = layered(&mut fx, &id, &kind, &class, at);
         if played {
-            fx.emit_signal("heard", &vslice![single(&id, &class)]);
+            fx.emit_signal("heard", vslice![single(&id, &class)]);
         }
         played
     }

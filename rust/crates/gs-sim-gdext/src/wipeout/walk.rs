@@ -234,7 +234,7 @@ pub(super) fn advance(
     }
     let gathered = native.gather(players, stage, tick, delta);
     rows.set("on", &gathered.at(0));
-    rows.call("tick", &vslice![tick, delta]);
+    rows.call("tick", vslice![tick, delta]);
     Some(gathered)
 }
 
@@ -254,7 +254,7 @@ pub(super) fn covered(game: &Obj, tick: i64, delta: f64) {
             continue;
         }
         if PLAYER.own(&player) & 8 != 0 || !PLAYER.extends(&player) {
-            player.call("simulate", &vslice![tick, delta]);
+            player.call("simulate", vslice![tick, delta]);
             continue;
         }
         if let Some(native) = child(&player, "_solo_after")

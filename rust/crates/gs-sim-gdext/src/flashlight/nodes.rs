@@ -59,7 +59,7 @@ pub(crate) fn apply(lamp: &mut Obj, next: bool, click: bool) {
             }
         }
     }
-    lamp.emit_signal("toggled", &vslice![next]);
+    lamp.emit_signal("toggled", vslice![next]);
 }
 
 pub(crate) fn toggle(lamp: &mut Obj) -> bool {
@@ -85,7 +85,7 @@ fn request(lamp: &mut Obj, want: bool) -> bool {
         return false;
     }
     if !field(lamp, "authoritative") {
-        lamp.emit_signal("switch_requested", &vslice![want]);
+        lamp.emit_signal("switch_requested", vslice![want]);
     }
     apply(lamp, want, true);
     true

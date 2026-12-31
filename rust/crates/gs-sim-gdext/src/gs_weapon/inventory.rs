@@ -64,13 +64,13 @@ pub(crate) fn catalogue_def(cat: &mut Obj, weapon: &StringName) -> Option<Obj> {
             .try_to()
             .ok();
     }
-    cat.call("get_def", &vslice![weapon]).try_to().ok()
+    cat.call("get_def", vslice![*weapon]).try_to().ok()
 }
 
 pub(crate) fn carries(arsenal: &mut Obj, id: &StringName) -> bool {
     static CARRIES: Stock = Stock::new("gs_weapon_arsenal.gd", &["carries", "_shelf_has"]);
     if !CARRIES.extends(arsenal) || CARRIES.own(arsenal) != 0 {
-        return arsenal.call("carries", &vslice![id]).booleanize();
+        return arsenal.call("carries", vslice![*id]).booleanize();
     }
     let mut has = false;
     carry::visit(arsenal, |_, slot| {
@@ -90,7 +90,7 @@ pub(crate) fn front(arsenal: &Obj, number: i64) -> Option<Obj> {
 
 pub(super) fn shelf(arsenal: &mut Obj, number: i64) -> AnyArray {
     if custom(arsenal, 512) {
-        return arsenal.call("_shelf_of", &vslice![number]).to();
+        return arsenal.call("_shelf_of", vslice![number]).to();
     }
     let mut shelves = arsenal.get("_shelf").to::<VarDictionary>();
     if let Some(back) = shelves.get(number) {
@@ -132,22 +132,22 @@ fn empty_pool(arsenal: &mut Obj, pool: &StringName) -> i64 {
     let mut ammo = arsenal.get("_ammo").to::<Obj>();
     let have = carry::counts(arsenal, pool).0;
     if !AMMO.extends(&ammo) || AMMO.own(&ammo) != 0 {
-        let taken = ammo.call("take", &vslice![pool, have]).to();
-        let left = ammo.call("count", &vslice![pool]);
-        arsenal.emit_signal("ammo_changed", &vslice![pool, left]);
+        let taken = ammo.call("take", vslice![*pool, have]).to();
+        let left = ammo.call("count", vslice![*pool]);
+        arsenal.emit_signal("ammo_changed", vslice![*pool, left]);
         return taken;
     }
     ammo.get("_pools").to::<VarDictionary>().set(pool, 0);
     if have != 0 {
         lanes::bump(ammo.get("revision_box").to())
     }
-    arsenal.emit_signal("ammo_changed", &vslice![pool, 0]);
+    arsenal.emit_signal("ammo_changed", vslice![*pool, 0]);
     have
 }
 
 pub(crate) fn drop_slot(arsenal: &mut Obj, number: i64, keep: &AnyArray) -> VarDictionary {
     if custom(arsenal, 8) {
-        return arsenal.call("drop_from_slot", &vslice![number, keep]).to();
+        return arsenal.call("drop_from_slot", vslice![number, *keep]).to();
     }
     let Some(held) = front(arsenal, number) else {
         return VarDictionary::new();
@@ -190,12 +190,12 @@ pub(crate) fn drop_slot(arsenal: &mut Obj, number: i64, keep: &AnyArray) -> VarD
             arsenal.set("_holstering", &false.to_variant());
             arsenal.set("_switch_done_tick", &(-1i64).to_variant());
             if to.is_some() {
-                arsenal.emit_signal("switched", &vslice![number, number]);
+                arsenal.emit_signal("switched", vslice![number, number]);
             }
         }
         arsenal.emit_signal("carried_changed", &[]);
     } else if custom(arsenal, 64) {
-        arsenal.call("take", &vslice![number]);
+        arsenal.call("take", vslice![number]);
     } else {
         carry::remove(arsenal, number);
     }
@@ -223,7 +223,7 @@ pub(crate) fn drop_slot(arsenal: &mut Obj, number: i64, keep: &AnyArray) -> VarD
 
 pub(crate) fn drop_current(arsenal: &mut Obj, keep: &AnyArray) -> VarDictionary {
     if custom(arsenal, 4) {
-        return arsenal.call("drop_current", &vslice![keep]).to();
+        return arsenal.call("drop_current", vslice![*keep]).to();
     }
     let current = arsenal.get("_current").to();
     drop_slot(arsenal, current, keep)
@@ -231,7 +231,7 @@ pub(crate) fn drop_current(arsenal: &mut Obj, keep: &AnyArray) -> VarDictionary 
 
 pub(crate) fn bring_to_hand(arsenal: &mut Obj, number: i64) {
     if custom(arsenal, 32) {
-        arsenal.call("bring_to_hand", &vslice![number]);
+        arsenal.call("bring_to_hand", vslice![number]);
     } else if front(arsenal, number).is_some() {
         carry::force(arsenal, number)
     }
@@ -239,7 +239,7 @@ pub(crate) fn bring_to_hand(arsenal: &mut Obj, number: i64) {
 
 pub(crate) fn apply_dropped(arsenal: &mut Obj, state: &VarDictionary) {
     if custom(arsenal, 16) {
-        arsenal.call("apply_dropped", &vslice![state]);
+        arsenal.call("apply_dropped", vslice![*state]);
         return;
     }
     let id = state
@@ -317,7 +317,7 @@ fn success(arsenal: &Obj, value: &Obj) -> Obj {
 
 fn fail(arsenal: &Obj, code: &str, message: &str, detail: &str) -> Obj {
     result(arsenal)
-        .call("fail", &vslice![code, message, detail])
+        .call("fail", vslice![code, message, detail])
         .to()
 }
 
@@ -478,7 +478,7 @@ impl GSSimArsenalTurn {
 
 fn make(arsenal: &mut Obj, id: &StringName) -> Obj {
     if custom(arsenal, 2) {
-        return arsenal.call("_behaviour_for", &vslice![id]).to();
+        return arsenal.call("_behaviour_for", vslice![*id]).to();
     }
     let mut cat = arsenal.get("catalogue").to::<Obj>();
     let kept = if arsenal.get("reuse_behaviours").booleanize() {
@@ -491,7 +491,7 @@ fn make(arsenal: &mut Obj, id: &StringName) -> Obj {
         None
     };
     let Some(def) = definition(arsenal, id) else {
-        return cat.call("instantiate", &vslice![id, arsenal]).to();
+        return cat.call("instantiate", vslice![*id, *arsenal]).to();
     };
     instantiate(arsenal, id, &def, kept)
 }
@@ -525,7 +525,7 @@ pub(super) fn instantiate(arsenal: &mut Obj, id: &StringName, def: &Obj, kept: O
             script.to_variant()
         }
         None => {
-            let res = cat.call("_script_for", &vslice![def]).to::<Obj>();
+            let res = cat.call("_script_for", vslice![*def]).to::<Obj>();
             if !res.get("ok").booleanize() {
                 return res;
             }
@@ -542,7 +542,7 @@ pub(super) fn instantiate(arsenal: &mut Obj, id: &StringName, def: &Obj, kept: O
         kept
     } else {
         if !CATALOGUE.extends(&cat) || CATALOGUE.own(&cat) & 4 != 0 {
-            return cat.call("instantiate", &vslice![id, arsenal, def]).to();
+            return cat.call("instantiate", vslice![*id, *arsenal, *def]).to();
         }
         let made = script.to::<Obj>().call("new", &[]);
         let Some(b) = made.try_to::<Obj>().ok().filter(|b| BEHAVIOUR.extends(b)) else {
@@ -556,7 +556,7 @@ pub(super) fn instantiate(arsenal: &mut Obj, id: &StringName, def: &Obj, kept: O
         b
     };
     if BEHAVIOUR.own(&behaviour) != 0 {
-        behaviour.call("setup", &vslice![def, arsenal]);
+        behaviour.call("setup", vslice![*def, *arsenal]);
     } else {
         behaviour.set("def", &def.to_variant());
         behaviour.set("arsenal", &arsenal.to_variant());
@@ -567,7 +567,7 @@ pub(super) fn instantiate(arsenal: &mut Obj, id: &StringName, def: &Obj, kept: O
 fn set_cap(arsenal: &Obj, pool: &StringName, cap: i64) {
     let mut ammo = arsenal.get("_ammo").to::<Obj>();
     if AMMO.own(&ammo) != 0 || !AMMO.extends(&ammo) {
-        ammo.call("set_cap", &vslice![pool, cap]);
+        ammo.call("set_cap", vslice![*pool, cap]);
         return;
     }
     let (have, old) = carry::counts(arsenal, pool);
@@ -596,7 +596,7 @@ fn stow(arsenal: &mut Obj, number: i64, id: &StringName, held: &Obj) -> bool {
     };
     let count = if custom(arsenal, 128) {
         arsenal
-            .call("weapons_in", &vslice![number])
+            .call("weapons_in", vslice![number])
             .to::<AnyArray>()
             .len()
     } else {
@@ -607,7 +607,7 @@ fn stow(arsenal: &mut Obj, number: i64, id: &StringName, held: &Obj) -> bool {
     }
     if custom(arsenal, 1024) {
         return !arsenal
-            .call("_shelf_has", &vslice![number, id])
+            .call("_shelf_has", vslice![number, *id])
             .booleanize();
     }
     !shelf(arsenal, number)
@@ -620,7 +620,7 @@ fn swap(arsenal: &mut Obj, number: i64, id: &StringName, held: Obj, stow: bool) 
         let mut back = shelf(arsenal, number).to_variant().to::<VarArray>();
         back.push(&held.to_variant());
     } else if custom(arsenal, 2048) {
-        arsenal.call("_shelf_drop", &vslice![number, id]);
+        arsenal.call("_shelf_drop", vslice![number, *id]);
     } else {
         let mut back = shelf(arsenal, number);
         let old = back.iter_shared().find(|v| slot_id(&v.to()) == *id);
@@ -632,7 +632,7 @@ fn swap(arsenal: &mut Obj, number: i64, id: &StringName, held: Obj, stow: bool) 
 
 pub(crate) fn give(arsenal: &mut Obj, id: &StringName, full: bool) -> Obj {
     if custom(arsenal, 1) {
-        return arsenal.call("give", &vslice![id, full]).to();
+        return arsenal.call("give", vslice![*id, full]).to();
     }
     if !arsenal.get("_ready_for_use").booleanize() {
         return fail(arsenal, "state", "setup() has not been called.", "");

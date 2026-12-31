@@ -22,7 +22,7 @@ fn stock(call: &Callable, name: &str, mask: u32) -> Option<Obj> {
 }
 
 fn warn(guns: &mut Obj, text: &str) {
-    guns.call("_say_once", &vslice![text]);
+    guns.call("_say_once", vslice![text]);
 }
 
 /// A player table changed. Rebuild the exporter with the existing callbacks,
@@ -30,7 +30,7 @@ fn warn(guns: &mut Obj, text: &str) {
 pub(super) fn bind(guns: &mut Obj, state: &Obj) -> bool {
     static GUNS: Stock = Stock::new("fc_rust_weapons.gd", &["_bind", "_new_guns"]);
     if !GUNS.extends(guns) || GUNS.own(guns) != 0 {
-        return guns.call("_bind", &vslice![state]).booleanize();
+        return guns.call("_bind", vslice![*state]).booleanize();
     }
     let Some(world) = object(guns, "_world") else {
         return false;
@@ -75,7 +75,7 @@ pub(super) fn bind(guns: &mut Obj, state: &Obj) -> bool {
     } else {
         world
             .clone()
-            .call("bind_players", &vslice![state])
+            .call("bind_players", vslice![*state])
             .booleanize()
     };
     if !bound {
@@ -95,7 +95,7 @@ pub(super) fn bind(guns: &mut Obj, state: &Obj) -> bool {
 
 pub(super) fn seat_player(guns: &mut Obj, id: i64, player: &Variant) {
     if !GUNS.extends(guns) || GUNS.own(guns) & 1 != 0 {
-        guns.call("_seat", &vslice![id, player]);
+        guns.call("_seat", vslice![id, *player]);
         return;
     }
     let Ok(player) = player.try_to::<Obj>() else {
@@ -108,13 +108,13 @@ pub(super) fn seat_player(guns: &mut Obj, id: i64, player: &Variant) {
     if !yes(&arsenal.get("_ready_for_use")) {
         return;
     }
-    guns.get("_tried").call("set", &vslice![id, arsenal]);
+    guns.get("_tried").call("set", vslice![id, arsenal]);
     let players = guns.get("_players");
     let Some(mut exporter) = object(guns, "_guns") else {
         return;
     };
-    if players.call("has", &vslice![id]).booleanize() {
-        players.call("erase", &vslice![id]);
+    if players.call("has", vslice![id]).booleanize() {
+        players.call("erase", vslice![id]);
         seat::unseat(&mut exporter, id);
     }
     if !yes(&player.get("rust_lamp")) {
@@ -143,9 +143,9 @@ pub(super) fn seat_player(guns: &mut Obj, id: i64, player: &Variant) {
         );
         return;
     }
-    players.call("set", &vslice![id, player]);
+    players.call("set", vslice![id, player]);
     if !seat::seat(&mut exporter, id, &arsenal) {
-        players.call("erase", &vslice![id]);
+        players.call("erase", vslice![id]);
     }
 }
 
@@ -154,7 +154,7 @@ fn wall_row(walls: &Obj, rules: &Obj, id: &StringName) -> PackedFloat64Array {
         return PackedFloat64Array::new();
     }
     if WALLS.own(walls) & 2 != 0 {
-        return walls.clone().call("row", &vslice![rules, id]).to();
+        return walls.clone().call("row", vslice![*rules, *id]).to();
     }
     let wall = ads::wall(rules, id).to::<VarDictionary>();
     let value = |key: &str| wall.at(key).to::<f64>();
@@ -177,11 +177,11 @@ pub(crate) fn extend(call: &Callable, def: &Obj, row: &mut VarDictionary) -> boo
     };
     let id = def.get("id").to::<StringName>();
     let numbers = guns.get("_numbers");
-    let number = if numbers.call("has", &vslice![id]).booleanize() {
-        numbers.call("get", &vslice![id]).to::<i64>()
+    let number = if numbers.call("has", vslice![id]).booleanize() {
+        numbers.call("get", vslice![id]).to::<i64>()
     } else {
         let number = numbers.call("size", &[]).to::<i64>() + 1;
-        numbers.call("set", &vslice![id, number]);
+        numbers.call("set", vslice![id, number]);
         number
     };
     row.set("id", number);
@@ -345,7 +345,7 @@ fn send_walls(guns: &Obj, id: i64, player: &Obj) {
         );
         return;
     }
-    walls.call("send", &vslice![id, rig, arsenal, indices]);
+    walls.call("send", vslice![id, rig, arsenal, indices]);
 }
 
 pub(crate) fn rig_out(

@@ -123,7 +123,7 @@ pub(crate) fn downed_slot(
     }
     let choice = if crate::zz_own::says_again(rules, &["choose_weapon"]) {
         rules
-            .call("choose_weapon", &vslice![secondary != 0, primary != 0])
+            .call("choose_weapon", vslice![secondary != 0, primary != 0])
             .to::<StringName>()
     } else {
         let mode = rules.get("weapon_mode").to::<StringName>();
@@ -192,7 +192,7 @@ fn simulate_rig(rig: &mut Gd<Object>, command: Gd<Object>, tick: i64) -> Variant
         );
         return out.to_variant();
     }
-    rig.call("simulate_tick", &vslice![command, tick])
+    rig.call("simulate_tick", vslice![command, tick])
 }
 
 fn get_int(of: &Gd<Object>, name: &str) -> i64 {
@@ -363,7 +363,7 @@ impl GSSimZzHands {
             );
             #[cfg(not(feature = "weapon"))]
             let found: VarDictionary = drops
-                .call("prompt_for", &vslice![arsenal, eye, aim, team])
+                .call("prompt_for", vslice![arsenal, eye, aim, team])
                 .try_to()
                 .unwrap_or_default();
             if let Some(weapon) = found.get("weapon") {
@@ -392,7 +392,7 @@ impl GSSimZzHands {
         } else {
             key.call(
                 "step",
-                &vslice![drops, arsenal, eye, aim, id, held, delta, team],
+                vslice![drops, arsenal, eye, aim, id, held, delta, team],
             )
             .booleanize()
         };

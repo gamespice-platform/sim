@@ -361,7 +361,7 @@ fn key(fit: Option<&Obj>) -> GString {
 pub(crate) fn set(model: &mut Obj, fit: Option<Obj>, world: bool) {
     let hook = if world { &WORLD } else { &VIEW };
     if !hook.extends(model) || hook.own(model) & 1 != 0 {
-        model.call("set_fitting", &vslice![fit]);
+        model.call("set_fitting", vslice![fit]);
         return;
     }
     stock(model, fit, world)
@@ -471,7 +471,7 @@ fn stock(model: &mut Obj, fit: Option<Obj>, world: bool) {
                 })
                 .unwrap_or(Transform3D::IDENTITY);
             if PROPS.own(props) & 2 != 0 {
-                props.call("use_own", &vslice![mag, rest]);
+                props.call("use_own", vslice![mag, rest]);
             } else {
                 props.set("_own", &mag.to_variant());
                 if let Some(own) = mag {
@@ -495,7 +495,7 @@ fn stock(model: &mut Obj, fit: Option<Obj>, world: bool) {
         super::mount::show(model, false);
     }
     let muzzle: Vector3 = if own & 8 != 0 {
-        model.call("_measure_muzzle", &vslice![art]).to()
+        model.call("_measure_muzzle", vslice![art]).to()
     } else {
         measure(model, &art)
     };

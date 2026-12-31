@@ -39,7 +39,7 @@ fn ask(bridge: &Obj, kind: i64, writer: Writer) {
 }
 pub(super) fn body(bridge: &mut Obj, monster: &Obj) -> PackedByteArray {
     if SERVER.own(bridge) & 1 != 0 {
-        return bridge.call("_join_body", vslice![monster]).to();
+        return bridge.call("_join_body", vslice![*monster]).to();
     }
     let id = whole(monster, "id");
     let mut w = Writer::new();
@@ -64,7 +64,7 @@ pub(super) fn body(bridge: &mut Obj, monster: &Obj) -> PackedByteArray {
 }
 fn announce(bridge: &mut Obj, monster: &Obj) {
     if SERVER.own(bridge) & 2 != 0 {
-        bridge.call("_announce", vslice![monster]);
+        bridge.call("_announce", vslice![*monster]);
         return;
     }
     let body = body(bridge, monster);

@@ -78,7 +78,7 @@ fn reset(view: &mut Gd<Node3D>) {
     #[cfg(feature = "world_hold")]
     if let Ok(mut overlay) = view.get("_overlay").try_to::<Gd<Node>>() {
         if OVERLAY.own(&overlay) != 0 {
-            overlay.call("update", &vslice![false, Variant::nil()]);
+            overlay.call("update", vslice![false, Variant::nil()]);
         } else {
             crate::weapon_fx::overlay::update_pass(&overlay, false, None);
         }
@@ -115,7 +115,7 @@ fn release(screen: &Gd<Node>, rig: &Gd<Node3D>, due: i64) {
             ) else {
                 return;
             };
-            if !screen.get("_rigs").call("has", &vslice![rig]).booleanize() {
+            if !screen.get("_rigs").call("has", vslice![rig]).booleanize() {
                 return;
             }
             if (Time::singleton().get_ticks_msec() as i64) < due {
@@ -128,11 +128,11 @@ fn release(screen: &Gd<Node>, rig: &Gd<Node3D>, due: i64) {
 }
 pub(super) fn park(screen: &mut Gd<Node>, mut rig: Gd<Node3D>) {
     if SWAP.own(screen) & 2 != 0 {
-        screen.call("_park_rig", &vslice![rig]);
+        screen.call("_park_rig", vslice![rig]);
         return;
     }
     if VIEW_RESET.own(&rig) & 2 != 0 {
-        rig.call("aim", &vslice![false]);
+        rig.call("aim", vslice![false]);
     } else {
         rig.set("_aim_held", &false.to_variant());
     }
@@ -147,7 +147,7 @@ pub(super) fn park(screen: &mut Gd<Node>, mut rig: Gd<Node3D>) {
         screen.add_child_ex(&rig).force_readable_name(true).done();
     }
     let pool = screen.get("_rigs");
-    pool.call("append", &vslice![rig]);
+    pool.call("append", vslice![rig]);
     if let Ok(overlay) = rig.get("_overlay").try_to::<Gd<Node>>()
         && let Some(settings) = overlay.get_script()
     {
@@ -179,7 +179,7 @@ pub(super) fn swap(
 ) -> bool {
     let own = SWAP.own(screen);
     if !stock && own & 1 != 0 {
-        return screen.call("_swap_rig", vslice![id]).booleanize();
+        return screen.call("_swap_rig", vslice![*id]).booleanize();
     }
     if !screen
         .get("_replay_hitch")
@@ -208,7 +208,7 @@ pub(super) fn swap(
             return None;
         }
         let holds = if own & 4 != 0 {
-            screen.call("_holds_current", vslice![rig, id]).booleanize()
+            screen.call("_holds_current", vslice![rig, *id]).booleanize()
         } else {
             let held = if VIEW_RESET.own(&rig) & 4 != 0 {
                 rig.call("equipped", &[])
@@ -223,7 +223,7 @@ pub(super) fn swap(
     let Some((i, mut rig)) = found else {
         return false;
     };
-    pool.call("remove_at", &vslice![i as i64]);
+    pool.call("remove_at", vslice![i as i64]);
     let callback = screen
         .get("_replay_hands")
         .try_to::<Callable>()

@@ -38,7 +38,7 @@ pub(crate) fn ready(m: &Obj, team: i64) -> bool {
 pub(crate) fn publish(muster: &mut Obj, objective: &Obj, contacts: Variant, now: f64) {
     let hooks = MUSTER.own(muster);
     if hooks & 16 != 0 {
-        muster.call("update", &vslice![objective, contacts, now]);
+        muster.call("update", vslice![*objective, contacts, now]);
         return;
     }
     if !muster.get("enabled").booleanize() {
@@ -76,7 +76,7 @@ pub(crate) fn flag(
     if OBJECTIVE.own(o) & 256 != 0 {
         o.call(
             "set_flag",
-            &vslice![team, home, at, carrier, state, capture],
+            vslice![team, home, at, carrier, state, capture],
         );
         return;
     }
@@ -156,7 +156,7 @@ fn stages(muster: &mut Obj, objective: &mut Obj) -> Vec<(i32, Vector3, Vector3, 
         };
         let here = home(objective, team);
         let enemy = if own & 4 != 0 {
-            objective.call("enemy_of", &vslice![team, here]).to::<i32>()
+            objective.call("enemy_of", vslice![team, here]).to::<i32>()
         } else {
             let mut best = f32::INFINITY;
             let mut other = -1;
@@ -180,7 +180,7 @@ fn stages(muster: &mut Obj, objective: &mut Obj) -> Vec<(i32, Vector3, Vector3, 
                 Vector3::INF
             }
         } else {
-            muster.call("stage_of", &vslice![objective, team]).to()
+            muster.call("stage_of", vslice![*objective, team]).to()
         };
         let away = if own & 8 != 0 {
             objective

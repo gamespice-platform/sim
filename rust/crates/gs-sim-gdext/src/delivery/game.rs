@@ -137,10 +137,10 @@ pub(crate) fn step(game: &mut Obj, delta: f64) {
 }
 
 fn park(game: &mut Obj, driver: &Obj, seated: bool) {
-    game.call("_remove_truck", vslice![driver]);
-    if !game.call("_park", vslice![driver, seated]).booleanize() {
-        let spawn = game.call("spawn_transform", vslice![driver]);
-        game.call("_put_on_foot", vslice![driver, spawn]);
+    game.call("_remove_truck", vslice![*driver]);
+    if !game.call("_park", vslice![*driver, seated]).booleanize() {
+        let spawn = game.call("spawn_transform", vslice![*driver]);
+        game.call("_put_on_foot", vslice![*driver, spawn]);
     }
     game.emit_signal("put_back", vslice![driver.get("key")]);
 }
@@ -198,7 +198,7 @@ fn stand_in(game: &mut Obj, row: &VarArray) {
 
 pub(super) fn fall(game: &mut Obj, driver: &Obj, why: &Variant) {
     if GAME.own(game) & 16 != 0 {
-        game.call("_fall", vslice![driver, why]);
+        game.call("_fall", vslice![*driver, *why]);
         return;
     }
     let (Some(mut trip), Some(config)) = (obj(driver, "trip"), obj(game, "config")) else {
@@ -221,7 +221,7 @@ pub(super) fn fall(game: &mut Obj, driver: &Obj, why: &Variant) {
     trip.set("wait", &config.get("respawn_seconds"));
     trip.set("flipped_for", &0.0.to_variant());
     trip.set("hung_for", &0.0.to_variant());
-    game.emit_signal("fell", vslice![key, why]);
+    game.emit_signal("fell", vslice![key, *why]);
 }
 
 fn event(game: &mut Obj, row: &VarArray) {

@@ -33,7 +33,7 @@ fn charge(game: &mut Obj, player: &Obj, amount: f64, why: &str, dir: Vector3) ->
         return game
             .call(
                 "_hurt_on_course",
-                &vslice![player, amount, StringName::from(why), dir],
+                vslice![*player, amount, StringName::from(why), dir],
             )
             .booleanize();
     }
@@ -80,7 +80,7 @@ fn sent(game: &mut Obj, stage: &mut Obj, player: &mut Obj, pad: i64) {
         return;
     };
     let info = if ZONES.own(stage) & 2 != 0 {
-        stage.call("on_pad", &vslice![pad, at])
+        stage.call("on_pad", vslice![pad, at])
     } else if flag(stage, "zones_own") {
         stage.call("teleport_at", &[at.to_variant()])
     } else {
@@ -111,7 +111,7 @@ fn passed(game: &mut Obj, stage: &mut Obj, player: &mut Obj, what: i64, which: i
         return;
     }
     if GAME.own(game) & 2 != 0 {
-        game.call("_on_passed", &vslice![player, what, which]);
+        game.call("_on_passed", vslice![*player, what, which]);
         return;
     }
     match what {

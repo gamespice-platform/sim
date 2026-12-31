@@ -41,7 +41,7 @@ impl<'a> Plan<'a> {
         if self.custom {
             self.seq.call(
                 "_add",
-                &vslice![
+                vslice![
                     name(id),
                     w,
                     name(gun),

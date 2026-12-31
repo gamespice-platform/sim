@@ -563,7 +563,7 @@ fn stock_single(
 
 pub(crate) fn paths(nav: &mut Obj, queries: &AnyArray, workers: i64) {
     if !GRAPH.extends(nav) || GRAPH.own(nav) & 1 != 0 {
-        nav.call("find_paths", &vslice![queries, workers]);
+        nav.call("find_paths", vslice![*queries, workers]);
         return;
     }
     stock_paths(nav, queries, workers);

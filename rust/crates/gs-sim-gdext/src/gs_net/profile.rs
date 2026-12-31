@@ -173,7 +173,7 @@ fn submit(link: &Obj, request: &VarDictionary) -> Variant {
         let Some(mut runtime) = obj(link, "runtime") else {
             return Variant::nil();
         };
-        return runtime.call("handle_request", vslice![link.get("local_actor"), request]);
+        return runtime.call("handle_request", vslice![link.get("local_actor"), *request]);
     }
     let body = encode(request);
     let size = body.to_string().len() as i64;

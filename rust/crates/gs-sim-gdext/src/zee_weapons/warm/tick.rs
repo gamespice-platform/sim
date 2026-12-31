@@ -28,12 +28,12 @@ fn release(warm: &mut Warm) {
     warm.set("_held_msec", &spent.to_variant());
     let key = StringName::from("weapons");
     if let Ok(mut progress) = warm.get("_progress").try_to::<Obj>() {
-        progress.call("finish", &vslice![key]);
+        progress.call("finish", vslice![key]);
     }
     if let Ok(mut gate) = warm.get("_gate").try_to::<Obj>()
         && gate.is_instance_valid()
     {
-        gate.call("release", &vslice![key]);
+        gate.call("release", vslice![key]);
     }
 }
 
@@ -42,7 +42,7 @@ pub(super) fn report(warm: &Warm) {
         let total = warm.get("_arts").to::<AnyArray>().len() as i64;
         progress.call(
             "report",
-            &vslice![StringName::from("weapons"), count(warm, "_next"), total],
+            vslice![StringName::from("weapons"), count(warm, "_next"), total],
         );
     }
 }
@@ -102,7 +102,7 @@ fn finish(this: &Gd<GSSimZeeWarm>, warm: &mut Warm) {
 
 fn budget(gate: &mut Obj, base: i64) -> i64 {
     if !GATE.extends(gate) || GATE.own(gate) & 2 != 0 {
-        return gate.call("slice_msec", &vslice![base]).to();
+        return gate.call("slice_msec", vslice![base]).to();
     }
     if open(gate) {
         return base;

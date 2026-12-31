@@ -49,7 +49,7 @@ fn head(body: Option<Body>) -> Vector3 {
 }
 pub(crate) fn ready(view: &mut Obj, victim: &mut Obj) {
     if EYES.own(view) & 1 != 0 {
-        view.call("ready_body", &vslice![victim]);
+        view.call("ready_body", vslice![*victim]);
         return;
     }
     crate::fc_client::recoil::death::body::whole(victim);
@@ -132,7 +132,7 @@ pub(crate) fn start(
 ) -> bool {
     if EYES.own(view) & 2 != 0 {
         return view
-            .call("start", &vslice![camera, broke, rag, seconds, headshot])
+            .call("start", vslice![camera, broke, rag, seconds, headshot])
             .booleanize();
     }
     let Some(mut camera) = camera.filter(|camera| camera.is_inside_tree()) else {
@@ -222,7 +222,7 @@ pub(crate) fn start(
 
 pub(crate) fn running(view: &mut Obj, alive: bool) -> bool {
     if EYES.own(view) & 8 != 0 {
-        return view.call("running", &vslice![alive]).booleanize();
+        return view.call("running", vslice![alive]).booleanize();
     }
     if ["_camera", "_anchor"]
         .into_iter()

@@ -121,7 +121,7 @@ pub(super) fn follow(
     delta: f64,
 ) {
     if CLIENT.own(client) & 128 != 0 {
-        client.call("_follow", vslice![truck, delta]);
+        client.call("_follow", vslice![*truck, delta]);
         return;
     }
     let Ok(node) = truck.clone().try_cast::<Node3D>() else {
@@ -210,7 +210,7 @@ pub(super) fn follow(
     client.set("_chase_at", &chase.to_variant());
     let clear = if BASE.own(client) & 2 != 0 {
         client
-            .call("_clear_of_mountain", vslice![truck, chase, delta])
+            .call("_clear_of_mountain", vslice![*truck, chase, delta])
             .to()
     } else {
         probe(client, camera, pivot, chase, delta, false)

@@ -119,14 +119,14 @@ fn tick(mut machine: Gd<RefCounted>, ctx: &Gd<RefCounted>, k: &Keys) {
 /// exit, state change, enter and notification sequence without a result object.
 fn transition(machine: &mut Gd<RefCounted>, ctx: &Gd<RefCounted>, to: &StringName, k: &Keys) {
     if !MACHINE.extends(machine) || MACHINE.own(machine) & 3 != 0 {
-        machine.call(&k.go_to, vslice![ctx, to]);
+        machine.call(&k.go_to, vslice![*ctx, *to]);
         return;
     }
     let from = read::<StringName>(machine, &k.current);
     let invoke = |state: Gd<RefCounted>, hook: &StringName| {
         let call = read::<Callable>(&state, hook);
         if call.is_valid() {
-            call.call(vslice![ctx]);
+            call.call(vslice![*ctx]);
         }
     };
     if let Some(leaving) = current(machine, k) {
@@ -139,7 +139,7 @@ fn transition(machine: &mut Gd<RefCounted>, ctx: &Gd<RefCounted>, to: &StringNam
     if let Some(entering) = current(machine, k) {
         invoke(entering, &k.on_enter);
     }
-    machine.emit_signal("changed", vslice![from, to]);
+    machine.emit_signal("changed", vslice![from, *to]);
 }
 
 pub(crate) fn go_to(machine: Gd<Object>, ctx: &Gd<Object>, to: &StringName) {

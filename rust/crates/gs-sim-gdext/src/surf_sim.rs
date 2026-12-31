@@ -267,7 +267,7 @@ impl Runner {
             idle.set("buttons", &i64::from(command.jump).to_variant());
             idle
         } else {
-            self.act.call(&vslice![&state, first]).try_to().ok()?
+            self.act.call(vslice![state, first]).try_to().ok()?
         };
         let event = step(&self.sim, &state, &command);
         *slot = parts(&self.sim, &state)?;
@@ -375,7 +375,7 @@ fn worth(course: &Obj, p: Vector3, v: Vector3, unsupported: bool) -> f64 {
 
 fn step(sim: &Obj, s: &Obj, c: &Obj) -> i64 {
     if SIM.own(sim) & 8 != 0 {
-        return sim.clone().call("step", &vslice![s, c]).to();
+        return sim.clone().call("step", vslice![*s, *c]).to();
     }
     let mut sim = sim.clone();
     let mut motor = sim.get("motor").to::<Obj>();
@@ -386,7 +386,7 @@ fn step(sim: &Obj, s: &Obj, c: &Obj) -> i64 {
     let mechanics = sim.get("mechanics").to::<Callable>();
     let mut event = if mechanics.is_valid() {
         mechanics
-            .call(&vslice![s, &motor, delta, &start])
+            .call(vslice![*s, motor, delta, start])
             .to::<i64>()
     } else {
         0
@@ -519,7 +519,7 @@ pub(crate) fn pilot(
     yaw: Variant,
 ) -> Variant {
     if !SIM.extends(sim) || SIM.own(sim) & 1 != 0 {
-        return sim.call("native_pilot", &vslice![index, rules, yaw]);
+        return sim.call("native_pilot", vslice![index, rules, yaw]);
     }
     let Some(ahead) = told(sim) else {
         return Variant::nil();

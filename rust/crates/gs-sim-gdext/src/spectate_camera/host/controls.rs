@@ -36,7 +36,7 @@ fn field(owner: &Obj, key: &str) -> Option<Obj> {
 fn active(host: &Obj, key: &GString) -> bool {
     if HOST.own(host) & 4 != 0 {
         host.clone()
-            .call("is_spectating", vslice![key])
+            .call("is_spectating", vslice![*key])
             .booleanize()
     } else {
         watching(host, key).0 != 0
@@ -46,7 +46,7 @@ pub(crate) fn roaming(host: &Obj, key: &GString) -> bool {
     if HOST.extends(host) && HOST.own(host) & 8 == 0 {
         watching(host, key).0 == 6
     } else {
-        host.clone().call("is_roaming", vslice![key]).booleanize()
+        host.clone().call("is_roaming", vslice![*key]).booleanize()
     }
 }
 fn can_roam(host: &Obj, key: &GString) -> bool {
@@ -57,7 +57,7 @@ fn can_roam(host: &Obj, key: &GString) -> bool {
         return false;
     };
     if MANAGER.own(&manager) & 16 != 0 {
-        manager.call("can_roam", vslice![key]).booleanize()
+        manager.call("can_roam", vslice![*key]).booleanize()
     } else {
         may_roam(&manager, key)
     }
@@ -66,12 +66,12 @@ pub(crate) fn allowed(host: &Obj, key: &GString) -> bool {
     if HOST.extends(host) && HOST.own(host) & 16 == 0 {
         can_roam(host, key)
     } else {
-        host.clone().call("can_roam", vslice![key]).booleanize()
+        host.clone().call("can_roam", vslice![*key]).booleanize()
     }
 }
 pub(crate) fn free_pose(manager: &mut Obj, key: &GString, pose: Transform3D) {
     if !MANAGER.extends(manager) || MANAGER.own(manager) & 32 != 0 {
-        manager.call("move_free", vslice![key, pose.origin, pose.basis]);
+        manager.call("move_free", vslice![*key, pose.origin, pose.basis]);
         return;
     }
     let Some(mut view) = manager
@@ -110,7 +110,7 @@ fn targets(manager: &mut Obj, key: &GString) -> PackedStringArray {
         return crate::spectate::manager::targets(manager, key);
     }
     manager
-        .call("targets_for", vslice![key])
+        .call("targets_for", vslice![*key])
         .try_to()
         .unwrap_or_default()
 }
@@ -169,7 +169,7 @@ pub(crate) fn direction(host: &Obj, key: &GString, dir: i64) -> Variant {
     if MANAGER.extends(&manager) && MANAGER.own(&manager) & hook == 0 {
         return crate::spectate::manager::cycle(&mut manager, key, dir.signum());
     }
-    manager.call(method, vslice![key])
+    manager.call(method, vslice![*key])
 }
 pub(crate) fn apply(
     host: &mut Obj,
@@ -181,7 +181,7 @@ pub(crate) fn apply(
 ) {
     static APPLY: Stock = Stock::new("gs_spectator_host.gd", &["apply_view"]);
     if APPLY.own(host) != 0 {
-        host.call("apply_view", vslice![key, mode, target, killer, death_at]);
+        host.call("apply_view", vslice![*key, mode, *target, *killer, death_at]);
         return;
     }
     let Some(mut view) = make_view(host, key) else {
@@ -192,12 +192,12 @@ pub(crate) fn apply(
     view.set("killer", &killer.to_variant());
     view.set("death_position", &death_at.to_variant());
     view.set("until_tick", &(-1i64).to_variant());
-    host.emit_signal("view_changed", vslice![key]);
+    host.emit_signal("view_changed", vslice![*key]);
 }
 pub(crate) fn toggle(host: &mut Obj, key: &GString) -> Variant {
     static TOGGLE: Stock = Stock::new("gs_spectator_host.gd", &["toggle_roam"]);
     if TOGGLE.own(host) != 0 {
-        return host.call("toggle_roam", vslice![key]);
+        return host.call("toggle_roam", vslice![*key]);
     }
     let Some(mut manager) = field(host, "manager") else {
         return unset(host);
@@ -220,11 +220,11 @@ pub(crate) fn toggle(host: &mut Obj, key: &GString) -> Variant {
             return crate::spectate::manager::toggle(&mut manager, key);
         }
     }
-    manager.call("toggle_roam", vslice![key])
+    manager.call("toggle_roam", vslice![*key])
 }
 pub(crate) fn step(host: &mut Obj, key: &GString, dir: i64) -> Variant {
     if HOST.own(host) & 1 != 0 {
-        return host.call("step", vslice![key, dir]);
+        return host.call("step", vslice![*key, dir]);
     }
     if field(host, "manager").is_none() {
         return unset(host);
@@ -237,7 +237,7 @@ pub(crate) fn step(host: &mut Obj, key: &GString, dir: i64) -> Variant {
     }
     if dir == 0 {
         if HOST.own(host) & 2 != 0 {
-            return host.call("cycle_mode", vslice![key]);
+            return host.call("cycle_mode", vslice![*key]);
         }
         return cycle(host, key);
     }
@@ -277,18 +277,18 @@ fn prefer(host: &mut Obj, key: &GString, mode: i64, target: &GString) {
             continue;
         }
         host.set("_preferring", &true.to_variant());
-        manager.call("watch", vslice![key, other, mode]);
+        manager.call("watch", vslice![*key, *other, mode]);
         host.set("_preferring", &false.to_variant());
         return;
     }
 }
 fn changed(host: &mut Obj, key: &GString, mode: i64, target: &GString) {
     if HOST.own(host) & 32 != 0 {
-        host.call("_prefer_side", vslice![key, mode, target]);
+        host.call("_prefer_side", vslice![*key, mode, *target]);
     } else {
         prefer(host, key, mode, target);
     }
-    host.emit_signal("view_changed", vslice![key]);
+    host.emit_signal("view_changed", vslice![*key]);
 }
 pub(crate) fn step_host(host: &mut Obj, tick: i64) {
     static MM: Stock = Stock::new("mm_spectate.gd", &["advance"]);
@@ -331,7 +331,7 @@ pub(crate) fn client(host: &mut Obj, tick: i64) {
 pub(super) fn ended(host: &mut Obj, key: &GString, at: Vector3, by: &GString, tick: i64) {
     static DEATH: Stock = Stock::new("gs_spectator_host.gd", &["death"]);
     if DEATH.own(host) != 0 {
-        host.call("death", vslice![key, at, by, tick]);
+        host.call("death", vslice![*key, at, *by, tick]);
         return;
     }
     let Some(mut manager) = field(host, "manager") else {
@@ -346,12 +346,12 @@ pub(super) fn ended(host: &mut Obj, key: &GString, at: Vector3, by: &GString, ti
     if crate::spectate::manager::death(&mut manager, key, at, by, tick) {
         return;
     }
-    manager.call("on_death", vslice![key, at, by, tick]);
+    manager.call("on_death", vslice![*key, at, *by, tick]);
 }
 pub(super) fn spawned(host: &mut Obj, key: &GString) {
     static SPAWN: Stock = Stock::new("gs_spectator_host.gd", &["spawned"]);
     if SPAWN.own(host) != 0 {
-        host.call("spawned", vslice![key]);
+        host.call("spawned", vslice![*key]);
         return;
     }
     if let Some(mut manager) = field(host, "manager") {
@@ -359,13 +359,13 @@ pub(super) fn spawned(host: &mut Obj, key: &GString) {
         crate::spectate::stop(&mut manager, key, true);
         #[cfg(not(all(feature = "motor", feature = "players")))]
         manager.call("on_spawn", vslice![key]);
-        host.get("_seen_dead").call("erase", vslice![key]);
+        host.get("_seen_dead").call("erase", vslice![*key]);
     }
 }
 pub(super) fn left(host: &mut Obj, key: &GString) {
     static LEFT: Stock = Stock::new("gs_spectator_host.gd", &["left"]);
     if LEFT.own(host) != 0 {
-        host.call("left", vslice![key]);
+        host.call("left", vslice![*key]);
         return;
     }
     if let Some(mut manager) = field(host, "manager") {
@@ -375,12 +375,12 @@ pub(super) fn left(host: &mut Obj, key: &GString) {
             if LEAVE.own(&manager) == 0 {
                 crate::spectate::manager::leave(&mut manager, key);
             } else {
-                manager.call("on_leave", vslice![key]);
+                manager.call("on_leave", vslice![*key]);
             }
         }
         #[cfg(not(all(feature = "motor", feature = "players")))]
         manager.call("on_leave", vslice![key]);
-        host.get("_seen_dead").call("erase", vslice![key]);
+        host.get("_seen_dead").call("erase", vslice![*key]);
     }
 }
 fn advance(host: &Obj, tick: i64) {
@@ -400,7 +400,7 @@ pub(crate) fn make_view(host: &Obj, key: &GString) -> Option<Obj> {
     if MANAGER.extends(&manager) && MANAGER.own(&manager) & 2 == 0 {
         return crate::spectate::manager::view(&mut manager, key, true);
     }
-    manager.call("view", vslice![key]).try_to().ok()
+    manager.call("view", vslice![*key]).try_to().ok()
 }
 #[godot_api]
 impl INode for GSSimSpectatorHost {

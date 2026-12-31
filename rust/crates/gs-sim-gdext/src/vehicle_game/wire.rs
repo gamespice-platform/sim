@@ -153,7 +153,7 @@ fn report(side: &Obj, context: &str, name: &str, value: Variant) {
     if let Some(mut log) = object(side, "_vehicle_log") {
         let mut detail = VarDictionary::new();
         detail.set(name, &value);
-        log.call("error", &vslice!["vehicle", context, detail]);
+        log.call("error", vslice!["vehicle", context, detail]);
     }
 }
 

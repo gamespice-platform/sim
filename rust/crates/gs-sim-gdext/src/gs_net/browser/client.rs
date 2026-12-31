@@ -472,7 +472,7 @@ fn web_poll(client: &mut Obj, now: i64) -> bool {
 fn dqp_result(client: &mut Obj, packet: &VarDictionary, data: &PackedByteArray) -> bool {
     if DQP.own(client) & 128 != 0 {
         return client
-            .call("_handle_result", vslice![packet, data])
+            .call("_handle_result", vslice![*packet, *data])
             .booleanize();
     }
     let total = packet.at("fragment_count").to::<i64>();
@@ -537,7 +537,7 @@ fn a2s_done(client: &mut Obj) {
 fn a2s_single(client: &mut Obj, data: &PackedByteArray, now: i64) -> bool {
     if A2S.own(client) & 512 != 0 {
         return client
-            .call("_handle_single", vslice![data, now])
+            .call("_handle_single", vslice![*data, now])
             .booleanize();
     }
     match a2s::kind(data) {
@@ -578,7 +578,7 @@ fn a2s_single(client: &mut Obj, data: &PackedByteArray, now: i64) -> bool {
 fn a2s_split(client: &mut Obj, data: &PackedByteArray, now: i64) -> bool {
     if A2S.own(client) & 128 != 0 {
         return client
-            .call("_handle_split", vslice![data, now])
+            .call("_handle_split", vslice![*data, now])
             .booleanize();
     }
     let Some((id, total, index)) = a2s::split(data) else {
@@ -612,7 +612,7 @@ fn a2s_split(client: &mut Obj, data: &PackedByteArray, now: i64) -> bool {
 }
 fn handle(client: &mut Obj, kind: Protocol, data: &PackedByteArray, now: i64) -> bool {
     if stock(client).is_some_and(|v| v.1 & 16 != 0) {
-        return client.call("_handle", vslice![data, now]).booleanize();
+        return client.call("_handle", vslice![*data, now]).booleanize();
     }
     if kind == Protocol::Dqp {
         return dqp_packet(client, data, now);

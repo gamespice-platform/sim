@@ -72,7 +72,7 @@ fn create(host: &mut Obj, key: &GString, changing: bool) -> Option<Obj> {
         return Some(view);
     }
     let view = field(host, "_view_script")?
-        .call("new", vslice![key])
+        .call("new", vslice![*key])
         .try_to::<Obj>()
         .ok()?;
     views(host).set(key, &view);
@@ -80,7 +80,7 @@ fn create(host: &mut Obj, key: &GString, changing: bool) -> Option<Obj> {
 }
 pub(crate) fn view(host: &mut Obj, key: &GString, changing: bool) -> Option<Obj> {
     if MANAGER.own(host) & 8 != 0 {
-        return host.call("view", vslice![key, changing]).try_to().ok();
+        return host.call("view", vslice![*key, changing]).try_to().ok();
     }
     create(host, key, changing)
 }
@@ -123,7 +123,7 @@ fn policy_error(host: &Obj, key: &GString, walk: &GSSimSpectate, bits: i64) -> O
 }
 fn allowed(host: &mut Obj, key: &GString) -> Variant {
     if MANAGER.own(host) & 512 != 0 {
-        return host.call("may_spectate", vslice![key]);
+        return host.call("may_spectate", vslice![*key]);
     }
     let Some((walk, bits)) = state(host) else {
         return Variant::nil();
@@ -139,7 +139,7 @@ fn check(host: &mut Obj, key: &GString, target: &GString) -> Variant {
         return allow;
     }
     let exists = if MANAGER.own(host) & 1024 != 0 {
-        host.call("_exists", vslice![target]).booleanize()
+        host.call("_exists", vslice![*target]).booleanize()
     } else {
         !target.is_empty() && list(host).as_slice().contains(target)
     };
@@ -169,7 +169,7 @@ fn check(host: &mut Obj, key: &GString, target: &GString) -> Variant {
         );
     }
     let filter = NAMES.with(|k| callable(host, &k.target_filter));
-    if filter.is_valid() && !filter.call(vslice![key, target]).booleanize() {
+    if filter.is_valid() && !filter.call(vslice![*key, *target]).booleanize() {
         return fail(host, "forbidden", &format!("{target} may not be watched."));
     }
     result(host, Variant::nil())
@@ -181,7 +181,7 @@ pub(crate) fn targets(host: &mut Obj, key: &GString) -> PackedStringArray {
     if MANAGER.own(host) & 0x700 != 0 {
         for target in present.as_slice() {
             if host
-                .call("may_watch", vslice![key, target])
+                .call("may_watch", vslice![*key, *target])
                 .try_to::<Obj>()
                 .is_ok_and(|res| flag(&res, "ok"))
             {
@@ -223,7 +223,7 @@ pub(crate) fn watch(host: &mut Obj, key: &GString, target: &GString, mode: i64) 
         );
     }
     let permission = if MANAGER.own(host) & 256 != 0 {
-        host.call("may_watch", vslice![key, target])
+        host.call("may_watch", vslice![*key, *target])
     } else {
         check(host, key, target)
     };
@@ -238,7 +238,7 @@ pub(crate) fn watch(host: &mut Obj, key: &GString, target: &GString, mode: i64) 
 }
 fn camera(host: &Obj, key: &GString) -> Transform3D {
     if HOOKS.own(host) & 32 != 0 {
-        return host.clone().call("camera_of", vslice![key]).to();
+        return host.clone().call("camera_of", vslice![*key]).to();
     }
     host.get("_camera")
         .try_to::<Gd<GSSimSpectateCamera>>()
@@ -275,7 +275,7 @@ fn mode(host: &mut Obj, key: &GString, mode: i64) -> Variant {
 }
 pub(crate) fn set_mode(host: &mut Obj, key: &GString, mode_id: i64) -> Variant {
     if HOOKS.own(host) & 1 != 0 {
-        host.call("set_mode", vslice![key, mode_id])
+        host.call("set_mode", vslice![*key, mode_id])
     } else {
         mode(host, key, mode_id)
     }
@@ -293,7 +293,7 @@ pub(crate) fn toggle(host: &mut Obj, key: &GString) -> Variant {
 }
 pub(crate) fn cycle(host: &mut Obj, key: &GString, step: i64) -> Variant {
     let list = if MANAGER.own(host) & 128 != 0 {
-        host.call("targets_for", vslice![key]).to()
+        host.call("targets_for", vslice![*key]).to()
     } else {
         targets(host, key)
     };
@@ -311,7 +311,7 @@ pub(crate) fn cycle(host: &mut Obj, key: &GString, step: i64) -> Variant {
     let mode = number(&view, "mode");
     let mode = if matches!(mode, 2 | 4 | 5) { mode } else { 4 };
     if HOOKS.own(host) & 8 != 0 {
-        return host.call("watch", vslice![key, &list[index], mode]);
+        return host.call("watch", vslice![*key, list[index], mode]);
     }
     watch(host, key, &list[index], mode)
 }
@@ -371,7 +371,7 @@ fn forget(host: &Obj, key: &GString) {
 pub(crate) fn leave(host: &mut Obj, key: &GString) {
     wake(host);
     if HOOKS.own(host) & 64 != 0 {
-        host.call("forget", vslice![key]);
+        host.call("forget", vslice![*key]);
     } else {
         forget(host, key);
     }

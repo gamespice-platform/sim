@@ -280,7 +280,7 @@ fn toys(game: &Obj, delta: f64) {
 
 pub(super) fn horn(game: &mut Obj, player: &Obj) -> bool {
     if GAME.own(game) & (1 << 10) != 0 {
-        return game.call("sound_horn", vslice![player]).booleanize();
+        return game.call("sound_horn", vslice![*player]).booleanize();
     }
     if !flag(player, "riding") {
         return false;

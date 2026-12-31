@@ -25,7 +25,7 @@ pub(super) fn drive(
     let stock = POLICY.extends(policy);
     let own = POLICY.own(policy);
     let on = if !stock || own & OWN_ACTIVE != 0 {
-        policy.call("active", vslice![p, id]).booleanize()
+        policy.call("active", vslice![*p, *id]).booleanize()
     } else {
         active(policy, p, id)
     };
@@ -33,7 +33,7 @@ pub(super) fn drive(
         return false;
     }
     if !stock || own & OWN_APPLY != 0 {
-        policy.call("apply", vslice![me, world, p, dt, out]);
+        policy.call("apply", vslice![*me, *world, *p, dt, *out]);
     } else {
         apply(policy, me, world, p, dt, out);
     }
@@ -98,7 +98,7 @@ fn apply(policy: &mut Obj, me: &Variant, world: &Variant, p: &Variant, dt: f64, 
     let thinks = policy.get("thinks").to::<i64>() + 1;
     policy.set("thinks", &thinks.to_variant());
     if POLICY.own(policy) & OWN_WRITE != 0 {
-        policy.call("write", vslice![act, p, dt, out]);
+        policy.call("write", vslice![act, *p, dt, *out]);
     } else {
         write(policy, &act, p, dt, out);
     }

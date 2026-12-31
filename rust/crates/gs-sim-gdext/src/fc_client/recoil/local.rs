@@ -20,7 +20,7 @@ impl GSSimFcRecoil {
     fn wall_run(&self, running: bool, client: Obj) {
         if running && let Some(mut view) = obj(&client, "presentation") {
             if PRESENT.own(&view) & 4 != 0 {
-                view.call("on_wall_run", &vslice![true]);
+                view.call("on_wall_run", vslice![true]);
             } else {
                 Self::wall_sound(view, false);
             }
@@ -78,7 +78,7 @@ impl GSSimFcRecoil {
                 .and_then(|p| obj(&p, "health"))
                 .is_some_and(|h| !h.get("alive").booleanize());
             if !PRESENT.extends(&view) || PRESENT.own(&view) & 1 != 0 {
-                view.call("on_hurt", &vslice![amount, lethal]);
+                view.call("on_hurt", vslice![amount, lethal]);
             } else {
                 Self::hurt_feedback(view, amount, lethal);
             }
@@ -100,12 +100,12 @@ impl GSSimFcRecoil {
             return;
         };
         if let Some(mut timeline) = crate::fc_tick::global("res://game/fc_load_timeline.gd") {
-            timeline.call("first_use", &vslice!["death"]);
+            timeline.call("first_use", vslice!["death"]);
         }
         let mut where_ = Transform3D::IDENTITY;
         where_.origin = player.get("global_position").to();
         if !PRESENT.extends(&view) || PRESENT.own(&view) & 2 != 0 {
-            view.call("on_died", &vslice![where_]);
+            view.call("on_died", vslice![where_]);
         } else {
             Self::death_feedback(view, where_);
         }
@@ -128,7 +128,7 @@ impl GSSimFcRecoil {
             if let Some(desk) = desk(&fx, 1) {
                 crate::gs_fx::desk::GSSimFxDesk::flash(desk, StringName::from("hurt_flash"));
             } else {
-                fx.call("flash", &vslice![StringName::from("hurt_flash")]);
+                fx.call("flash", vslice![StringName::from("hurt_flash")]);
             }
             spawn(&mut fx, "hurt_shake", Transform3D::IDENTITY);
         }
@@ -151,7 +151,7 @@ impl GSSimFcRecoil {
             return;
         };
         if obj(&view, "settings").is_none_or(|mut s| {
-            s.call("get_bool", &vslice![StringName::from("gore"), true])
+            s.call("get_bool", vslice![StringName::from("gore"), true])
                 .booleanize()
         }) {
             let mut ahead = fx.get("viewer_forward").to::<Vector3>();
@@ -187,7 +187,7 @@ fn flinch_scale(client: &Obj, player: &Obj) -> f64 {
     let id = def.get("id").to::<StringName>();
     static ADS: Stock = Stock::new("aw_ads_rules.gd", &["hit_flinch_for"]);
     if !ADS.extends(&rules) || ADS.own(&rules) != 0 {
-        return rules.clone().call("hit_flinch_for", &vslice![id]).to();
+        return rules.clone().call("hit_flinch_for", vslice![id]).to();
     }
     crate::gs_weapon::view_hooks::GSSimWeaponViewHooks::value_for(
         rules,
@@ -223,7 +223,7 @@ fn direction(client: &Obj, player: &Obj, damage: &Obj) {
     }
     static HUD: Stock = Stock::new("fc_hud_damage_dirs.gd", &["note_hit"]);
     if !HUD.extends(&hud) || HUD.own(&hud) != 0 {
-        hud.call("note_hit", &vslice![source]);
+        hud.call("note_hit", vslice![source]);
         return;
     }
     let mut hits = hud.get("_hits").to::<AnyArray>();
@@ -258,7 +258,7 @@ pub(super) fn sound(view: &Obj, name: &str, volume: f64, pitch: f64) -> i64 {
             return desk.bind().start(id, Vector3::ZERO, false, volume, pitch);
         }
     }
-    audio.call("play", &vslice![id, volume, pitch]).to()
+    audio.call("play", vslice![id, volume, pitch]).to()
 }
 
 fn desk(fx: &Obj, hook: u32) -> Option<Gd<crate::gs_fx::desk::GSSimFxDesk>> {
@@ -273,6 +273,6 @@ pub(super) fn spawn(fx: &mut Obj, name: &str, at: Transform3D) {
     if let Some(desk) = desk(fx, 2) {
         crate::gs_fx::desk::GSSimFxDesk::spawn(desk, id, at, 1.0);
     } else {
-        fx.call("spawn", &vslice![id, at]);
+        fx.call("spawn", vslice![id, at]);
     }
 }

@@ -624,7 +624,7 @@ impl<'a> Z<'a> {
         } else {
             notes
                 .clone()
-                .call(&k.waypoint_for, &vslice![id, here, goal])
+                .call(&k.waypoint_for, vslice![id, here, goal])
                 .try_to()
                 .unwrap_or(goal)
         }

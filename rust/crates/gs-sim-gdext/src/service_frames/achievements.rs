@@ -45,7 +45,7 @@ fn affected(catalogue: &mut Obj, stat: &StringName) -> Vec<Obj> {
     {
         dict(catalogue, "_by_stat").get(stat).unwrap_or_default()
     } else {
-        catalogue.call("affected_by", vslice![stat])
+        catalogue.call("affected_by", vslice![*stat])
     };
     entries
         .try_to::<godot::builtin::AnyArray>()
@@ -70,7 +70,7 @@ fn requirements(entry: &Obj) -> Vec<Obj> {
 
 fn mode(catalogue: &mut Obj, stat: &StringName, entries: &[Obj]) -> i64 {
     if !CATALOGUE.extends(catalogue) || CATALOGUE.own(catalogue) & 2 != 0 {
-        return catalogue.call("merge_for", vslice![stat]).to();
+        return catalogue.call("merge_for", vslice![*stat]).to();
     }
     stock_mode(stat, entries)
 }
@@ -126,9 +126,9 @@ fn stock_rule(rule: &Obj, held: f64) -> (bool, bool, f64) {
 
 fn result(entry: &mut Obj, values: &VarDictionary) -> (bool, Option<f64>) {
     if !ENTRY.extends(entry) || ENTRY.own(entry) != 0 {
-        let met = entry.call("evaluate", vslice![values]).booleanize();
+        let met = entry.call("evaluate", vslice![*values]).booleanize();
         let fraction = (!met && entry.call("has_progress", &[]).booleanize())
-            .then(|| entry.call("progress", vslice![values]).to());
+            .then(|| entry.call("progress", vslice![*values]).to());
         return (met, fraction);
     }
     stock_result(entry, values)
@@ -195,7 +195,7 @@ fn log_unlock(player: &GString, id: &StringName, points: i64, reason: &str) {
 fn award(tracker: &mut Obj, player: &GString, progress: &mut Obj, entry: &Obj) -> bool {
     if TRACKER.own(tracker) & 4 != 0 {
         return tracker
-            .call("_award", vslice![player, progress, entry, "earned"])
+            .call("_award", vslice![*player, *progress, *entry, "earned"])
             .booleanize();
     }
     stock_award(tracker, player, progress, entry, "earned")
@@ -232,11 +232,11 @@ fn stock_award(
     if flag(tracker, "report_to_backbone")
         && let Some(mut reporter) = obj(tracker, "reporter")
     {
-        reporter.call("queue", vslice![player, id, at]);
+        reporter.call("queue", vslice![*player, id, at]);
     }
-    tracker.emit_signal("unlocked", vslice![player, entry]);
+    tracker.emit_signal("unlocked", vslice![*player, *entry]);
     if flag(tracker, "save_on_unlock") {
-        tracker.call("_save", vslice![player, progress]);
+        tracker.call("_save", vslice![*player, *progress]);
     }
     true
 }
@@ -269,7 +269,7 @@ fn evaluate(
             let old = bars.get(&key).map_or(-1., |v| crate::game_frame::float(&v));
             if (old - fraction).abs() >= 0.005 {
                 bars.set(&key, fraction);
-                tracker.emit_signal("progressed", vslice![player, entry, fraction]);
+                tracker.emit_signal("progressed", vslice![*player, entry, fraction]);
             }
         }
     }
@@ -302,15 +302,15 @@ fn put(
     let own = PROGRESS.own(&progress);
     let held = if own & 24 != 0 {
         progress
-            .call("has_value", vslice![stat])
+            .call("has_value", vslice![*stat])
             .booleanize()
-            .then(|| crate::game_frame::float(&progress.call("value_of", vslice![stat])))
+            .then(|| crate::game_frame::float(&progress.call("value_of", vslice![*stat])))
     } else {
         values.get(stat).map(|v| crate::game_frame::float(&v))
     };
     let value = merge.map_or(reading, |kind| merged(kind, held, reading));
     if own & 1 != 0 {
-        progress.call("set_value", vslice![stat, value]);
+        progress.call("set_value", vslice![*stat, value]);
     } else {
         values.set(stat, value);
         progress.set("dirty", &true.to_variant());
@@ -388,7 +388,7 @@ fn on_reading(link: &Obj, id: &StringName, stat: &StringName, value: f64) {
         || TRACKER.own(&tracker) & 1 != 0
         || put(&mut tracker, &player, stat, reading, Some(kind), entries).is_none()
     {
-        tracker.call("record", vslice![player, stat, reading]);
+        tracker.call("record", vslice![player, *stat, reading]);
     }
 }
 

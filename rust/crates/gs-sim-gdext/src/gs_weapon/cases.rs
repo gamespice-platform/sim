@@ -108,7 +108,7 @@ pub(crate) fn build(fx: &mut Fx) -> Option<NodeMesh> {
     };
     let brass = look(fx, false, false);
     if !HOOKS.extends(fx) || HOOKS.own(fx) & 1 != 0 {
-        return fx.call("_mesh", &vslice![mesh, brass]).try_to().ok();
+        return fx.call("_mesh", vslice![mesh, brass]).try_to().ok();
     }
     make(fx, mesh, brass)
 }
@@ -122,7 +122,7 @@ fn make(fx: &mut Fx, mesh: Option<Gd<Mesh>>, mat: Option<Gd<Material>>) -> Optio
                 .acquire(pool, mesh, Transform3D::IDENTITY, mat);
             node
         } else {
-            pool.call("acquire", &vslice![mesh, Transform3D::IDENTITY, mat])
+            pool.call("acquire", vslice![mesh, Transform3D::IDENTITY, mat])
                 .try_to()
                 .ok()?
         };
@@ -159,7 +159,7 @@ fn sound(fx: &mut Fx, at: Vector3) {
         return;
     }
     if !HOOKS.extends(fx) || HOOKS.own(fx) & 32 != 0 {
-        fx.call("_play_casing", &vslice![at]);
+        fx.call("_play_casing", vslice![at]);
         return;
     }
     let Ok(mut sound) = godot::tools::try_load::<Script>(super::aw_sound::SOUND) else {

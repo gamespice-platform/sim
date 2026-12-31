@@ -281,7 +281,7 @@ impl Turn<'_> {
             return self
                 .a
                 .clone()
-                .call("ticks_for", &vslice![def, authored])
+                .call("ticks_for", vslice![*def, authored])
                 .to();
         }
         scaled(authored, read(def, &self.k.authored_tick_rate), self.rate)
@@ -631,7 +631,7 @@ impl Turn<'_> {
         if ARSENAL.own(&self.a) & OWN_SELECT != 0 {
             return self
                 .a
-                .call(&self.k.select, &vslice![number, tick])
+                .call(&self.k.select, vslice![number, tick])
                 .booleanize();
         }
         self.select_stock(number, tick)
@@ -699,7 +699,7 @@ impl Turn<'_> {
 
     pub(super) fn set_mode(&mut self, mode: i64) -> bool {
         if ARSENAL.own(&self.a) & OWN_MODE != 0 {
-            return self.a.call("set_fire_mode", &vslice![mode]).booleanize();
+            return self.a.call("set_fire_mode", vslice![mode]).booleanize();
         }
         let Some(mut hand) = self.hand() else {
             return false;
@@ -715,7 +715,7 @@ impl Turn<'_> {
             write(&mut hand.slot, &self.k.fire_mode_index, index);
             let current = self.current();
             self.a
-                .emit_signal("fire_mode_changed", &vslice![current, mode]);
+                .emit_signal("fire_mode_changed", vslice![current, mode]);
         }
         true
     }

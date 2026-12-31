@@ -45,7 +45,7 @@ pub(super) fn nearest(presence: &Obj, point: Vector3, within: f64, team: i64) ->
     if !PRESENCE.extends(presence) || PRESENCE.own(presence) & 1 != 0 {
         return presence
             .clone()
-            .call("nearest", &vslice![point, within, team])
+            .call("nearest", vslice![point, within, team])
             .to();
     }
     GSSimObjectiveTick::nearest(presence.clone(), point, within, team)
@@ -61,7 +61,7 @@ pub(super) fn leader(ctf: &mut Obj) -> i64 {
 
 pub(super) fn finish(ctf: &mut Obj, team: i64, reason: StringName) {
     if CTF.own(ctf) & 4 != 0 {
-        ctf.call("_finish", &vslice![team, reason]);
+        ctf.call("_finish", vslice![team, reason]);
     } else {
         GSSimObjectiveTick::finish(ctf.clone(), team, reason);
     }
@@ -77,7 +77,7 @@ fn id(objective: &mut Obj) -> StringName {
 fn flag(manager: &Obj, id: &StringName) -> Option<Obj> {
     let mut set = object(manager, "objectives")?;
     let obj = if !SET.extends(&set) || SET.own(&set) & 1 != 0 {
-        set.call("objective", &vslice![id]).try_to::<Obj>().ok()?
+        set.call("objective", vslice![*id]).try_to::<Obj>().ok()?
     } else {
         set.get("_by_id")
             .to::<VarDictionary>()
@@ -113,13 +113,13 @@ impl GSSimObjectiveTick {
                 "event",
             ] {
                 let listener = if signal == "completed" {
-                    this.callable(signal).bind(&vslice![
+                    this.callable(signal).bind(vslice![
                         manager,
                         key,
                         objective.instance_id().to_i64()
                     ])
                 } else {
-                    this.callable(signal).bind(&vslice![manager, key])
+                    this.callable(signal).bind(vslice![manager, key])
                 };
                 if !objective.is_connected(signal, &listener) {
                     objective.connect(signal, &listener);
@@ -165,7 +165,7 @@ impl GSSimObjectiveTick {
             return;
         };
         if MANAGER.own(&manager) & 1 != 0 {
-            manager.call("_on_completed", &vslice![id, objective, team, by]);
+            manager.call("_on_completed", vslice![id, objective, team, by]);
         } else {
             Self::completed_stock(manager, id, objective, team, by);
         }
@@ -173,13 +173,13 @@ impl GSSimObjectiveTick {
 
     #[func]
     fn completed_stock(mut manager: Obj, id: StringName, objective: Obj, team: i64, by: GString) {
-        manager.emit_signal("objective_completed", &vslice![id, team, by]);
+        manager.emit_signal("objective_completed", vslice![id, team, by]);
         if let Some(def) = object(&objective, "def") {
             if let Ok(score) = manager.get("score_fn").try_to::<Callable>()
                 && score.is_valid()
                 && team > 0
             {
-                score.call(&vslice![
+                score.call(vslice![
                     id,
                     team,
                     by,
@@ -188,11 +188,11 @@ impl GSSimObjectiveTick {
                 ]);
             }
             if yes(&def, "wins_round") && int(&objective, "phase") == 4 {
-                manager.emit_signal("round_objective_met", &vslice![id, team, by]);
+                manager.emit_signal("round_objective_met", vslice![id, team, by]);
             }
         }
         if MANAGER.own(&manager) & 2 != 0 {
-            manager.call("_check_sweep", &vslice![team]);
+            manager.call("_check_sweep", vslice![team]);
         } else {
             Self::check_sweep(manager, team);
         }
@@ -207,13 +207,13 @@ impl GSSimObjectiveTick {
             return;
         };
         let owns = if !SET.extends(&set) || SET.own(&set) & 2 != 0 {
-            set.call("owns_everything", &vslice![team]).booleanize()
+            set.call("owns_everything", vslice![team]).booleanize()
         } else {
             owns_everything(&set, team)
         };
         if owns && int(&manager, "_announced_sweep") != team {
             manager.set("_announced_sweep", &team.to_variant());
-            manager.emit_signal("all_captured", &vslice![team]);
+            manager.emit_signal("all_captured", vslice![team]);
         }
     }
 
@@ -275,7 +275,7 @@ impl GSSimObjectiveTick {
     #[func]
     fn ctf_event(&self, id: StringName, what: StringName, data: VarDictionary, mut ctf: Obj) {
         if CTF.own(&ctf) & 1 != 0 {
-            ctf.call("_on_event", &vslice![id, what, data]);
+            ctf.call("_on_event", vslice![id, what, data]);
         } else {
             Self::ctf_event_stock(ctf, id, what, data);
         }
@@ -291,7 +291,7 @@ impl GSSimObjectiveTick {
         } else {
             object(&flag, "def").map_or(0, |d| int(&d, "initial_team"))
         };
-        ctf.emit_signal("flag_event", &vslice![home, what, data]);
+        ctf.emit_signal("flag_event", vslice![home, what, data]);
         if what != "captured" || !yes(&ctf, "authoritative") {
             return;
         }
@@ -300,7 +300,7 @@ impl GSSimObjectiveTick {
         let mut scores = ctf.get("scores").to::<VarDictionary>();
         let count = scores.get(team).map_or(0, |v| v.to::<i64>()) + 1;
         scores.set(team, count);
-        ctf.emit_signal("captured", &vslice![team, by, count]);
+        ctf.emit_signal("captured", vslice![team, by, count]);
         let limit = object(&ctf, "rules").map_or(0, |rules| int(&rules, "capture_limit"));
         if limit > 0 && count >= limit && !yes(&ctf, "finished") {
             finish(&mut ctf, team, StringName::from("capture_limit"));
@@ -332,7 +332,7 @@ impl GSSimObjectiveTick {
         if let Some(mut manager) = object(&ctf, "manager") {
             set_live(&mut manager, false);
         }
-        ctf.emit_signal("ended", &vslice![team, reason]);
+        ctf.emit_signal("ended", vslice![team, reason]);
     }
 
     #[func]

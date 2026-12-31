@@ -63,13 +63,13 @@ fn split(line: &GString, statements: bool) -> PackedStringArray {
 }
 pub(super) fn tokens(console: &Obj, line: &GString) -> PackedStringArray {
     if EXEC.own(console) & 1 != 0 {
-        return console.clone().call("tokenize", vslice![line]).to();
+        return console.clone().call("tokenize", vslice![*line]).to();
     }
     split(line, false)
 }
 fn parts(console: &Obj, line: &GString) -> PackedStringArray {
     if EXEC.own(console) & 4 != 0 {
-        return console.clone().call("split_statements", vslice![line]).to();
+        return console.clone().call("split_statements", vslice![*line]).to();
     }
     split(line, true)
 }
@@ -82,7 +82,7 @@ pub(super) fn context(
     let hooks = EXEC.own(console);
     if hooks & 16 != 0 {
         return console
-            .call("_build_context", vslice![name, args, template])
+            .call("_build_context", vslice![*name, *args, template.cloned()])
             .try_to()
             .ok();
     }
@@ -106,7 +106,7 @@ pub(super) fn context(
         ctx
     } else {
         script
-            .call("console", vslice![name, args])
+            .call("console", vslice![*name, *args])
             .try_to::<Obj>()
             .ok()?
     };
@@ -128,7 +128,7 @@ fn lookup(console: &mut Obj, name: &GString, command: bool) -> Option<Obj> {
         (2, "find_cvar", "_cvars")
     };
     if REGISTRY.own(console) & flag != 0 {
-        return console.call(method, vslice![name]).try_to().ok();
+        return console.call(method, vslice![*name]).try_to().ok();
     }
     console
         .get(table)
@@ -140,7 +140,7 @@ fn lookup(console: &mut Obj, name: &GString, command: bool) -> Option<Obj> {
 pub(super) fn execute(console: &mut Obj, line: &GString, template: Option<&Obj>) -> Option<Obj> {
     if EXEC.own(console) & 8 != 0 {
         return console
-            .call("execute", vslice![line, template])
+            .call("execute", vslice![*line, template.cloned()])
             .try_to()
             .ok();
     }
@@ -153,7 +153,7 @@ pub(super) fn execute(console: &mut Obj, line: &GString, template: Option<&Obj>)
 pub(super) fn statement(console: &mut Obj, line: &GString, template: Option<&Obj>) -> Option<Obj> {
     if EXEC.own(console) & 2 != 0 {
         return console
-            .call("_execute_one", vslice![line, template])
+            .call("_execute_one", vslice![*line, template.cloned()])
             .try_to()
             .ok();
     }
@@ -313,7 +313,7 @@ impl GSSimServerFrameNode {
         let console = this.upcast::<Object>();
         let buffer = console.get("_buffer");
         for part in parts(&console, &line).as_slice() {
-            buffer.call("append", vslice![part]);
+            buffer.call("append", vslice![*part]);
         }
     }
     #[func(gd_self)]

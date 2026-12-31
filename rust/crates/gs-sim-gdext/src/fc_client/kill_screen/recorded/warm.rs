@@ -87,10 +87,10 @@ fn hold(screen: &mut Script, art: Script) -> bool {
         rig::park(&mut node, rig.clone());
         rig
     } else {
-        let Some(rig) = live(rigs.call("pop_at", &vslice![i as i64])) else {
+        let Some(rig) = live(rigs.call("pop_at", vslice![i as i64])) else {
             return false;
         };
-        rigs.call("append", &vslice![rig]);
+        rigs.call("append", vslice![rig]);
         rig
     };
     prepare(screen, &mut rig);
@@ -281,7 +281,7 @@ fn spare(screen: &mut Script) {
     let rigs = models.to::<godot::builtin::AnyArray>();
     for i in (0..rigs.len()).rev() {
         if live(rigs.at(i)).is_none() {
-            models.call("remove_at", &vslice![i as i64]);
+            models.call("remove_at", vslice![i as i64]);
         }
     }
     if rigs.is_empty()

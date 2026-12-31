@@ -146,7 +146,7 @@ impl GSSimPlaylotGrenades {
                 if is_player(&body) {
                     let id = StringName::from(&body.get("player_id").stringify());
                     let strength = real("strength").unwrap_or(1.0);
-                    host.emit_signal("blinded", &vslice![id, seconds, strength]);
+                    host.emit_signal("blinded", vslice![id, seconds, strength]);
                 }
             }
             Some(fx @ (SMOKE | FIRE)) => {
@@ -165,7 +165,7 @@ impl GSSimPlaylotGrenades {
                     region.set("left", seconds);
                     rows(&host, "_regions").push(&region);
                 }
-                host.emit_signal("effect", &vslice![info]);
+                host.emit_signal("effect", vslice![info]);
             }
             _ => {}
         }
@@ -232,7 +232,7 @@ fn block_sight(host: &Obj, at: Vector3, radius: f64, seconds: f64) {
     else {
         return;
     };
-    let id = senses.call("add_sight_blocker", &vslice![at + Vector3::UP, radius]);
+    let id = senses.call("add_sight_blocker", vslice![at + Vector3::UP, radius]);
     let mut blocker = VarDictionary::new();
     blocker.set("id", &id);
     blocker.set("left", seconds);

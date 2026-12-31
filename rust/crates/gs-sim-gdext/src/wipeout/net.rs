@@ -169,7 +169,7 @@ fn tell(bridge: &mut Obj, peer: i64, kind: i64, body: &PackedByteArray) {
         return;
     }
     if BRIDGE.own(bridge) & 32 != 0 {
-        bridge.call("_tell", vslice![peer, kind, body]);
+        bridge.call("_tell", vslice![peer, kind, *body]);
         return;
     }
     crate::gs_net::game_io::WO_CHANNEL.tell(bridge, peer, kind, body);

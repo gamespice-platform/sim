@@ -7,7 +7,7 @@ type Obj = Gd<Object>;
 
 pub(crate) fn crate_id(crates: &mut Obj, toy: &Obj) -> i64 {
     if says_again(crates, &["id_of"]) {
-        return crates.call("id_of", &vslice![toy]).try_to().unwrap_or(-1);
+        return crates.call("id_of", vslice![*toy]).try_to().unwrap_or(-1);
     }
     let rows = crates.get("_toys").to::<VarDictionary>();
     rows.iter_shared()
@@ -23,7 +23,7 @@ fn number(value: Option<Variant>, default: f64) -> f64 {
 
 pub(crate) fn factor(crates: &mut Obj, id: i64, key: &str, low: f64, high: f64) -> f64 {
     if says_again(crates, &["_factor"]) {
-        return crates.call("_factor", &vslice![id, key, low, high]).to();
+        return crates.call("_factor", vslice![id, key, low, high]).to();
     }
     let Some(game) = object(crates, "game") else {
         return low;
@@ -44,7 +44,7 @@ pub(crate) fn factor(crates: &mut Obj, id: i64, key: &str, low: f64, high: f64) 
             });
     };
     if says_again(&boxes, &["number", "span", "_draw"]) {
-        return boxes.call("number", &vslice![item, key, low, high]).to();
+        return boxes.call("number", vslice![item, key, low, high]).to();
     }
     let row = boxes
         .get("types")
@@ -100,7 +100,7 @@ pub(crate) fn count(toys: &mut Obj) -> i64 {
 pub(crate) fn kept(toys: &mut Obj, index: i64, toy: &Obj) -> bool {
     if says_again(toys, &["toy"]) {
         return toys
-            .call("toy", &vslice![index])
+            .call("toy", vslice![index])
             .try_to::<Obj>()
             .is_ok_and(|held| held == *toy);
     }
@@ -170,7 +170,7 @@ pub(crate) fn hit(
 ) -> i64 {
     if says_again(toys, &["hit", "toy_of"]) {
         return toys
-            .call("hit", &vslice![collider, at, direction, impulse])
+            .call("hit", vslice![*collider, at, direction, impulse])
             .to();
     }
     if !toys.get("authoritative").booleanize()
@@ -190,7 +190,7 @@ pub(crate) fn hit(
         ],
     ) {
         if !toy
-            .call("hit", &vslice![at, direction, impulse])
+            .call("hit", vslice![at, direction, impulse])
             .booleanize()
         {
             return -1;
@@ -274,7 +274,7 @@ pub(super) fn support(
     let Some(mut best) = best else { return };
     let at = from + direction * distance;
     if says_again(&best, &["hurt", "_go"]) {
-        best.call("hurt", &vslice![amount, at]);
+        best.call("hurt", vslice![amount, at]);
         return;
     }
     if !best.get("authoritative").booleanize() || amount <= 0.0 {
@@ -283,7 +283,7 @@ pub(super) fn support(
     let left = read::<f64>(&best, "health") - amount;
     if left > 0.0 {
         best.set("health", &left.to_variant());
-        best.emit_signal("damaged", &vslice![left]);
+        best.emit_signal("damaged", vslice![left]);
         return;
     }
     broken(&mut best, at);
@@ -299,5 +299,5 @@ pub(crate) fn broken(best: &mut Obj, at: Vector3) {
     if let Some(mut visual) = object(best, "visual").filter(Gd::is_instance_valid) {
         visual.set("visible", &false.to_variant())
     }
-    best.emit_signal("broken", &vslice![best.get("holds"), at]);
+    best.emit_signal("broken", vslice![best.get("holds"), at]);
 }

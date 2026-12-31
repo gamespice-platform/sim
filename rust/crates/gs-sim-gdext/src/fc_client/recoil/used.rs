@@ -156,7 +156,7 @@ impl GSSimFcRecoil {
                 if draws {
                     hole(&view, transform, &id);
                 } else if hooks & 8 != 0 {
-                    view.call("on_impact", vslice![transform, false, &id]);
+                    view.call("on_impact", vslice![transform, false, id]);
                 } else {
                     Self::impact(view.clone(), transform, false, id.clone());
                 }

@@ -88,7 +88,7 @@ pub(crate) fn process(mut hud: Obj, delta: f64) {
     if let Some(mut strip) = obj(&hud, "strip") {
         strip.call(
             "show_clock",
-            &vslice![GString::from(&clock), left <= 10.0, GString::from(&line)],
+            vslice![GString::from(&clock), left <= 10.0, GString::from(&line)],
         );
     }
     let stage = obj(&game, "stage");
@@ -133,7 +133,7 @@ pub(crate) fn process(mut hud: Obj, delta: f64) {
         if let Some(hp) = health {
             vitals.call(
                 "show_vitals",
-                &vslice![num(&hp, "health"), num(&hp, "max_health")],
+                vslice![num(&hp, "health"), num(&hp, "max_health")],
             );
         }
     }
@@ -251,7 +251,7 @@ fn traps(hud: &Obj, game: &Obj, stage: Option<Obj>, player: Option<&Obj>, key: G
             prompt.set("theme", &theme);
         }
         if ready {
-            prompt.call("show_prompt", &vslice![name, key]);
+            prompt.call("show_prompt", vslice![name, key]);
         } else {
             prompt.call(
                 "show_prompt",

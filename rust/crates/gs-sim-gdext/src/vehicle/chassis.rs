@@ -97,7 +97,7 @@ pub(super) fn object(chassis: &mut Obj, given: &Variant) -> Variant {
 /// One tick as the spawner asks for it: a chassis that overrides `drive` itself is called.
 pub(crate) fn ask(chassis: &mut Obj, given: &Variant, delta: f64) {
     if !CHASSIS.extends(chassis) || CHASSIS.own(chassis) & DRIVE != 0 {
-        chassis.call("drive", vslice![given, delta]);
+        chassis.call("drive", vslice![*given, delta]);
     } else {
         drive(chassis, given, delta);
     }

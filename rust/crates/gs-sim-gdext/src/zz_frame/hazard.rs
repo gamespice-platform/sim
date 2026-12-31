@@ -167,7 +167,7 @@ fn cloud(
     if VIEW.own(view) & 8 != 0 {
         view.call(
             "_attach_cloud",
-            vslice![node, i64::from(fire), at, radius, seconds],
+            vslice![*node, i64::from(fire), at, radius, seconds],
         );
         return;
     }

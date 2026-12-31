@@ -179,7 +179,7 @@ fn number_of(record: &VarDictionary, key: &str) -> u32 {
 /// `_eject`, the game's own when it has one.
 pub(super) fn eject(ride: &mut Obj, rider: &StringName, at: Vector3) -> Result<Vector3, Refused> {
     if RIDE.own(ride) & 8 != 0 {
-        let told = ride.call("_eject", vslice![rider, at]);
+        let told = ride.call("_eject", vslice![*rider, at]);
         return read(&told).map(|v| v.try_to().unwrap_or(at));
     }
     put_back(ride, rider, at)

@@ -157,7 +157,7 @@ fn hide(screen: &mut Obj, finished: bool) {
 }
 fn end(screen: &mut Obj, reason: &StringName) {
     if COVER.own(screen) & 64 != 0 {
-        screen.call("_note_end", vslice![reason]);
+        screen.call("_note_end", vslice![*reason]);
     } else {
         let mut starts = screen.get("_reason_at").to::<VarDictionary>();
         if let Some(entry) = starts.remove(reason) {
@@ -207,7 +207,7 @@ fn step(screen: &mut Obj, step: &VarDictionary) {
         }
         for address in addresses.as_slice() {
             if screen
-                .call("is_private_address", vslice![address])
+                .call("is_private_address", vslice![*address])
                 .booleanize()
             {
                 screen.call(

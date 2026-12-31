@@ -231,14 +231,14 @@ fn weapon(hud: &Obj, player: Option<&Obj>) {
     let sprite = icons.call("texture", &[id.to_variant()]);
     icon.set("texture", &sprite);
     icon.set_visible(!sprite.is_nil());
-    icons.call("filter", &vslice![icon, true]);
+    icons.call("filter", vslice![icon, true]);
     let defs = hud.get("_weapon_table").to::<AnyDictionary>();
     let title = defs
         .get(&id)
         .and_then(|row| row.try_to::<Obj>().ok())
         .map(|def| def.get("display_name"))
         .unwrap_or_else(|| id.to_variant().stringify().to_variant());
-    ammo.call("show_ammo", &vslice![title, -1_i64, -1_i64, false, true]);
+    ammo.call("show_ammo", vslice![title, -1_i64, -1_i64, false, true]);
 }
 
 fn place(mut piece: Gd<Control>, at: Vector2, size: Vector2) {

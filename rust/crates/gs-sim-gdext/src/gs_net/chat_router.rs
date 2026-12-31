@@ -53,7 +53,7 @@ fn callback(cb: &Callable, args: &[Variant]) -> Variant {
 }
 fn channel(router: &mut Obj, id: &StringName) -> Option<Obj> {
     if ROUTER.own(router) & 2 != 0 {
-        return router.call("channel", vslice![id]).try_to().ok();
+        return router.call("channel", vslice![*id]).try_to().ok();
     }
     table(router, "_channels").get(id)?.try_to().ok()
 }
@@ -69,7 +69,7 @@ fn default_channel(router: &mut Obj) -> StringName {
 }
 fn prefix(rules: &mut Obj, text: &GString) -> GString {
     if RULES.own(rules) & 1 != 0 {
-        return rules.call("command_prefix_of", vslice![text]).stringify();
+        return rules.call("command_prefix_of", vslice![*text]).stringify();
     }
     let line = text.to_string();
     rules
@@ -83,7 +83,7 @@ fn prefix(rules: &mut Obj, text: &GString) -> GString {
 }
 fn bounded(router: &mut Obj, raw: &GString) -> GString {
     if ROUTER.own(router) & 4096 != 0 {
-        return router.call("_bounded", vslice![raw]).stringify();
+        return router.call("_bounded", vslice![*raw]).stringify();
     }
     let cap = obj(router, "rules").map_or(2048, |rules| {
         field(&rules, "max_length").saturating_mul(4).max(2048)
@@ -137,7 +137,7 @@ fn gag(router: &mut Obj, peer: i64) -> bool {
 fn duplicate(router: &mut Obj, peer: i64, text: &GString, now: i64) -> bool {
     if ROUTER.own(router) & 512 != 0 {
         return router
-            .call("_is_duplicate", vslice![peer, text, now])
+            .call("_is_duplicate", vslice![peer, *text, now])
             .booleanize();
     }
     let Some(rules) = obj(router, "rules") else {
@@ -158,7 +158,7 @@ fn duplicate(router: &mut Obj, peer: i64, text: &GString, now: i64) -> bool {
 }
 fn remember(router: &mut Obj, peer: i64, text: &GString, now: i64) {
     if ROUTER.own(router) & 1024 != 0 {
-        router.call("_remember", vslice![peer, text, now]);
+        router.call("_remember", vslice![peer, *text, now]);
         return;
     }
     let Some(rules) = obj(router, "rules") else {
@@ -195,7 +195,7 @@ fn send(
 ) -> Option<Obj> {
     if ROUTER.own(router) & 128 != 0 {
         return router
-            .call("_send", vslice![message, recipients, announce])
+            .call("_send", vslice![*message, recipients, announce])
             .try_to()
             .ok();
     }
@@ -212,7 +212,7 @@ fn send(
         );
     }
     if announce {
-        router.emit_signal("message_accepted", vslice![message, recipients]);
+        router.emit_signal("message_accepted", vslice![*message, recipients]);
     }
     moderation::success(message.to_variant())
 }
@@ -224,7 +224,7 @@ fn dispatch(
 ) -> Option<Obj> {
     if ROUTER.own(router) & 64 != 0 {
         return router
-            .call("_dispatch", vslice![message, channel, recipients])
+            .call("_dispatch", vslice![message, *channel, recipients])
             .try_to()
             .ok();
     }
@@ -258,7 +258,7 @@ fn player(
         return router
             .call(
                 "_deliver_player_line",
-                vslice![peer, channel, raw, kind, target],
+                vslice![peer, *channel, *raw, kind, target],
             )
             .try_to()
             .ok();
@@ -350,7 +350,7 @@ fn command(
 ) -> Option<Obj> {
     if ROUTER.own(router) & 32 != 0 {
         return router
-            .call("_handle_command", vslice![peer, channel_id, raw, prefix])
+            .call("_handle_command", vslice![peer, *channel_id, *raw, *prefix])
             .try_to()
             .ok();
     }
@@ -396,7 +396,7 @@ fn command(
         );
     }
     router.set("_command_claimed", &false.to_variant());
-    router.emit_signal("command_entered", vslice![peer, verb, args, raw]);
+    router.emit_signal("command_entered", vslice![peer, verb, args, *raw]);
     if !router.get("_command_claimed").booleanize()
         && rules.get("broadcast_unknown_commands").booleanize()
         && let Some(chan) = channel(router, channel_id)

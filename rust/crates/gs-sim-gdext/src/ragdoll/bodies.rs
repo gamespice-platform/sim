@@ -30,7 +30,7 @@ pub(crate) fn drop_weapon(yard: &mut Gd<Object>, model: &Gd<Object>, velocity: V
     {
         GSSimRagdollBodies::drop_prop(native, parent, Some(model), velocity);
     } else {
-        yard.call("drop_prop", &vslice![model, velocity]);
+        yard.call("drop_prop", vslice![*model, velocity]);
     }
 }
 

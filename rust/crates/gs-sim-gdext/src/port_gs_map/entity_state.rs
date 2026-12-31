@@ -209,7 +209,7 @@ fn apply_stock(io: &mut Obj, node: &mut Obj, key: &str, value: &Variant, tick: i
         }
         _ => {
             let took = if own & 2 != 0 {
-                node.call("_apply", &vslice![io, key, value, tick])
+                node.call("_apply", vslice![*io, key, *value, tick])
                     .booleanize()
             } else {
                 stock_key(io, node, key, value)
@@ -227,7 +227,7 @@ fn apply_stock(io: &mut Obj, node: &mut Obj, key: &str, value: &Variant, tick: i
 pub(super) fn apply(io: &mut Obj, node: &mut Obj, key: &str, value: &Variant, tick: i64) -> bool {
     if ENTITY.own(node) & 1 != 0 || !ENTITY.extends(node) {
         return node
-            .call("apply_state", &vslice![io, key, value, tick])
+            .call("apply_state", vslice![*io, key, *value, tick])
             .booleanize();
     }
     apply_stock(io, node, key, value, tick)

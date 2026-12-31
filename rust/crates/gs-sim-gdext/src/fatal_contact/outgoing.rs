@@ -327,7 +327,7 @@ impl GSSimFcTransportNode {
             {
                 let mut detail = VarDictionary::new();
                 detail.set("why", &error.get("message"));
-                log.call("trace", &vslice!["arena.net", "no kill view", detail]);
+                log.call("trace", vslice!["arena.net", "no kill view", detail]);
             }
         }
         let critical = entry.has_meta("critical") && entry.get_meta("critical").booleanize();

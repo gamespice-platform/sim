@@ -598,7 +598,7 @@ impl ICanvasLayer for GSSimGameHudNode {
 pub(crate) fn watching(hud: &mut Gd<Object>, text: GString) {
     static HUD: crate::stock::Stock = crate::stock::Stock::new("gs_game_hud.gd", &["set_watching"]);
     if !HUD.extends(hud) || HUD.own(hud) != 0 {
-        hud.call("set_watching", &vslice![text]);
+        hud.call("set_watching", vslice![text]);
         return;
     }
     if let Ok(mut label) = hud.get("watching_label").try_to::<Gd<Label>>()

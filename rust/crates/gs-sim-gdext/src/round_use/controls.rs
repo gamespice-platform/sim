@@ -42,7 +42,7 @@ pub(crate) fn light(game: &mut Obj, id: &StringName) -> bool {
         .into_iter()
         .any(|stock| stock.extends(game) && stock.own(game) & 1 != 0)
     {
-        return game.call("toggle_flashlight", vslice![id]).booleanize();
+        return game.call("toggle_flashlight", vslice![*id]).booleanize();
     }
     let Some(mut player) = person(game, id).filter(alive) else {
         return false;
@@ -80,17 +80,17 @@ fn played(
     if !TAUNTS.extends(taunts) || TAUNTS.own(taunts) != 0 {
         if !forced {
             let result = taunts
-                .call("may_taunt", vslice![id, now])
+                .call("may_taunt", vslice![*id, now])
                 .try_to::<Obj>()
                 .ok()?;
             if !flag(&result, "ok") {
                 let error = obj(&result, "error")?;
-                game.emit_signal("refused", vslice![id, error.get("message")]);
+                game.emit_signal("refused", vslice![*id, error.get("message")]);
                 return None;
             }
         }
         let row = taunts
-            .call("taunt", vslice![id, now, key, forced, seed])
+            .call("taunt", vslice![*id, now, *key, forced, seed])
             .try_to::<VarDictionary>()
             .ok()?;
         if row.is_empty() {
@@ -101,7 +101,7 @@ fn played(
     let catalogue = taunts.get("catalogue").to::<VarDictionary>();
     if catalogue.is_empty() {
         if !forced {
-            game.emit_signal("refused", vslice![id, "This server has no taunts."]);
+            game.emit_signal("refused", vslice![*id, "This server has no taunts."]);
         }
         return None;
     }
@@ -123,7 +123,7 @@ fn played(
             game.emit_signal(
                 "refused",
                 vslice![
-                    id,
+                    *id,
                     GString::from(format!("Wait {wait:.1} s to taunt again.").as_str())
                 ],
             );
@@ -164,7 +164,7 @@ pub(crate) fn hear(game: &Obj, id: &StringName, hide: bool) {
     static PB: Stock = Stock::new("ph_bots_survey.gd", &["on_taunted"]);
     let stock = if hide { &HB } else { &PB };
     if !stock.extends(&bots) || stock.own(&bots) != 0 {
-        bots.call("on_taunted", vslice![id]);
+        bots.call("on_taunted", vslice![*id]);
         return;
     }
     let Some(state) = person(game, id)
@@ -200,7 +200,7 @@ fn progress(game: &Obj, id: &StringName, forced: bool) {
     static PH: Stock = Stock::new("ph_progress.gd", &["on_taunted"]);
     let stock = if HS.extends(&progress) { &HS } else { &PH };
     if stock.own(&progress) != 0 || !stock.extends(&progress) {
-        progress.call("on_taunted", vslice![id, forced]);
+        progress.call("on_taunted", vslice![*id, forced]);
         return;
     }
     let stat = progress
@@ -212,7 +212,7 @@ fn progress(game: &Obj, id: &StringName, forced: bool) {
     {
         return;
     }
-    progress.call("record", vslice![id, stat]);
+    progress.call("record", vslice![*id, stat]);
 }
 pub(crate) fn taunt(
     game: &mut Obj,
@@ -225,11 +225,11 @@ pub(crate) fn taunt(
     let stock = if hide { &HS } else { &PH };
     let hooks = stock.own(game);
     if forced && hooks & 4 != 0 {
-        game.call("_on_taunt_due", vslice![id, now]);
+        game.call("_on_taunt_due", vslice![*id, now]);
         return true;
     }
     if !forced && hooks & 2 != 0 {
-        return game.call("taunt", vslice![id, key]).booleanize();
+        return game.call("taunt", vslice![*id, *key]).booleanize();
     }
     let Some(mut player) = person(game, id) else {
         return false;
@@ -250,7 +250,7 @@ pub(crate) fn taunt(
             } else {
                 "Taunts start when the hunters are let go."
             };
-            game.emit_signal("refused", vslice![id, why]);
+            game.emit_signal("refused", vslice![*id, why]);
             return false;
         }
     }
@@ -269,7 +269,7 @@ pub(crate) fn taunt(
     player.set("points", &(whole(&player, "points") + points).to_variant());
     player.set("taunting_id", &sound.to_variant());
     progress(game, id, forced);
-    game.emit_signal("taunted", vslice![id, sound, forced]);
+    game.emit_signal("taunted", vslice![*id, sound, forced]);
     if hide {
         hear(game, id, true);
     }

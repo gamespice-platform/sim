@@ -157,7 +157,7 @@ fn real(d: &VarDictionary, key: &str, or: f64) -> f64 {
 
 fn facts(client: &mut Obj, me: &Option<Obj>) -> VarDictionary {
     if CLIENT.own(client) & 1 != 0 {
-        return client.call("_trip_facts", vslice![me]).to();
+        return client.call("_trip_facts", vslice![*me]).to();
     }
     let Some(me) = me.as_ref() else {
         return VarDictionary::new();
@@ -253,7 +253,7 @@ pub(super) fn trip_facts_of(game: &Obj, me: &Obj) -> VarDictionary {
 
 fn sideways(client: &mut Obj, me: &Option<Obj>, delta: f64) -> f64 {
     if CLIENT.own(client) & 4 != 0 {
-        return client.call("_sideways_speed", vslice![me]).to();
+        return client.call("_sideways_speed", vslice![*me]).to();
     }
     let Some(truck) = me
         .as_ref()
@@ -281,7 +281,7 @@ fn audio(
     delta: f64,
 ) {
     if CLIENT.own(client) & 2 != 0 {
-        client.call("_drive_audio", vslice![me, facts, sky, at_wheel]);
+        client.call("_drive_audio", vslice![*me, *facts, *sky, at_wheel]);
         return;
     }
     let Some(mut audio) = obj(client, "audio") else {
@@ -336,7 +336,7 @@ fn lights(
 ) {
     let Some(me) = me.as_ref() else { return };
     if CLIENT.own(client) & 64 != 0 {
-        client.call("_present_flashlights", vslice![me]);
+        client.call("_present_flashlights", vslice![*me]);
         return;
     }
     if obj(client, "flash").is_none() || obj(client, "flash_crowd").is_none() {
@@ -390,7 +390,7 @@ fn lights(
 
 fn spray(client: &mut Obj, me: &Option<Obj>, sky: &VarDictionary) {
     if CLIENT.own(client) & 512 != 0 {
-        client.call("_spray", vslice![me, sky]);
+        client.call("_spray", vslice![*me, *sky]);
     } else {
         spray_stock(me, sky);
     }

@@ -290,7 +290,7 @@ fn land(body: &mut Body, at: Vector3, strength: f64) {
     if body.get("_jointed_on_land").booleanize() {
         body.set("_jointed_on_land", &false.to_variant());
         let mut native = body.get("_body_native").to::<Gd<GSSimRagdollBodies>>();
-        native.call_deferred("become_jointed", &vslice![body]);
+        native.call_deferred("become_jointed", vslice![*body]);
     }
     let sound = body
         .get("reaction")
@@ -298,7 +298,7 @@ fn land(body: &mut Body, at: Vector3, strength: f64) {
         .get("land_sound")
         .to::<StringName>();
     if !sound.is_empty() {
-        body.emit_signal("sound", &vslice![sound, at, strength]);
+        body.emit_signal("sound", vslice![sound, at, strength]);
     }
 }
 

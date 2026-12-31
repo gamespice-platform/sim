@@ -252,13 +252,13 @@ fn available(boxes: &mut Obj, name: &GString, params: &VarDictionary) -> bool {
         return true;
     }
     handler
-        .call("available", vslice![boxes, params])
+        .call("available", vslice![*boxes, *params])
         .booleanize()
 }
 
 fn useful(boxes: &mut Obj, row: &AnyDictionary) -> bool {
     if BOXES.own(boxes) & 256 != 0 {
-        return boxes.call("_has_use", vslice![row]).booleanize();
+        return boxes.call("_has_use", vslice![*row]).booleanize();
     }
     let params = row
         .get("params")
@@ -303,7 +303,7 @@ fn useful(boxes: &mut Obj, row: &AnyDictionary) -> bool {
 
 fn drop_weight(boxes: &mut Obj, id: &StringName, source: &StringName) -> f64 {
     if BOXES.own(boxes) & 8 != 0 {
-        return boxes.call("_drop_weight", vslice![id, source]).to();
+        return boxes.call("_drop_weight", vslice![*id, *source]).to();
     }
     let Some(row) = properties(boxes, id) else {
         return 0.;
@@ -355,7 +355,7 @@ pub(crate) fn span(
 
 fn random_type(boxes: &mut Obj, source: &StringName, rng: &mut Rng) -> StringName {
     if !BOXES.extends(boxes) || BOXES.own(boxes) & 4 != 0 {
-        return boxes.call("random_type", vslice![source, rng]).to();
+        return boxes.call("random_type", vslice![*source, *rng]).to();
     }
     let mut weights = Vec::new();
     let mut total = 0.;
@@ -421,7 +421,7 @@ pub(crate) fn limit_boxes(loot: &mut Obj, config: &Obj) {
 
 pub(crate) fn drop_box(boxes: &mut Obj, id: &StringName, at: Vector3) -> i64 {
     if !BOXES.extends(boxes) || BOXES.own(boxes) & 1 != 0 {
-        return boxes.call("drop", vslice![id, at]).to();
+        return boxes.call("drop", vslice![*id, at]).to();
     }
     let Some(properties) = properties(boxes, id) else {
         return -1;
@@ -440,7 +440,7 @@ pub(crate) fn drop_box(boxes: &mut Obj, id: &StringName, at: Vector3) -> i64 {
     let life = value(&properties, "lifetime", 0.);
     if let Some(mut sounds) = obj(boxes, "sounds") {
         let shown = if BOXES.own(boxes) & 128 != 0 {
-            boxes.call("shown_item", vslice![id]).to()
+            boxes.call("shown_item", vslice![*id]).to()
         } else if flag(&config, "box_labels") {
             id.clone()
         } else {
@@ -470,7 +470,7 @@ pub(crate) fn drop_box(boxes: &mut Obj, id: &StringName, at: Vector3) -> i64 {
 
 pub(crate) fn maybe_drop(boxes: &mut Obj, kind: &StringName, at: Vector3) {
     if !BOXES.extends(boxes) || BOXES.own(boxes) & 2 != 0 {
-        boxes.call("maybe_drop", vslice![kind, at]);
+        boxes.call("maybe_drop", vslice![*kind, at]);
         return;
     }
     if dict(boxes, "types").is_empty() {
@@ -770,7 +770,7 @@ fn lay(
 
 pub(crate) fn on_kill(drops: &mut Obj, kind: &StringName, at: Vector3) -> Array<i64> {
     if !DROPS.extends(drops) || DROPS.own(drops) & 1 != 0 {
-        return drops.call("on_kill", vslice![kind, at]).to();
+        return drops.call("on_kill", vslice![*kind, at]).to();
     }
     let mut laid = Array::new();
     let Some(game) = obj(drops, "game") else {
@@ -785,7 +785,7 @@ pub(crate) fn on_kill(drops: &mut Obj, kind: &StringName, at: Vector3) -> Array<
     };
     let top = &rates.scopes[2];
     let rolls = if DROPS.own(drops) & 0x3f8 != 0 {
-        drops.call("rolls_for", vslice![kind]).to()
+        drops.call("rolls_for", vslice![*kind]).to()
     } else if top.get("enabled").is_some_and(|v| !v.booleanize()) {
         0.
     } else {
@@ -807,7 +807,7 @@ pub(crate) fn on_kill(drops: &mut Obj, kind: &StringName, at: Vector3) -> Array<
         for _ in 0..count {
             let id = if DROPS.own(drops) & 0x3f2 != 0 {
                 drops
-                    .call("_lay", vslice![kind, at, laid.len() as i64])
+                    .call("_lay", vslice![*kind, at, laid.len() as i64])
                     .to()
             } else {
                 lay(drops, &game, &mut loot, &mut rng, &rates, at, laid.len())

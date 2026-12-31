@@ -35,7 +35,7 @@ pub(crate) fn create(script: &Script, mode: i64) -> Option<Gd<Node3D>> {
 
 pub(crate) fn choose(sprite: &mut Script, style: Option<&Script>, id: &StringName) {
     if SPRITE.own(sprite) & 1 != 0 {
-        sprite.call("show_weapon", vslice![id]);
+        sprite.call("show_weapon", vslice![*id]);
         return;
     }
     let Some(style) = style else {

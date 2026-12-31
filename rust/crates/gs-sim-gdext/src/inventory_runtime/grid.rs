@@ -103,7 +103,7 @@ impl Items {
         if self.custom
             && let Some(mut catalogue) = self.catalogue.clone()
         {
-            return catalogue.call("find", vslice![id]).try_to().ok();
+            return catalogue.call("find", vslice![*id]).try_to().ok();
         }
         self.indexed(id)
     }
@@ -269,7 +269,7 @@ pub(super) fn first_fit(items: &Items, bag: &Obj, item: &Obj) -> Option<(Vector2
     if CONTAINER.own(bag) & 2 != 0 {
         let spot = bag
             .clone()
-            .call("first_fit", vslice![item, items.catalogue])
+            .call("first_fit", vslice![*item, items.catalogue])
             .to::<VarDictionary>();
         return spot
             .get("ok")
@@ -384,7 +384,7 @@ impl Grid {
     }
     pub(super) fn unnestable(&self, child: &StringName, into: &StringName) -> Option<Variant> {
         if DOCUMENT.own(&self.doc) & 1 != 0 {
-            let answer = self.doc().call("can_nest", vslice![child, into]);
+            let answer = self.doc().call("can_nest", vslice![*child, *into]);
             return (!super::ok(&answer)).then_some(answer);
         }
         self.plain_unnestable(child, into)
@@ -412,7 +412,7 @@ impl Grid {
     }
     fn weight_within(&self, id: &StringName, limit: usize) -> f64 {
         if DOCUMENT.own(&self.doc) & 2 != 0 {
-            return self.doc().call("weight_of", vslice![id]).to();
+            return self.doc().call("weight_of", vslice![*id]).to();
         }
         self.bag(id).map_or(0., |bag| self.bag_weight(bag, limit))
     }

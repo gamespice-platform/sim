@@ -99,17 +99,17 @@ fn spawn(
         if let Ok(mut native) = deadlines.clone().try_cast::<GSSimDeadlines>() {
             native.bind_mut().set_due(id, expires);
         } else {
-            deadlines.call("set_due", &vslice![id, expires]);
+            deadlines.call("set_due", vslice![id, expires]);
         }
     }
     crate::pickup_field::refresh(&mut field);
     let at = node.get_global_position();
-    drops.emit_signal("dropped", &vslice![id, kind, at, from, value]);
+    drops.emit_signal("dropped", vslice![id, kind, at, from, value]);
     static DROPS: crate::stock::Stock = crate::stock::Stock::new("fc_drops.gd", &["mirror_drop"]);
     if DROPS.own(drops) != 0 {
         drops.call(
             "mirror_drop",
-            &vslice![id, kind, node.get_global_position(), from, value],
+            vslice![id, kind, node.get_global_position(), from, value],
         );
     } else {
         mirror(drops, id, kind, node.get_global_position(), from, value);

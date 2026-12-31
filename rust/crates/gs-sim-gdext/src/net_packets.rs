@@ -622,7 +622,7 @@ impl GSSimNetPackets {
             return no;
         }
         let decoded = if REGISTRY.own(&messages) & 2 != 0 {
-            messages.call("decode", &vslice![reader, from, server])
+            messages.call("decode", vslice![reader, from, server])
         } else {
             self.decode(messages.clone(), reader, from, server, result.clone())
         };
@@ -1087,7 +1087,7 @@ pub(crate) fn packet(
     result: Gd<Object>,
 ) -> Variant {
     if MANAGER.own(&manager) & 4 != 0 || !MANAGER.extends(&manager) {
-        return manager.call("receive", &vslice![payload, from]);
+        return manager.call("receive", vslice![payload, from]);
     }
     GSSimNetPackets {}.receive(manager, payload.to_variant(), from, result)
 }
@@ -1171,7 +1171,7 @@ fn skipped(registry: &Gd<Object>, peer: Variant, id: Variant, bits: i64) {
         detail.set("bits", bits);
         log.call(
             "debug",
-            &vslice![
+            vslice![
                 "net.msg",
                 "skipped a message type this end does not have",
                 detail
@@ -1189,7 +1189,7 @@ fn missing(registry: &Gd<Object>, kind: Variant) {
         detail.set("type", &kind.to_string().to_variant());
         log.call(
             "warn",
-            &vslice!["net.msg", "no handler for message type", detail],
+            vslice!["net.msg", "no handler for message type", detail],
         );
     }
 }

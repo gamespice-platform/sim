@@ -22,7 +22,7 @@ fn connect(node: &Obj, target: &mut Obj, signal: &str, hook: &str) {
 }
 fn state(node: &mut Obj, body: &Gd<Node3D>) -> Option<Obj> {
     if SLIDE.own(node) & 32 != 0 {
-        return node.call("_state_of", vslice![body]).try_to().ok();
+        return node.call("_state_of", vslice![*body]).try_to().ok();
     }
     let controllers = node.get("_controllers");
     for child in body.get_children().iter_shared() {

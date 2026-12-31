@@ -130,7 +130,7 @@ fn stopped(owner: &mut Gd<Node>, key: &Variant, st: &Variant, bits: u32) {
 
 fn slide_id(owner: &mut Gd<Node>, surface: &StringName, custom: u32) -> StringName {
     if custom & 32 != 0 {
-        return owner.call("_sound_for", vslice![surface]).to();
+        return owner.call("_sound_for", vslice![*surface]).to();
     }
     if SURF.extends(owner) {
         StringName::from("surf_glide")
@@ -189,7 +189,7 @@ fn ride(
     if custom & 8 != 0 {
         owner.call(
             "_ride",
-            vslice![body, st, pos, row[2], curved, row[3], row[4]],
+            vslice![body, *st, pos, row[2], curved, row[3], row[4]],
         );
         return;
     }

@@ -164,7 +164,7 @@ pub(crate) fn choose(matched: &Obj, key: &GString, tick: i64, mut tag: StringNam
     if MATCH.own(matched) & 1 != 0 || !MATCH.extends(matched) {
         return matched
             .clone()
-            .call("choose_spawn", vslice![key, tick, tag])
+            .call("choose_spawn", vslice![*key, tick, tag])
             .try_to()
             .ok();
     }
@@ -217,7 +217,7 @@ pub(super) fn choose_stock(
     let threats = if MATCH.own(matched) & 2 != 0 {
         matched
             .clone()
-            .call("_threats_against", vslice![team, key])
+            .call("_threats_against", vslice![team, *key])
             .to()
     } else {
         enemies(matched, key, team)
@@ -255,7 +255,7 @@ fn tagged(p: &mut Obj, tag: &StringName) -> bool {
         return true;
     }
     if POINT.own(p) & HAS_TAG != 0 {
-        return p.call("has_tag", vslice![tag]).booleanize();
+        return p.call("has_tag", vslice![*tag]).booleanize();
     }
     p.get("tags").to::<Array<StringName>>().contains(tag)
 }
@@ -322,7 +322,7 @@ fn select(
     );
     if best.is_none() && own & FALLBACK != 0 {
         best = selector
-            .call("_fallback", vslice![raw, tick, team])
+            .call("_fallback", vslice![*raw, tick, team])
             .try_to()
             .ok();
     } else if best.is_none() {

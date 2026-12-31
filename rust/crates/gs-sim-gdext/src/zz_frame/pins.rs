@@ -75,7 +75,7 @@ fn tongue(view: &mut Obj, victim: Gd<Node3D>, holder: Gd<Node3D>) {
 
 pub(super) fn unpin(view: &mut Obj, victim: &Gd<Node3D>) {
     if VIEW.own(view) & 2 != 0 {
-        view.call("unpin", vslice![victim]);
+        view.call("unpin", vslice![*victim]);
         return;
     }
     let Some(mut scene) = floor::scene(view) else {
@@ -112,7 +112,7 @@ fn pin(
     lens: bool,
 ) {
     if !VIEW.extends(view) || VIEW.own(view) & 1 != 0 {
-        view.call("pin", vslice![victim, holder, kind, lens]);
+        view.call("pin", vslice![victim, holder, *kind, lens]);
         return;
     }
     unpin(view, &victim);

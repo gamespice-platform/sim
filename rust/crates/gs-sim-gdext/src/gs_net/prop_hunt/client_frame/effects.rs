@@ -66,7 +66,7 @@ fn lights(host: &mut Obj, game: &Obj, camera: &Gd<Node3D>) {
 }
 pub(super) fn present(host: &mut Obj, delta: f64) {
     if CLIENT.own(host) & 1 != 0 {
-        host.call("_present_effects", &vslice![delta]);
+        host.call("_present_effects", vslice![delta]);
         return;
     }
     let (Some(game), Some(camera)) = (
@@ -92,7 +92,7 @@ pub(super) fn present(host: &mut Obj, delta: f64) {
         if FX.extends(&fx) && FX.own(&fx) == 0 {
             crate::gs_fx::manager_frame(&fx, delta);
         } else {
-            fx.call("advance", &vslice![delta]);
+            fx.call("advance", vslice![delta]);
         }
     }
 }

@@ -233,14 +233,14 @@ fn burst(bridge: &Obj, material: GString, at: Vector3) {
 }
 fn fx(bridge: &mut Obj, pane: &Obj, at: Vector3) {
     if BRIDGE.own(bridge) & 64 != 0 {
-        bridge.call("_pane_fx", vslice![pane, at]);
+        bridge.call("_pane_fx", vslice![*pane, at]);
     } else {
         burst(bridge, pane.get("kind").stringify(), at);
     }
 }
 fn quiet(bridge: &mut Obj, pane: &mut Obj) {
     if BRIDGE.own(bridge) & 128 != 0 {
-        bridge.call("_pane_quiet", vslice![pane]);
+        bridge.call("_pane_quiet", vslice![*pane]);
     } else if tree(bridge).is_some_and(|tree| tree.get_first_node_in_group("fc_break_fx").is_some())
     {
         pane.set("shard_count", &0.to_variant());
@@ -338,7 +338,7 @@ pub(super) fn watch_panes(bridge: &mut Obj) {
         }
         pane.set_meta("fc_watched", &true.to_variant());
         quiet(bridge, &mut pane);
-        let call = Callable::from_object_method(bridge, "_on_pane_broken").bind(&vslice![pane]);
+        let call = Callable::from_object_method(bridge, "_on_pane_broken").bind(vslice![pane]);
         pane.connect("broken", &call);
     }
 }

@@ -70,7 +70,7 @@ fn cooked(
     }
     game.call(
         "explode",
-        &vslice![at, radius, damage, owner, StringName::from("grenade"), 0.5],
+        vslice![at, radius, damage, owner, StringName::from("grenade"), 0.5],
     );
     true
 }
@@ -110,7 +110,7 @@ fn grenade(grenades: &Obj, player: &Obj, spawn: &Obj, def: &Obj) {
     flying.set(id, &vdict! {"g"=>&g,"def"=>def});
     hazards.emit_signal(
         "launched",
-        &vslice![
+        vslice![
             id,
             StringName::from("grenade"),
             spawn.get("origin"),
@@ -136,7 +136,7 @@ pub(super) fn throw(game: &mut Obj, player: &Obj, spawn: &Obj) {
     }
     if let Ok(mut grenades) = game.get("grenades").try_to::<Obj>() {
         let handles = if says_again(&grenades, &["handles"]) {
-            grenades.call("handles", &vslice![def]).booleanize()
+            grenades.call("handles", vslice![def]).booleanize()
         } else {
             def.as_ref().is_some_and(|def| {
                 def.get("params")
@@ -146,7 +146,7 @@ pub(super) fn throw(game: &mut Obj, player: &Obj, spawn: &Obj) {
         };
         if handles && let Some(def) = def.as_ref() {
             if says_again(&grenades, &["throw"]) {
-                grenades.call("throw", &vslice![player, spawn, def]);
+                grenades.call("throw", vslice![*player, *spawn, *def]);
             } else {
                 grenade(&grenades, player, spawn, def)
             }
@@ -182,7 +182,7 @@ pub(super) fn throw(game: &mut Obj, player: &Obj, spawn: &Obj) {
     if says_again(&hazards, &["launch"]) {
         hazards.call(
             "launch",
-            &vslice![kind, at, velocity, owner, amount, fuse, radius, gravity],
+            vslice![kind, at, velocity, owner, amount, fuse, radius, gravity],
         );
         return;
     }
@@ -201,7 +201,7 @@ pub(super) fn throw(game: &mut Obj, player: &Obj, spawn: &Obj) {
             "radius"=>if radius>0.0{radius}else{4.0},"gravity"=>gravity,"rest"=>false
         },
     );
-    hazards.emit_signal("launched", &vslice![id, kind, at, velocity]);
+    hazards.emit_signal("launched", vslice![id, kind, at, velocity]);
 }
 
 #[godot_api(secondary)]

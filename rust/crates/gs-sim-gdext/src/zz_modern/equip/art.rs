@@ -60,7 +60,7 @@ pub(in crate::zz_modern) fn reload_class(script: &mut Gd<Script>, id: &StringNam
         .to::<VarDictionary>()
         .get(id)
         .map_or_else(
-            || script.call("reload_class_of", &vslice![id]).to(),
+            || script.call("reload_class_of", vslice![*id]).to(),
             |v| v.to(),
         )
 }
@@ -83,7 +83,7 @@ fn measured(script: &mut Gd<Script>, id: &StringName, entry: &VarDictionary) -> 
         .and_then(|s| rows(&s, "MEASURES").get(id))
         .and_then(|v| v.try_to::<VarDictionary>().ok())
         .filter(|row| row.get("model").is_some_and(|v| v.stringify() == name));
-    let row = baked.unwrap_or_else(|| script.call("measure", &vslice![id]).to());
+    let row = baked.unwrap_or_else(|| script.call("measure", vslice![*id]).to());
     cached.set(id, &row);
     row
 }

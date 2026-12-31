@@ -38,10 +38,10 @@ fn grip(
             if let Ok(mut node) = rig.clone().try_cast::<Node3D>() {
                 crate::arms_tick::set_held(&mut node, grip.to_variant());
             } else {
-                rig.call("set_held", &vslice![grip]);
+                rig.call("set_held", vslice![grip]);
             }
             #[cfg(not(feature = "arms"))]
-            rig.call("set_held", &vslice![grip]);
+            rig.call("set_held", vslice![grip]);
         }
         grip
     } else {
@@ -119,7 +119,7 @@ fn clear(arms: &mut View) {
 
 pub(in crate::zz_modern) fn show(mut view: View, id: StringName, draw: bool) {
     if VIEW.own(&view) & 1 != 0 {
-        view.call("show_weapon", &vslice![id, draw]);
+        view.call("show_weapon", vslice![id, draw]);
         return;
     }
     let (Ok(mut holder), Ok(mut arms), Ok(anchor), Ok(mut pose)) = (
@@ -182,12 +182,12 @@ pub(in crate::zz_modern) fn show(mut view: View, id: StringName, draw: bool) {
     let mag = art::cut::split(&model, &id);
     view.set("_mag_part", &mag.to_variant());
     if ARMS.own(&arms) & 1 != 0 {
-        arms.call("hold", &vslice![anchor, id, palm, support]);
+        arms.call("hold", vslice![anchor, id, palm, support]);
     } else {
         grip(&mut arms, &anchor, &kind, palm, support, one);
     }
     if ARMS.own(&arms) & 2 != 0 {
-        arms.call("reload", &vslice![id, -1.0, mag]);
+        arms.call("reload", vslice![id, -1.0, mag]);
     } else {
         reload(&mut arms, &anchor, &id, mag, &mut art);
     }
@@ -216,7 +216,7 @@ pub(in crate::zz_modern) fn show(mut view: View, id: StringName, draw: bool) {
         let at = view.get("_muzzle").to::<View>().get_global_position();
         view.emit_signal(
             "sound_requested",
-            &vslice![StringName::from("draw"), id, at],
+            vslice![StringName::from("draw"), id, at],
         );
     }
     if VIEW.own(&view) & 4 != 0 {

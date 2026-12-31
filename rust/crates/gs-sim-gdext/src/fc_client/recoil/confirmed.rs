@@ -47,7 +47,7 @@ impl GSSimFcRecoil {
     #[func]
     fn confirmed(&self, info: VarDictionary, mut client: Obj) {
         if CLIENT.own(&client) & 1 != 0 {
-            client.call("_on_hit", &vslice![info]);
+            client.call("_on_hit", vslice![info]);
         } else {
             Self::hit_stock(client, info);
         }
@@ -70,7 +70,7 @@ impl GSSimFcRecoil {
             && let Some(mut game) = obj(&client, "game")
         {
             let body = if !GAME.extends(&game) || GAME.own(&game) != 0 {
-                game.call("player_for", &vslice![victim])
+                game.call("player_for", vslice![victim])
                     .try_to::<Obj>()
                     .ok()
             } else {
@@ -102,13 +102,13 @@ impl GSSimFcRecoil {
             hud.set("hit_numbers_enabled", &numbers.to_variant());
         }
         if !HUD.extends(&hud) || HUD.own(&hud) != 0 {
-            hud.call("note_hit", &vslice![victim, amount, point, head, lethal]);
+            hud.call("note_hit", vslice![victim, amount, point, head, lethal]);
         } else {
             Self::note_hit(hud, victim, amount, point, head, lethal);
         }
         if let Some(mut view) = view {
             if !PRESENT.extends(&view) || PRESENT.own(&view) != 0 {
-                view.call("on_hit_confirmed", &vslice![lethal, head, armored]);
+                view.call("on_hit_confirmed", vslice![lethal, head, armored]);
             } else {
                 Self::confirm_sound(view.clone(), lethal, head, armored);
             }
@@ -120,13 +120,13 @@ impl GSSimFcRecoil {
                     .map_or(Vector3::ZERO, |camera| camera.get("global_position").to())
             };
             if !BODY.extends(&view) || BODY.own(&view) != 0 {
-                view.call("on_body_hit", &vslice![victim, point, eye]);
+                view.call("on_body_hit", vslice![victim, point, eye]);
             } else {
                 Self::body_hit(view, victim, point, eye);
             }
         }
         if CLIENT.own(&client) & 2 != 0 {
-            client.call("_draw_body_hit", &vslice![point]);
+            client.call("_draw_body_hit", vslice![point]);
         } else {
             Self::draw_body_hit(client, point);
         }
@@ -186,7 +186,7 @@ impl GSSimFcRecoil {
                 return;
             }
         }
-        audio.call("play", &vslice![id]);
+        audio.call("play", vslice![id]);
     }
 
     #[func]
@@ -195,7 +195,7 @@ impl GSSimFcRecoil {
             return;
         };
         if !BLOOD.extends(&blood) || BLOOD.own(&blood) != 0 {
-            blood.call("on_body_hit", &vslice![victim, point, eye]);
+            blood.call("on_body_hit", vslice![victim, point, eye]);
         } else {
             crate::gs_fx::blood::body(&blood, victim, point, eye, 4.0, 0.8);
         }
@@ -223,7 +223,7 @@ impl GSSimFcRecoil {
         if let Ok(mut node) = fx.clone().try_cast::<Node3D>() {
             crate::gs_weapon::aw_effects::confirmed::body(&mut node, point, point - from);
         } else if fx.has_method("play_body_hit") {
-            fx.call("play_body_hit", &vslice![point, point - from]);
+            fx.call("play_body_hit", vslice![point, point - from]);
         }
     }
 }

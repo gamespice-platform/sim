@@ -101,7 +101,7 @@ fn rig_tick(rig: &mut Obj, command: &Variant, tick: i64, ctx: Option<Obj>, k: &N
         );
         return out.to_variant();
     }
-    rig.call(&k.simulate_tick, &vslice![command, tick, ctx])
+    rig.call(&k.simulate_tick, vslice![*command, tick, ctx])
 }
 
 /// What the head and the weapon turn keep between players: their names and the game's weapon census script.

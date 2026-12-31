@@ -92,7 +92,7 @@ pub(crate) fn neighbours(nav: &Obj, index: i64, building: bool, bot: bool) -> Pa
 
 fn key(nav: &mut Obj, data: &Obj, filter: &Variant) -> GString {
     if GRAPH.own(nav) & 4 != 0 {
-        return nav.call("_native_key", vslice![filter]).to();
+        return nav.call("_native_key", vslice![*filter]).to();
     }
     stock_key(data, filter)
 }
@@ -309,14 +309,14 @@ pub(crate) fn engine(nav: &mut Obj, data: &Obj, filter: &Variant) -> Option<Gd<A
         !GRAPH.extends(nav) || GRAPH.own(nav) & 1 != 0
     };
     if custom {
-        return nav.call("_native_for", vslice![filter]).try_to().ok();
+        return nav.call("_native_for", vslice![*filter]).try_to().ok();
     }
     build(nav, data, filter)
 }
 
 pub(super) fn relaxed(nav: &mut Obj, filter: &Obj) -> Variant {
     if ZZ.own(nav) & 4 != 0 {
-        return nav.call("_relaxed", vslice![filter]);
+        return nav.call("_relaxed", vslice![*filter]);
     }
     relax(nav, filter)
 }
@@ -348,7 +348,7 @@ pub(crate) fn bind(nav: &mut Obj, data: &Obj, astar: &mut Gd<AStar3D>) {
         return;
     };
     if GRAPH.own(nav) & 8 != 0 || !LINE.extends(&line) || LINE.own(&line) != 0 {
-        nav.call("_bind_line", vslice![astar]);
+        nav.call("_bind_line", vslice![*astar]);
         return;
     }
     stock_bind(line, nav, data, astar);

@@ -29,7 +29,7 @@ fn two_handed(model: &Gd<Node3D>, art: &Obj) -> bool {
         0 => {
             let pose = art.get("pose").to::<StringName>();
             match provider(model, 1) {
-                Some(mut own) => own.call("pose_two_handed", &vslice![pose]).booleanize(),
+                Some(mut own) => own.call("pose_two_handed", vslice![pose]).booleanize(),
                 None => pose == "rifle" || pose == "heavy",
             }
         }
@@ -46,7 +46,7 @@ fn sprint(model: &Gd<Node3D>, art: &Obj) -> (Vector3, Vector3) {
     }
     let pose = art.get("pose").to::<StringName>();
     let base = if let Some(mut own) = provider(model, 2) {
-        let pair = crate::any_dict::array(own.call("sprint_world", &vslice![pose]).to());
+        let pair = crate::any_dict::array(own.call("sprint_world", vslice![pose]).to());
         let at = |i: usize| {
             pair.get(i)
                 .and_then(|v| v.try_to::<Vector3>().ok())
@@ -93,7 +93,7 @@ fn support_off(model: &mut Gd<Node3D>) {
     if let Some(mut person) = shot::person(model)
         && person.has_method("set_support_grip")
     {
-        person.call("set_support_grip", &vslice![Vector3::INF]);
+        person.call("set_support_grip", vslice![Vector3::INF]);
     }
 }
 
@@ -102,7 +102,7 @@ fn show(model: &mut Gd<Node3D>, shown: bool) {
     if super::world(&model, 2048) {
         super::show_in_hand(&mut model, shown);
     } else {
-        model.call("_show_in_hand", &vslice![shown]);
+        model.call("_show_in_hand", vslice![shown]);
     }
 }
 
@@ -120,7 +120,7 @@ fn magazine_of(art: Option<&Obj>) -> StringName {
     let registered = godot::tools::try_load::<Script>(PARTS).is_ok_and(|script| {
         script
             .get("_registered")
-            .call("has", &vslice![part])
+            .call("has", vslice![part])
             .booleanize()
     });
     if registered {
@@ -172,7 +172,7 @@ fn watched(model: &mut Gd<Node3D>, art: &Obj, on: bool) -> Option<(Gd<Node3D>, f
     }
     let mag = if own & 1 != 0 {
         watched
-            .call("update", &vslice![model.clone(), art.clone()])
+            .call("update", vslice![model.clone(), art.clone()])
             .try_to()
             .ok()?
     } else {

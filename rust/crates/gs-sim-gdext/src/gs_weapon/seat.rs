@@ -153,17 +153,17 @@ static HOST: crate::stock::Stock = crate::stock::Stock::new(
 
 pub(crate) fn lane_stale(host: &mut Gd<Object>, id: i64) {
     if !HOST.extends(host) || HOST.own(host) & 1 != 0 {
-        host.call("lane_stale", &vslice![id]);
+        host.call("lane_stale", vslice![id]);
         return;
     }
     if host.get("_arsenals").to::<AnyDictionary>().contains_key(id) {
-        host.get("_stale").call("set", &vslice![id, true]);
+        host.get("_stale").call("set", vslice![id, true]);
     }
 }
 
 pub(crate) fn unseat(host: &mut Gd<Object>, id: i64) {
     if !HOST.extends(host) || HOST.own(host) & 2 != 0 {
-        host.call("unseat", &vslice![id]);
+        host.call("unseat", vslice![id]);
         return;
     }
     let mut arsenals = host.get("_arsenals").to::<AnyDictionary>();
@@ -183,7 +183,7 @@ pub(crate) fn unseat(host: &mut Gd<Object>, id: i64) {
     if rules.contains_key(id)
         && let Some(mut world) = object(host.get("world"))
     {
-        world_call(&mut world, &"remove_player".into(), &vslice![id]);
+        world_call(&mut world, &"remove_player".into(), vslice![id]);
     }
     arsenals.remove(id);
     boxes.remove(id);
@@ -193,7 +193,7 @@ pub(crate) fn unseat(host: &mut Gd<Object>, id: i64) {
 
 pub(crate) fn seat(host: &mut Gd<Object>, id: i64, arsenal: &Gd<Object>) -> bool {
     if !HOST.extends(host) || HOST.own(host) & 4 != 0 {
-        return host.call("seat", &vslice![id, arsenal]).booleanize();
+        return host.call("seat", vslice![id, *arsenal]).booleanize();
     }
     if host.get("world").is_nil() || !arsenal.get("_ready_for_use").booleanize() {
         return false;
@@ -208,7 +208,7 @@ pub(crate) fn seat(host: &mut Gd<Object>, id: i64, arsenal: &Gd<Object>) -> bool
     {
         host.call(
             "_say_once",
-            &vslice![GString::from(
+            vslice![GString::from(
                 format!(
                     "{} extends GSWeaponArsenal: its owners keep the script turn",
                     script.get_path()
@@ -220,7 +220,7 @@ pub(crate) fn seat(host: &mut Gd<Object>, id: i64, arsenal: &Gd<Object>) -> bool
     }
     let arsenals = host.get("_arsenals").to::<AnyDictionary>();
     if !arsenals.is_empty() && !super::tuned::same_rules(host, arsenal) {
-        host.call("_say_once",&vslice!["an arsenal with other spread rules or tick rate than the rest keeps the script turn"]);
+        host.call("_say_once",vslice!["an arsenal with other spread rules or tick rate than the rest keeps the script turn"]);
         return false;
     }
     if arsenals.is_empty() {
@@ -229,14 +229,14 @@ pub(crate) fn seat(host: &mut Gd<Object>, id: i64, arsenal: &Gd<Object>) -> bool
     if arsenals.contains_key(id) {
         unseat(host, id)
     }
-    host.get("_arsenals").call("set", &vslice![id, arsenal]);
+    host.get("_arsenals").call("set", vslice![id, *arsenal]);
     let revision = arsenal.get("_revision_box").to::<VarArray>();
     let mut before = VarArray::new();
     for value in revision.iter_shared().skip(1) {
         before.push(&value)
     }
-    host.get("_boxes").call("set", &vslice![id, before]);
-    host.get("_stale").call("set", &vslice![id, true]);
+    host.get("_boxes").call("set", vslice![id, before]);
+    host.get("_stale").call("set", vslice![id, true]);
     true
 }
 
@@ -340,7 +340,7 @@ fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> b
             feature = "motor"
         )))]
         let native: Option<PackedFloat64Array> = None;
-        row = native.unwrap_or_else(|| rig_out.call(&vslice![id, row]).try_to().unwrap_or(row));
+        row = native.unwrap_or_else(|| rig_out.call(vslice![id, row]).try_to().unwrap_or(row));
     }
     if !world_call(&mut world, &k.set_pools, &[vid.clone(), pools.to_variant()])
         || !world_call(&mut world, &k.set_clocks, &[vid.clone(), row.to_variant()])

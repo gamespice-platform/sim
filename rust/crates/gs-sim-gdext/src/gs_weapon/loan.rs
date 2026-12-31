@@ -65,7 +65,7 @@ fn take(b: &mut Obj) {
             .take_spread(slot, serial, twin.to::<Gd<GSSimWeaponSpread>>(), state.to())
     } else {
         table
-            .call("take_spread", &vslice![slot, serial, twin, state])
+            .call("take_spread", vslice![slot, serial, twin, state])
             .to::<PackedFloat64Array>()
     };
     #[cfg(not(all(
@@ -75,7 +75,7 @@ fn take(b: &mut Obj) {
         feature = "weapon"
     )))]
     let took = table
-        .call("take_spread", &vslice![slot, serial, twin, state])
+        .call("take_spread", vslice![slot, serial, twin, state])
         .to::<PackedFloat64Array>();
     if took.is_empty() {
         godot_warn!("The native table no longer holds a lent spread state.");
@@ -154,7 +154,7 @@ fn lend_stock(
         )
     } else {
         owner
-            .call("lend_spread", &vslice![slot, twin, state, rest, rate])
+            .call("lend_spread", vslice![slot, *twin, state, rest, rate])
             .to::<i64>()
     };
     #[cfg(not(all(
@@ -164,7 +164,7 @@ fn lend_stock(
         feature = "weapon"
     )))]
     let serial = owner
-        .call("lend_spread", &vslice![slot, twin, state, rest, rate])
+        .call("lend_spread", vslice![slot, twin, state, rest, rate])
         .to::<i64>();
     if serial == 0 {
         return false;
@@ -187,7 +187,7 @@ pub(super) fn lend(
 ) -> bool {
     if behaviour::own(b, behaviour::LEND) {
         return b
-            .call("lend", &vslice![table, slot, twin, rest, rate])
+            .call("lend", vslice![*table, slot, *twin, rest, rate])
             .booleanize();
     }
     lend_stock(b, table, slot, twin, rest, rate)

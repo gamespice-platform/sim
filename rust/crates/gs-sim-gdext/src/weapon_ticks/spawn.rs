@@ -62,7 +62,7 @@ fn fit(drops: &mut Obj, weapon: &StringName, look: Option<&Gd<Node3D>>) -> (Vect
         && custom(drops, 128)
     {
         let row = drops
-            .call("_fit_of", &vslice![weapon, look])
+            .call("_fit_of", vslice![*weapon, *look])
             .to::<VarArray>();
         return (row.at(0).to(), row.at(1).to());
     }
@@ -75,7 +75,7 @@ fn fit(drops: &mut Obj, weapon: &StringName, look: Option<&Gd<Node3D>>) -> (Vect
         return (SIZE, Vector3::ZERO);
     };
     let bounds = if custom(drops, 256) {
-        drops.call("_bounds", &vslice![look]).to()
+        drops.call("_bounds", vslice![*look]).to()
     } else {
         bounds(look)
     };
@@ -94,7 +94,7 @@ fn fit(drops: &mut Obj, weapon: &StringName, look: Option<&Gd<Node3D>>) -> (Vect
 
 fn scale(drops: &mut Obj, size: Vector3) -> f32 {
     if custom(drops, 64) {
-        return drops.call("_fit_scale", &vslice![size]).to::<f64>() as f32;
+        return drops.call("_fit_scale", vslice![size]).to::<f64>() as f32;
     }
     let mut rules = drops.get("rules").to::<Obj>();
     let length = if RULES.own(&rules) != 0 {
@@ -117,7 +117,7 @@ fn scale(drops: &mut Obj, size: Vector3) -> f32 {
 
 fn configure(drops: &mut Obj, body: &mut Body) {
     if custom(drops, 32) {
-        drops.call("_configure", &vslice![body]);
+        drops.call("_configure", vslice![*body]);
         return;
     }
     let rules = drops.get("rules").to::<Obj>();
@@ -141,7 +141,7 @@ fn configure(drops: &mut Obj, body: &mut Body) {
 
 fn build(drops: &mut Obj, weapon: &StringName, at: Transform3D) -> (Body, Vector3) {
     if custom(drops, 16) {
-        let built = drops.call("_build", &vslice![weapon, at]).to::<VarArray>();
+        let built = drops.call("_build", vslice![*weapon, at]).to::<VarArray>();
         return (built.at(0).to(), built.at(1).to());
     }
     let draws = drops.get("draws").booleanize();
@@ -182,7 +182,7 @@ fn build(drops: &mut Obj, weapon: &StringName, at: Transform3D) -> (Body, Vector
         } else {
             look.call(
                 "propagate_call",
-                &vslice![StringName::from("set_mesh"), varray![&Variant::nil()]],
+                vslice![StringName::from("set_mesh"), varray![&Variant::nil()]],
             );
             look.free();
         }
@@ -191,7 +191,7 @@ fn build(drops: &mut Obj, weapon: &StringName, at: Transform3D) -> (Body, Vector
     let centre = centre * factor;
     let shape = if custom(drops, 512) {
         drops
-            .call("_shape", &vslice![size, centre])
+            .call("_shape", vslice![size, centre])
             .to::<Gd<CollisionShape3D>>()
     } else {
         let mut shape = CollisionShape3D::new_alloc();
@@ -259,7 +259,7 @@ fn box_centre(body: &mut Body) -> Vector3 {
 
 fn dimensions(drops: &mut Obj, body: &mut Body, size: Vector3) -> (Vector3, Vector3) {
     let half = if custom(drops, 2048) {
-        drops.call("_half_extents", &vslice![body]).to()
+        drops.call("_half_extents", vslice![*body]).to()
     } else if body.has_meta("half_extents") {
         body.get_meta("half_extents").to()
     } else {
@@ -268,7 +268,7 @@ fn dimensions(drops: &mut Obj, body: &mut Body, size: Vector3) -> (Vector3, Vect
         half
     };
     let centre = if custom(drops, 1024) {
-        drops.call("_centre", &vslice![body]).to()
+        drops.call("_centre", vslice![*body]).to()
     } else {
         box_centre(body)
     };
@@ -300,7 +300,7 @@ fn make(drops: &mut Obj, item: Item) {
     if custom(drops, 8) {
         drops.call(
             "_make",
-            &vslice![id, state, at, velocity, owner, life, delay, team],
+            vslice![id, state, at, velocity, owner, life, delay, team],
         );
         return;
     }
@@ -349,7 +349,7 @@ fn make(drops: &mut Obj, item: Item) {
     }
     if let Some(mut rows) = drops::rows(drops) {
         if custom(drops, 4096) {
-            drops.call("_add_row", &vslice![rows, id]);
+            drops.call("_add_row", vslice![rows, id]);
         } else {
             let times = PackedFloat64Array::from(&[0.0, life, delay, 0.0, 0.0, clock, 0.0, -1.0]);
             rows.bind_mut()
@@ -368,7 +368,7 @@ fn make(drops: &mut Obj, item: Item) {
         let mut data = VarDictionary::new();
         data.set("id", id);
         data.set("weapon", &GString::from(&weapon));
-        log.call("debug", &vslice!["weapon.drop", "weapon dropped", data]);
+        log.call("debug", vslice!["weapon.drop", "weapon dropped", data]);
     }
 }
 
@@ -385,7 +385,7 @@ pub(crate) fn spawn(
         return drops
             .call(
                 "spawn",
-                &vslice![state, origin, velocity, owner, rules, face],
+                vslice![state, origin, velocity, owner, *rules, face],
             )
             .to();
     }
@@ -433,7 +433,7 @@ pub(crate) fn spawn(
             team,
         },
     );
-    drops.emit_signal("dropped", &vslice![id, state, at, velocity, owner]);
+    drops.emit_signal("dropped", vslice![id, state, at, velocity, owner]);
     drops::cap(drops, rules.get("max_count").to(), id);
     drops::active(drops, id);
     id
@@ -449,7 +449,7 @@ pub(super) fn put_out(
     rules: &Obj,
 ) {
     if custom(drops, 8192) {
-        drops.call("_put_out", &vslice![state, lay, at, aim, taker, rules]);
+        drops.call("_put_out", vslice![state, lay, at, aim, taker, *rules]);
         return;
     }
     if !at.is_finite() {
@@ -493,7 +493,7 @@ pub(crate) fn throw(
         return drops
             .call(
                 "throw",
-                &vslice![arsenal, origin, aim, owner, source, inherit],
+                vslice![arsenal, origin, aim, owner, *source, inherit],
             )
             .to();
     }
@@ -551,7 +551,7 @@ pub(crate) fn dead(
         return drops
             .call(
                 "drop_dead",
-                &vslice![arsenal, origin, velocity, owner, source],
+                vslice![arsenal, origin, velocity, owner, *source],
             )
             .to();
     }

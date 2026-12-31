@@ -81,7 +81,7 @@ fn reconcile(game: &Obj, arsenal: &mut Obj, slots: &VarDictionary) {
 fn hud(client: &Obj, state: &VarDictionary) {
     if let Some(mut hud) = obj(client, "hud") {
         if crate::zz_own::says_again(&hud, &["set_carry"]) {
-            hud.call("set_carry", vslice![state]);
+            hud.call("set_carry", vslice![*state]);
         } else {
             hud.set("_weight_state", &state.to_variant());
         }

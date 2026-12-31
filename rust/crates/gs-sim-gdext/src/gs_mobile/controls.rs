@@ -46,7 +46,7 @@ fn int(obj: &Obj, name: &str) -> i64 {
 
 pub(crate) fn held(controls: &mut Obj, id: &StringName) -> bool {
     if !stock(controls, 16) {
-        return controls.call("is_held", vslice![id]).booleanize();
+        return controls.call("is_held", vslice![*id]).booleanize();
     }
     stock_held(controls, id)
 }
@@ -63,14 +63,14 @@ fn stock_held(controls: &Obj, id: &StringName) -> bool {
         return false;
     };
     if !touch::BUTTONS.extends(&buttons) || touch::BUTTONS.own(&buttons) & 16 != 0 {
-        return buttons.call("is_held", vslice![id]).booleanize();
+        return buttons.call("is_held", vslice![*id]).booleanize();
     }
     touch::pressed(&buttons, id)
 }
 
 pub(crate) fn takes(controls: &mut Obj, event: &Gd<InputEvent>) -> bool {
     if !stock(controls, 32) {
-        return controls.call("takes", vslice![event]).booleanize();
+        return controls.call("takes", vslice![*event]).booleanize();
     }
     flag(controls, "touch")
         && (event.is_class("InputEventScreenTouch") || event.is_class("InputEventScreenDrag"))
@@ -143,7 +143,7 @@ fn hold(sampler: &mut Obj, bit: i64, on: bool) {
 
 fn sync(controls: &mut Obj, id: &StringName) {
     if MOBILE.own(controls) & 64 != 0 {
-        controls.call("_sync_hold", vslice![id]);
+        controls.call("_sync_hold", vslice![*id]);
         return;
     }
     if let Some(mut sampler) = obj(controls, "_touch_sampler")
@@ -161,7 +161,7 @@ fn button(controls: &mut Obj, id: &StringName, down: bool) {
         } else {
             "button_released"
         },
-        vslice![id],
+        vslice![*id],
     );
 }
 

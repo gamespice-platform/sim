@@ -97,7 +97,7 @@ fn on_closed(menu: &mut Obj) {
 
 pub(super) fn show(menu: &mut Obj, page: &StringName) {
     if !MENU.extends(menu) || MENU.own(menu) & 1 != 0 {
-        menu.call("open", vslice![page]);
+        menu.call("open", vslice![*page]);
         return;
     }
     let Some(mut screen) = obj(menu, "screen") else {
@@ -115,7 +115,7 @@ pub(super) fn show(menu: &mut Obj, page: &StringName) {
         scoreboard::close(&mut board);
     }
     if !SCREEN.extends(&screen) || SCREEN.own(&screen) & 1 != 0 {
-        screen.call("open", vslice![page]);
+        screen.call("open", vslice![*page]);
     } else {
         if !flag(&screen, "_built") {
             screen.call("_ensure_built", &[]);

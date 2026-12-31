@@ -33,7 +33,7 @@ fn pool(game: &mut Obj) -> Option<Obj> {
 
 fn draw(pool: &mut Obj, id: &Variant, rng: &mut Gd<RandomNumberGenerator>) -> Option<Obj> {
     if !POOL.extends(pool) || POOL.own(pool) != 0 {
-        return pool.call("assign", vslice![id, rng]).try_to().ok();
+        return pool.call("assign", vslice![*id, *rng]).try_to().ok();
     }
     let mut given = crate::any_dict::read(dict(pool, "_given"));
     if let Some(persona) = given.get(id) {
@@ -128,7 +128,7 @@ fn assign(owner: &mut Obj, who: &Obj, memory: &mut VarDictionary) -> Option<()> 
 
 pub(super) fn make(owner: &mut Obj, who: &Obj) -> Option<VarDictionary> {
     if BOTS.own(owner) & 1 != 0 {
-        return owner.call("_memory", vslice![who]).try_to().ok();
+        return owner.call("_memory", vslice![*who]).try_to().ok();
     }
     let mut state = crate::any_dict::read(dict(owner, "_state"));
     let id = who.get("player_id");

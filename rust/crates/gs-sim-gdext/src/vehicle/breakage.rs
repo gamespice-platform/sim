@@ -34,7 +34,7 @@ fn impact(host: &mut Obj, at: Vector3, dv: f64) -> Events {
     if !permitted(host) {
         return Events::new();
     }
-    host.emit_signal("impact", &vslice![at, dv]);
+    host.emit_signal("impact", vslice![at, dv]);
     let Some(mut model) = obj(host, "damage") else {
         return Events::new();
     };
@@ -89,7 +89,7 @@ fn frame(mut host: Obj, delta: f64) {
         if let [_, x, y, z, dv] = felt.as_slice() {
             let at = body.to_local(Vector3::new(*x as f32, *y as f32, *z as f32));
             if hooks & 1 != 0 {
-                host.call("hit", &vslice![at, *dv]);
+                host.call("hit", vslice![at, *dv]);
             } else {
                 impact(&mut host, at, *dv);
             }
@@ -98,7 +98,7 @@ fn frame(mut host: Obj, delta: f64) {
         while let [index, down] = felt.as_slice() {
             let i = *index as i64;
             if hooks & 2 != 0 {
-                host.call("_landed", &vslice![i, *down]);
+                host.call("_landed", vslice![i, *down]);
             } else {
                 landing(&mut host, i as usize, *down);
             }
@@ -108,7 +108,7 @@ fn frame(mut host: Obj, delta: f64) {
     let sparks = native.bind_mut().drag(delta, simulate);
     for row in sparks.as_slice().chunks_exact(5) {
         let point = Vector3::new(row[1] as f32, row[2] as f32, row[3] as f32);
-        host.emit_signal("scraping", &vslice![row[0] as i64, point, row[4]]);
+        host.emit_signal("scraping", vslice![row[0] as i64, point, row[4]]);
     }
 }
 
@@ -118,7 +118,7 @@ fn show(host: &mut Obj, events: &Events, at: Vector3, dv: f64) {
     }
     let hooks = BREAK.own(host);
     if hooks & 4 != 0 {
-        host.call("_show", &vslice![events, at, dv]);
+        host.call("_show", vslice![*events, at, dv]);
         return;
     }
     let Ok(body) = host.get("body").try_to::<Gd<RigidBody3D>>() else {
@@ -128,7 +128,7 @@ fn show(host: &mut Obj, events: &Events, at: Vector3, dv: f64) {
         match event.at("kind").to_string().as_str() {
             "part" => {
                 if hooks & 8 != 0 {
-                    host.call("_lose_part", &vslice![event, at, dv]);
+                    host.call("_lose_part", vslice![event, at, dv]);
                 } else {
                     part(host, &body, &mut event, at, dv);
                 }
@@ -136,13 +136,13 @@ fn show(host: &mut Obj, events: &Events, at: Vector3, dv: f64) {
             "popped" | "worn" | "lost" => {
                 let i = event.at("wheel").to::<i64>();
                 if hooks & 16 != 0 {
-                    host.call("_set_wheel", &vslice![i, event]);
+                    host.call("_set_wheel", vslice![i, event]);
                 } else {
                     set_wheel(host, i as usize, &mut event);
                 }
                 if event.at("kind").to_string() == "lost" {
                     if hooks & 32 != 0 {
-                        host.call("_throw_wheel", &vslice![i, event, at, dv]);
+                        host.call("_throw_wheel", vslice![i, event, at, dv]);
                     } else {
                         throw_wheel(host, &body, i as usize, &mut event, at, dv);
                     }
@@ -173,7 +173,7 @@ fn speed(
         return initial;
     }
     let kick = if hooks & 128 != 0 {
-        host.call("_kick", &vslice![at, center, dv]).to::<Vector3>()
+        host.call("_kick", vslice![at, center, dv]).to::<Vector3>()
     } else {
         let mut away = basis * (center - at);
         away.y = away.y.max(0.0) + 0.5;
@@ -243,7 +243,7 @@ fn set_wheel(host: &mut Obj, index: usize, event: &mut VarDictionary) {
     }
     if let Some(mut chassis) = obj(host, "chassis") {
         if !CHASSIS.extends(&chassis) || CHASSIS.own(&chassis) != 0 {
-            chassis.call("set_wheel_grip", &vslice![wheel, grip]);
+            chassis.call("set_wheel_grip", vslice![wheel, grip]);
         } else {
             let mut fractions = chassis.get("_wheel_grip").to::<VarDictionary>();
             if godot::global::is_equal_approx(grip, 1.0) {
@@ -302,7 +302,7 @@ fn throw_wheel(
 
 fn throw_copy(host: &mut Obj, mut model: Gd<Node3D>, velocity: Vector3, spin: Vector3, mass: f64) {
     if BREAK.own(host) & 64 != 0 {
-        host.call("_throw_copy", &vslice![model, velocity, spin, mass]);
+        host.call("_throw_copy", vslice![model, velocity, spin, mass]);
         return;
     }
     if let Some(mut debris) = obj(host, "debris")

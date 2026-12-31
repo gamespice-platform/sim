@@ -10,7 +10,7 @@ static CATALOGUE: Stock = Stock::new("gs_weapon_catalogue.gd", &["get_def", "_en
 static AVATAR: Stock = Stock::new("gs_avatar.gd", &["part_in"]);
 pub(in crate::fc_tick) fn kind(presentation: &mut Obj, player: &Obj) -> StringName {
     if GEAR.own(presentation) & 1 != 0 {
-        return presentation.call("gear_of", vslice![player]).to();
+        return presentation.call("gear_of", vslice![*player]).to();
     }
     if let Some(arsenal) = object(player, "arsenal") {
         let def = if !player.get("mirrored").booleanize() {
@@ -81,9 +81,9 @@ pub(in crate::fc_tick) fn update(presentation: &mut Obj, player: &Obj) {
     };
     let gear = kind(presentation, player);
     if STEPS.own(&steps) != 0 {
-        steps.call("set_gear", vslice![player, gear]);
+        steps.call("set_gear", vslice![*player, gear]);
     } else {
-        steps.get("_gear").call("set", vslice![player, gear]);
+        steps.get("_gear").call("set", vslice![*player, gear]);
     }
 }
 fn connect(source: &mut Obj, name: &str, call: &Callable) {

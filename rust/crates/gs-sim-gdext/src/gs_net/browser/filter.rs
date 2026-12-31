@@ -37,7 +37,7 @@ fn score(row: &Obj, friends: i64, party: i64, official: bool) -> f64 {
 }
 fn best(filter: &mut Obj, row: &Obj, key: &GString) -> f64 {
     if FILTER.own(filter) & 8 != 0 {
-        return filter.call("_best", vslice![row]).to();
+        return filter.call("_best", vslice![*row]).to();
     }
     let friends = filter
         .get("friend_counts")
@@ -52,7 +52,7 @@ fn best(filter: &mut Obj, row: &Obj, key: &GString) -> f64 {
 }
 fn tag(filter: &mut Obj, row: &Obj, name: &GString) -> bool {
     if FILTER.own(filter) & 4 != 0 {
-        return filter.call("_has_tag", vslice![row, name]).booleanize();
+        return filter.call("_has_tag", vslice![*row, *name]).booleanize();
     }
     let wanted = name.to_string().to_lowercase();
     row.get("tags")
@@ -63,7 +63,7 @@ fn tag(filter: &mut Obj, row: &Obj, name: &GString) -> bool {
 }
 fn matches(filter: &mut Obj, row: &Obj, saved: bool) -> bool {
     if !FILTER.extends(filter) || FILTER.own(filter) & 1 != 0 {
-        return filter.call("matches", vslice![row, saved]).booleanize();
+        return filter.call("matches", vslice![*row, saved]).booleanize();
     }
     if flag(filter, "online_only") && !entry::online(row) {
         return false;
@@ -125,7 +125,7 @@ struct Rank {
 }
 fn sort(filter: &mut Obj, entries: AnyArray, saved: &VarDictionary) {
     if !FILTER.extends(filter) || FILTER.own(filter) & 2 != 0 {
-        filter.call("apply_sort", vslice![entries, saved]);
+        filter.call("apply_sort", vslice![entries, *saved]);
         return;
     }
     let mode = whole(filter, "sort");

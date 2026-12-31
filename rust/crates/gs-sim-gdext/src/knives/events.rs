@@ -17,7 +17,7 @@ pub(super) fn tell(layer: &mut Obj, knife: &Obj, k: &Names) {
     });
     layer.emit_signal(
         "changed",
-        &vslice![
+        vslice![
             knife.get(&k.id),
             knife.get(&k.owner),
             knife.get(&k.phase),
@@ -30,7 +30,7 @@ pub(super) fn tell(layer: &mut Obj, knife: &Obj, k: &Names) {
 
 fn entity(combat: &mut Obj, node: &Obj) -> i64 {
     if !MANAGER.extends(combat) || MANAGER.own(combat) & 3 != 0 {
-        return combat.call("entity_id_of", &vslice![node]).to();
+        return combat.call("entity_id_of", vslice![*node]).to();
     }
     combat
         .get("_owner_ids")
@@ -41,7 +41,7 @@ fn entity(combat: &mut Obj, node: &Obj) -> i64 {
 
 fn health(combat: &mut Obj, id: i64) -> Option<Obj> {
     if !MANAGER.extends(combat) || MANAGER.own(combat) & 4 != 0 {
-        return combat.call("health_of", &vslice![id]).try_to().ok();
+        return combat.call("health_of", vslice![id]).try_to().ok();
     }
     combat
         .get("_healths")
@@ -115,7 +115,7 @@ impl Pass<'_> {
         if self.custom(8) {
             return self
                 .layer
-                .call(&self.k._give_back, &vslice![player, knife])
+                .call(&self.k._give_back, vslice![*player, *knife])
                 .booleanize();
         }
         let Some(mut arsenal) = field::<Obj>(player, &self.k.arsenal) else {
@@ -145,7 +145,7 @@ impl Pass<'_> {
         put(&mut knife, &k.victim, to);
         self.tell(&knife);
         if self.custom(128) {
-            self.layer.call("_drop_view", &vslice![knife]);
+            self.layer.call("_drop_view", vslice![knife]);
         } else {
             drop_view(&mut knife, k)
         }

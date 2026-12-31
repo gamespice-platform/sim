@@ -226,7 +226,7 @@ pub(super) fn spectate(
 }
 pub(super) fn checkpoint(bridge: &mut Obj, game: &Obj, id: &Variant, action: i64) {
     if WORLD.own(bridge) & 64 != 0 {
-        bridge.call("_checkpoint", vslice![id, action]);
+        bridge.call("_checkpoint", vslice![*id, action]);
         return;
     }
     let Some(mut player) = crate::gs_net::arena_join::player(game, id) else {

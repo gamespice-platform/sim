@@ -76,7 +76,7 @@ pub(super) fn mesh(fx: &mut Fx, shape: &str, material: &str) -> Option<Mesh> {
 
 pub(super) fn add(fx: &mut Fx, node: Fx, mut row: VarDictionary, kind: i64) {
     if !stock(fx, 8192) {
-        fx.call("_add", &vslice![node, row]);
+        fx.call("_add", vslice![node, row]);
         return;
     }
     let mut native = native(fx);
@@ -141,7 +141,7 @@ pub(super) fn streak(fx: &mut Fx, from: Vector3, to: Vector3, beam: bool, rail: 
         ("_tracer", 128)
     };
     if !stock(fx, mask) {
-        fx.call(method, &vslice![from, to]);
+        fx.call(method, vslice![from, to]);
         return;
     }
     stock_streak(fx, from, to, beam, rail)
@@ -203,7 +203,7 @@ pub(super) fn stock_streak(fx: &mut Fx, from: Vector3, to: Vector3, beam: bool, 
 
 pub(super) fn mark(fx: &mut Fx, at: Vector3, facing: Vector3) {
     if !stock(fx, 4096) {
-        fx.call("_mark", &vslice![at, facing]);
+        fx.call("_mark", vslice![at, facing]);
         return;
     }
     stock_mark(fx, at, facing)
@@ -242,7 +242,7 @@ fn visible(fx: &Fx, at: Vector3) -> bool {
 
 pub(super) fn hit(fx: &mut Fx, at: Vector3, normal: Vector3, collider: Option<Obj>) {
     if !stock(fx, 1024) {
-        fx.call("play_impact", &vslice![at, normal, collider]);
+        fx.call("play_impact", vslice![at, normal, collider]);
         return;
     }
     impact(fx, at, normal, collider)
@@ -290,7 +290,7 @@ pub(super) fn burst(fx: &mut Fx, at: Vector3, normal: Vector3, body: bool, marks
     if !stock(fx, 2048) {
         fx.call(
             "_impact",
-            &vslice![
+            vslice![
                 at,
                 normal,
                 StringName::from(if body { "body" } else { "world" }),
@@ -358,7 +358,7 @@ pub(super) fn light(
 ) -> Option<Gd<OmniLight3D>> {
     if !stock(fx, 32768) {
         return fx
-            .call("_flash_light", &vslice![at, size, profile])
+            .call("_flash_light", vslice![at, size, *profile])
             .try_to()
             .ok();
     }
@@ -419,7 +419,7 @@ fn pack(
 ) -> bool {
     if !stock(fx, 16384) {
         return fx
-            .call("_pack_flash", &vslice![at, size, class, id, first])
+            .call("_pack_flash", vslice![at, size, *class, *id, first])
             .booleanize();
     }
     if !godot::classes::ResourceLoader::singleton()
@@ -479,7 +479,7 @@ fn pack(
     flash.set_scale(Vector3::ONE * scale as f32);
     crate::gs_fx::muzzle::flash::fire(&mut flash);
     if !stock(fx, 65536) {
-        fx.call("_pack_flash_light", &vslice![at, size, class, flash]);
+        fx.call("_pack_flash_light", vslice![at, size, *class, flash]);
         return true;
     }
     for mut child in flash.get_children().iter_shared() {

@@ -103,7 +103,7 @@ fn requested(snap: &mut Obj, mut sections: PackedStringArray) -> VarDictionary {
     for name in sections.as_slice() {
         let field = name.to_string();
         let known = if hooks & 4 != 0 {
-            snap.call("has_section", vslice![name]).booleanize()
+            snap.call("has_section", vslice![*name]).booleanize()
         } else {
             SECTIONS.contains(&field.as_str())
         };
@@ -112,7 +112,7 @@ fn requested(snap: &mut Obj, mut sections: PackedStringArray) -> VarDictionary {
             continue;
         }
         let data = if hooks & 8 != 0 {
-            snap.call("section", vslice![name])
+            snap.call("section", vslice![*name])
         } else {
             snap.get(field.as_str())
         };

@@ -165,7 +165,7 @@ fn remove(bridge: &mut Obj, id: i64) {
 }
 pub(super) fn dress(bridge: &mut Obj, id: i64, avatar: &Obj) -> bool {
     if WIRE.own(bridge) & 1 != 0 {
-        return bridge.call("dress", vslice![id, avatar]).booleanize();
+        return bridge.call("dress", vslice![id, *avatar]).booleanize();
     }
     let Some(game) = obj(bridge, "game") else {
         return false;
@@ -176,7 +176,7 @@ pub(super) fn dress(bridge: &mut Obj, id: i64, avatar: &Obj) -> bool {
     let result = rig.call(
         "dress",
         vslice![
-            avatar,
+            *avatar,
             game.get("avatar_schema"),
             game.get("avatar_catalogue")
         ],
@@ -190,7 +190,7 @@ pub(super) fn dress(bridge: &mut Obj, id: i64, avatar: &Obj) -> bool {
 }
 pub(super) fn hunter(bridge: &mut Obj, info: &VarDictionary) {
     if WIRE.own(bridge) & 2 != 0 {
-        bridge.call("_mirror_hunter", vslice![info]);
+        bridge.call("_mirror_hunter", vslice![*info]);
         return;
     }
     let id = info.at("net_id").to::<i64>();

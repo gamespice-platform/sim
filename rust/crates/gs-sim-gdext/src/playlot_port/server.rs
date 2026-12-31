@@ -107,7 +107,7 @@ fn run(mut module: Obj, delta: f64) {
 fn arena_turn(mut arena: Obj, game: &Obj, tick: i64, step: f64) {
     static ARENA: Stock = Stock::new("playlot_arena.gd", &["tick"]);
     if ARENA.own(&arena) != 0 {
-        arena.call("tick", &vslice![tick, step]);
+        arena.call("tick", vslice![tick, step]);
         return;
     }
     arena.set("_tick", &tick.to_variant());
@@ -128,7 +128,7 @@ fn arena_turn(mut arena: Obj, game: &Obj, tick: i64, step: f64) {
             );
         static COMBAT: Stock = Stock::new("gs_combat_manager.gd", &["tick"]);
         if COMBAT.own(&combat) != 0 {
-            combat.call("tick", &vslice![tick, step]);
+            combat.call("tick", vslice![tick, step]);
         } else {
             crate::gs_combat::healths::tick_all(combat.get("_healths").to(), tick, step);
         }
@@ -162,7 +162,7 @@ fn shop_turn(mut shop: Obj, game: &Obj, step: f64) {
     shop.set("_stipend_ticks", &0_i64.to_variant());
     let players: AnyDictionary = game.get("players").to();
     for id in players.keys_array().iter_shared() {
-        shop.call("award", &vslice![id, 40_i64, StringName::from("stipend")]);
+        shop.call("award", vslice![id, 40_i64, StringName::from("stipend")]);
     }
 }
 
@@ -238,7 +238,7 @@ fn down_turn(mut downs: Obj, game: &Obj, step: f64) {
 fn wave_turn(mut waves: Obj, game: &Obj, tick: i64, step: f64) {
     static WAVES: Stock = Stock::new("playlot_waves.gd", &["tick"]);
     if WAVES.own(&waves) != 0 {
-        waves.call("tick", &vslice![tick, step]);
+        waves.call("tick", vslice![tick, step]);
         return;
     }
     waves.set("_tick", &tick.to_variant());

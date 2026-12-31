@@ -125,7 +125,7 @@ fn describe(object: Option<Obj>, exclude: &str) -> String {
 }
 pub(super) fn key(view: &mut Obj, art: &Obj) -> GString {
     if HOOKS.own(view) & 1 != 0 {
-        return view.call("_equip_key", &vslice![art]).to();
+        return view.call("_equip_key", vslice![*art]).to();
     }
     let path = art.get("model_path").stringify().to_string();
     let root = script(MODEL).map_or_else(
@@ -211,7 +211,7 @@ fn restore(shape: VarDictionary) {
 }
 pub(super) fn note(view: &mut Obj, art: &Obj) {
     if HOOKS.own(view) & 16 != 0 {
-        view.call("_note_built", &vslice![art]);
+        view.call("_note_built", vslice![*art]);
         return;
     }
     if !view.get("cache_equips").booleanize() || view.get("_prewarming").booleanize() {
@@ -271,7 +271,7 @@ fn reach(view: &mut Obj) -> VarArray {
 }
 fn set_reach(view: &mut Obj, state: VarArray) {
     if HOOKS.own(view) & 64 != 0 {
-        view.call("_set_reach_state", &vslice![state]);
+        view.call("_set_reach_state", vslice![state]);
         return;
     }
     for (index, name) in REACH.iter().enumerate() {
@@ -324,7 +324,7 @@ pub(super) fn stow(view: &mut Obj) {
         if let Some(tree) = holder.get_tree_or_null()
             && let Some(mut script) = script(CACHE)
         {
-            script.call("free_at_exit", &vslice![tree, store]);
+            script.call("free_at_exit", vslice![tree, store]);
         }
     }
     let mut slot = VarDictionary::new();
@@ -355,7 +355,7 @@ pub(super) fn stow(view: &mut Obj) {
 }
 pub(super) fn unstow(view: &mut Obj, key: GString) -> bool {
     if HOOKS.own(view) & 4 != 0 {
-        return view.call("_unstow", &vslice![key]).booleanize();
+        return view.call("_unstow", vslice![key]).booleanize();
     }
     let mut slot = take(&view.get("_equip_cache").to(), &key);
     if slot.is_empty()

@@ -191,11 +191,11 @@ pub(super) fn report_address(
 }
 fn record(ledger: &mut Obj, entry: &Obj) {
     if LEDGER.own(ledger) & 1 != 0 {
-        ledger.call("record", vslice![entry]);
+        ledger.call("record", vslice![*entry]);
         return;
     }
     let mut rows = ledger.get("_entries");
-    rows.call("append", vslice![entry]);
+    rows.call("append", vslice![*entry]);
     increment(ledger, "_total");
     if entry.get("applied").booleanize() {
         increment(ledger, "_applied")
@@ -312,7 +312,7 @@ fn notify(manager: &Obj, step: &Obj, entry: &Obj, event: &Obj, reason: &GString)
         chat.call(
             "send_system_to",
             vslice![
-                session,
+                *session,
                 if text.is_empty() {
                     reason.clone()
                 } else {

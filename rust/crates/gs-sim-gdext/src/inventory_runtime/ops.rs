@@ -217,7 +217,7 @@ pub(super) fn decide(manager: &Obj, op: &Obj) -> Variant {
 /// Validates an op, through a game's own `validate` where it has one.
 pub(crate) fn validate(manager: &mut Obj, op: &Obj) -> Variant {
     if MANAGER.own(manager) != 0 {
-        return manager.call("validate", vslice![op]);
+        return manager.call("validate", vslice![*op]);
     }
     decide(manager, op)
 }

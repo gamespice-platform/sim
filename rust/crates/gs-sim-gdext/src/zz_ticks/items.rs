@@ -171,14 +171,14 @@ pub(super) fn npc_net_id(bridge: &mut Obj, entity: i64) -> i64 {
 pub(super) fn loot_label(loot: &mut Obj, kind: &StringName, item: &StringName) -> Variant {
     static LOOT: crate::stock::Stock = crate::stock::Stock::new("zz_loot.gd", &["shown"]);
     if !LOOT.extends(loot) || LOOT.own(loot) != 0 {
-        return loot.call("shown", vslice![kind, item]);
+        return loot.call("shown", vslice![*kind, *item]);
     }
     if kind == &StringName::from("box")
         && let Some(game) = obj(loot, "game")
         && let Some(mut boxes) = obj(&game, "boxes")
     {
         if crate::zz_own::says_again(&boxes, &["shown_item"]) {
-            return boxes.call("shown_item", vslice![item]);
+            return boxes.call("shown_item", vslice![*item]);
         }
         if obj(&game, "config").is_some_and(|config| !config.get("box_labels").booleanize()) {
             return StringName::from("unknown").to_variant();

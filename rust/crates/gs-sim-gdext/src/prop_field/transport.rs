@@ -269,7 +269,7 @@ pub(crate) fn step(
     heights: PackedFloat64Array,
 ) {
     if custom(field, STEP) {
-        field.call("step", &vslice![delta, feet, velocities, radii, heights]);
+        field.call("step", vslice![delta, feet, velocities, radii, heights]);
         return;
     }
     step_stock(field, delta, feet, velocities, radii, heights);

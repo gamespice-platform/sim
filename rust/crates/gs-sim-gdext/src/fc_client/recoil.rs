@@ -48,7 +48,7 @@ const SCALE_MOST: f64 = 5.0;
 pub(crate) fn kick_spring(spring: &mut Gd<Object>, shot: &Gd<Object>) {
     let own = KICK.own(spring);
     if !KICK.extends(spring) || own & 1 != 0 {
-        spring.call("kick_outcome", vslice![shot]);
+        spring.call("kick_outcome", vslice![*shot]);
         return;
     }
     let kick = shot.get("recoil").to::<Vector2>();

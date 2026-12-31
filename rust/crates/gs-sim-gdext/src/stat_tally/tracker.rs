@@ -28,7 +28,7 @@ fn dict(owner: &Obj, field: &str) -> AnyDictionary {
 }
 pub(super) fn stat(schema: &mut Obj, id: &StringName) -> Option<Obj> {
     if !SCHEMA.extends(schema) || SCHEMA.own(schema) != 0 {
-        return schema.call("find", vslice![id]).try_to().ok();
+        return schema.call("find", vslice![*id]).try_to().ok();
     }
     let stats = schema.get("stats").try_to::<AnyArray>().ok()?;
     let mut index = schema.get("_by_id").to::<VarDictionary>();
@@ -91,7 +91,7 @@ fn announce_now(tracker: &Obj) {
 
 pub(crate) fn settle(tracker: &mut Obj, id: &StringName) {
     if TRACKER.own(tracker) & 4 != 0 {
-        tracker.call("_settle", vslice![id]);
+        tracker.call("_settle", vslice![*id]);
         return;
     }
     settle_now(tracker, id)
@@ -158,7 +158,7 @@ fn sets(tracker: &Obj, id: &StringName) -> Option<(VarDictionary, Obj, Obj)> {
 
 pub(crate) fn session(tracker: &mut Obj, id: &StringName) -> Option<Obj> {
     if !TRACKER.extends(tracker) || TRACKER.own(tracker) & 4 != 0 {
-        return tracker.call("session_values", vslice![id]).try_to().ok();
+        return tracker.call("session_values", vslice![*id]).try_to().ok();
     }
     settle(tracker, id);
     dict(tracker, "_players")
@@ -356,8 +356,8 @@ fn file(
 ) -> Result<f64, String> {
     let said = apply(tracker, id, stat_id, value, dims);
     match &said {
-        Ok(next) => tracker.emit_signal("recorded", vslice![id, stat_id, *next]),
-        Err(why) => tracker.emit_signal("refused", vslice![id, stat_id, GString::from(why)]),
+        Ok(next) => tracker.emit_signal("recorded", vslice![*id, *stat_id, *next]),
+        Err(why) => tracker.emit_signal("refused", vslice![*id, *stat_id, GString::from(why)]),
     };
     said
 }
@@ -421,7 +421,7 @@ fn apply(
 /// [`sets`], after opening the row of a player nobody began.
 fn player(tracker: &mut Obj, id: &StringName) -> Option<(VarDictionary, Obj, Obj)> {
     if !dict(tracker, "_players").contains_key(id) {
-        tracker.call("begin", vslice![id]);
+        tracker.call("begin", vslice![*id]);
     }
     sets(tracker, id)
 }
@@ -560,7 +560,7 @@ fn hold(
         return match record(tracker, id, stat_id, value, dims) {
             Some(said) => said.is_ok(),
             None => tracker
-                .call("record", vslice![id, stat_id, value, dims])
+                .call("record", vslice![*id, *stat_id, value, *dims])
                 .try_to::<Obj>()
                 .is_ok_and(|said| said.get("ok").booleanize()),
         };
@@ -606,7 +606,7 @@ fn hold(
     if why == held {
         return true;
     }
-    tracker.emit_signal("refused", vslice![id, stat_id, GString::from(&why)]);
+    tracker.emit_signal("refused", vslice![*id, *stat_id, GString::from(&why)]);
     false
 }
 

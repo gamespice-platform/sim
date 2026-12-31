@@ -80,7 +80,7 @@ fn hide(model: &mut Rig) {
 pub(crate) fn present(host: &mut Rig, wanted: bool, speed: f64, delta: f64) {
     static HELD: Stock = Stock::new("gs_held_view_arms.gd", &["present", "_view_arms_off"]);
     if !HELD.extends(host) || HELD.own(host) & 1 != 0 {
-        host.call("present", &vslice![wanted, speed, delta]);
+        host.call("present", vslice![wanted, speed, delta]);
         return;
     }
     let Ok(mut arms) = host.get("arms").try_to::<Rig>() else {

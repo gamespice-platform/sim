@@ -83,7 +83,7 @@ fn kick(carry: &mut Obj, kick: [f64; 3]) {
         pose.bind_mut().set_kick(kick[0], kick[1], kick[2]);
         return;
     }
-    carry.call("set_kick", &vslice![kick[0], kick[1], kick[2]]);
+    carry.call("set_kick", vslice![kick[0], kick[1], kick[2]]);
 }
 
 pub(super) fn fire(carry: &mut Obj, bash: bool) {
@@ -123,7 +123,7 @@ pub(crate) fn tell(model: &mut Gun, owner: Option<Obj>) {
 fn stock_tell(model: &mut Gun, owner: Option<Obj>) {
     let mut carry = if MODEL.own(model) & 2 != 0 {
         model
-            .call("_person_carry", &vslice![true, owner])
+            .call("_person_carry", vslice![true, owner])
             .try_to()
             .ok()
     } else {
@@ -236,7 +236,7 @@ fn send(owner: &mut Obj, point: Vector3) {
     crate::figure_direct::grip(owner, point, &"set_support_grip".into());
     #[cfg(not(feature = "figure"))]
     {
-        owner.call("set_support_grip", &vslice![point]);
+        owner.call("set_support_grip", vslice![point]);
     }
 }
 
@@ -288,7 +288,7 @@ fn follow(model: &mut Gun) {
             .is_ok_and(|weapon| weapon.is_visible())
     {
         if MODEL.own(model) & 256 != 0 {
-            model.call("_send_support", &vslice![false]);
+            model.call("_send_support", vslice![false]);
         } else {
             clear(model);
         }
@@ -302,7 +302,7 @@ fn follow(model: &mut Gun) {
     if MODEL.own(model) & 128 == 0 {
         grip = limit(model, grip, &owner);
     } else if ticks::arm_reach(model, &owner) > 0.0 {
-        grip = model.call("_reachable", &vslice![grip, owner]).to();
+        grip = model.call("_reachable", vslice![grip, owner]).to();
     }
     send(&mut owner, grip);
     model.set("_support_sent", &true.to_variant());

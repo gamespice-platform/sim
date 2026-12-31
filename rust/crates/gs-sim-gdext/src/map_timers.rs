@@ -73,7 +73,7 @@ fn generation(node: &mut Obj) -> i64 {
 
 fn queue(io: &mut Obj, node: &Obj, input: &str, param: GString, delay: f64) {
     if IO.own(io) & 2 != 0 {
-        io.call("schedule_self", &vslice![node, input, param, delay]);
+        io.call("schedule_self", vslice![*node, input, param, delay]);
     } else {
         schedule(io, node.clone(), input.into(), param, delay);
     }
@@ -93,7 +93,7 @@ fn interval(io: &mut Obj, node: &Obj) -> f64 {
     let mut stream = stream(io, node);
     if STREAM.own(&stream) != 0 {
         return stream
-            .call("next_range_f", &vslice![lo, hi])
+            .call("next_range_f", vslice![lo, hi])
             .try_to()
             .unwrap_or(lo);
     }

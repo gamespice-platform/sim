@@ -122,7 +122,7 @@ fn gear(id: &StringName) -> StringName {
     }
     let found = try_load::<Script>("res://addons/gs_audio/core/gs_audio_stock.gd")
         .ok()
-        .map(|mut stock| stock.call("gear_of_weapon", vslice![id]).stringify())
+        .map(|mut stock| stock.call("gear_of_weapon", vslice![*id]).stringify())
         .unwrap_or_default();
     let found = StringName::from(&found);
     GEAR.with_borrow_mut(|known| known.insert(id.clone(), found.clone()));

@@ -127,7 +127,7 @@ pub(crate) fn publish(
     };
     let callback = rank.get("record_fn").to::<Callable>();
     if callback.is_valid() {
-        callback.call(vslice![id, rank.get("stat_id"), score.round()]);
+        callback.call(vslice![*id, rank.get("stat_id"), score.round()]);
     }
     Some(score)
 }

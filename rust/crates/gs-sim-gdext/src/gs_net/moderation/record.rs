@@ -30,7 +30,7 @@ pub(super) fn applies(record: &Obj, scope: &GString) -> bool {
     if RECORD.own(record) & 2 != 0 {
         return record
             .clone()
-            .call("applies_to", vslice![scope])
+            .call("applies_to", vslice![*scope])
             .booleanize();
     }
     let own = record.get("scope").stringify();

@@ -34,7 +34,7 @@ fn allow(owner: &Obj, rider: &StringName, vehicle: &Obj) -> bool {
     };
     if !PADS.extends(&pads) || PADS.own(&pads) != 0 {
         return pads
-            .call("refusal", vslice![rider, vehicle])
+            .call("refusal", vslice![*rider, *vehicle])
             .stringify()
             .is_empty();
     }
@@ -49,12 +49,12 @@ fn allow(owner: &Obj, rider: &StringName, vehicle: &Obj) -> bool {
     if !team.is_empty()
         && (!sides.is_valid() || sides.call(&[]).booleanize())
         && team_of.is_valid()
-        && team_of.call(vslice![rider]).stringify() != team
+        && team_of.call(vslice![*rider]).stringify() != team
     {
         return false;
     }
     let check = pads.get("_next_check").to::<Callable>();
-    !check.is_valid() || check.call(vslice![rider, vehicle]).stringify().is_empty()
+    !check.is_valid() || check.call(vslice![*rider, *vehicle]).stringify().is_empty()
 }
 fn colliders(player: &Obj, vehicle: &Obj, add: bool) {
     let Some(mut body) =
@@ -83,7 +83,7 @@ fn colliders(player: &Obj, vehicle: &Obj, add: bool) {
 pub(crate) fn board(owner: &mut Obj, player: &Obj, vehicle: &mut Obj, id: &StringName) -> bool {
     if !CARS.extends(owner) || CARS.own(owner) & 2 != 0 {
         return owner
-            .call("board", vslice![player, vehicle, id])
+            .call("board", vslice![*player, *vehicle, *id])
             .booleanize();
     }
     let number = whole(player, "player_id");
@@ -122,7 +122,7 @@ pub(crate) fn board(owner: &mut Obj, player: &Obj, vehicle: &mut Obj, id: &Strin
 }
 fn place(owner: &mut Obj, player: &mut Obj, at: Vector3) {
     if CARS.own(owner) & 8 != 0 {
-        owner.call("_place", vslice![player, at]);
+        owner.call("_place", vslice![*player, at]);
         return;
     }
     if let Some(mut controller) = obj(player, "controller")
@@ -214,7 +214,7 @@ fn nearest(owner: &mut Obj, player: &Obj) -> Option<Obj> {
         let limit = if measured.is_some() { 2.5 } else { 4. };
         let near = if hooks & 64 != 0 {
             owner
-                .call("in_reach", vslice![player, vehicle])
+                .call("in_reach", vslice![*player, vehicle])
                 .booleanize()
         } else {
             distance <= limit
@@ -228,7 +228,7 @@ fn nearest(owner: &mut Obj, player: &Obj) -> Option<Obj> {
 }
 pub(crate) fn toggle(owner: &mut Obj, player: &mut Obj) {
     if !CARS.extends(owner) || CARS.own(owner) & 1 != 0 {
-        owner.call("toggle", vslice![player]);
+        owner.call("toggle", vslice![*player]);
         return;
     }
     let Some(mut ride) = ride(owner) else {
@@ -258,7 +258,7 @@ pub(crate) fn action(owner: &mut Obj, player: &mut Obj, verb: i64) {
     }
     let honk = verb == 2;
     if !CARS.extends(owner) || CARS.own(owner) & (if honk { 32 } else { 16 }) != 0 {
-        owner.call(if honk { "honk" } else { "next_seat" }, vslice![player]);
+        owner.call(if honk { "honk" } else { "next_seat" }, vslice![*player]);
         return;
     }
     let id = whole(player, "player_id");

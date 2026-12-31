@@ -15,7 +15,7 @@ fn chat(module: &Obj) -> Option<Obj> {
 }
 fn welcome(module: &mut Obj, session: &Obj) {
     if MODULE.own(module) & 1 != 0 {
-        module.call("_welcome", vslice![session]);
+        module.call("_welcome", vslice![*session]);
         return;
     }
     let Some(bridge) = obj(module, "bridge") else {
@@ -148,7 +148,7 @@ fn record(module: &mut Obj, id: i64, name: &str, mass: Option<f64>) -> bool {
 /// Republishes a player's rank score from the stored lifetime baseline plus this session.
 fn publish_rank(module: &mut Obj, key: &StringName) {
     if STATS.own(module) & 4 != 0 {
-        module.call("_publish_rank", vslice![key]);
+        module.call("_publish_rank", vslice![*key]);
         return;
     }
     let (Some(mut rank), Some(mut stats)) = (obj(module, "rank"), obj(module, "stats")) else {
@@ -169,8 +169,8 @@ fn publish_rank(module: &mut Obj, key: &StringName) {
     {
         return;
     }
-    let values = stats.call("session_values", vslice![key]);
-    rank.call("publish_lifetime", vslice![key, values, stats.get("schema")]);
+    let values = stats.call("session_values", vslice![*key]);
+    rank.call("publish_lifetime", vslice![*key, values, stats.get("schema")]);
 }
 fn note_mass(module: &mut Obj, id: i64) {
     if STATS.own(module) & 2 != 0 {

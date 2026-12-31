@@ -175,7 +175,7 @@ pub(crate) fn touches(volume: &Obj, feet: Vector3, height: f64) -> bool {
     if VOLUME.own(volume) & 48 != 0 || !VOLUME.extends(volume) {
         return volume
             .clone()
-            .call("touches_column", &vslice![feet, height])
+            .call("touches_column", vslice![feet, height])
             .booleanize();
     }
     stock_touches(volume, feet, height)

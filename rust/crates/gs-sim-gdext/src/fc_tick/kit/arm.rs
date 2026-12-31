@@ -33,13 +33,13 @@ fn record(board: &mut Obj, entity: i64) -> Option<Obj> {
             .try_to()
             .ok()
     } else {
-        board.call("find", &vslice![key]).try_to().ok()
+        board.call("find", vslice![key]).try_to().ok()
     }
 }
 
 fn tagged(def: &Obj, tag: &StringName) -> bool {
     if !DEF.extends(def) || DEF.own(def) != 0 {
-        return def.clone().call("has_tag", &vslice![tag]).booleanize();
+        return def.clone().call("has_tag", vslice![*tag]).booleanize();
     }
     def.get("tags").to::<Array<StringName>>().contains(tag)
 }
@@ -52,7 +52,7 @@ fn pool(mode: &mut Obj, catalogue: &Obj, entries: &PackedStringArray) -> Array<S
         || CATALOGUE.own(catalogue) != 0
         || !flag(catalogue, "_indexed")
     {
-        return mode.call("pool_ids", &vslice![catalogue]).to();
+        return mode.call("pool_ids", vslice![*catalogue]).to();
     }
     let definitions = catalogue.get("_by_id").to::<VarDictionary>();
     let mut list: Vec<_> = definitions
@@ -101,7 +101,7 @@ fn better(hand: i64, slot: i64, thrown: i64) -> i64 {
 
 pub(in crate::fc_tick) fn equip(game: &mut Obj, player: &mut Obj) {
     if !GAME.extends(game) || GAME.own(game) & 1 != 0 {
-        game.call("arm_for_mode", &vslice![player]);
+        game.call("arm_for_mode", vslice![*player]);
         return;
     }
     stock(game, player);
@@ -222,7 +222,7 @@ fn level(game: &Obj, damage: &Obj, killer: &Obj, demote: bool) {
         }
     }
     row.set("score", &(score - 1).to_variant());
-    board.emit_signal("score_changed", &vslice![row]);
+    board.emit_signal("score_changed", vslice![row]);
 }
 
 pub(in crate::fc_tick) fn gun_game(game: &mut Obj, damage: &Obj, killer: &mut Obj) {
@@ -232,13 +232,13 @@ pub(in crate::fc_tick) fn gun_game(game: &mut Obj, damage: &Obj, killer: &mut Ob
         u32::MAX
     };
     if own & 2 != 0 {
-        game.call("_on_picked_up_level_kill", &vslice![damage, killer]);
+        game.call("_on_picked_up_level_kill", vslice![*damage, *killer]);
     } else {
         level(game, damage, killer, false);
     }
     equip(game, killer);
     if own & 4 != 0 {
-        game.call("_demote_for_melee", &vslice![damage, killer]);
+        game.call("_demote_for_melee", vslice![*damage, *killer]);
     } else {
         level(game, damage, killer, true);
     }

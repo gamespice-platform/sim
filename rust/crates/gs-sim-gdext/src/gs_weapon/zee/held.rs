@@ -63,7 +63,7 @@ fn built(figure: &mut Obj) -> Option<Obj> {
     held.set_name("Held");
     // The games play somebody else's shot from their own counter, by kind; the hand draws the flash and the tracer.
     held.set("sounds", &false.to_variant());
-    if !held.call("attach_to", &vslice![figure]).booleanize() {
+    if !held.call("attach_to", vslice![*figure]).booleanize() {
         held.free();
         return None;
     }
@@ -118,7 +118,7 @@ fn stock_arms(figure: &mut Obj, own: u32) {
     if PERSON.extends(&person) && PERSON.own(&person) == 0 {
         person.set("hold", &kind.to_variant());
     } else {
-        person.call("set_hold", &vslice![kind]);
+        person.call("set_hold", vslice![kind]);
     }
 }
 
@@ -145,7 +145,7 @@ pub(crate) fn hold(figure: &mut Obj, id: &StringName, off: bool, reloading: bool
         if let Some(art) = art {
             let art = if own & ART_FOR != 0 {
                 figure
-                    .call("_art_for", &vslice![id, art])
+                    .call("_art_for", vslice![*id, art])
                     .try_to::<Obj>()
                     .ok()
             } else {
@@ -161,11 +161,11 @@ pub(crate) fn hold(figure: &mut Obj, id: &StringName, off: bool, reloading: bool
     if world(&held, 2) {
         switching(&mut held, off);
     } else {
-        held.call("on_switching", &vslice![off]);
+        held.call("on_switching", vslice![off]);
     }
     arms(figure, own);
     if own & UPDATED != 0 {
-        figure.call("_held_updated", &vslice![off]);
+        figure.call("_held_updated", vslice![off]);
     }
 }
 
@@ -192,10 +192,10 @@ pub(crate) fn fired(figure: &mut Obj, times: i64, kind: i64) {
     {
         shot::fired(&mut model, recoil(kind), kind, true);
     } else {
-        held.call("on_fired", &vslice![recoil(kind), kind]);
+        held.call("on_fired", vslice![recoil(kind), kind]);
     }
     if FIGURE.own(figure) & KICKED != 0 {
-        figure.call("_kicked", &vslice![kind]);
+        figure.call("_kicked", vslice![kind]);
     }
     if kind == SWING
         && let Some(mut person) = object(figure, "person")
@@ -203,7 +203,7 @@ pub(crate) fn fired(figure: &mut Obj, times: i64, kind: i64) {
         #[cfg(feature = "figure")]
         crate::figure_strike::throw_in_hand(&mut person, false);
         #[cfg(not(feature = "figure"))]
-        person.call("swing", &vslice![StringName::from("slash")]);
+        person.call("swing", vslice![StringName::from("slash")]);
     }
 }
 

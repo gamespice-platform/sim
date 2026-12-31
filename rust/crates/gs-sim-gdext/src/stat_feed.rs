@@ -267,7 +267,7 @@ impl Filing {
             self.tracker
                 .call(
                     &k(|k| k.record_later.clone()),
-                    vslice![key, stat, value, dims, tag],
+                    vslice![key, *stat, value, dims, tag],
                 )
                 .booleanize()
         });

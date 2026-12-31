@@ -130,7 +130,7 @@ pub(crate) fn break_pane(game: &Obj, index: i64) {
         throw_shards(game, bounds, &material);
     }
     game.clone()
-        .emit_signal("pane_broken", vslice![index, bounds.center(), &material]);
+        .emit_signal("pane_broken", vslice![index, bounds.center(), material]);
 }
 
 /// Debris in the pane's colour, flung outward, gone in `debris_seconds` like a broken prop's.
@@ -156,7 +156,7 @@ fn throw_shards(game: &Obj, bounds: Aabb, material: &StringName) {
     }
     for (at, velocity) in shard_plan(bounds) {
         let debris = StringName::from("debris");
-        let Some(piece) = object(&props.call("spawn", vslice![&debris, &StringName::default(), at]))
+        let Some(piece) = object(&props.call("spawn", vslice![debris, StringName::default(), at]))
         else {
             break;
         };

@@ -30,13 +30,13 @@ fn tint(art: &Obj, key: &str, part: &GString) -> Color {
 fn lift_map(lift: f64) -> Option<Gd<ImageTexture>> {
     let weight = (lift * 255.0).round().clamp(0., 255.) as i64;
     let cache = script(FIT)?.get("_lift_maps");
-    if let Ok(hit) = cache.call("get", &vslice![weight]).try_to() {
+    if let Ok(hit) = cache.call("get", vslice![weight]).try_to() {
         return Some(hit);
     }
     let mut image = Image::create_empty(4, 4, false, Format::RGBA8)?;
     image.fill(Color::from_rgba(0.25, 0.25, 0.25, weight as f32 / 255.0));
     let texture = ImageTexture::create_from_image(&image)?;
-    cache.call("set", &vslice![weight, texture]);
+    cache.call("set", vslice![weight, texture]);
     Some(texture)
 }
 pub(super) fn matte(
@@ -63,7 +63,7 @@ pub(super) fn matte(
         source.instance_id().to_i64(),
         tint.to_variant().stringify()
     );
-    if let Ok(hit) = cache.call("get", &vslice![key]).try_to() {
+    if let Ok(hit) = cache.call("get", vslice![key]).try_to() {
         return Some(hit);
     }
     let mut out = copy(&base)?;
@@ -90,7 +90,7 @@ pub(super) fn matte(
         out.set("detail_blend_mode", &0i64.to_variant());
         out.set("detail_albedo", &texture.to_variant());
     }
-    cache.call("set", &vslice![key, out]);
+    cache.call("set", vslice![key, out]);
     Some(out.upcast())
 }
 
@@ -124,7 +124,7 @@ fn painted(art: &Obj, part: &GString, source: Option<Mat>) -> Option<Mat> {
     let cache = cache()?;
     let html = colour.to_variant().call("to_html", &[]).stringify();
     let key = format!("{}/{html}", base.instance_id().to_i64());
-    if let Ok(hit) = cache.call("get", &vslice![key]).try_to() {
+    if let Ok(hit) = cache.call("get", vslice![key]).try_to() {
         return Some(hit);
     }
     let mut out = copy(&base)?;
@@ -152,13 +152,13 @@ fn painted(art: &Obj, part: &GString, source: Option<Mat>) -> Option<Mat> {
     if super::finish::noise::is_wood(colour) {
         super::finish::noise::wood(&mut out, 70.0);
     }
-    cache.call("set", &vslice![key, out]);
+    cache.call("set", vslice![key, out]);
     Some(out.upcast())
 }
 
 pub(super) fn apply(model: &mut Gun, art: &Obj) {
     if HOOKS.own(model) & 1 != 0 {
-        model.call("_apply_matte", &vslice![art]);
+        model.call("_apply_matte", vslice![*art]);
         return;
     }
     let Ok(weapon) = model.get("_weapon").try_to::<Gun>() else {

@@ -81,7 +81,7 @@ fn epoch(host: &Obj) -> i64 {
 fn mac(crypto: &mut Obj, secret: &PackedByteArray, message: &str) -> PackedByteArray {
     let bytes = PackedByteArray::from(message.as_bytes());
     crypto
-        .call("hmac_digest", vslice![2i64, secret, bytes])
+        .call("hmac_digest", vslice![2i64, *secret, bytes])
         .try_to()
         .unwrap_or_default()
 }
@@ -141,7 +141,7 @@ pub(super) fn challenge(host: &Obj, address: &GString, port: i64, width: usize) 
         (1, "issue")
     };
     if !CHALLENGE.extends(&challenge) || CHALLENGE.own(&challenge) & bit != 0 {
-        return challenge.call(name, vslice![address, port]).to();
+        return challenge.call(name, vslice![*address, port]).to();
     }
     issue(&challenge, address, port, width)
 }
@@ -156,7 +156,7 @@ pub(super) fn valid(host: &Obj, address: &GString, port: i64, value: i64, width:
     };
     if !CHALLENGE.extends(&challenge) || CHALLENGE.own(&challenge) & bit != 0 {
         return challenge
-            .call(name, vslice![address, port, value])
+            .call(name, vslice![*address, port, value])
             .booleanize();
     }
     verify(&challenge, address, port, value, width)

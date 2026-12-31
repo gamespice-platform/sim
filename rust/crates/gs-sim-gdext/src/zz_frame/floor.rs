@@ -135,7 +135,7 @@ fn weapon(view: &mut Obj, node: &mut Gd<Node3D>, item: &StringName) {
         && cloud.call("late_pending", &[]).booleanize()
         && let Some(mut late) = script(view, "ZzLateArt")
     {
-        late.call("lay_down", vslice![node, item, fallback]);
+        late.call("lay_down", vslice![*node, *item, fallback]);
     } else {
         node.add_child(&fallback);
     }

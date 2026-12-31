@@ -95,7 +95,7 @@ fn history(previous: &mut Obj, state: &Obj, mods: &Array<Vector2i>) {
 
 pub(crate) fn look(sampler: &mut Obj, yaw: f64, pitch: f64) {
     if SAMPLER.own(sampler) != 0 || !SAMPLER.extends(sampler) {
-        sampler.call("look_at_angles", &vslice![yaw, pitch]);
+        sampler.call("look_at_angles", vslice![yaw, pitch]);
         return;
     }
     let Some(t) = child(sampler, "tunables") else {
@@ -123,7 +123,7 @@ fn snap(view: &mut Obj) {
 
 pub(crate) fn teleport(controller: &mut Obj, at: Vector3, yaw: f64, pitch: f64) {
     if CTRL.own(controller) != 0 || !CTRL.extends(controller) {
-        controller.call("teleport", &vslice![at, yaw, pitch]);
+        controller.call("teleport", vslice![at, yaw, pitch]);
         return;
     }
     stock(controller, at, yaw, pitch);
@@ -219,7 +219,7 @@ fn send(player: &mut Obj, at: Vector3, yaw: f64) {
 
 pub(crate) fn landing(player: &mut Obj, at: Vector3, yaw: f64) {
     if FC.own(player) & 1 != 0 || !FC.extends(player) {
-        player.call("_volumes_send", &vslice![at, yaw]);
+        player.call("_volumes_send", vslice![at, yaw]);
     } else {
         send(player, at, yaw);
     }

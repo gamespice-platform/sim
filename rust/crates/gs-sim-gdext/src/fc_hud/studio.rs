@@ -183,7 +183,7 @@ fn on(view: &Obj, mount: &StringName) -> StringName {
         return StringName::new();
     };
     if FIT.own(&fit) != 0 {
-        return fit.call("attachment_on", vslice![mount]).to();
+        return fit.call("attachment_on", vslice![*mount]).to();
     }
     fit.get("_fitted")
         .to::<VarDictionary>()
@@ -254,7 +254,7 @@ fn equip(view: &mut Obj) {
 }
 fn socket(view: &mut Obj, mount: &StringName) -> Option<Gd<Node3D>> {
     if STUDIO.own(view) & 16 != 0 {
-        return view.call("_socket", vslice![mount]).try_to().ok();
+        return view.call("_socket", vslice![*mount]).try_to().ok();
     }
     if mount.is_empty() {
         return None;

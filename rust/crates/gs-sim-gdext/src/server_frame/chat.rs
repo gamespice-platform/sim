@@ -92,7 +92,7 @@ pub(crate) fn silenced(session: &mut Obj) -> bool {
 }
 fn reachable(chat: &mut Obj, session: &Obj) -> bool {
     if CHAT.own(chat) & 2 != 0 {
-        return chat.call("_can_reach", vslice![session]).booleanize();
+        return chat.call("_can_reach", vslice![*session]).booleanize();
     }
     let active = if SESSION.own(session) & 2 != 0 {
         session.clone().call("is_active", &[]).booleanize()
@@ -137,7 +137,7 @@ fn deliver(chat: &mut Obj, server: &mut Obj, session: &Obj, payload: &VarDiction
 }
 fn send_one(chat: &mut Obj, session: &Obj, text: &GString) {
     if CHAT.own(chat) & 16 != 0 {
-        chat.call("send_system_to", vslice![session, text]);
+        chat.call("send_system_to", vslice![*session, *text]);
         return;
     }
     let Some(mut server) = obj(chat, "server") else {
@@ -148,7 +148,7 @@ fn send_one(chat: &mut Obj, session: &Obj, text: &GString) {
 }
 fn all(chat: &mut Obj, text: &GString) {
     if CHAT.own(chat) & 32 != 0 {
-        chat.call("broadcast_system", vslice![text]);
+        chat.call("broadcast_system", vslice![*text]);
         return;
     }
     let Some(mut server) = obj(chat, "server") else {
@@ -177,7 +177,7 @@ fn publish(chat: &mut Obj, session: &Obj, text: &GString, team_only: bool) {
     for other in sessions::sessions(&mut server, true) {
         if team_only
             && !(if custom {
-                chat.call("_same_team", vslice![session, other])
+                chat.call("_same_team", vslice![*session, other])
                     .booleanize()
             } else {
                 team(session, &other)

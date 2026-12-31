@@ -181,7 +181,7 @@ fn action(menu: &Obj, event: &Gd<InputEvent>, field: &str) -> bool {
 fn closed(menu: &mut Obj, event: &Gd<InputEvent>, escape: bool, score: bool) -> bool {
     if MENU.own(menu) & 32 != 0 {
         return menu
-            .call("_handle_closed", vslice![event, escape])
+            .call("_handle_closed", vslice![*event, escape])
             .booleanize();
     }
     if modal(menu, true) {

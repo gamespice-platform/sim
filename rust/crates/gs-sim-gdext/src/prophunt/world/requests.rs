@@ -87,7 +87,7 @@ pub(crate) fn standing(d: &Obj) -> Vector3 {
 }
 fn hull(d: &Obj, rules: &Obj) -> Vector2 {
     if DISGUISE.own(d) & 2 != 0 {
-        return d.clone().call("standing_hull", vslice![rules]).to();
+        return d.clone().call("standing_hull", vslice![*rules]).to();
     }
     let size = standing(d);
     let radius = (size.x.min(size.z) * 0.5).clamp(
@@ -218,18 +218,18 @@ fn wear(player: &mut Obj, next: Option<Obj>) {
 }
 pub(crate) fn apply(game: &mut Obj, id: &StringName, wire: VarDictionary) {
     if GAME.own(game) & 8 != 0 {
-        game.call("apply_disguise_wire", vslice![id, wire]);
+        game.call("apply_disguise_wire", vslice![*id, wire]);
         return;
     }
     let Some(mut player) = person(game, id) else {
         return;
     };
     wear(&mut player, from_wire(game, &wire));
-    game.emit_signal("disguise_changed", vslice![id]);
+    game.emit_signal("disguise_changed", vslice![*id]);
 }
 fn room(game: &mut Obj, player: &mut Obj, d: &Obj) -> bool {
     if GAME.own(game) & 64 != 0 {
-        return game.call("_make_room", vslice![player, d]).booleanize();
+        return game.call("_make_room", vslice![*player, *d]).booleanize();
     }
     let (Some(mut physics), Some(controller), Some(mut space)) = (
         obj(game, "physics"),
@@ -305,7 +305,7 @@ fn room(game: &mut Obj, player: &mut Obj, d: &Obj) -> bool {
 }
 pub(crate) fn turn(game: &mut Obj, id: &StringName, how: i64) -> bool {
     if GAME.own(game) & 1 != 0 {
-        return game.call("turn", vslice![id, how]).booleanize();
+        return game.call("turn", vslice![*id, how]).booleanize();
     }
     let Some(mut player) = person(game, id).filter(|p| disguised(p) && alive(p)) else {
         return false;
@@ -353,12 +353,12 @@ pub(crate) fn turn(game: &mut Obj, id: &StringName, how: i64) -> bool {
     {
         game.emit_signal(
             "refused",
-            vslice![id, "There is no room to turn it that way here."],
+            vslice![*id, "There is no room to turn it that way here."],
         );
         return false;
     }
     wear(&mut player, Some(d));
-    game.emit_signal("disguise_changed", vslice![id]);
+    game.emit_signal("disguise_changed", vslice![*id]);
     true
 }
 pub(crate) fn light(game: &mut Obj, id: &StringName) -> bool {
@@ -372,7 +372,7 @@ pub(crate) fn queue(game: &mut Obj, id: &StringName, reveal: bool) {
     };
     let hook = if reveal { 32 } else { 16 };
     if GAME.own(game) & hook != 0 {
-        game.call(key, vslice![id]);
+        game.call(key, vslice![*id]);
         return;
     }
     game.get("_pending_hide")

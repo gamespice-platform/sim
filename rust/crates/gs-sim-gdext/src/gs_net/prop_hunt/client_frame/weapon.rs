@@ -59,7 +59,7 @@ pub(super) fn allowed(host: &mut Obj) -> bool {
 }
 fn sight(hud: &mut Obj, view: Option<Obj>) {
     if !HUD.extends(hud) || HUD.own(hud) & 14 != 0 {
-        hud.call("follow_hands", &vslice![view]);
+        hud.call("follow_hands", vslice![view]);
         return;
     }
     let value = view
@@ -94,7 +94,7 @@ fn sight(hud: &mut Obj, view: Option<Obj>) {
                 feature = "survivors",
                 feature = "zombie"
             )))]
-            scope.call("follow", &vslice![view]);
+            scope.call("follow", vslice![view]);
         }
     }
     if let Some(mut dot) = obj(hud, "_crosshair").and_then(|v| v.try_cast::<Control>().ok()) {
@@ -225,7 +225,7 @@ pub(super) fn correct(host: &mut Obj) -> bool {
 fn hit(host: &Obj, point: Vector3, killed: bool, head: bool) {
     if let Some(mut hud) = obj(host, "hud") {
         if !HUD.extends(&hud) || HUD.own(&hud) & 16 != 0 {
-            hud.call("confirm_hit", &vslice![killed, head]);
+            hud.call("confirm_hit", vslice![killed, head]);
         } else if let Some(mut marker) =
             obj(&hud, "hit_marker").and_then(|v| v.try_cast::<Control>().ok())
         {
@@ -256,7 +256,7 @@ fn sound(host: &Obj, at: Vector3, kind: i64) {
     };
     static AUDIO: Stock = Stock::new("ph_audio.gd", &["on_weapon", "_at"]);
     if !AUDIO.extends(&audio) || AUDIO.own(&audio) != 0 {
-        audio.call("on_weapon", &vslice![at, kind]);
+        audio.call("on_weapon", vslice![at, kind]);
         return;
     }
     let id = StringName::from(match kind {
@@ -274,7 +274,7 @@ fn sound(host: &Obj, at: Vector3, kind: i64) {
         desk.bind().play_at(&id, at, 1., 1.);
         return;
     }
-    audio.call("on_weapon", &vslice![at, kind]);
+    audio.call("on_weapon", vslice![at, kind]);
 }
 #[godot_api(secondary)]
 impl GSSimPhClient {
@@ -362,7 +362,7 @@ fn give(host: &mut Obj, id: &StringName) {
         return;
     }
     if ARM.own(host) & 2 != 0 {
-        host.call("_give_locally", &vslice![id]);
+        host.call("_give_locally", vslice![*id]);
         return;
     }
     let Some(mut rig) = obj(host, "weapons") else {
@@ -370,7 +370,7 @@ fn give(host: &mut Obj, id: &StringName) {
     };
     static RIG: Stock = Stock::new("zee_weapon_rig.gd", &["give"]);
     if !RIG.extends(&rig) || RIG.own(&rig) != 0 || !flag(&rig, "_ready_for_use") {
-        rig.call("give", &vslice![id]);
+        rig.call("give", vslice![*id]);
         return;
     }
     if let Some(mut arsenal) = obj(&rig, "arsenal") {
@@ -389,7 +389,7 @@ fn select(host: &mut Obj, id: &StringName) {
         return;
     }
     if ARM.own(host) & 4 != 0 {
-        host.call("_select_locally", &vslice![id]);
+        host.call("_select_locally", vslice![*id]);
         return;
     }
     if let Some(def) = obj(host, "weapons")
@@ -404,7 +404,7 @@ fn arm(host: &mut Obj, session: i64, id: &StringName) {
         return;
     }
     if ARM.own(host) & 1 != 0 || obj(host, "weapons").is_none() {
-        host.call("_arm_locally", &vslice![id]);
+        host.call("_arm_locally", vslice![*id]);
     } else {
         give(host, id);
         select(host, id);
@@ -461,7 +461,7 @@ impl GSSimPhClient {
         let _free = self.base_mut();
         let session = whole(&host, "_watch_id");
         if ARM.own(&host) & 8 != 0 {
-            host.call("_on_armed", &vslice![session, weapon]);
+            host.call("_on_armed", vslice![session, weapon]);
         } else {
             arm(&mut host, session, &weapon);
         }
@@ -475,7 +475,7 @@ impl GSSimPhClient {
         let _free = self.base_mut();
         let session = whole(&host, "_watch_id");
         if ARM.own(&host) & 16 != 0 {
-            host.call("_on_weapon_lost", &vslice![session, weapon]);
+            host.call("_on_weapon_lost", vslice![session, weapon]);
         } else {
             lost(&mut host, session, &weapon);
         }
@@ -500,7 +500,7 @@ impl GSSimPhClient {
             return;
         };
         if ARM.own(&host) & 32 != 0 {
-            host.call("_hear_rig", &vslice![player]);
+            host.call("_hear_rig", vslice![player]);
             return;
         }
         if obj(&host, "audio").is_none() {

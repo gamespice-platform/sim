@@ -265,7 +265,7 @@ pub(super) fn protect(game: &Obj, player: &Obj) {
         #[cfg(not(all(feature = "volumes", feature = "movers")))]
         let hit = volume
             .clone()
-            .call("touches_column", &vslice![feet, height])
+            .call("touches_column", vslice![feet, height])
             .booleanize();
         if hit {
             held.set(&entity, &node);
@@ -278,7 +278,7 @@ pub(super) fn protect(game: &Obj, player: &Obj) {
 
 pub(super) fn place(player: &mut Obj, at: Vector3, yaw: f64) {
     if PLAYER.own(player) & 2 != 0 || !PLAYER.extends(player) {
-        player.call("place_at", &vslice![at, yaw]);
+        player.call("place_at", vslice![at, yaw]);
     } else {
         place_stock(player, at, yaw);
     }
@@ -298,12 +298,12 @@ fn place_stock(player: &mut Obj, at: Vector3, yaw: f64) {
     #[cfg(feature = "motor")]
     crate::map_warp::teleport(&mut controller, at, yaw, 0.0);
     #[cfg(not(feature = "motor"))]
-    controller.call("teleport", &vslice![at, yaw, 0.0]);
+    controller.call("teleport", vslice![at, yaw, 0.0]);
     if let Some(mut sampler) = child(player, "sampler") {
         #[cfg(feature = "motor")]
         crate::map_warp::look(&mut sampler, yaw, 0.0);
         #[cfg(not(feature = "motor"))]
-        sampler.call("look_at_angles", &vslice![yaw, 0.0]);
+        sampler.call("look_at_angles", vslice![yaw, 0.0]);
     }
     #[cfg(all(
         feature = "killview",
@@ -467,7 +467,7 @@ fn damage(game: &mut Obj, player: &Obj, amount: f64, attacker: &Variant) {
     } else if GAME.own(game) & 256 != 0 {
         game.call(
             "_hurt_on_course",
-            &vslice![player, amount, StringName::from("struck"), Vector3::ZERO],
+            vslice![*player, amount, StringName::from("struck"), Vector3::ZERO],
         );
     } else {
         hurt(game, player, amount, "struck".into(), Vector3::ZERO);
@@ -574,7 +574,7 @@ impl GSSimWipeoutHands {
         #[cfg(not(feature = "movers"))]
         let turn = {
             let mut pose = |t: i64| {
-                node.call("pose_delta", &vslice![t, rate])
+                node.call("pose_delta", vslice![t, rate])
                     .try_to::<Transform3D>()
                     .unwrap_or_default()
             };

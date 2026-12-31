@@ -151,7 +151,7 @@ fn team(game: Game, host: &Obj, key: &GString) -> i64 {
         };
         let stock = if game == Game::Air { &AIR } else { &PLAY };
         if stock.own(&stack) != 0 || ROSTER.own(&roster) != 0 || SET.own(&set) != 0 {
-            return stack.call("team_index_of", vslice![key]).to();
+            return stack.call("team_index_of", vslice![*key]).to();
         }
         let Some(side) = roster.get("_team_of").to::<AnyDictionary>().get(key) else {
             return 0;

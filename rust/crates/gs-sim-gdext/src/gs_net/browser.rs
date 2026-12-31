@@ -176,7 +176,7 @@ fn issue(
     let Some(mut script) = obj(browser, factory) else {
         return;
     };
-    let Ok(mut client) = script.call("new", vslice![target]).try_to::<Obj>() else {
+    let Ok(mut client) = script.call("new", vslice![*target]).try_to::<Obj>() else {
         return;
     };
     attempt.set(tried, &true.to_variant());
@@ -258,7 +258,7 @@ fn poll(attempt: &Obj, now: i64) -> bool {
 fn retry(browser: &mut Obj, attempt: &Obj) -> bool {
     if BROWSER.own(browser) & 16 != 0 {
         return browser
-            .call("_should_fall_back", vslice![attempt])
+            .call("_should_fall_back", vslice![*attempt])
             .booleanize();
     }
     let Some(target) = obj(attempt, "entry").and_then(|e| obj(&e, "target")) else {
@@ -273,7 +273,7 @@ fn retry(browser: &mut Obj, attempt: &Obj) -> bool {
 }
 fn fallback(browser: &mut Obj, attempt: &mut Obj) {
     if BROWSER.own(browser) & 32 != 0 {
-        browser.call("_fall_back", vslice![attempt]);
+        browser.call("_fall_back", vslice![*attempt]);
         return;
     }
     if let Some(target) = obj(attempt, "entry").and_then(|e| obj(&e, "target")) {
@@ -282,7 +282,7 @@ fn fallback(browser: &mut Obj, attempt: &mut Obj) {
 }
 fn update(browser: &mut Obj, attempt: &Obj) {
     if BROWSER.own(browser) & 64 != 0 {
-        browser.call("_apply", vslice![attempt]);
+        browser.call("_apply", vslice![*attempt]);
         return;
     }
     let Some(mut row) = obj(attempt, "entry") else {

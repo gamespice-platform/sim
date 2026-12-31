@@ -145,7 +145,7 @@ fn query(touch: &Obj) -> Option<(Obj, Obj, Vector3, Vector3, Option<Space>, u32)
 
 pub(super) fn held(touch: &mut Obj, id: &StringName) -> bool {
     if !TOUCH.extends(touch) || TOUCH.own(touch) & 1 != 0 {
-        return touch.call("is_held", vslice![id]).booleanize();
+        return touch.call("is_held", vslice![*id]).booleanize();
     }
     obj(touch, "controls")
         .is_some_and(|mut controls| crate::gs_mobile::controls::held(&mut controls, id))
@@ -153,7 +153,7 @@ pub(super) fn held(touch: &mut Obj, id: &StringName) -> bool {
 
 pub(super) fn takes(touch: &mut Obj, event: &Gd<InputEvent>) -> bool {
     if !TOUCH.extends(touch) || TOUCH.own(touch) & 2 != 0 {
-        return touch.call("takes", vslice![event]).booleanize();
+        return touch.call("takes", vslice![*event]).booleanize();
     }
     let Some(mut controls) = obj(touch, "controls").filter(|c| flag(c, "touch")) else {
         return false;

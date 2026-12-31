@@ -33,7 +33,7 @@ fn log(text: &str, more: &VarDictionary) {
         kept.clone()
     });
     if let Some(mut script) = script {
-        script.call("debug", vslice![CHANNEL, text, more]);
+        script.call("debug", vslice![CHANNEL, text, *more]);
     }
 }
 
@@ -100,7 +100,7 @@ pub(super) fn decide(
     let own = COMBAT.own(combat);
     let damage: Option<Obj> = if own & 2 != 0 {
         combat
-            .call("resolve_throw", vslice![thrower, victim, item, distance])
+            .call("resolve_throw", vslice![thrower, victim, *item, distance])
             .try_to()
             .ok()
     } else {

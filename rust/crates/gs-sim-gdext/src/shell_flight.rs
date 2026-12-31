@@ -28,13 +28,13 @@ pub(crate) fn fly(fx: &mut Obj, delta: f64) {
             .advance(delta, life, SHRINK_FROM, SHRINK_TO)
     } else {
         native
-            .call("advance", &vslice![delta, life, SHRINK_FROM, SHRINK_TO])
+            .call("advance", vslice![delta, life, SHRINK_FROM, SHRINK_TO])
             .try_to()
             .unwrap_or_default()
     };
     #[cfg(not(feature = "present"))]
     let ended = native
-        .call("advance", &vslice![delta, life, SHRINK_FROM, SHRINK_TO])
+        .call("advance", vslice![delta, life, SHRINK_FROM, SHRINK_TO])
         .try_to::<PackedInt32Array>()
         .unwrap_or_default();
     if ended.is_empty() {

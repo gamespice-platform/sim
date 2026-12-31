@@ -84,10 +84,10 @@ fn table(map: &mut Obj, rows: &Array<VarDictionary>) -> Option<Gd<GSSimPropBoxes
 pub(crate) fn containing(map: &mut Obj, point: Vector3) -> i64 {
     let rows = rows(map);
     if !MAP.extends(map) || MAP.own(map) & 10 != 0 {
-        return map.call("prop_containing", &vslice![point]).to();
+        return map.call("prop_containing", vslice![point]).to();
     }
     let Some(boxes) = table(map, &rows) else {
-        return map.call("prop_containing", &vslice![point]).to();
+        return map.call("prop_containing", vslice![point]).to();
     };
     let table = boxes.bind();
     let mut index = table.containing(point, 0.06, 0);
@@ -119,7 +119,7 @@ fn drawn(map: &Obj, index: i64) -> Option<AnyArray> {
 }
 pub(crate) fn break_prop(map: &mut Obj, index: i64) -> bool {
     if !MAP.extends(map) || MAP.own(map) & 1 != 0 {
-        return map.call("break_prop", &vslice![index]).booleanize();
+        return map.call("break_prop", vslice![index]).booleanize();
     }
     let Some(mut row) = rows(map).get(index as usize) else {
         return false;
@@ -158,11 +158,11 @@ pub(crate) fn break_prop(map: &mut Obj, index: i64) -> bool {
 pub(crate) fn broke(game: &Obj, index: i64, direction: Vector3) {
     if GAME.own(game) & 1 != 0 {
         game.clone()
-            .call("_on_furniture_broke", &vslice![index, direction]);
+            .call("_on_furniture_broke", vslice![index, direction]);
         return;
     }
     game.clone()
-        .emit_signal("prop_broken", &vslice![index, direction]);
+        .emit_signal("prop_broken", vslice![index, direction]);
 }
 fn debris(game: &Obj, index: i64, direction: Vector3) {
     if !flag(game, "draw_world") {
@@ -186,7 +186,7 @@ fn debris(game: &Obj, index: i64, direction: Vector3) {
     game.clone().cast::<Node3D>().add_child(&node);
     let mut parts = VarArray::new();
     if MAP.own(&map) & 4 != 0 {
-        parts = map.call("drawn_parts", &vslice![index]).to();
+        parts = map.call("drawn_parts", vslice![index]).to();
     } else if let Some(pieces) = drawn(&map, index) {
         for value in pieces.iter_shared() {
             let entry = value.to::<VarArray>();
@@ -195,7 +195,7 @@ fn debris(game: &Obj, index: i64, direction: Vector3) {
         }
     }
     let mask = obj(game, "physics").map_or(1, |mut p| {
-        p.call("layer_mask", &vslice![StringName::from("world")])
+        p.call("layer_mask", vslice![StringName::from("world")])
             .to()
     });
     crate::prophunt::view::debris::burst(
@@ -217,7 +217,7 @@ impl GSSimPhGame {
             && break_prop(&mut map, index)
             && !quiet
         {
-            game.emit_signal("prop_broken", &vslice![index, direction]);
+            game.emit_signal("prop_broken", vslice![index, direction]);
         }
     }
     #[func(gd_self)]

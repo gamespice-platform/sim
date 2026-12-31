@@ -153,10 +153,10 @@ fn take_rows(host: &mut Gd<Object>, fresh: &Array<VarDictionary>) -> bool {
         let ok = if let Ok(mut native) = world.clone().try_cast::<crate::world::GSSimWorld>() {
             native.bind_mut().set_weapons(fresh.to_variant().to())
         } else {
-            world.call("set_weapons", &vslice![fresh]).booleanize()
+            world.call("set_weapons", vslice![*fresh]).booleanize()
         };
         #[cfg(not(feature = "world"))]
-        let ok = world.call("set_weapons", &vslice![fresh]).booleanize();
+        let ok = world.call("set_weapons", vslice![fresh]).booleanize();
         if ok {
             return true;
         }
@@ -173,7 +173,7 @@ fn take_rows(host: &mut Gd<Object>, fresh: &Array<VarDictionary>) -> bool {
         if let Ok(mut native) = world.clone().try_cast::<crate::world::GSSimWorld>() {
             return native.bind_mut().append_weapons(rows.to_variant().to());
         }
-        int(&world.call("append_weapons", &vslice![rows]))
+        int(&world.call("append_weapons", vslice![*rows]))
     };
     let next = append(&none);
     if next == sent && append(fresh) == next {
@@ -273,12 +273,12 @@ pub(super) fn resend_tuned(host: &mut Gd<Object>) {
             native.bind_mut().replace_weapon(i as i64, row.to())
         } else {
             world
-                .call("replace_weapon", &vslice![index, row])
+                .call("replace_weapon", vslice![index, row])
                 .booleanize()
         };
         #[cfg(not(feature = "world"))]
         let ok = world
-            .call("replace_weapon", &vslice![index, row])
+            .call("replace_weapon", vslice![index, row])
             .booleanize();
         if ok {
             kept.call("set", &[index, row]);

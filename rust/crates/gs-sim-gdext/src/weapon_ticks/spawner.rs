@@ -40,15 +40,15 @@ fn stream(spawner: &Obj, key: &StringName, index: i64) -> f64 {
     let mut root = spawner.get("_root").to::<Obj>();
     let round = spawner.get("round_number").to::<i64>();
     if custom(spawner, 32) {
-        let mut own = spawner.clone().call("_stream", &vslice![key]).to::<Obj>();
-        return own.call("unit_at", &vslice![index]).to();
+        let mut own = spawner.clone().call("_stream", vslice![*key]).to::<Obj>();
+        return own.call("unit_at", vslice![index]).to();
     }
     if !STREAM.extends(&root) || STREAM.own(&root) != 0 {
-        let mut child = root.call("stream", &vslice![key]).to::<Obj>();
+        let mut child = root.call("stream", vslice![*key]).to::<Obj>();
         let mut draw = child
-            .call("stream_for", &vslice![StringName::from("round"), round])
+            .call("stream_for", vslice![StringName::from("round"), round])
             .to::<Obj>();
-        return draw.call("unit_at", &vslice![index]).to();
+        return draw.call("unit_at", vslice![index]).to();
     }
     let parent = root.get("_key").to::<i64>() as u64;
     let site = random::child(parent, &key.to_string());
@@ -85,10 +85,10 @@ fn strings(filter: &VarDictionary, key: &str) -> Vec<GString> {
 
 fn pick(pool: &mut Obj, filter: &VarDictionary, unit: f64) -> VarDictionary {
     if !POOL.extends(pool) || POOL.own(pool) & 1 != 0 {
-        return pool.call("pick", &vslice![filter, unit]).to();
+        return pool.call("pick", vslice![*filter, unit]).to();
     }
     let entries = if POOL.own(pool) & 2 != 0 {
-        pool.call("candidates", &vslice![filter]).to::<AnyArray>()
+        pool.call("candidates", vslice![*filter]).to::<AnyArray>()
     } else {
         pool.get("entries").to::<AnyArray>()
     };
@@ -138,7 +138,7 @@ fn allowed(entries: &AnyArray, filter: &VarDictionary) -> Vec<(f64, VarDictionar
 fn roll(spawner: &mut Obj, site: &Obj, index: i64) -> VarDictionary {
     let id = site.get("id").to::<StringName>();
     if custom(spawner, 16) {
-        return spawner.call("roll", &vslice![id, index]).to();
+        return spawner.call("roll", vslice![id, index]).to();
     }
     let item = site.get("item").to::<StringName>();
     if !item.is_empty() {
@@ -193,7 +193,7 @@ fn group_full(spawner: &mut Obj, site: &Obj) -> bool {
         crate::game_frame::float(&setting(spawner, "spawner_max_scale", "max_scale", 1)).max(0.0);
     let max = ((cap * scale).round() as i64).max(i64::from(cap > 0.0));
     let count = if custom(spawner, 8) {
-        spawner.call("_group_alive", &vslice![group]).to::<i64>()
+        spawner.call("_group_alive", vslice![group]).to::<i64>()
     } else {
         let sites = spawner.get("_sites").to::<VarDictionary>();
         spawner
@@ -221,7 +221,7 @@ fn warn(spawner: &Obj, site: &Obj) {
     fields.set("pool", &site.get("pool").stringify());
     spawner.get("_log_type").to::<Obj>().call(
         "warn",
-        &vslice![
+        vslice![
             "weapon.spawner",
             "a spawner site has nothing to draw",
             fields
@@ -231,7 +231,7 @@ fn warn(spawner: &Obj, site: &Obj) {
 
 fn spawn_event(spawner: &mut Obj, instance: i64) -> VarArray {
     if custom(spawner, 128) {
-        return spawner.call("_spawn_event", &vslice![instance]).to();
+        return spawner.call("_spawn_event", vslice![instance]).to();
     }
     let info = spawner
         .get("_live")
@@ -258,7 +258,7 @@ fn spawn_event(spawner: &mut Obj, instance: i64) -> VarArray {
 pub(super) fn try_spawn(spawner: &mut Obj, site: &Variant, slot: &VarDictionary) -> bool {
     if custom(spawner, 1) {
         return spawner
-            .call("_try_spawn", &vslice![site, slot])
+            .call("_try_spawn", vslice![*site, *slot])
             .booleanize();
     }
     let Ok(site) = site.try_to::<Obj>() else {
@@ -316,16 +316,16 @@ pub(super) fn try_spawn(spawner: &mut Obj, site: &Variant, slot: &VarDictionary)
         .set(instance, &info);
     spawner.emit_signal(
         "spawned",
-        &vslice![instance, id, entry.at("id"), kind, site.get("position")],
+        vslice![instance, id, entry.at("id"), kind, site.get("position")],
     );
     let event = spawn_event(spawner, instance);
-    spawner.emit_signal("changed", &vslice![event]);
+    spawner.emit_signal("changed", vslice![event]);
     true
 }
 
 pub(crate) fn take(spawner: &mut Obj, instance: i64, taker: &StringName) {
     if crate::zz_own::says_again(spawner, &["take"]) {
-        spawner.call("take", vslice![instance, taker]);
+        spawner.call("take", vslice![instance, *taker]);
         return;
     }
     let Some(info) = spawner.get("_live").to::<VarDictionary>().get(instance) else {
@@ -343,7 +343,7 @@ pub(crate) fn take(spawner: &mut Obj, instance: i64, taker: &StringName) {
 
 pub(super) fn remove(spawner: &mut Obj, instance: i64, taker: &StringName) {
     if custom(spawner, 2) {
-        spawner.call("_remove", &vslice![instance, taker]);
+        spawner.call("_remove", vslice![instance, *taker]);
         return;
     }
     let Some(info) = spawner.get("_live").to::<VarDictionary>().remove(instance) else {
@@ -352,17 +352,17 @@ pub(super) fn remove(spawner: &mut Obj, instance: i64, taker: &StringName) {
     let info = info.to::<VarDictionary>();
     spawner.emit_signal(
         "taken",
-        &vslice![instance, info.at("site"), info.at("item"), taker],
+        vslice![instance, info.at("site"), info.at("item"), *taker],
     );
     spawner.emit_signal(
         "changed",
-        &vslice![varray![&StringName::from("take"), instance, taker]],
+        vslice![varray![&StringName::from("take"), instance, taker]],
     );
 }
 
 pub(super) fn schedule(spawner: &mut Obj, site: &Variant, slot: &VarDictionary) {
     if custom(spawner, 4) {
-        spawner.call("_schedule", &vslice![site, slot]);
+        spawner.call("_schedule", vslice![*site, *slot]);
         return;
     }
     let Ok(site) = site.try_to::<Obj>() else {
@@ -393,7 +393,7 @@ pub(super) fn schedule(spawner: &mut Obj, site: &Variant, slot: &VarDictionary) 
         + site.get("respawn_seconds").to::<f64>() * scale * (1.0 + jitter);
     slot.set("ready", ready);
     if custom(spawner, 64) {
-        spawner.call("_note_due", &vslice![slot]);
+        spawner.call("_note_due", vslice![slot]);
     } else if ready >= 0.0 {
         let due = spawner.get("_due").to::<f64>().min(ready);
         spawner.set("_due", &due.to_variant());

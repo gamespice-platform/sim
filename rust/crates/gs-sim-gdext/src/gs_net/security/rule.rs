@@ -12,7 +12,7 @@ static SESSION: Stock = Stock::new("gs_client_session.gd", &["connected_seconds"
 static POLICY: Stock = Stock::new("gs_security_policy.gd", &["find"]);
 pub(super) fn find(policy: &mut Obj, id: &StringName) -> Option<Obj> {
     if POLICY.own(policy) & 1 != 0 {
-        return policy.call("find", vslice![id]).try_to().ok();
+        return policy.call("find", vslice![*id]).try_to().ok();
     }
     policy
         .get("rules")
@@ -40,7 +40,7 @@ pub(super) fn step(rule: &mut Obj, offence: i64) -> Option<Obj> {
 }
 pub(super) fn exemption(rule: &mut Obj, session: Option<&Obj>) -> GString {
     if RULE.own(rule) & 2 != 0 {
-        return rule.call("exemption_for", vslice![session]).stringify();
+        return rule.call("exemption_for", vslice![session.cloned()]).stringify();
     }
     let Some(session) = session else {
         return GString::new();

@@ -113,7 +113,7 @@ pub(super) fn clear(game: &Obj, from: Vector3, to: Vector3, furniture: bool) -> 
     if let Some(mut physics) = obj(game, "physics") {
         let mut layer = |name: &str| {
             physics
-                .call("layer_mask", &vslice![StringName::from(name)])
+                .call("layer_mask", vslice![StringName::from(name)])
                 .to::<i64>() as u32
         };
         mask = layer("world");

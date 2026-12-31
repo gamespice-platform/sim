@@ -176,7 +176,7 @@ impl GSSimTracers {
                 crate::stock::Stock::new("gs_weapon_bullets.gd", &["tuning_of"]);
             if !BULLETS.extends(&bullets) || BULLETS.own(&bullets) != 0 {
                 return bullets
-                    .call("tuning_of", &vslice![id])
+                    .call("tuning_of", vslice![id])
                     .try_to::<Gd<Object>>()
                     .ok();
             }
@@ -195,13 +195,13 @@ impl GSSimTracers {
         static TRACERS: crate::stock::Stock =
             crate::stock::Stock::new("gs_weapon_tracers.gd", &["add_sized", "lifetime"]);
         if TRACERS.own(&node) & 1 != 0 {
-            node.call("add_sized", &vslice![from, to, width, streak]);
+            node.call("add_sized", vslice![from, to, width, streak]);
             return;
         }
         let distance = f64::from(from.distance_to(to));
         let speed = node.get("speed").to::<f64>();
         let life = if TRACERS.own(&node) & 2 != 0 {
-            node.call("lifetime", &vslice![distance]).to()
+            node.call("lifetime", vslice![distance]).to()
         } else if speed <= 0.0 {
             node.get("life").to()
         } else {

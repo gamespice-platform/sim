@@ -110,7 +110,7 @@ fn fire(cannon: &mut Obj, elapsed: f64, active: &Obj) -> i64 {
     let own = CANNON.own(cannon);
     let count = if own & 16 != 0 {
         cannon
-            .call("volley_at", vslice![elapsed, active])
+            .call("volley_at", vslice![elapsed, *active])
             .to::<i64>()
     } else {
         (num(&config, "cannon_volley")
@@ -123,7 +123,7 @@ fn fire(cannon: &mut Obj, elapsed: f64, active: &Obj) -> i64 {
     for _ in 0..count {
         let launched = if own & 32 != 0 {
             !cannon
-                .call("_launch_one", vslice![elapsed, active])
+                .call("_launch_one", vslice![elapsed, *active])
                 .is_nil()
         } else {
             launch(cannon, elapsed, active).is_some()
@@ -253,7 +253,7 @@ fn launch(cannon: &mut Obj, elapsed: f64, active: &Obj) -> Option<Obj> {
     let mut rng = obj(cannon, "stream")?;
     let mut arena = obj(cannon, "arena")?;
     let tier = if own & 64 != 0 {
-        cannon.call("_pick_tier", vslice![elapsed, active]).to()
+        cannon.call("_pick_tier", vslice![elapsed, *active]).to()
     } else {
         tier(cannon, elapsed, active)
     };
@@ -270,7 +270,7 @@ fn launch(cannon: &mut Obj, elapsed: f64, active: &Obj) -> Option<Obj> {
         target(cannon)
     };
     let gravity = if own & 1024 != 0 {
-        cannon.call("_gravity", vslice![active]).to::<f64>()
+        cannon.call("_gravity", vslice![*active]).to::<f64>()
     } else {
         num(&config, "gravity") * num(active, "gravity_scale").max(0.05)
     };

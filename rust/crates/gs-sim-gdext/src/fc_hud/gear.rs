@@ -167,7 +167,7 @@ fn ammo(frame: &mut Frame) {
 }
 fn carried(frame: &mut Frame, arsenal: &Obj) -> i64 {
     if LABEL.own(&frame.hud) & 8 != 0 {
-        return frame.hud.call("_carried_sig", vslice![arsenal]).to();
+        return frame.hud.call("_carried_sig", vslice![*arsenal]).to();
     }
     if frame.hud.get("_carried_arsenal") != arsenal.to_variant() {
         frame.hud.set("_carried_arsenal", &arsenal.to_variant());

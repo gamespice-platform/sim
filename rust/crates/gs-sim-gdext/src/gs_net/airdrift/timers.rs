@@ -170,7 +170,7 @@ fn apply(bridge: &mut Obj, game: &Obj, id: i64, state: &Obj) {
     static BRIDGE: crate::stock::Stock =
         crate::stock::Stock::new("airdrift_net_bridge.gd", &["_apply_timer"]);
     if BRIDGE.own(bridge) != 0 {
-        bridge.call("_apply_timer", vslice![id, state]);
+        bridge.call("_apply_timer", vslice![id, *state]);
         return;
     }
     let Some(mut timer) = player(game, id).and_then(|p| obj(&p, "timer")) else {

@@ -55,7 +55,7 @@ fn apply(player: &mut Obj, def: &Obj, cat: &mut Obj, fit: &Obj) -> Option<Obj> {
 pub(crate) fn fit(game: &mut Obj, player: &mut Obj, id: &StringName, fit: &Obj) -> Option<Obj> {
     if !GAME.extends(game) || GAME.own(game) != 0 {
         return game
-            .call("fit_weapon", vslice![player, id, fit])
+            .call("fit_weapon", vslice![*player, *id, *fit])
             .try_to()
             .ok();
     }
@@ -67,14 +67,14 @@ pub(crate) fn fit(game: &mut Obj, player: &mut Obj, id: &StringName, fit: &Obj) 
 
 fn refuse(bridge: &mut Obj, peer: i64, message: &GString, player: &Obj, def: &Obj, cat: &mut Obj) {
     if BRIDGE.own(bridge) & 4 != 0 {
-        bridge.call("notice", vslice![peer, message]);
+        bridge.call("notice", vslice![peer, *message]);
     } else {
         let mut w = Writer::new();
         crate::net_bits::stream::write_text(&mut w, &message.to_string(), 256);
         super::super::signals::tell(bridge, peer, 10, &PackedByteArray::from(w.bytes));
     }
     if BRIDGE.own(bridge) & 2 != 0 {
-        bridge.call("_resync_fitting", vslice![peer, player, def]);
+        bridge.call("_resync_fitting", vslice![peer, *player, *def]);
         return;
     }
     let id = def.get("id").to::<StringName>();
@@ -113,7 +113,7 @@ fn receive(bridge: &mut Obj, peer: i64, id: &StringName, code: i64) {
         return;
     };
     let result = if GAME.own(&game) != 0 {
-        game.call("fit_weapon", vslice![player, id, fit])
+        game.call("fit_weapon", vslice![player, *id, fit])
             .try_to()
             .ok()
     } else {

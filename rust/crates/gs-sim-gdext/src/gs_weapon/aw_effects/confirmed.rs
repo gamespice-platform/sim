@@ -11,7 +11,7 @@ static CROWD: Stock = Stock::new("aw_shot_crowd.gd", &["impact", "_on_body"]);
 
 pub(crate) fn body(fx: &mut Fx, at: Vector3, direction: Vector3) {
     if !SHOT.extends(fx) || SHOT.own(fx) & 1 != 0 {
-        fx.call("play_body_hit", &vslice![at, direction]);
+        fx.call("play_body_hit", vslice![at, direction]);
     } else {
         stock(fx, at, direction);
     }
@@ -60,7 +60,7 @@ fn stock(fx: &mut Fx, at: Vector3, direction: Vector3) {
         host.set_process(true);
         if drawn == 2 {
             if CROWD.own(&host) & 2 != 0 {
-                host.call("_on_body", &vslice![fx, at]);
+                host.call("_on_body", vslice![*fx, at]);
             } else {
                 fx.set("_last_body_at", &at.to_variant());
                 fx.set("_last_body_msec", &now.to_variant());
@@ -69,8 +69,8 @@ fn stock(fx: &mut Fx, at: Vector3, direction: Vector3) {
     } else {
         host.call(
             "impact",
-            &vslice![
-                fx,
+            vslice![
+                *fx,
                 at,
                 -direction,
                 Variant::nil(),
@@ -84,7 +84,7 @@ fn stock(fx: &mut Fx, at: Vector3, direction: Vector3) {
     #[cfg(not(feature = "present"))]
     host.call(
         "impact",
-        &vslice![
+        vslice![
             fx,
             at,
             -direction,
@@ -102,7 +102,7 @@ fn stock(fx: &mut Fx, at: Vector3, direction: Vector3) {
         {
             GSSimShotFrame::voice(driver, fx.clone(), Some(stream), at, -6.0, falloff);
         } else {
-            fx.call("_play", &vslice![stream, at, -6.0, falloff]);
+            fx.call("_play", vslice![stream, at, -6.0, falloff]);
         }
     }
 }

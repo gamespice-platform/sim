@@ -34,7 +34,7 @@ static CHARGE: Stock = Stock::new("zee_charge_fx.gd", &["note_fired"]);
 
 pub(in crate::gs_weapon) fn used(model: &mut Gd<Node3D>, outcome: &Obj) {
     if !super::view(model.upcast_ref(), 1) {
-        model.call("on_used", &vslice![outcome]);
+        model.call("on_used", vslice![*outcome]);
         return;
     }
     stock_used(model, outcome)
@@ -56,7 +56,7 @@ fn stock_used(model: &mut Gd<Node3D>, outcome: &Obj) {
         u32::MAX
     };
     if own & 1 != 0 {
-        pose.call("punch", &vslice![recoil, signed]);
+        pose.call("punch", vslice![recoil, signed]);
     }
     #[cfg(feature = "world_hold")]
     if own & 1 == 0
@@ -163,7 +163,7 @@ fn muzzle(model: &Gd<Node3D>, world: bool) -> Transform3D {
             distance = super::distance_for(&art)
         } else {
             distance = provider
-                .call("muzzle_distance", &vslice![art.get("model_path"), forward])
+                .call("muzzle_distance", vslice![art.get("model_path"), forward])
                 .to();
         }
     }
@@ -381,7 +381,7 @@ fn effects(model: &mut Gd<Node3D>) -> Option<Gd<Node3D>> {
     let carrier = body(model);
     static EXCLUDE: Stock = Stock::new("zee_shot_fx.gd", &["exclude_carrier", "_collect_bodies"]);
     if EXCLUDE.own(&fx) != 0 {
-        fx.call("exclude_carrier", &vslice![carrier]);
+        fx.call("exclude_carrier", vslice![carrier]);
     } else if let Some(carrier) = carrier {
         let mut exclude = fx.get("exclude").to::<Array<Rid>>();
         exclude.clear();
@@ -408,7 +408,7 @@ fn action(model: &mut Gd<Node3D>, throwing: bool) {
         .unwrap_or_default();
     let seconds = if throwing { 0.55 } else { 0.5 };
     if own & 16 != 0 {
-        model.call("_start_action", &vslice![keys, seconds, throwing]);
+        model.call("_start_action", vslice![keys, seconds, throwing]);
     } else {
         if super::world(model.upcast_ref(), 64) {
             super::reset(&mut model.clone().upcast::<Object>(), true)
@@ -425,7 +425,7 @@ fn action(model: &mut Gd<Node3D>, throwing: bool) {
         #[cfg(feature = "figure")]
         crate::figure_strike::throw_in_hand(&mut person, false);
         #[cfg(not(feature = "figure"))]
-        person.call("swing", &vslice![StringName::from("slash")]);
+        person.call("swing", vslice![StringName::from("slash")]);
     }
 }
 

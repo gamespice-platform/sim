@@ -20,7 +20,7 @@ static MOTOR: Stock = Stock::new(
 );
 pub(crate) fn index(motor: &mut Obj, id: &StringName) -> i64 {
     if MOTOR.own(motor) & 2 != 0 {
-        return motor.call("modifier_index", vslice![id]).to();
+        return motor.call("modifier_index", vslice![*id]).to();
     }
     motor
         .get("_modifier_order")
@@ -31,7 +31,7 @@ pub(crate) fn index(motor: &mut Obj, id: &StringName) -> i64 {
 }
 pub(crate) fn has(controller: &mut Obj, id: &StringName) -> bool {
     if !FPS.extends(controller) || FPS.own(controller) & 1 != 0 {
-        return controller.call("has_modifier", vslice![id]).booleanize();
+        return controller.call("has_modifier", vslice![*id]).booleanize();
     }
     let (Some(mut motor), Some(state)) = (obj(controller, "motor"), obj(controller, "state"))
     else {
@@ -45,7 +45,7 @@ fn contains(motor: &mut Obj, state: &Obj, id: &StringName) -> bool {
         return false;
     }
     if MOTOR.own(motor) & 1 != 0 {
-        return motor.call("has_modifier", vslice![state, id]).booleanize();
+        return motor.call("has_modifier", vslice![*state, *id]).booleanize();
     }
     let index = index(motor, id);
     entries
@@ -61,7 +61,7 @@ pub(crate) fn change(controller: &mut Obj, id: &StringName, add: bool) -> bool {
                 } else {
                     "remove_modifier"
                 },
-                vslice![id],
+                vslice![*id],
             )
             .booleanize();
     }
@@ -77,7 +77,7 @@ pub(crate) fn change(controller: &mut Obj, id: &StringName, add: bool) -> bool {
                 } else {
                     "remove_modifier"
                 },
-                vslice![state, id],
+                vslice![state, *id],
             )
             .booleanize();
     }

@@ -491,7 +491,7 @@ fn interpolate_now(manager: &mut Gd<Object>, alpha: f64) {
     let time = base + receive_slip(&clock, -1.0, -1.0);
     let identities = net_tables::all(&mut registry);
     if INTERPOLATOR.own(&interpolator) != 0 || !INTERPOLATOR.extends(&interpolator) {
-        interpolator.call("draw_frame", &vslice![identities, time, elapsed.min(0.25)]);
+        interpolator.call("draw_frame", vslice![identities, time, elapsed.min(0.25)]);
         return;
     }
     let (Some(config), Ok(mut native), Ok(identities)) = (
@@ -783,7 +783,7 @@ fn predict(manager: &mut Gd<Object>, clock: &Gd<Object>, tick: i64, input: &Vari
     let list = net_tables::predicted(&mut registry);
     let duration = 1.0 / number(clock, "tick_rate");
     if PREDICTOR.own(&predictor) != 0 || !PREDICTOR.extends(&predictor) {
-        predictor.call("predict", &vslice![list, tick, duration, predicted]);
+        predictor.call("predict", vslice![list, tick, duration, predicted]);
     } else if flag(&config, "enable_prediction") {
         #[cfg(feature = "predict")]
         if let (Some(native), Ok(identities)) = (

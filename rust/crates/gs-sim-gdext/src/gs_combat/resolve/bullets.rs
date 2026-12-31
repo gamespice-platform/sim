@@ -149,7 +149,7 @@ pub(crate) fn knife(
 
 pub(crate) fn health_hit(health: &mut Obj, damage: &mut Obj, victim: i64) {
     if !HEALTHS.extends(health) || HEALTHS.own(health) != 0 {
-        health.call("apply", &vslice![damage]);
+        health.call("apply", vslice![*damage]);
     } else {
         KEYS.with(|k| hurt(k, health, damage, victim));
     }
@@ -161,7 +161,7 @@ pub(crate) fn passes(combat: &mut Obj, shot: &Obj) -> Option<AnyArray> {
     static MANAGER: Stock = Stock::new("gs_combat_manager.gd", &["pass_through_sets"]);
     if !MANAGER.extends(combat) || MANAGER.own(combat) != 0 {
         return combat
-            .call("pass_through_sets", &vslice![shot])
+            .call("pass_through_sets", vslice![*shot])
             .try_to()
             .ok();
     }
@@ -193,7 +193,7 @@ pub(crate) fn visible(see: &Callable, from: Vector3, to: Vector3) -> bool {
         return true;
     }
     if see.method_name() != Some("line_of_sight".into()) || see.get_bound_arguments_count() != 0 {
-        return see.call(&vslice![from, to]).booleanize();
+        return see.call(vslice![from, to]).booleanize();
     }
     let Some(mut trace) = see.object() else {
         return true;
@@ -235,7 +235,7 @@ pub(crate) fn cast(bridge: &mut Obj, from: Vector3, to: Vector3, owner: i64) -> 
     let exclude = bridge.get("_exclude");
     exclude.call("clear", &[]);
     if let Some(shooter) = &shooter {
-        exclude.call("append", &vslice![shooter]);
+        exclude.call("append", vslice![*shooter]);
     }
     trace.set("exclude", &exclude);
     let hit = KEYS.with(|k| {

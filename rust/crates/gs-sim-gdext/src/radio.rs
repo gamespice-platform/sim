@@ -107,7 +107,7 @@ fn tune(client: &mut Obj, on: bool) {
 fn input(client: &mut Obj, event: &Gd<InputEvent>) -> bool {
     let hooks = CLIENT.own(client);
     if hooks & 2 != 0 {
-        return client.call("handle_input", vslice![event]).booleanize();
+        return client.call("handle_input", vslice![*event]).booleanize();
     }
     for (field, echo) in [
         ("action_toggle", false),

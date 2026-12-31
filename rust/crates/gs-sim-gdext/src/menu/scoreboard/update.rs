@@ -32,7 +32,7 @@ fn field(row: &VarDictionary, key: &str) -> Variant {
 }
 fn read_cell(board: &mut Obj, col: &VarDictionary, row: &VarDictionary) -> Variant {
     if CELL.own(board) & 4 != 0 {
-        return board.call("_cell_value", vslice![col, row]);
+        return board.call("_cell_value", vslice![*col, *row]);
     }
     let key = field(col, "key").stringify();
     row.get(&StringName::from(&key))
@@ -42,15 +42,15 @@ fn read_cell(board: &mut Obj, col: &VarDictionary, row: &VarDictionary) -> Varia
 fn text(board: &mut Obj, col: &VarDictionary, row: &VarDictionary, value: &Variant) -> GString {
     let hooks = CELL.own(board);
     if hooks & 1 != 0 {
-        return board.call("_cell_text", vslice![col, row]).stringify();
+        return board.call("_cell_text", vslice![*col, *row]).stringify();
     }
     let kind = field(col, "kind").stringify();
     let mut text = if hooks & 8 != 0 {
         board
-            .call("format_value", vslice![col, value, row])
+            .call("format_value", vslice![*col, *value, *row])
             .to_string()
     } else if let Ok(format) = field(col, "format").try_to::<Callable>() {
-        format.call(vslice![value, row]).to_string()
+        format.call(vslice![*value, *row]).to_string()
     } else {
         let seconds = if value.is_nil() {
             -1
@@ -100,7 +100,7 @@ fn text(board: &mut Obj, col: &VarDictionary, row: &VarDictionary, value: &Varia
 fn color(board: &mut Obj, col: &VarDictionary, row: &VarDictionary, value: &Variant) -> Color {
     let hooks = CELL.own(board);
     if hooks & 2 != 0 {
-        return board.call("_cell_colour", vslice![col, row]).to();
+        return board.call("_cell_colour", vslice![*col, *row]).to();
     }
     let Some(palette) = obj(board, "kit").and_then(|kit| obj(&kit, "palette")) else {
         return Color::WHITE;
@@ -137,7 +137,7 @@ fn refill(
     cols: &Array<VarDictionary>,
 ) {
     if UPDATE.own(update) & 2 != 0 {
-        update.call("refill", vslice![board, panel, row]);
+        update.call("refill", vslice![*board, *panel, *row]);
         return;
     }
     panel.set_meta("gs_row", &row.to_variant());
@@ -186,7 +186,7 @@ fn refill(
         }
         if kind == "custom" || kind == "avatar" || !old.is_class("Label") {
             if let Ok(cell) = board
-                .call("_cell", vslice![col, row])
+                .call("_cell", vslice![col, *row])
                 .try_to::<Gd<Control>>()
             {
                 if let Some(mut look) = obj(board, "_look") {
@@ -215,7 +215,7 @@ fn refill(
 
 fn group(update: &mut Obj, board: &mut Obj, all: &VarArray, teams: &VarArray, grouped: bool) {
     if UPDATE.own(update) & 16 != 0 {
-        update.call("_group", vslice![board, all, teams, grouped]);
+        update.call("_group", vslice![*board, *all, *teams, grouped]);
         return;
     }
     let mut order = Array::<VarDictionary>::new();
@@ -277,7 +277,7 @@ fn shape(
 ) -> i64 {
     if UPDATE.own(update) & 8 != 0 {
         return update
-            .call("_shape_of", vslice![board, teams, grouped])
+            .call("_shape_of", vslice![*board, *teams, grouped])
             .to();
     }
     let mut keys = obj(board, "kit").map_or(0, |kit| kit.instance_id().to_i64());
@@ -340,7 +340,7 @@ fn headers(
     counts: &PackedInt32Array,
 ) {
     if UPDATE.own(update) & 32 != 0 {
-        update.call("_team_heads", vslice![board, teams]);
+        update.call("_team_heads", vslice![*board, *teams]);
         return;
     }
     let mut from = 0;
@@ -388,7 +388,7 @@ pub(super) fn apply(
 ) -> bool {
     if UPDATE.own(update) & 1 != 0 {
         return update
-            .call("apply", vslice![board, snap, all, teams])
+            .call("apply", vslice![*board, *snap, *all, *teams])
             .booleanize();
     }
     if !flag(board, "update_in_place")
@@ -410,7 +410,7 @@ pub(super) fn apply(
     let order = update.get("_order").to::<Array<VarDictionary>>();
     let live = board.get("_live_rows").to::<AnyArray>();
     let valid = if UPDATE.own(update) & 64 != 0 {
-        update.call("_rows_live", vslice![board]).booleanize()
+        update.call("_rows_live", vslice![*board]).booleanize()
     } else {
         live.len() == order.len()
             && live.iter_shared().all(|v| {
@@ -425,7 +425,7 @@ pub(super) fn apply(
         forget(update, shape);
         return false;
     }
-    board.call("_draw_head", vslice![snap]);
+    board.call("_draw_head", vslice![*snap]);
     if grouped {
         headers(update, board, teams, &order, &counts);
     }

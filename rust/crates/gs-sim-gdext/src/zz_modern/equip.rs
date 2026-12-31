@@ -42,7 +42,7 @@ pub(super) fn changed(mut view: View, switch: Option<(i64, i64)>) {
     let mask = VIEW.own(&view);
     if let Some((from, to)) = switch {
         if mask & 1 != 0 {
-            view.call("_on_switched", &vslice![from, to]);
+            view.call("_on_switched", vslice![from, to]);
             return;
         }
     } else if mask & 2 != 0 {

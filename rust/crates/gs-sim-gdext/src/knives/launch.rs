@@ -143,7 +143,7 @@ fn make(
     let own = INPUT.own(&pass.layer);
     if boomerang {
         if own & 16 != 0 {
-            pass.layer.call("_launch_boomerang", &vslice![knife]);
+            pass.layer.call("_launch_boomerang", vslice![knife]);
         } else {
             path(pass, &mut knife, power)
         }
@@ -152,7 +152,7 @@ fn make(
     knives.set(id, &knife);
     if boomerang {
         if own & 32 != 0 {
-            pass.layer.call("_wait_bare_handed", &vslice![knife]);
+            pass.layer.call("_wait_bare_handed", vslice![knife]);
         } else {
             wait(pass, &knife)
         }
@@ -184,7 +184,7 @@ fn release(pass: &mut Pass<'_>, id: i64, mut player: Obj, mut fire: Obj, power: 
     };
     if INPUT.own(&pass.layer) & 4 != 0 {
         pass.layer
-            .call("_release", &vslice![id, player, def, fire, power]);
+            .call("_release", vslice![id, player, def, fire, power]);
         return;
     }
     let boomerang = def.try_to::<Obj>().ok().is_some_and(|def| {
@@ -212,7 +212,7 @@ fn release(pass: &mut Pass<'_>, id: i64, mut player: Obj, mut fire: Obj, power: 
     if INPUT.own(&pass.layer) & 8 != 0 {
         pass.layer.call(
             "throw",
-            &vslice![id, from, heading, carried, power, boomerang, state],
+            vslice![id, from, heading, carried, power, boomerang, state],
         );
     } else {
         make(pass, id, from, heading, carried, power, boomerang, state);
@@ -232,7 +232,7 @@ pub(crate) fn command(
         3
     };
     if own & 1 != 0 {
-        layer.call("input", &vslice![id, player, fire]);
+        layer.call("input", vslice![id, player, fire]);
     } else if let Some(fire) = fire
         && let Ok(native) = layer.get("_native").try_to::<Gd<GSSimKnives>>()
     {
@@ -242,7 +242,7 @@ pub(crate) fn command(
         return -1.0;
     }
     if own & 2 != 0 {
-        return layer.call("charge_of", &vslice![id]).to();
+        return layer.call("charge_of", vslice![id]).to();
     }
     GSSimKnives::charge_of(layer.clone(), id)
 }

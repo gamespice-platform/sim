@@ -49,7 +49,7 @@ pub(crate) fn speed(t: &Obj, buttons: i64, load: f64, top: f64) -> f64 {
     if TUN.own(t) & 1 != 0 {
         return t
             .clone()
-            .call("speed_for", &vslice![buttons, load, top])
+            .call("speed_for", vslice![buttons, load, top])
             .to();
     }
     let on = |name: &str| t.get(name).booleanize();
@@ -455,7 +455,7 @@ impl crate::fps_glue::GSSimFpsSettle {
             if bits && (14..17).contains(&i) || i >= 23 && values[13] as i64 & 4 != 0 {
                 continue;
             }
-            row.call("set", &vslice![offset + i as i64, *value]);
+            row.call("set", vslice![offset + i as i64, *value]);
         }
     }
 

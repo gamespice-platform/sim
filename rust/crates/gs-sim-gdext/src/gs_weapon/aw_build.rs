@@ -156,7 +156,7 @@ fn initial(model: &mut Model, art: &Obj) {
 
 pub(super) fn support_point(model: &mut Model, art: &Obj) -> Vector3 {
     if FIT.own(model) & 1 != 0 {
-        return model.call("_support_point_for", &vslice![art]).to();
+        return model.call("_support_point_for", vslice![*art]).to();
     }
     let weapon = node(model, "_weapon");
     if let Some(weapon) = weapon.as_ref()
@@ -327,7 +327,7 @@ fn clear(model: &mut Model) {
 fn build(model: &mut Model, art: &Obj) -> bool {
     if MODEL.own(model) & 32 != 0 {
         return model
-            .call("_build_model", &vslice![art])
+            .call("_build_model", vslice![*art])
             .try_to::<Obj>()
             .is_ok_and(|res| res.get("ok").booleanize());
     }
@@ -374,7 +374,7 @@ fn build(model: &mut Model, art: &Obj) -> bool {
 fn build_noted(model: &mut Model, art: &Obj) -> bool {
     if MODEL.own(model) & 16 != 0 {
         return model
-            .call("_build_noted", &vslice![art])
+            .call("_build_noted", vslice![*art])
             .try_to::<Obj>()
             .is_ok_and(|res| res.get("ok").booleanize());
     }
@@ -408,7 +408,7 @@ fn assign(model: &mut Model, art: Option<&Obj>) {
 
 pub(crate) fn equip(model: &mut Obj, art: Option<Obj>) {
     if !MODEL.extends(model) || MODEL.own(model) & 1 != 0 {
-        model.call("equip", &vslice![art]);
+        model.call("equip", vslice![art]);
         return;
     }
     if let Ok(mut gun) = model.clone().try_cast::<Node3D>() {
@@ -517,7 +517,7 @@ pub(crate) fn late(model: &mut Model) {
     };
     let id = art.get("id").to::<StringName>();
     let next = script(TABLE)
-        .and_then(|mut table| table.call("get_art", &vslice![id]).try_to::<Obj>().ok())
+        .and_then(|mut table| table.call("get_art", vslice![id]).try_to::<Obj>().ok())
         .filter(|row| row.get("model_path") != art.get("model_path"));
     if next.is_some() {
         equip(model.upcast_mut(), next);
@@ -573,14 +573,14 @@ impl GSSimRigHooks {
             result.call("success", &[Variant::nil()]).try_to().ok()
         } else if empty {
             result
-                .call("fail", &vslice!["invalid", "No art to equip."])
+                .call("fail", vslice!["invalid", "No art to equip."])
                 .try_to()
                 .ok()
         } else {
             result
                 .call(
                     "fail",
-                    &vslice!["io", "No model loads for this weapon.", path],
+                    vslice!["io", "No model loads for this weapon.", path],
                 )
                 .try_to()
                 .ok()

@@ -78,7 +78,7 @@ fn issue(
 ) -> Option<Obj> {
     let answer = manager.call(
         "issue",
-        vslice![kind, subject, reason, issuer, seconds, 0x7fff_ffffi64],
+        vslice![kind, *subject, *reason, *issuer, seconds, 0x7fff_ffffi64],
     );
     if let Ok(result) = answer.try_to::<Obj>()
         && result
@@ -150,7 +150,7 @@ fn immediate(
         let Some(mut server) = server else {
             return fail("state", "No server to kick from.");
         };
-        return server.call("kick", vslice![session, reason]).try_to().ok();
+        return server.call("kick", vslice![session, *reason]).try_to().ok();
     }
     if !matches!(kind, 2..=4) {
         return fail("invalid", "Unknown action.");

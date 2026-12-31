@@ -205,10 +205,10 @@ fn step(game: &mut Obj, delta: f64) {
         {
             native.bind().step(float(&tick));
         } else {
-            flights.call("step", &vslice![float(&tick)]);
+            flights.call("step", vslice![float(&tick)]);
         }
         #[cfg(not(feature = "zombie"))]
-        flights.call("step", &vslice![float(&tick)]);
+        flights.call("step", vslice![float(&tick)]);
     }
     if let Some(mut mechanics) = obj(game, "map").and_then(|map| obj(&map, "mechanics")) {
         began = costs.now();
@@ -640,7 +640,7 @@ fn weapons(game: &mut Obj) -> bool {
             {
                 costs.call(
                     "add_usec",
-                    &vslice![StringName::from("zz.weapons.resolve"), resolving],
+                    vslice![StringName::from("zz.weapons.resolve"), resolving],
                 );
             }
             return true;

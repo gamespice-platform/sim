@@ -21,7 +21,7 @@ pub(super) fn on_kill(
 ) {
     static DROPS: Stock = Stock::new("fc_drops.gd", &["on_kill", "_spawn", "_on_floor"]);
     if !DROPS.extends(drops) || DROPS.own(drops) != 0 {
-        drops.call("on_kill", &vslice![origin, critical, tick, seed]);
+        drops.call("on_kill", vslice![origin, critical, tick, seed]);
         return;
     }
     scatter::stock(drops, origin, critical, tick, seed);

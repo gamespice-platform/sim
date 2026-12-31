@@ -118,7 +118,7 @@ fn weight(p: &mut Piece, rect: Rect2) {
 
 fn used(p: &mut Piece, icon: &Gd<Texture2D>) -> Rect2 {
     if SLOTS.own(p) & 256 != 0 {
-        return p.call("_used_rect", vslice![icon]).to();
+        return p.call("_used_rect", vslice![*icon]).to();
     }
     if icon.is_class("ViewportTexture") {
         return Rect2::new(Vector2::ZERO, icon.get_size());
@@ -189,14 +189,14 @@ fn glyph(p: &mut Piece, kind: &str, box_: Rect2, opacity: f32) {
 
 fn row(p: &mut Piece, slot: &VarDictionary, mut rect: Rect2, mut lift: f32, any_fill: bool) {
     if SLOTS.own(p) & 4 != 0 {
-        p.call("_draw_slot", vslice![slot, rect, lift]);
+        p.call("_draw_slot", vslice![*slot, rect, lift]);
         return;
     }
     let opacity = if enabled(slot, "empty") { 0.4 } else { 1. };
     let accent = accent(p, slot);
     let filling = number(slot, "fill");
     if !(if SLOTS.own(p) & 512 != 0 {
-        p.call("_accented", vslice![slot]).booleanize()
+        p.call("_accented", vslice![*slot]).booleanize()
     } else {
         !any_fill || filling > 0.
     }) {
@@ -310,7 +310,7 @@ fn row(p: &mut Piece, slot: &VarDictionary, mut rect: Rect2, mut lift: f32, any_
 
 fn button(p: &mut Piece, slot: &VarDictionary, rect: Rect2) {
     if SLOTS.own(p) & 32 != 0 {
-        p.call("_draw_button", vslice![rect, slot]);
+        p.call("_draw_button", vslice![rect, *slot]);
         return;
     }
     let left = number(slot, "left");
@@ -463,7 +463,7 @@ fn style(p: &Piece) -> Option<Gd<Object>> {
 fn halo(p: &mut Piece, slot: &VarDictionary, at: Vector2, height: f32, opacity: f32) {
     let Some(mut style) = style(p) else {
         if SLOTS.own(p) & 2 != 0 {
-            p.call("_stack_backdrop", vslice![slot, at, height, opacity, 90.]);
+            p.call("_stack_backdrop", vslice![*slot, at, height, opacity, 90.]);
         }
         return;
     };

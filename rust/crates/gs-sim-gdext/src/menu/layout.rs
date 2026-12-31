@@ -91,7 +91,7 @@ fn input(mut view: Gd<Control>, event: Gd<InputEvent>) {
         let point = motion.get_position();
         if !drag.is_empty() {
             let pos = point + editor.get("_grab_offset").to::<Vector2>();
-            target.call("move_element", &vslice![drag, pos]);
+            target.call("move_element", vslice![drag, pos]);
             view.accept_event();
         }
         let id = at(&mut editor, &mut target, point);
@@ -152,7 +152,7 @@ fn draw(mut view: Gd<Control>) {
             view.call(
                 "draw_string_outline",
                 vslice![
-                    font,
+                    *font,
                     pos,
                     text,
                     HorizontalAlignment::LEFT,

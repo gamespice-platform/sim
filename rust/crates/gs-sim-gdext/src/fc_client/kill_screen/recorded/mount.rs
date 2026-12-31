@@ -41,7 +41,7 @@ fn read_id(screen: &Script) -> i64 {
             .last_event(StringName::from("kill"), GString::new(), Variant::nil())
     } else if buffer.has_method("last_event") {
         buffer
-            .call("last_event", &vslice![StringName::from("kill")])
+            .call("last_event", vslice![StringName::from("kill")])
             .try_to()
             .unwrap_or_default()
     } else {
@@ -71,7 +71,7 @@ fn recoil(screen: &Script) {
 }
 fn take(screen: &mut Script, weapon: &StringName) -> Option<Model> {
     if VIEW.own(screen) & 4 != 0 {
-        return screen.call("_take_rig", &vslice![weapon]).try_to().ok();
+        return screen.call("_take_rig", vslice![*weapon]).try_to().ok();
     }
     let mut pool = screen.get("_rigs");
     let models = pool.to::<godot::builtin::AnyArray>();
@@ -106,7 +106,7 @@ fn take(screen: &mut Script, weapon: &StringName) -> Option<Model> {
         }
     }
     if let Some(i) = exact.or(spare).or(pick) {
-        return pool.call("pop_at", &vslice![i as i64]).try_to().ok();
+        return pool.call("pop_at", vslice![i as i64]).try_to().ok();
     }
     screen.call("_new_hands", &[]).try_to().ok()
 }
@@ -131,7 +131,7 @@ fn spare(screen: &mut Script, field: &str, make: &str) -> Option<Script> {
 }
 pub(crate) fn start(screen: &mut Script, mut camera: Gd<Camera3D>, weapon: StringName) {
     if VIEW.own(screen) & 1 != 0 {
-        screen.call("_start", &vslice![camera, weapon]);
+        screen.call("_start", vslice![camera, weapon]);
         return;
     }
     end(screen);

@@ -40,7 +40,7 @@ fn number(of: &VarDictionary, key: &str, or: f64) -> f64 {
 
 fn still(taunts: &mut Obj, key: &StringName, now: f64) -> f64 {
     if TAUNTS.own(taunts) & STILL != 0 {
-        return float(&taunts.call("still_for", vslice![key, now]));
+        return float(&taunts.call("still_for", vslice![*key, now]));
     }
     stock_still(taunts, key, now)
 }
@@ -51,7 +51,7 @@ fn stock_still(taunts: &Obj, key: &StringName, now: f64) -> f64 {
 
 fn meter(taunts: &mut Obj, key: &StringName, now: f64) -> f64 {
     if TAUNTS.own(taunts) & METER != 0 {
-        return float(&taunts.call("meter", vslice![key, now]));
+        return float(&taunts.call("meter", vslice![*key, now]));
     }
     stock_meter(taunts, key, now)
 }
@@ -67,10 +67,10 @@ fn stock_meter(taunts: &mut Obj, key: &StringName, now: f64) -> f64 {
 fn quiet(taunts: &mut Obj, key: &StringName, now: f64) -> bool {
     let own = TAUNTS.own(taunts);
     if own & QUIET != 0 {
-        return taunts.call("_quiet", vslice![key, now]).booleanize();
+        return taunts.call("_quiet", vslice![*key, now]).booleanize();
     }
     let left = if own & READY != 0 {
-        float(&taunts.call("ready_in", vslice![key, now]))
+        float(&taunts.call("ready_in", vslice![*key, now]))
     } else {
         stock_ready(taunts, key, now)
     };

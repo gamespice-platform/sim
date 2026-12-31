@@ -54,7 +54,7 @@ fn sync_stock(node: &mut Gd<Node3D>, on: bool) {
 pub(crate) fn sync(bubble: &mut Gd<Object>, on: bool) {
     static BUBBLE: Stock = Stock::new("gs_spawn_bubble_3d.gd", &["sync"]);
     if BUBBLE.own(bubble) != 0 {
-        bubble.call("sync", &vslice![on]);
+        bubble.call("sync", vslice![on]);
     } else if let Ok(mut node) = bubble.clone().try_cast::<Node3D>() {
         sync_stock(&mut node, on);
     }

@@ -360,7 +360,7 @@ pub(crate) fn overlaps(body: &mut Obj, at: gs_sim_math::Vec3, h: f64, r: f64) ->
     let (kind, own) = kind(body);
     if own & OVERLAPS != 0 {
         return body
-            .call("overlaps", &vslice![Vector3::new(at.x, at.y, at.z), h, r])
+            .call("overlaps", vslice![Vector3::new(at.x, at.y, at.z), h, r])
             .booleanize();
     }
     if kind == Kind::Hull {
@@ -415,7 +415,7 @@ pub(crate) fn collider(body: &Obj, id: i64) -> Variant {
 pub(crate) fn refuse(body: &mut Obj, id: i64) {
     let (kind, own) = kind(body);
     if own & REFUSE != 0 {
-        body.call("refuse_ground", &vslice![id, true]);
+        body.call("refuse_ground", vslice![id, true]);
         return;
     }
     if kind == Kind::Hull
@@ -467,7 +467,7 @@ pub(crate) fn single(
     let (kind, own) = kind(body);
     if own & SINGLE != 0 {
         return body
-            .call("native_tick", &vslice![phase, state, tun, mode, boxes])
+            .call("native_tick", vslice![phase, state, tun, mode, boxes])
             .try_to()
             .unwrap_or_default();
     }

@@ -178,7 +178,7 @@ impl GSSimNetInterpolatorHost {
         crate::net_say::note_timing(
             &mut this.upcast(),
             "note_lateness",
-            &vslice![tick, received_tick],
+            vslice![tick, received_tick],
         );
     }
 
@@ -235,7 +235,7 @@ impl GSSimNetInterpolatorHost {
         static DRAW: crate::stock::Stock =
             crate::stock::Stock::new("gs_net_interpolator.gd", &["draw_frame"]);
         if DRAW.own(&host) != 0 {
-            host.call("draw_frame", &vslice![identities, server_tick, -1.0]);
+            host.call("draw_frame", vslice![identities, server_tick, -1.0]);
         } else if let Some(mut native) = configured(&host) {
             native.bind_mut().frame(identities, server_tick, -1.0);
         }

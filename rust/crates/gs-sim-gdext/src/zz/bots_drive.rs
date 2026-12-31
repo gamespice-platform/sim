@@ -483,7 +483,7 @@ pub(super) fn part(owner: &mut Gd<Object>, npc: &Gd<Object>, head: bool) -> Vect
     let mask = if head { 128 } else { 64 };
     if !super::bots::BOTS.extends(owner) || super::bots::BOTS.own(owner) & mask != 0 {
         let name = if head { "_head_point" } else { "_aim_point" };
-        return read_point(owner.call(name, vslice![npc]));
+        return read_point(owner.call(name, vslice![*npc]));
     }
     let height = object(npc.get("def"))
         .and_then(|def| def.get("meta").try_to::<VarDictionary>().ok())

@@ -49,7 +49,7 @@ fn stock(fx: &Gd<Node3D>, bit: u32) -> bool {
 
 pub(super) fn local(fx: &mut Gd<Node3D>, outcome: &Obj, at: Transform3D, id: &StringName) {
     if !stock(fx, 1) {
-        fx.call("play_use", &vslice![outcome, at, id]);
+        fx.call("play_use", vslice![*outcome, at, *id]);
         return;
     }
     use_shot(fx, outcome, at, id)
@@ -107,7 +107,7 @@ pub(super) fn remote(
     charge: f64,
 ) {
     if !stock(fx, 2) {
-        fx.call("play_remote", &vslice![kind, at, dir, id, charge]);
+        fx.call("play_remote", vslice![kind, at, dir, id, charge]);
         return;
     }
     seen(fx, kind, at, dir, id, charge)
@@ -170,7 +170,7 @@ fn flash(
         draw::flash(fx, at, size, class, id, first);
         return;
     }
-    fx.call("_flash", &vslice![at, size, class, id, first]);
+    fx.call("_flash", vslice![at, size, *class, *id, first]);
 }
 
 fn trace(
@@ -183,7 +183,7 @@ fn trace(
     rail: bool,
 ) {
     if !stock(fx, 8) {
-        fx.call("_trace", &vslice![muzzle, eye, dir, reach, beam, rail]);
+        fx.call("_trace", vslice![muzzle, eye, dir, reach, beam, rail]);
         return;
     }
     stock_trace(fx, muzzle, eye, dir, reach, beam, rail)
@@ -231,7 +231,7 @@ fn stock_trace(
 
 pub(super) fn eject(fx: &mut Gd<Node3D>, at: Transform3D, id: &StringName, speed: f64) {
     if !stock(fx, 4) {
-        fx.call("play_eject", &vslice![at, id, speed]);
+        fx.call("play_eject", vslice![at, *id, speed]);
         return;
     }
     case(fx, at, id, speed)
@@ -282,7 +282,7 @@ fn case(fx: &mut Gd<Node3D>, at: Transform3D, id: &StringName, speed: f64) {
         {
             fx.call(
                 "_mesh",
-                &vslice![assets::get("_shell_mesh"), assets::get("_brass_material")],
+                vslice![assets::get("_shell_mesh"), assets::get("_brass_material")],
             )
             .try_to()
             .ok()
@@ -318,7 +318,7 @@ fn case(fx: &mut Gd<Node3D>, at: Transform3D, id: &StringName, speed: f64) {
     let basis = at.basis.orthonormalized();
     let row = vdict! {"node"=>&node,"pos"=>at.origin,"vel"=>vel,"spin"=>spin,"delay"=>delay,"basis"=>basis};
     if !NATIVE.extends(fx) || NATIVE.own(fx) & 8 != 0 {
-        fx.call("_add_shell", &vslice![row]);
+        fx.call("_add_shell", vslice![row]);
         return;
     }
     #[cfg(feature = "present")]
@@ -371,7 +371,7 @@ fn probe(fx: &mut Gd<Node3D>, delta: f64) {
     let space = fx.get_world_3d().and_then(|w| w.get_direct_space_state());
     let at = camera.get_global_position();
     if !LAYERS.extends(&layers) || LAYERS.own(&layers) != 0 {
-        layers.call("probe", &vslice![delta, at, space]);
+        layers.call("probe", vslice![delta, at, space]);
         return;
     }
     if layers.get("_ready_ok").booleanize()
@@ -397,7 +397,7 @@ pub(crate) fn advance(fx: &mut Gd<Node3D>, delta: f64) {
     let pool = fx.get("_pool").try_to::<Obj>().ok();
     if !marks.to::<Array<VarDictionary>>().is_empty() {
         if own & 1 != 0 {
-            fx.call("_advance_marks", &vslice![delta]);
+            fx.call("_advance_marks", vslice![delta]);
         } else if let (Some(mut native), Some(pool)) = (native.clone(), pool.clone()) {
             native
                 .bind_mut()
@@ -408,7 +408,7 @@ pub(crate) fn advance(fx: &mut Gd<Node3D>, delta: f64) {
     if !shells.is_empty() {
         let life = fx.get("shell_life").to::<f64>();
         if own & 2 != 0 {
-            fx.call("_fly_shells_native", &vslice![delta, life]);
+            fx.call("_fly_shells_native", vslice![delta, life]);
         } else if let Ok(mut flying) = fx
             .get("_native_shells")
             .try_to::<Gd<crate::shells::GSSimShells>>()
@@ -434,7 +434,7 @@ pub(crate) fn advance(fx: &mut Gd<Node3D>, delta: f64) {
         return;
     }
     if own & 4 != 0 {
-        fx.call("_draw_live_native", &vslice![delta]);
+        fx.call("_draw_live_native", vslice![delta]);
         return;
     }
     let (Some(mut native), Some(mut pool)) = (native, pool) else {
@@ -455,7 +455,7 @@ pub(crate) fn advance(fx: &mut Gd<Node3D>, delta: f64) {
 #[cfg(feature = "present")]
 pub(crate) fn retire(pool: &mut Obj, row: VarDictionary, pooled: &Variant, max: &Variant) {
     if !POOL.extends(pool) || POOL.own(pool) != 0 {
-        pool.call("retire_fx", &vslice![row, pooled, max]);
+        pool.call("retire_fx", vslice![row, *pooled, *max]);
         return;
     }
     let node = row.get("node").unwrap_or_default();

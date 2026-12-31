@@ -133,7 +133,7 @@ pub(super) fn width(piece: &Piece, words: &GString, size: i32) -> f32 {
     if PIECE.own(piece) & 4 != 0 {
         return piece
             .clone()
-            .call("text_width", vslice![words, size])
+            .call("text_width", vslice![*words, size])
             .to::<f64>() as f32;
     }
     font(piece, false).map_or(0., |font| {
@@ -155,7 +155,7 @@ pub(super) fn text(
     if PIECE.own(piece) & 8 != 0 {
         piece.call(
             "ink_text",
-            vslice![at, words, size, fill, align, box_width, outline, italic],
+            vslice![at, *words, size, fill, align, box_width, outline, italic],
         );
         return;
     }
@@ -169,7 +169,7 @@ pub(super) fn text(
             vslice![
                 font,
                 at,
-                words,
+                *words,
                 align,
                 box_width,
                 size,

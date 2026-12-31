@@ -36,7 +36,7 @@ pub(crate) fn error(code: &str, message: &str, detail: &str) -> Option<Obj> {
 
 pub(crate) fn choices(cat: &mut Obj, def: &Obj) -> VarDictionary {
     if !CATALOGUE.extends(cat) || CATALOGUE.own(cat) & 8 != 0 {
-        return cat.call("choices_for", vslice![def]).to();
+        return cat.call("choices_for", vslice![*def]).to();
     }
     let mut out = VarDictionary::new();
     let layout = layout(cat, def);
@@ -122,7 +122,7 @@ fn check(cat: &Obj, def: &Obj, fitting: &Obj) -> Option<Obj> {
 pub(crate) fn validate(cat: &mut Obj, def: &Obj, fitting: &Obj) -> Option<Obj> {
     if !CATALOGUE.extends(cat) || CATALOGUE.own(cat) & 64 != 0 {
         return cat
-            .call("validate_fitting", vslice![def, fitting])
+            .call("validate_fitting", vslice![*def, *fitting])
             .try_to()
             .ok();
     }
@@ -179,7 +179,7 @@ pub(crate) fn toggle(
 ) -> Option<Obj> {
     if !CATALOGUE.extends(cat) || CATALOGUE.own(cat) & 1024 != 0 {
         return cat
-            .call("toggle", vslice![def, fitting, mount, id])
+            .call("toggle", vslice![*def, *fitting, *mount, *id])
             .try_to()
             .ok();
     }

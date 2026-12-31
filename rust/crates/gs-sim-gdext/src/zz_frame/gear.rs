@@ -36,7 +36,7 @@ fn gear(client: &mut Obj, id: &StringName, drop: bool) {
             return;
         }
         #[cfg(not(feature = "hull_view"))]
-        if !layer.call("gear", vslice![player, id, drop]).booleanize() {
+        if !layer.call("gear", vslice![player, *id, drop]).booleanize() {
             return;
         }
     }
@@ -111,7 +111,7 @@ fn arm(client: &mut Obj, id: &StringName) {
         return;
     };
     if !flag(client, "_prewarmed") {
-        client.call("_prewarm_weapons", vslice![id]);
+        client.call("_prewarm_weapons", vslice![*id]);
     }
     player.set("view_rig", &rig.to_variant());
     mirror(client, &game, &mut arsenal);
@@ -131,7 +131,7 @@ fn arm(client: &mut Obj, id: &StringName) {
         None
     };
     let answer = if crate::zz_own::says_again(&rig, &["give"]) || !flag(&rig, "_ready_for_use") {
-        rig.call("give", vslice![id, true]).try_to::<Obj>().ok()
+        rig.call("give", vslice![*id, true]).try_to::<Obj>().ok()
     } else {
         Some(inventory::give(&mut arsenal, id, true))
     };

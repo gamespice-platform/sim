@@ -69,7 +69,7 @@ pub(crate) fn survivors_within(
 
 pub(crate) fn hazard_damage(game: &mut Obj, player: &Obj, amount: f64, owner: i64, kind: &Variant) {
     if !GAME.extends(game) || GAME.own(game) & 4 != 0 {
-        game.call("hazard_damage", vslice![player, amount, owner, kind]);
+        game.call("hazard_damage", vslice![*player, amount, owner, *kind]);
         return;
     }
     let mut backlog = table(game, "_hurt_backlog");
@@ -104,7 +104,7 @@ pub(crate) fn hazard_damage(game: &mut Obj, player: &Obj, amount: f64, owner: i6
 
 fn burn_zombie(game: &mut Obj, npc: &Obj, amount: f64) {
     if !GAME.extends(game) || GAME.own(game) & 8 != 0 {
-        game.call("burn_zombie", vslice![npc, amount]);
+        game.call("burn_zombie", vslice![*npc, amount]);
         return;
     }
     let (Some(mut horde), Some(mut combat)) =
@@ -225,7 +225,7 @@ fn heal(player: &mut Obj, amount: f64) {
 
 fn reached(game: &Obj, phys: &mut Obj, at: Vector3, who: AnyArray, walled: bool) -> AnyArray {
     if !PHYS.extends(phys) || PHYS.own(phys) & 1 != 0 {
-        return phys.call("reached", vslice![game, at, who, walled]).to();
+        return phys.call("reached", vslice![*game, at, who, walled]).to();
     }
     if !walled || who.is_empty() {
         return who;
@@ -254,7 +254,7 @@ fn reached(game: &Obj, phys: &mut Obj, at: Vector3, who: AnyArray, walled: bool)
             .collect();
         return visible.upcast_any_array();
     }
-    phys.call("reached", vslice![game, at, who, walled]).to()
+    phys.call("reached", vslice![*game, at, who, walled]).to()
 }
 
 fn blast(
@@ -267,7 +267,7 @@ fn blast(
     kind: &StringName,
 ) {
     if !PHYS.extends(phys) || PHYS.own(phys) & 2 != 0 {
-        phys.call("blast_in", vslice![game, at, radius, amount, owner, kind]);
+        phys.call("blast_in", vslice![*game, at, radius, amount, owner, *kind]);
         return;
     }
     if PHYS.own(phys) & 4 != 0 {
@@ -289,7 +289,7 @@ fn blast(
         field.call("blast", vslice![at, radius, amount, 12.0, owner]);
     }
     game.clone()
-        .emit_signal("exploded", vslice![at, radius, kind]);
+        .emit_signal("exploded", vslice![at, radius, *kind]);
 }
 
 #[allow(clippy::too_many_arguments)]

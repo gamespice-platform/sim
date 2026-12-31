@@ -81,7 +81,7 @@ fn aim(hud: &mut Obj, fraction: f64, scoped: bool) {
 
 pub(crate) fn scope_view(scope: &mut Obj, view: &Obj, camera: Option<&Gd<Camera3D>>) {
     if !SCOPE.extends(scope) || SCOPE.own(scope) != 0 {
-        scope.call("follow", vslice![view]);
+        scope.call("follow", vslice![*view]);
         if let Some(camera) = camera
             && view.has_method("view_fov_scale")
             && scope.has_method("bind_camera")
@@ -90,7 +90,7 @@ pub(crate) fn scope_view(scope: &mut Obj, view: &Obj, camera: Option<&Gd<Camera3
             let layer = int(view, "view_layer");
             scope.call(
                 "bind_camera",
-                vslice![camera, if layer > 0 { 1i64 << (layer - 1) } else { 0 }],
+                vslice![*camera, if layer > 0 { 1i64 << (layer - 1) } else { 0 }],
             );
         }
         return;
@@ -169,7 +169,7 @@ fn follow_stock(hud: &mut Obj, view: Option<Obj>, camera: Option<&Gd<Camera3D>>)
 
 pub(super) fn follow(hud: &mut Obj, view: Option<Obj>, camera: &Gd<Camera3D>) {
     if !HUD.extends(hud) || HUD.own(hud) & 1 != 0 {
-        hud.call("follow_hands", vslice![view, camera]);
+        hud.call("follow_hands", vslice![view, *camera]);
         return;
     }
     follow_stock(hud, view, Some(camera));

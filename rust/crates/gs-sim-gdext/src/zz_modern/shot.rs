@@ -39,7 +39,7 @@ fn eject(view: &View, holder: &View, id: &StringName, size: f64) {
 
 pub(super) fn local(mut view: View, strength: f64, yaw: f64) {
     if LOCAL.own(&view) & 1 != 0 {
-        view.call("play_shot", &vslice![strength, yaw]);
+        view.call("play_shot", vslice![strength, yaw]);
         return;
     }
     let Ok(mut held) = view.get("pose").try_to::<pose::Pose>() else {
@@ -74,7 +74,7 @@ pub(super) fn local(mut view: View, strength: f64, yaw: f64) {
     {
         eject(&view, &holder, &id, 0.7);
     }
-    view.emit_signal("flashed", &vslice![id]);
+    view.emit_signal("flashed", vslice![id]);
     if !view.is_instance_valid() {
         return;
     }
@@ -122,14 +122,14 @@ pub(super) fn seconds(arsenal: &Obj, def: &Obj, ticks: i64) -> f64 {
     #[cfg(not(feature = "weapon"))]
     let ticks = arsenal
         .clone()
-        .call("ticks_for", &vslice![def, ticks])
+        .call("ticks_for", vslice![def, ticks])
         .to::<i64>();
     ticks as f64 / arsenal.get("tick_rate").to::<i64>().max(1) as f64
 }
 
 pub(super) fn used(outcome: Option<Obj>, mut view: View) {
     if LOCAL.own(&view) & 2 != 0 {
-        view.call("_on_used", &vslice![outcome]);
+        view.call("_on_used", vslice![outcome]);
         return;
     }
     let Some(outcome) = outcome.filter(|o| o.get("used").booleanize()) else {
@@ -167,7 +167,7 @@ pub(super) fn used(outcome: Option<Obj>, mut view: View) {
 
 pub(super) fn dry(slot: i64, mut view: View) {
     if LOCAL.own(&view) & 8 != 0 {
-        view.call("_on_dry", &vslice![slot]);
+        view.call("_on_dry", vslice![slot]);
     } else {
         sound::play(&mut view, "dry".into());
     }
@@ -175,7 +175,7 @@ pub(super) fn dry(slot: i64, mut view: View) {
 
 pub(super) fn reload(number: i64, mut view: View) {
     if LOCAL.own(&view) & 4 != 0 {
-        view.call("_on_reload_started", &vslice![number]);
+        view.call("_on_reload_started", vslice![number]);
         return;
     }
     let Ok(mut held) = view.get("pose").try_to::<pose::Pose>() else {
@@ -261,7 +261,7 @@ pub(super) fn remote(mut world: View) {
     let id = world.get("weapon_id").to::<StringName>();
     world.emit_signal(
         "sound_requested",
-        &vslice![StringName::from("fire"), id, muzzle.get_global_position()],
+        vslice![StringName::from("fire"), id, muzzle.get_global_position()],
     );
     if !world.is_instance_valid() {
         return;

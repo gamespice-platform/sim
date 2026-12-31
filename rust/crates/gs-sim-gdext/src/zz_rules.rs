@@ -324,7 +324,7 @@ impl GSSimZzRules {
             if VOTE.extends(&vote) && VOTE.own(&vote) == 0 {
                 Self::vote_advance(vote, delta)
             } else {
-                vote.call("advance", &vslice![delta]);
+                vote.call("advance", vslice![delta]);
             }
         }
         if let Some(mut bans) = obj(&module, "voteban") {
@@ -337,7 +337,7 @@ impl GSSimZzRules {
                     tick.bind().ban(bans, delta);
                 }
             } else {
-                bans.call("advance", &vslice![delta]);
+                bans.call("advance", vslice![delta]);
             }
         }
         let since = num(&module, "_since_roster_check") + delta;
@@ -392,7 +392,7 @@ impl GSSimZzRules {
                 GSSimVoteTick::advance(tick, director.clone(), delta);
             }
         } else {
-            director.call("advance", &vslice![delta]);
+            director.call("advance", vslice![delta]);
         }
         if let Some(mut feed) = obj(&vote, "feed") {
             if FEED.extends(&feed) && FEED.own(&feed) == 0 {

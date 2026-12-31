@@ -84,7 +84,7 @@ pub(super) fn hold_stock(player: &mut Obj, number: i64) {
 
 fn wear(player: &mut Obj, id: &StringName) {
     if PLAYER.own(player) & 4 != 0 {
-        player.call("_wear_gear", vslice![id]);
+        player.call("_wear_gear", vslice![*id]);
         return;
     }
     if *id == StringName::from("parachute") {
@@ -245,7 +245,7 @@ fn candidates(kits: &mut Obj, difficulty: &GString) -> Vec<(Obj, f64)> {
     let overrides = kits.get("_override").to::<VarDictionary>();
     let list = asked.map_or_else(
         || kits.get("kits"),
-        |name| kits.call(name, vslice![difficulty]),
+        |name| kits.call(name, vslice![*difficulty]),
     );
     let mut all = Vec::new();
     let mut fitting = Vec::new();
@@ -295,7 +295,7 @@ fn draw(kits: &mut Obj, source: &Obj, id: i64, difficulty: &GString) -> Option<O
         let list = kits.get("kits").call("duplicate", &[]);
         list.call("clear", &[]);
         for (kit, _) in &from {
-            list.call("append", vslice![kit]);
+            list.call("append", vslice![*kit]);
         }
         return kits.call("pick", vslice![list, roll]).try_to().ok();
     }
@@ -348,7 +348,7 @@ fn entitled(manager: &mut Obj, key: &GString) -> (bool, Array<StringName>, Optio
         return (true, Array::new(), None);
     }
     let Ok(mut held) = manager
-        .call("entitlements_for", vslice![key])
+        .call("entitlements_for", vslice![*key])
         .try_to::<Obj>()
     else {
         return (false, Array::new(), None);
@@ -397,10 +397,10 @@ pub(super) fn built_for(kits: &mut Obj, kit: &Obj, manager: &mut Obj, key: &GStr
         return hit.to();
     }
     let held = held.map_or_else(
-        || manager.call("entitlements_for", vslice![key]),
+        || manager.call("entitlements_for", vslice![*key]),
         |held| held.to_variant(),
     );
-    let loadout = kits.call("_build", vslice![kit, manager, held, defaults]);
+    let loadout = kits.call("_build", vslice![*kit, *manager, held, defaults]);
     let resolved = manager.call("resolve", vslice![loadout]);
     let entries = give_order(&resolved.to::<AnyArray>());
     for entry in entries.iter_shared() {
@@ -489,7 +489,7 @@ pub(super) fn bot(game: &mut Obj, player: &mut Obj) -> bool {
     }
     player.set_meta("bot_loadout", &kit.get("id"));
     if GAME.own(game) & 2 != 0 {
-        game.call("_fit_bot_attachments", vslice![player, kit]);
+        game.call("_fit_bot_attachments", vslice![*player, kit]);
     } else {
         attach(player, &kit);
     }

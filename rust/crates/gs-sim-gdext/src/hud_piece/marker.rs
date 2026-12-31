@@ -10,7 +10,7 @@ static DAMAGE: Stock = Stock::new("gs_damage_numbers.gd", &["add", "_add"]);
 
 pub(crate) fn flash(marker: &mut Gd<Control>, kill: bool, headshot: bool) {
     if !FLASH.extends(marker) || FLASH.own(marker) != 0 {
-        marker.call("flash", &vslice![kill, headshot]);
+        marker.call("flash", vslice![kill, headshot]);
         return;
     }
     flash_stock(marker, kill, headshot);
@@ -40,9 +40,9 @@ pub(crate) fn add(
     headshot: bool,
 ) {
     if !DAMAGE.extends(numbers) || DAMAGE.own(numbers) & 1 != 0 {
-        numbers.call("add", &vslice![victim, amount, point, headshot]);
+        numbers.call("add", vslice![victim, amount, point, headshot]);
     } else if DAMAGE.own(numbers) & 2 != 0 {
-        numbers.call("_add", &vslice![victim, amount, point, at, headshot]);
+        numbers.call("_add", vslice![victim, amount, point, at, headshot]);
     } else {
         add_stock(numbers, victim, amount, point, at, headshot);
     }

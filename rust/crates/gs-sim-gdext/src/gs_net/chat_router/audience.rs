@@ -68,16 +68,16 @@ pub(super) fn admin(host: &mut Obj, peer: i64) -> bool {
 }
 fn group(host: &mut Obj, peer: i64, channel: &StringName) -> StringName {
     if AUDIENCE.own(host) & 128 != 0 {
-        return host.call("_group_of", vslice![peer, channel]).to();
+        return host.call("_group_of", vslice![peer, *channel]).to();
     }
     callable(host, "group_fn").map_or_else(StringName::new, |cb| {
-        StringName::from(&callback(&cb, vslice![peer, channel]).stringify())
+        StringName::from(&callback(&cb, vslice![peer, *channel]).stringify())
     })
 }
 fn same_group(host: &mut Obj, peer: i64, message: &Obj, channel: &Obj) -> bool {
     if AUDIENCE.own(host) & 64 != 0 {
         return host
-            .call("_same_group", vslice![peer, message, channel])
+            .call("_same_group", vslice![peer, *message, *channel])
             .booleanize();
     }
     if callable(host, "group_fn").is_none() {
@@ -97,7 +97,7 @@ fn same_group(host: &mut Obj, peer: i64, message: &Obj, channel: &Obj) -> bool {
 pub(super) fn receives(host: &mut Obj, peer: i64, message: &Obj, channel: &Obj) -> bool {
     if AUDIENCE.own(host) & 32 != 0 {
         return host
-            .call("_receives", vslice![peer, message, channel])
+            .call("_receives", vslice![peer, *message, *channel])
             .booleanize();
     }
     let sender = field(message, "sender_peer");
@@ -133,7 +133,7 @@ pub(super) fn receives(host: &mut Obj, peer: i64, message: &Obj, channel: &Obj) 
 }
 pub(super) fn recipients(host: &mut Obj, message: &Obj, channel: &Obj) -> PackedInt32Array {
     if AUDIENCE.own(host) & 256 != 0 {
-        return host.call("_recipients_for", vslice![message, channel]).to();
+        return host.call("_recipients_for", vslice![*message, *channel]).to();
     }
     let mut out = PackedInt32Array::new();
     if field(channel, "scope") == 3 {

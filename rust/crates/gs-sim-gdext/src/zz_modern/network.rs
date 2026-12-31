@@ -24,7 +24,7 @@ pub(super) fn track(outcome: Option<Obj>, mut tracker: Obj) {
 fn sound(world: &mut Gd<Node3D>, kind: &str) {
     let id = world.get("weapon_id");
     let at = world.get_global_position();
-    world.emit_signal("sound_requested", &vslice![StringName::from(kind), id, at]);
+    world.emit_signal("sound_requested", vslice![StringName::from(kind), id, at]);
 }
 
 pub(super) fn apply(mut world: Gd<Node3D>, source: Obj) {

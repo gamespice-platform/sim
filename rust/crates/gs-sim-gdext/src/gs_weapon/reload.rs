@@ -44,7 +44,7 @@ fn keys_stock(view: &mut Obj, zee: bool) -> Variant {
         && let Ok(mut provider) = view.get("art_provider").try_to::<Obj>()
         && (!PROVIDER.extends(&provider) || PROVIDER.own(&provider) != 0)
     {
-        return provider.call("reload_keys", &vslice![stance]);
+        return provider.call("reload_keys", vslice![stance]);
     }
     let name = match stance.to_string().as_str() {
         "pistol" => "RELOAD_KEYS_PISTOL",
@@ -65,7 +65,7 @@ fn bolt(view: &mut Model, back: f64) {
     #[cfg(feature = "net_history")]
     crate::view_frame::set_reload_bolt(view, back, -1.0);
     #[cfg(not(feature = "net_history"))]
-    view.call("_set_bolt", &vslice![back]);
+    view.call("_set_bolt", vslice![back]);
 }
 fn last(view: &Obj) -> Option<VarDictionary> {
     let row = crate::any_dict::element(&view.get("_art").try_to::<Obj>().ok()?.get("last_shot"));
@@ -73,7 +73,7 @@ fn last(view: &Obj) -> Option<VarDictionary> {
 }
 fn throw(view: &mut Model, own: &mut Model, row: &VarDictionary) {
     if AW.own(view) & 8 != 0 {
-        view.call("_throw_magazine", &vslice![own, row]);
+        view.call("_throw_magazine", vslice![*own, *row]);
         return;
     }
     let mut rounds = row
@@ -96,7 +96,7 @@ fn throw(view: &mut Model, own: &mut Model, row: &VarDictionary) {
 }
 fn settle(view: &mut Model, row: VarDictionary, live: bool) {
     if AW.own(view) & 4 != 0 {
-        view.call("_settle_last_shot", &vslice![live]);
+        view.call("_settle_last_shot", vslice![live]);
         return;
     }
     let empty = view.get("_shot_rounds").to::<i64>() == 0;
@@ -124,13 +124,13 @@ fn settle(view: &mut Model, row: VarDictionary, live: bool) {
         let db = row.get("cue_db").map_or(0.0f64, |db| db.to());
         view.emit_signal(
             "cycle_cue",
-            &vslice![StringName::from(&cue.stringify()), db],
+            vslice![StringName::from(&cue.stringify()), db],
         );
     }
 }
 pub(super) fn rounds(view: &mut Obj, count: i64) {
     if !AW.extends(view) || AW.own(view) & 16 != 0 {
-        view.call("set_rounds_in", &vslice![count]);
+        view.call("set_rounds_in", vslice![count]);
         return;
     }
     rounds_stock(view, count)
@@ -209,7 +209,7 @@ fn end_stock(view: &mut Obj) {
     {
         let hidden = crate::any_dict::element(&view.get("_dressed"))
             .get("hidden")
-            .is_some_and(|v| v.call("has", &vslice![carved]).booleanize());
+            .is_some_and(|v| v.call("has", vslice![carved]).booleanize());
         carved.set_visible(!hidden);
     }
     if let Ok(mut mag) = view.get("_magazine").try_to::<Model>() {
@@ -267,7 +267,7 @@ fn layer(view: &Obj, part: &Model) {
 }
 fn bores(view: &mut Obj, art: &Obj) {
     if AW.own(view) & 128 != 0 {
-        view.call("_build_empty_bores", &vslice![art]);
+        view.call("_build_empty_bores", vslice![*art]);
         return;
     }
     bores_stock(view, art)
@@ -307,7 +307,7 @@ fn bores_stock(view: &mut Obj, art: &Obj) {
 }
 pub(super) fn loaded(view: &mut Obj, art: &Obj) {
     if AW.own(view) & 64 != 0 {
-        view.call("_build_loaded_round", &vslice![art]);
+        view.call("_build_loaded_round", vslice![*art]);
         return;
     }
     loaded_stock(view, art)

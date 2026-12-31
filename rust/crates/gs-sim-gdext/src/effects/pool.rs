@@ -90,7 +90,7 @@ impl GSSimHazardPool {
             "amount" => amount, "owner" => owner, "profile" => &profile,
         };
         pool.get("areas").to::<VarDictionary>().set(id, &row);
-        pool.emit_signal("added", &vslice![id, kind, at, radius, seconds]);
+        pool.emit_signal("added", vslice![id, kind, at, radius, seconds]);
         id
     }
 

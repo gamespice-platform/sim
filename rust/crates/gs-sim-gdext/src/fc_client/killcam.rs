@@ -136,7 +136,7 @@ impl Killcam {
                         && let Some(mut bubble) =
                             crate::game_frame::obj(&player, "protection_bubble")
                     {
-                        bubble.call("sync", &vslice![false]);
+                        bubble.call("sync", vslice![false]);
                     }
                 }
             }

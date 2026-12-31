@@ -59,7 +59,7 @@ fn judge(game: &mut Obj, damage: &Obj, victim: &Obj, entry: &Obj, valid: bool) -
     if !valid {
         let id = victim.get("player_id").to::<i64>();
         if MEDALS.own(&book) & 1 != 0 {
-            book.call("note_death", &vslice![id]);
+            book.call("note_death", vslice![id]);
         } else {
             native.bind().note_death(book, id);
         }
@@ -72,7 +72,7 @@ fn judge(game: &mut Obj, damage: &Obj, victim: &Obj, entry: &Obj, valid: bool) -
         GSSimFcWho::sync_awards(game.clone());
     }
     let facts = if hooks & 4 != 0 {
-        game.call("_kill_facts", &vslice![damage, victim, entry])
+        game.call("_kill_facts", vslice![*damage, *victim, *entry])
             .try_to()
             .ok()
     } else {
@@ -82,7 +82,7 @@ fn judge(game: &mut Obj, damage: &Obj, victim: &Obj, entry: &Obj, valid: bool) -
         return Array::new();
     };
     if MEDALS.own(&book) & 2 != 0 {
-        return book.call("judge", &vslice![facts]).to();
+        return book.call("judge", vslice![facts]).to();
     }
     let tags = varray![
         &StringName::from("melee"),
@@ -120,7 +120,7 @@ impl GSSimFcWho {
         } else {
             Self::make_dead(player.clone());
         }
-        player.emit_signal("died", &vslice![damage]);
+        player.emit_signal("died", vslice![damage]);
     }
 
     #[func]
@@ -148,7 +148,7 @@ impl GSSimFcWho {
     #[func]
     fn entity_killed(&self, entity: i64, damage: Obj, mut game: Obj) {
         if GAME.own(&game) & 1 != 0 {
-            game.call("_on_entity_killed", &vslice![entity, damage]);
+            game.call("_on_entity_killed", vslice![entity, damage]);
         } else {
             Self::kill_stock(game, entity, damage);
         }
@@ -157,7 +157,7 @@ impl GSSimFcWho {
     #[func]
     fn kill_stock(mut game: Obj, entity: i64, mut damage: Obj) {
         let Some(mut victim) = player_of(&mut game, entity) else {
-            game.emit_signal("non_player_killed", &vslice![entity, damage]);
+            game.emit_signal("non_player_killed", vslice![entity, damage]);
             return;
         };
         if !PLAYER.extends(&victim) || PLAYER.own(&victim) != 0 {
@@ -197,7 +197,7 @@ impl GSSimFcWho {
         #[cfg(not(feature = "rank"))]
         let report = contest.call(
             "report_kill",
-            &vslice![dealer, target, cause, tick, headshot],
+            vslice![dealer, target, cause, tick, headshot],
         );
         let Ok(mut entry) = report.try_to::<Obj>() else {
             return;
@@ -210,7 +210,7 @@ impl GSSimFcWho {
         entry.set_meta("critical", &critical);
         if authority {
             let fall = if GAME.own(&game) & 16 != 0 {
-                game.call("decide_death", &vslice![entity, damage])
+                game.call("decide_death", vslice![entity, damage])
             } else {
                 reaction::decide(&mut game, entity, &victim, &damage, headshot).to_variant()
             };
@@ -232,14 +232,14 @@ impl GSSimFcWho {
                 if GAME.own(&game) & 32 != 0 {
                     game.call(
                         "_reward_streak",
-                        &vslice![attacker, streak, reward.stringify()],
+                        vslice![attacker, streak, reward.stringify()],
                     );
                 } else {
                     Self::reward_streak(game.clone(), attacker, streak, reward.stringify());
                 }
             }
             if GAME.own(&game) & 8 != 0 {
-                game.call("_reward_kill", &vslice![attacker, headshot]);
+                game.call("_reward_kill", vslice![attacker, headshot]);
             } else {
                 Self::reward_kill(game.clone(), attacker, headshot);
             }
@@ -255,9 +255,9 @@ impl GSSimFcWho {
             crate::fc_tick::kit::arm::gun_game(&mut game, &damage, &mut killer);
             #[cfg(not(feature = "weapon"))]
             {
-                game.call("_on_picked_up_level_kill", &vslice![damage, killer]);
-                game.call("arm_for_mode", &vslice![killer]);
-                game.call("_demote_for_melee", &vslice![damage, killer]);
+                game.call("_on_picked_up_level_kill", vslice![damage, killer]);
+                game.call("arm_for_mode", vslice![killer]);
+                game.call("_demote_for_melee", vslice![damage, killer]);
             }
         }
         if authority && let Some(mut drops) = obj(&game, "drops") {
@@ -269,13 +269,13 @@ impl GSSimFcWho {
                 entity.wrapping_mul(7919).wrapping_add(tick),
             );
         }
-        game.emit_signal("player_killed", &vslice![entry]);
+        game.emit_signal("player_killed", vslice![entry]);
         if valid && player_of(&mut game, attacker).is_some() {
             let points = marker(&game, &medals);
             let streak = streaks.get(attacker).map_or(0, |value| value.to::<i64>());
             game.emit_signal(
                 "medals_awarded",
-                &vslice![attacker, entity, medals, points, streak],
+                vslice![attacker, entity, medals, points, streak],
             );
         }
     }
@@ -403,7 +403,7 @@ impl GSSimFcWho {
             }
             _ => return,
         }
-        game.emit_signal("streak_reward", &vslice![id, streak, reward]);
+        game.emit_signal("streak_reward", vslice![id, streak, reward]);
     }
 
     #[func]

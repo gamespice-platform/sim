@@ -32,7 +32,7 @@ fn member(horde: &Obj, id: i64) -> Option<Obj> {
 
 fn release(horde: &mut Obj, npc: &Obj) {
     if HORDE.own(horde) & 2 != 0 {
-        horde.call("_release_maker_child", vslice![npc]);
+        horde.call("_release_maker_child", vslice![*npc]);
         return;
     }
     if let Some(maker) = dict(horde, "_maker_of").remove(int(npc, "instance_id")) {
@@ -60,7 +60,7 @@ fn ignite(game: &Obj, npc: &Obj, damage: &Obj) {
         return;
     }
     if !HAZARDS.extends(&hazards) || HAZARDS.own(&hazards) != 0 {
-        hazards.call("ignite", vslice![npc]);
+        hazards.call("ignite", vslice![*npc]);
         return;
     }
     let Some(config) = obj(game, "config") else {
@@ -78,7 +78,7 @@ fn ignite(game: &Obj, npc: &Obj, damage: &Obj) {
 
 fn forget(horde: &mut Obj, npc: &Obj) {
     if HORDE.own(horde) & 4 != 0 {
-        horde.call("_forget_combat", vslice![npc]);
+        horde.call("_forget_combat", vslice![*npc]);
         return;
     }
     let Some(game) = obj(horde, "game") else {

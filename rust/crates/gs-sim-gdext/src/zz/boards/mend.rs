@@ -24,7 +24,7 @@ static GAME: Stock = Stock::new(
 
 fn bounds(map: &mut Obj, id: &GString) -> Aabb {
     if MAP.own(map) & 2 != 0 {
-        return map.call("barricade_bounds", vslice![id]).to();
+        return map.call("barricade_bounds", vslice![*id]).to();
     }
     entry(map, "_barricades", id).map_or(Aabb::default(), |row| row.at("bounds").to())
 }
@@ -167,7 +167,7 @@ fn exit(game: &mut Obj, map: &Obj, gap: Aabb, at: Vector3) -> Option<Vector3> {
 
 fn clear_gap(game: &mut Obj, map: &Obj, id: &GString, gap: Aabb) {
     if GAME.own(game) & 4 != 0 {
-        game.call("_clear_gap", vslice![id]);
+        game.call("_clear_gap", vslice![*id]);
         return;
     }
     let end = gap.position + gap.size;

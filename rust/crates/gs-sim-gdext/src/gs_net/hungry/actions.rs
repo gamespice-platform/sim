@@ -52,7 +52,7 @@ fn current(monster: &Obj) -> Vec<Obj> {
 }
 fn delay(world: &mut Obj, parent: &Obj, child: &Obj, rules: &Obj) {
     if WORLD.own(world) & 32 != 0 {
-        world.call("_delay_merge", vslice![parent, child]);
+        world.call("_delay_merge", vslice![*parent, *child]);
         return;
     }
     let until =
@@ -77,7 +77,7 @@ fn impulse(world: &Obj, child: &Obj, direction: Vector2, strength: f64) {
 }
 fn split(world: &mut Obj, monster: &mut Obj, command: &Obj) -> i64 {
     if WORLD.own(world) & 1 != 0 {
-        return world.call("_split", vslice![monster, command]).to();
+        return world.call("_split", vslice![*monster, *command]).to();
     }
     let tick = whole(world, "_tick");
     let aim = command.get("aim").to::<Vector2>();
@@ -169,7 +169,7 @@ pub(super) fn projectile(
 fn throw(world: &mut Obj, monster: &mut Obj, command: &Obj) -> Option<Obj> {
     if WORLD.own(world) & 2 != 0 {
         return world
-            .call("_throw", vslice![monster, command])
+            .call("_throw", vslice![*monster, *command])
             .try_to()
             .ok();
     }
@@ -222,7 +222,7 @@ fn plant(world: &mut Obj, at: Vector2, count: i64, tier: i64) -> i64 {
 }
 fn eject(world: &mut Obj, monster: &mut Obj, command: &Obj) -> i64 {
     if WORLD.own(world) & 4 != 0 {
-        return world.call("_eject", vslice![monster, command]).to();
+        return world.call("_eject", vslice![*monster, *command]).to();
     }
     let tick = whole(world, "_tick");
     if tick < whole(monster, "eject_ready_tick")
@@ -311,7 +311,7 @@ pub(super) fn shed(world: &mut Obj) {
 }
 pub(super) fn burst(world: &mut Obj, monster: &mut Obj, by: i64, into: i64) -> i64 {
     if WORLD.own(world) & 16 != 0 {
-        return world.call("burst", vslice![monster, by, into]).to();
+        return world.call("burst", vslice![*monster, by, into]).to();
     }
     if !flag(monster, "alive") {
         return 0;

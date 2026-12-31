@@ -71,14 +71,14 @@ fn pack_file(path: &str) -> Option<Gd<PackedScene>> {
     let mut document = db.instantiate("GLTFDocument").try_to::<Gd<Object>>().ok()?;
     let state = db.instantiate("GLTFState").try_to::<Gd<Object>>().ok()?;
     if document
-        .call("append_from_file", &vslice![path, state])
+        .call("append_from_file", vslice![path, state])
         .to::<i64>()
         != 0
     {
         return None;
     }
     let root = document
-        .call("generate_scene", &vslice![state])
+        .call("generate_scene", vslice![state])
         .try_to::<Gd<Node>>()
         .ok()?;
     let mut pending = vec![root.clone()];
@@ -153,7 +153,7 @@ pub(crate) fn scene(cache: &mut Gd<Script>, path: &GString, zee: bool) -> Option
             && !tiers.call("module", &[]).is_nil()
             && let Some(node) = scene.instantiate()
         {
-            tiers.call("follow", &vslice![node]);
+            tiers.call("follow", vslice![node]);
             node.free();
         }
     }

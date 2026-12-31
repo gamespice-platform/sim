@@ -136,7 +136,7 @@ fn read(node: &Gd<Object>) -> Option<(Track, bool)> {
 pub(crate) fn ride(node: &mut Gd<Object>, tick: i64, rate: i64) -> Transform3D {
     if MOVER.own(node) != 0 || !MOVER.extends(node) {
         let mut pose = |t: i64| {
-            node.call("pose_delta", &vslice![t, rate])
+            node.call("pose_delta", vslice![t, rate])
                 .try_to::<Transform3D>()
                 .unwrap_or_default()
         };

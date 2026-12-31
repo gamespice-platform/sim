@@ -29,7 +29,7 @@ static GAME: Stock = Stock::new("gs_game_manager_state.gd", &["current", "report
 
 fn limit(server: &Obj, name: &str, fallback: i64) -> i64 {
     obj(server, "console").map_or(fallback, |mut console| {
-        console.call("get_int", &vslice![name, fallback]).to()
+        console.call("get_int", vslice![name, fallback]).to()
     })
 }
 
@@ -47,7 +47,7 @@ fn stock_max_rows(server: &Obj) -> i64 {
 /// `GSLog.warn` on the server's channel; only for what is already rate limited.
 fn log(message: &str, fields: &VarDictionary) {
     if let Some(mut log) = crate::zz_tick::global("GSLog") {
-        log.call("warn", vslice!["server", message, fields]);
+        log.call("warn", vslice!["server", message, *fields]);
     }
 }
 
@@ -287,7 +287,7 @@ pub(super) fn snapshot(server: &mut Obj, viewer: Option<&Obj>, fit: bool) -> Var
         server
             .call(
                 "_fit_scoreboard",
-                &vslice![all, own.map_or(-1, |i| i as i64), minimal],
+                vslice![all, own.map_or(-1, |i| i as i64), minimal],
             )
             .to::<VarArray>()
     } else if fit {
@@ -340,7 +340,7 @@ fn build(server: &mut Obj, viewer: Option<&Obj>, seq: i64, budget: i64) -> Array
     let session = viewer.map_or_else(Variant::nil, |v| v.to_variant());
     if WIRE.own(server) & 8 != 0 {
         return server
-            .call("_build_scoreboard_pages", &vslice![session, seq, budget])
+            .call("_build_scoreboard_pages", vslice![session, seq, budget])
             .to();
     }
     let mut epoch = whole(server, "_sb_epoch");
@@ -350,7 +350,7 @@ fn build(server: &mut Obj, viewer: Option<&Obj>, seq: i64, budget: i64) -> Array
     }
     let mut head = if WIRE.own(server) & 2 != 0 {
         server
-            .call("scoreboard_snapshot", &vslice![session, false])
+            .call("scoreboard_snapshot", vslice![session, false])
             .to::<VarDictionary>()
     } else {
         snapshot(server, viewer, false)
@@ -419,12 +419,12 @@ pub(super) fn publish(server: &mut Obj, session: &Obj, bump: bool) {
     let kind = StringName::from("scoreboard");
     if session.get("scoreboard_paged").booleanize() {
         if hooks & 64 != 0 {
-            server.call("_send_scoreboard_pages", vslice![session]);
+            server.call("_send_scoreboard_pages", vslice![*session]);
             return;
         }
         let packets = if hooks & 4 != 0 {
             server
-                .call("scoreboard_pages", vslice![session, seq])
+                .call("scoreboard_pages", vslice![*session, seq])
                 .to::<Array<VarDictionary>>()
         } else {
             pages(server, Some(session), seq)
@@ -435,7 +435,7 @@ pub(super) fn publish(server: &mut Obj, session: &Obj, bump: bool) {
     } else {
         let mut data = if hooks & 2 != 0 {
             server
-                .call("scoreboard_snapshot", vslice![session])
+                .call("scoreboard_snapshot", vslice![*session])
                 .to::<VarDictionary>()
         } else {
             snapshot(server, Some(session), true)

@@ -94,7 +94,7 @@ fn tint(
 ) -> Color {
     if TABLE.own(table) & 8 != 0 {
         return table
-            .call("_tone_colour", vslice![column, row, value, fallback])
+            .call("_tone_colour", vslice![*column, *row, *value, fallback])
             .to();
     }
     let Some(mut theme) = obj(table, "_look") else {
@@ -131,7 +131,7 @@ fn tint(
 }
 fn icon(table: &mut Obj, value: &Variant, column: &VarDictionary) -> Gd<Control> {
     if TABLE.own(table) & 4 != 0 {
-        return table.call("_make_icon", vslice![value, column]).to();
+        return table.call("_make_icon", vslice![*value, *column]).to();
     }
     let side = column
         .get("size")
@@ -148,7 +148,7 @@ fn icon(table: &mut Obj, value: &Variant, column: &VarDictionary) -> Gd<Control>
 }
 fn cell(table: &mut Obj, text: GString, colour: Color, column: &VarDictionary) -> Gd<Control> {
     if TABLE.own(table) & 2 != 0 {
-        return table.call("_make_cell", vslice![text, colour, column]).to();
+        return table.call("_make_cell", vslice![text, colour, *column]).to();
     }
     let mut label = Label::new_alloc();
     label.set_text(&text);

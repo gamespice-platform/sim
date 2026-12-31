@@ -1562,13 +1562,13 @@ fn stock_mode(arms: &mut Gd<Node3D>) {
             figure.set(key, &false.to_variant());
         }
     } else if figure.has_method("set_motion") {
-        figure.call("set_motion", &vslice![motion]);
+        figure.call("set_motion", vslice![motion]);
     }
     let kind = i64::from(grip && !downed);
     if own & 2 == 0 {
         figure.set("hold", &kind.to_variant());
     } else if figure.has_method("set_hold") {
-        figure.call("set_hold", &vslice![kind]);
+        figure.call("set_hold", vslice![kind]);
     }
     if was != shown || held != arms.get("_was_holding").booleanize() {
         arms.set("_fitted", &false.to_variant());

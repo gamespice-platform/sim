@@ -238,7 +238,7 @@ fn record(client: &Obj, killer: i64, victim: i64, weapon: &GString, headshot: bo
     };
     static HOST: Stock = Stock::new("gs_killcam_host.gd", &["note_kill"]);
     if !HOST.extends(&host) || HOST.own(&host) != 0 {
-        host.call("note_kill", &vslice![killer, victim, weapon, headshot]);
+        host.call("note_kill", vslice![killer, victim, *weapon, headshot]);
         return;
     }
     let Some(mut ring) = path(&host, &["buffer", "_ring"])
@@ -268,7 +268,7 @@ fn note(solo: &mut Obj, game: &mut Obj, killer: i64, victim: i64, info: VarDicti
             .as_ref()
             .is_none_or(|r| !RING.extends(r) || RING.own(r) != 0)
     {
-        solo.call("note_kill", &vslice![killer, victim, info]);
+        solo.call("note_kill", vslice![killer, victim, info]);
         return;
     }
     let Some(ring) = ring else { return };
@@ -301,7 +301,7 @@ pub(super) fn positional(view: &Obj, id: StringName, at: Vector3, volume: f64, p
         desk.bind().play_at(&id, at, volume, pitch);
         return;
     }
-    audio.call("play_at", &vslice![id, at, volume, pitch]);
+    audio.call("play_at", vslice![id, at, volume, pitch]);
 }
 
 fn fall(

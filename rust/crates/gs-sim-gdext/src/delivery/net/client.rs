@@ -20,7 +20,7 @@ fn visible(client: &Obj) -> Option<Obj> {
 }
 fn say(hud: &mut Obj, text: &GString, colour: Color) {
     if HUD.own(hud) & 4 != 0 {
-        hud.call("say", vslice![text, 3., colour]);
+        hud.call("say", vslice![*text, 3., colour]);
         return;
     }
     if let Some(mut label) = obj(hud, "_message").and_then(|n| n.try_cast::<Label>().ok()) {

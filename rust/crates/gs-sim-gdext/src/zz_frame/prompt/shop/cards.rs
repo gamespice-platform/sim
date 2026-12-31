@@ -170,7 +170,7 @@ fn clicked(menu: &mut Obj, id: &GString) {
     if menu.get("selected").stringify() == *id && flag(menu, "visible") {
         let item = item(menu, id);
         if state(menu, &item).is_empty() && price(&item) <= int(menu, "money") {
-            menu.emit_signal("buy_requested", vslice![id]);
+            menu.emit_signal("buy_requested", vslice![*id]);
             return;
         }
     }

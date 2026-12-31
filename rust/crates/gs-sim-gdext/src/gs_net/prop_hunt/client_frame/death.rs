@@ -53,15 +53,15 @@ fn sound(host: &Obj, at: Vector3, death: Option<(bool, bool)>) {
         }
     }
     if let Some((mine, hunter)) = death {
-        audio.call("on_death", &vslice![at, mine, hunter]);
+        audio.call("on_death", vslice![at, mine, hunter]);
     } else {
-        audio.call("on_blast", &vslice![at]);
+        audio.call("on_blast", vslice![at]);
     }
 }
 fn mask(game: &Obj, layer: &str) -> i64 {
     obj(game, "physics").map_or(1, |mut physics| {
         physics
-            .call("layer_mask", &vslice![StringName::from(layer)])
+            .call("layer_mask", vslice![StringName::from(layer)])
             .to()
     })
 }
@@ -153,11 +153,11 @@ fn spawn(yard: &mut Obj, figure: &Gd<Node3D>, death: &Obj, velocity: Vector3) {
     #[cfg(feature = "ragdoll")]
     crate::ragdoll::bodies::live::spawn(yard, figure, death, velocity);
     #[cfg(not(feature = "ragdoll"))]
-    yard.call("spawn", &vslice![figure, death, velocity]);
+    yard.call("spawn", vslice![figure, death, velocity]);
 }
 fn break_body(mut who: Obj, rules: Obj, seed: i64) {
     if !PLAYER.extends(&who) || PLAYER.own(&who) != 0 {
-        who.call("break_body", &vslice![rules, Vector3::UP, seed]);
+        who.call("break_body", vslice![rules, Vector3::UP, seed]);
         return;
     }
     let Some(mut figure) = model(&who, "figure") else {
@@ -184,7 +184,7 @@ fn break_body(mut who: Obj, rules: Obj, seed: i64) {
         -1,
     );
     #[cfg(not(feature = "ragdoll"))]
-    who.call("break_body", &vslice![rules, Vector3::UP, seed]);
+    who.call("break_body", vslice![rules, Vector3::UP, seed]);
 }
 fn notice(host: &Obj, who: Option<&Obj>, hunter: Option<&Obj>, why: &StringName) {
     let Some(mut chat) = obj(host, "chat") else {
@@ -208,7 +208,7 @@ fn notice(host: &Obj, who: Option<&Obj>, hunter: Option<&Obj>, why: &StringName)
     };
     chat.call(
         "say_locally",
-        &vslice![
+        vslice![
             GString::from(line.as_str()),
             Color::from_rgb(0.8, 0.82, 0.86)
         ],

@@ -74,7 +74,7 @@ pub(super) fn loosed(mut view: Gd<Node3D>, charge: f64) {
     {
         xf.origin = missile.get_global_position();
     }
-    view.emit_signal("projectile_loosed", &vslice![xf, charge]);
+    view.emit_signal("projectile_loosed", vslice![xf, charge]);
     if !view.get("spawn_flight").booleanize()
         || !view.is_inside_tree()
         || !view

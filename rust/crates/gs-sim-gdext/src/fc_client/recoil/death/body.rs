@@ -96,7 +96,7 @@ pub(crate) fn break_body(
     if !PLAYER.extends(player) || PLAYER.own(player) & 1 != 0 {
         return player.call(
             "break_body",
-            &vslice![rules, direction, seed, critical, parts],
+            vslice![rules, direction, seed, critical, parts],
         );
     }
     break_stock(player, rules, direction, seed, critical, parts)
@@ -153,12 +153,12 @@ fn break_stock(
             return Variant::nil();
         };
         let before = script
-            .call("visible_meshes", &vslice![body])
+            .call("visible_meshes", vslice![body])
             .try_to::<AnyArray>()
             .unwrap_or_default();
         let made = script.call(
             "break_apart",
-            &vslice![
+            vslice![
                 body,
                 parent,
                 rules,
@@ -196,7 +196,7 @@ fn break_stock(
 
 pub(crate) fn fall_body(player: &mut Obj, yard: Variant, death: &Obj, prop: bool) -> Variant {
     if !PLAYER.extends(player) || PLAYER.own(player) & 2 != 0 {
-        return player.call("fall_body", &vslice![yard, death, prop]);
+        return player.call("fall_body", vslice![yard, *death, prop]);
     }
     fall_stock(player, yard, death, prop)
 }
@@ -228,7 +228,7 @@ fn fall_stock(player: &mut Obj, yard: Variant, death: &Obj, prop: bool) -> Varia
             #[cfg(feature = "ragdoll")]
             crate::ragdoll::bodies::drop_weapon(&mut yard, held, velocity);
             #[cfg(not(feature = "ragdoll"))]
-            yard.call("drop_prop", &vslice![held, velocity]);
+            yard.call("drop_prop", vslice![held, velocity]);
         }
         held.set("visible", &false.to_variant());
     }
@@ -236,7 +236,7 @@ fn fall_stock(player: &mut Obj, yard: Variant, death: &Obj, prop: bool) -> Varia
     #[cfg(feature = "ragdoll")]
     let made = crate::ragdoll::bodies::live::spawn(&mut yard, &body, death, velocity);
     #[cfg(not(feature = "ragdoll"))]
-    let made = yard.call("spawn", &vslice![body, death, velocity]);
+    let made = yard.call("spawn", vslice![body, death, velocity]);
     player.set("_ragdoll", &made);
     let fell = !made.is_nil() || !body.is_visible();
     player.set("_fell", &fell.to_variant());
@@ -354,7 +354,7 @@ fn tail_changed(player: &mut Obj) {
         return;
     }
     if let Some(mut render) = obj(player, "_render") {
-        render.call("rest_set", &vslice![player.instance_id().to_i64(), want]);
+        render.call("rest_set", vslice![player.instance_id().to_i64(), want]);
     }
 }
 

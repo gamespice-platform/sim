@@ -27,7 +27,7 @@ fn borrowed(id: &StringName) -> bool {
 }
 fn art(renders: &mut Obj, id: &StringName) -> Option<Obj> {
     if RENDER.own(renders) & 4 != 0 {
-        return renders.call("_art", vslice![id]).try_to().ok();
+        return renders.call("_art", vslice![*id]).try_to().ok();
     }
     if id.is_empty() || DisplayServer::singleton().get_name() == "headless" || borrowed(id) {
         return None;
@@ -36,7 +36,7 @@ fn art(renders: &mut Obj, id: &StringName) -> Option<Obj> {
 }
 pub(super) fn path(renders: &mut Obj, id: &StringName) -> Variant {
     if RENDER.own(renders) & 1 != 0 {
-        return renders.call("_model_for", vslice![id]);
+        return renders.call("_model_for", vslice![*id]);
     }
     art(renders, id).map_or_else(|| "".to_variant(), |art| art.get("model_path"))
 }
@@ -163,7 +163,7 @@ fn build(renders: &mut Obj, art: &Obj) {
 }
 pub(super) fn request(renders: &mut Obj, id: &StringName) {
     if RENDER.own(renders) & 2 != 0 {
-        renders.call("_request_model", vslice![id]);
+        renders.call("_request_model", vslice![*id]);
         return;
     }
     let Some(art) = art(renders, id) else {

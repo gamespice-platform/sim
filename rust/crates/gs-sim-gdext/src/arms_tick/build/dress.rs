@@ -58,7 +58,7 @@ pub(super) fn dress(rig: &mut Rig) {
     {
         let value = mat.call(
             "for_look",
-            &vslice![
+            vslice![
                 rig.get("drawn_look"),
                 rig.get("long_sleeves"),
                 rig.get("glove_colour"),
@@ -133,7 +133,7 @@ fn stock(cache: &mut VarDictionary) -> Vector2 {
     }
     let mut found = Vector2::ZERO;
     if let Ok(mut assets) = try_load::<Script>(ASSETS) {
-        let path = assets.call("body_path", &vslice![StringName::from("matt")]);
+        let path = assets.call("body_path", vslice![StringName::from("matt")]);
         if let Ok(scene) = assets.call("scene", &[path]).try_to::<Gd<PackedScene>>()
             && let Some(model) = scene.instantiate()
         {
@@ -216,7 +216,7 @@ pub(super) fn hands(rig: &mut Rig, figure: &Obj) {
             try_load::<Script>(MATERIAL).ok().and_then(|mut m| {
                 m.call(
                     "for_hands",
-                    &vslice![
+                    vslice![
                         rig.get("drawn_look"),
                         rig.get("long_sleeves"),
                         rig.get("glove_colour")

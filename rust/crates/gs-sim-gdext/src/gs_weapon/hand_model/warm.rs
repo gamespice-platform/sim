@@ -43,7 +43,7 @@ fn part(view: &mut Obj, id: StringName) {
     let node = match name.as_str() {
         "kind_plain" | "kind_glow" => {
             if let Some(mut parts) = script(PARTS) {
-                let material = parts.call("material_kind", &vslice![name == "kind_glow"]);
+                let material = parts.call("material_kind", vslice![name == "kind_glow"]);
                 held.call("append", &[material]);
             }
             return;
@@ -142,13 +142,13 @@ pub(crate) fn step(view: &mut Obj) -> bool {
     if !job.is_empty() {
         if !view
             .get("_slices")
-            .call(job, &vslice![view, art])
+            .call(job, vslice![*view, art])
             .booleanize()
         {
             return true;
         }
     } else if AW.own(view) & 4 != 0 {
-        view.call("_equip_stage", &vslice![art, stage]);
+        view.call("_equip_stage", vslice![art, stage]);
     } else {
         super::stage_view(view, &art, stage);
     }

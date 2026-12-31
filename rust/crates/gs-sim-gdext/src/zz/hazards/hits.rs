@@ -180,7 +180,7 @@ fn grab(game: &mut Obj, player: &mut Obj, npc: &Obj, entity: i64) {
         if pins
             .call(
                 "pin",
-                vslice![entity, npc, victim, StringName::from("hold")],
+                vslice![entity, *npc, victim, StringName::from("hold")],
             )
             .booleanize()
         {
@@ -222,7 +222,7 @@ fn grab(game: &mut Obj, player: &mut Obj, npc: &Obj, entity: i64) {
     player.set("pin_kind", &kind.to_variant());
     modify(player, "zz_pinned".into());
     player.set("using", &StringName::default().to_variant());
-    game.call("cancel_use", vslice![player]);
+    game.call("cancel_use", vslice![*player]);
     pins.emit_signal("pinned", vslice![victim, kind, entity]);
     player.set_meta("zz_grab_free_at", &(now + 6.).to_variant());
 }
@@ -280,7 +280,7 @@ pub(crate) fn strike(
         .map_or_else(|| feet(&mut player), crate::gs_npc_ai::npc::position);
     game.emit_signal(
         "player_hurt",
-        vslice![victim, if pin { amount } else { scaled }, from],
+        vslice![*victim, if pin { amount } else { scaled }, from],
     );
     if !pin
         && weapon == "common"
@@ -292,7 +292,7 @@ pub(crate) fn strike(
 
 pub(crate) fn knock(game: &mut Obj, victim: &Variant, from: Vector3, amount: f64, owner: i64) {
     if !HITS.extends(game) || HITS.own(game) & 2 != 0 {
-        game.call("knock_survivor", vslice![victim, from, amount, owner]);
+        game.call("knock_survivor", vslice![*victim, from, amount, owner]);
         return;
     }
     let Some(mut player) = player(game, victim) else {
@@ -301,7 +301,7 @@ pub(crate) fn knock(game: &mut Obj, victim: &Variant, from: Vector3, amount: f64
     if amount > 0.0 {
         let source = npc(game, owner);
         if HITS.own(game) & 1 != 0 {
-            game.call("zombie_hit", vslice![source, owner, victim, amount]);
+            game.call("zombie_hit", vslice![source, owner, *victim, amount]);
         } else {
             strike(game, source, owner, victim, amount, false);
         }
@@ -311,7 +311,7 @@ pub(crate) fn knock(game: &mut Obj, victim: &Variant, from: Vector3, amount: f64
 
 pub(super) fn rock(game: &mut Obj, victim: &Variant, at: Vector3, amount: f64, owner: i64) {
     if !HITS.extends(game) || HITS.own(game) & 8 != 0 {
-        game.call("rock_hit", vslice![victim, at, amount, owner]);
+        game.call("rock_hit", vslice![*victim, at, amount, owner]);
     } else {
         knock(game, victim, at, amount, owner);
     }
@@ -319,7 +319,7 @@ pub(super) fn rock(game: &mut Obj, victim: &Variant, at: Vector3, amount: f64, o
 
 pub(super) fn goo(game: &mut Obj, victim: &Variant, amount: f64, owner: i64) {
     if !HITS.extends(game) || HITS.own(game) & 4 != 0 {
-        game.call("goo_hit", vslice![victim, amount, owner]);
+        game.call("goo_hit", vslice![*victim, amount, owner]);
         return;
     }
     let Some(mut player) = player(game, victim) else {

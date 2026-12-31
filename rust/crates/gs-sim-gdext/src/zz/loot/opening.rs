@@ -27,7 +27,7 @@ static SOUNDS: Stock = Stock::new("gs_box_sounds.gd", &["fire", "slot_of", "soun
 pub(crate) fn sound(sounds: &mut Obj, kind: &StringName, event: &str, at: Vector3) {
     let event = StringName::from(event);
     if !SOUNDS.extends(sounds) || SOUNDS.own(sounds) != 0 {
-        sounds.call("fire", vslice![kind, event, at]);
+        sounds.call("fire", vslice![*kind, event, at]);
         return;
     }
     let slot = dict(sounds, "_slots")
@@ -70,12 +70,12 @@ pub(crate) fn sound(sounds: &mut Obj, kind: &StringName, event: &str, at: Vector
             handle = manager.call("play_at", vslice![id, at, volume, pitch]).to();
         }
     }
-    sounds.emit_signal("event_fired", vslice![kind, event, at, id, handle]);
+    sounds.emit_signal("event_fired", vslice![*kind, event, at, id, handle]);
 }
 
 fn places(boxes: &mut Obj, id: &StringName) -> bool {
     if BOXES.own(boxes) & 512 != 0 {
-        return boxes.call("_places", vslice![id]).booleanize();
+        return boxes.call("_places", vslice![*id]).booleanize();
     }
     let Some(row) = dict(boxes, "types").get(id) else {
         return false;
@@ -117,7 +117,7 @@ fn chaos(boxes: &mut Obj, rng: &mut Rng) -> StringName {
 
 fn pick(boxes: &mut Obj, rng: &mut Rng, outcomes: &VarArray) -> VarDictionary {
     if BOXES.own(boxes) & 128 != 0 {
-        return boxes.call("_pick", vslice![outcomes]).to();
+        return boxes.call("_pick", vslice![*outcomes]).to();
     }
     let weight = |v: Variant| float(&v.to::<VarDictionary>().at("weight"));
     let mut roll = f64::from(rng.randf()) * outcomes.iter_shared().map(weight).sum::<f64>();
@@ -142,7 +142,7 @@ fn chance(boxes: &Obj, config: &Obj, rng: &mut Rng, key: &str) -> bool {
 
 pub(crate) fn open(boxes: &mut Obj, mut id: StringName, player: &Obj, at: Vector3, bonus: bool) {
     if !BOXES.extends(boxes) || BOXES.own(boxes) & 1 != 0 {
-        boxes.call("open", vslice![id, player, at, bonus]);
+        boxes.call("open", vslice![id, *player, at, bonus]);
         return;
     }
     let types = dict(boxes, "types");
@@ -230,7 +230,7 @@ fn drop_more(boxes: &mut Obj, action: &VarDictionary, at: Vector3, rng: &mut Rng
 
 fn run(boxes: &mut Obj, actions: &VarArray, ctx: &VarDictionary) {
     if !BOXES.extends(boxes) || BOXES.own(boxes) & 2 != 0 {
-        boxes.call("run", vslice![actions, ctx]);
+        boxes.call("run", vslice![*actions, *ctx]);
         return;
     }
     let Some(mut game) = obj(boxes, "game") else {
@@ -251,7 +251,7 @@ fn run(boxes: &mut Obj, actions: &VarArray, ctx: &VarDictionary) {
             _ => continue,
         };
         if BOXES.own(boxes) & mask != 0 {
-            boxes.call(format!("_do_{verb}").as_str(), vslice![action, ctx]);
+            boxes.call(format!("_do_{verb}").as_str(), vslice![action, *ctx]);
             continue;
         }
         match verb.as_str() {

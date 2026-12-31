@@ -11,7 +11,7 @@ static RULES: Stock = Stock::new("gs_avatar_app_rules.gd", &["allows_kind"]);
 /// The entry the key plays now, honouring a class's own `next`.
 fn next(actions: &mut Obj, kind: &StringName) -> VarDictionary {
     if !ACTIONS.extends(actions) || ACTIONS.own(actions) & 1 != 0 {
-        return actions.call("next", vslice![kind]).to();
+        return actions.call("next", vslice![*kind]).to();
     }
     stock_next(actions, kind)
 }
@@ -19,11 +19,11 @@ fn next(actions: &mut Obj, kind: &StringName) -> VarDictionary {
 fn stock_next(actions: &mut Obj, kind: &StringName) -> VarDictionary {
     let hooks = ACTIONS.own(actions);
     let allowed = if hooks & 2 != 0 {
-        actions.call("allows", vslice![kind]).booleanize()
+        actions.call("allows", vslice![*kind]).booleanize()
     } else {
         obj(actions, "rules").is_none_or(|mut rules| {
             if !RULES.extends(&rules) || RULES.own(&rules) != 0 {
-                return rules.call("allows_kind", vslice![kind]).booleanize();
+                return rules.call("allows_kind", vslice![*kind]).booleanize();
             }
             rules.get("actions_enabled").booleanize()
                 && rules

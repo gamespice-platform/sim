@@ -24,7 +24,7 @@ fn owed_turn(player: &mut Obj, tick: i64) -> Option<Obj> {
     {
         return own.bind().owed(player.clone(), tick).try_to().ok();
     }
-    player.call("owed_turn", &vslice![tick]).try_to().ok()
+    player.call("owed_turn", vslice![tick]).try_to().ok()
 }
 
 /// Flags of `GSSimRosterGuns.look` and of its `throwers`.
@@ -210,7 +210,7 @@ impl GSSimFcGunTurns {
                         native.bind_mut().set_fired_with(id, number);
                         continue;
                     }
-                    world.call(&k.set_fired_with, &vslice![id, number]);
+                    world.call(&k.set_fired_with, vslice![id, number]);
                 }
             }
         });

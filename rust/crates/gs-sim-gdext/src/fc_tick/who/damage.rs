@@ -24,7 +24,7 @@ impl GSSimFcWho {
     #[func]
     fn damage_applied(&self, damage: Obj, mut game: Obj) {
         if GAME.own(&game) != 0 {
-            game.call("_on_damage_applied", &vslice![damage]);
+            game.call("_on_damage_applied", vslice![damage]);
         } else {
             Self::damage_stock(game, damage);
         }
@@ -57,7 +57,7 @@ impl GSSimFcWho {
             };
             game.emit_signal(
                 "hit_confirmed",
-                &vslice![attacker, victim, taken, at, head, damage.get("lethal")],
+                vslice![attacker, victim, taken, at, head, damage.get("lethal")],
             );
         }
         if player_of(&mut game, victim).is_none() {
@@ -73,12 +73,12 @@ impl GSSimFcWho {
             return;
         };
         if !MATCH.extends(&contest) || MATCH.own(&contest) != 0 {
-            contest.call("report_damage", &vslice![dealer, target, health]);
+            contest.call("report_damage", vslice![dealer, target, health]);
         } else if let Some(mut board) = obj(&contest, "scoreboard") {
             #[cfg(feature = "match_state")]
             crate::match_state::damage::note(&mut board, &dealer, &target, health);
             #[cfg(not(feature = "match_state"))]
-            board.call("note_damage", &vslice![dealer, target, health]);
+            board.call("note_damage", vslice![dealer, target, health]);
         }
     }
 
@@ -93,7 +93,7 @@ impl GSSimFcWho {
     ) {
         static EFFECTS: Stock = Stock::new("fc_effects.gd", &["_on_damaged", "_on_healed"]);
         if EFFECTS.own(&layer) & 1 != 0 {
-            layer.call("_on_damaged", &vslice![entity, amount, kind, source]);
+            layer.call("_on_damaged", vslice![entity, amount, kind, source]);
         } else {
             Self::damage_effect_stock(layer, entity, amount, kind, source);
         }
@@ -136,7 +136,7 @@ impl GSSimFcWho {
         damage.set("tick", &tick);
         crate::gs_combat::resolve::bullets::health_hit(&mut health, &mut damage, entity);
         if damage.get("lethal").booleanize() {
-            combat.emit_signal("entity_killed", &vslice![entity, damage]);
+            combat.emit_signal("entity_killed", vslice![entity, damage]);
         }
     }
 
@@ -144,7 +144,7 @@ impl GSSimFcWho {
     fn effect_heal(&self, entity: i64, amount: f64, overheal: bool, source: i64, mut layer: Obj) {
         static EFFECTS: Stock = Stock::new("fc_effects.gd", &["_on_healed"]);
         if EFFECTS.own(&layer) != 0 {
-            layer.call("_on_healed", &vslice![entity, amount, overheal, source]);
+            layer.call("_on_healed", vslice![entity, amount, overheal, source]);
         } else {
             Self::heal_effect_stock(layer, entity, amount, overheal);
         }
@@ -162,7 +162,7 @@ impl GSSimFcWho {
         if overheal && let Some(mut manager) = obj(&layer, "manager") {
             static MANAGER: Stock = Stock::new("gs_effect_manager.gd", &["grant_temp"]);
             if !MANAGER.extends(&manager) || MANAGER.own(&manager) != 0 {
-                manager.call("grant_temp", &vslice![entity, amount]);
+                manager.call("grant_temp", vslice![entity, amount]);
                 return;
             }
             let mut amounts = manager.get("_temp").to::<VarDictionary>();
@@ -181,7 +181,7 @@ impl GSSimFcWho {
     fn adjust_damage(&self, damage: Option<Obj>, mut effects: Obj) {
         static EFFECTS: Stock = Stock::new("fc_effects.gd", &["adjust_damage"]);
         if EFFECTS.own(&effects) != 0 {
-            effects.call("adjust_damage", &vslice![damage]);
+            effects.call("adjust_damage", vslice![damage]);
         } else {
             Self::adjust_stock(effects, damage);
         }
@@ -239,7 +239,7 @@ impl GSSimFcWho {
             return;
         }
         if !DAMAGE.extends(&damage) || DAMAGE.own(&damage) & 4 != 0 {
-            damage.call("scale_by", &vslice![scale, "effects"]);
+            damage.call("scale_by", vslice![scale, "effects"]);
             return;
         }
         let amount = num(&damage, "amount") * scale;
@@ -255,7 +255,7 @@ impl GSSimFcWho {
 
 fn refuse(damage: &mut Obj, why: &str) {
     if !DAMAGE.extends(damage) || DAMAGE.own(damage) & 2 != 0 {
-        damage.call("refuse", &vslice![why]);
+        damage.call("refuse", vslice![why]);
     } else {
         damage.set("refused", &true.to_variant());
         damage.set("refusal", &why.to_variant());
@@ -267,7 +267,7 @@ pub(crate) fn harm(game: &mut Obj, victim: i64) -> bool {
     static HARM: Stock = Stock::new("fc_game.gd", &["can_be_harmed"]);
     static ROSTER: Stock = Stock::new("gs_game_roster.gd", &["is_loading"]);
     if HARM.own(game) != 0 {
-        return game.call("can_be_harmed", &vslice![victim]).booleanize();
+        return game.call("can_be_harmed", vslice![victim]).booleanize();
     }
     let loading = game.get("loading_fn").to::<Callable>();
     if !loading.is_valid() {
@@ -283,7 +283,7 @@ pub(crate) fn harm(game: &mut Obj, victim: i64) -> bool {
             .to::<VarDictionary>()
             .contains_key(victim);
     }
-    !loading.call(&vslice![victim]).booleanize()
+    !loading.call(vslice![victim]).booleanize()
 }
 
 pub(crate) fn scales(manager: &mut Obj, id: i64) -> (f64, f64, bool) {
@@ -306,7 +306,7 @@ fn state(manager: &mut Obj, entity: i64, bit: u32, method: &str, field: &str) ->
     static MANAGER: Stock = Stock::new("gs_effect_manager.gd", METHODS);
     static STATE: Stock = Stock::new("gs_effect_state.gd", METHODS);
     if !MANAGER.extends(manager) || MANAGER.own(manager) & bit != 0 {
-        return manager.call(method, &vslice![entity]);
+        return manager.call(method, vslice![entity]);
     }
     let Some(mut state) = manager
         .get("_states")
@@ -334,7 +334,7 @@ fn protected(game: &Obj, attacker: i64, victim: i64, tick: i64) -> bool {
         return stack
             .call(
                 "blocks_damage",
-                &vslice![dealer, target, tick, attacker == 0],
+                vslice![dealer, target, tick, attacker == 0],
             )
             .booleanize();
     }
@@ -344,7 +344,7 @@ fn protected(game: &Obj, attacker: i64, victim: i64, tick: i64) -> bool {
     };
     if !LEDGER.extends(&ledger) || LEDGER.own(&ledger) != 0 {
         return ledger
-            .call("blocks", &vslice![dealer, target, tick, attacker == 0])
+            .call("blocks", vslice![dealer, target, tick, attacker == 0])
             .booleanize();
     }
     if attacker == victim {
@@ -362,7 +362,7 @@ fn protected(game: &Obj, attacker: i64, victim: i64, tick: i64) -> bool {
 fn health(combat: &mut Obj, entity: i64) -> Option<Obj> {
     static COMBAT: Stock = Stock::new("gs_combat_base.gd", &["health_of"]);
     if !COMBAT.extends(combat) || COMBAT.own(combat) != 0 {
-        return combat.call("health_of", &vslice![entity]).try_to().ok();
+        return combat.call("health_of", vslice![entity]).try_to().ok();
     }
     combat
         .get("_healths")

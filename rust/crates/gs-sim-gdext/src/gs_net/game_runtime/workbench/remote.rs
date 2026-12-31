@@ -99,7 +99,7 @@ fn log(host: &Obj, level: &str, message: &str, fields: VarDictionary) {
 }
 pub(super) fn claim(host: &mut Obj, peer: i64, given: &GString) {
     if hook(host, 1) {
-        host.call("_claim", vslice![peer, given]);
+        host.call("_claim", vslice![peer, *given]);
         return;
     }
     if owner(host, peer) {
@@ -163,7 +163,7 @@ fn has_owner(host: &mut Obj) -> bool {
 }
 fn held(host: &mut Obj, uid: &GString, permission: &GString) -> bool {
     if hook(host, 4) {
-        return host.call("_held", vslice![uid, permission]).booleanize();
+        return host.call("_held", vslice![*uid, *permission]).booleanize();
     }
     if uid == OWNER {
         return has_owner(host);
@@ -172,13 +172,13 @@ fn held(host: &mut Obj, uid: &GString, permission: &GString) -> bool {
         return false;
     }
     if let Some(check) = callback(host, "permit_uid_fn") {
-        return check.call(vslice![uid, permission]).booleanize();
+        return check.call(vslice![*uid, *permission]).booleanize();
     }
     field(host, "_bound_server")
         .and_then(|server| field(&server, "admins"))
         .is_some_and(|mut admins| {
             admins
-                .call("uid_has_permission", vslice![uid, permission])
+                .call("uid_has_permission", vslice![*uid, *permission])
                 .booleanize()
         })
 }
@@ -215,7 +215,7 @@ fn flag_names(host: &mut Obj) -> PackedStringArray {
 }
 fn flags_of(host: &mut Obj, uid: &GString) -> GString {
     if hook(host, 8) {
-        return host.call("flags_of", vslice![uid]).to();
+        return host.call("flags_of", vslice![*uid]).to();
     }
     if uid.is_empty() || uid != OWNER && !enabled(host) {
         return GString::new();
@@ -262,7 +262,7 @@ fn refuse(
 ) -> Option<Obj> {
     if hook(host, 11) {
         return host
-            .call("_refuse", vslice![peer, uid, why, tag, extra])
+            .call("_refuse", vslice![peer, *uid, why, tag, extra])
             .try_to()
             .ok();
     }
@@ -342,7 +342,7 @@ fn page(data: &VarDictionary, held: &Callable, from: i64) -> VarDictionary {
 fn action(host: &mut Obj, peer: i64, uid: &GString, req: &VarDictionary) -> Option<Obj> {
     if hook(host, 12) {
         return host
-            .call("_serve_action", vslice![peer, uid, req])
+            .call("_serve_action", vslice![peer, *uid, *req])
             .try_to()
             .ok();
     }
@@ -381,7 +381,7 @@ fn action(host: &mut Obj, peer: i64, uid: &GString, req: &VarDictionary) -> Opti
 fn feed(host: &mut Obj, peer: i64, uid: &GString, req: &VarDictionary) -> Option<Obj> {
     if hook(host, 13) {
         return host
-            .call("_serve_feed", vslice![peer, uid, req])
+            .call("_serve_feed", vslice![peer, *uid, *req])
             .try_to()
             .ok();
     }
@@ -416,7 +416,7 @@ fn feed(host: &mut Obj, peer: i64, uid: &GString, req: &VarDictionary) -> Option
 fn nav(host: &mut Obj, peer: i64, uid: &GString, req: &VarDictionary) -> Option<Obj> {
     if hook(host, 14) {
         return host
-            .call("_serve_nav", vslice![peer, uid, req])
+            .call("_serve_nav", vslice![peer, *uid, *req])
             .try_to()
             .ok();
     }
@@ -472,7 +472,7 @@ fn nav(host: &mut Obj, peer: i64, uid: &GString, req: &VarDictionary) -> Option<
 }
 fn peek(host: &mut Obj, uid: &GString, req: &VarDictionary) -> Variant {
     if hook(host, 15) {
-        return host.call("_peek", vslice![uid, req]);
+        return host.call("_peek", vslice![*uid, *req]);
     }
     if value(req, "op") != "set" {
         return Variant::nil();
@@ -519,7 +519,7 @@ fn peek(host: &mut Obj, uid: &GString, req: &VarDictionary) -> Variant {
 pub(super) fn serve(host: &mut Obj, peer: i64, text: &GString) -> Option<Obj> {
     if hook(host, 9) {
         return host
-            .call("_serve_request", vslice![peer, text])
+            .call("_serve_request", vslice![peer, *text])
             .try_to()
             .ok();
     }

@@ -41,7 +41,7 @@ fn shared(fx: &Gd<Node>) -> Option<Gd<Node>> {
 
 pub(crate) fn rocket(fx: &Fx, id: &StringName) -> bool {
     if !FX.extends(fx) || FX.own(fx) & 1 != 0 {
-        return fx.clone().call("fires_rocket", &vslice![id]).booleanize();
+        return fx.clone().call("fires_rocket", vslice![*id]).booleanize();
     }
     fires_rocket(id)
 }
@@ -134,10 +134,10 @@ fn make_crowd(fx: &Fx) -> Option<Gd<Node>> {
     if HOST.extends(&node) && HOST.own(&node) == 0 {
         dress(&node, fx, trim, quads, lights);
     } else {
-        node.call("dress", &vslice![fx, trim, quads, lights]);
+        node.call("dress", vslice![*fx, trim, quads, lights]);
     }
     #[cfg(not(feature = "present"))]
-    node.call("dress", &vslice![fx, trim, quads, lights]);
+    node.call("dress", vslice![fx, trim, quads, lights]);
     if pool.is_some() {
         host.set("_shot_crowd", &node.to_variant());
     }
@@ -294,7 +294,7 @@ fn unlit(fx: &Fx, flash: &Gd<Node>) {
 }
 pub(crate) fn unfade(fx: &mut Fx, flash: &Fx) {
     if !FLASH.extends(fx) || FLASH.own(fx) != 0 {
-        fx.call("_unfade", &vslice![flash]);
+        fx.call("_unfade", vslice![*flash]);
     } else {
         unlit(fx, flash.upcast_ref());
     }
@@ -331,7 +331,7 @@ fn dress(node: &Gd<Node>, fx: &Fx, trim: f64, quads: i64, lights: i64) {
     else {
         return;
     };
-    let light = budget.callable("try_take").bind(&vslice![0.06f64]);
+    let light = budget.callable("try_take").bind(vslice![0.06f64]);
     let mut crowd = crowd.bind_mut();
     crowd.set_looks(node.clone(), quad, streak, assets::looks(), light, trim);
     crowd.warm(quads, lights);

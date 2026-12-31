@@ -155,7 +155,7 @@ pub(crate) fn register(
     config: &Variant,
 ) -> Variant {
     if !REG.extends(reg) || REG.own(reg) & 1 != 0 {
-        return reg.call("register", vslice![identity, id, tick, config]);
+        return reg.call("register", vslice![identity, id, tick, *config]);
     }
     let Some(mut result) = obj(reg, "_registry_result") else {
         return Variant::nil();

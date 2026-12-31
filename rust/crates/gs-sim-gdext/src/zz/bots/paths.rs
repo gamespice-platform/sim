@@ -125,7 +125,7 @@ pub(super) fn remaining(horde: &mut Obj) -> i64 {
 
 pub(super) fn pick(persona: &mut Obj, roll: f64, last: &StringName) -> StringName {
     if !PERSONA.extends(persona) || PERSONA.own(persona) != 0 {
-        return persona.call("pick", vslice![roll, last]).to();
+        return persona.call("pick", vslice![roll, *last]).to();
     }
     let mix = dict(persona, "mix");
     let mut weights = BEHAVIOURS.map(|name| {
@@ -244,7 +244,7 @@ pub(super) fn bounds(owner: &mut Obj, game: &Obj, id: &str) -> Aabb {
 
 pub(super) fn mend(game: &mut Obj, who: &Obj, eye: Vector3) -> i64 {
     if GAME.own(game) != 0 {
-        return game.call("barricade_to_mend", vslice![who]).to();
+        return game.call("barricade_to_mend", vslice![*who]).to();
     }
     let (Some(map), Some(config)) = (obj(game, "map"), obj(game, "config")) else {
         return -1;
@@ -272,7 +272,7 @@ pub(in crate::zz) fn escape(
     let method = if relocate { "_relocate" } else { "_nudge" };
     if BOTS.own(owner) & (if relocate { 32 } else { 16 }) != 0 {
         return owner
-            .call(method, vslice![who, direction, yaw])
+            .call(method, vslice![*who, direction, yaw])
             .booleanize();
     }
     #[cfg(all(

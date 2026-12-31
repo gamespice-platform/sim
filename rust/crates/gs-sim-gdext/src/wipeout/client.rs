@@ -195,7 +195,7 @@ impl GSSimWipeoutView {
 impl GSSimWipeoutView {
     pub(super) fn buttons(&self, client: &mut Obj, command: &Obj) {
         if CLIENT.own(client) & 4 != 0 {
-            client.call("_stamp", vslice![command]);
+            client.call("_stamp", vslice![*command]);
             return;
         }
         let fire = firing(client);

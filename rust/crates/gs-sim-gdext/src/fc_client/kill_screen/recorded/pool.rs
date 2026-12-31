@@ -117,7 +117,7 @@ pub(super) fn begin(screen: &mut Script, key: GString, look: Script) {
     screen.set("_building_arms", &rig.to_variant());
     screen.set("_building_key", &key.to_variant());
     let mut bodies = screen.get("_built_bodies");
-    bodies.call("set", &vslice![look.get("body"), true]);
+    bodies.call("set", vslice![look.get("body"), true]);
 }
 pub(super) fn prepare(screen: &mut Script, id: i64) {
     let mut node = layer(screen);

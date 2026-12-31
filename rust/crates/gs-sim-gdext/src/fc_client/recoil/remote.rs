@@ -23,7 +23,7 @@ impl GSSimFcRecoil {
         let listener = if PRESENT.own(&view) & 2 != 0 {
             view.callable("_share_shots_with")
         } else {
-            this.callable("share_child").bind(&vslice![view])
+            this.callable("share_child").bind(vslice![view])
         };
         if !hand.is_connected("child_entered_tree", &listener) {
             hand.connect("child_entered_tree", &listener);
@@ -38,7 +38,7 @@ impl GSSimFcRecoil {
         let report = if PRESENT.own(&view) & 1 != 0 {
             view.callable("remote_shot")
         } else {
-            this.callable("remote_shot").bind(&vslice![view])
+            this.callable("remote_shot").bind(vslice![view])
         };
         child.set("shot_sound", &report.to_variant());
         child.set("layered_shots", &false.to_variant());
@@ -64,7 +64,7 @@ impl GSSimFcRecoil {
         }
         if !SETUP.extends(&view) || SETUP.own(&view) & 1 != 0 {
             return view
-                .call("_remote_shot", &vslice![id, kind, at])
+                .call("_remote_shot", vslice![id, kind, at])
                 .booleanize();
         }
         Self::report_with_registration(view, id, kind, at)
@@ -79,7 +79,7 @@ impl GSSimFcRecoil {
     ) -> bool {
         if kind == "shot" {
             if SETUP.own(&view) & 2 != 0 {
-                view.call("register_late", &vslice![id]);
+                view.call("register_late", vslice![id]);
             } else {
                 Self::register_late(view.clone(), id.clone());
             }
@@ -117,7 +117,7 @@ impl GSSimFcRecoil {
         let quiet = class == "suppressed";
         if !SHOTS.extends(&shots) || SHOTS.own(&shots) & 1 != 0 {
             return shots
-                .call("fire", &vslice![shot, at, quiet])
+                .call("fire", vslice![shot, at, quiet])
                 .try_to::<Obj>()
                 .is_ok_and(|answer| {
                     answer.get("ok").booleanize() && answer.get("value").to::<i64>() > 0
@@ -141,7 +141,7 @@ impl GSSimFcRecoil {
                 return;
             };
             if SETUP.own(&view) & 4 != 0 {
-                view.call("_hush_others", &vslice![shot]);
+                view.call("_hush_others", vslice![shot]);
             } else {
                 let gain = num(&shot, "gain_db") - num(&audio, "loudness_trim_db");
                 shot.set("gain_db", &gain.to_variant());
@@ -173,7 +173,7 @@ fn has(shots: &mut Obj, id: &StringName) -> bool {
         return false;
     }
     if !SHOTS.extends(shots) || SHOTS.own(shots) & 2 != 0 {
-        return shots.call("has_shot", &vslice![id]).booleanize();
+        return shots.call("has_shot", vslice![*id]).booleanize();
     }
     shots.get("_shots").to::<VarDictionary>().contains_key(id)
 }
@@ -182,7 +182,7 @@ fn has(shots: &mut Obj, id: &StringName) -> bool {
 fn warm(player: &mut Gd<Node>, shot: &Obj) {
     if !SHOTS.extends(player) || SHOTS.own(player) & 4 != 0 {
         if player.has_method("warm_shot") {
-            player.call("warm_shot", &vslice![shot]);
+            player.call("warm_shot", vslice![*shot]);
         }
         return;
     }

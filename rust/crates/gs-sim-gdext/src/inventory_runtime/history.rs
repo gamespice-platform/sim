@@ -30,7 +30,7 @@ thread_local! {
 
 fn log(level: &str, message: &str, data: &VarDictionary) {
     if let Some(mut logger) = LOG.with(Clone::clone) {
-        logger.call(level, vslice![CHANNEL, message, data]);
+        logger.call(level, vslice![CHANNEL, message, *data]);
     }
 }
 fn why(result: &Variant, field: &str) -> Variant {
@@ -64,7 +64,7 @@ fn position(history: &[Obj], op: &Obj) -> Option<usize> {
         .rposition(|held| held.instance_id() == op.instance_id())
 }
 fn tell(manager: &mut Obj, signal: &str, op: &Obj, result: &Variant) {
-    manager.emit_signal(signal, vslice![op, result]);
+    manager.emit_signal(signal, vslice![*op, *result]);
 }
 fn refuse(manager: &mut Obj, op: &Obj, result: Variant) -> Variant {
     note_refusal(op, &result);
@@ -96,7 +96,7 @@ fn load(manager: &Obj, document: &VarDictionary) -> Variant {
     };
     let catalogue = manager.get("catalogue").try_to::<Obj>().ok();
     if DOCUMENT.own(&doc) != 0 {
-        return doc.call("adopt", vslice![document, catalogue]);
+        return doc.call("adopt", vslice![*document, catalogue]);
     }
     restore(&mut doc, document, catalogue.as_ref())
 }
@@ -159,7 +159,7 @@ pub(super) fn run(manager: &mut Obj, op: &mut Obj, actor: &StringName) -> Varian
     }
     if let Ok(veto) = manager.get("may_apply").try_to::<Callable>()
         && veto.is_valid()
-        && !veto.call(vslice![op, manager.get("doc")]).booleanize()
+        && !veto.call(vslice![*op, manager.get("doc")]).booleanize()
     {
         let result = fail("forbidden", "the game refused that", "");
         return refuse(manager, op, result);
@@ -174,7 +174,7 @@ pub(super) fn run(manager: &mut Obj, op: &mut Obj, actor: &StringName) -> Varian
         return result;
     }
     if !manager.get("authoritative").booleanize() {
-        manager.get("_pending").call("append", vslice![op]);
+        manager.get("_pending").call("append", vslice![*op]);
         if let Ok(send) = manager.get("send_fn").try_to::<Callable>()
             && send.is_valid()
         {
@@ -339,27 +339,27 @@ pub(super) fn replace(manager: &mut Obj, document: &VarDictionary) -> Variant {
 
 pub(crate) fn apply(manager: &mut Obj, op: &mut Obj, actor: &StringName) -> Variant {
     if MANAGER.own(manager) & 1 != 0 {
-        return manager.call("apply", vslice![op, actor]);
+        return manager.call("apply", vslice![*op, *actor]);
     }
     run(manager, op, actor)
 }
 pub(crate) fn rollback(manager: &mut Obj, op: &VarDictionary) {
     if MANAGER.own(manager) & 2 != 0 {
-        manager.call("rollback", vslice![op]);
+        manager.call("rollback", vslice![*op]);
     } else {
         undo(manager, op);
     }
 }
 pub(crate) fn confirm(manager: &mut Obj, op: &VarDictionary) {
     if MANAGER.own(manager) & 4 != 0 {
-        manager.call("confirm", vslice![op]);
+        manager.call("confirm", vslice![*op]);
     } else {
         settle(manager, op);
     }
 }
 pub(crate) fn adopt(manager: &mut Obj, document: &VarDictionary) -> Variant {
     if MANAGER.own(manager) & 8 != 0 {
-        return manager.call("adopt", vslice![document]);
+        return manager.call("adopt", vslice![*document]);
     }
     replace(manager, document)
 }

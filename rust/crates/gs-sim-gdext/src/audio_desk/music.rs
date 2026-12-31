@@ -89,7 +89,7 @@ pub(crate) fn id(manager: &mut Obj) -> StringName {
 
 pub(crate) fn play(manager: &mut Obj, id: &StringName, seconds: f64) -> i64 {
     if !MANAGER.extends(manager) || MANAGER.own(manager) & 1 != 0 {
-        return manager.call("play_music", vslice![id, seconds]).to();
+        return manager.call("play_music", vslice![*id, seconds]).to();
     }
     let previous = manager.get("_music_id").to::<StringName>();
     let old = manager.get("_music_handle").to::<i64>();
@@ -104,7 +104,7 @@ pub(crate) fn play(manager: &mut Obj, id: &StringName, seconds: f64) -> i64 {
         0
     } else if MANAGER.own(manager) & 4 != 0 {
         manager
-            .call("_start", vslice![id, Vector3::ZERO, false, 1.])
+            .call("_start", vslice![*id, Vector3::ZERO, false, 1.])
             .to()
     } else {
         manager
@@ -119,7 +119,7 @@ pub(crate) fn play(manager: &mut Obj, id: &StringName, seconds: f64) -> i64 {
         fade(manager, handle, seconds, true);
     }
     if previous != *id {
-        manager.emit_signal("music_changed", vslice![previous, id]);
+        manager.emit_signal("music_changed", vslice![previous, *id]);
     }
     handle
 }
@@ -224,7 +224,7 @@ fn apply(manager: &mut Obj) {
 pub(crate) fn duck(manager: &mut Obj, holder: &StringName, on: bool) {
     let bit = if on { 128 } else { 256 };
     if !MANAGER.extends(manager) || MANAGER.own(manager) & bit != 0 {
-        manager.call(if on { "duck" } else { "unduck" }, vslice![holder]);
+        manager.call(if on { "duck" } else { "unduck" }, vslice![*holder]);
         return;
     }
     let mut holders = manager.get("_duck_holders").to::<VarDictionary>();
@@ -240,9 +240,9 @@ pub(crate) fn mood(layer: &mut Obj, holder: &StringName, scale: Option<f64>) {
     static LAYER: Stock = Stock::new("gs_ambience.gd", &["duck", "unduck"]);
     if !LAYER.extends(layer) || LAYER.own(layer) != 0 {
         if let Some(scale) = scale {
-            layer.call("duck", vslice![holder, scale]);
+            layer.call("duck", vslice![*holder, scale]);
         } else {
-            layer.call("unduck", vslice![holder]);
+            layer.call("unduck", vslice![*holder]);
         }
         return;
     }

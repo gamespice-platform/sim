@@ -28,14 +28,14 @@ const IGNORE: i64 = 3;
 pub(crate) fn reward(effects: &mut Obj, name: &str, entity: i64) {
     let id = StringName::from(name);
     if !EFFECTS.extends(effects) || EFFECTS.own(effects) != 0 {
-        effects.call("apply", &vslice![id, entity]);
+        effects.call("apply", vslice![id, entity]);
         return;
     }
     let Some(mut manager) = obj(effects, "manager") else {
         return;
     };
     if !MANAGER.extends(&manager) || MANAGER.own(&manager) & 1 != 0 {
-        manager.call("apply", &vslice![id, entity, 0]);
+        manager.call("apply", vslice![id, entity, 0]);
         return;
     }
     // A refusal is the rule at work: nobody reads it here.
@@ -61,21 +61,21 @@ fn made(name: &'static str, args: &[Variant]) -> Option<Obj> {
 
 fn state(manager: &mut Obj, entity: i64) -> Option<Obj> {
     if MANAGER.own(manager) & 2 != 0 {
-        return manager.call("state_of", &vslice![entity]).try_to().ok();
+        return manager.call("state_of", vslice![entity]).try_to().ok();
     }
     let states = manager.get("_states");
     // Typed in the script: read as any dictionary and written through the engine.
     if let Some(state) = states.to::<AnyDictionary>().get(entity) {
         return state.try_to().ok();
     }
-    let state = made("GSEffectState", &vslice![entity])?;
-    states.call("set", &vslice![entity, state]);
+    let state = made("GSEffectState", vslice![entity])?;
+    states.call("set", vslice![entity, state]);
     Some(state)
 }
 
 fn tagged(def: &Obj, tag: &GString) -> bool {
     if !DEF.extends(def) || DEF.own(def) & 1 != 0 {
-        return def.clone().call("has_tag", &vslice![tag]).booleanize();
+        return def.clone().call("has_tag", vslice![*tag]).booleanize();
     }
     def.get("tags")
         .to::<PackedStringArray>()
@@ -112,7 +112,7 @@ fn strip(
         taken += 1;
         manager.emit_signal(
             "removed",
-            &vslice![entity, aggregate::id(&inst), reason],
+            vslice![entity, aggregate::id(&inst), *reason],
         );
     }
     taken
@@ -250,6 +250,6 @@ pub(super) fn give(
     if changed {
         aggregate::recompute(manager, state.to_variant());
     }
-    manager.emit_signal("applied", &vslice![entity, id, source, inst.get("stacks")]);
+    manager.emit_signal("applied", vslice![entity, *id, source, inst.get("stacks")]);
     Ok(inst)
 }

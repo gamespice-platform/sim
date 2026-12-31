@@ -14,7 +14,7 @@ fn run(bus: &mut Obj, name: &GString, data: VarDictionary) -> Option<Obj> {
         script
             .as_ref()?
             .clone()
-            .call("new", vslice![name, data])
+            .call("new", vslice![*name, data])
             .try_to::<Obj>()
             .ok()
     })?;
@@ -28,13 +28,13 @@ fn run(bus: &mut Obj, name: &GString, data: VarDictionary) -> Option<Obj> {
         let last = whole(bus, "_flood_warned_ms");
         if last < 0 || now - last >= 10000 {
             bus.set("_flood_warned_ms", &now.to_variant());
-            bus.call("_log_event", vslice![name, "flood"]);
+            bus.call("_log_event", vslice![*name, "flood"]);
             bus.set("_flood_unreported", &0i64.to_variant());
         }
         return Some(event);
     }
     if bus.get("trace_events").booleanize() {
-        bus.call("_log_event", vslice![name, "trace"]);
+        bus.call("_log_event", vslice![*name, "trace"]);
     }
     for key in ["_pre_hooks", "_post_hooks"] {
         let Some(hooks) = bus.get(key).to::<VarDictionary>().get(name) else {
@@ -47,7 +47,7 @@ fn run(bus: &mut Obj, name: &GString, data: VarDictionary) -> Option<Obj> {
             {
                 callback.call(vslice![event]);
                 if key == "_pre_hooks" && event.get("cancelled").booleanize() {
-                    bus.call("_log_event", vslice![name, event.get("cancel_reason")]);
+                    bus.call("_log_event", vslice![*name, event.get("cancel_reason")]);
                     bus.emit_signal("event_fired", vslice![event]);
                     return Some(event);
                 }

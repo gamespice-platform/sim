@@ -78,7 +78,7 @@ fn positions(io: &mut Obj, node: &Obj) -> Array<Vector3> {
 
 pub(crate) fn hear(owner: &mut Obj, info: &AnyDictionary, best: Option<Obj>) {
     if VOLUMES.own(owner) != 0 || !VOLUMES.extends(owner) {
-        owner.call("_hear", &vslice![info, best]);
+        owner.call("_hear", vslice![*info, best]);
         return;
     }
     let Ok(mut io) = owner.get("io").try_to::<Obj>() else {

@@ -40,7 +40,7 @@ impl GSSimFcRecoil {
             super::death::positional(&view, sound, at, 1.0, 1.0);
             #[cfg(not(feature = "remote_render"))]
             if let Some(mut audio) = obj(&view, "audio") {
-                audio.call("play_at", &vslice![sound, at]);
+                audio.call("play_at", vslice![sound, at]);
             }
         }
         if !effect.is_empty()
@@ -61,7 +61,7 @@ impl GSSimFcRecoil {
         };
         let own = obj(&client, "player").map_or(0, |p| p.get("player_id").to::<i64>());
         if !VIEW.extends(&view) || VIEW.own(&view) & 2 != 0 {
-            view.call("on_grenade_fx", &vslice![info, own]);
+            view.call("on_grenade_fx", vslice![info, own]);
         } else {
             Self::grenade_effect(view, info, own);
         }
@@ -81,7 +81,7 @@ fn stamp(client: &Obj, at: Vector3, sound: StringName, effect: StringName) {
         return;
     };
     if !VIEW.extends(&view) || VIEW.own(&view) & 1 != 0 {
-        view.call("on_stomp", &vslice![at, sound, effect]);
+        view.call("on_stomp", vslice![at, sound, effect]);
     } else {
         GSSimFcRecoil::stomp_effect(view, at, sound, effect);
     }

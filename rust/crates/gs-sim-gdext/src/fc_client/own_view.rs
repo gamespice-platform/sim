@@ -270,7 +270,7 @@ fn probe_for(player: &Gd<Object>, camera: &Gd<Camera3D>, k: &Names) -> Option<Gd
     let mut class = try_load::<Script>("res://addons/gs_core/camera/gs_camera_probe.gd").ok()?;
     let mask = field::<i64>(player, &k.third_person_mask).unwrap_or(1);
     let probe = class
-        .call("new", &vslice![camera.get_world_3d(), mask])
+        .call("new", vslice![camera.get_world_3d(), mask])
         .try_to::<Gd<Object>>()
         .ok()?;
     player.clone().set(&k._tp_probe, &probe.to_variant());

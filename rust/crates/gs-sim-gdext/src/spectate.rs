@@ -467,11 +467,11 @@ fn transition(
 ) {
     if !MANAGER.extends(manager) || MANAGER.own(manager) & 0xff0 != 0 {
         if let Some(reason) = reason {
-            manager.call("_retarget", vslice![view, reason]);
+            manager.call("_retarget", vslice![*view, reason]);
         } else if let Some(tick) = at {
-            manager.call("_after_death_cam", vslice![view, tick]);
+            manager.call("_after_death_cam", vslice![*view, tick]);
         } else {
-            manager.call("_hand_over", vslice![view]);
+            manager.call("_hand_over", vslice![*view]);
         }
         return;
     }
@@ -525,7 +525,7 @@ fn show(manager: &mut Gd<Object>, view: &Gd<Object>, mode: i64, target: GString,
 
 pub(crate) fn stop(manager: &mut Gd<Object>, key: &GString, spawning: bool) {
     if !MANAGER.extends(manager) || MANAGER.own(manager) & 6 != 0 {
-        manager.call(if spawning { "on_spawn" } else { "stop" }, vslice![key]);
+        manager.call(if spawning { "on_spawn" } else { "stop" }, vslice![*key]);
         return;
     }
     if spawning {
@@ -549,7 +549,7 @@ pub(crate) fn zz_spawned(spec: &mut Gd<Object>, id: &Variant) {
         || !MANAGER.extends(&manager)
         || MANAGER.own(&manager) & 6 != 0
     {
-        spec.call("on_spawned", vslice![id]);
+        spec.call("on_spawned", vslice![*id]);
         return;
     }
     let key = id.stringify();
@@ -579,7 +579,7 @@ pub(crate) fn zz_died(
         || !MANAGER.extends(&manager)
         || MANAGER.own(&manager) & 9 != 0
     {
-        spec.call("on_died", vslice![id, by, fell, at, height, tick]);
+        spec.call("on_died", vslice![*id, *by, fell, at, height, tick]);
         return;
     }
     let key = id.stringify();

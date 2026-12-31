@@ -173,7 +173,7 @@ pub(super) fn map_props(props: &mut Gd<Object>, delta: f64) {
     #[cfg(feature = "prop_field")]
     crate::prop_field::transport::step(&mut field, delta, feet, going, radii, heights);
     #[cfg(not(feature = "prop_field"))]
-    field.call("step", &vslice![delta, feet, going, radii, heights]);
+    field.call("step", vslice![delta, feet, going, radii, heights]);
     if let Some(mut side) = object(props, "net_side") {
         publish_props(&mut side, &mut field, &game);
     }

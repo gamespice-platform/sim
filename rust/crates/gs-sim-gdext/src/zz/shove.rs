@@ -134,7 +134,7 @@ fn crowd(
 
 pub(crate) fn shove(game: &mut Obj, player: &mut Obj) {
     if GAME.own(game) != 0 {
-        game.call("_shove", vslice![player]);
+        game.call("_shove", vslice![*player]);
         return;
     }
     let at = now(game);

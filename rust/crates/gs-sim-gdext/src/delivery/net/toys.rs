@@ -26,7 +26,7 @@ fn detach(mut object: Gd<Node>) {
 fn entity(bridge: &mut Obj, toy: Option<Obj>, parent: &Obj, id: i64) -> Option<Obj> {
     if TOYS.own(bridge) & 4 != 0 {
         return bridge
-            .call("_toy_entity", vslice![toy, parent, id])
+            .call("_toy_entity", vslice![toy, *parent, id])
             .try_to()
             .ok();
     }

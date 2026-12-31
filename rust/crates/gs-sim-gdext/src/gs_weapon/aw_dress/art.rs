@@ -136,5 +136,5 @@ pub(in crate::gs_weapon) fn registered(source: &Callable, id: &StringName) -> Va
             return modern(id);
         }
     }
-    crate::any_dict::element(&source.call(&vslice![id]))
+    crate::any_dict::element(&source.call(vslice![*id]))
 }

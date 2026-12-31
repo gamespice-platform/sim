@@ -129,7 +129,7 @@ fn spawned(hunters: &mut Obj, npc: &Obj) {
     if let Some(body) = body.as_ref()
         && let Some(mut stack) = obj(hunters, "world").and_then(|w| obj(&w, "player_stack"))
     {
-        stack.call("classify", vslice![body, StringName::from("enemy")]);
+        stack.call("classify", vslice![*body, StringName::from("enemy")]);
     }
     let at = body.and_then(|v| v.try_cast::<Node2D>().ok()).map_or_else(
         || npc.clone().call("position_2d", &[]).to(),

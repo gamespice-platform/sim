@@ -23,7 +23,7 @@ fn assign(items: &Obj, id: &StringName, key: i64) {
         assigned.to_variant().call("erase", vslice![old]);
     }
     if (5..=9).contains(&key) {
-        assigned.to_variant().call("set", vslice![key, id]);
+        assigned.to_variant().call("set", vslice![key, *id]);
     }
     persist(items);
 }
@@ -38,9 +38,9 @@ fn key(slot: i64) -> i64 {
 
 fn put(moved: &Variant, id: &StringName, slot: i64, native: i64) {
     if slot == native {
-        moved.call("erase", vslice![id]);
+        moved.call("erase", vslice![*id]);
     } else {
-        moved.call("set", vslice![id, slot]);
+        moved.call("set", vslice![*id, slot]);
     }
 }
 

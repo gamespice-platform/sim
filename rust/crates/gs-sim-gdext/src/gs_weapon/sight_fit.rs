@@ -56,7 +56,7 @@ fn own(
             } else {
                 script
                     .clone()
-                    .call("_profile", &vslice![weapon, holder, f])
+                    .call("_profile", vslice![weapon, holder, f])
                     .to::<VarDictionary>()
             };
             if !key.is_empty() {
@@ -430,7 +430,7 @@ fn fit(
 
 pub(super) fn line(view: &mut Obj, art: &Obj, zee: bool) {
     if !zee && FIRST.own(view) & 2 != 0 {
-        view.call("_fit_sight_line", &vslice![art]);
+        view.call("_fit_sight_line", vslice![*art]);
         return;
     }
     view.set("_sight_line", &VarDictionary::new().to_variant());
@@ -551,7 +551,7 @@ fn degrees(roots: &VarArray, holder: &Model, aim: Transform3D) -> f64 {
 fn red(rules: &mut Obj, id: &StringName, zee: bool) -> VarDictionary {
     let hooks = if zee { &ZEE_RULESET } else { &AW_RULES };
     if !hooks.extends(rules) || hooks.own(rules) & 1 != 0 {
-        return rules.call("red_dot_for", &vslice![id]).to();
+        return rules.call("red_dot_for", vslice![*id]).to();
     }
     let value = |key: &str| ads::rule(rules, id, key);
     let colour = Color::from_html(&value("red_dot_color").stringify()).unwrap_or(Color::WHITE);
@@ -595,7 +595,7 @@ fn opening(
             .and_then(|v| crate::any_dict::element(&v).get("default"))
             .map_or(0.0, |v| v.to())
     } else if hooks.own(&rules) & 2 != 0 {
-        rules.call("sight_cut_for", &vslice![id]).to()
+        rules.call("sight_cut_for", vslice![id]).to()
     } else {
         crate::game_frame::float(&ads::rule(&rules, &id, "sight_cut"))
     };
@@ -669,7 +669,7 @@ fn aperture(
 
 pub(super) fn cut(view: &mut Obj, art: &Obj, zee: bool) {
     if !zee && FIRST.own(view) & 4 != 0 {
-        view.call("_cut_sight", &vslice![art]);
+        view.call("_cut_sight", vslice![*art]);
         return;
     }
     let Ok(holder) = view.get("_holder").try_to::<Model>() else {
@@ -718,7 +718,7 @@ pub(super) fn cut(view: &mut Obj, art: &Obj, zee: bool) {
 pub(super) fn sight(view: &mut Obj, art: &Obj, zee: bool) {
     let stock = if zee { &SECOND } else { &FIRST };
     if !stock.extends(view) || stock.own(view) & 1 != 0 {
-        view.call("_fit_sight", &vslice![art]);
+        view.call("_fit_sight", vslice![*art]);
         return;
     }
     line(view, art, zee);
@@ -732,7 +732,7 @@ pub(super) fn aim(view: &mut Obj, f: f64, zee: bool) {
         FIRST.own(view) & 8
     }) != 0
     {
-        view.call("_apply_aim", &vslice![f]);
+        view.call("_apply_aim", vslice![f]);
         return;
     }
     let Ok(node) = view.clone().try_cast::<Node3D>() else {

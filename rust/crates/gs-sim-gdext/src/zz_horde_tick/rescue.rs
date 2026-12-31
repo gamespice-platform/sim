@@ -26,7 +26,7 @@ static PATH: Stock = Stock::new("gs_npc_path.gd", &["current", "clear"]);
 
 fn mark(horde: &mut Obj, npc: &Obj) {
     if HORDE.own(horde) & 2 != 0 {
-        horde.call("_mark_stall", vslice![npc]);
+        horde.call("_mark_stall", vslice![*npc]);
         return;
     }
     horde.set("_last_edge", &"-".to_variant());
@@ -87,13 +87,13 @@ fn force(npc: &Obj, id: &StringName, repath: bool) {
         }
     }
     if !deaths::forced(&mut brain, id) {
-        brain.call("force_target", vslice![id]);
+        brain.call("force_target", vslice![*id]);
     }
 }
 
 fn sideways(horde: &mut Obj, body: &mut Gd<CharacterBody3D>, id: &StringName) -> bool {
     let target = if HORDE.own(horde) & 8 != 0 {
-        horde.call("survivor_position", vslice![id]).to()
+        horde.call("survivor_position", vslice![*id]).to()
     } else {
         ground::survivors(horde)
             .into_iter()
@@ -102,7 +102,7 @@ fn sideways(horde: &mut Obj, body: &mut Gd<CharacterBody3D>, id: &StringName) ->
     };
     if HORDE.own(horde) & 4 != 0 {
         return horde
-            .call("_nudge_sideways", vslice![body, target])
+            .call("_nudge_sideways", vslice![*body, target])
             .booleanize();
     }
     let mut heading = target - body.get_global_position();
@@ -138,7 +138,7 @@ fn forget(horde: &Obj, npc: &Obj) {
 
 pub(super) fn apply(horde: &mut Obj, npc: &Obj, act: VarArray) {
     if HORDE.own(horde) & 1 != 0 {
-        horde.call("_rescue_if_stuck", vslice![npc, act]);
+        horde.call("_rescue_if_stuck", vslice![*npc, act]);
         return;
     }
     if act.len() < 3 {
@@ -210,7 +210,7 @@ pub(super) fn apply(horde: &mut Obj, npc: &Obj, act: VarArray) {
             };
             let yaw = f64::from(rng.randf_range(0., 360.));
             if HORDE.own(horde) & 16 != 0 {
-                horde.call("warp", vslice![npc, at, yaw]);
+                horde.call("warp", vslice![*npc, at, yaw]);
             } else if !flag(body.upcast_ref(), "anchored") {
                 volume_contacts::warp_npc(npc, body.upcast(), at, yaw);
             }

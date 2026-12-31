@@ -49,7 +49,7 @@ fn whine() -> Option<Gd<AudioStream>> {
 
 fn glow(fx: &mut Fx, sphere: &Gd<SphereMesh>, color: Color, soft: bool) -> Gd<MeshInstance3D> {
     if CHARGE.own(fx) & 2 != 0 {
-        return fx.call("_glow_mesh", &vslice![sphere, color, soft]).to();
+        return fx.call("_glow_mesh", vslice![*sphere, color, soft]).to();
     }
     let mut node = MeshInstance3D::new_alloc();
     node.set_mesh(sphere);

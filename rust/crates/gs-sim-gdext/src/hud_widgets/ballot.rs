@@ -69,7 +69,7 @@ fn choose(panel: &mut Panel, index: usize) {
     }
     panel.emit_signal(
         "chosen",
-        &vslice![
+        vslice![
             index as i64,
             options.at(index).at("id").stringify(),
             panel.get("_command")
@@ -262,7 +262,7 @@ pub(super) fn frame(panel: &mut Panel, delta: f64) {
                 .map(|v| v.stringify())
                 .filter(|s| s.len() != 0)
         {
-            let texture = avatar.call(&vslice![voter.stringify(), url]);
+            let texture = avatar.call(vslice![voter.stringify(), url]);
             if texture.try_to::<Gd<Texture2D>>().is_ok() {
                 textures.set(&voter, &texture);
                 moved = true;

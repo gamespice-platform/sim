@@ -50,7 +50,7 @@ pub(crate) fn note_hit(aim: &mut Gd<Object>, now: f64, tune: &Gd<Object>, damage
     static AIM: crate::stock::Stock =
         crate::stock::Stock::new("gs_fps_aim_break.gd", &["note_hit", "_envelope"]);
     if !AIM.extends(aim) || AIM.own(aim) != 0 {
-        aim.call("note_hit", &vslice![now, tune, damage, scale]);
+        aim.call("note_hit", vslice![now, *tune, damage, scale]);
         return;
     }
     if tune.get("unscope_on_hit").booleanize() {

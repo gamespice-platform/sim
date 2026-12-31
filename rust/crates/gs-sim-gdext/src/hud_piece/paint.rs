@@ -221,7 +221,7 @@ fn hit(p: &mut Piece, draw: bool) -> Rect2 {
 
 fn position(p: &mut Piece, row: &VarDictionary) -> Option<Vector2> {
     if DAMAGE.own(p) & 1 != 0 {
-        let pos = p.call("_where", vslice![row]).to::<Vector2>();
+        let pos = p.call("_where", vslice![*row]).to::<Vector2>();
         return (!pos.x.is_nan()).then_some(pos);
     }
     let pos = row.at("at").to::<Vector2>();

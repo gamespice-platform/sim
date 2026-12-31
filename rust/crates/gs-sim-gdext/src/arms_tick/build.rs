@@ -59,7 +59,7 @@ fn first(rig: &mut Rig, look: Option<Obj>, height: f64) {
     let Ok(mut class) = try_load::<Script>(LOOK) else {
         return;
     };
-    let Some(own) = look.or_else(|| class.call("stock", &vslice![0i64]).try_to::<Obj>().ok())
+    let Some(own) = look.or_else(|| class.call("stock", vslice![0i64]).try_to::<Obj>().ok())
     else {
         return;
     };
@@ -124,7 +124,7 @@ fn figure(rig: &mut Rig) {
     figure.set("floor_mask", &0i64.to_variant());
     figure.set("at_eye", &true.to_variant());
     rig.add_child(&figure);
-    figure.call("build", &vslice![rig.get("drawn_look"), rig.get("height")]);
+    figure.call("build", vslice![rig.get("drawn_look"), rig.get("height")]);
     rig.set("_arms", &figure.to_variant());
     let Ok(sk) = figure.get("_skeleton").try_to::<Gd<Skeleton3D>>() else {
         return;
@@ -164,7 +164,7 @@ fn next(rig: &mut Rig) -> bool {
                     .to::<StringName>();
                 let mut bodies = Array::<StringName>::new();
                 bodies.push(&body);
-                assets.call("prepare_libraries", &vslice![bodies]);
+                assets.call("prepare_libraries", vslice![bodies]);
             }
             if !assets.call("poll_libraries", &[]).booleanize() {
                 return false;
@@ -223,7 +223,7 @@ pub(crate) fn step(rig: &mut Rig) -> bool {
 
 pub(crate) fn begin(rig: &mut Rig, look: Option<Obj>, height: f64) {
     if !ARMS.extends(rig) || ARMS.own(rig) & 2 != 0 {
-        rig.call("build_begin", &vslice![look, height]);
+        rig.call("build_begin", vslice![look, height]);
     } else {
         first(rig, look, height);
     }
@@ -231,7 +231,7 @@ pub(crate) fn begin(rig: &mut Rig, look: Option<Obj>, height: f64) {
 
 pub(crate) fn build(rig: &mut Rig, look: Option<Obj>, height: f64) {
     if !ARMS.extends(rig) || ARMS.own(rig) & 1 != 0 {
-        rig.call("build", &vslice![look, height]);
+        rig.call("build", vslice![look, height]);
         return;
     }
     begin(rig, look, height);

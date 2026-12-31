@@ -135,7 +135,7 @@ pub(super) fn map(kind: &str, amount: f64, zee: bool) -> Option<Texture> {
         bump,
     );
     if zee || variable {
-        cache.call("set", &vslice![key, texture]);
+        cache.call("set", vslice![key, texture]);
     } else {
         script.set(name, &texture.to_variant());
     }
@@ -189,11 +189,11 @@ impl GSSimRigHooks {
         bump: f64,
     ) -> Option<Texture> {
         let cache = script(true)?.get("_textures");
-        if let Ok(hit) = cache.call("get", &vslice![key]).try_to() {
+        if let Ok(hit) = cache.call("get", vslice![key]).try_to() {
             return Some(hit);
         }
         let tex = make(size, seed, frequency, fractal, 3, ramp, bump);
-        cache.call("set", &vslice![key, tex]);
+        cache.call("set", vslice![key, tex]);
         Some(tex)
     }
 }

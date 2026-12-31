@@ -89,7 +89,7 @@ fn body(owner: &mut Obj, name: GString) -> Option<Gd<PhysicsBody3D>> {
 
 fn pair(owner: &mut Obj, data: &VarDictionary) {
     if MECH.own(owner) & 4 != 0 {
-        owner.call("_set_pair", vslice![data]);
+        owner.call("_set_pair", vslice![*data]);
         return;
     }
     let a = body(owner, data.at("a").stringify());
@@ -107,7 +107,7 @@ fn pair(owner: &mut Obj, data: &VarDictionary) {
 
 fn template(owner: &mut Obj, data: &VarDictionary) {
     if MECH.own(owner) & 2 != 0 {
-        owner.call("_copy_made", vslice![data]);
+        owner.call("_copy_made", vslice![*data]);
         return;
     }
     let Some(mut io) = obj(owner, "_logic") else {
@@ -147,7 +147,7 @@ fn logic(owner: &mut Obj, kind: &str, data: &VarDictionary) {
         "collision_pair" => pair(owner, data),
         _ => {}
     }
-    owner.emit_signal("logic_event", vslice![kind, data]);
+    owner.emit_signal("logic_event", vslice![kind, *data]);
 }
 
 pub(crate) fn callback(owner: &mut Obj, method: &StringName, args: &[Variant]) -> bool {
@@ -164,7 +164,7 @@ pub(crate) fn callback(owner: &mut Obj, method: &StringName, args: &[Variant]) -
 
 fn mover(owner: &mut Obj, copy: &mut VarDictionary, source: &VarDictionary, wanted: i64) {
     if MECH.own(owner) & 512 != 0 {
-        owner.call("_make_copy_mover", vslice![copy, source, wanted]);
+        owner.call("_make_copy_mover", vslice![*copy, *source, wanted]);
         return;
     }
     let mut movers = table(owner, "_cmovers");
@@ -233,7 +233,7 @@ fn slot(owner: &Obj, index: i64) -> Option<VarDictionary> {
 
 fn show(owner: &mut Obj, copy: &mut VarDictionary) {
     if MECH.own(owner) & 128 != 0 {
-        owner.call("_show_copy", vslice![copy]);
+        owner.call("_show_copy", vslice![*copy]);
         return;
     }
     let Some(from) = table(owner, "_model_nodes")
@@ -261,7 +261,7 @@ fn show(owner: &mut Obj, copy: &mut VarDictionary) {
 
 fn solid(owner: &mut Obj, copy: &mut VarDictionary) {
     if MECH.own(owner) & 256 != 0 {
-        owner.call("_solidify_copy", vslice![copy]);
+        owner.call("_solidify_copy", vslice![*copy]);
         return;
     }
     let Some(mut world) = obj(owner, "_world") else {

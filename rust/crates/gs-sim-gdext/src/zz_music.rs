@@ -105,7 +105,7 @@ fn layer(audio: &mut Obj) -> Option<Obj> {
 
 pub(crate) fn set(audio: &mut Obj, id: &StringName) {
     if !AUDIO.extends(audio) || AUDIO.own(audio) & 1 != 0 {
-        audio.call("music", vslice![id]);
+        audio.call("music", vslice![*id]);
     } else {
         bed(audio, id);
     }
@@ -151,7 +151,7 @@ pub(crate) fn brute(audio: &mut Obj, on: bool) {
 
 fn duck(audio: &mut Obj, holder: &StringName, seconds: f64) {
     if !AUDIO.extends(audio) || AUDIO.own(audio) & 8 != 0 {
-        audio.call("_duck_music", vslice![holder, seconds]);
+        audio.call("_duck_music", vslice![*holder, seconds]);
         return;
     }
     let Some(mut manager) = obj(audio, "manager") else {
@@ -182,7 +182,7 @@ fn duck(audio: &mut Obj, holder: &StringName, seconds: f64) {
 
 pub(crate) fn defib(audio: &mut Obj, id: &StringName, point: Vector3) -> i64 {
     if !AUDIO.extends(audio) || AUDIO.own(audio) & 16 != 0 {
-        return audio.call("defib", vslice![id, point]).to();
+        return audio.call("defib", vslice![*id, point]).to();
     }
     duck(audio, &StringName::from("defib"), 1.2);
     cues::at(audio, id, point, 1.)

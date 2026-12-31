@@ -27,7 +27,7 @@ fn write(path: &GString, data: &GString) -> Option<Obj> {
     PATHS.with(|s| {
         s.as_ref()?
             .clone()
-            .call("write_text", vslice![path, data])
+            .call("write_text", vslice![*path, *data])
             .try_to()
             .ok()
     })

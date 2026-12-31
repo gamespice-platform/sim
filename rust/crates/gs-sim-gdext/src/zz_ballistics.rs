@@ -310,7 +310,7 @@ impl GSSimZzBallistics {
         );
         #[cfg(not(feature = "weapon"))]
         let id: i64 = bullets
-            .call("spawn", &vslice![owner_id, origin, velocity, tuning])
+            .call("spawn", vslice![owner_id, origin, velocity, tuning])
             .try_to()
             .unwrap_or_default();
         if id > 0 {
@@ -329,7 +329,7 @@ impl GSSimZzBallistics {
             #[cfg(feature = "weapon")]
             crate::gs_weapon::bullet_bridge::remove(&mut bullets, mirror);
             #[cfg(not(feature = "weapon"))]
-            bullets.call("despawn", &vslice![mirror]);
+            bullets.call("despawn", vslice![mirror]);
         }
     }
 
@@ -510,7 +510,7 @@ impl GSSimZzBallistics {
             trace.set("exclude", &skip.to_variant());
             let sets = crate::gs_combat::hitbox_sets(&mut combat);
             let Ok(mut hit) = trace
-                .call("ray", &vslice![from, offset / dist, f64::from(dist), sets])
+                .call("ray", vslice![from, offset / dist, f64::from(dist), sets])
                 .try_to::<Gd<Object>>()
             else {
                 return out;
@@ -526,7 +526,7 @@ impl GSSimZzBallistics {
 
 fn trace(host: &mut Gd<Node>, bullets: &Gd<Object>) {
     if !HOST.extends(host) || HOST.own(host) & 1 != 0 {
-        host.call("_trace", &vslice![bullets]);
+        host.call("_trace", vslice![*bullets]);
         return;
     }
     #[cfg(feature = "present")]
@@ -553,7 +553,7 @@ fn trace(host: &mut Gd<Node>, bullets: &Gd<Object>) {
             .get("_native")
             .try_to::<Gd<crate::ribbons::GSSimTracers>>()
         {
-            let add = native.callable("segment").bind(&vslice![tracers, bullets]);
+            let add = native.callable("segment").bind(vslice![tracers, bullets]);
             bullets.connect("tracer", &add);
         }
     }
@@ -679,7 +679,7 @@ impl GSSimZzBallistics {
                 #[cfg(feature = "weapon")]
                 crate::gs_weapon::bullet_bridge::tick(&mut bridge, now_tick as i64);
                 #[cfg(not(feature = "weapon"))]
-                bridge.call("tick", &vslice![now_tick]);
+                bridge.call("tick", vslice![now_tick]);
             }
         } else if let Some(mut bullets) = part(&host, "mirrors")
             && count(&mut bullets) > 0
@@ -690,7 +690,7 @@ impl GSSimZzBallistics {
             #[cfg(feature = "weapon")]
             crate::gs_weapon::bullet_bridge::fly(&mut bullets, now_tick);
             #[cfg(not(feature = "weapon"))]
-            bullets.call("step", &vslice![now_tick]);
+            bullets.call("step", vslice![now_tick]);
         }
     }
 }

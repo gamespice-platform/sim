@@ -119,7 +119,7 @@ fn refuse(rcon: &mut Obj, address: &GString, what: &GString) {
         }
     }
     let missed = quiet.get(address).map_or(0, |v| v.to::<i64>());
-    if !limiter.call("allow", vslice![address]).booleanize() {
+    if !limiter.call("allow", vslice![*address]).booleanize() {
         quiet.set(address, missed + 1);
         return;
     }
@@ -128,7 +128,7 @@ fn refuse(rcon: &mut Obj, address: &GString, what: &GString) {
     if missed > 0 {
         fields.set("also_refused", missed);
     }
-    rcon.call("_rcon_log", vslice!["warn", what, fields]);
+    rcon.call("_rcon_log", vslice!["warn", *what, fields]);
 }
 /// [param text] in pieces of at most [param limit] encoded bytes, never splitting a character. A limit of 0 never cuts.
 fn cut(text: &str, limit: i64) -> Vec<&str> {
@@ -266,7 +266,7 @@ fn add(out: &mut Obj, packet: PackedByteArray) {
 }
 fn write(out: &mut Obj, tcp: &mut Gd<StreamPeerTcp>, limit: i64, address: &GString) -> bool {
     if OUTBOX.own(out) & 1 != 0 {
-        return out.call("flush", vslice![tcp, limit, address]).booleanize();
+        return out.call("flush", vslice![*tcp, limit, *address]).booleanize();
     }
     let bytes = out.get("_pending").to::<PackedByteArray>();
     if bytes.is_empty() {
@@ -279,14 +279,14 @@ fn write(out: &mut Obj, tcp: &mut Gd<StreamPeerTcp>, limit: i64, address: &GStri
     let tail = bytes.subarray(sent.at(1).to::<i64>().max(0) as usize..);
     out.set("_pending", &tail.to_variant());
     if limit > 0 && tail.len() as i64 > limit {
-        out.call("_log_overflow", vslice![address, limit]);
+        out.call("_log_overflow", vslice![*address, limit]);
         return false;
     }
     true
 }
 fn flush(rcon: &mut Obj, client: &VarDictionary, tcp: &mut Gd<StreamPeerTcp>) -> bool {
     if RCON.own(rcon) & 16 != 0 {
-        return rcon.call("_flush", vslice![client]).booleanize();
+        return rcon.call("_flush", vslice![*client]).booleanize();
     }
     let Some(mut out) = client.get("out").and_then(|v| v.try_to::<Obj>().ok()) else {
         return false;
@@ -300,7 +300,7 @@ fn flush(rcon: &mut Obj, client: &VarDictionary, tcp: &mut Gd<StreamPeerTcp>) ->
 }
 fn send(rcon: &mut Obj, client: &VarDictionary, id: i64, kind: i64, body: &GString) {
     if RCON.own(rcon) & 128 != 0 {
-        rcon.call("_send_packet", vslice![client, id, kind, body]);
+        rcon.call("_send_packet", vslice![*client, id, kind, *body]);
         return;
     }
     if client.at("is_websocket").booleanize()
@@ -325,15 +325,15 @@ fn send(rcon: &mut Obj, client: &VarDictionary, id: i64, kind: i64, body: &GStri
 }
 fn packet(rcon: &mut Obj, client: &VarDictionary, id: i64, kind: i64, body: &GString) {
     if RCON.own(rcon) & 64 != 0 {
-        rcon.call("_handle_packet", vslice![client, id, kind, body]);
+        rcon.call("_handle_packet", vslice![*client, id, kind, *body]);
         return;
     }
     match kind {
         3 => {
-            rcon.call("_handle_auth", vslice![client, id, body]);
+            rcon.call("_handle_auth", vslice![*client, id, *body]);
         }
         2 if client.at("authed").booleanize() => {
-            rcon.call("_execute", vslice![client, id, body]);
+            rcon.call("_execute", vslice![*client, id, *body]);
         }
         2 => send(rcon, client, -1, 2, &GString::new()),
         _ => {
@@ -350,15 +350,15 @@ fn packet(rcon: &mut Obj, client: &VarDictionary, id: i64, kind: i64, body: &GSt
 }
 fn text(rcon: &mut Obj, client: &VarDictionary, body: &GString) {
     if RCON.own(rcon) & 256 != 0 {
-        rcon.call("_handle_text_command", vslice![client, body]);
+        rcon.call("_handle_text_command", vslice![*client, *body]);
         return;
     }
     let body = GString::from(body.to_string().trim());
     if client.at("authed").booleanize() {
-        rcon.call("_execute", vslice![client, 1i64, body]);
+        rcon.call("_execute", vslice![*client, 1i64, body]);
         return;
     }
-    rcon.call("_handle_auth", vslice![client, 1i64, body]);
+    rcon.call("_handle_auth", vslice![*client, 1i64, body]);
     let reply = GString::from(if client.at("authed").booleanize() {
         "Authenticated.\n"
     } else {
@@ -368,7 +368,7 @@ fn text(rcon: &mut Obj, client: &VarDictionary, body: &GString) {
 }
 fn consume(rcon: &mut Obj, client: &VarDictionary, buffer: PackedByteArray) -> PackedByteArray {
     if RCON.own(rcon) & 32 != 0 {
-        return rcon.call("_consume_packets", vslice![client, buffer]).to();
+        return rcon.call("_consume_packets", vslice![*client, buffer]).to();
     }
     let bytes = buffer.as_slice();
     let mut offset = 0;

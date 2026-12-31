@@ -114,7 +114,7 @@ fn fields(server: &mut Obj, session: &mut Obj) -> VarDictionary {
     };
     let token = if hooks & 4 != 0 {
         server
-            .call("_ticket_nonce_for", vslice![session])
+            .call("_ticket_nonce_for", vslice![*session])
             .stringify()
     } else {
         nonce(session)
@@ -126,10 +126,10 @@ fn fields(server: &mut Obj, session: &mut Obj) -> VarDictionary {
 fn payload(server: &mut Obj, session: &mut Obj) -> VarDictionary {
     let hooks = FLOW.own(server);
     if hooks & 1 != 0 {
-        return server.call("_handshake_challenge", vslice![session]).to();
+        return server.call("_handshake_challenge", vslice![*session]).to();
     }
     let mut out: VarDictionary = if hooks & 2 != 0 {
-        server.call("_handshake_fields", vslice![session]).to()
+        server.call("_handshake_fields", vslice![*session]).to()
     } else {
         fields(server, session)
     };
@@ -169,7 +169,7 @@ pub(super) fn challenge(server: &mut Obj, session: &Obj) {
 }
 pub(super) fn resend(server: &mut Obj, session: &mut Obj) {
     if FLOW.own(server) & 32 != 0 {
-        server.call("_resend_challenge", vslice![session]);
+        server.call("_resend_challenge", vslice![*session]);
         return;
     }
     let n = whole(session, "challenges_sent") + 1;
@@ -193,7 +193,7 @@ fn can_send(server: &Obj, peer: i64) -> bool {
 }
 fn notify(server: &mut Obj, peer: i64, reason: &GString, why: Option<&Obj>) {
     if TEARDOWN.own(server) & 8 != 0 {
-        server.call("_notify_peer_disconnect", vslice![peer, reason, why]);
+        server.call("_notify_peer_disconnect", vslice![peer, *reason, why.cloned()]);
         return;
     }
     if !can_send(server, peer) {
@@ -233,7 +233,7 @@ fn forget(server: &mut Obj, peer: i64) {
 }
 pub(super) fn reject_peer(server: &mut Obj, peer: i64, reason: &GString) {
     if TEARDOWN.own(server) & 4 != 0 {
-        server.call("_reject_peer", vslice![peer, reason]);
+        server.call("_reject_peer", vslice![peer, *reason]);
         return;
     }
     notify(server, peer, reason, None);
@@ -241,13 +241,13 @@ pub(super) fn reject_peer(server: &mut Obj, peer: i64, reason: &GString) {
 }
 fn reject(server: &mut Obj, session: &mut Obj, reason: &GString, why: Option<&Obj>) {
     if TEARDOWN.own(server) & 2 != 0 {
-        server.call("_reject_session", vslice![session, reason, why]);
+        server.call("_reject_session", vslice![*session, *reason, why.cloned()]);
         return;
     }
     let peer = whole(session, "peer_id");
     session.set("reject_reason", &reason.to_variant());
     admission::transition(session, 5);
-    server.emit_signal("client_state_changed", vslice![session]);
+    server.emit_signal("client_state_changed", vslice![*session]);
     notify(server, peer, reason, why);
     close(server, peer);
     forget(server, peer);
@@ -260,7 +260,7 @@ pub(super) fn kick(
 ) -> Option<Obj> {
     if TEARDOWN.own(server) & 1 != 0 {
         return server
-            .call("kick", vslice![session, reason, why])
+            .call("kick", vslice![*session, *reason, why.cloned()])
             .try_to()
             .ok();
     }
@@ -279,7 +279,7 @@ pub(super) fn kick(
     admission::transition(session, 6);
     close(server, peer);
     forget(server, peer);
-    server.emit_signal("client_disconnected", vslice![session, reason]);
+    server.emit_signal("client_disconnected", vslice![*session, *reason]);
     if let Some(mut bus) = obj(server, "events") {
         events::fire(
             &mut bus,
@@ -291,7 +291,7 @@ pub(super) fn kick(
 }
 pub(super) fn timeout(server: &mut Obj, session: &mut Obj) {
     if TICK.own(server) != 0 {
-        server.call("_join_timeout", vslice![session]);
+        server.call("_join_timeout", vslice![*session]);
         return;
     }
     let state = session.call("state_name", &[]).stringify();
@@ -331,14 +331,14 @@ fn text(payload: &VarDictionary, key: &str) -> GString {
 fn load(server: &mut Obj, session: &mut Obj) {
     let hooks = FLOW.own(server);
     if hooks & 64 != 0 {
-        server.call("_send_load_game", vslice![session]);
+        server.call("_send_load_game", vslice![*session]);
         return;
     }
     let info = obj(server, "games").map_or_else(VarDictionary::new, |mut games| {
         games.call("load_info", &[]).to()
     });
     if hooks & 128 != 0 {
-        server.call("_send_replicated_cvars", vslice![session]);
+        server.call("_send_replicated_cvars", vslice![*session]);
     } else {
         replicated::send(server, Some(session.clone()));
     }

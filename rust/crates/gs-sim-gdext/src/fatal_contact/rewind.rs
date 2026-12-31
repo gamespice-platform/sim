@@ -122,12 +122,12 @@ impl GSSimFcRewind {
         let rewind = if hooks & 5 != 0 {
             game.callable("_unlag_rewind")
         } else {
-            this.callable("rewind_game").bind(&vslice![game])
+            this.callable("rewind_game").bind(vslice![game])
         };
         let restore = if hooks & 2 != 0 {
             game.callable("_unlag_restore")
         } else {
-            this.callable("restore_game").bind(&vslice![game])
+            this.callable("restore_game").bind(vslice![game])
         };
         combat.set("rewind_fn", &rewind.to_variant());
         combat.set("restore_fn", &restore.to_variant());

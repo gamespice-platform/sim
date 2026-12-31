@@ -61,7 +61,7 @@ fn equip(player: &mut Script, id: &StringName, remote: bool, k: &Names) {
             .equip_held(player.clone(), id.clone(), remote);
         return;
     }
-    player.call(&k._equip_held, &vslice![id, remote]);
+    player.call(&k._equip_held, vslice![*id, remote]);
 }
 
 use crate::names::names;
@@ -266,9 +266,9 @@ impl GSSimFcHeld {
                 #[cfg(feature = "world_hold")]
                 crate::aw_world_ticks::set_ticking(&mut node, on);
                 #[cfg(not(feature = "world_hold"))]
-                node.call("set_ticking", &vslice![on]);
+                node.call("set_ticking", vslice![on]);
             } else {
-                held.call("set_ticking", &vslice![on]);
+                held.call("set_ticking", vslice![on]);
             }
         }
         let current = if yes(&player, &k.mirrored) {
@@ -833,7 +833,7 @@ fn fitting(player: &Script, id: &StringName) {
             port.bind_mut().fit_held(player.clone(), id.clone(), code);
             return;
         }
-        player.clone().call(&k._fit_held, &vslice![id, code]);
+        player.clone().call(&k._fit_held, vslice![*id, code]);
     }
 }
 

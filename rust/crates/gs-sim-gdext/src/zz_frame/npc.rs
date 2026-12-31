@@ -42,7 +42,7 @@ fn core(view: &Gd<Node3D>) -> Option<Gd<GSSimZombieView>> {
 
 fn fade(world: &mut Obj, view: &mut Gd<Node3D>, kind: &StringName) {
     let alpha = if WORLD.own(world) & 4 != 0 {
-        world.call("_alpha_of", vslice![kind]).to::<f64>()
+        world.call("_alpha_of", vslice![*kind]).to::<f64>()
     } else if let Some(config) = obj(world, "fade_config")
         && int(&config, "mutant_fade") == 1
         && (kind != "common" || int(&config, "common_fade") == 1)
@@ -230,7 +230,7 @@ fn leave(world: &mut Obj, key: i64, killed: bool, body: Option<Gd<Node3D>>) {
     if hide
         || death.as_ref().is_some_and(|death| {
             if WORLD.own(world) & 8 != 0 {
-                world.call("_ragdoll", vslice![view, death]).booleanize()
+                world.call("_ragdoll", vslice![view, *death]).booleanize()
             } else {
                 ragdoll::drop(world, &mut view, death)
             }

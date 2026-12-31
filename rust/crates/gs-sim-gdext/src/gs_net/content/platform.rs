@@ -27,7 +27,7 @@ pub(crate) fn service(name: &str) -> Option<Obj> {
 fn release(hub: &mut Obj, key: &GString) {
     let mut players = hub.get("_players").to::<VarDictionary>();
     let present = if HUB.own(hub) & 1 != 0 {
-        hub.call("player", vslice![key]).try_to::<Obj>().is_ok()
+        hub.call("player", vslice![*key]).try_to::<Obj>().is_ok()
     } else {
         players.contains_key(key)
     };
@@ -47,10 +47,10 @@ fn release(hub: &mut Obj, key: &GString) {
         if let Some(mut manager) = manager
             && manager.has_method("release")
         {
-            manager.call("release", vslice![key]);
+            manager.call("release", vslice![*key]);
         }
     }
-    hub.emit_signal("player_released", vslice![key]);
+    hub.emit_signal("player_released", vslice![*key]);
 }
 #[derive(GodotClass)]
 #[class(base=Node,init,tool)]

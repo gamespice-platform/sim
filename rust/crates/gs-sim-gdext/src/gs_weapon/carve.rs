@@ -85,7 +85,7 @@ fn centre(
 }
 pub(super) fn held(view: &mut Obj, art: &Obj) {
     if VIEW.own(view) & 1 != 0 {
-        view.call("_carve_magazine", &vslice![art]);
+        view.call("_carve_magazine", vslice![*art]);
         return;
     }
     stock(view, art, false);
@@ -128,11 +128,11 @@ fn stock(view: &mut Obj, art: &Obj, box_only: bool) -> Option<Aabb> {
             * area(&given).unwrap_or_else(|| centre(view, art, &weapon, &holder, &style, &rows))
     };
     let script = godot::tools::try_load::<Script>(SCRIPT).ok()?;
-    script.get("_boxes").call("set", &vslice![path, box_]);
-    script.get("_whole").call("set", &vslice![path, whole]);
+    script.get("_boxes").call("set", vslice![path, box_]);
+    script.get("_whole").call("set", vslice![path, whole]);
     if !box_only {
         if VIEW.own(view) & 2 != 0 {
-            view.call("_carve_at", &vslice![art, box_]);
+            view.call("_carve_at", vslice![*art, box_]);
         } else if let Some(mag) = carve(
             &weapon,
             &holder,
@@ -153,7 +153,7 @@ pub(super) fn watched(weapon: &Model, holder: &Model, art: &Obj) -> Option<Model
     let rows = crate::any_dict::element(&art.get("reload"));
     let box_ = script
         .get("_boxes")
-        .call("get", &vslice![path])
+        .call("get", vslice![path])
         .try_to::<Aabb>()
         .ok()
         .or_else(|| {
@@ -165,7 +165,7 @@ pub(super) fn watched(weapon: &Model, holder: &Model, art: &Obj) -> Option<Model
     }
     let whole = script
         .get("_whole")
-        .call("get", &vslice![path])
+        .call("get", vslice![path])
         .booleanize();
     carve(
         weapon,
@@ -207,7 +207,7 @@ fn carve(
 ) -> Option<Model> {
     let cache = godot::tools::try_load::<Script>(SCRIPT).ok()?.get("_cache");
     let meshes = meshes(weapon);
-    let entry = if let Ok(entry) = cache.call("get", &vslice![key]).try_to::<VarDictionary>() {
+    let entry = if let Ok(entry) = cache.call("get", vslice![key]).try_to::<VarDictionary>() {
         entry
     } else {
         let mut entry = VarDictionary::new();
@@ -218,7 +218,7 @@ fn carve(
                 entry.set(name.as_str(), &pair);
             }
         }
-        cache.call("set", &vslice![key, entry]);
+        cache.call("set", vslice![key, entry]);
         entry
     };
     let mut best = None;

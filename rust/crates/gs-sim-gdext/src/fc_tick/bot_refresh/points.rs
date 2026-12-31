@@ -155,7 +155,7 @@ pub(super) fn home(flag: &mut Obj) -> i64 {
 }
 pub(super) fn capture(other: &Obj, home: &Obj, team: i64, flags: &Variant) -> Option<Obj> {
     if FLAG.own(other) & 2 != 0 {
-        return as_object(&other.clone().call("capture_area_for", vslice![team, flags]));
+        return as_object(&other.clone().call("capture_area_for", vslice![team, *flags]));
     }
     let def = super::super::object(other, "def")?;
     if def.get("flag_capture_at_own_stand").booleanize() {

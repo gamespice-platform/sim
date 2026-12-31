@@ -34,7 +34,7 @@ fn point(r: &mut Reader) -> Vector3 {
 }
 fn say(bridge: &mut Obj, peer: i64, text: &GString) {
     if BRIDGE.own(bridge) & 1024 != 0 {
-        bridge.call("notice", vslice![peer, text]);
+        bridge.call("notice", vslice![peer, *text]);
         return;
     }
     let mut w = Writer::new();

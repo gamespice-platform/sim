@@ -85,11 +85,11 @@ pub(crate) fn prepare(audio: &mut Obj, kind: &StringName) {
         return;
     }
     if !AUDIO.extends(audio) || AUDIO.own(audio) & 64 != 0 {
-        audio.call("prepare_hit_cue", vslice![kind]);
+        audio.call("prepare_hit_cue", vslice![*kind]);
     } else if AUDIO.own(audio) & 2 != 0 {
-        audio.call("cue", vslice![kind, StringName::from("hurt")]);
+        audio.call("cue", vslice![*kind, StringName::from("hurt")]);
     } else if AUDIO.own(audio) & 32 != 0 {
-        cues.set(kind, &audio.call("_read_cues", vslice![kind]));
+        cues.set(kind, &audio.call("_read_cues", vslice![*kind]));
     } else {
         cues.set(kind, &read(audio, kind));
     }
@@ -97,7 +97,7 @@ pub(crate) fn prepare(audio: &mut Obj, kind: &StringName) {
 
 fn legacy(audio: &mut Obj, kind: &StringName, key: &StringName) -> StringName {
     if AUDIO.own(audio) & 16 != 0 {
-        return audio.call("_legacy", vslice![kind, key]).to();
+        return audio.call("_legacy", vslice![*kind, *key]).to();
     }
     match key.to_string().as_str() {
         "idle" => StringName::from("moan"),
@@ -113,7 +113,7 @@ fn legacy(audio: &mut Obj, kind: &StringName, key: &StringName) -> StringName {
 
 fn cue(audio: &mut Obj, kind: &StringName, key: &StringName) -> StringName {
     if !AUDIO.extends(audio) || AUDIO.own(audio) & 2 != 0 {
-        return audio.call("cue", vslice![kind, key]).to();
+        return audio.call("cue", vslice![*kind, *key]).to();
     }
     prepare(audio, kind);
     let current = audio
@@ -144,7 +144,7 @@ fn cue(audio: &mut Obj, kind: &StringName, key: &StringName) -> StringName {
 
 pub(crate) fn at(audio: &mut Obj, id: &StringName, point: Vector3, volume: f64) -> i64 {
     if !AUDIO.extends(audio) || AUDIO.own(audio) & 4 != 0 {
-        return audio.call("at", vslice![id, point, volume]).to();
+        return audio.call("at", vslice![*id, point, volume]).to();
     }
     let Some(mut manager) = obj(audio, "manager") else {
         return 0;
@@ -157,7 +157,7 @@ pub(crate) fn at(audio: &mut Obj, id: &StringName, point: Vector3, volume: f64) 
     {
         return desk.bind().play_at(id, point, volume, 1.);
     }
-    manager.call("play_at", vslice![id, point, volume]).to()
+    manager.call("play_at", vslice![*id, point, volume]).to()
 }
 
 pub(crate) fn play(
@@ -170,9 +170,9 @@ pub(crate) fn play(
 ) -> i64 {
     if !AUDIO.extends(audio) || AUDIO.own(audio) & (if voice { 8 } else { 1 }) != 0 {
         return if voice {
-            audio.call("special_voice", vslice![kind, point]).to()
+            audio.call("special_voice", vslice![*kind, point]).to()
         } else {
-            audio.call("cue_at", vslice![kind, key, point, volume]).to()
+            audio.call("cue_at", vslice![*kind, *key, point, volume]).to()
         };
     }
     let id = cue(audio, kind, key);

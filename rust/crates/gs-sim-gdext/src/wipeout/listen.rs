@@ -77,7 +77,7 @@ fn play_at(audio: &mut Obj, manager: Option<&Obj>, id: &StringName, at: Vector3)
     {
         return desk.bind().play_at(id, at, 1., 1.) > 0;
     }
-    audio.call("play_at_point", vslice![id, at]).booleanize()
+    audio.call("play_at_point", vslice![*id, at]).booleanize()
 }
 
 /// One weapon use at `at`, by `ZeeWeaponNet`'s kind number.

@@ -365,7 +365,7 @@ impl GSSimMedievalHeld {
     #[func]
     fn loosed(&self, charge: f64, mut view: Gd<Node3D>) {
         if HELD.own(&view) & 8 != 0 {
-            view.call("_on_loosed", &vslice![charge]);
+            view.call("_on_loosed", vslice![charge]);
         } else {
             events::loosed(view, charge);
         }
@@ -374,7 +374,7 @@ impl GSSimMedievalHeld {
     #[func]
     fn cue(&self, cue: StringName, mut view: Gd<Node3D>) {
         if HELD.own(&view) & 16 != 0 {
-            view.call("_on_cue", &vslice![cue]);
+            view.call("_on_cue", vslice![cue]);
         } else {
             events::cue(view, cue);
         }

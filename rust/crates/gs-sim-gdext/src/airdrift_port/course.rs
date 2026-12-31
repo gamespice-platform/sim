@@ -181,7 +181,7 @@ impl GSSimAirdriftCourse {
         crate::calls::hit("GSSimAirdriftCourse.hurt");
         KEYS.with(|k| {
             let event = if MECHANICS.own(&mechanics) != 0 {
-                mechanics.call(&k.simulate, &vslice![&rider, &motor, &state, delta])
+                mechanics.call(&k.simulate, vslice![rider, motor, state, delta])
             } else {
                 let made = held::<Object>(&mechanics, &k._course).or_else(|| {
                     let made = mechanics.call(&k.make_course, &[]).try_to::<Obj>().ok()?;
@@ -191,7 +191,7 @@ impl GSSimAirdriftCourse {
                 let Some(mut course) = made else {
                     return i64::from(EVENT_NONE);
                 };
-                course.call(&k.ride, &vslice![&mechanics, &rider, &motor, &state, delta])
+                course.call(&k.ride, vslice![mechanics, rider, motor, state, delta])
             };
             if event.try_to::<i64>().unwrap_or_default() == HURT {
                 EVENT_PIT

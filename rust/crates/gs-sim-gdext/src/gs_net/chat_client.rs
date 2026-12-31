@@ -139,7 +139,7 @@ fn policy(client: &mut Obj, wire: &VarDictionary) {
 }
 fn muted(client: &mut Obj, message: &Obj) -> bool {
     if CLIENT.own(client) & 2 != 0 {
-        return client.call("_self_muted", vslice![message]).booleanize();
+        return client.call("_self_muted", vslice![*message]).booleanize();
     }
     let name = message.get("sender_name").stringify();
     if !client.get("use_self_mute").booleanize()
@@ -247,7 +247,7 @@ fn mark(client: &mut Obj, key: &StringName) {
         return;
     }
     client.get("_unread").to::<VarDictionary>().set(key, 0i64);
-    client.emit_signal("unread_changed", vslice![key, 0i64]);
+    client.emit_signal("unread_changed", vslice![*key, 0i64]);
 }
 #[derive(GodotClass)]
 #[class(base=Node,init,tool)]

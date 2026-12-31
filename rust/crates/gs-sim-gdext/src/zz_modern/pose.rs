@@ -172,7 +172,7 @@ pub(super) fn set_weapon(
     static POSE: crate::stock::Stock =
         crate::stock::Stock::new("zz_weapon_pose.gd", &["set_weapon"]);
     if !POSE.extends(pose) || POSE.own(pose) != 0 {
-        pose.call("set_weapon", &vslice![id]);
+        pose.call("set_weapon", vslice![*id]);
         return;
     }
     let entry = art::row(source, id);

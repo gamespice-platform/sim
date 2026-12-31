@@ -247,7 +247,7 @@ fn edited(map: &mut Obj, seat: i64) -> Option<(Vector3, f64)> {
 
 pub(crate) fn start(map: &mut Obj, side: &GString, seat: i64) -> (Vector3, f64) {
     if !MAP.extends(map) || MAP.own(map) & 1 != 0 {
-        let spot = map.call("spawn", vslice![side, seat]).to::<AnyArray>();
+        let spot = map.call("spawn", vslice![*side, seat]).to::<AnyArray>();
         return (spot.at(0).to(), float(&spot.at(1)));
     }
     if let Some((at, yaw)) = edited(map, seat) {
@@ -286,11 +286,11 @@ pub(crate) fn start(map: &mut Obj, side: &GString, seat: i64) -> (Vector3, f64) 
 
 pub(crate) fn named(map: &mut Obj, name: &GString) -> Option<Gd<Node3D>> {
     if !MAP.extends(map) || MAP.own(map) & 16 != 0 {
-        return map.call("moving_node_named", vslice![name]).try_to().ok();
+        return map.call("moving_node_named", vslice![*name]).try_to().ok();
     }
     if let Some(mut mechanics) = obj(map, "mechanics") {
         if !MECH.extends(&mechanics) || MECH.own(&mechanics) & 2 != 0 {
-            if let Ok(node) = mechanics.call("node_named", vslice![name]).try_to() {
+            if let Ok(node) = mechanics.call("node_named", vslice![*name]).try_to() {
                 return Some(node);
             }
         } else {

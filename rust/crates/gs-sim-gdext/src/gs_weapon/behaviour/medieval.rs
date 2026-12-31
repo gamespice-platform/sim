@@ -33,7 +33,7 @@ fn param(def: &Obj, name: &str, fallback: f64) -> f64 {
     if DEF.own(def) != 0 {
         return def
             .clone()
-            .call("param_float", &vslice![StringName::from(name), fallback])
+            .call("param_float", vslice![StringName::from(name), fallback])
             .to();
     }
     def.get("params")
@@ -67,7 +67,7 @@ fn tune(behaviour: &Obj, key: &str, fallback: f64) -> f64 {
 
 fn event(out: &mut Obj, row: VarDictionary) {
     if OUTCOME.own(out) != 0 {
-        out.call("add_event", &vslice![row]);
+        out.call("add_event", vslice![row]);
     } else {
         out.get("events").to::<Array<VarDictionary>>().push(&row);
     }

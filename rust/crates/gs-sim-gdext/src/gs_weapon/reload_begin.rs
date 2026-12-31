@@ -28,7 +28,7 @@ pub(super) fn style(art: &Obj, zee: bool) -> StringName {
         .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
     let path = if zee { ZEE } else { AW };
     if hand_model::constant(path, "STYLES")
-        .call("has", &vslice![named])
+        .call("has", vslice![named])
         .booleanize()
     {
         return named;
@@ -262,7 +262,7 @@ fn begin_stock(
     };
     let seat = own.as_ref().map(|own| {
         let relative = if AW_VIEW.own(view) & 2 != 0 {
-            view.call("_in_holder", &vslice![own]).to::<Transform3D>()
+            view.call("_in_holder", vslice![*own]).to::<Transform3D>()
         } else {
             aw_dress::relative(own, &holder)
         };
@@ -367,9 +367,9 @@ pub(super) fn begin(view: &mut Obj, left: i64, magazine: i64, share: f64, second
     let hooks = if zee { &ZEE_VIEW } else { &AW_VIEW };
     if !hooks.extends(view) || hooks.own(view) & 1 != 0 {
         if zee {
-            view.call("on_reload_begin", &vslice![left, magazine, share]);
+            view.call("on_reload_begin", vslice![left, magazine, share]);
         } else {
-            view.call("on_reload_begin", &vslice![left, magazine, share, seconds]);
+            view.call("on_reload_begin", vslice![left, magazine, share, seconds]);
         }
         return;
     }

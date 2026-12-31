@@ -255,7 +255,7 @@ pub(in crate::gs_weapon) fn measure(model: &mut Obj, art: &Obj) -> Vector3 {
             super::distance_for(art)
         } else {
             provider
-                .call("muzzle_distance", &vslice![art.get("model_path"), forward])
+                .call("muzzle_distance", vslice![art.get("model_path"), forward])
                 .to()
         };
     }
@@ -290,7 +290,7 @@ pub(in crate::gs_weapon) fn shadows(model: &mut Obj) {
 pub(in crate::gs_weapon) fn set(model: &mut Obj, fit: Option<Obj>, world: bool) {
     let hooks = if world { &WORLD } else { &VIEW };
     if !hooks.extends(model) || hooks.own(model) & 1 != 0 {
-        model.call("set_fitting", &vslice![fit]);
+        model.call("set_fitting", vslice![fit]);
         return;
     }
     stock_set(model, fit, world)
@@ -340,7 +340,7 @@ fn stock_set(model: &mut Obj, fit: Option<Obj>, world: bool) {
         return;
     }
     let muzzle = if hooks & 4 != 0 {
-        model.call("_measure_muzzle", &vslice![art]).to()
+        model.call("_measure_muzzle", vslice![art]).to()
     } else {
         measure(model, &art)
     };

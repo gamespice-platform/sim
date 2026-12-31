@@ -59,7 +59,7 @@ fn connect(owner: &mut Obj, signal: &str, callback: Callable) {
 fn held(rig: &Obj, number: i64) -> Option<Obj> {
     let mut arsenal = rig.get("arsenal").try_to::<Obj>().ok()?;
     if ARSENAL.own(&arsenal) & 1 != 0 {
-        return arsenal.call("slot_at", &vslice![number]).try_to().ok();
+        return arsenal.call("slot_at", vslice![number]).try_to().ok();
     }
     inventory::front(&arsenal, number)
 }
@@ -97,19 +97,19 @@ fn play(rig: &mut Obj, id: &StringName, action: sounds::Handling) {
 fn reload_sound(rig: &mut Obj, id: &StringName, stage: &str) {
     let stage = StringName::from(stage);
     if own(rig) & 128 != 0 {
-        rig.call("_reload_sound", &vslice![stage, id]);
+        rig.call("_reload_sound", vslice![stage, *id]);
         return;
     }
     if !playing(rig) {
         return;
     }
-    rig.emit_signal("reload_sound", &vslice![stage]);
+    rig.emit_signal("reload_sound", vslice![stage]);
     play(rig, id, sounds::Handling::Reload(stage));
 }
 
 fn motion(rig: &mut Obj, def: &Obj, space: i64) -> i64 {
     if own(rig) & 64 != 0 {
-        return rig.call("reload_motion_ticks", &vslice![def, space]).to();
+        return rig.call("reload_motion_ticks", vslice![*def, space]).to();
     }
     motion_stock(rig, def, space)
 }
@@ -191,7 +191,7 @@ impl GSSimRigHooks {
                 && let Ok(mut view) = rig.get("_view").try_to::<Obj>()
             {
                 let share = if own(&rig) & 256 != 0 {
-                    rig.call("reload_start_share", &vslice![def, space]).to()
+                    rig.call("reload_start_share", vslice![def, space]).to()
                 } else if by_round {
                     let start = def.get("reload_start_ticks").to::<i64>();
                     let total = start + def.get("reload_ticks").to::<i64>() * space.max(1);
@@ -202,7 +202,7 @@ impl GSSimRigHooks {
                 #[cfg(feature = "world_hold")]
                 super::reload_begin::begin(&mut view, left, magazine, share, 0.0, true);
                 #[cfg(not(feature = "world_hold"))]
-                view.call("on_reload_begin", &vslice![left, magazine, share]);
+                view.call("on_reload_begin", vslice![left, magazine, share]);
             }
             return;
         }
@@ -233,7 +233,7 @@ impl GSSimRigHooks {
             #[cfg(not(feature = "world_hold"))]
             view.call(
                 "on_reload_begin",
-                &vslice![left, magazine, start as f64 / ticks as f64, seconds],
+                vslice![left, magazine, start as f64 / ticks as f64, seconds],
             );
             cued = if !VIEW.extends(&view) || VIEW.own(&view) & 1 != 0 {
                 view.call("has_reload_cues", &[]).booleanize()
@@ -274,7 +274,7 @@ impl GSSimRigHooks {
         let stored = rig.get("_cue_weapon");
         let id = definition(current(&rig)).map_or_else(|| stored.to(), |def| def.get("id").to());
         play(&mut rig, &id, sounds::Handling::Cue(cue.clone(), db));
-        rig.emit_signal("reload_cue_played", &vslice![cue, stored]);
+        rig.emit_signal("reload_cue_played", vslice![cue, stored]);
     }
 
     #[func]
@@ -291,7 +291,7 @@ impl GSSimRigHooks {
         } else {
             sounds::mode(&id)
         };
-        rig.emit_signal("mode_click", &vslice![click]);
+        rig.emit_signal("mode_click", vslice![click]);
         play(&mut rig, &id, sounds::Handling::Mode(click));
     }
 

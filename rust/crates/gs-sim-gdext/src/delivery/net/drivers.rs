@@ -32,7 +32,7 @@ fn damage(model: &mut Obj) -> VarDictionary {
 }
 fn trailer(bridge: &mut Obj, driver: &Obj) -> VarDictionary {
     if WIRE.own(bridge) & 512 != 0 {
-        return bridge.call("_trailer_state", vslice![driver]).to();
+        return bridge.call("_trailer_state", vslice![*driver]).to();
     }
     let Some(trailer) = obj(driver, "trailer") else {
         return VarDictionary::new();
@@ -48,7 +48,7 @@ fn trailer(bridge: &mut Obj, driver: &Obj) -> VarDictionary {
 }
 pub(super) fn body(bridge: &mut Obj, key: &StringName) -> VarDictionary {
     if WIRE.own(bridge) & 1 != 0 {
-        return bridge.call("_driver_body", vslice![key]).to();
+        return bridge.call("_driver_body", vslice![*key]).to();
     }
     let Some(driver) = driver(bridge, key) else {
         return VarDictionary::new();
@@ -81,7 +81,7 @@ pub(super) fn body(bridge: &mut Obj, key: &StringName) -> VarDictionary {
 }
 pub(super) fn publish(bridge: &mut Obj, key: &StringName) {
     if WIRE.own(bridge) & 2 != 0 {
-        bridge.call("_broadcast_driver", vslice![key]);
+        bridge.call("_broadcast_driver", vslice![*key]);
         return;
     }
     let data = body(bridge, key);
@@ -91,7 +91,7 @@ pub(super) fn publish(bridge: &mut Obj, key: &StringName) {
 }
 pub(super) fn place(bridge: &mut Obj, key: &StringName) {
     if WIRE.own(bridge) & 4 != 0 {
-        bridge.call("_send_place", vslice![key]);
+        bridge.call("_send_place", vslice![*key]);
         return;
     }
     let Some(driver) = driver(bridge, key).filter(|d| d.get("on_foot").booleanize()) else {
@@ -128,7 +128,7 @@ fn at(row: &AnyArray, start: usize) -> Vector3 {
 }
 pub(super) fn damaged(bridge: &mut Obj, key: &StringName, event: &VarDictionary) {
     if WIRE.own(bridge) & 8 != 0 {
-        bridge.call("_on_truck_damaged", vslice![key, event]);
+        bridge.call("_on_truck_damaged", vslice![*key, *event]);
         return;
     }
     let Some(driver) = driver(bridge, key) else {
@@ -209,7 +209,7 @@ fn apply_state(breakage: &mut Obj, state: VarDictionary, velocities: VarDictiona
 }
 fn trailer_state(bridge: &mut Obj, trailer: &Obj, data: &VarDictionary) {
     if WIRE.own(bridge) & 1024 != 0 {
-        bridge.call("_apply_trailer_state", vslice![trailer, data]);
+        bridge.call("_apply_trailer_state", vslice![*trailer, *data]);
         return;
     }
     let Some(mut breakage) = obj(trailer, "breakage") else {
@@ -465,7 +465,7 @@ pub(super) fn apply(bridge: &mut Obj, kind: i64, data: &VarDictionary) {
         _ => (64, "_apply_bridge"),
     };
     if WIRE.own(bridge) & mask != 0 {
-        bridge.call(name, vslice![data]);
+        bridge.call(name, vslice![*data]);
         return;
     }
     match kind {

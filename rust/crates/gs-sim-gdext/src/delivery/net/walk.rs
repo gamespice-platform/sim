@@ -104,7 +104,7 @@ fn move_to(driver: &mut Obj, at: Vector3, yaw: f64) {
 }
 pub(super) fn place(game: &mut Obj, driver: &mut Obj, at: Transform3D) {
     if GAME.own(game) & 4 != 0 {
-        game.call("_put_on_foot", vslice![driver, at]);
+        game.call("_put_on_foot", vslice![*driver, at]);
         return;
     }
     driver.set("on_foot", &true.to_variant());
@@ -113,7 +113,7 @@ pub(super) fn place(game: &mut Obj, driver: &mut Obj, at: Transform3D) {
 }
 pub(crate) fn walk_player(game: &mut Obj, key: &StringName, at: Vector3, yaw: f64) -> bool {
     if GAME.own(game) & 1 != 0 {
-        return game.call("walk", vslice![key, at, yaw]).booleanize();
+        return game.call("walk", vslice![*key, at, yaw]).booleanize();
     }
     let Some(mut driver) = dict(game, "drivers")
         .get(key)

@@ -108,7 +108,7 @@ pub(crate) fn attach(bridge: &mut Obj, player: &Obj, peer: i64) -> Option<Obj> {
     let stock = stock(bridge);
     if stock.own(bridge) & 1 != 0 {
         return bridge
-            .call("_build_entity", vslice![player, peer])
+            .call("_build_entity", vslice![*player, peer])
             .try_to()
             .ok();
     }
@@ -633,7 +633,7 @@ pub(crate) fn register_toys(bridge: &mut Obj) -> PackedByteArray {
 /// A map that is dropped says so: a client a format behind gets no map and a line, not a map with holes.
 fn map_warn(text: &str, more: &VarDictionary) {
     if let Some(mut log) = crate::zz_tick::global("GSLog") {
-        log.call("warn", vslice!["net", text, more]);
+        log.call("warn", vslice!["net", text, *more]);
     }
 }
 pub(crate) fn map_packets(bridge: &Obj, part: i64) -> Option<VarArray> {

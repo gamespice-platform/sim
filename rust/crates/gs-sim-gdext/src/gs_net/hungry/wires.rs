@@ -117,7 +117,7 @@ fn entity(bridge: &mut Obj, piece: Option<&Obj>, peer: i64) -> Option<Obj> {
 fn build(bridge: &mut Obj, piece: &Obj, peer: i64) -> Option<Obj> {
     if CLIENT.own(bridge) & 32 != 0 {
         return bridge
-            .call("_build_piece_entity", vslice![piece, peer])
+            .call("_build_piece_entity", vslice![*piece, peer])
             .try_to()
             .ok();
     }

@@ -38,7 +38,7 @@ fn player_for(call: &Callable, id: i64) -> Option<Obj> {
     {
         return crate::fc_tick::who::player_of(&mut game, id);
     }
-    call.call(&vslice![id]).try_to().ok()
+    call.call(vslice![id]).try_to().ok()
 }
 
 fn ids_of(call: &Callable) -> Variant {
@@ -503,9 +503,9 @@ impl<'a> Pass<'a> {
         }
         #[cfg(feature = "motor")]
         let answer = crate::fc_server::near::knife_ids(&near_ids, still.clone(), reach)
-            .unwrap_or_else(|| near_ids.call(&vslice![still, reach]));
+            .unwrap_or_else(|| near_ids.call(vslice![still, reach]));
         #[cfg(not(feature = "motor"))]
-        let answer = near_ids.call(&vslice![still, reach]);
+        let answer = near_ids.call(vslice![still, reach]);
         if !answer.is_nil() {
             self.near = Some(self.gather(&id_list(&answer)));
         }

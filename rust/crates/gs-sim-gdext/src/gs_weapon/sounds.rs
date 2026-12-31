@@ -301,12 +301,12 @@ fn reload(
 
 fn fallback(fx: &mut Gd<Node3D>, id: &StringName, at: Vector3, action: Handling) {
     match action {
-        Handling::Reload(stage) => fx.call("play_reload", &vslice![stage, at, id]),
-        Handling::Cue(cue, db) => fx.call("play_cue", &vslice![cue, at, db, id]),
-        Handling::Mode(_) => fx.call("play_mode_click", &vslice![at, id]),
-        Handling::Dry => fx.call("play_dry", &vslice![at, id]),
-        Handling::Equip(thrown) => fx.call("play_equip", &vslice![at, thrown, id]),
-        Handling::Shell => fx.call("play_reload_shell", &vslice![at, id]),
+        Handling::Reload(stage) => fx.call("play_reload", vslice![stage, at, *id]),
+        Handling::Cue(cue, db) => fx.call("play_cue", vslice![cue, at, db, *id]),
+        Handling::Mode(_) => fx.call("play_mode_click", vslice![at, *id]),
+        Handling::Dry => fx.call("play_dry", vslice![at, *id]),
+        Handling::Equip(thrown) => fx.call("play_equip", vslice![at, thrown, *id]),
+        Handling::Shell => fx.call("play_reload_shell", vslice![at, *id]),
     };
 }
 
@@ -396,7 +396,7 @@ fn stock_play(fx: &mut Gd<Node3D>, id: &StringName, at: Vector3, action: Handlin
     };
     let falloff = StringName::from("handling");
     if FX.own(fx) & 64 != 0 {
-        fx.call("_play", &vslice![stream, at, db, falloff]);
+        fx.call("_play", vslice![stream, at, db, falloff]);
     } else {
         GSSimShotFrame::voice(frame, fx.clone(), stream, at, db, falloff)
     }
@@ -432,7 +432,7 @@ fn stop_flashes_stock(fx: &mut Obj) {
 
 pub(super) fn spin(fx: &mut Obj, part: &StringName, at: Vector3) {
     if !FX.extends(fx) || FX.own(fx) & 512 != 0 {
-        fx.call("play_spin", &vslice![part, at]);
+        fx.call("play_spin", vslice![*part, at]);
         return;
     }
     stock_spin(fx, part, at)
@@ -472,7 +472,7 @@ fn stock_spin(fx: &mut Obj, part: &StringName, at: Vector3) {
         fx.set("_spin_voice", &voice.to_variant());
         voice
     };
-    fx.emit_signal("heard", &vslice![stream]);
+    fx.emit_signal("heard", vslice![stream]);
     voice.set_bus(&fx.get("bus").to::<StringName>());
     voice.set_stream(&stream);
     voice.set_volume_db((fx.get("volume_db").to::<f64>() - 6.0) as f32);

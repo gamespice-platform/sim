@@ -334,7 +334,7 @@ pub(crate) fn input(
                 if stock(&BARRIER, &barrier) {
                     aim(io, &mut barrier, team);
                 } else {
-                    barrier.call("aim", &vslice![io, team]);
+                    barrier.call("aim", vslice![*io, team]);
                 }
             }
         }
@@ -400,7 +400,7 @@ pub(crate) fn input(
                 let hold = value(node, "wait", 10.0);
                 if value(node, "spawnflags", 0.0) as i64 & 8 == 0 && hold > 0.0 {
                     if IO.own(io) != 0 {
-                        io.call("schedule_self", &vslice![node, "_endview", "", hold]);
+                        io.call("schedule_self", vslice![*node, "_endview", "", hold]);
                     } else {
                         crate::map_queue::schedule(
                             io,
@@ -671,7 +671,7 @@ pub(crate) fn view(node: &Obj, key: &str) -> bool {
         if let Ok(mut model) = node.get("node").try_to::<Gd<StaticBody3D>>() {
             let bits = if flag(node, "alive") && flag(node, "enabled") {
                 node.get("layer_of")
-                    .call("get", &vslice![node.get("stops"), 0i64])
+                    .call("get", vslice![node.get("stops"), 0i64])
                     .try_to()
                     .unwrap_or_default()
             } else {

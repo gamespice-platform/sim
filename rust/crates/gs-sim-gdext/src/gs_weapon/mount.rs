@@ -145,7 +145,7 @@ fn lift_stock(model: &Obj) {
 }
 pub(super) fn seated(model: &mut Model, art: &Obj) {
     if WORLD.own(model) & 4 != 0 {
-        model.call("_build_seated", &vslice![art]);
+        model.call("_build_seated", vslice![*art]);
         return;
     }
     seated_stock(model, art)
@@ -200,7 +200,7 @@ pub(super) fn first(view: &mut Obj, art: &Obj) {
         let at = Transform3D::new(Basis::IDENTITY, node.get_position());
         if VIEW.own(view) & 2 != 0 {
             let Ok(part) = view
-                .call("_add_built", &vslice![node, at])
+                .call("_add_built", vslice![node, at])
                 .try_to::<Model>()
             else {
                 return;

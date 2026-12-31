@@ -154,7 +154,7 @@ fn land(body: &mut Gd<Node3D>, limb: &StringName, shot: &Obj, height: f64, amoun
         gore.set("hit_style", &style(shot).to_variant());
     }
     if !LIMBS.extends(&limbs) || LIMBS.own(&limbs) & 2 != 0 {
-        limbs.call("hit_limb", vslice![limb, point, amount, impulse]);
+        limbs.call("hit_limb", vslice![*limb, point, amount, impulse]);
     } else {
         npc_limbs::hit(&mut limbs, limb, point, amount, impulse);
     }
@@ -210,7 +210,7 @@ fn hit(horde: &mut Obj, shot: &Obj) {
         .and_then(|def| dict(&def, "meta").get("height"))
         .map_or(1.75, |v| float(&v));
     let amount = if HORDE.own(horde) & 2 != 0 {
-        float(&horde.call("limb_damage", vslice![npc, shot]))
+        float(&horde.call("limb_damage", vslice![npc, *shot]))
     } else {
         damage(horde, &npc, shot)
     };

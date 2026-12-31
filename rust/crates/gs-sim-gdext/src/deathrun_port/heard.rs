@@ -46,7 +46,7 @@ fn play(audio: &mut Obj, id: &StringName, at: Vector3) {
         desk.bind().play_at(id, at, 1., 1.);
         return;
     }
-    audio.call("play_at_point", vslice![id, at]);
+    audio.call("play_at_point", vslice![*id, at]);
 }
 
 fn weapon(client: &Obj, at: Vector3, kind: i64) {
@@ -86,11 +86,11 @@ fn known(player: &mut Obj, id: &StringName) -> (i64, StringName) {
         .call("weapon_catalogue", &[])
         .try_to::<Obj>()
         .ok()
-        .and_then(|mut all| all.call("get_def", vslice![id]).try_to::<Obj>().ok())
+        .and_then(|mut all| all.call("get_def", vslice![*id]).try_to::<Obj>().ok())
         .map_or(-1, |def| whole(&def, "slot"));
     let gear = try_load::<Script>("res://addons/gs_audio/core/gs_audio_stock.gd")
         .ok()
-        .map(|mut stock| stock.call("gear_of_weapon", vslice![id]).stringify())
+        .map(|mut stock| stock.call("gear_of_weapon", vslice![*id]).stringify())
         .unwrap_or_default();
     let found = (slot, StringName::from(&gear));
     KNOWN.with_borrow_mut(|k| k.insert(id.clone(), found.clone()));

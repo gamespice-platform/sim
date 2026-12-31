@@ -17,7 +17,7 @@ fn class(classes: &mut Obj, key: &GString) -> StringName {
         &["apply_pending", "class_of", "_refusal", "force"],
     );
     if !stock(&MANAGER, classes) {
-        return classes.call("apply_pending", vslice![key]).to();
+        return classes.call("apply_pending", vslice![*key]).to();
     }
     let mut pending = classes.get("_pending").to::<VarDictionary>();
     let mut current = classes.get("_current").to::<VarDictionary>();
@@ -28,11 +28,11 @@ fn class(classes: &mut Obj, key: &GString) -> StringName {
         return old;
     };
     let why = classes
-        .call("_refusal", vslice![key, wanted])
+        .call("_refusal", vslice![*key, wanted])
         .to::<GString>();
     if !why.is_empty() {
         pending.remove(key);
-        classes.emit_signal("class_refused", vslice![key, wanted, why]);
+        classes.emit_signal("class_refused", vslice![*key, wanted, why]);
         return old;
     }
     if !flag(classes, "authoritative") {
@@ -42,7 +42,7 @@ fn class(classes: &mut Obj, key: &GString) -> StringName {
     let new = wanted.to::<StringName>();
     if new != old {
         current.set(key, &new);
-        classes.emit_signal("class_changed", vslice![key, old, new]);
+        classes.emit_signal("class_changed", vslice![*key, old, new]);
     }
     new
 }
@@ -55,7 +55,7 @@ fn definition(classes: &mut Obj, key: &GString) -> Option<Obj> {
     );
     let cat = obj(classes, "catalogue")?;
     if !stock(&MANAGER, classes) || !stock(&CAT, &cat) || !flag(&cat, "_built") {
-        return classes.call("def_of", vslice![key]).try_to().ok();
+        return classes.call("def_of", vslice![*key]).try_to().ok();
     }
     let id = classes.get("_current").to::<VarDictionary>().get(key)?;
     cat.get("_by_id")
@@ -112,7 +112,7 @@ fn movement(player: &mut Obj, def: &Obj) {
     if stock(&PLAYER, player) {
         stock_movement(player, def);
     } else {
-        player.call("apply_class_movement", vslice![def]);
+        player.call("apply_class_movement", vslice![*def]);
     }
 }
 
@@ -284,7 +284,7 @@ fn numbers(
 ) {
     static STACK: Stock = Stock::new("fc_player_stack.gd", &["apply_class_numbers"]);
     if !stock(&STACK, stack) {
-        stack.call("apply_class_numbers", vslice![player]);
+        stack.call("apply_class_numbers", vslice![*player]);
         return;
     }
     let def = definition(classes, key);
@@ -308,7 +308,7 @@ fn numbers(
 fn alive(roster: &mut Obj, key: &GString) {
     static ROSTER: Stock = Stock::new("gs_player_roster.gd", &["get_record", "set_alive"]);
     if !stock(&ROSTER, roster) || !flag(roster, "authoritative") {
-        roster.call("set_alive", vslice![key, true]);
+        roster.call("set_alive", vslice![*key, true]);
         return;
     }
     let Some(mut record) = roster
@@ -325,7 +325,7 @@ fn alive(roster: &mut Obj, key: &GString) {
             "spawn_count",
             &(whole(&record, "spawn_count") + 1).to_variant(),
         );
-        roster.emit_signal("alive_changed", vslice![key, true]);
+        roster.emit_signal("alive_changed", vslice![*key, true]);
     }
 }
 
@@ -336,8 +336,8 @@ fn finish(spectate: &mut Obj, key: &GString) {
         return;
     };
     if !stock(&TEAM, spectate) || !stock(&MANAGER, &host) {
-        if spectate.call("is_spectating", vslice![key]).booleanize() {
-            spectate.call("end", vslice![key]);
+        if spectate.call("is_spectating", vslice![*key]).booleanize() {
+            spectate.call("end", vslice![*key]);
         }
         return;
     }
@@ -345,7 +345,7 @@ fn finish(spectate: &mut Obj, key: &GString) {
     if crate::spectate::manager::view(&mut host, key, false).is_some_and(|v| whole(&v, "mode") != 0)
     {
         crate::spectate::stop(&mut host, key, false);
-        spectate.emit_signal("ended", vslice![key]);
+        spectate.emit_signal("ended", vslice![*key]);
     }
 }
 

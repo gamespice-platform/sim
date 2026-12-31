@@ -471,11 +471,11 @@ pub(super) fn compose(
     let hooks = if zee { &ZEE_HOOKS } else { &AW_HOOKS };
     if hooks.own(seq) & 1 != 0 {
         if zee {
-            seq.call("compose", &vslice![art, anchors, magazine, left, share]);
+            seq.call("compose", vslice![*art, anchors, magazine, left, share]);
         } else {
             seq.call(
                 "compose",
-                &vslice![art, anchors, magazine, left, share, seconds],
+                vslice![*art, anchors, magazine, left, share, seconds],
             );
         }
         return;
@@ -559,7 +559,7 @@ fn stock(
     match style.to_string().as_str() {
         "magazine" | "pistol" | "cell" => {
             if hooks_for(zee).own(seq) & 16 != 0 {
-                seq.call("_magazine", &vslice![part, style == "pistol"]);
+                seq.call("_magazine", vslice![part, style == "pistol"]);
             } else {
                 Plan::new(seq, zee).magazine(part, style == "pistol");
             }
@@ -567,7 +567,7 @@ fn stock(
         "revolver" => {
             seq.set("ejected", &ejected.to_variant());
             if hooks_for(zee).own(seq) & 32 != 0 {
-                seq.call("_revolver", &vslice![ejected, missing]);
+                seq.call("_revolver", vslice![ejected, missing]);
             } else {
                 Plan::new(seq, zee).revolver(ejected, missing);
             }
@@ -576,7 +576,7 @@ fn stock(
             seq.set("ejected", &ejected.to_variant());
             seq.set("loaded", &loaded.to_variant());
             if hooks_for(zee).own(seq) & 64 != 0 {
-                seq.call("_launcher", &vslice![ejected, loaded]);
+                seq.call("_launcher", vslice![ejected, loaded]);
             } else {
                 Plan::new(seq, zee).launcher(ejected, loaded);
             }
@@ -585,7 +585,7 @@ fn stock(
             seq.set("ejected", &0i64.to_variant());
             seq.set("loaded", &missing.to_variant());
             if hooks_for(zee).own(seq) & 1024 != 0 {
-                seq.call("_rocket_muzzle", &vslice![missing]);
+                seq.call("_rocket_muzzle", vslice![missing]);
             } else {
                 Plan::new(seq, zee).rocket(missing);
             }
@@ -604,7 +604,7 @@ fn stock(
         "tube" => {
             seq.set("loaded", &missing.to_variant());
             if hooks_for(zee).own(seq) & 128 != 0 {
-                seq.call("_tube", &vslice![missing, share]);
+                seq.call("_tube", vslice![missing, share]);
             } else {
                 Plan::new(seq, zee).tube(missing, share);
             }
@@ -617,14 +617,14 @@ fn stock(
             if hooks_for(zee).own(seq) & 256 == 0 {
                 Plan::new(seq, zee).bolt(clips, part);
             } else if zee {
-                seq.call("_bolt", &vslice![clips]);
+                seq.call("_bolt", vslice![clips]);
             } else {
-                seq.call("_bolt", &vslice![clips, part]);
+                seq.call("_bolt", vslice![clips, part]);
             }
         }
         "belt" => {
             if hooks_for(zee).own(seq) & 512 != 0 {
-                seq.call("_belt", &vslice![left > 0]);
+                seq.call("_belt", vslice![left > 0]);
             } else {
                 Plan::new(seq, zee).belt(left > 0);
             }

@@ -10,7 +10,7 @@ static AVATAR: Stock = Stock::new("gs_avatar.gd", &["part_in", "filled_slots"]);
 /// The part in `slot`, empty for none.
 fn part_in(avatar: &mut Obj, parts: &VarDictionary, slot: &StringName, hooked: bool) -> GString {
     if hooked {
-        return avatar.call("part_in", vslice![slot]).stringify();
+        return avatar.call("part_in", vslice![*slot]).stringify();
     }
     parts
         .get(slot)

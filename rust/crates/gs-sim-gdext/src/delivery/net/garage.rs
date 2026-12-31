@@ -26,7 +26,7 @@ fn contains(account: &VarDictionary, field: &str, id: &StringName) -> bool {
 }
 fn load(cargo: &mut Obj, id: &StringName) -> VarDictionary {
     if CARGO.own(cargo) != 0 {
-        return cargo.call("get_load", vslice![id]).to();
+        return cargo.call("get_load", vslice![*id]).to();
     }
     let loads = dict(cargo, "loads");
     loads
@@ -37,7 +37,7 @@ fn load(cargo: &mut Obj, id: &StringName) -> VarDictionary {
 }
 fn truck(trucks: &mut Obj, id: &StringName) -> VarDictionary {
     if TRUCKS.own(trucks) & 1 != 0 {
-        return trucks.call("get_truck", vslice![id]).to();
+        return trucks.call("get_truck", vslice![*id]).to();
     }
     dict(trucks, "trucks")
         .get(id)
@@ -54,7 +54,7 @@ fn unlocked(
     level: i64,
 ) -> bool {
     if GAME.own(game) & 2 != 0 {
-        return game.call("is_unlocked", vslice![key, id]).booleanize();
+        return game.call("is_unlocked", vslice![*key, *id]).booleanize();
     }
     if !obj(game, "config").is_some_and(|c| c.get("levels_unlock_in_order").booleanize()) {
         return true;
@@ -76,7 +76,7 @@ fn unlocked(
 }
 fn delivered(bank: &mut Obj, account: &VarDictionary, key: &StringName, id: &StringName) -> bool {
     if BANK.own(bank) & 1 != 0 {
-        return bank.call("has_delivered", vslice![key, id]).booleanize();
+        return bank.call("has_delivered", vslice![*key, *id]).booleanize();
     }
     contains(account, "delivered", id)
 }
@@ -147,7 +147,7 @@ fn catalog(
         let id = StringName::from(&raw.stringify());
         let def = truck(trucks, &id);
         let owned = if BANK.own(bank) & 2 != 0 {
-            bank.call("owns", vslice![key, id]).booleanize()
+            bank.call("owns", vslice![*key, id]).booleanize()
         } else {
             contains(account, "trucks", &id)
         };
@@ -179,14 +179,14 @@ fn upgrades(
         ("tyres", "Tyres"),
     ] {
         let level = if BANK.own(bank) & 4 != 0 {
-            bank.call("upgrade_level", vslice![key, current, kind])
+            bank.call("upgrade_level", vslice![*key, *current, kind])
                 .to::<i64>()
         } else {
             number(&per, kind, 0.) as i64
         };
         let cost = if TRUCKS.own(trucks) & 2 != 0 {
             trucks
-                .call("upgrade_cost", vslice![current, kind, level])
+                .call("upgrade_cost", vslice![*current, kind, level])
                 .to::<i64>()
         } else if !(0..3).contains(&level) {
             -1
@@ -203,14 +203,14 @@ fn upgrades(
 }
 pub(crate) fn garage_view(game: &mut Obj, key: &StringName) -> VarDictionary {
     if GAME.own(game) & 1 != 0 {
-        return game.call("garage_view", vslice![key]).to();
+        return game.call("garage_view", vslice![*key]).to();
     }
     let (Some(mut bank), Some(mut trucks), Some(config)) =
         (obj(game, "bank"), obj(game, "trucks"), obj(game, "config"))
     else {
         return VarDictionary::new();
     };
-    let account = bank.call("account", vslice![key]).to::<VarDictionary>();
+    let account = bank.call("account", vslice![*key]).to::<VarDictionary>();
     let current = StringName::from(&value(&account, "truck").stringify());
     let routes = routes(game, &mut bank, &account, key, &config);
     let catalog = catalog(&mut trucks, &mut bank, &account, key, &current);

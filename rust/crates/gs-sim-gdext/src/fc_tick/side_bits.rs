@@ -639,7 +639,7 @@ impl GSSimFcShotTargets {
         interp
             .call(
                 "view_roster_targets",
-                &vslice![roster, property, eye, aim, shot],
+                vslice![roster, property, eye, aim, shot],
             )
             .try_to()
             .unwrap_or_default()

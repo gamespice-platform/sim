@@ -125,7 +125,7 @@ pub(super) fn mass(monster: &Obj) -> f64 {
 pub(super) fn set_mass(piece: &Obj, rules: &Obj, mass: f64) {
     static PIECE: Stock = Stock::new("hungry_piece.gd", &["set_mass"]);
     if PIECE.own(piece) != 0 {
-        piece.clone().call("set_mass", vslice![mass, rules]);
+        piece.clone().call("set_mass", vslice![mass, *rules]);
         return;
     }
     if let Some(mut state) = obj(piece, "state") {
@@ -136,7 +136,7 @@ pub(super) fn set_mass(piece: &Obj, rules: &Obj, mass: f64) {
 }
 pub(super) fn grow(world: &mut Obj, piece: &Obj, mut value: f64) {
     if WORLD.own(world) & 64 != 0 {
-        world.call("_grow", vslice![piece, value]);
+        world.call("_grow", vslice![*piece, value]);
         return;
     }
     let (Some(rules), Some(arena), Some(mut state)) =
@@ -146,7 +146,7 @@ pub(super) fn grow(world: &mut Obj, piece: &Obj, mut value: f64) {
     };
     if whole(world, "outgrown") == 1 && value > num(&state, "mass") {
         value = if WORLD.own(world) & 512 != 0 {
-            world.call("_mass_that_fits", vslice![piece, value]).to()
+            world.call("_mass_that_fits", vslice![*piece, value]).to()
         } else {
             super::asks::mass_that_fits(world, piece, value)
         };
@@ -157,7 +157,7 @@ pub(super) fn grow(world: &mut Obj, piece: &Obj, mut value: f64) {
 }
 fn register(arena: &mut Obj, id: i64, state: &Obj) {
     if ARENA.own(arena) & 1 != 0 {
-        arena.call("register", vslice![id, state]);
+        arena.call("register", vslice![id, *state]);
         return;
     }
     table(arena, "_states").set(id, state);
@@ -175,7 +175,7 @@ pub(super) fn attach(
 ) -> Option<Obj> {
     if WORLD.own(world) & 8 != 0 {
         return world
-            .call("attach_piece", vslice![monster, at, value, forced])
+            .call("attach_piece", vslice![*monster, at, value, forced])
             .try_to()
             .ok();
     }
@@ -226,7 +226,7 @@ pub(super) fn attach(
 }
 pub(super) fn destroy(world: &mut Obj, piece: &Obj) {
     if WORLD.own(world) & 16 != 0 {
-        world.call("_destroy_piece", vslice![piece]);
+        world.call("_destroy_piece", vslice![*piece]);
         return;
     }
     let id = whole(piece, "id");
@@ -248,7 +248,7 @@ pub(super) fn destroy(world: &mut Obj, piece: &Obj) {
             super::creatures::remove(&mut monster, id);
         }
     }
-    world.emit_signal("piece_destroyed", vslice![piece]);
+    world.emit_signal("piece_destroyed", vslice![*piece]);
 }
 pub(super) fn forget(world: &mut Obj, id: i64) {
     if WORLD.own(world) & 32 != 0 {

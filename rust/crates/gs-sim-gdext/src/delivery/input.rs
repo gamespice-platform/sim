@@ -62,7 +62,7 @@ pub(super) fn forward_speed(truck: &Obj) -> f64 {
 }
 pub(super) fn speed(client: &mut Obj, me: &Obj) -> f64 {
     if CLIENT.own(client) & 8 != 0 {
-        return client.call("_speed_of", vslice![me]).to();
+        return client.call("_speed_of", vslice![*me]).to();
     }
     let Some(mut truck) = obj(me, "truck") else {
         return 0.;
@@ -144,7 +144,7 @@ fn fresh(client: &Obj, name: &str) -> Option<Obj> {
 
 fn sample(client: &mut Obj, me: &Option<Obj>, covered: bool) -> Option<Obj> {
     if CLIENT.own(client) & 4 != 0 {
-        return client.call("_sample", vslice![me]).try_to().ok();
+        return client.call("_sample", vslice![*me]).try_to().ok();
     }
     if !covered && let Some(command) = obj(client, "command_override") {
         return Some(command);
@@ -214,7 +214,7 @@ fn facing(walker: &mut Obj) -> f64 {
 
 fn walk(client: &mut Obj, me: &Option<Obj>, covered: bool, delta: f64) {
     if CLIENT.own(client) & 16 != 0 {
-        client.call("_walk", vslice![me, delta]);
+        client.call("_walk", vslice![*me, delta]);
         return;
     }
     let Some(mut walker) = obj(client, "walker") else {

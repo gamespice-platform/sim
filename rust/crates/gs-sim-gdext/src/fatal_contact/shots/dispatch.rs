@@ -203,7 +203,7 @@ fn material(native: &Obj, manager: &Obj, name: &StringName, pane: bool) -> [f64;
                 .unwrap_or_else(|| walls.get("default_resistance").to::<f64>())
                 .max(0.)
         } else {
-            walls.call("resistance_of", &vslice![name]).to()
+            walls.call("resistance_of", vslice![*name]).to()
         };
         ricochet = native
             .get("_wall_ricochets")

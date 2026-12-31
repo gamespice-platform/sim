@@ -65,7 +65,7 @@ fn picture(bar: &mut Gd<Control>, id: &StringName, horizontal: bool) -> (Variant
         // Asset discovery and loading happen once for an equipped id.
         static ICON: Stock = Stock::new("fc_hud_glance.gd", &["_load_slot_icon"]);
         icon = if ICON.own(bar) != 0 {
-            bar.call("_load_slot_icon", vslice![id])
+            bar.call("_load_slot_icon", vslice![*id])
         } else {
             let style =
                 obj(bar.upcast_ref(), "_native_icons").and_then(|class| obj(&class, "shared"));

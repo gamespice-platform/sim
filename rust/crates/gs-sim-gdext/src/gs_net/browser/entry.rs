@@ -44,7 +44,7 @@ fn field(row: &VarDictionary, key: &str) -> Option<VarDictionary> {
 }
 fn info(entry: &mut Obj, info: &VarDictionary) {
     if ENTRY.own(entry) & 32 != 0 {
-        entry.call("_apply_info", vslice![info]);
+        entry.call("_apply_info", vslice![*info]);
         return;
     }
     for key in [

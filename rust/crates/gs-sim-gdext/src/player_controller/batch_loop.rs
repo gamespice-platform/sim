@@ -225,7 +225,7 @@ pub(crate) fn derive(events: &mut Object3) -> i64 {
                 "derive"
             };
         (
-            other.call(method, &vslice![rows, n]).to(),
+            other.call(method, vslice![rows, n]).to(),
             other.call("ints", &[]).to(),
             other.call("floats", &[]).to(),
         )
@@ -286,7 +286,7 @@ pub(crate) fn turn(c: &mut Object3, degrees: f64) {
 pub(crate) fn dispatch_events(c: &mut Object3, events: &Object3, cursor: usize) -> usize {
     if CONTROLLER.own(c) & 1 != 0 {
         return c
-            .call("dispatch_events", &vslice![events, cursor as i64])
+            .call("dispatch_events", vslice![*events, cursor as i64])
             .try_to::<i64>()
             .unwrap_or(cursor as i64) as usize;
     }
@@ -310,7 +310,7 @@ fn stock_dispatch(c: &mut Object3, events: &Object3, mut cursor: usize) -> usize
         let a = ints[i + 2];
         match ints[i + 1] {
             kind::MODE_CHANGED => {
-                c.emit_signal("mode_changed", &vslice![a, ints[i + 3]]);
+                c.emit_signal("mode_changed", vslice![a, ints[i + 3]]);
             }
             kind::LANDED => {
                 c.emit_signal("landed", &[f.to_variant()]);

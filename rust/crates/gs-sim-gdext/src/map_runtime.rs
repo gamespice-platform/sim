@@ -138,7 +138,7 @@ pub(crate) fn input(
                 } else {
                     "record_command"
                 },
-                &vslice![node, param],
+                vslice![*node, *param],
             );
         } else {
             commands(io, node, param, client);

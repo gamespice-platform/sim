@@ -40,7 +40,7 @@ pub(super) fn build(bridge: &mut Obj, player: &Obj, peer: i64) -> Option<Obj> {
     let stock = stock(bridge);
     if stock.own(bridge) & 1 != 0 {
         return bridge
-            .call("_build_entity", vslice![player, peer])
+            .call("_build_entity", vslice![*player, peer])
             .try_to()
             .ok();
     }
@@ -135,7 +135,7 @@ pub(super) fn style(bridge: &mut Obj, index: i64) -> StringName {
 }
 pub(super) fn style_index(bridge: &mut Obj, id: &StringName) -> i64 {
     if stock(bridge).own(bridge) & 8 != 0 {
-        return bridge.call("_style_index", vslice![id]).to();
+        return bridge.call("_style_index", vslice![*id]).to();
     }
     bridge
         .get("_style_ids")

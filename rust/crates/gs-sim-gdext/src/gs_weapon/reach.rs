@@ -58,22 +58,22 @@ impl Probe<'_> {
     }
     fn spans(&mut self, forward: Vector3) -> VarArray {
         let cache = cache(self.zee, "_span_cache");
-        if let Ok(hit) = cache.call("get", &vslice![self.key]).try_to() {
+        if let Ok(hit) = cache.call("get", vslice![self.key]).try_to() {
             return hit;
         }
         let fractions = varray![&self.art.get("fore_along"), 0.30f64];
         let spans = measure::spans(self.points(), forward, fractions);
-        cache.call("set", &vslice![self.key, spans]);
+        cache.call("set", vslice![self.key, spans]);
         spans
     }
     fn section(&mut self, point: Vector3, axis: Vector3, reach: f32) -> Rect2 {
         let cache = cache(false, "_width_cache");
         let key = format!("{}|{}|{}|{reach}", self.key, mm(point), mm(axis));
-        if let Ok(hit) = cache.call("get", &vslice![key]).try_to() {
+        if let Ok(hit) = cache.call("get", vslice![key]).try_to() {
             return hit;
         }
         let area = section(self.points(), point, axis, reach);
-        cache.call("set", &vslice![key, area]);
+        cache.call("set", vslice![key, area]);
         area
     }
 }
@@ -305,7 +305,7 @@ pub(super) fn place(view: &mut Obj, zee: bool) {
 }
 pub(super) fn reach(view: &mut Obj, art: &Obj, zee: bool) {
     if (if zee { &ZEE } else { &AW }).own(view) & 1 != 0 {
-        view.call("_reach_for", &vslice![art]);
+        view.call("_reach_for", vslice![*art]);
         return;
     }
     stock(view, art, zee)
@@ -352,7 +352,7 @@ fn stock(view: &mut Obj, art: &Obj, zee: bool) {
             VarArray::new().to_variant()
         }
     } else if hooks.own(view) & 2 != 0 {
-        view.call("_build_feed_keys", &vslice![art])
+        view.call("_build_feed_keys", vslice![*art])
     } else {
         feed(view, art, zee)
     };

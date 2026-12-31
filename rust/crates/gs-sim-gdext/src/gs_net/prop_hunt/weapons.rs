@@ -54,7 +54,7 @@ pub(super) fn receive(wire: &mut Obj, kind: i64, r: &mut Reader, layer: Option<O
         let weapon =
             StringName::from(&PackedByteArray::from(r.read_bytes(64)).get_string_from_utf8());
         if !r.exhausted {
-            wire.emit_signal("lost_received", &vslice![id, weapon]);
+            wire.emit_signal("lost_received", vslice![id, weapon]);
         }
         return;
     }

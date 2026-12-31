@@ -42,7 +42,7 @@ fn carry_style(kind: Option<&StringName>) -> Option<Obj> {
     let mut style =
         godot::tools::try_load::<Script>("res://addons/gs_player_char/nodes/gs_humanoid_carry.gd")
             .ok()?
-            .call("for_class", &vslice![kind])
+            .call("for_class", vslice![kind])
             .try_to::<Obj>()
             .ok()?;
     if kind.to_string() != "pistol" {
@@ -61,7 +61,7 @@ fn tell(carry: &mut Obj, style: Option<Obj>) {
         native.bind_mut().set_class(style.to_variant());
         return;
     }
-    carry.call("set_class", &vslice![style]);
+    carry.call("set_class", vslice![style]);
 }
 
 fn strap(world: &mut World) {
@@ -82,7 +82,7 @@ fn strap(world: &mut World) {
 
 fn set_weapon(world: &mut World, id: &StringName) {
     if MODEL.own(world) & 1 != 0 {
-        world.call("set_weapon", &vslice![id]);
+        world.call("set_weapon", vslice![*id]);
         return;
     }
     if let Ok(model) = world.get("_model").try_to::<World>() {
@@ -155,7 +155,7 @@ fn set_weapon(world: &mut World, id: &StringName) {
     world.set("_support_z", &support.to_variant());
     if let Ok(mut carry) = world.get("carry").try_to::<Obj>() {
         let style = if MODEL.own(world) & 4 != 0 {
-            world.call("carry_style", &vslice![id]).try_to().ok()
+            world.call("carry_style", vslice![*id]).try_to().ok()
         } else {
             carry_style(kind.as_ref())
         };

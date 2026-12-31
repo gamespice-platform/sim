@@ -128,7 +128,7 @@ impl GSSimSoundAnswers {
         let w = weight(amount);
         let (volume, pitch) = (between(HURT_VOLUME, w), between(HURT_PITCH, w));
         audio
-            .call("play", &vslice![id, volume, pitch])
+            .call("play", vslice![id, volume, pitch])
             .try_to()
             .unwrap_or_default()
     }

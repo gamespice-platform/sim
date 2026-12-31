@@ -56,7 +56,7 @@ pub(super) fn player_reaction(game: &mut Obj, player: &Obj, damage: Option<&Obj>
     if !GAME.extends(game) || GAME.own(game) != 0 {
         return game.call(
             "decide_death",
-            vslice![player, damage.map(ToGodot::to_variant).unwrap_or_default()],
+            vslice![*player, damage.map(ToGodot::to_variant).unwrap_or_default()],
         );
     }
     let mut dir = damage.map_or(Vector3::ZERO, |d| d.get("direction").to());
@@ -113,7 +113,7 @@ fn mob(horde: &mut Obj, victim: &StringName) {
         let size = horde.call("_mob_size", &[]).to::<i64>();
         horde.call(
             "spawn_mob",
-            vslice![(size as f64 * 0.8).round() as i64, victim],
+            vslice![(size as f64 * 0.8).round() as i64, *victim],
         );
     }
 }
@@ -142,11 +142,11 @@ fn bile_on(horde: &mut Obj, victim: &StringName, seconds: f64) {
         &["bile_on", "survivor_position", "_heeds_lures"],
     );
     if !HORDE.extends(horde) || HORDE.own(horde) & 1 != 0 {
-        horde.call("bile_on", vslice![victim, seconds]);
+        horde.call("bile_on", vslice![*victim, seconds]);
         return;
     }
     let at = if HORDE.own(horde) & 2 != 0 {
-        horde.call("survivor_position", vslice![victim]).to()
+        horde.call("survivor_position", vslice![*victim]).to()
     } else {
         dict(horde, "_survivors")
             .get(victim)
@@ -178,7 +178,7 @@ fn bile_on(horde: &mut Obj, victim: &StringName, seconds: f64) {
             continue;
         }
         if !forced(&mut brain, victim) {
-            brain.call("force_target", vslice![victim]);
+            brain.call("force_target", vslice![*victim]);
         }
         if common && let Some(mut body) = obj(&npc, "node") {
             if crate::zz_own::says_again(&body, &["set_flag"]) {
@@ -196,11 +196,11 @@ fn bile_on(horde: &mut Obj, victim: &StringName, seconds: f64) {
 pub(crate) fn bile_survivor(game: &mut Obj, victim: &StringName, seconds: f64, owner: i64) {
     static GAME: Stock = Stock::new("zz_game.gd", &["bile_survivor", "player_by_id"]);
     if !GAME.extends(game) || GAME.own(game) & 1 != 0 {
-        game.call("bile_survivor", vslice![victim, seconds, owner]);
+        game.call("bile_survivor", vslice![*victim, seconds, owner]);
         return;
     }
     let player = if GAME.own(game) & 2 != 0 {
-        as_obj(&game.call("player_by_id", vslice![victim]))
+        as_obj(&game.call("player_by_id", vslice![*victim]))
     } else {
         player(game, &victim.to_variant())
     };
@@ -213,7 +213,7 @@ pub(crate) fn bile_survivor(game: &mut Obj, victim: &StringName, seconds: f64, o
     if let Some(mut horde) = obj(game, "horde") {
         bile_on(&mut horde, victim, seconds);
     }
-    game.emit_signal("player_biled", vslice![victim, seconds]);
+    game.emit_signal("player_biled", vslice![*victim, seconds]);
 }
 
 fn killed(game: &mut Obj, npc: &Obj, killer: StringName, damage: Option<Obj>) {

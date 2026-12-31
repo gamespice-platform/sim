@@ -302,7 +302,7 @@ fn height(character: &mut Gd<Object>) -> f64 {
     };
     let crouched = character.get("_crouched").booleanize();
     if DEF.own(&def) != 0 {
-        return def.call("eye_for", &vslice![crouched]).to();
+        return def.call("eye_for", vslice![crouched]).to();
     }
     def.get(if crouched {
         "crouch_eye_height"

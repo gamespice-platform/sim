@@ -111,7 +111,7 @@ fn spawn(yard: &mut Obj, view: &mut Gd<Node3D>, death: &Obj) -> bool {
     #[cfg(feature = "ragdoll")]
     return !crate::ragdoll::bodies::live::spawn(yard, view, death, velocity).is_nil();
     #[cfg(not(feature = "ragdoll"))]
-    !yard.call("spawn", vslice![view, death, velocity]).is_nil()
+    !yard.call("spawn", vslice![*view, *death, velocity]).is_nil()
 }
 
 fn place(yard: &mut Obj, view: &mut Gd<Node3D>, death: &Obj) -> bool {

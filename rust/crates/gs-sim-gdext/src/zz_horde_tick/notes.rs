@@ -15,7 +15,7 @@ static GRAPH: Stock = Stock::new("zz_nav_graph.gd", &["mark_narrow_slice"]);
 
 fn fail(notes: &mut Obj, result: &Obj) -> bool {
     if NOTES.own(notes) & 4 != 0 {
-        return notes.call("_bake_failed", vslice![result]).booleanize();
+        return notes.call("_bake_failed", vslice![*result]).booleanize();
     }
     if let Some(error) = obj(result, "error") {
         notes.set("bake_error", &error.get("message"));

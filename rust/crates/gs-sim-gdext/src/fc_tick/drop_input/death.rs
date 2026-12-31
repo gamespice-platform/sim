@@ -54,7 +54,7 @@ fn take(arsenal: &Obj, pool: &StringName, cost: i64) -> Option<()> {
         object(arsenal, "_ammo")?
     };
     if !AMMO.extends(&ammo) || AMMO.own(&ammo) != 0 {
-        return (int(&ammo.call("take", &vslice![pool, cost])) > 0).then_some(());
+        return (int(&ammo.call("take", vslice![*pool, cost])) > 0).then_some(());
     }
     let have = carry::counts(arsenal, pool).0;
     if have <= 0 {
@@ -89,7 +89,7 @@ fn live(
         if !ARSENAL.extends(arsenal) || ARSENAL.own(arsenal) & 2 != 0 {
             arsenal
                 .clone()
-                .call("ticks_for", &vslice![def, duration])
+                .call("ticks_for", vslice![def, duration])
                 .to::<i64>()
         } else {
             carry::ticks_for(arsenal, &def, duration)
@@ -125,7 +125,7 @@ fn live(
         .to::<VarDictionary>()
         .set(&StringName::from("dropped"), true);
     if !PROJECTILES.extends(layer) || PROJECTILES.own(layer) != 0 {
-        layer.call("launch", &vslice![spawn]);
+        layer.call("launch", vslice![spawn]);
     } else if let Some(mut flying) =
         launch::flying(layer).and_then(|mut class| as_object(&class.call("new", &[])))
     {

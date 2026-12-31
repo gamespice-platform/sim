@@ -51,7 +51,7 @@ pub(crate) fn key(progress: &mut Obj, id: &Variant) -> Option<StringName> {
     }
     if PROGRESS.own(progress) & 0x600 != 0 {
         return progress
-            .call("_begin_for", vslice![id, player])
+            .call("_begin_for", vslice![*id, player])
             .try_to()
             .ok();
     }
@@ -81,7 +81,7 @@ pub(crate) fn key(progress: &mut Obj, id: &Variant) -> Option<StringName> {
         stats.call("begin", vslice![key, player.get("display_name")]);
         progress.call("_begin", vslice![key]);
         if let (Some(store), Some(mut rank)) = (obj(&stats, "store"), obj(progress, "rank")) {
-            rank.call("load_baseline", vslice![store, id]);
+            rank.call("load_baseline", vslice![store, *id]);
         }
     }
     Some(key)
@@ -93,7 +93,7 @@ fn record(progress: &mut Obj, id: &Variant, stat: &str) {
 
 fn file(progress: &mut Obj, id: &Variant, stat: StringName, amount: f64) {
     if !PROGRESS.extends(progress) || PROGRESS.own(progress) & 128 != 0 {
-        progress.call("record", vslice![id, stat, amount]);
+        progress.call("record", vslice![*id, stat, amount]);
         return;
     }
     if let Some(key) = key(progress, id)
@@ -117,7 +117,7 @@ fn file(progress: &mut Obj, id: &Variant, stat: StringName, amount: f64) {
 
 fn publish(progress: &mut Obj, id: &Variant) {
     if !PROGRESS.extends(progress) || PROGRESS.own(progress) & 256 != 0 {
-        progress.call("publish_rank", vslice![id]);
+        progress.call("publish_rank", vslice![*id]);
         return;
     }
     let (Some(mut rank), Some(mut stats)) = (obj(progress, "rank"), obj(progress, "stats")) else {
@@ -132,7 +132,7 @@ fn publish(progress: &mut Obj, id: &Variant) {
             return;
         }
         let values = stats.call("session_values", vslice![key]);
-        rank.call("publish_lifetime", vslice![id, values, stats.get("schema")]);
+        rank.call("publish_lifetime", vslice![*id, values, stats.get("schema")]);
     }
 }
 
@@ -142,7 +142,7 @@ fn award(progress: &Obj, id: &Variant, source: &str, scale: f64) {
     };
     let source = StringName::from(source);
     if !POINTS.extends(&points) || POINTS.own(&points) != 0 {
-        points.call("award", vslice![id, source, scale]);
+        points.call("award", vslice![*id, source, scale]);
         return;
     }
     let amount = (dict(&points, "sources")
@@ -158,14 +158,14 @@ fn award(progress: &Obj, id: &Variant, source: &str, scale: f64) {
     totals.set(id, total);
     let record = points.get("record_fn").to::<Callable>();
     if record.is_valid() {
-        record.call(vslice![id, points.get("stat_id"), amount as f64]);
+        record.call(vslice![*id, points.get("stat_id"), amount as f64]);
     }
-    points.emit_signal("awarded", vslice![id, source, amount, total]);
+    points.emit_signal("awarded", vslice![*id, source, amount, total]);
 }
 
 pub(crate) fn flush(progress: &mut Obj, id: &Variant) {
     if !PROGRESS.extends(progress) || PROGRESS.own(progress) & 2048 != 0 {
-        progress.call("flush_playtime", vslice![id]);
+        progress.call("flush_playtime", vslice![*id]);
         return;
     }
     let Some(mut tracker) = obj(progress, "achievements") else {
@@ -204,7 +204,7 @@ pub(crate) fn flush(progress: &mut Obj, id: &Variant) {
 pub(super) fn survived(progress: &mut Obj, id: &Variant, hold: bool) {
     static SURVIVAL: Stock = Stock::new("zz_progress.gd", &["on_survived"]);
     if !SURVIVAL.extends(progress) || SURVIVAL.own(progress) != 0 {
-        progress.call("on_survived", vslice![id, hold]);
+        progress.call("on_survived", vslice![*id, hold]);
         return;
     }
     record(
@@ -220,7 +220,7 @@ pub(super) fn survived(progress: &mut Obj, id: &Variant, hold: bool) {
 
 pub(crate) fn event(progress: &mut Obj, id: &Variant, action: usize) {
     if !PROGRESS.extends(progress) || PROGRESS.own(progress) & (1 << action) != 0 {
-        progress.call(CALLS[action], vslice![id]);
+        progress.call(CALLS[action], vslice![*id]);
         return;
     }
     apply(progress, id, action);
@@ -238,7 +238,7 @@ fn apply(progress: &mut Obj, id: &Variant, action: usize) {
 
 pub(super) fn killed(progress: &mut Obj, id: &Variant, kind: &StringName, head: bool) {
     if !PROGRESS.extends(progress) || PROGRESS.own(progress) & 64 != 0 {
-        progress.call("on_zombie_killed", vslice![id, kind, head]);
+        progress.call("on_zombie_killed", vslice![*id, *kind, head]);
         return;
     }
     zombie(progress, id, kind, head);

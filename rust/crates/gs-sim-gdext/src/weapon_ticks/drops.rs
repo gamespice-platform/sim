@@ -91,7 +91,7 @@ fn announce(drops: &mut Obj, id: i64, body: &Body) {
     } else {
         drops.emit_signal(
             "pushed",
-            &vslice![
+            vslice![
                 id,
                 body.get_global_transform(),
                 body.get_linear_velocity(),
@@ -108,7 +108,7 @@ fn still(body: &mut Body) {
 
 fn park(drops: &mut Obj, body: Body, weapon: StringName, size: Vector3) {
     if owns(drops, PARK) {
-        drops.call("_park", &vslice![body, weapon, size]);
+        drops.call("_park", vslice![body, weapon, size]);
         return;
     }
     park_stock(drops, body, weapon, size);
@@ -139,7 +139,7 @@ pub(crate) fn park_stock(drops: &mut Obj, mut body: Body, weapon: StringName, si
 
 pub(super) fn remove(drops: &mut Obj, id: i64, taker: i64, tell: bool) {
     if owns(drops, REMOVE) {
-        drops.call("_remove", &vslice![id, taker, tell]);
+        drops.call("_remove", vslice![id, taker, tell]);
         return;
     }
     remove_stock(drops, id, taker, tell);
@@ -170,13 +170,13 @@ fn remove_stock(drops: &mut Obj, id: i64, taker: i64, tell: bool) {
         park(drops, body, weapon, data.at("size").to());
     }
     if tell {
-        drops.emit_signal("removed", &vslice![id, taker]);
+        drops.emit_signal("removed", vslice![id, taker]);
     }
 }
 
 fn rest(drops: &mut Obj, id: i64, data: &mut VarDictionary, body: &mut Body) {
     if owns(drops, REST) {
-        drops.call("_rest", &vslice![id, data, body]);
+        drops.call("_rest", vslice![id, *data, *body]);
         return;
     }
     let hit = KinematicCollision3D::new_gd();
@@ -205,7 +205,7 @@ fn rest(drops: &mut Obj, id: i64, data: &mut VarDictionary, body: &mut Body) {
     }
     body.set_freeze_enabled(true);
     bump(drops, "_revision");
-    drops.emit_signal("settled", &vslice![id, body.get_global_transform()]);
+    drops.emit_signal("settled", vslice![id, body.get_global_transform()]);
 }
 
 fn queue(drops: &Obj, id: i64, data: &mut VarDictionary, ticks: i64) {
@@ -406,7 +406,7 @@ fn land(drops: &mut Obj, id: i64, data: &mut VarDictionary, body: &mut Body) {
         2 => {
             body.set_global_transform(landing.at(1).to());
             bump(drops, "_revision");
-            drops.emit_signal("settled", &vslice![id, body.get_global_transform()]);
+            drops.emit_signal("settled", vslice![id, body.get_global_transform()]);
         }
         _ => {}
     }
@@ -523,7 +523,7 @@ fn victim(drops: &mut Obj, keep: i64) -> i64 {
 
 pub(super) fn cap(drops: &mut Obj, max: i64, keep: i64) -> i64 {
     if owns(drops, CAP) {
-        return drops.call("_enforce_cap", &vslice![max, keep]).to();
+        return drops.call("_enforce_cap", vslice![max, keep]).to();
     }
     cap_stock(drops, max, keep)
 }
@@ -571,7 +571,7 @@ pub(crate) fn hit(
 ) -> bool {
     if owns(drops, HIT) {
         return drops
-            .call("hit", &vslice![id, point, direction, momentum])
+            .call("hit", vslice![id, point, direction, momentum])
             .booleanize();
     }
     hit_stock(drops, id, point, direction, momentum)
@@ -601,7 +601,7 @@ fn hit_stock(drops: &mut Obj, id: i64, point: Vector3, direction: Vector3, momen
 
 pub(crate) fn blast(drops: &mut Obj, centre: Vector3, radius: f64, strength: f64) -> i64 {
     if owns(drops, BLAST) {
-        return drops.call("blast", &vslice![centre, radius, strength]).to();
+        return drops.call("blast", vslice![centre, radius, strength]).to();
     }
     blast_stock(drops, centre, radius, strength)
 }

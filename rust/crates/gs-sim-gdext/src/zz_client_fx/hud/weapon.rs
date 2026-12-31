@@ -67,7 +67,7 @@ fn icon(hud: &Obj, id: &StringName) -> Variant {
             script = class.get_base_script();
         }
     }
-    icons.call("icon_for", vslice![id])
+    icons.call("icon_for", vslice![*id])
 }
 
 fn kit(hud: &Obj, items: Option<&Obj>, rows: &mut VarArray) {
@@ -235,7 +235,7 @@ fn weight(hud: &Obj, bar: &mut Obj, me: &Obj) {
             bar.set("_pack_max", &maximum.to_variant());
             redraw(bar);
         } else {
-            bar.call("set_weight", &vslice![carried, limit, pack, maximum]);
+            bar.call("set_weight", vslice![carried, limit, pack, maximum]);
         }
     }
 }
@@ -339,7 +339,7 @@ pub(super) fn draw(hud: &mut Obj, me: &Obj) {
         let rows = if builder.method_name() == Some(StringName::from("_rows_for_loadout")) {
             loadout(hud, &a)
         } else {
-            builder.call(&vslice![a]).to::<VarArray>()
+            builder.call(vslice![a]).to::<VarArray>()
         };
         set_slots(&mut bar, rows);
     }

@@ -164,7 +164,7 @@ pub(crate) fn bind_mirror(net: &mut Gd<Object>) {
                 true
             })
     } else {
-        host.call("bind_mirror", vslice![net, player, chain, pairs, position])
+        host.call("bind_mirror", vslice![*net, player, chain, pairs, position])
             .booleanize()
     };
     net.set("_no_mirror", &(!bound).to_variant());
@@ -291,13 +291,13 @@ pub(crate) fn bind_state(net: &mut Gd<Object>) {
         let bound = batch
             .call(
                 "bind_state_mirror",
-                vslice![net, state, node, last, guards, scale],
+                vslice![*net, state, node, last, guards, scale],
             )
             .booleanize();
         if bound && enable {
             batch.call(
                 "bind_state_copies",
-                vslice![net, copies(&player, &health, unarmed)],
+                vslice![*net, copies(&player, &health, unarmed)],
             );
         }
         bound

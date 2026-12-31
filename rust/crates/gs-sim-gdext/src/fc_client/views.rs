@@ -115,7 +115,7 @@ impl GSSimFcHurtSwayNode {
         static SWAY: Stock = Stock::new("fc_hurt_sway.gd", &["push"]);
         let amount = float(&damage.get("amount"));
         if SWAY.own(&node) != 0 {
-            node.call("push", &vslice![amount, side]);
+            node.call("push", vslice![amount, side]);
         } else {
             Self::push(this, amount, side);
         }

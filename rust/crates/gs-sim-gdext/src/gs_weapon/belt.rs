@@ -165,7 +165,7 @@ fn feed(root: &mut Model, from: Vector3, to: Vector3, zee: bool, layer: i64) {
 pub(super) fn build(view: &mut Obj, art: &Obj, zee: bool) {
     let hooks = if zee { &ZEE } else { &AW };
     if hooks.own(view) != 0 {
-        view.call("_build_belt", &vslice![art]);
+        view.call("_build_belt", vslice![*art]);
         return;
     }
     stock(view, art, zee)

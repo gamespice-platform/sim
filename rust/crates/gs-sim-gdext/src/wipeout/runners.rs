@@ -410,7 +410,7 @@ impl GSSimWipeoutRunners {
         let turn = {
             let mut pose = |t: i64| {
                 mover
-                    .call(&k.pose_delta, &vslice![t, rate])
+                    .call(&k.pose_delta, vslice![t, rate])
                     .try_to::<Transform3D>()
                     .ok()
             };

@@ -27,7 +27,7 @@ const TOY_MAP: &str = "bowl";
 
 fn warn(text: &str, detail: &VarDictionary) {
     if let Some(mut log) = crate::zz_tick::global("GSLog") {
-        log.call("warn", vslice!["bfh.net", text, detail]);
+        log.call("warn", vslice!["bfh.net", text, *detail]);
     }
 }
 fn serving(bridge: &Obj) -> bool {
@@ -35,14 +35,14 @@ fn serving(bridge: &Obj) -> bool {
 }
 fn broadcast(bridge: &Obj, kind: i64, body: &PackedByteArray) {
     if BRIDGE.own(bridge) & 24 != 0 {
-        bridge.clone().call("_broadcast", vslice![kind, body]);
+        bridge.clone().call("_broadcast", vslice![kind, *body]);
     } else {
         CHANNEL.broadcast(bridge, kind, body);
     }
 }
 fn tell(bridge: &Obj, peer: i64, kind: i64, body: &PackedByteArray) {
     if BRIDGE.own(bridge) & 16 != 0 {
-        bridge.clone().call("_tell", vslice![peer, kind, body]);
+        bridge.clone().call("_tell", vslice![peer, kind, *body]);
     } else {
         CHANNEL.tell(bridge, peer, kind, body);
     }
@@ -268,7 +268,7 @@ fn forget(bridge: &Obj, key: &str, reason: &Variant) {
     };
     hall::table(bridge, "_bodies").remove(id);
     unregister(bridge, id);
-    broadcast(bridge, PROP_GONE, &wire::write(PROP_GONE, vslice![id, reason]));
+    broadcast(bridge, PROP_GONE, &wire::write(PROP_GONE, vslice![id, *reason]));
 }
 /// A crate or a bus the world put out becomes a replicated entity.
 fn put_out(bridge: &Obj, thing: &Obj, body: Gd<Node3D>, bus: bool) {

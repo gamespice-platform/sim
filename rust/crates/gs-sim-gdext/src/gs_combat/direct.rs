@@ -88,18 +88,18 @@ pub(crate) fn register(manager: &mut Obj, id: i64, owner: &Obj, set: &mut Obj, h
     let own = COMBAT.own(manager);
     set.set("_manager", &manager.to_variant());
     if !COMBAT.extends(manager) || own & 1 != 0 {
-        manager.call("register_hitboxes", vslice![set, id]);
+        manager.call("register_hitboxes", vslice![*set, id]);
     } else {
-        manager.get("_sets").call("set", vslice![id, set]);
+        manager.get("_sets").call("set", vslice![id, *set]);
         manager
             .get("_owner_ids")
             .call("set", vslice![owner.instance_id().to_i64(), id]);
         rebuild(manager, own);
     }
     if !COMBAT.extends(manager) || own & 4 != 0 {
-        manager.call("register_health", vslice![id, health]);
+        manager.call("register_health", vslice![id, *health]);
     } else {
-        manager.get("_healths").call("set", vslice![id, health]);
+        manager.get("_healths").call("set", vslice![id, *health]);
         let revision = manager.get("healths_revision").to::<i64>() + 1;
         manager.set("healths_revision", &revision.to_variant());
         if let Some(config) = crate::game_frame::obj(manager, "config") {

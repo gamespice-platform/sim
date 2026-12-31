@@ -72,7 +72,7 @@ pub(crate) fn effect(send: &Callable, name: &str, node: &Obj, on: bool) -> bool 
     if let Ok(fx) = world.get("effect_fn").try_to::<Callable>()
         && fx.is_valid()
     {
-        fx.call(&vslice![name, node, on]);
+        fx.call(vslice![name, *node, on]);
     }
     true
 }
@@ -203,12 +203,12 @@ fn shatter(pane: &mut Gd<Node3D>, at: Vector3, by: StringName) {
     if pane.is_inside_tree() {
         burst(pane, at);
     }
-    pane.emit_signal("broken", &vslice![at, by]);
+    pane.emit_signal("broken", vslice![at, by]);
 }
 
 pub(crate) fn broken(pane: &mut Gd<Node3D>, at: Vector3, by: StringName) {
     if GLASS.own(pane) & 0x1e4 != 0 || !GLASS.extends(pane) {
-        pane.call("apply_broken", &vslice![at, by]);
+        pane.call("apply_broken", vslice![at, by]);
     } else {
         shatter(pane, at, by);
     }
@@ -221,7 +221,7 @@ fn hit(pane: &mut Gd<Node3D>, amount: f64, at: Vector3, by: StringName, attacker
     if let Ok(send) = pane.get("hurt_fn").try_to::<Callable>()
         && send.is_valid()
     {
-        return send.call(&vslice![amount, at, attacker]).booleanize();
+        return send.call(vslice![amount, at, attacker]).booleanize();
     }
     if !flag(pane.upcast_ref(), "authoritative") || amount <= 0.0 {
         return false;
@@ -230,7 +230,7 @@ fn hit(pane: &mut Gd<Node3D>, amount: f64, at: Vector3, by: StringName, attacker
     let hp = number(pane.upcast_ref(), "health") - amount;
     pane.set("health", &hp.to_variant());
     if hp > 0.0 {
-        pane.emit_signal("damaged", &vslice![hp, by]);
+        pane.emit_signal("damaged", vslice![hp, by]);
         return false;
     }
     shatter(pane, at, by);

@@ -11,7 +11,7 @@ static MAP: Stock = Stock::new("fc_hud_radar_map.gd", &["sync", "set_uniform"]);
 static DOTS: Stock = Stock::new("fc_hud_radar_dots.gd", &["frame", "clear"]);
 fn sync(mesh: &mut Obj, map: Option<&Obj>) -> bool {
     if MAP.own(mesh) & 1 != 0 {
-        return mesh.call("sync", vslice![map]).booleanize();
+        return mesh.call("sync", vslice![map.cloned()]).booleanize();
     }
     let root = map.and_then(|map| obj(map, "collision_root"));
     if mesh.get("_built_map") == map.to_variant() && mesh.get("_built_root") == root.to_variant() {
@@ -165,7 +165,7 @@ pub(super) fn present(radar: &mut Gd<Control>, frame: &Frame) {
     radar.set("_dots_up", &up.to_variant());
     instance.set_rotation(0.);
     if RADAR.own(radar) & 2 != 0 {
-        radar.call("_read_dots", vslice![game, player, eye, up, ppm, now]);
+        radar.call("_read_dots", vslice![game, *player, eye, up, ppm, now]);
         return;
     }
     let enemy = radar.get("_enemy_colour").to::<Color>();
@@ -380,7 +380,7 @@ fn restyle(radar: &mut Gd<Control>) {
         }
         if MAP.own(&mesh) & 2 != 0 {
             for (key, val) in &entries {
-                mesh.call("set_uniform", vslice![StringName::from(*key), val]);
+                mesh.call("set_uniform", vslice![StringName::from(*key), *val]);
             }
         }
         for key in ["_fill", "_lines"] {
@@ -392,7 +392,7 @@ fn restyle(radar: &mut Gd<Control>) {
                     && let Some(mut mat) = obj(&part, "material")
                 {
                     for (key, val) in &entries {
-                        mat.call("set_shader_parameter", vslice![StringName::from(*key), val]);
+                        mat.call("set_shader_parameter", vslice![StringName::from(*key), *val]);
                     }
                 }
             }
@@ -404,7 +404,7 @@ fn build(mesh: &mut Obj, map: &Obj, root: Option<Obj>) {
     static BUILD_MAP: Stock = Stock::new("fc_hud_radar_map.gd", &["_build", "_show", "_surface"]);
     static MAP_TYPE: Stock = Stock::new("fc_map.gd", &["is_imported"]);
     if BUILD_MAP.own(mesh) != 0 {
-        mesh.call("_build", vslice![map, root]);
+        mesh.call("_build", vslice![*map, root]);
         return;
     }
     let imported = if MAP_TYPE.own(map) != 0 {

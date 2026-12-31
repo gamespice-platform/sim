@@ -71,7 +71,7 @@ pub(crate) fn open_npc(table: &mut Obj, node: &Obj, now: f64) -> Option<i64> {
     let empty = StringName::new();
     let handle = if !TABLE.extends(table) || TABLE.own(table) & 1 != 0 {
         let result = table
-            .call("open", vslice![2i64, node, empty, empty, now])
+            .call("open", vslice![2i64, *node, empty, empty, now])
             .try_to::<Obj>()
             .ok()?;
         if !result.get("ok").booleanize() {
@@ -93,7 +93,7 @@ fn detach(table: &mut Obj, id: i64, reason: &StringName) -> Option<Obj> {
     if !key.is_empty() {
         map(table, "_by_key").remove(&key);
     }
-    table.emit_signal("closed", vslice![handle, reason]);
+    table.emit_signal("closed", vslice![handle, *reason]);
     Some(handle)
 }
 
@@ -107,7 +107,7 @@ pub(crate) fn close(table: &mut Obj, id: i64, reason: StringName) {
 
 pub(crate) fn id_for_node(table: &mut Obj, node: &Obj) -> i64 {
     if !TABLE.extends(table) || TABLE.own(table) & 4 != 0 {
-        return table.call("id_for_node", vslice![node]).to();
+        return table.call("id_for_node", vslice![*node]).to();
     }
     map(table, "_by_instance")
         .get(node.instance_id().to_i64())
@@ -116,7 +116,7 @@ pub(crate) fn id_for_node(table: &mut Obj, node: &Obj) -> i64 {
 
 pub(crate) fn id_for_key(table: &mut Obj, key: &StringName) -> i64 {
     if !TABLE.extends(table) || TABLE.own(table) & 16 != 0 {
-        return table.call("id_for_key", vslice![key]).to();
+        return table.call("id_for_key", vslice![*key]).to();
     }
     map(table, "_by_key").get(key).map_or(0, |v| v.to())
 }

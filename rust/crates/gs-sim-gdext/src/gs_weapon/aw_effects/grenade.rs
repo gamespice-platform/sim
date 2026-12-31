@@ -52,7 +52,7 @@ pub(crate) fn show(
     let def = if let Some(desk) = &mut desk {
         GSSimFxDesk::def(desk, &id).map(|d| d.upcast::<Object>())
     } else {
-        catalogue.call("find", &vslice![id]).try_to::<Obj>().ok()
+        catalogue.call("find", vslice![id]).try_to::<Obj>().ok()
     };
     let hooks = if MANAGER.extends(&fx) {
         MANAGER.own(&fx)
@@ -73,7 +73,7 @@ pub(crate) fn show(
         {
             GSSimFxDesk::flash(desk, id);
         } else {
-            fx.call("flash", &vslice![id]);
+            fx.call("flash", vslice![id]);
         }
         return None;
     }
@@ -92,7 +92,7 @@ pub(crate) fn show(
     {
         GSSimFxDesk::spawn(desk, id, transform, 1.0)?
     } else {
-        fx.call("spawn", &vslice![id, transform])
+        fx.call("spawn", vslice![id, transform])
             .try_to::<Gd<Node>>()
             .ok()?
     };

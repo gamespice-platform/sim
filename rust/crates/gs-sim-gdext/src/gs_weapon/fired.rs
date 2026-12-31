@@ -150,7 +150,7 @@ fn ammo_for(types: &mut Gd<Object>, weapon: &StringName) -> Option<Gd<Object>> {
     }
     let mut chosen = None;
     if TYPES.own(types) & 2 != 0 {
-        chosen = object(&types.call("_scan_for_weapon", &vslice![weapon]));
+        chosen = object(&types.call("_scan_for_weapon", vslice![*weapon]));
     } else {
         let rows = types.get("_types").to::<VarDictionary>();
         let ordered = if TYPES.own(types) & 4 != 0 {
@@ -268,7 +268,7 @@ fn round_for(
         return Some(round);
     }
     if !TYPES.extends(&types) || TYPES.own(&types) & 1 != 0 {
-        return object(&types.call("type_for_weapon", &vslice![weapon]));
+        return object(&types.call("type_for_weapon", vslice![*weapon]));
     }
     ammo_for(&mut types, weapon)
 }
@@ -277,7 +277,7 @@ pub(crate) fn loaded_round(arsenal: &Gd<Object>, weapon: &StringName) -> Option<
     static STOCK: crate::stock::Stock =
         crate::stock::Stock::new("gs_weapon_arsenal.gd", &["round_for", "ammo_of"]);
     if !STOCK.extends(arsenal) || STOCK.own(arsenal) != 0 {
-        return object(&arsenal.clone().call("round_for", vslice![weapon]));
+        return object(&arsenal.clone().call("round_for", vslice![*weapon]));
     }
     KEYS.with(|k| {
         let loaded = entry(arsenal, &k.loaded_ammo, weapon)
