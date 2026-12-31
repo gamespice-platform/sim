@@ -1495,7 +1495,7 @@ fn stock_grip(arms: &mut Gd<Node3D>, grip: Variant) {
     mode(arms);
 }
 
-fn mode(arms: &mut Gd<Node3D>) {
+pub(crate) fn mode(arms: &mut Gd<Node3D>) {
     static ARMS: crate::stock::Stock = crate::stock::Stock::new(
         "gs_player_view_arms.gd",
         &["_apply_mode", "_holding", "_show_when_fitted"],

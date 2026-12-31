@@ -360,6 +360,15 @@ impl GSSimZzFrame {
         }
     }
 
+    #[func]
+    fn flash_switch(_want: bool, mut client: Obj) {
+        client.set("_flash_ticks", &3i64.to_variant());
+        client.set(
+            "_flash_msec",
+            &Time::singleton().get_ticks_msec().to_variant(),
+        );
+    }
+
     /// Covers the view again when the server has the survivor outside the map this end has built.
     #[func]
     fn guard_placed(&self, client: Gd<Node>) {
@@ -378,7 +387,22 @@ impl GSSimZzFrame {
             return;
         }
         if crate::zz_survivor::is_alive(&player) && !self.is_placed(client) {
-            c.call("_hold_for_placement", &[]);
+            if crate::zz_own::says_again(&c, &["_hold_for_placement"]) {
+                c.call("_hold_for_placement", &[]);
+            } else if let Some(mut gate) = obj(&c, "gate") {
+                let placed = if crate::zz_own::says_again(&c, &["_is_placed"]) {
+                    c.callable("_is_placed")
+                } else {
+                    let Some(frame) = obj(&c, "_frame") else {
+                        return;
+                    };
+                    frame.callable("is_placed").bindv(&varray![&c])
+                };
+                gate.call(
+                    "require",
+                    vslice![StringName::from("placed"), placed, "Placing you"],
+                );
+            }
         }
     }
 
@@ -1074,6 +1098,14 @@ impl GSSimZzFrame {
             && num(c, "_end_weight") < 0.3;
         if on != flag(c, "_arms_downed") {
             c.set("_arms_downed", &on.to_variant());
+            #[cfg(feature = "arms")]
+            if !crate::zz_own::says_again(arms.upcast_ref(), &["set_downed"]) {
+                arms.set("_downed", &on.to_variant());
+                crate::arms_tick::mode(&mut arms);
+            } else {
+                arms.call("set_downed", vslice![on]);
+            }
+            #[cfg(not(feature = "arms"))]
             arms.call("set_downed", &[on.to_variant()]);
         }
         pivot.set_visible(on || flag(c, "_held_on"));
@@ -1114,22 +1146,21 @@ impl GSSimZzFrame {
                 c.set("_held_grip", &Variant::nil());
             }
         }
-        let Some(mut arms) = obj(c, "view_arms") else {
+        let Some(mut arms) = node3d(c, "view_arms") else {
             return;
         };
         let grip = if want { grip } else { Variant::nil() };
-        static ARMS: crate::stock::Stock =
-            crate::stock::Stock::new("gs_player_view_arms.gd", &["set_held"]);
-        if !ARMS.extends(&arms) || ARMS.own(&arms) != 0 || arms.get("_grip") != grip {
-            arms.call("set_held", &[grip]);
-        }
+        #[cfg(feature = "arms")]
+        crate::arms_tick::set_held(&mut arms, grip);
+        #[cfg(not(feature = "arms"))]
+        arms.call("set_held", &[grip]);
         // The gun sits and shrinks to the arms as Fatal Contact's does.
         if want && self.s.shared_fit {
             let (Some(mut script), Some(model)) = (obj(c, "_held_arms_script"), model.as_mut())
             else {
                 return;
             };
-            size_model(&mut script, &arms, model, c.get("_held_pose"));
+            size_model(&mut script, arms.upcast_ref(), model, c.get("_held_pose"));
         }
     }
 
@@ -1173,10 +1204,13 @@ impl GSSimZzFrame {
         {
             return mask;
         }
-        let mask = physics
-            .call("layer_mask", &[StringName::from("world").to_variant()])
-            .try_to()
-            .unwrap_or_default();
+        let mask = if crate::zz_own::says_again(&physics, &["layer_mask"]) {
+            physics
+                .call("layer_mask", vslice![StringName::from("world")])
+                .to()
+        } else {
+            crate::zz_asks::layer_mask(&physics, "world")
+        };
         self.world.set(Some((id, mask)));
         mask
     }
@@ -1187,15 +1221,19 @@ fn own_legs(client: &mut Obj) -> bool {
     if !CLIENT.extends(client) || CLIENT.own(client) != 0 {
         return client.call("_own_legs", &[]).booleanize();
     }
-    let Some(mut settings) = obj(client, "settings").and_then(|v| obj(&v, "settings")) else {
+    let Some(settings) = obj(client, "settings").and_then(|v| obj(&v, "settings")) else {
         return false;
     };
     let Some(body) = crate::zz_tick::global("GSOwnBodySetting") else {
         return false;
     };
-    settings
-        .call("get_bool", &[body.get("KEY"), body.get("DEFAULT")])
-        .booleanize()
+    crate::settings::read(
+        &settings,
+        &body.get("KEY").to(),
+        body.get("DEFAULT"),
+        "get_bool",
+    )
+    .booleanize()
 }
 
 fn size_model(script: &mut Obj, rig: &Obj, model: &mut Obj, pose: Variant) {

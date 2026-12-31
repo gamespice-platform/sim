@@ -955,3 +955,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 950 | Move Zombie Zone shop reach, purchases, prices and replication into Rust. |
 | 951 | Draw held and first-person weapon sprites and sync protection and beacon state in Rust. |
 | 952 | Route killcam capture, body poses and draw batches through Rust. |
+| 953 | Move Zombie Zone grip, downed hands and placement gates into Rust. |
