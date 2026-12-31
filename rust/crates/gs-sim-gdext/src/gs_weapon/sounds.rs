@@ -402,7 +402,7 @@ fn stock_play(fx: &mut Gd<Node3D>, id: &StringName, at: Vector3, action: Handlin
     }
 }
 
-pub(super) fn stop_flashes(fx: &mut Obj) {
+pub(crate) fn stop_flashes(fx: &mut Obj) {
     if super::zee::audio::stock(fx, 128) {
         stop_flashes_stock(fx);
         return;

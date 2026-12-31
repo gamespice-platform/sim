@@ -99,9 +99,9 @@ impl GSSimFcKillScreen {
     fn present(this: Gd<Self>, view: AnyDictionary, screen: Gd<Node>) {
         crate::calls::hit("GSSimFcKillScreen.present");
         let n = NAMES.with(Rc::clone);
-        let script: Script = screen.clone().upcast();
+        let mut script: Script = screen.clone().upcast();
         if view.is_empty() {
-            tell(&script, &n._end, &[]);
+            recorded::mount::end(&mut script);
             return;
         }
         let of = |key: &StringName| view.get(key).unwrap_or_default();
@@ -122,8 +122,8 @@ impl GSSimFcKillScreen {
             own.set_visible(false);
         }
         if field::<Gd<Camera3D>>(&script, &n._camera).as_ref() != Some(&cam) {
-            let weapon = recorded::weapon(&script, aux.as_slice()[WEAPON]).to_variant();
-            tell(&script, &n._start, &[cam.to_variant(), weapon]);
+            let weapon = recorded::weapon(&script, aux.as_slice()[WEAPON]);
+            recorded::mount::start(&mut script, cam.clone(), weapon);
         }
         cam.set_meta(&n.fc_replay_camera, &true.to_variant());
         let delta = screen.get_process_delta_time();

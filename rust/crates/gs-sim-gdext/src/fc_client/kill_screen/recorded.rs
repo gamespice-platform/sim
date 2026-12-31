@@ -34,6 +34,7 @@ static HANDS: Stock = Stock::new(
 );
 static ARMS: Stock = Stock::new("gs_player_view_arms.gd", &["tick"]);
 
+pub(super) mod mount;
 #[cfg(feature = "arms")]
 mod pool;
 mod rig;

@@ -26,7 +26,7 @@ fn pool(screen: &Script) -> VarArray {
     }
     pool
 }
-fn park(screen: &Script, key: GString, rig: Rig) {
+pub(super) fn park(screen: &Script, key: GString, rig: Rig) {
     let mut pool = pool(screen);
     for i in (0..pool.len()).rev() {
         let entry = pool.at(i).to::<VarArray>();
@@ -162,7 +162,7 @@ pub(super) fn prepare(screen: &mut Script, id: i64) {
     begin(screen, key, who.at(1).to());
     node.set_process(obj(screen, "_building_arms").is_some());
 }
-fn mount(screen: &mut Script, mut cam: Gd<Camera3D>) {
+pub(super) fn mount(screen: &mut Script, mut cam: Gd<Camera3D>) {
     let Some(mut hands) = obj(screen, "hands").filter(|rig| rig.has_signal("hands_reached")) else {
         return;
     };
