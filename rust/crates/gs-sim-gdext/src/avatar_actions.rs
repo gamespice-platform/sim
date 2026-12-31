@@ -8,11 +8,16 @@ type Obj = Gd<Object>;
 static INPUT: Stock = Stock::new("gs_avatar_action_input.gd", &["request"]);
 static ACTIONS: Stock = Stock::new("gs_avatar_actions.gd", &["next", "allows"]);
 static RULES: Stock = Stock::new("gs_avatar_app_rules.gd", &["allows_kind"]);
+/// The entry the key plays now, honouring a class's own `next`.
 fn next(actions: &mut Obj, kind: &StringName) -> VarDictionary {
-    let hooks = ACTIONS.own(actions);
-    if !ACTIONS.extends(actions) || hooks & 1 != 0 {
+    if !ACTIONS.extends(actions) || ACTIONS.own(actions) & 1 != 0 {
         return actions.call("next", vslice![kind]).to();
     }
+    stock_next(actions, kind)
+}
+/// `GSAvatarActions.next` itself. It never asks the script's `next`, so an override may call `super.next()`.
+fn stock_next(actions: &mut Obj, kind: &StringName) -> VarDictionary {
+    let hooks = ACTIONS.own(actions);
     let allowed = if hooks & 2 != 0 {
         actions.call("allows", vslice![kind]).booleanize()
     } else {
@@ -48,6 +53,15 @@ fn next(actions: &mut Obj, kind: &StringName) -> VarDictionary {
 #[class(base=Node,init)]
 pub struct GSSimAvatarActionNode {
     base: Base<Node>,
+}
+#[godot_api]
+impl GSSimAvatarActionNode {
+    /// The body of `GSAvatarActions.next`.
+    #[func]
+    fn next_entry(actions: Gd<Object>, kind: StringName) -> VarDictionary {
+        let mut actions = actions;
+        stock_next(&mut actions, &kind)
+    }
 }
 #[godot_api]
 impl INode for GSSimAvatarActionNode {

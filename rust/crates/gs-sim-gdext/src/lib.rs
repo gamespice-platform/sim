@@ -912,6 +912,7 @@ mod port_gs_profiler;
 mod port_gs_props;
 #[cfg(feature = "spawn")]
 mod port_gs_spawn;
+mod port_gs_user_avatar;
 mod port_gs_weapon;
 #[cfg(feature = "pose")]
 mod pose;

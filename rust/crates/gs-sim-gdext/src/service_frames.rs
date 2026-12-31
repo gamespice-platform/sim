@@ -26,20 +26,20 @@ fn heartbeat(config: &Obj, ttl: f64) -> f64 {
     }
 }
 
+static CLIENT: Stock = Stock::new("gs_friends_client.gd", &["advance", "heartbeat_interval"]);
+
+/// `GSFriendsClient.advance` itself. It never asks the script's `advance`, so an override may call `super.advance()`.
 fn friends(client: &mut Obj, delta: f64) {
-    static CLIENT: Stock = Stock::new("gs_friends_client.gd", &["advance", "heartbeat_interval"]);
-    if CLIENT.own(client) & 1 != 0 {
-        client.call("advance", vslice![delta]);
-        return;
-    }
     let Some(config) = obj(client, "config") else {
-        client.call("advance", vslice![delta]);
         return;
     };
     let clock = add(client, "_clock", delta);
     add(client, "_since_poll", delta);
     add(client, "_since_requests", delta);
     let posted = add(client, "_since_post", delta);
+    if obj(client, "backend").is_none() {
+        return;
+    }
     if !flag(client, "_posting") {
         let dirty = flag(client, "_dirty")
             && clock - num(client, "_dirty_at") >= num(&config, "presence_debounce_sec");
@@ -112,8 +112,27 @@ impl INode for GSSimFriendsClientNode {
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         if !Engine::singleton().is_editor_hint() && obj(&client, "backend").is_some() {
-            friends(&mut client, delta);
+            if CLIENT.own(&client) & 1 != 0 || obj(&client, "config").is_none() {
+                client.call("advance", vslice![delta]);
+            } else {
+                friends(&mut client, delta);
+            }
         }
+    }
+}
+#[godot_api]
+impl GSSimFriendsClientNode {
+    /// The body of `GSFriendsClient.advance`; the script gives it a config first.
+    #[func(gd_self)]
+    fn advance_clocks(this: Gd<Self>, delta: f64) {
+        friends(&mut this.upcast(), delta);
+    }
+
+    /// The body of `GSFriendsClient.heartbeat_interval`.
+    #[func(gd_self)]
+    fn heartbeat_in_force(this: Gd<Self>) -> f64 {
+        let client = this.upcast::<Object>();
+        obj(&client, "config").map_or(0.0, |config| heartbeat(&config, num(&client, "_ttl_sec")))
     }
 }
 
