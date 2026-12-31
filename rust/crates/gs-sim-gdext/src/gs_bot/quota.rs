@@ -28,10 +28,10 @@ pub(crate) fn wanted(mut quota: Obj, humans: i64, slots: i64) -> i64 {
             .try_to()
             .unwrap_or_default();
     }
-    if humans == 0 && !enabled(&quota, "empty_cvar") {
-        return 0;
-    }
-    let n = obj(&quota, "quota_cvar")
+    stock(&quota, humans, slots)
+}
+fn quota(quota: &Obj) -> i64 {
+    obj(quota, "quota_cvar")
         .map_or(0, |mut cvar| {
             if !CVAR.extends(&cvar) || CVAR.own(&cvar) & 2 != 0 {
                 return cvar.call("get_int", &[]).to::<i64>();
@@ -41,23 +41,82 @@ pub(crate) fn wanted(mut quota: Obj, humans: i64, slots: i64) -> i64 {
                 .parse::<i64>()
                 .unwrap_or_else(|_| value.parse::<f64>().unwrap_or_default() as i64)
         })
-        .max(0);
-    let mode = obj(&quota, "mode_cvar").map_or_else(String::new, |mut cvar| {
+        .max(0)
+}
+fn mode(quota: &Obj) -> i64 {
+    let mode = obj(quota, "mode_cvar").map_or_else(String::new, |mut cvar| {
         if !CVAR.extends(&cvar) || CVAR.own(&cvar) & 4 != 0 {
             return cvar.call("get_string", &[]).to_string();
         }
         cvar.get("_value").to_string()
     });
-    let mut count = match mode.trim().to_ascii_lowercase().as_str() {
+
+    match mode.trim().to_ascii_lowercase().as_str() {
         "off" => 0,
-        "fixed" => n,
-        "per_player" => n.saturating_mul(humans),
-        _ => n - humans,
+        "fixed" => 2,
+        "per_player" => 3,
+        _ => 1,
+    }
+}
+fn compute(mode: i64, n: i64, humans: i64, slots: i64, keep: bool) -> i64 {
+    let humans = humans.max(0);
+    if humans == 0 && !keep {
+        return 0;
+    }
+    let mut count = match mode {
+        1 => n - humans,
+        2 => n,
+        3 => n.saturating_mul(humans),
+        _ => 0,
     };
     if slots > 0 {
-        count = count.min(slots - humans)
+        count = count.min(slots - humans);
     }
     count.max(0)
+}
+fn stock(owner: &Obj, humans: i64, slots: i64) -> i64 {
+    let hooks = QUOTA.own(owner);
+    let mode = if hooks & 2 != 0 {
+        owner.clone().call("mode", &[]).to()
+    } else {
+        mode(owner)
+    };
+    let n = if hooks & 4 != 0 {
+        owner.clone().call("quota", &[]).to()
+    } else {
+        quota(owner)
+    };
+    compute(mode, n, humans, slots, enabled(owner, "empty_cvar"))
+}
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimBotQuota {
+    base: Base<RefCounted>,
+}
+#[godot_api]
+impl GSSimBotQuota {
+    #[func(gd_self)]
+    fn mode(this: Gd<Self>) -> i64 {
+        mode(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn quota(this: Gd<Self>) -> i64 {
+        quota(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn wanted(this: Gd<Self>, humans: i64, #[opt(default=-1)] slots: i64) -> i64 {
+        stock(&this.upcast(), humans, slots)
+    }
+    #[func]
+    fn compute(
+        m: i64,
+        n: i64,
+        humans: i64,
+        #[opt(default=-1)] slots: i64,
+        #[opt(default = true)] keep_when_empty: bool,
+    ) -> i64 {
+        compute(m, n, humans, slots, keep_when_empty)
+    }
 }
 
 /// Same hashed starting point and ordered fallback as GSBotNames.pick.

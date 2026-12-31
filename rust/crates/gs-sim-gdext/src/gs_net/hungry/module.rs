@@ -26,7 +26,6 @@ static HUNTERS: Stock = Stock::new(
 );
 static HAZARDS: Stock = Stock::new("hungry_hazards.gd", &["resolve", "_resolve_piece"]);
 static MAPS: Stock = Stock::new("hungry_maps.gd", &["advance", "_report_score"]);
-static QUOTA: Stock = Stock::new("gs_bot_quota.gd", &["wanted", "mode", "quota"]);
 static RULES: Stock = Stock::new("gs_2d_mass_rules.gd", &["can_split"]);
 static WORLD: Stock = Stock::new("hungry_world.gd", &["can_be_harmed"]);
 pub(crate) fn can_tick(module: &Obj) -> bool {
@@ -35,50 +34,13 @@ pub(crate) fn can_tick(module: &Obj) -> bool {
         || (obj(module, "game").is_some() && obj(module, "bridge").is_some())
 }
 fn wanted(module: &Obj, humans: i64) -> i64 {
-    let Some(mut quota) = obj(module, "_quota") else {
+    let Some(quota) = obj(module, "_quota") else {
         return 0;
     };
     let slots = obj(module, "server")
         .and_then(|server| obj(&server, "config"))
         .map_or(-1, |cfg| whole(&cfg, "max_players"));
-    if QUOTA.own(&quota) != 0 {
-        return quota
-            .call("wanted", &[humans.to_variant(), slots.to_variant()])
-            .to();
-    }
-    let read = |key: &str| {
-        obj(&quota, key).map(|cv| {
-            cv.get("_value")
-                .to::<GString>()
-                .to_string()
-                .trim()
-                .to_lowercase()
-        })
-    };
-    if humans == 0
-        && read("empty_cvar").is_some_and(|s| {
-            !matches!(s.as_str(), "yes" | "true" | "on" | "enabled")
-                && s.parse::<f64>().unwrap_or_default() == 0.
-        })
-    {
-        return 0;
-    }
-    let count = read("quota_cvar")
-        .and_then(|s| s.parse::<f64>().ok())
-        .unwrap_or_default()
-        .max(0.) as i64;
-    let want = match read("mode_cvar").as_deref() {
-        Some("off") => 0,
-        Some("fixed") => count,
-        Some("per_player") => count.saturating_mul(humans),
-        _ => count - humans,
-    };
-    (if slots > 0 {
-        want.min(slots - humans)
-    } else {
-        want
-    })
-    .max(0)
+    crate::gs_bot::quota::wanted(quota, humans, slots)
 }
 fn bots(module: &mut Obj, world: &Obj, bridge: &Obj) {
     if BOTS.own(module) != 0 {

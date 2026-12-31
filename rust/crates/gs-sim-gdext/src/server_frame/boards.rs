@@ -200,9 +200,9 @@ pub(super) fn snapshot(server: &mut Obj, viewer: Option<&Obj>, fit: bool) -> Var
             manager.get("_current_map").stringify()
         };
         if map.len() == 0
-            && let Some(mut descriptor) = current
+            && let Some(descriptor) = current
         {
-            map = descriptor.call("display_name_or_id", &[]).stringify();
+            map = super::descriptor::display(&descriptor);
         }
     }
     let config = obj(server, "config").unwrap();

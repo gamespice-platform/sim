@@ -5,6 +5,7 @@ mod admission;
 mod boards;
 pub(crate) mod chat;
 mod client_packets;
+mod descriptor;
 mod events;
 pub(crate) mod nodes;
 pub(crate) mod notice;
