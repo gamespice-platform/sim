@@ -4,6 +4,7 @@
 //! replay and ends it.
 
 use godot::classes::Node;
+pub(crate) mod client;
 use godot::prelude::*;
 
 use crate::killcam_stage::GSSimKillcamRing;

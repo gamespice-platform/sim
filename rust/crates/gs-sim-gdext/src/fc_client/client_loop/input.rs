@@ -321,7 +321,7 @@ pub(crate) fn menu_open(client: &Script) -> bool {
     Inner::stock_menu_open(client)
 }
 
-pub(super) fn ask_respawn(client: &mut Script) {
+pub(crate) fn ask_respawn(client: &mut Script) {
     static STATE: Stock = Stock::new("fc_client_state.gd", &["_ask_respawn"]);
     if STATE.own(client) != 0 {
         client.call("_ask_respawn", &[]);

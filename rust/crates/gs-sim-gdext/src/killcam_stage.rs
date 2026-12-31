@@ -103,7 +103,7 @@ impl GSSimKillcamRing {
 
     /// Remembers an event.
     #[func]
-    fn note(&mut self, time: f64, kind: StringName, data: VarDictionary) {
+    pub(crate) fn note(&mut self, time: f64, kind: StringName, data: VarDictionary) {
         crate::calls::hit("GSSimKillcamRing.note");
         self.events.push_back((time, kind, data));
         let newest = self.newest();
@@ -113,7 +113,12 @@ impl GSSimKillcamRing {
     /// The newest event of [param kind] as {time, kind, data}, or {}; with a [param field], only one whose data holds
     /// [param value] there.
     #[func]
-    fn last_event(&self, kind: StringName, field: GString, value: Variant) -> VarDictionary {
+    pub(crate) fn last_event(
+        &self,
+        kind: StringName,
+        field: GString,
+        value: Variant,
+    ) -> VarDictionary {
         crate::calls::hit("GSSimKillcamRing.last_event");
         let named = field.to_variant();
         self.events
@@ -128,7 +133,12 @@ impl GSSimKillcamRing {
 
     /// Events of a time span, oldest first; an empty [param kind] is every kind.
     #[func]
-    fn events_between(&self, from: f64, to: f64, kind: StringName) -> Array<VarDictionary> {
+    pub(crate) fn events_between(
+        &self,
+        from: f64,
+        to: f64,
+        kind: StringName,
+    ) -> Array<VarDictionary> {
         crate::calls::hit("GSSimKillcamRing.events_between");
         self.events
             .iter()
@@ -193,7 +203,7 @@ impl GSSimKillcamRing {
     }
 
     #[func]
-    fn frame_count(&self) -> i64 {
+    pub(crate) fn frame_count(&self) -> i64 {
         crate::calls::hit("GSSimKillcamRing.frame_count");
         self.frames.len() as i64
     }
@@ -596,7 +606,7 @@ impl GSSimKillcamStage {
     /// The view [param host] draws in, as [origin, forward, cosine of the half angle with its margin]; empty when it
     /// has no camera or sees half the world.
     #[func]
-    fn view(&self, host: Gd<Node>) -> VarArray {
+    pub(crate) fn view(&self, host: Gd<Node>) -> VarArray {
         crate::calls::hit("GSSimKillcamStage.view");
         let mut out = VarArray::new();
         if !host.is_inside_tree() {
@@ -626,7 +636,7 @@ impl GSSimKillcamStage {
     /// killer and the victim. [param who] is [killer, victim, behind the killer, left, left holds the bodies to do]:
     /// with the last, only the bodies in left, and those marked false there get their event alone.
     #[func]
-    fn pose(
+    pub(crate) fn pose(
         &self,
         mut host: Gd<Object>,
         s: VarDictionary,

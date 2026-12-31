@@ -22,8 +22,7 @@ pub(super) fn decide(
         direction = position(victim) - position(&killer);
     }
     direction.y = direction.y.clamp(-0.4, 0.4);
-    let def = obj(victim, "arsenal")
-        .and_then(|a| crate::gs_weapon::inventory::definition(&a, &damage.get("weapon_id").to()));
+    let def = crate::fc_tick::weapon_def(&damage.get("weapon_id"));
     let mut fall = death::decide(
         global("GSPlayerDeath"),
         death::reactions(game),

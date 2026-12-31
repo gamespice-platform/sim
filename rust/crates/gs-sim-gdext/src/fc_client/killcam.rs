@@ -124,12 +124,18 @@ impl Killcam {
     }
 
     fn lens(&self, client: &Script, k: &Names) -> Option<Gd<Camera3D>> {
-        client
-            .clone()
-            .call(&k._replay_lens, &[])
-            .try_to::<Option<Gd<Camera3D>>>()
-            .ok()
-            .flatten()
+        let _ = k;
+        static CLIENT: crate::stock::Stock =
+            crate::stock::Stock::new("fc_client_hud_and_camera.gd", &["_replay_lens"]);
+        if CLIENT.own(client) != 0 {
+            return client.clone().call("_replay_lens", &[]).try_to().ok();
+        }
+        ["killview", "killcam"]
+            .iter()
+            .filter_map(|key| crate::game_frame::obj(client, key))
+            .filter_map(|view| crate::game_frame::obj(&view, "camera"))
+            .filter_map(|cam| cam.try_cast::<Camera3D>().ok())
+            .find(|cam| cam.is_current())
     }
 
     /// The camera fade follows the camera on screen. It hangs off the player's camera, which a dead player's death
@@ -139,7 +145,7 @@ impl Killcam {
         let k = self.names();
         let mut me: Script = client.clone().upcast();
         if field::<Script>(&me, &k._killview_eye_killer).is_some() {
-            me.call(&k._keep_killview_killer_hidden, &[]);
+            crate::fc_client::recoil::GSSimFcRecoil::keep_killer(me.clone());
         }
         let Some(mut fade) = field::<Script>(&me, &k.player)
             .and_then(|p| field::<Gd<Node>>(&p, &k.camera))

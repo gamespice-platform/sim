@@ -660,7 +660,7 @@ impl GSSimFcSpectator {
 
     /// The eye-view body alone; `replay_over` shows it even while the kill view is still up.
     #[func]
-    fn eye_body(&self, client: Gd<Object>, replay_over: bool) {
+    pub(crate) fn eye_body(&self, client: Gd<Object>, replay_over: bool) {
         crate::calls::hit("GSSimFcSpectator.eye_body");
         let k = NAMES.with(Rc::clone);
         eye_body(&mut client.clone(), replay_over, &k);
