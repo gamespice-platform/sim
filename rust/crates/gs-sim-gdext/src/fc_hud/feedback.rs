@@ -3,6 +3,7 @@
 use super::*;
 use godot::classes::{Engine, IControl, INode, Label, Node, Time};
 static MEDAL: Stock = Stock::new("fc_hud_medal_row.gd", &["advance"]);
+static POPUPS: Stock = Stock::new("fc_hud_base.gd", &["popup"]);
 static POPUP: Stock = Stock::new("fc_hud_kill_tag.gd", &["step"]);
 static DELAY: Stock = Stock::new("fc_respawn_delay.gd", &["remaining", "countdown_text"]);
 static VITALS: Stock = Stock::new("gs_vitals.gd", &["show_streak"]);
@@ -236,6 +237,33 @@ fn death(frame: &mut Frame) {
         label.set("text", &text.to_variant());
     }
 }
+fn make_label(hud: &mut Obj, name: &str, preset: i64, offset: Vector2) -> Option<Gd<Label>> {
+    static CUSTOM: Stock = Stock::new("fc_hud_base.gd", &["_make_label"]);
+    if CUSTOM.own(hud) != 0 {
+        return hud
+            .call("_make_label", vslice![name, preset, offset])
+            .try_to()
+            .ok();
+    }
+    let mut owner = hud.clone().try_cast::<Control>().ok()?;
+    let mut label = Label::new_alloc();
+    label.set_name(name);
+    label.call("set_anchors_preset", vslice![preset]);
+    label.set("offset_top", &offset.y.to_variant());
+    label.set("grow_horizontal", &2i64.to_variant());
+    label.set("horizontal_alignment", &1i64.to_variant());
+    label.set("mouse_filter", &2i64.to_variant());
+    label.add_theme_font_override("font", &super::glance::font(0));
+    label.add_theme_font_size_override("font_size", 17);
+    label.add_theme_color_override(
+        "font_outline_color",
+        Color::from_rgba(0.02, 0.02, 0.05, 0.85),
+    );
+    label.add_theme_constant_override("outline_size", 6);
+    owner.add_child(&label);
+    Some(label)
+}
+
 fn prepare_points(hud: &mut Obj) {
     static PREPARE: Stock = Stock::new("fc_hud.gd", &["_prepare_points", "_place_points"]);
     let hooks = PREPARE.own(hud);
@@ -261,10 +289,7 @@ fn prepare_points(hud: &mut Obj) {
         if obj(hud, key).is_some() {
             continue;
         }
-        let Ok(mut label) = hud
-            .call("_make_label", vslice![name, 0i64, Vector2::new(0., offset)])
-            .try_to::<Gd<godot::classes::Label>>()
-        else {
+        let Some(mut label) = make_label(hud, name, 0, Vector2::new(0., offset)) else {
             continue;
         };
         label.set("grow_horizontal", &1i64.to_variant());
@@ -318,9 +343,12 @@ fn points(frame: &mut Frame) {
     crate::game_hud::label(&frame.hud, "app_points_label", &text);
     let before = whole(&frame.hud, "_points_seen");
     if before >= 0 && count > before {
-        frame
-            .hud
-            .call("popup", vslice![format!("+{}", word(count - before))]);
+        let points = GString::from(&format!("+{}", word(count - before)));
+        if POPUPS.own(&frame.hud) != 0 {
+            frame.hud.call("popup", vslice![points]);
+        } else {
+            super::glance::popup(&mut frame.hud, points, GString::default(), 1.3);
+        }
     }
     frame.hud.set("_points_seen", &count.to_variant());
 }
@@ -329,7 +357,15 @@ pub(super) fn present(frame: &mut Frame, delta: f64) {
         frame.hud.call("_build_feedback", &[]);
     }
     if obj(&frame.hud, "death_label").is_none() {
-        frame.hud.call("_prepare_death_label", &[]);
+        static PREPARE: Stock = Stock::new("fc_hud.gd", &["_prepare_death_label"]);
+        if PREPARE.own(&frame.hud) != 0 {
+            frame.hud.call("_prepare_death_label", &[]);
+        } else if let Some(mut label) =
+            make_label(&mut frame.hud, "Death", 5, Vector2::new(0., 222.))
+        {
+            label.add_theme_font_size_override("font_size", 22);
+            frame.hud.set("death_label", &label.to_variant());
+        }
     }
     if let Some(mut vitals) = child(&frame.hud, "vitals") {
         let count = frame
@@ -501,5 +537,13 @@ impl INode for GSSimFcPortraitCache {
             node.remove_child(&studio);
         }
         node.set_process(false);
+    }
+}
+
+#[godot_api]
+impl crate::hud_widgets::GSSimHudNode {
+    #[func(gd_self)]
+    fn popup(this: Gd<Self>, text: GString, tail: GString, life: f64) {
+        super::glance::popup(&mut this.upcast(), text, tail, life);
     }
 }

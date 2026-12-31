@@ -25,7 +25,7 @@ fn sync(mesh: &mut Obj, map: Option<&Obj>) -> bool {
     if let Some(map) = map
         && obj(mesh, "_native").is_some()
     {
-        mesh.call("_build", vslice![map, root]);
+        build(mesh, map, root);
     }
     true
 }
@@ -224,4 +224,238 @@ pub(super) fn present(radar: &mut Gd<Control>, frame: &Frame) {
         multimesh.set_buffer(&buffer);
     }
     multimesh.set_visible_instance_count(whole(&dots, "count") as i32);
+}
+fn anchor(piece: &mut Gd<Control>, preset: i64, at: Vector2, size: Vector2) {
+    piece.call("set_anchors_preset", vslice![preset]);
+    for (key, value) in [
+        ("offset_left", at.x),
+        ("offset_right", at.x + size.x),
+        ("offset_top", at.y),
+        ("offset_bottom", at.y + size.y),
+    ] {
+        piece.set(key, &value.to_variant());
+    }
+}
+
+pub(super) fn arrange(hud: &mut Obj, radar: &mut Gd<Control>) {
+    if BUILD.own(hud) & 1 != 0 {
+        hud.call("arrange_around_radar", &[]);
+        return;
+    }
+    let visible = radar.is_visible();
+    hud.set("_around_radar", &visible.to_variant());
+    let frame = hud
+        .get("size")
+        .to::<Vector2>()
+        .max(Vector2::new(1280., 720.));
+    let height = num(radar.upcast_ref(), "height") as f32;
+    let width = if radar.get("shape").stringify() == "rectangle" {
+        (height * 1.5).round()
+    } else {
+        height
+    };
+    let scale = 1f32
+        .min((frame.x * 0.5 - 210.) / width)
+        .min((frame.y * 0.5 - 55.) / height);
+    let wide = (Vector2::new(width, height) * scale).round();
+    let corner = radar.get("corner").to_string();
+    let mut room = frame - wide;
+    if corner == "bottom_right" {
+        room.x -= 180.;
+    }
+    if corner == "bottom_left" {
+        room.y -= 122.;
+    }
+    let delta = radar
+        .get("offset")
+        .to::<Vector2>()
+        .max(Vector2::ZERO)
+        .min(room.max(Vector2::ZERO));
+    let (preset, at) = match corner.as_str() {
+        "top_left" => (0, delta),
+        "bottom_left" => (2, Vector2::new(delta.x, -wide.y - 122. - delta.y)),
+        "bottom_right" => (3, Vector2::new(-wide.x - 180. - delta.x, -wide.y - delta.y)),
+        _ => (1, Vector2::new(-wide.x - delta.x, delta.y)),
+    };
+    anchor(radar, preset, at, wide);
+    restyle(radar);
+    let left = visible && corner == "top_right";
+    let mut below = 0.;
+    if let Some(mut feed) = child(hud, "feed") {
+        feed.set("align_left", &left.to_variant());
+        anchor(
+            &mut feed,
+            if left { 0 } else { 1 },
+            Vector2::new(if left { 0. } else { -470. }, 0.),
+            Vector2::new(460., 170.),
+        );
+        if left {
+            below = 31. * whole(feed.upcast_ref(), "max_lines") as f32;
+        }
+        feed.queue_redraw();
+    }
+    let hints = corner == "top_left"
+        || (corner == "bottom_left" && frame.y - 122. - delta.y - wide.y < frame.y * 0.5 + 26.);
+    let beside = if visible && hints {
+        delta.x + wide.x + 10.
+    } else {
+        0.
+    };
+    let shift = Vector2::new(if corner == "top_left" { beside } else { 0. }, below);
+    hud.set("_points_shift", &shift.to_variant());
+    if let Some(mut hints) = child(hud, "hints") {
+        anchor(
+            &mut hints,
+            4,
+            Vector2::new(beside.max(62.), -170.),
+            Vector2::new(200., 196.),
+        );
+    }
+    static PLACE: Stock = Stock::new("fc_hud.gd", &["_place_points"]);
+    if PLACE.own(hud) != 0 {
+        hud.call("_place_points", &[]);
+        return;
+    }
+    for (key, y) in [("points_label", 8.), ("app_points_label", 34.)] {
+        if let Some(mut label) = child(hud, key) {
+            label.set("offset_left", &(8. + shift.x).to_variant());
+            label.set("offset_top", &(y + shift.y).to_variant());
+        }
+    }
+}
+fn restyle(radar: &mut Gd<Control>) {
+    static STYLE: Stock = Stock::new("fc_hud_radar.gd", &["restyle"]);
+    if STYLE.own(radar) != 0 {
+        radar.call("restyle", &[]);
+        return;
+    }
+    let size = radar.get_size();
+    let half = size * 0.5;
+    radar.set("_dots_due", &0f64.to_variant());
+    if let Some(mut rings) = child(radar.upcast_ref(), "_rings") {
+        rings.set("size", &size.to_variant());
+        rings.queue_redraw();
+    }
+    for (key, at) in [
+        ("_dots", half),
+        ("_arrow", half),
+        ("_north", Vector2::new(half.x, 10.)),
+    ] {
+        if let Some(mut layer) = obj(radar.upcast_ref(), key) {
+            layer.set("position", &at.to_variant());
+            if key != "_dots" {
+                layer.call("queue_redraw", &[]);
+            } else if let Some(mut mat) = obj(&layer, "material") {
+                mat.call(
+                    "set_shader_parameter",
+                    vslice![
+                        StringName::from("ink"),
+                        crate::hud_piece::ink::theme(radar, "ink")
+                    ],
+                );
+            }
+        }
+    }
+    if let Some(mut mesh) = obj(radar.upcast_ref(), "_map") {
+        let rect = Rect2::new(Vector2::ZERO, size);
+        let ink = crate::hud_piece::ink::theme(radar, "text");
+        let mut entries = vec![
+            ("half_size", half.to_variant()),
+            (
+                "circle",
+                (radar.get("shape").stringify() == "circle").to_variant(),
+            ),
+        ];
+        for (key, alpha) in [
+            ("wall_colour", 0.34),
+            ("floor_colour", 0.08),
+            ("line_colour", 0.62),
+        ] {
+            entries.push((
+                key,
+                Color::from_rgba(ink.r, ink.g, ink.b, alpha).to_variant(),
+            ));
+        }
+        if MAP.own(&mesh) & 2 != 0 {
+            for (key, val) in &entries {
+                mesh.call("set_uniform", vslice![StringName::from(*key), val]);
+            }
+        }
+        for key in ["_fill", "_lines"] {
+            if let Some(mut part) = obj(&mesh, key) {
+                let canvas = part.call("get_canvas_item", &[]);
+                godot::classes::RenderingServer::singleton()
+                    .call("canvas_item_set_custom_rect", vslice![canvas, true, rect]);
+                if MAP.own(&mesh) & 2 == 0
+                    && let Some(mut mat) = obj(&part, "material")
+                {
+                    for (key, val) in &entries {
+                        mat.call("set_shader_parameter", vslice![StringName::from(*key), val]);
+                    }
+                }
+            }
+        }
+    }
+    radar.queue_redraw();
+}
+fn build(mesh: &mut Obj, map: &Obj, root: Option<Obj>) {
+    static BUILD_MAP: Stock = Stock::new("fc_hud_radar_map.gd", &["_build", "_show", "_surface"]);
+    static MAP_TYPE: Stock = Stock::new("fc_map.gd", &["is_imported"]);
+    if BUILD_MAP.own(mesh) != 0 {
+        mesh.call("_build", vslice![map, root]);
+        return;
+    }
+    let imported = if MAP_TYPE.own(map) != 0 {
+        map.clone().call("is_imported", &[]).booleanize()
+    } else {
+        !map.get("manifest_path").stringify().is_empty()
+    };
+    let mut boxes = PackedVector3Array::new();
+    if !imported {
+        for raw in map.get("boxes").to::<AnyArray>().iter_shared() {
+            let block = raw.to::<Aabb>();
+            boxes.push(block.position);
+            boxes.push(block.size);
+        }
+    }
+    let root = root
+        .and_then(|o| o.try_cast::<Node>().ok())
+        .filter(|node| imported && node.is_inside_tree());
+    let Ok(native) = mesh.get("_native").try_to::<Gd<GSSimRadar>>() else {
+        return;
+    };
+    let made = native.bind().map_mesh(root, boxes);
+    for (name, kind, index) in [("_fill", 3i64, 2), ("_lines", 1i64, 3)] {
+        let Some(mut part) = obj(mesh, name) else {
+            continue;
+        };
+        if made.at(index).to::<PackedInt32Array>().is_empty() {
+            continue;
+        }
+        let mut arrays = VarArray::new();
+        arrays.resize(13, &Variant::nil());
+        arrays.set(0, &made.at(0));
+        arrays.set(4, &made.at(1));
+        arrays.set(12, &made.at(index));
+        let mut surface = godot::classes::ArrayMesh::new_gd();
+        surface.call("add_surface_from_arrays", vslice![kind, arrays]);
+        part.set("mesh", &surface.to_variant());
+    }
+}
+#[godot_api]
+impl super::glance::radar::GSSimFcRadarNode {
+    #[func(gd_self)]
+    fn restyle(this: Gd<Self>) {
+        restyle(&mut this.upcast());
+    }
+}
+#[godot_api]
+impl crate::hud_widgets::GSSimHudNode {
+    #[func(gd_self)]
+    fn arrange_around_radar(this: Gd<Self>) {
+        let mut hud = this.upcast::<Object>();
+        if let Some(mut radar) = child(&hud, "radar") {
+            arrange(&mut hud, &mut radar);
+        }
+    }
 }

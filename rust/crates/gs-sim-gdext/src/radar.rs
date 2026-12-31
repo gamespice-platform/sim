@@ -100,7 +100,7 @@ impl GSSimRadar {
     /// The footprint mesh of [param boxes] (position, size pairs) and of every enabled convex or concave collision
     /// shape under [param root] (null for none): [vertices, heights, fill indices, line indices].
     #[func]
-    fn map_mesh(&self, root: Option<Gd<Node>>, boxes: PackedVector3Array) -> VarArray {
+    pub(crate) fn map_mesh(&self, root: Option<Gd<Node>>, boxes: PackedVector3Array) -> VarArray {
         crate::calls::hit("GSSimRadar.map_mesh");
         let mut solids = Footprints::default();
         let mut corners = [[0.0f32; 3]; 8];

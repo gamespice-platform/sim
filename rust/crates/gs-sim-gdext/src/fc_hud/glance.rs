@@ -2,8 +2,10 @@
 mod badges;
 mod feed;
 mod portraits;
+pub(super) mod radar;
 use super::*;
 use crate::hud_piece::ink::theme;
+pub(super) use badges::popup;
 use godot::classes::IControl;
 use godot::classes::{Font, FontVariation, StyleBoxFlat, Texture2D, ThemeDb};
 use godot::global::HorizontalAlignment;
@@ -14,8 +16,8 @@ fn opacity(mut tint: Color, value: f32) -> Color {
     tint
 }
 
-fn font(key: usize) -> Gd<Font> {
-    thread_local! {static FONTS:std::cell::RefCell<[Option<Gd<Font>>;4]>=const{std::cell::RefCell::new([None,None,None,None])};}
+pub(super) fn font(key: usize) -> Gd<Font> {
+    thread_local! {static FONTS:std::cell::RefCell<[Option<Gd<Font>>;5]>=const{std::cell::RefCell::new([None,None,None,None,None])};}
     FONTS.with(|fonts| {
         let mut fonts = fonts.borrow_mut();
         fonts[key]
@@ -40,8 +42,11 @@ fn font(key: usize) -> Gd<Font> {
                         .to_variant(),
                     );
                 }
-                if key == 3 {
-                    f.set("spacing_glyph", &2i64.to_variant());
+                if key >= 3 {
+                    f.set(
+                        "spacing_glyph",
+                        &(if key == 3 { 2i64 } else { 1i64 }).to_variant(),
+                    );
                 }
                 f.upcast()
             })

@@ -907,3 +907,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 902 | Resolve Zombie Zone shoves, pins, fatigue and rescues in Rust. |
 | 903 | Move server chat filtering, event bus delivery, notices and cvar replication to Rust. |
 | 904 | Validate and complete Zombie Zone held uses, revives, loot and medkits in Rust. |
+| 905 | Draw and lay out the radar, map mesh, kill popups and point labels in Rust. |

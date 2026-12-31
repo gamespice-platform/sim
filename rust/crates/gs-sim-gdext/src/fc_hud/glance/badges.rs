@@ -70,9 +70,22 @@ fn tag(p: &mut Piece) {
 #[class(base=HBoxContainer,init)]
 pub struct GSSimFcKillTag {
     base: Base<HBoxContainer>,
+    #[var]
+    _points: Option<Gd<godot::classes::Label>>,
+    #[var]
+    _name: Option<Gd<godot::classes::Label>>,
+    #[var]
+    _bright: bool,
+    #[var]
+    _reveal: f64,
 }
 #[godot_api]
 impl IHBoxContainer for GSSimFcKillTag {
+    fn ready(&mut self) {
+        let mut p = self.to_gd().upcast::<Control>();
+        let _free = self.base_mut();
+        dress(&mut p);
+    }
     fn draw(&mut self) {
         let mut p = self.to_gd().upcast::<Control>();
         let _free = self.base_mut();
@@ -259,4 +272,77 @@ impl IControl for GSSimFcMedalRow {
             }
         }
     }
+}
+#[godot_api]
+impl GSSimFcKillTag {
+    #[func(gd_self)]
+    fn setup(this: Gd<Self>, points: GString, victim: GString) {
+        let mut row = this.upcast::<HBoxContainer>();
+        row.set("mouse_filter", &2i64.to_variant());
+        row.add_theme_constant_override("separation", 22);
+        for (key, words) in [("_points", points), ("_name", victim)] {
+            if words.is_empty() && key == "_name" {
+                continue;
+            }
+            let mut label = godot::classes::Label::new_alloc();
+            label.set_text(&words);
+            label.set("mouse_filter", &2i64.to_variant());
+            label.set("vertical_alignment", &1i64.to_variant());
+            if key == "_name" {
+                label.set("visible_characters_behavior", &1i64.to_variant());
+            }
+            row.add_child(&label);
+            row.set(key, &label.to_variant());
+        }
+    }
+}
+fn dress(row: &mut Piece) {
+    let arcade = bright(row);
+    row.set("_bright", &arcade.to_variant());
+    let tint = if arcade {
+        theme(row, "highlight")
+    } else {
+        accent(row)
+    };
+    for (key, color, size) in [("_points", tint, 20), ("_name", theme(row, "text"), 17)] {
+        if let Some(mut label) = child(row.upcast_ref(), key) {
+            label.add_theme_font_override("font", &font(if arcade { 2 } else { 4 }));
+            label.add_theme_font_size_override("font_size", if arcade { 22 } else { size });
+            label.add_theme_color_override("font_color", color);
+            label.add_theme_color_override("font_outline_color", theme(row, "ink"));
+            label.add_theme_constant_override("outline_size", if arcade { 7 } else { 3 });
+            if key == "_name" && !arcade {
+                label.set("visible_ratio", &0f64.to_variant());
+            }
+        }
+    }
+    if arcade {
+        row.set("_reveal", &1f64.to_variant());
+    }
+}
+pub(in crate::fc_hud) fn popup(hud: &mut Obj, points: GString, tail: GString, life: f64) {
+    let Ok(mut host) = hud.clone().try_cast::<Control>() else {
+        return;
+    };
+    let mut row = GSSimFcKillTag::new_alloc();
+    GSSimFcKillTag::setup(row.clone(), points, tail);
+    row.call("set_anchors_and_offsets_preset", vslice![8i64]);
+    let size = host.get_size();
+    let left = if flag(hud, "_scoped") {
+        size.x.min(size.y) * 0.32 + 12.
+    } else {
+        64.
+    };
+    let mut rows = hud.get("_popups").to::<VarArray>();
+    let top = -16. - 34. * rows.len() as f32;
+    for (key, value) in [
+        ("offset_left", left),
+        ("offset_right", left + 464.),
+        ("offset_top", top),
+        ("offset_bottom", top + 32.),
+    ] {
+        row.set(key, &value.to_variant());
+    }
+    host.add_child(&row);
+    rows.push(&varray![row, 0f64, life].to_variant());
 }

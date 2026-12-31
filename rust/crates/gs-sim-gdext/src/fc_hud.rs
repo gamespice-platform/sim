@@ -358,6 +358,9 @@ pub(crate) fn frame(control: Gd<Control>, delta: f64) {
         #[cfg(not(feature = "radar"))]
         radar.call("present", vslice![frame.game, frame.player]);
         if radar.is_visible() != flag(&node, "_around_radar") {
+            #[cfg(feature = "radar")]
+            radar::arrange(&mut node, &mut radar);
+            #[cfg(not(feature = "radar"))]
             node.call("arrange_around_radar", &[]);
         }
     }
