@@ -186,8 +186,10 @@ impl Turn {
         }
         lap = self.probe.lap("tp_loop", lap);
         grid.set("live", &false.to_variant());
-        if let Some(mut world) = world {
-            world.call("end", &[]);
+        if let Some(mut world) =
+            world.and_then(|w| w.try_cast::<crate::hulls::GSSimHullWorld>().ok())
+        {
+            world.bind_mut().end();
         }
         self.finish_guns()?;
         self.probe.lap("tp_end", lap);

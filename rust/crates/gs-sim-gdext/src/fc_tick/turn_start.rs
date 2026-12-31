@@ -49,7 +49,7 @@ pub(super) fn begin(
     if hulls.is_nil() || turn.get("_missing").booleanize() || body.get("head_verify").booleanize() {
         return None;
     }
-    let mut native = match object(turn, "_native") {
+    let native = match object(turn, "_native") {
         Some(native) => native,
         None => as_object(&turn.call("make_native", &[]))?,
     };
@@ -65,24 +65,20 @@ pub(super) fn begin(
         }
     }
     let bottom = bottom(&map);
-    native.call(
-        "begin",
-        &[
-            tick.to_variant(),
-            delta.to_variant(),
-            gates.to_variant(),
-            bottom.to_variant(),
-            hulls,
-            anchors,
-        ],
-    );
+    let mut rows = native
+        .clone()
+        .try_cast::<crate::roster_turn::GSSimRosterTurn>()
+        .ok()?;
+    rows.bind_mut()
+        .begin(tick, delta, gates, bottom, hulls.try_to().ok()?, anchors);
     let tunables = super::asks::tunables()?;
     let near = global("res://game/fc_volume_prefilter.gd")?;
     let lift = float(&tunables.get("avatar_crouch_zone_lift_units")).max(0.0)
         * float(&tunables.get("avatar_unit_metres"));
-    native.call(
-        "rests",
-        &[lift.to_variant(), near.get("BELOW"), near.get("ABOVE")],
+    rows.bind_mut().rests(
+        lift,
+        near.get("BELOW").try_to().ok()?,
+        near.get("ABOVE").try_to().ok()?,
     );
     Some(native)
 }

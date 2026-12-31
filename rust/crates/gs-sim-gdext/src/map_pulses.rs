@@ -33,7 +33,7 @@ impl GSSimMapPulses {
     /// tick rate keeps the [param seconds] each player still waits.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn prepare(
+    pub(crate) fn prepare(
         &mut self,
         volumes: Array<VarDictionary>,
         tick: i64,
@@ -112,7 +112,7 @@ impl GSSimMapPulses {
     /// (player id, volume) of every pulse due at [param tick] over the living players of [param state]'s roster, their
     /// waits started. Volume -1 is a player whose motor row the script changed since: ask [method pulse_at].
     #[func]
-    fn pulses(&mut self, state: Gd<GSSimPlayerState>, tick: i64) -> PackedInt64Array {
+    pub(crate) fn pulses(&mut self, state: Gd<GSSimPlayerState>, tick: i64) -> PackedInt64Array {
         crate::calls::hit("GSSimMapPulses.pulses");
         let mut out = Vec::new();
         if self.held.is_empty() {
@@ -145,7 +145,7 @@ impl GSSimMapPulses {
 
     /// The volumes that pulse one player standing at [param feet], their waits started.
     #[func]
-    fn pulse_at(
+    pub(crate) fn pulse_at(
         &mut self,
         id: i64,
         team: i64,

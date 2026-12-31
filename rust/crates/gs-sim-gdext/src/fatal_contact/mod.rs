@@ -40,4 +40,4 @@ mod toy_shots;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod volume_visit;
 #[cfg(all(feature = "motor", feature = "players"))]
-mod whole_turn;
+pub(crate) mod whole_turn;

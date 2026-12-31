@@ -188,3 +188,21 @@ fn step(k: &Keys, health: &mut Gd<Object>, tick: i64, delta: f64, stock: bool) {
 fn delay_ticks(seconds: f64, rate: i64) -> i64 {
     (seconds * rate as f64).round() as i64
 }
+
+pub(crate) fn heal(health: &mut Gd<Object>, amount: f64, source: i64) {
+    static HEALTH: Stock = Stock::new("gs_health.gd", &["heal"]);
+    if !HEALTH.extends(health) || HEALTH.own(health) != 0 {
+        health.call("heal", &[amount.to_variant(), source.to_variant()]);
+        return;
+    }
+    if !health.get("alive").booleanize() || amount <= 0.0 {
+        return;
+    }
+    let value = |name: &str| health.get(name).try_to::<f64>().unwrap_or_default();
+    let current = value("health");
+    let landed = amount.min(value("max_health").max(value("overheal_cap")) - current);
+    if landed > 0.0 {
+        health.set("health", &(current + landed).to_variant());
+        health.emit_signal("healed", &[landed.to_variant(), source.to_variant()]);
+    }
+}

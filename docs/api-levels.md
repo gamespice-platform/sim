@@ -530,3 +530,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 525 | Use native packet framing and movement encoding for Zombie Zone. |
 | 526 | Move guidance locks, mine and flare messages, flight rows and detonation into Rust. |
 | 527 | Run held weapon changes, fitting, aim, quick throw timing and world models natively. |
+| 528 | Keep player turn completion, hull filing, hurt volumes, healing and resupply native. |

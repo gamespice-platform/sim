@@ -94,7 +94,7 @@ struct Turn<'a> {
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-struct GSSimFcWholeTurn;
+pub(crate) struct GSSimFcWholeTurn;
 
 #[godot_api]
 impl GSSimFcWholeTurn {
@@ -103,7 +103,7 @@ impl GSSimFcWholeTurn {
     /// an empty outcome of an unprotected player only clears its record. Answers posts with nothing to do, in full, shots.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn finish(
+    pub(crate) fn finish(
         &self,
         game: Obj,
         own: Gd<GSSimOwnTick>,
@@ -125,7 +125,7 @@ impl GSSimFcWholeTurn {
     /// [method finish] from the tail on, for a player whose head ran in gs-sim and was then handed back.
     /// [param carried]: the head moved it.
     #[func]
-    fn finish_headed(
+    pub(crate) fn finish_headed(
         &self,
         game: Obj,
         own: Gd<GSSimOwnTick>,
@@ -144,7 +144,7 @@ impl GSSimFcWholeTurn {
 
     /// The rows whose players the play statistics read this tick.
     #[func]
-    fn demo_readers(&self, game: Obj) -> PackedInt32Array {
+    pub(crate) fn demo_readers(&self, game: Obj) -> PackedInt32Array {
         crate::calls::hit("GSSimFcWholeTurn.demo_readers");
         KEYS.with(|k| {
             let Some(mut stats) = held::<Object>(&game, &k.demo_stats) else {
@@ -161,7 +161,7 @@ impl GSSimFcWholeTurn {
 
     /// The players the play statistics read this tick, or [param all], walk their whole turn.
     #[func]
-    fn keep_whole(&self, game: Obj, all: bool) {
+    pub(crate) fn keep_whole(&self, game: Obj, all: bool) {
         crate::calls::hit("GSSimFcWholeTurn.keep_whole");
         KEYS.with(|k| {
             let mut stats = held::<Object>(&game, &k.demo_stats);

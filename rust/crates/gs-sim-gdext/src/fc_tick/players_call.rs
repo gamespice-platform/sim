@@ -154,10 +154,12 @@ fn call(of: &Obj, method: &StringName, args: &[Variant]) -> Variant {
 }
 
 /// Calls `method` on the object in the game's property `part`.
-fn part(game: &Obj, part: &StringName, method: &StringName, args: &[Variant]) -> Variant {
-    held::<Object>(game, part)
-        .map(|mut p| p.call(method, args))
-        .unwrap_or_default()
+#[cfg(all(feature = "present", feature = "players"))]
+fn whole_turn(
+    game: &Obj,
+    k: &Keys,
+) -> Option<Gd<crate::fatal_contact::whole_turn::GSSimFcWholeTurn>> {
+    held(game, &k._whole_turn)
 }
 
 #[derive(GodotClass)]
@@ -766,13 +768,10 @@ impl GSSimFcPlayersCall {
         let all = stat_int(&classes.demo, &k.whole_all);
         let whole = whole_turns(&mut stats, classes, k);
         if whole == stat_int(&classes.demo, &k.whole_read) {
-            let readers = part(
-                &t.game,
-                &k._whole_turn,
-                &k.demo_readers,
-                &[t.game.to_variant()],
-            );
-            self.state.borrow_mut().readers = readers.try_to().unwrap_or_default();
+            #[cfg(all(feature = "present", feature = "players"))]
+            if let Some(turn) = whole_turn(&t.game, k) {
+                self.state.borrow_mut().readers = turn.bind().demo_readers(t.game.clone());
+            }
         }
         whole != all
     }
@@ -935,8 +934,10 @@ impl GSSimFcPlayersCall {
                 all
             };
             if whole != stat_int(&classes.demo, &k.whole_none) {
-                let args = [game.to_variant(), (whole == all).to_variant()];
-                part(&game, &k._whole_turn, &k.keep_whole, &args);
+                #[cfg(all(feature = "present", feature = "players"))]
+                if let Some(turn) = whole_turn(&game, k) {
+                    turn.bind().keep_whole(game.clone(), whole == all);
+                }
             }
         }
         // After the first finish the motor batch's native run has answered every row: the post-head pass for all.
@@ -996,15 +997,21 @@ impl GSSimFcPlayersCall {
         if !has(&k.taken_key) {
             self.state.borrow_mut().sums.refused += 1;
             if headed {
-                let args = [
-                    t.game.to_variant(),
-                    stat(&classes.own, &k.own_native),
-                    i.to_variant(),
-                    row.to_variant(),
-                    told.to_variant(),
-                    has(&k.carried).to_variant(),
-                ];
-                self.posted(part(&t.game, &k._whole_turn, &k.finish_headed, &args));
+                #[cfg(all(feature = "present", feature = "players"))]
+                if let (Some(turn), Ok(own)) = (
+                    whole_turn(&t.game, k),
+                    stat(&classes.own, &k.own_native).try_to(),
+                ) {
+                    let counts = turn.bind().finish_headed(
+                        t.game.clone(),
+                        own,
+                        i,
+                        row,
+                        told,
+                        has(&k.carried),
+                    );
+                    self.posted(counts.to_variant());
+                }
             }
             return headed;
         }
@@ -1137,20 +1144,23 @@ impl GSSimFcPlayersCall {
         }
         let classes = self.classes();
         let census = stat(&classes.census, &k.on).booleanize();
-        let args = [
-            t.game.to_variant(),
-            stat(&classes.own, &k.own_native),
-            at.to_variant(),
-            row.to_variant(),
-            told.to_variant(),
-            since.to_variant(),
-            if census {
-                classes.census.to_variant()
-            } else {
-                Variant::nil()
-            },
-            stat(&classes.player, &k.post_outcome_fast),
-        ];
-        self.posted(part(&t.game, &k._whole_turn, &k.finish, &args));
+        #[cfg(all(feature = "present", feature = "players"))]
+        if let (Some(turn), Ok(own)) = (
+            whole_turn(&t.game, k),
+            stat(&classes.own, &k.own_native).try_to(),
+        ) {
+            let active = if census { classes.census.clone() } else { None };
+            let counts = turn.bind().finish(
+                t.game.clone(),
+                own,
+                at,
+                row,
+                told,
+                since,
+                active,
+                stat(&classes.player, &k.post_outcome_fast).booleanize(),
+            );
+            self.posted(counts.to_variant());
+        }
     }
 }

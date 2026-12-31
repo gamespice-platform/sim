@@ -257,7 +257,7 @@ impl GSSimRosterTurn {
     /// [param floor]: the map's bottom, which feet below by more than the player's fall-out depth have left. [param hulls]: the hull world that files the cells alone.
     /// [param anchors]: the protection anchors by player id.
     #[func]
-    fn begin(
+    pub(crate) fn begin(
         &mut self,
         tick: i64,
         delta: f64,
@@ -336,7 +336,7 @@ impl GSSimRosterTurn {
     /// [param lift]: added to the crouched height the hitboxes are fitted to, in metres; [param below] and [param above]: the
     /// reach the prefilter marks players clear of the volumes with.
     #[func]
-    fn rests(&mut self, lift: f64, below: Vector3, above: Vector3) {
+    pub(crate) fn rests(&mut self, lift: f64, below: Vector3, above: Vector3) {
         crate::calls::hit("GSSimRosterTurn.rests");
         self.rests = Some(Rests {
             lift,

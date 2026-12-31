@@ -208,120 +208,22 @@ impl GSSimFcTickGame {
         super::world_pass::shoot_toys(game, shots);
     }
 
-    /// The map's hurt volumes: what each pulse does is the game's `_hurt_pulse`.
+    /// Pulse damage and lockers share the same resident player table. A player moved after the table was written
+    /// is checked at its current position before any waits are started.
     #[func]
-    pub(super) fn hurt(
-        &self,
-        mut game: Gd<Object>,
-        mut pulses: Gd<Object>,
-        volumes: Variant,
-        noclip: i64,
-    ) {
-        crate::calls::hit("GSSimFcTickGame.hurt");
-        let tick = game.get("_tick");
-        let table = super::table(&game);
-        let due = pulses.call(
-            "due",
-            &[volumes, table, tick.clone(), game.get("tick_rate")],
-        );
-        let Ok(due) = due.try_to::<PackedInt64Array>() else {
-            return;
-        };
-        let players = game.get("_players");
-        for pair in due.as_slice().as_chunks::<2>().0 {
-            let (id, volume) = (pair[0], pair[1]);
-            let Some(who) = player(&players, id) else {
-                continue;
-            };
-            if volume >= 0 {
-                game.call("_hurt_pulse", &[who.to_variant(), volume.to_variant()]);
-                continue;
-            }
-            let Some(state) = path(&who, &["controller", "state"]) else {
-                continue;
-            };
-            if !alive(&who) || int(&state.get("mode")) == noclip {
-                continue;
-            }
-            let team = super::who::side(&mut game, id);
-            let at = pulses.call(
-                "at",
-                &[
-                    id.to_variant(),
-                    team,
-                    state.get("position"),
-                    state.get("crouch_fraction"),
-                    tick.clone(),
-                ],
-            );
-            if let Ok(at) = at.try_to::<PackedInt64Array>() {
-                for &volume in at.as_slice() {
-                    game.call("_hurt_pulse", &[who.to_variant(), volume.to_variant()]);
-                }
-            }
-        }
+    pub(super) fn hurt(&self, game: Gd<Object>, pulses: Gd<Object>, volumes: Variant, noclip: i64) {
+        pulse(game, pulses, volumes, noclip, true);
     }
 
-    /// The map's lockers: full health and ammo for whoever stands in one.
     #[func]
     pub(super) fn regen(
         &self,
-        mut game: Gd<Object>,
-        mut pulses: Gd<Object>,
+        game: Gd<Object>,
+        pulses: Gd<Object>,
         volumes: Variant,
         noclip: i64,
     ) {
-        crate::calls::hit("GSSimFcTickGame.regen");
-        let tick = game.get("_tick");
-        let table = super::table(&game);
-        let due = pulses.call(
-            "due",
-            &[volumes, table, tick.clone(), game.get("tick_rate")],
-        );
-        let Ok(due) = due.try_to::<PackedInt64Array>() else {
-            return;
-        };
-        let players = game.get("_players");
-        for pair in due.as_slice().as_chunks::<2>().0 {
-            let (id, volume) = (pair[0], pair[1]);
-            let Some(mut who) = player(&players, id) else {
-                continue;
-            };
-            let Some(mut health) = object(&who, "health") else {
-                continue;
-            };
-            if !health.get("alive").booleanize() {
-                continue;
-            }
-            if volume < 0 {
-                let Some(state) = path(&who, &["controller", "state"]) else {
-                    continue;
-                };
-                if int(&state.get("mode")) == noclip {
-                    continue;
-                }
-                let team = super::who::side(&mut game, id);
-                let at = pulses.call(
-                    "at",
-                    &[
-                        id.to_variant(),
-                        team,
-                        state.get("position"),
-                        state.get("crouch_fraction"),
-                        tick.clone(),
-                    ],
-                );
-                if at
-                    .try_to::<PackedInt64Array>()
-                    .map_or(true, |at| at.is_empty())
-                {
-                    continue;
-                }
-            }
-            let most = float(&health.get("max_health"));
-            health.call("heal", &[most.to_variant()]);
-            who.call("refill_ammo", &[1.0.to_variant()]);
-        }
+        pulse(game, pulses, volumes, noclip, false);
     }
 
     /// Respawns that fell due while the match warms up.
@@ -392,4 +294,150 @@ impl GSSimFcTickGame {
         game.set("_roster_gen", &(generation + 1).to_variant());
         hull_grid.set("live", &false.to_variant());
     }
+}
+
+fn pulse(mut game: Gd<Object>, pulses: Gd<Object>, volumes: Variant, noclip: i64, hurts: bool) {
+    let tick = int(&game.get("_tick"));
+    let Some(mut native) = object(&pulses, "_native")
+        .and_then(|p| p.try_cast::<crate::map_pulses::GSSimMapPulses>().ok())
+    else {
+        return;
+    };
+    let (Ok(table), Ok(volumes)) = (
+        super::table(&game).try_to(),
+        volumes.try_to::<Array<VarDictionary>>(),
+    ) else {
+        return;
+    };
+    let [radius, stand, crouch] = super::who::body();
+    let seconds = float(&pulses.get("_seconds"));
+    let below =
+        object(&pulses, "FcMapMechanics").map_or(0.0, |rules| float(&rules.get("TOUCH_BELOW")));
+    let due = {
+        let mut rows = native.bind_mut();
+        rows.prepare(
+            volumes.clone(),
+            tick,
+            int(&game.get("tick_rate")),
+            Vector3::new(radius as f32, stand as f32, crouch as f32),
+            below,
+            seconds,
+            pulses.get("_shared").booleanize(),
+        );
+        rows.pulses(table, tick)
+    };
+    let players = game.get("_players");
+    for pair in due.as_slice().as_chunks::<2>().0 {
+        let (id, volume) = (pair[0], pair[1]);
+        let Some(mut who) = player(&players, id) else {
+            continue;
+        };
+        if !alive(&who) {
+            continue;
+        }
+        let at = if volume < 0 {
+            let Some(state) = path(&who, &["controller", "state"]) else {
+                continue;
+            };
+            if int(&state.get("mode")) == noclip {
+                continue;
+            }
+            let team = super::who::side(&mut game, id);
+            native.bind_mut().pulse_at(
+                id,
+                team,
+                vec3(&state.get("position")),
+                float(&state.get("crouch_fraction")),
+                tick,
+            )
+        } else {
+            PackedInt64Array::from(&[volume][..])
+        };
+        if at.is_empty() {
+            continue;
+        }
+        if hurts {
+            for &index in at.as_slice() {
+                if let Some(row) = volumes.get(index as usize) {
+                    hurt_pulse(&mut game, &who, index, &row, seconds, tick);
+                }
+            }
+        } else {
+            if let Some(mut health) = object(&who, "health") {
+                let most = float(&health.get("max_health"));
+                crate::gs_combat::healths::heal(&mut health, most, 0);
+            }
+            refill(&mut who, 1.0);
+        }
+    }
+}
+
+fn hurt_pulse(
+    game: &mut Gd<Object>,
+    who: &Gd<Object>,
+    index: i64,
+    row: &VarDictionary,
+    seconds: f64,
+    tick: i64,
+) {
+    static GAME: Stock = Stock::new("fc_game_tick.gd", &["_hurt_pulse"]);
+    if !GAME.extends(game) || GAME.own(game) != 0 {
+        game.call("_hurt_pulse", &[who.to_variant(), index.to_variant()]);
+        return;
+    }
+    let amount = row.get("damage").map_or(0.0, |v| float(&v)) * seconds;
+    let Some(mut health) = object(who, "health").filter(|h| h.get("alive").booleanize()) else {
+        return;
+    };
+    if amount < 0.0 {
+        crate::gs_combat::healths::heal(&mut health, -amount, 0);
+    } else if amount > 0.0
+        && let Some(mut combat) = object(game, "combat")
+    {
+        crate::gs_combat::direct::world(&mut combat, int(&who.get("player_id")), amount, tick);
+    }
+}
+
+fn refill(who: &mut Gd<Object>, share: f64) {
+    static PLAYER: Stock = Stock::new("fc_player_ammo.gd", &["refill_ammo"]);
+    static DEF: Stock = Stock::new("gs_weapon_def.gd", &["uses_ammo", "reserve_cap"]);
+    if !PLAYER.extends(who) || PLAYER.own(who) != 0 {
+        who.call("refill_ammo", &[share.to_variant()]);
+        return;
+    }
+    let Some(mut arsenal) = object(who, "arsenal") else {
+        return;
+    };
+    crate::gs_weapon::carry::visit(&arsenal.clone(), |_, slot| {
+        let Some(mut def) = object(&slot, "def") else {
+            return;
+        };
+        let kind = def
+            .get("ammo_type")
+            .try_to::<StringName>()
+            .unwrap_or_default();
+        if kind.is_empty() || def.get("infinite_reserve").booleanize() {
+            return;
+        }
+        let hooks = DEF.own(&def);
+        let uses = if hooks & 1 != 0 || !DEF.extends(&def) {
+            def.call("uses_ammo", &[]).booleanize()
+        } else {
+            int(&def.get("cost_per_use")) > 0
+        };
+        if !uses {
+            return;
+        }
+        let cap = if hooks & 2 != 0 || !DEF.extends(&def) {
+            int(&def.call("reserve_cap", &[]))
+        } else {
+            let max = int(&def.get("reserve_max"));
+            if max > 0 {
+                max
+            } else {
+                int(&def.get("reserve"))
+            }
+        };
+        crate::gs_weapon::carry::add_ammo(&mut arsenal, &kind, (cap as f64 * share).ceil() as i64);
+    });
 }
