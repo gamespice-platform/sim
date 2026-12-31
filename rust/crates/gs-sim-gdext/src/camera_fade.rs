@@ -223,7 +223,7 @@ impl GSSimCameraFade {
 
     /// The node's own frame: [method update] from the camera it hangs off to its focus, or from the camera to itself.
     #[func(gd_self)]
-    fn frame(this: Gd<Self>, fade: Gd<Node>, delta: f64, hooked: bool) {
+    pub(crate) fn frame(this: Gd<Self>, fade: Gd<Node>, delta: f64, hooked: bool) {
         crate::calls::hit("GSSimCameraFade.frame");
         let Some(camera) = fade.get_parent().and_then(|p| p.try_cast::<Node3D>().ok()) else {
             return;

@@ -434,3 +434,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 429 | Native bot contact tables, lazy view synchronization and direct contact gathering in Fatal Contact. |
 | 430 | Native GSBotWorld sight preparation, sensed contact lookup, smoke expiry and sound access. |
 | 431 | Native surf ride selection, recorded controls, pilot lookup and Fatal Contact ride watch dispatch. |
+| 432 | Engine-owned camera boom and fade, dropped weapons, tracers, knife mirror and draw, and scope updates. |

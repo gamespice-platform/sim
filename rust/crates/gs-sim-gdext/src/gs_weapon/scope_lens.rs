@@ -33,7 +33,7 @@ impl GSSimScopeLens {
     }
 
     #[func]
-    fn frame(&self, mut overlay: Gd<Control>) {
+    pub(crate) fn frame(&self, mut overlay: Gd<Control>) {
         crate::calls::hit("GSSimScopeLens.frame");
         sync(&mut overlay);
         if f(&overlay, "fraction") > 0.0 {

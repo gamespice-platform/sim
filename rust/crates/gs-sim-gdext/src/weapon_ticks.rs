@@ -38,7 +38,7 @@ pub struct GSSimWeaponTicks {
 impl GSSimWeaponTicks {
     /// One physics frame of [param drops], a `GSWeaponDrops`: ages, settles and expires what lies there.
     #[func(gd_self)]
-    fn drops(_this: Gd<Self>, mut drops: Obj, delta: f64) {
+    pub(crate) fn drops(_this: Gd<Self>, mut drops: Obj, delta: f64) {
         crate::calls::hit("GSSimWeaponTicks.drops");
         let clock = num(&drops, "_clock") + delta;
         drops.set("_clock", &clock.to_variant());

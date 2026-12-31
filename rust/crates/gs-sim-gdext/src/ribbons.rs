@@ -168,7 +168,7 @@ impl GSSimTracers {
     /// `GSWeaponTracers._process`: ages the segments and rebuilds the ribbons facing [param eye]. Returns how many are
     /// left; at 0 the mesh is empty and the script need not call again until the next [method add].
     #[func]
-    fn step(&mut self, delta: f64, eye: Vector3) -> i64 {
+    pub(crate) fn step(&mut self, delta: f64, eye: Vector3) -> i64 {
         crate::calls::hit("GSSimTracers.step");
         let left = self.tracers.age(delta);
         self.tracers.draw(v(eye), &mut self.vertices);

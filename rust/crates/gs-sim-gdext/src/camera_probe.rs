@@ -105,7 +105,7 @@ impl GSSimCameraProbe {
     /// A frame of [param boom], a `GSCameraBoom`: where it wants its camera, and [method place] with its [param probe].
     /// With [param own_frame] it is the node's own frame, which does nothing with `auto_place` off.
     #[func(gd_self)]
-    fn boom(
+    pub(crate) fn boom(
         this: Gd<Self>,
         mut boom: Gd<Node3D>,
         mut probe: Gd<RefCounted>,

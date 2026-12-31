@@ -816,7 +816,7 @@ impl GSSimKnives {
 
     /// One client tick: the mirrored knives in flight, against the world only.
     #[func(gd_self)]
-    fn mirror_tick(this: Gd<Self>, layer: Gd<Object>, delta: f64) {
+    pub(crate) fn mirror_tick(this: Gd<Self>, layer: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimKnives.mirror_tick");
         let names = this.bind().k.clone();
         Pass::new(layer, delta, &names).mirrors();
@@ -824,7 +824,7 @@ impl GSSimKnives {
 
     /// One frame: every knife placed that does not lie where it was drawn last.
     #[func(gd_self)]
-    fn draw(this: Gd<Self>, layer: Gd<Object>, delta: f64) {
+    pub(crate) fn draw(this: Gd<Self>, layer: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimKnives.draw");
         let names = this.bind().k.clone();
         let mut pass = Pass::new(layer, delta, &names);

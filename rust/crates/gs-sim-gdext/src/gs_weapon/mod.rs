@@ -21,7 +21,7 @@ pub(crate) use rig::{keep_command, record_use};
 mod idle_for;
 mod rig_hooks;
 mod rig_turn;
-mod scope_lens;
+pub(crate) mod scope_lens;
 mod seat;
 mod spread;
 pub(crate) use spread::spread_now;
