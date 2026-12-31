@@ -1,5 +1,6 @@
 //! game-airdrift's tick code ported on rust-all.
 
+mod board;
 #[cfg(all(
     feature = "killview",
     feature = "motor",
