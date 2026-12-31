@@ -11,8 +11,9 @@ use super::{
 use crate::game_frame::{float, num, obj};
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
-use godot::classes::{Camera3D, Input, Node3D, Os, RigidBody3D, input::MouseMode};
+use godot::classes::{Camera3D, GDScript, Input, Node3D, Os, RigidBody3D, input::MouseMode};
 use godot::prelude::*;
+use godot::tools::try_load;
 type Obj = Gd<Object>;
 
 static CLIENT: Stock = Stock::new(
@@ -315,7 +316,14 @@ fn audio(
     let route = facts
         .get("route")
         .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
-    audio.call("on_route", vslice![route]);
+    // The bed only changes with the road; an override is still asked every frame.
+    let route = route.to_variant();
+    if AUDIO.own(&audio) & 2 != 0 {
+        audio.call("on_route", &[route]);
+    } else if audio.get("bed_route") != route {
+        audio.set("bed_route", &route);
+        audio.call("on_route", &[route]);
+    }
 }
 
 fn lights(
@@ -381,6 +389,28 @@ fn lights(
 }
 
 fn spray(client: &mut Obj, me: &Option<Obj>, sky: &VarDictionary) {
+    if CLIENT.own(client) & 512 != 0 {
+        client.call("_spray", vslice![me, sky]);
+    } else {
+        spray_stock(me, sky);
+    }
+}
+
+/// The mist node behind a truck's tyres, made the first time the truck is seen.
+fn mist_of(truck: &mut Gd<RigidBody3D>) -> Option<Obj> {
+    if let Some(mist) = truck.get_node_or_null("Spray") {
+        return Some(mist.upcast());
+    }
+    let mut script =
+        try_load::<GDScript>("res://addons/gs_vehicle/runtime/gs_vehicle_spray.gd").ok()?;
+    let mut mist = script.call("new", &[]).try_to::<Gd<Node3D>>().ok()?;
+    mist.set_name("Spray");
+    truck.add_child(&mist);
+    mist.set_position(Vector3::new(0., 0.25, 2.4));
+    Some(mist.upcast())
+}
+
+fn spray_stock(me: &Option<Obj>, sky: &VarDictionary) {
     let Some(mut truck) = me
         .as_ref()
         .and_then(|me| obj(me, "truck"))
@@ -388,12 +418,7 @@ fn spray(client: &mut Obj, me: &Option<Obj>, sky: &VarDictionary) {
     else {
         return;
     };
-    if CLIENT.own(client) & 512 != 0 {
-        client.call("_spray", vslice![me, sky]);
-        return;
-    }
-    let Some(mut mist) = truck.get_node_or_null("Spray") else {
-        client.call("_spray", vslice![me, sky]);
+    let Some(mut mist) = mist_of(&mut truck) else {
         return;
     };
     let wet = real(sky, "sky", 0.) == 1.;
@@ -568,5 +593,10 @@ impl GSSimDeliveryTick {
     #[func]
     fn trip_facts(mut client: Obj, me: Option<Obj>) -> VarDictionary {
         facts(&mut client, &me)
+    }
+    /// The stock `_spray`, for a script that overrides it and calls super.
+    #[func]
+    fn spray(me: Option<Obj>, sky: VarDictionary) {
+        spray_stock(&me, &sky);
     }
 }

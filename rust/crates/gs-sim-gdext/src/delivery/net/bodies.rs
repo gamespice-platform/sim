@@ -2,7 +2,9 @@
 use super::{
     GSSimDeliveryTick, Obj, Stock, broadcast, dict, drivers, float, num, obj, peer_of, send_trip,
 };
-use godot::classes::{MeshInstance3D, Node, Node3D, RigidBody3D, SphereMesh, StandardMaterial3D};
+use godot::classes::{
+    MeshInstance3D, Node, Node3D, RigidBody3D, SphereMesh, StandardMaterial3D, Time,
+};
 use godot::prelude::*;
 static WIRE: Stock = Stock::new(
     "dd_net_bridge.gd",
@@ -173,15 +175,38 @@ fn connect(_bridge: &Obj, game: &mut Obj, body: &mut Obj, key: &StringName, trai
     };
     breakage.set("simulate", &false.to_variant());
     breakage.set("debris", &game.call("debris", &[]));
+    scraping(&mut breakage, game, key);
     let Some(native) = obj(game, "_native_tick") else {
         return;
     };
     let damaged =
         Callable::from_object_method(&native, "mirror_damage").bind(&vslice![key, trailer, game]);
     body.connect("damaged", &damaged);
-    let scraping =
-        Callable::from_object_method(&native, "mirror_scraping").bind(&vslice![key, game]);
-    breakage.connect("scraping", &scraping);
+}
+
+/// Least time between two sparks of one truck or trailer: a dragging hub reports every physics step.
+const SPARK_EVERY_MS: u64 = 90;
+
+/// Tells the world a hub drags, a few times a second per body. The closure holds no borrow of the native
+/// tick, so it may run inside a step.
+fn scraping(breakage: &mut Obj, game: &Obj, key: &StringName) {
+    let (world, key) = (game.instance_id(), key.clone());
+    let mut last: Option<u64> = None;
+    let told = Callable::from_fn("delivery_scraping", move |args: &[&Variant]| {
+        let now = Time::singleton().get_ticks_msec();
+        if last.is_some_and(|last| now - last < SPARK_EVERY_MS) || args.len() < 3 {
+            return;
+        }
+        let Ok(mut game) = Gd::<Object>::try_from_instance_id(world) else {
+            return;
+        };
+        last = Some(now);
+        game.emit_signal(
+            "truck_scraping",
+            &[key.to_variant(), args[1].clone(), args[2].clone()],
+        );
+    });
+    breakage.connect("scraping", &told);
 }
 fn mirror_trailer(
     bridge: &mut Obj,
@@ -448,16 +473,10 @@ impl GSSimDeliveryTick {
         }
         game.emit_signal("truck_damaged", vslice![key, event]);
     }
+    /// Wires one body's `scraping` to the world's `truck_scraping`.
     #[func]
-    fn mirror_scraping(
-        &self,
-        _wheel: i64,
-        at: Vector3,
-        speed: f64,
-        key: StringName,
-        mut game: Obj,
-    ) {
-        game.emit_signal("truck_scraping", vslice![key, at, speed]);
+    fn wire_scraping(mut breakage: Obj, game: Obj, key: StringName) {
+        scraping(&mut breakage, &game, &key);
     }
     #[func]
     fn replicate(mut bridge: Obj, behaviour: Obj, body: Obj, peer: i64, id: i64) -> i64 {

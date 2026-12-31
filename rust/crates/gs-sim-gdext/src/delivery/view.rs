@@ -9,8 +9,11 @@ use godot::classes::{Node, Node3D};
 use godot::prelude::*;
 
 use super::sound::shape_loop;
+use crate::stock::Stock;
 
 type Obj = Gd<Object>;
+
+static WALKER: Stock = Stock::new("dd_walker.gd", &["view_yaw", "view_pitch"]);
 
 const OTHER_DB: f64 = -5.0;
 /// How far a step is over gs-audio's own level.
@@ -350,9 +353,7 @@ impl GSSimDeliveryView {
             } else if flag(other, "on_foot") {
                 match walker.as_ref().filter(|_| mine) {
                     Some(own) => {
-                        let mut own = own.clone();
-                        let yaw: f64 = own.call("view_yaw", &[]).try_to().unwrap_or(0.0);
-                        let pitch: f64 = own.call("view_pitch", &[]).try_to().unwrap_or(0.0);
+                        let (yaw, pitch) = look(own);
                         Some(foot(own.get_global_position(), yaw as f32, pitch as f32))
                     }
                     None => node3d(other, "walker")
@@ -397,6 +398,20 @@ impl GSSimDeliveryView {
             ],
         );
     }
+}
+
+/// Where this player's own walker looks: the yaw and pitch of its controller, or a developer's override of them.
+fn look(walker: &Gd<Node3D>) -> (f64, f64) {
+    let mut walker = walker.clone().upcast::<Object>();
+    let own = WALKER.own(&walker);
+    let state = read::<Obj>(&walker, "controller").and_then(|c| read::<Obj>(&c, "state"));
+    let mut angle = |bit: u32, hook: &str, name: &str| {
+        if own & bit != 0 {
+            return walker.call(hook, &[]).try_to().unwrap_or(0.0);
+        }
+        state.as_ref().and_then(|s| read(s, name)).unwrap_or(0.0)
+    };
+    (angle(1, "view_yaw", "yaw"), angle(2, "view_pitch", "pitch"))
 }
 
 /// A beam from a person's eyes: its origin and direction.
