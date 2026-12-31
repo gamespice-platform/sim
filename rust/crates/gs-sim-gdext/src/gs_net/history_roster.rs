@@ -149,7 +149,7 @@ pub(crate) fn record(history: Obj, identities: AnyArray, tick: i64) {
     GSSimNetHistory::record_identities(native, history, identities, tick, capacity);
 }
 
-fn rewind(
+pub(crate) fn rewind(
     mut history: Obj,
     identities: AnyArray,
     target_tick: i64,

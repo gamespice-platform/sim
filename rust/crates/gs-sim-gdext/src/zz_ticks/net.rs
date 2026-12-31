@@ -642,3 +642,6 @@ pub(crate) mod signals;
 #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
 #[path = "items.rs"]
 pub(crate) mod items;
+
+#[path = "requests.rs"]
+mod requests;

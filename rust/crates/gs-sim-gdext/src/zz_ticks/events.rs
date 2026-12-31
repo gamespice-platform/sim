@@ -63,6 +63,12 @@ fn event(mut bridge: Obj, message: Obj) {
                 bridge.emit_signal("phase_received", &[phase]);
             }
         }
+        10 => {
+            let text = PackedByteArray::from(r.read_bytes(256)).get_string_from_utf8();
+            if !r.exhausted {
+                bridge.emit_signal("notice_received", &[text.to_variant()]);
+            }
+        }
         16 | 43 => {
             let id = r.read_varint();
             let other = r.read_varint();

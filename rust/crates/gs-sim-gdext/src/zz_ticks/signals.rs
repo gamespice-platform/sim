@@ -498,4 +498,66 @@ impl GSSimZzNetworkNode {
         w.write_bits(0, 9);
         map_fx(this.upcast(), PackedByteArray::from(w.bytes));
     }
+
+    #[func(gd_self)]
+    fn _on_shoved(this: Gd<Self>, id: StringName) {
+        cue(&mut this.upcast(), id, 5);
+    }
+
+    #[func(gd_self)]
+    fn _on_healed(this: Gd<Self>, id: StringName, _by: StringName, _amount: f64) {
+        let mut bridge = this.upcast::<Object>();
+        let to = peer(&bridge, session(&id));
+        tell(&mut bridge, to, 33, &number(0));
+    }
+
+    #[func(gd_self)]
+    fn _on_dry_hand(this: Gd<Self>, id: StringName) {
+        let mut bridge = this.upcast::<Object>();
+        let id = session(&id);
+        let own = peer(&bridge, id);
+        hand(&mut bridge, id, 0, Vector3::ZERO, own);
+    }
+
+    #[func(gd_self)]
+    fn _on_grenade_armed(this: Gd<Self>, id: StringName, on: bool) {
+        hand(
+            &mut this.upcast(),
+            session(&id),
+            if on { 2 } else { 3 },
+            Vector3::ZERO,
+            0,
+        );
+    }
+
+    #[func(gd_self)]
+    fn _on_notice(this: Gd<Self>, text: GString) {
+        let mut w = Writer::new();
+        write_text(&mut w, &text.to_string(), 256);
+        broadcast(this.upcast(), 10, PackedByteArray::from(w.bytes));
+    }
+
+    #[func(gd_self)]
+    fn _on_told(this: Gd<Self>, id: StringName, text: GString) {
+        let mut bridge = this.upcast::<Object>();
+        let to = peer(&bridge, session(&id));
+        if to <= 0 {
+            return;
+        }
+        let mut w = Writer::new();
+        write_text(&mut w, &text.to_string(), 256);
+        tell(&mut bridge, to, 10, &PackedByteArray::from(w.bytes));
+    }
+
+    #[func(gd_self)]
+    fn notice(this: Gd<Self>, peer_id: i64, text: GString) {
+        let mut w = Writer::new();
+        write_text(&mut w, &text.to_string(), 256);
+        tell(
+            &mut this.upcast(),
+            peer_id,
+            10,
+            &PackedByteArray::from(w.bytes),
+        );
+    }
 }
