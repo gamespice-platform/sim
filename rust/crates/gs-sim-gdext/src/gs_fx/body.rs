@@ -4,8 +4,8 @@ pub(crate) mod fire;
 pub(crate) mod surface;
 
 use godot::classes::{
-    Image, ImageTexture, Node3D, OmniLight3D, RandomNumberGenerator, Script, image::Format,
-    light_3d::Param,
+    GradientTexture2D, Image, ImageTexture, Node3D, OmniLight3D, RandomNumberGenerator, Script,
+    StandardMaterial3D, image::Format, light_3d::Param,
 };
 use godot::prelude::*;
 use std::cell::OnceCell;
@@ -125,6 +125,22 @@ impl GSSimFxBody {
     #[func]
     fn area(radius: f64, height: f64) -> Option<Gd<Node3D>> {
         fire::area(radius, height)
+    }
+    #[func]
+    fn line(from: Vector3, to: Vector3, height: f64, width: f64) -> Option<Gd<Node3D>> {
+        fire::line(from, to, height, width)
+    }
+    #[func]
+    fn trail(size: f64) -> Option<Gd<Node3D>> {
+        fire::trail(size)
+    }
+    #[func]
+    fn soft_texture() -> Gd<GradientTexture2D> {
+        fire::disc()
+    }
+    #[func]
+    fn soft_material(colour: Color, additive: bool) -> Gd<StandardMaterial3D> {
+        fire::soft_material(colour, additive)
     }
     #[func]
     fn shock(height: f64, radius: f64, bolts: i64) -> Option<Gd<Node3D>> {
