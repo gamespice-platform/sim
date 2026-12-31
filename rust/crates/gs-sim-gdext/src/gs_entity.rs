@@ -114,6 +114,13 @@ pub(crate) fn id_for_node(table: &mut Obj, node: &Obj) -> i64 {
         .map_or(0, |v| v.to())
 }
 
+pub(crate) fn id_for_key(table: &mut Obj, key: &StringName) -> i64 {
+    if !TABLE.extends(table) || TABLE.own(table) & 16 != 0 {
+        return table.call("id_for_key", vslice![key]).to();
+    }
+    map(table, "_by_key").get(key).map_or(0, |v| v.to())
+}
+
 pub(crate) fn key_for_id(table: &mut Obj, id: i64) -> StringName {
     if !TABLE.extends(table) || TABLE.own(table) & 8 != 0 {
         return table.call("key_for_id", vslice![id]).to();

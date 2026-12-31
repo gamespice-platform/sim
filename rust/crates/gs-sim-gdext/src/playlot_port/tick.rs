@@ -569,7 +569,7 @@ impl GSSimPlaylotTick {
         self.state.borrow_mut().wave_pool = pool;
     }
 
-    /// Floats the loose props, burns the players standing in lava (`game.hazard_hurt`, else back to the spawn) and
+    /// Floats the loose props, burns the players standing in lava (through the arena, else back to the spawn) and
     /// melts the props that touched it.
     #[func]
     #[allow(clippy::too_many_arguments)] // the game and what its step is
@@ -623,12 +623,9 @@ impl GSSimPlaylotTick {
                 }
             }
         }
-        let hurt = game.get("hazard_hurt").try_to::<Callable>().ok();
         for (id, damage) in burnt {
-            let taken = hurt.as_ref().is_some_and(|c| {
-                c.is_valid() && c.call(&[id.clone(), damage.to_variant()]).booleanize()
-            });
-            if !taken {
+            let victim = StringName::from(&id.stringify());
+            if !super::arena::burn(&game, &victim, damage) {
                 game.call("spawn_player", &[id]);
             }
         }

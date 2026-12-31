@@ -35,7 +35,6 @@ names!(Keys {
     addons,
     alive,
     arena,
-    arena_hurt,
     authoritative,
     authority,
     damage,
@@ -287,16 +286,13 @@ pub(super) fn npc_fired(game: &Gd<Object>, entity: &Gd<Object>, outcome: &Gd<Obj
             }
             let body = collider.clone().upcast::<Object>();
             if PLAYER.extends(&body) {
-                let hurt: Callable = read_callable(game, &k.arena_hurt);
-                if hurt.is_valid() {
-                    let with = [
-                        id.to_variant(),
-                        body.get(&k.player_id),
-                        hit.damage.to_variant(),
-                        hit.distance.to_variant(),
-                    ];
-                    hurt.call(&with);
-                }
+                let hurt = super::arena::Hit {
+                    attacker: &id,
+                    victim: &StringName::from(&body.get(&k.player_id).stringify()),
+                    amount: hit.damage,
+                    distance: hit.distance,
+                };
+                super::arena::hurt(game, &hurt);
             } else if collider.clone().try_cast::<StaticBody3D>().is_ok() {
                 hit.pane(k, game, &collider, &id);
             } else if let Ok(rigid) = collider.clone().try_cast::<RigidBody3D>() {
@@ -554,9 +550,4 @@ fn space_of(body: &Gd<Node3D>) -> Option<Gd<PhysicsDirectSpaceState3D>> {
         return None;
     }
     body.get_world_3d()?.get_direct_space_state()
-}
-
-fn read_callable(of: &Gd<Object>, name: &StringName) -> Callable {
-    let held = of.get(name);
-    held.try_to().unwrap_or_else(|_| Callable::invalid())
 }

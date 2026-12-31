@@ -778,16 +778,14 @@ pub(super) fn hurt(
         && !hurt_monster(game, body, damage, owner, at)
         && is_player(body)
         && let Some(game) = game
-        && let Ok(arena) = game.get("arena_hurt").try_to::<Callable>()
-        && arena.is_valid()
     {
-        let victim = StringName::from(&target.get("player_id").stringify());
-        arena.call(&[
-            owner.to_variant(),
-            victim.to_variant(),
-            damage.to_variant(),
-            distance.to_variant(),
-        ]);
+        let hit = super::arena::Hit {
+            attacker: owner,
+            victim: &StringName::from(&target.get("player_id").stringify()),
+            amount: damage,
+            distance,
+        };
+        super::arena::hurt(game, &hit);
     }
 
     if let Some(game) = game

@@ -1,6 +1,7 @@
 //! game-playlot's tick code ported on rust-all.
 
 pub(crate) mod after_move;
+mod arena;
 mod blasts;
 mod brains;
 #[cfg(all(

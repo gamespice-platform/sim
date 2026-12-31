@@ -243,18 +243,20 @@ fn exploded(game: &mut Obj, at: Vector3, radius: f64, damage: f64, by: &StringNa
         return;
     }
     let left = |distance: f64| damage * (1.0 - distance / radius);
-    let arena = game
-        .get("arena_hurt")
-        .try_to::<Callable>()
-        .unwrap_or_else(|_| Callable::invalid());
-    if arena.is_valid() {
+    if super::arena::ready(game) {
         for (id, player) in rows(&table(game, "players")) {
             let Some(player) = object(&player).and_then(|p| p.try_cast::<Node3D>().ok()) else {
                 continue;
             };
             let distance = f64::from(player.get_global_position().distance_to(at));
             if distance <= radius {
-                arena.call(vslice![by, id, left(distance), distance]);
+                let hit = super::arena::Hit {
+                    attacker: by,
+                    victim: &StringName::from(&id.stringify()),
+                    amount: left(distance),
+                    distance,
+                };
+                super::arena::hurt(game, &hit);
             }
         }
     }
