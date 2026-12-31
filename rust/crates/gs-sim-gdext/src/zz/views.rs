@@ -408,7 +408,7 @@ impl GSSimZombieViews {
 
     /// `[key, kind, variant, position, yaw, anim, flags]` of each zombie within [param radius] of [param centre].
     #[func]
-    fn around(&self, centre: Vector3, radius: f64) -> VarArray {
+    pub(crate) fn around(&self, centre: Vector3, radius: f64) -> VarArray {
         crate::calls::hit("GSSimZombieViews.around");
         let mut out = VarArray::new();
         for row in self.rows.iter().filter(|row| alive(row)) {

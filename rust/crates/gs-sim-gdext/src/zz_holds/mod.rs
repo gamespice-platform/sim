@@ -103,8 +103,47 @@ pub(crate) fn body_lost(possession: &mut Gd<Object>, player: &Variant) {
     );
 }
 
+pub(crate) fn camera_at(
+    camera: &Gd<godot::classes::Camera3D>,
+    mask: i64,
+    focus: Vector3,
+    look: Basis,
+    back: f64,
+    exclude: &Array<Rid>,
+) -> Transform3D {
+    use godot::classes::PhysicsRayQueryParameters3D;
+    let want = focus + look.col_c() * back as f32;
+    let mut at = want;
+    if let Some(mut space) = camera
+        .get_world_3d()
+        .and_then(|world| world.get_direct_space_state())
+    {
+        let mut query = PhysicsRayQueryParameters3D::new_gd();
+        query.set_from(focus);
+        query.set_to(want);
+        query.set_collision_mask(mask as u32);
+        query.set_exclude(exclude);
+        if let Some(hit) = space.intersect_ray(&query).get("position") {
+            let room = (focus.distance_to(hit.to()) - 0.3).max(0.);
+            at = focus + (want - focus).try_normalized().unwrap_or_default() * room;
+        }
+    }
+    Transform3D::new(look, at)
+}
+
 #[godot_api]
 impl GSSimZzHolds {
+    #[func]
+    fn camera_at(
+        camera: Gd<godot::classes::Camera3D>,
+        mask: i64,
+        focus: Vector3,
+        look: Basis,
+        back: f64,
+        exclude: Array<Rid>,
+    ) -> Transform3D {
+        camera_at(&camera, mask, focus, look, back, &exclude)
+    }
     #[func]
     fn lost(mut possession: Gd<Object>, player: StringName) {
         body_lost(&mut possession, &player.to_variant())

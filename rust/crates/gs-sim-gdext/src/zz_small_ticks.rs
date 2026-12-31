@@ -160,6 +160,14 @@ fn feet(player: &Obj, controller: &Obj, remote: bool) -> Vector3 {
         let node = player.clone().try_cast::<Node3D>();
         return node.map_or(Vector3::ZERO, |n| n.get_global_position());
     }
+    #[cfg(all(feature = "killview", feature = "present"))]
+    {
+        static DRAW: crate::stock::Stock =
+            crate::stock::Stock::new("gs_fps_controller_render.gd", &["render_position"]);
+        if DRAW.extends(controller) && DRAW.own(controller) == 0 {
+            return crate::player_controller::controller_draw::render_position(controller.clone());
+        }
+    }
     let mut controller = controller.clone();
     let at = controller.call("render_position", &[]);
     at.try_to().unwrap_or(Vector3::ZERO)
@@ -187,12 +195,52 @@ pub struct GSSimZzSmallTicks {}
 
 #[godot_api]
 impl GSSimZzSmallTicks {
+    #[func]
+    fn killcam_players(&self, client: Obj) -> AnyArray {
+        obj(&client, "game")
+            .map(|game| crate::zz_asks::dict(&game, "players").values_array())
+            .unwrap_or_else(crate::any_dict::no_array)
+    }
+
+    #[func]
+    fn killcam_player(&self, id: StringName, client: Obj) -> Variant {
+        obj(&client, "game")
+            .and_then(|game| crate::zz_asks::dict(&game, "players").get(&id.to_variant()))
+            .unwrap_or_default()
+    }
+
+    #[func]
+    fn killcam_zombies(&self, client: Obj) -> VarArray {
+        let (Some(mut world), Some(player)) = (obj(&client, "world_view"), obj(&client, "player"))
+        else {
+            return VarArray::new();
+        };
+        let centre = player.get("global_position").to::<Vector3>();
+        #[cfg(all(feature = "figure", feature = "present"))]
+        if let Ok(views) = world
+            .get("_views")
+            .try_to::<Gd<crate::zz::views::GSSimZombieViews>>()
+        {
+            return views.bind().around(centre, 40.);
+        }
+        world.call("snapshot", vslice![centre, 40.0f64]).to()
+    }
+
+    #[func]
+    fn killcam_mode(&self, client: Obj) -> i64 {
+        int(&client, "_killcam_camera")
+    }
+
+    #[func]
+    fn killcam_time(&self) -> f64 {
+        crate::zz_tick::usec() as f64 / 1_000_000.
+    }
+
     /// `ZzKillcam.frame`: records the frame that was just drawn, unless the replay itself is on screen.
     #[func]
     pub(crate) fn killcam(killcam: Obj) {
         crate::calls::hit("GSSimZzSmallTicks.killcam");
-        if let Some(mut replay) = obj(&killcam, "killcam")
-            && replay.call("is_active", &[]).booleanize()
+        if let Some(replay) = obj(&killcam, "killcam")
             && int(&replay, "state") == PLAYING
         {
             return;
@@ -220,7 +268,24 @@ impl GSSimZzSmallTicks {
             shot.set(ZOMBIES, &zombies.call(&[]));
         }
         if let Some(mut buffer) = obj(&killcam, "buffer") {
-            buffer.call("push_frame", &[now.call(&[]), shot.to_variant()]);
+            let time = now.call(&[]);
+            #[cfg(feature = "killview")]
+            {
+                static BUFFER: crate::stock::Stock =
+                    crate::stock::Stock::new("gs_killcam_buffer.gd", &["push_frame"]);
+                if BUFFER.extends(&buffer)
+                    && BUFFER.own(&buffer) == 0
+                    && let Ok(mut native) = buffer
+                        .get("_ring")
+                        .try_to::<Gd<crate::killcam_stage::GSSimKillcamRing>>()
+                {
+                    native
+                        .bind_mut()
+                        .push(crate::game_frame::float(&time), shot);
+                    return;
+                }
+            }
+            buffer.call("push_frame", &[time, shot.to_variant()]);
         }
     }
 

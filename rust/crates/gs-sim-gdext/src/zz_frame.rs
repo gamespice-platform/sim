@@ -775,22 +775,11 @@ impl GSSimZzFrame {
                 .try_to()
                 .unwrap_or(Rid::Invalid),
         );
-        let mask = crate::zz_asks::world_mask(&game).to_variant();
-        if let Some(mut possession) = self.s.possession.clone() {
-            let at = possession.call(
-                "camera_at",
-                &[
-                    camera.to_variant(),
-                    mask,
-                    focus.to_variant(),
-                    look.to_variant(),
-                    self.s.possess_back.clone(),
-                    exclude.to_variant(),
-                ],
-            );
-            if let Ok(at) = at.try_to::<Transform3D>() {
-                camera.set_global_transform(at);
-            }
+        let mask = crate::zz_asks::world_mask(&game);
+        if self.s.possession.is_some() {
+            let back = crate::game_frame::float(&self.s.possess_back);
+            let at = crate::zz_holds::camera_at(&camera, mask, focus, look, back, &exclude);
+            camera.set_global_transform(at);
         }
         if let Some(mut hud) = obj(c, "hud") {
             crate::health_tag::watching(&mut hud, GString::from("You are a zombie"));

@@ -112,7 +112,7 @@ pub(crate) fn removed(host: &mut Obj, id: i64) {
         drops::remove(host, id, -1, false);
     }
 }
-fn snapshot(host: &mut Obj) -> Array<VarDictionary> {
+pub(crate) fn snapshot(host: &mut Obj) -> Array<VarDictionary> {
     let mut result = Array::new();
     let rows = drops::entries(host);
     let clock = drops::rows(host);

@@ -322,6 +322,9 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
 }
 
 fn session(bridge: &Obj, peer: i64) -> i64 {
+    #[cfg(feature = "motor")]
+    return super::signon::session(&mut bridge.clone(), peer);
+    #[cfg(not(feature = "motor"))]
     int(&bridge
         .get("_players_by_peer")
         .call("get", &[peer.to_variant()]))
@@ -658,7 +661,7 @@ impl GSSimFcPropTransport {
 mod outgoing;
 #[cfg(feature = "motor")]
 #[path = "weapons.rs"]
-mod weapons;
+pub(super) mod weapons;
 
 #[cfg(feature = "motor")]
 fn weapon_at(bridge: &Obj, index: i64) -> StringName {

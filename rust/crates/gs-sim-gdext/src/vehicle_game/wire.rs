@@ -31,7 +31,7 @@ fn definition(catalogue: &Obj, id: StringName) -> Option<Obj> {
         .ok()
 }
 
-fn tell(side: Obj, peer: i64, body: PackedByteArray) {
+pub(crate) fn tell(side: Obj, peer: i64, body: PackedByteArray) {
     let Some(mut bridge) = object(&side, "bridge") else {
         return;
     };

@@ -232,6 +232,9 @@ pub(super) fn answer_asks(bridge: &mut Gd<Object>, ready: i64, respawn: i64) {
         };
         let (peer, kind) = (int(&ask.at(0)), int(&ask.at(1)));
         if kind == ready {
+            #[cfg(all(feature="net_core",feature="present"))]
+            crate::fatal_contact::event_wire::signon::ready(bridge,peer);
+            #[cfg(not(all(feature="net_core",feature="present")))]
             bridge.call("mark_ready", &[peer.to_variant()]);
         } else if kind == respawn {
             let (Some(mut killview), Some(game)) =
@@ -239,6 +242,9 @@ pub(super) fn answer_asks(bridge: &mut Gd<Object>, ready: i64, respawn: i64) {
             else {
                 continue;
             };
+            #[cfg(all(feature="net_core",feature="present"))]
+            let session=crate::fatal_contact::event_wire::signon::session(bridge,peer).to_variant();
+            #[cfg(not(all(feature="net_core",feature="present")))]
             let session = bridge.call("session_for_peer", &[peer.to_variant()]);
             killview.call("skip", &[session, game.get("_tick")]);
         }

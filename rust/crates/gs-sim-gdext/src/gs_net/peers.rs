@@ -36,7 +36,7 @@ fn make_buffer(manager: &Obj, peer: &Variant) -> Variant {
     queue
 }
 
-fn announce(manager: &Obj, id: i64) -> bool {
+pub(crate) fn announce(manager: &Obj, id: i64) -> bool {
     let send = manager.get("send_fn");
     if !send.call("is_valid", &[]).booleanize() {
         return false;

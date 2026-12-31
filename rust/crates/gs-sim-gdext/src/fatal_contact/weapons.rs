@@ -67,7 +67,7 @@ pub(super) fn receive(bridge: &Obj, kind: i64, reader: Gd<GSSimNetReader>) {
         _ => {}
     }
 }
-fn pack(
+pub(crate) fn pack(
     bridge: &Obj,
     id: i64,
     state: &VarDictionary,
