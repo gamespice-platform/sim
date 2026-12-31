@@ -7,7 +7,7 @@ const GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;
 const MIX_A: u64 = 0xBF58_476D_1CE4_E5B9;
 const MIX_B: u64 = 0x94D0_49BB_1331_11EB;
 
-fn mix(x: u64) -> u64 {
+pub(crate) fn mix(x: u64) -> u64 {
     let mut z = x.wrapping_add(GAMMA);
     z = (z ^ (z >> 30)).wrapping_mul(MIX_A);
     z = (z ^ (z >> 27)).wrapping_mul(MIX_B);
@@ -32,11 +32,26 @@ impl GSSimRandom {
     }
 }
 
+pub(crate) fn child(parent: u64, name: &str) -> u64 {
+    let hash = if name.is_empty() {
+        0
+    } else {
+        name.bytes().fold(0xcbf29ce484222325u64, |state, b| {
+            (state ^ u64::from(b)).wrapping_mul(1099511628211)
+        })
+    };
+    mix(parent ^ hash ^ GAMMA)
+}
+
+pub(crate) fn unit_at(key: u64, index: i64) -> f64 {
+    let bits = mix(key ^ mix((index as u64).wrapping_add(GAMMA)));
+    (bits >> 11) as f64 / 9_007_199_254_740_992.0
+}
+
 /// GSRandomStream.next_unit with its own key and counter, preserving the stream across callers.
 pub(crate) fn next_unit(stream: &mut Gd<Object>) -> f64 {
     let key = stream.get("_key").to::<i64>() as u64;
     let index = stream.get("_counter").to::<i64>();
-    let bits = mix(key ^ mix((index as u64).wrapping_add(GAMMA)));
     stream.set("_counter", &index.wrapping_add(1).to_variant());
-    (bits >> 11) as f64 / 9_007_199_254_740_992.0
+    unit_at(key, index)
 }

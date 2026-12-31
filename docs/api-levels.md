@@ -469,3 +469,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 464 | Move active map volumes, geometry and soundscapes to native dispatch. |
 | 465 | Move inventory, death drops, throws and pickup pooling into Rust. |
 | 466 | Move grid interest, strategy caching and thinning into Rust. |
+| 467 | Move spawn timers, group limits and weighted weapon draws into Rust. |

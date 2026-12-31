@@ -1,5 +1,4 @@
-//! `GSSimWeaponTicks`: gs-weapon's drop layer and item spawner, a server tick each. The state stays the scripts' fields,
-//! and a script method runs only for a drop or slot that has something due.
+//! GSWeaponDrops and GSWeaponSpawner server ticks.
 
 use godot::builtin::{AnyArray, VarDictionary};
 use godot::prelude::*;
@@ -16,6 +15,7 @@ pub(crate) mod drops;
 pub(crate) mod pickup;
 #[cfg(feature = "weapon")]
 pub(crate) mod spawn;
+mod spawner;
 
 /// Seconds between two looks at what the resting drops lie on.
 const SUPPORT_EVERY: f64 = 0.5;
@@ -139,12 +139,10 @@ impl GSSimWeaponTicks {
         let at = |key: &str| slot.get(key).map_or(0.0, |v| float(&v));
         let lies = at("inst") != 0.0;
         if lies && at("until") > 0.0 && now >= at("until") {
-            let nobody = StringName::default().to_variant();
-            spawner.call("_remove", &[slot.get("inst").unwrap_or_default(), nobody]);
-            spawner.call("_schedule", &[site.clone(), slot.to_variant()]);
+            spawner::remove(spawner, slot.at("inst").to(), &StringName::default());
+            spawner::schedule(spawner, site, slot);
         } else if !lies && at("ready") >= 0.0 && now >= at("ready") {
-            let tried = spawner.call("_try_spawn", &[site.clone(), slot.to_variant()]);
-            if !tried.booleanize() {
+            if !spawner::try_spawn(spawner, site, slot) {
                 return now + FULL_RETRY;
             }
         }
