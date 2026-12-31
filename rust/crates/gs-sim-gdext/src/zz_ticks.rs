@@ -714,6 +714,21 @@ impl GSSimZzTicks {
             };
             let until = at(&entry, &text("until")).map(|v| real(&v)).unwrap_or(0.0);
             if until > 0.0 && now >= until {
+                #[cfg(all(
+                    feature = "survivors",
+                    feature = "zombie",
+                    feature = "volumes",
+                    feature = "figure",
+                    feature = "present"
+                ))]
+                crate::zz::loot::remove(&mut loot, id.to(), StringName::new());
+                #[cfg(not(all(
+                    feature = "survivors",
+                    feature = "zombie",
+                    feature = "volumes",
+                    feature = "figure",
+                    feature = "present"
+                )))]
                 loot.call("remove", &[id, key("")]);
             } else if until > 0.0 {
                 let next = num(&loot, "_next_end").min(until);

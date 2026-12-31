@@ -18,7 +18,7 @@ fn roll_seed(subject: i64, tick: i64) -> i64 {
     h ^ (h >> 12)
 }
 
-fn weapon(game: &Obj, id: &Variant) -> Option<Obj> {
+pub(super) fn weapon(game: &Obj, id: &Variant) -> Option<Obj> {
     if id.to_string().is_empty() {
         return None;
     }
@@ -350,12 +350,12 @@ fn killed(game: &mut Obj, npc: &Obj, killer: StringName, damage: Option<Obj>) {
         landing::add(&mut hazards, "acid".into(), at, 1.6, 4., 3., 0, 0.);
     }
     if let Some(mut drops) = obj(game, "drops") {
-        drops.call("on_kill", vslice![kind, at]);
+        super::loot::on_kill(&mut drops, &kind, at);
     }
     if let Some(mut boxes) = obj(game, "boxes")
         && obj(game, "config").is_some_and(|c| flag(&c, "boxes_enabled"))
     {
-        boxes.call("maybe_drop", vslice![kind, at]);
+        super::loot::maybe_drop(&mut boxes, &kind, at);
     }
     game.emit_signal("zombie_killed", vslice![kind, killer, head]);
 }

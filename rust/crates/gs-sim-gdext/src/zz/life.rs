@@ -214,7 +214,7 @@ fn drop_boxes(game: &mut Obj, player: &Obj) {
         for (i, id) in carried.iter_shared().enumerate() {
             let angle = i as f64 * 2.4;
             let at = feet(player) + Vector3::new(angle.cos() as f32, 0., angle.sin() as f32) * 0.7;
-            boxes.call("drop", vslice![id, at]);
+            super::loot::drop_box(&mut boxes, &id.to(), at);
         }
         carried.clear();
     }

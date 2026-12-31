@@ -42,7 +42,7 @@ static RIG: crate::stock::Stock = crate::stock::Stock::new("zee_weapon_rig.gd", 
 static ARSENAL: crate::stock::Stock =
     crate::stock::Stock::new("gs_weapon_arsenal.gd", &["charging_since"]);
 
-fn resolve_default(id: StringName) -> StringName {
+pub(crate) fn resolve_default(id: StringName) -> StringName {
     let Ok(weapons) = godot::tools::try_load::<godot::classes::Script>("res://game/zz_weapons.gd")
     else {
         return id;
