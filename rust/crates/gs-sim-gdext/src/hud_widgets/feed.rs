@@ -3,7 +3,8 @@ use crate::stock::Stock;
 use godot::classes::{Control, Time};
 use godot::prelude::*;
 
-pub(super) static FEED: Stock = Stock::new("gs_feed_view.gd", &["expire", "_is_fading"]);
+pub(super) static FEED: Stock =
+    Stock::new("gs_feed_view.gd", &["expire", "_is_fading", "opacity_of"]);
 
 pub(super) fn expire(feed: &mut Gd<Control>, now: i64) -> i64 {
     let life = num(feed.upcast_ref(), "lifetime_sec");
@@ -56,5 +57,93 @@ pub(super) fn frame(feed: &mut Gd<Control>) {
     };
     if fading {
         feed.queue_redraw();
+    }
+}
+
+pub(super) fn draw(feed: &mut Gd<Control>) {
+    use godot::global::HorizontalAlignment;
+    let Some(font) = feed.get_theme_default_font() else {
+        return;
+    };
+    let lines = feed.get("_lines").to::<Array<VarDictionary>>();
+    if lines.is_empty() {
+        return;
+    }
+    let now = Time::singleton().get_ticks_msec() as i64;
+    let size = feed.get_theme_default_font_size();
+    let height = num(feed.upcast_ref(), "line_height") as f32;
+    let step = height + num(feed.upcast_ref(), "line_gap") as f32;
+    let fade = num(feed.upcast_ref(), "fade_sec");
+    let life = num(feed.upcast_ref(), "lifetime_sec");
+    let hold = feed.get("hold").booleanize();
+    let newest = feed.get("newest_last").booleanize();
+    let alignment = feed.get("alignment").to::<HorizontalAlignment>();
+    let outline = feed.get("outline_size").to::<i32>();
+    let edge = crate::hud_piece::ink::themed(feed, "outline_colour", "ink");
+    let text = crate::hud_piece::ink::theme(feed, "text");
+    let custom = FEED.own(feed) & 4 != 0;
+    for (index, line) in lines.iter_shared().enumerate() {
+        let alpha = if custom {
+            feed.call("opacity_of", vslice![line, now]).to::<f64>()
+        } else if hold || fade <= 0. || life <= 0. {
+            1.
+        } else {
+            ((life - (now - line.at("at_ms").to::<i64>()) as f64 * 0.001) / fade).clamp(0., 1.)
+        } as f32;
+        if alpha <= 0. {
+            continue;
+        }
+        let row = if newest {
+            index
+        } else {
+            lines.len() - 1 - index
+        };
+        let y = row as f32 * step + height;
+        let parts = line.at("parts").to::<godot::builtin::AnyArray>();
+        let mut spans = Vec::with_capacity(parts.len());
+        let mut width = 0.;
+        for part in parts.iter_shared() {
+            let Ok(part) = part.try_to::<VarDictionary>() else {
+                continue;
+            };
+            let Some(words) = part
+                .get("text")
+                .map(|v| v.stringify())
+                .filter(|v| !v.is_empty())
+            else {
+                continue;
+            };
+            let mut colour = part
+                .get("colour")
+                .and_then(|v| v.try_to::<Color>().ok())
+                .filter(|c| c.a > 0.)
+                .unwrap_or(text);
+            colour.a *= alpha;
+            let measured = font.get_string_size_ex(&words).font_size(size).done().x;
+            width += measured;
+            spans.push((words, colour, measured));
+        }
+        let mut x = match alignment {
+            HorizontalAlignment::RIGHT => feed.get_size().x - width,
+            HorizontalAlignment::CENTER => (feed.get_size().x - width) * 0.5,
+            _ => 0.,
+        };
+        for (words, colour, advance) in spans {
+            let at = Vector2::new(x, y);
+            if outline > 0 {
+                let mut ink = edge;
+                ink.a *= alpha;
+                feed.draw_string_outline_ex(&font, at, &words)
+                    .font_size(size)
+                    .size(outline)
+                    .modulate(ink)
+                    .done();
+            }
+            feed.draw_string_ex(&font, at, &words)
+                .font_size(size)
+                .modulate(colour)
+                .done();
+            x += advance;
+        }
     }
 }

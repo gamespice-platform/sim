@@ -254,6 +254,16 @@ pub struct GSSimHudNode {
 }
 #[godot_api]
 impl IControl for GSSimHudNode {
+    fn draw(&mut self) {
+        let mut widget = self.to_gd().upcast::<Control>();
+        let _free = self.base_mut();
+        if feed::FEED.extends(&widget) {
+            feed::draw(&mut widget);
+        } else if ballot::BALLOT.extends(&widget) {
+            ballot::draw(&mut widget);
+        }
+    }
+
     fn input(&mut self, event: Gd<godot::classes::InputEvent>) {
         let mut widget = self.to_gd().upcast::<Control>();
         let _free = self.base_mut();

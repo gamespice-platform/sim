@@ -463,3 +463,94 @@ impl IControl for GSSimFormSliderNode {
         }
     }
 }
+
+#[derive(GodotClass)]
+#[class(base=godot::classes::MarginContainer,init)]
+pub struct GSSimFormRowNode {
+    base: Base<godot::classes::MarginContainer>,
+}
+#[godot_api]
+impl godot::classes::IMarginContainer for GSSimFormRowNode {
+    fn draw(&mut self) {
+        let mut row = self.to_gd().upcast::<Control>();
+        let _free = self.base_mut();
+        let amount = num(row.upcast_ref(), "bar") as f32;
+        if amount <= 0.001 {
+            return;
+        }
+        let Some(tokens) = tokens(&row) else { return };
+        let radius = tokens.get("radius").to::<i32>() - 2;
+        let accent = tint(&tokens, "accent");
+        let size = row.get_size();
+        let fill = style(
+            &tokens,
+            alpha(accent, 0.09 * amount),
+            radius,
+            Color::TRANSPARENT,
+            0,
+        );
+        row.draw_style_box(&fill, Rect2::new(Vector2::ZERO, size));
+        let height = size.y * 0.6;
+        let bar = style(&tokens, alpha(accent, amount), 4, Color::TRANSPARENT, 0);
+        row.draw_style_box(
+            &bar,
+            Rect2::new(
+                Vector2::new(0., (size.y - height) * 0.5),
+                Vector2::new(px(&tokens, 3.).max(3.), height),
+            ),
+        );
+    }
+}
+
+#[godot_api]
+impl GSSimFormRowNode {
+    #[func(gd_self)]
+    fn _draw_grip(this: Gd<Self>, mut grip: Gd<Control>) {
+        let Some(tokens) = tokens(this.upcast_ref()) else {
+            return;
+        };
+        let radius = px(&tokens, 1.6).max(1.5);
+        let gap = px(&tokens, 6.);
+        let mid = grip.get_size() * 0.5;
+        let colour = tint(&tokens, "text_faint");
+        for x in [-0.4, 0.4] {
+            for y in [-1., 0., 1.] {
+                grip.draw_circle(mid + Vector2::new(x, y) * gap, radius, colour);
+            }
+        }
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=godot::classes::PanelContainer,init)]
+pub struct GSSimFormGroupNode {
+    base: Base<godot::classes::PanelContainer>,
+}
+
+#[godot_api]
+impl GSSimFormGroupNode {
+    #[func(gd_self)]
+    fn _draw_chevron(this: Gd<Self>) {
+        let row = this.upcast::<Control>();
+        let Some(tokens) = tokens(&row) else { return };
+        let Ok(mut arrow) = row.get("_chev").try_to::<Gd<Control>>() else {
+            return;
+        };
+        let size = arrow.get_size().x;
+        let centre = Vector2::ONE * (size * 0.5);
+        let angle = -std::f32::consts::FRAC_PI_2 * (1. - num(row.upcast_ref(), "chev") as f32);
+        arrow.draw_set_transform_ex(centre).rotation(angle).done();
+        let points = PackedVector2Array::from(
+            &[
+                Vector2::new(0.22, 0.38) * size - centre,
+                Vector2::new(0.5, 0.66) * size - centre,
+                Vector2::new(0.78, 0.38) * size - centre,
+            ][..],
+        );
+        arrow
+            .draw_polyline_ex(&points, tint(&tokens, "text_dim"))
+            .width(px(&tokens, 2.))
+            .antialiased(true)
+            .done();
+    }
+}

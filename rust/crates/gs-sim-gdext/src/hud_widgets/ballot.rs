@@ -8,6 +8,8 @@ use godot::global::MouseButton;
 use godot::prelude::*;
 
 type Panel = Gd<Control>;
+mod draw;
+pub(super) use draw::draw;
 pub(super) static BALLOT: Stock = Stock::new(
     "gs_ballot_panel.gd",
     &[
@@ -19,6 +21,12 @@ pub(super) static BALLOT: Stock = Stock::new(
         "_target_of",
         "_header_height",
         "dismiss",
+        "_theme",
+        "_hint",
+        "seconds_left",
+        "_strip_left",
+        "_draw_avatar",
+        "_name_of",
     ],
 );
 
