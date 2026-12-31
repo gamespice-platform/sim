@@ -51,10 +51,14 @@ fn own(
                 .bind()
                 .own_sight(super::measure::points(weapon, holder), f);
             #[cfg(not(feature = "present"))]
-            let found = script
-                .clone()
-                .call("_profile", &vslice![weapon, holder, f])
-                .to::<VarDictionary>();
+            let found = if zee {
+                VarDictionary::new()
+            } else {
+                script
+                    .clone()
+                    .call("_profile", &vslice![weapon, holder, f])
+                    .to::<VarDictionary>()
+            };
             if !key.is_empty() {
                 cache.set(&key, &found);
             }
