@@ -85,7 +85,7 @@ impl GSSimRoofMask {
 impl GSSimRoofMask {
     /// Starts over with cells `cell` metres wide, where bodies on the physics `layers` are roofs.
     #[func]
-    fn setup(&mut self, cell: f32, layers: i64) {
+    pub(crate) fn setup(&mut self, cell: f32, layers: i64) {
         crate::calls::hit("GSSimRoofMask.setup");
         self.roof = Roof::new(cell);
         self.layers = layers as u32;
@@ -94,14 +94,14 @@ impl GSSimRoofMask {
 
     /// Whether a new bake is due for a camera at `viewer`.
     #[func]
-    fn stale(&self, viewer: Vector3) -> bool {
+    pub(crate) fn stale(&self, viewer: Vector3) -> bool {
         crate::calls::hit("GSSimRoofMask.stale");
         self.roof.stale(viewer.x, viewer.z)
     }
 
     /// Moves the window to `viewer` and queues the cells the last bake does not cover.
     #[func]
-    fn start(&mut self, viewer: Vector3) {
+    pub(crate) fn start(&mut self, viewer: Vector3) {
         crate::calls::hit("GSSimRoofMask.start");
         self.roof.start(viewer.x, viewer.y, viewer.z);
         (self.rays, self.ticks, self.usec, self.worst) = (0, 0, 0, 0);
@@ -117,7 +117,7 @@ impl GSSimRoofMask {
     /// Casts queued rays in `space` for up to `budget_usec` (0: all of them), at least one. True once
     /// none is left, when `material`, if given, has been told the new map.
     #[func]
-    fn step(
+    pub(crate) fn step(
         &mut self,
         mut space: Gd<PhysicsDirectSpaceState3D>,
         budget_usec: i64,

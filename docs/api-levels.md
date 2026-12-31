@@ -797,3 +797,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 792 | Own ambience, positional sound ticks and voice scheduling in native nodes. |
 | 793 | Move spectator controls, weapon cleanup, horde recovery and path penalties into Rust. |
 | 794 | Move delivery actions, zombie barricades and weapon rig setup into Rust. |
+| 795 | Move winner reveal, graphics, roof masks, delivery packets and zombie special attacks into Rust. |

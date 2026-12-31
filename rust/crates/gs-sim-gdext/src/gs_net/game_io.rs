@@ -48,6 +48,10 @@ pub(crate) fn outgoing(bridge: &Obj, peer: i64, payload: PackedByteArray, delive
 }
 
 fn hooks(bridge: &Obj) -> Option<u32> {
+    #[cfg(feature = "net_bits")]
+    if crate::delivery::net::IO.extends(bridge) {
+        return Some(crate::delivery::net::IO.own(bridge));
+    }
     #[cfg(all(
         feature = "net_core",
         feature = "net_bits",
@@ -253,6 +257,13 @@ pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByt
         return false;
     };
     match route {
+        #[cfg(feature = "net_bits")]
+        Route::Input | Route::Voice
+            if crate::delivery::net::IO.extends(bridge)
+                && crate::delivery::net::incoming(bridge, route, peer, payload.clone()) =>
+        {
+            return true;
+        }
         #[cfg(all(
             feature = "deathrun",
             feature = "net_bits",

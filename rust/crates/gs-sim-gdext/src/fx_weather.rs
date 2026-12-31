@@ -98,15 +98,31 @@ impl GSSimFxWeather {
         let clock = (read::<f64>(&node, &k._clock) + delta) % 600.0;
         write(&mut node, &k._clock, clock);
         if read(&node, &k.roof_mask) {
-            let stale = match held::<Object>(&node, &k._roofs) {
-                Some(mut roofs) => roofs
-                    .call(&k.stale, &[viewer.to_variant()])
-                    .try_to::<bool>()
-                    .unwrap_or(false),
-                None => ClassDb::singleton().class_exists("GSSimRoofMask"),
-            };
-            if stale {
-                node.call(&k._start_roofs, &[viewer.to_variant()]);
+            #[cfg(feature = "weather")]
+            {
+                static WEATHER: crate::stock::Stock =
+                    crate::stock::Stock::new("gs_fx_weather.gd", &["_start_roofs"]);
+                use crate::weather_roof::GSSimRoofMask;
+                let mut roofs = held::<GSSimRoofMask>(&node, &k._roofs);
+                if roofs.as_ref().is_none_or(|mask| mask.bind().stale(viewer)) {
+                    if WEATHER.own(&node) != 0 {
+                        node.call(&k._start_roofs, vslice![viewer]);
+                    } else {
+                        let mut mask = roofs.take().unwrap_or_else(|| {
+                            let mut mask = GSSimRoofMask::new_gd();
+                            mask.bind_mut()
+                                .setup(node.get("roof_cell").to(), node.get("roof_layers").to());
+                            node.set(&k._roofs, &mask.to_variant());
+                            mask
+                        });
+                        mask.bind_mut().start(viewer);
+                        node.set_physics_process(true);
+                    }
+                }
+            }
+            #[cfg(not(feature = "weather"))]
+            if ClassDb::singleton().class_exists("GSSimRoofMask") {
+                node.call(&k._start_roofs, vslice![viewer]);
             }
         }
         let size: Vector3 = read(&node, &k._box);
@@ -183,5 +199,35 @@ impl GSSimFxWeather {
         mmi.set_visible(flakes > 0);
         let nowhere = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
         write(node, &k._last_viewer, nowhere);
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=Node3D,init)]
+pub struct GSSimFxWeatherNode {
+    base: Base<Node3D>,
+}
+#[godot_api]
+impl INode3D for GSSimFxWeatherNode {
+    fn physics_process(&mut self, _delta: f64) {
+        let mut node = self.to_gd().upcast::<Node3D>();
+        let _free = self.base_mut();
+        #[cfg(feature = "weather")]
+        if node.is_inside_tree()
+            && let Ok(mut mask) = node
+                .get("_roofs")
+                .try_to::<Gd<crate::weather_roof::GSSimRoofMask>>()
+            && let Some(space) = node
+                .get_world_3d()
+                .and_then(|world| world.get_direct_space_state())
+            && !mask.bind_mut().step(
+                space,
+                node.get("roof_budget_usec").to(),
+                node.get("_material").try_to().ok(),
+            )
+        {
+            return;
+        }
+        node.set_physics_process(false);
     }
 }

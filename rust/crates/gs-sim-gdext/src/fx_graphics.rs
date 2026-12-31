@@ -132,3 +132,19 @@ impl GSSimFxGraphics {
         step(node, fps);
     }
 }
+
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimFxGraphicsNode {
+    base: Base<Node>,
+}
+#[godot_api]
+impl INode for GSSimFxGraphicsNode {
+    fn process(&mut self, delta: f64) {
+        let node = self.to_gd().upcast::<Node>();
+        let _free = self.base_mut();
+        if let Ok(frame) = node.get("_frame").try_to::<Gd<GSSimFxGraphics>>() {
+            GSSimFxGraphics::frame(frame, node, delta);
+        }
+    }
+}

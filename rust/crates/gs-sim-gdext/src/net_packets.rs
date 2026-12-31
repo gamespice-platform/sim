@@ -74,6 +74,8 @@ static MM_EVENT: Stock = Stock::new("mm_event.gd", MESSAGE_HOOKS);
 static MM_REQUEST: Stock = Stock::new("mm_request.gd", MESSAGE_HOOKS);
 static HS_EVENT: Stock = Stock::new("hs_event.gd", MESSAGE_HOOKS);
 static HS_REQUEST: Stock = Stock::new("hs_request.gd", MESSAGE_HOOKS);
+static DD_EVENT: Stock = Stock::new("dd_event.gd", MESSAGE_HOOKS);
+static DD_REQUEST: Stock = Stock::new("dd_request.gd", MESSAGE_HOOKS);
 static DR_EVENT: Stock = Stock::new("dr_event.gd", MESSAGE_HOOKS);
 static DR_REQUEST: Stock = Stock::new("dr_request.gd", MESSAGE_HOOKS);
 static PH_EVENT: Stock = Stock::new("ph_event.gd", MESSAGE_HOOKS);
@@ -104,6 +106,8 @@ pub(crate) fn arena(message: &Gd<Object>, mask: u32) -> Option<(&'static str, i6
         (&MM_REQUEST, "mm.request", 256, 4),
         (&HS_EVENT, "hs.event", 65536 + 16 + 8, 5),
         (&HS_REQUEST, "hs.request", 256, 4),
+        (&DD_EVENT, "delivery.event", 140000, 5),
+        (&DD_REQUEST, "delivery.request", 2048, 4),
         (&DR_EVENT, "dr.event", 65536 + 16 + 8, 5),
         (&DR_REQUEST, "dr.request", 256, 4),
         (&PH_EVENT, "ph.event", 65536 + 16 + 8, 5),
@@ -813,6 +817,10 @@ impl GSSimNetPackets {
                 feature = "coin_grab"
             ))]
             if crate::gs_net::template::dispatch(&handler, &message) {
+                return;
+            }
+            #[cfg(all(feature = "net_core", feature = "net_bits"))]
+            if crate::delivery::net::dispatch(&handler, &message) {
                 return;
             }
             #[cfg(feature = "present")]

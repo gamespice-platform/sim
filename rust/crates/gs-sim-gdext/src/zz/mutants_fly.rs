@@ -338,14 +338,11 @@ fn dive(s: &Special) {
             write(&mut pack, &h.fuel, 0.0);
         });
     }
-    z.ask(
-        &s.m.slam,
-        &[
-            z.npc.to_variant(),
-            here.to_variant(),
-            z.tune("slam_radius", 7.0).to_variant(),
-            z.tune("slam_damage", 30.0).to_variant(),
-        ],
+    super::mutants::actions::slam(
+        s,
+        here,
+        z.tune("slam_radius", 7.0),
+        z.tune("slam_damage", 30.0),
     );
     z.put(&s.m.recover_until, z.now() + z.tune("slam_recover", 3.0));
     z.put(&s.m.dive_cool_until, z.now() + z.tune("dive_cooldown", 8.0));
@@ -391,14 +388,7 @@ fn set_mode(gun: &mut VarDictionary, mode: &str) {
 }
 
 fn beam(s: &Special, kind: &str, from: Vector3, to: Vector3) {
-    s.z.ask(
-        &s.m.beam,
-        &[
-            StringName::from(kind).to_variant(),
-            from.to_variant(),
-            to.to_variant(),
-        ],
-    );
+    super::mutants::actions::beam(s, kind, from, to);
 }
 
 fn release(s: &Special, mut gun: VarDictionary) {
@@ -489,17 +479,13 @@ fn loose_prop(s: &Special, guns: &Array<VarDictionary>) -> Option<Gd<RigidBody3D
         .filter_map(|of| prop(&of))
         .map(|body| body.to_variant())
         .collect();
-    z.ask(
-        &s.m.loose_prop_near,
-        &[
-            (z.here() + up(1.0)).to_variant(),
-            z.tune("prop_range", 14.0).to_variant(),
-            z.tune("prop_mass", 40.0).to_variant(),
-            taken.to_variant(),
-        ],
+    super::mutants::actions::prop(
+        s,
+        z.here() + up(1.0),
+        z.tune("prop_range", 14.0),
+        z.tune("prop_mass", 40.0),
+        &taken,
     )
-    .try_to()
-    .ok()
 }
 
 fn pull(s: &Special, slot: usize, mut gun: VarDictionary) {

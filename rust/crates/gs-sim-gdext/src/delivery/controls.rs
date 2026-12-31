@@ -181,6 +181,9 @@ pub(super) fn act(client: &mut Obj, action: &str, mut args: VarDictionary) {
     if hooks & 8 != 0 {
         client.call("_refresh_garage", &[]);
     } else {
+        #[cfg(all(feature = "net_core", feature = "net_bits"))]
+        let view = super::net::garage_view(&mut game, &key);
+        #[cfg(not(all(feature = "net_core", feature = "net_bits")))]
         let view = game.call("garage_view", vslice![key]);
         garage.call("refresh", vslice![view]);
     }

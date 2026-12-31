@@ -91,6 +91,137 @@ fn ids(pins: &Gd<Object>) -> Vec<Variant> {
     pinned.keys_array().iter_shared().collect()
 }
 
+static BIND: crate::stock::Stock =
+    crate::stock::Stock::new("zz_pins.gd", &["pin", "victim_of", "release_by"]);
+pub(crate) fn victim_of(pins: &mut Gd<Object>, entity: i64) -> StringName {
+    if !BIND.extends(pins) || BIND.own(pins) & 2 != 0 {
+        return pins.call("victim_of", vslice![entity]).to();
+    }
+    let rows = read::<VarDictionary>(pins, "pins");
+    for (id, held) in rows.iter_shared() {
+        if crate::any_dict::element(&held)
+            .get("entity")
+            .is_some_and(|value| value.to::<i64>() == entity)
+        {
+            return id.to();
+        }
+    }
+    StringName::new()
+}
+
+pub(crate) fn release_by(pins: &mut Gd<Object>, entity: i64, why: &str) {
+    if BIND.own(pins) & 4 != 0 {
+        pins.call("release_by", vslice![entity, StringName::from(why)]);
+        return;
+    }
+    let victim = victim_of(pins, entity);
+    if !victim.is_empty() {
+        release(pins, &victim.to_variant(), why);
+    }
+}
+
+pub(crate) fn pin(
+    pins: &mut Gd<Object>,
+    entity: i64,
+    npc: &Gd<Object>,
+    victim: &StringName,
+    kind: &StringName,
+) -> bool {
+    if !BIND.extends(pins) || BIND.own(pins) & 1 != 0 {
+        return pins
+            .call("pin", vslice![entity, npc, victim, kind])
+            .booleanize();
+    }
+    let Some(mut game) = object(pins.get("game")) else {
+        return false;
+    };
+    let mut player = if says_again(&game, &["player_by_id"]) {
+        object(game.call("player_by_id", vslice![victim]))
+    } else {
+        crate::zz_asks::player(&game, &victim.to_variant())
+    };
+    let Some(mut player) = player.take() else {
+        return false;
+    };
+    let pinned = if says_again(&player, &["is_pinned"]) {
+        player.call("is_pinned", &[]).booleanize()
+    } else {
+        zz_survivor::is_pinned(&player)
+    };
+    if !alive(&player) || pinned || player.get("watching").booleanize() {
+        return false;
+    }
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "volumes"
+    ))]
+    if !crate::zz::volume_contacts::vulnerable(&mut game, &mut player) {
+        return false;
+    }
+    #[cfg(not(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "volumes"
+    )))]
+    if !game.call("can_be_harmed", vslice![victim]).booleanize() {
+        return false;
+    }
+    if !victim_of(pins, entity).is_empty()
+        || (down(&player) && !matches!(kind.to_string().as_str(), "choke" | "carry" | "eat"))
+    {
+        return false;
+    }
+    let mut rows = read::<VarDictionary>(pins, "pins");
+    rows.set(victim,vdict!{"npc"=>npc,"entity"=>entity,"kind"=>kind,"since"=>crate::zz_asks::now(&game),"dealt"=>0.0f64});
+    player.set("pinned_by", &entity.to_variant());
+    player.set("pin_kind", &kind.to_variant());
+    if let Some(controller) = object(player.get("controller")) {
+        crate::zz_modifiers::ZzModifiers::default().change(&controller, "zz_pinned", true);
+    }
+    player.set("using", &StringName::new().to_variant());
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "volumes"
+    ))]
+    crate::zz::life::cancel(&mut game, &mut player);
+    #[cfg(not(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "volumes"
+    )))]
+    game.call("cancel_use", vslice![player]);
+    pins.emit_signal("pinned", vslice![victim, kind, entity]);
+    true
+}
+
+#[godot_api(secondary)]
+impl GSSimZzPins {
+    #[func]
+    fn pin(
+        mut pins: Gd<Object>,
+        entity: i64,
+        npc: Gd<Object>,
+        victim: StringName,
+        kind: StringName,
+    ) -> bool {
+        pin(&mut pins, entity, &npc, &victim, &kind)
+    }
+    #[func]
+    fn victim_of(mut pins: Gd<Object>, entity: i64) -> StringName {
+        victim_of(&mut pins, entity)
+    }
+    #[func]
+    fn release_by(mut pins: Gd<Object>, entity: i64, why: StringName) {
+        release_by(&mut pins, entity, &why.to_string())
+    }
+}
+
 pub(crate) fn release(pins: &mut Gd<Object>, victim: &Variant, why: &str) {
     static PINS: crate::stock::Stock = crate::stock::Stock::new("zz_pins.gd", &["release"]);
     let why = StringName::from(why);

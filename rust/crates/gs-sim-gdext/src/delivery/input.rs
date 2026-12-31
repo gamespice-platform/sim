@@ -290,14 +290,13 @@ fn walk(client: &mut Obj, me: &Option<Obj>, covered: bool, delta: f64) {
         && !covered
         && let Some(mut game) = obj(client, "game")
     {
-        game.call(
-            "walk",
-            vslice![
-                client.get("local_key"),
-                node.get_global_position(),
-                facing(&mut walker)
-            ],
-        );
+        let key = client.get("local_key").to::<StringName>();
+        let at = node.get_global_position();
+        let yaw = facing(&mut walker);
+        #[cfg(all(feature = "net_core", feature = "net_bits"))]
+        super::net::walk_player(&mut game, &key, at, yaw);
+        #[cfg(not(all(feature = "net_core", feature = "net_bits")))]
+        game.call("walk", vslice![key, at, yaw]);
     }
 }
 

@@ -2,6 +2,7 @@
 //! choice of a victim to what it does with one; a brain that leaves `native_act` empty is asked through its script.
 
 use godot::prelude::*;
+pub(super) mod actions;
 
 use super::brains::{GSSimZzBrains, Z, anim, flat, flat_gap, with};
 use super::{
@@ -332,48 +333,26 @@ impl Special<'_> {
     }
 
     pub(super) fn player(&self, id: &StringName) -> Option<Gd<Object>> {
-        self.game()?
-            .call(&self.m.player_by_id, &[id.to_variant()])
-            .try_to()
-            .ok()
+        let mut game = self.game()?;
+        static GAME: crate::stock::Stock =
+            crate::stock::Stock::new("zz_game.gd", &["player_by_id"]);
+        if !GAME.extends(&game) || GAME.own(&game) != 0 {
+            return game.call(&self.m.player_by_id, vslice![id]).try_to().ok();
+        }
+        crate::zz_asks::player(&game, &id.to_variant())
     }
 
     pub(super) fn pin(&self, victim: &StringName, how: &str) -> bool {
-        self.z
-            .ask(
-                &self.m.pin,
-                &[
-                    self.z.npc.to_variant(),
-                    victim.to_variant(),
-                    StringName::from(how).to_variant(),
-                ],
-            )
-            .booleanize()
+        actions::pin(self, victim, how)
     }
-
-    /// Who this zombie holds; empty for nobody.
     pub(super) fn pinned(&self) -> StringName {
-        self.z
-            .ask(&self.m.pinning, &[self.z.npc.to_variant()])
-            .try_to()
-            .unwrap_or_default()
+        actions::pinned(self)
     }
-
     pub(super) fn unpin(&self) {
-        self.z.ask(&self.m.unpin, &[self.z.npc.to_variant()]);
+        actions::unpin(self)
     }
-
     pub(super) fn projectile(&self, kind: &str, from: Vector3, velocity: Vector3, amount: f64) {
-        self.z.ask(
-            &self.m.projectile,
-            &[
-                StringName::from(kind).to_variant(),
-                from.to_variant(),
-                velocity.to_variant(),
-                self.z.npc.to_variant(),
-                amount.to_variant(),
-            ],
-        );
+        actions::projectile(self, kind, from, velocity, amount);
     }
 
     pub(super) fn melee(&self, victim: &StringName, amount: f64) {
@@ -383,32 +362,35 @@ impl Special<'_> {
     }
 
     pub(super) fn knock(&self, victim: &StringName, from: Vector3, amount: f64) {
-        self.z.ask(
-            &self.m.knock,
-            &[
-                victim.to_variant(),
-                from.to_variant(),
-                amount.to_variant(),
-                self.z.npc.to_variant(),
-            ],
-        );
+        actions::knock(self, victim, from, amount);
     }
 
     /// Where the world stops a ray; infinity for a clear one.
     pub(super) fn ray(&self, from: Vector3, to: Vector3) -> Vector3 {
-        self.game()
-            .filter(|game| game.has_method(&self.m.ray_hit))
-            .and_then(|mut game| {
-                game.call(&self.m.ray_hit, &[from.to_variant(), to.to_variant()])
-                    .try_to()
-                    .ok()
-            })
+        let Some(mut game) = self.game() else {
+            return Vector3::INF;
+        };
+        #[cfg(feature = "volumes")]
+        return super::loot::ray(&game, from, to);
+        #[cfg(not(feature = "volumes"))]
+        game.call(&self.m.ray_hit, vslice![from, to])
+            .try_to()
             .unwrap_or(Vector3::INF)
     }
 
     pub(super) fn leap(&self, velocity: Vector3) {
         if let Some(mut body) = self.z.body.clone() {
-            body.call("leap", &[velocity.to_variant()]);
+            static BODY: crate::stock::Stock =
+                crate::stock::Stock::new("zz_zombie_body.gd", &["leap"]);
+            if BODY.own(&body) != 0 {
+                body.call("leap", vslice![velocity]);
+                return;
+            }
+            body.set("climb_top", &f64::NEG_INFINITY.to_variant());
+            body.set("ticks_since_leap", &0i64.to_variant());
+            body.set("flying", &true.to_variant());
+            body.set("velocity", &velocity.to_variant());
+            body.set("wish", &Vector3::ZERO.to_variant());
         }
     }
 

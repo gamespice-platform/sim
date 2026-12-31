@@ -60,7 +60,7 @@ fn evict(pool: &mut Obj, kind: &StringName, owner: i64, limit: i64) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn pooled(
+pub(crate) fn pooled(
     hazards: &mut Obj,
     mut pool: Obj,
     profile: Obj,
@@ -406,7 +406,7 @@ impl GSSimZombieHazards {
     }
 
     #[func]
-    fn slam(hazards: Obj, at: Vector3, radius: f64, amount: f64, owner: i64) -> i64 {
+    pub(crate) fn slam(hazards: Obj, at: Vector3, radius: f64, amount: f64, owner: i64) -> i64 {
         let Some(mut game) = obj(&hazards, "game") else {
             return 0;
         };

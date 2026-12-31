@@ -138,10 +138,7 @@ pub(super) fn bloater(s: &Special, victim: &StringName) {
         if s.due(&s.m.vomit_at) {
             let seconds = z.tune("bile_seconds", 15.0);
             for id in in_cone(s, reach + 0.5) {
-                z.ask(
-                    &s.m.bile,
-                    &[id.to_variant(), seconds.to_variant(), z.npc.to_variant()],
-                );
+                super::mutants::actions::bile(s, &id, seconds);
             }
         }
         if z.in_state_for() > 1.4 {
@@ -429,10 +426,7 @@ pub(super) fn oil_monster_holding(s: &Special) {
     if z.now() - z.get::<f64>(&s.m.eat_at) < meal_seconds(s) {
         return;
     }
-    z.ask(
-        &s.m.eat_finished,
-        &[z.npc.to_variant(), victim.to_variant()],
-    );
+    super::mutants::actions::eaten(s, victim);
     z.put(&s.m.eat_victim, StringName::default());
     z.put(&s.m.eat_taken, 0.0);
     s.cool_down(z.tune("eat_cooldown", 4.0));
@@ -463,5 +457,5 @@ pub(super) fn leak(s: &Special) {
     if s.z.state() == "spit" || flat(s.body::<Vector3>(&s.m.velocity)).length() <= 0.3 {
         return;
     }
-    s.z.ask(&s.m.goo_trail, &[s.z.npc.to_variant()]);
+    super::mutants::actions::trail(s);
 }
