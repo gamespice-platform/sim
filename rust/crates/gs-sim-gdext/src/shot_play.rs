@@ -51,7 +51,20 @@ pub(crate) fn voice_of(owner: &mut Gd<Node3D>, cap: usize) -> Option<Gd<AudioStr
         return Some(idle);
     }
     if voices.len() < cap {
-        return owner.call("_make_voice", &[]).try_to().ok();
+        static MODEL: crate::stock::Stock =
+            crate::stock::Stock::new("aw_shot_fx_audio.gd", &["_make_voice"]);
+        if !MODEL.extends(owner) || MODEL.own(owner) != 0 {
+            return owner.call("_make_voice", &[]).try_to().ok();
+        }
+        let mut voice = AudioStreamPlayer3D::new_alloc();
+        voice.set_name(&format!("Voice{}", voices.len()));
+        voice.set_as_top_level(true);
+        voice.set_unit_size(12.0);
+        voice.set_max_distance(260.0);
+        voice.set("attenuation_model", &0i64.to_variant());
+        owner.add_child(&voice);
+        voices.push(&voice);
+        return Some(voice);
     }
     let oldest = voices.pop_front().filter(Gd::is_instance_valid)?;
     voices.push(&oldest);

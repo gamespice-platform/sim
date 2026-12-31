@@ -2,6 +2,7 @@
 //! jitter) and they are read at each shot, so a game may change them at any time; the queue, the clock, the last
 //! variants and the tail voices are here.
 
+pub(crate) mod register;
 use crate::audio_desk::{GSSimAudioDesk, num};
 use godot::classes::RandomNumberGenerator;
 use godot::prelude::*;

@@ -20,6 +20,18 @@ pub struct GSSimRoomRays {
     position: Variant,
 }
 
+fn fibonacci(n: i64) -> PackedVector3Array {
+    let mut out = PackedVector3Array::new();
+    let golden = std::f64::consts::PI * (3.0 - 5.0f64.sqrt());
+    for i in 0..n {
+        let y = 1.0 - 2.0 * (i as f64 + 0.5) / n as f64;
+        let r = (1.0 - y * y).max(0.0).sqrt();
+        let (z, x) = (golden * i as f64).sin_cos();
+        out.push(Vector3::new((x * r) as f32, y as f32, (z * r) as f32));
+    }
+    out
+}
+
 /// The enclosure's property `name`, or `other` when it is missing or of another type.
 fn read<T: FromGodot>(from: &Gd<Object>, name: &str, other: T) -> T {
     from.get(name).try_to::<T>().unwrap_or(other)
@@ -108,7 +120,13 @@ impl GSSimRoomRays {
             let rays: i64 = read(&rules, "rays", 24);
             let dirs: PackedVector3Array = read(&owner, "_dirs", PackedVector3Array::new());
             if dirs.len() as i64 != rays {
-                let spread = owner.call("fibonacci", &[rays.to_variant()]);
+                static ROOM: crate::stock::Stock =
+                    crate::stock::Stock::new("gs_audio_enclosure.gd", &["fibonacci"]);
+                let spread = if ROOM.extends(&owner) && ROOM.own(&owner) == 0 {
+                    fibonacci(rays).to_variant()
+                } else {
+                    owner.call("fibonacci", &[rays.to_variant()])
+                };
                 owner.set("_dirs", &spread);
                 owner.set("_cursor", &0_i64.to_variant());
             }
@@ -252,7 +270,16 @@ impl GSSimRoomRays {
             }
         }
         if room.class != was.class {
-            owner.call("_pick_class", &[]);
+            static ROOM: crate::stock::Stock =
+                crate::stock::Stock::new("gs_audio_enclosure.gd", &["_pick_class", "classify"]);
+            if ROOM.extends(&owner) && ROOM.own(&owner) == 0 {
+                let old = owner.get("tail_class");
+                let next = StringName::from(CLASSES[room.class as usize]).to_variant();
+                owner.set("tail_class", &next);
+                owner.emit_signal("class_changed", &[old, next]);
+            } else {
+                owner.call("_pick_class", &[]);
+            }
         }
     }
 }

@@ -3,6 +3,7 @@
 mod action;
 pub(crate) mod ads;
 mod arsenal;
+pub(crate) mod aw_effects;
 #[cfg(feature = "world_hold")]
 pub(crate) mod aw_hold;
 pub(crate) mod aw_sound;
@@ -19,6 +20,8 @@ pub(crate) mod fitting;
 pub(crate) mod grenade;
 pub(crate) mod grenade_effects;
 pub(crate) mod keys;
+#[cfg(feature = "audio")]
+pub(crate) mod layered;
 mod loan;
 pub(crate) mod sounds;
 #[cfg(feature = "world_hold")]

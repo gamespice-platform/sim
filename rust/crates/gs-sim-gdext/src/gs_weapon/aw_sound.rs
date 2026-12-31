@@ -18,7 +18,7 @@ fn table(script: &Gd<Script>, key: &str) -> VarDictionary {
         .map_or_else(VarDictionary::new, |v| v.to())
 }
 
-fn modern(id: &StringName) -> StringName {
+pub(super) fn modern(id: &StringName) -> StringName {
     let Ok(script) = try_load::<Script>(MODERN) else {
         return id.clone();
     };

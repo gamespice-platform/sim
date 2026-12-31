@@ -30,7 +30,6 @@ static POSE: Stock = Stock::new(
     &["set_class", "set_kick", "fired", "bashed"],
 );
 static FX: Stock = Stock::new("aw_shot_fx.gd", &["exclude_carrier", "_collect_bodies"]);
-const POOL: &str = "res://addons/fc_weapons/view/aw_fx_pool.gd";
 const SHOT: &str = "res://addons/fc_weapons/view/aw_shot_fx.gd";
 
 pub(super) fn carry(model: &mut Gun, any: bool, owner: Option<Obj>) -> Option<Obj> {
@@ -334,12 +333,7 @@ fn bodies(node: &Gd<Node>, depth: usize, exclude: &mut Array<Rid>) {
 }
 
 fn take() -> Option<Gun> {
-    let script = godot::tools::try_load::<Script>(POOL).ok()?;
-    let mut pool = script
-        .get("_current")
-        .try_to::<Gd<Node>>()
-        .ok()
-        .filter(Gd::is_instance_valid)?;
+    let mut pool = super::aw_effects::pool()?;
     let mut shots = pool.get("_shots").to::<VarArray>();
     while let Some(value) = shots.pop_back() {
         let Some(fx) = value.try_to::<Gun>().ok().filter(Gd::is_instance_valid) else {

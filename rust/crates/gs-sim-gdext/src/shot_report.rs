@@ -16,7 +16,6 @@ type Obj = Gd<Object>;
 
 const SOUND: &str = "res://addons/fc_weapons/view/aw_weapon_sound.gd";
 const PACK_GUNS: &str = "res://addons/fc_weapons/content/aw_pack_guns.gd";
-const POOL: &str = "res://addons/fc_weapons/view/aw_fx_pool.gd";
 const CATALOGUE: &str = "res://addons/fc_weapons/content/aw_weapon_catalogue.gd";
 const EFFECTS: &str = "res://addons/fc_weapons/view/aw_shot_fx.gd";
 const WEAPON_SOUND: &str = "res://addons/gs_weapon/core/gs_weapon_sound.gd";
@@ -284,7 +283,7 @@ impl GSSimShotFrame {
             return false;
         }
         let mut found = obj(&script, "_layers");
-        if found.is_none() && fx.call("prewarm_layers", &[]).booleanize() {
+        if found.is_none() && crate::gs_weapon::aw_effects::prewarm(fx) {
             found = obj(&script, "_layers");
         }
         let Some(mut layers) = found.filter(|l| flag(l, "_ready_ok")) else {
@@ -297,6 +296,9 @@ impl GSSimShotFrame {
         {
             let key = (layers.instance_id(), gun.name.clone());
             if this.bind_mut().reported.asked.insert(key) {
+                #[cfg(feature = "audio")]
+                crate::gs_weapon::layered::register_gun(&mut layers, &gun.name);
+                #[cfg(not(feature = "audio"))]
                 layers.call("_register_gun", &[gun.name.to_variant()]);
             }
         }
@@ -321,9 +323,11 @@ impl GSSimShotFrame {
     fn stock_shot(this: &mut Gd<Self>, layers: &Obj, class: StringName) -> StringName {
         let known = this.bind().reported.stock.get(&class).cloned();
         known.unwrap_or_else(|| {
-            let id: StringName = obj(layers, "_stock")
-                .and_then(|mut s| s.call("id_of", &[class.to_variant()]).try_to().ok())
-                .unwrap_or_default();
+            let id = if obj(layers, "_stock").is_some() {
+                StringName::from(&format!("shot_{class}"))
+            } else {
+                StringName::default()
+            };
             this.bind_mut().reported.stock.insert(class, id.clone());
             id
         })
@@ -486,11 +490,7 @@ impl GSSimShotFrame {
         if kept.is_some() {
             return kept;
         }
-        let mut pool = Self::script(this, POOL)?;
-        let node = pool
-            .call("barrel_smoke", &[fx.to_variant()])
-            .try_to::<Gd<Node>>()
-            .ok()?;
+        let node = crate::gs_weapon::aw_effects::smoke(fx.upcast_ref())?;
         if node.get_parent().map(|p| p.instance_id()) != Some(fx.instance_id()) {
             let id = node.instance_id();
             this.bind_mut().reported.smoke.insert(view, id);
@@ -635,10 +635,7 @@ impl GSSimShotFrame {
 
     /// The shot crowd drawing for `fx`, built on its first use.
     fn crowd(fx: &mut Gd<Node3D>) -> Option<Gd<Node>> {
-        obj(&plain(fx), "_shot_crowd")
-            .or_else(|| fx.call("_make_shot_crowd", &[]).try_to::<Obj>().ok())?
-            .try_cast()
-            .ok()
+        crate::gs_weapon::aw_effects::crowd(fx)
     }
 }
 
@@ -776,7 +773,7 @@ impl GSSimShotFrame {
         }
         let mut rocket = false;
         let (drawn, size, (rays, reach)) = if kind == "spawn" {
-            rocket = fx.call("fires_rocket", &[id.to_variant()]).booleanize();
+            rocket = crate::gs_weapon::aw_effects::rocket(&fx, &id);
             let none = (PackedVector3Array::new(), 0.0);
             (LAUNCH, if rocket { 1.4 } else { 1.0 }, none)
         } else {
@@ -871,11 +868,7 @@ impl GSSimShotFrame {
         }
         if launch || drawn != BEAM {
             let mut shot = use_of(PackedVector3Array::new(), LAUNCH, 0.0, follow);
-            shot.rocket = launch
-                && fx
-                    .clone()
-                    .call("fires_rocket", &[id.to_variant()])
-                    .booleanize();
+            shot.rocket = launch && crate::gs_weapon::aw_effects::rocket(&fx, &id);
             if shot.rocket {
                 shot.size = 1.4;
             }
