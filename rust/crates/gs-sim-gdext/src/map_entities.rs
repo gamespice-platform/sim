@@ -86,6 +86,20 @@ pub(crate) fn send(callback: &Callable, args: &[Variant]) {
     {
         return;
     }
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "volumes"
+    ))]
+    if callback.get_bound_arguments_count() == 0
+        && let Some(method) = callback.method_name()
+        && let Some(mut owner) = callback.object()
+        && crate::zz::volume_contacts::callback(&mut owner, &method, args)
+    {
+        return;
+    }
     callback.call(args);
 }
 

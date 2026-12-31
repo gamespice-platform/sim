@@ -62,7 +62,7 @@ pub(crate) mod brains_move;
 mod brains_special;
 mod corpse_floor;
 pub(crate) mod events;
-mod hazards;
+pub(crate) mod hazards;
 #[cfg(all(
     feature = "survivors",
     feature = "crowd",
@@ -124,10 +124,12 @@ pub(crate) mod pack_brain;
 mod pack_view;
 mod scene;
 mod shield;
-mod turrets;
+pub(crate) mod turrets;
 mod view;
 mod view_clips;
 mod view_motion;
 mod view_pose;
 mod views;
+#[cfg(all(feature = "volumes", feature = "survivors"))]
+pub(crate) mod volume_contacts;
 pub(crate) mod world_view;

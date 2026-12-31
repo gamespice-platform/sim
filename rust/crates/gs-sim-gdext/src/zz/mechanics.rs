@@ -681,6 +681,65 @@ fn fire(owner: &mut Gd<Object>, entity: i64, output: &str, tick: i64) {
     io.call("raise", vslice![entity, output, actor]);
 }
 
+fn swing(owner: &mut Gd<Object>, mover: &Mover, live: &mut VarDictionary) {
+    static DOOR: crate::stock::Stock =
+        crate::stock::Stock::new("gs_map_mover.gd", &["side_away_from"]);
+    static GAME: crate::stock::Stock =
+        crate::stock::Stock::new("zz_game.gd", &["_mechanics_opener"]);
+    if MECHANICS.own(owner) & 64 != 0 {
+        owner.call("_swing_away", vslice![live]);
+        return;
+    }
+    let Some(mut mv) = live.get("mv").and_then(object) else {
+        return;
+    };
+    let mut at = owner.get("_activator");
+    if at.is_nil()
+        && let Some(opener) = callable(owner, "opener_fn")
+    {
+        let zone = grown(mover.zone, DOOR_PAD);
+        if opener.get_bound_arguments_count() == 0
+            && opener
+                .method_name()
+                .is_some_and(|name| name == "_mechanics_opener")
+            && let Some(game) = opener.object()
+            && GAME.extends(&game)
+            && GAME.own(&game) == 0
+        {
+            let survivors = players(&game);
+            let zombies = zombies_of(&game);
+            let center = zone.center();
+            let nearest = survivors
+                .as_slice()
+                .iter()
+                .copied()
+                .chain(zombies.into_iter().map(|(_, at)| at))
+                .filter(|at| holds(&zone, *at))
+                .min_by(|a, b| {
+                    a.distance_squared_to(center)
+                        .total_cmp(&b.distance_squared_to(center))
+                });
+            at = nearest.to_variant();
+        } else {
+            at = opener.call(vslice![zone]);
+        }
+    }
+    let side = if !DOOR.extends(&mv) || DOOR.own(&mv) != 0 {
+        mv.call("side_away_from", &[at]).to::<f64>()
+    } else if let Ok(at) = at.try_to::<Vector3>() {
+        let yaw = number(&mv.get("yaw")).unwrap_or_default().to_radians() as f32;
+        let front = Basis::from_axis_angle(Vector3::UP, yaw) * Vector3::RIGHT;
+        if (at - read::<Vector3>(&mv, "origin")).dot(front) >= 0. {
+            1.
+        } else {
+            -1.
+        }
+    } else {
+        1.
+    };
+    put(live, "side", side.to_variant());
+}
+
 fn turn(owner: &mut Gd<Object>, mover: &Mover, dir: i64, tick: i64) {
     if MECHANICS.own(owner) & 8 != 0 {
         owner.call("_set_dir", vslice![mover.live, dir, tick]);
@@ -697,7 +756,7 @@ fn turn(owner: &mut Gd<Object>, mover: &Mover, dir: i64, tick: i64) {
             .and_then(object)
             .is_some_and(|mv| read::<i64>(&mv, "open_dir") == 0)
     {
-        owner.call("_swing_away", vslice![live]);
+        swing(owner, mover, &mut live);
     }
     put(&mut live, "from", fraction.to_variant());
     put(&mut live, "start", tick.to_variant());
@@ -1057,6 +1116,61 @@ impl GSSimZzMechanics {
         }
         let built = Self::built(&mut this, &owner);
         Self::pose_all(&mut owner, &built, tick);
+    }
+
+    /// The nearest unlocked interaction zone along the use ray, with the same
+    /// tie break as the map's mover order.
+    #[func(gd_self)]
+    fn try_press(
+        mut this: Gd<Self>,
+        mut owner: Gd<Object>,
+        eye: Vector3,
+        look: Vector3,
+        reach: f64,
+        tick: i64,
+    ) -> bool {
+        if !owner.get("authoritative").booleanize() {
+            return false;
+        }
+        let built = Self::built(&mut this, &owner);
+        let direction = look.normalized_or_zero();
+        let mut best = None;
+        let mut distance = reach;
+        for mover in &built.movers {
+            let kind = mover
+                .live
+                .get("kind")
+                .map(|v| v.to_string())
+                .unwrap_or_default();
+            let button = matches!(kind.as_str(), "button" | "rotate_button");
+            if button {
+                if !flag(&mover.live, "live") {
+                    continue;
+                }
+            } else if !mover.solid
+                || mover.auto
+                || !mover
+                    .live
+                    .get("mv")
+                    .and_then(object)
+                    .is_some_and(|mv| mv.get("use").booleanize())
+            {
+                continue;
+            }
+            let Some(hit) = grown(mover.zone, 0.3).intersect_ray(eye, direction) else {
+                continue;
+            };
+            let d = f64::from(eye.distance_to(hit));
+            if d <= distance {
+                distance = d;
+                best = Some(mover.entity);
+            }
+        }
+        let Some(entity) = best else { return false };
+        owner.set("_activator", &eye.to_variant());
+        owner.call("_apply_input", vslice![entity, "Press", "", tick]);
+        owner.set("_activator", &Variant::nil());
+        true
     }
 
     /// Puts every mover's body and node where it is at [param tick].

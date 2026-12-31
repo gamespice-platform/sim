@@ -548,3 +548,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 543 | Route round, possession, pickup, hazard and barricade envelopes natively. |
 | 544 | Move Zee rig art, reload, fitting, magazine and snapshot presentation into Rust. |
 | 545 | Route Zombie Zone hands, voice, requests, notices and rewind through Rust. |
+| 546 | Run Zombie Zone warp, volume, push and automatic door contact rules natively. |
