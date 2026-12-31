@@ -470,6 +470,11 @@ fn prey(k: &Names, brain: &mut Obj, t: &Think, mind: &Gd<GSSimBotMind>, here: Ve
     if SEARCH.own(brain) != 0 {
         return brain.call(&k.nearest_enemy, vslice![t.me, t.world()]).to();
     }
+    stock_nearest(k, t, here)
+}
+
+/// `GSBotBrain._nearest_enemy`: the nearest living enemy in the world's table, else among its contacts.
+fn stock_nearest(k: &Names, t: &Think, here: Vector3) -> Vector3 {
     let Some(mut world) = t.world.clone() else {
         return Vector3::INF;
     };

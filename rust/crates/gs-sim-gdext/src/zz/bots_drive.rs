@@ -282,15 +282,9 @@ impl Aim {
         dt: f64,
     ) -> (f64, f64) {
         if self.script.get("aim_solver") != self.script.get("_solver_had") {
-            static AIM: crate::stock::Stock =
-                crate::stock::Stock::new("gs_bot_aim.gd", &["_solver_ready"]);
-            if AIM.extends(&self.script) && AIM.own(&self.script) == 0 {
-                let solver = self.script.get("aim_solver");
-                self.mind.bind_mut().set_aim_solver(solver.to());
-                self.script.set("_solver_had", &solver);
-            } else {
-                self.script.call("_solver_ready", &[]);
-            }
+            let solver = self.script.get("aim_solver");
+            self.mind.bind_mut().set_aim_solver(solver.to());
+            self.script.set("_solver_had", &solver);
         }
         let mut io = vec![
             self.at("yaw"),

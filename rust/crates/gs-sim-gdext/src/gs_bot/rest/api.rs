@@ -1,8 +1,8 @@
 //! The brain's walks for its own methods: `GSBotBrain`'s `_roam`, `_toward` and the rest go through these.
 
 use super::{
-    NAMES, Obj, Rest, stock_cover, stock_drift, stock_hide, stock_legs, stock_look, stock_roam,
-    stock_set_move, stock_toward,
+    NAMES, Obj, Rest, stock_cover, stock_drift, stock_hide, stock_legs, stock_look, stock_nearest,
+    stock_roam, stock_set_move, stock_toward,
 };
 use crate::brain::GSSimBotMind;
 use crate::gs_bot::finish::Think;
@@ -37,6 +37,18 @@ impl GSSimBotMind {
         let t = think(&me, None, world, now);
         let w = Rest { t: &t, p: &p, dt };
         NAMES.with(|k| stock_roam(k, &mut brain, w, &mut out));
+    }
+
+    /// `GSBotBrain._nearest_enemy`.
+    #[func(gd_self)]
+    fn think_nearest_enemy(
+        _this: Gd<Self>,
+        me: Gd<Object>,
+        world: Option<Gd<Object>>,
+    ) -> Vector3 {
+        crate::calls::hit("GSSimBotMind.think_nearest_enemy");
+        let t = think(&me, None, world, 0.0);
+        NAMES.with(|k| stock_nearest(k, &t, read(&me, &k.position)))
     }
 
     /// `GSBotBrain._toward`.
