@@ -825,3 +825,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 820 | Use native prediction eligibility and Fatal Contact mirror binding. |
 | 821 | Use native client view, spectator, aim sway and nav job callbacks. |
 | 822 | Handle modern magazine, sling and network events directly in Rust. |
+| 823 | Move bot objective selection, capture sites and think tier setup into Rust. |

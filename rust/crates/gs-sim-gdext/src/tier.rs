@@ -155,3 +155,109 @@ impl GSSimThinkTier {
         PackedInt64Array::from(&self.tier.take_counts()[..])
     }
 }
+
+pub(crate) fn begin_stock(
+    tiers: &mut Gd<Object>,
+    players: i64,
+    eyes: PackedVector3Array,
+    looks: PackedVector3Array,
+    ids: PackedInt32Array,
+    positions: PackedVector3Array,
+) {
+    use crate::stock::Stock;
+    static HOOKS: Stock = Stock::new("gs_bot_think_tier.gd", &["applies", "_flush"]);
+    let above = tiers.get("above").to::<i64>();
+    let on = if HOOKS.own(tiers) & 1 != 0 {
+        tiers.call("applies", vslice![players]).booleanize()
+    } else {
+        above >= 0
+            && players > above
+            && tiers
+                .get("near_every")
+                .to::<i64>()
+                .max(tiers.get("far_every").to::<i64>())
+                > 1
+    };
+    tiers.set("_on", &on.to_variant());
+    tiers.set("_people", &(eyes.len() as i64).to_variant());
+    let Ok(mut native) = tiers.get("_native").try_to::<Gd<GSSimThinkTier>>() else {
+        return;
+    };
+    if HOOKS.own(tiers) & 2 != 0 {
+        tiers.call("_flush", &[]);
+    } else {
+        let counts = native.bind_mut().take_counts();
+        let mut table = tiers.get("counts").to::<VarDictionary>();
+        let mut body = tiers.get("body_counts").to::<VarDictionary>();
+        for (i, name) in [
+            "off",
+            "engaged",
+            "pinned",
+            "close",
+            "view",
+            "idle_view",
+            "engaged_far",
+            "near",
+            "far",
+            "near",
+            "far",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let count = counts.as_slice()[i];
+            if count == 0 {
+                continue;
+            }
+            let rows = if i < 9 { &mut table } else { &mut body };
+            let key = StringName::from(*name);
+            let prior = rows.get(&key).map_or(0, |v| v.to::<i64>());
+            rows.set(key, prior + count);
+        }
+    }
+    let period = tiers.get("max_period").to::<i64>();
+    if period < 0 && !tiers.get("_warned").booleanize() {
+        tiers.set("_warned", &true.to_variant());
+        godot_error!("GSBotThinkTier.max_period {period} is negative (0 is unlimited)");
+    }
+    let mut cfg = PackedFloat64Array::new();
+    for key in [
+        "above",
+        "near_every",
+        "far_every",
+        "far_range",
+        "close_range",
+        "nearest",
+        "engaged_far_every",
+        "engaged_range",
+        "idle_view_every",
+        "load_scale",
+        "view_range",
+        "_view_cos",
+        "body_near_every",
+        "body_far_every",
+        "body_above",
+    ] {
+        cfg.push(crate::game_frame::num(tiers, key));
+    }
+    cfg.push(period.max(0) as f64);
+    tiers.set("_config", &cfg.to_variant());
+    let mut native = native.bind_mut();
+    native.configure(cfg);
+    let pinned = native.begin(players, eyes, looks, ids, positions);
+    tiers.set("_native_pinned", &pinned.to_variant());
+}
+#[godot_api]
+impl GSSimThinkTier {
+    #[func]
+    fn begin_tier(
+        mut tiers: Gd<Object>,
+        players: i64,
+        eyes: PackedVector3Array,
+        looks: PackedVector3Array,
+        ids: PackedInt32Array,
+        positions: PackedVector3Array,
+    ) {
+        begin_stock(&mut tiers, players, eyes, looks, ids, positions);
+    }
+}

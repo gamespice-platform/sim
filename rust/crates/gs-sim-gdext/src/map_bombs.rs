@@ -128,7 +128,7 @@ impl GSSimMapBombs {
     /// Where the target is whose blast wins the point that is map entity [param point]; null when none that still
     /// works does.
     #[func]
-    fn goal(&self, point: i64) -> Variant {
+    pub(crate) fn goal(&self, point: i64) -> Variant {
         crate::calls::hit("GSSimMapBombs.goal");
         self.targets
             .iter()

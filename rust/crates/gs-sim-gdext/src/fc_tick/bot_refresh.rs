@@ -2,6 +2,7 @@
 //! objective and the think tiers. A world of another class is asked for its own `refresh`, `now` and `personas_for`.
 
 use std::cell::Cell;
+mod points;
 
 use godot::prelude::*;
 
@@ -19,7 +20,6 @@ pub(super) type Begun = Cell<Option<(i64, InstanceId, InstanceId)>>;
 const CARRIED: i64 = 1;
 
 static CTF: Stock = Stock::new("gs_objective_ctf.gd", &[]);
-static MANAGER: Stock = Stock::new("gs_objective_manager.gd", &[]);
 
 names!(Names {
     aim,
@@ -165,9 +165,7 @@ impl GSSimFcBotTick {
             };
             write(&mut bots, &k.every, every);
             let tiers = bots.get(&k.tiers);
-            let on = as_object(&tiers).is_some_and(|mut tiers| {
-                tiers.call(&k.applies, &[players.to_variant()]).booleanize()
-            });
+            let on = as_object(&tiers).is_some_and(|mut tiers| applies(&mut tiers, players));
             write(&mut bots, &k.tier_on, on);
             let budget = read::<i64>(&bots, &k.scan_budget);
             let scan = if budget <= 0 || players <= budget {
@@ -340,12 +338,8 @@ impl GSSimFcBotTick {
             let hill = objectives.and_then(|o| self.hill_of(k, &o));
             let area = hill.as_ref().and_then(|hill| path(hill, &["def", "area"]));
             if let (Some(hill), Some(_)) = (hill, area) {
-                if let Some(objective) = self.objective_of(k, world) {
-                    // FcControlPoints.aim: beside the bomb target that wins the point, else its area.
-                    self.script("points").call(
-                        &k.aim,
-                        &[objective.to_variant(), game.to_variant(), hill.to_variant()],
-                    );
+                if let Some(mut objective) = self.objective_of(k, world) {
+                    points::aim(&mut objective, game, &hill);
                 }
             } else if let Some(mut objective) = held::<Object>(world, &k.objective) {
                 #[cfg(feature = "brain")]
@@ -358,11 +352,11 @@ impl GSSimFcBotTick {
         let Some(mut objective) = self.objective_of(k, world) else {
             return;
         };
-        let flags = ctf.call(&k.flags, &[]);
+        let flags = points::flags(&mut ctf);
         let all: Vec<(Gd<Object>, i64)> = (0..size(&flags))
             .filter_map(|i| as_object(&at(&flags, i)))
             .map(|mut flag| {
-                let team = int(&flag.call(&k.home_team, &[]));
+                let team = points::home(&mut flag);
                 (flag, team)
             })
             .collect();
@@ -373,13 +367,7 @@ impl GSSimFcBotTick {
             let capture = all
                 .iter()
                 .find(|(other, side)| other != flag && side != team)
-                .and_then(|(other, _)| {
-                    as_object(
-                        &other
-                            .clone()
-                            .call(&k.capture_area_for, &[team.to_variant(), flags.clone()]),
-                    )
-                })
+                .and_then(|(other, _)| points::capture(other, flag, *team, &flags))
                 .map_or(Vector3::INF, |area| vec3(&area.get(&k.centre)));
             let state = int(&flag.get(&k.state));
             let name = flag.get(&k.carrier);
@@ -393,7 +381,7 @@ impl GSSimFcBotTick {
                 &mut objective,
                 *team,
                 vec3(&area.get(&k.centre)),
-                vec3(&flag.clone().call(&k.position, &[])),
+                vec3(&points::position(flag)),
                 carrier,
                 state,
                 capture,
@@ -404,7 +392,7 @@ impl GSSimFcBotTick {
                 &[
                     team.to_variant(),
                     area.get(&k.centre),
-                    flag.clone().call(&k.position, &[]),
+                    points::position(flag),
                     carrier.to_variant(),
                     state.to_variant(),
                     capture.to_variant(),
@@ -444,17 +432,8 @@ impl GSSimFcBotTick {
     }
 
     /// The control point at the front, or the hill of a hill mode.
-    fn hill_of(&self, k: &Names, objectives: &Gd<Object>) -> Option<Gd<Object>> {
-        if objectives.get(&k.layout).stringify() == "cp" {
-            return as_object(
-                &self
-                    .script("points")
-                    .call(&k.front_of, &[objectives.to_variant()]),
-            );
-        }
-        let mut manager =
-            held::<Object>(objectives, &k.manager).filter(|manager| MANAGER.extends(manager))?;
-        as_object(&manager.call(&k.objective, &[k.hill.to_variant()]))
+    fn hill_of(&self, _k: &Names, objectives: &Gd<Object>) -> Option<Gd<Object>> {
+        points::hill(objectives)
     }
 
     /// Hands the tiers the live people's eyes and views and the bots' positions (a person is a contact with no brain),
@@ -474,7 +453,7 @@ impl GSSimFcBotTick {
                 .try_to::<PackedInt64Array>()
                 .map_or(0, |ids| ids.len() as i64)
                 .to_variant();
-            tiers.call(&k.applies, &[rows]).booleanize()
+            applies(&mut tiers, int(&rows))
         });
         let got = if applies {
             contacts
@@ -499,7 +478,20 @@ impl GSSimFcBotTick {
         {
             script.set(name, rows);
         }
-        let mut handed = vec![size(&world.get(&k.contacts)).to_variant()];
+        let players = size(&world.get(&k.contacts));
+        #[cfg(feature = "bots")]
+        if TIER.extends(&tiers) && TIER.own(&tiers) & 2 == 0 {
+            crate::tier::begin_stock(
+                &mut tiers,
+                players,
+                got[0].to(),
+                got[1].to(),
+                got[2].to(),
+                got[3].to(),
+            );
+            return;
+        }
+        let mut handed = vec![players.to_variant()];
         handed.extend(got);
         tiers.call(&k.begin, &handed);
     }
@@ -516,4 +508,15 @@ fn no_rows() -> Rows {
         PackedVector3Array::new().to_variant(),
         PackedVector3Array::new().to_variant(),
     ]
+}
+
+static TIER: Stock = Stock::new("gs_bot_think_tier.gd", &["applies", "begin"]);
+fn applies(tiers: &mut Gd<Object>, players: i64) -> bool {
+    if !TIER.extends(tiers) || TIER.own(tiers) & 1 != 0 {
+        return tiers.call("applies", vslice![players]).booleanize();
+    }
+    let above = int(&tiers.get("above"));
+    above >= 0
+        && players > above
+        && int(&tiers.get("near_every")).max(int(&tiers.get("far_every"))) > 1
 }
