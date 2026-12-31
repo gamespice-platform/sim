@@ -2369,7 +2369,7 @@ fn glass_mask(glass: &Obj, from: Vector3, mask: u32) -> u32 {
     }
     let centre = glass.get("centre").try_to::<Vector3>().unwrap_or_default();
     if glass.get("block_shots").booleanize()
-        && from.distance_to(centre) < crate::game_frame::num(glass, "radius") as f32
+        && f64::from(from.distance_to(centre)) < crate::game_frame::num(glass, "radius")
     {
         mask | layer
     } else {
@@ -2513,8 +2513,10 @@ pub(crate) fn wall_probe(
 pub(crate) fn visible(trace: &mut Obj, from: Vector3, to: Vector3) -> bool {
     static SIGHT: Stock = Stock::new("gs_trace.gd", &["line_of_sight"]);
     #[cfg(feature = "trace")]
-    let flat =
-        flat_stock(trace) && Stock::new("gs_trace_flat.gd", &["line_of_sight"]).own(trace) == 0;
+    let flat = {
+        static FLAT_SIGHT: Stock = Stock::new("gs_trace_flat.gd", &["line_of_sight"]);
+        flat_stock(trace) && FLAT_SIGHT.own(trace) == 0
+    };
     #[cfg(not(feature = "trace"))]
     let flat = false;
     static GLASS: Stock = Stock::new("fc_glass_trace.gd", &["line_of_sight"]);

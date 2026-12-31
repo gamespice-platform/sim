@@ -199,17 +199,36 @@ impl Turn {
     /// The trace is built later than the drop layer: once it is there, the drops hear its rays.
     fn hook_drops(&self) {
         let game = &self.game;
-        if object(game, "weapon_drops").is_none() {
+        let Some(mut drops) = object(game, "weapon_drops") else {
             return;
-        }
-        let Some(trace) = path(game, &["combat", "trace"]) else {
+        };
+        let Some(mut trace) = path(game, &["combat", "trace"]) else {
             return;
         };
         let hears = trace
             .get("ray_observer")
             .try_to::<Callable>()
             .is_ok_and(|observer| observer.is_valid());
-        if !hears && let Some(mut wiring) = object(game, "FcWeaponDropWiring") {
+        if hears {
+            return;
+        }
+        #[cfg(feature = "spawn")]
+        {
+            static TRACE: crate::stock::Stock = crate::stock::Stock::new("gs_trace.gd", &[]);
+
+            static GLASS: crate::stock::Stock = crate::stock::Stock::new("fc_glass_trace.gd", &[]);
+            if TRACE.extends(&trace) {
+                drops.set("can_see", &trace.callable("line_of_sight").to_variant());
+                if crate::drop_shots::GSSimDropShots::hook(trace.clone(), drops.clone())
+                    && GLASS.extends(&trace)
+                {
+                    trace.set("drops", &drops.to_variant());
+                    trace.set("drops_observer", &trace.get("ray_observer"));
+                }
+                return;
+            }
+        }
+        if let Some(mut wiring) = object(game, "FcWeaponDropWiring") {
             wiring.call("hook_shots", &[game.to_variant()]);
         }
     }

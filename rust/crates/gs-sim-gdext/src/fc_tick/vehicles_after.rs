@@ -401,11 +401,9 @@ fn reaches(owner: &mut Gd<Object>, at: Vector3, vehicle: &Gd<Object>, node: &Gd<
         });
     }
     trace.set("exclude_rids", &without.to_variant());
-    let reached = [near, centre].into_iter().any(|to| {
-        trace
-            .call("line_of_sight", &[at.to_variant(), to.to_variant()])
-            .booleanize()
-    });
+    let reached = [near, centre]
+        .into_iter()
+        .any(|to| crate::gs_combat::resolve::visible(&mut trace, at, to));
     trace.set("exclude_rids", &kept);
     reached
 }

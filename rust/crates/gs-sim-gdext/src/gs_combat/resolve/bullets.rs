@@ -1,6 +1,6 @@
 //! The single segment a simulated bullet flies, with the hit record the bridge publishes.
 use super::*;
-static RAY: Stock = Stock::new("gs_trace_physics.gd", &["ray", "_is_excluded"]);
+static RAY: Stock = Stock::new("gs_trace.gd", &["ray", "_is_excluded"]);
 static BOX: Stock = Stock::new(
     "gs_hitbox.gd",
     &["resolve_owner", "effective_group", "intersect_ray"],
@@ -65,25 +65,6 @@ fn stock(
         let hit = trace.clone().call("ray", &args).try_to::<Obj>().ok()?;
         return (hit.get("distance").to::<f64>() >= 0.0).then_some(hit);
     }
-    if caster.space.own
-        && let Some(mask) = glass_mask(trace, from, false)
-    {
-        caster.space.own = false;
-        caster.space.direct = trace
-            .get("_world")
-            .try_to::<World3D>()
-            .ok()
-            .and_then(|world| world.get_direct_space_state())
-            .map(|space| {
-                let mut query = PhysicsRayQueryParameters3D::new_gd();
-                query.set_collision_mask(mask);
-                query.set_collide_with_areas(false);
-                query.set_collide_with_bodies(true);
-                query.set_hit_from_inside(false);
-                query.set_exclude(&caster.space.skip);
-                (space, query)
-            });
-    }
     let found = trace_ray(
         &mut caster.space,
         &mut caster.bodies.sets,
@@ -94,7 +75,7 @@ fn stock(
     );
     if let Some(observer) = &caster.observer {
         let reach = found.as_ref().map_or(dist, Found::distance);
-        observer.call(&vslice![from, direction, reach]);
+        notify_ray(observer, from, direction, reach);
     }
     let found = found?;
     let mut out = new_hit()?;
@@ -214,115 +195,18 @@ pub(crate) fn visible(see: &Callable, from: Vector3, to: Vector3) -> bool {
     if see.method_name() != Some("line_of_sight".into()) || see.get_bound_arguments_count() != 0 {
         return see.call(&vslice![from, to]).booleanize();
     }
-    let Some(trace) = see.object() else {
+    let Some(mut trace) = see.object() else {
         return true;
     };
-    let offset = to - from;
-    let dist = offset.length();
-    if dist <= 0.0001 {
-        return true;
-    }
-    let dir = offset / dist;
-    static FLAT: Stock = Stock::new(
-        "gs_trace_flat.gd",
-        &["line_of_sight", "_world_ray", "prepare", "repack"],
-    );
-    static PHYSICS: Stock = Stock::new("gs_trace_physics.gd", &["line_of_sight", "_world_ray"]);
-    static GLASS: Stock = Stock::new("fc_glass_trace.gd", &["line_of_sight", "_world_ray"]);
-    if FLAT.extends(&trace) && FLAT.own(&trace) == 0
-        || PHYSICS.extends(&trace) && PHYSICS.own(&trace) == 0
-        || GLASS.extends(&trace)
-            && GLASS.own(&trace) == 0
-            && glass_mask(&trace, from, true).is_some()
-    {
-        return cast_world(&trace, from, dir, f64::from(dist), true).is_none();
-    }
-    see.call(&vslice![from, to]).booleanize()
+    super::visible(&mut trace, from, to)
 }
 
-/// A world-only ray, as used when placing a dropped flag ahead of the carrier.
 pub(crate) fn world_hit(trace: &Obj, from: Vector3, dir: Vector3, limit: f64) -> Option<Vector3> {
-    cast_world(trace, from, dir, limit, false)
-}
-
-/// Stock one-way glass uses the origin cell for shots and a separate
-/// collision mask for sight. Leave a game's replacement glass rule to it.
-fn glass_mask(trace: &Obj, from: Vector3, sight: bool) -> Option<u32> {
-    static GLASS: Stock = Stock::new("fc_glass_trace.gd", &["_world_ray"]);
-    static RULE: Stock = Stock::new("gs_map_glass_sight.gd", &["shot_mask", "from_inside"]);
-    if !GLASS.extends(trace) || GLASS.own(trace) != 0 {
-        return None;
-    }
-    let mut mask = trace.get("collision_mask").to::<i64>();
-    if let Ok(rule) = trace.get("glass").try_to::<Obj>() {
-        if !RULE.extends(&rule) || RULE.own(&rule) != 0 {
-            return None;
-        }
-        let layer = rule.get("glass_mask").to::<i64>();
-        if sight || trace.get("_sight_query").booleanize() {
-            mask &= !layer;
-        } else if rule.get("block_shots").booleanize()
-            && f64::from(from.distance_to(rule.get("centre").to::<Vector3>()))
-                < rule.get("radius").to::<f64>()
-        {
-            mask |= layer;
-        } else {
-            mask &= !(layer & !rule.get("world_mask").to::<i64>());
-        }
-    }
-    Some(mask as u32)
-}
-
-fn cast_world(
-    trace: &Obj,
-    from: Vector3,
-    dir: Vector3,
-    limit: f64,
-    sight: bool,
-) -> Option<Vector3> {
-    #[cfg(feature = "trace")]
-    {
-        static FLAT: Stock = Stock::new("gs_trace_flat.gd", &["_world_ray", "prepare", "repack"]);
-        if FLAT.extends(trace) && FLAT.own(trace) == 0 {
-            use gs_sim_trace::Found;
-            let xyz = |v: Vector3| [v.x, v.y, v.z];
-            let floor = trace.get("floor_y").to::<f64>();
-            let bvh = crate::flat_trace::prepare(&mut trace.clone());
-            if let Some(bvh) = bvh {
-                return match bvh.bind().world_ray(floor, xyz(from), xyz(dir), limit) {
-                    Found::Floor(t) | Found::Box(_, t) => Some(from + dir * t as f32),
-                    Found::Miss => None,
-                };
-            }
-            let reach = (floor - f64::from(from.y)) / f64::from(dir.y);
-            return (dir.y < -0.000001 && (0.0..=limit).contains(&reach))
-                .then(|| from + dir * reach as f32);
-        }
-    }
-    static PHYSICS: Stock = Stock::new("gs_trace_physics.gd", &["_world_ray"]);
-    let mask = glass_mask(trace, from, sight).or_else(|| {
-        (PHYSICS.extends(trace) && PHYSICS.own(trace) == 0)
-            .then(|| trace.get("collision_mask").to::<i64>() as u32)
-    });
-    if let Some(mask) = mask {
-        let mut space = trace
-            .get("_world")
-            .try_to::<World3D>()
-            .ok()?
-            .get_direct_space_state()?;
-        let mut ray = PhysicsRayQueryParameters3D::new_gd();
-        ray.set_from(from);
-        ray.set_to(from + dir * limit as f32);
-        ray.set_collision_mask(mask);
-        ray.set_exclude(&trace.get("exclude_rids").to::<Array<Rid>>());
-        return space.intersect_ray(&ray).get("position")?.try_to().ok();
-    }
-    let hit = trace
-        .clone()
-        .call("_world_ray", &vslice![from, dir, limit])
-        .try_to::<Obj>()
-        .ok()?;
-    (hit.get("distance").to::<f64>() >= 0.0).then(|| hit.get("point").to::<Vector3>())
+    KEYS.with(|k| {
+        Space::new(k, trace)
+            .ray(v3(from), v3(dir), limit)
+            .map(|hit| vector(hit.point))
+    })
 }
 
 pub(crate) fn blocked(manager: &Obj, from: Vector3, direction: Vector3, dist: f64) -> bool {
