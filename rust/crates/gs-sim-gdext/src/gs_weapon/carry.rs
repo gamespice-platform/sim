@@ -140,7 +140,7 @@ pub(super) fn definition_weight(rules: &mut Obj, def: &Variant) -> f64 {
         .map_or(0.0, |def| def.get("weight").to())
 }
 
-pub(super) fn weight(arsenal: &Obj) -> f64 {
+pub(crate) fn weight(arsenal: &Obj) -> f64 {
     if ARSENAL.own(arsenal) & 16 != 0 {
         return arsenal.clone().call("carried_weight", &[]).to();
     }

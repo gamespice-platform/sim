@@ -105,3 +105,204 @@ impl GSSimZzCarryWatch {
         out
     }
 }
+
+type Obj = Gd<Object>;
+static LAYER: crate::stock::Stock = crate::stock::Stock::new("zz_carry.gd", &["sync", "loaded"]);
+static GAME: crate::stock::Stock = crate::stock::Stock::new("zz_game.gd", &["_weigh"]);
+static CARRY: crate::stock::Stock = crate::stock::Stock::new(
+    "gs_weapon_carry.gd",
+    &["speed_scale", "set_modifier", "clear_modifier", "modifiers"],
+);
+
+fn parse(text: &str) -> PackedFloat32Array {
+    text.split(',')
+        .filter_map(|n| n.trim().parse::<f32>().ok())
+        .collect()
+}
+
+fn modifiers(watch: &GSSimZzCarryWatch, carry: &mut Obj, specs: &str, effects: &AnyArray) {
+    let mut current = carry.get("_mods").to::<VarDictionary>();
+    let mut names = std::collections::HashSet::new();
+    for item in specs.split(',') {
+        let Some((name, values)) = item.trim().split_once('=') else {
+            continue;
+        };
+        let name = name.trim();
+        let key = StringName::from(format!("fx_{name}").as_str());
+        names.insert(key.clone());
+        let count = watch.stacks(effects, name);
+        if count <= 0 {
+            if CARRY.own(carry) & 4 != 0 {
+                carry.call("clear_modifier", &vslice![key]);
+            } else if current.remove(&key).is_some() {
+                carry.emit_signal("changed", &[]);
+            }
+            continue;
+        }
+        let mut row = [1.0, 1.0, 0.0];
+        for (i, v) in values
+            .split('/')
+            .filter(|s| !s.is_empty())
+            .take(3)
+            .enumerate()
+        {
+            if let Ok(f) = v.trim().parse::<f64>() {
+                row[i] = f
+            }
+        }
+        let factor = row[0].powf(count as f64);
+        let limit = row[1].powf(count as f64);
+        let extra = row[2] * count as f64;
+        if CARRY.own(carry) & 2 != 0 {
+            carry.call("set_modifier", &vslice![key, factor, limit, extra]);
+            continue;
+        }
+        let mut values = VarDictionary::new();
+        values.set("weight", factor.max(0.0));
+        values.set("limit", limit.max(0.0));
+        values.set("add", extra);
+        if current
+            .get(&key)
+            .is_none_or(|old| old != values.to_variant())
+        {
+            current.set(&key, &values);
+            carry.emit_signal("changed", &[]);
+        }
+    }
+    let mut old: Vec<_> = current
+        .keys_array()
+        .iter_shared()
+        .map(|v| v.to::<StringName>())
+        .collect();
+    old.sort_by_key(|key| key.to_string());
+    for key in old {
+        if names.contains(&key) {
+            continue;
+        }
+        if CARRY.own(carry) & 4 != 0 {
+            carry.call("clear_modifier", &vslice![key]);
+        } else if current.remove(&key).is_some() {
+            carry.emit_signal("changed", &[]);
+        }
+    }
+}
+
+fn sync(watch: &GSSimZzCarryWatch, layer: &mut Obj, config: &Obj, effects: &AnyArray) {
+    let Ok(mut carry) = layer.get("carry").try_to::<Obj>() else {
+        return;
+    };
+    let enable = config.get("weight_enabled").booleanize();
+    let enabled = enable && !layer.get("mirror").booleanize();
+    carry.set("enabled", &enabled.to_variant());
+    let fallback = config.get("weight_limit");
+    let base = layer
+        .get_script()
+        .and_then(|script| script.get_script_constant_map().get("ZzClasses"))
+        .and_then(|class| class.try_to::<Obj>().ok())
+        .map_or_else(
+            || fallback.clone(),
+            |mut class| class.call("carry_limit", &[fallback.clone()]),
+        );
+    carry.set("base_limit", &base);
+    carry.set("multiplier", &config.get("weight_multiplier"));
+    let capacity = if enable {
+        config.get("weight_slot_capacity")
+    } else {
+        1i64.to_variant()
+    };
+    carry.set("slot_capacity", &capacity);
+    let drop = config.get("weight_over_limit").stringify() == "drop";
+    carry.set("over_limit", &i64::from(drop).to_variant());
+    carry.set("slow_floor", &config.get("weight_slow_floor"));
+    let tiers = parse(&config.get("weight_backpack_tiers").stringify().to_string());
+    carry.set("backpack_tiers", &tiers.to_variant());
+    let prices: PackedInt32Array =
+        parse(&config.get("weight_backpack_prices").stringify().to_string())
+            .as_slice()
+            .iter()
+            .map(|v| *v as i32)
+            .collect();
+    layer.set("_prices", &prices.to_variant());
+    modifiers(
+        watch,
+        &mut carry,
+        &config.get("weight_modifiers").stringify().to_string(),
+        effects,
+    );
+}
+
+pub(crate) fn due(native: &mut Gd<GSSimZzCarryWatch>, layer: &mut Obj, game: &Obj) -> Vec<Variant> {
+    let config = game.get("config");
+    let boxes = game.get("boxes");
+    let changed = if !LAYER.extends(layer) || LAYER.own(layer) & 1 != 0 {
+        layer.call("sync", &[config, boxes]).booleanize()
+    } else {
+        let Some(config) = object(config) else {
+            return Vec::new();
+        };
+        let effects = object(boxes)
+            .and_then(|b| b.get("effects").try_to::<AnyArray>().ok())
+            .unwrap_or_else(crate::any_dict::no_array);
+        let changed = native.bind_mut().moved(config.clone(), effects.clone());
+        if changed {
+            sync(&native.bind(), layer, &config, &effects)
+        }
+        changed
+    };
+    let Ok(players) = game.get("players").try_to::<AnyDictionary>() else {
+        return Vec::new();
+    };
+    native.bind().due(players, changed).iter_shared().collect()
+}
+
+pub(crate) fn weigh(game: &mut Obj, layer: &Obj, value: &Variant, arsenal: &Obj) {
+    let Some(mut player) = object(value.clone()) else {
+        return;
+    };
+    if !GAME.extends(game) || GAME.own(game) != 0 {
+        game.call("_weigh", &vslice![player, arsenal]);
+        return;
+    }
+    let Some(mut carry) = object(layer.get("carry")) else {
+        return;
+    };
+    let enabled = carry.get("enabled").booleanize();
+    let mut weight = crate::gs_weapon::carry::weight(arsenal);
+    if LAYER.own(layer) & 2 != 0 {
+        weight = layer.clone().call("loaded", &vslice![player, arsenal]).to();
+    } else if enabled && let Some(kits) = object(layer.get("kits")) {
+        for (count, price) in [("medkits", "weight_medkit"), ("pills", "weight_pills")] {
+            weight += player.get(count).to::<i64>() as f64 * kits.get(price).to::<f64>().max(0.0);
+        }
+    }
+    let limit = crate::gs_weapon::carry::capacity(arsenal);
+    let controller = object(player.get("controller"));
+    if let Some(mut motor) = controller.as_ref().and_then(|c| object(c.get("motor"))) {
+        let fraction = if enabled {
+            weight / limit.max(0.1)
+        } else {
+            0.0
+        };
+        motor.set("load_fraction", &fraction.to_variant());
+    }
+    let scale = if CARRY.own(&carry) & 1 != 0 {
+        carry.call("speed_scale", &vslice![weight, limit]).to()
+    } else if !enabled
+        || carry.get("over_limit").to::<i64>() != 0
+        || weight <= limit
+        || weight <= 0.0
+    {
+        1.0
+    } else {
+        let floor = carry.get("slow_floor").to::<f64>().clamp(0.05, 1.0);
+        (1.0 - (weight - limit) / weight.max(0.001)).clamp(floor, 1.0)
+    };
+    let prior = player.get("carry_scale").to::<f64>();
+    if (scale - prior).abs() > 1e-5 * scale.abs().max(1.0) {
+        player.set("carry_scale", &scale.to_variant());
+        if let Some(mut controller) = controller {
+            controller.call("set_weight_scale", &vslice![scale]);
+        }
+    }
+    game.emit_signal("carry_changed", &[player.get("player_id")]);
+}

@@ -533,3 +533,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 528 | Keep player turn completion, hull filing, hurt volumes, healing and resupply native. |
 | 529 | Drive Zombie Zone map lighting, camera fog, sky and hazards natively. |
 | 530 | Move Zombie Zone bridge ticks, input, packet delivery, clock and voice into Rust. |
+| 531 | Drive Zombie Zone weapons, carry modifiers and ballistics from native rows. |

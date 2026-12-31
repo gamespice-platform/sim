@@ -167,7 +167,13 @@ impl GSSimZzArms {
     /// One tick of every survivor's weapon in `game`. `ui_held` are the ids whose hands a map's panel has, `gate` is
     /// `GSWeaponBehaviour.idle_gate` not being 0. Returns the microseconds the shots took to resolve.
     #[func(gd_self)]
-    fn step(mut this: Gd<Self>, game: Gd<Node>, ui_held: VarArray, tick: i64, gate: bool) -> i64 {
+    pub(crate) fn step(
+        mut this: Gd<Self>,
+        game: Gd<Node>,
+        ui_held: VarArray,
+        tick: i64,
+        gate: bool,
+    ) -> i64 {
         crate::calls::hit("GSSimZzArms.step");
         let Some(parts) = this.bind().parts.clone() else {
             return 0;

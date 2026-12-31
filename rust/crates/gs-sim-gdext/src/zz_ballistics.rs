@@ -114,7 +114,7 @@ impl GSSimZzBallistics {
 
     /// One tick of the flight: the authority's bullets, or a client's mirrors.
     #[func]
-    fn step(&self, now_tick: f64) {
+    pub(crate) fn step(&self, now_tick: f64) {
         crate::calls::hit("GSSimZzBallistics.step");
         self.fly(now_tick);
     }
