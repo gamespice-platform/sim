@@ -24,7 +24,7 @@ pub(crate) mod module;
 mod render;
 mod snapshots;
 mod world;
-pub(crate) use snapshots::{listens, match_tick, update};
+pub(crate) use snapshots::{listens, match_tick, pull_piece, update};
 
 pub(crate) static BRIDGE: Stock = Stock::new(
     "hungry_net_bridge_state.gd",

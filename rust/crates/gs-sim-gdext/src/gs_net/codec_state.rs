@@ -841,6 +841,10 @@ impl GSSimNetBehaviourNode {
     #[func(gd_self)]
     fn _net_simulate(this: Gd<Self>, tick: i64, delta: f64) {
         let behaviour = this.upcast::<Object>();
+        #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+        if crate::gs_net::hungry::match_tick(&behaviour, tick) {
+            return;
+        }
         if let Ok(work) = behaviour
             .get("net_work")
             .try_to::<Gd<crate::gs_net::player_work::GSSimNetPlayerWork>>()
@@ -877,102 +881,109 @@ impl GSSimNetBehaviourNode {
             crate::body_mirror::interpolated(&mut object, &tick.to_variant());
         }
     }
-    #[cfg(all(
-        feature = "net_bits",
-        feature = "motor",
-        feature = "net_pack",
-        feature = "weapon_net"
-    ))]
     #[func(gd_self)]
     fn pull(this: Gd<Self>) {
         let mut behaviour = this.upcast::<Object>();
-        if crate::fc_tick::player_net::stock(&behaviour, 2) {
-            crate::fc_tick::player_net::pull(&mut behaviour);
-            return;
-        }
-        #[cfg(feature = "vehicle")]
-        if crate::gs_net::vehicle::handles(&behaviour) {
-            crate::vehicle_game::GSSimVehicleWire::pull_pad(behaviour);
-            return;
-        }
-        if crate::gs_net::seat_behaviour::arena(&behaviour, 0, 0) {
+        #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
+        if crate::gs_net::hungry::pull_piece(&behaviour) {
             return;
         }
         #[cfg(all(
-            feature = "course",
-            feature = "hazards",
             feature = "net_bits",
-            feature = "snapshot",
-            feature = "killview",
             feature = "motor",
-            feature = "players",
-            feature = "events",
-            feature = "weapon",
-            feature = "present",
             feature = "net_pack",
             feature = "weapon_net"
         ))]
-        if crate::wipeout::net::player_update(&behaviour, 0, 0) {
-            return;
-        }
+        {
+            if crate::fc_tick::player_net::stock(&behaviour, 2) {
+                crate::fc_tick::player_net::pull(&mut behaviour);
+                return;
+            }
+            #[cfg(feature = "vehicle")]
+            if crate::gs_net::vehicle::handles(&behaviour) {
+                crate::vehicle_game::GSSimVehicleWire::pull_pad(behaviour);
+                return;
+            }
+            if crate::gs_net::seat_behaviour::arena(&behaviour, 0, 0) {
+                return;
+            }
+            #[cfg(all(
+                feature = "course",
+                feature = "hazards",
+                feature = "net_bits",
+                feature = "snapshot",
+                feature = "killview",
+                feature = "motor",
+                feature = "players",
+                feature = "events",
+                feature = "weapon",
+                feature = "present",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            if crate::wipeout::net::player_update(&behaviour, 0, 0) {
+                return;
+            }
 
-        #[cfg(all(
-            feature = "buses",
-            feature = "vehicle",
-            feature = "playlot",
-            feature = "motor",
-            feature = "volumes",
-            feature = "events",
-            feature = "players",
-            feature = "weapon",
-            feature = "present",
-            feature = "killview",
-            feature = "hull_view",
-            feature = "rank",
-            feature = "net_bits",
-            feature = "net_core",
-            feature = "snapshot",
-            feature = "net_pack",
-            feature = "weapon_net"
-        ))]
-        if crate::buses_port::net::player_update(&behaviour, 0, 0) {
-            return;
+            #[cfg(all(
+                feature = "buses",
+                feature = "vehicle",
+                feature = "playlot",
+                feature = "motor",
+                feature = "volumes",
+                feature = "events",
+                feature = "players",
+                feature = "weapon",
+                feature = "present",
+                feature = "killview",
+                feature = "hull_view",
+                feature = "rank",
+                feature = "net_bits",
+                feature = "net_core",
+                feature = "snapshot",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            if crate::buses_port::net::player_update(&behaviour, 0, 0) {
+                return;
+            }
+            #[cfg(feature = "playlot")]
+            if crate::gs_net::playlot::player_update(&behaviour, 0, 0) {
+                return;
+            }
+            #[cfg(feature = "airdrift")]
+            if crate::gs_net::airdrift::player_update(&behaviour, 0, 0) {
+                return;
+            }
+            #[cfg(all(
+                feature = "brain",
+                feature = "decks",
+                feature = "motor",
+                feature = "volumes",
+                feature = "players",
+                feature = "weapon",
+                feature = "killview",
+                feature = "events",
+                feature = "present",
+                feature = "hull_view",
+                feature = "rank",
+                feature = "doors",
+                feature = "crowd",
+                feature = "net_core",
+                feature = "net_bits",
+                feature = "snapshot",
+                feature = "net_pack",
+                feature = "weapon_net",
+                feature = "interp"
+            ))]
+            if crate::smash::net::player_update(&behaviour, 0, 0) {
+                return;
+            }
+            if crate::zz_ticks::net::player_update(&behaviour, 0, 0) {
+                return;
+            }
         }
-        #[cfg(feature = "playlot")]
-        if crate::gs_net::playlot::player_update(&behaviour, 0, 0) {
-            return;
-        }
-        #[cfg(feature = "airdrift")]
-        if crate::gs_net::airdrift::player_update(&behaviour, 0, 0) {
-            return;
-        }
-        #[cfg(all(
-            feature = "brain",
-            feature = "decks",
-            feature = "motor",
-            feature = "volumes",
-            feature = "players",
-            feature = "weapon",
-            feature = "killview",
-            feature = "events",
-            feature = "present",
-            feature = "hull_view",
-            feature = "rank",
-            feature = "doors",
-            feature = "crowd",
-            feature = "net_core",
-            feature = "net_bits",
-            feature = "snapshot",
-            feature = "net_pack",
-            feature = "weapon_net",
-            feature = "interp"
-        ))]
-        if crate::smash::net::player_update(&behaviour, 0, 0) {
-            return;
-        }
-        if !crate::zz_ticks::net::player_update(&behaviour, 0, 0) {
-            crate::body_mirror::pull_one(&mut behaviour);
-        }
+        crate::body_mirror::pull_one(&mut behaviour);
     }
 }
 

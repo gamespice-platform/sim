@@ -6,7 +6,7 @@ use crate::stock::Stock;
 use godot::prelude::*;
 static PIECE: Stock = Stock::new(
     "hungry_piece_net.gd",
-    &["_net_state_applied", "_net_interpolated"],
+    &["_net_state_applied", "_net_interpolated", "pull"],
 );
 static MATCH: Stock = Stock::new(
     "hungry_match_net.gd",
@@ -55,4 +55,38 @@ pub(crate) fn match_tick(behaviour: &Obj, tick: i64) -> bool {
         crate::match_tick::GSSimMatchTick::net_pull(game, behaviour.clone(), tick);
     }
     true
+}
+pub(crate) fn pull_piece(behaviour: &Obj) -> bool {
+    if !PIECE.extends(behaviour) || PIECE.own(behaviour) & 4 != 0 {
+        return false;
+    }
+    if let Ok(seat) = behaviour.get("_seat").try_to::<Gd<GSSimHungryPieceSeat>>() {
+        seat.bind().pull(behaviour.clone(), Variant::nil());
+    }
+    true
+}
+use crate::gs_net::codec_state::GSSimNetBehaviourNode;
+#[godot_api(secondary)]
+impl GSSimNetBehaviourNode {
+    #[func(gd_self)]
+    fn seconds_remaining(this: Gd<Self>, current_tick: i64, tick_rate: i64) -> f64 {
+        let end = super::whole(&this.upcast(), "net_ends_at");
+        if end <= 0 {
+            -1.
+        } else {
+            (end - current_tick).max(0) as f64 / tick_rate.max(1) as f64
+        }
+    }
+    #[func(gd_self)]
+    fn state_name(this: Gd<Self>) -> GString {
+        GString::from(match super::whole(&this.upcast(), "net_state") {
+            0 => "IDLE",
+            1 => "WARMUP",
+            2 => "COUNTDOWN",
+            3 => "LIVE",
+            4 => "INTERMISSION",
+            5 => "MATCH_END",
+            _ => "?",
+        })
+    }
 }
