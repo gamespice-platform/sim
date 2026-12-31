@@ -28,7 +28,7 @@ fn nested(row: &VarDictionary, field: &str) -> VarDictionary {
         .unwrap_or_default()
 }
 
-fn shop(spawners: &mut Obj) -> VarDictionary {
+pub(crate) fn shop(spawners: &mut Obj) -> VarDictionary {
     if TRADER.own(spawners) & 16 != 0 {
         return spawners.call("shop_block", &[]).to();
     }
@@ -107,7 +107,7 @@ pub(super) fn stock_all(spawners: &mut Obj) {
     }
 }
 
-fn clean(spawners: &mut Obj, price: &Variant) -> i64 {
+pub(crate) fn clean(spawners: &mut Obj, price: &Variant) -> i64 {
     if TRADER.own(spawners) & 512 != 0 {
         return spawners
             .call("_clean_price", std::slice::from_ref(price))
@@ -129,7 +129,7 @@ fn clean(spawners: &mut Obj, price: &Variant) -> i64 {
     }
 }
 
-fn weapon_table(spawners: &Obj) -> Option<Gd<godot::classes::Script>> {
+pub(crate) fn weapon_table(spawners: &Obj) -> Option<Gd<godot::classes::Script>> {
     spawners
         .get_script()?
         .get_script_constant_map()
@@ -138,7 +138,7 @@ fn weapon_table(spawners: &Obj) -> Option<Gd<godot::classes::Script>> {
         .ok()
 }
 
-fn tier(spawners: &Obj, id: &StringName) -> &'static str {
+pub(crate) fn tier(spawners: &Obj, id: &StringName) -> &'static str {
     let Some(def) = weapon_table(spawners)
         .and_then(|table| table.get("_by_id").to::<VarDictionary>().get(id))
         .and_then(|v| v.try_to::<Obj>().ok())

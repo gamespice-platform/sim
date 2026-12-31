@@ -465,6 +465,28 @@ impl GSSimZzNetworkNode {
     fn _on_shop_changed(this: Gd<Self>) {
         let bridge = this.upcast::<Object>();
         if let Some(mut shop) = obj(&bridge, "game").and_then(|game| obj(&game, "shop")) {
+            #[cfg(all(
+                feature = "survivors",
+                feature = "zombie",
+                feature = "present",
+                feature = "figure",
+                feature = "volumes",
+                feature = "weapon"
+            ))]
+            {
+                let text = crate::zz::loot::shop::state(&mut shop).to_string();
+                let mut w = Writer::new();
+                w.write_bytes(&text.as_bytes()[..text.len().min(32768)]);
+                broadcast(bridge, 44, PackedByteArray::from(w.bytes));
+            }
+            #[cfg(not(all(
+                feature = "survivors",
+                feature = "zombie",
+                feature = "present",
+                feature = "figure",
+                feature = "volumes",
+                feature = "weapon"
+            )))]
             broadcast(bridge, 44, json(&mut shop, &[], 32768));
         }
     }

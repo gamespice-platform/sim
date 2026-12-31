@@ -53,6 +53,23 @@ fn request(mut bridge: Obj, message: Obj) {
                 && let Some(buyer) = player(&bridge, peer)
                 && let Some(mut shop) = obj(&bridge, "game").and_then(|game| obj(&game, "shop"))
             {
+                #[cfg(all(
+                    feature = "survivors",
+                    feature = "zombie",
+                    feature = "present",
+                    feature = "figure",
+                    feature = "volumes",
+                    feature = "weapon"
+                ))]
+                crate::zz::loot::shop::buy(&mut shop, &mut buyer.clone(), &id);
+                #[cfg(not(all(
+                    feature = "survivors",
+                    feature = "zombie",
+                    feature = "present",
+                    feature = "figure",
+                    feature = "volumes",
+                    feature = "weapon"
+                )))]
                 shop.call("buy", &[buyer.to_variant(), id.to_variant()]);
             }
         }

@@ -17,7 +17,7 @@ use crate::gs_net::input_path;
 pub(crate) mod crates;
 #[path = "zz_ticks/net.rs"]
 pub(crate) mod net;
-mod shelves;
+pub(crate) mod shelves;
 
 type Obj = Gd<Object>;
 

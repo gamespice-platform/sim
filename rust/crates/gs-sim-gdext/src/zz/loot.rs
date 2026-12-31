@@ -16,6 +16,8 @@ pub(crate) mod equipment;
 pub(crate) mod opening;
 #[cfg(feature = "weapon")]
 pub(crate) mod pickup;
+#[cfg(feature = "weapon")]
+pub(crate) mod shop;
 type Rng = Gd<RandomNumberGenerator>;
 static LOOT: Stock = Stock::new(
     "zz_loot.gd",
