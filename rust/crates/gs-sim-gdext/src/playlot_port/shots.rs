@@ -126,7 +126,7 @@ impl GSSimPlaylotShots {
     /// Tells [param layer] (`playlot_weapon_layer.gd`) of each player with no weapon who stands at a gun on its floor
     /// ([param lift] over their feet): its `_take(player_id)` decides. Nothing off the server or with an empty floor.
     #[func]
-    fn pick_up(&self, layer: Gd<Object>, lift: f64) {
+    pub(crate) fn pick_up(&self, layer: Gd<Object>, lift: f64) {
         crate::calls::hit("GSSimPlaylotShots.pick_up");
         KEYS.with(|k| {
             for id in takers(k, &layer, lift) {

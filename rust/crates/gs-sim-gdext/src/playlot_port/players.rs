@@ -101,7 +101,7 @@ impl GSSimPlaylotPlayers {
     /// own view drew while `game`'s body rules ask. `players` is the game's table; `seated`, `ids` and `own` are its rows.
     #[func]
     #[allow(clippy::too_many_arguments)] // the tick's own arguments
-    fn walk(
+    pub(crate) fn walk(
         &self,
         rows: Variant,
         game: Gd<Object>,
@@ -198,7 +198,7 @@ impl GSSimPlaylotPlayers {
     /// Moves everybody's locomotion state on from the movement just done, and turns the body. A player whose class
     /// overrides `drive_character` is driven by it, unless `stock` (the stock method itself is asking).
     #[func]
-    fn drive_characters(&self, players: AnyDictionary, delta: f64, stock: bool) {
+    pub(crate) fn drive_characters(&self, players: AnyDictionary, delta: f64, stock: bool) {
         crate::calls::hit("GSSimPlaylotPlayers.drive_characters");
         KEYS.with(|k| {
             for (_, player) in rows(&players) {

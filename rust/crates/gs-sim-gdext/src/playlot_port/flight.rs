@@ -197,7 +197,7 @@ impl GSSimPlaylotFlight {
     /// `index * 4` + 0 to detonate, 1 for one lost by a client, 2 to announce the danger. `rules` is
     /// `[gravity, delta, rate, thrower_grace, danger_every, lost_after]`.
     #[func]
-    fn fly(
+    pub(crate) fn fly(
         &mut self,
         live: AnyArray,
         space: Option<Gd<PhysicsDirectSpaceState3D>>,
@@ -272,7 +272,12 @@ impl GSSimPlaylotFlight {
 
     /// The predicted throws the server never confirmed within `limit` ticks, or that are gone from `live`, newest first.
     #[func]
-    fn stale(&self, predicted: AnyArray, live: AnyArray, limit: i64) -> PackedInt32Array {
+    pub(crate) fn stale(
+        &self,
+        predicted: AnyArray,
+        live: AnyArray,
+        limit: i64,
+    ) -> PackedInt32Array {
         crate::calls::hit("GSSimPlaylotFlight.stale");
         let mut out = PackedInt32Array::new();
         for index in (0..predicted.len()).rev() {
@@ -287,7 +292,12 @@ impl GSSimPlaylotFlight {
 
     /// Grows and fades every detonation flash, and answers those that are over, newest first.
     #[func]
-    fn age_flashes(&self, flashes: AnyArray, delta: f64, lifetime: f64) -> PackedInt32Array {
+    pub(crate) fn age_flashes(
+        &self,
+        flashes: AnyArray,
+        delta: f64,
+        lifetime: f64,
+    ) -> PackedInt32Array {
         crate::calls::hit("GSSimPlaylotFlight.age_flashes");
         let mut over = PackedInt32Array::new();
         for index in (0..flashes.len()).rev() {
@@ -314,5 +324,110 @@ impl GSSimPlaylotFlight {
             }
         }
         over
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=Node3D)]
+pub struct GSSimPlaylotProjectiles {
+    base: Base<Node3D>,
+}
+
+#[godot_api]
+impl INode3D for GSSimPlaylotProjectiles {
+    fn init(base: Base<Node3D>) -> Self {
+        Self { base }
+    }
+}
+
+#[godot_api]
+impl GSSimPlaylotProjectiles {
+    #[func(gd_self)]
+    fn tick(this: Gd<Self>, delta: f64) {
+        turn(this.upcast(), delta);
+    }
+}
+
+pub(super) fn turn(mut host: Gd<Object>, delta: f64) {
+    let Ok(native) = host.get("_native").try_to::<Gd<GSSimPlaylotFlight>>() else {
+        return;
+    };
+    let (Ok(live), Ok(predicted)) = (
+        host.get("_live").try_to::<AnyArray>(),
+        host.get("_predicted").try_to::<AnyArray>(),
+    ) else {
+        return;
+    };
+    let rate = ((1.0 / delta).round() as i64).max(1);
+    let stale = native
+        .bind()
+        .stale(predicted.clone(), live.clone(), rate.saturating_mul(2));
+    for index in stale.as_slice() {
+        let row = predicted.at(*index as usize);
+        host.call("_undraw", std::slice::from_ref(&row));
+        live.to_variant().call("erase", &[row]);
+        predicted
+            .to_variant()
+            .call("remove_at", &[index.to_variant()]);
+    }
+    if !live.is_empty() {
+        let space = host
+            .clone()
+            .try_cast::<Node3D>()
+            .ok()
+            .filter(|node| node.is_inside_tree())
+            .and_then(|node| node.get_world_3d())
+            .and_then(|world| world.get_direct_space_state());
+        let rules =
+            PackedFloat64Array::from([real(&host, "_gravity"), delta, rate as f64, 8.0, 8.0, 64.0]);
+        let events = native
+            .bind_mut()
+            .fly(live.clone(), space, rules, flag(&host, "authority"));
+        let due: Vec<_> = events
+            .as_slice()
+            .iter()
+            .filter_map(|event| live.get((*event >> 2) as usize))
+            .collect();
+        for (event, row) in events.as_slice().iter().zip(due) {
+            match event & 3 {
+                0 => {
+                    let pos = object(&row).map(|f| f.get("position")).unwrap_or_default();
+                    host.call("_detonate", &[row.clone(), pos]);
+                    live.to_variant().call("erase", &[row]);
+                }
+                1 => {
+                    host.call("_undraw", std::slice::from_ref(&row));
+                    live.to_variant().call("erase", &[row]);
+                }
+                2 => {
+                    host.call("_announce_danger", &[row]);
+                }
+                _ => {}
+            }
+        }
+    }
+    if let Some(effects) = child(&host, "effects") {
+        if let Some(mut zones) = child(&effects, "zones") {
+            zones.call("tick", &[delta.to_variant()]);
+        }
+        if let Ok(native) = effects
+            .get("_ages")
+            .try_to::<Gd<super::held::GSSimPlaylotHeld>>()
+        {
+            native.bind().age_zones(effects, delta);
+        }
+    }
+    let Ok(flashes) = host.get("_flashes").try_to::<AnyArray>() else {
+        return;
+    };
+    if flashes.is_empty() {
+        return;
+    }
+    let over = native.bind().age_flashes(flashes.clone(), delta, 0.3);
+    for index in over.as_slice() {
+        host.call("_retire", &[flashes.at(*index as usize)]);
+        flashes
+            .to_variant()
+            .call("remove_at", &[index.to_variant()]);
     }
 }

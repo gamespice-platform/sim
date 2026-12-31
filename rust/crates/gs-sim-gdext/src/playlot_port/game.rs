@@ -1,0 +1,484 @@
+//! Playlot's fixed-step world, including the headless server, offline loop and
+//! the client-only timers. The bridge calls the same entry point between receipt
+//! of the players' inputs and publication of the snapshot.
+use super::{child, flag, number, object, players::GSSimPlaylotPlayers, tick::GSSimPlaylotTick};
+use crate::stock::Stock;
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::classes::{INode3D, Node3D, Script};
+use godot::prelude::*;
+
+type Obj = Gd<Object>;
+static GAME: Stock = Stock::new(
+    "playlot_tick.gd",
+    &[
+        "tick_once",
+        "tick_timers_only",
+        "_simulate_tick",
+        "_advance_flashlights",
+        "_tick_entities",
+        "_sync_noclip_permits",
+        "_advance_toys",
+        "_pane_impacts",
+        "_expire_debris",
+        "_swing_doors",
+        "_liquid_tick",
+        "_rebuild_npc_candidates",
+    ],
+);
+
+#[derive(GodotClass)]
+#[class(base=Node3D)]
+pub struct GSSimPlaylotGame {
+    base: Base<Node3D>,
+}
+
+fn int(of: &Obj, field: &str) -> i64 {
+    of.get(field).try_to().unwrap_or_default()
+}
+fn real(of: &Obj, field: &str) -> f64 {
+    number(&of.get(field)).unwrap_or_default()
+}
+fn step(game: &Obj) -> f64 {
+    1.0 / int(game, "tick_rate").max(1) as f64
+}
+fn players(game: &Obj) -> Option<AnyDictionary> {
+    game.get("players").try_to().ok()
+}
+
+#[godot_api]
+impl INode3D for GSSimPlaylotGame {
+    fn init(base: Base<Node3D>) -> Self {
+        Self { base }
+    }
+    fn physics_process(&mut self, delta: f64) {
+        let mut game = self.to_gd().upcast::<Object>();
+        if flag(&game, "external_tick") {
+            return;
+        }
+        let step = step(&game);
+        let mut owed = real(&game, "_accumulator") + delta;
+        game.set("_accumulator", &owed.to_variant());
+        for _ in 0..8 {
+            if owed < step {
+                break;
+            }
+            owed -= step;
+            game.set("_accumulator", &owed.to_variant());
+            let tick = int(&game, "_tick") + 1;
+            game.set("_tick", &tick.to_variant());
+            simulate(game.clone(), step);
+            owed = real(&game, "_accumulator");
+        }
+        if owed >= step {
+            game.set("_accumulator", &0.0.to_variant());
+        }
+    }
+}
+
+pub(crate) fn tick_once(mut game: Obj, tick: i64) {
+    if !GAME.extends(&game) || GAME.own(&game) & 1 != 0 {
+        game.call("tick_once", &[tick.to_variant()]);
+        return;
+    }
+    game.set("_tick", &tick.to_variant());
+    simulate(game.clone(), step(&game));
+    if flag(&game, "authoritative")
+        && let Some(stack) = child(&game, "player_stack")
+    {
+        for field in ["roster", "spectate"] {
+            if let Some(mut layer) = child(&stack, field) {
+                layer.call("advance", &[tick.to_variant()]);
+            }
+        }
+    }
+}
+
+pub(crate) fn timers(mut game: Obj, tick: i64) {
+    if !GAME.extends(&game) || GAME.own(&game) & 2 != 0 {
+        game.call("tick_timers_only", &[tick.to_variant()]);
+        return;
+    }
+    game.set("_tick", &tick.to_variant());
+    if let Some(projectiles) = child(&game, "projectiles") {
+        super::flight::turn(projectiles, step(&game));
+    }
+    timer(&game, tick);
+}
+
+fn timer(game: &Obj, tick: i64) {
+    if let Some(mut timer) = child(game, "run_timer") {
+        timer.call("tick", &[tick.to_variant()]);
+    }
+}
+
+fn stage(game: &mut Obj, mask: u32, name: &str, args: &[Variant]) -> bool {
+    if GAME.own(game) & mask == 0 {
+        return false;
+    }
+    game.call(name, args);
+    true
+}
+
+fn flashlight(game: &mut Obj, ticks: &GSSimPlaylotTick, players: &AnyDictionary) {
+    if stage(game, 8, "_advance_flashlights", &[]) || !flag(game, "authoritative") {
+        return;
+    }
+    let id = child(game, "maps")
+        .and_then(|maps| child(&maps, "current"))
+        .map(|map| map.get("id").stringify())
+        .unwrap_or_default();
+    if game.get("_flashlight_map") != id.to_variant() {
+        game.set("_flashlight_map", &id.to_variant());
+        for (_, who) in players.iter_shared() {
+            if let Some(mut who) = object(&who) {
+                who.set("flashlight_ready", &false.to_variant());
+            }
+        }
+    }
+    if let Ok(starts) = game.get("_flashlight_starts").try_to::<Callable>() {
+        ticks.light_newcomers(players.clone(), starts);
+    }
+}
+
+fn senses(
+    game: &mut Obj,
+    host: &Obj,
+    ticks: &GSSimPlaylotTick,
+    players: &AnyDictionary,
+    delta: f64,
+) {
+    if !stage(game, 2048, "_rebuild_npc_candidates", &[])
+        && let (Ok(armed), Ok(candidate)) = (
+            game.get("armed_npcs").try_to::<AnyArray>(),
+            host.get("Candidate").try_to::<Gd<Script>>(),
+        )
+    {
+        ticks.rebuild_candidates(
+            game.get("npc_candidates"),
+            game.get("npc_candidates_all"),
+            players.clone(),
+            armed,
+            candidate,
+        );
+    }
+    let world = child(game, "npc_world");
+    if let Some(mut world) = world.clone() {
+        world.set("_now", &(real(&world, "_now") + delta).to_variant());
+    }
+    if stage(game, 16, "_tick_entities", &[delta.to_variant()]) {
+        return;
+    }
+    let (Ok(entities), Ok(native)) = (
+        game.get("entities").try_to::<AnyArray>(),
+        host.get("_entities")
+            .try_to::<Gd<super::entities::GSSimPlaylotEntities>>(),
+    ) else {
+        return;
+    };
+    if let (Some(world), Some(mut senses)) = (world, child(game, "npc_senses")) {
+        let now = real(&world, "_now");
+        let rows = host.get("_rows");
+        rows.call("clear", &[]);
+        native
+            .bind()
+            .rows_to_sense(entities.clone(), now, int(game, "_tick"), rows.clone());
+        if rows.booleanize() {
+            let candidates = game.get("npc_candidates_all");
+            let count = crate::net_glue::len(&candidates);
+            senses.call(
+                "update_targets",
+                &[
+                    rows.clone(),
+                    candidates,
+                    now.to_variant(),
+                    count.to_variant(),
+                ],
+            );
+            rows.call("clear", &[]);
+        }
+    }
+    native.bind().tick(entities, delta);
+}
+
+fn noclip(game: &mut Obj, players: &AnyDictionary) {
+    if !flag(game, "authoritative") || stage(game, 32, "_sync_noclip_permits", &[]) {
+        return;
+    }
+    let policy = game
+        .get("noclip_policy")
+        .try_to::<Callable>()
+        .unwrap_or_else(|_| Callable::invalid());
+    let mode = child(game, "config")
+        .map(|cfg| cfg.get("noclip").stringify().to_string())
+        .unwrap_or_default();
+    let permit = StringName::from("admin_noclip_permit").to_variant();
+    let noclip = StringName::from("admin_noclip").to_variant();
+    for (id, player) in players.iter_shared() {
+        let Some(mut controller) = object(&player).and_then(|player| child(&player, "controller"))
+        else {
+            continue;
+        };
+        let wanted = mode != "off"
+            && (mode == "everyone" || !policy.is_valid() || policy.call(&[id]).booleanize());
+        if controller
+            .call("has_modifier", std::slice::from_ref(&permit))
+            .booleanize()
+            == wanted
+        {
+            continue;
+        }
+        let Some(mut motor) = child(&controller, "motor") else {
+            continue;
+        };
+        if crate::net_glue::int(&motor.call("modifier_index", std::slice::from_ref(&noclip))) < 0 {
+            continue;
+        }
+        controller.call(
+            if wanted {
+                "add_modifier"
+            } else {
+                "remove_modifier"
+            },
+            std::slice::from_ref(&permit),
+        );
+        if !wanted
+            && let Some(mut state) = child(&controller, "state")
+            && int(&state, "mode") == 2
+            && !controller
+                .call("has_modifier", std::slice::from_ref(&noclip))
+                .booleanize()
+        {
+            state.set("mode", &1i64.to_variant());
+            state.set("velocity", &Vector3::ZERO.to_variant());
+        }
+    }
+}
+
+fn world(
+    game: &mut Obj,
+    host: &Obj,
+    ticks: &GSSimPlaylotTick,
+    players: &AnyDictionary,
+    delta: f64,
+) {
+    let Some(props) = child(game, "props") else {
+        return;
+    };
+    let cleanup = host.get("Cleanup");
+    if !stage(game, 256, "_expire_debris", &[])
+        && let Ok(expiry) = game.get("_debris_expiry").try_to::<AnyDictionary>()
+        && !expiry.is_empty()
+    {
+        ticks.expire_debris(
+            expiry,
+            props.clone(),
+            int(game, "_tick") as f64 * step(game),
+            cleanup.clone(),
+        );
+    }
+    if !stage(game, 512, "_swing_doors", &[delta.to_variant()])
+        && let Ok(doors) = game.get("_doors").try_to::<AnyDictionary>()
+        && !doors.is_empty()
+        && let Some(io) = child(game, "io")
+    {
+        ticks.swing_doors(doors, props, io, delta / 0.6);
+    }
+    if !stage(game, 1024, "_liquid_tick", &[delta.to_variant()])
+        && flag(game, "authoritative")
+        && let Ok(liquids) = game.get("liquids").try_to::<AnyArray>()
+        && !liquids.is_empty()
+        && let Ok(surface) = game.get("_surface_of").try_to::<Callable>()
+    {
+        ticks.liquid_tick(
+            game.clone(),
+            liquids,
+            surface,
+            delta,
+            real(game, "_gravity"),
+            1.0,
+            cleanup,
+        );
+    }
+    if !stage(game, 128, "_pane_impacts", &[]) {
+        panes(game, host, ticks, players);
+    }
+}
+
+fn panes(game: &mut Obj, host: &Obj, ticks: &GSSimPlaylotTick, players: &AnyDictionary) {
+    let Some(mut hits) = child(game, "_pane_hits") else {
+        return;
+    };
+    let panes = game.get("panes");
+    if !flag(game, "authoritative") || !flag(game, "panes_break") || !panes.booleanize() {
+        hits.call("forget", &[]);
+        return;
+    }
+    static HITS: Stock = Stock::new(
+        "gs_prop_pane_impacts.gd",
+        &["note_body", "note_walker", "place_walker"],
+    );
+    if hits.call("any_fast", &[]).booleanize() {
+        ticks.place_walkers(hits.clone(), players.clone(), HITS.own(&hits) != 0);
+    }
+    let due = crate::net_glue::int(&hits.call("sweep", &[panes]));
+    let nodes = hits.get("hit_nodes");
+    let damage = hits.get("hit_damage");
+    for index in 0..due {
+        game.call(
+            "hurt_pane",
+            &[
+                crate::net_glue::at(&nodes, index),
+                crate::net_glue::at(&damage, index),
+                StringName::new().to_variant(),
+            ],
+        );
+    }
+    hits.call("begin", &[]);
+    let Some(mut props) = child(game, "props") else {
+        return;
+    };
+    let live = props.call("live_props", &[]);
+    if HITS.own(&hits) != 0 {
+        host.clone().call(
+            "note_movers",
+            &[hits.to_variant(), live, players.to_variant()],
+        );
+        return;
+    }
+    let (Ok(native), Ok(live)) = (
+        host.get("_native")
+            .try_to::<Gd<crate::playlot::GSSimPlaylot>>(),
+        live.try_to::<AnyArray>(),
+    ) else {
+        return;
+    };
+    let limit = real(&hits, "FAST_SQ");
+    let bodies = native.bind_mut().fast_bodies(live.clone(), limit);
+    let walkers = native.bind_mut().fast_walkers(players.clone(), limit);
+    for index in bodies.as_slice() {
+        if let Some(body) = object(&live.at(*index as usize)).and_then(|prop| child(&prop, "node"))
+        {
+            hits.call("note_body", &[body.to_variant()]);
+        }
+    }
+    let ids = players.keys_array();
+    for index in walkers.as_slice() {
+        let id = ids.at(*index as usize);
+        if let Some(state) = players
+            .get(&id)
+            .and_then(|player| object(&player))
+            .and_then(|player| super::state_of(&player))
+        {
+            hits.call("note_walker", &[id, state.get("velocity")]);
+        }
+    }
+}
+
+fn walk(game: &Obj, tick: i64, delta: f64) {
+    let Some(mut rows) = child(game, "player_rows") else {
+        return;
+    };
+    let players = game.get("players");
+    let seated = rows.get("_seated");
+    if flag(&rows, "_stale") || crate::net_glue::len(&seated) != crate::net_glue::len(&players) {
+        rows.call("_build_seats", std::slice::from_ref(&players));
+    }
+    if let (Ok(walker), Ok(seated), Ok(ids), Ok(own)) = (
+        rows.get("_walker").try_to::<Gd<GSSimPlaylotPlayers>>(),
+        rows.get("_seated").try_to::<AnyArray>(),
+        rows.get("_ids").try_to::<AnyArray>(),
+        rows.get("_own").try_to::<PackedByteArray>(),
+    ) {
+        walker.bind().walk(
+            rows.get("_rows"),
+            game.clone(),
+            players,
+            seated,
+            ids,
+            own,
+            tick,
+            delta,
+        );
+    }
+}
+
+fn simulate(mut game: Obj, delta: f64) {
+    if stage(&mut game, 4, "_simulate_tick", &[delta.to_variant()]) {
+        return;
+    }
+    let (Some(host), Some(players)) = (child(&game, "_tick_native"), players(&game)) else {
+        return;
+    };
+    let Ok(native) = host.get("_ticks").try_to::<Gd<GSSimPlaylotTick>>() else {
+        return;
+    };
+    let ticks = native.bind();
+    flashlight(&mut game, &ticks, &players);
+    if let Some(mut props) = child(&game, "props") {
+        props.set("_now", &(real(&props, "_now") + delta).to_variant());
+    }
+    if let Some(maps) = child(&game, "maps") {
+        crate::map_clock::advance(&maps, delta);
+    }
+    let vehicles = child(&game, "vehicles");
+    if let Some(mut vehicles) = vehicles.clone() {
+        if let Some(command) = child(&host, "VehicleCommand") {
+            ticks.drive_vehicles(Some(vehicles.clone()), players.clone(), command);
+        }
+        #[cfg(feature = "vehicle")]
+        crate::vehicle_fleet::spawner_tick(&mut vehicles, delta);
+        #[cfg(not(feature = "vehicle"))]
+        vehicles.call("tick", &[delta.to_variant()]);
+    }
+    senses(&mut game, &host, &ticks, &players, delta);
+    noclip(&mut game, &players);
+    let tick = int(&game, "_tick");
+    walk(&game, tick, delta);
+    if !stage(&mut game, 64, "_advance_toys", &[delta.to_variant()])
+        && flag(&game, "authoritative")
+        && let Some(mut toys) = child(&game, "toys")
+    {
+        ticks.walk_into(toys.clone(), players.clone(), 70.0);
+        toys.call("advance", &[delta.to_variant()]);
+    }
+    if let Some(pickup) = child(&game, "pickup")
+        && pickup.get("_holds").booleanize()
+        && let Ok(carrier) = pickup
+            .get("_carrier")
+            .try_to::<Gd<super::held::GSSimPlaylotHeld>>()
+    {
+        carrier.bind().carry(pickup, players.clone(), delta);
+    }
+    if let Some(layer) = child(&game, "weapon_layer")
+        && let Ok(shots) = layer
+            .get("_shots")
+            .try_to::<Gd<super::shots::GSSimPlaylotShots>>()
+    {
+        shots.bind().pick_up(layer, 0.5);
+    }
+    if let Some(projectiles) = child(&game, "projectiles") {
+        super::flight::turn(projectiles, delta);
+    }
+    world(&mut game, &host, &ticks, &players, delta);
+    ticks.carry_riders(vehicles, players.clone());
+    GSSimPlaylotPlayers::new_gd()
+        .bind()
+        .drive_characters(players, delta, false);
+    timer(&game, tick);
+}
+
+#[godot_api]
+impl GSSimPlaylotGame {
+    #[func(gd_self)]
+    fn tick_once(this: Gd<Self>, tick: i64) {
+        tick_once(this.upcast(), tick)
+    }
+    #[func(gd_self)]
+    fn tick_timers_only(this: Gd<Self>, tick: i64) {
+        timers(this.upcast(), tick)
+    }
+    #[func(gd_self)]
+    fn _simulate_tick(this: Gd<Self>, delta: f64) {
+        simulate(this.upcast(), delta)
+    }
+}

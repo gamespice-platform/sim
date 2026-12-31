@@ -37,7 +37,7 @@ impl GSSimPlaylotHeld {
     /// Carries every player `beam` holds toward the point in front of their holder. One whose holder or self is gone,
     /// or whose holder rides, is let go of.
     #[func]
-    fn carry(&self, mut beam: Gd<Object>, players: AnyDictionary, step: f64) {
+    pub(crate) fn carry(&self, mut beam: Gd<Object>, players: AnyDictionary, step: f64) {
         crate::calls::hit("GSSimPlaylotHeld.carry");
         if step <= 0.0 {
             return;
@@ -97,7 +97,7 @@ impl GSSimPlaylotHeld {
     /// Counts down the smoke clouds (`_blockers`) and fires (`_regions`) of `grenades`; a cloud that ends no longer
     /// blocks the senses' sight.
     #[func]
-    fn age_zones(&self, grenades: Gd<Object>, delta: f64) {
+    pub(crate) fn age_zones(&self, grenades: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimPlaylotHeld.age_zones");
         KEYS.with(|k| {
             for ended in age(&read_array(&grenades, &k._blockers), delta) {

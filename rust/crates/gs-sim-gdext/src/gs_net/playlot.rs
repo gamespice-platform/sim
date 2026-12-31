@@ -470,7 +470,7 @@ fn ensure(mut bridge: Obj, tick: i64) {
         )))]
         hands.clone().call("command", &[behaviours.to_variant()]);
     }
-    game.call("tick_once", &[tick.to_variant()]);
+    crate::playlot_port::game::tick_once(game.clone(), tick);
     record(&game, tick);
     if let Some(hands) = hands {
         #[cfg(all(
@@ -609,7 +609,7 @@ pub(crate) fn client_tick(mut bridge: Obj, tick: i64, move_: Variant, aim: bool)
     if whole(&bridge, "_client_ticked_for") != tick {
         bridge.set("_client_ticked_for", &tick.to_variant());
         crate::net_frame::predict_tick(&mut net, tick, &packet.to_variant());
-        game.call("tick_timers_only", &[tick.to_variant()]);
+        crate::playlot_port::game::timers(game, tick);
     }
 }
 

@@ -102,7 +102,7 @@ pub struct GSSimPlaylotEntities {
 impl GSSimPlaylotEntities {
     /// Every live entity's tick. The list is copied first: an entity may remove itself from it.
     #[func]
-    fn tick(&self, entities: AnyArray, delta: f64) {
+    pub(crate) fn tick(&self, entities: AnyArray, delta: f64) {
         crate::calls::hit("GSSimPlaylotEntities.tick");
         let list: VarArray = entities.iter_shared().collect();
         // The game's tick is the same for every entity of the pass.
@@ -162,7 +162,7 @@ impl GSSimPlaylotEntities {
 
     /// Fills `out` with the senses rows of the entities that may look at `now` together.
     #[func]
-    fn rows_to_sense(&self, entities: AnyArray, now: f64, tick: i64, out: Variant) {
+    pub(crate) fn rows_to_sense(&self, entities: AnyArray, now: f64, tick: i64, out: Variant) {
         crate::calls::hit("GSSimPlaylotEntities.rows_to_sense");
         KEYS.with(|k| {
             for row in entities.iter_shared() {

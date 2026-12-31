@@ -18,6 +18,7 @@ mod entities;
 mod faces;
 mod flight;
 mod frame;
+pub(crate) mod game;
 #[cfg(all(
     feature = "killview",
     feature = "motor",

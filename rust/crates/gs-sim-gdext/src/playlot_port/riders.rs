@@ -127,7 +127,7 @@ impl GSSimPlaylotTick {
     /// Turns each driver's movement keys into what their vehicle is asked for; a passenger's do nothing. `command` is
     /// `GSVehicleCommand`'s script. A spawner whose class has its own `set_command` is asked.
     #[func]
-    fn drive_vehicles(
+    pub(crate) fn drive_vehicles(
         &self,
         vehicles: Option<Gd<Object>>,
         players: AnyDictionary,
@@ -173,7 +173,7 @@ impl GSSimPlaylotTick {
     /// Keeps each rider's movement state on the seat their node is carried in, at the vehicle's velocity: the timer, the
     /// NPCs' list, the HUD and the net sync read the state. After the vehicles tick and before a timer is fed.
     #[func]
-    fn carry_riders(&self, vehicles: Option<Gd<Object>>, players: AnyDictionary) {
+    pub(crate) fn carry_riders(&self, vehicles: Option<Gd<Object>>, players: AnyDictionary) {
         crate::calls::hit("GSSimPlaylotTick.carry_riders");
         let Some(vehicles) = vehicles else {
             return;

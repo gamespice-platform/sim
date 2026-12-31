@@ -257,7 +257,7 @@ impl GSSimPlaylotTick {
 impl GSSimPlaylotTick {
     /// Removes the debris in `expiry` (instance id to time) that is due at `now`.
     #[func]
-    fn expire_debris(
+    pub(crate) fn expire_debris(
         &self,
         mut expiry: AnyDictionary,
         mut props: Gd<Object>,
@@ -280,7 +280,7 @@ impl GSSimPlaylotTick {
     /// Moves every door toward where it was told, about the hinge on its left edge. `travel` is how much of a whole
     /// swing this tick covers. Calls `io.fire(id, "opened" or "closed")` on arriving.
     #[func]
-    fn swing_doors(
+    pub(crate) fn swing_doors(
         &self,
         doors: AnyDictionary,
         mut props: Gd<Object>,
@@ -348,7 +348,7 @@ impl GSSimPlaylotTick {
 
     /// Everybody on foot against the toys: all the pushes, then all the weights of those standing.
     #[func]
-    fn walk_into(&self, mut toys: Gd<Object>, players: AnyDictionary, mass: f64) {
+    pub(crate) fn walk_into(&self, mut toys: Gd<Object>, players: AnyDictionary, mass: f64) {
         crate::calls::hit("GSSimPlaylotTick.walk_into");
         let mut feet = PackedVector3Array::new();
         let mut velocities = PackedVector3Array::new();
@@ -400,7 +400,7 @@ impl GSSimPlaylotTick {
     /// Places the fast walkers `hits` noted where they are now, for its sweep. `all` places every player: a mod's
     /// own `hits` is shown everybody.
     #[func]
-    fn place_walkers(&self, mut hits: Gd<Object>, players: AnyDictionary, all: bool) {
+    pub(crate) fn place_walkers(&self, mut hits: Gd<Object>, players: AnyDictionary, all: bool) {
         crate::calls::hit("GSSimPlaylotTick.place_walkers");
         let listed = if all {
             None
@@ -435,7 +435,7 @@ impl GSSimPlaylotTick {
 
     /// Gives every player who has none yet their light. `starts` says whether it is on, asked only when somebody is new.
     #[func]
-    fn light_newcomers(&self, players: AnyDictionary, starts: Callable) {
+    pub(crate) fn light_newcomers(&self, players: AnyDictionary, starts: Callable) {
         crate::calls::hit("GSSimPlaylotTick.light_newcomers");
         let mut on: Option<bool> = None;
         for (_, row) in players.iter_shared() {
@@ -454,7 +454,7 @@ impl GSSimPlaylotTick {
     /// The senses candidates: the players into `seen`, and into `all` those and the armed NPCs. `candidate` is
     /// `GSNpcSenses.Candidate`; its rows are kept and overwritten.
     #[func]
-    fn rebuild_candidates(
+    pub(crate) fn rebuild_candidates(
         &self,
         seen: Variant,
         all: Variant,
@@ -573,7 +573,7 @@ impl GSSimPlaylotTick {
     /// melts the props that touched it.
     #[func]
     #[allow(clippy::too_many_arguments)] // the game and what its step is
-    fn liquid_tick(
+    pub(crate) fn liquid_tick(
         &self,
         game: Gd<Object>,
         liquids: AnyArray,

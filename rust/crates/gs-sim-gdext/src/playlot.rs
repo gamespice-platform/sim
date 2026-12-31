@@ -186,7 +186,7 @@ fn pull_rope(
 impl GSSimPlaylot {
     /// Where in `props` (gs-props instances) the rigid bodies faster than `limit_sq` are.
     #[func]
-    fn fast_bodies(&mut self, props: AnyArray, limit_sq: f64) -> PackedInt32Array {
+    pub(crate) fn fast_bodies(&mut self, props: AnyArray, limit_sq: f64) -> PackedInt32Array {
         crate::calls::hit("GSSimPlaylot.fast_bodies");
         let names = self.names.get_or_insert_with(Names::new);
         let found: Vec<i32> = props
@@ -203,7 +203,11 @@ impl GSSimPlaylot {
 
     /// Where in `players`' order the ones moving faster than `limit_sq` are.
     #[func]
-    fn fast_walkers(&mut self, players: AnyDictionary, limit_sq: f64) -> PackedInt32Array {
+    pub(crate) fn fast_walkers(
+        &mut self,
+        players: AnyDictionary,
+        limit_sq: f64,
+    ) -> PackedInt32Array {
         crate::calls::hit("GSSimPlaylot.fast_walkers");
         let names = self.names.get_or_insert_with(Names::new);
         let found: Vec<i32> = players
