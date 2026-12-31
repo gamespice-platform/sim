@@ -130,7 +130,7 @@ impl GSSimInputRead {
 
     /// `GSNetInput.read` of one command, tick in full, into [param input]. True when it was whole.
     #[func]
-    fn read_one(&self, bytes: PackedByteArray, mut input: Gd<Object>) -> bool {
+    pub(crate) fn read_one(&self, bytes: PackedByteArray, mut input: Gd<Object>) -> bool {
         crate::calls::hit("GSSimInputRead.read_one");
         let command = self.command.borrow();
         let mut r = Reader::at(bytes.as_slice(), 0, -1);

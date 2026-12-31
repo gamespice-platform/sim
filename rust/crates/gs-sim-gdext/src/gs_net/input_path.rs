@@ -14,6 +14,7 @@ use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 
 use super::{receive, server_roster};
+mod layout;
 use crate::input_read::{GSSimInputRead, MAX_TICK};
 use crate::input_wire::GSSimInputWire;
 use crate::net_bits::stream::{GSSimNetReader, GSSimNetWriter};
@@ -21,7 +22,6 @@ use crate::stock::Stock;
 
 /// The most commands of a packet: `GSNetInput.BATCH_MAX`, four bits.
 const BATCH_MAX: usize = 15;
-const WIRE: &str = "res://addons/gs_net/prediction/gs_net_input_wire.gd";
 const READER: &str = "res://addons/gs_net/wire/gs_net_reader.gd";
 const WRITER: &str = "res://addons/gs_net/wire/gs_net_writer.gd";
 
@@ -82,18 +82,7 @@ impl Kinds {
             self.known.borrow_mut().insert(id, kind.clone());
             return kind;
         }
-        let wire =
-            script(WIRE).and_then(|mut wire| object(&wire.call("of", &[input.to_variant()])));
-        let kind = wire.map_or_else(Kind::default, |wire| Kind {
-            reader: wire.get("_reader").try_to().ok(),
-            writer: if INPUT.own(input) & WRITE_BODY == 0
-                || input.has_method("native_row") && input.has_method("native_targets")
-            {
-                wire.get("_writer").try_to().ok()
-            } else {
-                None
-            },
-        });
+        let kind = layout::describe(input, &own, None);
         self.known.borrow_mut().insert(id, kind.clone());
         kind
     }

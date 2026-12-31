@@ -9,6 +9,7 @@ use godot::prelude::*;
 
 #[path = "net_interest/strategy.rs"]
 pub(crate) mod strategy;
+mod visibility;
 
 /// The strategy class the core ports line for line.
 const DISTANCE: &str = "GSNetInterestDistance";
@@ -114,20 +115,7 @@ fn sight(interest: &Gd<Object>) -> VarDictionary {
     let Some(set) = obj(interest, "visibility").filter(ready) else {
         return out;
     };
-    for name in [
-        "serial",
-        "planes",
-        "nodes",
-        "head",
-        "leaf_cluster",
-        "rows",
-        "row_bytes",
-        "clusters",
-        "bounds",
-    ] {
-        out.set(name, &set.get(name));
-    }
-    out
+    visibility::dictionary(&set)
 }
 
 /// `native_config`: what the core ranks by.
