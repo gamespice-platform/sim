@@ -862,3 +862,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 857 | Place defibrillator and box hands and resolve nearby charges in Rust. |
 | 858 | Handle Fatal Contact world state, toys, panes and prop packets in Rust. |
 | 859 | Update Zombie Zone scope, crosshair and underwater effects in Rust. |
+| 860 | Declare native movement, health, weapon, NPC, toy and vehicle replication layouts. |

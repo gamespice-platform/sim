@@ -479,6 +479,8 @@ pub(crate) fn bind(behaviour: &mut Gd<Object>, config: &Variant) {
     let own = BEHAVIOUR.own(behaviour);
     if own & 1 != 0 {
         behaviour.call("_register_net_vars", &[]);
+    } else {
+        super::declarations::register(behaviour);
     }
     let Ok(vars) = behaviour.get("net_vars").try_to::<AnyArray>() else {
         return;
@@ -886,6 +888,11 @@ impl GSSimNetBehaviourNode {
         let mut behaviour = this.upcast::<Object>();
         if crate::fc_tick::player_net::stock(&behaviour, 2) {
             crate::fc_tick::player_net::pull(&mut behaviour);
+            return;
+        }
+        #[cfg(feature = "vehicle")]
+        if crate::gs_net::vehicle::handles(&behaviour) {
+            crate::vehicle_game::GSSimVehicleWire::pull_pad(behaviour);
             return;
         }
         if crate::gs_net::seat_behaviour::arena(&behaviour, 0, 0) {

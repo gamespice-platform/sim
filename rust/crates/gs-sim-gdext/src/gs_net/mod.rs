@@ -85,3 +85,6 @@ mod spawner;
 
 #[cfg(feature = "net_core")]
 mod behaviour;
+
+#[cfg(feature = "net_core")]
+mod declarations;

@@ -688,7 +688,7 @@ impl GSSimBodyMirror {
     /// the script that declares it: what extends that one keeps its overrides. False for an unknown shape or a script
     /// that is not `stock` nor extends it.
     #[func]
-    fn bind(&self, behaviour: Gd<Object>, stock: GString, shape: GString) -> bool {
+    pub(crate) fn bind(&self, behaviour: Gd<Object>, stock: GString, shape: GString) -> bool {
         crate::calls::hit("GSSimBodyMirror.bind");
         let shape = match shape.to_string().as_str() {
             "prop" => Shape::Prop,

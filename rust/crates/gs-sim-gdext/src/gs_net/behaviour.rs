@@ -104,16 +104,15 @@ fn encode(behaviour: &Obj, index: i64, value: Variant, pads: i64) -> VarArray {
     out
 }
 
-fn replicate(behaviour: &Obj, property: StringName, kind: i64) -> Variant {
+pub(super) fn replicate(behaviour: &Obj, property: StringName, kind: i64) -> Variant {
     let Some(mut factory) = obj(behaviour, "_net_var_type") else {
         return Variant::nil();
     };
-    let Ok(mut declaration) = factory
-        .call("make", &[property.to_variant(), kind.to_variant()])
-        .try_to::<Obj>()
-    else {
+    let Ok(mut declaration) = factory.call("new", &[]).try_to::<Obj>() else {
         return Variant::nil();
     };
+    declaration.set("property", &property.to_variant());
+    declaration.set("type", &kind.to_variant());
     let config = behaviour.get("_config");
     if VAR.own(&declaration) & 1 != 0 {
         declaration.call("bind_config", &[config]);
