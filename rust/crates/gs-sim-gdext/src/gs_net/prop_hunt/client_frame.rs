@@ -2,7 +2,10 @@
 //! then send every due tick and step the view weapon once.
 use super::{BRIDGE, Obj, flag, num, obj, whole};
 use crate::stock::Stock;
+mod death;
 mod effects;
+#[cfg(feature = "killview")]
+mod replay;
 mod weapon;
 use godot::classes::{Engine, INode, Node, Node3D};
 use godot::prelude::*;
@@ -356,7 +359,8 @@ impl INode for GSSimPhClient {
         }
         present(&mut host, delta);
         effects::countdown(&mut host);
-        host.call("_killcam_frame", &[]);
+        #[cfg(feature = "killview")]
+        replay::frame(&host);
         if let (Some(mut ambient), Some(camera), Some(mut physics)) = (
             obj(&host, "audio").and_then(|audio| obj(&audio, "ambient")),
             obj(&host, "camera").and_then(|camera| camera.try_cast::<Node3D>().ok()),

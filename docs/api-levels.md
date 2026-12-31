@@ -1130,3 +1130,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1125 | Resolve and cache node references directly from native map visibility. |
 | 1126 | Handle native inventory ordering, item slots and bag acknowledgement. |
 | 1127 | Move remote workbench request handling and map permissions into Rust. |
+| 1128 | Move Prop Hunt killcam, ragdolls and death effects into Rust. |
