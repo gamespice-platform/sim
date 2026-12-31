@@ -70,6 +70,23 @@ fn goes(k: &Keys, player: &mut Gd<Object>, own: u32, delta: f64) -> bool {
     if own & BEFORE == 0 && held::<Object>(player, &k.sampler).is_none() {
         return moves(k, player);
     }
+    #[cfg(all(
+        feature = "buses",
+        feature = "vehicle",
+        feature = "playlot",
+        feature = "motor",
+        feature = "volumes",
+        feature = "events",
+        feature = "players",
+        feature = "weapon",
+        feature = "present",
+        feature = "killview",
+        feature = "hull_view",
+        feature = "rank"
+    ))]
+    if own & BEFORE == 0 && PLAYERS.extends(player) {
+        return super::world::before(player, delta);
+    }
     let asked = player.call(&k.before_tick, &[delta.to_variant()]);
     asked.booleanize()
 }
@@ -124,7 +141,7 @@ fn cool(k: &Keys, hammer: &mut Gd<Object>, delta: f64) {
 impl GSSimBusesTick {
     /// Ticks everybody `seated`, one row each of `rows` (`GSFpsRosterRows`).
     #[func]
-    fn tick(&self, mut rows: Gd<Object>, seated: AnyArray, number: i64, delta: f64) {
+    pub(crate) fn tick(&self, mut rows: Gd<Object>, seated: AnyArray, number: i64, delta: f64) {
         crate::calls::hit("GSSimBusesTick.tick");
         KEYS.with(|k| {
             let mut everybody: Vec<Option<Gd<Object>>> =
@@ -150,6 +167,35 @@ impl GSSimBusesTick {
                 &k.after_rows,
                 PackedByteArray::from(after.as_slice()),
             );
+            #[cfg(all(
+                feature = "buses",
+                feature = "vehicle",
+                feature = "playlot",
+                feature = "motor",
+                feature = "volumes",
+                feature = "events",
+                feature = "players",
+                feature = "weapon",
+                feature = "present",
+                feature = "killview",
+                feature = "hull_view",
+                feature = "rank"
+            ))]
+            let due = super::world::lanes(&mut rows, number, delta);
+            #[cfg(not(all(
+                feature = "buses",
+                feature = "vehicle",
+                feature = "playlot",
+                feature = "motor",
+                feature = "volumes",
+                feature = "events",
+                feature = "players",
+                feature = "weapon",
+                feature = "present",
+                feature = "killview",
+                feature = "hull_view",
+                feature = "rank"
+            )))]
             let due = rows
                 .call(&k.tick, &[number.to_variant(), delta.to_variant()])
                 .try_to::<PackedInt64Array>()
@@ -195,7 +241,7 @@ impl GSSimBusesTick {
 
     /// Ticks each of `players` through its own controller, where the rows do not run: a mirror, or `native_walk` off.
     #[func]
-    fn each(&self, players: AnyDictionary, number: i64, delta: f64) {
+    pub(crate) fn each(&self, players: AnyDictionary, number: i64, delta: f64) {
         crate::calls::hit("GSSimBusesTick.each");
         KEYS.with(|k| {
             for (_, player) in players.iter_shared() {

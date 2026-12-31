@@ -667,3 +667,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 662 | Cache first-person weapon materials and switch layers and reveal passes in Rust. |
 | 663 | Route Airdrift client input, server module turns and solo kill views in Rust. |
 | 664 | Handle Hide and Seek reliable events, door updates and snapshots in Rust. |
+| 665 | Run Buses from Hell world, movement, impacts, horns and player tools in Rust. |

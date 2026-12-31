@@ -112,7 +112,12 @@ fn watched(
 impl GSSimBusesSeats {
     /// Every player's bus and view onto the wire, once a tick on the server, after the world moved.
     #[func]
-    fn pull(&self, behaviours: AnyDictionary, bodies: AnyDictionary, spectate: Option<Gd<Object>>) {
+    pub(crate) fn pull(
+        &self,
+        behaviours: AnyDictionary,
+        bodies: AnyDictionary,
+        spectate: Option<Gd<Object>>,
+    ) {
         crate::calls::hit("GSSimBusesSeats.pull");
         KEYS.with(|k| {
             let mut spectate = spectate;
@@ -158,7 +163,7 @@ impl GSSimBusesSeats {
     /// One snapshot's bus and view onto a client's player. The bus can be spawned after the snapshot that names it, so it
     /// is looked for every time.
     #[func]
-    fn adopt(&self, wire: Gd<Object>, bridge: Option<Gd<Object>>) {
+    pub(crate) fn adopt(&self, wire: Gd<Object>, bridge: Option<Gd<Object>>) {
         crate::calls::hit("GSSimBusesSeats.adopt");
         KEYS.with(|k| {
             let (Some(mut player), Some(mut bridge)) = (held::<Object>(&wire, &k.player), bridge)
@@ -192,7 +197,7 @@ impl GSSimBusesSeats {
     /// The swing button of everybody a peer drives: a driver's is the horn, a runner's the hammer. After the movement,
     /// because a hammer is swung from where the player ended the tick.
     #[func]
-    fn swings(&self, behaviours: AnyDictionary, mut game: Gd<Object>, button: i64) {
+    pub(crate) fn swings(&self, behaviours: AnyDictionary, mut game: Gd<Object>, button: i64) {
         crate::calls::hit("GSSimBusesSeats.swings");
         KEYS.with(|k| {
             for value in behaviours.values_array().iter_shared() {

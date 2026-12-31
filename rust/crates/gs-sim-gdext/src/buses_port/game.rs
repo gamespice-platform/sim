@@ -129,7 +129,7 @@ impl GSSimBusPilot {
     /// One tick of every ridden bus of `game`: hands over what changed, drives them, and sounds the horns the bots press. A
     /// game with an `_autopilot` of its own is asked for each bot's command instead.
     #[func(gd_self)]
-    fn drive_game(
+    pub(crate) fn drive_game(
         mut this: Gd<Self>,
         mut game: Gd<Object>,
         roads: Option<Gd<GSSimBusRoads>>,
@@ -191,7 +191,13 @@ impl GSSimBusPilot {
             } else {
                 Variant::nil()
             };
-            let streets = arena.call(&k.streets, &[]).try_to().unwrap_or(false);
+            static ARENA: crate::stock::Stock =
+                crate::stock::Stock::new("bfh_arena.gd", &["routes_through_streets"]);
+            let streets = if ARENA.own(&arena) != 0 || !ARENA.extends(&arena) {
+                arena.call(&k.streets, &[]).booleanize()
+            } else {
+                !arena.get("district").stringify().is_empty()
+            };
             let horns = this.bind_mut().drive(
                 Some(arena),
                 players.clone(),
@@ -204,6 +210,24 @@ impl GSSimBusPilot {
             );
             for id in horns.iter_shared() {
                 if let Some(player) = players.get(&id) {
+                    #[cfg(all(
+                        feature = "buses",
+                        feature = "vehicle",
+                        feature = "playlot",
+                        feature = "motor",
+                        feature = "volumes",
+                        feature = "events",
+                        feature = "players",
+                        feature = "weapon",
+                        feature = "present",
+                        feature = "killview",
+                        feature = "hull_view",
+                        feature = "rank"
+                    ))]
+                    if let Ok(player) = player.try_to::<Gd<Object>>() {
+                        super::world::horn(&mut game, &player);
+                        continue;
+                    }
                     game.call(&k.sound_horn, &[player]);
                 }
             }
@@ -225,7 +249,7 @@ impl GSSimBusPilot {
     /// One tick of every bus's stuck clock and roof clock, by the settings as they stand: `game._on_bus_freed(bus, event)`
     /// for each that ran out, with the events of [method clocks].
     #[func(gd_self)]
-    fn run_clocks(mut this: Gd<Self>, mut game: Gd<Object>, delta: f64) {
+    pub(crate) fn run_clocks(mut this: Gd<Self>, mut game: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimBusPilot.run_clocks");
         KEYS.with(|k| {
             let (Some(config), Some(vehicles)) = (

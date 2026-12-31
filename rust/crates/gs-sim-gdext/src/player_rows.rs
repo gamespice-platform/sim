@@ -57,7 +57,7 @@ impl GSSimPlayerRows {
     /// Who walks into the toys: feet, velocities, radii and heights, and the feet of those whose motor mode is
     /// [param ground] (-1: nobody's). [param ducks]: a crouch lowers the hull. The dead, the riding and the watching are left out.
     #[func]
-    fn walkers(
+    pub(crate) fn walkers(
         &self,
         players: AnyDictionary,
         stock: Option<Gd<Script>>,

@@ -59,7 +59,7 @@ pub struct GSSimBusesDraw {
 impl GSSimBusesDraw {
     /// Steers and rolls the drawn wheels of `bus` for one frame, from the simulated bus or what a client was told.
     #[func]
-    fn wheels(&self, mut bus: Gd<godot::classes::RigidBody3D>, delta: f64) {
+    pub(crate) fn wheels(&self, mut bus: Gd<godot::classes::RigidBody3D>, delta: f64) {
         crate::calls::hit("GSSimBusesDraw.wheels");
         KEYS.with(|k| {
             let front = read_array(&bus, &k.front);
@@ -99,7 +99,7 @@ impl GSSimBusesDraw {
 
     /// Every figure on foot and every beacon; `drivers` is the drivers' side. Returns how many figures are shown.
     #[func]
-    fn present(
+    pub(crate) fn present(
         &self,
         mut game: Gd<Object>,
         players: AnyDictionary,

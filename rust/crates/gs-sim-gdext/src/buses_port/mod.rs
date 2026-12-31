@@ -5,7 +5,7 @@
 
 mod draw;
 mod game;
-mod net;
+pub(crate) mod net;
 mod seats;
 mod tick;
 
@@ -703,3 +703,19 @@ fn run_of(who: &Gd<Node3D>, k: &Keys) -> Spot {
             [velocity.x, 0.0, velocity.z]
         })
 }
+
+#[cfg(all(
+    feature = "buses",
+    feature = "vehicle",
+    feature = "playlot",
+    feature = "motor",
+    feature = "volumes",
+    feature = "events",
+    feature = "players",
+    feature = "weapon",
+    feature = "present",
+    feature = "killview",
+    feature = "hull_view",
+    feature = "rank"
+))]
+pub(crate) mod world;

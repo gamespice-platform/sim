@@ -95,7 +95,7 @@ impl GSSimSides {
 impl GSSimSides {
     /// The players on [param side].
     #[func]
-    fn on(&self, players: AnyDictionary, sides: AnyDictionary, side: i64) -> VarArray {
+    pub(crate) fn on(&self, players: AnyDictionary, sides: AnyDictionary, side: i64) -> VarArray {
         crate::calls::hit("GSSimSides.on");
         let sides = crate::any_dict::read(sides);
         roster(players)
@@ -106,7 +106,7 @@ impl GSSimSides {
 
     /// Whether both sides have somebody on them.
     #[func]
-    fn both(&self, sides: AnyDictionary, a: i64, b: i64) -> bool {
+    pub(crate) fn both(&self, sides: AnyDictionary, a: i64, b: i64) -> bool {
         crate::calls::hit("GSSimSides.both");
         let (mut on_a, mut on_b) = (false, false);
         for (_, side) in sides.iter_shared() {
@@ -191,7 +191,7 @@ impl GSSimSides {
 
     /// The players whose [param flag] is not set.
     #[func]
-    fn lacking(&self, players: AnyDictionary, flag: StringName) -> VarArray {
+    pub(crate) fn lacking(&self, players: AnyDictionary, flag: StringName) -> VarArray {
         crate::calls::hit("GSSimSides.lacking");
         roster(players)
             .filter(|(_, p)| !p.get(&flag).booleanize())
@@ -247,7 +247,7 @@ impl GSSimSides {
     /// Takes the keys from every player whose spectator view is a free camera ([param roaming] is its mode), and gives
     /// them back to the rest. [param views] is the spectator manager's `_views`.
     #[func]
-    fn roam(&self, players: AnyDictionary, views: AnyDictionary, roaming: i64) {
+    pub(crate) fn roam(&self, players: AnyDictionary, views: AnyDictionary, roaming: i64) {
         crate::calls::hit("GSSimSides.roam");
         let views = crate::any_dict::read(views);
         for (id, mut p) in roster(players) {

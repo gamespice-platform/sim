@@ -196,12 +196,85 @@ fn hit(
         closing.to_variant(),
         offset.to_variant(),
     ];
-    game.clone().call(&k.bus_hit, &with);
+    static GAME: Stock = Stock::new("bfh_game.gd", &["_bus_hit"]);
+    if GAME.extends(game) && GAME.own(game) == 0 {
+        bus_hit(game, &player, by, closing, offset);
+    } else {
+        game.clone().call(&k.bus_hit, &with);
+    }
     true
+}
+
+fn bus_hit(game: &Gd<Object>, player: &Gd<Node3D>, by: &StringName, closing: f64, offset: Vector3) {
+    use crate::game_frame::{num, obj};
+    let mut game = game.clone();
+    let body = player.clone().upcast::<Object>();
+    let key = body.get("player_id");
+    static LOADING: Stock = Stock::new("bfh_game.gd", &["is_loading"]);
+    let loading = if LOADING.own(&game) != 0 {
+        game.call("is_loading", vslice![body]).booleanize()
+    } else {
+        game.get("loading_fn")
+            .try_to::<Callable>()
+            .ok()
+            .is_some_and(|f| f.is_valid() && f.call(std::slice::from_ref(&key)).booleanize())
+    };
+    if loading {
+        return;
+    }
+    let (Some(config), Some(mut combat)) = (obj(&game, "config"), obj(&game, "combat")) else {
+        return;
+    };
+    let amount = if closing >= num(&config, "bus_lethal_speed") {
+        num(&config, "runner_health") * 2.0
+    } else {
+        closing * num(&config, "bus_bump_damage")
+    };
+    let attacker = game
+        .get("players")
+        .to::<AnyDictionary>()
+        .get(by)
+        .and_then(|v| v.try_to::<Gd<Object>>().ok())
+        .map_or(0, |a| a.get("entity_id").to::<i64>());
+    let Some(mut hit) = crate::gs_combat::direct::make(
+        attacker,
+        body.get("entity_id").to(),
+        amount,
+        Variant::nil(),
+    ) else {
+        return;
+    };
+    let direction = offset.normalized();
+    hit.set("point", &player.get_global_position().to_variant());
+    hit.set("direction", &direction.to_variant());
+    hit.set(
+        "context",
+        &vdict! {"why":StringName::from("bus")}.to_variant(),
+    );
+    crate::gs_combat::direct::apply(&mut combat, hit);
+    let down = obj(&body, "health").is_some_and(|health| !health.get("alive").booleanize());
+    game.emit_signal("run_over", vslice![key, by, down]);
+    let sound = StringName::from(if down { "runner_down" } else { "runner_hit" });
+    game.emit_signal("noise", vslice![sound, player.get_global_position()]);
+    if let Some(mut state) = obj(&body, "controller").and_then(|c| obj(&c, "state")) {
+        let velocity = state.get("velocity").to::<Vector3>() + direction * closing as f32 * 0.6;
+        state.set("velocity", &velocity.to_variant());
+    }
 }
 
 #[godot_api(secondary)]
 impl GSSimBuses {
+    #[func]
+    fn bus_hit(
+        game: Gd<Object>,
+        player: Gd<Node3D>,
+        by: StringName,
+        closing: f64,
+        offset: Vector3,
+    ) {
+        bus_hit(&game, &player, &by, closing, offset);
+    }
+
     /// How the game measures a bus, for [method take_turns], [method break_under] and [method clear_under].
     #[func]
     fn set_shape(
@@ -226,7 +299,7 @@ impl GSSimBuses {
     /// for each runner it hits, then every prop in its box is told of the impact. A step the game's own class overrides
     /// ([`STEPS`]) is called instead of done here.
     #[func(gd_self)]
-    fn take_turns(this: Gd<Self>, mut game: Gd<Object>) {
+    pub(crate) fn take_turns(this: Gd<Self>, mut game: Gd<Object>) {
         crate::calls::hit("GSSimBuses.take_turns");
         KEYS.with(|k| {
             let (Some(vehicles), Some(ride)) = (

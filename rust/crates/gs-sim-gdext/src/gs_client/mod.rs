@@ -35,7 +35,7 @@ impl GSSimClientFrame {
 
     /// Hide and Seek's physics frame.
     #[func]
-    fn input_hide_seek(
+    pub(crate) fn input_hide_seek(
         &self,
         host: Gd<Object>,
         delta: f64,
@@ -67,7 +67,7 @@ impl GSSimClientFrame {
 
     /// Buses From Hell's physics frame.
     #[func]
-    fn input_buses(&self, host: Gd<Object>, delta: f64, swing_button: i64) {
+    pub(crate) fn input_buses(&self, host: Gd<Object>, delta: f64, swing_button: i64) {
         crate::calls::hit("GSSimClientFrame.input_buses");
         input::buses(self, host, delta, swing_button);
     }
@@ -81,7 +81,7 @@ impl GSSimClientFrame {
 
     /// The spectator's camera while the host's player is out (Hide and Seek, Deathrun). Whether it took the camera.
     #[func]
-    fn spectator_camera(&self, host: Gd<Node>, roam_action: StringName) -> bool {
+    pub(crate) fn spectator_camera(&self, host: Gd<Node>, roam_action: StringName) -> bool {
         crate::calls::hit("GSSimClientFrame.spectator_camera");
         camera::spectator(self, host, roam_action)
     }
@@ -95,7 +95,7 @@ impl GSSimClientFrame {
 
     /// Buses From Hell: `eye` where `own`, out, is looking. Whether they are out.
     #[func]
-    fn buses_spectator_camera(
+    pub(crate) fn buses_spectator_camera(
         &self,
         game: Option<Gd<Object>>,
         own: Option<Gd<Object>>,
@@ -106,14 +106,14 @@ impl GSSimClientFrame {
     }
 
     #[func]
-    fn buses_free_camera(&self, host: Gd<Object>) {
+    pub(crate) fn buses_free_camera(&self, host: Gd<Object>) {
         crate::calls::hit("GSSimClientFrame.buses_free_camera");
         camera::buses_free(self, host);
     }
 
     /// Behind the eye in third person, swept so a wall stops it short.
     #[func]
-    fn buses_third_person(
+    pub(crate) fn buses_third_person(
         &self,
         host: Gd<Object>,
         delta: f64,
