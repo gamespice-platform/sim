@@ -239,29 +239,51 @@ fn limit_reached(k: &Keys, look: &mut Look, teams: &Variant, limit: i64) -> bool
     look.table.bind_mut().table.best_score() >= limit
 }
 
-/// The end of what `state` waits for, as a tick counted from `at`; 0 when it has none.
-fn ends_at(k: &Keys, matched: &Gd<Object>, state: i64, at: i64) -> i64 {
+pub(crate) fn seconds_remaining(matched: &mut Gd<Object>) -> f64 {
+    static MATCH: Stock = Stock::new("gs_match.gd", &["seconds_remaining", "_ticks_in_state"]);
+    if !MATCH.extends(matched) || MATCH.own(matched) != 0 {
+        return matched
+            .call("seconds_remaining", &[])
+            .try_to()
+            .unwrap_or(-1.0);
+    }
+    KEYS.with(|k| remaining(k, matched, read(matched, &k.state)))
+}
+
+fn remaining(k: &Keys, matched: &Gd<Object>, state: i64) -> f64 {
     let (length, optional) = match state {
         WARMUP => (&k.warmup_sec, true),
         COUNTDOWN => (&k.countdown_sec, false),
         LIVE => (&k.time_limit_sec, true),
         INTERMISSION => (&k.intermission_sec, false),
         MATCH_END => (&k.match_end_sec, false),
-        _ => return 0,
+        _ => return -1.0,
     };
     let Some(rules) = alive::<Object>(matched, &k.rules) else {
-        return 0;
+        return -1.0;
     };
     let Some(config) = alive::<Object>(matched, &k.config) else {
-        return 0;
+        return -1.0;
     };
     let length = num(&rules, length);
     if optional && length <= 0.0 {
-        return 0;
+        return -1.0;
     }
     let rate = num(&config, &k.tick_rate);
     let waited = read::<i64>(matched, &k.current) - read::<i64>(matched, &k.since);
-    let left = (length - waited as f64 / rate).max(0.0);
+    (length - waited as f64 / rate).max(0.0)
+}
+
+/// The end of what `state` waits for, as a tick counted from `at`; 0 when it has none.
+fn ends_at(k: &Keys, matched: &Gd<Object>, state: i64, at: i64) -> i64 {
+    let left = remaining(k, matched, state);
+    if left < 0.0 {
+        return 0;
+    }
+    let Some(config) = alive::<Object>(matched, &k.config) else {
+        return 0;
+    };
+    let rate = num(&config, &k.tick_rate);
     (at + (left * rate).round() as i64).max(0)
 }
 

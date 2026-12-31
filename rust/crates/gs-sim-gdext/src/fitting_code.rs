@@ -56,6 +56,26 @@ pub(crate) fn code(k: &FittingNames, arsenal: &Gd<Object>, held: &Gd<Object>) ->
     Some(packed(&chosen, bits.as_slice()))
 }
 
+/// The cached layout is optional. On a first pull the native catalogue builds
+/// the layout and returns the same wire code as the subsequent cached reads.
+pub(crate) fn resolve(
+    k: &FittingNames,
+    arsenal: &Gd<Object>,
+    held: &Gd<Object>,
+    hook: &Callable,
+) -> i64 {
+    if let Some(code) = code(k, arsenal, held) {
+        return code;
+    }
+    if !hook.is_null() {
+        return hook
+            .call(&[arsenal.to_variant(), held.to_variant()])
+            .try_to()
+            .unwrap_or_default();
+    }
+    crate::gs_weapon::net_pull::fitting_code(arsenal).unwrap_or_default()
+}
+
 /// `chosen` in as many bits each, the first lowest; 0 where they do not all fit the wire.
 fn packed(chosen: &[i64], bits: &[i32]) -> i64 {
     if bits.iter().map(|b| i64::from(*b)).sum::<i64>() > WIRE_BITS {

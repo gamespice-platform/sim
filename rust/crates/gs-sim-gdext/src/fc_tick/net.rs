@@ -16,7 +16,20 @@ const HOLD: i64 = 4;
 fn pull_native(roster: &mut Gd<Object>) -> Option<Gd<Object>> {
     object(roster, "_native").or_else(|| {
         let missing = roster.get("_missing").booleanize();
-        (!missing).then(|| as_object(&roster.call("make_native", &[])))?
+        if missing {
+            return None;
+        }
+        #[cfg(all(feature = "net_pull_batch", feature = "players", feature = "events"))]
+        {
+            static ROSTER: crate::stock::Stock =
+                crate::stock::Stock::new("fc_net_pull_roster.gd", &["make_native"]);
+            if ROSTER.extends(roster) && ROSTER.own(roster) == 0 {
+                let native = crate::net_pull_roster::GSSimNetPullRoster::new_gd();
+                roster.set("_native", &native.to_variant());
+                return Some(native.upcast());
+            }
+        }
+        as_object(&roster.call("make_native", &[]))
     })
 }
 

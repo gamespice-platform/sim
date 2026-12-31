@@ -291,19 +291,7 @@ impl GSSimNetPullRoster {
         let Some(script) = net.get_script() else {
             return false;
         };
-        #[cfg(feature = "motor")]
-        static ROSTER: crate::stock::Stock =
-            crate::stock::Stock::new("fc_net_pull_roster.gd", &["_is_plain"]);
-        #[cfg(feature = "motor")]
-        if self
-            .is_plain
-            .method_name()
-            .is_some_and(|m| m == "_is_plain")
-            && self
-                .is_plain
-                .object()
-                .is_some_and(|o| ROSTER.extends(&o) && ROSTER.own(&o) == 0)
-        {
+        if self.is_plain.is_null() {
             return crate::fc_tick::player_net::stock(net, 2);
         }
         let ask = &self.is_plain;
@@ -484,13 +472,7 @@ fn armed(
         row[4] = reserve as f64;
         let bare = |o: &Gd<Object>, name| o.get(name).object_id_unchecked().is_none();
         if !bare(&a, &k.attachments) && !bare(&s, &k.fitting) {
-            if !fitted.is_valid() {
-                return None;
-            }
-            let code = match fitting_code::code(fittings, &a, &s) {
-                Some(code) => code,
-                None => fitted.call(&[a.to_variant(), held]).try_to().ok()?,
-            };
+            let code = fitting_code::resolve(fittings, &a, &s, fitted);
             row[9] = code as f64;
         }
         id = field(&def, &k.id)?;

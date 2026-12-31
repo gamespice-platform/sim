@@ -352,11 +352,7 @@ impl GSSimFcBridge {
         ) else {
             return;
         };
-        let native = if !batch.get("_native_tried").booleanize() {
-            batch.call("native", &[])
-        } else {
-            batch.get("_native")
-        };
+        let native = pull_batch(&mut batch);
         let scale = global("GSFpsNetSync").map_or(0.0, |sync| float(&sync.get("timer_scale")));
         let mut all = VarArray::new();
         for net in nets.values_shared() {
@@ -546,6 +542,29 @@ impl GSSimFcBridge {
         }
         Some(table)
     }
+}
+
+fn pull_batch(batch: &mut Gd<Object>) -> Variant {
+    if batch.get("_native_tried").booleanize() {
+        return batch.get("_native");
+    }
+    #[cfg(feature = "net_pull_batch")]
+    if batch
+        .clone()
+        .try_cast::<godot::classes::Script>()
+        .is_ok_and(|script| {
+            script
+                .get_path()
+                .to_string()
+                .ends_with("/fc_net_pull_batch.gd")
+        })
+    {
+        let native = crate::net_pull_batch::GSSimFpsNetPullBatch::new_gd().to_variant();
+        batch.set("_native_tried", &true.to_variant());
+        batch.set("_native", &native);
+        return native;
+    }
+    batch.call("native", &[])
 }
 
 fn score_body(table: &mut Gd<Object>) -> PackedByteArray {

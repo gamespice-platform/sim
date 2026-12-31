@@ -1085,3 +1085,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1080 | Select native motor rows and open one-player lanes in Rust. |
 | 1081 | Handle Prop Hunt requests, disguise, room changes and taunts natively. |
 | 1082 | Port zombie clip turns, skinned mesh cuts, gear and bone mounts. |
+| 1083 | Build net pull tables, fitting codes and match clocks natively. |

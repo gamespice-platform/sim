@@ -189,12 +189,12 @@ impl GSSimOwnPull {
             let holder = field::<Gd<Object>>(&player, &self.k.weapons).unwrap_or(player);
             let arsenal: Gd<Object> = field(&holder, &self.k.arsenal)?;
             let slot = crate::held_slot::current(&arsenal);
-            let held = slot.try_to::<Gd<Object>>().ok();
-            let code = held.and_then(|s| fitting_code::code(&self.fittings, &arsenal, &s));
-            let code = match code {
-                Some(code) => code.to_variant(),
-                None => self.fitted.call(&[arsenal.to_variant(), slot]),
-            };
+            let code = slot
+                .try_to::<Gd<Object>>()
+                .map_or(0, |held| {
+                    fitting_code::resolve(&self.fittings, &arsenal, &held, &self.fitted)
+                })
+                .to_variant();
             net.set(&self.k.net_fitted, &code);
         }
         Some(())

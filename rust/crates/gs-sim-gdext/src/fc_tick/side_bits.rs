@@ -244,6 +244,9 @@ impl GSSimFcSideBits {
         let rate = object(&bridge, "net")
             .and_then(|n| object(&n, "config"))
             .map_or(0.0, |c| float(&c.get("tick_rate")));
+        #[cfg(feature = "rank")]
+        let left = crate::match_tick::seconds_remaining(&mut node);
+        #[cfg(not(feature = "rank"))]
         let left = float(&node.call("seconds_remaining", &[]));
         let limit = object(&node, "rules").map_or(0, |r| int(&r.get("score_limit")));
         #[cfg(all(feature = "present", feature = "net_core"))]
