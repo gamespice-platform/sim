@@ -86,6 +86,28 @@ fn fresh(k: &Kit, f: &Script) -> bool {
         .is_some_and(|mut steps| steps.bind_mut().grip_fresh(slot))
 }
 
+/// What the support arm holds this step, before any bone is written.
+pub(super) struct Aim {
+    skeleton: Gd<Skeleton3D>,
+    carry: Script,
+    space: Transform3D,
+    grip: Vector3,
+    given: Vector3,
+    /// Skeleton space; not finite when the arm has nothing to hold.
+    pub(super) point: Vector3,
+    weight: f64,
+    share: f64,
+    pub(super) reach: f64,
+    reload: f64,
+    two: bool,
+    short: bool,
+    leaving: bool,
+    pub(super) handed: bool,
+    pub(super) on_node: bool,
+    /// The point is a grip to leave from at the next change of weapon.
+    keep: bool,
+}
+
 pub(super) fn support(k: &Kit, f: &Script, regrip: Option<f64>) -> bool {
     if SUPPORT.own(f) != 0 {
         if let Some(blend) = regrip {
@@ -101,91 +123,40 @@ pub(super) fn support(k: &Kit, f: &Script, regrip: Option<f64>) -> bool {
     if yes(f, &b.downed) {
         return false;
     }
-    let Some(mut skeleton) = field::<Gd<Skeleton3D>>(f, &b._skeleton) else {
-        return false;
-    };
     let Some(mut pose) = field::<Gd<GSSimFigurePose>>(f, &"_pose_n".into()) else {
         return false;
     };
     let Some(mut hand) = field::<Gd<GSSimSupportHand>>(f, &"_hold_n".into()) else {
         return false;
     };
-    let Some(carry) = part(f, &b.carry) else {
+    let Some(aim) = aim(k, f, regrip.unwrap_or(1.0), false) else {
         return false;
     };
-    let style = part(&carry, &b.style);
-    let two = style.as_ref().is_some_and(|s| yes(s, &b.two_handed));
-    let short = style
-        .as_ref()
-        .is_some_and(|s| vec(s, &"support".into()).length() < 0.15);
-    let grip = vec(&carry, &b.support_grip);
-    let given = vec(f, &b.support_point);
-    let swap = real(&carry, &b.swap);
-    let reload = real(&carry, &"reload".into());
-    let carry_weight = real(&carry, &b.weight);
-    let free_weight = if two && yes(&carry, &b.explicit) && swap > 0.0 {
-        carry_weight
-    } else {
-        0.0
-    };
-    let leaving = swap >= 0.3 && free_weight > 0.0;
-    let handed = given.is_finite() && !leaving && fresh(k, f);
-    let support_weight = real(f, &"_support_weight".into());
-    let share = if two {
-        support_weight.clamp(0.0, 1.0) * carry_weight.clamp(0.0, 1.0) * (1.0 - swap.clamp(0.0, 1.0))
-    } else {
-        0.0
-    };
-    let reach = share
-        * if handed {
-            1.0
-        } else {
-            1.0 - reload.clamp(0.0, 1.0)
-        };
-    if regrip.is_some() && (reach <= 0.0 || !(given.is_finite() || grip.is_finite())) {
-        return false;
-    }
-    let space = pose::space(f);
-    let size = real(f, &b.height) / 1.8;
-    let mut weight = support_weight.max(free_weight) * regrip.unwrap_or(1.0);
-    let mut point = rig::NONE;
-    if weight > 0.0
-        && two
-        && reload <= 0.0
-        && !leaving
-        && let Some(node) = field::<Gd<Node3D>>(f, &b.support_node)
-        && let Some((end, bone)) = crate::figure_held::fore_end(
-            node.instance_id(),
-            vec(f, &b.support_node_offset),
-            &skeleton,
-        )
+    if regrip.is_some()
+        && (aim.reach <= 0.0 || !(aim.given.is_finite() || aim.grip.is_finite()))
     {
-        point = bone.map_or(end, |bone| skeleton.get_bone_global_pose(bone) * end);
+        return false;
     }
-    let on_node = point.is_finite();
-    if weight > 0.0 && !on_node {
-        point = if leaving {
-            free(&carry, &skeleton, space, size, swap)
-        } else if handed {
-            let local = vec(f, &b._support_local);
-            if local.is_finite() {
-                local
-            } else if skeleton.is_inside_tree() {
-                skeleton.get_global_transform().affine_inverse() * given
-            } else {
-                grip
-            }
-        } else {
-            grip
-        };
-        if point.is_finite() && swap < 0.3 {
-            set(&carry, &"_last_grip".into(), point)
-        }
+    if aim.keep {
+        set(&aim.carry, &"_last_grip".into(), aim.point)
     }
-    if !point.is_finite() && !handed && free_weight > 0.0 {
-        weight = free_weight;
-        point = free(&carry, &skeleton, space, size, swap);
-    }
+    let Aim {
+        mut skeleton,
+        space,
+        grip,
+        given,
+        point,
+        weight,
+        share,
+        reach,
+        reload,
+        two,
+        short,
+        leaving,
+        handed,
+        on_node,
+        ..
+    } = aim;
     if !point.is_finite() {
         return false;
     }
@@ -246,4 +217,100 @@ pub(super) fn support(k: &Kit, f: &Script, regrip: Option<f64>) -> bool {
         grip,
     );
     true
+}
+
+/// The point, weights and state of [param f]'s support arm, its blend scaled by [param blend]. [param ask] finds the
+/// point for an arm that weighs nothing too, which the step has no use for.
+pub(super) fn aim(k: &Kit, f: &Script, blend: f64, ask: bool) -> Option<Aim> {
+    let b = &k.b;
+    let skeleton = field::<Gd<Skeleton3D>>(f, &b._skeleton)?;
+    let carry = part(f, &b.carry)?;
+    let style = part(&carry, &b.style);
+    let two = style.as_ref().is_some_and(|s| yes(s, &b.two_handed));
+    let short = style
+        .as_ref()
+        .is_some_and(|s| vec(s, &"support".into()).length() < 0.15);
+    let grip = vec(&carry, &b.support_grip);
+    let given = vec(f, &b.support_point);
+    let swap = real(&carry, &b.swap);
+    let reload = real(&carry, &"reload".into());
+    let carry_weight = real(&carry, &b.weight);
+    let free_weight = if two && yes(&carry, &b.explicit) && swap > 0.0 {
+        carry_weight
+    } else {
+        0.0
+    };
+    let leaving = swap >= 0.3 && free_weight > 0.0;
+    let handed = given.is_finite() && !leaving && fresh(k, f);
+    let support_weight = real(f, &"_support_weight".into());
+    let share = if two {
+        support_weight.clamp(0.0, 1.0) * carry_weight.clamp(0.0, 1.0) * (1.0 - swap.clamp(0.0, 1.0))
+    } else {
+        0.0
+    };
+    let reach = share
+        * if handed {
+            1.0
+        } else {
+            1.0 - reload.clamp(0.0, 1.0)
+        };
+    let space = pose::space(f);
+    let size = real(f, &b.height) / 1.8;
+    let mut weight = support_weight.max(free_weight) * blend;
+    let ask = weight > 0.0 || ask;
+    let mut point = rig::NONE;
+    let mut keep = false;
+    if ask
+        && two
+        && reload <= 0.0
+        && !leaving
+        && let Some(node) = field::<Gd<Node3D>>(f, &b.support_node)
+        && let Some((end, bone)) = crate::figure_held::fore_end(
+            node.instance_id(),
+            vec(f, &b.support_node_offset),
+            &skeleton,
+        )
+    {
+        point = bone.map_or(end, |bone| skeleton.get_bone_global_pose(bone) * end);
+    }
+    let on_node = point.is_finite();
+    if ask && !on_node {
+        point = if leaving {
+            free(&carry, &skeleton, space, size, swap)
+        } else if handed {
+            let local = vec(f, &b._support_local);
+            if local.is_finite() {
+                local
+            } else if skeleton.is_inside_tree() {
+                skeleton.get_global_transform().affine_inverse() * given
+            } else {
+                grip
+            }
+        } else {
+            grip
+        };
+        keep = point.is_finite() && swap < 0.3;
+    }
+    if !point.is_finite() && !handed && free_weight > 0.0 {
+        weight = free_weight;
+        point = free(&carry, &skeleton, space, size, swap);
+    }
+    Some(Aim {
+        skeleton,
+        carry,
+        space,
+        grip,
+        given,
+        point,
+        weight,
+        share,
+        reach,
+        reload,
+        two,
+        short,
+        leaving,
+        handed,
+        on_node,
+        keep,
+    })
 }

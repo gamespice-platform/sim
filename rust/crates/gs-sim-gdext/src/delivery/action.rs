@@ -289,6 +289,11 @@ impl GSSimDeliveryNode {
     fn in_lot(this: Gd<Self>, key: StringName) -> bool {
         choice::in_lot(&mut this.upcast(), &key)
     }
+    /// What a garage button or a key asks for, answered by this world without a bridge.
+    #[func(gd_self)]
+    fn take_action(this: Gd<Self>, key: StringName, args: VarDictionary) -> Variant {
+        act(&mut this.upcast(), &key, args)
+    }
     #[func(gd_self)]
     fn respawn(this: Gd<Self>, key: StringName) -> Variant {
         on_road(&mut this.upcast(), &key, "respawn", StringName::default())

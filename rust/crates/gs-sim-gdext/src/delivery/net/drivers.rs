@@ -478,6 +478,11 @@ pub(super) fn apply(bridge: &mut Obj, kind: i64, data: &VarDictionary) {
 }
 #[godot_api(secondary)]
 impl GSSimDeliveryTick {
+    /// A DRIVER body taken in by the client's [param bridge].
+    #[func]
+    fn take_driver(mut bridge: Obj, data: VarDictionary) {
+        apply_driver(&mut bridge, &data);
+    }
     #[func]
     fn driver_body(mut bridge: Obj, key: StringName) -> VarDictionary {
         body(&mut bridge, &key)

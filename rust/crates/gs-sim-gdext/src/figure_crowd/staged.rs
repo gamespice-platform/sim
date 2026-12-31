@@ -799,6 +799,22 @@ impl GSSimFigureSteps {
     pub(crate) fn figure_support(figure: Gd<Object>) {
         grip::support(&Kit::hooks(), &figure, None);
     }
+    /// Where [param figure]'s support hand is sent now, for checks and tools: `target` in skeleton space (not finite with
+    /// nothing to hold), `on_node` when that is the weapon's own fore-end node, `handed` while a handed-over grip is fresh,
+    /// and `reach`, the arm's weight.
+    #[func]
+    fn figure_grip(figure: Gd<Object>) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        let aim = grip::aim(&Kit::hooks(), &figure, 1.0, true);
+        out.set(
+            "target",
+            aim.as_ref().map_or(Vector3::INF, |aim| aim.point),
+        );
+        out.set("on_node", aim.as_ref().is_some_and(|aim| aim.on_node));
+        out.set("handed", aim.as_ref().is_some_and(|aim| aim.handed));
+        out.set("reach", aim.as_ref().map_or(0.0, |aim| aim.reach));
+        out
+    }
     #[func]
     pub(crate) fn figure_worn(figure: Gd<Object>) {
         pose::worn(&Kit::hooks(), &figure);

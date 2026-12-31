@@ -133,4 +133,9 @@ impl GSSimDeliveryTick {
     fn module_tick(mut module: Obj, delta: f64) {
         tick(&mut module, delta);
     }
+    /// The stand-ins brought to the quota now, for a check that cannot wait for the module's own clock.
+    #[func]
+    fn keep_bots(mut module: Obj) {
+        roster(&mut module);
+    }
 }

@@ -368,6 +368,11 @@ impl GSSimDeliveryTick {
     fn client_input(mut client: Obj, delta: f64) {
         physics(&mut client, delta);
     }
+    /// What the keys, the wheel and the touch pad ask of the walker now; the wheel's jump is used up by it.
+    #[func]
+    fn sample_walk(mut client: Obj) -> Option<Obj> {
+        intent(&mut client, false)
+    }
     #[func]
     fn driver_speed(mut client: Obj, me: Option<Obj>) -> f64 {
         me.map_or(0., |me| speed(&mut client, &me))

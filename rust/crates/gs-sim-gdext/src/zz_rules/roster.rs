@@ -149,3 +149,12 @@ pub(super) fn fill(module: &mut Obj) {
         bridge.call("remove_player", &vslice![session]);
     }
 }
+
+#[godot_api(secondary)]
+impl super::GSSimZzRules {
+    /// The stand-ins brought to the quota now, for a check that cannot wait for the module's own clock.
+    #[func]
+    fn fill_round(mut module: Obj) {
+        fill(&mut module);
+    }
+}
