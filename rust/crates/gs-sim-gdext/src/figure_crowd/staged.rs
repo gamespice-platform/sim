@@ -92,12 +92,20 @@ const CLIP_CROUCH: usize = 6;
 const CLIP_JUMP: usize = 8;
 const CLIP_FALL: usize = 9;
 const CLIP_LAND: usize = 10;
+const CLIP_DRIVE: usize = 14;
+const CLIP_SPRINT: usize = 17;
+const CLIP_SLIDE: usize = 18;
+const CLIP_ZOMBIE_IDLE: usize = 19;
+const CLIP_ZOMBIE_WALK: usize = 20;
 const CLIP_AIR_TUCK: usize = 21;
 
 names! {
-    _apply_support, _details, _mesh, _mind_told, _overlay_stopping, _regrip, _shrunk, _skeleton_up,
-    _step_join, _step_shut, _stop_time, _stride_for, _strides, _tell_sprint, _worn_step, crawl,
-    crouched, downed_clips, mesh, ready_pose, settle, side, step, stop_action, wall, wall_running,
+    _apply_support, _details, _machine, _mesh, _overlay_stopping, _regrip, _shrunk, _skeleton_up,
+    _step_join, _step_shut, _stop_time, _stride_for, _strides, _tell_sprint, _worn_step, air_grace,
+    brake_accel, crawl, crouched, downed_clips, emote_stows_gun, idle_clip_rate, jump_speed, land_stride_speed,
+    land_threshold, land_time, mesh, move_exit_speed, move_speed, ready_pose, run_clip_max_speed, run_exit_speed,
+    run_speed, settle, side, sprint_min_speed, sprint_speed, sprinting, start_run_accel, step, stop_action,
+    variation_seed, wall, wall_reach, wall_running, zombie_gait,
 }
 
 /// The clip names, made once.
@@ -227,12 +235,121 @@ fn count_action(k: &Kit, f: &mut Script, delta: f64) {
     }
 }
 
-/// The bits the mind is stepped with. A figure whose settings changed tells its mind in script.
+/// Hands the mind the settings it decides by, after one of them changed.
+fn tell_tune(k: &Kit, f: &mut Script, mind: &mut Gd<GSSimFigureMind>) {
+    let (b, n) = (&k.b, &k.n);
+    put(f, &b._mind_tune, false);
+    let mut values = vec![
+        real(f, &b.height),
+        real(f, &n.sprint_speed),
+        real(f, &n.run_clip_max_speed),
+        real(f, &n.wall_reach),
+        field::<i64>(f, &b.floor_mask).unwrap_or(1) as f64,
+    ];
+    if let Some(machine) = part(f, &n._machine) {
+        values.extend(
+            [
+                &n.run_speed,
+                &n.run_exit_speed,
+                &n.move_speed,
+                &n.move_exit_speed,
+                &n.air_grace,
+                &n.jump_speed,
+                &n.land_time,
+                &n.land_threshold,
+            ]
+            .map(|name| real(&machine, name)),
+        );
+        values.push(real(f, &n.land_stride_speed));
+    }
+    let seed = part(f, &b.secondary)
+        .and_then(|second| field::<i64>(&second, &n.variation_seed))
+        .unwrap_or_default();
+    let spread = (seed as f64 * 0.618034).rem_euclid(1.0);
+    let mut mind = mind.bind_mut();
+    mind.tune(PackedFloat64Array::from(values));
+    mind.gait(
+        real(f, &n.start_run_accel),
+        real(f, &n.brake_accel),
+        real(f, &n.sprint_min_speed),
+    );
+    mind.idle_rate(real(f, &n.idle_clip_rate) * (0.85 + 0.3 * spread));
+}
+
+/// The figure's switches as `GSHumanoidNativeMind.Flag` bits.
+fn mind_bits(k: &Kit, f: &Script) -> i64 {
+    let (b, n) = (&k.b, &k.n);
+    let (downed, seated, driving) = (yes(f, &b.downed), yes(f, &b.seated), yes(f, &b.driving));
+    let acting = !empty(f, &b.action);
+    let clip = field::<StringName>(f, &b.clip).unwrap_or_default();
+    let sprint = &k.clips.all[CLIP_SPRINT];
+    let sprints = clip == *sprint
+        || k.clips
+            .sided
+            .iter()
+            .any(|(at, left, right)| *at == CLIP_SPRINT && (*left == clip || *right == clip));
+    // An emote puts the gun on the back, so neither hand holds it through the gesture.
+    let slung = yes(f, &n.emote_stows_gun)
+        && field::<i64>(f, &b.hold) == Some(HOLD_GUN)
+        && acting
+        && !(downed || seated || driving)
+        && part(f, &b._own).is_some_and(|own| field::<i64>(&own, &b.mode) == Some(OWN_THIRD));
+    let mut on = vec![
+        (0, downed),
+        (1, yes(f, &b.propped)),
+        (2, seated),
+        (3, driving),
+        (4, yes(f, &n.sprinting)),
+        (5, yes(f, &n.zombie_gait)),
+        (6, !empty(f, &b.overlay)),
+        (7, yes(f, &b._overlay_loop)),
+        (8, acting),
+        (9, !empty(f, &b._action_full)),
+        (10, sprints),
+        (19, slung),
+    ];
+    if let Some(anim) = field::<Gd<AnimationPlayer>>(f, &b._anim) {
+        let has = |clip: usize| anim.has_animation(&k.clips.all[clip]);
+        on.extend([
+            (11, true),
+            (12, has(CLIP_DRIVE)),
+            (13, has(CLIP_SLIDE)),
+            (14, has(CLIP_ZOMBIE_IDLE)),
+            (15, has(CLIP_ZOMBIE_WALK)),
+            (16, has(CLIP_SPRINT)),
+            (17, true),
+            (18, has(CLIP_AIR_TUCK)),
+        ]);
+    }
+    on.iter()
+        .fold(0, |bits, (bit, set)| bits | i64::from(*set) << bit)
+}
+
+/// Tells the mind what changed since its last step.
+fn tell_mind(k: &Kit, f: &mut Script) {
+    let (tune, flags) = (yes(f, &k.b._mind_tune), yes(f, &k.b._mind_flags));
+    if !tune && !flags {
+        return;
+    }
+    let Some(mut mind) = field::<Gd<GSSimFigureMind>>(f, &k.b._mind) else {
+        return;
+    };
+    if tune {
+        tell_tune(k, f, &mut mind);
+    }
+    if flags {
+        put(f, &k.b._mind_flags, false);
+        let hold = field(f, &k.b.hold).unwrap_or_default();
+        let bits = mind_bits(k, f);
+        if let Some(clips) = field::<AnyDictionary>(f, &k.n.downed_clips) {
+            mind.bind_mut().flags(hold, bits, clips);
+        }
+    }
+}
+
+/// The bits the mind is stepped with.
 fn told_bits(k: &Kit, f: &Script) -> i64 {
     let b = &k.b;
-    if yes(f, &b._mind_tune) || yes(f, &b._mind_flags) {
-        return call(f, &k.n._mind_told, &[]).try_to().unwrap_or(0);
-    }
     let mut bits = if in_tree(f) { IN_TREE } else { 0 };
     let finite = |of: &Script, name: &StringName| {
         field::<Vector3>(of, name).is_some_and(|at| at.is_finite())
@@ -535,6 +652,7 @@ fn opened(this: &Gd<GSSimFigureSteps>, k: &Kit, f: &mut Script, out: &[f64], liv
 /// Steps one figure's mind and opens it.
 fn think(this: &Gd<GSSimFigureSteps>, k: &Kit, f: &mut Script, live: &mut VarArray) {
     let slot = field::<i64>(f, &k.b._step_slot).unwrap_or(-1);
+    tell_mind(k, f);
     let row = [
         slot as f64,
         real(f, &k.b._st_delta),

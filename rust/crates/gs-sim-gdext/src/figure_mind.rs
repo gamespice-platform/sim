@@ -120,7 +120,7 @@ impl GSSimFigureMind {
     /// mask, then `GSAnimationLocomotion`'s run, run exit, move and move exit speeds, air grace, jump
     /// speed, land time, land threshold and land stride speed. A shorter list changes nothing.
     #[func]
-    fn tune(&mut self, values: PackedFloat64Array) {
+    pub(crate) fn tune(&mut self, values: PackedFloat64Array) {
         crate::calls::hit("GSSimFigureMind.tune");
         let &[
             height,
@@ -163,7 +163,7 @@ impl GSSimFigureMind {
 
     /// How fast the standing and crouched idle clips play; 0 (the start) is the authored once a second.
     #[func]
-    fn idle_rate(&mut self, rate: f64) {
+    pub(crate) fn idle_rate(&mut self, rate: f64) {
         crate::calls::hit("GSSimFigureMind.idle_rate");
         if rate.is_finite() {
             self.mind.idle_rate = rate.clamp(0.0, 4.0);
@@ -174,7 +174,7 @@ impl GSSimFigureMind {
     /// (m/s2) goes straight into the run or the sprint; slowing by more than [param brake] (m/s2) keeps a sprint
     /// until the run's exit speed, not flashing the run; below [param sprint_min] (m/s) the game's `sprinting` alone is not drawn as a sprint.
     #[func]
-    fn gait(&mut self, start_accel: f64, brake: f64, sprint_min: f64) {
+    pub(crate) fn gait(&mut self, start_accel: f64, brake: f64, sprint_min: f64) {
         crate::calls::hit("GSSimFigureMind.gait");
         self.mind.gait = Gait {
             start_accel,
@@ -186,7 +186,7 @@ impl GSSimFigureMind {
     /// The figure's switches: [param hold] as `GSHumanoidFigure.Hold`, [param bits] as
     /// `GSHumanoidNativeMind`'s flag constants, and [param downed_clips] read when it is downed.
     #[func]
-    fn flags(&mut self, hold: i64, bits: i64, downed_clips: AnyDictionary) {
+    pub(crate) fn flags(&mut self, hold: i64, bits: i64, downed_clips: AnyDictionary) {
         crate::calls::hit("GSSimFigureMind.flags");
         let on = |bit: u32| bits & (1 << bit) != 0;
         self.mind.flags = Flags {
