@@ -3,6 +3,8 @@
 //! forearms. The kill view's arms go through the same layer and cuff steps ([`Dress`]). Nothing is bound across a
 //! script call.
 
+mod cuff;
+mod fallback;
 use crate::killview_roster::names;
 use crate::roster_tick::field;
 use crate::view_follow::{GSSimViewFollow, holding, model_of};
@@ -111,13 +113,7 @@ fn turn_cuff(
     }
     let mut cuff = bones.find_bone("Cuff");
     if cuff < 0 {
-        // Once per built hand: the wrist joint is made and weighted by the script.
-        cuff = script
-            .clone()
-            .call(&n._fit, &[mesh.to_variant(), bones.to_variant()])
-            .try_to::<i32>()
-            .ok()
-            .filter(|&bone| bone >= 0)?;
+        cuff = cuff::fit(script, &mesh, &mut bones)?;
     }
     let frame = hand.get_global_transform();
     // A throw scales the hand to nothing: there is no frame to turn the cuff in, and orthonormalizing it panics.
@@ -188,13 +184,7 @@ impl GSSimFcArms {
         let camera =
             field::<Script>(&host, &n.body).and_then(|body| field::<Script>(&body, &n.camera));
         if let Some(mut fallback) = field::<Script>(&host, &n.fallback) {
-            let args = [
-                arms.to_variant(),
-                model.to_variant(),
-                camera.to_variant(),
-                depth.to_variant(),
-            ];
-            if !fallback.call(&n.tick, &args).try_to().unwrap_or(false) {
+            if !fallback::tick(&mut fallback, &arms, &model, &camera, depth) {
                 return false;
             }
         }

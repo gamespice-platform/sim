@@ -2,6 +2,7 @@
 //! the game's tuning statics by name and writes what the arms draw from. `GSSimViewArmsGuard` watches that they draw.
 
 mod grip;
+mod reached;
 use crate::mesh_bounds::measure;
 use crate::vehicle_game::{float, num, object};
 use crate::view_magazine::{self, MagazineHand};
@@ -83,7 +84,7 @@ fn aim_of(model: &mut Gd<Object>) -> f64 {
 }
 
 pub(crate) fn holding(host: &Gd<Object>, arms: &Gd<Object>) -> bool {
-    flag(arms, "shown") && object(host, "_grip").is_some_and(|mut g| yes(&mut g, "is_valid"))
+    flag(arms, "shown") && object(host, "_grip").is_some_and(|mut g| reached::valid(&mut g))
 }
 
 fn world(node: &Gd<Node3D>) -> Transform3D {
@@ -198,7 +199,7 @@ impl GSSimViewFollow {
         let (Some(mut grip), Some(arms)) = (object(&host, "_grip"), object(&host, "arms")) else {
             return;
         };
-        let two = yes(&mut grip, "is_two_hand");
+        let two = reached::two(&mut grip);
         grip.set("grip", &at.to_variant());
         if two {
             grip.set("support", &fore.to_variant());
@@ -213,9 +214,7 @@ impl GSSimViewFollow {
         grip.set("bounds", &bounds.to_variant());
         self.fit_fingers(&arms, grip.clone(), kind, model.clone());
         if two {
-            let magazine = model.clone().is_some_and(|mut m| {
-                m.has_method("support_holds_magazine") && yes(&mut m, "support_holds_magazine")
-            });
+            let magazine = model.clone().is_some_and(|mut m| view_magazine::held(&mut m));
             let delta = node.get_process_delta_time();
             let coming = model
                 .clone()
@@ -297,7 +296,10 @@ impl GSSimViewFollow {
             flag(&fields, "_has_min_depth"),
             flag(&fields, "_has_draw_depth"),
         );
-        let alive = yes(&mut body, "is_alive");
+        #[cfg(feature="motor")]
+        let alive = crate::fc_tick::who::living(&mut body);
+        #[cfg(not(feature="motor"))]
+        let alive = yes(&mut body,"is_alive");
         let shows = model.clone().is_some_and(|mut m| {
             flag(&m, "visible")
                 && !crate::view_frame::arms_hidden(&m)
@@ -349,10 +351,7 @@ impl GSSimViewFollow {
         let whole = |of: &Gd<Object>, name: &str| of.get(name).try_to::<i64>().unwrap_or(0);
         let id =
             |of: &Gd<Object>, name: &str| object(of, name).map_or(0, |o| o.instance_id().to_i64());
-        let rule = object(host, "rules")
-            .filter(|r| r.has_method("rule"))
-            .and_then(|mut r| num(&r.call("rule", &["fp_arms".to_variant()])))
-            .unwrap_or(0.0);
+        let rule = reached::rule(host);
         let sides = self.bodies.as_ref();
         let mut hash = std::hash::DefaultHasher::new();
         [
@@ -613,9 +612,14 @@ pub(crate) fn bounds_of(mut model: Gd<Object>, mut boxes: VarDictionary) -> Opti
 
 /// The firing hand's own axes while it works a turn-bolt, in `anchor`'s frame.
 fn bolt_axes(mut model: Gd<Object>, anchor: &Gd<Node3D>) -> Option<(Vector3, Vector3)> {
-    let mut read = |name: &str| model.call(name, &[]).try_to::<Vector3>().ok();
-    let forward = read("bolt_hand_forward").filter(|f| f.is_finite())?;
-    let up = read("bolt_hand_up")?;
+    static MODEL:crate::stock::Stock = crate::stock::Stock::new("aw_view_model_hands.gd",&["bolt_hand_forward","bolt_hand_up"]);
+    let (forward,up) = if MODEL.extends(&model) && MODEL.own(&model)==0 {
+        (model.get("_bolt_fwd").try_to::<Vector3>().ok()?,model.get("_bolt_up").try_to::<Vector3>().ok()?)
+    } else {
+        let mut read = |name: &str| model.call(name, &[]).try_to::<Vector3>().ok();
+        (read("bolt_hand_forward")?,read("bolt_hand_up")?)
+    };
+    if !forward.is_finite() { return None; }
     let to_anchor = turn(anchor.get_global_basis()).inverse();
     Some((
         (to_anchor * forward).normalized_or_zero(),
@@ -671,7 +675,7 @@ impl GSSimViewArmsGuard {
     /// One frame of `arms`, whose figure is `fig`: 0 they draw, 1 they do not yet, 2 they have not for `after` frames
     /// (counted again from here), 3 they draw but `plain` copies must be made first ([method set_plain]).
     #[func]
-    fn guard(
+    pub(crate) fn guard(
         &mut self,
         arms: Gd<Node>,
         fig: Option<Gd<Object>>,
@@ -704,7 +708,12 @@ impl GSSimViewArmsGuard {
 
     /// Takes the copies [method guard] asked for, at this frame's depth and eye.
     #[func]
-    fn set_plain(&mut self, materials: Array<Gd<ShaderMaterial>>, depth: f64, eye: Vector3) {
+    pub(crate) fn set_plain(
+        &mut self,
+        materials: Array<Gd<ShaderMaterial>>,
+        depth: f64,
+        eye: Vector3,
+    ) {
         crate::calls::hit("GSSimViewArmsGuard.set_plain");
         self.plain = materials.iter_shared().collect();
         self.dress(depth, eye);
@@ -712,7 +721,7 @@ impl GSSimViewArmsGuard {
 
     /// The arms were built again: their copies are made again too.
     #[func]
-    fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         crate::calls::hit("GSSimViewArmsGuard.reset");
         self.key = (0, 0);
     }
@@ -729,6 +738,15 @@ impl GSSimViewArmsGuard {
 
 fn drawn_mesh(fig: Option<Gd<Object>>) -> Option<Gd<MeshInstance3D>> {
     let mut fig = fig.filter(|f| flag(f, "from_art"))?;
+    static FIGURE: crate::stock::Stock =
+        crate::stock::Stock::new("gs_humanoid_figure.gd", &["skeleton", "mesh"]);
+    if FIGURE.extends(&fig) && FIGURE.own(&fig) == 0 {
+        if fig.get("_skeleton").is_nil() {
+            return None;
+        }
+        let mesh = fig.get("_mesh").try_to::<Gd<MeshInstance3D>>().ok()?;
+        return (mesh.get_mesh()?.get_surface_count() > 0).then_some(mesh);
+    }
     fig.call("skeleton", &[])
         .try_to::<Option<Gd<Object>>>()
         .ok()

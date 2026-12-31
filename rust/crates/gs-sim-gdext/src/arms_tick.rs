@@ -2,6 +2,7 @@
 //! keeps its settings and its state as script fields, so tools and hosts read them as before; only one-time work (the fit,
 //! the bone tables, a clip's trunk) is asked of the script.
 
+mod bind;
 use crate::arms::{GSSimViewArms, pxf, v3};
 use crate::arms_hands::hold;
 use crate::arms_pass::engine_v;
@@ -393,11 +394,7 @@ impl Grip {
         if bounds.has_volume() || read(&self.of, &k.measured) {
             return bounds;
         }
-        self.of
-            .clone()
-            .call(&k.bounds_local, &[])
-            .try_to()
-            .unwrap_or(bounds)
+        bind::bounds(&self.of, bounds)
     }
 }
 
@@ -757,9 +754,7 @@ impl Tick {
         if held::<Skeleton3D>(&self.node, &k.trunk_skeleton).as_ref() != Some(skeleton)
             || self.node.get(&k.trunk_clip) != figure.get(&k.clip)
         {
-            // Once per clip: the script measures the clip's trunk and hands it to this class.
-            self.node
-                .call(&k.trunk_bind, &[skeleton.to_variant(), figure.to_variant()]);
+            bind::trunk(&mut self.node, skeleton, figure);
         }
         rig.clone().bind_mut().trunk_hold(skeleton.clone(), hold);
     }
@@ -792,8 +787,7 @@ impl Tick {
             return;
         }
         if ints(&self.node, &k.right).is_empty() {
-            self.node
-                .call(&k.bind_reach, &[skeleton.to_variant(), figure.to_variant()]);
+            bind::reach(&mut self.node, skeleton, figure);
         }
         let bones: PackedInt32Array = read(&self.node, &k.pass_bones);
         if bones.len() != 6 {
@@ -1238,7 +1232,14 @@ impl Tick {
         if (over > 0.0) != self.on(&k.hand_too_big) {
             let most = self.real(&k.hand_life).max(over);
             self.set(&k.hand_life, most);
-            self.node.call(&k.report_size, &[(over > 0.0).to_variant()]);
+            static ARMS: crate::stock::Stock =
+                crate::stock::Stock::new("gs_player_view_arms.gd", &["_report_size"]);
+            if ARMS.extends(&self.node) && ARMS.own(&self.node) == 0 {
+                self.set(&k.hand_too_big, over > 0.0);
+                self.set(&k.hand_life, 0.0);
+            } else {
+                self.node.call(&k.report_size, &[(over > 0.0).to_variant()]);
+            }
         } else {
             self.set(&k.hand_life, 0.0);
         }
@@ -1395,7 +1396,7 @@ impl GSSimViewArms {
         t.set(&k.ticks, ticks);
         t.advance_sway(&mut figure, speed, delta);
         if !t.on(&k.fitted) && ticks >= FIT_TICKS && t.node.is_inside_tree() {
-            t.node.call(&k.fit, &[]);
+            bind::fit(&mut t.node);
         }
         // An arms node made by the host's own factory has no figure's skeleton to pose.
         let skeleton = if own & 2 == 0 {
