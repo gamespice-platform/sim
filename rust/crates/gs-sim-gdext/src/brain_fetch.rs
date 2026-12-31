@@ -75,7 +75,7 @@ impl GSSimBotMind {
         };
         let asked = &e.asked;
         let ask = || {
-            let answer: VarArray = asked.call(&[]).try_to().unwrap_or_default();
+            let answer: VarArray = crate::gs_bot::sync::pickup_answer(asked);
             let mine: PackedFloat64Array = answer
                 .get(0)
                 .and_then(|v| v.try_to().ok())
@@ -102,7 +102,7 @@ impl GSSimBotMind {
     /// dictionary, and the world's line of sight.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn set_fetch(
+    pub(crate) fn set_fetch(
         &mut self,
         on: bool,
         through: bool,
@@ -127,7 +127,7 @@ impl GSSimBotMind {
     /// The weapons lying about, `GSBotWorld.drop_table`'s columns; call it when they changed.
     /// False, with an empty floor, when the columns do not match.
     #[func]
-    fn floor_load(
+    pub(crate) fn floor_load(
         &mut self,
         ids: PackedInt64Array,
         at: PackedVector3Array,
@@ -143,7 +143,7 @@ impl GSSimBotMind {
     /// when use was pressed (under 0: not yet), the last step and the next look, then the drops
     /// left alone and until when. False, with nothing changed, for rows of another length.
     #[func]
-    fn fetch_load(
+    pub(crate) fn fetch_load(
         &mut self,
         goal: i64,
         marks: PackedFloat64Array,

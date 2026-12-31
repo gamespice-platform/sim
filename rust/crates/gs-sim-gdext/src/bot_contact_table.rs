@@ -151,7 +151,7 @@ impl GSSimBotContactTable {
     }
 
     #[func(gd_self)]
-    fn live_enemy(this: Table, row: i64, me: Gd<Object>) -> bool {
+    pub(crate) fn live_enemy(this: Table, row: i64, me: Gd<Object>) -> bool {
         KEYS.with(|k| {
             let Ok(i) = usize::try_from(row) else {
                 return false;

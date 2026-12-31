@@ -214,11 +214,61 @@ fn roam_args(w: Rest, out: &Obj) -> [Variant; 6] {
     ]
 }
 
+fn fetch(k: &Names, brain: &mut Obj, w: Rest, out: &mut Obj) -> bool {
+    static FETCH: Stock = Stock::new("gs_bot_brain.gd", &["_fetch"]);
+    if FETCH.own(brain) != 0 {
+        return brain.call(&k.fetch, &roam_args(w, out)).booleanize();
+    }
+    if read::<bool>(brain, &k.floor_looked) {
+        return false;
+    }
+    let Some(mut world) = w.t.world.clone() else {
+        return false;
+    };
+    let Some(mut mind) = held::<GSSimBotMind>(brain, &k.mind) else {
+        return false;
+    };
+    let Some(pickup) = held::<Object>(brain, &StringName::from("pickup")) else {
+        return false;
+    };
+    static PICKUP: Stock = Stock::new("gs_bot_pickup.gd", &["step"]);
+    if !PICKUP.extends(&pickup) || PICKUP.own(&pickup) != 0 {
+        return brain.call(&k.fetch, &roam_args(w, out)).booleanize();
+    }
+    if !sync::fetch_ready(brain, w.t.me, &mut world, w.p) {
+        return false;
+    }
+    let since = finish::since(brain);
+    let result = mind.bind_mut().fetch(w.eye(), w.here(k), w.t.now);
+    finish::timed(brain, 22, since);
+    let Some(plan) = result else {
+        return false;
+    };
+    let at = crate::brain::gv(plan.at);
+    write(out, &k.state, StringName::from("pickup"));
+    stock_look(
+        k,
+        brain,
+        w.eye(),
+        Vector2::ZERO,
+        LOOK_POINT,
+        at + Vector3::UP * 0.2,
+        w.dt,
+    );
+    let direction = if plan.press {
+        out.set("use", &true.to_variant());
+        Vector2::ZERO
+    } else {
+        toward(k, brain, w.t, at)
+    };
+    set_move(k, brain, out, direction);
+    true
+}
 fn stock_roam(k: &Names, brain: &mut Obj, w: Rest, out: &mut Obj) -> Option<()> {
     write(out, &k.state, StringName::from("roam"));
     let mut goal: Obj = held(brain, &k.goal)?;
     let urgent = read::<bool>(&goal, &k.urgent);
-    if !urgent && brain.call(&k.fetch, &roam_args(w, out)).booleanize() {
+    if !urgent && fetch(k, brain, w, out) {
         return Some(());
     }
     let dest: Vector3 = read(&goal, &k.dest);
@@ -421,10 +471,77 @@ fn prey(k: &Names, brain: &mut Obj, t: &Think, mind: &Gd<GSSimBotMind>, here: Ve
             return at;
         }
     }
-    brain
-        .call(&k.nearest_enemy, &[t.me.to_variant(), t.world()])
-        .try_to()
-        .unwrap_or(Vector3::INF)
+    static SEARCH: Stock = Stock::new("gs_bot_brain.gd", &["_nearest_enemy"]);
+    if SEARCH.own(brain) != 0 {
+        return brain.call(&k.nearest_enemy, vslice![t.me, t.world()]).to();
+    }
+    let Some(mut world) = t.world.clone() else {
+        return Vector3::INF;
+    };
+    let mut best = Vector3::INF;
+    let mut distance = f32::INFINITY;
+    if let Some(table) = super::world::table(&mut world) {
+        let positions = table.get("positions").to::<PackedVector3Array>();
+        let ids = table.get("ids").to::<PackedInt64Array>();
+        let flags = table.get("flags").to::<PackedInt32Array>();
+        let teams = table.get("teams").to::<PackedInt32Array>();
+        let our_id = read::<i64>(t.me, &k.id);
+        let our_team = read::<i64>(t.me, &k.team);
+        for (i, &at) in positions.as_slice().iter().enumerate() {
+            let side = i64::from(teams.get(i).unwrap_or_default());
+            if flags.get(i).unwrap_or_default() & 1 == 0
+                || ids.get(i) == Some(our_id)
+                || our_team != 0 && side == our_team
+            {
+                continue;
+            }
+            let d = at.distance_squared_to(here);
+            if d < distance {
+                distance = d;
+                best = at;
+            }
+        }
+        return best;
+    }
+    static WORLD: Stock = Stock::new("gs_bot_world.gd", &["contacts"]);
+    static CONTACT: Stock = Stock::new("gs_bot_contact.gd", &["is_enemy"]);
+    let contacts = if WORLD.own(&world) != 0 {
+        world.call("contacts", &[])
+    } else {
+        let ask = world.get("contacts_fn").to::<Callable>();
+        if !ask.is_valid() {
+            return best;
+        }
+        ask.callv(&varray![])
+    };
+    let Ok(contacts) = contacts.try_to::<godot::builtin::AnyArray>() else {
+        return best;
+    };
+    for entry in contacts.iter_shared() {
+        let Ok(other) = entry.try_to::<Obj>() else {
+            continue;
+        };
+        if !other.get("alive").booleanize() {
+            continue;
+        }
+        let enemy = if CONTACT.own(t.me) != 0 {
+            t.me.clone().call("is_enemy", vslice![other]).booleanize()
+        } else {
+            let team = read::<i64>(t.me, &k.team);
+            t.me.get(&k.id) != other.get(&k.id)
+                && (team == 0 || t.me.get(&k.team) != other.get(&k.team))
+        };
+        if !enemy {
+            continue;
+        }
+        let at = read::<Vector3>(&other, &k.position);
+        let d = at.distance_squared_to(here);
+        if d < distance {
+            distance = d;
+            best = at;
+        }
+    }
+    best
 }
 
 /// `GSBotBrain._toward`: the flat way to `goal` along the world's route, by name when the class has its own.

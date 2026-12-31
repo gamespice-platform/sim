@@ -219,7 +219,18 @@ fn errand(k: &Names, brain: &mut Obj, events: i64, what: i64, now: f64) {
 /// `GSBotPickup.cancel`; by name while a mind still holds the errand.
 fn cancel(k: &Names, pickup: &mut Obj) {
     if pickup.get(&k.errand_mind).object_id().is_some() {
-        pickup.call(&k.cancel, &[]);
+        static PICKUP: crate::stock::Stock =
+            crate::stock::Stock::new("gs_bot_pickup.gd", &["cancel"]);
+        if PICKUP.extends(pickup)
+            && PICKUP.own(pickup) == 0
+            && let Ok(mut native) = pickup
+                .get(&k.errand_mind)
+                .try_to::<Gd<crate::brain::GSSimBotMind>>()
+        {
+            native.bind_mut().errand.plan.cancel();
+        } else {
+            pickup.call(&k.cancel, &[]);
+        }
         return;
     }
     write(pickup, &k.errand, -1i64);

@@ -542,12 +542,20 @@ pub(crate) fn walk_ready(brain: &mut Obj, world: &Obj, team: Variant) -> bool {
 
 /// `GSBotPickup.plain`.
 fn pickup_plain(k: &Names, pickup: &mut Obj) -> bool {
-    match read::<i64>(pickup, &k.plain_is) {
-        known if known < 0 => yes(pickup, &k.plain, &[]),
-        known => known == 1,
+    static STOCK: Stock = Stock::new("gs_bot_pickup.gd", &["plain"]);
+    let known = read::<i64>(pickup, &k.plain_is);
+    if known >= 0 {
+        return known == 1;
     }
+    if !STOCK.extends(pickup) || STOCK.own(pickup) != 0 {
+        return yes(pickup, &k.plain, &[]);
+    }
+    let plain = pickup
+        .get_script()
+        .is_some_and(|script| script.get_base_script().is_none());
+    write(pickup, &k.plain_is, i64::from(plain));
+    plain
 }
-
 /// `GSBotBrain._fetch_ready`: whether the mind may look the floor over in this think.
 pub(crate) fn fetch_ready(brain: &mut Obj, me: &Obj, world: &mut Obj, p: &Obj) -> bool {
     with(|k| {
@@ -572,12 +580,32 @@ pub(crate) fn fetch_ready(brain: &mut Obj, me: &Obj, world: &mut Obj, p: &Obj) -
             let Ok(Some(table)) = table.try_to::<Option<Obj>>() else {
                 return false;
             };
-            if floor_in_sync(k, brain, &table)
-                && errand_in_sync(k, brain, &pickup)
-                && errand_held(k, brain, &mut pickup, me, world)
-            {
-                return true;
+            if !errand_in_sync(k, brain, &pickup) {
+                let Some(mut mind) = held::<crate::brain::GSSimBotMind>(brain, &k.mind) else {
+                    return false;
+                };
+                let Some(settings) = held::<Object>(brain, &k.settings) else {
+                    return false;
+                };
+                let get = |field: &str| crate::game_frame::num(p, field);
+                let hold = crate::game_frame::num(&pickup, "hold_time");
+                let ask = Callable::from_object_method(&pickup, "_asked");
+                mind.bind_mut().set_fetch(
+                    get("pickup_weapons") >= 0.5,
+                    get("through_walls") >= 0.5,
+                    get("replan_every"),
+                    get("pickup_range"),
+                    get("reaction"),
+                    hold,
+                    ask,
+                );
+                brain.set(&k.errand_mind, &mind.to_variant());
+                brain.set(&k.errand_pickup, &pickup.to_variant());
+                brain.set(&k.errand_settings, &settings.to_variant());
+                brain.set(&k.errand_rev, &settings.get(&k.revision));
+                write(brain, &k.errand_hold, hold);
             }
+            return errand(brain, me, world, &table.to_variant());
         }
         let args = [me.to_variant(), world.to_variant(), p.to_variant()];
         yes(brain, &k.fetch_ready, &args)
@@ -629,9 +657,34 @@ pub(crate) fn errand(brain: &mut Obj, me: &Obj, world: &Obj, table: &Variant) ->
         let Ok(Some(table)) = table.try_to::<Option<Obj>>() else {
             return false;
         };
-        let stock = BRAIN.own(brain) & FLOOR == 0 && floor_in_sync(k, brain, &table);
-        if !stock && !yes(brain, &k.floor_sync, &[table.to_variant()]) {
-            return false;
+        if BRAIN.own(brain) & FLOOR != 0 {
+            if !yes(brain, &k.floor_sync, vslice![table]) {
+                return false;
+            }
+        } else if !floor_in_sync(k, brain, &table) {
+            let Some(mut mind) = held::<crate::brain::GSSimBotMind>(brain, &k.mind) else {
+                return false;
+            };
+            brain.set(&k.floor_mind, &Variant::nil());
+            if !mind.bind_mut().floor_load(
+                table.get("ids").to(),
+                table.get("at").to(),
+                table.get("rows").to(),
+            ) {
+                return false;
+            }
+            brain.set(&k.floor_mind, &mind.to_variant());
+            let packed = table.get(&k.packed);
+            brain.set(&k.floor_packed, &packed);
+            brain.set(
+                &k.floor_table,
+                &if packed.is_nil() {
+                    table.to_variant()
+                } else {
+                    Variant::nil()
+                },
+            );
+            brain.set(&k.floor_version, &table.get(&k.version));
         }
         let Some(mut pickup) = held::<Object>(brain, &k.pickup) else {
             return false;
@@ -639,8 +692,46 @@ pub(crate) fn errand(brain: &mut Obj, me: &Obj, world: &Obj, table: &Variant) ->
         if pickup_plain(k, &mut pickup) && errand_held(k, brain, &mut pickup, me, world) {
             return true;
         }
-        let args = [brain.get(&k.mind), me.to_variant(), world.to_variant()];
-        yes(&mut pickup, &k.hand_to, &args)
+        static PICKUP: Stock = Stock::new("gs_bot_pickup.gd", &["_hand_to"]);
+        if !PICKUP.extends(&pickup) || PICKUP.own(&pickup) != 0 {
+            return yes(
+                &mut pickup,
+                &k.hand_to,
+                vslice![brain.get(&k.mind), me, world],
+            );
+        }
+        let Some(mut mind) = held::<crate::brain::GSSimBotMind>(brain, &k.mind) else {
+            return false;
+        };
+        if pickup.get(&k.held_by) != mind.to_variant() {
+            if !pickup.get(&k.held_by).is_nil() {
+                pickup.call("_take", &[]);
+            }
+            let marks = PackedFloat64Array::from(
+                ["_noticed_at", "_pressed_at", "_last", "_look_next"]
+                    .map(|name| crate::game_frame::num(&pickup, name)),
+            );
+            let mut ids = PackedInt64Array::new();
+            let mut until = PackedFloat64Array::new();
+            for (id, time) in pickup.get("_skip").to::<VarDictionary>().iter_shared() {
+                ids.push(id.to());
+                until.push(crate::game_frame::float(&time));
+            }
+            if !mind
+                .bind_mut()
+                .fetch_load(pickup.get("_goal").to(), marks, ids, until)
+            {
+                return false;
+            }
+            pickup.set(&k.held_by, &mind.to_variant());
+        }
+        pickup.set(&k.me, &me.to_variant());
+        let known = held::<godot::classes::WeakRef>(&pickup, &k.world_ref);
+        if known.is_none_or(|r| r.get_ref() != world.to_variant()) {
+            let reference = godot::global::weakref(&world.to_variant());
+            pickup.set(&k.world_ref, &reference.to_variant());
+        }
+        true
     })
 }
 
@@ -769,4 +860,38 @@ pub(crate) fn log_script() -> Option<Obj> {
     godot::classes::ResourceLoader::singleton()
         .load(&path)
         .map(|script| script.upcast::<Object>())
+}
+
+pub(crate) fn pickup_answer(ask: &Callable) -> VarArray {
+    static PICKUP: Stock = Stock::new("gs_bot_pickup.gd", &["_asked"]);
+    let Some(pickup) = ask
+        .object()
+        .filter(|p| PICKUP.extends(p) && PICKUP.own(p) == 0)
+    else {
+        return ask.call(&[]).try_to().unwrap_or_default();
+    };
+    let Some(me) = crate::game_frame::obj(&pickup, "_me") else {
+        return VarArray::new();
+    };
+    let Ok(weak) = pickup.get("_world").try_to::<Gd<godot::classes::WeakRef>>() else {
+        return VarArray::new();
+    };
+    let Ok(mut world) = weak.get_ref().try_to::<Obj>() else {
+        return VarArray::new();
+    };
+    let mut mine = PackedFloat64Array::new();
+    for (slot, row) in me.get("loadout").to::<AnyDictionary>().iter_shared() {
+        if let (Ok(slot), Ok(held)) = (slot.try_to::<i64>(), row.try_to::<VarDictionary>()) {
+            mine.push(slot as f64);
+            mine.push(
+                held.get("value")
+                    .map_or(0., |v| crate::game_frame::float(&v)),
+            );
+            mine.push(
+                held.get("ammo")
+                    .map_or(1., |v| crate::game_frame::float(&v)),
+            );
+        }
+    }
+    varray![mine, super::world::sight(&mut world)]
 }

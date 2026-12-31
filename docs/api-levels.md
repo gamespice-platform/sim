@@ -833,3 +833,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 828 | Move navigation island probes, directed traversal and link filtering into Rust. |
 | 829 | Move muzzle tracking and impact retirement into native effects. |
 | 830 | Move peer admission, snapshot binding, schema and navigation completion into Rust. |
+| 831 | Move bot enemy selection, pickup planning, floor sync and loadout queries into Rust. |
