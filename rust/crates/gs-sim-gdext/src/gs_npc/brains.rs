@@ -47,6 +47,18 @@ pub(crate) fn of(npc: &Gd<Object>) -> Option<Gd<Object>> {
 /// Whether the brain wants its ticks counted for it: it paces and nobody drives it.
 pub(crate) fn wants_pace(npc: &Gd<Object>) -> bool {
     let Some(brain) = of(npc) else { return false };
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "crowd",
+        feature = "brain",
+        feature = "survivors",
+        feature = "threat"
+    ))]
+    if crate::zz::brains::is_zombie(&brain) && !crate::zz_own::says_again(&brain, &["paces"]) {
+        return KEYS.with(|k| held::<Object>(&brain, &k.drive).is_none());
+    }
     BASE.own(&brain) & PACES != 0
         && KEYS.with(|k| {
             brain.clone().call(&k.paces, &[]).booleanize()
@@ -56,6 +68,22 @@ pub(crate) fn wants_pace(npc: &Gd<Object>) -> bool {
 
 /// The brain's own counters: ticks since its last think, seconds owed, think every.
 pub(crate) fn pace_take(brain: &Gd<Object>) -> (i64, f64, i64) {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "crowd",
+        feature = "brain",
+        feature = "survivors",
+        feature = "threat"
+    ))]
+    if crate::zz::brains::is_zombie(brain) && !crate::zz_own::says_again(brain, &["_pace_take"]) {
+        return (
+            brain.get("_since_thought").to(),
+            brain.get("_owed_delta").to(),
+            brain.get("_every").to(),
+        );
+    }
     let c: VarArray = KEYS
         .with(|k| brain.clone().call(&k.pace_take, &[]))
         .try_to()
@@ -70,6 +98,22 @@ pub(crate) fn pace_take(brain: &Gd<Object>) -> (i64, f64, i64) {
 
 /// The counters handed back, so the brain counts on from them.
 pub(crate) fn pace_give(brain: &Gd<Object>, since: i64, owed: f64, every: i64) {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "crowd",
+        feature = "brain",
+        feature = "survivors",
+        feature = "threat"
+    ))]
+    if crate::zz::brains::is_zombie(brain) && !crate::zz_own::says_again(brain, &["_pace_give"]) {
+        let mut brain = brain.clone();
+        brain.set("_since_thought", &since.to_variant());
+        brain.set("_owed_delta", &owed.to_variant());
+        brain.set("_every", &every.to_variant());
+        return;
+    }
     KEYS.with(|k| {
         brain.clone().call(
             &k.pace_give,

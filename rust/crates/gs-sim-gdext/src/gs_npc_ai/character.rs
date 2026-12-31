@@ -348,3 +348,160 @@ impl GSSimNpcAiCharacter {
         should_fire(&who, seed)
     }
 }
+
+type Obj = Gd<Object>;
+
+fn duplicate(base: &Obj) -> Option<Obj> {
+    base.clone()
+        .try_cast::<godot::classes::Resource>()
+        .ok()?
+        .duplicate_ex()
+        .deep(true)
+        .done()
+        .map(|copy| copy.upcast())
+}
+
+fn apply(skill: &Obj, base: &Obj) -> Option<Obj> {
+    use crate::game_frame::num;
+    let mut out = duplicate(base)?;
+    let amount = num(skill, "skill");
+    let fraction = amount.abs().min(1.);
+    if fraction > 0. {
+        let mut class = crate::zz_tick::global("GSNpcAiCharacter")?;
+        let towards = class
+            .call(if amount > 0. { "nightmare" } else { "easy" }, &[])
+            .try_to::<Obj>()
+            .ok()?;
+        for field in [
+            "reaction_time",
+            "alertness",
+            "memory_time",
+            "aim_accuracy",
+            "aim_skill",
+            "view_turn_deg",
+            "view_factor",
+            "fire_throttle",
+            "tactics",
+        ] {
+            let value = num(base, field);
+            let target = num(&towards, field);
+            let better = if field == "reaction_time" {
+                target < value
+            } else {
+                target > value
+            };
+            if better == (amount > 0.) {
+                out.set(field, &(value + (target - value) * fraction).to_variant());
+            }
+        }
+    }
+    if num(base, "reaction_time") > 0. {
+        let value = (num(&out, "reaction_time") * num(skill, "reaction_scale"))
+            .max(num(skill, "reaction_min"));
+        out.set("reaction_time", &value.to_variant());
+    }
+    let humanise = num(skill, "humanise");
+    out.set(
+        "reaction_jitter",
+        &(num(base, "reaction_jitter") * humanise).to_variant(),
+    );
+    for (field, limit) in [
+        ("overshoot", 1.),
+        ("track_lag", 0.5),
+        ("strafe_jitter", 1.),
+        ("glance", 1.),
+        ("hesitate", 2.),
+        ("hurt_delay", 1.),
+    ] {
+        out.set(
+            field,
+            &(num(base, field) * humanise).clamp(0., limit).to_variant(),
+        );
+    }
+    Some(out)
+}
+
+fn seeded(brain: &mut Obj, npc: Option<&Obj>, base: &Obj) -> Option<Obj> {
+    static BRAIN: crate::stock::Stock =
+        crate::stock::Stock::new("gs_npc_ai_brain.gd", &["_seeded"]);
+    if BRAIN.own(brain) != 0 {
+        return brain.call("_seeded", vslice![base]).try_to().ok();
+    }
+    let seed = npc.map_or(0, |npc| npc.get("seed").to::<i64>());
+    if seed == 0 || base.get("seed_value").to::<i64>() > 1 {
+        return Some(base.clone());
+    }
+    static CHARACTER: crate::stock::Stock =
+        crate::stock::Stock::new("gs_npc_ai_character.gd", &["with_seed"]);
+    if !CHARACTER.extends(base) || CHARACTER.own(base) != 0 {
+        return base.clone().call("with_seed", vslice![seed]).try_to().ok();
+    }
+    let mut copy = duplicate(base)?;
+    copy.set("seed_value", &seed.to_variant());
+    Some(copy)
+}
+
+pub(super) fn refresh(brain: &Obj) {
+    use crate::game_frame::{num, obj};
+    let mut me = brain.clone();
+    let mut skill = obj(brain, "skill");
+    if skill.is_none()
+        && let Some(director) = obj(brain, "director")
+        && director.has_meta("gs_npc_ai_skill")
+    {
+        skill = director.get_meta("gs_npc_ai_skill").try_to().ok();
+        me.set("skill", &skill.to_variant());
+    }
+    let revision = skill
+        .as_ref()
+        .map_or(0, |skill| skill.get("revision").to::<i64>());
+    let changed = brain.get("character") != brain.get("_applied");
+    if !changed && revision == brain.get("_skill_revision").to::<i64>() {
+        return;
+    }
+    let npc = obj(brain, "npc");
+    let base = if changed {
+        let base = obj(brain, "character").and_then(|base| seeded(&mut me, npc.as_ref(), &base));
+        me.set("base_character", &base.to_variant());
+        base
+    } else {
+        obj(brain, "base_character")
+    };
+    me.set("_skill_revision", &revision.to_variant());
+    let current = if let (Some(mut skill), Some(base)) = (skill, base.as_ref()) {
+        static SKILL: crate::stock::Stock =
+            crate::stock::Stock::new("gs_npc_ai_skill.gd", &["apply"]);
+        if SKILL.extends(&skill) && SKILL.own(&skill) == 0 {
+            apply(&skill, base)
+        } else {
+            skill.call("apply", vslice![base]).try_to().ok()
+        }
+    } else {
+        base
+    };
+    me.set("character", &current.to_variant());
+    me.set("_applied", &current.to_variant());
+    if let Some(mut context) = obj(brain, "context") {
+        context.set("character", &current.to_variant());
+    }
+    if let Some(mut npc) = npc {
+        npc.set(
+            "sight_scale",
+            &current
+                .map_or(1., |character| num(&character, "alertness"))
+                .to_variant(),
+        );
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimNpcAiCharacter {
+    #[func]
+    fn apply_skill(skill: Obj, base: Obj) -> Option<Obj> {
+        apply(&skill, &base)
+    }
+    #[func]
+    fn refresh_brain(brain: Obj) {
+        refresh(&brain);
+    }
+}

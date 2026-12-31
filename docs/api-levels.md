@@ -757,3 +757,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 752 | Handle weapon laser construction, camera discovery and mounting natively. |
 | 753 | Move director waves, spawning, wake signals, sounds and stress into Rust. |
 | 754 | Run server clocks, session timeout sweeps, scoreboard pages and vote frames in Rust. |
+| 755 | Move NPC steering, avoidance, character refresh and crowd queries into Rust. |

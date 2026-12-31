@@ -27,7 +27,6 @@ names!(Keys {
     director,
     enemy_facing = "_enemy_facing",
     engaged_at,
-    find_heatmap = "_find_heatmap",
     fire_lane_clear,
     flank_ally_radius,
     flank_angle_weight,
@@ -108,11 +107,7 @@ fn patrol_hot(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f6
         return FAILURE;
     };
     let map = held::<Object>(b, &k.heatmap).or_else(|| {
-        let found = b
-            .clone()
-            .call(&k.find_heatmap, &[])
-            .try_to::<Option<Gd<Object>>>()
-            .ok()??;
+        let found = motion::director_service(b, "_find_heatmap", "gs_npc_ai_heatmap")?;
         write(&mut b.clone(), &k.heatmap, found.clone());
         Some(found)
     });

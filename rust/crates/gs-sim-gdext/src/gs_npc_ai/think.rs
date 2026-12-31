@@ -17,7 +17,6 @@ use super::squad::{GSSimNpcAiSquad, Report};
 
 names!(Keys {
     alertness,
-    applied = "_applied",
     bits,
     board = "_board",
     character,
@@ -72,14 +71,10 @@ names!(Keys {
     report = "_report",
     report_interval,
     report_seq = "_report_seq",
-    revision,
     sched_probe = "_sched_probe",
     scheduler,
     sense = "_sense",
-    skill,
-    skill_revision = "_skill_revision",
     sounds,
-    find_sounds = "_find_sounds",
     squad,
     squad_pull_interval,
     step_delta = "_step_delta",
@@ -297,17 +292,11 @@ fn finish(k: &Keys, sched: &Gd<Object>, b: &Gd<Object>) {
 
 /// The character follows the director's skill; script builds it, and only when either changed.
 fn refresh_character(k: &Keys, b: &Gd<Object>, own: u32) {
-    let revision = match held::<Object>(b, &k.skill) {
-        Some(skill) => Some(read::<i64>(&skill, &k.revision)),
-        None => held::<Object>(b, &k.director).is_none().then_some(0),
-    };
-    if own & REFRESH == 0
-        && revision == Some(read::<i64>(b, &k.skill_revision))
-        && b.get(&k.character) == b.get(&k.applied)
-    {
+    if own & REFRESH != 0 {
+        b.clone().call(&k.refresh_character, &[]);
         return;
     }
-    b.clone().call(&k.refresh_character, &[]);
+    character::refresh(b);
 }
 
 /// Hurt with nobody in sight: once the reaction is over, look where it came from.
@@ -711,7 +700,8 @@ fn listen_with(k: &Keys, b: &Gd<Object>, c: &mut Gd<Object>) {
     let sounds = match held::<Object>(b, &k.sounds) {
         Some(s) => s,
         None => {
-            let found = me.call(&k.find_sounds, &[]);
+            let found =
+                motion::director_service(b, "_find_sounds", "gs_npc_ai_sounds").to_variant();
             me.set(&k.sounds, &found);
             let Some(s) = held::<Object>(b, &k.sounds) else {
                 return;

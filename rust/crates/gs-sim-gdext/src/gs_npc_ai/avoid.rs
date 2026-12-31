@@ -53,6 +53,43 @@ pub struct GSSimNpcAiAvoid {
 
 #[godot_api]
 impl GSSimNpcAiAvoid {
+    #[func]
+    fn step_frame(mut owner: Gd<Object>, delta: f64) {
+        use crate::game_frame::{num, obj};
+        let Some(config) = obj(&owner, "config") else {
+            return;
+        };
+        if !config.get("enabled").booleanize() {
+            return;
+        }
+        let began = godot::classes::Time::singleton().get_ticks_usec();
+        let tick = owner.get("tick").to::<i64>() + 1;
+        owner.set("tick", &tick.to_variant());
+        if owner.get("_backend").to_string().is_empty() {
+            owner.call("backend", &[]);
+        }
+        if !owner.get("_native_tried").booleanize() {
+            owner.call("_setup_native", &[]);
+        }
+        if let Ok(mut native) = owner.get("_native").try_to::<Gd<Self>>() {
+            native.bind_mut().settings(
+                num(&config, "horizon"),
+                config.get("max_neighbours").to(),
+                num(&config, "neighbour_range"),
+                config.get("max_scan").to(),
+                num(&config, "min_forward"),
+                num(&config, "cell_size"),
+                config.get("max_tier").to(),
+                config.get("calm_interval").to(),
+            );
+            Self::advance(native, tick, delta, config.get("forget_ticks").to());
+        }
+        let elapsed = godot::classes::Time::singleton()
+            .get_ticks_usec()
+            .saturating_sub(began);
+        owner.set("used_us", &(elapsed as i64).to_variant());
+    }
+
     /// `GSNpcAiAvoidanceConfig`'s numbers.
     #[func]
     #[allow(clippy::too_many_arguments)]

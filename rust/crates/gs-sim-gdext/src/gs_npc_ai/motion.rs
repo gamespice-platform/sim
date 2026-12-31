@@ -555,6 +555,17 @@ fn neighbours_here(k: &Keys, b: &Gd<Object>, radius: f64) -> Vec<Vector3> {
     if !director.has_method(&k.npcs_near) {
         return Vec::new();
     }
+    static SPAWNER: Stock = Stock::new("gs_npc_spawner.gd", &["npcs_near"]);
+    if SPAWNER.extends(&director) && SPAWNER.own(&director) == 0 {
+        let here = npc::position(&npc);
+        let me = read::<i64>(&npc, &k.instance_id);
+        return npc::living(&director)
+            .into_iter()
+            .filter(|other| read::<i64>(other, &k.instance_id) != me)
+            .map(|other| npc::position(&other))
+            .filter(|at| f64::from(here.distance_to(*at)) <= radius * 2.)
+            .collect();
+    }
     let args = [
         npc::position(&npc).to_variant(),
         (radius * 2.0).to_variant(),
@@ -590,9 +601,52 @@ fn crowd(k: &Keys, b: &Gd<Object>) -> Option<Gd<GSSimCrowdGrid>> {
     }
     let director = held::<Object>(b, &k.director);
     if director != held::<Object>(b, &k.crowd_for) {
-        b.clone().call(&k.live_crowd, &[]);
+        static MOTION: Stock = Stock::new("gs_npc_ai_brain_motion.gd", &["_live_crowd"]);
+        if !MOTION.extends(b) || MOTION.own(b) != 0 {
+            b.clone().call(&k.live_crowd, &[]);
+        } else {
+            let mut brain = b.clone();
+            brain.set(&k.crowd_for, &director.to_variant());
+            let crowd = director.as_ref().and_then(crowd_of);
+            brain.set(&k.crowd, &crowd.to_variant());
+        }
     }
     refilled(k, &held(b, &k.crowd)?)
+}
+
+fn crowd_of(director: &Gd<Object>) -> Option<Gd<Object>> {
+    let mut director = director.clone();
+    if director.has_meta("gs_npc_ai_crowd") {
+        return director.get_meta("gs_npc_ai_crowd").try_to().ok();
+    }
+    if !director.has_method("all_npcs") {
+        return None;
+    }
+    let mut class = crate::zz_tick::global("GSNpcAiCrowd")?;
+    let mut crowd = class.call("new", &[]).try_to::<Gd<Object>>().ok()?;
+    crowd.set("_director", &director.to_variant());
+    crowd.set("_timed", &director.has_method("now").to_variant());
+    director.set_meta("gs_npc_ai_crowd", &crowd.to_variant());
+    Some(crowd)
+}
+
+pub(super) fn director_service(
+    brain: &Gd<Object>,
+    method: &'static str,
+    meta: &'static str,
+) -> Option<Gd<Object>> {
+    static MOTION: Stock = Stock::new(
+        "gs_npc_ai_brain_motion.gd",
+        &["_find_sounds", "_find_heatmap"],
+    );
+    if !MOTION.extends(brain) || MOTION.own(brain) != 0 {
+        return brain.clone().call(method, &[]).try_to().ok();
+    }
+    let director = crate::game_frame::obj(brain, "director")?;
+    if !director.has_meta(meta) {
+        return None;
+    }
+    director.get_meta(meta).try_to().ok()
 }
 
 /// `GSNpcAiCrowd`'s grid for this tick: filled at the first ask after its director's clock moves, or in a new physics
