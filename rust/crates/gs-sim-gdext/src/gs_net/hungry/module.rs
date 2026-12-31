@@ -260,6 +260,15 @@ fn npcs(spawner: &Obj) -> AnyArray {
     }
     out.upcast_any_array()
 }
+/// How much heavier an eater must be, the world's own figure. Asked for, never kept.
+pub(super) fn eat_ratio(hunters: &Obj) -> f64 {
+    if HUNTERS.own(hunters) & 64 != 0 {
+        return hunters.clone().call("eat_ratio", &[]).to();
+    }
+    obj(hunters, "world")
+        .and_then(|world| world::rules(&world))
+        .map_or(1.25, |rules| num(&rules, "eat_ratio"))
+}
 pub(super) fn hunt(mut hunters: Obj, delta: f64) {
     let (Some(world), Some(mut spawner), Some(mut director), Some(wrapper)) = (
         obj(&hunters, "world"),
@@ -284,11 +293,7 @@ pub(super) fn hunt(mut hunters: Obj, delta: f64) {
     {
         hunters.call("_keep_nav_current", &[]);
     }
-    let ratio = if own & 64 != 0 {
-        hunters.call("eat_ratio", &[]).to()
-    } else {
-        world::rules(&world).map_or(1.25, |rules| num(&rules, "eat_ratio"))
-    };
+    let ratio = eat_ratio(&hunters);
     let masses = hunters.get("_kind_masses").to::<AnyDictionary>();
     let rows = hunters.get("_hunters").to::<AnyDictionary>();
     if own & 4 != 0 {

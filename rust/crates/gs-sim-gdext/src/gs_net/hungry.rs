@@ -16,6 +16,8 @@ type Obj = Gd<Object>;
 mod actions;
 mod adopt;
 mod asks;
+#[cfg(feature = "npc_ai_think")]
+mod brain;
 pub(crate) mod camera;
 mod client;
 mod creatures;

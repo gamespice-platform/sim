@@ -1,5 +1,5 @@
 //! Hunter identities remain stable through a death and the following broadcast.
-use super::{Obj, client::GSSimHungryClientNode, flag, num, obj, whole};
+use super::{Obj, client::GSSimHungryClientNode, flag, monster, num, obj, whole};
 use crate::stock::Stock;
 use godot::{builtin::AnyArray, classes::Node2D, prelude::*};
 static HUNTERS: Stock = Stock::new(
@@ -25,6 +25,11 @@ fn tag(hunters: &mut Obj, id: i64) -> StringName {
     let name = StringName::from(format!("p{id}").as_str());
     tags.set(id, &name);
     name
+}
+/// The living monster gs-npc's candidate `id` (`p<player id>`) names; `None` when it has gone.
+pub(super) fn candidate(hunters: &Obj, id: &StringName) -> Option<Obj> {
+    let player = id.to_string().strip_prefix('p')?.parse::<i64>().ok()?;
+    monster(&obj(hunters, "world")?, player).filter(|monster| flag(monster, "alive"))
 }
 pub(super) fn players(hunters: &mut Obj, ids: PackedInt64Array) {
     if HUNTERS.own(hunters) & 1 != 0 {
@@ -170,6 +175,19 @@ pub(super) fn name(owner: &Obj, index: i64) -> StringName {
 }
 #[godot_api]
 impl GSSimHungryHunters {
+    /// What gs-npc and the director call player `id`, spelled once.
+    #[func(gd_self)]
+    fn _tag(this: Gd<Self>, id: i64) -> StringName {
+        tag(&mut this.upcast(), id)
+    }
+    /// Where a candidate is, in gs-npc's plane; `Vector3.INF` when it has gone.
+    #[func(gd_self)]
+    fn position_of(this: Gd<Self>, candidate_id: StringName) -> Vector3 {
+        candidate(&this.upcast(), &candidate_id).map_or(Vector3::INF, |monster| {
+            let at = super::client::centre(&monster);
+            Vector3::new(at.x, 0.0, at.y)
+        })
+    }
     #[func(gd_self)]
     fn _on_players_changed(this: Gd<Self>, ids: PackedInt64Array) {
         players(&mut this.upcast(), ids)

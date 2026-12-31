@@ -141,9 +141,36 @@ fn record(module: &mut Obj, id: i64, name: &str, mass: Option<f64>) -> bool {
         note_mass(module, id);
     }
     if !matches!(name, "items" | "hunted") {
-        module.call("_publish_rank", vslice![key]);
+        publish_rank(module, &key);
     }
     true
+}
+/// Republishes a player's rank score from the stored lifetime baseline plus this session.
+fn publish_rank(module: &mut Obj, key: &StringName) {
+    if STATS.own(module) & 4 != 0 {
+        module.call("_publish_rank", vslice![key]);
+        return;
+    }
+    let (Some(mut rank), Some(mut stats)) = (obj(module, "rank"), obj(module, "stats")) else {
+        return;
+    };
+    if !table(&stats, "_players").contains_key(key) {
+        return;
+    }
+    #[cfg(feature = "rank")]
+    if let Some(session) = crate::stat_tally::tracker::session(&mut stats, key)
+        && crate::stat_tally::rank::publish(
+            &mut rank,
+            &key.to_variant(),
+            &session,
+            obj(&stats, "schema"),
+        )
+        .is_some()
+    {
+        return;
+    }
+    let values = stats.call("session_values", vslice![key]);
+    rank.call("publish_lifetime", vslice![key, values, stats.get("schema")]);
 }
 fn note_mass(module: &mut Obj, id: i64) {
     if STATS.own(module) & 2 != 0 {
