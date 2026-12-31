@@ -49,6 +49,13 @@ impl GSSimFcClientNode {
     }
 
     #[func]
+    fn cycle_scope_zoom(&mut self) -> i64 {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        super::input::cycle_scope_zoom(&mut client)
+    }
+
+    #[func]
     fn _scoped(&mut self) -> bool {
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();

@@ -138,6 +138,7 @@ pub struct GSSimNameTags {
     view: Rc<RefCell<TagView>>,
     names: Rc<Names>,
     bodies: Vec<Body>,
+    fc: Option<(Gd<Object>, Gd<Object>)>,
     /// The script's own hash of what else it writes on a tag (colours, the bar's size).
     look: i64,
     modes: PackedInt64Array,
@@ -234,6 +235,11 @@ impl GSSimNameTags {
 
 #[godot_api]
 impl GSSimNameTags {
+    #[func]
+    fn configure_fc(&mut self, rules: Gd<Object>, tag_script: Gd<Object>) {
+        self.fc = Some((rules, tag_script));
+    }
+
     /// The rules every tag is judged by, as [method GSSimTagJudge.set_rules] takes them, and [param look], a hash of
     /// whatever else the script writes on a tag. A change has every shown tag told again. False on a list of another
     /// length.
@@ -304,7 +310,7 @@ impl GSSimNameTags {
     /// returns the tag.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn step(
+    pub(crate) fn step(
         mut this: Gd<Self>,
         delta: f64,
         camera: Option<Gd<Node3D>>,
@@ -338,6 +344,7 @@ impl GSSimNameTags {
             height,
         };
         bodies.retain(|b| Gd::<Node3D>::try_from_instance_id(b.id).is_ok());
+        let fc = this.bind().fc.clone();
         let shared = this.clone();
         let mut ask = |own: &Callable, friend: bool, hurt: bool, age: f64| {
             let mut me = shared.clone();
@@ -362,19 +369,23 @@ impl GSSimNameTags {
                 let Ok(node) = Gd::<Node3D>::try_from_instance_id(b.id) else {
                     continue;
                 };
-                let tag = tell.call(&[
-                    node.to_variant(),
-                    told.fraction.to_variant(),
-                    told.bar.to_variant(),
-                    told.named.to_variant(),
-                    told.friend.to_variant(),
-                    opacity.to_variant(),
-                    scale.to_variant(),
-                    delta.to_variant(),
-                ]);
-                let Ok(tag) = tag.try_to::<Gd<Node3D>>() else {
-                    continue;
+                let tag = if let Some((rules, script)) = &fc {
+                    draw_fc(node, rules, script, &told, opacity, scale, delta)
+                } else {
+                    tell.call(&[
+                        node.to_variant(),
+                        told.fraction.to_variant(),
+                        told.bar.to_variant(),
+                        told.named.to_variant(),
+                        told.friend.to_variant(),
+                        opacity.to_variant(),
+                        scale.to_variant(),
+                        delta.to_variant(),
+                    ])
+                    .try_to()
+                    .ok()
                 };
+                let Some(tag) = tag else { continue };
                 let object = tag.clone().upcast::<Object>();
                 let shown: f64 = field(&object, &names.shown_fraction).unwrap_or(told.fraction);
                 let trail: f64 = field(&object, &names.trail_fraction).unwrap_or(shown);
@@ -387,7 +398,11 @@ impl GSSimNameTags {
             } else if let Verdict::Fade(now) = judge(true, b.opacity, opacity) {
                 b.opacity = now;
                 if let Some(tag) = &mut b.tag {
-                    tag.call(&names.fade, &[now.to_variant()]);
+                    if let Some(native) = health_tag(tag, 2) {
+                        native.bind().fade(tag.clone(), now);
+                    } else {
+                        tag.call(&names.fade, &[now.to_variant()]);
+                    }
                 }
             }
             if let Some(tag) = &mut b.tag {
@@ -468,4 +483,116 @@ impl GSSimNameTags {
             t.fraction,
         ])
     }
+}
+
+static TAG: crate::stock::Stock =
+    crate::stock::Stock::new("gs_health_tag.gd", &["update", "fade", "configure"]);
+static BODY: crate::stock::Stock =
+    crate::stock::Stock::new("fc_nameplate_view.gd", &["_draw_tag", "make_health_tag"]);
+
+fn health_tag(tag: &Gd<Node3D>, method: u32) -> Option<Gd<crate::health_tag::GSSimHealthTag>> {
+    if !TAG.extends(tag) || TAG.own(tag) & method != 0 {
+        return None;
+    }
+    tag.get("_drawn").try_to().ok()
+}
+
+fn draw_fc(
+    mut body: Gd<Node3D>,
+    rules: &Gd<Object>,
+    script: &Gd<Object>,
+    told: &Told,
+    opacity: f64,
+    scale: f64,
+    delta: f64,
+) -> Option<Gd<Node3D>> {
+    let hooks = BODY.own(&body);
+    if hooks & 1 != 0 {
+        return body
+            .call(
+                "_draw_tag",
+                &[
+                    told.fraction.to_variant(),
+                    told.bar.to_variant(),
+                    told.named.to_variant(),
+                    told.friend.to_variant(),
+                    opacity.to_variant(),
+                    scale.to_variant(),
+                    delta.to_variant(),
+                ],
+            )
+            .try_to()
+            .ok();
+    }
+    if body.get("_health_tag").is_nil() {
+        if hooks & 2 != 0 {
+            body.call("make_health_tag", &[]);
+        } else {
+            let tag = script
+                .clone()
+                .call("new", &[])
+                .try_to::<Gd<Node3D>>()
+                .ok()?;
+            body.set("_health_tag", &tag.to_variant());
+            body.add_child(&tag);
+        }
+    }
+    let mut tag = body.get("_health_tag").try_to::<Gd<Node3D>>().ok()?;
+    if TAG.extends(&tag) && tag.has_method("configure") {
+        let walls = rules.get("client_through_walls").booleanize()
+            && rules.get("server_through_walls").booleanize();
+        tag.set("friend_through_walls", &walls.to_variant());
+    }
+    if tag.has_method("configure") {
+        let width = rules.get("team_bar_width").try_to::<f64>().ok()?;
+        let height = rules.get("team_bar_height").try_to::<f64>().ok()?;
+        let modern = rules.get("team_bar_style").try_to::<i64>().ok() == Some(1);
+        if TAG.extends(&tag) && TAG.own(&tag) & 4 == 0 {
+            crate::health_tag::configure(&mut tag, width, height, modern);
+        } else {
+            tag.call(
+                "configure",
+                &[width.to_variant(), height.to_variant(), modern.to_variant()],
+            );
+        }
+    }
+    let enemy = rules.get("enemy_colour");
+    tag.set("enemy_plate", &enemy);
+    let tone = if rules.get("bar_colour_mode").to_string() != "team" {
+        Color::from_rgba(0.0, 0.0, 0.0, 0.0)
+    } else if told.friend {
+        rules.get("FRIEND_COLOUR").try_to().ok()?
+    } else {
+        enemy.try_to().ok()?
+    };
+    if let Some(native) = health_tag(&tag, 1) {
+        native.bind().update(
+            tag.clone(),
+            told.fraction,
+            told.bar,
+            told.named,
+            told.name.clone(),
+            told.friend,
+            delta,
+            tone,
+            scale,
+            opacity,
+        );
+    } else {
+        tag.call(
+            "update",
+            &[
+                told.fraction.to_variant(),
+                told.bar.to_variant(),
+                told.named.to_variant(),
+                told.name.to_variant(),
+                told.friend.to_variant(),
+                delta.to_variant(),
+                tone.to_variant(),
+                scale.to_variant(),
+                opacity.to_variant(),
+            ],
+        );
+    }
+    Some(tag)
 }

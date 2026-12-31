@@ -139,7 +139,7 @@ impl GSSimPresentLod {
     /// The bodies with the instance ids [param ids], and only those, are never hidden by [method hidden_behind] (and so
     /// never thinned for it): team-mates seen through walls. Told when the set changes, not every frame.
     #[func]
-    fn set_always_shown(&mut self, ids: PackedInt64Array) {
+    pub(crate) fn set_always_shown(&mut self, ids: PackedInt64Array) {
         crate::calls::hit("GSSimPresentLod.set_always_shown");
         self.occlusion.set_always_shown(ids.as_slice());
     }

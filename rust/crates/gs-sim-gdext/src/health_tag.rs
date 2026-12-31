@@ -335,7 +335,7 @@ impl GSSimHealthTag {
     /// `GSHealthTag.update` on `tag`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn update(
+    pub(crate) fn update(
         &self,
         mut tag: Gd<Node3D>,
         fraction: f64,
@@ -365,7 +365,7 @@ impl GSSimHealthTag {
 
     /// `GSHealthTag.fade` on `tag`: the bar's, the plate's and the name's opacity alone.
     #[func]
-    fn fade(&self, tag: Gd<Node3D>, opacity: f64) {
+    pub(crate) fn fade(&self, tag: Gd<Node3D>, opacity: f64) {
         crate::calls::hit("GSSimHealthTag.fade");
         let k = &self.k;
         for name in [&k.material, &k.plate_material] {
@@ -485,4 +485,39 @@ mod tests {
             Color::WHITE
         );
     }
+}
+
+pub(crate) fn configure(tag: &mut Gd<Node3D>, width: f64, height: f64, modern: bool) {
+    let size = Vector2::new(width.max(0.01) as f32, height.max(0.005) as f32);
+    if tag.get("_bar_size").try_to::<Vector2>().ok() == Some(size)
+        && tag.get("_modern").booleanize() == modern
+    {
+        return;
+    }
+    let Some(mut bar) = alive::<Node3D>(tag, &"_bar".into()) else {
+        return;
+    };
+    let Some(mut material) = alive::<ShaderMaterial>(tag, &"_material".into()) else {
+        return;
+    };
+    tag.set("_bar_size", &size.to_variant());
+    tag.set("_modern", &modern.to_variant());
+    let scale = Vector3::new(size.x, size.y / 0.115, 1.0);
+    bar.set_scale(scale);
+    param(&mut material, &"part_scale".into(), scale.y);
+    param(&mut material, &"size".into(), size);
+    param(
+        &mut material,
+        &"edge".into(),
+        size.y * if modern { 0.15 } else { 0.18 },
+    );
+    param(
+        &mut material,
+        &"modern".into(),
+        if modern { 1.0f64 } else { 0.0 },
+    );
+    tag.set(
+        "_label_gap",
+        &(size.y * 0.5 + if modern { 0.16 } else { 0.175 }).to_variant(),
+    );
 }

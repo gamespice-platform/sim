@@ -523,3 +523,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 518 | Run knife charging, sweeps, pickup and wound presentation in Rust. |
 | 519 | Run Wipeout combat, listener and roaming natively and cycle the equipped sight. |
 | 520 | Own Fatal Contact bridge input, snapshots, draws and events in native transport. |
+| 521 | Draw name tags and health bars, sweep team glow and cycle sights in native frames. |

@@ -18,7 +18,7 @@ pub struct GSSimFcGlow {
 impl GSSimFcGlow {
     /// The script whose `dress` the calls after this use.
     #[func]
-    fn hold(&mut self, glow: Gd<Object>) {
+    pub(crate) fn hold(&mut self, glow: Gd<Object>) {
         crate::calls::hit("GSSimFcGlow.hold");
         self.script = Some(glow);
     }
@@ -34,7 +34,7 @@ impl GSSimFcGlow {
 
     /// [method sync_team] with the held script.
     #[func]
-    fn sweep(
+    pub(crate) fn sweep(
         &mut self,
         rules: Gd<Object>,
         state: Gd<Object>,
@@ -95,10 +95,11 @@ impl GSSimFcGlow {
             }
         }
         // An older library's lod has no list; its own occluder test then drops a team-mate behind a wall.
-        if let Some(mut lod) = lod
-            && lod.has_method("set_always_shown")
+        #[cfg(feature = "present")]
+        if let Some(mut lod) =
+            lod.and_then(|l| l.try_cast::<crate::present::GSSimPresentLod>().ok())
         {
-            lod.call("set_always_shown", &[through.to_variant()]);
+            lod.bind_mut().set_always_shown(through);
         }
     }
 }

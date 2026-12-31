@@ -269,7 +269,7 @@ impl Inner {
         let next = is("arena_weapon_next");
         if event.is_pressed() && (is("arena_scope_zoom") || ((previous || next) && scoped(client)))
         {
-            client.call("cycle_scope_zoom", &[]);
+            cycle_scope_zoom(client);
         } else if previous || next {
             let step = if previous { -1_i64 } else { 1_i64 };
             let slot = cycled_slot(client, step).to_variant();
@@ -408,4 +408,31 @@ pub(super) fn scoped(client: &mut Script) -> bool {
         }
     }
     view.call("is_scoped", &[]).booleanize()
+}
+
+pub(super) fn cycle_scope_zoom(client: &mut Script) -> i64 {
+    if CLIENT.own(client) & 64 != 0 {
+        return int(&client.call("cycle_scope_zoom", &[]));
+    }
+    let (Some(game), Some(player), Some(view)) = (
+        object(client, "game"),
+        object(client, "player"),
+        object(client, "view_model"),
+    ) else {
+        return -1;
+    };
+    if super::super::view_tags::watching_other(&game, &player) || !view.has_method("cycle_zoom") {
+        return -1;
+    }
+    let Ok(view) = view.try_cast::<godot::classes::Node3D>() else {
+        return -1;
+    };
+    use crate::gs_weapon::view_hooks::GSSimWeaponViewHooks;
+    if scoped(client)
+        || view.has_method("can_cycle_sight") && GSSimWeaponViewHooks::can_cycle_sight(view.clone())
+    {
+        GSSimWeaponViewHooks::cycle_zoom(view)
+    } else {
+        -1
+    }
 }

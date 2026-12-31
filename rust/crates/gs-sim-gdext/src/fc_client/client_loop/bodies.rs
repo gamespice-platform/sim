@@ -152,6 +152,7 @@ impl Inner {
         if let Some(mut port) = alive::<GSSimFcLate>(&people, &k._port_present) {
             port.bind_mut().crowd_close(people.clone());
         }
+        #[cfg(feature = "present")]
         self.name_tags(&people, camera.as_ref(), delta);
         let figures = self.probe.lap_start();
         self.step_figures(&people);
@@ -220,25 +221,27 @@ impl Inner {
         let k = &*self.k;
         let glow = &self.parts.glow;
         let lod = people.get(&k._crowd_lod);
-        match alive::<Object>(glow, &k._native) {
-            Some(judge) => {
-                let args = [
-                    self.parts.glow_rules.clone(),
-                    self.parts.glow_state.clone(),
-                    bodies.clone(),
-                    lod,
-                    self.parts.glow_ready.to_variant(),
-                ];
-                tell(&judge, &k.sweep, &args);
-            }
-            // The first frame: the script makes its judge.
-            None => tell(glow, &k.sync_team, &[bodies.clone(), lod]),
+        use crate::fc_tick::glow::GSSimFcGlow;
+        let mut judge = alive::<GSSimFcGlow>(glow, &k._native).unwrap_or_else(|| {
+            let mut judge = GSSimFcGlow::new_gd();
+            judge.bind_mut().hold(glow.clone());
+            glow.clone().set(&k._native, &judge.to_variant());
+            judge
+        });
+        if let (Ok(rules), Ok(state)) = (
+            self.parts.glow_rules.try_to(),
+            self.parts.glow_state.try_to(),
+        ) {
+            judge
+                .bind_mut()
+                .sweep(rules, state, bodies.clone(), lod, self.parts.glow_ready);
         }
     }
 
+    #[cfg(feature = "present")]
     fn name_tags(&self, people: &Script, camera: Option<&Gd<Camera3D>>, delta: f64) {
         let k = &*self.k;
-        let Some(tags) = alive::<Object>(people, &k._names) else {
+        let Some(tags) = alive::<crate::name_tags::GSSimNameTags>(people, &k._names) else {
             return;
         };
         let lap = self.probe.lap_start();
@@ -247,16 +250,16 @@ impl Inner {
         let rules = &self.parts.tag_rules;
         let height = read::<f64>(&self.parts.tunables, &k.avatar_height_units)
             * read::<f64>(&self.parts.tunables, &k.avatar_unit_metres);
-        let args = [
-            delta.to_variant(),
-            camera.cloned().to_variant(),
-            (!replay).to_variant(),
-            rules.get(&k.viewer_id),
-            rules.get(&k.viewer_team),
-            height.to_variant(),
-            people.get(&k._tell),
-        ];
-        tell(&tags, &k.step, &args);
+        crate::name_tags::GSSimNameTags::step(
+            tags,
+            delta,
+            camera.cloned().map(|cam| cam.upcast()),
+            !replay,
+            read(rules, &k.viewer_id),
+            read(rules, &k.viewer_team),
+            height,
+            Callable::invalid(),
+        );
         self.probe.lap("r_tag", lap);
     }
 

@@ -1,5 +1,5 @@
 //! What the native world fired in a tick, as the `GSWeaponOutcome`s an arsenal answers. One call a tick builds all of
-//! them; no script runs but the constructors and a round's first `make_penetration`.
+//! them, with the owning arsenal’s round and cached penetration data.
 
 use crate::names::{held, names, read, write};
 use godot::builtin::{AnyArray, AnyDictionary};
@@ -64,9 +64,6 @@ names!(Keys {
     loaded_ammo,
     ammo_types,
     _types,
-    type_for_weapon,
-    _shared_pen,
-    shared_penetration,
     _slots,
     _current,
     def,
@@ -137,6 +134,126 @@ fn entry(of: &Gd<Object>, dict: &StringName, key: &StringName) -> Variant {
         .unwrap_or_default()
 }
 
+static TYPES: crate::stock::Stock = crate::stock::Stock::new(
+    "gs_weapon_ammo_types.gd",
+    &["type_for_weapon", "_scan_for_weapon", "ids"],
+);
+static ROUND: crate::stock::Stock = crate::stock::Stock::new(
+    "gs_weapon_ammo_type.gd",
+    &["shared_penetration", "make_penetration"],
+);
+
+fn ammo_for(types: &mut Gd<Object>, weapon: &StringName) -> Option<Gd<Object>> {
+    let mut cache = types.get("_for_weapon").to::<VarDictionary>();
+    if let Some(found) = cache.get(weapon) {
+        return object(&found);
+    }
+    let mut chosen = None;
+    if TYPES.own(types) & 2 != 0 {
+        chosen = object(&types.call("_scan_for_weapon", &vslice![weapon]));
+    } else {
+        let rows = types.get("_types").to::<VarDictionary>();
+        let ordered = if TYPES.own(types) & 4 != 0 {
+            types.call("ids", &[]).to::<Array<StringName>>()
+        } else {
+            let mut ids: Vec<_> = rows
+                .keys_array()
+                .iter_shared()
+                .map(|v| v.to::<StringName>())
+                .collect();
+            ids.sort_by_key(|id| id.to_string());
+            Array::from(ids.as_slice())
+        };
+        let name = GString::from(weapon);
+        for id in ordered.iter_shared() {
+            let Some(round) = rows.get(&id).and_then(|v| object(&v)) else {
+                continue;
+            };
+            if round
+                .get("guns")
+                .to::<PackedStringArray>()
+                .as_slice()
+                .contains(&name)
+            {
+                chosen = Some(round);
+                break;
+            }
+            if chosen.is_none() && round.get("is_default").booleanize() {
+                chosen = Some(round)
+            }
+        }
+    }
+    cache.set(weapon, chosen.to_variant());
+    chosen
+}
+
+fn shared(round: &mut Gd<Object>) -> Option<Gd<Object>> {
+    if let Some(hit) = object(&round.get("_shared_pen")) {
+        return Some(hit);
+    }
+    if round.get("penetration").to::<f64>() <= 0.0 {
+        return None;
+    }
+    let made = if ROUND.own(round) & 2 != 0 {
+        object(&round.call("make_penetration", &[]))
+    } else {
+        penetration(round)
+    };
+    round.set("_shared_pen", &made.to_variant());
+    made
+}
+
+fn penetration(round: &Gd<Object>) -> Option<Gd<Object>> {
+    if round.get("penetration").to::<f64>() <= 0.0 {
+        return None;
+    }
+    let mut class = godot::tools::try_load::<godot::classes::Script>(
+        "res://addons/gs_combat/core/gs_penetration.gd",
+    )
+    .ok()?;
+    let mut pen = class.call("new", &[]).try_to::<Gd<Object>>().ok()?;
+    pen.set("power", &round.get("penetration"));
+    for field in [
+        "max_depth",
+        "default_resistance",
+        "body_cost",
+        "min_damage",
+        "max_passes",
+        "ricochet_materials",
+        "ricochet_angle",
+        "ricochet_keep",
+        "speed",
+        "reference_speed",
+    ] {
+        pen.set(field, &round.get(field));
+    }
+    let mut materials = round
+        .get("materials")
+        .to::<VarDictionary>()
+        .duplicate_shallow();
+    let defaults = round
+        .get_script()?
+        .get_script_constant_map()
+        .get("DEFAULT_MATERIALS")?
+        .to::<VarDictionary>();
+    for (name, value) in defaults.iter_shared() {
+        if !materials.contains_key(&name) && !materials.contains_key(name.stringify()) {
+            materials.set(&name, &value)
+        }
+    }
+    pen.set("materials", &materials.to_variant());
+    let mut zones = class
+        .get_script_constant_map()
+        .get("DEFAULT_BODY_ZONES")?
+        .to::<VarDictionary>()
+        .duplicate_shallow();
+    for (name, value) in round.get("body_zones").to::<VarDictionary>().iter_shared() {
+        zones.set(&name, &value)
+    }
+    pen.set("body_zones", &zones.to_variant());
+    Some(pen)
+}
+
 /// The round a weapon fires: the one loaded, else the catalogue's answer, which it keeps per weapon.
 fn round_for(
     arsenal: &Gd<Object>,
@@ -150,15 +267,10 @@ fn round_for(
     {
         return Some(round);
     }
-    static TYPES: crate::stock::Stock =
-        crate::stock::Stock::new("gs_weapon_ammo_types.gd", &["type_for_weapon"]);
-    if TYPES.extends(&types)
-        && TYPES.own(&types) == 0
-        && let Some(cached) = types.get("_for_weapon").to::<VarDictionary>().get(weapon)
-    {
-        return object(cached);
+    if !TYPES.extends(&types) || TYPES.own(&types) & 1 != 0 {
+        return object(&types.call("type_for_weapon", &vslice![weapon]));
     }
-    object(&types.call(&k.type_for_weapon, &[weapon.to_variant()]))
+    ammo_for(&mut types, weapon)
 }
 
 /// [`stamp`] for a shot built elsewhere.
@@ -195,11 +307,10 @@ fn stamp(
     let Some(mut round) = round_for(arsenal, weapon, &loaded, k) else {
         return;
     };
-    let power: f64 = read(&round, &k.penetration);
-    let pen = match held::<Object>(&round, &k._shared_pen) {
-        Some(made) => Some(made),
-        None if power > 0.0 => object(&round.call(&k.shared_penetration, &[])),
-        None => None,
+    let pen = if !ROUND.extends(&round) || ROUND.own(&round) & 1 != 0 {
+        object(&round.call("shared_penetration", &[]))
+    } else {
+        shared(&mut round)
     };
     write(shot, &k.penetration, pen);
     let id = name_of(&round, k);
@@ -335,6 +446,21 @@ impl GSSimWeaponFired {
 
 #[godot_api]
 impl GSSimWeaponFired {
+    #[func]
+    fn ammo_for(mut types: Gd<Object>, weapon: StringName) -> Option<Gd<Object>> {
+        ammo_for(&mut types, &weapon)
+    }
+
+    #[func]
+    fn shared_penetration(mut round: Gd<Object>) -> Option<Gd<Object>> {
+        shared(&mut round)
+    }
+
+    #[func]
+    fn make_penetration(round: Gd<Object>) -> Option<Gd<Object>> {
+        penetration(&round)
+    }
+
     /// The classes outcomes are made of: `GSWeaponOutcome`, `GSShot` and `GSWeaponSpawn`.
     #[func]
     pub(crate) fn setup(&mut self, outcome: Gd<Object>, shot: Gd<Object>, spawn: Gd<Object>) {

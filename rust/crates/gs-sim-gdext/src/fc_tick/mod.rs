@@ -28,7 +28,7 @@ mod flags;
 pub(crate) mod fleet;
 mod follow;
 mod game;
-mod glow;
+pub(crate) mod glow;
 pub(crate) mod gun_turn;
 mod horde;
 pub(crate) mod hulls;
