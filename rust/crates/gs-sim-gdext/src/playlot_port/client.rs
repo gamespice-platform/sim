@@ -129,10 +129,65 @@ impl GSSimPlaylotClientNode {
     fn _aim_sent(this: Gd<Self>) -> bool {
         aim(&this.upcast())
     }
+    /// Whether a menu is up, in which case the mouse belongs to it.
+    #[func(gd_self)]
+    fn _menu_is_open(this: Gd<Self>) -> bool {
+        menu(&this.upcast())
+    }
+    /// What the platform polls each frame: whether the chat box, the console or gs-menu's menu has the keyboard.
+    #[func(gd_self)]
+    fn input_busy(this: Gd<Self>) -> Callable {
+        polled("playlot_input_busy", &this, |client| {
+            let busy = super::input::busy(client)
+                || child(client, "game_menu").is_some_and(crate::input_gates::screens);
+            busy.to_variant()
+        })
+    }
+    /// What the hit flinch polls each frame: the sampler the next tick reads.
+    #[func(gd_self)]
+    fn flinch_sampler(this: Gd<Self>) -> Callable {
+        polled("playlot_flinch_sampler", &this, |client| {
+            super::input::sampler(client).map_or_else(Variant::nil, |sampler| sampler.to_variant())
+        })
+    }
+    /// The camera the hit flinch shakes: only the first-person one.
+    #[func(gd_self)]
+    fn flinch_camera(this: Gd<Self>) -> Callable {
+        polled("playlot_flinch_camera", &this, |client| {
+            child(client, "camera")
+                .filter(|_| first(client))
+                .map_or_else(Variant::nil, |camera| camera.to_variant())
+        })
+    }
+    /// Whether the sights are held up: the Aim key counts unless a hit has just knocked them down.
+    #[func(gd_self)]
+    fn flinch_aim(this: Gd<Self>) -> Callable {
+        polled("playlot_flinch_aim", &this, |client| {
+            let aims = flag(client, "_aiming")
+                && !child(client, "_hit_flinch")
+                    .is_some_and(|mut flinch| crate::hit_flinch::blocked(&mut flinch))
+                && driving(client)
+                && !menu(client)
+                && first(client);
+            aims.to_variant()
+        })
+    }
     #[func(gd_self)]
     fn _present_beacons(this: Gd<Self>, delta: f64) {
         super::frame::beacons(&this.upcast(), delta);
     }
+}
+
+/// A callable others poll about `client`: null once it is freed.
+fn polled(
+    name: &str,
+    client: &Gd<GSSimPlaylotClientNode>,
+    ask: impl Fn(&Obj) -> Variant + 'static,
+) -> Callable {
+    let id = client.instance_id();
+    Callable::from_fn(name, move |_| {
+        Obj::try_from_instance_id(id).map_or_else(|_| Variant::nil(), |client| ask(&client))
+    })
 }
 
 fn repeat(mut client: Obj, delta: f64) {

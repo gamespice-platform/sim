@@ -36,7 +36,7 @@ fn touch_owns(client: &Obj, event: &Event) -> bool {
             || (event.is_class("InputEventMouse") && event.get_device() == -1))
 }
 
-fn sampler(client: &Obj) -> Option<Obj> {
+pub(super) fn sampler(client: &Obj) -> Option<Obj> {
     if !client.get("link").is_nil() {
         child(client, "_sampler")
     } else {

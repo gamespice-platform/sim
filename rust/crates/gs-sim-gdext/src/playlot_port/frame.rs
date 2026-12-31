@@ -29,7 +29,6 @@ names!(Keys {
     controller,
     downed,
     field_of_view,
-    follow_roof,
     fx,
     get_int,
     hud,
@@ -104,6 +103,26 @@ impl GSSimPlaylotFrame {
     pub(crate) fn run(&self, client: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimPlaylotFrame.run");
         KEYS.with(|k| frame(k, client, delta));
+    }
+
+    /// Sound and effects of a [param presentation] drawn without a client, a tool's or a suite's.
+    #[func]
+    fn present(
+        &self,
+        mut presentation: Gd<Object>,
+        delta: f64,
+        eye: Vector3,
+        forward: Vector3,
+    ) {
+        crate::calls::hit("GSSimPlaylotFrame.present");
+        heard_and_seen(&mut presentation, delta, eye, forward);
+    }
+
+    /// Whether the chat box or the console of [param presentation] owns the keyboard.
+    #[func]
+    fn typing(&self, presentation: Gd<Object>) -> bool {
+        crate::calls::hit("GSSimPlaylotFrame.typing");
+        crate::input_gates::busy(&presentation)
     }
 }
 
@@ -184,6 +203,22 @@ fn effects(k: &Keys, client: &mut Gd<Object>, presentation: &mut Gd<Object>, del
     {
         steps.set(&k.surf_rules, &slides.get(&k.surf_rules));
     }
+    heard_and_seen(presentation, delta, eye, forward);
+    if let Some(game) = alive::<Object>(client, &k.playlot) {
+        let bodies = read_dict(&game, &k.players).values_array();
+        crate::audio_ear::walkers(presentation, &bodies, crate::any_dict::no_dict);
+        roof(k, client, &game, presentation, eye, delta);
+    }
+    if let Some(view) = stock(k, client, TOOL_BEAM) {
+        view.bind().tool_beam(client.clone(), eye, forward);
+    } else {
+        let with = [eye.to_variant(), forward.to_variant()];
+        client.call(&k._present_tool_beam, &with);
+    }
+}
+
+/// The listener and the effects' viewer at `eye`, then a step of the effects and the blood.
+fn heard_and_seen(presentation: &mut Gd<Object>, delta: f64, eye: Vector3, forward: Vector3) {
     if let Some(mut audio) = super::child(presentation, "audio") {
         audio.set("listener_position", &eye.to_variant());
     }
@@ -195,22 +230,9 @@ fn effects(k: &Keys, client: &mut Gd<Object>, presentation: &mut Gd<Object>, del
     if let Some(blood) = super::child(presentation, "blood") {
         crate::gs_fx::blood_frame(&blood, delta);
     }
-    if let Some(game) = alive::<Object>(client, &k.playlot) {
-        let bodies = read_dict(&game, &k.players).values_array();
-        if let Some(mut steps) = super::child(presentation, "steps") {
-            steps.call("keep", &[bodies.to_variant()]);
-        }
-        roof(k, client, &game, presentation, eye, delta);
-    }
-    if let Some(view) = stock(k, client, TOOL_BEAM) {
-        view.bind().tool_beam(client.clone(), eye, forward);
-    } else {
-        let with = [eye.to_variant(), forward.to_variant()];
-        client.call(&k._present_tool_beam, &with);
-    }
 }
 
-/// What is overhead, for the shots' echo. The gun in hand hears the same roof.
+/// What is overhead, for the ambience's indoor mood and the shots' echo. The gun in hand hears the same roof.
 fn roof(
     k: &Keys,
     client: &Gd<Object>,
@@ -232,14 +254,18 @@ fn roof(
         return;
     };
     let layers: Array<StringName> = array![&k.world];
-    let mask = layout.call(&k.mask_of, &[layers.to_variant()]);
-    let with = [
-        delta.to_variant(),
-        eye.to_variant(),
-        space.to_variant(),
-        mask,
-    ];
-    presentation.call(&k.follow_roof, &with);
+    let mask = layout
+        .call(&k.mask_of, &[layers.to_variant()])
+        .try_to::<i64>()
+        .unwrap_or(0);
+    let space = Some(space);
+    if let Some(mut over) = held::<Object>(presentation, &k.shot_roof) {
+        over.set("mask", &mask.to_variant());
+        crate::audio_ear::roof_step(&mut over, delta, eye, &space);
+    }
+    if let Some(ambient) = super::child(presentation, "ambient") {
+        crate::audio_ear::follow_roof(&ambient, delta, eye, &space, mask);
+    }
     let rig = alive::<Object>(client, &k.player).and_then(|player| alive(&player, &k.zee_rig));
     let Some(mut rig) = rig.filter(|rig: &Gd<Object>| rig.has_method(&k.shot_fx)) else {
         return;

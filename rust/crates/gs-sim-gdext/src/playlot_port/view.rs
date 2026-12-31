@@ -24,7 +24,6 @@ names!(Keys {
     _dress_view_arms,
     _holding,
     _make_multi_mount,
-    _menu_is_open,
     _mode,
     _multi_held,
     _multi_held_for,
