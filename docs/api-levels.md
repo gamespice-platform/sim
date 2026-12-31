@@ -1011,3 +1011,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1006 | Handle team glow, stencil passes, mesh traversal and death refresh in Rust. |
 | 1007 | Route Zombie Zone death and ragdoll dispatch through Rust. |
 | 1008 | Move first-person body cuts, restoration and respawn visibility into Rust. |
+| 1009 | Create and pulse spawn markers, beacons and replay visibility in Rust. |

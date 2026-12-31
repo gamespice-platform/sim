@@ -2,6 +2,7 @@
 //! shots waiting to be drawn, the respawn and mend checks. The game's script is called only for a change: a new gun or
 //! fitting, a hook of the gun model, a mend, a beacon.
 
+mod markers;
 pub(crate) mod sprites;
 use crate::fired_queue::GSSimFiredQueue;
 use crate::gs_weapon::aw_view;
@@ -997,14 +998,16 @@ pub(crate) fn tail(player: &Script, delta: f64, drawn: &Script) {
 fn beacon(player: &mut Script, hidden: bool, delta: f64, at: Vector3, k: &Names) {
     let marker = field::<Script>(player, &k.beacon_marker);
     if !yes(player, &k.beacon) || !alive(player, k) || hidden {
-        if let Some(mut marker) = marker {
-            marker.call(&k.queue_free, &[]);
+        if let Some(marker) = marker {
+            if let Ok(mut node) = marker.try_cast::<Node3D>() {
+                node.queue_free();
+            }
             player.set(&k.beacon_marker, &Variant::nil());
         }
         return;
     }
     if marker.is_none() {
-        player.call(&k._new_beacon, &[]);
+        markers::beacon(player);
     }
     let Some(mut marker) = field::<Script>(player, &k.beacon_marker) else {
         return;
@@ -1012,49 +1015,17 @@ fn beacon(player: &mut Script, hidden: bool, delta: f64, at: Vector3, k: &Names)
     let local = field::<Script>(player, &k.camera).is_some();
     put(&mut marker, &k.local_view, local);
     put(&mut marker, &k.global_position, at);
-    #[cfg(any(
-        feature = "playlot",
-        feature = "airdrift",
-        feature = "buses",
-        feature = "deathrun",
-        feature = "witches",
-        feature = "survivors"
-    ))]
     let pinged = marker
         .clone()
         .try_cast::<Node3D>()
-        .is_ok_and(|mut marker| crate::player_present::beacon::advance(&mut marker, delta));
-    #[cfg(not(any(
-        feature = "playlot",
-        feature = "airdrift",
-        feature = "buses",
-        feature = "deathrun",
-        feature = "witches",
-        feature = "survivors"
-    )))]
-    let pinged = marker.call(&k.advance, &[delta.to_variant()]).booleanize();
+        .is_ok_and(|mut marker| crate::gs_fx::beacon::advance(&mut marker, delta));
     if pinged {
         player.emit_signal(&k.beacon_pulsed, &[at.to_variant()]);
     }
 }
 
 fn sync_bubble(bubble: &mut Script, on: bool) {
-    static BUBBLE: Stock = Stock::new("gs_spawn_bubble_3d.gd", &["sync"]);
-    if BUBBLE.own(bubble) != 0 {
-        bubble.call("sync", vslice![on]);
-        return;
-    }
-    if bubble.get("visible").booleanize() != on {
-        bubble.set("visible", &on.to_variant());
-    }
-    if on
-        && let Some(target) = field::<Gd<Node3D>>(bubble, &StringName::from("target"))
-        && target.is_inside_tree()
-        && let Ok(mut node) = bubble.clone().try_cast::<Node3D>()
-        && node.is_inside_tree()
-    {
-        node.set_global_position(target.get_global_position());
-    }
+    crate::gs_fx::bubble::sync(bubble, on);
 }
 
 /// The spawn-protection bubble round a body that is showing to somebody else.
@@ -1078,7 +1049,7 @@ fn bubble(player: &mut Script, hidden: bool, at: Vector3, k: &Names) {
         if BUBBLE_FRAME.replace(frame) == frame {
             return;
         }
-        player.call(&k._new_bubble, &[]);
+        markers::bubble(player);
     }
     if let Some(mut bubble) = field::<Script>(player, &k.protection_bubble) {
         put(&mut bubble, &k.global_position, at);
