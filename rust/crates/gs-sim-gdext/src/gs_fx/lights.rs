@@ -319,7 +319,7 @@ impl GSSimFxMeshPool {
     }
 
     #[func]
-    fn acquire(
+    pub(crate) fn acquire(
         &mut self,
         mut root: Gd<Node>,
         mesh: Option<Gd<Mesh>>,
@@ -342,7 +342,7 @@ impl GSSimFxMeshPool {
 
     /// Takes an instance back, hidden; past `keep` idle ones (below 0: any number) it is freed.
     #[func]
-    fn release(&mut self, quad: Variant, keep: i64) {
+    pub(crate) fn release(&mut self, quad: Variant, keep: i64) {
         crate::calls::hit("GSSimFxMeshPool.release");
         let Ok(mut quad) = quad.try_to::<Gd<MeshInstance3D>>() else {
             return;

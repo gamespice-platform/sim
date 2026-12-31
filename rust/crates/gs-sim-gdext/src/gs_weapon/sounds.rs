@@ -133,6 +133,30 @@ pub(crate) fn far(name: &StringName, roll: i64) -> Option<Stream> {
     stock(&StringName::from(&fire.replace("_fire", "_far")), roll)
 }
 
+pub(crate) fn impact_takes(sound: &StringName) -> Vec<Stream> {
+    let mut takes = Vec::new();
+    for name in [sound.clone(), StringName::from("impact")] {
+        for index in 0..16 {
+            let file = format!("{STOCK_DIR}{name}_{index}.ogg");
+            if !ResourceLoader::singleton().exists(&file) {
+                break;
+            }
+            if let Some(sample) = stock(&name, index) {
+                takes.push(sample);
+            }
+        }
+        if !takes.is_empty() {
+            return takes;
+        }
+    }
+    if let Some(mut sound) = script(SOUND)
+        && let Some(sample) = stream(&mut sound, &"impact".into())
+    {
+        takes.push(sample);
+    }
+    takes
+}
+
 fn cue_stream(class: &Gd<Script>, path: &str) -> Option<Stream> {
     let mut cache = class.get("_cache").to::<VarDictionary>();
     if let Some(hit) = cache.get(path) {

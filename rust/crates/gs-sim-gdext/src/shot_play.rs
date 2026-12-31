@@ -86,6 +86,25 @@ pub(crate) fn beyond(away: Option<f64>, limit: f64) -> bool {
     limit > 0.0 && away.is_some_and(|m| m > limit)
 }
 
+const PCM: &str = "res://addons/gs_audio/sink/gs_audio_pcm.gd";
+pub(crate) fn pcm_copy(stream: &Gd<AudioStream>) -> Option<Gd<AudioStream>> {
+    let path = stream.get_path();
+    if path.is_empty() || stream.get("loop").booleanize() {
+        return None;
+    }
+    let mut pcm = godot::tools::try_load::<godot::classes::Script>(PCM).ok()?;
+    if let Some(copy) = pcm.get("_copies").to::<VarDictionary>().get(&path) {
+        return copy.try_to().ok();
+    }
+    if ["_skipped", "_slices"]
+        .iter()
+        .any(|key| pcm.get(*key).to::<VarDictionary>().contains_key(&path))
+    {
+        return None;
+    }
+    pcm.call("copy_for", &vslice![path, stream]).try_to().ok()
+}
+
 fn number(of: &VarDictionary, key: &str) -> Option<f64> {
     of.get(key).map(|v| crate::game_frame::float(&v))
 }
@@ -116,11 +135,14 @@ impl GSSimShotFrame {
             .unwrap_or_default();
         let mut found = copy.and_then(|c| Gd::<AudioStream>::try_from_instance_id(c).ok());
         if found.is_none() && asked < ASKS {
-            found = fx
-                .call("_pcm_of", &[stream.to_variant()])
-                .try_to::<Gd<AudioStream>>()
-                .ok()
-                .filter(|c| c != stream);
+            static HOOK: crate::stock::Stock =
+                crate::stock::Stock::new("aw_shot_fx_audio.gd", &["_pcm_of"]);
+            let copy = if HOOK.extends(fx) && HOOK.own(fx) == 0 {
+                pcm_copy(stream)
+            } else {
+                fx.call("_pcm_of", &[stream.to_variant()]).try_to().ok()
+            };
+            found = copy.filter(|copy| copy != stream);
             let row = (found.as_ref().map(Gd::instance_id), asked + 1);
             this.bind_mut().decoded.copies.insert(id, row);
         }
@@ -129,7 +151,10 @@ impl GSSimShotFrame {
         };
         let known = this.bind().decoded.headroom_db;
         let make_up = known.unwrap_or_else(|| {
-            let said = crate::game_frame::float(&fx.call("load_pcm_headroom_db", &[]));
+            let said = godot::tools::try_load::<godot::classes::Script>(PCM)
+                .ok()
+                .and_then(|class| class.get_script_constant_map().get("HEADROOM_DB"))
+                .map_or(0.0, |v| v.to::<f64>());
             this.bind_mut().decoded.headroom_db = Some(said);
             said
         });
@@ -147,10 +172,7 @@ impl GSSimShotFrame {
             return;
         }
         fx.set("_last_casing_msec", &now.to_variant());
-        let land = Callable::from_object_method(fx, "_play_casing").bind(&[at.to_variant()]);
-        fx.get_tree()
-            .create_timer(CASING_FALL + delay)
-            .connect("timeout", &land);
+        crate::gs_weapon::cases::schedule(fx, CASING_FALL + delay, at);
     }
 
     /// A node for the next case: a pooled one, a new one under the cap, else the oldest in the air.
@@ -164,6 +186,13 @@ impl GSSimShotFrame {
         if ((shells.len() + waiting.len()) as i64) >= most {
             let oldest = shells.pop_front()?;
             if let Some(mut native) = obj(&fx.clone().upcast(), "_native_shells") {
+                #[cfg(feature = "present")]
+                if let Ok(mut cases) = native.clone().try_cast::<crate::shells::GSSimShells>() {
+                    cases.bind_mut().pop_front();
+                } else {
+                    native.call("pop_front", &[]);
+                }
+                #[cfg(not(feature = "present"))]
                 native.call("pop_front", &[]);
             }
             let mut node = oldest
@@ -175,9 +204,7 @@ impl GSSimShotFrame {
             }
             node.queue_free();
         }
-        let mesh = fx.call("_shell_mesh_unit", &[]);
-        let brass = fx.call("_brass_mat", &[]);
-        fx.call("_mesh", &[mesh, brass]).try_to().ok()
+        crate::gs_weapon::cases::build(fx)
     }
 
     /// Holds a case thrown from a moving port until its delay is up; otherwise lets it fly now.
@@ -210,6 +237,21 @@ impl GSSimShotFrame {
         };
         if let Ok(mut shells) = fx.get("_shells").try_to::<Array<VarDictionary>>() {
             shells.push(shell);
+        }
+        #[cfg(feature = "present")]
+        if let Ok(mut cases) = native.clone().try_cast::<crate::shells::GSSimShells>() {
+            cases.bind_mut().push(
+                throw.node.clone().upcast(),
+                throw.pos,
+                throw.vel,
+                throw.gravity,
+                throw.spin,
+                throw.basis,
+                throw.delay,
+                throw.drawn,
+                throw.life_size,
+            );
+            return;
         }
         native.call(
             "push",
@@ -352,12 +394,7 @@ impl GSSimShotFrame {
         let Some(mut node) = Self::case_node(&mut fx, most) else {
             return;
         };
-        let look = match (hull, own) {
-            (true, _) => "_hull_mat",
-            (false, true) => "_brass_view_mat",
-            (false, false) => "_brass_mat",
-        };
-        let look = fx.call(look, &[]).try_to::<Gd<Material>>().ok();
+        let look = crate::gs_weapon::cases::look(&mut fx, hull, own);
         node.set_material_override(look.as_ref());
         // A first-person case is drawn with the view model: the world camera's wider lens puts it beside the muzzle.
         let layer = num(&script, "first_person_layer") as i64;

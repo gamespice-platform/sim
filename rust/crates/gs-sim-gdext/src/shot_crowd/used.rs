@@ -112,15 +112,7 @@ fn def_of(fx: &Obj, id: &StringName) -> Variant {
     let Some(mut guns) = obj(fx, "catalogue") else {
         return Variant::nil();
     };
-    if flag(&guns, "_indexed") {
-        return read_dict(&guns, &"_by_id".into())
-            .get(&id.to_variant())
-            .unwrap_or_default();
-    }
-    if guns.call("has", &[id.to_variant()]).booleanize() {
-        return guns.call("get_def", &[id.to_variant()]);
-    }
-    Variant::nil()
+    crate::gs_weapon::inventory::catalogue_def(&mut guns, id).to_variant()
 }
 
 /// `GSWeaponMuzzle.flash_name`.
@@ -442,7 +434,7 @@ impl GSSimShotCrowd {
         crate::calls::hit("GSSimShotCrowd.used");
         let at = |i: usize| style.get(i).unwrap_or_default();
         let kind = at(0) as i64;
-        let rocket = kind == LAUNCH && fx.call("fires_rocket", &[id.to_variant()]).booleanize();
+        let rocket = kind == LAUNCH && crate::gs_weapon::aw_effects::rocket(&fx, &id);
         let shot = Use {
             muzzle,
             rays,

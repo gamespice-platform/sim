@@ -141,18 +141,26 @@ impl Impacts {
     fn pick(&mut self, sound: &'static str) -> Option<(Gd<AudioStream>, Gd<AudioStream>)> {
         let variants = &self.variants;
         let takes = self.takes.entry(sound).or_insert_with(|| {
-            let said = variants.callv(&varray![&StringName::from(sound).to_variant()]);
-            said.try_to::<Array<Gd<AudioStream>>>()
-                .map(|all| {
-                    all.iter_shared()
-                        .map(|stream| Take {
-                            stream,
-                            copy: None,
-                            asked: 0,
-                        })
-                        .collect()
+            let streams = if variants
+                .method_name()
+                .is_some_and(|name| name == "_load_impact_takes")
+            {
+                crate::gs_weapon::sounds::impact_takes(&StringName::from(sound))
+            } else {
+                variants
+                    .callv(&varray![&StringName::from(sound).to_variant()])
+                    .try_to::<Array<Gd<AudioStream>>>()
+                    .map(|all| all.iter_shared().collect())
+                    .unwrap_or_default()
+            };
+            streams
+                .into_iter()
+                .map(|stream| Take {
+                    stream,
+                    copy: None,
+                    asked: 0,
                 })
-                .unwrap_or_default()
+                .collect()
         });
         if takes.is_empty() {
             return None;
@@ -161,12 +169,19 @@ impl Impacts {
         let take = &mut takes[i];
         if take.copy.is_none() && take.asked < ASKS && self.copy.is_valid() {
             take.asked += 1;
-            take.copy = self
+            let copy = if self
                 .copy
-                .callv(&varray![&take.stream.to_variant()])
-                .try_to::<Gd<AudioStream>>()
-                .ok()
-                .filter(|c| *c != take.stream);
+                .method_name()
+                .is_some_and(|name| name == "_pcm_of")
+            {
+                crate::shot_play::pcm_copy(&take.stream)
+            } else {
+                self.copy
+                    .callv(&varray![&take.stream.to_variant()])
+                    .try_to::<Gd<AudioStream>>()
+                    .ok()
+            };
+            take.copy = copy.filter(|c| *c != take.stream);
         }
         let played = take.copy.clone().unwrap_or_else(|| take.stream.clone());
         Some((take.stream.clone(), played))

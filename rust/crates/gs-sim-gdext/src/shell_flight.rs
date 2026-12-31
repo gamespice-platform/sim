@@ -20,10 +20,23 @@ pub(crate) fn fly(fx: &mut Obj, delta: f64) {
     let Some(mut native) = obj(fx, "_native_shells") else {
         return;
     };
-    let args = [num(fx, "shell_life"), SHRINK_FROM, SHRINK_TO].map(|n| n.to_variant());
-    let [life, from, to] = args;
-    let ended = native.call("advance", &[delta.to_variant(), life, from, to]);
-    let ended = ended.try_to::<PackedInt32Array>().unwrap_or_default();
+    let life = num(fx, "shell_life");
+    #[cfg(feature = "present")]
+    let ended = if let Ok(mut cases) = native.clone().try_cast::<crate::shells::GSSimShells>() {
+        cases
+            .bind_mut()
+            .advance(delta, life, SHRINK_FROM, SHRINK_TO)
+    } else {
+        native
+            .call("advance", &vslice![delta, life, SHRINK_FROM, SHRINK_TO])
+            .try_to()
+            .unwrap_or_default()
+    };
+    #[cfg(not(feature = "present"))]
+    let ended = native
+        .call("advance", &vslice![delta, life, SHRINK_FROM, SHRINK_TO])
+        .try_to::<PackedInt32Array>()
+        .unwrap_or_default();
     if ended.is_empty() {
         return;
     }
@@ -54,7 +67,7 @@ pub(crate) fn retire(fx: &Obj, node: Gd<Node>) {
         let parent = node.get_parent().map(|p| p.instance_id());
         match obj(fx, "_meshes").filter(|m| Some(m.instance_id()) == parent) {
             Some(mut meshes) => {
-                meshes.call("release", &[node.to_variant()]);
+                crate::gs_weapon::cases::release(&mut meshes, node);
             }
             None => node.queue_free(),
         }

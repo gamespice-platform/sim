@@ -371,12 +371,27 @@ impl GSSimWeaponViewHooks {
                 "life_size",
             ]
             .map(|key| shell.get(key).unwrap_or_default());
+            #[cfg(feature = "present")]
+            if let Ok(mut cases) = native.try_to::<Gd<crate::shells::GSSimShells>>() {
+                cases.bind_mut().push(
+                    row[0].to(),
+                    row[1].to(),
+                    row[2].to(),
+                    row[3].to(),
+                    row[4].to(),
+                    row[5].to(),
+                    row[6].to(),
+                    row[7].to(),
+                    row[8].to(),
+                );
+            } else {
+                native.call("push", &row);
+            }
+            #[cfg(not(feature = "present"))]
             native.call("push", &row);
             launched = true;
         }
-        waiting
-            .to_variant()
-            .call("resize", &[(write as i64).to_variant()]);
+        waiting.resize(write, &VarDictionary::new());
         fx.set("_next_due", &next.to_variant());
         launched
     }

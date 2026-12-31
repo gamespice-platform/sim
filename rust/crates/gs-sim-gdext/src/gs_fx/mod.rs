@@ -6,7 +6,7 @@ mod blood;
 mod decal_idle;
 mod desk;
 pub(crate) mod goo;
-mod lights;
+pub(crate) mod lights;
 mod muzzle;
 mod shake;
 

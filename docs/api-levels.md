@@ -629,3 +629,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 624 | Move Dangerous Delivery audio loops and rear braking grip into Rust. |
 | 625 | Move Zombie Zone body enrollment, limb scaling and melee damage into Rust. |
 | 626 | Move Dangerous Delivery trip views and unlocked routes into Rust. |
+| 627 | Move spent case meshes, materials, PCM lookup and impact audio into Rust. |

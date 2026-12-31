@@ -13,6 +13,7 @@ mod bridge;
 #[cfg(feature = "weapon")]
 pub(crate) mod bullet_bridge;
 pub(crate) mod carry;
+pub(crate) mod cases;
 pub(crate) mod definitions;
 mod events;
 pub(crate) mod fired;
