@@ -9,6 +9,7 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 mod feedback;
 mod gear;
+pub(crate) mod loadout;
 mod overlays;
 #[cfg(feature = "radar")]
 mod radar;

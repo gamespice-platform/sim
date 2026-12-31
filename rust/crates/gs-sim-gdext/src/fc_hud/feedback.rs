@@ -350,7 +350,7 @@ pub(super) fn room(control: &Gd<Control>, hud: &mut Obj) {
         }
         let before = num(slots.upcast_ref(), "cover_bottom");
         if before != bottom && !godot::global::is_equal_approx(before, bottom) {
-            slots.call("set_cover_bottom", vslice![bottom]);
+            super::loadout::cover(&mut slots, bottom);
         }
     }
     if BUILD.own(hud) & 2 != 0 {

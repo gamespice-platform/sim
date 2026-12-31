@@ -4,6 +4,7 @@
 //! stay with the host, which sends [method set_board] and does what [method take_events] says, in order. A game whose
 //! rules decide a round themselves gives [method set_judge] its own two methods; they must not call this object.
 
+pub(crate) mod damage;
 use godot::prelude::*;
 use gs_sim_match::{Board, Event, Judge, Match, Outcome, Rules, Standard, State};
 

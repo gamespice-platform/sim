@@ -9,7 +9,7 @@ static PROMPT: Stock = Stock::new("gs_key_prompt.gd", &["show_prompt"]);
 static METER: Stock = Stock::new("fc_throw_meter.gd", &["advance"]);
 static MODE: Stock = Stock::new("fc_mode.gd", &["arms_players"]);
 static STATE: Stock = Stock::new("gs_fps_state.gd", &["is_sliding", "is_wall_running"]);
-static LABEL: Stock = Stock::new(
+pub(super) static LABEL: Stock = Stock::new(
     "fc_hud.gd",
     &[
         "_present_slots",
@@ -208,7 +208,7 @@ pub(super) fn present(frame: &mut Frame) {
         }
         if sig != whole(&frame.hud, "_rows_sig") {
             frame.hud.set("_rows_sig", &sig.to_variant());
-            frame.hud.call("_present_slots", vslice![frame.alive]);
+            super::loadout::slots(frame, &mut slots);
         }
     }
     if let Some(mut hints) = child(&frame.hud, "hints") {
@@ -224,7 +224,7 @@ pub(super) fn present(frame: &mut Frame) {
         let sig = mix(mix(key_sig, i64::from(mode.is_none())), i64::from(arms));
         if sig != whole(&frame.hud, "_hints_sig") {
             frame.hud.set("_hints_sig", &sig.to_variant());
-            frame.hud.call("_present_hints", vslice![!arms]);
+            super::loadout::hints(frame, &mut hints, !arms);
         }
     }
 }
@@ -446,6 +446,6 @@ pub(super) fn buttons(frame: &mut Frame, bar: &mut Gd<Control>, pair: Option<(Ob
     buffer.call("resize", vslice![n]);
     bar.set_visible(n > 0 && !flag(&frame.hud, "_scope_full"));
     if bar.get("buttons") != buffer {
-        bar.call("show_buttons", &[buffer]);
+        super::loadout::buttons(bar, buffer);
     }
 }

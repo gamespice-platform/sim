@@ -5,6 +5,7 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Node3D;
 use godot::prelude::*;
 
+mod damage;
 use super::{as_object, float, global, int, object, path, vec3};
 use crate::stock::Stock;
 

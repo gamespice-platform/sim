@@ -203,7 +203,7 @@ pub(super) fn stock_encode(catalogue: &mut Obj, def: &Obj, fit: &mut Obj) -> i64
     code
 }
 
-pub(super) fn key(fit: &Obj) -> GString {
+pub(crate) fn key(fit: &Obj) -> GString {
     if !FIT.extends(fit) || FIT.own(fit) & 6 != 0 {
         return fit.clone().call("key", &[]).to();
     }

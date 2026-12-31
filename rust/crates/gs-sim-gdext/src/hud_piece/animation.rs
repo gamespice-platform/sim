@@ -14,6 +14,15 @@ static SLOTS: Stock = Stock::new("gs_loadout_bar.gd", &[]);
 pub(super) fn frame(piece: &mut Gd<Control>, delta: f64, editor: bool) {
     if SLOTS.extends(piece) {
         loadout(piece, delta);
+        #[cfg(all(
+            feature = "figure",
+            feature = "motor",
+            feature = "present",
+            feature = "world_hold"
+        ))]
+        if piece.get("_icons_pending").booleanize() && piece.has_method("weapon_slot_layout") {
+            crate::fc_hud::loadout::refresh(piece);
+        }
     } else if !editor {
         if VITALS.extends(piece) {
             if VITALS.own(piece) & 1 != 0 {

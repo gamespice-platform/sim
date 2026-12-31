@@ -800,3 +800,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 795 | Move winner reveal, graphics, roof masks, delivery packets and zombie special attacks into Rust. |
 | 796 | Route per-shot line of sight and rewind through native combat handlers. |
 | 797 | Run scoreboard layout, NPC scheduling and avoidance in native nodes. |
+| 798 | Move weapon slot, ability and key hint updates and damage events into Rust. |
