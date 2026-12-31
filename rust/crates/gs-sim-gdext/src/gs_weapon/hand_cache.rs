@@ -223,6 +223,33 @@ pub(super) fn note(view: &mut Obj, art: &Obj) {
     view.set("_build_key", &key.to_variant());
     view.set("_build_shape", &pose.to_variant());
 }
+pub(super) fn keep(view: &mut Obj) {
+    if !view.get("keep_prewarmed").booleanize()
+        || !view.get("cache_equips").booleanize()
+        || !view.get("_fitting").is_nil()
+    {
+        return;
+    }
+    let Ok(weapon) = view.get("_weapon").try_to::<Gd<Node3D>>() else {
+        return;
+    };
+    if !weapon.is_instance_valid() {
+        return;
+    }
+    let Ok(art) = view.get("_art").try_to::<Obj>() else {
+        return;
+    };
+    let key = key(view, &art);
+    let pose = snapshot(roots(view));
+    view.set("_build_key", &key.to_variant());
+    view.set("_build_shape", &pose.to_variant());
+    stow(view);
+    view.set("_build_key", &GString::new().to_variant());
+    if let Some(store) = shared() {
+        let slot = take(&view.get("_equip_cache").to(), &key);
+        put(&store, key, slot);
+    }
+}
 fn release(mut glass: Gd<Node3D>) {
     if !script(GLASS).is_some_and(|s| s.get("release_stowed").booleanize()) {
         return;

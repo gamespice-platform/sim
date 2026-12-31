@@ -115,7 +115,7 @@ fn start(screen: &mut Script, art: Script) -> bool {
     };
     prepare(screen, &mut rig);
     screen.set("_stage_art", &art.to_variant());
-    rig.call("prewarm_begin", &vslice![art]);
+    crate::gs_weapon::hand_model::warm::begin(rig.upcast_mut(), Some(art));
     true
 }
 pub(super) fn killer(screen: &mut Script, rules: &mut Script, id: i64) {
@@ -139,7 +139,7 @@ pub(super) fn killer(screen: &mut Script, rules: &mut Script, id: i64) {
 
 fn step(screen: &mut Script, art: Script) {
     if let Some(mut rig) = live(screen.get("_stage_rig"))
-        && rig.call("prewarm_step", &[]).booleanize()
+        && crate::gs_weapon::hand_model::warm::step(rig.upcast_mut())
     {
         return;
     }

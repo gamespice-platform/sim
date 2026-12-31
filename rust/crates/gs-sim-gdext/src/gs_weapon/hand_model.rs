@@ -1,4 +1,5 @@
 //! First-person model changes and the corresponding Zee watched model.
+pub(crate) mod warm;
 use super::{aw_build, aw_dress, rig_hooks::GSSimRigHooks, zee};
 use crate::stock::Stock;
 use godot::classes::{ProjectSettings, Script};
@@ -443,6 +444,40 @@ fn model_stage(view: &mut Obj, art: &Obj, zee: bool) {
     super::belt::build(view, art, zee);
 }
 
+fn stage_view(view: &mut Obj, art: &Obj, stage: i64) {
+    match stage {
+        0 => model_stage(view, art, false),
+        1 => {
+            super::reload::loaded(view, art);
+        }
+        2 => {
+            super::sight_fit::line(view, art, false);
+        }
+        3 => {
+            super::sight_fit::cut(view, art, false);
+        }
+        4 => super::hand_setup::magazine(view, art, false),
+        5 => super::mount::first(view, art),
+        6 => {
+            if let Ok(holder) = view.get("_holder").try_to::<Model>() {
+                let weapon = view.get("_weapon").try_to::<Model>().ok();
+                super::reach::measure(art, weapon.as_ref(), &holder, false);
+            }
+        }
+        7 => {
+            if let Ok(weapon) = view.get("_weapon").try_to::<Gd<Node>>() {
+                super::glove::surfaces(weapon, false);
+            }
+        }
+        8 => {
+            super::reach::reach(view, art, false);
+        }
+        9 => {
+            super::carve::held(view, art);
+        }
+        _ => {}
+    }
+}
 fn complete(view: &mut Obj, art: &Obj, zee: bool) {
     if zee {
         model_stage(view, art, true);
@@ -457,40 +492,7 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
                 view.call("_equip_stage", &vslice![art, stage]);
                 continue;
             }
-            match stage {
-                0 => model_stage(view, art, false),
-                1 => {
-                    super::reload::loaded(view, art);
-                }
-                2 => {
-                    super::sight_fit::line(view, art, false);
-                }
-                3 => {
-                    super::sight_fit::cut(view, art, false);
-                }
-                4 => super::hand_setup::magazine(view, art, false),
-                5 => super::mount::first(view, art),
-                6 => {
-                    if let Ok(holder) = view.get("_holder").try_to::<Model>() {
-                        let weapon = view.get("_weapon").try_to::<Model>().ok();
-                        super::reach::measure(art, weapon.as_ref(), &holder, false);
-                    }
-                }
-                7 => {
-                    if let Ok(weapon) = view.get("_weapon").try_to::<Gd<Node>>() {
-                        super::glove::surfaces(weapon, false);
-                    }
-                }
-                8 => {
-                    super::reach::reach(view, &art, zee);
-                }
-                9 => {
-                    super::carve::held(view, art);
-                }
-                _ => {
-                    view.call("_equip_stage", &vslice![art, stage]);
-                }
-            }
+            stage_view(view, art, stage);
         }
         super::hand_cache::note(view, art);
     }
