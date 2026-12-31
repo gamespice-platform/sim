@@ -277,7 +277,7 @@ impl GSSimSpectatorHost {
     #[func(gd_self)]
     fn advance_live(this: Gd<Self>) {
         let mut host = this.upcast::<Object>();
-        let tick = host.call("_current_tick", &[]).to::<i64>();
+        let tick = super::games::tick(&mut host);
         if HOST.own(&host) & 64 != 0 {
             host.call("advance", vslice![tick]);
         } else {
@@ -379,7 +379,7 @@ impl GSSimSpectatorHost {
         let tick = if tick >= 0 {
             tick
         } else {
-            host.call("_current_tick", &[]).to()
+            super::games::tick(&mut host)
         };
         #[cfg(all(feature = "motor", feature = "players"))]
         if crate::spectate::manager::death(&mut manager, &key, at, &by, tick) {

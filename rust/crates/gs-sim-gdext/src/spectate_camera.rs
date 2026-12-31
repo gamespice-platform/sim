@@ -390,7 +390,10 @@ impl GSSimSpectateCamera {
         }
         let body = Some(&body_fn)
             .filter(|hook| hook.is_valid())
-            .and_then(|hook| hook.call(&[key.to_variant()]).try_to::<Vector3>().ok())
+            .and_then(|hook| {
+                host::games::body(hook, key)
+                    .or_else(|| hook.call(&[key.to_variant()]).try_to::<Vector3>().ok())
+            })
             .filter(|body| body.is_finite())
             .unwrap_or(at + Vector3::UP * 0.5);
         let found = if killer == *key {

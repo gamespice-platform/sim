@@ -259,7 +259,7 @@ impl GSSimSpectate {
         };
         let ask = of(&k.players_fn);
         let players = if ask.is_valid() {
-            ask.call(&[])
+            crate::spectate_camera::host::games::plain(&ask).unwrap_or_else(|| ask.call(&[]))
         } else {
             Variant::nil()
         };
@@ -387,7 +387,8 @@ impl GSSimSpectate {
         if let Some(&known) = self.plain.borrow().get(&id) {
             return known;
         }
-        let known = self.is_plain.call(&[player.to_variant()]).booleanize();
+        let known = crate::spectate_camera::host::games::plain_player(&self.is_plain, player)
+            .unwrap_or_else(|| self.is_plain.call(&[player.to_variant()]).booleanize());
         self.plain.borrow_mut().insert(id, known);
         known
     }

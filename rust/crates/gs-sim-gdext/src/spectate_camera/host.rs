@@ -5,6 +5,7 @@ use godot::prelude::*;
 
 type Obj = Gd<Object>;
 mod controls;
+pub(crate) mod games;
 pub(crate) use controls::{allowed, free_pose, roaming};
 
 pub(super) fn view(host: &Obj, key: &GString) -> Option<(Obj, Obj)> {
@@ -108,6 +109,9 @@ fn world(game: Game, host: &Obj) -> Option<Obj> {
 }
 
 pub(crate) fn participants(hook: &Callable) -> Option<PackedStringArray> {
+    if let Some((game, host)) = games::hook(hook, "_participants") {
+        return Some(games::participants(game, &host));
+    }
     let (game, host) = roster(hook, "_participants")?;
     let players = world(game, &host)?
         .get("players")
@@ -129,6 +133,9 @@ pub(crate) fn answer(hook: &Callable, key: &GString) -> Option<Variant> {
         "_team_of" | "_is_alive" | "_display_name" | "_name_of"
     ) {
         return None;
+    }
+    if let Some((game, host)) = games::hook(hook, &method) {
+        return games::answer(game, &host, &method, key);
     }
     let (game, host) = roster(hook, &method)?;
     let owner = world(game, &host)?;
@@ -179,6 +186,9 @@ pub(crate) fn answer(hook: &Callable, key: &GString) -> Option<Variant> {
 }
 
 pub(crate) fn pose(hook: &Callable, key: &GString) -> Option<Transform3D> {
+    if let Some((game, host)) = games::hook(hook, "_pose_of") {
+        return Some(games::pose(game, &host, key));
+    }
     let (game, host) = roster(hook, "_pose_of")?;
     #[cfg(all(
         feature = "zombie",
@@ -360,6 +370,37 @@ pub(crate) fn line(host: &Obj, key: &GString) -> GString {
         });
     }
     let who = call(host, "name_fn", &target).map_or(target, |v| v.stringify());
+    static PH: crate::stock::Stock = crate::stock::Stock::new("ph_spectate.gd", &["line_for"]);
+    static MM: crate::stock::Stock = crate::stock::Stock::new("mm_spectate.gd", &["line_for"]);
+    let ph = PH.extends(host) && PH.own(host) == 0;
+    let mm = MM.extends(host) && MM.own(host) == 0;
+    if ph || mm {
+        let key_name = host.get("roam_key").stringify();
+        let roam = if (mm || !key_name.is_empty()) && may_roam(&manager, key) {
+            format!("   {key_name}: free camera")
+        } else {
+            String::new()
+        };
+        return GString::from(&match mode {
+            1 => "you are out".into(),
+            2 => format!("shot by {who}"),
+            3 if ph => "nobody left to watch".into(),
+            3 => format!("nobody left to watch{roam}"),
+            6 if ph => {
+                let back = if key_name.is_empty() {
+                    GString::from("click")
+                } else {
+                    key_name
+                };
+                format!(
+                    "free camera   WASD move   Space / Ctrl up and down   Shift fast   Alt slow   {back}: back to the players"
+                )
+            }
+            6 => format!("free camera   {key_name} back to players"),
+            5 => format!("watching {who}  (behind)   click: next   F5: their eyes{roam}"),
+            _ => format!("watching {who}   click: next   F5: behind them{roam}"),
+        });
+    }
     let touch = DisplayServer::singleton().is_touchscreen_available()
         || Os::singleton().has_feature("android")
         || Os::singleton().has_feature("ios");
