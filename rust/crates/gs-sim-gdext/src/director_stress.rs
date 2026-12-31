@@ -12,6 +12,19 @@ pub struct GSSimDirectorStress {
     table: Table,
 }
 
+/// The distance from `point` to the closest of `players`; infinity with none.
+pub(crate) fn nearest_of(players: &[Vector3], point: Vector3) -> f64 {
+    let squared = players.iter().map(|p| {
+        let (x, y, z) = (
+            f64::from(point.x - p.x),
+            f64::from(point.y - p.y),
+            f64::from(point.z - p.z),
+        );
+        x * x + y * y + z * z
+    });
+    squared.fold(f64::INFINITY, f64::min).sqrt()
+}
+
 #[godot_api]
 impl GSSimDirectorStress {
     #[constant]
@@ -285,6 +298,13 @@ impl GSSimDirectorStress {
         let rows = self.table.players().iter();
         rows.map(|r| Vector3::new(r.position[0], r.position[1], r.position[2]))
             .collect()
+    }
+
+    /// How far `point` is from the closest player; infinity with none.
+    #[func]
+    fn nearest(&self, point: Vector3) -> f64 {
+        crate::calls::hit("GSSimDirectorStress.nearest");
+        nearest_of(self.positions().as_slice(), point)
     }
 
     /// One tick of every player's estimate (`GSNpcDirectorStress.advance`). [param threats] counts the enemies near

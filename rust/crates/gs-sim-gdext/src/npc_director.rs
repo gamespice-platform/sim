@@ -67,7 +67,7 @@ const EYES: Vector3 = Vector3::new(0.0, 1.6, 0.0);
 
 /// Whether anybody standing at `players` has a clear line to somebody standing at `point`.
 /// False without a world to ask.
-fn seen(world: Option<&Gd<World3D>>, players: &[Vector3], point: Vector3) -> bool {
+pub(crate) fn seen(world: Option<&Gd<World3D>>, players: &[Vector3], point: Vector3) -> bool {
     let Some(mut space) = world.and_then(|w| w.clone().get_direct_space_state()) else {
         return false;
     };
@@ -116,12 +116,11 @@ fn place_of(npc: &Gd<Object>, keys: &Keys) -> Vector3 {
     }
 }
 
-static SCORING: Stock = Stock::new(
+pub(crate) static SCORING: Stock = Stock::new(
     "gs_npc_director.gd",
     &[
         "_spawn_score",
         "_distance_to_nearest_player",
-        "_best_scored",
         "_is_visible_to_any_player",
     ],
 );
@@ -172,7 +171,7 @@ fn number(value: &Variant, fallback: f64) -> f64 {
         .unwrap_or(fallback)
 }
 
-fn world_of(spawner: &Variant) -> Option<Gd<World3D>> {
+pub(crate) fn world_of(spawner: &Variant) -> Option<Gd<World3D>> {
     let spawner = spawner.try_to::<Option<Gd<Node>>>().ok().flatten()?;
     spawner.get_viewport()?.get_world_3d()
 }
@@ -192,14 +191,14 @@ fn site_get(site: &Variant, key: &str, fallback: Variant) -> Variant {
 }
 
 /// What a site is judged against, read off the director once per choice.
-struct Gate {
+pub(crate) struct Gate {
     phase: &'static str,
     alive: Option<Callable>,
     filter: Option<Callable>,
 }
 
 impl Gate {
-    fn of(director: &Gd<Object>) -> Self {
+    pub(crate) fn of(director: &Gd<Object>) -> Self {
         let callable = |name: &str| {
             let value = director.get(name).try_to::<Callable>().ok();
             value.filter(Callable::is_valid)
@@ -251,22 +250,25 @@ fn authored(director: &Gd<Object>) -> Vec<Site> {
         return Vec::new();
     };
     let gate = Gate::of(director);
-    let row = |site: Variant| {
-        let metres = |key: &str| number(&site_get(&site, key, 0.0.to_variant()), 0.0);
-        let sight = site_get(&site, "sight", "any".to_variant());
-        Site {
-            allowed: allowed(&gate, &site),
-            min_distance: metres("min_player_distance"),
-            max_distance: metres("max_player_distance"),
-            sight: match sight.stringify().to_string().as_str() {
-                "any" => Sight::Any,
-                "visible_to_players" => Sight::Visible,
-                _ => Sight::Hidden,
-            },
-            weight: number(&site_get(&site, "weight", 1.0.to_variant()), 1.0),
-        }
-    };
+    let row = |site: Variant| site_row(&gate, &site);
     sites.iter_shared().map(row).collect()
+}
+
+/// One authored site, as `rank` takes it.
+pub(crate) fn site_row(gate: &Gate, site: &Variant) -> Site {
+    let metres = |key: &str| number(&site_get(site, key, 0.0.to_variant()), 0.0);
+    let sight = site_get(site, "sight", "any".to_variant());
+    Site {
+        allowed: allowed(gate, site),
+        min_distance: metres("min_player_distance"),
+        max_distance: metres("max_player_distance"),
+        sight: match sight.stringify().to_string().as_str() {
+            "any" => Sight::Any,
+            "visible_to_players" => Sight::Visible,
+            _ => Sight::Hidden,
+        },
+        weight: number(&site_get(site, "weight", 1.0.to_variant()), 1.0),
+    }
 }
 
 /// The point `director` spawns at, or -1: the route, the rules and the sites read off it.
@@ -362,27 +364,6 @@ impl GSSimNpcDirector {
             hidden > 0.0,
             &sites,
             world.as_ref(),
-        )
-    }
-
-    /// The point `director` (a `GSNpcDirector`) spawns at, or -1: [method choose] with the route, the rules, the
-    /// scan and the sites read off the director itself.
-    #[func]
-    fn choose_for(
-        &self,
-        director: Gd<Object>,
-        use_sites: bool,
-        allow_behind: bool,
-        ahead_of: f64,
-    ) -> i64 {
-        crate::calls::hit("GSSimNpcDirector.choose_for");
-        choose_from(
-            &director,
-            &points_of(&director.get("_scan_positions")),
-            number(&director.get("_scan_party"), 0.0),
-            use_sites,
-            allow_behind,
-            ahead_of,
         )
     }
 

@@ -3,14 +3,17 @@
 //! scoring or route hook.
 
 use godot::builtin::AnyArray;
+use godot::classes::World3D;
 use godot::prelude::*;
 
-use crate::director_stress::GSSimDirectorStress;
+use crate::director_stress::{GSSimDirectorStress, nearest_of};
 use crate::names::{alive, names, read, read_array, read_dict, write};
 use crate::npc_director::{
-    FLOW, GSSimNpcDirector, choose_from, resting, route_flow, route_furthest,
+    FLOW, GSSimNpcDirector, Gate, SCORING, choose_from, resting, route_flow, route_furthest, seen,
+    site_row, world_of,
 };
 use crate::stock::Stock;
+use gs_sim_npcai::director::{SITE_WEIGHT_METRES, Sight, Site};
 
 names! {
     Keys {
@@ -20,10 +23,10 @@ names! {
         last_site, sites = "_sites", spawn_points, threats = "_threats", players = "_players", table = "_table",
         row_names = "_row_names", row_slots = "_row_slots",
         specials = "_specials", budget, denied, spawned, npcs = "_npcs", by_kind = "_by_kind", two_dimensional,
-        scan_positions = "_scan_positions", scan_valid = "_scan_valid", scan_party = "_scan_party",
-        party_known = "_party_known",
-        tick, go_to = "_go_to", best_scored = "_best_scored", spawn, spawn_2d, remove, wave_spawned, director, reclaimed,
-        flow_of, flows_of, furthest_of, has_route,
+        spawn_score = "_spawn_score", nearest = "_distance_to_nearest_player", visible = "_is_visible_to_any_player",
+        spawn_min_distance, spawn_out_of_sight,
+        tick, go_to = "_go_to", spawn, spawn_2d, remove, wave_spawned, director, reclaimed,
+        flow_of, has_route,
         spawn_interval, reclaim_interval, stress_threat_radius, stress_per_damage, stress_per_threat, stress_decay,
         stress_from_worst_player, skill_enabled, specials_enabled, special_cooldown_seconds, special_budget_cap,
         special_max_alive, special_kinds, peak_stress, sustain_seconds, fade_seconds, relax_seconds, relax_distance,
@@ -92,6 +95,20 @@ pub(crate) fn report_rows(
         }
         table.bind_mut().report(slots, positions.clone(), health);
     });
+}
+
+/// `GSNpcDirector._go_to`. The relax starts its travel count here, or it would end on distance covered in the fight.
+fn enter(k: &Keys, director: &mut Gd<Object>, to: i64) {
+    let from = read::<i64>(director, &k.phase);
+    write(director, &k.phase, to);
+    let time = num(director, &k.now);
+    write(director, &k.phase_started, time);
+    if to == RELAX
+        && let Some(mut table) = alive::<GSSimDirectorStress>(director, &k.table)
+    {
+        table.bind_mut().reset_travel();
+    }
+    director.emit_signal("phase_changed", vslice![from, to]);
 }
 
 fn advance(k: &Keys, director: &Gd<Object>, delta: f64) {
@@ -233,17 +250,7 @@ impl Run<'_> {
             if DIRECTOR.own(&self.director) & 2 != 0 {
                 self.director.call(&k.go_to, &[to.to_variant()]);
             } else {
-                let from = read::<i64>(&self.director, &k.phase);
-                write(&mut self.director, &k.phase, to);
-                let time = read::<f64>(&self.director, &k.now);
-                write(&mut self.director, &k.phase_started, time);
-                if to == RELAX
-                    && let Some(mut table) = self.table()
-                {
-                    table.bind_mut().reset_travel();
-                }
-                self.director
-                    .emit_signal("phase_changed", vslice![from, to]);
+                enter(k, &mut self.director, to);
             }
         }
     }
@@ -460,19 +467,29 @@ impl Run<'_> {
         let sites = read_array(&self.director, &k.sites);
         let use_sites = !sites.is_empty() && sites.len() == points.len();
         let found = if GSSimNpcDirector::scripted(&self.director) {
-            write(&mut self.director, &k.scan_positions, players);
-            write(&mut self.director, &k.scan_party, party);
-            write(&mut self.director, &k.scan_valid, true);
-            write(&mut self.director, &k.party_known, true);
-            let args = [
-                use_sites.to_variant(),
-                allow_behind.to_variant(),
-                ahead_of.to_variant(),
-            ];
-            let found = self.director.call(&k.best_scored, &args);
-            write(&mut self.director, &k.party_known, false);
-            write(&mut self.director, &k.scan_valid, false);
-            found.try_to::<i64>().unwrap_or(-1)
+            let scoring = Scoring::of(self, players, route.clone(), party);
+            let own_score = scoring.hooks & 1 != 0;
+            let mut best = (f64::NEG_INFINITY, -1);
+            for (i, &point) in points.as_slice().iter().enumerate() {
+                let site = if use_sites { sites.get(i) } else { None };
+                let score = if own_score {
+                    let args = [
+                        point.to_variant(),
+                        site.unwrap_or_default(),
+                        use_sites.to_variant(),
+                        allow_behind.to_variant(),
+                        ahead_of.to_variant(),
+                    ];
+                    let score = self.director.call(&k.spawn_score, &args);
+                    score.try_to().unwrap_or(f64::NEG_INFINITY)
+                } else {
+                    scoring.score(point, site.as_ref(), allow_behind, ahead_of)
+                };
+                if score > best.0 {
+                    best = (score, i as i64);
+                }
+            }
+            best.1
         } else {
             choose_from(
                 &self.director,
@@ -525,7 +542,105 @@ impl Run<'_> {
     }
 }
 
+/// One spawn choice's scan for a director or a flow with a scoring hook of its own: only that hook is asked in script.
+struct Scoring<'a> {
+    k: &'a Keys,
+    director: Gd<Object>,
+    /// `SCORING`'s bits: `_spawn_score`, `_distance_to_nearest_player`, `_is_visible_to_any_player`.
+    hooks: u32,
+    gate: Gate,
+    players: PackedVector3Array,
+    route: Option<Route>,
+    party: f64,
+    band: (f64, f64),
+    hidden: bool,
+    world: Option<Gd<World3D>>,
+}
+
+impl<'a> Scoring<'a> {
+    fn of(run: &Run<'a>, players: PackedVector3Array, route: Option<Route>, party: f64) -> Self {
+        let k = run.k;
+        Self {
+            k,
+            director: run.director.clone(),
+            hooks: SCORING.own(&run.director),
+            gate: Gate::of(&run.director),
+            players,
+            route,
+            party,
+            band: (
+                num(&run.rules, &k.spawn_min_distance),
+                num(&run.rules, &k.spawn_max_distance),
+            ),
+            hidden: read(&run.rules, &k.spawn_out_of_sight),
+            world: world_of(&run.director.get(&k.spawner)),
+        }
+    }
+
+    fn nearest(&self, point: Vector3) -> f64 {
+        if self.hooks & 2 != 0 {
+            let found = self
+                .director
+                .clone()
+                .call(&self.k.nearest, &[point.to_variant()]);
+            return found.try_to().unwrap_or(f64::INFINITY);
+        }
+        nearest_of(self.players.as_slice(), point)
+    }
+
+    fn visible(&self, point: Vector3) -> bool {
+        if self.hooks & 4 != 0 {
+            let found = self
+                .director
+                .clone()
+                .call(&self.k.visible, &[point.to_variant()]);
+            return found.booleanize();
+        }
+        seen(self.world.as_ref(), self.players.as_slice(), point)
+    }
+
+    /// How much `point` is wanted, higher is better; minus infinity where the rules or its site forbid it.
+    fn score(
+        &self,
+        point: Vector3,
+        site: Option<&Variant>,
+        allow_behind: bool,
+        ahead_of: f64,
+    ) -> f64 {
+        let site = site.map_or_else(Site::default, |site| site_row(&self.gate, site));
+        if !site.allowed {
+            return f64::NEG_INFINITY;
+        }
+        let band = |own: f64, rule: f64| if own > 0.0 { own } else { rule };
+        let least = band(site.min_distance, self.band.0);
+        let most = band(site.max_distance, self.band.1);
+        let near = self.nearest(point);
+        if near < least || near > most {
+            return f64::NEG_INFINITY;
+        }
+        let blocked = match site.sight {
+            Sight::Any => self.hidden && self.visible(point),
+            Sight::Hidden => self.visible(point),
+            Sight::Visible => !self.visible(point),
+        };
+        if blocked {
+            return f64::NEG_INFINITY;
+        }
+        let score = if let Some(route) = &self.route {
+            let at = route.at(self.k, point);
+            if at < self.party && !allow_behind {
+                return f64::NEG_INFINITY;
+            }
+            -(at - ahead_of).abs()
+        } else {
+            -(near - (least + most) * 0.5).abs()
+        };
+        score + (site.weight - 1.0) * SITE_WEIGHT_METRES
+    }
+}
+
 /// A `GSNpcDirectorFlow` with a route; asked in script when its class has its own.
+#[derive(Clone)]
 struct Route {
     flow: Gd<Object>,
     own: bool,
@@ -535,11 +650,8 @@ struct Route {
 impl Route {
     fn furthest(&self, k: &Keys, players: &PackedVector3Array) -> f64 {
         if self.own {
-            let found = self
-                .flow
-                .clone()
-                .call(&k.furthest_of, &[players.to_variant()]);
-            return found.try_to().unwrap_or(0.0);
+            let players = players.as_slice().iter();
+            return players.map(|&p| self.at(k, p)).fold(0.0, f64::max);
         }
         route_furthest(&self.points, players)
     }
@@ -554,10 +666,18 @@ impl Route {
 
     fn all(&self, k: &Keys, at: &PackedVector3Array) -> PackedFloat64Array {
         if self.own {
-            let found = self.flow.clone().call(&k.flows_of, &[at.to_variant()]);
-            return found.try_to().unwrap_or_default();
+            return at.as_slice().iter().map(|&p| self.at(k, p)).collect();
         }
         route_flow(&self.points, at.as_slice())
+    }
+}
+
+/// `flow` as a route, with or without points.
+fn route_of(k: &Keys, flow: Gd<Object>) -> Route {
+    Route {
+        own: FLOW.own(&flow) != 0,
+        points: read(&flow, &k.points),
+        flow,
     }
 }
 
@@ -586,6 +706,27 @@ impl GSSimNpcDirector {
         KEYS.with(|k| advance(k, &director, delta));
     }
 
+    /// `GSNpcDirectorFlow.flows_of`: how far along each of `at` is, by the flow's own `flow_of` when its class has one.
+    #[func]
+    fn flows_of(flow: Gd<Object>, at: PackedVector3Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimNpcDirector.flows_of");
+        KEYS.with(|k| route_of(k, flow).all(k, &at))
+    }
+
+    /// `GSNpcDirectorFlow.furthest_of`: the largest of `flows_of`, 0 with none.
+    #[func]
+    fn furthest_of(flow: Gd<Object>, at: PackedVector3Array) -> f64 {
+        crate::calls::hit("GSSimNpcDirector.furthest_of");
+        KEYS.with(|k| route_of(k, flow).furthest(k, &at))
+    }
+
+    /// `GSNpcDirector._go_to`, whole.
+    #[func]
+    fn go_to(mut director: Gd<Object>, to: i64) {
+        crate::calls::hit("GSSimNpcDirector.go_to");
+        KEYS.with(|k| enter(k, &mut director, to));
+    }
+
     /// `GSNpcDirector.report_rows`, whole.
     #[func]
     fn report_rows(
@@ -603,6 +744,34 @@ impl GSSimNpcDirector {
     fn choice(director: Gd<Object>) -> i64 {
         crate::calls::hit("GSSimNpcDirector.choice");
         asked(&director, Run::choice).unwrap_or(-1)
+    }
+
+    /// `GSNpcDirector._spawn_score`, for an override that calls super: one point's score, minus infinity when refused.
+    #[func]
+    fn score(
+        director: Gd<Object>,
+        point: Vector3,
+        site: Variant,
+        use_sites: bool,
+        allow_behind: bool,
+        ahead_of: f64,
+    ) -> f64 {
+        crate::calls::hit("GSSimNpcDirector.score");
+        asked(&director, |run| {
+            let players = run.positions();
+            let route = run.route();
+            let party = match &route {
+                Some(route) if !players.is_empty() => route.furthest(run.k, &players),
+                _ => 0.0,
+            };
+            Scoring::of(run, players, route, party).score(
+                point,
+                use_sites.then_some(&site),
+                allow_behind,
+                ahead_of,
+            )
+        })
+        .unwrap_or(f64::NEG_INFINITY)
     }
 
     /// How many enemies `director` wants alive now.

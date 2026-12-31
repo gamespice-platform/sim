@@ -76,7 +76,7 @@ impl<'a> Route<'a> {
 }
 
 /// Score, in metres of preference, that one unit of a site's weight above 1 is worth.
-const SITE_WEIGHT_METRES: f64 = 10.0;
+pub const SITE_WEIGHT_METRES: f64 = 10.0;
 
 /// Whether the players may see where an enemy appears.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
