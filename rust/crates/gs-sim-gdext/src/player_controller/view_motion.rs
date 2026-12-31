@@ -163,3 +163,19 @@ impl GSSimFpsViewMotion {
         f64::from(self.motion.fov)
     }
 }
+
+pub(crate) fn body_angles(motion: &mut Gd<Object>) -> (f64, f64) {
+    static MOTION: crate::stock::Stock =
+        crate::stock::Stock::new("gs_fps_view_motion.gd", &["body_yaw", "body_roll"]);
+    if MOTION.extends(motion)
+        && MOTION.own(motion) == 0
+        && let Ok(native) = motion.get("native").try_to::<Gd<GSSimFpsViewMotion>>()
+    {
+        let native = native.bind();
+        return (native.body_yaw(), native.body_roll());
+    }
+    (
+        motion.call("body_yaw", &[]).try_to().unwrap_or_default(),
+        motion.call("body_roll", &[]).try_to().unwrap_or_default(),
+    )
+}

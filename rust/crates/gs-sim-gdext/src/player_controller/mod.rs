@@ -8,7 +8,7 @@ pub(crate) mod batch_rows;
 pub(crate) use crate::fps_bodies as bodies;
 #[cfg(feature = "motor")]
 pub(crate) mod clocks;
-mod controller_draw;
+pub(crate) mod controller_draw;
 #[cfg(feature = "motor")]
 pub(crate) mod controller_row;
 #[cfg(feature = "volumes")]

@@ -36,7 +36,7 @@ mod input;
 mod killview;
 pub(crate) mod killview_solo;
 mod killview_tick;
-mod late;
+pub(crate) mod late;
 mod launch;
 mod map_clock;
 mod net;

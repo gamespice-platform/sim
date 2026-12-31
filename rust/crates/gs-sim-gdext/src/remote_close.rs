@@ -155,14 +155,14 @@ fn settled(
     let controller = child(body, &k.controller)?;
     let health = child(body, &k.health)?;
     let body_mesh = child(body, &k.body_mesh)?;
-    let mut held = child(body, &k.held)?;
-    let mut figure = child(body, &k.figure)?;
+    let held = child(body, &k.held)?;
+    let figure = child(body, &k.figure)?;
     let mut motion = child(body, &k.body_motion)?;
     let weapon = body.get(&k.mirror_weapon);
     if !yes(&held, &k.visible)
         || weapon != body.get(&k._held_told_id)
-        || held.call(&k.equipped, &[]) != weapon
-        || !body.call(&k.is_alive, &[]).try_to().unwrap_or(false)
+        || figure::stock::equipped(&held) != weapon
+        || !figure::stock::alive(body)
         || field::<StringName>(&figure, &k.state)? == *dead
         || block(&child(&controller, &k.state)?, k)?.as_slice()[WALL_RUN_TIME] >= 0.0
     {
@@ -176,12 +176,11 @@ fn settled(
         None => 0,
         Some(_) => live(&fore)?.instance_id().to_i64(),
     };
-    let yaw: f64 = motion.call(&k.body_yaw, &[]).try_to().ok()?;
-    let roll: f64 = motion.call(&k.body_roll, &[]).try_to().ok()?;
+    let (yaw, roll) = crate::player_controller::view_motion::body_angles(&mut motion);
     if yaw.abs() > SETTLED_DEG || roll.abs() > SETTLED_DEG {
         return None;
     }
-    let skin = live(&figure.call(&k.mesh, &[])).map_or(0, |s| s.instance_id().to_i64());
+    let skin = live(&figure::stock::mesh(&figure)).map_or(0, |s| s.instance_id().to_i64());
     let refs = [
         body.instance_id().to_i64(),
         controller.instance_id().to_i64(),
@@ -233,7 +232,7 @@ fn take_step(
             );
         }
         if c.events & EVENT_AIM != 0 {
-            figure.call(&k.aim, &[c.aim.to_variant()]);
+            figure::stock::aim(figure, c.aim);
         }
         if c.events & EVENT_SWING != 0 {
             figure::strike(figures, body, figure);
@@ -501,8 +500,8 @@ fn arm_clip(this: &mut Gd<GSSimRemoteRender>, body: &mut Gd<Object>, k: &Names) 
     if field::<f64>(body, &k.windup)? >= 0.0 || field::<f64>(body, &k._windup_was)? >= 0.0 {
         return None;
     }
-    if let Some(mut weapons) = child(body, &k.weapons)
-        && !weapons.call(&k.view_model, &[]).is_nil()
+    if let Some(weapons) = child(body, &k.weapons)
+        && figure::stock::view_model(&weapons).is_some()
     {
         return None;
     }
@@ -515,7 +514,10 @@ fn arm_clip(this: &mut Gd<GSSimRemoteRender>, body: &mut Gd<Object>, k: &Names) 
     let plain = if field::<i64>(body, &k._clip_figure) == Some(figure.instance_id().to_i64()) {
         yes(body, &k._clip_plain)
     } else {
-        body.call(&k._clip_figure_plain, &[]).booleanize()
+        let plain = figure::stock::motion_plain(&figure);
+        body.set(&k._clip_figure, &figure.instance_id().to_i64().to_variant());
+        body.set(&k._clip_plain, &plain.to_variant());
+        plain
     };
     if !plain {
         return None;

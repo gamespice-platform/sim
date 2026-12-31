@@ -212,7 +212,7 @@ impl GSSimFcHeld {
 
     /// From here to [method flush_shots] shots wait.
     #[func]
-    fn open_shots(&mut self) {
+    pub(crate) fn open_shots(&mut self) {
         crate::calls::hit("GSSimFcHeld.open_shots");
         self.later = true;
     }
@@ -220,7 +220,7 @@ impl GSSimFcHeld {
     /// Draws the waiting shots, oldest first, until `budget_usec` is spent (0 = all); one that waited `max_wait` frames is
     /// drawn regardless.
     #[func(gd_self)]
-    fn flush_shots(mut this: Gd<Self>, budget_usec: i64, max_wait: i64) {
+    pub(crate) fn flush_shots(mut this: Gd<Self>, budget_usec: i64, max_wait: i64) {
         crate::calls::hit("GSSimFcHeld.flush_shots");
         {
             let mut me = this.bind_mut();
@@ -232,7 +232,7 @@ impl GSSimFcHeld {
 
     /// How many shots still wait.
     #[func]
-    fn waiting(&self) -> i64 {
+    pub(crate) fn waiting(&self) -> i64 {
         crate::calls::hit("GSSimFcHeld.waiting");
         self.shots.len() as i64
     }

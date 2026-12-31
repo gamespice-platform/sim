@@ -239,7 +239,7 @@ impl GSSimRemoteRender {
     /// Hands body [param id] back to the script: the least time between its clip steps as the crowd last thinned it,
     /// NaN when it was not armed.
     #[func]
-    fn crowd_drop(&mut self, id: i64) -> f64 {
+    pub(crate) fn crowd_drop(&mut self, id: i64) -> f64 {
         crate::calls::hit("GSSimRemoteRender.crowd_drop");
         self.crowd
             .rows
@@ -308,7 +308,7 @@ impl GSSimRemoteRender {
 
     /// Hands the clip steps of [param body] back to its script, from where the rows left them, when it leaves the rows.
     #[func]
-    fn crowd_clip_take_back(&mut self, mut body: Gd<Object>) {
+    pub(crate) fn crowd_clip_take_back(&mut self, mut body: Gd<Object>) {
         crate::calls::hit("GSSimRemoteRender.crowd_clip_take_back");
         body.set("_clip_armed", &false.to_variant());
         let s = self.crowd_clip_drop(body.instance_id().to_i64());

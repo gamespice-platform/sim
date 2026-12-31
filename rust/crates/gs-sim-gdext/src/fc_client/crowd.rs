@@ -99,11 +99,20 @@ fn body_frame(this: &Gd<GSSimFcCrowd>, sides: &Sides, body: &mut Script, delta: 
 
 /// `FcPlayer.present`: the eye's own body from its view, any other one turned the way it faces.
 fn one(this: &Gd<GSSimFcCrowd>, sides: &Sides, player: &mut Script, delta: f64, k: &Names) {
-    let Some(mut controller) = field::<Script>(player, &k.controller) else {
+    let Some(controller) = field::<Script>(player, &k.controller) else {
         return;
     };
     if yes(player, &k._row_armed) {
-        player.call(&k._row_drop, &[]);
+        put(player, &k._row_armed, false);
+        let mut render = sides.render.clone();
+        let mut render = render.bind_mut();
+        if player.get("_clip_armed").booleanize() {
+            render.crowd_clip_take_back(player.clone())
+        }
+        let min_dt = render.crowd_drop(player.instance_id().to_i64());
+        if !min_dt.is_nan() {
+            put(player, &k._anim_min_dt, min_dt)
+        }
     }
     if field::<Script>(player, &k.camera).is_some() {
         let Some(mut eye) = field::<Gd<GSSimLocalEye>>(player, &k._eye) else {
@@ -111,11 +120,7 @@ fn one(this: &Gd<GSSimFcCrowd>, sides: &Sides, player: &mut Script, delta: f64, 
         };
         let seen = eye.bind_mut().frame(player.clone(), delta);
         let Some(seen) = seen else { return };
-        if sides.render.clone().bind_mut().plain_body(player) {
-            view_model::present(player, &seen);
-        } else {
-            player.call(&k._present_view_model, &[seen.to_variant()]);
-        }
+        view_model::present(player, &seen);
         GSSimFcOwnView::aim(sides.view.clone(), player.clone(), seen.clone(), delta);
         if yes(player, &k._tag_watched) {
             player.call(&k.clear_name_tag, &[]);
@@ -125,7 +130,9 @@ fn one(this: &Gd<GSSimFcCrowd>, sides: &Sides, player: &mut Script, delta: f64, 
     }
     let between = yes(player, &k.interpolate_body);
     let drawn = if between {
-        controller.call(&k.render_state, &[]).try_to().ok()
+        crate::player_controller::controller_draw::render_state(controller)
+            .try_to()
+            .ok()
     } else {
         field::<Script>(&controller, &k.state)
     };
@@ -207,7 +214,7 @@ impl GSSimFcCrowd {
 
     /// From here to [method close] remote bodies' turns, guns, figures and tails are done together.
     #[func]
-    fn open(&mut self) {
+    pub(crate) fn open(&mut self) {
         crate::calls::hit("GSSimFcCrowd.open");
         let Some(sides) = &mut self.sides else { return };
         sides.held.bind_mut().begin();
@@ -215,7 +222,7 @@ impl GSSimFcCrowd {
     }
 
     #[func]
-    fn is_open(&self) -> bool {
+    pub(crate) fn is_open(&self) -> bool {
         crate::calls::hit("GSSimFcCrowd.is_open");
         self.open
     }
@@ -234,7 +241,7 @@ impl GSSimFcCrowd {
 
     /// Every body of [param bodies] in full; with [param own_only] only those a camera looks out of.
     #[func(gd_self)]
-    fn present_all(this: Gd<Self>, bodies: AnyArray, delta: f64, own_only: bool) {
+    pub(crate) fn present_all(this: Gd<Self>, bodies: AnyArray, delta: f64, own_only: bool) {
         crate::calls::hit("GSSimFcCrowd.present_all");
         let k = NAMES.with(Rc::clone);
         let Some(sides) = this.bind().sides.clone() else {
@@ -256,7 +263,7 @@ impl GSSimFcCrowd {
     /// `GSSimPresentLod.schedule`'s settings, [param rules] and [param step] `GSSimRemoteRender.crowd_step`'s.
     #[allow(clippy::too_many_arguments)]
     #[func(gd_self)]
-    fn present(
+    pub(crate) fn present(
         this: Gd<Self>,
         lod: Gd<GSSimPresentLod>,
         bodies: AnyArray,
@@ -321,7 +328,7 @@ impl GSSimFcCrowd {
     /// Ends the batch: every queued turn, every gun, then every anim gate, clip and tail of the queued and the armed
     /// bodies. [param skip]: a mesh already turned that way is not written again.
     #[func(gd_self)]
-    fn close(mut this: Gd<Self>, skip: bool, rules: PackedFloat64Array) {
+    pub(crate) fn close(mut this: Gd<Self>, skip: bool, rules: PackedFloat64Array) {
         crate::calls::hit("GSSimFcCrowd.close");
         let (sides, mut queue, bodies, dead, wrap) = {
             let mut me = this.bind_mut();

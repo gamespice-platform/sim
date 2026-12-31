@@ -476,3 +476,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 471 | Replicate vehicle mounts, pads and seat state through native tables. |
 | 472 | Read player eye, motion and idle posture natively for weapon updates. |
 | 473 | Handle map carry, teleport, landing and damage transactions in Rust. |
+| 474 | Present Fatal Contact crowds, figure motion and weapon windup through native batches. |

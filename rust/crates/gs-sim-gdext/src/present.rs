@@ -66,7 +66,7 @@ impl GSSimPresentLod {
     /// and its instance id goes to [method gathered_ids], 0 for a body whose `camera` property is set (the viewer's
     /// own, never thinned), as the script's loop read them. A slot that is not a `Node3D` stands at the origin with id 0.
     #[func]
-    fn classify_nodes(
+    pub(crate) fn classify_nodes(
         &mut self,
         bodies: AnyArray,
         eye: Vector3,

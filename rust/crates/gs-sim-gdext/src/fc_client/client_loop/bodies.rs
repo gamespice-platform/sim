@@ -6,8 +6,10 @@ use godot::prelude::*;
 
 use super::hooks::shown_mode;
 use super::{Inner, Names, Script, ask, number, tell, yes};
-use crate::fc_tick::who;
+use crate::fc_client::{crowd::GSSimFcCrowd, figure::GSSimFcFigures, held::GSSimFcHeld};
+use crate::fc_tick::{late::GSSimFcLate, who};
 use crate::names::{alive, read, read_dict};
+use crate::present::GSSimPresentLod;
 use crate::roster_tick::put;
 
 /// `gs_ui`'s tag rules do not follow a replay's camera, which carries this mark.
@@ -84,15 +86,16 @@ pub(super) fn judge(
         flag(!frustum.is_empty() && yes(player_script, &k.lod_frustum)),
         flag(yes(player_script, &k.occlusion_enabled)),
     ]);
-    let args = [
-        bodies.clone(),
-        eye.at.to_variant(),
-        eye.forward.to_variant(),
-        frustum.to_variant(),
-        settings.to_variant(),
-    ];
-    let codes = ask(&lod, &k.classify_nodes, &args).unwrap_or_default();
-    let ids = lod.clone().call(&k.gathered_ids, &[]);
+    let Ok(mut lod) = lod.try_cast::<GSSimPresentLod>() else {
+        return PackedInt32Array::new();
+    };
+    let Ok(bodies) = bodies.try_to::<AnyArray>() else {
+        return PackedInt32Array::new();
+    };
+    let codes = lod
+        .bind_mut()
+        .classify_nodes(bodies, eye.at, eye.forward, frustum, settings);
+    let ids = lod.bind().gathered_ids().to_variant();
     player_script.set(&k._crowd_ids, &ids);
     codes
 }
@@ -146,8 +149,8 @@ impl Inner {
         self.probe.lap("b_team", lap);
         self.present_people(&people, &bodies, delta, eye.at, codes.len() == count);
         lap = self.probe.lap_start();
-        if let Some(port) = alive::<Object>(&people, &k._port_present) {
-            tell(&port, &k.crowd_close, &[people.to_variant()]);
+        if let Some(mut port) = alive::<GSSimFcLate>(&people, &k._port_present) {
+            port.bind_mut().crowd_close(people.clone());
         }
         self.name_tags(&people, camera.as_ref(), delta);
         let figures = self.probe.lap_start();
@@ -160,14 +163,14 @@ impl Inner {
     /// Every figure and gun told below is stepped at the close, all in one batch; whoever changed side changes body.
     fn open_batches(&self, people: &Script, bodies: &Variant, count: usize) {
         let k = &*self.k;
-        if let Some(port) = alive::<Object>(people, &k._port_figures) {
-            tell(&port, &k.open_figures, &[self.parts.figure.to_variant()]);
+        if let Some(mut port) = alive::<GSSimFcLate>(people, &k._port_figures) {
+            port.bind_mut().open_figures(self.parts.figure.clone());
         }
-        if let Some(held) = self.held_side(people) {
-            tell(&held, &k.open_shots, &[]);
+        if let Some(mut held) = self.held_side(people) {
+            held.bind_mut().open_shots();
         }
-        if let Some(draw) = self.crowd_draw(people) {
-            tell(&draw, &k.open, &[]);
+        if let Some(mut draw) = self.crowd_draw(people) {
+            draw.bind_mut().open();
         }
         let seen = Vector2i::new(
             count as i32,
@@ -192,32 +195,24 @@ impl Inner {
     ) {
         let k = &*self.k;
         let thinned = judged
-            && alive::<Object>(people, &k._port_present).is_some_and(|port| {
-                let args = [
-                    people.to_variant(),
-                    bodies.clone(),
-                    delta.to_variant(),
-                    eye.to_variant(),
-                ];
-                ask(&port, &k.crowd_present, &args).unwrap_or(false)
+            && alive::<GSSimFcLate>(people, &k._port_present).is_some_and(|mut port| {
+                port.bind_mut()
+                    .crowd_present(people.clone(), bodies.clone(), delta, eye)
             });
-        if !thinned && let Some(draw) = self.crowd_draw(people) {
-            let paused = people.get(&k.present_remote_paused);
-            tell(
-                &draw,
-                &k.present_all,
-                &[bodies.clone(), delta.to_variant(), paused],
-            );
+        if !thinned
+            && let Some(draw) = self.crowd_draw(people)
+            && let Ok(bodies) = bodies.try_to::<AnyArray>()
+        {
+            GSSimFcCrowd::present_all(draw, bodies, delta, yes(people, &k.present_remote_paused));
         }
     }
 
-    fn held_side(&self, people: &Script) -> Option<Script> {
-        alive::<Object>(people, &self.k._held_side).or_else(|| ask(people, &self.k.held_side, &[]))
+    fn held_side(&self, people: &Script) -> Option<Gd<GSSimFcHeld>> {
+        alive(people, &self.k._held_side).or_else(|| ask(people, &self.k.held_side, &[]))
     }
 
-    fn crowd_draw(&self, people: &Script) -> Option<Script> {
-        alive::<Object>(people, &self.k._crowd_draw)
-            .or_else(|| ask(people, &self.k.crowd_draw, &[]))
+    fn crowd_draw(&self, people: &Script) -> Option<Gd<GSSimFcCrowd>> {
+        alive(people, &self.k._crowd_draw).or_else(|| ask(people, &self.k.crowd_draw, &[]))
     }
 
     /// The team glow of the bodies the judge calls in sight.
@@ -268,23 +263,23 @@ impl Inner {
     /// Steps the queued figures within `cl_figure_budget_us`, then fires the queued shots within theirs.
     fn step_figures(&self, people: &Script) {
         let k = &*self.k;
-        if let Some(figures) = alive::<Object>(people, &k._figures) {
-            let args = [
-                people.get(&k.figure_budget_usec),
-                people.get(&k.figure_max_wait),
-            ];
-            tell(&figures, &k.close, &args);
+        if let Some(figures) = alive::<GSSimFcFigures>(people, &k._figures) {
+            GSSimFcFigures::close(
+                figures,
+                read(people, &k.figure_budget_usec),
+                read(people, &k.figure_max_wait),
+            );
         }
         let Some(held) = self.held_side(people) else {
             return;
         };
         let started = super::usec();
-        if ask::<i64>(&held, &k.waiting, &[]).unwrap_or(0) > 0 {
-            let args = [
-                people.get(&k.fire_budget_usec),
-                people.get(&k.fire_max_wait),
-            ];
-            tell(&held, &k.flush_shots, &args);
+        if held.bind().waiting() > 0 {
+            GSSimFcHeld::flush_shots(
+                held,
+                read(people, &k.fire_budget_usec),
+                read(people, &k.fire_max_wait),
+            );
             self.probe.add("r_held_fired", started);
         }
     }

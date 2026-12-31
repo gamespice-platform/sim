@@ -398,7 +398,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn open_figures(&mut self, mut figure: Gd<Object>) {
+    pub(crate) fn open_figures(&mut self, mut figure: Gd<Object>) {
         crate::calls::hit("GSSimFcLate.open_figures");
         let batching = figure.get("figure_batch").booleanize();
         if batching && figure.get("_batch_script").is_nil() {
@@ -417,6 +417,14 @@ impl GSSimFcLate {
             } else {
                 Variant::nil()
             };
+            #[cfg(feature = "figure")]
+            if let Ok(mut native) = figures
+                .clone()
+                .try_cast::<crate::fc_client::figure::GSSimFcFigures>()
+            {
+                native.bind_mut().open(script);
+                return;
+            }
             figures.call("open", &[script]);
         }
     }
@@ -690,12 +698,21 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn crowd_close(&mut self, player: Gd<Object>) {
+    pub(crate) fn crowd_close(&mut self, player: Gd<Object>) {
         crate::calls::hit("GSSimFcLate.crowd_close");
         let Some(mut draw) = object(&player, "_crowd_draw") else {
             return;
         };
-        if !draw.call("is_open", &[]).booleanize() {
+        #[cfg(feature = "remote_render")]
+        let native = draw
+            .clone()
+            .try_cast::<crate::fc_client::crowd::GSSimFcCrowd>()
+            .ok();
+        #[cfg(feature = "remote_render")]
+        let open = native.as_ref().is_some_and(|draw| draw.bind().is_open());
+        #[cfg(not(feature = "remote_render"))]
+        let open = draw.call("is_open", &[]).booleanize();
+        if !open {
             return;
         }
         let gate = if player.get("anim_gate_enabled").booleanize() {
@@ -713,6 +730,15 @@ impl GSSimFcLate {
             ]
             .as_slice(),
         );
+        #[cfg(feature = "remote_render")]
+        if let Some(native) = native {
+            crate::fc_client::crowd::GSSimFcCrowd::close(
+                native,
+                player.get("pose_skip_enabled").booleanize(),
+                still,
+            );
+        }
+        #[cfg(not(feature = "remote_render"))]
         draw.call(
             "close",
             &[player.get("pose_skip_enabled"), still.to_variant()],
@@ -720,7 +746,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn crowd_present(
+    pub(crate) fn crowd_present(
         &mut self,
         mut player: Gd<Object>,
         bodies: Variant,
@@ -797,6 +823,36 @@ impl GSSimFcLate {
             ]
             .as_slice(),
         );
+        #[cfg(feature = "remote_render")]
+        {
+            let Ok(native) = draw.try_cast::<crate::fc_client::crowd::GSSimFcCrowd>() else {
+                return false;
+            };
+            let Ok(crowd_lod) = player
+                .get("_crowd_lod")
+                .try_to::<Gd<crate::present::GSSimPresentLod>>()
+            else {
+                return false;
+            };
+            let Ok(bodies) = bodies.try_to::<AnyArray>() else {
+                return false;
+            };
+            crate::fc_client::crowd::GSSimFcCrowd::present(
+                native,
+                crowd_lod,
+                bodies,
+                delta,
+                eye,
+                int(&constant(&rules, "occluder_mask")) as u32,
+                Time::singleton().get_ticks_msec() as i64,
+                int(&player.get("OCCLUSION_RECHECK_MSEC")),
+                lod,
+                !sprites,
+                still,
+                held,
+            );
+        }
+        #[cfg(not(feature = "remote_render"))]
         draw.call(
             "present",
             &[
