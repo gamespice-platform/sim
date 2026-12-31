@@ -73,7 +73,7 @@ impl Kinds {
                 .bind()
                 .configure(layout.clone(), names.clone())
                 .then_some(reader.clone());
-            let writer = (crate::fc_command::packs(input)
+            let writer = ((crate::fc_command::packs(input) || INPUT.own(input) & WRITE_BODY == 0)
                 && writer
                     .bind()
                     .configure(layout, names, own.to_variant(), false))

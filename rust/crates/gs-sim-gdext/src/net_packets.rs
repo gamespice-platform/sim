@@ -49,72 +49,54 @@ static MANAGER: Stock = Stock::new(
         "_failed_read",
     ],
 );
-static EVENT: Stock = Stock::new(
-    "fc_event.gd",
-    &[
-        "_type_name",
-        "type_name",
-        "_write",
-        "write",
-        "_read",
-        "read",
-        "_validate",
-        "validate",
-    ],
-);
-static REQUEST: Stock = Stock::new(
-    "fc_request.gd",
-    &[
-        "_type_name",
-        "type_name",
-        "_write",
-        "write",
-        "_read",
-        "read",
-        "_validate",
-        "validate",
-    ],
-);
+const MESSAGE_HOOKS: &[&str] = &[
+    "_type_name",
+    "type_name",
+    "_write",
+    "write",
+    "_read",
+    "read",
+    "_validate",
+    "validate",
+];
+static EVENT: Stock = Stock::new("fc_event.gd", MESSAGE_HOOKS);
+static REQUEST: Stock = Stock::new("fc_request.gd", MESSAGE_HOOKS);
+static WIPEOUT: Stock = Stock::new("wo_event.gd", MESSAGE_HOOKS);
+static ZZ_EVENT: Stock = Stock::new("zz_event.gd", MESSAGE_HOOKS);
+static ZZ_REQUEST: Stock = Stock::new("zz_request.gd", MESSAGE_HOOKS);
 
-static WIPEOUT: Stock = Stock::new(
-    "wo_event.gd",
-    &[
-        "_type_name",
-        "type_name",
-        "_write",
-        "write",
-        "_read",
-        "read",
-        "_validate",
-        "validate",
-    ],
-);
-
-fn arena(message: &Gd<Object>, mask: u32) -> Option<(&'static str, i64)> {
-    if WIPEOUT.extends(message) && WIPEOUT.own(message) & mask == 0 {
-        return Some(("wo.event", 4096));
-    }
-    if EVENT.extends(message) && EVENT.own(message) & mask == 0 {
-        return Some(("arena.event", 1 << 20));
-    }
-    if REQUEST.extends(message) && REQUEST.own(message) & mask == 0 {
-        return Some(("arena.request", 2048));
+fn arena(message: &Gd<Object>, mask: u32) -> Option<(&'static str, i64, i64)> {
+    for (stock, name, limit, width) in [
+        (&WIPEOUT, "wo.event", 4096, 5),
+        (&EVENT, "arena.event", 1 << 20, 5),
+        (&REQUEST, "arena.request", 2048, 5),
+        (&ZZ_EVENT, "zz.event", 65536 + 16 + 8, 7),
+        (&ZZ_REQUEST, "zz.request", 256, 4),
+    ] {
+        if stock.extends(message) && stock.own(message) & mask == 0 {
+            return Some((name, limit, width));
+        }
     }
     None
 }
 
 pub(crate) fn stock_name(message: &Gd<Object>) -> Option<Variant> {
-    arena(message, 3).map(|(kind, _)| name(kind))
+    arena(message, 3).map(|(kind, _, _)| name(kind))
 }
 
-fn write_arena(message: &Gd<Object>, writer: &mut GSSimNetWriter) {
+fn write_arena(message: &Gd<Object>, writer: &mut GSSimNetWriter, width: i64) {
     let bytes = message.get("body").to::<PackedByteArray>();
-    writer.bits.write_bits(whole(message, "kind"), 5);
+    writer.bits.write_bits(whole(message, "kind"), width);
     writer.bits.write_bytes(bytes.as_slice());
 }
 
-fn read_arena(message: &mut Gd<Object>, reader: &mut gs_sim_snapshot::Reader, limit: i64) {
-    message.set("kind", &reader.read_bits(5).to_variant());
+fn read_arena(
+    message: &mut Gd<Object>,
+    reader: &mut gs_sim_snapshot::Reader,
+    limit: i64,
+    width: i64,
+) {
+    message.set("kind", &reader.read_bits(width).to_variant());
     message.set(
         "body",
         &PackedByteArray::from(reader.read_bytes(limit)).to_variant(),
@@ -125,9 +107,9 @@ pub(crate) fn encode_body(
     message: &Gd<Object>,
     writer_type: &mut Gd<Object>,
 ) -> Option<Gd<Object>> {
-    if arena(message, 12).is_some() {
+    if let Some((_, _, width)) = arena(message, 12) {
         let mut writer = GSSimNetWriter::new_gd();
-        write_arena(message, &mut writer.bind_mut());
+        write_arena(message, &mut writer.bind_mut(), width);
         return Some(writer.upcast());
     }
     let body = writer_type.call("new", &[]).try_to::<Gd<Object>>().ok()?;
@@ -351,14 +333,16 @@ fn passed_over(registry: &Gd<Object>, from: &Variant, id: &Variant) -> bool {
 impl GSSimNetPackets {
     #[func]
     fn write_body(&self, message: Gd<Object>, mut writer: Gd<GSSimNetWriter>) {
-        write_arena(&message, &mut writer.bind_mut());
+        let width = arena(&message, 0).map_or(5, |(_, _, width)| width);
+        write_arena(&message, &mut writer.bind_mut(), width);
     }
 
     #[func]
     fn read_body(&self, mut message: Gd<Object>, mut reader: Gd<GSSimNetReader>, limit: i64) {
+        let width = arena(&message, 0).map_or(5, |(_, _, width)| width);
         reader
             .bind_mut()
-            .cursor(|r| read_arena(&mut message, r, limit));
+            .cursor(|r| read_arena(&mut message, r, limit, width));
     }
 
     /// `GSNetStats.note_received`.
@@ -661,11 +645,12 @@ impl GSSimNetPackets {
             return fail(&mut result, &parse, "Message construction failed.");
         };
         obj.set("sender_peer_id", &peer);
-        if let Some((_, limit)) = arena(&obj, 48) {
+        if let Some((_, limit, width)) = arena(&obj, 48) {
             read_arena(
                 &mut obj,
                 &mut gs_sim_snapshot::Reader::at(body.as_slice(), 0, bits),
                 limit,
+                width,
             );
         } else {
             let Some(body) = body_reader(&registry, &body, bits) else {

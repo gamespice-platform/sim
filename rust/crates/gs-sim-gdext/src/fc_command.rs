@@ -21,6 +21,17 @@ static PACKED: Stock = Stock::new(
         "_neutralise",
     ],
 );
+static ZOMBIE: Stock = Stock::new(
+    "zz_net_command.gd",
+    &[
+        "_write",
+        "_read",
+        "_wire_layout",
+        "_wire_names",
+        "_neutralise",
+        "_sanitise",
+    ],
+);
 static BOUNDED: Stock = Stock::new("fc_net_command.gd", &["_sanitise"]);
 
 /// `FcContent.WEAPON_INDEX_BITS`.
@@ -57,6 +68,21 @@ pub(crate) fn packs(input: &Obj) -> bool {
 /// The movement command followed by the weapon, lag bracket and target tuples.
 #[cfg(feature = "net_bits")]
 pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArray)> {
+    if ZOMBIE.extends(input) && ZOMBIE.own(input) & 14 == 0 {
+        let rows = PackedFloat64Array::from([
+            15., 10., -1., 1., 9., 12., 0., 0., 4., 9., -90., 90., 0., 8., 0., 0., 0., 3., 0., 0.,
+            0., 12., 0., 0.,
+        ]);
+        let names = [
+            "move:move",
+            "move:yaw",
+            "move:pitch",
+            "move:buttons",
+            "slot",
+            "actions",
+        ];
+        return Some((rows, names.into_iter().map(GString::from).collect()));
+    }
     if !PACKED.extends(input) || PACKED.own(input) & 14 != 0 {
         return None;
     }
@@ -99,6 +125,15 @@ pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArr
 }
 
 pub(crate) fn neutralise(input: &mut Obj) -> bool {
+    if ZOMBIE.extends(input) && ZOMBIE.own(input) & 16 == 0 {
+        let Some(mut steps) = input.get("move").try_to::<Obj>().ok() else {
+            return false;
+        };
+        steps.set("move", &Vector2::ZERO.to_variant());
+        steps.set("buttons", &0.to_variant());
+        input.set("actions", &0.to_variant());
+        return true;
+    }
     if !PACKED.extends(input) || PACKED.own(input) & 16 != 0 {
         return false;
     }
@@ -205,6 +240,21 @@ fn sound(entry: &Variant) -> bool {
 /// `GSNetInput.sanitise` of Fatal Contact's command at [param rate] ticks a second. False, with nothing changed, for
 /// another command or a class with its own `_sanitise`.
 pub(crate) fn sanitise(input: &mut Obj, rate: i64) -> bool {
+    if ZOMBIE.extends(input) && ZOMBIE.own(input) & 32 == 0 {
+        return KEYS.with(|k| {
+            let Some(mut steps) = held::<Object>(input, &k.move_) else {
+                return false;
+            };
+            let delta: f64 = read(input, &k.delta);
+            write(input, &k.delta, delta.clamp(0.0, 2.0 / rate.max(1) as f64));
+            movement(k, &mut steps);
+            let slot = read::<i64>(input, &k.slot).clamp(0, 7);
+            write(input, &k.slot, slot);
+            let actions = input.get("actions").to::<i64>() & 4095;
+            input.set("actions", &actions.to_variant());
+            true
+        });
+    }
     if !BOUNDED.extends(input) || BOUNDED.own(input) != 0 {
         return false;
     }
@@ -235,7 +285,7 @@ pub(crate) fn sanitise_own(input: &mut Obj) {
 }
 
 /// Quantisation bounds each field alone; the length of a move, (1, 1) being 1.41, is bounded here.
-fn own(k: &Keys, input: &mut Obj, steps: &mut Obj, fire: &mut Obj) {
+fn movement(k: &Keys, steps: &mut Obj) {
     let along: Vector2 = read(steps, &k.move_);
     let along = if along.x.is_finite() && along.y.is_finite() {
         along.limit_length(Some(1.0))
@@ -259,7 +309,10 @@ fn own(k: &Keys, input: &mut Obj, steps: &mut Obj, fire: &mut Obj) {
     write(steps, &k.pitch, pitch);
     let held_down = read::<i64>(steps, &k.buttons) & 0xff;
     write(steps, &k.buttons, held_down);
+}
 
+fn own(k: &Keys, input: &mut Obj, steps: &mut Obj, fire: &mut Obj) {
+    movement(k, steps);
     let buttons = read::<i64>(fire, &k.buttons) & 0x1fff;
     let slot = read::<i64>(fire, &k.slot).clamp(0, MAX_SLOTS);
     write(fire, &k.slot, slot);
