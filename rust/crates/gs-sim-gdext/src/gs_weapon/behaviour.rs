@@ -1,4 +1,5 @@
 //! Dispatch the stock behaviour directly. A game behaviour that owns a hook still receives it.
+mod medieval;
 use super::{outcome, spread, uses::GSSimWeaponUse};
 use crate::stock::Stock;
 use godot::prelude::*;
@@ -120,6 +121,11 @@ fn shot(b: &Obj, ctx: &Obj, kind: Kind) -> Option<Obj> {
 
 pub(super) fn use_weapon(b: &mut Obj, ctx: &Obj) -> Option<Obj> {
     let (kind, hooks) = identify(b);
+    if hooks & USE == 2
+        && let Some(weapon) = medieval::stock(b)
+    {
+        return medieval::use_weapon(b, ctx, weapon);
+    }
     if kind == Kind::Other || hooks & USE != 0 {
         return b.call("use", &[ctx.to_variant()]).try_to().ok();
     }

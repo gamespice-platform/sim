@@ -812,3 +812,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 807 | Move zombie navigation and horde queries, message serialization and validation into Rust. |
 | 808 | Move radio playback and input, Zombie Zone objectives and gate events into Rust. |
 | 809 | Move zombie bot loadouts, navigation and minigame command layouts into Rust. |
+| 810 | Move medieval weapon, shield and stamina decisions into Rust. |
