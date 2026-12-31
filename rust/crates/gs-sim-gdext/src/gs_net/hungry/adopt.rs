@@ -197,8 +197,7 @@ pub(super) fn position(shot: &Obj, tick: i64, rate: i64) -> Vector2 {
     if SHOT.own(shot) != 0 {
         return shot.clone().call("position_at", vslice![tick, rate]).to();
     }
-    let elapsed = (tick - whole(shot, "spawn_tick")).max(0);
-    let distance = 900. * elapsed as f64 / rate.max(1) as f64;
+    let distance = super::creatures::distance(shot, tick, rate);
     shot.get("origin").to::<Vector2>() + shot.get("direction").to::<Vector2>() * distance as f32
 }
 #[godot_api(secondary)]

@@ -201,10 +201,7 @@ pub(super) fn attach(
     if MONSTER.own(&monster) & 1 != 0 {
         monster.call("add_piece", vslice![piece]);
     } else {
-        monster.get("pieces").call("append", vslice![piece]);
-        monster.set("alive", &true.to_variant());
-        let best = num(&monster, "best_mass").max(mass(&monster));
-        monster.set("best_mass", &best.to_variant());
+        super::creatures::add(&mut monster, &piece);
     }
     table(world, "_pieces").set(id, &piece);
     register(&mut arena, id, &state);
@@ -244,14 +241,7 @@ pub(super) fn destroy(world: &mut Obj, piece: &Obj) {
         if MONSTER.own(&monster) & 2 != 0 {
             monster.call("remove_piece", vslice![id]);
         } else {
-            let pieces = monster.get("pieces");
-            let index = pieces.call("find", vslice![piece]).to::<i64>();
-            if index >= 0 {
-                pieces.call("remove_at", vslice![index]);
-            }
-            if !pieces.booleanize() {
-                monster.set("alive", &false.to_variant());
-            }
+            super::creatures::remove(&mut monster, id);
         }
     }
     world.emit_signal("piece_destroyed", vslice![piece]);
@@ -307,11 +297,7 @@ pub(super) fn spawn(world: &mut Obj, id: i64, at: Vector2) {
     attach(world, &monster, at, start, 0);
     let carried = monster.get("carried");
     carried.call("clear", &[]);
-    let item = obj(&monster, "loadout")
-        .and_then(|document| table(&document, "entries").get(StringName::from("starter")))
-        .map(|v| StringName::from(&v.stringify()))
-        .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| StringName::from("pepper"));
+    let item = super::creatures::starter(&monster);
     if MONSTER.own(&monster) & 8 != 0 {
         monster.call("take_item", vslice![item]);
     } else {

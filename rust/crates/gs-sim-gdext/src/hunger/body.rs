@@ -101,7 +101,7 @@ impl GSSimHungerBody {
     }
 
     /// `HungryPiece.drawn_position`.
-    fn drawn(&self, piece: &Gd<Object>, state: &Gd<Object>, alpha: f64) -> Vector2 {
+    pub(crate) fn drawn(&self, piece: &Gd<Object>, state: &Gd<Object>, alpha: f64) -> Vector2 {
         let k = &self.keys;
         let now = self.place_in(state);
         let from: Vector2 = read(piece, &k.drawn_from);

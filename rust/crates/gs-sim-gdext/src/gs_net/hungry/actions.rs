@@ -310,7 +310,7 @@ pub(super) fn shed(world: &mut Obj) {
         }
     }
 }
-fn burst(world: &mut Obj, monster: &mut Obj, by: i64, into: i64) -> i64 {
+pub(super) fn burst(world: &mut Obj, monster: &mut Obj, by: i64, into: i64) -> i64 {
     if WORLD.own(world) & 16 != 0 {
         return world.call("burst", vslice![monster, by, into]).to();
     }

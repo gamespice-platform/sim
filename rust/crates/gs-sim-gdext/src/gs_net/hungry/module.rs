@@ -120,7 +120,7 @@ fn bots(module: &mut Obj, world: &Obj, bridge: &Obj) {
         .get("_commands")
         .call("merge", &[commands.to_variant(), true.to_variant()]);
 }
-fn allowed(world: &Obj, id: i64) -> bool {
+pub(super) fn allowed(world: &Obj, id: i64) -> bool {
     if WORLD.own(world) != 0 {
         return world
             .clone()
@@ -133,7 +133,7 @@ fn allowed(world: &Obj, id: i64) -> bool {
         .ok()
         .is_none_or(|gate| !gate.is_valid() || !gate.call(&[id.to_variant()]).booleanize())
 }
-fn hazards(mut hazards: Obj, world: &Obj) {
+pub(super) fn hazards(mut hazards: Obj, world: &Obj) {
     if HAZARDS.own(&hazards) & 1 != 0 {
         hazards.call("resolve", &[]);
         return;
@@ -260,7 +260,7 @@ fn npcs(spawner: &Obj) -> AnyArray {
     }
     out.upcast_any_array()
 }
-fn hunt(mut hunters: Obj, delta: f64) {
+pub(super) fn hunt(mut hunters: Obj, delta: f64) {
     let (Some(world), Some(mut spawner), Some(mut director), Some(wrapper)) = (
         obj(&hunters, "world"),
         obj(&hunters, "spawner"),
@@ -299,7 +299,7 @@ fn hunt(mut hunters: Obj, delta: f64) {
                 .bind_mut()
                 .hunted(monsters(&world), rows.clone(), masses.clone(), ratio, 1800.);
         if seen.at(0) != hunters.get("_told_ids") {
-            hunters.call("_on_players_changed", &[seen.at(0)]);
+            super::hunters::players(&mut hunters, seen.at(0).to());
         }
         let names = hunters.get("_told_names").to::<AnyArray>();
         let positions = seen.at(1).to::<PackedVector3Array>();
@@ -358,7 +358,7 @@ fn hunt(mut hunters: Obj, delta: f64) {
             .bind_mut()
             .bites(players.clone(), rows.clone(), masses, ratio);
         if !met.is_empty() {
-            hunters.call("_apply_meetings", &[players.to_variant(), met.to_variant()]);
+            super::hunters::meetings(&mut hunters, players, met);
         }
     }
     if tick % 12 != 0 {
