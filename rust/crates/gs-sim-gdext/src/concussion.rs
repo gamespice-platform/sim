@@ -41,3 +41,104 @@ impl GSSimConcussion {
         ])
     }
 }
+
+pub(crate) fn clear_stun(stun: &mut Gd<Object>) {
+    stun.set("_owed", &Vector2::ZERO.to_variant());
+    if stun.get("level").to::<f64>() > 0.
+        && let Ok(mut native) = stun.get("native").try_to::<Gd<GSSimConcussion>>()
+    {
+        native.bind_mut().clear();
+    }
+    stun.set("look", &1.0f64.to_variant());
+    stun.set("level", &0.0f64.to_variant());
+    stun.set("gun", &Vector3::ZERO.to_variant());
+}
+
+fn blast(
+    stun: &mut Gd<Object>,
+    at: Vector3,
+    eye: Vector3,
+    world: Option<Gd<World3D>>,
+    rules: Option<Gd<Object>>,
+    mask: i64,
+) -> f64 {
+    let Some(rules) = rules else { return 0. };
+    let Ok(mut native) = stun.get("native").try_to::<Gd<GSSimConcussion>>() else {
+        return 0.;
+    };
+    let force = rules.get("stun").to::<f64>();
+    let radius = rules.get("stun_radius").to::<f64>();
+    let duration = rules.get("stun_sec").to::<f64>();
+    let distance = f64::from(eye.distance_to(at));
+    if force <= 0. || radius <= 0. || duration <= 0. || distance >= radius {
+        return 0.;
+    }
+    let covered = world
+        .and_then(|w| w.get_direct_space_state())
+        .is_some_and(|mut space| {
+            let Some(mut ray) =
+                godot::classes::PhysicsRayQueryParameters3D::create(at + Vector3::UP * 0.25, eye)
+            else {
+                return false;
+            };
+            ray.set_collision_mask(mask as u32);
+            !space.intersect_ray(&ray).is_empty()
+        });
+    let strength = native
+        .bind_mut()
+        .blast(distance, radius, covered, duration * force);
+    let level = stun.get("level").to::<f64>().max(strength);
+    stun.set("level", &level.to_variant());
+    strength
+}
+
+#[godot_api(secondary)]
+impl GSSimConcussion {
+    #[func]
+    fn blast_at(
+        mut stun: Gd<Object>,
+        at: Vector3,
+        eye: Vector3,
+        world: Option<Gd<World3D>>,
+        rules: Option<Gd<Object>>,
+        mask: i64,
+    ) -> f64 {
+        blast(&mut stun, at, eye, world, rules, mask)
+    }
+    #[func]
+    fn clear_stun(mut stun: Gd<Object>) {
+        clear_stun(&mut stun);
+    }
+}
+#[cfg(feature = "figure")]
+#[godot_api(secondary)]
+impl crate::fc_client::views::GSSimFcHurtSwayNode {
+    #[func(gd_self)]
+    fn concuss(this: Gd<Self>, at: Vector3, mask: i64) -> f64 {
+        let mut node = this.upcast::<Node>();
+        let Some(mut player) = crate::hurt_sway::local(node.upcast_ref()) else {
+            return 0.;
+        };
+        if !crate::fc_tick::who::living(&mut player) {
+            return 0.;
+        }
+        let Ok(camera) = player.get("camera").try_to::<Gd<Node3D>>() else {
+            return 0.;
+        };
+        let Ok(mut stun) = node.get("stun").try_to::<Gd<Object>>() else {
+            return 0.;
+        };
+        let strength = blast(
+            &mut stun,
+            at,
+            camera.get_global_position(),
+            camera.get_world_3d(),
+            node.get("rules").try_to().ok(),
+            mask,
+        );
+        if strength > 0. {
+            node.set_process(true);
+        }
+        strength
+    }
+}

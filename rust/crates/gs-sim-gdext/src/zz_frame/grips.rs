@@ -176,7 +176,7 @@ fn hold(item: &mut Obj, id: &StringName, weapon: Option<Gd<Node3D>>) {
     else {
         return;
     };
-    let Some(mut table) = crate::zz_tick::global("ZzMedievalArtTable") else {
+    let Some(table) = crate::zz_tick::global("ZzMedievalArtTable") else {
         return;
     };
     let constants = arms.get_script_constant_map();
@@ -190,7 +190,12 @@ fn hold(item: &mut Obj, id: &StringName, weapon: Option<Gd<Node3D>>) {
     let one = constants
         .get("ONE_HAND")
         .is_some_and(|v| v.to::<Array<StringName>>().contains(id));
-    let row = table.call("row", vslice![id]).to::<VarDictionary>();
+    let row = table
+        .get("_grips")
+        .to::<VarDictionary>()
+        .get(id)
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+        .unwrap_or_default();
     let align = row
         .get("align")
         .map_or(Vector3::ZERO, |v| v.to::<Vector3>());

@@ -98,13 +98,7 @@ impl GSSimFcHurtSwayNode {
     #[func(gd_self)]
     fn hurt(this: Gd<Self>, damage: Gd<Object>) {
         let mut node = this.clone().upcast::<Object>();
-        let Ok(local) = node.get("local_fn").try_to::<Callable>() else {
-            return;
-        };
-        if !local.is_valid() {
-            return;
-        }
-        let Ok(body) = local.call(&[]).try_to::<Gd<Object>>() else {
+        let Some(body) = crate::hurt_sway::local(&node) else {
             return;
         };
         let Some(camera) = object(&body, "camera").and_then(|c| c.try_cast::<Node3D>().ok()) else {

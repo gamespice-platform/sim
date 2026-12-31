@@ -42,6 +42,18 @@ impl GSSimHurtSway {
         crate::calls::hit("GSSimHurtSway.frame");
         let asked = node.clone();
         let from = |name: &str| {
+            if let Ok(client) = asked.get("_client").try_to::<Gd<Object>>()
+                && client.is_instance_valid()
+            {
+                return client
+                    .get(if name == "local_fn" {
+                        "player"
+                    } else {
+                        "view_model"
+                    })
+                    .try_to::<Gd<Object>>()
+                    .ok();
+            }
             let given: Callable = asked.get(name).try_to().ok()?;
             let given = given.is_valid().then(|| given.call(&[]))?;
             given.try_to::<Gd<Object>>().ok()
@@ -54,10 +66,28 @@ impl GSSimHurtSway {
             from("local_fn").is_some_and(|mut body| body.call("is_alive", &[]).booleanize());
         let stun: Option<Gd<Object>> = node.get("stun").try_to().ok();
         if !alive && let Some(stun) = &stun {
+            #[cfg(feature = "present")]
+            crate::concussion::clear_stun(&mut stun.clone());
+            #[cfg(not(feature = "present"))]
             stun.clone().call("clear", &[]);
         }
         let model = from("model_fn").and_then(|m| m.try_cast::<Node3D>().ok());
         let (scoped, aim) = model.clone().map_or((false, 0.0), |mut model| {
+            #[cfg(all(feature = "world_hold", feature = "net_history"))]
+            if let Ok(frame) = model
+                .get("_frame")
+                .try_to::<Gd<crate::view_frame::GSSimViewModelFrame>>()
+            {
+                static STOCK: crate::stock::Stock =
+                    crate::stock::Stock::new("aw_view_model.gd", &["aim_fraction", "is_scoped"]);
+                if STOCK.extends(&model) && STOCK.own(&model) == 0 {
+                    let aim = model.get("_aim_fraction").to::<f64>().clamp(0., 1.);
+                    return (
+                        crate::view_frame::GSSimViewModelFrame::is_scoped(frame, model),
+                        aim * aim * (3. - 2. * aim),
+                    );
+                }
+            }
             let aim = model.call("aim_fraction", &[]);
             (
                 model.call("is_scoped", &[]).booleanize(),
@@ -91,4 +121,17 @@ impl GSSimHurtSway {
             node.set_process(level.unwrap_or(0.0) > 0.0);
         }
     }
+}
+
+pub(crate) fn local(node: &Gd<Object>) -> Option<Gd<Object>> {
+    if let Ok(client) = node.get("_client").try_to::<Gd<Object>>()
+        && client.is_instance_valid()
+    {
+        return client.get("player").try_to().ok();
+    }
+    let given = node.get("local_fn").try_to::<Callable>().ok()?;
+    given
+        .is_valid()
+        .then(|| given.call(&[]).try_to().ok())
+        .flatten()
 }
