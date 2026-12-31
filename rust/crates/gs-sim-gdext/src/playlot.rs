@@ -88,6 +88,18 @@ pub(crate) fn turn_to(body: &mut Gd<RigidBody3D>, direction: Vector3) -> bool {
     face(body, vec3(direction))
 }
 
+/// Where the other `nodes` within `radius` of `node` stand.
+pub(crate) fn near(nodes: &AnyArray, node: &Gd<Node3D>, radius: f64) -> Vec<Vector3> {
+    let centre = vec3(node.get_global_position());
+    nodes
+        .iter_shared()
+        .filter_map(|other| object(&other).ok()??.try_cast::<Node3D>().ok())
+        .filter(|other| other != node)
+        .map(|other| other.get_global_position())
+        .filter(|at| is_near(vec3(*at), centre, radius))
+        .collect()
+}
+
 /// Pulls `body` toward `speed` along `direction` on the ground axes only, so gravity and a shove are kept. False when
 /// there is no direction.
 pub(crate) fn steer(
@@ -226,21 +238,6 @@ impl GSSimPlaylot {
             .map(|(at, _)| index(at))
             .collect();
         PackedInt32Array::from(found)
-    }
-
-    /// The positions of the `nodes` within `radius` of `node`, in order, without `node` itself and any that are gone.
-    #[func]
-    fn near_nodes(&self, nodes: AnyArray, node: Gd<Node3D>, radius: f64) -> PackedVector3Array {
-        crate::calls::hit("GSSimPlaylot.near_nodes");
-        let centre = vec3(node.get_global_position());
-        let found: Vec<Vector3> = nodes
-            .iter_shared()
-            .filter_map(|other| object(&other).ok()??.try_cast::<Node3D>().ok())
-            .filter(|other| *other != node)
-            .map(|other| other.get_global_position())
-            .filter(|at| is_near(vec3(*at), centre, radius))
-            .collect();
-        PackedVector3Array::from(found)
     }
 
     /// Pulls `body` toward `speed` along `direction` on the ground axes, and faces it there when `turn`: a script with

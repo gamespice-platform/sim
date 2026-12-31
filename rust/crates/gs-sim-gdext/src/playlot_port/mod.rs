@@ -77,6 +77,8 @@ mod held;
 mod hud;
 #[cfg(feature = "net_bits")]
 pub(crate) mod hulls;
+#[cfg(feature = "npc_ai_think")]
+mod hunter;
 #[cfg(all(
     feature = "killview",
     feature = "motor",

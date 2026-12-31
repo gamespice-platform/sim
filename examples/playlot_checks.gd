@@ -131,12 +131,8 @@ static func _near(check: Callable, native: Object, rng: RandomNumberGenerator) -
 			away.y = 0.0
 			if away.length() >= 0.01 and away.length() <= 4.0:
 				bodies.append(i)
-		var spots := PackedVector3Array()
-		for node in nodes:
-			if node != centre and node.global_position.distance_to(centre.global_position) <= 2.4:
-				spots.append(node.global_position)
-		found += bodies.size() + spots.size()
-		if native.near_bodies(props, centre.global_position, 4.0) != bodies or native.near_nodes(nodes, centre, 2.4) != spots:
+		found += bodies.size()
+		if native.near_bodies(props, centre.global_position, 4.0) != bodies:
 			wrong += 1
 	check.call(wrong == 0 and found > 0, "playlot: what is in reach is the script's (%d found)" % found)
 	for node in nodes:

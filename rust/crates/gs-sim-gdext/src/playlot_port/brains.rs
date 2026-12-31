@@ -1,12 +1,12 @@
 //! What Playlot's simple entities do a tick (`playlot_entity.gd`'s helpers, `npc_wanderer.gd`, `npc_chaser.gd`,
-//! `npc_spinner.gd`). The script is called only for a method a class of its own overrides.
+//! `npc_spinner.gd`, `spawn_point.gd`). The script is called only for a method a class of its own overrides.
 
-use godot::builtin::{AnyDictionary, Array, Rid};
+use godot::builtin::{AnyDictionary, Array, Rid, VarArray};
 use godot::classes::{Node3D, PhysicsRayQueryParameters3D, RandomNumberGenerator, RigidBody3D};
 use godot::prelude::*;
 
 use super::{child, number, object, tick::extent_of};
-use crate::names::{alive, held, names, read, write};
+use crate::names::{alive, held, names, read, read_array, write};
 use crate::stock::Stock;
 
 type Obj = Gd<Object>;
@@ -28,6 +28,9 @@ static WANDERER: Stock = Stock::new(
 );
 static CHASER: Stock = Stock::new("npc_chaser.gd", &["_entity_tick"]);
 static SPINNER: Stock = Stock::new("npc_spinner.gd", &["_entity_tick"]);
+#[cfg(feature = "npc_ai_think")]
+static HUNTER: Stock = Stock::new("npc_hunter.gd", &["_entity_tick"]);
+static SPAWN_POINT: Stock = Stock::new("spawn_point.gd", &["_entity_tick"]);
 const TICK: u32 = 1;
 const RECONSIDER: u32 = 2;
 const RANDOM_HEADING: u32 = 4;
@@ -50,10 +53,14 @@ names!(Keys {
     held_by,
     hop,
     instance,
+    interval,
     is_alive,
     is_on_ground,
+    limit,
     look = "look_at_direction",
+    made = "_made",
     meta,
+    next_at = "_next_at",
     next_turn = "_next_turn",
     node,
     npc,
@@ -65,6 +72,7 @@ names!(Keys {
     random_heading = "_random_heading",
     reconsider = "_reconsider",
     rng = "_rng",
+    spawn_one,
     target,
     target_id,
     target_known = "_target_id",
@@ -79,22 +87,31 @@ thread_local! {
     static KEYS: Keys = Keys::default();
 }
 
-/// Which brain of this file `entity` runs, when its tick is the stock one.
-fn brain_of(entity: &Obj) -> Option<fn(&mut Obj, f64, u32, &Keys)> {
-    if WANDERER.extends(entity) {
-        (WANDERER.own(entity) & TICK == 0).then_some(wander as fn(&mut Obj, f64, u32, &Keys))
-    } else if CHASER.extends(entity) {
-        (CHASER.own(entity) & TICK == 0).then_some(chase as fn(&mut Obj, f64, u32, &Keys))
-    } else if SPINNER.extends(entity) {
-        (SPINNER.own(entity) & TICK == 0).then_some(spin as fn(&mut Obj, f64, u32, &Keys))
-    } else {
-        None
+type Brain = fn(&mut Obj, f64, u32, &Keys);
+
+/// Which brain `entity` runs, and whether its tick is the stock one.
+fn brain_of(entity: &Obj) -> Option<(Brain, bool)> {
+    #[cfg(feature = "npc_ai_think")]
+    if HUNTER.extends(entity) {
+        return Some((hunt as Brain, HUNTER.own(entity) & TICK == 0));
     }
+    let (brain, stock): (Brain, &Stock) = if WANDERER.extends(entity) {
+        (wander, &WANDERER)
+    } else if CHASER.extends(entity) {
+        (chase, &CHASER)
+    } else if SPINNER.extends(entity) {
+        (spin, &SPINNER)
+    } else if SPAWN_POINT.extends(entity) {
+        (make_due, &SPAWN_POINT)
+    } else {
+        return None;
+    };
+    Some((brain, stock.own(entity) & TICK == 0))
 }
 
 /// Ticks `entity` when it is one of these with the stock tick; false when its script has to.
 pub(super) fn stock_tick(entity: &Obj, delta: f64) -> bool {
-    let Some(brain) = brain_of(entity) else {
+    let Some((brain, true)) = brain_of(entity) else {
         return false;
     };
     KEYS.with(|k| brain(&mut entity.clone(), delta, ENTITY.own(entity), k));
@@ -103,16 +120,72 @@ pub(super) fn stock_tick(entity: &Obj, delta: f64) -> bool {
 
 /// The stock tick of `entity`, for a subclass's own tick that calls it.
 pub(super) fn tick(mut entity: Obj, delta: f64) {
-    let own = ENTITY.own(&entity);
-    KEYS.with(|k| {
-        if WANDERER.extends(&entity) {
-            wander(&mut entity, delta, own, k);
-        } else if CHASER.extends(&entity) {
-            chase(&mut entity, delta, own, k);
-        } else if SPINNER.extends(&entity) {
-            spin(&mut entity, delta, own, k);
-        }
-    });
+    if let Some((brain, _)) = brain_of(&entity) {
+        let own = ENTITY.own(&entity);
+        KEYS.with(|k| brain(&mut entity, delta, own, k));
+    }
+}
+
+#[cfg(feature = "npc_ai_think")]
+fn hunt(entity: &mut Obj, delta: f64, _own: u32, _k: &Keys) {
+    super::hunter::tick(entity, delta);
+}
+
+/// `PlaylotEntity.drive`, `look_at_direction` and `target` of an entity, its own when it has them.
+#[cfg(feature = "npc_ai_think")]
+pub(super) fn drive_entity(entity: &mut Obj, direction: Vector3, speed: f64, delta: f64) {
+    let own = ENTITY.own(entity);
+    KEYS.with(|k| drive(entity, own, direction, speed, delta, k));
+}
+
+#[cfg(feature = "npc_ai_think")]
+pub(super) fn look_entity(entity: &mut Obj, direction: Vector3) {
+    let own = ENTITY.own(entity);
+    KEYS.with(|k| look(entity, own, direction, k));
+}
+
+#[cfg(feature = "npc_ai_think")]
+pub(super) fn target_entity(entity: &mut Obj) -> Option<Gd<Node3D>> {
+    let own = ENTITY.own(entity);
+    KEYS.with(|k| target(entity, own, k))
+}
+
+fn target(entity: &mut Obj, own: u32, k: &Keys) -> Option<Gd<Node3D>> {
+    if own & TARGET != 0 {
+        object(&entity.call(&k.target, &[])).and_then(|player| player.try_cast::<Node3D>().ok())
+    } else {
+        stock_target(entity)
+    }
+}
+
+/// `spawn_point.gd`'s tick: one more every `interval`, while fewer than `limit` of its own are about. `spawn_one` is the
+/// script's, and runs only when one is due.
+fn make_due(entity: &mut Obj, _delta: f64, _own: u32, k: &Keys) {
+    let age: f64 = read(entity, &k.age);
+    if age < read::<f64>(entity, &k.next_at)
+        || alive::<Object>(entity, &k.game).is_none()
+        || held::<Object>(entity, &k.instance).is_none()
+    {
+        return;
+    }
+    let next = age + read::<f64>(entity, &k.interval);
+    write(entity, &k.next_at, next);
+    let mut made: VarArray = read_array(entity, &k.made)
+        .iter_shared()
+        .filter(|one| {
+            object(one)
+                .and_then(|node| node.try_cast::<Node>().ok())
+                .is_some_and(|node| node.is_inside_tree())
+        })
+        .collect();
+    write(entity, &k.made, made.clone());
+    if made.len() as i64 >= read::<i64>(entity, &k.limit) {
+        return;
+    }
+    let one = entity.call(&k.spawn_one, &[]);
+    if object(&one).is_some() {
+        made.push(&one);
+    }
 }
 
 /// `PlaylotEntity.tune`: a number from the definition's `meta`.
@@ -304,11 +377,7 @@ fn wander(entity: &mut Obj, delta: f64, own: u32, k: &Keys) {
 }
 
 fn chase(entity: &mut Obj, delta: f64, own: u32, k: &Keys) {
-    let chasing = if own & TARGET != 0 {
-        object(&entity.call(&k.target, &[])).and_then(|player| player.try_cast::<Node3D>().ok())
-    } else {
-        stock_target(entity)
-    };
+    let chasing = target(entity, own, k);
     let speed = tune(entity, own, "speed", 4.0, k);
     let Some(chasing) = chasing else {
         let wander: Vector3 = read(entity, &k.wander);
