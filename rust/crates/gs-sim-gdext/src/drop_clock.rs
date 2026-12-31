@@ -229,7 +229,7 @@ impl GSSimDropClock {
     /// [param times] is [method times_of]'s row.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn add(
+    pub(crate) fn add(
         &mut self,
         id: i64,
         body: Gd<RigidBody3D>,

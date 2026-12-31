@@ -15,7 +15,7 @@ names!(Keys {
     // a prompt
     can_take, mode,
     // an arsenal and its slot
-    current, id,
+    current,
 });
 
 thread_local! {
@@ -65,23 +65,15 @@ fn wait_for(rules: &Gd<Object>, source: Option<&Gd<Object>>, k: &Keys) -> f64 {
         .unwrap_or_else(|| read(rules, &k.key_hold))
 }
 
-static SLOT: crate::stock::Stock = crate::stock::Stock::new("gs_weapon_slot.gd", &["id"]);
-
 fn current_id(arsenal: &mut Gd<Object>, k: &Keys) -> StringName {
     if !arsenal.has_method(&k.current) {
         return StringName::default();
     }
     let slot = crate::held_slot::current(arsenal).try_to::<Option<Gd<Object>>>();
-    let Some(mut slot) = slot.ok().flatten() else {
+    let Some(slot) = slot.ok().flatten() else {
         return StringName::default();
     };
-    if SLOT.extends(&slot) && SLOT.own(&slot) == 0 {
-        return slot
-            .get("def")
-            .try_to::<Gd<Object>>()
-            .map_or_else(|_| StringName::default(), |def| def.get(&k.id).to());
-    }
-    slot.call(&k.id, &[]).try_to().unwrap_or_default()
+    super::inventory::slot_id(&slot)
 }
 
 #[derive(GodotClass)]
@@ -258,6 +250,17 @@ impl GSSimWeaponKeys {
             if !throws {
                 return 0;
             }
+            #[cfg(feature = "weapon")]
+            return crate::weapon_ticks::spawn::throw(
+                &mut drops,
+                arsenal,
+                origin,
+                aim,
+                owner,
+                &source.to_variant(),
+                inherit,
+            );
+            #[cfg(not(feature = "weapon"))]
             let args = [
                 arsenal.to_variant(),
                 origin.to_variant(),
@@ -266,6 +269,7 @@ impl GSSimWeaponKeys {
                 source.to_variant(),
                 inherit.to_variant(),
             ];
+            #[cfg(not(feature = "weapon"))]
             drops.call(&k.throw, &args).try_to().unwrap_or(0)
         })
     }

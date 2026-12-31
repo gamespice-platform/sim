@@ -132,6 +132,21 @@ fn total(arsenal: &Obj, rules: &Limit) -> f64 {
     sum
 }
 
+pub(super) fn definition_weight(rules: &mut Obj, def: &Variant) -> f64 {
+    if CARRY.own(rules) & 1 != 0 {
+        return rules.call("weight_of", std::slice::from_ref(def)).to();
+    }
+    def.try_to::<Obj>()
+        .map_or(0.0, |def| def.get("weight").to())
+}
+
+pub(super) fn weight(arsenal: &Obj) -> f64 {
+    if ARSENAL.own(arsenal) & 16 != 0 {
+        return arsenal.clone().call("carried_weight", &[]).to();
+    }
+    Limit::of(arsenal).map_or(0.0, |rules| total(arsenal, &rules))
+}
+
 pub(crate) fn capacity(arsenal: &Obj) -> f64 {
     if ARSENAL.own(arsenal) & 32 != 0 {
         return arsenal.clone().call("capacity", &[]).to();

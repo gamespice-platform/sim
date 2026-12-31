@@ -216,7 +216,7 @@ fn rest_grounded(drops: &mut Obj, id: i64, data: &mut VarDictionary, body: &mut 
     queue(drops, id, data, GROUND_TICKS);
 }
 
-fn active(drops: &mut Obj, keep: i64) {
+pub(super) fn active(drops: &mut Obj, keep: i64) {
     if owns(drops, ACTIVE) {
         drops.call("_enforce_active", &[keep.to_variant()]);
         return;
@@ -517,7 +517,7 @@ fn victim(drops: &mut Obj, keep: i64) -> i64 {
     best
 }
 
-fn cap(drops: &mut Obj, max: i64, keep: i64) -> i64 {
+pub(super) fn cap(drops: &mut Obj, max: i64, keep: i64) -> i64 {
     if owns(drops, CAP) {
         return drops.call("_enforce_cap", &vslice![max, keep]).to();
     }

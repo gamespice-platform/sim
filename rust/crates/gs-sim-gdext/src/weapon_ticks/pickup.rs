@@ -1,7 +1,10 @@
 //! Stock drop targeting, prompts and use-key transfers.
 use super::{GSSimWeaponTicks, Obj, drops};
 use crate::drop_reach::{may_reach, radius_for};
-use crate::gs_weapon::carry;
+use crate::gs_weapon::{
+    carry,
+    inventory::{self, definition, slot_id},
+};
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
@@ -20,7 +23,6 @@ static DROPS: Stock = Stock::new(
         "spawn",
     ],
 );
-static CATALOGUE: Stock = Stock::new("gs_weapon_catalogue.gd", &["get_def", "_ensure_indexed"]);
 static ARSENAL: Stock = Stock::new(
     "gs_weapon_arsenal.gd",
     &[
@@ -31,33 +33,10 @@ static ARSENAL: Stock = Stock::new(
         "current_slot",
     ],
 );
-static SLOT: Stock = Stock::new("gs_weapon_slot.gd", &["id"]);
 static RULES: Stock = Stock::new("gs_weapon_drop_rules.gd", &["resolve"]);
 
 fn custom(drops: &Obj, mask: u32) -> bool {
     !DROPS.extends(drops) || DROPS.own(drops) & mask != 0
-}
-
-fn definition(arsenal: &Obj, weapon: &StringName) -> Option<Obj> {
-    let mut cat = arsenal.get("catalogue").try_to::<Obj>().ok()?;
-    if CATALOGUE.extends(&cat) && CATALOGUE.own(&cat) == 0 && cat.get("_indexed").booleanize() {
-        return cat
-            .get("_by_id")
-            .to::<VarDictionary>()
-            .get(weapon)?
-            .try_to()
-            .ok();
-    }
-    cat.call("get_def", &vslice![weapon]).try_to().ok()
-}
-
-fn slot_id(slot: &Obj) -> StringName {
-    if !SLOT.extends(slot) || SLOT.own(slot) != 0 {
-        return slot.clone().call("id", &[]).to();
-    }
-    slot.get("def")
-        .try_to::<Obj>()
-        .map_or_else(|_| StringName::default(), |def| def.get("id").to())
 }
 
 fn has_slot(arsenal: &Obj, number: i64) -> bool {
@@ -138,7 +117,7 @@ impl Inventory {
     }
 }
 
-fn team(drops: &mut Obj, player: i64) -> i64 {
+pub(super) fn team(drops: &mut Obj, player: i64) -> i64 {
     if custom(drops, 16) {
         return drops.call("_team", &vslice![player]).to();
     }
@@ -205,11 +184,50 @@ fn nearest(
     0
 }
 
-fn resolved(rules: &Obj, source: &Variant) -> Obj {
-    rules
-        .clone()
-        .call("resolve", std::slice::from_ref(source))
-        .to()
+pub(super) fn resolved(rules: &Obj, source: &Variant) -> Obj {
+    if !RULES.extends(rules) || RULES.own(rules) != 0 {
+        return rules
+            .clone()
+            .call("resolve", std::slice::from_ref(source))
+            .to();
+    }
+    let Ok(class) = source.try_to::<Obj>() else {
+        return rules.clone();
+    };
+    let mut result = rules
+        .get("_rules_type")
+        .to::<Obj>()
+        .call("new", &[])
+        .to::<Obj>();
+    for spec in rules.get("_specs").to::<VarArray>().iter_shared() {
+        let key = StringName::from(&spec.to::<VarArray>().at(1).stringify());
+        result.set(&key, &rules.get(&key));
+    }
+    for (name, key) in [
+        ("drop_allowed", "key_enabled"),
+        ("drop_on_death", "on_death"),
+        ("drop_lifetime", "lifetime"),
+        ("drop_key_hold", "key_hold"),
+        ("drop_throw_force", "throw_force"),
+        ("drop_throw_up", "throw_up"),
+        ("drop_pickup_radius", "pickup_radius"),
+        ("drop_use_radius", "use_radius"),
+    ] {
+        let value = class.get(name);
+        if matches!(value.get_type(), VariantType::NIL | VariantType::BOOL) {
+            continue;
+        }
+        let number = crate::game_frame::float(&value);
+        if number < 0.0 {
+            continue;
+        }
+        if matches!(key, "key_enabled" | "on_death") {
+            result.set(key, &(number > 0.0).to_variant())
+        } else {
+            result.set(key, &number.to_variant())
+        }
+    }
+    result
 }
 
 fn swap_hold(rules: &Obj, source: &Variant) -> bool {
@@ -443,13 +461,11 @@ struct Request<'a> {
 }
 
 fn give(arsenal: &mut Obj, weapon: &StringName, state: &VarDictionary) -> bool {
-    let given = arsenal
-        .call("give", &vslice![weapon, false])
-        .try_to::<Obj>();
-    if !given.is_ok_and(|result| result.get("ok").booleanize()) {
+    let given = inventory::give(arsenal, weapon, false);
+    if !given.get("ok").booleanize() {
         return false;
     }
-    arsenal.call("apply_dropped", &vslice![state]);
+    inventory::apply_dropped(arsenal, state);
     true
 }
 
@@ -486,9 +502,7 @@ fn take(drops: &mut Obj, mut arsenal: Obj, id: i64, request: Request) -> i64 {
                 if current == number {
                     restore = Some(number)
                 }
-                swapped = arsenal
-                    .call("drop_from_slot", &vslice![number, drops.get("keep_slots")])
-                    .to();
+                swapped = inventory::drop_slot(&mut arsenal, number, &drops.get("keep_slots").to());
                 if swapped.is_empty() {
                     return 0;
                 }
@@ -498,21 +512,26 @@ fn take(drops: &mut Obj, mut arsenal: Obj, id: i64, request: Request) -> i64 {
     if !give(&mut arsenal, &weapon, &state) {
         if !swapped.is_empty() {
             let old = StringName::from(&swapped.at("id").stringify());
-            arsenal.call("give", &vslice![old, false]);
-            arsenal.call("apply_dropped", &vslice![swapped]);
+            inventory::give(&mut arsenal, &old, false);
+            inventory::apply_dropped(&mut arsenal, &swapped);
         }
         return 0;
     }
     if let Some(number) = restore {
-        arsenal.call("bring_to_hand", &vslice![number]);
+        inventory::bring_to_hand(&mut arsenal, number);
     }
     let lay = body.get_global_position();
     drops::remove(drops, id, request.taker, true);
     if !swapped.is_empty() {
         let rules = resolved(&request.rules, request.source);
-        drops.call(
-            "_put_out",
-            &vslice![swapped, lay, request.at, request.aim, request.taker, rules],
+        super::spawn::put_out(
+            drops,
+            swapped,
+            lay,
+            request.at,
+            request.aim,
+            request.taker,
+            &rules,
         );
     }
     id
@@ -560,7 +579,7 @@ pub(crate) fn use_key(
     )
 }
 
-fn walk(drops: &mut Obj, arsenal: Obj, at: Vector3, taker: i64, rules: Obj) -> i64 {
+pub(super) fn walk(drops: &mut Obj, arsenal: Obj, at: Vector3, taker: i64, rules: Obj) -> i64 {
     if custom(drops, 8) {
         return drops
             .call("_take_near", &vslice![arsenal, at, taker, rules])

@@ -37,7 +37,7 @@ impl GSSimDropRays {
     /// Drop [param id] lies as [param body] with a box of [param half] sizes at [param centre] in its frame.
     /// Kept in the order added, as the script's dictionary.
     #[func]
-    fn add(&mut self, id: i64, body: Gd<Node3D>, centre: Vector3, half: Vector3) {
+    pub(crate) fn add(&mut self, id: i64, body: Gd<Node3D>, centre: Vector3, half: Vector3) {
         crate::calls::hit("GSSimDropRays.add");
         let drop = Drop {
             id,

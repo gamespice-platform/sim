@@ -467,3 +467,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 462 | Handle game link packets, loopback, command batches and latency in Rust. |
 | 463 | Rank network interest and maintain distance caps and hysteresis in Rust. |
 | 464 | Move active map volumes, geometry and soundscapes to native dispatch. |
+| 465 | Move inventory, death drops, throws and pickup pooling into Rust. |
