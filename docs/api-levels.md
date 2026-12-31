@@ -945,3 +945,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 940 | Read typed settings, clamps and first-person body preferences in Rust. |
 | 941 | Resolve Zombie Zone supply, rescue, horde and ambush box reactions in Rust. |
 | 942 | Apply native snapshot deltas, latency cvars and clock thresholds. |
+| 943 | Record final killcam, resolve replay poses and muzzle data in Rust. |

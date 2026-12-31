@@ -380,7 +380,7 @@ impl GSSimKillcamStage {
     /// One drawn frame of [param host] (a `GSKillcamHost`): every body's row into its `buffer`, and at the pose rate
     /// every body's pose into its `poses`. The host's hooks are called from here.
     #[func]
-    fn record_frame(&self, mut host: Gd<Object>) {
+    pub(crate) fn record_frame(&self, mut host: Gd<Object>) {
         crate::calls::hit("GSSimKillcamStage.record_frame");
         let k = &self.k;
         let callable = |name: &StringName| {

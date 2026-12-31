@@ -199,7 +199,7 @@ pub(super) fn model_port(model: &Gd<Node3D>, weapon: &Gd<Node3D>) -> Transform3D
 }
 
 /// The stock `muzzle_transform`.
-pub(super) fn mouth(model: &Gd<Node3D>) -> Transform3D {
+pub(crate) fn mouth(model: &Gd<Node3D>) -> Transform3D {
     KEYS.with(|k| stock_muzzle(model, k))
 }
 

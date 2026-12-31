@@ -2,7 +2,7 @@
 
 pub(crate) mod chores;
 mod frame;
-mod killcam_log;
+pub(crate) mod killcam_log;
 mod module;
 pub(crate) mod near;
 mod nodes;

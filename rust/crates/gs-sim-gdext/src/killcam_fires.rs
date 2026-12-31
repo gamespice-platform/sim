@@ -30,7 +30,7 @@ impl GSSimKillcamFires {
     /// The places in [param players] whose fire count went forward since the last call, ascending. A player seen for the
     /// first time has not fired; a freed one is passed over.
     #[func]
-    fn fired(&mut self, players: AnyArray) -> PackedInt32Array {
+    pub(crate) fn fired(&mut self, players: AnyArray) -> PackedInt32Array {
         crate::calls::hit("GSSimKillcamFires.fired");
         let mut out = PackedInt32Array::new();
         for (i, player) in players.iter_shared().enumerate() {

@@ -60,6 +60,27 @@ fn muzzle(player: &Gd<Object>) -> Option<(Vector3, Vector3)> {
     if !held.is_inside_tree() || !body.is_visible() || !held.has_method("muzzle_transform") {
         return None;
     }
+    static CARRY: crate::stock::Stock =
+        crate::stock::Stock::new("aw_world_model_carry.gd", &["muzzle_transform"]);
+    static FIT: crate::stock::Stock =
+        crate::stock::Stock::new("aw_world_model_fit.gd", &["muzzle_direction"]);
+    let model = held.clone().upcast::<Object>();
+    if CARRY.extends(&model)
+        && CARRY.own(&model) == 0
+        && FIT.extends(&model)
+        && FIT.own(&model) == 0
+    {
+        let at = crate::gs_weapon::world_shot::mouth(&held);
+        let dir = if let Some(weapon) =
+            object(&model, "_weapon").and_then(|w| w.try_cast::<Node3D>().ok())
+            && let Some(art) = object(&model, "_art")
+        {
+            (weapon.get_global_basis() * art.get("model_forward").to::<Vector3>()).normalized()
+        } else {
+            -held.get_global_basis().col_c().normalized()
+        };
+        return Some((at.origin, dir));
+    }
     let at = held
         .call("muzzle_transform", &[])
         .try_to::<Transform3D>()
@@ -117,7 +138,7 @@ impl GSSimFcKillcamLog {
 
     /// Notes a shot for every body of `players` whose fire count moved since the last call.
     #[func]
-    fn record(&mut self, now: f64, players: AnyArray) {
+    pub(crate) fn record(&mut self, now: f64, players: AnyArray) {
         crate::calls::hit("GSSimFcKillcamLog.record");
         if !self.fires_checked {
             self.fires_checked = true;
@@ -130,6 +151,20 @@ impl GSSimFcKillcamLog {
             }
         }
         let fired = self.fires.as_mut().and_then(|f| {
+            #[cfg(all(
+                feature = "killview",
+                feature = "world_hold",
+                feature = "motor",
+                feature = "players",
+                feature = "events",
+                feature = "weapon"
+            ))]
+            if let Ok(mut native) = f
+                .clone()
+                .try_cast::<crate::killcam_fires::GSSimKillcamFires>()
+            {
+                return Some(native.bind_mut().fired(players.clone()));
+            }
             f.call("fired", &[players.to_variant()])
                 .try_to::<PackedInt32Array>()
                 .ok()
@@ -151,7 +186,7 @@ impl GSSimFcKillcamLog {
 
     /// The recorded shot of `id` nearest `at` that has not been replayed yet; empty when none was recorded.
     #[func]
-    fn take(&mut self, id: i64, at: f64) -> VarDictionary {
+    pub(crate) fn take(&mut self, id: i64, at: f64) -> VarDictionary {
         crate::calls::hit("GSSimFcKillcamLog.take");
         if at < self.last_t - 0.001 {
             self.played.clear();

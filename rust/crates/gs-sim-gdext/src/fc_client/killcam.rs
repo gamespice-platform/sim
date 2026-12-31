@@ -82,7 +82,7 @@ impl Killcam {
             field::<f64>(s, hz).unwrap_or(0.0)
         });
         let gap = if hz > 0.0 { (1.0e6 / hz) as i64 } else { 0 };
-        let playing = yes(&killcam, &k.is_playing);
+        let playing = crate::killcam_clock::client::host::playing(&killcam);
         let again: VarArray = field(&killcam, &k._again).unwrap_or_default();
         if gap == 0 || playing || now - self.recorded_usec >= gap {
             self.recorded_usec = now;
@@ -91,16 +91,19 @@ impl Killcam {
                 && let Some(clock) = field::<Callable>(&killcam, &k.now_fn)
             {
                 let at = clock.call(&[]);
-                shots.call(&k.record, &[at, bodies.clone()]);
+                if let Ok(mut log) = shots
+                    .get("_log")
+                    .try_to::<Gd<crate::fc_server::killcam_log::GSSimFcKillcamLog>>()
+                    && let Ok(players) = bodies.try_to::<godot::builtin::AnyArray>()
+                {
+                    log.bind_mut().record(at.to::<f64>(), players);
+                } else {
+                    shots.call(&k.record, &[at, bodies.clone()]);
+                }
             }
-            killcam.call(&k.frame, &[]);
+            crate::killcam_clock::client::host::frame(&mut killcam);
         } else if !again.is_empty() {
-            // gs_replay 11: `repose` is skipped while the replay poses the bodies after this.
-            if killcam.has_method(&k.repose) {
-                killcam.call(&k.repose, &[]);
-            } else {
-                killcam.call(&k.pose, &[again.at(0), again.at(1), again.at(2)]);
-            }
+            crate::killcam_clock::client::host::repose(&mut killcam);
         }
 
         self.fade(client, client.get_process_delta_time());
@@ -109,7 +112,20 @@ impl Killcam {
         }
         let replaying = self.lens(&me, &k).is_some();
         if let Some(players) = self.player_class.as_mut() {
-            players.call(&k.set_replay_on_screen, &[replaying.to_variant(), bodies]);
+            if replaying
+                && !players.get("replay_on_screen").booleanize()
+                && let Ok(bodies) = bodies.try_to::<VarArray>()
+            {
+                for body in bodies.iter_shared() {
+                    if let Ok(player) = body.try_to::<Script>()
+                        && let Some(mut bubble) =
+                            crate::game_frame::obj(&player, "protection_bubble")
+                    {
+                        bubble.call("sync", &vslice![false]);
+                    }
+                }
+            }
+            players.set("replay_on_screen", &replaying.to_variant());
         }
         self.restore_hud(client);
 
@@ -173,8 +189,10 @@ impl Killcam {
         };
         if field::<bool>(&hud, &k.visible).unwrap_or(true)
             || field::<VarDictionary>(&me, &k._reveal_hid).is_some_and(|d| !d.is_empty())
-            || field::<Script>(&me, &k.killcam).is_some_and(|o| yes(&o, &k.is_playing))
-            || field::<Script>(&me, &k.killview).is_some_and(|o| yes(&o, &k.is_active))
+            || field::<Script>(&me, &k.killcam)
+                .is_some_and(|o| crate::killcam_clock::client::host::playing(&o))
+            || crate::fc_tick::path(&me, &["killview", "kv", "killcam"])
+                .is_some_and(|c| c.get("state").to::<i64>() != 0)
             || field::<Script>(&me, &k.winner_reveal).is_some_and(|o| yes(&o, &k.is_active))
         {
             return;

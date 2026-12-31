@@ -1,5 +1,6 @@
 //! Kill-view clip validation, camera handover and playback setup.
 use super::{GSSimKillcam, GSSimKillcamRing, IDLE, WAITING};
+pub(crate) mod host;
 use crate::killcam_stage::GSSimKillcamStage;
 use crate::stock::Stock;
 use godot::classes::{Camera3D, Node, ProjectSettings, ResourceLoader};
@@ -434,6 +435,16 @@ fn pose(host: &mut Obj, time: f64, killer: Variant, victim: Variant) -> VarDicti
     if sample.is_empty() {
         return sample;
     }
+    pose_sample(host, sample, killer, victim)
+}
+
+fn pose_sample(
+    host: &mut Obj,
+    sample: VarDictionary,
+    killer: Variant,
+    victim: Variant,
+) -> VarDictionary {
+    let time = sample.get("time").and_then(|v| v.try_to::<f64>().ok());
     let callable = |key: &str| {
         host.get(key)
             .try_to::<Callable>()
@@ -444,7 +455,9 @@ fn pose(host: &mut Obj, time: f64, killer: Variant, victim: Variant) -> VarDicti
         .try_to::<i64>()
         .unwrap_or_default()
         == 1;
-    let drawn = if callable("apply_pose_fn").is_valid() {
+    let drawn = if callable("apply_pose_fn").is_valid()
+        && let Some(time) = time
+    {
         child(host, "poses")
             .and_then(|b| ring(&b))
             .map_or_else(VarDictionary::new, |r| r.bind().sample(time))
@@ -509,6 +522,9 @@ fn restore(stage: &mut Obj) {
         stage.call("restore_bodies", &[]);
         return;
     }
+    restore_stock(stage);
+}
+fn restore_stock(stage: &mut Obj) {
     stage.get("_again").to::<VarArray>().clear();
     stage.get("_nodes").to::<VarDictionary>().clear();
     let mut touched = stage.get("touched").to::<VarDictionary>();
