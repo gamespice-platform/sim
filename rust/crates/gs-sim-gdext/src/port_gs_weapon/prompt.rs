@@ -186,6 +186,40 @@ impl GSSimWeaponPrompt {
         show(&mut view, &info, fill);
     }
 
+    /// A client's whole frame over the dropped weapons: what the eye at [param at] looks along [param aim] at, the use
+    /// key's ring over it and the panel, whose own circle stays off. Returns how full the ring is, 0 to 1. [param key]
+    /// is the client's `GSWeaponUseKey`, [param rules] the `GSWeaponDropRules` whose `hold_time` it fills over.
+    #[cfg(feature = "weapon")]
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn frame(
+        mut view: Gd<Node3D>,
+        key: Obj,
+        mut drops: Obj,
+        rules: Obj,
+        arsenal: Option<Obj>,
+        at: Vector3,
+        aim: Vector3,
+        pressed: bool,
+        delta: f64,
+    ) -> f64 {
+        crate::calls::hit("GSSimWeaponPrompt.frame");
+        let info = crate::weapon_ticks::pickup::prompt(
+            &mut drops,
+            arsenal,
+            at,
+            aim,
+            &Variant::nil(),
+            0,
+        );
+        let full = obj(&key, "hold").map_or(0.0, |mut hold| {
+            let time = num(&rules, "hold_time");
+            crate::gs_weapon::keys::fill(&mut hold, &info, pressed, delta, time)
+        });
+        show(&mut view, &info, 0.0);
+        full
+    }
+
     /// The panel's text at a new `text_scale`, before a camera has sized it.
     #[func]
     fn resize(view: Gd<Node3D>) {

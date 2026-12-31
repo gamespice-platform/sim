@@ -54,6 +54,26 @@ fn hold_step(hold: &mut Gd<Object>, pressed: bool, delta: f64, active: bool, k: 
     if reached { HOLD } else { NONE }
 }
 
+/// One frame of the use key's ring over the prompt `info` says; how full it is, 0 to 1. Only the weapon in hand, or a
+/// replacement the rules put behind a hold, runs one.
+pub(crate) fn fill(
+    hold: &mut Gd<Object>,
+    info: &VarDictionary,
+    pressed: bool,
+    delta: f64,
+    hold_time: f64,
+) -> f64 {
+    KEYS.with(|k| {
+        write(hold, &k.hold_time, hold_time);
+        let active = info
+            .get("mode")
+            .is_some_and(|mode| mode.stringify() == "ammo")
+            || info.get("hold").is_some_and(|held| held.booleanize());
+        hold_step(hold, pressed, delta, active, k);
+        read(hold, &k.progress)
+    })
+}
+
 /// `GSWeaponDropRules.key_hold_for`: the class's own hold when it sets one of 0 or more, else the rules'.
 fn wait_for(rules: &Gd<Object>, source: Option<&Gd<Object>>, k: &Keys) -> f64 {
     let own = source.map(|s| s.get(&k.drop_key_hold)).and_then(|v| {
@@ -93,6 +113,20 @@ impl GSSimWeaponKeys {
     ) -> i64 {
         crate::calls::hit("GSSimWeaponKeys.hold");
         KEYS.with(|k| hold_step(&mut hold, pressed, delta, active, k))
+    }
+
+    /// `GSWeaponUseKey.client_progress`.
+    #[func]
+    fn fill(
+        &self,
+        mut hold: Gd<Object>,
+        info: VarDictionary,
+        pressed: bool,
+        delta: f64,
+        hold_time: f64,
+    ) -> f64 {
+        crate::calls::hit("GSSimWeaponKeys.fill");
+        fill(&mut hold, &info, pressed, delta, hold_time)
     }
 
     /// `GSWeaponUseKey.step`. [param who] is `[taker_id, taker_team]`.
