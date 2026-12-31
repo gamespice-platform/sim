@@ -5,6 +5,7 @@
 use std::cell::RefCell;
 use std::f32::consts::{PI, TAU};
 
+use godot::builtin::AnyArray;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::{BoxMesh, Camera3D, GeometryInstance3D, MeshInstance3D, Node3D};
 use godot::prelude::*;
@@ -659,7 +660,8 @@ impl GSSimPlaylotView {
         let meta = read_dict(def, &self.k.meta);
         let sides = crate::any_dict::read(meta).get(&self.k.extent);
         let sides: Vec<f32> = sides
-            .map(|sides| crate::any_dict::array(&sides))
+            .and_then(|sides| sides.try_to::<AnyArray>().ok())
+            .map(crate::any_dict::array)
             .into_iter()
             .flat_map(|sides| sides.iter_shared().collect::<Vec<_>>())
             .map(|side| number(&side).unwrap_or(0.0).max(0.05) as f32)
