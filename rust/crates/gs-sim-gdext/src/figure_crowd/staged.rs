@@ -792,15 +792,15 @@ impl GSSimFigureSteps {
         pose::space(&figure)
     }
     #[func]
-    fn figure_carry(figure: Gd<Object>) {
+    pub(crate) fn figure_carry(figure: Gd<Object>) {
         bind::replay(&Kit::hooks(), &figure);
     }
     #[func]
-    fn figure_support(figure: Gd<Object>) {
+    pub(crate) fn figure_support(figure: Gd<Object>) {
         grip::support(&Kit::hooks(), &figure, None);
     }
     #[func]
-    fn figure_worn(figure: Gd<Object>) {
+    pub(crate) fn figure_worn(figure: Gd<Object>) {
         pose::worn(&Kit::hooks(), &figure);
     }
     #[func]

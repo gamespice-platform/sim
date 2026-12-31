@@ -337,7 +337,7 @@ impl GSSimFigureRig {
     }
 }
 
-/// What solves a replayed pose's support arm again when its hands were off the gun (`_solve_unheld`): the figure's
+/// What solves a replayed pose's support arm again when its hands were off the gun: the figure's
 /// native parts, its clip's support bones and chain, the row's bits and the carry's eases.
 pub(crate) struct Regrip {
     pub pose: Gd<GSSimFigurePose>,

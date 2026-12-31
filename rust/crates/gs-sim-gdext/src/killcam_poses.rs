@@ -1,7 +1,7 @@
 //! `GSSimKillcamPoses`: the skeleton pose of every drawn player a client's killcam records, in one call over the
 //! players' own objects. The pose half of gs-replay's `gs_killcam_host.gd` `_record` with Fatal Contact's
 //! `fc_killcam_bodies.gd` `pose_unchanged` and `read_pose` is the specification; a player they would read any other way
-//! (another player or figure script, a skeleton whose root bones are not noted yet) is left for them.
+//! (another player or figure script) is left for them.
 
 use crate::figure_direct;
 use crate::killview_roster::names;
@@ -19,8 +19,6 @@ names! {
     script, figure, body_mesh,
     // The figure.
     anim_step, _skeleton, _model, hold, downed, clip, first_person, _st_seen, _st_far,
-    // `GSHumanoidPoseRecord._root_bones`' metas on the skeleton.
-    pose_roots, pose_roots_n,
 }
 
 /// The killcam's pose recorder; [method setup] names the scripts it knows first.
@@ -171,19 +169,12 @@ impl GSSimKillcamPoses {
         self.read(&figure).map(Taken::Read)
     }
 
-    /// `GSHumanoidFigure.pose_record`.
+    /// The pose of a stock figure; [`crate::port_gs_player_char::replay_pose`] reads any other.
     pub(crate) fn read(&self, figure: &Gd<Object>) -> Option<PackedFloat32Array> {
         let k = &self.k;
         let skeleton = field::<Gd<Skeleton3D>>(figure, &k._skeleton)?;
         let model = field::<Gd<Node3D>>(figure, &k._model)?;
-        if !skeleton.has_meta(&k.pose_roots) || !skeleton.has_meta(&k.pose_roots_n) {
-            return None;
-        }
-        let count = skeleton.get_meta(&k.pose_roots_n).try_to::<i64>().ok()?;
-        if count != i64::from(skeleton.get_bone_count()) {
-            return None;
-        }
-        let roots = skeleton.get_meta(&k.pose_roots).try_to().ok()?;
+        let roots = crate::port_gs_player_char::replay_pose::roots(&skeleton);
         let unheld = self.unheld(figure)?;
         let mut row = pose::read(&skeleton, &model, &roots);
         if unheld && !row.is_empty() {
@@ -192,7 +183,7 @@ impl GSSimKillcamPoses {
         Some(row)
     }
 
-    /// `_mark_unheld`: whether the row says the support hand was not held to the gun.
+    /// Whether the row says the support hand was not held to the gun.
     fn unheld(&self, figure: &Gd<Object>) -> Option<bool> {
         let k = &self.k;
         if field::<i64>(figure, &k.hold)? != self.gun

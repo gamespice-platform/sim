@@ -96,13 +96,6 @@ impl GSSimFigureTicks {
         figure_tick::stand(&mut figure);
     }
 
-    /// `GSHumanoidFigure.pose_apply` past the record: the lift and, on a floor, the feet.
-    #[func]
-    fn replayed(mut figure: Gd<Node3D>) {
-        crate::calls::hit("GSSimFigureTicks.replayed");
-        figure_tick::replayed(&mut figure);
-    }
-
     /// How many figures are listed.
     #[func]
     fn count(&self) -> i32 {

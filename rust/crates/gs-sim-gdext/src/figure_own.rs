@@ -217,13 +217,6 @@ impl GSSimOwnView {
         apply(&mut own, skeleton, mesh);
     }
 
-    /// Scales the bones `own` hides to nothing (`gone`) or back to full size.
-    #[func]
-    fn scale_hidden(&self, own: Gd<Object>, mut skeleton: Gd<Skeleton3D>, gone: bool) {
-        crate::calls::hit("GSSimOwnView.scale_hidden");
-        scale_hidden(&own, &mut skeleton, gone);
-    }
-
     /// Every bone at full size, then what `own` hides.
     #[func]
     pub(crate) fn mend(

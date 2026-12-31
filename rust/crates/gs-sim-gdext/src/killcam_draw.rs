@@ -1,6 +1,6 @@
 //! `GSSimKillcamPoses.draw`: every body of one replayed kill view frame placed and posed in one call: gs-replay's
 //! `GSKillcamHost.pose` loop with Fatal Contact's `place_body`, `apply_pose` and the still part of `replay_events`, and
-//! gs-player-char's `pose_apply`, which are the specification. A body that needs any script (another script, a hidden
+//! `replay_pose::draw`, which are the specification. A body that needs any script (another script, a hidden
 //! head, one the live game had hidden) is left untouched for them, as are the killer and the victim.
 
 use godot::builtin::VarArray;
@@ -41,8 +41,6 @@ names! {
     // The figure.
     hide_head, _worn, _skeleton, _model, _skel_to_model, _floor_ankles, _motion, legs, _n, wall_run, move_pose, weight,
     state, seated, driving, downed, floor_lift,
-    // `GSHumanoidPoseRecord._root_bones`' metas on the skeleton.
-    pose_roots, pose_roots_n,
 }
 
 thread_local! {
@@ -200,17 +198,12 @@ impl GSSimKillcamPoses {
             return None;
         }
         let skeleton: Gd<Skeleton3D> = field(&f, &n._skeleton)?;
-        if skeleton.get_meta(&n.pose_roots_n).try_to::<i64>().ok()?
-            != i64::from(skeleton.get_bone_count())
-        {
-            return None;
-        }
         let legs = part(&f, &n.legs)?;
         if !self.stock_legs(&legs) {
             return None;
         }
         Some(Body {
-            roots: skeleton.get_meta(&n.pose_roots).try_to().ok()?,
+            roots: crate::port_gs_player_char::replay_pose::roots(&skeleton),
             model: field(&f, &n._model)?,
             legs: field(&legs, &n._n)?,
             walls: [part(&f, &n.wall_run)?, part(&f, &n.move_pose)?],

@@ -43,7 +43,7 @@ static func _skeleton() -> Skeleton3D:
 	return skeleton
 
 
-## The layout GSHumanoidPoseRecord.record writes, read bone by bone.
+## The layout GSSimPoseBlend.record writes, read bone by bone.
 static func _expected(skeleton: Skeleton3D, model: Node3D, roots: PackedInt32Array) -> PackedFloat32Array:
 	var out := PackedFloat32Array([skeleton.get_bone_count()])
 	var t := model.transform

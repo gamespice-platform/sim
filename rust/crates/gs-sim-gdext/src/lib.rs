@@ -428,6 +428,7 @@ mod killcam_fires;
 ))]
 mod killcam_hold;
 #[cfg(all(
+    feature = "figure",
     feature = "killview",
     feature = "world_hold",
     feature = "motor",
@@ -901,6 +902,7 @@ mod port_arena_weapons;
 mod port_game_zombie_zone;
 #[cfg(feature = "movers")]
 mod port_gs_map;
+mod port_gs_player_char;
 mod port_gs_weapon;
 #[cfg(feature = "pose")]
 mod pose;

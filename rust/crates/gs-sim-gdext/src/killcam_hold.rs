@@ -1,7 +1,7 @@
-//! The hands of a replayed body put back on its gun: gs-player-char's `GSHumanoidFigure._solve_unheld`, which is the
-//! specification, for [`crate::killcam_draw`]. A pose recorded with a hand off the gun (a body posed at a distance, or
-//! unseen) is blended first, then the gun arm and the support hand are solved on it. Whatever the script still has to
-//! measure or draws itself is refused before anything is written.
+//! The hands of a replayed body put back on its gun: what
+//! [`crate::port_gs_player_char::replay_pose`] does for one figure, for [`crate::killcam_draw`]. A pose recorded with a hand off the gun (a body posed at a distance, or
+//! unseen) is blended first, then the gun arm and the support hand are solved on it. Whatever still has to be
+//! measured, or a script draws, is refused before anything is written.
 
 use godot::builtin::AnyDictionary;
 use godot::classes::{AnimationPlayer, Node3D, Skeleton3D};

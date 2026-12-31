@@ -1,6 +1,6 @@
 //! `GSSimPoseBlend`: a figure's pose recorded into a row, and drawn between two recorded rows.
 //!
-//! The twin of `GSHumanoidPoseRecord` (gs-player-char). `record` reads the pose as drawn: bone
+//! `record` reads the pose as drawn: bone
 //! count, the model's transform, every bone's rotation and the root bones' positions.
 //!
 //! `apply` draws between two rows: the model's transform interpolated

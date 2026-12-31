@@ -2,6 +2,7 @@
 use super::{GSSimFcKillcamLog, Obj};
 use crate::fc_tick::{global, who};
 use crate::game_frame::{num, obj};
+use crate::port_gs_player_char::replay_pose;
 use crate::stock::Stock;
 use godot::classes::{CollisionObject3D, Engine, Node3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
@@ -205,10 +206,11 @@ impl GSSimFcKillcamLog {
         {
             return row;
         }
-        if !figure.has_method("pose_record") {
-            return PackedFloat32Array::new();
+        // A game's own figure that is no `GSHumanoidFigure` may say its pose itself.
+        if figure.has_method("pose_record") {
+            return figure.call("pose_record", &[]).try_to().unwrap_or_default();
         }
-        figure.call("pose_record", &[]).try_to().unwrap_or_default()
+        replay_pose::read(&figure)
     }
 
     #[func]
@@ -218,6 +220,8 @@ impl GSSimFcKillcamLog {
         };
         if figure.has_method("pose_apply") {
             figure.call("pose_apply", &vslice![a, b, alpha]);
+        } else if let Ok(mut figure) = figure.try_cast::<Node3D>() {
+            replay_pose::draw(&mut figure, a, b, alpha);
         }
     }
 }
