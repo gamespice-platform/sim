@@ -12,7 +12,6 @@ const CACHE: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
 const SPARES: &str = "res://addons/fc_weapons/art/aw_model_spares.gd";
 const TABLE: &str = "res://addons/fc_weapons/art/aw_weapon_art_table.gd";
 const STATE: &str = "res://addons/fc_weapons/view/aw_world_model_state.gd";
-const OPTICS: &str = "res://addons/fc_weapons/view/aw_optic_materials.gd";
 const RESULT: &str = "res://addons/gs_core/core/gs_result.gd";
 static MODEL: Stock = Stock::new(
     "aw_world_model.gd",
@@ -106,8 +105,8 @@ pub(super) fn cache(path: &Variant) -> Option<Model> {
         child.queue_free();
         return None;
     };
-    let mut optics = script(OPTICS)?;
-    optics.call("make_restyled", &vslice![model]).try_to().ok()
+    super::optic::restyle(&model);
+    Some(model)
 }
 
 fn spare(path: &Variant, count: bool) -> Option<Model> {

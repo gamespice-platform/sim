@@ -11,7 +11,6 @@ const AW: &str = "res://addons/fc_weapons/view/aw_view_model_materials.gd";
 const ZEE: &str = "res://addons/zee_weapons/view/zee_view_model_materials.gd";
 const FINISH: &str = "res://addons/fc_weapons/view/aw_weapon_finish.gd";
 const ZEE_FINISH: &str = "res://addons/zee_weapons/view/zee_weapon_finish.gd";
-const OPTIC: &str = "res://addons/fc_weapons/view/aw_optic_materials.gd";
 const TIERS: &str = "res://addons/fc_weapons/art/aw_texture_tiers.gd";
 static FIRST: Stock = Stock::new(
     "aw_view_model_materials.gd",
@@ -191,11 +190,10 @@ fn material(view: &mut Obj, source: Option<Mat>, zee: bool) -> Option<Mat> {
     {
         let mut material = source.clone()?;
         if view.get("_reveal").booleanize()
-            && let Some(mut optic) = super::materials::script(OPTIC)
-            && optic.call("is_window", &vslice![material]).booleanize()
+            && let Ok(shader) = material.clone().try_cast::<ShaderMaterial>()
+            && super::optic::is_window(&shader)
         {
-            let shader = material.clone().try_cast::<ShaderMaterial>().ok()?;
-            material = optic.call("revealed", &vslice![shader]).try_to().ok()?;
+            material = super::optic::reveal(&shader)?.upcast();
             let hidden = material.get_meta("hidden_pass");
             script
                 .get("_reveal_passes")

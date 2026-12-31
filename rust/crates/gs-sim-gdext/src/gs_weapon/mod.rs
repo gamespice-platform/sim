@@ -57,6 +57,8 @@ mod matte;
 mod mount;
 pub(crate) mod muzzle;
 #[cfg(feature = "world_hold")]
+mod optic;
+#[cfg(feature = "world_hold")]
 mod reach;
 #[cfg(feature = "world_hold")]
 pub(crate) mod reload;

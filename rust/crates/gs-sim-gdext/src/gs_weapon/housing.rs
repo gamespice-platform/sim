@@ -11,7 +11,6 @@ type Model = Gd<Node3D>;
 type Mat = Gd<StandardMaterial3D>;
 const HOUSING: &str = "res://addons/fc_weapons/view/aw_scope_housing.gd";
 const GLASS: &str = "res://addons/fc_weapons/view/aw_scope_glass.gd";
-const OPTICS: &str = "res://addons/fc_weapons/view/aw_optic_materials.gd";
 fn script(path: &str) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(path).ok()
 }
@@ -357,11 +356,7 @@ fn shader() -> Option<Gd<Shader>> {
     Some(shader)
 }
 pub(super) fn glass(style: &VarDictionary, layer: i64) -> Option<Model> {
-    if let Some(mut optics) = script(OPTICS)
-        && !optics.get("_rain_ready").booleanize()
-    {
-        optics.call("ensure_rain", &[]);
-    }
+    super::optic::rain();
     if DisplayServer::singleton().get_name() == "headless" {
         return None;
     }

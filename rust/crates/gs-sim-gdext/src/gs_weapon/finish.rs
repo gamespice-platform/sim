@@ -11,7 +11,7 @@ fn script(zee: bool) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(if zee { ZEE } else { AW }).ok()
 }
 
-fn kind(material: &Mat, zee: bool) -> &'static str {
+pub(super) fn kind(material: &Mat, zee: bool) -> &'static str {
     let name = material
         .get("resource_name")
         .stringify()

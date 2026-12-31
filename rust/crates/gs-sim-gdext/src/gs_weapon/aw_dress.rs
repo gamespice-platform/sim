@@ -7,8 +7,6 @@ type Model = Gd<Node3D>;
 type Obj = Gd<Object>;
 const ART: &str = "res://addons/fc_weapons/art/aw_attachment_art.gd";
 const SOCKETS: &str = "res://addons/fc_weapons/art/aw_attachment_sockets.gd";
-const DRESS: &str = "res://addons/fc_weapons/view/aw_attachment_dress.gd";
-const OPTICS: &str = "res://addons/fc_weapons/view/aw_optic_materials.gd";
 const LASER: &str = "res://addons/fc_weapons/view/aw_laser_sight.gd";
 const CACHE: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
 static VIEW: Stock = Stock::new(
@@ -264,24 +262,7 @@ fn line(
 }
 
 fn decorate(part: &mut Model, row: &VarDictionary) {
-    let Some(mut dress) = script(DRESS) else {
-        return;
-    };
-    let Some(mut optics) = script(OPTICS) else {
-        return;
-    };
-    let path = row.get("path").unwrap_or_default().stringify().to_string();
-    let name = path.rsplit('/').next().unwrap_or_default();
-    let name = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
-    dress.call("light_reticles", &vslice![part]);
-    let glass = dress.call("_glass_of", &vslice![part]);
-    let reticle = dress.call("reticle_material", &[]);
-    let aim = row
-        .get("aim")
-        .unwrap_or_else(|| StringName::default().to_variant());
-    optics.call("glaze", &vslice![part, name, aim, glass, reticle]);
-    dress.call("tone_to_gun", &vslice![part]);
-    optics.call("light_lamps", &vslice![part, name]);
+    super::optic::decorate(part, row);
     if let Some(beam) = row.get("beam")
         && let Some(mut script) = script(LASER)
         && let Ok(laser) = script.call("make", &[beam]).try_to::<Gd<Node>>()
