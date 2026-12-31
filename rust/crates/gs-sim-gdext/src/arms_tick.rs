@@ -1404,3 +1404,33 @@ impl GSSimViewArms {
         }
     }
 }
+
+/// A rig is built once. Only a game replacing its step needs the script's tick.
+pub(crate) fn pose(arms: &mut Gd<Node3D>, speed: f64, delta: f64) {
+    static ARMS: crate::stock::Stock =
+        crate::stock::Stock::new("gs_player_view_arms.gd", &["tick", "_native_arms"]);
+    if !ARMS.extends(arms) || ARMS.own(arms) & 1 != 0 {
+        arms.call("tick", &[speed.to_variant(), delta.to_variant()]);
+        return;
+    }
+    if arms.get("_arms").is_nil()
+        || !arms.get("shown").booleanize()
+        || arms.get("_build_stage").try_to::<i64>().ok() != Some(0)
+    {
+        return;
+    }
+    if !arms.get("_reacher_tried").booleanize() {
+        if ARMS.own(arms) & 2 != 0 {
+            arms.call("_native_arms", &[]);
+        } else {
+            let pass = GSSimViewArms::new_gd().to_variant();
+            arms.set("_reacher_tried", &true.to_variant());
+            for field in ["_pass", "_poser", "_hander"] {
+                arms.set(field, &pass);
+            }
+        }
+    }
+    if let Ok(pass) = arms.get("_pass").try_to::<Gd<GSSimViewArms>>() {
+        GSSimViewArms::tick(pass, arms.clone(), speed, delta);
+    }
+}

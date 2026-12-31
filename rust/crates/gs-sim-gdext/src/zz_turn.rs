@@ -36,7 +36,11 @@ fn alive(player: &Gd<Object>) -> bool {
 }
 
 /// Down and crawling with a gun the rules put away (`ZzPlayer.is_holstered`).
-fn holstered(player: &mut Gd<Object>) -> bool {
+pub(crate) fn holstered(player: &mut Gd<Object>) -> bool {
+    if crate::zz_own::says_again(player, &["is_holstered", "is_crawling"]) {
+        return player.call("is_crawling", &[]).booleanize()
+            && player.call("is_holstered", &[]).booleanize();
+    }
     if read::<i64>(player, "life") != DOWN {
         return false;
     }

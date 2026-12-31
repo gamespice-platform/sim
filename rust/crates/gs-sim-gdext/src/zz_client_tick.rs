@@ -60,7 +60,7 @@ fn fire_held(client: &mut Obj, any: bool) -> bool {
 fn aim_sent(client: &mut Obj) -> bool {
     aim_allowed(client)
         && match obj(client, "view_model") {
-            Some(mut hands) => said(&mut hands, "is_aim_held"),
+            Some(hands) => crate::gs_weapon::zee::aim::is_aim_held(&hands),
             None => flag(client, "_aiming"),
         }
 }

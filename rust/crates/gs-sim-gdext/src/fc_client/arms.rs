@@ -203,6 +203,11 @@ impl GSSimFcArms {
         if speed < 0.0 {
             return true;
         }
+        #[cfg(feature = "arms")]
+        if let Ok(mut node) = arms.clone().try_cast::<Node3D>() {
+            crate::arms_tick::pose(&mut node, speed, delta);
+        }
+        #[cfg(not(feature = "arms"))]
         arms.call(&n.tick, &[speed.to_variant(), delta.to_variant()]);
         this.bind().dress.turn_cuffs(&arms);
         true

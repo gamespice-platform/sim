@@ -10,6 +10,7 @@ use godot::prelude::*;
 
 use crate::any_dict::no_dict;
 use crate::audio_ear;
+use crate::gs_weapon::zee::aim as sight;
 
 type Obj = Gd<Object>;
 
@@ -347,16 +348,10 @@ impl GSSimZzFrame {
 /// A scope drawn as a lens zooms in its own camera, so the main one stays at the hip's. Duck-typed: an older view
 /// model has neither `resolve_scope_mode` nor `view_fov_scale`.
 fn view_zoom_of(hands: &mut Obj, prefs: Option<Obj>) -> f64 {
-    if hands.has_method("resolve_scope_mode")
-        && let Some(mut prefs) = prefs
-    {
-        prefs.call("apply", &[hands.to_variant()]);
+    if let Some(prefs) = prefs {
+        sight::apply_prefs(hands, &prefs);
     }
-    if hands.has_method("view_fov_scale") {
-        real(hands.call("view_fov_scale", &[]))
-    } else {
-        real(hands.call("aim_fov_scale", &[]))
-    }
+    sight::view_fov_scale(hands)
 }
 
 impl GSSimZzFrame {
@@ -607,12 +602,12 @@ impl GSSimZzFrame {
         let mut hands = obj(c, "view_model");
         if let Some(hands) = hands.as_mut() {
             let on = flag(c, "_aiming") && self.aim_allowed(c.clone().cast::<Node>());
-            hands.call("aim_input", &[on.to_variant()]);
+            sight::aim_input(hands, on);
         }
         let mut zoom = 1.0;
         let mut view_zoom = 1.0;
         if let Some(hands) = hands.as_mut().filter(|_| !spectating) {
-            zoom = real(hands.call("aim_fov_scale", &[]));
+            zoom = sight::aim_fov_scale(hands);
             view_zoom = view_zoom_of(hands, self.s.scope_prefs.clone());
         }
         camera.set_fov((num(c, "base_fov") * view_zoom + num(c, "_motion_fov")) as f32);
@@ -1029,8 +1024,7 @@ impl GSSimZzFrame {
         pivot.set_global_rotation(Vector3::new(pitch, yaw, 0.0));
         let spectating = crate::zz_asks::is_spectating(&c);
         // The empty crawling hands only while crawling with the gun put away.
-        let on = asks(&mut player, "is_crawling")
-            && asks(&mut player, "is_holstered")
+        let on = crate::zz_turn::holstered(&mut player)
             && crate::zz_survivor::is_alive(&player)
             && !flag(c, "third_person")
             && !spectating
@@ -1045,6 +1039,9 @@ impl GSSimZzFrame {
             .and_then(|k| obj(&k, "state"))
             .map_or(Vector3::ZERO, |s| vec3(&s, "velocity"));
         let speed = f64::from(Vector2::new(velocity.x, velocity.z).length());
+        #[cfg(feature = "arms")]
+        crate::arms_tick::pose(&mut arms, speed, delta);
+        #[cfg(not(feature = "arms"))]
         arms.call("tick", &[speed.to_variant(), delta.to_variant()]);
     }
 
@@ -1064,9 +1061,9 @@ impl GSSimZzFrame {
             && model.as_mut().is_none_or(|m| {
                 // A scope puts the view model's gun and hands away; the held arms go with them.
                 flag(m, "visible")
-                    && !(asks(m, "is_scoped")
-                        || asks(m, "scope_picture_up")
-                        || asks(m, "arms_hidden_by_scope"))
+                    && !(sight::is_scoped(m)
+                        || sight::scope_picture_up(m)
+                        || sight::arms_hidden_by_scope(m))
             });
         if want != flag(c, "_held_on") {
             c.set("_held_on", &want.to_variant());
@@ -1077,23 +1074,19 @@ impl GSSimZzFrame {
         let Some(mut arms) = obj(c, "view_arms") else {
             return;
         };
-        arms.call("set_held", &[if want { grip } else { Variant::nil() }]);
+        let grip = if want { grip } else { Variant::nil() };
+        static ARMS: crate::stock::Stock =
+            crate::stock::Stock::new("gs_player_view_arms.gd", &["set_held"]);
+        if !ARMS.extends(&arms) || ARMS.own(&arms) != 0 || arms.get("_grip") != grip {
+            arms.call("set_held", &[grip]);
+        }
         // The gun sits and shrinks to the arms as Fatal Contact's does.
         if want && self.s.shared_fit {
             let (Some(mut script), Some(model)) = (obj(c, "_held_arms_script"), model.as_mut())
             else {
                 return;
             };
-            let aim = model.call("aim_fraction", &[]);
-            script.call(
-                "size_model",
-                &[
-                    arms.to_variant(),
-                    model.to_variant(),
-                    aim,
-                    c.get("_held_pose"),
-                ],
-            );
+            size_model(&mut script, &arms, model, c.get("_held_pose"));
         }
     }
 
@@ -1160,4 +1153,45 @@ fn own_legs(client: &mut Obj) -> bool {
     settings
         .call("get_bool", &[body.get("KEY"), body.get("DEFAULT")])
         .booleanize()
+}
+
+fn size_model(script: &mut Obj, rig: &Obj, model: &mut Obj, pose: Variant) {
+    static MODEL: crate::stock::Stock =
+        crate::stock::Stock::new("zee_view_model_hands.gd", &["aim_fraction"]);
+    let aim = if MODEL.extends(model) && MODEL.own(model) == 0 {
+        num(model, "_aim_fraction")
+    } else {
+        real(model.call("aim_fraction", &[]))
+    };
+    let own = script
+        .clone()
+        .try_cast::<godot::classes::Script>()
+        .ok()
+        .is_some_and(|script| {
+            script
+                .get_path()
+                .to_string()
+                .ends_with("/gs_held_view_arms.gd")
+        });
+    if !own || !MODEL.extends(model) {
+        script.call(
+            "size_model",
+            &[rig.to_variant(), model.to_variant(), aim.to_variant(), pose],
+        );
+        return;
+    }
+    let t = aim.clamp(0.0, 1.0);
+    let setback = if flag(rig, "real_hands") { 0.06 } else { 0.0 };
+    let aimed = if pose.to_string() == "pistol" {
+        0.28
+    } else {
+        0.0
+    };
+    model.set("hands_scale", &rig.get("held_scale"));
+    model.set(
+        "hands_min_distance",
+        &(0.36 + (aimed - 0.36) * t + setback).to_variant(),
+    );
+    model.set("hands_min_depth", &(0.28 - 0.18 * t + setback).to_variant());
+    model.set("hands_depth_comp", &0.0f64.to_variant());
 }
