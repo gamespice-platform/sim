@@ -411,6 +411,9 @@ pub(super) fn barrel(view: &Gd<Node3D>) -> Option<Gd<Node3D>> {
     })
 }
 
+pub(super) fn replay_muzzle(view: &Gd<Node3D>) -> Transform3D {
+    KEYS.with(|k| muzzle(view, k))
+}
 fn muzzle(view: &Gd<Node3D>, k: &Keys) -> Transform3D {
     let eye = view.get_global_transform();
     match own(view, MUZZLE, &k.muzzle_transform, &[]) {

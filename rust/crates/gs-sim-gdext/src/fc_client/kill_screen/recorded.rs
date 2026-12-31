@@ -19,6 +19,8 @@ static RECOIL: Stock = Stock::new(
     "fc_kill_pov_recoil.gd",
     &["shots", "_one", "kick", "_new_weapon"],
 );
+static KICK: Stock = Stock::new("gs_weapon_recoil.gd", &["kick_outcome", "kick"]);
+static RULES: Stock = Stock::new("gs_weapon_recoil_rules.gd", &["apply", "posture"]);
 static CROSS: Stock = Stock::new("gs_crosshair.gd", &["set_aim", "set_spread", "flash_hit"]);
 static HANDS: Stock = Stock::new(
     "aw_view_model.gd",
@@ -73,12 +75,13 @@ pub(super) fn hold(screen: &Script, hash: f32) {
     let Some(mut table) = obj(&screen, "_replay_art") else {
         return;
     };
-    let Some(art) = table
-        .call("table", &[])
-        .to::<AnyDictionary>()
-        .get(&gun)
-        .and_then(|row| row.try_to::<Script>().ok())
-    else {
+    let cache = table.get("_table").to::<AnyDictionary>();
+    let rows = if cache.is_empty() || table.get("_built_pending").booleanize() {
+        table.call("table", &[]).to::<AnyDictionary>()
+    } else {
+        cache
+    };
+    let Some(art) = rows.get(&gun).and_then(|row| row.try_to::<Script>().ok()) else {
         return;
     };
     if hands.get("_id") == gun.to_variant() && hands.get("_source_art") == art.to_variant() {
@@ -269,11 +272,45 @@ pub(super) fn fire(screen: &Script, aux: &PackedFloat32Array, cam: &Gd<Camera3D>
         if RECOIL.own(&recoil) & 4 != 0 {
             recoil.call("kick", vslice![outcome]);
         } else if let Some(mut spring) = obj(&recoil, "_recoil") {
-            spring.call("kick_outcome", vslice![outcome]);
+            kick_spring(&mut spring, &outcome);
         }
         if obj(screen, "flashes").is_some() {
-            screen.clone().call("_fire_fx", vslice![gun, outcome, cam]);
+            if SCREEN.own(screen) & 32 != 0 {
+                screen.clone().call("_fire_fx", vslice![gun, outcome, cam]);
+            } else {
+                crate::gs_weapon::record::replay(screen, gun.to(), outcome, cam.clone());
+            }
         }
+    }
+}
+fn kick_spring(spring: &mut Script, shot: &Script) {
+    let own = KICK.own(spring);
+    if !KICK.extends(spring) || own & 1 != 0 {
+        spring.call("kick_outcome", vslice![shot]);
+        return;
+    }
+    let kick = shot.get("recoil").to::<Vector2>();
+    if kick == Vector2::ZERO {
+        return;
+    }
+    let recovery = num(shot, "recoil_recovery");
+    let signed = flag(shot, "recoil_signed");
+    if !signed && own & 2 != 0 {
+        spring.call("kick", vslice![kick.x, kick.y, recovery]);
+        return;
+    }
+    let mut offset = spring.get("_offset").to::<Vector2>();
+    offset.x = (offset.x + kick.x).min(num(spring, "max_pitch") as f32);
+    if signed {
+        offset.y += kick.y;
+    } else {
+        let sign = num(spring, "_yaw_sign");
+        offset.y += kick.y * sign as f32;
+        spring.set("_yaw_sign", &(-sign).to_variant());
+    }
+    spring.set("_offset", &offset.to_variant());
+    if recovery >= 0.0 {
+        spring.set("_recovery", &recovery.to_variant());
     }
 }
 fn outcome(
@@ -299,29 +336,49 @@ fn outcome(
     let bits = a[FLAGS] as i64;
     let recorded = Vector2::new(a[8], a[9]);
     if let (Some(mut rules), Some(tuning)) = (obj(recoil, "rules"), tuning) {
-        let mut ctx = obj(recoil, "_context_type")?
-            .call("new", &[])
-            .try_to::<Script>()
-            .ok()?;
-        ctx.set("tick", &tick.to_variant());
-        ctx.set("aiming", &(a[ADS] > 0.5).to_variant());
-        ctx.set("crouched", &(bits & CROUCHED != 0).to_variant());
-        ctx.set(
-            "airborne",
-            &(bits & GROUNDED == 0 && a[SPEED] != 0.).to_variant(),
-        );
-        ctx.set("speed", &a[SPEED].to_variant());
-        rules.call(
-            "apply",
-            vslice![
-                shot,
+        if RULES.extends(&rules) && RULES.own(&rules) == 0 {
+            let posture = gs_sim_weapon::Posture {
+                tick,
+                aiming: a[ADS] > 0.5,
+                crouched: bits & CROUCHED != 0,
+                airborne: bits & GROUNDED == 0 && a[SPEED] != 0.,
+                speed: f64::from(a[SPEED]),
+                ..gs_sim_weapon::Posture::SETTLED
+            };
+            crate::gs_weapon::uses::replay_recoil(
+                &rules,
                 tuning,
-                recoil.get("_state"),
-                ctx,
+                recoil.get("_state").to(),
+                posture,
                 id,
-                whole(recoil, "tick_rate")
-            ],
-        );
+                whole(recoil, "tick_rate"),
+                &mut shot,
+            );
+        } else {
+            let mut ctx = obj(recoil, "_context_type")?
+                .call("new", &[])
+                .try_to::<Script>()
+                .ok()?;
+            ctx.set("tick", &tick.to_variant());
+            ctx.set("aiming", &(a[ADS] > 0.5).to_variant());
+            ctx.set("crouched", &(bits & CROUCHED != 0).to_variant());
+            ctx.set(
+                "airborne",
+                &(bits & GROUNDED == 0 && a[SPEED] != 0.).to_variant(),
+            );
+            ctx.set("speed", &a[SPEED].to_variant());
+            rules.call(
+                "apply",
+                vslice![
+                    shot,
+                    tuning,
+                    recoil.get("_state"),
+                    ctx,
+                    id,
+                    whole(recoil, "tick_rate")
+                ],
+            );
+        }
         if recorded != Vector2::ZERO && bits & 4 != 0 {
             shot.set("recoil", &recorded.to_variant());
         }

@@ -270,38 +270,41 @@ impl<'a> Weapon<'a> {
 
     /// `Recoil::from_row`'s row: the rules' numbers times the weapon's.
     fn recoil_row(&self, b: &Obj, r: &Obj, own: [f64; 3]) -> [f64; 18] {
-        let k = self.k;
-        let seed = match read::<i64>(b, &k.recoil_seed) {
-            0 => seed_of_id(self.id.to_string().as_bytes()),
-            set => set,
-        };
-        let build = num(r, &k.build);
-        [
-            self.rate() as f64,
-            num(r, &k.reset),
-            num(b, &k.recoil_recovery) * num(r, &k.recovery),
-            num(b, &k.recoil_build) * build,
-            num(b, &k.recoil_build_max) * build,
-            num(b, &k.recoil_pitch) * num(r, &k.vertical),
-            num(b, &k.recoil_yaw) * num(r, &k.horizontal),
-            or_else(num(b, &k.recoil_camera), num(r, &k.punch)),
-            num(r, &k.follow),
-            seed as f64,
-            num(r, &k.scale),
-            num(r, &k.mult_aim),
-            num(r, &k.mult_crouch),
-            num(r, &k.mult_air),
-            num(r, &k.mult_move),
-            own[0],
-            own[1],
-            own[2],
-        ]
+        recoil_row(self.k, b, r, own, &self.id, self.rate())
     }
 
     fn flat_recoil(&self, b: &Obj, scale: f64) -> Vector2 {
         let k = self.k;
         Vector2::new(num(b, &k.recoil_pitch) as f32, num(b, &k.recoil_yaw) as f32) * scale as f32
     }
+}
+
+fn recoil_row(k: &Keys, b: &Obj, r: &Obj, own: [f64; 3], id: &StringName, rate: i64) -> [f64; 18] {
+    let seed = match read::<i64>(b, &k.recoil_seed) {
+        0 => seed_of_id(id.to_string().as_bytes()),
+        set => set,
+    };
+    let build = num(r, &k.build);
+    [
+        rate as f64,
+        num(r, &k.reset),
+        num(b, &k.recoil_recovery) * num(r, &k.recovery),
+        num(b, &k.recoil_build) * build,
+        num(b, &k.recoil_build_max) * build,
+        num(b, &k.recoil_pitch) * num(r, &k.vertical),
+        num(b, &k.recoil_yaw) * num(r, &k.horizontal),
+        or_else(num(b, &k.recoil_camera), num(r, &k.punch)),
+        num(r, &k.follow),
+        seed as f64,
+        num(r, &k.scale),
+        num(r, &k.mult_aim),
+        num(r, &k.mult_crouch),
+        num(r, &k.mult_air),
+        num(r, &k.mult_move),
+        own[0],
+        own[1],
+        own[2],
+    ]
 }
 
 pub(super) fn definition_rows(
@@ -510,6 +513,18 @@ fn kicked(w: &Weapon, u: &Use, out: &mut Obj, b: &Obj, rules: &Obj) -> Vector3 {
     let Ok(state) = w.behaviour.get(&k.state).try_to::<AnyDictionary>() else {
         return u.direction;
     };
+    let kick = apply_recoil(k, &r, &u.posture, state, out);
+    let v = offset_direction(vec3(u.direction), kick.offset.0, kick.offset.1);
+    Vector3::new(v.x, v.y, v.z)
+}
+
+fn apply_recoil(
+    k: &Keys,
+    r: &Recoil,
+    posture: &Posture,
+    state: AnyDictionary,
+    out: &mut Obj,
+) -> gs_sim_weapon::shot::Kick {
     let kick = crate::any_dict::edit(state, |state| {
         let mut s = RecoilState {
             n: state
@@ -525,7 +540,7 @@ fn kicked(w: &Weapon, u: &Use, out: &mut Obj, b: &Obj, rules: &Obj) -> Vector3 {
             ax: state.get(&k.recoil_ax).as_ref().and_then(number),
             ay: state.get(&k.recoil_ay).as_ref().and_then(number),
         };
-        let kick = recoil(&r, &u.posture, &mut s);
+        let kick = recoil(r, posture, &mut s);
         state.set(&k.recoil_n, s.n.unwrap_or(0));
         state.set(&k.recoil_tick, s.tick.unwrap_or(0));
         state.set(&k.recoil_ax, s.ax.unwrap_or(0.0));
@@ -535,8 +550,23 @@ fn kicked(w: &Weapon, u: &Use, out: &mut Obj, b: &Obj, rules: &Obj) -> Vector3 {
     write(out, &k.recoil, Vector2::new(kick.view.0, kick.view.1));
     write(out, &k.recoil_recovery, r.recovery);
     write(out, &k.recoil_signed, true);
-    let v = offset_direction(vec3(u.direction), kick.offset.0, kick.offset.1);
-    Vector3::new(v.x, v.y, v.z)
+    kick
+}
+pub(crate) fn replay_recoil(
+    rules: &Obj,
+    tuning: &Obj,
+    state: AnyDictionary,
+    posture: Posture,
+    id: &StringName,
+    rate: i64,
+    out: &mut Obj,
+) {
+    KEYS.with(|k| {
+        let row = recoil_row(k, tuning, rules, [1.0; 3], id, rate);
+        if let Some(r) = Recoil::from_row(&row) {
+            apply_recoil(k, &r, &posture, state, out);
+        }
+    });
 }
 
 /// The behaviours' `_use`. `b` is the definition's `GSWeaponBallistics`, or null for one tuned by loose parameters.

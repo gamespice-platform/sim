@@ -110,7 +110,7 @@ mod spread;
 pub(crate) use spread::spread_now;
 mod tuned;
 pub(crate) mod turn;
-mod uses;
+pub(crate) mod uses;
 pub(crate) use uses::strike;
 pub(crate) mod view_hooks;
 pub(crate) mod view_shot;

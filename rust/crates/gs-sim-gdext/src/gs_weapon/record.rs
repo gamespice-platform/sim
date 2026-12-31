@@ -5,8 +5,9 @@ use super::world_shot;
 use crate::held_slot;
 use crate::names::{held, names, read, read_dict, write};
 use crate::shot_frame::GSSimShotFrame;
+use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
-use godot::classes::Script;
+use godot::classes::{Camera3D, Script};
 use godot::prelude::*;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -266,6 +267,86 @@ pub(super) fn profile(
     rows.get(&class)
         .and_then(|row| row.try_to::<AnyDictionary>().ok())
         .map_or_else(VarDictionary::new, |row| crate::any_dict::read(row))
+}
+
+static FX: Stock = Stock::new("aw_shot_fx.gd", &["play_use", "play_eject"]);
+
+/// The replay ray starts at the camera. Its streak follows the actual muzzle and the case is seated once.
+pub(crate) fn replay(screen: &Gd<Object>, id: StringName, outcome: Gd<Object>, cam: Gd<Camera3D>) {
+    let (Some(view), Some(mut fx)) = (
+        held::<Node3D>(screen, &"hands".into()),
+        held::<Node3D>(screen, &"flashes".into()),
+    ) else {
+        return;
+    };
+    let Some(mut shot) = godot::tools::try_load::<Script>("res://addons/gs_combat/core/gs_shot.gd")
+        .ok()
+        .and_then(|mut script| script.call("new", &[]).try_to::<Gd<Object>>().ok())
+    else {
+        return;
+    };
+    let eye = cam.get_global_transform();
+    shot.set("origin", &eye.origin.to_variant());
+    shot.set("direction", &(-eye.basis.col_c()).to_variant());
+    shot.set("max_range", &200.0f64.to_variant());
+    let shots = outcome.get("shots");
+    shots.call("clear", &[]);
+    shots.call("append", &vslice![shot]);
+    KEYS.with(|k| {
+        write(
+            &mut fx,
+            &k.first_person_flash_scale,
+            view_shot::flash_scale(&view),
+        );
+        write(
+            &mut fx,
+            &k.first_person_layer,
+            read::<i64>(&view, &k.view_layer),
+        );
+        let muzzle = view_shot::replay_muzzle(&view);
+        let follow = Callable::from_object_method(&view, &k.muzzle_transform);
+        let frame = held::<GSSimShotFrame>(&fx, &k._frame);
+        let own = FX.own(&fx);
+        if own & 1 != 0 {
+            fx.call("play_use", &vslice![outcome, muzzle, id, follow]);
+        } else if let Some(frame) = frame.as_ref() {
+            GSSimShotFrame::use_shot(
+                frame.clone(),
+                fx.clone(),
+                Some(outcome),
+                muzzle,
+                id.clone(),
+                follow,
+            );
+        }
+        let Some(case) = view_shot::case(&view) else {
+            return;
+        };
+        if own & 2 != 0 {
+            fx.call(
+                "play_eject",
+                &vslice![case.port, id, case.speed, case.scale],
+            );
+        } else if let Some(mut frame) = frame {
+            let profile = profile(&mut frame, &fx, &id);
+            GSSimShotFrame::eject(
+                frame,
+                fx,
+                case.port,
+                profile,
+                case.speed,
+                case.scale,
+                Callable::invalid(),
+            );
+        }
+    });
+}
+#[godot_api(secondary)]
+impl super::rig_hooks::GSSimRigHooks {
+    #[func]
+    fn replay_shot(screen: Gd<Object>, id: StringName, outcome: Gd<Object>, cam: Gd<Camera3D>) {
+        replay(&screen, id, outcome, cam)
+    }
 }
 
 /// The report, the flash and streak, and the spent case, from the gun in the hands.
