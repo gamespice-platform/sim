@@ -658,12 +658,10 @@ fn wire_text(mut objectives: Gd<Object>, tick: i64, force: bool) -> GString {
     }
     let wire = if points {
         let mut wire = VarDictionary::new();
-        wire.set("cp", &state.call("to_wire", &[]));
+        wire.set("cp", &crate::gs_objective::wire::manager_wire(&mut state));
         wire
     } else {
-        let Ok(mut wire) = state.call("to_json_wire", &[]).try_to::<VarDictionary>() else {
-            return none;
-        };
+        let mut wire = crate::gs_objective::wire::ctf_json_wire(&mut state);
         flag_parts(&objectives, &game, &mut wire);
         wire
     };

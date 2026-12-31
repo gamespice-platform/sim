@@ -4,6 +4,7 @@
 
 pub(crate) mod drive;
 mod own;
+pub(crate) mod wire;
 
 use crate::objective::{GSSimObjectives, place};
 use godot::prelude::*;

@@ -158,11 +158,11 @@ fn cp(objectives: &mut Obj, doc: VarDictionary) {
     }
     let Some(row) = doc
         .get("cp")
-        .filter(|data| data.try_to::<VarDictionary>().is_ok())
+        .and_then(|data| data.try_to::<VarDictionary>().ok())
     else {
         return;
     };
-    manager.call("apply_wire", &[row]);
+    crate::gs_objective::wire::take_manager(&mut manager, &row);
     let old = objectives.get("_cp_owners").to::<VarDictionary>();
     let mut owners = VarDictionary::new();
     let line = points.call("line_of", &[manager.to_variant()]);
@@ -197,7 +197,7 @@ fn objective_stock(objectives: &mut Obj, text: GString) {
     if flag(&game, "is_authority") {
         return;
     }
-    ctf.call("apply_wire", &[doc.to_variant()]);
+    crate::gs_objective::wire::take_ctf(&mut ctf, &doc);
     if let Some(view) = doc
         .get("view")
         .and_then(|v| v.try_to::<VarDictionary>().ok())
