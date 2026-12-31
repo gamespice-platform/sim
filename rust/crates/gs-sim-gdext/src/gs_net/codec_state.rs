@@ -14,6 +14,10 @@ use crate::snapshot::{GSSimSnapshotCodec, to_value, to_variant};
 #[derive(Default)]
 pub(crate) struct Layout {
     props: Vec<StringName>,
+    #[cfg(feature = "net_core")]
+    vars: Vec<Gd<Object>>,
+    #[cfg(feature = "net_core")]
+    overrides: Vec<u32>,
     handlers: Vec<Option<Callable>>,
     rated: Vec<bool>,
     /// `1 << state_groups[i]`; empty without groups.
@@ -133,6 +137,17 @@ impl GSSimSnapshotCodec {
         for (i, v) in net_vars.iter_shared().enumerate() {
             let var = v.to::<Gd<Object>>();
             l.props.push(var.get("property").to::<StringName>());
+            #[cfg(feature = "net_core")]
+            {
+                let hooks = crate::net_bits::var::HOOKS.own(&var);
+                l.overrides.push(hooks);
+                l.vars.push(var.clone());
+                if hooks != 0
+                    && let Some(decl) = self.decls.get_mut(i)
+                {
+                    decl.native = false;
+                }
+            }
             let handler = var.get("change_handler").try_to::<Callable>().ok();
             l.handlers.push(handler.filter(Callable::is_valid));
             l.rated.push(var.get("max_rate").to::<f64>() > 0.0);
@@ -199,6 +214,23 @@ impl GSSimSnapshotCodec {
             }
             // The index is read; the value is the declaration's own codec's.
             let index = decoded.stopped_index;
+            #[cfg(feature = "net_core")]
+            let value = {
+                let at = index as usize;
+                let mut var = l.vars[at].clone();
+                if l.overrides[at] & 2 != 0 {
+                    var.call("read", &[reader.to_variant()])
+                } else {
+                    let Ok(mut native) = reader
+                        .clone()
+                        .try_cast::<crate::net_bits::stream::GSSimNetReader>()
+                    else {
+                        return failed(Stop::TruncatedValue, index);
+                    };
+                    crate::net_bits::var::read_decl(&var, &mut native, &self.decls()[at])
+                }
+            };
+            #[cfg(not(feature = "net_core"))]
             let value =
                 declaration(&behaviour, index as usize).call("read", &[reader.to_variant()]);
             if reader.get("exhausted").booleanize() {
@@ -265,6 +297,20 @@ impl GSSimSnapshotCodec {
             let d = &self.decls()[index];
             let native = d.native.then(|| to_value(d, &value)).flatten();
             if !native.is_some_and(|v| out.write_value(d, &v)) {
+                #[cfg(feature = "net_core")]
+                if d.kind != gs_sim_snapshot::Kind::Custom && l.overrides[index] & 1 == 0 {
+                    crate::net_bits::var::write_value(&mut out, d, &value);
+                } else {
+                    append_custom(
+                        &self.script_writer,
+                        &l.vars[index],
+                        l.overrides[index],
+                        d,
+                        &value,
+                        &mut out,
+                    );
+                }
+                #[cfg(not(feature = "net_core"))]
                 append_script(&self.script_writer, &behaviour, index, &value, &mut out);
             }
             recorded.set(prop, &value);
@@ -298,6 +344,40 @@ impl GSSimSnapshotCodec {
     }
 }
 
+#[cfg(feature = "net_core")]
+fn append_custom(
+    script: &Option<Gd<Object>>,
+    var: &Gd<Object>,
+    hooks: u32,
+    d: &gs_sim_snapshot::Decl,
+    value: &Variant,
+    out: &mut Writer,
+) {
+    let Some(mut script) = script.clone() else {
+        return;
+    };
+    let Ok(mut writer) = script
+        .call("new", &[64.to_variant()])
+        .try_to::<Gd<crate::net_bits::stream::GSSimNetWriter>>()
+    else {
+        return;
+    };
+    let pad = (out.bit_pos & 7) as i64;
+    if pad > 0 {
+        writer.bind_mut().bits.write_bits(0, pad);
+    }
+    if hooks & 1 != 0 {
+        var.clone()
+            .call("write", &[writer.to_variant(), value.clone()]);
+    } else {
+        crate::net_bits::var::write_decl(var, &mut writer, d, value);
+    }
+    let writer = writer.bind();
+    out.write_run(&writer.bits.bytes, pad, writer.bits.bit_pos as i64 - pad);
+    out.overflowed |= writer.bits.overflowed;
+}
+
+#[cfg(not(feature = "net_core"))]
 /// A value its `GSNetVar` writes: into a writer begun at the bit `out` has reached, then copied over from there.
 fn append_script(
     script: &Option<Gd<Object>>,
@@ -331,6 +411,7 @@ fn append_script(
     }
 }
 
+#[cfg(not(feature = "net_core"))]
 /// Declaration `index` of `behaviour`.
 fn declaration(behaviour: &Gd<Object>, index: usize) -> Variant {
     behaviour

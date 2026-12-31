@@ -443,3 +443,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 438 | Use native lag-compensated hull views, body bindings and single-mover feet queries. |
 | 439 | Move weapon selection, reloads, fire selectors and ammo spending to Rust. |
 | 440 | Run FPS controller ticks, crouch, noclip, modifier expiry, custom movement and deferred batch rows in Rust. |
+| 441 | Move replicated value codecs, quantisation, prediction checks and snapshot gathering to Rust. |

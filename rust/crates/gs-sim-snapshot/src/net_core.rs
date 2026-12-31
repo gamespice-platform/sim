@@ -38,6 +38,7 @@ pub mod ty {
     pub const STRING: i64 = 12;
     pub const BYTES: i64 = 13;
     pub const CUSTOM: i64 = 14;
+    pub const PACKED_FLOAT32: i64 = 15;
 }
 
 /// One `GSNetVar` as `GSNetBehaviour._native_spec` describes it (the C++ core's `Decl`).
@@ -57,6 +58,7 @@ pub struct NetDecl {
     pub velocity_bits: i64,
     pub rotation_bits: i64,
     pub slot: usize,
+    pub length: i64,
 }
 
 impl Default for NetDecl {
@@ -76,6 +78,7 @@ impl Default for NetDecl {
             velocity_bits: 12,
             rotation_bits: 9,
             slot: 0,
+            length: 0,
         }
     }
 }
@@ -105,6 +108,7 @@ impl NetDecl {
             velocity_bits: int_of(s[11]),
             rotation_bits: int_of(s[12]),
             slot: int_of(s[13]).max(0) as usize,
+            length: s.get(14).copied().map_or(0, int_of),
         }
     }
 
@@ -216,6 +220,7 @@ pub enum Enc {
     V3([f32; 3]),
     Quat([f32; 4]),
     Bytes(Arc<Vec<u8>>),
+    F32s(Arc<Vec<f32>>),
     Pre(Arc<Pre>),
 }
 
@@ -405,6 +410,10 @@ pub fn write_value(w: &mut Writer, d: &NetDecl, e: &Enc) {
             let data = pre.data.get(p).map(|v| v.as_slice()).unwrap_or(&[]);
             let bits = pre.bits.get(p).copied().unwrap_or(0);
             w.write_run(data, p as i64, bits);
+            return;
+        }
+        Enc::F32s(v) => {
+            w.write_f32s(v, d.length);
             return;
         }
         Enc::Bytes(b) => {

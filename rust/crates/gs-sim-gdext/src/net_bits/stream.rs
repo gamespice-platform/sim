@@ -11,6 +11,14 @@ pub(crate) fn bits_for_step(min: f64, max: f64, step: f64) -> i64 {
     i64::from((u64::BITS - gaps.leading_zeros()).clamp(1, 32))
 }
 
+pub(crate) fn write_text(writer: &mut Writer, bytes: &str, max_bytes: i64) {
+    let mut len = bytes.len().min(max_bytes.max(0) as usize);
+    while !bytes.is_char_boundary(len) {
+        len -= 1;
+    }
+    writer.write_bytes(&bytes.as_bytes()[..len]);
+}
+
 fn valid_width(bits: i64) -> bool {
     if !(1..=64).contains(&bits) {
         godot_error!("GSNet wire width must be 1..64, got {bits}");
@@ -483,12 +491,7 @@ impl GSSimNetWriter {
 
     #[func]
     fn write_string(&mut self, value: GString, #[opt(default = 1024)] max_bytes: i64) {
-        let bytes = value.to_string();
-        let mut len = bytes.len().min(max_bytes.max(0) as usize);
-        while !bytes.is_char_boundary(len) {
-            len -= 1;
-        }
-        self.bits.write_bytes(&bytes.as_bytes()[..len]);
+        write_text(&mut self.bits, &value.to_string(), max_bytes);
     }
 
     #[func]

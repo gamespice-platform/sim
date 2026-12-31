@@ -1,6 +1,7 @@
 //! Native bit fields and stream classes for gs-net. The same packer backs message bodies,
 //! snapshots and the reader's declarative field layouts.
 pub(crate) mod stream;
+pub(crate) mod var;
 
 use godot::prelude::*;
 use gs_sim_snapshot::fields::{self, FieldValue};

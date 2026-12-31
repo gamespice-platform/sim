@@ -12,6 +12,8 @@
 use godot::classes::Object;
 
 use crate::any_dict;
+use crate::net_bits::var;
+use crate::stock::Stock;
 use godot::global::{bytes_to_var, var_to_bytes};
 use godot::prelude::*;
 use gs_sim_snapshot::net_core::{
@@ -37,12 +39,31 @@ const ABI: i64 = 5;
 /// `GSNetVar.MAX_STRING_BYTES`.
 const MAX_STRING_BYTES: usize = 1024;
 
+static BEHAVIOUR: Stock = Stock::new(
+    "gs_net_behaviour.gd",
+    &[
+        "_net_read_property",
+        "_native_values",
+        "estimated_bits",
+        "_native_encode",
+        "_native_spec",
+    ],
+);
+const READ_PROPERTY: u32 = 1;
+const READ_VALUES: u32 = 2;
+const ESTIMATE: u32 = 4;
+const ENCODE: u32 = 8;
+const SPEC: u32 = 16;
+
 /// The engine half of one behaviour (`BehRec`'s object id, properties and read state).
 struct BehRec {
     obj_id: i64,
     props: Vec<StringName>,
     decl_count: i64,
     direct: bool,
+    hooks: u32,
+    vars: Vec<Gd<Object>>,
+    custom: Vec<bool>,
     est_count: i64,
     est_for_owner: i64,
     /// `Beh::enc` was encoded from exactly the bits `Beh::reads` holds.
@@ -273,18 +294,6 @@ fn to_variant(a: &Val) -> Variant {
     }
 }
 
-/// `GSNetVar._truncated_string`'s size: at most the cap, never inside a UTF-8 sequence.
-fn truncated_string_size(b: &[u8]) -> usize {
-    if b.len() <= MAX_STRING_BYTES {
-        return b.len();
-    }
-    let mut n = MAX_STRING_BYTES;
-    while n > 0 && (b[n - 1] & 0xC0) == 0x80 {
-        n -= 1;
-    }
-    n
-}
-
 /// `native_enc`: the value as `GSNetVar.write` converts it, or None for one only GDScript can.
 fn native_enc(d: &NetDecl, v: &Variant) -> Option<Enc> {
     let vt = v.get_type();
@@ -318,8 +327,15 @@ fn native_enc(d: &NetDecl, v: &Variant) -> Option<Enc> {
             } else {
                 v.stringify().to_string()
             };
-            let b = s.as_bytes();
-            Some(Enc::Bytes(Arc::new(b[..truncated_string_size(b)].to_vec())))
+            let mut len = s.len().min(MAX_STRING_BYTES);
+            while !s.is_char_boundary(len) {
+                len -= 1;
+            }
+            Some(Enc::Bytes(Arc::new(s.as_bytes()[..len].to_vec())))
+        }
+        ty::PACKED_FLOAT32 => {
+            let values = v.try_to::<PackedFloat32Array>().unwrap_or_default();
+            Some(Enc::F32s(Arc::new(values.to_vec())))
         }
         ty::BYTES => {
             if vt != VariantType::PACKED_BYTE_ARRAY {
@@ -330,6 +346,46 @@ fn native_enc(d: &NetDecl, v: &Variant) -> Option<Enc> {
         }
         _ => None,
     }
+}
+
+fn encode_custom(var: &Gd<Object>, value: &Variant, pads: usize, overridden: bool) -> Pre {
+    let mut pre = Pre {
+        pads,
+        data: vec![Vec::new(); pads],
+        bits: vec![0; pads],
+    };
+    let spec = var::declaration(var);
+    let script = var.get("_writer_type").try_to::<Gd<Object>>().ok();
+    for pad in 0..pads {
+        let mut out = Writer::new();
+        if pad > 0 {
+            out.write_bits(0, pad as i64);
+        }
+        if spec.kind == gs_sim_snapshot::Kind::Custom || overridden {
+            let Some(mut script) = script.clone() else {
+                continue;
+            };
+            let Ok(mut writer) = script
+                .call("new", &[64.to_variant()])
+                .try_to::<Gd<crate::net_bits::stream::GSSimNetWriter>>()
+            else {
+                continue;
+            };
+            writer.bind_mut().bits = out;
+            if overridden {
+                var.clone()
+                    .call("write", &[writer.to_variant(), value.clone()]);
+            } else {
+                var::write_decl(var, &mut writer, &spec, value);
+            }
+            out = std::mem::take(&mut writer.bind_mut().bits);
+        } else {
+            var::write_value(&mut out, &spec, value);
+        }
+        pre.bits[pad] = out.bit_pos as i64 - pad as i64;
+        pre.data[pad] = out.bytes;
+    }
+    pre
 }
 
 /// `read_ring`: the ring's size at `at`, then that many ticks to the end.
@@ -392,21 +448,52 @@ impl GSSimNetCore {
 
     /// `_adopt`.
     fn adopt(&mut self, bi: usize, obj: &mut Gd<Object>) {
-        let spec = items(&obj.call("_native_spec", &[]));
         let rec = self.brecs[bi].as_mut().expect("behaviour record");
         let beh = self.behs[bi].as_mut().expect("behaviour");
+        rec.hooks = BEHAVIOUR.own(obj);
         rec.props.clear();
+        rec.vars.clear();
+        rec.custom.clear();
         beh.decls.clear();
         rec.decl_count = -1;
-        rec.direct = spec.len() >= 4 && spec[3].booleanize();
-        if spec.len() >= 3 {
-            rec.props = items(&spec[0]).iter().map(string_name).collect();
-            beh.decls = items(&spec[1])
-                .iter()
-                .map(|row| NetDecl::from_row(&floats(row)))
-                .collect();
-            rec.decl_count = num_i(&spec[2]);
+        rec.direct = rec.hooks & (READ_PROPERTY | READ_VALUES | ESTIMATE) == 0;
+        if rec.hooks & SPEC != 0 || !BEHAVIOUR.extends(obj) {
+            let spec = items(&obj.call("_native_spec", &[]));
+            rec.direct = spec.len() >= 4 && spec[3].booleanize();
+            rec.hooks |= ENCODE;
+            if spec.len() >= 3 {
+                rec.props = items(&spec[0]).iter().map(string_name).collect();
+                beh.decls = items(&spec[1])
+                    .iter()
+                    .map(|row| NetDecl::from_row(&floats(row)))
+                    .collect();
+                rec.decl_count = num_i(&spec[2]);
+            }
+        } else {
+            let mut slots = HashMap::new();
+            let mut props = Array::<StringName>::new();
+            if let Ok(vars) = obj.get("net_vars").try_to::<AnyArray>() {
+                for value in vars.iter_shared() {
+                    let Ok(var) = value.try_to::<Gd<Object>>() else {
+                        continue;
+                    };
+                    let property = string_name(&var.get("property"));
+                    let slot = *slots.entry(property.clone()).or_insert_with(|| {
+                        props.push(&property);
+                        rec.props.push(property);
+                        rec.props.len() - 1
+                    });
+                    let row = var::spec_row(&var, slot);
+                    beh.decls.push(NetDecl::from_row(row.as_slice()));
+                    rec.custom.push(var::HOOKS.own(&var) & 1 != 0);
+                    rec.vars.push(var);
+                }
+                rec.decl_count = vars.len() as i64;
+            }
+            obj.set("_native_props", &props.to_variant());
         }
+        rec.est_count = i64::MIN;
+        rec.enc_current = false;
         beh.nprops = rec.props.len();
         beh.reads = None;
         self.reset_views(bi);
@@ -421,7 +508,19 @@ impl GSSimNetCore {
             .expect("behaviour record")
             .props
             .clone();
-        let mut out: Vec<Variant> = props.iter().map(|p| obj.get(p)).collect();
+        let read_hook = self.brecs[bi]
+            .as_ref()
+            .is_some_and(|r| r.hooks & READ_PROPERTY != 0);
+        let mut out: Vec<Variant> = props
+            .iter()
+            .map(|p| {
+                if read_hook {
+                    obj.call("_net_read_property", &[p.to_variant()])
+                } else {
+                    obj.get(p)
+                }
+            })
+            .collect();
         let held = obj.get("_native_core");
         let count = if object(&held).is_some() {
             obj.get("net_vars")
@@ -435,8 +534,23 @@ impl GSSimNetCore {
         if rec.est_count != count || rec.est_for_owner != owner {
             rec.est_count = count;
             rec.est_for_owner = owner;
-            beh.est_owner = num_i(&obj.call("estimated_bits", &[owner.to_variant()]));
-            beh.est_other = num_i(&obj.call("estimated_bits", &[(owner + 1).to_variant()]));
+            if rec.hooks & ESTIMATE != 0 || rec.hooks & SPEC != 0 {
+                beh.est_owner = num_i(&obj.call("estimated_bits", &[owner.to_variant()]));
+                beh.est_other =
+                    num_i(&obj.call("estimated_bits", &[owner.wrapping_add(1).to_variant()]));
+            } else {
+                beh.est_owner = 6;
+                beh.est_other = 6;
+                for (var, d) in rec.vars.iter().zip(&beh.decls) {
+                    let bits = 6 + var::estimate(&var::declaration(var));
+                    if d.audience != gs_sim_snapshot::net_core::AUD_OBSERVERS {
+                        beh.est_owner += bits;
+                    }
+                    if d.audience != gs_sim_snapshot::net_core::AUD_OWNER {
+                        beh.est_other += bits;
+                    }
+                }
+            }
         }
         out.push(beh.est_owner.to_variant());
         out.push(beh.est_other.to_variant());
@@ -459,6 +573,12 @@ impl GSSimNetCore {
     /// `_values`.
     fn values(&mut self, bi: usize, obj: &mut Gd<Object>, owner: i64) -> Vec<Variant> {
         let direct = self.brecs[bi].as_ref().is_some_and(|r| r.direct);
+        if self.brecs[bi]
+            .as_ref()
+            .is_some_and(|r| r.hooks & (READ_VALUES | SPEC) == 0)
+        {
+            return self.direct_values(bi, obj, owner);
+        }
         if self.read_mode == 0 || !direct {
             return items(&obj.call("_native_values", &[]));
         }
@@ -521,22 +641,40 @@ impl GSSimNetCore {
         rec.enc_current = !same || kept.iter().all(|&k| k);
         let decls = beh.decls.clone();
         let mut enc = Vec::with_capacity(decls.len());
+        let shortcuts = obj
+            .get("_net_statics")
+            .try_to::<Gd<Object>>()
+            .ok()
+            .is_none_or(|s| s.get("native_encode_shortcuts").booleanize());
         for (i, d) in decls.iter().enumerate() {
             // GDScript's encodings (`Enc::Pre`) are asked for again: only it knows their inputs.
             if reusable
                 && kept.get(d.slot).copied().unwrap_or(false)
-                && !matches!(old_enc[i], Enc::Pre(_))
+                && (!matches!(old_enc[i], Enc::Pre(_)) || shortcuts && rec.hooks & ENCODE == 0)
             {
                 enc.push(old_enc[i].clone());
                 continue;
             }
             let value = values.get(d.slot).cloned().unwrap_or_default();
-            if let Some(e) = native_enc(d, &value) {
+            if !rec.custom.get(i).copied().unwrap_or(false)
+                && let Some(e) = native_enc(d, &value)
+            {
                 enc.push(e);
                 continue;
             }
             self.custom_reads += 1;
             let pads = if d.may_align() { 8 } else { 1 };
+            if rec.hooks & ENCODE == 0
+                && let Some(var) = rec.vars.get(i)
+            {
+                if shortcuts && d.audience == gs_sim_snapshot::net_core::AUD_OWNER && owner <= 0 {
+                    enc.push(Enc::Nothing);
+                    continue;
+                }
+                let pre = encode_custom(var, &value, pads, rec.custom[i]);
+                enc.push(Enc::Pre(Arc::new(pre)));
+                continue;
+            }
             let out = items(&obj.call(
                 "_native_encode",
                 &[(i as i64).to_variant(), value, (pads as i64).to_variant()],
@@ -584,6 +722,9 @@ impl GSSimNetCore {
                     props: Vec::new(),
                     decl_count: -1,
                     direct: false,
+                    hooks: 0,
+                    vars: Vec::new(),
+                    custom: Vec::new(),
                     est_count: i64::MIN,
                     est_for_owner: i64::MIN,
                     enc_current: false,

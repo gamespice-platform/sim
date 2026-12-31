@@ -415,7 +415,11 @@ impl Reader<'_> {
         if self.read_bits(1) != 1 {
             return Vec::new();
         }
-        let mut out = Vec::new();
+        if len > (self.end - self.bit_pos) / 32 {
+            self.exhausted = true;
+            return Vec::new();
+        }
+        let mut out = Vec::with_capacity(len.max(0) as usize);
         for _ in 0..len {
             let mut b = [0u8; 4];
             for x in b.iter_mut() {

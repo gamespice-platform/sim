@@ -591,35 +591,33 @@ impl GSSimNetGlue {
     /// How the predictor compares a value of `declaration`, as `GSNetVar.matches` does:
     /// `[kind, slack, epsilon, lo, hi, length]`. Kinds follow `GSNetVar.Type`'s order.
     #[func]
-    fn compare_rule(&self, mut declaration: Gd<Object>) -> PackedFloat64Array {
+    fn compare_rule(&self, declaration: Gd<Object>) -> PackedFloat64Array {
         crate::calls::hit("GSSimNetGlue.compare_rule");
-        let float = |v: Variant| v.try_to::<f64>().unwrap_or_default();
-        let mut lo = float(declaration.get("min_value"));
-        let mut hi = float(declaration.get("max_value"));
-        let kind = match int(&declaration.get("type")) {
-            0 => 1,
-            1..=3 => 2,
-            4 => 3,
-            5 => 4,
-            8 => 5,
-            7 => {
-                hi = float(declaration.call("_max_speed", &[]));
-                lo = -hi;
-                5
-            }
-            6 => {
-                hi = float(declaration.call("_extent", &[]));
-                lo = -hi;
-                5
-            }
-            11 => 6,
-            15 => 7,
+        let spec = crate::net_bits::var::declaration(&declaration);
+        let kind = match spec.kind {
+            gs_sim_snapshot::Kind::Bool => 1,
+            gs_sim_snapshot::Kind::Uint
+            | gs_sim_snapshot::Kind::Int
+            | gs_sim_snapshot::Kind::Varint => 2,
+            gs_sim_snapshot::Kind::Float => 3,
+            gs_sim_snapshot::Kind::FloatRange => 4,
+            gs_sim_snapshot::Kind::Vec3Position
+            | gs_sim_snapshot::Kind::Vec3Velocity
+            | gs_sim_snapshot::Kind::Vec3Range => 5,
+            gs_sim_snapshot::Kind::Angle => 6,
+            gs_sim_snapshot::Kind::PackedFloat32 => 7,
             _ => 0,
         };
-        let epsilon = float(declaration.get("epsilon"));
-        let slack = epsilon.max(float(declaration.call("quantum", &[])) * 1.5);
-        let length = float(declaration.get("length"));
-        PackedFloat64Array::from(&[f64::from(kind), slack, epsilon, lo, hi, length][..])
+        let epsilon = declaration.get("epsilon").to::<f64>();
+        let slack = epsilon.max(crate::net_bits::var::quantum(&spec) * 1.5);
+        PackedFloat64Array::from([
+            f64::from(kind),
+            slack,
+            epsilon,
+            spec.min,
+            spec.max,
+            spec.len as f64,
+        ])
     }
 
     /// Tells the interpolator's core of a config change at run time (a cvar).
