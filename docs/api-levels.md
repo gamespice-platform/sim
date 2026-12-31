@@ -1006,3 +1006,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1001 | Move registry sealing, network clocks and Hungario reliable routing and field packets into Rust. |
 | 1002 | Move ragdoll contacts, landing, plank release and interpolation to Rust. |
 | 1003 | Sample native ragdoll drive clips and configure joint limits and topple modes. |
+| 1004 | Move NPC clipping, skinning, blood and gib reuse into Rust. |

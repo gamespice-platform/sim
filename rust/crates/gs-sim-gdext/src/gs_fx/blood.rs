@@ -213,7 +213,7 @@ impl GSSimFxBloodPool {
     /// The marks of `count` rays fanned `spread` radians about `direction`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn splat_burst(
+    pub(crate) fn splat_burst(
         &mut self,
         world: Gd<World3D>,
         origin: Vector3,

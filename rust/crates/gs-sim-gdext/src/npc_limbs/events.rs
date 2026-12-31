@@ -2,7 +2,7 @@
 //! updates the set before its signal so reentrant mask writes are harmless.
 use super::{GSSimNpcLimbs, gore, number};
 use crate::stock::Stock;
-use godot::classes::{Node, Node3D, Script};
+use godot::classes::{Node, Node3D, Skeleton3D};
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
@@ -50,6 +50,10 @@ fn draw(
     silent: bool,
 ) -> Vector3 {
     if let Ok(mut view) = limbs.get("view").try_to::<Gd<Node3D>>() {
+        #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+        if let Some(joint) = crate::zz::view::cuts::draw(&mut view, key, def, impulse, silent) {
+            return joint;
+        }
         if silent && limbs.get("_view_stumps").booleanize() {
             return view.call("stump_limb", vslice![key, def]).to();
         }
@@ -58,15 +62,11 @@ fn draw(
         }
     }
     if let (Ok(sk), Ok(model)) = (
-        limbs.get("skeleton").try_to::<Gd<Node>>(),
+        limbs.get("skeleton").try_to::<Gd<Skeleton3D>>(),
         limbs.get("model").try_to::<Gd<Node>>(),
-    ) && let Ok(mut gibs) =
-        godot::tools::try_load::<Script>("res://addons/gs_npc/view/gs_npc_gibs.gd")
-    {
-        let id = format!("{}/{}", limbs.get("species").stringify(), key);
-        return gibs
-            .call("sever", vslice![sk, model, id, key, def, impulse, silent])
-            .to();
+    ) {
+        let id = GString::from(&format!("{}/{}", limbs.get("species").stringify(), key));
+        return super::gibs::cut(sk, &model, &id, key, def, impulse, silent);
     }
     point
 }
@@ -202,6 +202,13 @@ pub(crate) fn bind_view(body: &Obj, view: &Gd<Node3D>) {
     let gone = limbs.get("_gone").to::<VarDictionary>();
     for (key, def) in defs.iter_shared() {
         if gone.contains_key(&key) {
+            #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+            if let (Ok(key), Ok(def)) = (key.try_to::<StringName>(), def.try_to::<VarDictionary>())
+                && crate::zz::view::cuts::draw(&mut view.clone(), &key, &def, Vector3::ZERO, true)
+                    .is_some()
+            {
+                continue;
+            }
             view.clone().call("stump_limb", vslice![key, def]);
         }
     }

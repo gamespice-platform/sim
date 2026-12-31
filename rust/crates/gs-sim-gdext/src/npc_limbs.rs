@@ -4,6 +4,7 @@
 //! are one call.
 
 mod events;
+pub(crate) mod gibs;
 pub(crate) use events::{attach, bind_view};
 use godot::builtin::{AnyArray, VarDictionary};
 use godot::classes::{Node, Node3D, Skeleton3D};

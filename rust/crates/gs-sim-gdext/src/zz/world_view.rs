@@ -10,26 +10,85 @@ static WORLD: Stock = Stock::new(
     "zz_world_view.gd",
     &["present", "_refresh_fade", "_alpha_of"],
 );
-static VIEW: Stock = Stock::new("zz_zombie_view_fade.gd", &["set_fade", "_fade_meshes"]);
+use godot::classes::{
+    BaseMaterial3D, Material, MeshInstance3D, Node, Shader, ShaderMaterial,
+    base_material_3d::Transparency,
+};
+
+fn copy(view: &Obj, source: &Gd<Material>) -> Option<Gd<Material>> {
+    let material = source.duplicate()?.try_cast::<Material>().ok()?;
+    if let Ok(mut shader) = material.clone().try_cast::<ShaderMaterial>() {
+        let mut script = view.get_script()?;
+        while !script
+            .get_path()
+            .to_string()
+            .ends_with("/zz_zombie_view_base.gd")
+        {
+            script = script.get_base_script()?;
+        }
+        let fade = if let Ok(cached) = script.get("_fade_shader").try_to::<Gd<Shader>>() {
+            cached
+        } else {
+            let code = script
+                .get_script_constant_map()
+                .get("ZzZombieShader")?
+                .try_to::<Gd<godot::classes::Script>>()
+                .ok()?
+                .get_script_constant_map()
+                .get("SHADER")?
+                .stringify()
+                .to_string();
+            let code = code
+                .replace(
+                    "specular_disabled;",
+                    "specular_disabled, depth_draw_always;",
+                )
+                .replace(
+                    "uniform float lift = 0.0;",
+                    "uniform float lift = 0.0;\nuniform float fade = 1.0;",
+                )
+                .replace("EMISSION = ", "ALPHA = fade;\n\tEMISSION = ");
+            let mut made = Shader::new_gd();
+            made.set_code(&GString::from(&code));
+            script.set("_fade_shader", &made.to_variant());
+            made
+        };
+        shader.set_shader(&fade);
+    } else if let Ok(mut base) = material.clone().try_cast::<BaseMaterial3D>() {
+        base.set_transparency(Transparency::ALPHA);
+    }
+    Some(material)
+}
+
+fn set_alpha(material: Gd<Material>, alpha: f64) {
+    if let Ok(mut shader) = material.clone().try_cast::<ShaderMaterial>() {
+        shader.set_shader_parameter("fade", &alpha.to_variant());
+    } else if let Ok(mut base) = material.try_cast::<BaseMaterial3D>() {
+        let mut colour = base.get_albedo();
+        colour.a = alpha as f32;
+        base.set_albedo(colour);
+    }
+}
+
 pub(crate) fn set_fade(view: &mut Obj, amount: f64) {
-    use godot::classes::{
-        BaseMaterial3D, Material, MeshInstance3D, Node, ShaderMaterial,
-        base_material_3d::Transparency,
-    };
     let alpha = amount.clamp(0., 1.);
     if (num(view, "_fade") - alpha).abs() < 1e-5 {
         return;
     }
+    view.set("_fade", &alpha.to_variant());
+    fade_meshes(view, alpha);
+}
+
+fn fade_meshes(view: &mut Obj, alpha: f64) {
     let Ok(node) = view.clone().try_cast::<Node>() else {
         return;
     };
-    view.set("_fade", &alpha.to_variant());
     let meshes = node
         .find_children_ex("*")
         .type_("MeshInstance3D")
         .owned(false)
         .done();
-    if VIEW.own(view) & 2 != 0 {
+    if crate::zz_own::says_again(view, &["_fade_meshes"]) {
         view.call("_fade_meshes", vslice![meshes]);
         return;
     }
@@ -56,53 +115,68 @@ pub(crate) fn set_fade(view: &mut Obj, amount: f64) {
         let material = if let Some(material) = material {
             material
         } else {
-            let Some(copy) = source
-                .duplicate()
-                .and_then(|v| v.try_cast::<Material>().ok())
-            else {
+            let Some(material) = copy(view, &source) else {
                 continue;
             };
-            if copy.is_class("ShaderMaterial") {
-                let Some(mut script) = view.get_script() else {
-                    continue;
-                };
-                while let Some(base) = script.get_base_script() {
-                    if script
-                        .get_path()
-                        .to_string()
-                        .ends_with("zz_zombie_view_fade.gd")
-                    {
-                        break;
-                    }
-                    script = base;
-                }
-                let Some(shader) = script
-                    .call("_faded_copy", vslice![source])
-                    .try_to::<Gd<Material>>()
-                    .ok()
-                else {
-                    continue;
-                };
-                mesh.set_meta("zz_faded", &shader.to_variant());
-                shader
-            } else {
-                if let Ok(mut base) = copy.clone().try_cast::<BaseMaterial3D>() {
-                    base.set_transparency(Transparency::ALPHA);
-                }
-                mesh.set_meta("zz_faded", &copy.to_variant());
-                copy
-            }
+            mesh.set_meta("zz_faded", &material.to_variant());
+            material
         };
         if !solid {
             mesh.set_meta("zz_solid", &source.to_variant());
         }
         mesh.set_material_override(&material);
-        if let Ok(mut shader) = material.clone().try_cast::<ShaderMaterial>() {
-            shader.set_shader_parameter("fade", &alpha.to_variant());
-        } else if let Ok(mut base) = material.try_cast::<BaseMaterial3D>() {
-            let mut colour = base.get_albedo();
-            colour.a = alpha as f32;
-            base.set_albedo(colour);
+        set_alpha(material, alpha);
+    }
+}
+
+pub(super) fn fade_parts(view: &mut Gd<Node3D>, limb: &StringName, joint: Vector3) {
+    let alpha = num(view.upcast_ref(), "_fade");
+    if alpha >= 0.999 || view.get("_model").is_nil() {
+        return;
+    }
+    fade_meshes(view.upcast_mut(), alpha);
+    if !joint.is_finite() || view.get("_material").is_nil() {
+        return;
+    }
+    let Some(tree) = view.get_tree() else { return };
+    let wanted = StringName::from(format!("Gib_{limb}").as_str());
+    let nearest = tree
+        .get_nodes_in_group("gs_npc_gibs")
+        .iter_shared()
+        .filter_map(|node| node.try_cast::<Node3D>().ok())
+        .filter(|node| node.get_name() == wanted && !node.is_queued_for_deletion())
+        .min_by(|a, b| {
+            a.get_global_position()
+                .distance_squared_to(joint)
+                .total_cmp(&b.get_global_position().distance_squared_to(joint))
+        });
+    let Some(gib) = nearest else { return };
+    let source = view
+        .get("_mesh")
+        .try_to::<Gd<MeshInstance3D>>()
+        .ok()
+        .and_then(|mesh| {
+            if mesh.has_meta("zz_solid") {
+                mesh.get_meta("zz_solid").try_to().ok()
+            } else {
+                mesh.get_material_override()
+            }
+        });
+    for node in gib
+        .find_children_ex("*")
+        .type_("MeshInstance3D")
+        .owned(false)
+        .done()
+        .iter_shared()
+    {
+        let Ok(mut mesh) = node.try_cast::<MeshInstance3D>() else {
+            continue;
+        };
+        if let Some(source) = mesh.get_material_override().or_else(|| source.clone())
+            && let Some(material) = copy(view.upcast_ref(), &source)
+        {
+            mesh.set_material_override(&material);
+            set_alpha(material, alpha);
         }
     }
 }
