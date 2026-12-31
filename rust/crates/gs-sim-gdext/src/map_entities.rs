@@ -158,7 +158,7 @@ pub(crate) fn missing(io: &mut Obj, what: &str) {
     }
 }
 
-fn solid(node: Gd<Node>, on: bool) {
+pub(crate) fn solid(node: Gd<Node>, on: bool) {
     if let Ok(mut body) = node.clone().try_cast::<CollisionObject3D>() {
         if !body.has_meta("dm_layers") {
             let layers = varray![body.get_collision_layer(), body.get_collision_mask()];
@@ -203,7 +203,10 @@ fn report_stock(io: &mut Obj, node: &Obj, key: &str, value: Variant) {
     let hooks = ENTITY.own(node);
     if crate::map_charges::target(node) && hooks & 32 == 0 {
         crate::map_charges::view(node);
-    } else if !crate::map_shots::view(node, key, &value) && hooks & 32 != 0 {
+    } else if !crate::map_shots::view(node, key, &value)
+        && !crate::map_actions::view(node, key)
+        && hooks & 32 != 0
+    {
         node.clone().call("_view_changed", &vslice![key, value]);
     } else if key == "alive"
         && !value.booleanize()
@@ -493,6 +496,7 @@ fn enable_stock(io: &mut Obj, node: &mut Obj, on: bool) {
     node.set("enabled", &on.to_variant());
     if !crate::map_timers::enabled(io, node, on)
         && !crate::map_triggers::enabled(io, node, on)
+        && !crate::map_actions::enabled(io, node, on)
         && ENTITY.own(node) & 16 != 0
     {
         node.call("_enabled_changed", &vslice![io, on]);
@@ -588,6 +592,8 @@ fn accept_stock(
     } else if let Some(answer) = crate::map_charges::input(io, node, &name, &value, actor) {
         answer
     } else if let Some(answer) = crate::map_logic::input(io, node, &name, &value, actor) {
+        answer
+    } else if let Some(answer) = crate::map_actions::input(io, node, &name, &value, actor) {
         answer
     } else if RELAY.extends(node) && RELAY.own(node) == 0 {
         relay(io, node, &name, actor)

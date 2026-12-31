@@ -733,6 +733,8 @@ mod fc_map_use;
 mod map_entities;
 #[cfg(feature = "movers")]
 mod map_logic;
+#[cfg(feature = "movers")]
+mod map_actions;
 mod map_prop_batch;
 #[cfg(feature = "movers")]
 mod map_io;

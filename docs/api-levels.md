@@ -741,3 +741,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 736 | Replay Fatal Contact muzzle effects, ejections and camera kick in Rust. |
 | 737 | Move NPC damage, death, reclamation and scheduler wakeups into Rust. |
 | 738 | Route game voice, proximity, team and peer readiness callbacks through Rust. |
+| 739 | Deliver map events, effects, filters, game controls and brush state natively. |

@@ -141,7 +141,12 @@ fn named_filters(filter: &Gd<Object>, io: &Gd<Object>) -> impl Iterator<Item = G
     })
 }
 
-fn stock_passes(filter: &Gd<Object>, io: &Gd<Object>, info: &AnyDictionary, depth: i64) -> bool {
+pub(crate) fn stock_passes(
+    filter: &Gd<Object>,
+    io: &Gd<Object>,
+    info: &AnyDictionary,
+    depth: i64,
+) -> bool {
     let class = text(filter, "classname").to_string().to_lowercase();
     let wild = |of: &str, pattern: &str| {
         let said = entry(info, of).map_or_else(GString::new, |v| v.stringify());

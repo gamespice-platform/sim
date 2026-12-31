@@ -159,14 +159,7 @@ pub(crate) fn feed_ui(io: &mut Gd<Object>, mut entity: Gd<Object>, buttons: VarD
     let held = |key: &str| buttons.get(key).is_some_and(|v| v.booleanize());
     let player = entity.get("player");
     if held("use") && flags & 128 != 0 || held("jump") && flags & 256 != 0 {
-        entity.set("active", &false.to_variant());
-        crate::map_entities::event(
-            io,
-            "ui_active",
-            vdict! {"entity"=>index,"on"=>false,"player"=>player.clone(),"freeze"=>false,"hide_weapon"=>false},
-        );
-        crate::map_entities::output(io, &entity, "PlayerOff", player, GString::new());
-        entity.set("player", &Variant::nil());
+        crate::map_actions::release(io, &mut entity);
     } else {
         let mut previous = entity.get("_held").to::<VarDictionary>();
         for (key, name) in [
