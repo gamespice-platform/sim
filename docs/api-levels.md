@@ -791,3 +791,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 786 | Move Zombie Zone survival stages, restock and round decisions into Rust. |
 | 787 | Own Dangerous Delivery world and client callbacks, camera controls, HUD, audio and use decisions in Rust. |
 | 788 | Handle Fatal Contact hit confirmation, impact effects and sounds directly in Rust. |
+| 789 | Move Zombie Zone infection, expiry and round cleanup into Rust. |

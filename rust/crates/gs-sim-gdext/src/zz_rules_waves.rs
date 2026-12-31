@@ -6,6 +6,15 @@
     feature = "figure",
     feature = "present",
     feature = "survivors",
+    feature = "npc_ai_think",
+    feature = "volumes"
+))]
+mod infection;
+#[cfg(all(
+    feature = "zombie",
+    feature = "figure",
+    feature = "present",
+    feature = "survivors",
     feature = "threat",
     feature = "brain",
     feature = "crowd",
@@ -226,6 +235,23 @@ impl GSSimZzWaves {
             return;
         }
         infection.set("done", &true.to_variant());
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "npc_ai_think",
+            feature = "volumes"
+        ))]
+        infection::strike(&mut infection);
+        #[cfg(not(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "npc_ai_think",
+            feature = "volumes"
+        )))]
         infection.call("_strike", &[]);
     }
 

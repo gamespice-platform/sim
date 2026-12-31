@@ -4,20 +4,9 @@
 mod sky;
 
 pub(crate) fn end_round(boxes: &mut Obj) {
-    let effects = boxes.get("effects").to::<AnyArray>();
-    let mut gone = VarArray::new();
-    for effect in effects.iter_shared() {
-        let row = crate::any_dict::element(&effect);
-        let until = row.get("until").map_or(0., |v| float(&v));
-        let game = row.get("impact").is_none_or(|v| v.stringify() == "game");
-        if until < 0. || (game && !row.get("survives_round").is_some_and(|v| v.booleanize())) {
-            gone.push(&effect);
-        }
-    }
-    if !gone.is_empty() {
-        boxes.call("_end", vslice![gone]);
-    }
+    crate::zz_rules_box::expiry::round(boxes);
 }
+
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node3D, RandomNumberGenerator};
 use godot::prelude::*;
@@ -283,7 +272,7 @@ impl GSSimZzSmallTicks {
         let ended = due(&held, "until", "", seconds_of(&game));
         if !ended.is_empty() {
             let gone: VarArray = ended.into_iter().rev().map(|at| held.at(at)).collect();
-            boxes.call("_end", &[gone.to_variant()]);
+            crate::zz_rules_box::expiry::end(&mut boxes, gone);
         }
         // Read again: ending one replaces the list, and a handler may add to it.
         let live = effects(&boxes);

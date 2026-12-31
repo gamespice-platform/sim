@@ -3,6 +3,9 @@
 //! `height` are hooks, called only on a handler that declares one again. `boxes` is the box framework, `fx` the running
 //! effect.
 
+#[cfg(all(feature = "survivors", feature = "zombie"))]
+pub(crate) mod expiry;
+use crate::stock::Stock;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
