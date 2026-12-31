@@ -231,7 +231,12 @@ impl GSSimFcOwnCommand {
         let at = if drawn.fresh {
             drawn.tick
         } else {
-            received as f64 - ask::<f64>(&mut interpolator, &k.delay_ticks, &[])
+            let delay = crate::gs_net::buffer_calls::stock_interpolator(&interpolator, 1)
+                .map_or_else(
+                    || ask::<f64>(&mut interpolator, &k.delay_ticks, &[]),
+                    |native| native.bind().delay_ticks(),
+                );
+            received as f64 - delay
         };
         self.lag_q = ((tick as f64 - at) * 4.0).round().clamp(0.0, MAX_LAG_Q) as i64;
         let view = self.lag_q as f64 * 0.25;
@@ -245,10 +250,10 @@ impl GSSimFcOwnCommand {
         let game_rate = read::<i64>(game, &k.tick_rate) as f64;
         let lag = view.min((unlag * 0.001).min(LAG_MAX_SEC) * game_rate);
         self.render = tick as f64 - view;
-        let pair: Vector2i = ask(
-            &mut interpolator,
-            &k.bracket_at,
-            &[(tick as f64 - lag).to_variant()],
+        let at = tick as f64 - lag;
+        let pair = crate::gs_net::buffer_calls::stock_interpolator(&interpolator, 2).map_or_else(
+            || ask::<Vector2i>(&mut interpolator, &k.bracket_at, &[at.to_variant()]),
+            |native| native.bind().bracket_at(at),
         );
         let (older, newer) = (i64::from(pair.x), i64::from(pair.y));
         if older >= 0 && tick - older < 1 << BACK_BITS && newer - older < 1 << SPAN_BITS {
@@ -316,6 +321,15 @@ impl GSSimFcOwnCommand {
             cap,
             EASE_PER_M,
         ]);
+        if let Some(native) = crate::gs_net::buffer_calls::stock_interpolator(&interpolator, 4) {
+            return native.bind().view_roster_targets(
+                roster,
+                k.net_position.clone(),
+                from,
+                aim,
+                shot,
+            );
+        }
         ask(
             &mut interpolator,
             &k.view_roster_targets,

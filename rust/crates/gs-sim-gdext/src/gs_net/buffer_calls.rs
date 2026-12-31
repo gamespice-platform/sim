@@ -99,7 +99,7 @@ impl GSSimInterpolator {
 
     /// The snapshot ticks around `render`, `(-1, -1)` before the oldest held.
     #[func]
-    fn bracket_at(&self, render: f64) -> Vector2i {
+    pub(crate) fn bracket_at(&self, render: f64) -> Vector2i {
         crate::calls::hit("GSSimInterpolator.bracket_at");
         let (older, newer) = self.buffer.bracket(render);
         Vector2i::new(older as i32, newer as i32)
@@ -528,4 +528,21 @@ impl GSSimNetInterpolatorHost {
             .bind()
             .view_roster_targets(roster, property, eye, aim, shot)
     }
+}
+
+#[cfg(feature = "net_core")]
+pub(crate) fn stock_interpolator(host: &Gd<Object>, hook: u32) -> Option<Gd<GSSimInterpolator>> {
+    static INTERPOLATOR: crate::stock::Stock = crate::stock::Stock::new(
+        "gs_net_interpolator.gd",
+        &[
+            "delay_ticks",
+            "bracket_at",
+            "view_roster_targets",
+            "newest_tick",
+        ],
+    );
+    if !INTERPOLATOR.extends(host) || INTERPOLATOR.own(host) & hook != 0 {
+        return None;
+    }
+    core(host)
 }

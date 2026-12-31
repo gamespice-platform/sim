@@ -518,6 +518,35 @@ pub(crate) fn weapon_ids(bridge: &Gd<Object>) -> Array<StringName> {
     super::player_net::wire_ids(&mut roles)
 }
 
+#[cfg(feature = "interp")]
+pub(crate) fn shot_roster(
+    targets: &Gd<Object>,
+    registry: Gd<Object>,
+    behaviours: AnyDictionary,
+) -> Variant {
+    super::side_bits::shot_roster(targets, registry, behaviours)
+}
+
+pub(crate) fn weapon_places(content: &Gd<Object>) -> VarDictionary {
+    let Some(mut roles) = object(content, "Roles") else {
+        return VarDictionary::new();
+    };
+    let stale = object(&roles, "Packs").is_some_and(|packs| packs.get("stale").booleanize());
+    if stale || !roles.get("_scanned").booleanize() {
+        roles.call("ensure", &[]);
+    }
+    let (Ok(mut table), Ok(packs), Ok(all)) = (
+        roles
+            .get("_native")
+            .try_to::<Gd<super::roles::GSSimFcRoles>>(),
+        roles.get("pack_ids").try_to::<Array<StringName>>(),
+        roles.get("_all_ids").try_to::<Array<StringName>>(),
+    ) else {
+        return VarDictionary::new();
+    };
+    table.bind_mut().wire_places(packs, all)
+}
+
 fn revision(table: &Gd<Object>, name: &str) -> i64 {
     #[cfg(feature = "rank")]
     if let Ok(native) = table

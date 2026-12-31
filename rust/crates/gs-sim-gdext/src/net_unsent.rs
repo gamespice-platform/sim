@@ -45,7 +45,7 @@ impl GSSimNetUnsent {
     /// hidden ones show from the step it starts to the one it ends.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn step(
+    pub(crate) fn step(
         &mut self,
         nets: AnyDictionary,
         hidden: AnyArray,
@@ -66,7 +66,14 @@ impl GSSimNetUnsent {
             } else {
                 interpolator
             };
+        let native = tracks
+            .clone()
+            .try_cast::<crate::interp::GSSimInterpolator>()
+            .ok();
         let mut newest = |net_id: i64| -> i64 {
+            if let Some(native) = &native {
+                return native.bind().newest_tick(net_id);
+            }
             tracks
                 .call(&k[NEWEST_TICK], &[net_id.to_variant()])
                 .try_to::<i64>()
@@ -142,5 +149,33 @@ impl GSSimNetUnsent {
             }
         }
         -1
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimNetUnsentHost {}
+
+pub(crate) fn configure(mut unsent: Gd<Object>, interpolator: Option<Gd<Object>>) {
+    static INTERPOLATOR: crate::stock::Stock =
+        crate::stock::Stock::new("gs_net_interpolator.gd", &["newest_tick"]);
+    unsent.set("_native_for", &interpolator.to_variant());
+    let mut native = GSSimNetUnsent::new_gd();
+    native.bind_mut().scripted = interpolator
+        .as_ref()
+        .is_some_and(|host| !INTERPOLATOR.extends(host) || INTERPOLATOR.own(host) != 0);
+    unsent.set("_native", &native.to_variant());
+}
+
+#[godot_api]
+impl GSSimNetUnsentHost {
+    #[func(gd_self)]
+    fn replay(this: Gd<Self>, on: bool) {
+        this.upcast::<Object>().set("_replay", &on.to_variant());
+    }
+
+    #[func(gd_self)]
+    fn _make_native(this: Gd<Self>, interpolator: Option<Gd<Object>>) {
+        configure(this.upcast(), interpolator);
     }
 }

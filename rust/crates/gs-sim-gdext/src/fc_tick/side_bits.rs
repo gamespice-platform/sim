@@ -395,7 +395,7 @@ impl GSSimFcSideBits {
 
     /// fc_shot_targets.gd: file the living into the shot roster again when the roster changed.
     #[func]
-    fn file_roster(
+    pub(crate) fn file_roster(
         &self,
         mut targets: Gd<Object>,
         mut registry: Gd<Object>,
@@ -516,5 +516,91 @@ impl GSSimFcSideBits {
         }
         said.set(&what.to_variant(), true);
         true
+    }
+}
+
+#[cfg(feature = "interp")]
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimFcShotTargets {}
+
+#[cfg(feature = "interp")]
+pub(crate) fn shot_roster(
+    targets: &Gd<Object>,
+    registry: Gd<Object>,
+    behaviours: AnyDictionary,
+) -> Variant {
+    static TARGETS: crate::stock::Stock =
+        crate::stock::Stock::new("fc_shot_targets.gd", &["roster", "_file"]);
+    let hooks = TARGETS.own(targets);
+    if !TARGETS.extends(targets) || hooks & 1 != 0 {
+        return targets
+            .clone()
+            .call("roster", &[registry.to_variant(), behaviours.to_variant()]);
+    }
+    if hooks & 2 != 0 {
+        targets
+            .clone()
+            .call("_file", &[registry.to_variant(), behaviours.to_variant()]);
+    } else {
+        GSSimFcSideBits {}.file_roster(targets.clone(), registry, behaviours);
+    }
+    targets.get("_roster")
+}
+
+#[cfg(feature = "interp")]
+#[godot_api]
+impl GSSimFcShotTargets {
+    #[func(gd_self)]
+    fn _on_roster_changed(this: Gd<Self>) {
+        this.upcast::<Object>().set("_stale", &true.to_variant());
+    }
+
+    #[func(gd_self)]
+    fn _file(this: Gd<Self>, registry: Gd<Object>, behaviours: AnyDictionary) {
+        GSSimFcSideBits {}.file_roster(this.upcast(), registry, behaviours);
+    }
+
+    #[func(gd_self)]
+    fn roster(this: Gd<Self>, registry: Gd<Object>, behaviours: AnyDictionary) -> Variant {
+        let targets = this.upcast::<Object>();
+        GSSimFcSideBits {}.file_roster(targets.clone(), registry, behaviours);
+        targets.get("_roster")
+    }
+
+    #[func(gd_self)]
+    fn ask(
+        this: Gd<Self>,
+        net: Gd<Object>,
+        behaviours: AnyDictionary,
+        eye: Vector3,
+        aim: Vector3,
+        shot: PackedFloat64Array,
+    ) -> VarArray {
+        let targets = this.upcast::<Object>();
+        let (Some(registry), Some(mut interp)) =
+            (object(&net, "registry"), object(&net, "interpolator"))
+        else {
+            return VarArray::new();
+        };
+        let Ok(roster) = shot_roster(&targets, registry, behaviours)
+            .try_to::<Gd<crate::view_targets::GSSimViewRoster>>()
+        else {
+            return VarArray::new();
+        };
+        let property = StringName::from("net_position");
+        #[cfg(feature = "net_core")]
+        if let Some(native) = crate::gs_net::buffer_calls::stock_interpolator(&interp, 4) {
+            return native
+                .bind()
+                .view_roster_targets(roster, property, eye, aim, shot);
+        }
+        interp
+            .call(
+                "view_roster_targets",
+                &vslice![roster, property, eye, aim, shot],
+            )
+            .try_to()
+            .unwrap_or_default()
     }
 }

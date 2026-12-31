@@ -300,12 +300,34 @@ impl Inner {
         let id = |of: Option<Script>| of.map(|o| o.instance_id());
         let interpolator = alive::<Object>(net, &k.interpolator);
         if id(interpolator.clone()) != id(alive::<Object>(&unsent, &k._native_for)) {
-            tell(&unsent, &k._make_native, &[interpolator.to_variant()]);
+            static UNSENT: Stock = Stock::new("fc_net_unsent.gd", &["_make_native"]);
+            if UNSENT.extends(&unsent) && UNSENT.own(&unsent) == 0 {
+                crate::net_unsent::configure(unsent.clone(), interpolator.clone());
+            } else {
+                tell(&unsent, &k._make_native, &[interpolator.to_variant()]);
+            }
         }
         let Some(native) = alive::<Object>(&unsent, &k._native) else {
             return;
         };
         let gap = (UNSENT_GAP_SEC * number(&clock.get(&k.tick_rate))) as i64;
+        if let Some(interpolator) = interpolator.clone()
+            && let Ok(mut pass) = native
+                .clone()
+                .try_cast::<crate::net_unsent::GSSimNetUnsent>()
+            && let Ok(hidden) = hidden.try_to()
+        {
+            pass.bind_mut().step(
+                read_dict(bridge, &k._behaviours),
+                hidden,
+                interpolator,
+                gap,
+                yes(&unsent, &k.enabled),
+                look,
+                yes(&unsent, &k._replay),
+            );
+            return;
+        }
         tell(
             &native,
             &k.step,
@@ -360,7 +382,7 @@ impl Inner {
         {
             return (places.clone(), *eye);
         }
-        let places = self.parts.content.clone().call(&k.weapon_places, &[]);
+        let places = crate::fc_tick::bridge::weapon_places(&self.parts.content).to_variant();
         let eye = who::eye_height();
         *self.shot.borrow_mut() = Some((orders.tick, places.clone(), eye));
         (places, eye)
@@ -402,8 +424,10 @@ impl Inner {
         {
             return filed;
         }
-        let args = [registry.to_variant(), bridge.get(&k._behaviours)];
-        targets.clone().call(&k.roster, &args)
+        let Some(registry) = registry else {
+            return Variant::nil();
+        };
+        crate::fc_tick::bridge::shot_roster(&targets, registry, read_dict(bridge, &k._behaviours))
     }
 
     fn encode(&self, bridge: &Script, orders: &Orders) -> Option<PackedByteArray> {
