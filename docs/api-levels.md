@@ -662,3 +662,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 657 | Own Smash Copter world, rotor, client and HUD engine callbacks in Rust. |
 | 658 | Calculate iron sight lines, markers and grip spans in Rust. |
 | 659 | Move Hide and Seek movement, collisions, bot turns and hull history into Rust. |
+| 660 | Drive Airdrift client clock, render poses, prediction corrections, lights and spectator cameras in Rust. |

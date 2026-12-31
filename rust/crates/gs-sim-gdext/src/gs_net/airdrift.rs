@@ -565,6 +565,9 @@ mod killview;
 
 #[path = "airdrift/requests.rs"]
 pub(crate) mod requests;
+pub(crate) fn use_key(bridge: &Obj, down: bool) {
+    requests::index(bridge, 12, i64::from(down));
+}
 
 #[path = "airdrift/watch.rs"]
 mod watch;

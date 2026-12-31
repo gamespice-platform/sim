@@ -1,5 +1,20 @@
 //! game-airdrift's tick code ported on rust-all.
 
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "volumes",
+    feature = "zones",
+    feature = "arms",
+    feature = "net_bits",
+    feature = "predict",
+    feature = "figure"
+))]
+mod client;
 mod crew;
 pub(crate) mod feet;
 #[cfg(all(

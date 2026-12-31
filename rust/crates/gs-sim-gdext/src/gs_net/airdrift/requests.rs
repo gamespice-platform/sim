@@ -18,7 +18,7 @@ fn ask(bridge: &Obj, kind: i64, body: &PackedByteArray) {
     }
 }
 
-fn index(bridge: &Obj, kind: i64, value: i64) {
+pub(super) fn index(bridge: &Obj, kind: i64, value: i64) {
     let mut w = Writer::new();
     w.write_varint(value.max(0));
     ask(bridge, kind, &PackedByteArray::from(w.bytes));
@@ -203,7 +203,7 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn ask_use_key(this: Gd<Self>, down: bool) {
-        index(&this.upcast(), 12, i64::from(down))
+        super::use_key(&this.upcast(), down)
     }
     #[func(gd_self)]
     fn ask_zones(this: Gd<Self>, bytes: PackedByteArray) {

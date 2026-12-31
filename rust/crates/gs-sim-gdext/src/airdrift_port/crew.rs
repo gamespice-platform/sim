@@ -196,7 +196,7 @@ impl GSSimAirdriftCrew {
     /// Shows or hides every body but `own`. With `hide` only `shown` (the runner being spectated) is drawn; `inside`, whose
     /// eyes the camera is at, never is.
     #[func]
-    fn show_others(
+    pub(crate) fn show_others(
         &self,
         players: AnyDictionary,
         own: Option<Gd<Node3D>>,

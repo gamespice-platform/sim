@@ -20,7 +20,7 @@ impl GSSimHeldLight {
     /// cone and of its core in degrees, [param reach] the range and the reference distance in metres.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn present(
+    pub(crate) fn present(
         &mut self,
         mut light: Gd<Node3D>,
         mut image: Gd<Image>,

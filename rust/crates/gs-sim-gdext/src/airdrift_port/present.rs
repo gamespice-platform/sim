@@ -64,7 +64,7 @@ impl GSSimAirdriftPresent {
     /// `GSHumanoidFigureBatch.animate_all`; `hats` follows it. A player whose class overrides `present` is presented by
     /// it, unless `stock` (the stock method itself is asking).
     #[func]
-    fn present(&self, players: AnyDictionary, delta: f64, stock: bool) -> VarArray {
+    pub(crate) fn present(&self, players: AnyDictionary, delta: f64, stock: bool) -> VarArray {
         crate::calls::hit("GSSimAirdriftPresent.present");
         let mut posed = Posed::default();
         KEYS.with(|k| {
@@ -88,7 +88,7 @@ impl GSSimAirdriftPresent {
 
     /// Puts every player's hat on its posed crown: down with a crouch, nodding with the head.
     #[func]
-    fn hats(&self, players: AnyDictionary) {
+    pub(crate) fn hats(&self, players: AnyDictionary) {
         crate::calls::hit("GSSimAirdriftPresent.hats");
         KEYS.with(|k| {
             for value in players

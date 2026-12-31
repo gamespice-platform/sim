@@ -30,7 +30,7 @@ impl GSSimAirdriftTails {
 
     /// One frame: what is due is played by [param audio] (a `GSAudioManager`) at [param gain], a linear volume.
     #[func(gd_self)]
-    fn step(mut this: Gd<Self>, mut audio: Gd<Object>, gain: f64, delta: f64) {
+    pub(crate) fn step(mut this: Gd<Self>, mut audio: Gd<Object>, gain: f64, delta: f64) {
         crate::calls::hit("GSSimAirdriftTails.step");
         let mut due = Vec::new();
         this.bind_mut().waiting.retain_mut(|tail| {
