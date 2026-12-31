@@ -168,8 +168,7 @@ impl GSSimHideRound {
         crate::calls::hit("GSSimHideRound.catching");
         let k = &self.keys;
         let mut game = game;
-        let is_loading =
-            |id: &Variant| loading.is_valid() && truth(&loading.call(std::slice::from_ref(id)));
+        let is_loading = |id: &Variant| crate::port_gs_game::loading::is_loading(&loading, id);
 
         let mut hunting = VarArray::new();
         let mut hunters: Vec<Variant> = Vec::new();

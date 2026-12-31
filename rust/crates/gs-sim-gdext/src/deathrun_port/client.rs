@@ -372,10 +372,13 @@ fn effects(client: &mut Obj, game: &Obj, player: &Obj, camera: Gd<Camera3D>, del
     let at = camera.get_global_position();
     let players = game.get("players").to::<AnyDictionary>();
     if let Some(mut audio) = obj(client, "audio") {
-        audio.call("listen_from", &[at.to_variant()]);
-        if let Some(mut steps) = obj(&audio, "steps") {
-            steps.call("keep", &[players.values_array().to_variant()]);
+        static AUDIO: Stock = Stock::new("dr_audio.gd", &["listen_from"]);
+        if AUDIO.extends(&audio) && AUDIO.own(&audio) == 0 {
+            crate::audio_ear::listen(&audio, at);
+        } else {
+            audio.call("listen_from", &[at.to_variant()]);
         }
+        crate::audio_ear::walkers(&audio, &players.values_array(), crate::any_dict::no_dict);
     }
     if let Some(mut fx) = obj(game, "effects") {
         fx.set("viewer_position", &at.to_variant());

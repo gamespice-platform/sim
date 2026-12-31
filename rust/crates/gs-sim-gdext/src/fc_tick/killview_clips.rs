@@ -52,7 +52,7 @@ fn chosen(game: &mut Obj, id: i64) -> bool {
 }
 
 fn hold(server: &mut Obj, victim: &Variant, mut until: i64) {
-    if SERVER.own(server) & 4 != 0 || FC.own(server) & 2 != 0 {
+    if !FC.extends(server) || FC.own(server) & 2 != 0 {
         server.call("_hold", &[victim.clone(), until.to_variant()]);
         return;
     }
@@ -160,7 +160,6 @@ pub(crate) fn collect(server: &mut Obj, now: f64, tick: i64) -> VarArray {
     };
     if !FC.extends(server)
         || FC.own(server) & 1 != 0
-        || SERVER.own(server) & 2 != 0
         || !RING.extends(&ring)
         || RING.own(&ring) != 0
     {

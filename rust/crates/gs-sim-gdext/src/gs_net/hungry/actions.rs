@@ -381,8 +381,7 @@ fn harmable(world: &Obj, id: i64) -> bool {
         .get("loading_fn")
         .try_to::<Callable>()
         .ok()
-        .filter(Callable::is_valid)
-        .is_none_or(|loading| !loading.call(vslice![id]).booleanize())
+        .is_none_or(|loading| !crate::port_gs_game::loading::is_loading(&loading, &id.to_variant()))
 }
 fn verdict(world: &mut Obj, shot: &Obj, at: Vector2, hit: i64) -> Option<i64> {
     if hit == 0 {

@@ -40,14 +40,18 @@ static GAMES: [Stock; 4] = [
     Stock::new("ph_game.gd", STEPS),
 ];
 
-/// Smash Copter's stats, filed here unless a class above writes the hook.
+/// Smash Copter's and Deathrun's stats, filed here unless a class above writes the hook.
 #[cfg(feature = "rank")]
-static STATS: Stock = Stock::new("sc_progress.gd", &["report_shot", "report_damage"]);
+static STATS: [Stock; 2] = [
+    Stock::new("sc_progress.gd", &["report_shot", "report_damage"]),
+    Stock::new("dr_progress.gd", &["report_shot", "report_damage"]),
+];
 
-/// The feed a stock Smash Copter progress files hook `bit` in. `None`: the script has to be asked.
+/// The feed a stock progress files hook `bit` in. `None`: the script has to be asked.
 #[cfg(feature = "rank")]
 fn filed(progress: &Obj, bit: u32) -> Option<Option<Gd<crate::stat_feed::GSSimStatFeed>>> {
-    if !STATS.extends(progress) || STATS.own(progress) & bit != 0 {
+    let stock = STATS.iter().find(|stock| stock.extends(progress))?;
+    if stock.own(progress) & bit != 0 {
         return None;
     }
     if progress.get("stats").is_nil() {

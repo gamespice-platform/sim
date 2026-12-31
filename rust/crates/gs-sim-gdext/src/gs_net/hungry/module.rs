@@ -130,7 +130,7 @@ pub(super) fn allowed(world: &Obj, id: i64) -> bool {
         .get("loading_fn")
         .try_to::<Callable>()
         .ok()
-        .is_none_or(|gate| !gate.is_valid() || !gate.call(&[id.to_variant()]).booleanize())
+        .is_none_or(|gate| !crate::port_gs_game::loading::is_loading(&gate, &id.to_variant()))
 }
 pub(super) fn hazards(mut hazards: Obj, world: &Obj) {
     if HAZARDS.own(&hazards) & 1 != 0 {

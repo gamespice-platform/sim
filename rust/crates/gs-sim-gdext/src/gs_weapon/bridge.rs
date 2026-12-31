@@ -22,6 +22,8 @@ static PLAYER: Stock = Stock::new(
 static ZZ: Stock = Stock::new("zz_player.gd", &["component"]);
 static PROP: Stock = Stock::new("ph_player.gd", &["component"]);
 static WIPEOUT: Stock = Stock::new("wo_player.gd", &["component"]);
+static SMASH: Stock = Stock::new("sc_player.gd", &["component"]);
+static DEATHRUN: Stock = Stock::new("dr_player.gd", &["component"]);
 static SWITCH: Stock = Stock::new("gs_player_controller_switch.gd", &["active_controller"]);
 static CONTROLLER: Stock = Stock::new("gs_player_controller.gd", &[]);
 static CHARACTER: Stock = Stock::new("gs_player_char.gd", &["eye_height"]);
@@ -54,9 +56,9 @@ fn find(node: &Gd<Node>, stock: &Stock) -> Option<Gd<Object>> {
 }
 
 fn component(player: &mut Gd<Object>, type_name: &StringName, k: &Keys) -> Option<Gd<Object>> {
-    if WIPEOUT.extends(player) && WIPEOUT.own(player) == 0
-        || ZZ.extends(player) && ZZ.own(player) == 0
-        || PROP.extends(player) && PROP.own(player) == 0
+    if [&WIPEOUT, &ZZ, &PROP, &SMASH, &DEATHRUN]
+        .into_iter()
+        .any(|stock| stock.extends(player) && stock.own(player) == 0)
     {
         return if type_name == &k.controller_type {
             player.get("controller").try_to().ok()

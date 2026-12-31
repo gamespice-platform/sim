@@ -168,14 +168,8 @@ fn has(k: &Keys, monster: &Obj, flag: i64, tick: i64) -> bool {
 
 /// Whether a monster's client is behind its loading cover, so nobody may eat them.
 fn loading(k: &Keys, world: &Obj, monster: &Obj) -> bool {
-    let asks = read_callable(k, world);
-    asks.is_some_and(|asks| asks.call(&[monster.get(&k.id)]).booleanize())
-}
-
-fn read_callable(k: &Keys, world: &Obj) -> Option<Callable> {
     world
         .get(&k.loading_fn)
         .try_to::<Callable>()
-        .ok()
-        .filter(Callable::is_valid)
+        .is_ok_and(|asks| crate::port_gs_game::loading::is_loading(&asks, &monster.get(&k.id)))
 }

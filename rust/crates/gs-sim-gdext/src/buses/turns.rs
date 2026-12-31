@@ -213,8 +213,7 @@ pub(crate) fn loading(game: &mut Gd<Object>, body: &Gd<Object>) -> bool {
     } else {
         game.get("loading_fn")
             .try_to::<Callable>()
-            .ok()
-            .is_some_and(|f| f.is_valid() && f.call(std::slice::from_ref(&key)).booleanize())
+            .is_ok_and(|f| crate::port_gs_game::loading::is_loading(&f, &key))
     }
 }
 

@@ -86,7 +86,7 @@ pub(crate) fn collect(host: &Obj, tick: i64) -> AnyArray {
     let Some(ring) = obj(&server, "ring") else {
         return out;
     };
-    static SERVER: Stock = Stock::new("gs_kill_view_server.gd", &["record", "collect"]);
+    static SERVER: Stock = Stock::new("gs_killview_server.gd", &["record", "collect"]);
     if let Ok(native) = server.get("_eyes").try_to::<Gd<GSSimKillViewEyes>>()
         && SERVER.own(&server) & 1 == 0
         && let Ok(ring) = ring.clone().try_cast::<RefCounted>()

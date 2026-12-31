@@ -16,6 +16,8 @@ static FIGURE: Stock = Stock::new(
         "_set_hold_kind",
     ],
 );
+/// Its people sit and dance: no gun arms meanwhile, unless a class above it says otherwise.
+static ZOMBIE: Stock = Stock::new("zz_figure.gd", &["_forced_hold"]);
 static PERSON: Stock = Stock::new("gs_humanoid_figure.gd", &["set_hold"]);
 const ART_FOR: u32 = 1;
 const SHOWN: u32 = 2;
@@ -80,7 +82,13 @@ fn stock_arms(figure: &mut Obj, own: u32) {
     let Some(mut person) = object(figure, "person") else {
         return;
     };
-    let forced = if own & FORCED != 0 {
+    // Written over every clip but a gun's, the arms would flatten a dance or a sit.
+    let forced = if ZOMBIE.extends(figure) && ZOMBIE.own(figure) == 0 {
+        match person.get("action").stringify().to_string().as_str() {
+            "sit" | "dance" => NONE,
+            _ => FROM_WEAPON,
+        }
+    } else if own & FORCED != 0 {
         figure.call("_forced_hold", &[]).to::<i64>()
     } else {
         FROM_WEAPON
