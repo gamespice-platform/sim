@@ -44,6 +44,19 @@ mod input;
     feature = "weapon_net"
 ))]
 pub(crate) mod net;
+#[cfg(all(
+    feature = "course",
+    feature = "killview",
+    feature = "events",
+    feature = "weapon",
+    feature = "net_bits",
+    feature = "motor",
+    feature = "rank",
+    feature = "present",
+    feature = "players",
+    feature = "survivors"
+))]
+mod player;
 #[cfg(feature = "course")]
 mod tick;
 #[cfg(feature = "course")]

@@ -428,8 +428,34 @@ impl GSSimDeathrunNet {
             }
             if let Some(game) = m::held(&behaviour, "bridge").and_then(|b| m::held(&b, "game")) {
                 crate::hull_step::against(&game, &player.get("player_id"), tick, || {
-                    let args = [tick.to_variant(), delta.to_variant()];
-                    player.clone().call("step_controller", &args);
+                    #[cfg(all(
+                        feature = "course",
+                        feature = "killview",
+                        feature = "events",
+                        feature = "weapon",
+                        feature = "net_bits",
+                        feature = "motor",
+                        feature = "rank",
+                        feature = "present",
+                        feature = "players",
+                        feature = "survivors"
+                    ))]
+                    super::player::step(&player, tick, delta, false);
+                    #[cfg(not(all(
+                        feature = "course",
+                        feature = "killview",
+                        feature = "events",
+                        feature = "weapon",
+                        feature = "net_bits",
+                        feature = "motor",
+                        feature = "rank",
+                        feature = "present",
+                        feature = "players",
+                        feature = "survivors"
+                    )))]
+                    player
+                        .clone()
+                        .call("step_controller", &vslice![tick, delta]);
                 });
             }
         }

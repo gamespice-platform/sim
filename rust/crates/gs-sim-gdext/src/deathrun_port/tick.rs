@@ -138,7 +138,7 @@ impl GSSimDeathrunTick {
 
     /// What the course does to one player that has just moved.
     #[func]
-    fn after(
+    pub(crate) fn after(
         &self,
         player: Gd<Object>,
         poses: Option<Gd<GSSimCoursePose>>,
@@ -157,7 +157,7 @@ impl GSSimDeathrunTick {
     /// [`Self::after`] for every row of `on`, in the order of `ids`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn after_all(
+    pub(crate) fn after_all(
         &self,
         players: AnyDictionary,
         ids: AnyArray,
@@ -193,7 +193,7 @@ impl GSSimDeathrunTick {
 
     /// The body stood where its movement state is, with no course to answer.
     #[func]
-    fn stand(&self, player: Gd<Object>) {
+    pub(crate) fn stand(&self, player: Gd<Object>) {
         crate::calls::hit("GSSimDeathrunTick.stand");
         self.settle(player, None);
     }
@@ -221,6 +221,21 @@ impl GSSimDeathrunTick {
     /// Its input is taken and it may move: a body the load gate froze does not.
     fn sampled(&self, player: &Obj, delta: f64) -> bool {
         if field::<Variant>(player, &self.keys.sampler).is_some_and(|s| !s.is_nil()) {
+            #[cfg(all(
+                feature = "course",
+                feature = "killview",
+                feature = "events",
+                feature = "weapon",
+                feature = "net_bits",
+                feature = "motor",
+                feature = "rank",
+                feature = "present",
+                feature = "players",
+                feature = "survivors"
+            ))]
+            if player.is_class("GSSimDeathrunPlayer") {
+                return super::player::before(player, delta);
+            }
             return player
                 .clone()
                 .call(&self.keys.before_tick, &[delta.to_variant()])
@@ -233,7 +248,7 @@ impl GSSimDeathrunTick {
     }
 
     /// The share of its speed the gun it aims leaves a player.
-    fn scale(&self, player: &Obj) -> f64 {
+    pub(crate) fn scale(&self, player: &Obj) -> f64 {
         let k = &self.keys;
         let rig = held::<Object>(player, &k.weapons).or_else(|| {
             let node = player.clone().try_cast::<Node>().ok()?;

@@ -172,7 +172,7 @@ pub(super) fn hide_seek(
     send(&net, &mut bridge, ticks, &command, &[]);
 }
 
-pub(super) fn stamp(mut host: Gd<Object>, command: Option<Gd<Object>>, buttons: &PackedInt64Array) {
+pub(crate) fn stamp(mut host: Gd<Object>, command: Option<Gd<Object>>, buttons: &PackedInt64Array) {
     let Some(mut command) = command else {
         return;
     };
@@ -187,7 +187,48 @@ pub(super) fn stamp(mut host: Gd<Object>, command: Option<Gd<Object>>, buttons: 
             command.set("buttons", &bits.to_variant());
         }
     }
-    if truth(&mut host, "is_roaming") {
+    #[cfg(all(
+        feature = "deathrun",
+        feature = "course",
+        feature = "motor",
+        feature = "rank",
+        feature = "present",
+        feature = "players",
+        feature = "survivors",
+        feature = "net_bits",
+        feature = "figure"
+    ))]
+    static DEATHRUN: crate::stock::Stock =
+        crate::stock::Stock::new("dr_client.gd", &["is_roaming"]);
+    #[cfg(all(
+        feature = "deathrun",
+        feature = "course",
+        feature = "motor",
+        feature = "rank",
+        feature = "present",
+        feature = "players",
+        feature = "survivors",
+        feature = "net_bits",
+        feature = "figure"
+    ))]
+    let roaming = if host.is_class("GSSimDeathrunClientNode") && DEATHRUN.own(&host) == 0 {
+        crate::deathrun_port::client::watching(&host).0 == 6
+    } else {
+        truth(&mut host, "is_roaming")
+    };
+    #[cfg(not(all(
+        feature = "deathrun",
+        feature = "course",
+        feature = "motor",
+        feature = "rank",
+        feature = "present",
+        feature = "players",
+        feature = "survivors",
+        feature = "net_bits",
+        feature = "figure"
+    )))]
+    let roaming = truth(&mut host, "is_roaming");
+    if roaming {
         command.set("move", &Vector2::ZERO.to_variant());
         command.set("buttons", &0i64.to_variant());
     }

@@ -57,6 +57,15 @@ impl INode for GSSimDeathrunClientNode {
 #[godot_api]
 impl GSSimDeathrunClientNode {
     #[func(gd_self)]
+    fn _stamp(this: Gd<Self>, command: Obj) {
+        let client = this.upcast::<Object>();
+        crate::gs_client::input::stamp(
+            client.clone(),
+            Some(command),
+            &client.get("_stamp_buttons").to(),
+        );
+    }
+    #[func(gd_self)]
     fn _wheel_pressed(this: Gd<Self>, event: Gd<godot::classes::InputEvent>) -> bool {
         let mut client = this.upcast::<Object>();
         let watching = watching(&client).0 != 0;
@@ -80,7 +89,7 @@ impl GSSimDeathrunClientNode {
     }
 }
 
-pub(super) fn watching(client: &Obj) -> (i64, GString) {
+pub(crate) fn watching(client: &Obj) -> (i64, GString) {
     let (Some(host), Some(player)) = (
         obj(client, "game").and_then(|g| obj(&g, "spectate")),
         obj(client, "player"),

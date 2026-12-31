@@ -3,7 +3,7 @@
 //! keys and menus stay in its script.
 
 mod camera;
-mod input;
+pub(crate) mod input;
 
 use godot::prelude::*;
 

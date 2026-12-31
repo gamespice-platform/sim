@@ -64,8 +64,14 @@ impl GSSimDeathrunTick {
             rows.set(&k.view, &view.to_variant());
             rows.set(&k.bodies, &game.get(&k.players));
             rows.call(&k.ready, &[]).booleanize()
-                && !course_of(&game, k)
-                    .is_some_and(|mut stage| stage.call(&k.asks_moves, &[]).booleanize())
+                && !course_of(&game, k).is_some_and(|mut stage| {
+                    static STAGE: Stock = Stock::new("dr_course_table.gd", &["asks_moves"]);
+                    if STAGE.extends(&stage) && STAGE.own(&stage) == 0 {
+                        stage.get("_own_moves").booleanize() || stage.get("_own_pads").booleanize()
+                    } else {
+                        stage.call(&k.asks_moves, &[]).booleanize()
+                    }
+                })
         })
     }
 
@@ -118,6 +124,20 @@ impl GSSimDeathrunTick {
             }
             rows.call(&k.tick, &[tick.to_variant(), delta.to_variant()]);
             if let Some(mut stage) = stage {
+                static COURSE: Stock = Stock::new("dr_course_table.gd", &["after_players"]);
+                if COURSE.extends(&stage) && COURSE.own(&stage) == 0 {
+                    this.bind().after_all(
+                        read_dict(&game, &k.players),
+                        ids,
+                        on.to(),
+                        stage.get("_pose_table").try_to().ok(),
+                        stage.get("_zone_table").try_to().ok(),
+                        stage.get("_sent").to(),
+                        stage.get("fired").to(),
+                        Vector2i::new(tick as i32, stage.get("tick_rate").to::<i32>().max(1)),
+                    );
+                    return;
+                }
                 stage.call(
                     &k.after_players,
                     &[

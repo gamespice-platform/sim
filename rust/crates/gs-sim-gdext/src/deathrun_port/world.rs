@@ -108,6 +108,34 @@ pub(crate) fn tick_once(mut game: Obj, tick: i64) {
     step(game, delta);
 }
 
+fn singles(game: &mut Obj, tick: i64, delta: f64) {
+    #[cfg(all(
+        feature = "course",
+        feature = "killview",
+        feature = "events",
+        feature = "weapon",
+        feature = "net_bits",
+        feature = "motor",
+        feature = "rank",
+        feature = "present",
+        feature = "players",
+        feature = "survivors"
+    ))]
+    super::player::singles(game, tick, delta);
+    #[cfg(not(all(
+        feature = "course",
+        feature = "killview",
+        feature = "events",
+        feature = "weapon",
+        feature = "net_bits",
+        feature = "motor",
+        feature = "rank",
+        feature = "present",
+        feature = "players",
+        feature = "survivors"
+    )))]
+    game.call("_on_walks_asked", &[delta.to_variant()]);
+}
 fn walk(game: &mut Obj, tick: i64, delta: f64) {
     let Some(mut seats) = obj(game, "_rows") else {
         return;
@@ -119,7 +147,7 @@ fn walk(game: &mut Obj, tick: i64, delta: f64) {
         seats.call("_setup_seats", &[players]);
     }
     let Some(rows) = obj(&seats, "_rows") else {
-        game.call("_on_walks_asked", &[delta.to_variant()]);
+        singles(game, tick, delta);
         return;
     };
     let Ok(ticker) = game.get("_movement").try_to::<Gd<GSSimDeathrunTick>>() else {
@@ -139,7 +167,7 @@ fn walk(game: &mut Obj, tick: i64, delta: f64) {
             delta,
         );
     } else {
-        game.call("_on_walks_asked", &[delta.to_variant()]);
+        singles(game, tick, delta);
     }
 }
 
