@@ -54,6 +54,19 @@ fn deepest(points: &[Vector3], counts: &[i32], radii: &[f64], point: Vector3) ->
 static LIMBS: crate::stock::Stock = crate::stock::Stock::new("gs_npc_limbs.gd", &["points_of"]);
 
 /// A number a config wrote as a float or an int.
+/// The catalogue caches each kind during setup. The authoritative body
+/// scales its own copy, while a client uses the same shares unscaled.
+pub(crate) fn configured(class: &Gd<Object>, kind: &StringName) -> VarDictionary {
+    class
+        .get("_configured_by_kind")
+        .try_to::<VarDictionary>()
+        .ok()
+        .and_then(|cache| cache.get(kind))
+        .and_then(|row| row.try_to::<VarDictionary>().ok())
+        .map(|defs| defs.duplicate_deep())
+        .unwrap_or_default()
+}
+
 fn number(value: Option<Variant>, fallback: f64) -> f64 {
     value
         .and_then(|v| {

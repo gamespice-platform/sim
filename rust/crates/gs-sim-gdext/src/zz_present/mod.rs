@@ -4,8 +4,9 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use crate::stock::Stock;
 use godot::builtin::math::ApproxEq;
-use godot::classes::{Node, Node3D, Time};
+use godot::classes::{Node, Node3D, Script, Time};
 use godot::prelude::*;
 
 use crate::fitting_code::FittingNames;
@@ -30,6 +31,87 @@ const OWN_HOLSTERED: i64 = 1 << 7;
 const OWN_HEALTH: i64 = 1 << 8;
 
 const BEACON_PERIOD: f64 = 2.0;
+static PLAYER: Stock = Stock::new(
+    "zz_player.gd",
+    &[
+        "present_body",
+        "present_tag",
+        "_present_held",
+        "_atlas",
+        "is_alive",
+        "is_down",
+        "is_crawling",
+        "is_holstered",
+        "real_health",
+        "is_up",
+    ],
+);
+static MAKERS: Stock = Stock::new("zz_player.gd", &["_make_figure", "_make_tag"]);
+fn child(player: &mut Gd<Object>, tag: bool) -> Option<Gd<Object>> {
+    let (method, path, property, label, bit) = if tag {
+        (
+            "_make_tag",
+            "res://addons/gs_ui/hud/gs_health_tag.gd",
+            "_tag",
+            "HealthTag",
+            2,
+        )
+    } else {
+        (
+            "_make_figure",
+            "res://game/zz_figure.gd",
+            "figure",
+            "Figure",
+            1,
+        )
+    };
+    if !MAKERS.extends(player) || MAKERS.own(player) & bit != 0 {
+        return player.call(method, &[]).try_to().ok();
+    }
+    let mut class = try_load::<Script>(path).ok()?;
+    let mut child = class.call("new", &[]).try_to::<Gd<Node>>().ok()?;
+    player.set(property, &child.to_variant());
+    child.set_name(label);
+    player.clone().try_cast::<Node>().ok()?.add_child(&child);
+    Some(child.upcast())
+}
+
+pub(crate) fn atlas_of(player: &Gd<Object>) -> Option<GString> {
+    let class = try_load::<Script>("res://game/zz_avatars.gd").ok()?;
+    let constants = class.get_script_constant_map();
+    let skins = constants.get("SKINS")?.try_to::<Array<StringName>>().ok()?;
+    let atlases = constants
+        .get("SKIN_ATLASES")?
+        .try_to::<Array<GString>>()
+        .ok()?;
+    let mut chosen = name(player, "class_skin");
+    if chosen.is_empty()
+        && let Some(avatar) = object(player, "avatar")
+        && avatar.get("schema_id") == constants.get("SCHEMA_ID")?
+        && let Ok(parts) = avatar.get("parts").try_to::<VarDictionary>()
+    {
+        chosen = parts
+            .get(constants.get("SLOT_SKIN")?)
+            .and_then(|id| id.try_to().ok())
+            .unwrap_or_default();
+    }
+    let index = skins
+        .iter_shared()
+        .position(|skin| skin == chosen)
+        .unwrap_or_else(|| {
+            let count = constants
+                .get("STOCK_COUNT")
+                .map_or(6, |n| n.to::<i64>())
+                .max(1) as usize;
+            (name(player, "player_id")
+                .to_string()
+                .to_variant()
+                .hash_u32()
+                & 0x7fffffff) as usize
+                % count
+        });
+    atlases.get(index)
+}
 
 /// The script's own numbers, from the bind.
 #[derive(Clone, Default)]
@@ -205,6 +287,25 @@ impl GSSimZzPresent {
             let hooks = self.hooks(&mut player);
             // Your own body is drawn at the clock's render position, the others where their nodes stand.
             let at = match object(&player, "controller").filter(|_| !remote) {
+                #[cfg(all(
+                    feature = "killview",
+                    feature = "motor",
+                    feature = "players",
+                    feature = "events",
+                    feature = "weapon",
+                    feature = "present"
+                ))]
+                Some(controller) => {
+                    crate::player_controller::controller_draw::render_position(controller)
+                }
+                #[cfg(not(all(
+                    feature = "killview",
+                    feature = "motor",
+                    feature = "players",
+                    feature = "events",
+                    feature = "weapon",
+                    feature = "present"
+                )))]
                 Some(mut controller) => controller
                     .call("render_position", &[])
                     .try_to::<Vector3>()
@@ -273,7 +374,11 @@ impl GSSimZzPresent {
         if let Some(found) = self.hooks.borrow().get(&key) {
             return *found;
         }
-        let found = player.call("_script_hooks", &[]).try_to().unwrap_or(0);
+        let found = if PLAYER.extends(player) {
+            i64::from(PLAYER.own(player))
+        } else {
+            player.call("_script_hooks", &[]).try_to().unwrap_or(0)
+        };
         self.hooks.borrow_mut().insert(key, found);
         found
     }
@@ -361,7 +466,7 @@ impl GSSimZzPresent {
         {
             return a.path.clone();
         }
-        let path = player.call("_atlas", &[]);
+        let path = atlas_of(player).map(|p| p.to_variant()).unwrap_or_default();
         self.atlases.borrow_mut().insert(
             player.instance_id(),
             Atlas {
@@ -393,7 +498,7 @@ impl GSSimZzPresent {
                 if !shown {
                     return false;
                 }
-                let Ok(figure) = player.call("_make_figure", &[]).try_to::<Gd<Object>>() else {
+                let Some(figure) = child(player, false) else {
                     return false;
                 };
                 figure
@@ -590,7 +695,7 @@ impl GSSimZzPresent {
         let tag = match tag {
             Some(tag) => tag,
             None => {
-                let Ok(tag) = player.call("_make_tag", &[]).try_to::<Gd<Object>>() else {
+                let Some(tag) = child(player, true) else {
                     return;
                 };
                 tag

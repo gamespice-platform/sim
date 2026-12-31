@@ -11,6 +11,7 @@ use super::hazards::table;
 use crate::crowd::GSSimCrowdGrid;
 use crate::gs_npc_ai::npc;
 use crate::sight::{GSSimSightRay, SightQuery};
+use crate::stock::Stock;
 use crate::threat::GSSimBotThreat;
 use crate::zz_survivor::{is_alive, is_pinned, is_up, motor_state, object, read, stand};
 
@@ -138,9 +139,41 @@ fn loudness(state: &Gd<Object>) -> f64 {
     if crouched { heard * CROUCHED } else { heard }
 }
 
-/// What a brain's own [param method] says; false for a brain without it.
-fn says(brain: &mut Gd<Object>, method: &str) -> bool {
-    brain.has_method(method) && brain.call(method, &[]).booleanize()
+fn at_lure(brain: &mut Gd<Object>, at: Vector3) -> bool {
+    static COMMON: Stock = Stock::new("zz_common_brain.gd", &["at_lure", "flat_distance"]);
+    if !COMMON.extends(brain) || COMMON.own(brain) != 0 {
+        return brain.has_method("at_lure") && brain.call("at_lure", &[]).booleanize();
+    }
+    let lure: Vector3 = read(brain, "lure");
+    lure != Vector3::INF && super::brains::flat_gap(at, lure) <= read::<f64>(brain, "ring")
+}
+
+fn occupied(brain: &mut Gd<Object>) -> bool {
+    static ZOMBIE: Stock = Stock::new("zz_zombie_brain.gd", &["staggered", "swinging", "now"]);
+    if ZOMBIE.extends(brain) && ZOMBIE.own(brain) == 0 {
+        return super::brains::with(brain, false, |z| z.staggered() || z.swinging());
+    }
+    ["staggered", "swinging"]
+        .into_iter()
+        .any(|method| brain.has_method(method) && brain.call(method, &[]).booleanize())
+}
+
+fn underway(path: &mut Gd<Object>) -> bool {
+    if path.get("partial").booleanize() {
+        return false;
+    }
+    static PATH: Stock = Stock::new("gs_npc_path.gd", &["current", "is_finished"]);
+    if PATH.extends(path) && PATH.own(path) == 0 {
+        let index = read::<i64>(path, "index") as usize;
+        let points: PackedVector3Array = read(path, "points");
+        return points
+            .as_slice()
+            .get(index)
+            .is_some_and(|goal| *goal != Vector3::INF);
+    }
+    path.call("current", &[Vector3::INF.to_variant()])
+        .try_to::<Vector3>()
+        .is_ok_and(|goal| goal != Vector3::INF)
 }
 
 /// Whether a zombie chases, investigates or lures on a path it has not finished. Idle, at the boards, swinging,
@@ -155,10 +188,10 @@ fn walks(horde: &mut Gd<Object>, zombie: &Gd<Object>, here: &[Vector3]) -> bool 
         return false;
     }
     // At its place round a lure it stands by design.
-    if state == "lure" && says(&mut brain, "at_lure") {
+    let at = npc::position(zombie);
+    if state == "lure" && at_lure(&mut brain, at) {
         return false;
     }
-    let at = npc::position(zombie);
     if here.iter().any(|spot| spot.distance_to(at) < FIGHT) {
         return false;
     }
@@ -167,18 +200,7 @@ fn walks(horde: &mut Gd<Object>, zombie: &Gd<Object>, here: &[Vector3]) -> bool 
     let Some(mut path) = object(brain.get("path")) else {
         return false;
     };
-    let on_its_way = !path.get("partial").booleanize()
-        && path
-            .call("current", &[Vector3::INF.to_variant()])
-            .try_to::<Vector3>()
-            .is_ok_and(|goal| goal != Vector3::INF);
-    if !on_its_way {
-        return false;
-    }
-    if brain.get("bashing").booleanize()
-        || says(&mut brain, "staggered")
-        || says(&mut brain, "swinging")
-    {
+    if !underway(&mut path) || brain.get("bashing").booleanize() || occupied(&mut brain) {
         return false;
     }
     // At the boards, even between two blows or in the hop the body takes there.
@@ -670,8 +692,14 @@ impl GSSimZzHorde {
             match &conf {
                 Some(conf) => conf.clear_to(&mut self.query, eye, point),
                 None => {
-                    let with = [eye.to_variant(), point.to_variant()];
-                    horde.call("line_clear", &with).booleanize()
+                    static HORDE: Stock = Stock::new("zz_horde.gd", &["line_clear"]);
+                    if HORDE.extends(&horde) && HORDE.own(&horde) == 0 {
+                        return object(horde.get("game"))
+                            .is_some_and(|mut game| crate::zz_asks::clear(&mut game, eye, point));
+                    }
+                    horde
+                        .call("line_clear", &[eye.to_variant(), point.to_variant()])
+                        .booleanize()
                 }
             }
         })

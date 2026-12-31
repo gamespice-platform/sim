@@ -26,28 +26,6 @@ fn tune(arms: &mut Obj, shared: bool) {
     arms.set("swap_ease", &0.15.to_variant());
 }
 
-fn skin(player: &Obj, seed: u32) -> Option<StringName> {
-    let class = try_load::<Script>("res://game/zz_avatars.gd").ok()?;
-    let skins = class
-        .get_script_constant_map()
-        .get("SKINS")?
-        .to::<Array<StringName>>();
-    let mut id = player.get("class_skin").to::<StringName>();
-    if id.is_empty()
-        && let Some(avatar) = obj(player, "avatar")
-        && avatar.get("schema_id").stringify() == "zz_people"
-    {
-        let parts = avatar.get("parts").to::<VarDictionary>();
-        id = parts
-            .get(StringName::from("skin"))
-            .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
-    }
-    if skins.contains(&id) {
-        return Some(id);
-    }
-    skins.get((seed & 0x7fffffff) as usize % 6)
-}
-
 fn luminance(c: Color) -> f32 {
     c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
 }
@@ -57,8 +35,8 @@ fn look(player: &mut Obj, colour: Color) -> Option<Obj> {
         return player.call("view_look", vslice![colour]).try_to().ok();
     }
     let seed = player.get("player_id").stringify().to_variant().hash_u32();
-    let skin = skin(player, seed)?;
-    let letter = skin.to_string().chars().last()?;
+    let atlas = crate::zz_present::atlas_of(player)?;
+    let letter = atlas.to_string().strip_suffix(".png")?.chars().last()?;
     let index = "abcdefghijklmnopqr".find(letter)?;
     let mut class = try_load::<Script>(LOOK).ok()?;
     let constants = class.get_script_constant_map();

@@ -383,7 +383,7 @@ impl GSSimZzPresent {
         if object(&slot, "fitting").is_none() {
             return 0;
         }
-        fitting_code::code(&self.fittings, arsenal, &slot).unwrap_or_else(|| ask(player))
+        fitting_code::resolve(&self.fittings, arsenal, &slot, &Callable::invalid())
     }
 
     /// `ZzPlayer.held_by_slot` of a mirrored body, asked again when what was dealt or the slot changed.
@@ -392,15 +392,12 @@ impl GSSimZzPresent {
             .get("dealt")
             .try_to::<Array<StringName>>()
             .unwrap_or_default();
-        let ask = |player: &mut Gd<Object>| {
-            let with = [dealt.to_variant(), slot.to_variant()];
-            player
-                .call("held_by_slot", &with)
-                .try_to::<StringName>()
-                .unwrap_or_default()
-        };
         if says_again(player, &["held_by_slot"]) {
-            return ask(player);
+            return crate::zz_client_fx::hands_watch::by_slot(
+                player,
+                &dealt.to_variant(),
+                &slot.to_variant(),
+            );
         }
         let key = player.instance_id();
         if let Some(m) = self.mirrored.borrow().get(&key)
@@ -409,7 +406,11 @@ impl GSSimZzPresent {
         {
             return m.id.clone();
         }
-        let id = ask(player);
+        let id = crate::zz_client_fx::hands_watch::by_slot(
+            player,
+            &dealt.to_variant(),
+            &slot.to_variant(),
+        );
         let seen = Mirrored {
             dealt: dealt.duplicate_shallow(),
             slot,

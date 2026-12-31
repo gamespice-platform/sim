@@ -312,21 +312,8 @@ fn limbs(horde: &Obj, body: &mut Obj, def: &Obj) {
     let kind = def.get("id");
     let max = num(def, "max_health");
     let variant = int(body, "variant");
-    let defs = if let Some(defs) = dict(&class, "_configured_by_kind")
-        .get(&kind)
-        .and_then(|v| v.try_to::<VarDictionary>().ok())
-    {
-        defs.duplicate_deep()
-    } else {
-        class
-            .call("defs_for", vslice![kind, max])
-            .try_to::<VarDictionary>()
-            .unwrap_or_default()
-    };
-    if defs.is_empty() {
-        return;
-    }
-
+    #[cfg(feature = "npc_limbs")]
+    let defs = crate::npc_limbs::configured(&class, &kind.to());
     #[cfg(feature = "npc_limbs")]
     let Some(mut script) = script(horde, "ZombieLimbs") else {
         return;

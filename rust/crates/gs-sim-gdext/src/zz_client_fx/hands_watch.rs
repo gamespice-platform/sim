@@ -102,16 +102,12 @@ impl Seen {
 }
 
 fn weapon(id: &StringName) -> Option<Obj> {
-    let mut script = godot::tools::try_load::<Script>("res://game/zz_weapons.gd").ok()?;
-    let mut rows = script.get("_by_id").to::<VarDictionary>();
-    if rows.is_empty() {
-        script.call("all_defs", &[]);
-        rows = script.get("_by_id").to()
-    }
+    let script = godot::tools::try_load::<Script>("res://game/zz_weapons.gd").ok()?;
+    let rows = script.get("_by_id").to::<VarDictionary>();
     object(rows.get(id)?)
 }
 
-fn by_slot(player: &Obj, dealt: &Variant, slot: &Variant) -> StringName {
+pub(crate) fn by_slot(player: &Obj, dealt: &Variant, slot: &Variant) -> StringName {
     if says_again(player, &["held_by_slot"]) {
         return player
             .clone()

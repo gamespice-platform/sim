@@ -104,13 +104,9 @@ fn enter(world: &mut Obj, key: i64, kind: StringName, variant: i64, body: Option
     body.add_child(&view);
     crate::zz::view::build::build(&mut view, &kind, variant);
     #[cfg(feature = "npc_limbs")]
-    if let Some(mut limbs) = floor::script(world, "ZzZombieLimbs") {
+    if let Some(limbs) = floor::script(world, "ZzZombieLimbs") {
         if body.get("limbs").is_nil() {
-            let defs = dict(&limbs, "_configured_by_kind")
-                .get(&kind)
-                .and_then(|v| v.try_to::<VarDictionary>().ok())
-                .map(|d| d.duplicate_deep())
-                .unwrap_or_else(|| limbs.call("defs_for", vslice![kind, 0.]).to());
+            let defs = crate::npc_limbs::configured(&limbs, &kind);
             if let Some(view_class) = floor::script(world, "ZzZombieView")
                 && let Some(mut class) = limbs
                     .clone()
