@@ -25,7 +25,7 @@ mod receive;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
 mod rewind;
 #[cfg(all(feature = "motor", feature = "players"))]
-mod ride_watch;
+pub(crate) mod ride_watch;
 #[cfg(feature = "motor")]
 pub(crate) mod send;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]

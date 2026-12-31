@@ -47,7 +47,7 @@ mod player_row;
 mod players_call;
 pub(crate) mod posture;
 pub(crate) mod probe;
-mod rides;
+pub(crate) mod rides;
 mod roles;
 pub(crate) mod roster_passes;
 mod side_bits;

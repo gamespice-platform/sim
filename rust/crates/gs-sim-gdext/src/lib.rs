@@ -989,6 +989,7 @@ mod stir;
 mod support_hand;
 #[cfg(all(feature = "motor", feature = "surf_cache"))]
 mod surf_ahead;
+mod surf_book;
 #[cfg(feature = "surf_cache")]
 mod surf_cache;
 #[cfg(all(feature = "motor", feature = "surf_cache"))]

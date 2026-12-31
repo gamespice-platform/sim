@@ -224,11 +224,7 @@ impl Turn {
         let ids = roster_ids(game);
         let count = ids.call("size", &[]);
         let surfing = object(game, "surf_rides").is_some_and(|rides| {
-            object(&rides, "_native").is_some_and(|mut native| {
-                native
-                    .call("begin_tick", &[rides.to_variant()])
-                    .booleanize()
-            })
+            super::rides::native(&rides).is_some_and(|native| native.bind().begin_tick(rides))
         });
         game.set("_surf_after", &surfing.to_variant());
         let mut rows = game.get("_batch_rows").try_to::<PackedInt32Array>().ok()?;

@@ -38,7 +38,6 @@ static HOOKS: Stock = Stock::new(
 
 names!(Names {
     advance,
-    advances = "_advances",
     ahead_ok = "_ahead_ok",
     ahead_sim = "_ahead_sim",
     check_name = "_check",
@@ -111,20 +110,8 @@ impl GSSimSurfHooks {
 
     /// `GSBotSurfPilot.action`: this tick's action, from the native pilot while it has an answer.
     #[func]
-    fn act(&self, mut pilot: Gd<Object>, state: Variant) -> i64 {
-        crate::calls::hit("GSSimSurfHooks.act");
-        NAMES.with(|k| {
-            if !read::<bool>(&pilot, &k.drive_asked) {
-                open(k, &mut pilot);
-            }
-            if let Some(action) = driven(k, &mut pilot, &state) {
-                return action;
-            }
-            if read::<bool>(&pilot, &k.scripted) {
-                return turn(k, &mut pilot, &state);
-            }
-            pilot.call(&k.policy, &[state]).try_to().unwrap_or(0)
-        })
+    fn act(&self, pilot: Gd<Object>, state: Variant) -> i64 {
+        action(pilot, state)
     }
 
     /// `GSBotSurfPilot._run`: a simulated state run on, `first` held its next `held` ticks. Returns the ticks run.
@@ -177,6 +164,41 @@ impl GSSimSurfHooks {
     }
 }
 
+pub(crate) fn action(mut pilot: Gd<Object>, state: Variant) -> i64 {
+    crate::calls::hit("GSSimSurfHooks.act");
+    NAMES.with(|k| {
+        if !read::<bool>(&pilot, &k.drive_asked) {
+            open(k, &mut pilot);
+        }
+        if let Some(action) = driven(k, &mut pilot, &state) {
+            return action;
+        }
+        if read::<bool>(&pilot, &k.scripted) {
+            return turn(k, &mut pilot, &state);
+        }
+        #[cfg(feature = "surf_cache")]
+        if let Ok(index) = pilot
+            .get(&k.index)
+            .try_to::<Gd<crate::surf_cache::GSSimSurfCache>>()
+            && let Ok(state) = state.try_to::<Gd<Object>>()
+        {
+            let position = state.get("position").try_to().unwrap_or_default();
+            let velocity = state.get("velocity").try_to().unwrap_or_default();
+            let at = index.bind().nearest(position, velocity);
+            let entries = pilot
+                .get("entries")
+                .try_to::<PackedFloat32Array>()
+                .unwrap_or_default();
+            return if at < 0 {
+                0
+            } else {
+                entries.get(at as usize * 7 + 6).unwrap_or_default() as i64
+            };
+        }
+        0
+    })
+}
+
 fn open(k: &Names, pilot: &mut Gd<Object>) {
     write(pilot, &k.drive_asked, true);
     let scripted = HOOKS.own(pilot) != 0;
@@ -186,7 +208,7 @@ fn open(k: &Names, pilot: &mut Gd<Object>) {
     if scripted || sim_value.is_nil() || index.is_nil() {
         return;
     }
-    if !pilot.call(&k.advances, &[]).booleanize() {
+    if !advances(k, pilot, &sim_value) {
         return;
     }
     let Ok(mut sim) = sim_value.try_to::<Gd<Object>>() else {
@@ -312,7 +334,17 @@ fn advances(k: &Names, pilot: &mut Gd<Object>, sim: &Variant) -> bool {
     if pilot.get(&k.ahead_sim) == *sim {
         return read(pilot, &k.ahead_ok);
     }
-    pilot.call(&k.advances, &[]).booleanize()
+    let ok = sim
+        .try_to::<Gd<Object>>()
+        .is_ok_and(|sim| sim.has_method("advance"))
+        && pilot
+            .get(&k.index)
+            .try_to::<Gd<Object>>()
+            .is_ok_and(|index| index.has_method("set_moves"))
+        && HOOKS.own(pilot) == 0;
+    pilot.set(&k.ahead_sim, sim);
+    write(pilot, &k.ahead_ok, ok);
+    ok
 }
 
 /// `run`, or the subclass's own `_run`.

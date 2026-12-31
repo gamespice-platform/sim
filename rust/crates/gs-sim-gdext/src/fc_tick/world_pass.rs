@@ -187,9 +187,9 @@ fn rest(probe: &mut Probe, game: &Gd<Object>, tick: &Variant, dt: &[Variant]) {
         probe.lap("st_apply", lap);
     }
     if let Some(rides) = object(game, "surf_rides")
-        && let Some(mut native) = object(&rides, "_native")
+        && let Some(native) = super::rides::native(&rides)
     {
-        native.call("process", &[rides.to_variant(), dt[0].clone()]);
+        native.bind().process(rides, float(&dt[0]));
     }
     if let Some(stats) = object(game, "demo_stats") {
         write_demo_stats(stats, float(&dt[0]));

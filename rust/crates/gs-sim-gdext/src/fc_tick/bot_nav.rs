@@ -125,7 +125,7 @@ impl GSSimFcBotNav {
 
     /// The mesh of an imported map, its bake started on the first ask; null on a built-in map.
     #[func]
-    fn nav(&self, world: Gd<Object>) -> Option<Gd<Object>> {
+    pub(super) fn nav(&self, world: Gd<Object>) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimFcBotNav.nav");
         NAMES.with(|k| self.nav_of(k, &world))
     }
@@ -149,7 +149,7 @@ impl GSSimFcBotNav {
 
     /// Starts the bake and steps the join; true once the map's edges are all in.
     #[func]
-    fn warm(&self, mut world: Gd<Object>) -> bool {
+    pub(super) fn warm(&self, mut world: Gd<Object>) -> bool {
         crate::calls::hit("GSSimFcBotNav.warm");
         NAMES.with(|k| {
             let Some(nav) = self.nav_of(k, &world) else {

@@ -40,7 +40,7 @@ names!(Keys {
     rides, ride_script, sim_for = "_sim_for", begun, landed, fell, timed_out, pilot_totals,
     veto, course, cache, id,
     // A ride, its mind and the recorder.
-    begin, recording, picked, recorded, decode, ticks, pilot, ride, brain, ride_ended, pick, controller,
+    begin, recording, picked, recorded, decode, ticks, pilot, ride, brain, ride_ended, controller,
 });
 
 thread_local! {
@@ -97,7 +97,7 @@ pub(crate) fn begin(
         // A recording starts at the takeoff the recorder saw (airborne above no island), so the pilot runs up and the
         // recording takes over there.
         if let Some(mut rides) = held::<Object>(surf, &k.rides) {
-            let entry = rides.call(&k.pick, &[edge.get(&k.id)]);
+            let entry = crate::surf_book::pick(&mut rides, read(edge, &k.id)).to_variant();
             if entry.try_to::<AnyDictionary>().is_ok_and(|e| !e.is_empty()) {
                 ride.set_meta(&k.recording, &entry);
             }
@@ -125,6 +125,9 @@ pub(crate) fn take_over(surf: &mut Obj, ride: &mut Obj) {
             write(ride, &k.recorded, data);
         }
         if let Some(rides) = held::<Object>(surf, &k.rides) {
+            static RECORDER: Stock = Stock::new("fc_surf_rides.gd", &["decode"]);
+            let stock = RECORDER.extends(&rides) && RECORDER.own(&rides) == 0;
+            ride.set("fc_recording", &stock.to_variant());
             write(
                 ride,
                 &k.decode,

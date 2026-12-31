@@ -45,7 +45,7 @@ const DOWN: f64 = 0.6;
 
 names!(Keys {
     // The rides'.
-    recorder, nav, map, tick_rate, _poly_index, bounds, pits, canonical, ride_began, ride_dropped, ride_ended,
+    recorder, nav, map, tick_rate, _poly_index, bounds, pits, canonical,
     pit_box = "box",
     // The recorder's.
     _active, take, sample,
@@ -160,7 +160,7 @@ impl GSSimFcRideWatch {
     /// Notes where each of [param ids] in [param players] stands before the tick, which is what its command is judged
     /// from. Bots are never recorded.
     #[func]
-    fn before(&self, ids: AnyArray, players: AnyDictionary) {
+    pub(crate) fn before(&self, ids: AnyArray, players: AnyDictionary) {
         crate::calls::hit("GSSimFcRideWatch.before");
         KEYS.with(|k| {
             let mut tracks = self.tracks.borrow_mut();
@@ -268,9 +268,10 @@ impl GSSimFcRideWatch {
                 .take()
                 .and_then(|kept| kept.state(&state, k))
                 .unwrap_or(state);
-            if !rides
-                .call(&k.ride_began, &[id.to_variant(), from.to_variant()])
-                .booleanize()
+            let native = crate::fc_tick::rides::native(rides)?;
+            if !native
+                .bind()
+                .ride_began(rides.clone(), id, from.to_variant())
             {
                 return Some(());
             }
@@ -347,13 +348,10 @@ impl GSSimFcRideWatch {
         track.settled = 0;
         close(track);
         let far = f64::from(track.from.distance_to(now.at)) >= MIN_RIDE_METRES;
-        let args = [
-            id.to_variant(),
-            track.from_island.to_variant(),
-            to.to_variant(),
-            far.to_variant(),
-        ];
-        rides.call(&k.ride_ended, &args);
+        let native = crate::fc_tick::rides::native(rides)?;
+        native
+            .bind()
+            .ride_ended(rides.clone(), id, track.from_island, to, far);
         track.island = to;
         Some(())
     }
@@ -394,7 +392,9 @@ fn close(track: &mut Track) {
 fn drop_ride(rides: &mut Obj, id: i64, track: &mut Track, reason: &str, k: &Keys) {
     if track.riding {
         close(track);
-        rides.call(&k.ride_dropped, &[id.to_variant(), reason.to_variant()]);
+        if let Some(native) = crate::fc_tick::rides::native(rides) {
+            native.bind().ride_dropped(rides.clone(), id, reason.into());
+        }
     }
 }
 

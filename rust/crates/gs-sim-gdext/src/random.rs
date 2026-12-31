@@ -31,3 +31,12 @@ impl GSSimRandom {
         x as i64
     }
 }
+
+/// GSRandomStream.next_unit with its own key and counter, preserving the stream across callers.
+pub(crate) fn next_unit(stream: &mut Gd<Object>) -> f64 {
+    let key = stream.get("_key").to::<i64>() as u64;
+    let index = stream.get("_counter").to::<i64>();
+    let bits = mix(key ^ mix((index as u64).wrapping_add(GAMMA)));
+    stream.set("_counter", &index.wrapping_add(1).to_variant());
+    (bits >> 11) as f64 / 9_007_199_254_740_992.0
+}

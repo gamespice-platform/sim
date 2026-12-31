@@ -51,6 +51,7 @@ const LANDED_FALL: f64 = 3.0;
 const LANDING_REACH: f64 = 0.6;
 const INF: Vector3 = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
 
+static PILOT: Stock = Stock::new("gs_bot_surf_pilot.gd", &["action"]);
 static RIDE: Stock = Stock::new("gs_bot_surf_ride.gd", &["steer"]);
 static COURSE: Stock = Stock::new("gs_bot_surf_course.gd", &["event_at"]);
 static STATE: Stock = Stock::new("gs_fps_state.gd", &["is_grounded"]);
@@ -100,11 +101,24 @@ fn stock(k: &Keys, ride: &mut Obj, state: &Obj, intent: &mut Obj, tick: i64) -> 
         let Some(mut pilot) = held::<Object>(ride, &k.pilot) else {
             return RIDING;
         };
-        // The pilot plans: the script is entered with nothing of this ride held.
-        let action: i64 = pilot
-            .call(&k.action, &[state.to_variant()])
-            .try_to()
-            .unwrap_or(0);
+        let action = if PILOT.own(&pilot) != 0 || !PILOT.extends(&pilot) {
+            pilot
+                .call(&k.action, &[state.to_variant()])
+                .try_to()
+                .unwrap_or(0)
+        } else {
+            #[cfg(feature = "brain")]
+            {
+                crate::gs_bot::surf_hooks::action(pilot.clone(), state.to_variant())
+            }
+            #[cfg(not(feature = "brain"))]
+            {
+                pilot
+                    .call(&k.action, &[state.to_variant()])
+                    .try_to()
+                    .unwrap_or(0)
+            }
+        };
         let reference: f64 = read(&pilot, &k.reference_yaw);
         legs(k, state, intent, action as usize, reference);
     }
@@ -224,7 +238,7 @@ fn grounded(k: &Keys, state: &Obj) -> bool {
 }
 
 /// The recorded ride's row for this tick, handed to the game's decoder; `false` when nothing was recorded.
-fn replay(k: &Keys, ride: &Obj, state: &Obj, intent: &Obj, ticks: i64) -> bool {
+fn replay(k: &Keys, ride: &Obj, state: &Obj, intent: &mut Obj, ticks: i64) -> bool {
     let Ok(recorded) = ride.get(&k.recorded).try_to::<AnyDictionary>() else {
         return false;
     };
@@ -247,8 +261,15 @@ fn replay(k: &Keys, ride: &Obj, state: &Obj, intent: &Obj, ticks: i64) -> bool {
     }
     let row = (ticks / hold).min(actions.len() as i64 / size - 1);
     let from = (row * size) as usize;
-    let action = PackedFloat32Array::from(&actions.as_slice()[from..from + size as usize]);
-    if let Ok(decode) = ride.get(&k.decode).try_to::<Callable>() {
+    let values = &actions.as_slice()[from..from + size as usize];
+    if ride.get("fc_recording").booleanize() && values.len() >= 4 {
+        write(intent, &k.yaw, f64::from(values[0]));
+        write(intent, &k.stick, Vector2::new(values[1], values[2]));
+        write(intent, &k.jump, values[3] > 0.5);
+        write(intent, &k.crouch, false);
+        write(intent, &k.walk, false);
+    } else if let Ok(decode) = ride.get(&k.decode).try_to::<Callable>() {
+        let action = PackedFloat32Array::from(values);
         decode.call(&[action.to_variant(), state.to_variant(), intent.to_variant()]);
     }
     true

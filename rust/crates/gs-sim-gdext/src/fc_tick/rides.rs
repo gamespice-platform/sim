@@ -21,12 +21,12 @@ impl GSSimFcRides {
     /// Once a tick, before the players' loop: follows the map and the mesh, then answers whether the
     /// rides record.
     #[func]
-    fn begin_tick(&self, mut rides: Gd<Object>) -> bool {
+    pub(crate) fn begin_tick(&self, mut rides: Gd<Object>) -> bool {
         crate::calls::hit("GSSimFcRides.begin_tick");
         if object(&rides, "recorder").is_none() {
             return false;
         }
-        follow(&mut rides, &self.world_for);
+        follow(self, &mut rides, &self.world_for);
         if !is_on(&rides) {
             return false;
         }
@@ -41,7 +41,7 @@ impl GSSimFcRides {
 
     /// Every frame: the recorder writes its queue; a key with new recordings is replayed a slice at a time.
     #[func]
-    fn process(&self, mut rides: Gd<Object>, delta: f64) {
+    pub(crate) fn process(&self, mut rides: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimFcRides.process");
         let Some(mut recorder) = object(&rides, "recorder") else {
             return;
@@ -64,16 +64,21 @@ impl GSSimFcRides {
 
     /// Before any of `ids` simulates a tick: where each stands.
     #[func]
-    fn before_all(&self, rides: Gd<Object>, ids: Variant, players: Variant) {
+    pub(crate) fn before_all(&self, rides: Gd<Object>, ids: Variant, players: Variant) {
         crate::calls::hit("GSSimFcRides.before_all");
-        if let Some(mut watch) = object(&rides, "watch") {
-            watch.call("before", &[ids, players]);
+        #[cfg(all(feature = "players", feature = "present"))]
+        if let Some(watch) = object(&rides, "watch").and_then(|w| {
+            w.try_cast::<crate::fatal_contact::ride_watch::GSSimFcRideWatch>()
+                .ok()
+        }) && let (Ok(ids), Ok(players)) = (ids.try_to(), players.try_to())
+        {
+            watch.bind().before(ids, players);
         }
     }
 
     /// Keys the recorder and the book to `map`, with its mesh.
     #[func]
-    fn set_map(&self, mut rides: Gd<Object>, mut map: Gd<Object>, nav: Variant) {
+    pub(crate) fn set_map(&self, mut rides: Gd<Object>, mut map: Gd<Object>, nav: Variant) {
         crate::calls::hit("GSSimFcRides.set_map");
         rides.set("map", &map.to_variant());
         rides.set("nav", &nav);
@@ -136,12 +141,12 @@ impl GSSimFcRides {
 
     /// Player `id` left an island from the state `from`: whether its ride is being recorded.
     #[func]
-    fn ride_began(&self, mut rides: Gd<Object>, id: i64, from: Variant) -> bool {
+    pub(crate) fn ride_began(&self, mut rides: Gd<Object>, id: i64, from: Variant) -> bool {
         crate::calls::hit("GSSimFcRides.ride_began");
         let Some(mut recorder) = object(&rides, "recorder") else {
             return false;
         };
-        let start = rides.call("encode_state", &[from]);
+        let start = encode_state(&from);
         let begun = recorder.call(
             "begin",
             &[id.to_variant(), "ride".to_variant(), "".to_variant(), start],
@@ -155,7 +160,7 @@ impl GSSimFcRides {
 
     /// Player `id`'s ride came to nothing.
     #[func]
-    fn ride_dropped(&self, mut rides: Gd<Object>, id: i64, reason: GString) {
+    pub(crate) fn ride_dropped(&self, mut rides: Gd<Object>, id: i64, reason: GString) {
         crate::calls::hit("GSSimFcRides.ride_dropped");
         cancel(&rides, id);
         discard(&mut rides, reason);
@@ -163,7 +168,7 @@ impl GSSimFcRides {
 
     /// Player `id` came to rest on floor `to` after a ride from floor `from`.
     #[func]
-    fn ride_ended(&self, mut rides: Gd<Object>, id: i64, from: i64, to: i64, far: bool) {
+    pub(crate) fn ride_ended(&self, mut rides: Gd<Object>, id: i64, from: i64, to: i64, far: bool) {
         crate::calls::hit("GSSimFcRides.ride_ended");
         if to == from || !far {
             cancel(&rides, id);
@@ -232,7 +237,7 @@ fn discard(rides: &mut Gd<Object>, reason: GString) {
 }
 
 /// The game's map and the bots' mesh, and the recorded rides handed to the bots once the surf cache is linked.
-fn follow(rides: &mut Gd<Object>, world_for: &Callable) {
+fn follow(driver: &GSSimFcRides, rides: &mut Gd<Object>, world_for: &Callable) {
     let Some(game) = object(rides, "game") else {
         return;
     };
@@ -254,7 +259,12 @@ fn follow(rides: &mut Gd<Object>, world_for: &Callable) {
     let baked = object(&world, "_nav_map")
         .filter(|of| of.instance_id() == map.instance_id())
         .and_then(|_| object(&world, "_nav"));
-    let asked = || super::as_object(&world.call("nav_for_rides", &[]));
+    let ways =
+        object(&world, "_ways").and_then(|w| w.try_cast::<super::bot_nav::GSSimFcBotNav>().ok());
+    let asked = || {
+        ways.as_ref()
+            .and_then(|ways| ways.bind().nav(world.clone()))
+    };
     let Some(mesh) = baked.or_else(asked) else {
         return;
     };
@@ -262,17 +272,63 @@ fn follow(rides: &mut Gd<Object>, world_for: &Callable) {
         object(rides, name).is_some_and(|held| held.instance_id() == other.instance_id())
     };
     if !same("nav", &mesh) || !same("map", &map) {
-        rides.call("set_map", &[map.to_variant(), mesh.to_variant()]);
+        driver.set_map(rides.clone(), map.clone(), mesh.to_variant());
     }
     // warm() is false while the edge search is still sliced, when the surf is not loaded yet.
     if !rides.get("_attached").booleanize()
         && mesh_ready(&mesh)
-        && world.call("warm", &[]).booleanize()
+        && ways.is_some_and(|ways| ways.bind().warm(world.clone()))
     {
         rides.set("_attached", &true.to_variant());
-        if let Some(mut surf) = super::as_object(&world.call("surf_for_map", &[])) {
+        if let Some(mut surf) = super::as_object(&super::bot_world::pilot(&mut world)) {
             surf.set("rides", &rides.to_variant());
             rides.call("attach_surf", &[surf.to_variant()]);
         }
     }
+}
+
+pub(crate) fn native(rides: &Gd<Object>) -> Option<Gd<GSSimFcRides>> {
+    object(rides, "_native")?.try_cast().ok()
+}
+
+fn encode_state(from: &Variant) -> Variant {
+    let Ok(state) = from.try_to::<Gd<Object>>() else {
+        return Variant::nil();
+    };
+    let mut out = VarDictionary::new();
+    for property in state.get_property_list().iter_shared() {
+        let usage = property
+            .get("usage")
+            .and_then(|v| v.try_to::<i64>().ok())
+            .unwrap_or_default();
+        if usage & 4096 == 0 {
+            continue;
+        }
+        let Some(name) = property
+            .get("name")
+            .and_then(|v| v.try_to::<StringName>().ok())
+        else {
+            continue;
+        };
+        if name.to_string().starts_with('_') {
+            continue;
+        }
+        let value = state.get(&name);
+        let plain = if let Ok(v) = value.try_to::<Vector3>() {
+            varray![v.x, v.y, v.z].to_variant()
+        } else if let Ok(v) = value.try_to::<StringName>() {
+            GString::from(&v).to_variant()
+        } else if let Ok(array) = value.try_to::<godot::builtin::AnyArray>() {
+            array
+                .iter_shared()
+                .filter_map(|v| v.try_to::<Vector2i>().ok())
+                .map(|v| varray![v.x, v.y].to_variant())
+                .collect::<VarArray>()
+                .to_variant()
+        } else {
+            value
+        };
+        out.set(&name, &plain);
+    }
+    out.to_variant()
 }

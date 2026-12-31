@@ -849,9 +849,12 @@ impl GSSimFcLate {
         let rows = fill.call("rows", &[]);
         game.set("_batch_rows", &rows);
         if game.get("_pc_surfing").booleanize()
-            && let Some(mut rides) = object(&game, "surf_rides")
+            && let Some(rides) = object(&game, "surf_rides")
+            && let Some(native) = super::rides::native(&rides)
         {
-            rides.call("before_all", &[ids.clone(), players.clone()]);
+            native
+                .bind()
+                .before_all(rides, ids.clone(), players.clone());
         }
         let Some(mut pre) = object(&game, "_volume_pre") else {
             return;

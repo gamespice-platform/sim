@@ -155,7 +155,7 @@ impl GSSimSurfCache {
 
     /// The index of the entry nearest a state, or -1 with no entries.
     #[func]
-    fn nearest(&self, position: Vector3, velocity: Vector3) -> i64 {
+    pub(crate) fn nearest(&self, position: Vector3, velocity: Vector3) -> i64 {
         crate::calls::hit("GSSimSurfCache.nearest");
         let p = Vec3::new(position.x, position.y, position.z);
         let v = Vec3::new(velocity.x, velocity.y, velocity.z);
