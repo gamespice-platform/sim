@@ -14,6 +14,7 @@ use crate::any_dict::element;
 use crate::assists::{GSSimAssists, Who};
 use crate::names::names;
 use crate::stat_tally::GSSimStatTally;
+use crate::stock::Stock;
 
 names!(K {
     attacker,
@@ -239,8 +240,17 @@ impl Filing {
     /// The tracker's script takes the reading and gives the totals their starts; what it keeps is kept here too.
     fn cold(&mut self, cell: &Cell, stat: &StringName, value: f64) -> bool {
         let key = self.who.key.to_variant();
-        self.host
-            .call(&k(|k| k._open.clone()), &[key.clone(), self.id.clone()]);
+        if !FEED.extends(&self.host)
+            || FEED.own(&self.host) & 2 != 0
+            || !self
+                .tracker
+                .get("_players")
+                .to::<VarDictionary>()
+                .contains_key(&key)
+        {
+            self.host
+                .call(&k(|k| k._open.clone()), &[key.clone(), self.id.clone()]);
+        }
         let tag = cell.tag().to_variant();
         let dims = cell.dims();
         let filed = crate::stat_tally::tracker::later(
@@ -329,6 +339,8 @@ impl Filing {
     }
 }
 
+static FEED: Stock = Stock::new("gs_stats_event_feed.gd", &["_key", "_open", "actor"]);
+
 /// The tracker the feed's script files with, while there is one.
 fn tracker_of(host: &Gd<Object>) -> Option<Gd<Object>> {
     object(&host.get(&k(|k| k.tracker.clone()))).filter(|t| t.is_instance_valid())
@@ -342,9 +354,17 @@ fn person(this: &Gd<GSSimStatFeed>, host: &Gd<Object>, id: &Variant) -> Option<P
     if let Some(known) = number.and_then(|n| this.bind().people.get(&n).cloned()) {
         return Some(known);
     }
-    let said = host
-        .clone()
-        .call(&k(|k| k._key.clone()), std::slice::from_ref(id));
+    let said = if FEED.extends(host) && FEED.own(host) & 1 == 0 {
+        let callback = host.get("key_of").to::<Callable>();
+        if callback.is_valid() {
+            callback.call(std::slice::from_ref(id))
+        } else {
+            id.stringify().to_variant()
+        }
+    } else {
+        host.clone()
+            .call(&k(|k| k._key.clone()), std::slice::from_ref(id))
+    };
     let asked = host.get(&k(|k| k.is_bot.clone())).try_to::<Callable>();
     let who = Person {
         key: name_of(&said),

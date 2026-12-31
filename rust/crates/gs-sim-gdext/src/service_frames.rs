@@ -1,3 +1,4 @@
+pub(crate) mod achievements;
 mod clocks;
 mod deploy;
 mod issuer;

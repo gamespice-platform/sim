@@ -38,7 +38,7 @@ fn dict(owner: &Obj, field: &str) -> AnyDictionary {
         .try_to()
         .unwrap_or_else(|_| crate::any_dict::no_dict())
 }
-fn stat(schema: &mut Obj, id: &StringName) -> Option<Obj> {
+pub(super) fn stat(schema: &mut Obj, id: &StringName) -> Option<Obj> {
     if !SCHEMA.extends(schema) || SCHEMA.own(schema) != 0 {
         return schema.call("find", vslice![id]).try_to().ok();
     }

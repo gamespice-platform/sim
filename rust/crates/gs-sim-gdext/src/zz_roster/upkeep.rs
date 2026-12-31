@@ -103,6 +103,9 @@ pub(super) fn play(played: Option<&mut Played>, row: &Row, delta: f64) {
         let pending = held + delta;
         played.pending.set(&row.id, pending);
         if pending >= FLUSH {
+            #[cfg(all(feature = "figure", feature = "present", feature = "volumes"))]
+            crate::zz::progress::flush(&mut played.progress, &row.id);
+            #[cfg(not(all(feature = "figure", feature = "present", feature = "volumes")))]
             played
                 .progress
                 .call("flush_playtime", std::slice::from_ref(&row.id));

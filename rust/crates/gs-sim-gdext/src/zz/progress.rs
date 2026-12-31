@@ -22,6 +22,7 @@ static PROGRESS: Stock = Stock::new(
         "publish_rank",
         "_begin_for",
         "_key",
+        "flush_playtime",
     ],
 );
 static POINTS: Stock = Stock::new("gs_stats_points.gd", &["award"]);
@@ -42,7 +43,7 @@ const CALLS: [&str; 6] = [
     "on_box",
 ];
 
-fn key(progress: &mut Obj, id: &Variant) -> Option<StringName> {
+pub(crate) fn key(progress: &mut Obj, id: &Variant) -> Option<StringName> {
     let mut stats = obj(progress, "stats")?;
     let player = dict(progress, "players").get(id)?.try_to::<Obj>().ok()?;
     if flag(&player, "is_bot") {
@@ -54,7 +55,7 @@ fn key(progress: &mut Obj, id: &Variant) -> Option<StringName> {
             .try_to()
             .ok();
     }
-    let mut keys = dict(progress, "_keys");
+    let mut keys = progress.get("_keys").to::<VarDictionary>();
     let key = if let Some(key) = keys.get(id) {
         key.to::<StringName>()
     } else {
@@ -67,9 +68,12 @@ fn key(progress: &mut Obj, id: &Variant) -> Option<StringName> {
             }
         }
         keys.set(id, &key);
-        dict(progress, "_ids").set(&key, id);
+        progress.get("_ids").to::<VarDictionary>().set(&key, id);
         if key.to_variant() == *id {
-            dict(progress, "_unkept").set(&key, true);
+            progress
+                .get("_unkept")
+                .to::<Dictionary<StringName, bool>>()
+                .set(&key, true);
         }
         key
     };
@@ -84,15 +88,30 @@ fn key(progress: &mut Obj, id: &Variant) -> Option<StringName> {
 }
 
 fn record(progress: &mut Obj, id: &Variant, stat: &str) {
-    let stat = StringName::from(stat);
+    file(progress, id, StringName::from(stat), 1.)
+}
+
+fn file(progress: &mut Obj, id: &Variant, stat: StringName, amount: f64) {
     if !PROGRESS.extends(progress) || PROGRESS.own(progress) & 128 != 0 {
-        progress.call("record", vslice![id, stat]);
+        progress.call("record", vslice![id, stat, amount]);
         return;
     }
     if let Some(key) = key(progress, id)
         && let Some(mut stats) = obj(progress, "stats")
     {
-        stats.call("record", vslice![key, stat, 1.0]);
+        #[cfg(feature = "rank")]
+        if crate::stat_tally::tracker::record(
+            &mut stats,
+            &key,
+            &stat,
+            amount,
+            &VarDictionary::new(),
+        )
+        .is_some()
+        {
+            return;
+        }
+        stats.call("record", vslice![key, stat, amount]);
     }
 }
 
@@ -105,6 +124,13 @@ fn publish(progress: &mut Obj, id: &Variant) {
         return;
     };
     if let Some(key) = key(progress, id) {
+        #[cfg(feature = "rank")]
+        if let Some(session) = crate::stat_tally::tracker::session(&mut stats, &key)
+            && crate::stat_tally::rank::publish(&mut rank, id, &session, obj(&stats, "schema"))
+                .is_some()
+        {
+            return;
+        }
         let values = stats.call("session_values", vslice![key]);
         rank.call("publish_lifetime", vslice![id, values, stats.get("schema")]);
     }
@@ -127,7 +153,7 @@ fn award(progress: &Obj, id: &Variant, source: &str, scale: f64) {
     if amount <= 0 {
         return;
     }
-    let mut totals = dict(&points, "totals");
+    let mut totals = points.get("totals").to::<VarDictionary>();
     let total = totals.get(id).map_or(0, |v| v.to::<i64>()) + amount;
     totals.set(id, total);
     let record = points.get("record_fn").to::<Callable>();
@@ -135,6 +161,44 @@ fn award(progress: &Obj, id: &Variant, source: &str, scale: f64) {
         record.call(vslice![id, points.get("stat_id"), amount as f64]);
     }
     points.emit_signal("awarded", vslice![id, source, amount, total]);
+}
+
+pub(crate) fn flush(progress: &mut Obj, id: &Variant) {
+    if !PROGRESS.extends(progress) || PROGRESS.own(progress) & 2048 != 0 {
+        progress.call("flush_playtime", vslice![id]);
+        return;
+    }
+    let Some(mut tracker) = obj(progress, "achievements") else {
+        return;
+    };
+    let Some(key) = key(progress, id) else { return };
+    let name = GString::from(&key);
+    let Some(held) = dict(&tracker, "_players")
+        .get(&name)
+        .and_then(|v| v.try_to::<Obj>().ok())
+    else {
+        return;
+    };
+    let mut pending = progress.get("_playtime_pending").to::<VarDictionary>();
+    let dt = pending.get(id).map_or(0., |v| float(&v));
+    let seconds = dict(&held, "values")
+        .get("zz.seconds_played")
+        .map_or(0., |v| float(&v));
+    pending.set(id, 0.);
+    if crate::service_frames::achievements::set_value(
+        &mut tracker,
+        &name,
+        &StringName::from("zz.seconds_played"),
+        seconds + dt,
+    )
+    .is_some()
+    {
+        return;
+    }
+    tracker.call(
+        "set_value",
+        vslice![name, StringName::from("zz.seconds_played"), seconds + dt],
+    );
 }
 
 pub(super) fn survived(progress: &mut Obj, id: &Variant, hold: bool) {
@@ -194,7 +258,7 @@ fn zombie(progress: &mut Obj, id: &Variant, kind: &StringName, head: bool) {
     match kind.as_str() {
         "common" => {
             record(progress, id, "zz.commons_killed");
-            let mut kills = dict(progress, "_map_kills");
+            let mut kills = progress.get("_map_kills").to::<VarDictionary>();
             let count = kills.get(id).map_or(0, |v| v.to::<i64>());
             kills.set(id, count + 1);
         }
@@ -213,6 +277,51 @@ fn zombie(progress: &mut Obj, id: &Variant, kind: &StringName, head: bool) {
 
 #[godot_api(secondary)]
 impl GSSimZzTick {
+    #[func]
+    fn file_stat(id: Variant, stat: StringName, value: f64, mut progress: Obj) {
+        file(&mut progress, &id, stat, value)
+    }
+    #[func]
+    fn progress_key(id: Variant, mut progress: Obj) -> StringName {
+        key(&mut progress, &id).unwrap_or_default()
+    }
+    #[func]
+    fn progress_entity(id: Variant, mut progress: Obj) -> StringName {
+        let callback = progress.get("player_of_entity").to::<Callable>();
+        let who = if callback.is_valid() {
+            callback.call(vslice![id]).to::<StringName>()
+        } else {
+            StringName::from(&id.stringify())
+        };
+        if who.is_empty() {
+            return StringName::from(format!("npc:{id}").as_str());
+        }
+        key(&mut progress, &who.to_variant()).unwrap_or_default()
+    }
+    #[func]
+    fn progress_player(entity: i64, mut game: Obj) -> StringName {
+        crate::zz_asks::player_for_entity(&mut game, entity)
+            .map_or_else(StringName::new, |body| body.get("player_id").to())
+    }
+    #[func]
+    fn achievement_unlocked(player: GString, entry: Obj, mut progress: Obj) {
+        let id = StringName::from(&player);
+        let who = dict(&progress, "_ids")
+            .get(&id)
+            .unwrap_or_else(|| id.to_variant());
+        progress.emit_signal(
+            "earned",
+            vslice![who, entry.get("display_name"), entry.get("points")],
+        );
+    }
+    #[func]
+    fn progress_earned(id: StringName, title: GString, points: i64, mut game: Obj) {
+        game.emit_signal("achievement_earned", vslice![id, title, points]);
+    }
+    #[func]
+    fn flush_progress(mut progress: Obj, id: StringName) {
+        flush(&mut progress, &id.to_variant())
+    }
     #[func]
     fn player_progress(mut progress: Obj, id: StringName, action: i64) {
         if (0..STATS.len() as i64).contains(&action) {
