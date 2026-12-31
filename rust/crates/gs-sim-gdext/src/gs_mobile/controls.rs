@@ -10,6 +10,7 @@ use godot::classes::{Control, InputEvent, InputEventScreenDrag, InputEventScreen
 use godot::prelude::*;
 mod draw;
 mod input;
+mod sensors;
 pub(crate) use draw::draw;
 pub(crate) use input::input;
 type Obj = Gd<Object>;
@@ -261,6 +262,10 @@ pub struct GSSimMobileControls {}
 
 #[godot_api]
 impl GSSimMobileControls {
+    #[func]
+    fn menu_hit(at: Vector2, button: Gd<Control>) -> bool {
+        button.is_visible() && button.get_global_rect().contains_point(at)
+    }
     #[func]
     fn takes(controls: Obj, event: Gd<InputEvent>) -> bool {
         flag(&controls, "touch")

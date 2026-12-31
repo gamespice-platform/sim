@@ -169,15 +169,14 @@ pub(super) fn lines(p: &mut Piece, draw: bool) -> Rect2 {
 pub(super) fn touch(p: &mut Piece, draw: bool) -> Rect2 {
     let mut rect = Rect2::default();
     let scale = n(p, "button_scale");
-    let corner = p.get_size() - Vector2::ONE * n(p, "margin");
     let fingers = p.get("_fingers").to::<VarDictionary>();
     let hooks = TOUCH.own(p);
     for button in p.get("_buttons").to::<Array<VarDictionary>>().iter_shared() {
         let id = button.at("id");
-        let c = if hooks & 2 != 0 {
+        let c = if hooks & 2 != 0 && !super::touch::native_centre(p) {
             p.call("_centre", vslice![button]).to::<Vector2>()
         } else {
-            corner - button.at("offset").to::<Vector2>() * scale
+            super::touch::centre(p, &button)
         };
         let r = crate::game_frame::float(&button.at("radius")) as f32 * scale;
         let box_ = Rect2::new(c - Vector2::ONE * r, Vector2::ONE * r * 2.);
