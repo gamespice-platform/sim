@@ -5,7 +5,57 @@
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
-use super::hazards::{field, number, table};
+use super::hazards::{field, number, real, table, whole};
+use crate::stock::Stock;
+static TURRETS: Stock = Stock::new("zz_turrets.gd", &["shoot", "_hit", "remove"]);
+static SENTRY: Stock = Stock::new("gs_sentry.gd", &["muzzle"]);
+
+fn shoot(
+    owner: &mut Gd<Object>,
+    game: &Gd<Object>,
+    id: Variant,
+    entity: i64,
+    at: Vector3,
+    muzzle: Vector3,
+    sentry: &mut Gd<Object>,
+) {
+    if !TURRETS.extends(owner) || TURRETS.own(owner) & 1 != 0 {
+        owner.call("shoot", vslice![id, entity, at]);
+        return;
+    }
+    let Some(row) = table(owner, "turrets")
+        .get(&id)
+        .and_then(|row| row.try_to::<VarDictionary>().ok())
+    else {
+        return;
+    };
+    if TURRETS.own(owner) & 2 != 0 {
+        owner.call("_hit", vslice![row, entity, at]);
+    } else if let Some(mut combat) = object(game.get("combat")) {
+        let kind = crate::gs_combat::direct::kind(&mut combat, "strike".into());
+        if let Some(mut hit) = crate::gs_combat::direct::make(
+            whole(&row, "owner"),
+            entity,
+            real(&row, "damage", 0.),
+            kind,
+        ) {
+            let from = if SENTRY.own(sentry) != 0 {
+                sentry.call("muzzle", &[]).to()
+            } else {
+                muzzle
+            };
+            hit.set("point", &at.to_variant());
+            hit.set("direction", &(at - from).normalized_or_zero().to_variant());
+            hit.set(
+                "tick",
+                &((crate::zz_asks::now(game) * field(game, "tick_rate")) as i64).to_variant(),
+            );
+            hit.set("weapon_id", &StringName::from("turret").to_variant());
+            crate::gs_combat::direct::apply(&mut combat, hit);
+        }
+    }
+    owner.emit_signal("fired", vslice![id, at]);
+}
 use crate::sight::{GSSimSightRay, SightQuery};
 use crate::zz_survivor::{object, read};
 
@@ -29,7 +79,7 @@ impl GSSimZzTurrets {
     #[func]
     pub(crate) fn tick(&mut self, mut owner: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimZzTurrets.tick");
-        let turrets = table(&owner, "turrets");
+        let mut turrets = table(&owner, "turrets");
         if turrets.is_empty() {
             return;
         }
@@ -41,7 +91,20 @@ impl GSSimZzTurrets {
             .or_else(|| object(owner.call("_cfg", &[])))
             .map_or(0.0, |config| field(&config, "turret_chest_height"));
         let chest = Vector3::new(0.0, chest as f32, 0.0);
-        let horde = object(game.get("horde"));
+        let mut horde = object(game.get("horde"));
+        #[cfg(all(
+            feature = "survivors",
+            feature = "brain",
+            feature = "threat",
+            feature = "seek"
+        ))]
+        let ray = super::bots::wall_ray(&game);
+        #[cfg(not(all(
+            feature = "survivors",
+            feature = "brain",
+            feature = "threat",
+            feature = "seek"
+        )))]
         let ray = game
             .call("wall_ray", &[])
             .try_to::<Gd<GSSimSightRay>>()
@@ -60,7 +123,11 @@ impl GSSimZzTurrets {
             let lifetime = field(&sentry, "lifetime");
             let ammo = read::<i64>(&sentry, "ammo");
             if (lifetime > 0.0 && now - field(&sentry, "born") >= lifetime) || ammo == 0 {
-                owner.call("remove", &[id]);
+                if !TURRETS.extends(&owner) || TURRETS.own(&owner) & 4 != 0 {
+                    owner.call("remove", &[id]);
+                } else if turrets.remove(&id).is_some() {
+                    owner.emit_signal("ended", &[id]);
+                }
                 continue;
             }
             let place = read::<Vector3>(&sentry, "position");
@@ -68,11 +135,15 @@ impl GSSimZzTurrets {
             let reach = field(&sentry, "reach");
             let least = field(&sentry, "min_range");
             let mut marks = Vec::new();
-            if let Some(horde) = &horde {
-                let near = horde
-                    .clone()
-                    .call("zombies_near", &[place.to_variant(), reach.to_variant()]);
-                marks = within(&near, chest, muzzle, least as f32, reach as f32);
+            if let Some(horde) = &mut horde {
+                let near = crate::zz_asks::zombies_near(horde, place, reach);
+                marks = within(
+                    &near.to_variant(),
+                    chest,
+                    muzzle,
+                    least as f32,
+                    reach as f32,
+                );
             }
             let held = read::<i64>(&sentry, "target_id");
             let picked = self.pick(&marks, held, muzzle, &mut game, ray.as_ref());
@@ -106,7 +177,7 @@ impl GSSimZzTurrets {
             if ammo > 0 {
                 sentry.set("ammo", &(ammo - 1).to_variant());
             }
-            owner.call("shoot", &[id, entity.to_variant(), at.to_variant()]);
+            shoot(&mut owner, &game, id, entity, at, muzzle, &mut sentry);
         }
     }
 }
@@ -123,12 +194,10 @@ impl GSSimZzTurrets {
     ) -> Option<(i64, Vector3)> {
         let entities = object(game.get("entities"))?;
         let entity = |mark: &Mark| -> i64 {
-            let node = mark.npc.get("node");
-            if object(node.clone()).is_none() {
+            let Some(node) = object(mark.npc.get("node")) else {
                 return 0;
-            }
-            let id = entities.clone().call("id_for_node", &[node]);
-            id.try_to::<i64>().unwrap_or(0)
+            };
+            crate::zz_asks::node_id(&mut entities.clone(), &node)
         };
         let ids: Vec<i64> = if held > 0 {
             marks.iter().map(entity).collect()

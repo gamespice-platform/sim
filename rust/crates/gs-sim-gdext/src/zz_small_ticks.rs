@@ -239,7 +239,7 @@ impl GSSimZzSmallTicks {
         }
         let rate = int(&game, "tick_rate").max(1);
         if let Some(mut zones) = obj(&grenades, "zones") {
-            zones.call("tick", &[(1.0 / rate as f64).to_variant()]);
+            crate::gs_weapon::grenade_effects::tick(&mut zones, 1.0 / rate as f64);
         }
         #[cfg(all(feature = "figure", feature = "present"))]
         if !grenades.get("_native").is_nil() {

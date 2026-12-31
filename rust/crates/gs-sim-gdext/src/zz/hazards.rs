@@ -17,6 +17,7 @@ static GAME: Stock = Stock::new(
         "survivors",
         "hazard_damage",
         "burn_zombie",
+        "explode",
     ],
 );
 static HAZARDS: Stock = Stock::new("zz_hazards.gd", &["_occupants", "_victim_key", "_pay"]);
@@ -121,6 +122,413 @@ fn burn_zombie(game: &mut Obj, npc: &Obj, amount: f64) {
     hit.set("tick", &game.get("_tick"));
     hit.set("weapon_id", &fire.to_variant());
     crate::gs_combat::direct::apply(&mut combat, hit);
+}
+
+static GRENADES: Stock = Stock::new(
+    "zz_grenades.gd",
+    &[
+        "_victims_at_large",
+        "_damage",
+        "_go_off",
+        "_apply",
+        "_blind_left",
+    ],
+);
+
+fn grenade_owner(call: &Callable, method: &str, mask: u32) -> Option<Obj> {
+    let owner = call.object()?;
+    if call.get_bound_arguments_count() != 0
+        || call.method_name()? != method
+        || !GRENADES.extends(&owner)
+        || GRENADES.own(&owner) & mask != 0
+    {
+        return None;
+    }
+    Some(owner)
+}
+
+pub(crate) fn grenade_victims(call: &Callable) -> Option<VarArray> {
+    Some(GSSimZombieHazards::victims(grenade_owner(
+        call,
+        "_victims_at_large",
+        1,
+    )?))
+}
+
+pub(crate) fn grenade_damage(
+    call: &Callable,
+    by: i64,
+    to: i64,
+    amount: f64,
+    kind: &Variant,
+    weapon: &StringName,
+) -> bool {
+    let Some(owner) = grenade_owner(call, "_damage", 2) else {
+        return false;
+    };
+    let Some(mut game) = object(owner.get("game")) else {
+        return false;
+    };
+    let Some(mut combat) = object(game.get("combat")) else {
+        return false;
+    };
+    let kind = kind.try_to::<StringName>().map_or_else(
+        |_| kind.clone(),
+        |name| crate::gs_combat::direct::kind(&mut combat, name),
+    );
+    if let Some(mut hit) = crate::gs_combat::direct::make(by, to, amount, kind) {
+        hit.set("tick", &game.get("_tick"));
+        let weapon = if weapon == &StringName::default() {
+            StringName::from("fire")
+        } else {
+            weapon.clone()
+        };
+        hit.set("weapon_id", &weapon.to_variant());
+        if crate::zz_asks::player_for_entity(&mut game, to).is_some() {
+            hit.set(
+                "context",
+                &vdict! {"why"=>StringName::from("hazard")}.to_variant(),
+            );
+        }
+        crate::gs_combat::direct::apply(&mut combat, hit);
+    }
+    true
+}
+
+static PHYS: Stock = Stock::new("zz_phys_props.gd", &["reached", "blast_in", "blast"]);
+static ZONES: Stock = Stock::new("gs_utility_zones.gd", &["detonate"]);
+static PLAYER: Stock = Stock::new("zz_player.gd", &["is_up", "is_pinned", "feet", "heal_real"]);
+
+fn heal(player: &mut Obj, amount: f64) {
+    if !PLAYER.extends(player) || PLAYER.own(player) & 9 != 0 {
+        player.call("heal_real", vslice![amount]);
+        return;
+    }
+    let Some(mut health) = object(player.get("health")) else {
+        return;
+    };
+    if !crate::zz_survivor::is_up(player) || amount <= 0.0 {
+        return;
+    }
+    let max = field(&health, "max_health");
+    let real = crate::zz_survivor::real_health(player);
+    let total = real + amount.min((max - real).max(0.0));
+    let temp = field(player, "temp_health").min((max - total).max(0.0));
+    player.set("temp_health", &temp.to_variant());
+    health.set("health", &(total + temp).to_variant());
+}
+
+fn reached(game: &Obj, phys: &mut Obj, at: Vector3, who: AnyArray, walled: bool) -> AnyArray {
+    if !PHYS.extends(phys) || PHYS.own(phys) & 1 != 0 {
+        return phys.call("reached", vslice![game, at, who, walled]).to();
+    }
+    if !walled || who.is_empty() {
+        return who;
+    }
+    #[cfg(all(
+        feature = "survivors",
+        feature = "brain",
+        feature = "threat",
+        feature = "seek"
+    ))]
+    if let Some(ray) = super::bots::wall_ray(game) {
+        let ray = ray.bind();
+        let visible: VarArray = who
+            .iter_shared()
+            .filter(|v| {
+                let Some(body) = object(v.clone()) else {
+                    return false;
+                };
+                let feet = if PLAYER.extends(&body) {
+                    crate::zz_survivor::feet(&body)
+                } else {
+                    crate::gs_npc_ai::npc::position(&body)
+                };
+                ray.line(at, feet + Vector3::UP)
+            })
+            .collect();
+        return visible.upcast_any_array();
+    }
+    phys.call("reached", vslice![game, at, who, walled]).to()
+}
+
+fn blast(
+    game: &Obj,
+    phys: &mut Obj,
+    at: Vector3,
+    radius: f64,
+    amount: f64,
+    owner: i64,
+    kind: &StringName,
+) {
+    if !PHYS.extends(phys) || PHYS.own(phys) & 2 != 0 {
+        phys.call("blast_in", vslice![game, at, radius, amount, owner, kind]);
+        return;
+    }
+    if PHYS.own(phys) & 4 != 0 {
+        phys.call("blast", vslice![at, radius, amount, owner]);
+    } else if let Some(mut field) = object(phys.get("field"))
+        && read::<bool>(&field, "authoritative")
+    {
+        #[cfg(feature = "prop_field")]
+        if !field.get("_telling").booleanize()
+            && let Ok(mut core) = field
+                .get("_native")
+                .try_to::<Gd<crate::prop_field::GSSimPropField>>()
+        {
+            core.bind_mut().blast(at, radius, amount, 12.0, owner);
+        } else {
+            field.call("blast", vslice![at, radius, amount, 12.0, owner]);
+        }
+        #[cfg(not(feature = "prop_field"))]
+        field.call("blast", vslice![at, radius, amount, 12.0, owner]);
+    }
+    game.clone()
+        .emit_signal("exploded", vslice![at, radius, kind]);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn explode(
+    game: &mut Obj,
+    at: Vector3,
+    radius: f64,
+    amount: f64,
+    owner: i64,
+    kind: StringName,
+    survivor_scale: f64,
+    walled: bool,
+) {
+    if !GAME.extends(game) || GAME.own(game) & 16 != 0 {
+        game.call(
+            "explode",
+            vslice![at, radius, amount, owner, kind, survivor_scale, walled],
+        );
+        return;
+    }
+    let (Some(mut combat), Some(mut phys)) = (
+        object(game.get("combat")),
+        object(game.get("map")).and_then(|map| object(map.get("phys_props"))),
+    ) else {
+        return;
+    };
+    if let Some(mut horde) = object(game.get("horde")) {
+        let near = crate::zz_asks::zombies_near(&mut horde, at, radius);
+        for npc in reached(game, &mut phys, at, near, walled)
+            .iter_shared()
+            .filter_map(object)
+        {
+            let entity = crate::zz_asks::npc_id(game, &mut horde, &npc);
+            let position = crate::gs_npc_ai::npc::position(&npc);
+            let falloff = 1.0 - (f64::from(position.distance_to(at)) / radius).clamp(0.0, 0.9);
+            let blast_kind = crate::gs_combat::direct::kind(&mut combat, "blast".into());
+            let Some(mut hit) =
+                crate::gs_combat::direct::make(owner, entity, amount * falloff, blast_kind)
+            else {
+                continue;
+            };
+            hit.set("point", &position.to_variant());
+            hit.set(
+                "direction",
+                &(position - at).normalized_or_zero().to_variant(),
+            );
+            hit.set("tick", &game.get("_tick"));
+            hit.set("weapon_id", &kind.to_variant());
+            crate::gs_combat::direct::apply(&mut combat, hit);
+        }
+        bang(&mut horde, at, radius);
+    }
+    if survivor_scale > 0.0 {
+        let near = survivors_within(game, at, radius, 3.0);
+        for mut player in reached(game, &mut phys, at, near, walled)
+            .iter_shared()
+            .filter_map(object)
+        {
+            let custom = PLAYER.own(&player);
+            let feet = if custom & 4 != 0 {
+                player.call("feet", &[]).to()
+            } else {
+                crate::zz_survivor::feet(&player)
+            };
+            let falloff = 1.0 - (f64::from(feet.distance_to(at)) / radius).clamp(0.0, 0.9);
+            let blast_kind = crate::gs_combat::direct::kind(&mut combat, "blast".into());
+            let Some(mut hit) = crate::gs_combat::direct::make(
+                0,
+                read(&player, "entity_id"),
+                amount * survivor_scale * falloff,
+                blast_kind,
+            ) else {
+                continue;
+            };
+            hit.set("tick", &game.get("_tick"));
+            hit.set("weapon_id", &kind.to_variant());
+            hit.set(
+                "context",
+                &vdict! {"why"=>StringName::from("hazard")}.to_variant(),
+            );
+            crate::gs_combat::direct::apply(&mut combat, hit);
+            let up = if custom & 1 != 0 {
+                player.call("is_up", &[]).booleanize()
+            } else {
+                crate::zz_survivor::is_up(&player)
+            };
+            let pinned = if custom & 2 != 0 {
+                player.call("is_pinned", &[]).booleanize()
+            } else {
+                crate::zz_survivor::is_pinned(&player)
+            };
+            if up
+                && !pinned
+                && let Some(mut controller) = object(player.get("controller"))
+            {
+                let away = crate::zz_survivor::feet(&player) - at;
+                let sector = (away.x.atan2(-away.z) / std::f32::consts::FRAC_PI_4).round() as i64;
+                let index = if Vector2::new(away.x, away.z).length() < 0.001 {
+                    0
+                } else {
+                    sector.rem_euclid(8)
+                };
+                controller.call(
+                    "add_modifier",
+                    vslice![StringName::from(&format!("zz_knock_{index}"))],
+                );
+            }
+        }
+    }
+    blast(game, &mut phys, at, radius, amount, owner, &kind);
+}
+
+fn bang(horde: &mut Obj, at: Vector3, radius: f64) {
+    horde.call("blast", vslice![at, radius * 1.2]);
+    if let Some(mut sounds) = object(horde.get("sounds")) {
+        let now = horde.call("now", &[]);
+        sounds.call("emit", vslice![2_i64, at, 50.0, now, 0.5]);
+    }
+}
+
+fn detonate(grenades: &mut Obj, id: Variant, mut g: Obj, def: Variant) {
+    if !GRENADES.extends(grenades) || GRENADES.own(grenades) & 4 != 0 {
+        grenades.call("_go_off", vslice![id, g, def]);
+        return;
+    }
+    let (Some(game), Some(mut zones), Some(def)) = (
+        object(grenades.get("game")),
+        object(grenades.get("zones")),
+        object(def),
+    ) else {
+        return;
+    };
+    let at = read::<Vector3>(&g, "position") + Vector3::new(0., 0.1, 0.);
+    g.set("position", &at.to_variant());
+    let splash = object(def.get("tuning"))
+        .filter(|b| !b.get("splash_radius").is_nil())
+        .map_or(0., |b| field(&b, "splash_radius"));
+    let reach = real(&table(&def, "params"), "effect_radius", 0.).max(splash);
+    let now = crate::zz_asks::now(&game);
+    let mut spots = grenades.get("_spots").to::<Array<VarDictionary>>();
+    spots.push(&vdict! {"at"=>at,"reach"=>reach,"until"=>now});
+    let events = if ZONES.extends(&zones) && ZONES.own(&zones) == 0 {
+        crate::gs_weapon::grenade::GSSimGrenade::detonate(zones.clone(), g.clone(), def)
+    } else {
+        zones.call("detonate", vslice![g, def]).to()
+    };
+    let Some(mut hazards) = object(game.get("hazards")) else {
+        return;
+    };
+    hazards.emit_signal("landed", vslice![id, StringName::from("smoke"), at]);
+    let mut blinded = 0.0_f64;
+    for event in events.iter_shared() {
+        let name = event
+            .get("event")
+            .unwrap_or_default()
+            .stringify()
+            .to_string();
+        if GRENADES.own(grenades) & 8 != 0 {
+            grenades.call("_apply", vslice![event, g]);
+        } else {
+            let owner = read::<i64>(&g, "owner_entity");
+            let position = point(&event, "position");
+            let radius = real(&event, "radius", 0.);
+            let seconds = real(&event, "seconds", 0.);
+            match name.as_str() {
+                "detonated" => match event
+                    .get("kind")
+                    .unwrap_or_default()
+                    .stringify()
+                    .to_string()
+                    .as_str()
+                {
+                    "frag" => {
+                        game.clone().emit_signal(
+                            "exploded",
+                            vslice![position, radius, StringName::from("grenade")],
+                        );
+                        if let Some(mut horde) = object(game.get("horde")) {
+                            bang(&mut horde, position, radius);
+                        }
+                    }
+                    "flash" => {
+                        hazards.call(
+                            "add",
+                            vslice![StringName::from("flash"), position, radius, 0.5, 0., owner],
+                        );
+                    }
+                    _ => {}
+                },
+                "blind" => {
+                    grenades.call("_blind", vslice![whole(&event, "victim"), at]);
+                }
+                "smoke" => {
+                    let area = hazards.call(
+                        "add",
+                        vslice![
+                            StringName::from("smoke"),
+                            position,
+                            radius,
+                            seconds,
+                            0.,
+                            owner
+                        ],
+                    );
+                    grenades.call("_block_sight", vslice![area, position, radius, seconds]);
+                }
+                "fire" => {
+                    hazards.call(
+                        "add",
+                        vslice![
+                            StringName::from("fire"),
+                            position,
+                            radius,
+                            seconds,
+                            0.,
+                            owner
+                        ],
+                    );
+                    spots.push(&vdict!{"at"=>position,"reach"=>radius+2.0,"until"=>crate::zz_asks::now(&game)+seconds});
+                }
+                _ => {}
+            }
+        }
+        let victim = whole(&event, "victim");
+        if name == "blind" && victim / 1_000_000_000_000 == 2 {
+            let left = if GRENADES.own(grenades) & 16 != 0 {
+                number(&grenades.call("_blind_left", vslice![victim])).unwrap_or_default()
+            } else {
+                object(zones.get("ledger")).map_or(0., |ledger| {
+                    let until = table(&ledger, "_ends")
+                        .get(victim)
+                        .and_then(|v| number(&v))
+                        .unwrap_or_default();
+                    (until - field(&ledger, "_now")).max(0.)
+                })
+            };
+            blinded = blinded.max(left);
+        }
+    }
+    if blinded > 0.0
+        && let Some(mut horde) = object(game.get("horde"))
+    {
+        horde.call("lure", vslice![at, blinded, reach]);
+    }
 }
 
 /// Half a survivor's height: what a thrown thing has to pass near.
@@ -440,6 +848,34 @@ impl GSSimZombieHazards {
         out
     }
 
+    #[func]
+    fn explode_game(
+        mut game: Obj,
+        at: Vector3,
+        radius: f64,
+        amount: f64,
+        owner: i64,
+        kind: StringName,
+        survivor_scale: f64,
+        walled: bool,
+    ) {
+        explode(
+            &mut game,
+            at,
+            radius,
+            amount,
+            owner,
+            kind,
+            survivor_scale,
+            walled,
+        );
+    }
+
+    #[func]
+    fn go_off(mut grenades: Obj, id: i64, g: Obj, def: Obj) {
+        detonate(&mut grenades, id.to_variant(), g, def.to_variant());
+    }
+
     /// One tick of the grenades in the air (`zz_grenades.gd`): `_go_off` for one that is done, `hazards.bounced` for one
     /// that struck something.
     #[func]
@@ -468,7 +904,7 @@ impl GSSimZombieHazards {
             if step(&mut g, &mut world, dt) {
                 flying.remove(&id);
                 let def = entry.get("def").unwrap_or_default();
-                grenades.call("_go_off", &[id, g.to_variant(), def]);
+                detonate(&mut grenades, id, g, def);
             } else if read::<i64>(&g, "bounces") != bounces {
                 // The clients fly a plain arc; tell them where it struck and how it left.
                 if let Some(mut hazards) = object(world.game.get("hazards")) {
@@ -503,16 +939,15 @@ fn fly(
         let due = real(&p, "detonate_at", -1.0);
         if due >= 0.0 && now >= due {
             flying.remove(&id);
-            world.game.call(
-                "explode",
-                &[
-                    point(&p, "at").to_variant(),
-                    real(&p, "radius", 0.0).to_variant(),
-                    amount,
-                    owner,
-                    kind,
-                    0.5.to_variant(),
-                ],
+            explode(
+                &mut world.game,
+                point(&p, "at"),
+                real(&p, "radius", 0.0),
+                real(&p, "amount", 0.0),
+                whole(&p, "owner"),
+                kind.to(),
+                0.5,
+                false,
             );
             continue;
         }
@@ -526,16 +961,15 @@ fn fly(
             put(&mut p, "fuse", (fuse - delta).to_variant());
             if fuse - delta <= 0.0 {
                 flying.remove(&id);
-                world.game.call(
-                    "explode",
-                    &[
-                        point(&p, "at").to_variant(),
-                        6.0.to_variant(),
-                        amount,
-                        owner,
-                        StringName::from("pipe").to_variant(),
-                        0.0.to_variant(),
-                    ],
+                explode(
+                    &mut world.game,
+                    point(&p, "at"),
+                    6.0,
+                    real(&p, "amount", 0.0),
+                    whole(&p, "owner"),
+                    "pipe".into(),
+                    0.0,
+                    false,
                 );
             }
             continue;
@@ -652,7 +1086,7 @@ fn spread(
             }
             "heal" => {
                 for mut player in world.within(at, radius) {
-                    player.call("heal_real", &[amount.to_variant()]);
+                    heal(&mut player, amount);
                 }
             }
             _ => {}

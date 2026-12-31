@@ -308,7 +308,7 @@ impl GSSimPropField {
     /// A blast of the game's own (a grenade): pushes, damages and sets off what it can see. The props' own blasts are
     /// done here already.
     #[func]
-    fn blast(&mut self, at: Vector3, radius: f64, damage: f64, force: f64, by: i64) {
+    pub(crate) fn blast(&mut self, at: Vector3, radius: f64, damage: f64, force: f64, by: i64) {
         crate::calls::hit("GSSimPropField.blast");
         if self.client {
             return;

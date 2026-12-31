@@ -6,8 +6,103 @@
 use std::cell::{Cell, RefCell};
 use std::sync::LazyLock;
 
+use crate::game_frame::{float, num, obj};
 use crate::ribbons::v;
 use crate::stock::Stock;
+use godot::builtin::AnyArray;
+
+/// The two clocks advance even while there are no fast toys.
+pub(crate) fn rolling_hits(
+    rule: &mut Gd<Object>,
+    box_: &Gd<Object>,
+    victims: &AnyArray,
+    delta: f64,
+) -> Vec<VarDictionary> {
+    static ROLLING: Stock = Stock::new("gs_prop_rolling.gd", &["scan", "damage_for"]);
+    static TOY: Stock = Stock::new("gs_prop_toy_parts.gd", &["radius"]);
+    if !ROLLING.extends(rule) || ROLLING.own(rule) & 1 != 0 {
+        return rule
+            .call("scan", vslice![box_, victims, delta])
+            .try_to::<AnyArray>()
+            .map_or_else(Vec::new, |hits| {
+                hits.iter_shared()
+                    .filter_map(|hit| hit.try_to().ok())
+                    .collect()
+            });
+    }
+    let now = num(rule, "_now") + delta;
+    rule.set("_now", &now.to_variant());
+    let mut out = Vec::new();
+    if victims.is_empty() {
+        return out;
+    }
+    let mut last = rule.get("_last").to::<VarDictionary>();
+    let kinds = rule.get("kinds").to::<Array<StringName>>();
+    let speed_floor = num(rule, "min_speed");
+    let cooldown = num(rule, "cooldown");
+    let damage_per_speed = num(rule, "damage_per_speed");
+    let max_damage = num(rule, "max_damage");
+    let toys = box_.get("toys").to::<AnyArray>();
+    for toy in toys
+        .iter_shared()
+        .filter_map(|value| value.try_to::<Gd<Object>>().ok())
+        .filter(|toy| toy.is_instance_valid())
+    {
+        let Some(body) = obj(&toy, "body").and_then(|body| body.try_cast::<RigidBody3D>().ok())
+        else {
+            continue;
+        };
+        if !body.is_inside_tree() || !kinds.contains(&toy.get("kind").to::<StringName>()) {
+            continue;
+        }
+        let velocity = body.get_linear_velocity();
+        let speed = f64::from(velocity.length());
+        if speed < speed_floor {
+            continue;
+        }
+        let at = body.get_global_position();
+        let reach = if TOY.extends(&toy) && TOY.own(&toy) == 0 {
+            num(&toy, "_radius")
+        } else {
+            float(&toy.clone().call("radius", &[]))
+        } + 0.1;
+        let index = toy.get("index").to::<i64>();
+        for victim in victims
+            .iter_shared()
+            .filter_map(|v| v.try_to::<VarDictionary>().ok())
+        {
+            let Some(feet) = victim
+                .get("position")
+                .and_then(|p| p.try_to::<Vector3>().ok())
+            else {
+                continue;
+            };
+            let radius = victim.get("radius").map_or(0.35, |v| float(&v));
+            let height = victim.get("height").map_or(1.8, |v| float(&v));
+            let flat = f64::from(Vector2::new(at.x - feet.x, at.z - feet.z).length());
+            let up = f64::from(at.y - feet.y);
+            if flat > reach + radius || up < -reach || up > height + reach {
+                continue;
+            }
+            let id = victim.get("id").unwrap_or_default();
+            let key = GString::from(&format!("{index}:{}", id.stringify()));
+            if now - last.get(&key).map_or(f64::NEG_INFINITY, |v| float(&v)) < cooldown {
+                continue;
+            }
+            last.set(&key, now);
+            let mass = f64::from(body.get_mass());
+            let damage = if ROLLING.own(rule) & 2 != 0 {
+                float(&rule.call("damage_for", vslice![speed, mass]))
+            } else {
+                ((speed - speed_floor + 1.0) * damage_per_speed * mass.max(1.0) / 10.0)
+                    .min(max_damage)
+            };
+            out.push(vdict!{"victim"=>id,"toy"=>toy,"direction"=>velocity.normalized_or_zero(),"damage"=>damage});
+        }
+    }
+    out
+}
+
 use crate::toy_push::{BEARS, Bounds, DRIVEN, LIGHT, LOOSE, Rest, SCRIPTED, Toy, cell};
 use crate::toy_swings::GSSimToySwings;
 use godot::classes::physics_server_3d::BodyState;
@@ -452,6 +547,18 @@ pub struct GSSimToyBox {
 
 #[godot_api]
 impl GSSimToyBox {
+    #[func]
+    fn rolling(
+        mut rule: Gd<Object>,
+        box_: Gd<Object>,
+        victims: AnyArray,
+        delta: f64,
+    ) -> Array<VarDictionary> {
+        rolling_hits(&mut rule, &box_, &victims, delta)
+            .into_iter()
+            .collect()
+    }
+
     /// One tick of [param toy_box] on the server: the clock, the toys at rest put to sleep, the lost ones told of
     /// (`lost`) and sent home, and the awake cap.
     #[func(gd_self)]

@@ -47,11 +47,11 @@ pub(crate) fn survivors_array(game: &Obj) -> AnyArray {
     all.upcast_any_array()
 }
 
-static ENTITIES: Stock = Stock::new("gs_entity_table.gd", &["id_for_node"]);
+static ENTITIES: Stock = Stock::new("gs_entity_table.gd", &["id_for_node", "key_for_id"]);
 static HORDE_NEAR: Stock = Stock::new("zz_horde.gd", &["zombies_near", "entity_id_for"]);
 
 pub(crate) fn npc_id(game: &Obj, horde: &mut Obj, npc: &Obj) -> i64 {
-    if HORDE_NEAR.own(horde) & 2 != 0 {
+    if !HORDE_NEAR.extends(horde) || HORDE_NEAR.own(horde) & 2 != 0 {
         return horde
             .call("entity_id_for", vslice![npc])
             .try_to()
@@ -60,7 +60,11 @@ pub(crate) fn npc_id(game: &Obj, horde: &mut Obj, npc: &Obj) -> i64 {
     let (Some(mut table), Some(node)) = (obj(game, "entities"), obj(npc, "node")) else {
         return 0;
     };
-    if !ENTITIES.extends(&table) || ENTITIES.own(&table) != 0 {
+    node_id(&mut table, &node)
+}
+
+pub(crate) fn node_id(table: &mut Obj, node: &Obj) -> i64 {
+    if !ENTITIES.extends(table) || ENTITIES.own(table) & 1 != 0 {
         return table
             .call("id_for_node", vslice![node])
             .try_to()
@@ -99,6 +103,24 @@ pub(crate) fn zombies_near(horde: &mut Obj, at: Vector3, radius: f64) -> AnyArra
         .call("zombies_near", vslice![at, radius])
         .try_to()
         .unwrap_or_else(|_| crate::any_dict::no_array())
+}
+
+pub(crate) fn player_for_entity(game: &mut Obj, id: i64) -> Option<Obj> {
+    static GAME: Stock = Stock::new("zz_game.gd", &["player_for_entity"]);
+    if !GAME.extends(game) || GAME.own(game) != 0 {
+        return as_obj(&game.call("player_for_entity", vslice![id]));
+    }
+    if id / 1_000_000_000_000 != 1 {
+        return None;
+    }
+    let mut table = obj(game, "entities")?;
+    let key = if !ENTITIES.extends(&table) || ENTITIES.own(&table) & 2 != 0 {
+        table.call("key_for_id", vslice![id])
+    } else {
+        let handle = as_obj(&dict(&table, "_by_id").get(id)?)?;
+        handle.get("key")
+    };
+    player(game, &key)
 }
 
 /// `ZzGame.player_by_id`.

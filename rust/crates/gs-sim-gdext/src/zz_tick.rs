@@ -394,7 +394,13 @@ fn toys(game: &mut Obj, delta: f64) {
     let Some(mut toys) = obj(game, "map").and_then(|map| obj(&map, "toys")) else {
         return;
     };
-    if float(&toys.call("count", &[])) == 0.0 {
+    static TOYS: crate::stock::Stock = crate::stock::Stock::new("gs_prop_toy_box.gd", &["count"]);
+    let empty = if TOYS.extends(&toys) && TOYS.own(&toys) == 0 {
+        toys.get("toys").to::<AnyArray>().is_empty()
+    } else {
+        float(&toys.call("count", &[])) == 0.0
+    };
+    if empty {
         return;
     }
     #[cfg(feature = "survivors")]
@@ -422,6 +428,10 @@ fn scan(game: &Obj, rule: &str, toys: &Obj, victims: Variant, delta: f64) -> Vec
     let Some(mut rule) = obj(game, rule) else {
         return Vec::new();
     };
+    #[cfg(feature = "present")]
+    if let Ok(victims) = victims.try_to::<AnyArray>() {
+        return crate::toy_box::rolling_hits(&mut rule, toys, &victims, delta);
+    }
     let hits = rule.call("scan", &[toys.to_variant(), victims, delta.to_variant()]);
     rows(&hits)
         .iter()
@@ -466,7 +476,11 @@ fn roll_survivors(game: &mut Obj, delta: f64) {
     #[cfg(not(feature = "survivors"))]
     let victims = Variant::nil();
     for hit in scan(game, "rolling", &toys, victims, delta) {
-        let Some(player) = as_obj(&players.call("get", &[read(&hit, "victim")])) else {
+        let Some(player) = players
+            .to::<VarDictionary>()
+            .get(read(&hit, "victim"))
+            .and_then(|value| as_obj(&value))
+        else {
             continue;
         };
         let amount = float(&read(&hit, "damage"));
@@ -516,6 +530,9 @@ fn roll_zombies(game: &mut Obj, toys: &Obj, delta: f64) {
         let Some(npc) = as_obj(&read(&hit, "victim")) else {
             continue;
         };
+        #[cfg(feature = "zombie")]
+        let entity = crate::zz_asks::npc_id(game, &mut horde, &npc).to_variant();
+        #[cfg(not(feature = "zombie"))]
         let entity = horde.call("entity_id_for", &[npc.to_variant()]);
         if float(&entity) == 0.0 {
             continue;
