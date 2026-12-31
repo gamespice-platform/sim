@@ -26,6 +26,8 @@ mod receive;
 mod rewind;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod ride_watch;
+#[cfg(feature = "motor")]
+mod send;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
 mod shot_turn;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]

@@ -82,7 +82,7 @@ impl GSSimFcQuietPeers {
     /// Whether a snapshot packet of `tick`, `bytes` long, goes to `peer_id` now. All the packets of one tick get the
     /// same answer. A peer never heard of is not held.
     #[func]
-    fn lets(&mut self, peer_id: i64, tick: i64, now_usec: i64, bytes: i64) -> bool {
+    pub(crate) fn lets(&mut self, peer_id: i64, tick: i64, now_usec: i64, bytes: i64) -> bool {
         crate::calls::hit("GSSimFcQuietPeers.lets");
         let Some(peer) = self.peers.get_mut(&peer_id) else {
             return true;
@@ -108,7 +108,7 @@ impl GSSimFcQuietPeers {
 
     /// Whether `event` was kept for `peer_id` until it is heard again, instead of being sent now.
     #[func]
-    fn keeps(&mut self, peer_id: i64, event: PackedByteArray) -> bool {
+    pub(crate) fn keeps(&mut self, peer_id: i64, event: PackedByteArray) -> bool {
         crate::calls::hit("GSSimFcQuietPeers.keeps");
         let Some(peer) = self.peers.get_mut(&peer_id) else {
             return false;
@@ -122,7 +122,7 @@ impl GSSimFcQuietPeers {
 
     /// The kept events that go with the snapshot `lets` just let through: none before the long silence.
     #[func]
-    fn due(&mut self, peer_id: i64, now_usec: i64) -> Array<PackedByteArray> {
+    pub(crate) fn due(&mut self, peer_id: i64, now_usec: i64) -> Array<PackedByteArray> {
         crate::calls::hit("GSSimFcQuietPeers.due");
         let mut out = Array::new();
         let Some(peer) = self.peers.get_mut(&peer_id) else {

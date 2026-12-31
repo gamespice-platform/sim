@@ -5,6 +5,6 @@ mod frame;
 mod killcam_log;
 mod module;
 pub(crate) mod near;
-mod quiet_peers;
+pub(crate) mod quiet_peers;
 mod retier;
 mod vote;
