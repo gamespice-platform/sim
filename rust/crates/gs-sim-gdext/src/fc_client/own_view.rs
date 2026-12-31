@@ -2,13 +2,15 @@
 //! turn of every drawn body. Bodies presented inside the frame's batch queue their turn here and are turned by one
 //! call. Nothing is bound across a script call.
 
+use crate::camera_probe::GSSimCameraProbe;
 use crate::fc_client::held::{self, GSSimFcHeld};
 use crate::killview_roster::names;
 use crate::player_controller::view_motion::GSSimFpsViewMotion;
 use crate::player_controller::wall_probe;
 use crate::remote_render::{basis_of, rows_of};
 use crate::roster_tick::{field, put, vec3};
-use godot::classes::Camera3D;
+use crate::stock::Stock;
+use godot::classes::{Camera3D, Script};
 use godot::prelude::*;
 use gs_sim_present::pose::{basis_equal_approx, deg_to_rad, pose_basis};
 use gs_sim_present::rows::DrawnRow;
@@ -145,10 +147,8 @@ fn sink_of(player: &Gd<Object>, drawn: &Gd<Object>, camera: &Gd<Camera3D>, k: &N
     let motor =
         field::<Gd<Object>>(player, &k.controller).and_then(|c| field::<Gd<Object>>(&c, &k.motor));
     let eye = match motor {
-        Some(motor) => {
-            ask::<Vector3>(&motor, &k.eye_position, &[drawn.to_variant()]).map(|at| f64::from(at.y))
-        }
-        None => ask::<f64>(player, &k.eye_height, &[])
+        Some(motor) => crate::script_answers::eye(&motor, drawn).map(|at| f64::from(at.y)),
+        None => eye_height(player, k)
             .zip(field::<Vector3>(drawn, &k.position))
             .map(|(height, at)| f64::from(at.y) + height),
     };
@@ -172,8 +172,7 @@ pub(crate) fn pose_body(
     let Some(mut mesh) = field::<Gd<Node3D>>(player, &k.body_mesh) else {
         return;
     };
-    let motion = field::<Gd<Object>>(player, &k.body_motion)
-        .or_else(|| ask::<Gd<Object>>(player, &k._make_body_motion, &[]));
+    let motion = field::<Gd<Object>>(player, &k.body_motion).or_else(|| motion(player, &k));
     let Some(motion) = motion else {
         return;
     };
@@ -252,6 +251,87 @@ fn turn_mesh(mesh: &mut Gd<Node3D>, yaw: f64, roll: f64, skip: bool) {
     mesh.set_global_basis(basis_of(&rows));
 }
 
+static PROBE: Stock = Stock::new("gs_camera_probe.gd", &["resolve", "reset"]);
+static FIGURE: Stock = Stock::new("fc_player_figure.gd", &["_make_third_person_probe"]);
+static BUILD: Stock = Stock::new("fc_player_build.gd", &["_make_body_motion", "eye_height"]);
+
+fn eye_height(player: &Gd<Object>, k: &Names) -> Option<f64> {
+    #[cfg(feature = "motor")]
+    if BUILD.extends(player) && BUILD.own(player) & 2 == 0 {
+        return Some(crate::fc_tick::who::eye_height());
+    }
+    ask(player, &k.eye_height, &[])
+}
+
+fn probe_for(player: &Gd<Object>, camera: &Gd<Camera3D>, k: &Names) -> Option<Gd<Object>> {
+    if !FIGURE.extends(player) || FIGURE.own(player) != 0 {
+        return ask(player, &k._make_third_person_probe, &[]);
+    }
+    let mut class = try_load::<Script>("res://addons/gs_core/camera/gs_camera_probe.gd").ok()?;
+    let mask = field::<i64>(player, &k.third_person_mask).unwrap_or(1);
+    let probe = class
+        .call("new", &vslice![camera.get_world_3d(), mask])
+        .try_to::<Gd<Object>>()
+        .ok()?;
+    player.clone().set(&k._tp_probe, &probe.to_variant());
+    Some(probe)
+}
+
+fn motion(player: &Gd<Object>, k: &Names) -> Option<Gd<Object>> {
+    if !BUILD.extends(player) || BUILD.own(player) & 1 != 0 {
+        return ask(player, &k._make_body_motion, &[]);
+    }
+    let mut class =
+        try_load::<Script>("res://addons/gs_player_controller/fp/nodes/gs_fps_view_motion.gd")
+            .ok()?;
+    let mut motion = class.call("new", &[]).try_to::<Gd<Object>>().ok()?;
+    let mut body = player.clone();
+    body.set(&k.body_motion, &motion.to_variant());
+    let rules = try_load::<Script>("res://game/fc_player_tunables.gd")
+        .ok()
+        .and_then(|script| script.get_script_constant_map().get("BODY_RULES"))
+        .and_then(|value| value.try_to::<VarDictionary>().ok())
+        .unwrap_or_default();
+    for key in ["wall_run_body_roll", "wall_run_body_yaw"] {
+        if let Some(value) = rules.get(key) {
+            motion.set(key, &value);
+        }
+    }
+    if player.get("_row_armed").booleanize() {
+        drop_row(&mut body);
+    }
+    if let Ok(rules) = player.get("_body_rules").try_to::<VarDictionary>() {
+        for (key, value) in rules.iter_shared() {
+            if let Ok(name) = key.try_to::<StringName>() {
+                motion.set(&name, &value);
+            }
+        }
+    }
+    Some(motion)
+}
+
+fn drop_row(body: &mut Gd<Object>) {
+    static ROW: Stock = Stock::new("fc_player_rest_batch.gd", &["_row_drop"]);
+    if !ROW.extends(body) || ROW.own(body) != 0 {
+        body.call("_row_drop", &[]);
+        return;
+    }
+    body.set("_row_armed", &false.to_variant());
+    let Ok(mut render) = body
+        .get("_render")
+        .try_to::<Gd<crate::remote_render::GSSimRemoteRender>>()
+    else {
+        return;
+    };
+    if body.get("_clip_armed").booleanize() {
+        render.bind_mut().crowd_clip_take_back(body.clone());
+    }
+    let min = render.bind_mut().crowd_drop(body.instance_id().to_i64());
+    if !min.is_nan() {
+        body.set("_anim_min_dt", &min.to_variant());
+    }
+}
+
 /// Moves the camera from the eye to behind it, swept so that a wall it swings toward pulls it in, and draws the body on
 /// the drawn feet: the player's node is moved by the tick, and a body drawn at the tick under a camera drawn per frame
 /// shakes.
@@ -266,14 +346,19 @@ fn third_person(
     delta: f64,
     k: &Names,
 ) {
-    let probe = field::<Gd<Object>>(player, &k._tp_probe)
-        .or_else(|| ask::<Gd<Object>>(player, &k._make_third_person_probe, &[]));
+    let probe = field::<Gd<Object>>(player, &k._tp_probe).or_else(|| probe_for(player, camera, k));
     if let Some(mut probe) = probe {
         let mask = field::<i64>(player, &k.third_person_mask).unwrap_or(1);
         put(&mut probe, &k.collision_mask, mask);
         let wanted = pivot + camera.get_global_basis() * THIRD_PERSON_OFFSET;
         let args = [pivot.to_variant(), wanted.to_variant(), delta.to_variant()];
-        if let Some(at) = ask::<Vector3>(&probe, &k.resolve, &args) {
+        if PROBE.extends(&probe)
+            && PROBE.own(&probe) & 1 == 0
+            && let Ok(mut native) = probe.get("_native").try_to::<Gd<GSSimCameraProbe>>()
+            && let Ok(value) = probe.clone().try_cast::<RefCounted>()
+        {
+            camera.set_global_position(native.bind_mut().resolve(value, pivot, wanted, delta));
+        } else if let Some(at) = ask::<Vector3>(&probe, &k.resolve, &args) {
             camera.set_global_position(at);
         }
     }
@@ -294,7 +379,14 @@ fn own_body(
     k: &Names,
 ) {
     if let Some(probe) = field::<Gd<Object>>(player, &k._tp_probe) {
-        probe.clone().call(&k.reset, &[]);
+        if PROBE.extends(&probe)
+            && PROBE.own(&probe) & 2 == 0
+            && let Ok(mut native) = probe.get("_native").try_to::<Gd<GSSimCameraProbe>>()
+        {
+            native.bind_mut().reset();
+        } else {
+            probe.clone().call(&k.reset, &[]);
+        }
     }
     let mode = field::<i64>(player, &k.own_body_mode).unwrap_or(0);
     if mode <= 0 {
@@ -403,6 +495,16 @@ fn show_whole(player: &Gd<Object>, k: &Names) {
 
 #[godot_api]
 impl GSSimFcOwnView {
+    #[func]
+    fn make_body_motion(player: Gd<Object>) -> Option<Gd<Object>> {
+        motion(&player, &Names::new())
+    }
+
+    #[func]
+    fn make_probe(player: Gd<Object>, camera: Gd<Camera3D>) -> Option<Gd<Object>> {
+        probe_for(&player, &camera, &Names::new())
+    }
+
     /// Shows [param player]'s own body as [param mode] says (GSPlayerViewRules' off, legs or full), or hides it: in
     /// third person or a vehicle's chase view whole with its gun; in first person never while dead, on a wall run (the legs against the wall fill
     /// the view over the gun) or in a reload that brings the tube past the chest. Placed by [method aim].
@@ -487,6 +589,9 @@ impl GSSimFcOwnView {
             return;
         };
         let f = block.as_slice();
+        #[cfg(feature = "motor")]
+        let alive = crate::fc_tick::who::living(&mut player.clone());
+        #[cfg(not(feature = "motor"))]
         let alive: bool = ask(&player, &k.is_alive, &[]).unwrap_or(false);
         let punch = field::<Gd<Object>>(&player, &k.recoil_view)
             .map_or(Vector2::ZERO, |r| super::recoil::step(&r, delta, alive));

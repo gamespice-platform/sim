@@ -903,7 +903,13 @@ fn fore_end(player: &Script, reloading: bool) {
     put(&mut player, &k._fore_figure, figure.clone());
     put(&mut player, &k._fore_node, node.clone());
     if figure.has_method(&k.set_support_node) {
-        figure.call(&k.set_support_node, &[node.to_variant()]);
+        static SUPPORT: Stock = Stock::new("gs_humanoid_figure_support.gd", &["set_support_node"]);
+        if SUPPORT.extends(&figure) && SUPPORT.own(&figure) == 0 {
+            figure.set("support_node", &node.to_variant());
+            figure.set("support_node_offset", &Vector3::ZERO.to_variant());
+        } else {
+            figure.call(&k.set_support_node, &[node.to_variant()]);
+        }
     }
 }
 
