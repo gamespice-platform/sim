@@ -73,7 +73,7 @@ fn queue(pipe: &mut Obj, peer: i64, kind: i64, seq: i64, name: GString, data: Pa
         pipe.call("push_body", vslice![peer, kind, seq, name, data]);
     }
 }
-fn send(net: &mut Obj, message: Obj, peer: i64) -> Variant {
+pub(super) fn send(net: &mut Obj, message: Obj, peer: i64) -> Variant {
     #[cfg(feature = "net_core")]
     {
         static SEND: Stock = Stock::new("gs_net_manager.gd", &["send"]);
