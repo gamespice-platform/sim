@@ -20,6 +20,8 @@ static LAYERS: Stock = Stock::new(
         "_send",
         "_forget",
         "_want",
+        "_may",
+        "_answer",
     ],
 );
 static DOCUMENT: Stock = Stock::new("gs_game_map_layer.gd", &["to_dict"]);
@@ -407,6 +409,20 @@ impl GSSimGameMapLayers {
         announce_stock(&mut this.upcast(), peer);
     }
     #[func(gd_self)]
+    fn _may(this: Gd<Self>, peer: i64, op: GString, #[opt(default = true)] tell: bool) -> bool {
+        may(&mut this.upcast(), peer, &op.to_string(), tell)
+    }
+    #[func(gd_self)]
+    fn _answer(
+        this: Gd<Self>,
+        peer: i64,
+        seq: i64,
+        res: Obj,
+        #[opt(default=GString::new())] done: GString,
+    ) {
+        answer(&mut this.upcast(), peer, seq, res.to_variant(), &done)
+    }
+    #[func(gd_self)]
     fn _serve(this: Gd<Self>, m: Obj) {
         serve(&mut this.upcast(), &m);
     }
@@ -553,6 +569,68 @@ fn flush_now(host: &mut Obj) {
         flush(host);
     }
 }
+fn may(host: &mut Obj, peer: i64, op: &str, tell: bool) -> bool {
+    if LAYERS.own(host) & 512 != 0 {
+        return host.call("_may", vslice![peer, op, tell]).booleanize();
+    }
+    let permit = host
+        .get("permit_fn")
+        .try_to::<Callable>()
+        .ok()
+        .filter(Callable::is_valid);
+    let yes = if let Some(permit) = permit {
+        permit.call(vslice![peer, op]).booleanize()
+    } else {
+        field(host, "_net")
+            .filter(|net| net.has_meta("gs_workbench_remote"))
+            .and_then(|net| net.get_meta("gs_workbench_remote").try_to::<Obj>().ok())
+            .is_some_and(|mut remote| super::workbench::permits(&mut remote, peer, op))
+    };
+    if !yes
+        && tell
+        && let Some(mut limiter) = field(host, "_warns")
+        && crate::gs_combat::resolve::allow_peer(&mut limiter, peer)
+    {
+        if let Some(mut logger) = field(host, "_layer_log") {
+            logger.call(
+                "warn",
+                vslice![
+                    host.get("CHANNEL"),
+                    "map layer request refused",
+                    vdict! {"peer"=>peer,"op"=>op}
+                ],
+            );
+        }
+    }
+    yes
+}
+fn answer(host: &mut Obj, peer: i64, seq: i64, res: Variant, done: &GString) {
+    if LAYERS.own(host) & 1024 != 0 {
+        host.call("_answer", vslice![peer, seq, res, done]);
+        return;
+    }
+    let (Ok(result), Some(mut message)) = (res.try_to::<Obj>(), frame(host, 8)) else {
+        return;
+    };
+    let ok = result.get("ok").booleanize();
+    let text = if ok {
+        done.clone()
+    } else {
+        let why =
+            field(&result, "error").map_or_else(GString::new, |err| err.get("message").stringify());
+        GString::from(
+            why.to_string()
+                .chars()
+                .take(200)
+                .collect::<String>()
+                .as_str(),
+        )
+    };
+    message.set("seq", &seq.to_variant());
+    message.set("ok", &ok.to_variant());
+    message.set("text", &text.to_variant());
+    transmit(host, peer, message);
+}
 fn serve(host: &mut Obj, message: &Obj) {
     let peer = number(message, "sender_peer_id");
     let kind = number(message, "kind");
@@ -572,7 +650,7 @@ fn serve(host: &mut Obj, message: &Obj) {
         EDIT | PUT | 7 => {
             let save = kind == 7;
             let op = if save { "save" } else { "set" };
-            if !host.call("_may", vslice![peer, op]).booleanize() {
+            if !may(host, peer, op, true) {
                 if save || number(message, "offset") == 0 {
                     let Some(mut result) = field(host, "_layer_result") else {
                         return;
@@ -583,18 +661,18 @@ fn serve(host: &mut Obj, message: &Obj) {
                         "you may not edit this map"
                     };
                     let denied = crate::net_glue::fail(&mut result, &"forbidden".to_variant(), why);
-                    host.call("_answer", vslice![peer, seq, denied]);
+                    answer(host, peer, seq, denied, &GString::new());
                 }
                 return;
             }
             if save {
                 let written = host.call("save", &[]);
-                host.call("_answer", vslice![peer, seq, written, "saved"]);
+                answer(host, peer, seq, written, &GString::from("saved"));
             } else {
                 let body = incoming(host, message);
                 if !body.is_empty() {
                     let edited = host.call("_edit_from", vslice![peer, message, body]);
-                    host.call("_answer", vslice![peer, seq, edited]);
+                    answer(host, peer, seq, edited, &GString::new());
                 }
             }
         }

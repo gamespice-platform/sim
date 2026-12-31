@@ -1,4 +1,5 @@
 //! Workbench input, paced requests and the local or remote feed.
+mod remote;
 use crate::stock::Stock;
 use godot::classes::{
     Control, Engine, INode, InputEvent, InputEventKey, InputMap, Json, LineEdit, Node, SceneTree,
@@ -6,6 +7,7 @@ use godot::classes::{
 };
 use godot::global::Key;
 use godot::prelude::*;
+pub(super) use remote::permits;
 type Obj = Gd<Object>;
 static HOST: Stock = Stock::new(
     "gs_game_workbench.gd",
@@ -265,7 +267,7 @@ fn access(remote: &mut Obj, peer: i64, flags: GString) {
     let Some(mut out) = message(remote, 3) else {
         return;
     };
-    let owns = remote.call("is_owner", vslice![peer]).booleanize();
+    let owns = remote::owner(remote, peer);
     out.set("allowed", &(!flags.is_empty()).to_variant());
     out.set("flags", &flags.to_variant());
     out.set("text", &(if owns { "owner" } else { "" }).to_variant());
@@ -284,13 +286,10 @@ fn sweep(remote: &mut Obj) {
     remote.set("_last_sweep", &now.to_variant());
     let mut known = table(remote, "_known");
     let mut owners = table(remote, "_owners");
-    let linked = callback(remote, "connected_fn");
+
     for id in known.keys_array().iter_shared() {
         let peer = id.to::<i64>();
-        if linked
-            .as_ref()
-            .is_some_and(|f| !f.call(vslice![peer]).booleanize())
-        {
+        if !remote::connected(remote, peer) {
             if REMOTE.own(remote) & 8 != 0 {
                 remote.call("forget", vslice![peer]);
             } else {
@@ -298,7 +297,7 @@ fn sweep(remote: &mut Obj) {
                 owners.remove(peer);
             }
         } else {
-            let flags = remote.call("flags_text", vslice![peer]).to::<GString>();
+            let flags = remote::flags(remote, peer);
             if flags.to_variant() != known.at(peer) {
                 if REMOTE.own(remote) & 2 != 0 {
                     remote.call("_tell_access", vslice![peer]);
@@ -473,7 +472,7 @@ impl GSSimWorkbenchRemote {
     #[func(gd_self)]
     fn _tell_access(this: Gd<Self>, peer: i64) {
         let mut remote = this.upcast::<Object>();
-        let flags = remote.call("flags_text", vslice![peer]).to();
+        let flags = remote::flags(&mut remote, peer);
         access(&mut remote, peer, flags);
     }
     #[func(gd_self)]
@@ -534,18 +533,19 @@ fn server_message(host: &mut Obj, m: &Obj) {
     match number(m, "kind") {
         0 => {
             if host.get("owner_proof").booleanize() && text.booleanize() {
-                host.call("_claim", vslice![peer, text]);
+                remote::claim(host, peer, &text.stringify());
             }
             if REMOTE.own(host) & 2 != 0 {
                 host.call("_tell_access", vslice![peer]);
             } else {
-                let flags = host.call("flags_text", vslice![peer]).to::<GString>();
+                let flags = remote::flags(host, peer);
                 access(host, peer, flags);
             }
         }
         1 => {
-            let result = host.call("_serve_request", vslice![peer, text]);
-            host.call("_reply", vslice![peer, m.get("seq"), result]);
+            if let Some(result) = remote::serve(host, peer, &text.stringify()) {
+                remote::reply(host, peer, number(m, "seq"), result);
+            }
         }
         _ => {}
     }
