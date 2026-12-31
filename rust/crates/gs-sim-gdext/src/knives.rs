@@ -27,6 +27,8 @@ static KNIVES: Stock = Stock::new(
 static FC: Stock = Stock::new("fc_game.gd", &["player_for", "player_ids"]);
 #[cfg(feature = "motor")]
 static PLAYER: Stock = Stock::new("fc_player.gd", &["is_alive", "muzzle_position"]);
+#[cfg(feature = "survivors")]
+static SURVIVOR: Stock = Stock::new("zz_player.gd", &["is_alive", "muzzle_position"]);
 
 fn player_for(call: &Callable, id: i64) -> Option<Obj> {
     #[cfg(feature = "motor")]
@@ -55,6 +57,10 @@ fn lives(player: &mut Obj) -> bool {
     if PLAYER.extends(player) {
         return crate::fc_tick::who::living(player);
     }
+    #[cfg(feature = "survivors")]
+    if SURVIVOR.extends(player) && SURVIVOR.own(player) & 1 == 0 {
+        return crate::zz_survivor::is_alive(player);
+    }
     player.call("is_alive", &[]).booleanize()
 }
 
@@ -62,6 +68,13 @@ fn muzzle(player: &mut Obj) -> Option<Vector3> {
     #[cfg(feature = "motor")]
     if PLAYER.extends(player) {
         return Some(crate::fc_tick::who::muzzle(player));
+    }
+    // A survivor's hand is their eye; a script's own `eye_position` is still asked.
+    #[cfg(feature = "survivors")]
+    if SURVIVOR.extends(player) && SURVIVOR.own(player) & 2 == 0 {
+        let controller: Obj = player.get("controller").try_to().ok()?;
+        let state: Obj = controller.get("state").try_to().ok()?;
+        return Some(crate::zz_own::eye_position(player, &state));
     }
     player.call("muzzle_position", &[]).try_to().ok()
 }
