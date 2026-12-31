@@ -62,6 +62,7 @@ fn present(host: &mut Obj, delta: f64) {
         script.call("flush", &[]);
     }
 }
+static TOUCH: Stock = Stock::new("hs_touch.gd", &["sync"]);
 static PLAYER: Stock = Stock::new("hs_player.gd", &["eye_position"]);
 /// `HsPlayer.eye_position` over the feet: 1.6 standing, 0.8 crouched.
 fn eye_height(player: &mut Obj, state: &Obj) -> f64 {
@@ -132,9 +133,16 @@ impl INode for GSSimHsClient {
                 None
             }
             .or_else(|| obj(&host, "_sampler"));
-            let blocked = obj(&host, "platform")
-                .is_some_and(|mut platform| platform.call("is_input_blocked", &[]).booleanize());
-            touch.call("sync", &[sampler.to_variant(), blocked.to_variant()]);
+            let blocked = crate::game_frame::GSSimGameFrame::platform_blocked(&host);
+            // The script builds the overlay's rows, so it is asked only when the sampler changes.
+            let moved = sampler.is_some()
+                && obj(&touch, "controls")
+                    .is_some_and(|controls| obj(&controls, "sampler") != sampler);
+            if moved || TOUCH.own(&touch) != 0 || !TOUCH.extends(&touch) {
+                touch.call("sync", &[sampler.to_variant(), blocked.to_variant()]);
+            } else {
+                crate::gs_mobile::controls::pause(&touch, blocked);
+            }
         }
         present(&mut host, delta);
         super::client_effects::countdown(&mut host);

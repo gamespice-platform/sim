@@ -374,14 +374,6 @@ impl GSSimCopter {
     fn client_tick(mut bridge: Obj, tick: i64, command: Option<Obj>, slot: i64, aim: bool) {
         client_tick(&mut bridge, tick, command, slot, aim)
     }
-    #[func]
-    fn record_hulls(view: Obj, tick: i64) {
-        record(&view, tick)
-    }
-    #[func]
-    fn fill_view(view: Obj, mut packet: Obj, tick: i64, mine: Option<Obj>) {
-        fill(&view, &mut packet, tick, mine)
-    }
 }
 
 #[cfg(all(

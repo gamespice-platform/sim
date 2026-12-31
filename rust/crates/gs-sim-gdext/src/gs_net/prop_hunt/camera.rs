@@ -73,8 +73,7 @@ pub(super) fn fly(host: &mut Obj) {
     } else {
         super::client_frame::covered(host)
     };
-    let blocked =
-        obj(host, "platform").is_some_and(|mut p| p.call("is_input_blocked", &[]).booleanize());
+    let blocked = crate::game_frame::GSSimGameFrame::platform_blocked(host);
     let input = Input::singleton();
     let axis = |a: &str, b: &str| input.get_axis(a, b) as f32;
     let wish = if covered || blocked {

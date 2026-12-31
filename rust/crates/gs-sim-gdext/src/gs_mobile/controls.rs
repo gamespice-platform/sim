@@ -14,6 +14,15 @@ mod sensors;
 pub(crate) use draw::draw;
 pub(crate) use input::input;
 type Obj = Gd<Object>;
+
+/// Hides a game's overlay while a menu, the chat or the cover has the screen. Written on a change only.
+pub(crate) fn pause(touch: &Obj, busy: bool) {
+    if let Some(mut controls) = obj(touch, "controls")
+        && flag(&controls, "paused") != busy
+    {
+        controls.set("paused", &busy.to_variant());
+    }
+}
 static MOBILE: Stock = Stock::new(
     "gs_mobile_controls.gd",
     &[
@@ -197,7 +206,10 @@ fn frame(controls: &mut Gd<Control>, delta: f64) {
         return;
     };
     let live_fn = node.get("live_fn").to::<Callable>();
-    let live = !flag(node, "paused") && (!live_fn.is_valid() || live_fn.call(&[]).booleanize());
+    // `live` is absent on an addon older than the field.
+    let on = node.get("live").try_to::<bool>().unwrap_or(true);
+    let live =
+        on && !flag(node, "paused") && (!live_fn.is_valid() || live_fn.call(&[]).booleanize());
     let touch = flag(node, "touch");
     let mut turned = Vector2::ZERO;
     if touch && let Some(mut gyro) = obj(node, "gyro") {

@@ -5,6 +5,13 @@ use crate::stock::Stock;
 use godot::classes::{INode, Input, InputMap, Node, Node3D};
 use godot::prelude::*;
 type Obj = Gd<Object>;
+static TOUCH: Stock = Stock::new("mm_touch.gd", &["sync", "active"]);
+const SYNC: u32 = 1;
+const ACTIVE: u32 = 2;
+/// Whether the overlay answers `method` as `mm_touch.gd` does.
+fn stock_touch(touch: &Obj, method: u32) -> bool {
+    TOUCH.extends(touch) && TOUCH.own(touch) & method == 0
+}
 static CLIENT: Stock = Stock::new(
     "mm_client.gd",
     &[
@@ -57,10 +64,15 @@ fn buttons(host: &mut Obj) -> [bool; 3] {
     let touch = obj(host, "touch");
     let active = touch
         .as_ref()
-        .is_some_and(|touch| touch.clone().call("active", &[]).booleanize());
+        .is_some_and(|touch| {
+            if stock_touch(touch, ACTIVE) {
+                obj(touch, "controls").is_some_and(|controls| flag(&controls, "touch"))
+            } else {
+                touch.clone().call("active", &[]).booleanize()
+            }
+        });
     let held_touch = |key: &str| touch.as_ref().is_some_and(|touch| flag(touch, key));
-    let allowed = obj(host, "platform")
-        .is_none_or(|mut platform| !platform.call("is_input_blocked", &[]).booleanize());
+    let allowed = !crate::game_frame::GSSimGameFrame::platform_blocked(host);
     let keys = |host: &mut Obj, action: &str| {
         if CLIENT.own(host) & 4 != 0 {
             host.call("_key_held", &[StringName::from(action).to_variant()])
@@ -309,10 +321,12 @@ impl INode for GSSimMmClient {
         let mut host = self.to_gd().upcast::<Object>();
         if let Some(mut touch) = obj(&host, "touch") {
             let blocked = covered(&mut host)
-                || obj(&host, "platform").is_some_and(|mut platform| {
-                    platform.call("is_input_blocked", &[]).booleanize()
-                });
-            touch.call("sync", &[blocked.to_variant()]);
+                || crate::game_frame::GSSimGameFrame::platform_blocked(&host);
+            if stock_touch(&touch, SYNC) {
+                crate::gs_mobile::controls::pause(&touch, blocked);
+            } else {
+                touch.call("sync", &[blocked.to_variant()]);
+            }
         }
         if let Some(mut blood) = obj(&host, "blood") {
             blood.call("advance", &[delta.to_variant()]);

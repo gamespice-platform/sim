@@ -9,6 +9,7 @@ mod replay;
 mod weapon;
 use godot::classes::{Engine, INode, Node, Node3D};
 use godot::prelude::*;
+static TOUCH: Stock = Stock::new("ph_touch.gd", &["sync", "show_for"]);
 static CLIENT: Stock = Stock::new(
     "ph_client.gd",
     &[
@@ -358,11 +359,15 @@ impl INode for GSSimPhClient {
         let mut host = self.to_gd().upcast::<Object>();
         if let Some(mut touch) = obj(&host, "touch") {
             let blocked = covered(&mut host)
-                || obj(&host, "platform").is_some_and(|mut platform| {
-                    platform.call("is_input_blocked", &[]).booleanize()
-                });
+                || crate::game_frame::GSSimGameFrame::platform_blocked(&host);
             let hunter = hunter(&mut host);
-            touch.call("sync", &[blocked.to_variant(), hunter.to_variant()]);
+            // The script lays the buttons out again, so it is asked only when the side changes.
+            if TOUCH.extends(&touch) && TOUCH.own(&touch) == 0 && flag(&touch, "_hunter") == hunter
+            {
+                crate::gs_mobile::controls::pause(&touch, blocked);
+            } else {
+                touch.call("sync", &[blocked.to_variant(), hunter.to_variant()]);
+            }
         }
         present(&mut host, delta);
         effects::countdown(&mut host);

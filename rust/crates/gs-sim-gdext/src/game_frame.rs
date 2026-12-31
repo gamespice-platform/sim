@@ -746,12 +746,22 @@ impl GSSimGameFrame {
         }
     }
 
-    fn refresh_blocked(client: &mut Obj) {
-        let now = if CLIENT.own(client) & BLOCKED != 0 {
+    /// `is_input_blocked` as a frame asks it: the game's own override, or [`Self::blocks`].
+    pub(crate) fn blocked(client: &mut Obj) -> bool {
+        if CLIENT.own(client) & BLOCKED != 0 || !CLIENT.extends(client) {
             told(client, "is_input_blocked")
         } else {
             Self::blocks(client)
-        };
+        }
+    }
+
+    /// [`Self::blocked`] for the platform `host` runs on; false without one.
+    pub(crate) fn platform_blocked(host: &Obj) -> bool {
+        obj(host, "platform").is_some_and(|mut platform| Self::blocked(&mut platform))
+    }
+
+    fn refresh_blocked(client: &mut Obj) {
+        let now = Self::blocked(client);
         if now != flag(client, "_blocked") {
             client.set("_blocked", &now.to_variant());
             client.emit_signal("input_blocked_changed", &[now.to_variant()]);
