@@ -62,9 +62,14 @@ impl Variant {
     /// Equivalent to [`T::from_variant(&self)`][FromGodot::from_variant].
     ///
     /// # Panics
-    /// When this variant holds a different type.
+    /// When this variant holds a type that Godot does not convert to `T` either.
+    ///
+    /// gs-sim patch: a value of another type converts as a GDScript assignment to a typed variable does (int to float, String to
+    /// StringName, ...). Upstream panics on every type but `T`'s own.
     pub fn to<T: FromGodot>(&self) -> T {
-        T::from_variant(self)
+        T::try_from_variant(self)
+            .or_else(|_| self.try_to_relaxed::<T>())
+            .unwrap_or_else(|err| panic!("Variant::to() failed -- {err}"))
     }
 
     /// Convert to type `T`, returning `Err` on failure.
