@@ -2,6 +2,7 @@
 use super::rig_hooks::GSSimRigHooks;
 mod assets;
 pub(crate) mod confirmed;
+pub(crate) mod grenade;
 use crate::stock::Stock;
 use godot::classes::{Object, Script};
 use godot::prelude::*;

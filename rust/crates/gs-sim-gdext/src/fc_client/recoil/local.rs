@@ -268,7 +268,7 @@ fn desk(fx: &Obj, hook: u32) -> Option<Gd<crate::gs_fx::desk::GSSimFxDesk>> {
     fx.get("_desk").try_to().ok()
 }
 
-fn spawn(fx: &mut Obj, name: &str, at: Transform3D) {
+pub(super) fn spawn(fx: &mut Obj, name: &str, at: Transform3D) {
     let id = StringName::from(name);
     if let Some(desk) = desk(fx, 2) {
         crate::gs_fx::desk::GSSimFxDesk::spawn(desk, id, at, 1.0);

@@ -289,7 +289,7 @@ fn note(solo: &mut Obj, game: &mut Obj, killer: i64, victim: i64, info: VarDicti
         .push(&vdict! {"killer"=>killer,"victim"=>victim,"time"=>at,"info"=>info}.to_variant());
 }
 
-fn positional(view: &Obj, id: StringName, at: Vector3, volume: f64, pitch: f64) {
+pub(super) fn positional(view: &Obj, id: StringName, at: Vector3, volume: f64, pitch: f64) {
     let Some(mut audio) = obj(view, "audio") else {
         return;
     };

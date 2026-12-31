@@ -358,7 +358,7 @@ impl GSSimFxDesk {
         cost <= this.bind().budget_left
     }
 
-    fn def(this: &mut Gd<Self>, id: &StringName) -> Option<Gd<Resource>> {
+    pub(crate) fn def(this: &mut Gd<Self>, id: &StringName) -> Option<Gd<Resource>> {
         let owner = this.bind().holder()?;
         let mut book: Gd<Resource> = KEYS.with(|k| held(&owner, &k.catalogue))?;
         if CATALOGUE.own(&book) != 0 {
