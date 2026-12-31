@@ -11,3 +11,12 @@ mod race;
 mod runners;
 mod view;
 mod watch;
+
+pub(crate) fn body_of(
+    hands: &godot::prelude::Gd<godot::prelude::Object>,
+    player: &godot::prelude::Gd<godot::prelude::Object>,
+) -> Option<godot::prelude::VarDictionary> {
+    let native = hands.clone().try_cast::<hands::GSSimWipeoutHands>().ok()?;
+    let info = native.bind().body_of(player.clone());
+    Some(info)
+}

@@ -169,7 +169,7 @@ fn report_stock(io: &mut Obj, node: &Obj, key: &str, value: Variant) {
     let hooks = ENTITY.own(node);
     if crate::map_charges::target(node) && hooks & 32 == 0 {
         crate::map_charges::view(node);
-    } else if hooks & 32 != 0 {
+    } else if !crate::map_shots::view(node, key, &value) && hooks & 32 != 0 {
         node.clone().call("_view_changed", &vslice![key, value]);
     } else if key == "alive"
         && !value.booleanize()
@@ -548,6 +548,8 @@ fn accept_stock(
     } else if let Some(answer) = crate::map_timers::input(io, node, &name, &value, actor) {
         answer
     } else if let Some(answer) = crate::map_triggers::input(io, node, &name, &value, actor) {
+        answer
+    } else if let Some(answer) = crate::map_shots::input(io, node, &name, &value, actor) {
         answer
     } else if let Some(answer) = crate::map_charges::input(io, node, &name, &value, actor) {
         answer

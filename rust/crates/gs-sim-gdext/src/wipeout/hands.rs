@@ -364,7 +364,7 @@ impl GSSimWipeoutHands {
 
     /// The body a map's volumes and filters see for [param player].
     #[func]
-    fn body_of(&self, player: Gd<Object>) -> VarDictionary {
+    pub(super) fn body_of(&self, player: Gd<Object>) -> VarDictionary {
         crate::calls::hit("GSSimWipeoutHands.body_of");
         let feet = self.feet(&player).unwrap_or(Vector3::ZERO);
         self.describe_body(&player, feet)

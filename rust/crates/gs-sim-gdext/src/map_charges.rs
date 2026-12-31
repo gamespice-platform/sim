@@ -30,7 +30,7 @@ static BOMB: Stock = Stock::new(
         "_view_changed",
     ],
 );
-static IO: Stock = Stock::new("gs_map_io.gd", &["find", "effect"]);
+static IO: Stock = Stock::new("gs_map_io.gd", &["find"]);
 
 pub(crate) fn target(node: &Obj) -> bool {
     BOMB.extends(node)
@@ -234,15 +234,7 @@ fn explode(io: &mut Obj, node: &mut Obj, actor: Variant) {
     set(node, io, "spent", true);
     output(io, node, "OnBombExploded", actor.clone(), GString::new());
     announce(io, node, "bomb_exploded", actor.clone());
-    if IO.own(io) & 2 != 0 {
-        io.call("effect", &vslice!["explosion", node, true]);
-    } else if let Ok(fx) = io.get("effect_fn").try_to::<Callable>()
-        && fx.is_valid()
-    {
-        fx.call(&vslice!["explosion", node, true]);
-    } else {
-        crate::map_entities::missing(io, "effect.explosion");
-    }
+    crate::map_shots::effect(io, "explosion", node, true);
     let damage = vdict! {"origin":origin(node,io),"radius":200.0*number(io,"unit_scale"),"amount":150.0,
     "kind":"blast","source":node,"activator":actor};
     io.get("area_damage").call("append", &[damage.to_variant()]);

@@ -495,7 +495,13 @@ fn press(k: &Names, game: &Obj, shooter: &Obj, shot: &Obj, mask: i64) {
     };
     let by = alive::<Object>(game, &k._hands).map_or_else(
         || VarDictionary::new().to_variant(),
-        |mut hands| hands.call(&k.body_of, &[shooter.to_variant()]),
+        |mut hands| {
+            #[cfg(all(feature = "course", feature = "hazards"))]
+            if let Some(info) = crate::wipeout::body_of(&hands, shooter) {
+                return info.to_variant();
+            }
+            hands.call(&k.body_of, &[shooter.to_variant()])
+        },
     );
     let origin = read::<Vector3>(shot, &k.origin);
     let reach = read::<f64>(shot, &k.max_range) as real;
@@ -504,20 +510,26 @@ fn press(k: &Names, game: &Obj, shooter: &Obj, shot: &Obj, mask: i64) {
     for (at, direction) in directions(k, shot).into_iter().enumerate() {
         let to = origin + direction * reach;
         let limit = origin.distance_to(impacts.get(at).unwrap_or(to));
-        let with = [
-            space.to_variant(),
-            origin.to_variant(),
-            to.to_variant(),
-            shot.get(&k.damage),
+        #[cfg(feature = "movers")]
+        let index = crate::map_shots::shoot(
+            &mut world,
+            space.clone(),
+            origin,
+            to,
+            read::<f64>(shot, &k.damage),
             by.clone(),
-            mask.to_variant(),
-            limit.to_variant(),
-        ];
-        if world
-            .call(&k.shoot, &with)
+            mask,
+            limit,
+        );
+        #[cfg(not(feature = "movers"))]
+        let index = world
+            .call(
+                &k.shoot,
+                &vslice![space, origin, to, shot.get(&k.damage), by, mask, limit],
+            )
             .try_to::<i64>()
-            .is_ok_and(|index| index >= 0)
-        {
+            .unwrap_or(-1);
+        if index >= 0 {
             pressed += 1;
         }
     }
