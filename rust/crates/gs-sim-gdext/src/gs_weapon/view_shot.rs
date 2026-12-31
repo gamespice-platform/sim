@@ -437,6 +437,9 @@ pub(crate) fn follow(call: &Callable) -> Option<Transform3D> {
     let method = call.method_name()?;
     KEYS.with(|k| {
         if method == k.muzzle_transform && call.get_bound_arguments_count() == 0 {
+            if let Some(at) = super::zee::shot::follow(&owner) {
+                return Some(at);
+            }
             if RIG.extends(&owner) && RIG.own(&owner) == 0 {
                 return Some(rig_muzzle(&owner, k));
             }

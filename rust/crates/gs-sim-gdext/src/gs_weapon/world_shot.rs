@@ -126,6 +126,10 @@ thread_local! {
 /// `on_fired` of [param model]: a use of [param kind], its effects drawn from this hand when [param shown].
 pub(crate) fn fired(model: &mut Gd<Node3D>, recoil: Vector2, kind: i64, shown: bool) {
     KEYS.with(|k| {
+        if super::zee::world(model.upcast_ref(), 1) {
+            super::zee::shot::fired(model, recoil, kind, shown);
+            return;
+        }
         if MODEL.extends(model) && MODEL.own(model) & ON_FIRED == 0 {
             stock_fired(model, recoil, kind, shown, k);
             return;

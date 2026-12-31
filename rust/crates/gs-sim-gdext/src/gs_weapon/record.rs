@@ -87,15 +87,26 @@ pub(crate) fn record(rig: &mut Gd<Object>, arsenal: &Gd<Object>, outcome: &Gd<Ob
                 if let Some(gap) = def.as_ref().and_then(|def| interval(rig, arsenal, def, k)) {
                     write(&mut view, &k.fire_interval, gap);
                 }
-                view_shot::on_used(&mut view, outcome);
-                match held::<Node3D>(rig, &k._fx).filter(|_| view_shot::draws(&view)) {
-                    Some(mut fx) => {
+                if super::zee::rig(rig) {
+                    super::zee::shot::used(&mut view, outcome);
+                    if let Some(mut fx) = held::<Node3D>(rig, &k._fx) {
                         let id = def.map_or_else(StringName::default, |d| read(&d, &k.id));
-                        dress(rig, &mut fx, &view, slot.as_ref(), k);
-                        draw(rig, &mut fx, &view, outcome, &id, kind, k);
+                        super::zee::shot::draw(rig, &mut fx, &view, outcome, &id, kind);
                         true
+                    } else {
+                        false
                     }
-                    None => false,
+                } else {
+                    view_shot::on_used(&mut view, outcome);
+                    match held::<Node3D>(rig, &k._fx).filter(|_| view_shot::draws(&view)) {
+                        Some(mut fx) => {
+                            let id = def.map_or_else(StringName::default, |d| read(&d, &k.id));
+                            dress(rig, &mut fx, &view, slot.as_ref(), k);
+                            draw(rig, &mut fx, &view, outcome, &id, kind, k);
+                            true
+                        }
+                        None => false,
+                    }
                 }
             }
             None => false,

@@ -550,3 +550,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 545 | Route Zombie Zone hands, voice, requests, notices and rewind through Rust. |
 | 546 | Run Zombie Zone warp, volume, push and automatic door contact rules natively. |
 | 547 | Run Zombie Zone phase, survival, combat, item, spectate and hazard ticks natively. |
+| 548 | Keep Zee shot, port, muzzle, recoil, swing and belt motion native. |

@@ -834,7 +834,7 @@ impl GSSimWorldAwake {
 
     /// A shot on [param slot]: its kick rises by [param by], to [param most] at the highest.
     #[func]
-    fn kick(&mut self, slot: i64, by: f64, most: f64) {
+    pub(crate) fn kick(&mut self, slot: i64, by: f64, most: f64) {
         crate::calls::hit("GSSimWorldAwake.kick");
         if let Some(s) = self.slot(slot) {
             s.gun.kick = (s.gun.kick + by).min(most);
