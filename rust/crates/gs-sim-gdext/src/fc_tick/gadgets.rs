@@ -182,6 +182,42 @@ pub struct GSSimFcLockHud {
 #[cfg(all(feature = "vehicle", feature = "figure"))]
 #[godot_api]
 impl IControl for GSSimFcLockHud {
+    fn draw(&mut self) {
+        let mut p = self.to_gd().upcast::<Control>();
+        let _free = self.base_mut();
+        let progress = float(&p.get("_progress")) as f32;
+        if progress <= 0. {
+            return;
+        }
+        let locked = int(&p.get("_locked")) != 0;
+        let centre = p.get_size() * 0.5;
+        let tint = if locked {
+            Color::from_rgb(1., 0.25, 0.2)
+        } else {
+            Color::from_rgb(1., 0.85, 0.3)
+        };
+        let start = -std::f32::consts::FRAC_PI_2;
+        p.draw_arc_ex(
+            centre,
+            34.,
+            start,
+            start + std::f32::consts::TAU * progress,
+            48,
+            tint,
+        )
+        .width(3.)
+        .antialiased(true)
+        .done();
+        if let Some(font) = p.get_theme_default_font() {
+            let words = if locked { "LOCKED" } else { "LOCKING" };
+            p.draw_string_ex(&font, centre + Vector2::new(-60., 58.), words)
+                .alignment(godot::global::HorizontalAlignment::CENTER)
+                .width(120.)
+                .font_size(16)
+                .modulate(tint)
+                .done();
+        }
+    }
     fn physics_process(&mut self, _delta: f64) {
         let mut hud = self.to_gd().upcast::<Control>();
         let _free = self.base_mut();

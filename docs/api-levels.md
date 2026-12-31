@@ -903,3 +903,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 898 | Resolve spread, loan recall, inventory clearing and fitted weapon behaviour in Rust. |
 | 899 | Resolve Zombie Zone defibrillation, healing, deployment and weapon transitions in Rust. |
 | 900 | Apply Fatal Contact mode loadouts and gun game credit in Rust. |
+| 901 | Draw native team strips, portraits, kill feeds, medal badges and lock HUD. |

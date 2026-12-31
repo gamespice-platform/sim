@@ -9,6 +9,7 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 mod feedback;
 mod gear;
+mod glance;
 pub(crate) mod loadout;
 mod objectives;
 mod overlays;

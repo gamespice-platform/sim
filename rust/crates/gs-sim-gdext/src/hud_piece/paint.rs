@@ -415,7 +415,24 @@ fn score(p: &mut Piece, draw: bool) -> Rect2 {
     let sides = on(p, "sides");
     let under = under(p);
     let visible = sides || !clock.is_empty();
-    let plates: f32 = if sides {
+    static TEAM: Stock = Stock::new("fc_hud_glance.gd", &["plate_width", "plate_rect"]);
+    let teams = if TEAM.extends(p) && p.has_method("plate_width") {
+        p.get("teams").to::<Array<VarDictionary>>()
+    } else {
+        Array::new()
+    };
+    let multi = teams.len() > 2;
+    let per = teams.len().div_ceil(2) as f32;
+    let plate_w = if !multi {
+        132.
+    } else if TEAM.own(p) & 1 != 0 {
+        p.call("plate_width", &[]).to::<f64>() as f32
+    } else {
+        ((mid - 56.) / per - 6.).clamp(44., 132.)
+    };
+    let plates: f32 = if multi {
+        112. + 2. * per * (plate_w + 6.)
+    } else if sides {
         388.
     } else if visible {
         112.
@@ -436,7 +453,27 @@ fn score(p: &mut Piece, draw: bool) -> Rect2 {
         return rect;
     }
     let center = Rect2::new(Vector2::new(mid - 56., 0.), Vector2::new(112., 46.));
-    if sides {
+    if multi {
+        for (index, team) in teams.iter_shared().enumerate() {
+            let outer = (index / 2) as f32;
+            let x = if index % 2 == 0 {
+                mid - 56. - (6. + plate_w) * (outer + 1.)
+            } else {
+                mid + 62. + (6. + plate_w) * outer
+            };
+            let rect = if TEAM.own(p) & 2 != 0 {
+                p.call("plate_rect", vslice![index as i64]).to()
+            } else {
+                Rect2::new(Vector2::new(x, 0.), Vector2::new(plate_w, 46.))
+            };
+            let tag = if plate_w < 80. {
+                GString::new()
+            } else {
+                team.at("tag").stringify()
+            };
+            side(p, rect, team.at("colour").to(), tag, team.at("score").to());
+        }
+    } else if sides {
         side(
             p,
             Rect2::new(Vector2::new(mid - 194., 0.), Vector2::new(132., 46.)),
