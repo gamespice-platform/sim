@@ -2,6 +2,8 @@
 //! kept for the recording window only and capped.
 
 use std::collections::{HashSet, VecDeque};
+#[cfg(feature = "remote_render")]
+mod events;
 
 use godot::builtin::{AnyArray, EulerOrder};
 use godot::classes::{ClassDb, Node3D};
