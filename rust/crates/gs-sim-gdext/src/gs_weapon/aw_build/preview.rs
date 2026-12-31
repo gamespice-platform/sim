@@ -11,7 +11,7 @@ use godot::prelude::*;
 type Port = Gd<SubViewport>;
 type Preview = Gd<Node>;
 
-fn table() -> VarDictionary {
+pub(super) fn table() -> VarDictionary {
     let Some(mut art) = script(TABLE) else {
         return VarDictionary::new();
     };
@@ -22,7 +22,7 @@ fn table() -> VarDictionary {
     rows
 }
 
-fn path_of(rows: &VarDictionary, id: &StringName) -> Option<Obj> {
+pub(super) fn path_of(rows: &VarDictionary, id: &StringName) -> Option<Obj> {
     let art = rows.get(id)?.try_to::<Obj>().ok()?;
     (!art.get("model_path").to::<GString>().is_empty()).then_some(art)
 }

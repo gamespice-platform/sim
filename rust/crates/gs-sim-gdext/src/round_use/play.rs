@@ -13,7 +13,7 @@ fn material(toy: &Obj, part: &str, index: usize, emit: f32) {
         .to::<VarDictionary>()
         .get_or_nil("colours")
         .try_to::<AnyArray>()
-        .unwrap_or_default();
+        .unwrap_or_else(|_| crate::any_dict::no_array());
     let colour = if colours.is_empty() {
         Color::WHITE
     } else {

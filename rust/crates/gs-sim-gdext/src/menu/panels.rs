@@ -78,9 +78,9 @@ fn sync(stats: &mut Obj) {
             .to::<VarDictionary>()
             .get("stat_columns")
             .and_then(|v| v.try_to::<godot::builtin::AnyArray>().ok())
-            .unwrap_or_default()
+            .unwrap_or_else(|| crate::any_dict::no_array())
     } else {
-        godot::builtin::AnyArray::new()
+        crate::any_dict::no_array()
     };
     let signature = listed.to_variant().stringify();
     if stats.get("_signature").to::<GString>() == signature && intact(stats, &board) {

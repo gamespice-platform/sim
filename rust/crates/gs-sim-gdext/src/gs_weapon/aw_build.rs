@@ -1,5 +1,8 @@
 //! Watched equipment swaps and deferred builds. A change of art keeps the old model until the budget admits its replacement.
 mod preview;
+pub(crate) fn preview_art(id: &StringName) -> Option<Obj> {
+    preview::path_of(&preview::table(), id)
+}
 
 use super::{aw_dress, aw_hold, rig_hooks::GSSimRigHooks, watched, world_shot, zee::dress};
 use crate::aw_world_ticks as ticks;

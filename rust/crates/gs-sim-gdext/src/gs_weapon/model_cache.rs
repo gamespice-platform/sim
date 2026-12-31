@@ -15,7 +15,7 @@ const ASSETS: &str = "res://addons/fc_weapons/assets/";
 pub(crate) fn class(zee: bool) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(if zee { ZEE } else { AW }).ok()
 }
-fn imported(path: &str, zee: bool) -> bool {
+pub(crate) fn imported(path: &str, zee: bool) -> bool {
     if zee
         && !path.to_ascii_lowercase().ends_with(".glb")
         && !path.to_ascii_lowercase().ends_with(".gltf")

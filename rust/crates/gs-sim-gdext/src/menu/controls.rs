@@ -208,7 +208,7 @@ fn slots(screen: &mut Obj) -> AnyArray {
         .to::<VarDictionary>()
         .get_or_nil("slots")
         .try_to()
-        .unwrap_or_default()
+        .unwrap_or_else(|_| crate::any_dict::no_array())
 }
 fn current(screen: &mut Obj) -> VarDictionary {
     if OFFER.own(screen) & 128 != 0 {
@@ -226,7 +226,7 @@ fn choices(screen: &mut Obj) -> AnyArray {
     current(screen)
         .get_or_nil("choices")
         .try_to()
-        .unwrap_or_default()
+        .unwrap_or_else(|_| crate::any_dict::no_array())
 }
 fn focus(screen: &mut Obj, hooks: u32) {
     if hooks & 256 != 0 {
@@ -306,7 +306,7 @@ fn over(screen: &mut Obj, id: &GString, item: &VarDictionary) -> i64 {
         let choices = slot
             .get_or_nil("choices")
             .try_to::<AnyArray>()
-            .unwrap_or_default();
+            .unwrap_or_else(|_| crate::any_dict::no_array());
         if let Some(row) = choices
             .iter_shared()
             .filter_map(|v| v.try_to::<VarDictionary>().ok())

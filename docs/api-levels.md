@@ -1043,3 +1043,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1038 | Move Hungario world adoption, spawn, removal and growth events into Rust. |
 | 1039 | Track world geometry, adjust prop visibility and update camera quality in Rust. |
 | 1040 | Weld arm UVs, average skin weights and close shoulder caps in Rust. |
+| 1041 | Render weapon loadout images and handle model requests in Rust. |

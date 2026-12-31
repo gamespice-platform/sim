@@ -1,4 +1,5 @@
 //! Dirty weapon rows, ability buttons and the ballot-aware stack.
+mod thumbnail;
 use super::*;
 use crate::held_slot as held;
 use godot::classes::{Engine, SubViewport};
@@ -87,7 +88,7 @@ fn picture(bar: &mut Gd<Control>, id: &StringName, horizontal: bool) -> (Variant
     let model = paths
         .get(id)
         .unwrap_or_else(|| {
-            let path = renders.call("_model_for", vslice![id]);
+            let path = thumbnail::path(&mut renders, id);
             paths.set(id, &path);
             path
         })
@@ -97,7 +98,7 @@ fn picture(bar: &mut Gd<Control>, id: &StringName, horizontal: bool) -> (Variant
     }
     let views = renders.get("_views").to::<AnyDictionary>();
     let Some(value) = views.get(&model) else {
-        renders.call("_request_model", vslice![id]);
+        thumbnail::request(&mut renders, id);
         return (icon, true);
     };
     let Ok(view) = value.try_to::<Gd<SubViewport>>() else {
