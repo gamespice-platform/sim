@@ -28,17 +28,16 @@ static ROW_HOOKS: Stock = Stock::new(
     "gs_weapon_arsenal.gd",
     &["idle_tick_row", "cooling_tick_row"],
 );
-static BASH: Stock = Stock::new(
-    "aw_weapon_bash.gd",
-    &[
-        "for_def",
-        "use",
-        "_use",
-        "_strike_type",
-        "_shot_id",
-        "cooldown_for",
-    ],
-);
+const BASH_HOOKS: &[&str] = &[
+    "for_def",
+    "use",
+    "_use",
+    "_strike_type",
+    "_shot_id",
+    "cooldown_for",
+];
+static BASH: Stock = Stock::new("aw_weapon_bash.gd", BASH_HOOKS);
+static ZEE_BASH: Stock = Stock::new("zee_weapon_bash.gd", BASH_HOOKS);
 static BALLISTICS: Stock = Stock::new("gs_weapon_ballistics.gd", &[]);
 
 names!(Keys {
@@ -575,7 +574,8 @@ fn bash(
     if damage <= 0.0 {
         return None;
     }
-    let native = BASH.extends(&bash) && BASH.own(&bash) == 0;
+    let native = BASH.extends(&bash) && BASH.own(&bash) == 0
+        || ZEE_BASH.extends(&bash) && ZEE_BASH.own(&bash) == 0;
     if native {
         bash.set("def", &def.to_variant());
     } else {
