@@ -73,7 +73,7 @@ impl GSSimFlashCrowd {
 
     /// Places many beams, one origin and direction per id.
     #[func]
-    fn place_many(
+    pub(crate) fn place_many(
         &mut self,
         ids: PackedInt64Array,
         origins: PackedVector3Array,

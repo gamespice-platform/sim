@@ -193,8 +193,20 @@ pub(crate) fn beam_ids(crowd: &mut Obj, keys: &VarArray) -> PackedInt64Array {
     }
     out
 }
-#[godot_api]
+#[godot_api(secondary)]
 impl super::nodes::GSSimFlashCrowdNode {
+    /// `place` for many beams in one call, by `beam_ids`.
+    #[func(gd_self)]
+    fn place_beams(
+        this: Gd<Self>,
+        ids: PackedInt64Array,
+        origins: PackedVector3Array,
+        directions: PackedVector3Array,
+    ) {
+        if let Some(mut native) = native(&this.upcast()) {
+            native.bind_mut().place_many(ids, origins, directions);
+        }
+    }
     #[func(gd_self)]
     fn place(this: Gd<Self>, key: Variant, at: Vector3, direction: Vector3) {
         place(&mut this.upcast(), &key, at, direction);
