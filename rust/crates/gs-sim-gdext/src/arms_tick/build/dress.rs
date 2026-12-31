@@ -229,7 +229,7 @@ pub(super) fn hands(rig: &mut Rig, figure: &Obj) {
             material.clone()
         };
         hand.set("material", &mat.to_variant());
-        hand.call("build", &[]);
+        crate::view_hand::build::build(&mut hand);
         hand.set_visible(false);
         rig.add_child(&hand);
         hands.push(&hand.to_variant());

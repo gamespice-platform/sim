@@ -155,7 +155,6 @@ names!(Keys {
     hand_native = "_native",
     hand_mesh = "_mesh",
     hand_right = "right",
-    hand_build = "build",
     // Materials and pose rows.
     palm_from,
     depth_param = "draw_depth",
@@ -1284,7 +1283,7 @@ impl Tick {
 /// Bends one real hand's fingers toward its row.
 fn bend(hand: &mut Gd<Node3D>, row: &Row, rate: f64, k: &Keys) {
     if held::<Skeleton3D>(hand, &k.hand_skeleton).is_none() {
-        hand.call(&k.hand_build, &[]);
+        crate::view_hand::build::build(hand);
     }
     let (Some(skeleton), Some(mut native)) = (
         held::<Skeleton3D>(hand, &k.hand_skeleton),

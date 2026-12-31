@@ -1,6 +1,7 @@
 //! `GSSimViewHand`: the first-person hand's finger joints, eased to a grip and posed
 //! (gs-player-char `GSViewHand.pose`), as the script does them. Presentation only.
 
+pub(crate) mod build;
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
 use gs_sim_arms::{Fingers, PoseXform, Vec3 as V3};
