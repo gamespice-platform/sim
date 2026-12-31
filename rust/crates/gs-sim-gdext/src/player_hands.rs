@@ -51,7 +51,7 @@ impl GSSimPlayerState {
     /// Player slot's `GSWeaponArsenal.lane_row`, when it changed; its slot columns must be read at the revision it
     /// carries. False when there is no such player or the row is short.
     #[func]
-    fn write_lane(&mut self, slot: i64, row: PackedInt64Array) -> bool {
+    pub(crate) fn write_lane(&mut self, slot: i64, row: PackedInt64Array) -> bool {
         crate::calls::hit("GSSimPlayerState.write_lane");
         match self.held(slot) {
             Some(s) => self.hands.set_row(s, row.as_slice()),

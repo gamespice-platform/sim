@@ -33,6 +33,9 @@ static ARSENAL: Stock = Stock::new(
 const OWN_SELECT: u32 = 1;
 const OWN_RELOAD: u32 = 2;
 const OWN_TICK: u32 = 4;
+static DEFINITION: Stock = Stock::new("gs_weapon_def.gd", &["fire_mode_at", "allowed_fire_modes"]);
+static SLOT: Stock = Stock::new("gs_weapon_slot.gd", &["fire_mode"]);
+
 /// A behaviour that never refuses is not asked.
 static BEHAVIOUR: Stock = Stock::new("gs_weapon_behaviour.gd", &["can_use", "_can_use"]);
 
@@ -49,7 +52,7 @@ names!(Keys {
     // a slot
     def, behaviour, magazine, fire_mode_index,
     // a definition
-    fire_mode, fire_modes, fire_mode_at, ammo_type, cost_per_use, infinite_reserve, auto_reload, burst_count,
+    fire_mode, fire_modes, ammo_type, cost_per_use, infinite_reserve, auto_reload, burst_count,
     burst_interval_ticks, use_interval_ticks, authored_tick_rate, charge_ticks, charge_requires_min, min_charge, params,
     charge_max_hold_sec, reload_per_round, reload_ticks, deploy_ticks,
     // the ammunition
@@ -154,16 +157,51 @@ impl Turn<'_> {
 
     /// The mode the slot is set to; a weapon without a selector has its definition's.
     pub(super) fn mode(&self, hand: &Hand) -> i64 {
+        if SLOT.own(&hand.slot) != 0 {
+            return hand.slot.clone().call("fire_mode", &[]).to();
+        }
         let named = read::<PackedStringArray>(&hand.def, &self.k.fire_modes);
+        let index = read::<i64>(&hand.slot, &self.k.fire_mode_index);
+        if DEFINITION.own(&hand.def) != 0 {
+            return hand
+                .def
+                .clone()
+                .call("fire_mode_at", &[index.to_variant()])
+                .to();
+        }
         if named.is_empty() {
             return read(&hand.def, &self.k.fire_mode);
         }
-        let index = hand.slot.get(&self.k.fire_mode_index);
-        hand.def
-            .clone()
-            .call(&self.k.fire_mode_at, &[index])
-            .try_to()
-            .unwrap_or(0)
+        let cached = hand.def.get("_modes_cache").to::<Array<i64>>();
+        if !cached.is_empty()
+            && hand.def.get("_modes_from_fire") == hand.def.get("fire_mode")
+            && hand.def.get("_modes_from") == named.to_variant()
+        {
+            return cached.at((index.max(0) as usize).min(cached.len() - 1));
+        }
+        let mut modes = [0; 3];
+        let mut count = 0;
+        for name in named.as_slice() {
+            let mode = match name.to_string().to_ascii_lowercase().as_str() {
+                "semi" => 0,
+                "auto" => AUTO,
+                "burst" => BURST,
+                _ => continue,
+            };
+            if !modes[..count].contains(&mode) {
+                modes[count] = mode;
+                count += 1;
+            }
+        }
+        if count == 0 {
+            return read(&hand.def, &self.k.fire_mode);
+        }
+        let mut def = hand.def.clone();
+        let kept = Array::<i64>::from(&modes[..count]);
+        def.set("_modes_cache", &kept.to_variant());
+        def.set("_modes_from", &named.to_variant());
+        def.set("_modes_from_fire", &def.get("fire_mode"));
+        modes[(index.max(0) as usize).min(count - 1)]
     }
 
     pub(super) fn reserve(&self, pool: &StringName) -> i64 {
@@ -185,7 +223,7 @@ impl Turn<'_> {
         self.emit(|k| &k.ammo_changed, &[pool.to_variant(), left.to_variant()]);
     }
 
-    fn can_pay(&self, hand: &Hand) -> bool {
+    pub(super) fn can_pay(&self, hand: &Hand) -> bool {
         let cost: i64 = read(&hand.def, &self.k.cost_per_use);
         let pool: StringName = read(&hand.def, &self.k.ammo_type);
         if pool.is_empty() || cost <= 0 {

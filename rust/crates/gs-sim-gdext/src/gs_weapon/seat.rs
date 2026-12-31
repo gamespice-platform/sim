@@ -11,7 +11,7 @@ names!(Keys {
     idle_recall, tick_rate, max_slots, slot_capacity, fire_buffer_seconds, auto_switch_on_empty,
     remove_player, add_player, set_held, set_pools, set_clocks, set_disabled, disabled, set_holds_fire, holds_fire,
     slots = "_slots", shelf = "_shelf", ammo = "_ammo", count, cap, def, magazine, fire_mode_index, behaviour, state,
-    revision_box = "_revision_box", lane_dirty = "_lane_dirty", table_is = "_table_is",
+    revision_box = "_revision_box", lane_dirty = "_lane_dirty",
     since_use, bloom, motion, spread_factor, spread_now, recoil_n, recoil_tick, recoil_ax, recoil_ay,
     current = "_current", previous = "_previous", next_use_tick = "_next_use_tick", use_index = "_use_index",
     switch_to = "_switch_to", switch_done_tick = "_switch_done_tick", holstering = "_holstering",
@@ -220,7 +220,7 @@ fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> b
     // From here on one script write to the arsenal reports it stale.
     let revision = arsenal.get(&k.revision_box);
     write(arsenal, &k.lane_dirty, false);
-    arsenal.call(&k.table_is, &[host.to_variant(), vid]);
+    super::lanes::table(arsenal, &host.to_variant(), id);
     revision.call("set", &[1.to_variant(), true.to_variant()]);
     true
 }

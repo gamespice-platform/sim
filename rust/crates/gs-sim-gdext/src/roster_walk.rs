@@ -46,7 +46,7 @@ names! {
     // Its row and weapons.
     gate_stale, gate_rev, guard_linked, owns_regen, lane, lane_tick, arsenal, slot, hands_rev,
     _lane_push, _buttons, _wanted, _prev, _cool, role, ads_button, _previous_command, view_model, clock_waits,
-    lane_rules, buttons,
+    buttons,
     // Its controller, motor and tunables.
     motor, tunables, revision, state, batch_dirty, yaw, pitch, sprint_can_shoot,
     // The map, its mechanics and the light.
@@ -495,9 +495,9 @@ impl GSSimRosterWalk {
             return;
         }
         let first = self.asked.first().and_then(|a| self.rows[a.at].as_ref());
-        if let Some(mut arsenal) = first.and_then(|r| object(&r.weapons, &self.k.arsenal)) {
+        if let Some(arsenal) = first.and_then(|r| object(&r.weapons, &self.k.arsenal)) {
             self.ruled = want;
-            arsenal.call(&self.k.lane_rules, &[state.to_variant()]);
+            crate::gs_weapon::lanes::set_rules(&arsenal, state);
         }
     }
 
@@ -582,7 +582,7 @@ fn push_lane(k: &Names, row: &Gd<Object>, state: &Gd<GSSimPlayerState>) {
         field::<Callable>(row, &k._lane_push),
         field::<i64>(row, &k.slot),
     ) {
-        push.call(&[state.to_variant(), slot.to_variant(), true.to_variant()]);
+        crate::gs_weapon::lanes::push_row(&push, state, slot);
     }
 }
 
@@ -725,7 +725,7 @@ pub(crate) fn lane_for(
         return field(row, &k.lane);
     }
     if waits && let (Some(push), Some(t)) = (field::<Callable>(row, &k._lane_push), &table) {
-        push.call(&[t.to_variant(), slot.to_variant(), true.to_variant()]);
+        crate::gs_weapon::lanes::push_row(&push, t, slot);
     }
     add(row, &k.hands_rev, 1);
     put(row, &k.lane, -1_i64);

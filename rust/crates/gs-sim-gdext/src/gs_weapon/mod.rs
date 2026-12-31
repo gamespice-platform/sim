@@ -20,6 +20,8 @@ pub(crate) use rig::idle_step;
 #[cfg(feature = "present")]
 pub(crate) use rig::{keep_command, record_use};
 mod idle_for;
+pub(crate) mod lanes;
+pub(crate) mod lanes;
 mod rig_hooks;
 mod rig_turn;
 pub(crate) mod scope_lens;

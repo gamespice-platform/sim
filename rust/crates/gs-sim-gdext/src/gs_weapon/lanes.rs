@@ -1,0 +1,322 @@
+//! Lane decisions and resident row refresh for a stock arsenal.
+use super::{arsenal::GSSimArsenalTurn, idle_for, turn};
+use crate::stock::Stock;
+use godot::prelude::*;
+#[cfg(feature = "weapon")]
+use gs_sim_weapon::lanes;
+
+type Obj = Gd<Object>;
+static ARSENAL: Stock = Stock::new(
+    "gs_weapon_arsenal.gd",
+    &["lane_for", "lane_refresh", "lane_push", "_table_is"],
+);
+static RIG: Stock = Stock::new("aw_weapon_rig.gd", &["lane_for"]);
+
+fn revision(arsenal: &Obj) -> i64 {
+    arsenal.get("_revision_box").to::<VarArray>().at(0).to()
+}
+
+fn refresh(arsenal: &mut Obj) -> PackedInt64Array {
+    let mut row = arsenal.get("lane_row").to::<PackedInt64Array>();
+    if row.len() < 15 {
+        return row;
+    }
+    arsenal.set("_lane_dirty", &true.to_variant());
+    row[10] = revision(arsenal);
+    let columns = turn::with(arsenal.clone(), |turn| {
+        let hand = turn.hand()?;
+        Some([
+            1,
+            turn.mode(&hand),
+            idle_for::posed_needs(&hand.behaviour),
+            i64::from(turn.can_pay(&hand)),
+        ])
+    });
+    row.as_mut_slice()[11..15].copy_from_slice(&columns.unwrap_or([0, 0, -1, 0]));
+    arsenal.set("lane_row", &row.to_variant());
+    row
+}
+
+pub(super) fn current(arsenal: &Obj) -> PackedInt64Array {
+    let row = arsenal.get("lane_row").to::<PackedInt64Array>();
+    if row.get(10) == Some(revision(arsenal)) {
+        row
+    } else {
+        let mut arsenal = arsenal.clone();
+        if ARSENAL.own(&arsenal) & 2 != 0 {
+            arsenal.call("lane_refresh", &[]);
+            return arsenal.get("lane_row").to();
+        }
+        refresh(&mut arsenal)
+    }
+}
+
+pub(super) fn table(arsenal: &mut Obj, table: &Variant, slot: i64) {
+    if ARSENAL.own(arsenal) & 8 != 0 {
+        arsenal.call("_table_is", &[table.clone(), slot.to_variant()]);
+        return;
+    }
+    stock_table(arsenal, table, slot);
+}
+
+fn stock_table(arsenal: &mut Obj, table: &Variant, slot: i64) {
+    let mut box_ = arsenal.get("_revision_box").to::<VarArray>();
+    if box_.at(2) != *table {
+        box_.set(2, table);
+        let tells = table
+            .try_to::<Obj>()
+            .is_ok_and(|obj| obj.has_method("lane_stale"));
+        arsenal.set("_lane_tells", &tells.to_variant());
+    }
+    box_.set(3, slot);
+}
+
+fn push(arsenal: &mut Obj, table_obj: &Obj, slot: i64, always: bool) -> bool {
+    let row = current(arsenal);
+    if !always && !arsenal.get("_lane_dirty").booleanize() {
+        return false;
+    }
+    arsenal.set("_lane_dirty", &false.to_variant());
+    table(arsenal, &table_obj.to_variant(), slot);
+    let mut box_ = arsenal.get("_revision_box").to::<VarArray>();
+    box_.set(1, &arsenal.get("_lane_tells"));
+    #[cfg(all(
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon"
+    ))]
+    if let Ok(mut native) = table_obj
+        .clone()
+        .try_cast::<crate::player_state::GSSimPlayerState>()
+    {
+        return native.bind_mut().write_lane(slot, row);
+    }
+    table_obj
+        .clone()
+        .call("write_lane", &vslice![slot, row])
+        .booleanize()
+}
+
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon"
+))]
+pub(crate) fn push_row(
+    call: &Callable,
+    table: &Gd<crate::player_state::GSSimPlayerState>,
+    slot: i64,
+) {
+    if call
+        .method_name()
+        .is_some_and(|name| name == StringName::from("lane_push"))
+        && let Some(mut arsenal) = call.object()
+        && ARSENAL.extends(&arsenal)
+    {
+        if ARSENAL.own(&arsenal) & 4 != 0 {
+            call.call(&vslice![table, slot, true]);
+        } else {
+            push(&mut arsenal, table.upcast_ref(), slot, true);
+        }
+    } else {
+        call.call(&vslice![table, slot, true]);
+    }
+}
+
+#[cfg(feature = "weapon")]
+fn rules(arsenal: &Obj) -> lanes::Rules {
+    let wide = arsenal
+        .get("_lane_config")
+        .try_to::<Obj>()
+        .is_ok_and(|s| s.get("wide_lanes").booleanize());
+    lanes::Rules {
+        attack: 1,
+        refused: 0x11fe,
+        charge: 3,
+        burst: 2,
+        auto: 1,
+        hold: 4,
+        wide,
+    }
+}
+
+pub(crate) fn gate(arsenal: &Obj) -> bool {
+    arsenal
+        .get("_lane_gate")
+        .try_to::<Obj>()
+        .is_ok_and(|s| s.get("idle_gate").try_to::<i64>().unwrap_or(1) != 0)
+}
+
+#[cfg(feature = "weapon")]
+fn answer(
+    arsenal: &Obj,
+    command: &Obj,
+    previous: &Variant,
+    tick: i64,
+    sprinting: bool,
+    blocks_fire: bool,
+    cool_ok: bool,
+) -> i64 {
+    if !gate(arsenal) {
+        return 0;
+    }
+    let row = current(arsenal);
+    let ask = lanes::Ask {
+        revision: revision(arsenal),
+        buttons: command.get("buttons").to(),
+        slot: command.get("slot").to(),
+        prev_buttons: previous
+            .try_to::<Obj>()
+            .map_or(-1, |p| p.get("buttons").to()),
+        tick,
+        sprinting,
+        blocks_fire,
+        cool_ok,
+    };
+    lanes::lane(&rules(arsenal), row.as_slice(), &ask).max(0)
+}
+
+#[cfg(feature = "weapon")]
+pub(crate) fn rig_lane(
+    rig: &mut Obj,
+    command: &Obj,
+    tick: i64,
+    sprinting: bool,
+    blocks_fire: bool,
+    cool_ok: bool,
+) -> i64 {
+    if !RIG.extends(rig) || RIG.own(rig) != 0 {
+        return rig
+            .call(
+                "lane_for",
+                &vslice![command, tick, sprinting, blocks_fire, cool_ok],
+            )
+            .to();
+    }
+    stock_rig(rig, command, tick, sprinting, blocks_fire, cool_ok)
+}
+
+#[cfg(feature = "weapon")]
+fn stock_rig(
+    rig: &Obj,
+    command: &Obj,
+    tick: i64,
+    sprinting: bool,
+    blocks_fire: bool,
+    cool_ok: bool,
+) -> i64 {
+    if !rig.get("_ready_for_use").booleanize() {
+        return 0;
+    }
+    let Ok(mut arsenal) = rig.get("arsenal").try_to::<Obj>() else {
+        return 0;
+    };
+    let previous = rig.get("_previous_command");
+    let cool = cool_ok
+        && rig.get("role").to::<i64>() == 2
+        && command.get("buttons").to::<i64>() & rig.get("ads_button").to::<i64>() == 0;
+    if ARSENAL.own(&arsenal) & 1 != 0 {
+        return arsenal
+            .call(
+                "lane_for",
+                &vslice![command, previous, tick, sprinting, blocks_fire, cool],
+            )
+            .to();
+    }
+    answer(
+        &arsenal,
+        command,
+        &previous,
+        tick,
+        sprinting,
+        blocks_fire,
+        cool,
+    )
+}
+
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon"
+))]
+pub(crate) fn set_rules(arsenal: &Obj, state: &Gd<crate::player_state::GSSimPlayerState>) {
+    let mut state = state.clone();
+    state.bind_mut().hands.rules = Some(rules(arsenal));
+}
+
+#[godot_api(secondary)]
+impl GSSimArsenalTurn {
+    #[cfg(feature = "weapon")]
+    #[func]
+    fn is_idle_for(arsenal: Obj, command: Obj, previous: Variant, tick: i64) -> bool {
+        if answer(&arsenal, &command, &previous, tick, false, false, false) != lanes::IDLE {
+            return false;
+        }
+        arsenal
+            .get("idle_posture")
+            .try_to::<Callable>()
+            .is_ok_and(|c| c.is_valid())
+            || turn::with(arsenal.clone(), |turn| {
+                turn.hand()
+                    .is_some_and(|hand| !idle_for::needs(&arsenal, &hand.behaviour))
+            })
+    }
+
+    #[func]
+    fn is_cooling_for(arsenal: Obj, command: Obj, ctx: Obj) -> bool {
+        idle_for::stock_cooling(&arsenal, &command, &ctx)
+    }
+
+    #[func]
+    fn refresh_lane(mut arsenal: Obj) {
+        refresh(&mut arsenal);
+    }
+
+    #[func]
+    fn push_lane(mut arsenal: Obj, table: Obj, slot: i64, always: bool) -> bool {
+        push(&mut arsenal, &table, slot, always)
+    }
+
+    #[func]
+    fn lane_table(mut arsenal: Obj, table_obj: Variant, slot: i64) {
+        stock_table(&mut arsenal, &table_obj, slot);
+    }
+
+    #[cfg(feature = "weapon")]
+    #[func]
+    fn lane_for(
+        arsenal: Obj,
+        command: Obj,
+        previous: Variant,
+        tick: i64,
+        sprinting: bool,
+        blocks_fire: bool,
+        cool_ok: bool,
+    ) -> i64 {
+        answer(
+            &arsenal,
+            &command,
+            &previous,
+            tick,
+            sprinting,
+            blocks_fire,
+            cool_ok,
+        )
+    }
+
+    #[cfg(feature = "weapon")]
+    #[func]
+    fn rig_lane_for(
+        rig: Obj,
+        command: Obj,
+        tick: i64,
+        sprinting: bool,
+        blocks_fire: bool,
+        cool_ok: bool,
+    ) -> i64 {
+        stock_rig(&rig, &command, tick, sprinting, blocks_fire, cool_ok)
+    }
+}

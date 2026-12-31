@@ -15,11 +15,8 @@ names!(Keys {
     current = "_current",
     disabled,
     idle_posture,
-    lane_refresh,
-    lane_row,
     ready = "_ready_for_use",
     reloading = "_reloading",
-    revision_box = "_revision_box",
     slot,
     slots = "_slots",
     switch_done = "_switch_done_tick",
@@ -41,8 +38,7 @@ thread_local! {
     static KEYS: Keys = Keys::default();
 }
 
-/// `GSWeaponArsenal.LANE_SLOT_REV`, `LANE_HAS_SLOT` and `LANE_NEEDS_POSED`.
-const SLOT_REV: usize = 10;
+/// `GSWeaponArsenal.LANE_HAS_SLOT` and `LANE_NEEDS_POSED`.
 const HAS_SLOT: usize = 11;
 const NEEDS_POSED: usize = 13;
 
@@ -57,13 +53,57 @@ static HITSCAN: Stock = Stock::new(
 );
 static BEHAVIOUR: Stock = Stock::new("gs_weapon_behaviour.gd", &["tick_needs_context"]);
 
+static POSED: Stock = Stock::new(
+    "gs_weapon_behaviour.gd",
+    &[
+        "_tick",
+        "_release",
+        "release",
+        "tick_needs_context",
+        "tick_needs_context_posed",
+    ],
+);
+static POSED_HITSCAN: Stock = Stock::new(
+    "gs_weapon_hitscan.gd",
+    &[
+        "_tick",
+        "_release",
+        "release",
+        "tick_needs_context",
+        "tick_needs_context_posed",
+    ],
+);
+
+fn hooks(behaviour: &Gd<Object>) -> u32 {
+    if POSED_HITSCAN.extends(behaviour) {
+        POSED_HITSCAN.own(behaviour)
+    } else {
+        POSED.own(behaviour)
+    }
+}
+
+pub(super) fn posed_needs(behaviour: &Gd<Object>) -> i64 {
+    if !POSED.extends(behaviour) {
+        return -1;
+    }
+    let own = hooks(behaviour);
+    if own & !1 != 0 {
+        return -1;
+    }
+    i64::from(own & 1 != 0)
+}
+
 /// `behaviour.tick_needs_context()`. The class is asked until it has kept its answer, and always when it has its own.
 fn needs_context(arsenal: &Gd<Object>, behaviour: &Gd<Object>, k: &Keys) -> bool {
     let hitscan = HITSCAN.extends(behaviour) && HITSCAN.own(behaviour) == 0;
     let plain = !hitscan && BEHAVIOUR.extends(behaviour) && BEHAVIOUR.own(behaviour) == 0;
-    let kept: i64 = read(behaviour, &k.needs_kept);
-    if kept < 0 || !(hitscan || plain) {
+    if !(hitscan || plain) {
         return behaviour.clone().call(&k.needs_context, &[]).booleanize();
+    }
+    let mut kept: i64 = read(behaviour, &k.needs_kept);
+    if kept < 0 {
+        kept = i64::from(hooks(behaviour) & 1 != 0);
+        behaviour.clone().set(&k.needs_kept, &kept.to_variant());
     }
     if plain || kept == 1 {
         return kept == 1;
@@ -105,6 +145,14 @@ pub(super) fn cooling(
     if !COOLING.extends(arsenal) || COOLING.own(arsenal) != 0 {
         return None;
     }
+    Some(stock_cooling(arsenal, command, ctx))
+}
+
+pub(super) fn needs(arsenal: &Gd<Object>, behaviour: &Gd<Object>) -> bool {
+    KEYS.with(|k| needs_context(arsenal, behaviour, k))
+}
+
+pub(super) fn stock_cooling(arsenal: &Gd<Object>, command: &Gd<Object>, ctx: &Gd<Object>) -> bool {
     KEYS.with(|k| {
         if !read::<bool>(arsenal, &k.ready)
             || read::<bool>(arsenal, &k.disabled)
@@ -113,13 +161,13 @@ pub(super) fn cooling(
             || read::<i64>(command, &k.buttons) & (ATTACK | FIRE_MODE) != ATTACK
             || (read::<bool>(ctx, &k.sprinting) && read::<bool>(ctx, &k.sprint_blocks_fire))
         {
-            return Some(false);
+            return false;
         }
         super::turn::with(arsenal.clone(), |t| {
-            Some(t.hand().is_some_and(|hand| {
+            t.hand().is_some_and(|hand| {
                 !matches!(t.mode(&hand), BURST | CHARGE)
                     && !needs_context(arsenal, &hand.behaviour, k)
-            }))
+            })
         })
     })
 }
@@ -175,17 +223,7 @@ pub(super) fn answer(
         if !posture {
             return Some(!needs_context(arsenal, &behaviour, k));
         }
-        let revision = arsenal
-            .get(&k.revision_box)
-            .try_to::<VarArray>()
-            .ok()
-            .and_then(|kept| kept.get(0))
-            .and_then(|at| at.try_to::<i64>().ok())?;
-        let mut row: PackedInt64Array = read(arsenal, &k.lane_row);
-        if row.get(SLOT_REV) != Some(revision) {
-            arsenal.clone().call(&k.lane_refresh, &[]);
-            row = read(arsenal, &k.lane_row);
-        }
+        let row = super::lanes::current(arsenal);
         // What the lane row keeps per behaviour class; unknown asks the behaviour, as the script does.
         match (row.get(HAS_SLOT), row.get(NEEDS_POSED)) {
             (Some(1), Some(0)) => Some(true),

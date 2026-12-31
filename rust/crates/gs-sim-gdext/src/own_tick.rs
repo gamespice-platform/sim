@@ -40,7 +40,7 @@ names! {
     aiming, state_row, owns_regen, regen_at, _muzzle, muzzle_position, _combat,
     set_authoritative_origin, _posture_tick, _idle_now, _cool_now, idle_row_lane,
     fire_weapon, fire_settle_slack_ticks, _switch_seen_tick, _switch_seen_from,
-    lane_for, weapon_cooling_row, cooling_lane, lane_verify, lane_told, lane_misses,
+    weapon_cooling_row, cooling_lane, lane_verify, lane_told, lane_misses,
     // The controller, its state and its commands.
     state, motor, body, hulls_fn, hull_world, set_hull_world, tunables, current_command, previous_position, has_external_velocity,
     begin_replay, end_replay, _f, position, yaw, pitch, tick, mode, crouch_fraction,
@@ -702,14 +702,14 @@ impl GSSimOwnTick {
             && on(&k.cooling_lane)
             && field::<Gd<Object>>(p, &k.controller).is_some();
         let mut ask = || -> Option<(bool, bool)> {
-            let args = [
-                command.to_variant(),
-                tick.to_variant(),
-                (cool_ok && sprinting).to_variant(),
-                (cool_ok && no_shot).to_variant(),
-                cool_ok.to_variant(),
-            ];
-            let lane: i64 = weapons.call(&k.lane_for, &args).try_to().ok()?;
+            let lane = crate::gs_weapon::lanes::rig_lane(
+                &mut weapons,
+                command,
+                tick,
+                cool_ok && sprinting,
+                cool_ok && no_shot,
+                cool_ok,
+            );
             Some((lane == LANE_IDLE, lane == LANE_COOL))
         };
         let mut lane = if told < 0 {
