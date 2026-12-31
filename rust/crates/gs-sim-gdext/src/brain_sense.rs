@@ -37,7 +37,7 @@ impl GSSimBotMind {
     /// Who this mind thinks for and the profile and style values it senses with
     /// (`Rules::from_row`'s order). False, unchanged, for a short row.
     #[func]
-    fn set_rules(&mut self, me_id: i64, me_team: i64, row: PackedFloat64Array) -> bool {
+    pub(crate) fn set_rules(&mut self, me_id: i64, me_team: i64, row: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimBotMind.set_rules");
         match Rules::from_row(row.as_slice()) {
             Some(r) => {

@@ -26,7 +26,7 @@ impl GSSimBotMind {
     /// `GSBotAim.aim_solver`, `func(eye, point, velocity) -> Vector3`, used in place of the lead
     /// from the projectile's speed; an empty one takes it away.
     #[func]
-    fn set_aim_solver(&mut self, solver: Callable) {
+    pub(crate) fn set_aim_solver(&mut self, solver: Callable) {
         crate::calls::hit("GSSimBotMind.set_aim_solver");
         self.solver = solver;
     }

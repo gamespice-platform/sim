@@ -163,7 +163,7 @@ fn tell_style(k: &Names, brain: &Obj, of: &StringName) {
         return;
     }
     if let Some(mut style) = held::<Object>(brain, &k.style) {
-        style.call(of, &[]);
+        super::style::event(&mut style, of);
     }
 }
 

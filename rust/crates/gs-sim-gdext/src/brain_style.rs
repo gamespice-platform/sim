@@ -226,7 +226,7 @@ impl GSSimBotMind {
     /// The script's style state ([`Style::to_row`]'s 26 numbers) and its stream's key. False,
     /// with nothing changed, for a row of another length.
     #[func]
-    fn style_load(&mut self, state: PackedFloat64Array, key: i64) -> bool {
+    pub(crate) fn style_load(&mut self, state: PackedFloat64Array, key: i64) -> bool {
         crate::calls::hit("GSSimBotMind.style_load");
         let Some(style) = Style::from_row(state.as_slice()) else {
             return false;
@@ -238,7 +238,7 @@ impl GSSimBotMind {
 
     /// The state [`Self::style_load`] takes, to carry on in script.
     #[func]
-    fn style_state(&self) -> PackedFloat64Array {
+    pub(crate) fn style_state(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.style_state");
         PackedFloat64Array::from(&self.style.to_row()[..])
     }
@@ -247,7 +247,7 @@ impl GSSimBotMind {
     /// patience (low and high, high NaN for a constant), reposition, sneak, flank,
     /// cover_reload, crouch. False, with nothing changed, for another length.
     #[func]
-    fn style_row(&mut self, row: PackedFloat64Array) -> bool {
+    pub(crate) fn style_row(&mut self, row: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimBotMind.style_row");
         let Some(row) = Row::from_row(row.as_slice()) else {
             return false;
@@ -258,14 +258,14 @@ impl GSSimBotMind {
 
     /// `GSBotStyle.engage` of an active style: the stream's new counter.
     #[func]
-    fn style_engage(&mut self, counter: i64) -> i64 {
+    pub(crate) fn style_engage(&mut self, counter: i64) -> i64 {
         crate::calls::hit("GSSimBotMind.style_engage");
         self.style_sensed(event::ENGAGED, counter)
     }
 
     /// `GSBotStyle.on_kill` of an active style.
     #[func]
-    fn style_kill(&mut self) {
+    pub(crate) fn style_kill(&mut self) {
         crate::calls::hit("GSSimBotMind.style_kill");
         self.style_sensed(event::DOWN, 0);
     }
@@ -410,6 +410,11 @@ impl GSSimBotMind {
             &mut rng,
             walkable.is_valid(),
             |at| {
+                if walkable.method_name() == Some(StringName::from("walkable_near"))
+                    && let Some(mut world) = walkable.object()
+                {
+                    return arr(crate::gs_bot::world::walkable(&mut world, vec(at)));
+                }
                 walkable
                     .call(&[vec(at).to_variant()])
                     .try_to::<Vector3>()

@@ -377,7 +377,7 @@ fn stock_drift(k: &Names, brain: &Obj, rate: f64, dt: f64) -> Option<()> {
 fn pick(k: &Names, brain: &mut Obj, w: Rest) -> Option<Vector3> {
     let mut world = w.t.world.clone()?;
     let since = finish::since(brain);
-    let points: PackedVector3Array = world.call(&k.waypoints, &[]).try_to().unwrap_or_default();
+    let points = super::world::waypoints(&mut world);
     finish::timed(brain, Q_WAYPOINTS, since);
     let mut mind: Gd<GSSimBotMind> = held(brain, &k.mind)?;
     let aim: Obj = held(brain, &k.aim)?;

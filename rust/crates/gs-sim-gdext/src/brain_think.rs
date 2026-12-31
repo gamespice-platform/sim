@@ -549,7 +549,7 @@ impl GSSimBotMind {
     /// engagement's rolls (stops to shoot, crouches, backs off hurt). False, with nothing
     /// changed, for a row of another length.
     #[func]
-    fn body_load(&mut self, row: PackedFloat64Array) -> bool {
+    pub(crate) fn body_load(&mut self, row: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimBotMind.body_load");
         let a = row.as_slice();
         if a.len() != BODY_LEN {
@@ -603,7 +603,7 @@ impl GSSimBotMind {
     /// The profile [`Self::think_act`] moves with; call it when a value changed: `tricks_step`'s
     /// 8, then the stranded interval (0: never).
     #[func]
-    fn set_think(&mut self, rules: PackedFloat64Array) -> bool {
+    pub(crate) fn set_think(&mut self, rules: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimBotMind.set_think");
         let a = rules.as_slice();
         if a.len() != RULES_LEN {

@@ -38,7 +38,7 @@ pub(crate) struct Calm {
 impl GSSimBotMind {
     /// The profile's values for [`Self::act_calm`]; call it when one changed.
     #[func]
-    fn set_calm(
+    pub(crate) fn set_calm(
         &mut self,
         memory: f64,
         prediction: f64,

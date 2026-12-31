@@ -453,3 +453,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 448 | Move weapon motion, deployment, charge, reload and aim handoff to Rust. |
 | 449 | Use native network packet dispatch, bounded event and request codecs, snapshots and RTT. |
 | 450 | Configure and advance network clocks, snapshot sampling and clock notes natively. |
+| 451 | Move bot style selection, phase transfer, profile setup and resident brain state into Rust. |

@@ -17,7 +17,6 @@ names!(Names {
     last,
     pitch,
     reset,
-    respawn,
     settings,
     state,
     style,
@@ -144,7 +143,9 @@ pub(crate) fn respawned(brain: &mut Obj) {
             goal.call(&k.reset, &[]);
         }
         if let Some(mut style) = held::<Object>(brain, &k.style) {
-            style.call(&k.respawn, &[brain.get(&k.settings)]);
+            if let Some(settings) = held::<Object>(brain, &k.settings) {
+                super::style::respawn(&mut style, &settings);
+            }
         }
     });
 }

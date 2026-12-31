@@ -686,14 +686,14 @@ impl GSSimBotMind {
     /// The kept state: phase, at, until, look_at, quiet_until, wall x y z, chain, duck_until,
     /// duck_next, air_next, was_crouch (the first 13 slots of `tricks`' row).
     #[func]
-    fn tricks_state(&self) -> PackedFloat64Array {
+    pub(crate) fn tricks_state(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.tricks_state");
         PackedFloat64Array::from(self.trick.state())
     }
 
     /// Takes the state over in `tricks_state`'s layout; false (and keeps its own) when short.
     #[func]
-    fn tricks_load(&mut self, state: PackedFloat64Array) -> bool {
+    pub(crate) fn tricks_load(&mut self, state: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimBotMind.tricks_load");
         self.trick.load(state.as_slice())
     }
@@ -727,14 +727,14 @@ impl GSSimBotMind {
 
     /// The kept state: level, stuck_since, anchor x y z, anchor_at, pushed, seen, side.
     #[func]
-    fn unstick_state(&self) -> PackedFloat64Array {
+    pub(crate) fn unstick_state(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.unstick_state");
         PackedFloat64Array::from(&self.unstick.state()[..])
     }
 
     /// Takes the state over in `unstick_state`'s layout; false (and keeps its own) when short.
     #[func]
-    fn unstick_load(&mut self, state: PackedFloat64Array) -> bool {
+    pub(crate) fn unstick_load(&mut self, state: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimBotMind.unstick_load");
         self.unstick.load(state.as_slice())
     }
@@ -855,14 +855,14 @@ impl GSSimBotMind {
 
     /// The kept glance: next, until, off.
     #[func]
-    fn glance_state(&self) -> PackedFloat64Array {
+    pub(crate) fn glance_state(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.glance_state");
         PackedFloat64Array::from(&self.glance.state()[..])
     }
 
     /// Takes the glance over in `glance_state`'s layout; false (and keeps its own) when short.
     #[func]
-    fn glance_load(&mut self, state: PackedFloat64Array) -> bool {
+    pub(crate) fn glance_load(&mut self, state: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimBotMind.glance_load");
         self.glance.load(state.as_slice())
     }
@@ -950,7 +950,7 @@ impl GSSimBotMind {
 
     /// The sight LOD `perceive` applies (GSBotWorld.sight_far, sight_far_reuse); `far` 0 is off.
     #[func]
-    fn set_sight_lod(&mut self, far: f64, far_reuse: f64) {
+    pub(crate) fn set_sight_lod(&mut self, far: f64, far_reuse: f64) {
         crate::calls::hit("GSSimBotMind.set_sight_lod");
         self.far = far;
         self.far_reuse = far_reuse;

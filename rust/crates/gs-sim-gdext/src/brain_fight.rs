@@ -67,7 +67,7 @@ impl GSSimBotMind {
     /// The profile [`Self::fight_act`] fights with; call it when a value changed. The aim's 12
     /// (`GSBotAim._pack_profile`), then range, strafe, strafe_jitter, strafe_time, jump.
     #[func]
-    fn set_fight(&mut self, profile: PackedFloat64Array) -> bool {
+    pub(crate) fn set_fight(&mut self, profile: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimBotMind.set_fight");
         let a = profile.as_slice();
         if a.len() != PROFILE_LEN {

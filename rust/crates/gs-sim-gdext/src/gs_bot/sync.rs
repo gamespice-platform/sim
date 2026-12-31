@@ -389,17 +389,29 @@ pub(crate) fn rules(brain: &mut Obj, me: &Obj, world: &Obj, p: &Obj, settings: &
             || !same(settings, &style, &[(&k.revision, &k.settings_rev)])
             || style_stamp(settings) != style.get(&k.table_stamp)
         {
-            style.call(&k.refresh, &[me.to_variant(), settings.to_variant()]);
+            if STYLE.own(&style) & 1 != 0 {
+                style.call(&k.refresh, &[me.to_variant(), settings.to_variant()]);
+            } else {
+                super::style::refresh(&mut style, me, settings);
+            }
         }
         if own & AIM_STYLED != 0 || !same(&style, brain, &[(&k.rev, &k.aim_style)]) {
-            brain.call(&k.aim_styled, &[]);
+            if own & AIM_STYLED != 0 {
+                brain.call(&k.aim_styled, &[]);
+            } else {
+                super::receive::aim(brain, &style);
+            }
         }
         let lod = [
             (&k.sight_far, &k.lod_far),
             (&k.sight_far_reuse, &k.lod_reuse),
         ];
         if own & LOD != 0 || !same(world, brain, &lod) {
-            brain.call(&k.lod_sync, &[world.to_variant()]);
+            if own & LOD != 0 {
+                brain.call(&k.lod_sync, &[world.to_variant()]);
+            } else {
+                super::receive::lod(brain, world);
+            }
         }
         if own & RULES != 0
             || settings.to_variant() != brain.get(&k.rules_settings)
@@ -408,7 +420,11 @@ pub(crate) fn rules(brain: &mut Obj, me: &Obj, world: &Obj, p: &Obj, settings: &
             || !same(me, brain, &[(&k.id, &k.rules_id), (&k.team, &k.rules_team)])
             || !same(p, brain, &[(&k.aim_error, &k.rules_error)])
         {
-            brain.call(&k.rules_sync, &[me.to_variant(), p.to_variant()]);
+            if own & RULES != 0 {
+                brain.call(&k.rules_sync, &[me.to_variant(), p.to_variant()]);
+            } else {
+                super::receive::rules(brain, me, p, &style, settings);
+            }
         }
         Some(())
     })
@@ -419,6 +435,12 @@ pub(crate) fn body_ready(brain: &mut Obj, me: &Obj, world: &Obj, p: &Obj) -> boo
     with(|k| {
         if BRAIN.own(brain) & BODY == 0 && body_in_sync(k, brain, me, p) == Some(true) {
             return true;
+        }
+        if BRAIN.own(brain) & BODY == 0
+            && held::<Object>(brain, &k.aim).is_some_and(|aim| AIM.own(&aim) & 2 == 0)
+            && let Some(ready) = super::receive::body(brain, p)
+        {
+            return ready;
         }
         let me = me.to_variant();
         let args = [me.clone(), me, world.to_variant(), p.to_variant()];
