@@ -543,7 +543,7 @@ impl Space {
         let told = if let Some(ask) = &self.by_shape {
             ask.call(&[met.collider.clone(), met.shape.to_variant()])
         } else if let Some(ask) = &self.by_body {
-            ask.call(std::slice::from_ref(&met.collider))
+            crate::port_gs_physics::told(ask, &met.collider)
         } else {
             return StringName::default();
         };

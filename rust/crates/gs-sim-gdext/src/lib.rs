@@ -908,6 +908,7 @@ mod port_gs_logic;
 mod port_gs_map;
 #[cfg(all(feature = "navbuild", feature = "senses", feature = "npc_ai_think"))]
 mod port_gs_npc;
+mod port_gs_physics;
 mod port_gs_player_char;
 mod port_gs_profiler;
 mod port_gs_props;

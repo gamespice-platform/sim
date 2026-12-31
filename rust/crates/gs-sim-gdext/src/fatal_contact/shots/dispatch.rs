@@ -244,7 +244,11 @@ fn surface(native: &Obj) -> Callable {
             .try_to::<Callable>()
             .ok()
             .filter(Callable::is_valid)
-            .and_then(|call| call.call(&vslice![collider]).try_to::<StringName>().ok())
+            .and_then(|call| {
+                crate::port_gs_physics::told(&call, &collider.to_variant())
+                    .try_to::<StringName>()
+                    .ok()
+            })
             .unwrap_or_default();
         let pane = collider.is_class("Node")
             && collider.has_method("hurt")
