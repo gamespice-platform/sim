@@ -821,3 +821,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 816 | Move modern weapon frames, profile packets and player net behaviour into Rust. |
 | 817 | Move horde navigation polling, route decisions and choke plans into Rust. |
 | 818 | Keep remote flashlight placement, ranking, click sounds and shot view bindings native. |
+| 819 | Move horde navigation copies, choke ranking and cover selection into Rust. |

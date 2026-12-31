@@ -26,6 +26,7 @@ pub(crate) mod alerts;
     feature = "volumes"
 ))]
 pub(crate) mod birth;
+mod chokes;
 #[cfg(all(
     feature = "zombie",
     feature = "figure",
@@ -364,7 +365,7 @@ fn land_plan(notes: &mut Obj) -> i64 {
         return -1;
     }
     notes.set("routes", &job.get("routes"));
-    notes.call("_choose_chokes", &[job.get("graph")]);
+    chokes::choose(notes, &job.get("graph"));
     1
 }
 

@@ -68,13 +68,77 @@ fn warm(job: &mut Obj, budget: f64) -> bool {
     int(job, "_stage") == 2
 }
 
+fn copy_bodies(job: &mut Obj, budget: f64) -> bool {
+    use godot::classes::{
+        CollisionObject3D, PhysicsServer3D,
+        physics_server_3d::{BodyMode, BodyState},
+    };
+    static COPY: Stock = Stock::new("zz_nav_prune_thread.gd", &["_copy_some", "_copy"]);
+    if COPY.own(job) != 0 || flag(job, "_record") {
+        return job.call("_copy_some", vslice![budget]).booleanize();
+    }
+    let mut pending = job.get("_pending").to::<godot::builtin::AnyArray>();
+    let mut copies = job.get("_copies").to::<Array<Rid>>();
+    let source = job.get("_world_space").to::<Rid>();
+    let space = job.get("_space").to::<Rid>();
+    let mask = int(job, "_mask") as u32;
+    let skip = job.get("_skip").to::<VarDictionary>();
+    let mut server = PhysicsServer3D::singleton();
+    let start = super::usec();
+    let deadline = start + (budget.min(1e9) * 1000.) as i64;
+    while !pending.is_empty() && super::usec() < deadline {
+        let Some(raw) = pending.pop() else { break };
+        let Ok(from) = raw.try_to::<Gd<CollisionObject3D>>() else {
+            continue;
+        };
+        if !from.is_instance_valid() || from.is_class("Area3D") {
+            continue;
+        }
+        let original = from.get_rid();
+        let layer = from.get_collision_layer();
+        if layer & mask == 0
+            || skip.contains_key(original)
+            || server.body_get_space(original) != source
+        {
+            continue;
+        }
+        let body = server.body_create();
+        server.body_set_mode(body, BodyMode::STATIC);
+        server.body_set_collision_layer(body, layer);
+        server.body_set_collision_mask(body, 0);
+        let transform = server.body_get_state(original, BodyState::TRANSFORM);
+        server.body_set_state(body, BodyState::TRANSFORM, &transform);
+        for owner in from.get_shape_owners().as_slice() {
+            let owner = *owner as u32;
+            if from.is_shape_owner_disabled(owner) {
+                continue;
+            }
+            let at = from.shape_owner_get_transform(owner);
+            for i in 0..from.shape_owner_get_shape_count(owner) {
+                if let Some(shape) = from.shape_owner_get_shape(owner, i) {
+                    server
+                        .body_add_shape_ex(body, shape.get_rid())
+                        .transform(at)
+                        .done();
+                }
+            }
+        }
+        server.body_set_space(body, space);
+        copies.push(body);
+    }
+    job.set("bodies", &(copies.len() as i64).to_variant());
+    let total = num(job, "copy_ms") + (super::usec() - start) as f64 / 1000.;
+    job.set("copy_ms", &total.to_variant());
+    pending.is_empty()
+}
+
 fn prune(job: &mut Obj, budget: f64) -> bool {
     if !PRUNE.extends(job) || PRUNE.own(job) != 0 {
         return job.call("advance", vslice![budget]).booleanize();
     }
     let action = job.get("_run_task").to::<Callable>();
     if action.is_valid() {
-        if !job.call("_copy_some", vslice![budget]).booleanize() {
+        if !copy_bodies(job, budget) {
             return false;
         }
         let task = WorkerThreadPool::singleton()
