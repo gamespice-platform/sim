@@ -56,6 +56,10 @@ pub(crate) fn module(module: &Obj, delta: f64) -> bool {
 static ROUND: Stock = Stock::new("gs_vote_round_game.gd", &["_ticked", "_ballot_may_open"]);
 const TICKED: u32 = 1;
 const MAY_OPEN: u32 = 2;
+/// Smash Copter's vote, whose layout list is watched: `sv_map_rotation` changes which layouts rotate without telling the
+/// ballot, and a nomination in between would name a stale list.
+static LAYOUTS: Stock = Stock::new("sc_vote.gd", &["_ticked"]);
+const LAYOUTS_SEC: f64 = 1.0;
 /// `GSVoteRules.Trigger.MANUAL`.
 const MANUAL: i64 = 3;
 
@@ -497,6 +501,23 @@ fn current(feed: &Obj) -> VarDictionary {
     headed(feed, state(director.as_ref(), &people))
 }
 
+/// Reads a [`LAYOUTS`] vote's list again when it is no longer the one its ballot was made from.
+fn layouts(game: &mut Obj) {
+    let Some(source) = obj(game, "source") else {
+        return;
+    };
+    let Some(wanted) = asked(game, "maps_fn").and_then(|v| v.try_to::<AnyArray>().ok()) else {
+        return;
+    };
+    let had = source
+        .get("entries")
+        .try_to::<AnyArray>()
+        .map_or(0, |entries| entries.len());
+    if wanted.len() != had || i64::from(wanted.to_variant().hash_u32()) != int(game, "_layouts_hash") {
+        game.call("refresh_maps", &[]);
+    }
+}
+
 /// Whether two states draw the same ballot. The seconds are left out: a client counts them for itself.
 fn same(a: &VarDictionary, b: &VarDictionary) -> bool {
     let drawn = |state: &VarDictionary| {
@@ -526,6 +547,8 @@ pub struct GSSimVoteTick {
     seen: Option<Seen>,
     /// Seconds until a due ballot that was refused is asked for again.
     retry: f64,
+    /// Seconds since [`LAYOUTS`]' list was last compared.
+    layouts_sec: f64,
 }
 
 /// How long a due ballot that could open and was still refused waits.
@@ -716,13 +739,21 @@ impl GSSimVoteTick {
     /// One tick of [param game], a `GSVoteRoundGame`: its director, its ballot's feed, the game's own work and the
     /// seconds this map ran, until its ballot is due.
     #[func(gd_self)]
-    pub(crate) fn round_game(this: Gd<Self>, mut game: Obj, delta: f64) {
+    pub(crate) fn round_game(mut this: Gd<Self>, mut game: Obj, delta: f64) {
         crate::calls::hit("GSSimVoteTick.round_game");
         let Some(director) = obj(&game, "director") else {
             return;
         };
-        Self::advance(this, director, delta);
+        Self::advance(this.clone(), director, delta);
         Self::feed(&game);
+        if LAYOUTS.extends(&game) {
+            let since = this.bind().layouts_sec + delta;
+            let due = since >= LAYOUTS_SEC;
+            this.bind_mut().layouts_sec = if due { 0.0 } else { since };
+            if due {
+                layouts(&mut game);
+            }
+        }
         let own = ROUND.own(&game);
         if own & TICKED != 0 {
             game.call("_ticked", &[delta.to_variant()]);
