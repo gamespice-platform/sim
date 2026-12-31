@@ -1033,3 +1033,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1028 | Validate weapon fittings and synchronize Zombie Zone inventory natively. |
 | 1029 | Construct and bind Zombie Zone view arms and grips natively. |
 | 1030 | Handle Playlot tool requests, spending, weapon and ride switches natively. |
+| 1031 | Drive HUD crosshairs, meters, feeds, damage numbers and minimap in Rust. |

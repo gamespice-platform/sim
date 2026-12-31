@@ -347,6 +347,7 @@ mod gun_wall;
 mod hazards;
 mod health_tag;
 mod hud_piece;
+mod hud_views;
 mod hud_widgets;
 mod icon_sheet;
 mod input_gates;
