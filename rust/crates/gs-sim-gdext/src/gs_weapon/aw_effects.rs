@@ -209,3 +209,96 @@ impl GSSimRigHooks {
         warm(&mut fx)
     }
 }
+
+const FLASH_MATS: &str = "res://addons/fc_weapons/view/aw_shot_fx_materials.gd";
+static FLASH: Stock = Stock::new("aw_shot_fx_flash.gd", &["_unfade"]);
+fn over(source: Gd<godot::classes::Shader>) -> Option<Gd<godot::classes::Shader>> {
+    let script = godot::tools::try_load::<Script>(FLASH_MATS).ok()?;
+    let mut cache = script.get("_over_shaders").to::<VarDictionary>();
+    if let Some(hit) = cache.get(&source) {
+        return hit.try_to().ok();
+    }
+    let code = source.get_code().to_string();
+    let shader = if code.contains("render_mode ") {
+        let mut shader = godot::classes::Shader::new_gd();
+        let code = code.replace("render_mode ", "render_mode depth_test_disabled, ");
+        shader.set_code(code.as_str());
+        shader
+    } else {
+        source.clone()
+    };
+    cache.set(&source, &shader);
+    cache.set(&shader, &shader);
+    Some(shader)
+}
+fn unlit(fx: &Fx, flash: &Gd<Node>) {
+    use godot::classes::{GeometryInstance3D, ShaderMaterial};
+    let mut cache = fx.get("_unfaded").to::<VarDictionary>();
+    for node in flash
+        .find_children_ex("*")
+        .type_("GeometryInstance3D")
+        .owned(false)
+        .done()
+        .iter_shared()
+    {
+        let Ok(mut geo) = node.try_cast::<GeometryInstance3D>() else {
+            continue;
+        };
+        let Some(mat) = geo
+            .get_material_override()
+            .and_then(|m| m.try_cast::<ShaderMaterial>().ok())
+        else {
+            continue;
+        };
+        let copy = if let Some(known) = cache.get(&mat) {
+            known.to::<Gd<ShaderMaterial>>()
+        } else {
+            let Some(source) = mat.get_shader() else {
+                continue;
+            };
+            let Some(shader) = over(source.clone()) else {
+                continue;
+            };
+            let Some(mut copy) = mat
+                .duplicate()
+                .and_then(|m| m.try_cast::<ShaderMaterial>().ok())
+            else {
+                continue;
+            };
+            copy.set_shader(&shader);
+            for row in source.get_shader_uniform_list().iter_shared() {
+                let Some(name) = row.get("name") else {
+                    continue;
+                };
+                let name = StringName::from(&name.stringify());
+                copy.set_shader_parameter(&name, &mat.get_shader_parameter(&name));
+            }
+            copy.set_shader_parameter("proximity_fade", &false.to_variant());
+            copy.set_render_priority(2);
+            cache.set(&mat, &copy);
+            cache.set(&copy, &copy);
+            copy
+        };
+        geo.set_material_override(&copy);
+    }
+}
+pub(crate) fn unfade(fx: &mut Fx, flash: &Fx) {
+    if !FLASH.extends(fx) || FLASH.own(fx) != 0 {
+        fx.call("_unfade", &vslice![flash]);
+    } else {
+        unlit(fx, flash.upcast_ref());
+    }
+}
+#[godot_api(secondary)]
+impl GSSimRigHooks {
+    #[func]
+    fn aw_unfade(fx: Fx, flash: Gd<Node>) {
+        unlit(&fx, &flash)
+    }
+    #[func]
+    fn aw_over_shader(
+        shader: Option<Gd<godot::classes::Shader>>,
+    ) -> Option<Gd<godot::classes::Shader>> {
+        over(shader?)
+    }
+}

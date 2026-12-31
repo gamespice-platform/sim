@@ -11,6 +11,7 @@ use godot::prelude::*;
 
 use crate::game_frame::{num, obj};
 use crate::shot_frame::GSSimShotFrame;
+mod pcm;
 
 /// `AwShotFx.MAX_VOICES`, `CASING_GAP_MSEC` and `AwShotLayers.OWN_LIFT_DB`.
 const MAX_VOICES: i64 = 6;
@@ -93,16 +94,7 @@ pub(crate) fn pcm_copy(stream: &Gd<AudioStream>) -> Option<Gd<AudioStream>> {
         return None;
     }
     let mut pcm = godot::tools::try_load::<godot::classes::Script>(PCM).ok()?;
-    if let Some(copy) = pcm.get("_copies").to::<VarDictionary>().get(&path) {
-        return copy.try_to().ok();
-    }
-    if ["_skipped", "_slices"]
-        .iter()
-        .any(|key| pcm.get(*key).to::<VarDictionary>().contains_key(&path))
-    {
-        return None;
-    }
-    pcm.call("copy_for", &vslice![path, stream]).try_to().ok()
+    pcm::copy(&mut pcm, &path, stream, 4.0, 64 * 1024 * 1024)
 }
 
 fn number(of: &VarDictionary, key: &str) -> Option<f64> {
@@ -113,7 +105,13 @@ impl GSSimShotFrame {
     fn starts_slow(this: &mut Gd<Self>, fx: &mut Gd<Node3D>) -> bool {
         let known = this.bind().decoded.slow;
         known.unwrap_or_else(|| {
-            let slow = fx.call("ogg_starts_slow", &[]).booleanize();
+            static HOOK: crate::stock::Stock =
+                crate::stock::Stock::new("aw_shot_fx_audio.gd", &["ogg_starts_slow"]);
+            let slow = if !HOOK.extends(fx) || HOOK.own(fx) != 0 {
+                fx.call("ogg_starts_slow", &[]).booleanize()
+            } else {
+                godot::tools::try_load::<godot::classes::Script>(PCM).is_err() || !pcm::threaded()
+            };
             this.bind_mut().decoded.slow = Some(slow);
             slow
         })

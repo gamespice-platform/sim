@@ -409,7 +409,7 @@ impl GSSimShotCrowd {
             }
         }
         if fresh && through {
-            fx.call("_unfade", &[flash.to_variant()]);
+            crate::gs_weapon::aw_effects::unfade(fx, &flash);
         }
         Fired::Drawn(flash)
     }
