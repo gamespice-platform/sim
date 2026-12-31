@@ -112,7 +112,7 @@ impl IRefCounted for GSSimHordeBodies {
 impl GSSimHordeBodies {
     /// Whether [param npcs] are the ones enrolled, in the same order.
     #[func]
-    fn holds(&self, npcs: AnyArray) -> bool {
+    pub(crate) fn holds(&self, npcs: AnyArray) -> bool {
         crate::calls::hit("GSSimHordeBodies.holds");
         npcs.len() == self.ids.len()
             && self
@@ -183,7 +183,7 @@ impl GSSimHordeBodies {
     /// then run by [method next]. A body that [method GSSimPropField.crowd] has at a prop, and whose brain is `bashing`,
     /// is stood there first, turned to it and swinging.
     #[func]
-    fn begin(&mut self, delta: f64, count: i64, speed: f64, now: f64, look_every: f64) {
+    pub(crate) fn begin(&mut self, delta: f64, count: i64, speed: f64, now: f64, look_every: f64) {
         crate::calls::hit("GSSimHordeBodies.begin");
         self.told = Told {
             delta,
@@ -202,7 +202,7 @@ impl GSSimHordeBodies {
     /// This tick's stuck watch: [param survivors] is `ZzHorde._survivors`, [param live] how many infected are left and
     /// [param sleeper] the kind that is left alone while it sits.
     #[func]
-    fn begin_rescue(
+    pub(crate) fn begin_rescue(
         &mut self,
         watch: Gd<GSSimStuckRescue>,
         survivors: VarDictionary,
@@ -221,7 +221,7 @@ impl GSSimHordeBodies {
     /// What the watch wants done about the row [method next] just gave with its look bit: [action, metres to the
     /// nearest survivor, that survivor's id].
     #[func]
-    fn rescue_act(&self) -> VarArray {
+    pub(crate) fn rescue_act(&self) -> VarArray {
         crate::calls::hit("GSSimHordeBodies.rescue_act");
         self.act.as_ref().map_or_else(VarArray::new, |act| {
             varray![
@@ -235,14 +235,14 @@ impl GSSimHordeBodies {
     /// This tick's pace boxes: a common whose roll is under [param share] goes [param sprint] times its pace, a special
     /// [param mutant] times.
     #[func]
-    fn begin_boxes(&mut self, sprint: f64, mutant: f64, share: f64) {
+    pub(crate) fn begin_boxes(&mut self, sprint: f64, mutant: f64, share: f64) {
         crate::calls::hit("GSSimHordeBodies.begin_boxes");
         self.told.boxes = Some((sprint, mutant, share));
     }
 
     /// This tick's water: the pace of a body that wades and of one in the deep.
     #[func]
-    fn begin_water(&mut self, water: Gd<GSSimWaterBoxes>, wade: f64, deep: f64) {
+    pub(crate) fn begin_water(&mut self, water: Gd<GSSimWaterBoxes>, wade: f64, deep: f64) {
         crate::calls::hit("GSSimHordeBodies.begin_water");
         self.told.water = Some((water, wade, deep));
     }
@@ -250,7 +250,7 @@ impl GSSimHordeBodies {
     /// Runs rows until one a script has to see: four times its row, plus 1 when the script ticks that body itself (its
     /// pace too), plus 2 when the stuck watch is due a look at it. -1 when every row has had its tick.
     #[func]
-    fn next(&mut self) -> i64 {
+    pub(crate) fn next(&mut self) -> i64 {
         crate::calls::hit("GSSimHordeBodies.next");
         while let Some(row) = self.rows.get_mut(self.at) {
             let at = self.at as i64;

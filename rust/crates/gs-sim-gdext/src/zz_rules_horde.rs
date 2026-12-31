@@ -41,7 +41,7 @@ pub struct GSSimZzHordeRules {}
 impl GSSimZzHordeRules {
     /// `ZzHorde._advance_mobs`.
     #[func]
-    fn mobs(mut horde: Obj) {
+    pub(crate) fn mobs(mut horde: Obj) {
         crate::calls::hit("GSSimZzHordeRules.mobs");
         let time = num(&horde, "_time");
         if time < num(&horde, "_next_mob") {
@@ -60,7 +60,7 @@ impl GSSimZzHordeRules {
 
     /// `ZzHorde._advance_specials`; `_send_special` picks one when the cap has room.
     #[func]
-    fn specials(mut horde: Obj) {
+    pub(crate) fn specials(mut horde: Obj) {
         crate::calls::hit("GSSimZzHordeRules.specials");
         let time = num(&horde, "_time");
         if time < num(&horde, "_next_special") {
@@ -85,7 +85,7 @@ impl GSSimZzHordeRules {
 
     /// `ZzHorde._advance_brute`; `_send_brute` picks the boss or the brute.
     #[func]
-    fn brute(mut horde: Obj) {
+    pub(crate) fn brute(mut horde: Obj) {
         crate::calls::hit("GSSimZzHordeRules.brute");
         let time = num(&horde, "_time");
         if time < num(&horde, "_next_brute") {
@@ -101,7 +101,7 @@ impl GSSimZzHordeRules {
 
     /// `ZzHorde._advance_panic`.
     #[func]
-    fn panic(mut horde: Obj) {
+    pub(crate) fn panic(mut horde: Obj) {
         crate::calls::hit("GSSimZzHordeRules.panic");
         let time = num(&horde, "_time");
         if time >= num(&horde, "_panic_until") || time < num(&horde, "_next_panic_mob") {

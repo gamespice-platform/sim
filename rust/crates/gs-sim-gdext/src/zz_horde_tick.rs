@@ -55,9 +55,32 @@ fn is_text(value: &Variant, text: &str) -> bool {
     value.stringify() == text
 }
 
-/// Calls `method` on the horde's own tables.
-fn asked(horde: &Obj, method: &str, with: &[Variant]) -> Variant {
-    obj(horde, "tables").map_or_else(Variant::nil, |mut tables| tables.call(method, with))
+#[cfg(all(
+    feature = "zombie",
+    feature = "figure",
+    feature = "present",
+    feature = "survivors",
+    feature = "threat",
+    feature = "brain"
+))]
+fn tables(horde: &Obj) -> Option<Gd<crate::zz::horde::GSSimZzHorde>> {
+    horde.get("tables").try_to().ok()
+}
+fn places(horde: &Obj) -> PackedVector3Array {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain"
+    ))]
+    if let Some(tables) = tables(horde) {
+        return tables
+            .bind()
+            .alive_places(horde.get("_survivors").try_to().unwrap_or_default());
+    }
+    PackedVector3Array::new()
 }
 
 /// `GSNpcSenses.Candidate`, the script class a new candidate is made of.
@@ -105,8 +128,18 @@ fn tick(horde: &mut Obj, step: f64, ticks: i64) {
     let now = num(horde, "_time") + delta;
     horde.set("_time", &now.to_variant());
     plan(horde, delta, &mut laps);
-    if let Some(candidate) = candidate() {
-        asked(horde, "read_survivors", &[horde.to_variant(), candidate]);
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain"
+    ))]
+    if let (Some(mut tables), Some(candidate)) =
+        (tables(horde), candidate().and_then(|c| as_obj(&c)))
+    {
+        tables.bind_mut().read_survivors(horde.clone(), candidate);
     }
     keep_reaching(horde, now);
     grid(horde);
@@ -117,8 +150,18 @@ fn tick(horde: &mut Obj, step: f64, ticks: i64) {
     land_alerts(horde);
     lures(horde);
     let bile = horde.get("_bile");
-    if !is_empty(&bile) {
-        asked(horde, "expire_bile", &[bile, now.to_variant()]);
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain"
+    ))]
+    if !is_empty(&bile)
+        && let (Some(tables), Ok(bile)) = (tables(horde), bile.try_to())
+    {
+        tables.bind().expire_bile(bile, now);
     }
     if let Some(mut monsters) = obj(horde, "monster_host")
         && !dict(&monsters, "_slowed").is_empty()
@@ -126,6 +169,7 @@ fn tick(horde: &mut Obj, step: f64, ticks: i64) {
         monsters.call("tick", &[]);
     }
     ticks::tick(&spawner, delta);
+    #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
     bodies(horde, step, ticks);
     if let Some(mut watch) = obj(horde, "wcull") {
         cull(horde, &mut watch, &seconds[0]);
@@ -171,11 +215,23 @@ fn keep_reaching(horde: &mut Obj, now: f64) {
     let ground = horde.get("spawn_ground");
     let mut kept = Variant::nil();
     if let Some(mut data) = obj(&nav, "data") {
-        let here = asked(horde, "alive_places", &[horde.get("_survivors")]);
+        let here = places(horde).to_variant();
         let nodes = data.call("nearest_points", &[here, 3.0.to_variant()]);
         if !is_empty(&nodes) {
             let reaches = nav.call("reaching", &[horde.get("_spawn_ground_nodes"), nodes]);
-            kept = asked(horde, "reached", &[ground.clone(), reaches]);
+            #[cfg(all(
+                feature = "zombie",
+                feature = "figure",
+                feature = "present",
+                feature = "survivors",
+                feature = "threat",
+                feature = "brain"
+            ))]
+            if let (Some(tables), Ok(points), Ok(flags)) =
+                (tables(horde), ground.try_to(), reaches.try_to())
+            {
+                kept = tables.bind().reached(points, flags).to_variant();
+            }
         }
     }
     if let Some(mut director) = obj(horde, "director") {
@@ -193,14 +249,22 @@ fn grid(horde: &mut Obj) {
     let floor = horde
         .get("_doc")
         .call("get", &[name("kill_y"), KILL_Y.to_variant()]);
-    let with = [horde.to_variant(), float(&floor).to_variant()];
-    asked(horde, "read_crowd", &with);
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain"
+    ))]
+    if let Some(mut tables) = tables(horde) {
+        tables.bind_mut().read_crowd(horde.clone(), float(&floor));
+    }
 }
 
 /// What the brains think over: the survivors, the chase rules, the ladders, and the barricades when their reach changed.
 fn feed(horde: &mut Obj) {
-    let (Some(mut brains), Some(config)) = (obj(horde, "brains_native"), obj(horde, "config"))
-    else {
+    let (Some(brains), Some(config)) = (obj(horde, "brains_native"), obj(horde, "config")) else {
         return;
     };
     let stacks = zz_asks::hard_stacks(horde).max(0) as f64;
@@ -215,22 +279,25 @@ fn feed(horde: &mut Obj) {
     let down_attack = obj(horde, "game")
         .and_then(|game| obj(&game, "config"))
         .is_some_and(|c| flag(&c, "down_attack"));
-    brains.call("feed_survivors", &[horde.get("_survivors")]);
-    brains.call(
-        "set_rules",
-        &[
-            walk.to_variant(),
-            run.to_variant(),
-            (runners > 0.0).to_variant(),
-            runners.to_variant(),
-            down_attack.to_variant(),
-        ],
-    );
-    let speed = num(&config, "zombie_ladder_speed");
-    let ladders = [zz_asks::ladders(horde), speed.to_variant()];
-    brains.call("set_ladders", &ladders);
-    if num(horde, "_barricades_reach") != num(&config, "bash_reach") {
-        horde.call("_push_barricades", &[]);
+    #[cfg(feature = "zombie")]
+    if let Ok(mut brains) = brains.try_cast::<crate::zombie::GSSimZombieBrains>() {
+        let mut brains = brains.bind_mut();
+        if let Ok(survivors) = horde.get("_survivors").try_to() {
+            brains.feed_survivors(survivors);
+        }
+        brains.set_rules(walk, run, runners > 0.0, runners, down_attack);
+        if let Ok(ladders) = zz_asks::ladders(horde).try_to() {
+            brains.set_ladders(ladders, num(&config, "zombie_ladder_speed"));
+        }
+        let reach = num(&config, "bash_reach");
+        if num(horde, "_barricades_reach") != reach
+            && let Ok(boards) = horde.get("barricades").try_to()
+        {
+            horde.set("_barricades_reach", &(-1.0f64).to_variant());
+            if brains.feed_barricades(boards, 4.0, reach) {
+                horde.set("_barricades_reach", &reach.to_variant());
+            }
+        }
     }
 }
 
@@ -239,7 +306,33 @@ fn land_alerts(horde: &mut Obj) {
     if is_empty(&alerts) {
         return;
     }
-    let split = rows(&asked(horde, "split_alerts", &[alerts, horde.get("_time")]));
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain"
+    ))]
+    let split = if let (Some(tables), Ok(held)) = (tables(horde), alerts.try_to()) {
+        rows(
+            &tables
+                .bind()
+                .split_alerts(held, num(horde, "_time"))
+                .to_variant(),
+        )
+    } else {
+        return;
+    };
+    #[cfg(not(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain"
+    )))]
+    let split: Vec<Variant> = Vec::new();
     let ([left, due], Some(spawner)) = (split.as_slice(), obj(horde, "spawner")) else {
         return;
     };
@@ -265,7 +358,33 @@ fn lures(horde: &mut Obj) {
     if is_empty(&lures) {
         return;
     }
-    let split = rows(&asked(horde, "split_lures", &[lures, horde.get("_time")]));
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain"
+    ))]
+    let split = if let (Some(tables), Ok(held)) = (tables(horde), lures.try_to()) {
+        rows(
+            &tables
+                .bind()
+                .split_lures(held, num(horde, "_time"))
+                .to_variant(),
+        )
+    } else {
+        return;
+    };
+    #[cfg(not(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain"
+    )))]
+    let split: Vec<Variant> = Vec::new();
     let ([left, over], Some(spawner)) = (split.as_slice(), obj(horde, "spawner")) else {
         return;
     };
@@ -287,23 +406,27 @@ fn lures(horde: &mut Obj) {
 }
 
 /// Every body its pace and its tick; the script sees a body a mod has a say in and one that is stuck.
+#[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
 fn bodies(horde: &mut Obj, step: f64, ticks: i64) {
-    let (Some(spawner), Some(mut table)) = (obj(horde, "spawner"), obj(horde, "bodies_native"))
-    else {
+    use crate::horde_bodies::GSSimHordeBodies;
+    let (Some(spawner), Ok(mut table)) = (
+        obj(horde, "spawner"),
+        horde.get("bodies_native").try_to::<Gd<GSSimHordeBodies>>(),
+    ) else {
         return;
     };
     let speed = (num(horde, "zombie_speed_scale") * num(horde, "wave_speed_scale")).to_variant();
     let all = npc::living(&spawner);
     let (step, ticks) = (step.to_variant(), ticks.to_variant());
     let now: VarArray = all.iter().map(|npc| npc.to_variant()).collect();
-    if !table.call("holds", &[now.to_variant()]).booleanize() {
+    if !table.bind().holds(now.upcast_any_array()) {
         // The script's parameter is an array typed by the script.
         let typed = spawner.clone().call("all_npcs", &[]);
         horde.call("_enrol_bodies", &[typed]);
     }
     begin_bodies(horde, &mut table, [&step, &ticks, &speed]);
     loop {
-        let at = float(&table.call("next", &[])) as i64;
+        let at = table.bind_mut().next();
         if at < 0 {
             return;
         }
@@ -317,13 +440,19 @@ fn bodies(horde: &mut Obj, step: f64, ticks: i64) {
             horde.call("_tick_body", &with);
         }
         if at & BODY_LOOK != 0 && npc.is_instance_valid() && npc::is_alive(npc) {
-            horde.call("_rescue_if_stuck", &[row, table.call("rescue_act", &[])]);
+            let act = table.bind().rescue_act();
+            horde.call("_rescue_if_stuck", &[row, act.to_variant()]);
         }
     }
 }
 
 /// Starts the bodies' tick of `[step, ticks, speed]`: the stuck watch, the pace boxes and the water, where they are on.
-fn begin_bodies(horde: &mut Obj, table: &mut Obj, [step, ticks, speed]: [&Variant; 3]) {
+#[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
+fn begin_bodies(
+    horde: &mut Obj,
+    table: &mut Gd<crate::horde_bodies::GSSimHordeBodies>,
+    [step, ticks, speed]: [&Variant; 3],
+) {
     let stuck = obj(horde, "stuck");
     let config = obj(horde, "config").filter(|config| flag(config, "stuck_rescue"));
     let watched = stuck.zip(config);
@@ -331,14 +460,13 @@ fn begin_bodies(horde: &mut Obj, table: &mut Obj, [step, ticks, speed]: [&Varian
         .as_ref()
         .map_or(-1.0, |(stuck, _)| num(stuck, "interval"));
     // A row whose rescue had nothing to measure is asked again after the interval, not on the next tick.
-    let with = [
-        step.clone(),
-        ticks.clone(),
-        speed.clone(),
-        horde.get("_time"),
-        every.to_variant(),
-    ];
-    table.call("begin", &with);
+    table.bind_mut().begin(
+        float(step),
+        float(ticks) as i64,
+        float(speed),
+        num(horde, "_time"),
+        every,
+    );
     if let Some((mut stuck, config)) = watched {
         for (to, from) in [
             ("repath_after", "stuck_repath_seconds"),
@@ -349,22 +477,23 @@ fn begin_bodies(horde: &mut Obj, table: &mut Obj, [step, ticks, speed]: [&Varian
             stuck.set(to, &config.get(from));
         }
         let left = zz_asks::infected_left(horde);
-        let with = [
-            stuck.to_variant(),
-            horde.get("_survivors"),
-            left.to_variant(),
-            name("sleeper"),
-        ];
-        table.call("begin_rescue", &with);
+        if let (Ok(stuck), Ok(survivors)) = (
+            stuck.try_cast::<crate::zz_stuck::GSSimStuckRescue>(),
+            horde.get("_survivors").try_to(),
+        ) {
+            table
+                .bind_mut()
+                .begin_rescue(stuck, survivors, left, "sleeper".into());
+        }
     }
     let (sprint, mutant) = (
         num(horde, "box_sprint_speed"),
         num(horde, "box_mutant_speed"),
     );
     if sprint + mutant != 2.0 {
-        let runners = zz_asks::runner_fraction(horde).to_variant();
-        let with = [sprint.to_variant(), mutant.to_variant(), runners];
-        table.call("begin_boxes", &with);
+        table
+            .bind_mut()
+            .begin_boxes(sprint, mutant, zz_asks::runner_fraction(horde));
     }
     if !flag(horde, "bodies_scripted") {
         wade(horde, table);
@@ -372,7 +501,8 @@ fn begin_bodies(horde: &mut Obj, table: &mut Obj, [step, ticks, speed]: [&Varian
 }
 
 /// The water of this tick, on a map that has some; the lane loads the boxes of another map.
-fn wade(horde: &Obj, table: &mut Obj) {
+#[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
+fn wade(horde: &Obj, table: &mut Gd<crate::horde_bodies::GSSimHordeBodies>) {
     let Some(game) = obj(horde, "game") else {
         return;
     };
@@ -391,12 +521,13 @@ fn wade(horde: &Obj, table: &mut Obj) {
     if !same || int(&lane, "_box_count") != boxes.len() as i64 {
         lane.call("reload_water", &[held]);
     }
-    let with = [
-        lane.get("_water"),
-        rules.get("zombie_wade"),
-        rules.get("zombie_deep"),
-    ];
-    table.call("begin_water", &with);
+    if let Ok(water) = lane.get("_water").try_to() {
+        table.bind_mut().begin_water(
+            water,
+            num(&rules, "zombie_wade"),
+            num(&rules, "zombie_deep"),
+        );
+    }
 }
 
 /// Tells the mover watch who lives and where they are, and applies what the cull decides. The watch says whose sample is
@@ -407,15 +538,11 @@ fn cull(horde: &Obj, of: &mut Obj, delta: &Variant) {
     else {
         return;
     };
-    let here = asked(horde, "alive_places", &[horde.get("_survivors")]);
+    let here = places(horde).to_variant();
     watch.call("set_players", std::slice::from_ref(&here));
     let living = ids.call("living", &[horde.get("spawner")]);
     let verdicts = if WATCH.own(&watch) != 0 {
-        let seen = asked(
-            horde,
-            "watched",
-            &[horde.to_variant(), living.clone(), here],
-        );
+        let seen = watched(horde, &living, &here);
         tell(&mut watch, &living, &rows(&seen));
         for id in packed(&of.get("_watched")) {
             if !living.call("has", &[id.to_variant()]).booleanize() {
@@ -430,7 +557,7 @@ fn cull(horde: &Obj, of: &mut Obj, delta: &Variant) {
         for id in packed(&watch.call("gone", &[])) {
             cull.call("forget", &[id.to_variant()]);
         }
-        let seen = rows(&asked(horde, "watched", &[horde.to_variant(), due, here]));
+        let seen = rows(&watched(horde, &due, &here));
         let [at, goals, kinds] = seen.as_slice() else {
             return;
         };
@@ -539,25 +666,43 @@ fn release(horde: &mut Obj, entry: &[Variant]) {
 
 /// The director's tick and the rules' own mobs, specials, brute and panic; only the panic in a wave game.
 fn pace(horde: &mut Obj, seconds: &[Variant]) {
-    let Some(mut rules) = obj(horde, "_horde_rules") else {
+    let Some(_rules) = obj(horde, "_horde_rules") else {
         return;
     };
-    let me = [horde.to_variant()];
+    use crate::zz_rules_horde::GSSimZzHordeRules;
     if !flag(horde, "waves_mode") {
-        asked(horde, "report_survivors", &me);
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain"
+        ))]
+        if let Some(mut tables) = tables(horde) {
+            tables.bind_mut().report_survivors(horde.clone());
+        }
         if let (Some(director), Some(config)) = (obj(horde, "director"), obj(horde, "config")) {
-            let up = float(&asked(horde, "alive_count", &[horde.get("_survivors")])) as i64;
+            let up = zz_asks::dict(horde, "_survivors")
+                .values_array()
+                .iter_shared()
+                .filter(|v| {
+                    crate::any_dict::element(v)
+                        .get("alive")
+                        .is_some_and(|alive| alive.booleanize())
+                })
+                .count() as i64;
             let cap = zz_asks::commons_cap(&config, up.max(1)).to_variant();
             if let Some(mut limits) = obj(&director, "rules") {
                 limits.set("absolute_cap", &cap);
             }
             crate::director_tick::tick(&director, float(&seconds[0]));
         }
-        for due in ["mobs", "specials", "brute"] {
-            rules.call(due, &me);
-        }
+        GSSimZzHordeRules::mobs(horde.clone());
+        GSSimZzHordeRules::specials(horde.clone());
+        GSSimZzHordeRules::brute(horde.clone());
     }
-    rules.call("panic", &me);
+    GSSimZzHordeRules::panic(horde.clone());
 }
 
 #[derive(GodotClass)]
@@ -606,6 +751,7 @@ impl GSSimZzHordeTick {
     #[func]
     fn bodies(mut horde: Obj, step: f64, ticks: i64) {
         crate::calls::hit("GSSimZzHordeTick.bodies");
+        #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
         bodies(&mut horde, step, ticks);
     }
 
@@ -615,4 +761,19 @@ impl GSSimZzHordeTick {
         crate::calls::hit("GSSimZzHordeTick.release_pending");
         release_pending(&mut horde);
     }
+}
+
+fn watched(horde: &Obj, ids: &Variant, here: &Variant) -> Variant {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain"
+    ))]
+    if let (Some(tables), Ok(ids), Ok(here)) = (tables(horde), ids.try_to(), here.try_to()) {
+        return tables.bind().watched(horde.clone(), ids, here).to_variant();
+    }
+    Variant::nil()
 }

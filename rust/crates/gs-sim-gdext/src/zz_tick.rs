@@ -99,13 +99,36 @@ fn open_gate(game: &Obj) {
 }
 
 fn walk_players(game: &Obj, delta: f64, bodies_only: bool) {
-    let with = [
-        game.to_variant(),
-        game.get("_tick"),
-        delta.to_variant(),
-        bodies_only.to_variant(),
-    ];
-    part(game, "player_rows", "step", &with);
+    #[cfg(all(
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "hull_view",
+        feature = "survivors",
+        feature = "zombie",
+        feature = "weapon"
+    ))]
+    crate::zz_roster::step_game(game, delta, bodies_only);
+    #[cfg(not(all(
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "hull_view",
+        feature = "survivors",
+        feature = "zombie",
+        feature = "weapon"
+    )))]
+    part(
+        game,
+        "player_rows",
+        "step",
+        &[
+            game.to_variant(),
+            game.get("_tick"),
+            delta.to_variant(),
+            bodies_only.to_variant(),
+        ],
+    );
 }
 
 fn step(game: &mut Obj, delta: f64) {
@@ -118,9 +141,28 @@ fn step(game: &mut Obj, delta: f64) {
     part(game, "_rules", "advance_phase", &with);
     costs.add("zz.phase", began);
     if authoritative {
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "brain",
+            feature = "threat",
+            feature = "seek"
+        ))]
+        crate::zz::bots::drive_team(game, delta);
+        #[cfg(not(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "brain",
+            feature = "threat",
+            feature = "seek"
+        )))]
         part(game, "bots", "drive", std::slice::from_ref(&seconds));
     }
-    part(game, "pins", "steer", std::slice::from_ref(&seconds));
+    pins(game, delta, true);
     began = costs.now();
     walk_players(game, delta, false);
     costs.add("zz.players", began);
@@ -216,7 +258,7 @@ fn world(game: &mut Obj, delta: f64, costs: &mut Costs) {
     }
     horde(game, delta);
     began = costs.now();
-    part(game, "pins", "advance", &seconds);
+    pins(game, delta, false);
     #[cfg(all(
         feature = "npc_ai_world",
         feature = "survivors",
@@ -264,12 +306,12 @@ fn world(game: &mut Obj, delta: f64, costs: &mut Costs) {
 /// The horde's tick, or with `horde_per_frame` one longer tick a drawn frame. Ticks beyond the cap are dropped: under a
 /// slow frame the crowd slows instead of spiralling.
 fn horde(game: &mut Obj, delta: f64) {
-    let Some(mut horde) = obj(game, "horde") else {
+    let Some(horde) = obj(game, "horde") else {
         return;
     };
     let most = obj(game, "config").map_or(0, |c| int(&c, "horde_frame_ticks"));
     if most <= 0 || !flag(game, "horde_per_frame") || flag(game, "external_tick") {
-        horde.call("tick", &[delta.to_variant()]);
+        crate::zz_horde_tick::run(horde, delta, 1);
         return;
     }
     let owed = (int(game, "_horde_owed") + 1).min(most);
@@ -280,7 +322,7 @@ fn horde(game: &mut Obj, delta: f64) {
     }
     game.set("_horde_frame", &frame.to_variant());
     let began = usec();
-    horde.call("tick", &[delta.to_variant(), owed.to_variant()]);
+    crate::zz_horde_tick::run(horde, delta, owed);
     game.set("horde_frame_us", &(usec() - began).to_variant());
     game.set("_horde_owed", &0i64.to_variant());
 }
@@ -382,7 +424,7 @@ fn roll_survivors(game: &mut Obj, delta: f64) {
 
 /// The same barrel against commons and specials, on its own cooldown clock.
 fn roll_zombies(game: &mut Obj, toys: &Obj, delta: f64) {
-    let Some(mut horde) = obj(game, "horde") else {
+    let Some(horde) = obj(game, "horde") else {
         return;
     };
     let Some(spawner) = obj(&horde, "spawner") else {
@@ -736,4 +778,37 @@ impl GSSimZzTick {
         let total = int(&game, "tick_us_total") + usec() - began;
         game.set("tick_us_total", &total.to_variant());
     }
+}
+
+fn pins(game: &Obj, delta: f64, steer: bool) {
+    let Some(mut pins) = obj(game, "pins") else {
+        return;
+    };
+    static PINS: crate::stock::Stock =
+        crate::stock::Stock::new("zz_pins.gd", &["steer", "advance"]);
+    #[cfg(feature = "survivors")]
+    if PINS.extends(&pins) && PINS.own(&pins) & (if steer { 1 } else { 2 }) == 0 {
+        use crate::zz_pins::GSSimZzPins;
+        if let Ok(native) = pins.get("_native").try_to::<Gd<GSSimZzPins>>()
+            && !zz_pins_empty(&pins)
+        {
+            if steer {
+                GSSimZzPins::steer(native, pins)
+            } else {
+                GSSimZzPins::advance(native, pins, delta)
+            }
+        }
+        return;
+    }
+    pins.call(
+        if steer { "steer" } else { "advance" },
+        &[delta.to_variant()],
+    );
+}
+
+#[cfg(feature = "survivors")]
+fn zz_pins_empty(pins: &Obj) -> bool {
+    pins.get("pins")
+        .try_to::<godot::builtin::AnyDictionary>()
+        .is_ok_and(|held| held.is_empty())
 }

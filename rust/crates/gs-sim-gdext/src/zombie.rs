@@ -150,7 +150,7 @@ impl GSSimZombieBrains {
 
     /// [method set_survivors] from the horde's own table: `id -> {position, alive, down}`.
     #[func]
-    fn feed_survivors(&mut self, survivors: AnyDictionary) {
+    pub(crate) fn feed_survivors(&mut self, survivors: AnyDictionary) {
         crate::calls::hit("GSSimZombieBrains.feed_survivors");
         self.ids.clear();
         self.survivors.clear();
@@ -176,7 +176,7 @@ impl GSSimZombieBrains {
     /// The tick's chase rules: the walking and running chase speeds, whether an Angry Box is on
     /// and the share of rolls that run under it, and whether a downed survivor is struck on the ground.
     #[func]
-    fn set_rules(
+    pub(crate) fn set_rules(
         &mut self,
         walk_speed: f64,
         run_speed: f64,
@@ -239,7 +239,12 @@ impl GSSimZombieBrains {
 
     /// [method set_barricades] from the horde's own table: `id -> {bounds: AABB}`. False when `cell` is not above zero.
     #[func]
-    fn feed_barricades(&mut self, barricades: AnyDictionary, cell: f64, reach: f64) -> bool {
+    pub(crate) fn feed_barricades(
+        &mut self,
+        barricades: AnyDictionary,
+        cell: f64,
+        reach: f64,
+    ) -> bool {
         crate::calls::hit("GSSimZombieBrains.feed_barricades");
         let (ids, boxes): (Vec<GString>, Vec<Barricade>) = barricades
             .iter_shared()
@@ -287,7 +292,7 @@ impl GSSimZombieBrains {
 
     /// The map's ladders and how fast a zombie climbs one (0 for never).
     #[func]
-    fn set_ladders(&mut self, boxes: Array<Aabb>, speed: f64) {
+    pub(crate) fn set_ladders(&mut self, boxes: Array<Aabb>, speed: f64) {
         crate::calls::hit("GSSimZombieBrains.set_ladders");
         self.ladders.clear();
         self.ladders.extend(boxes.iter_shared());

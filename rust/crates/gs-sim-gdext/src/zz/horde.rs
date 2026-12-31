@@ -199,7 +199,11 @@ fn walks(horde: &mut Gd<Object>, zombie: &Gd<Object>, here: &[Vector3]) -> bool 
 impl GSSimZzHorde {
     /// The [param points] whose byte in [param flags] is 1.
     #[func]
-    fn reached(&self, points: PackedVector3Array, flags: PackedByteArray) -> PackedVector3Array {
+    pub(crate) fn reached(
+        &self,
+        points: PackedVector3Array,
+        flags: PackedByteArray,
+    ) -> PackedVector3Array {
         crate::calls::hit("GSSimZzHorde.reached");
         points
             .as_slice()
@@ -211,7 +215,7 @@ impl GSSimZzHorde {
 
     /// `ZzHorde._alerts` (rows of [instance id, due at, ...]) as [those still to come, those due at [param now]].
     #[func]
-    fn split_alerts(&self, alerts: VarArray, now: f64) -> VarArray {
+    pub(crate) fn split_alerts(&self, alerts: VarArray, now: f64) -> VarArray {
         crate::calls::hit("GSSimZzHorde.split_alerts");
         split(&alerts, now, |row| {
             row.try_to::<VarArray>().ok()?.get(1)?.try_to().ok()
@@ -220,7 +224,7 @@ impl GSSimZzHorde {
 
     /// `ZzHorde._lures` (each with an `until`) as [those still on, those over at [param now]].
     #[func]
-    fn split_lures(&self, lures: VarArray, now: f64) -> VarArray {
+    pub(crate) fn split_lures(&self, lures: VarArray, now: f64) -> VarArray {
         crate::calls::hit("GSSimZzHorde.split_lures");
         split(&lures, now, |lure| {
             lure.try_to::<VarDictionary>()
@@ -233,7 +237,7 @@ impl GSSimZzHorde {
 
     /// Drops from `ZzHorde._bile` (id to the time it wears off) what has worn off at [param now].
     #[func]
-    fn expire_bile(&self, mut bile: VarDictionary, now: f64) {
+    pub(crate) fn expire_bile(&self, mut bile: VarDictionary, now: f64) {
         crate::calls::hit("GSSimZzHorde.expire_bile");
         let over: Vec<Variant> = bile
             .iter_shared()
@@ -248,7 +252,7 @@ impl GSSimZzHorde {
     /// Refills [param horde]'s `_survivors` (id to facts) and `_candidates` (what the senses look for) from its game's
     /// roster; [param candidate] is the script class a new candidate is made of.
     #[func]
-    fn read_survivors(&mut self, horde: Gd<Object>, mut candidate: Gd<Object>) {
+    pub(crate) fn read_survivors(&mut self, horde: Gd<Object>, mut candidate: Gd<Object>) {
         crate::calls::hit("GSSimZzHorde.read_survivors");
         let (Ok(mut found), Ok(mut survivors)) = (
             horde.get("_candidates").try_to::<VarArray>(),
@@ -324,7 +328,7 @@ impl GSSimZzHorde {
 
     /// Reports every living survivor of [param horde] to its director, as one set of rows.
     #[func]
-    fn report_survivors(&mut self, horde: Gd<Object>) {
+    pub(crate) fn report_survivors(&mut self, horde: Gd<Object>) {
         crate::calls::hit("GSSimZzHorde.report_survivors");
         let Some(mut director) = object(horde.get("director")) else {
             return;
@@ -357,18 +361,34 @@ impl GSSimZzHorde {
         if !self.told.iter_shared().eq(names.iter().cloned()) {
             self.told = names.into_iter().collect();
         }
-        let rows = [
-            self.told.to_variant(),
-            places.to_variant(),
-            health.to_variant(),
-        ];
-        director.call("report_rows", &rows);
+        #[cfg(all(feature = "npc_director", feature = "npc_ai_senses", feature = "crowd"))]
+        {
+            static DIRECTOR: crate::stock::Stock =
+                crate::stock::Stock::new("gs_npc_director.gd", &["report_rows"]);
+            if DIRECTOR.extends(&director) && DIRECTOR.own(&director) == 0 {
+                crate::director_tick::report_rows(
+                    &director,
+                    &self.told.clone().upcast_any_array(),
+                    &places,
+                    health,
+                );
+                return;
+            }
+        }
+        director.call(
+            "report_rows",
+            &[
+                self.told.to_variant(),
+                places.to_variant(),
+                health.to_variant(),
+            ],
+        );
     }
 
     /// Refills [param horde]'s crowd grid with its living zombies and tells its threat table which sleepers sit. One
     /// below [param kill_y] is the watch's to remove and is left out meanwhile.
     #[func]
-    fn read_crowd(&mut self, horde: Gd<Object>, kill_y: f64) {
+    pub(crate) fn read_crowd(&mut self, horde: Gd<Object>, kill_y: f64) {
         crate::calls::hit("GSSimZzHorde.read_crowd");
         self.rows.clear();
         let Some(mut grid) = grid_of(&horde) else {
@@ -523,7 +543,7 @@ impl GSSimZzHorde {
 
     /// Where every living survivor of [param survivors] stands.
     #[func]
-    fn alive_places(&self, survivors: VarDictionary) -> PackedVector3Array {
+    pub(crate) fn alive_places(&self, survivors: VarDictionary) -> PackedVector3Array {
         crate::calls::hit("GSSimZzHorde.alive_places");
         standing(&survivors)
             .map(|(_, facts)| place(&facts, "position"))
@@ -533,7 +553,7 @@ impl GSSimZzHorde {
     /// What the mover watch asks of the zombies [param ids]: `[places, whether each walks (1 or 0), kinds]`, one entry
     /// an id. [param here] is where the living survivors stand.
     #[func]
-    fn watched(
+    pub(crate) fn watched(
         &self,
         mut horde: Gd<Object>,
         ids: PackedInt64Array,
@@ -570,7 +590,7 @@ impl GSSimZzHorde {
 
     /// How many of [param survivors] are alive.
     #[func]
-    fn alive_count(&self, survivors: VarDictionary) -> i64 {
+    pub(crate) fn alive_count(&self, survivors: VarDictionary) -> i64 {
         crate::calls::hit("GSSimZzHorde.alive_count");
         standing(&survivors).count() as i64
     }
