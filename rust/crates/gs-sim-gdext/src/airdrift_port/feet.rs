@@ -59,7 +59,10 @@ impl GSSimAirdriftFeet {
                 positions.set(&id, &state.get("position"));
             }
         }
-        hulls.call("name_grid", &[]);
+        // Asked until a player is replicated; from then on the ring snaps on its own grid.
+        if !hulls.get("_grid_named").booleanize() {
+            hulls.call("name_grid", &[]);
+        }
         hulls.call("record", &[tick.to_variant(), positions.to_variant()]);
     }
 }

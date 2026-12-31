@@ -3,9 +3,13 @@
 use crate::game_frame::obj;
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Node;
 use godot::prelude::*;
 type Obj = Gd<Object>;
+
+/// `AirdriftGame.GHOST_ID`: the row that is nobody.
+const GHOST: &str = "u900000001";
 
 #[derive(GodotClass)]
 #[class(base=Node,init)]
@@ -22,6 +26,35 @@ impl INode for GSSimAirdriftModuleNode {
         let _free = self.base_mut();
         tick(module.upcast(), delta);
     }
+}
+
+/// Whether the bots are not as many as the quota wants for the people playing. `_keep_bots` adds or removes them.
+fn bots_off(module: &Obj) -> bool {
+    let (Some(game), Some(quota)) = (obj(module, "game"), obj(module, "_quota")) else {
+        return false;
+    };
+    let Some(bots) = obj(&game, "bots") else {
+        return false;
+    };
+    let mut humans = 0;
+    if let Ok(players) = game.get("players").try_to::<AnyDictionary>() {
+        for (id, player) in players.iter_shared() {
+            let rides = player
+                .try_to::<Obj>()
+                .is_ok_and(|player| flag(&player, "is_bot"));
+            if !rides && id.to_string() != GHOST {
+                humans += 1;
+            }
+        }
+    }
+    let slots = obj(module, "server")
+        .and_then(|server| obj(&server, "config"))
+        .map_or(-1, |config| whole(&config, "max_players"));
+    let have = bots
+        .get("ids")
+        .try_to::<AnyArray>()
+        .map_or(0, |ids| ids.len() as i64);
+    crate::gs_bot::quota::wanted(quota, humans, slots) != have
 }
 
 fn tick(mut module: Obj, delta: f64) {
@@ -56,7 +89,7 @@ fn tick(mut module: Obj, delta: f64) {
     if !crate::gs_net::airdrift::server_tick(&bridge, tick) {
         bridge.call("server_tick", &[tick.to_variant()]);
     }
-    if tick % 64 == 1 {
+    if tick % 64 == 1 && bots_off(&module) {
         module.call("_keep_bots", &[]);
     }
     if let Some(mut vote) = obj(&module, "vote") {

@@ -268,27 +268,19 @@ impl GSSimHullView {
         mover_feet: Variant,
     ) -> PackedInt64Array {
         crate::calls::hit("GSSimHullView.rewind_drawn");
-        if !drawn.is_valid() || !this.bind().held.is_empty() {
+        if !drawn.is_valid() {
             return PackedInt64Array::new();
         }
-        let ask = Ask {
-            view: View {
-                render,
-                older,
-                span,
-            },
-            teleport_cut: 0.0,
-            near: near(&mover_feet, reach),
+        let view = View {
+            render,
+            older,
+            span,
         };
+        let near = near(&mover_feet, reach);
         let (older, span, render) = (older.to_variant(), span.to_variant(), render.to_variant());
-        let mut counts = stand_all(&mut this, &mover, bodies, &snap, &ask, |_, key| {
-            drawn
-                .call(&[key.clone(), older.clone(), span.clone(), render.clone()])
-                .try_to::<Vector3>()
-                .map_or(Answer::Miss, |feet| Answer::Feet(vec3(feet)))
-        });
-        counts[0] = this.bind().held.len() as i64;
-        PackedInt64Array::from(counts)
+        stand_drawn(&mut this, &mover, bodies, &snap, view, near, |key| {
+            drawn.call(&[key.clone(), older.clone(), span.clone(), render.clone()])
+        })
     }
 
     /// How many players in [param bodies] other than [param mover] have a live hull.
@@ -321,6 +313,76 @@ impl GSSimHullView {
         crate::calls::hit("GSSimHullView.rewound");
         self.held.len() as i64
     }
+}
+
+/// Stands every hull but `mover`'s where `drawn` says the client drew that player; a non-Vector3 is a miss.
+fn stand_drawn(
+    this: &mut Gd<GSSimHullView>,
+    mover: &Variant,
+    bodies: AnyDictionary,
+    snap: &Callable,
+    view: View,
+    near: Option<(Vector3, f64)>,
+    drawn: impl Fn(&Variant) -> Variant,
+) -> PackedInt64Array {
+    if !this.bind().held.is_empty() {
+        return PackedInt64Array::new();
+    }
+    let ask = Ask {
+        view,
+        teleport_cut: 0.0,
+        near,
+    };
+    let mut counts = stand_all(this, mover, bodies, snap, &ask, |_, key| {
+        drawn(key)
+            .try_to::<Vector3>()
+            .map_or(Answer::Miss, |feet| Answer::Feet(vec3(feet)))
+    });
+    counts[0] = this.bind().held.len() as i64;
+    PackedInt64Array::from(counts)
+}
+
+/// The client's hulls off the interpolator itself, for a view this library knows; None asks the game's `client_fn`.
+#[allow(unused_variables)] // a build without the game's module answers None
+fn drawn_natively(
+    this: &mut Gd<GSSimHullView>,
+    owner: &Gd<RefCounted>,
+    mover: &Variant,
+    bodies: &AnyDictionary,
+    snap: &Callable,
+    view: View,
+    near: Option<(Vector3, f64)>,
+) -> Option<PackedInt64Array> {
+    #[cfg(all(feature = "airdrift", feature = "net_core"))]
+    if crate::airdrift_port::hulls::ours(owner) {
+        let (older, span, render) = (view.older, view.span, view.render);
+        let seats = crate::airdrift_port::hulls::Seats::of(owner);
+        return Some(stand_drawn(
+            this,
+            mover,
+            bodies.clone(),
+            snap,
+            view,
+            near,
+            |key| seats.drawn(key, older, span, render),
+        ));
+    }
+    None
+}
+
+/// `[lag_q, command_tick, back, span]` of `mover`'s last command: Airdrift's read off its behaviour, else the game's
+/// `view_fn`.
+fn sent_view(owner: &Gd<RefCounted>, keys: &Owner, mover: &Variant) -> Option<[i64; 4]> {
+    #[cfg(all(feature = "airdrift", feature = "net_core"))]
+    if crate::airdrift_port::hulls::ours(owner) {
+        return crate::airdrift_port::hulls::sent(owner, mover);
+    }
+    let row = callable(owner, &keys.view_fn)?
+        .call(std::slice::from_ref(mover))
+        .try_to::<AnyArray>()
+        .ok()?;
+    let row = crate::any_dict::array(row);
+    (row.len() >= 4).then(|| [0, 1, 2, 3].map(|i| int(&row.at(i))))
 }
 
 /// Adds `by` to one of the script's counts.
@@ -395,13 +457,9 @@ impl GSSimHullView {
         crate::calls::hit("GSSimHullView.rewind_view");
         this.bind_mut().restore();
         let keys = this.bind().keys.clone();
-        let sent = callable(&owner, &keys.view_fn)
-            .map(|f| f.call(std::slice::from_ref(&mover)))
-            .and_then(|v| v.try_to::<AnyArray>().ok())
-            .map(crate::any_dict::array)
-            .filter(|a| a.len() >= 4 && int(&a.at(0)) >= 0);
+        let sent = sent_view(&owner, &keys, &mover).filter(|row| row[0] >= 0);
         let mut counts = crate::names::read::<VarDictionary>(&owner, &keys.counts);
-        let Some(sent) = sent else {
+        let Some([lag_q, command_tick, back, span]) = sent else {
             let others = this.bind().others(mover, bodies);
             bump(&mut counts, &keys.none, others);
             return;
@@ -412,14 +470,7 @@ impl GSSimHullView {
             crate::names::write(&mut owner, &keys.grid_snap_fn, Callable::invalid());
             this.bind_mut().grid = None;
         }
-        let (render, older) = bracket(
-            int(&sent.at(0)),
-            int(&sent.at(1)),
-            int(&sent.at(2)),
-            int(&sent.at(3)),
-            tick,
-        );
-        let span = int(&sent.at(3));
+        let (render, older) = bracket(lag_q, command_tick, back, span, tick);
         let is_server = crate::names::read::<bool>(&owner, &keys.is_server);
         let reach = crate::names::read::<f64>(&owner, &keys.reach);
         let tally = if is_server {
@@ -436,6 +487,20 @@ impl GSSimHullView {
                 reach,
                 mover_feet,
             )
+        } else if let Some(tally) = drawn_natively(
+            &mut this,
+            &owner,
+            &mover,
+            &bodies,
+            &snap,
+            View {
+                render,
+                older,
+                span,
+            },
+            near(&mover_feet, reach),
+        ) {
+            tally
         } else {
             let drawn = callable(&owner, &keys.client_fn).unwrap_or_else(Callable::invalid);
             Self::rewind_drawn(

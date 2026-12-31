@@ -44,6 +44,8 @@ pub(crate) mod feet;
 pub(crate) mod game;
 mod hands;
 mod hud;
+#[cfg(all(feature = "hull_view", feature = "net_core"))]
+pub(crate) mod hulls;
 #[cfg(all(
     feature = "killview",
     feature = "motor",
