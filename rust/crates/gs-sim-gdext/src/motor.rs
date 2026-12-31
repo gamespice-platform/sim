@@ -1304,31 +1304,6 @@ impl GSSimFpsBody {
         PackedFloat64Array::from(&o[..])
     }
 
-    /// Whether `motor_tick` (and `GSSimMotorBatch.run_rows`) starts a wall run after a wall jump
-    /// in the same air at `_run_speed`'s speed, so the script need not run those ticks itself.
-    #[func]
-    fn runs_after_wall_jump() -> bool {
-        crate::calls::hit("GSSimFpsBody.runs_after_wall_jump");
-        true
-    }
-
-    /// Whether `motor_tick` (and the batch's runs) apply `GSFpsMotor._apply_friction`'s edge
-    /// friction from the tun's three values at [`EDGE_TUN_AT`], so the script may send a motor with
-    /// `edge_friction` above 1 native.
-    #[func]
-    fn has_edge_friction() -> bool {
-        crate::calls::hit("GSSimFpsBody.has_edge_friction");
-        true
-    }
-
-    /// Whether `motor_tick` (and the batch's runs) run `GSFpsSwimMode._simulate` from a swim tail
-    /// at [`SWIM_TUN_AT`] when the state is in the tail's mode, so the script may send a swimmer native.
-    #[func]
-    fn has_swim() -> bool {
-        crate::calls::hit("GSSimFpsBody.has_swim");
-        true
-    }
-
     /// Times every engine query and every `motor_tick` from now on (all bodies), for a profile run.
     #[func]
     fn set_profile(on: bool) {
