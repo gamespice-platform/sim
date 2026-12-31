@@ -57,6 +57,12 @@ impl GSSimBusesNet {
         }
     }
 
+    /// One voice frame, either way: relayed on the server, played on a client. A `GSResult`.
+    #[func]
+    fn receive_voice(&self, bridge: Gd<Object>, peer: i64, payload: PackedByteArray) -> Variant {
+        m::voice(&bridge, peer, payload)
+    }
+
     #[func]
     pub(crate) fn server_tick(
         &self,
