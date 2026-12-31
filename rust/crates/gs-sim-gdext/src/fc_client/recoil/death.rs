@@ -1,6 +1,7 @@
 //! FC's network and local kill events share the body fall, voice and final killcam record.
 use super::{GSSimFcRecoil, local};
 mod award;
+pub(crate) mod body;
 mod feed;
 use crate::fc_tick::{global, path, who};
 use crate::game_frame::{num, obj};
@@ -351,19 +352,20 @@ fn fall(
     }
     let rules = game.call("break_rules", &[]);
     let seed = victim_id.wrapping_mul(7919).wrapping_add(killer_id);
-    let broke = victim.call(
-        "break_body",
-        &vslice![rules, away, seed, critical, death.get("parts")],
+    let broke = body::break_body(
+        &mut victim,
+        rules,
+        away,
+        seed,
+        critical,
+        death.get("parts").to(),
     );
     if death.get("direction").to::<Vector3>() == Vector3::ZERO && away != Vector3::ZERO {
         death.set("direction", &away.normalized().to_variant());
     }
     victim.set_meta("last_death", &death.to_variant());
     let drop_prop = !game.call("drops_weapon_on_death", &[]).booleanize();
-    let fell = victim.call(
-        "fall_body",
-        &vslice![client.get("ragdolls"), death, drop_prop],
-    );
+    let fell = body::fall_body(&mut victim, client.get("ragdolls"), &death, drop_prop);
     if let Some(view) = &view {
         let reaction = death.get("reaction").to::<StringName>();
         let id = if head || reaction == "crumple" || reaction == "headshot_launch" {

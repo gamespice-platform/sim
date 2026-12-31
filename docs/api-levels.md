@@ -973,3 +973,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 968 | Move stomp, grenade effects, blind duration and cloud lifetimes into Rust. |
 | 969 | Handle Zombie Zone pin and release, tongue meshes, cameras and HUD shouts in Rust. |
 | 970 | Handle address and identity admission, ban expiry, peer registration and server sessions in Rust. |
+| 971 | Move Fatal Contact body break, fall, replay and respawn dispatch into Rust. |

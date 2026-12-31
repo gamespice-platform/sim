@@ -1101,7 +1101,7 @@ fn mend(player: &mut Script, hidden: bool, k: &Names) {
     {
         return;
     }
-    player.call(&k._mend_body, &[]);
+    crate::fc_client::recoil::death::body::mend(player);
 }
 
 /// Whether the body still waits to be drawn at its spawn point; lets go when it is there or has waited long enough.

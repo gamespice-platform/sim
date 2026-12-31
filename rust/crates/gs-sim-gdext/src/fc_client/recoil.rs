@@ -5,7 +5,7 @@ use crate::stock::Stock;
 #[cfg(feature = "remote_render")]
 mod confirmed;
 #[cfg(feature = "remote_render")]
-mod death;
+pub(crate) mod death;
 mod effects;
 mod killview;
 mod local;

@@ -342,7 +342,11 @@ fn fall(
     } else {
         global("GSPlayerDeath").map_or_else(Variant::nil, |mut class| class.call("new", &[]))
     };
-    let made = player.call("fall_body", &vslice![yard, death, false]);
+    let made = if let Ok(death) = death.try_to::<Obj>() {
+        crate::fc_client::recoil::death::body::fall_body(player, yard.to_variant(), &death, false)
+    } else {
+        Variant::nil()
+    };
     body.set_visible(visible);
     if !made.is_nil() {
         player.set_meta(FALL, &made);
