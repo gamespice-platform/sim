@@ -1001,3 +1001,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 996 | Construct ragdoll joints, brakes and pose links in Rust. |
 | 997 | Handle NPC limb severing, signals and late join stumps in Rust. |
 | 998 | Run surf ride quantization, pilot commands and budgeted verification in Rust. |
+| 999 | Handle airborne momentum, impulses and topple startup in Rust. |

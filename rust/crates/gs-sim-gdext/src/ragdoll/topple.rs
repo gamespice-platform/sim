@@ -26,7 +26,7 @@ pub struct GSSimRagdollTopple {
 impl GSSimRagdollTopple {
     /// Topples [param body] from where it is, about [param axis] through [param pivot].
     #[func]
-    fn begin(&mut self, body: Gd<Node3D>, pivot: Vector3, axis: Vector3) {
+    pub(super) fn begin(&mut self, body: Gd<Node3D>, pivot: Vector3, axis: Vector3) {
         crate::calls::hit("GSSimRagdollTopple.begin");
         self.start = body.get_global_transform();
         self.body = Some(body);

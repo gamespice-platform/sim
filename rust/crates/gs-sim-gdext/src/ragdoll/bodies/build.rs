@@ -185,12 +185,11 @@ pub(super) fn build(
         }
     }
     if style == 2 {
-        made.call("_start_topple", &vslice![figure, forward]);
+        super::push::topple(&mut made, forward);
     } else {
-        made.call("_step_out_of_walls", &[]);
-        made.call("_drive", &vslice![forward, velocity]);
+        super::push::drive(&mut made, forward, velocity);
         if style == 0 && !plant {
-            made.call("_carry_animation", &[]);
+            super::push::animation(&made);
             if !made.get("_in_flight").booleanize() {
                 made.call("_build_clip_drive", &[]);
             }
