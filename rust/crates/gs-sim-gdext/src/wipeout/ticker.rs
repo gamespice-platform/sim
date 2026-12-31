@@ -27,6 +27,13 @@ enum Work {
 
 #[godot_api]
 impl INode for GSSimWipeoutTicker {
+    fn unhandled_input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        if matches!(self.work, Some(Work::Client))
+            && let Some(client) = self.parent.clone().filter(Gd::is_instance_valid)
+        {
+            crate::game_input::armed(client, event, false);
+        }
+    }
     fn physics_process(&mut self, delta: f64) {
         let Some(mut parent) = self.parent.clone().filter(Gd::is_instance_valid) else {
             return;
@@ -157,6 +164,7 @@ fn attach(mut parent: Gd<Node>, work: Work, physics: bool, process: bool) {
         state.work = Some(work);
     }
     parent.add_child(&ticker);
+    ticker.set_process_unhandled_input(matches!(work, Some(Work::Client)));
     ticker.set_physics_process(physics);
     ticker.set_process(process);
 }

@@ -366,6 +366,71 @@ pub struct GSSimLmClient {
 }
 #[godot_api]
 impl INode3D for GSSimLmClient {
+    fn input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        if crate::game_input::takes(&host, "touch", &event) {
+            return;
+        }
+        let motion = event.is_class("InputEventMouseMotion");
+        if !(motion || crate::game_input::finger(&event) || event.is_class("InputEventMouseButton"))
+            || world::covered(&host)
+        {
+            return;
+        }
+        if motion {
+            static INPUT: Stock = Stock::new("lm_client_frame.gd", &["mouse_drives_view"]);
+            let capture = host.get("mouse_capture_override");
+            let drives = if INPUT.own(&host) != 0 {
+                host.call("mouse_drives_view", &[]).booleanize()
+            } else if !capture.is_nil() {
+                capture.booleanize()
+            } else {
+                godot::classes::Input::singleton().get_mouse_mode()
+                    == godot::classes::input::MouseMode::CAPTURED
+            };
+            if !drives {
+                return;
+            }
+        }
+        if let Some(sampler) = crate::game_input::sampler(&host) {
+            crate::game_input::sample(&host, sampler, event);
+        }
+    }
+
+    fn unhandled_input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        use godot::classes::{Input, InputEventKey, input::MouseMode};
+        use godot::global::Key;
+        let Ok(key) = event.try_cast::<InputEventKey>() else {
+            return;
+        };
+        if !key.is_pressed() || key.is_echo() {
+            return;
+        }
+        let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        if obj(&host, "_command").is_some_and(|entry| entry.get("visible").booleanize())
+            || obj(&host, "chat")
+                .and_then(|chat| obj(&chat, "window"))
+                .is_some_and(|window| window.get("_open").booleanize())
+            || world::covered(&host)
+        {
+            return;
+        }
+        if key.is_action_pressed("lm_use") {
+            host.call("_act", &["use".to_variant()]);
+        } else if key.is_action("lm_flashlight") {
+            host.call("_act", &["flashlight".to_variant()]);
+        } else if key.is_action("lm_view") {
+            host.call("_toggle_view", &[]);
+        } else if key.is_action("lm_command") || key.get_keycode() == Key::ENTER {
+            host.call("_open_command", &[]);
+        } else if key.get_keycode() == Key::ESCAPE {
+            Input::singleton().set_mouse_mode(MouseMode::VISIBLE);
+            crate::game_input::settings(&host);
+        }
+    }
+
     fn physics_process(&mut self, delta: f64) {
         let host = self.to_gd().upcast::<Object>();
         if let Some(frame) = frame(&host) {

@@ -412,6 +412,13 @@ pub struct GSSimBusesTicker {
 
 #[godot_api]
 impl INode for GSSimBusesTicker {
+    fn unhandled_input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        if matches!(&self.work, Some(Work::Client(_)))
+            && let Some(client) = self.owner.clone().filter(Gd::is_instance_valid)
+        {
+            crate::game_input::bus(client, event);
+        }
+    }
     fn physics_process(&mut self, delta: f64) {
         let Some(client) = self.owner.clone().filter(Gd::is_instance_valid) else {
             return;
@@ -463,6 +470,8 @@ fn attach(
         state.draw = Some(draw);
     }
     owner.add_child(&ticker);
+    let input = matches!(&ticker.bind().work, Some(Work::Client(_)));
+    ticker.set_process_unhandled_input(input);
     ticker.set_physics_process(physics);
     ticker.set_process(process);
     ticker.upcast()

@@ -297,6 +297,7 @@ mod gait;
 mod game_fit;
 mod game_frame;
 mod game_hud;
+mod game_input;
 #[cfg(feature = "rank")]
 mod goals;
 #[cfg(feature = "present")]

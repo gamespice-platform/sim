@@ -102,6 +102,35 @@ pub struct GSSimTplClient {
 }
 #[godot_api]
 impl INode for GSSimTplClient {
+    fn unhandled_input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        use godot::classes::{
+            InputEventMouseButton, InputEventMouseMotion, InputEventScreenDrag,
+            InputEventScreenTouch,
+        };
+        let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        let (position, pressed) =
+            if let Ok(touch) = event.clone().try_cast::<InputEventScreenTouch>() {
+                (touch.get_position(), Some(touch.is_pressed()))
+            } else if let Ok(drag) = event.clone().try_cast::<InputEventScreenDrag>() {
+                (drag.get_position(), None)
+            } else if let Ok(button) = event.clone().try_cast::<InputEventMouseButton>()
+                && button.get_button_index() == godot::global::MouseButton::LEFT
+            {
+                (button.get_position(), Some(button.is_pressed()))
+            } else if host.get("_touching").booleanize()
+                && let Ok(motion) = event.try_cast::<InputEventMouseMotion>()
+            {
+                (motion.get_position(), None)
+            } else {
+                return;
+            };
+        if let Some(pressed) = pressed {
+            host.set("_touching", &pressed.to_variant());
+        }
+        host.set("_touch_at", &position.to_variant());
+    }
+
     fn physics_process(&mut self, delta: f64) {
         physics(self.to_gd().upcast(), delta, &self.frame.bind());
     }

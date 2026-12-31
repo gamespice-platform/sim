@@ -14,11 +14,11 @@ use godot::prelude::*;
 static FPS: Stock = Stock::new("gs_fps_sampler.gd", &["sample", "look_now", "handle_event"]);
 static TOUCH_INPUT: Stock = Stock::new("gs_fps_touch_sampler.gd", &["handle_event"]);
 
-pub(super) fn touch(sampler: &Obj) -> bool {
+pub(crate) fn touch(sampler: &Obj) -> bool {
     TOUCH_INPUT.extends(sampler)
 }
 
-pub(super) fn screen_width(sampler: &Obj, width: f64) {
+pub(crate) fn screen_width(sampler: &Obj, width: f64) {
     static TOUCH: Stock = Stock::new("gs_fps_touch_sampler.gd", &["set_screen_width"]);
     let mut sampler = sampler.clone();
     if TOUCH.own(&sampler) != 0 {
