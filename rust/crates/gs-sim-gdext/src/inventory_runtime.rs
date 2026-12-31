@@ -286,6 +286,82 @@ impl Grid {
     }
 }
 
+pub(crate) fn document(manager: &mut Obj) -> VarDictionary {
+    static MANAGER: Stock = Stock::new("gs_inv_manager.gd", &["to_dictionary"]);
+    static DOC: Stock = Stock::new("gs_inv_doc.gd", &["to_dictionary"]);
+    static BAG: Stock = Stock::new("gs_inv_container.gd", &["to_dictionary"]);
+    if !stock(&MANAGER, manager) {
+        return manager.call("to_dictionary", &[]).to();
+    }
+    let Ok(mut doc) = manager.get("doc").try_to::<Obj>() else {
+        return VarDictionary::new();
+    };
+    if !stock(&DOC, &doc) {
+        return doc.call("to_dictionary", &[]).to();
+    }
+    let mut bags = VarDictionary::new();
+    for (id, record) in doc.get("containers").to::<VarDictionary>().iter_shared() {
+        let Ok(mut bag) = record.try_to::<Obj>() else {
+            continue;
+        };
+        if !stock(&BAG, &bag) {
+            bags.set(&id.stringify(), bag.call("to_dictionary", &[]));
+            continue;
+        }
+        let mut entries = VarDictionary::new();
+        for (uid, value) in bag.get("entries").to::<VarDictionary>().iter_shared() {
+            let mut row = value.to::<VarDictionary>().duplicate_deep();
+            let at = cell(&row);
+            row.set("cell", varray![at.x, at.y]);
+            entries.set(&uid.stringify(), row);
+        }
+        let shape = if bag.get("shape").to::<i64>() == 1 {
+            "slots"
+        } else {
+            "grid"
+        };
+        bags.set(&id.stringify(),vdict!{"id"=>bag.get("id").stringify(),"shape"=>shape,"entries"=>entries,"next_uid"=>bag.get("_next_uid")});
+    }
+    let mut parents = VarDictionary::new();
+    for (id, value) in doc.get("parents").to::<VarDictionary>().iter_shared() {
+        let row = value.to::<VarDictionary>();
+        let parent = row
+            .get("parent")
+            .map_or_else(GString::new, |v| v.stringify());
+        let uid = row.get("uid").map_or(0, |v| v.to::<i64>());
+        parents.set(&id.stringify(), vdict! {"parent"=>parent,"uid"=>uid});
+    }
+    vdict! {"containers"=>bags,"parents"=>parents,"max_depth"=>doc.get("max_depth"),"next_child"=>doc.get("_next_child")}
+}
+
+pub(crate) fn count_of(manager: &Obj, item: &StringName) -> i64 {
+    static DOC: Stock = Stock::new("gs_inv_doc.gd", &["count_of"]);
+    static BAG: Stock = Stock::new("gs_inv_container.gd", &["count_of"]);
+    let Ok(mut doc) = manager.get("doc").try_to::<Obj>() else {
+        return 0;
+    };
+    if !stock(&DOC, &doc) {
+        return doc.call("count_of", vslice![item]).to();
+    }
+    let mut total = 0;
+    for (_, record) in doc.get("containers").to::<VarDictionary>().iter_shared() {
+        let Ok(mut bag) = record.try_to::<Obj>() else {
+            continue;
+        };
+        if !stock(&BAG, &bag) {
+            total += bag.call("count_of", vslice![item]).to::<i64>();
+            continue;
+        }
+        for (_, entry) in bag.get("entries").to::<VarDictionary>().iter_shared() {
+            let row = entry.to::<VarDictionary>();
+            if name(&row, "item") == *item {
+                total += count(&row);
+            }
+        }
+    }
+    total
+}
+
 fn legal(panel: &Obj, data: &VarDictionary, at: Vector2i) -> Option<bool> {
     if !stock(&PANEL, panel) || PANEL.own(panel) & 1 != 0 {
         return None;

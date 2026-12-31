@@ -295,13 +295,12 @@ pub(super) fn spawn(world: &mut Obj, id: i64, at: Vector2) {
             0.90
         };
     attach(world, &monster, at, start, 0);
-    let carried = monster.get("carried");
-    carried.call("clear", &[]);
+    monster.get("carried").to::<Array<StringName>>().clear();
     let item = super::creatures::starter(&monster);
     if MONSTER.own(&monster) & 8 != 0 {
         monster.call("take_item", vslice![item]);
     } else {
-        carried.call("append", vslice![item]);
+        super::creatures::carry(&monster, &item);
     }
     monster.set("best_mass", &start.to_variant());
     let tick = whole(world, "_tick");

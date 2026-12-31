@@ -25,6 +25,24 @@ fn active(monster: &Obj, flag: i64, tick: i64) -> bool {
         .get(flag)
         .is_some_and(|v| v.to::<i64>() > tick)
 }
+pub(super) fn carry(monster: &Obj, item: &StringName) -> bool {
+    let mut carried = monster.get("carried").to::<Array<StringName>>();
+    if carried.len() >= 3 {
+        return false;
+    }
+    carried.push(item);
+    true
+}
+
+pub(super) fn spend(monster: &Obj) -> StringName {
+    let mut carried = monster.get("carried").to::<Array<StringName>>();
+    let Some(item) = carried.get(0) else {
+        return StringName::new();
+    };
+    carried.remove(0);
+    item
+}
+
 pub(super) fn starter(monster: &Obj) -> StringName {
     obj(monster, "loadout")
         .and_then(|doc| {
@@ -120,28 +138,19 @@ impl GSSimHungryMonster {
     }
     #[func(gd_self)]
     fn take_item(this: Gd<Self>, item: StringName) -> bool {
-        let carried = this.upcast::<Object>().get("carried");
-        if crate::net_glue::len(&carried) >= 3 {
-            return false;
-        }
-        carried.call("append", vslice![item]);
-        true
+        carry(&this.upcast(), &item)
     }
     #[func(gd_self)]
     fn spend_item(this: Gd<Self>) -> StringName {
-        let carried = this.upcast::<Object>().get("carried");
-        if !carried.booleanize() {
-            return StringName::new();
-        }
-        carried.call("pop_front", &[]).to()
+        spend(&this.upcast())
     }
     #[func(gd_self)]
     fn next_item(this: Gd<Self>) -> StringName {
-        let carried = this.upcast::<Object>().get("carried");
-        if !carried.booleanize() {
-            return StringName::new();
-        }
-        carried.call("front", &[]).to()
+        this.upcast::<Object>()
+            .get("carried")
+            .to::<Array<StringName>>()
+            .get(0)
+            .unwrap_or_default()
     }
     #[func(gd_self)]
     fn carried_names(this: Gd<Self>) -> PackedStringArray {

@@ -88,8 +88,7 @@ fn item(world: &mut Obj, monster: &mut Obj, id: i64) -> bool {
     if WORLD.own(world) & 4 != 0 {
         return world.call("_take_item", vslice![monster, id]).booleanize();
     }
-    let carried = monster.get("carried");
-    if crate::net_glue::len(&carried) >= 3 {
+    if monster.get("carried").to::<Array<StringName>>().len() >= 3 {
         return false;
     }
     let (Some(mut field), Some(mut items)) = (obj(world, "field"), obj(world, "items")) else {
@@ -102,7 +101,33 @@ fn item(world: &mut Obj, monster: &mut Obj, id: i64) -> bool {
             ["pepper", "frost", "lure"][(field::variety(&field, id) * 3.) as usize % 3],
         )
     };
-    if items.call("find", vslice![item]).is_nil() {
+    static CATALOGUE: Stock = Stock::new(
+        "gs_item_catalogue.gd",
+        &["find", "_ensure_indexed", "reindex"],
+    );
+    let exists = if !CATALOGUE.extends(&items) || CATALOGUE.own(&items) != 0 {
+        !items.call("find", vslice![item]).is_nil()
+    } else {
+        let mut indexed = items.get("_by_id").to::<VarDictionary>();
+        if !items.get("_indexed").booleanize() {
+            indexed.clear();
+            for row in items
+                .get("items")
+                .to::<godot::builtin::AnyArray>()
+                .iter_shared()
+            {
+                if let Ok(row) = row.try_to::<Obj>()
+                    && let Ok(id) = row.get("id").try_to::<StringName>()
+                    && !id.is_empty()
+                {
+                    indexed.set(&id, &row);
+                }
+            }
+            items.set("_indexed", &true.to_variant());
+        }
+        indexed.contains_key(&item)
+    };
+    if !exists {
         godot_warn!("Unknown item drop {}", item);
         return false;
     }
@@ -112,7 +137,7 @@ fn item(world: &mut Obj, monster: &mut Obj, id: i64) -> bool {
     if MONSTER.own(monster) != 0 {
         monster.call("take_item", vslice![item]);
     } else {
-        carried.call("append", vslice![item]);
+        super::creatures::carry(monster, &item);
     }
     world.emit_signal("item_taken", vslice![whole(monster, "id"), id, item]);
     true

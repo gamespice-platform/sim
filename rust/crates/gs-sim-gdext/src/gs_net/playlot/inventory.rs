@@ -1,9 +1,12 @@
 //! One bag per peer. A predicted operation keeps its sequence through the server's
 //! acknowledgement and document, and a missed reply asks for a fresh document.
 use super::{Obj, flag, obj, whole};
+mod approvals;
+mod bags;
 use crate::net_bits::stream::{GSSimNetReader, write_text};
 use crate::net_glue::{add, int};
 use crate::stock::Stock;
+pub(super) use bags::{carries, take};
 use godot::classes::Json;
 use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
@@ -71,14 +74,11 @@ fn document(inventory: &mut Obj, peer: i64, key: StringName, through: i64) {
     if !inventory.get("tell_fn").call("is_valid", &[]).booleanize() {
         return;
     }
-    let Some(mut manager) = bags
-        .call("for_player", &[key.to_variant()])
-        .try_to::<Obj>()
-        .ok()
-    else {
+    let Some(mut manager) = bags::player(&mut bags, &key) else {
         return;
     };
-    let text = Json::stringify(&manager.call("to_dictionary", &[])).to_string();
+    let text =
+        Json::stringify(&crate::inventory_runtime::document(&mut manager).to_variant()).to_string();
     if text.len() > 12000 {
         godot_error!("A bag is too big to send: {}", key);
         return;
@@ -273,7 +273,7 @@ pub(super) fn release(inventory: &mut Obj, peer: i64, id: i64) {
         .remove(peer);
     inventory.get("_dirty").to::<VarDictionary>().remove(&key);
     if key.to_variant() == super::events::key(id) {
-        bags.call("forget", vslice![key]);
+        bags::forget(&mut bags, &key);
     }
 }
 pub(super) fn asked(mut inventory: Obj, peer: i64, session: i64, r: &mut Reader) {
@@ -297,16 +297,7 @@ pub(super) fn asked(mut inventory: Obj, peer: i64, session: i64, r: &mut Reader)
             let seq = r.read_varint();
             let op = read_op(r);
             if !r.exhausted {
-                inventory.call(
-                    "_server_op",
-                    &[
-                        peer.to_variant(),
-                        session.to_variant(),
-                        key,
-                        seq.to_variant(),
-                        op.to_variant(),
-                    ],
-                );
+                approvals::serve(&mut inventory, peer, session, &key.to(), seq, &op);
             }
         }
         1 => {
@@ -328,10 +319,7 @@ pub(super) fn asked(mut inventory: Obj, peer: i64, session: i64, r: &mut Reader)
         2 => {
             let id = StringName::from(&text(r, 64));
             if !r.exhausted {
-                inventory.call(
-                    "buy",
-                    &[peer.to_variant(), session.to_variant(), id.to_variant()],
-                );
+                approvals::buy(&mut inventory, peer, session, &id);
             }
         }
         _ => {}
@@ -348,10 +336,7 @@ pub(super) fn heard(mut inventory: Obj, r: &mut Reader) {
             let ok = r.read_bits(1) != 0;
             let reason = text(r, 120);
             if !r.exhausted {
-                inventory.call(
-                    "_on_ack",
-                    &[seq.to_variant(), ok.to_variant(), reason.to_variant()],
-                );
+                approvals::received(&mut inventory, seq, ok, &reason);
             }
         }
         1 => {
@@ -360,7 +345,7 @@ pub(super) fn heard(mut inventory: Obj, r: &mut Reader) {
             if !r.exhausted
                 && let Ok(doc) = Json::parse_string(&doc).try_to::<VarDictionary>()
             {
-                inventory.call("_on_doc", &[through.to_variant(), doc.to_variant()]);
+                approvals::adopt(&mut inventory, through, &doc);
             } else {
                 godot_warn!("The server sent a bag this client could not read");
             }
@@ -381,9 +366,9 @@ pub(super) fn hello(inventory: &mut Obj, id: i64) {
     let Some(mut bags) = obj(inventory, "inventory") else {
         return;
     };
-    let keys = bags.call("keys", &[]).to::<godot::builtin::AnyArray>();
+    let keys = bags.get("_managers").to::<VarDictionary>().keys_array();
     for key in keys.iter_shared() {
-        bags.call("forget", &[key]);
+        bags::forget(&mut bags, &key.to());
     }
     inventory.set("_bag_key", &super::events::key(id));
     inventory.get("_in_flight").call("clear", &[]);
@@ -426,35 +411,11 @@ impl GSSimPlaylotInventory {
     }
     #[func(gd_self)]
     fn _ack(this: Gd<Self>, peer_id: i64, seq: i64, accepted: bool, reason: GString) {
-        let mut inventory = this.upcast::<Object>();
-        if !inventory.get("tell_fn").call("is_valid", &[]).booleanize() {
-            return;
-        }
-        let mut w = Writer::new();
-        w.write_bits(0, 2);
-        w.write_varint(seq.max(0));
-        w.write_bits(i64::from(accepted), 1);
-        write_text(&mut w, &reason.to_string(), 120);
-        send(&inventory, peer_id, PackedByteArray::from(w.bytes));
-        add(&mut inventory, "acks_sent", 1);
+        answer(&mut this.upcast(), peer_id, seq, accepted, &reason);
     }
     #[func(gd_self)]
     fn _on_predicted(this: Gd<Self>, op_dict: VarDictionary) {
-        let mut inventory = this.upcast::<Object>();
-        if flag(&inventory, "_replaying") {
-            return;
-        }
-        let seq = whole(&inventory, "_seq") + 1;
-        inventory.set("_seq", &seq.to_variant());
-        let mut row = VarDictionary::new();
-        row.set("seq", seq);
-        row.set("op", &op_dict);
-        row.set("at", inventory.get("now_fn").call("call", &[]));
-        row.set("lost", false);
-        inventory
-            .get("_in_flight")
-            .call("append", &[row.to_variant()]);
-        ask(&inventory, operation(seq, &op_dict));
+        predicted(&mut this.upcast(), &op_dict);
     }
     #[func(gd_self)]
     fn on_ask(this: Gd<Self>, peer_id: i64, session_id: i64, mut reader: Gd<GSSimNetReader>) {
@@ -466,4 +427,35 @@ impl GSSimPlaylotInventory {
     fn on_tell(this: Gd<Self>, mut reader: Gd<GSSimNetReader>) {
         reader.bind_mut().cursor(|r| heard(this.upcast(), r));
     }
+}
+
+fn answer(inventory: &mut Obj, peer_id: i64, seq: i64, accepted: bool, reason: &GString) {
+    if !inventory.get("tell_fn").call("is_valid", &[]).booleanize() {
+        return;
+    }
+    let mut w = Writer::new();
+    w.write_bits(0, 2);
+    w.write_varint(seq.max(0));
+    w.write_bits(i64::from(accepted), 1);
+    write_text(&mut w, &reason.to_string(), 120);
+    send(&inventory, peer_id, PackedByteArray::from(w.bytes));
+    add(inventory, "acks_sent", 1);
+}
+
+fn predicted(inventory: &mut Obj, op_dict: &VarDictionary) {
+    if flag(&inventory, "_replaying") {
+        return;
+    }
+    let seq = whole(&inventory, "_seq") + 1;
+    inventory.set("_seq", &seq.to_variant());
+    let mut row = VarDictionary::new();
+    row.set("seq", seq);
+    row.set("op", op_dict);
+    row.set("at", inventory.get("now_fn").call("call", &[]));
+    row.set("lost", false);
+    inventory
+        .get("_in_flight")
+        .to::<Array<VarDictionary>>()
+        .push(&row);
+    ask(inventory, operation(seq, op_dict));
 }

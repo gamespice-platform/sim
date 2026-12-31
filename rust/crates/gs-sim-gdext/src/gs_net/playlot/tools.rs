@@ -137,7 +137,7 @@ pub(super) fn spawn(bridge: &mut Obj, game: &Obj, id: &Variant, item: &StringNam
         .filter(|key| !key.is_empty());
     let carried = bag.and_then(|key| {
         let mut inv = obj(game, "inventory")?;
-        (inv.call("carries", vslice![key, item]).to::<i64>() > 0).then_some((inv, key))
+        (super::inventory::carries(&mut inv, &key, &item) > 0).then_some((inv, key))
     });
     if carried.is_none()
         && let Err(reason) = charge(bridge, id, &item, true)
@@ -150,7 +150,7 @@ pub(super) fn spawn(bridge: &mut Obj, game: &Obj, id: &Variant, item: &StringNam
         return;
     };
     if let Some((mut inv, key)) = carried {
-        if let Some(reason) = error(&inv.call("take", vslice![key, item])) {
+        if let Some(reason) = error(&super::inventory::take(&mut inv, &key, &item)) {
             godot_warn!(
                 "A prop spawned from a bag that then refused to give it up: {}",
                 reason

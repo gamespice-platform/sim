@@ -186,7 +186,7 @@ fn throw(world: &mut Obj, monster: &mut Obj, command: &Obj) -> Option<Obj> {
     let item = if MONSTER.own(monster) & 2 != 0 {
         monster.call("spend_item", &[])
     } else {
-        carried.call("pop_front", &[])
+        super::creatures::spend(monster).to_variant()
     };
     let cooldown = settings(world).map_or(24, |settings| whole(&settings, "throw_cooldown_ticks"));
     monster.set("throw_ready_tick", &(tick + cooldown).to_variant());
