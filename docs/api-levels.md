@@ -654,3 +654,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 649 | Apply native Prop Hunt events and snapshot mirrors for Prop Hunt and Smash Copter. |
 | 650 | Share first-person equipment, pose setup and model cache handoff in Rust. |
 | 651 | Calculate weapon hip hold, grip coverage, scale and convergence natively. |
+| 652 | Update Playlot HUD, sight overlays, ropes, balloon lift and shot acoustics in Rust. |

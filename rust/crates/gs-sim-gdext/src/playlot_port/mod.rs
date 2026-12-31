@@ -58,6 +58,7 @@ pub(crate) mod game;
 ))]
 pub(crate) mod hands;
 mod held;
+mod hud;
 #[cfg(feature = "net_bits")]
 pub(crate) mod hulls;
 #[cfg(all(
@@ -121,6 +122,7 @@ mod tick;
 ))]
 mod view;
 mod walk_anim;
+mod world_nodes;
 mod wrist;
 
 use godot::builtin::AnyDictionary;

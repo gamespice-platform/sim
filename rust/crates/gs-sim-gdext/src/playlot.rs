@@ -333,7 +333,7 @@ impl GSSimPlaylot {
     /// Pulls every kept rope, in the order they were made, unless `pull` is false. Returns the constraints a body of
     /// which has gone; they are let go of here.
     #[func]
-    fn hold_ropes(&mut self, bias: f64, delta: f64, pull: bool) -> PackedInt64Array {
+    pub(crate) fn hold_ropes(&mut self, bias: f64, delta: f64, pull: bool) -> PackedInt64Array {
         crate::calls::hit("GSSimPlaylot.hold_ropes");
         let mut gone = Vec::new();
         self.kept.retain(|row| {

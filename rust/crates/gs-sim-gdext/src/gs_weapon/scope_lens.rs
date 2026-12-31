@@ -121,7 +121,7 @@ fn read(view: &mut Gd<Object>, arena: bool) -> Readings {
     }
 }
 
-fn follow(mut overlay: Gd<Object>, mut view: Gd<Object>) {
+pub(crate) fn follow(mut overlay: Gd<Object>, mut view: Gd<Object>) {
     let row = read(&mut view, false);
     apply(&mut overlay, &view, &row)
 }

@@ -164,7 +164,7 @@ fn still_reloading(gun: &Gd<Node3D>, id: &Variant) -> bool {
 }
 
 /// Measures the room around the camera of [param near]'s viewport, for [param layers]' tail.
-fn probe(layers: &Obj, near: &Node, delta: f64) {
+pub(crate) fn probe(layers: &Obj, near: &Node, delta: f64) {
     if !layers.get("_ready_ok").booleanize() {
         return;
     }

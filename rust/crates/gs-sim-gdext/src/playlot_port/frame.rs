@@ -29,7 +29,6 @@ names!(Keys {
     controller,
     downed,
     field_of_view,
-    follow_hands,
     follow_roof,
     fx,
     get_int,
@@ -316,9 +315,8 @@ fn eyes(
     } else {
         client.call(&k._present_view_arms, &[delta.to_variant()]);
     }
-    if let Some(mut hud) = alive::<Object>(client, &k.hud) {
-        let hands = sights.map_or(Variant::nil(), |sights| sights.to_variant());
-        hud.call(&k.follow_hands, &[hands]);
+    if let Some(hud) = alive::<Object>(client, &k.hud) {
+        super::hud::follow(&hud, sights);
     }
 }
 

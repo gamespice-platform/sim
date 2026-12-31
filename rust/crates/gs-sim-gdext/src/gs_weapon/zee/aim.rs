@@ -254,7 +254,7 @@ fn stock_clear(view: &Obj) -> f64 {
     view.get("scope_walk_clear").to::<f64>() * smooth(0.3, speed, view.get("_speed").to())
 }
 
-fn fraction(view: &Obj) -> f64 {
+pub(crate) fn fraction(view: &Obj) -> f64 {
     if custom(view, 1024) {
         return view.clone().call("scope_fraction", &[]).to();
     }
