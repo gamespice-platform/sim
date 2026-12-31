@@ -110,6 +110,41 @@ impl ZzModifiers {
         }
     }
 
+    /// Replace the weight definition at its existing network index and update the active set.
+    pub(crate) fn weight(&self, controller: &Gd<Object>, scale: f64) {
+        let Some(mut worn) = self.worn(controller) else {
+            return;
+        };
+        let id = StringName::from("zz_weight");
+        let Ok(mut script) = godot::tools::try_load::<godot::classes::Script>(
+            "res://addons/gs_player_controller/fp/core/gs_fps_modifier.gd",
+        ) else {
+            return;
+        };
+        let Ok(mut modifier) = script.call("new", &[]).try_to::<Gd<Object>>() else {
+            return;
+        };
+        modifier.set("id", &id.to_variant());
+        modifier.set("max_speed_scale", &scale.clamp(0.05, 1.0).to_variant());
+        let mut order = worn
+            .motor
+            .get(&self.k._modifier_order)
+            .to::<Array<StringName>>();
+        if !order.contains(&id) {
+            if order.len() >= 48 {
+                return;
+            }
+            order.push(&id);
+        }
+        let mut definitions = worn.motor.get(&self.k.modifier_defs).to::<AnyDictionary>();
+        definitions.set(&id, &modifier.to_variant());
+        if scale < NO_SLOW {
+            self.put_on(&mut worn, &id)
+        } else {
+            self.take_off(&mut worn, &id)
+        }
+    }
+
     /// Limps from now on, or no longer.
     pub fn limp(&self, controller: &Gd<Object>, on: bool) {
         let Some(mut worn) = self.worn(controller) else {

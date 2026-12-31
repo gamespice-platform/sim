@@ -62,6 +62,11 @@ impl GSSimZzCarryWatch {
 
 #[godot_api]
 impl GSSimZzCarryWatch {
+    #[func]
+    fn weight_scale(controller: Obj, scale: f64) {
+        crate::zz_modifiers::ZzModifiers::default().weight(&controller, scale)
+    }
+
     /// Whether a `weight_*` setting of `config`, or the stacks of a box effect its `weight_modifiers` name, differ
     /// from the last call; true on the first.
     #[func]
@@ -301,7 +306,28 @@ pub(crate) fn weigh(game: &mut Obj, layer: &Obj, value: &Variant, arsenal: &Obj)
     if (scale - prior).abs() > 1e-5 * scale.abs().max(1.0) {
         player.set("carry_scale", &scale.to_variant());
         if let Some(mut controller) = controller {
-            controller.call("set_weight_scale", &vslice![scale]);
+            static CONTROLLER: crate::stock::Stock = crate::stock::Stock::new(
+                "zz_controller.gd",
+                &["set_weight_scale", "add_modifier", "remove_modifier"],
+            );
+            static MOTOR: crate::stock::Stock = crate::stock::Stock::new(
+                "gs_fps_motor_base.gd",
+                &[
+                    "add_modifier",
+                    "remove_modifier",
+                    "register_modifier",
+                    "modifier_index",
+                ],
+            );
+            if CONTROLLER.extends(&controller)
+                && CONTROLLER.own(&controller) == 0
+                && object(controller.get("motor"))
+                    .is_some_and(|motor| MOTOR.extends(&motor) && MOTOR.own(&motor) == 0)
+            {
+                crate::zz_modifiers::ZzModifiers::default().weight(&controller, scale);
+            } else {
+                controller.call("set_weight_scale", &vslice![scale]);
+            }
         }
     }
     game.emit_signal("carry_changed", &[player.get("player_id")]);
