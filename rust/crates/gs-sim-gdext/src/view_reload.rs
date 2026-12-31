@@ -23,6 +23,10 @@ fn finish(reload: &mut Obj, grip: Variant) {
         reload.call("finish", &[grip]);
         return;
     }
+    finish_stock(reload, grip);
+}
+
+fn finish_stock(reload: &mut Obj, grip: Variant) {
     if !grip.is_nil()
         && grip == reload.get("_home_for")
         && let Ok(mut grip) = grip.try_to::<Obj>()
@@ -48,6 +52,10 @@ pub(crate) fn apply(reload: &mut Obj, grip: Variant, t: f64) {
         reload.call("apply", &vslice![grip, t]);
         return;
     }
+    apply_stock(reload, grip, t);
+}
+
+fn apply_stock(reload: &mut Obj, grip: Variant, t: f64) {
     let Ok(mut hand) = grip.try_to::<Obj>() else {
         return;
     };
@@ -125,6 +133,26 @@ impl GSSimViewReload {
         PackedVector3Array::from([gv(s.hand), gv(s.offset), flags])
     }
 
+    /// The stock `GSViewReload.sample`, `apply` and `finish`: what the script's own methods call, so
+    /// an override's `super` does not come back to itself.
+    #[func]
+    fn script_sample(mut reload: Obj, t: f64, home: Vector3) {
+        crate::calls::hit("GSSimViewReload.script_sample");
+        sample_stock(&mut reload, t, home);
+    }
+
+    #[func]
+    fn script_apply(mut reload: Obj, grip: Variant, t: f64) {
+        crate::calls::hit("GSSimViewReload.script_apply");
+        apply_stock(&mut reload, grip, t);
+    }
+
+    #[func]
+    fn script_finish(mut reload: Obj, grip: Variant) {
+        crate::calls::hit("GSSimViewReload.script_finish");
+        finish_stock(&mut reload, grip);
+    }
+
     /// The hand's place at [param t] over [param rows], seven floats a key: time, place, turn in degrees.
     #[func]
     fn feed_hand(rows: PackedFloat64Array, t: f64) -> Vector3 {
@@ -136,24 +164,28 @@ impl GSSimViewReload {
 pub(crate) fn sample_into(reload: &mut Obj, t: f64, home: Vector3) {
     if RELOAD.own(reload) & 4 != 0 {
         reload.call("sample", &vslice![t, home]);
-    } else {
-        let points = PackedVector3Array::from([
-            reload.get("well").to(),
-            reload.get("out_dir").to(),
-            reload.get("away").to(),
-            home,
-        ]);
-        let numbers = PackedFloat64Array::from([
-            reload.get("length").to(),
-            reload.get("line_up").to(),
-            reload.get("line_up_at").to(),
-        ]);
-        let sample = GSSimViewReload::sample(t, points, numbers, reload.get("marks").to());
-        if let [at, offset, flags] = sample.as_slice() {
-            reload.set("hand", &at.to_variant());
-            reload.set("offset", &offset.to_variant());
-            reload.set("fresh", &(flags.x > 0.5).to_variant());
-            reload.set("holding", &(flags.y > 0.5).to_variant());
-        }
+        return;
+    }
+    sample_stock(reload, t, home);
+}
+
+fn sample_stock(reload: &mut Obj, t: f64, home: Vector3) {
+    let points = PackedVector3Array::from([
+        reload.get("well").to(),
+        reload.get("out_dir").to(),
+        reload.get("away").to(),
+        home,
+    ]);
+    let numbers = PackedFloat64Array::from([
+        reload.get("length").to(),
+        reload.get("line_up").to(),
+        reload.get("line_up_at").to(),
+    ]);
+    let sample = GSSimViewReload::sample(t, points, numbers, reload.get("marks").to());
+    if let [at, offset, flags] = sample.as_slice() {
+        reload.set("hand", &at.to_variant());
+        reload.set("offset", &offset.to_variant());
+        reload.set("fresh", &(flags.x > 0.5).to_variant());
+        reload.set("holding", &(flags.y > 0.5).to_variant());
     }
 }
