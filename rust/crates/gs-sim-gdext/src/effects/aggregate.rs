@@ -27,15 +27,22 @@ pub(super) fn recompute(manager: &mut Obj, state: Variant) {
         manager.call("_recompute", &vslice![state]);
         return;
     }
-    if STATE.extends(&state) && STATE.own(&state) == 0 {
-        stock(&mut state);
+    committed(manager, &mut state);
+}
+
+/// The stock `_recompute`: the aggregate again, then the listeners. The script's own method forwards here, so this never
+/// asks for it.
+pub(super) fn committed(manager: &mut Obj, state: &mut Obj) {
+    if STATE.extends(state) && STATE.own(state) == 0 {
+        stock(state);
     } else {
         state.call("recompute", &[]);
     }
     manager.emit_signal("scales_changed", &[state.get("entity")]);
 }
 
-fn stock(state: &mut Obj) {
+/// Scales and flags multiply and combine over every instance, stacks included: two 0.5 slows are 0.25, never zero.
+pub(super) fn stock(state: &mut Obj) {
     const SCALES: [(&str, &str); 5] = [
         ("_damage_taken", "damage_taken_scale"),
         ("_damage_dealt", "damage_dealt_scale"),
@@ -88,26 +95,35 @@ pub(crate) fn remove(manager: &mut Obj, name: &StringName, entity: i64) {
         manager.call("remove", &vslice![name, entity]);
         return;
     }
+    take(manager, name, entity, -1);
+}
+
+/// The stock `remove`: how many of `name` were taken off, those of `source` only when it is not negative; -1 for an
+/// entity that never had an effect.
+pub(super) fn take(manager: &mut Obj, name: &StringName, entity: i64, source: i64) -> i64 {
     let Some(state) = manager.get("_states").to::<AnyDictionary>().get(entity) else {
-        return;
+        return -1;
     };
     let Ok(of) = state.try_to::<Obj>() else {
-        return;
+        return -1;
     };
     let mut list = of.get("instances").to::<AnyArray>();
     let before = list.len();
     for i in (0..before).rev() {
         if let Ok(instance) = list.at(i).try_to::<Obj>()
             && id(&instance) == name.to_variant()
+            && (source < 0 || instance.get("source").to::<i64>() == source)
         {
             list.remove(i);
         }
     }
-    if before != list.len() {
+    let taken = (before - list.len()) as i64;
+    if taken > 0 {
         recompute(manager, state);
         manager.emit_signal(
             "removed",
             &vslice![entity, name, StringName::from("removed")],
         );
     }
+    taken
 }

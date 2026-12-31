@@ -2,8 +2,9 @@
 //! walks everybody, writes the numbers that move every tick, and returns what happened for the script to announce.
 
 pub(crate) mod aggregate;
-#[cfg(feature = "motor")]
 pub(crate) mod apply;
+mod pool;
+mod rules;
 
 use std::collections::HashSet;
 
