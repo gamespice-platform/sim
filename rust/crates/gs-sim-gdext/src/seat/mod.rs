@@ -3,5 +3,4 @@
 mod rows;
 mod wire;
 
-#[cfg(feature = "playlot")]
 pub(crate) use wire::GSSimSeatWire;

@@ -168,6 +168,23 @@ pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
 
 /// `behaviour._net_state_applied(tick)`, done here for a bound one.
 pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
+    #[cfg(all(
+        feature = "course",
+        feature = "hazards",
+        feature = "net_bits",
+        feature = "snapshot",
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::wipeout::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 1) {
+        return;
+    }
     match entry(behaviour) {
         Some(e) if e.own & APPLIED == 0 => arrived(e, behaviour, tick),
         _ => {
@@ -190,6 +207,23 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
 
 /// `behaviour._net_interpolated(tick)`, done here for a bound one.
 pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
+    #[cfg(all(
+        feature = "course",
+        feature = "hazards",
+        feature = "net_bits",
+        feature = "snapshot",
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::wipeout::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 2) {
+        return;
+    }
     match entry(behaviour) {
         Some(e) if e.own & INTERPOLATED == 0 => shown(e, behaviour),
         _ => {

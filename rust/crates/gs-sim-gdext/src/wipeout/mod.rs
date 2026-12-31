@@ -9,6 +9,19 @@ mod hands;
 mod io_bot;
 mod machines;
 pub(crate) mod map;
+#[cfg(all(
+    feature = "net_bits",
+    feature = "snapshot",
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "net_pack",
+    feature = "weapon_net"
+))]
+pub(crate) mod net;
 #[cfg(feature = "brain")]
 mod race;
 #[cfg(feature = "brain")]

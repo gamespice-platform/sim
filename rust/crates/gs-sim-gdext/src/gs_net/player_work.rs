@@ -182,6 +182,23 @@ impl GSSimNetPlayerWork {
                     .call(method, &[behaviour.to_variant(), scale]);
             }
             _ => {
+                #[cfg(all(
+                    feature = "course",
+                    feature = "hazards",
+                    feature = "net_bits",
+                    feature = "snapshot",
+                    feature = "killview",
+                    feature = "motor",
+                    feature = "players",
+                    feature = "events",
+                    feature = "weapon",
+                    feature = "present",
+                    feature = "net_pack",
+                    feature = "weapon_net"
+                ))]
+                if crate::wipeout::net::player_update(behaviour, 0, 0) {
+                    return;
+                }
                 behaviour.clone().call("pull", &[]);
             }
         }
@@ -229,6 +246,23 @@ impl GSSimNetPlayerWork {
             self.predict(behaviour, &mut player, tick, delta);
         } else if let Some(mut bridge) = bridge {
             driven.push(bridge.instance_id());
+            #[cfg(all(
+                feature = "course",
+                feature = "hazards",
+                feature = "net_bits",
+                feature = "snapshot",
+                feature = "killview",
+                feature = "motor",
+                feature = "players",
+                feature = "events",
+                feature = "weapon",
+                feature = "present",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            if crate::wipeout::net::ensure(&mut bridge, tick) {
+                return;
+            }
             bridge.call("ensure_game_ticked", &[tick.to_variant()]);
         }
     }

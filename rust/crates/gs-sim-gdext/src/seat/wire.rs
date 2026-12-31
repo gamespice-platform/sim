@@ -131,7 +131,7 @@ impl GSSimSeatWire {
 
     /// What each peer last sent, onto its player's controller. A seat without a peer is driven by the game itself.
     #[func]
-    fn commands(&self, behaviours: AnyDictionary) {
+    pub(crate) fn commands(&self, behaviours: AnyDictionary) {
         crate::calls::hit("GSSimSeatWire.commands");
         for v in behaviours.values_shared() {
             let Some(net) = live(&v) else { continue };
@@ -152,7 +152,7 @@ impl GSSimSeatWire {
 
     /// Every player's state onto its behaviour, after the world has moved and before the snapshot.
     #[func]
-    fn pull_all(&self, behaviours: AnyDictionary, timer_scale: f64) {
+    pub(crate) fn pull_all(&self, behaviours: AnyDictionary, timer_scale: f64) {
         crate::calls::hit("GSSimSeatWire.pull_all");
         for v in behaviours.values_shared() {
             if let Some(mut net) = live(&v) {
@@ -224,7 +224,7 @@ impl GSSimSeatWire {
     /// The props (`bodies`, by net id) and toys where the physics left them. A freed behaviour leaves `bodies`; one
     /// out of the tree has nothing to say for the rest of the frame a stage is laid again in.
     #[func]
-    fn pull_bodies(&self, mut bodies: AnyDictionary, toys: AnyArray) {
+    pub(crate) fn pull_bodies(&self, mut bodies: AnyDictionary, toys: AnyArray) {
         crate::calls::hit("GSSimSeatWire.pull_bodies");
         let mut gone = Vec::new();
         for (key, v) in bodies.iter_shared() {

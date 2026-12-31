@@ -325,7 +325,7 @@ fn spectate(game: &Obj, tick: i64) {
     host.call("advance", &[tick.to_variant()]);
 }
 
-fn step(game: &mut Obj, delta: f64) {
+pub(super) fn step(game: &mut Obj, delta: f64) {
     let tick = num(game, "_tick");
     let covered = if GAME.own(game) & 1 != 0 {
         game.call("is_covered", &[]).booleanize()
