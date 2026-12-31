@@ -515,3 +515,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 510 | Keep scoreboard counters, team totals and score queries native. |
 | 511 | Run grenade blasts, blindness and utility effects through native damage paths. |
 | 512 | Drive seated prediction, camera kick, rider display and gun HUD directly. |
+| 513 | Send match, map, projectile, kill and hit events through native network handlers. |

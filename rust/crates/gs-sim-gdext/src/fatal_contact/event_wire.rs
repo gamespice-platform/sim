@@ -218,7 +218,7 @@ impl GSSimFcEventWire {
     }
 
     #[func]
-    fn write_kill(
+    pub(crate) fn write_kill(
         killer_id: i64,
         victim_id: i64,
         weapon: GString,

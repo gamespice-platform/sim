@@ -10,6 +10,16 @@ use crate::names::{alive, held, names, read, read_dict, write};
 
 type Obj = Gd<Object>;
 
+pub(crate) fn request(bridge: &mut Obj, kind: i64, body: PackedByteArray) {
+    static REQUEST: crate::stock::Stock =
+        crate::stock::Stock::new("fc_net_bridge.gd", &["send_request"]);
+    if REQUEST.own(bridge) != 0 || !REQUEST.extends(bridge) {
+        bridge.call("send_request", &[kind.to_variant(), body.to_variant()]);
+    } else if let Ok(sender) = bridge.get("_send_native").try_to::<Gd<GSSimFcSend>>() {
+        sender.bind().request(bridge.clone(), kind, body);
+    }
+}
+
 static BRIDGE: crate::stock::Stock = crate::stock::Stock::new("fc_net_bridge.gd", &["send_event"]);
 
 pub(crate) fn event(bridge: &mut Obj, peer: i64, kind: i64, body: PackedByteArray) {
@@ -121,7 +131,13 @@ pub struct GSSimFcSend {
 impl GSSimFcSend {
     /// An event to `peer_id` once it is ready, or to every ready peer for 0.
     #[func(gd_self)]
-    fn event(this: Gd<Self>, bridge: Obj, peer_id: i64, kind: i64, body: PackedByteArray) {
+    pub(crate) fn event(
+        this: Gd<Self>,
+        bridge: Obj,
+        peer_id: i64,
+        kind: i64,
+        body: PackedByteArray,
+    ) {
         crate::calls::hit("GSSimFcSend.event");
         let me = this.bind();
         let k = &me.k;
@@ -166,7 +182,7 @@ impl GSSimFcSend {
 
     /// A client's request goes to the authority, with the same simulated delay as its inputs.
     #[func]
-    fn request(&self, bridge: Obj, kind: i64, body: PackedByteArray) {
+    pub(crate) fn request(&self, bridge: Obj, kind: i64, body: PackedByteArray) {
         let Some(net) = held::<Object>(&bridge, &self.k.net) else {
             return;
         };

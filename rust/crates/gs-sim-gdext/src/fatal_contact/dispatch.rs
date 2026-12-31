@@ -169,7 +169,11 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
         5 => {
             let scores = Wire::read_scores(reader(&message));
             if ok(&scores) {
-                bridge.call("_apply_scores", &[scores.to_variant()]);
+                if SCORE_HOOK.own(&bridge) != 0 {
+                    bridge.call("_apply_scores", &[scores.to_variant()]);
+                } else {
+                    scores_of(&game, scores);
+                }
             }
         }
         11 => {
@@ -224,9 +228,13 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
             let bullet = Wire::read_bullet(reader(&message));
             if ok(&bullet)
                 && let Some(mut flights) = obj(&game, "bullet_flights")
-                && let Some(mut content) = obj(&bridge, "_wire_content")
+                && let Some(mut _content) = obj(&bridge, "_wire_content")
             {
-                let weapon = content.call("weapon_at", &[field(&bullet, "weapon")]);
+                let index = int(&field(&bullet, "weapon"));
+                #[cfg(feature = "motor")]
+                let weapon = weapon_at(&bridge, index).to_variant();
+                #[cfg(not(feature = "motor"))]
+                let weapon = _content.call("weapon_at", &[field(&bullet, "weapon")]);
                 flights.call(
                     "fly",
                     &[
@@ -600,4 +608,107 @@ impl GSSimFcPropTransport {
     fn _tell(this: Gd<Self>, peer: i64, op: i64, bytes: PackedByteArray) {
         crate::fatal_contact::send::tell_props(&this.upcast(), peer, op, &bytes);
     }
+}
+
+#[cfg(feature = "motor")]
+#[path = "outgoing.rs"]
+mod outgoing;
+
+#[cfg(feature = "motor")]
+fn weapon_at(bridge: &Obj, index: i64) -> StringName {
+    let ids = crate::fc_tick::bridge::weapon_ids(bridge);
+    if index < 1 {
+        return StringName::new();
+    }
+    ids.get(index as usize - 1).unwrap_or_default()
+}
+
+static SCORE_HOOK: Stock = Stock::new("fc_net_bridge.gd", &["_apply_scores"]);
+static BOARD: Stock = Stock::new(
+    "gs_scoreboard.gd",
+    &["find", "add_team_score", "team_score", "team_scores"],
+);
+
+fn scores_of(game: &Obj, scores: VarDictionary) {
+    if flag(game, "is_authority") {
+        return;
+    }
+    let Some(mut board) = obj(game, "match_node").and_then(|node| obj(&node, "scoreboard")) else {
+        return;
+    };
+    let hooks = BOARD.own(&board);
+    let records = board.get("_records");
+    let mut last = None;
+    let Ok(rows) = field(&scores, "rows").try_to::<Array<VarDictionary>>() else {
+        return;
+    };
+    for row in rows.iter_shared() {
+        let key = int(&field(&row, "session_id")).to_string().to_variant();
+        let found = if hooks & 1 != 0 {
+            board.call("find", &[key])
+        } else {
+            records.call("get", &[key])
+        };
+        let Ok(mut record) = found.try_to::<Obj>() else {
+            continue;
+        };
+        last = Some(found);
+        #[cfg(feature = "rank")]
+        if let Ok(mut native) = record
+            .clone()
+            .try_cast::<crate::score_table::records::GSSimPlayerScore>()
+        {
+            native.bind_mut().mirror(&row);
+            continue;
+        }
+        for name in ["kills", "deaths", "assists", "score"] {
+            let value = field(&row, name);
+            if record.get(name) != value {
+                record.set(name, &value);
+            }
+        }
+        let objectives = int(&field(&row, "objectives"));
+        if int(&record.call("objectives", &[])) != objectives {
+            let mut extra = VarDictionary::new();
+            if objectives > 0 {
+                extra.set(&StringName::from("objectives"), objectives);
+            }
+            record.set("extra", &extra.to_variant());
+        }
+    }
+    if let Some(last) = last {
+        board.emit_signal("score_changed", &[last]);
+    }
+    let Ok(teams) = field(&scores, "teams").try_to::<VarDictionary>() else {
+        return;
+    };
+    for (team, value) in teams.iter_shared() {
+        team_score(&mut board, hooks, int(&team), int(&value));
+    }
+    let held = if hooks & 8 != 0 {
+        board.call("team_scores", &[])
+    } else {
+        board.get("_team_scores")
+    };
+    if let Ok(held) = held.try_to::<VarDictionary>() {
+        for team in held.keys_array().iter_shared() {
+            if !teams.contains_key(&team) {
+                team_score(&mut board, hooks, int(&team), 0);
+            }
+        }
+    }
+}
+
+fn team_score(board: &mut Obj, hooks: u32, team: i64, value: i64) {
+    #[cfg(feature = "rank")]
+    if hooks & 6 == 0 {
+        use crate::score_table::records::{add_team_score, team_score};
+        add_team_score(board, team, value - team_score(board, team));
+        return;
+    }
+    let before = int(&board.call("team_score", &[team.to_variant()]));
+    board.call(
+        "add_team_score",
+        &[team.to_variant(), (value - before).to_variant()],
+    );
 }

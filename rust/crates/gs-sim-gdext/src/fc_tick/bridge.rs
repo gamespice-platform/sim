@@ -214,7 +214,7 @@ impl GSSimFcBridge {
 
     /// Every player's counters and the team scores, to `peer` (0: everyone) when they changed.
     #[func]
-    fn send_scores(&self, mut bridge: Gd<Object>, peer: i64, tick: i64, force: bool) {
+    pub(crate) fn send_scores(&self, mut bridge: Gd<Object>, peer: i64, tick: i64, force: bool) {
         crate::calls::hit("GSSimFcBridge.send_scores");
         self.score(&mut bridge, peer, tick, force);
     }
@@ -389,7 +389,19 @@ impl GSSimFcBridge {
                 }
                 self.scores.borrow_mut().sides = rev;
             }
-            text = table.call("sides_text", &[]).stringify();
+            #[cfg(feature = "rank")]
+            if let Ok(native) = table
+                .clone()
+                .try_cast::<crate::score_table::GSSimScoreTable>()
+            {
+                text = GString::from(native.bind().table.sides_text().as_str());
+            } else {
+                text = table.call("sides_text", &[]).stringify();
+            }
+            #[cfg(not(feature = "rank"))]
+            {
+                text = table.call("sides_text", &[]).stringify();
+            }
         } else if !due {
             return;
         }
@@ -426,9 +438,7 @@ impl GSSimFcBridge {
             }
             self.scores.borrow_mut().scores = rev;
         }
-        let Ok(body) = table.call("score_body", &[]).try_to::<PackedByteArray>() else {
-            return;
-        };
+        let body = score_body(&mut table);
         if peer == 0 {
             if bridge.get("_scores_wire").try_to::<PackedByteArray>().ok() == Some(body.clone()) {
                 return;
@@ -444,7 +454,12 @@ impl GSSimFcBridge {
     fn open(&self, game: &mut Gd<Object>) -> Option<Gd<Object>> {
         let mut board = path(game, &["match_node", "scoreboard"])?;
         if self.scores.borrow().board.as_ref() != Some(&board) {
-            let table = as_object(&board.call("score_table", &[]));
+            static SCOREBOARD: Stock = Stock::new("gs_scoreboard.gd", &["score_table"]);
+            let table = if SCOREBOARD.extends(&board) && SCOREBOARD.own(&board) == 0 {
+                object(&board, "_table")
+            } else {
+                as_object(&board.call("score_table", &[]))
+            };
             if table.is_none() {
                 godot_error!(
                     "GSSimFcBridge: the scoreboard has no table: no scores or sides are sent"
@@ -464,6 +479,16 @@ impl GSSimFcBridge {
                 .try_to::<AnyArray>()
                 .map(|ids| ids.iter_shared().map(|id| int(&id)).collect())
                 .unwrap_or_default();
+            #[cfg(feature = "rank")]
+            if let Ok(mut native) = table
+                .clone()
+                .try_cast::<crate::score_table::GSSimScoreTable>()
+            {
+                native.bind_mut().table.seat(listed.as_slice());
+            } else {
+                table.call("seat", &[listed.to_variant()]);
+            }
+            #[cfg(not(feature = "rank"))]
             table.call("seat", &[listed.to_variant()]);
             self.scores.borrow_mut().ids = ids;
         }
@@ -471,7 +496,37 @@ impl GSSimFcBridge {
     }
 }
 
+fn score_body(table: &mut Gd<Object>) -> PackedByteArray {
+    #[cfg(feature = "rank")]
+    if let Ok(native) = table
+        .clone()
+        .try_cast::<crate::score_table::GSSimScoreTable>()
+    {
+        return PackedByteArray::from(native.bind().table.score_body().as_slice());
+    }
+    table.call("score_body", &[]).try_to().unwrap_or_default()
+}
+
+pub(crate) fn weapon_ids(bridge: &Gd<Object>) -> Array<StringName> {
+    let Some(mut roles) = path(bridge, &["_wire_content", "Roles"]) else {
+        return Array::new();
+    };
+    super::player_net::wire_ids(&mut roles)
+}
+
 fn revision(table: &Gd<Object>, name: &str) -> i64 {
+    #[cfg(feature = "rank")]
+    if let Ok(native) = table
+        .clone()
+        .try_cast::<crate::score_table::GSSimScoreTable>()
+    {
+        let bound = native.bind();
+        return if name == "sides_rev" {
+            bound.table.sides_rev()
+        } else {
+            bound.table.scores_rev()
+        };
+    }
     int(&table.clone().call(name, &[]))
 }
 
