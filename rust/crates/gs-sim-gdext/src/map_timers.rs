@@ -40,10 +40,7 @@ static ROUND: Stock = Stock::new(
         "seconds_left",
     ],
 );
-static BEAT: Stock = Stock::new(
-    "gs_map_beats.gd",
-    &["_input", "_enabled_changed", "_arm", "interval"],
-);
+static BEAT: Stock = Stock::new("gs_map_beats.gd", &["_input", "_enabled_changed", "_arm"]);
 static IO: Stock = Stock::new("gs_map_io.gd", &["stream_for", "schedule_self"]);
 static STREAM: Stock = Stock::new(
     "gs_random_stream.gd",

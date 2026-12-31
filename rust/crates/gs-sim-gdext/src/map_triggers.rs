@@ -23,7 +23,6 @@ static TRIGGER: Stock = Stock::new(
         "body_inside",
         "_activate",
         "touch",
-        "end_touch",
         "_input",
     ],
 );
