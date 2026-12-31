@@ -690,11 +690,7 @@ impl Flight {
 
     fn say(&self) {
         if let Some(tell) = &self.tell {
-            tell.call(&[
-                self.from.to_variant(),
-                self.along.to_variant(),
-                self.far.to_variant(),
-            ]);
+            super::resolve::notify_ray(tell, self.from, self.along, self.far);
         }
     }
 }

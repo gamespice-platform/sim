@@ -41,7 +41,6 @@ names!(Names {
     margin,
     pvs_set = "fc_bot_pvs_set",
     radius,
-    ray,
     ray_lock = "_ray_lock",
     sequence = "_blocker_seq",
     serial,
@@ -208,18 +207,12 @@ impl GSSimFcSight {
         crate::calls::hit("GSSimFcSight.wall_ahead");
         let probe = self.probe.at(&world);
         let since = probe.as_ref().map_or(0, |_| Probe::now());
-        let mut out = VarDictionary::new();
-        let hit = NAMES.with(|k| {
-            let mut trace = self.of(k, &world).trace?;
-            let asked = [from.to_variant(), dir.to_variant(), reach.to_variant()];
-            as_object(&trace.call(&k.ray, &asked))
+        let out = NAMES.with(|k| {
+            let Some(mut trace) = self.of(k, &world).trace else {
+                return VarDictionary::new();
+            };
+            crate::gs_combat::resolve::wall_probe(&mut trace, from, dir, reach)
         });
-        if let Some(mut hit) = hit
-            && hit.call("ok", &[]).booleanize()
-        {
-            out.set("normal", &hit.get("normal"));
-            out.set("distance", &hit.get("distance"));
-        }
         if let Some(mut probe) = probe {
             probe.add("bot_wall_ray", since);
         }
@@ -328,7 +321,7 @@ impl GSSimFcSight {
 
 impl Bound {
     /// Nothing blocks the line: smoke, the jail glass, then the map.
-    fn clear(&self, k: &Names, from: Vector3, to: Vector3) -> bool {
+    fn clear(&self, _k: &Names, from: Vector3, to: Vector3) -> bool {
         let open = self
             .ray
             .as_ref()
@@ -336,11 +329,9 @@ impl Bound {
         if !open || self.plain {
             return open;
         }
-        self.trace.clone().is_none_or(|mut trace| {
-            trace
-                .call(&k.line_of_sight, &[from.to_variant(), to.to_variant()])
-                .booleanize()
-        })
+        self.trace
+            .clone()
+            .is_none_or(|mut trace| crate::gs_combat::resolve::visible(&mut trace, from, to))
     }
 }
 

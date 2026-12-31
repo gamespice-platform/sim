@@ -35,7 +35,7 @@ impl GSSimDropShots {
     }
 
     #[func]
-    fn ray(&self, from: Vector3, dir: Vector3, dist: f64) {
+    pub(crate) fn ray(&self, from: Vector3, dir: Vector3, dist: f64) {
         crate::calls::hit("GSSimDropShots.ray");
         let Some(mut drops) = self.lying() else {
             return;
@@ -46,7 +46,7 @@ impl GSSimDropShots {
     }
 
     #[func]
-    fn splash(&self, centre: Vector3, radius: f64) {
+    pub(crate) fn splash(&self, centre: Vector3, radius: f64) {
         crate::calls::hit("GSSimDropShots.splash");
         if let Some(mut drops) = self.lying() {
             #[cfg(feature = "weapon")]

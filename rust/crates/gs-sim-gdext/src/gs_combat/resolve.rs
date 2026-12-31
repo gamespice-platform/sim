@@ -421,6 +421,10 @@ struct Space {
         Gd<PhysicsRayQueryParameters3D>,
     )>,
     own: bool,
+    glass: Option<Obj>,
+    mask: u32,
+    #[cfg(feature = "trace")]
+    flat: bool,
     trace: Obj,
     first: Array<Rid>,
     skip: Array<Rid>,
@@ -431,7 +435,21 @@ struct Space {
 
 impl Space {
     fn new(k: &Keys, trace: &Obj) -> Self {
-        let own = TRACES.own(trace) != 0;
+        static GLASS: Stock = Stock::new("fc_glass_trace.gd", &["_world_ray"]);
+        let glass_trace = GLASS.extends(trace) && GLASS.own(trace) == 0;
+        let glass = if glass_trace {
+            crate::game_frame::obj(trace, "glass")
+        } else {
+            None
+        };
+        #[cfg(feature = "trace")]
+        let flat = flat_stock(trace);
+        let own = TRACES.own(trace) != 0 && !glass_trace;
+        let mask = if glass_trace || !own {
+            read::<u32>(trace, &k.collision_mask)
+        } else {
+            0
+        };
         let first: Array<Rid> = read(trace, &k.exclude_rids);
         let skip = first.duplicate_shallow();
         let space = if own {
@@ -441,7 +459,7 @@ impl Space {
         };
         let direct = space.map(|space| {
             let mut query = PhysicsRayQueryParameters3D::new_gd();
-            query.set_collision_mask(read::<u32>(trace, &k.collision_mask));
+            query.set_collision_mask(mask);
             query.set_collide_with_areas(false);
             query.set_collide_with_bodies(true);
             query.set_hit_from_inside(false);
@@ -451,6 +469,10 @@ impl Space {
         Self {
             direct,
             own,
+            glass,
+            mask,
+            #[cfg(feature = "trace")]
+            flat,
             trace: trace.clone(),
             first,
             skip,
@@ -552,11 +574,19 @@ pub(crate) fn struck(distance: f64, point: Vector3, normal: Vector3) -> WorldHit
 impl WorldTrace for Space {
     fn ray(&mut self, from: V3, dir: V3, max: f64) -> Option<WorldHit> {
         self.met = None;
+        #[cfg(feature = "trace")]
+        if self.flat {
+            return self.flat_ray(vector(from), vector(dir), max);
+        }
         if self.own {
             return KEYS.with(|k| self.own_ray(k, from, dir, max));
         }
         let (space, query) = self.direct.as_mut()?;
         let start = vector(from);
+        if let Some(glass) = &self.glass {
+            let mask = glass_mask(glass, start, self.mask);
+            query.set_collision_mask(mask);
+        }
         query.set_from(start);
         query.set_to(start + vector(dir) * max as f32);
         let hit = space.intersect_ray(&*query);
@@ -1290,7 +1320,7 @@ impl Desk {
 
     fn observe(&self, from: Vector3, dir: Vector3, reach: f64) {
         if let Some(observer) = &self.observer {
-            observer.call(&[from.to_variant(), dir.to_variant(), reach.to_variant()]);
+            notify_ray(observer, from, dir, reach);
         }
     }
 
@@ -1481,7 +1511,7 @@ impl Desk {
             .filter(|_| !read::<bool>(shot, &k.splash_hurts_owner))
             .map(|s| s.instance_id());
         if let Some(observer) = callable(&self.trace, &k.sphere_observer) {
-            observer.call(&[centre.to_variant(), radius.to_variant()]);
+            notify_blast(&observer, centre, radius);
         }
         let mut space = Space::new(k, &self.trace);
         let mut caught = Vec::new();
@@ -2036,7 +2066,7 @@ fn blast(
     let scale: f64 = read(&desk.config, &k.damage_scale);
     write(&mut desk.trace, &k.exclude, VarArray::new());
     if let Some(observer) = callable(&desk.trace, &k.sphere_observer) {
-        observer.call(&[centre.to_variant(), radius.to_variant()]);
+        notify_blast(&observer, centre, radius);
     }
     let mut space = Space::new(k, &desk.trace);
     let mut caught = Vec::new();
@@ -2305,7 +2335,7 @@ impl Caster {
         );
         if let Some(observer) = &self.observer {
             let reach = found.as_ref().map_or(max, Found::distance);
-            observer.call(&[from.to_variant(), dir.to_variant(), reach.to_variant()]);
+            notify_ray(observer, from, dir, reach);
         }
         Some(match found? {
             Found::World { hit, .. } => Cast {
@@ -2322,4 +2352,189 @@ impl Caster {
             },
         })
     }
+}
+
+fn glass_mask(glass: &Obj, from: Vector3, mask: u32) -> u32 {
+    static GLASS: Stock = Stock::new("gs_map_glass_sight.gd", &["shot_mask", "from_inside"]);
+    let layer = glass.get("glass_mask").try_to::<u32>().unwrap_or_default();
+    if layer == 0 {
+        return mask;
+    }
+    if !GLASS.extends(glass) || GLASS.own(glass) != 0 {
+        return glass
+            .clone()
+            .call("shot_mask", vslice![from, mask])
+            .try_to()
+            .unwrap_or(mask);
+    }
+    let centre = glass.get("centre").try_to::<Vector3>().unwrap_or_default();
+    if glass.get("block_shots").booleanize()
+        && from.distance_to(centre) < crate::game_frame::num(glass, "radius") as f32
+    {
+        mask | layer
+    } else {
+        let walls = glass.get("world_mask").try_to::<u32>().unwrap_or_default();
+        mask & !(layer & !walls)
+    }
+}
+
+#[cfg(feature = "trace")]
+fn flat_stock(trace: &Obj) -> bool {
+    static FLAT: Stock = Stock::new("gs_trace_flat.gd", &["_world_ray"]);
+    FLAT.extends(trace) && FLAT.own(trace) == 0
+}
+
+#[cfg(feature = "trace")]
+impl Space {
+    fn flat_ray(&mut self, from: Vector3, dir: Vector3, max: f64) -> Option<WorldHit> {
+        let floor = crate::game_frame::num(&self.trace, "floor_y");
+        let ray = crate::flat_trace::prepare(&mut self.trace);
+        let result = if let Some(ray) = ray {
+            ray.bind()
+                .world_ray(floor, [from.x, from.y, from.z], [dir.x, dir.y, dir.z], max)
+        } else {
+            gs_sim_trace::Bvh::new(&[]).world_ray(
+                floor,
+                [from.x, from.y, from.z],
+                [dir.x, dir.y, dir.z],
+                max,
+            )
+        };
+        let (distance, normal, material) = match result {
+            gs_sim_trace::Found::Miss => return None,
+            gs_sim_trace::Found::Floor(t) => (t, Vector3::UP, StringName::default()),
+            gs_sim_trace::Found::Box(i, t) => {
+                let bounds = self
+                    .trace
+                    .get("boxes")
+                    .try_to::<Array<Aabb>>()
+                    .ok()?
+                    .get(i)?;
+                let point = from + dir * t as f32;
+                let half = bounds.size * 0.5;
+                let offset = point - (bounds.position + half);
+                let scaled = [
+                    offset.x / half.x.max(0.0001),
+                    offset.y / half.y.max(0.0001),
+                    offset.z / half.z.max(0.0001),
+                ];
+                let mut axis = 0;
+                for j in 1..3 {
+                    if scaled[j].abs() > scaled[axis].abs() {
+                        axis = j;
+                    }
+                }
+                let sign = if scaled[axis] == 0. {
+                    0.
+                } else {
+                    scaled[axis].signum()
+                };
+                let normal = match axis {
+                    0 => Vector3::new(sign, 0., 0.),
+                    1 => Vector3::new(0., sign, 0.),
+                    _ => Vector3::new(0., 0., sign),
+                };
+                let material = self
+                    .trace
+                    .get("box_materials")
+                    .try_to::<Array<StringName>>()
+                    .ok()
+                    .and_then(|m| m.get(i))
+                    .unwrap_or_default();
+                (t, normal, material)
+            }
+        };
+        self.met = Some(Met {
+            collider: Variant::nil(),
+            rid: None,
+            shape: -1,
+            material: Some(material),
+        });
+        Some(struck(distance, from + dir * distance as f32, normal))
+    }
+}
+
+pub(crate) fn notify_ray(observer: &Callable, from: Vector3, dir: Vector3, reach: f64) {
+    #[cfg(feature = "spawn")]
+    if observer.method_name() == Some(StringName::from("ray"))
+        && let Some(ears) = observer
+            .object()
+            .and_then(|o| o.try_cast::<crate::drop_shots::GSSimDropShots>().ok())
+    {
+        ears.bind().ray(from, dir, reach);
+        return;
+    }
+    observer.call(vslice![from, dir, reach]);
+}
+
+fn notify_blast(observer: &Callable, centre: Vector3, radius: f64) {
+    #[cfg(feature = "spawn")]
+    if observer.method_name() == Some(StringName::from("splash"))
+        && let Some(ears) = observer
+            .object()
+            .and_then(|o| o.try_cast::<crate::drop_shots::GSSimDropShots>().ok())
+    {
+        ears.bind().splash(centre, radius);
+        return;
+    }
+    observer.call(vslice![centre, radius]);
+}
+
+pub(crate) fn wall_probe(
+    trace: &mut Obj,
+    from: Vector3,
+    dir: Vector3,
+    reach: f64,
+) -> VarDictionary {
+    static RAY: Stock = Stock::new("gs_trace.gd", &["ray"]);
+    if !RAY.extends(trace) || RAY.own(trace) != 0 {
+        let mut out = VarDictionary::new();
+        if let Ok(mut hit) = trace.call("ray", vslice![from, dir, reach]).try_to::<Obj>()
+            && hit.call("ok", &[]).booleanize()
+        {
+            out.set("normal", &hit.get("normal"));
+            out.set("distance", &hit.get("distance"));
+        }
+        return out;
+    }
+    KEYS.with(|k| {
+        let mut space = Space::new(k, trace);
+        let hit = space.ray(v3(from), v3(dir), reach);
+        if let Some(ears) = callable(trace, &k.ray_observer) {
+            notify_ray(&ears, from, dir, hit.as_ref().map_or(reach, |h| h.distance));
+        }
+        hit.map_or_else(
+            VarDictionary::new,
+            |h| vdict! {"normal":vector(h.normal),"distance":h.distance},
+        )
+    })
+}
+
+pub(crate) fn visible(trace: &mut Obj, from: Vector3, to: Vector3) -> bool {
+    static SIGHT: Stock = Stock::new("gs_trace.gd", &["line_of_sight"]);
+    #[cfg(feature = "trace")]
+    let flat =
+        flat_stock(trace) && Stock::new("gs_trace_flat.gd", &["line_of_sight"]).own(trace) == 0;
+    #[cfg(not(feature = "trace"))]
+    let flat = false;
+    static GLASS: Stock = Stock::new("fc_glass_trace.gd", &["line_of_sight"]);
+    let glass = GLASS.extends(trace) && GLASS.own(trace) == 0;
+    if !flat && !glass && (!SIGHT.extends(trace) || SIGHT.own(trace) != 0) {
+        return trace.call("line_of_sight", vslice![from, to]).booleanize();
+    }
+    let offset = to - from;
+    let len = offset.length();
+    if len <= 0.0001 {
+        return true;
+    }
+    KEYS.with(|k| {
+        let mut space = Space::new(k, trace);
+        if let Some(glass) = space.glass.take()
+            && let Some((_, query)) = space.direct.as_mut()
+        {
+            let layer = glass.get("glass_mask").try_to::<u32>().unwrap_or_default();
+            query.set_collision_mask(space.mask & !layer);
+        }
+        space.ray(v3(from), v3(offset / len), len as f64).is_none()
+    })
 }
