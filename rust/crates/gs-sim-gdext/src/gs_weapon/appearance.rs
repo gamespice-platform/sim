@@ -192,8 +192,102 @@ pub(super) fn kick(view: &mut Obj, params: &VarDictionary) {
     tune(&mut tunables, params);
 }
 
+#[cfg(feature = "world_hold")]
+static FIRST_ART: Stock = Stock::new(
+    "aw_weapon_visual.gd",
+    &[
+        "view_transform",
+        "aim_transform",
+        "world_transform",
+        "magazine_transform",
+        "orientation",
+        "_transform",
+    ],
+);
+#[cfg(feature = "world_hold")]
+static SECOND_ART: Stock = Stock::new(
+    "zee_weapon_art.gd",
+    &[
+        "view_transform",
+        "aim_transform",
+        "world_transform",
+        "magazine_transform",
+        "orientation",
+        "_transform",
+    ],
+);
+#[cfg(feature = "world_hold")]
+pub(super) fn transform(art: &Obj, which: &str, zee: bool) -> Transform3D {
+    hold(art, which, zee, false)
+}
+#[cfg(feature = "world_hold")]
+fn hold(art: &Obj, which: &str, zee: bool, stock: bool) -> Transform3D {
+    let hooks = if zee { &SECOND_ART } else { &FIRST_ART };
+    let (name, offset, rotation, scale, bit) = match which {
+        "aim" => (
+            "aim_transform",
+            "aim_offset",
+            "aim_rotation",
+            "view_scale",
+            2,
+        ),
+        "world" => (
+            "world_transform",
+            "world_offset",
+            "world_rotation",
+            "world_scale",
+            4,
+        ),
+        "magazine" => (
+            "magazine_transform",
+            "magazine_offset",
+            "magazine_rotation",
+            "magazine_scale",
+            8,
+        ),
+        _ => (
+            "view_transform",
+            "view_offset",
+            "view_rotation",
+            "view_scale",
+            1,
+        ),
+    };
+    let own = hooks.own(art);
+    if !stock && (!hooks.extends(art) || own & bit != 0) {
+        return art.clone().call(name, &[]).to();
+    }
+    if own & 32 != 0 {
+        return art
+            .clone()
+            .call(
+                "_transform",
+                &[art.get(offset), art.get(rotation), art.get(scale)],
+            )
+            .to();
+    }
+    if own & 16 != 0 {
+        let basis = art.clone().call("orientation", &[]).to::<Basis>()
+            * crate::weapon_fx::aim::degrees(art.get(rotation).to());
+        return Transform3D::new(
+            crate::weapon_fx::aim::scaled(basis, art.get(scale).to()),
+            art.get(offset).to(),
+        );
+    }
+    let basis = crate::weapon_fx::aim::orientation(art.get("model_forward").to())
+        * crate::weapon_fx::aim::degrees(art.get(rotation).to());
+    Transform3D::new(
+        crate::weapon_fx::aim::scaled(basis, art.get(scale).to()),
+        art.get(offset).to(),
+    )
+}
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    #[func]
+    #[cfg(feature = "world_hold")]
+    fn art_hold(art: Obj, which: GString, zee: bool) -> Transform3D {
+        hold(&art, &which.to_string(), zee, true)
+    }
     #[func]
     fn art_overrides(art: Obj, row: Variant) -> Option<Obj> {
         apply(&art, row)

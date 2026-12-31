@@ -505,8 +505,6 @@ static AW_CUT: Stock = Stock::new(
 static ZEE_CUT: Stock = Stock::new("zee_view_model.gd", &["_aim_target"]);
 static AW_RULES: Stock = Stock::new("aw_ads_rules.gd", &["red_dot_for", "sight_cut_for"]);
 static ZEE_RULESET: Stock = Stock::new("zee_ads_rules.gd", &["red_dot_for", "sight_cut_for"]);
-static ART: Stock = Stock::new("aw_weapon_visual.gd", &["aim_transform", "orientation"]);
-static ZEE_ART: Stock = Stock::new("zee_weapon_art.gd", &["aim_transform", "orientation"]);
 fn target(view: &mut Obj, art: &Obj, zee: bool) -> Transform3D {
     let changed = if zee {
         ZEE_CUT.own(view) != 0
@@ -519,16 +517,7 @@ fn target(view: &mut Obj, art: &Obj, zee: bool) -> Transform3D {
     if !view.get("_sight_line").to::<VarDictionary>().is_empty() {
         return view.get("_sight_aim").to();
     }
-    let hooks = if zee { &ZEE_ART } else { &ART };
-    if !hooks.extends(art) || hooks.own(art) != 0 {
-        return art.clone().call("aim_transform", &[]).to();
-    }
-    let basis = crate::weapon_fx::aim::orientation(art.get("model_forward").to())
-        * crate::weapon_fx::aim::degrees(art.get("aim_rotation").to());
-    Transform3D::new(
-        basis.scaled(Vector3::ONE * art.get("view_scale").to::<f64>() as f32),
-        art.get("aim_offset").to(),
-    )
+    super::appearance::transform(art, "aim", zee)
 }
 fn degrees(roots: &VarArray, holder: &Model, aim: Transform3D) -> f64 {
     let inv = aim.affine_inverse();

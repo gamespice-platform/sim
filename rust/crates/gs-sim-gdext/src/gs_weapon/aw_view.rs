@@ -54,7 +54,7 @@ static PUNCH_RIG: Stock = Stock::new("aw_weapon_rig.gd", &["view_punch"]);
 static PUNCH_VIEW: Stock = Stock::new("aw_view_model.gd", &["view_punch"]);
 static ART: Stock = Stock::new(
     "aw_weapon_visual.gd",
-    &["hip_muzzle", "view_transform", "orientation"],
+    &["hip_muzzle", "view_transform", "orientation", "_transform"],
 );
 
 pub(super) fn view_owns(view: &Obj, hook: u32) -> bool {
@@ -469,11 +469,7 @@ pub(crate) fn hip(art: &Obj, fitting: Option<Obj>) -> Option<Vector3> {
         }
         local = forward.normalized() * distance as f32 + art.get("muzzle_offset").to::<Vector3>();
     }
-    let orientation = crate::weapon_fx::aim::orientation(forward);
-    let rotation = crate::weapon_fx::aim::degrees(art.get("view_rotation").to());
-    let scale = art.get("view_scale").to::<f64>();
-    let basis = (orientation * rotation).scaled(Vector3::ONE * scale as f32);
-    Some(basis * local + art.get("view_offset").to::<Vector3>())
+    Some(super::appearance::transform(art, "view", false) * local)
 }
 
 #[cfg(feature = "world_hold")]

@@ -88,6 +88,25 @@ impl GSSimGrenadePin {
 }
 
 impl GSSimGrenadePin {
+    pub(crate) fn bind_model(&mut self, model: Option<Gd<Node3D>>) {
+        self.clear();
+        let Some(model) = model else { return };
+        for name in ["pin", "pin_leg_a", "pin_leg_b", "pin_eye", "pull_ring"] {
+            let Some(mut node) = model
+                .find_child_ex(name)
+                .owned(false)
+                .done()
+                .and_then(|node| node.try_cast::<Node3D>().ok())
+            else {
+                continue;
+            };
+            if !node.has_meta("pin_rest") {
+                node.set_meta("pin_rest", &node.get_transform().to_variant());
+            }
+            self.add(node.clone(), node.get_meta("pin_rest").to());
+        }
+        self.reset();
+    }
     fn place(&self, twist: Basis, out: Vector3, visible: bool) {
         for (id, rest) in &self.parts {
             // A part freed with its model is skipped.

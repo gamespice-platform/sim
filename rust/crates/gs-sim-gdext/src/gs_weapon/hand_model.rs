@@ -113,6 +113,46 @@ pub(super) fn constant(path: &str, name: &str) -> Variant {
     Variant::nil()
 }
 
+fn sprint_bob(stance: &StringName) -> Vector2 {
+    match stance.to_string().as_str() {
+        "pistol" => Vector2::new(2.2, 3.0),
+        "melee" | "thrown" => Vector2::new(1.8, 2.0),
+        "heavy" => Vector2::new(2.6, 5.0),
+        _ => Vector2::new(2.6, 4.0),
+    }
+}
+fn pump(stance: &StringName) -> Vector3 {
+    if *stance == "melee" || *stance == "thrown" {
+        Vector3::new(0.0, 0.03, 0.06)
+    } else {
+        Vector3::ZERO
+    }
+}
+fn ready(tunables: &mut Obj, stance: &StringName) {
+    let blade = *stance == "melee";
+    tunables.set(
+        "ready_offset",
+        &if blade {
+            Vector3::new(0.01, 0.02, -0.03)
+        } else {
+            Vector3::ZERO
+        }
+        .to_variant(),
+    );
+    tunables.set(
+        "ready_rotation",
+        &if blade {
+            Vector3::new(-16.0, -9.0, 8.0)
+        } else {
+            Vector3::ZERO
+        }
+        .to_variant(),
+    );
+    tunables.set(
+        "ready_breath",
+        &if blade { 3.0f64 } else { 1.0 }.to_variant(),
+    );
+}
 fn pose(view: &mut Obj, art: &Obj, zee: bool) -> Option<()> {
     let mut pose = view.get("_pose").try_to::<Obj>().ok()?;
     let mut tunables = pose.get("tunables").try_to::<Obj>().ok()?;
@@ -146,13 +186,20 @@ fn pose(view: &mut Obj, art: &Obj, zee: bool) -> Option<()> {
         );
     }
     tunables.set("reload_keys", &super::reload::keys(view, zee));
-    let mut provider = if zee {
-        view.get("art_provider").try_to::<Obj>().ok()?
+    let provider = if zee {
+        Some(view.get("art_provider").try_to::<Obj>().ok()?)
     } else {
-        script(AW_TABLE)?.upcast()
+        None
     };
-    let authored = zee && (!PROVIDER.extends(&provider) || PROVIDER.own(&provider) & 1 != 0);
-    let (off, rotation) = if authored {
+    let authored = provider.as_ref().map_or(0, |provider| {
+        if PROVIDER.extends(provider) {
+            PROVIDER.own(provider)
+        } else {
+            u32::MAX
+        }
+    });
+    let (off, rotation) = if authored & 1 != 0 {
+        let mut provider = provider.clone()?;
         let values = provider
             .call("sprint_view", &vslice![stance])
             .to::<VarArray>();
@@ -169,22 +216,19 @@ fn pose(view: &mut Obj, art: &Obj, zee: bool) -> Option<()> {
             &if custom.is_finite() { custom } else { fallback }.to_variant(),
         );
     }
-    let bob = provider
-        .call("sprint_bob", &vslice![stance])
-        .to::<Vector2>();
+    let bob: Vector2 = if authored & 2 != 0 {
+        provider?.call("sprint_bob", &vslice![stance]).to()
+    } else {
+        sprint_bob(&stance)
+    };
     tunables.set("sprint_bob", &bob.x.to_variant());
     tunables.set("sprint_bob_roll", &bob.y.to_variant());
     if !zee {
-        tunables.set(
-            "sprint_pump",
-            &provider.call("sprint_pump", &vslice![stance]),
-        );
-        if let Some(mut ready) = script("res://addons/fc_weapons/view/aw_ready_hold.gd") {
-            ready.call("apply", &vslice![tunables, stance]);
-        }
+        tunables.set("sprint_pump", &pump(&stance).to_variant());
+        ready(&mut tunables, &stance);
     }
     view.set("_reload_fraction", &0.0f64.to_variant());
-    let held = art.clone().call("view_transform", &[]).to::<Transform3D>();
+    let held = super::appearance::transform(art, "view", zee);
     holder.set_transform(held);
     pose.set("pivot", &held.origin.to_variant());
     pose.set("aim_shift", &Vector3::ZERO.to_variant());
@@ -199,6 +243,26 @@ fn pose(view: &mut Obj, art: &Obj, zee: bool) -> Option<()> {
     Some(())
 }
 
+#[cfg(feature = "present")]
+static PIN: Stock = Stock::new("aw_grenade_pin.gd", &["bind", "reset"]);
+#[cfg(feature = "present")]
+fn pin_parts(pin: &Obj, weapon: Option<Model>, stock: bool) -> bool {
+    if !stock && (!PIN.extends(pin) || PIN.own(pin) != 0) {
+        return false;
+    }
+    let Ok(mut native) = pin
+        .get("_native")
+        .try_to::<Gd<crate::grenade_pin::GSSimGrenadePin>>()
+    else {
+        return false;
+    };
+    let reset = weapon.is_some() && PIN.own(pin) & 2 != 0;
+    native.bind_mut().bind_model(weapon);
+    if reset {
+        pin.clone().call("reset", &[]);
+    }
+    true
+}
 fn bind_pin(view: &mut Obj, art: &Obj) {
     if let Ok(mut pin) = view.get("_pin").try_to::<Obj>() {
         let weapon = if art.get("pose").to::<StringName>() == "thrown" {
@@ -206,6 +270,10 @@ fn bind_pin(view: &mut Obj, art: &Obj) {
         } else {
             Variant::nil()
         };
+        #[cfg(feature = "present")]
+        if pin_parts(&pin, weapon.try_to().ok(), false) {
+            return;
+        }
         pin.call("bind", &[weapon]);
     }
 }
@@ -493,6 +561,23 @@ pub(crate) fn late(view: &mut Model, art: Obj) {
 
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    #[func]
+    #[cfg(feature = "present")]
+    fn pin_parts(pin: Obj, weapon: Option<Model>) {
+        pin_parts(&pin, weapon, true);
+    }
+    #[func]
+    fn sprint_bob(stance: StringName) -> Vector2 {
+        sprint_bob(&stance)
+    }
+    #[func]
+    fn sprint_pump(stance: StringName) -> Vector3 {
+        pump(&stance)
+    }
+    #[func]
+    fn ready_hold(mut tunables: Obj, stance: StringName) {
+        ready(&mut tunables, &stance)
+    }
     #[func]
     fn view_equip(mut model: Obj, art: Option<Obj>, zee: bool) -> Option<Obj> {
         stock(&mut model, art, zee)

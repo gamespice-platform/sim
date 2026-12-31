@@ -144,10 +144,7 @@ pub(super) fn hip(art: &Obj, fitted: Option<Obj>) -> Option<Vector3> {
         }
         muzzle = forward.normalized() * distance as f32 + art.get("muzzle_offset").to::<Vector3>();
     }
-    let basis = crate::weapon_fx::aim::orientation(forward)
-        * crate::weapon_fx::aim::degrees(art.get("view_rotation").to());
-    let scale = art.get("view_scale").to::<f64>() as f32;
-    Some(basis.scaled(Vector3::ONE * scale) * muzzle + art.get("view_offset").to::<Vector3>())
+    Some(super::appearance::transform(art, "view", true) * muzzle)
 }
 
 pub(super) fn rig(rig: &Obj) -> bool {

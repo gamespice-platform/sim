@@ -29,10 +29,7 @@ static MODEL: Stock = Stock::new(
         "_on_art_changed",
     ],
 );
-static ART: Stock = Stock::new(
-    "aw_weapon_visual.gd",
-    &["has_model", "world_transform", "orientation"],
-);
+static ART: Stock = Stock::new("aw_weapon_visual.gd", &["has_model"]);
 static FIT: Stock = Stock::new(
     "aw_world_model_fit.gd",
     &[
@@ -146,16 +143,7 @@ fn rest(model: &mut Model, art: &Obj) -> Transform3D {
     if HOLD.own(model) & 1 != 0 {
         return model.call("_rest", &[]).to();
     }
-    let transform = if !ART.extends(art) || ART.own(art) & 6 != 0 {
-        art.clone().call("world_transform", &[]).to::<Transform3D>()
-    } else {
-        let axis = crate::weapon_fx::aim::orientation(art.get("model_forward").to());
-        let basis = axis * crate::weapon_fx::aim::degrees(art.get("world_rotation").to());
-        Transform3D::new(
-            basis.scaled(Vector3::ONE * art.get("world_scale").to::<f64>() as f32),
-            art.get("world_offset").to(),
-        )
-    };
+    let transform = super::appearance::transform(art, "world", false);
     let factor = match art.get("pose").stringify().to_string().as_str() {
         "pistol" | "melee" | "thrown" => 1.0,
         "heavy" => 0.62,
