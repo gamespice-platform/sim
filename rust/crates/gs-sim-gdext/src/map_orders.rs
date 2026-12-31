@@ -41,40 +41,7 @@ static MOVER: Stock = Stock::new(
 static TRACK: Stock = Stock::new("gs_map_path_track.gd", &[]);
 
 pub(crate) fn report(io: &mut Obj, node: &Obj, key: &str, value: Variant) {
-    static IO: Stock = Stock::new("gs_map_io.gd", &["report_state"]);
-    static VIEW: Stock = Stock::new(
-        "gs_map_mover_node.gd",
-        &["_view_changed", "tick_view", "_view"],
-    );
-    if IO.own(io) != 0 || VIEW.own(node) != 0 || !IO.extends(io) || !VIEW.extends(node) {
-        io.call(
-            "report_state",
-            &[node.to_variant(), key.to_variant(), value],
-        );
-        return;
-    }
-    if flag(node, "animated") && !io.get("_mover_views").is_nil() {
-        crate::map_movers::show(io, node);
-    }
-    let now = whole(io, "now");
-    io.emit_signal(
-        "state_changed",
-        &[
-            node.to_variant(),
-            key.to_variant(),
-            value.clone(),
-            now.to_variant(),
-        ],
-    );
-    if flag(io, "record_history") {
-        let mut entry = VarDictionary::new();
-        entry.set("tick", whole(io, "now"));
-        entry.set("entity", node.get("index"));
-        entry.set("name", node.get("targetname"));
-        entry.set("key", key);
-        entry.set("value", value);
-        io.get("history").call("append", &[entry.to_variant()]);
-    }
+    crate::map_entities::report(io, node, key, value);
 }
 
 fn output(io: &mut Obj, node: &mut Obj, name: &str, actor: Variant) {
@@ -500,25 +467,9 @@ pub(crate) fn input(
     true
 }
 
-/// Only the stock mover's own inputs are intercepted. Other entities and inherited
-/// generic inputs such as Kill and AddOutput go through the entity's contract.
-pub(crate) fn accepts(
-    io: &mut Obj,
-    node: &mut Obj,
-    command: &Variant,
-    param: &Variant,
-    actor: &Variant,
-) -> bool {
-    if !MOVER.extends(node) || MOVER.own(node) != 0 || !flag(node, "alive") {
-        return false;
-    }
-    input(
-        io,
-        node,
-        &command.to_string().to_lowercase(),
-        &param.stringify(),
-        actor.clone(),
-    )
+/// Only a stock mover has its own orders answered directly by the motion code.
+pub(crate) fn stock(node: &Obj) -> bool {
+    MOVER.extends(node) && MOVER.own(node) == 0
 }
 
 /// Touch doors run between the previous tick's settle and the next clock advance.

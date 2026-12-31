@@ -705,6 +705,8 @@ mod frame_tree;
 #[cfg(feature = "volumes")]
 mod map_bombs;
 mod map_clock;
+#[cfg(feature = "movers")]
+mod map_entities;
 mod map_prop_batch;
 #[cfg(feature = "movers")]
 mod map_io;
@@ -720,6 +722,8 @@ mod map_press;
 mod map_pulses;
 #[cfg(feature = "movers")]
 mod map_queue;
+#[cfg(feature = "movers")]
+mod map_timers;
 #[cfg(all(feature = "volumes", feature = "movers"))]
 mod map_touch;
 #[cfg(all(feature = "volumes", feature = "movers"))]

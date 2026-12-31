@@ -36,10 +36,11 @@ fn increment(io: &mut Obj, key: &str) {
     io.set(key, &next.to_variant());
 }
 
-fn count(io: &Obj, table: &str, key: &Variant) {
-    let values = io.get(table);
-    let next = number(&values.call("get", std::slice::from_ref(key))) + 1;
-    values.call("set", &[key.clone(), next.to_variant()]);
+pub(crate) fn count(io: &Obj, table: &str, key: &Variant) {
+    if let Ok(mut values) = io.get(table).try_to::<VarDictionary>() {
+        let next = values.get(key).map_or(0, |v| number(&v)) + 1;
+        values.set(key, next);
+    }
 }
 
 fn field(row: &AnyDictionary, key: &str) -> Variant {
@@ -70,7 +71,7 @@ fn callback(io: &Obj, name: &str) -> Option<Callable> {
         .filter(|f| f.is_valid())
 }
 
-fn ticks_for(io: &mut Obj, delay: f64) -> i64 {
+pub(crate) fn ticks_for(io: &mut Obj, delay: f64) -> i64 {
     if IO.own(io) & 16 != 0 {
         return number(&io.call("ticks_for", &[delay.to_variant()]));
     }
@@ -167,22 +168,7 @@ fn deliver_to(
             return;
         }
     }
-    if crate::map_orders::accepts(io, &mut target, input, param, actor) {
-        return;
-    }
-    if !target
-        .call(
-            "accept",
-            &[
-                io.to_variant(),
-                input.clone(),
-                param.clone(),
-                actor.clone(),
-                caller.clone(),
-            ],
-        )
-        .booleanize()
-    {
+    if !crate::map_entities::accept(io, &mut target, input, param, actor, caller) {
         let key = format!("{}|{}", class, input.to_string().to_lowercase());
         count(io, "unhandled", &key.to_variant());
     }
@@ -206,12 +192,7 @@ fn deliver(io: &mut Obj, event: &AnyDictionary) {
         let index = GString::from(index).to_int();
         let target = io.get("_by_index").call("get", &[index.to_variant()]);
         if let Ok(mut target) = target.try_to::<Obj>() {
-            if !crate::map_orders::accepts(io, &mut target, &input, &param, &actor) {
-                target.call(
-                    "accept",
-                    &[io.to_variant(), input, param, actor, Variant::nil()],
-                );
-            }
+            crate::map_entities::accept(io, &mut target, &input, &param, &actor, &Variant::nil());
         }
         return;
     }

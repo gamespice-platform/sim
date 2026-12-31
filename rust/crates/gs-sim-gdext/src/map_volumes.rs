@@ -262,10 +262,7 @@ fn middle(keys: &Keys, info: &AnyDictionary) -> Vector3 {
 impl Volumes {
     /// `io.damage(body, amount, kind, attacker)` of one body: the map's rule, run for a hit only.
     fn damage(io: &mut Gd<Object>, body: Variant, amount: f64, kind: &Variant, by: &Variant) {
-        io.call(
-            "damage",
-            &[body, amount.to_variant(), kind.clone(), by.clone()],
-        );
+        crate::map_entities::damage(io, body, amount, kind, by);
     }
 
     /// Burns the bodies standing in an env_fire, every `fire_period` seconds.
@@ -293,7 +290,6 @@ impl Volumes {
         }
         let radius = float(&owner.get("fire_radius_units")).unwrap_or(64.0);
         let unit = float(&io.get("unit_scale")).unwrap_or(1.0);
-        let io_arg = io.to_variant();
         let burn = GString::from("burn").to_variant();
         let number = |e: &Gd<Object>, name: &str, or: f64| {
             let said = key(e, name);
@@ -307,10 +303,7 @@ impl Volumes {
             if scale <= 0.0 {
                 continue;
             }
-            let at: Vector3 = e
-                .call("origin", std::slice::from_ref(&io_arg))
-                .try_to()
-                .unwrap_or_default();
+            let at = crate::map_entities::origin(e, io);
             let r = number(e, "firesize", radius).max(1.0) * unit;
             let by = e.to_variant();
             for info in list {
@@ -499,10 +492,10 @@ impl Volumes {
                 continue;
             }
             let radius = float(&s.get("radius")).unwrap_or(0.0);
-            let at: Vector3 = s
-                .call("origin", std::slice::from_ref(io))
-                .try_to()
-                .unwrap_or_default();
+            let at = io
+                .try_to::<Gd<Object>>()
+                .ok()
+                .map_or(Vector3::ZERO, |io| crate::map_entities::origin(s, &io));
             self.live.push(Scape {
                 at: v3(at),
                 reach: if radius < 0.0 {

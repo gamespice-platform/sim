@@ -537,7 +537,7 @@ impl Row {
 
 /// A physics brush's tick (`GSMapPhysbox`): the authority reports the pose of a body that moved, ten times a second at
 /// most, and a client eases its frozen body toward the last pose received.
-fn show_body(node: &mut Gd<Object>, now: &Now) {
+pub(crate) fn show_body(node: &mut Gd<Object>, now: &Now) {
     let Ok(mut body) = node.get("body").try_to::<Gd<Node3D>>() else {
         return;
     };
@@ -569,8 +569,7 @@ fn show_body(node: &mut Gd<Object>, now: &Now) {
         .iter()
         .map(|x| f64::from(*x).to_variant())
         .collect();
-    let args = [node.to_variant(), "pose".to_variant(), pose.to_variant()];
-    now.io.clone().call("report_state", &args);
+    crate::map_entities::report(&mut now.io.clone(), node, "pose", pose.to_variant());
 }
 
 /// Metres and radians below which a body has not moved since its pose was last sent.

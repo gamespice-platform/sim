@@ -116,7 +116,7 @@ pub(crate) fn advance(io: &mut Gd<Object>, ticks: i64) {
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-struct GSSimMapIo {}
+pub(crate) struct GSSimMapIo {}
 
 #[godot_api]
 impl GSSimMapIo {

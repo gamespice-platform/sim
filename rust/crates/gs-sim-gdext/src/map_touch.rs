@@ -498,7 +498,7 @@ impl Rules {
             push = vector(carried.frame.basis_xform(v3(push)));
         }
         if push != Vector3::ZERO {
-            io.call("move_body", &[body(), push.to_variant()]);
+            crate::map_entities::move_body(io, body(), push.to_variant());
         }
     }
 
