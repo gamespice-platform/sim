@@ -2,6 +2,7 @@
 //! tick and the scoreboard pings. Each works on the script object it is given and calls its events by name, so a script
 //! that overrides one is still asked.
 
+use crate::stock::Stock;
 use godot::builtin::VarDictionary;
 use godot::prelude::*;
 
@@ -75,20 +76,18 @@ fn advance_objectives(world: &mut Obj) {
             if kind != "reach" {
                 return;
             }
-            let Some(mut roster) = obj(world, "roster") else {
-                return;
-            };
-            let near = roster.call(
-                "anybody_near",
-                &[
-                    world.get("players"),
-                    world.get("sides"),
-                    SURVIVORS.to_variant(),
-                    vector3(&o.get("at").unwrap_or_default()).to_variant(),
-                    o.get("radius").unwrap_or_default(),
-                ],
-            );
-            if near.booleanize() {
+            #[cfg(all(feature = "brain", feature = "interp"))]
+            if let Some(roster) = team(world)
+                && let (Ok(players), Ok(sides)) =
+                    (world.get("players").try_to(), world.get("sides").try_to())
+                && roster.bind().anybody_near(
+                    players,
+                    sides,
+                    SURVIVORS,
+                    vector3(&o.get("at").unwrap_or_default()),
+                    real(&o.get("radius").unwrap_or_default()),
+                )
+            {
                 world.call("_objective_used", &[at]);
             }
         }
@@ -108,21 +107,25 @@ fn check_round(world: &mut Obj) {
     if flag(world, "_decided") {
         return;
     }
-    let Some(mut roster) = obj(world, "roster") else {
+    #[cfg(all(feature = "brain", feature = "interp"))]
+    let Some(roster) = team(world) else { return };
+    let (Ok(players), Ok(sides)) = (
+        world
+            .get("players")
+            .try_to::<godot::builtin::AnyDictionary>(),
+        world.get("sides").try_to::<godot::builtin::AnyDictionary>(),
+    ) else {
         return;
     };
-    let players = world.get("players");
-    let sides = world.get("sides");
-    let count = roster
-        .call(
-            "standing",
-            &[players.clone(), sides.clone(), SURVIVORS.to_variant()],
-        )
-        .try_to::<Vector2i>()
-        .unwrap_or_default();
-    if players.call("is_empty", &[]).booleanize() {
+    if players.is_empty() {
         return;
     }
+    #[cfg(all(feature = "brain", feature = "interp"))]
+    let count = roster
+        .bind()
+        .standing(players.clone(), sides.clone(), SURVIVORS);
+    #[cfg(not(all(feature = "brain", feature = "interp")))]
+    let count = Vector2i::ZERO;
     if count.y == 0 {
         let now = crate::zz_asks::now(world);
         let since = num(world, "_lost_since");
@@ -145,11 +148,14 @@ fn check_round(world: &mut Obj) {
     if int(&world.get("phase")) != PLAY || crate::zz_asks::is_survival(world) {
         return;
     }
-    let inside = roster.call(
-        "all_in",
-        &[players, sides, SURVIVORS.to_variant(), world.get("map_doc")],
-    );
-    if !inside.booleanize() {
+    #[cfg(all(feature = "brain", feature = "interp"))]
+    let inside = world
+        .get("map_doc")
+        .try_to()
+        .is_ok_and(|doc| roster.bind().all_in(players, sides, SURVIVORS, doc));
+    #[cfg(not(all(feature = "brain", feature = "interp")))]
+    let inside = false;
+    if !inside {
         world.set("end_hold", &0.0f64.to_variant());
         return;
     }
@@ -168,11 +174,7 @@ fn check_round(world: &mut Obj) {
 }
 
 fn advance_play(world: &mut Obj, delta: &Variant, grace: &mut Option<Obj>) {
-    let mut graced = || {
-        grace
-            .as_mut()
-            .is_some_and(|g| g.call("is_active", &[]).booleanize())
-    };
+    let mut graced = || grace.as_mut().is_some_and(|g| active(g));
     if crate::zz_asks::is_survival(world) && flag(world, "authoritative") && !graced() {
         let states = world.get("objective_states");
         let ready = states.call("is_empty", &[]).booleanize()
@@ -182,7 +184,14 @@ fn advance_play(world: &mut Obj, delta: &Variant, grace: &mut Option<Obj>) {
                 world.call("_start_survival", &[]);
             }
             if let Some(mut survival) = obj(world, "survival") {
-                survival.call("tick", std::slice::from_ref(delta));
+                if SURVIVAL.extends(&survival) && SURVIVAL.own(&survival) == 0 {
+                    crate::zz_rules_waves::GSSimZzWaves::survival_tick(
+                        survival.clone(),
+                        real(delta),
+                    );
+                } else {
+                    survival.call("tick", std::slice::from_ref(delta));
+                }
                 let elapsed = match obj(&survival, "waves") {
                     Some(waves) => num(&waves, "elapsed"),
                     None => num(world, "survival_elapsed") + real(delta),
@@ -195,15 +204,46 @@ fn advance_play(world: &mut Obj, delta: &Variant, grace: &mut Option<Obj>) {
         && flag(world, "authoritative")
         && !graced()
     {
-        infection.call("tick", std::slice::from_ref(delta));
+        if INFECTION.extends(&infection) && INFECTION.own(&infection) == 0 {
+            crate::zz_rules_waves::GSSimZzWaves::infection_tick(infection, real(delta));
+        } else {
+            infection.call("tick", std::slice::from_ref(delta));
+        }
     }
     if let Some(mut possession) = obj(world, "possession")
         && flag(world, "authoritative")
     {
+        #[cfg(all(
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "hull_view",
+            feature = "zombie",
+            feature = "weapon",
+            feature = "timer"
+        ))]
+        if POSSESSION.extends(&possession) && POSSESSION.own(&possession) == 0 {
+            crate::zz_small_ticks::GSSimZzSmallTicks::possession(possession, 1 << 5, 1 << 6);
+        } else {
+            possession.call("tick", std::slice::from_ref(delta));
+        }
+        #[cfg(not(all(
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "hull_view",
+            feature = "zombie",
+            feature = "weapon",
+            feature = "timer"
+        )))]
         possession.call("tick", std::slice::from_ref(delta));
     }
-    world.call("_advance_objectives", std::slice::from_ref(delta));
-    world.call("_check_round", &[]);
+    if GAME.own(world) & 1 != 0 {
+        world.call("_advance_objectives", std::slice::from_ref(delta));
+    } else {
+        advance_objectives(world);
+    }
+    check(world);
 }
 
 #[derive(GodotClass)]
@@ -214,7 +254,7 @@ pub struct GSSimZzRules {}
 impl GSSimZzRules {
     /// `ZzGame._advance_phase`.
     #[func]
-    fn advance_phase(mut world: Obj, delta: f64) {
+    pub(crate) fn advance_phase(mut world: Obj, delta: f64) {
         crate::calls::hit("GSSimZzRules.advance_phase");
         let phase = int(&world.get("phase"));
         if phase == IDLE {
@@ -233,19 +273,17 @@ impl GSSimZzRules {
         let mut grace = obj(&world, "grace");
         if phase == PLAY
             && let Some(g) = grace.as_mut()
-            && g.call("is_active", &[]).booleanize()
+            && active(g)
         {
-            g.call("tick", std::slice::from_ref(&delta));
+            grace_tick(g, real(&delta));
         }
         match int(&world.get("phase")) {
             READY => {
                 let start = obj(&world, "config").map_or(0.0, |c| num(&c, "start_grace_seconds"));
-                if world.call("_anybody_left_start", &[]).booleanize()
-                    || num(&world, "phase_elapsed") >= start
-                {
+                if left_start(&mut world) || num(&world, "phase_elapsed") >= start {
                     world.call("_begin_play", &[]);
                 } else {
-                    world.call("_check_round", &[]);
+                    check(&mut world);
                 }
             }
             PLAY => advance_play(&mut world, &delta, &mut grace),
@@ -349,5 +387,64 @@ impl GSSimZzRules {
         if !few(source.call("choices", &[])) {
             vote.call("_open_vote", &[]);
         }
+    }
+}
+
+static GAME: Stock = Stock::new(
+    "zz_game.gd",
+    &["_advance_objectives", "_check_round", "_anybody_left_start"],
+);
+static GRACE: Stock = Stock::new("gs_npc_director_grace.gd", &["is_active", "tick"]);
+static SURVIVAL: Stock = Stock::new("zz_survival.gd", &["tick"]);
+static INFECTION: Stock = Stock::new("zz_infection.gd", &["tick"]);
+static POSSESSION: Stock = Stock::new("zz_possession.gd", &["tick"]);
+
+#[cfg(all(feature = "brain", feature = "interp"))]
+fn team(world: &Obj) -> Option<Gd<crate::zz_team::GSSimZzTeam>> {
+    world.get("roster").try_to().ok()
+}
+
+fn check(world: &mut Obj) {
+    if GAME.own(world) & 2 != 0 {
+        world.call("_check_round", &[]);
+    } else {
+        check_round(world);
+    }
+}
+
+fn left_start(world: &mut Obj) -> bool {
+    if GAME.own(world) & 4 != 0 {
+        return world.call("_anybody_left_start", &[]).booleanize();
+    }
+    #[cfg(all(feature = "brain", feature = "interp"))]
+    if let (Some(roster), Ok(players), Ok(sides), Ok(doc)) = (
+        team(world),
+        world.get("players").try_to(),
+        world.get("sides").try_to(),
+        world.get("map_doc").try_to(),
+    ) {
+        let left = roster.bind().left_start(players, sides, SURVIVORS, doc);
+        return left == 1 || left < 0 && num(world, "phase_elapsed") >= 3.0;
+    }
+    false
+}
+
+fn active(grace: &mut Obj) -> bool {
+    if !GRACE.extends(grace) || GRACE.own(grace) & 1 != 0 {
+        return grace.call("is_active", &[]).booleanize();
+    }
+    flag(grace, "_active")
+}
+
+fn grace_tick(grace: &mut Obj, delta: f64) {
+    if !GRACE.extends(grace) || GRACE.own(grace) & 2 != 0 {
+        grace.call("tick", &[delta.to_variant()]);
+        return;
+    }
+    let left = (num(grace, "left") - delta).max(0.0);
+    grace.set("left", &left.to_variant());
+    if left <= 0.0 {
+        grace.set("_active", &false.to_variant());
+        grace.emit_signal("ended", &[false.to_variant()]);
     }
 }

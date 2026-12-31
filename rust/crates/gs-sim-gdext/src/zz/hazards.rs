@@ -255,7 +255,7 @@ pub struct GSSimZombieHazards {}
 impl GSSimZombieHazards {
     /// One tick of `zz_hazards.gd`: what flies, what lies on the ground, and who burns.
     #[func]
-    fn advance(mut hazards: Gd<Object>, config: Gd<Object>, gravity: f64, delta: f64) {
+    pub(crate) fn advance(mut hazards: Gd<Object>, config: Gd<Object>, gravity: f64, delta: f64) {
         crate::calls::hit("GSSimZombieHazards.advance");
         let Some(game) = object(hazards.get("game")) else {
             return;
@@ -344,7 +344,7 @@ impl GSSimZombieHazards {
     /// One tick of the grenades in the air (`zz_grenades.gd`): `_go_off` for one that is done, `hazards.bounced` for one
     /// that struck something.
     #[func]
-    fn fly_grenades(mut grenades: Gd<Object>, tick_rate: i64) {
+    pub(crate) fn fly_grenades(mut grenades: Gd<Object>, tick_rate: i64) {
         crate::calls::hit("GSSimZombieHazards.fly_grenades");
         let mut flying = table(&grenades, "_flying");
         if flying.is_empty() {

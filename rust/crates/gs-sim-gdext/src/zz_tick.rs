@@ -18,7 +18,7 @@ const OVER_LIMIT: &str = "OverLimit";
 
 thread_local! {
     static COSTS: RefCell<Option<Option<Obj>>> = const { RefCell::new(None) };
-    static DAMAGE: RefCell<Option<Option<Obj>>> = const { RefCell::new(None) };
+
 }
 
 pub(crate) fn as_obj(value: &Variant) -> Option<Obj> {
@@ -95,7 +95,25 @@ fn part(game: &Obj, part: &str, method: &str, with: &[Variant]) {
 }
 
 fn open_gate(game: &Obj) {
-    part(game, "tick_gate", "open", &[]);
+    static GATE: crate::stock::Stock = crate::stock::Stock::new("gs_tick_gate.gd", &["open"]);
+    let Some(mut gate) = obj(game, "tick_gate") else {
+        return;
+    };
+    if !GATE.extends(&gate) || GATE.own(&gate) != 0 {
+        gate.call("open", &[]);
+        return;
+    }
+    if let Ok(queue) = gate.get("_calls").try_to::<Array<Callable>>()
+        && !queue.is_empty()
+    {
+        gate.set("_calls", &Array::<Callable>::new().to_variant());
+        for call in queue.iter_shared() {
+            if call.is_valid() {
+                call.call(&[]);
+            }
+        }
+    }
+    gate.emit_signal("opened", &[]);
 }
 
 fn walk_players(game: &Obj, delta: f64, bodies_only: bool) {
@@ -137,8 +155,17 @@ fn step(game: &mut Obj, delta: f64) {
     let seconds = delta.to_variant();
     let authoritative = flag(game, "authoritative");
     let mut began = costs.now();
-    let with = [game.to_variant(), seconds.clone()];
-    part(game, "_rules", "advance_phase", &with);
+    #[cfg(feature = "survivors")]
+    if obj(game, "_rules").is_some() {
+        crate::zz_rules::GSSimZzRules::advance_phase(game.clone(), delta);
+    }
+    #[cfg(not(feature = "survivors"))]
+    part(
+        game,
+        "_rules",
+        "advance_phase",
+        &[game.to_variant(), seconds.clone()],
+    );
     costs.add("zz.phase", began);
     if authoritative {
         #[cfg(all(
@@ -209,10 +236,18 @@ fn step(game: &mut Obj, delta: f64) {
     }
     if let Some(mut combat) = obj(game, "combat") {
         began = costs.now();
-        combat.call("tick", &[tick.clone(), seconds]);
+        static COMBAT: crate::stock::Stock =
+            crate::stock::Stock::new("gs_combat_manager.gd", &["tick"]);
+        if COMBAT.extends(&combat) && COMBAT.own(&combat) == 0 {
+            if let Ok(healths) = combat.get("_healths").try_to() {
+                crate::gs_combat::healths::tick_all(healths, int(game, "_tick"), delta);
+            }
+        } else {
+            combat.call("tick", &[tick.clone(), seconds]);
+        }
         costs.add("zz.combat", began);
     }
-    part(game, "spectate", "advance", std::slice::from_ref(&tick));
+    spectate(game, int(game, "_tick"));
     if int(game, "phase") == IDLE && !crate::zz_asks::sides_are_playable(game) {
         return;
     }
@@ -226,7 +261,15 @@ fn world(game: &mut Obj, delta: f64, costs: &mut Costs) {
     let seconds = [delta.to_variant()];
     let mut began = costs.now();
     toys(game, delta);
-    part(game, "crates", "tick", &seconds);
+    if let Some(mut crates) = obj(game, "crates") {
+        static CRATES: crate::stock::Stock = crate::stock::Stock::new("zz_crates.gd", &["tick"]);
+        if CRATES.extends(&crates) && CRATES.own(&crates) == 0 {
+            let lost = crates.get("_lost_modes").try_to().unwrap_or_default();
+            crate::zz_ticks::GSSimZzTicks::crates_tick(crates, delta, 0.01, lost);
+        } else {
+            crates.call("tick", &seconds);
+        }
+    }
     costs.add("zz.toys", began);
     if let Some(mut props) = obj(game, "map").and_then(|map| obj(&map, "phys_props")) {
         began = costs.now();
@@ -283,20 +326,39 @@ fn world(game: &mut Obj, delta: f64, costs: &mut Costs) {
     costs.add("zz.pins", began);
     if obj(game, "hazards").is_some() {
         began = costs.now();
-        part(game, "hazards", "tick", &seconds);
-        part(game, "sky", "tick", &seconds);
-        part(game, "grenades", "tick", &[]);
+        hazards(game, delta);
         costs.add("zz.hazards", began);
     }
-    if obj(game, "turrets").is_some() {
+    if let Some(mut turrets) = obj(game, "turrets") {
         began = costs.now();
-        part(game, "turrets", "tick", &seconds);
+        static TURRETS: crate::stock::Stock = crate::stock::Stock::new("zz_turrets.gd", &["tick"]);
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors"
+        ))]
+        if TURRETS.extends(&turrets) && TURRETS.own(&turrets) == 0 {
+            if let Ok(mut native) = turrets
+                .get("_native")
+                .try_to::<Gd<crate::zz::turrets::GSSimZzTurrets>>()
+            {
+                native.bind_mut().tick(turrets.clone(), delta);
+            }
+        } else {
+            turrets.call("tick", &seconds);
+        }
+        #[cfg(not(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors"
+        )))]
+        turrets.call("tick", &seconds);
         costs.add("zz.turrets", began);
     }
     began = costs.now();
-    part(game, "boxes", "tick", &seconds);
-    part(game, "loot", "tick", &seconds);
-    part(game, "spawners", "tick", &[]);
+    items(game, delta);
     costs.add("zz.items", began);
     began = costs.now();
     bodies(game, delta);
@@ -335,11 +397,12 @@ fn toys(game: &mut Obj, delta: f64) {
     if float(&toys.call("count", &[])) == 0.0 {
         return;
     }
-    let with = [game.get("players"), toys.to_variant()];
-    part(game, "walkers", "push_survivors", &with);
-    let mask = crate::zz_asks::world_mask(game).to_variant();
-    let with = [toys.to_variant(), game.to_variant(), mask];
-    part(game, "prop_carry", "advance", &with);
+    #[cfg(feature = "survivors")]
+    if let (Some(walkers), Ok(players)) = (walkers(game), game.get("players").try_to()) {
+        walkers.bind().push_survivors(players, toys.clone());
+    }
+    #[cfg(feature = "survivors")]
+    move_held(game, &toys);
     crate::toy_box::advance(&mut toys, delta);
     roll_survivors(game, delta);
 }
@@ -348,11 +411,11 @@ fn toys(game: &mut Obj, delta: f64) {
 fn moving_fast(game: &Obj, toys: &Obj) -> bool {
     let slowest = |rule: &str| obj(game, rule).map_or(f64::INFINITY, |r| num(&r, "min_speed"));
     let floor = slowest("rolling").min(slowest("rolling_zombies"));
-    obj(game, "walkers").is_some_and(|mut walkers| {
-        walkers
-            .call("any_fast", &[toys.get("toys"), floor.to_variant()])
-            .booleanize()
-    })
+    #[cfg(feature = "survivors")]
+    if let (Some(walkers), Ok(bodies)) = (walkers(game), toys.get("toys").try_to()) {
+        return walkers.bind().any_fast(bodies, floor);
+    }
+    false
 }
 
 fn scan(game: &Obj, rule: &str, toys: &Obj, victims: Variant, delta: f64) -> Vec<VarDictionary> {
@@ -368,12 +431,8 @@ fn scan(game: &Obj, rule: &str, toys: &Obj, victims: Variant, delta: f64) -> Vec
 
 /// A barrel's blow on `victim`, credited to nobody.
 fn blow(game: &Obj, combat: &mut Obj, victim: Variant, amount: f64) -> Option<Obj> {
-    let kind = combat.call("damage_type", &[name("strike")]);
-    let made = kept(&DAMAGE, "GSDamage")?.call(
-        "make",
-        &[0i64.to_variant(), victim, amount.to_variant(), kind],
-    );
-    let mut damage = as_obj(&made)?;
+    let kind = crate::gs_combat::direct::kind(combat, "strike".into());
+    let mut damage = crate::gs_combat::direct::make(0, victim.try_to().ok()?, amount, kind)?;
     damage.set("tick", &game.get("_tick"));
     damage.set("weapon_id", &name("barrel"));
     Some(damage)
@@ -395,9 +454,17 @@ fn roll_survivors(game: &mut Obj, delta: f64) {
         return;
     }
     let players = game.get("players");
-    let victims = obj(game, "walkers").map_or_else(Variant::nil, |mut w| {
-        w.call("survivor_victims", std::slice::from_ref(&players))
-    });
+    #[cfg(feature = "survivors")]
+    let victims = walkers(game)
+        .and_then(|walkers| {
+            players
+                .try_to()
+                .ok()
+                .map(|rows| walkers.bind().survivor_victims(rows).to_variant())
+        })
+        .unwrap_or_default();
+    #[cfg(not(feature = "survivors"))]
+    let victims = Variant::nil();
     for hit in scan(game, "rolling", &toys, victims, delta) {
         let Some(player) = as_obj(&players.call("get", &[read(&hit, "victim")])) else {
             continue;
@@ -412,7 +479,7 @@ fn roll_survivors(game: &mut Obj, delta: f64) {
         let mut why = VarDictionary::new();
         why.set("why", StringName::from("hazard"));
         damage.set("context", &why.to_variant());
-        combat.call("apply_damage", &[damage.to_variant()]);
+        crate::gs_combat::direct::apply(&mut combat, damage);
         let feet = crate::zz_survivor::feet(&player).to_variant();
         let told = [player.get("player_id"), amount.to_variant(), feet];
         game.emit_signal("player_hurt", &told);
@@ -424,7 +491,7 @@ fn roll_survivors(game: &mut Obj, delta: f64) {
 
 /// The same barrel against commons and specials, on its own cooldown clock.
 fn roll_zombies(game: &mut Obj, toys: &Obj, delta: f64) {
-    let Some(horde) = obj(game, "horde") else {
+    let Some(mut horde) = obj(game, "horde") else {
         return;
     };
     let Some(spawner) = obj(&horde, "spawner") else {
@@ -435,9 +502,16 @@ fn roll_zombies(game: &mut Obj, toys: &Obj, delta: f64) {
         .map(ToGodot::to_variant)
         .collect();
     let all = all.to_variant();
-    let victims = obj(game, "walkers").map_or_else(Variant::nil, |mut w| {
-        w.call("zombie_victims", std::slice::from_ref(&all))
-    });
+    #[cfg(feature = "survivors")]
+    let victims = walkers(game)
+        .and_then(|walkers| {
+            all.try_to()
+                .ok()
+                .map(|rows| walkers.bind().zombie_victims(rows).to_variant())
+        })
+        .unwrap_or_default();
+    #[cfg(not(feature = "survivors"))]
+    let victims = Variant::nil();
     for hit in scan(game, "rolling_zombies", toys, victims, delta) {
         let Some(npc) = as_obj(&read(&hit, "victim")) else {
             continue;
@@ -455,27 +529,21 @@ fn roll_zombies(game: &mut Obj, toys: &Obj, delta: f64) {
         };
         damage.set("point", &crate::gs_npc_ai::npc::position(&npc).to_variant());
         damage.set("direction", &read(&hit, "direction"));
-        combat.call("apply_damage", &[damage.to_variant()]);
+        crate::gs_combat::direct::apply(&mut combat, damage);
     }
 }
 
 /// Bleeding, limping, borrowed health, bile, burning, the rescue and the footing net; the rules are told only who died,
 /// was rescued or fell out.
 fn bodies(game: &mut Obj, delta: f64) {
-    let Some(mut table) = obj(game, "bodies") else {
+    let Some(table) = obj(game, "bodies") else {
         return;
     };
     let nowhere = f64::NEG_INFINITY.to_variant();
     let map = obj(game, "map");
-    let plane = map.as_ref().map_or_else(
-        || nowhere.clone(),
-        |map| {
-            obj(game, "footing").map_or_else(
-                || nowhere.clone(),
-                |mut footing| footing.call("floor_plane", &[map.to_variant()]),
-            )
-        },
-    );
+    let plane = map
+        .as_ref()
+        .map_or(f64::NEG_INFINITY, crate::zz_asks::floor_plane);
     let kill = map.map_or(nowhere, |map| {
         crate::zz_asks::kill_height(&map).to_variant()
     });
@@ -483,17 +551,20 @@ fn bodies(game: &mut Obj, delta: f64) {
         .and_then(|h| obj(&h, "pool"))
         .map_or_else(|| VarDictionary::new().to_variant(), |p| p.get("_slow"));
     let now = int(game, "_tick") as f64 / int(game, "tick_rate").max(1) as f64;
-    let told = table.call(
-        "advance",
-        &[
-            game.to_variant(),
-            slow,
-            now.to_variant(),
-            delta.to_variant(),
-            plane,
-            kill,
-        ],
-    );
+    #[cfg(feature = "survivors")]
+    let told = if let (Ok(mut table), Ok(slow)) = (
+        table.try_cast::<crate::zz_bodies::GSSimZzBodies>(),
+        slow.try_to(),
+    ) {
+        table
+            .bind_mut()
+            .advance(game.clone(), slow, now, delta, plane, float(&kill))
+            .to_variant()
+    } else {
+        return;
+    };
+    #[cfg(not(feature = "survivors"))]
+    let told = Variant::nil();
     for told in rows(&told).as_chunks::<3>().0 {
         game.call("_body_told", told);
     }
@@ -811,4 +882,188 @@ fn zz_pins_empty(pins: &Obj) -> bool {
     pins.get("pins")
         .try_to::<godot::builtin::AnyDictionary>()
         .is_ok_and(|held| held.is_empty())
+}
+
+#[cfg(feature = "survivors")]
+fn walkers(game: &Obj) -> Option<Gd<crate::zz_walkers::GSSimZzWalkers>> {
+    game.get("walkers").try_to().ok()
+}
+
+#[cfg(feature = "survivors")]
+fn move_held(game: &Obj, toys: &Obj) {
+    static CARRY: crate::stock::Stock = crate::stock::Stock::new("zz_prop_carry.gd", &["advance"]);
+    let Some(mut carry) = obj(game, "prop_carry") else {
+        return;
+    };
+    let mask = crate::zz_asks::world_mask(game);
+    if !CARRY.extends(&carry) || CARRY.own(&carry) != 0 {
+        carry.call("advance", &vslice![toys.clone(), game.clone(), mask]);
+        return;
+    }
+    let Ok(mut held) = carry.get("held").try_to::<godot::builtin::AnyDictionary>() else {
+        return;
+    };
+    if held.is_empty() {
+        return;
+    }
+    if int(&carry, "_box_id") != toys.instance_id().to_i64() {
+        held.clear();
+        return;
+    }
+    let (Ok(native), Ok(box_node)) = (
+        carry
+            .get("_native")
+            .try_to::<Gd<crate::zz_prop_carry::GSSimZzPropCarry>>(),
+        toys.clone().try_cast::<godot::classes::Node3D>(),
+    ) else {
+        return;
+    };
+    let dropped = native.bind().advance(held, box_node, game.clone(), mask);
+    for id in dropped.iter_shared() {
+        carry.call("put_down", &[toys.to_variant(), id]);
+    }
+}
+
+fn spectate(game: &Obj, tick: i64) {
+    let Some(mut host) = obj(game, "spectate") else {
+        return;
+    };
+    static HOST: crate::stock::Stock =
+        crate::stock::Stock::new("gs_spectator_host.gd", &["advance"]);
+    #[cfg(all(feature = "motor", feature = "players"))]
+    if HOST.extends(&host)
+        && HOST.own(&host) == 0
+        && let Some(manager) = obj(&host, "manager")
+        && let Some(native) = obj(&manager, "native")
+        && let Ok(walk) = native
+            .get("_walk")
+            .try_to::<Gd<crate::spectate::GSSimSpectate>>()
+    {
+        crate::spectate::GSSimSpectate::advance(walk, manager, tick);
+        return;
+    }
+    host.call("advance", &[tick.to_variant()]);
+}
+
+fn items(game: &Obj, delta: f64) {
+    static LOOT: crate::stock::Stock = crate::stock::Stock::new("zz_loot.gd", &["tick"]);
+    static SPAWN: crate::stock::Stock = crate::stock::Stock::new("zz_spawners.gd", &["tick"]);
+    if let Some(mut boxes) = obj(game, "boxes") {
+        #[cfg(all(
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "hull_view",
+            feature = "survivors",
+            feature = "zombie",
+            feature = "weapon",
+            feature = "timer"
+        ))]
+        if stock_tick(&boxes, "boxes") {
+            crate::zz_small_ticks::GSSimZzSmallTicks::boxes(boxes, delta);
+        } else {
+            boxes.call("tick", &[delta.to_variant()]);
+        }
+        #[cfg(not(all(
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "hull_view",
+            feature = "survivors",
+            feature = "zombie",
+            feature = "weapon",
+            feature = "timer"
+        )))]
+        boxes.call("tick", &[delta.to_variant()]);
+    }
+    if let Some(mut loot) = obj(game, "loot") {
+        if LOOT.extends(&loot) && LOOT.own(&loot) == 0 {
+            crate::zz_ticks::GSSimZzTicks::loot_tick(loot);
+        } else {
+            loot.call("tick", &[delta.to_variant()]);
+        }
+    }
+    if let Some(mut spawners) = obj(game, "spawners") {
+        if SPAWN.extends(&spawners) && SPAWN.own(&spawners) == 0 {
+            if let Some(log) = global("GSLog") {
+                crate::zz_ticks::GSSimZzTicks::spawners_tick(spawners, log);
+            }
+        } else {
+            spawners.call("tick", &[]);
+        }
+    }
+}
+
+fn stock_tick(part: &Obj, kind: &str) -> bool {
+    use crate::stock::Stock;
+    static BOXES: Stock = Stock::new("zz_boxes.gd", &["tick"]);
+    static GRENADES: Stock = Stock::new("zz_grenades.gd", &["tick"]);
+    static SKY: Stock = Stock::new("zz_sky_systems.gd", &["tick"]);
+    static HAZARDS: Stock = Stock::new("zz_hazards.gd", &["tick"]);
+    let methods = match kind {
+        "boxes" => &BOXES,
+        "grenades" => &GRENADES,
+        "sky" => &SKY,
+        _ => &HAZARDS,
+    };
+    methods.extends(part) && methods.own(part) == 0
+}
+
+fn hazards(game: &Obj, delta: f64) {
+    if let Some(mut hazards) = obj(game, "hazards") {
+        #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+        if stock_tick(&hazards, "hazards")
+            && let Some(config) = obj(game, "config")
+        {
+            if let Some(mut pool) = obj(&hazards, "pool") {
+                pool.call("tick", &vslice![crate::zz_asks::now(game), delta]);
+            }
+            crate::zz::hazards::GSSimZombieHazards::advance(hazards, config, 18.0, delta);
+        } else {
+            hazards.call("tick", &[delta.to_variant()]);
+        }
+        #[cfg(not(all(feature = "zombie", feature = "figure", feature = "present")))]
+        hazards.call("tick", &[delta.to_variant()]);
+    }
+    #[cfg(all(
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "hull_view",
+        feature = "survivors",
+        feature = "zombie",
+        feature = "weapon",
+        feature = "timer"
+    ))]
+    {
+        use crate::zz_small_ticks::GSSimZzSmallTicks;
+        if let Some(mut sky) = obj(game, "sky") {
+            if stock_tick(&sky, "sky") {
+                GSSimZzSmallTicks::sky(sky);
+            } else {
+                sky.call("tick", &[delta.to_variant()]);
+            }
+        }
+        if let Some(mut grenades) = obj(game, "grenades") {
+            if stock_tick(&grenades, "grenades") {
+                GSSimZzSmallTicks::grenades(grenades);
+            } else {
+                grenades.call("tick", &[]);
+            }
+        }
+    }
+    #[cfg(not(all(
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "hull_view",
+        feature = "survivors",
+        feature = "zombie",
+        feature = "weapon",
+        feature = "timer"
+    )))]
+    {
+        part(game, "sky", "tick", &[delta.to_variant()]);
+        part(game, "grenades", "tick", &[]);
+    }
 }

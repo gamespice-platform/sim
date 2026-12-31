@@ -27,7 +27,7 @@ impl GSSimZzTurrets {
     /// Every turret `owner` (game/zz_turrets.gd) holds, `delta` seconds on. Calls `owner.remove(id)` for a spent one
     /// and `owner.shoot(id, victim, point)` for a shot.
     #[func]
-    fn tick(&mut self, mut owner: Gd<Object>, delta: f64) {
+    pub(crate) fn tick(&mut self, mut owner: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimZzTurrets.tick");
         let turrets = table(&owner, "turrets");
         if turrets.is_empty() {

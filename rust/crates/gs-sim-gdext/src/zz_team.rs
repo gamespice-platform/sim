@@ -159,7 +159,7 @@ impl GSSimZzTeam {
     /// Writes `in_end_area` on everybody of `side` and answers whether somebody is on their feet and all who are stand
     /// in an "end" area of the map's document `doc`.
     #[func]
-    fn all_in(
+    pub(crate) fn all_in(
         &self,
         players: AnyDictionary,
         sides: AnyDictionary,
@@ -184,7 +184,7 @@ impl GSSimZzTeam {
     /// Whether somebody of `side` on their feet is outside every "start" area of the map's document `doc`: 1 or 0, and
     /// -1 when it has none.
     #[func]
-    fn left_start(
+    pub(crate) fn left_start(
         &self,
         players: AnyDictionary,
         sides: AnyDictionary,
@@ -205,7 +205,7 @@ impl GSSimZzTeam {
 
     /// Whether somebody of `side` on their feet is within `radius` of `at`.
     #[func]
-    fn anybody_near(
+    pub(crate) fn anybody_near(
         &self,
         players: AnyDictionary,
         sides: AnyDictionary,

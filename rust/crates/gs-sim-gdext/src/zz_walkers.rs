@@ -83,7 +83,7 @@ impl GSSimZzWalkers {
 
     /// Every survivor who is alive and playing against `toys` (a `GSPropBodyBox`).
     #[func]
-    fn push_survivors(&self, players: AnyDictionary, toys: Gd<Object>) {
+    pub(crate) fn push_survivors(&self, players: AnyDictionary, toys: Gd<Object>) {
         crate::calls::hit("GSSimZzWalkers.push_survivors");
         let k = &self.k;
         let mut rows = Rows::default();
@@ -133,7 +133,7 @@ impl GSSimZzWalkers {
 
     /// Whether any of `toys` (`GSPropBody`) goes at `floor_speed` or faster.
     #[func]
-    fn any_fast(&self, toys: AnyArray, floor_speed: f64) -> bool {
+    pub(crate) fn any_fast(&self, toys: AnyArray, floor_speed: f64) -> bool {
         crate::calls::hit("GSSimZzWalkers.any_fast");
         toys.iter_shared()
             .filter_map(|toy| self.moving_part(&toy))
@@ -144,7 +144,7 @@ impl GSSimZzWalkers {
 
     /// The survivors a barrel may run into, as `GSPropRolling.scan` takes them, by player id.
     #[func]
-    fn survivor_victims(&self, players: AnyDictionary) -> VarArray {
+    pub(crate) fn survivor_victims(&self, players: AnyDictionary) -> VarArray {
         crate::calls::hit("GSSimZzWalkers.survivor_victims");
         let mut out = VarArray::new();
         for (id, controller) in self.playing(&players) {
@@ -161,7 +161,7 @@ impl GSSimZzWalkers {
 
     /// The same of the living zombies; the id is the `GSNpcInstance` itself.
     #[func]
-    fn zombie_victims(&self, npcs: AnyArray) -> VarArray {
+    pub(crate) fn zombie_victims(&self, npcs: AnyArray) -> VarArray {
         crate::calls::hit("GSSimZzWalkers.zombie_victims");
         let mut out = VarArray::new();
         for (npc, node) in self.living(&npcs) {

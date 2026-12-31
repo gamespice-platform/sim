@@ -220,7 +220,7 @@ impl GSSimZzSmallTicks {
 
     /// `ZzGrenades.tick`: the seen spots that ran out, the fire zones, the grenades in the air.
     #[func]
-    fn grenades(grenades: Obj) {
+    pub(crate) fn grenades(grenades: Obj) {
         crate::calls::hit("GSSimZzSmallTicks.grenades");
         let Some(game) = obj(&grenades, "game") else {
             return;
@@ -241,14 +241,15 @@ impl GSSimZzSmallTicks {
         if let Some(mut zones) = obj(&grenades, "zones") {
             zones.call("tick", &[(1.0 / rate as f64).to_variant()]);
         }
-        if let Some(mut native) = obj(&grenades, "_native") {
-            native.call("fly_grenades", &[grenades.to_variant(), rate.to_variant()]);
+        #[cfg(all(feature = "figure", feature = "present"))]
+        if !grenades.get("_native").is_nil() {
+            crate::zz::hazards::GSSimZombieHazards::fly_grenades(grenades, rate);
         }
     }
 
     /// `ZzBoxes.tick`: ends the effects whose time is up and ticks the handlers of the others.
     #[func]
-    fn boxes(mut boxes: Obj, delta: f64) {
+    pub(crate) fn boxes(mut boxes: Obj, delta: f64) {
         crate::calls::hit("GSSimZzSmallTicks.boxes");
         let Some(game) = obj(&boxes, "game") else {
             return;
@@ -284,7 +285,7 @@ impl GSSimZzSmallTicks {
 
     /// `ZzSkySystems.tick`: a slice of a new map's sky while it is still being read, then the strikes and the showers.
     #[func]
-    fn sky(sky: Obj) {
+    pub(crate) fn sky(sky: Obj) {
         crate::calls::hit("GSSimZzSmallTicks.sky");
         let Some(mut field) = obj(&sky, "field") else {
             return;
@@ -325,7 +326,7 @@ impl GSSimZzSmallTicks {
 
     /// `ZzPossession.tick`: feeds the held bodies, and tells the script's rules of each that is gone.
     #[func]
-    fn possession(mut possession: Obj, fire: i64, shove: i64) {
+    pub(crate) fn possession(mut possession: Obj, fire: i64, shove: i64) {
         crate::calls::hit("GSSimZzSmallTicks.possession");
         let holds = possession.get("holds");
         if !holds

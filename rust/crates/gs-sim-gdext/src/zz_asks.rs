@@ -113,6 +113,135 @@ pub(crate) fn defib_body_ok(game: &Obj, body: &Obj) -> bool {
             .is_some_and(|config| now(game) - died <= num(&config, "defib_max_body_age"))
 }
 
+/// The footing net keeps people below the lowest actual deck, lift or pool.
+pub(crate) fn floor_plane(map: &Obj) -> f64 {
+    static MECHANICS: Stock = Stock::new(
+        "zz_mechanics.gd",
+        &["mover_count", "mover", "volume_toggles"],
+    );
+    static MAP: Stock = Stock::new("zz_map.gd", &["kill_height"]);
+    let mut mechanics = obj(map, "mechanics");
+    let pools = list(map, "water_boxes");
+    let count = mechanics.as_mut().map_or(-1, |mechanics| {
+        if MECHANICS.own(mechanics) & 1 != 0 {
+            mechanics
+                .call("mover_count", &[])
+                .try_to()
+                .unwrap_or_default()
+        } else {
+            list(mechanics, "_movers").len() as i64
+        }
+    });
+    let key = varray![pools.len() as i64, count];
+    if map.has_meta("zz_floor_plane") && map.get_meta("zz_floor_plane_key") == key.to_variant() {
+        return float(&map.get_meta("zz_floor_plane"));
+    }
+    let doc = map.get("doc").to::<VarDictionary>();
+    let mut low = f64::INFINITY;
+    if let Some(nav) = doc
+        .get("nav")
+        .and_then(|nav| nav.try_to::<VarDictionary>().ok())
+        && let Some(floors) = nav
+            .get("floors")
+            .and_then(|rows| rows.try_to::<AnyArray>().ok())
+    {
+        for floor in floors
+            .iter_shared()
+            .filter_map(|v| v.try_to::<AnyArray>().ok())
+        {
+            if let Some(y) = floor.get(4) {
+                low = low.min(float(&y));
+            }
+        }
+    }
+    if let Some(spawns) = doc
+        .get("spawns")
+        .and_then(|rows| rows.try_to::<VarDictionary>().ok())
+    {
+        for (_, entries) in spawns.iter_shared() {
+            let Ok(entries) = entries.try_to::<AnyArray>() else {
+                continue;
+            };
+            for entry in entries
+                .iter_shared()
+                .filter_map(|v| v.try_to::<VarDictionary>().ok())
+            {
+                if let Some(y) = entry
+                    .get("at")
+                    .and_then(|v| v.try_to::<AnyArray>().ok())
+                    .and_then(|a| a.get(1))
+                {
+                    low = low.min(float(&y));
+                }
+            }
+        }
+    }
+    let mut map = map.clone();
+    if let Some(mechanics) = mechanics.as_mut() {
+        let own = MECHANICS.own(mechanics);
+        let movers = list(mechanics, "_movers");
+        let mut bottom = f64::INFINITY;
+        for i in 0..count {
+            let mover = if own & 3 != 0 {
+                mechanics.call("mover", vslice![i])
+            } else {
+                movers.get(i as usize).unwrap_or_default()
+            };
+            if let Ok(mover) = mover.try_to::<VarDictionary>()
+                && let Some(zone) = mover.get("zone").and_then(|v| v.try_to::<Aabb>().ok())
+            {
+                bottom = bottom.min(f64::from(zone.position.y));
+            }
+        }
+        low = low.min(bottom);
+        if low.is_finite() {
+            if map.has_meta("zz_mech_low") {
+                low = low.min(float(&map.get_meta("zz_mech_low")));
+            } else {
+                let toggles = if own & 4 != 0 {
+                    mechanics.call("volume_toggles", &[]).to::<AnyArray>()
+                } else {
+                    list(mechanics, "_toggles")
+                };
+                for toggle in toggles
+                    .iter_shared()
+                    .filter_map(|row| row.try_to::<VarDictionary>().ok())
+                {
+                    let bounds = if own & 4 == 0 {
+                        toggle.get("bounds")
+                    } else {
+                        toggle
+                            .get("vol")
+                            .and_then(as_obj)
+                            .map(|mut v| v.call("bounds", &[]))
+                    };
+                    if let Some(zone) = bounds.and_then(|v| v.try_to::<Aabb>().ok()) {
+                        bottom = bottom.min(f64::from(zone.position.y));
+                    }
+                }
+                map.set_meta("zz_mech_low", &bottom.to_variant());
+                low = low.min(bottom);
+            }
+        }
+    }
+    let plane = if low.is_infinite() {
+        f64::NEG_INFINITY
+    } else {
+        for pool in pools.iter_shared().filter_map(|v| v.try_to::<Aabb>().ok()) {
+            low = low.min(f64::from(pool.position.y));
+        }
+        let kill = if MAP.own(&map) != 0 {
+            float(&map.call("kill_height", &[]))
+        } else {
+            kill_height(&map)
+        };
+        (low - 4.).max(kill + 1.)
+    };
+    map.set_meta("zz_floor_plane", &plane.to_variant());
+    map.set_meta("zz_floor_plane_key", &key.to_variant());
+    plane
+}
+
 /// `ZzMap.kill_height`.
 pub(crate) fn kill_height(map: &Obj) -> f64 {
     dict(map, "doc")

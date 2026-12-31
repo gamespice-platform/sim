@@ -102,7 +102,7 @@ pub struct GSSimZzWaves {}
 impl GSSimZzWaves {
     /// `ZzInfection.tick`; `_strike` turns the chosen ones, once.
     #[func]
-    fn infection_tick(mut infection: Obj, delta: f64) {
+    pub(crate) fn infection_tick(mut infection: Obj, delta: f64) {
         crate::calls::hit("GSSimZzWaves.infection_tick");
         if infection.get("done").booleanize() {
             return;
@@ -125,7 +125,7 @@ impl GSSimZzWaves {
 
     /// `ZzSurvival.tick`.
     #[func]
-    fn survival_tick(mut survival: Obj, delta: f64) {
+    pub(crate) fn survival_tick(mut survival: Obj, delta: f64) {
         crate::calls::hit("GSSimZzWaves.survival_tick");
         let (Some(mut waves), Some(mut game)) = (obj(&survival, "waves"), obj(&survival, "game"))
         else {

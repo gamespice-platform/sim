@@ -46,7 +46,7 @@ impl GSSimZzPropCarry {
     /// of what [param mask] stops. The ids whose prop is to be put down: the carrier is gone, dead, down or watching,
     /// or the prop is gone.
     #[func]
-    fn advance(
+    pub(crate) fn advance(
         &self,
         held: AnyDictionary,
         toy_box: Gd<Node3D>,

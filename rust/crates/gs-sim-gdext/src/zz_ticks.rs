@@ -592,7 +592,7 @@ impl GSSimZzTicks {
 
     /// `ZzCrates.tick`: due bombs, the pushes on the crates, and the moved ones out at the sync rate.
     #[func]
-    fn crates_tick(mut crates: Obj, delta: f64, move_epsilon: f64, lost: Vector2i) {
+    pub(crate) fn crates_tick(mut crates: Obj, delta: f64, move_epsilon: f64, lost: Vector2i) {
         crate::calls::hit("GSSimZzTicks.crates_tick");
         let Some(mut game) = obj(&crates, "game") else {
             return;
@@ -698,7 +698,7 @@ impl GSSimZzTicks {
 
     /// `ZzLoot.tick`: what has lain past its end goes.
     #[func]
-    fn loot_tick(mut loot: Obj) {
+    pub(crate) fn loot_tick(mut loot: Obj) {
         crate::calls::hit("GSSimZzTicks.loot_tick");
         let Some(game) = obj(&loot, "game") else {
             return;
@@ -724,7 +724,7 @@ impl GSSimZzTicks {
 
     /// `ZzSpawners.tick`: the weapon spawner, the trader's window, and the shelves due a restock.
     #[func]
-    fn spawners_tick(mut spawners: Obj, mut log: Obj) {
+    pub(crate) fn spawners_tick(mut spawners: Obj, mut log: Obj) {
         crate::calls::hit("GSSimZzTicks.spawners_tick");
         let Some(mut game) = obj(&spawners, "game") else {
             return;

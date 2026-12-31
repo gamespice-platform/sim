@@ -118,7 +118,7 @@ impl GSSimZzBodies {
     /// the map's floor plane and kill height. Answers three values per event: the survivor, what (`Event`), and
     /// where to put it back (null: at a spawn).
     #[func]
-    fn advance(
+    pub(crate) fn advance(
         &mut self,
         game: Gd<Object>,
         slows: AnyDictionary,
