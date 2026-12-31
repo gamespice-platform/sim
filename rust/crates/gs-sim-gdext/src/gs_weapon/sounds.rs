@@ -70,7 +70,7 @@ fn load(path: &str) -> Option<Stream> {
     try_load::<AudioStream>(path).ok()
 }
 
-fn stock(name: &StringName, roll: i64) -> Option<Stream> {
+pub(super) fn stock(name: &StringName, roll: i64) -> Option<Stream> {
     let class = script(STOCK)?;
     let mut counts = class.get("_counts").to::<VarDictionary>();
     let file = |i: usize| format!("{STOCK_DIR}{name}_{i}.ogg");
@@ -105,7 +105,7 @@ fn stock(name: &StringName, roll: i64) -> Option<Stream> {
     Some(stream)
 }
 
-fn stream(sound: &mut Gd<Script>, name: &StringName) -> Option<Stream> {
+pub(super) fn stream(sound: &mut Gd<Script>, name: &StringName) -> Option<Stream> {
     if let Some(raw) = sound.get("_overrides").to::<VarDictionary>().get(name) {
         return raw.try_to().ok();
     }
@@ -270,6 +270,10 @@ pub(crate) fn play(fx: &mut Gd<Node3D>, id: &StringName, at: Vector3, action: Ha
         Handling::Equip(_) => 16,
         Handling::Shell => 32,
     };
+    if super::zee::audio::stock(fx, bit) {
+        super::zee::audio::play(fx, id, at, action);
+        return;
+    }
     if !FX.extends(fx) || FX.own(fx) & bit != 0 {
         fallback(fx, id, at, action);
         return;
@@ -350,6 +354,10 @@ fn stock_play(fx: &mut Gd<Node3D>, id: &StringName, at: Vector3, action: Handlin
 }
 
 pub(super) fn stop_flashes(fx: &mut Obj) {
+    if super::zee::audio::stock(fx, 128) {
+        stop_flashes_stock(fx);
+        return;
+    }
     if !FX.extends(fx) || FX.own(fx) & 128 != 0 {
         fx.call("stop_flashes", &[]);
         return;

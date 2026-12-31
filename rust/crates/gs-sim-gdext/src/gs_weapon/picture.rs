@@ -380,7 +380,18 @@ impl GSSimRigPicture {
                     fx.call(&k.play_reload_shell, &[at, hand.def.get(&k.id)]);
                 }
             } else {
-                fx.call(&k.play_reload_shell, &[at]);
+                if let Ok(mut node) = fx.clone().try_cast::<Node3D>()
+                    && super::zee::audio::stock(fx, 32)
+                {
+                    super::zee::audio::play(
+                        &mut node,
+                        &hand.def.get(&k.id).to(),
+                        at.to(),
+                        super::sounds::Handling::Shell,
+                    );
+                } else {
+                    fx.call(&k.play_reload_shell, &[at]);
+                }
             }
         }
         self.rounds.set(reloading.then_some(now));

@@ -17,12 +17,33 @@ static RIG: Stock = Stock::new(
         "_reload_sound",
     ],
 );
+static ZEE: Stock = Stock::new(
+    "zee_weapon_rig_reload.gd",
+    &[
+        "_on_reload_started",
+        "_on_reload_finished",
+        "_on_switched",
+        "_on_dry_used",
+        "_on_fire_mode_changed",
+        "_on_reload_cue",
+        "reload_motion_ticks",
+        "_reload_sound",
+        "reload_start_share",
+    ],
+);
+fn own(rig: &Obj) -> u32 {
+    if ZEE.extends(rig) {
+        ZEE.own(rig)
+    } else {
+        RIG.own(rig)
+    }
+}
 static VIEW: Stock = Stock::new("aw_view_model.gd", &["has_reload_cues", "on_catch"]);
 static SLOT: Stock = Stock::new("gs_weapon_slot.gd", &["magazine_space"]);
 static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["slot_at", "current"]);
 
 fn listener(this: &Gd<GSSimRigHooks>, rig: &Obj, method: &str, hook: &str, bit: u32) -> Callable {
-    if RIG.own(rig) & bit != 0 {
+    if own(rig) & bit != 0 {
         return rig.callable(hook);
     }
     this.callable(method).bind(&[rig.to_variant()])
@@ -63,14 +84,18 @@ fn playing(rig: &Obj) -> bool {
 
 fn play(rig: &mut Obj, id: &StringName, action: sounds::Handling) {
     if let Ok(mut fx) = rig.get("_fx").try_to::<Gd<Node3D>>() {
-        let at = aw_view::listen(rig).to();
+        let at = if ZEE.extends(rig) {
+            super::zee::listen(rig).to()
+        } else {
+            aw_view::listen(rig).to()
+        };
         sounds::play(&mut fx, id, at, action);
     }
 }
 
 fn reload_sound(rig: &mut Obj, id: &StringName, stage: &str) {
     let stage = StringName::from(stage);
-    if RIG.own(rig) & 128 != 0 {
+    if own(rig) & 128 != 0 {
         rig.call("_reload_sound", &vslice![stage, id]);
         return;
     }
@@ -82,7 +107,7 @@ fn reload_sound(rig: &mut Obj, id: &StringName, stage: &str) {
 }
 
 fn motion(rig: &mut Obj, def: &Obj, space: i64) -> i64 {
-    if RIG.own(rig) & 64 != 0 {
+    if own(rig) & 64 != 0 {
         return rig.call("reload_motion_ticks", &vslice![def, space]).to();
     }
     motion_stock(rig, def, space)
@@ -113,6 +138,9 @@ impl GSSimRigHooks {
                 signal,
                 listener(&this, &rig, signal, hook, bit),
             );
+        }
+        if ZEE.extends(&rig) {
+            return;
         }
         if let Ok(mut view) = rig.get("_view").try_to::<Obj>() {
             connect(
@@ -145,6 +173,28 @@ impl GSSimRigHooks {
         let by_round = def.get("reload_per_round").booleanize();
         let id = def.get("id").to::<StringName>();
         let last = rig.get("_last_tick");
+        if ZEE.extends(&rig) {
+            if !by_round {
+                reload_sound(&mut rig, &id, "reload_out")
+            }
+            rig.set("_reload_started", &last);
+            rig.set("_reload_ticks", &ticks.to_variant());
+            if !rig.get("_replaying").booleanize()
+                && let Ok(mut view) = rig.get("_view").try_to::<Obj>()
+            {
+                let share = if own(&rig) & 256 != 0 {
+                    rig.call("reload_start_share", &vslice![def, space]).to()
+                } else if by_round {
+                    let start = def.get("reload_start_ticks").to::<i64>();
+                    let total = start + def.get("reload_ticks").to::<i64>() * space.max(1);
+                    start as f64 / total.max(1) as f64
+                } else {
+                    0.0
+                };
+                view.call("on_reload_begin", &vslice![left, magazine, share]);
+            }
+            return;
+        }
         rig.set("_reload_started", &last);
         rig.set("_reload_ticks", &ticks.to_variant());
         rig.set("_cued_reload", &false.to_variant());
@@ -187,7 +237,7 @@ impl GSSimRigHooks {
     #[func]
     fn reload_finished(&self, number: i64, _rounds: i64, mut rig: Obj) {
         rig.set("_reload_started", &(-1i64).to_variant());
-        if rig.get("_cued_reload").booleanize() {
+        if !ZEE.extends(&rig) && rig.get("_cued_reload").booleanize() {
             rig.set("_cued_reload", &false.to_variant());
             return;
         }
@@ -215,7 +265,11 @@ impl GSSimRigHooks {
             return;
         };
         let id = def.get("id").to::<StringName>();
-        let click = sounds::mode(&id);
+        let click = if ZEE.extends(&rig) {
+            super::zee::audio::mode(&id)
+        } else {
+            sounds::mode(&id)
+        };
         rig.emit_signal("mode_click", &vslice![click]);
         play(&mut rig, &id, sounds::Handling::Mode(click));
     }
@@ -242,6 +296,12 @@ impl GSSimRigHooks {
             })
             .max(1)
         });
+        if ZEE.extends(&rig) {
+            rig.set("_switch_started", &last.to_variant());
+            rig.set("_switch_deploying", &true.to_variant());
+            rig.set("_switch_ticks", &ticks.to_variant());
+            return;
+        }
         let caught = rig.get("_bare_after_throw").booleanize()
             && def.is_some_and(|def| {
                 def.get("tags")

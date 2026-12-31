@@ -4,6 +4,7 @@ use crate::stock::Stock;
 use godot::classes::Script;
 use godot::prelude::*;
 type Obj = Gd<Object>;
+pub(in crate::gs_weapon) mod audio;
 pub(in crate::gs_weapon) mod shot;
 
 static RIG: Stock = Stock::new(
@@ -199,7 +200,16 @@ fn stock_shown(rig: &mut Obj, id: StringName, def: Option<Obj>) {
                 .contains(&StringName::from("thrown"))
         });
         let at = listen(rig);
-        fx.call("play_equip", &vslice![at, thrown, id]);
+        if let Ok(mut node) = fx.clone().try_cast::<Node3D>() {
+            super::sounds::play(
+                &mut node,
+                &id,
+                at.to(),
+                super::sounds::Handling::Equip(thrown),
+            );
+        } else {
+            fx.call("play_equip", &vslice![at, thrown, id]);
+        }
     }
 }
 
