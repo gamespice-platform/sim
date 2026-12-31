@@ -69,11 +69,14 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     )
 }
 
-fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
-    let Some(game) = obj(&bridge, "game") else {
+pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
+    let Some(mut game) = obj(&bridge, "game") else {
         return true;
     };
     match kind {
+        0 | 1 | 2 | 3 | 4 | 14 | 15 | 25 | 29 => {
+            super::joins::event(&mut bridge, &mut game, kind, r)
+        }
         5 | 6 | 13 | 21 => super::timers::receive(&mut bridge, &game, kind, r),
         7 | 8 => {
             let player = r.read_varint();
@@ -242,6 +245,19 @@ fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
     true
 }
 
+pub(super) fn clock(state: &VarDictionary) -> PackedByteArray {
+    let mut w = Writer::new();
+    w.write_bits(
+        i64::from(state.get("has_clock").is_some_and(|v| v.booleanize())),
+        1,
+    );
+    w.write_varint(int(&state.get("seconds_left").unwrap_or_default()).max(0));
+    w.write_bits(
+        i64::from(state.get("running").is_some_and(|v| v.booleanize())),
+        1,
+    );
+    PackedByteArray::from(w.bytes)
+}
 #[godot_api(secondary)]
 impl GSSimAirdriftNet {
     #[func(gd_self)]
@@ -376,17 +392,7 @@ impl GSSimAirdriftNet {
 
     #[func(gd_self)]
     fn broadcast_clock(this: Gd<Self>, state: VarDictionary) {
-        let mut w = Writer::new();
-        w.write_bits(
-            i64::from(state.get("has_clock").is_some_and(|v| v.booleanize())),
-            1,
-        );
-        w.write_varint(int(&state.get("seconds_left").unwrap_or_default()).max(0));
-        w.write_bits(
-            i64::from(state.get("running").is_some_and(|v| v.booleanize())),
-            1,
-        );
-        broadcast(&this.upcast(), 10, &PackedByteArray::from(w.bytes));
+        broadcast(&this.upcast(), 10, &clock(&state));
     }
 
     #[func(gd_self)]

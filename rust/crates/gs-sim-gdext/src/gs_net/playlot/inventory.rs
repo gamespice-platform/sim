@@ -303,8 +303,33 @@ pub(super) fn heard(mut inventory: Obj, r: &mut Reader) {
     }
 }
 
+pub(super) fn hello(inventory: &mut Obj, id: i64) {
+    static HELLO: Stock = Stock::new("playlot_inventory_net.gd", &["on_hello"]);
+    if HELLO.own(inventory) != 0 {
+        inventory.call("on_hello", vslice![id]);
+        return;
+    }
+    if flag(inventory, "is_server") {
+        return;
+    }
+    let Some(mut bags) = obj(inventory, "inventory") else {
+        return;
+    };
+    let keys = bags.call("keys", &[]).to::<godot::builtin::AnyArray>();
+    for key in keys.iter_shared() {
+        bags.call("forget", &[key]);
+    }
+    inventory.set("_bag_key", &super::events::key(id));
+    inventory.get("_in_flight").call("clear", &[]);
+    inventory.set("_seq", &0i64.to_variant());
+}
 #[godot_api]
 impl GSSimPlaylotInventory {
+    #[func(gd_self)]
+    fn on_hello(this: Gd<Self>, session_id: i64) {
+        hello(&mut this.upcast(), session_id);
+    }
+
     #[func(gd_self)]
     fn flush(this: Gd<Self>) {
         flush(this.upcast());

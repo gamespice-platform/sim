@@ -47,10 +47,13 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     if !obj(&bridge, "net").is_some_and(|net| flag(&net, "is_server")) {
         return true;
     }
+    request(&mut bridge, &message)
+}
+pub(super) fn request(bridge: &mut Obj, message: &Obj) -> bool {
     let peer = whole(&message, "sender_peer_id");
     let kind = whole(&message, "kind");
     if kind == 0 {
-        bridge.call("_admit", &[peer.to_variant()]);
+        super::joins::admit(bridge, peer);
         return true;
     }
     let session = int(&bridge
@@ -76,23 +79,18 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
             } else {
                 StringName::from("normal").to_variant()
             };
-            if game.call("set_player_style", &[id, style]).booleanize()
-                && let Ok(body) = bridge
-                    .call("_join_body", &[session.to_variant()])
-                    .try_to::<PackedByteArray>()
-            {
-                broadcast(&bridge, 1, &body);
+            if game.call("set_player_style", &[id, style]).booleanize() {
+                let body = super::joins::join_body(bridge, session);
+                broadcast(bridge, 1, &body);
             }
         }
+        2 | 3 | 7 => super::joins::request(bridge, &mut game, kind, peer, session, &id, &mut r),
         4 => {
-            let before = bridge.call("_track_of", std::slice::from_ref(&id));
+            let before = super::joins::track(bridge, &game, &id);
             game.call("restart", &[id.clone(), r.read_varint().to_variant()]);
-            if bridge.call("_track_of", &[id]) != before
-                && let Ok(body) = bridge
-                    .call("_join_body", &[session.to_variant()])
-                    .try_to::<PackedByteArray>()
-            {
-                broadcast(&bridge, 1, &body);
+            if super::joins::track(bridge, &game, &id) != before {
+                let body = super::joins::join_body(bridge, session);
+                broadcast(bridge, 1, &body);
             }
         }
         5 => {

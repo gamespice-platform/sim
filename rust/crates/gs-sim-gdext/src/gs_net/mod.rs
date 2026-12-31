@@ -2,6 +2,12 @@
 
 #[cfg(all(feature = "airdrift", feature = "net_bits"))]
 pub(crate) mod airdrift;
+#[cfg(all(
+    feature = "net_core",
+    feature = "net_bits",
+    any(feature = "playlot", feature = "airdrift")
+))]
+mod arena_join;
 #[cfg(feature = "net_core")]
 pub(crate) mod batch_calls;
 #[cfg(feature = "interp")]

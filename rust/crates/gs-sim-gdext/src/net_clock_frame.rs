@@ -464,7 +464,7 @@ pub(crate) fn tick_duration(clock: &Gd<Object>) -> f64 {
 #[class(base=RefCounted,init)]
 pub struct GSSimNetClockHost {}
 
-fn one_way(clock: &Gd<Object>) -> i64 {
+pub(crate) fn one_way(clock: &Gd<Object>) -> i64 {
     (number(clock, "_rtt_ms") * 0.0005 * number(clock, "tick_rate") * number(clock, "_pace"))
         .round() as i64
 }
@@ -497,7 +497,7 @@ impl GSSimNetClockHost {
         })
     }
     #[func]
-    fn adopt_tick_rate(rate: i64) {
+    pub(crate) fn adopt_tick_rate(rate: i64) {
         if rate <= 0 {
             return;
         }

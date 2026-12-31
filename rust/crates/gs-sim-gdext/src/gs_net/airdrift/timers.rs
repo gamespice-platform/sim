@@ -56,7 +56,7 @@ fn style(bridge: &Obj, id: &StringName) -> i64 {
     let ids = bridge.get("_style_ids").to::<Array<StringName>>();
     ids.iter_shared().position(|name| name == *id).unwrap_or(0) as i64
 }
-fn timer(bridge: &Obj, id: i64, to: i64) {
+pub(super) fn timer(bridge: &Obj, id: i64, to: i64) {
     let Some(game) = obj(bridge, "game") else {
         return;
     };
@@ -150,6 +150,54 @@ fn reference(w: &mut Writer, data: &AnyDictionary) {
         64,
     );
 }
+pub(super) fn standing(id: i64, data: &AnyDictionary) -> PackedByteArray {
+    let mut w = Writer::new();
+    w.write_varint(id);
+    for which in ["pb", "wr"] {
+        w.write_varint(micros(data.get(which)));
+    }
+    w.write_varint(value(data, "rank"));
+    w.write_varint(value(data, "total"));
+    PackedByteArray::from(w.bytes)
+}
+pub(super) fn stage(id: i64, data: &AnyDictionary) -> PackedByteArray {
+    let mut w = Writer::new();
+    w.write_varint(id);
+    reference(&mut w, data);
+    PackedByteArray::from(w.bytes)
+}
+fn apply(bridge: &mut Obj, game: &Obj, id: i64, state: &Obj) {
+    static BRIDGE: crate::stock::Stock =
+        crate::stock::Stock::new("airdrift_net_bridge.gd", &["_apply_timer"]);
+    if BRIDGE.own(bridge) != 0 {
+        bridge.call("_apply_timer", vslice![id, state]);
+        return;
+    }
+    let Some(mut timer) = player(game, id).and_then(|p| obj(&p, "timer")) else {
+        return;
+    };
+    let Some(clock) = obj(bridge, "net").and_then(|n| obj(&n, "clock")) else {
+        return;
+    };
+    let tick = crate::net_clock_frame::received(&clock) + crate::net_clock_frame::one_way(&clock);
+    let Some(mut factory) = obj(bridge, "_timer_run_type") else {
+        return;
+    };
+    let Ok(mut run) = factory.call("new", &[]).try_to::<Obj>() else {
+        return;
+    };
+    let style = crate::gs_net::arena_join::style(bridge, whole(state, "style_index"));
+    run.set("style_id", &style.to_variant());
+    run.set("tick_interval", &(1. / num(game, "tick_rate")).to_variant());
+    run.set(
+        "ticks",
+        &(tick - whole(state, "start_tick")).max(0).to_variant(),
+    );
+    for name in ["status", "track", "start_offset", "stage"] {
+        run.set(name, &state.get(name));
+    }
+    timer.set("run", &run.to_variant());
+}
 pub(super) fn receive(bridge: &mut Obj, game: &Obj, kind: i64, r: &mut Reader) {
     let id = r.read_varint();
     match kind {
@@ -179,7 +227,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &Obj, kind: i64, r: &mut Reader) {
                 state.set(name, &value.to_variant());
             }
             state.set("start_offset", &offset.to_variant());
-            bridge.call("_apply_timer", &[id.to_variant(), state.to_variant()]);
+            apply(bridge, game, id, &state);
         }
         6 => {
             read_open(r, 4);
@@ -241,6 +289,13 @@ pub(super) fn receive(bridge: &mut Obj, game: &Obj, kind: i64, r: &mut Reader) {
 #[godot_api(secondary)]
 impl GSSimAirdriftNet {
     #[func(gd_self)]
+    fn _apply_timer(this: Gd<Self>, session_id: i64, state: Obj) {
+        let mut bridge = this.upcast::<Object>();
+        if let Some(game) = obj(&bridge, "game") {
+            apply(&mut bridge, &game, session_id, &state);
+        }
+    }
+    #[func(gd_self)]
     fn _send_timer(this: Gd<Self>, session_id: i64, #[opt(default = 0)] to_peer: i64) {
         timer(&this.upcast(), session_id, to_peer);
     }
@@ -278,33 +333,13 @@ impl GSSimAirdriftNet {
     fn _on_stage_reference_changed(this: Gd<Self>, id: StringName, data: AnyDictionary) {
         let bridge = this.upcast::<Object>();
         let id = session(&id);
-        let mut w = Writer::new();
-        w.write_varint(id);
-        reference(&mut w, &data);
-        tell(
-            &bridge,
-            peer(&bridge, id),
-            21,
-            &PackedByteArray::from(w.bytes.as_slice()),
-        );
+        tell(&bridge, peer(&bridge, id), 21, &stage(id, &data));
     }
     #[func(gd_self)]
     fn _on_standing_changed(this: Gd<Self>, id: StringName, data: AnyDictionary) {
         let bridge = this.upcast::<Object>();
         let id = session(&id);
-        let mut w = Writer::new();
-        w.write_varint(id);
-        for which in ["pb", "wr"] {
-            w.write_varint(micros(data.get(which)));
-        }
-        w.write_varint(value(&data, "rank"));
-        w.write_varint(value(&data, "total"));
-        tell(
-            &bridge,
-            peer(&bridge, id),
-            13,
-            &PackedByteArray::from(w.bytes.as_slice()),
-        );
+        tell(&bridge, peer(&bridge, id), 13, &standing(id, &data));
     }
     #[func(gd_self)]
     fn _on_announced(this: Gd<Self>, id: StringName, text: GString, everyone: bool) {

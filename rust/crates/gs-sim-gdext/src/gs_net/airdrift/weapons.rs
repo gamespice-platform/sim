@@ -121,8 +121,40 @@ fn sink(host: &Obj, peer: i64, kind: i64, body: PackedByteArray) {
     }
 }
 
+pub(super) fn snapshot(host: &Obj, peer: i64, layer: Option<Obj>) {
+    let Some(mut drops) = layer.and_then(|layer| obj(&layer, "drops")) else {
+        return;
+    };
+    static STOCK: crate::stock::Stock =
+        crate::stock::Stock::new("gs_weapon_drops.gd", &["snapshot"]);
+    let rows = if STOCK.extends(&drops) && STOCK.own(&drops) == 0 {
+        crate::weapon_ticks::mirror::snapshot(&mut drops)
+    } else {
+        drops.call("snapshot", &[]).to::<Array<VarDictionary>>()
+    };
+    for row in rows.iter_shared() {
+        sink(
+            host,
+            peer,
+            26,
+            body(
+                &row.at("state").to(),
+                row.at("id").to(),
+                row.at("at").to(),
+                Vector3::ZERO,
+                row.at("life").to(),
+                row.at("rest").booleanize(),
+            ),
+        );
+    }
+}
 #[godot_api]
 impl GSSimAirdriftWeaponNet {
+    #[func(gd_self)]
+    fn send_snapshot(this: Gd<Self>, peer_id: i64, layer: Option<Obj>) {
+        snapshot(&this.upcast(), peer_id, layer)
+    }
+
     #[func]
     fn apply(
         &self,

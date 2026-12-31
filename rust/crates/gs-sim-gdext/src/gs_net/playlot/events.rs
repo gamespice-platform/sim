@@ -189,6 +189,9 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
         return true;
     };
     match kind {
+        0 | 1 | 2 | 3 | 7 | 20 | 21 | 24 | 25 => {
+            super::joins::event(&mut bridge, &mut game, kind, r)
+        }
         4 | 5 => super::props::receive(&mut bridge, kind, r),
         6 => {
             let id = r.read_varint();
@@ -272,19 +275,7 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
                 game.emit_signal("prop_shattered", &[at.to_variant(), material.to_variant()]);
             }
         }
-        30 => {
-            let movement = Vector3::new(
-                r.read_float32() as f32,
-                r.read_float32() as f32,
-                r.read_float32() as f32,
-            );
-            if (1.0..=30.0).contains(&movement.x)
-                && (0.2..=5.0).contains(&movement.y)
-                && (2.0..=60.0).contains(&movement.z)
-            {
-                bridge.call("_adopt_movement", &[movement.to_variant()]);
-            }
-        }
+        30 => super::joins::movement(&mut bridge, &mut game, r),
         _ => return false,
     }
     true
