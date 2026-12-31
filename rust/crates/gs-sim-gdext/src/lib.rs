@@ -705,6 +705,7 @@ mod frame_tree;
 #[cfg(feature = "volumes")]
 mod map_bombs;
 mod map_clock;
+mod map_prop_batch;
 #[cfg(feature = "movers")]
 mod map_io;
 #[cfg(feature = "movers")]
@@ -1000,6 +1001,8 @@ mod surf_book;
 mod surf_cache;
 #[cfg(all(feature = "motor", feature = "surf_cache"))]
 mod surf_pilot;
+#[cfg(all(feature="motor",feature="surf_cache"))]
+mod surf_sim;
 #[cfg(any(feature = "surf_cache", feature = "present"))]
 mod surf_ride;
 #[cfg(feature = "survivors")]

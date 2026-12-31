@@ -444,3 +444,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 439 | Move weapon selection, reloads, fire selectors and ammo spending to Rust. |
 | 440 | Run FPS controller ticks, crouch, noclip, modifier expiry, custom movement and deferred batch rows in Rust. |
 | 441 | Move replicated value codecs, quantisation, prediction checks and snapshot gathering to Rust. |
+| 442 | Use native map prop collection, chunking, instancing and static mesh merging. |
