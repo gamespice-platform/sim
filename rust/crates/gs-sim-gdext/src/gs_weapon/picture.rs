@@ -39,8 +39,6 @@ names!(Keys {
     _reload_started,
     _reload_ticks,
     _charge_started,
-    _weapon_shown,
-    _show_fitting,
     // the models
     rig_told,
     _seq_ran,
@@ -214,7 +212,7 @@ impl GSSimRigPicture {
             if aw {
                 aw_view::weapon_shown(&mut rig, id.clone(), def.cloned());
             } else {
-                rig.call(&k._weapon_shown, &vslice![id, def.cloned()]);
+                super::zee::shown(&mut rig, id.clone(), def.cloned());
             }
             view = held::<Object>(&rig, &k._view);
         }
@@ -251,7 +249,7 @@ impl GSSimRigPicture {
             if aw {
                 aw_view::show_fitting(&mut rig, arsenal);
             } else {
-                rig.call(&k._show_fitting, &[]);
+                super::zee::show_fit(&mut rig, arsenal);
             }
         }
         if !read::<bool>(&rig, &k._fx_origin_known) {
@@ -365,7 +363,11 @@ impl GSSimRigPicture {
         if self.rounds.get().is_some_and(|was| now > was)
             && let Some(fx) = fx
         {
-            let at = aw_view::listen(rig);
+            let at = if aw {
+                aw_view::listen(rig)
+            } else {
+                super::zee::listen(rig)
+            };
             if aw {
                 if let Ok(mut node) = fx.clone().try_cast::<Node3D>() {
                     super::sounds::play(
@@ -468,7 +470,11 @@ fn tell_view(
         if aw {
             view.call(&k.on_charge, &[fraction, strain]);
         } else {
-            view.call(&k.on_charge, &[fraction]);
+            if super::zee::view(view, 8) {
+                super::zee::charge(view, now.charge[0], false);
+            } else {
+                view.call(&k.on_charge, &[fraction]);
+            }
         }
     }
 }
@@ -478,7 +484,11 @@ fn deploy_script(view: &mut Gd<Object>, now: &View, aw: bool, k: &Keys) {
     if aw {
         view.call(&k.on_deploy, &[fraction, per_tick]);
     } else {
-        view.call(&k.on_deploy, &[fraction]);
+        if super::zee::view(view, 2) {
+            super::zee::deploy(view, now.deploy[0]);
+        } else {
+            view.call(&k.on_deploy, &[fraction]);
+        }
     }
 }
 
@@ -487,7 +497,11 @@ fn reload_script(view: &mut Gd<Object>, now: &View, aw: bool, k: &Keys) {
     if aw {
         view.call(&k.on_reload, &[fraction, per_tick, now.rounds.to_variant()]);
     } else {
-        view.call(&k.on_reload, &[fraction]);
+        if super::zee::view(view, 4) {
+            super::zee::reload(view, now.reload[0]);
+        } else {
+            view.call(&k.on_reload, &[fraction]);
+        }
     }
 }
 
@@ -509,7 +523,9 @@ fn tell_world(world: &mut Gd<Object>, now: World, was: Option<World>, aw: bool, 
     }
     if was.is_none_or(|w| w.switching != now.switching) {
         #[cfg(feature = "world_hold")]
-        if aw && !aw_view::world_owns(world, aw_view::SWITCH) {
+        if super::zee::world(world, 2) {
+            super::zee::switching(world, now.switching);
+        } else if aw && !aw_view::world_owns(world, aw_view::SWITCH) {
             aw_view::switching(world, now.switching);
         } else {
             world.call(&k.on_switching, &[now.switching.to_variant()]);
@@ -519,7 +535,9 @@ fn tell_world(world: &mut Gd<Object>, now: World, was: Option<World>, aw: bool, 
     }
     if was.is_none_or(|w| w.reloading != now.reloading) {
         #[cfg(feature = "world_hold")]
-        if aw && !aw_view::world_owns(world, aw_view::WORLD_RELOAD) {
+        if super::zee::world(world, 4) {
+            super::zee::reloading(world, now.reloading);
+        } else if aw && !aw_view::world_owns(world, aw_view::WORLD_RELOAD) {
             aw_view::reloading(world, now.reloading);
         } else {
             world.call(&k.on_reloading, &[now.reloading.to_variant()]);

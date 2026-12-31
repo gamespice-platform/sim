@@ -51,7 +51,6 @@ names!(ViewNames {
     aim_time,
     model_forward,
     // The pose.
-    set_reload_release,
     pose_aim = "_aim",
     pose_sprint = "_sprint",
     pivot,
@@ -447,10 +446,7 @@ fn release(view: &mut Gd<Node3D>, delta: f64, k: &ViewNames) {
     write(view, &k.release, left);
     if let Some(mut pose) = held::<Object>(view, &k.pose) {
         let at: f64 = read(view, &k.release_at);
-        pose.call(
-            &k.set_reload_release,
-            &[at.to_variant(), ease(left).to_variant()],
-        );
+        crate::gs_weapon::zee::release(&mut pose, at, ease(left));
     }
     if left <= 0.0
         && read::<f64>(view, &k.reload_fraction) <= 0.0

@@ -56,7 +56,7 @@ impl GSSimZeeMagazine {
     /// Places the view's separate magazine at `f` of the reload. `rest` is where it is seated, `own` the gun model's
     /// own magazine, which the separate one stands in for only while it is out of the gun.
     #[func]
-    fn place(view: Gd<Node3D>, f: f64, rest: Transform3D, own: Option<Gd<Node3D>>) {
+    pub(crate) fn place(view: Gd<Node3D>, f: f64, rest: Transform3D, own: Option<Gd<Node3D>>) {
         crate::calls::hit("GSSimZeeMagazine.place");
         KEYS.with(|k| {
             let (Some(art), Some(mut magazine)) = (

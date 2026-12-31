@@ -546,3 +546,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 541 | Emit Zombie Zone combat, hazard, map audio, loot and survival signals natively. |
 | 542 | Keep Zombie Zone player and bot map movement and water queries native. |
 | 543 | Route round, possession, pickup, hazard and barricade envelopes natively. |
+| 544 | Move Zee rig art, reload, fitting, magazine and snapshot presentation into Rust. |

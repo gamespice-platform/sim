@@ -159,7 +159,7 @@ impl GSSimReloadSequence {
     /// [`Self::show`] for a view model without a bolt to draw (`ZeeViewModel`), whose gun may have a magazine node of
     /// its own (`_own_magazine`) beside the carried parts: that one, when there is one, is the seated magazine.
     #[func]
-    fn show_plain(&self, mut view: Gd<Node3D>, f: f64) {
+    pub(crate) fn show_plain(&self, mut view: Gd<Node3D>, f: f64) {
         crate::calls::hit("GSSimReloadSequence.show_plain");
         KEYS.with(|k| {
             let (Some(art), Some(seq), Some(holder)) = (

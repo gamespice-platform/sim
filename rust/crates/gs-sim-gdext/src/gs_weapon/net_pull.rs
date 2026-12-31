@@ -299,10 +299,12 @@ impl GSSimWeaponPull {
                 #[cfg(not(feature = "world_hold"))]
                 let stock_switch = false;
                 #[cfg(feature = "world_hold")]
-                if stock_switch {
+                if super::zee::world(&model, 2) {
+                    super::zee::switching(&mut model, switching);
+                } else if stock_switch {
                     super::aw_view::switching(&mut model, switching)
                 }
-                if !stock_switch {
+                if !stock_switch && !super::zee::world(&model, 2) {
                     model.call(&k.on_switching, &[switching.to_variant()]);
                 }
                 let reloading = read::<bool>(&source, &k.net_reloading);
@@ -312,10 +314,12 @@ impl GSSimWeaponPull {
                 #[cfg(not(feature = "world_hold"))]
                 let stock_reload = false;
                 #[cfg(feature = "world_hold")]
-                if stock_reload {
+                if super::zee::world(&model, 4) {
+                    super::zee::reloading(&mut model, reloading);
+                } else if stock_reload {
                     super::aw_view::reloading(&mut model, reloading)
                 }
-                if !stock_reload {
+                if !stock_reload && !super::zee::world(&model, 4) {
                     model.call(&k.on_reloading, &[reloading.to_variant()]);
                 }
                 // Before on_fired, so the world model still knows the draw the shot released.
@@ -338,14 +342,18 @@ impl GSSimWeaponPull {
                         0
                     };
                     let guard = guards && read::<bool>(&source, &k.net_guard);
-                    model.call(
-                        &k.on_held,
-                        &[
-                            guard.to_variant(),
-                            (draw as f64 / draw_max).to_variant(),
-                            swing.to_variant(),
-                        ],
-                    );
+                    if super::zee::world(&model, 16) {
+                        super::zee::held(&mut model, guard, draw as f64 / draw_max, swing);
+                    } else {
+                        model.call(
+                            &k.on_held,
+                            &[
+                                guard.to_variant(),
+                                (draw as f64 / draw_max).to_variant(),
+                                swing.to_variant(),
+                            ],
+                        );
+                    }
                 }
                 if declares(&source, &k.net_fitted) {
                     let fitted = read::<i64>(&source, &k.net_fitted);

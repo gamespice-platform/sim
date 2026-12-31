@@ -276,7 +276,7 @@ impl GSSimZeePose {
 
     /// A shot's kick; `side` below zero turns it the other way.
     #[func]
-    fn punch(&mut self, pose: Gd<RefCounted>, recoil: Vector2, side: f64) {
+    pub(crate) fn punch(&mut self, pose: Gd<RefCounted>, recoil: Vector2, side: f64) {
         crate::calls::hit("GSSimZeePose.punch");
         let Some(tunables) = self.tunables(&pose) else {
             return;
@@ -313,7 +313,7 @@ impl GSSimZeePose {
 
     /// A swing or a throw begins; fewer than two keys is no move.
     #[func]
-    fn act(&mut self, keys: VarArray, seconds: f64) {
+    pub(crate) fn act(&mut self, keys: VarArray, seconds: f64) {
         crate::calls::hit("GSSimZeePose.act");
         let keys = keys_of(&keys);
         if keys.len() >= 2 {
@@ -336,7 +336,7 @@ impl GSSimZeePose {
     }
 
     #[func]
-    fn cancel_inspect(&mut self) {
+    pub(crate) fn cancel_inspect(&mut self) {
         crate::calls::hit("GSSimZeePose.cancel_inspect");
         self.pose.cancel_inspect();
     }

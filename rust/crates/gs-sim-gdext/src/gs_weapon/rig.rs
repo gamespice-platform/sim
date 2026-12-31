@@ -270,12 +270,14 @@ impl<'a> Rig<'a> {
 
     /// Whether the sprint carry's turn is the stock table's, so the tick needs no script call for it.
     pub(super) fn stock_sprint_rotation(&self) -> bool {
-        self.aw && self.own & SPRINT_ROTATION == 0
+        self.own & SPRINT_ROTATION == 0
     }
 
     /// The bookkeeping of a tick that cannot aim, before the arsenal's step.
     pub(super) fn before(&mut self, tick: i64) {
-        if held::<Object>(&self.me, &self.k._view).is_some() {
+        if (self.aw || self.own & SHOW_SPRINT != 0)
+            && held::<Object>(&self.me, &self.k._view).is_some()
+        {
             if self.own & SHOW_SPRINT == 0 {
                 super::rig_hooks::sprint(&self.me);
             } else {
@@ -317,7 +319,7 @@ impl<'a> Rig<'a> {
 
     /// What a use or a bash leaves behind for the picture and the reload clock.
     pub(super) fn record(&mut self, outcome: &Gd<Object>) {
-        if self.aw && self.own & RECORD_USE == 0 {
+        if (self.aw || super::zee::rig(&self.me)) && self.own & RECORD_USE == 0 {
             super::record::record(&mut self.me, &self.a, outcome);
         } else {
             self.me.call(&self.k._record_use, &[outcome.to_variant()]);

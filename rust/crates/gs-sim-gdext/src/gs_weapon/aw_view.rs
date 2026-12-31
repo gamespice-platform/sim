@@ -247,7 +247,7 @@ pub(super) fn charge(view: &mut Obj, fraction: f64, strain: f64) {
 }
 
 #[cfg(feature = "world_hold")]
-fn charge_fx(mut fx: Gd<Node3D>, fraction: f64) {
+pub(super) fn charge_fx(mut fx: Gd<Node3D>, fraction: f64) {
     use crate::weapon_fx::charge::GSSimChargeFx;
     let Ok(mut ball) = fx.get("_drawn").try_to::<Gd<GSSimChargeFx>>() else {
         return;
@@ -318,6 +318,10 @@ pub(crate) fn inspect(world: &mut Obj, fraction: f64) {
 }
 
 pub(crate) fn world_charge(world: &mut Obj, fraction: f64) {
+    if super::zee::world(world, 8) {
+        super::zee::charge(world, fraction, true);
+        return;
+    }
     #[cfg(feature = "world_hold")]
     if !world_owns(world, 8) {
         if let Ok(fx) = world.get("_charge_fx").try_to::<Gd<Node3D>>() {
@@ -516,6 +520,10 @@ fn carry(world: &mut Obj) {
 
 #[cfg(feature = "world_hold")]
 pub(crate) fn switching(world: &mut Obj, on: bool) {
+    if super::zee::world(world, 2) {
+        super::zee::switching(world, on);
+        return;
+    }
     world.set("_switching", &on.to_variant());
     carry(world);
     if world.get("hide_while_switching").booleanize() {
@@ -559,6 +567,10 @@ pub(crate) fn model_definition(world: &Obj) -> Option<Obj> {
 }
 
 pub(crate) fn model_fitting(world: &mut Obj, code: i64) {
+    if super::zee::world(world, 32) {
+        super::zee::fitted(world, code);
+        return;
+    }
     if world_owns(world, 16) {
         world.call("on_fitted", &vslice![code]);
         return;
@@ -585,6 +597,10 @@ pub(super) fn stock_model_fitting(world: &mut Obj, code: i64) {
 
 #[cfg(feature = "world_hold")]
 pub(crate) fn reloading(world: &mut Obj, on: bool) {
+    if super::zee::world(world, 4) {
+        super::zee::reloading(world, on);
+        return;
+    }
     use crate::world_awake::GSSimWorldAwake;
     let Ok(mut model) = world.clone().try_cast::<Node3D>() else {
         return;
