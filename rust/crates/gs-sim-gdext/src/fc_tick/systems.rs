@@ -11,10 +11,16 @@ use super::world::GSSimFcWorld;
 use super::{float, horde, int, object, path, who};
 use crate::fc_prop_guns::GSSimFcPropGuns;
 use crate::roster_reads::GSSimRosterReads;
+use crate::spectate::GSSimSpectate;
 use crate::stock::Stock;
 
 static PROJECTILES: Stock = Stock::new("fc_projectiles.gd", &["tick"]);
 /// The prop spawner's `advance` is a clock and nothing else.
+static SPECTATE: Stock = Stock::new(
+    "fc_spectate.gd",
+    &["advance_live", "advance", "_current_tick"],
+);
+static SPECTATORS: Stock = Stock::new("gs_spectator_manager.gd", &["advance"]);
 static SPAWNER: Stock = Stock::new("gs_prop_spawner.gd", &["advance"]);
 static MAP_IO: Stock = Stock::new("fc_map_io.gd", &["bodies"]);
 static PROPS: Stock = Stock::new("fc_props.gd", &["tick"]);
@@ -294,7 +300,22 @@ pub(super) fn spectate(spectate: &mut Gd<Object>, delta: f64) {
     if own_tick(spectate, &[delta.to_variant()]) {
         return;
     }
-    spectate.call("advance_live", &[]);
+    let walk = object(spectate, "manager").and_then(|manager| {
+        let native = object(&manager, "native")?;
+        let walk = native.get("_walk").try_to::<Gd<GSSimSpectate>>().ok()?;
+        (SPECTATORS.own(&manager) == 0).then_some((walk, manager))
+    });
+    match (walk, object(spectate, "game")) {
+        (Some((walk, manager)), Some(mut game))
+            if SPECTATE.own(spectate) == 0 && SPECTATE.extends(spectate) =>
+        {
+            let tick = who::tick(&mut game);
+            GSSimSpectate::advance(walk, manager, tick);
+        }
+        _ => {
+            spectate.call("advance_live", &[]);
+        }
+    }
 }
 
 /// Spawn protection and the roster's reconnect windows. Respawn timers are gs-match's.

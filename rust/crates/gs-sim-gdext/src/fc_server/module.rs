@@ -5,12 +5,14 @@
 use std::cell::{Cell, RefCell};
 
 use godot::builtin::AnyDictionary;
-use godot::classes::Performance;
 use godot::classes::performance::Monitor;
+use godot::classes::{Performance, Time};
 use godot::prelude::*;
 
+use crate::deadlines::GSSimDeadlines;
 use crate::fc_tick::probe::Probe;
 use crate::fc_tick::{float, global, int, object, path};
+use crate::stock::Stock;
 
 const CHECK_SEC: f64 = 1.0;
 
@@ -25,6 +27,31 @@ const SHOT_FALLBACKS: [&str; 8] = [
     "refused_ease",
     "late_dropped",
 ];
+
+static ROSTER: Stock = Stock::new("gs_game_roster.gd", &["poll_loading", "_now"]);
+
+/// `GSGameRoster.poll_loading`: the loading seats that are due by the roster's clock.
+fn poll_loading(mut roster: Gd<Object>) {
+    let due = roster.get("_due").try_to::<Gd<GSSimDeadlines>>();
+    let loading = roster.get("_loading").try_to::<VarDictionary>();
+    if ROSTER.own(&roster) != 0 || !ROSTER.extends(&roster) {
+        roster.call("poll_loading", &[]);
+        return;
+    }
+    let (Ok(due), Ok(loading)) = (due, loading) else {
+        roster.call("poll_loading", &[]);
+        return;
+    };
+    if loading.is_empty() {
+        return;
+    }
+    let clock = roster.get("now_fn").try_to::<Callable>();
+    let now = match clock {
+        Ok(clock) if clock.is_valid() => int(&clock.call(&[])),
+        _ => Time::singleton().get_ticks_msec() as i64,
+    };
+    GSSimDeadlines::poll(due, roster, loading, now);
+}
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -122,8 +149,8 @@ impl GSSimFcServerModule {
     }
 
     fn run(&self, module: &mut Gd<Object>, delta: f64) -> Option<()> {
-        if let Some(mut loading) = object(module, "loading") {
-            loading.call("poll_loading", &[]);
+        if let Some(loading) = object(module, "loading") {
+            poll_loading(loading);
         }
         let mut bridge = object(module, "bridge")?;
         let tick = module.get("_tick");

@@ -1,11 +1,31 @@
 //! The game tick's walks: the jail button, posted shots, the round freeze, the map's hurt and locker pulses, warmup
 //! respawns and the roster lists.
 
-use godot::builtin::AnyArray;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 
 use super::probe::Probe;
 use super::{alive, as_object, float, int, object, path, player, vec3};
+use crate::stock::Stock;
+
+static JAIL: Stock = Stock::new("fc_jail.gd", &["button_box"]);
+
+/// `fc_jail.gd`'s `button_box`: the pit that holds the button, the last one while none is named.
+fn button_box(jail: &mut Gd<Object>) -> Option<Aabb> {
+    if JAIL.own(jail) != 0 || !JAIL.extends(jail) {
+        return jail.call("button_box", &[]).try_to().ok();
+    }
+    let pits = jail.get("_pits").try_to::<AnyArray>().ok()?;
+    let index = int(&jail.get("button_index"));
+    let index = if index < 0 {
+        index + pits.len() as i64
+    } else {
+        index
+    };
+    let pit = pits.get(usize::try_from(index).ok()?)?;
+    let pit = pit.try_to::<AnyDictionary>().ok()?;
+    pit.get("box")?.try_to().ok()
+}
 
 /// Fatal Contact's game tick.
 #[derive(GodotClass)]
@@ -24,8 +44,7 @@ impl GSSimFcTickGame {
         tick: i64,
     ) -> i64 {
         crate::calls::hit("GSSimFcTickGame.sweep_jail");
-        let area = jail.call("button_box", &[]);
-        let Ok(area) = area.try_to::<Aabb>() else {
+        let Some(area) = button_box(&mut jail) else {
             return -1;
         };
         let near = crate::fc_server::near::in_box(&table, area);

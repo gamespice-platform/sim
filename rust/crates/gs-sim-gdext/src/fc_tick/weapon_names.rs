@@ -19,7 +19,11 @@ impl GSSimFcWeaponNames {
     #[func]
     fn ids(&self, mut roles: Gd<Object>, mut art: Gd<Object>) -> VarDictionary {
         crate::calls::hit("GSSimFcWeaponNames.ids");
-        roles.call("ensure", &[]);
+        let packs = super::object(&roles, "Packs");
+        let fresh = packs.is_some_and(|packs| !packs.get("stale").booleanize());
+        if !fresh || !roles.get("_scanned").booleanize() {
+            roles.call("ensure", &[]);
+        }
         let generation = int(&roles.get("generation"));
         if generation != self.generation.get() || self.ids.borrow().is_empty() {
             let mut ids = VarDictionary::new();

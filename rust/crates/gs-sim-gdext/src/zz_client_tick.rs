@@ -352,7 +352,7 @@ fn correct(player: &mut Obj, magazine: i64, reserve: i64, slot: i64, busy: bool)
         return changed;
     }
     if crate::held_slot::reserve(&arsenal, &kind).unwrap_or(0) != reserve
-        && let Some(mut ammo) = crate::zz_tick::as_obj(&arsenal.call("ammo", &[]))
+        && let Some(mut ammo) = obj(&arsenal, "_ammo")
     {
         ammo.call("set_count", &[kind, reserve.to_variant()]);
         changed = true;

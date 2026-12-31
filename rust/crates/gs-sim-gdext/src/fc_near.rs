@@ -3,8 +3,8 @@
 
 use godot::builtin::AnyDictionary;
 use godot::classes::{
-    AnimatableBody3D, Node, Node3D, PhysicsDirectSpaceState3D, PhysicsShapeQueryParameters3D,
-    RigidBody3D, SphereShape3D, StaticBody3D,
+    AnimatableBody3D, AudioStreamPlayer3D, Node, Node3D, PhysicsDirectSpaceState3D,
+    PhysicsShapeQueryParameters3D, RigidBody3D, SphereShape3D, StaticBody3D,
 };
 use godot::prelude::*;
 
@@ -17,6 +17,11 @@ const NEAR_MAX: i32 = 32;
 static WORLD: Stock = Stock::new("gs_fps_physics_body.gd", &["set_trace_world"]);
 static HULL: Stock = Stock::new("gs_fps_hull_body.gd", &[]);
 static PLAYER: Stock = Stock::new("fc_player.gd", &["is_alive"]);
+static VOICE: Stock = Stock::new(
+    "gs_voice_manager.gd",
+    &["active_speakers", "set_speaker_position"],
+);
+static SINK: Stock = Stock::new("gs_voice_sink_player.gd", &["set_position"]);
 
 names!(Keys {
     controller, body, inner, state, _f, tunables, stand_height, collision_mask, pass_out_mask, exclude,
@@ -267,6 +272,36 @@ pub(crate) fn on_stride(
     rows
 }
 
+/// Where player `id` of `players` stands.
+fn stands(players: &AnyDictionary, id: i64) -> Option<Vector3> {
+    let player = players.get(id)?.try_to::<Gd<Object>>().ok()?;
+    KEYS.with(|k| {
+        let state = held::<Object>(&held::<Object>(&player, &k.controller)?, &k.state)?;
+        let f: PackedFloat64Array = read(&state, &k._f);
+        let [x, y, z, ..] = *f.as_slice() else {
+            return None;
+        };
+        Some(Vector3::new(x as f32, y as f32, z as f32))
+    })
+}
+
+/// `GSVoiceSinkPlayer.set_position`; a sink of another class has no place in the world.
+fn place_sink(sink: &Variant, at: Vector3) {
+    let Ok(mut sink) = sink.try_to::<Gd<Object>>() else {
+        return;
+    };
+    if !SINK.extends(&sink) {
+        return;
+    }
+    if SINK.own(&sink) != 0 {
+        sink.call("set_position", &[at.to_variant()]);
+        return;
+    }
+    if let Ok(mut player) = sink.get("_player").try_to::<Gd<AudioStreamPlayer3D>>() {
+        player.set_global_position(at);
+    }
+}
+
 /// Where the people talking stand.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -278,25 +313,27 @@ impl GSSimFcRows {
     #[func]
     fn place_speakers(&self, mut voice: Gd<Object>, players: AnyDictionary) {
         crate::calls::hit("GSSimFcRows.place_speakers");
+        let stock = VOICE.own(&voice) == 0 && VOICE.extends(&voice);
+        if stock && let Ok(rows) = voice.get("_speakers").try_to::<AnyDictionary>() {
+            for (id, row) in rows.iter_shared() {
+                let row = row.try_to::<AnyDictionary>();
+                let (Ok(id), Ok(row)) = (id.try_to::<i64>(), row) else {
+                    continue;
+                };
+                if row.get("speaking").is_some_and(|on| on.booleanize())
+                    && let Some(at) = stands(&players, id)
+                {
+                    place_sink(&row.get("sink").unwrap_or_default(), at);
+                }
+            }
+            return;
+        }
         let speaking = voice.call("active_speakers", &[]);
         let Ok(speaking) = speaking.try_to::<PackedInt64Array>() else {
             return;
         };
         for &id in speaking.as_slice() {
-            let player = players
-                .get(&id.to_variant())
-                .and_then(|p| p.try_to::<Gd<Object>>().ok());
-            let at = player.and_then(|p| {
-                KEYS.with(|k| {
-                    let state = held::<Object>(&held::<Object>(&p, &k.controller)?, &k.state)?;
-                    let f: PackedFloat64Array = read(&state, &k._f);
-                    let [x, y, z, ..] = *f.as_slice() else {
-                        return None;
-                    };
-                    Some(Vector3::new(x as f32, y as f32, z as f32))
-                })
-            });
-            if let Some(at) = at {
+            if let Some(at) = stands(&players, id) {
                 voice.call("set_speaker_position", &[id.to_variant(), at.to_variant()]);
             }
         }

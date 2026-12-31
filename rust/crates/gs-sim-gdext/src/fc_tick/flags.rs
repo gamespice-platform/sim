@@ -15,6 +15,9 @@ const DROPPED: i64 = 2;
 
 static CTF: Stock = Stock::new("gs_objective_ctf.gd", &["flags"]);
 static SET: Stock = Stock::new("gs_objective_set.gd", &["flags"]);
+static GLASS_TRACE: Stock = Stock::new("fc_glass_trace.gd", &["flag_flight"]);
+/// The one glass rule the flight knows; a game's own keeps the flag where it was let go.
+const GLASS_SIGHT: &str = "/gs_map_glass_sight.gd";
 static FLAG: Stock = Stock::new("gs_objective_flag.gd", &["home_team"]);
 
 /// The flags in play: the set's own list while it is current.
@@ -42,8 +45,45 @@ fn home_team(flag: &mut Gd<Object>) -> Variant {
         .to_variant()
 }
 
+/// `fc_glass_trace.gd`'s flight, bound to this tick's space, shots' mask and jail cell. The script makes it once.
+fn glass_flight(trace: &mut Gd<Object>, ball: &PackedFloat64Array) -> Option<Gd<Object>> {
+    let world = as_object(&trace.get("_world"))?;
+    if trace.get("_flight_missing").booleanize() {
+        return None;
+    }
+    let glass = as_object(&trace.get("glass"));
+    if let Some(glass) = &glass {
+        let script = glass.get_script()?;
+        if !script.get_path().to_string().ends_with(GLASS_SIGHT) {
+            return None;
+        }
+    }
+    let Ok(mut flight) = trace.get("_flight").try_to::<Gd<GSSimFlagFlight>>() else {
+        return as_object(&trace.call("flag_flight", &[ball.to_variant()]));
+    };
+    let space = world.get("direct_space_state").try_to().ok()?;
+    let mask = int(&trace.get("collision_mask")) as u32;
+    let exclude = trace.get("exclude_rids").try_to().unwrap_or_default();
+    let mut bound = flight.bind_mut();
+    bound.begin(space, mask, exclude);
+    if let Some(glass) = glass {
+        bound.cell(
+            int(&glass.get("glass_mask")) as u32,
+            int(&glass.get("world_mask")) as u32,
+            vec3(&glass.get("centre")),
+            float(&glass.get("radius")),
+            glass.get("block_shots").booleanize(),
+        );
+    }
+    drop(bound);
+    Some(flight.upcast())
+}
+
 /// The flags' flight for this tick: the trace's own (`fc_glass_trace.gd`), else one over a `GSTraceFlat`.
 fn flight_of(trace: &mut Gd<Object>, ball: &PackedFloat64Array) -> Option<Gd<Object>> {
+    if GLASS_TRACE.extends(trace) && GLASS_TRACE.own(trace) == 0 {
+        return glass_flight(trace, ball);
+    }
     if trace.has_method("flag_flight") {
         return as_object(&trace.call("flag_flight", &[ball.to_variant()]));
     }

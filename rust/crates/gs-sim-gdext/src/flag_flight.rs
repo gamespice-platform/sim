@@ -37,7 +37,12 @@ impl GSSimFlagFlight {
 
     /// Binds this tick's flights: the map's [param space], the shots' [param mask] and [param exclude].
     #[func]
-    fn begin(&mut self, space: Gd<PhysicsDirectSpaceState3D>, mask: u32, exclude: Array<Rid>) {
+    pub(crate) fn begin(
+        &mut self,
+        space: Gd<PhysicsDirectSpaceState3D>,
+        mask: u32,
+        exclude: Array<Rid>,
+    ) {
         crate::calls::hit("GSSimFlagFlight.begin");
         let query = self.query.get_or_insert_with(|| {
             let mut q = PhysicsRayQueryParameters3D::new_gd();
@@ -55,7 +60,7 @@ impl GSSimFlagFlight {
 
     /// The jail cell of this [method begin], as [method GSSimSpawnSight.cell].
     #[func]
-    fn cell(
+    pub(crate) fn cell(
         &mut self,
         glass_mask: u32,
         world_mask: u32,

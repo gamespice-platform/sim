@@ -1,10 +1,13 @@
 //! The end of the server's tick: what follows the players and their shots, in the game's order. The systems are in
 //! systems.rs and horde.rs; the order, the match and the motor batch's close are here.
 
+use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 use super::probe::Probe;
 use super::{activity, falls_air, float, horde, int, object, systems};
+use crate::stat_tally::GSSimStatTally;
+use crate::stock::Stock;
 
 pub(super) fn run(
     walks: &super::game::GSSimFcTickGame,
@@ -129,6 +132,42 @@ fn pulses(walks: &super::game::GSSimFcTickGame, game: &Gd<Object>, noclip: i64) 
     }
 }
 
+static STATS: Stock = Stock::new("gs_stats_tracker.gd", &["apply_pending"]);
+
+/// `GSStatsTracker.apply_pending`: every counter that changed is told of once, to whoever listens.
+fn apply_pending(stats: &mut Gd<Object>) {
+    if STATS.own(stats) != 0 || !STATS.extends(stats) {
+        stats.call("apply_pending", &[]);
+        return;
+    }
+    let Some(tally) = object(stats, "_tally") else {
+        return;
+    };
+    let Ok(mut sums) = tally.get("sim").try_to::<Gd<GSSimStatTally>>() else {
+        return;
+    };
+    let fresh = sums.bind_mut().fresh();
+    let recorded = Signal::from_object_signal(stats, "recorded");
+    if fresh.is_empty() || recorded.connections().is_empty() {
+        return;
+    }
+    let (Ok(players), Ok(names)) = (
+        tally.get("_players").try_to::<AnyArray>(),
+        tally.get("_names").try_to::<PackedStringArray>(),
+    ) else {
+        return;
+    };
+    for row in fresh.as_slice().chunks_exact(3) {
+        let player = players.get(row[0] as usize);
+        let name = names.get(row[1] as usize);
+        let (Some(player), Some(name)) = (player, name) else {
+            continue;
+        };
+        let name = StringName::from(&name).to_variant();
+        recorded.emit(&[player, name, row[2].to_variant()]);
+    }
+}
+
 /// The match's clock and win check run last of the game's rules, then the held stats and the recordings.
 fn rest(probe: &mut Probe, game: &Gd<Object>, tick: &Variant, dt: &[Variant]) {
     if let Some(matched) = object(game, "match_node") {
@@ -144,7 +183,7 @@ fn rest(probe: &mut Probe, game: &Gd<Object>, tick: &Variant, dt: &[Variant]) {
         && let Some(mut stats) = object(&progress, "stats")
     {
         let lap = probe.lap_start();
-        stats.call("apply_pending", &[]);
+        apply_pending(&mut stats);
         probe.lap("st_apply", lap);
     }
     if let Some(rides) = object(game, "surf_rides")

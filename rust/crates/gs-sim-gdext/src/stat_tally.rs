@@ -171,7 +171,7 @@ impl GSSimStatTally {
 
     /// Slot, key and session total of every counter that changed since the last call.
     #[func]
-    fn fresh(&mut self) -> PackedFloat64Array {
+    pub(crate) fn fresh(&mut self) -> PackedFloat64Array {
         crate::calls::hit("GSSimStatTally.fresh");
         rows(&self.tally.fresh())
     }

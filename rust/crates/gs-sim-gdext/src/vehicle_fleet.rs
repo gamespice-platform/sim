@@ -32,7 +32,6 @@ names!(SpawnerKeys {
     batch = "_batch",
     command_for = "_command_for",
     chassis,
-    is_alive,
     drive,
     flush,
 });
@@ -59,10 +58,10 @@ fn drive_own(k: &SpawnerKeys, spawner: &mut Gd<Object>, ids: &PackedInt64Array, 
     let delta = delta.to_variant();
     for &id in ids.as_slice() {
         let found = read_dict(spawner, &k.vehicles).get(id);
-        let Some(Ok(mut vehicle)) = found.map(|v| v.try_to::<Gd<RefCounted>>()) else {
+        let Some(Ok(vehicle)) = found.map(|v| v.try_to::<Gd<RefCounted>>()) else {
             continue;
         };
-        if !vehicle.call(&k.is_alive, &[]).booleanize() {
+        if !crate::vehicle_people::lives(&vehicle.clone().upcast()) {
             continue;
         }
         let chassis = vehicle.get(&k.chassis);

@@ -16,6 +16,7 @@ type Obj = Gd<Object>;
 
 /// A bridge of another class, or one that overrides either, hears its own method.
 static BRIDGE: Stock = Stock::new("fc_net_bridge.gd", &["receive_snapshot", "receive_event"]);
+static LINK: Stock = Stock::new("fc_net_link.gd", &["_flush_held"]);
 const SNAPSHOT: u32 = 1;
 const EVENT: u32 = 2;
 
@@ -31,6 +32,7 @@ names!(Names {
     events_received,
     hold = "_hold",
     inbox = "_inbox",
+    inward = "_in",
     net,
     predictor,
     clear,
@@ -41,6 +43,18 @@ names!(Names {
     enabled,
     add,
 });
+
+/// Hands the held snapshots over at the end of the frame, straight to the link's own intake.
+fn flush_soon(inward: &StringName, link: &mut Gd<Node>) {
+    match held::<GSSimFcLinkIn>(link, inward) {
+        Some(mut intake) if LINK.own(link) == 0 => {
+            intake.call_deferred("flush", &[link.to_variant()]);
+        }
+        _ => {
+            link.call_deferred("_flush_held", &[]);
+        }
+    }
+}
 
 /// The scripts Rust cannot name.
 struct Kit {
@@ -81,7 +95,7 @@ impl GSSimFcLinkIn {
         if let Some(hold) = held::<GSSimSnapshotHold>(&link, &k.hold) {
             if coalesce {
                 if hold.bind().hold(payload) {
-                    link.call_deferred("_flush_held", &[]);
+                    flush_soon(&k.inward, &mut link);
                 }
                 return;
             }
@@ -89,7 +103,7 @@ impl GSSimFcLinkIn {
                 let kept = hold.bind().hold_after_gap(payload.clone(), BEHIND_MSEC);
                 if kept == 1 {
                     self.behind.set(true);
-                    link.call_deferred("_flush_held", &[]);
+                    flush_soon(&k.inward, &mut link);
                 }
                 if kept > 0 {
                     return;

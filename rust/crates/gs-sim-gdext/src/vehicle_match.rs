@@ -7,6 +7,7 @@ use godot::builtin::{AnyArray, AnyDictionary, EulerOrder};
 use godot::classes::{Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 use gs_sim_vehicle::ride;
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 /// Metres a hull may be struck past its own box: what a ray may pass a vehicle by and still be cast.
@@ -19,6 +20,35 @@ fn hand(rule: &Callable, rows: &VarArray) {
             rule.callv(&row);
         }
     }
+}
+
+/// The skeleton and height a figure was asked with, and its answer.
+type Seated = (Option<InstanceId>, f64, f64);
+
+thread_local! {
+    static SEATED: RefCell<HashMap<InstanceId, Seated>> = RefCell::default();
+}
+
+/// How far a figure sinks into a seat; the figure is asked once for each skeleton and height it has.
+fn sinks(mut figure: Gd<Object>) -> f64 {
+    let id = figure.instance_id();
+    let skeleton = object(&figure, "_skeleton").map(|s| s.instance_id());
+    let height = num(&figure.get("height")).unwrap_or(0.0);
+    let known = SEATED.with_borrow(|seated| seated.get(&id).copied());
+    if let Some((of, at, drop)) = known
+        && of == skeleton
+        && at == height
+    {
+        return drop;
+    }
+    let drop = num(&figure.call("seat_height", &[])).unwrap_or(0.0);
+    SEATED.with_borrow_mut(|seated| {
+        if seated.len() > 256 {
+            seated.clear();
+        }
+        seated.insert(id, (skeleton, height, drop));
+    });
+    drop
 }
 
 pub(crate) fn text(of: &Gd<Object>, name: &str) -> String {
@@ -387,9 +417,7 @@ impl GSSimVehicleMatch {
             let sits = seat.is_some_and(|seat| !stands(&seat)) && !closed(&def);
             let mut player = player.clone();
             if sits {
-                let drop = object(&player, "figure").map_or(0.45, |mut figure| {
-                    num(&figure.call("seat_height", &[])).unwrap_or(0.0)
-                });
+                let drop = object(&player, "figure").map_or(0.45, sinks);
                 at -= node.get_global_basis().orthonormalized().col_b() * drop as real;
             }
             let Some(mut state) = object(&player, "controller").and_then(|c| object(&c, "state"))

@@ -7,6 +7,17 @@ use godot::prelude::*;
 use super::input::{DROP, USE, drops_allowed};
 use super::{as_object, float, int, object, path, vec3};
 use crate::drop_reach::may_reach;
+use crate::stock::Stock;
+
+static USE_HOLD: Stock = Stock::new("gs_weapon_use_hold.gd", &["is_holding"]);
+
+/// `GSWeaponUseHold.is_holding`: the key is down and its hold has not fired yet.
+fn holding(mut hold: Gd<Object>) -> bool {
+    if USE_HOLD.own(&hold) != 0 || !USE_HOLD.extends(&hold) {
+        return hold.call("is_holding", &[]).booleanize();
+    }
+    float(&hold.get("_down")) >= 0.0 && !hold.get("_fired").booleanize()
+}
 
 const USER: &str = "fc_drop_user";
 const SWALLOWED: &str = "drop_swallowed";
@@ -392,7 +403,7 @@ fn use_keys(hand: &mut Hand, use_now: bool, used: bool, auto: bool) {
         && hand
             .key("use_keys", "_use_key")
             .and_then(|key| object(&key, "hold"))
-            .is_some_and(|mut hold| hold.call("is_holding", &[]).booleanize())
+            .is_some_and(holding)
         && hand.count() > 0
     {
         tapped = hand.prompt();
