@@ -352,7 +352,7 @@ impl GSSimHullWorld {
 
     /// Slot `slot` died (or came back) during the loop.
     #[func]
-    fn set_alive(&mut self, slot: i64, alive: bool) {
+    pub(crate) fn set_alive(&mut self, slot: i64, alive: bool) {
         crate::calls::hit("GSSimHullWorld.set_alive");
         if let Some(f) = usize::try_from(slot)
             .ok()

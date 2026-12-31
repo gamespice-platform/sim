@@ -3,7 +3,7 @@
 
 mod activity;
 pub(crate) mod asks;
-mod awards;
+pub(crate) mod awards;
 mod bot_beat;
 mod bot_build;
 mod bot_commands;
@@ -46,7 +46,7 @@ mod net;
 mod objectives;
 pub(crate) mod player_net;
 #[cfg(all(feature = "players", feature = "events"))]
-mod player_row;
+pub(crate) mod player_row;
 mod players_call;
 pub(crate) mod posture;
 pub(crate) mod probe;

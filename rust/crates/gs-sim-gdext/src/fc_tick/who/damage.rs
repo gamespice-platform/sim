@@ -83,6 +83,101 @@ impl GSSimFcWho {
     }
 
     #[func]
+    fn effect_damage(
+        &self,
+        entity: i64,
+        amount: f64,
+        kind: StringName,
+        source: i64,
+        mut layer: Obj,
+    ) {
+        static EFFECTS: Stock = Stock::new("fc_effects.gd", &["_on_damaged", "_on_healed"]);
+        if EFFECTS.own(&layer) & 1 != 0 {
+            layer.call("_on_damaged", &vslice![entity, amount, kind, source]);
+        } else {
+            Self::damage_effect_stock(layer, entity, amount, kind, source);
+        }
+    }
+
+    #[func]
+    fn damage_effect_stock(layer: Obj, entity: i64, amount: f64, kind: StringName, source: i64) {
+        let Some(mut game) = obj(&layer, "game") else {
+            return;
+        };
+        let Some(mut combat) = obj(&game, "combat") else {
+            return;
+        };
+        let Some(mut health) = health(&mut combat, entity) else {
+            return;
+        };
+        let mut damage_type = crate::gs_combat::direct::kind(&mut combat, kind.clone());
+        if damage_type.is_nil() {
+            let Ok(mut class) = godot::tools::try_load::<godot::classes::Script>(
+                "res://addons/gs_combat/core/gs_damage_type.gd",
+            ) else {
+                return;
+            };
+            let Ok(mut created) = class.call("new", &[]).try_to::<Obj>() else {
+                return;
+            };
+            created.set("id", &kind.to_variant());
+            damage_type = created.to_variant();
+        }
+        let Some(mut damage) = crate::gs_combat::direct::make(source, entity, amount, damage_type)
+        else {
+            return;
+        };
+        static GAME: Stock = Stock::new("fc_game.gd", &["current_tick"]);
+        let tick = if GAME.own(&game) != 0 {
+            game.call("current_tick", &[])
+        } else {
+            game.get("_tick")
+        };
+        damage.set("tick", &tick);
+        crate::gs_combat::resolve::bullets::health_hit(&mut health, &mut damage, entity);
+        if damage.get("lethal").booleanize() {
+            combat.emit_signal("entity_killed", &vslice![entity, damage]);
+        }
+    }
+
+    #[func]
+    fn effect_heal(&self, entity: i64, amount: f64, overheal: bool, source: i64, mut layer: Obj) {
+        static EFFECTS: Stock = Stock::new("fc_effects.gd", &["_on_healed"]);
+        if EFFECTS.own(&layer) != 0 {
+            layer.call("_on_healed", &vslice![entity, amount, overheal, source]);
+        } else {
+            Self::heal_effect_stock(layer, entity, amount, overheal);
+        }
+    }
+
+    #[func]
+    fn heal_effect_stock(layer: Obj, entity: i64, amount: f64, overheal: bool) {
+        let Some(mut combat) = obj(&layer, "game").and_then(|game| obj(&game, "combat")) else {
+            return;
+        };
+        let Some(mut health) = health(&mut combat, entity) else {
+            return;
+        };
+        crate::gs_combat::healths::heal(&mut health, amount, 0);
+        if overheal && let Some(mut manager) = obj(&layer, "manager") {
+            static MANAGER: Stock = Stock::new("gs_effect_manager.gd", &["grant_temp"]);
+            if !MANAGER.extends(&manager) || MANAGER.own(&manager) != 0 {
+                manager.call("grant_temp", &vslice![entity, amount]);
+                return;
+            }
+            let mut amounts = manager.get("_temp").to::<VarDictionary>();
+            let previous = amounts
+                .get(entity)
+                .map_or(0.0, |v| crate::game_frame::float(&v));
+            amounts.set(entity, previous + amount.max(0.0));
+            manager
+                .get("_temp_at")
+                .to::<VarDictionary>()
+                .set(entity, manager.get("_tick"));
+        }
+    }
+
+    #[func]
     fn adjust_damage(&self, damage: Option<Obj>, mut effects: Obj) {
         static EFFECTS: Stock = Stock::new("fc_effects.gd", &["adjust_damage"]);
         if EFFECTS.own(&effects) != 0 {
@@ -251,4 +346,17 @@ fn protected(game: &Obj, attacker: i64, victim: i64, tick: i64) -> bool {
     attacker != 0
         || !obj(&ledger, "rules")
             .is_some_and(|rules| rules.get("world_damage_ignores_protection").booleanize())
+}
+
+fn health(combat: &mut Obj, entity: i64) -> Option<Obj> {
+    static COMBAT: Stock = Stock::new("gs_combat_base.gd", &["health_of"]);
+    if !COMBAT.extends(combat) || COMBAT.own(combat) != 0 {
+        return combat.call("health_of", &vslice![entity]).try_to().ok();
+    }
+    combat
+        .get("_healths")
+        .to::<VarDictionary>()
+        .get(entity)?
+        .try_to()
+        .ok()
 }

@@ -25,7 +25,7 @@ pub struct GSSimFcMedals {}
 impl GSSimFcMedals {
     /// Somebody died: their chain ends.
     #[func]
-    fn note_death(&self, book: Gd<Object>, victim: i64) {
+    pub(crate) fn note_death(&self, book: Gd<Object>, victim: i64) {
         crate::calls::hit("GSSimFcMedals.note_death");
         end_chain(&book, victim);
     }
@@ -33,7 +33,12 @@ impl GSSimFcMedals {
     /// The medals `kill` (`FcAwards.KillFacts`) earns, in the order they are shown; the book's memory is updated.
     /// `weapon_tags` is melee, thrown, explosive, scoped.
     #[func]
-    fn judge(&self, mut book: Gd<Object>, kill: Gd<Object>, weapon_tags: VarArray) -> Array<i64> {
+    pub(crate) fn judge(
+        &self,
+        mut book: Gd<Object>,
+        kill: Gd<Object>,
+        weapon_tags: VarArray,
+    ) -> Array<i64> {
         crate::calls::hit("GSSimFcMedals.judge");
         let mut out = Array::new();
         let killer = int(&kill.get("killer"));

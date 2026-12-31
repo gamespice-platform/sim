@@ -147,6 +147,14 @@ pub(crate) fn knife(
     hit
 }
 
+pub(crate) fn health_hit(health: &mut Obj, damage: &mut Obj, victim: i64) {
+    if !HEALTHS.extends(health) || HEALTHS.own(health) != 0 {
+        health.call("apply", &vslice![damage]);
+    } else {
+        KEYS.with(|k| hurt(k, health, damage, victim));
+    }
+}
+
 pub(crate) fn blocked(manager: &Obj, from: Vector3, direction: Vector3, dist: f64) -> bool {
     let Ok(trace) = manager.get("trace").try_to::<Obj>() else {
         return false;

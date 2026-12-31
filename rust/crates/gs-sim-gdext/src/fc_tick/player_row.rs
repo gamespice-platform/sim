@@ -54,7 +54,7 @@ impl GSSimFcPlayerRow {
     }
 
     #[func(gd_self)]
-    fn push_vitals(mut this: Row) {
+    pub(crate) fn push_vitals(mut this: Row) {
         KEYS.with(|k| vitals(&mut this, k));
     }
 
