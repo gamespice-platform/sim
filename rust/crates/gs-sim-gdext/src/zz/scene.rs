@@ -330,9 +330,8 @@ impl GSSimZombieScene {
     /// Crates the server moved, `[id, at, rotation]` each, eased to over the next frames. [param loot] is id -> node; a
     /// node whose `turn` meta names a child has that turned in its place.
     #[func]
-    fn move_loot(&mut self, loot: AnyDictionary, rows: AnyArray) {
+    pub(crate) fn move_loot(&mut self, loot: AnyDictionary, rows: AnyArray) {
         crate::calls::hit("GSSimZombieScene.move_loot");
-        let loot = loot.to_variant();
         for row in rows.iter_shared() {
             let Ok(row) = row.try_to::<AnyArray>() else {
                 continue;
@@ -351,7 +350,7 @@ impl GSSimZombieScene {
                 (known.at, known.turn) = (at, turn);
                 continue;
             }
-            let Ok(node) = loot.call("get", &[id.to_variant()]).try_to::<Gd<Node3D>>() else {
+            let Some(node) = loot.get(id).and_then(|v| v.try_to::<Gd<Node3D>>().ok()) else {
                 continue;
             };
             let turned = if node.has_meta("turn") {
@@ -370,7 +369,7 @@ impl GSSimZombieScene {
     }
 
     #[func]
-    fn drop_loot(&mut self, id: i64) {
+    pub(crate) fn drop_loot(&mut self, id: i64) {
         crate::calls::hit("GSSimZombieScene.drop_loot");
         self.crates.retain(|c| c.id != id);
     }
