@@ -1,5 +1,6 @@
 //! Shared menu input and pointer ownership. A held scoreboard owns its release even
 //! when chat or another overlay opened after the press.
+mod controls;
 #[cfg(feature = "present")]
 mod net_stat;
 mod panels;
@@ -297,7 +298,14 @@ fn handle(menu: &mut Obj, event: Gd<InputEvent>) -> bool {
             }
         }
         if escape || (field == "help" && action(menu, &event, "help_action")) {
-            panel.call("close", &[]);
+            match field {
+                "team_screen" | "loadout_screen" => {
+                    controls::close(&mut panel, field == "team_screen")
+                }
+                _ => {
+                    panel.call("close", &[]);
+                }
+            }
         }
         return true;
     }

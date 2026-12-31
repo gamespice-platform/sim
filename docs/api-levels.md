@@ -1023,3 +1023,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1018 | Handle Zombie Zone gear swaps, drop requests and moved keys in Rust. |
 | 1019 | Move scoreboard cursor, stat columns, toast timing and switch drawing into Rust. |
 | 1020 | Use Rust for Zombie Zone fitting persistence and inventory assignments. |
+| 1021 | Handle team refresh, keyboard and gamepad navigation and loadout drafts in Rust. |
