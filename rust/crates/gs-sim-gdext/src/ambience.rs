@@ -1,7 +1,6 @@
 //! `GSSimAmbience`: a frame of the ambience layers (`GSAmbience`, `GSAudioAmbience`) in one call each. It reads and
-//! writes the node's own members, so `describe`, the setters and the rare events (a mood or bed change, a one-shot that
-//! is due) stay the script's, which is called for those alone.
-
+//! writes the node's own members and starts the voices and one-shots directly.
+mod mood;
 use crate::audio_desk::{GSSimAudioDesk, num};
 use godot::prelude::*;
 use gs_sim_audio::ambience as rule;
@@ -226,7 +225,7 @@ impl GSSimAmbience {
         crate::calls::hit("GSSimAmbience.mood_step");
         let n = &self.names;
         let mut node = layer;
-        let layer: Gd<Object> = node.clone().upcast();
+        let mut layer: Gd<Object> = node.clone().upcast();
         let Ok(manager) = layer.get(&n.manager).try_to::<Gd<Node>>() else {
             return;
         };
@@ -237,7 +236,7 @@ impl GSSimAmbience {
         node.set(&n.clock, &clock.to_variant());
         let mut voices: VarDictionary = read(&layer, &n.voices);
         if self.mood_changed(&layer, &config) || self.retry_due(&layer, &voices, clock) {
-            node.call("_apply_mood", &[]);
+            mood::apply(&mut layer, &config);
         }
         let holders: VarDictionary = read(&layer, &n.holders);
         let mut duck = 1.0_f64;
@@ -263,7 +262,7 @@ impl GSSimAmbience {
             && held(&holders, &n.key_hush).is_empty()
             && self.shot_due(&layer, clock)
         {
-            node.call("_tick_oneshots", &[]);
+            mood::shots(&mut layer, &config);
         }
     }
 
@@ -274,7 +273,7 @@ impl GSSimAmbience {
         crate::calls::hit("GSSimAmbience.bed_step");
         let n = &self.names;
         let mut node = layer;
-        let layer: Gd<Object> = node.clone().upcast();
+        let mut layer: Gd<Object> = node.clone().upcast();
         let Ok(manager) = layer.get(&n.manager).try_to::<Gd<Node>>() else {
             return;
         };
@@ -291,7 +290,7 @@ impl GSSimAmbience {
             if self.bed_at(&layer, &sound.manager) != current
                 || (!current.is_empty() && !self.sounding(&mut sound, &voices, &current))
             {
-                node.call("_choose", &[]);
+                mood::choose(self, &mut layer, &sound.manager);
             }
         }
         if voices.is_empty() {
