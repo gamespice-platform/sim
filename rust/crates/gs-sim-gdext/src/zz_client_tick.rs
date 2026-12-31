@@ -212,7 +212,7 @@ fn physics(client: &mut Obj, delta: f64) {
         return;
     };
     // Only the sampling waits under the cover, so the mouse does not pile up a turn behind it.
-    let ticks = float(&clock.call("advance", &[delta.to_variant()])) as i64;
+    let ticks = crate::net_clock_frame::advance(&clock, delta);
     if said(client, "_covered") {
         return;
     }
@@ -231,7 +231,7 @@ fn physics(client: &mut Obj, delta: f64) {
         let at = input_tick(&clock) - back;
         let slot = client.get("_slot");
         let bits = actions(client).to_variant();
-        bridge.call("client_tick", &[at.to_variant(), made.clone(), slot, bits]);
+        crate::zz_ticks::net::client_tick(&mut bridge, at, made.clone(), slot, bits);
     }
     view_model(client);
 }

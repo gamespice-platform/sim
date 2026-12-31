@@ -588,6 +588,9 @@ pub struct GSSimNetInputs {
 }
 
 impl GSSimNetInputs {
+    pub(crate) fn read(&self, bytes: &PackedByteArray, make: &Callable) -> Vec<Obj> {
+        self.kinds.read(bytes, make)
+    }
     /// [`Kinds::packet`].
     pub(crate) fn packet(&self, net: &Obj, packet: &Obj, copies: i64) -> PackedByteArray {
         self.kinds.packet(net, packet, copies)

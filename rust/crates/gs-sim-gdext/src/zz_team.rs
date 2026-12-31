@@ -138,7 +138,12 @@ impl GSSimZzTeam {
 
     /// Of those on `side` who are not watching: alive (x), on their feet and held by nothing (y).
     #[func]
-    fn standing(&self, players: AnyDictionary, sides: AnyDictionary, side: i64) -> Vector2i {
+    pub(crate) fn standing(
+        &self,
+        players: AnyDictionary,
+        sides: AnyDictionary,
+        side: i64,
+    ) -> Vector2i {
         crate::calls::hit("GSSimZzTeam.standing");
         let mut out = Vector2i::ZERO;
         for player in on(&players, &sides, side) {

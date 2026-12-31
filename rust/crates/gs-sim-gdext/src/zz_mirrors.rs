@@ -30,7 +30,7 @@ impl GSSimZzMirrors {
     /// over `limits.y` metres from `eye`; shows the others. `always` is the kind that is left alone. A new sample in
     /// `interpolator` (`GSNetInterpolator`) counts as heard from.
     #[func]
-    fn hide_unheard(
+    pub(crate) fn hide_unheard(
         &self,
         mirrors: AnyDictionary,
         interpolator: Option<Gd<Object>>,

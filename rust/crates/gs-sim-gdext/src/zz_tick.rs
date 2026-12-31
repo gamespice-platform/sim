@@ -484,7 +484,7 @@ impl GSSimZzTick {
 
     /// `ZzGame.tick_once`: one tick, numbered by the netcode.
     #[func]
-    fn tick_once(mut game: Obj, tick: i64) {
+    pub(crate) fn tick_once(mut game: Obj, tick: i64) {
         crate::calls::hit("GSSimZzTick.tick_once");
         open_gate(&game);
         if obj(&game, "match_node").is_none() {

@@ -7,6 +7,8 @@ use godot::classes::{AStar3D, Node, Time};
 use godot::prelude::*;
 
 use crate::gs_net::input_path;
+#[path = "zz_ticks/net.rs"]
+pub(crate) mod net;
 
 type Obj = Gd<Object>;
 
@@ -209,8 +211,7 @@ fn tell_one(
         bridge.set("unready_dropped", &dropped.to_variant());
         return;
     }
-    let message = event.call("new", &[kind.to_variant(), body.to_variant()]);
-    net.call("send", &[message, peer.to_variant()]);
+    net::send_message(net, event, peer, kind, body, false);
 }
 
 fn broadcast_body(bridge: &mut Obj, event: &mut Obj, kind: i64, body: &PackedByteArray) {
@@ -238,7 +239,12 @@ fn ticked(bridge: &mut Obj, tick: i64, seat_wire: &mut Obj, toy: &mut Obj) {
     bridge.set("_game_ticked_for", &tick.to_variant());
     let behaviours = bridge.get("_behaviours");
     seat_wire.call("commands", std::slice::from_ref(&behaviours));
-    game.call("tick_once", &[tick.to_variant()]);
+    static GAME: crate::stock::Stock = crate::stock::Stock::new("zz_game.gd", &["tick_once"]);
+    if GAME.extends(&game) && GAME.own(&game) == 0 {
+        crate::zz_tick::GSSimZzTick::tick_once(game, tick);
+    } else {
+        game.call("tick_once", &[tick.to_variant()]);
+    }
     // Everything as the tick left it, before the snapshot: the toys, the zombies and the survivors.
     if let Some(mut mirror) = as_obj(toy.call("mirror", &[])) {
         mirror.call("pull_list", &[bridge.get("_toy_nets")]);
@@ -287,7 +293,7 @@ impl GSSimZzTicks {
     fn server_tick(mut bridge: Obj, tick: i64, ctx: AnyDictionary) {
         crate::calls::hit("GSSimZzTicks.server_tick");
         let v = |k: &str| ctx.get(k).unwrap_or_default();
-        let (Some(mut event), Some(mut seat_wire), Some(mut toy), Some(mut events)) = (
+        let (Some(mut event), Some(mut seat_wire), Some(mut toy), Some(_events)) = (
             as_obj(v("event")),
             as_obj(v("seat_wire")),
             as_obj(v("toy")),
@@ -308,7 +314,7 @@ impl GSSimZzTicks {
 
         if let Some(mut net) = obj(&bridge, "net") {
             bridge.set("_in_server_tick", &true.to_variant());
-            net.call("server_tick", &[tick.to_variant()]);
+            crate::net_frame::server_tick(net.clone(), tick);
             bridge.set("_in_server_tick", &false.to_variant());
             let gone = bridge.get("_unregistered_in_tick");
             let ids = list(gone.clone());
@@ -331,23 +337,19 @@ impl GSSimZzTicks {
         ticked(&mut bridge, tick, &mut seat_wire, &mut toy);
 
         if tick % real(&v("clock_every")).max(1.0) as i64 == 0 {
-            let clock: PackedByteArray =
-                bridge.call("_clock_body", &[]).try_to().unwrap_or_default();
+            let clock = net::clock_body(&mut bridge);
             broadcast_body(
                 &mut bridge,
                 &mut event,
                 real(&v("clock_kind")) as i64,
                 &clock,
             );
-            bridge.call("_broadcast_nav", &[]);
+            net::broadcast_nav(&mut bridge, &mut event);
             let held = obj(&bridge, "game")
                 .map(|mut g| g.call("survival_state", &[]))
                 .unwrap_or_default();
             if !empty(&held) {
-                let body: PackedByteArray = events
-                    .call("write_survival", &[held])
-                    .try_to()
-                    .unwrap_or_default();
+                let body = net::survival_body(&held);
                 broadcast_body(
                     &mut bridge,
                     &mut event,
@@ -442,7 +444,12 @@ impl GSSimZzTicks {
             let payload = input_path::kept_on(&mut bridge)
                 .bind()
                 .packet(&net, &packet, copies);
-            link.call("send_input", &[payload.to_variant()]);
+            crate::gs_net::game_link::send(
+                &mut link,
+                crate::gs_net::game_link::Route::Input,
+                1,
+                payload,
+            );
         }
 
         // One predicted player; everybody else is drawn from snapshots.
@@ -487,18 +494,8 @@ impl GSSimZzTicks {
         };
         if flag(&net, "is_server") {
             let config = obj(&bridge, "game").and_then(|g| obj(&g, "config"));
-            let (Some(config), Some(interest), Some(mut script)) =
-                (config, obj(&net, "interest"), as_obj(v("interest")))
-            else {
-                return;
-            };
-            let now = script.call("interest_key", &[config.to_variant()]);
-            if now != bridge.get("_interest_applied") {
-                bridge.set("_interest_applied", &now);
-                script.call(
-                    "apply_interest_config",
-                    &[interest.to_variant(), config.to_variant()],
-                );
+            if let (Some(config), Some(interest)) = (config, obj(&net, "interest")) {
+                net::interest(&mut bridge, interest, config);
             }
             return;
         }
@@ -518,6 +515,21 @@ impl GSSimZzTicks {
         let here = player.get("global_position");
         let limits = Vector2::new(real(&v("stale_msec")) as f32, real(&v("near_kept")) as f32);
         let ticks = Time::singleton().get_ticks_msec();
+        #[cfg(all(feature = "survivors", feature = "interp"))]
+        if let Ok(native) = mirrors
+            .clone()
+            .try_cast::<crate::zz_mirrors::GSSimZzMirrors>()
+        {
+            native.bind().hide_unheard(
+                bridge.get("_zombie_mirrors").to(),
+                obj(&net, "interpolator"),
+                here.to(),
+                ticks as i64,
+                limits,
+                v("brute").to(),
+            );
+            return;
+        }
         mirrors.call(
             "hide_unheard",
             &[
