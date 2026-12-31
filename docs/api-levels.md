@@ -688,3 +688,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 683 | Run Buses from Hell recovery, hammer, blast, shot impulses and spectator camera in Rust. |
 | 684 | Build native reload plans for revolvers, bolts, launchers, tubes and belts. |
 | 685 | Build native rear tube and cylinder reload phases. |
+| 686 | Handle Deathrun touch, wheel, spectator input and round HUD in Rust. |

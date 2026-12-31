@@ -294,7 +294,7 @@ mod fx_weather;
 mod gait;
 mod game_fit;
 mod game_frame;
-#[cfg(any(feature = "airdrift", feature = "playlot"))]
+#[cfg(any(feature = "airdrift", feature = "playlot", feature = "deathrun"))]
 mod game_hud;
 #[cfg(feature = "rank")]
 mod goals;

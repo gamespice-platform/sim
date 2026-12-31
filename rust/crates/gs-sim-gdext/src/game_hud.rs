@@ -115,3 +115,81 @@ pub(crate) fn draw_timer(mut block: Gd<Control>, player: &Obj) {
     block.set("stats", &stats.to_variant());
     block.queue_redraw();
 }
+
+pub(crate) fn weapon(hud: &Obj, rig: Option<Obj>, capitalize: bool) {
+    let Ok(mut ammo) = hud.get("ammo").try_to::<Gd<Control>>() else {
+        return;
+    };
+    let icon = hud.get("weapon_icon").try_to::<Gd<Control>>().ok();
+    let arsenal = rig.and_then(|rig| child(&rig, "arsenal"));
+    let slot = arsenal
+        .as_ref()
+        .and_then(|a| crate::held_slot::current(a).try_to::<Obj>().ok());
+    let (Some(arsenal), Some(slot), Some(def)) =
+        (arsenal, slot.clone(), slot.and_then(|s| child(&s, "def")))
+    else {
+        if !ammo.get("weapon_name").to::<GString>().is_empty() {
+            ammo.call("clear", &[]);
+        }
+        if let Some(mut icon) = icon
+            && !icon.get("weapon_id").to::<StringName>().is_empty()
+        {
+            icon.call("clear", &[]);
+        }
+        return;
+    };
+    let id = def.get("id").to::<StringName>();
+    if let Some(mut icon) = icon
+        && icon.get("weapon_id").to::<StringName>() != id
+    {
+        let texture = child(hud, "_icons")
+            .map(|mut style| style.call("texture", &[id.to_variant()]))
+            .unwrap_or_default();
+        icon.set("texture", &texture);
+        icon.set("weapon_id", &id.to_variant());
+        icon.queue_redraw();
+    }
+    let title = def.get("display_name").to::<GString>();
+    let title = if title.is_empty() && !capitalize {
+        id.to_variant().stringify()
+    } else if title.is_empty() {
+        id.to_variant()
+            .stringify()
+            .to_variant()
+            .call("capitalize", &[])
+            .to()
+    } else {
+        title
+    };
+    let kind = def.get("ammo_type");
+    let capacity = def.get("magazine").to::<i64>();
+    let (magazine, reserve, low, infinite) = if kind.to::<StringName>().is_empty() {
+        (-1, -1, false, false)
+    } else {
+        let reserve = crate::held_slot::reserve(&arsenal, &kind).unwrap_or(0);
+        let rounds = slot.get("magazine").to::<i64>();
+        if capacity > 0 {
+            (
+                rounds,
+                reserve,
+                rounds * 4 <= capacity,
+                def.get("infinite_reserve").booleanize(),
+            )
+        } else {
+            (reserve, -1, reserve <= 0, false)
+        }
+    };
+    let values = [
+        ("weapon_name", title.to_variant()),
+        ("magazine", magazine.to_variant()),
+        ("reserve", reserve.to_variant()),
+        ("low", low.to_variant()),
+        ("infinite", infinite.to_variant()),
+    ];
+    if values.iter().any(|(key, v)| ammo.get(*key) != *v) {
+        for (key, v) in values {
+            ammo.set(key, &v);
+        }
+        ammo.queue_redraw();
+    }
+}

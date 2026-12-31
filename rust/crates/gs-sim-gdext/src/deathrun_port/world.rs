@@ -239,7 +239,7 @@ fn bots(game: &mut Obj, stage: &Obj, tick: i64, players: &AnyDictionary, sides: 
     }
 }
 
-fn button(stage: &mut Obj, player: &Obj, config: &Obj) -> Option<i64> {
+pub(super) fn button(stage: &mut Obj, player: &Obj, config: &Obj) -> Option<i64> {
     let state = Names::new().state(player)?;
     let eyes = if PLAYER.own(player) & 1 != 0 {
         player.clone().call("eye_position", &[]).to()

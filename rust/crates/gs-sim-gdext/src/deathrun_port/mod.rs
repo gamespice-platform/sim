@@ -18,6 +18,26 @@ mod drive;
 #[cfg(feature = "course")]
 mod fight;
 #[cfg(all(
+    feature = "course",
+    feature = "motor",
+    feature = "rank",
+    feature = "present",
+    feature = "players",
+    feature = "survivors"
+))]
+pub(crate) mod hud;
+#[cfg(all(
+    feature = "course",
+    feature = "motor",
+    feature = "rank",
+    feature = "present",
+    feature = "players",
+    feature = "survivors",
+    feature = "net_bits",
+    feature = "figure"
+))]
+mod input;
+#[cfg(all(
     feature = "motor",
     feature = "net_bits",
     feature = "net_pack",

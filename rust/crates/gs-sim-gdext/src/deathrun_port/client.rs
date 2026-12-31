@@ -19,6 +19,16 @@ pub struct GSSimDeathrunClientNode {
 
 #[godot_api]
 impl INode for GSSimDeathrunClientNode {
+    fn input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        super::input::touch(&host, event);
+    }
+    fn unhandled_input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        super::input::unhandled(&mut host, event);
+    }
     fn physics_process(&mut self, delta: f64) {
         let client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
@@ -47,6 +57,12 @@ impl INode for GSSimDeathrunClientNode {
 #[godot_api]
 impl GSSimDeathrunClientNode {
     #[func(gd_self)]
+    fn _wheel_pressed(this: Gd<Self>, event: Gd<godot::classes::InputEvent>) -> bool {
+        let mut client = this.upcast::<Object>();
+        let watching = watching(&client).0 != 0;
+        super::input::wheel(&mut client, &event, watching)
+    }
+    #[func(gd_self)]
     fn _aim_sent(this: Gd<Self>) -> bool {
         aim_sent(&this.upcast())
     }
@@ -64,7 +80,7 @@ impl GSSimDeathrunClientNode {
     }
 }
 
-fn watching(client: &Obj) -> (i64, GString) {
+pub(super) fn watching(client: &Obj) -> (i64, GString) {
     let (Some(host), Some(player)) = (
         obj(client, "game").and_then(|g| obj(&g, "spectate")),
         obj(client, "player"),
