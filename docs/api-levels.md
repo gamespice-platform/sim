@@ -568,3 +568,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 563 | Move Zombie Zone grenades, explosions, turret attacks and rolling hits to Rust. |
 | 564 | Move arsenal slot cycling and Zombie Zone grenade selection to Rust. |
 | 565 | Move Playlot bag replication, sequence packets and inventory decoding to Rust. |
+| 566 | Move tracer segments, Zombie Zone bullet mirrors and tracer setup to Rust. |

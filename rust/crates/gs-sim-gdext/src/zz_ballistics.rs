@@ -16,6 +16,7 @@ use std::collections::HashMap;
 
 /// An override hook: a game that declares `_shoot_toys(shot: GSShot)` is asked instead of the stock push, which it can
 /// still run as `ballistics.native.shoot_toys(self, shot)`.
+static HOST: Stock = Stock::new("zz_ballistics.gd", &["_trace", "_build_mirrors"]);
 static GAME: Stock = Stock::new("zz_game.gd", &["_shoot_toys"]);
 
 /// The straight path a flown bullet of `shot` took, as a shot of its own for the hook.
@@ -113,6 +114,15 @@ impl GSSimZzBallistics {
         self.host = Some(host);
         self.tick_rate = tick_rate;
         self.base_mut().set_physics_process(!authoritative);
+    }
+
+    #[func]
+    fn build_mirrors(mut host: Gd<Node>) {
+        build_mirrors(&mut host)
+    }
+    #[func]
+    fn trace(mut host: Gd<Node>, bullets: Gd<Object>) {
+        trace(&mut host, &bullets)
     }
 
     /// One tick of the flight: the authority's bullets, or a client's mirrors.
@@ -279,7 +289,11 @@ impl GSSimZzBallistics {
             return;
         }
         if part(&host, "mirrors").is_none() {
-            host.call("_build_mirrors", &[]);
+            if !HOST.extends(&host) || HOST.own(&host) & 2 != 0 {
+                host.call("_build_mirrors", &[]);
+            } else {
+                build_mirrors(&mut host)
+            }
         }
         let Some(mut bullets) = part(&host, "mirrors") else {
             return;
@@ -510,6 +524,72 @@ impl GSSimZzBallistics {
     }
 }
 
+fn trace(host: &mut Gd<Node>, bullets: &Gd<Object>) {
+    if !HOST.extends(host) || HOST.own(host) & 1 != 0 {
+        host.call("_trace", &vslice![bullets]);
+        return;
+    }
+    #[cfg(feature = "present")]
+    {
+        let os = godot::classes::Os::singleton();
+        if godot::classes::DisplayServer::singleton().get_name() == "headless"
+            || os.get_thread_caller_id() != os.get_main_thread_id()
+        {
+            return;
+        }
+        let Ok(mut script) = godot::tools::try_load::<godot::classes::Script>(
+            "res://addons/gs_weapon/runtime/gs_weapon_tracers.gd",
+        ) else {
+            return;
+        };
+        let Ok(mut tracers) = script.call("new", &[]).try_to::<Gd<Node>>() else {
+            return;
+        };
+        tracers.set_name("Tracers");
+        host.add_child(&tracers);
+        host.set("tracers", &tracers.to_variant());
+        let mut bullets = bullets.clone();
+        if let Ok(native) = tracers
+            .get("_native")
+            .try_to::<Gd<crate::ribbons::GSSimTracers>>()
+        {
+            let add = native.callable("segment").bind(&vslice![tracers, bullets]);
+            bullets.connect("tracer", &add);
+        }
+    }
+}
+
+fn build_mirrors(host: &mut Gd<Node>) {
+    let Ok(mut script) = godot::tools::try_load::<godot::classes::Script>(
+        "res://addons/gs_weapon/runtime/gs_weapon_bullets.gd",
+    ) else {
+        return;
+    };
+    let Ok(mut mirrors) = script.call("new", &[]).try_to::<Gd<Node>>() else {
+        return;
+    };
+    let Some(native) = part(host, "native") else {
+        return;
+    };
+    mirrors.set_name("BulletMirrors");
+    mirrors.set("tick_rate", &host.get("tick_rate"));
+    let cast = native.callable("mirror_cast");
+    mirrors.set("cast_fn", &cast.to_variant());
+    if let Ok(mut world) = godot::tools::try_load::<godot::classes::Script>(
+        "res://addons/gs_weapon/runtime/gs_weapon_bullet_world.gd",
+    ) {
+        let made = world.call("new", &[]);
+        host.set("_world", &made);
+        mirrors.set("_world", &made);
+        mirrors.set("_world_cast", &cast.to_variant());
+    }
+    mirrors.connect("expired", &native.callable("forget"));
+    mirrors.connect("hit", &native.callable("forget_hit"));
+    host.set("mirrors", &mirrors.to_variant());
+    host.add_child(&mirrors);
+    trace(host, mirrors.upcast_ref());
+}
+
 impl GSSimZzBallistics {
     /// Hands a flown bullet that `wall` stopped to the prop it hit, on the authority. False when that is not a prop.
     fn shoot_prop(
@@ -594,7 +674,7 @@ impl GSSimZzBallistics {
             };
             if count(&mut bullets) > 0 {
                 if !self.traced.replace(true) {
-                    host.call("_trace", &[bullets.to_variant()]);
+                    trace(&mut host, &bullets);
                 }
                 #[cfg(feature = "weapon")]
                 crate::gs_weapon::bullet_bridge::tick(&mut bridge, now_tick as i64);

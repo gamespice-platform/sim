@@ -160,6 +160,57 @@ impl GSSimTracers {
         self.surface.mesh = Some(mesh);
     }
 
+    /// A bullet's tuning at the moment its tracer signal was delivered.
+    #[cfg(feature = "weapon")]
+    #[func]
+    fn segment(
+        &mut self,
+        id: i64,
+        from: Vector3,
+        to: Vector3,
+        mut node: Gd<Object>,
+        bullets: Option<Gd<Object>>,
+    ) {
+        let tuning = bullets.and_then(|mut bullets| {
+            static BULLETS: crate::stock::Stock =
+                crate::stock::Stock::new("gs_weapon_bullets.gd", &["tuning_of"]);
+            if !BULLETS.extends(&bullets) || BULLETS.own(&bullets) != 0 {
+                return bullets
+                    .call("tuning_of", &vslice![id])
+                    .try_to::<Gd<Object>>()
+                    .ok();
+            }
+            let native = bullets
+                .get("_native")
+                .try_to::<Gd<crate::bullets::GSSimBullets>>()
+                .ok()?;
+            native.bind().tuning_of(id)
+        });
+        let (width, streak) = tuning.map_or((0.0, 0.0), |tuning| {
+            (
+                tuning.get("tracer_width").to(),
+                tuning.get("tracer_length").to(),
+            )
+        });
+        static TRACERS: crate::stock::Stock =
+            crate::stock::Stock::new("gs_weapon_tracers.gd", &["add_sized", "lifetime"]);
+        if TRACERS.own(&node) & 1 != 0 {
+            node.call("add_sized", &vslice![from, to, width, streak]);
+            return;
+        }
+        let distance = f64::from(from.distance_to(to));
+        let speed = node.get("speed").to::<f64>();
+        let life = if TRACERS.own(&node) & 2 != 0 {
+            node.call("lifetime", &vslice![distance]).to()
+        } else if speed <= 0.0 {
+            node.get("life").to()
+        } else {
+            (distance / speed).max(node.get("min_seconds").to())
+        };
+        self.add_sized(from, to, life, node.get("max_segments").to(), width, streak);
+        node.set("_flying", &true.to_variant());
+    }
+
     /// The streaks' look; the script pushes it when one of its properties is set.
     #[func]
     fn set_style(&mut self, width: f64, color: Color, speed: f64, streak_length: f64) {

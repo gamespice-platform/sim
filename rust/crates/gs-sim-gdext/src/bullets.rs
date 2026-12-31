@@ -204,7 +204,7 @@ impl GSSimBullets {
     }
 
     #[func]
-    fn tuning_of(&self, id: i64) -> Option<Gd<Object>> {
+    pub(crate) fn tuning_of(&self, id: i64) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimBullets.tuning_of");
         self.at(id as i32)
             .map(|i| self.tunings[self.rows[i].kind].0.clone())
