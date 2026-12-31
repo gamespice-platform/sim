@@ -320,6 +320,85 @@ fn result(bridge: &Obj) -> Option<Obj> {
     obj(bridge, "_bridge_result")
 }
 
+static INCOMING: Stock = Stock::new(
+    "zz_net_bridge.gd",
+    &[
+        "receive_snapshot",
+        "receive_event",
+        "receive_input",
+        "receive_request",
+        "receive_voice",
+        "is_peer_ready",
+    ],
+);
+
+pub(crate) fn ready(bridge: &Obj, peer: i64) -> Option<bool> {
+    (INCOMING.extends(bridge) && INCOMING.own(bridge) & 32 == 0).then(|| {
+        bridge
+            .get("_ready_peers")
+            .call("has", &[peer.to_variant()])
+            .booleanize()
+    })
+}
+
+pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByteArray) -> bool {
+    let mask = match route {
+        Route::Snapshot => 1,
+        Route::Event => 2,
+        Route::Input => 4,
+        Route::Request => 8,
+        Route::Voice => 16,
+        _ => return false,
+    };
+    if !INCOMING.extends(bridge) || INCOMING.own(bridge) & mask != 0 {
+        return false;
+    }
+    match route {
+        Route::Snapshot => receive_snapshot(bridge, payload),
+        Route::Event => receive_message(bridge, 1, payload),
+        Route::Input => receive_input(bridge.clone(), peer, payload),
+        Route::Request => receive_message(bridge, peer, payload),
+        Route::Voice => voice(bridge.clone(), peer, payload),
+        _ => return false,
+    };
+    true
+}
+
+fn voice(mut bridge: Obj, peer_id: i64, payload: PackedByteArray) -> Variant {
+    let Some(mut result) = result(&bridge) else {
+        return Variant::nil();
+    };
+    if payload.is_empty() {
+        return fail(
+            &mut result,
+            &"invalid".to_variant(),
+            "An empty voice frame.",
+        );
+    }
+    if obj(&bridge, "net").is_some_and(|net| flag(&net, "is_server")) {
+        let id = at(&bridge.get("_player_of_peer"), &peer_id.to_variant())
+            .map_or(0, |v| real(&v) as i64);
+        if peer_id <= 0 || id == 0 {
+            return fail(
+                &mut result,
+                &"forbidden".to_variant(),
+                "That peer has nobody in the world.",
+            );
+        }
+        let args = [peer_id.to_variant(), payload.to_variant()];
+        if let Ok(voice) = bridge.get("voice_relay_fn").try_to::<Callable>()
+            && voice.is_valid()
+        {
+            voice.call(&args);
+        } else {
+            bridge.emit_signal("voice_requested", &args);
+        }
+    } else {
+        bridge.emit_signal("voice_arrived", &[payload.to_variant()]);
+    }
+    success(&mut result, &Variant::nil())
+}
+
 fn receive_message(bridge: &Obj, peer: i64, bytes: PackedByteArray) -> Variant {
     let Some(mut result) = result(bridge) else {
         return Variant::nil();
@@ -596,39 +675,7 @@ impl GSSimZzNetworkNode {
 
     #[func(gd_self)]
     fn receive_voice(this: Gd<Self>, peer_id: i64, payload: PackedByteArray) -> Variant {
-        let mut bridge = this.upcast::<Object>();
-        let Some(mut result) = result(&bridge) else {
-            return Variant::nil();
-        };
-        if payload.is_empty() {
-            return fail(
-                &mut result,
-                &"invalid".to_variant(),
-                "An empty voice frame.",
-            );
-        }
-        if obj(&bridge, "net").is_some_and(|net| flag(&net, "is_server")) {
-            let id = at(&bridge.get("_player_of_peer"), &peer_id.to_variant())
-                .map_or(0, |v| real(&v) as i64);
-            if peer_id <= 0 || id == 0 {
-                return fail(
-                    &mut result,
-                    &"forbidden".to_variant(),
-                    "That peer has nobody in the world.",
-                );
-            }
-            let args = [peer_id.to_variant(), payload.to_variant()];
-            if let Ok(voice) = bridge.get("voice_relay_fn").try_to::<Callable>()
-                && voice.is_valid()
-            {
-                voice.call(&args);
-            } else {
-                bridge.emit_signal("voice_requested", &args);
-            }
-        } else {
-            bridge.emit_signal("voice_arrived", &[payload.to_variant()]);
-        }
-        success(&mut result, &Variant::nil())
+        voice(this.upcast(), peer_id, payload)
     }
 }
 
@@ -645,3 +692,7 @@ pub(crate) mod items;
 
 #[path = "requests.rs"]
 mod requests;
+
+#[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+#[path = "people.rs"]
+mod people;

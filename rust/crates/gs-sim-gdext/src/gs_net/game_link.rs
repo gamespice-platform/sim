@@ -277,6 +277,10 @@ fn send_stock(link: &mut Obj, route: Route, peer: i64, payload: PackedByteArray)
     } else if voice && server {
         if peer > 0
             && obj(link, "bridge").is_none_or(|mut bridge| {
+                #[cfg(feature = "net_bits")]
+                if let Some(ready) = crate::zz_ticks::net::ready(&bridge, peer) {
+                    return ready;
+                }
                 !bridge.has_method("is_peer_ready")
                     || bridge
                         .call("is_peer_ready", &[peer.to_variant()])
@@ -339,6 +343,10 @@ fn receive(mut link: Obj, route: Route, peer: i64, payload: PackedByteArray, loo
     if flag(&link, "_fc_transport")
         && crate::fatal_contact::receive::incoming(&bridge, route, peer, payload.clone())
     {
+        return;
+    }
+    #[cfg(feature = "net_bits")]
+    if crate::zz_ticks::net::incoming(&bridge, route, peer, payload.clone()) {
         return;
     }
     if route.client_to_server()

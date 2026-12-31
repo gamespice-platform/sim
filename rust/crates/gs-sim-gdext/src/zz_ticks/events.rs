@@ -53,6 +53,10 @@ fn event(mut bridge: Obj, message: Obj) {
     if super::items::receive(&mut bridge, &mut game, kind, &mut r) {
         return;
     }
+    #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+    if super::people::receive(&mut bridge, &mut game, kind, &mut r) {
+        return;
+    }
     match kind {
         5 => apply_clock(&mut game, clock(&mut r)),
         7 => {

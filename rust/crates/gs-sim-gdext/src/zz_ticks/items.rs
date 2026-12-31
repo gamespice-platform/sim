@@ -6,20 +6,20 @@ use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 use std::f64::consts::PI;
 
-fn text(r: &mut Reader, limit: i64) -> GString {
+pub(super) fn text(r: &mut Reader, limit: i64) -> GString {
     PackedByteArray::from(r.read_bytes(limit)).get_string_from_utf8()
 }
 
-fn name(r: &mut Reader) -> StringName {
+pub(super) fn name(r: &mut Reader) -> StringName {
     StringName::from(&text(r, 64))
 }
 
-fn point(r: &mut Reader) -> Vector3 {
+pub(super) fn point(r: &mut Reader) -> Vector3 {
     let [x, y, z] = r.read_vec3_range(-1024.0, 1024.0, 24);
     Vector3::new(x, y, z)
 }
 
-fn write_point(w: &mut Writer, p: Vector3) {
+pub(super) fn write_point(w: &mut Writer, p: Vector3) {
     w.write_vec3_range([p.x, p.y, p.z], -1024.0, 1024.0, 24);
 }
 

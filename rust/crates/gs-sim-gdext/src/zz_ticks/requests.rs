@@ -145,7 +145,7 @@ impl GSSimZzNetworkNode {
         #[cfg(feature = "net_history")]
         if history
             .clone()
-            .try_cast::<crate::net_history::GSSimNetHistoryHost>()
+            .try_cast::<crate::gs_net::history_roster::GSSimNetHistoryHost>()
             .is_ok()
         {
             crate::gs_net::history_roster::rewind(history, all.to(), target_tick as i64, tick, 0);
