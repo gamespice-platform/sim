@@ -19,6 +19,11 @@ impl INode for GSSimPlaylotClientNode {
         let _free = self.base_mut();
         super::frame::GSSimPlaylotFrame {}.run(client, delta);
     }
+    fn unhandled_input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        super::input::unhandled(&mut client, event);
+    }
     fn physics_process(&mut self, delta: f64) {
         let client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
@@ -81,6 +86,10 @@ pub(super) fn aim(client: &Obj) -> bool {
 
 #[godot_api]
 impl GSSimPlaylotClientNode {
+    #[func(gd_self)]
+    fn _multi_input(this: Gd<Self>, event: Gd<godot::classes::InputEvent>) -> bool {
+        super::input::multi(&mut this.upcast(), &event)
+    }
     #[func(gd_self)]
     fn _aim_sent(this: Gd<Self>) -> bool {
         aim(&this.upcast())

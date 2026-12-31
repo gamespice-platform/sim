@@ -642,3 +642,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 637 | Draw Playlot camera motion, flashlights, liquid crossings and effects in Rust. |
 | 638 | Share native weapon art profiles and recoil tuning across Arena and Zee. |
 | 639 | Route Prop Hunt commands, events and requests through native networking. |
+| 640 | Route Playlot input, touch, mouse motion, prop rotation and selector controls in Rust. |

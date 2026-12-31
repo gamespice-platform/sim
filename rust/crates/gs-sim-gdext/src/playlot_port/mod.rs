@@ -72,6 +72,19 @@ pub(crate) mod hulls;
     feature = "net_bits",
     feature = "figure"
 ))]
+mod input;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "volumes",
+    feature = "net_pull_batch",
+    feature = "net_bits",
+    feature = "figure"
+))]
 mod picture;
 pub(crate) mod players;
 mod riders;

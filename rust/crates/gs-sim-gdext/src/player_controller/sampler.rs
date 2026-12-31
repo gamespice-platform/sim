@@ -531,7 +531,12 @@ impl GSSimSampler {
 
     /// `GSFpsTouchSampler.handle_event`: fingers here, every other event as `handle_event`.
     #[func]
-    fn handle_touch_event(&self, mut sampler: Obj, event: Option<Gd<InputEvent>>, can_stick: bool) {
+    pub(crate) fn handle_touch_event(
+        &self,
+        mut sampler: Obj,
+        event: Option<Gd<InputEvent>>,
+        can_stick: bool,
+    ) {
         crate::calls::hit("GSSimSampler.handle_touch_event");
         let Some(event) = event else {
             return;

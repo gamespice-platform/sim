@@ -17,7 +17,6 @@ names!(Keys {
     _aiming,
     _drawn_view,
     _fit_selection_box,
-    _input_busy,
     _multi_present,
     _multi_tick,
     _present_tool_beam,
@@ -57,7 +56,6 @@ names!(Keys {
     state,
     steps,
     surf_rules,
-    sync,
     toy_view,
     visible,
     world,
@@ -110,10 +108,6 @@ impl GSSimPlaylotFrame {
     }
 }
 
-fn asked(object: &mut Gd<Object>, method: &StringName) -> bool {
-    object.call(method, &[]).booleanize()
-}
-
 /// The camera while it is in the scene. One whose parent was freed is live but out of it, and writing its transform
 /// errors every frame.
 fn lens(k: &Keys, client: &Gd<Object>) -> Option<Gd<Camera3D>> {
@@ -136,9 +130,14 @@ fn frame(k: &Keys, mut client: Gd<Object>, delta: f64) {
     } else {
         client.call(&k._multi_present, &[]);
     }
-    if let Some(mut touch) = held::<Object>(&client, &k._touch) {
-        let busy = super::client::menu(&client) || asked(&mut client, &k._input_busy);
-        touch.call(&k.sync, &[busy.to_variant()]);
+    if let Some(touch) = held::<Object>(&client, &k._touch) {
+        let busy = super::client::menu(&client)
+            || super::input::busy(&client)
+            || super::child(&client, "game_menu")
+                .is_some_and(|mut menu| menu.call("any_open", &[]).booleanize());
+        if let Some(mut controls) = super::child(&touch, "controls") {
+            controls.set("paused", &busy.to_variant());
+        }
     }
     if let Some(mut presentation) = held::<Object>(&client, &k.presentation) {
         effects(k, &mut client, &mut presentation, delta);

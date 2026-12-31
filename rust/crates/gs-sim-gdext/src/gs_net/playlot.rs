@@ -169,6 +169,9 @@ mod inventory;
 mod props;
 #[path = "playlot/requests.rs"]
 mod requests;
+pub(crate) fn drop_weapon(bridge: &Obj) {
+    requests::arm(bridge, 7, StringName::new(), "");
+}
 #[path = "playlot/weapons.rs"]
 mod weapons;
 

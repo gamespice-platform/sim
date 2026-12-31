@@ -157,7 +157,7 @@ fn item(bridge: &Obj, kind: i64, id: StringName) {
     ask(bridge, kind, &PackedByteArray::from(w.bytes));
 }
 
-fn arm(bridge: &Obj, sub: i64, id: StringName, payload: &str) {
+pub(super) fn arm(bridge: &Obj, sub: i64, id: StringName, payload: &str) {
     let mut w = Writer::new();
     write_text(&mut w, &id.to_string(), 64);
     w.write_bits(sub, 8);
@@ -235,7 +235,7 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn ask_drop_weapon(this: Gd<Self>) {
-        arm(&this.upcast(), 7, StringName::new(), "")
+        super::drop_weapon(&this.upcast())
     }
     #[func(gd_self)]
     fn ask_flashlight(this: Gd<Self>) {

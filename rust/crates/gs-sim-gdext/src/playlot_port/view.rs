@@ -220,7 +220,7 @@ impl GSSimPlaylotView {
         if read::<bool>(&client, &k._multi_held) {
             let down = read::<f64>(&client, &k._multi_held_for) + delta;
             write(&mut client, &k._multi_held_for, down);
-            if client.call(&k._menu_is_open, &[]).booleanize() {
+            if super::client::menu(&client) {
                 client.call(&k._multi_cancel, &[]);
                 return;
             }
@@ -320,9 +320,8 @@ impl GSSimPlaylotView {
         {
             client.call(&k._dress_view_arms, &[]);
         }
-        let on_arms = |name| {
-            alive::<Node3D>(&client, name).filter(|device| read::<bool>(device, &k.on_arms))
-        };
+        let on_arms =
+            |name| alive::<Node3D>(&client, name).filter(|device| read::<bool>(device, &k.on_arms));
         let own = on_arms(&k.toy_view);
         // Only the bracelet's own view goes through the arms' lens: a zee weapon in the hands is not lensed itself.
         self.arms_lens(&mut arms, own.as_ref());
@@ -564,9 +563,8 @@ impl GSSimPlaylotView {
         let (Some(mut state), Some(mut wrist)) = (state, wrist) else {
             return;
         };
-        let radians = |name| {
-            number(&state.get(name)).map_or(0.0, |degrees| degrees.to_radians() as f32)
-        };
+        let radians =
+            |name| number(&state.get(name)).map_or(0.0, |degrees| degrees.to_radians() as f32);
         let look = Vector2::new(radians(&k.yaw), radians(&k.pitch));
         let velocity: Vector3 = read(&state, &k.velocity);
         let grounded = state.call(&k.is_grounded, &[]).booleanize();
@@ -647,8 +645,8 @@ impl GSSimPlaylotView {
         let Some(beam) = beam else {
             return;
         };
-        let same = beam.has_meta(&k.tint)
-            && beam.get_meta(&k.tint).try_to::<Color>().ok() == Some(colour);
+        let same =
+            beam.has_meta(&k.tint) && beam.get_meta(&k.tint).try_to::<Color>().ok() == Some(colour);
         if !same {
             let with = [beam.to_variant(), colour.to_variant()];
             presentation.call(&k.tint_beam, &with);
