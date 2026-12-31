@@ -7,6 +7,8 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+mod riot;
+
 fn material(view: &Gd<Script>, colour: &str, emit: &str) -> Gd<StandardMaterial3D> {
     let colour = Color::from_html(colour).unwrap_or(Color::BLACK);
     let emit = Color::from_html(emit).unwrap_or(Color::BLACK);
@@ -187,11 +189,11 @@ pub(super) fn attach(
                 return;
             };
             if name == "helmet" {
-                if let Ok(helmet) = gear.call("helmet", &[]).try_to::<Gd<Node3D>>() {
-                    at("Head", helmet, Vector3::new(0., 0.32, -0.03))
+                if let Some(helmet) = riot::helmet(&mut gear) {
+                    at("Head", helmet.upcast(), Vector3::new(0., 0.32, -0.03))
                 }
             } else {
-                owner.set("_shield", &gear.call("hang_shield", vslice![skeleton]));
+                owner.set("_shield", &riot::shield(&mut gear, skeleton).to_variant());
             }
         }
         _ => {}

@@ -61,11 +61,21 @@ fn fade(world: &mut Obj, view: &mut Gd<Node3D>, kind: &StringName) {
 }
 
 fn construct(world: &mut Obj, kind: &StringName) -> Option<Gd<Node3D>> {
-    let packs = floor::script(world, "ZzPacks");
-    if let Some(mut packs) = packs
-        && dict(&packs, "views").contains_key(kind)
+    if let Some(packs) = floor::script(world, "ZzPacks")
+        && let Some(row) = dict(&packs, "views")
+            .get(kind)
+            .and_then(|v| v.try_to::<VarDictionary>().ok())
+        && let Some(mut scripts) = floor::script(&packs, "ZzPackViews")
     {
-        if let Ok(view) = packs.call("view_for", vslice![kind]).try_to::<Gd<Node3D>>() {
+        let path = row.at("path").stringify();
+        let dir = row.at("dir").stringify();
+        let key = GString::from(format!("{path}|{dir}").as_str());
+        let script = dict(&scripts, "_cache")
+            .get(&key)
+            .unwrap_or_else(|| scripts.call("script_for", vslice![path, dir]));
+        if let Ok(mut script) = script.try_to::<Obj>()
+            && let Ok(view) = script.call("new", &[]).try_to::<Gd<Node3D>>()
+        {
             return Some(view);
         }
     }
