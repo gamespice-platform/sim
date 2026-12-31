@@ -292,6 +292,149 @@ fn json(object: &mut Obj, args: &[Variant], limit: usize) -> PackedByteArray {
     PackedByteArray::from(w.bytes)
 }
 
+fn create(bridge: &Obj, name: &str) -> Option<Obj> {
+    obj(bridge, name)?.call("new", &[]).try_to().ok()
+}
+
+fn add(parent: &mut Obj, child: &mut Obj, name: &str) {
+    child.set("name", &name.to_variant());
+    parent.call("add_child", &[child.to_variant()]);
+}
+
+#[godot_api(secondary)]
+impl GSSimZzNetworkNode {
+    #[func(gd_self)]
+    fn _unregister(this: Gd<Self>, net_id: i64) {
+        let bridge = this.upcast::<Object>();
+        let Some(mut registry) = obj(&bridge, "net").and_then(|net| obj(&net, "registry")) else {
+            return;
+        };
+        static REGISTRY: crate::stock::Stock =
+            crate::stock::Stock::new("gs_net_registry.gd", &["unregister"]);
+        if REGISTRY.extends(&registry) && REGISTRY.own(&registry) == 0 {
+            crate::gs_net::registry::unregister(&mut registry, net_id);
+        } else {
+            registry.call("unregister", &[net_id.to_variant()]);
+        }
+        if super::flag(&bridge, "_in_server_tick") {
+            bridge
+                .get("_unregistered_in_tick")
+                .call("append", &[net_id.to_variant()]);
+        }
+    }
+
+    #[func(gd_self)]
+    fn _on_zombie_died(this: Gd<Self>, npc: Obj, _by: StringName) {
+        this.upcast::<Object>()
+            .get("_died")
+            .call("set", &[npc.get("instance_id"), true.to_variant()]);
+    }
+
+    #[func(gd_self)]
+    fn _on_zombie_spawned(this: Gd<Self>, npc: Obj) {
+        let bridge = this.upcast::<Object>();
+        let nets = bridge.get("_zombie_nets");
+        let instance = npc.get("instance_id");
+        if nets
+            .call("has", std::slice::from_ref(&instance))
+            .booleanize()
+        {
+            return;
+        }
+        let (Some(mut body), Some(net), Some(def), Some(mut behaviour), Some(mut identity)) = (
+            obj(&npc, "node"),
+            obj(&bridge, "net"),
+            obj(&npc, "def"),
+            create(&bridge, "ZzNpcNet"),
+            create(&bridge, "Identity"),
+        ) else {
+            return;
+        };
+        let kind = def.get("id").stringify().to_string();
+        behaviour.set("npc", &npc.to_variant());
+        behaviour.set("body", &body.to_variant());
+        add(&mut body, &mut behaviour, "Net");
+        identity.set("owner_peer_id", &0i64.to_variant());
+        identity.set("authority", &0i64.to_variant());
+        identity.set("always_relevant", &(kind == "brute").to_variant());
+        let tag = if kind.is_empty() || kind == "common" {
+            "common"
+        } else {
+            "special"
+        };
+        let mut tags = PackedStringArray::new();
+        tags.push(GString::from(tag));
+        identity.set("interest_tags", &tags.to_variant());
+        identity.set("interest_linger_sec", &3.0.to_variant());
+        add(&mut body, &mut identity, "Identity");
+        let (Some(mut registry), Some(clock)) = (obj(&net, "registry"), obj(&net, "clock")) else {
+            return;
+        };
+        let result = registry.call(
+            "register",
+            &[
+                identity.to_variant(),
+                0i64.to_variant(),
+                clock.get("tick"),
+                net.get("config"),
+            ],
+        );
+        if !crate::net_glue::prop(&result, "ok").booleanize() {
+            godot_warn!(
+                "Could not replicate a zombie: {}",
+                crate::net_glue::prop(&result, "error")
+            );
+            return;
+        }
+        nets.call("set", &[instance, behaviour.to_variant()]);
+        if !crate::body_mirror::pull_one(&mut behaviour) {
+            behaviour.call("pull", &[]);
+        }
+        let mut w = Writer::new();
+        w.write_varint(int(&identity, "net_id"));
+        write_text(&mut w, &kind, 64);
+        w.write_bits(int(&body, "variant") & 0xffff, 16);
+        let pos = if super::flag(&npc, "alive") {
+            body.get("global_position").try_to().unwrap_or_default()
+        } else {
+            Vector3::ZERO
+        };
+        write_point(&mut w, pos);
+        broadcast(bridge, 13, PackedByteArray::from(w.bytes));
+    }
+
+    #[func(gd_self)]
+    fn _on_zombie_removed(this: Gd<Self>, npc: Obj, _reason: StringName) {
+        let bridge = this.clone().upcast::<Object>();
+        let instance = npc.get("instance_id");
+        let nets = bridge.get("_zombie_nets");
+        let died = bridge.get("_died");
+        let behaviour = at(&nets, &instance).and_then(|v| v.try_to::<Obj>().ok());
+        nets.call("erase", std::slice::from_ref(&instance));
+        let killed = at(&died, &instance).is_some_and(|v| v.booleanize());
+        died.call("erase", &[instance]);
+        let Some(identity) = behaviour.and_then(|behaviour| obj(&behaviour, "identity")) else {
+            return;
+        };
+        if obj(&bridge, "net").is_none() {
+            return;
+        }
+        let id = int(&identity, "net_id");
+        Self::_unregister(this, id);
+        let death = killed
+            .then(|| obj(&npc, "node").and_then(|body| obj(&body, "death")))
+            .flatten();
+        let mut w = Writer::new();
+        w.write_varint(id);
+        w.write_bits(i64::from(killed), 1);
+        w.write_bits(i64::from(death.is_some()), 1);
+        if let Some(death) = death {
+            write_death(&mut w, &death);
+        }
+        broadcast(bridge, 14, PackedByteArray::from(w.bytes));
+    }
+}
+
 #[godot_api(secondary)]
 impl GSSimZzNetworkNode {
     #[func(gd_self)]

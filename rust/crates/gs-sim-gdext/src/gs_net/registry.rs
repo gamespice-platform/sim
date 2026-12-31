@@ -142,7 +142,7 @@ fn remember(registry: &Obj, id: i64, now: i64) {
     }
 }
 
-fn unregister(registry: &mut Obj, id: i64) -> Variant {
+pub(crate) fn unregister(registry: &mut Obj, id: i64) -> Variant {
     let Some(mut result) = crate::game_frame::obj(registry, "_registry_result") else {
         return Variant::nil();
     };

@@ -512,6 +512,28 @@ impl GSSimZzNetworkNode {
     }
 
     #[func(gd_self)]
+    fn _on_dry(
+        this: Gd<Self>,
+        _slot: i64,
+        _bridge: Obj,
+        player_id: StringName,
+        mut last: Array<i64>,
+    ) {
+        let mut bridge = this.upcast::<Object>();
+        let Some(game) = obj(&bridge, "game") else {
+            return;
+        };
+        let tick = int(&game, "_tick");
+        let fresh = tick - last.at(0) > int(&game, "tick_rate") / 4;
+        last.set(0, tick);
+        if fresh {
+            let id = session(&player_id);
+            let own = peer(&bridge, id);
+            hand(&mut bridge, id, 0, Vector3::ZERO, own);
+        }
+    }
+
+    #[func(gd_self)]
     fn _on_dry_hand(this: Gd<Self>, id: StringName) {
         let mut bridge = this.upcast::<Object>();
         let id = session(&id);

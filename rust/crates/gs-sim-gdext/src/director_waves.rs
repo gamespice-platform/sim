@@ -198,7 +198,7 @@ impl GSSimDirectorWaves {
 
     /// `GSNpcDirectorWaves.seconds_left`: until the stage ends, -1 when something other than time ends it.
     #[func]
-    fn seconds_left(waves: Gd<Object>) -> f64 {
+    pub(crate) fn seconds_left(waves: Gd<Object>) -> f64 {
         crate::calls::hit("GSSimDirectorWaves.seconds_left");
         KEYS.with(|k| {
             let length = match read::<i64>(&waves, &k.stage) {
@@ -219,7 +219,7 @@ impl GSSimDirectorWaves {
 
     /// `GSNpcDirectorWaves.remaining`: what is left of a wave, owed and alive; -1 in the styles without one.
     #[func]
-    fn remaining(waves: Gd<Object>) -> i64 {
+    pub(crate) fn remaining(waves: Gd<Object>) -> i64 {
         crate::calls::hit("GSSimDirectorWaves.remaining");
         KEYS.with(|k| {
             if read::<i64>(&waves, &k.style) != ROUNDS {

@@ -191,15 +191,85 @@ pub(super) fn interest(bridge: &mut Obj, mut interest: Obj, config: Obj) {
     }
 }
 
+pub(crate) fn nav_percent(game: &Obj) -> i64 {
+    static GAME: Stock = Stock::new("zz_game.gd", &["nav_percent", "survival_state"]);
+    if !GAME.extends(game) || GAME.own(game) & 1 != 0 {
+        return real(&game.clone().call("nav_percent", &[])) as i64;
+    }
+    if !flag(game, "authoritative") {
+        return int(game, "remote_nav");
+    }
+    let Some(mut job) = obj(game, "horde").and_then(|horde| obj(&horde, "_nav_job")) else {
+        return -1;
+    };
+    if int(&job, "_step") == 6 {
+        return 99;
+    }
+    let Some(mut lock) = obj(&job, "_lock") else {
+        return -1;
+    };
+    lock.call("lock", &[]);
+    let builder = obj(&job, "_builder");
+    let expected = int(&job, "_builds_expected").max(1);
+    let done = int(&job, "_builds_done");
+    lock.call("unlock", &[]);
+    let mut inner = 0.0;
+    if let Some(builder) = builder
+        && let Some(mut lock) = obj(&builder, "_lock")
+    {
+        lock.call("lock", &[]);
+        inner = num(&builder, "_progress");
+        lock.call("unlock", &[]);
+    }
+    let progress = ((done as f64 + inner) / expected as f64)
+        .min(0.999)
+        .max(num(&job, "_shown"));
+    job.set("_shown", &progress.to_variant());
+    ((progress * 100.0) as i64).clamp(0, 99)
+}
+
+pub(crate) fn survival_state(game: &Obj) -> Variant {
+    use crate::director_waves::{GSSimDirectorWaves, HORDE};
+    static GAME: Stock = Stock::new("zz_game.gd", &["survival_state"]);
+    if !GAME.extends(game) || GAME.own(game) != 0 {
+        return game.clone().call("survival_state", &[]);
+    }
+    if !flag(game, "authoritative") {
+        return game.get("remote_survival");
+    }
+    let mut row = VarDictionary::new();
+    let Some(survival) = obj(game, "survival") else {
+        return row.to_variant();
+    };
+    let Some(waves) = obj(&survival, "waves") else {
+        return row.to_variant();
+    };
+    for field in ["style", "stage", "index", "count"] {
+        row.set(field, waves.get(field));
+    }
+    row.set("left", GSSimDirectorWaves::seconds_left(waves.clone()));
+    row.set(
+        "remaining",
+        if int(&waves, "stage") == HORDE {
+            GSSimDirectorWaves::remaining(waves.clone())
+        } else {
+            -1
+        },
+    );
+    row.set("twist", survival.get("twist").stringify());
+    row.set("daylight", GSSimDirectorWaves::daylight(waves));
+    row.to_variant()
+}
+
 pub(super) fn broadcast_nav(bridge: &mut Obj, event: &mut Obj) {
     if BRIDGE.own(bridge) & 16 != 0 {
         bridge.call("_broadcast_nav", &[]);
         return;
     }
-    let Some(mut game) = obj(bridge, "game") else {
+    let Some(game) = obj(bridge, "game") else {
         return;
     };
-    let now = real(&game.call("nav_percent", &[])) as i64;
+    let now = nav_percent(&game);
     if now == int(bridge, "_nav_sent") {
         return;
     }
