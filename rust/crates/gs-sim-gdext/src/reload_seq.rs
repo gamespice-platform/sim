@@ -53,14 +53,14 @@ impl GSSimReloadSequence {
 #[godot_api]
 impl GSSimReloadSequence {
     #[func]
-    fn reset_sequence(&mut self) {
+    pub(crate) fn reset_sequence(&mut self) {
         self.sequence = Sequence::default();
     }
 
     /// The composed reload, in the row layouts of `gs_sim_hold::reload_seq::Rows`; false when a table is not whole.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn set_rows(
+    pub(crate) fn set_rows(
         &mut self,
         head: PackedFloat64Array,
         phases: PackedFloat64Array,

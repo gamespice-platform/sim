@@ -48,6 +48,8 @@ pub(crate) mod muzzle;
 pub(crate) mod reload;
 #[cfg(feature = "world_hold")]
 mod reload_begin;
+#[cfg(feature = "world_hold")]
+mod reload_phase;
 pub(crate) mod sounds;
 #[cfg(feature = "world_hold")]
 mod watched;

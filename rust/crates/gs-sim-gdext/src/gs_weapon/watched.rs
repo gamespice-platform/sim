@@ -195,7 +195,7 @@ fn compose(model: &mut Gun, def: &Obj, weapon: &Gun, art: &Obj, mag: Option<&Gun
     } else {
         0
     };
-    seq.call("compose", &vslice![art, anchors, magazine, left]);
+    super::reload_phase::compose(&mut seq, art, anchors, magazine, left, 0., 0., false);
     (!seq.get("phases").to::<VarArray>().is_empty()).then_some(seq)
 }
 

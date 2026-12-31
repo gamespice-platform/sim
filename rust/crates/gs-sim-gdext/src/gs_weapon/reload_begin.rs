@@ -287,7 +287,7 @@ fn begin_stock(
         .try_to::<Obj>()
         .ok()?;
     if zee {
-        seq.call("compose", &vslice![art, points, magazine, left, share]);
+        super::reload_phase::compose(&mut seq, &art, points, magazine, left, share, 0., true);
     } else {
         points.set(name("to_aim"), model);
         points.set(name("model_scale"), model.basis.get_scale().x);
@@ -304,9 +304,8 @@ fn begin_stock(
             "held_open",
             &(view.get("_bolt_hold").to::<f64>() > 0.0).to_variant(),
         );
-        seq.call(
-            "compose",
-            &vslice![art, points, magazine, left, share, seconds],
+        super::reload_phase::compose(
+            &mut seq, &art, points, magazine, left, share, seconds, false,
         );
     }
     if seq.get("phases").call("is_empty", &[]).booleanize() {
