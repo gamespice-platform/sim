@@ -316,10 +316,7 @@ fn killed(game: &mut Obj, npc: &Obj, killer: StringName, damage: Option<Obj>) {
         player.set(count, &(int(&player, count) + 1).to_variant());
         player.set("points", &(int(&player, "points") + points).to_variant());
         if let Some(mut progress) = obj(game, "progress") {
-            progress.call(
-                "on_zombie_killed",
-                vslice![player.get("player_id"), kind, head],
-            );
+            super::progress::killed(&mut progress, &player.get("player_id"), &kind, head);
         }
     }
     if name == "bloater" {

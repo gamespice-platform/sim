@@ -130,6 +130,8 @@ mod mutants_spit;
 ))]
 pub(crate) mod pack_brain;
 mod pack_view;
+#[cfg(all(feature = "survivors", feature = "volumes"))]
+mod progress;
 mod scene;
 mod shield;
 pub(crate) mod turrets;

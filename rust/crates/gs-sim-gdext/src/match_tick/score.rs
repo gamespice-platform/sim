@@ -1,0 +1,296 @@
+//! Preserve the order of board changes, feed, kill notification, respawn and the win check.
+use super::GSSimMatchTick;
+use crate::{
+    game_frame::{num, obj},
+    score_table::records::{GSSimPlayerScore, add_team_score},
+    stock::Stock,
+};
+use godot::builtin::AnyArray;
+use godot::prelude::*;
+
+type Obj = Gd<Object>;
+static MATCH: Stock = Stock::new("gs_match.gd", &["report_kill", "is_scoring", "is_live"]);
+static RULES: Stock = Stock::new(
+    "gs_match_rules.gd",
+    &[
+        "points_for_kill",
+        "_points_for_kill",
+        "respawn_delay",
+        "_respawn_delay",
+    ],
+);
+static BOARD: Stock = Stock::new("gs_scoreboard.gd", &["record_for", "note_kill"]);
+static FEED: Stock = Stock::new("gs_kill_feed.gd", &["add_kill", "add"]);
+static QUEUE: Stock = Stock::new("gs_respawn_queue.gd", &["enqueue"]);
+
+fn number(of: &Obj, key: &str) -> i64 {
+    of.get(key).try_to().unwrap_or_default()
+}
+
+fn record(board: &mut Obj, key: &GString) -> Option<Obj> {
+    if !BOARD.extends(board) || BOARD.own(board) & 1 != 0 {
+        return board.call("record_for", vslice![key]).try_to().ok();
+    }
+    let mut records = board.get("_records").to::<VarDictionary>();
+    if let Some(value) = records.get(key) {
+        return value.try_to().ok();
+    }
+    let limit = number(board, "max_records");
+    if limit > 0 && records.len() >= limit as usize {
+        board.call("_evict_absent", &[]);
+    }
+    let mut script = crate::zz_tick::global("GSPlayerScore")?;
+    let score = script
+        .call("make", vslice![key])
+        .try_to::<Gd<GSSimPlayerScore>>()
+        .ok()?;
+    records.set(key, &score);
+    if let Ok(table) = board.get("_table").try_to() {
+        GSSimPlayerScore::join_table(score.clone(), table);
+    }
+    board.emit_signal("player_added", vslice![score]);
+    Some(score.upcast())
+}
+
+fn lost(victim: &mut Obj) {
+    if let Ok(record) = victim.clone().try_cast::<GSSimPlayerScore>() {
+        GSSimPlayerScore::note_death(record);
+    } else {
+        victim.call("note_death", &[]);
+    }
+}
+
+fn count(
+    board: &mut Obj,
+    killer: Option<&mut Obj>,
+    victim: &mut Obj,
+    points: i64,
+    suicide: i64,
+    friendly: i64,
+    tick: i64,
+) {
+    if !BOARD.extends(board) || BOARD.own(board) & 2 != 0 {
+        let key = killer.map_or_else(GString::new, |k| k.get("key").to());
+        board.call(
+            "note_kill",
+            vslice![key, victim.get("key"), tick, points, suicide, friendly],
+        );
+        return;
+    }
+    lost(victim);
+    victim.set("last_active_tick", &tick.to_variant());
+    if let Some(killer) = killer {
+        killer.set("last_active_tick", &tick.to_variant());
+        let team = number(killer, "team");
+        if team > 0 && team == number(victim, "team") {
+            killer.set(
+                "team_kills",
+                &(number(killer, "team_kills") + 1).to_variant(),
+            );
+            killer.set("score", &(number(killer, "score") + friendly).to_variant());
+        } else {
+            if let Ok(record) = killer.clone().try_cast::<GSSimPlayerScore>() {
+                GSSimPlayerScore::note_kill(record, points);
+            } else {
+                killer.call("note_kill", vslice![points]);
+            }
+            add_team_score(board, team, points);
+        }
+        board.emit_signal("score_changed", vslice![killer]);
+    } else {
+        victim.set("suicides", &(number(victim, "suicides") + 1).to_variant());
+        victim.set("score", &(number(victim, "score") + suicide).to_variant());
+    }
+    board.emit_signal("score_changed", vslice![victim]);
+}
+
+fn feed(
+    feed: &mut Obj,
+    killer: Option<&Obj>,
+    victim: &Obj,
+    cause: &StringName,
+    tick: i64,
+    headshot: bool,
+) -> Variant {
+    let class = feed
+        .get_script()
+        .and_then(|s| s.get_script_constant_map().get("Entry"))
+        .and_then(|v| v.try_to::<Obj>().ok());
+    let Some(mut class) = class.filter(|_| FEED.extends(feed) && FEED.own(feed) & 1 == 0) else {
+        return feed.call(
+            "add_kill",
+            vslice![
+                killer.map(ToGodot::to_variant).unwrap_or_default(),
+                victim,
+                cause,
+                tick,
+                headshot
+            ],
+        );
+    };
+    let Ok(mut entry) = class.call("new", &[]).try_to::<Obj>() else {
+        return Variant::nil();
+    };
+    entry.set("tick", &tick.to_variant());
+    entry.set("cause", &cause.to_variant());
+    entry.set("headshot", &headshot.to_variant());
+    entry.set("victim_key", &victim.get("key"));
+    entry.set("victim_name", &victim.get("display_name"));
+    entry.set("victim_team", &victim.get("team"));
+    if let Some(killer) = killer {
+        entry.set("killer_key", &killer.get("key"));
+        entry.set("killer_name", &killer.get("display_name"));
+        entry.set("killer_team", &killer.get("team"));
+        entry.set("streak", &killer.get("streak"));
+        let team = number(killer, "team");
+        entry.set(
+            "team_kill",
+            &(team > 0 && team == number(victim, "team")).to_variant(),
+        );
+    } else {
+        entry.set("suicide", &true.to_variant());
+    }
+    if FEED.own(feed) & 2 != 0 {
+        feed.call("add", vslice![entry]);
+    } else {
+        let mut entries = feed.get("_entries").to::<AnyArray>();
+        let capacity = number(feed, "capacity");
+        entries.push(&entry.to_variant());
+        while capacity > 0 && entries.len() > capacity as usize {
+            entries.pop_front();
+        }
+        feed.emit_signal("entry_added", vslice![entry]);
+    }
+    entry.to_variant()
+}
+
+fn enqueue(matched: &Obj, config: &Obj, rules: &mut Obj, victim: &Obj, key: &GString, tick: i64) {
+    let disabled = number(config, "respawn_disabled");
+    let off = if disabled >= 0 {
+        disabled == 1
+    } else {
+        rules.get("respawn_disabled").booleanize()
+    };
+    if off {
+        return;
+    }
+    let Some(mut queue) = obj(matched, "respawns") else {
+        return;
+    };
+    let mut delay = num(config, "respawn_delay_sec");
+    if delay < 0. {
+        delay = if !RULES.extends(rules) || RULES.own(rules) & 12 != 0 {
+            rules.call("respawn_delay", vslice![victim]).to()
+        } else {
+            num(rules, "respawn_delay_sec")
+        };
+    }
+    if !QUEUE.extends(&queue) || QUEUE.own(&queue) != 0 {
+        queue.call("enqueue", vslice![key, tick, delay]);
+        return;
+    }
+    let target = tick
+        + (delay * number(&queue, "_tick_rate") as f64)
+            .round()
+            .max(0.) as i64;
+    queue.get("_waiting").to::<VarDictionary>().set(key, target);
+}
+
+pub(crate) fn report(
+    matched: &mut Obj,
+    killer_key: GString,
+    victim_key: GString,
+    cause: StringName,
+    tick: i64,
+    headshot: bool,
+) -> Variant {
+    if !MATCH.extends(matched) || MATCH.own(matched) & 1 != 0 {
+        return matched.call(
+            "report_kill",
+            vslice![killer_key, victim_key, cause, tick, headshot],
+        );
+    }
+    apply(matched, killer_key, victim_key, cause, tick, headshot)
+}
+
+fn apply(
+    matched: &mut Obj,
+    killer_key: GString,
+    victim_key: GString,
+    cause: StringName,
+    tick: i64,
+    headshot: bool,
+) -> Variant {
+    let (Some(mut board), Some(mut rules), Some(config), Some(mut kills)) = (
+        obj(matched, "scoreboard"),
+        obj(matched, "rules"),
+        obj(matched, "config"),
+        obj(matched, "feed"),
+    ) else {
+        return Variant::nil();
+    };
+    let Some(mut victim) = record(&mut board, &victim_key) else {
+        return Variant::nil();
+    };
+    let mut killer = if killer_key.is_empty() || killer_key == victim_key {
+        None
+    } else {
+        record(&mut board, &killer_key)
+    };
+    let points = if !RULES.extends(&rules) || RULES.own(&rules) & 3 != 0 {
+        rules.call("points_for_kill", vslice![killer, victim]).to()
+    } else {
+        number(&rules, "kill_points")
+    };
+    let scoring = if MATCH.own(matched) & 2 != 0 {
+        matched.call("is_scoring", &[]).booleanize()
+    } else {
+        number(matched, "state") == 3
+    };
+    if scoring {
+        let friendly = number(&config, "friendly_points");
+        let friendly = if friendly >= -100 {
+            friendly
+        } else {
+            number(&rules, "friendly_points")
+        };
+        count(
+            &mut board,
+            killer.as_mut(),
+            &mut victim,
+            points,
+            number(&rules, "suicide_points"),
+            friendly,
+            tick,
+        );
+    } else {
+        lost(&mut victim);
+    }
+    let entry = feed(&mut kills, killer.as_ref(), &victim, &cause, tick, headshot);
+    matched.emit_signal("kill_recorded", std::slice::from_ref(&entry));
+    enqueue(matched, &config, &mut rules, &victim, &victim_key, tick);
+    let live = if MATCH.own(matched) & 4 != 0 {
+        matched.call("is_live", &[]).booleanize()
+    } else {
+        number(matched, "state") == 3
+    };
+    if live {
+        GSSimMatchTick::check_live(matched.clone(), tick);
+    }
+    entry
+}
+
+#[godot_api(secondary)]
+impl GSSimMatchTick {
+    #[func]
+    fn report_kill(
+        mut matched: Obj,
+        killer: GString,
+        victim: GString,
+        cause: StringName,
+        tick: i64,
+        headshot: bool,
+    ) -> Variant {
+        apply(&mut matched, killer, victim, cause, tick, headshot)
+    }
+}

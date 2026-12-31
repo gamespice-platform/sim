@@ -40,6 +40,8 @@ thread_local! {
     static KEYS: Keys = Keys::default();
 }
 
+pub(crate) mod score;
+
 static MATCH: Stock = Stock::new("gs_match.gd", &["tick"]);
 static RULES: Stock = Stock::new("gs_match_rules.gd", &["round_outcome", "_round_outcome"]);
 
@@ -278,7 +280,7 @@ impl GSSimMatchTick {
 
     /// Ends `matched`'s live round when its rules say so, for a kill or an objective that was just scored.
     #[func]
-    fn check_live(matched: Gd<Object>, at: i64) {
+    pub(crate) fn check_live(matched: Gd<Object>, at: i64) {
         crate::calls::hit("GSSimMatchTick.check_live");
         KEYS.with(|k| check_live(k, matched, at));
     }

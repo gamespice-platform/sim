@@ -156,7 +156,7 @@ impl GSSimPlayerScore {
     }
 
     #[func(gd_self)]
-    fn join_table(mut this: Gd<Self>, mut table: Gd<GSSimScoreTable>) {
+    pub(crate) fn join_table(mut this: Gd<Self>, mut table: Gd<GSSimScoreTable>) {
         let key = this.upcast_ref::<Object>().get("key").stringify();
         let mut record = this.bind_mut();
         let mut held = table.bind_mut();
@@ -211,7 +211,7 @@ impl GSSimPlayerScore {
     }
 
     #[func(gd_self)]
-    fn note_kill(mut this: Gd<Self>, #[opt(default = 1)] points: i64) {
+    pub(crate) fn note_kill(mut this: Gd<Self>, #[opt(default = 1)] points: i64) {
         {
             let mut record = this.bind_mut();
             let kills = record.kills + 1;
@@ -227,7 +227,7 @@ impl GSSimPlayerScore {
     }
 
     #[func(gd_self)]
-    fn note_death(mut this: Gd<Self>) {
+    pub(crate) fn note_death(mut this: Gd<Self>) {
         {
             let mut record = this.bind_mut();
             let deaths = record.deaths + 1;

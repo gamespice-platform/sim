@@ -323,7 +323,7 @@ fn down(game: &mut Obj, player: &mut Obj, cfg: &Obj, by: StringName, why: String
     }
     let id = player.get("player_id");
     if let Some(mut progress) = obj(game, "progress") {
-        progress.call("on_downed", vslice![id]);
+        super::progress::event(&mut progress, &id.to_variant(), 0);
     }
     game.emit_signal("player_downed", vslice![id, by, why]);
 }
@@ -353,7 +353,7 @@ pub(crate) fn revive(game: &mut Obj, player: &mut Obj, by: Option<Obj>) {
         by.set("points", &(int(&by, "points") + 3).to_variant());
         from = by.get("player_id").to();
         if let Some(mut progress) = obj(game, "progress") {
-            progress.call("on_revived", vslice![from]);
+            super::progress::event(&mut progress, &from.to_variant(), 1);
         }
     }
     game.emit_signal("player_revived", vslice![player.get("player_id"), from]);
@@ -436,9 +436,19 @@ pub(crate) fn die(
         );
     }
     if let Some(mut progress) = obj(game, "progress") {
-        progress.call("on_died", vslice![id]);
+        super::progress::event(&mut progress, &id.to_variant(), 2);
     }
     if let Some(mut node) = obj(game, "match_node") {
+        #[cfg(feature = "rank")]
+        crate::match_tick::score::report(
+            &mut node,
+            GString::from(by.to_string().as_str()),
+            id.stringify(),
+            why.clone(),
+            tick,
+            false,
+        );
+        #[cfg(not(feature = "rank"))]
         node.call(
             "report_kill",
             vslice![by.to_string(), id.to_string(), why, tick],
