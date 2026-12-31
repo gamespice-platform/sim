@@ -625,3 +625,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 620 | Move Dangerous Delivery roster, voting, HUD and garage layout to Rust. |
 | 621 | Move zombie waypoint assignment, choke counts and annotation scheduling into Rust. |
 | 622 | Move shot layering, playback, enclosure probing and FX allocation to Rust. |
+| 623 | Move Hungario command sanitisation, edges and packet layouts into Rust. |

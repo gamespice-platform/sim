@@ -5,9 +5,10 @@
 //! still answers the hooks it overrides.
 
 mod camera;
+pub(crate) mod command;
 mod controller;
 mod grid;
-mod net;
+pub(crate) mod net;
 mod piece;
 
 use godot::builtin::AnyDictionary;

@@ -21,6 +21,17 @@ static PACKED: Stock = Stock::new(
         "_neutralise",
     ],
 );
+static HUNGRY: Stock = Stock::new(
+    "hungry_net_command.gd",
+    &[
+        "_write",
+        "_read",
+        "_wire_layout",
+        "_wire_names",
+        "_neutralise",
+        "_sanitise",
+    ],
+);
 static ZOMBIE: Stock = Stock::new(
     "zz_net_command.gd",
     &[
@@ -110,6 +121,18 @@ pub(crate) fn packs(input: &Obj) -> bool {
 /// The movement command followed by the weapon, lag bracket and target tuples.
 #[cfg(feature = "net_bits")]
 pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArray)> {
+    if HUNGRY.extends(input) && HUNGRY.own(input) & 14 == 0 {
+        let rows = PackedFloat64Array::from([
+            15., 9., -1., 1., 15., 10., -1., 1., 4., 10., 0., 1200., 0., 8., 0., 0.,
+        ]);
+        let names = [
+            "command:move",
+            "command:aim",
+            "command:reach",
+            "command:buttons",
+        ];
+        return Some((rows, names.into_iter().map(GString::from).collect()));
+    }
     if lagged(input, 14) {
         let rows = PackedFloat64Array::from([
             15., 10., -1., 1., 9., 12., 0., 0., 4., 9., -90., 90., 0., 8., 0., 0., 1., 0., 0., 0.,
@@ -190,6 +213,14 @@ pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArr
 }
 
 pub(crate) fn neutralise(input: &mut Obj) -> bool {
+    #[cfg(all(feature = "motor2d", feature = "grid2d"))]
+    if HUNGRY.extends(input)
+        && HUNGRY.own(input) & 16 == 0
+        && let Ok(mut command) = input.get("command").try_to::<Obj>()
+    {
+        crate::gs_2d::command::neutral(&mut command);
+        return true;
+    }
     if lagged(input, 16) {
         let Ok(mut steps) = input.get("move").try_to::<Obj>() else {
             return false;
@@ -317,6 +348,19 @@ fn sound(entry: &Variant) -> bool {
 /// `GSNetInput.sanitise` of Fatal Contact's command at [param rate] ticks a second. False, with nothing changed, for
 /// another command or a class with its own `_sanitise`.
 pub(crate) fn sanitise(input: &mut Obj, rate: i64) -> bool {
+    #[cfg(all(feature = "motor2d", feature = "grid2d"))]
+    if HUNGRY.extends(input)
+        && HUNGRY.own(input) & 32 == 0
+        && let Ok(mut command) = input.get("command").try_to::<Obj>()
+    {
+        let delta = input
+            .get("delta")
+            .to::<f64>()
+            .clamp(0., 2. / rate.max(1) as f64);
+        input.set("delta", &delta.to_variant());
+        crate::gs_2d::command::sanitise(&mut command, 1200.);
+        return true;
+    }
     if lagged(input, 32) {
         return KEYS.with(|k| {
             let Some(mut steps) = held::<Object>(input, &k.move_) else {
