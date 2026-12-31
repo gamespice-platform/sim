@@ -13,6 +13,24 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["idle_recall"]);
 
+/// A read takes a lent spread back first. The documented GDScript state
+/// property and the native clock both address this one dictionary.
+pub(crate) fn state(b: &Obj) -> Variant {
+    static BEHAVIOUR: Stock = Stock::new("gs_weapon_behaviour.gd", &[]);
+    if !BEHAVIOUR.extends(b) {
+        return b.get("state");
+    }
+    if !b.get("_loan").is_nil() {
+        recall(&mut b.clone());
+    }
+    let state = b.get("_state_store");
+    if state.get_type() == VariantType::DICTIONARY {
+        state
+    } else {
+        b.get("state")
+    }
+}
+
 pub(super) fn apply(b: &mut Obj, shown: f64) {
     if !behaviour::hitscan(b, behaviour::NATIVE) {
         b.call("idle_native_took", &[shown.to_variant()]);
@@ -34,7 +52,7 @@ fn take(b: &mut Obj) {
     let slot = b.get("_loan_slot").to::<i64>();
     let serial = b.get("_loan_serial").to::<i64>();
     let twin = b.get("_loan_twin");
-    let state = b.get("state");
+    let state = state(b);
     #[cfg(all(
         feature = "motor",
         feature = "players",
@@ -119,7 +137,7 @@ fn lend_stock(
     let Ok(mut owner) = table.try_to::<Obj>() else {
         return false;
     };
-    let state = b.get("state");
+    let state = state(b);
     #[cfg(all(
         feature = "motor",
         feature = "players",

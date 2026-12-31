@@ -82,7 +82,8 @@ fn held_into(
     rows.push(super::definitions::number(defs, &def) as f64);
     rows.push(num(&slot.get(&k.magazine)));
     rows.push(num(&slot.get(&k.fire_mode_index)));
-    let state = object(slot.get(&k.behaviour)).and_then(|b| dictionary(&b, &k.state));
+    let state = object(slot.get(&k.behaviour))
+        .and_then(|b| super::loan::state(&b).try_to::<AnyDictionary>().ok());
     let keys = [
         &k.since_use,
         &k.bloom,

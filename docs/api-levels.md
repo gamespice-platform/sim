@@ -900,3 +900,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 895 | Cache zombie skeleton geometry and bind native weapon exporters and seats. |
 | 896 | Handle Zombie Zone weapon pickup, throws and ground shot state in Rust. |
 | 897 | Route UDP, admission, server RPCs, heartbeat, scoreboard pages and chat through Rust. |
+| 898 | Resolve spread, loan recall, inventory clearing and fitted weapon behaviour in Rust. |

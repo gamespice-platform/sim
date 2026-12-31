@@ -324,7 +324,7 @@ pub(crate) fn spread_now(behaviour: &Obj) -> f64 {
 
 /// The hitscan's kept cone, worked out again when a rule moved it.
 fn shown(k: &Names, behaviour: &Obj) -> f64 {
-    let state = read::<AnyDictionary>(behaviour, &k.state);
+    let state = super::loan::state(behaviour).to::<AnyDictionary>();
     if flag(behaviour, &k._shown_stale) {
         let ballistics = held::<Object>(behaviour, &k.def)
             .and_then(|def| held::<Object>(&def, &k.tuning))
@@ -567,7 +567,7 @@ impl GSSimWeaponSpread {
 
     /// One `_tick` of the behaviour on rows already up to date; the cone it computed is kept when there was a context.
     fn step(&self, k: &Names, h: &mut Obj, ctx: Option<&Obj>) {
-        let Ok(state) = h.get(&k.state).try_to::<AnyDictionary>() else {
+        let Ok(state) = super::loan::state(h).try_to::<AnyDictionary>() else {
             return;
         };
         let posture = ctx.and_then(|c| posture_of(k, c));
@@ -626,7 +626,7 @@ pub(super) fn ready_rest(behaviour: &mut Obj) -> i64 {
     let Some(twin) = cones_for(behaviour.clone(), &b) else {
         return 0;
     };
-    let state = read::<AnyDictionary>(behaviour, &cached().state);
+    let state = super::loan::state(behaviour).to::<AnyDictionary>();
     let state = any_dict::read(state);
     let twin = twin.bind();
     let Some(t) = twin.tuning.as_ref() else {
@@ -636,7 +636,7 @@ pub(super) fn ready_rest(behaviour: &mut Obj) -> i64 {
 }
 
 pub(super) fn take_rest(b: &mut Obj) {
-    let mut state = b.get("state").to::<VarDictionary>();
+    let mut state = super::loan::state(b).to::<VarDictionary>();
     let since = state
         .get("since_use")
         .and_then(|v| v.try_to::<i64>().ok())
@@ -657,7 +657,7 @@ pub(super) fn idle_row(behaviour: &mut Obj, row: &[f64], rest: bool) -> i64 {
         return 0;
     };
     let k = cached();
-    let state = read::<AnyDictionary>(behaviour, &k.state);
+    let state = super::loan::state(behaviour).to::<AnyDictionary>();
     let (_, cone) = rules_of(&k, behaviour);
     let shown = any_dict::edit(state, |s| twin.bind().idle_on(s, row, rest && !cone));
     if shown == -1.0 {

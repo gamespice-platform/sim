@@ -19,10 +19,6 @@ static PLAYER: Stock = Stock::new(
         "give_default_loadout",
     ],
 );
-static CARRY: Stock = Stock::new(
-    "gs_weapon_arsenal_carry.gd",
-    &["clear", "_keep_behaviours", "_keep_behaviour"],
-);
 static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["equip"]);
 static BOT: Stock = Stock::new(
     "fc_bot_loadouts.gd",
@@ -46,48 +42,12 @@ static GAME: Stock = Stock::new(
     ],
 );
 
-fn clear(arsenal: &mut Obj) {
-    if !CARRY.extends(arsenal) || CARRY.own(arsenal) != 0 {
-        arsenal.call("clear", &[]);
-        return;
-    }
-    if flag(arsenal, "reuse_behaviours") {
-        crate::gs_weapon::loan::back(arsenal);
-        let mut kept = arsenal.get("_kept").to::<VarDictionary>();
-        carry::visit(arsenal, |_, w| {
-            let id = inventory::slot_id(&w);
-            if id == StringName::default() || kept.contains_key(&id) {
-                return;
-            }
-            if let Some(mut b) = obj(&w, "behaviour")
-                && b.call("renew", &[]).booleanize()
-            {
-                kept.set(&id, b);
-            }
-        });
-    }
-    for field in ["_slots", "_shelf"] {
-        arsenal.get(field).to::<VarDictionary>().clear();
-    }
-    for (field, value) in [
-        ("_current", 0i64),
-        ("_previous", 0),
-        ("_switch_done_tick", -1),
-        ("_burst_left", 0),
-        ("_charge_started", -1),
-    ] {
-        arsenal.set(field, &value.to_variant());
-    }
-    arsenal.set("_reloading", &false.to_variant());
-    arsenal.emit_signal("carried_changed", &[]);
-}
-
 fn empty(player: &mut Obj, arsenal: &mut Obj) {
     if PLAYER.own(player) & 2 != 0 {
         player.call("_empty_hands", &[]);
         return;
     }
-    clear(arsenal);
+    inventory::clear(arsenal);
     player.set("chute_worn", &false.to_variant());
     if let Some(mut chute) = obj(player, "chute") {
         chute.set("held_before", &0i64.to_variant());

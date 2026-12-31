@@ -579,10 +579,7 @@ pub(crate) fn apply(arsenal: &mut Obj, number: i64, fit: &Obj) -> bool {
     };
     let mut behaviour = slot.get("behaviour").to::<Obj>();
     if slot.get("def").to::<Obj>().get("behaviour_path") != def.get("behaviour_path") {
-        let mut catalogue = arsenal.get("catalogue").to::<Obj>();
-        let result = catalogue
-            .call("instantiate", &vslice![id, arsenal, def])
-            .to::<Obj>();
+        let result = inventory::instantiate(arsenal, &id, &def, None);
         if result.get("ok").booleanize() {
             behaviour = result.get("value").to();
             slot.set("behaviour", &behaviour.to_variant());

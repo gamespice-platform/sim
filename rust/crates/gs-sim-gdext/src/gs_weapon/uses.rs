@@ -532,7 +532,7 @@ fn kicked(w: &Weapon, u: &Use, out: &mut Obj, b: &Obj, rules: &Obj) -> Vector3 {
     let Some(r) = Recoil::from_row(&w.recoil_row(b, rules, [1.0; 3])) else {
         return u.direction;
     };
-    let Ok(state) = w.behaviour.get(&k.state).try_to::<AnyDictionary>() else {
+    let Ok(state) = super::loan::state(&w.behaviour).try_to::<AnyDictionary>() else {
         return u.direction;
     };
     let kick = apply_recoil(k, &r, &u.posture, state, out);
@@ -877,7 +877,7 @@ impl GSSimWeaponUse {
         let Some(twin) = super::spread::cones_for(behaviour.clone(), &ballistics) else {
             return shown;
         };
-        match behaviour.get("state").try_to::<AnyDictionary>() {
+        match super::loan::state(&behaviour).try_to::<AnyDictionary>() {
             Ok(state) => twin.bind().spread(state, posture),
             Err(_) => shown,
         }
@@ -1017,7 +1017,7 @@ fn whole(
 ) -> bool {
     let k = w.k;
     let row = rules.map(|r| w.recoil_row(b, r, own));
-    let Ok(state) = w.behaviour.get(&k.state).try_to::<AnyDictionary>() else {
+    let Ok(state) = super::loan::state(&w.behaviour).try_to::<AnyDictionary>() else {
         return false;
     };
     let Ok(rays) = shot.get(&k.pellets).try_to::<Array<Vector3>>() else {

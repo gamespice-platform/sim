@@ -323,6 +323,159 @@ fn fail(arsenal: &Obj, code: &str, message: &str, detail: &str) -> Obj {
 
 static BEHAVIOUR: Stock = Stock::new("gs_weapon_behaviour.gd", &["setup", "_setup"]);
 
+fn reset_hitscan(behaviour: &mut Obj) {
+    for key in ["_class_key", "_class", "_native_class"] {
+        behaviour.set(key, &GString::new().to_variant());
+    }
+    behaviour.set("_class_id", &StringName::default().to_variant());
+    for key in [
+        "_class_key_set",
+        "_shown_stale",
+        "_native_framed",
+        "_native_cone",
+        "_gate_ok",
+    ] {
+        behaviour.set(key, &false.to_variant());
+    }
+    for key in ["_pre_hip", "_pre_flinch", "_pre_delay", "_pre_settle"] {
+        behaviour.set(key, &0.0f64.to_variant());
+    }
+    for key in [
+        "_pre_slide",
+        "_pre_sprint",
+        "_pre_crouch",
+        "_pre_aim",
+        "_pre_recoil_aim",
+        "_pre_recoil_crouch",
+        "_pre_recoil_move",
+    ] {
+        behaviour.set(key, &1.0f64.to_variant());
+    }
+    for key in [
+        "_settled",
+        "_native",
+        "_native_b",
+        "_native_def",
+        "_native_rules",
+    ] {
+        behaviour.set(key, &Variant::nil());
+    }
+    for key in [
+        "_native_b_rev",
+        "_native_rules_rev",
+        "_gate_def_rev",
+        "_gate_class_gen",
+        "_plain",
+    ] {
+        behaviour.set(key, &(-1i64).to_variant());
+    }
+    for key in [
+        "_native_interval",
+        "_native_authored",
+        "_native_rate",
+        "_native_frame_rate",
+        "_class_gen",
+    ] {
+        behaviour.set(key, &0i64.to_variant());
+    }
+    behaviour.set("_shown", &(-1.0f64).to_variant());
+    behaviour.set(
+        "_native_row",
+        &PackedFloat64Array::from(&[0.0; 9][..]).to_variant(),
+    );
+}
+
+fn renew(behaviour: &mut Obj) -> bool {
+    static RENEW: Stock = Stock::new("gs_weapon_behaviour.gd", &["renew", "_renew"]);
+    static HITSCAN: Stock = Stock::new("gs_weapon_hitscan.gd", &["_renew"]);
+    if !RENEW.extends(behaviour) || RENEW.own(behaviour) & 1 != 0 {
+        return behaviour.call("renew", &[]).booleanize();
+    }
+    behaviour.set("_loan", &Variant::nil());
+    behaviour.set("_loan_ran", &0i64.to_variant());
+    let Some(script) = behaviour.get_script() else {
+        return false;
+    };
+    let path = script.get_path().to_string();
+    let renewed = if HITSCAN.extends(behaviour) && HITSCAN.own(behaviour) == 0 {
+        if !path.ends_with("/gs_weapon_hitscan.gd") {
+            return false;
+        }
+        reset_hitscan(behaviour);
+        true
+    } else if RENEW.own(behaviour) & 2 != 0 {
+        behaviour.call("_renew", &[]).booleanize()
+    } else {
+        matches!(
+            path.as_str(),
+            "res://addons/gs_weapon/behaviour/gs_weapon_beam.gd"
+                | "res://addons/gs_weapon/behaviour/gs_weapon_melee.gd"
+                | "res://addons/gs_weapon/behaviour/gs_weapon_projectile.gd"
+                | "res://addons/gs_weapon/behaviour/gs_weapon_thrown.gd"
+        )
+    };
+    if renewed {
+        behaviour.set("def", &Variant::nil());
+        behaviour.set("arsenal", &Variant::nil());
+        behaviour.set("_state_store", &VarDictionary::new().to_variant());
+        behaviour.set("_needs_context", &(-1i64).to_variant());
+    }
+    renewed
+}
+
+/// A respawn or a kit change. Recall the active spread before deciding
+/// which behaviours can be renewed and reuse only one for each weapon.
+pub(crate) fn clear(arsenal: &mut Obj) {
+    static CARRY: Stock = Stock::new(
+        "gs_weapon_arsenal_carry.gd",
+        &["clear", "_keep_behaviours", "_keep_behaviour"],
+    );
+    if !CARRY.extends(arsenal) || CARRY.own(arsenal) != 0 {
+        arsenal.call("clear", &[]);
+        return;
+    }
+    clear_stock(arsenal);
+}
+
+fn clear_stock(arsenal: &mut Obj) {
+    if arsenal.get("reuse_behaviours").booleanize() {
+        super::loan::back(arsenal);
+        let mut kept = arsenal.get("_kept").to::<VarDictionary>();
+        carry::visit(arsenal, |_, slot| {
+            let id = slot_id(&slot);
+            if !id.is_empty()
+                && !kept.contains_key(&id)
+                && let Ok(mut behaviour) = slot.get("behaviour").try_to::<Obj>()
+                && renew(&mut behaviour)
+            {
+                kept.set(&id, behaviour);
+            }
+        });
+    }
+    for key in ["_slots", "_shelf"] {
+        arsenal.get(key).to::<VarDictionary>().clear();
+    }
+    for (field, value) in [
+        ("_current", 0i64),
+        ("_previous", 0),
+        ("_switch_done_tick", -1),
+        ("_burst_left", 0),
+        ("_charge_started", -1),
+    ] {
+        arsenal.set(field, &value.to_variant());
+    }
+    arsenal.set("_reloading", &false.to_variant());
+    arsenal.emit_signal("carried_changed", &[]);
+}
+
+#[godot_api(secondary)]
+impl GSSimArsenalTurn {
+    #[func]
+    fn clear_inventory(mut arsenal: Obj) {
+        clear_stock(&mut arsenal)
+    }
+}
+
 fn make(arsenal: &mut Obj, id: &StringName) -> Obj {
     if custom(arsenal, 2) {
         return arsenal.call("_behaviour_for", &vslice![id]).to();
@@ -340,6 +493,12 @@ fn make(arsenal: &mut Obj, id: &StringName) -> Obj {
     let Some(def) = definition(arsenal, id) else {
         return cat.call("instantiate", &vslice![id, arsenal]).to();
     };
+    instantiate(arsenal, id, &def, kept)
+}
+
+/// Build against the fitted row when an attachment changed the behaviour.
+pub(super) fn instantiate(arsenal: &mut Obj, id: &StringName, def: &Obj, kept: Option<Obj>) -> Obj {
+    let mut cat = arsenal.get("catalogue").to::<Obj>();
     let path = def.get("behaviour_path");
     let script = if CATALOGUE.extends(&cat) && CATALOGUE.own(&cat) & 8 == 0 {
         cat.get("_scripts").to::<VarDictionary>().get(&path)
@@ -348,6 +507,23 @@ fn make(arsenal: &mut Obj, id: &StringName) -> Obj {
     };
     let script = match script {
         Some(script) => script,
+        None if CATALOGUE.extends(&cat) && CATALOGUE.own(&cat) & 8 == 0 => {
+            let name = path.stringify();
+            let Ok(script) = godot::tools::try_load::<godot::classes::Script>(&name) else {
+                return fail(
+                    arsenal,
+                    "io",
+                    &format!(
+                        "No script at {name}. A weapon delivered in a content pack needs that pack mounted before the weapon can be built."
+                    ),
+                    &id.to_string(),
+                );
+            };
+            cat.get("_scripts")
+                .to::<VarDictionary>()
+                .set(&path, &script);
+            script.to_variant()
+        }
         None => {
             let res = cat.call("_script_for", &vslice![def]).to::<Obj>();
             if !res.get("ok").booleanize() {
@@ -366,7 +542,7 @@ fn make(arsenal: &mut Obj, id: &StringName) -> Obj {
         kept
     } else {
         if !CATALOGUE.extends(&cat) || CATALOGUE.own(&cat) & 4 != 0 {
-            return cat.call("instantiate", &vslice![id, arsenal]).to();
+            return cat.call("instantiate", &vslice![id, arsenal, def]).to();
         }
         let made = script.to::<Obj>().call("new", &[]);
         let Some(b) = made.try_to::<Obj>().ok().filter(|b| BEHAVIOUR.extends(b)) else {
