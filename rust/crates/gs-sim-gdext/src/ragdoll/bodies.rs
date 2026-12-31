@@ -1,5 +1,7 @@
 //! Native entry points shared by the body's break effects and the ragdoll yard.
+mod build;
 pub(crate) mod live;
+mod part;
 mod scan;
 use crate::stock::Stock;
 use godot::classes::{MeshInstance3D, Node, Node3D};

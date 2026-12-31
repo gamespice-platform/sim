@@ -11,7 +11,7 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 type Body = Gd<Node3D>;
 static YARD: Stock = Stock::new("gs_player_ragdolls.gd", &["spawn", "live"]);
-const BODY: &str = "res://addons/gs_player_char/nodes/gs_player_ragdoll.gd";
+pub(super) const BODY: &str = "res://addons/gs_player_char/nodes/gs_player_ragdoll.gd";
 
 pub(crate) fn stock(yard: &Obj) -> bool {
     YARD.extends(yard) && YARD.own(yard) == 0
@@ -194,14 +194,16 @@ impl GSSimRagdollBodies {
                 }
             }
         }
-        let mut script = try_load::<Script>(BODY).ok()?;
-        let mut made = script
-            .call(
-                "build",
-                &vslice![figure, yard, rules, reaction, death, velocity],
-            )
-            .try_to::<Body>()
-            .ok()?;
+        let script = try_load::<Script>(BODY).ok()?;
+        let mut made = super::build::build(
+            &script,
+            figure,
+            yard.clone().upcast(),
+            rules,
+            reaction.try_to().ok(),
+            death,
+            velocity,
+        )?;
         made.connect("sound", &this.callable("sound").bindv(&varray![yard]));
         let mut bodies = bodies;
         bodies.push(&made.to_variant());
