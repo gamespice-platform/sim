@@ -168,7 +168,7 @@ pub(super) fn reload(view: &mut Obj, fraction: f64, per_tick: f64, rounds: i64) 
     use crate::weapon_fx::reload_step::GSSimViewReloadStep;
     let base = finite(fraction, 0.0).clamp(0.0, 1.0);
     if rounds >= 0 {
-        view.set("_rounds_in", &rounds.to_variant());
+        super::reload::rounds(view, rounds);
     }
     view.set("_reload_base", &base.to_variant());
     view.set(

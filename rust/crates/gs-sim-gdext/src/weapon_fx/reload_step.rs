@@ -29,7 +29,6 @@ names!(StepNames {
     deploy_per_tick = "_deploy_per_tick",
     cue_plan = "_cue_plan",
     cue_next = "_cue_next",
-    end_sequence = "_end_sequence",
     lift_cover = "_lift_cover",
     seat_cover = "_seat_cover",
     reload_cue,
@@ -294,7 +293,7 @@ fn step(view: &mut Gd<Node3D>, f: f64, k: &StepNames) {
         if f > 0.0 {
             write(view, &k.seq_ran, true);
         } else if read::<bool>(view, &k.seq_ran) {
-            view.call(&k.end_sequence, &[]);
+            crate::gs_weapon::reload::end(view.upcast_mut());
         }
     }
     if let Some(mut pose) = alive::<Object>(view, &k.pose) {

@@ -427,7 +427,7 @@ fn stock_end(model: &mut Obj) {
         {
             let keys = art.get("reload_keys");
             let keys = if keys.to::<VarArray>().is_empty() {
-                model.call("_default_reload_keys", &[])
+                super::reload::keys(model, true)
             } else {
                 keys
             };

@@ -27,8 +27,8 @@ static PROVIDER: Stock = Stock::new(
     &["sprint_view", "sprint_bob", "instantiate"],
 );
 const RESULT: &str = "res://addons/gs_core/core/gs_result.gd";
-const AW_POSE: &str = "res://addons/fc_weapons/view/aw_weapon_pose.gd";
-const ZEE_POSE: &str = "res://addons/zee_weapons/view/zee_weapon_pose.gd";
+pub(super) const AW_POSE: &str = "res://addons/fc_weapons/view/aw_weapon_pose.gd";
+pub(super) const ZEE_POSE: &str = "res://addons/zee_weapons/view/zee_weapon_pose.gd";
 const AW_TABLE: &str = "res://addons/fc_weapons/art/aw_weapon_art_table.gd";
 const ZEE_CACHE: &str = "res://addons/zee_weapons/art/zee_model_cache.gd";
 const ZEE_DRESS: &str = "res://addons/zee_weapons/view/zee_attachment_dress.gd";
@@ -73,7 +73,7 @@ fn clear(view: &mut Obj, zee: bool) {
         return;
     }
     if !zee {
-        view.call("_forget_last_shot", &[]);
+        super::reload::forget(view);
         if !view.get("_build_key").to::<GString>().is_empty() && !view.get("_weapon").is_nil() {
             super::hand_cache::stow(view);
         }
@@ -105,7 +105,7 @@ fn clear(view: &mut Obj, zee: bool) {
     view.set("_fitting", &Variant::nil());
 }
 
-fn constant(path: &str, name: &str) -> Variant {
+pub(super) fn constant(path: &str, name: &str) -> Variant {
     let mut script = script(path);
     while let Some(base) = script {
         if let Some(value) = base.get_script_constant_map().get(name) {
@@ -148,7 +148,7 @@ fn pose(view: &mut Obj, art: &Obj, zee: bool) -> Option<()> {
             },
         );
     }
-    tunables.set("reload_keys", &view.call("_default_reload_keys", &[]));
+    tunables.set("reload_keys", &super::reload::keys(view, zee));
     let mut provider = if zee {
         view.get("art_provider").try_to::<Obj>().ok()?
     } else {
@@ -226,7 +226,7 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
     if zee {
         zee::end_sequence(view);
     } else {
-        view.call("_end_sequence", &[]);
+        super::reload::end(view);
     }
     view.set("_source_art", &art.to_variant());
     let rules = view.get("ads_rules").try_to::<Obj>().ok();
@@ -405,7 +405,7 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
             match stage {
                 0 => model_stage(view, art, false),
                 1 => {
-                    view.call("_build_loaded_round", &vslice![art]);
+                    super::reload::loaded(view, art);
                 }
                 2 => {
                     super::sight_fit::line(view, art, false);

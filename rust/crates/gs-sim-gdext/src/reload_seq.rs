@@ -289,7 +289,7 @@ pub(crate) fn magazine_rest(art: &Gd<Object>) -> Transform3D {
     )
 }
 
-fn own_magazine(view: &mut Gd<Node3D>) -> Option<Gd<Node3D>> {
+pub(crate) fn own_magazine(view: &mut Gd<Node3D>) -> Option<Gd<Node3D>> {
     if VIEW.own(view) & 1 != 0 || !VIEW.extends(view) {
         return view.call("_own_magazine", &[]).try_to().ok();
     }

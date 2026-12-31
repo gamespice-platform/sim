@@ -267,7 +267,7 @@ pub(super) fn stow(view: &mut Obj) {
         view.call("_stow", &[]);
         return;
     }
-    view.call("_end_sequence", &[]);
+    super::reload::end(view);
     let dressed = view.get("_dressed").to::<VarDictionary>();
     for key in ["parts", "hidden"] {
         if let Some(parts) = dressed.get(key) {
