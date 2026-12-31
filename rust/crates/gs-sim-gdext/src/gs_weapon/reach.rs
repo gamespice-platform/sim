@@ -114,7 +114,12 @@ fn num(row: &VarDictionary, key: &str) -> f32 {
 fn field(art: &Obj, name: &str) -> f32 {
     art.get(name).to::<f64>() as f32
 }
-fn measure(art: &Obj, weapon: Option<&Model>, holder: &Model, zee: bool) -> VarDictionary {
+pub(super) fn measure(
+    art: &Obj,
+    weapon: Option<&Model>,
+    holder: &Model,
+    zee: bool,
+) -> VarDictionary {
     let forward = art
         .get("model_forward")
         .to::<Vector3>()
@@ -312,15 +317,7 @@ fn stock(view: &mut Obj, art: &Obj, zee: bool) {
     let aim = holder.get_transform();
     let weapon = view.get("_weapon").try_to::<Model>().ok();
     let row = measure(art, weapon.as_ref(), &holder, zee);
-    if let Ok(mut arms) = view.get("_arms").try_to::<Obj>() {
-        arms.call("fit_glove_to", &vslice![weapon]);
-    } else if !zee
-        && weapon.is_some()
-        && let Ok(mut script) =
-            godot::tools::try_load::<Script>("res://addons/fc_weapons/view/aw_view_arms_colour.gd")
-    {
-        script.call("surface_albedos", &vslice![weapon]);
-    }
+    super::glove::fit(view, zee);
     let well = weapon.is_some()
         && (!art.get("magazine_path").to::<GString>().is_empty()
             || !art.get("magazine_part").to::<StringName>().is_empty());

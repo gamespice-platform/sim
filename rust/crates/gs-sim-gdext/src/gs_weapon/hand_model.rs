@@ -390,6 +390,17 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
                     super::sight_fit::cut(view, art, false);
                 }
                 4 => super::hand_setup::magazine(view, art, false),
+                6 => {
+                    if let Ok(holder) = view.get("_holder").try_to::<Model>() {
+                        let weapon = view.get("_weapon").try_to::<Model>().ok();
+                        super::reach::measure(art, weapon.as_ref(), &holder, false);
+                    }
+                }
+                7 => {
+                    if let Ok(weapon) = view.get("_weapon").try_to::<Gd<Node>>() {
+                        super::glove::surfaces(weapon, false);
+                    }
+                }
                 8 => {
                     super::reach::reach(view, &art, zee);
                 }

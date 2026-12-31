@@ -257,9 +257,7 @@ fn set_reach(view: &mut Obj, state: VarArray) {
             view.set(*name, &state.at(index));
         }
     }
-    if let Ok(mut arms) = view.get("_arms").try_to::<Obj>() {
-        arms.call("fit_glove_to", &[view.get("_weapon")]);
-    }
+    super::glove::fit(view, false);
     super::reach::place(view, false);
 }
 pub(super) fn stow(view: &mut Obj) {

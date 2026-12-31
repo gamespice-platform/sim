@@ -699,3 +699,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 694 | Resolve weapon support hand reach, grip and feed timing in Rust. |
 | 695 | Move Buses routing, road changes, steering and chassis dispatch into Rust. |
 | 696 | Run template frames and networking in Rust and share native hull sampling with Deathrun. |
+| 697 | Move weapon equip stages and glove texture sampling to Rust. |

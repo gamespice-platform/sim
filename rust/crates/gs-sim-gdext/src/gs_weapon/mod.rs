@@ -29,6 +29,8 @@ mod events;
 mod finish;
 pub(crate) mod fired;
 pub(crate) mod fitting;
+#[cfg(feature = "world_hold")]
+mod glove;
 pub(crate) mod grenade;
 pub(crate) mod grenade_effects;
 #[cfg(feature = "world_hold")]
