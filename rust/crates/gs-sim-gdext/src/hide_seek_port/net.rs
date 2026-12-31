@@ -151,10 +151,18 @@ impl GSSimHideSeekNet {
             #[cfg(not(all(feature = "motor", feature = "net_pack", feature = "weapon_net")))]
             wire.call("commands", &[bridge.get("_behaviours")]);
         }
-        game.call("tick_once", &[tick.to_variant()]);
+        if GAME.own(&game) & 1 != 0 {
+            game.call("tick_once", &[tick.to_variant()]);
+        } else {
+            super::world::tick_once(&mut game, tick);
+        }
         // Every player's feet after this tick, for the next ticks' rewinds.
         if let Some(mut hulls) = m::held(&game, "hull_view") {
-            hulls.call("record", &[tick.to_variant()]);
+            if HULL.own(&hulls) & 2 != 0 {
+                hulls.call("record", &[tick.to_variant()]);
+            } else {
+                record(&game, &hulls, tick);
+            }
         }
     }
 
@@ -291,6 +299,43 @@ impl GSSimHideSeekNet {
     }
 }
 
+fn record(game: &Obj, hulls: &Obj, tick: i64) {
+    if !m::held(game, "body_rules").is_some_and(|rules| rules.get("solid").booleanize()) {
+        return;
+    }
+    let Some(mut view) = m::held(hulls, "view") else {
+        return;
+    };
+    let rewind = m::held(game, "combat")
+        .and_then(|combat| m::held(&combat, "config"))
+        .map_or(1., |cfg| m::float(&cfg, "max_rewind_ms") / 1000.);
+    let capacity = (rewind * m::int(game, "tick_rate") as f64).ceil() as i64 + 4;
+    view.set("capacity", &capacity.to_variant());
+    let Ok(round) = game
+        .get("_round")
+        .try_to::<Gd<super::rounds::GSSimHideRound>>()
+    else {
+        return;
+    };
+    let feet = round.bind().feet(game.get("players").to::<AnyDictionary>());
+    #[cfg(feature = "hull_view")]
+    view.call("_check_grid", &[]);
+    #[cfg(feature = "hull_view")]
+    if let Ok(native) = view
+        .get("_native")
+        .try_to::<Gd<crate::hull_view::GSSimHullView>>()
+    {
+        crate::hull_view::GSSimHullView::record(
+            native,
+            tick,
+            feet.upcast_any_dictionary(),
+            capacity,
+            view.get("snap_fn").to::<Callable>(),
+        );
+        return;
+    }
+    view.call("record", &[tick.to_variant(), feet.to_variant()]);
+}
 fn native(bridge: &Obj) -> Option<Gd<GSSimHideSeekNet>> {
     m::held(bridge, "HsSeatWire")?.get("net").try_to().ok()
 }

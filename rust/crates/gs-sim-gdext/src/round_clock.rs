@@ -347,7 +347,7 @@ impl GSSimRoundClock {
 
     /// `round` is the game's `GSSimHideRound`, `tuning` its `MAP_TUNING`.
     #[func]
-    fn hide_seek(mut game: Obj, delta: f64, round: Option<Obj>, tuning: VarDictionary) {
+    pub(crate) fn hide_seek(mut game: Obj, delta: f64, round: Option<Obj>, tuning: VarDictionary) {
         crate::calls::hit("GSSimRoundClock.hide_seek");
         let phase = read::<i64>(&game, "phase");
         if phase == IDLE {
@@ -482,7 +482,7 @@ impl GSSimRoundClock {
 }
 
 /// `MAP_TUNING`'s entry stands in when the map's file does not ask.
-fn hide_seek_limit(game: &Obj, tuning: &VarDictionary) -> f64 {
+pub(crate) fn hide_seek_limit(game: &Obj, tuning: &VarDictionary) -> f64 {
     let Some(config) = obj(game, "config") else {
         return f64::INFINITY;
     };

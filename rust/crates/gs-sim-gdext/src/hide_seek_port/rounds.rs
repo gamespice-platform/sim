@@ -102,7 +102,7 @@ impl GSSimHideRound {
     /// Lets go of everybody whose hold has run out at `now`; a seeker still `counting` keeps the
     /// `hold` modifier.
     #[func]
-    fn holds(
+    pub(crate) fn holds(
         &self,
         players: AnyDictionary,
         sides: AnyDictionary,
@@ -128,7 +128,7 @@ impl GSSimHideRound {
 
     /// Everybody's use key made an edge; the ids whose press counts: up, in the round, not held still.
     #[func]
-    fn presses(&self, players: AnyDictionary, hold: StringName) -> VarArray {
+    pub(crate) fn presses(&self, players: AnyDictionary, hold: StringName) -> VarArray {
         crate::calls::hit("GSSimHideRound.presses");
         let mut pressed = VarArray::new();
         for (id, mut player) in people(&players) {
@@ -156,7 +156,7 @@ impl GSSimHideRound {
     /// when that decides the round. `loading` may be unset.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn catching(
+    pub(crate) fn catching(
         &self,
         game: Gd<Object>,
         rows: Option<Gd<GSSimPlayerRows>>,
@@ -277,7 +277,7 @@ impl GSSimHideRound {
     /// (0 unless `shown`). Answers the ids of those made to taunt. A script of the game's own
     /// (`stock` false) is asked through its methods.
     #[func]
-    fn taunts(
+    pub(crate) fn taunts(
         &self,
         players: AnyDictionary,
         sides: AnyDictionary,
@@ -334,7 +334,7 @@ impl GSSimHideRound {
 
     /// The hiders still up are given away while `on`.
     #[func]
-    fn mark(&self, players: AnyDictionary, sides: AnyDictionary, on: bool) {
+    pub(crate) fn mark(&self, players: AnyDictionary, sides: AnyDictionary, on: bool) {
         crate::calls::hit("GSSimHideRound.mark");
         for (id, mut player) in people(&players) {
             if side_of(&sides, &id) != HIDERS {
@@ -349,7 +349,7 @@ impl GSSimHideRound {
 
     /// The ids of everybody in the round below `floor`.
     #[func]
-    fn fallen(&self, players: AnyDictionary, floor: f64) -> VarArray {
+    pub(crate) fn fallen(&self, players: AnyDictionary, floor: f64) -> VarArray {
         crate::calls::hit("GSSimHideRound.fallen");
         let mut down = VarArray::new();
         for (id, player) in people(&players) {

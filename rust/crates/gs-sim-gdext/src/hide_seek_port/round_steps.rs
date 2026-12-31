@@ -53,7 +53,7 @@ impl GSSimHideRound {
     /// taken. A fall fast enough to stomp is noted in `falls`, by the ids of `ids` (the rows' order).
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn step_rows(
+    pub(crate) fn step_rows(
         &self,
         game: Gd<Object>,
         rows: Gd<Object>,
@@ -125,7 +125,7 @@ impl GSSimHideRound {
     /// stock scripts: a class of a game's own is asked for its hull, and a stomp of its own is given every hull. `falls`
     /// is emptied, whether anybody could be stomped or not.
     #[func]
-    fn resolve_stomps(
+    pub(crate) fn resolve_stomps(
         &self,
         game: Gd<Object>,
         falls: AnyDictionary,
@@ -167,7 +167,7 @@ impl GSSimHideRound {
     /// The light of everybody the map has not set yet, as `game._on_lights_asked()` says; it is asked once, and only when
     /// there is somebody.
     #[func]
-    fn light_up(&self, game: Gd<Object>, players: AnyDictionary) {
+    pub(crate) fn light_up(&self, game: Gd<Object>, players: AnyDictionary) {
         crate::calls::hit("GSSimHideRound.light_up");
         let mut game = game;
         KEYS.with(|k| {

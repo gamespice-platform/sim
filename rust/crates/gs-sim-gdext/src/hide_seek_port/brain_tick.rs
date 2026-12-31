@@ -94,7 +94,7 @@ impl GSSimHideBrain {
     /// The tick of every stand-in of [param bots] (`HsBots`), before the bodies move: gathered, thought for (an
     /// overridden `_hide` or `_seek` is asked instead) and handed to the controllers. Returns [method finish]'s rows.
     #[func(gd_self)]
-    fn tick(mut this: Gd<Self>, bots: Obj) -> VarArray {
+    pub(crate) fn tick(mut this: Gd<Self>, bots: Obj) -> VarArray {
         crate::calls::hit("GSSimHideBrain.tick");
         let mut bots = bots;
         let Some(mut game) = this.bind().game.clone() else {
