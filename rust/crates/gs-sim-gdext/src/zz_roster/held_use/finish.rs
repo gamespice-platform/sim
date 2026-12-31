@@ -127,6 +127,9 @@ pub(super) fn complete(game: &mut Obj, player: &mut Obj, what: &str, target: i64
                 crate::zz_prop_carry::actions::can_take(game, &mut spawners, target, player)
             }) && let Some(mut loot) = obj(game, "loot")
             {
+                #[cfg(all(feature = "figure", feature = "present", feature = "volumes"))]
+                crate::zz::loot::pickup::take(&mut loot, target, player);
+                #[cfg(not(all(feature = "figure", feature = "present", feature = "volumes")))]
                 loot.call("use", vslice![target, player]);
             }
         }

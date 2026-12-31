@@ -910,3 +910,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 905 | Draw and lay out the radar, map mesh, kill popups and point labels in Rust. |
 | 906 | Repair Zombie Zone barricades and probe survivor clearance in Rust. |
 | 907 | Dispatch Wipeout packets, voice and toy mirrors in Rust. |
+| 908 | Resolve Zombie Zone loot, supplies, backpacks and pickup limits in Rust. |

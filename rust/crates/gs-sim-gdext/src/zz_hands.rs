@@ -47,6 +47,10 @@ pub(crate) fn resolve_default(id: StringName) -> StringName {
     else {
         return id;
     };
+    resolve(&weapons, id)
+}
+
+pub(crate) fn resolve(weapons: &Gd<godot::classes::Script>, id: StringName) -> StringName {
     let constants = weapons.get_script_constant_map();
     let Some(legacy) = constants
         .get("LEGACY")
@@ -505,7 +509,7 @@ impl GSSimZzHands {
     }
 
     /// Opens the arsenal's slots to the grenade capacity; the carry and its old capacity to put back.
-    fn widen(&self, arsenal: &mut Gd<Object>) -> Option<(Gd<Object>, i64)> {
+    pub(crate) fn widen(&self, arsenal: &mut Gd<Object>) -> Option<(Gd<Object>, i64)> {
         let mut carry = match get_object(arsenal, "carry") {
             Some(carry) => carry,
             None => {

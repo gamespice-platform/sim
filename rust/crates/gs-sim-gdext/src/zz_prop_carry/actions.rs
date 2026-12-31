@@ -432,6 +432,19 @@ pub(crate) fn begin_use(game: &mut Obj, player: &mut Obj) {
                 return;
             }
             if needs <= 0. {
+                #[cfg(all(
+                    feature = "figure",
+                    feature = "present",
+                    feature = "volumes",
+                    feature = "weapon"
+                ))]
+                crate::zz::loot::pickup::take(&mut loot, thing, player);
+                #[cfg(not(all(
+                    feature = "figure",
+                    feature = "present",
+                    feature = "volumes",
+                    feature = "weapon"
+                )))]
                 loot.call("use", vslice![thing, player]);
             } else {
                 start(game, player, "loot", thing, needs);
