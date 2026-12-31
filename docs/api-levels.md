@@ -477,3 +477,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 472 | Read player eye, motion and idle posture natively for weapon updates. |
 | 473 | Handle map carry, teleport, landing and damage transactions in Rust. |
 | 474 | Present Fatal Contact crowds, figure motion and weapon windup through native batches. |
+| 475 | Drive the main-thread job budget and worker completion queue from Rust. |

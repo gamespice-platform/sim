@@ -945,6 +945,7 @@ mod roster_walk;
 #[cfg(feature = "route")]
 mod route;
 mod runtime_nodes;
+mod scheduler;
 #[cfg(feature = "world_hold")]
 mod scope_glass;
 #[cfg(feature = "rank")]
