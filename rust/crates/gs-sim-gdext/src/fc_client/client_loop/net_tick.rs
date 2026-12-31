@@ -117,7 +117,13 @@ impl GSSimFcClientTick {
     /// One client tick of [param bridge]: the command is recorded in the manager's history before the predict, because a
     /// reconciliation replays that history.
     #[func(gd_self)]
-    fn tick(this: Gd<Self>, bridge: Gd<Object>, tick: i64, moves: Variant, fire: Variant) {
+    pub(crate) fn tick(
+        this: Gd<Self>,
+        bridge: Gd<Object>,
+        tick: i64,
+        moves: Variant,
+        fire: Variant,
+    ) {
         crate::calls::hit("GSSimFcClientTick.tick");
         let inner = this.bind().inner.clone();
         if let Some(inner) = inner {
@@ -131,7 +137,7 @@ impl GSSimFcClientTick {
 
     /// The packet for [param tick]: the snapshot acknowledgement, then the command with the copies and taps before it.
     #[func(gd_self)]
-    fn encode(
+    pub(crate) fn encode(
         this: Gd<Self>,
         bridge: Gd<Object>,
         tick: i64,
@@ -147,7 +153,13 @@ impl GSSimFcClientTick {
 
     /// Sends that packet over the bridge's link, held back while `cl_latency_baseline` delays.
     #[func(gd_self)]
-    fn send(this: Gd<Self>, bridge: Gd<Object>, tick: i64, moves: Variant, fire: Variant) {
+    pub(crate) fn send(
+        this: Gd<Self>,
+        bridge: Gd<Object>,
+        tick: i64,
+        moves: Variant,
+        fire: Variant,
+    ) {
         crate::calls::hit("GSSimFcClientTick.send");
         let inner = this.bind().inner.clone();
         if let Some(inner) = inner {
@@ -157,7 +169,7 @@ impl GSSimFcClientTick {
 
     /// Releases what `cl_latency_baseline` holds and is due.
     #[func(gd_self)]
-    fn release(_this: Gd<Self>, bridge: Gd<Object>, delta: f64) {
+    pub(crate) fn release(_this: Gd<Self>, bridge: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimFcClientTick.release");
         release(&bridge, delta, &NAMES.with(Rc::clone));
     }

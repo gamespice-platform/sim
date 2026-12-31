@@ -114,7 +114,7 @@ impl GSSimFcInbox {
 
     /// Events held for a later frame.
     #[func]
-    fn waiting(&self) -> i64 {
+    pub(crate) fn waiting(&self) -> i64 {
         crate::calls::hit("GSSimFcInbox.waiting");
         self.waiting.borrow().len() as i64
     }

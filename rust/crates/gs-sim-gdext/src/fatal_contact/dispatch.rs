@@ -712,3 +712,7 @@ fn team_score(board: &mut Obj, hooks: u32, team: i64, value: i64) {
         &[team.to_variant(), (value - before).to_variant()],
     );
 }
+
+#[cfg(feature = "motor")]
+#[path = "bridge_api.rs"]
+mod bridge_api;

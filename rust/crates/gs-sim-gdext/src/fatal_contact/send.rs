@@ -173,7 +173,7 @@ impl GSSimFcSend {
 
     /// An event as the bytes a client's `receive_event` reads; empty, and a warning, when it cannot be written.
     #[func]
-    fn encode(&self, bridge: Obj, kind: i64, body: PackedByteArray) -> PackedByteArray {
+    pub(crate) fn encode(&self, bridge: Obj, kind: i64, body: PackedByteArray) -> PackedByteArray {
         crate::calls::hit("GSSimFcSend.encode");
         held::<Object>(&bridge, &self.k.net)
             .map(|net| self.bytes(&net, kind, &body, EVENT, MAX_BODY))

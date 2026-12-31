@@ -32,13 +32,17 @@ pub(crate) fn announce(bridge: &mut Gd<Object>) {
         bridge.call("announce_match_state", &[]);
         return;
     }
+    match_state(bridge, 0);
+}
+
+pub(crate) fn match_state(bridge: &Gd<Object>, peer: i64) {
     let Some(events) = object(bridge, "FcEvents") else {
         return;
     };
     let kind = int(&events.get("Kind").call("get", &["MATCH".to_variant()]));
     super::side_bits::GSSimFcSideBits {}.send_match_state(
         bridge.clone(),
-        0,
+        peer,
         events.to_variant(),
         kind,
     );
@@ -110,7 +114,7 @@ impl GSSimFcBridge {
     /// One authoritative tick, in order: the asks, the state messages, gs-net's tick (which runs the game when the first
     /// player simulates), the game when no player ran it, and the hits.
     #[func]
-    fn server_tick(&self, mut bridge: Gd<Object>, tick: i64) {
+    pub(crate) fn server_tick(&self, mut bridge: Gd<Object>, tick: i64) {
         crate::calls::hit("GSSimFcBridge.server_tick");
         let Some(mut probe) = object(&bridge, "FcFrameProbe").map(Probe::new) else {
             return;
@@ -163,7 +167,7 @@ impl GSSimFcBridge {
 
     /// Runs the whole game for `tick`, at most once: the first player to simulate asks for it.
     #[func]
-    fn ensure_game_ticked(&self, mut bridge: Gd<Object>, tick: i64) {
+    pub(crate) fn ensure_game_ticked(&self, mut bridge: Gd<Object>, tick: i64) {
         crate::calls::hit("GSSimFcBridge.ensure_game_ticked");
         self.game_tick(&mut bridge, tick);
     }
@@ -200,14 +204,14 @@ impl GSSimFcBridge {
 
     /// The flag state to `peer` (0: everyone) when it changed, at once to one peer or when `force`.
     #[func]
-    fn send_ctf(&self, mut bridge: Gd<Object>, peer: i64, tick: i64, force: bool) {
+    pub(crate) fn send_ctf(&self, mut bridge: Gd<Object>, peer: i64, tick: i64, force: bool) {
         crate::calls::hit("GSSimFcBridge.send_ctf");
         self.ctf(&mut bridge, peer, tick, force);
     }
 
     /// Who is on which side, to `peer` (0: everyone) on the tick it changed.
     #[func]
-    fn send_teams(&self, mut bridge: Gd<Object>, peer: i64, tick: i64, force: bool) {
+    pub(crate) fn send_teams(&self, mut bridge: Gd<Object>, peer: i64, tick: i64, force: bool) {
         crate::calls::hit("GSSimFcBridge.send_teams");
         self.teams(&mut bridge, peer, tick, force);
     }

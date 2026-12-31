@@ -374,6 +374,10 @@ impl GSSimFcClientLoop {
 
 /// Draws the remote entities between snapshots and keeps the render tick they were drawn at, which the next command's
 /// view lag is measured from.
+pub(crate) fn draw_bridge(bridge:&Script,alpha:f64) {
+    draw_net(bridge,alpha,None,&NAMES.with(Rc::clone));
+}
+
 pub(super) fn draw_net(bridge: &Script, alpha: f64, probe: Option<&Probe>, k: &Names) {
     let Some(mut net) = alive::<Object>(bridge, &k.net) else {
         return;

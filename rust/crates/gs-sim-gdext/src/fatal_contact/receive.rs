@@ -165,7 +165,7 @@ impl GSSimFcReceive {
     /// One packet: the ack in its first `ack_bytes`, then this tick's command behind the ones before it. The ack counts even
     /// when the command is refused: a duplicate or late input says nothing about which snapshots arrived. A `GSResult`.
     #[func]
-    fn take(
+    pub(crate) fn take(
         &self,
         mut bridge: Obj,
         peer_id: i64,
@@ -197,7 +197,7 @@ impl GSSimFcReceive {
 
     /// Something came from `peer_id`: the events that waited for it go out.
     #[func]
-    fn heard(&self, bridge: Obj, peer_id: i64) {
+    pub(crate) fn heard(&self, bridge: Obj, peer_id: i64) {
         let k = &self.k;
         let peer = peer_id.to_variant();
         if !read_dict(&bridge, &k._ready_peers).contains_key(&peer) {
