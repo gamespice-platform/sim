@@ -23,6 +23,7 @@ static CORE: Stock = Stock::new(
         "_ask_server",
         "_island_near",
         "island_at",
+        "random_point",
     ],
 );
 static POLYS: Stock = Stock::new(
@@ -339,6 +340,52 @@ pub(crate) fn route(nav: &Nav, from: Vector3, to: Vector3, side: Option<i64>) ->
     result
 }
 
+/// A point on the mesh drawn from `stream`, by name when the nav has its own.
+pub(crate) fn random_point(nav: &mut Nav, stream: &Variant) -> Option<Vector3> {
+    if custom(nav, 512) {
+        return nav
+            .call("random_point", std::slice::from_ref(stream))
+            .try_to()
+            .ok();
+    }
+    Some(drawn(nav, &mut stream.try_to::<Nav>().ok()?))
+}
+
+/// A triangle by area, then a point in it; ZERO before a bake.
+fn drawn(nav: &Nav, stream: &mut Nav) -> Vector3 {
+    use crate::random::next_unit;
+    let area = crate::game_frame::num(nav, "_total_area");
+    let areas = nav
+        .get("_areas")
+        .try_to::<PackedFloat32Array>()
+        .unwrap_or_default();
+    let mapped = map(nav).is_some_and(|map| map.is_valid());
+    let (Some(mesh), true) = (mesh(nav), mapped && area > 0. && !areas.is_empty()) else {
+        return Vector3::ZERO;
+    };
+    let pick = next_unit(stream) * area;
+    let polygon = areas
+        .as_slice()
+        .partition_point(|&a| f64::from(a) < pick)
+        .min(areas.len() - 1);
+    let poly = mesh.get_polygon(polygon as i32);
+    let vertices = mesh.get_vertices();
+    let fans = poly.len().saturating_sub(2).max(1);
+    let fan = 1 + ((next_unit(stream) * fans as f64) as usize).min(fans - 1);
+    let corner = |i: usize| {
+        poly.get(i.min(poly.len().saturating_sub(1)))
+            .and_then(|v| vertices.get(v as usize))
+            .unwrap_or_default()
+    };
+    let (a, b, c) = (corner(0), corner(fan), corner(fan + 1));
+    let (mut u, mut v) = (next_unit(stream), next_unit(stream));
+    if u + v > 1. {
+        u = 1. - u;
+        v = 1. - v;
+    }
+    a + (b - a) * u as f32 + (c - a) * v as f32
+}
+
 #[derive(GodotClass)]
 #[class(base=RefCounted,init)]
 pub struct GSSimBotNavigation {}
@@ -350,6 +397,10 @@ impl GSSimBotNavigation {
         super::spread::spread(&nav, count.max(0) as usize, min_gap as f32, || {
             crate::random::next_unit(&mut stream)
         })
+    }
+    #[func]
+    fn random_point(nav: Nav, mut stream: Nav) -> Vector3 {
+        drawn(&nav, &mut stream)
     }
     #[func]
     fn waits(nav: Nav) -> bool {

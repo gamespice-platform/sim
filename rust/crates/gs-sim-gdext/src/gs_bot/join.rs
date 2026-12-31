@@ -634,7 +634,7 @@ pub(crate) fn step(links: &mut Obj, nav: &mut Obj, mut until: i64) -> bool {
     true
 }
 
-fn entry(nav: &Obj, bounds: Aabb, slack: f32) -> Vector3 {
+pub(crate) fn entry(nav: &Obj, bounds: Aabb, slack: f32) -> Vector3 {
     let mut best = Vector3::INF;
     let mut distance = f32::INFINITY;
     let middle = bounds.position + bounds.size * 0.5;

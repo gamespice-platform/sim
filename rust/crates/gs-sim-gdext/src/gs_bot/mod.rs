@@ -16,8 +16,12 @@ pub(crate) mod join;
 pub(crate) mod life;
 #[cfg(feature = "brain")]
 mod lists;
+#[cfg(all(feature = "navjoin", feature = "navpoly", feature = "navroute"))]
+pub(crate) mod links;
 #[cfg(feature = "brain")]
 pub(crate) mod muster;
+#[cfg(feature = "brain")]
+mod policy;
 #[cfg(all(feature = "navjoin", feature = "navpoly"))]
 mod nav_edges;
 #[cfg(all(feature = "navjoin", feature = "navpoly"))]

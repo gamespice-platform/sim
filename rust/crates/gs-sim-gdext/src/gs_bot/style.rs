@@ -375,6 +375,10 @@ impl GSSimBotStyleState {
         stock_event(&mut style, false);
     }
     #[func]
+    fn pick_row(rows: AnyArray, u: f64) -> i64 {
+        pick(&rows, u)
+    }
+    #[func]
     fn on_kill(&self, mut style: Obj) {
         stock_event(&mut style, true);
     }

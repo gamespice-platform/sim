@@ -3,6 +3,7 @@
 //! steps and the volumes that hurt are here, and its objects are asked only when the plan is made again.
 
 use crate::brain::v3 as brain_v3;
+use crate::gs_bot::{join, links, navigation};
 use crate::names::{held, names, read, read_array, write};
 use crate::vehicle::v3;
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary, varray, vdict};
@@ -38,6 +39,8 @@ const HOLD: i64 = 24;
 /// Replans an errand may take, and seconds without progress, before it is given up.
 const ERRAND_REPLANS: i64 = 200;
 const GIVE_UP: i64 = 5;
+/// Metres of walking within which a button or trigger is an errand.
+const WITHIN: f64 = 60.0;
 /// Ticks a platform is waited for, at a dock or aboard, and ticks one scripted step may take.
 const PATIENCE: i64 = 64 * 25;
 /// Metres from a leg's start within which a platform is waited for, and from its stop at which it lies there.
@@ -68,9 +71,9 @@ const REBAKE: [i64; 2] = [48, 64 * 5];
 
 names!(Keys {
     alive, apply_command, at, avoid, bounds, buttons, controller, current_command, destinations, disabled,
-    enabled, ent, entity, from, hit_frame, id, index, io, is_ready, jump, join, kind, ladders, mesh, next_gadget,
-    next_teleport, nodes, now, path, platform, platform_links, platforms, player_id, position, random_point, rate,
-    refresh, rides, speed, state, stop_from, stop_to, stops, teleports, to, volume, volumes, wait, yaw,
+    enabled, ent, entity, from, hit_frame, id, index, io, is_ready, jump, kind, ladders, mesh,
+    nodes, now, platform, platform_links, platforms, player_id, position, rate,
+    rides, speed, state, stop_from, stop_to, stops, teleports, to, volume, volumes, wait, yaw,
     use_ = "use", box_ = "box", mode, way = "move",
     a0 = "_a0", v = "_v", t0 = "_t0", ring = "_ring", length = "_length", corners = "_corners", cum = "_cum",
 });
@@ -218,12 +221,8 @@ struct Course {
 }
 
 impl Course {
-    fn path(&mut self, k: &Keys, from: Vector3, to: Vector3) -> Vec<Vector3> {
-        self.nav
-            .call(&k.path, &[from.to_variant(), to.to_variant()])
-            .try_to::<PackedVector3Array>()
-            .map(|p| p.to_vec())
-            .unwrap_or_default()
+    fn path(&self, from: Vector3, to: Vector3) -> Vec<Vector3> {
+        navigation::path(&self.nav, from, to).to_vec()
     }
 
     fn reaches(&self, path: &[Vector3]) -> bool {
@@ -339,7 +338,7 @@ impl Mind {
         if ready && !self.joined {
             self.joined = true;
             self.stale = true;
-            course.links.call(&k.join, &[course.nav.to_variant()]);
+            while !join::step(&mut course.links, &mut course.nav, 0) {}
         }
         ready
     }
@@ -413,10 +412,9 @@ impl Mind {
             if self.edge >= EDGE {
                 self.edge = 0;
                 if let Some(course) = &mut self.course {
-                    let to = course
-                        .nav
-                        .call(&k.random_point, std::slice::from_ref(&course.rng));
-                    self.wander = to.try_to().unwrap_or(feet);
+                    self.wander =
+                        crate::gs_bot::navigation::random_point(&mut course.nav, &course.rng)
+                            .unwrap_or(feet);
                 }
                 self.wander_until = tick + WANDER;
                 self.replan_soon();
@@ -447,20 +445,17 @@ impl Mind {
         let Some(course) = self.course.as_mut() else {
             return;
         };
-        let nav = course.nav.to_variant();
         if let Some(io) = &course.io {
-            let fresh = course
-                .links
-                .call(&k.refresh, &[nav.clone(), io.get(&k.destinations)]);
-            if number(&fresh) > 0.0 {
+            let to = io.get(&k.destinations);
+            if links::refresh(&mut course.links, &mut course.nav, &to) > 0 {
                 self.errand = None;
             }
         }
         if self.clock < self.wander_until {
-            self.path = course.path(k, feet, self.wander);
+            self.path = course.path(feet, self.wander);
             return;
         }
-        self.path = course.path(k, feet, course.goal);
+        self.path = course.path(feet, course.goal);
         if course.reaches(&self.path) {
             self.errand = None;
             return;
@@ -474,9 +469,12 @@ impl Mind {
             self.done.set(errand.index, true);
             self.errand = None;
         }
-        let ask = [nav, feet.to_variant(), self.done.to_variant()];
+        let gadget = |course: &Course, done: &VarDictionary, any: bool| {
+            let row = links::next_gadget(&course.links, &course.nav, feet, done, any, WITHIN);
+            errand_of(k, &row.to_variant())
+        };
         if self.errand.is_none_or(|e| self.done.contains_key(e.index)) {
-            self.errand = errand_of(k, &course.links.call(&k.next_gadget, &ask));
+            self.errand = gadget(course, &self.done, false);
         }
         let stalled = self
             .path
@@ -484,18 +482,15 @@ impl Mind {
             .is_none_or(|end| flat(feet, *end).length() < STALLED);
         // At the end of the floor: a teleport not yet taken, nearest first, before any other button.
         if self.errand.is_none() && stalled {
-            self.errand = errand_of(k, &course.links.call(&k.next_teleport, &ask));
+            let row = links::next_teleport(&course.links, &course.nav, feet, &self.done);
+            self.errand = errand_of(k, &row.to_variant());
         }
         // Held up by a door nothing walks through, or nothing else left: any button in reach may be the way on.
         if self.errand.is_none() && (self.stuck >= 2 || stalled) {
-            let [nav, at, done] = ask;
-            let any = course
-                .links
-                .call(&k.next_gadget, &[nav, at, done, true.to_variant()]);
-            self.errand = errand_of(k, &any);
+            self.errand = gadget(course, &self.done, true);
         }
         match self.errand {
-            Some(errand) => self.path = course.path(k, feet, errand.at),
+            Some(errand) => self.path = course.path(feet, errand.at),
             None => self.age = 0,
         }
     }

@@ -129,7 +129,7 @@ fn num(of: &Obj, name: &StringName) -> f64 {
 }
 
 /// `Vector2.limit_length(1.0)`.
-fn limited(v: Vector2) -> Vector2 {
+pub(super) fn limited(v: Vector2) -> Vector2 {
     let len = v.length();
     if len > 0.0 && 1.0 < len { v / len } else { v }
 }
@@ -540,36 +540,9 @@ fn policy(k: &Names, brain: &Obj, aim: &mut Obj, t: &Think, p: &Variant, dt: f64
     let Some(mut policy) = held::<Object>(brain, &k.policy) else {
         return;
     };
-    static POLICY: Stock = Stock::new("gs_bot_policy.gd", &["active", "apply", "write"]);
-    let hooks = POLICY.own(&policy);
-    let id = brain.get(&k.id);
-    let on = if !POLICY.extends(&policy) || hooks & 1 != 0 {
-        policy.call(&k.active, vslice![p, id]).booleanize()
-    } else {
-        let Some(profile) = p.try_to::<Obj>().ok() else {
-            return;
-        };
-        let share = crate::game_frame::num(&profile, "policy");
-        let map = policy.get("map_key").stringify();
-        !policy.get("net").is_nil()
-            && share > 0.
-            && policy.get("observe_fn").to::<Callable>().is_valid()
-            && !map.is_empty()
-            && policy
-                .get("allowed_maps")
-                .to::<PackedStringArray>()
-                .as_slice()
-                .contains(&map)
-            && (varray!["gsbot-policy", id].to_variant().hash_u32() & 0xffff) as f64 / 65536.
-                < share
-    };
-    if !on {
+    let world = t.world();
+    if !super::policy::drive(&mut policy, &t.me.to_variant(), &world, p, &brain.get(&k.id), dt, out) {
         return;
-    }
-    if !POLICY.extends(&policy) || hooks & 2 != 0 {
-        policy.call(&k.apply, vslice![t.me, t.world(), p, dt, out]);
-    } else {
-        apply_policy(&mut policy, t, p, dt, out, hooks & 4 != 0);
     }
     // The view stays the brain's: its aim carries on from where the policy turned it.
     aim.set(&k.yaw, &out.get(&k.yaw));
@@ -834,101 +807,4 @@ fn find_wall(t: &Think, heading: Vector2) -> Vector3 {
         }
     }
     best
-}
-
-fn apply_policy(policy: &mut Obj, t: &Think, p: &Variant, dt: f64, out: &mut Obj, custom: bool) {
-    let Some(mut net) = crate::game_frame::obj(policy, "net") else {
-        return;
-    };
-    let obs = policy.get("_obs");
-    let ask = policy.get("observe_fn").to::<Callable>();
-    ask.callv(&varray![t.me, t.world(), obs]);
-    let input = policy.get("_obs").to::<PackedFloat32Array>();
-    let sizes = net.get("sizes").to::<PackedInt32Array>();
-    if sizes.is_empty() || input.len() != sizes.as_slice()[0] as usize {
-        return;
-    }
-    static MLP: Stock = Stock::new("gs_bot_mlp.gd", &["forward", "output_size"]);
-    #[cfg(feature = "bots")]
-    let act = if MLP.extends(&net)
-        && MLP.own(&net) & 1 == 0
-        && let Ok(mut native) = net.get("_net").try_to::<Gd<crate::bot_mlp::GSSimBotMlp>>()
-    {
-        native.bind_mut().forward(input)
-    } else {
-        net.call("forward", vslice![input])
-            .to::<PackedFloat32Array>()
-    };
-    #[cfg(not(feature = "bots"))]
-    let act = net
-        .call("forward", vslice![input])
-        .to::<PackedFloat32Array>();
-    if policy.get("_has_look").booleanize() {
-        let yaw = crate::game_frame::num(t.me, "view_yaw");
-        let pitch = crate::game_frame::num(t.me, "view_pitch");
-        if yaw.is_finite() && pitch.is_finite() {
-            out.set("yaw", &yaw.to_variant());
-            out.set("pitch", &pitch.to_variant());
-        }
-    }
-    let thinks = policy.get("thinks").to::<i64>() + 1;
-    policy.set("thinks", &thinks.to_variant());
-    if custom {
-        policy.call("write", vslice![act, p, dt, out]);
-        return;
-    }
-    let size = if MLP.own(&net) & 2 != 0 {
-        net.call("output_size", &[]).to::<i64>() as usize
-    } else {
-        sizes.as_slice()[sizes.len() - 1] as usize
-    };
-    if act.len() != size {
-        return;
-    }
-    let Some(profile) = p.try_to::<Obj>().ok() else {
-        return;
-    };
-    for field in policy.get("_layout").to::<VarArray>().iter_shared() {
-        let row = field.to::<VarArray>();
-        let name = row.at(0).stringify().to_string();
-        let offset = row.at(1).to::<i64>() as usize;
-        let width = row.at(2).to::<i64>();
-        let Some(value) = act.get(offset) else {
-            continue;
-        };
-        if width == 2
-            && let Some(y) = act.get(offset + 1)
-        {
-            let delta = Vector2::new(value, y);
-            if name == "move" {
-                out.set("move", &limited(delta).to_variant());
-            } else if name == "look" {
-                let max = (crate::game_frame::num(&profile, "turn_rate") * dt.max(0.)) as f32;
-                let delta = if delta.length() > max {
-                    delta.normalized() * max
-                } else {
-                    delta
-                };
-                let yaw = godot::global::wrapf(
-                    crate::game_frame::num(out, "yaw") + f64::from(delta.x),
-                    -180.,
-                    180.,
-                );
-                let pitch =
-                    (crate::game_frame::num(out, "pitch") + f64::from(delta.y)).clamp(-85., 85.);
-                out.set("yaw", &yaw.to_variant());
-                out.set("pitch", &pitch.to_variant());
-            }
-        } else if width == 1
-            && row.at(3).booleanize()
-            && matches!(
-                name.as_str(),
-                "fire" | "crouch" | "jump" | "walk" | "use" | "throw"
-            )
-        {
-            let pressed = value > 0. && (name != "fire" || out.get("target_id").to::<i64>() >= 0);
-            out.set(name.as_str(), &pressed.to_variant());
-        }
-    }
-    out.set("state", &StringName::from("policy").to_variant());
 }
