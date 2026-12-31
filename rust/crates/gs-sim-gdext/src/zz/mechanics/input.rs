@@ -22,16 +22,21 @@ static INPUT: Stock = Stock::new(
         "_set_push",
         "_logic_tick",
         "_copy_door_input",
+        "_note_unsupported",
     ],
 );
 static PUSH: Stock = Stock::new("gs_map_push.gd", &["velocity"]);
 
-fn note(owner: &mut Obj, what: String) {
+pub(super) fn note(owner: &mut Obj, what: String) {
     let mut notes = table(owner, "_unsupported_seen");
     if notes.contains_key(what.as_str()) {
         return;
     }
-    owner.call("_note_unsupported", vslice![what.as_str()]);
+    if INPUT.own(owner) & 8192 != 0 {
+        owner.call("_note_unsupported", vslice![what.as_str()]);
+    } else {
+        notes.set(what.as_str(), true);
+    }
 }
 
 fn changed(owner: &mut Obj, row: &VarDictionary) {
@@ -295,6 +300,36 @@ pub(super) fn apply(owner: &mut Obj, entity: i64, input: &str, param: &Variant, 
     }
 }
 
+#[cfg(feature = "movers")]
+fn copy_door(owner: &mut Obj, node: &Obj, input: &str, actor: &Variant) -> bool {
+    if INPUT.own(owner) & 4096 != 0 {
+        return owner
+            .call("_copy_door_input", vslice![node, input, actor])
+            .booleanize();
+    }
+    if !table(owner, "_copies").contains_key(int(node, "index"))
+        || !matches!(
+            node.get("classname").to_string().to_lowercase().as_str(),
+            "func_door" | "func_door_rotating" | "func_movelinear"
+        )
+    {
+        return false;
+    }
+    match input.to_lowercase().as_str() {
+        "open" | "toggle" => {
+            let Some(mut io) = obj(owner, "_logic") else {
+                return false;
+            };
+            for output in ["OnOpen", "OnFullyOpen"] {
+                crate::map_entities::output(&mut io, node, output, actor.clone(), GString::new());
+            }
+            true
+        }
+        "close" => true,
+        _ => false,
+    }
+}
+
 pub(crate) fn dispatch(call: &Callable, args: &[Variant]) -> Option<bool> {
     if call.get_bound_arguments_count() != 0 || call.method_name()? != "_own_input" {
         return None;
@@ -309,6 +344,9 @@ pub(crate) fn dispatch(call: &Callable, args: &[Variant]) -> Option<bool> {
     let node = object(node.clone())?;
     let entity = int(&node, "index");
     if !table(&owner, "_by_entity").contains_key(entity) {
+        #[cfg(feature = "movers")]
+        return Some(copy_door(&mut owner, &node, &input.to_string(), actor));
+        #[cfg(not(feature = "movers"))]
         return Some(
             owner
                 .call("_copy_door_input", vslice![node, input, actor])
@@ -340,6 +378,11 @@ pub(crate) fn dispatch(call: &Callable, args: &[Variant]) -> Option<bool> {
 
 #[godot_api]
 impl GSSimZzMechanics {
+    #[cfg(feature = "movers")]
+    #[func]
+    fn copy_door(mut owner: Obj, node: Obj, input: GString, actor: Variant) -> bool {
+        copy_door(&mut owner, &node, &input.to_string(), &actor)
+    }
     #[func]
     fn input(mut owner: Obj, entity: i64, name: GString, param: GString, tick: i64) {
         apply(

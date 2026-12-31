@@ -96,7 +96,8 @@ pub(crate) fn send(callback: &Callable, args: &[Variant]) {
     if callback.get_bound_arguments_count() == 0
         && let Some(method) = callback.method_name()
         && let Some(mut owner) = callback.object()
-        && crate::zz::volume_contacts::callback(&mut owner, &method, args)
+        && (crate::zz::mechanics::events::callback(&mut owner, &method, args)
+            || crate::zz::volume_contacts::callback(&mut owner, &method, args))
     {
         return;
     }

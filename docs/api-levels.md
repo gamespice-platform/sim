@@ -776,3 +776,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 771 | Route Wipeout, Smash Copter, Buses, Look At Me and template inputs through Rust. |
 | 772 | Bind thrown magazine flight and part effects directly in Rust. |
 | 773 | Move weapon light binding and first-person hand structure into Rust. |
+| 774 | Move Zombie Zone map copies, collision pairs and door logic into Rust. |

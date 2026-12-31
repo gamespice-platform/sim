@@ -3,6 +3,8 @@
 //! are. The state stays in the script's dictionaries (inputs, snapshots and a suite write them); what never changes
 //! after a build is read once. An output, a direction change and the door's own box test stay the script's functions.
 
+#[cfg(feature = "movers")]
+pub(crate) mod events;
 pub(crate) mod input;
 use std::cell::Cell;
 use std::rc::Rc;
