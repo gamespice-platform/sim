@@ -2,7 +2,7 @@
 //! prediction policy, interpolation and quantisation from the original layout.
 use super::{Layout, Obj, Stock};
 use godot::prelude::*;
-static PLAYER: [Stock; 9] = [
+static PLAYER: [Stock; 12] = [
     Stock::new(
         "airdrift_player_net.gd",
         &["_net_apply_input", "_net_simulate"],
@@ -21,6 +21,9 @@ static PLAYER: [Stock; 9] = [
         "hungry_piece_net.gd",
         &["_net_apply_input", "_net_simulate"],
     ),
+    Stock::new("sc_player_net.gd", &["_net_apply_input", "_net_simulate"]),
+    Stock::new("bfh_player_net.gd", &["_net_apply_input", "_net_simulate"]),
+    Stock::new("wo_player_net.gd", &["_net_apply_input", "_net_simulate"]),
 ];
 static MATCH: Stock = Stock::new("hungry_match_net.gd", &[]);
 impl Layout<'_> {
@@ -185,6 +188,33 @@ impl Layout<'_> {
         self.boolean("net_flashlight", false, true);
         self.unsigned("net_warp", 4, false, true);
     }
+    fn transport_seat(&mut self, bus: bool) {
+        self.range("net_health", 12, 1000., false, true);
+        self.boolean("net_riding", false, true);
+        if !bus {
+            self.weapons();
+        }
+        self.admin(true);
+        self.boolean("net_flashlight", false, bus);
+        if bus {
+            self.field("net_bus".into(), "VARINT", 0, false, false, true, 0);
+            self.unsigned("net_watch", 3, true, true);
+            self.field("net_watch_target".into(), "VARINT", 0, false, true, true, 0);
+        } else {
+            self.unsigned("net_warp", 4, false, true);
+        }
+    }
+    fn wipeout(&mut self) {
+        self.range("net_health", 12, 1000., false, false);
+        self.unsigned("net_checkpoint", 6, false, false);
+        self.boolean("net_finished", false, false);
+        self.scoreboard(false, false);
+        self.boolean("net_carrying", false, false);
+        self.weapons();
+        self.admin(false);
+        self.boolean("net_flashlight", false, false);
+        self.unsigned("net_warp", 4, false, false);
+    }
     fn piece(&mut self) {
         let Some(sync) = super::obj(self.net, "_planar") else {
             return;
@@ -227,6 +257,22 @@ impl Layout<'_> {
     }
 }
 pub(super) fn register(behaviour: &mut Obj) -> bool {
+    static WALKER: Stock = Stock::new("dd_walker_net.gd", &[]);
+    if WALKER.extends(behaviour) {
+        let mut layout = Layout::new(behaviour);
+        layout.mirror(WALKER.file(), "walker");
+        layout.field(
+            "net_position".into(),
+            "VECTOR3_POSITION",
+            0,
+            true,
+            false,
+            true,
+            0,
+        );
+        layout.field("net_yaw".into(), "ANGLE", 10, true, false, true, 0);
+        return true;
+    }
     if MATCH.extends(behaviour) {
         Layout::new(behaviour).match_state();
         return true;
@@ -250,6 +296,9 @@ pub(super) fn register(behaviour: &mut Obj) -> bool {
         "dr_player_net.gd" => layout.deathrun(),
         "lm_player_net.gd" => layout.look(),
         "zz_player_net.gd" => layout.zombie(),
+        "sc_player_net.gd" => layout.transport_seat(false),
+        "bfh_player_net.gd" => layout.transport_seat(true),
+        "wo_player_net.gd" => layout.wipeout(),
         _ => {}
     }
     true

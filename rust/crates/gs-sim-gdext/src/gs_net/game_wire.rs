@@ -347,7 +347,9 @@ impl GSSimNetMessage {
         let Some(mut result) = crate::game_frame::obj(&message, "_message_result") else {
             return Variant::nil();
         };
-        if let Some(valid) = validate(&message, &mut result) {
+        if let Some(valid) = crate::net_packets::validation(&message, &mut result, false)
+            .or_else(|| validate(&message, &mut result))
+        {
             return valid;
         }
         success(&mut result, &true.to_variant())
@@ -356,7 +358,8 @@ impl GSSimNetMessage {
     fn validate(this: Gd<Self>) -> Variant {
         let mut message = this.upcast::<Object>();
         if let Some(mut result) = crate::game_frame::obj(&message, "_message_result")
-            && let Some(valid) = validate(&message, &mut result)
+            && let Some(valid) = crate::net_packets::validation(&message, &mut result, true)
+                .or_else(|| validate(&message, &mut result))
         {
             return valid;
         }
@@ -385,6 +388,15 @@ impl GSSimNetMessage {
         if !done {
             message.call("_read", vslice![reader]);
         }
+    }
+    #[func(gd_self)]
+    fn reader(this: Gd<Self>) -> Option<Obj> {
+        let message = this.upcast::<Object>();
+        let mut factory = crate::game_frame::obj(&message, "_message_reader")?;
+        factory
+            .call("new", vslice![message.get("body")])
+            .try_to()
+            .ok()
     }
     #[func(gd_self)]
     fn to_bytes(this: Gd<Self>) -> PackedByteArray {

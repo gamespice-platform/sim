@@ -63,6 +63,7 @@ const MESSAGE_HOOKS: &[&str] = &[
 static EVENT: Stock = Stock::new("fc_event.gd", MESSAGE_HOOKS);
 static REQUEST: Stock = Stock::new("fc_request.gd", MESSAGE_HOOKS);
 static WIPEOUT: Stock = Stock::new("wo_event.gd", MESSAGE_HOOKS);
+static WIPEOUT_REQUEST: Stock = Stock::new("wo_request.gd", MESSAGE_HOOKS);
 static AIRDRIFT_EVENT: Stock = Stock::new("airdrift_event.gd", MESSAGE_HOOKS);
 static AIRDRIFT_REQUEST: Stock = Stock::new("airdrift_request.gd", MESSAGE_HOOKS);
 static HUNGRY_EVENT: Stock = Stock::new("hungry_event.gd", MESSAGE_HOOKS);
@@ -93,6 +94,7 @@ static ZZ_REQUEST: Stock = Stock::new("zz_request.gd", MESSAGE_HOOKS);
 pub(crate) fn arena(message: &Gd<Object>, mask: u32) -> Option<(&'static str, i64, i64)> {
     for (stock, name, limit, width) in [
         (&WIPEOUT, "wo.event", 4096, 5),
+        (&WIPEOUT_REQUEST, "wo.request", 256, 4),
         (&EVENT, "arena.event", 1 << 20, 5),
         (&REQUEST, "arena.request", 2048, 5),
         (&AIRDRIFT_EVENT, "g2g.event", 16384, 5),
@@ -135,6 +137,25 @@ pub(crate) fn stock_name(message: &Gd<Object>) -> Option<Variant> {
         .or_else(|| crate::gs_net::game_wire::stock_name(message).map(name))
 }
 
+pub(crate) fn validation(
+    message: &Gd<Object>,
+    result: &mut Gd<Object>,
+    public: bool,
+) -> Option<Variant> {
+    let (name, _, _) = arena(message, if public { 192 } else { 64 })?;
+    let code = whole(message, "kind");
+    if code >= 0 && code < whole(message, "_kind_limit") {
+        return Some(success(result, &true.to_variant()));
+    }
+    let why = if name == "tpl.request" {
+        format!("Unknown ask {code}.")
+    } else if name.ends_with(".request") {
+        format!("Unknown request kind {code}.")
+    } else {
+        format!("Unknown event kind {code}.")
+    };
+    Some(fail(result, &"invalid".to_variant(), &why))
+}
 pub(crate) fn write_arena(message: &Gd<Object>, writer: &mut GSSimNetWriter, width: i64) {
     let bytes = message.get("body").to::<PackedByteArray>();
     writer.bits.write_bits(whole(message, "kind"), width);
@@ -788,14 +809,9 @@ impl GSSimNetPackets {
             }
         }
         // A short body may come from an older sender. Validate the message as it stands.
-        if arena(&obj, 192).is_some() {
-            let code = whole(&obj, "kind");
-            if code < 0 || code >= whole(&obj, "_kind_limit") {
-                return fail(
-                    &mut result,
-                    &"invalid".to_variant(),
-                    &format!("Unknown message kind {code}."),
-                );
+        if let Some(valid) = validation(&obj, &mut result, true) {
+            if !field(&valid, "ok").booleanize() {
+                return valid;
             }
         } else {
             static MESSAGE: Stock = Stock::new("gs_net_message.gd", &["_validate", "validate"]);
