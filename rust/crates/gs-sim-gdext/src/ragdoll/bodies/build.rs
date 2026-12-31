@@ -144,7 +144,7 @@ pub(super) fn build(
     let skinned = scan::skinned(&visible);
     if !skinned.is_empty() {
         motion(script, &mut made, &figure, &skinned.at(0).upcast());
-        made.call("_copy_skeleton", &vslice![skinned]);
+        super::skeleton::copy(&mut made, &skinned);
         for mesh in skinned.iter_shared() {
             if let Some(i) = visible.find(&mesh, None) {
                 visible.remove(i);
