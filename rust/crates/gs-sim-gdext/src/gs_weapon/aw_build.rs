@@ -94,7 +94,7 @@ fn charge(start: u64) {
     }
 }
 
-fn cache(path: &Variant) -> Option<Model> {
+pub(super) fn cache(path: &Variant) -> Option<Model> {
     let mut cache = script(CACHE)?;
     let scenes = cache.get("_scenes").to::<VarDictionary>();
     let Some(scene) = scenes

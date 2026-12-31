@@ -652,3 +652,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 647 | Move Smash Copter client input, camera and module dispatch into Rust. |
 | 648 | Move Playlot module, arena, downs, stipends and wave scheduling into Rust. |
 | 649 | Apply native Prop Hunt events and snapshot mirrors for Prop Hunt and Smash Copter. |
+| 650 | Share first-person equipment, pose setup and model cache handoff in Rust. |

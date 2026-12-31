@@ -210,10 +210,16 @@ fn stock_shown(rig: &mut Obj, id: StringName, def: Option<Obj>) {
         );
     }
     if let Ok(mut view) = rig.get("_view").try_to::<Obj>() {
+        #[cfg(feature = "world_hold")]
+        super::hand_model::equip(&mut view, art.clone(), true);
+        #[cfg(not(feature = "world_hold"))]
         view.call("equip", &vslice![art]);
         super::appearance::kick(&mut view, &params);
     }
     if let Ok(mut model) = rig.get("_world").try_to::<Obj>() {
+        #[cfg(feature = "world_hold")]
+        super::hand_model::zee_world(&mut model, art);
+        #[cfg(not(feature = "world_hold"))]
         model.call("equip", &vslice![art]);
     }
     rig.set("_shown_fit", &GString::new().to_variant());
@@ -616,7 +622,7 @@ pub(crate) fn awake_shown(model: &mut Obj, shown: bool) -> bool {
     true
 }
 
-fn reset(model: &mut Obj, again: bool) {
+pub(super) fn reset(model: &mut Obj, again: bool) {
     #[cfg(feature = "world_hold")]
     let slot = model.get("_slot").to::<i64>();
     #[cfg(feature = "world_hold")]

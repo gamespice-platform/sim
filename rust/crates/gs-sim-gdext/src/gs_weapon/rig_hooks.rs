@@ -187,6 +187,9 @@ impl GSSimRigHooks {
                 super::ads::set_row(&rules, &def.get(&k.id).to(), &row);
             }
             if let Some(mut view) = held::<Object>(&rig, &k._view) {
+                #[cfg(feature = "world_hold")]
+                super::hand_model::equip(&mut view, view_art, false);
+                #[cfg(not(feature = "world_hold"))]
                 view.call(&k.equip, &[view_art.to_variant()]);
                 let kick = params.clone().unwrap_or_default();
                 super::appearance::kick(&mut view, &kick);

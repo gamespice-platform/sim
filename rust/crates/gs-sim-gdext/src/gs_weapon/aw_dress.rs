@@ -290,7 +290,7 @@ fn decorate(part: &mut Model, row: &VarDictionary) {
     }
 }
 
-fn apply(
+pub(super) fn apply(
     weapon: Option<Model>,
     fit: Option<Obj>,
     forward: Vector3,
@@ -502,7 +502,7 @@ fn stock(model: &mut Obj, fit: Option<Obj>, world: bool) {
     model.call("_apply_aim", &vslice![aim * aim * (3. - 2. * aim)]);
 }
 
-fn measure(model: &Obj, art: &Obj) -> Vector3 {
+pub(super) fn measure(model: &Obj, art: &Obj) -> Vector3 {
     let socket = art.get("muzzle_socket").to::<Vector3>();
     if socket.is_finite() {
         return socket;

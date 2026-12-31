@@ -128,7 +128,7 @@ pub(in crate::gs_weapon) fn clear(state: &VarDictionary) {
     }
 }
 
-fn dress(
+pub(in crate::gs_weapon) fn dress(
     weapon: Option<Model>,
     fit: Option<Obj>,
     forward: Vector3,
@@ -246,7 +246,7 @@ pub(super) fn reach(art: &Obj, fit: &Obj) -> f64 {
     value.unwrap_or_default()
 }
 
-fn measure(model: &mut Obj, art: &Obj) -> Vector3 {
+pub(in crate::gs_weapon) fn measure(model: &mut Obj, art: &Obj) -> Vector3 {
     let socket = art.get("muzzle_socket").to::<Vector3>();
     if socket.is_finite() {
         return socket;

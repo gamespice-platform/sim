@@ -1496,7 +1496,7 @@ impl INode3D for GSSimAwViewNode {
                 .unwrap_or(false);
             if !pending {
                 view.set("_late_art", &Variant::nil());
-                view.call("_finish_late_art", &[art.to_variant()]);
+                crate::gs_weapon::hand_model::late(&mut view, art);
             }
         }
         if let Some(frame) = native(view.upcast_ref()) {

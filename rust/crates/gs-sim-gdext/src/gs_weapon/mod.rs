@@ -27,6 +27,8 @@ pub(crate) mod fired;
 pub(crate) mod fitting;
 pub(crate) mod grenade;
 pub(crate) mod grenade_effects;
+#[cfg(feature = "world_hold")]
+pub(crate) mod hand_model;
 pub(crate) mod keys;
 #[cfg(feature = "audio")]
 pub(crate) mod layered;
