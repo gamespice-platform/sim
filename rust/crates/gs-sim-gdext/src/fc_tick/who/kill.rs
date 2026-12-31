@@ -190,13 +190,18 @@ impl GSSimFcWho {
         if authority
             && attacker != 0
             && obj(&game, "mode")
-                .is_some_and(|mode| !mode.get("gun_game").to::<AnyArray>().is_empty())
-            && let Some(killer) = player_of(&mut game, attacker)
+                .is_some_and(|mode| !mode.get("gun_game").to::<PackedStringArray>().is_empty())
+            && let Some(mut killer) = player_of(&mut game, attacker)
             && killer != victim
         {
-            game.call("_on_picked_up_level_kill", &vslice![damage, killer]);
-            game.call("arm_for_mode", &vslice![killer]);
-            game.call("_demote_for_melee", &vslice![damage, killer]);
+            #[cfg(feature = "weapon")]
+            crate::fc_tick::kit::arm::gun_game(&mut game, &damage, &mut killer);
+            #[cfg(not(feature = "weapon"))]
+            {
+                game.call("_on_picked_up_level_kill", &vslice![damage, killer]);
+                game.call("arm_for_mode", &vslice![killer]);
+                game.call("_demote_for_melee", &vslice![damage, killer]);
+            }
         }
         if authority && let Some(mut drops) = obj(&game, "drops") {
             drops.call(

@@ -1,5 +1,6 @@
 //! Weapon handover at spawn. Keep the server's stream per bot life and the
 //! cached, entitlement-checked entry list per kit.
+pub(super) mod arm;
 use super::{global, who};
 use crate::game_frame::{num, obj};
 use crate::gs_weapon::{carry, fitting, inventory, turn};
@@ -345,7 +346,7 @@ pub(super) fn bot(game: &mut Obj, player: &mut Obj) -> bool {
     } else {
         attach(player, &kit);
     }
-    game.call("arm_for_mode", vslice![player]);
+    arm::equip(game, player);
     guard(player);
     true
 }

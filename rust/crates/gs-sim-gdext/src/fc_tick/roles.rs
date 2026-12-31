@@ -90,7 +90,7 @@ impl GSSimFcRoles {
     }
 }
 
-fn replaced(hidden: &VarDictionary, id: StringName) -> StringName {
+pub(super) fn replaced(hidden: &VarDictionary, id: StringName) -> StringName {
     hidden
         .get(&id)
         .and_then(|v| v.try_to::<StringName>().ok())
