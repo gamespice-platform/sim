@@ -34,7 +34,7 @@ fn flag(host: &Obj, key: &str) -> bool {
 fn number(host: &Obj, key: &str) -> i64 {
     host.get(key).try_to().unwrap_or_default()
 }
-fn vec(item: &VarDictionary, key: &str) -> Vector3 {
+pub(super) fn vec(item: &VarDictionary, key: &str) -> Vector3 {
     let Some(values) = item.get(key).and_then(|v| v.try_to::<VarArray>().ok()) else {
         return Vector3::ZERO;
     };
@@ -73,7 +73,7 @@ fn items(host: &Obj) -> VarDictionary {
         .and_then(|v| v.try_to().ok())
         .unwrap_or_default()
 }
-fn instantiate(host: &Obj, prop: &GString) -> Option<Gd<Node3D>> {
+pub(super) fn instantiate(host: &Obj, prop: &GString) -> Option<Gd<Node3D>> {
     let mut catalogue = field(host, "catalogue")?;
     if !CATALOGUE.extends(&catalogue) || CATALOGUE.own(&catalogue) & 1 != 0 {
         return catalogue.call("instance", vslice![prop]).try_to().ok();

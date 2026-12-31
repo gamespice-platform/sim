@@ -51,7 +51,7 @@ fn callback(host: &Obj, key: &str) -> Option<Callable> {
 fn opened(host: &Obj) -> bool {
     field(host, "overlay").is_some_and(|panel| panel.get("visible").booleanize())
 }
-fn typing(host: &Obj, focus: Option<Gd<Control>>) -> bool {
+pub(super) fn typing(host: &Obj, focus: Option<Gd<Control>>) -> bool {
     if let Some(focus) = focus {
         if let Ok(line) = focus.clone().try_cast::<LineEdit>() {
             return line.is_editable();
