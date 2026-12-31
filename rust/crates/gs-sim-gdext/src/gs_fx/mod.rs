@@ -13,6 +13,7 @@ pub(crate) mod lights;
 pub(crate) mod muzzle;
 pub(crate) mod shake;
 pub(crate) mod sparks;
+pub(crate) mod texture_tiers;
 
 use godot::prelude::*;
 
