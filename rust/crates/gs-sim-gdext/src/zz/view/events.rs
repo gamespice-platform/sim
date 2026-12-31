@@ -13,6 +13,48 @@ use godot::{
 
 static VIEW: Stock = Stock::new("zz_zombie_view.gd", &["_trail", "_draw_flags", "die"]);
 
+fn make_fire(owner: &Gd<Node3D>) -> Gd<CpuParticles3D> {
+    use godot::classes::{
+        Gradient, QuadMesh,
+        base_material_3d::{BillboardMode, BlendMode, ShadingMode, Transparency},
+        cpu_particles_3d::{EmissionShape, Parameter},
+    };
+    let height = owner
+        .get("_look")
+        .to::<VarDictionary>()
+        .at("height")
+        .to::<f64>() as f32;
+    let mut fire = CpuParticles3D::new_alloc();
+    fire.set_name("Fire");
+    fire.set_amount(24);
+    fire.set_lifetime(0.6);
+    fire.set_emission_shape(EmissionShape::BOX);
+    fire.set_emission_box_extents(Vector3::new(0.25, height * 0.4, 0.25));
+    fire.set_position(Vector3::UP * height * 0.5);
+    fire.set_direction(Vector3::UP);
+    fire.set_spread(15.);
+    fire.set_param_min(Parameter::INITIAL_LINEAR_VELOCITY, 1.);
+    fire.set_param_max(Parameter::INITIAL_LINEAR_VELOCITY, 2.5);
+    fire.set_gravity(Vector3::UP * 2.);
+    fire.set_param_min(Parameter::SCALE, 0.15);
+    fire.set_param_max(Parameter::SCALE, 0.35);
+    let mut material = StandardMaterial3D::new_gd();
+    material.set_shading_mode(ShadingMode::UNSHADED);
+    material.set_billboard_mode(BillboardMode::ENABLED);
+    material.set_albedo(Color::from_rgba(1., 0.55, 0.12, 0.85));
+    material.set_transparency(Transparency::ALPHA);
+    material.set_blend_mode(BlendMode::ADD);
+    let mut quad = QuadMesh::new_gd();
+    quad.set_size(Vector2::new(0.4, 0.4));
+    quad.set_material(&material);
+    fire.set_mesh(&quad);
+    let mut ramp = Gradient::new_gd();
+    ramp.set_color(0, Color::from_rgb(1., 0.8, 0.3));
+    ramp.set_color(1, Color::from_rgba(0.6, 0.1, 0., 0.));
+    fire.set_color_ramp(&ramp);
+    fire
+}
+
 pub(super) fn flags(stock: bool, owner: &mut Gd<Node3D>, flags: i64) {
     if !stock && (!VIEW.extends(owner) || VIEW.own(owner) & 2 != 0) {
         owner.call("_draw_flags", vslice![flags]);
@@ -21,7 +63,11 @@ pub(super) fn flags(stock: bool, owner: &mut Gd<Node3D>, flags: i64) {
     let burning = flags & 1 != 0;
     let mut fire = owner.get("_fire").try_to::<Gd<CpuParticles3D>>().ok();
     if burning && fire.is_none() {
-        fire = owner.call("_make_fire", &[]).try_to().ok();
+        fire = if crate::zz_own::says_again(owner.upcast_ref(), &["_make_fire"]) {
+            owner.call("_make_fire", &[]).try_to().ok()
+        } else {
+            Some(make_fire(owner))
+        };
         if let Some(fire) = &fire {
             owner.set("_fire", &fire.to_variant());
             owner.add_child(fire);
@@ -201,6 +247,11 @@ pub(super) fn trail(stock: bool, owner: &mut Gd<Node3D>, at: Vector3) {
 
 #[godot_api(secondary)]
 impl GSSimZombieView {
+    #[func]
+    fn fire(owner: Gd<Node3D>) -> Gd<CpuParticles3D> {
+        make_fire(&owner)
+    }
+
     #[func]
     fn draw_flags(mut owner: Gd<Node3D>, bits: i64) {
         flags(true, &mut owner, bits)

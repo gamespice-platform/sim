@@ -25,6 +25,74 @@ fn warn(guns: &mut Obj, text: &str) {
     guns.call("_say_once", &vslice![text]);
 }
 
+/// A player table changed. Rebuild the exporter with the existing callbacks,
+/// then seat it against this table and discard the old standing rows.
+pub(super) fn bind(guns: &mut Obj, state: &Obj) -> bool {
+    static GUNS: Stock = Stock::new("fc_rust_weapons.gd", &["_bind", "_new_guns"]);
+    if !GUNS.extends(guns) || GUNS.own(guns) != 0 {
+        return guns.call("_bind", &vslice![state]).booleanize();
+    }
+    let Some(world) = object(guns, "_world") else {
+        return false;
+    };
+    let Ok(mut script) = godot::tools::try_load::<godot::classes::Script>(
+        "res://addons/gs_weapon/runtime/gs_weapon_native_world.gd",
+    ) else {
+        return false;
+    };
+    let Ok(mut host) = script.call("new", &[]).try_to::<Obj>() else {
+        return false;
+    };
+    guns.set("_guns", &host.to_variant());
+    guns.set("_seated", &host.get("_arsenals"));
+    if !world.has_method("raise_events") || host.get("_seat").is_nil() {
+        guns.set(
+            "_broken",
+            &"the gs-weapon exporter refused this gs-sim".to_variant(),
+        );
+        return false;
+    }
+    host.set("world", &world.to_variant());
+    host.set("rig_out", &guns.callable("_rig_out").to_variant());
+    if let Some(turned) = object(guns, "_turned") {
+        let callback = turned
+            .callable("rig_in")
+            .bindv(&varray![guns.get("_players")]);
+        host.set("rig_in", &callback.to_variant());
+    }
+    if let Some(mut defs) = object(&host, "defs") {
+        defs.set("extend", &guns.callable("_extend").to_variant());
+    }
+    guns.set("_bash_row", &PackedFloat64Array::new().to_variant());
+    guns.set("_rules_owed", &true.to_variant());
+    guns.set("_strike", &(-1i64).to_variant());
+    let bound = if let Ok(mut world) = world.clone().try_cast::<crate::world::GSSimWorld>()
+        && let Ok(state) = state
+            .clone()
+            .try_cast::<crate::player_state::GSSimPlayerState>()
+    {
+        world.bind_mut().bind_players(state)
+    } else {
+        world
+            .clone()
+            .call("bind_players", &vslice![state])
+            .booleanize()
+    };
+    if !bound {
+        warn(
+            guns,
+            "GSSimWorld refused the player state: weapon turns stay in script",
+        );
+        return false;
+    }
+    guns.set("_state", &state.to_variant());
+    guns.set("_ads", &Variant::nil());
+    if let Some(shots) = object(guns, "shots") {
+        crate::fatal_contact::shots::dispatch::link(&shots, &mut host);
+    }
+    true
+}
+
 pub(super) fn seat_player(guns: &mut Obj, id: i64, player: &Variant) {
     if !GUNS.extends(guns) || GUNS.own(guns) & 1 != 0 {
         guns.call("_seat", &vslice![id, player]);

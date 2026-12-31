@@ -111,8 +111,14 @@ fn seat(game: &Obj, rust: &Obj, guns: &mut Obj, tick: &Variant) -> Option<()> {
     if object(guns, "_state").as_ref() != Some(&state) || stale_rules(guns) {
         stand_down(guns, tick);
     }
-    if object(guns, "_state").is_none() && !yes(&guns.call("_bind", &[state.to_variant()])) {
-        return Some(());
+    if object(guns, "_state").is_none() {
+        #[cfg(all(feature = "world", feature = "present", feature = "players"))]
+        let bound = weapon_rows::bind(guns, &state);
+        #[cfg(not(all(feature = "world", feature = "present", feature = "players")))]
+        let bound = yes(&guns.call("_bind", &[state.to_variant()]));
+        if !bound {
+            return Some(());
+        }
     }
     let ids = game.get("_roster_ids");
     let roster = game.get("_roster").try_to::<AnyArray>().ok()?;
@@ -587,6 +593,9 @@ fn prepare_shots(shots: &Obj) -> Option<()> {
         || game.get("tick_rate") != shots.get("_rate_seen")
         || game.get("loading_fn") != shots.get("_loading_heard")
     {
+        #[cfg(all(feature = "world", feature = "present"))]
+        crate::fatal_contact::shots::dispatch::hear(shots, manager, guard, &game);
+        #[cfg(not(all(feature = "world", feature = "present")))]
         shots.clone().call("hear_standings", &[]);
     }
     Some(())

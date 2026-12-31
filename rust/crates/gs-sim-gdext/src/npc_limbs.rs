@@ -61,6 +61,56 @@ fn number(value: Option<Variant>, fallback: f64) -> f64 {
         .unwrap_or(fallback)
 }
 
+fn rest_points(path: &GString) -> VarDictionary {
+    let Ok(script) = godot::tools::try_load::<godot::classes::Script>(
+        "res://addons/gs_npc/runtime/gs_npc_limbs.gd",
+    ) else {
+        return VarDictionary::new();
+    };
+    let mut cache = script.get("_rest_cache").to::<VarDictionary>();
+    if let Some(found) = cache.get(path) {
+        return found.to();
+    }
+    let mut out = VarDictionary::new();
+    if path.is_empty() || !godot::classes::ResourceLoader::singleton().exists(path) {
+        return out;
+    }
+    let Some(root) = godot::tools::try_load::<godot::classes::PackedScene>(path)
+        .ok()
+        .and_then(|scene| scene.instantiate())
+    else {
+        return out;
+    };
+    let mut nodes = vec![root.clone()];
+    while let Some(node) = nodes.pop() {
+        if let Ok(sk) = node.clone().try_cast::<Skeleton3D>() {
+            let mut transform = Transform3D::IDENTITY;
+            let mut current = Some(node);
+            while let Some(part) = current {
+                if let Ok(child) = part.clone().try_cast::<Node3D>() {
+                    transform = child.get_transform() * transform;
+                }
+                current = part.get_parent();
+            }
+            for i in 0..sk.get_bone_count() {
+                let name = sk.get_bone_name(i);
+                out.set(&name, transform * sk.get_bone_global_rest(i).origin);
+                let parent = sk.get_bone_parent(i);
+                if parent >= 0 {
+                    out.set(format!("@{name}"), sk.get_bone_name(parent));
+                }
+            }
+            break;
+        }
+        nodes.extend(node.get_children().to_vec().into_iter().rev());
+    }
+    root.free();
+    if !out.is_empty() {
+        cache.set(path, &out);
+    }
+    out
+}
+
 fn polyline(limbs: &Gd<Node>, d: &VarDictionary) -> Vec<Vector3> {
     let bones = d.get("bones").and_then(|v| v.try_to::<AnyArray>().ok());
     let mut out = Vec::new();
@@ -82,12 +132,8 @@ fn polyline(limbs: &Gd<Node>, d: &VarDictionary) -> Vec<Vector3> {
             }
         }
     } else {
-        let path = limbs.get("rest_model");
-        let rest = limbs
-            .clone()
-            .call("rest_points", &[path])
-            .try_to::<VarDictionary>()
-            .unwrap_or_default();
+        let path = limbs.get("rest_model").stringify();
+        let rest = rest_points(&path);
         let host = limbs
             .get_parent()
             .and_then(|p| p.try_cast::<Node3D>().ok())
@@ -154,6 +200,11 @@ impl GSSimNpcLimbs {
     fn points_of(&self, limbs: Gd<Node>, d: VarDictionary) -> PackedVector3Array {
         crate::calls::hit("GSSimNpcLimbs.points_of");
         PackedVector3Array::from(polyline(&limbs, &d).as_slice())
+    }
+
+    #[func]
+    fn rest_points(path: GString) -> VarDictionary {
+        rest_points(&path)
     }
 
     #[func]

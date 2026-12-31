@@ -51,14 +51,7 @@ fn rows(native: &Obj) -> Option<Gd<GSSimShotRows>> {
     native.get("_rows").try_to().ok()
 }
 
-pub(crate) fn bind(native: &mut Obj, manager: Variant) {
-    if !WORLD.extends(native) || WORLD.own(native) & 3 != 0 {
-        native.call("bind", &[manager]);
-        return;
-    }
-    if manager == native.get("manager") {
-        return;
-    }
+fn reset(native: &mut Obj) {
     if let Some(seats) = seats(native) {
         seats.bind().reset();
     }
@@ -68,6 +61,33 @@ pub(crate) fn bind(native: &mut Obj, manager: Variant) {
     native.get("_rules_sent").call("clear", &[]);
     native.get("_space_key").call("clear", &[]);
     native.set("_walls", &Variant::nil());
+}
+
+pub(crate) fn link(shots: &Obj, guns: &mut Obj) {
+    let Some(mut native) = obj(shots, "native") else {
+        return;
+    };
+    if !WORLD.extends(&native) || WORLD.own(&native) & 2 != 0 {
+        native.call("reset", &[]);
+    } else {
+        reset(&mut native);
+    }
+    native.set("exporter", &guns.to_variant());
+    native.set("defs", &guns.get("defs"));
+    let callback =
+        seats(&native).map_or_else(|| native.callable("owe"), |seats| seats.callable("owe"));
+    guns.set("seated", &callback.to_variant());
+}
+
+pub(crate) fn bind(native: &mut Obj, manager: Variant) {
+    if !WORLD.extends(native) || WORLD.own(native) & 3 != 0 {
+        native.call("bind", &[manager]);
+        return;
+    }
+    if manager == native.get("manager") {
+        return;
+    }
+    reset(native);
     native.set("manager", &manager);
 }
 
@@ -445,4 +465,112 @@ pub(super) fn ready(native: &mut Obj, world: &Obj, fired: Variant, by_row: Varia
         return reason.to_string();
     }
     rules(native, &mut world_sim, &mut manager).to_string()
+}
+
+fn listen(shots: &mut Obj, name: &str, target: Option<&Obj>, signal: &str, hook: &Callable) {
+    if let Some(mut old) = obj(shots, name)
+        && old.is_instance_valid()
+        && old.is_connected(signal, hook)
+    {
+        old.disconnect(signal, hook);
+    }
+    shots.set(name, &target.to_variant());
+    if let Some(mut target) = target.cloned()
+        && target.has_signal(signal)
+        && !target.is_connected(signal, hook)
+    {
+        target.connect(signal, hook);
+    }
+}
+
+fn stock(of: &Obj, file: &str) -> bool {
+    of.get_script()
+        .is_some_and(|script| script.get_path().to_string().ends_with(file))
+}
+
+fn loading(shots: &mut Obj, loading: &Callable, changed: &Callable) -> bool {
+    if let Ok(old) = shots.get("_loading_heard").try_to::<Callable>()
+        && let Some(mut roster) = old.object()
+        && roster.is_instance_valid()
+        && roster.is_connected("loading_changed", changed)
+    {
+        roster.disconnect("loading_changed", changed);
+    }
+    shots.set("_loading_heard", &loading.to_variant());
+    if !loading.is_valid() {
+        return true;
+    }
+    let Some(mut roster) = loading.object() else {
+        return false;
+    };
+    stock(&roster, "/gs_game_roster.gd")
+        && loading.method_name() == Some("is_loading".into())
+        && loading.get_bound_arguments_count() == 0
+        && roster.connect("loading_changed", changed) == godot::global::Error::OK
+}
+
+/// Reconnect only when a table changed. A custom standing source opts out
+/// of caching so the next turn asks every target again.
+pub(crate) fn hear(shots: &Obj, effects: Option<Obj>, guard: Option<Obj>, game: &Obj) {
+    static SHOTS: Stock = Stock::new("fc_rust_shots.gd", &["hear_standings", "_hear_loading"]);
+    let mut shots = shots.clone();
+    if !SHOTS.extends(&shots) || SHOTS.own(&shots) != 0 {
+        shots.call("hear_standings", &[]);
+        return;
+    }
+    let Some(rust) = obj(&shots, "rust") else {
+        return;
+    };
+    let loading_fn = game
+        .get("loading_fn")
+        .try_to::<Callable>()
+        .unwrap_or_else(|_| Callable::invalid());
+    let tells = loading(&mut shots, &loading_fn, &rust.callable("loading_changed"));
+    shots.set("_rate_seen", &game.get("tick_rate"));
+    if effects != obj(&shots, "_effects_heard") {
+        listen(
+            &mut shots,
+            "_effects_heard",
+            effects.as_ref(),
+            "scales_changed",
+            &rust.callable("stand_moved"),
+        );
+    }
+    if guard != obj(&shots, "_guard_heard") {
+        listen(
+            &mut shots,
+            "_guard_heard",
+            guard.as_ref(),
+            "granted",
+            &rust.callable("guard_granted"),
+        );
+    }
+    let keeps = effects
+        .as_ref()
+        .is_none_or(|of| stock(of, "/gs_effect_manager.gd") && of.has_signal("scales_changed"))
+        && guard
+            .as_ref()
+            .is_none_or(|of| stock(of, "/gs_spawn_protection.gd"));
+    if let Ok(native) = rust.clone().try_cast::<super::GSSimFcShots>() {
+        native.bind().stand_anew(keeps);
+    }
+    if let Some(mut native) = obj(&shots, "native") {
+        let moved = if keeps && tells {
+            rust.callable("standings_moved")
+        } else {
+            Callable::invalid()
+        };
+        native.set("standing_moved", &moved.to_variant());
+        if let Some(seats) = seats(&native) {
+            seats.bind().ask_all();
+        }
+    }
+}
+
+#[godot_api(secondary)]
+impl super::GSSimFcShots {
+    #[func]
+    fn bind_exporter(shots: Obj, mut guns: Obj) {
+        link(&shots, &mut guns)
+    }
 }
