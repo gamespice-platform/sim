@@ -271,6 +271,11 @@ fn missing(client: &mut Obj) -> i64 {
 pub struct GSSimTrailClient {}
 #[godot_api]
 impl GSSimTrailClient {
+    /// `GSTrailMessage.valid_wire_id`: the check the wire decode makes, for ids that came another way.
+    #[func]
+    fn wire_id_ok(id: GString) -> bool {
+        wire_id(&id)
+    }
     #[func(gd_self)]
     fn apply_missing(this: Gd<Self>) -> i64 {
         missing(&mut this.upcast())

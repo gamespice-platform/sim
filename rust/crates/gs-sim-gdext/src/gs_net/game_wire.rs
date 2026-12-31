@@ -26,6 +26,7 @@ static MODEL: Stock = Stock::new("gs_game_avatar_model_message.gd", HOOKS);
 static LOADOUT: Stock = Stock::new("gs_game_avatar_loadout_message.gd", HOOKS);
 static LAYER: Stock = Stock::new("gs_game_map_layer_message.gd", HOOKS);
 static BENCH: Stock = Stock::new("gs_game_workbench_message.gd", HOOKS);
+static TRAIL: Stock = Stock::new("gs_trail_message.gd", HOOKS);
 #[derive(Clone, Copy)]
 enum Kind {
     Action,
@@ -35,6 +36,7 @@ enum Kind {
     Loadout,
     Layer,
     Bench,
+    Trail,
 }
 fn kind(message: &Obj, mask: u32) -> Option<(Kind, &'static str)> {
     for (script, kind, name) in [
@@ -45,6 +47,7 @@ fn kind(message: &Obj, mask: u32) -> Option<(Kind, &'static str)> {
         (&LOADOUT, Kind::Loadout, "game.avatar_loadout"),
         (&LAYER, Kind::Layer, "game.map_layer"),
         (&BENCH, Kind::Bench, "game.workbench"),
+        (&TRAIL, Kind::Trail, "trail.equip"),
     ] {
         if script.extends(message) && script.own(message) & mask == 0 {
             return Some((kind, name));
@@ -134,6 +137,10 @@ pub(crate) fn write(message: &Obj, w: &mut Writer, public: bool) -> bool {
     };
     match kind {
         Kind::Ask => {}
+        Kind::Trail => {
+            w.write_varint(whole(message, "actor"));
+            text(message, "id", w, 32);
+        }
         Kind::Action | Kind::Peer | Kind::Model | Kind::Loadout => {
             w.write_varint(whole(message, "actor"));
             match kind {
@@ -186,6 +193,10 @@ pub(crate) fn read(message: &mut Obj, r: &mut Reader, public: bool) -> bool {
     };
     match kind {
         Kind::Ask => {}
+        Kind::Trail => {
+            integer(message, "actor", r.read_varint());
+            read_text(message, "id", r, 32);
+        }
         Kind::Action | Kind::Peer | Kind::Model | Kind::Loadout => {
             integer(message, "actor", r.read_varint());
             match kind {
@@ -247,6 +258,8 @@ pub(crate) fn validate(message: &Obj, result: &mut Obj) -> Option<Variant> {
     };
     let invalid = match kind {
         Kind::Ask => None,
+        Kind::Trail => (!crate::worn_trail::wire_id(&message.get("id").to::<GString>()))
+            .then_some("trail id out of range or has a character outside a-z, 0-9, _"),
         Kind::Action => {
             let id = message.get("id").to::<GString>();
             (id.is_empty() || id.len() > 32).then_some("avatar action id out of range")

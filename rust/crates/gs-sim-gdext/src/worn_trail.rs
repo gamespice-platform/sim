@@ -30,6 +30,15 @@ names!(Keys {
     trail_units,
 });
 
+/// An id as it may travel: empty, or up to 32 of a-z, 0-9, _.
+pub(crate) fn wire_id(id: &GString) -> bool {
+    let id = id.to_string();
+    id.len() <= 32
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+}
+
 /// `value`, at most `most`; 0 is no limit.
 fn capped(value: f64, most: f64) -> f64 {
     if most <= 0.0 { value } else { value.min(most) }
