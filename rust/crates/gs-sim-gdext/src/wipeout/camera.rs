@@ -78,10 +78,7 @@ fn line(client: &mut Obj, host: &mut Obj, key: &GString) {
     let Some(mut hud) = child(client, "hud") else {
         return;
     };
-    let roam = client.get("_roam_binding");
-    let binding = client.call("_key", &[roam]);
-    host.set("roam_key", &binding);
-    let text = host.call("line_for", vslice![key]);
+    let text = crate::spectate_camera::host::line_for(host, &key.to_variant());
     hud.call("set_watching", &[text]);
 }
 

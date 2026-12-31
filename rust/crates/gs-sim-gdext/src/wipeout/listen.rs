@@ -1,6 +1,7 @@
 //! The listener follows the drawn camera, even during a spectator's chase.
 use super::machines::GSSimWipeoutMachines;
 use super::map::{child, num, real};
+use super::view::GSSimWipeoutView;
 use crate::stock::Stock;
 use godot::classes::Camera3D;
 use godot::prelude::*;
@@ -13,6 +14,8 @@ static AUDIO: Stock = Stock::new(
         "keep_walkers",
         "present_machinery",
         "play_at_point",
+        "on_weapon",
+        "weapon_sound",
     ],
 );
 static PHYSICS: Stock = Stock::new("gs_physics_layout.gd", &["mask_of"]);
@@ -54,19 +57,92 @@ fn machinery(audio: &mut Obj, stage: &mut Obj, at: Vector3, seconds: f64) {
         };
         let id = StringName::from(*sound);
         let position = Vector3::new(event.x, event.y, event.z);
-        #[cfg(feature = "audio")]
-        if AUDIO.own(audio) & 8 == 0
-            && let Some(desk) = manager.as_ref().and_then(|manager| {
-                manager
-                    .get("play_at_desk")
-                    .try_to::<Gd<crate::audio_desk::GSSimAudioDesk>>()
-                    .ok()
-            })
+        play_at(audio, manager.as_ref(), &id, position);
+    }
+}
+
+fn play_at(audio: &mut Obj, manager: Option<&Obj>, id: &StringName, at: Vector3) {
+    #[cfg(feature = "audio")]
+    if AUDIO.own(audio) & 8 == 0
+        && let Some(desk) = manager.and_then(|manager| {
+            manager
+                .get("play_at_desk")
+                .try_to::<Gd<crate::audio_desk::GSSimAudioDesk>>()
+                .ok()
+        })
+    {
+        desk.bind().play_at(id, at, 1., 1.);
+        return;
+    }
+    audio.call("play_at_point", vslice![id, at]);
+}
+
+/// One weapon use at `at`, by `ZeeWeaponNet`'s kind number.
+fn weapon(client: &Obj, at: Vector3, kind: i64) {
+    let Some(mut audio) = child(client, "audio") else {
+        return;
+    };
+    if AUDIO.own(&audio) & 48 != 0 {
+        audio.call("on_weapon", vslice![at, kind]);
+        return;
+    }
+    let id = match kind {
+        1 => "weapon_shot",
+        2 => "weapon_swing",
+        3 => "weapon_launch",
+        4 => "weapon_beam",
+        5 => "weapon_throw",
+        _ => return,
+    };
+    let manager = child(&audio, "manager");
+    play_at(&mut audio, manager.as_ref(), &StringName::from(id), at);
+}
+
+/// `ZeeWeaponNet.kind_number`: a kind the pack does not know is a shot.
+fn kind_number(outcome: &Obj) -> i64 {
+    match outcome.get("kind").stringify().to_string().as_str() {
+        "none" => 0,
+        "swing" => 2,
+        "spawn" => 3,
+        "beam" => 4,
+        "throw" => 5,
+        _ => 1,
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimWipeoutView {
+    /// The player's own shot, from the drawn rig: a predicted use, heard at the camera the tick it happens.
+    #[func]
+    fn own_shot(outcome: Obj, client: Obj) {
+        if let Some(camera) = child(&client, "camera").and_then(|c| c.try_cast::<Camera3D>().ok())
         {
-            desk.bind().play_at(&id, position, 1., 1.);
-            continue;
+            weapon(&client, camera.get_global_position(), kind_number(&outcome));
         }
-        audio.call("play_at_point", vslice![id, position]);
+    }
+
+    /// Somebody else's shot offline, from the rig in the world.
+    #[func]
+    fn rig_shot(outcome: Obj, armed: Variant, client: Obj) {
+        // The runner may have left between the shot and the call.
+        if let Ok(armed) = armed.try_to::<Gd<Node3D>>() {
+            weapon(&client, armed.get_global_position(), kind_number(&outcome));
+        }
+    }
+
+    /// Somebody else's shot online, from the snapshot. The player's own was heard from their rig, a round trip sooner.
+    #[func]
+    fn wire_shot(session_id: i64, _times: i64, kind: i64, client: Obj) {
+        if session_id == num(&client, "_watch_id") {
+            return;
+        }
+        let id = StringName::from(&format!("u{session_id}"));
+        let who = child(&client, "game")
+            .and_then(|game| game.get("players").to::<VarDictionary>().get(&id))
+            .and_then(|who| who.try_to::<Gd<Node3D>>().ok());
+        if let Some(who) = who {
+            weapon(&client, who.get_global_position(), kind);
+        }
     }
 }
 

@@ -132,23 +132,31 @@ fn count(client: &Obj, rig: &Obj) -> Option<Count> {
     })
 }
 
-fn correct(client: &Obj, rig: &Obj, arsenal: &Obj) {
-    if real(client, "_drawn_quiet") < 0.6 || busy(arsenal) {
-        return;
+/// Seconds the drawn gun must be quiet before the server's count may overwrite it: longer than a shot's trip to the
+/// server and its snapshot back, so no shot still in flight is undone.
+const DRAWN_SETTLE_SEC: f64 = 0.6;
+
+/// The drawn gun predicts, so a refused shot or a refill leaves it wrong and nothing else corrects it. True when it
+/// changed anything.
+fn correct(client: &Obj, rig: &Obj, arsenal: &Obj) -> bool {
+    if real(client, "_drawn_quiet") < DRAWN_SETTLE_SEC || busy(arsenal) {
+        return false;
     }
     let Some(source) = count(client, rig).filter(|source| source.slot == num(arsenal, "_current"))
     else {
-        return;
+        return false;
     };
     let Some(mut held) = hand(arsenal) else {
-        return;
+        return false;
     };
     let Some(def) = child(&held, "def") else {
-        return;
+        return false;
     };
+    let mut changed = false;
     let capacity = num(&def, "magazine");
     if capacity > 0 && num(&held, "magazine") != source.magazine {
         held.set("magazine", &source.magazine.clamp(0, capacity).to_variant());
+        changed = true;
     }
     let pool = def.get("ammo_type").to::<StringName>();
     if !pool.is_empty()
@@ -162,11 +170,22 @@ fn correct(client: &Obj, rig: &Obj, arsenal: &Obj) {
             source.reserve.max(0),
             false,
         );
+        changed = true;
     }
+    changed
 }
 
 #[godot_api(secondary)]
 impl GSSimWipeoutView {
+    /// Brings the drawn gun to the server's count now, by the same rule every physics frame uses.
+    #[func]
+    fn correct_drawn(client: Obj) -> bool {
+        let Some(rig) = child(&client, "weapons") else {
+            return false;
+        };
+        child(&rig, "arsenal").is_some_and(|arsenal| correct(&client, &rig, &arsenal))
+    }
+
     #[func]
     fn stamp_client(&self, mut client: Obj, command: Obj) {
         self.buttons(&mut client, &command);
