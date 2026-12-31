@@ -53,6 +53,19 @@ static BUSES: Stock = Stock::new(
         "_player_of",
     ],
 );
+/// The base of the round games whose `game.players` is keyed `u<session id>`.
+static ROUNDS: Stock = Stock::new("gs_player_game_services.gd", &["_player_of", "_player_key"]);
+/// The game scripts whose `team_of(player_id)` is `sides.get(player_id, 0)`.
+static SIDED: [Stock; 8] = [
+    Stock::new("dr_game.gd", &["team_of"]),
+    Stock::new("hs_game_state.gd", &["team_of"]),
+    Stock::new("ph_game.gd", &["team_of"]),
+    Stock::new("mm_game_state.gd", &["team_of"]),
+    Stock::new("sc_game_state.gd", &["team_of"]),
+    Stock::new("wo_game.gd", &["team_of"]),
+    Stock::new("zz_game.gd", &["team_of"]),
+    Stock::new("bfh_game_roster.gd", &["team_of"]),
+];
 static DELIVERY: Stock = Stock::new(
     "dd_services.gd",
     &["relay_voice", "_send_voice", "_position_of"],
@@ -161,6 +174,22 @@ pub(super) fn player(host: &Obj, peer: i64) -> Option<Obj> {
         }
         return object(&table(&game, "players")?.get(StringName::from(&format!("u{session}")))?);
     }
+    if ROUNDS.extends(host) {
+        let own = ROUNDS.own(host);
+        if own & 1 != 0 {
+            return object(&host.clone().call("_player_of", vslice![peer]));
+        }
+        let session = peer_id(host, peer);
+        if session == 0 {
+            return None;
+        }
+        let key = if own & 2 != 0 {
+            host.clone().call("_player_key", vslice![session])
+        } else {
+            StringName::from(&format!("u{session}")).to_variant()
+        };
+        return object(&table(&game, "players")?.get(&key)?);
+    }
     let session = item(&field(host, "server")?, "_sessions", peer)?;
     let id = label(&session, "userid");
     if AIR.extends(host) {
@@ -199,7 +228,35 @@ pub(super) fn position(host: &Obj, peer: i64) -> Vector3 {
     }
     player(host, peer).as_ref().and_then(at).unwrap_or_default()
 }
+/// The side `peer`'s player is on, read off the game each time: sides change between rounds.
+fn side(host: &Obj, peer: i64) -> i64 {
+    let (Some(player), Some(mut game)) = (player(host, peer), field(host, "game")) else {
+        return 0;
+    };
+    let id = player.get("player_id");
+    if SIDED.iter().any(|s| s.extends(&game) && s.own(&game) == 0) {
+        return table(&game, "sides")
+            .and_then(|sides| sides.get(&id))
+            .and_then(|side| side.try_to_relaxed().ok())
+            .unwrap_or_default();
+    }
+    game.call("team_of", &[id])
+        .try_to_relaxed()
+        .unwrap_or_default()
+}
+/// The host behind a `_team_of` callback no script answers.
+fn sided(callback: &Callable) -> Option<Obj> {
+    if callback.method_name().is_none_or(|name| name != "_team_of") {
+        return None;
+    }
+    callback.object().filter(|host| {
+        host.is_class("GSSimGameServices") && super::route::SERVICES.own(host) & 16 == 0
+    })
+}
 pub(super) fn team(callback: &Callable, peer: i64) -> Variant {
+    if let Some(host) = sided(callback) {
+        return side(&host, peer).to_variant();
+    }
     if let Some(host) = service(callback, "_voice_team") {
         return StringName::from(
             &player(&host, peer)
@@ -348,6 +405,11 @@ impl GSSimGameServices {
     #[func(gd_self)]
     fn _voice_position(this: Gd<Self>, peer: i64) -> Vector3 {
         position(&this.upcast(), peer)
+    }
+    /// Which side `peer`'s player is on, for the team channel and team voice; 0 for none. A game may override it.
+    #[func(gd_self)]
+    fn _team_of(this: Gd<Self>, peer_id: i64) -> i64 {
+        side(&this.upcast(), peer_id)
     }
     #[func(gd_self)]
     fn _voice_team(this: Gd<Self>, peer: i64) -> StringName {

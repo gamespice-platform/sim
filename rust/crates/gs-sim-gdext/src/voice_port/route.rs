@@ -7,9 +7,15 @@ pub(crate) use chat::chat_callback;
 use godot::classes::Node;
 type Obj = Gd<Object>;
 static ROUTER: Stock = Stock::new("gs_voice_router.gd", &["relay", "is_muted"]);
-static SERVICES: Stock = Stock::new(
+pub(super) static SERVICES: Stock = Stock::new(
     "gs_game_services.gd",
-    &["_send_voice", "relay_voice", "_position_of", "_can_hear"],
+    &[
+        "_send_voice",
+        "relay_voice",
+        "_position_of",
+        "_can_hear",
+        "_team_of",
+    ],
 );
 static CHAT: Stock = Stock::new("gs_game_chat_client.gd", &["_send_voice_frame"]);
 fn field(o: &Obj, key: &str) -> Option<Obj> {
@@ -102,8 +108,8 @@ pub(super) fn position(callback: &Callable, peer: i64) -> Variant {
     {
         return game::position(&host, peer).to_variant();
     }
-    if handler(callback, "_position_of", &SERVICES, 4).is_some() {
-        return Vector3::ZERO.to_variant();
+    if let Some(host) = handler(callback, "_position_of", &SERVICES, 4) {
+        return game::position(&host, peer).to_variant();
     }
     callback.call(&[peer.to_variant()])
 }
