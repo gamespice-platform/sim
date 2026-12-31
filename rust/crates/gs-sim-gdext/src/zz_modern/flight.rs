@@ -31,10 +31,86 @@ pub struct GSSimModernFlight {}
 
 #[godot_api]
 impl GSSimModernFlight {
+    #[func]
+    fn magazine(
+        parent: Gd<Node>,
+        from: Vector3,
+        size: Vector3,
+        velocity: Vector3,
+        floor: f64,
+        look: Option<Gd<godot::classes::Mesh>>,
+    ) -> Option<Gd<Node3D>> {
+        super::magazine::drop(parent, from, size, velocity, floor, look, false)
+    }
+    #[func]
+    fn magazine_local(
+        parent: Gd<Node3D>,
+        from: Vector3,
+        size: Vector3,
+        grow: f64,
+    ) -> Option<Gd<Node3D>> {
+        super::magazine::drop(
+            parent.upcast(),
+            from,
+            size * grow as f32,
+            Vector3::new(0.05, -0.9, 0.),
+            f64::NEG_INFINITY,
+            None,
+            true,
+        )
+    }
+    #[func]
+    fn magazine_insert(
+        parent: Gd<Node3D>,
+        well: Vector3,
+        rise: f64,
+        size: Vector3,
+        look: Option<Gd<godot::classes::Mesh>>,
+    ) -> Option<Gd<Node3D>> {
+        super::magazine::insert(parent, well, rise, size, look)
+    }
+    #[func]
+    fn magazine_prop(
+        size: Vector3,
+        look: Option<Gd<godot::classes::Mesh>>,
+    ) -> Gd<godot::classes::MeshInstance3D> {
+        super::magazine::prop(size, look)
+    }
+
+    #[func]
+    fn flash(
+        muzzle: Gd<Node3D>,
+        size: f64,
+        id: StringName,
+        first: bool,
+        quiet: bool,
+        aimed: bool,
+    ) -> Option<Gd<Node3D>> {
+        super::effects::flash(muzzle, size, id, first, quiet, aimed)
+    }
+    #[func]
+    fn shell(world: Gd<Node>, from: Vector3, right: Vector3, size: f64) -> Option<Gd<Node3D>> {
+        super::effects::shell(world, from, right, size)
+    }
+    #[func]
+    fn tracer(world: Gd<Node>, from: Vector3, to: Vector3) -> Option<Gd<Node3D>> {
+        super::effects::tracer(world, from, to)
+    }
+    #[func]
+    fn impact(world: Gd<Node>, point: Vector3, normal: Vector3) -> Option<Gd<Node3D>> {
+        super::effects::impact(world, point, normal)
+    }
+
     /// Moves `node` (in its parent's space, or the world's when it is top level) from `from` at `velocity`, falling
     /// `pull` times the seconds squared, down to `floor`; the callable takes the seconds since it was let go.
     #[func]
-    fn fall(node: Gd<Node3D>, from: Vector3, velocity: Vector3, pull: f64, floor: f64) -> Callable {
+    pub(super) fn fall(
+        node: Gd<Node3D>,
+        from: Vector3,
+        velocity: Vector3,
+        pull: f64,
+        floor: f64,
+    ) -> Callable {
         crate::calls::hit("GSSimModernFlight.fall");
         let id = node.instance_id();
         let (pull, floor) = (pull as f32, floor as f32);
@@ -53,7 +129,13 @@ impl GSSimModernFlight {
     /// Flies the unit box `node` (top level, turned to `look`, its length along its own z) from `from` along `look`'s -z as
     /// a streak of `length` metres; the callable takes the share of `dist` its head has flown.
     #[func]
-    fn streak(node: Gd<Node3D>, look: Basis, from: Vector3, dist: f64, length: f64) -> Callable {
+    pub(super) fn streak(
+        node: Gd<Node3D>,
+        look: Basis,
+        from: Vector3,
+        dist: f64,
+        length: f64,
+    ) -> Callable {
         crate::calls::hit("GSSimModernFlight.streak");
         let id = node.instance_id();
         let (dist, length) = (dist as f32, length as f32);

@@ -824,3 +824,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 819 | Move horde navigation copies, choke ranking and cover selection into Rust. |
 | 820 | Use native prediction eligibility and Fatal Contact mirror binding. |
 | 821 | Use native client view, spectator, aim sway and nav job callbacks. |
+| 822 | Handle modern magazine, sling and network events directly in Rust. |

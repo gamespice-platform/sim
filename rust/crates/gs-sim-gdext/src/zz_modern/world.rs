@@ -39,10 +39,6 @@ names!(WorldNames {
     reload_clock = "_reload_clock",
     reload_seen = "_reload_seen",
     shot_wait = "_shot_wait",
-    make_strap = "_make_strap",
-    make_held_mag = "_make_held_mag",
-    magazine_cue = "_magazine_cue",
-    shot_effects = "_shot_effects",
 });
 
 thread_local! {
@@ -221,6 +217,14 @@ fn relax_hand(world: &mut World, carry: &mut Carry, delta: f64, k: &WorldNames) 
     let e = smoothstep(0.0, 1.0, now) as f32;
     write(&mut style, &k.swap_grip, HAND_GRIP.lerp(RELAXED_GRIP, e));
     write(&mut style, &k.swap_turn, HAND_TURN.lerp(RELAXED_TURN, e));
+    #[cfg(feature = "figure")]
+    if let Ok(mut native) = carry
+        .clone()
+        .try_cast::<crate::carry_state::pose::GSSimCarryPose>()
+    {
+        native.bind_mut().set_class(style.to_variant());
+        return;
+    }
     carry.call(&k.set_class, &[style.to_variant()]);
 }
 
@@ -234,9 +238,6 @@ fn place_strap(
     slung: f64,
     k: &WorldNames,
 ) {
-    if live::<Node3D>(world, &k.strap).is_none() {
-        world.call(&k.make_strap, &[]);
-    }
     let Some(mut strap) = live::<Node3D>(world, &k.strap) else {
         return;
     };
@@ -327,8 +328,13 @@ fn skeleton(world: &World) -> Option<Gd<Skeleton3D>> {
 fn hold_magazine(world: &mut World, at: Option<Vector3>, k: &WorldNames) {
     let mut magazine = live::<MeshInstance3D>(world, &k.held_mag);
     if at.is_some() && magazine.is_none() {
-        world.call(&k.make_held_mag, &[]);
-        magazine = live(world, &k.held_mag);
+        let made = super::magazine::prop(
+            world.get("_mag_size_hint").to(),
+            world.get("_mag_look").try_to().ok(),
+        );
+        world.add_child(&made);
+        write(world, &k.held_mag, made.clone());
+        magazine = Some(made);
     }
     let Some(mut magazine) = magazine else {
         return;
@@ -364,7 +370,7 @@ fn carried_reload(
     write(world, &k.reload_clock, clock);
     let (before, t) = (before / RELOAD_PATH, clock / RELOAD_PATH);
     if before < MAG_DROP_AT && t >= MAG_DROP_AT {
-        world.call(&k.magazine_cue, &[true.to_variant()]);
+        magazine_cue(world, true, k);
     }
     let hand: Vector3 = read(carry, &k.support_grip);
     let at = ((MAG_TAKEN_AT..MAG_SEATED_AT).contains(&t) && hand.is_finite())
@@ -374,12 +380,25 @@ fn carried_reload(
 }
 
 /// The reload's magazine seen from outside: the old one leaves the magwell, the new one slides in.
+fn magazine_cue(world: &mut World, drop_old: bool, k: &WorldNames) {
+    let floor = if drop_old {
+        held::<Object>(world, &k.carry)
+            .and_then(|carry| carrier(world, &carry, k))
+            .map_or(f64::NEG_INFINITY, |figure| {
+                f64::from(figure.get_global_position().y)
+            })
+    } else {
+        f64::NEG_INFINITY
+    };
+    super::magazine::cue(world, drop_old, floor);
+}
+
 fn watch_magazine(world: &mut World, now: f64, k: &WorldNames) {
     let seen = read::<f64>(world, &k.reload_seen);
     if now >= 0.0 && seen >= 0.0 {
         for (at, drop) in [(RELOAD_OUT_AT, true), (RELOAD_IN_AT, false)] {
             if seen < at && now >= at {
-                world.call(&k.magazine_cue, &[drop.to_variant()]);
+                magazine_cue(world, drop, k);
             }
         }
     }
@@ -400,7 +419,7 @@ fn raise_for_shot(world: &mut World, carry: Option<&mut Carry>, delta: f64, k: &
         aim >= SHOT_RAISED_AT
     });
     if wait < 0.0 || raised {
-        world.call(&k.shot_effects, &[]);
+        super::shot::remote_effects(world);
     }
 }
 
@@ -459,6 +478,20 @@ pub struct GSSimModernWorld {}
 
 #[godot_api]
 impl GSSimModernWorld {
+    #[func]
+    fn track(&self, outcome: Option<Gd<Object>>, tracker: Gd<Object>) {
+        super::network::track(outcome, tracker);
+    }
+    #[func]
+    fn apply_snapshot(world: Gd<Node3D>, source: Gd<Object>) {
+        super::network::apply(world, source);
+    }
+
+    #[func]
+    fn play_use(world: Gd<Node3D>) {
+        super::shot::remote(world);
+    }
+
     /// One frame of a `ZzWorldModel`.
     #[func]
     pub(super) fn step(mut world: Gd<Node3D>, delta: f64) {

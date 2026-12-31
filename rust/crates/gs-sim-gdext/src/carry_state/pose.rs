@@ -202,7 +202,7 @@ impl GSSimCarryPose {
     }
 
     #[func]
-    fn set_class(&mut self, kind: Variant) {
+    pub(crate) fn set_class(&mut self, kind: Variant) {
         let styles = self.to_gd().get("class_styles").to();
         self.choose(kind, styles);
     }
