@@ -73,16 +73,13 @@ impl GSSimFcTickVehicles {
         );
         if let Some(left) = out.get(0).and_then(|v| v.try_to::<PackedInt64Array>().ok()) {
             for &id in left.as_slice() {
-                if let Some(vehicle) = fleet::of_player(&mut owner, id)
+                if let Some(mut vehicle) = fleet::of_player(&mut owner, id)
                     && let Some(mut ride) = object(&spawner, "ride")
                 {
                     let name = StringName::from(&id.to_string());
-                    ride.call(
-                        "exit",
-                        &[vehicle.to_variant(), name.to_variant(), true.to_variant()],
-                    );
+                    crate::vehicle_ride::exit(&mut ride, &mut vehicle, &name, true);
                 }
-                owner.call("_unseat", &[id.to_variant()]);
+                super::boarding::unseat(&mut owner, id, Variant::nil());
             }
         }
         if let (Ok(chores), Ok(command), Some(bots)) = (
@@ -312,12 +309,7 @@ fn answer_asks(owner: &mut Gd<Object>, game: &mut Gd<Object>) {
         if !super::who::living(&mut who) {
             continue;
         }
-        let verb = match int(&one.at(1)) {
-            0 => "toggle",
-            2 => "honk",
-            _ => "next_seat",
-        };
-        owner.call(verb, &[who.to_variant()]);
+        super::boarding::action(owner, &mut who, int(&one.at(1)));
     }
     asks.clear();
 }

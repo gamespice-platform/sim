@@ -85,7 +85,7 @@ fn turn(spawner: &mut Gd<Object>, delta: f64) {
         write(spawner, &k.now, now);
         write(spawner, &k.stepping, true);
         if !read_array(spawner, &k.deferred).is_empty() {
-            spawner.call(&k.run_deferred, &[]);
+            crate::vehicle_ride::deferred(spawner);
         }
         let vehicles = read_dict(spawner, &k.vehicles);
         let fleet = held::<RefCounted>(spawner, &k.fleet)

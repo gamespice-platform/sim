@@ -2,6 +2,8 @@
 //! still asked, by their own method names.
 
 mod activity;
+#[cfg(feature="vehicle")]
+pub(crate) mod boarding;
 pub(crate) mod asks;
 pub(crate) mod awards;
 mod bot_beat;

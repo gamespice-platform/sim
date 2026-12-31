@@ -204,12 +204,14 @@ impl GSSimFcVehicleFoot {
                 Next::Stop => {}
                 Next::GiveUp => tired.push(one.bot),
                 Next::Board => {
-                    let args = [
-                        player.to_variant(),
-                        car.cloned().to_variant(),
-                        one.seat.to_variant(),
-                    ];
-                    if !vehicles.call("board", &args).booleanize() {
+                    if !player.as_ref().zip(car).is_some_and(|(player, vehicle)| {
+                        crate::fc_tick::boarding::board(
+                            &mut vehicles,
+                            player,
+                            &mut vehicle.clone(),
+                            &one.seat,
+                        )
+                    }) {
                         tired.push(one.bot);
                     }
                 }

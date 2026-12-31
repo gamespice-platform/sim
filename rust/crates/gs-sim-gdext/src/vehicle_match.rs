@@ -599,14 +599,11 @@ impl GSSimVehicleMatch {
                 jump,
             );
         }
-        // The spawner's own call: a game may override what a command does there.
-        spawner.call(
-            "set_command",
-            &[
-                vehicle.get("instance_id"),
-                StringName::from(name).to_variant(),
-                command.to_variant(),
-            ],
+        crate::vehicle_ride::command(
+            spawner,
+            whole(vehicle, "instance_id"),
+            &StringName::from(name),
+            &command.to_variant(),
         );
         at
     }

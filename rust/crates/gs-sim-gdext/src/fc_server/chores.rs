@@ -61,17 +61,21 @@ fn aboard(owner: &mut Gd<Object>, id: i64, command: &Gd<Object>, rows: &mut VarA
     let instance = vehicle.get("instance_id");
     let drive = |owner: &Gd<Object>, what: &Variant| {
         if let Some(mut spawner) = object(owner, "spawner") {
-            spawner.call(
-                "set_command",
-                &[instance.clone(), rider.to_variant(), what.clone()],
-            );
+            #[cfg(feature = "vehicle")]
+            crate::vehicle_ride::command(&mut spawner, instance.to::<i64>(), &rider, what);
+            #[cfg(not(feature = "vehicle"))]
+            spawner.call("set_command", vslice![instance, rider, what]);
         }
     };
     if !game.get(cvar).booleanize() {
         // The cvar went off with the bot aboard: it gets out. A vehicle too fast or too high to leave is braked
         // meanwhile, or the last command would hold its throttle down.
-        let player = crate::fc_tick::who::player_of(&mut game, id).to_variant();
-        owner.call("toggle", &[player]);
+        if let Some(mut player) = crate::fc_tick::who::player_of(&mut game, id) {
+            #[cfg(feature = "vehicle")]
+            crate::fc_tick::boarding::toggle(owner, &mut player);
+            #[cfg(not(feature = "vehicle"))]
+            owner.call("toggle", vslice![player]);
+        }
         if drives && seated(owner).contains_key(id) {
             let mut stop = command.clone();
             if let Ok(mut stop) = stop.call("new", &[]).try_to::<Gd<Object>>() {
@@ -87,8 +91,12 @@ fn aboard(owner: &mut Gd<Object>, id: i64, command: &Gd<Object>, rows: &mut VarA
         return;
     };
     if made.leave {
-        let player = crate::fc_tick::who::player_of(&mut game, id).to_variant();
-        owner.call("toggle", &[player]);
+        if let Some(mut player) = crate::fc_tick::who::player_of(&mut game, id) {
+            #[cfg(feature = "vehicle")]
+            crate::fc_tick::boarding::toggle(owner, &mut player);
+            #[cfg(not(feature = "vehicle"))]
+            owner.call("toggle", vslice![player]);
+        }
         return;
     }
     if !made.command.is_nil() {
