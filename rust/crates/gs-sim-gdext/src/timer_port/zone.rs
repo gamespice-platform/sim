@@ -1,4 +1,6 @@
 //! Only the editor draws the 2D timer volume.
+mod editor;
+mod outlines;
 use godot::{
     classes::{Engine, INode2D, Node2D},
     prelude::*,
