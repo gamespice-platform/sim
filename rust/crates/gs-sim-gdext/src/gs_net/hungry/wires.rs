@@ -1,6 +1,6 @@
 //! Spawn and despawn are reliable so the snapshot reader knows the layout before
 //! its first state. A late JOIN fills in the display name of a placeholder.
-use super::{GSSimHungryNet, Obj, broadcast, flag, lookup, monster, obj, tell, whole};
+use super::{GSSimHungryNet, Obj, broadcast, flag, lookup, obj, tell, whole};
 use crate::{
     gs_net::{peers, registry},
     net_bits::stream::{GSSimNetReader, write_text},
@@ -49,7 +49,7 @@ fn reader(body: &[u8]) -> Gd<GSSimNetReader> {
     reader.bind_mut()._bytes = PackedByteArray::from(body);
     reader
 }
-fn as_reader(bridge: &Obj, body: &[u8]) -> Variant {
+pub(super) fn as_reader(bridge: &Obj, body: &[u8]) -> Variant {
     obj(bridge, "Reader").map_or_else(
         || reader(body).to_variant(),
         |mut script| script.call("new", vslice![PackedByteArray::from(body)]),
@@ -218,27 +218,7 @@ fn spawn(bridge: &mut Obj, world: &mut Obj, r: &mut Reader) {
         match_entity(bridge, id);
         return;
     }
-    let monster = if CLIENT.own(bridge) & 64 != 0 {
-        bridge
-            .call("_ensure_monster", vslice![owner, ""])
-            .try_to::<Obj>()
-            .ok()
-    } else {
-        monster(world, owner).or_else(|| {
-            if owner <= 0 {
-                return None;
-            }
-            let added = world
-                .call("add_player", vslice![owner, format!("Player {owner}")])
-                .try_to::<Obj>()
-                .ok()?;
-            if !flag(&added, "ok") {
-                return None;
-            }
-            obj(&added, "_value")
-        })
-    };
-    let Some(monster) = monster else {
+    let Some(monster) = super::roster::ensure(bridge, world, owner, GString::new()) else {
         return;
     };
     let Ok(body) = world
@@ -318,7 +298,7 @@ pub(super) fn event(bridge: &mut Obj, world: &Obj, kind: i64, r: &mut Reader) {
         3 => (4, "_apply_spawn"),
         _ => (8, "_apply_despawn"),
     };
-    if kind == 1 || CLIENT.own(bridge) & mask != 0 {
+    if CLIENT.own(bridge) & mask != 0 {
         let typed = as_reader(bridge, r.bytes);
         bridge.call(method, &[typed]);
         return;
@@ -326,6 +306,7 @@ pub(super) fn event(bridge: &mut Obj, world: &Obj, kind: i64, r: &mut Reader) {
     let mut world = world.clone();
     match kind {
         0 => hello(bridge, &mut world, r),
+        1 => super::roster::joined(bridge, &mut world, r),
         3 => spawn(bridge, &mut world, r),
         4 => despawn(bridge, &mut world, r),
         _ => {}
@@ -381,9 +362,10 @@ fn roster(bridge: &mut Obj, peer: i64) {
         return;
     };
     for monster in super::monsters(&world).iter_shared() {
-        let body = bridge
-            .call("_join_body", vslice![monster])
-            .to::<PackedByteArray>();
+        let Ok(monster) = monster.try_to::<Obj>() else {
+            continue;
+        };
+        let body = super::roster::body(bridge, &monster);
         tell(bridge, peer, 1, &body);
     }
     let behaviours = bridge.get("_behaviours").to::<VarDictionary>();
@@ -409,7 +391,7 @@ fn roster(bridge: &mut Obj, peer: i64) {
         tell(bridge, peer, 3, &spawn_body(&identity, Some(&piece)));
     }
 }
-fn full_field(bridge: &Obj, peer: i64) {
+pub(super) fn full_field(bridge: &Obj, peer: i64) {
     let Some(field) = obj(bridge, "world").and_then(|world| obj(&world, "field")) else {
         return;
     };
@@ -442,7 +424,7 @@ fn full_field(bridge: &Obj, peer: i64) {
         super::send_field(bridge, &field, &ids, &[], Some(peer));
     }
 }
-fn admit(bridge: &mut Obj, peer: i64, id: i64) {
+pub(super) fn admit(bridge: &mut Obj, peer: i64, id: i64) {
     if peer <= 0 {
         return;
     }
@@ -517,16 +499,10 @@ fn request(bridge: &mut Obj, message: &Obj) {
     let mut r = Reader::new(body.as_slice());
     match kind {
         0 => admit(bridge, peer, id),
-        1 | 2 => {
+        1 => super::roster::avatar(bridge, id, &mut r),
+        2 => {
             let typed = as_reader(bridge, body.as_slice());
-            bridge.call(
-                if kind == 1 {
-                    "_apply_avatar"
-                } else {
-                    "_apply_loadout"
-                },
-                vslice![id, typed],
-            );
+            bridge.call("_apply_loadout", vslice![id, typed]);
         }
         3 => {
             let channel = StringName::from(&read_text(&mut r, 24));
