@@ -172,14 +172,14 @@ impl GSSimBotMind {
 
     /// The weapon being fetched, -1 for none.
     #[func]
-    fn fetch_goal(&self) -> i64 {
+    pub(crate) fn fetch_goal(&self) -> i64 {
         crate::calls::hit("GSSimBotMind.fetch_goal");
         self.errand.plan.goal
     }
 
     /// The errand's marks in [`Self::fetch_load`]'s layout.
     #[func]
-    fn fetch_marks(&self) -> PackedFloat64Array {
+    pub(crate) fn fetch_marks(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.fetch_marks");
         let p = &self.errand.plan;
         PackedFloat64Array::from([p.noticed_at, p.pressed_at, p.last, p.look_next])
@@ -187,14 +187,14 @@ impl GSSimBotMind {
 
     /// The drops left alone.
     #[func]
-    fn fetch_skips(&self) -> PackedInt64Array {
+    pub(crate) fn fetch_skips(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimBotMind.fetch_skips");
         PackedInt64Array::from(&self.errand.plan.skip_ids[..])
     }
 
     /// Until when, beside [`Self::fetch_skips`].
     #[func]
-    fn fetch_skips_until(&self) -> PackedFloat64Array {
+    pub(crate) fn fetch_skips_until(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.fetch_skips_until");
         PackedFloat64Array::from(&self.errand.plan.skip_until[..])
     }

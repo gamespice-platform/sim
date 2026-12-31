@@ -198,7 +198,7 @@ impl GSSimFcSight {
 
     /// GSBotWorld.wall_ahead: what a shot from `from` along `dir` meets within `reach`, `{}` for nothing.
     #[func]
-    fn wall_ahead(
+    pub(crate) fn wall_ahead(
         &self,
         world: Gd<Object>,
         from: Vector3,

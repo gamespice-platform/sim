@@ -755,7 +755,6 @@ fn think_one(brain: &mut Gd<Object>, mind: &Gd<Object>, now: f64) -> Variant {
 fn merge(script: &mut Gd<Object>, pending: &Variant, minds: &Variant) {
     let mut us = script.get("phase_us").to::<PackedInt64Array>();
     let mut calls = script.get("phase_calls").to::<PackedInt64Array>();
-    static CLOCK: crate::stock::Stock = crate::stock::Stock::new("gs_bot_clock.gd", &["fold"]);
     for i in 0..size(pending) {
         let Some(mut clock) = as_object(&at(minds, int(&at(pending, i))))
             .and_then(|m| object(&m, "brain"))
@@ -763,22 +762,10 @@ fn merge(script: &mut Gd<Object>, pending: &Variant, minds: &Variant) {
         else {
             continue;
         };
-        if CLOCK.own(&clock) != 0 {
-            clock.call("fold", vslice![us, calls]);
-            continue;
-        }
-        let elapsed = clock.get("us").to::<PackedInt64Array>();
-        if elapsed.is_empty() {
-            continue;
-        }
-        let hits = clock.get("calls").to::<PackedInt64Array>();
-        for j in 0..elapsed.len().min(us.len()).min(calls.len()).min(hits.len()) {
-            us[j] += elapsed[j];
-            calls[j] += hits[j];
-        }
-        let zeros = PackedInt64Array::from([0; 26]);
-        clock.set("us", &zeros.to_variant());
-        clock.set("calls", &zeros.to_variant());
+        #[cfg(feature = "brain")]
+        crate::gs_bot::finish::fold(&mut clock, &mut us, &mut calls);
+        #[cfg(not(feature = "brain"))]
+        clock.call("fold", vslice![us, calls]);
     }
     script.set("phase_us", &us.to_variant());
     script.set("phase_calls", &calls.to_variant());

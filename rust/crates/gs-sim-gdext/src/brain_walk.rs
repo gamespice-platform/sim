@@ -179,7 +179,13 @@ impl GSSimBotMind {
             return None;
         }
         let prey = self.prey_in(self.held.as_ref()?, v3(here))?;
-        let points: PackedVector3Array = ways.places.call(&[]).try_to().ok()?;
+        let points = if ways.places.method_name() == Some(StringName::from("waypoints"))
+            && let Some(mut world) = ways.places.object()
+        {
+            crate::gs_bot::world::waypoints(&mut world)
+        } else {
+            ways.places.call(&[]).try_to::<PackedVector3Array>().ok()?
+        };
         let points: Vec<_> = points.as_slice().iter().map(|&p| v3(p)).collect();
         let mut rng = Stream::new(self.brain_key, counter);
         let mut pick = waypoint(
@@ -230,7 +236,7 @@ impl GSSimBotMind {
     /// The world's `waypoints() -> PackedVector3Array` and the profile's map_knowledge, for thinks
     /// that pick their own waypoint. Like [`Self::set_ways`]' it must not call back into this mind.
     #[func]
-    fn set_places(&mut self, places: Callable, map_knowledge: f64) {
+    pub(crate) fn set_places(&mut self, places: Callable, map_knowledge: f64) {
         crate::calls::hit("GSSimBotMind.set_places");
         self.ways.places = places;
         self.ways.knowledge = map_knowledge;
@@ -260,7 +266,7 @@ impl GSSimBotMind {
     /// The world's `walkable_near(at) -> Vector3`, or an empty callable for a game with none: where
     /// a batched think that marks its engagements (`think_all`) looks for cover.
     #[func]
-    fn set_walkable(&mut self, walkable: Callable) {
+    pub(crate) fn set_walkable(&mut self, walkable: Callable) {
         crate::calls::hit("GSSimBotMind.set_walkable");
         self.walkable = walkable;
     }
@@ -269,7 +275,7 @@ impl GSSimBotMind {
     /// callable for a game with none: where a think that frees itself (option 8192) looks for a wall
     /// to run along.
     #[func]
-    fn set_wall(&mut self, wall: Callable) {
+    pub(crate) fn set_wall(&mut self, wall: Callable) {
         crate::calls::hit("GSSimBotMind.set_wall");
         self.wall = wall;
     }
@@ -284,7 +290,13 @@ impl GSSimBotMind {
         for side in sides(heading) {
             let dir = Vector3::new(side.x, 0.0, side.y).to_variant();
             let args = [from.clone(), dir, WALL_REACH.to_variant()];
-            let hit = any_dict::element(&self.wall.call(&args));
+            let hit = if self.wall.method_name() == Some(StringName::from("wall_ahead"))
+                && let Some(mut world) = self.wall.object()
+            {
+                crate::gs_bot::world::wall(&mut world, from.to(), args[1].to(), WALL_REACH as f64)
+            } else {
+                any_dict::element(&self.wall.call(&args))
+            };
             let normal: Option<Vector3> = field(&hit, "normal");
             if let (Some(normal), Some(distance)) = (normal, field::<f64>(&hit, "distance")) {
                 nearest.hit(v3(normal), distance);

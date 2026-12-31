@@ -219,6 +219,10 @@ pub(crate) fn acted(did: i64) -> i64 {
 }
 
 /// The brain's clock, started, while `GSBotClock` is on.
+pub(super) fn start_clock(brain: &Obj) -> Option<Obj> {
+    NAMES.with(|k| started(k, brain))
+}
+
 fn started(k: &Names, brain: &Obj) -> Option<Obj> {
     let mut clock = held::<Object>(brain, &k.clock)?;
     let script = clock.get_script()?.upcast::<Object>();

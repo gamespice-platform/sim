@@ -12,11 +12,8 @@ use godot::prelude::*;
 const B_ROW: usize = 28;
 
 names!(Names {
-    on,
-    start,
     batched,
     contacts_version,
-    last_sound,
     new,
     profile,
     settings,
@@ -26,7 +23,6 @@ names!(Names {
     batch_ways = "_batch_ways",
     bodies = "_bodies",
     bodies_at = "_bodies_at",
-    clock = "_clock",
     counter = "_counter",
     heard_seq = "_heard_seq",
     held_version = "_held_version",
@@ -73,12 +69,7 @@ fn take_with(
     if ran == 0 || r.len() < 9 + B_ROW {
         return Variant::nil();
     }
-    if let Some(mut clock) = held::<Object>(brain, &k.clock)
-        && let Some(script) = clock.get_script()
-        && read::<bool>(&script.upcast::<Object>(), &k.on)
-    {
-        clock.call(&k.start, &[]);
-    }
+    super::think::start_clock(brain);
     write(brain, &k.now, now);
     let p = held::<Object>(brain, &k.settings)
         .map(|s| s.get(&k.profile))
@@ -95,7 +86,7 @@ fn take_with(
     if let Some(mut rng) = held::<Object>(brain, &k.rng) {
         write(&mut rng, &k.counter, r[3] as i64);
     }
-    brain.set(&k.heard_seq, &world.call(&k.last_sound, &[]));
+    write(brain, &k.heard_seq, super::world::last_sound(world));
     let mut seen = Variant::nil();
     if r[2] != 0.0 {
         seen = sensed::told(brain, &r[1..9], world, now);

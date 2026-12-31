@@ -480,3 +480,28 @@ pub(crate) fn ladder(world: &Obj, ride: i32) -> Option<Variant> {
         },
     )
 }
+
+pub(crate) fn wall(world: &mut Obj, from: Vector3, dir: Vector3, reach: f64) -> VarDictionary {
+    #[cfg(all(feature = "motor", feature = "pvs"))]
+    if fc_stock(world)
+        && let Ok(sight) = world
+            .get("_sight")
+            .try_to::<Gd<crate::fc_tick::bot_sight::GSSimFcSight>>()
+    {
+        return sight.bind().wall_ahead(world.clone(), from, dir, reach);
+    }
+    static WALL: Stock = Stock::new("gs_bot_world.gd", &["wall_ahead"]);
+    let asked = vslice![from, dir, reach];
+    if WALL.own(world) != 0 {
+        return crate::any_dict::element(&world.call("wall_ahead", asked));
+    }
+    let hook = world
+        .get("wall_fn")
+        .try_to::<Callable>()
+        .unwrap_or_else(|_| Callable::invalid());
+    if hook.is_valid() {
+        crate::any_dict::element(&hook.call(asked))
+    } else {
+        VarDictionary::new()
+    }
+}

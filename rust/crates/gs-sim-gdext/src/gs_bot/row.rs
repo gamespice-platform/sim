@@ -70,7 +70,6 @@ names!(Names {
     row_seat,
     row_touch,
     scan_every,
-    set_places,
     settings,
     sight,
     style,
@@ -320,14 +319,11 @@ fn picks_ready(k: &Names, brain: &mut Obj, world: &Obj, p: &Obj) -> bool {
         || at != read::<i64>(brain, &k.picks_world)
         || knowledge != num(brain, &k.picks_knowledge)
     {
-        let Some(mut own) = held::<Object>(brain, &k.mind) else {
+        let Some(mut own) = held::<crate::brain::GSSimBotMind>(brain, &k.mind) else {
             return false;
         };
         let places = Callable::from_object_method(world, &k.waypoints);
-        own.call(
-            &k.set_places,
-            &[places.to_variant(), knowledge.to_variant()],
-        );
+        own.bind_mut().set_places(places, knowledge);
         brain.set(&k.picks_mind, &mind);
         write(brain, &k.picks_world, at);
         write(brain, &k.picks_knowledge, knowledge);

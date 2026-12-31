@@ -22,6 +22,7 @@ static BRAIN: Stock = Stock::new(
         "_ride_out",
         "_finish",
         "_think_ask",
+        "_clock_fold",
     ],
 );
 const OWN_FREE: u32 = 1;
@@ -382,7 +383,23 @@ pub(crate) fn end(brain: &mut Obj, t: &Think, p: &Variant, dt: f64, did: i64, ou
         lap(k, &mut timed, 6);
         let os = Os::singleton();
         if timed.is_some() && os.get_thread_caller_id() == os.get_main_thread_id() {
-            brain.call(&k.clock_fold, &[]);
+            if own & (1 << 7) != 0 {
+                brain.call(&k.clock_fold, &[]);
+            } else if let Some(mut clock) = timed
+                && let Ok(mut script) = brain.get("_phase_script").try_to::<Obj>()
+            {
+                let mut us = script
+                    .get("phase_us")
+                    .try_to::<PackedInt64Array>()
+                    .unwrap_or_default();
+                let mut calls = script
+                    .get("phase_calls")
+                    .try_to::<PackedInt64Array>()
+                    .unwrap_or_default();
+                fold(&mut clock, &mut us, &mut calls);
+                script.set("phase_us", &us.to_variant());
+                script.set("phase_calls", &calls.to_variant());
+            }
         }
         if own & OWN_RIDE != 0 {
             brain.call(&k.ride_out, &[out.to_variant()]);
@@ -731,6 +748,26 @@ pub(crate) fn stock_floor(brain: &Obj, t: &Think) -> bool {
     })
 }
 
+pub(crate) fn fold(clock: &mut Obj, us: &mut PackedInt64Array, calls: &mut PackedInt64Array) {
+    static CLOCK: Stock = Stock::new("gs_bot_clock.gd", &["fold"]);
+    if CLOCK.own(clock) != 0 {
+        clock.call("fold", vslice![&*us, &*calls]);
+        return;
+    }
+    let elapsed = clock.get("us").to::<PackedInt64Array>();
+    if elapsed.is_empty() {
+        return;
+    }
+    let hits = clock.get("calls").to::<PackedInt64Array>();
+    for j in 0..elapsed.len().min(us.len()).min(calls.len()).min(hits.len()) {
+        us[j] += elapsed[j];
+        calls[j] += hits[j];
+    }
+    let zeros = PackedInt64Array::from([0; 26]);
+    clock.set("us", &zeros.to_variant());
+    clock.set("calls", &zeros.to_variant());
+}
+
 pub(super) fn charge(clock: &mut Obj, phase: i64, elapsed: i64) {
     for (field, value) in [("us", elapsed), ("calls", 1)] {
         let mut times = clock.get(field).to::<PackedInt64Array>();
@@ -779,23 +816,14 @@ fn find_wall(t: &Think, heading: Vector2) -> Vector3 {
     let Some(mut world) = t.world.clone() else {
         return Vector3::ZERO;
     };
-    static WORLD: Stock = Stock::new("gs_bot_world.gd", &["wall_ahead"]);
+
     let from = t.me.get("position").to::<Vector3>() + Vector3::UP;
     let mut nearest = f64::INFINITY;
     let mut best = Vector3::ZERO;
-    let probe = world.get("wall_fn").to::<Callable>();
+
     for sign in [-1., 1.] {
         let side = Vector3::new(-heading.y, 0., heading.x) * sign;
-        let hit = if WORLD.own(&world) != 0 {
-            world.call("wall_ahead", vslice![from, side, 2.2])
-        } else if probe.is_valid() {
-            probe.callv(&varray![from, side, 2.2])
-        } else {
-            continue;
-        };
-        let Ok(hit) = hit.try_to::<VarDictionary>() else {
-            continue;
-        };
+        let hit = super::world::wall(&mut world, from, side, 2.2);
         if hit.is_empty() {
             continue;
         }

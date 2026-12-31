@@ -166,7 +166,6 @@ names!(Names {
     lod_reuse = "_lod_reuse",
     lod_sync = "_lod_sync",
     look_next = "_look_next",
-    marks_ok = "_marks_ok",
     me = "_me",
     mem_dirty = "_mem_dirty",
     mind = "_mind",
@@ -727,7 +726,27 @@ pub(crate) fn errand(brain: &mut Obj, me: &Obj, world: &Obj, table: &Variant) ->
         };
         if pickup.get(&k.held_by) != mind.to_variant() {
             if !pickup.get(&k.held_by).is_nil() {
-                pickup.call("_take", &[]);
+                if let Some(old) = held::<crate::brain::GSSimBotMind>(&pickup, &k.held_by) {
+                    let old = old.bind();
+                    pickup.set(&k.held_by, &Variant::nil());
+                    pickup.set("_goal", &old.fetch_goal().to_variant());
+                    let marks = old.fetch_marks();
+                    for (i, field) in ["_noticed_at", "_pressed_at", "_last", "_look_next"]
+                        .into_iter()
+                        .enumerate()
+                    {
+                        pickup.set(field, &marks[i].to_variant());
+                    }
+                    let mut skip = pickup.get("_skip").to::<VarDictionary>();
+                    skip.clear();
+                    let ids = old.fetch_skips();
+                    let until = old.fetch_skips_until();
+                    for i in 0..ids.len() {
+                        skip.set(ids[i], until[i]);
+                    }
+                } else {
+                    pickup.call("_take", &[]);
+                }
             }
             let marks = PackedFloat64Array::from(
                 ["_noticed_at", "_pressed_at", "_last", "_look_next"]
@@ -805,8 +824,59 @@ fn idle(k: &Names, brain: &Obj, p: &Obj, now: f64) -> bool {
             && now < num(&pickup, &k.look_next))
 }
 
+fn hook_mask(k: &Names, brain: &mut Obj, marks: i64) -> i64 {
+    static BRAIN_MARKS: Stock = Stock::new(
+        "gs_bot_brain.gd",
+        &[
+            "_sense_apply",
+            "_sense_seen",
+            "_style_cover",
+            "_style_hide",
+            "_style_legs",
+        ],
+    );
+    static BRAIN_FREE: Stock = Stock::new(
+        "gs_bot_brain.gd",
+        &["_free_if_stuck", "_stuck_act", "_side_floor"],
+    );
+    static STYLE: Stock = Stock::new("gs_bot_style.gd", &["engage", "on_kill", "told", "_hide"]);
+    static UNSTICK: Stock = Stock::new("gs_bot_unstick.gd", &["step", "take", "_nudge"]);
+    static TRICKS: Stock = Stock::new("gs_bot_tricks.gd", &["apply", "take", "_find_wall"]);
+    let mut mask = 0i64;
+    if BRAIN_MARKS.own(brain) == 0
+        && held::<Object>(brain, &k.style).is_some_and(|p| STYLE.own(&p) == 0)
+    {
+        mask |= marks;
+    }
+    if BRAIN_FREE.own(brain) == 0
+        && held::<Object>(brain, &k.unstick).is_some_and(|p| UNSTICK.own(&p) == 0)
+        && held::<Object>(brain, &k.tricks).is_some_and(|p| TRICKS.own(&p) == 0)
+    {
+        mask |= 8192;
+    }
+    for (part, cache) in [
+        (&k.style, &k.hooks_style),
+        (&k.unstick, &k.hooks_unstick),
+        (&k.tricks, &k.hooks_tricks),
+    ] {
+        brain.set(cache, &brain.get(part));
+    }
+    write(brain, &k.hooks_does, mask);
+    mask
+}
+
 /// `GSBotBrain._marks_ok`: the row options the mind does by itself; `marks` is the bit of O_MARKS.
 pub(crate) fn marks_ok(brain: &mut Obj, world: &Obj, world_id: i64, marks: i64) -> i64 {
+    if BRAIN.own(brain) & MARKS != 0 {
+        return brain
+            .call("_marks_ok", vslice![world, world_id])
+            .try_to()
+            .unwrap_or(0);
+    }
+    stock_marks(brain, world, world_id, marks)
+}
+
+fn stock_marks(brain: &mut Obj, world: &Obj, world_id: i64, marks: i64) -> i64 {
     KNOWN.with(|w| {
         let k = &w.names;
         let does = read::<i64>(brain, &k.hooks_does);
@@ -828,9 +898,39 @@ pub(crate) fn marks_ok(brain: &mut Obj, world: &Obj, world_id: i64, marks: i64) 
                     .get(&k.walkable_fn)
                     .try_to::<Callable>()
                     .is_ok_and(|f| f.is_valid());
-        if BRAIN.own(brain) & MARKS != 0 || !asked || (does != 0 && !near) {
-            let args = [world.to_variant(), world_id.to_variant()];
-            return brain.call(&k.marks_ok, &args).try_to().unwrap_or(0);
+        let does = if asked {
+            does
+        } else {
+            hook_mask(k, brain, marks)
+        };
+        if does != 0 && !near {
+            let Some(mut mind) = held::<crate::brain::GSSimBotMind>(brain, &k.mind) else {
+                return 0;
+            };
+            let can = world
+                .get(&k.walkable_fn)
+                .try_to::<Callable>()
+                .is_ok_and(|f| f.is_valid());
+            static WALKABLE: Stock = Stock::new("gs_bot_world.gd", &["walkable_near"]);
+            write(brain, &k.near_world, world_id);
+            write(brain, &k.near_can, can);
+            brain.set(&k.near_mind, &mind.to_variant());
+            write(
+                brain,
+                &k.near_script,
+                if !can && WALKABLE.own(world) != 0 {
+                    8192i64
+                } else {
+                    0
+                },
+            );
+            let mut mind = mind.bind_mut();
+            mind.set_walkable(if can {
+                Callable::from_object_method(world, "walkable_near")
+            } else {
+                Callable::invalid()
+            });
+            mind.set_wall(Callable::from_object_method(world, "wall_ahead"));
         }
         if does == 0 {
             return 0;
@@ -916,4 +1016,12 @@ pub(crate) fn pickup_answer(ask: &Callable) -> VarArray {
         }
     }
     varray![mine, super::world::sight(&mut world)]
+}
+
+#[godot_api(secondary)]
+impl crate::brain::GSSimBotMind {
+    #[func(gd_self)]
+    fn stock_marks(_this: Gd<Self>, mut brain: Obj, world: Obj, world_id: i64) -> i64 {
+        stock_marks(&mut brain, &world, world_id, 2048)
+    }
 }
