@@ -14,6 +14,19 @@ mod blasts;
     feature = "net_bits",
     feature = "figure"
 ))]
+mod buttons;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "volumes",
+    feature = "net_pull_batch",
+    feature = "net_bits",
+    feature = "figure"
+))]
 mod client;
 mod crowd;
 #[cfg(all(

@@ -338,6 +338,25 @@ impl GSSimPlaylotPlayer {
     fn step_controller(this: Gd<Self>, tick: i64, delta: f64) {
         move_player(&this.upcast(), tick, delta);
     }
+
+    /// `GSWeaponPlayerBridge` finds a shot's origin and aim through this. Without it every shot leaves the body's origin
+    /// pointing north: the yaw lives in the controller's state, not in the node. Both controller names, because the
+    /// bridge asks for the base class.
+    #[func(gd_self)]
+    fn component(this: Gd<Self>, type_name: StringName) -> Option<Gd<Object>> {
+        let player = this.upcast::<Object>();
+        let name = type_name.to_string();
+        if matches!(name.as_str(), "GSPlayerController" | "GSFpsController") {
+            return child(&player, "controller");
+        }
+        // The rig's class name only exists while the zee_weapons addon is installed.
+        child(&player, "zee_rig").filter(|rig| {
+            !name.is_empty()
+                && rig
+                    .get_script()
+                    .is_some_and(|script| script.get_global_name() == type_name)
+        })
+    }
 }
 
 fn simulate(player: Gd<Node>, tick: i64, delta: f64) {
