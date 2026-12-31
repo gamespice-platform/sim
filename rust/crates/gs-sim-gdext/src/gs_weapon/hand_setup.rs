@@ -1,7 +1,8 @@
 //! Equip-time geometry and holder setup.
 use super::{aw_build, hand_model, materials, prop, rig_hooks::GSSimRigHooks, zee};
+use crate::view_lights::GSSimViewLights;
 use crate::{stock::Stock, weapon_fx::pull::GSSimViewPull};
-use godot::classes::Camera3D;
+use godot::classes::{Camera3D, DirectionalLight3D, light_3d::Param};
 use godot::prelude::*;
 type Obj = Gd<Object>;
 type Model = Gd<Node3D>;
@@ -14,6 +15,8 @@ static AW: Stock = Stock::new(
         "fit_lens",
         "_forget_mesh_walks",
         "_build_structure",
+        "_build_light",
+        "_keep_world_lights_off_view",
     ],
 );
 static ZEE: Stock = Stock::new(
@@ -23,6 +26,7 @@ static ZEE: Stock = Stock::new(
         "_add_part",
         "_magazine_at_rest",
         "_build_structure",
+        "_build_light",
     ],
 );
 static ARENA_ARMS: Stock = Stock::new(
@@ -147,10 +151,109 @@ pub(super) fn structure(view: &mut Obj, zee: bool) {
     } else {
         AW.own(view) & 32 != 0
     };
-    if own || !view.get("_built").booleanize() {
+    if own {
         view.call("_build_structure", &[]);
+        return;
+    }
+    build(view, zee);
+}
+
+fn child(view: &mut Obj, parent: &mut Model, field: &str, name: &str) -> Model {
+    let mut node = Node3D::new_alloc();
+    node.set_name(name);
+    view.set(field, &node.to_variant());
+    parent.add_child(&node);
+    node
+}
+
+fn build(view: &mut Obj, zee: bool) {
+    if view.get("_built").booleanize() {
+        return;
+    }
+    let Ok(mut root) = view.clone().try_cast::<Node3D>() else {
+        return;
+    };
+    let mut animated = child(view, &mut root, "_animated", "Animated");
+    let mut aim = child(view, &mut animated, "_aim_node", "Aim");
+    child(view, &mut aim, "_holder", "Holder");
+    child(view, &mut root, "_hands_frame", "HandsFrame");
+    if view.get("show_arms").booleanize() {
+        view.call("_build_arms", &[]);
+    }
+    let custom_light = if zee {
+        ZEE.own(view) & 16 != 0
+    } else {
+        AW.own(view) & 64 != 0
+    };
+    if custom_light {
+        view.call("_build_light", &[]);
+    } else {
+        light(view, zee);
+    }
+    view.set("_built", &true.to_variant());
+    if !zee {
+        view.set("rig_told", &false.to_variant());
     }
 }
+
+fn light(view: &mut Obj, zee: bool) {
+    let energy = view.get("view_light_energy").to::<f64>();
+    let layer = view.get("view_layer").to::<i64>();
+    if energy <= 0.0 || !(1..=20).contains(&layer) {
+        return;
+    }
+    let Ok(mut root) = view.clone().try_cast::<Node3D>() else {
+        return;
+    };
+    let group = StringName::from(if zee {
+        "zee_view_light"
+    } else {
+        "aw_view_light"
+    });
+    let mut key = DirectionalLight3D::new_alloc();
+    key.set_name("ViewLight");
+    key.set_param(Param::ENERGY, energy as f32);
+    key.set_cull_mask(1 << (layer - 1));
+    key.set_layer_mask(1 << (layer - 1));
+    key.set_shadow(false);
+    key.set("sky_mode", &1i64.to_variant());
+    key.set_rotation_degrees(view.get("view_light_rotation").to());
+    view.set("_light", &key.to_variant());
+    root.add_child(&key);
+    let energy = view.get("view_fill_energy").to::<f64>();
+    if energy > 0.0
+        && let Some(mut fill) = key
+            .duplicate()
+            .and_then(|copy| copy.try_cast::<DirectionalLight3D>().ok())
+    {
+        fill.set_name("ViewFill");
+        fill.set_param(Param::ENERGY, energy as f32);
+        fill.set_param(Param::SPECULAR, 0.2);
+        fill.set_rotation_degrees(view.get("view_fill_rotation").to());
+        if !zee {
+            view.set("_fill", &fill.to_variant());
+        }
+        root.add_child(&fill);
+        fill.add_to_group(&group);
+    }
+    key.add_to_group(&group);
+    if zee && !view.get("keep_world_lights_off").booleanize() {
+        return;
+    }
+    if !zee && AW.own(view) & 128 != 0 {
+        view.call_deferred("_keep_world_lights_off_view", &[]);
+        return;
+    }
+    let Ok(mut watch) = view.get("_world_lights").try_to::<Gd<GSSimViewLights>>() else {
+        return;
+    };
+    if zee {
+        watch.bind_mut().watch(root.upcast(), layer, group);
+    } else {
+        watch.call_deferred("watch", &vslice![root, layer, group]);
+    }
+}
+
 pub(super) fn forget(view: &mut Obj) {
     if AW.own(view) & 16 != 0 {
         view.call("_forget_mesh_walks", &[]);
@@ -263,6 +366,14 @@ pub(super) fn magazine(view: &mut Obj, art: &Obj, zee: bool) {
 }
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    #[func]
+    fn hand_structure(mut view: Obj, zee: bool) {
+        build(&mut view, zee);
+    }
+    #[func]
+    fn hand_light(mut view: Obj, zee: bool) {
+        light(&mut view, zee);
+    }
     #[func]
     fn arm_pose(mut arms: Obj, pose: StringName, zee: bool) {
         arm_pose(&mut arms, pose, zee, true)

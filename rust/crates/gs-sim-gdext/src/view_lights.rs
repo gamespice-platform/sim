@@ -18,7 +18,7 @@ impl GSSimViewLights {
     /// Every light in `tree` now and each one added from here on, for view layer `layer` (1 to 20): a sun outside
     /// `group` leaves that layer out of its cull mask, any other light goes on the layer.
     #[func]
-    fn sweep(&mut self, tree: Gd<SceneTree>, layer: i64, group: StringName) {
+    pub(crate) fn sweep(&mut self, tree: Gd<SceneTree>, layer: i64, group: StringName) {
         crate::calls::hit("GSSimViewLights.sweep");
         if !(1..=20).contains(&layer) {
             return;
@@ -46,6 +46,25 @@ impl GSSimViewLights {
         }
     }
 
+    /// Start the watch after the view model and its lights have joined the tree.
+    #[func]
+    pub(crate) fn watch(&mut self, mut view: Gd<Node>, layer: i64, group: StringName) {
+        if !view.is_instance_valid() {
+            return;
+        }
+        if view.is_inside_tree()
+            && let Some(tree) = view.get_tree()
+        {
+            self.sweep(tree, layer, group);
+        } else if group == "zee_view_light" {
+            let added = self
+                .to_gd()
+                .callable("watch")
+                .bindv(&varray![view, layer, group]);
+            view.connect_ex("tree_entered", &added).flags(4).done();
+        }
+    }
+
     /// Deferred: a view light joins its group after it enters the tree.
     #[func]
     fn node_added(&mut self, node: Gd<Node>) {
@@ -66,7 +85,9 @@ impl GSSimViewLights {
             return;
         };
         let mask = light.get_cull_mask();
-        if mask & self.bit == 0 {
+        if mask & self.bit == 0
+            || (self.group == "zee_view_light" && light.is_in_group(&self.group))
+        {
             return;
         }
         let sun = light.clone().try_cast::<DirectionalLight3D>().is_ok();
