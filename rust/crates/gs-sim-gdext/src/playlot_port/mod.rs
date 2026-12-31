@@ -93,6 +93,18 @@ pub(crate) mod seat;
 mod shots;
 mod soldier;
 mod tick;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "volumes",
+    feature = "net_pull_batch",
+    feature = "net_bits",
+    feature = "figure"
+))]
 mod view;
 mod walk_anim;
 mod wrist;

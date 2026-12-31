@@ -646,3 +646,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 641 | Move weapon fitting swaps, attachment sockets and ocular geometry to Rust. |
 | 642 | Dispatch Smash Copter and Prop Hunt turns through the native game bridge. |
 | 643 | Run Prop Hunt worlds, players, bot turns, weapons, projectiles and beacons in Rust. |
+| 644 | Run Playlot wrist devices, palm effects, held arms and selection geometry in Rust. |

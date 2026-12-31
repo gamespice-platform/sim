@@ -87,6 +87,33 @@ pub(super) fn aim(client: &Obj) -> bool {
 #[godot_api]
 impl GSSimPlaylotClientNode {
     #[func(gd_self)]
+    fn _multi_tick(this: Gd<Self>, delta: f64) {
+        let client = this.upcast::<Object>();
+        if let Some(view) = child(&client, "_drawn_view")
+            .and_then(|v| v.try_cast::<super::view::GSSimPlaylotView>().ok())
+        {
+            view.bind().multi_tick(client, delta);
+        }
+    }
+    #[func(gd_self)]
+    fn _present_view_arms(this: Gd<Self>, delta: f64) {
+        let client = this.upcast::<Object>();
+        if let Some(view) = child(&client, "_drawn_view")
+            .and_then(|v| v.try_cast::<super::view::GSSimPlaylotView>().ok())
+        {
+            view.bind().view_arms(client, delta);
+        }
+    }
+    #[func(gd_self)]
+    fn _fit_selection_box(this: Gd<Self>) {
+        let client = this.upcast::<Object>();
+        if let Some(view) = child(&client, "_drawn_view")
+            .and_then(|v| v.try_cast::<super::view::GSSimPlaylotView>().ok())
+        {
+            view.bind().selection_box(client);
+        }
+    }
+    #[func(gd_self)]
     fn _multi_input(this: Gd<Self>, event: Gd<godot::classes::InputEvent>) -> bool {
         super::input::multi(&mut this.upcast(), &event)
     }

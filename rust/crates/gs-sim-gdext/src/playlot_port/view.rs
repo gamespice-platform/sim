@@ -292,8 +292,8 @@ impl GSSimPlaylotView {
         ) else {
             return;
         };
-        let view = client.call(&k.view_id, &[]).to_string();
-        let first = view == "fp";
+        let view = super::client::mode(&player).to_string();
+        let first = super::client::first(&client);
         // set_downed fits the held arms again every call, so only on a change.
         let down = first && read::<bool>(&player, &k.downed);
         if read::<bool>(&client, &k._arms_down) != down {
@@ -305,11 +305,11 @@ impl GSSimPlaylotView {
             && held::<Object>(&client, &k.held_grip).is_some()
         {
             // The weapon to the avatar's hand, not the hand to the weapon; sights up, the art's own aim hold.
-            let aim = number(&hands.call(&k.aim_fraction, &[])).unwrap_or(0.0);
+            let aim = number(&hands.get("_aim_fraction")).unwrap_or(0.0);
             let seat: Vector3 = read(&client, &k.hand_seat_offset);
             hands.set_position(seat * (1.0 - aim) as f32);
         }
-        let scoped = |mut hands: Gd<Node3D>| hands.call(&k.is_scoped, &[]).booleanize();
+        let scoped = |hands: Gd<Node3D>| crate::gs_weapon::zee::aim::is_scoped(&hands.upcast());
         pivot.set_visible(first && !hands.is_some_and(scoped));
         // One transform write, not a position then a rotation (each derives the global transform again).
         let lens = camera.get_global_transform();
@@ -325,7 +325,9 @@ impl GSSimPlaylotView {
         let own = on_arms(&k.toy_view);
         // Only the bracelet's own view goes through the arms' lens: a zee weapon in the hands is not lensed itself.
         self.arms_lens(&mut arms, own.as_ref());
-        let speed = player.call(&k.speed, &[]);
+        let speed = super::state_of(&player)
+            .map_or(0.0, |state| crate::script_answers::stance(&state).speed)
+            .to_variant();
         arms.call(&k.tick, &[speed, delta.to_variant()]);
         let worn = own.or_else(|| on_arms(&k._multi_temp));
         if let Some(mut wrist) = worn.and_then(|worn| wrist_of(&worn, k)) {
@@ -465,7 +467,7 @@ impl GSSimPlaylotView {
                 .get(&net)
                 .and_then(|net| object(&net))
                 .and_then(|net| alive::<Node3D>(&net, &k.prop));
-            let (Some(mut who), Some(prop)) = (who, prop) else {
+            let (Some(who), Some(prop)) = (who, prop) else {
                 continue;
             };
             let to = prop.get_global_position();
@@ -483,8 +485,7 @@ impl GSSimPlaylotView {
                 Some(from) => from,
                 None if own => eye_start(eye, forward),
                 None => {
-                    let at = who.call(&k.eye_position, &[]);
-                    let at = at.try_to().unwrap_or(Vector3::ZERO);
+                    let at = super::hands::sight_line(&who).map_or(Vector3::ZERO, |(eye, _)| eye);
                     eye_start(at, to - at)
                 }
             };
@@ -560,14 +561,14 @@ impl GSSimPlaylotView {
             .and_then(|player| held::<Object>(&player, &k.controller))
             .and_then(|controller| held::<Object>(&controller, &k.state));
         let wrist = alive::<Object>(client, &k.toy_view).and_then(|toy| wrist_of(&toy, k));
-        let (Some(mut state), Some(mut wrist)) = (state, wrist) else {
+        let (Some(state), Some(mut wrist)) = (state, wrist) else {
             return;
         };
         let radians =
             |name| number(&state.get(name)).map_or(0.0, |degrees| degrees.to_radians() as f32);
         let look = Vector2::new(radians(&k.yaw), radians(&k.pitch));
         let velocity: Vector3 = read(&state, &k.velocity);
-        let grounded = state.call(&k.is_grounded, &[]).booleanize();
+        let grounded = crate::script_answers::stance(&state).grounded;
         let last = std::mem::replace(&mut self.kept.borrow_mut().look, look);
         let turned = (look.x - last.x + PI).rem_euclid(TAU) - PI;
         let turn = Vector2::new(turned, look.y - last.y);
@@ -583,7 +584,7 @@ impl GSSimPlaylotView {
         if mode.is_none() && device.is_none() {
             return;
         }
-        let mode = mode.filter(|_| !own || client.call(&k.view_id, &[]).to_string() != "fp");
+        let mode = mode.filter(|_| !own || !super::client::first(client));
         let device = device.or_else(|| {
             mode?;
             client.call(&k._make_multi_mount, &[who.to_variant()]);
@@ -608,7 +609,9 @@ impl GSSimPlaylotView {
         let fired: i64 = read(who, &k.multi_fire);
         if fired != read::<i64>(who, &k.multi_mount_fire) {
             write(who, &k.multi_mount_fire, fired);
-            let aim = who.call(&k.aim_direction, &[]);
+            let aim = super::hands::sight_line(who)
+                .map_or(Vector3::ZERO, |(_, aim)| aim)
+                .to_variant();
             device.call(&k.kick, &[aim]);
         }
     }

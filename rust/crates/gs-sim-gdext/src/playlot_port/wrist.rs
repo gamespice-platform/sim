@@ -465,3 +465,20 @@ fn fit(parts: &mut Parts, fitted: &Fitted, lens: Option<(f32, Transform3D)>) {
     let mouth = palm * Vector3::new(0.0, 0.0, 0.01);
     parts.muzzle.set_global_position(mouth);
 }
+
+#[derive(GodotClass)]
+#[class(base=Node3D,init)]
+pub struct GSSimPlaylotWristNode {
+    base: Base<Node3D>,
+}
+
+#[godot_api]
+impl INode3D for GSSimPlaylotWristNode {
+    fn process(&mut self, delta: f64) {
+        let node = self.to_gd();
+        let _free = self.base_mut();
+        if let Ok(mut wrist) = node.get("_wrist").try_to::<Gd<GSSimPlaylotWrist>>() {
+            wrist.bind_mut().frame(delta, node.get("hands_fov").to());
+        }
+    }
+}

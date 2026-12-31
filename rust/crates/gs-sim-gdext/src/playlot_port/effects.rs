@@ -160,57 +160,76 @@ fn parts(list: &AnyArray) -> Vec<Gd<MeshInstance3D>> {
 impl GSSimPlaylotEffects {
     /// One frame of `effects`, a `playlot_multi_effects.gd`.
     #[func]
-    fn frame(&self, mut effects: Gd<Node3D>, delta: f64) {
+    fn frame(&self, effects: Gd<Node3D>, delta: f64) {
         crate::calls::hit("GSSimPlaylotEffects.frame");
-        let k = &self.k;
-        let (Some(mut hold_ring), Some(tracer), Some(orb)) = (
-            held::<MeshInstance3D>(&effects, &k.hold_ring),
-            held::<MeshInstance3D>(&effects, &k.tracer),
-            held::<MeshInstance3D>(&effects, &k.orb),
-        ) else {
-            return;
-        };
-        let mut from: Vector3 = read(&effects, &k.from);
-        let mut hold_at: Transform3D = read(&effects, &k.hold_at);
-        if let Some(muzzle) =
-            alive::<Node3D>(&effects, &k.muzzle).filter(|muzzle| muzzle.is_inside_tree())
-        {
-            from = muzzle.get_global_position();
-            hold_at.origin = from;
-            write(&mut effects, &k.from, from);
-            write(&mut effects, &k.hold_at, hold_at);
-        }
-        let age = read::<f64>(&effects, &k.age) + delta;
-        let spin = read::<f64>(&effects, &k.spin) + delta * 9.0;
-        let hold = (read::<f64>(&effects, &k.hold) - delta).max(0.0);
-        write(&mut effects, &k.age, age);
-        write(&mut effects, &k.spin, spin);
-        write(&mut effects, &k.hold, hold);
-        if hold > 0.0 {
-            let turned = Basis::from_axis_angle(Vector3::BACK, spin as f32);
-            let pulse = flat(0.022 + 0.004 * (spin * 2.0).sin());
-            let at = Transform3D::new(hold_at.basis * turned * pulse, hold_at.origin);
-            show(&mut hold_ring, at, 0.75);
-        } else {
-            hold_ring.set_visible(false);
-        }
-        let mut burst = Burst {
-            from,
-            aim: read(&effects, &k.aim),
-            rings: parts(&read_array(&effects, &k.rings)),
-            tracer,
-            orb,
-        };
-        for ring in &mut burst.rings {
-            ring.set_visible(false);
-        }
-        burst.tracer.set_visible(false);
-        burst.orb.set_visible(false);
-        let mode = read::<StringName>(&effects, &k.mode).to_string();
-        let (life, reach) = shape_of(&mode);
-        let t = age / life;
-        if t < 1.0 {
-            burst.draw(&mode, reach, age, t);
-        }
+        frame(&self.k, effects, delta)
+    }
+}
+
+fn frame(k: &Keys, mut effects: Gd<Node3D>, delta: f64) {
+    let (Some(mut hold_ring), Some(tracer), Some(orb)) = (
+        held::<MeshInstance3D>(&effects, &k.hold_ring),
+        held::<MeshInstance3D>(&effects, &k.tracer),
+        held::<MeshInstance3D>(&effects, &k.orb),
+    ) else {
+        return;
+    };
+    let mut from: Vector3 = read(&effects, &k.from);
+    let mut hold_at: Transform3D = read(&effects, &k.hold_at);
+    if let Some(muzzle) =
+        alive::<Node3D>(&effects, &k.muzzle).filter(|muzzle| muzzle.is_inside_tree())
+    {
+        from = muzzle.get_global_position();
+        hold_at.origin = from;
+        write(&mut effects, &k.from, from);
+        write(&mut effects, &k.hold_at, hold_at);
+    }
+    let age = read::<f64>(&effects, &k.age) + delta;
+    let spin = read::<f64>(&effects, &k.spin) + delta * 9.0;
+    let hold = (read::<f64>(&effects, &k.hold) - delta).max(0.0);
+    write(&mut effects, &k.age, age);
+    write(&mut effects, &k.spin, spin);
+    write(&mut effects, &k.hold, hold);
+    if hold > 0.0 {
+        let turned = Basis::from_axis_angle(Vector3::BACK, spin as f32);
+        let pulse = flat(0.022 + 0.004 * (spin * 2.0).sin());
+        let at = Transform3D::new(hold_at.basis * turned * pulse, hold_at.origin);
+        show(&mut hold_ring, at, 0.75);
+    } else {
+        hold_ring.set_visible(false);
+    }
+    let mut burst = Burst {
+        from,
+        aim: read(&effects, &k.aim),
+        rings: parts(&read_array(&effects, &k.rings)),
+        tracer,
+        orb,
+    };
+    for ring in &mut burst.rings {
+        ring.set_visible(false);
+    }
+    burst.tracer.set_visible(false);
+    burst.orb.set_visible(false);
+    let mode = read::<StringName>(&effects, &k.mode).to_string();
+    let (life, reach) = shape_of(&mode);
+    let t = age / life;
+    if t < 1.0 {
+        burst.draw(&mode, reach, age, t);
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=Node3D,init)]
+pub struct GSSimPlaylotEffectsNode {
+    base: Base<Node3D>,
+    keys: Keys,
+}
+
+#[godot_api]
+impl INode3D for GSSimPlaylotEffectsNode {
+    fn process(&mut self, delta: f64) {
+        let node = self.to_gd().upcast::<Node3D>();
+        let _free = self.base_mut();
+        frame(&self.keys, node, delta);
     }
 }
