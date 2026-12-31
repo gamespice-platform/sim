@@ -32,7 +32,7 @@ impl GSSimEngineNotes {
     /// Every driven vehicle in `players`, one frame on. `tune` is the speed smoothing, the top speed in m/s, and the
     /// beats a second idling and flat out.
     #[func]
-    fn step(
+    pub(crate) fn step(
         &mut self,
         players: AnyDictionary,
         delta: f64,

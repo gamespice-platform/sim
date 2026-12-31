@@ -719,3 +719,64 @@ fn run_of(who: &Gd<Node3D>, k: &Keys) -> Spot {
     feature = "rank"
 ))]
 pub(crate) mod world;
+
+#[cfg(all(
+    feature = "buses",
+    feature = "vehicle",
+    feature = "playlot",
+    feature = "motor",
+    feature = "volumes",
+    feature = "events",
+    feature = "players",
+    feature = "weapon",
+    feature = "present",
+    feature = "killview",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "net_bits",
+    feature = "net_core",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net"
+))]
+mod blast;
+#[cfg(all(
+    feature = "buses",
+    feature = "vehicle",
+    feature = "playlot",
+    feature = "motor",
+    feature = "volumes",
+    feature = "events",
+    feature = "players",
+    feature = "weapon",
+    feature = "present",
+    feature = "killview",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "net_bits",
+    feature = "net_core",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net"
+))]
+mod client;
+#[cfg(all(
+    feature = "buses",
+    feature = "vehicle",
+    feature = "playlot",
+    feature = "motor",
+    feature = "volumes",
+    feature = "events",
+    feature = "players",
+    feature = "weapon",
+    feature = "present",
+    feature = "killview",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "net_bits",
+    feature = "net_core",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net"
+))]
+mod hud;

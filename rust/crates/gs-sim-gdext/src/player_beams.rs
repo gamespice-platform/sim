@@ -129,7 +129,7 @@ impl GSSimPlayerBeams {
     /// height over the feet standing (x) and fully crouched (y), `rise` the beam's over a driven bus. The crowd's script hears of a switch and of somebody
     /// gone; it places the beams itself only when a subclass overrides `place`.
     #[func]
-    fn place(
+    pub(crate) fn place(
         &self,
         players: AnyDictionary,
         own: Option<Gd<Object>>,
