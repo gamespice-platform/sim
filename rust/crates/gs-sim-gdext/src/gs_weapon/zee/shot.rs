@@ -133,30 +133,12 @@ fn flash(model: &Gd<Node3D>) -> f64 {
     if !SIGHTS.extends(model) || SIGHTS.own(model) != 0 {
         return model.clone().call("flash_scale", &[]).to();
     }
-    let Ok(art) = model.get("_art").try_to::<Obj>() else {
-        return 1.0;
-    };
-    let dressed = model.get("_dressed").to::<VarDictionary>();
-    let aim = model.get("_aim_fraction").to::<f64>();
-    if aim < 0.95
-        || !(art.get("aim_scoped").booleanize()
-            || dressed.get("scoped").is_some_and(|v| v.booleanize()))
-    {
-        return 1.0;
-    }
-    let zoom = dressed.get("zoom").map_or(0.0, |v| v.to::<f64>());
-    let base = if zoom > 0.0 {
-        zoom
+    let view = model.upcast_ref::<Object>();
+    if super::aim::is_scoped(view) {
+        super::aim::aim_fov_scale(view).clamp(0.1, 1.0)
     } else {
-        art.get("aim_zoom").to()
-    };
-    let zoom = model
-        .get("ads_rules")
-        .try_to::<Obj>()
-        .map_or(base, |rules| {
-            super::super::ads::zoom(&rules, &art.get("id").to(), base)
-        });
-    (1.0 + (zoom - 1.0) * aim * aim * (3.0 - 2.0 * aim)).clamp(0.1, 1.0)
+        1.0
+    }
 }
 
 fn muzzle(model: &Gd<Node3D>, world: bool) -> Transform3D {

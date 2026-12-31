@@ -65,6 +65,17 @@ struct Readings {
 }
 
 fn read(view: &mut Gd<Object>, arena: bool) -> Readings {
+    if let Some((style, shown, clear, scale, zoom)) = super::zee::aim::scope(view) {
+        return Readings {
+            style,
+            shown: shown.to_variant(),
+            clear: clear.to_variant(),
+            scale: scale.to_variant(),
+            zoom: zoom.to_variant(),
+            points: None,
+            offset: Vector2::ZERO,
+        };
+    }
     #[cfg(all(feature = "world_hold", feature = "net_history"))]
     if let Some(scope) = crate::view_frame::scope(view, arena) {
         return Readings {

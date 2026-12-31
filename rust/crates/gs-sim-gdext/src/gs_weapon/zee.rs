@@ -4,6 +4,7 @@ use crate::stock::Stock;
 use godot::classes::Script;
 use godot::prelude::*;
 type Obj = Gd<Object>;
+pub(crate) mod aim;
 pub(in crate::gs_weapon) mod audio;
 pub(in crate::gs_weapon) mod shot;
 
