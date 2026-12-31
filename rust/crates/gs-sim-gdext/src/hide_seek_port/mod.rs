@@ -239,7 +239,7 @@ impl GSSimHideTick {
 
     /// Player `by` shouted at `at`: a taunt, or (`caught`) being caught.
     #[func]
-    fn shout(&mut self, at: Vector3, by: StringName, now: f64, caught: bool) {
+    pub(crate) fn shout(&mut self, at: Vector3, by: StringName, now: f64, caught: bool) {
         crate::calls::hit("GSSimHideTick.shout");
         self.sounds.push(Sound {
             at: v3(at),

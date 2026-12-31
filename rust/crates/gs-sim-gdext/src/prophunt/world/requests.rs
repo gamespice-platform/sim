@@ -362,28 +362,7 @@ pub(crate) fn turn(game: &mut Obj, id: &StringName, how: i64) -> bool {
     true
 }
 pub(crate) fn light(game: &mut Obj, id: &StringName) -> bool {
-    if GAME.own(game) & 2 != 0 {
-        return game.call("toggle_flashlight", vslice![id]).booleanize();
-    }
-    let Some(mut player) = person(game, id).filter(|p| alive(p) && !flag(p, "watching")) else {
-        return false;
-    };
-    let Some(cfg) =
-        obj(game, "flashlight_config").or_else(|| game.call("flashlight_conf", &[]).try_to().ok())
-    else {
-        return false;
-    };
-    let maps = cfg.get("allowed_maps").to::<PackedStringArray>();
-    let name = game
-        .get("map_doc")
-        .to::<VarDictionary>()
-        .get("id")
-        .map_or_else(GString::new, |v| v.stringify());
-    if !flag(&cfg, "enabled") || (!maps.is_empty() && !maps.as_slice().contains(&name)) {
-        return false;
-    }
-    player.set("flashlight", &(!flag(&player, "flashlight")).to_variant());
-    true
+    crate::round_use::controls::light(game, id)
 }
 pub(crate) fn queue(game: &mut Obj, id: &StringName, reveal: bool) {
     let key = if reveal {
@@ -400,60 +379,8 @@ pub(crate) fn queue(game: &mut Obj, id: &StringName, reveal: bool) {
         .call("append", vslice![vdict! {"id"=>id,"reveal"=>reveal}]);
 }
 pub(crate) fn taunt(game: &mut Obj, id: &StringName, taunt: &StringName) -> bool {
-    if GAME.own(game) & 4 != 0 {
-        return game.call("taunt", vslice![id, taunt]).booleanize();
-    }
-    let Some(mut player) = person(game, id).filter(|p| alive(p) && !flag(p, "watching")) else {
-        return false;
-    };
-    if game
-        .get("sides")
-        .to::<VarDictionary>()
-        .get(id)
-        .is_none_or(|v| v.to::<i64>() != 1)
-    {
-        return false;
-    }
-    if whole(game, "phase") != 2 {
-        game.emit_signal(
-            "refused",
-            vslice![id, "Taunts start when the hunters are let go."],
-        );
-        return false;
-    }
-    let Some(mut taunts) = obj(game, "taunts") else {
-        return false;
-    };
     let time = now(game);
-    let Ok(may) = taunts.call("may_taunt", vslice![id, time]).try_to::<Obj>() else {
-        return false;
-    };
-    if !flag(&may, "ok") {
-        if let Some(error) = obj(&may, "error") {
-            game.emit_signal("refused", vslice![id, error.get("message")]);
-        }
-        return false;
-    }
-    let played = taunts
-        .call(
-            "taunt",
-            vslice![id, time, taunt, false, whole(game, "_tick")],
-        )
-        .to::<VarDictionary>();
-    if played.is_empty() {
-        return false;
-    }
-    player.set(
-        "points",
-        &(whole(&player, "points") + played.at("points").to::<i64>()).to_variant(),
-    );
-    let sound = played.at("id");
-    player.set("taunting_id", &sound);
-    if let Some(mut progress) = obj(game, "progress") {
-        progress.call("on_taunted", vslice![id, false]);
-    }
-    game.emit_signal("taunted", vslice![id, sound, false]);
-    true
+    crate::round_use::controls::taunt(game, id, taunt, false, time)
 }
 #[godot_api]
 impl GSSimPhPlayer {
@@ -507,5 +434,16 @@ impl GSSimPhGame {
     #[func(gd_self)]
     fn _make_room(this: Gd<Self>, mut player: Obj, next: Obj) -> bool {
         room(&mut this.upcast(), &mut player, &next)
+    }
+}
+#[godot_api(secondary)]
+impl GSSimPhGame {
+    #[func(gd_self)]
+    fn _on_taunt_due(this: Gd<Self>, id: StringName, now: f64) {
+        crate::round_use::controls::taunt(&mut this.upcast(), &id, &StringName::new(), true, now);
+    }
+    #[func(gd_self)]
+    fn _on_taunted_for_bots(this: Gd<Self>, id: StringName, _taunt_id: StringName, _forced: bool) {
+        crate::round_use::controls::hear(&this.upcast(), &id, false);
     }
 }

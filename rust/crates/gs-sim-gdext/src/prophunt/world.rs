@@ -240,7 +240,7 @@ fn taunts(game: &mut Obj) {
         flag(&config, "show_taunt_meter"),
     );
     for id in due.iter_shared() {
-        game.call("_on_taunt_due", &[id, now.to_variant()]);
+        crate::round_use::controls::taunt(game,&id.to::<StringName>(),&StringName::new(),true,now);
     }
 }
 fn beacons(game: &mut Obj) {

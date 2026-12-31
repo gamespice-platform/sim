@@ -433,3 +433,10 @@ impl GSSimMmGame {
         crate::round_use::use_toy(&this.upcast(), index, by, false)
     }
 }
+#[godot_api(secondary)]
+impl GSSimMmGame {
+    #[func(gd_self)]
+    fn toggle_flashlight(this: Gd<Self>, id: StringName) -> bool {
+        crate::round_use::controls::light(&mut this.upcast(), &id)
+    }
+}

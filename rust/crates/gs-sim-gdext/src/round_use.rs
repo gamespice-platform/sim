@@ -5,6 +5,7 @@ use crate::stock::Stock;
 use godot::classes::{Node3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 type Obj = Gd<Object>;
+pub(crate) mod controls;
 static TOYS: Stock = Stock::new(
     "gs_prop_toy_box.gd",
     &["aimed", "toy_of", "toy", "use", "_flip"],

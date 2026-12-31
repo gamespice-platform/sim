@@ -47,7 +47,7 @@ fn sides(o: &Obj) -> AnyDictionary {
 fn round(o: &Obj) -> Option<Gd<GSSimHideRound>> {
     o.get("_round").try_to().ok()
 }
-fn now(game: &Obj) -> f64 {
+pub(super) fn now(game: &Obj) -> f64 {
     whole(game, "_tick") as f64 / whole(game, "tick_rate").max(1) as f64
 }
 #[derive(GodotClass)]
@@ -228,7 +228,14 @@ fn taunts(game: &mut Obj) {
         TAUNTS.extends(&taunts),
     );
     for id in due.iter_shared() {
-        game.call("_on_taunt_due", &[id, now(game).to_variant()]);
+        let time = now(game);
+        crate::round_use::controls::taunt(
+            game,
+            &id.to::<StringName>(),
+            &StringName::new(),
+            true,
+            time,
+        );
     }
 }
 fn beacons(game: &mut Obj) {
@@ -514,5 +521,26 @@ impl GSSimHsGame {
     #[func(gd_self)]
     fn use_toy(this: Gd<Self>, index: i64, by: StringName) -> bool {
         crate::round_use::use_toy(&this.upcast(), index, by, true)
+    }
+}
+#[godot_api(secondary)]
+impl GSSimHsGame {
+    #[func(gd_self)]
+    fn _on_taunt_due(this: Gd<Self>, id: StringName, now: f64) {
+        crate::round_use::controls::taunt(&mut this.upcast(), &id, &StringName::new(), true, now);
+    }
+    #[func(gd_self)]
+    fn taunt(
+        this: Gd<Self>,
+        id: StringName,
+        #[opt(default=StringName::new())] taunt_id: StringName,
+    ) -> bool {
+        let mut game = this.upcast();
+        let time = now(&game);
+        crate::round_use::controls::taunt(&mut game, &id, &taunt_id, false, time)
+    }
+    #[func(gd_self)]
+    fn toggle_flashlight(this: Gd<Self>, id: StringName) -> bool {
+        crate::round_use::controls::light(&mut this.upcast(), &id)
     }
 }

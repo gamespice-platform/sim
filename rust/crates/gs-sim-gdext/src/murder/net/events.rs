@@ -343,7 +343,7 @@ fn request(bridge: &mut Obj, peer: i64, kind: i64, r: &mut Reader) {
         }
         4 => {
             if let Some(mut game) = m::held(bridge, "game") {
-                game.call("toggle_flashlight", &[key(id).to_variant()]);
+                crate::round_use::controls::light(&mut game, &key(id));
             }
         }
         _ => {}

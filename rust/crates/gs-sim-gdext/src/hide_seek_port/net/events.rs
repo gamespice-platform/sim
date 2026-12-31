@@ -252,7 +252,8 @@ fn request(bridge: &mut Obj, peer: i64, kind: i64, r: &mut Reader) {
             if !r.exhausted
                 && let Some(mut game) = m::held(bridge, "game")
             {
-                game.call("taunt", &[key(id).to_variant(), taunt.to_variant()]);
+                let time = super::super::world::now(&game);
+                crate::round_use::controls::taunt(&mut game, &key(id), &taunt, false, time);
             }
         }
         4 => {
@@ -262,7 +263,7 @@ fn request(bridge: &mut Obj, peer: i64, kind: i64, r: &mut Reader) {
         }
         5 => {
             if let Some(mut game) = m::held(bridge, "game") {
-                game.call("toggle_flashlight", &[key(id).to_variant()]);
+                crate::round_use::controls::light(&mut game, &key(id));
             }
         }
         _ => {}
