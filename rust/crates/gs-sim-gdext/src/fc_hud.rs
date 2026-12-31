@@ -284,6 +284,12 @@ impl GSSimHudNode {
         let mut frame = Frame::read(control.upcast_ref());
         frame.body(&control, control.get_process_delta_time());
     }
+    /// The crosshair takes the player camera's field of view.
+    #[func(gd_self)]
+    fn match_camera(this: Gd<Self>) {
+        let node = this.upcast::<Object>();
+        match_camera(&node, player(&node).as_ref());
+    }
     #[func(gd_self)]
     fn present_blind(this: Gd<Self>, delta: f64) {
         let control = this.upcast::<Control>();
@@ -318,6 +324,14 @@ impl GSSimHudNode {
     }
 }
 
+fn match_camera(hud: &Obj, player: Option<&Obj>) {
+    if let Some(mut cross) = child(hud, "crosshair")
+        && let Some(camera) = player.and_then(|p| obj(p, "camera"))
+    {
+        cross.set("fov_degrees", &camera.get("fov"));
+    }
+}
+
 pub(crate) fn frame(control: Gd<Control>, delta: f64) {
     let mut node = control.clone().upcast::<Object>();
     if HUD.own(&node) & 1 != 0 {
@@ -327,10 +341,8 @@ pub(crate) fn frame(control: Gd<Control>, delta: f64) {
     let mut frame = Frame::read(&node);
     if frame.own & 2 != 0 {
         node.call("match_view", &[]);
-    } else if let Some(mut cross) = child(&node, "crosshair")
-        && let Some(camera) = frame.player.as_ref().and_then(|p| obj(p, "camera"))
-    {
-        cross.set("fov_degrees", &camera.get("fov"));
+    } else {
+        match_camera(&node, frame.player.as_ref());
     }
     if frame.own & 4 != 0 {
         node.call("present_blind", vslice![delta]);

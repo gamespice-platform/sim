@@ -528,6 +528,16 @@ impl Rules {
     }
 }
 
+/// Whether the filter that volume [param node] names lets the body [param info] in; no filter, or none found, does.
+pub(crate) fn volume_passes(node: &Gd<Object>, io: &mut Gd<Object>, info: &AnyDictionary) -> bool {
+    let Ok(volume) = node.get("volume").try_to::<Gd<Object>>() else {
+        return true;
+    };
+    let name = text(&volume, "filter");
+    name.is_empty()
+        || find_first(io, &name).is_none_or(|mut filter| entity_passes(io, &mut filter, info, 0))
+}
+
 /// The answers of a map's filter entities.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]

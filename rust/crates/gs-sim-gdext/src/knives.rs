@@ -947,6 +947,13 @@ impl GSSimKnives {
         }
     }
 
+    /// Lays the loop a Boomerang [param knife] thrown from its place along its velocity flies, at [param power] (0 to 1).
+    #[func(gd_self)]
+    fn lay_path(this: Gd<Self>, layer: Gd<Object>, mut knife: Gd<Object>, power: f64) {
+        let names = this.bind().k.clone();
+        launch::path(&mut Pass::new(layer, 0.0, &names), &mut knife, power);
+    }
+
     /// Where the Boomerang [param knife] is after [param metres] of its path, and the unit direction it points there.
     #[func]
     fn path_point(&self, knife: Gd<Object>, metres: f64) -> VarArray {

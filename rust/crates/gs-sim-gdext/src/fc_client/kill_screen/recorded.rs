@@ -217,22 +217,38 @@ pub(super) fn ammo(screen: &Script, mag: i64, reserve: i64, any: bool) {
         label.set("text", &text.to_variant());
     }
 }
-pub(super) fn fire(screen: &Script, aux: &PackedFloat32Array, cam: &Gd<Camera3D>, delta: f64) {
-    if SCREEN.own(screen) & 4 != 0 {
-        screen.clone().call("_fire", vslice![aux, cam, delta]);
-        return;
+/// The shots recorded since the last frame, not made yet.
+struct Shots {
+    count: i64,
+    now: i64,
+    interval: i64,
+    tuning: Option<Script>,
+}
+impl Shots {
+    fn make(
+        &self,
+        recoil: &mut Script,
+        aux: &PackedFloat32Array,
+        id: &StringName,
+        index: i64,
+    ) -> Option<Script> {
+        let tick = self.now - (self.count - 1 - index) * self.interval;
+        outcome(recoil, aux, id, self.tuning.as_ref(), tick)
     }
-    let Some(mut recoil) = obj(screen, "recoil") else {
-        return;
-    };
-    let a = aux.as_slice();
-    let seq = a[FIRE_SEQ];
-    let clock = num(&recoil, "_clock") + delta.max(0.);
+}
+/// Steps the recoil's clock, weapon and shot count, and answers what was fired since.
+fn shots(
+    recoil: &mut Script,
+    id: &StringName,
+    aux: &PackedFloat32Array,
+    delta: f64,
+) -> Option<Shots> {
+    let seq = aux.as_slice()[FIRE_SEQ];
+    let clock = num(recoil, "_clock") + delta.max(0.);
     recoil.set("_clock", &clock.to_variant());
-    let id = recorded(screen, a[WEAPON]);
     if recoil.get("_id") != id.to_variant() {
         recoil.set("_id", &id.to_variant());
-        if RECOIL.own(&recoil) & 8 != 0 {
+        if RECOIL.own(recoil) & 8 != 0 {
             recoil.call("_new_weapon", vslice![id]);
         } else {
             recoil.get("_state").call("clear", &[]);
@@ -243,17 +259,15 @@ pub(super) fn fire(screen: &Script, aux: &PackedFloat32Array, cam: &Gd<Camera3D>
             }
         }
     }
-    let prior = num(&recoil, "_seq");
+    let prior = num(recoil, "_seq");
     recoil.set("_seq", &seq.to_variant());
-    if prior < 0. || f64::from(seq) == prior || flag(screen, "_gun_other") {
-        return;
+    if prior < 0. || f64::from(seq) == prior {
+        return None;
     }
-    let count = (seq as i64 - prior as i64).rem_euclid(4096).min(8);
-    let rate = whole(&recoil, "tick_rate");
-    let now = (clock * rate as f64) as i64;
-    let def = obj(&recoil, "catalogue")
+    let rate = whole(recoil, "tick_rate");
+    let def = obj(recoil, "catalogue")
         .and_then(|catalogue| catalogue.get("_by_id").try_to::<AnyDictionary>().ok())
-        .and_then(|defs| defs.get(&id))
+        .and_then(|defs| defs.get(id))
         .and_then(|value| value.try_to::<Script>().ok());
     let interval = def
         .as_ref()
@@ -262,9 +276,51 @@ pub(super) fn fire(screen: &Script, aux: &PackedFloat32Array, cam: &Gd<Camera3D>
         .as_ref()
         .and_then(|def| obj(def, "tuning"))
         .filter(|tuning| tuning.get("recoil_pitch").try_to::<f64>().is_ok());
-    for index in 0..count {
-        let tick = now - (count - 1 - index) * interval;
-        let Some(outcome) = outcome(&mut recoil, aux, &id, tuning.as_ref(), tick) else {
+    Some(Shots {
+        count: (seq as i64 - prior as i64).rem_euclid(4096).min(8),
+        now: (clock * rate as f64) as i64,
+        interval,
+        tuning,
+    })
+}
+#[godot_api(secondary)]
+impl GSSimFcKillScreen {
+    /// The outcomes of the shots [param recoil] has not seen yet in the recorded floats [param aux] of weapon [param id].
+    #[func]
+    fn recoil_shots(
+        mut recoil: Script,
+        id: StringName,
+        aux: PackedFloat32Array,
+        delta: f64,
+    ) -> VarArray {
+        let mut out = VarArray::new();
+        if let Some(run) = shots(&mut recoil, &id, &aux, delta) {
+            for index in 0..run.count {
+                if let Some(shot) = run.make(&mut recoil, &aux, &id, index) {
+                    out.push(&shot.to_variant());
+                }
+            }
+        }
+        out
+    }
+}
+pub(super) fn fire(screen: &Script, aux: &PackedFloat32Array, cam: &Gd<Camera3D>, delta: f64) {
+    if SCREEN.own(screen) & 4 != 0 {
+        screen.clone().call("_fire", vslice![aux, cam, delta]);
+        return;
+    }
+    let Some(mut recoil) = obj(screen, "recoil") else {
+        return;
+    };
+    let id = recorded(screen, aux.as_slice()[WEAPON]);
+    let Some(run) = shots(&mut recoil, &id, aux, delta) else {
+        return;
+    };
+    if flag(screen, "_gun_other") {
+        return;
+    }
+    for index in 0..run.count {
+        let Some(outcome) = run.make(&mut recoil, aux, &id, index) else {
             continue;
         };
         let gun = screen.get("_gun_id");

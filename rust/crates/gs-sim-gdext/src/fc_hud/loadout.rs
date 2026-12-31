@@ -257,6 +257,11 @@ pub(super) fn buttons(bar: &mut Gd<Control>, buffer: Variant) {
 }
 #[godot_api(secondary)]
 impl GSSimHudPiece {
+    /// Shows the ability buttons of [param buffer].
+    #[func(gd_self)]
+    fn present_buttons(this: Gd<Self>, buffer: Variant) {
+        buttons(&mut this.upcast(), buffer);
+    }
     #[func(gd_self)]
     fn sync_weapon_slots(this: Gd<Self>) {
         sync(&mut this.upcast());

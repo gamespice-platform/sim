@@ -552,4 +552,14 @@ impl GSSimHudNode {
     ) {
         super::glance::popup(&mut this.upcast(), text, tail, life);
     }
+    /// Ages the medal row by [param delta] seconds, as a frame does.
+    #[func(gd_self)]
+    fn advance_medals(this: Gd<Self>, delta: f64) {
+        medal(&this.upcast(), delta);
+    }
+    /// Ages the score popups by [param delta] seconds, as a frame does.
+    #[func(gd_self)]
+    fn advance_popups(this: Gd<Self>, delta: f64) {
+        popups(&mut this.upcast(), delta);
+    }
 }

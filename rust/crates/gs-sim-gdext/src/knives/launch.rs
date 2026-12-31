@@ -27,7 +27,7 @@ fn aim(fire: &mut Obj) -> Vector3 {
     Vector3::new((-yaw.sin() * c) as f32, s as f32, (-yaw.cos() * c) as f32).normalized()
 }
 
-fn path(pass: &mut Pass<'_>, knife: &mut Obj, power: f64) {
+pub(super) fn path(pass: &mut Pass<'_>, knife: &mut Obj, power: f64) {
     let k = pass.k;
     put(knife, &k.boomerang, true);
     put(knife, &k.glide, true);

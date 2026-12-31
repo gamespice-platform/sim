@@ -58,44 +58,74 @@ fn touch_takes(client: &Script, event: &Gd<InputEvent>) -> bool {
         && event.get_device() == -1
 }
 
+/// Lets go of the actions a stuck Shift holds, once per frame, when [param event] says Shift is up.
+fn heal_shift(
+    mut release: Script,
+    event: &Gd<InputEvent>,
+    sampler: Option<&Script>,
+    bindings: Option<&Script>,
+) {
+    if !sampler::says_shift_up(event) || !release.get("shift_can_stick").booleanize() {
+        return;
+    }
+    let frame = Engine::singleton().get_process_frames() as i64;
+    if int(&release.get("_shift_checked_frame")) == frame {
+        return;
+    }
+    release.set("_shift_checked_frame", &frame.to_variant());
+    let mut pad = sampler::Pad::new();
+    let mut held = |value: Variant| {
+        let name = StringName::from(&value.stringify());
+        sampler::release_shift(&mut pad, &name)
+    };
+    if let Some(sampler) = sampler
+        && let Ok(actions) = sampler.get("actions").try_to::<AnyDictionary>()
+        && actions.values_array().iter_shared().any(&mut held)
+    {
+        return;
+    }
+    if let Some(bindings) = bindings
+        && let Ok(rows) = bindings.get("rows").try_to::<AnyArray>()
+    {
+        for row in rows.iter_shared() {
+            if let Ok(row) = row.try_to::<AnyDictionary>()
+                && row.get("action").is_some_and(&mut held)
+            {
+                break;
+            }
+        }
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimFcFireKeys {
+    /// Lets go of the actions a stuck Shift holds, once per frame: [param release] is the FcHeldRelease script.
+    #[func]
+    fn heal_shift(
+        release: Script,
+        event: Gd<InputEvent>,
+        sampler: Option<Script>,
+        bindings: Option<Script>,
+    ) {
+        heal_shift(release, &event, sampler.as_ref(), bindings.as_ref());
+    }
+}
+
 impl Inner {
     pub(super) fn heal_shift(&self, client: &Script, event: &Gd<InputEvent>) {
         if !sampler::says_shift_up(event) {
             return;
         }
-        let Some(mut release) = object(client, "FcHeldRelease") else {
+        let Some(release) = object(client, "FcHeldRelease") else {
             return;
         };
-        if !release.get("shift_can_stick").booleanize() {
-            return;
-        }
-        let frame = Engine::singleton().get_process_frames() as i64;
-        if int(&release.get("_shift_checked_frame")) == frame {
-            return;
-        }
-        release.set("_shift_checked_frame", &frame.to_variant());
-        let mut pad = sampler::Pad::new();
-        let mut held = |value: Variant| {
-            let name = StringName::from(&value.stringify());
-            sampler::release_shift(&mut pad, &name)
-        };
-        if let Some(sampler) = object(client, "_sampler")
-            && let Ok(actions) = sampler.get("actions").try_to::<AnyDictionary>()
-            && actions.values_array().iter_shared().any(&mut held)
-        {
-            return;
-        }
-        if let Some(bindings) = path(client, &["presentation", "bindings"])
-            && let Ok(rows) = bindings.get("rows").try_to::<AnyArray>()
-        {
-            for row in rows.iter_shared() {
-                if let Ok(row) = row.try_to::<AnyDictionary>()
-                    && row.get("action").is_some_and(&mut held)
-                {
-                    break;
-                }
-            }
-        }
+        let sampler = object(client, "_sampler");
+        heal_shift(
+            release,
+            event,
+            sampler.as_ref(),
+            path(client, &["presentation", "bindings"]).as_ref(),
+        );
     }
 
     pub(super) fn unhandled(&self, mut client: Script, event: Gd<InputEvent>) {

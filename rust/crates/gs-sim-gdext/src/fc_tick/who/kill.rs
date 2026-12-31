@@ -128,6 +128,18 @@ impl GSSimFcWho {
         super::super::drop_input::death::drop_gear(&mut game, &mut player);
     }
 
+    /// Drops the flag [param player] carries, when the rules let them.
+    #[func]
+    fn drop_flag(&self, carry: Obj, game: Obj, id: i64, player: Obj) -> bool {
+        super::super::flags::try_drop(&carry, &game, id, &player)
+    }
+
+    /// Whether [param player] holds a grenade with its pin pulled.
+    #[func]
+    fn pin_held(&self, player: Obj) -> bool {
+        super::super::drop_input::pin_held(&player)
+    }
+
     #[func]
     fn rewind_owner(&self, owner: i64, mut game: Obj) {
         game.set("_unlag_shooter", &owner.to_variant());

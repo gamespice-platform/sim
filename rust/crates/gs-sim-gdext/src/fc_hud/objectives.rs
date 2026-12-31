@@ -337,6 +337,11 @@ pub(super) fn follow(game: &Obj, items: &[Obj]) {
 }
 #[godot_api(secondary)]
 impl GSSimHudPiece {
+    /// Makes or refreshes the control point view of [param game], the node "CpView" under its objectives.
+    #[func]
+    fn follow_control_points(game: Obj) {
+        follow(&game, &items(&game));
+    }
     #[func(gd_self)]
     fn _show_rows(this: Gd<Self>) {
         paint_points(&mut this.upcast());

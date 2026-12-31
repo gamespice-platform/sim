@@ -88,6 +88,12 @@ pub(crate) struct GSSimFcPosts {
 
 #[godot_api]
 impl GSSimFcPosts {
+    /// Tells [param horde] that player [param id] fired at [param origin].
+    #[func]
+    fn horde_hears(mut horde: Obj, id: i64, origin: Variant) {
+        hear_shot(&mut horde, id, origin);
+    }
+
     #[func]
     fn stepped(&self) -> i64 {
         self.stepped.get()

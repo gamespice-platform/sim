@@ -84,7 +84,7 @@ fn swallow(game: &mut Gd<Object>, id: &Variant) {
 const FIRE_CHARGE: i64 = 3;
 
 /// Whether a pinned grenade is held.
-fn pin_held(player: &Gd<Object>) -> bool {
+pub(super) fn pin_held(player: &Gd<Object>) -> bool {
     let Some(arsenal) = object(player, "arsenal") else {
         return false;
     };
