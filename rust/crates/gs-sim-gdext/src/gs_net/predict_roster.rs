@@ -248,6 +248,19 @@ pub(super) fn reconcile(
             .try_to()
             .unwrap_or_default();
     }
+    stock_reconcile(predictor, identity, tick, values, inputs, now, step)
+}
+
+#[cfg(feature = "net_core")]
+fn stock_reconcile(
+    predictor: &mut Gd<Object>,
+    identity: &Variant,
+    tick: &Variant,
+    values: &Variant,
+    inputs: &Gd<Object>,
+    now: &Variant,
+    step: &Variant,
+) -> i64 {
     let (Ok(native), Ok(identity), Ok(values), Ok(config)) = (
         predictor.get("_native").try_to::<Gd<GSSimPredictor>>(),
         identity.try_to::<Gd<Object>>(),
@@ -283,9 +296,15 @@ pub(super) fn reconcile(
         predictor.get("fixed_now_ms").to(),
     );
     if out > 0xffffffff {
-        predictor.call("_report", &[identity.get("net_id"), out.to_variant()]);
+        static REPORT: crate::stock::Stock =
+            crate::stock::Stock::new("gs_net_predictor.gd", &["_report"]);
+        if REPORT.own(predictor) != 0 {
+            predictor.call("_report", &[identity.get("net_id"), out.to_variant()]);
+        } else {
+            report(predictor, &native, identity.get("net_id"), out);
+        }
     }
-    native.bind().last_replay_ticks()
+    out.max(0) & 0xffffffff
 }
 
 #[cfg(feature = "net_core")]
@@ -298,4 +317,204 @@ pub(crate) fn compare(var: &Gd<Object>, predicted: &Variant, received: &Variant)
     Some(crate::net_bits::var::matches(
         var, &spec, predicted, received,
     ))
+}
+
+#[cfg(feature = "net_core")]
+fn report(host: &Gd<Object>, native: &Gd<GSSimPredictor>, id: Variant, out: i64) {
+    let Some(mut log) = crate::game_frame::obj(host, "_predict_log") else {
+        return;
+    };
+    let channel = "net.predict".to_variant();
+    if out & (1 << 32) != 0 {
+        let mut fields = VarDictionary::new();
+        fields.set("tick", native.bind().gap_tick());
+        if let Some(config) = crate::game_frame::obj(host, "config") {
+            fields.set("history", &config.get("input_history_ticks"));
+        }
+        log.call(
+            "debug",
+            &[
+                channel.clone(),
+                "replay gap; input history is too short for this latency".to_variant(),
+                fields.to_variant(),
+            ],
+        );
+    }
+    if out & (1 << 33) != 0 {
+        let mut fields = VarDictionary::new();
+        fields.set("net_id", &id);
+        fields.set("error", &format!("{:.2} m", native.bind().last_error()).to_variant());
+        log.call(
+            "debug",
+            &[
+                channel,
+                "correction snapped".to_variant(),
+                fields.to_variant(),
+            ],
+        );
+    }
+}
+
+#[cfg(feature = "net_core")]
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimNetPredictorHost {}
+
+#[cfg(feature = "net_core")]
+fn host_core(host: &Gd<Object>) -> Option<Gd<GSSimPredictor>> {
+    host.get("_native").try_to().ok()
+}
+
+#[cfg(feature = "net_core")]
+fn layout(host: &Gd<Object>) -> i64 {
+    crate::game_frame::obj(host, "_layout_statics")
+        .map_or(0, |s| crate::net_glue::whole(&s, "layout_version"))
+}
+
+#[cfg(feature = "net_core")]
+#[godot_api]
+impl GSSimNetPredictorHost {
+    #[func(gd_self)]
+    fn predict(
+        this: Gd<Self>,
+        identities: AnyArray,
+        tick: i64,
+        delta: f64,
+        #[opt(default=Variant::nil())] input: Variant,
+    ) {
+        let host = this.upcast::<Object>();
+        let (Some(native), Some(config)) =
+            (host_core(&host), crate::game_frame::obj(&host, "config"))
+        else {
+            return;
+        };
+        if config.get("enable_prediction").booleanize() {
+            native.bind().predict_all(
+                host.clone(),
+                config,
+                identities,
+                layout(&host),
+                tick,
+                delta,
+                input,
+            );
+        }
+    }
+
+    #[func(gd_self)]
+    fn _remember(this: Gd<Self>, identity: Gd<Object>, tick: i64) {
+        let host = this.upcast::<Object>();
+        let (Some(native), Some(config)) =
+            (host_core(&host), crate::game_frame::obj(&host, "config"))
+        else {
+            return;
+        };
+        native
+            .bind()
+            .remember_now(host.clone(), config, identity, layout(&host), tick);
+    }
+
+    #[func(gd_self)]
+    fn reconcile(
+        this: Gd<Self>,
+        identity: Gd<Object>,
+        server_tick: i64,
+        authoritative_values: AnyDictionary,
+        input_buffer: Gd<Object>,
+        current_tick: i64,
+        tick_delta: f64,
+    ) -> Variant {
+        let mut host = this.upcast::<Object>();
+        let Some(mut result) = crate::game_frame::obj(&host, "_predict_result") else {
+            return Variant::nil();
+        };
+        let ticks = stock_reconcile(
+            &mut host,
+            &identity.to_variant(),
+            &server_tick.to_variant(),
+            &authoritative_values.to_variant(),
+            &input_buffer,
+            &current_tick.to_variant(),
+            &tick_delta.to_variant(),
+        );
+        crate::net_glue::success(&mut result, &ticks.to_variant())
+    }
+
+    #[func(gd_self)]
+    fn _report(this: Gd<Self>, net_id: i64, out: i64) {
+        let host = this.upcast::<Object>();
+        if let Some(native) = host_core(&host) {
+            report(&host, &native, net_id.to_variant(), out);
+        }
+    }
+
+    #[func(gd_self)]
+    fn _mirror(this: Gd<Self>, buffer: Gd<Object>) {
+        crate::net_glue::GSSimNetGlue::default().mirror_inputs(this.upcast(), buffer);
+    }
+
+    #[func(gd_self)]
+    fn _bind(this: Gd<Self>, identity: Gd<Object>) -> bool {
+        bind_owner(&mut this.upcast(), &identity)
+    }
+
+    #[func(gd_self)]
+    fn visual_offset(this: Gd<Self>, net_id: i64) -> Vector3 {
+        let host = this.upcast::<Object>();
+        let Some(native) = host_core(&host) else {
+            return Vector3::ZERO;
+        };
+        native
+            .bind()
+            .visual_offset(net_id, crate::net_glue::whole(&host, "fixed_now_ms"))
+    }
+
+    #[func(gd_self)]
+    fn has_pending_correction(this: Gd<Self>, net_id: i64) -> bool {
+        host_core(&this.upcast()).is_some_and(|native| native.bind().has_correction(net_id))
+    }
+
+    #[func(gd_self)]
+    fn clear(this: Gd<Self>) {
+        if let Some(native) = host_core(&this.upcast()) {
+            native.bind().clear();
+        }
+    }
+
+    #[func(gd_self)]
+    fn forget(this: Gd<Self>, net_id: i64) {
+        if let Some(native) = host_core(&this.upcast()) {
+            native.bind().forget(net_id);
+        }
+    }
+
+    #[func(gd_self)]
+    fn correction_rate(this: Gd<Self>) -> f64 {
+        let Some(native) = host_core(&this.upcast()) else {
+            return 0.0;
+        };
+        let native = native.bind();
+        let replays = native.replays();
+        if replays > 0 {
+            native.corrections() as f64 / replays as f64
+        } else {
+            0.0
+        }
+    }
+    #[func(gd_self)]
+    fn skipped(this: Gd<Self>) -> i64 {
+        host_core(&this.upcast()).map_or(0, |native| native.bind().skipped())
+    }
+    #[func(gd_self)]
+    fn replays(this: Gd<Self>) -> i64 {
+        host_core(&this.upcast()).map_or(0, |native| native.bind().replays())
+    }
+    #[func(gd_self)]
+    fn corrections(this: Gd<Self>) -> i64 {
+        host_core(&this.upcast()).map_or(0, |native| native.bind().corrections())
+    }
+    #[func(gd_self)]
+    fn snaps(this: Gd<Self>) -> i64 {
+        host_core(&this.upcast()).map_or(0, |native| native.bind().snaps())
+    }
 }

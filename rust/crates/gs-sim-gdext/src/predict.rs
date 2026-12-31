@@ -605,14 +605,14 @@ impl GSSimPredictor {
 
     /// The tick the last replay had no input for.
     #[func]
-    fn gap_tick(&self) -> i64 {
+    pub(crate) fn gap_tick(&self) -> i64 {
         crate::calls::hit("GSSimPredictor.gap_tick");
         self.gap_tick.get()
     }
 
     /// Metres the last replay moved its entity.
     #[func]
-    fn last_error(&self) -> f64 {
+    pub(crate) fn last_error(&self) -> f64 {
         crate::calls::hit("GSSimPredictor.last_error");
         self.last_error.get()
     }
@@ -655,7 +655,7 @@ impl GSSimPredictor {
 
     /// What is left of the entity's correction (`fixed_now_ms` 0 or more: at that time).
     #[func]
-    fn visual_offset(&self, net_id: i64, fixed_now_ms: i64) -> Vector3 {
+    pub(crate) fn visual_offset(&self, net_id: i64, fixed_now_ms: i64) -> Vector3 {
         crate::calls::hit("GSSimPredictor.visual_offset");
         let mut state = self.state.borrow_mut();
         if !state.has_correction(net_id) {
@@ -666,13 +666,13 @@ impl GSSimPredictor {
     }
 
     #[func]
-    fn has_correction(&self, net_id: i64) -> bool {
+    pub(crate) fn has_correction(&self, net_id: i64) -> bool {
         crate::calls::hit("GSSimPredictor.has_correction");
         self.state.borrow().has_correction(net_id)
     }
 
     #[func]
-    fn clear(&self) {
+    pub(crate) fn clear(&self) {
         crate::calls::hit("GSSimPredictor.clear");
         self.state.borrow_mut().clear();
         self.bound.borrow_mut().clear();
@@ -698,19 +698,19 @@ impl GSSimPredictor {
     }
 
     #[func]
-    fn corrections(&self) -> i64 {
+    pub(crate) fn corrections(&self) -> i64 {
         crate::calls::hit("GSSimPredictor.corrections");
         self.state.borrow().counters.corrections
     }
 
     #[func]
-    fn snaps(&self) -> i64 {
+    pub(crate) fn snaps(&self) -> i64 {
         crate::calls::hit("GSSimPredictor.snaps");
         self.state.borrow().counters.snaps
     }
 
     #[func]
-    fn skipped(&self) -> i64 {
+    pub(crate) fn skipped(&self) -> i64 {
         crate::calls::hit("GSSimPredictor.skipped");
         self.state.borrow().counters.skipped
     }
