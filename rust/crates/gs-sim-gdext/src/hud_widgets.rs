@@ -1,4 +1,5 @@
 //! HUD value polling, the stat bar's eased fill and native game HUD frames.
+mod crosshair;
 use crate::game_frame::{num, obj};
 use crate::net_glue::flag;
 use crate::stock::Stock;
@@ -6,7 +7,7 @@ use godot::classes::{Control, Engine, IControl};
 use godot::prelude::*;
 type Obj = Gd<Object>;
 static BAR: Stock = Stock::new("gs_stat_bar.gd", &["_on_value"]);
-static WIDGET: Stock = Stock::new("gs_hud_widget.gd", &["_commit", "refresh"]);
+static WIDGET: Stock = Stock::new("gs_hud_widget.gd", &["_commit", "refresh", "_on_value"]);
 #[cfg(all(feature = "hunger", feature = "net_bits", feature = "motor2d"))]
 static HUNGRY: Stock = Stock::new("hungry_hud.gd", &["_mass_value", "_mass_limit"]);
 
@@ -76,7 +77,9 @@ pub(crate) fn commit(widget: &mut Gd<Control>, value: Variant) {
             widget.set("_shown", &target.to_variant());
         }
         widget.queue_redraw();
-    } else {
+    } else if crosshair::CROSS.extends(widget) && crosshair::CROSS.own(widget) & 1 == 0 {
+        crosshair::value(widget, &value);
+    } else if !WIDGET.extends(widget) || WIDGET.own(widget) & 4 != 0 {
         widget.call("_on_value", std::slice::from_ref(&value));
     }
     widget.emit_signal("refreshed", &[value]);
@@ -147,6 +150,16 @@ impl IControl for GSSimHudWidgetNode {
         poll(&mut widget, delta);
         if BAR.extends(&widget) {
             bar(&mut widget, delta);
+        } else if crosshair::CROSS.extends(&widget) {
+            crosshair::frame(&mut widget, delta);
+        }
+    }
+
+    fn draw(&mut self) {
+        let mut widget = self.to_gd().upcast::<Control>();
+        let _free = self.base_mut();
+        if crosshair::CROSS.extends(&widget) {
+            crosshair::draw(&mut widget);
         }
     }
 }
@@ -155,6 +168,18 @@ impl GSSimHudWidgetNode {
     #[func]
     fn _source_alive(&self, source: Callable) -> bool {
         read(&source).booleanize()
+    }
+    #[func(gd_self)]
+    fn _cross_value(this: Gd<Self>, value: Variant) {
+        crosshair::value(&mut this.upcast(), &value);
+    }
+    #[func(gd_self)]
+    fn _cross_aim(this: Gd<Self>, delta: f64) {
+        crosshair::aim(&mut this.upcast(), delta);
+    }
+    #[func(gd_self)]
+    fn _cross_ease(this: Gd<Self>, delta: f64) {
+        crosshair::ease(&mut this.upcast(), delta);
     }
     #[func(gd_self)]
     fn _advance_widget(this: Gd<Self>, delta: f64) {
