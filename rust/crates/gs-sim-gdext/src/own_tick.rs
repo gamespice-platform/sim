@@ -46,8 +46,8 @@ names! {
     begin_replay, end_replay, _f, position, yaw, pitch, tick, mode, crouch_fraction,
     stand_height, crouch_height, radius, buttons, slot, sprinting, sprint_can_shoot,
     // The arsenal.
-    slot_at, def, id, deploy_ticks, holster_ticks, settle_in_hand,
-    ticks_for, disabled, holds_fire, _charge_started, _slots, _current,
+    def, id, deploy_ticks, holster_ticks, settle_in_hand,
+    disabled, holds_fire, _charge_started, _slots, _current,
     _next_use_tick, _use_index, _held_ticks, _burst_left, _buffer_until, behaviour,
     charge_ticks, fire_mode, params, fuse_ticks,
     // The scripts.
@@ -654,7 +654,7 @@ impl GSSimOwnTick {
     }
 
     fn def_in(&self, arsenal: &mut Gd<Object>, slot: i64) -> Option<Gd<Object>> {
-        let held = arsenal.call(&self.k.slot_at, &[slot.to_variant()]);
+        let held = crate::held_slot::slot_at(arsenal, slot);
         field(&held.try_to::<Gd<Object>>().ok()?, &self.k.def)
     }
 
@@ -668,8 +668,8 @@ impl GSSimOwnTick {
     ) -> Option<i64> {
         let k = &self.k;
         let ticks = |arsenal: &mut Gd<Object>, def: &Gd<Object>, span: &StringName| {
-            let args = [def.to_variant(), def.get(span)];
-            arsenal.call(&k.ticks_for, &args).try_to::<i64>().ok()
+            let authored: i64 = field(def, span)?;
+            Some(crate::gs_weapon::carry::ticks_for(arsenal, def, authored))
         };
         let owed = ticks(arsenal, def, &k.deploy_ticks)?;
         if from == slot || from < 0 {
@@ -812,8 +812,9 @@ impl GSSimOwnTick {
             put(&mut arsenal, &k._charge_started, -1_i64);
             return hand;
         }
-        let args = [def.to_variant(), def.get(&k.charge_ticks)];
-        let charge = arsenal.call(&k.ticks_for, &args).try_to().unwrap_or(0);
+        let charge = field(&def, &k.charge_ticks).map_or(0, |authored: i64| {
+            crate::gs_weapon::carry::ticks_for(&arsenal, &def, authored)
+        });
         let (slot, buttons, latch) = cook(buttons, tick - since, charge);
         if let Some(latch) = latch {
             put(p, &k.nade_latch, latch);

@@ -75,6 +75,18 @@ pub(crate) fn current(arsenal: &Gd<Object>) -> Variant {
     })
 }
 
+static AT: Stock = Stock::new("gs_weapon_arsenal.gd", &["slot_at"]);
+
+/// `arsenal.slot_at(slot)`: what is carried in `slot`, nil for nothing.
+pub(crate) fn slot_at(arsenal: &Gd<Object>, slot: i64) -> Variant {
+    let slot = slot.to_variant();
+    if AT.extends(arsenal) && AT.own(arsenal) == 0 {
+        KEYS.with(|k| held(arsenal, k).get(&slot).unwrap_or_default())
+    } else {
+        arsenal.clone().call("slot_at", &[slot])
+    }
+}
+
 /// `arsenal.current_slot()`.
 pub(crate) fn current_slot(arsenal: &Gd<Object>) -> Variant {
     KEYS.with(|k| {

@@ -75,11 +75,34 @@ pub(crate) fn refresh(arsenal: &mut Obj) -> PackedInt64Array {
         ])
     });
     row.as_mut_slice()[11..15].copy_from_slice(&columns.unwrap_or([0, 0, -1, 0]));
+    if row.len() > 15 {
+        row[15] = wait_until(arsenal);
+    }
     arsenal.set("lane_row", &row.to_variant());
     row
 }
 
-pub(super) fn current(arsenal: &Obj) -> PackedInt64Array {
+/// The tick the running reload or switch is due (the earlier of the two), or -1 where the host's rig draws its ticks.
+/// The timers' setters mark the row stale, so [`refresh`] reads them again.
+fn wait_until(arsenal: &Obj) -> i64 {
+    if !arsenal.get("clock_waits").booleanize() {
+        return -1;
+    }
+    let at = |name: &str| arsenal.get(name).try_to::<i64>().unwrap_or(-1);
+    let due = if arsenal.get("_reloading").booleanize() {
+        at("_reload_done_tick")
+    } else {
+        -1
+    };
+    let switch = at("_switch_done_tick");
+    if switch >= 0 && (due < 0 || switch < due) {
+        switch
+    } else {
+        due
+    }
+}
+
+pub(crate) fn current(arsenal: &Obj) -> PackedInt64Array {
     let row = arsenal.get("lane_row").to::<PackedInt64Array>();
     if row.get(10) == Some(revision(arsenal)) {
         row
