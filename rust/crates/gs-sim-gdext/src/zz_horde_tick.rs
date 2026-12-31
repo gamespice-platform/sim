@@ -62,6 +62,20 @@ mod monster;
     feature = "brain",
     feature = "crowd",
     feature = "npc_director",
+    feature = "npc_ai_think",
+    feature = "volumes",
+    feature = "motor"
+))]
+mod rescue;
+#[cfg(all(
+    feature = "zombie",
+    feature = "figure",
+    feature = "present",
+    feature = "survivors",
+    feature = "threat",
+    feature = "brain",
+    feature = "crowd",
+    feature = "npc_director",
     feature = "npc_ai_think"
 ))]
 pub(crate) mod spawns;
@@ -658,6 +672,33 @@ fn bodies(horde: &mut Obj, step: f64, ticks: i64) {
         }
         if at & BODY_LOOK != 0 && npc.is_instance_valid() && npc::is_alive(npc) {
             let act = table.bind().rescue_act();
+            #[cfg(all(
+                feature = "zombie",
+                feature = "figure",
+                feature = "present",
+                feature = "survivors",
+                feature = "threat",
+                feature = "brain",
+                feature = "crowd",
+                feature = "npc_director",
+                feature = "npc_ai_think",
+                feature = "volumes",
+                feature = "motor"
+            ))]
+            rescue::apply(horde, npc, act);
+            #[cfg(not(all(
+                feature = "zombie",
+                feature = "figure",
+                feature = "present",
+                feature = "survivors",
+                feature = "threat",
+                feature = "brain",
+                feature = "crowd",
+                feature = "npc_director",
+                feature = "npc_ai_think",
+                feature = "volumes",
+                feature = "motor"
+            )))]
             horde.call("_rescue_if_stuck", &[row, act.to_variant()]);
         }
     }

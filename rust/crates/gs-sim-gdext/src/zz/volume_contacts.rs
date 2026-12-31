@@ -204,7 +204,7 @@ pub(crate) fn warp_player(player: &mut Obj, at: Vector3, yaw: f64) {
     player.call("place_at", vslice![at, yaw]);
 }
 
-fn warp_npc(npc: &Obj, mut node: Gd<Node3D>, at: Vector3, yaw: f64) {
+pub(crate) fn warp_npc(npc: &Obj, mut node: Gd<Node3D>, at: Vector3, yaw: f64) {
     node.set_global_position(at);
     node.set("velocity", &Vector3::ZERO.to_variant());
     node.set("push", &Vector3::ZERO.to_variant());

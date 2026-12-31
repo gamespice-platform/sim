@@ -79,7 +79,7 @@ impl Inner {
             client.set("_roam_key", &id.to_variant());
             id
         };
-        ask(&spectate, &k.is_roaming, &[id.to_variant()]).unwrap_or(false)
+        crate::spectate_camera::host::roaming(&spectate, &id)
     }
 
     pub(super) fn drives_view(&self, client: &Script) -> bool {

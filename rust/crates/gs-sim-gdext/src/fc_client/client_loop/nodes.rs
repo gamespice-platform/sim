@@ -17,6 +17,22 @@ pub struct GSSimFcClientNode {
 
 #[godot_api]
 impl GSSimFcClientNode {
+    #[func(gd_self)]
+    fn toggle_roam(this: Gd<Self>) {
+        crate::fc_client::spectator::toggle(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn is_roaming(this: Gd<Self>) -> bool {
+        crate::fc_client::spectator::roaming(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn _watching_other(this: Gd<Self>) -> bool {
+        crate::fc_client::spectator::other(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn _new_free_cam(this: Gd<Self>, current: Transform3D) {
+        crate::fc_client::spectator::new_camera(&mut this.upcast(), current);
+    }
     #[func]
     fn configure_client(&mut self, parts: VarDictionary) {
         let mut runner = GSSimFcClientLoop::new_gd();

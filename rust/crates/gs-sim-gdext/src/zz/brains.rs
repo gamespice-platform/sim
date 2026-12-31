@@ -855,9 +855,18 @@ impl<'a> Z<'a> {
     }
 
     pub(super) fn note_unstick(&self, what: &str) {
-        self.b
-            .clone()
-            .call(&self.k.note_unstick, &[what.to_variant()]);
+        static BRAIN: crate::stock::Stock =
+            crate::stock::Stock::new("zz_zombie_brain.gd", &["note_unstick", "now"]);
+        if !BRAIN.extends(&self.b) || BRAIN.own(&self.b) != 0 {
+            self.b.clone().call(&self.k.note_unstick, vslice![what]);
+            return;
+        }
+        let mut log = self.b.get("unstick_log").to::<godot::builtin::AnyArray>();
+        let at = self.here().snapped(Vector3::ONE * 0.1);
+        log.push(&format!("{:.1} {what} at {at}", self.now()).to_variant());
+        if log.len() > 6 {
+            log.pop_front();
+        }
     }
 
     /// `ZzUnstick.nudge` on its body.
@@ -952,12 +961,42 @@ impl<'a> Z<'a> {
         } else {
             goal
         };
-        if self
+        #[cfg(all(
+            feature = "npc_director",
+            feature = "npc_ai_think",
+            feature = "volumes",
+            feature = "spawn"
+        ))]
+        let moved = {
+            static BRAIN: crate::stock::Stock =
+                crate::stock::Stock::new("zz_zombie_brain.gd", &["_unstick_relocate", "body"]);
+            if BRAIN.extends(&self.b) && BRAIN.own(&self.b) == 0 {
+                self.body
+                    .clone()
+                    .and_then(|body| body.try_cast::<godot::classes::CharacterBody3D>().ok())
+                    .is_some_and(|body| {
+                        crate::zz_horde_tick::watch::relocate(body.clone(), aim, false)
+                            || crate::zz_horde_tick::watch::relocate(body, aim, true)
+                    })
+            } else {
+                self.b
+                    .clone()
+                    .call(&k.unstick_relocate, vslice![aim])
+                    .booleanize()
+            }
+        };
+        #[cfg(not(all(
+            feature = "npc_director",
+            feature = "npc_ai_think",
+            feature = "volumes",
+            feature = "spawn"
+        )))]
+        let moved = self
             .b
             .clone()
-            .call(&k.unstick_relocate, &[aim.to_variant()])
-            .booleanize()
-        {
+            .call(&k.unstick_relocate, vslice![aim])
+            .booleanize();
+        if moved {
             self.note_unstick("watch relocate");
             self.put(&k.watch_at, Vector3::INF);
             self.put(&k.watch_stage, 0i64);

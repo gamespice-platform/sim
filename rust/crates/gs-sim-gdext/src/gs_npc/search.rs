@@ -2,6 +2,7 @@
 //! the same immutable, filter-specific graph and return only point ids and counters.
 use crate::navline::GSSimNavLine;
 pub(crate) mod graph;
+pub(crate) mod penalty;
 use crate::navpoints::{GSSimNavPoints, v3};
 use crate::navsearch::GSSimNavSearch;
 use crate::stock::Stock;

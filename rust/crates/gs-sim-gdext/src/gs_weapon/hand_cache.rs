@@ -139,12 +139,7 @@ pub(super) fn key(view: &mut Obj, art: &Obj) -> GString {
     };
     let ads = view.get("ads_rules").try_to::<Obj>().map_or_else(
         |_| "null".into(),
-        |mut rules| {
-            rules
-                .call("build_key", &[art.get("id")])
-                .stringify()
-                .to_string()
-        },
+        |mut rules| super::ads::build_key(&mut rules, &art.get("id").to()).to_string(),
     );
     let mut parts = vec![
         describe(Some(art.clone()), "reload_keys"),
@@ -166,7 +161,7 @@ pub(super) fn key(view: &mut Obj, art: &Obj) -> GString {
     }
     parts.push(view.get("_fitting").try_to::<Obj>().map_or_else(
         |_| String::new(),
-        |mut fit| fit.call("key", &[]).stringify().to_string(),
+        |fit| super::fitting::key(&fit).to_string(),
     ));
     GString::from(parts.join("|").as_str())
 }

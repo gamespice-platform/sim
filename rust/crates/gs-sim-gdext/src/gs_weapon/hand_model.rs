@@ -15,11 +15,12 @@ static AW: Stock = Stock::new(
         "_clear_models",
         "_end_sequence",
         "_dress",
+        "clear",
     ],
 );
 static ZEE: Stock = Stock::new(
     "zee_view_model.gd",
-    &["equip", "_clear_models", "_end_sequence", "_dress"],
+    &["equip", "_clear_models", "_end_sequence", "_dress", "clear"],
 );
 static WORLD: Stock = Stock::new(
     "zee_world_model.gd",
@@ -66,6 +67,13 @@ fn failure(art: Option<&Obj>, zee: bool) -> Option<Obj> {
         .call("fail", &vslice!["invalid", "No art to equip."])
         .try_to()
         .ok()
+}
+
+fn empty(view: &mut Obj, zee: bool) {
+    clear(view, zee);
+    view.set("_art", &Variant::nil());
+    view.set("_id", &StringName::default().to_variant());
+    view.set("_muzzle", &Vector3::ZERO.to_variant());
 }
 
 fn clear(view: &mut Obj, zee: bool) {
@@ -293,7 +301,16 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
     }
     super::hand_setup::structure(view, zee);
     let Some(art) = art else {
-        view.call("clear", &[]);
+        let custom = if zee {
+            ZEE.own(view) & 16 != 0
+        } else {
+            AW.own(view) & 128 != 0
+        };
+        if custom {
+            view.call("clear", &[]);
+        } else {
+            empty(view, zee);
+        }
         return failure(None, zee);
     };
     clear(view, zee);
@@ -720,6 +737,11 @@ impl GSSimRigHooks {
     fn zee_world_equip(mut model: Obj, art: Option<Obj>) -> Option<Obj> {
         watched(&mut model, art)
     }
+    #[func]
+    fn clear_hand(mut view: Obj, zee: bool) {
+        empty(&mut view, zee)
+    }
+
     #[func]
     fn aw_equip_head(mut model: Obj, art: Option<Obj>, reuse: bool) -> Option<Obj> {
         first(&mut model, art, reuse, false)

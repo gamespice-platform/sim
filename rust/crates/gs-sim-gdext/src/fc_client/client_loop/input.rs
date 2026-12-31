@@ -239,11 +239,13 @@ impl Inner {
             client.set("_holding", &false.to_variant());
             return;
         }
-        for (key, method) in [("arena_view", "toggle_view"), ("arena_roam", "toggle_roam")] {
-            if is(key) {
-                client.call(method, &[]);
-                return;
-            }
+        if is("arena_view") {
+            client.call("toggle_view", &[]);
+            return;
+        }
+        if is("arena_roam") {
+            crate::fc_client::spectator::toggle(client);
+            return;
         }
         for (index, key) in self.parts.slots.iter_shared().enumerate() {
             if InputMap::singleton().has_action(&key) && event.is_action(&key) {

@@ -28,6 +28,8 @@ static RULES: Stock = Stock::new(
         "aim_zoom_for",
         "aim_arms_for",
         "set_def_row",
+        "build_key",
+        "hands_fov",
     ],
 );
 static ZEE: Stock = Stock::new(
@@ -288,6 +290,43 @@ pub(super) fn value(rules: &mut Obj, id: &StringName, key: &GString) -> Variant 
     let value = base(rules, id, key);
     row.set(key, &value);
     value
+}
+
+pub(super) fn build_key(rules: &mut Obj, id: &StringName) -> GString {
+    if !RULES.extends(rules) || RULES.own(rules) & (1 << 22) != 0 {
+        return rules.call("build_key", &vslice![id]).to();
+    }
+    stock_key(rules, id)
+}
+
+fn stock_key(rules: &mut Obj, id: &StringName) -> GString {
+    let fov = if RULES.own(rules) & (1 << 23) != 0 {
+        rules.call("hands_fov", &[])
+    } else {
+        let setting = rule(rules, &StringName::default(), "hands_fov");
+        let fov = crate::game_frame::float(&setting);
+        (if fov >= 1.0 { fov } else { 90.0 }).to_variant()
+    };
+    let mut text = vec![fov.stringify().to_string()];
+    let specs = godot::tools::try_load::<godot::classes::Script>(
+        "res://addons/fc_weapons/content/aw_ads_rules.gd",
+    )
+    .ok()
+    .and_then(|class| class.get_script_constant_map().get("SPECS"))
+    .map_or_else(VarDictionary::new, |row| crate::any_dict::element(&row));
+    for (key, _) in specs.iter_shared() {
+        let key = key.stringify();
+        text.push(rule(rules, id, &key.to_string()).stringify().to_string());
+    }
+    GString::from(&text.join(","))
+}
+
+#[godot_api(secondary)]
+impl super::rig_hooks::GSSimRigHooks {
+    #[func]
+    fn ads_build_key(mut rules: Obj, id: StringName) -> GString {
+        stock_key(&mut rules, &id)
+    }
 }
 
 pub(crate) fn rule(rules: &Obj, id: &StringName, key: &str) -> Variant {

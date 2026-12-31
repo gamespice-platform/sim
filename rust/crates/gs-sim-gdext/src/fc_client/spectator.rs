@@ -199,10 +199,122 @@ pub struct GSSimFcSpectator {
     hint_msec: Option<i64>,
     hint: GString,
     drop_wiring: Option<Script>,
-    free_clip: Option<Script>,
+    free_clip: Option<crate::camera_sweep::Sweep>,
     killcam: super::killcam::Killcam,
 }
 
+fn clip(
+    sweep: &mut crate::camera_sweep::Sweep,
+    space: &mut Gd<PhysicsDirectSpaceState3D>,
+    from: Vector3,
+    to: Vector3,
+    mask: u32,
+) -> Vector3 {
+    sweep.aim(0.3, mask);
+    let mut at = from;
+    let offset = to - from;
+    for step in [
+        Vector3::RIGHT * offset.x,
+        Vector3::UP * offset.y,
+        Vector3::BACK * offset.z,
+    ] {
+        if step.length() < 0.00001 {
+            continue;
+        }
+        let clear = sweep.clear_length(space, at, at + step);
+        at += step.normalized() * clear as f32;
+    }
+    at
+}
+pub(crate) fn new_camera(client: &mut Script, current: Transform3D) {
+    static CLIENT: crate::stock::Stock =
+        crate::stock::Stock::new("fc_client.gd", &["_new_free_cam"]);
+    if CLIENT.own(client) != 0 {
+        client.call("_new_free_cam", vslice![current]);
+        return;
+    }
+    let Some(mut script) = crate::game_frame::obj(client, "_free_cam_script") else {
+        return;
+    };
+    let Some(game) = crate::game_frame::obj(client, "game") else {
+        return;
+    };
+    let Ok(mut cam) = script.call("new", &[]).try_to::<Script>() else {
+        return;
+    };
+    cam.set("rules", &game.get("spectate_rules"));
+    crate::spectate_camera::free::start(&mut cam, current);
+    client.set("_free_cam", &cam.to_variant());
+}
+fn viewer(client: &Script) -> Option<(Script, GString)> {
+    let game = crate::game_frame::obj(client, "game")?;
+    let spectate = crate::game_frame::obj(&game, "spectate")?;
+    let player = crate::game_frame::obj(client, "player")?;
+    Some((spectate, player.get("player_id").stringify()))
+}
+pub(crate) fn roaming(client: &Script) -> bool {
+    viewer(client)
+        .is_some_and(|(spectate, key)| crate::spectate_camera::host::roaming(&spectate, &key))
+}
+pub(crate) fn toggle(client: &mut Script) {
+    static CLIENT: crate::stock::Stock = crate::stock::Stock::new("fc_client.gd", &["toggle_roam"]);
+    if CLIENT.own(client) != 0 {
+        client.call("toggle_roam", &[]);
+        return;
+    }
+    let Some((mut spectate, key)) = viewer(client) else {
+        return;
+    };
+    if crate::spectate_camera::host::watching(&spectate, &key).0 == 0 {
+        return;
+    }
+    let result = crate::spectate_camera::host::controls::toggle(&mut spectate, &key);
+    if !result
+        .try_to::<Script>()
+        .is_ok_and(|r| r.get("ok").booleanize())
+    {
+        if let Some(mut hud) = crate::game_frame::obj(client, "hud") {
+            hud.call("notice", vslice!["Free roam is off on this server."]);
+        }
+        return;
+    }
+    client.set("_free_cam", &Variant::nil());
+    client.set("_roam_look", &Vector2::ZERO.to_variant());
+}
+pub(crate) fn other(client: &Script) -> bool {
+    let (Some(game), Some(mut player)) = (
+        crate::game_frame::obj(client, "game"),
+        crate::game_frame::obj(client, "player"),
+    ) else {
+        return false;
+    };
+    !who::living(&mut player)
+        || crate::game_frame::obj(&game, "spectate").is_some_and(|host| {
+            crate::spectate_camera::host::watching(&host, &player.get("player_id").stringify()).0
+                != 0
+        })
+}
+#[godot_api(secondary)]
+impl GSSimFcSpectator {
+    #[func]
+    fn clip_camera(
+        space: Option<Gd<PhysicsDirectSpaceState3D>>,
+        from: Vector3,
+        to: Vector3,
+        mask: i64,
+    ) -> Vector3 {
+        let Some(mut space) = space else {
+            return to;
+        };
+        clip(
+            &mut crate::camera_sweep::Sweep::new(),
+            &mut space,
+            from,
+            to,
+            mask as u32,
+        )
+    }
+}
 fn script(cached: &mut Option<Script>, path: &str) -> Option<Script> {
     if cached.is_none() {
         *cached = ResourceLoader::singleton()
@@ -338,7 +450,7 @@ impl GSSimFcSpectator {
     ) -> Transform3D {
         let mut me: Script = client.clone().upcast();
         if field::<Script>(&me, &k._free_cam).is_none() {
-            me.call(&k._new_free_cam, &[current.to_variant()]);
+            new_camera(&mut me, current);
             // Once per fly: null outside the tree, which clips nothing.
             self.free_space = if camera.is_inside_tree() {
                 camera
@@ -374,19 +486,20 @@ impl GSSimFcSpectator {
             held("gs_fps_walk"),
             client.get_process_delta_time(),
         );
-        let mut pos = stepped.origin;
-        // gs-spectate's free cam reads no level: keep it out of the brushes (`FcFreeCamClip`).
-        if let Some(mut clip) = script(&mut self.free_clip, "res://game/fc_free_cam_clip.gd") {
-            let args = [
-                self.free_space
-                    .as_ref()
-                    .map_or(Variant::nil(), |s| s.to_variant()),
-                from.to_variant(),
-                stepped.origin.to_variant(),
-                who::level_mask(&me),
-            ];
-            pos = clip.call(&k.clip, &args).try_to().unwrap_or(pos);
-        }
+        let pos = if let Some(space) = self.free_space.as_mut() {
+            let sweep = self
+                .free_clip
+                .get_or_insert_with(crate::camera_sweep::Sweep::new);
+            clip(
+                sweep,
+                space,
+                from,
+                stepped.origin,
+                who::level_mask(&me).to::<i64>() as u32,
+            )
+        } else {
+            stepped.origin
+        };
         let pose = crate::spectate_camera::free::place(&mut cam, pos, stepped);
         if let Some(mut manager) = field::<Script>(spectate, &k.manager) {
             let id = self.id.unwrap_or(0).to_string();

@@ -22,8 +22,25 @@ pub(crate) fn nudge(mut body: Gd<CharacterBody3D>, direction: Vector3) -> bool {
     let from = body.get_global_transform();
     let mut to = from;
     to.origin += flat.normalized() * 0.7;
+    let lift = lift(&mut body, to);
+    let mut lifted = to;
+    lifted.origin.y += lift;
+    if body.test_move(lifted, Vector3::ZERO) {
+        return false;
+    }
+    if walled(&body, from.origin, to.origin, false) {
+        return false;
+    }
+    if !body.test_move(lifted, Vector3::DOWN * 0.6) {
+        return false;
+    }
+    body.set_global_transform(lifted);
+    true
+}
+
+fn lift(body: &mut Gd<CharacterBody3D>, to: Transform3D) -> f32 {
     let collision = KinematicCollision3D::new_gd();
-    let lift = if body
+    if body
         .test_move_ex(to, Vector3::UP * 0.08)
         .collision(&collision)
         .done()
@@ -31,34 +48,92 @@ pub(crate) fn nudge(mut body: Gd<CharacterBody3D>, direction: Vector3) -> bool {
         collision.get_travel().length() * 0.5
     } else {
         0.08
-    };
-    let mut lifted = to;
-    lifted.origin.y += lift;
-    if body.test_move(lifted, Vector3::ZERO) {
-        return false;
     }
+}
+
+fn walled(body: &Gd<CharacterBody3D>, from: Vector3, to: Vector3, furniture: bool) -> bool {
     let Some(mut space) = body.get_world_3d().and_then(|w| w.get_direct_space_state()) else {
-        return false;
+        return true;
     };
-    let skip = std::iter::once(body.get_rid()).collect::<Array<Rid>>();
+    let mut skip = std::iter::once(body.get_rid()).collect::<Array<Rid>>();
     for height in [0.4, 1.2] {
         let high = Vector3::UP * height;
-        let Some(query) =
-            PhysicsRayQueryParameters3D::create_ex(from.origin + high, to.origin + high)
-                .collision_mask(body.get_collision_mask())
-                .exclude(&skip)
-                .done()
+        let Some(mut query) = PhysicsRayQueryParameters3D::create_ex(from + high, to + high)
+            .collision_mask(body.get_collision_mask())
+            .exclude(&skip)
+            .done()
         else {
-            return false;
+            return true;
         };
+        let hit = space.intersect_ray(&query);
+        if hit.is_empty() {
+            continue;
+        }
+        if !furniture
+            || !hit
+                .get("collider")
+                .and_then(|v| v.try_to::<Gd<godot::classes::Node>>().ok())
+                .is_some_and(|node| node.get_name() == "Furniture")
+        {
+            return true;
+        }
+        skip.push(hit.at("rid").to::<Rid>());
+        query.set_exclude(&skip);
         if !space.intersect_ray(&query).is_empty() {
-            return false;
+            return true;
         }
     }
-    if !body.test_move(lifted, Vector3::DOWN * 0.6) {
+    false
+}
+
+pub(crate) fn relocate(mut body: Gd<CharacterBody3D>, goal: Vector3, wedged: bool) -> bool {
+    let from = body.get_global_transform();
+    let here = from.origin;
+    let mut best = Vector3::INF;
+    let mut best_d = here.distance_to(goal) - 0.5;
+    let mut out = Vector3::INF;
+    let mut out_d = f32::INFINITY;
+    for raise in [0.08, 0.45] {
+        for radius in [1.5, 2.5, 3.5] {
+            for i in 0..12 {
+                let angle = std::f64::consts::TAU * f64::from(i) / 12.;
+                let mut to = from;
+                to.origin =
+                    here + Vector3::new(angle.cos() as f32, 0., angle.sin() as f32) * radius;
+                let base = to.origin;
+                to.origin.y += if raise == 0.08 {
+                    lift(&mut body, to)
+                } else {
+                    raise
+                };
+                if body.test_move(to, Vector3::ZERO)
+                    || !body.test_move(to, Vector3::DOWN * 0.6)
+                    || walled(&body, here, base, wedged)
+                {
+                    continue;
+                }
+                let distance = to.origin.distance_to(goal);
+                if distance < best_d {
+                    best_d = distance;
+                    best = to.origin;
+                }
+                if distance < out_d {
+                    out_d = distance;
+                    out = to.origin;
+                }
+            }
+        }
+        if out != Vector3::INF {
+            break;
+        }
+    }
+    if best == Vector3::INF && wedged {
+        best = out;
+    }
+    if best == Vector3::INF {
         return false;
     }
-    body.set_global_transform(lifted);
+    body.set_global_position(best);
     true
 }
 

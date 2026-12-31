@@ -43,14 +43,8 @@ pub(super) fn watching_other(game: &Script, player: &Script) -> bool {
     let Some(spectate) = alive::<Object>(game, &k.spectate) else {
         return false;
     };
-    let Some(manager) = alive::<Object>(&spectate, &k.manager) else {
-        return false;
-    };
     let id = GString::from(&read::<i64>(player, &k.player_id).to_string());
-    read_dict(&manager, &k._views)
-        .get(&id)
-        .and_then(|view| view.try_to::<Script>().ok())
-        .is_some_and(|view| read::<i64>(&view, &k.mode) != 0)
+    crate::spectate_camera::host::watching(&spectate, &id).0 != 0
 }
 
 /// The aircraft map's stand-in for the world, once it has its copy without sky walls.

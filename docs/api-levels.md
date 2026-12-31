@@ -795,3 +795,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 790 | Move arena viewer selection, free flight, camera and spectator inputs into Rust. |
 | 791 | Share remote shot and late gun reports through native listeners. |
 | 792 | Own ambience, positional sound ticks and voice scheduling in native nodes. |
+| 793 | Move spectator controls, weapon cleanup, horde recovery and path penalties into Rust. |
