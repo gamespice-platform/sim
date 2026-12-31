@@ -200,7 +200,7 @@ pub(crate) fn send(
     }
     rpc(server, peer, kind, payload, lane, false)
 }
-pub(super) fn reply(
+pub(crate) fn reply(
     client: &mut Obj,
     kind: &StringName,
     payload: VarDictionary,

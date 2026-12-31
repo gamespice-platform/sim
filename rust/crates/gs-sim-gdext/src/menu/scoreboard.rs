@@ -1,3 +1,4 @@
+mod cursor;
 mod update;
 use super::*;
 use crate::game_frame::{float, num};
@@ -194,7 +195,7 @@ fn teams(board: &mut Obj, snap: &VarDictionary) -> VarArray {
                 .collect()
         })
 }
-fn redraw(board: &mut Obj) {
+pub(super) fn redraw(board: &mut Obj) {
     if BOARD.own(board) & 4 != 0 {
         board.call("redraw", &[]);
         return;
@@ -239,9 +240,25 @@ pub(super) fn sticky(board: &Obj) -> bool {
         .and_then(|n| n.try_cast::<Node>().ok())
         .is_some_and(|n| n.is_in_group("gs_pointer_modal"))
 }
+pub(super) fn request(feed: &mut Obj, want: bool) {
+    static LINK: Stock = Stock::new("gs_client_link_services.gd", &["want_scoreboard"]);
+    if !LINK.extends(feed) || LINK.own(feed) != 0 {
+        feed.call("want_scoreboard", vslice![want]);
+        return;
+    }
+    feed.set("_scoreboard_held", &want.to_variant());
+    if flag(feed, "_connected") {
+        crate::server_frame::packets::reply(
+            feed,
+            &StringName::from("scoreboard.want"),
+            vdict! {"open":want,"paged":true},
+            0,
+        );
+    }
+}
 fn feed(board: &mut Obj, want: bool) {
     if let Some(mut feed) = obj(board, "_feed").filter(|f| f.has_method("want_scoreboard")) {
-        feed.call("want_scoreboard", vslice![want]);
+        request(&mut feed, want);
         if want && source(board).is_none() {
             let last = feed.get("scoreboard");
             if last.try_to::<VarDictionary>().is_ok_and(|v| !v.is_empty()) {
@@ -262,7 +279,7 @@ pub(super) fn close(board: &mut Obj) {
     if sticky(board)
         && let Some(mut cursor) = obj(board, "_cursor")
     {
-        cursor.call("release", &[]);
+        cursor::release(&mut cursor, board);
     }
     feed(board, false);
     board.emit_signal("closed", &[]);
