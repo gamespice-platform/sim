@@ -2,8 +2,7 @@
 //! tick of it in one call: the kept forecast, the veto and every tick they simulate
 //! (`gs_sim_bots::surf_pilot`, over [`GSSimAhead`]'s ride).
 //!
-//! The script is asked for what only it has: a copy of the ridden state, the body to tick, a tick
-//! the motor has no native answer for, and what a surviving future is worth.
+//! Stock rides use the native simulator. A caller may also supply its own ride callbacks.
 
 use godot::builtin::AnyArray;
 use godot::prelude::*;
@@ -17,6 +16,7 @@ use crate::motor::GSSimFpsBody;
 use crate::motor_places::at;
 use crate::surf_ahead::{CLEARED, GSSimAhead, Plan, Ride, SUM_COUNT, SUM_VIEW_TURN};
 use crate::surf_cache::GSSimSurfCache;
+use crate::surf_sim::Runner;
 
 /// Values in [`GSSimSurfPilot::setup`]'s `rules`, its callables, and the parts of an origin.
 const RULES: usize = 6;
@@ -28,17 +28,17 @@ const PATH: usize = 6;
 /// A simulated ride between two calls: the script state it left from, never written again, and what
 /// has changed since.
 #[derive(Clone)]
-struct Slot {
-    template: Variant,
-    c: Vec<f64>,
+pub(crate) struct Slot {
+    pub(crate) template: Variant,
+    pub(crate) c: Vec<f64>,
     /// Empty: the next tick is the script's.
-    tun: Vec<f64>,
-    extra: Vec<f64>,
-    reuse: bool,
-    ground_ticks: i64,
-    jump_button: i64,
-    ticks: i64,
-    flags: i64,
+    pub(crate) tun: Vec<f64>,
+    pub(crate) extra: Vec<f64>,
+    pub(crate) reuse: bool,
+    pub(crate) ground_ticks: i64,
+    pub(crate) jump_button: i64,
+    pub(crate) ticks: i64,
+    pub(crate) flags: i64,
 }
 
 impl Slot {
@@ -103,6 +103,7 @@ type Open = (Gd<GSSimFpsBody>, [i64; 3]);
 /// One turn of the ridden state.
 struct Turn<'a> {
     host: &'a Host,
+    runner: Option<&'a Runner>,
     now: Now,
     /// Asked for once a turn, and again after a script tick; the outer `None` is not asked yet.
     body: Option<Option<Open>>,
@@ -116,8 +117,12 @@ struct Turn<'a> {
 impl Turn<'_> {
     fn open(&mut self) -> Option<Open> {
         let host = self.host;
+        let runner = self.runner;
         self.body
             .get_or_insert_with(|| {
+                if let Some(runner) = runner {
+                    return runner.open();
+                }
                 let got = host.open.call(&[]).try_to::<VarArray>().ok()?;
                 let body = got.get(0)?.try_to::<Gd<GSSimFpsBody>>().ok()?;
                 let meta = got.get(1)?.try_to::<PackedInt64Array>().ok()?;
@@ -188,6 +193,15 @@ impl Turn<'_> {
         (first, held): (i64, i64),
         path: Option<&mut Vec<Point>>,
     ) -> Option<i64> {
+        if let Some(runner) = self.runner {
+            let first = if held > 0 { first } else { -1 };
+            let event = runner.step(s, first, &self.host.policy, self.host.reference)?;
+            self.body = None;
+            if let Some(path) = path {
+                path.push((at(&s.c, 0), at(&s.c, 3)));
+            }
+            return Some(event);
+        }
         let [template, columns, ground_ticks, ticks, flags] = s.args();
         let first = if held > 0 { first } else { -1 };
         let args = [
@@ -215,6 +229,11 @@ impl Rider for Turn<'_> {
     type State = Option<Slot>;
 
     fn copy(&mut self) -> Option<Slot> {
+        if let Some(runner) = self.runner {
+            let slot = runner.origin();
+            self.broken |= slot.is_none();
+            return slot;
+        }
         let got = self.host.origin.call(&[]).try_to::<VarArray>();
         let parts: Vec<Variant> = got.map(|a| a.iter_shared().collect()).unwrap_or_default();
         let slot = Slot::read(&parts);
@@ -249,6 +268,9 @@ impl Rider for Turn<'_> {
         let Some(slot) = s.as_ref().filter(|_| !self.broken) else {
             return 0.0;
         };
+        if let Some(runner) = self.runner {
+            return runner.score(slot);
+        }
         let worth = self.host.score.call(&slot.args());
         worth.try_to_relaxed().unwrap_or(0.0)
     }
@@ -292,7 +314,7 @@ impl GSSimSurfPilot {
     /// the origin's (action -1: the policy's), answering its event and an origin, and
     /// `score(state, columns, ground_ticks, ticks, flags)`. None of them may call this object. False: not taken.
     #[func]
-    fn setup(
+    pub(crate) fn setup(
         &mut self,
         ahead: Gd<GSSimAhead>,
         policy: Gd<GSSimSurfCache>,
@@ -320,6 +342,11 @@ impl GSSimSurfPilot {
             .iter_shared()
             .filter_map(|c| c.try_to().ok())
             .collect();
+        let calls = if calls.is_empty() {
+            vec![Callable::invalid(); CALLS]
+        } else {
+            calls
+        };
         let Ok([origin, open, step, score]) = <[Callable; CALLS]>::try_from(calls) else {
             godot_error!("GSSimSurfPilot: the script's side is {CALLS} callables");
             return false;
@@ -354,6 +381,16 @@ impl GSSimSurfPilot {
     /// cannot go on here: the script pilots the rest of it.
     #[func]
     fn turn(&mut self, columns: PackedFloat64Array) -> PackedFloat64Array {
+        self.decide(columns, None)
+    }
+}
+
+impl GSSimSurfPilot {
+    pub(crate) fn decide(
+        &mut self,
+        columns: PackedFloat64Array,
+        runner: Option<&Runner>,
+    ) -> PackedFloat64Array {
         crate::calls::hit("GSSimSurfPilot.turn");
         let (Some(host), Some(rules)) = (&self.host, &self.rules) else {
             return PackedFloat64Array::new();
@@ -369,6 +406,7 @@ impl GSSimSurfPilot {
         };
         let mut turn = Turn {
             host,
+            runner,
             now,
             body: None,
             ran: 0,

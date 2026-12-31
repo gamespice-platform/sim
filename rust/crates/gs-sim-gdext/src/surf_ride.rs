@@ -155,6 +155,10 @@ fn ended(k: &Keys, ride: &mut Obj, state: &Obj, tick: i64) -> Option<i64> {
 }
 
 /// `GSBotSurfCourse.event_at`, or the course's own.
+pub(crate) fn event_of(course: &mut Obj, state: &Obj) -> i64 {
+    KEYS.with(|k| event(k, course, state, read(state, &k.position)))
+}
+
 fn event(k: &Keys, course: &mut Obj, state: &Obj, p: Vector3) -> i64 {
     if COURSE.own(course) != 0 {
         return course

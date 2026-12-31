@@ -446,3 +446,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 441 | Move replicated value codecs, quantisation, prediction checks and snapshot gathering to Rust. |
 | 442 | Use native map prop collection, chunking, instancing and static mesh merging. |
 | 443 | Run stock weapon behaviour, firing, loan and rest handling natively. |
+| 444 | Run surf forecasts, pilot turns, copied states and course scoring through native simulator paths. |

@@ -320,7 +320,7 @@ impl GSSimAhead {
     /// (position, velocity). Empty when it cannot ride at all.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn run(
+    pub(crate) fn run(
         &self,
         body: Gd<GSSimFpsBody>,
         policy: Gd<GSSimSurfCache>,

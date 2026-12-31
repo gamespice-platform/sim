@@ -232,6 +232,9 @@ fn open(k: &Names, pilot: &mut Gd<Object>) {
     ]);
     pilot.set(&k.drive_sim, &sim_value);
     let yaw = pilot.get(&k.reference_yaw);
+    #[cfg(all(feature = "motor", feature = "surf_cache"))]
+    let drive = crate::surf_sim::pilot(&mut sim, index, shape, yaw);
+    #[cfg(not(all(feature = "motor", feature = "surf_cache")))]
     let drive = sim.call(&k.native_pilot, &[index, shape.to_variant(), yaw]);
     pilot.set(&k.drive, &drive);
     let base = [
@@ -307,6 +310,9 @@ fn driven(k: &Names, pilot: &mut Gd<Object>, state: &Variant) -> Option<i64> {
             Callable::from_object_method(pilot, &k.command_ahead).to_variant(),
             Callable::from_object_method(pilot, &k.worth).to_variant(),
         ];
+        #[cfg(all(feature = "motor", feature = "surf_cache"))]
+        let told = crate::surf_sim::turn(&sim, &args);
+        #[cfg(not(all(feature = "motor", feature = "surf_cache")))]
         let told = sim.call(&k.pilot_turn, &args);
         let told: PackedFloat64Array = told.try_to().unwrap_or_default();
         if let Some([action, counts @ ..]) = told.as_slice().get(..7) {
@@ -392,6 +398,9 @@ fn run(
             yaw.clone(),
             keep.to_variant(),
         ];
+        #[cfg(all(feature = "motor", feature = "surf_cache"))]
+        let told = crate::surf_sim::advance(&sim, &args);
+        #[cfg(not(all(feature = "motor", feature = "surf_cache")))]
         let told = sim.call(&k.advance, &args);
         let told: PackedFloat64Array = told.try_to().unwrap_or_default();
         if let [event, ran, ..] = told.as_slice() {
@@ -412,6 +421,9 @@ fn run(
             pilot.call(&k.policy, std::slice::from_ref(state))
         };
         let command = pilot.call(&k.command_for, &[sim.clone(), action, state.clone(), yaw]);
+        #[cfg(all(feature = "motor", feature = "surf_cache"))]
+        let event = crate::surf_sim::single(&sim, state, &command);
+        #[cfg(not(all(feature = "motor", feature = "surf_cache")))]
         let event = sim.call(&k.step, &[state.clone(), command]);
         if keep && let Ok(moved) = state.try_to::<Gd<Object>>() {
             path.push((read(&moved, &k.position), read(&moved, &k.velocity)));
@@ -433,6 +445,9 @@ fn run(
 }
 
 fn survives(k: &Names, pilot: &mut Gd<Object>, state: &Variant, first: i64, ticks: i64) -> bool {
+    #[cfg(all(feature = "motor", feature = "surf_cache"))]
+    let ahead = crate::surf_sim::duplicate(state);
+    #[cfg(not(all(feature = "motor", feature = "surf_cache")))]
     let ahead = state.call(&k.duplicate_state, &[]);
     let counter = if first >= 0 {
         &k.veto_ticks

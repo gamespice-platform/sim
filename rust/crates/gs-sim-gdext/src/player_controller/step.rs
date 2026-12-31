@@ -326,7 +326,7 @@ fn full(m: &Obj, s: &Obj, c: &Obj, delta: f64, tun: PackedFloat64Array) -> bool 
     })
 }
 
-fn effects(m: &mut Obj, s: &Obj) {
+pub(crate) fn effects(m: &mut Obj, s: &Obj) {
     let held = s.get("modifiers").to::<Array<Vector2i>>();
     if on(m, "perf_caches") && on(m, "_effects_clean") && held.is_empty() {
         return;
@@ -350,7 +350,7 @@ fn stock_effects(m: &mut Obj, s: &Obj) {
     });
 }
 
-fn can_wait(m: &Obj, s: &Obj, c: &Obj, t: &Obj) -> bool {
+pub(crate) fn can_wait(m: &Obj, s: &Obj, c: &Obj, t: &Obj) -> bool {
     let id = number(s, "mode");
     on(m, "perf_caches")
         && !profiled(m)
