@@ -962,3 +962,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 957 | Apply Zombie Zone world loot mirrors, labels and pickup sounds in Rust. |
 | 958 | Resolve replay eye and sample fallbacks, history sizing and solo clips in Rust. |
 | 959 | Move replay fallback body placement and animation timing to Rust. |
+| 960 | Handle local and network kill reactions, ragdolls and death audio in Rust. |

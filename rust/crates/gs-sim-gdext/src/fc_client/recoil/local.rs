@@ -241,7 +241,7 @@ fn direction(client: &Obj, player: &Obj, damage: &Obj) {
     }
 }
 
-fn sound(view: &Obj, name: &str, volume: f64, pitch: f64) -> i64 {
+pub(super) fn sound(view: &Obj, name: &str, volume: f64, pitch: f64) -> i64 {
     let Some(mut audio) = obj(view, "audio") else {
         return 0;
     };
