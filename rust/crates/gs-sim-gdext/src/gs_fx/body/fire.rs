@@ -94,32 +94,42 @@ pub(crate) fn bare_particles(
     p
 }
 
-fn ambient(node: &mut Gd<Node3D>, height: f32, radius: f32, density: f64) {
-    let extents = Vector3::new(radius, height * 0.4, radius);
+fn ambient(node: &mut Gd<Node3D>, height: f32, radius: f32, density: f64, area: bool) {
+    let extents = if area {
+        Vector3::new(radius * 0.8, 0.1, radius * 0.8)
+    } else {
+        Vector3::new(radius, height * 0.4, radius)
+    };
+    let amount = if area {
+        (f64::from(radius) / 3.).clamp(0.5, 2.5)
+    } else {
+        0.35
+    };
+    let offset = if area { 0. } else { height * 0.4 };
     let mut embers = particles(
         node,
-        (30. * 0.35 * density) as i32,
+        (30. * amount * density) as i32,
         1.6,
         Color::from_rgb(1., 0.62, 0.2),
         true,
         0.05,
     );
     embers.set_emission_box_extents(extents);
-    embers.set_position(Vector3::UP * (height * 0.4 + 0.3));
+    embers.set_position(Vector3::UP * (offset + 0.3));
     embers.set_gravity(Vector3::UP * 1.4);
     embers.set_spread(35.);
     embers.set_param_min(Parameter::INITIAL_LINEAR_VELOCITY, 0.6);
     embers.set_param_max(Parameter::INITIAL_LINEAR_VELOCITY, 2.2);
     let mut smoke = particles(
         node,
-        (16. * 0.35 * density) as i32,
+        (16. * amount * density) as i32,
         2.6,
         Color::from_rgba(0.05, 0.045, 0.04, 0.42),
         false,
         1.1,
     );
     smoke.set_emission_box_extents(extents);
-    smoke.set_position(Vector3::UP * height * 1.2);
+    smoke.set_position(Vector3::UP * (offset + height * 0.8));
     smoke.set_gravity(Vector3::UP * 0.9);
     smoke.set_param_max(Parameter::INITIAL_LINEAR_VELOCITY, 0.8);
 }
@@ -131,9 +141,22 @@ fn random(salt: f64) -> Gd<RandomNumberGenerator> {
 }
 
 pub(crate) fn engulf(height: f64, radius: f64) -> Option<Gd<Node3D>> {
+    build(height, radius, false)
+}
+
+pub(crate) fn area(radius: f64, height: f64) -> Option<Gd<Node3D>> {
+    build(height, radius, true)
+}
+
+fn build(height: f64, radius: f64, area: bool) -> Option<Gd<Node3D>> {
     let (mut node, mut script) = super::new("res://addons/gs_fx/runtime/gs_fx_fire.gd")?;
     let density = script.get("density").to::<f64>();
-    let count = ((52. * density) as i32).max(8);
+    let amount = if area {
+        (radius * radius * 12.).clamp(24., 320.)
+    } else {
+        52.
+    };
+    let count = ((amount * density) as i32).max(8);
     let shader = script
         .get("_shader")
         .try_to::<Gd<Shader>>()
@@ -156,41 +179,55 @@ pub(crate) fn engulf(height: f64, radius: f64) -> Option<Gd<Node3D>> {
     mesh.set_use_custom_data(true);
     mesh.set_mesh(&quad);
     mesh.set_instance_count(count);
-    let mut layout = random(height);
+    let mut layout = random(if area { radius } else { height });
     let mut phase = random(f64::from(count));
     for i in 0..count {
         let angle = f64::from(layout.randf()) * std::f64::consts::TAU;
-        let y = f64::from(i) / f64::from(count) * height * 0.82;
+        let (far, y, tall, width) = if area {
+            let far = f64::from(layout.randf()).sqrt() * radius;
+            let tall = height
+                * f64::from(layout.randf_range(0.6, 1.))
+                * (1.1 - 0.4 * far / radius.max(0.01));
+            (
+                far,
+                0.,
+                tall as f32,
+                (tall * f64::from(layout.randf_range(0.55, 0.8))) as f32,
+            )
+        } else {
+            let tall = layout.randf_range(0.35, 0.7);
+            (
+                radius * 1.05,
+                f64::from(i) / f64::from(count) * height * 0.82,
+                tall,
+                tall * 0.55,
+            )
+        };
         let at = Vector3::new(
-            (angle.cos() * radius * 1.05) as f32,
+            (angle.cos() * far) as f32,
             y as f32,
-            (angle.sin() * radius * 1.05) as f32,
+            (angle.sin() * far) as f32,
         );
-        let tall = layout.randf_range(0.35, 0.7) as f32;
         mesh.set_instance_transform(i, Transform3D::new(Basis::IDENTITY, at));
         mesh.set_instance_custom_data(
             i,
-            Color::from_rgba(
-                phase.randf() as f32,
-                tall * 0.55,
-                tall,
-                phase.randf() as f32,
-            ),
+            Color::from_rgba(phase.randf() as f32, width, tall, phase.randf() as f32),
         );
     }
     let mut flames = MultiMeshInstance3D::new_alloc();
     flames.set_multimesh(&mesh);
+    let extent = if area { radius as f32 + 1. } else { 1.5 };
     flames.set_custom_aabb(Aabb::new(
-        Vector3::new(-1.5, -0.5, -1.5),
-        Vector3::new(3., height as f32 + 2., 3.),
+        Vector3::new(-extent, -0.5, -extent),
+        Vector3::new(extent * 2., height as f32 + 2., extent * 2.),
     ));
     flames.set_cast_shadows_setting(ShadowCastingSetting::OFF);
     node.add_child(&flames);
-    ambient(&mut node, height as f32, radius as f32, density);
+    ambient(&mut node, height as f32, radius as f32, density, area);
     super::lamp(
         &mut node,
         Vector3::UP * height as f32 * 0.6,
-        4.,
+        if area { radius as f32 + 4. } else { 4. },
         Color::from_rgb(1., 0.5, 0.16),
         2.6,
     );

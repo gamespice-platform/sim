@@ -1,6 +1,7 @@
 //! Native fire and electrical effects, with one shared shader noise texture.
-mod arcs;
+pub(crate) mod arcs;
 pub(crate) mod fire;
+pub(crate) mod surface;
 
 use godot::classes::{
     Image, ImageTexture, Node3D, OmniLight3D, RandomNumberGenerator, Script, image::Format,
@@ -105,6 +106,26 @@ impl GSSimFxBody {
         put_out(&mut node, seconds);
     }
 
+    #[func]
+    fn surface(radius: f64, lava: bool) -> Option<Gd<Node3D>> {
+        surface::surface(radius, lava)
+    }
+    #[func]
+    fn drain(mut node: Gd<Node3D>, seconds: f64) {
+        surface::drain(&mut node, seconds);
+    }
+    #[func]
+    fn ball(radius: f64, bolts: i64) -> Option<Gd<Node3D>> {
+        arcs::ball(radius, bolts)
+    }
+    #[func]
+    fn strike(parent: Gd<godot::classes::Node>, from: Vector3, to: Vector3, seconds: f64) {
+        arcs::strike(parent, from, to, seconds);
+    }
+    #[func]
+    fn area(radius: f64, height: f64) -> Option<Gd<Node3D>> {
+        fire::area(radius, height)
+    }
     #[func]
     fn shock(height: f64, radius: f64, bolts: i64) -> Option<Gd<Node3D>> {
         shock(height, radius, bolts)

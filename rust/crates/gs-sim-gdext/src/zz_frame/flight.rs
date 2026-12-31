@@ -11,7 +11,7 @@ use godot::{
 
 static VIEW: Stock = Stock::new("zz_world_view.gd", &["throw", "land", "bounce", "blast"]);
 
-fn sound(view: &Obj, id: &str, at: Vector3) {
+pub(super) fn sound(view: &Obj, id: &str, at: Vector3) {
     if let Some(mut audio) = obj(view, "audio") {
         crate::zz_client_fx::hands_watch::at(&mut audio, &StringName::from(id), at);
     }

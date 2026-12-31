@@ -14,7 +14,7 @@ pub(crate) mod menus;
 #[cfg(all(feature = "zombie", feature = "survivors", feature = "weapon"))]
 mod pickup;
 mod sky_flight;
-mod worn;
+pub(crate) mod worn;
 
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;

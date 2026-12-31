@@ -8,6 +8,7 @@ mod floor;
 mod gear;
 mod grips;
 mod hands;
+mod hazard;
 mod hud;
 pub(crate) mod prompt;
 mod sentry;

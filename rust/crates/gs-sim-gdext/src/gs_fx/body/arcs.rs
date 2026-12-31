@@ -29,6 +29,14 @@ fn ribbon(script: &mut Gd<Script>) -> Gd<ArrayMesh> {
 }
 
 pub(crate) fn shock(height: f64, radius: f64, bolts: i64) -> Option<Gd<Node3D>> {
+    build(height, radius * 1.1, bolts, true)
+}
+
+pub(crate) fn ball(radius: f64, bolts: i64) -> Option<Gd<Node3D>> {
+    build(0., radius, bolts, false)
+}
+
+fn build(height: f64, radius: f64, bolts: i64, body: bool) -> Option<Gd<Node3D>> {
     let (mut node, mut script) = super::new("res://addons/gs_fx/runtime/gs_fx_arcs.gd")?;
     let shader = script
         .get("_arc_shader")
@@ -41,11 +49,13 @@ pub(crate) fn shock(height: f64, radius: f64, bolts: i64) -> Option<Gd<Node3D>> 
         });
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
-    let radius = radius * 1.1;
-    material.set_shader_parameter("body", &true.to_variant());
+    material.set_shader_parameter("body", &body.to_variant());
     material.set_shader_parameter("radius", &radius.to_variant());
     material.set_shader_parameter("height", &height.to_variant());
-    material.set_shader_parameter("width", &0.03f64.to_variant());
+    material.set_shader_parameter(
+        "width",
+        &(if body { 0.03 } else { 0.035 * radius + 0.012 }).to_variant(),
+    );
     let mut mesh = MultiMesh::new_gd();
     mesh.set_transform_format(TransformFormat::TRANSFORM_3D);
     mesh.set_use_custom_data(true);
@@ -66,12 +76,70 @@ pub(crate) fn shock(height: f64, radius: f64, bolts: i64) -> Option<Gd<Node3D>> 
     strip.set_custom_aabb(Aabb::new(-Vector3::ONE * reach, Vector3::ONE * reach * 2.));
     strip.set_cast_shadows_setting(ShadowCastingSetting::OFF);
     node.add_child(&strip);
+    if !body {
+        let mut core = godot::classes::SphereMesh::new_gd();
+        core.set_radius(radius as f32 * 0.34);
+        core.set_height(radius as f32 * 0.68);
+        let shader = script
+            .get("_core_shader")
+            .try_to::<Gd<Shader>>()
+            .unwrap_or_else(|_| {
+                let mut shader = Shader::new_gd();
+                shader.set_code(&script.get_script_constant_map().at("CORE").stringify());
+                script.set("_core_shader", &shader.to_variant());
+                shader
+            });
+        let mut material = ShaderMaterial::new_gd();
+        material.set_shader(&shader);
+        material.set_shader_parameter("noise", &super::noise().to_variant());
+        core.set_material(&material);
+        let mut mesh = godot::classes::MeshInstance3D::new_alloc();
+        mesh.set_mesh(&core);
+        mesh.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        node.add_child(&mesh);
+    }
     super::lamp(
         &mut node,
         Vector3::UP * height as f32 * 0.6,
-        5.,
+        if body { 5. } else { radius as f32 * 5. },
         Color::from_rgb(0.55, 0.7, 1.),
         1.,
     );
     Some(node)
+}
+
+pub(crate) fn strike(
+    mut parent: Gd<godot::classes::Node>,
+    from: Vector3,
+    to: Vector3,
+    seconds: f64,
+) {
+    let side = (to - from).cross(Vector3::UP).normalized_or_zero();
+    for (width, colour) in [
+        (0.09f64, Color::from_rgba(0.35, 0.55, 1., 0.5)),
+        (0.025, Color::from_rgb(0.92, 0.96, 1.)),
+    ] {
+        let mut last = from;
+        for i in 1..=6 {
+            let end = if i == 6 {
+                to
+            } else {
+                let jitter = side * godot::global::randf_range(-0.3, 0.3) as f32
+                    + Vector3::UP * godot::global::randf_range(-0.3, 0.3) as f32;
+                from.lerp(to, i as f32 / 6.) + jitter
+            };
+            let mut node = Node3D::new_alloc();
+            node.set_as_top_level(true);
+            parent.add_child(&node);
+            let mut tube = godot::classes::ClassDb::singleton()
+                .instantiate("GSSimFxBeam")
+                .to::<Gd<crate::gs_fx::beam::GSSimFxBeam>>();
+            tube.set("width", &width.to_variant());
+            tube.set("colour", &colour.to_variant());
+            tube.set("lifetime", &seconds.to_variant());
+            node.add_child(&tube);
+            tube.bind_mut().set_ends(last, end);
+            last = end;
+        }
+    }
 }

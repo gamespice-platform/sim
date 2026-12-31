@@ -16,24 +16,21 @@ const PLAGUED: usize = 2;
 /// A survivor this close to the camera is the one looking: nothing is drawn over their eyes.
 const OWN_EYE: f32 = 0.8;
 
-fn loop_sound(view: &Gd<Node3D>, node: &mut Gd<Node3D>, sound: &str, reach: f32, volume: f32) {
-    let Some(script) = view.get_script() else {
-        return;
-    };
-    let path = script.get_path().to_string();
-    let Some((root, _)) = path.rsplit_once("game/") else {
-        return;
-    };
+pub(crate) fn loop_sound(
+    view: &Gd<Node3D>,
+    node: &mut Gd<Node3D>,
+    sound: &str,
+    reach: f32,
+    volume: f32,
+) -> Option<Gd<AudioStreamPlayer3D>> {
+    let path = view.get_script()?.get_path().to_string();
+    let (root, _) = path.rsplit_once("game/")?;
     let file = format!("{root}sounds/box/{sound}.ogg");
-    let Ok(source) = godot::tools::try_load::<AudioStreamOggVorbis>(&file) else {
-        return;
-    };
-    let Some(mut stream) = source
-        .duplicate()
-        .and_then(|stream| stream.try_cast::<AudioStreamOggVorbis>().ok())
-    else {
-        return;
-    };
+    let source = godot::tools::try_load::<AudioStreamOggVorbis>(&file).ok()?;
+    let mut stream = source
+        .duplicate()?
+        .try_cast::<AudioStreamOggVorbis>()
+        .ok()?;
     stream.set_loop(true);
     let mut audio = AudioStreamPlayer3D::new_alloc();
     audio.set_stream(&stream);
@@ -43,6 +40,7 @@ fn loop_sound(view: &Gd<Node3D>, node: &mut Gd<Node3D>, sound: &str, reach: f32,
     audio.set_unit_size(reach * 0.15);
     audio.set_autoplay(true);
     node.add_child(&audio);
+    Some(audio)
 }
 
 fn dress(view: &Gd<Node3D>, status: usize) -> Option<Gd<Node3D>> {
@@ -99,7 +97,7 @@ impl GSSimZzWorn {
     }
 
     #[func]
-    fn ride(&mut self, node: Gd<Node3D>, game: Gd<Object>, side: i64) {
+    pub(crate) fn ride(&mut self, node: Gd<Node3D>, game: Gd<Object>, side: i64) {
         crate::calls::hit("GSSimZzWorn.ride");
         let from = node.get_global_position();
         let mut nearest = None;

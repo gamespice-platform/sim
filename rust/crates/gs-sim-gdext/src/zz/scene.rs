@@ -376,7 +376,7 @@ impl GSSimZombieScene {
 
     /// Spreads the `Pool` under hazard [param node] to [param radius] over its first second.
     #[func]
-    fn grow(&mut self, id: i64, node: Gd<Node3D>, radius: f64) {
+    pub(crate) fn grow(&mut self, id: i64, node: Gd<Node3D>, radius: f64) {
         crate::calls::hit("GSSimZombieScene.grow");
         self.pools.retain(|p| p.id != id);
         if let Some(pool) = node.try_get_node_as::<Node3D>("Pool") {
@@ -390,7 +390,7 @@ impl GSSimZombieScene {
     }
 
     #[func]
-    fn settle(&mut self, id: i64) {
+    pub(crate) fn settle(&mut self, id: i64) {
         crate::calls::hit("GSSimZombieScene.settle");
         self.pools.retain(|p| p.id != id);
     }
