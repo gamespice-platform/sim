@@ -40,6 +40,51 @@ static GAMES: [Stock; 4] = [
     Stock::new("ph_game.gd", STEPS),
 ];
 
+/// Smash Copter's stats, filed here unless a class above writes the hook.
+#[cfg(feature = "rank")]
+static STATS: Stock = Stock::new("sc_progress.gd", &["report_shot", "report_damage"]);
+
+/// The feed a stock Smash Copter progress files hook `bit` in. `None`: the script has to be asked.
+#[cfg(feature = "rank")]
+fn filed(progress: &Obj, bit: u32) -> Option<Option<Gd<crate::stat_feed::GSSimStatFeed>>> {
+    if !STATS.extends(progress) || STATS.own(progress) & bit != 0 {
+        return None;
+    }
+    if progress.get("stats").is_nil() {
+        return Some(None);
+    }
+    let feed = progress.get("feed").try_to::<Obj>().ok();
+    Some(feed.and_then(|feed| feed.get("native").try_to().ok()))
+}
+
+/// Tells [param progress] of a shot. Answers whether it counts by the shot at all.
+fn tell_shot(k: &Names, progress: &mut Obj, shot: &Obj) -> bool {
+    #[cfg(feature = "rank")]
+    if let Some(native) = filed(progress, 1) {
+        if let Some(native) = native {
+            crate::stat_feed::GSSimStatFeed::walls_of(native, shot.to_variant());
+        }
+        return true;
+    }
+    let counts = progress.has_method(&k.report_shot);
+    if counts {
+        progress.call(&k.report_shot, &[shot.to_variant()]);
+    }
+    counts
+}
+
+fn tell_damage(k: &Names, progress: &mut Obj, damage: &Obj) {
+    #[cfg(feature = "rank")]
+    if let Some(native) = filed(progress, 1 << 1) {
+        if let Some(native) = native {
+            crate::stat_feed::GSSimStatFeed::penetration_of(native.clone(), damage.to_variant());
+            crate::stat_feed::GSSimStatFeed::zone_of(native, damage.to_variant());
+        }
+        return;
+    }
+    progress.call(&k.report_damage, &[damage.to_variant()]);
+}
+
 names!(Names {
     _hands,
     _prop_damage,
@@ -601,13 +646,9 @@ fn told(k: &Names, game: &Obj, shooter: &Obj, shot: &Obj) {
         return;
     }
     let mut progress = alive::<Object>(game, &k.progress);
-    let by_shot = progress.as_mut().is_some_and(|progress| {
-        let counts = progress.has_method(&k.report_shot);
-        if counts {
-            progress.call(&k.report_shot, &[shot.to_variant()]);
-        }
-        counts
-    });
+    let by_shot = progress
+        .as_mut()
+        .is_some_and(|progress| tell_shot(k, progress, shot));
     let own = read::<i64>(shooter, &k.entity_id);
     for damage in read_array(shot, &k.damages).iter_shared() {
         let Some(damage) = object(&damage) else {
@@ -622,7 +663,7 @@ fn told(k: &Names, game: &Obj, shooter: &Obj, shot: &Obj) {
         }
         if let Some(progress) = progress.as_mut() {
             if by_shot {
-                progress.call(&k.report_damage, &[damage.to_variant()]);
+                tell_damage(k, progress, &damage);
             } else if let Some(mut entities) = alive::<Object>(game, &k.entities) {
                 let id = entities.call(&k.key_for_id, &[victim.to_variant()]);
                 if read_dict(game, &k.players).contains_key(&id) {

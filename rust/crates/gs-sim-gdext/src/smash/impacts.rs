@@ -4,7 +4,7 @@ use super::game::{GAME, Obj, flag, int};
 use crate::copter::GSSimCopter;
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
-use godot::builtin::AnyArray;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{CollisionShape3D, Node};
 use godot::prelude::*;
 
@@ -21,6 +21,10 @@ static FIELD: Stock = Stock::new(
         "_park_pillar",
     ],
 );
+
+static PROGRESS: Stock = Stock::new("sc_progress.gd", &["on_platform_struck"]);
+/// `ScPlatforms.Impact.WOBBLE`.
+const WOBBLE: i64 = 1;
 
 fn support(deck: &mut Obj, arm: Vector2, impulse: f64, config: &Obj) {
     let inertia = num(config, "platform_inertia");
@@ -344,6 +348,33 @@ fn blast(game: &mut Obj, at: Vector3, radius: f64, amount: f64, force: f64, by: 
     }
 }
 
+/// Something landed on a platform and only leaned it: everybody on it that it missed has dodged it.
+fn dodged(progress: &mut Obj, index: i64, at: Vector3) {
+    let radius = num(progress, "hurt_radius");
+    let mut missed: Vec<Variant> = Vec::new();
+    for (id, player) in progress.get("players").to::<AnyDictionary>().iter_shared() {
+        let Ok(player) = player.try_to::<Obj>() else {
+            continue;
+        };
+        if !super::world::alive(&player)
+            || flag(&player, "riding")
+            || int(&player, "standing_on") != index
+        {
+            continue;
+        }
+        let Some(state) = obj(&player, "controller").and_then(|c| obj(&c, "state")) else {
+            continue;
+        };
+        let offset = state.get("position").to::<Vector3>() + Vector3::UP * 0.9 - at;
+        if f64::from(offset.length()) > radius {
+            missed.push(id);
+        }
+    }
+    for id in missed {
+        progress.call("record", &[id, StringName::from("sc.props_dodged").to_variant()]);
+    }
+}
+
 #[godot_api(secondary)]
 impl GSSimCopter {
     #[func]
@@ -434,9 +465,30 @@ impl GSSimCopter {
     #[func]
     fn platform_struck(&self, index: i64, at: Vector3, impulse: f64, outcome: i64, mut game: Obj) {
         if let Some(mut progress) = obj(&game, "progress") {
-            progress.call("on_platform_struck", vslice![index, at, outcome]);
+            if !PROGRESS.extends(&progress) || PROGRESS.own(&progress) & 1 != 0 {
+                if progress.has_method("on_platform_struck") {
+                    progress.call("on_platform_struck", vslice![index, at, outcome]);
+                }
+            } else if outcome == WOBBLE {
+                dodged(&mut progress, index, at);
+            }
         }
         game.emit_signal("platform_struck", vslice![index, at, impulse, outcome]);
+    }
+    /// `ScGame._kill_by_fall`.
+    #[func]
+    fn kill_by_fall(game: Obj, player: Obj, at: Vector3) {
+        super::world::fell(&game, &player, at)
+    }
+    /// The damage resolver's `adjust`, bound to the game.
+    #[func]
+    fn harm_gate(mut damage: Obj, mut game: Obj) {
+        super::world::harm_gate(&mut damage, &mut game)
+    }
+    /// The damage resolver's `team_of`, bound to the game.
+    #[func]
+    fn side_of(entity: i64, mut game: Obj) -> i64 {
+        super::world::side_of(entity, &mut game)
     }
     #[func]
     fn report_impact(mut field: Obj, index: i64, kilos: f64, speed: f64, at: Vector3) -> i64 {

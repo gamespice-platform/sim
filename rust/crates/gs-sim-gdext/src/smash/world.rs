@@ -362,6 +362,65 @@ pub(super) fn landings(game: &mut Obj, delta: f64) {
     }
 }
 
+pub(super) fn fell(game: &Obj, player: &Obj, at: Vector3) {
+    if let Some(health) = obj(player, "health") {
+        damage(game, player, num(&health, "max_health") * 4.0, at, "fell");
+    }
+}
+
+/// `ScGame.can_be_harmed`, its own or the module's gate.
+fn harmable(game: &mut Obj, id: &Variant) -> bool {
+    if GAME.own(game) & (1 << 18) != 0 {
+        return game
+            .call("can_be_harmed", std::slice::from_ref(id))
+            .booleanize();
+    }
+    game.get("harm_gate")
+        .try_to::<Callable>()
+        .ok()
+        .is_none_or(|gate| !gate.is_valid() || gate.call(std::slice::from_ref(id)).booleanize())
+}
+
+fn key_of(game: &Obj, entity: i64) -> Variant {
+    obj(game, "entities").map_or_else(
+        || StringName::default().to_variant(),
+        |mut table| crate::gs_entity::key_for_id(&mut table, entity).to_variant(),
+    )
+}
+
+/// The damage resolver's `adjust`: a seat behind its loading cover is not hurt, an admin's word passes.
+pub(super) fn harm_gate(damage: &mut Obj, game: &mut Obj) {
+    let admin = damage
+        .get("context")
+        .try_to::<AnyDictionary>()
+        .ok()
+        .and_then(|context| context.get(&"admin".to_variant()))
+        .is_some_and(|admin| admin.booleanize());
+    if admin {
+        return;
+    }
+    let id = key_of(game, int(damage, "victim"));
+    if !harmable(game, &id) {
+        damage.call("refuse", vslice!["still loading"]);
+    }
+}
+
+/// The damage resolver's `team_of`: the side an entity is on, 0 for none.
+pub(super) fn side_of(entity: i64, game: &mut Obj) -> i64 {
+    let id = key_of(game, entity);
+    if GAME.own(game) & (1 << 29) != 0 {
+        return game
+            .call("team_of", &[id])
+            .try_to_relaxed()
+            .unwrap_or_default();
+    }
+    game.get("sides")
+        .to::<AnyDictionary>()
+        .get(&id)
+        .and_then(|side| side.try_to_relaxed().ok())
+        .unwrap_or_default()
+}
+
 fn damage(game: &Obj, player: &Obj, amount: f64, point: Vector3, why: &str) {
     let Some(mut combat) = obj(game, "combat") else {
         return;
@@ -456,16 +515,7 @@ pub(super) fn falls(game: &mut Obj) {
         if !alive(&player) {
             continue;
         }
-        let allowed = if own & (1 << 18) != 0 {
-            game.call("can_be_harmed", std::slice::from_ref(&id))
-                .booleanize()
-        } else {
-            game.get("harm_gate")
-                .try_to::<Callable>()
-                .ok()
-                .is_none_or(|gate| !gate.is_valid() || gate.call(&[id]).booleanize())
-        };
-        if !allowed {
+        if !harmable(game, &id) {
             continue;
         }
         let at = if flag(&player, "riding") {
@@ -489,8 +539,8 @@ pub(super) fn falls(game: &mut Obj) {
         };
         if own & (1 << 19) != 0 {
             game.call("_kill_by_fall", vslice![player, at]);
-        } else if let Some(health) = obj(&player, "health") {
-            damage(game, &player, num(&health, "max_health") * 4.0, at, "fell");
+        } else {
+            fell(game, &player, at);
         }
     }
 }

@@ -43,6 +43,7 @@ pub(crate) static GAME: Stock = Stock::new(
         "flashlight_conf",
         "tick_once",
         "delta_for_tick",
+        "team_of",
     ],
 );
 

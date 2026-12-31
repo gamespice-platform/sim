@@ -192,6 +192,57 @@ impl GSSimCopter {
 
 #[godot_api]
 impl GSSimCopter {
+    /// `ScCopter._drive`: the chassis' own numbers read, the machine flown, and the script told only when it reaches or
+    /// leaves its ceiling, or goes over or rights itself.
+    #[func]
+    fn drive_chassis(&self, mut chassis: Gd<Object>, command: Gd<Object>, delta: f64) {
+        if delta <= 0.0 {
+            return;
+        }
+        let Ok(mut vehicle) = chassis.get("vehicle").try_to::<Gd<Object>>() else {
+            return;
+        };
+        let Ok(body) = vehicle.call("body", &[]).try_to::<Gd<RigidBody3D>>() else {
+            return;
+        };
+        let Ok(tunables) = chassis.get("tunables").try_to::<Gd<Object>>() else {
+            return;
+        };
+        let number = |of: &Gd<Object>, key: &str| -> f64 {
+            of.get(key).try_to_relaxed().unwrap_or_default()
+        };
+        let meta = vehicle.get("meta").to::<AnyDictionary>();
+        let cyclic = meta
+            .get(&StringName::from("cyclic").to_variant())
+            .and_then(|v| v.try_to::<Vector2>().ok())
+            .unwrap_or_default();
+        let ceiling = meta
+            .get(&StringName::from("ceiling").to_variant())
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
+            .unwrap_or_default();
+        let flew = self.fly(
+            body,
+            number(&command, "throttle"),
+            number(&command, "brake"),
+            cyclic,
+            number(&chassis, "steering"),
+            number(&chassis, "lift_ratio"),
+            number(&chassis, "gravity"),
+            number(&chassis, "_top_speed"),
+            ceiling,
+            number(&tunables, "engine_force"),
+            delta,
+        );
+        let over = flew & 1 != 0;
+        if over != chassis.get("_at_ceiling").booleanize() {
+            chassis.call("_note_ceiling", vslice![over, ceiling]);
+        }
+        let inverted = flew & 2 != 0;
+        if inverted != chassis.get("_inverted").booleanize() {
+            chassis.call("_note_inverted", vslice![inverted]);
+        }
+    }
+
     /// One tick of a machine: every force and torque of `ScCopter._drive`, applied in its order. Answers 1 for over its
     /// ceiling plus 2 for on its back; the script tells the edges.
     #[func]
