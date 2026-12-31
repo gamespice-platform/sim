@@ -451,7 +451,7 @@ impl GSSimFlights {
     /// [method add] for a projectile with its spawn: a mine is laid facing the way it was thrown, and a shooter's held
     /// lock guides it. Reads `id`, `owner_entity`, `gravity_scale`, `velocity` and `origin` of [param spawn].
     #[func]
-    fn add_spawn(
+    pub(crate) fn add_spawn(
         &mut self,
         id: i64,
         position: Vector3,
@@ -542,7 +542,7 @@ impl GSSimFlights {
 
     /// The table of players that trip mines.
     #[func]
-    fn set_trip_state(&mut self, players: Option<Gd<GSSimPlayerState>>) {
+    pub(crate) fn set_trip_state(&mut self, players: Option<Gd<GSSimPlayerState>>) {
         crate::calls::hit("GSSimFlights.set_trip_state");
         self.players = players;
     }
@@ -557,7 +557,7 @@ impl GSSimFlights {
 
     /// [param owner]'s launcher is locked on [param mark] from now; `null` lets it go.
     #[func]
-    fn hold(&mut self, owner: i64, mark: Option<Gd<Node3D>>) {
+    pub(crate) fn hold(&mut self, owner: i64, mark: Option<Gd<Node3D>>) {
         crate::calls::hit("GSSimFlights.hold");
         self.locks.retain(|l| l.0 != owner);
         if let Some(mark) = mark {
@@ -566,7 +566,7 @@ impl GSSimFlights {
     }
 
     #[func]
-    fn remove(&mut self, id: i64) {
+    pub(crate) fn remove(&mut self, id: i64) {
         crate::calls::hit("GSSimFlights.remove");
         self.rows.retain(|r| r.id != id);
     }
@@ -586,20 +586,20 @@ impl GSSimFlights {
     }
 
     #[func]
-    fn velocity_of(&self, id: i64) -> Vector3 {
+    pub(crate) fn velocity_of(&self, id: i64) -> Vector3 {
         crate::calls::hit("GSSimFlights.velocity_of");
         self.row(id)
             .map_or(Vector3::ZERO, |r| vector(r.flight.velocity))
     }
 
     #[func]
-    fn age_of(&self, id: i64) -> i64 {
+    pub(crate) fn age_of(&self, id: i64) -> i64 {
         crate::calls::hit("GSSimFlights.age_of");
         self.row(id).map_or(0, |r| r.flight.age)
     }
 
     #[func]
-    fn set_position(&mut self, id: i64, position: Vector3) {
+    pub(crate) fn set_position(&mut self, id: i64, position: Vector3) {
         crate::calls::hit("GSSimFlights.set_position");
         if let Some(r) = self.row_mut(id) {
             r.flight.position = v3(position);
@@ -636,7 +636,7 @@ impl GSSimFlights {
 
     /// This one bounces off the world, or with [param sticks] stops on it, in [method tick] while it has a fuse.
     #[func]
-    fn set_touch(&mut self, id: i64, radius: f64, sticks: bool) {
+    pub(crate) fn set_touch(&mut self, id: i64, radius: f64, sticks: bool) {
         crate::calls::hit("GSSimFlights.set_touch");
         if let Some(r) = self.row_mut(id) {
             r.touch = Some((radius, sticks));
@@ -681,13 +681,13 @@ impl GSSimFlights {
     }
 
     #[func]
-    fn bounces_of(&self, id: i64) -> i64 {
+    pub(crate) fn bounces_of(&self, id: i64) -> i64 {
         crate::calls::hit("GSSimFlights.bounces_of");
         self.row(id).map_or(0, |r| r.flight.bounces)
     }
 
     #[func]
-    fn is_resting(&self, id: i64) -> bool {
+    pub(crate) fn is_resting(&self, id: i64) -> bool {
         crate::calls::hit("GSSimFlights.is_resting");
         self.row(id).is_some_and(|r| r.flight.resting)
     }
@@ -704,7 +704,7 @@ impl GSSimFlights {
 
     /// The body it is stuck to; null on the world, or once that body is gone.
     #[func]
-    fn stuck_to(&self, id: i64) -> Option<Gd<Node3D>> {
+    pub(crate) fn stuck_to(&self, id: i64) -> Option<Gd<Node3D>> {
         crate::calls::hit("GSSimFlights.stuck_to");
         let (body, _) = self.row(id)?.on.as_ref()?;
         body.is_instance_valid().then(|| body.clone())
@@ -712,7 +712,7 @@ impl GSSimFlights {
 
     /// Where on [method stuck_to] it is, from that body's origin.
     #[func]
-    fn stuck_offset(&self, id: i64) -> Vector3 {
+    pub(crate) fn stuck_offset(&self, id: i64) -> Vector3 {
         crate::calls::hit("GSSimFlights.stuck_offset");
         self.row(id)
             .and_then(|r| r.on.as_ref())
@@ -737,7 +737,7 @@ impl GSSimFlights {
     /// The hitbox sets this one was launched inside and passes through until it has left each; [param all] is for the
     /// whole flight.
     #[func]
-    fn set_passing(&mut self, id: i64, sets: AnyArray, all: bool) {
+    pub(crate) fn set_passing(&mut self, id: i64, sets: AnyArray, all: bool) {
         crate::calls::hit("GSSimFlights.set_passing");
         if let Some(r) = self.row_mut(id) {
             r.passing.sets = sets

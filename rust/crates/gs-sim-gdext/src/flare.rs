@@ -11,7 +11,14 @@ impl GSSimFlights {
     /// Lights a flare under `parent`, `height` over `at`, which sinks to `end_height` over `seconds` and frees itself.
     /// Nothing on a headless process.
     #[func]
-    fn flare(&self, mut parent: Gd<Node>, at: Vector3, height: f32, end_height: f32, seconds: f64) {
+    pub(crate) fn flare(
+        &self,
+        mut parent: Gd<Node>,
+        at: Vector3,
+        height: f32,
+        end_height: f32,
+        seconds: f64,
+    ) {
         crate::calls::hit("GSSimFlights.flare");
         if DisplayServer::singleton().get_name() == "headless" {
             return;

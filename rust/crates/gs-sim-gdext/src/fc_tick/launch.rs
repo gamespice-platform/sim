@@ -1,6 +1,7 @@
 //! A projectile of Fatal Contact's leaves a weapon: the arm's arc, whom it passes through, and its hand-over to the
 //! flight rows and back (`fc_projectiles.gd`, `Flying`).
 
+use crate::flights::GSSimFlights;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 
@@ -140,26 +141,28 @@ fn enter(flights: &mut Gd<Object>, id: i64, flying: &mut Gd<Object>, spawn: &Gd<
     ]);
     flying.set("position", &position);
     flying.set("velocity", &velocity);
-    let args = [
-        key.clone(),
-        position,
-        velocity,
-        times.to_variant(),
-        spawn.to_variant(),
-        false.to_variant(),
-    ];
-    flights.call("add_spawn", &args);
-    let passes = flying.get("passes");
-    if !passes.call("is_empty", &[]).booleanize() {
-        flights.call(
-            "set_passing",
-            &[key.clone(), passes, flying.get("pass_all")],
-        );
+    let Ok(mut rows) = flights.clone().try_cast::<GSSimFlights>() else {
+        return;
+    };
+    let mut rows = rows.bind_mut();
+    rows.add_spawn(
+        id,
+        vec3(&position),
+        vec3(&velocity),
+        times,
+        spawn.clone(),
+        false,
+    );
+    if let Ok(passes) = flying.get("passes").try_to::<AnyArray>()
+        && !passes.is_empty()
+    {
+        rows.set_passing(id, passes, flying.get("pass_all").booleanize());
     }
     if fuse > 0 && !flying.get("explodes").booleanize() {
-        flights.call(
-            "set_touch",
-            &[key.clone(), spawn.get("radius"), flying.get("sticks")],
+        rows.set_touch(
+            id,
+            float(&spawn.get("radius")),
+            flying.get("sticks").booleanize(),
         );
     }
     flying.set("rows", &flights.to_variant());
@@ -177,15 +180,29 @@ pub(super) fn leave(flying: &mut Gd<Object>) {
         "velocity",
         "age_ticks",
     ];
-    let Some(mut rows) = object(flying, "rows") else {
+    let Some(mut rows) = object(flying, "rows").and_then(|r| r.try_cast::<GSSimFlights>().ok())
+    else {
         return;
     };
-    let flown = FLOWN.map(|field| flying.get(field));
+    let id = int(&flying.get("row_id"));
+    let flown = {
+        let mut rows = rows.bind_mut();
+        let values = [
+            rows.stuck_to(id).to_variant(),
+            rows.stuck_offset(id).to_variant(),
+            rows.is_resting(id).to_variant(),
+            rows.bounces_of(id).to_variant(),
+            rows.position_of(id).to_variant(),
+            rows.velocity_of(id).to_variant(),
+            rows.age_of(id).to_variant(),
+        ];
+        rows.remove(id);
+        values
+    };
     flying.set("rows", &Variant::nil());
     for (field, value) in FLOWN.iter().zip(&flown) {
         flying.set(*field, value);
     }
-    rows.call("remove", &[flying.get("row_id")]);
 }
 
 #[cfg(test)]
@@ -206,4 +223,17 @@ mod tests {
         assert!((out - down).length() < 1e-3);
         assert!(lobbed(Vector3::ZERO, 9.0).is_none());
     }
+}
+
+pub(super) fn position(flying: &Gd<Object>) -> Vector3 {
+    if let Some(rows) = object(flying, "rows").and_then(|r| r.try_cast::<GSSimFlights>().ok()) {
+        return rows.bind().position_of(int(&flying.get("row_id")));
+    }
+    vec3(&flying.get("position"))
+}
+pub(super) fn velocity(flying: &Gd<Object>) -> Vector3 {
+    if let Some(rows) = object(flying, "rows").and_then(|r| r.try_cast::<GSSimFlights>().ok()) {
+        return rows.bind().velocity_of(int(&flying.get("row_id")));
+    }
+    vec3(&flying.get("velocity"))
 }

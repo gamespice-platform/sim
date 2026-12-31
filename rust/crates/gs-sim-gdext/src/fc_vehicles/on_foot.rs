@@ -276,7 +276,7 @@ impl GSSimFcVehicleFoot {
     /// The vehicles a guided launcher can lock onto: `[instance ids, positions]` of every one with nobody of
     /// [param player]'s side aboard, only aircraft with [param flying]. `game` answers `team_of(id)`.
     #[func]
-    fn marks(
+    pub(crate) fn marks(
         mut vehicles: Gd<Object>,
         mut game: Gd<Object>,
         player: i64,
@@ -286,9 +286,16 @@ impl GSSimFcVehicleFoot {
         let mut teams: HashMap<i64, i64> = HashMap::new();
         let mut team = |id: i64| {
             *teams.entry(id).or_insert_with(|| {
-                game.call("team_of", &[id.to_variant()])
-                    .try_to()
-                    .unwrap_or(0)
+                #[cfg(feature = "motor")]
+                {
+                    crate::fc_tick::who::side(&mut game, id)
+                }
+                #[cfg(not(feature = "motor"))]
+                {
+                    game.call("team_of", &[id.to_variant()])
+                        .try_to()
+                        .unwrap_or(0)
+                }
             })
         };
         let side = team(player);

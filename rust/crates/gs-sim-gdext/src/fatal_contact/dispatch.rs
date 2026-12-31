@@ -389,6 +389,14 @@ fn request(mut bridge: Obj, message: Obj) {
                 .and_then(|game| obj(&game, "projectiles"))
                 .and_then(|layer| obj(&layer, "gadgets"))
             {
+                #[cfg(all(feature = "weapon", feature = "net_core", feature = "motor"))]
+                if let Ok(native) = gadgets
+                    .clone()
+                    .try_cast::<crate::fc_tick::gadgets::GSSimFcGadgets>()
+                {
+                    crate::fc_tick::gadgets::GSSimFcGadgets::asked(native, id, reader(&message));
+                    return;
+                }
                 gadgets.call("asked", &[id.to_variant(), script_reader(&message)]);
             }
         }
@@ -529,6 +537,22 @@ fn more(bridge: &mut Obj, message: &Obj) -> bool {
                 return false;
             }
             prop_message(side, reader);
+            true
+        }
+        #[cfg(all(feature = "weapon", feature = "net_core", feature = "motor"))]
+        7..=9 => {
+            let Some(projectiles) = obj(bridge, "game").and_then(|game| obj(&game, "projectiles"))
+            else {
+                return true;
+            };
+            let Some(gadgets) = obj(&projectiles, "gadgets").and_then(|gadgets| {
+                gadgets
+                    .try_cast::<crate::fc_tick::gadgets::GSSimFcGadgets>()
+                    .ok()
+            }) else {
+                return false;
+            };
+            crate::fc_tick::gadgets::GSSimFcGadgets::receive(gadgets, code, reader, projectiles);
             true
         }
         _ => false,

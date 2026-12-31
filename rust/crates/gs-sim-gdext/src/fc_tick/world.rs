@@ -49,7 +49,7 @@ impl GSSimFcWorld {
             else {
                 return;
             };
-            let velocity = vec3(&flying.get("velocity"));
+            let velocity = super::launch::velocity(&flying);
             let direction = if velocity != Vector3::ZERO {
                 velocity.normalized()
             } else {
@@ -99,7 +99,7 @@ impl GSSimFcWorld {
             if eye.is_some() {
                 crate::gs_combat::set_origin(&mut combat, int(&owner), at);
             }
-            combat.call("resolve_shot", &[shot.to_variant()]);
+            crate::gs_combat::resolve::resolve_all(&combat, &varray![shot]);
             if let Some(eye) = eye {
                 crate::gs_combat::set_origin(&mut combat, int(&owner), vec3(&eye));
             }
@@ -116,7 +116,7 @@ impl GSSimFcWorld {
                 ))
             {
                 own.set("tick", &tick);
-                combat.call("apply_damage", &[own.to_variant()]);
+                crate::gs_combat::direct::apply(&mut combat, own);
             }
             // A launcher's missile throws its own shooter (`FcRocketJump` leaves be what it should not push).
             if fuse <= 0
@@ -205,7 +205,7 @@ impl GSSimFcWorld {
         // `_blocked` asks this one: a trace with a script of its own (a map's or a mod's).
         rows.set("_trace", &trace.to_variant());
         let acts = GSSimFlights::fly(
-            flights,
+            flights.clone(),
             delta,
             float(&layer.get("_gravity")),
             damp,
@@ -221,8 +221,8 @@ impl GSSimFcWorld {
                 return;
             };
             if let Some(mut body) = as_object(&flying) {
-                let at = body.get("position");
-                layer.call("_detonate", &[flying.clone(), at]);
+                let at = super::launch::position(&body);
+                detonate(&layer, &body, at);
                 super::launch::leave(&mut body);
             }
             live.to_variant().call("erase", &[flying]);
@@ -263,4 +263,37 @@ impl GSSimFcWorld {
             );
         }
     }
+}
+
+pub(super) fn detonate(layer: &Gd<Object>, body: &Gd<Object>, at: Vector3) {
+    static PROJECTILES: crate::stock::Stock =
+        crate::stock::Stock::new("fc_projectiles.gd", &["_detonate"]);
+    if !PROJECTILES.extends(layer) || PROJECTILES.own(layer) != 0 {
+        layer
+            .clone()
+            .call("_detonate", &[body.to_variant(), at.to_variant()]);
+        return;
+    }
+    let Some(world) =
+        object(layer, "_world").and_then(|world| world.try_cast::<GSSimFcWorld>().ok())
+    else {
+        return;
+    };
+    let (Some(shots), Some(damages), Some(rockets), Some(cook)) = (
+        super::global("GSShot"),
+        super::global("GSDamage"),
+        object(layer, "FcRocketJump"),
+        object(layer, "FcGrenadeCook"),
+    ) else {
+        return;
+    };
+    world.bind().detonate(
+        layer.clone(),
+        body.clone(),
+        at,
+        shots,
+        damages,
+        rockets,
+        float(&cook.get("IN_HAND_DAMAGE")),
+    );
 }

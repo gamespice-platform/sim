@@ -54,7 +54,7 @@ impl GSSimSeeker {
     /// caller leaves out who cannot be seen, or checks the one id it gets back.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn lock(
+    pub(crate) fn lock(
         &mut self,
         shooter: i64,
         from: Vector3,
@@ -87,14 +87,14 @@ impl GSSimSeeker {
 
     /// How far the lock has come, 0 to 1, for the HUD.
     #[func]
-    fn progress(&self, shooter: i64, need: i64) -> f64 {
+    pub(crate) fn progress(&self, shooter: i64, need: i64) -> f64 {
         crate::calls::hit("GSSimSeeker.progress");
         let ticks = self.locks.get(&shooter).map_or(0, |l| l.ticks);
         (ticks as f64 / need.max(1) as f64).min(1.0)
     }
 
     #[func]
-    fn forget(&mut self, shooter: i64) {
+    pub(crate) fn forget(&mut self, shooter: i64) {
         crate::calls::hit("GSSimSeeker.forget");
         self.locks.remove(&shooter);
     }

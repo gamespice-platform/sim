@@ -27,6 +27,8 @@ pub(crate) mod feet;
 mod flags;
 pub(crate) mod fleet;
 mod follow;
+#[cfg(all(feature = "weapon", feature = "net_core"))]
+pub(crate) mod gadgets;
 mod game;
 pub(crate) mod glow;
 pub(crate) mod gun_turn;
