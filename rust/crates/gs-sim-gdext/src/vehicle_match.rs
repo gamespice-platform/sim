@@ -244,7 +244,7 @@ impl GSSimVehicleMatch {
         }
     }
 
-    fn cast_all(
+    pub(crate) fn cast_all(
         &mut self,
         mut space: Gd<PhysicsDirectSpaceState3D>,
         shots: AnyArray,

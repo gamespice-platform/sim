@@ -133,14 +133,7 @@ impl GSSimFcTickVehicles {
         }
         if let Ok(gone) = lost.at(0).try_to::<AnyArray>() {
             for instance in gone.iter_shared() {
-                spawner.call(
-                    "damage",
-                    &[
-                        instance,
-                        100000.0_f64.to_variant(),
-                        StringName::from("0").to_variant(),
-                    ],
-                );
+                crate::vehicle_fleet::damage(&mut spawner, int(&instance), 100000.0, "0".into());
             }
         }
         if let Ok(fallen) = lost.at(1).try_to::<AnyArray>() {

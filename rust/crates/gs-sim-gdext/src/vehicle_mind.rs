@@ -45,6 +45,7 @@ static INSTANCE: Stock = Stock::new(
         "driver",
         "is_empty",
         "is_seat_taken",
+        "is_destructible",
     ],
 );
 const IS_ALIVE: u32 = 1;
@@ -657,4 +658,12 @@ pub(crate) fn board(
         }
     }
     best
+}
+
+pub(crate) fn destructible(vehicle: &mut Gd<Object>) -> bool {
+    if !INSTANCE.extends(vehicle) || INSTANCE.own(vehicle) & 128 != 0 {
+        return vehicle.call("is_destructible", &[]).booleanize();
+    }
+    held::<Object>(vehicle, &"def".into())
+        .is_some_and(|def| number(&def, &"max_health".into()) > 0.0)
 }

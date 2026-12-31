@@ -19,7 +19,7 @@ use crate::stock::Stock;
 use crate::vehicle::{GSSimVehicleRig, Names, STRIDE, motion, number};
 
 /// A spawner of a game's own may tick its vehicles itself.
-static SPAWNER: Stock = Stock::new("gs_vehicle_spawner.gd", &["tick"]);
+static SPAWNER: Stock = Stock::new("gs_vehicle_spawner.gd", &["tick", "damage"]);
 
 names!(SpawnerKeys {
     authoritative,
@@ -42,7 +42,7 @@ thread_local! {
 
 /// `GSVehicleSpawner.tick` for gs-sim's own game ticks.
 pub(crate) fn spawner_tick(spawner: &mut Gd<Object>, delta: f64) {
-    if SPAWNER.own(spawner) != 0 {
+    if SPAWNER.own(spawner) & 1 != 0 {
         spawner.call("tick", &[delta.to_variant()]);
         return;
     }
@@ -715,5 +715,33 @@ impl GSSimVehicleWreckClock {
                 }
             });
         distress(off.chain(worn))
+    }
+}
+
+/// Apply a hit to a live hull. Destruction is a lifecycle transition and may remove the vehicle.
+pub(crate) fn damage(spawner: &mut Gd<Object>, id: i64, amount: f64, by: StringName) {
+    if !SPAWNER.extends(spawner) || SPAWNER.own(spawner) & 2 != 0 {
+        spawner.call(
+            "damage",
+            &[id.to_variant(), amount.to_variant(), by.to_variant()],
+        );
+        return;
+    }
+    if !spawner.get("authoritative").booleanize() || amount <= 0.0 {
+        return;
+    }
+    let Some(mut vehicle) = read_dict(spawner, &"_vehicles".into())
+        .get(id)
+        .and_then(|v| v.try_to::<Gd<Object>>().ok())
+    else {
+        return;
+    };
+    if !crate::vehicle_people::lives(&vehicle) || !crate::vehicle_mind::destructible(&mut vehicle) {
+        return;
+    }
+    let health = (number(&vehicle, &"health".into()) - amount).max(0.0);
+    vehicle.set("health", &health.to_variant());
+    if health <= 0.0 {
+        spawner.call("destroy", &[id.to_variant(), by.to_variant()]);
     }
 }
