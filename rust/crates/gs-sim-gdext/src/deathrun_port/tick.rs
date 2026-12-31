@@ -200,7 +200,7 @@ impl GSSimDeathrunTick {
 
     /// Everybody's feet by id, for the hulls a mover's screen drew.
     #[func]
-    fn feet(&self, players: AnyDictionary) -> VarDictionary {
+    pub(crate) fn feet(&self, players: AnyDictionary) -> VarDictionary {
         crate::calls::hit("GSSimDeathrunTick.feet");
         let mut feet = VarDictionary::new();
         for (id, player) in players.iter_shared() {

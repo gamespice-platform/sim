@@ -35,7 +35,7 @@ pub(crate) fn outgoing(bridge: &Obj, peer: i64, payload: PackedByteArray, delive
         Route::Request
     };
 
-    #[cfg(all(feature = "net_core", feature = "net_bits", feature = "snapshot"))]
+    #[cfg(all(feature="net_core",feature="net_bits",feature="snapshot",feature="coin_grab"))]
     if super::template::send(&mut link, route, peer, &payload) {
         return;
     }
@@ -43,7 +43,7 @@ pub(crate) fn outgoing(bridge: &Obj, peer: i64, payload: PackedByteArray, delive
 }
 
 fn hooks(bridge: &Obj) -> Option<u32> {
-    #[cfg(all(feature = "net_core", feature = "net_bits", feature = "snapshot"))]
+    #[cfg(all(feature="net_core",feature="net_bits",feature="snapshot",feature="coin_grab"))]
     if super::template::BRIDGE.extends(bridge) {
         return Some(super::template::BRIDGE.own(bridge));
     }

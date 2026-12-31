@@ -21,6 +21,17 @@ static PACKED: Stock = Stock::new(
         "_neutralise",
     ],
 );
+static TPL: Stock = Stock::new(
+    "tpl_command.gd",
+    &[
+        "_write",
+        "_read",
+        "_wire_layout",
+        "_wire_names",
+        "_neutralise",
+        "_sanitise",
+    ],
+);
 static LM: Stock = Stock::new(
     "lm_net_command.gd",
     &[
@@ -177,6 +188,12 @@ pub(crate) fn packs(input: &Obj) -> bool {
 /// The movement command followed by the weapon, lag bracket and target tuples.
 #[cfg(feature = "net_bits")]
 pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArray)> {
+    if TPL.extends(input) && TPL.own(input) & 14 == 0 {
+        return Some((
+            PackedFloat64Array::from([15., 8., -1., 1.]),
+            PackedStringArray::from(&[GString::from("move")][..]),
+        ));
+    }
     if LM.extends(input) && LM.own(input) & 14 == 0 {
         let rows = PackedFloat64Array::from([
             15., 10., -1., 1., 9., 12., 0., 0., 4., 9., -90., 90., 0., 8., 0., 0.,
@@ -330,6 +347,11 @@ pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArr
 }
 
 pub(crate) fn neutralise(input: &mut Obj) -> bool {
+    if TPL.extends(input) && TPL.own(input) & 16 == 0 {
+        input.set("move", &Vector2::ZERO.to_variant());
+        return true;
+    }
+
     #[cfg(all(feature = "motor2d", feature = "grid2d"))]
     if HUNGRY.extends(input)
         && HUNGRY.own(input) & 16 == 0
@@ -486,6 +508,16 @@ pub(crate) fn sanitise(input: &mut Obj, rate: i64) -> bool {
             .clamp(0., 2. / rate.max(1) as f64);
         input.set("delta", &delta.to_variant());
         crate::gs_2d::command::sanitise(&mut command, 1200.);
+        return true;
+    }
+    if TPL.extends(input) && TPL.own(input) & 32 == 0 {
+        let delta = input
+            .get("delta")
+            .to::<f64>()
+            .clamp(0., 2. / rate.max(1) as f64);
+        input.set("delta", &delta.to_variant());
+        let movement = input.get("move").to::<Vector2>();
+        input.set("move", &movement.limit_length(Some(1.0)).to_variant());
         return true;
     }
     if LM.extends(input) && LM.own(input) & 32 == 0 {

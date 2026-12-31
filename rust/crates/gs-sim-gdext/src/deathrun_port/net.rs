@@ -156,6 +156,8 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     events::dispatch(handler, message)
 }
 mod events;
+#[cfg(all(feature = "course", feature = "hull_view"))]
+mod hulls;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimDeathrunNet {
@@ -278,6 +280,11 @@ impl GSSimDeathrunNet {
         game.call("tick_once", &[tick.to_variant()]);
         // Every player's feet after this tick, for the next ticks' rewinds.
         if let Some(mut hulls) = m::held(&game, "hull_view") {
+            #[cfg(all(feature = "course", feature = "hull_view"))]
+            if !hulls::record(&hulls, tick) {
+                hulls.call("record", &[tick.to_variant()]);
+            }
+            #[cfg(not(all(feature = "course", feature = "hull_view")))]
             hulls.call("record", &[tick.to_variant()]);
         }
         // The toys where the physics left them, before the snapshot.
@@ -338,7 +345,13 @@ impl GSSimDeathrunNet {
             let who = mine
                 .as_ref()
                 .map_or_else(Variant::nil, |mine| mine.to_variant());
-            hulls.call("fill", &[packet.to_variant(), tick.to_variant(), who]);
+            #[cfg(all(feature = "course", feature = "hull_view"))]
+            let native = hulls::fill(&hulls, &mut packet, tick, mine.as_ref());
+            #[cfg(not(all(feature = "course", feature = "hull_view")))]
+            let native = false;
+            if !native {
+                hulls.call("fill", &[packet.to_variant(), tick.to_variant(), who]);
+            }
         }
         // Into the local history before predicting: reconciliation replays it.
         if let Some(mut inputs) = m::local_inputs(&mut net) {

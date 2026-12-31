@@ -9,7 +9,7 @@
 //!
 //! Every method takes `&self`: a signal handler may call back into the same object.
 
-mod client;
+pub(crate) mod client;
 
 use std::cell::Cell;
 
@@ -126,10 +126,18 @@ impl GSSimCoinGrab {
         };
         // Asked only of a player touching a coin; a game's override and its gate both answer here.
         let id = who.get(&self.names.id);
-        if !game
+        #[cfg(all(feature = "net_core", feature = "net_bits", feature = "snapshot"))]
+        let allowed = if crate::gs_net::template::game::stock(game) {
+            crate::gs_net::template::game::allowed(game, &id)
+        } else {
+            game.call("can_be_harmed", std::slice::from_ref(&id))
+                .booleanize()
+        };
+        #[cfg(not(all(feature = "net_core", feature = "net_bits", feature = "snapshot")))]
+        let allowed = game
             .call("can_be_harmed", std::slice::from_ref(&id))
-            .booleanize()
-        {
+            .booleanize();
+        if !allowed {
             return -1;
         }
         let value = game
@@ -142,6 +150,13 @@ impl GSSimCoinGrab {
         who.set(&self.names.score, &score.to_variant());
         let collected = game.get("collected").try_to::<i64>().unwrap_or(0);
         game.set("collected", &(collected + 1).to_variant());
+        #[cfg(all(feature = "net_core", feature = "net_bits", feature = "snapshot"))]
+        let spot = if crate::gs_net::template::game::stock(game) {
+            crate::gs_net::template::game::spot(game)
+        } else {
+            game.call("_free_spot", &[]).try_to().unwrap_or_default()
+        };
+        #[cfg(not(all(feature = "net_core", feature = "net_bits", feature = "snapshot")))]
         let Ok(spot) = game.call("_free_spot", &[]).try_to::<Vector2>() else {
             return -1;
         };
@@ -183,7 +198,7 @@ impl GSSimCoinGrab {
 impl GSSimCoinGrab {
     /// Once: the game's speed and radii.
     #[func]
-    fn setup(&self, speed: f64, player_radius: f64, coin_radius: f64) {
+    pub(crate) fn setup(&self, speed: f64, player_radius: f64, coin_radius: f64) {
         crate::calls::hit("GSSimCoinGrab.setup");
         self.speed.set(speed as f32);
         self.player_radius.set(player_radius as f32);
@@ -192,14 +207,20 @@ impl GSSimCoinGrab {
 
     /// Where somebody at `from` ends up after one tick of `intent`, within `walls`.
     #[func]
-    fn step(&self, from: Vector2, intent: Vector2, delta: f64, walls: Vector2) -> Vector2 {
+    pub(crate) fn step(
+        &self,
+        from: Vector2,
+        intent: Vector2,
+        delta: f64,
+        walls: Vector2,
+    ) -> Vector2 {
         crate::calls::hit("GSSimCoinGrab.step");
         self.stepped(from, intent, delta, walls)
     }
 
     /// One tick of one player's movement.
     #[func]
-    fn move_player(&self, mut who: Gd<Object>, delta: f64, walls: Vector2) {
+    pub(crate) fn move_player(&self, mut who: Gd<Object>, delta: f64, walls: Vector2) {
         crate::calls::hit("GSSimCoinGrab.move_player");
         let from = vector(&who, &self.names.position);
         self.move_from(&mut who, from, delta, walls);
@@ -207,21 +228,21 @@ impl GSSimCoinGrab {
 
     /// The first coin `who` touches, on the authority; its index, or -1.
     #[func]
-    fn collect(&self, mut game: Gd<Object>, mut who: Gd<Object>) -> i64 {
+    pub(crate) fn collect(&self, mut game: Gd<Object>, mut who: Gd<Object>) -> i64 {
         crate::calls::hit("GSSimCoinGrab.collect");
         self.grab(&mut game, &mut who)
     }
 
     /// One tick for everybody: move, then collect.
     #[func]
-    fn tick(&self, mut game: Gd<Object>, delta: f64) {
+    pub(crate) fn tick(&self, mut game: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimCoinGrab.tick");
         self.run(&mut game, delta);
     }
 
     /// `GSSimNetPlayerWork.input_by`: one command's intent onto its player.
     #[func]
-    fn input(&self, behaviour: Gd<Object>, input: Gd<Object>) {
+    pub(crate) fn input(&self, behaviour: Gd<Object>, input: Gd<Object>) {
         crate::calls::hit("GSSimCoinGrab.input");
         let Some(mut who) = object(&behaviour, &self.names.player) else {
             return;
@@ -238,7 +259,13 @@ impl GSSimCoinGrab {
     /// predicts its own player from the net values, which hold its prediction or what the server rewound it to;
     /// it never collects, and the score stays the server's.
     #[func]
-    fn simulate(&self, mut behaviour: Gd<Object>, tick: i64, delta: f64, _scale: Variant) {
+    pub(crate) fn simulate(
+        &self,
+        mut behaviour: Gd<Object>,
+        tick: i64,
+        delta: f64,
+        _scale: Variant,
+    ) {
         crate::calls::hit("GSSimCoinGrab.simulate");
         let names = &self.names;
         let (Some(mut who), Some(identity), Some(mut game)) = (

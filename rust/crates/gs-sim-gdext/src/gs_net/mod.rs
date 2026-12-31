@@ -22,6 +22,8 @@ pub(crate) mod game_link;
 pub(crate) mod game_player_work;
 #[cfg(feature = "net_history")]
 pub(crate) mod history_roster;
+#[cfg(all(feature="net_bits",any(feature="deathrun",feature="playlot")))]
+pub(crate) mod hull_samples;
 #[cfg(all(feature = "net_bits", feature = "hunger", feature = "motor2d"))]
 pub(crate) mod hungry;
 #[cfg(feature = "net_bits")]
@@ -55,3 +57,11 @@ mod seat_behaviour;
 pub(crate) mod server_roster;
 #[cfg(feature = "vehicle")]
 pub(crate) mod vehicle;
+
+#[cfg(all(
+    feature = "net_core",
+    feature = "net_bits",
+    feature = "snapshot",
+    feature = "coin_grab"
+))]
+pub(crate) mod template;

@@ -717,6 +717,16 @@ impl Direct {
 
     /// Whether `behaviour` names its work, which then took `input`.
     pub(crate) fn apply_input(&self, behaviour: &Gd<Object>, input: &Variant, tick: i64) -> bool {
+        #[cfg(all(
+            feature = "net_core",
+            feature = "net_bits",
+            feature = "snapshot",
+            feature = "coin_grab"
+        ))]
+        if super::template::movement(behaviour, input) {
+            return true;
+        }
+
         let Some(work) = self.work(behaviour) else {
             return BEHAVIOUR.extends(behaviour) && BEHAVIOUR.own(behaviour) & 1 == 0;
         };
@@ -728,6 +738,16 @@ impl Direct {
 
     /// Whether `behaviour` names its work, which then ran `tick`. On the authority a game is ticked once per pass.
     pub(crate) fn simulate(&mut self, behaviour: &Gd<Object>, tick: i64, delta: f64) -> bool {
+        #[cfg(all(
+            feature = "net_core",
+            feature = "net_bits",
+            feature = "snapshot",
+            feature = "coin_grab"
+        ))]
+        if super::template::simulate(behaviour, delta) {
+            return true;
+        }
+
         let Some(work) = self.work(behaviour) else {
             #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
             if super::hungry::match_tick(behaviour, tick) {

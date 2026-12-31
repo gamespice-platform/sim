@@ -115,11 +115,11 @@ impl GSSimCoinClient {
     /// Where the player wants to go, length 0..1: the `steer` hook, keys, or a finger (or a held mouse button).
     /// Zero while the platform blocks input, before the hook.
     #[func]
-    fn intent(&self, client: Gd<Object>, player_radius: f64) -> Vector2 {
+    pub(crate) fn intent(&self, client: Gd<Object>, player_radius: f64) -> Vector2 {
         crate::calls::hit("GSSimCoinClient.intent");
         KEYS.with(|keys| {
             if let Some(mut platform) = alive::<Object>(&client, &keys.platform)
-                && platform.call("is_input_blocked", &[]).booleanize()
+                && crate::game_frame::GSSimGameFrame::blocks(&mut platform)
             {
                 return Vector2::ZERO;
             }
@@ -144,14 +144,20 @@ impl GSSimCoinClient {
                 return Vector2::ZERO;
             };
             let local = client.get(&keys.local_id);
-            let Ok(me) = game.call("player", &[local]).try_to::<Gd<Object>>() else {
+            let Some(me) = game
+                .get("players")
+                .to::<VarDictionary>()
+                .get(&local)
+                .and_then(|v| v.try_to::<Gd<Object>>().ok())
+            else {
                 return Vector2::ZERO;
             };
             let touch = client.get(&keys.touch_at);
-            let target: Vector2 = view
-                .call("to_arena", &[touch])
-                .try_to()
-                .unwrap_or(Vector2::ZERO);
+            let target = if let Ok(node) = view.clone().try_cast::<Node2D>() {
+                (touch.to::<Vector2>() - node.get_position()) / node.get_scale().x
+            } else {
+                view.call("to_arena", &[touch]).try_to().unwrap_or_default()
+            };
             // Read again: `to_arena` ran script.
             let toward = target - read::<Vector2>(&me, &keys.position);
             if toward.length() > player_radius as f32 * 0.5 {
@@ -261,7 +267,12 @@ impl GSSimCoinClient {
 
     /// Where to draw `who`, `alpha` of the way through its last tick.
     #[func]
-    fn drawn_position(&self, who: Gd<Object>, alpha: f64, player_radius: f64) -> Vector2 {
+    pub(crate) fn drawn_position(
+        &self,
+        who: Gd<Object>,
+        alpha: f64,
+        player_radius: f64,
+    ) -> Vector2 {
         crate::calls::hit("GSSimCoinClient.drawn_position");
         KEYS.with(|keys| drawn_at(&who, keys, alpha as f32, player_radius as f32))
     }
@@ -275,13 +286,13 @@ impl GSSimCoinClient {
 
     /// How far through its tick a frame drawn now is: the clock's `render_alpha`, else the engine's fraction.
     #[func]
-    fn frame_alpha(&self, render_clock: Variant) -> f64 {
+    pub(crate) fn frame_alpha(&self, render_clock: Variant) -> f64 {
         crate::calls::hit("GSSimCoinClient.frame_alpha");
         if let Ok(mut clock) = render_clock.try_to::<Gd<Object>>()
             && clock.is_instance_valid()
             && clock.has_method("render_alpha")
         {
-            return clock.call("render_alpha", &[]).try_to().unwrap_or(0.0);
+            return crate::net_clock_frame::render_alpha(&clock, -1., -1.);
         }
         Engine::singleton()
             .get_physics_interpolation_fraction()
@@ -291,7 +302,7 @@ impl GSSimCoinClient {
     /// Once a frame: scales the largest arena to the window, letterboxed, centres the one being played in it,
     /// and asks for a redraw.
     #[func]
-    fn frame_view(&self, mut view: Gd<Node2D>, largest: Vector2) {
+    pub(crate) fn frame_view(&self, mut view: Gd<Node2D>, largest: Vector2) {
         crate::calls::hit("GSSimCoinClient.frame_view");
         KEYS.with(|keys| {
             let window = view.get_viewport_rect().size;
@@ -306,7 +317,7 @@ impl GSSimCoinClient {
 
     /// The view's `_draw`: the arena, the coins, the players.
     #[func]
-    fn draw_view(&self, view: Gd<Node2D>, player_radius: f64, coin_radius: f64) {
+    pub(crate) fn draw_view(&self, view: Gd<Node2D>, player_radius: f64, coin_radius: f64) {
         crate::calls::hit("GSSimCoinClient.draw_view");
         KEYS.with(|keys| {
             let mut canvas = view.clone().upcast::<CanvasItem>();
@@ -340,12 +351,7 @@ impl GSSimCoinClient {
             let Some(font) = ThemeDb::singleton().get_fallback_font() else {
                 return;
             };
-            let alpha: f64 = view
-                .clone()
-                .upcast::<Object>()
-                .call("frame_alpha", &[])
-                .try_to()
-                .unwrap_or(0.0);
+            let alpha = self.frame_alpha(view.get("render_clock"));
             let players: VarDictionary = read(&game, &keys.players);
             let gestures: VarDictionary = read(&view, &keys.gestures);
             let local: i64 = read(&view, &keys.local_id);

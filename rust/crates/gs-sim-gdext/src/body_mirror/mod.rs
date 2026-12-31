@@ -160,6 +160,16 @@ fn declared(script: &Gd<Script>) -> [usize; 4] {
 /// Whether a snapshot has to reach `behaviour` although its script has no `_net_state_applied`.
 pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
     #[cfg(all(
+        feature = "net_core",
+        feature = "net_bits",
+        feature = "snapshot",
+        feature = "coin_grab"
+    ))]
+    if crate::gs_net::template::listens(behaviour) {
+        return true;
+    }
+
+    #[cfg(all(
         feature = "witches",
         feature = "net_core",
         feature = "net_bits",
@@ -240,6 +250,16 @@ pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
 
 /// `behaviour._net_state_applied(tick)`, done here for a bound one.
 pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
+    #[cfg(all(
+        feature = "net_core",
+        feature = "net_bits",
+        feature = "snapshot",
+        feature = "coin_grab"
+    ))]
+    if crate::gs_net::template::update(behaviour, false) {
+        return;
+    }
+
     #[cfg(all(
         feature = "buses",
         feature = "vehicle",
@@ -397,6 +417,16 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
 
 /// `behaviour._net_interpolated(tick)`, done here for a bound one.
 pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
+    #[cfg(all(
+        feature = "net_core",
+        feature = "net_bits",
+        feature = "snapshot",
+        feature = "coin_grab"
+    ))]
+    if crate::gs_net::template::update(behaviour, true) {
+        return;
+    }
+
     #[cfg(all(
         feature = "buses",
         feature = "vehicle",

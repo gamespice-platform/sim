@@ -193,6 +193,8 @@ impl GSSimGameFrame {
                 feature = "weapon_net"
             )))]
             let handled = false;
+    #[cfg(all(feature="net_core",feature="net_bits",feature="snapshot",feature="coin_grab"))]
+            let handled=handled || crate::gs_net::template::server(&bridge,tick.to::<i64>());
             #[cfg(feature = "net_bits")]
             let handled =
                 handled || crate::zz_ticks::net::server_tick(&mut bridge, tick.to::<i64>());

@@ -1,0 +1,113 @@
+//! A mover's command, the interpolated feet it saw, and its position grid.
+use crate::game_frame::obj as child;
+use crate::net_glue::whole;
+use crate::stock::Stock;
+use godot::prelude::*;
+type Obj = Gd<Object>;
+fn object(value: &Variant) -> Option<Obj> {
+    value.try_to().ok()
+}
+fn behaviour(hull: &Obj, id: &Variant) -> Option<Obj> {
+    let key = id.stringify().to_string();
+    let session = key.strip_prefix("u").unwrap_or(&key).parse::<i64>().ok()?;
+    let bridge = if hull.is_class("GSSimDeathrunHullView") {
+        hull.clone()
+    } else {
+        child(hull, "_bridge")?
+    };
+    object(
+        &bridge
+            .get("_behaviours")
+            .call("get", &[session.to_variant()]),
+    )
+}
+
+pub(crate) fn sent(hull: &Obj, id: &Variant) -> Variant {
+    let Some(behaviour) = behaviour(hull, id) else {
+        return Variant::nil();
+    };
+    varray![
+        behaviour.get("last_view_q"),
+        behaviour.get("last_view_tick"),
+        behaviour.get("last_view_back"),
+        behaviour.get("last_view_span")
+    ]
+    .to_variant()
+}
+
+pub(crate) fn drawn(hull: &Obj, id: &Variant, older: i64, span: i64, render: f64) -> Variant {
+    let Some(identity) = behaviour(hull, id).and_then(|behaviour| child(&behaviour, "identity"))
+    else {
+        return Variant::nil();
+    };
+    let net = if hull.is_class("GSSimDeathrunHullView") {
+        child(hull, "_net")
+    } else {
+        child(hull, "_bridge").and_then(|bridge| child(&bridge, "net"))
+    };
+    let Some(mut interp) = net.and_then(|net| child(&net, "interpolator")) else {
+        return Variant::nil();
+    };
+    let cut = child(hull, "view").map_or(0.0, |view| crate::game_frame::num(&view, "teleport_cut"));
+    let net_id = whole(&identity, "net_id");
+    let property = StringName::from("net_position");
+    #[cfg(feature = "interp")]
+    if let Some(native) =
+        crate::gs_net::buffer_calls::stock_interpolator(&interp, if older >= 0 { 32 } else { 16 })
+    {
+        let native = native.bind();
+        return if older >= 0 {
+            native.value_between(net_id, property, older, older + span, render, cut)
+        } else {
+            native.value_at(net_id, property, render, cut)
+        };
+    }
+    let mut args = vec![net_id.to_variant(), property.to_variant()];
+    if older >= 0 {
+        args.extend([older.to_variant(), (older + span).to_variant()]);
+    }
+    args.extend([render.to_variant(), cut.to_variant()]);
+    interp.call(
+        if older >= 0 {
+            "value_between"
+        } else {
+            "value_at"
+        },
+        &args,
+    )
+}
+
+pub(crate) fn snap(mut hull: Obj, feet: Vector3) -> Vector3 {
+    let mut declaration = child(&hull, "_wire_var");
+    if declaration.is_none()
+        && let Some(game) = child(&hull, "_game")
+        && let Ok(rows) = game.get("players").try_to::<AnyDictionary>()
+    {
+        for id in rows.keys_array().iter_shared() {
+            let Some(mut behaviour) = behaviour(&hull, &id) else {
+                continue;
+            };
+            let found =
+                behaviour.call("find_var", &[StringName::from("net_position").to_variant()]);
+            if let Some(var) = object(&found) {
+                hull.set("_wire_var", &found);
+                declaration = Some(var);
+                break;
+            }
+        }
+    }
+    let Some(mut var) = declaration else {
+        return feet;
+    };
+    static VAR: Stock = Stock::new("gs_net_var.gd", &["wire_value"]);
+    let value = if VAR.extends(&var) && VAR.own(&var) == 0 {
+        crate::net_bits::var::wire(
+            &var,
+            &crate::net_bits::var::declaration(&var),
+            &feet.to_variant(),
+        )
+    } else {
+        var.call("wire_value", &[feet.to_variant()])
+    };
+    value.try_to().unwrap_or(feet)
+}
