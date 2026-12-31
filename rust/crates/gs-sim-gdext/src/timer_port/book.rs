@@ -215,7 +215,7 @@ fn run(book: &mut Obj, manager: &mut Obj, batch: Batch) -> bool {
         };
         let mut recorder = player.get("recorder").to::<Obj>();
         let done = fed_result(&mut recorder, flags);
-        if done {
+        if done && !player.get("pending_replay_record").is_nil() {
             manager.call("write_pending_replay", &[player.to_variant()]);
         }
     }

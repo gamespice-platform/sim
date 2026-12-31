@@ -6,6 +6,8 @@
 pub(crate) mod manager;
 #[path = "timer_port/turn.rs"]
 mod turn;
+#[path = "timer_port/transition.rs"]
+mod transition;
 
 use std::sync::{Arc, Mutex, PoisonError};
 

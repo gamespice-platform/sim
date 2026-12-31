@@ -1,5 +1,6 @@
 //! Individual timer turns, including the transitions that leave the quiet batch.
 use super::manager::{GSSimTimerManagerNode, fed_result};
+use super::transition;
 use super::{CALLER_FLAGS, GSSimRunBook, GSSimRunFeed};
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
@@ -8,7 +9,7 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::RefCounted;
 use godot::prelude::*;
 type Obj = Gd<Object>;
-static TIMER: Stock = Stock::new(
+pub(super) static TIMER: Stock = Stock::new(
     "gs_timer.gd",
     &[
         "tick",
@@ -18,27 +19,41 @@ static TIMER: Stock = Stock::new(
         "_try_stage",
         "_stop",
         "_request_effects",
+        "stop",
+        "expect_teleport",
+        "_start_refusal",
+        "_style_id",
     ],
 );
-static RUN: Stock = Stock::new(
+pub(super) static RUN: Stock = Stock::new(
     "gs_timer_run.gd",
-    &["advance", "release", "time", "is_active", "is_running"],
+    &[
+        "advance",
+        "release",
+        "time",
+        "is_active",
+        "is_running",
+        "finish",
+        "stop",
+        "mark_stage",
+        "split_time",
+    ],
 );
 static INDEX: Stock = Stock::new("gs_timer_zone_index.gd", &["zones_at"]);
 static RECORDER: Stock = Stock::new(
     "gs_timer_replay_recorder.gd",
     &["feed", "note_fed", "take_trail_done"],
 );
-fn whole(o: &Obj, key: &str) -> i64 {
+pub(super) fn whole(o: &Obj, key: &str) -> i64 {
     o.get(key).to::<i64>()
 }
-fn flag(o: &Obj, key: &str) -> bool {
+pub(super) fn flag(o: &Obj, key: &str) -> bool {
     o.get(key).booleanize()
 }
-fn set(o: &mut Obj, key: &str, value: impl ToGodot) {
+pub(super) fn set(o: &mut Obj, key: &str, value: impl ToGodot) {
     o.set(key, &value.to_variant());
 }
-fn active(run: &Obj) -> bool {
+pub(super) fn active(run: &Obj) -> bool {
     matches!(whole(run, "status"), 1 | 2)
 }
 fn time(run: &Obj) -> f64 {
@@ -101,7 +116,7 @@ impl GSSimTimerRunHost {
     }
     #[func(gd_self)]
     fn time(this: Gd<Self>) -> f64 {
-        time(&this.upcast());
+        time(&this.upcast())
     }
     #[func(gd_self)]
     fn is_running(this: Gd<Self>) -> bool {
@@ -123,7 +138,7 @@ impl GSSimTimerRunHost {
     }
 }
 
-fn take_back(timer: &mut Obj, ticking: bool) {
+pub(super) fn take_back(timer: &mut Obj, ticking: bool) {
     let Ok(mut book) = timer.get("_book").try_to::<Gd<GSSimRunBook>>() else {
         return;
     };
@@ -225,7 +240,7 @@ fn membership(timer: &mut Obj, found: &AnyArray) {
     }
 }
 fn stop(timer: &mut Obj, reason: &str) {
-    timer.call("_stop", &[StringName::from(reason).to_variant()]);
+    transition::abandon(timer, &StringName::from(reason));
 }
 fn guard(timer: &mut Obj, sample: &Obj) {
     let streak = whole(timer, "_ground_ticks");
@@ -295,17 +310,22 @@ fn turn(timer: &mut Obj, mut sample: Obj) {
                 start = true;
             }
             1 => {
-                timer.call("_try_finish", &[sample.to_variant()]);
+                if TIMER.own(timer) & transition::TIMER_TRY_FINISH == 0 {
+                    transition::try_finish(timer, &sample);
+                } else {
+                    timer.call("_try_finish", &[sample.to_variant()]);
+                }
             }
             12 => {
-                timer.call(
-                    "_try_stage",
-                    &[
-                        zone.to_variant(),
-                        sample.to_variant(),
-                        (num(&zone, "number") as i64).to_variant(),
-                    ],
-                );
+                let number = num(&zone, "number") as i64;
+                if TIMER.own(timer) & transition::TIMER_TRY_STAGE == 0 {
+                    transition::try_stage(timer, &zone, &sample, number);
+                } else {
+                    timer.call(
+                        "_try_stage",
+                        &[zone.to_variant(), sample.to_variant(), number.to_variant()],
+                    );
+                }
             }
             3 if active(&timer.get("run").to::<Obj>()) => stop(timer, "zone"),
             19 => {
@@ -327,7 +347,11 @@ fn turn(timer: &mut Obj, mut sample: Obj) {
         stop(timer, "reset");
     }
     if flag(timer, "_was_in_start") && !start {
-        timer.call("_try_start", &[sample.to_variant()]);
+        if TIMER.own(timer) & transition::TIMER_TRY_START == 0 {
+            transition::try_start(timer, &sample);
+        } else {
+            timer.call("_try_start", &[sample.to_variant()]);
+        }
     }
     set(timer, "_was_in_start", start);
     if whole(&timer.get("run").to::<Obj>(), "status") == 2 {
@@ -348,7 +372,9 @@ fn turn(timer: &mut Obj, mut sample: Obj) {
         run.call("advance", &[speed.to_variant()]);
     }
     set(&mut sample, "previous_position", position);
-    if !timer.get("_entered").to::<AnyArray>().is_empty() || TIMER.own(timer) & 64 != 0 {
+    if TIMER.own(timer) & transition::TIMER_REQUEST_EFFECTS == 0 {
+        transition::request_effects(timer);
+    } else {
         timer.call("_request_effects", &[]);
     }
 }
@@ -362,6 +388,16 @@ impl GSSimTimerStateHost {
     fn tick(this: Gd<Self>, sample: Obj) {
         turn(&mut this.upcast(), sample);
     }
+}
+
+/// The spawn of `track`, else the main track's, else none.
+fn spawn_zone(manager: &Obj, track: i64) -> Option<Obj> {
+    let zones = obj(manager, "zones")?;
+    transition::first_zone(&zones, 8, track).or_else(|| {
+        (track != 0)
+            .then(|| transition::first_zone(&zones, 8, 0))
+            .flatten()
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -416,8 +452,8 @@ pub(super) fn tick_player(
                 && time(&run) > num(&best, "time")
             {
                 let reason = StringName::from("auto_restart");
-                timer.call("stop", &[reason.to_variant()]);
-                let spawn = manager.call("_spawn_zone", &[timer.get("track")]);
+                transition::stop(&mut timer, &reason);
+                let spawn = spawn_zone(manager, whole(&timer, "track")).to_variant();
                 manager.emit_signal(
                     "teleport_requested",
                     &[id.to_variant(), spawn, reason.to_variant()],
@@ -449,13 +485,18 @@ pub(super) fn tick_player(
         );
         recorder.call("take_trail_done", &[]).booleanize()
     };
-    if done {
+    // The file itself is written once per kept run, when its run-out ends.
+    if done && !player.get("pending_replay_record").is_nil() {
         manager.call("write_pending_replay", &[player.to_variant()]);
     }
 }
 
 #[godot_api(secondary)]
 impl GSSimTimerManagerNode {
+    #[func(gd_self)]
+    fn _spawn_zone(this: Gd<Self>, track: i64) -> Option<Obj> {
+        spawn_zone(&this.upcast(), track)
+    }
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
     fn tick_player(
