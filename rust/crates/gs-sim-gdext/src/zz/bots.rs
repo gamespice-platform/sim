@@ -5,6 +5,7 @@
 
 pub(super) mod loadout;
 pub(super) mod paths;
+mod persona;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Engine, Script};
 use godot::obj::Singleton;
@@ -170,8 +171,12 @@ impl Drive {
     /// The hands' own hold minigame, which a stand-in plays through the game's rule.
     fn hold_free(&mut self, bot: &Bot) -> bool {
         let with = [self.game.to_variant(), bot.who.to_variant()];
-        object(self.game.get("hands"))
-            .is_some_and(|mut hands| hands.call("bot_hold", &with).booleanize())
+        object(self.game.get("hands")).is_some_and(|mut hands| {
+            if let Ok(native) = hands.clone().try_cast::<crate::zz_hands::GSSimZzHands>() {
+                return native.bind().bot_hold(self.game.clone(), bot.who.clone());
+            }
+            hands.call("bot_hold", &with).booleanize()
+        })
     }
 
     /// Pills, a medkit where it is quiet, a reload when nothing is happening, a box opened where it is
@@ -869,7 +874,7 @@ impl Drive {
             how.to_variant(),
             limit.to_variant(),
         ];
-        self.ask("_log_idle", &with);
+        paths::log_idle(&mut self.owner, &with);
     }
 }
 
@@ -955,8 +960,8 @@ impl GSSimZzBots {
                 let Some(cmd) = Drive::command(&who, &mut commands) else {
                     continue;
                 };
-                let known = memory(&who, &memories)
-                    .or_else(|| drive.ask("_memory", &[who.to_variant()]).try_to().ok());
+                let known =
+                    memory(&who, &memories).or_else(|| persona::make(&mut drive.owner, &who));
                 let Some(known) = known else {
                     continue;
                 };

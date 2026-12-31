@@ -18,6 +18,7 @@ static BOTS: Stock = Stock::new(
         "_log_behaviour",
         "_nudge",
         "_relocate",
+        "_log_idle",
     ],
 );
 static HORDE: Stock = Stock::new(
@@ -149,6 +150,12 @@ pub(super) fn pick(persona: &mut Obj, roll: f64, last: &StringName) -> StringNam
         }
     }
     StringName::from("scout")
+}
+
+pub(super) fn log_idle(owner: &mut Obj, with: &[Variant]) {
+    if BOTS.own(owner) & 64 != 0 {
+        owner.call("_log_idle", with);
+    }
 }
 
 pub(super) fn log(owner: &mut Obj, with: &[Variant]) {

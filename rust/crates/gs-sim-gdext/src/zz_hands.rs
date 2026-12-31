@@ -302,7 +302,7 @@ impl GSSimZzHands {
         cycle(&mut arsenal, tick)
     }
     #[func]
-    fn bot_hold(&self, game: Gd<Object>, mut player: Gd<Object>) -> bool {
+    pub(crate) fn bot_hold(&self, game: Gd<Object>, mut player: Gd<Object>) -> bool {
         crate::calls::hit("GSSimZzHands.bot_hold");
         let kind: StringName = player.get("pin_kind").try_to().unwrap_or_default();
         let held = kind == self.rules.hold_kind;

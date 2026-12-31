@@ -9,24 +9,22 @@ use crate::{
 };
 use godot::{classes::Script, prelude::*};
 
-static HOOKS: Stock = Stock::new(
-    "zz_bots.gd",
-    &["_weapon_facts", "_primary_slots", "_build_primary_slots"],
-);
+static HOOKS: Stock = Stock::new("zz_bots.gd", &["_weapon_facts", "_primary_slots"]);
 static SPAWNERS: Stock = Stock::new("zz_spawners.gd", &["refusal", "price_of"]);
 static DROPS: Stock = Stock::new("gs_weapon_drops.gd", &["snapshot", "count"]);
 
 fn catalogue(owner: &Obj) -> Option<(Obj, Obj, VarDictionary)> {
-    let script = owner.get_script()?.try_cast::<Script>().ok()?;
-    let weapons = script
-        .get_script_constant_map()
-        .get("ZzWeapons")?
-        .try_to::<Gd<Script>>()
-        .ok()?;
+    let mut script = owner.get_script()?;
+    let weapons = loop {
+        if let Some(weapons) = script.get_script_constant_map().get("ZzWeapons") {
+            break weapons.try_to::<Gd<Script>>().ok()?;
+        }
+        script = script.get_base_script()?;
+    };
     let constants = weapons.get_script_constant_map();
     let packs = constants.get("ZzPackList")?.try_to::<Obj>().ok()?;
     let rules = dict(&packs, "config")
-        .get("weapons")
+        .get(&"weapons".to_variant())
         .map(|raw| crate::any_dict::element(&raw))
         .unwrap_or_default();
     Some((weapons.upcast(), packs, rules))
@@ -74,7 +72,7 @@ pub(in crate::zz) fn facts(owner: &mut Obj, id: &Variant) -> VarDictionary {
 }
 
 pub(in crate::zz) fn primary(owner: &mut Obj) -> PackedInt64Array {
-    if HOOKS.own(owner) & 6 != 0 {
+    if HOOKS.own(owner) & 2 != 0 {
         return owner.call("_primary_slots", &[]).to();
     }
     let mut out = PackedInt64Array::new();
@@ -88,7 +86,7 @@ pub(in crate::zz) fn primary(owner: &mut Obj) -> PackedInt64Array {
         .at("LEGACY")
         .to::<VarDictionary>();
     let modern = "zz_modern_weapons";
-    let restricted = dict(&packs, "providers").contains_key(modern)
+    let restricted = dict(&packs, "providers").contains_key(&modern.to_variant())
         && !rules.get("legacy").is_some_and(|v| v.booleanize());
     let providers = dict(&packs, "pack_of");
     let defs = rows(&weapons.get("_defs"));
@@ -106,7 +104,7 @@ pub(in crate::zz) fn primary(owner: &mut Obj) -> PackedInt64Array {
             if restricted
                 && (legacy.contains_key(&id)
                     || providers
-                        .get(id.stringify())
+                        .get(&id.stringify().to_variant())
                         .is_some_and(|v| v.to_string() != modern))
             {
                 continue;
@@ -127,11 +125,13 @@ pub(in crate::zz) fn refused(spawners: &mut Obj, who: &Obj, id: i64) -> bool {
             .to_string()
             .is_empty();
     }
-    if dict(spawners, "_shelf").contains_key(id) && !spawners.get("_open").booleanize() {
+    if dict(spawners, "_shelf").contains_key(&id.to_variant())
+        && !spawners.get("_open").booleanize()
+    {
         return true;
     }
     let price = dict(spawners, "_price_of")
-        .get(id)
+        .get(&id.to_variant())
         .map_or(0, |v| v.to::<i64>());
     price > 0 && int(who, "points") < price
 }

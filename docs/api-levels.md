@@ -817,3 +817,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 812 | Move party polling, roster checks and reservation clocks into Rust. |
 | 813 | Move NPC pack attacks, state transitions and scheduler lookup into Rust. |
 | 814 | Move announcer, effects clocks and medieval arm and projectile callbacks into Rust. |
+| 815 | Move bot memory, persona, hand actions and aim solver transitions into Rust. |
