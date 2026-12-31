@@ -258,6 +258,25 @@ fn scores(world: &Obj) {
     );
 }
 
+/// The roster's timeouts and the spawn protection's, on the authority.
+fn stack(players: &mut Obj, tick: i64) {
+    static STACK: Stock = Stock::new("hungry_player_stack.gd", &["tick"]);
+    if STACK.own(players) != 0 {
+        players.call("tick", vslice![tick]);
+        return;
+    }
+    let Some(mut roster) = obj(players, "roster").filter(|roster| flag(roster, "authoritative"))
+    else {
+        return;
+    };
+    crate::gs_player::roster_tick(&mut roster, tick);
+    if let Some(mut protection) =
+        obj(players, "spawns").and_then(|spawns| obj(&spawns, "protection"))
+    {
+        crate::spawn_clock::protection_tick(&mut protection, tick);
+    }
+}
+
 pub(super) fn tick(world: &mut Obj, commands: AnyDictionary) {
     let tick = whole(world, "_tick") + 1;
     world.set("_tick", &tick.to_variant());
@@ -306,10 +325,10 @@ pub(super) fn tick(world: &mut Obj, commands: AnyDictionary) {
         scores(world);
     }
     if let Some(mut spectate) = obj(world, "spectate") {
-        spectate.call("tick", &[delta.to_variant()]);
+        super::spectate::tick(&mut spectate, tick, delta);
     }
     if let Some(mut players) = obj(world, "player_stack") {
-        players.call("tick", &[tick.to_variant()]);
+        stack(&mut players, tick);
     }
     if let Some(mut game) = obj(world, "match_node") {
         #[cfg(feature = "rank")]

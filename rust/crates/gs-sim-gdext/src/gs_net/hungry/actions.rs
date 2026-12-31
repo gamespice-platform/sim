@@ -24,10 +24,9 @@ thread_local! {
     static MEASURE:Gd<crate::hunger::body::GSSimHungerBody>=crate::hunger::body::GSSimHungerBody::new_gd();
 }
 pub(super) fn settings(world: &Obj) -> Option<Obj> {
-    obj(world, "HungryTuning")?
-        .call("settings", &[])
-        .try_to()
-        .ok()
+    let mut tuning = obj(world, "HungryTuning")?;
+    // Loaded once by `settings()`, which is asked only until it has been.
+    obj(&tuning, "server").or_else(|| tuning.call("settings", &[]).try_to().ok())
 }
 pub(super) fn rider(monster: &Obj) -> Option<Obj> {
     if MONSTER.own(monster) & 1 != 0 {
@@ -376,6 +375,15 @@ pub(super) fn burst(world: &mut Obj, monster: &mut Obj, by: i64, into: i64) -> i
     }
     made
 }
+/// False only while the player's client is behind its loading cover.
+fn harmable(world: &Obj, id: i64) -> bool {
+    world
+        .get("loading_fn")
+        .try_to::<Callable>()
+        .ok()
+        .filter(Callable::is_valid)
+        .is_none_or(|loading| !loading.call(vslice![id]).booleanize())
+}
 fn verdict(world: &mut Obj, shot: &Obj, at: Vector2, hit: i64) -> Option<i64> {
     if hit == 0 {
         return Some(0);
@@ -384,16 +392,25 @@ fn verdict(world: &mut Obj, shot: &Obj, at: Vector2, hit: i64) -> Option<i64> {
         if !world.call("can_be_harmed", vslice![hit]).booleanize() {
             return None;
         }
-    } else if let Ok(loading) = world.get("loading_fn").try_to::<Callable>()
-        && loading.is_valid()
-        && loading.call(vslice![hit]).booleanize()
-    {
+    } else if !harmable(world, hit) {
         return None;
     }
     if let Ok(gate) = world.get("damage_gate").try_to::<Callable>()
         && gate.is_valid()
     {
         let distance = shot.get("origin").to::<Vector2>().distance_to(at);
+        if let Some(mut combat) = gate.object().filter(super::combat::stock)
+            && gate.method_name().is_some_and(|name| name == "gate")
+        {
+            let (allowed, pieces) = super::combat::decide(
+                &mut combat,
+                whole(shot, "thrower_id"),
+                hit,
+                &StringName::from(&shot.get("item").stringify()),
+                distance as f64,
+            );
+            return allowed.then_some(pieces);
+        }
         if let Ok(result) = gate
             .call(vslice![
                 shot.get("thrower_id"),
@@ -452,6 +469,11 @@ pub(super) fn land(world: &mut Obj, mut shot: Obj, at: Vector2, hit: i64) {
 }
 #[godot_api(secondary)]
 impl GSSimHungryWorldNode {
+    /// Whether `player_id` may be eaten, burst, hit or hunted now. A bot, or a world with no `loading_fn`, always is.
+    #[func(gd_self)]
+    fn can_be_harmed(this: Gd<Self>, player_id: i64) -> bool {
+        harmable(&this.upcast(), player_id)
+    }
     #[func(gd_self)]
     fn _split(this: Gd<Self>, mut monster: Obj, command: Obj) -> i64 {
         split(&mut this.upcast(), &mut monster, &command)

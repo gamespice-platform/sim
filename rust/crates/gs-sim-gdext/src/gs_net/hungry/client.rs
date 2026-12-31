@@ -309,17 +309,7 @@ fn frame(client: &mut Obj, delta: f64) {
             watched(client).as_ref().map_or(Vector2::ZERO, centre)
         };
         if PRESENT.extends(&presentation) && PRESENT.own(&presentation) & 1 == 0 {
-            let pos = Vector3::new(at.x, 0., at.y).to_variant();
-            if let Some(mut audio) = obj(&presentation, "audio") {
-                audio.set("listener_position", &pos);
-            }
-            if let Some(mut fx) = obj(&presentation, "fx") {
-                fx.set("viewer_position", &pos);
-                #[cfg(feature = "fx")]
-                crate::gs_fx::manager_frame(&fx, delta);
-                #[cfg(not(feature = "fx"))]
-                fx.call("advance", vslice![delta]);
-            }
+            super::cues::present(&presentation, delta, at);
         } else {
             presentation.call("present", vslice![delta, at]);
         }

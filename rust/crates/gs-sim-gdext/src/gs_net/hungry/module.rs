@@ -25,7 +25,6 @@ static HUNTERS: Stock = Stock::new(
     ],
 );
 static HAZARDS: Stock = Stock::new("hungry_hazards.gd", &["resolve", "_resolve_piece"]);
-static MAPS: Stock = Stock::new("hungry_maps.gd", &["advance", "_report_score"]);
 static RULES: Stock = Stock::new("gs_2d_mass_rules.gd", &["can_split"]);
 static WORLD: Stock = Stock::new("hungry_world.gd", &["can_be_harmed"]);
 pub(crate) fn can_tick(module: &Obj) -> bool {
@@ -177,36 +176,6 @@ pub(super) fn hazards(mut hazards: Obj, world: &Obj) {
         }
     }
 }
-fn maps(mut maps: Obj, delta: f64) {
-    if MAPS.own(&maps) & 1 != 0 {
-        maps.call("advance", &[delta.to_variant()]);
-        return;
-    }
-    if let Some(mut director) = obj(&maps, "director") {
-        crate::vote_tick::drive(director.clone(), delta);
-        if MAPS.own(&maps) & 2 != 0 {
-            maps.call("_report_score", &[]);
-        } else if let Ok(score) = maps.get("score_fn").try_to::<Callable>()
-            && score.is_valid()
-        {
-            let top = score.call(&[]).try_to_relaxed::<i64>().unwrap_or_default();
-            if obj(&director, "clock").is_some_and(|clock| whole(&clock, "top_score") != top) {
-                director.call("note_score", &[top.to_variant()]);
-            }
-        }
-    }
-    if let Some(mut feed) = obj(&maps, "feed") {
-        static FEED: Stock = Stock::new("gs_vote_ballot_feed.gd", &["poll"]);
-        if FEED.own(&feed) != 0 {
-            feed.call("poll", &[]);
-        } else if let Ok(watch) = feed
-            .get("_watch")
-            .try_to::<Gd<crate::vote_tick::GSSimVoteTick>>()
-        {
-            crate::vote_tick::GSSimVoteTick::poll(watch, feed);
-        }
-    }
-}
 pub(crate) fn tick(module: &mut Obj) -> bool {
     if !MODULE.extends(module) || MODULE.own(module) & 1 != 0 {
         return false;
@@ -244,7 +213,7 @@ pub(crate) fn tick(module: &mut Obj) -> bool {
         hazards(hazard, &world);
     }
     if let Some(map) = obj(module, "maps") {
-        maps(map, delta);
+        super::maps::tick(map, delta);
     }
     true
 }

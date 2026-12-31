@@ -369,8 +369,26 @@ impl GSSimHungryClientNode {
         say(&mut hud, text, colour);
     }
 }
+/// A frame of sound and effects, heard and seen from `at`.
+pub(super) fn present(p: &Obj, delta: f64, at: Vector2) {
+    let at = Vector3::new(at.x, 0., at.y).to_variant();
+    if let Some(mut audio) = obj(p, "audio") {
+        audio.set("listener_position", &at);
+    }
+    if let Some(mut fx) = obj(p, "fx") {
+        fx.set("viewer_position", &at);
+        #[cfg(feature = "fx")]
+        crate::gs_fx::manager_frame(&fx, delta);
+        #[cfg(not(feature = "fx"))]
+        fx.call("advance", vslice![delta]);
+    }
+}
 #[godot_api]
 impl GSSimHungryPresentation {
+    #[func(gd_self)]
+    fn present(this: Gd<Self>, delta: f64, listener: Vector2) {
+        present(&this.upcast(), delta, listener)
+    }
     #[func(gd_self)]
     fn on_devour(this: Gd<Self>) {
         sound(&mut this.upcast(), "on_devour", "devour")
