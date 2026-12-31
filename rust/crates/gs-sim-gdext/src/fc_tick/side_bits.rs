@@ -123,7 +123,7 @@ impl GSSimFcSideBits {
 
     /// fc_killview_server.gd: where a player's eye is and which way it looks.
     #[func]
-    fn eye_transform(&self, player: Gd<Object>, eye_height: f64) -> Transform3D {
+    pub(super) fn eye_transform(&self, player: Gd<Object>, eye_height: f64) -> Transform3D {
         crate::calls::hit("GSSimFcSideBits.eye_transform");
         let Some(controller) = object(&player, "controller") else {
             return Transform3D::IDENTITY;

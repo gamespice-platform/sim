@@ -46,6 +46,19 @@ pub(crate) fn advance(solo: &Gd<Object>, tick: i64) {
         };
         if clip.get("victim") == Some(me.clone()) {
             let part = |name: &str| clip.get(name).unwrap_or_default();
+            #[cfg(feature = "figure")]
+            if deliver
+                .method_name()
+                .is_some_and(|name| name == "_on_killview")
+                && let Some(client) = deliver.object()
+                && let Ok(listener) = client
+                    .get("_weapon_listener")
+                    .try_to::<Gd<crate::fc_client::recoil::GSSimFcRecoil>>()
+                && let (Ok(data), Ok(info)) = (part("clip").try_to(), part("info").try_to())
+            {
+                listener.bind().killview(data, info, client);
+                continue;
+            }
             deliver.call(&[part("clip"), part("info")]);
         }
     }

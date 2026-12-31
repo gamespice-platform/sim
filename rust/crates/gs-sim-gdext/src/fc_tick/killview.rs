@@ -124,8 +124,28 @@ impl GSSimFcKillviewRows {
         cursor: Vector2,
     ) {
         crate::calls::hit("GSSimFcKillviewRows.record");
-        for i in 0..int(&players.call("size", &[])) {
-            let Some(p) = as_object(&players.call("get", &[i.to_variant()])) else {
+        static SERVER: crate::stock::Stock =
+            crate::stock::Stock::new("fc_killview_server.gd", &["eye_transform"]);
+        static RING: crate::stock::Stock =
+            crate::stock::Stock::new("gs_killview_ring.gd", &["is_due", "record"]);
+        let own = !SERVER.extends(&server) || SERVER.own(&server) != 0;
+        let hooks = if RING.extends(&ring) {
+            RING.own(&ring)
+        } else {
+            u32::MAX
+        };
+        let sample = object(&ring, "_eyes")
+            .and_then(|s| s.try_cast::<crate::killview::GSSimKillViewEyes>().ok());
+        let newest = ring
+            .get("_newest")
+            .try_to::<VarDictionary>()
+            .unwrap_or_default();
+        let hz = object(&ring, "rules").map_or(0.0, |rules| float(&rules.get("record_hz")));
+        let Ok(players) = players.try_to::<godot::builtin::AnyArray>() else {
+            return;
+        };
+        for value in players.iter_shared() {
+            let Some(p) = as_object(&value) else {
                 continue;
             };
             let id = int(&p.get("player_id"));
@@ -139,33 +159,42 @@ impl GSSimFcKillviewRows {
             {
                 continue;
             }
-            if due_only
-                && !ring
-                    .call("is_due", &[id.to_variant(), time.to_variant()])
-                    .booleanize()
-            {
-                continue;
+            if due_only {
+                let due = if hooks & 1 != 0 {
+                    ring.call("is_due", &vslice![id, time]).booleanize()
+                } else {
+                    newest
+                        .get(id)
+                        .is_none_or(|last| time - float(&last) >= 1.0 / hz - 0.0001)
+                };
+                if !due {
+                    continue;
+                }
             }
-            let eye = server.call("eye_transform", &[p.to_variant()]);
+            let eye = if own {
+                server
+                    .call("eye_transform", &vslice![p])
+                    .to::<Transform3D>()
+            } else {
+                super::side_bits::GSSimFcSideBits {}
+                    .eye_transform(p.clone(), super::who::eye_height())
+            };
             let fov = fov_of(&mut kill_pov, &p);
-            let aux = aux_of(&mut kill_pov, Some(p.clone()));
-            if kill_pov.get("_tick_read").booleanize() {
-                roll(&mut kill_pov);
-                let key = p.instance_id().to_i64();
-                let kept = kill_pov.get("_tick_aux");
-                kept.call("set", &[key.to_variant(), aux.to_variant()]);
+            let aux = if kill_pov.get("_tick_read").booleanize() {
+                cached(&mut kill_pov, p, true)
+            } else {
+                aux_of(&mut kill_pov, Some(p))
+            };
+            if hooks & 2 == 0
+                && let Some(sample) = &sample
+                && let Ok(held) = ring.clone().try_cast::<RefCounted>()
+            {
+                sample
+                    .bind()
+                    .sample(held, id.to_variant(), time, eye, fov, cursor, aux);
+            } else {
+                ring.call("record", &vslice![id, time, eye, fov, cursor, aux]);
             }
-            ring.call(
-                "record",
-                &[
-                    id.to_variant(),
-                    time.to_variant(),
-                    eye,
-                    fov.to_variant(),
-                    cursor.to_variant(),
-                    aux.to_variant(),
-                ],
-            );
         }
     }
 }

@@ -155,7 +155,7 @@ impl GSSimKillViewEyes {
     /// one, or the entity table is full.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn sample(
+    pub(crate) fn sample(
         &self,
         ring: Gd<RefCounted>,
         id: Variant,
@@ -298,11 +298,19 @@ impl Held {
                     self.cap
                 } else {
                     // The rules' whole history at their rate.
-                    let seconds: f64 = self
-                        .rules
-                        .call(&k.history_seconds, &[])
-                        .try_to()
-                        .unwrap_or_default();
+                    static RULES: crate::stock::Stock =
+                        crate::stock::Stock::new("gs_killview_rules.gd", &["history_seconds"]);
+                    let seconds: f64 = if RULES.extends(&self.rules) && RULES.own(&self.rules) == 0
+                    {
+                        self.rules.get("lead_seconds").to::<f64>()
+                            + self.rules.get("post_seconds").to::<f64>()
+                            + 1.0
+                    } else {
+                        self.rules
+                            .call(&k.history_seconds, &[])
+                            .try_to()
+                            .unwrap_or_default()
+                    };
                     (seconds * self.hz).ceil() as i64 + 2
                 };
                 let mut made = GSSimKillViewTrack::new_gd();

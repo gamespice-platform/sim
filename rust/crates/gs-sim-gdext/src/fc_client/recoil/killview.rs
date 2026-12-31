@@ -42,7 +42,7 @@ fn blocked(client: &Obj) -> bool {
 #[godot_api(secondary)]
 impl GSSimFcRecoil {
     #[func]
-    pub(super) fn killview(&self, clip: VarDictionary, info: VarDictionary, mut client: Obj) {
+    pub(crate) fn killview(&self, clip: VarDictionary, info: VarDictionary, mut client: Obj) {
         if obj(&client, "killview").is_none() || blocked(&client) {
             return;
         }
