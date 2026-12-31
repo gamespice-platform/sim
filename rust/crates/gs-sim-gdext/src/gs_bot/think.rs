@@ -6,11 +6,9 @@
 use super::ask::{self, Ask};
 use super::finish::{self, T_ACTED, T_SCRIPT, Think};
 use super::{life, sensed, sync};
-use crate::bots::{GSSimBotSenses, Packed};
+use crate::bots::Packed;
 use crate::brain::GSSimBotMind;
 use crate::names::{held, names, read, write};
-use crate::stock::Stock;
-use godot::classes::Os;
 use godot::prelude::*;
 use std::sync::Arc;
 
@@ -28,7 +26,6 @@ names!(Names {
     carrier = "_carrier",
     clock = "_clock",
     clock_on = "on",
-    contacts,
     contacts_version,
     counter = "_counter",
     dead = "_dead",
@@ -55,7 +52,6 @@ names!(Names {
     lap,
     last_seen_at = "_last_seen_at",
     leash,
-    line_of_sight,
     me_id = "_me_id",
     mem_dirty = "_mem_dirty",
     mind = "_mind",
@@ -69,8 +65,6 @@ names!(Names {
     objective,
     objective_focus,
     offset = "_offset",
-    pair_sight,
-    pair_sight_on,
     pitch,
     plan,
     point,
@@ -78,28 +72,17 @@ names!(Names {
     point_radius,
     position,
     profile,
-    prune_sight_blockers,
     ready,
     respawned = "_respawned",
     rng = "_rng",
     role,
     scan_every,
     scan_turn = "_scan_turn",
-    senses,
     senses_native,
-    senses_now = "_senses",
-    senses_version = "_senses_version",
     settings,
     sight,
-    sight_blockers,
-    sight_callable,
-    sight_seq = "_blocker_seq",
-    sight_stamp,
-    sound_rows,
-    sound_rows_now = "_sound_rows",
     start,
     state = "_state",
-    table,
     target_id,
     team,
     think_ask = "_think_ask",
@@ -118,25 +101,6 @@ names!(Names {
 thread_local! {
     static NAMES: Names = Names::default();
 }
-
-/// The world's answers a game may replace; each is a bit below.
-static WORLD: Stock = Stock::new(
-    "gs_bot_world.gd",
-    &[
-        "senses",
-        "sound_rows",
-        "sight_stamp",
-        "prune_sight_blockers",
-        "pair_sight_on",
-        "sight_callable",
-    ],
-);
-const OWN_SENSES: u32 = 1;
-const OWN_SOUNDS: u32 = 1 << 1;
-const OWN_STAMP: u32 = 1 << 2;
-const OWN_PRUNE: u32 = 1 << 3;
-const OWN_PAIRS: u32 = 1 << 4;
-const OWN_SIGHT: u32 = 1 << 5;
 
 /// The longest step one think stands for, in seconds.
 const MAX_STEP: f64 = 0.25;
@@ -208,10 +172,9 @@ fn run(
     let (mut looks, mut ways) = (false, false);
     if let Some(mut world) = world.clone() {
         sync::rules(brain, &me, &world, &p, &settings)?;
-        let own = WORLD.own(&world);
-        prune(k, &mut world, own, now);
+        super::world::prune(&mut world, now);
         lap(k, &mut clock, 0);
-        seen = sense(k, brain, &mut me, &mut world, own, &p, now);
+        seen = sense(k, brain, &mut me, &mut world, &p, now);
         lap(k, &mut clock, 1);
         plan(k, brain, &me, &mut world, &p, now);
         lap(k, &mut clock, 3);
@@ -277,57 +240,15 @@ fn lap(k: &Names, clock: &mut Option<Obj>, part: i64) {
     }
 }
 
-/// Drops the sight blockers whose time is over; there are none most of the time.
-fn prune(k: &Names, world: &mut Obj, own: u32, now: f64) {
-    if own & OWN_PRUNE != 0 || !blockers(k, world).is_empty() {
-        world.call(&k.prune_sight_blockers, &[now.to_variant()]);
-    }
-}
-
-fn blockers(k: &Names, world: &Obj) -> VarDictionary {
-    read(world, &k.sight_blockers)
-}
-
-/// The world's bodies packed for the senses. Only the main thread may build them.
-fn bodies(k: &Names, world: &mut Obj, own: u32) -> Option<Gd<GSSimBotSenses>> {
-    let os = Os::singleton();
-    if os.get_thread_caller_id() != os.get_main_thread_id() {
-        return None;
-    }
-    let version = read::<i64>(world, &k.contacts_version);
-    let fresh = version >= 0 && read::<i64>(world, &k.senses_version) == version;
-    if own & OWN_SENSES == 0
-        && fresh
-        && let Some(senses) = held(world, &k.senses_now)
-    {
-        return Some(senses);
-    }
-    let table = world.call(&k.table, &[]);
-    let all = if table.is_nil() {
-        world.call(&k.contacts, &[])
-    } else {
-        VarArray::new().to_variant()
-    };
-    world.call(&k.senses, &[all]).try_to().ok()
-}
-
 /// Looks and listens, keeps what came of it and answers the enemy seen, or null.
-fn sense(
-    k: &Names,
-    brain: &mut Obj,
-    me: &mut Obj,
-    world: &mut Obj,
-    own: u32,
-    p: &Obj,
-    now: f64,
-) -> Variant {
+fn sense(k: &Names, brain: &mut Obj, me: &mut Obj, world: &mut Obj, p: &Obj, now: f64) -> Variant {
     if read::<bool>(brain, &k.mem_dirty) {
         sensed::push(brain);
     }
     let Some(mut mind) = held::<GSSimBotMind>(brain, &k.mind) else {
         return Variant::nil();
     };
-    let senses = bodies(k, world, own);
+    let senses = super::world::senses(world);
     let kept = read::<i64>(brain, &k.held_version);
     let holds = senses.is_none() && kept >= 0 && kept == read::<i64>(world, &k.contacts_version);
     let packed: Option<Arc<Packed>> = match &senses {
@@ -345,27 +266,11 @@ fn sense(
     if num(p, &k.through_walls) >= 0.5 {
         flags |= LOOK_THROUGH;
     }
-    let pairs = if own & OWN_PAIRS != 0 {
-        world.call(&k.pair_sight_on, &[]).booleanize()
-    } else {
-        read(world, &k.pair_sight)
-    };
-    if pairs {
+    if super::world::pairs(world) {
         flags |= LOOK_PAIRS;
     }
-    let stamp = if own & OWN_STAMP != 0 {
-        world.call(&k.sight_stamp, &[]).try_to().unwrap_or(0)
-    } else {
-        read::<i64>(world, &k.sight_seq) * 4096 + blockers(k, world).len() as i64
-    };
-    let los = if own & OWN_SIGHT != 0 {
-        world
-            .call(&k.sight_callable, &[])
-            .try_to()
-            .unwrap_or_else(|_| Callable::invalid())
-    } else {
-        Callable::from_object_method(&*world, &k.line_of_sight)
-    };
+    let stamp = super::world::stamp(world);
+    let los = super::world::sight(world);
     let blind = now < num(brain, &k.blind_until);
     let skip = !blind && waits(k, brain, world);
     let eye = sync::eye(me);
@@ -378,7 +283,7 @@ fn sense(
     let mut newest = sync::last_sound(world);
     let mut sounds = PackedFloat64Array::new();
     if newest != heard {
-        sounds = sounds_of(k, world, own);
+        sounds = super::world::sound_rows(world);
         if sounds.is_empty() {
             newest = heard;
         }
@@ -474,14 +379,6 @@ fn answered(
 }
 
 /// The sounds as rows of numbers; one that does not pack leaves nothing new to hear.
-fn sounds_of(k: &Names, world: &mut Obj, own: u32) -> PackedFloat64Array {
-    if own & OWN_SOUNDS != 0 {
-        let rows = world.call(&k.sound_rows, &[]);
-        return rows.try_to().unwrap_or_default();
-    }
-    read(world, &k.sound_rows_now)
-}
-
 /// Plans the goal when its time has come and the world has an objective.
 fn plan(k: &Names, brain: &mut Obj, me: &Obj, world: &mut Obj, p: &Obj, now: f64) {
     let Some(objective) = held::<Object>(world, &k.objective) else {

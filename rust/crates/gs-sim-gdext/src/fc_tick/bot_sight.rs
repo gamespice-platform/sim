@@ -102,7 +102,7 @@ fn count(slot: usize) {
 impl GSSimFcSight {
     /// Binds this tick's PVS and ray for `world`, before any brain asks.
     #[func]
-    fn begin(&self, world: Gd<Object>, game: Option<Gd<Object>>) {
+    pub(crate) fn begin(&self, world: Gd<Object>, game: Option<Gd<Object>>) {
         crate::calls::hit("GSSimFcSight.begin");
         self.bind_pvs(game);
         NAMES.with(|k| {
@@ -150,7 +150,7 @@ impl GSSimFcSight {
 
     /// GSBotWorld.line_of_sight.
     #[func]
-    fn look(&self, world: Gd<Object>, from: Vector3, to: Vector3) -> bool {
+    pub(crate) fn look(&self, world: Gd<Object>, from: Vector3, to: Vector3) -> bool {
         crate::calls::hit("GSSimFcSight.look");
         NAMES.with(|k| {
             let probe = self.probe.at(&world);
@@ -178,7 +178,7 @@ impl GSSimFcSight {
     /// GSBotWorld.sight_callable: the ray's own `clear` when it answers what the game's trace would, else the world's
     /// `line_of_sight`.
     #[func]
-    fn callable(&self, world: Gd<Object>) -> Callable {
+    pub(crate) fn callable(&self, world: Gd<Object>) -> Callable {
         crate::calls::hit("GSSimFcSight.callable");
         NAMES.with(|k| {
             let bound = self.of(k, &world);

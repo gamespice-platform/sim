@@ -6,7 +6,7 @@ use godot::global::is_same;
 use godot::prelude::*;
 
 use crate::bot_seats::{GSSimBotSeats, WORD_PLAIN, WORD_TOLD};
-use crate::bots::GSSimBotSenses;
+use crate::gs_bot::world as bot_world;
 use crate::names::{held, names, read, write};
 
 type Obj = Gd<Object>;
@@ -29,18 +29,15 @@ names!(Names {
     home = "_home",
     ids,
     known = "_known",
-    last_sound,
     moved,
     muster,
     objective,
     on,
     packed,
-    pair_sight_on,
     point,
     point_owner,
     point_radius,
     projectile_speed,
-    prune_sight_blockers,
     ready = "_ready",
     resize,
     roles_rev,
@@ -48,10 +45,6 @@ names!(Names {
     rows_plain,
     say = "_say",
     scan_every,
-    senses,
-    sight_callable,
-    sight_stamp,
-    sound_rows,
     state = "_state",
     table,
     velocities,
@@ -119,10 +112,6 @@ impl Drops {
 
 fn num(of: &Obj, name: &StringName) -> f64 {
     of.get(name).try_to_relaxed().unwrap_or(0.0)
-}
-
-fn asked<T: FromGodot + Default>(of: &mut Obj, name: &StringName) -> T {
-    of.call(name, &[]).try_to().unwrap_or_default()
 }
 
 fn asked_object(of: &mut Obj, name: &StringName, args: &[Variant]) -> Option<Obj> {
@@ -212,22 +201,20 @@ impl GSSimBotSeats {
                 lib.call(&k.say, &[why.to_variant()]);
             };
             let Some((mut world, table)) = world.and_then(|mut world| {
-                let table = asked_object(&mut world, &k.table, &[])?;
+                let table = bot_world::table(&mut world)?;
                 Some((world, table))
             }) else {
                 say("the world has no contact table");
                 return words;
             };
-            world.call(&k.prune_sight_blockers, &[now.to_variant()]);
-            let Some(senses) = asked_object(&mut world, &k.senses, &[varray![].to_variant()])
-                .and_then(|s| s.try_cast::<GSSimBotSenses>().ok())
-            else {
+            bot_world::prune(&mut world, now);
+            let Some(senses) = bot_world::senses(&mut world) else {
                 say("the world has no native scan");
                 return words;
             };
-            let sounds: PackedFloat64Array = asked(&mut world, &k.sound_rows);
-            let pair = asked::<bool>(&mut world, &k.pair_sight_on);
-            let sight: i64 = asked(&mut world, &k.sight_stamp);
+            let sounds = bot_world::sound_rows(&mut world);
+            let pair = bot_world::pairs(&mut world);
+            let sight = bot_world::stamp(&mut world);
             let id = world.instance_id().to_i64();
             let drops = asked_object(&mut world, &k.drop_table, &[]);
             let stamp = this.bind_mut().floor_of(k, drops.as_ref());
@@ -290,17 +277,14 @@ impl GSSimBotSeats {
                 vouch,
                 out.clone(),
             );
-            let los: Callable = world
-                .call(&k.sight_callable, &[])
-                .try_to()
-                .unwrap_or_else(|_| Callable::invalid());
+            let los = bot_world::sight(&mut world);
             let speed = Callable::from_object_method(&world, &k.projectile_speed);
             let tick = PackedFloat64Array::from([
                 now,
                 sight as f64,
                 num(&world, &k.scan_every),
                 f64::from(u8::from(pair)),
-                asked::<i64>(&mut world, &k.last_sound) as f64,
+                bot_world::last_sound(&mut world) as f64,
                 threads as f64,
             ]);
             let thought = this.bind_mut().think_due(

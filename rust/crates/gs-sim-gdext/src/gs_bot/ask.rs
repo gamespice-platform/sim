@@ -14,7 +14,6 @@ use godot::prelude::*;
 static BRAIN: Stock = Stock::new("gs_bot_brain.gd", &["_shot_speed", "_style_vantage"]);
 const OWN_SPEED: u32 = 1;
 const OWN_VANTAGE: u32 = 1 << 1;
-static WORLD: Stock = Stock::new("gs_bot_world.gd", &["projectile_speed"]);
 
 /// `GSBotBrain.B_ROW`.
 const ROW: usize = 28;
@@ -35,14 +34,10 @@ names!(Names {
     magazine,
     pitch,
     position,
-    projectile_speed,
-    projectile_speed_fn,
-    sight_callable,
     style,
     urgent,
     velocity,
     wall_running,
-    waypoints,
     yaw,
     climb = "_climb",
     counter = "_counter",
@@ -206,16 +201,7 @@ fn shot_speed(k: &Names, brain: &mut Obj, t: &Think) -> f64 {
         return 0.0;
     };
     let since = finish::since(brain);
-    let speed = if WORLD.own(&world) != 0 {
-        float(&world.call(&k.projectile_speed, &[me]))
-    } else {
-        let hook: Callable = read(&world, &k.projectile_speed_fn);
-        if hook.is_valid() {
-            float(&hook.call(&[me]))
-        } else {
-            0.0
-        }
-    };
+    let speed = super::world::projectile_speed(&mut world, me);
     finish::timed(brain, Q_PROJECTILE, since);
     speed
 }
@@ -246,9 +232,9 @@ fn stock_vantage(k: &Names, brain: &Obj, t: &Think, from: Vector3) -> Option<boo
     let mut style: Obj = held(brain, &k.style)?;
     let mut world = t.world.clone()?;
     let since = finish::since(brain);
-    let points: PackedVector3Array = world.call(&k.waypoints, &[]).try_to().unwrap_or_default();
+    let points = super::world::waypoints(&mut world);
     finish::timed(brain, Q_WAYPOINTS, since);
-    let los: Callable = world.call(&k.sight_callable, &[]).try_to().ok()?;
+    let los = super::world::sight(&mut world);
     let here: Vector3 = read(t.me, &k.position);
     let drawn = style_counter(k, &style) as i64;
     let r = mind

@@ -253,8 +253,9 @@ impl GSSimFcBotTick {
         };
         let shift = game.get(&k.clock_shift).try_to::<f64>().unwrap_or(0.0);
         write(world, &k.clock_shift, shift);
-        if let Some(mut sight) = held::<Object>(world, &k.sight) {
-            sight.call(&k.begin, &[world.to_variant(), game.to_variant()]);
+        #[cfg(all(feature = "brain", feature = "pvs"))]
+        if let Some(sight) = held::<super::bot_sight::GSSimFcSight>(world, &k.sight) {
+            sight.bind().begin(world.clone(), Some(game.clone()));
         }
         write(world, &k.contacts_version, tick);
         empty(world, &k.rated, k);

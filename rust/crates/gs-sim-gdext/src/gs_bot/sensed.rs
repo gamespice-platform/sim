@@ -32,7 +32,6 @@ names!(Names {
     position,
     react_at,
     seen_at,
-    sensed_at,
     style,
     target_id,
     trace,
@@ -119,7 +118,7 @@ fn apply(k: &Names, brain: &mut Obj, r: &[f64], world: &mut Obj, now: f64) -> Va
         write(brain, &k.grenade_ready, has(event::GRENADE));
     }
     if has(event::SEEN) {
-        seen = world.call(&k.sensed_at, &[(r[0] as i64).to_variant()]);
+        seen = super::world::seen(world, r[0] as i64);
         meet(k, brain, &seen, e, r[3], r[4], now);
     }
     if has(event::HEARD) {

@@ -121,7 +121,7 @@ impl GSSimBotContactTable {
     }
 
     #[func(gd_self)]
-    fn contact(this: Table, row: i64) -> Option<Gd<Object>> {
+    pub(crate) fn contact(this: Table, row: i64) -> Option<Gd<Object>> {
         view(&this, usize::try_from(row).ok()?)
     }
 

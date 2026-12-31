@@ -89,7 +89,7 @@ impl GSSimBotSenses {
 impl GSSimBotSenses {
     /// Replaces the table: ids, aim points, teams and alive flags, one row per body.
     #[func]
-    fn load_contacts(
+    pub(crate) fn load_contacts(
         &mut self,
         ids: PackedInt64Array,
         points: PackedVector3Array,
@@ -126,7 +126,7 @@ impl GSSimBotSenses {
     /// The scan grid's cell size in m from the next [`Self::load_contacts`] on; 0 (the default)
     /// scans the whole table. The answer is the same either way.
     #[func]
-    fn set_grid_cell(&mut self, cell: f64) {
+    pub(crate) fn set_grid_cell(&mut self, cell: f64) {
         crate::calls::hit("GSSimBotSenses.set_grid_cell");
         self.grid_cell = cell.max(0.0) as f32;
     }
@@ -134,7 +134,7 @@ impl GSSimBotSenses {
     /// The bodies' eyes, in the rows [`Self::load_contacts`] was given; the brain's native perceive
     /// tests sight to them.
     #[func]
-    fn load_eyes(&mut self, eyes: PackedVector3Array) {
+    pub(crate) fn load_eyes(&mut self, eyes: PackedVector3Array) {
         crate::calls::hit("GSSimBotSenses.load_eyes");
         let pk = Arc::make_mut(&mut self.packed);
         pk.eyes.clear();
@@ -146,7 +146,7 @@ impl GSSimBotSenses {
     /// The bodies' positions, in the rows [`Self::load_contacts`] was given; the native perceive
     /// measures the sight LOD's distance to them.
     #[func]
-    fn load_positions(&mut self, positions: PackedVector3Array) {
+    pub(crate) fn load_positions(&mut self, positions: PackedVector3Array) {
         crate::calls::hit("GSSimBotSenses.load_positions");
         let pk = Arc::make_mut(&mut self.packed);
         pk.positions.clear();

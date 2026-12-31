@@ -56,7 +56,7 @@ impl GSSimFcWorldBits {
 
     /// The map's spawns and its surf landings; on a surf map spawns closer than `thinning` to one kept are one place.
     #[func]
-    fn places(&self, mut world: Gd<Object>, thinning: f64) -> PackedVector3Array {
+    pub(super) fn places(&self, mut world: Gd<Object>, thinning: f64) -> PackedVector3Array {
         crate::calls::hit("GSSimFcWorldBits.places");
         let mut out: Vec<Vector3> = Vec::new();
         let spawns = object(&world, "game")
@@ -99,7 +99,7 @@ impl GSSimFcWorldBits {
 
     /// [method speed_of] the contact `shooter`.
     #[func]
-    fn projectile_speed(
+    pub(super) fn projectile_speed(
         &self,
         world: Gd<Object>,
         shooter: Option<Gd<Object>>,

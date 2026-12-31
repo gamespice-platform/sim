@@ -38,7 +38,7 @@ fn age(sounds: &mut Array<VarDictionary>, rows: &mut Vec<f64>, now: f64, lifetim
 impl GSSimBotLists {
     /// Whether a blocker of `GSBotWorld.sight_blockers` lies on the way from [param from] to [param to].
     #[func]
-    fn hidden(blockers: AnyDictionary, from: Vector3, to: Vector3) -> bool {
+    pub(crate) fn hidden(blockers: AnyDictionary, from: Vector3, to: Vector3) -> bool {
         crate::calls::hit("GSSimBotLists.hidden");
         blockers.values_array().iter_shared().any(|blocker| {
             let Ok(blocker) = blocker.try_to::<AnyDictionary>() else {
@@ -54,7 +54,7 @@ impl GSSimBotLists {
 
     /// Erases the blockers of `GSBotWorld.sight_blockers` that ended by [param now].
     #[func]
-    fn clear_ended(mut blockers: VarDictionary, now: f64) {
+    pub(crate) fn clear_ended(mut blockers: VarDictionary, now: f64) {
         crate::calls::hit("GSSimBotLists.clear_ended");
         for id in blockers.keys_array().iter_shared() {
             let ended = blockers
@@ -144,7 +144,7 @@ impl GSSimBotLists {
     /// The bodies of [param all] as `GSBotWorld.set_rows` takes them: `[bodies, ids, points, teams, alive, eyes,
     /// positions]`. What is no `GSBotContact` is left out.
     #[func]
-    fn bodies(all: AnyArray) -> VarArray {
+    pub(crate) fn bodies(all: AnyArray) -> VarArray {
         crate::calls::hit("GSSimBotLists.bodies");
         let mut bodies = VarArray::new();
         let (mut ids, mut teams, mut alive) = (Vec::new(), Vec::new(), Vec::new());
@@ -183,7 +183,7 @@ impl GSSimBotLists {
 
     /// The first body of [param all] whose id is [param id], or null.
     #[func]
-    fn with_id(all: AnyArray, id: i64) -> Variant {
+    pub(crate) fn with_id(all: AnyArray, id: i64) -> Variant {
         crate::calls::hit("GSSimBotLists.with_id");
         all.iter_shared()
             .find(|item| {

@@ -50,8 +50,6 @@ names!(Names {
     nav_map = "_nav_map",
     path,
     pickup,
-    places,
-    projectile_speed,
     route,
     route_as,
     route_detail,
@@ -262,18 +260,20 @@ impl GSSimFcBotNav {
 
     /// GSBotWorld.waypoints: spawns and landings once a tick, repeated where people stood in recorded games.
     #[func]
-    fn waypoints(&self, world: Gd<Object>) -> Variant {
+    pub(crate) fn waypoints(&self, world: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcBotNav.waypoints");
         self.lapped("bot_waypoints", &world, |k| {
             let tick = read(&world, &k.tick);
             let places = kept(&self.places_now, tick).unwrap_or_else(|| {
-                let found = held::<Object>(&world, &k.bits).map_or_else(
-                    || PackedVector3Array::new().to_variant(),
-                    |mut bits| {
-                        let asked = [world.to_variant(), SPAWN_THINNING.to_variant()];
-                        bits.call(&k.places, &asked)
-                    },
-                );
+                let found = held::<super::world_bits::GSSimFcWorldBits>(&world, &k.bits)
+                    .map_or_else(
+                        || PackedVector3Array::new().to_variant(),
+                        |bits| {
+                            bits.bind()
+                                .places(world.clone(), SPAWN_THINNING)
+                                .to_variant()
+                        },
+                    );
                 keep(&self.places_now, tick, found.clone());
                 found
             });
@@ -288,12 +288,15 @@ impl GSSimFcBotNav {
 
     /// GSBotWorld.projectile_speed: how fast the held weapon's shot flies, m/s; 0 for hitscan, a swing or a throw.
     #[func]
-    fn projectile_speed(&self, world: Gd<Object>, shooter: Variant) -> f64 {
+    pub(crate) fn projectile_speed(&self, world: Gd<Object>, shooter: Variant) -> f64 {
         crate::calls::hit("GSSimFcBotNav.projectile_speed");
         self.lapped("bot_proj_speed", &world, |k| {
-            held::<Object>(&world, &k.bits).map_or(0.0, |mut bits| {
-                let asked = [world.to_variant(), shooter, PROJECTILE.to_variant()];
-                super::float(&bits.call(&k.projectile_speed, &asked))
+            held::<super::world_bits::GSSimFcWorldBits>(&world, &k.bits).map_or(0.0, |bits| {
+                bits.bind().projectile_speed(
+                    world.clone(),
+                    shooter.try_to().ok(),
+                    PROJECTILE.into(),
+                )
             })
         })
     }

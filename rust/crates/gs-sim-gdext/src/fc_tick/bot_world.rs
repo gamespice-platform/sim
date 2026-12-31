@@ -86,5 +86,6 @@ pub(super) fn pilot(world: &mut Gd<Object>) -> Variant {
     else {
         return world.call("surf_for_map", &[]);
     };
-    ways.bind().surf(world.clone()).to_variant()
+    let surf = ways.bind().surf(world.clone());
+    surf.to_variant()
 }

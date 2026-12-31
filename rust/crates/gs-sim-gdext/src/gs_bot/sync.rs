@@ -80,7 +80,6 @@ names!(Names {
     hold_time,
     id,
     kind,
-    last_sound,
     leash,
     memory,
     net,
@@ -191,7 +190,6 @@ names!(Names {
     rules_style = "_rules_style",
     rules_sync = "_rules_sync",
     rules_team = "_rules_team",
-    seq = "_seq",
     settings_rev = "_settings_rev",
     solver_had = "_solver_had",
     stamp = "_style_stamp",
@@ -300,12 +298,7 @@ pub(crate) fn job_rides(brain: &mut Obj, per_world: &Variant) -> bool {
 
 /// `GSBotWorld.last_sound`.
 pub(crate) fn last_sound(world: &mut Obj) -> i64 {
-    with(|k| {
-        if WORLD.own(world) & 1 != 0 {
-            return world.call(&k.last_sound, &[]).try_to().unwrap_or(0);
-        }
-        read(world, &k.seq)
-    })
+    super::world::last_sound(world)
 }
 
 /// `GSBotContact.eye`.
