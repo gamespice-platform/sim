@@ -216,6 +216,10 @@ fn watch(bridge: &Obj, game: &Obj) {
 mod events;
 #[path = "playlot/inventory.rs"]
 mod inventory;
+#[path = "playlot/requests.rs"]
+mod requests;
+#[path = "playlot/weapons.rs"]
+mod weapons;
 
 fn inventory(bridge: &Obj, server: bool) {
     let Some(inventory) = obj(bridge, "inventory_net") else {
@@ -335,7 +339,11 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
         }
         return true;
     }
-    !request && events::receive(bridge, kind, &mut reader)
+    if request {
+        requests::receive(bridge, whole(&message, "sender_peer_id"), kind, &mut reader);
+        return true;
+    }
+    events::receive(bridge, kind, &mut reader)
 }
 
 pub(crate) fn server_tick(bridge: &Obj, tick: i64) -> bool {

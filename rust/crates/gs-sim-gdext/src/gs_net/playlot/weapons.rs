@@ -1,0 +1,150 @@
+//! A drop travels once with the ammunition that was left in it. A settling
+//! event carries just the id and its new pose.
+use super::{Obj, broadcast, obj};
+use crate::net_bits::stream::write_text;
+use crate::net_glue::int;
+use godot::prelude::*;
+use gs_sim_snapshot::{Reader, Writer};
+
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimPlaylotWeaponNet {}
+
+fn pose(r: &mut Reader) -> Transform3D {
+    let [x, y, z] = r.read_vec3_range(-8192., 8192., 20);
+    let [a, b, c, d] = r.read_quaternion(9);
+    Transform3D::new(
+        Basis::from_quaternion(Quaternion::new(a, b, c, d)),
+        Vector3::new(x, y, z),
+    )
+}
+
+fn put(w: &mut Writer, at: Transform3D) {
+    let p = at.origin;
+    w.write_vec3_range([p.x, p.y, p.z], -8192., 8192., 20);
+    let q = at.basis.get_rotation_quaternion();
+    w.write_quaternion([q.x, q.y, q.z, q.w], 9);
+}
+
+fn body(
+    state: &VarDictionary,
+    id: i64,
+    at: Transform3D,
+    velocity: Vector3,
+    seconds: f64,
+    rest: bool,
+) -> PackedByteArray {
+    let mut w = Writer::new();
+    w.write_varint(id);
+    write_text(
+        &mut w,
+        &state.get("id").unwrap_or_default().stringify().to_string(),
+        64,
+    );
+    for field in ["magazine", "reserve"] {
+        w.write_varint(int(&state.get(field).unwrap_or_default()).max(0));
+    }
+    put(&mut w, at);
+    w.write_vec3_range([velocity.x, velocity.y, velocity.z], -64., 64., 12);
+    w.write_varint(seconds.max(0.).ceil() as i64);
+    w.write_bits(i64::from(rest), 1);
+    PackedByteArray::from(w.bytes)
+}
+
+pub(super) fn receive(kind: i64, r: &mut Reader, game: &Obj) {
+    let Some(mut drops) = obj(game, "weapon_layer").and_then(|layer| obj(&layer, "drops")) else {
+        return;
+    };
+    let id = r.read_varint();
+    match kind {
+        26 => {
+            let weapon = StringName::from(&super::events::text(r, 64));
+            let mut state = VarDictionary::new();
+            state.set("id", weapon);
+            state.set("magazine", r.read_varint());
+            state.set("reserve", r.read_varint());
+            let at = pose(r);
+            let [x, y, z] = r.read_vec3_range(-64., 64., 12);
+            let seconds = r.read_varint() as f64;
+            let rest = r.read_bits(1) != 0;
+            if !r.exhausted {
+                drops.call(
+                    "mirror_drop",
+                    &[
+                        id.to_variant(),
+                        state.to_variant(),
+                        at.to_variant(),
+                        Vector3::new(x, y, z).to_variant(),
+                        seconds.to_variant(),
+                        rest.to_variant(),
+                    ],
+                );
+            }
+        }
+        27 => {
+            let at = pose(r);
+            if !r.exhausted {
+                drops.call("mirror_settled", &[id.to_variant(), at.to_variant()]);
+            }
+        }
+        28 => {
+            if !r.exhausted {
+                drops.call("mirror_removed", &[id.to_variant()]);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[godot_api]
+impl GSSimPlaylotWeaponNet {
+    #[func(gd_self)]
+    fn _on_dropped(
+        this: Gd<Self>,
+        id: i64,
+        state: VarDictionary,
+        at: Transform3D,
+        velocity: Vector3,
+        _owner: i64,
+    ) {
+        let host = this.upcast::<Object>();
+        let Some(bridge) = obj(&host, "_bridge") else {
+            return;
+        };
+        let seconds = obj(&host, "_watched")
+            .and_then(|watched| obj(&watched, "rules"))
+            .map_or(0., |rules| crate::game_frame::num(&rules, "lifetime"));
+        broadcast(&bridge, 26, &body(&state, id, at, velocity, seconds, false));
+    }
+    #[func(gd_self)]
+    fn _on_settled(this: Gd<Self>, id: i64, at: Transform3D) {
+        let Some(bridge) = obj(&this.upcast(), "_bridge") else {
+            return;
+        };
+        let mut w = Writer::new();
+        w.write_varint(id);
+        put(&mut w, at);
+        broadcast(&bridge, 27, &PackedByteArray::from(w.bytes));
+    }
+    #[func(gd_self)]
+    fn _on_removed(this: Gd<Self>, id: i64, _taker: i64) {
+        let Some(bridge) = obj(&this.upcast(), "_bridge") else {
+            return;
+        };
+        let mut w = Writer::new();
+        w.write_varint(id);
+        broadcast(&bridge, 28, &PackedByteArray::from(w.bytes));
+    }
+    #[func]
+    fn _drop_body(
+        &self,
+        state: VarDictionary,
+        id: i64,
+        at: Transform3D,
+        velocity: Vector3,
+        seconds: f64,
+        rest: bool,
+    ) -> PackedByteArray {
+        body(&state, id, at, velocity, seconds, rest)
+    }
+}

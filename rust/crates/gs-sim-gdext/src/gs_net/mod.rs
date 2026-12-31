@@ -6,6 +6,8 @@ pub(crate) mod batch_calls;
 pub(crate) mod buffer;
 #[cfg(feature = "interp")]
 pub(crate) mod buffer_calls;
+#[cfg(feature = "net_bits")]
+pub(crate) mod chat;
 #[cfg(feature = "snapshot")]
 pub(crate) mod codec_state;
 #[cfg(feature = "net_bits")]

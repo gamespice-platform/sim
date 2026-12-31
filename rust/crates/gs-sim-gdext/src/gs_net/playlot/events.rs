@@ -8,7 +8,7 @@ use godot::classes::Time;
 use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 
-fn text(r: &mut Reader, limit: i64) -> GString {
+pub(super) fn text(r: &mut Reader, limit: i64) -> GString {
     PackedByteArray::from(r.read_bytes(limit)).get_string_from_utf8()
 }
 
@@ -35,7 +35,7 @@ fn session(id: &StringName) -> i64 {
         .unwrap_or_default()
 }
 
-fn key(id: i64) -> Variant {
+pub(super) fn key(id: i64) -> Variant {
     StringName::from(format!("u{id}").as_str()).to_variant()
 }
 
@@ -231,6 +231,12 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
                 bridge.emit_signal("seat_changed", &[id.to_variant(), seated.to_variant()]);
             }
         }
+        12 => {
+            let line = crate::gs_net::chat::read(&bridge, r);
+            if !r.exhausted {
+                bridge.emit_signal("chat_received", &[line.to_variant()]);
+            }
+        }
         13..=17 => row(&mut bridge, kind, r),
         19 => projectile(&bridge, &game, r),
         22 => {
@@ -257,6 +263,7 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
                 );
             }
         }
+        26..=28 => super::weapons::receive(kind, r, &game),
         29 => {
             let at = pos(r);
             let material = r.read_bits(3);
@@ -316,6 +323,13 @@ fn seat(bridge: Obj, id: i64, vehicle: i64, index: i64, seated: bool) {
 
 #[godot_api(secondary)]
 impl GSSimPlaylotNet {
+    #[func(gd_self)]
+    fn send_chat(this: Gd<Self>, peer_id: i64, wire: VarDictionary) {
+        let bridge = this.upcast::<Object>();
+        let body = crate::gs_net::chat::write(&bridge, &wire);
+        tell(&bridge, peer_id, 12, &body);
+    }
+
     #[func(gd_self)]
     fn _on_projectile_launched(this: Gd<Self>, flying: Obj) {
         let Some(spawn) = obj(&flying, "spawn") else {

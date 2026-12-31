@@ -16,32 +16,6 @@ fn player(game: &Obj, id: i64) -> Option<Obj> {
     crate::zz_asks::player(game, &key(id))
 }
 
-fn chat(bridge: &Obj, r: &mut Reader) -> VarDictionary {
-    let mut wire = VarDictionary::new();
-    wire.set("n", r.read_varint());
-    wire.set("t", r.read_bits(32));
-    wire.set("c", text(r, 24));
-    let kind = r.read_bits(4);
-    let names = bridge.get("CHAT_KINDS");
-    let value = if kind < crate::net_glue::len(&names) {
-        names.call("get", &[kind.to_variant()])
-    } else {
-        "say".to_variant()
-    };
-    wire.set("k", value);
-    for (field, limit) in [("s", 48), ("d", 64), ("w", 48), ("m", 200)] {
-        wire.set(field, text(r, limit));
-    }
-    let player = r.read_varint();
-    if player > 0 {
-        let mut meta = VarDictionary::new();
-        meta.set("p", player);
-        wire.set("x", meta);
-    }
-    wire.set("ok", !r.exhausted);
-    wire
-}
-
 fn effects(r: &mut Reader) -> VarArray {
     let json = text(r, 2048);
     let mut out = VarArray::new();
@@ -95,7 +69,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
             }
         }
         11 => {
-            let wire = chat(bridge, r);
+            let wire = crate::gs_net::chat::read(bridge, r);
             if !r.exhausted {
                 bridge.emit_signal("chat_received", &[wire.to_variant()]);
             }
@@ -554,41 +528,7 @@ impl GSSimZzNetworkNode {
     #[func(gd_self)]
     fn send_chat(this: Gd<Self>, peer_id: i64, wire: VarDictionary) {
         let mut bridge = this.upcast::<Object>();
-        let field = |name: &str| wire.get(name).unwrap_or_default();
-        let mut w = Writer::new();
-        w.write_varint(real(&field("n")) as i64);
-        w.write_bits(real(&field("t")) as i64, 32);
-        write_text(
-            &mut w,
-            &wire
-                .get("c")
-                .map(|v| v.stringify())
-                .unwrap_or_default()
-                .to_string(),
-            24,
-        );
-        let names = bridge.get("CHAT_KINDS");
-        let kind = wire
-            .get("k")
-            .map(|v| v.stringify())
-            .unwrap_or_else(|| GString::from("say"));
-        w.write_bits(
-            real(&names.call("find", &[kind.to_variant()])).max(0.) as i64,
-            4,
-        );
-        for (field, limit) in [("s", 48), ("d", 64), ("w", 48), ("m", 200)] {
-            write_text(
-                &mut w,
-                &wire
-                    .get(field)
-                    .map(|v| v.stringify())
-                    .unwrap_or_default()
-                    .to_string(),
-                limit,
-            );
-        }
-        let id = at(&field("x"), &"p".to_variant()).map_or(0, |v| real(&v) as i64);
-        w.write_varint(id.max(0));
-        tell(&mut bridge, peer_id, 11, &PackedByteArray::from(w.bytes));
+        let body = crate::gs_net::chat::write(&bridge, &wire);
+        tell(&mut bridge, peer_id, 11, &body);
     }
 }
