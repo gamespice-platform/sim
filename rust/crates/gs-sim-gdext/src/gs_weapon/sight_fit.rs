@@ -10,7 +10,6 @@ const ZEE: &str = "res://addons/zee_weapons/view/zee_sight_fit.gd";
 const IRON: &str = "res://addons/gs_weapon/view/gs_weapon_iron_sight.gd";
 const OWN: &str = "res://addons/zee_weapons/view/zee_own_sight.gd";
 const STOCK: &str = "res://addons/fc_weapons/view/aw_ads_stock.gd";
-const DESCRIBE: &str = "res://addons/fc_weapons/view/aw_view_describe.gd";
 const RULES: &str = "res://addons/fc_weapons/content/aw_ads_rules.gd";
 const ZEE_RULES: &str = "res://addons/zee_weapons/content/zee_ads_rules.gd";
 static FIRST: Stock = Stock::new(
@@ -20,6 +19,240 @@ static FIRST: Stock = Stock::new(
 static SECOND: Stock = Stock::new("zee_view_model_aim.gd", &["_fit_sight", "_apply_aim"]);
 fn script(path: &str) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(path).ok()
+}
+
+fn own(
+    weapon: &Model,
+    holder: &Model,
+    forward: Vector3,
+    rear_t: f32,
+    key: &GString,
+    zee: bool,
+) -> VarDictionary {
+    let f = forward.normalized_or_zero();
+    if f == Vector3::ZERO || f.y.abs() > 0.5 {
+        return VarDictionary::new();
+    }
+    let Some(script) = script(if zee {
+        OWN
+    } else {
+        "res://addons/fc_weapons/view/aw_own_sight.gd"
+    }) else {
+        return VarDictionary::new();
+    };
+    let mut cache = script.get("_cache").to::<VarDictionary>();
+    let key = if key.is_empty() {
+        GString::new()
+    } else {
+        GString::from(format!("{key}|{f}").as_str())
+    };
+    let value = cache.get(&key).map_or_else(
+        || {
+            #[cfg(feature = "present")]
+            let found = crate::sight_mesh::GSSimSightMesh::new_gd()
+                .bind()
+                .own_sight(super::measure::points(weapon, holder), f);
+            #[cfg(not(feature = "present"))]
+            let found = script
+                .clone()
+                .call("_profile", &vslice![weapon, holder, f])
+                .to::<VarDictionary>();
+            if !key.is_empty() {
+                cache.set(&key, &found);
+            }
+            found
+        },
+        |row| row.to::<VarDictionary>(),
+    );
+    if value.is_empty() {
+        return value;
+    }
+    let side = Vector3::UP.cross(f).normalized_or_zero();
+    let at =
+        side * value.at("s").to::<f64>() as f32 + Vector3::UP * value.at("y").to::<f64>() as f32;
+    let front = value.at("front_t").to::<f64>() as f32;
+    let back = value.at("back_t").to::<f64>() as f32;
+    let rear = rear_t.min(front - 0.05);
+    vdict! {"rear"=>at+f*rear,"front"=>at+f*front,"back"=>at+f*back,"kind"=>value.at("kind"),"post"=>value.contains_key("post"),"own"=>true}
+}
+fn line_key(fit: &Gd<Script>, art: &Obj, weapon: &Model, holder: &Model, basis: Basis) -> GString {
+    if !fit.get("line_cache").booleanize()
+        || art.get("model_path").to::<GString>().is_empty()
+        || !weapon.is_inside_tree()
+        || !holder.is_inside_tree()
+    {
+        return GString::new();
+    }
+    let placed = super::aw_dress::relative(weapon, holder);
+    let fields = [
+        art.get("model_path"),
+        art.get("model_forward"),
+        placed.to_variant(),
+        basis.to_variant(),
+        art.get("aim_eye_relief"),
+        art.get("aim_offset"),
+        art.get("sight_own"),
+        art.get("iron_sight"),
+    ];
+    GString::from(fields.map(|v| v.stringify().to_string()).join("|").as_str())
+}
+fn zee_key(weapon: &Model, holder: &Model, forward: Vector3) -> VarArray {
+    let mut out = varray![forward];
+    let mut pending = vec![weapon.clone().upcast::<Node>()];
+    while let Some(node) = pending.pop() {
+        pending.extend(node.get_children().iter_shared());
+        let Ok(mesh) = node.try_cast::<godot::classes::MeshInstance3D>() else {
+            continue;
+        };
+        let Some(resource) = mesh.get_mesh() else {
+            continue;
+        };
+        out.push(&resource.to_variant());
+        out.push(&super::aw_dress::relative(mesh.upcast_ref(), holder).to_variant());
+        for i in 0..resource.get_surface_count() {
+            out.push(&mesh.get_active_material(i).to_variant());
+        }
+    }
+    out
+}
+fn zee_measure(
+    fit: &mut Gd<Script>,
+    weapon: &Model,
+    holder: &Model,
+    forward: Vector3,
+) -> VarDictionary {
+    let key = zee_key(weapon, holder, forward);
+    let mut cache = fit.get("_measured").to::<VarDictionary>();
+    if let Some(value) = cache.get(&key) {
+        return value.to::<VarDictionary>().duplicate_deep();
+    }
+    if fit.get("defer_measure").booleanize()
+        && fit.get("sight_job").booleanize()
+        && fit.call("job_ready", &[]).booleanize()
+        && let Some(mut iron) = script(IRON)
+        && let Ok(mut job) = iron
+            .call("measure_job", &vslice![weapon, holder, forward])
+            .try_to::<Obj>()
+    {
+        job.call("step", &vslice![0i64]);
+        fit.get("deferred")
+            .to::<VarArray>()
+            .push(&varray![key, job].to_variant());
+        return VarDictionary::new();
+    }
+    let line = super::measure::line(weapon, holder, forward);
+    cache.set(key, &line);
+    line.duplicate_deep()
+}
+fn dot(line: &VarDictionary, forward: Vector3, radius: f32) -> Model {
+    use godot::classes::{MeshInstance3D, SphereMesh, StandardMaterial3D};
+    let mut root = Node3D::new_alloc();
+    root.set_name("OwnSight");
+    let mut dot = MeshInstance3D::new_alloc();
+    dot.set_name("SightDot");
+    let mut sphere = SphereMesh::new_gd();
+    sphere.set_radius(radius);
+    sphere.set_height(radius * 2.);
+    sphere.set_radial_segments(12);
+    sphere.set_rings(6);
+    dot.set_mesh(&sphere);
+    let mut mat = StandardMaterial3D::new_gd();
+    mat.set("shading_mode", &0i64.to_variant());
+    mat.set("transparency", &1i64.to_variant());
+    mat.set_albedo(Color::from_rgba(0.75, 1., 0.35, 0.0));
+    dot.set_material_override(&mat);
+    dot.set_position(
+        line.at("front").to::<Vector3>()
+            - forward.normalized_or_zero() * radius * 1.2
+            - Vector3::UP * radius,
+    );
+    dot.set_visible(false);
+    root.add_child(&dot);
+    root
+}
+fn grow_window(weapon: &Model, holder: &Model, rear: Vector3, aim: Transform3D) {
+    let Some(socket) = super::zee::dress::child(weapon, "socket_optic") else {
+        return;
+    };
+    for found in socket
+        .find_children_ex("*_glass")
+        .type_("MeshInstance3D")
+        .owned(false)
+        .done()
+        .iter_shared()
+    {
+        let Ok(glass) = found.try_cast::<godot::classes::MeshInstance3D>() else {
+            continue;
+        };
+        let Some(mesh) = glass.get_mesh() else {
+            continue;
+        };
+        let Some(parent) = glass
+            .get_parent()
+            .and_then(|node| node.try_cast::<Node3D>().ok())
+        else {
+            continue;
+        };
+        let mut part = glass.clone().upcast::<Node>();
+        while let Some(p) = part.get_parent() {
+            if p.instance_id() == socket.instance_id() {
+                break;
+            }
+            part = p;
+        }
+        let Ok(mut node) = part.try_cast::<Node3D>() else {
+            continue;
+        };
+        if !node.has_meta("aw_fitted_size") {
+            node.set_meta("aw_fitted_size", &node.get_transform().to_variant());
+        }
+        node.set_transform(node.get_meta("aw_fitted_size").to());
+        let seen = aim
+            * super::aw_dress::relative(&parent, holder)
+            * (glass.get_transform() * mesh.get_aabb());
+        let half = seen.size.x.min(seen.size.y) * 0.5;
+        let t = 1.7f32.to_radians().tan();
+        let at = -(aim * rear).z;
+        let grow = (t * at / (half - t * (-seen.center().z - at)).max(0.0001)).clamp(1., 2.2);
+        let about = Transform3D::new(
+            Basis::IDENTITY.scaled(Vector3::ONE * grow),
+            rear * (1. - grow),
+        );
+        let up = super::aw_dress::relative(node.upcast_ref(), holder)
+            * node.get_transform().affine_inverse();
+        node.set_transform(up.affine_inverse() * about * up * node.get_transform());
+        return;
+    }
+}
+fn grow_dot(weapon: &Model, holder: &Model, aim: Transform3D) {
+    let eye = aim.affine_inverse().origin;
+    for found in weapon
+        .find_children_ex("reticle")
+        .type_("MeshInstance3D")
+        .owned(false)
+        .done()
+        .iter_shared()
+    {
+        let Ok(mut dot) = found.try_cast::<godot::classes::MeshInstance3D>() else {
+            continue;
+        };
+        let Some(mesh) = dot.get_mesh() else { continue };
+        let Some(parent) = dot
+            .get_parent()
+            .and_then(|node| node.try_cast::<Node3D>().ok())
+        else {
+            continue;
+        };
+        let own = mesh.get_aabb();
+        let box_ = super::aw_dress::relative(&parent, holder) * own;
+        let seen = 2.0
+            * (box_.size.x.min(box_.size.y) * 0.5 / box_.center().distance_to(eye).max(0.001))
+                .atan()
+                .to_degrees();
+        let grow = (0.4 / seen.max(0.001)).clamp(1., 4.);
+        let basis = Basis::IDENTITY.scaled(Vector3::new(grow, grow, 1.0));
+        dot.set_transform(Transform3D::new(basis, own.center() - basis * own.center()));
+    }
 }
 
 fn measured(
@@ -39,9 +272,7 @@ fn measured(
         if !line.is_empty() {
             line.extend_dictionary(dressed, true);
         } else if !dressed.is_empty() {
-            let measured = fit
-                .call("measure", &vslice![weapon, holder, forward])
-                .to::<VarDictionary>();
+            let measured = zee_measure(fit, weapon, holder, forward);
             line.set(
                 "back",
                 measured.get("back").unwrap_or_else(|| dressed.at("rear")),
@@ -52,23 +283,17 @@ fn measured(
             let rear = basis.inverse()
                 * (Vector3::FORWARD * relief - art.get("aim_offset").to::<Vector3>());
             if art.get("sight_written").booleanize() {
-                let measured = fit
-                    .call("measure", &vslice![weapon, holder, forward])
-                    .to::<VarDictionary>();
+                let measured = zee_measure(fit, weapon, holder, forward);
                 line = vdict! {"rear"=>rear,"front"=>rear+forward.normalized_or_zero()*0.2,"back"=>measured.get("back").unwrap_or_else(||rear.to_variant())};
             } else {
-                line = script(OWN)?
-                    .call(
-                        "measure",
-                        &vslice![
-                            weapon,
-                            holder,
-                            forward,
-                            rear.dot(forward.normalized_or_zero()),
-                            art.get("model_path")
-                        ],
-                    )
-                    .to();
+                line = own(
+                    weapon,
+                    holder,
+                    forward,
+                    rear.dot(forward.normalized_or_zero()),
+                    &art.get("model_path").to(),
+                    true,
+                );
             }
         }
         if !line.is_empty() {
@@ -77,21 +302,24 @@ fn measured(
         if !iron {
             return None;
         }
-        return Some((
-            fit.call("measure", &vslice![weapon, holder, forward]).to(),
-            true,
-        ));
+        return Some((zee_measure(fit, weapon, holder, forward), true));
     }
-    let key = fit
-        .call("_line_key", &vslice![art, weapon, holder, basis])
-        .to::<GString>();
+    let key = line_key(fit, art, weapon, holder, basis);
     let mut cache = fit.get("_lines").to::<VarDictionary>();
     let found = cache.get(&key).unwrap_or_else(|| {
         let mut line = super::measure::marked(weapon, holder, forward);
         if line.is_empty() && own {
-            line = fit
-                .call("_own_line", &vslice![art, weapon, holder, basis])
-                .to();
+            let rear = basis.inverse()
+                * (Vector3::FORWARD * art.get("aim_eye_relief").to::<f64>() as f32
+                    - art.get("aim_offset").to::<Vector3>());
+            line = own(
+                weapon,
+                holder,
+                forward,
+                rear.dot(forward.normalized_or_zero()),
+                &art.get("model_path").to(),
+                false,
+            );
         }
         let built = line.is_empty() && iron;
         if built {
@@ -166,9 +394,13 @@ fn fit(
     let front = line.at("front").to::<Vector3>();
     let mut back = line.at("back").to::<Vector3>();
     if !zee {
-        back = super::sight_fit::script(STOCK)?
-            .call("aimed_back", &vslice![back, art.get("ads_cut")])
-            .to();
+        let cut = crate::any_dict::element(&art.get("ads_cut"));
+        if cut.contains_key("past") {
+            back.z = back.z.min(
+                cut.get("z")
+                    .map_or(0.0, |v| crate::game_frame::float(&v) as f32),
+            );
+        }
     }
     let behind = ((basis * back).z - (basis * rear).z).max(0.0) as f64;
     let mut stand = art.get("aim_eye_relief").to::<f64>();
@@ -185,17 +417,16 @@ fn fit(
     let mut sight = Variant::nil();
     if built {
         let ring = ((relief + span) * 4.8f64.to_radians().tan() / scale).clamp(0.02, 0.12);
-        let mut iron = super::sight_fit::script(IRON)?;
         line = super::measure::ring(line, ring);
-        sight = iron.call("build", &vslice![line, forward]);
+        sight = super::iron::build(&line, forward).to_variant();
     } else if dot > 0.0 && line.get("post").is_some_and(|v| v.booleanize()) {
         let radius = (relief + span) * dot.to_radians().tan() / scale;
-        sight = script.call("_dot", &vslice![line, forward, radius]);
+        sight = self::dot(&line, forward, radius as f32).to_variant();
     }
     let aim = Transform3D::new(basis, Vector3::FORWARD * relief as f32 - basis * rear);
     if fitted {
-        script.call("_grow_window", &vslice![weapon, holder, rear, aim]);
-        script.call("_grow_dot", &vslice![weapon, holder, aim]);
+        grow_window(&weapon, &holder, rear, aim);
+        grow_dot(&weapon, &holder, aim);
     }
     Some(vdict! {"line"=>line,"aim"=>aim,"sight"=>sight})
 }
@@ -249,13 +480,15 @@ pub(super) fn line(view: &mut Obj, art: &Obj, zee: bool) {
     view.set("_sight_line", &result.at("line"));
     view.set("_sight_aim", &result.at("aim"));
     view.set("_sight", &result.at("sight"));
-    if !zee && let Some(mut describe) = script(DESCRIBE) {
-        let rings = describe
-            .call("iron_sight_pieces", &[result.at("sight")])
-            .to::<Array<Gd<Node3D>>>();
-        let mut prior = view.get("_rear_rings").to::<Array<Gd<Node3D>>>();
-        for ring in rings.iter_shared() {
-            prior.push(&ring);
+    if !zee && let Ok(sight) = result.at("sight").try_to::<Model>() {
+        let mut rings = view.get("_rear_rings").to::<Array<Model>>();
+        for name in ["Rear", "Front"] {
+            if let Some(part) = sight
+                .get_node_or_null(name)
+                .and_then(|node| node.try_cast::<Node3D>().ok())
+            {
+                rings.push(&part);
+            }
         }
     }
 }
@@ -362,6 +595,45 @@ pub(super) fn aim(view: &mut Obj, f: f64, zee: bool) {
 
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    #[func]
+    fn sight_own(
+        weapon: Model,
+        holder: Model,
+        forward: Vector3,
+        rear: f64,
+        key: GString,
+        zee: bool,
+    ) -> VarDictionary {
+        own(&weapon, &holder, forward, rear as f32, &key, zee)
+    }
+    #[func]
+    fn sight_dot(line: VarDictionary, forward: Vector3, radius: f64) -> Model {
+        dot(&line, forward, radius as f32)
+    }
+    #[func]
+    fn sight_window(weapon: Model, holder: Model, rear: Vector3, aim: Transform3D) {
+        grow_window(&weapon, &holder, rear, aim)
+    }
+    #[func]
+    fn sight_reticle(weapon: Model, holder: Model, aim: Transform3D) {
+        grow_dot(&weapon, &holder, aim)
+    }
+    #[func]
+    fn sight_key(art: Obj, weapon: Model, holder: Model, basis: Basis) -> GString {
+        script(AW).map_or_else(GString::new, |fit| {
+            line_key(&fit, &art, &weapon, &holder, basis)
+        })
+    }
+    #[func]
+    fn sight_zee_key(weapon: Model, holder: Model, forward: Vector3) -> VarArray {
+        zee_key(&weapon, &holder, forward)
+    }
+    #[func]
+    fn sight_zee_measure(weapon: Model, holder: Model, forward: Vector3) -> VarDictionary {
+        script(ZEE).map_or_else(VarDictionary::new, |mut fit| {
+            zee_measure(&mut fit, &weapon, &holder, forward)
+        })
+    }
     #[func]
     fn fit_sight(
         art: Obj,

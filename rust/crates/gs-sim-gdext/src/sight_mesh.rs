@@ -79,7 +79,7 @@ impl GSSimSightMesh {
     /// The sight the triangles [param corners] were made with, looked along [param forward] (level, normalised):
     /// `{kind, y, s, front_t, back_t}` with `post` when one shows, or `{}`.
     #[func]
-    fn own_sight(&self, corners: PackedVector3Array, forward: Vector3) -> VarDictionary {
+    pub(crate) fn own_sight(&self, corners: PackedVector3Array, forward: Vector3) -> VarDictionary {
         crate::calls::hit("GSSimSightMesh.own_sight");
         let f = v(forward);
         let side = Vec3::new(0.0, 1.0, 0.0).cross(f).normalized();

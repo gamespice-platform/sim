@@ -237,7 +237,7 @@ pub(crate) fn force(arsenal: &mut Obj, number: i64) {
     arsenal.emit_signal("switched", &vslice![from, number]);
 }
 
-pub(super) fn remove(arsenal: &mut Obj, number: i64) -> bool {
+pub(crate) fn remove(arsenal: &mut Obj, number: i64) -> bool {
     let mut slots = arsenal.get("_slots").to::<VarDictionary>();
     if !slots.contains_key(number) {
         return false;
