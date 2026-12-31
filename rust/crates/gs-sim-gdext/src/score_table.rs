@@ -128,3 +128,6 @@ impl GSSimScoreTable {
         GString::from(self.table.sides_text().as_str())
     }
 }
+
+#[path = "score_table/records.rs"]
+pub(crate) mod records;

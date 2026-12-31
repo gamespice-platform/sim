@@ -512,3 +512,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 507 | Wire weapon rig signals and reload, switch and fire audio directly in Rust. |
 | 508 | Resolve vehicle shots, sky exclusions, friendly fire and hull damage in Rust. |
 | 509 | Drive Wipeout client, camera, crowd, weather and world frames from Rust. |
+| 510 | Keep scoreboard counters, team totals and score queries native. |
