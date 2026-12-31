@@ -950,3 +950,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 945 | Equip and restore replay weapons and attachments in Rust. |
 | 946 | Run native network interest strategies, linger, scoring and thinning. |
 | 947 | Own menu input, pointer state, overlay gates and scoreboard refresh in Rust. |
+| 948 | Update grouped scoreboard rows, team headers and formatted cells in Rust. |

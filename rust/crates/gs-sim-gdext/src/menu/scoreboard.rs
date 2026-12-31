@@ -1,3 +1,4 @@
+mod update;
 use super::*;
 use crate::game_frame::{float, num};
 use godot::builtin::AnyArray;
@@ -213,9 +214,7 @@ fn redraw(board: &mut Obj) {
     let rows = rows(board, &snap);
     let teams = teams(board, &snap);
     if let Some(mut update) = obj(board, "_update")
-        && update
-            .call("apply", vslice![board, snap, rows, teams])
-            .booleanize()
+        && update::apply(&mut update, board, &snap, &rows, &teams)
     {
         return;
     }
