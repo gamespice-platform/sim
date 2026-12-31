@@ -1,5 +1,5 @@
 //! game-zombie-zone's horde timers: mobs, specials, the brute and the panic event. What a due timer sends is the
-//! script's, asked for by name.
+//! native horde handles unless the game overrides that event.
 
 use godot::prelude::*;
 
@@ -120,6 +120,31 @@ impl GSSimZzHordeRules {
         };
         let cap =
             crate::zz_asks::specials_cap(&horde, &config) as f64 + num(&horde, "box_special_extra");
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain",
+            feature = "crowd",
+            feature = "npc_director",
+            feature = "npc_ai_think"
+        ))]
+        if (crate::zz_horde_tick::spawns::alive(&mut horde, false) as f64) < cap {
+            crate::zz_horde_tick::spawns::send_special(&mut horde);
+        }
+        #[cfg(not(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain",
+            feature = "crowd",
+            feature = "npc_director",
+            feature = "npc_ai_think"
+        )))]
         if real(&horde.call("specials_alive", &[])) < cap {
             horde.call("_send_special", &[]);
         }
@@ -138,6 +163,29 @@ impl GSSimZzHordeRules {
             gap *= 0.6;
         }
         horde.set("_next_brute", &(time + gap.max(30.0)).to_variant());
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain",
+            feature = "crowd",
+            feature = "npc_director",
+            feature = "npc_ai_think"
+        ))]
+        crate::zz_horde_tick::spawns::send_brute(&mut horde);
+        #[cfg(not(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain",
+            feature = "crowd",
+            feature = "npc_director",
+            feature = "npc_ai_think"
+        )))]
         horde.call("_send_brute", &[]);
     }
 

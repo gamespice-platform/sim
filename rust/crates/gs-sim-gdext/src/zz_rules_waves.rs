@@ -68,6 +68,29 @@ fn release(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, waves: &mut Obj)
     let room = wave_room - zz_asks::commons(horde) - zz_asks::pending_commons(horde);
     let n = director_waves::take(waves, room);
     if n > 0 {
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain",
+            feature = "crowd",
+            feature = "npc_director",
+            feature = "npc_ai_think"
+        ))]
+        let queued = crate::zz_horde_tick::ground::wave(horde, n);
+        #[cfg(not(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain",
+            feature = "crowd",
+            feature = "npc_director",
+            feature = "npc_ai_think"
+        )))]
         let queued = int(&horde.call("spawn_wave", &[n.to_variant()]));
         if queued < n {
             waves.call("give_back", &[(n - queued).to_variant()]);
@@ -76,6 +99,29 @@ fn release(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, waves: &mut Obj)
     let progress = num(waves, "sent") / num(waves, "budget").max(1.0);
     let time = num(survival, "_time");
     if whole(survival, "_specials_owed") > 0 && time >= num(survival, "_next_special") {
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain",
+            feature = "crowd",
+            feature = "npc_director",
+            feature = "npc_ai_think"
+        ))]
+        crate::zz_horde_tick::spawns::wave_special(survival, horde);
+        #[cfg(not(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain",
+            feature = "crowd",
+            feature = "npc_director",
+            feature = "npc_ai_think"
+        )))]
         survival.call("_send_special", std::slice::from_ref(&horde.to_variant()));
         let owed = whole(survival, "_specials_owed");
         let next = time + (40.0 / ((owed + 1) as f64).max(1.0)).max(4.0);
@@ -85,9 +131,36 @@ fn release(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, waves: &mut Obj)
     if brutes > 0 {
         let total = whole(survival, "_brutes_this_wave");
         if progress >= 1.0 / 3.0 * (total - brutes + 1) as f64 {
-            let wave = StringName::from("wave").to_variant();
-            let made = horde.call("spawn_brute", &[Vector3::INF.to_variant(), wave]);
-            if !made.is_nil() {
+            #[cfg(all(
+                feature = "zombie",
+                feature = "figure",
+                feature = "present",
+                feature = "survivors",
+                feature = "threat",
+                feature = "brain",
+                feature = "crowd",
+                feature = "npc_director",
+                feature = "npc_ai_think"
+            ))]
+            let made = crate::zz_horde_tick::spawns::brute(horde, "wave").is_some();
+            #[cfg(not(all(
+                feature = "zombie",
+                feature = "figure",
+                feature = "present",
+                feature = "survivors",
+                feature = "threat",
+                feature = "brain",
+                feature = "crowd",
+                feature = "npc_director",
+                feature = "npc_ai_think"
+            )))]
+            let made = !horde
+                .call(
+                    "spawn_brute",
+                    vslice![Vector3::INF, StringName::from("wave")],
+                )
+                .is_nil();
+            if made {
                 survival.set("_brutes_owed", &(brutes - 1).to_variant());
             }
         }

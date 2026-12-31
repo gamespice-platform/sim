@@ -61,7 +61,7 @@ fn refused(s: &mut Obj, owner: &StringName, id: &StringName, error: &str) {
     s.emit_signal("refused", vslice![owner, id, error]);
 }
 
-fn def_of(catalogue: &mut Obj, id: &StringName) -> Option<Obj> {
+pub(crate) fn def_of(catalogue: &mut Obj, id: &StringName) -> Option<Obj> {
     if !CATALOGUE.extends(catalogue) || CATALOGUE.own(catalogue) != 0 {
         return catalogue.call("get_npc", vslice![id]).try_to().ok();
     }

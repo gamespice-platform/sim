@@ -432,7 +432,10 @@ pub(crate) fn mob(horde: &mut Obj, size: i64, target: &StringName) -> i64 {
     size
 }
 
-fn wave(horde: &mut Obj, size: i64) -> i64 {
+pub(crate) fn wave(horde: &mut Obj, size: i64) -> i64 {
+    if HORDE.own(horde) & 1024 != 0 {
+        return horde.call("spawn_wave", vslice![size]).to();
+    }
     let team = survivors(horde);
     if team.is_empty() || size <= 0 {
         return 0;

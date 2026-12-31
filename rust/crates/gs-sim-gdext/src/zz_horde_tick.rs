@@ -28,6 +28,18 @@ pub(crate) mod ground;
     feature = "survivors"
 ))]
 mod monster;
+#[cfg(all(
+    feature = "zombie",
+    feature = "figure",
+    feature = "present",
+    feature = "survivors",
+    feature = "threat",
+    feature = "brain",
+    feature = "crowd",
+    feature = "npc_director",
+    feature = "npc_ai_think"
+))]
+pub(crate) mod spawns;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
@@ -921,18 +933,30 @@ fn release(horde: &mut Obj, entry: &[Variant]) {
     }
     let scale = num(horde, "wave_health_scale");
     if wave && scale != 1.0 {
-        static HORDE: Stock = Stock::new("zz_horde.gd", &["_rescale_health", "_set_health"]);
-        if HORDE.own(horde) != 0 {
-            horde.call("_rescale_health", vslice![npc, scale]);
-        } else if let Some(mut health) = obj(&npc, "node")
-            .and_then(|node| node.try_cast::<godot::classes::Node>().ok())
-            .and_then(|node| node.get_node_or_null("Health"))
-        {
-            let amount = num(health.upcast_ref(), "max_health") * scale;
-            health.set("max_health", &amount.to_variant());
-            health.set("health", &amount.to_variant());
-            npc.clone().set("health", &amount.to_variant());
-        }
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain",
+            feature = "crowd",
+            feature = "npc_director",
+            feature = "npc_ai_think"
+        ))]
+        spawns::rescale(horde, &npc, scale);
+        #[cfg(not(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain",
+            feature = "crowd",
+            feature = "npc_director",
+            feature = "npc_ai_think"
+        )))]
+        horde.call("_rescale_health", vslice![npc, scale]);
     }
     if let Some(mut brain) = obj(&npc, "brain").filter(|_| !is_text(target, "")) {
         #[cfg(all(
