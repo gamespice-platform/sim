@@ -21,12 +21,10 @@ names!(Keys {
     candidate_positions = "_candidate_positions",
     candidates,
     clock = "_clock",
-    computed_at,
     factions,
     faction_ids = "_faction_ids",
     find_paths,
     firsts,
-    goal_at_compute,
     goals = "_goals",
     id,
     index = "_index",
@@ -49,7 +47,6 @@ names!(Keys {
     pending = "_pending",
     perception = "_perception",
     points,
-    point_index = "index",
     position,
     positions,
     queries = "_queries",
@@ -384,16 +381,12 @@ fn answer(k: &Keys, spawner: &Gd<Object>) {
         .zip(queries.iter_shared())
         .zip(goals.as_slice())
     {
-        let (Ok(mut path), Ok(query)) = (path.try_to::<Gd<Object>>(), query.try_to::<Gd<Object>>())
+        let (Ok(path), Ok(query)) = (path.try_to::<Gd<Object>>(), query.try_to::<Gd<Object>>())
         else {
             continue;
         };
-        let points: PackedVector3Array = read(&query, &k.points);
-        write(&mut path, &k.point_index, i64::from(points.len() > 1));
-        write(&mut path, &k.points, points);
-        write(&mut path, &k.computed_at, now);
-        write(&mut path, &k.goal_at_compute, goal);
-        write(&mut path, &k.partial, read::<bool>(&query, &k.partial));
+        let partial = read(&query, &k.partial);
+        director::set_points(&path, read(&query, &k.points), now, goal, partial);
     }
 }
 

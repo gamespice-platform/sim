@@ -264,9 +264,22 @@ fn flush(
     steered
 }
 
-static FACE: crate::stock::Stock = crate::stock::Stock::new("gs_npc_brain.gd", &["face"]);
+const FACE: u32 = 1;
+const STEER_BODY: u32 = 1 << 1;
+pub(crate) const STEER_TOWARD: u32 = 1 << 2;
+
+static BRAIN: crate::stock::Stock =
+    crate::stock::Stock::new("gs_npc_brain.gd", &["face", "_steer_body", "steer_toward"]);
+
+/// Which of its steering methods a brain's class has its own of.
+pub(crate) fn own(brain: &Gd<Object>) -> u32 {
+    BRAIN.own(brain)
+}
 
 crate::names::names!(Queue {
+    append,
+    face,
+    set,
     steer_slot = "_steer_slot",
     steer_body = "_steer_body",
     brains = "_brains",
@@ -320,6 +333,87 @@ pub(crate) fn flush_queue(steering: &Gd<Object>) {
         write(&mut steering, &k.speeds, PackedFloat64Array::new());
         write(&mut steering, &k.deltas, PackedFloat64Array::new());
     });
+}
+
+/// Queues `brain`'s step; false when it must move now: the queue is shut, or its class moves or turns the body itself.
+pub(crate) fn enqueue(
+    steering: &Gd<Object>,
+    brain: &Gd<Object>,
+    node: &Gd<Node>,
+    to: Vector3,
+    speed: f64,
+    delta: f64,
+) -> bool {
+    QUEUE.with(|k| {
+        if !read::<bool>(steering, &k.open) || own(brain) & (FACE | STEER_BODY) != 0 {
+            return false;
+        }
+        let brains = steering.get(&k.brains);
+        let slot = brains.try_to::<AnyArray>().map_or(0, |rows| rows.len());
+        write(&mut brain.clone(), &k.steer_slot, slot as i64);
+        brains.call(&k.append, &[brain.to_variant()]);
+        for (row, value) in [
+            (&k.nodes, node.to_variant()),
+            (&k.targets, to.to_variant()),
+            (&k.speeds, speed.to_variant()),
+            (&k.deltas, delta.to_variant()),
+        ] {
+            steering.get(row).call(&k.append, &[value]);
+        }
+        true
+    })
+}
+
+/// `GSNpcBrain._steer_body`: the step, then the turn. A brain with its own `face` is asked for the turn.
+fn step_brain(brain: &Gd<Object>, node: Gd<Node>, to: Vector3, speed: f64, delta: f64) {
+    let turn = own(brain) & FACE == 0;
+    let way = step_any(node, to, speed, delta, turn);
+    if way != Vector3::ZERO {
+        QUEUE.with(|k| brain.clone().call(&k.face, &[way.to_variant()]));
+    }
+}
+
+/// [`step_brain`], or the brain's own `_steer_body`.
+pub(crate) fn step_own(brain: &Gd<Object>, node: Gd<Node>, to: Vector3, speed: f64, delta: f64) {
+    if own(brain) & STEER_BODY == 0 {
+        step_brain(brain, node, to, speed, delta);
+        return;
+    }
+    let args = [to.to_variant(), speed.to_variant(), delta.to_variant()];
+    QUEUE.with(|k| brain.clone().call(&k.steer_body, &args));
+}
+
+/// `brain`'s queued step, taken out of the queue and made now, so what comes after it finds the body moved.
+pub(crate) fn settle(steering: &Gd<Object>, brain: &Gd<Object>) {
+    let due = QUEUE.with(|k| {
+        let slot: i64 = read(brain, &k.steer_slot);
+        let at = usize::try_from(slot).ok()?;
+        write(&mut brain.clone(), &k.steer_slot, -1_i64);
+        let brains = steering.get(&k.brains);
+        let mine = brains.try_to::<AnyArray>().ok()?.get(at)? == brain.to_variant();
+        if !mine {
+            return None;
+        }
+        let nodes = steering.get(&k.nodes);
+        let node = nodes.try_to::<AnyArray>().ok()?.get(at)?;
+        let gone = [slot.to_variant(), Variant::nil()];
+        brains.call(&k.set, &gone);
+        nodes.call(&k.set, &gone);
+        let settled: i64 = read(steering, &k.settled);
+        write(&mut steering.clone(), &k.settled, settled + 1);
+        let targets: PackedVector3Array = read(steering, &k.targets);
+        let speeds: PackedFloat64Array = read(steering, &k.speeds);
+        let deltas: PackedFloat64Array = read(steering, &k.deltas);
+        Some((
+            node.try_to::<Option<Gd<Node>>>().ok().flatten()?,
+            targets.get(at)?,
+            speeds.get(at)?,
+            deltas.get(at)?,
+        ))
+    });
+    if let Some((node, to, speed, delta)) = due {
+        step_own(brain, node, to, speed, delta);
+    }
 }
 
 #[derive(GodotClass)]
@@ -415,6 +509,20 @@ impl GSSimNpcSteer {
         )
     }
 
+    /// Opens a `GSNpcSteering`'s queue when it is enabled, for a host that runs its own tick.
+    #[func]
+    fn open_queue(&self, steering: Gd<Object>) {
+        crate::calls::hit("GSSimNpcSteer.open_queue");
+        open_queue(&steering);
+    }
+
+    /// `brain`'s queued step, made now, for a gs-npc that settles from script.
+    #[func]
+    fn settle(&self, steering: Gd<Object>, brain: Gd<Object>) {
+        crate::calls::hit("GSSimNpcSteer.settle");
+        settle(&steering, &brain);
+    }
+
     /// Moves everything queued on a `GSNpcSteering`, for a host that runs its own tick.
     #[func]
     fn flush_queue(&self, steering: Gd<Object>) {
@@ -474,58 +582,9 @@ impl GSSimNpcSteer {
 
     /// `GSNpcBrain._steer_body`: the step, then the turn. A brain with its own `face` is asked for the turn.
     #[func]
-    fn step_brain(
-        &self,
-        mut brain: Gd<Object>,
-        node: Gd<Node>,
-        to: Vector3,
-        speed: f64,
-        delta: f64,
-    ) {
+    fn step_brain(&self, brain: Gd<Object>, node: Gd<Node>, to: Vector3, speed: f64, delta: f64) {
         crate::calls::hit("GSSimNpcSteer.step_brain");
-        let turn = FACE.own(&brain) == 0;
-        let way = step_any(node, to, speed, delta, turn);
-        if way != Vector3::ZERO {
-            brain.call("face", &[way.to_variant()]);
-        }
-    }
-
-    /// `GSNpcSteering.settle`: `brain`'s queued steer, taken out of `queue` and run now.
-    #[func]
-    fn settle(&self, mut queue: Gd<Object>, mut brain: Gd<Object>) {
-        crate::calls::hit("GSSimNpcSteer.settle");
-        QUEUE.with(|k| {
-            let slot: i64 = read(&brain, &k.steer_slot);
-            write(&mut brain, &k.steer_slot, -1i64);
-            let brains = queue.get(&k.brains);
-            let Ok(rows) = brains.try_to::<AnyArray>() else {
-                return;
-            };
-            let at = usize::try_from(slot).ok();
-            let Some(at) = at.filter(|&i| rows.get(i) == Some(brain.to_variant())) else {
-                return;
-            };
-            brains.call("set", &[slot.to_variant(), Variant::nil()]);
-            queue
-                .get(&k.nodes)
-                .call("set", &[slot.to_variant(), Variant::nil()]);
-            let settled: i64 = read(&queue, &k.settled);
-            write(&mut queue, &k.settled, settled + 1);
-            let targets: PackedVector3Array = read(&queue, &k.targets);
-            let speeds: PackedFloat64Array = read(&queue, &k.speeds);
-            let deltas: PackedFloat64Array = read(&queue, &k.deltas);
-            let (Some(to), Some(speed), Some(delta)) = (
-                targets.as_slice().get(at),
-                speeds.as_slice().get(at),
-                deltas.as_slice().get(at),
-            ) else {
-                return;
-            };
-            brain.call(
-                &k.steer_body,
-                &[to.to_variant(), speed.to_variant(), delta.to_variant()],
-            );
-        });
+        step_brain(&brain, node, to, speed, delta);
     }
 }
 

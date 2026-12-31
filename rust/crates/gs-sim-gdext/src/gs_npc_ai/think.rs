@@ -200,11 +200,7 @@ fn run_with(k: &Keys, b: &Gd<Object>, delta: f64) {
         delta = owed;
     }
     motion::stop_cruise(b);
-    write(&mut context, &k.delta, delta);
-    let now = read::<f64>(&context, &k.now) + delta;
-    write(&mut context, &k.now, now);
-    let index = read::<i64>(&context, &k.tick_index) + 1;
-    write(&mut context, &k.tick_index, index);
+    advance(k, &mut context, delta);
 
     let own = BRAIN.own(b);
     refresh_character(k, b, own);
@@ -777,12 +773,28 @@ fn remember_noise(k: &Keys, b: &Gd<Object>, id: &StringName, at: Vector3, now: f
 }
 
 /// The script methods of the stock brain, one call each, so an override's `super` runs the same code.
+/// `GSNpcAiContext.advance`: the clock, before the tree runs.
+fn advance(k: &Keys, context: &mut Gd<Object>, delta: f64) {
+    write(context, &k.delta, delta);
+    let now = read::<f64>(context, &k.now) + delta;
+    write(context, &k.now, now);
+    let index = read::<i64>(context, &k.tick_index) + 1;
+    write(context, &k.tick_index, index);
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNpcAiThink {}
 
 #[godot_api]
 impl GSSimNpcAiThink {
+    /// `GSNpcAiContext.advance`, for a host that runs a tree itself.
+    #[func]
+    fn advance(&self, mut context: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimNpcAiThink.advance");
+        KEYS.with(|k| advance(k, &mut context, delta));
+    }
+
     /// `_npc_think`.
     #[func]
     fn run(&self, brain: Gd<Object>, delta: f64) {

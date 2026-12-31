@@ -4,6 +4,7 @@
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
+use super::paths;
 use crate::gs_npc_ai::npc;
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
@@ -97,7 +98,7 @@ pub(crate) fn candidate(director: &Gd<Object>, id: &StringName) -> Option<Vector
     })
 }
 
-/// The next point `npc` walks toward to reach `goal`. A search is the director's; between searches its answer is walked here.
+/// The next point `npc` walks toward to reach `goal`: the director's own answer when its class has one, else [`stock_path`].
 /// `None` when the director finds no paths.
 pub(crate) fn path_toward(
     director: &Gd<Object>,
@@ -110,17 +111,39 @@ pub(crate) fn path_toward(
             return None;
         }
         if SPAWNER.own(director) & PATH == 0 {
-            if !has_nav(k, director) || !npc::is_alive(npc) {
-                return Some(goal);
-            }
-            let here = npc::position(npc);
-            if !due(k, director, path, here, goal) {
-                return Some(walk(k, path, here, goal));
-            }
+            return Some(stock_path(k, director, npc, path, goal));
         }
         let args = [npc.to_variant(), path.to_variant(), goal.to_variant()];
         director.clone().call(&k.path_toward, &args).try_to().ok()
     })
+}
+
+/// `GSNpcSpawner.path_toward`: a due path is searched for now or queued for the tick's answers, then walked.
+fn stock_path(
+    k: &Keys,
+    director: &Gd<Object>,
+    npc: &Gd<Object>,
+    path: &Gd<Object>,
+    goal: Vector3,
+) -> Vector3 {
+    if !has_nav(k, director) || !npc::is_alive(npc) {
+        return goal;
+    }
+    let here = npc::position(npc);
+    if due(k, director, path, here, goal) {
+        paths::search(director, npc, path, here, goal);
+    }
+    walk(k, path, here, goal)
+}
+
+/// [`stock_path`] for script.
+pub(super) fn spawner_path(
+    director: &Gd<Object>,
+    npc: &Gd<Object>,
+    path: &Gd<Object>,
+    goal: Vector3,
+) -> Vector3 {
+    KEYS.with(|k| stock_path(k, director, npc, path, goal))
 }
 
 /// `GSNpcSpawner.has_nav`.
@@ -136,6 +159,18 @@ fn has_nav(k: &Keys, director: &Gd<Object>) -> bool {
 
 /// `GSNpcPath.needs_repath` at the spawner's settings.
 fn due(k: &Keys, director: &Gd<Object>, path: &Gd<Object>, here: Vector3, goal: Vector3) -> bool {
+    let gap = f64::from(here.distance_to(goal));
+    let drift = read::<f64>(director, &k.repath_drift)
+        .max(read::<f64>(director, &k.repath_drift_ratio).max(0.0) * gap);
+    let interval = read::<f64>(director, &k.repath_interval)
+        .max(read::<f64>(director, &k.repath_interval_per_m).max(0.0) * gap);
+    let now = now(director).unwrap_or(0.0);
+    stale(k, path, now, goal, interval, drift)
+}
+
+/// `GSNpcPath.needs_repath`: the interval catches a world that changed around a still goal, the drift a goal that ran. A
+/// partial path walked to its end waits for either: searched again at once it would find the same end every tick.
+fn stale(k: &Keys, path: &Gd<Object>, now: f64, goal: Vector3, interval: f64, drift: f64) -> bool {
     let points: PackedVector3Array = read(path, &k.points);
     if points.is_empty()
         || (read::<i64>(path, &k.point_index) >= points.len() as i64
@@ -143,12 +178,6 @@ fn due(k: &Keys, director: &Gd<Object>, path: &Gd<Object>, here: Vector3, goal: 
     {
         return true;
     }
-    let gap = f64::from(here.distance_to(goal));
-    let drift = read::<f64>(director, &k.repath_drift)
-        .max(read::<f64>(director, &k.repath_drift_ratio).max(0.0) * gap);
-    let interval = read::<f64>(director, &k.repath_interval)
-        .max(read::<f64>(director, &k.repath_interval_per_m).max(0.0) * gap);
-    let now = now(director).unwrap_or(0.0);
     (interval > 0.0 && now - read::<f64>(path, &k.computed_at) >= interval)
         || (drift > 0.0 && f64::from(goal.distance_to(read(path, &k.goal_at_compute))) > drift)
 }
@@ -207,4 +236,54 @@ pub(crate) fn go_rough(path: &Gd<Object>, until: f64) {
         write(&mut path, &k.points, PackedVector3Array::new());
         write(&mut path, &k.point_index, 0i64);
     })
+}
+
+/// [`stale`] for script.
+pub(super) fn needs_repath(
+    path: &Gd<Object>,
+    now: f64,
+    goal: Vector3,
+    interval: f64,
+    drift: f64,
+) -> bool {
+    KEYS.with(|k| stale(k, path, now, goal, interval, drift))
+}
+
+/// [`walk`] for script.
+pub(super) fn advance(path: &Gd<Object>, here: Vector3, fallback: Vector3) -> Vector3 {
+    KEYS.with(|k| walk(k, path, here, fallback))
+}
+
+/// `GSNpcPath.is_rough`: past the rough time the arrive radius is put back.
+pub(super) fn is_rough(path: &Gd<Object>, now: f64) -> bool {
+    KEYS.with(|k| {
+        if now < read::<f64>(path, &k.rough_until) {
+            return true;
+        }
+        let before: f64 = read(path, &k.arrive_before);
+        if before >= 0.0 {
+            let mut path = path.clone();
+            write(&mut path, &k.arrive_radius, before);
+            write(&mut path, &k.arrive_before, -1.0);
+        }
+        false
+    })
+}
+
+/// `GSNpcPath.set_points`, with whether they stop short of the goal.
+pub(super) fn set_points(
+    path: &Gd<Object>,
+    points: PackedVector3Array,
+    now: f64,
+    goal: Vector3,
+    partial: bool,
+) {
+    KEYS.with(|k| {
+        let mut path = path.clone();
+        write(&mut path, &k.point_index, i64::from(points.len() > 1));
+        write(&mut path, &k.points, points);
+        write(&mut path, &k.computed_at, now);
+        write(&mut path, &k.goal_at_compute, goal);
+        write(&mut path, &k.partial, partial);
+    });
 }

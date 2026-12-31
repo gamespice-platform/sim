@@ -17,6 +17,7 @@ use crate::stock::Stock;
 const NOWHERE: Vector3 = director::NOWHERE;
 
 names!(Keys {
+    all_npcs,
     asked_goal = "_asked_goal",
     avoid_find = "_find_avoider",
     avoid_node = "_avoid_node",
@@ -27,6 +28,7 @@ names!(Keys {
     config,
     context,
     crowd = "_crowd",
+    crowd_director = "_director",
     crowd_for = "_crowd_for",
     cruise = "_cruise",
     cruise_between_thinks,
@@ -77,7 +79,6 @@ names!(Keys {
     progress_at = "_progress_at",
     progress_since = "_progress_since",
     radius,
-    refresh = "_refresh",
     scheduler,
     seed,
     separation,
@@ -121,6 +122,11 @@ const WORLD_NOW: u32 = 1 << 11;
 const STEER_BODY: u32 = 1 << 12;
 const WATCH_PROGRESS: u32 = 1 << 13;
 const STEER_GOAL: u32 = 1 << 14;
+
+/// Two spacings of the widest crowd that asks, so a query reads at most nine cells.
+const CROWD_CELL: f64 = 4.0;
+
+static ROSTER: Stock = Stock::new("gs_npc_spawner.gd", &["all_npcs"]);
 
 static BRAIN: Stock = Stock::new(
     "gs_npc_ai_brain.gd",
@@ -586,18 +592,56 @@ fn crowd(k: &Keys, b: &Gd<Object>) -> Option<Gd<GSSimCrowdGrid>> {
     if director != held::<Object>(b, &k.crowd_for) {
         b.clone().call(&k.live_crowd, &[]);
     }
-    let mut crowd = held::<Object>(b, &k.crowd)?;
-    let grid = held::<GSSimCrowdGrid>(&crowd, &k.grid);
-    let fresh = if read::<bool>(&crowd, &k.timed) {
-        director.and_then(|d| director::now(&d)) == Some(read(&crowd, &k.stamp))
+    refilled(k, &held(b, &k.crowd)?)
+}
+
+/// `GSNpcAiCrowd`'s grid for this tick: filled at the first ask after its director's clock moves, or in a new physics
+/// frame when it has none.
+fn refilled(k: &Keys, crowd: &Gd<Object>) -> Option<Gd<GSSimCrowdGrid>> {
+    let director = held::<Object>(crowd, &k.crowd_director)?;
+    let grid = held::<GSSimCrowdGrid>(crowd, &k.grid);
+    let mut me = crowd.clone();
+    let fresh = if read::<bool>(crowd, &k.timed) {
+        let now = director::now(&director).unwrap_or(0.0);
+        let fresh = now == read::<f64>(crowd, &k.stamp);
+        write(&mut me, &k.stamp, now);
+        fresh
     } else {
-        Engine::singleton().get_physics_frames() as i64 == read::<i64>(&crowd, &k.frame)
+        let frame = Engine::singleton().get_physics_frames() as i64;
+        let fresh = frame == read::<i64>(crowd, &k.frame);
+        write(&mut me, &k.frame, frame);
+        fresh
     };
-    if fresh && grid.is_some() {
-        return grid;
+    let mut grid = match grid {
+        Some(grid) if fresh => return Some(grid),
+        Some(grid) => grid,
+        None => {
+            let mut made = GSSimCrowdGrid::new_gd();
+            made.bind_mut().setup(CROWD_CELL);
+            write(&mut me, &k.grid, &made);
+            made
+        }
+    };
+    let rows: Vec<(i64, Vector3)> = everyone(k, director)
+        .iter()
+        .map(|npc| (read(npc, &k.instance_id), npc::position(npc)))
+        .collect();
+    grid.bind_mut().refill(&rows);
+    Some(grid)
+}
+
+/// The living NPCs `director` lists; one that is no stock spawner is asked.
+fn everyone(k: &Keys, mut director: Gd<Object>) -> Vec<Gd<Object>> {
+    if ROSTER.own(&director) == 0 {
+        return npc::living(&director);
     }
-    crowd.call(&k.refresh, &[]);
-    held(&crowd, &k.grid)
+    let all = director.call(&k.all_npcs, &[]);
+    all.try_to::<AnyArray>()
+        .unwrap_or_else(|_| crate::any_dict::no_array())
+        .iter_shared()
+        .filter_map(|npc| npc.try_to::<Gd<Object>>().ok())
+        .filter(npc::is_alive)
+        .collect()
 }
 
 /// The avoidance node, looked for now and then while there is none.
@@ -953,6 +997,42 @@ impl GSSimNpcAiMotion {
     ) -> Vector3 {
         crate::calls::hit("GSSimNpcAiMotion.separation");
         KEYS.with(|k| separation_here(k, &brain, here, spacing, right))
+    }
+
+    /// `GSNpcAiCrowd.separation`; zero while its director is gone.
+    #[func]
+    fn crowd_separation(
+        &self,
+        crowd: Gd<Object>,
+        id: i64,
+        here: Vector3,
+        spacing: f64,
+        right: Vector3,
+    ) -> Vector3 {
+        crate::calls::hit("GSSimNpcAiMotion.crowd_separation");
+        KEYS.with(|k| refilled(k, &crowd))
+            .map_or(Vector3::ZERO, |grid| {
+                grid.bind()
+                    .separation_of(id, here, spacing, spacing * 2.0, right)
+            })
+    }
+
+    /// `GSNpcAiCrowd.spaced_direction`; `Vector3.INF` while its director is gone.
+    #[func]
+    fn crowd_spaced(
+        &self,
+        crowd: Gd<Object>,
+        id: i64,
+        here: Vector3,
+        goal: Vector3,
+        spacing: f64,
+        forward: Vector3,
+    ) -> Vector3 {
+        crate::calls::hit("GSSimNpcAiMotion.crowd_spaced");
+        KEYS.with(|k| refilled(k, &crowd)).map_or(NOWHERE, |grid| {
+            grid.bind()
+                .spaced_direction(id, here, goal, spacing, forward)
+        })
     }
 
     #[func]

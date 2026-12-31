@@ -1085,6 +1085,8 @@ mod weapon_rest;
 mod weapon_ticks;
 #[cfg(feature = "witches")]
 mod witches;
+#[cfg(any(feature = "net_core", feature = "npc_ai_think"))]
+mod workers;
 #[cfg(feature = "world")]
 mod world;
 #[cfg(feature = "world_hold")]

@@ -10,7 +10,7 @@ use crate::net_interest;
 use crate::net_packets::{note_probe, roll};
 use crate::net_tables;
 use crate::stock::Stock;
-use godot::classes::{Os, Time};
+use godot::classes::Time;
 use godot::prelude::*;
 
 /// What a hold of no seconds comes to: never.
@@ -395,34 +395,9 @@ fn predict(manager: &mut Gd<Object>, clock: &Gd<Object>, tick: i64, input: &Vari
     add(manager, "_perf_client_ticks", 1);
 }
 
-/// gs-core's `GSParallel`, whose `auto_max` caps the automatic count.
-const PARALLEL: &str = "res://addons/gs_core/core/gs_parallel.gd";
-
-thread_local! {
-    /// The processors, read once (the engine reads /sys for every call), and the script that holds the cap.
-    static MACHINE: (i64, Option<Gd<godot::classes::Script>>) = (
-        i64::from(Os::singleton().get_processor_count()).max(1),
-        godot::tools::try_load::<godot::classes::Script>(PARALLEL).ok(),
-    );
-}
-
-/// The threads the core builds this snapshot on (`GSParallel.resolve_workers`); 0 is the calling one.
+/// The threads the core builds this snapshot on; 0 is the calling one.
 fn workers(config: &Gd<Object>) -> i64 {
-    let wanted = whole(config, "snapshot_workers");
-    if wanted == 0 || cfg!(target_family = "wasm") {
-        return 0;
-    }
-    MACHINE.with(|(cores, parallel)| match (*cores, wanted) {
-        (..=1, _) => 0,
-        (_, 0..) => wanted,
-        _ => {
-            let most = parallel
-                .as_ref()
-                .map_or(0, |script| int(&script.get("auto_max")));
-            let spare = (cores - 1).max(1);
-            if most == 0 { spare } else { spare.min(most) }
-        }
-    })
+    crate::workers::resolve(whole(config, "snapshot_workers"))
 }
 
 /// Keeps every entity's position as it is now, or lets it go, for a strategy a game replaced.

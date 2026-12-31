@@ -4,8 +4,16 @@
 pub(crate) mod brains;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod director;
+#[cfg(feature = "npc_ai_think")]
+mod drive;
+#[cfg(feature = "npc_ai_think")]
+pub(crate) mod paths;
 mod reach;
 mod sense;
+#[cfg(feature = "npc_ai_think")]
+mod steps;
+#[cfg(feature = "npc_ai_think")]
+mod sync;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod ticks;
 #[cfg(feature = "npc_ai_think")]

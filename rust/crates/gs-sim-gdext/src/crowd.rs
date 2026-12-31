@@ -46,11 +46,21 @@ pub struct GSSimCrowdGrid {
     scratch: Vec<i32>,
 }
 
+impl GSSimCrowdGrid {
+    /// Everyone standing at `at`, in place of who was here before.
+    pub(crate) fn refill(&mut self, crowd: &[(i64, Vector3)]) {
+        self.grid.clear();
+        for &(id, at) in crowd {
+            self.grid.add(id, v3(at));
+        }
+    }
+}
+
 #[godot_api]
 impl GSSimCrowdGrid {
     /// Empties the grid with [param cell]-metre cells (at least 0.1).
     #[func]
-    fn setup(&mut self, cell: f64) {
+    pub(crate) fn setup(&mut self, cell: f64) {
         crate::calls::hit("GSSimCrowdGrid.setup");
         self.grid = Grid::new(cell);
     }
