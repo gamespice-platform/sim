@@ -2,6 +2,7 @@
 //! map's toys and supports on each bullet's ray, and the marks it leaves on the world. A hit is handed to the game's
 //! own objects (gs-props' box, gs-map's supports); only the rays and the sums are here.
 
+pub(crate) mod props;
 use godot::classes::{
     CollisionObject3D, Node, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
 };
@@ -164,7 +165,7 @@ pub fn crate_shoot(
         mask_of(&toys, walls),
         None,
     );
-    let Some(toy) = toy_of(&found) else {
+    let Some(mut toy) = toy_of(&found) else {
         return -1;
     };
     let Some(body) = object(&toy, "body").and_then(|b| b.try_cast::<CollisionObject3D>().ok())
@@ -172,10 +173,7 @@ pub fn crate_shoot(
         return -1;
     };
     // A map toy on the ray is `push_toy`'s, which scales it by `props/forces.json`.
-    let id: i64 = crates
-        .call("id_of", &[toy.to_variant()])
-        .try_to()
-        .unwrap_or(-1);
+    let id = props::crate_id(crates, &toy);
     if id < 0 {
         return -1;
     }
@@ -203,32 +201,23 @@ pub fn crate_shoot(
     };
     let config = object(&game.clone().upcast(), "config");
     let limit = |name: &str| config.as_ref().map_or_else(Variant::nil, |c| c.get(name));
-    let factor: f64 = crates
-        .call(
-            "_factor",
-            &[
-                id.to_variant(),
-                "shot_push".to_variant(),
-                limit("crate_shot_push_min"),
-                limit("crate_shot_push_max"),
-            ],
-        )
-        .try_to()
-        .unwrap_or_default();
+    let factor = props::factor(
+        crates,
+        id,
+        limit("crate_shot_push_min").to(),
+        limit("crate_shot_push_max").to(),
+    );
     let mass =
         f64::from(body.get("mass").try_to::<f32>().unwrap_or_default()).clamp(0.25, tuned[3]);
     let impulse = speed(tuned, damage) * factor * mass;
-    toys.call(
-        "hit",
-        &[
-            body.to_variant(),
-            found_at(&found, "position").to_variant(),
-            along.to_variant(),
-            impulse.to_variant(),
-        ],
+    props::hit(
+        &mut toys,
+        &mut toy,
+        &body.to_variant(),
+        found_at(&found, "position"),
+        along,
+        impulse,
     )
-    .try_to()
-    .unwrap_or(-1)
 }
 
 /// The first map toy on the ray (a loot crate is `crate_shoot`'s), nearer than a wall, pushed from the shot's damage
@@ -258,30 +247,22 @@ pub fn push_toy(
         mask_of(toys, walls),
         None,
     );
-    let Some(toy) = toy_of(&found) else {
+    let Some(mut toy) = toy_of(&found) else {
         return -1;
     };
     let index: i64 = read(&toy, "index");
-    let kept = toys
-        .call("toy", &[index.to_variant()])
-        .try_to::<Gd<Object>>()
-        .is_ok_and(|t| t == toy);
+    let kept = props::kept(toys, index, &toy);
     if !kept || shot.damage <= 0.0 {
         return -1;
     }
     let Some(tuned) = tuning.get(toys) else {
         return -1;
     };
-    let scale: f64 = game
-        .call("_prop_force", &[])
-        .try_to::<Gd<Object>>()
-        .ok()
-        .and_then(|mut f| {
-            f.call("multiplier", &[shot.weapon_id.clone(), toy.get("kind")])
-                .try_to()
-                .ok()
-        })
-        .unwrap_or(1.0);
+    let scale = props::multiplier(
+        &mut game.clone().upcast(),
+        &shot.weapon_id,
+        &toy.get("kind"),
+    );
     let def: VarDictionary = read(&toy, "def");
     let mass = def
         .get("mass")
@@ -289,17 +270,14 @@ pub fn push_toy(
         .unwrap_or(1.0)
         .clamp(0.25, tuned[3]);
     let impulse = speed(tuned, shot.damage) * mass * scale;
-    toys.call(
-        "hit",
-        &[
-            found.get("collider").unwrap_or_default(),
-            found_at(&found, "position").to_variant(),
-            direction.to_variant(),
-            impulse.to_variant(),
-        ],
+    props::hit(
+        toys,
+        &mut toy,
+        &found.get("collider").unwrap_or_default(),
+        found_at(&found, "position"),
+        direction,
+        impulse,
     )
-    .try_to()
-    .unwrap_or(-1)
 }
 
 /// A survivor's shot against the crates, the map's toys and its supports, a bullet at a time. The shot goes on to the
@@ -326,7 +304,7 @@ pub fn shoot_toys(tuning: &ShotTuning, game: &mut Gd<Node>, shot: &Fired) {
             );
         }
         if let Some(mut toys) = object(&map, "toys")
-            && toys.call("count", &[]).try_to::<i64>().unwrap_or_default() > 0
+            && props::count(&mut toys) > 0
         {
             push_toy(tuning, game, &mut toys, shot, direction);
         }
@@ -341,18 +319,10 @@ fn shoot_supports(
     direction: Vector3,
     reach: f64,
 ) {
-    let supports = map.get("supports");
-    if supports.is_nil() || supports.call("is_empty", &[]).booleanize() {
-        return;
-    }
-    let Some(mut script) = supports
-        .call("front", &[])
-        .try_to::<Gd<Object>>()
-        .ok()
-        .and_then(|s| s.get_script())
-    else {
+    let Ok(supports) = map.get("supports").try_to::<Array<Gd<Object>>>() else {
         return;
     };
+    let Some(first) = supports.get(0) else { return };
     let mut wall = f64::INFINITY;
     if let Some(mut space) = game
         .clone()
@@ -367,17 +337,22 @@ fn shoot_supports(
             wall = f64::from(shot.origin.distance_to(found_at(&found, "position")));
         }
     }
-    script.call(
-        "shoot",
-        &[
-            supports,
-            shot.origin.to_variant(),
-            direction.to_variant(),
-            reach.to_variant(),
-            shot.damage.to_variant(),
-            wall.to_variant(),
-        ],
-    );
+    if crate::zz_own::says_again(&first, &["shoot"]) {
+        if let Some(mut script) = first.get_script() {
+            script.call(
+                "shoot",
+                &vslice![supports, shot.origin, direction, reach, shot.damage, wall],
+            );
+        }
+        return;
+    }
+    props::support(
+        supports,
+        shot.origin,
+        direction,
+        reach.min(wall),
+        shot.damage,
+    )
 }
 
 fn mark(point: Vector3, normal: Vector3) -> Variant {
