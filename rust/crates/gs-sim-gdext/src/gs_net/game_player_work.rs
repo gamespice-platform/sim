@@ -144,7 +144,7 @@ impl GSSimAirdriftPlayerWork {
 
     /// The trigger reaches the combat layer with the input, which a replay runs as a fresh tick does.
     #[func]
-    fn after_input(&self, behaviour: Obj, input: Obj) {
+    pub(crate) fn after_input(&self, behaviour: Obj, input: Obj) {
         crate::calls::hit("GSSimAirdriftPlayerWork.after_input");
         let (Some(mut player), Some(script)) = (held(&behaviour, "player"), &self.command) else {
             return;
@@ -172,12 +172,19 @@ impl GSSimAirdriftPlayerWork {
 
     /// On the authority the whole game's tick. A predicting client steps its one player.
     #[func]
-    fn simulate(&self, behaviour: Obj, tick: i64, delta: f64, timer_scale: Variant) {
+    pub(crate) fn simulate(&self, behaviour: Obj, tick: i64, delta: f64, timer_scale: Variant) {
         crate::calls::hit("GSSimAirdriftPlayerWork.simulate");
         let Some(mut player) = held(&behaviour, "player") else {
             return;
         };
         if authority(&behaviour) {
+            #[cfg(all(feature = "airdrift", feature = "net_bits"))]
+            if let Some(bridge) = held(&behaviour, "bridge")
+                && super::airdrift::ensure_game_ticked(&bridge, tick)
+            {
+                self.seats.pull(&AIRDRIFT, behaviour, &timer_scale);
+                return;
+            }
             ticked(&behaviour, "ensure_game_ticked", tick);
         } else if let Some(controller) = commanded(&behaviour, &player) {
             player.set("predicted_tick", &tick.to_variant());
@@ -194,6 +201,17 @@ impl GSSimAirdriftPlayerWork {
             } else {
                 step();
             }
+            #[cfg(all(feature = "airdrift", feature = "net_bits"))]
+            {
+                super::airdrift::replay_teleport(&mut player, tick);
+                if let Some(bridge) = held(&behaviour, "bridge")
+                    && super::airdrift::timers_after_predicted_move(&bridge, tick)
+                {
+                    self.seats.pull(&AIRDRIFT, behaviour, &timer_scale);
+                    return;
+                }
+            }
+            #[cfg(not(all(feature = "airdrift", feature = "net_bits")))]
             player.call("replay_teleport", &[tick.to_variant()]);
             ticked(&behaviour, "timers_after_predicted_move", tick);
         }

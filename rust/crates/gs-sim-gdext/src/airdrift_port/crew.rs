@@ -57,7 +57,12 @@ impl GSSimAirdriftCrew {
     /// the speed over the ground. `names` is `last` itself while the same players are in it, which the spawner and the
     /// director compare by identity.
     #[func]
-    fn sensed(&self, players: AnyDictionary, skip: StringName, last: VarArray) -> VarArray {
+    pub(crate) fn sensed(
+        &self,
+        players: AnyDictionary,
+        skip: StringName,
+        last: VarArray,
+    ) -> VarArray {
         crate::calls::hit("GSSimAirdriftCrew.sensed");
         let skip = skip.to_variant();
         let mut names: Vec<Variant> = Vec::new();
@@ -94,7 +99,12 @@ impl GSSimAirdriftCrew {
     /// Where each of `names` stands and what share of its health is left: `[positions, health]`. Whole when `kits` (the
     /// combat layer's own table) holds no health for it.
     #[func]
-    fn standing(&self, players: AnyDictionary, names: AnyArray, kits: AnyDictionary) -> VarArray {
+    pub(crate) fn standing(
+        &self,
+        players: AnyDictionary,
+        names: AnyArray,
+        kits: AnyDictionary,
+    ) -> VarArray {
         crate::calls::hit("GSSimAirdriftCrew.standing");
         let mut positions = Vec::with_capacity(names.len());
         let mut health = Vec::with_capacity(names.len());
@@ -114,7 +124,12 @@ impl GSSimAirdriftCrew {
     /// Every player's top speed: their own (`base_tunables`) times what the live effects of `manager` make of it. An
     /// effect is keyed by the entity `entities` gives the player (null with no combat layer), or the hash of the id.
     #[func]
-    fn scaled_speeds(&self, players: AnyDictionary, manager: Obj, entities: Option<Obj>) {
+    pub(crate) fn scaled_speeds(
+        &self,
+        players: AnyDictionary,
+        manager: Obj,
+        entities: Option<Obj>,
+    ) {
         crate::calls::hit("GSSimAirdriftCrew.scaled_speeds");
         KEYS.with(|k| {
             let states: Option<AnyDictionary> = field(&manager, &k.states);
@@ -156,7 +171,7 @@ impl GSSimAirdriftCrew {
     /// with no drop near too so a hold ends: the use key first, else the drop at their feet. A key let go is forgotten once
     /// it has been stepped.
     #[func]
-    fn pick_up(&self, layer: Obj, near: AnyArray, delta: f64) {
+    pub(crate) fn pick_up(&self, layer: Obj, near: AnyArray, delta: f64) {
         crate::calls::hit("GSSimAirdriftCrew.pick_up");
         KEYS.with(|k| {
             let Some(down) = field::<AnyDictionary>(&layer, &k.use_down) else {

@@ -126,6 +126,65 @@ fn broadcast(bridge: &Obj, kind: i64, body: &PackedByteArray) {
     }
 }
 
+#[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
+pub(crate) fn player_listens(behaviour: &Obj) -> bool {
+    static PLAYER: Stock = Stock::new("airdrift_player_net.gd", &[]);
+    PLAYER.extends(behaviour)
+}
+
+#[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
+pub(crate) fn player_update(behaviour: &Obj, tick: i64, hook: u32) -> bool {
+    static PLAYER: Stock = Stock::new(
+        "airdrift_player_net.gd",
+        &["pull", "_net_state_applied", "_net_interpolated"],
+    );
+    if !PLAYER.extends(behaviour) || PLAYER.own(behaviour) & (1 << hook) != 0 {
+        return false;
+    }
+    let Ok(wire) = behaviour
+        .get("_seat_native")
+        .try_to::<Gd<crate::seat::GSSimSeatWire>>()
+    else {
+        return false;
+    };
+    let scale = obj(behaviour, "_seat_scale")
+        .map_or(1.0, |sync| crate::game_frame::num(&sync, "timer_scale"));
+    let wire = wire.bind();
+    match hook {
+        0 => wire.pull(behaviour.clone(), scale),
+        1 => wire.applied(behaviour.clone(), tick, scale, false),
+        _ => wire.interpolated(behaviour.clone(), scale),
+    }
+    true
+}
+
+pub(super) fn replay_teleport(player: &mut Obj, tick: i64) {
+    static PLAYER: Stock = Stock::new("airdrift_player.gd", &["replay_teleport"]);
+    if PLAYER.own(player) != 0 || !PLAYER.extends(player) {
+        player.call("replay_teleport", &[tick.to_variant()]);
+        return;
+    }
+    let entry = player.get("teleport_log").call("get", &[tick.to_variant()]);
+    let Ok(entry) = entry.try_to::<AnyArray>() else {
+        return;
+    };
+    if entry.len() < 2 {
+        return;
+    }
+    let Some(mut state) =
+        obj(player, "controller").and_then(|controller| obj(&controller, "state"))
+    else {
+        return;
+    };
+    state.set("position", &entry.at(0));
+    state.set("velocity", &Vector3::ZERO.to_variant());
+    if let Ok(yaw) = entry.at(1).try_to::<f64>()
+        && yaw.is_finite()
+    {
+        state.set("yaw", &yaw.to_variant());
+    }
+}
+
 fn watch(mut bridge: Obj, game: &Obj) {
     let hunters = obj(game, "hunters").and_then(|hunters| obj(&hunters, "spawner"));
     if bridge.get("_watched_spawner") != hunters.to_variant() {
@@ -219,6 +278,29 @@ fn ensure(mut bridge: Obj, tick: i64) {
             seat.bind().commands(behaviours);
         }
     }
+    #[cfg(all(
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present",
+        feature = "volumes",
+        feature = "zones",
+        feature = "arms"
+    ))]
+    crate::airdrift_port::game::tick_once(game.clone(), tick);
+    #[cfg(not(all(
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present",
+        feature = "volumes",
+        feature = "zones",
+        feature = "arms"
+    )))]
     game.call("tick_once", &[tick.to_variant()]);
     if let Some(config) = obj(&bridge, "net").and_then(|net| obj(&net, "config"))
         && let Some(wire) = wire
@@ -277,6 +359,29 @@ fn timers(mut bridge: Obj, tick: i64) {
         return;
     };
     bridge.set("_timers_fed_for", &tick.to_variant());
+    #[cfg(all(
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present",
+        feature = "volumes",
+        feature = "zones",
+        feature = "arms"
+    ))]
+    crate::airdrift_port::game::timers(game, tick);
+    #[cfg(not(all(
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present",
+        feature = "volumes",
+        feature = "zones",
+        feature = "arms"
+    )))]
     game.call("tick_timers_only", &[tick.to_variant()]);
 }
 
@@ -367,6 +472,14 @@ pub(crate) fn client_tick(mut bridge: Obj, tick: i64, movement: Variant) {
 
 #[godot_api]
 impl GSSimAirdriftNet {
+    #[func(gd_self)]
+    fn fill_view(this: Gd<Self>, mut command: Obj, tick: i64) {
+        crate::fc_command::clear_view(&mut command);
+        if let Some(net) = obj(&this.upcast(), "net") {
+            game_io::fill(&mut command, &net, tick);
+        }
+    }
+
     #[func(gd_self)]
     fn _send(this: Gd<Self>, peer_id: i64, payload: PackedByteArray, delivery: i64) {
         game_io::outgoing(&this.upcast(), peer_id, payload, delivery)

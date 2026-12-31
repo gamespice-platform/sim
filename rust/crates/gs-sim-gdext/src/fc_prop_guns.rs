@@ -112,7 +112,7 @@ impl GSSimFcPropGuns {
     /// One tick of [param guns] (player id to `GSPhysGun`) held by [param players] who only need to be there: Airdrift's
     /// admins, who carry a block from the eye.
     #[func]
-    fn follow(&self, guns: AnyDictionary, players: AnyDictionary, delta: f64) {
+    pub(crate) fn follow(&self, guns: AnyDictionary, players: AnyDictionary, delta: f64) {
         crate::calls::hit("GSSimFcPropGuns.follow");
         KEYS.with(|k| {
             for (id, mut gun) in self::guns(&guns) {

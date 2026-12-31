@@ -742,6 +742,10 @@ impl GSSimNetBehaviourNode {
         if crate::gs_net::playlot::player_update(&behaviour, 0, 0) {
             return;
         }
+        #[cfg(feature = "airdrift")]
+        if crate::gs_net::airdrift::player_update(&behaviour, 0, 0) {
+            return;
+        }
         if !crate::zz_ticks::net::player_update(&behaviour, 0, 0) {
             crate::body_mirror::pull_one(&mut behaviour);
         }

@@ -238,6 +238,19 @@ impl GSSimNetPlayerWork {
                     .simulate(behaviour.clone(), tick, delta, scale.get("timer_scale"));
                 return;
             }
+            #[cfg(all(
+                feature = "airdrift",
+                feature = "net_bits",
+                any(feature = "snapshot", feature = "predict")
+            ))]
+            if let Ok(step) = native
+                .clone()
+                .try_cast::<super::game_player_work::GSSimAirdriftPlayerWork>()
+            {
+                step.bind()
+                    .simulate(behaviour.clone(), tick, delta, scale.get("timer_scale"));
+                return;
+            }
             let scale = scale.get("timer_scale");
             native.clone().call(
                 method,
@@ -314,6 +327,18 @@ impl GSSimNetPlayerWork {
                 .try_cast::<crate::fatal_contact::net_input::GSSimFcNetInput>()
             {
                 work.bind().run(behaviour, input, tick);
+                return;
+            }
+            #[cfg(all(
+                feature = "airdrift",
+                feature = "net_bits",
+                any(feature = "snapshot", feature = "predict")
+            ))]
+            if let Ok(work) = native
+                .clone()
+                .try_cast::<super::game_player_work::GSSimAirdriftPlayerWork>()
+            {
+                work.bind().after_input(behaviour, input);
                 return;
             }
             let mut args = vec![behaviour.to_variant(), input.to_variant()];

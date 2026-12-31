@@ -118,7 +118,14 @@ impl GSSimAirdriftHands {
     /// empty `Array[GSShot]`, filled with what was fired and, on the authority, resolved once everybody has ticked. A
     /// class that overrides `_tick_kit` or `_note_held` runs its own. Returns how many idle weapons ticked here.
     #[func]
-    fn run(&self, combat: Obj, contexts: Obj, shots: Variant, tick: i64, delta: f64) -> i64 {
+    pub(crate) fn run(
+        &self,
+        combat: Obj,
+        contexts: Obj,
+        shots: Variant,
+        tick: i64,
+        delta: f64,
+    ) -> i64 {
         crate::calls::hit("GSSimAirdriftHands.run");
         KEYS.with(|k| {
             let own = COMBAT.own(&combat);

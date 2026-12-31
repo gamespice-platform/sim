@@ -187,7 +187,7 @@ impl GSSimAirdriftRides {
     /// after [param ride_seconds], or after [param settle_seconds] within [param settle_radius] metres of one spot.
     /// Returns how many were driven by the route batch.
     #[func]
-    fn drive(
+    pub(crate) fn drive(
         &self,
         bots: Gd<Object>,
         step: f64,

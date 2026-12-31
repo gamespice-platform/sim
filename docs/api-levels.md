@@ -601,3 +601,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 596 | Move weight modifier updates and replication into Rust. |
 | 597 | Move Dangerous Delivery driver, traffic, weather and road samples into Rust. |
 | 598 | Expose stock fire modes and selection for native HUD updates. |
+| 599 | Move Airdrift fixed-step simulation, hunter roster, combat and replay teleports to Rust. |

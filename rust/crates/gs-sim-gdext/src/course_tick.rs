@@ -593,7 +593,7 @@ impl GSSimCourseTick {
     /// Starts the tick's moves on [param mechanics]' map. The moved players wait for [method close], unless
     /// [param hulls_live]: where bodies stop each other the next mover's sweep has to find this one where the map left it.
     #[func]
-    fn open(&self, mechanics: Option<Gd<Object>>, hulls_live: bool) {
+    pub(crate) fn open(&self, mechanics: Option<Gd<Object>>, hulls_live: bool) {
         crate::calls::hit("GSSimCourseTick.open");
         self.fresh.set(false);
         self.take(mechanics.as_ref());
@@ -604,7 +604,7 @@ impl GSSimCourseTick {
     /// What the map does to every player that waited, in the order they moved. [param is_static] is the game's
     /// `world_is_static`.
     #[func]
-    fn close(&self, is_static: bool) {
+    pub(crate) fn close(&self, is_static: bool) {
         crate::calls::hit("GSSimCourseTick.close");
         self.waits.set(false);
         let mut movers = self.movers.take();
@@ -691,7 +691,7 @@ impl GSSimCourseTick {
 
     /// Every player's top speed put back to their base tunables' (`airdrift_effects.gd` `_apply_movement` with no scale live).
     #[func]
-    fn base_speeds(&self, players: AnyDictionary) {
+    pub(crate) fn base_speeds(&self, players: AnyDictionary) {
         crate::calls::hit("GSSimCourseTick.base_speeds");
         let k = &self.k;
         for (_, player) in players.iter_shared() {
@@ -718,7 +718,7 @@ impl GSSimCourseTick {
     /// metres a second, 4 distance, 5 a whole second played (the script takes it off).
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn sample(
+    pub(crate) fn sample(
         &self,
         players: AnyDictionary,
         filed: VarDictionary,

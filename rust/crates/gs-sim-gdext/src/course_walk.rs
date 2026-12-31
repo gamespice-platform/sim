@@ -38,7 +38,7 @@ impl GSSimCourseTick {
     /// [param rules] around each move. [param covered]: under the load cover only the local body moves, to settle.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn walk(
+    pub(crate) fn walk(
         _this: Gd<Self>,
         players: AnyDictionary,
         walk: Option<Gd<Object>>,
