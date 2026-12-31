@@ -1,6 +1,7 @@
 //! `GSSimZzSmallTicks`: Zombie Zone's small server ticks and its killcam's recorder, whole in one call each. The state
 //! stays the scripts' fields; a script method runs only for what fell due (a landing, an effect that ended, a body lost).
 
+mod sky;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node3D, RandomNumberGenerator};
 use godot::prelude::*;
@@ -85,12 +86,12 @@ fn run_on(
 ) -> bool {
     let time = |run: &VarDictionary, key: &str| float(&run.get(key).unwrap_or_default());
     let live = now < time(run, "until");
-    let held = run.to_variant();
+
     if live && kind.planes {
         let planes = run.get("planes").and_then(|p| p.try_to::<AnyArray>().ok());
         if let Some(planes) = planes {
             for at in due(&planes, "start", "seconds", now).into_iter().rev() {
-                of.call("_fly", &[held.clone(), planes.at(at), now.to_variant()]);
+                sky::fly(of, rng, run, planes.at(at), now);
             }
         }
     }
@@ -102,11 +103,11 @@ fn run_on(
         let gap = span(&params, "interval", kind.interval.0, kind.interval.1);
         run.set("next", &(now + draw(rng, gap).max(0.05)).to_variant());
         if kind.planes {
-            of.call("_release", &[held.clone(), now.to_variant()]);
+            sky::release(of, rng, run, now);
         } else {
             let count = draw(rng, span(&params, "count", 1.0, 3.0)).round() as i64;
             for _ in 0..count.max(1) {
-                of.call("_drop", &[held.clone(), now.to_variant()]);
+                sky::drop_rock(of, rng, run, now);
             }
         }
     }
@@ -116,7 +117,7 @@ fn run_on(
     };
     for at in due(&falling, "at_time", "", now) {
         if at < falling.len() {
-            of.call("_impact", &[held.clone(), falling.at(at)]);
+            sky::impact(of, rng, run, falling.at(at), kind.planes);
         }
         if at < falling.len() {
             falling.remove(at);
@@ -298,7 +299,7 @@ impl GSSimZzSmallTicks {
                 || flag(&field, "_reading")
                 || flag(&field, "_picking"))
         {
-            field.call("warm", &[]);
+            sky::warm(&mut field, &game, &map);
         }
         let (strikes, meteors) = (obj(&sky, "airstrike"), obj(&sky, "meteors"));
         if !running(&strikes) && !running(&meteors) {
