@@ -70,6 +70,20 @@ pub(super) fn search(
         };
         let filter = pathing.map_or_else(Variant::nil, |p| filter_for(k, &p, npc));
         nav.set(&k.filter, &filter);
+        #[cfg(feature = "navbuild")]
+        if let Some(points) = super::search::single(
+            &mut nav,
+            here,
+            goal,
+            snap,
+            read(spawner, &k.allow_partial_paths),
+            read(spawner, &k.smooth_paths) && !director::is_rough(path, now),
+            read(spawner, &k.smooth_horizon),
+        ) {
+            let partial = read(&nav, &k.last_partial);
+            director::set_points(path, points, now, goal, partial);
+            return;
+        }
         let mut args = vec![
             here.to_variant(),
             goal.to_variant(),
@@ -104,6 +118,9 @@ fn queue(
     if pending.contains_key(key) {
         return;
     }
+    #[cfg(feature = "navbuild")]
+    let mut query = super::search::GSSimNavPathQuery::new_gd().upcast::<Object>();
+    #[cfg(not(feature = "navbuild"))]
     let Some(mut query) = made(pathing, &k.query_class, k) else {
         return;
     };

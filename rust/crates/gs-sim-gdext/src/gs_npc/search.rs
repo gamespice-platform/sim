@@ -397,7 +397,71 @@ fn pass(nav: &mut Obj, data: &Obj, items: &[Obj], workers: usize) {
     }
 }
 
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimNavPathQuery {
+    #[var]
+    from: Vector3,
+    #[var]
+    to: Vector3,
+    #[var]
+    filter: Option<Obj>,
+    #[var]
+    #[init(val=-1.0)]
+    snap_radius: f64,
+    #[var]
+    allow_partial: bool,
+    #[var]
+    smooth: bool,
+    #[var]
+    horizon: i64,
+    #[var]
+    points: PackedVector3Array,
+    #[var]
+    partial: bool,
+}
+
+pub(super) fn single(
+    nav: &mut Obj,
+    from: Vector3,
+    to: Vector3,
+    radius: f64,
+    partial: bool,
+    smooth: bool,
+    horizon: i64,
+) -> Option<PackedVector3Array> {
+    static SINGLE: Stock = Stock::new(
+        "gs_npc_nav_graph.gd",
+        &["find_path", "find_smooth_path", "smooth_path"],
+    );
+    static HOST: Stock = Stock::new("zz_nav_graph.gd", &["find_path"]);
+    let zz = HOST.extends(nav) && HOST.own(nav) == 0;
+    if !SINGLE.extends(nav) || (SINGLE.own(nav) != 0 && !(zz && SINGLE.own(nav) == 1)) {
+        return None;
+    }
+    let mut q = GSSimNavPathQuery::new_gd();
+    {
+        let mut row = q.bind_mut();
+        row.from = from;
+        row.to = to;
+        row.filter = nav.get("filter").try_to().ok();
+        row.snap_radius = radius;
+        row.allow_partial = partial;
+        row.smooth = smooth;
+        row.horizon = horizon;
+    }
+    let queries = varray![q].upcast_any_array();
+    batch(nav, &queries, 0, true);
+    let row = q.bind();
+    nav.set("last_partial", &row.partial.to_variant());
+    Some(row.points.clone())
+}
+
 pub(crate) fn paths(nav: &mut Obj, queries: &AnyArray, workers: i64) {
+    batch(nav, queries, workers, false);
+}
+
+fn batch(nav: &mut Obj, queries: &AnyArray, workers: i64, single: bool) {
     let zz = ZZ.extends(nav) && ZZ.own(nav) == 0;
     let hooks = GRAPH.own(nav);
     if !GRAPH.extends(nav) || (hooks != 0 && !(zz && hooks == 32)) {
@@ -430,7 +494,9 @@ pub(crate) fn paths(nav: &mut Obj, queries: &AnyArray, workers: i64) {
     if zz {
         let mut retry = Vec::new();
         for mut item in items {
-            if !item.get("points").to::<PackedVector3Array>().is_empty() {
+            let first = item.get("points").to::<PackedVector3Array>();
+            let partial = item.get("partial").booleanize();
+            if !first.is_empty() && !(single && partial) {
                 continue;
             }
             let Ok(filter) = item.get("filter").try_to::<Obj>() else {
@@ -441,13 +507,24 @@ pub(crate) fn paths(nav: &mut Obj, queries: &AnyArray, workers: i64) {
             }
             let relaxed = nav.call("_relaxed", &vslice![filter]);
             item.set("filter", &relaxed);
-            retry.push((item, filter));
+            retry.push((item, filter, first, partial));
         }
         if !retry.is_empty() {
-            let queries = retry.iter().map(|(q, _)| q.clone()).collect::<Vec<_>>();
+            let queries = retry
+                .iter()
+                .map(|(q, _, _, _)| q.clone())
+                .collect::<Vec<_>>();
             pass(nav, &data, &queries, workers);
-            for (mut q, filter) in retry {
-                q.set("filter", &filter.to_variant())
+            for (mut q, filter, first, partial) in retry {
+                q.set("filter", &filter.to_variant());
+                if single
+                    && !first.is_empty()
+                    && (q.get("points").to::<PackedVector3Array>().is_empty()
+                        || q.get("partial").booleanize())
+                {
+                    q.set("points", &first.to_variant());
+                    q.set("partial", &partial.to_variant());
+                }
             }
         }
     }
