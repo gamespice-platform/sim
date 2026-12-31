@@ -731,14 +731,31 @@ impl<'a> Z<'a> {
                 .config()
                 .map_or(1.0, |config| read::<f64>(&config, &k.down_attack_damage));
         }
-        self.ask(
-            &k.melee,
-            &[
-                self.npc.to_variant(),
-                victim.to_variant(),
-                damage.to_variant(),
-            ],
-        );
+        #[cfg(feature = "motor")]
+        if let Some(mut horde) = self.horde.clone() {
+            static HORDE: crate::stock::Stock = crate::stock::Stock::new("zz_horde.gd", &["melee"]);
+            static GAME: crate::stock::Stock =
+                crate::stock::Stock::new("zz_game.gd", &["zombie_hit"]);
+            if HORDE.own(&horde) == 0
+                && let Some(mut game) = horde.get("game").try_to::<Gd<Object>>().ok()
+                && GAME.own(&game) == 0
+            {
+                let entity = crate::zz_asks::npc_id(&game, &mut horde, &self.npc);
+                let scale = self.body.as_ref().map_or(1.0, |body| {
+                    crate::horde_bodies::limb_scale(body.upcast_ref(), true)
+                });
+                super::hazards::hits::strike(
+                    &mut game,
+                    Some(self.npc.clone()),
+                    entity,
+                    &victim.to_variant(),
+                    damage * scale,
+                    false,
+                );
+                return;
+            }
+        }
+        self.ask(&k.melee, &vslice![self.npc, victim, damage]);
     }
 
     /// How long a swing takes against the stock one.

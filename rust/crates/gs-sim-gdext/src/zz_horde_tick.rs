@@ -530,9 +530,7 @@ fn bodies(horde: &mut Obj, step: f64, ticks: i64) {
     let (step, ticks) = (step.to_variant(), ticks.to_variant());
     let now: VarArray = all.iter().map(|npc| npc.to_variant()).collect();
     if !table.bind().holds(now.upcast_any_array()) {
-        // The script's parameter is an array typed by the script.
-        let typed = spawner.clone().call("all_npcs", &[]);
-        horde.call("_enrol_bodies", &[typed]);
+        enrol(horde, &mut table, &all);
     }
     begin_bodies(horde, &mut table, [&step, &ticks, &speed]);
     loop {
@@ -554,6 +552,59 @@ fn bodies(horde: &mut Obj, step: f64, ticks: i64) {
             horde.call("_rescue_if_stuck", &[row, act.to_variant()]);
         }
     }
+}
+
+#[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
+fn enrol(horde: &mut Obj, table: &mut Gd<crate::horde_bodies::GSSimHordeBodies>, all: &[Obj]) {
+    use godot::classes::CharacterBody3D;
+    static HORDE: Stock = Stock::new(
+        "zz_horde_bodies.gd",
+        &["_enrol_bodies", "_box_pace", "is_runner", "_body_pace"],
+    );
+    static BODY: Stock = Stock::new(
+        "zz_zombie_body.gd",
+        &[
+            "tick",
+            "advance",
+            "climbing",
+            "leap",
+            "_walk_native",
+            "_sweep",
+        ],
+    );
+    static GAME: Stock = Stock::new("zz_game.gd", &["water_pace_at"]);
+    if HORDE.own(horde) & 1 != 0 {
+        if let Some(mut spawner) = obj(horde, "spawner") {
+            let typed = spawner.call("all_npcs", &[]);
+            horde.call("_enrol_bodies", &[typed]);
+        }
+        return;
+    }
+    let scripted = HORDE.own(horde) != 0 || obj(horde, "game").is_some_and(|g| GAME.own(&g) != 0);
+    horde.set("bodies_scripted", &scripted.to_variant());
+    let mut bodies = Array::<Option<Gd<CharacterBody3D>>>::new();
+    let mut flags = PackedByteArray::new();
+    let mut rolls = PackedFloat64Array::new();
+    for npc in all {
+        let body = obj(npc, "node")
+            .filter(|b| BODY.extends(b))
+            .and_then(|b| b.try_cast::<CharacterBody3D>().ok());
+        let plain = !scripted && body.as_ref().is_some_and(|b| BODY.own(b) == 0);
+        let special = obj(npc, "def").is_some_and(|d| {
+            let kind = d.get("id").stringify();
+            !kind.is_empty() && kind != "common"
+        });
+        flags.push(u8::from(plain) | u8::from(special) << 1);
+        bodies.push(&body);
+        let roll = obj(npc, "brain")
+            .and_then(|b| b.get("runner_roll").try_to::<f64>().ok())
+            .unwrap_or(f64::NAN);
+        rolls.push(roll);
+    }
+    let npcs = all.iter().map(ToGodot::to_variant).collect::<VarArray>();
+    table
+        .bind_mut()
+        .enrol(npcs.upcast_any_array(), bodies, flags, rolls, 0.45);
 }
 
 /// Starts the bodies' tick of `[step, ticks, speed]`: the stuck watch, the pace boxes and the water, where they are on.

@@ -126,7 +126,7 @@ impl GSSimHordeBodies {
     /// touches. [param flags] hold 1 for a body no script overrides and 2 for a special, [param rolls] the roll that
     /// makes a sprinter (NaN without). A body lifts itself over a lip of [param step_up] metres.
     #[func]
-    fn enrol(
+    pub(crate) fn enrol(
         &mut self,
         npcs: AnyArray,
         bodies: Array<Option<Gd<CharacterBody3D>>>,
@@ -354,6 +354,51 @@ fn bashes(k: &Names, id: InstanceId) -> bool {
         .unwrap_or(false)
 }
 
+pub(crate) fn limb_scale(body: &Gd<Object>, attack: bool) -> f64 {
+    static BODY: crate::stock::Stock = crate::stock::Stock::new(
+        "zz_zombie_body.gd",
+        &["limb_speed_scale", "limb_attack_scale"],
+    );
+    static LIMBS: crate::stock::Stock =
+        crate::stock::Stock::new("gs_npc_limbs.gd", &["speed_scale", "attack_scale"]);
+    let bit = if attack { 2 } else { 1 };
+    if BODY.own(body) & bit != 0 {
+        let method = if attack {
+            "limb_attack_scale"
+        } else {
+            "limb_speed_scale"
+        };
+        return body.clone().call(method, &[]).try_to().unwrap_or(1.0);
+    }
+    let Ok(mut limbs) = body.get("limbs").try_to::<Gd<Object>>() else {
+        return 1.0;
+    };
+    if !LIMBS.extends(&limbs) || LIMBS.own(&limbs) & bit != 0 {
+        let method = if attack {
+            "attack_scale"
+        } else {
+            "speed_scale"
+        };
+        return limbs.call(method, &[]).try_to().unwrap_or(1.0);
+    }
+    let gone = limbs.get("_gone").to::<VarDictionary>();
+    let defs = limbs.get("defs").to::<VarDictionary>();
+    let field = if attack { "attack" } else { "slow" };
+    let mut scale = 1.0;
+    for key in gone.keys_array().iter_shared() {
+        if let Some(row) = defs
+            .get(&key)
+            .and_then(|v| v.try_to::<VarDictionary>().ok())
+        {
+            scale *= row
+                .get(field)
+                .and_then(|v| v.try_to::<f64>().ok())
+                .unwrap_or(1.0);
+        }
+    }
+    if attack { scale } else { scale.max(0.2) }
+}
+
 fn pace(k: &Names, row: &mut Row, told: &Told) -> f64 {
     let boxed = told.boxes.map_or(1.0, |(sprint, mutant, share)| {
         if row.special {
@@ -367,11 +412,7 @@ fn pace(k: &Names, row: &mut Row, told: &Told) -> f64 {
     let mask: i64 = field(&row.object, &k.limb_mask).unwrap_or(0);
     if mask != row.mask {
         row.mask = mask;
-        row.limbs = row
-            .object
-            .call(&k.limb_speed_scale, &[])
-            .try_to()
-            .unwrap_or(1.0);
+        row.limbs = limb_scale(&row.object, false);
     }
     let water = told.water.as_ref().map_or(1.0, |(boxes, wade, deep)| {
         match boxes.bind().depth(row.held.body.get_global_position()) {
