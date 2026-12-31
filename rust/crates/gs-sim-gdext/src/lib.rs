@@ -1115,6 +1115,8 @@ mod vehicle_haul;
 #[cfg(feature = "vehicle")]
 mod vehicle_match;
 #[cfg(feature = "vehicle")]
+mod vehicle_mounts;
+#[cfg(feature = "vehicle")]
 mod vehicle_mind;
 #[cfg(feature = "vehicle")]
 mod vehicle_net;

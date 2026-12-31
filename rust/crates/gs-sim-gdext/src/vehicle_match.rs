@@ -689,13 +689,11 @@ fn fire_seat(
     else {
         return;
     };
-    held.call(
-        "set_aim",
-        &[
-            StringName::from(seat_id).to_variant(),
-            f64::from(at.x).to_variant(),
-            f64::from(at.y).to_variant(),
-        ],
+    crate::vehicle_mounts::aim(
+        &mut held,
+        &StringName::from(seat_id),
+        f64::from(at.x),
+        f64::from(at.y),
     );
     if pulls == [false, false] {
         return;
@@ -716,7 +714,8 @@ fn fire_seat(
         }
         if pulls[nth.min(1)] {
             let name = gun.get("id").unwrap_or_default().to_string();
-            let round = held.call("try_fire", &[StringName::from(&name).to_variant()]);
+            let round =
+                crate::vehicle_mounts::fire(&mut held, &StringName::from(&name)).to_variant();
             if round.booleanize() {
                 let mut fired = VarArray::new();
                 fired.push(&vehicle.to_variant());

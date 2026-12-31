@@ -1056,3 +1056,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1051 | Resolve live and replay arm tuning and weapon grip overrides in Rust. |
 | 1052 | Resolve Zombie Zone team threat, occlusion and fallback vision in Rust. |
 | 1053 | Stage view weapons and transfer shared caches natively. |
+| 1054 | Aim, fire and reload vehicle mounts through Rust. |
