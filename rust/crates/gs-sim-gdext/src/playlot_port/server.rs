@@ -213,12 +213,24 @@ fn down_turn(mut downs: Obj, game: &Obj, step: f64) {
             continue;
         };
         state.set("velocity", &Vector3::ZERO.to_variant());
-        if let Some(mut row) = object(&downs.call("state_of", &[id.to_variant()]))
+        let Some(mut table) = child(game, "entity_table") else {
+            continue;
+        };
+        let downed: AnyDictionary = effects.get("_downed").to();
+        let row = super::rows(&downed).into_iter().find_map(|(entity, row)| {
+            let key = crate::gs_entity::key_for_id(&mut table, entity.try_to().ok()?);
+            (key == id).then(|| object(&row)).flatten()
+        });
+        if let Some(row) = row
             && row.get("state").to::<i64>() == 2
         {
-            let reviver = downs.call("_player_of", &[row.get("reviver")]);
-            let progress = row.call("revive_fraction", &[effects.get("rules")]);
-            downs.emit_signal("reviving", &[id.to_variant(), reviver, progress]);
+            let reviver = crate::gs_entity::key_for_id(&mut table, row.get("reviver").to());
+            let ticks = child(&effects, "rules")
+                .map_or(1, |rules| rules.get("downed_revive_ticks").to::<i64>())
+                .max(1);
+            let progress = (row.get("progress").to::<f64>() / ticks as f64).clamp(0.0, 1.0);
+            let told = [id.to_variant(), reviver.to_variant(), progress.to_variant()];
+            downs.emit_signal("reviving", &told);
         }
     }
 }
@@ -311,6 +323,23 @@ impl GSSimPlaylotArenaNode {
             arena_turn(host, &game, current_tick, delta);
         }
     }
+
+    /// The health of player `id`, 0 to 1; full for somebody the arena holds no health for. The wave director asks
+    /// for every player on every tick.
+    #[func(gd_self)]
+    fn health_fraction(this: Gd<Self>, id: Variant) -> f64 {
+        crate::calls::hit("GSSimPlaylotArenaNode.health_fraction");
+        let table = this.upcast::<Object>().get("_health").try_to::<AnyDictionary>();
+        let row = table.ok().and_then(|table| object(&table.get(&id)?));
+        let Some(health) = row else {
+            return 1.0;
+        };
+        let most = health.get("max_health").to::<f64>();
+        if most <= 0.0 {
+            return 0.0;
+        }
+        (health.get("health").to::<f64>() / most).clamp(0.0, 1.0)
+    }
 }
 
 #[derive(GodotClass)]
@@ -344,6 +373,20 @@ impl GSSimPlaylotDownsNode {
         if let Some(game) = child(&host, "game") {
             down_turn(host, &game, delta);
         }
+    }
+
+    /// Where the player of `entity` stands, for the effects' revive reach; far away for somebody nobody knows.
+    #[func(gd_self)]
+    fn _position_of(this: Gd<Self>, entity: i64) -> Vector3 {
+        crate::calls::hit("GSSimPlaylotDownsNode._position_of");
+        let find = || {
+            let game = child(&this.upcast(), "game")?;
+            let key = crate::gs_entity::key_for_id(&mut child(&game, "entity_table")?, entity);
+            let players: AnyDictionary = game.get("players").try_to().ok()?;
+            let state = state_of(&object(&players.get(&key.to_variant())?)?)?;
+            Some(super::vector(&state, "position"))
+        };
+        find().unwrap_or(Vector3::splat(1e9))
     }
 }
 

@@ -12,10 +12,7 @@ static PLAYER: Stock = Stock::new(
     "playlot_player_base.gd",
     &["present_camera", "render_eye_position"],
 );
-static CLIENT: Stock = Stock::new(
-    "playlot_client_fx.gd",
-    &["_splash_check", "_rebuild_wet_boxes", "_present_splashes"],
-);
+static CLIENT: Stock = Stock::new("playlot_client_fx.gd", &["_present_splashes"]);
 static PRESENT: Stock = Stock::new("playlot_presentation.gd", &["on_splash", "on_beacon"]);
 
 #[godot_api(secondary)]
@@ -222,13 +219,8 @@ pub(super) fn splashes(client: &mut Obj) {
         client.set("_wet_source", &Variant::nil());
         return;
     }
-    let overrides = CLIENT.own(client);
-    if overrides & 4 != 0 {
+    if CLIENT.own(client) & 1 != 0 {
         client.call("_present_splashes", &[]);
-        return;
-    }
-    if overrides & 3 != 0 {
-        client.call("_custom_splashes", &[]);
         return;
     }
     let Ok(mut native) = client

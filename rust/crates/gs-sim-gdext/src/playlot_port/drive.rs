@@ -41,7 +41,6 @@ names!(Keys {
     player,
     player_id,
     playlot,
-    predict_launches,
     spawns,
     state,
     tick,
@@ -180,8 +179,7 @@ fn drawn(
     if let Some(outcome) = hands::simulate(&mut rig, command.clone(), tick)
         && !read_array(&outcome, &k.spawns).is_empty()
     {
-        let with = [outcome.to_variant(), player.to_variant()];
-        bridge.call(&k.predict_launches, &with);
+        super::blasts::predict_shot(bridge, read_array(&outcome, &k.spawns), &player);
     }
     quiet(k, &mut player, &rig, Some(&command), delta);
 }

@@ -108,11 +108,7 @@ fn down_ids(k: &Keys, effects: &Gd<Object>, mut table: Gd<Object>) -> Vec<String
             super::object(row)
                 .is_some_and(|row| ON_THE_GROUND.contains(&read::<i64>(&row, &k.state)))
         })
-        .filter_map(|(entity, _)| {
-            table
-                .call("key_for_id", &[entity])
-                .try_to::<StringName>()
-                .ok()
-        })
+        .filter_map(|(entity, _)| entity.try_to::<i64>().ok())
+        .map(|entity| crate::gs_entity::key_for_id(&mut table, entity))
         .collect()
 }

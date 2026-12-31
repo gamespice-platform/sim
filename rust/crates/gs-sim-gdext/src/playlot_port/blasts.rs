@@ -116,6 +116,23 @@ struct FlashPool {
     materials: HashMap<InstanceId, Gd<StandardMaterial3D>>,
 }
 
+/// What this client's own shot throws, flown from the click under its player's id. The server's launch adopts it.
+pub(crate) fn predict_shot(bridge: &Obj, spawns: AnyArray, player: &Obj) {
+    let Some(layer) = child(bridge, "game").and_then(|game| child(&game, "projectiles")) else {
+        return;
+    };
+    let Ok(layer) = layer.try_cast::<GSSimPlaylotProjectiles>() else {
+        return;
+    };
+    if layer.get("authority").booleanize() {
+        return;
+    }
+    let owner = format!("u{}", bridge.get("local_player_id").to::<i64>());
+    let body = player.clone().try_cast::<godot::classes::CollisionObject3D>();
+    let body = body.map_or(Rid::Invalid, |body| body.get_rid());
+    GSSimPlaylotProjectiles::predict_all(layer, spawns, StringName::from(&owner), body);
+}
+
 #[derive(GodotClass)]
 #[class(base=Node3D, init)]
 pub struct GSSimPlaylotProjectiles {
