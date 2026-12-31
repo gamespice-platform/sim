@@ -14,6 +14,8 @@ use godot::prelude::*;
 
 type Obj = Gd<Object>;
 mod material;
+mod mesh;
+mod wear;
 static VIEW: Stock = Stock::new(
     "zz_zombie_view.gd",
     &["build", "_index_bones", "_capsule", "_wear"],
@@ -295,21 +297,7 @@ fn clips(
         return Some(library);
     }
     let mut script = constant(view, "ZzClipTurns").try_to::<Obj>().ok()?;
-    if let Some(known) = script
-        .get("_baked")
-        .to::<VarDictionary>()
-        .get(kind)
-        .and_then(|v| v.try_to::<VarArray>().ok())
-        && known.len() >= 3
-        && known.at(0) == library.to_variant()
-        && known.at(1) == turns.to_variant()
-    {
-        return known.at(2).try_to().ok();
-    }
-    script
-        .call("baked", vslice![kind, library, turns])
-        .try_to()
-        .ok()
+    Some(mesh::baked(&mut script, kind, library, turns))
 }
 
 pub(crate) fn build(owner: &mut Gd<Node3D>, kind: &StringName, variant: i64) {
@@ -404,11 +392,14 @@ fn stock(owner: &mut Gd<Node3D>, kind: &StringName, variant: i64) {
         .filter(|a| !a.is_empty())
         && let Some(mut script) = constant(&view, "ZzMeshCut").try_to::<Obj>().ok()
     {
-        let mesh_data = script.call(
-            "without_bones",
-            vslice![mesh.get_mesh(), mesh.get_skin(), skeleton, cut],
-        );
-        mesh.set("mesh", &mesh_data);
+        if let (Some(source), Some(skin)) = (
+            mesh.get_mesh()
+                .and_then(|m| m.try_cast::<godot::classes::ArrayMesh>().ok()),
+            mesh.get_skin(),
+        ) {
+            let cut = mesh::cut(&mut script, source, &skin, &skeleton, &cut);
+            mesh.set_mesh(&cut);
+        }
     }
     let material = material::make(&mut view, &look).to_variant();
     mesh.set("material_override", &material);
@@ -432,7 +423,11 @@ fn stock(owner: &mut Gd<Node3D>, kind: &StringName, variant: i64) {
     owner.set("_shield", &Variant::nil());
     if let Some(items) = look.get("wear").and_then(|v| v.try_to::<AnyArray>().ok()) {
         for item in items.iter_shared() {
-            owner.call("_wear", vslice![item]);
+            if VIEW.own(owner) & 8 != 0 {
+                owner.call("_wear", vslice![item]);
+            } else {
+                wear::attach(owner, &skeleton, &view, &item.stringify())
+            }
         }
     }
     let mut native = core.bind_mut();
