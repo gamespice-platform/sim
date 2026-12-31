@@ -74,7 +74,7 @@ impl GSSimFcQuietPeers {
 
     /// The peer left; its id may be used again.
     #[func]
-    fn forget(&mut self, peer_id: i64) {
+    pub(crate) fn forget(&mut self, peer_id: i64) {
         crate::calls::hit("GSSimFcQuietPeers.forget");
         self.peers.remove(&peer_id);
     }

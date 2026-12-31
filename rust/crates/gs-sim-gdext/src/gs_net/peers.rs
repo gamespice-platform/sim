@@ -92,7 +92,7 @@ fn forget_views(registry: &mut Obj, id: i64) {
     }
 }
 
-fn remove(manager: &Obj, id: i64) -> Variant {
+pub(crate) fn remove(manager: &Obj, id: i64) -> Variant {
     let peer = id.to_variant();
     let arg = std::slice::from_ref(&peer);
     for table in [
@@ -184,46 +184,7 @@ impl GSSimNetManagerNode {
 
     #[func(gd_self)]
     fn add_peer(this: Gd<Self>, peer_id: i64) {
-        let mut manager = this.upcast::<Object>();
-        let peer = peer_id.to_variant();
-        let peers = manager.get("_peers");
-        if peers.call("has", std::slice::from_ref(&peer)).booleanize() {
-            return;
-        }
-        peers.call("append", std::slice::from_ref(&peer));
-        make_buffer(&manager, &peer);
-        manager
-            .get("_acks")
-            .call("set", &[peer.clone(), 0.to_variant()]);
-        manager
-            .get("_acked_rings")
-            .call("erase", std::slice::from_ref(&peer));
-        manager
-            .get("_ack_wired")
-            .call("set", &[peer.clone(), false.to_variant()]);
-        let hooks = MANAGER.own(&manager);
-        if hooks & 4 != 0 {
-            manager.call("_ledger_drop", std::slice::from_ref(&peer));
-        } else {
-            release(&manager, &peer);
-        }
-        manager.get("_peer_added_tick").call(
-            "set",
-            &[
-                peer.clone(),
-                whole(&manager, "_last_snapshot_tick").to_variant(),
-            ],
-        );
-        manager
-            .get("_starved_ticks")
-            .call("set", &[peer.clone(), 0.to_variant()]);
-        if flag(&manager, "_running") {
-            if hooks & 2 != 0 {
-                manager.call("announce_schema", &[peer]);
-            } else {
-                announce(&manager, peer_id);
-            }
-        }
+        add_peer(&mut this.upcast(), peer_id);
     }
 
     #[func(gd_self)]
@@ -238,4 +199,46 @@ fn make_buffer_if_missing(manager: &Obj, peer: &Variant) -> Variant {
         return table.call("get", std::slice::from_ref(peer));
     }
     make_buffer(manager, peer)
+}
+
+pub(crate) fn add_peer(manager: &mut Obj, peer_id: i64) {
+    let peer = peer_id.to_variant();
+    let peers = manager.get("_peers");
+    if peers.call("has", std::slice::from_ref(&peer)).booleanize() {
+        return;
+    }
+    peers.call("append", std::slice::from_ref(&peer));
+    make_buffer(manager, &peer);
+    manager
+        .get("_acks")
+        .call("set", &[peer.clone(), 0.to_variant()]);
+    manager
+        .get("_acked_rings")
+        .call("erase", std::slice::from_ref(&peer));
+    manager
+        .get("_ack_wired")
+        .call("set", &[peer.clone(), false.to_variant()]);
+    let hooks = MANAGER.own(manager);
+    if hooks & 4 != 0 {
+        manager.call("_ledger_drop", std::slice::from_ref(&peer));
+    } else {
+        release(manager, &peer);
+    }
+    manager.get("_peer_added_tick").call(
+        "set",
+        &[
+            peer.clone(),
+            whole(manager, "_last_snapshot_tick").to_variant(),
+        ],
+    );
+    manager
+        .get("_starved_ticks")
+        .call("set", &[peer.clone(), 0.to_variant()]);
+    if flag(manager, "_running") {
+        if hooks & 2 != 0 {
+            manager.call("announce_schema", &[peer]);
+        } else {
+            announce(manager, peer_id);
+        }
+    }
 }

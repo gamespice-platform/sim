@@ -106,11 +106,17 @@ fn event(mut bridge: Obj, message: Obj) {
             }
         }
         1 => {
+            #[cfg(feature = "motor")]
+            super::seats::receive(&mut bridge, body(&message));
+            #[cfg(not(feature = "motor"))]
             bridge.call("apply_join", &[message.get("body")]);
         }
         2 => {
             let left = Wire::read_leave(reader(&message));
             if ok(&left) {
+                #[cfg(feature = "motor")]
+                super::seats::leave(&mut bridge, int(&field(&left, "session_id")));
+                #[cfg(not(feature = "motor"))]
                 bridge.call("_drop_session", &[field(&left, "session_id")]);
             }
         }
@@ -126,12 +132,18 @@ fn event(mut bridge: Obj, message: Obj) {
         8 => {
             let monster = Wire::read_npc(reader(&message));
             if ok(&monster) {
+                #[cfg(feature = "motor")]
+                super::seats::monster(&mut bridge, monster);
+                #[cfg(not(feature = "motor"))]
                 bridge.call("_mirror_monster", &[monster.to_variant()]);
             }
         }
         9 => {
             let gone = Wire::read_npc_gone(reader(&message));
             if ok(&gone) {
+                #[cfg(feature = "motor")]
+                super::seats::gone(&mut bridge, int(&field(&gone, "net_id")));
+                #[cfg(not(feature = "motor"))]
                 bridge.call("_drop_monster_mirror", &[field(&gone, "net_id")]);
             }
         }

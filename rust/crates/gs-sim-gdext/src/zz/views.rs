@@ -199,15 +199,93 @@ fn draw(
     }
 }
 
-fn cue(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3) {
-    audio.call(
-        "cue_at",
-        &[
-            kind.to_variant(),
-            StringName::from(what).to_variant(),
-            at.to_variant(),
-        ],
+fn play(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3, volume: f64) {
+    static CUES: Stock = Stock::new(
+        "zz_audio.gd",
+        &["cue_at", "cue", "at", "special_voice", "_legacy"],
     );
+    static MANAGER: Stock = Stock::new("gs_audio_manager.gd", &["play_at", "_start"]);
+    static CATALOGUE: Stock = Stock::new("gs_audio_catalogue.gd", &["has", "_ensure_index"]);
+    let key = StringName::from(what);
+    let voice = what == "voice";
+    let fallback = |audio: &mut Gd<Object>| {
+        if voice {
+            audio.call("special_voice", vslice![kind, at]);
+        } else {
+            audio.call("cue_at", vslice![kind, key, at, volume]);
+        }
+    };
+    if !CUES.extends(audio) || CUES.own(audio) != 0 {
+        fallback(audio);
+        return;
+    }
+    let Some(mut manager) = crate::game_frame::obj(audio, "manager") else {
+        return;
+    };
+    let cues = audio.get("_cues").to::<VarDictionary>();
+    let Some(row) = cues.get(kind) else {
+        fallback(audio);
+        return;
+    };
+    let current = crate::any_dict::element(&row)
+        .get(what)
+        .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
+    let valid = if current.is_empty() {
+        false
+    } else {
+        let Some(mut catalogue) = crate::game_frame::obj(&manager, "catalogue") else {
+            return;
+        };
+        let index = catalogue.get("_by_id").to::<VarDictionary>();
+        if CATALOGUE.extends(&catalogue)
+            && CATALOGUE.own(&catalogue) == 0
+            && index.len() == crate::zz_asks::list(&catalogue, "defs").len()
+        {
+            index.contains_key(&current)
+        } else {
+            catalogue.call("has", vslice![current]).booleanize()
+        }
+    };
+    let id = if valid {
+        current
+    } else {
+        match what {
+            "idle" => StringName::from("moan"),
+            "rage" => StringName::from("scream"),
+            "attack" => StringName::from("claw"),
+            "die" => StringName::from("zombie_die"),
+            "voice" => audio
+                .get_script()
+                .and_then(|script| script.get_script_constant_map().get("SPECIAL_VOICES"))
+                .and_then(|voices| crate::any_dict::element(&voices).get(kind))
+                .map_or_else(StringName::new, |v| v.to()),
+            _ => return,
+        }
+    };
+    if id.is_empty() {
+        return;
+    }
+    if voice {
+        audio.call(
+            "_duck_music",
+            vslice![StringName::from("special_voice"), 1.6f64],
+        );
+    }
+    #[cfg(feature = "audio")]
+    if MANAGER.extends(&manager)
+        && MANAGER.own(&manager) == 0
+        && let Ok(desk) = manager
+            .get("desk")
+            .try_to::<Gd<crate::audio_desk::GSSimAudioDesk>>()
+    {
+        desk.bind().play_at(&id, at, volume, 1.);
+        return;
+    }
+    manager.call("play_at", vslice![id, at, volume]);
+}
+
+fn cue(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3) {
+    play(audio, kind, what, at, 1.);
 }
 
 /// What a zombie says as it starts `a`.
@@ -231,7 +309,7 @@ fn speak(audio: &mut Gd<Object>, row: &Row, a: i64, at: Vector3) {
         _ => false,
     };
     if own {
-        audio.call("special_voice", &[row.kind.to_variant(), at.to_variant()]);
+        play(audio, &row.kind, "voice", at, 1.);
     }
 }
 
@@ -295,15 +373,7 @@ fn voice(audio: &mut Gd<Object>, row: &mut Row, a: i64, delta: f64, listener: Ve
         if row.moan <= 0.0 {
             row.moan = godot::global::randf_range(4.0, 14.0);
             if row.common {
-                audio.call(
-                    "cue_at",
-                    &[
-                        row.kind.to_variant(),
-                        StringName::from("idle").to_variant(),
-                        at.to_variant(),
-                        0.8_f64.to_variant(),
-                    ],
-                );
+                play(audio, &row.kind, "idle", at, 0.8);
             }
         }
     }

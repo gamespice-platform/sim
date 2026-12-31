@@ -10,7 +10,102 @@ static WORLD: Stock = Stock::new(
     "zz_world_view.gd",
     &["present", "_refresh_fade", "_alpha_of"],
 );
-static VIEW: Stock = Stock::new("zz_zombie_view_fade.gd", &["set_fade"]);
+static VIEW: Stock = Stock::new("zz_zombie_view_fade.gd", &["set_fade", "_fade_meshes"]);
+fn set_fade(view: &mut Obj, amount: f64) {
+    use godot::classes::{
+        BaseMaterial3D, Material, MeshInstance3D, Node, ShaderMaterial,
+        base_material_3d::Transparency,
+    };
+    let alpha = amount.clamp(0., 1.);
+    if (num(view, "_fade") - alpha).abs() < 1e-5 {
+        return;
+    }
+    let Ok(node) = view.clone().try_cast::<Node>() else {
+        return;
+    };
+    view.set("_fade", &alpha.to_variant());
+    let meshes = node
+        .find_children_ex("*")
+        .type_("MeshInstance3D")
+        .owned(false)
+        .done();
+    if VIEW.own(view) & 2 != 0 {
+        view.call("_fade_meshes", vslice![meshes]);
+        return;
+    }
+    for child in meshes.iter_shared() {
+        let Ok(mut mesh) = child.try_cast::<MeshInstance3D>() else {
+            continue;
+        };
+        let solid = mesh.has_meta("zz_solid");
+        if alpha >= 0.999 {
+            if solid && let Ok(material) = mesh.get_meta("zz_solid").try_to::<Gd<Material>>() {
+                mesh.set_material_override(&material);
+                mesh.remove_meta("zz_solid");
+            }
+            continue;
+        }
+        let Some(source) = mesh.get_material_override() else {
+            continue;
+        };
+        let material = if mesh.has_meta("zz_faded") {
+            mesh.get_meta("zz_faded").try_to::<Gd<Material>>().ok()
+        } else {
+            None
+        };
+        let material = if let Some(material) = material {
+            material
+        } else {
+            let Some(copy) = source
+                .duplicate()
+                .and_then(|v| v.try_cast::<Material>().ok())
+            else {
+                continue;
+            };
+            if copy.is_class("ShaderMaterial") {
+                let Some(mut script) = view.get_script() else {
+                    continue;
+                };
+                while let Some(base) = script.get_base_script() {
+                    if script
+                        .get_path()
+                        .to_string()
+                        .ends_with("zz_zombie_view_fade.gd")
+                    {
+                        break;
+                    }
+                    script = base;
+                }
+                let Some(shader) = script
+                    .call("_faded_copy", vslice![source])
+                    .try_to::<Gd<Material>>()
+                    .ok()
+                else {
+                    continue;
+                };
+                mesh.set_meta("zz_faded", &shader.to_variant());
+                shader
+            } else {
+                if let Ok(mut base) = copy.clone().try_cast::<BaseMaterial3D>() {
+                    base.set_transparency(Transparency::ALPHA);
+                }
+                mesh.set_meta("zz_faded", &copy.to_variant());
+                copy
+            }
+        };
+        if !solid {
+            mesh.set_meta("zz_solid", &source.to_variant());
+        }
+        mesh.set_material_override(&material);
+        if let Ok(mut shader) = material.clone().try_cast::<ShaderMaterial>() {
+            shader.set_shader_parameter("fade", &alpha.to_variant());
+        } else if let Ok(mut base) = material.try_cast::<BaseMaterial3D>() {
+            let mut colour = base.get_albedo();
+            colour.a = alpha as f32;
+            base.set_albedo(colour);
+        }
+    }
+}
 
 fn fade(world: &mut Obj) {
     let own = WORLD.own(world);
@@ -51,8 +146,10 @@ fn fade(world: &mut Obj) {
         } else {
             1.
         };
-        if VIEW.own(&view) != 0 || (num(&view, "_fade") - amount).abs() >= 1e-5 {
+        if !VIEW.extends(&view) || VIEW.own(&view) & 1 != 0 {
             view.call("set_fade", vslice![amount]);
+        } else {
+            set_fade(&mut view, amount);
         }
     }
 }
@@ -102,6 +199,10 @@ fn draw(world: &mut Obj, delta: f64, listener: Vector3) {
 
 #[godot_api(secondary)]
 impl GSSimZombieViews {
+    #[func]
+    fn fade_view(mut view: Obj, amount: f64) {
+        set_fade(&mut view, amount)
+    }
     #[func]
     fn present_world(mut world: Obj, delta: f64, listener: Vector3) {
         draw(&mut world, delta, listener);

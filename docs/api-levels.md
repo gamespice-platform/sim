@@ -855,3 +855,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 850 | Dress stock weapon sockets and attachment models in Rust. |
 | 851 | Drive zombie death poses and blood trails in Rust. |
 | 852 | Switch modern weapon models, grips and reload state in Rust. |
+| 853 | Route zombie audio and fade updates and Fatal Contact peer and monster events in Rust. |

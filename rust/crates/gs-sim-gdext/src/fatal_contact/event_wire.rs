@@ -777,6 +777,9 @@ pub(crate) use dispatch::dispatch;
 #[path = "knife_wire.rs"]
 pub(crate) mod knife_wire;
 #[cfg(feature = "motor")]
+#[path = "seats.rs"]
+pub(crate) mod seats;
+#[cfg(feature = "motor")]
 #[path = "signon.rs"]
 pub(crate) mod signon;
 

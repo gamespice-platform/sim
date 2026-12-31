@@ -126,7 +126,7 @@ fn hello(bridge: &mut Obj, peer: i64) {
     );
     event(bridge, peer, 0, body);
 }
-fn join(bridge: &Obj, id: i64) -> PackedByteArray {
+pub(super) fn join(bridge: &Obj, id: i64) -> PackedByteArray {
     let Ok(behaviour) = get(&bridge.get("_behaviours"), id).try_to::<Obj>() else {
         return PackedByteArray::new();
     };
