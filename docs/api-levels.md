@@ -805,3 +805,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 800 | Move kill, death, awards and health event callbacks to native combat handlers. |
 | 801 | Move score strip, objective presentation, delivery admission and inventory input into Rust. |
 | 802 | Use native delivery client feedback and placement signals. |
+| 803 | Connect objective completion, CTF events and sweeps directly in Rust. |

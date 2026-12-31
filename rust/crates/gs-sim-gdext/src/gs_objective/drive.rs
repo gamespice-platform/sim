@@ -1,6 +1,7 @@
 //! [`GSSimObjectiveTick`]: `GSObjectiveManager`'s and `GSObjectiveCtf`'s tick around [`GSSimObjectives::run_tick`]: what a
 //! step said goes out as the objective's own signals, and a script is called only for a hook it overrides.
 
+mod events;
 use std::cell::{Cell, RefCell};
 
 use super::own::{self, HOLDOUT};
@@ -147,7 +148,7 @@ fn data(obj: &Gd<Object>, said: &Said, captured: bool) -> VarDictionary {
         }
         "checkpoint" => {
             let length = object(obj, "def")
-                .and_then(|mut d| d.call("path_length", &[]).try_to::<f64>().ok())
+                .map(|mut d| events::length(&mut d))
                 .unwrap_or_default();
             let fraction = said.value / length.max(0.0001);
             vdict! { "at" => said.value, "fraction" => fraction, "team" => said.team }
@@ -173,10 +174,7 @@ fn say(obj: &mut Gd<Object>, said: &Said, presence: &Gd<Object>, captured: bool)
                 .flatten();
             // A holdout is held by nobody in particular: whoever stands nearest gets the credit.
             let by = area.map_or(by, |area| {
-                presence.clone().call(
-                    "nearest",
-                    &[area.get("centre"), 0.0.to_variant(), team.clone()],
-                )
+                events::nearest(presence, area.get("centre").to(), 0.0, said.team).to_variant()
             });
             obj.emit_signal("completed", &[team, by])
         }
@@ -372,7 +370,7 @@ impl GSSimObjectiveTick {
         let answer = !all.is_empty()
             && !self.presence_own(&turn.presence)
             && is_stock(&turn.set, "gs_objective_set.gd")
-            && turn.set.clone().call("gates_are_own", &[]).booleanize()
+            && events::gates(&turn.set)
             && all.iter_shared().all(plain);
         self.flags.set((now, answer));
         answer
@@ -493,11 +491,8 @@ impl GSSimObjectiveTick {
         let limit = object(ctf, "rules").map_or(0, |r| int(&r, "time_limit_sec"));
         // Read again: a handler of this tick may have reset the match.
         if limit > 0 && int(ctf, "live_ticks") >= limit * int(ctf, "tick_rate") {
-            let leader = ctf.call("_leader", &[]);
-            ctf.call(
-                "_finish",
-                &[leader, StringName::from("time_limit").to_variant()],
-            );
+            let leader = events::leader(ctf);
+            events::finish(ctf, leader, StringName::from("time_limit"));
         }
     }
 }
