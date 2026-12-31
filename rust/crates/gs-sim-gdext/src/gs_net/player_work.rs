@@ -211,6 +211,26 @@ impl GSSimNetPlayerWork {
                 if behaviour.get(&self.names.pull_native).booleanize() =>
             {
                 let scale = scale.get("timer_scale");
+                #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
+                if let Ok(seat) = native.clone().try_cast::<crate::seat::GSSimSeatWire>() {
+                    seat.bind()
+                        .pull(behaviour.clone(), scale.try_to().unwrap_or(1.));
+                    return;
+                }
+                #[cfg(all(
+                    feature = "playlot",
+                    feature = "motor",
+                    feature = "net_pack",
+                    feature = "weapon_net"
+                ))]
+                if let Ok(seat) = native
+                    .clone()
+                    .try_cast::<crate::playlot_port::seat::GSSimPlaylotSeatWire>()
+                {
+                    seat.bind()
+                        .pull(behaviour.clone(), scale.try_to().unwrap_or(1.));
+                    return;
+                }
                 native
                     .clone()
                     .call(method, &[behaviour.to_variant(), scale]);
@@ -275,6 +295,15 @@ impl GSSimNetPlayerWork {
                     feature = "weapon_net"
                 ))]
                 if super::prop_hunt::player_update(behaviour, 0, 0) {
+                    return;
+                }
+                #[cfg(all(
+                    feature = "net_bits",
+                    feature = "motor",
+                    feature = "net_pack",
+                    feature = "weapon_net"
+                ))]
+                if super::seat_behaviour::arena(behaviour, 0, 0) {
                     return;
                 }
                 behaviour.clone().call("pull", &[]);

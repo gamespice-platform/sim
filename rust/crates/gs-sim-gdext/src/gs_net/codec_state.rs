@@ -820,17 +820,77 @@ mod behaviour {
     }
 }
 
-#[cfg(all(
-    feature = "net_bits",
-    feature = "motor",
-    feature = "net_pack",
-    feature = "weapon_net"
-))]
 #[godot_api(secondary)]
 impl GSSimNetBehaviourNode {
     #[func(gd_self)]
+    fn _net_simulate(this: Gd<Self>, tick: i64, delta: f64) {
+        let behaviour = this.upcast::<Object>();
+        if let Ok(work) = behaviour
+            .get("net_work")
+            .try_to::<Gd<crate::gs_net::player_work::GSSimNetPlayerWork>>()
+        {
+            work.bind().simulate(behaviour, tick, delta);
+        }
+    }
+    #[func(gd_self)]
+    fn _net_apply_input(this: Gd<Self>, input: Option<Gd<Object>>, tick: i64) {
+        let behaviour = this.upcast::<Object>();
+        if let Some(input) = input
+            && let Ok(work) = behaviour
+                .get("net_work")
+                .try_to::<Gd<crate::gs_net::player_work::GSSimNetPlayerWork>>()
+        {
+            work.bind().apply_input_at(behaviour, input, tick);
+        }
+    }
+    #[func(gd_self)]
+    fn _net_state_applied(this: Gd<Self>, tick: i64) {
+        let mut object = this.upcast::<Object>();
+        static STOCK: crate::stock::Stock =
+            crate::stock::Stock::new("gs_net_behaviour.gd", &["_net_state_applied"]);
+        if STOCK.extends(&object) && STOCK.own(&object) == 0 {
+            crate::body_mirror::applied(&mut object, &tick.to_variant());
+        }
+    }
+    #[func(gd_self)]
+    fn _net_interpolated(this: Gd<Self>, tick: i64) {
+        let mut object = this.upcast::<Object>();
+        static STOCK: crate::stock::Stock =
+            crate::stock::Stock::new("gs_net_behaviour.gd", &["_net_interpolated"]);
+        if STOCK.extends(&object) && STOCK.own(&object) == 0 {
+            crate::body_mirror::interpolated(&mut object, &tick.to_variant());
+        }
+    }
+    #[cfg(all(
+        feature = "net_bits",
+        feature = "motor",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    #[func(gd_self)]
     fn pull(this: Gd<Self>) {
         let mut behaviour = this.upcast::<Object>();
+        if crate::gs_net::seat_behaviour::arena(&behaviour, 0, 0) {
+            return;
+        }
+        #[cfg(all(
+            feature = "course",
+            feature = "hazards",
+            feature = "net_bits",
+            feature = "snapshot",
+            feature = "killview",
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present",
+            feature = "net_pack",
+            feature = "weapon_net"
+        ))]
+        if crate::wipeout::net::player_update(&behaviour, 0, 0) {
+            return;
+        }
+
         #[cfg(all(
             feature = "buses",
             feature = "vehicle",

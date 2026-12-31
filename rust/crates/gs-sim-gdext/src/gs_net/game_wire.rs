@@ -53,7 +53,9 @@ fn kind(message: &Obj, mask: u32) -> Option<(Kind, &'static str)> {
     None
 }
 pub(crate) fn stock_name(message: &Obj) -> Option<&'static str> {
-    kind(message, 3).map(|(_, name)| name)
+    kind(message, 3)
+        .map(|(_, name)| name)
+        .or_else(|| super::profile::name(message))
 }
 fn string(reader: &mut Reader, limit: i64) -> GString {
     PackedByteArray::from(reader.read_bytes(limit)).get_string_from_utf8()
@@ -128,7 +130,7 @@ fn decode_loadout(message: &mut Obj, r: &mut Reader) {
 }
 pub(crate) fn write(message: &Obj, w: &mut Writer, public: bool) -> bool {
     let Some((kind, _)) = kind(message, if public { 12 } else { 4 }) else {
-        return false;
+        return super::profile::write(message, w, if public { 12 } else { 4 });
     };
     match kind {
         Kind::Ask => {}
@@ -180,7 +182,7 @@ pub(crate) fn write(message: &Obj, w: &mut Writer, public: bool) -> bool {
 }
 pub(crate) fn read(message: &mut Obj, r: &mut Reader, public: bool) -> bool {
     let Some((kind, _)) = kind(message, if public { 48 } else { 16 }) else {
-        return false;
+        return super::profile::read(message, r, if public { 48 } else { 16 });
     };
     match kind {
         Kind::Ask => {}

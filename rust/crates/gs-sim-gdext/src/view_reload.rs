@@ -1,7 +1,108 @@
 //! `GSSimViewReload`: the support hand through a reload without a sequence: gs-player-char's `GSViewReload.sample`,
 //! and fc-weapons' authored feed keys. It keeps nothing.
 
+use crate::stock::Stock;
+use godot::classes::Node3D;
 use godot::prelude::*;
+
+type Obj = Gd<Object>;
+static RELOAD: Stock = Stock::new(
+    "gs_view_reload.gd",
+    &["apply", "finish", "sample", "is_running"],
+);
+
+pub(crate) fn running(reload: &mut Obj) -> bool {
+    if RELOAD.own(reload) & 8 != 0 {
+        return reload.call("is_running", &[]).booleanize();
+    }
+    !reload.get("_home_for").is_nil()
+}
+
+fn finish(reload: &mut Obj, grip: Variant) {
+    if RELOAD.own(reload) & 2 != 0 {
+        reload.call("finish", &[grip]);
+        return;
+    }
+    if !grip.is_nil()
+        && grip == reload.get("_home_for")
+        && let Ok(mut grip) = grip.try_to::<Obj>()
+    {
+        grip.set("support", &reload.get("_home"));
+        grip.set("support_kind", &StringName::default().to_variant());
+        reload.set("_home_for", &Variant::nil());
+    }
+    let prop = reload.get("prop");
+    if prop == reload.get("_rest_for")
+        && let Ok(mut prop) = prop.try_to::<Gd<Node3D>>()
+    {
+        prop.set_transform(reload.get("_rest").to());
+    }
+    reload.set("_rest_for", &Variant::nil());
+    reload.set("offset", &Vector3::ZERO.to_variant());
+    reload.set("fresh", &false.to_variant());
+    reload.set("holding", &false.to_variant());
+}
+
+pub(crate) fn apply(reload: &mut Obj, grip: Variant, t: f64) {
+    if RELOAD.own(reload) & 1 != 0 {
+        reload.call("apply", &vslice![grip, t]);
+        return;
+    }
+    let Ok(mut hand) = grip.try_to::<Obj>() else {
+        return;
+    };
+    if !(t > 0. && t < 1.) {
+        finish(reload, grip);
+        return;
+    }
+    let previous = reload.get("_home_for");
+    if previous != grip {
+        finish(reload, previous);
+        reload.set("_home_for", &grip);
+        reload.set("_home", &hand.get("support"));
+    }
+    let home = reload.get("_home").to::<Vector3>();
+    if RELOAD.own(reload) & 4 != 0 {
+        reload.call("sample", &vslice![t, home]);
+    } else {
+        let points = PackedVector3Array::from([
+            reload.get("well").to(),
+            reload.get("out_dir").to(),
+            reload.get("away").to(),
+            home,
+        ]);
+        let numbers = PackedFloat64Array::from([
+            reload.get("length").to(),
+            reload.get("line_up").to(),
+            reload.get("line_up_at").to(),
+        ]);
+        let sample = GSSimViewReload::sample(t, points, numbers, reload.get("marks").to());
+        if let [at, offset, flags] = sample.as_slice() {
+            reload.set("hand", &at.to_variant());
+            reload.set("offset", &offset.to_variant());
+            reload.set("fresh", &(flags.x > 0.5).to_variant());
+            reload.set("holding", &(flags.y > 0.5).to_variant());
+        }
+    }
+    hand.set("support", &reload.get("hand"));
+    let kind = if reload.get("holding").booleanize() {
+        "magazine"
+    } else {
+        ""
+    };
+    hand.set("support_kind", &StringName::from(kind).to_variant());
+    let prop = reload.get("prop");
+    if let Ok(mut node) = prop.try_to::<Gd<Node3D>>() {
+        if reload.get("_rest_for") != prop {
+            reload.set("_rest_for", &prop);
+            reload.set("_rest", &node.get_transform().to_variant());
+        }
+        let mut at = reload.get("_rest").to::<Transform3D>();
+        at.origin += reload.get("offset").to::<Vector3>();
+        node.set_transform(at);
+    }
+}
+
 use gs_sim_hold::magazine_hand::{Change, sample};
 use gs_sim_hold::{keys_from_rows, sample_field};
 

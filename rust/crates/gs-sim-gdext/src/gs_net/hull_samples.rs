@@ -87,8 +87,23 @@ pub(crate) fn snap(mut hull: Obj, feet: Vector3) -> Vector3 {
             let Some(mut behaviour) = behaviour(&hull, &id) else {
                 continue;
             };
-            let found =
-                behaviour.call("find_var", &[StringName::from("net_position").to_variant()]);
+            static BEHAVIOUR: Stock = Stock::new("gs_net_behaviour.gd", &["find_var"]);
+            let found = if BEHAVIOUR.own(&behaviour) != 0 {
+                behaviour.call("find_var", vslice![StringName::from("net_position")])
+            } else {
+                behaviour
+                    .get("net_vars")
+                    .try_to::<godot::builtin::AnyArray>()
+                    .ok()
+                    .and_then(|vars| {
+                        vars.iter_shared().find(|item| {
+                            object(item).is_some_and(|var| {
+                                var.get("property").stringify() == "net_position"
+                            })
+                        })
+                    })
+                    .unwrap_or_default()
+            };
             if let Some(var) = object(&found) {
                 hull.set("_wire_var", &found);
                 declaration = Some(var);

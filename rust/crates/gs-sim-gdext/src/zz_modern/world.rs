@@ -461,7 +461,7 @@ pub struct GSSimModernWorld {}
 impl GSSimModernWorld {
     /// One frame of a `ZzWorldModel`.
     #[func]
-    fn step(mut world: Gd<Node3D>, delta: f64) {
+    pub(super) fn step(mut world: Gd<Node3D>, delta: f64) {
         crate::calls::hit("GSSimModernWorld.step");
         KEYS.with(|k| step(&mut world, delta, k));
     }

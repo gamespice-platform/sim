@@ -177,7 +177,7 @@ pub(crate) fn simulated(registry: &mut Gd<Object>, everyone: &Variant) -> Varian
                 if crate::gs_net::vehicle::handles(&of) {
                     return true;
                 }
-                BEHAVIOUR.own(&of) != 0
+                !of.get("net_work").is_nil() || BEHAVIOUR.own(&of) != 0
             }) {
                 own.call("append", &[behaviour]);
             }

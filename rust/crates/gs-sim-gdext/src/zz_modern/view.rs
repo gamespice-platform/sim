@@ -21,13 +21,10 @@ names!(ViewNames {
     kind,
     hold,
     reload,
-    apply,
-    is_running,
     prop,
     rot,
     slide,
     cues = "_cues",
-    sound = "_sound",
     parts = "_parts",
     animated = "_animated",
     arms = "_arms",
@@ -76,7 +73,9 @@ fn run_cues(view: &mut View, reloading: bool, delta: f64, k: &ViewNames) {
         cue.set(0, &left.to_variant());
         if left <= 0.0 {
             cues.remove(i);
-            view.call(&k.sound, &[cue.get(1).unwrap_or_default()]);
+            if let Some(kind) = cue.get(1).and_then(|v| v.try_to::<StringName>().ok()) {
+                super::sound::play(view, kind);
+            }
         }
     }
 }
@@ -120,8 +119,7 @@ fn hands(view: &View, arms: &mut Gd<Node3D>, animated: &Gd<Node3D>, progress: f6
     let one: bool = read(view, &k.one_handed);
     let id = view.get(&k.weapon_id);
     let running = |arms: &Gd<Node3D>| {
-        held::<Object>(arms, &k.reload_now)
-            .is_some_and(|mut r| r.call(&k.is_running, &[]).booleanize())
+        held::<Object>(arms, &k.reload_now).is_some_and(|mut r| crate::view_reload::running(&mut r))
     };
     match held::<Object>(arms, &k.held_grip).filter(|g| same_grip(g, view, animated, one, k)) {
         Some(mut grip) => {
@@ -152,7 +150,7 @@ fn hands(view: &View, arms: &mut Gd<Node3D>, animated: &Gd<Node3D>, progress: f6
     let Some(mut reload) = held::<Object>(arms, &k.reload_now) else {
         return;
     };
-    reload.call(&k.apply, &[arms.get(&k.held_grip), progress.to_variant()]);
+    crate::view_reload::apply(&mut reload, arms.get(&k.held_grip), progress);
     if !read::<bool>(arms, &k.real_mag)
         && let Some(mut prop) = live::<Node3D>(&reload, &k.prop)
     {
@@ -201,7 +199,7 @@ pub struct GSSimModernView {}
 impl GSSimModernView {
     /// One frame of a `ZzViewModel`.
     #[func]
-    fn step(mut view: Gd<Node3D>, delta: f64) {
+    pub(super) fn step(mut view: Gd<Node3D>, delta: f64) {
         crate::calls::hit("GSSimModernView.step");
         KEYS.with(|k| {
             let Some(mut held_pose) = held::<RefCounted>(&view, &k.pose) else {
@@ -213,6 +211,11 @@ impl GSSimModernView {
             apply(&view, &held_pose, k);
             let rig = live::<Node3D>(&view, &k.arms).and_then(|a| live::<Object>(&a, &k.rig));
             if let Some(mut rig) = rig {
+                #[cfg(feature = "arms")]
+                if let Ok(mut arms) = rig.clone().try_cast::<Node3D>() {
+                    crate::arms_tick::pose(&mut arms, speed, delta);
+                    return;
+                }
                 rig.call(&k.tick, &[speed.to_variant(), delta.to_variant()]);
             }
         });

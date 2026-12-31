@@ -50,6 +50,8 @@ pub(crate) mod player_work;
 pub(crate) mod playlot;
 #[cfg(feature = "predict")]
 pub(crate) mod predict_roster;
+#[cfg(feature = "net_core")]
+pub(crate) mod profile;
 #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
 pub(crate) mod prop_hunt;
 #[cfg(feature = "net_core")]
@@ -57,7 +59,7 @@ pub(crate) mod receive;
 #[cfg(feature = "net_core")]
 pub(crate) mod registry;
 #[cfg(any(feature = "snapshot", feature = "predict"))]
-mod seat_behaviour;
+pub(crate) mod seat_behaviour;
 #[cfg(feature = "snapshot")]
 pub(crate) mod server_roster;
 #[cfg(feature = "net_bits")]

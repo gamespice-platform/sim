@@ -838,6 +838,9 @@ impl GSSimNetPackets {
             if crate::gs_net::template::dispatch(&handler, &message) {
                 return;
             }
+            if crate::gs_net::profile::dispatch(&handler, &message) {
+                return;
+            }
             #[cfg(all(feature = "net_core", feature = "net_bits"))]
             if crate::delivery::net::dispatch(&handler, &message) {
                 return;

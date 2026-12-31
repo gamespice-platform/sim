@@ -52,6 +52,10 @@ fn table(class: &Gd<Script>, name: &str) -> VarDictionary {
         .unwrap_or_default()
 }
 
+pub(crate) fn stock_mapping(table_name: &str, class: &StringName) -> Option<StringName> {
+    table(&script(STOCK)?, table_name).get(class)?.try_to().ok()
+}
+
 pub(crate) fn override_for(
     sound: &Gd<Script>,
     id: &StringName,
