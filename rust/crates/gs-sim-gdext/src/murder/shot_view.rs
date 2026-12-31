@@ -150,8 +150,8 @@ impl GSSimMmClient {
             .ok()
             .filter(|body| PLAYER.extends(body) && flag(body, "weapon_drawn"))
             .filter(|body| {
-                Gd::<Object>::try_from_instance_id(InstanceId::try_from_i64(steps)?)
-                    .ok()
+                InstanceId::try_from_i64(steps)
+                    .and_then(|id| Gd::<Object>::try_from_instance_id(id).ok())
                     .and_then(|steps| obj(&steps, "local_body"))
                     .is_some_and(|own| own == *body)
             });
