@@ -11,6 +11,8 @@ names!(Keys {
     sides,
     config,
     bot_trap_delay,
+    bot_fumble_chance,
+    random,
     run_speed,
     gravity,
     jump_height,
@@ -71,6 +73,13 @@ impl GSSimDeathrunDrive {
                 PROFILE.with(|names| names.iter().map(|name| number(&profile, name)).collect());
             fight.push(eye);
             self.set_fight(fight, read(&world, &k.round_number));
+            self.chance = crate::names::held::<Object>(&world, &k.random).map(|random| {
+                (
+                    random,
+                    read(&world, &k.round_number),
+                    number(&config, &k.bot_fumble_chance),
+                )
+            });
             let rate: i64 = read(&world, &k.tick_rate);
             let reacts = number(&profile, &k.reaction) / usual;
             let delay = number(&config, &k.bot_trap_delay) * reacts * rate as f64;

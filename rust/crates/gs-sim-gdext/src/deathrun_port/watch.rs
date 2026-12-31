@@ -132,7 +132,7 @@ impl GSSimDeathrunWatch {
 
     /// Remembers that `entity` was in running trap `trap`'s reach on `tick`.
     #[func]
-    fn note(&mut self, entity: i64, trap: i32, tick: i64) {
+    pub(crate) fn note(&mut self, entity: i64, trap: i32, tick: i64) {
         self.credit.insert(entity, (trap, tick));
     }
 

@@ -129,14 +129,17 @@ pub struct GSSimDeathrunDrive {
     factory: Callable,
     #[init(val = Callable::invalid())]
     fumbles: Callable,
+    /// The world's random manager, its round and the chance in a hundred that a runner misses a jump.
+    chance: Option<(Obj, i64, f64)>,
     #[init(val = PhysicsRayQueryParameters3D::new_gd())]
     ray: Gd<PhysicsRayQueryParameters3D>,
 }
 
 #[godot_api]
 impl GSSimDeathrunDrive {
-    /// `factory()` answers two fresh commands, asked once a stand-in; `fumbles(player, route point)` whether a runner
-    /// misses the jump it is about to take, asked only at a take-off. Neither may call back into this object.
+    /// `factory()` answers two fresh commands, asked once a stand-in; `fumbles(player, route point)`, when a game's script
+    /// has one, whether a runner misses the jump it is about to take, asked only at a take-off: without it that is
+    /// drawn here, fixed per stand-in, route point and round. Neither may call back into this object.
     #[func]
     fn made_by(&mut self, factory: Callable, fumbles: Callable) {
         crate::calls::hit("GSSimDeathrunDrive.made_by");
@@ -487,23 +490,23 @@ impl GSSimDeathrunDrive {
 
     /// The route point a runner is heading for.
     #[func]
-    fn goal(&self, entity: i64) -> i64 {
+    pub(crate) fn goal(&self, entity: i64) -> i64 {
         self.goals.get(&entity).copied().unwrap_or(0)
     }
 
     #[func]
-    fn set_goal(&mut self, entity: i64, goal: i64) {
+    pub(crate) fn set_goal(&mut self, entity: i64, goal: i64) {
         self.goals.insert(entity, goal);
     }
 
     /// The walkway point an activator stands at, -1 before the first.
     #[func]
-    fn here(&self, entity: i64) -> i64 {
+    pub(crate) fn here(&self, entity: i64) -> i64 {
         self.activators.here(entity)
     }
 
     #[func]
-    fn set_here(&mut self, entity: i64, here: i64) {
+    pub(crate) fn set_here(&mut self, entity: i64, here: i64) {
         self.activators.set_here(entity, here);
     }
 
@@ -704,11 +707,22 @@ impl GSSimDeathrunDrive {
 
     fn fumbled(&self, player: &Obj, goal: i64) -> bool {
         let last = self.bots.route.len() as i64 - 1;
-        self.fumbles.is_valid()
-            && self
+        let point = goal.min(last);
+        if self.fumbles.is_valid() {
+            return self
                 .fumbles
-                .call(&[player.to_variant(), goal.min(last).to_variant()])
-                .booleanize()
+                .call(&[player.to_variant(), point.to_variant()])
+                .booleanize();
+        }
+        let Some((random, round, chance)) = &self.chance else {
+            return false;
+        };
+        let subject = round * 65536 + (self.k.entity(player) % 256) * 256 + point;
+        random
+            .clone()
+            .call("stream_for", vslice![StringName::from("bot_fumble"), subject])
+            .try_to::<Obj>()
+            .is_ok_and(|mut draw| crate::random::next_unit(&mut draw) * 100.0 < *chance)
     }
 
     fn write(&self, command: &Obj, press: Press) {

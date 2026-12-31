@@ -158,17 +158,19 @@ fn after(player: Obj, tick: i64) {
 }
 
 pub(super) fn singles(game: &mut Obj, tick: i64, delta: f64) {
-    static WORLD: Stock = Stock::new("dr_game.gd", &["_on_walks_asked"]);
-    if GAME.own(game) != 0 || WORLD.own(game) != 0 {
-        game.call("_on_walks_asked", vslice![delta]);
-        return;
-    }
+    let hulls = GAME.own(game) != 0;
     let names = Names::new();
     for (id, value) in game.get("players").to::<AnyDictionary>().iter_shared() {
         let Ok(mut player) = value.try_to::<Obj>() else {
             continue;
         };
         if !names.plays(&player) {
+            continue;
+        }
+        if hulls {
+            let work = Callable::from_object_method(&player, "simulate")
+                .bindv(&varray![tick, delta].upcast_any_array());
+            game.call("step_against_view", vslice![id, tick, work]);
             continue;
         }
         crate::hull_step::against(game, &id, tick, || {

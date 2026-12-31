@@ -1,13 +1,13 @@
 //! Deathrun's round clock, course and roster share a single fixed step. A cover suspends
 //! the round but still moves the bodies. The bridge supplies the tick number online.
 use super::{
-    Names, Obj, drive::GSSimDeathrunDrive, tick::GSSimDeathrunTick, watch::GSSimDeathrunWatch,
+    Names, Obj, RUNNERS, drive::GSSimDeathrunDrive, side_of, tick::GSSimDeathrunTick, watch::GSSimDeathrunWatch,
 };
 use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{INode3D, Node3D};
+use godot::classes::{GeometryInstance3D, INode3D, MeshInstance3D, Node3D};
 use godot::prelude::*;
 type Watch = Gd<GSSimDeathrunWatch>;
 static GAME: Stock = Stock::new(
@@ -27,7 +27,13 @@ static GAME: Stock = Stock::new(
 );
 static COURSE: Stock = Stock::new(
     "dr_course.gd",
-    &["pose_at", "pose_at_time", "button_for", "kill_height"],
+    &[
+        "pose_at",
+        "pose_at_time",
+        "button_for",
+        "kill_height",
+        "_draw_trap",
+    ],
 );
 static PLAYER: Stock = Stock::new("dr_player.gd", &["eye_position", "aim_direction"]);
 
@@ -77,6 +83,34 @@ impl GSSimDeathrunGameNode {
     #[func(gd_self)]
     fn _step(this: Gd<Self>, delta: f64) {
         step(this.upcast(), delta);
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimDeathrunTick {
+    /// Poses every moving piece of the course `stage` (a `DrCourse`) at `tick`, unless it stands there already.
+    #[func]
+    fn pose_course(&self, mut stage: Gd<Object>, tick: i64) {
+        pose_tick(&mut stage, tick);
+    }
+
+    /// The same at `seconds`, between two ticks.
+    #[func]
+    fn pose_course_at(&self, mut stage: Gd<Object>, seconds: f64) {
+        pose_seconds(&mut stage, seconds);
+    }
+
+    /// The trap of `stage` whose button is in reach of `eyes` looking along `aim`, or -1.
+    #[func]
+    fn button_for(
+        &self,
+        stage: Gd<Object>,
+        eyes: Vector3,
+        aim: Vector3,
+        reach: f64,
+        cone: f64,
+    ) -> i64 {
+        nearest_button(&stage, eyes, aim.normalized_or_zero(), reach, cone).unwrap_or(-1)
     }
 }
 
@@ -134,7 +168,7 @@ fn singles(game: &mut Obj, tick: i64, delta: f64) {
         feature = "players",
         feature = "survivors"
     )))]
-    game.call("_on_walks_asked", &[delta.to_variant()]);
+    let _ = (game, tick, delta);
 }
 fn walk(game: &mut Obj, tick: i64, delta: f64) {
     let Some(mut seats) = obj(game, "_rows") else {
@@ -176,6 +210,11 @@ pub(crate) fn pose(stage: &mut Obj, tick: i64) {
         stage.call("pose_at", &[tick.to_variant()]);
         return;
     }
+    pose_tick(stage, tick);
+}
+
+/// `DrCourse.pose_at`'s own body, for an override that calls its base.
+pub(super) fn pose_tick(stage: &mut Obj, tick: i64) {
     if whole(stage, "_posed_tick") == tick {
         return;
     }
@@ -189,6 +228,11 @@ pub(crate) fn pose_at_time(stage: &mut Obj, seconds: f64) {
         stage.call("pose_at_time", &[seconds.to_variant()]);
         return;
     }
+    pose_seconds(stage, seconds);
+}
+
+/// `DrCourse.pose_at_time`'s own body: every moving part is posed, and a trap whose tell or readiness changed redrawn.
+pub(super) fn pose_seconds(stage: &mut Obj, seconds: f64) {
     stage.set("_posed_time", &seconds.to_variant());
     stage.set("_posed_tick", &i32::MIN.to_variant());
     let size = Vector2i::new(
@@ -209,11 +253,90 @@ pub(crate) fn pose_at_time(stage: &mut Obj, seconds: f64) {
         stage.get("fired").to(),
         whole(stage, "tick_rate").max(1),
     );
+    if changed.is_empty() {
+        return;
+    }
+    let own = COURSE.own(stage) & 16 != 0;
+    let traps = stage.get("traps").to::<AnyArray>();
     for row in changed.as_slice().chunks_exact(2) {
-        stage.call(
-            "_draw_trap",
-            &vslice![row[0], row[1] & 1 != 0, row[1] & 2 != 0],
+        let (lit, ready) = (row[1] & 1 != 0, row[1] & 2 != 0);
+        if own {
+            stage.call("_draw_trap", &vslice![row[0], lit, ready]);
+        } else if let Some(trap) = traps.get(row[0] as usize) {
+            draw_trap(stage, &mut trap.to(), lit, ready);
+        }
+    }
+}
+
+/// A trap's tell, lit or not, laid over every part of it, and its button's cap in the colour of ready or not. The tell is
+/// drawing only, never the parts' poses: a trapdoor that shook would carry whoever stood on it.
+fn draw_trap(stage: &Obj, trap: &mut AnyDictionary, lit: bool, ready: bool) {
+    let meshes = match trap.get("meshes") {
+        Some(known) => known.to::<AnyArray>(),
+        None => {
+            let mut found = VarArray::new();
+            let parts = trap
+                .get("parts")
+                .map_or_else(AnyArray::new, |v| v.to::<AnyArray>());
+            for part in parts.iter_shared() {
+                let Some(node) = part
+                    .to::<AnyDictionary>()
+                    .get("node")
+                    .and_then(|v| v.try_to::<Gd<Node3D>>().ok())
+                    .filter(|node| node.is_instance_valid())
+                else {
+                    continue;
+                };
+                for mesh in node
+                    .find_children_ex("*")
+                    .type_("GeometryInstance3D")
+                    .owned(false)
+                    .done()
+                    .iter_shared()
+                {
+                    found.push(&mesh.to_variant());
+                }
+                if node.is_class("GeometryInstance3D") {
+                    found.push(&node.to_variant());
+                }
+            }
+            put(trap, "meshes", &found.to_variant());
+            found.upcast_any_array()
+        }
+    };
+    let overlay = if lit {
+        stage.get("_tell_overlay")
+    } else {
+        Variant::nil()
+    };
+    for mesh in meshes.iter_shared() {
+        if let Ok(mut mesh) = mesh.try_to::<Gd<GeometryInstance3D>>() {
+            mesh.set("material_overlay", &overlay);
+        }
+    }
+    let cap = match trap.get("cap") {
+        Some(known) => known,
+        None => {
+            let found = trap
+                .get("button")
+                .and_then(|v| v.try_to::<Gd<Node3D>>().ok())
+                .and_then(|button| button.get_node_or_null("Cap"))
+                .to_variant();
+            put(trap, "cap", &found);
+            found
+        }
+    };
+    if let Ok(mut cap) = cap.try_to::<Gd<MeshInstance3D>>() {
+        cap.set(
+            "material_override",
+            &stage.get(if ready { "_cap_ready" } else { "_cap_spent" }),
         );
+    }
+}
+
+fn put(trap: &mut AnyDictionary, key: &str, value: &Variant) {
+    if let Ok(mut trap) = trap.to_variant().try_to::<VarDictionary>() {
+        trap.set(key, value);
     }
 }
 
@@ -296,6 +419,17 @@ pub(super) fn button(stage: &mut Obj, player: &Obj, config: &Obj) -> Option<i64>
                 .to(),
         );
     }
+    nearest_button(stage, eyes, aim, reach, cone)
+}
+
+/// The trap whose button a player at `eyes` looking along `aim` may press, or -1: the nearest in reach and in the cone.
+pub(super) fn nearest_button(
+    stage: &Obj,
+    eyes: Vector3,
+    aim: Vector3,
+    reach: f64,
+    cone: f64,
+) -> Option<i64> {
     let mut best = -1;
     let mut nearest = f32::INFINITY;
     for (index, row) in stage
@@ -415,16 +549,105 @@ fn course(
                 game.call("_kill", &vslice![player, trap, StringName::from(why)]);
             }
             1 => {
-                game.call("_on_sent", &vslice![id, player]);
+                sent(game, &doc, &id, player, side_of(sides, &id) == RUNNERS);
             }
             4 if whole(game, "phase") >= 2 => {
                 game.call("_finish", &[player.to_variant()]);
             }
             5 => {
-                game.call("_on_course_asked", &vslice![id, player]);
+                let runs = side_of(sides, &id) == RUNNERS;
+                asked(game, stage, watch, player, runs, Vector2i::new(tick as i32, window as i32));
             }
             _ => {}
         }
+    }
+}
+
+/// A teleport already moved them inside their own tick; what is left for the server is a stand-in, which carries on from
+/// the point nearest where it landed, never one it has already passed.
+fn sent(game: &mut Obj, doc: &AnyDictionary, id: &Variant, mut player: Obj, runs: bool) {
+    player.set("teleported", &false.to_variant());
+    if !flag(&player, "is_bot") {
+        return;
+    }
+    let names = Names::new();
+    let Some(mut drive) = obj(game, "_bot_table")
+        .or_else(|| game.call("_bot_native", &[]).try_to().ok())
+        .and_then(|table| table.get("_drive").try_to::<Gd<GSSimDeathrunDrive>>().ok())
+    else {
+        return;
+    };
+    let Some(feet) = names
+        .state(&player)
+        .map(|state| state.get("position").to::<Vector3>())
+    else {
+        godot_error!("deathrun: a stand-in sent on has no state: {id}");
+        return;
+    };
+    let entity = names.entity(&player);
+    let from = if runs {
+        drive.bind().goal(entity)
+    } else {
+        drive.bind().here(entity)
+    };
+    let points = doc
+        .get(if runs { "route" } else { "walkway" })
+        .map_or_else(AnyArray::new, |v| v.to::<AnyArray>());
+    let mut best = from;
+    let mut nearest = f32::INFINITY;
+    for index in from.max(0) as usize..points.len() {
+        let Some(at) = points.at(index).to::<AnyDictionary>().get("at") else {
+            continue;
+        };
+        let distance = at.to::<Vector3>().distance_to(feet);
+        if distance < nearest {
+            nearest = distance;
+            best = index as i64;
+        }
+    }
+    if runs {
+        drive.bind_mut().set_goal(entity, best);
+    } else {
+        drive.bind_mut().set_here(entity, best);
+    }
+}
+
+/// What a course whose own script answers (`lethal_at`, `trap_around`, `in_finish`) does to `player`. `when` is the tick
+/// and how many ticks a trap keeps the credit for a fall.
+fn asked(
+    game: &mut Obj,
+    stage: &mut Obj,
+    watch: &mut Watch,
+    player: Obj,
+    runs: bool,
+    when: Vector2i,
+) {
+    let names = Names::new();
+    let Some(mut state) = names.state(&player) else {
+        return;
+    };
+    let tick = i64::from(when.x);
+    let entity = names.entity(&player);
+    let at = state.get("position");
+    let near: i64 = stage.call("trap_around", &vslice![at, tick]).to();
+    if near >= 0 {
+        watch.bind_mut().note(entity, near as i32, tick);
+    }
+    let crouched = state.call("is_crouched", &[]);
+    let lethal: i64 = stage.call("lethal_at", &vslice![at, crouched, tick]).to();
+    // DrCourse.KILLED_BY_COURSE.
+    if lethal >= 0 {
+        game.call("_kill", &vslice![player, lethal, StringName::from("trap")]);
+    } else if lethal == -2 {
+        let trap = watch
+            .bind()
+            .credited(entity, tick, i64::from(when.y));
+        game.call("_kill", &vslice![player, trap, StringName::from("pit")]);
+    } else if runs
+        && stage.call("in_finish", &[at]).booleanize()
+        && whole(game, "phase") >= 2
+    {
+        game.call("_finish", &[player.to_variant()]);
     }
 }
 
