@@ -110,6 +110,8 @@ impl GSSimShotFrame {
         let rows = rows
             .try_to::<AnyArray>()
             .unwrap_or_else(|_| crate::any_dict::no_array());
+        static PROP: crate::stock::Stock =
+            crate::stock::Stock::new("aw_reload_props.gd", &["_move_own", "_part"]);
         let has_own = obj(&props, "_own").is_some();
         let own_seat = props
             .get("_own_seat")
@@ -136,9 +138,34 @@ impl GSSimShotFrame {
             let turned = Basis::from_euler(EulerOrder::YXZ, radians);
             if is_own {
                 let to = Transform3D::new(turned, at) * own_seat;
-                own_moving |= props.call("_move_own", &[to.to_variant()]).booleanize();
+                if PROP.extends(&props) && PROP.own(&props) & 1 == 0 {
+                    if to.origin.is_finite()
+                        && let Ok(mut own) = props.get("_own").try_to::<Gd<Node3D>>()
+                        && let Ok(holder) = props.clone().try_cast::<Node3D>()
+                    {
+                        own.set_global_transform(holder.get_global_transform() * to);
+                        own.set_visible(true);
+                        own_moving = true;
+                    }
+                } else {
+                    own_moving |= props.call("_move_own", &[to.to_variant()]).booleanize();
+                }
                 continue;
             }
+            #[cfg(feature = "world_hold")]
+            let made = if PROP.extends(&props) && PROP.own(&props) & 2 == 0 {
+                props
+                    .clone()
+                    .try_cast::<Node3D>()
+                    .ok()
+                    .and_then(|mut root| {
+                        crate::gs_weapon::prop::track(&mut root, part("index").to())
+                    })
+                    .to_variant()
+            } else {
+                props.call("_part", &[part("index"), part("part")])
+            };
+            #[cfg(not(feature = "world_hold"))]
             let made = props.call("_part", &[part("index"), part("part")]);
             if let Ok(Some(mut node)) = made.try_to::<Option<Gd<Node3D>>>() {
                 let own_size = row.get("size").map_or(1.0, |v| float(&v));

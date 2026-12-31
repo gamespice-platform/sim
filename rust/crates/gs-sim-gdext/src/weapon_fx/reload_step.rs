@@ -176,17 +176,32 @@ fn swing_cover(view: &mut Gd<Node3D>, row: &VarDictionary, share: f64, k: &StepN
     let Some(weapon) = alive::<Node3D>(view, &k.weapon) else {
         return;
     };
+    static COVER: crate::stock::Stock =
+        crate::stock::Stock::new("aw_view_model_reload.gd", &["_lift_cover", "_seat_cover"]);
+    let hooks = if COVER.extends(view) {
+        COVER.own(view)
+    } else {
+        u32::MAX
+    };
     let part = |name: &str| weapon.find_child_ex(name).owned(false).done();
     let mut cover = part("feed_cover").and_then(|n| n.try_cast::<MeshInstance3D>().ok());
     let open = cover.as_ref().is_some_and(|made| made.is_visible());
     if share <= 0.0 {
         if open {
-            view.call(&k.seat_cover, &[]);
+            if hooks & 2 != 0 {
+                view.call(&k.seat_cover, &[]);
+            } else {
+                crate::feed_cover::GSSimFeedCover::seat(Some(weapon.clone()));
+            }
         }
         return;
     }
     if !open {
-        view.call(&k.lift_cover, &[]);
+        if hooks & 1 != 0 {
+            view.call(&k.lift_cover, &[]);
+        } else {
+            crate::feed_cover::GSSimFeedCover::lift(Some(weapon.clone()), row.clone());
+        }
         cover = part("feed_cover").and_then(|n| n.try_cast::<MeshInstance3D>().ok());
     }
     let Some(mut made) = cover else {

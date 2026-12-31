@@ -14,6 +14,11 @@ static ZEE_RIG: Stock = Stock::new("zee_reload_props.gd", &["_build"]);
 mod magazine;
 mod rocket;
 pub(super) use rocket::loaded;
+pub(crate) fn matte_round(part: StringName) -> Option<Model> {
+    let model = build(part, false)?;
+    rocket::finish(&model, false);
+    Some(model)
+}
 fn mat(r: f32, g: f32, b: f32, metal: f64, rough: f64) -> Mat {
     let mut material = StandardMaterial3D::new_gd();
     material.set_albedo(Color::from_rgb(r, g, b));

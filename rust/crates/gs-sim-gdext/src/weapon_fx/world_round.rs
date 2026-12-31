@@ -5,6 +5,11 @@
 //! `_set_seated` once, when a round has been pushed in.
 
 use crate::figure_direct;
+use crate::stock::Stock;
+static ROUND: Stock = Stock::new(
+    "aw_world_model_round.gd",
+    &["_ensure_round", "_set_seated", "_mouths_of"],
+);
 use godot::classes::{Node3D, Object, Skeleton3D};
 use godot::prelude::*;
 
@@ -335,11 +340,118 @@ fn carries(model: &mut Gd<Node3D>, k: &RoundNames) -> bool {
     model.get("_round_native").booleanize()
 }
 
-/// The round for the gun in hand is built; asks for it when it is not.
+/// Builds the hand's round once for this art, with the mouths and the drum it loads into.
 fn built(model: &mut Gd<Node3D>, k: &RoundNames) -> bool {
-    alive::<Node3D>(model, &k.round).is_some()
-        && alive::<Object>(model, &k.round_art) == alive::<Object>(model, &k.art)
-        || model.call(&k.ensure_round, &[]).booleanize()
+    let art = alive::<Object>(model, &k.art);
+    let old = alive::<Node3D>(model, &k.round);
+    if old.is_some() && alive::<Object>(model, &k.round_art) == art {
+        return true;
+    }
+    if !ROUND.extends(model) || ROUND.own(model) & 1 != 0 {
+        return model.call(&k.ensure_round, &[]).booleanize();
+    }
+    let Some(art) = art else {
+        return false;
+    };
+    let row = element(&art.get(&k.reload));
+    let style = read::<StringName>(model, &k.style);
+    let fallback = if style == "cylinder" {
+        "grenade"
+    } else {
+        "rocket"
+    };
+    let part = row.get("round").map_or_else(
+        || StringName::from(fallback),
+        |v| StringName::from(&v.stringify()),
+    );
+    if let Some(mut old) = old {
+        old.queue_free();
+    }
+    model.set("_round_part", &part.to_variant());
+    write(model, &k.round_art, art);
+    let numeric = |name: &str, default: f64| {
+        row.get(name)
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
+            .unwrap_or(default)
+    };
+    write(model, &k.size, numeric("prop_scale", 1.));
+    let rocket = part == "rocket" || part.to_string().starts_with("res://");
+    write(
+        model,
+        &k.long,
+        if rocket {
+            numeric("round_length", 0.433)
+        } else {
+            0.1
+        },
+    );
+    write(model, &k.held_at, if rocket { 0.2 } else { 0.045 });
+    let bores = row
+        .get("bores")
+        .and_then(|v| v.try_to::<VarArray>().ok())
+        .unwrap_or_default();
+    let mut mouths = PackedVector3Array::new();
+    let mut points = bores.duplicate_shallow();
+    if points.is_empty()
+        && let Some(anchors) = row.get("anchors").map(|v| element(&v))
+    {
+        let key = if style == "rear_tube" {
+            "rear"
+        } else {
+            "cylinder"
+        };
+        if let Some(point) = anchors.get(key) {
+            points.push(&point);
+        }
+    }
+    for point in points.iter_shared() {
+        let Ok(coords) = point.try_to::<VarArray>() else {
+            continue;
+        };
+        if coords.len() != 3 {
+            continue;
+        }
+        let at = |n| coords.at(n).try_to_relaxed::<f64>().unwrap_or_default() as f32;
+        mouths.push(Vector3::new(at(0), at(1), at(2)));
+    }
+    write(model, &k.mouths, mouths);
+    let Some(round) = crate::gs_weapon::prop::matte_round(part) else {
+        write(model, &k.round, Variant::nil());
+        return false;
+    };
+    model.add_child(&round);
+    write(model, &k.round, round);
+    let mut count = bores.len().max(1) as i64;
+    write(model, &k.drum, Variant::nil());
+    if style != "rear_tube"
+        && let Some(drum) = row.get("drum")
+    {
+        count = 6;
+        if let Some(name) = element(&drum).get("node")
+            && let Some(weapon) = alive::<Node3D>(model, &k.weapon)
+            && let Some(node) = weapon
+                .find_child_ex(&name.stringify())
+                .owned(false)
+                .done()
+                .and_then(|n| n.try_cast::<Node3D>().ok())
+        {
+            write(model, &k.drum_rest, node.get_transform());
+            write(model, &k.drum, node);
+        }
+    }
+    write(model, &k.rounds, count);
+    true
+}
+
+fn set_seated(model: &mut Gd<Node3D>, k: &RoundNames) {
+    if !ROUND.extends(model) || ROUND.own(model) & 2 != 0 {
+        model.call(&k.set_seated, &[true.to_variant()]);
+        return;
+    }
+    write(model, &k.seated_in, true);
+    if let Some(mut seat) = alive::<Node3D>(model, &StringName::from("_seated")) {
+        seat.set_visible(true);
+    }
 }
 
 fn carry(model: &mut Gd<Node3D>, now: Clock, k: &RoundNames) {
@@ -381,7 +493,7 @@ fn carry(model: &mut Gd<Node3D>, now: Clock, k: &RoundNames) {
     }
     let reloading = read::<bool>(model, &k.reloading);
     if reloading && f >= ONE[1] && !read::<bool>(model, &k.seated_in) {
-        model.call(&k.set_seated, &[true.to_variant()]);
+        set_seated(model, k);
     }
     let share = share_at(gun.rounds, f).filter(|_| reloading);
     index_drum(model, chambers(gun.rounds, share), k);

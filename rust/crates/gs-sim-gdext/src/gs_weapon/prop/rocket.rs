@@ -6,7 +6,7 @@ const MODEL: &str = "res://addons/fc_weapons/assets/models/rocket_round.glb";
 pub(super) fn is_model(part: &StringName) -> bool {
     part.to_string().starts_with("res://")
 }
-fn finish(root: &Model, paint: bool) {
+pub(super) fn finish(root: &Model, paint: bool) {
     for node in root
         .find_children_ex("*")
         .type_("MeshInstance3D")
