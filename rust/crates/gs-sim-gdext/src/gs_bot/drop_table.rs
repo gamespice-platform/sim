@@ -55,11 +55,12 @@ fn load(world: &mut Obj, version: i64) -> Option<Obj> {
         return current;
     }
     let source = hook(world, "drop_table_fn");
-    let packed = if !source.is_valid() {
-        Variant::nil()
-    } else if source == hook(world, "_stock_drop_fn") && world.get("_fc_drop_source").booleanize() {
-        obj(world, "_drop_packer")
-            .and_then(|mut packer| pack(world, &mut packer))
+    let packed = if source.is_valid() {
+        source.call(&[])
+    } else if let Some(mut packer) = obj(world, "_drop_packer")
+        && hook(world, "drops_fn") == hook(world, "_stock_drop_fn")
+    {
+        pack(world, &mut packer)
             .unwrap_or_else(|| {
                 varray![
                     PackedInt64Array::new(),
@@ -69,7 +70,7 @@ fn load(world: &mut Obj, version: i64) -> Option<Obj> {
                 .to_variant()
             })
     } else {
-        source.call(&[])
+        Variant::nil()
     };
     let columns = if let Ok(columns) = packed.try_to::<AnyArray>() {
         if let Some(mut current) = current.clone()
@@ -143,7 +144,7 @@ fn score(def: &Obj) -> f64 {
         .clamp(0., 1.)
 }
 
-fn row(def: &mut Obj, rated: &mut Dictionary<Obj, f64>) -> PackedFloat64Array {
+fn row(def: &mut Obj, rated: &mut Dictionary<Obj, f64>, rater: &Callable) -> PackedFloat64Array {
     static DEF: Stock = Stock::new("gs_weapon_def.gd", &["reserve_cap"]);
     let infinite = def.get("infinite_reserve").booleanize();
     let full = if infinite {
@@ -162,7 +163,11 @@ fn row(def: &mut Obj, rated: &mut Dictionary<Obj, f64>) -> PackedFloat64Array {
         integer(def, "magazine") + reserve
     };
     let value = rated.get(&*def).unwrap_or_else(|| {
-        let value = score(def);
+        let value = if rater.is_valid() {
+            float(&rater.call(&[def.to_variant()]))
+        } else {
+            score(def)
+        };
         rated.set(&*def, value);
         value
     });
@@ -189,9 +194,10 @@ fn definitions_hold(packer: &Obj, cat: &mut Obj) -> bool {
     })
 }
 
-fn pack(world: &Obj, packer: &mut Obj) -> Option<Variant> {
+/// Fatal Contact's drop set and catalogue, read from its game rather than asked of its Callables.
+fn fc_sources(world: &Obj) -> Option<(Obj, Obj)> {
     let mut game = obj(world, "game")?;
-    let mut drops = obj(&game, "weapon_drops")?;
+    let drops = obj(&game, "weapon_drops")?;
     #[cfg(feature = "motor")]
     let players = crate::fc_tick::who::players(&mut game);
     #[cfg(not(feature = "motor"))]
@@ -203,7 +209,30 @@ fn pack(world: &Obj, packer: &mut Obj) -> Option<Variant> {
         .next()?
         .try_to::<Obj>()
         .ok()?;
-    let mut catalogue = obj(&obj(&first, "arsenal")?, "catalogue")?;
+    Some((drops, obj(&obj(&first, "arsenal")?, "catalogue")?))
+}
+
+fn asked_sources(packer: &Obj) -> Option<(Obj, Obj)> {
+    let ask = |name: &str| hook(packer, name).call(&[]).try_to::<Obj>().ok();
+    let drops = ask("drops_source")?;
+    Some((drops, obj(&ask("arsenal_source")?, "catalogue")?))
+}
+
+/// The columns of what lies about, the very same array while nothing the last pack read changed; ids
+/// and rows are kept and only the positions re-read when nothing but those moved.
+fn pack(world: &Obj, packer: &mut Obj) -> Option<Variant> {
+    let fc = world.get("_fc_drop_source").booleanize();
+    let (mut drops, mut catalogue) = if fc {
+        fc_sources(world)?
+    } else {
+        asked_sources(packer)?
+    };
+    // Fatal Contact's rater is the stock score kept a tick in `_rated`.
+    let rater = if fc {
+        Callable::invalid()
+    } else {
+        hook(packer, "rater")
+    };
     let drops_id = drops.instance_id().to_i64();
     let cat_id = catalogue.instance_id().to_i64();
     let keyed = drops.has_method("revision");
@@ -303,7 +332,7 @@ fn pack(world: &Obj, packer: &mut Obj) -> Option<Variant> {
         };
         defs.set(&name, &def);
         revs.set(&name, &def.get("revision"));
-        let result = row(&mut def, &mut rated);
+        let result = row(&mut def, &mut rated, &rater);
         rows.set(&name, &result);
         result
     });
