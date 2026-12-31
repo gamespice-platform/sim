@@ -891,3 +891,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 886 | Route peer sessions, membership, host migration and loopback messages in Rust. |
 | 887 | Draw native HUD stat bars, ammunition, hit markers, damage numbers, mode indicators and scores. |
 | 888 | Handle modern weapon models, zombie movement and bot weapon checks in Rust. |
+| 889 | Resolve Zombie Zone drop selection and weighted overrides natively. |

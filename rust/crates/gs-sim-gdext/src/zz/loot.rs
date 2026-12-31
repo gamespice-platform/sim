@@ -35,6 +35,8 @@ static BOXES: Stock = Stock::new(
         "_pair",
         "data_of",
         "shown_item",
+        "_has_use",
+        "_handler",
     ],
 );
 static DROPS: Stock = Stock::new(
@@ -202,6 +204,141 @@ fn pair(boxes: &Obj, rng: &mut Rng, low: f64, high: f64) -> f64 {
     }
 }
 
+fn available(boxes: &mut Obj, name: &GString, params: &VarDictionary) -> bool {
+    let scripts = dict(boxes, "_scripts");
+    let mut handlers = dict(boxes, "_handlers");
+    let handler = if BOXES.own(boxes) & 512 != 0 {
+        boxes
+            .call("_handler", vslice![StringName::from(name)])
+            .try_to::<Obj>()
+            .ok()
+    } else if let Some(value) = handlers.get(name) {
+        value.try_to::<Obj>().ok()
+    } else if let Some(mut script) = scripts.get(name).and_then(|v| v.try_to::<Obj>().ok()) {
+        let made = script.call("new", &[]);
+        handlers.set(name, &made);
+        made.try_to::<Obj>().ok()
+    } else {
+        None
+    };
+    let Some(mut handler) = handler else {
+        return false;
+    };
+    static SPEED: Stock = Stock::new("zz_box_speed.gd", &["available"]);
+    static GYM: Stock = Stock::new("zz_box_hit_the_gym.gd", &["available"]);
+    static BASE: Stock = Stock::new("zz_box_effect.gd", &["available"]);
+    if SPEED.extends(&handler) && SPEED.own(&handler) == 0 {
+        return params
+            .get("modifier")
+            .is_none_or(|v| v.stringify() != "crawl")
+            || obj(boxes, "game").is_none_or(|game| {
+                obj(&game, "crawl_rules").is_some_and(|rules| num(&rules, "speed") > 0.)
+            });
+    }
+    if GYM.extends(&handler) && GYM.own(&handler) == 0 {
+        return obj(boxes, "game").is_none_or(|game| {
+            obj(&game, "config").is_some_and(|config| flag(&config, "weight_enabled"))
+        });
+    }
+    if BASE.extends(&handler) && BASE.own(&handler) == 0 {
+        return true;
+    }
+    handler
+        .call("available", vslice![boxes, params])
+        .booleanize()
+}
+
+fn useful(boxes: &mut Obj, row: &AnyDictionary) -> bool {
+    if BOXES.own(boxes) & 256 != 0 {
+        return boxes.call("_has_use", vslice![row]).booleanize();
+    }
+    let params = row
+        .get("params")
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+        .unwrap_or_default();
+    let Some(outcomes) = row
+        .get("outcomes")
+        .and_then(|v| v.try_to::<godot::builtin::AnyArray>().ok())
+    else {
+        return false;
+    };
+    for value in outcomes.iter_shared() {
+        let Ok(outcome) = value.try_to::<VarDictionary>() else {
+            continue;
+        };
+        let Some(actions) = outcome
+            .get("actions")
+            .and_then(|v| v.try_to::<godot::builtin::AnyArray>().ok())
+        else {
+            continue;
+        };
+        let mut eligible = true;
+        for action in actions
+            .iter_shared()
+            .filter_map(|v| v.try_to::<VarDictionary>().ok())
+        {
+            if action.get("do").is_some_and(|v| v.stringify() == "effect") {
+                let name = action
+                    .get("name")
+                    .map_or_else(GString::new, |v| v.stringify());
+                if !available(boxes, &name, &params) {
+                    eligible = false;
+                }
+            }
+        }
+        if eligible {
+            return true;
+        }
+    }
+    false
+}
+
+fn drop_weight(boxes: &mut Obj, id: &StringName, source: &StringName) -> f64 {
+    if BOXES.own(boxes) & 8 != 0 {
+        return boxes.call("_drop_weight", vslice![id, source]).to();
+    }
+    let Some(row) = properties(boxes, id) else {
+        return 0.;
+    };
+    if !row.get("enabled").is_none_or(|v| v.booleanize()) || !useful(boxes, &row) {
+        return 0.;
+    }
+    row.get("drop")
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+        .and_then(|rules| rules.get(GString::from(source)))
+        .map_or(1., |v| float(&v))
+}
+
+fn span(boxes: &Obj, id: &StringName, key: &str, mut low: f64, mut high: f64) -> Vector2 {
+    let raw = properties(boxes, id)
+        .and_then(|row| row.get("params"))
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+        .and_then(|params| params.get(key));
+    if let Some(value) = raw {
+        if let Ok(range) = value.try_to::<godot::builtin::AnyArray>() {
+            if !range.is_empty() {
+                low = float(&range.at(0));
+                high = float(&range.at(range.len() - 1));
+            }
+        } else if matches!(value.get_type(), VariantType::INT | VariantType::FLOAT) {
+            low = float(&value);
+            high = low;
+        }
+    }
+    if let Some(config) = obj(boxes, "game").and_then(|game| obj(&game, "config")) {
+        let overrides = dict(&config, "box_params");
+        let setting = |bound: &str| {
+            overrides
+                .get(format!("{id}.{key}.{bound}"))
+                .map(|v| float(&v))
+                .filter(|n| *n >= 0.)
+        };
+        low = setting("min").unwrap_or(low);
+        high = setting("max").unwrap_or(high);
+    }
+    Vector2::new(low as f32, low.max(high) as f32)
+}
+
 fn random_type(boxes: &mut Obj, source: &StringName, rng: &mut Rng) -> StringName {
     if !BOXES.extends(boxes) || BOXES.own(boxes) & 4 != 0 {
         return boxes.call("random_type", vslice![source, rng]).to();
@@ -210,11 +347,15 @@ fn random_type(boxes: &mut Obj, source: &StringName, rng: &mut Rng) -> StringNam
     let mut total = 0.;
     for id in list(boxes, "order").iter_shared() {
         let id = id.to::<StringName>();
-        let mut weight = boxes.call("_drop_weight", vslice![id, source]).to::<f64>();
+        let mut weight = drop_weight(boxes, &id, source);
         if weight > 0. {
-            let range = boxes
-                .call("span", vslice![id, "weight", 1.0])
-                .to::<Vector2>();
+            let range = if BOXES.own(boxes) & 16 != 0 {
+                boxes
+                    .call("span", vslice![id, "weight", 1.0])
+                    .to::<Vector2>()
+            } else {
+                span(boxes, &id, "weight", 1., -1.)
+            };
             weight *= f64::from(if range.y > range.x {
                 rng.randf_range(range.x, range.y)
             } else {
@@ -690,6 +831,21 @@ impl crate::zz_tick::GSSimZzTick {
     fn maybe_drop(mut boxes: Obj, kind: StringName, at: Vector3) {
         maybe_drop(&mut boxes, &kind, at);
     }
+    #[func]
+    fn box_weight(mut boxes: Obj, id: StringName, source: StringName) -> f64 {
+        drop_weight(&mut boxes, &id, &source)
+    }
+
+    #[func]
+    fn box_span(boxes: Obj, id: StringName, key: GString, low: f64, high: f64) -> Vector2 {
+        span(&boxes, &id, &key.to_string(), low, high)
+    }
+
+    #[func]
+    fn box_use(mut boxes: Obj, row: AnyDictionary) -> bool {
+        useful(&mut boxes, &row)
+    }
+
     #[func]
     fn random_box(mut boxes: Obj, source: StringName, mut rng: Rng) -> StringName {
         random_type(&mut boxes, &source, &mut rng)
