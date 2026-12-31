@@ -476,20 +476,31 @@ pub(super) fn switching(model: &mut Obj, on: bool) {
     }
 }
 
+static PROVIDER: Stock = Stock::new("zee_art_provider.gd", &["def_of", "tick_rate"]);
+fn definition_of(id: &StringName) -> Option<Obj> {
+    let mut pack =
+        godot::tools::try_load::<Script>("res://addons/zee_weapons/content/zee_weapon_pack.gd")
+            .ok()?;
+    let mut catalogue = if let Ok(held) = pack.get("_view_catalogue").try_to::<Obj>() {
+        held
+    } else {
+        let made = pack.call("catalogue", &[]).try_to::<Obj>().ok()?;
+        pack.set("_view_catalogue", &made.to_variant());
+        made
+    };
+    inventory::catalogue_def(&mut catalogue, id)
+}
 fn definition(model: &Obj) -> Option<Obj> {
     let id = model.get("_id").to::<StringName>();
     if id.is_empty() {
         return None;
     }
-    model
-        .get("art_provider")
-        .try_to::<Obj>()
-        .ok()?
-        .call("def_of", &vslice![id])
-        .try_to()
-        .ok()
+    let mut provider = model.get("art_provider").try_to::<Obj>().ok()?;
+    if !PROVIDER.extends(&provider) || PROVIDER.own(&provider) & 1 != 0 {
+        return provider.call("def_of", &vslice![id]).try_to().ok();
+    }
+    definition_of(&id)
 }
-
 pub(super) fn fitted(model: &mut Obj, code: i64) {
     if model.get("_fit_code").to::<i64>() == code || model.get("_id").to::<StringName>().is_empty()
     {
@@ -526,7 +537,13 @@ fn cycle(model: &mut Obj) -> f64 {
         rate = model
             .get("art_provider")
             .try_to::<Obj>()
-            .map_or(64, |mut provider| provider.call("tick_rate", &[]).to())
+            .map_or(64, |mut provider| {
+                if !PROVIDER.extends(&provider) || PROVIDER.own(&provider) & 2 != 0 {
+                    provider.call("tick_rate", &[]).to()
+                } else {
+                    64
+                }
+            })
     }
     (ticks as f64 / rate as f64).clamp(0.4, 6.0)
 }
@@ -660,6 +677,10 @@ impl GSSimRigHooks {
     #[func]
     fn zee_reloading(mut model: Obj, on: bool) {
         reloading(&mut model, on)
+    }
+    #[func]
+    fn zee_definition(id: StringName) -> Option<Obj> {
+        definition_of(&id)
     }
     #[func]
     fn zee_fitted(mut model: Obj, code: i64) {

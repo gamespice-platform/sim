@@ -422,6 +422,9 @@ fn action(model: &mut Gd<Node3D>, throwing: bool) {
         model.set("_kick", &0.0f64.to_variant());
     }
     if throwing && let Some(mut person) = person(model) {
+        #[cfg(feature = "figure")]
+        crate::figure_strike::throw_in_hand(&mut person, false);
+        #[cfg(not(feature = "figure"))]
         person.call("swing", &vslice![StringName::from("slash")]);
     }
 }

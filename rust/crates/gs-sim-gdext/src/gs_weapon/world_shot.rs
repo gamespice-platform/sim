@@ -362,6 +362,9 @@ fn world_action(model: &mut Gd<Node3D>, throwing: bool, k: &Keys) {
     write(model, &"_action".into(), 0.0f64);
     write(model, &k._kick, 0.0f64);
     if throwing && let Some(mut person) = person(model, told(Some(&script), &k.person_cache), k) {
+        #[cfg(feature = "figure")]
+        crate::figure_strike::throw_in_hand(&mut person, lob);
+        #[cfg(not(feature = "figure"))]
         if lob && person.has_method("throw_release") {
             person.call("throw_release", &[]);
         } else {

@@ -9,6 +9,121 @@ use gs_sim_figure::melee::{self, Bones};
 use gs_sim_math::{Quat, Xform};
 
 use crate::figure::{Skel, parents_of, xf};
+use crate::stock::Stock;
+use godot::classes::{AnimationPlayer, Object};
+type Figure = Gd<Object>;
+static FIGURE: Stock = Stock::new("gs_humanoid_figure.gd", &["swing", "throw_release", "bash"]);
+static OVERLAY: Stock = Stock::new("gs_humanoid_figure_overlays.gd", &["_begin_strike"]);
+static CLIPS: Stock = Stock::new("gs_humanoid_figure_clips.gd", &["_start_overlay"]);
+static ARM: Stock = Stock::new("gs_humanoid_arm_pose.gd", &["release", "_cock_share"]);
+fn overlay(figure: &mut Figure, which: &StringName) {
+    if CLIPS.own(figure) != 0 {
+        figure.call("_start_overlay", &vslice![which, 1.4f64]);
+        return;
+    }
+    let Ok(anim) = figure.get("_anim").try_to::<Gd<AnimationPlayer>>() else {
+        return;
+    };
+    if !anim.has_animation(which) {
+        return;
+    }
+    figure.set("_overlay_loop", &false.to_variant());
+    figure.set("_overlay_stopping", &false.to_variant());
+    figure.set("_stop_time", &0.0f64.to_variant());
+    figure.set("_overlay_blend", &0.08f64.to_variant());
+    figure.set("action", &StringName::default().to_variant());
+    figure.set("overlay", &which.to_variant());
+    figure.set("_overlay_time", &0.0f64.to_variant());
+    figure.set("_overlay_rate", &1.4f64.to_variant());
+    figure.set("_overlay_gain", &1.0f64.to_variant());
+}
+fn start(figure: &mut Figure, which: &str, entry: f64, stock: bool) {
+    if !stock && OVERLAY.own(figure) != 0 {
+        figure.call("_begin_strike", &vslice![which, entry]);
+        return;
+    }
+    let gun = which == "BASH";
+    if !figure.get("native_strikes").booleanize()
+        || (figure.get("hold").to::<i64>() == 1) != gun
+        || figure.get("downed").booleanize()
+    {
+        return;
+    }
+    let kind = match which {
+        "SLASH" => melee::SLASH,
+        "STAB" => melee::STAB,
+        "PUNCH" => melee::PUNCH,
+        "KNIFE_THROW" => melee::KNIFE_THROW,
+        "GRENADE_THROW" => melee::GRENADE_THROW,
+        "BASH" => melee::BASH,
+        _ => return,
+    };
+    let mut native = if let Ok(held) = figure.get("_strike_n").try_to::<Gd<GSSimFigureStrike>>() {
+        held
+    } else {
+        let mut native = GSSimFigureStrike::new_gd();
+        native.bind_mut().body = figure.get("strike_body").to();
+        figure.set("_strike_n", &native.to_variant());
+        native
+    };
+    native.bind_mut().begin(kind, entry);
+    figure.set("_struck", &true.to_variant());
+    figure.set("_struck_gun", &gun.to_variant());
+    if let Ok(mut arms) = figure.get("arms").try_to::<Figure>() {
+        arms.set("struck", &(!gun).to_variant());
+    }
+}
+fn swing(figure: &mut Figure, mut which: StringName) {
+    if which.is_empty() {
+        which = if figure.get("hold").to::<i64>() == 0 {
+            "punch".into()
+        } else {
+            "slash".into()
+        };
+    }
+    overlay(figure, &which);
+    start(figure, &which.to_string().to_uppercase(), 0.0, false);
+}
+fn release(figure: &mut Figure) {
+    let Ok(mut arms) = figure.get("arms").try_to::<Figure>() else {
+        return;
+    };
+    arms.set("charge", &(-1.0f64).to_variant());
+    if !ARM.extends(&arms) || ARM.own(&arms) != 0 {
+        arms.call("release", &[]);
+    } else {
+        let f = arms.get("cocked").to::<f64>().clamp(0.0, 1.0);
+        let entry = arms.get("wind").to::<f64>() * (0.25 + 0.75 * f * f * (3.0 - 2.0 * f));
+        arms.set("release_from", &entry.to_variant());
+        for key in ["release_at", "wind", "_hold_left"] {
+            arms.set(key, &0.0f64.to_variant());
+        }
+    }
+    let name = if figure.get("throws_blade").booleanize() {
+        "KNIFE_THROW"
+    } else {
+        "GRENADE_THROW"
+    };
+    start(figure, name, arms.get("release_from").to(), false);
+}
+pub(crate) fn throw_in_hand(figure: &mut Figure, lob: bool) {
+    let custom = if FIGURE.extends(figure) {
+        FIGURE.own(figure)
+    } else {
+        u32::MAX
+    };
+    if lob && figure.has_method("throw_release") {
+        if custom & 2 != 0 {
+            figure.call("throw_release", &[]);
+        } else {
+            release(figure);
+        }
+    } else if custom & 1 != 0 {
+        figure.call("swing", &vslice![StringName::from("slash")]);
+    } else {
+        swing(figure, "slash".into());
+    }
+}
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -34,6 +149,18 @@ pub struct GSSimFigureStrike {
 
 #[godot_api]
 impl GSSimFigureStrike {
+    #[func]
+    fn swing_figure(mut figure: Figure, which: StringName) {
+        swing(&mut figure, which)
+    }
+    #[func]
+    fn release_figure(mut figure: Figure) {
+        release(&mut figure)
+    }
+    #[func]
+    fn begin_figure(mut figure: Figure, which: GString, entry: f64) {
+        start(&mut figure, &which.to_string(), entry, true)
+    }
     #[constant]
     const API: i64 = 1;
     #[constant]
