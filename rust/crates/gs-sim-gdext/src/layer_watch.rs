@@ -88,7 +88,7 @@ impl GSSimLayerWatch {
     /// Whether anything watched on [param host] is another than at the last call; the first call is true. A property of
     /// nothing, or of a freed object, reads as null, and so does a group while the host is outside the tree.
     #[func]
-    fn changed(&mut self, host: Gd<Node>) -> bool {
+    pub(crate) fn changed(&mut self, host: Gd<Node>) -> bool {
         crate::calls::hit("GSSimLayerWatch.changed");
         let rows = self.props.len() + self.counted.len() + self.firsts.len();
         let mut moved = self.seen.len() != rows;

@@ -131,8 +131,16 @@ impl GSSimFcBridge {
             answer_asks(&mut bridge, kinds.ready, kinds.respawn);
         }
         let watch = object(&bridge, "_layer_watch");
-        if watch.is_none_or(|mut watch| watch.call("changed", &[bridge.to_variant()]).booleanize())
-        {
+        if watch.is_none_or(|mut watch| {
+            #[cfg(feature = "net_core")]
+            if let Ok(mut native) = watch
+                .clone()
+                .try_cast::<crate::layer_watch::GSSimLayerWatch>()
+            {
+                return native.bind_mut().changed(bridge.clone().cast());
+            }
+            watch.call("changed", &[bridge.to_variant()]).booleanize()
+        }) {
             #[cfg(all(feature = "net_core", feature = "vehicle"))]
             if let Some(side) = object(&bridge, "_vehicle_net").or_else(|| {
                 let game = object(&bridge, "game")?;
@@ -143,6 +151,9 @@ impl GSSimFcBridge {
             }) {
                 crate::vehicle_game::wire::watch(side);
             }
+            #[cfg(all(feature = "present", feature = "net_core"))]
+            crate::fatal_contact::event_wire::layers::changed(&mut bridge);
+            #[cfg(not(all(feature = "present", feature = "net_core")))]
             bridge.call("on_layers_changed", &[]);
         }
         self.ctf(&mut bridge, 0, tick, false);

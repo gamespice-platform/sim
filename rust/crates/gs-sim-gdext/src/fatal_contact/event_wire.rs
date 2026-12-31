@@ -777,11 +777,17 @@ pub(crate) use dispatch::dispatch;
 #[path = "knife_wire.rs"]
 pub(crate) mod knife_wire;
 #[cfg(feature = "motor")]
+#[path = "layers.rs"]
+pub(crate) mod layers;
+#[cfg(feature = "motor")]
 #[path = "seats.rs"]
 pub(crate) mod seats;
 #[cfg(feature = "motor")]
 #[path = "signon.rs"]
 pub(crate) mod signon;
+#[cfg(feature = "motor")]
+#[path = "world_wire.rs"]
+pub(crate) mod world_wire;
 
 #[godot_api(secondary)]
 impl GSSimFcEventWire {

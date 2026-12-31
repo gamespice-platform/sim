@@ -89,7 +89,7 @@ fn remember(pane: &mut Gd<Node3D>) {
     pane.set("_whole", &old.to_variant());
 }
 
-fn vanish(pane: &mut Gd<Node3D>) {
+pub(crate) fn vanish(pane: &mut Gd<Node3D>) {
     remember(pane);
     pane.set("_broken", &true.to_variant());
     pane.set("health", &0.0.to_variant());

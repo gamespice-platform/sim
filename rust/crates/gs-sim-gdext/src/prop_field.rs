@@ -394,7 +394,7 @@ impl GSSimPropField {
 
     /// Every prop that is not where the map has it, for somebody who joins.
     #[func]
-    fn snapshot(&mut self) -> PackedByteArray {
+    pub(crate) fn snapshot(&mut self) -> PackedByteArray {
         crate::calls::hit("GSSimPropField.snapshot");
         let mut out = Vec::new();
         if !self.client {

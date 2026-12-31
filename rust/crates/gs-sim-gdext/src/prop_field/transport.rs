@@ -28,7 +28,7 @@ const PUBLISH: u32 = 2;
 const RECEIVE: u32 = 4;
 const TELL: u32 = 8;
 
-fn native(field: &Obj) -> Option<Gd<GSSimPropField>> {
+pub(crate) fn native(field: &Obj) -> Option<Gd<GSSimPropField>> {
     field.get("_native").try_to().ok()
 }
 

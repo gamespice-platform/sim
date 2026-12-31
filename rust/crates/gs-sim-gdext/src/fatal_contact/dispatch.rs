@@ -244,6 +244,9 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
         16 => {
             let toys = Wire::read_toys(reader(&message));
             if ok(&toys) {
+                #[cfg(feature = "motor")]
+                super::world_wire::toys(&mut bridge, toys);
+                #[cfg(not(feature = "motor"))]
                 bridge.call("_apply_toys", &[toys.to_variant()]);
             }
         }
@@ -305,9 +308,15 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
             }
         }
         27 => {
+            #[cfg(feature = "motor")]
+            super::world_wire::broken(&mut bridge, reader(&message), true);
+            #[cfg(not(feature = "motor"))]
             bridge.call("_apply_pane_broken", &[script_reader(&message)]);
         }
         28 => {
+            #[cfg(feature = "motor")]
+            super::world_wire::broken(&mut bridge, reader(&message), false);
+            #[cfg(not(feature = "motor"))]
             bridge.call("_apply_prop_broken", &[script_reader(&message)]);
         }
         29 => {
@@ -633,8 +642,14 @@ fn prop_message(mut side: Obj, mut reader: Gd<GSSimNetReader>) {
         return;
     }
     if props.get("field") != side.get("_field") {
+        #[cfg(feature = "motor")]
+        super::world_wire::catch_up(&mut side);
+        #[cfg(not(feature = "motor"))]
         side.call("_catch_up", &[]);
     } else if op == 1 {
+        #[cfg(feature = "motor")]
+        super::world_wire::give_state(&mut side, bytes);
+        #[cfg(not(feature = "motor"))]
         side.call("_give_state", &[bytes.to_variant()]);
     } else if let Some(mut field) = obj(&side, "_field") {
         #[cfg(feature = "prop_field")]

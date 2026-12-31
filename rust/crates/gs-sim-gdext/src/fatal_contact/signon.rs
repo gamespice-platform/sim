@@ -389,7 +389,7 @@ fn signon(bridge: &mut Obj, peer: i64) {
         map.call("add_peer", &[peer.to_variant()]);
     }
     if let Some(mut props) = obj(bridge, "_props_net") {
-        props.call("add_peer", &[peer.to_variant()]);
+        super::world_wire::add_peer(&mut props, peer);
     }
     if obj(&game, "map")
         .and_then(|map| obj(&map, "jail"))

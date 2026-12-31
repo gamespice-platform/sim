@@ -48,7 +48,7 @@ fn make(bridge: &Obj, name: &str) -> Option<Obj> {
 fn player(bridge: &Obj, id: i64) -> Option<Obj> {
     obj(&table(bridge, "_behaviours", id)?, "player")
 }
-fn child(parent: &Obj, node: &Obj, name: &str) {
+pub(super) fn child(parent: &Obj, node: &Obj, name: &str) {
     let Ok(mut parent) = parent.clone().try_cast::<Node>() else {
         return;
     };
@@ -58,7 +58,13 @@ fn child(parent: &Obj, node: &Obj, name: &str) {
     child.set_name(name);
     parent.add_child(&child);
 }
-fn identity(bridge: &Obj, body: &Obj, owner: i64, player: bool, always: bool) -> Option<Obj> {
+pub(super) fn identity(
+    bridge: &Obj,
+    body: &Obj,
+    owner: i64,
+    player: bool,
+    always: bool,
+) -> Option<Obj> {
     let mut identity = make(bridge, "_identity_type")?;
     identity.set("owner_peer_id", &owner.to_variant());
     identity.set("authority", &(if player { 2 } else { 0 }).to_variant());
@@ -82,7 +88,7 @@ fn build(bridge: &Obj, player: &Obj, peer: i64) -> Option<Obj> {
     );
     Some(identity)
 }
-fn register(net: &Obj, identity: Obj, id: i64) -> Variant {
+pub(super) fn register(net: &Obj, identity: Obj, id: i64) -> Variant {
     let (Some(mut registry), Some(clock)) = (obj(net, "registry"), obj(net, "clock")) else {
         return Variant::nil();
     };
@@ -94,7 +100,7 @@ fn register(net: &Obj, identity: Obj, id: i64) -> Variant {
         &net.get("config"),
     )
 }
-fn unregister(net: &Obj, id: i64) {
+pub(super) fn unregister(net: &Obj, id: i64) {
     let Some(mut registry) = obj(net, "registry") else {
         return;
     };
@@ -389,7 +395,7 @@ fn forget(bridge: &mut Obj, id: i64) {
         forget_monster(bridge, id);
     }
 }
-fn watch(bridge: &mut Obj) {
+pub(super) fn watch(bridge: &mut Obj) {
     let (Some(_net), Some(game)) = (
         obj(bridge, "net").filter(|net| flag(net, "is_server")),
         obj(bridge, "game"),
