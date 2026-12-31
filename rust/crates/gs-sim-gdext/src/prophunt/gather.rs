@@ -60,6 +60,7 @@ names!(
     _seek,
     _settle,
     _state,
+    _surveyed,
     _taunts,
     _tick,
     alive,
@@ -77,6 +78,7 @@ names!(
     is_ready,
     layer_mask,
     map,
+    map_doc,
     marked,
     max_health,
     nav,
@@ -95,6 +97,7 @@ names!(
     roll,
     round_number,
     sides,
+    spots,
     stand_height,
     state,
     style,
@@ -134,8 +137,8 @@ pub(super) struct Who {
     pub(super) tilted: bool,
 }
 
-/// How high somebody disguised looks from, kept until the disguise changes: its size is worked out
-/// in script from the catalogue.
+/// How high somebody disguised looks from, kept until the disguise changes: its size comes
+/// from the catalogue.
 #[derive(Default)]
 pub(super) struct Eyes(HashMap<String, (String, f64, f64, f32)>);
 

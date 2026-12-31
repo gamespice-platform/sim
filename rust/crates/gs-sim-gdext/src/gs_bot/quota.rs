@@ -161,7 +161,8 @@ pub(crate) fn pick(
     static SC: Stock = Stock::new("sc_module.gd", &["_bot_name"]);
     static WO: Stock = Stock::new("wo_module.gd", &["_bot_name"]);
     static DD: Stock = Stock::new("dd_module.gd", &["_bot_name"]);
-    if [&SC, &WO, &DD]
+    static PH: Stock = Stock::new("ph_module.gd", &["_bot_name"]);
+    if [&SC, &WO, &DD, &PH]
         .iter()
         .any(|stock| stock.extends(module) && stock.own(module) != 0)
     {

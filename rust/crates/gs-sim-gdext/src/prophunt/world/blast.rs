@@ -86,21 +86,40 @@ fn cost(game: &Obj, at: Vector3, radius: f64, amount: f64, shot: Option<&Obj>) -
         };
         clear(game, lifted, short)
     };
-    if !MAP.extends(&map) || MAP.own(&map) & 11 != 0 {
+    // A map's own hooks are asked; everything else is read here.
+    let (own, stock) = (MAP.own(&map), MAP.extends(&map));
+    let props = map
+        .get("props")
+        .try_to::<Array<VarDictionary>>()
+        .unwrap_or_default();
+    let point_on = |map: &mut Obj, i: i64, row: &VarDictionary| -> Vector3 {
+        if !stock || own & 2 != 0 {
+            map.call("nearest_on_prop", &vslice![i, at]).to()
+        } else {
+            nearest(row, at)
+        }
+    };
+    if !stock || own & 1 != 0 {
         let list = map
             .call("props_near", &vslice![at, radius])
             .to::<Array<i64>>();
         for i in list.iter_shared() {
-            if reached(map.call("nearest_on_prop", &vslice![i, at]).to()) {
+            let row = props.get(i as usize).unwrap_or_default();
+            if reached(point_on(&mut map, i, &row)) {
                 return charge;
             }
         }
     } else {
-        for row in map.get("props").to::<Array<VarDictionary>>().iter_shared() {
-            if row.at("broken").booleanize() {
+        for (i, row) in props.iter_shared().enumerate() {
+            let live = if own & 8 != 0 {
+                map.call("_prop_live", &vslice![i as i64]).booleanize()
+            } else {
+                !row.at("broken").booleanize()
+            };
+            if !live {
                 continue;
             }
-            let point = nearest(&row, at);
+            let point = point_on(&mut map, i as i64, &row);
             if f64::from(point.distance_to(at)) <= radius && reached(point) {
                 return charge;
             }

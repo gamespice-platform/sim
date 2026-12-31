@@ -2,18 +2,35 @@
 //! where the sight rays run, the tallies written back and the old taunts dropped. The script keeps the survey and the
 //! settings, each called by name only when it is due.
 
-use super::gather::{Obj, val};
+use super::gather::{Names, Obj, v3, val};
 use super::minds::GSSimPropMinds;
 use crate::roster_tick::{field, put};
-use crate::sight::GSSimSightRay;
+use crate::sight::{GSSimSightRay, SightQuery};
+use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Node3D;
 use godot::prelude::*;
 
 /// The layers that stop a stand-in's sight.
 const SOLID: [&str; 2] = ["world", "prop"];
+static SURVEY: Stock = Stock::new("ph_bots_survey.gd", &["_prepare"]);
 /// Seconds a taunt is worth remembering.
 const TAUNT_KEPT: f64 = 12.0;
+
+/// Whether `script` has nothing left to survey: no map is up, or the one that is has been gone over.
+fn surveyed(k: &Names, script: &Obj, game: &Obj) -> bool {
+    if !SURVEY.extends(script) || SURVEY.own(script) != 0 {
+        return false;
+    }
+    let Some(map) = field::<Obj>(game, &k.map) else {
+        return true;
+    };
+    let id = field::<AnyDictionary>(game, &k.map_doc)
+        .and_then(|doc| doc.get(&"id".to_variant()))
+        .map_or_else(String::new, |id| id.stringify().to_string());
+    let key = format!("{id}|{}", map.instance_id().to_i64());
+    field::<GString>(script, &k._surveyed).is_some_and(|done| done.to_string() == key)
+}
 
 impl GSSimPropMinds {
     /// Points `ray` at the game's world, stopped by walls and furniture.
@@ -70,6 +87,56 @@ impl GSSimPropMinds {
 
 #[godot_api(secondary)]
 impl GSSimPropMinds {
+    /// For each of `candidates` (feet), the share of the `watchers` within `reach` whose eye sees a head `head` over
+    /// them, as `[{at, exposure, seen_by}]` (`GSBotHiding.survey`), past the walls and furniture of `script.game`. A game's
+    /// own `_los(from, to)` is asked instead of the ray.
+    #[func]
+    fn survey(
+        &mut self,
+        mut script: Obj,
+        mut ray: Gd<GSSimSightRay>,
+        candidates: PackedVector3Array,
+        watchers: PackedVector3Array,
+        reach: f64,
+        head: f64,
+    ) -> Array<VarDictionary> {
+        crate::calls::hit("GSSimPropMinds.survey");
+        let mut out = Array::new();
+        let Some(game) = field::<Obj>(&script, &self.k.game) else {
+            return out;
+        };
+        self.look_into(&mut ray, &game);
+        let conf = ray.bind().conf();
+        let mut query = SightQuery::default();
+        for &at in candidates.as_slice() {
+            let target = at + Vector3::new(0.0, head as f32, 0.0);
+            let (mut near, mut seen) = (0_i64, 0_i64);
+            for &eye in watchers.as_slice() {
+                let far = f64::from(v3(eye).distance_to(v3(target)));
+                if far > reach || far < 1.0 {
+                    continue;
+                }
+                near += 1;
+                let clear = if self.own[2] {
+                    script
+                        .call(&self.k._los, &[eye.to_variant(), target.to_variant()])
+                        .booleanize()
+                } else {
+                    conf.clear_to(&mut query, eye, target)
+                };
+                seen += i64::from(clear);
+            }
+            // Nobody within reach: as hidden as it is unvisited.
+            let exposure = if near > 0 {
+                seen as f64 / near as f64
+            } else {
+                0.5
+            };
+            out.push(&vdict! {"at" => at, "exposure" => exposure, "seen_by" => seen});
+        }
+        out
+    }
+
     /// One tick of every stand-in of `script.game`. In a round `script._prepare()` surveys the map first; every `every` ticks
     /// `script._on_due()` hands the settings over again.
     #[func(gd_self)]
@@ -84,7 +151,7 @@ impl GSSimPropMinds {
             return;
         }
         let phase: i64 = field(&game, &k.phase).unwrap_or(0);
-        if phase != 0 {
+        if phase != 0 && !surveyed(&k, &script, &game) {
             script.call(&k._prepare, &[]);
         }
         let tick: i64 = field(&game, &k._tick).unwrap_or(0);

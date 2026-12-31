@@ -18,7 +18,10 @@ fn obj(of: &Obj, name: &str) -> Option<Obj> {
 static DEATHRUN: Stock = Stock::new("dr_module.gd", &["_game_tick", "_note_pings"]);
 static HIDE: Stock = Stock::new("hs_module.gd", &["_game_tick", "_note_pings"]);
 static MURDER: Stock = Stock::new("mm_module.gd", &["_game_tick", "_note_pings"]);
-static PROPS: Stock = Stock::new("ph_module.gd", &["_game_tick", "_note_pings"]);
+static PROPS: Stock = Stock::new(
+    "ph_module.gd",
+    &["_game_tick", "_note_pings", "_keep_the_round_full"],
+);
 fn kind(module: &Obj) -> Option<&'static Stock> {
     [&DEATHRUN, &HIDE, &MURDER, &PROPS]
         .into_iter()
@@ -38,6 +41,13 @@ pub struct GSSimRoundModule {}
 
 #[godot_api]
 impl GSSimRoundModule {
+    /// Keeps `module` at the stand-ins its quota asks for: a person who joins takes the place of
+    /// the newest one, a person who leaves gives it back.
+    #[func]
+    pub(crate) fn stand_ins(mut module: Obj) {
+        crate::calls::hit("GSSimRoundModule.stand_ins");
+        crate::gs_bot::quota::stand_ins(&mut module);
+    }
     #[func]
     pub(crate) fn game_tick(mut module: Obj, delta: f64, roster_interval: f64) {
         crate::calls::hit("GSSimRoundModule.game_tick");
@@ -59,7 +69,11 @@ impl GSSimRoundModule {
             if crate::wipeout::module::due(&mut module) {
                 return;
             }
-            module.call("_keep_the_round_full", &[]);
+            if PROPS.extends(&module) && PROPS.own(&module) & 4 == 0 {
+                Self::stand_ins(module.clone());
+            } else {
+                module.call("_keep_the_round_full", &[]);
+            }
             if kind(&module).is_some_and(|stock| stock.own(&module) & 2 == 0) {
                 Self::note_pings(module);
             } else {

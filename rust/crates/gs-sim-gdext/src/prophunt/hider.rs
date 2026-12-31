@@ -2,6 +2,8 @@
 
 use super::gather::{EYE, Who, gv, v3, val};
 use super::minds::{HIDING, Mind, Mode, Place, Press, SEEKING, Scene};
+use crate::roster_tick::field;
+use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
@@ -10,6 +12,11 @@ use gs_sim_math::Vec3;
 const METER_EVERY: i64 = 8;
 /// How long after a hunter was last seen a hidden piece still counts as watched, in seconds.
 const WATCHED: f64 = 3.0;
+
+/// How far a prop runs for a place out of sight, and how far from the hunter it must be.
+const FLEE_WITHIN: f64 = 25.0;
+const FLEE_CLEAR: f64 = 7.0;
+static FLEE: Stock = Stock::new("ph_bots.gd", &["_on_flee_asked"]);
 
 fn place(answer: &Variant) -> Option<Place> {
     let row = answer
@@ -143,6 +150,54 @@ impl Scene<'_> {
         }
     }
 
+    /// Where a prop runs from `threat`: the script's place its `eye` cannot see (`GSBotHiding.flee_spot`), else straight away.
+    fn flee(&mut self, me: &Who, threat: Vec3, eye: Vec3) -> Variant {
+        let flat = |to: Vec3, from: Vec3| Vec3::new(to.x - from.x, 0.0, to.z - from.z);
+        let away = flat(me.at, threat).normalized();
+        let spots: Option<AnyArray> = field(&self.script, &self.k.spots);
+        let (mut best, mut best_score) = (None, f64::NEG_INFINITY);
+        for spot in spots.iter().flat_map(|spots| spots.iter_shared()) {
+            let Ok(row) = spot.try_to::<AnyDictionary>() else {
+                continue;
+            };
+            let Some(at) = val::<Vector3>(&row, "at").map(v3) else {
+                continue;
+            };
+            let from_me = f64::from(at.distance_to(me.at));
+            if from_me > FLEE_WITHIN
+                || from_me < 2.0
+                || f64::from(at.distance_to(threat)) < FLEE_CLEAR
+            {
+                continue;
+            }
+            // Never past the hunter to get there.
+            let along = f64::from(flat(at, me.at).normalized().dot(away));
+            if along < -0.2 {
+                continue;
+            }
+            let exposure = val::<f64>(&row, "exposure").unwrap_or(0.0);
+            let score = (1.0 - exposure) * 2.0 + along - from_me / FLEE_WITHIN;
+            if score <= best_score || self.sight.clear(eye, at + Vec3::new(0.0, 0.5, 0.0)) {
+                continue;
+            }
+            (best, best_score) = (Some(spot), score);
+        }
+        if let Some(spot) = best {
+            return spot;
+        }
+        let off = flat(me.at, threat);
+        let way = if f64::from(off.length_squared()) > 0.0001 {
+            off.normalized()
+        } else {
+            Vec3::new(0.0, 0.0, -1.0)
+        };
+        let to = me.at + Vec3::new(way.x * 8.0, way.y * 8.0, way.z * 8.0);
+        let at = gv(self.closest(to));
+        let kind = StringName::from(me.kind.as_str());
+        vdict! {"at" => at, "prop" => -1_i64, "kind" => kind, "yaw" => me.yaw, "kin" => 1_i64}
+            .to_variant()
+    }
+
     fn hidden_tick(&mut self, me: &Who, mind: &mut Mind, press: &mut Press, kind: &str) {
         let k = self.k;
         let unseen = self.now - mind.hunter_seen_at;
@@ -159,14 +214,18 @@ impl Scene<'_> {
         {
             let threat = mind.hunter_at.unwrap_or(me.at + Vec3::new(0.0, 0.0, 1.0));
             let eye = threat + Vec3::new(0.0, EYE, 0.0);
-            let answer = self.ask(
-                &k._on_flee_asked,
-                &[
-                    me.object.to_variant(),
-                    gv(threat).to_variant(),
-                    gv(eye).to_variant(),
-                ],
-            );
+            let answer = if FLEE.extends(&self.script) && FLEE.own(&self.script) == 0 {
+                self.flee(me, threat, eye)
+            } else {
+                self.ask(
+                    &k._on_flee_asked,
+                    &[
+                        me.object.to_variant(),
+                        gv(threat).to_variant(),
+                        gv(eye).to_variant(),
+                    ],
+                )
+            };
             if let Some(spot) = place(&answer) {
                 self.taken.retain(|(id, _)| *id != me.id);
                 self.taken.push((me.id.clone(), spot.at));

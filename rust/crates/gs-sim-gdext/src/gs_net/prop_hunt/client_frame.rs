@@ -34,12 +34,19 @@ pub(super) fn covered(host: &mut Obj) -> bool {
     if CLIENT.own(host) & 16 != 0 {
         return host.call("_covered", &[]).booleanize();
     }
+    gate_shut(host)
+}
+/// The load gate covers the screen: no input, no prediction sampling.
+fn gate_shut(host: &Obj) -> bool {
     obj(host, "gate").is_some_and(|mut gate| !gate.call("is_open", &[]).booleanize())
 }
 fn hunter(host: &mut Obj) -> bool {
     if CLIENT.own(host) & 32 != 0 {
         return host.call("is_hunter", &[]).booleanize();
     }
+    hunts(host)
+}
+fn hunts(host: &Obj) -> bool {
     let (Some(player), Some(game)) = (obj(host, "player"), obj(host, "game")) else {
         return false;
     };
@@ -415,6 +422,14 @@ impl GSSimPhClient {
 
 #[godot_api(secondary)]
 impl GSSimPhClient {
+    #[func(gd_self)]
+    fn _covered(this: Gd<Self>) -> bool {
+        gate_shut(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn is_hunter(this: Gd<Self>) -> bool {
+        hunts(&this.upcast())
+    }
     #[func(gd_self)]
     fn is_spectating(this: Gd<Self>) -> bool {
         crate::gs_net::spectate::client::current(&this.upcast(), false)

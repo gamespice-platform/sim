@@ -435,7 +435,7 @@ pub struct GSSimPropMinds {
     furniture: Furniture,
     query: SightQuery,
     /// Which turns a subclass takes itself: `_hide`, `_seek`, `_los`.
-    own: [bool; 3],
+    pub(super) own: [bool; 3],
     /// How many shots have tested props and furniture.
     pub(super) tests: [i64; 2],
     /// The tick the settings were last handed over on, for [`Self::run`].

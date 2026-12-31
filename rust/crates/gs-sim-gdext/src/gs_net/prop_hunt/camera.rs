@@ -25,8 +25,6 @@ fn line(host: &mut Obj) -> GString {
     let Some(player) = obj(host, "player") else {
         return GString::new();
     };
-    let key = host.call("_key", vslice![StringName::from("ph_roam")]);
-    spec.set("roam_key", &key);
     spectator::line_for(&mut spec, &player.get("player_id")).stringify()
 }
 pub(super) fn refresh(host: &mut Obj) {
@@ -38,7 +36,7 @@ pub(super) fn refresh(host: &mut Obj) {
     } else {
         GString::new()
     };
-    hud.call("set_watching", vslice![label]);
+    crate::health_tag::watching(&mut hud, label);
 }
 pub(super) fn fly(host: &mut Obj) {
     if CLIENT.own(host) & 4 != 0 {

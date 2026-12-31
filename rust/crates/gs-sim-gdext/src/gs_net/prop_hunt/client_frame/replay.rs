@@ -225,6 +225,11 @@ pub struct GSSimPhKillcam {}
 #[godot_api]
 impl GSSimPhKillcam {
     #[func(gd_self)]
+    fn is_playing(this: Gd<Self>) -> bool {
+        obj(&this.upcast(), "killcam")
+            .is_some_and(|mut killcam| killcam.call("is_active", &[]).booleanize())
+    }
+    #[func(gd_self)]
     fn frame(this: Gd<Self>) {
         capture(&mut this.upcast());
     }
