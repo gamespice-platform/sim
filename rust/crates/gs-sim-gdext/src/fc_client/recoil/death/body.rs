@@ -107,35 +107,62 @@ fn break_stock(
     if rules.is_nil() {
         return Variant::nil();
     }
-    let Some(mut script) = global("res://addons/gs_player_char/nodes/gs_player_body_break.gd")
-    else {
-        return Variant::nil();
-    };
     whole(player);
     glow(player, false);
-    let before = script
-        .call("visible_meshes", &vslice![body])
-        .try_to::<AnyArray>()
-        .unwrap_or_default();
     let parent = player
         .clone()
         .try_cast::<Node>()
         .ok()
         .and_then(|n| n.get_parent());
-    let made = script.call(
-        "break_apart",
-        &vslice![
-            body,
+    #[cfg(feature = "ragdoll")]
+    let (before, made) = {
+        use crate::ragdoll::bodies::GSSimRagdollBodies;
+        let before = body
+            .clone()
+            .try_cast::<Node>()
+            .ok()
+            .map(GSSimRagdollBodies::visible_meshes)
+            .unwrap_or_default()
+            .upcast_any_array();
+        let made = GSSimRagdollBodies::break_apart(
+            body.clone().try_cast().ok(),
             parent,
-            rules,
-            player.get("global_position"),
+            rules.try_to().ok(),
             direction,
             seed,
             true,
             critical,
-            parts
-        ],
-    );
+            parts,
+        )
+        .to_variant();
+        (before, made)
+    };
+    #[cfg(not(feature = "ragdoll"))]
+    let (before, made) = {
+        let Some(mut script) = global("res://addons/gs_player_char/nodes/gs_player_body_break.gd")
+        else {
+            return Variant::nil();
+        };
+        let before = script
+            .call("visible_meshes", &vslice![body])
+            .try_to::<AnyArray>()
+            .unwrap_or_default();
+        let made = script.call(
+            "break_apart",
+            &vslice![
+                body,
+                parent,
+                rules,
+                player.get("global_position"),
+                direction,
+                seed,
+                true,
+                critical,
+                parts
+            ],
+        );
+        (before, made)
+    };
     if !made.is_nil() {
         down(player);
         player.set("_severed", &(!player.get("figure").is_nil()).to_variant());
@@ -189,6 +216,9 @@ fn fall_stock(player: &mut Obj, yard: Variant, death: &Obj, prop: bool) -> Varia
     let gun = held.as_ref().is_some_and(|h| h.get("visible").booleanize());
     if gun && let Some(held) = &mut held {
         if prop {
+            #[cfg(feature = "ragdoll")]
+            crate::ragdoll::bodies::drop_weapon(&mut yard, held, velocity);
+            #[cfg(not(feature = "ragdoll"))]
             yard.call("drop_prop", &vslice![held, velocity]);
         }
         held.set("visible", &false.to_variant());

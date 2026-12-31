@@ -21,6 +21,9 @@
 //! The joints' passes are in [`tether`]; [`pass`] runs a tick's passes in one call and fades a body;
 //! [`yard`] ticks and draws a whole yard of bodies.
 
+pub(crate) mod bodies;
+pub(crate) mod break_body;
+mod drop;
 pub(crate) mod pass;
 pub(crate) mod solo;
 mod tether;
