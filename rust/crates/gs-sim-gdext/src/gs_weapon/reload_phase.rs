@@ -2,6 +2,8 @@
 use super::{hand_model, rig_hooks::GSSimRigHooks};
 use crate::{reload_seq::GSSimReloadSequence, stock::Stock};
 use godot::prelude::*;
+mod plan;
+use plan::Plan;
 type Obj = Gd<Object>;
 const AW: &str = "res://addons/fc_weapons/view/aw_reload_sequence.gd";
 const ZEE: &str = "res://addons/zee_weapons/view/zee_reload_sequence.gd";
@@ -45,6 +47,9 @@ pub(super) static ZEE_HOOKS: Stock = Stock::new(
         "_belt",
     ],
 );
+fn hooks_for(zee: bool) -> &'static Stock {
+    if zee { &ZEE_HOOKS } else { &AW_HOOKS }
+}
 fn name(key: &str) -> StringName {
     StringName::from(key)
 }
@@ -551,7 +556,11 @@ fn stock(
     let loaded = if eject == "all" { magazine } else { missing };
     match style.to_string().as_str() {
         "magazine" | "pistol" | "cell" => {
-            seq.call("_magazine", &vslice![part, style == "pistol"]);
+            if hooks_for(zee).own(seq) & 16 != 0 {
+                seq.call("_magazine", &vslice![part, style == "pistol"]);
+            } else {
+                Plan::new(seq, zee).magazine(part, style == "pistol");
+            }
         }
         "revolver" => {
             seq.set("ejected", &ejected.to_variant());
@@ -634,6 +643,10 @@ impl GSSimRigHooks {
             seconds,
             zee,
         )
+    }
+    #[func]
+    fn reload_magazine(mut seq: Obj, part: StringName, pistol: bool, zee: bool) {
+        Plan::new(&mut seq, zee).magazine(part, pistol)
     }
     #[func]
     fn reload_add(
