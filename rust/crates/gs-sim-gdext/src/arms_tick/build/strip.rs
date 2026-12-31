@@ -5,13 +5,14 @@ use godot::classes::{
     mesh::{ArrayFormat, ArrayType},
 };
 use godot::prelude::*;
+mod mirror;
 mod reshape;
-type Skel = Gd<Skeleton3D>;
+pub(super) type Skel = Gd<Skeleton3D>;
 type SkinRef = Gd<Skin>;
-type Instance = Gd<MeshInstance3D>;
+pub(super) type Instance = Gd<MeshInstance3D>;
 const HIDDEN: &[&str] = &["Head", "Neck", "UpperLeg.L", "UpperLeg.R"];
 const LEFT: &[&str] = &["Shoulder.L"];
-const BASE: &str = "res://addons/gs_player_char/nodes/gs_player_view_arms_mesh.gd";
+pub(super) const BASE: &str = "res://addons/gs_player_char/nodes/gs_player_view_arms_mesh.gd";
 
 fn cache() -> Option<VarDictionary> {
     try_load::<Script>(BASE)
@@ -21,7 +22,7 @@ fn cache() -> Option<VarDictionary> {
         .ok()
 }
 
-fn bind(sk: &Skel, skin: &SkinRef, at: i32) -> i32 {
+pub(super) fn bind(sk: &Skel, skin: &SkinRef, at: i32) -> i32 {
     let name = skin.get_bind_name(at);
     if name.is_empty() {
         skin.get_bind_bone(at)
@@ -30,7 +31,7 @@ fn bind(sk: &Skel, skin: &SkinRef, at: i32) -> i32 {
     }
 }
 
-fn at(sk: &Skel, skin: &SkinRef, name: &str) -> Option<Vector3> {
+pub(super) fn at(sk: &Skel, skin: &SkinRef, name: &str) -> Option<Vector3> {
     let bone = sk.find_bone(name);
     if bone < 0 {
         return None;
@@ -304,7 +305,7 @@ fn reduce(rig: &mut Rig, mesh: &Instance, sk: &Skel, source: &Gd<Mesh>, index: i
     if rig.get("mirror_support_forearm").booleanize()
         && let Some(skin) = mesh.get_skin()
     {
-        rig.call("_mirror_forearm", &vslice![arrays, sk, skin]);
+        mirror::mirror(&mut arrays, sk, &skin);
     }
     let index = keep(&arrays, sk, mesh.get_skin(), HIDDEN);
     arrays.set(ArrayType::INDEX.ord() as usize, &index.to_variant());

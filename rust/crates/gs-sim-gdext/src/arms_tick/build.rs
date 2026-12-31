@@ -1,4 +1,5 @@
 //! First-person arms reserve a stage per frame while warm, or finish immediately on a live swap.
+mod dress;
 mod strip;
 use super::GSSimViewArms;
 use crate::stock::Stock;
@@ -187,7 +188,7 @@ fn next(rig: &mut Rig) -> bool {
                 return false;
             }
             rig.set("_strip_begun", &false.to_variant());
-            rig.call("_build_dress", &vslice![rig.get("_arms")]);
+            dress::dress(rig);
             3
         }
         3 => {
@@ -196,7 +197,7 @@ fn next(rig: &mut Rig) -> bool {
                 && !figure.get("_skeleton").is_nil()
                 && !figure.get("_mesh").is_nil()
             {
-                rig.call("_make_hands", &vslice![figure]);
+                dress::hands(rig, &figure);
             }
             4
         }
