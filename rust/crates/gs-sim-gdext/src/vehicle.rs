@@ -1,10 +1,11 @@
 //! `GSSimVehicles` and `GSSimVehicleRig`: every stock gs-vehicle vehicle's steering, engine, brakes or hover springs in
 //! one call a tick. `GSSimVehicleBreakage`: what one vehicle's body felt and what its damaged wheels do to it.
 //!
-//! The arithmetic is gs-sim-vehicle's. A script that overrides a step keeps its vehicle on the GDScript path, and what
-//! a hit or a landing breaks stays script: it is handed back.
+//! The arithmetic is gs-sim-vehicle's. A hit or landing updates the damage model and its physical parts together.
 //! `GSSimVehicleCraft`: the tracked, bike, boat, jet and helicopter chassis' arithmetic and ray loops, and turret traverse.
 
+mod breakage;
+mod damage;
 pub(crate) mod wheeled;
 use std::cell::OnceCell;
 

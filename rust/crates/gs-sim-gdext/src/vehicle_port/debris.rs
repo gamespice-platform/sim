@@ -118,3 +118,91 @@ impl INode for GSSimVehicleDebrisTicker {
         pieces.bind_mut().step(delta, lifetime, fade);
     }
 }
+
+pub(crate) fn throw(
+    host: &mut Gd<Object>,
+    mut node: Gd<Node3D>,
+    velocity: Vector3,
+    spin: Vector3,
+    mass: f64,
+) {
+    use crate::game_frame::num;
+    use godot::classes::{ArrayMesh, BoxShape3D, MeshInstance3D};
+    static DEBRIS: crate::stock::Stock = crate::stock::Stock::new(
+        "gs_vehicle_debris.gd",
+        &["throw", "_body", "_bounds", "_add_box", "_keep"],
+    );
+    if !DEBRIS.extends(host) || DEBRIS.own(host) != 0 {
+        host.call("throw", &vslice![node, velocity, spin, mass]);
+        return;
+    }
+    let Ok(mut pool) = host.get("_pieces").try_to::<Gd<GSSimVehicleDebris>>() else {
+        return;
+    };
+    let Ok(mut root) = host.clone().try_cast::<Node3D>() else {
+        return;
+    };
+    if !root.is_inside_tree() {
+        return;
+    }
+    let transform = node.get_global_transform();
+    let inverse = transform.affine_inverse();
+    let mut stack = vec![node.clone().upcast::<Node>()];
+    let mut bounds: Option<Aabb> = None;
+    while let Some(child) = stack.pop() {
+        stack.extend(child.get_children().iter_shared());
+        let Ok(mesh) = child.try_cast::<MeshInstance3D>() else {
+            continue;
+        };
+        let Some(resource) = mesh.get_mesh() else {
+            continue;
+        };
+        let custom = resource
+            .clone()
+            .try_cast::<ArrayMesh>()
+            .ok()
+            .map(|m| m.get_custom_aabb())
+            .filter(|b| b.has_volume());
+        let own = custom.unwrap_or_else(|| resource.get_aabb());
+        let local = if mesh.is_inside_tree() {
+            (inverse * mesh.get_global_transform()) * own
+        } else {
+            own
+        };
+        bounds = Some(bounds.map_or(local, |old| old.merge(local)));
+    }
+    let bounds = bounds.unwrap_or_else(|| Aabb::new(Vector3::ONE * (-0.2), Vector3::ONE * 0.4));
+    let center = transform * bounds.center();
+    let count = host.get("thrown_count").to::<i64>();
+    let mut body = RigidBody3D::new_alloc();
+    body.set_name(&format!("Debris{count}"));
+    body.set_mass(mass.max(num(host, "min_mass")) as f32);
+    body.set_collision_layer(host.get("collision_layer").to());
+    body.set_collision_mask(host.get("collision_mask").to());
+    body.set_linear_velocity(velocity);
+    body.set_angular_velocity(spin);
+    body.set("continuous_cd", &(velocity.length() > 15.0).to_variant());
+    host.set("thrown_count", &(count + 1).to_variant());
+    root.add_child(&body);
+    body.set_global_transform(Transform3D::new(Basis::IDENTITY, center));
+    if let Some(mut parent) = node.get_parent() {
+        parent.remove_child(&node);
+    }
+    node.set("owner", &Variant::nil());
+    body.add_child(&node);
+    node.set_visible(true);
+    node.set_global_transform(transform);
+    let mut collider = CollisionShape3D::new_alloc();
+    let mut shape = BoxShape3D::new_gd();
+    let size = bounds.size * transform.basis.get_scale().abs();
+    shape.set_size(Vector3::new(
+        size.x.max(0.08),
+        size.y.max(0.08),
+        size.z.max(0.08),
+    ));
+    collider.set_shape(&shape);
+    body.add_child(&collider);
+    collider.set_global_basis(transform.basis.orthonormalized());
+    collider.set_global_position(center);
+    pool.bind_mut().keep(body, host.get("budget").to());
+}
