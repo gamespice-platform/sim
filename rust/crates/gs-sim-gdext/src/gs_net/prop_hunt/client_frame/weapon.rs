@@ -278,6 +278,15 @@ fn sound(host: &Obj, at: Vector3, kind: i64) {
 }
 #[godot_api(secondary)]
 impl GSSimPhClient {
+    /// The server's count for the local gun (`magazine`, `reserve`, `slot`, `busy`); empty without one.
+    #[func]
+    fn server_count(&mut self) -> VarDictionary {
+        let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        count(&mut host).map_or_else(VarDictionary::new, |(magazine, reserve, slot, busy)| {
+            vdict! { "magazine": magazine, "reserve": reserve, "slot": slot, "busy": busy }
+        })
+    }
     #[func]
     fn correct_drawn(&mut self) -> bool {
         let mut host = self.to_gd().upcast::<Object>();

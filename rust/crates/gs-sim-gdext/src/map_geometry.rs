@@ -318,6 +318,13 @@ impl crate::map_volumes::GSSimMapVolumes {
     fn touches_segment(volume: Obj, from: Vector3, span: Vector3) -> bool {
         segment(&volume, from, span)
     }
+    /// Whether a volume node acts now: its entity is alive and enabled, or it does not start disabled.
+    #[func]
+    fn is_active(node: Obj) -> bool {
+        node.get("volume")
+            .try_to::<Obj>()
+            .is_ok_and(|volume| active(&node, &volume))
+    }
     #[func]
     fn active_boxes(&mut self, owner: Obj, kind: GString) -> Array<Aabb> {
         self.boxes(&owner, &kind.to_string())
