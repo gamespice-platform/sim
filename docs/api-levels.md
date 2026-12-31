@@ -944,3 +944,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 939 | Resolve network cluster visibility and command layouts in Rust. |
 | 940 | Read typed settings, clamps and first-person body preferences in Rust. |
 | 941 | Resolve Zombie Zone supply, rescue, horde and ambush box reactions in Rust. |
+| 942 | Apply native snapshot deltas, latency cvars and clock thresholds. |

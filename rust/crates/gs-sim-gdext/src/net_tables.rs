@@ -1,6 +1,7 @@
 //! `GSSimNetTables`: what the tick and the snapshot ask of gs-net's own tables, the entity registry, the settings and
 //! the per-peer budget. The tables stay on the script objects; a list that went stale is rebuilt there, once a change.
 
+mod snapshots;
 use crate::game_frame::{float, num, obj};
 use crate::net_glue::{at, empty_like, flag, int, len, prop, whole};
 use crate::stock::Stock;

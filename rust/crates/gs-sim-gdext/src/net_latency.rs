@@ -67,8 +67,55 @@ impl GSSimNetLatency {
 #[class(base = RefCounted, init)]
 pub struct GSSimNetLatencyHost {}
 
+fn flush(latency: &mut Gd<Object>) {
+    let Some(held) = queue(latency) else { return };
+    latency.set("_queue", &VarArray::new().to_variant());
+    for row in held.iter_shared() {
+        if let Ok(row) = row.try_to::<VarArray>()
+            && let Some(action) = row.get(1).and_then(|v| v.try_to::<Callable>().ok())
+        {
+            action.call(&[]);
+        }
+    }
+}
+fn cvar(latency: &mut Gd<Object>, name: &GString, value: &GString) -> bool {
+    let Ok(value) = value.to_string().parse::<f64>() else {
+        return false;
+    };
+    match name.to_string().as_str() {
+        "cl_latency_baseline" => latency.set("requested", &value.to_variant()),
+        "sv_allow_client_latency" => latency.set("allowed", &(value != 0.).to_variant()),
+        _ => return false,
+    }
+    true
+}
 #[godot_api]
 impl GSSimNetLatencyHost {
+    #[func(gd_self)]
+    fn set_cvar(this: Gd<Self>, cvar_name: GString, value: GString) -> bool {
+        cvar(&mut this.upcast(), &cvar_name, &value)
+    }
+    #[func(gd_self)]
+    fn _on_replicated(this: Gd<Self>, cvar_name: GString, value: GString) {
+        cvar(&mut this.upcast(), &cvar_name, &value);
+    }
+    #[func(gd_self)]
+    fn _refresh(this: Gd<Self>) {
+        let mut latency = this.upcast::<Object>();
+        let effective = if latency.get("allowed").booleanize() {
+            num(&latency, "requested")
+        } else {
+            0.
+        };
+        if effective == num(&latency, "_effective") {
+            return;
+        }
+        latency.set("_effective", &effective.to_variant());
+        if effective == 0. {
+            flush(&mut latency)
+        }
+        latency.emit_signal("changed", vslice![effective]);
+    }
     #[func(gd_self)]
     fn effective(this: Gd<Self>) -> f64 {
         num(&this.upcast(), "_effective")
@@ -101,17 +148,6 @@ impl GSSimNetLatencyHost {
 
     #[func(gd_self)]
     fn _flush(this: Gd<Self>) {
-        let mut latency = this.upcast::<Object>();
-        let Some(held) = queue(&latency) else {
-            return;
-        };
-        latency.set("_queue", &VarArray::new().to_variant());
-        for row in held.iter_shared() {
-            if let Ok(row) = row.try_to::<VarArray>()
-                && let Some(action) = row.get(1).and_then(|v| v.try_to::<Callable>().ok())
-            {
-                action.call(&[]);
-            }
-        }
+        flush(&mut this.upcast());
     }
 }

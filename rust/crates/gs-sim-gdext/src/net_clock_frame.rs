@@ -473,8 +473,51 @@ fn jitter(clock: &Gd<Object>) -> f64 {
     number(clock, "_jitter_ms").max(number(clock, "_arrival_jitter_ms"))
 }
 
+fn margin(clock: &Gd<Object>) -> i64 {
+    let mut margin = int(&clock.get("input_margin_ticks"));
+    if clock.get("adaptive_margin").booleanize() {
+        let ticks = (jitter(clock) / 1000. * number(clock, "tick_rate") * number(clock, "_pace"))
+            .ceil() as i64;
+        margin = margin.max(ticks + 1)
+    }
+    margin
+}
+
 #[godot_api]
 impl GSSimNetClockHost {
+    #[func(gd_self)]
+    fn catch_up_threshold_ticks(this: Gd<Self>) -> i64 {
+        margin(&this.upcast()).max(1)
+    }
+    #[func(gd_self)]
+    fn snap_threshold_ticks(this: Gd<Self>) -> i64 {
+        int(&this.upcast::<Object>().get("tick_rate")).max(1)
+    }
+    #[func(gd_self)]
+    fn _target_lead(this: Gd<Self>) -> i64 {
+        let clock = this.upcast::<Object>();
+        one_way(&clock) + margin(&clock)
+    }
+    #[func(gd_self)]
+    fn rtt_rejected(this: Gd<Self>) -> i64 {
+        int(&this.upcast::<Object>().get("_rtt_rejected"))
+    }
+    #[func(gd_self)]
+    fn drift_percent(this: Gd<Self>) -> f64 {
+        (number(&this.upcast(), "_drift_scale") - 1.) * 100.
+    }
+    #[func(gd_self)]
+    fn is_native(this: Gd<Self>) -> bool {
+        this.upcast::<Object>().get("_native").booleanize()
+    }
+    #[func(gd_self)]
+    fn stall_count(this: Gd<Self>) -> i64 {
+        this.upcast::<Object>()
+            .get("_native")
+            .try_to::<Gd<GSSimNetClock>>()
+            .ok()
+            .map_or(0, |core| core.bind().stall_count())
+    }
     #[func(gd_self)]
     fn advance(this: Gd<Self>, delta: f64, #[opt(default = 8)] max_ticks: i64) -> i64 {
         let clock = this.upcast::<Object>();

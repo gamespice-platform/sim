@@ -198,7 +198,7 @@ impl GSSimNetClock {
 
     /// Stalls remembered for the round trips measured across them.
     #[func]
-    fn stall_count(&self) -> i64 {
+    pub(crate) fn stall_count(&self) -> i64 {
         crate::calls::hit("GSSimNetClock.stall_count");
         self.clock.stalls().count() as i64
     }
