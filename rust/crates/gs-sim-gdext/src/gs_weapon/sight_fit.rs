@@ -557,7 +557,8 @@ fn red(rules: &mut Obj, id: &StringName, zee: bool) -> VarDictionary {
     }
     row
 }
-fn aperture(
+/// The hole along the aim hold: its cone, the red dot's row, and whether a red dot is drawn in it.
+fn opening(
     art: &Obj,
     rules: Option<Obj>,
     roots: &VarArray,
@@ -565,7 +566,7 @@ fn aperture(
     aim: Transform3D,
     line: &VarDictionary,
     zee: bool,
-) -> Option<Model> {
+) -> Option<(VarDictionary, VarDictionary, bool)> {
     let fitted = !zee && line.get("fitted").is_some_and(|v| v.booleanize());
     if !art.get("aim_enabled").booleanize() || art.get("aim_scoped").booleanize() && !fitted {
         return None;
@@ -636,9 +637,22 @@ fn aperture(
     if !through {
         cone = super::cut::front(cone, &weapon, holder, 0.55);
     }
-    cone.set("red", is_red && !fitted);
+    let dot = is_red && !fitted;
+    cone.set("red", dot);
+    Some((cone, red, dot))
+}
+fn aperture(
+    art: &Obj,
+    rules: Option<Obj>,
+    roots: &VarArray,
+    holder: &Model,
+    aim: Transform3D,
+    line: &VarDictionary,
+    zee: bool,
+) -> Option<Model> {
+    let (cone, red, dot) = opening(art, rules, roots, holder, aim, line, zee)?;
     let done = super::cut::apply(roots, holder, &cone, zee);
-    if !is_red || fitted {
+    if !dot {
         return None;
     }
     let depth = if done.at("removed").to::<i64>() > 0 {
@@ -798,6 +812,20 @@ impl GSSimRigHooks {
         zee: bool,
     ) -> Option<Model> {
         aperture(&art?, rules, &roots, &holder, aim, &line, zee)
+    }
+    /// The cone `sight_aperture` cuts, or an empty dictionary when it cuts nothing.
+    #[func]
+    fn sight_cone_for(
+        art: Option<Obj>,
+        rules: Option<Obj>,
+        roots: VarArray,
+        holder: Model,
+        aim: Transform3D,
+        line: VarDictionary,
+        zee: bool,
+    ) -> VarDictionary {
+        art.and_then(|art| opening(&art, rules, &roots, &holder, aim, &line, zee))
+            .map_or_else(VarDictionary::new, |(cone, _, _)| cone)
     }
     #[func]
     fn fit_sight(

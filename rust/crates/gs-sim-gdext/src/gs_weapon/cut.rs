@@ -2,7 +2,7 @@
 use super::{aw_dress, rig_hooks::GSSimRigHooks};
 use godot::classes::{
     ArrayMesh, Mesh, MeshInstance3D, Script,
-    mesh::{ArrayType, PrimitiveType},
+    mesh::{ArrayFormat, ArrayType, PrimitiveType},
 };
 use godot::prelude::*;
 type Model = Gd<Node3D>;
@@ -273,7 +273,9 @@ fn remade(script: &Gd<Script>, key: &GString, source: &Resource) -> Option<VarDi
     for (i, surface) in row.at(0).to::<VarArray>().iter_shared().enumerate() {
         let surface = surface.to::<VarArray>();
         let primitive = PrimitiveType::from_ord(surface.at(0).to::<i64>() as i32);
-        mesh.add_surface_from_arrays(primitive, &surface.at(1).to::<VarArray>());
+        mesh.add_surface_from_arrays_ex(primitive, &surface.at(1).to::<VarArray>())
+            .flags(ArrayFormat::from_ord(surface.at(2).to::<i64>() as u64))
+            .done();
         plug.add_surface_from_arrays(PrimitiveType::TRIANGLES, &surface.at(3).to::<VarArray>());
         if let Some(material) = source.surface_get_material(i as i32) {
             mesh.surface_set_material(i as i32, &material);
