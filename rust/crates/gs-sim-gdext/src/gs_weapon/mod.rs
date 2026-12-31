@@ -14,6 +14,8 @@ pub(crate) mod aw_hold;
 pub(crate) mod aw_sound;
 pub(crate) mod aw_view;
 mod behaviour;
+#[cfg(feature = "world_hold")]
+mod belt;
 mod bridge;
 #[cfg(feature = "weapon")]
 pub(crate) mod bullet_bridge;
@@ -33,6 +35,8 @@ pub(crate) mod grenade_effects;
 mod hand_cache;
 #[cfg(feature = "world_hold")]
 pub(crate) mod hand_model;
+#[cfg(feature = "world_hold")]
+mod hand_setup;
 #[cfg(feature = "world_hold")]
 mod hip;
 pub(crate) mod keys;

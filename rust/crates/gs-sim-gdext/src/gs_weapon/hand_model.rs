@@ -215,7 +215,7 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
     if !zee && AW.own(view) & 2 != 0 {
         return view.call("_equip_head", &vslice![art, reuse]).try_to().ok();
     }
-    view.call("_build_structure", &[]);
+    super::hand_setup::structure(view, zee);
     let Some(art) = art else {
         view.call("clear", &[]);
         return failure(None, zee);
@@ -234,7 +234,7 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
             view.clone().try_cast::<Node3D>().ok()?.get_position().z,
         )
     } else {
-        view.call("fit_lens", &[]).to::<Vector2>()
+        super::hand_setup::lens(view)
     };
     let art = super::hip::sized(&art, rules, lens.y, lens.x, zee)?;
     view.set("_art", &art.to_variant());
@@ -280,7 +280,7 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
     if zee {
         ensure(&weapon, &art);
     } else {
-        view.call("_drop_parts", &vslice![art]);
+        super::hand_setup::drop_parts(view, &art);
         bind_pin(view, &art);
     }
     let mut holder = view.get("_holder").to::<Model>();
@@ -289,7 +289,7 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
     success(weapon.to_variant())
 }
 
-fn zee_model(view: &Obj, path: &Variant) -> Option<Model> {
+pub(super) fn zee_model(view: &Obj, path: &Variant) -> Option<Model> {
     let mut provider = view.get("art_provider").try_to::<Obj>().ok()?;
     if !PROVIDER.extends(&provider) || PROVIDER.own(&provider) & 4 != 0 {
         return provider.call("instantiate", &[path.clone()]).try_to().ok();
@@ -307,25 +307,6 @@ fn ensure(weapon: &Model, art: &Obj) {
 fn retry(view: &Obj, art: &Obj) {
     if let Some(mut late) = script(ZEE_LATE) {
         late.call("again", &vslice![view, art]);
-    }
-}
-
-fn magazine(view: &mut Obj, art: &Obj, zee: bool) {
-    let path = art.get("magazine_path");
-    let part = art.get("magazine_part");
-    if path.to::<GString>().is_empty() && part.to::<StringName>().is_empty() {
-        return;
-    }
-    let at = art.clone().call("magazine_transform", &[]);
-    let item = if !path.to::<GString>().is_empty() {
-        view.call("_add_part", &[path, at])
-    } else {
-        let piece = super::prop::build(part.to(), zee).to_variant();
-        view.call("_add_built", &[piece, at])
-    };
-    view.set("_magazine", &item);
-    if zee && let Ok(mut node) = item.try_to::<Model>() {
-        node.set_visible(view.call("_magazine_at_rest", &[]).booleanize());
     }
 }
 
@@ -371,7 +352,7 @@ fn model_stage(view: &mut Obj, art: &Obj, zee: bool) {
         );
         view.set("_dressed", &state.to_variant());
         view.set("_worn_key", &GString::new().to_variant());
-        view.call("_forget_mesh_walks", &[]);
+        super::hand_setup::forget(view);
         view.call("_show_own_scope", &[]);
     }
     let muzzle = if zee {
@@ -380,14 +361,14 @@ fn model_stage(view: &mut Obj, art: &Obj, zee: bool) {
         aw_dress::measure(view, art)
     };
     view.set("_muzzle", &muzzle.to_variant());
-    view.call("_build_belt", &vslice![art]);
+    super::belt::build(view, art, zee);
 }
 
 fn complete(view: &mut Obj, art: &Obj, zee: bool) {
     if zee {
         model_stage(view, art, true);
         super::sight_fit::sight(view, art, true);
-        magazine(view, art, true);
+        super::hand_setup::magazine(view, art, true);
         add_art(view, art, true, false);
         view.call("_reach_for", &vslice![art]);
     } else if !view.get("_reused").booleanize() {
@@ -408,7 +389,7 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
                 3 => {
                     super::sight_fit::cut(view, art, false);
                 }
-                4 => magazine(view, art, false),
+                4 => super::hand_setup::magazine(view, art, false),
                 8 => {
                     view.call("_reach_for", &vslice![art]);
                 }
@@ -428,7 +409,7 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
 fn stock(view: &mut Obj, art: Option<Obj>, zee: bool) -> Option<Obj> {
     if !zee {
         view.set("_late_art", &Variant::nil());
-        view.call("_forget_mesh_walks", &[]);
+        super::hand_setup::forget(view);
     }
     let head = first(view, art.clone(), true, zee)?;
     let ok = head.get("ok").booleanize();

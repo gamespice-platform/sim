@@ -230,7 +230,7 @@ impl GSSimViewPull {
 
     /// Forgets the kept mesh lists: a new weapon, or one dressed again.
     #[func]
-    fn forget(&mut self) {
+    pub(crate) fn forget(&mut self) {
         crate::calls::hit("GSSimViewPull.forget");
         self.walks.clear();
     }
