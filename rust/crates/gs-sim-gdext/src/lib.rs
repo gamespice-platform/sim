@@ -353,6 +353,7 @@ mod hud_piece;
 mod hud_views;
 mod hud_widgets;
 mod icon_sheet;
+mod inventory_runtime;
 mod input_gates;
 mod menu;
 mod movement_modifiers;
