@@ -7,7 +7,6 @@ type Model = Gd<Node3D>;
 type Obj = Gd<Object>;
 const ART: &str = "res://addons/fc_weapons/art/aw_attachment_art.gd";
 const SOCKETS: &str = "res://addons/fc_weapons/art/aw_attachment_sockets.gd";
-const LASER: &str = "res://addons/fc_weapons/view/aw_laser_sight.gd";
 const CACHE: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
 static VIEW: Stock = Stock::new(
     "aw_view_model.gd",
@@ -264,9 +263,8 @@ fn line(
 
 fn decorate(part: &mut Model, row: &VarDictionary) {
     super::optic::decorate(part, row);
-    if let Some(beam) = row.get("beam")
-        && let Some(mut script) = script(LASER)
-        && let Ok(laser) = script.call("make", &[beam]).try_to::<Gd<Node>>()
+    if let Some(beam) = row.get("beam").and_then(|v| v.try_to::<Vector3>().ok())
+        && let Some(laser) = crate::weapon_fx::laser::GSSimLaserSight::create(beam)
     {
         part.add_child(&laser);
     }

@@ -133,6 +133,14 @@ mod held {
 
     #[godot_api]
     impl INode3D for GSSimAwLaserNode {
+        fn enter_tree(&mut self) {
+            let mut node = self.to_gd().upcast::<Node3D>();
+            let _free = self.base_mut();
+            crate::weapon_fx::laser::enter(&mut node);
+        }
+        fn ready(&mut self) {
+            self.to_gd().call_deferred("mount_laser", &[]);
+        }
         fn process(&mut self, _delta: f64) {
             let node = self.to_gd().upcast::<Node3D>();
             let _free = self.base_mut();
@@ -148,6 +156,13 @@ mod held {
         }
     }
 
+    #[godot_api]
+    impl GSSimAwLaserNode {
+        #[func(gd_self)]
+        fn mount_laser(this: Gd<Self>) {
+            crate::weapon_fx::laser::mount(&mut this.upcast(), false)
+        }
+    }
     #[derive(GodotClass)]
     #[class(base = Node3D, init)]
     pub struct GSSimAwChargeNode {

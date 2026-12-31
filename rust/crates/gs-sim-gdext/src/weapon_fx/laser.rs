@@ -5,6 +5,155 @@ use godot::classes::{Camera3D, MeshInstance3D, Node3D, PhysicsRayQueryParameters
 use godot::prelude::*;
 
 use crate::names::{names, read, write};
+use crate::stock::Stock;
+use godot::classes::{
+    ArrayMesh, Gradient, GradientTexture2D, Mesh, QuadMesh, Script, StandardMaterial3D,
+    mesh::{ArrayType, PrimitiveType},
+};
+const LASER: &str = "res://addons/fc_weapons/view/aw_laser_sight.gd";
+static FIRST: Stock = Stock::new("aw_view_model.gd", &[]);
+static HOOKS: Stock = Stock::new("aw_laser_sight.gd", &["build", "_part_layers"]);
+fn glow(dot: bool) -> Gd<StandardMaterial3D> {
+    let mut material = StandardMaterial3D::new_gd();
+    material.set("shading_mode", &0i64.to_variant());
+    material.set("transparency", &1i64.to_variant());
+    material.set("blend_mode", &1i64.to_variant());
+    material.set("cull_mode", &2i64.to_variant());
+    material.set("disable_receive_shadows", &true.to_variant());
+    if dot {
+        let mut ramp = Gradient::new_gd();
+        ramp.set_color(0, Color::WHITE);
+        ramp.set_color(1, Color::from_rgba(1., 0., 0., 0.));
+        ramp.add_point(0.25, Color::from_rgba(1., 0.6, 0.5, 0.95));
+        ramp.add_point(0.6, Color::from_rgba(1., 0.2, 0.1, 0.35));
+        let mut texture = GradientTexture2D::new_gd();
+        texture.set("gradient", &ramp.to_variant());
+        texture.set("fill", &1i64.to_variant());
+        texture.set("fill_from", &Vector2::new(0.5, 0.5).to_variant());
+        texture.set("fill_to", &Vector2::new(1., 0.5).to_variant());
+        texture.set("width", &64i64.to_variant());
+        texture.set("height", &64i64.to_variant());
+        material.set_albedo(Color::from_rgb(3.0, 0.1, 0.05));
+        material.set("albedo_texture", &texture.to_variant());
+    } else {
+        material.set_albedo(Color::from_rgb(4.0, 0.12, 0.06));
+        material.set("vertex_color_use_as_albedo", &true.to_variant());
+    }
+    material
+}
+fn beam() -> Gd<ArrayMesh> {
+    let mut vertices = PackedVector3Array::new();
+    let mut colours = PackedColorArray::new();
+    let near = Color::from_rgba(1., 1., 1., 0.9);
+    let far = Color::from_rgba(1., 1., 1., 0.3);
+    for across in [Vector3::RIGHT, Vector3::UP] {
+        for p in [
+            -across,
+            across,
+            across + Vector3::FORWARD,
+            -across,
+            across + Vector3::FORWARD,
+            -across + Vector3::FORWARD,
+        ] {
+            vertices.push(p);
+        }
+        for c in [near, near, far, near, far, far] {
+            colours.push(c);
+        }
+    }
+    let mut arrays = VarArray::new();
+    arrays.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
+    arrays.set(ArrayType::VERTEX.ord() as usize, &vertices.to_variant());
+    arrays.set(ArrayType::COLOR.ord() as usize, &colours.to_variant());
+    let mut mesh = ArrayMesh::new_gd();
+    mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &arrays);
+    mesh
+}
+fn shared() -> Option<Gd<Script>> {
+    let mut script = godot::tools::try_load::<Script>(LASER).ok()?;
+    if script.get("_beam_mesh").is_nil() {
+        let mut dot = QuadMesh::new_gd();
+        dot.set_size(Vector2::ONE);
+        script.set("_beam_mesh", &beam().to_variant());
+        script.set("_beam_material", &glow(false).to_variant());
+        script.set("_dot_mesh", &dot.to_variant());
+        script.set("_dot_material", &glow(true).to_variant());
+    }
+    Some(script)
+}
+pub(crate) fn enter(node: &mut Gd<Node3D>) {
+    let mut parent = node.get_parent();
+    let mut first = false;
+    let mut camera = None;
+    while let Some(up) = parent {
+        parent = up.get_parent();
+        if FIRST.extends(&up) {
+            first = true;
+            camera = parent.and_then(|node| node.try_cast::<Camera3D>().ok());
+            break;
+        }
+    }
+    node.set("_first_person", &first.to_variant());
+    node.set("_camera", &camera.to_variant());
+}
+fn hang(node: &mut Gd<Node3D>, script: &Gd<Script>, layers: u32, dot: bool) -> Gd<MeshInstance3D> {
+    let (name, mesh, material) = if dot {
+        ("Dot", "_dot_mesh", "_dot_material")
+    } else {
+        ("Beam", "_beam_mesh", "_beam_material")
+    };
+    let mut part = MeshInstance3D::new_alloc();
+    part.set_name(name);
+    part.set_mesh(&script.get(mesh).to::<Gd<Mesh>>());
+    part.set("material_override", &script.get(material));
+    part.set_as_top_level(true);
+    part.set("cast_shadow", &0i64.to_variant());
+    part.set_layer_mask(layers);
+    part.set("sorting_offset", &100.0f64.to_variant());
+    part.set_visible(false);
+    node.add_child(&part);
+    part
+}
+pub(crate) fn mount(node: &mut Gd<Node3D>, stock: bool) {
+    if !stock && HOOKS.own(node) & 1 != 0 {
+        node.call("build", &[]);
+        return;
+    }
+    if !node.get("_beam").is_nil() {
+        return;
+    }
+    let Some(script) = shared() else { return };
+    let layers = if HOOKS.own(node) & 2 != 0 {
+        node.call("_part_layers", &[]).to::<i64>() as u32
+    } else {
+        node.get_parent()
+            .and_then(|p| {
+                p.find_children_ex("*")
+                    .type_("MeshInstance3D")
+                    .owned(false)
+                    .done()
+                    .get(0)
+            })
+            .and_then(|m| m.try_cast::<MeshInstance3D>().ok())
+            .map_or(1, |m| m.get_layer_mask())
+    };
+    let world = if node.get("_first_person").booleanize() {
+        node.get("world_layers").to::<i64>() as u32
+    } else {
+        layers
+    };
+    let beam = hang(node, &script, layers, false);
+    let dot = hang(node, &script, world, true);
+    node.set("_beam", &beam.to_variant());
+    node.set("_dot", &dot.to_variant());
+    let mut ray = PhysicsRayQueryParameters3D::new_gd();
+    ray.set_collision_mask(node.get("mask").to::<i64>() as u32);
+    ray.set_collide_with_areas(false);
+    ray.set_hit_from_inside(false);
+    if let Ok(mut drawn) = node.get("_drawn").try_to::<Gd<GSSimLaserSight>>() {
+        drawn.bind_mut().hold(beam, dot, ray);
+    }
+}
 
 names!(LaserNames {
     reach,
@@ -29,6 +178,18 @@ pub struct GSSimLaserSight {
 
 #[godot_api]
 impl GSSimLaserSight {
+    #[func]
+    pub(crate) fn create(at: Vector3) -> Option<Gd<Node3D>> {
+        let mut script = godot::tools::try_load::<Script>(LASER).ok()?;
+        let mut laser = script.call("new", &[]).try_to::<Gd<Node3D>>().ok()?;
+        laser.set_name("LaserSight");
+        laser.set_position(at);
+        Some(laser)
+    }
+    #[func]
+    fn build_node(mut node: Gd<Node3D>) {
+        mount(&mut node, true)
+    }
     #[func]
     fn hold(
         &mut self,
