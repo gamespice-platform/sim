@@ -181,6 +181,52 @@ impl GSSimSurfProbe {
         crate::calls::hit("GSSimSurfProbe.is_surfing");
         self.surfing(&body, probe, mask, min_normal_y, max_normal_y)
     }
+
+    /// The probe `rules` (a `GSAudioSurfRules`) shares with whoever asks it, made once; null when their class answers
+    /// `is_surfing` itself.
+    #[func]
+    fn of_rules(mut rules: Gd<Object>) -> Option<Gd<GSSimSurfProbe>> {
+        crate::audio_nodes::follow::rules_probe(&mut rules)
+    }
+
+    /// Whether `body` surfs by the numbers of `rules`: what their stock `is_surfing` says.
+    #[func]
+    fn surfs(mut rules: Gd<Object>, body: Gd<Node3D>) -> bool {
+        crate::calls::hit("GSSimSurfProbe.surfs");
+        // Kept on the rules even when their class answers itself and only adds to this.
+        let probe = rules
+            .get("_native")
+            .try_to::<Gd<GSSimSurfProbe>>()
+            .unwrap_or_else(|_| {
+                let made = GSSimSurfProbe::new_gd();
+                rules.set("_native", &made.to_variant());
+                made
+            });
+        let num = |key: &str| crate::game_frame::num(&rules, key);
+        probe.clone().bind_mut().surfing(
+            &body,
+            num("probe"),
+            num("mask") as i64,
+            num("min_normal_y"),
+            num("max_normal_y"),
+        )
+    }
+
+    /// (volume, pitch) of the glide of `rules` at `speed` m/s: what their stock `shape` says.
+    #[func]
+    fn glide(rules: Gd<Object>, speed: f64) -> Vector2 {
+        let num = |key: &str| crate::game_frame::num(&rules, key);
+        let curve = SlideCurve::from_slice(&[
+            num("quiet_speed"),
+            num("full_speed"),
+            num("pitch_low"),
+            num("pitch_high"),
+            num("volume"),
+            1.0,
+        ]);
+        let (level, pitch) = curve.map_or((0.0, 1.0), |c| c.at(speed));
+        Vector2::new(level as f32, pitch as f32)
+    }
 }
 
 /// `GSAudioFootsteps`' and `GSAudioSlide`'s tick: the bodies' state is held here, loaded from the scripts' dictionaries.

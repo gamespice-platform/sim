@@ -1,5 +1,5 @@
 use super::*;
-use crate::audio_nodes::stop;
+use crate::audio_nodes::{GSSimBodyAudioNode, stop};
 use crate::net_glue::int;
 use crate::stock::Stock;
 type Obj = Gd<Object>;
@@ -7,7 +7,6 @@ static SLIDE: Stock = Stock::new(
     "gs_audio_slide.gd",
     &[
         "_on_slide",
-        "_drop_freed",
         "_stop",
         "_out_of_reach",
         "_ride",
@@ -27,18 +26,20 @@ static SOUND: Stock = Stock::new(
     "gs_audio_manager.gd",
     &["shape", "move", "play_at", "_start", "_release"],
 );
+/// The bit of `_shape` in [`hooks`].
+const SHAPE: u32 = 128;
 fn hooks(owner: &Gd<Node>) -> u32 {
     let mut bits = SLIDE.own(owner);
     if SURF.extends(owner) {
         let own = SURF.own(owner);
-        bits = (bits & !(0xf << 5)) | (own << 5);
+        bits = (bits & !(0xf << 4)) | (own << 4);
     }
     bits
 }
 
 pub(super) fn reach(owner: &mut Gd<Node>, manager: Option<&Obj>) -> f64 {
     let custom = hooks(owner);
-    if custom & 512 != 0 {
+    if custom & 256 != 0 {
         return owner.call("reach_squared", &[]).to();
     }
     let reach = num(owner, "reach");
@@ -48,7 +49,7 @@ pub(super) fn reach(owner: &mut Gd<Node>, manager: Option<&Obj>) -> f64 {
     let Some(cat) = manager.and_then(|manager| object(manager, "catalogue")) else {
         return 0.;
     };
-    let ids = if custom & 128 != 0 {
+    let ids = if custom & 64 != 0 {
         owner.call("_sound_ids", &[]).to::<Array<StringName>>()
     } else if SURF.extends(owner) {
         Array::from(&[StringName::from("surf_glide")])
@@ -83,14 +84,8 @@ pub(super) fn reach(owner: &mut Gd<Node>, manager: Option<&Obj>) -> f64 {
     }
 }
 
-pub(crate) fn release(this: &Gd<GSSimAudioSteps>, owner: &mut Gd<Node>) {
-    if !flag(owner, "_native_owns") {
-        return;
-    }
-    if hooks(owner) & 1024 != 0 {
-        owner.call("_native_release", &[]);
-        return;
-    }
+/// Writes the native tick's `last` positions back into the slides' states.
+pub(crate) fn write_last(this: &Gd<GSSimAudioSteps>, owner: &Obj) {
     let keys = owner.get("_native_keys").to::<VarArray>();
     let last = this.bind().slide_last();
     let states = owner.get("_bodies").to::<VarDictionary>();
@@ -99,6 +94,17 @@ pub(crate) fn release(this: &Gd<GSSimAudioSteps>, owner: &mut Gd<Node>) {
             row.call("set", vslice!["last", *pos]);
         }
     }
+}
+
+pub(crate) fn release(this: &Gd<GSSimAudioSteps>, owner: &mut Gd<Node>) {
+    if !flag(owner, "_native_owns") {
+        return;
+    }
+    if hooks(owner) & 512 != 0 {
+        owner.call("_native_release", &[]);
+        return;
+    }
+    write_last(this, &owner.clone().upcast());
     owner.set("_native_owns", &false.to_variant());
     owner.set("_native_keys", &VarArray::new().to_variant());
 }
@@ -123,7 +129,7 @@ fn stopped(owner: &mut Gd<Node>, key: &Variant, st: &Variant, bits: u32) {
 }
 
 fn slide_id(owner: &mut Gd<Node>, surface: &StringName, custom: u32) -> StringName {
-    if custom & 64 != 0 {
+    if custom & 32 != 0 {
         return owner.call("_sound_for", vslice![surface]).to();
     }
     if SURF.extends(owner) {
@@ -180,7 +186,7 @@ fn ride(
     curved: bool,
     custom: u32,
 ) {
-    if custom & 16 != 0 {
+    if custom & 8 != 0 {
         owner.call(
             "_ride",
             vslice![body, st, pos, row[2], curved, row[3], row[4]],
@@ -192,7 +198,7 @@ fn ride(
         .get("surface")
         .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
     if surface == StringName::default() {
-        surface = if custom & 32 != 0 {
+        surface = if custom & 16 != 0 {
             owner.call("surface_under", vslice![body]).to()
         } else if SURF.extends(owner) {
             StringName::from("surf")
@@ -222,10 +228,22 @@ fn ride(
     let (volume, pitch) = if curved {
         (row[3] * loudness, row[4])
     } else {
-        let shaped = owner
-            .call("_shape", vslice![row[2], loudness])
-            .to::<Vector2>();
-        (f64::from(shaped.x), f64::from(shaped.y))
+        // The class's own curve, else its surf rules'.
+        let own = custom & SHAPE != 0;
+        let shaped = if own {
+            owner.call("_shape", vslice![row[2], loudness])
+        } else {
+            object(owner, "rules").map_or_else(Variant::nil, |mut rules| {
+                rules.call("shape", vslice![row[2]])
+            })
+        };
+        let shaped = shaped.try_to::<Vector2>().unwrap_or_default();
+        let level = if own {
+            1.
+        } else {
+            num(owner, "volume") * loudness
+        };
+        (f64::from(shaped.x) * level, f64::from(shaped.y))
     };
     let id = slide_id(owner, &surface, custom);
     let playing = play(&mut manager, id, handle, pos, volume, pitch);
@@ -261,27 +279,23 @@ pub(super) fn change(
         .ok()
         .filter(Gd::is_instance_valid);
     if body.is_none() || code == 0 {
-        if body.is_none() && custom & 2 != 0 {
-            owner.call("_drop_freed", vslice![key]);
-        } else {
-            release(this, owner);
-            if body.is_none() {
-                let handle = int(&st.call("get", vslice!["handle", 0i64]));
-                if handle != 0
-                    && let Some(mut manager) = object(owner, "manager")
-                {
-                    stop(&mut manager, handle);
-                }
+        release(this, owner);
+        if body.is_none() {
+            let handle = int(&st.call("get", vslice!["handle", 0i64]));
+            if handle != 0
+                && let Some(mut manager) = object(owner, "manager")
+            {
+                stop(&mut manager, handle);
             }
-            states.remove(&key);
         }
+        states.remove(&key);
         return false;
     }
     let Some(body) = body else {
         return false;
     };
     match code {
-        1 if custom & 8 != 0 => {
+        1 if custom & 4 != 0 => {
             owner.call("_out_of_reach", vslice![body]);
         }
         1 => {
@@ -294,8 +308,8 @@ pub(super) fn change(
     st.call("get", vslice!["on", false]).booleanize()
 }
 
-#[godot_api]
-impl crate::audio_nodes::GSSimBodyAudioNode {
+#[godot_api(secondary)]
+impl GSSimBodyAudioNode {
     #[func(gd_self)]
     fn reach_squared(this: Gd<Self>) -> f64 {
         let mut owner = this.upcast::<Node>();

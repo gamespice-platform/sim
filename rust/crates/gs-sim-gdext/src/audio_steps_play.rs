@@ -3,12 +3,19 @@
 
 use crate::audio_desk::GSSimAudioDesk;
 use crate::audio_snow_steps::{SnowNow, SnowSteps};
+use crate::stock::Stock;
 use godot::obj::InstanceId;
 use godot::prelude::*;
 use std::collections::HashMap;
 
 /// `steps_tick`'s mark for a landing.
 pub(crate) const LANDING: f64 = -2.0;
+
+/// What a game's own footsteps class may play itself; it is handed the due step instead of the stock sound.
+static PLAY: Stock = Stock::new(
+    "gs_audio_footsteps.gd",
+    &["_step", "_land", "_gear_step", "_on_splash"],
+);
 
 /// What the steps keep from tick to tick.
 #[derive(Default)]
@@ -23,6 +30,8 @@ pub(crate) struct StepPlay {
     owner: Gd<Node>,
     desk: Option<Gd<GSSimAudioDesk>>,
     manager: Option<Gd<Node>>,
+    /// Bit `i` when the owner's class overrides the `i`th of [`PLAY`].
+    hooks: u32,
 }
 
 /// What every row of one tick shares, read once.
@@ -62,6 +71,7 @@ impl StepPlay {
         let manager = owner.get("manager").try_to::<Gd<Node>>().ok();
         Self {
             memory: StepMemory::default(),
+            hooks: PLAY.own(&owner),
             owner,
             desk,
             manager: manager.filter(|m| m.is_instance_valid()),
@@ -99,7 +109,17 @@ impl StepPlay {
 
     /// `rows` is `splash_tick`'s `[key, position, ...]`.
     pub fn splashes(&mut self, rows: &VarArray) {
-        if rows.is_empty() || self.manager.is_none() {
+        if rows.is_empty() {
+            return;
+        }
+        if self.hooks & 8 != 0 {
+            for i in (0..rows.len()).step_by(2) {
+                self.owner
+                    .call("_on_splash", &[rows.at(i), rows.at(i + 1)]);
+            }
+            return;
+        }
+        if self.manager.is_none() {
             return;
         }
         let bodies = self.bodies();
@@ -134,6 +154,9 @@ impl StepPlay {
                 continue;
             };
             let base = if landing { 1.0 } else { raw };
+            if self.own_step(&tick.bodies, &key, base, landing) {
+                continue;
+            }
             let fast = base >= (walk_loudness + 1.0) * 0.5;
             let loudness = base * float(opts.get("loudness"), 1.0);
             let ground = if named {
@@ -143,6 +166,33 @@ impl StepPlay {
             };
             self.step(&tick, &key, &body, &opts, ground, fast, landing, loudness);
         }
+    }
+
+    /// Hands a due step to the owner's own `_land` or `_step`; false when the class has neither.
+    fn own_step(&mut self, bodies: &VarDictionary, key: &Variant, base: f64, landing: bool) -> bool {
+        if self.hooks & 3 == 0 || (self.hooks & 1 == 0 && !landing) {
+            return false;
+        }
+        let state = bodies.get(key).unwrap_or_default();
+        if landing && self.hooks & 2 != 0 {
+            self.owner.call("_land", &[key.clone(), state]);
+            return true;
+        }
+        if self.hooks & 1 == 0 {
+            return false;
+        }
+        self.owner.set("_landing", &landing.to_variant());
+        self.owner
+            .call("_step", &[key.clone(), state, base.to_variant()]);
+        self.owner.set("_landing", &false.to_variant());
+        true
+    }
+
+    /// One step played now by the stock rules, whatever the owner overrides: what an override of `_step` adds to.
+    pub(crate) fn stock_step(&mut self, body: &Gd<Node3D>, loudness: f64, landed: bool, walk: f64) {
+        self.hooks &= !3;
+        let mark = if landed { LANDING } else { loudness };
+        self.steps(&varray![body, mark], false, walk);
     }
 
     /// Takes a dropped body out of the owner's own tables.
@@ -296,6 +346,13 @@ impl StepPlay {
         opts: &VarDictionary,
         (fast, landing, loudness): (bool, bool, f64),
     ) {
+        if self.hooks & 4 != 0 {
+            self.owner.call(
+                "_gear_step",
+                &[key.clone(), opts.to_variant(), loudness.to_variant()],
+            );
+            return;
+        }
         // Kit settles on a walk; it rattles on a landing and on some running steps.
         if !landing {
             if !fast {

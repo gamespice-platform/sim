@@ -65,6 +65,13 @@ impl GroundNames {
         self.metas = metas;
     }
 
+    /// The stock names with only `metas` asked, for a caller that is no node.
+    pub(crate) fn set_stock_metas(&mut self, metas: Vec<StringName>) {
+        self.stock = true;
+        self.lookup = None;
+        self.metas = metas;
+    }
+
     /// Whether the script handed over how a name is read.
     pub fn ready(&self) -> bool {
         self.stock || self.lookup.is_some()

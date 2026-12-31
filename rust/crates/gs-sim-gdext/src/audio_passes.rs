@@ -6,7 +6,7 @@ pub(crate) mod slide;
 pub(crate) mod stock;
 use crate::audio::{GSSimAudioSteps, SLIDE_ROW};
 use crate::audio_desk::GSSimAudioDesk;
-use crate::audio_steps_play::{LANDING, StepPlay, float};
+use crate::audio_steps_play::float;
 use godot::builtin::AnyArray;
 use godot::obj::InstanceId;
 use godot::prelude::*;
@@ -139,11 +139,10 @@ impl GSSimAudioSteps {
         }
     }
 
-    /// One physics tick of `owner` (a `GSAudioFootsteps`) over the loaded bodies. With `plays` every due sound is started
-    /// here; else the script's hooks play them: `_on_splash(body, pos)` and `_on_step(body, loudness, ground, landed)`,
-    /// `ground` null when the script names it.
+    /// One physics tick of `owner` (a `GSAudioFootsteps`) over the loaded bodies. Every due sound is started
+    /// here, or handed to the owner's own `_step`, `_land`, `_gear_step` or `_on_splash`.
     #[func(gd_self)]
-    pub(crate) fn steps_pass(mut this: Gd<Self>, mut owner: Gd<Node>, delta: f64, plays: bool) {
+    pub(crate) fn steps_pass(this: Gd<Self>, owner: Gd<Node>, delta: f64) {
         crate::calls::hit("GSSimAudioSteps.steps_pass");
         let tun = PackedFloat64Array::from([
             num(&owner, "quiet_speed"),
@@ -168,43 +167,8 @@ impl GSSimAudioSteps {
         let hear = manager
             .as_ref()
             .map_or(0.0, |_| num(&owner, "hear_distance"));
-        if plays {
-            let desk =
-                manager.and_then(|m| m.get("play_at_desk").try_to::<Gd<GSSimAudioDesk>>().ok());
-            Self::steps_run(this, owner, desk, delta, tun, hear, surf, args);
-            return;
-        }
-        let play = StepPlay::new(owner.clone(), None);
-        let (water, reach) = play.water();
-        if !water.is_empty() {
-            let splashed = this.bind_mut().splash_tick(water, reach);
-            for i in (0..splashed.len()).step_by(2) {
-                owner.call("_on_splash", &[splashed.at(i), splashed.at(i + 1)]);
-            }
-        }
-        let (listener, probe, mask) = play.ear_and_ground();
-        let rows = this
-            .bind_mut()
-            .steps_tick(delta, tun, listener, hear, surf, args, probe, mask);
-        let named = this.bind().ground.ready();
-        for i in (0..rows.len()).step_by(if named { 3 } else { 2 }) {
-            let (key, loudness) = (rows.at(i), float(rows.get(i + 1), 0.0));
-            #[allow(clippy::float_cmp)]
-            let landed = loudness == LANDING;
-            if loudness < 0.0 && !landed {
-                play.forget(&play.bodies(), &key);
-                continue;
-            }
-            let ground = if named {
-                rows.at(i + 2)
-            } else {
-                Variant::nil()
-            };
-            owner.call(
-                "_on_step",
-                &[key, loudness.to_variant(), ground, landed.to_variant()],
-            );
-        }
+        let desk = manager.and_then(|m| m.get("play_at_desk").try_to::<Gd<GSSimAudioDesk>>().ok());
+        Self::steps_run(this, owner, desk, delta, tun, hear, surf, args);
     }
 }
 

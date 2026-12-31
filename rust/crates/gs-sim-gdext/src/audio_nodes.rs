@@ -143,47 +143,31 @@ fn steps(owner: &mut Gd<Node>, native: &mut Gd<GSSimAudioSteps>, bodies: &VarDic
 }
 
 fn slides(owner: &mut Gd<Node>, native: &mut Gd<GSSimAudioSteps>, bodies: &mut VarDictionary) {
-    static SURF: Stock = Stock::new("gs_audio_surf.gd", &["_native_surfer"]);
-    static SLIDE: Stock = Stock::new("gs_audio_slide.gd", &["_native_surfer", "_drop_freed"]);
-    let surf = SURF.extends(owner);
-    let scripted = if surf {
-        SURF.own(owner) != 0
-    } else {
-        SLIDE.own(owner) & 1 != 0
-    };
+    static SURF: Stock = Stock::new("gs_audio_surf.gd", &["_is_surfer"]);
+    // The stock question about a surfer is answered by the probe; an override of it is asked.
+    let probed = SURF.extends(owner) && SURF.own(owner) == 0;
     let mut keys = VarArray::new();
     let mut last = PackedVector3Array::new();
     let mut on = PackedByteArray::new();
     let mut sliding = VarArray::new();
     let mut surfers = PackedByteArray::new();
     for key in bodies.keys_array().iter_shared() {
-        let Ok(body) = key.try_to::<Gd<Node3D>>() else {
-            if SLIDE.own(owner) & 2 != 0 {
-                owner.call("_drop_freed", std::slice::from_ref(&key));
-            } else {
-                let row = bodies.at(&key);
-                if let Ok(handle) = row.call("get", vslice!["handle", 0i64]).try_to::<i64>()
-                    && handle != 0
-                    && let Some(mut audio) = obj(&owner.clone().upcast(), "manager")
-                {
-                    stop(&mut audio, handle);
-                }
-                bodies.remove(&key);
+        if key.try_to::<Gd<Node3D>>().is_err() {
+            let row = bodies.at(&key);
+            if let Ok(handle) = row.call("get", vslice!["handle", 0i64]).try_to::<i64>()
+                && handle != 0
+                && let Some(mut audio) = obj(&owner.clone().upcast(), "manager")
+            {
+                stop(&mut audio, handle);
             }
+            bodies.remove(&key);
             continue;
-        };
+        }
         let row = bodies.at(&key);
         let probe = row.call("get", vslice!["sliding"]);
-        let surfer = if scripted {
-            owner
-                .call("_native_surfer", vslice![body, probe])
-                .booleanize()
-        } else if surf && owner.get("_stock_question").booleanize() {
-            let call = probe.to::<Callable>();
-            call == Callable::from_object_method(owner, "_is_surfer").bindv(&varray![&key])
-        } else {
-            false
-        };
+        let surfer = probed
+            && probe.to::<Callable>()
+                == Callable::from_object_method(owner, "_is_surfer").bindv(&varray![&key]);
         keys.push(&key);
         last.push(row.call("get", vslice!["last"]).to::<Vector3>());
         on.push(u8::from(row.call("get", vslice!["on", false]).booleanize()));
@@ -202,6 +186,8 @@ pub struct GSSimBodyAudioNode {
     base: Base<Node>,
     #[var(set=set_surf_rules)]
     surf_rules: Option<Gd<RefCounted>>,
+    /// Names the ground for `surface_under()` asked outside the tick.
+    pub(super) asker: Option<Gd<GSSimAudioSteps>>,
 }
 #[godot_api]
 impl GSSimBodyAudioNode {
@@ -251,9 +237,8 @@ impl INode for GSSimBodyAudioNode {
             node.set("_native_owns", &true.to_variant());
         }
         if walking {
-            let play = node.get("_native_plays").booleanize();
             charge("footsteps", || {
-                GSSimAudioSteps::steps_pass(native, node, delta, play)
+                GSSimAudioSteps::steps_pass(native, node, delta)
             });
         } else {
             charge("slide_sounds", || {
