@@ -117,7 +117,7 @@ fn posed(t: &mut Turn, tick: i64, gate: bool, k: &Keys) {
     let Some(ask) = read_callable(&t.a, &k.idle_posture) else {
         return;
     };
-    let Ok(mut ctx) = ask.call(&[]).try_to::<Gd<Object>>() else {
+    let Some(mut ctx) = super::bridge::posture(&ask, false) else {
         return;
     };
     write(&mut ctx, &k.behaviour_tick, tick);
@@ -162,11 +162,7 @@ fn idle_asked(t: &mut Turn, k: &Keys) -> Option<Gd<Object>> {
             (REST_FREE, _) => true,
             // One motion read answers both the stillness and the posture.
             (REST_IF_STILL, Some(split)) => {
-                ctx = split
-                    .call(&[])
-                    .try_to::<Option<Gd<Object>>>()
-                    .ok()
-                    .flatten();
+                ctx = super::bridge::posture(&split, true);
                 if ctx.is_none() {
                     if native {
                         super::spread::take_rest(&mut hand.behaviour);
@@ -177,7 +173,7 @@ fn idle_asked(t: &mut Turn, k: &Keys) -> Option<Gd<Object>> {
                 ctx.is_none()
             }
             (REST_IF_STILL, None) if native => {
-                let still = still.call(&[]).booleanize();
+                let still = super::bridge::still(&still);
                 if still {
                     super::spread::take_rest(&mut hand.behaviour);
                 }
@@ -199,7 +195,7 @@ fn idle_asked(t: &mut Turn, k: &Keys) -> Option<Gd<Object>> {
     if ctx.is_none()
         && let Some(ask) = read_callable(&t.a, &k.idle_posture)
     {
-        ctx = ask.call(&[]).try_to::<Option<Gd<Object>>>().ok().flatten();
+        ctx = super::bridge::posture(&ask, false);
     }
     behaviour::tick(&mut hand.behaviour, ctx, None);
     PHASES.lap(4, &mut lap);
