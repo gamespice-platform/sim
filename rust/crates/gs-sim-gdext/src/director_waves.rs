@@ -14,13 +14,15 @@ const CLOCK: i64 = 2;
 /// `GSNpcDirectorWaves.Stage`.
 const QUIET: i64 = 1;
 pub(crate) const HORDE: i64 = 2;
+const DONE: i64 = 3;
 
 names! {
     Keys {
         style, stage, index, budget, sent, elapsed, stage_elapsed, since_last_sent, living = "alive", players, spec,
         release, release_base, release_growth, growth, growth_accel, first_quiet_seconds, quiet_seconds, horde_seconds,
         overtime_seconds, straggler_count, straggler_seconds, owed = "_owed", quiet_own = "_quiet_own",
-        first_pending = "_first_quiet_pending", start = "_start_horde", end = "_end_horde", tick, take, strength
+        first_pending = "_first_quiet_pending", start = "_start_horde", end = "_end_horde", tick, take, strength,
+        twilight_seconds
     }
 }
 
@@ -192,5 +194,67 @@ impl GSSimDirectorWaves {
     fn tick(waves: Gd<Object>, delta: f64, living: i64, players: i64) {
         crate::calls::hit("GSSimDirectorWaves.tick");
         KEYS.with(|k| advance(k, waves, delta, living.max(0), players.max(1)));
+    }
+
+    /// `GSNpcDirectorWaves.seconds_left`: until the stage ends, -1 when something other than time ends it.
+    #[func]
+    fn seconds_left(waves: Gd<Object>) -> f64 {
+        crate::calls::hit("GSSimDirectorWaves.seconds_left");
+        KEYS.with(|k| {
+            let length = match read::<i64>(&waves, &k.stage) {
+                QUIET => quiet_length(k, &waves),
+                HORDE => {
+                    let length = read::<f64>(&waves, &k.horde_seconds);
+                    let style = read::<i64>(&waves, &k.style);
+                    if style == ROUNDS || (style == CLOCK && length <= 0.0) {
+                        return -1.0;
+                    }
+                    length
+                }
+                _ => return -1.0,
+            };
+            (length - read::<f64>(&waves, &k.stage_elapsed)).max(0.0)
+        })
+    }
+
+    /// `GSNpcDirectorWaves.remaining`: what is left of a wave, owed and alive; -1 in the styles without one.
+    #[func]
+    fn remaining(waves: Gd<Object>) -> i64 {
+        crate::calls::hit("GSSimDirectorWaves.remaining");
+        KEYS.with(|k| {
+            if read::<i64>(&waves, &k.style) != ROUNDS {
+                return -1;
+            }
+            if read::<i64>(&waves, &k.stage) != HORDE {
+                return 0;
+            }
+            let owed = read::<i64>(&waves, &k.budget) - read::<i64>(&waves, &k.sent);
+            owed.max(0) + read::<i64>(&waves, &k.living)
+        })
+    }
+
+    /// `GSNpcDirectorWaves.daylight`: 0 (night) to 1 over a cycle, ramped through dawn and dusk; -1 in the others.
+    #[func]
+    fn daylight(waves: Gd<Object>) -> f64 {
+        crate::calls::hit("GSSimDirectorWaves.daylight");
+        KEYS.with(|k| {
+            if read::<i64>(&waves, &k.style) != CYCLE {
+                return -1.0;
+            }
+            match read::<i64>(&waves, &k.stage) {
+                QUIET => {}
+                DONE => return 1.0,
+                _ => return 0.0,
+            }
+            let length = quiet_length(k, &waves);
+            let ramp = read::<f64>(&waves, &k.twilight_seconds).min(length * 0.5);
+            if ramp <= 0.0 {
+                return 1.0;
+            }
+            let lasted = read::<f64>(&waves, &k.stage_elapsed);
+            (lasted / ramp)
+                .min((length - lasted) / ramp)
+                .clamp(0.0, 1.0)
+        })
     }
 }
