@@ -74,6 +74,8 @@ pub(crate) mod game;
 pub(crate) mod hands;
 mod harm;
 mod held;
+#[cfg(all(feature = "zones", feature = "ragdoll"))]
+mod hooks;
 mod hud;
 #[cfg(feature = "net_bits")]
 pub(crate) mod hulls;

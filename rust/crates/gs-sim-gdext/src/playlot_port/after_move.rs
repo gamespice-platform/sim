@@ -40,8 +40,8 @@ const TOY_CARRY: u32 = 2 | 4;
 /// What the after-move reads of a `GSFpsState`, off its packed columns.
 pub(crate) struct Feet {
     pub(crate) at: Vector3,
-    velocity: Vector3,
-    mode: i64,
+    pub(crate) velocity: Vector3,
+    pub(crate) mode: i64,
     pub(crate) ground: i64,
 }
 
