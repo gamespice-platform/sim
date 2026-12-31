@@ -75,6 +75,28 @@ impl GSSimHungryMaps {
         report(&this.upcast())
     }
 
+    /// How many are playing, by `player_count_fn`: an open ballot asks every tick.
+    #[func(gd_self)]
+    fn _player_count(this: Gd<Self>) -> i64 {
+        let maps: Obj = this.upcast();
+        maps.get("player_count_fn")
+            .try_to::<Callable>()
+            .ok()
+            .filter(|count| count.is_valid())
+            .and_then(|count| count.call(&[]).try_to_relaxed::<i64>().ok())
+            .unwrap_or_default()
+    }
+
+    /// The people in the module's world, its bots left out: `player_count_fn`, bound to the module.
+    #[func]
+    fn head_count(module: Obj) -> i64 {
+        let Some(world) = obj(&module, "world") else {
+            return 0;
+        };
+        let everyone = world.get("_monsters").to::<AnyDictionary>().len() as i64;
+        (everyone - module.get("_bots").to::<AnyDictionary>().len() as i64).max(0)
+    }
+
     /// The biggest monster's mass in the module's world: `score_fn`, bound to the module because a mode change
     /// replaces the world.
     #[func]
