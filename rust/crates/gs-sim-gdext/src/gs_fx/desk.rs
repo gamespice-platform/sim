@@ -869,6 +869,22 @@ impl GSSimFxDesk {
         Self::put(&mut this, &id, at, scale_hint)
     }
 
+    /// An effect at a 2D position on the XZ plane, turned by `rotation`.
+    #[func(gd_self)]
+    pub(crate) fn spawn_2d(
+        mut this: Gd<Self>,
+        id: StringName,
+        at: Vector2,
+        rotation: f64,
+    ) -> Option<Gd<Node>> {
+        crate::calls::hit("GSSimFxDesk.spawn_2d");
+        let at = Transform3D::new(
+            Basis::from_axis_angle(Vector3::UP, rotation as f32),
+            Vector3::new(at.x, 0.0, at.y),
+        );
+        Self::put(&mut this, &id, at, 1.0)
+    }
+
     #[func(gd_self)]
     pub(crate) fn spawn_on(
         mut this: Gd<Self>,

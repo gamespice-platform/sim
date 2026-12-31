@@ -78,6 +78,12 @@ impl GSSimFxMuzzle {
     }
 
     /// Whether this frame's one instance, across every flash, is still to be built; it is the caller's when true.
+    /// `GSMuzzleFlash.size_for`; `name` is the profile's own size name, or empty.
+    #[func]
+    fn size_for(category: GString, name: GString, suppressed: bool) -> i64 {
+        flash::size(&category.to_string(), &name.to_string(), suppressed)
+    }
+
     #[func]
     fn may_build() -> bool {
         crate::calls::hit("GSSimFxMuzzle.may_build");

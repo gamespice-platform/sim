@@ -3,11 +3,27 @@
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::light_3d::Param;
-use godot::classes::{Engine, Material, Mesh, MeshInstance3D, Node, OmniLight3D, SceneTree, Time};
+use godot::classes::{Engine, Material, Mesh, MeshInstance3D, Node, OmniLight3D, Os, SceneTree, Time};
 use godot::prelude::*;
 
 fn now() -> i64 {
     i64::try_from(Time::singleton().get_ticks_msec()).unwrap_or(i64::MAX)
+}
+
+/// The light cap of a `GSFxPoolConfig` after the platform: web and mobile renderers handle dynamic lights worst.
+pub(crate) fn cap(config: &Gd<Object>) -> i64 {
+    let cap = config.get("max_lights").to::<i64>();
+    if cap >= 0 {
+        return cap;
+    }
+    let os = Os::singleton();
+    if os.has_feature("web") {
+        2
+    } else if os.has_feature("android") || os.has_feature("ios") {
+        3
+    } else {
+        8
+    }
 }
 
 /// The slots taken by lit lights, each until its own time.
@@ -75,11 +91,18 @@ impl GSSimFxLightBudget {
 
 #[godot_api]
 impl GSSimFxLightBudget {
-    /// Takes a slot for `seconds`; false when `cap` lights are lit, told to `log` (`GSLog.debug`) on the first
+    /// `GSFxPoolConfig.effective_max_lights`.
+    #[func]
+    fn cap(config: Gd<Object>) -> i64 {
+        cap(&config)
+    }
+
+    /// Takes a slot for `seconds`; false when `config`'s cap of lights are lit, told to `log` (`GSLog.debug`) on the first
     /// refusal and every hundredth.
     #[func]
-    fn try_take(&mut self, seconds: f64, cap: i64, log: Callable) -> bool {
+    fn try_take(&mut self, seconds: f64, config: Gd<Object>, log: Callable) -> bool {
         crate::calls::hit("GSSimFxLightBudget.try_take");
+        let cap = cap(&config);
         let taken = self.take(seconds, cap);
         if !taken && (self.refused == 1 || self.refused % 100 == 0) && log.is_valid() {
             let mut fields = VarDictionary::new();
@@ -177,7 +200,7 @@ impl GSSimFxLightPool {
         &mut self,
         mut root: Gd<Node>,
         mut budget: Gd<GSSimFxLightBudget>,
-        cap: i64,
+        config: Gd<Object>,
         at: Vector3,
         colour: Color,
         energy: f64,
@@ -185,7 +208,7 @@ impl GSSimFxLightPool {
         seconds: f64,
     ) -> Option<Gd<OmniLight3D>> {
         crate::calls::hit("GSSimFxLightPool.flash");
-        if !budget.bind_mut().take(seconds, cap) {
+        if !budget.bind_mut().take(seconds, cap(&config)) {
             return None;
         }
         self.free.retain(Gd::is_instance_valid);
@@ -396,7 +419,7 @@ pub(crate) fn stock_light(call: &Callable) -> bool {
 }
 
 pub(super) fn stock_light_for(call: &Callable, seconds: f64) -> bool {
-    use godot::classes::{Os, Script};
+    use godot::classes::Script;
     if call.method_name().is_some_and(|name| name == "try_take")
         && let Some(script) = call
             .object()
@@ -409,20 +432,7 @@ pub(super) fn stock_light_for(call: &Callable, seconds: f64) -> bool {
         let Ok(config) = script.get("config").try_to::<Gd<Object>>() else {
             return false;
         };
-        let cap = config.get("max_lights").to::<i64>();
-        let cap = if cap >= 0 {
-            cap
-        } else {
-            let os = Os::singleton();
-            if os.has_feature("web") {
-                2
-            } else if os.has_feature("android") || os.has_feature("ios") {
-                3
-            } else {
-                8
-            }
-        };
-        return native.bind_mut().take(seconds, cap);
+        return native.bind_mut().take(seconds, cap(&config));
     }
     call.call(&[]).booleanize()
 }

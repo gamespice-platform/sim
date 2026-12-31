@@ -418,7 +418,134 @@ impl GSSimFxBloodPool {
     }
 }
 
-static DECALS: Stock = Stock::new("gs_fx_decals.gd", &["splatter_ray", "splatter"]);
+static DECALS: Stock = Stock::new(
+    "gs_fx_decals.gd",
+    &["splatter_ray", "splatter", "splatter_burst"],
+);
+static BLOOD: Stock = Stock::new("gs_fx_blood.gd", &["splat_ray"]);
+
+/// The world a blood node paints in and the layers its rays meet.
+fn canvas(blood: &Gd<Object>) -> Option<(Gd<World3D>, u32)> {
+    let world = blood
+        .clone()
+        .try_cast::<Node>()
+        .ok()?
+        .get_viewport()?
+        .find_world_3d()?;
+    Some((world, blood.get("mask").to::<i64>() as u32))
+}
+
+/// One ray of a `GSFxBlood`: the mark where it lands, or none.
+pub(crate) fn ray(
+    blood: &Gd<Object>,
+    origin: Vector3,
+    direction: Vector3,
+    reach: f64,
+    scale: f64,
+) -> Option<Gd<Node3D>> {
+    if direction.length() < 0.001 {
+        return None;
+    }
+    let (world, mask) = canvas(blood)?;
+    let mut decals = obj(blood, "decals")?;
+    if !DECALS.extends(&decals) || DECALS.own(&decals) & 1 != 0 {
+        return decals
+            .call(
+                "splatter_ray",
+                vslice![world, origin, direction, reach, i64::from(mask), scale],
+            )
+            .try_to()
+            .ok();
+    }
+    let mut pool = decals.get("_pool").try_to::<Gd<GSSimFxBloodPool>>().ok()?;
+    pool.bind_mut()
+        .splat_ray(world, origin, direction, reach, mask, scale)
+}
+
+/// [`ray`], through a game's own `splat_ray` when it has one.
+fn hooked(
+    blood: &Gd<Object>,
+    origin: Vector3,
+    direction: Vector3,
+    reach: f64,
+    scale: f64,
+) -> Option<Gd<Node3D>> {
+    if BLOOD.own(blood) != 0 {
+        return blood
+            .clone()
+            .call("splat_ray", vslice![origin, direction, reach, scale])
+            .try_to()
+            .ok();
+    }
+    ray(blood, origin, direction, reach, scale)
+}
+
+/// Blood on the first surface behind `to`, seen from `from`.
+pub(crate) fn behind(
+    blood: &Gd<Object>,
+    from: Vector3,
+    to: Vector3,
+    reach: f64,
+    scale: f64,
+) -> Option<Gd<Node3D>> {
+    let along = to - from;
+    if along.length() < 0.01 {
+        return None;
+    }
+    hooked(blood, to, along.normalized(), reach, scale)
+}
+
+/// Blood on the floor under `feet`; the ray starts `lift` above them.
+pub(crate) fn below(
+    blood: &Gd<Object>,
+    feet: Vector3,
+    reach: f64,
+    lift: f64,
+    scale: f64,
+) -> Option<Gd<Node3D>> {
+    let origin = feet + Vector3::new(0.0, lift as f32, 0.0);
+    hooked(blood, origin, Vector3::DOWN, reach, scale)
+}
+
+/// A fan of `count` rays from `origin`: the marks drawn.
+#[allow(clippy::too_many_arguments)] // what a spray is
+pub(crate) fn spray(
+    blood: &Gd<Object>,
+    origin: Vector3,
+    direction: Vector3,
+    count: i64,
+    spread: f64,
+    reach: f64,
+    scale: f64,
+) -> Array<Gd<Node3D>> {
+    let Some((world, mask)) = canvas(blood) else {
+        return Array::new();
+    };
+    let Some(mut decals) = obj(blood, "decals") else {
+        return Array::new();
+    };
+    if !DECALS.extends(&decals) || DECALS.own(&decals) & 4 != 0 {
+        let args = vslice![
+            world,
+            origin,
+            direction,
+            count,
+            spread,
+            reach,
+            i64::from(mask),
+            scale
+        ];
+        return decals
+            .call("splatter_burst", args)
+            .try_to()
+            .unwrap_or_default();
+    }
+    let Ok(mut pool) = decals.get("_pool").try_to::<Gd<GSSimFxBloodPool>>() else {
+        return Array::new();
+    };
+    pool.bind_mut()
+        .splat_burst(world, origin, direction, count, spread, reach, mask, scale)
+}
 
 /// A confirmed body hit paints the first surface behind the point.
 pub(crate) fn body(
@@ -436,27 +563,7 @@ pub(crate) fn body(
     if direction.length() < 0.01 {
         return None;
     }
-    let world = blood
-        .clone()
-        .try_cast::<Node>()
-        .ok()?
-        .get_viewport()?
-        .find_world_3d()?;
-    let mask = blood.get("mask").to::<i64>() as u32;
-    let mut decals = obj(blood, "decals")?;
-    let direction = direction.normalized_or_zero();
-    if !DECALS.extends(&decals) || DECALS.own(&decals) & 1 != 0 {
-        return decals
-            .call(
-                "splatter_ray",
-                &vslice![world, point, direction, reach, i64::from(mask), scale],
-            )
-            .try_to()
-            .ok();
-    }
-    let mut pool = decals.get("_pool").try_to::<Gd<GSSimFxBloodPool>>().ok()?;
-    pool.bind_mut()
-        .splat_ray(world, point, direction, reach, mask, scale)
+    ray(blood, point, direction.normalized_or_zero(), reach, scale)
 }
 
 /// A remote splat has the server's surface, a local distance limit and a per-second cap.
@@ -506,6 +613,57 @@ impl GSSimFxBloodPool {
         within: f64,
     ) -> Option<Gd<Node3D>> {
         splat_at(&mut blood, point, normal, within)
+    }
+
+    /// `GSFxBlood.splat_behind`.
+    #[func]
+    fn behind(
+        blood: Gd<Object>,
+        from: Vector3,
+        to: Vector3,
+        reach: f64,
+        scale: f64,
+    ) -> Option<Gd<Node3D>> {
+        behind(&blood, from, to, reach, scale)
+    }
+
+    /// `GSFxBlood.splat_below`.
+    #[func]
+    fn below(
+        blood: Gd<Object>,
+        feet: Vector3,
+        reach: f64,
+        lift: f64,
+        scale: f64,
+    ) -> Option<Gd<Node3D>> {
+        below(&blood, feet, reach, lift, scale)
+    }
+
+    /// `GSFxBlood.splat_ray`.
+    #[func]
+    fn along(
+        blood: Gd<Object>,
+        origin: Vector3,
+        direction: Vector3,
+        reach: f64,
+        scale: f64,
+    ) -> Option<Gd<Node3D>> {
+        ray(&blood, origin, direction, reach, scale)
+    }
+
+    /// `GSFxBlood.splat_burst`.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // what a spray is
+    fn spray(
+        blood: Gd<Object>,
+        origin: Vector3,
+        direction: Vector3,
+        count: i64,
+        spread: f64,
+        reach: f64,
+        scale: f64,
+    ) -> Array<Gd<Node3D>> {
+        spray(&blood, origin, direction, count, spread, reach, scale)
     }
 
     #[func]

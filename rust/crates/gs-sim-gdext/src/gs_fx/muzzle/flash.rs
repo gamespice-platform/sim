@@ -2,7 +2,7 @@
 use super::{GSSimFxLightBudget, GSSimFxMuzzle};
 use crate::stock::Stock;
 use godot::classes::{
-    AnimationPlayer, DisplayServer, GeometryInstance3D, GpuParticles3D, OmniLight3D, Os,
+    AnimationPlayer, DisplayServer, GeometryInstance3D, GpuParticles3D, OmniLight3D,
     PackedScene, Script, ShaderMaterial,
 };
 use godot::prelude::*;
@@ -264,17 +264,7 @@ fn fire_stock(flash: &mut Flash) -> bool {
         return false;
     };
     let config = lights.get("config").to::<Obj>();
-    let mut cap = config.get("max_lights").to::<i64>();
-    if cap < 0 {
-        let os = Os::singleton();
-        cap = if os.has_feature("web") {
-            2
-        } else if os.has_feature("android") || os.has_feature("ios") {
-            3
-        } else {
-            8
-        };
-    }
+    let cap = crate::gs_fx::lights::cap(&config);
     let budget = lights.get("native").try_to::<Gd<GSSimFxLightBudget>>().ok();
     let fired = pool.bind_mut().fire(
         flash.clone(),
