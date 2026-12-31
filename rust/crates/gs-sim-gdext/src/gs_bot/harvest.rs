@@ -152,32 +152,14 @@ fn entries(ep: &Obj, schema: &Obj, reference: f64, hold: usize) -> PackedFloat32
     PackedFloat32Array::from(result)
 }
 
+/// `GSBotSurfPilot.reset`.
 fn reset(pilot: &mut Obj) {
-    for key in ["_override", "_tracked", "_following", "_grounded_api"] {
-        set(pilot, key, -1i64);
-    }
-    for key in [
-        "_override_left",
-        "_tracked_left",
-        "_tick",
-        "_cooldown",
-        "_hopeless_streak",
-        "_pred_head",
-        "_end_event",
-        "_end_override_left",
-        "_fc_left",
-    ] {
-        set(pilot, key, 0i64);
-    }
-    for key in ["_vt_pending", "_drive_asked", "_scripted", "_fc_pending"] {
+    for key in ["_drive_asked", "_scripted"] {
         set(pilot, key, false);
     }
-    for key in ["_vt_state", "_drive", "_end"] {
+    for key in ["_drive", "_turns"] {
         pilot.set(key, &Variant::nil());
     }
-    set(pilot, "_forecast_tick", -1000i64);
-    set(pilot, "_pred_p", PackedVector3Array::new());
-    set(pilot, "_pred_v", PackedVector3Array::new());
 }
 
 fn pilot(

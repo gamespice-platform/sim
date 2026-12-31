@@ -1,93 +1,70 @@
 //! `GSBotSurfPilot`'s turn for a subclass with hooks of its own, and the once-a-ride ask for the native pilot.
-//! The order and the counters are here; a game's hooks are called by name.
+//! Forecast, veto and tracking are `gs_sim_bots::surf_pilot`'s for both; a game's policy and command are called by name.
 
 use crate::names::{names, read, write};
 use crate::stock::Stock;
 use godot::prelude::*;
+use gs_sim_bots::Vec3;
+use gs_sim_bots::surf_pilot::{Now, Pilot, Point, Rider, Rules};
 
 /// `GSBotSurfCourse.EVENT_NONE` and `EVENT_GOAL`.
 const NONE: i64 = 0;
 const GOAL: i64 = 1;
-/// `GSBotSurfPilot.VETO_STEPS`.
-const VETO_STEPS: f64 = 2000.0;
+/// `GSBotSurfPilotCache.ACTIONS`, `STRIDE` and the action's place in an entry.
+const ACTIONS: i64 = 11;
+const STRIDE: usize = 7;
+const DONE: usize = 6;
 /// Where the simulator's `advance` answer keeps the path: six values a tick.
 const PATH: usize = 55;
-/// `_run`'s bit in `HOOKS`.
-const RUN: u32 = 1 << 7;
-
-/// What a subclass may define for itself: the pilot then stays in script.
+/// What a subclass may define for itself: its futures then step one tick at a time through its own hooks.
 static HOOKS: Stock = Stock::new(
     "gs_bot_surf_pilot.gd",
-    &[
-        "_keep_forecast",
-        "_forecast",
-        "_judge",
-        "_check",
-        "_veto",
-        "_veto_run",
-        "_veto_apply",
-        "_run",
-        "_track",
-        "_follow",
-        "policy",
-        "command_for",
-        "heading_of",
-        "nearest",
-    ],
+    &["policy", "command_for", "heading_of", "nearest"],
 );
 
 names!(Names {
     advance,
     ahead_ok = "_ahead_ok",
     ahead_sim = "_ahead_sim",
-    check_name = "_check",
     check_every,
     checks,
     command_ahead = "_command_ahead",
     command_for,
-    cooldown = "_cooldown",
     drive = "_drive",
     drive_asked = "_drive_asked",
     drive_base = "_drive_base",
     drive_sim = "_drive_sim",
+    entries,
+    is_grounded,
+    ride_end = "_ride_end",
     duplicate_state,
-    forecast = "_forecast",
     forecast_budget,
     future_score = "_future_score",
     hopeless,
     horizon,
     index = "_index",
-    keep_forecast = "_keep_forecast",
+    follow,
+    distance_squared,
     lookahead_ticks,
+    nearest,
     native_pilot,
-    over = "_override",
-    over_left = "_override_left",
     pilot_turn,
     policy,
     position,
-    pred_p = "_pred_p",
-    pred_v = "_pred_v",
-    ran_event = "_ran_event",
     reference_yaw,
     resyncs,
     rolling,
-    run_name = "_run",
     score,
     scripted = "_scripted",
     sim,
     step,
-    tick = "_tick",
-    track = "_track",
     track_every,
-    tracked = "_tracked",
-    tracked_left = "_tracked_left",
     tracking,
+    turns = "_turns",
     velocity,
     veto_budget,
-    veto_run = "_veto_run",
     veto_ticks,
     vetoes,
-    vt_pending = "_vt_pending",
     worth = "_worth",
 });
 
@@ -114,53 +91,11 @@ impl GSSimSurfHooks {
         action(pilot, state)
     }
 
-    /// `GSBotSurfPilot._run`: a simulated state run on, `first` held its next `held` ticks. Returns the ticks run.
-    #[func]
-    fn run(
-        &self,
-        mut pilot: Gd<Object>,
-        state: Variant,
-        ticks: i64,
-        first: i64,
-        held: i64,
-        keep: bool,
-    ) -> i64 {
-        crate::calls::hit("GSSimSurfHooks.run");
-        NAMES.with(|k| run(k, &mut pilot, &state, ticks, first, held, keep))
-    }
-
-    /// `GSBotSurfPilot._survives`: whether the future lives, its score left in `_future_score`.
+    /// `GSBotSurfPilot.future`: whether the future lives, its score left in `_future_score`.
     #[func]
     fn survives(&self, mut pilot: Gd<Object>, state: Variant, first: i64, ticks: i64) -> bool {
         crate::calls::hit("GSSimSurfHooks.survives");
         NAMES.with(|k| survives(k, &mut pilot, &state, first, ticks))
-    }
-
-    /// `GSBotSurfPilot._advance_for_latency`: a spread veto starts from where its answer will land.
-    #[func]
-    fn advance_for_latency(&self, mut pilot: Gd<Object>, state: Variant) {
-        crate::calls::hit("GSSimSurfHooks.advance_for_latency");
-        NAMES.with(|k| {
-            let budget = read::<i64>(&pilot, &k.veto_budget).max(1) as f64;
-            let late = (VETO_STEPS / budget).ceil() as i64;
-            let late = late.min(read(&pilot, &k.check_every));
-            let mut i = 0;
-            while i < late {
-                let first = read(&pilot, &k.over);
-                let held = read::<i64>(&pilot, &k.over_left) - i;
-                i += step_on(k, &mut pilot, &state, late - i, first, held).max(1);
-                if read::<i64>(&pilot, &k.ran_event) != NONE {
-                    return;
-                }
-            }
-        });
-    }
-
-    /// This tick's action of a pilot whose subclass has hooks of its own.
-    #[func]
-    fn turn(&self, mut pilot: Gd<Object>, state: Variant) -> i64 {
-        crate::calls::hit("GSSimSurfHooks.turn");
-        NAMES.with(|k| turn(k, &mut pilot, &state))
     }
 }
 
@@ -249,51 +184,188 @@ fn open(k: &Names, pilot: &mut Gd<Object>) {
     pilot.set(&k.drive_base, &PackedInt64Array::from(&base).to_variant());
 }
 
+/// A scripted pilot's kept forecast, veto and held action between two turns.
+#[derive(GodotClass)]
+#[class(init, base = RefCounted)]
+pub(crate) struct GSSimSurfTurns {
+    pilot: Pilot<Kept>,
+}
+
+/// A simulated state: a clone is the script's own copy of it.
+struct Kept(Variant);
+
+impl Clone for Kept {
+    fn clone(&self) -> Self {
+        Self(NAMES.with(|k| duplicate(k, &self.0)))
+    }
+}
+
+/// One turn of a scripted pilot: the ridden state, ridden on by the pilot's own hooks.
+struct Hooked<'a> {
+    k: &'a Names,
+    pilot: &'a mut Gd<Object>,
+    state: &'a Variant,
+}
+
+impl Rider for Hooked<'_> {
+    type State = Kept;
+
+    fn copy(&mut self) -> Kept {
+        Kept(duplicate(self.k, self.state))
+    }
+
+    fn run(
+        &mut self,
+        s: &mut Kept,
+        ticks: i64,
+        (first, held): (i64, i64),
+        path: Option<&mut Vec<Point>>,
+    ) -> (i64, i64) {
+        run(self.k, self.pilot, &s.0, ticks, first, held, path)
+    }
+
+    fn score(&mut self, s: &Kept) -> f64 {
+        worth(self.k, self.pilot, &s.0)
+    }
+
+    fn policy(&mut self) -> i64 {
+        policy(self.k, self.pilot, self.state)
+    }
+
+    /// Sticky: the ride followed is kept unless another is much nearer.
+    fn aim(&mut self, following: &mut i64, ahead: i64) -> Option<(i64, i64)> {
+        const WINDOW: i64 = 48;
+        const RATIO: f64 = 4.0;
+        const SLACK: f64 = 0.25;
+        let k = self.k;
+        let anywhere = self
+            .pilot
+            .call(&k.nearest, std::slice::from_ref(self.state))
+            .try_to::<i64>()
+            .unwrap_or(-1);
+        let ends: PackedInt32Array = read(self.pilot, &k.ride_end);
+        let end = |i: i64| usize::try_from(i).ok().and_then(|i| ends.get(i)).map(i64::from);
+        *following = match (end(*following), self.pilot.get(&k.index).try_to::<Gd<Object>>()) {
+            (Some(end), Ok(mut index)) if anywhere >= 0 => {
+                let (at, moving) = place(k, self.state);
+                let args = vslice![
+                    *following,
+                    end.min(*following + WINDOW),
+                    anywhere,
+                    at,
+                    moving,
+                    RATIO,
+                    SLACK
+                ];
+                index.call(&k.follow, args).try_to().unwrap_or(anywhere)
+            }
+            _ => anywhere,
+        };
+        let target = (*following + ahead).min(end(*following)? - 1);
+        let entries: PackedFloat32Array = read(self.pilot, &k.entries);
+        let done = entries.get(*following as usize * STRIDE + DONE)?;
+        Some((done as i64, target))
+    }
+
+    fn off(&mut self, s: &Kept, target: i64) -> f64 {
+        let (at, moving) = place(self.k, &s.0);
+        let index = self.pilot.get(&self.k.index).try_to::<Gd<Object>>();
+        index.map_or(f64::INFINITY, |mut index| {
+            crate::game_frame::float(
+                &index.call(&self.k.distance_squared, vslice![target, at, moving]),
+            )
+        })
+    }
+}
+
+fn duplicate(k: &Names, state: &Variant) -> Variant {
+    #[cfg(all(feature = "motor", feature = "surf_cache"))]
+    {
+        let _ = k;
+        crate::surf_sim::duplicate(state)
+    }
+    #[cfg(not(all(feature = "motor", feature = "surf_cache")))]
+    state.call(&k.duplicate_state, &[])
+}
+
+/// Where a state is and how it moves.
+fn place(k: &Names, state: &Variant) -> (Vector3, Vector3) {
+    state.try_to::<Gd<Object>>().map_or_else(
+        |_| Default::default(),
+        |s| (read(&s, &k.position), read(&s, &k.velocity)),
+    )
+}
+
+fn policy(k: &Names, pilot: &mut Gd<Object>, state: &Variant) -> i64 {
+    let action = pilot.call(&k.policy, std::slice::from_ref(state));
+    action.try_to().unwrap_or(0)
+}
+
+/// The course's score of a state, 0 without one.
+fn worth(k: &Names, pilot: &Gd<Object>, state: &Variant) -> f64 {
+    let score = pilot.get(&k.score).try_to::<Callable>().ok();
+    score.filter(Callable::is_valid).map_or(0.0, |score| {
+        crate::game_frame::float(&score.call(std::slice::from_ref(state)))
+    })
+}
+
 fn turn(k: &Names, pilot: &mut Gd<Object>, state: &Variant) -> i64 {
-    let simulated = !pilot.get(&k.sim).is_nil();
-    let tracking = read::<bool>(pilot, &k.tracking);
-    let looks = simulated && read::<i64>(pilot, &k.horizon) > 0;
-    let due = |pilot: &Gd<Object>| {
-        read::<i64>(pilot, &k.over_left) <= 0
-            && read::<i64>(pilot, &k.tick) % read::<i64>(pilot, &k.check_every).max(1) == 0
+    if pilot.get(&k.sim).is_nil() {
+        return policy(k, pilot, state);
+    }
+    let mut turns = match pilot.get(&k.turns).try_to::<Gd<GSSimSurfTurns>>() {
+        Ok(turns) => turns,
+        Err(_) => {
+            let turns = GSSimSurfTurns::new_gd();
+            pilot.set(&k.turns, &turns.to_variant());
+            turns
+        }
     };
-    if read::<bool>(pilot, &k.vt_pending) {
-        pilot.call(&k.veto_run, &[]);
-        if !read::<bool>(pilot, &k.vt_pending) && read::<bool>(pilot, &k.rolling) {
-            let first = pilot.get(&k.over);
-            let left = pilot.get(&k.over_left);
-            pilot.call(&k.forecast, &[state.clone(), first, left]);
+    let number = |name: &StringName| read::<i64>(pilot, name);
+    let rules = Rules {
+        horizon: number(&k.horizon),
+        check_every: number(&k.check_every),
+        forecast_budget: number(&k.forecast_budget),
+        veto_budget: number(&k.veto_budget),
+        actions: ACTIONS,
+        rolling: read(pilot, &k.rolling),
+        track_every: if read::<bool>(pilot, &k.tracking) {
+            number(&k.track_every)
+        } else {
+            0
+        },
+    };
+    let (position, velocity) = place(k, state);
+    let grounded = state.try_to::<Gd<Object>>().is_ok_and(|mut s| {
+        s.has_method(&k.is_grounded) && s.call(&k.is_grounded, &[]).booleanize()
+    });
+    let vec = |v: Vector3| Vec3::new(v.x, v.y, v.z);
+    let now = Now {
+        position: vec(position),
+        velocity: vec(velocity),
+        grounded,
+    };
+    // Taken out for the turn: a hook may ask the pilot anything, a reset included.
+    let mut own = std::mem::take(&mut turns.bind_mut().pilot);
+    let before = own.tally;
+    let mut rider = Hooked { k, pilot, state };
+    let action = own.action(&mut rider, &rules, now);
+    let after = own.tally;
+    turns.bind_mut().pilot = own;
+    for (name, count) in [
+        (&k.checks, after.checks - before.checks),
+        (&k.vetoes, after.vetoes - before.vetoes),
+        (&k.hopeless, after.hopeless - before.hopeless),
+        (&k.resyncs, after.resyncs - before.resyncs),
+        (&k.lookahead_ticks, after.lookahead_ticks - before.lookahead_ticks),
+        (&k.veto_ticks, after.veto_ticks - before.veto_ticks),
+    ] {
+        if count != 0 {
+            let total = read::<i64>(pilot, name) + count;
+            write(pilot, name, total);
         }
-    } else if looks && !tracking && read::<bool>(pilot, &k.rolling) {
-        pilot.call(&k.keep_forecast, std::slice::from_ref(state));
-    } else if looks && due(pilot) {
-        pilot.call(&k.check_name, std::slice::from_ref(state));
     }
-    let tick = read::<i64>(pilot, &k.tick);
-    write(pilot, &k.tick, tick + 1);
-    let cooldown = read::<i64>(pilot, &k.cooldown);
-    if cooldown > 0 {
-        write(pilot, &k.cooldown, cooldown - 1);
-    }
-    let left = read::<i64>(pilot, &k.over_left);
-    if left > 0 {
-        write(pilot, &k.over_left, left - 1);
-        return read::<i64>(pilot, &k.over);
-    }
-    if tracking && simulated {
-        let mut hold = read::<i64>(pilot, &k.tracked_left);
-        if hold <= 0 {
-            let best = pilot.call(&k.track, std::slice::from_ref(state));
-            pilot.set(&k.tracked, &best);
-            hold = read::<i64>(pilot, &k.track_every);
-        }
-        write(pilot, &k.tracked_left, hold - 1);
-        return read::<i64>(pilot, &k.tracked);
-    }
-    pilot
-        .call(&k.policy, std::slice::from_ref(state))
-        .try_to()
-        .unwrap_or(0)
+    action
 }
 
 /// The native pilot's action, the counters kept in step; `None` without one or once the simulator has changed.
@@ -353,27 +425,8 @@ fn advances(k: &Names, pilot: &mut Gd<Object>, sim: &Variant) -> bool {
     ok
 }
 
-/// `run`, or the subclass's own `_run`.
-fn step_on(
-    k: &Names,
-    pilot: &mut Gd<Object>,
-    state: &Variant,
-    ticks: i64,
-    first: i64,
-    held: i64,
-) -> i64 {
-    if HOOKS.own(pilot) & RUN == 0 {
-        return run(k, pilot, state, ticks, first, held, false);
-    }
-    let args = [
-        state.clone(),
-        ticks.to_variant(),
-        first.to_variant(),
-        held.to_variant(),
-    ];
-    pilot.call(&k.run_name, &args).try_to().unwrap_or(1)
-}
-
+/// A simulated state run on, `first` held its next `held` ticks, then the policy: up to `ticks` in one native call,
+/// else one here. The ticks run and the last one's event; `path` gets where each left the ride.
 fn run(
     k: &Names,
     pilot: &mut Gd<Object>,
@@ -381,13 +434,11 @@ fn run(
     ticks: i64,
     first: i64,
     held: i64,
-    keep: bool,
-) -> i64 {
+    path: Option<&mut Vec<Point>>,
+) -> (i64, i64) {
     let sim = pilot.get(&k.sim);
     let yaw = pilot.get(&k.reference_yaw);
     let index = pilot.get(&k.index);
-    let mut path: Vec<(Vector3, Vector3)> = Vec::new();
-    let mut native = None;
     if !index.is_nil() && advances(k, pilot, &sim) {
         let args = [
             state.clone(),
@@ -396,7 +447,7 @@ fn run(
             if held > 0 { first } else { -1 }.to_variant(),
             held.max(0).to_variant(),
             yaw.clone(),
-            keep.to_variant(),
+            path.is_some().to_variant(),
         ];
         #[cfg(all(feature = "motor", feature = "surf_cache"))]
         let told = crate::surf_sim::advance(&sim, &args);
@@ -404,51 +455,36 @@ fn run(
         let told = sim.call(&k.advance, &args);
         let told: PackedFloat64Array = told.try_to().unwrap_or_default();
         if let [event, ran, ..] = told.as_slice() {
-            native = Some(((*event as i64).max(NONE), *ran as i64));
-            if keep {
+            if let Some(path) = path {
                 let ticks = told.as_slice().get(PATH..).unwrap_or_default();
                 path.extend(ticks.chunks_exact(6).map(|t| {
-                    let at = |i: usize| Vector3::new(t[i] as f32, t[i + 1] as f32, t[i + 2] as f32);
+                    let at = |i: usize| Vec3::new(t[i] as f32, t[i + 1] as f32, t[i + 2] as f32);
                     (at(0), at(3))
                 }));
             }
+            return ((*ran as i64).max(1), (*event as i64).max(NONE));
         }
     }
-    let (event, ran) = native.unwrap_or_else(|| {
-        let action = if held > 0 {
-            first.to_variant()
-        } else {
-            pilot.call(&k.policy, std::slice::from_ref(state))
-        };
-        let command = pilot.call(&k.command_for, &[sim.clone(), action, state.clone(), yaw]);
-        #[cfg(all(feature = "motor", feature = "surf_cache"))]
-        let event = crate::surf_sim::single(&sim, state, &command);
-        #[cfg(not(all(feature = "motor", feature = "surf_cache")))]
-        let event = sim.call(&k.step, &[state.clone(), command]);
-        if keep && let Ok(moved) = state.try_to::<Gd<Object>>() {
-            path.push((read(&moved, &k.position), read(&moved, &k.velocity)));
-        }
-        (event.try_to().unwrap_or(NONE), 1)
-    });
-    write(pilot, &k.ran_event, event);
-    if !path.is_empty() {
-        let mut at: PackedVector3Array = read(pilot, &k.pred_p);
-        let mut moving: PackedVector3Array = read(pilot, &k.pred_v);
-        for (position, velocity) in path {
-            at.push(position);
-            moving.push(velocity);
-        }
-        pilot.set(&k.pred_p, &at.to_variant());
-        pilot.set(&k.pred_v, &moving.to_variant());
+    let action = if held > 0 {
+        first
+    } else {
+        policy(k, pilot, state)
+    };
+    let args = [sim.clone(), action.to_variant(), state.clone(), yaw];
+    let command = pilot.call(&k.command_for, &args);
+    #[cfg(all(feature = "motor", feature = "surf_cache"))]
+    let event = crate::surf_sim::single(&sim, state, &command);
+    #[cfg(not(all(feature = "motor", feature = "surf_cache")))]
+    let event = sim.call(&k.step, &[state.clone(), command]);
+    if let Some(path) = path {
+        let (p, v) = place(k, state);
+        path.push((Vec3::new(p.x, p.y, p.z), Vec3::new(v.x, v.y, v.z)));
     }
-    ran
+    (1, event.try_to().unwrap_or(NONE))
 }
 
 fn survives(k: &Names, pilot: &mut Gd<Object>, state: &Variant, first: i64, ticks: i64) -> bool {
-    #[cfg(all(feature = "motor", feature = "surf_cache"))]
-    let ahead = crate::surf_sim::duplicate(state);
-    #[cfg(not(all(feature = "motor", feature = "surf_cache")))]
-    let ahead = state.call(&k.duplicate_state, &[]);
+    let ahead = duplicate(k, state);
     let counter = if first >= 0 {
         &k.veto_ticks
     } else {
@@ -461,11 +497,11 @@ fn survives(k: &Names, pilot: &mut Gd<Object>, state: &Variant, first: i64, tick
         } else {
             0
         };
-        let ran = step_on(k, pilot, &ahead, ticks - t, first, held).max(1);
+        let (ran, event) = run(k, pilot, &ahead, ticks - t, first, held, None);
         t += ran;
         let counted = read::<i64>(pilot, counter) + ran;
         write(pilot, counter, counted);
-        match read::<i64>(pilot, &k.ran_event) {
+        match event {
             NONE => {}
             GOAL => {
                 write(pilot, &k.future_score, f64::INFINITY);
@@ -477,11 +513,7 @@ fn survives(k: &Names, pilot: &mut Gd<Object>, state: &Variant, first: i64, tick
             }
         }
     }
-    let score = pilot.get(&k.score).try_to::<Callable>();
-    let worth = score
-        .ok()
-        .filter(Callable::is_valid)
-        .map_or(0.0, |score| crate::game_frame::float(&score.call(&[ahead])));
+    let worth = worth(k, pilot, &ahead);
     write(pilot, &k.future_score, worth);
     true
 }
