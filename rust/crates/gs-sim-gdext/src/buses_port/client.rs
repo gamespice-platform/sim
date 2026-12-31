@@ -62,9 +62,12 @@ fn record(client: &Obj, game: &Obj) {
     let Some(mut killcam) = obj(client, "killcam") else {
         return;
     };
-    static HOST: Stock = Stock::new("bfh_killcam.gd", &["frame", "_record", "is_playing"]);
-    if HOST.own(&killcam) != 0 || !HOST.extends(&killcam) || killcam.get("_client").is_nil() {
+    static HOST: Stock = Stock::new("bfh_killcam.gd", &["frame"]);
+    if HOST.own(&killcam) != 0 {
         killcam.call("frame", &[]);
+        return;
+    }
+    if !HOST.extends(&killcam) {
         return;
     }
     if obj(&killcam, "killcam").is_some_and(|cam| !matches!(int(&cam, "state"), 0 | 1)) {
@@ -292,6 +295,85 @@ fn camera(
     }
 }
 
+/// The netcode's interpolation, then every body and beacon. Returns how many bodies are shown.
+fn people(
+    native: &GSSimBusesDraw,
+    net: Option<Obj>,
+    game: Option<&Obj>,
+    own: Option<&Obj>,
+    delta: f64,
+    alpha: f64,
+    own_seen: bool,
+) -> i64 {
+    let mut net = net.filter(crate::net_frame::running);
+    if let Some(net) = net.as_mut() {
+        crate::net_frame::interpolate_at(net, alpha);
+    }
+    // Your own runner is drawn at the clock's render alpha: the clock stretches and shrinks its ticks while it settles,
+    // and drawn at the engine's fraction the eye stood still on one frame and jumped the next.
+    if let Some(mut controller) = own.and_then(|p| obj(p, "controller")) {
+        controller.set(
+            "render_clock",
+            &net.as_ref().and_then(|n| obj(n, "clock")).to_variant(),
+        );
+    }
+    game.map_or(0, |game| {
+        native.present(
+            game.clone(),
+            game.get("players").to(),
+            own.cloned(),
+            own_seen,
+            1,
+            delta,
+        )
+    })
+}
+
+/// The swing button, from the mouse or the screen. Offline the world is right here; connected the flag rides the next
+/// command, the server swings and the hand swings on the press.
+pub(crate) fn press_swing(client: &mut Obj, pressed: bool) {
+    client.set("_swinging", &pressed.to_variant());
+    let Some(player) = obj(client, "player").filter(|_| pressed) else {
+        return;
+    };
+    let riding = flag(&player, "riding");
+    if !flag(client, "_offline") {
+        if !riding && let Some(mut model) = obj(client, "viewmodel") {
+            model.call("swing", &[]);
+        }
+        return;
+    }
+    let Some(mut game) = obj(client, "game") else {
+        return;
+    };
+    if riding {
+        super::world::horn(&mut game, &player);
+        return;
+    }
+    let Some(mut hammer) = obj(&player, "hammer") else {
+        return;
+    };
+    const EVERYTHING: i64 = 0xFFF_FFFF;
+    if !super::hammer::player_swing(&game, &player, &mut hammer, EVERYTHING) {
+        let mut asked = player.clone();
+        let eye = asked.call("eye_position", &[]);
+        let aim = asked.call("aim_direction", &[]);
+        hammer.call(
+            "swing",
+            &[
+                game.to_variant(),
+                eye,
+                aim,
+                game.get("props"),
+                game.get("prop_damage"),
+                game.get("carry"),
+                player.get("player_id"),
+                EVERYTHING.to_variant(),
+            ],
+        );
+    }
+}
+
 fn draw(client: &mut Obj, frame: &GSSimClientFrame, native: &GSSimBusesDraw, delta: f64) {
     let mode = net::mode(client);
     touch(client, mode);
@@ -322,23 +404,14 @@ fn draw(client: &mut Obj, frame: &GSSimClientFrame, native: &GSSimBusesDraw, del
             vslice![client.get("net"), game, player, delta, -1.0, third],
         );
     } else {
-        let mut net = obj(client, "net").filter(crate::net_frame::running);
-        if let Some(net) = net.as_mut() {
-            crate::net_frame::interpolate_frame(net);
-        }
-        if let Some(mut controller) = player.as_ref().and_then(|p| obj(p, "controller")) {
-            controller.set(
-                "render_clock",
-                &net.as_ref().and_then(|n| obj(n, "clock")).to_variant(),
-            );
-        }
-        native.present(
-            game.clone(),
-            game.get("players").to(),
-            player.clone(),
-            third,
-            1,
+        people(
+            native,
+            obj(client, "net"),
+            Some(&game),
+            player.as_ref(),
             delta,
+            -1.0,
+            third,
         );
     }
     record(client, &game);
@@ -489,6 +562,64 @@ impl GSSimBusesDraw {
             own & 1 == 0,
             own & 2 == 0,
         );
+    }
+    /// The hammer in the local runner's hand, for one frame.
+    #[func]
+    fn present_viewmodel(&self, mut client: Obj) {
+        if let Some(player) = obj(&client, "player") {
+            let mode = net::mode(&client);
+            model(&mut client, &player, mode);
+        }
+    }
+    /// Everything a frame draws that a tick does not (`BfhClientView.present_frame`).
+    #[func]
+    #[allow(clippy::too_many_arguments)] // the script's own signature
+    fn present_frame(
+        &self,
+        net: Option<Obj>,
+        game: Option<Obj>,
+        own: Option<Obj>,
+        delta: f64,
+        alpha: f64,
+        own_seen: bool,
+    ) -> i64 {
+        people(
+            self,
+            net,
+            game.as_ref(),
+            own.as_ref(),
+            delta,
+            alpha,
+            own_seen,
+        )
+    }
+    /// Which spectator request an input event is, or -1.
+    #[func]
+    fn spectator_ask(&self, event: Gd<godot::classes::InputEvent>) -> i64 {
+        crate::game_input::ask(&event).unwrap_or(-1)
+    }
+    /// Everybody but the client's own player, for the camera that fades the bodies it stands in.
+    #[func]
+    fn other_players(&self, client: Obj) -> VarArray {
+        let Some(game) = obj(&client, "game") else {
+            return VarArray::new();
+        };
+        let own = obj(&client, "player");
+        crate::player_present::crowd::everybody(&game.get("players").to())
+            .into_iter()
+            .filter(|(_, p)| Some(p) != own.as_ref())
+            .map(|(_, p)| p.to_variant())
+            .collect()
+    }
+    /// Whether the load gate covers the screen: no input, no prediction sampling, no round clock.
+    #[func]
+    fn covered(&self, mut client: Obj) -> bool {
+        net::covered(&mut client)
+    }
+    /// The swing button, from the screen's touch overlay.
+    #[func]
+    fn press_swing(&self, mut client: Obj, pressed: bool) {
+        press_swing(&mut client, pressed);
     }
     #[func(gd_self)]
     fn attach_wheels(this: Gd<Self>, bus: Gd<Node>) {

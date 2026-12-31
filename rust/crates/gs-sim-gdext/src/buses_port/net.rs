@@ -497,7 +497,7 @@ pub(crate) fn player_update(behaviour: &Gd<Object>, tick: i64, operation: u8) ->
 ))]
 pub(crate) fn covered(host: &mut Gd<Object>) -> bool {
     static CLIENT: crate::stock::Stock = crate::stock::Stock::new("bfh_client.gd", &["_covered"]);
-    if !CLIENT.extends(host) || CLIENT.own(host) != 0 {
+    if CLIENT.own(host) != 0 {
         return host.call("_covered", &[]).booleanize();
     }
     m::held(host, "gate").is_some_and(|gate| m::int(&gate, "_state") != 2)

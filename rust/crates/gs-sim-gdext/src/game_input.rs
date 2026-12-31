@@ -405,7 +405,7 @@ pub(crate) fn armed(mut host: Obj, event: Event, copter: bool) {
     }
 }
 
-fn ask(event: &Event) -> Option<i64> {
+pub(crate) fn ask(event: &Event) -> Option<i64> {
     if event.is_pressed() && event.get_device() != -1 && event.is_class("InputEventScreenTouch") {
         return Some(0);
     }
@@ -532,15 +532,26 @@ pub(crate) fn bus(mut host: Obj, event: Event) {
         if hooks & 8 != 0 {
             host.call("_set_swing", &[pressed.to_variant()]);
         } else {
-            host.set("_swinging", &pressed.to_variant());
-            if pressed && flag(&host, "_offline") {
-                host.call("_swing_locally", &[]);
-            } else if pressed
-                && player.as_ref().is_some_and(|p| !flag(p, "riding"))
-                && let Some(mut view) = obj(&host, "viewmodel")
-            {
-                view.call("swing", &[]);
-            }
+            #[cfg(all(
+                feature = "buses",
+                feature = "vehicle",
+                feature = "playlot",
+                feature = "motor",
+                feature = "volumes",
+                feature = "events",
+                feature = "players",
+                feature = "weapon",
+                feature = "present",
+                feature = "killview",
+                feature = "hull_view",
+                feature = "rank",
+                feature = "net_bits",
+                feature = "net_core",
+                feature = "snapshot",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            crate::buses_port::client::press_swing(&mut host, pressed);
         }
     }
     if pointer

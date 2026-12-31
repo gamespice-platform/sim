@@ -158,6 +158,27 @@ impl GSSimBusesDraw {
     }
 }
 
+/// The figure a replayed frame is posed on, made the way a normal frame would.
+pub(super) fn replay_body(game: &mut Gd<Object>, player: &mut Gd<Object>) {
+    KEYS.with(|k| {
+        let id = player.get("player_id");
+        let side = if GAMES.own(game) != 0 {
+            game.call(&k.team_of, &[id]).try_to_relaxed::<i64>()
+        } else {
+            crate::any_dict::element(&game.get(&k.sides))
+                .get(&id)
+                .unwrap_or_default()
+                .try_to_relaxed::<i64>()
+        };
+        let driver = side.is_ok_and(|side| side == 1);
+        if PLAYERS.own(player) & BODY != 0 {
+            player.call(&k.present_body, &[false.to_variant(), driver.to_variant()]);
+        } else {
+            body(k, player, false, driver, true);
+        }
+    });
+}
+
 fn body(
     k: &Keys,
     player: &mut Gd<Object>,
