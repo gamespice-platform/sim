@@ -188,11 +188,11 @@ pub(super) fn replay_teleport(player: &mut Obj, tick: i64) {
 fn watch(mut bridge: Obj, game: &Obj) {
     let hunters = obj(game, "hunters").and_then(|hunters| obj(&hunters, "spawner"));
     if bridge.get("_watched_spawner") != hunters.to_variant() {
-        bridge.call("_watch_hunters", &[]);
+        watch::hunters(&mut bridge, hunters);
     }
     let spectate = obj(game, "spectate").and_then(|spectate| obj(&spectate, "manager"));
     if bridge.get("_watched_spectate") != spectate.to_variant() {
-        bridge.call("_watch_spectate", &[]);
+        watch::spectate(&mut bridge, spectate);
     }
     if let Some(mut layer) = obj(&bridge, "weapon_net") {
         let weapon = obj(game, "weapon_layer");
@@ -564,3 +564,6 @@ mod killview;
 
 #[path = "airdrift/requests.rs"]
 pub(crate) mod requests;
+
+#[path = "airdrift/watch.rs"]
+mod watch;

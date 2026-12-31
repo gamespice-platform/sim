@@ -9,7 +9,7 @@ use godot::classes::Time;
 use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 
-fn session(id: &StringName) -> i64 {
+pub(super) fn session(id: &StringName) -> i64 {
     let id = id.to_string();
     id.strip_prefix('u')
         .unwrap_or(&id)
