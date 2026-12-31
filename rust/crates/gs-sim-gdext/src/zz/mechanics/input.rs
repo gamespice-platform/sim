@@ -341,17 +341,18 @@ pub(crate) fn dispatch(call: &Callable, args: &[Variant]) -> Option<bool> {
     let [node, input, param, actor, _] = args else {
         return None;
     };
-    let node = object(node.clone())?;
+    Some(own(&mut owner, &object(node.clone())?, input, param, actor))
+}
+
+fn own(owner: &mut Obj, node: &Obj, input: &Variant, param: &Variant, actor: &Variant) -> bool {
     let entity = int(&node, "index");
     if !table(&owner, "_by_entity").contains_key(entity) {
         #[cfg(feature = "movers")]
-        return Some(copy_door(&mut owner, &node, &input.to_string(), actor));
+        return copy_door(owner, node, &input.to_string(), actor);
         #[cfg(not(feature = "movers"))]
-        return Some(
-            owner
-                .call("_copy_door_input", vslice![node, input, actor])
-                .booleanize(),
-        );
+        return owner
+            .call("_copy_door_input", vslice![node, input, actor])
+            .booleanize();
     }
     let keep = owner.get("_activator");
     if actor.try_to::<Vector3>().is_ok() {
@@ -364,20 +365,32 @@ pub(crate) fn dispatch(call: &Callable, args: &[Variant]) -> Option<bool> {
     } else {
         int(&owner, "_logic_base") + obj(&owner, "_logic").map_or(0, |io| int(&io, "now"))
     };
-    apply(
-        &mut owner,
-        entity,
-        &input.stringify().to_string(),
-        param,
-        tick,
-    );
+    apply(owner, entity, &input.stringify().to_string(), param, tick);
     owner.set("_logic_busy", &busy.to_variant());
     owner.set("_activator", &keep);
-    Some(true)
+    true
 }
 
 #[godot_api]
 impl GSSimZzMechanics {
+    #[func]
+    fn own_input(
+        node: Obj,
+        input: GString,
+        param: GString,
+        actor: Variant,
+        _caller: Variant,
+        mut owner: Obj,
+    ) -> bool {
+        own(
+            &mut owner,
+            &node,
+            &input.to_variant(),
+            &param.to_variant(),
+            &actor,
+        )
+    }
+
     #[cfg(feature = "movers")]
     #[func]
     fn copy_door(mut owner: Obj, node: Obj, input: GString, actor: Variant) -> bool {

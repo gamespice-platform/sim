@@ -241,6 +241,16 @@ fn spawn_record(io: &mut Obj, mut record: VarDictionary) -> Obj {
     if flag(&entity, "animated") {
         io.get("_animated").call("append", &[entity.to_variant()]);
     }
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "volumes"
+    ))]
+    if crate::zz::maker::start(&mut entity, io) {
+        return entity;
+    }
     entity.call("on_map_spawn", &[io.to_variant()]);
     entity
 }

@@ -11,7 +11,13 @@ use crate::{
 use godot::prelude::*;
 static MAKER: Stock = Stock::new(
     "zz_npc_maker.gd",
-    &["_input", "_enabled_changed", "child_gone", "key_float"],
+    &[
+        "_input",
+        "_enabled_changed",
+        "child_gone",
+        "key_float",
+        "on_map_spawn",
+    ],
 );
 static MECHANICS: Stock = Stock::new("zz_mechanics.gd", &["maker_child_gone"]);
 
@@ -219,6 +225,17 @@ pub(crate) fn enable(node: &mut Obj, io: &mut Obj, on: bool) {
     if on {
         arm(node, io);
     }
+}
+
+/// A maker copied from a template starts on that same delivery's clock.
+pub(crate) fn start(node: &mut Obj, io: &mut Obj) -> bool {
+    if !MAKER.extends(node) || MAKER.own(node) & 16 != 0 {
+        return false;
+    }
+    if flag(node, "enabled") {
+        arm(node, io);
+    }
+    true
 }
 
 pub(crate) fn manages(node: &Obj) -> bool {

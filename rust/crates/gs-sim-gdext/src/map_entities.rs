@@ -498,7 +498,6 @@ fn enable_stock(io: &mut Obj, node: &mut Obj, on: bool) {
     if !crate::map_timers::enabled(io, node, on)
         && !crate::map_triggers::enabled(io, node, on)
         && !crate::map_actions::enabled(io, node, on)
-        && ENTITY.own(node) & 16 != 0
     {
         #[cfg(all(
             feature = "zombie",
@@ -512,7 +511,9 @@ fn enable_stock(io: &mut Obj, node: &mut Obj, on: bool) {
             report(io, node, "enabled", on.to_variant());
             return;
         }
-        node.call("_enabled_changed", &vslice![io, on]);
+        if ENTITY.own(node) & 16 != 0 {
+            node.call("_enabled_changed", &vslice![io, on]);
+        }
     }
     report(io, node, "enabled", on.to_variant());
 }
