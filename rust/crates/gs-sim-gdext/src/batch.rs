@@ -358,7 +358,7 @@ impl GSSimMotorBatch {
     /// teleport, a spawn, an outside velocity). False when there is no such row or `cols` is not
     /// 32 values long.
     #[func]
-    fn slot_push(&mut self, slot: i64, cols: PackedFloat64Array) -> bool {
+    pub(crate) fn slot_push(&mut self, slot: i64, cols: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimMotorBatch.slot_push");
         self.rewrite(slot, cols.as_slice())
     }

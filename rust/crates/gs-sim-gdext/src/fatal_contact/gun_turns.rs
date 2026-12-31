@@ -11,6 +11,21 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 
 type Obj = Gd<Object>;
+static HEALTH: crate::stock::Stock = crate::stock::Stock::new("gs_health.gd", &["is_protected"]);
+static PLAYER: crate::stock::Stock = crate::stock::Stock::new("fc_player_sim.gd", &["owed_turn"]);
+
+fn owed_turn(player: &mut Obj, tick: i64) -> Option<Obj> {
+    if PLAYER.extends(player)
+        && PLAYER.own(player) == 0
+        && let Ok(class) = player.get("FcOwnTick").try_to::<Obj>()
+        && let Ok(own) = class
+            .get("native")
+            .try_to::<Gd<crate::own_tick::GSSimOwnTick>>()
+    {
+        return own.bind().owed(player.clone(), tick).try_to().ok();
+    }
+    player.call("owed_turn", &vslice![tick]).try_to().ok()
+}
 
 /// Flags of `GSSimRosterGuns.look` and of its `throwers`.
 const DIRTY: i32 = 1;
@@ -321,9 +336,9 @@ impl GSSimFcGunTurns {
                 let key = id.to_variant();
                 let mut outcome = if by_script.contains_key(&key) {
                     let mut p = player.clone();
-                    let took = p.call(&k.owed_turn, &[tick.to_variant()]);
+                    let took = owed_turn(&mut p, tick);
                     crate::gs_weapon::seat::lane_stale(&mut guns, id);
-                    took.try_to::<Option<Obj>>().ok().flatten()
+                    took
                 } else {
                     self.ended.set(self.ended.get() + 1);
                     let used = outcomes
@@ -340,6 +355,10 @@ impl GSSimFcGunTurns {
                 };
                 if outcome.is_none() {
                     let guarded = held::<Object>(&player, &k.health).is_some_and(|mut h| {
+                        if HEALTH.extends(&h) && HEALTH.own(&h) == 0 {
+                            return h.get("invulnerable").booleanize()
+                                || tick <= h.get("invulnerable_until_tick").to::<i64>();
+                        }
                         h.call(&k.is_protected, &[tick.to_variant()])
                             .try_to()
                             .unwrap_or(false)
@@ -416,7 +435,11 @@ fn push_state(k: &Keys, player: &Obj) {
     let Some(mut owner) = held::<Object>(&motor, &k.batch_slot_owner) else {
         return;
     };
-    owner.call(&k.slot_push, &[slot.to_variant(), state.get(&k._f)]);
+    if let Ok(mut batch) = owner.clone().try_cast::<crate::batch::GSSimMotorBatch>() {
+        batch.bind_mut().slot_push(slot, state.get(&k._f).to());
+    } else {
+        owner.call(&k.slot_push, &[slot.to_variant(), state.get(&k._f)]);
+    }
     write(&mut state, &k.batch_dirty, false);
     let (position, velocity) = (state.get(&k.position), state.get(&k.velocity));
     motor.set(&k.batch_slot_position, &position);
@@ -443,6 +466,24 @@ fn push_vitals(k: &Keys, mut row: Obj) {
         health.get(&k.armour),
         health.get(&k.last_damage_tick),
     ];
+    #[cfg(feature = "events")]
+    if let Ok(mut native) = table
+        .clone()
+        .try_cast::<crate::player_state::GSSimPlayerState>()
+    {
+        native.bind_mut().write_vitals(
+            slot,
+            vitals[1].booleanize(),
+            vitals[2].to(),
+            vitals[3].to(),
+            vitals[4].to(),
+            vitals[5].to(),
+        );
+        if read::<bool>(&row, &k.owns_regen) {
+            write(&mut row, &k.regen_at, native.bind().regen_at(slot));
+        }
+        return;
+    }
     table.call(&k.write_vitals, &vitals);
     if read::<bool>(&row, &k.owns_regen) {
         let next = table.call(&k.regen_at, &[slot.to_variant()]);

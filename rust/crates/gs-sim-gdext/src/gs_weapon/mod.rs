@@ -33,7 +33,7 @@ pub(crate) mod inventory;
 pub(crate) mod lanes;
 mod rig_hooks;
 pub(crate) use rig_hooks::sprint_carry;
-mod rig_turn;
+pub(crate) mod rig_turn;
 pub(crate) mod scope_lens;
 pub(crate) mod seat;
 mod spread;

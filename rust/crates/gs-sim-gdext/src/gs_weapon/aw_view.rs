@@ -58,7 +58,7 @@ pub(super) fn world_owns(world: &Obj, hook: u32) -> bool {
     !WORLD.extends(world) || WORLD.own(world) & hook != 0
 }
 
-pub(super) fn sprint(view: &mut Obj, on: &Variant) {
+pub(crate) fn sprint(view: &mut Obj, on: &Variant) {
     if view_owns(view, SPRINT) {
         view.call("set_sprinting", &[on.clone()]);
     } else {

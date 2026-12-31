@@ -653,7 +653,7 @@ impl GSSimRigTurn {
     /// weapon being holstered. `gate` is `GSWeaponBehaviour.idle_gate != 0`, `bound` skips the wall rays in open air.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn tick(
+    pub(crate) fn tick(
         &self,
         rig: Gd<Object>,
         command: Gd<Object>,
@@ -723,7 +723,7 @@ impl GSSimRigTurn {
     /// The idle tick for a command the arsenal's `is_idle_for` just held for. An empty `row` steps the arsenal without
     /// its idle posture.
     #[func]
-    fn idle_tick(
+    pub(crate) fn idle_tick(
         &self,
         rig: Gd<Object>,
         command: Gd<Object>,
@@ -742,7 +742,7 @@ impl GSSimRigTurn {
 
     /// The tick of a trigger held inside the weapon's cadence: no aim, no use and no bash.
     #[func]
-    fn cooling_tick(
+    pub(crate) fn cooling_tick(
         &self,
         rig: Gd<Object>,
         command: Gd<Object>,
@@ -777,7 +777,12 @@ impl GSSimRigTurn {
 
     /// The tick of a carrier with nothing at all to hold, `None` (and nothing done) when there is something.
     #[func]
-    fn empty(&self, rig: Gd<Object>, command: Gd<Object>, tick: i64) -> Option<Gd<Object>> {
+    pub(crate) fn empty(
+        &self,
+        rig: Gd<Object>,
+        command: Gd<Object>,
+        tick: i64,
+    ) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimRigTurn.empty");
         on(rig, |rig, k, keys| {
             if read::<bool>(&rig.a, &k.disabled)
@@ -801,7 +806,7 @@ impl GSSimRigTurn {
     /// The rotation (view space) a wall puts on the barrel of `art` for an eye at `origin` looking along `direction`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn wall_barrel(
+    pub(crate) fn wall_barrel(
         &self,
         rig: Gd<Object>,
         origin: Vector3,

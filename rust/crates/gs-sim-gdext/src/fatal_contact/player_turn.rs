@@ -65,6 +65,44 @@ const COL_WALL_RUN: usize = 22;
 const COL_CROUCH: usize = 30;
 
 type Obj = Gd<Object>;
+static RIG: Stock = Stock::new(
+    "aw_weapon_rig.gd",
+    &[
+        "simulate_tick",
+        "simulate_idle",
+        "simulate_idle_row",
+        "simulate_cooling_row",
+        "simulate_empty",
+        "view_model",
+    ],
+);
+fn stock_rig(rig: &Obj, mask: u32) -> bool {
+    RIG.extends(rig)
+        && RIG.own(rig) & mask == 0
+        && rig.get("_ready_for_use").booleanize()
+        && !rig.get("_turn").is_nil()
+        && !rig.get("phase_timers").booleanize()
+}
+fn rig_tick(rig: &mut Obj, command: &Variant, tick: i64, ctx: Option<Obj>, k: &Names) -> Variant {
+    if stock_rig(rig, 1)
+        && let Ok(command) = command.try_to::<Obj>()
+        && let Ok(arsenal) = rig.get("arsenal").try_to::<Obj>()
+    {
+        let bound = crate::fc_tick::global("AwWallSlam")
+            .is_some_and(|wall| wall.get("bound_first").booleanize());
+        let out = crate::gs_weapon::rig_turn::GSSimRigTurn {}.tick(
+            rig.clone(),
+            command,
+            tick,
+            ctx,
+            crate::gs_weapon::lanes::gate(&arsenal),
+            bound,
+            false,
+        );
+        return out.to_variant();
+    }
+    rig.call(&k.simulate_tick, &vslice![command, tick, ctx])
+}
 
 /// What the head and the weapon turn keep between players: their names and the game's weapon census script.
 pub(crate) struct Turn {
@@ -159,7 +197,7 @@ impl GSSimOwnTick {
 
     /// The whole weapon turn a roster turn handed back.
     #[func]
-    fn owed(&self, mut player: Obj, tick: i64) -> Variant {
+    pub(crate) fn owed(&self, mut player: Obj, tick: i64) -> Variant {
         crate::calls::hit("GSSimOwnTick.owed");
         let k = &self.turn.k;
         for lane in [&k._idle_now, &k._cool_now, &k.empty_lane] {
@@ -259,7 +297,26 @@ impl GSSimOwnTick {
         let mut weapons: Obj = field(p, &k.weapons)?;
         let cools = field(p, &k._cool_now) == Some(true);
         let (command, tick) = (p.get(&k._command), p.get(&k._posture_tick));
-        let out = if cools {
+        let out = if stock_rig(&weapons, if cools { 8 } else { 4 }) {
+            let turn = crate::gs_weapon::rig_turn::GSSimRigTurn {};
+            let command = command.try_to::<Obj>().ok()?;
+            let tick = tick.to::<i64>();
+            let row = row.to::<PackedFloat64Array>();
+            if cools {
+                turn.cooling_tick(weapons.clone(), command, tick, row)
+                    .to_variant()
+            } else {
+                turn.idle_tick(
+                    weapons.clone(),
+                    command,
+                    tick,
+                    row,
+                    still.booleanize(),
+                    false,
+                )
+                .to_variant()
+            }
+        } else if cools {
             weapons.call(&k.simulate_cooling_row, &[command, tick, row.clone()])
         } else {
             let args = [command, tick, row.clone(), still.clone()];
@@ -283,9 +340,22 @@ impl GSSimOwnTick {
         // Nothing pressed and nothing under way: the rig builds its own posture, so no context is filled.
         if field(p, &k._idle_now) == Some(true) {
             let out = if field(p, &k.idle_tick) == Some(true) {
-                weapons.call(&k.simulate_idle, &[command, now])
+                if stock_rig(&weapons, 6) {
+                    crate::gs_weapon::rig_turn::GSSimRigTurn {}
+                        .idle_tick(
+                            weapons.clone(),
+                            command.to(),
+                            tick,
+                            PackedFloat64Array::new(),
+                            false,
+                            false,
+                        )
+                        .to_variant()
+                } else {
+                    weapons.call(&k.simulate_idle, &[command, now])
+                }
             } else {
-                weapons.call(&k.simulate_tick, &[command, now, Variant::nil()])
+                rig_tick(&mut weapons, &command, tick, None, k)
             };
             self.turn.hands(p, &mut weapons);
             self.weapon_time(&k.pwx_idle_ctx, since, true);
@@ -293,7 +363,17 @@ impl GSSimOwnTick {
         }
         // Nothing in hand: whatever is pressed, no tick reads a context.
         if field(p, &k.empty_lane) == Some(true) {
-            let out = weapons.call(&k.simulate_empty, &[command.clone(), now.clone()]);
+            let out = if stock_rig(&weapons, 16) {
+                if weapons.get("empty_hands").booleanize() {
+                    crate::gs_weapon::rig_turn::GSSimRigTurn {}
+                        .empty(weapons.clone(), command.to(), tick)
+                        .to_variant()
+                } else {
+                    Variant::nil()
+                }
+            } else {
+                weapons.call(&k.simulate_empty, &[command.clone(), now.clone()])
+            };
             if !out.is_nil() {
                 put(p, &k._late_behind_now, 0_i64);
                 self.weapon_time(&k.pwx_empty, since, false);
@@ -305,7 +385,7 @@ impl GSSimOwnTick {
             self.charge(&k.p_wctx, since);
             since = clock();
         }
-        let out = weapons.call(&k.simulate_tick, &[command, now, context.to_variant()]);
+        let out = rig_tick(&mut weapons, &command, tick, Some(context), k);
         // A late shot is timed from its own command's tick, as the shooter's client timed it.
         let behind: i64 = field(p, &k._late_behind_now).unwrap_or(0);
         if behind > 0 {
@@ -584,11 +664,15 @@ impl Turn {
     /// The rig's idle tick has no controller to ask for the sprint: the hands are told here.
     fn hands(&self, p: &Obj, weapons: &mut Obj) -> Option<()> {
         let k = &self.k;
-        let mut hands: Obj = weapons.call(&k.view_model, &[]).try_to().ok()?;
+        let mut hands: Obj = if stock_rig(weapons, 32) {
+            weapons.get("_view").try_to().ok()?
+        } else {
+            weapons.call(&k.view_model, &[]).try_to().ok()?
+        };
         let state: Obj = field(&field::<Obj>(p, &k.controller)?, &k.state)?;
         let on = state.get(&k.sprinting);
         if hands.get("_sprinting") != on {
-            hands.call(&k.set_sprinting, &[on]);
+            crate::gs_weapon::aw_view::sprint(&mut hands, &on);
         }
         Some(())
     }
