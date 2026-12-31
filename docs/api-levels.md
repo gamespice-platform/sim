@@ -953,3 +953,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 948 | Update grouped scoreboard rows, team headers and formatted cells in Rust. |
 | 949 | Resolve replay event, shot sequence and body restoration in Rust. |
 | 950 | Move Zombie Zone shop reach, purchases, prices and replication into Rust. |
+| 951 | Draw held and first-person weapon sprites and sync protection and beacon state in Rust. |

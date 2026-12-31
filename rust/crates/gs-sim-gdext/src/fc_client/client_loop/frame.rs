@@ -244,9 +244,11 @@ impl Inner {
             return;
         }
         let made = shown.is_none();
-        let sprite =
-            shown.or_else(|| ask(&self.parts.sprite, &k.make, &[SPRITE_VIEW.to_variant()]));
-        let Some(sprite) = sprite else {
+        let sprite = shown.or_else(|| {
+            crate::fc_client::held::sprites::create(&self.parts.sprite, SPRITE_VIEW)
+                .map(Gd::upcast::<Object>)
+        });
+        let Some(mut sprite) = sprite else {
             return;
         };
         if made {
@@ -258,16 +260,17 @@ impl Inner {
         let id = alive::<Object>(&player, &k.arsenal)
             .and_then(|a| crate::held_slot::current_def(&a).try_to::<Script>().ok())
             .map_or(StringName::default(), |d| read(&d, &k.id));
-        let style = alive::<Object>(&self.parts.icons, &k.shared).map(|s| s.get(&k.style));
+        let icons = alive::<Object>(&self.parts.icons, &k.shared);
+        let style = icons.as_ref().map(|s| s.get(&k.style));
         if field::<StringName>(&sprite, &k._shown_id).as_ref() != Some(&id)
             || Some(sprite.get(&k._shown_style)) != style
         {
-            tell(&sprite, &k.show_weapon, &[id.to_variant()]);
+            crate::fc_client::held::sprites::choose(&mut sprite, icons.as_ref(), &id);
         }
         let living = self.living(&player);
         let drawn = !sprite.get(&k.texture).is_nil();
         if yes(&sprite, &k.visible) != (living && drawn) {
-            tell(&sprite, &k.set_alive, &[living.to_variant()]);
+            crate::fc_client::held::sprites::living(&mut sprite, living);
         }
         if drawn && yes(&model, &k.visible) {
             put(&mut model, &k.visible, false);
