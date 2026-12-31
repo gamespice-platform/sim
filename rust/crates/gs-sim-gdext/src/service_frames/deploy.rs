@@ -1,4 +1,7 @@
 //! Shared server vote scheduling, replay clock and shell notice expiration.
+mod cover;
+mod draw;
+mod loading;
 use super::*;
 use godot::builtin::AnyArray;
 use godot::classes::{CanvasLayer, Control, ICanvasLayer, Label, Node, Time};
@@ -281,6 +284,13 @@ impl INode for GSSimTmcReplay {
     }
 }
 
+#[godot_api]
+impl GSSimTmcReplay {
+    #[func(gd_self)]
+    fn tick_now(this: Gd<Self>) -> i64 {
+        tick(&this.upcast())
+    }
+}
 static NOTICE: Stock = Stock::new(
     "notice_overlay.gd",
     &["_now", "_remove", "_render", "_cover_lines", "_remaining"],
