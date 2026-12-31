@@ -220,7 +220,7 @@ pub(super) fn fitting(class: &mut Obj, id: &Variant) -> Obj {
     fit
 }
 
-pub(super) fn decode(catalogue: &mut Obj, def: &Obj, code: i64) -> Option<Obj> {
+pub(crate) fn decode(catalogue: &mut Obj, def: &Obj, code: i64) -> Option<Obj> {
     if !CATALOGUE.extends(catalogue) || CATALOGUE.own(catalogue) & 4 != 0 {
         return catalogue.call("decode", &vslice![def, code]).try_to().ok();
     }
@@ -276,7 +276,7 @@ fn duplicate(fit: &Obj, table: &VarDictionary) -> Option<Obj> {
     Some(copy)
 }
 
-fn fitted(catalogue: &Obj, def: &Obj, mounted: &VarDictionary) -> Option<Obj> {
+pub(crate) fn fitted(catalogue: &Obj, def: &Obj, mounted: &VarDictionary) -> Option<Obj> {
     if mounted.is_empty() {
         return Some(def.clone());
     }

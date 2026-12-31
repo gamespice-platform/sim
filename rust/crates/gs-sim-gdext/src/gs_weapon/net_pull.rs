@@ -128,6 +128,14 @@ fn fitted(
     Some((attachments, base.to_variant(), code))
 }
 
+pub(crate) fn fitting_code(arsenal: &Gd<Object>) -> Option<i64> {
+    KEYS.with(|k| {
+        let slot = held_slot(arsenal, k)?;
+        let def = alive::<Object>(&slot, &k.def)?;
+        fitted(arsenal, &slot, &def, k).map(|(_, _, code)| code)
+    })
+}
+
 /// The modes the held weapon may fire in.
 fn modes(arsenal: &Gd<Object>, slot: &Gd<Object>, k: &Keys) -> Array<i64> {
     let Some(def) = alive::<Object>(slot, &k.def) else {

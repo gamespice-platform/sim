@@ -3,6 +3,65 @@
 //! fitting, a hook of the gun model, a mend, a beacon.
 
 use crate::fired_queue::GSSimFiredQueue;
+use crate::gs_weapon::aw_view;
+use crate::stock::Stock;
+static BODY: Stock = Stock::new(
+    "fc_player_body.gd",
+    &[
+        "_equip_held",
+        "_fit_held",
+        "_held_code_new",
+        "held_equip_allowed",
+    ],
+);
+static HANDS: Stock = Stock::new("aw_view_model.gd", &["inspect_fraction"]);
+static POSE: Stock = Stock::new("aw_weapon_pose.gd", &["inspect_fraction"]);
+static RIG: Stock = Stock::new("aw_weapon_rig.gd", &["view_model"]);
+
+#[cfg(feature = "motor")]
+fn late(player: &Script, mask: u32) -> Option<Gd<crate::fc_tick::late::GSSimFcLate>> {
+    if BODY.extends(player) && BODY.own(player) & mask == 0 {
+        player.get("_port_body").try_to().ok()
+    } else {
+        None
+    }
+}
+
+fn equip_allowed(player: &Script, k: &Names) -> bool {
+    if !BODY.extends(player) || BODY.own(player) & 8 != 0 {
+        return ask(player, &k.held_equip_allowed, &[]).unwrap_or(false);
+    }
+    let Some(mut script) = player.get_script() else {
+        return false;
+    };
+    let limit = script.get("held_equips_per_frame").to::<i64>();
+    if limit <= 0 {
+        return true;
+    }
+    let frame = Engine::singleton().get_process_frames() as i64;
+    let used = if frame != script.get("_held_equip_frame").to::<i64>() {
+        script.set("_held_equip_frame", &frame.to_variant());
+        0
+    } else {
+        script.get("_held_equips_used").to::<i64>()
+    };
+    if used >= limit {
+        return false;
+    }
+    script.set("_held_equips_used", &(used + 1).to_variant());
+    true
+}
+
+fn equip(player: &mut Script, id: &StringName, remote: bool, k: &Names) {
+    #[cfg(feature = "motor")]
+    if let Some(mut port) = late(player, 1) {
+        port.bind_mut()
+            .equip_held(player.clone(), id.clone(), remote);
+        return;
+    }
+    player.call(&k._equip_held, &vslice![id, remote]);
+}
+
 use crate::names::names;
 use crate::remote_render::GSSimRemoteRender;
 use crate::roster_tick::{field, put};
@@ -22,7 +81,7 @@ names!(Names {
     _fore_gun, _fore_own, _fore_found, _fore_figure, _fore_node, _held_code_slot, _held_code_def, _held_code_cat,
     _held_code, _held_code_new,
     // Its gun model, weapons, arsenal and figure.
-    _id, _weapon, hide_while_switching, on_switching, on_reloading, on_aiming, on_charge, on_inspect, fire_seq,
+    _id, _weapon, hide_while_switching, on_switching, on_reloading, fire_seq,
     fire_kind, id, view_model, inspect_fraction, def, attachments,
     state, _mesh, set_support_node, sprites,
     // The end of its present.
@@ -345,6 +404,11 @@ pub(crate) fn thinned(player: &Script, thin: bool) {
     let mut player = player.clone();
     put(&mut player, &k._held_thin, thin);
     // A stopped gun still builds a model put off by the frame's build budget or on its way with a late addon group.
+    #[cfg(feature = "world_hold")]
+    if let Ok(mut model) = gun.clone().try_cast::<Node3D>() {
+        crate::aw_world_ticks::set_ticking(&mut model, !thin);
+        return;
+    }
     gun.call(&k.set_ticking, &[(!thin).to_variant()]);
 }
 
@@ -443,12 +507,8 @@ pub(crate) fn present(this: &Gd<GSSimFcHeld>, mut player: Script, remote: bool) 
     let model = held.clone().upcast::<Object>();
     let mut equipped: StringName = field(&model, &k._id).unwrap_or_default();
     // A remote body over this frame's budget keeps its old gun and tries again next frame.
-    if gun.id != equipped
-        && (!remote
-            || gun.id.is_empty()
-            || ask(&player, &k.held_equip_allowed, &[]).unwrap_or(false))
-    {
-        player.call(&k._equip_held, &[gun.id.to_variant(), remote.to_variant()]);
+    if gun.id != equipped && (!remote || gun.id.is_empty() || equip_allowed(&player, &k)) {
+        equip(&mut player, &gun.id, remote, &k);
         equipped = field(&model, &k._id).unwrap_or_default();
     }
     fitting(&player, &gun.id);
@@ -589,20 +649,41 @@ pub(crate) fn tell(player: &Script, id: &StringName, state: i64, charge: f64) {
     let Some(mut held) = field::<Gd<Node3D>>(player, &k.held) else {
         return;
     };
-    held.call(&k.on_switching, &[(state & 1 != 0).to_variant()]);
+    let mut model = held.clone().upcast::<Object>();
+    #[cfg(feature = "world_hold")]
+    let switch = !aw_view::world_owns(&model, aw_view::SWITCH);
+    #[cfg(not(feature = "world_hold"))]
+    let switch = false;
+    #[cfg(feature = "world_hold")]
+    if switch {
+        aw_view::switching(&mut model, state & 1 != 0)
+    }
+    if !switch {
+        held.call(&k.on_switching, &[(state & 1 != 0).to_variant()]);
+    }
     // on_switching sets the model's own visible (hide_while_switching): it may hide the gun, never show one this hides.
     if state & 8 == 0 {
         show(&mut held, false);
     }
     let hooks = whole(player, &k._held_hooks);
     if hooks & RELOADING != 0 {
-        held.call(&k.on_reloading, &[(state & 2 != 0).to_variant()]);
+        #[cfg(feature = "world_hold")]
+        let stock = !aw_view::world_owns(&model, aw_view::WORLD_RELOAD);
+        #[cfg(not(feature = "world_hold"))]
+        let stock = false;
+        #[cfg(feature = "world_hold")]
+        if stock {
+            aw_view::reloading(&mut model, state & 2 != 0)
+        }
+        if !stock {
+            held.call(&k.on_reloading, &[(state & 2 != 0).to_variant()]);
+        }
     }
     if hooks & AIMING != 0 {
-        held.call(&k.on_aiming, &[(state & 4 != 0).to_variant()]);
+        aw_view::world_aiming(&mut model, state & 4 != 0);
     }
     if hooks & CHARGE != 0 {
-        held.call(&k.on_charge, &[charge.to_variant()]);
+        aw_view::world_charge(&mut model, charge);
     }
 }
 
@@ -623,13 +704,29 @@ fn inspect(player: &Script, alive: bool) {
     if !alive || yes(player, &k.mirrored) {
         return;
     }
-    let hands =
-        field::<Script>(player, &k.weapons).and_then(|w| ask::<Script>(&w, &k.view_model, &[]));
+    let hands = field::<Script>(player, &k.weapons).and_then(|w| {
+        if RIG.extends(&w) && RIG.own(&w) == 0 {
+            w.get("_view").try_to().ok()
+        } else {
+            ask::<Script>(&w, &k.view_model, &[])
+        }
+    });
     if let Some(mut hands) = hands
         && let Some(mut held) = field::<Script>(player, &k.held)
     {
-        let turn = hands.call(&k.inspect_fraction, &[]);
-        held.call(&k.on_inspect, &[turn]);
+        let turn = if HANDS.extends(&hands)
+            && HANDS.own(&hands) == 0
+            && let Ok(mut pose) = hands.get("_pose").try_to::<Script>()
+        {
+            if POSE.extends(&pose) && POSE.own(&pose) == 0 {
+                pose.get("_inspect").to()
+            } else {
+                pose.call(&k.inspect_fraction, &[]).to()
+            }
+        } else {
+            hands.call(&k.inspect_fraction, &[]).to()
+        };
+        aw_view::inspect(&mut held, turn);
     }
 }
 
@@ -642,9 +739,12 @@ fn fitting(player: &Script, id: &StringName) {
     };
     let on = field::<Script>(player, &k.held).and_then(|h| field::<StringName>(&h, &k._id));
     if on.as_ref() == Some(id) && code != whole(player, &k._held_fitted) {
-        player
-            .clone()
-            .call(&k._fit_held, &[id.to_variant(), code.to_variant()]);
+        #[cfg(feature = "motor")]
+        if let Some(mut port) = late(player, 2) {
+            port.bind_mut().fit_held(player.clone(), id.clone(), code);
+            return;
+        }
+        player.clone().call(&k._fit_held, &vslice![id, code]);
     }
 }
 
@@ -667,6 +767,10 @@ fn carried_code(player: &Script, k: &Names) -> i64 {
         player.set(&k._held_code_slot, &slot);
         player.set(&k._held_code_def, &def);
         player.set(&k._held_code_cat, &fitted);
+        #[cfg(feature = "motor")]
+        if let Some(mut port) = late(&player, 4) {
+            return port.bind_mut().held_code(player.clone());
+        }
         return ask(&player, &k._held_code_new, &[]).unwrap_or(0);
     }
     whole(player, &k._held_code)

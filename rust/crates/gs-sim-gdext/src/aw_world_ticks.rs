@@ -24,6 +24,8 @@ static MODEL: Stock = Stock::new(
         "_tell_parts",
         "_run_stopped",
         "_unpark",
+        "set_ticking",
+        "_nothing_moves",
     ],
 );
 names!(Keys {
@@ -635,6 +637,60 @@ fn tell_parts_stock(model: &Gun) {
             && let Some(mut awake) = core(&ticks)
         {
             parts(&mut awake, model, read(model, &k.slot), k);
+        }
+    })
+}
+
+pub(crate) fn set_ticking(model: &mut Gun, on: bool) {
+    if !MODEL.extends(model) || MODEL.own(model) & 2048 != 0 {
+        model.call("set_ticking", &vslice![on]);
+        return;
+    }
+    KEYS.with(|k| {
+        if !on && read::<bool>(model, &k.wanted) && !model.get(&k.awake_by).is_nil() {
+            pull_awake(model);
+            let still = if MODEL.own(model) & 4096 != 0 {
+                model.call("_nothing_moves", &[]).booleanize()
+            } else {
+                model.get("_kick").to::<f64>() <= 0.00001
+                    && model.get("_action").to::<f64>() >= 1.0
+                    && model.get("_sprint").to::<f64>() <= 0.0
+                    && !model.get("_sprint_was_on").booleanize()
+                    && read::<f64>(model, &k.blend) <= 0.0
+                    && !read::<bool>(model, &k.reload)
+                    && model.get("_inspect_shown").to::<f64>() <= 0.0
+                    && !model.get("_inspect_was_on").booleanize()
+                    && model.get(&k.magazine).is_nil()
+            };
+            if !still
+                || ["_wall_target", "_carry_wall", "_wall_amount"]
+                    .iter()
+                    .any(|name| model.get(*name).to::<f64>() != 0.0)
+            {
+                wake(model, k);
+            }
+        }
+        write(model, &k.wanted, on);
+        if !on
+            && model.is_visible()
+            && model.get("_built").booleanize()
+            && !model.get("_holder").is_nil()
+            && model.is_inside_tree()
+        {
+            model.call("_rest_support", &[]);
+        }
+        if let Ok(ticks) = model.get(&k.awake_by).try_to::<Ticker>()
+            && let Some(mut awake) = core(&ticks)
+        {
+            awake.bind_mut().set_on(read(model, &k.slot), on);
+        } else if !read::<bool>(model, &k.central) {
+            let active = on || runs_stopped(model, k);
+            model.set_process(active);
+        } else if on && read::<bool>(model, &k.parked) {
+            write(model, &k.parked, false);
+            if let Some(ticks) = ticker(model) {
+                queue(&ticks, model, k)
+            }
         }
     })
 }

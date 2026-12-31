@@ -430,7 +430,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn equip_held(&mut self, mut body: Gd<Object>, id: StringName, remote: bool) {
+    pub(crate) fn equip_held(&mut self, mut body: Gd<Object>, id: StringName, remote: bool) {
         crate::calls::hit("GSSimFcLate.equip_held");
         let t_equip = usec();
         let on = script_of(&body);
@@ -440,7 +440,16 @@ impl GSSimFcLate {
         // Somebody else's reload is heard from their gun (fc-weapons API 90); the player's own view model voices theirs.
         held.set("reload_heard", &remote.to_variant());
         let table = self.class(&on, "AwWeaponArtTable");
-        let art = call_static(&table, "table", &[])
+        let art = table
+            .as_ref()
+            .and_then(|table| {
+                let rows = table.get("_table").try_to::<VarDictionary>().ok()?;
+                if rows.is_empty() || table.get("_built_pending").booleanize() {
+                    return None;
+                }
+                Some(rows.to_variant())
+            })
+            .unwrap_or_else(|| call_static(&table, "table", &[]))
             .try_to::<AnyDictionary>()
             .ok()
             .and_then(|table| table.get(&id))
@@ -452,13 +461,15 @@ impl GSSimFcLate {
         } else {
             held.call("clear", &[]);
         }
-        body.call("_tick_held", &[]);
+        if body.has_method("_tick_held") {
+            body.call("_tick_held", &[]);
+        }
         let probe = self.class(&on, "FcFrameProbe");
         charge(probe, |clock| clock.add("r_held_equip", t_equip));
     }
 
     #[func]
-    fn fit_held(&mut self, mut body: Gd<Object>, id: StringName, code: i64) {
+    pub(crate) fn fit_held(&mut self, mut body: Gd<Object>, id: StringName, code: i64) {
         crate::calls::hit("GSSimFcLate.fit_held");
         let on = script_of(&body);
         let Some(mut held) = object(&body, "held") else {
@@ -466,10 +477,48 @@ impl GSSimFcLate {
         };
         let attach = self.class(&on, "FcAttach");
         held.set("attachments", &call_static(&attach, "catalogue", &[]));
-        held.call("on_fitted", &[code.to_variant()]);
+        crate::gs_weapon::aw_view::model_fitting(&mut held, code);
         body.set("_held_fitted", &code.to_variant());
-        body.call("_range_held", &[]);
-        let quiet = call_static(&attach, "suppressed", &[id.to_variant(), code.to_variant()]);
+        static RANGE: crate::stock::Stock =
+            crate::stock::Stock::new("fc_player_body.gd", &["_range_held"]);
+        if RANGE.own(&body) != 0 {
+            body.call("_range_held", &[]);
+        } else {
+            let distance = float(&body.get("held_draw_range"));
+            if distance > 0.0
+                && let Ok(model) = held.clone().try_cast::<Node3D>()
+            {
+                for mut part in model
+                    .find_children_ex("*")
+                    .type_("GeometryInstance3D")
+                    .owned(false)
+                    .done()
+                    .iter_shared()
+                {
+                    part.set("visibility_range_end", &distance.to_variant());
+                }
+            }
+        }
+        let quiet = if id.is_empty() || code == 0 {
+            false
+        } else {
+            let mut result = false;
+            if let Some(mut catalogue) = object(&held, "attachments")
+                && let Some(base) = crate::gs_weapon::aw_view::model_definition(&held)
+                && crate::gs_weapon::fitting::bits(&mut catalogue, &base) <= 32
+                && let Some(fit) = crate::gs_weapon::fitting::decode(&mut catalogue, &base, code)
+                && let Some(def) =
+                    crate::gs_weapon::fitting::fitted(&catalogue, &base, &fit.get("_fitted").to())
+            {
+                result = def
+                    .get("params")
+                    .to::<VarDictionary>()
+                    .get("suppressed")
+                    .is_some_and(|v| v.booleanize());
+            }
+            result
+        }
+        .to_variant();
         body.set("_held_suppressed", &quiet);
         let meta = StringName::from(
             constant(&attach, "SUPPRESSED_META")
@@ -484,11 +533,11 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn held_code(&mut self, mut body: Gd<Object>) -> i64 {
+    pub(crate) fn held_code(&mut self, mut body: Gd<Object>) -> i64 {
         crate::calls::hit("GSSimFcLate.held_code");
-        let on = script_of(&body);
-        let attach = self.class(&on, "FcAttach");
-        let code = int(&call_static(&attach, "held_code", &[body.get("arsenal")]));
+        let code = object(&body, "arsenal")
+            .and_then(|arsenal| crate::gs_weapon::net_pull::fitting_code(&arsenal))
+            .unwrap_or(0);
         body.set("_held_code", &code.to_variant());
         code
     }

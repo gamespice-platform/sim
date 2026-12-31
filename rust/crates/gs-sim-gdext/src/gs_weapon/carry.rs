@@ -347,6 +347,10 @@ impl GSSimArsenalTurn {
     }
 }
 
+pub(crate) fn ticks_for(arsenal: &Obj, def: &Obj, duration: i64) -> i64 {
+    super::turn::with(arsenal.clone(), |turn| turn.ticks(def, duration))
+}
+
 pub(crate) fn modes_count(arsenal: &Obj, def: &Obj) -> usize {
     super::turn::with(arsenal.clone(), |turn| turn.modes(def).len())
 }

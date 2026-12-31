@@ -529,3 +529,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 524 | Move Wipeout replay, phase entry, animation and announcer timing to Rust. |
 | 525 | Use native packet framing and movement encoding for Zombie Zone. |
 | 526 | Move guidance locks, mine and flare messages, flight rows and detonation into Rust. |
+| 527 | Run held weapon changes, fitting, aim, quick throw timing and world models natively. |

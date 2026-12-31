@@ -37,7 +37,7 @@ names!(Keys {
     // The commands.
     buttons, slot, move_ = "move",
     // The arsenal, its slots, the weapon and the ammunition.
-    _current, _slots, _switch_done_tick, _charge_started, _ammo, _pools, ticks_for, def, ammo_type, cost_per_use,
+    _current, _slots, _switch_done_tick, _charge_started, _ammo, _pools, def, ammo_type, cost_per_use,
     magazine, infinite_reserve, use_interval_ticks, fire_mode, params, fuse_ticks,
     // The touch overlay's buttons.
     fire, reload,
@@ -94,12 +94,7 @@ fn is_short(k: &Keys, arsenal: &Obj, def: &Obj) -> bool {
 /// Half the weapon's use interval at the arsenal's tick rate, at least a tick.
 fn half_interval(k: &Keys, arsenal: &mut Obj, def: &Obj) -> i64 {
     let interval: i64 = read(def, &k.use_interval_ticks);
-    (ask::<i64>(
-        arsenal,
-        &k.ticks_for,
-        &[def.to_variant(), interval.to_variant()],
-    ) >> 1)
-        .max(1)
+    (crate::gs_weapon::carry::ticks_for(arsenal, def, interval) >> 1).max(1)
 }
 
 /// The pin of the throwable in hand is out (`fc_grenade_cook.gd`).

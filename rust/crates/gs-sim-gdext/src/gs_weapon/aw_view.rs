@@ -10,8 +10,8 @@ pub(super) const RELOAD: u32 = 4;
 pub(super) const CHARGE: u32 = 8;
 const SPRINT: u32 = 16;
 const DRIVE: u32 = 32;
-pub(super) const SWITCH: u32 = 2;
-pub(super) const WORLD_RELOAD: u32 = 4;
+pub(crate) const SWITCH: u32 = 2;
+pub(crate) const WORLD_RELOAD: u32 = 4;
 static VIEW: Stock = Stock::new(
     "aw_view_model.gd",
     &[
@@ -31,6 +31,9 @@ static WORLD: Stock = Stock::new(
         "on_reloading",
         "on_charge",
         "on_fitted",
+        "on_aiming",
+        "on_inspect",
+        "_person_carry",
     ],
 );
 static RIG: Stock = Stock::new(
@@ -61,7 +64,7 @@ pub(super) fn view_owns(view: &Obj, hook: u32) -> bool {
     !VIEW.extends(view) || VIEW.own(view) & hook != 0
 }
 
-pub(super) fn world_owns(world: &Obj, hook: u32) -> bool {
+pub(crate) fn world_owns(world: &Obj, hook: u32) -> bool {
     !WORLD.extends(world) || WORLD.own(world) & hook != 0
 }
 
@@ -263,7 +266,58 @@ fn charge_fx(mut fx: Gd<Node3D>, fraction: f64) {
     }
 }
 
-pub(super) fn world_charge(world: &mut Obj, fraction: f64) {
+pub(crate) fn world_aiming(world: &mut Obj, on: bool) {
+    #[cfg(feature = "world_hold")]
+    if !world_owns(world, 32 | 128)
+        && let Ok(mut model) = world.clone().try_cast::<Node3D>()
+    {
+        if !world
+            .get_script()
+            .is_some_and(|s| s.get("person_carry").booleanize())
+        {
+            return;
+        }
+        let Some(person) = crate::aw_world_ticks::person(&mut model) else {
+            return;
+        };
+        let Ok(mut carry) = person.get("carry").try_to::<Obj>() else {
+            return;
+        };
+        if carry.has_method("fired") && carry.has_method("set_class") {
+            carry.set("raised", &on.to_variant())
+        }
+        return;
+    }
+    world.call("on_aiming", &vslice![on]);
+}
+
+pub(crate) fn inspect(world: &mut Obj, fraction: f64) {
+    #[cfg(feature = "world_hold")]
+    if !world_owns(world, 64)
+        && let Ok(mut model) = world.clone().try_cast::<Node3D>()
+    {
+        let f = finite(fraction, 1.0).clamp(0.0, 1.0);
+        if f >= 1.0 {
+            return;
+        }
+        world.set("_inspect", &f.to_variant());
+        world.set("_inspect_shown", &1.0f64.to_variant());
+        world.set("_inspect_told", &true.to_variant());
+        if let Ok(ticks) = world.get("_awake_by").try_to::<Obj>()
+            && let Ok(mut awake) = ticks
+                .get("awake")
+                .try_to::<Gd<crate::world_awake::GSSimWorldAwake>>()
+        {
+            awake.bind_mut().inspect(world.get("_awake_slot").to(), f);
+        } else {
+            crate::aw_world_ticks::lost(&mut model)
+        }
+        return;
+    }
+    world.call("on_inspect", &vslice![fraction]);
+}
+
+pub(crate) fn world_charge(world: &mut Obj, fraction: f64) {
     #[cfg(feature = "world_hold")]
     if !world_owns(world, 8) {
         if let Ok(fx) = world.get("_charge_fx").try_to::<Gd<Node3D>>() {
@@ -461,7 +515,7 @@ fn carry(world: &mut Obj) {
 }
 
 #[cfg(feature = "world_hold")]
-pub(super) fn switching(world: &mut Obj, on: bool) {
+pub(crate) fn switching(world: &mut Obj, on: bool) {
     world.set("_switching", &on.to_variant());
     carry(world);
     if world.get("hide_while_switching").booleanize() {
@@ -486,7 +540,7 @@ fn cycle_seconds(world: &mut Obj) -> f64 {
     (ticks as f64 / if rate > 0 { rate as f64 } else { 64.0 }).clamp(0.4, 6.0)
 }
 
-fn model_definition(world: &Obj) -> Option<Obj> {
+pub(crate) fn model_definition(world: &Obj) -> Option<Obj> {
     let id = world.get("_id").to::<StringName>();
     if id.is_empty() {
         return None;
@@ -504,7 +558,7 @@ fn model_definition(world: &Obj) -> Option<Obj> {
     super::inventory::catalogue_def(&mut cat, &id)
 }
 
-pub(super) fn model_fitting(world: &mut Obj, code: i64) {
+pub(crate) fn model_fitting(world: &mut Obj, code: i64) {
     if world_owns(world, 16) {
         world.call("on_fitted", &vslice![code]);
         return;
@@ -530,7 +584,7 @@ pub(super) fn stock_model_fitting(world: &mut Obj, code: i64) {
 }
 
 #[cfg(feature = "world_hold")]
-pub(super) fn reloading(world: &mut Obj, on: bool) {
+pub(crate) fn reloading(world: &mut Obj, on: bool) {
     use crate::world_awake::GSSimWorldAwake;
     let Ok(mut model) = world.clone().try_cast::<Node3D>() else {
         return;

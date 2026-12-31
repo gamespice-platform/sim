@@ -717,7 +717,7 @@ impl GSSimWorldAwake {
 
     /// `AwWorldModel.on_inspect`, told every frame the owner looks the gun over.
     #[func]
-    fn inspect(&mut self, slot: i64, fraction: f64) {
+    pub(crate) fn inspect(&mut self, slot: i64, fraction: f64) {
         crate::calls::hit("GSSimWorldAwake.inspect");
         if let Some(s) = self.slot(slot) {
             s.gun.inspect = fraction;
@@ -939,7 +939,7 @@ impl GSSimWorldAwake {
 
     /// Whether [param slot]'s frames run (`AwWorldModel.set_ticking`); a stopped one stands still.
     #[func]
-    fn set_on(&mut self, slot: i64, on: bool) {
+    pub(crate) fn set_on(&mut self, slot: i64, on: bool) {
         crate::calls::hit("GSSimWorldAwake.set_on");
         if let Some(s) = self.slot(slot) {
             s.on = on;
