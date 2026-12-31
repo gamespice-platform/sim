@@ -223,6 +223,10 @@ pub(crate) fn fire_modes_available(arsenal: &Gd<Object>) -> Array<i64> {
     })
 }
 
+pub(crate) fn select(arsenal: Gd<Object>, number: i64, tick: i64) -> bool {
+    with(arsenal, |turn| turn.select(number, tick))
+}
+
 pub(super) fn with<R>(arsenal: Gd<Object>, act: impl FnOnce(&mut Turn) -> R) -> R {
     KEYS.with(|k| {
         let rate = read(&arsenal, &k.tick_rate);

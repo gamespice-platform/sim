@@ -721,3 +721,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 716 | Decode shot audio and apply first-person flash depth natively. |
 | 717 | Move Fatal Contact projectile ownership, prop blasts and roster refresh into Rust. |
 | 718 | Prepare shot effects, tracers, materials and light budgets in Rust. |
+| 719 | Expose native weapon selection to game death handling. |
