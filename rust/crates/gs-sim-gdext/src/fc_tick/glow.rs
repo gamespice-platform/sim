@@ -2,6 +2,7 @@
 //! built or changed side. The script's `dress` puts the overlay on and takes it off.
 
 use godot::prelude::*;
+mod material;
 
 use super::{as_object, int};
 
@@ -27,8 +28,8 @@ impl GSSimFcGlow {
     #[func]
     fn sync_body(&self, rules: Gd<Object>, body: Gd<Object>, drawn: bool) {
         crate::calls::hit("GSSimFcGlow.sync_body");
-        if let Some(glow) = &self.script {
-            judge(&mut glow.clone(), &rules, body, drawn);
+        if self.script.is_some() {
+            judge(&rules, body, drawn);
         }
     }
 
@@ -50,16 +51,16 @@ impl GSSimFcGlow {
 
     /// One body judged now: its see-through flag, and its overlay when `drawn`.
     #[func]
-    fn sync(&self, mut glow: Gd<Object>, rules: Gd<Object>, body: Gd<Object>, drawn: bool) {
+    fn sync(&self, glow: Gd<Object>, rules: Gd<Object>, body: Gd<Object>, drawn: bool) {
         crate::calls::hit("GSSimFcGlow.sync");
-        judge(&mut glow, &rules, body, drawn);
+        judge(&rules, body, drawn);
     }
 
     /// Every body, only when something the answer depends on moved.
     #[func]
     fn sync_team(
         &mut self,
-        mut glow: Gd<Object>,
+        glow: Gd<Object>,
         rules: Gd<Object>,
         mut state: Gd<Object>,
         bodies: Variant,
@@ -85,11 +86,14 @@ impl GSSimFcGlow {
         self.judged = Some(judged);
         state.set("glow_dirty", &false.to_variant());
         let mut through = PackedInt64Array::new();
-        for i in 0..int(&bodies.call("size", &[])) {
-            let Some(body) = as_object(&bodies.call("get", &[i.to_variant()])) else {
+        let Ok(bodies) = bodies.try_to::<godot::builtin::AnyArray>() else {
+            return;
+        };
+        for item in bodies.iter_shared() {
+            let Some(body) = as_object(&item) else {
                 continue;
             };
-            judge(&mut glow, &rules, body.clone(), drawn);
+            judge(&rules, body.clone(), drawn);
             if body.get("see_through").booleanize() {
                 through.push(body.instance_id().to_i64());
             }
@@ -104,7 +108,7 @@ impl GSSimFcGlow {
     }
 }
 
-fn judge(glow: &mut Gd<Object>, rules: &Gd<Object>, mut body: Gd<Object>, drawn: bool) {
+fn judge(rules: &Gd<Object>, mut body: Gd<Object>, drawn: bool) {
     let team = int(&rules.get("viewer_team"));
     let mate = team > 0
         && int(&body.get("player_id")) != int(&rules.get("viewer_id"))
@@ -120,7 +124,19 @@ fn judge(glow: &mut Gd<Object>, rules: &Gd<Object>, mut body: Gd<Object>, drawn:
         && rules.get("client_highlight").booleanize()
         && rules.get("server_highlight").booleanize()
         && !body.get("_fell").booleanize()
-        && body.get("_broken").call("is_empty", &[]).booleanize()
+        && body
+            .get("_broken")
+            .to::<godot::builtin::AnyArray>()
+            .is_empty()
         && !body.get("_severed").booleanize();
-    glow.call("dress", &[body.to_variant(), wears.to_variant()]);
+    material::dress(&mut body, wears);
+}
+
+pub(crate) fn refresh(body: &Gd<Object>, on: bool) {
+    if !on {
+        material::dress(&mut body.clone(), false);
+    } else if let Ok(rules) = try_load::<godot::classes::Script>("res://game/fc_name_tag_rules.gd")
+    {
+        judge(&rules.upcast(), body.clone(), true);
+    }
 }

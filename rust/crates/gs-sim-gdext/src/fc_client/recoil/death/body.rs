@@ -71,9 +71,7 @@ fn down(player: &mut Obj) {
 }
 
 fn glow(player: &Obj, on: bool) {
-    if let Some(mut script) = global("res://game/fc_body_glow.gd") {
-        script.call(if on { "sync" } else { "strip" }, &vslice![player]);
-    }
+    crate::fc_tick::glow::refresh(player, on);
 }
 
 pub(crate) fn break_body(
