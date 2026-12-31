@@ -9,7 +9,7 @@ use crate::figure_mind::GSSimFigureMind;
 
 mod clip;
 mod lower;
-mod upper;
+pub(crate) mod upper;
 
 type Script = Gd<Object>;
 
@@ -629,7 +629,7 @@ impl GSSimFigureSteps {
     /// mind's order, [param watchers] the further cameras.
     #[allow(clippy::too_many_arguments)]
     #[func(gd_self)]
-    fn open(
+    pub(crate) fn open(
         this: Gd<Self>,
         figures: AnyArray,
         speeds: PackedFloat64Array,

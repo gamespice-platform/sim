@@ -136,7 +136,7 @@ impl GSSimWornPose {
 
     /// The model takes the pose of [param skeleton]. False before a fit was taken.
     #[func]
-    fn follow(&mut self, skeleton: Option<Gd<Skeleton3D>>) -> bool {
+    pub(crate) fn follow(&mut self, skeleton: Option<Gd<Skeleton3D>>) -> bool {
         crate::calls::hit("GSSimWornPose.follow");
         let (Some(kernel), Some(from)) = (self.kernel.as_mut(), skeleton) else {
             return false;

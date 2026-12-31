@@ -157,7 +157,7 @@ impl GSSimRagdollFade {
 
     /// Takes a broken body's pieces for [method shrink]: each piece's mesh is its first child, at [param sizes].
     #[func]
-    fn pieces(&mut self, pieces: Array<Gd<Node3D>>, sizes: PackedVector3Array) {
+    pub(crate) fn pieces(&mut self, pieces: Array<Gd<Node3D>>, sizes: PackedVector3Array) {
         crate::calls::hit("GSSimRagdollFade.pieces");
         self.pieces = pieces
             .iter_shared()
@@ -167,7 +167,7 @@ impl GSSimRagdollFade {
 
     /// The script's fade of a broken body: every piece's mesh at [param left] of its size.
     #[func]
-    fn shrink(&mut self, left: f64) {
+    pub(crate) fn shrink(&mut self, left: f64) {
         crate::calls::hit("GSSimRagdollFade.shrink");
         let left = left as f32;
         for (piece, size) in &mut self.pieces {

@@ -27,7 +27,7 @@ impl GSSimFigureTicks {
     /// due. Drops the freed ones and those back on their own `_process`. [param ask_all] runs every figure, due or not.
     /// [param lift_range]: past it from the camera a figure is not stood on its floor between steps (0: always).
     #[func(gd_self)]
-    fn run(
+    pub(crate) fn run(
         this: Gd<Self>,
         frame: i64,
         delta: f64,
@@ -80,7 +80,7 @@ impl GSSimFigureTicks {
 
     /// The frame of [param figure], which no list holds: `GSHumanoidFigure._tick`.
     #[func]
-    fn step(mut figure: Gd<Node3D>, delta: f64, lift_range: f64, batch: Gd<Object>) {
+    pub(crate) fn step(mut figure: Gd<Node3D>, delta: f64, lift_range: f64, batch: Gd<Object>) {
         crate::calls::hit("GSSimFigureTicks.step");
         if let Some((speed, step)) = figure_tick::own(&mut figure, delta, lift_range) {
             let mut poses = Poses::default();
@@ -112,7 +112,7 @@ impl GSSimFigureTicks {
 
     /// Puts [param figure] on the list and returns its slot. [param always]: it runs every frame, moved or not.
     #[func]
-    fn join(&mut self, figure: Gd<Node3D>, always: bool) -> i32 {
+    pub(crate) fn join(&mut self, figure: Gd<Node3D>, always: bool) -> i32 {
         crate::calls::hit("GSSimFigureTicks.join");
         let slot = self.ticks.join(always);
         if slot == self.nodes.len() {
@@ -163,7 +163,7 @@ impl GSSimFigureTicks {
     /// The figure in [param slot] is [param step_slot] on [param steps]: a run reads there how far it was
     /// from the camera and whether it was seen. A negative [param step_slot] forgets it.
     #[func]
-    fn follow(&mut self, slot: i32, steps: Gd<GSSimFigureSteps>, step_slot: i32) {
+    pub(crate) fn follow(&mut self, slot: i32, steps: Gd<GSSimFigureSteps>, step_slot: i32) {
         crate::calls::hit("GSSimFigureTicks.follow");
         if let Ok(slot) = usize::try_from(slot)
             && self.ticks.used(slot)
@@ -188,13 +188,21 @@ impl Poses {
         self.deltas.push(delta);
     }
 
-    fn draw(self, mut batch: Gd<Object>) {
+    fn draw(self, batch: Gd<Object>) {
         if self.speeds.is_empty() {
             return;
         }
         let speeds = PackedFloat64Array::from(self.speeds);
         let deltas = PackedFloat64Array::from(self.deltas);
-        batch.call("animate_all", vslice![self.figures, speeds, deltas]);
+        if let Ok(batch) = batch.try_cast::<crate::figure_batch::GSSimFigureBatch>() {
+            crate::figure_batch::GSSimFigureBatch::animate(
+                batch,
+                self.figures.upcast_any_array(),
+                speeds,
+                deltas,
+                -1,
+            );
+        }
     }
 }
 

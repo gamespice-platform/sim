@@ -159,3 +159,289 @@ impl INode for GSSimCameraFadeNode {
         }
     }
 }
+
+#[cfg(feature = "figure")]
+#[derive(GodotClass)]
+#[class(base = Node3D, init)]
+pub struct GSSimHumanoidWornNode {
+    base: Base<Node3D>,
+}
+
+#[cfg(feature = "figure")]
+#[godot_api]
+impl INode3D for GSSimHumanoidWornNode {
+    fn process(&mut self, delta: f64) {
+        let node = self.to_gd().upcast::<Node3D>();
+        let _free = self.base_mut();
+        let _ = delta;
+        if !node.get("live").booleanize() {
+            let mut node = node;
+            node.set_process(false);
+            return;
+        }
+        if let Ok(mut pose) = node
+            .get("_native")
+            .try_to::<Gd<crate::worn_pose::GSSimWornPose>>()
+        {
+            pose.bind_mut()
+                .follow(node.get_parent().and_then(|p| p.try_cast().ok()));
+        }
+    }
+}
+
+#[cfg(feature = "figure")]
+#[derive(GodotClass)]
+#[class(base = Node3D, init)]
+pub struct GSSimHumanoidFigureNode {
+    base: Base<Node3D>,
+}
+
+#[cfg(feature = "figure")]
+#[godot_api]
+impl INode3D for GSSimHumanoidFigureNode {
+    fn process(&mut self, delta: f64) {
+        let node = self.to_gd().upcast::<Node3D>();
+        let _free = self.base_mut();
+        use crate::figure_ticks::GSSimFigureTicks;
+        let mut node = node;
+        let engine = Engine::singleton();
+        node.set("_ticked_frame", &engine.get_process_frames().to_variant());
+        let Ok(config) = node.get("_ticker_type").try_to::<Gd<Object>>() else {
+            return;
+        };
+        if let Ok(batch) = config.get("batch").try_to::<Gd<Object>>() {
+            GSSimFigureTicks::step(node.clone(), delta, config.get("lift_range").to(), batch);
+        }
+        if !engine.is_editor_hint()
+            && !node.get("_own_tick").booleanize()
+            && node.get("central_tick").booleanize()
+        {
+            join_figure(node, config);
+        }
+    }
+}
+
+#[cfg(feature = "figure")]
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+pub struct GSSimHumanoidFigureTicksNode {
+    base: Base<Node>,
+}
+
+#[cfg(feature = "figure")]
+#[godot_api]
+impl INode for GSSimHumanoidFigureTicksNode {
+    fn process(&mut self, delta: f64) {
+        let node = self.to_gd().upcast::<Node>();
+        let _free = self.base_mut();
+        use crate::figure_ticks::GSSimFigureTicks;
+        let Ok(ticks) = node.get("_native").try_to::<Gd<GSSimFigureTicks>>() else {
+            return;
+        };
+        let Ok(config) = node.get("_ticker_type").try_to::<Gd<Object>>() else {
+            return;
+        };
+        if let Ok(batch) = config.get("batch").try_to::<Gd<Object>>() {
+            GSSimFigureTicks::run(
+                ticks,
+                Engine::singleton().get_process_frames() as i64,
+                delta,
+                config.get("lift_range").to(),
+                node.get("ask_all").booleanize(),
+                batch,
+            );
+        }
+    }
+}
+
+#[cfg(feature = "figure")]
+fn join_figure(mut figure: Gd<Node3D>, mut config: Gd<Object>) {
+    use crate::figure_ticks::GSSimFigureTicks;
+    use godot::classes::node::ProcessMode;
+    let Some(mut tree) = figure.get_tree() else {
+        return;
+    };
+    let key = "gs_player_char_figure_ticks";
+    let ticker = tree
+        .has_meta(key)
+        .then(|| tree.get_meta(key).try_to::<Gd<Node>>().ok())
+        .flatten();
+    let ticker = match ticker {
+        Some(ticker) => ticker,
+        None => {
+            let Ok(mut ticker) = config.call("new", &[]).try_to::<Gd<Node>>() else {
+                return;
+            };
+            ticker.set_name("GSHumanoidFigureTicks");
+            ticker.set_process_mode(ProcessMode::ALWAYS);
+            let Some(mut root) = tree.get_root() else {
+                return;
+            };
+            root.call_deferred("add_child", &[ticker.to_variant()]);
+            tree.set_meta(key, &ticker.to_variant());
+            ticker
+        }
+    };
+    let Ok(mut ticks) = ticker.get("_native").try_to::<Gd<GSSimFigureTicks>>() else {
+        return;
+    };
+    figure.set("_tick_wanted", &true.to_variant());
+    figure.set_process(false);
+    if figure.get("_central").booleanize() {
+        return;
+    }
+    figure.set("_central", &true.to_variant());
+    let slot = ticks
+        .bind_mut()
+        .join(figure.clone(), figure.get("auto_animate").booleanize());
+    figure.set("_tick_slot", &slot.to_variant());
+    figure.set("_tick_native", &ticks.to_variant());
+    ticks
+        .bind_mut()
+        .settle_row(slot, figure.get("_lift_at").to());
+    let step = figure.get("_step_slot").to::<i32>();
+    if step >= 0
+        && let Ok(steps) = figure.get("_step_native").try_to()
+    {
+        ticks.bind_mut().follow(slot, steps, step);
+    }
+}
+
+#[cfg(feature = "ragdoll")]
+#[derive(GodotClass)]
+#[class(base = Node3D, init)]
+pub struct GSSimPlayerRagdollNode {
+    base: Base<Node3D>,
+}
+
+#[cfg(feature = "ragdoll")]
+#[godot_api]
+impl INode3D for GSSimPlayerRagdollNode {
+    fn physics_process(&mut self, delta: f64) {
+        let node = self.to_gd().upcast::<Node3D>();
+        let _free = self.base_mut();
+        let cost = node.get("_frame_cost").try_to::<Gd<Object>>().ok();
+        let started = cost
+            .as_ref()
+            .filter(|cost| cost.get("enabled").booleanize())
+            .map(|_| godot::classes::Time::singleton().get_ticks_usec() as i64);
+        crate::ragdoll::solo::tick(node.upcast(), delta);
+        if let (Some(mut cost), Some(start)) = (cost, started) {
+            crate::fc_process::charge(&mut cost, "ragdoll", start);
+        }
+    }
+
+    fn process(&mut self, delta: f64) {
+        let node = self.to_gd().upcast::<Node3D>();
+        let _free = self.base_mut();
+        let _ = delta;
+        let mut fraction = Engine::singleton().get_physics_interpolation_fraction();
+        if node.get("seeded").booleanize() {
+            let steps = node.get("_steps_noted").to::<i64>() as f64;
+            fraction += (1.0 - (steps - 1.0 + fraction) / 8.0).max(0.0);
+        }
+        draw_ragdoll(node, fraction);
+    }
+}
+
+#[cfg(feature = "ragdoll")]
+#[derive(GodotClass)]
+#[class(base = Node3D, init)]
+pub struct GSSimPlayerBodyBreakNode {
+    base: Base<Node3D>,
+}
+
+#[cfg(feature = "ragdoll")]
+#[godot_api]
+impl INode3D for GSSimPlayerBodyBreakNode {
+    fn process(&mut self, delta: f64) {
+        let node = self.to_gd().upcast::<Node3D>();
+        let _free = self.base_mut();
+        advance_pieces(node, delta);
+    }
+}
+
+#[cfg(feature = "ragdoll")]
+#[godot_api]
+impl GSSimPlayerRagdollNode {
+    #[func(gd_self)]
+    fn advance(this: Gd<Self>, delta: f64) {
+        crate::ragdoll::solo::tick(this.upcast(), delta);
+    }
+
+    #[func(gd_self)]
+    fn draw_between(this: Gd<Self>, fraction: f64) {
+        draw_ragdoll(this.upcast(), fraction);
+    }
+}
+
+#[cfg(feature = "ragdoll")]
+fn draw_ragdoll(node: Gd<Node3D>, fraction: f64) {
+    if !node.get("smooth").booleanize() || node.get("settled").booleanize() {
+        return;
+    }
+    let Ok(mut pose) = node
+        .get("_keeper")
+        .try_to::<Gd<crate::ragdoll::GSSimRagdollPose>>()
+    else {
+        return;
+    };
+    let mut pose = pose.bind_mut();
+    let base = node.get("_skel_base").to::<Transform3D>().affine_inverse();
+    pose.pose_between(node.get("_skel").to(), base, fraction);
+    if !node.get("expiring").booleanize() {
+        pose.copies_between(fraction);
+    }
+}
+
+#[cfg(feature = "ragdoll")]
+#[godot_api]
+impl GSSimPlayerBodyBreakNode {
+    #[func(gd_self)]
+    fn advance(this: Gd<Self>, delta: f64) {
+        advance_pieces(this.upcast(), delta);
+    }
+}
+
+#[cfg(feature = "ragdoll")]
+fn advance_pieces(mut node: Gd<Node3D>, delta: f64) {
+    use crate::ragdoll::pass::GSSimRagdollFade;
+    let age = node.get("_age").to::<f64>() + delta;
+    node.set("_age", &age.to_variant());
+    let Ok(rules) = node.get("rules").try_to::<Gd<Object>>() else {
+        return;
+    };
+    let lifetime = rules.get("lifetime").to::<f64>();
+    if age < lifetime {
+        return;
+    }
+    let left = 1.0 - ((age - lifetime) / rules.get("fade").to::<f64>().max(0.01)).clamp(0.0, 1.0);
+    if left <= 0.0 {
+        node.queue_free();
+        return;
+    }
+    let mut fade = node
+        .get("_fade")
+        .try_to::<Gd<GSSimRagdollFade>>()
+        .unwrap_or_else(|_| {
+            let mut fade = GSSimRagdollFade::new_gd();
+            let mut pieces = Array::<Gd<Node3D>>::new();
+            for piece in node
+                .get("_pieces")
+                .to::<godot::builtin::AnyArray>()
+                .iter_shared()
+            {
+                pieces.push(&piece.to::<Gd<Node3D>>());
+            }
+            let sizes = node
+                .get("_sizes")
+                .to::<Array<Vector3>>()
+                .iter_shared()
+                .collect::<Vec<_>>();
+            fade.bind_mut()
+                .pieces(pieces, PackedVector3Array::from(sizes));
+            node.set("_fade", &fade.to_variant());
+            fade
+        });
+    fade.bind_mut().shrink(left);
+}

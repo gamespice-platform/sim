@@ -429,7 +429,7 @@ impl GSSimFigureSteps {
 
     /// [method tune] from `GSHumanoidFigure`'s statics, read off the script when its `tuning_revision` moved.
     #[func]
-    fn tune_from(&mut self, figure: Gd<Object>) {
+    pub(crate) fn tune_from(&mut self, figure: Gd<Object>) {
         crate::calls::hit("GSSimFigureSteps.tune_from");
         TUNE_KEYS.with(|k| {
             let revision = read::<i64>(&figure, &k.tuning_revision);

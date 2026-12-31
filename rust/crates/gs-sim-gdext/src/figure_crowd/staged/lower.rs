@@ -862,7 +862,7 @@ fn close(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
 impl GSSimFigureSteps {
     /// The lower stage and the close of every figure, one whole figure at a time: none reads another.
     #[func(gd_self)]
-    fn lower_all(mut this: Gd<Self>, figures: AnyArray, states: AnyArray) {
+    pub(crate) fn lower_all(mut this: Gd<Self>, figures: AnyArray, states: AnyArray) {
         crate::calls::hit("GSSimFigureSteps.lower_all");
         let k = Kit {
             b: BASE.with(Rc::clone),

@@ -2,7 +2,7 @@
 //! stepped by `frames_run` and written back, with no script per figure. A figure that needs any script (an event, a
 //! hook, a setting its slot was not told) is left untouched and named, and the script steps it. Drawing only.
 
-mod staged;
+pub(crate) mod staged;
 
 use std::rc::Rc;
 

@@ -359,12 +359,34 @@ fn arms(
     }
 }
 
+pub(crate) fn finish_rig(f: &Script, row: &[f64]) {
+    let b = BASE.with(Rc::clone);
+    let n = UPPER.with(Rc::clone);
+    let Some(mut carry) = part(f, &b.carry) else {
+        return;
+    };
+    let bits = row[3] as i64;
+    let eased = bits & rig::EASED != 0;
+    let supported = bits & rig::SUPPORTED != 0;
+    put(
+        &mut carry,
+        &b.support_grip,
+        Vector3::new(row[0] as f32, row[1] as f32, row[2] as f32),
+    );
+    put(&mut carry, &b.eased, eased);
+    set(f, &b._wrap_w, row[4]);
+    set(f, &n._st_supported, supported);
+    if yes(f, &n._st_held) && eased && supported && bits & rig::RESOLVED == 0 {
+        call(f, &n._apply_support, &[]);
+    }
+}
+
 #[godot_api(secondary)]
 impl GSSimFigureSteps {
     /// The upper stage of every figure in [param figures]. True when a figure went through the script's own steps, which may
     /// have queued a row for its rig.
     #[func(gd_self)]
-    fn upper_all(mut this: Gd<Self>, figures: AnyArray, states: AnyArray) -> bool {
+    pub(crate) fn upper_all(mut this: Gd<Self>, figures: AnyArray, states: AnyArray) -> bool {
         crate::calls::hit("GSSimFigureSteps.upper_all");
         let k = Kit {
             b: BASE.with(Rc::clone),

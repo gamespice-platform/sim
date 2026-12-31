@@ -21,8 +21,8 @@
 //! The joints' passes are in [`tether`]; [`pass`] runs a tick's passes in one call and fades a body;
 //! [`yard`] ticks and draws a whole yard of bodies.
 
-mod pass;
-mod solo;
+pub(crate) mod pass;
+pub(crate) mod solo;
 mod tether;
 mod topple;
 mod yard;
@@ -1013,7 +1013,7 @@ impl GSSimRagdollPose {
     /// [method pose] with every part [param fraction] of the way through the last noted step, the parts untouched.
     /// False, and nothing written, before the first [method note_between].
     #[func]
-    fn pose_between(
+    pub(crate) fn pose_between(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         base_inverse: Transform3D,
@@ -1064,7 +1064,7 @@ impl GSSimRagdollPose {
     /// The script's `_copies_between`: every planned mesh moved within its part to where the part is drawn
     /// [param fraction] of the way through the last noted step.
     #[func]
-    fn copies_between(&mut self, fraction: f64) {
+    pub(crate) fn copies_between(&mut self, fraction: f64) {
         crate::calls::hit("GSSimRagdollPose.copies_between");
         self.move_copies(fraction);
     }

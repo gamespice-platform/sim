@@ -4,7 +4,7 @@ use godot::classes::{RenderingServer, Time};
 use godot::prelude::*;
 
 use crate::game_frame::obj;
-use crate::names::{names, read, read_dict, write};
+use crate::names::{names, read, write};
 
 names!(Keys {
     trace, ids = "_ids", names = "_names", events = "_events",
@@ -22,12 +22,32 @@ fn tracing(cost: &Gd<Object>) -> bool {
     KEYS.with(|k| read(cost, &k.trace))
 }
 
+pub(crate) fn charge(cost: &mut Gd<Object>, system: &str, start: i64) {
+    let end = now();
+    let name = StringName::from(system);
+    if tracing(cost) {
+        span(cost, &name, start, end);
+    }
+    let rows_key = StringName::from("_rows");
+    let mut rows: VarDictionary = read(cost, &rows_key);
+    let mut row = rows
+        .get(&name)
+        .and_then(|v| v.try_to::<PackedInt64Array>().ok())
+        .unwrap_or_else(|| PackedInt64Array::from(vec![0, 0, 0]));
+    let elapsed = end - start;
+    row[0] += elapsed;
+    row[1] += 1;
+    row[2] = row[2].max(elapsed);
+    rows.set(&name, row);
+    write(cost, &rows_key, rows);
+}
+
 fn span(cost: &mut Gd<Object>, name: &StringName, start: i64, end: i64) {
     if start <= 0 || end < start {
         return;
     }
     KEYS.with(|k| {
-        let mut ids = read_dict(cost, &k.ids);
+        let mut ids: VarDictionary = read(cost, &k.ids);
         let id = ids
             .get(name)
             .and_then(|v| v.try_to::<i64>().ok())

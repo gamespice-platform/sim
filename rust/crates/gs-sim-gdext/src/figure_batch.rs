@@ -112,10 +112,111 @@ fn think(
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimFigureBatch {}
+pub struct GSSimFigureBatch {
+    driver: Option<Driver>,
+}
+
+#[derive(Clone)]
+struct Driver {
+    steps: Gd<crate::figure_steps::GSSimFigureSteps>,
+    tuning: Gd<Object>,
+    assets: Gd<Object>,
+    frames: Gd<Object>,
+    settle: Gd<Object>,
+    clips: Gd<Object>,
+    rigs: Gd<Object>,
+    states: godot::builtin::AnyArray,
+    hit: StringName,
+    blend: f64,
+}
 
 #[godot_api]
 impl GSSimFigureBatch {
+    #[func]
+    fn configure(
+        &mut self,
+        steps: Gd<crate::figure_steps::GSSimFigureSteps>,
+        tuning: Gd<Object>,
+        assets: Gd<Object>,
+        frames: Gd<Object>,
+        settle: Gd<Object>,
+        clips: Gd<Object>,
+        rigs: Gd<Object>,
+        states: godot::builtin::AnyArray,
+        hit: StringName,
+        blend: f64,
+    ) {
+        self.driver = Some(Driver {
+            steps,
+            tuning,
+            assets,
+            frames,
+            settle,
+            clips,
+            rigs,
+            states,
+            hit,
+            blend,
+        });
+    }
+
+    #[func(gd_self)]
+    pub(crate) fn animate(
+        this: Gd<Self>,
+        figures: godot::builtin::AnyArray,
+        speeds: PackedFloat64Array,
+        deltas: PackedFloat64Array,
+        count: i64,
+    ) {
+        use crate::figure_steps::GSSimFigureSteps;
+        let Some(mut driver) = this.bind().driver.clone() else {
+            return;
+        };
+        let size = figures.len() as i64;
+        let count = if count < 0 { size } else { count.min(size) };
+        driver.steps.bind_mut().tune_from(driver.tuning);
+        let live = GSSimFigureSteps::open(
+            driver.steps.clone(),
+            figures,
+            speeds,
+            deltas,
+            count,
+            driver.assets.get("lod_distances").to(),
+            driver.frames.get("watchers").to(),
+            driver.settle,
+            driver.hit,
+            driver.blend,
+            driver.clips.get("threads").to(),
+            driver.states.clone(),
+        );
+        if live.is_empty() {
+            return;
+        }
+        let live = live.upcast_any_array();
+        if GSSimFigureSteps::upper_all(driver.steps.clone(), live.clone(), driver.states.clone()) {
+            Self::flush_rigs(&this, &mut driver.rigs);
+        }
+        GSSimFigureSteps::lower_all(driver.steps, live, driver.states);
+    }
+    fn flush_rigs(this: &Gd<Self>, rigs: &mut Gd<Object>) {
+        let mut figures = rigs.get("_figures").to::<godot::builtin::AnyArray>();
+        if figures.is_empty() {
+            return;
+        }
+        let mut calls = rigs.get("_calls").to::<VarArray>();
+        let out = this.bind().rigs(calls.clone(), rigs.get("_rows").to());
+        for (index, figure) in figures.iter_shared().enumerate() {
+            if let Ok(figure) = figure.try_to::<Gd<Object>>()
+                && let Some(row) = out.as_slice().get(index * OUT..(index + 1) * OUT)
+            {
+                crate::figure_crowd::staged::upper::finish_rig(&figure, row);
+            }
+        }
+        calls.clear();
+        figures.clear();
+        rigs.set("_rows", &PackedFloat64Array::new().to_variant());
+    }
+
     /// `GSSimFigureMind.step` for each figure in [param calls], three entries a figure (the mind, the
     /// motion dictionary, the transform) and three in [param values] (delta, speed, bits), in order.
     /// Returns each call's eleven values one after another, zeros for a figure with no mind.
@@ -266,7 +367,7 @@ impl GSSimFigureBatch {
     /// doubles. Returns `GSSimFigureRig.OUT` doubles a figure: the grip, the bits (1 the ease turned
     /// the gun arm, 2 the support hand was aimed) and the wrap's weight.
     #[func]
-    fn rigs(&self, calls: VarArray, rows: PackedFloat64Array) -> PackedFloat64Array {
+    pub(crate) fn rigs(&self, calls: VarArray, rows: PackedFloat64Array) -> PackedFloat64Array {
         crate::calls::hit("GSSimFigureBatch.rigs");
         let c: Vec<Variant> = calls.iter_shared().collect();
         let mut out: Vec<f64> = Vec::new();

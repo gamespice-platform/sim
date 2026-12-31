@@ -42,6 +42,10 @@ impl GSSimRagdollStep {
     }
 }
 
+pub(crate) fn tick(mut body: Gd<Node>, delta: f64) {
+    advance(&KEYS.with(Rc::clone), &mut body, delta);
+}
+
 /// One physics step of a body the yard does not hold.
 pub(super) fn advance(k: &Keys, body: &mut Gd<Node>, delta: f64) {
     let age = read::<f64>(body, &k.age) + delta;
