@@ -1,5 +1,6 @@
 //! Use-key targeting and the trader's proximity check.
 use super::{GSSimZzFrame, Obj, flag, int, num, obj};
+mod shop;
 use crate::{zz_asks as game, zz_survivor as survivor};
 use godot::classes::{InputMap, Node, Node3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
@@ -266,7 +267,7 @@ impl GSSimZzFrame {
             let items = state
                 .get("items")
                 .unwrap_or_else(|| VarArray::new().to_variant());
-            menu.call("refresh", &[items, player.get("points")]);
+            shop::refresh(&mut menu, items, int(&player, "points"));
         }
     }
 }

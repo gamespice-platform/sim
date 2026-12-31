@@ -886,3 +886,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 881 | Expose native animation state, playback and locomotion entry points. |
 | 882 | Run body fire, electrical effects, lamp budgets and worn sounds natively. |
 | 883 | Serve DQP and A2S queries over UDP, shared ports and WebSocket in Rust. |
+| 884 | Refresh Zombie Zone trading offers and inventory requirements in Rust. |
