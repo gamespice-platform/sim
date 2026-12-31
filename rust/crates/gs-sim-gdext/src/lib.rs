@@ -1231,7 +1231,16 @@ mod zz_client_fx;
 mod zz_client_tick;
 #[cfg(feature = "zombie")]
 mod zz_disasters;
-#[cfg(all(feature = "survivors", feature = "present"))]
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "survivors",
+    feature = "zombie"
+))]
 mod zz_frame;
 #[cfg(feature = "survivors")]
 mod zz_gait;

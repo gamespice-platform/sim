@@ -3,6 +3,7 @@
 //! (`_present_prompt`), as do the builders of the nodes (`_make_*`), each called only when its node is missing.
 
 use std::cell::Cell;
+pub(crate) mod slide;
 
 use godot::builtin::{AnyArray, AnyDictionary, EulerOrder};
 use godot::classes::{Camera3D, Engine, Input, Node, Node3D, Time, input::MouseMode};
@@ -779,7 +780,7 @@ impl GSSimZzFrame {
 
     /// The survivor's own eyes: punch, the drop to the floor, the motion cues and the ending camera.
     fn own_view(&self, c: &mut Obj, camera: Gd<Camera3D>, mut player: Obj, delta: f64) {
-        let Some(mut controller) = obj(&player, "controller") else {
+        let Some(controller) = obj(&player, "controller") else {
             return;
         };
         let Some(state) = obj(&controller, "state") else {
@@ -795,8 +796,7 @@ impl GSSimZzFrame {
             yaw += f64::from(punch.y).to_radians();
         }
         // Down, the view tips over a little and drops to the floor; standing, the motion cues roll, tip and dip it.
-        let drawn = controller
-            .call("render_state", &[])
+        let drawn = crate::player_controller::controller_draw::render_state(controller)
             .try_to::<Obj>()
             .unwrap_or_else(|_| state.clone());
         let is_down = crate::zz_survivor::is_down(&player);
@@ -811,18 +811,10 @@ impl GSSimZzFrame {
         let third = flag(c, "third_person");
         let mut cue = Vector3::ZERO;
         let mut fov = 0.0;
-        if let Some(mut motion) = obj(c, "_motion") {
-            if third || is_down || crate::zz_client_tick::held(&mut player) {
-                motion.call("snap", &[]);
-            } else {
-                motion.call("advance", &[drawn.to_variant(), delta.to_variant()]);
-                fov = real(motion.call("fov_added", &[]));
-                cue = Vector3::new(
-                    real(motion.call("roll", &[])).to_radians() as f32,
-                    real(motion.call("pitch", &[])).to_radians() as f32,
-                    real(motion.call("eye_drop", &[])) as f32,
-                );
-            }
+        if let Some(motion) = obj(c, "_motion") {
+            let snap = third || is_down || crate::zz_client_tick::held(&mut player);
+            (cue, fov) =
+                crate::player_controller::view_motion::camera(motion, drawn.clone(), delta, snap);
         }
         c.set("_motion_fov", &fov.to_variant());
         rig.set_rotation(Vector3::new(

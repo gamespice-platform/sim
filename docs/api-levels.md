@@ -572,3 +572,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 567 | Own Zombie Zone keyboard, mouse, spectator input and slot selection in Rust. |
 | 568 | Move Zombie Zone sky, flight planning, strikes and meteor showers to Rust. |
 | 569 | Move downed selection, slot caching and drawn hand setup to Rust. |
+| 570 | Move Zombie Zone view motion, landing cues and slide callbacks into Rust. |

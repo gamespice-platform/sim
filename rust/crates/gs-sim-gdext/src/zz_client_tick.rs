@@ -5,6 +5,9 @@ use godot::classes::{Engine, INode, Node};
 
 #[cfg(all(
     feature = "zombie",
+    feature = "killview",
+    feature = "players",
+    feature = "events",
     feature = "weapon",
     feature = "motor",
     feature = "present",
@@ -531,7 +534,16 @@ fn aim_allowed(client: &mut Obj) -> bool {
     if CLIENT.own(client) != 0 {
         return said(client, "_aim_allowed");
     }
-    #[cfg(all(feature = "survivors", feature = "present"))]
+    #[cfg(all(
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present",
+        feature = "survivors",
+        feature = "zombie"
+    ))]
     if let (Ok(frame), Ok(node)) = (
         client
             .get("_frame")
@@ -553,6 +565,9 @@ pub struct GSSimZzClientNode {
 impl INode for GSSimZzClientNode {
     #[cfg(all(
         feature = "zombie",
+        feature = "killview",
+        feature = "players",
+        feature = "events",
         feature = "weapon",
         feature = "motor",
         feature = "present",
@@ -569,7 +584,16 @@ impl INode for GSSimZzClientNode {
         physics(&mut client, delta);
     }
 
-    #[cfg(all(feature = "survivors", feature = "present"))]
+    #[cfg(all(
+        feature = "killview",
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present",
+        feature = "survivors",
+        feature = "zombie"
+    ))]
     fn process(&mut self, delta: f64) {
         let client = self.to_gd().upcast::<Node>();
         let _free = self.base_mut();
@@ -591,6 +615,9 @@ impl GSSimZzClientNode {
 
     #[cfg(all(
         feature = "zombie",
+        feature = "killview",
+        feature = "players",
+        feature = "events",
         feature = "weapon",
         feature = "motor",
         feature = "present",

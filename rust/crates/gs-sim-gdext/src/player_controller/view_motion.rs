@@ -179,3 +179,50 @@ pub(crate) fn body_angles(motion: &mut Gd<Object>) -> (f64, f64) {
         motion.call("body_roll", &[]).try_to().unwrap_or_default(),
     )
 }
+
+/// The camera's roll, pitch, dip and widening after advancing the rendered state.
+pub(crate) fn camera(
+    mut motion: Gd<Object>,
+    state: Gd<Object>,
+    delta: f64,
+    snap: bool,
+) -> (Vector3, f64) {
+    static MOTION: crate::stock::Stock = crate::stock::Stock::new(
+        "gs_fps_view_motion.gd",
+        &["snap", "advance", "roll", "pitch", "eye_drop", "fov_added"],
+    );
+    if MOTION.extends(&motion)
+        && MOTION.own(&motion) == 0
+        && let Ok(mut native) = motion.get("native").try_to::<Gd<GSSimFpsViewMotion>>()
+    {
+        let mut native = native.bind_mut();
+        if snap {
+            native.snap();
+            return (Vector3::ZERO, 0.0);
+        }
+        let limit = motion.get("roll_limit").to::<f64>();
+        native.advance(motion, Some(state), delta);
+        return (
+            Vector3::new(
+                native.roll(limit).to_radians() as f32,
+                native.pitch().to_radians() as f32,
+                native.eye_drop() as f32,
+            ),
+            native.fov_added(),
+        );
+    }
+    if snap {
+        motion.call("snap", &[]);
+        return (Vector3::ZERO, 0.0);
+    }
+    motion.call("advance", &vslice![state, delta]);
+    let mut ask = |name: &str| motion.call(name, &[]).to::<f64>();
+    (
+        Vector3::new(
+            ask("roll").to_radians() as f32,
+            ask("pitch").to_radians() as f32,
+            ask("eye_drop") as f32,
+        ),
+        ask("fov_added"),
+    )
+}

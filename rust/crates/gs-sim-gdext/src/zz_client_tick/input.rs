@@ -187,8 +187,11 @@ fn fire_mode(c: &mut Obj) {
 
 fn aim(c: &mut Obj, pressed: bool) {
     c.set("_aiming", &pressed.to_variant());
-    if let Some(mut slide) = obj(c, "_slide_view") {
-        slide.call("aim_changed", &[c.get("view_model"), pressed.to_variant()]);
+    if let Ok(slide) = c
+        .get("_slide_view")
+        .try_to::<Gd<crate::zz_frame::slide::GSSimZzSlideView>>()
+    {
+        slide.bind().aim_changed(c.get("view_model").try_to().ok());
     }
 }
 
