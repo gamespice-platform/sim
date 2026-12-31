@@ -73,7 +73,7 @@ fn parts(console: &Obj, line: &GString) -> PackedStringArray {
     }
     split(line, true)
 }
-fn context(
+pub(super) fn context(
     console: &mut Obj,
     name: &GString,
     args: &PackedStringArray,
@@ -137,7 +137,7 @@ fn lookup(console: &mut Obj, name: &GString, command: bool) -> Option<Obj> {
         .try_to()
         .ok()
 }
-fn execute(console: &mut Obj, line: &GString, template: Option<&Obj>) -> Option<Obj> {
+pub(super) fn execute(console: &mut Obj, line: &GString, template: Option<&Obj>) -> Option<Obj> {
     if EXEC.own(console) & 8 != 0 {
         return console
             .call("execute", vslice![line, template])
