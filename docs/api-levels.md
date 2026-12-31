@@ -999,3 +999,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 994 | Assemble ragdoll sample clouds, body masses, bounds and offsets in Rust. |
 | 995 | Share native body and NPC layouts, mirror registration and weapon watching. |
 | 996 | Construct ragdoll joints, brakes and pose links in Rust. |
+| 997 | Handle NPC limb severing, signals and late join stumps in Rust. |

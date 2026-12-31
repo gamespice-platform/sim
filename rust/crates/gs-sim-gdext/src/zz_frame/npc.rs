@@ -92,6 +92,36 @@ fn enter(world: &mut Obj, key: i64, kind: StringName, variant: i64, body: Option
     view.set("blood", &world.get("blood"));
     body.add_child(&view);
     view.call("build", vslice![kind, variant]);
+    #[cfg(feature = "npc_limbs")]
+    if let Some(mut limbs) = floor::script(world, "ZzZombieLimbs") {
+        if body.get("limbs").is_nil() {
+            let defs = dict(&limbs, "_configured_by_kind")
+                .get(&kind)
+                .and_then(|v| v.try_to::<VarDictionary>().ok())
+                .map(|d| d.duplicate_deep())
+                .unwrap_or_else(|| limbs.call("defs_for", vslice![kind, 0.]).to());
+            if let Some(view_class) = floor::script(world, "ZzZombieView")
+                && let Some(mut class) = limbs
+                    .clone()
+                    .try_cast::<godot::classes::Script>()
+                    .ok()
+                    .and_then(|s| s.get_script_constant_map().get("ZombieLimbs"))
+                    .and_then(|v| v.try_to::<Obj>().ok())
+            {
+                crate::npc_limbs::attach(
+                    body.upcast_mut(),
+                    &kind,
+                    variant,
+                    0.,
+                    view_class,
+                    &mut class,
+                    defs,
+                );
+            }
+        }
+        crate::npc_limbs::bind_view(body.upcast_ref(), &view);
+    }
+    #[cfg(not(feature = "npc_limbs"))]
     if let Some(mut limbs) = floor::script(world, "ZzZombieLimbs") {
         if body.get("limbs").is_nil() {
             limbs.call("attach", vslice![body, kind, variant]);

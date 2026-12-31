@@ -327,58 +327,23 @@ fn limbs(horde: &Obj, body: &mut Obj, def: &Obj) {
         return;
     }
 
+    #[cfg(feature = "npc_limbs")]
     let Some(mut script) = script(horde, "ZombieLimbs") else {
         return;
     };
-    let Some(mut node) = script.call("new", &[]).try_to::<Gd<Node>>().ok() else {
-        return;
-    };
-    let Some(mut root) = body.clone().try_cast::<Node>().ok() else {
-        return;
-    };
-    node.set_name("Limbs");
-    root.add_child(&node);
-    if let Some(mut view) = class
+    #[cfg(feature = "npc_limbs")]
+    let view = class
         .clone()
         .try_cast::<godot::classes::Script>()
         .ok()
         .and_then(|s| s.get_script_constant_map().get("ZzZombieView"))
-        .and_then(|v| as_obj(&v))
-    {
-        node.set(
-            "rest_model",
-            &view.call("limb_rest", vslice![kind, variant]),
-        );
+        .and_then(|v| as_obj(&v));
+    #[cfg(feature = "npc_limbs")]
+    if let Some(view) = view {
+        crate::npc_limbs::attach(body, &kind.to(), variant, max, view, &mut script, defs);
     }
-    let mut held = VarDictionary::new();
-    let mut health = VarDictionary::new();
-    for (key, row) in defs.iter_shared() {
-        let Ok(mut part) = row.try_to::<VarDictionary>() else {
-            continue;
-        };
-        if !part
-            .get("bones")
-            .is_some_and(|v| v.get_type() == VariantType::ARRAY)
-            || held.len() >= 8
-        {
-            continue;
-        }
-        if max > 0. && part.contains_key("share") {
-            part.set("health", size(&part, "share", 0.) * max);
-        }
-        let name = StringName::from(&key.stringify());
-        health.set(&name, size(&part, "health", 100.));
-        held.set(&name, part);
-    }
-    node.set("species", &kind);
-    node.set("defs", &held.to_variant());
-    node.set("_health", &health.to_variant());
-    node.connect("severed", &body.callable("on_limbs_severed"));
-    body.set("limbs", &node.to_variant());
-    let mask = int(body, "limb_mask");
-    if mask != 0 {
-        node.call("apply_mask", vslice![mask]);
-    }
+    #[cfg(not(feature = "npc_limbs"))]
+    class.call("attach", vslice![body, kind, variant, max]);
 }
 
 pub(super) fn spawned(horde: &mut Obj, npc: &mut Obj) {

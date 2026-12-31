@@ -3,6 +3,8 @@
 //! The script gathers each intact limb's polyline (its bones are scene reads); the distances and the pick
 //! are one call.
 
+mod events;
+pub(crate) use events::{attach, bind_view};
 use godot::builtin::{AnyArray, VarDictionary};
 use godot::classes::{Node, Node3D, Skeleton3D};
 use godot::prelude::*;
@@ -298,6 +300,6 @@ pub(crate) fn hit(
     if left > 0. {
         return StringName::new();
     }
-    limbs.call("sever", vslice![key, point, impulse]);
+    events::sever(limbs, key, point, impulse, false);
     key.clone()
 }
