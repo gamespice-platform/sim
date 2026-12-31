@@ -38,7 +38,7 @@ pub(super) fn covered(host: &mut Obj) -> bool {
 }
 /// The load gate covers the screen: no input, no prediction sampling.
 fn gate_shut(host: &Obj) -> bool {
-    obj(host, "gate").is_some_and(|mut gate| !gate.call("is_open", &[]).booleanize())
+    !crate::game_frame::shown(host)
 }
 fn hunter(host: &mut Obj) -> bool {
     if CLIENT.own(host) & 32 != 0 {
@@ -425,6 +425,17 @@ impl GSSimPhClient {
     #[func(gd_self)]
     fn _covered(this: Gd<Self>) -> bool {
         gate_shut(&this.upcast())
+    }
+    /// Whether auto-fire and aim assist may act: a living hunter who is not watching somebody. The touch overlay's
+    /// `live_fn`, asked every frame.
+    #[func(gd_self)]
+    fn touch_live(this: Gd<Self>) -> bool {
+        let mut host = this.upcast::<Object>();
+        obj(&host, "player")
+            .is_some_and(|player| crate::prophunt::world::requests::alive(&player))
+            && hunter(&mut host)
+            && !spectating(&mut host)
+            && !covered(&mut host)
     }
     #[func(gd_self)]
     fn is_hunter(this: Gd<Self>) -> bool {

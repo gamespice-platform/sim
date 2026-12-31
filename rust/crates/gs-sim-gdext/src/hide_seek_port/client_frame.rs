@@ -184,8 +184,30 @@ impl INode for GSSimHsClient {
     }
 }
 
+/// True while the load gate covers the screen. A client's own `_covered` still answers.
+fn covered(host: &mut Obj) -> bool {
+    static CLIENT: Stock = Stock::new("hs_client.gd", &["_covered"]);
+    if CLIENT.own(host) != 0 {
+        return host.call("_covered", &[]).booleanize();
+    }
+    !crate::game_frame::shown(host)
+}
+
 #[godot_api]
 impl GSSimHsClient {
+    #[func(gd_self)]
+    fn _covered(this: Gd<Self>) -> bool {
+        !crate::game_frame::shown(&this.upcast())
+    }
+    /// Whether the player is in the world for gyro: not out, not watching, not behind the cover. The touch overlay's
+    /// `live_fn`, asked every frame.
+    #[func(gd_self)]
+    fn touch_live(this: Gd<Self>) -> bool {
+        let mut host = this.upcast::<Object>();
+        obj(&host, "player").is_some()
+            && !crate::gs_net::spectate::client::status(&mut host, false)
+            && !covered(&mut host)
+    }
     #[func(gd_self)]
     fn is_spectating(this: Gd<Self>) -> bool {
         crate::gs_net::spectate::client::current(&this.upcast(), false)

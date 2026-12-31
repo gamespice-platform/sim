@@ -34,7 +34,7 @@ fn covered(host: &mut Obj) -> bool {
     if CLIENT.own(host) & 1 != 0 {
         return host.call("_covered", &[]).booleanize();
     }
-    obj(host, "gate").is_some_and(|mut gate| !gate.call("is_open", &[]).booleanize())
+    !crate::game_frame::shown(host)
 }
 /// Whether the pointer is the game's: captured. A menu frees it and the platform takes it back.
 fn pointer_ours(host: &mut Obj) -> bool {
@@ -399,8 +399,7 @@ impl GSSimMmClient {
     /// True while the load gate covers the screen: no input, no prediction sampling.
     #[func(gd_self)]
     fn _covered(this: Gd<Self>) -> bool {
-        obj(&this.upcast(), "gate")
-            .is_some_and(|mut gate| !gate.call("is_open", &[]).booleanize())
+        !crate::game_frame::shown(&this.upcast())
     }
     #[func(gd_self)]
     fn _pointer_ours(this: Gd<Self>) -> bool {

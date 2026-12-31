@@ -43,7 +43,8 @@ static CHAT: Stock = Stock::new(
 );
 static LINK: Stock = Stock::new("gs_client_link_state.gd", &["is_connected_to_server"]);
 static SEALED: Stock = Stock::new("gs_net_message_registry.gd", &["is_sealed"]);
-fn shown(client: &Obj) -> bool {
+/// Whether the client's load gate is open (or it has none), so the world is on the screen.
+pub(crate) fn shown(client: &Obj) -> bool {
     obj(client, "gate").is_none_or(|mut gate| {
         if GATE.extends(&gate) && GATE.own(&gate) == 0 {
             int(&gate, "_state") == 2
