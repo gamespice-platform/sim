@@ -1,5 +1,5 @@
 //! `GSWeaponNativeWorld.refresh`: the arsenals a script wrote to since the last turn, laid out and sent to the
-//! `GSSimWorld` again. `idle_recall`, `capacity`, `slot_capacity`, the catalogue's `number` / `pool_of`, `rig_out` and `seated` stay the scripts' own.
+//! `GSSimWorld` again. `idle_recall`, `slot_capacity`, the catalogue's `number` / `pool_of`, `rig_out` and `seated` stay the scripts' own.
 
 use crate::names::{names, write};
 use godot::builtin::{AnyArray, AnyDictionary, VariantType};
@@ -8,7 +8,7 @@ use godot::prelude::*;
 names!(Keys {
     stale = "_stale", arsenals = "_arsenals", rules_map = "_rules", sent = "_sent", unseat,
     say_once = "_say_once", seated, rig_out, world, defs, pools, pool_of, number,
-    idle_recall, tick_rate, max_slots, slot_capacity, fire_buffer_seconds, auto_switch_on_empty, capacity,
+    idle_recall, tick_rate, max_slots, slot_capacity, fire_buffer_seconds, auto_switch_on_empty,
     remove_player, add_player, set_held, set_pools, set_clocks, set_disabled, disabled, set_holds_fire, holds_fire,
     slots = "_slots", shelf = "_shelf", ammo = "_ammo", count, cap, def, magazine, fire_mode_index, behaviour, state,
     revision_box = "_revision_box", lane_dirty = "_lane_dirty", table_is = "_table_is",
@@ -115,7 +115,7 @@ fn rules_of(arsenal: &mut Gd<Object>, k: &Keys) -> VarDictionary {
         "auto_switch_on_empty",
         &arsenal.get(&k.auto_switch_on_empty),
     );
-    let limit = arsenal.call(&k.capacity, &[]);
+    let limit = super::carry::capacity(arsenal).to_variant();
     if num(&limit).is_finite() {
         rules.set("capacity", &limit);
     }

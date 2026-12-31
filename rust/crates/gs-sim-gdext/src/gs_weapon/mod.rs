@@ -2,6 +2,7 @@
 
 mod arsenal;
 mod bridge;
+pub(crate) mod carry;
 mod fired;
 mod grenade;
 mod keys;

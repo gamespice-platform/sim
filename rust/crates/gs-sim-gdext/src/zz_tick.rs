@@ -438,8 +438,8 @@ fn carry(game: &mut Obj) {
             continue;
         };
         if drops {
-            for dropped in rows(&arsenal.call("enforce_limit", &[])) {
-                game.call("_too_heavy", &[player.clone(), dropped]);
+            for dropped in crate::gs_weapon::carry::enforce(&mut arsenal).iter_shared() {
+                game.call("_too_heavy", &[player.clone(), dropped.to_variant()]);
             }
         }
         game.call("_weigh", &[player, arsenal.to_variant()]);

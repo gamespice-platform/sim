@@ -1,0 +1,333 @@
+//! Inventory traversal, weight limits and forced removals for GSWeaponArsenal.
+use super::arsenal::GSSimArsenalTurn;
+use crate::stock::Stock;
+use godot::builtin::AnyArray;
+use godot::prelude::*;
+
+type Obj = Gd<Object>;
+static CARRY: Stock = Stock::new(
+    "gs_weapon_carry.gd",
+    &[
+        "weight_of",
+        "weight_factor",
+        "limit_for",
+        "backpack_bonus",
+        "speed_scale",
+    ],
+);
+static ARSENAL: Stock = Stock::new(
+    "gs_weapon_arsenal.gd",
+    &[
+        "enforce_limit",
+        "take",
+        "current",
+        "weapons_in",
+        "carried_weight",
+        "capacity",
+        "over_by",
+        "_force_select",
+        "_cancel_transient",
+        "slots",
+    ],
+);
+static SLOT: Stock = Stock::new("gs_weapon_slot.gd", &["id"]);
+
+struct Limit {
+    carry: Obj,
+    factor: f64,
+    limit: f64,
+    custom: u32,
+}
+
+impl Limit {
+    fn of(arsenal: &Obj) -> Option<Self> {
+        let mut carry = arsenal.get("carry").try_to::<Obj>().ok()?;
+        if !carry.get("enabled").booleanize() {
+            return None;
+        }
+        let custom = CARRY.own(&carry);
+        let tier = arsenal.get("backpack_tier").to::<i64>();
+        let tiers = carry.get("backpack_tiers").to::<PackedFloat32Array>();
+        let bonus = if custom & 8 != 0 {
+            carry.call("backpack_bonus", &[tier.to_variant()]).to()
+        } else if tier > 0 && !tiers.is_empty() {
+            f64::from(tiers.as_slice()[(tier as usize).min(tiers.len()) - 1])
+        } else {
+            0.0
+        };
+        let mut factor = carry.get("multiplier").to::<f64>();
+        let mut limit = carry.get("base_limit").to::<f64>() + bonus;
+        let mut added = 0.0;
+        let mods = carry.get("_mods").to::<VarDictionary>();
+        for (_, modifier) in mods.iter_shared() {
+            let row = modifier.to::<VarDictionary>();
+            factor *= row.at("weight").to::<f64>();
+            limit *= row.at("limit").to::<f64>();
+            added += row.at("add").to::<f64>();
+        }
+        if custom & 2 != 0 {
+            factor = carry.call("weight_factor", &[]).to();
+        }
+        let limit = if custom & 4 != 0 {
+            carry.call("limit_for", &[tier.to_variant()]).to()
+        } else {
+            (limit + added).max(0.0)
+        };
+        Some(Self {
+            carry,
+            factor,
+            limit,
+            custom,
+        })
+    }
+
+    fn weight(&self, slot: &Obj) -> f64 {
+        let def = slot.get("def");
+        if self.custom & 1 != 0 {
+            return self.carry.clone().call("weight_of", &[def]).to();
+        }
+        def.try_to::<Obj>()
+            .map_or(0.0, |d| d.get("weight").to::<f64>() * self.factor)
+    }
+}
+
+fn visit(arsenal: &Obj, mut each: impl FnMut(i64, Obj)) {
+    let slots = arsenal.get("_slots").to::<VarDictionary>();
+    if ARSENAL.own(arsenal) & 8 != 0 {
+        for key in slots.keys_array().iter_shared() {
+            let list = arsenal
+                .clone()
+                .call("weapons_in", &[key.clone()])
+                .to::<AnyArray>();
+            for item in list.iter_shared() {
+                if let Ok(slot) = item.try_to::<Obj>() {
+                    each(key.to(), slot);
+                }
+            }
+        }
+        return;
+    }
+    let shelves = arsenal.get("_shelf").to::<VarDictionary>();
+    for (key, front) in slots.iter_shared() {
+        let number = key.to::<i64>();
+        if let Ok(slot) = front.try_to::<Obj>() {
+            each(number, slot);
+        }
+        if let Some(back) = shelves
+            .get(number)
+            .and_then(|v| v.try_to::<AnyArray>().ok())
+        {
+            for item in back.iter_shared() {
+                if let Ok(slot) = item.try_to::<Obj>() {
+                    each(number, slot);
+                }
+            }
+        }
+    }
+}
+
+fn total(arsenal: &Obj, rules: &Limit) -> f64 {
+    let mut sum = 0.0;
+    visit(arsenal, |_, slot| sum += rules.weight(&slot));
+    sum
+}
+
+pub(crate) fn capacity(arsenal: &Obj) -> f64 {
+    if ARSENAL.own(arsenal) & 32 != 0 {
+        return arsenal.clone().call("capacity", &[]).to();
+    }
+    Limit::of(arsenal).map_or(f64::INFINITY, |rules| rules.limit)
+}
+
+pub(super) fn cancel(arsenal: &mut Obj) {
+    if ARSENAL.own(arsenal) & 256 != 0 {
+        arsenal.call("_cancel_transient", &[]);
+        return;
+    }
+    arsenal.set("_reloading", &false.to_variant());
+    arsenal.set("_reload_done_tick", &(-1i64).to_variant());
+    arsenal.set("_burst_left", &0i64.to_variant());
+    arsenal.set("_charge_started", &(-1i64).to_variant());
+    arsenal.set("_charge_announced", &false.to_variant());
+    arsenal.set("_held_ticks", &0i64.to_variant());
+    arsenal.set("_buffer_until", &(-1i64).to_variant());
+}
+
+pub(super) fn force(arsenal: &mut Obj, number: i64) {
+    if ARSENAL.own(arsenal) & 128 != 0 {
+        arsenal.call("_force_select", &[number.to_variant()]);
+        return;
+    }
+    let from = arsenal.get("_current").to::<i64>();
+    if from == number {
+        return;
+    }
+    if from != 0 {
+        arsenal.set("_previous", &from.to_variant());
+    }
+    arsenal.set("_current", &number.to_variant());
+    arsenal.set("_switch_done_tick", &(-1i64).to_variant());
+    arsenal.set("_holstering", &false.to_variant());
+    cancel(arsenal);
+    arsenal.emit_signal("switched", &vslice![from, number]);
+}
+
+pub(super) fn remove(arsenal: &mut Obj, number: i64) -> bool {
+    let mut slots = arsenal.get("_slots").to::<VarDictionary>();
+    if !slots.contains_key(number) {
+        return false;
+    }
+    let mut shelves = arsenal.get("_shelf").to::<VarDictionary>();
+    let mut back = shelves
+        .get(number)
+        .and_then(|v| v.try_to::<AnyArray>().ok());
+    if arsenal.get("_current").to::<i64>() == number && back.as_ref().is_none_or(AnyArray::is_empty)
+    {
+        let keys = if ARSENAL.own(arsenal) & 512 != 0 {
+            arsenal.call("slots", &[]).to::<AnyArray>()
+        } else {
+            slots.keys_array().upcast_any_array()
+        };
+        let next = keys
+            .iter_shared()
+            .filter_map(|s| s.try_to::<i64>().ok())
+            .filter(|s| *s != number)
+            .min()
+            .unwrap_or(0);
+        force(arsenal, next);
+    }
+    if let Some(next) = back.as_mut().and_then(AnyArray::pop_front) {
+        slots.set(number, &next);
+        if back.is_some_and(|items| items.is_empty()) {
+            shelves.remove(number);
+        }
+    } else {
+        slots.remove(number);
+    }
+    arsenal.emit_signal("carried_changed", &[]);
+    true
+}
+
+/// Re-read the inventory after each signal. Listeners can alter the limit or replace a slot.
+pub(crate) fn enforce(arsenal: &mut Obj) -> Array<StringName> {
+    let mut dropped = Array::<StringName>::new();
+    let hooks = ARSENAL.own(arsenal);
+    if hooks & 1 != 0 {
+        return arsenal.call("enforce_limit", &[]).to();
+    }
+    while let Some(rules) = Limit::of(arsenal) {
+        let current = crate::held_slot::current(arsenal);
+        let mut sum = 0.0;
+        let mut worst: Option<(i64, Obj, f64)> = None;
+        visit(arsenal, |number, slot| {
+            let weight = rules.weight(&slot);
+            sum += weight;
+            if current != slot.to_variant()
+                && worst.as_ref().is_none_or(|(_, _, old)| weight > *old)
+            {
+                worst = Some((number, slot, weight));
+            }
+        });
+        let excess = if hooks & 64 != 0 {
+            arsenal.call("over_by", &[]).to::<f64>()
+        } else {
+            let weight = if hooks & 16 != 0 {
+                arsenal.call("carried_weight", &[]).to()
+            } else {
+                sum
+            };
+            let limit = if hooks & 32 != 0 {
+                capacity(arsenal)
+            } else {
+                rules.limit
+            };
+            weight - limit
+        };
+        if !(excess > 0.0001) {
+            break;
+        }
+        let Some((number, mut slot, _)) = worst else {
+            break;
+        };
+        let id = if SLOT.own(&slot) != 0 {
+            slot.call("id", &[]).to()
+        } else {
+            slot.get("def")
+                .try_to::<Obj>()
+                .map_or_else(StringName::default, |d| d.get("id").to())
+        };
+        let front = arsenal.get("_slots").to::<VarDictionary>().get(number);
+        if front.as_ref() == Some(&slot.to_variant()) {
+            if hooks & 2 != 0 {
+                arsenal.call("take", &[number.to_variant()]);
+            } else {
+                remove(arsenal, number);
+            }
+        } else {
+            let shelves = arsenal.get("_shelf").to::<VarDictionary>();
+            let Some(mut back) = shelves
+                .get(number)
+                .and_then(|v| v.try_to::<AnyArray>().ok())
+            else {
+                break;
+            };
+            back.erase(&slot.to_variant());
+            arsenal.emit_signal("carried_changed", &[]);
+        }
+        dropped.push(&id);
+    }
+    dropped
+}
+
+#[godot_api(secondary)]
+impl GSSimArsenalTurn {
+    #[func]
+    fn enforce_limit(mut arsenal: Obj) -> Array<StringName> {
+        enforce(&mut arsenal)
+    }
+
+    #[func]
+    fn carried_weight(arsenal: Obj) -> f64 {
+        Limit::of(&arsenal).map_or(0.0, |rules| total(&arsenal, &rules))
+    }
+
+    #[func]
+    fn capacity(arsenal: Obj) -> f64 {
+        Limit::of(&arsenal).map_or(f64::INFINITY, |rules| rules.limit)
+    }
+
+    #[func]
+    fn speed_scale(arsenal: Obj) -> f64 {
+        let Some(mut rules) = Limit::of(&arsenal) else {
+            return 1.0;
+        };
+        let weight = total(&arsenal, &rules);
+        if rules.custom & 16 != 0 {
+            return rules
+                .carry
+                .call("speed_scale", &vslice![weight, rules.limit])
+                .to();
+        }
+        if rules.carry.get("over_limit").to::<i64>() != 0 || weight <= rules.limit || weight <= 0.0
+        {
+            return 1.0;
+        }
+        let floor = rules.carry.get("slow_floor").to::<f64>().clamp(0.05, 1.0);
+        (1.0 - (weight - rules.limit) / weight.max(0.001)).clamp(floor, 1.0)
+    }
+
+    #[func]
+    fn remove_slot(mut arsenal: Obj, number: i64) -> bool {
+        remove(&mut arsenal, number)
+    }
+
+    #[func]
+    fn force_slot(mut arsenal: Obj, number: i64) {
+        force(&mut arsenal, number);
+    }
+
+    #[func]
+    fn cancel_transient(mut arsenal: Obj) {
+        cancel(&mut arsenal);
+    }
+}
