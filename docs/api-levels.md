@@ -464,3 +464,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 459 | Move weapon prompts, pickup, ammunition transfer and hold-to-swap into Rust. |
 | 460 | Run map presses, spectator use, bomb fuses and charge visuals in Rust. |
 | 461 | Drive character locomotion, animation playback and sprite sheets in Rust. |
+| 462 | Handle game link packets, loopback, command batches and latency in Rust. |

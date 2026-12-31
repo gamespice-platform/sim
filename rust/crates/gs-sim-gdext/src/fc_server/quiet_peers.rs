@@ -60,7 +60,7 @@ impl GSSimFcQuietPeers {
 
     /// Something came from `peer_id`, or it has just been let in: the events that waited for that, to be sent now.
     #[func]
-    fn heard(&mut self, peer_id: i64, now_usec: i64) -> Array<PackedByteArray> {
+    pub(crate) fn heard(&mut self, peer_id: i64, now_usec: i64) -> Array<PackedByteArray> {
         crate::calls::hit("GSSimFcQuietPeers.heard");
         let peer = self.peers.entry(peer_id).or_default();
         peer.heard_usec = now_usec;

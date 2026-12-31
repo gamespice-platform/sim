@@ -12,15 +12,53 @@ use godot::prelude::*;
 
 type Obj = Gd<Object>;
 
+pub(crate) fn incoming(
+    bridge: &Obj,
+    route: crate::gs_net::game_link::Route,
+    peer: i64,
+    payload: PackedByteArray,
+) -> bool {
+    use crate::gs_net::game_link::Route;
+    static BRIDGE: crate::stock::Stock = crate::stock::Stock::new(
+        "fc_net_bridge.gd",
+        &["receive_input", "receive_request", "_heard"],
+    );
+    let hooks = BRIDGE.own(bridge);
+    if !BRIDGE.extends(bridge) {
+        return false;
+    }
+    let Ok(receiver) = bridge.get("_receive_native").try_to::<Gd<GSSimFcReceive>>() else {
+        return false;
+    };
+    match route {
+        Route::Input if hooks & 1 == 0 => {
+            receiver.bind().take(bridge.clone(), peer, payload, 4);
+        }
+        Route::Request if hooks & 2 == 0 => {
+            let Some(net) = crate::game_frame::obj(bridge, "net") else {
+                return true;
+            };
+            if hooks & 4 != 0 {
+                bridge.clone().call("_heard", &[peer.to_variant()]);
+            } else {
+                receiver.bind().heard(bridge.clone(), peer);
+            }
+            if let Some(result) = crate::game_frame::obj(&net, "_packet_result") {
+                crate::net_packets::packet(net, payload, peer, result);
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
 names!(Names {
     net,
     is_server,
     inputs_from,
     _ready_peers,
     quiet_peers,
-    heard,
     link,
-    send_event,
     late_shots,
     capacity,
     overflow_count,
@@ -95,12 +133,13 @@ impl GSSimFcReceive {
         if !read_dict(&bridge, &k._ready_peers).contains_key(&peer) {
             return;
         }
-        let Some(mut quiet) = alive::<Object>(&bridge, &k.quiet_peers) else {
+        let Some(mut quiet) =
+            alive::<crate::fc_server::quiet_peers::GSSimFcQuietPeers>(&bridge, &k.quiet_peers)
+        else {
             return;
         };
         let now = Time::singleton().get_ticks_usec() as i64;
-        let waited = quiet.call(&k.heard, &[peer.clone(), now.to_variant()]);
-        let waited = waited.try_to::<AnyArray>().unwrap_or_else(|_| no_array());
+        let waited = quiet.bind_mut().heard(peer_id, now);
         if waited.is_empty() {
             return;
         }
@@ -108,7 +147,12 @@ impl GSSimFcReceive {
             return;
         };
         for event in waited.iter_shared() {
-            link.call(&k.send_event, &[peer.clone(), event]);
+            crate::gs_net::game_link::send(
+                &mut link,
+                crate::gs_net::game_link::Route::Event,
+                peer_id,
+                event,
+            );
         }
     }
 }

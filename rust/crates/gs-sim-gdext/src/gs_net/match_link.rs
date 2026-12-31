@@ -101,7 +101,7 @@ impl MatchLink {
         copies: i64,
     ) {
         let payload = self.kinds.packet(net, packet, copies);
-        link.call("send_input", &[payload.to_variant()]);
+        super::game_link::send(link, super::game_link::Route::Input, 1, payload);
     }
 
     fn fail(&self, code: &str, message: &str) -> Variant {

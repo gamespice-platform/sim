@@ -152,7 +152,7 @@ impl GSSimInputBatch {
 
     /// [method push_command] of Fatal Contact's own command object, its fields read here.
     #[func]
-    fn push_own(&self, command: Gd<Object>) -> bool {
+    pub(crate) fn push_own(&self, command: Gd<Object>) -> bool {
         crate::calls::hit("GSSimInputBatch.push_own");
         let Some(own) = own(&command) else {
             return false;
@@ -181,7 +181,7 @@ impl GSSimInputBatch {
 
     /// [method encode_command] of Fatal Contact's own command object.
     #[func]
-    fn encode_own(
+    pub(crate) fn encode_own(
         &self,
         head: PackedByteArray,
         command: Gd<Object>,

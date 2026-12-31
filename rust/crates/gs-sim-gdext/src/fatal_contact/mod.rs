@@ -12,16 +12,16 @@ mod gun_turns;
 mod inbox;
 mod late_fires;
 #[cfg(all(feature = "motor", feature = "net_bits"))]
-mod link_in;
+pub(crate) mod link_in;
 pub(crate) mod move_speed;
 pub(crate) mod net_apply;
 pub(crate) mod net_input;
 #[cfg(feature = "interp")]
-mod own_command;
+pub(crate) mod own_command;
 pub(crate) mod player_turn;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod posts;
-mod receive;
+pub(crate) mod receive;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
 mod rewind;
 #[cfg(all(feature = "motor", feature = "players"))]

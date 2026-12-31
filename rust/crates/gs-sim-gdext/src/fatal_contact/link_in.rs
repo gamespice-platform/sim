@@ -14,6 +14,28 @@ use crate::stock::Stock;
 
 type Obj = Gd<Object>;
 
+pub(crate) fn arrival(
+    link: &Obj,
+    route: crate::gs_net::game_link::Route,
+    payload: PackedByteArray,
+) -> bool {
+    use crate::gs_net::game_link::Route;
+    let Ok(node) = link.clone().try_cast::<Node>() else {
+        return false;
+    };
+    let Ok(inbox) = link.get("_in").try_to::<Gd<GSSimFcLinkIn>>() else {
+        return false;
+    };
+    match route {
+        Route::Snapshot => inbox
+            .bind()
+            .snapshot(node, payload, link.get("coalesce").booleanize()),
+        Route::Event => inbox.bind().event(node, payload),
+        _ => return false,
+    }
+    true
+}
+
 /// A bridge of another class, or one that overrides either, hears its own method.
 static BRIDGE: Stock = Stock::new("fc_net_bridge.gd", &["receive_snapshot", "receive_event"]);
 static LINK: Stock = Stock::new("fc_net_link.gd", &["_flush_held"]);

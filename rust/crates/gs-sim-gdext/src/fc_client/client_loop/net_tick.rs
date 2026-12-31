@@ -9,9 +9,12 @@ use godot::classes::Script as GdScriptRes;
 use godot::prelude::*;
 
 use super::{NAMES, Names, Probe, Script, ask, number, tell, usec, yes};
+use crate::fatal_contact::own_command::GSSimFcOwnCommand;
 use crate::fc_tick::who;
+use crate::gs_net::game_link::{self, Route};
 use crate::gs_net::input_path::{encode_ack, keep};
 use crate::gs_net::server_roster::inputs_of;
+use crate::input_batch::GSSimInputBatch;
 use crate::names::{alive, read, read_array, read_dict};
 use crate::roster_tick::{field, put};
 use crate::spectate::GSSimSpectate;
@@ -209,7 +212,6 @@ impl Inner {
         let Some(command) = self.command(bridge, &net, orders) else {
             return;
         };
-        let given = [command.to_variant()];
         if let Some(mut inputs) = alive::<Object>(&net, &k._local_inputs) {
             keep(&mut inputs, &command);
         }
@@ -232,8 +234,8 @@ impl Inner {
         crate::net_frame::predict_tick(&mut net, orders.tick, &command.to_variant());
         self.probe.add("predict", started);
         // The predict rounds the command as the wire does: the copies sent again are the rounded ones.
-        if let Some(batch) = alive::<Object>(bridge, &k._input_batch) {
-            tell(&batch, &k.push_own, &given);
+        if let Some(batch) = alive::<GSSimInputBatch>(bridge, &k._input_batch) {
+            batch.bind().push_own(command);
         }
     }
 
@@ -315,21 +317,17 @@ impl Inner {
         command.set(&k.tick, &orders.tick.to_variant());
         command.set(&k.moves, &orders.moves);
         command.set(&k.fires, &orders.fire);
-        let filler = alive::<Object>(bridge, &k._own_command)?;
+        let mut filler = alive::<GSSimFcOwnCommand>(bridge, &k._own_command)?;
         let (places, eye) = self.shot_parts(orders);
-        tell(
-            &filler,
-            &k.fill,
-            &[
-                command.to_variant(),
-                bridge.to_variant(),
-                net.to_variant(),
-                bridge.get(&k.game),
-                self.own_net(bridge).to_variant(),
-                self.roster(bridge, net),
-                places,
-                eye.to_variant(),
-            ],
+        filler.bind_mut().fill(
+            command.clone(),
+            bridge.clone(),
+            net.clone(),
+            alive::<Object>(bridge, &k.game),
+            self.own_net(bridge),
+            self.roster(bridge, net).try_to().ok(),
+            places.try_to().unwrap_or_default(),
+            eye,
         );
         Some(command)
     }
@@ -409,15 +407,11 @@ impl Inner {
             read::<i64>(bridge, &k.resent_taps),
             self.late_fire_ticks(bridge),
         ]);
-        ask(
-            &alive::<Object>(bridge, &k._input_batch)?,
-            &k.encode_own,
-            &[
-                encode_ack(&net).to_variant(),
-                command.to_variant(),
-                oldest.to_variant(),
-                limits.to_variant(),
-            ],
+        let batch = alive::<GSSimInputBatch>(bridge, &k._input_batch)?;
+        Some(
+            batch
+                .bind()
+                .encode_own(encode_ack(&net), command, oldest, limits),
         )
     }
 
@@ -437,21 +431,22 @@ impl Inner {
 
     fn send(&self, bridge: &Script, orders: &Orders) {
         let k = &*self.k;
-        let Some(link) = alive::<Object>(bridge, &k.link) else {
+        let Some(mut link) = alive::<Object>(bridge, &k.link) else {
             return;
         };
         let Some(packet) = self.encode(bridge, orders) else {
             return;
         };
-        let packet = packet.to_variant();
-        let held = alive::<Object>(bridge, &k.net)
-            .and_then(|net| alive::<Object>(&net, &k.latency))
-            .is_some_and(|l| ask(&l, &k.delaying, &[]).unwrap_or(false));
-        if held {
-            let sender = Callable::from_object_method(&link, &k.send_input);
-            tell(bridge, &k._send_held, &[sender.to_variant(), packet]);
+        let latency =
+            alive::<Object>(bridge, &k.net).and_then(|net| alive::<Object>(&net, &k.latency));
+        if let Some(latency) = latency
+            && number(&latency.get("_effective")) > 0.0
+        {
+            let sender =
+                Callable::from_object_method(&link, &k.send_input).bind(&[packet.to_variant()]);
+            crate::net_latency::hold(&latency, &sender.to_variant());
         } else {
-            tell(&link, &k.send_input, &[packet]);
+            game_link::send(&mut link, Route::Input, 1, packet);
         }
     }
 }

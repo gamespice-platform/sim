@@ -5,6 +5,7 @@ use godot::classes::Time;
 use godot::prelude::*;
 
 use crate::fc_server::quiet_peers::GSSimFcQuietPeers;
+use crate::gs_net::game_link::{Route, send};
 use crate::names::{alive, held, names, read, read_dict, write};
 
 type Obj = Gd<Object>;
@@ -40,9 +41,6 @@ names!(Names {
     _ready_peers,
     unready_held,
     quiet_peers,
-    send_event,
-    send_snapshot,
-    send_request,
 });
 
 #[derive(GodotClass)]
@@ -84,7 +82,7 @@ impl GSSimFcSend {
                 .as_mut()
                 .is_some_and(|quiet| quiet.bind_mut().keeps(peer, payload.clone()));
             if !kept {
-                link.call(&k.send_event, &[peer.to_variant(), payload.to_variant()]);
+                send(&mut link, Route::Event, peer, payload.clone());
             }
         }
     }
@@ -132,10 +130,10 @@ impl GSSimFcSend {
         }
         // A client's reliable send is a request: `send_event` is a call only the server may make.
         let how = match (unreliable, server) {
-            (true, _) => &k.send_snapshot,
-            (false, true) => &k.send_event,
+            (true, _) => Route::Snapshot,
+            (false, true) => Route::Event,
             (false, false) => {
-                link.call(&k.send_request, &[payload.to_variant()]);
+                send(&mut link, Route::Request, 1, payload);
                 return;
             }
         };
@@ -143,7 +141,7 @@ impl GSSimFcSend {
             if socket && unreliable && !me.goes(&bridge, &net, &mut link, peer, payload.len()) {
                 continue;
             }
-            link.call(how, &[peer.to_variant(), payload.to_variant()]);
+            send(&mut link, how, peer, payload.clone());
         }
     }
 }
@@ -176,7 +174,7 @@ impl GSSimFcSend {
         }
         let due = quiet.bind_mut().due(peer, now);
         for waited in due.iter_shared() {
-            link.call(&k.send_event, &[peer.to_variant(), waited.to_variant()]);
+            send(link, Route::Event, peer, waited);
         }
         true
     }

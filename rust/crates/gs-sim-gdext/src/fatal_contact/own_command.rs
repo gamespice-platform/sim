@@ -106,7 +106,7 @@ impl GSSimFcOwnCommand {
     /// net, too. `weapons` is each weapon's place on the wire, `eye` the eye's height over the feet.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn fill(
+    pub(crate) fn fill(
         &mut self,
         mut command: Obj,
         mut bridge: Obj,

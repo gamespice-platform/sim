@@ -714,6 +714,13 @@ fn numbered(name: &StringName, own: &mut Vec<StringName>) -> gs_sim_damage::Grou
 }
 
 /// `GSRateLimiter.allow`, over the script limiter's own buckets.
+pub(crate) fn allow_peer(limiter: &mut Obj, key: i64) -> bool {
+    if LIMITERS.own(limiter) != 0 || !LIMITERS.extends(limiter) {
+        return limiter.call("allow", &[key.to_variant()]).booleanize();
+    }
+    KEYS.with(|k| allow(k, limiter, key))
+}
+
 fn allow(k: &Keys, limiter: &mut Obj, key: i64) -> bool {
     let now = Time::singleton().get_ticks_msec() as i64;
     let rate: f64 = read(limiter, &k.rate);

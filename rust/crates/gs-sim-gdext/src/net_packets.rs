@@ -304,7 +304,7 @@ fn refused(
         return Some(fail_with(result, &code, said, &detail));
     }
     let mut limiter = object(manager, "_message_limiter")?;
-    if limiter.call("allow", &[from.to_variant()]).booleanize() {
+    if crate::gs_combat::resolve::allow_peer(&mut limiter, from) {
         return None;
     }
     add(stats, "rate_limited", 1);
