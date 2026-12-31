@@ -45,7 +45,13 @@ const OWN_ASK_MODES: u32 = 4;
 const OWN_SETTLE: u32 = 8;
 static MECHANICS: Stock = Stock::new("airdrift_map_mechanics.gd", &["simulate"]);
 static SWIM: Stock = Stock::new("gs_fps_swim_mode.gd", &["update", "is_in"]);
-static LADDER: Stock = Stock::new("airdrift_ladder_mode.gd", &["update", "touching"]);
+static LADDER: Stock = Stock::new("airdrift_ladder_mode.gd", &["update"]);
+
+/// How long after any jump, seconds, and after a jump off a ladder, ticks, a ladder takes nobody.
+const LADDER_JUMP_SEC: f64 = 0.15;
+const LADDER_JUMP_TICKS: i64 = 32;
+/// How fast somebody on the ground walks into a ladder to be put on it: 10 units a second, in metres.
+const LADDER_PUSH: f64 = 10.0 * 0.01905;
 
 /// What [method GSSimCourseTick.sample] files, by number.
 const JUMPS: i64 = 0;
@@ -74,7 +80,7 @@ names! {
     map_event, _on_simulated, _after_move, _ask_modes, _settle, _on_admin_help, _helped_by, taint, world_is_static,
     // Its controller.
     motor, state, stats, tick_rate, static_world, tunables, radius, stand_height, crouch_height, gravity,
-    _f, tick, velocity, modifiers, set_mode, move_and_slide,
+    _f, tick, time_since_jump, _jumped_off_tick, velocity, modifiers, set_mode, move_and_slide,
     // Its rider, its modes and its timer.
     native, last_index, waist, reach, mode_id, update, _inside, _effects, kind, track, number,
     // The map's volumes.
@@ -106,6 +112,24 @@ fn inside(boxes: &[Aabb], p: Vector3) -> bool {
         p.x >= from.x && p.y >= from.y && p.z >= from.z && p.x <= to.x && p.y <= to.y && p.z <= to.z
     })
 }
+
+/// Horizontal unit vector from the face of the ladder `on` out toward `feet`. A ladder is thin: its normal is the short
+/// horizontal axis.
+fn away_from(on: &Hull, feet: Vector3) -> Vector3 {
+    let out = |axis: usize, at: f32| {
+        if at - (on.position[axis] + on.size[axis] * 0.5) < 0.0 {
+            -1.0
+        } else {
+            1.0
+        }
+    };
+    if on.size[0] < on.size[2] {
+        Vector3::new(out(0, feet.x), 0.0, 0.0)
+    } else {
+        Vector3::new(0.0, 0.0, out(2, feet.z))
+    }
+}
+
 /// `GSTimerRules.clamp_prespeed`: the horizontal speed held to `limit`.
 fn clamp_speed(v: Vector3, limit: f64) -> Vector3 {
     let speed = f64::from(Vector2::new(v.x, v.z).length());
@@ -416,9 +440,24 @@ impl GSSimCourseTick {
                 feet - Vector3::new(side as f32, 0.0, side as f32),
                 Vector3::new((side * 2.0) as f32, height as f32, (side * 2.0) as f32),
             ));
-            if !course.ladders.iter().any(|b| b.intersects(&hull)) {
+            let Some(on) = course.ladders.iter().find(|b| b.intersects(&hull)) else {
+                return Some(());
+            };
+            // A jump at the foot of a ladder, or off it, is a jump.
+            let since: f64 = field(&row.state, &k.time_since_jump)?;
+            let tick: i64 = field(&row.state, &k.tick)?;
+            let jumped: i64 = field(&ladder, &k._jumped_off_tick)?;
+            if since < LADDER_JUMP_SEC || tick - jumped < LADDER_JUMP_TICKS {
                 return Some(());
             }
+            let v: Vector3 = field(&row.state, &k.velocity)?;
+            let into = -v.dot(away_from(on, feet));
+            if (mode != GROUND && v.y < 0.0) || f64::from(into) > LADDER_PUSH {
+                row.motor
+                    .call(&k.set_mode, &[row.state.to_variant(), climbs.to_variant()]);
+                put(&mut row.state, &k.velocity, Vector3::ZERO);
+            }
+            return Some(());
         }
         ladder.call(&k.update, &args);
         Some(())

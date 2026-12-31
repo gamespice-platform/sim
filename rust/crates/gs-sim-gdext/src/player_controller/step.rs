@@ -38,6 +38,10 @@ static LADDER: Stock = Stock::new(
     "gs_fps_ladder_mode.gd",
     &["_native_tail", "_simulate", "_uses_crouch"],
 );
+static AIRDRIFT_LADDER: Stock = Stock::new(
+    "airdrift_ladder_mode.gd",
+    &["_native_tail", "_simulate", "_uses_crouch"],
+);
 const DONE: i64 = 0;
 const DEFER: i64 = 1;
 const READY: i64 = 2;
@@ -231,6 +235,7 @@ fn stock_mode(custom: &Obj) -> Option<bool> {
     match name.rsplit('/').next()? {
         "gs_fps_swim_mode.gd" if SWIM.own(custom) == 0 => Some(false),
         "gs_fps_ladder_mode.gd" if LADDER.own(custom) == 0 => Some(true),
+        "airdrift_ladder_mode.gd" if AIRDRIFT_LADDER.own(custom) == 0 => Some(true),
         _ => None,
     }
 }

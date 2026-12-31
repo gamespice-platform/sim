@@ -24,10 +24,12 @@ names!(Keys {
     hunters,
     kits = "_kit",
     manager,
-    note_fire,
     note_held = "_note_held",
+    now = "_now",
     origins = "_origins",
     players,
+    sounds,
+    spawner,
     tick_kit = "_tick_kit",
     weapon_used,
     // A kit.
@@ -76,6 +78,11 @@ names!(Keys {
 thread_local! {
     static KEYS: Keys = Keys::default();
 }
+
+/// `GSNpcAiSounds.Kind.COMBAT`, how far gunfire carries to a hunter, metres, and how long it is heard.
+const COMBAT_NOISE: i64 = 2;
+const GUNFIRE_RADIUS: f64 = 28.0;
+const GUNFIRE_SEC: f64 = 0.5;
 
 static COMBAT: Stock = Stock::new("airdrift_combat.gd", &["_tick_kit", "_note_held"]);
 const TICK_KIT: u32 = 1;
@@ -244,6 +251,51 @@ fn eye(k: &Keys, controller: &Obj, m: &Moving) -> Option<Vector3> {
     Some(m.position + Vector3::UP * (height - radius * 0.5) as f32)
 }
 
+/// Where a player looks from, for the keys over a dropped weapon.
+pub(super) struct Look {
+    pub(super) feet: Vector3,
+    pub(super) velocity: Vector3,
+    pub(super) eye: Vector3,
+    pub(super) aim: Vector3,
+}
+
+pub(super) fn look(controller: &Obj) -> Option<Look> {
+    let state = present::state(controller)?;
+    let m = present::moving(&state);
+    Some(Look {
+        feet: m.position,
+        velocity: m.velocity,
+        eye: KEYS.with(|k| eye(k, controller, &m))?,
+        aim: aim(m.yaw, m.pitch),
+    })
+}
+
+/// Everything a hunter could hear: `player` fired at `at`. The board keeps who, so a hunter that was patrolling comes to look.
+fn heard(k: &Keys, game: &Obj, player: &Variant, at: Vector3) -> Option<()> {
+    let hunters = held::<Object>(game, &k.hunters)?;
+    let spawner = held::<Object>(&hunters, &k.spawner)?;
+    let now: f64 = read(&spawner, &k.now);
+    let owner = StringName::from(&player.stringify());
+    let mut sounds = held::<Object>(&hunters, &k.sounds)?;
+    #[cfg(feature = "npc_ai_world")]
+    crate::npc_ai_world::sound(
+        &mut sounds,
+        COMBAT_NOISE,
+        at,
+        GUNFIRE_RADIUS,
+        now,
+        GUNFIRE_SEC,
+        owner,
+        -1.0,
+    );
+    #[cfg(not(feature = "npc_ai_world"))]
+    sounds.call(
+        "emit",
+        vslice![COMBAT_NOISE, at, GUNFIRE_RADIUS, now, GUNFIRE_SEC, owner],
+    );
+    Some(())
+}
+
 impl GSSimAirdriftHands {
     fn told(&self, k: &Keys, combat: &Obj, on: bool) {
         let Ok(kits) = combat.get(&k.kits).try_to::<AnyDictionary>() else {
@@ -390,8 +442,8 @@ impl GSSimAirdriftHands {
             t.combat.clone().emit_signal(&k.weapon_used, &args);
         }
         // Heard by the hunters: a gunfight on a course brings them.
-        if any && let Some(mut hunters) = held::<Object>(&t.game, &k.hunters) {
-            hunters.call(&k.note_fire, &[id.clone(), eye.to_variant()]);
+        if any {
+            heard(k, &t.game, id, eye);
         }
         Some(())
     }

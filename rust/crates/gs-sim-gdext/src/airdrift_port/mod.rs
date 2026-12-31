@@ -17,6 +17,7 @@
 mod client;
 pub(crate) mod course;
 mod crew;
+mod drops;
 mod keys;
 #[cfg(all(
     feature = "killview",

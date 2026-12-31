@@ -218,8 +218,8 @@ fn combat(game: &Obj, tick: i64, delta: f64) {
             round.call("tick", &[tick.to_variant()]);
         }
     }
-    if let Some(mut weapons) = obj(game, "weapon_layer") {
-        weapons.call("tick", &[delta.to_variant()]);
+    if let Some(weapons) = obj(game, "weapon_layer") {
+        super::drops::tick(&weapons, delta);
     }
 }
 

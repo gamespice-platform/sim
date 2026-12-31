@@ -161,6 +161,17 @@ pub(crate) fn players_in_reach(
     lift: f64,
 ) -> godot::builtin::AnyArray {
     let radius = radius_for(rules, &Variant::nil(), true);
+    players_within(drops, players, lift, radius)
+}
+
+/// The players with a drop within `radius` of the point `lift` over their feet.
+#[cfg(feature = "weapon")]
+pub(crate) fn players_within(
+    drops: &mut Gd<Object>,
+    players: godot::builtin::AnyDictionary,
+    lift: f64,
+    radius: f64,
+) -> godot::builtin::AnyArray {
     KEYS.with(|k| {
         if DROPS.extends(drops)
             && DROPS.own(drops) == 0
