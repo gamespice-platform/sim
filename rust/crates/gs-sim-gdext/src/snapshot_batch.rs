@@ -410,7 +410,7 @@ impl GSSimSnapshotBatch {
     }
 
     #[func]
-    fn clear(&self) {
+    pub(crate) fn clear(&self) {
         crate::calls::hit("GSSimSnapshotBatch.clear");
         self.entries.borrow_mut().clear();
     }

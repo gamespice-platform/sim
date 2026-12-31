@@ -147,7 +147,7 @@ impl GSSimInterpolator {
     /// slack and the extrapolation cap in ticks, and ease units per metre. Needs `set_lean`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn view_targets(
+    pub(crate) fn view_targets(
         &self,
         net_ids: PackedInt64Array,
         bodies: PackedVector3Array,
@@ -173,7 +173,7 @@ impl GSSimInterpolator {
     /// `view_targets` over a roster's living players, in its order. A body's place is read from its node, and its
     /// `property` from the behaviour only when the last frame did not draw it. One whose node is gone is passed over.
     #[func]
-    fn view_roster_targets(
+    pub(crate) fn view_roster_targets(
         &self,
         roster: Gd<GSSimViewRoster>,
         property: StringName,

@@ -620,7 +620,7 @@ impl GSSimInterpolator {
     /// What the latest `apply_all` drew for `property` of `net_id`, whatever was pushed since;
     /// null when it drew none. Needs `set_lean` or `set_settled_skip`.
     #[func]
-    fn drawn_at(&mut self, net_id: i64, property: StringName) -> Variant {
+    pub(crate) fn drawn_at(&mut self, net_id: i64, property: StringName) -> Variant {
         crate::calls::hit("GSSimInterpolator.drawn_at");
         let frame = self.frame;
         let Some(&key) = self.keys.get(&property) else {
@@ -735,7 +735,7 @@ impl GSSimInterpolator {
 
     /// Entities `apply_all` left alone as settled since the last `reset_counts`.
     #[func]
-    fn settled_count(&self) -> i64 {
+    pub(crate) fn settled_count(&self) -> i64 {
         crate::calls::hit("GSSimInterpolator.settled_count");
         self.settled
     }
@@ -784,7 +784,7 @@ impl GSSimInterpolator {
     /// `GSNetInterpTrack.samples` for `net_id`, oldest first: `{tick, values}` dictionaries, the
     /// values keyed by property name in the order the track holds them. Empty without a track.
     #[func]
-    fn samples(&self, net_id: i64) -> VarArray {
+    pub(crate) fn samples(&self, net_id: i64) -> VarArray {
         crate::calls::hit("GSSimInterpolator.samples");
         let mut out = VarArray::new();
         if let Some(track) = self.interp.track(net_id) {
@@ -811,14 +811,14 @@ impl GSSimInterpolator {
 
     /// The newest sample's tick for `net_id`, -1 when it has none.
     #[func]
-    fn newest_tick(&self, net_id: i64) -> i64 {
+    pub(crate) fn newest_tick(&self, net_id: i64) -> i64 {
         crate::calls::hit("GSSimInterpolator.newest_tick");
         self.newest(net_id)
     }
 
     /// `GSNetInterpolator.sample` at `render`, counted as it counts: for a suite.
     #[func]
-    fn sample(&mut self, net_id: i64, render: f64, max_ticks: f64) -> VarDictionary {
+    pub(crate) fn sample(&mut self, net_id: i64, render: f64, max_ticks: f64) -> VarDictionary {
         crate::calls::hit("GSSimInterpolator.sample");
         let cfg = Config {
             max_ticks,
@@ -838,7 +838,7 @@ impl GSSimInterpolator {
     /// through the `chain` properties, then `node.global_position` is set to the state's
     /// `position` property. Nothing happens once `node` is freed. Rebinding replaces.
     #[func]
-    fn bind_mirror(
+    pub(crate) fn bind_mirror(
         &mut self,
         behaviour: Gd<Object>,
         node: Gd<Node3D>,
@@ -864,14 +864,14 @@ impl GSSimInterpolator {
 
     /// Back to `_net_interpolated` for `behaviour`.
     #[func]
-    fn unbind_mirror(&mut self, behaviour: Gd<Object>) {
+    pub(crate) fn unbind_mirror(&mut self, behaviour: Gd<Object>) {
         crate::calls::hit("GSSimInterpolator.unbind_mirror");
         self.mirrors.remove(&behaviour.instance_id());
     }
 
     /// Behaviours bound with `bind_mirror`.
     #[func]
-    fn mirror_count(&self) -> i64 {
+    pub(crate) fn mirror_count(&self) -> i64 {
         crate::calls::hit("GSSimInterpolator.mirror_count");
         self.mirrors.len() as i64
     }
@@ -890,7 +890,7 @@ impl GSSimInterpolator {
     }
 
     #[func]
-    fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         crate::calls::hit("GSSimInterpolator.clear");
         self.interp.clear();
         self.mirrors.clear();
@@ -898,7 +898,7 @@ impl GSSimInterpolator {
     }
 
     #[func]
-    fn prune(&mut self, live_ids: PackedInt64Array) {
+    pub(crate) fn prune(&mut self, live_ids: PackedInt64Array) {
         crate::calls::hit("GSSimInterpolator.prune");
         self.interp.prune(live_ids.as_slice());
         self.mirrors
@@ -906,31 +906,31 @@ impl GSSimInterpolator {
     }
 
     #[func]
-    fn track_count(&self) -> i64 {
+    pub(crate) fn track_count(&self) -> i64 {
         crate::calls::hit("GSSimInterpolator.track_count");
         self.interp.track_count() as i64
     }
 
     #[func]
-    fn sample_count(&self) -> i64 {
+    pub(crate) fn sample_count(&self) -> i64 {
         crate::calls::hit("GSSimInterpolator.sample_count");
         self.interp.counts.samples
     }
 
     #[func]
-    fn stall_count(&self) -> i64 {
+    pub(crate) fn stall_count(&self) -> i64 {
         crate::calls::hit("GSSimInterpolator.stall_count");
         self.interp.counts.stalls
     }
 
     #[func]
-    fn extrapolation_count(&self) -> i64 {
+    pub(crate) fn extrapolation_count(&self) -> i64 {
         crate::calls::hit("GSSimInterpolator.extrapolation_count");
         self.interp.counts.extrapolations
     }
 
     #[func]
-    fn reset_counts(&mut self) {
+    pub(crate) fn reset_counts(&mut self) {
         crate::calls::hit("GSSimInterpolator.reset_counts");
         self.interp.counts = Counts::default();
         self.settled = 0;
