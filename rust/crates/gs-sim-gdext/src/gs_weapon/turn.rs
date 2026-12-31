@@ -199,6 +199,30 @@ pub(super) fn ticks_itself(arsenal: &Gd<Object>) -> bool {
 }
 
 /// Runs `act` on the arsenal's turn.
+static SELECTOR: Stock = Stock::new(
+    "gs_weapon_arsenal.gd",
+    &["fire_mode", "fire_modes_available"],
+);
+
+pub(crate) fn fire_mode(arsenal: &Gd<Object>) -> i64 {
+    if !SELECTOR.extends(arsenal) || SELECTOR.own(arsenal) & 1 != 0 {
+        return arsenal.clone().call("fire_mode", &[]).to();
+    }
+    with(arsenal.clone(), |turn| {
+        turn.hand().map_or(-1, |hand| turn.mode(&hand))
+    })
+}
+
+pub(crate) fn fire_modes_available(arsenal: &Gd<Object>) -> Array<i64> {
+    if !SELECTOR.extends(arsenal) || SELECTOR.own(arsenal) & 2 != 0 {
+        return arsenal.clone().call("fire_modes_available", &[]).to();
+    }
+    with(arsenal.clone(), |turn| {
+        turn.hand()
+            .map_or_else(Array::new, |hand| turn.modes(&hand.def).duplicate_shallow())
+    })
+}
+
 pub(super) fn with<R>(arsenal: Gd<Object>, act: impl FnOnce(&mut Turn) -> R) -> R {
     KEYS.with(|k| {
         let rate = read(&arsenal, &k.tick_rate);
@@ -1097,6 +1121,19 @@ impl GSSimArsenalTurn {
     #[func]
     pub(crate) fn cycle_fire_mode(arsenal: Gd<Object>) -> bool {
         with(arsenal, |t| t.cycle())
+    }
+    #[func]
+    fn current_fire_mode(arsenal: Gd<Object>) -> i64 {
+        with(arsenal, |turn| {
+            turn.hand().map_or(-1, |hand| turn.mode(&hand))
+        })
+    }
+    #[func]
+    fn available_fire_modes(arsenal: Gd<Object>) -> Array<i64> {
+        with(arsenal, |turn| {
+            turn.hand()
+                .map_or_else(Array::new, |hand| turn.modes(&hand.def).duplicate_shallow())
+        })
     }
     #[func]
     fn set_fire_mode(arsenal: Gd<Object>, mode: i64) -> bool {
