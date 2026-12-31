@@ -6,6 +6,7 @@
 //! `GSSimFigureBatch.mind_carry` steps a whole crowd's in one call. Drawing only.
 
 use godot::builtin::AnyDictionary;
+pub(crate) mod pose;
 use godot::classes::Object;
 use godot::prelude::*;
 
@@ -171,7 +172,7 @@ impl GSSimCarryWords {
     /// `GSHumanoidCarryPose.step` for `pose`: an arm carrying with no style picked takes the rifle's (`carries` is
     /// `GSHumanoidCarry`), then its eases step and are written back.
     #[func]
-    fn step_pose(&self, mut pose: Gd<Object>, delta: f64, active: bool, mut carries: Gd<Object>) {
+    fn step_pose(&self, mut pose: Gd<Object>, delta: f64, active: bool, _carries: Gd<Object>) {
         crate::calls::hit("GSSimCarryWords.step_pose");
         if active && pose.get("style").is_nil() && !pose.get("explicit").booleanize() {
             let rifle = StringName::from("rifle");
@@ -182,9 +183,13 @@ impl GSSimCarryWords {
                 .and_then(|styles| styles.get(&rifle))
                 .unwrap_or_default();
             if style.is_nil() {
-                style = carries.call("for_class", &[rifle.to_variant()]);
+                style = pose::stock_style(&rifle).to_variant();
             }
-            pose.call("_set_style", &[style]);
+            if let Ok(mut native) = pose.clone().try_cast::<pose::GSSimCarryPose>() {
+                native.bind_mut().style(style.try_to().ok());
+            } else {
+                pose.call("_set_style", &[style]);
+            }
         }
         let kept = pose.get("_state");
         let Ok(mut state) = kept.try_to::<Gd<GSSimCarryState>>() else {

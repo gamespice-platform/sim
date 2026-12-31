@@ -51,7 +51,7 @@ impl GSSimFingerEase {
 
     /// The gun is of another class: eased like a new clip.
     #[func]
-    fn restyled(&mut self) {
+    pub(crate) fn restyled(&mut self) {
         crate::calls::hit("GSSimFingerEase.restyled");
         self.ease.restyled();
     }
