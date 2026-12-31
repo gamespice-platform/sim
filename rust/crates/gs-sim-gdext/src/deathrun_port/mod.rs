@@ -38,6 +38,18 @@ pub(crate) mod hud;
 ))]
 mod input;
 #[cfg(all(
+    feature = "course",
+    feature = "motor",
+    feature = "rank",
+    feature = "present",
+    feature = "players",
+    feature = "survivors",
+    feature = "net_bits",
+    feature = "figure",
+    feature = "killview"
+))]
+mod replay;
+#[cfg(all(
     feature = "motor",
     feature = "net_bits",
     feature = "net_pack",

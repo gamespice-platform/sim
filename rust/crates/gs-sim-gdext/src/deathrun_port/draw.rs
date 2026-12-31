@@ -1,4 +1,4 @@
-//! `GSSimDeathrunDraw`: everybody of Deathrun drawn for one frame (`DrClientBase.present_frame`), one call a frame.
+//! `GSSimDeathrunDraw`: everybody of Deathrun drawn for one frame, from the client's (`client.rs`), one call a frame.
 
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
@@ -188,13 +188,6 @@ impl GSSimDeathrunDraw {
     ) -> bool {
         crate::calls::hit("GSSimDeathrunDraw.present_beacon");
         KEYS.with(|k| marker(k, &mut player, delta, at, local_view))
-    }
-
-    /// Where one player is drawn (`DrClientBase.drawn_position`).
-    #[func]
-    fn drawn_position(&self, player: Gd<Object>, remote: bool) -> Vector3 {
-        crate::calls::hit("GSSimDeathrunDraw.drawn_position");
-        crowd::drawn(&player, present::controller(&player).as_ref(), remote)
     }
 }
 

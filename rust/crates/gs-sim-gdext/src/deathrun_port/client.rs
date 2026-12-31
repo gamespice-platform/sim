@@ -446,6 +446,9 @@ fn frame(
     };
     bodies(&client, &game, net.as_ref(), draw, delta);
     if let Some(mut killcam) = obj(&client, "killcam") {
+        #[cfg(feature = "killview")]
+        super::replay::capture(&mut killcam);
+        #[cfg(not(feature = "killview"))]
         killcam.call("frame", &[]);
     }
     let (Some(player), Ok(mut camera)) = (
