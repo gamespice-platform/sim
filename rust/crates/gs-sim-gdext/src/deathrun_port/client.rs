@@ -502,6 +502,21 @@ fn frame(
 
 #[godot_api(secondary)]
 impl GSSimDeathrunClientNode {
+    /// True while the load gate covers the screen: no input, no sampling, no round clock. The game's `hold_clock`,
+    /// asked every tick.
+    #[func(gd_self)]
+    fn _covered(this: Gd<Self>) -> bool {
+        covered(&this.upcast())
+    }
+    /// Whether the phone's controls drive a runner: alive, not watching, not under the cover. Asked every frame.
+    #[func(gd_self)]
+    fn touch_live(this: Gd<Self>) -> bool {
+        let client = this.upcast::<Object>();
+        obj(&client, "player").is_some_and(|player| {
+            obj(&player, "health").is_none_or(|health| flag(&health, "alive"))
+        }) && !covered(&client)
+            && !crate::gs_net::spectate::client::current(&client, false)
+    }
     #[func(gd_self)]
     fn is_spectating(this: Gd<Self>) -> bool {
         crate::gs_net::spectate::client::current(&this.upcast(), false)

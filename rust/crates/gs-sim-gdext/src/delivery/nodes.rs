@@ -358,6 +358,12 @@ impl INode3D for GSSimDeliveryClientNode {
 
 #[godot_api]
 impl GSSimDeliveryClientNode {
+    /// True while the load gate covers the screen: no input, no sampling, no round clock. False without a gate. The
+    /// game's `hold_clock`, asked every tick.
+    #[func(gd_self)]
+    fn _covered(this: Gd<Self>) -> bool {
+        crate::game_input::covered(&this.upcast())
+    }
     #[func(gd_self)]
     fn toggle_foot_view(this: Gd<Self>) {
         let mut client = this.upcast::<Object>();
