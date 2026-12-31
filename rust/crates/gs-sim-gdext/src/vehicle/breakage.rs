@@ -388,7 +388,7 @@ impl GSSimVehicleBreakageNode {
         show(&mut this.upcast(), &events, at, dv);
     }
     #[func(gd_self)]
-    fn apply_state(
+    pub(crate) fn apply_state(
         this: Gd<Self>,
         state: VarDictionary,
         #[opt(default=VarDictionary::new())] velocities: VarDictionary,

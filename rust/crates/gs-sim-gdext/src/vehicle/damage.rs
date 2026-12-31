@@ -170,6 +170,32 @@ pub(super) fn tyre(model: &mut Obj, i: usize) -> (i64, f64, f64) {
     (state, wear, grip)
 }
 
+pub(crate) fn to_dict(model: &mut Obj) -> VarDictionary {
+    static WIRE: Stock = Stock::new("gs_vehicle_damage.gd", &["to_dict", "lost_parts"]);
+    if !WIRE.extends(model) || WIRE.own(model) != 0 {
+        return model.call("to_dict", &[]).to();
+    }
+    let mut states = Array::<i64>::new();
+    let mut wear = Array::<i64>::new();
+    let mut lost = Array::<GString>::new();
+    for wheel in wheels(model)
+        .iter_shared()
+        .filter_map(|v| v.try_to::<Obj>().ok())
+    {
+        states.push(wheel.get("state").to::<i64>());
+        wear.push((num(&wheel, "wear") * 100.).round() as i64);
+    }
+    for (id, value) in parts(model).iter_shared() {
+        if value
+            .try_to::<Obj>()
+            .is_ok_and(|part| part.get("lost").booleanize())
+        {
+            lost.push(&id.stringify());
+        }
+    }
+    vdict! {"lost"=>lost,"wheels"=>states,"wear"=>wear}
+}
+
 pub(super) fn apply(model: &mut Obj, data: VarDictionary) -> Events {
     if !DAMAGE.extends(model) || DAMAGE.own(model) & 64 != 0 {
         return model.call("apply_dict", &[data.to_variant()]).to();

@@ -9,6 +9,10 @@ pub(crate) mod aim;
 pub(super) mod dress;
 #[cfg(feature = "world_hold")]
 pub(super) use dress::set as set_fit;
+#[cfg(feature = "world_hold")]
+pub(crate) fn preview_fit(held: &mut Obj, fit: Obj) {
+    dress::set(held, Some(fit), true);
+}
 pub(crate) mod audio;
 pub(crate) mod fx;
 pub(in crate::gs_weapon) mod shot;
@@ -68,6 +72,31 @@ pub(super) fn table() -> Option<VarDictionary> {
     } else {
         Some(rows)
     }
+}
+
+#[cfg(feature = "world_hold")]
+pub(crate) fn inventory_preview(id: &StringName, fit: Option<Obj>) -> Option<(Gd<Node3D>, Aabb)> {
+    if id.is_empty() {
+        return None;
+    }
+    let mut art = table()?.get(id)?.try_to::<Obj>().ok()?;
+    let path = art.get("model_path");
+    if path.stringify().is_empty() {
+        return None;
+    }
+    let mut model = super::model_cache::instance(&path, true)?;
+    let forward = art.get("model_forward").to::<Vector3>();
+    let turn = if ART.own(&art) & 4 != 0 {
+        art.call("orientation", &[]).to()
+    } else {
+        crate::weapon_fx::aim::orientation(forward)
+    };
+    let transform = Transform3D::new(turn, Vector3::ZERO);
+    let bounds = transform * super::model_cache::bounds(&path, true);
+    model.set_transform(Transform3D::new(turn, -bounds.center()));
+    super::mount::sockets(&model, &art);
+    dress::dress(Some(model.clone()), fit, forward, VarDictionary::new());
+    Some((model, bounds))
 }
 
 pub(super) fn art(rig: &Obj, definition: Option<&Obj>) -> Option<Obj> {

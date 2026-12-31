@@ -118,6 +118,56 @@ fn entity_maker(node: &mut Obj, io: &mut Obj, name: &str, actor: &Variant) -> bo
     true
 }
 
+static TEXT: Stock = Stock::new(
+    "zz_game_text.gd",
+    &["_input", "has_spawnflag", "key_float", "key"],
+);
+
+fn text_input(node: &mut Obj, io: &mut Obj, name: &str, param: &GString, actor: &Variant) -> bool {
+    match name {
+        "display" => {
+            if flag(node, "enabled") {
+                let hooks = TEXT.own(node);
+                let all = if hooks & 2 != 0 {
+                    node.call("has_spawnflag", vslice![1i64]).booleanize()
+                } else {
+                    key(node, "spawnflags").to_float() as i64 & 1 != 0
+                };
+                let hold = if hooks & 4 != 0 {
+                    node.call("key_float", vslice!["holdtime", 2.0f64]).to()
+                } else {
+                    let value = key(node, "holdtime");
+                    if value.is_empty() {
+                        2.
+                    } else {
+                        value.to_float() as f64
+                    }
+                };
+                let color = if hooks & 8 != 0 {
+                    node.call("key", vslice!["color", "255 255 255"])
+                        .stringify()
+                } else {
+                    node.get("keys")
+                        .to::<VarDictionary>()
+                        .get("color")
+                        .map_or_else(|| GString::from("255 255 255"), |v| v.stringify())
+                };
+                event(
+                    io,
+                    "hud_text",
+                    vdict! {"entity"=>int(node,"index"),"message"=>key(node,"message"),"all"=>all || actor.get_type()!=VariantType::OBJECT,"hold"=>hold,"color"=>color,"activator"=>actor},
+                );
+            }
+            true
+        }
+        "settext" => {
+            node.get("keys").to::<VarDictionary>().set("message", param);
+            true
+        }
+        _ => false,
+    }
+}
+
 pub(crate) fn input(
     node: &mut Obj,
     io: &mut Obj,
@@ -125,6 +175,9 @@ pub(crate) fn input(
     param: &GString,
     actor: &Variant,
 ) -> Option<bool> {
+    if TEXT.extends(node) && TEXT.own(node) & 1 == 0 {
+        return Some(text_input(node, io, name, param, actor));
+    }
     if ENTITY_MAKER.extends(node) && ENTITY_MAKER.own(node) == 0 {
         return Some(entity_maker(node, io, name, actor));
     }
@@ -248,6 +301,16 @@ impl GSSimZzTick {
     #[func]
     fn enable_maker(mut node: Obj, mut io: Obj, on: bool) {
         enable(&mut node, &mut io, on);
+    }
+    #[func]
+    fn game_text(
+        mut node: Obj,
+        mut io: Obj,
+        name: GString,
+        param: GString,
+        actor: Variant,
+    ) -> bool {
+        text_input(&mut node, &mut io, &name.to_string(), &param, &actor)
     }
     #[func]
     fn entity_maker(mut node: Obj, mut io: Obj, name: GString, actor: Variant) -> bool {

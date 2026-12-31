@@ -1,4 +1,6 @@
 //! One model thumbnail at a time, and the inventory's live avatar.
+#[cfg(all(feature = "weapon", feature = "zombie"))]
+mod inventory;
 use godot::classes::{
     HBoxContainer, IHBoxContainer, INode, Node, ResourceLoader, resource_loader::ThreadLoadStatus,
 };
@@ -55,6 +57,86 @@ pub struct GSSimZzInventoryPreviewNode {
     presenter: Option<Gd<crate::zz_present::GSSimZzPresent>>,
 }
 
+#[cfg(feature = "world_hold")]
+fn dress(owner: &mut Gd<Object>) {
+    use crate::game_frame::obj;
+    use godot::classes::{Camera3D, Node3D};
+    static MENU: crate::stock::Stock =
+        crate::stock::Stock::new("zz_inventory_preview.gd", &["_dress"]);
+    if MENU.own(owner) != 0 {
+        owner.call("_dress", &[]);
+        return;
+    }
+    let id = owner.get("_id").to::<StringName>();
+    let fitting = obj(owner, "_fitting");
+    let atlas = owner.get("_atlas").stringify();
+    if !atlas.is_empty() {
+        let colour = owner.get("_colour").to::<Color>();
+        let mut figure = obj(owner, "_figure");
+        let changed = figure.as_ref().is_none_or(|f| {
+            f.get("atlas").stringify() != atlas || f.get("team_colour").to::<Color>() != colour
+        });
+        if changed {
+            if figure.is_none()
+                && let Some(mut script) = owner
+                    .get_script()
+                    .and_then(|s| s.get_script_constant_map().get("ZzFigure"))
+                    .and_then(|v| v.try_to::<Gd<Object>>().ok())
+            {
+                figure = script.call("new", &[]).try_to().ok();
+                if let Some(ref made) = figure
+                    && let Some(mut view) =
+                        obj(owner, "_avatar_view").and_then(|v| v.try_cast::<Node>().ok())
+                    && let Ok(node) = made.clone().try_cast::<Node>()
+                {
+                    view.add_child(&node);
+                    owner.set("_figure", &made.to_variant());
+                }
+            }
+            if let Some(ref mut figure) = figure {
+                figure.set("look_seed", &owner.get("_seed"));
+                figure.call("build", vslice![1.8f64, atlas, colour]);
+            }
+        }
+        if let Some(mut figure) = figure {
+            figure.call("hold", vslice![id, false]);
+            if let (Some(mut held), Some(fit)) = (obj(&figure, "held"), fitting.clone()) {
+                crate::gs_weapon::zee::preview_fit(&mut held, fit);
+            }
+        }
+    }
+    if let Some(mut gun) = obj(owner, "_gun").and_then(|v| v.try_cast::<Node3D>().ok()) {
+        gun.queue_free();
+        owner.set("_gun", &Variant::nil());
+    }
+    let Some((model, bounds)) = crate::gs_weapon::zee::inventory_preview(&id, fitting) else {
+        return;
+    };
+    let Some(mut view) = obj(owner, "_gun_view").and_then(|v| v.try_cast::<Node>().ok()) else {
+        return;
+    };
+    let mut gun = Node3D::new_alloc();
+    gun.add_child(&model);
+    view.add_child(&gun);
+    owner.set("_gun", &gun.to_variant());
+    if let Some(mut camera) = obj(owner, "_camera").and_then(|v| v.try_cast::<Camera3D>().ok()) {
+        let size = (bounds.size.y * 1.6).max(bounds.size.z * (250. / 300.)) * 1.3;
+        camera.set_size(size.max(0.05));
+        camera.set_far((bounds.size.length() * 4.).max(10.));
+        camera.set_position(Vector3::new((bounds.size.length() * 2.).max(2.), 0., 0.));
+        camera.set_rotation(Vector3::new(0., std::f32::consts::FRAC_PI_2, 0.));
+    }
+}
+
+#[cfg(feature = "world_hold")]
+#[godot_api(secondary)]
+impl GSSimZzInventoryPreviewNode {
+    #[func(gd_self)]
+    fn dress_preview(this: Gd<Self>) {
+        dress(&mut this.upcast::<Object>());
+    }
+}
+
 #[godot_api]
 impl IHBoxContainer for GSSimZzInventoryPreviewNode {
     fn process(&mut self, _delta: f64) {
@@ -70,6 +152,9 @@ impl IHBoxContainer for GSSimZzInventoryPreviewNode {
             if loader.load_threaded_get_status(&path) != ThreadLoadStatus::IN_PROGRESS {
                 loader.load_threaded_get(&path);
                 owner.set("_loading", &GString::new().to_variant());
+                #[cfg(feature = "world_hold")]
+                dress(&mut owner);
+                #[cfg(not(feature = "world_hold"))]
                 owner.call("_dress", &[]);
             }
         }

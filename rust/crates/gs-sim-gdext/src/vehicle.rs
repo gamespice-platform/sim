@@ -4,8 +4,8 @@
 //! The arithmetic is gs-sim-vehicle's. A hit or landing updates the damage model and its physical parts together.
 //! `GSSimVehicleCraft`: the tracked, bike, boat, jet and helicopter chassis' arithmetic and ray loops, and turret traverse.
 
-mod breakage;
-mod damage;
+pub(crate) mod breakage;
+pub(crate) mod damage;
 pub(crate) mod wheeled;
 use std::cell::OnceCell;
 

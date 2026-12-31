@@ -1,7 +1,10 @@
 //! The bridge owns the wire. Drive and walking are byte-aligned records
 //! following the acknowledgement, just as the DD decoder expects.
 use super::game::dict;
+mod bodies;
+mod drivers;
 mod garage;
+mod signals;
 mod walk;
 use super::tick::GSSimDeliveryTick;
 use crate::game_frame::{float, num, obj};
@@ -329,19 +332,11 @@ fn event(bridge: &mut Obj, packet: &Obj) {
     let value = |name: &str| data.get(name).unwrap_or_default();
     let text = |name: &str| data.get(name).map_or_else(GString::new, |v| v.stringify());
     match kind {
-        0 | 1 | 2 | 7 | 8 | 11 | 14 | 15 => {
-            let method = match kind {
-                0 => "_apply_hello",
-                1 => "_apply_driver",
-                2 => "_apply_gone",
-                7 => "_apply_body",
-                8 => "_apply_body_gone",
-                11 => "_apply_place",
-                14 => "_apply_damage",
-                _ => "_apply_bridge",
-            };
-            bridge.call(method, vslice![data]);
+        0 => {
+            bridge.call("_apply_hello", vslice![data]);
         }
+        1 | 2 | 11 | 14 | 15 => drivers::apply(bridge, kind, &data),
+        7 | 8 => bodies::apply(bridge, kind, &data),
         3 | 4 => {
             let (field, signal) = if kind == 3 {
                 ("trip_view", "trip_received")
