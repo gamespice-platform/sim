@@ -10,7 +10,7 @@ static MODULE: Stock = Stock::new("gs_platform_module.gd", &["_hold", "_admit"])
 thread_local! {
  static REGISTRY:Option<Gd<Script>>=try_load::<Script>("res://addons/gs_core/core/gs_registry.gd").ok();
 }
-fn service(name: &str) -> Option<Obj> {
+pub(crate) fn service(name: &str) -> Option<Obj> {
     let script = REGISTRY.with(|r| r.clone())?;
     let mut services = script.get("_services").to::<VarDictionary>();
     let key = StringName::from(name);

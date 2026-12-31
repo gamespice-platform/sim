@@ -3,7 +3,7 @@ use crate::stock::Stock;
 use godot::classes::{DirAccess, FileAccess, Os, RefCounted, Script};
 use godot::prelude::*;
 type Obj = Gd<Object>;
-mod platform;
+pub(crate) mod platform;
 static SET: Stock = Stock::new(
     "gs_profile_set.gd",
     &[

@@ -62,6 +62,7 @@ pub(crate) mod receive;
 pub(crate) mod registry;
 #[cfg(any(feature = "snapshot", feature = "predict"))]
 pub(crate) mod seat_behaviour;
+mod security;
 #[cfg(feature = "snapshot")]
 pub(crate) mod server_roster;
 #[cfg(feature = "net_bits")]
