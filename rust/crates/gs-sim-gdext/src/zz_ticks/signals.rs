@@ -320,8 +320,8 @@ impl GSSimZzNetworkNode {
         let Some(mut sounds) = obj(&bridge, "_weapon_sounds") else {
             return;
         };
-        let held = who.call("held_id", &[]);
-        if !sounds.call("is_melee", &[held]).booleanize() {
+        let held = crate::port_game_zombie_zone::held_id(&mut who);
+        if !crate::port_game_zombie_zone::is_melee(&mut sounds, &held) {
             return;
         }
         let tick = int(&game, "_tick");

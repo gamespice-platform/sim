@@ -200,9 +200,6 @@ pub(crate) fn held(game: &Obj, player: &mut Obj, shove_pressed: bool, fire_press
             .and_then(|a| crate::held_slot::current_def(&a).try_to::<Obj>().ok())
             .map_or_else(GString::new, |def| def.get("id").stringify())
     };
-    if id == "bow" {
-        return false;
-    }
     let mut script = game.get_script();
     while let Some(class) = script {
         if let Some(value) = class.get_script_constant_map().get("ZzGrab")
@@ -210,24 +207,7 @@ pub(crate) fn held(game: &Obj, player: &mut Obj, shove_pressed: bool, fire_press
             && let Some(value) = grab.get_script_constant_map().get("ZzWeaponSounds")
             && let Ok(mut sounds) = value.try_to::<Obj>()
         {
-            let table = dict(&sounds, "_classes");
-            if let Some(kind) = table.get(StringName::from(&id)) {
-                return matches!(kind.stringify().to_string().as_str(), "swing" | "bash")
-                    || matches!(
-                        id.to_string().as_str(),
-                        "zz_axe"
-                            | "zz_machete"
-                            | "zz_knife"
-                            | "longsword"
-                            | "dagger"
-                            | "battle_axe"
-                            | "war_axe"
-                            | "double_axe"
-                    );
-            }
-            return sounds
-                .call("is_melee", vslice![StringName::from(&id)])
-                .booleanize();
+            return crate::port_game_zombie_zone::is_melee(&mut sounds, &StringName::from(&id));
         }
         script = class.get_base_script();
     }
