@@ -311,6 +311,23 @@ impl GSSimGameFrame {
             if crate::smash::module::tick(&mut module, delta) {
                 return;
             }
+            #[cfg(all(
+                feature = "buses",
+                feature = "vehicle",
+                feature = "playlot",
+                feature = "motor",
+                feature = "volumes",
+                feature = "events",
+                feature = "players",
+                feature = "weapon",
+                feature = "present",
+                feature = "killview",
+                feature = "hull_view",
+                feature = "rank"
+            ))]
+            if crate::buses_port::module::tick(&mut module, delta) {
+                return;
+            }
             if crate::delivery::module::tick(&mut module, delta) {
                 return;
             }

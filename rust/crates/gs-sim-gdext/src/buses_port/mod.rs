@@ -748,6 +748,21 @@ pub(crate) mod hazards;
     feature = "hull_view",
     feature = "rank"
 ))]
+pub(crate) mod module;
+#[cfg(all(
+    feature = "buses",
+    feature = "vehicle",
+    feature = "playlot",
+    feature = "motor",
+    feature = "volumes",
+    feature = "events",
+    feature = "players",
+    feature = "weapon",
+    feature = "present",
+    feature = "killview",
+    feature = "hull_view",
+    feature = "rank"
+))]
 pub(crate) mod world;
 
 #[cfg(all(

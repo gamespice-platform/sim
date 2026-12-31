@@ -73,7 +73,7 @@ fn roster(module: &mut Obj) {
         module.call("_keep_bots", &[]);
         return;
     }
-    let (Some(world), Some(mut bridge), Some(mut quota)) = (
+    let (Some(world), Some(mut bridge), Some(quota)) = (
         obj(module, "game"),
         obj(module, "bridge"),
         obj(module, "_quota"),
@@ -96,12 +96,9 @@ fn roster(module: &mut Obj) {
     let slots = obj(module, "server")
         .and_then(|server| obj(&server, "config"))
         .map_or(-1, |config| int(&config, "max_players"));
-    #[cfg(all(feature = "course", feature = "hazards", feature = "survivors"))]
-    let wanted = crate::wipeout::module::wanted(quota, humans, slots);
-    #[cfg(not(all(feature = "course", feature = "hazards", feature = "survivors")))]
-    let wanted = quota.call("wanted", vslice![humans, slots]).to::<i64>();
+    let wanted = crate::gs_bot::quota::wanted(quota, humans, slots);
     while (keys.len() as i64) < wanted {
-        let name = module.call("_bot_name", vslice![world]);
+        let name = crate::gs_bot::quota::pick(module, &world, &drivers, "name");
         let Ok(key) = bridge.call("add_bot", vslice![name]).try_to::<StringName>() else {
             break;
         };

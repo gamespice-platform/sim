@@ -689,3 +689,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 684 | Build native reload plans for revolvers, bolts, launchers, tubes and belts. |
 | 685 | Build native rear tube and cylinder reload phases. |
 | 686 | Handle Deathrun touch, wheel, spectator input and round HUD in Rust. |
+| 687 | Share native bot quotas, name selection, player counts and vote dispatch across minigames. |

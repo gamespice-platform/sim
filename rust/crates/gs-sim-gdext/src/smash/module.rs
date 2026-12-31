@@ -28,17 +28,20 @@ pub(crate) fn tick(module: &mut Obj, delta: f64) -> bool {
         return true;
     }
     module.set("_since_roster_check", &0.0f64.to_variant());
-    #[cfg(all(feature = "course", feature = "hazards", feature = "survivors"))]
     if MODULE.own(module) & 2 == 0 {
-        crate::wipeout::module::roster(module);
-        return true;
+        crate::gs_bot::quota::stand_ins(module);
+    } else {
+        module.call("_keep_the_round_full", &[]);
     }
-    module.call("_keep_the_round_full", &[]);
     true
 }
 
 #[godot_api(secondary)]
 impl GSSimCopter {
+    #[func]
+    fn stand_ins(mut module: Obj) {
+        crate::gs_bot::quota::stand_ins(&mut module);
+    }
     #[func]
     fn module_tick(mut module: Obj, delta: f64) {
         tick(&mut module, delta);
