@@ -2,6 +2,7 @@
 //! calls a tick: `open` with every living id, `judge` with what the few rows it asked for are doing.
 
 pub(crate) mod cull;
+mod labels;
 use godot::prelude::*;
 use gs_sim_spawn::watch::{Rules, Seen, Watch};
 
