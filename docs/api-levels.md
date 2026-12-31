@@ -590,3 +590,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 585 | Move spectator camera, viewer queries and drawn Zombie Zone eye poses into Rust. |
 | 586 | Move Zee shot-side model, release and muzzle bounds handling into Rust. |
 | 587 | Move Zombie Zone prop carrying, use priority and explosion impulses into Rust. |
+| 588 | Move Playlot prop and NPC publication, mirror lookups and motion timing into Rust. |

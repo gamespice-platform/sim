@@ -12,12 +12,12 @@ pub(super) fn text(r: &mut Reader, limit: i64) -> GString {
     PackedByteArray::from(r.read_bytes(limit)).get_string_from_utf8()
 }
 
-fn pos(r: &mut Reader) -> Vector3 {
+pub(super) fn pos(r: &mut Reader) -> Vector3 {
     let [x, y, z] = r.read_vec3_range(-8192., 8192., 26);
     Vector3::new(x, y, z)
 }
 
-fn put(w: &mut Writer, p: Vector3) {
+pub(super) fn put(w: &mut Writer, p: Vector3) {
     w.write_vec3_range([p.x, p.y, p.z], -8192., 8192., 26);
 }
 
@@ -27,7 +27,7 @@ fn peer(bridge: &Obj, id: i64) -> i64 {
         .call("get", &[id.to_variant()]))
 }
 
-fn session(id: &StringName) -> i64 {
+pub(super) fn session(id: &StringName) -> i64 {
     let id = id.to_string();
     id.strip_prefix('u')
         .unwrap_or(&id)
@@ -189,6 +189,7 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
         return true;
     };
     match kind {
+        4 | 5 => super::props::receive(&mut bridge, kind, r),
         6 => {
             let id = r.read_varint();
             let held = r.read_varint();
@@ -289,7 +290,7 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
     true
 }
 
-fn obj_from(bridge: &Obj, field: &str, id: i64) -> Option<Obj> {
+pub(super) fn obj_from(bridge: &Obj, field: &str, id: i64) -> Option<Obj> {
     bridge
         .get(field)
         .call("get", &[id.to_variant()])
@@ -298,7 +299,7 @@ fn obj_from(bridge: &Obj, field: &str, id: i64) -> Option<Obj> {
         .filter(Gd::is_instance_valid)
 }
 
-fn net_id(bridge: &Obj, node: &Variant) -> i64 {
+pub(super) fn net_id(bridge: &Obj, node: &Variant) -> i64 {
     let Ok(nets) = bridge.get("_prop_nets").try_to::<AnyDictionary>() else {
         return 0;
     };

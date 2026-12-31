@@ -199,7 +199,18 @@ pub(super) fn arrived(net: &mut Gd<Object>, tick: i64) {
         let last = read::<i64>(net, &k.sent_tick);
         if last >= 0 && tick > last {
             let seconds = asked(net, &k.tick_seconds_fn)
-                .and_then(|f| f.call(&[]).try_to::<f64>().ok())
+                .and_then(|f| {
+                    #[cfg(all(feature = "playlot", feature = "net_bits"))]
+                    if f.method_name().is_some_and(|name| name == "_tick_seconds")
+                        && let Some(bridge) = f.object()
+                        && crate::gs_net::playlot::BRIDGE.extends(&bridge)
+                    {
+                        return crate::game_frame::obj(&bridge, "net")
+                            .and_then(|net| crate::game_frame::obj(&net, "clock"))
+                            .map(|clock| crate::net_clock_frame::tick_duration(&clock));
+                    }
+                    f.call(&[]).try_to::<f64>().ok()
+                })
                 .unwrap_or(0.0);
             if seconds > 0.0 {
                 let from = read::<Vector3>(net, &k.sent_position);
