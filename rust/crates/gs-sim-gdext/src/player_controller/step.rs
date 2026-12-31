@@ -42,6 +42,24 @@ static AIRDRIFT_LADDER: Stock = Stock::new(
     "airdrift_ladder_mode.gd",
     &["_native_tail", "_simulate", "_uses_crouch"],
 );
+static FC_LADDER: Stock = Stock::new(
+    "fc_ladder_mode.gd",
+    &["_native_tail", "_simulate", "_uses_crouch"],
+);
+static FC_GLIDE: Stock = Stock::new(
+    "fc_parachute_mode.gd",
+    &["_native_tail", "_simulate", "_uses_crouch"],
+);
+
+/// A move mode whose tail is written here; a class that overrides its hooks sends its own.
+#[derive(Clone, Copy, PartialEq)]
+enum Known {
+    Swim,
+    Ladder,
+    /// Fatal Contact's: carries a climber over the lip, and times the jump off on the game's tick.
+    GameLadder,
+    Glide,
+}
 const DONE: i64 = 0;
 const DEFER: i64 = 1;
 const READY: i64 = 2;
@@ -229,13 +247,15 @@ fn mode(m: &Obj, id: i64) -> Option<Obj> {
         .map(|v| v.upcast())
 }
 
-fn stock_mode(custom: &Obj) -> Option<bool> {
+fn stock_mode(custom: &Obj) -> Option<Known> {
     let script = custom.get_script()?;
     let name = script.get_path().to_string();
     match name.rsplit('/').next()? {
-        "gs_fps_swim_mode.gd" if SWIM.own(custom) == 0 => Some(false),
-        "gs_fps_ladder_mode.gd" if LADDER.own(custom) == 0 => Some(true),
-        "airdrift_ladder_mode.gd" if AIRDRIFT_LADDER.own(custom) == 0 => Some(true),
+        "gs_fps_swim_mode.gd" if SWIM.own(custom) == 0 => Some(Known::Swim),
+        "gs_fps_ladder_mode.gd" if LADDER.own(custom) == 0 => Some(Known::Ladder),
+        "airdrift_ladder_mode.gd" if AIRDRIFT_LADDER.own(custom) == 0 => Some(Known::Ladder),
+        "fc_ladder_mode.gd" if FC_LADDER.own(custom) == 0 => Some(Known::GameLadder),
+        "fc_parachute_mode.gd" if FC_GLIDE.own(custom) == 0 => Some(Known::Glide),
         _ => None,
     }
 }
@@ -245,14 +265,14 @@ fn custom_tun(
     s: &Obj,
     c: &Obj,
     custom: &mut Obj,
-    stock: Option<bool>,
+    stock: Option<Known>,
 ) -> Option<PackedFloat64Array> {
     let head = fps_rows::tick(m);
     let mut row = fps_rows::full(m, head);
     if row.len() != 84 {
         return None;
     }
-    let Some(ladder) = stock else {
+    let Some(known) = stock else {
         let data = row.to_variant();
         if !custom
             .call("_native_tail", &vslice![s, c, m, &data, 84i64])
@@ -262,9 +282,22 @@ fn custom_tun(
         }
         return data.try_to().ok();
     };
-    let volumes = custom.get("volumes").to::<Array<Aabb>>();
     let id = value(custom, "mode_id");
-    if ladder {
+    if known == Known::Glide {
+        row.extend([
+            3.0,
+            id,
+            value(custom, "descent_speed"),
+            value(custom, "brake"),
+            value(custom, "steer_speed"),
+            value(custom, "steer_accel"),
+            f64::from(u8::from(on(custom, "require_hold"))),
+        ]);
+        return Some(row);
+    }
+    let volumes = custom.get("volumes").to::<Array<Aabb>>();
+    if known != Known::Swim {
+        let game = known == Known::GameLadder;
         let t = m.get("tunables").to::<Obj>();
         let radius = value(&t, "radius");
         let height = fps_rows::height(m, s);
@@ -274,8 +307,8 @@ fn custom_tun(
             value(custom, "climb_speed"),
             value(custom, "jump_off_speed"),
             value(custom, "reach"),
-            value(custom, "dampen"),
-            0.0,
+            if game { 1.0 } else { value(custom, "dampen") },
+            f64::from(u8::from(game)),
             radius,
             height,
             value(s, "pitch"),
@@ -288,7 +321,8 @@ fn custom_tun(
                     .bind()
                     .touching(custom.clone(), s.get("position").to(), radius, height);
             if touching.size != Vector3::ZERO {
-                custom.set("_jumped_off_tick", &s.get("tick"));
+                let now = if game { custom.get("now") } else { s.get("tick") };
+                custom.set("_jumped_off_tick", &now);
             }
         }
     } else {

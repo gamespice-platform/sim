@@ -9,7 +9,7 @@ use crate::motor::GSSimFpsBody;
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 
-type Obj = Gd<Object>;
+pub(crate) type Obj = Gd<Object>;
 
 names!(Keys {
     inner,
@@ -68,12 +68,15 @@ const HOOKS: &[&str] = &[
     "collider_node",
     "refuse_ground",
     "overlaps",
+    "sweep",
+    "rest_contact",
+    "native_slide",
 ];
 const BEGIN: u32 = 1;
 const END: u32 = 1 << 1;
 const BATCH: u32 = 1 << 2;
 const OPEN: u32 = 1 << 3;
-const SYNC: u32 = 1 << 4;
+pub(crate) const SYNC: u32 = 1 << 4;
 const DONE: u32 = 1 << 5;
 const SINGLE: u32 = 1 << 6;
 const REVALIDATE: u32 = 1 << 7;
@@ -81,7 +84,10 @@ const NATIVE: u32 = 1 << 8;
 const HULL_LIST: u32 = 1 << 9;
 const COLLIDER: u32 = 1 << 10;
 const REFUSE: u32 = 1 << 11;
-const OVERLAPS: u32 = 1 << 12;
+pub(crate) const OVERLAPS: u32 = 1 << 12;
+pub(crate) const SWEEP: u32 = 1 << 13;
+pub(crate) const REST: u32 = 1 << 14;
+pub(crate) const SLIDE: u32 = 1 << 15;
 /// What a tick opened by the batch leaves out.
 const TICK: u32 = BEGIN | END | BATCH | OPEN | SYNC;
 
@@ -93,7 +99,7 @@ static PHYSICS: Stock = Stock::new("gs_fps_physics_body.gd", HOOKS);
 static FLAT: Stock = Stock::new("gs_fps_flat_body.gd", HOOKS);
 
 #[derive(Clone, Copy, PartialEq)]
-enum Kind {
+pub(crate) enum Kind {
     Hull,
     Physics,
     Flat,
@@ -101,7 +107,7 @@ enum Kind {
 }
 
 /// What `body` is, and the hooks its class overrides.
-fn kind(body: &Obj) -> (Kind, u32) {
+pub(crate) fn kind(body: &Obj) -> (Kind, u32) {
     for (stock, kind) in [
         (&HULL, Kind::Hull),
         (&PHYSICS, Kind::Physics),
@@ -230,17 +236,32 @@ fn through(k: &Keys, body: &mut Obj, own: u32, meta: &Variant, at: i64) -> Varia
     let Some(mut inner) = held::<Object>(body, &k.inner) else {
         return Variant::nil();
     };
-    if own & SYNC != 0 {
-        body.call(&k._sync, &[]);
-    } else {
+    sync(body, own, &mut inner);
+    batch(&mut inner, meta, at, WORLD)
+}
+
+/// A hull body's masks and exclusions onto its inner body (`GSFpsHullBody._sync`).
+pub(crate) fn sync(body: &mut Obj, own: u32, inner: &mut Obj) {
+    KEYS.with(|k| {
+        if own & SYNC != 0 {
+            body.call(&k._sync, &[]);
+            return;
+        }
         for name in [&k.collision_mask, &k.pass_out_mask, &k.exclude] {
             let ours = body.get(name);
             if inner.get(name) != ours {
                 inner.set(name, &ours);
             }
         }
+    });
+}
+
+/// The native body of a map body, up to date; `None` when it has no space yet or is none of the stock ones.
+pub(crate) fn native_of(body: &mut Obj, kind: Kind, own: u32) -> Option<Gd<GSSimFpsBody>> {
+    if !matches!(kind, Kind::Physics | Kind::Flat) {
+        return None;
     }
-    batch(&mut inner, meta, at, WORLD)
+    KEYS.with(|k| native(k, body, kind, own))
 }
 
 /// Match the physics space only at a point where the engine allows queries.
@@ -467,16 +488,7 @@ fn stock_single(
         let Some(mut inner) = body.get("inner").try_to::<Obj>().ok().filter(|_| mode == 0) else {
             return PackedFloat64Array::new();
         };
-        if own & SYNC != 0 {
-            body.call("_sync", &[]);
-        } else {
-            for name in ["collision_mask", "exclude", "pass_out_mask"] {
-                let ours = body.get(name);
-                if inner.get(name) != ours {
-                    inner.set(name, &ours);
-                }
-            }
-        }
+        sync(body, own, &mut inner);
         let ticking = body.get("_in_tick").booleanize();
         let sent = ticking && body.get("_sent").booleanize();
         let world =

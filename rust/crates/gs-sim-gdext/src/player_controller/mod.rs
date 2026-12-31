@@ -13,10 +13,10 @@ pub(crate) mod controller_draw;
 pub(crate) mod controller_row;
 #[cfg(feature = "volumes")]
 pub(crate) mod drive;
-#[cfg(feature = "motor")]
-mod hull_sweep;
 #[cfg(feature = "volumes")]
 mod nodes;
+#[cfg(feature = "motor")]
+mod queries;
 pub(crate) mod sampler;
 #[cfg(feature = "motor")]
 pub(crate) mod step;

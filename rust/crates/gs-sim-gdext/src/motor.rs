@@ -967,7 +967,7 @@ impl GSSimFpsBody {
 
     /// `GSFpsPhysicsBody.sweep`.
     #[func]
-    fn sweep(
+    pub(crate) fn sweep(
         &mut self,
         from: Vector3,
         motion: Vector3,
@@ -989,7 +989,7 @@ impl GSSimFpsBody {
 
     /// `GSFpsPhysicsBody.rest_contact`.
     #[func]
-    fn rest_contact(
+    pub(crate) fn rest_contact(
         &mut self,
         at: Vector3,
         height: f64,
@@ -1010,7 +1010,7 @@ impl GSSimFpsBody {
 
     /// `GSFpsPhysicsBody.overlaps`.
     #[func]
-    fn overlaps(
+    pub(crate) fn overlaps(
         &mut self,
         at: Vector3,
         height: f64,
@@ -1030,7 +1030,7 @@ impl GSSimFpsBody {
     /// blocked | ran_out << 1 | stopped_on_duplicate << 2 | met_steep_face << 3.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn move_slide(
+    pub(crate) fn move_slide(
         &mut self,
         from: Vector3,
         velocity: Vector3,
@@ -1077,7 +1077,7 @@ impl GSSimFpsBody {
     /// (no world, the loop is not running, a lag-compensated mover): the script gathers.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn move_slide_world(
+    pub(crate) fn move_slide_world(
         &mut self,
         from: Vector3,
         velocity: Vector3,
@@ -1386,7 +1386,7 @@ impl GSSimFpsBody {
 
     /// Queries counted as the script counts them; the script resets it each tick.
     #[func]
-    fn query_count(&self) -> i64 {
+    pub(crate) fn query_count(&self) -> i64 {
         crate::calls::hit("GSSimFpsBody.query_count");
         self.body.query_count
     }

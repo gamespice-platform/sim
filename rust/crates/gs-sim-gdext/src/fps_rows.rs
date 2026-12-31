@@ -38,7 +38,7 @@ pub(crate) fn jump(t: &Obj) -> f64 {
     (2.0 * value(t, "gravity") * value(t, "jump_height")).sqrt()
 }
 
-fn slope(t: &Obj) -> f64 {
+pub(crate) fn slope(t: &Obj) -> f64 {
     if TUN.own(t) & 4 != 0 {
         return t.clone().call("max_slope_radians", &[]).to();
     }
