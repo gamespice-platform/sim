@@ -18,14 +18,14 @@ fn sized(count: i64) -> usize {
 impl GSSimVoice {
     /// Forgets the stream: a new talk spurt or speaker.
     #[func]
-    fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         crate::calls::hit("GSSimVoice.reset");
         self.adpcm.reset();
     }
 
     /// `GSVoiceCodecAdpcm.encode`.
     #[func]
-    fn adpcm_encode(&mut self, samples: PackedFloat32Array) -> PackedByteArray {
+    pub(crate) fn adpcm_encode(&mut self, samples: PackedFloat32Array) -> PackedByteArray {
         crate::calls::hit("GSSimVoice.adpcm_encode");
         PackedByteArray::from(self.adpcm.encode(samples.as_slice()))
     }
@@ -39,7 +39,7 @@ impl GSSimVoice {
 
     /// `GSVoiceCodecPcm16.encode`.
     #[func]
-    fn pcm_encode(&self, samples: PackedFloat32Array) -> PackedByteArray {
+    pub(crate) fn pcm_encode(&self, samples: PackedFloat32Array) -> PackedByteArray {
         crate::calls::hit("GSSimVoice.pcm_encode");
         PackedByteArray::from(voice::pcm_encode(samples.as_slice()))
     }

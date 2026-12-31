@@ -1,6 +1,7 @@
 //! GameSpice Voice's jitter buffer (`GSVoiceJitter`), playback pump (`GSVoiceManager._pump_playback`) and the
 //! router's relay (`GSVoiceRouter.relay`) and the capture pump (`GSVoiceManager._pump_capture`).
 
+pub(crate) mod manager;
 use std::collections::HashMap;
 
 use godot::prelude::*;
@@ -289,7 +290,7 @@ impl GSSimVoicePlayback {
                 if at.get_type() == VariantType::VECTOR3
                     && let Some(Ok(mut sink)) = entry.get("sink").map(|s| s.try_to::<Gd<Object>>())
                 {
-                    sink.call("set_position", &[at]);
+                    manager::position(&mut sink, at.to());
                 }
             }
         }
@@ -332,7 +333,7 @@ impl GSSimVoicePlayback {
                     PackedFloat32Array::from(voice::scaled(frame.as_slice(), gain))
                 };
                 if let Some(Ok(mut sink)) = entry.get("sink").map(|s| s.try_to::<Gd<Object>>()) {
-                    sink.call("write_frame", &[out.to_variant()]);
+                    manager::write(&mut sink, out);
                 }
             }
         }
@@ -992,18 +993,9 @@ impl GSSimVoiceCapture {
         let codec_id = config.get("codec_id").to_string();
 
         let mut guard = 0;
-        while guard < 16
-            && source
-                .call("has_frame", &[frame_samples.to_variant()])
-                .booleanize()
-        {
+        while guard < 16 && manager::has_frame(&mut source, frame_samples) {
             guard += 1;
-            let Ok(samples) = source
-                .call("read_frame", &[frame_samples.to_variant()])
-                .try_to::<PackedFloat32Array>()
-            else {
-                break;
-            };
+            let samples = manager::read(&mut source, frame_samples);
             if (samples.len() as i64) < frame_samples {
                 break;
             }
@@ -1017,18 +1009,14 @@ impl GSSimVoiceCapture {
             if !open {
                 // A stateful codec resumed mid-stream after a pause opens with a burst.
                 if was_open && let Some(encoder) = encoder.as_mut() {
-                    encoder.call("reset", &[]);
+                    manager::reset(encoder);
                 }
                 continue;
             }
             let Some(encoder) = encoder.as_mut() else {
                 continue;
             };
-            let payload = encoder
-                .call("encode", &[samples.to_variant()])
-                .try_to::<PackedByteArray>()
-                .unwrap_or_default();
-
+            let payload = manager::encode(encoder, samples);
             let sequence = manager.get("_sequence").try_to::<i64>().unwrap_or(0);
             let channel = manager.get("channel").try_to::<i64>().unwrap_or(0);
             let spurt = gate.get("_spurt_start").booleanize();

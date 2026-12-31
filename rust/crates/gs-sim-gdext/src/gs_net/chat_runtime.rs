@@ -329,24 +329,7 @@ fn local_mute(manager: &mut Obj, peer: i64, on: bool) {
         manager.call("set_local_mute", &[peer.to_variant(), on.to_variant()]);
         return;
     }
-    let mut muted = manager.get("local_mutes");
-    if !on {
-        muted.call("erase", &[peer.to_variant()]);
-        return;
-    }
-    muted.call("set", &[peer.to_variant(), true.to_variant()]);
-    if let Some(speaker) = manager.get("_speakers").to::<AnyDictionary>().get(peer)
-        && let Some(jitter) = element(&speaker)
-            .get("jitter")
-            .and_then(|v| v.try_to::<Obj>().ok())
-    {
-        if let Ok(mut native) = jitter
-            .get("native")
-            .try_to::<Gd<crate::voice_port::GSSimVoiceJitter>>()
-        {
-            native.bind_mut().reset();
-        }
-    }
+    crate::voice_port::manager::mute(manager, peer, on);
 }
 fn apply(host: &Obj, mut manager: Obj, wanted: &VarDictionary) {
     if MUTE.own(host) & 2 != 0 {
