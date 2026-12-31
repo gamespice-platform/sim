@@ -17,11 +17,19 @@ use crate::stock::Stock;
 
 static CLIENT: Stock = Stock::new(
     "fc_client.gd",
-    &["_press_action", "_skip_death_watch", "_menu_open"],
+    &[
+        "_press_action",
+        "_skip_death_watch",
+        "_menu_open",
+        "_ask_prop",
+        "_cycled_slot",
+        "_scoped",
+        "cycle_scope_zoom",
+    ],
 );
 static TOUCH: Stock = Stock::new("fc_touch.gd", &["takes"]);
 
-fn action(event: &Gd<InputEvent>, name: &str) -> bool {
+pub(crate) fn action(event: &Gd<InputEvent>, name: &str) -> bool {
     let name = StringName::from(name);
     InputMap::singleton().has_action(&name) && event.is_action(&name)
 }
@@ -91,9 +99,7 @@ impl Inner {
     }
 
     pub(super) fn unhandled(&self, mut client: Script, event: Gd<InputEvent>) {
-        if object(&client, "presentation")
-            .is_some_and(|mut p| p.call("swallows_input", &[]).booleanize())
-        {
+        if swallows(&client) {
             return;
         }
         let mut input = Input::singleton();
@@ -206,7 +212,7 @@ impl Inner {
         let props = self.props(client);
         if props && is("arena_launch") {
             let holding = client.get("_holding").booleanize();
-            client.call("_ask_prop", &[i64::from(holding).to_variant()]);
+            ask_prop(client, i64::from(holding));
             client.set("_holding", &(!holding).to_variant());
             return;
         }
@@ -225,11 +231,11 @@ impl Inner {
             }
         }
         if props && is("arena_bash") {
-            client.call("_ask_prop", &[2_i64.to_variant()]);
+            ask_prop(client, 2);
             return;
         }
         if is("arena_punt") {
-            client.call("_ask_prop", &[3_i64.to_variant()]);
+            ask_prop(client, 3);
             client.set("_holding", &false.to_variant());
             return;
         }
@@ -261,14 +267,12 @@ impl Inner {
         }
         let previous = is("arena_weapon_previous");
         let next = is("arena_weapon_next");
-        if event.is_pressed()
-            && (is("arena_scope_zoom")
-                || ((previous || next) && client.call("_scoped", &[]).booleanize()))
+        if event.is_pressed() && (is("arena_scope_zoom") || ((previous || next) && scoped(client)))
         {
             client.call("cycle_scope_zoom", &[]);
         } else if previous || next {
             let step = if previous { -1_i64 } else { 1_i64 };
-            let slot = client.call("_cycled_slot", &[step.to_variant()]);
+            let slot = cycled_slot(client, step).to_variant();
             client.set("_wanted_slot", &slot);
         } else if is("arena_weapon_last") {
             let slot = client.get("_last_slot");
@@ -277,10 +281,7 @@ impl Inner {
     }
 
     pub(super) fn menu_open(&self, client: &Script) -> bool {
-        if CLIENT.own(client) & 4 != 0 {
-            return client.clone().call("_menu_open", &[]).booleanize();
-        }
-        Self::stock_menu_open(client)
+        menu_open(client)
     }
 
     pub(super) fn stock_menu_open(client: &Script) -> bool {
@@ -307,4 +308,104 @@ impl Inner {
                         && node.call("is_pointer_mode", &[]).booleanize()
                 })
     }
+}
+
+pub(crate) fn swallows(client: &Script) -> bool {
+    static PRESENT: Stock = Stock::new("fc_presentation_vars_and_frame.gd", &["swallows_input"]);
+    let Some(mut present) = object(client, "presentation") else {
+        return false;
+    };
+    if !PRESENT.extends(&present) || PRESENT.own(&present) != 0 {
+        return present.call("swallows_input", &[]).booleanize();
+    }
+    for panel in ["console", "chat_window"] {
+        if object(&present, panel)
+            .is_some_and(|mut window| window.call("is_open", &[]).booleanize())
+        {
+            return true;
+        }
+    }
+    object(&present, "console_panel")
+        .is_some_and(|mut panel| panel.call("has_keyboard_focus", &[]).booleanize())
+}
+
+pub(crate) fn menu_open(client: &Script) -> bool {
+    if CLIENT.own(client) & 4 != 0 {
+        return client.clone().call("_menu_open", &[]).booleanize();
+    }
+    Inner::stock_menu_open(client)
+}
+
+pub(super) fn ask_prop(client: &mut Script, action: i64) {
+    if CLIENT.own(client) & 8 != 0 {
+        client.call("_ask_prop", &[action.to_variant()]);
+        return;
+    }
+    client.set("last_prop_asked", &action.to_variant());
+    if client.get("_offline").booleanize() {
+        return;
+    }
+    let (Some(mut bridge), Some(state)) = (
+        object(client, "bridge"),
+        path(client, &["player", "controller", "state"]),
+    ) else {
+        return;
+    };
+    #[cfg(all(feature = "net_core", feature = "motor", feature = "present"))]
+    {
+        let body = crate::fatal_contact::event_wire::GSSimFcEventWire::write_prop_act(
+            action,
+            float(&state.get("yaw")),
+            float(&state.get("pitch")),
+        );
+        crate::fatal_contact::send::request(&mut bridge, 3, body);
+    }
+    #[cfg(not(all(feature = "net_core", feature = "motor", feature = "present")))]
+    bridge.call("send_request", &[3i64.to_variant(), Variant::nil()]);
+}
+
+pub(super) fn cycled_slot(client: &mut Script, step: i64) -> i64 {
+    if CLIENT.own(client) & 16 != 0 {
+        return int(&client.call("_cycled_slot", &[step.to_variant()]));
+    }
+    let Some(arsenal) = path(client, &["player", "arsenal"]) else {
+        return 0;
+    };
+    let slots = crate::held_slot::slots(&arsenal);
+    if slots.len() < 2 {
+        return 0;
+    }
+    let current = int(&crate::held_slot::current_slot(&arsenal));
+    let at = slots
+        .iter()
+        .position(|slot| *slot == current)
+        .map_or(-1, |index| index as i64);
+    slots[(at + step).rem_euclid(slots.len() as i64) as usize]
+}
+
+pub(super) fn scoped(client: &mut Script) -> bool {
+    if CLIENT.own(client) & 32 != 0 {
+        return client.call("_scoped", &[]).booleanize();
+    }
+    let Some(mut view) = object(client, "view_model") else {
+        return false;
+    };
+    if !view.has_method("is_scoped") {
+        return false;
+    }
+    #[cfg(all(feature = "world_hold", feature = "net_history"))]
+    {
+        static SCOPE: Stock = Stock::new("aw_view_model_scope.gd", &["is_scoped"]);
+        if SCOPE.extends(&view) && SCOPE.own(&view) == 0 {
+            let (Some(frame), Ok(node)) = (
+                object(&view, "_frame")
+                    .and_then(|f| f.try_cast::<crate::view_frame::GSSimViewModelFrame>().ok()),
+                view.try_cast::<godot::classes::Node3D>(),
+            ) else {
+                return false;
+            };
+            return crate::view_frame::GSSimViewModelFrame::is_scoped(frame, node);
+        }
+    }
+    view.call("is_scoped", &[]).booleanize()
 }

@@ -30,7 +30,7 @@ thread_local! {
 
 const VIEW: u32 = 1;
 const ORBIT: u32 = 1 << 1;
-static RIG: Stock = Stock::new("gs_vehicle_camera.gd", &["view", "orbit", "kick"]);
+static RIG: Stock = Stock::new("gs_vehicle_camera.gd", &["view", "orbit", "kick", "toggle"]);
 
 /// Whose view, and the look.
 pub(crate) struct Ask {
@@ -267,4 +267,17 @@ pub(crate) fn kick(rig: &mut Gd<Object>, amount: f64) {
     }
     let before = rig.get("_kick").try_to::<f64>().unwrap_or_default();
     rig.set("_kick", &(before + amount).min(0.07).to_variant());
+}
+
+pub(crate) fn toggle(rig: &mut Gd<Object>, first: &Variant, third: &Variant) {
+    if !RIG.extends(rig) || RIG.own(rig) & 8 != 0 {
+        rig.call("toggle", &[]);
+        return;
+    }
+    let mode = if rig.get("mode") == *third {
+        first
+    } else {
+        third
+    };
+    rig.set("mode", mode);
 }

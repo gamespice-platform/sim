@@ -7,7 +7,7 @@ mod bodies;
 mod frame;
 mod frame_log;
 mod hooks;
-mod input;
+pub(crate) mod input;
 pub(crate) mod net_tick;
 mod nodes;
 mod step;

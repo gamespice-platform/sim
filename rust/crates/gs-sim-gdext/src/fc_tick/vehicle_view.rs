@@ -561,3 +561,78 @@ fn update_hud(
         state.reloading,
     );
 }
+
+#[cfg(feature = "remote_render")]
+pub(crate) fn input(
+    view: &Gd<Object>,
+    event: &Gd<godot::classes::InputEvent>,
+    first: &Variant,
+    third: &Variant,
+) {
+    use crate::fc_client::client_loop::input::{action, menu_open, swallows};
+    if !event.is_pressed() || event.is_echo() {
+        return;
+    }
+    let Some(client) = object(view, "client") else {
+        return;
+    };
+    let Some(player) = object(&client, "player") else {
+        return;
+    };
+    if swallows(&client) || menu_open(&client) {
+        return;
+    }
+    let verb = if action(event, "fc_vehicle_use") {
+        0
+    } else if seat_of(&client).is_none() {
+        return;
+    } else if action(event, "fc_vehicle_seat") {
+        1
+    } else if action(event, "fc_vehicle_horn") {
+        2
+    } else if action(event, "arena_view") {
+        if let Some(mut rig) = object(view, "_camera") {
+            vehicle_eye::toggle(&mut rig, first, third);
+            if let Ok(node) = view.clone().try_cast::<Node>()
+                && let Some(mut viewport) = node.get_viewport()
+            {
+                viewport.set_input_as_handled();
+            }
+        }
+        return;
+    } else {
+        return;
+    };
+    if client.get("_offline").booleanize() {
+        if let Some(mut vehicles) = super::path(&client, &["game", "vehicles"]) {
+            ask(&mut vehicles, player.get("player_id"), verb);
+        }
+    } else if let Some(mut bridge) = object(&client, "bridge") {
+        #[cfg(feature = "present")]
+        crate::fatal_contact::send::request(
+            &mut bridge,
+            7,
+            PackedByteArray::from(&[verb as u8][..]),
+        );
+    }
+}
+
+#[cfg(feature = "remote_render")]
+fn ask(vehicles: &mut Gd<Object>, id: Variant, verb: i64) {
+    static VEHICLES: Stock = Stock::new("fc_vehicles.gd", &["ask"]);
+    if !VEHICLES.extends(vehicles) || VEHICLES.own(vehicles) != 0 {
+        vehicles.call("ask", &[id, verb.to_variant()]);
+        return;
+    }
+    let queue = vehicles.get("asks");
+    let Ok(rows) = queue.try_to::<godot::builtin::AnyArray>() else {
+        return;
+    };
+    if rows.iter_shared().any(|row| {
+        row.try_to::<VarArray>()
+            .is_ok_and(|pair| !pair.is_empty() && pair.at(0) == id)
+    }) {
+        return;
+    }
+    queue.call("append", &[varray![id, verb].to_variant()]);
+}

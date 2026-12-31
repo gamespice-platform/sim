@@ -35,6 +35,27 @@ impl GSSimFcClientNode {
     }
 
     #[func]
+    fn _ask_prop(&mut self, action: i64) {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        super::input::ask_prop(&mut client, action);
+    }
+
+    #[func]
+    fn _cycled_slot(&mut self, step: i64) -> i64 {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        super::input::cycled_slot(&mut client, step)
+    }
+
+    #[func]
+    fn _scoped(&mut self) -> bool {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        super::input::scoped(&mut client)
+    }
+
+    #[func]
     fn _menu_open(&self) -> bool {
         Inner::stock_menu_open(&self.to_gd().upcast())
     }

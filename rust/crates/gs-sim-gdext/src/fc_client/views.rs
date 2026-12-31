@@ -235,6 +235,15 @@ impl GSSimFcSeatNode {
 
 #[godot_api]
 impl INode for GSSimFcSeatNode {
+    fn unhandled_input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let Some(seat) = self.seat.clone() else {
+            return;
+        };
+        let view = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        crate::fc_tick::vehicle_view::input(&view, &event, &seat.first, &seat.third);
+    }
+
     fn process(&mut self, delta: f64) {
         let Some(seat) = self.seat.clone() else {
             return;
