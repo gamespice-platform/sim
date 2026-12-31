@@ -380,26 +380,35 @@ pub(super) fn advance_effects(
     if let Some(mut fx) = alive::<Object>(presentation, &k.fx) {
         put(&mut fx, &k.viewer_position, eye);
         put(&mut fx, &k.viewer_forward, forward);
-        tell(&fx, &k.advance, &[delta.to_variant()]);
+        static FX: crate::stock::Stock = crate::stock::Stock::new("gs_fx_manager.gd", &["advance"]);
+        if FX.extends(&fx) && FX.own(&fx) == 0 {
+            crate::gs_fx::manager_frame(&fx, delta);
+        } else {
+            tell(&fx, &k.advance, &[delta.to_variant()]);
+        }
     }
     if let Some(blood) = alive::<Object>(presentation, &k.blood) {
-        tell(&blood, &k.advance, &[delta.to_variant()]);
+        static BLOOD: crate::stock::Stock =
+            crate::stock::Stock::new("gs_fx_blood.gd", &["advance"]);
+        if BLOOD.extends(&blood) && BLOOD.own(&blood) == 0 {
+            crate::gs_fx::blood_frame(&blood, delta);
+        } else {
+            tell(&blood, &k.advance, &[delta.to_variant()]);
+        }
     }
 }
 
 /// The presentation's own frame (`FcPresentation._process`).
-pub(super) fn idle(presentation: &Script, announcer_script: &Script, k: &super::Names) {
-    if let (Some(announcer), Some(audio)) = (
+pub(super) fn idle(presentation: &Script, _announcer_script: &Script, k: &super::Names) {
+    if let (Some(mut announcer), Some(mut audio)) = (
         alive::<Object>(presentation, &k.announcer),
         alive::<Object>(presentation, &k.audio),
-    ) && ask::<i64>(&announcer, &k.pending, &[]).unwrap_or(0) > 0
-    {
-        let now = Time::singleton().get_ticks_msec() as f64 * 0.001;
-        let said = announcer.clone().call(&k.next_line, &[now.to_variant()]);
-        if said.booleanize() {
-            let sound = announcer_script.clone().call(&k.sound_id, &[said]);
-            tell(&audio, &k.play, &[sound]);
-        }
+    ) {
+        crate::fc_announcer::say(
+            &mut announcer,
+            &mut audio,
+            Time::singleton().get_ticks_msec() as f64 * 0.001,
+        );
     }
     if !read_array(presentation, &k._shot_queue).is_empty() {
         tell(presentation, &k._shot_slice, &[]);

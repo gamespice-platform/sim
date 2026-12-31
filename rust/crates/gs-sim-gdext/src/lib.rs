@@ -209,6 +209,7 @@ mod falls;
 mod fatal_contact;
 #[cfg(feature = "figure")]
 mod fc_client;
+mod fc_announcer;
 #[cfg(all(feature="figure",feature="motor",feature="present",feature="world_hold"))]
 mod fc_hud;
 #[cfg(any(

@@ -23,7 +23,7 @@ thread_local! {
     static KEYS: FlightNames = FlightNames::default();
 }
 
-static FLIGHT: Stock = Stock::new("zz_projectile_flight.gd", &["step"]);
+static FLIGHT: Stock = Stock::new("zz_projectile_flight.gd", &["step", "_land"]);
 
 /// `ZzProjectileFlight.GRAVITY`.
 const GRAVITY: f64 = 9.8;
@@ -45,7 +45,7 @@ fn hit(flight: &Gd<Node3D>, from: Vector3, to: Vector3, mask: u32) -> Option<[Va
 
 /// A drawn frame of `flight`: its own `step` when its class has one.
 pub(super) fn frame(mut flight: Gd<Node3D>, dt: f64) {
-    if FLIGHT.own(&flight) == 0 {
+    if FLIGHT.own(&flight) & 1 == 0 {
         step(flight, dt);
     } else {
         KEYS.with(|k| flight.call(&k.step, &[dt.to_variant()]));
@@ -75,7 +75,23 @@ fn step(mut flight: Gd<Node3D>, dt: f64) {
             && flight.is_inside_tree()
             && let Some(met) = hit(&flight, from, to, mask)
         {
-            flight.call(&k.land, &met);
+            if FLIGHT.own(&flight) & 2 != 0 {
+                flight.call(&k.land, &met);
+            } else {
+                write(&mut flight, &k.stuck, true);
+                write(&mut flight, &k.age, 0.0_f64);
+                let point = met[0].to::<Vector3>();
+                flight.set_global_position(point);
+                if let Some(parent) = flight.get_parent() {
+                    super::held::events::burst(
+                        parent,
+                        point,
+                        met[1].to(),
+                        flight.get("surface").to(),
+                    );
+                }
+                flight.emit_signal("landed", &met);
+            }
             return;
         }
         let mut at = flight.get_global_transform();

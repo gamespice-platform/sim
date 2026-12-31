@@ -298,16 +298,37 @@ pub(super) fn effects(effects: &mut Gd<Object>, delta: f64, probe: &mut Probe) {
     };
     let lap = probe.lap_start();
     let tick = super::who::tick(&mut game).to_variant();
-    manager.call("advance", &[tick]);
+    static EFFECTS: Stock = Stock::new("gs_effect_manager.gd", &["advance"]);
+    if EFFECTS.extends(&manager) && EFFECTS.own(&manager) == 0 {
+        manager.set("_tick", &tick);
+        if manager.get("authoritative").booleanize()
+            && let Ok(native) = manager
+                .get("_native")
+                .try_to::<Gd<crate::effects::GSSimEffects>>()
+        {
+            native.bind().advance(manager.clone(), tick.to());
+        }
+    } else {
+        manager.call("advance", &[tick]);
+    }
     let lap = probe.lap("ef_advance", lap);
     if let Some(mut speeds) = object(effects, "_speeds") {
         let ids = super::who::ids(&mut game);
         let writes = object(effects, "FcSideLoops")
             .map_or(0.to_variant(), |loops| loops.get("speed_writes"));
-        speeds.call(
-            "apply",
-            &[game.to_variant(), manager.to_variant(), ids, writes],
-        );
+        #[cfg(feature = "present")]
+        if let Ok(native) = speeds
+            .clone()
+            .try_cast::<crate::fatal_contact::move_speed::GSSimFcMoveSpeed>()
+        {
+            native
+                .bind()
+                .apply(game, Some(manager), ids.to(), writes.to());
+        } else {
+            speeds.call("apply", vslice![game, manager, ids, writes]);
+        }
+        #[cfg(not(feature = "present"))]
+        speeds.call("apply", vslice![game, manager, ids, writes]);
     }
     probe.lap("ef_move", lap);
 }

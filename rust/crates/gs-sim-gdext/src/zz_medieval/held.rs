@@ -5,6 +5,9 @@ use godot::builtin::{AnyArray, EulerOrder, VarDictionary};
 use godot::classes::{Mesh, Node3D, Skeleton3D};
 use godot::prelude::*;
 
+pub(super) mod events;
+mod glove;
+
 use super::anim::{self, Pose};
 use super::arms::{self, Reach, facing, line};
 use super::cord::Cord;
@@ -45,7 +48,16 @@ thread_local! {
     static KEYS: HeldNames = HeldNames::default();
 }
 
-static HELD: Stock = Stock::new("zz_medieval_held.gd", &["grip_transform", "step"]);
+static HELD: Stock = Stock::new(
+    "zz_medieval_held.gd",
+    &[
+        "grip_transform",
+        "step",
+        "glove_mesh",
+        "_on_loosed",
+        "_on_cue",
+    ],
+);
 const GRIP: u32 = 1;
 const STEP: u32 = 2;
 static ANIM: Stock = Stock::new("zz_weapon_anim.gd", &["advance", "pose"]);
@@ -162,6 +174,9 @@ fn step_shared(view: &mut Gd<Node3D>, k: &HeldNames, stowed: bool) {
     {
         worn.set_visible(!stowed);
         let dt = read::<f64>(view, &k.dt);
+        #[cfg(feature = "arms")]
+        crate::arms_tick::pose(&mut worn, 0., dt);
+        #[cfg(not(feature = "arms"))]
         worn.call(&k.tick, &[0.0_f64.to_variant(), dt.to_variant()]);
     }
     write(view, &k.dt, 0.0_f64);
@@ -224,6 +239,9 @@ fn place_limbs(
     };
     for (mut arm, to) in limbs(view, k).into_iter().zip([main, other]) {
         arms::place(&mut arm, to, |left| {
+            if HELD.own(view) & 4 == 0 {
+                return glove::fist(left);
+            }
             view.call(&k.glove_mesh, &[left.to_variant()])
                 .try_to::<Gd<Mesh>>()
                 .ok()
@@ -309,6 +327,47 @@ pub struct GSSimMedievalHeld {}
 
 #[godot_api]
 impl GSSimMedievalHeld {
+    #[func]
+    fn glove_fist(left: bool) -> Option<Gd<Mesh>> {
+        glove::fist(left)
+    }
+
+    #[func]
+    fn impact_burst(
+        parent: Gd<Node>,
+        point: Vector3,
+        normal: Vector3,
+        surface: StringName,
+    ) -> Gd<godot::classes::CpuParticles3D> {
+        events::burst(parent, point, normal, surface)
+    }
+
+    #[func]
+    fn stream_for(
+        cue: StringName,
+        weapon_id: StringName,
+    ) -> Option<Gd<godot::classes::AudioStream>> {
+        events::stream(&cue, &weapon_id)
+    }
+
+    #[func]
+    fn loosed(&self, charge: f64, mut view: Gd<Node3D>) {
+        if HELD.own(&view) & 8 != 0 {
+            view.call("_on_loosed", &vslice![charge]);
+        } else {
+            events::loosed(view, charge);
+        }
+    }
+
+    #[func]
+    fn cue(&self, cue: StringName, mut view: Gd<Node3D>) {
+        if HELD.own(&view) & 16 != 0 {
+            view.call("_on_cue", &vslice![cue]);
+        } else {
+            events::cue(view, cue);
+        }
+    }
+
     /// Advances the animation by `dt` seconds and lays every part out.
     #[func]
     fn step(mut view: Gd<Node3D>, dt: f64) {

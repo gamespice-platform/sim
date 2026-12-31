@@ -122,7 +122,7 @@ impl GSSimEffects {
     /// One tick of `manager` (a `GSEffectManager`): what is due expires or pulses, the downed bleed or get up and
     /// temporary health decays. The manager's signals and rules are told from here, in that order.
     #[func]
-    fn advance(&self, mut manager: Gd<Object>, tick: i64) {
+    pub(crate) fn advance(&self, mut manager: Gd<Object>, tick: i64) {
         crate::calls::hit("GSSimEffects.advance");
         self.advance_effects(&mut manager, tick);
         self.advance_downed(&mut manager);

@@ -74,7 +74,7 @@ fn load(path: &str) -> Option<Stream> {
     try_load::<AudioStream>(path).ok()
 }
 
-pub(super) fn stock(name: &StringName, roll: i64) -> Option<Stream> {
+pub(crate) fn stock(name: &StringName, roll: i64) -> Option<Stream> {
     let class = script(STOCK)?;
     let mut counts = class.get("_counts").to::<VarDictionary>();
     let file = |i: usize| format!("{STOCK_DIR}{name}_{i}.ogg");
