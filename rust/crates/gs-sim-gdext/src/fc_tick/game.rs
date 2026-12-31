@@ -423,7 +423,7 @@ fn hurt_pulse(
     }
 }
 
-fn refill(who: &mut Gd<Object>, share: f64) {
+pub(super) fn refill(who: &mut Gd<Object>, share: f64) {
     static PLAYER: Stock = Stock::new("fc_player_ammo.gd", &["refill_ammo"]);
     static DEF: Stock = Stock::new("gs_weapon_def.gd", &["uses_ammo", "reserve_cap"]);
     if !PLAYER.extends(who) || PLAYER.own(who) != 0 {

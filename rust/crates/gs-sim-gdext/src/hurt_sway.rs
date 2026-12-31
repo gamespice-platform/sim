@@ -15,7 +15,7 @@ impl GSSimHurtSway {
     /// Knocks the gun for [param amount] of damage; [param side] is 1 for a shove to the right, -1 to the left. The
     /// server's `fc_hurt_sway`, `_degrees`, `_sec` and `_aimed` hold until the next hit. False when nothing moves.
     #[func]
-    fn push(
+    pub(crate) fn push(
         &mut self,
         amount: f64,
         side: f64,

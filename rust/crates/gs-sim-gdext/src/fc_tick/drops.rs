@@ -304,7 +304,7 @@ fn give(entry: &AnyDictionary, key: &str, amount: f64) -> bool {
         return false;
     };
     if key == "ammo" {
-        player.call("refill_ammo", &[amount.to_variant()]);
+        super::game::refill(&mut player, amount);
     } else if let Some(mut health) = object(&player, "health") {
         crate::gs_combat::healths::heal(&mut health, amount, 0);
     }

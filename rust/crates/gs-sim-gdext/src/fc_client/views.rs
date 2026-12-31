@@ -14,6 +14,7 @@ use crate::stock::Stock;
 use crate::thrown::GSSimRounds;
 
 use super::jail::GSSimFcJailView;
+mod voice;
 
 /// One flag frame, with the current handedness even if it changed since the map loaded.
 #[derive(GodotClass)]
@@ -68,6 +69,63 @@ impl INode3D for GSSimFcJailNode {
 #[class(base = Node, init)]
 pub struct GSSimFcHurtSwayNode {
     base: Base<Node>,
+}
+
+#[godot_api]
+impl GSSimFcHurtSwayNode {
+    #[func(gd_self)]
+    fn push(this: Gd<Self>, amount: f64, side: f64) {
+        let mut node = this.upcast::<Node>();
+        let Some(rules) = object(&node.clone().upcast(), "rules") else {
+            return;
+        };
+        let Ok(mut spring) = node.get("_spring").try_to::<Gd<GSSimHurtSway>>() else {
+            return;
+        };
+        let read = |key: &str| float(&rules.get(key));
+        if spring.bind_mut().push(
+            amount,
+            side,
+            read("sway"),
+            read("sway_degrees"),
+            read("sway_sec"),
+            read("sway_aimed"),
+        ) {
+            node.set_process(true);
+        }
+    }
+
+    #[func(gd_self)]
+    fn hurt(this: Gd<Self>, damage: Gd<Object>) {
+        let mut node = this.clone().upcast::<Object>();
+        let Ok(local) = node.get("local_fn").try_to::<Callable>() else {
+            return;
+        };
+        if !local.is_valid() {
+            return;
+        }
+        let Ok(body) = local.call(&[]).try_to::<Gd<Object>>() else {
+            return;
+        };
+        let Some(camera) = object(&body, "camera").and_then(|c| c.try_cast::<Node3D>().ok()) else {
+            return;
+        };
+        let direction = damage.get("direction").to::<Vector3>();
+        let across = direction.dot(camera.get_global_basis().col_a());
+        let side = if across.abs() > 0.1 {
+            f64::from(across.signum())
+        } else {
+            -float(&node.get("_side"))
+        };
+        node.set("_side", &side.to_variant());
+        static SWAY: Stock = Stock::new("fc_hurt_sway.gd", &["push"]);
+        let amount = float(&damage.get("amount"));
+        if SWAY.own(&node) != 0 {
+            node.call("push", &vslice![amount, side]);
+        } else {
+            Self::push(this, amount, side);
+        }
+    }
 }
 
 #[godot_api]
@@ -275,6 +333,23 @@ pub struct GSSimFcHurtVoicesNode {
 #[godot_api]
 impl GSSimFcHurtVoicesNode {
     #[func]
+    fn body_of(&self, player: Gd<Object>) -> StringName {
+        let view = self.to_gd().upcast::<Object>();
+        let Some(mut game) = object(&view, "game") else {
+            return StringName::default();
+        };
+        voice::body(&view, &mut game, &player)
+    }
+
+    #[func]
+    fn _grunt(&self, player: Gd<Object>, amount: f64, lethal: bool, own: bool) {
+        let mut view = self.to_gd().upcast::<Object>();
+        if !lethal && let Some(mut game) = object(&view, "game") {
+            voice::grunt_stock(&mut view, &mut game, &player, amount, own);
+        }
+    }
+
+    #[func]
     fn look(&mut self) {
         let mut view = self.to_gd().upcast::<Object>();
         let (Some(mut game), Ok(mut watch)) = (
@@ -314,15 +389,9 @@ impl GSSimFcHurtVoicesNode {
                 && (own
                     || object(&game, "hurt_rules").is_some_and(|r| r.get("others").booleanize()))
             {
-                view.call(
-                    "_grunt",
-                    &[
-                        player,
-                        row[1].to_variant(),
-                        false.to_variant(),
-                        own.to_variant(),
-                    ],
-                );
+                if let Ok(body) = player.try_to::<Gd<Object>>() {
+                    voice::grunt(&mut view, &mut game, &body, row[1], own);
+                }
             }
         }
     }

@@ -926,3 +926,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 921 | Apply native spawner caps, restock and loot prices in Zombie Zone. |
 | 922 | Apply damage flinch, secondary motion and remote impacts in Rust. |
 | 923 | Attach missing trail emitters, cache ribbon textures and draw flat strips in Rust. |
+| 924 | Apply native Fatal Contact hurt speech, directional sway, armour and ammo pickups. |

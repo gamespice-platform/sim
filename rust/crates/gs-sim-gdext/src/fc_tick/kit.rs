@@ -94,7 +94,7 @@ fn wear(player: &mut Obj, id: &StringName) {
     {
         static HEALTH: Stock = Stock::new("gs_health.gd", &["add_armour"]);
         if !HEALTH.extends(&health) || HEALTH.own(&health) != 0 {
-            health.call("add_armour", vslice![100.0]);
+            crate::gs_combat::healths::armour(&mut health, 100.0);
         } else if flag(&health, "alive") {
             let before = num(&health, "armour");
             let landed = (num(&health, "max_armour") - before).min(100.0);
