@@ -1,7 +1,7 @@
 //! `GSSimNpcSpawnerTick`: one tick of a `GSNpcSpawner`, whole: who looks, what every brain thinks, the steps and paths
-//! they asked for, and who is reclaimed. Script is asked only for what a class overrides, a listener or a split think.
+//! they asked for, and who is reclaimed. Script is asked only for what a class overrides, a listener or a split think's hooks.
 
-use godot::builtin::{AnyArray, AnyDictionary};
+use godot::builtin::AnyArray;
 use godot::classes::Script;
 use godot::prelude::*;
 use gs_sim_senses::prey::nearest_sq;
@@ -15,9 +15,9 @@ use crate::prey;
 use crate::stock::Stock;
 
 names!(Keys {
-    decide = "_decide_and_apply",
+    decide = "_decide_all",
+    apply = "_npc_apply",
     authoritative,
-    blockers = "_blockers",
     candidate_positions = "_candidate_positions",
     candidates,
     clock = "_clock",
@@ -29,6 +29,7 @@ names!(Keys {
     id,
     index = "_index",
     instance_id,
+    is_thread_safe,
     limits,
     list = "_candidates",
     listed = "_listed",
@@ -36,6 +37,7 @@ names!(Keys {
     names,
     nav,
     now = "_now",
+    npc,
     npcs = "_npcs",
     pacer = "_pacing",
     pacing,
@@ -282,7 +284,6 @@ fn perceive(
         read_array(spawner, &k.list)
     };
     write(&mut senses, &k.seen_at, now);
-    let blockers = blockers(k, &senses, now);
     native.bind().sense(
         senses,
         due.upcast_any_array(),
@@ -290,41 +291,8 @@ fn perceive(
         list,
         now,
         cap,
-        blockers,
         Some(spawner.clone()),
     );
-}
-
-fn number(row: &AnyDictionary, key: &str) -> f64 {
-    let value = row.get(&key.to_variant()).unwrap_or_default();
-    value
-        .try_to::<f64>()
-        .or_else(|_| value.try_to::<i64>().map(|n| n as f64))
-        .unwrap_or(0.0)
-}
-
-/// `GSNpcSenses.packed_blockers`: drops the smoke that ended and answers the rest as numbers.
-fn blockers(k: &Keys, senses: &Gd<Object>, now: f64) -> PackedFloat64Array {
-    let mut list = read_array(senses, &k.blockers);
-    let mut out = Vec::new();
-    let mut i = 0;
-    while let Some(value) = list.get(i) {
-        let row = value
-            .try_to::<AnyDictionary>()
-            .unwrap_or_else(|_| crate::any_dict::no_dict());
-        let until = number(&row, "until");
-        if now >= until {
-            list.remove(i);
-            continue;
-        }
-        let at = row.get(&"center".to_variant()).unwrap_or_default();
-        let at: Vector3 = at.try_to().unwrap_or_default();
-        let radius = number(&row, "radius");
-        out.extend([at.x, at.y, at.z].map(f64::from));
-        out.extend([radius, until]);
-        i += 1;
-    }
-    PackedFloat64Array::from(out)
 }
 
 /// Every brain's turn, then the steps and the paths they asked for.
@@ -341,8 +309,7 @@ fn think(k: &Keys, spawner: &Gd<Object>, delta: f64) {
         GSSimNpcPacing::think(turns, npcs, delta, split.clone(), gathered.clone());
     }
     if !split.is_empty() {
-        let args = [split.to_variant(), gathered.to_variant()];
-        spawner.clone().call(&k.decide, &args);
+        decide(k, spawner, &split, &gathered);
         split.clear();
         gathered.clear();
     }
@@ -350,6 +317,25 @@ fn think(k: &Keys, spawner: &Gd<Object>, delta: f64) {
         crate::npc_steer::flush_queue(steering);
     }
     answer(k, spawner);
+}
+
+/// The brains that split their think: every decide (pooled when all of them are thread safe), then every apply in gather
+/// order. The three hooks are script by design; the loops are not.
+fn decide(k: &Keys, spawner: &Gd<Object>, split: &VarArray, gathered: &VarArray) {
+    let brains: Vec<Gd<Object>> = split.iter_shared().filter_map(|b| b.try_to().ok()).collect();
+    let pooled = brains
+        .iter()
+        .all(|brain| brain.clone().call(&k.is_thread_safe, &[]).booleanize());
+    let args = [split.to_variant(), gathered.to_variant(), pooled.to_variant()];
+    let Ok(intents) = spawner.clone().call(&k.decide, &args).try_to::<AnyArray>() else {
+        return;
+    };
+    for (mut brain, intent) in brains.into_iter().zip(intents.iter_shared()) {
+        // An earlier apply may have killed this NPC (a blast); its intent is dropped, as a dead brain's think is.
+        if held::<Object>(&brain, &k.npc).is_some_and(|npc| crate::gs_npc_ai::npc::is_alive(&npc)) {
+            brain.call(&k.apply, &[intent]);
+        }
+    }
 }
 
 /// The queue is taken out before it is answered: a repath asked meanwhile waits for the next tick.

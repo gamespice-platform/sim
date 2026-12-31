@@ -3,4 +3,7 @@
 
 pub(crate) mod data;
 pub(crate) mod graph;
+#[cfg(feature = "npc_limbs")]
+mod limbs;
 pub(crate) mod prune;
+pub(crate) mod spawner;

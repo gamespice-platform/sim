@@ -10,13 +10,14 @@ use gs_sim_math::Vec3;
 use gs_sim_senses::{self as senses, Blocker, Cands, Npc, Outcome, Target, Tuning};
 
 use crate::gs_npc_ai::npc::stands;
-use crate::names::{held, names, read, write};
+use crate::names::{held, names, read, read_array, write};
 use crate::senses::{Caster, Eyes, v3};
 use crate::stock::Stock;
 
 names!(Keys {
     alive,
     blind_until,
+    blockers = "_blockers",
     commitment_grace,
     decided = "native_decided",
     def,
@@ -35,6 +36,7 @@ names!(Keys {
     loudness,
     names,
     node,
+    now,
     occlusion_mask,
     perceives,
     position,
@@ -52,6 +54,7 @@ names!(Keys {
     target_id,
     target_seen_at,
     target_since,
+    update_target,
 });
 
 thread_local! {
@@ -63,9 +66,6 @@ const FACING: u32 = 2;
 static NPCS: Stock = Stock::new("gs_npc_instance.gd", &["position", "facing"]);
 static DEFS: Stock = Stock::new("gs_npc_def.gd", &["sight_half_angle"]);
 static SENSES: Stock = Stock::new("gs_npc_senses.gd", &["perceives", "update_target"]);
-
-/// Floats per sight blocker: centre, radius, the second it ends.
-const BLOCKER_F: usize = 5;
 
 /// One NPC's answer, written once every NPC has been decided.
 struct Answer {
@@ -143,7 +143,6 @@ impl GSSimNpcSenses {
         list: AnyArray,
         now: f64,
         cap: i64,
-        blockers: PackedFloat64Array,
         emitter: Option<Gd<Object>>,
     ) {
         crate::calls::hit("GSSimNpcSenses.sense");
@@ -152,7 +151,7 @@ impl GSSimNpcSenses {
         KEYS.with(|k| {
             let tuning = self.settings(k, &of);
             let own = SENSES.own(&of) & 1 != 0;
-            let blockers = spheres(&blockers);
+            let blockers = live(k, &of, now);
             let columns = Columns::read(k, &packed);
             let c = columns.cands();
             let (mut checks, mut casts) = (0, 0);
@@ -219,19 +218,41 @@ impl GSSimNpcSenses {
         });
     }
 
-    /// Whether `npc` can perceive `cand` (`GSNpcSenses.Candidate`) at `now`, its commitment aside.
+    /// `GSNpcSenses.update_targets`: one look for each of `npcs`, asked one by one of a class with an `update_target` of
+    /// its own.
     #[func]
-    fn perceives(
+    fn update_targets(
         &self,
         of: Gd<Object>,
-        npc: Gd<Object>,
-        cand: Gd<Object>,
+        npcs: AnyArray,
+        packed: Gd<Object>,
+        candidates: AnyArray,
         now: f64,
-        blockers: PackedFloat64Array,
-    ) -> bool {
+        cap: i64,
+    ) {
+        crate::calls::hit("GSSimNpcSenses.update_targets");
+        let mut of = of;
+        if SENSES.own(&of) & 2 != 0 {
+            let name = KEYS.with(|k| k.update_target.clone());
+            let rest = [candidates.to_variant(), now.to_variant(), cap.to_variant()];
+            for npc in npcs.iter_shared() {
+                let [list, now, cap] = rest.clone();
+                of.call(&name, &[npc, list, now, cap]);
+            }
+            return;
+        }
+        KEYS.with(|k| write(&mut of, &k.now, now));
+        self.pack(packed.clone(), candidates.clone());
+        self.sense(of, npcs, packed, candidates, now, cap, None);
+    }
+
+    /// Whether `npc` can perceive `cand` (`GSNpcSenses.Candidate`) at the senses' own clock, its commitment aside.
+    #[func]
+    fn perceives(&self, of: Gd<Object>, npc: Gd<Object>, cand: Gd<Object>) -> bool {
         crate::calls::hit("GSSimNpcSenses.perceives");
         let mut of = of;
         KEYS.with(|k| {
+            let now: f64 = read(&of, &k.now);
             let Some(def) = held::<Object>(&npc, &k.def) else {
                 return false;
             };
@@ -259,7 +280,7 @@ impl GSSimNpcSenses {
             let seen = senses::perceives(
                 &row,
                 &c,
-                &spheres(&blockers),
+                &live(k, &of, now),
                 0,
                 &tuning,
                 now,
@@ -273,9 +294,12 @@ impl GSSimNpcSenses {
 
     /// Whether a live blocker stands between two points.
     #[func]
-    fn blocked(&self, blockers: PackedFloat64Array, now: f64, from: Vector3, to: Vector3) -> bool {
+    fn blocked(&self, of: Gd<Object>, from: Vector3, to: Vector3) -> bool {
         crate::calls::hit("GSSimNpcSenses.blocked");
-        senses::blocked(&spheres(&blockers), now, v3(from), v3(to))
+        KEYS.with(|k| {
+            let now: f64 = read(&of, &k.now);
+            senses::blocked(&live(k, &of, now), now, v3(from), v3(to))
+        })
     }
 
     /// `GSNpcSenses.update_target`: one look for one NPC; its target's id, or empty. `sense_quiet` is left as it was.
@@ -289,7 +313,6 @@ impl GSSimNpcSenses {
         candidates: AnyArray,
         now: f64,
         cap: i64,
-        blockers: PackedFloat64Array,
     ) -> StringName {
         crate::calls::hit("GSSimNpcSenses.update_target");
         KEYS.with(|k| {
@@ -310,7 +333,6 @@ impl GSSimNpcSenses {
                 candidates,
                 now,
                 cap,
-                blockers,
                 None,
             );
             npc.set(&k.sense_quiet, &quiet);
@@ -411,17 +433,38 @@ fn at(of: &AnyDictionary, key: &Variant) -> i32 {
         .map_or(-1, |v| v as i32)
 }
 
-fn spheres(rows: &PackedFloat64Array) -> Vec<Blocker> {
-    rows.as_slice()
-        .as_chunks::<BLOCKER_F>()
-        .0
-        .iter()
-        .map(|b| Blocker {
-            center: Vec3::new(b[0] as f32, b[1] as f32, b[2] as f32),
-            radius: b[3],
-            until: b[4],
-        })
-        .collect()
+/// The sight blockers (`GSNpcSenses._blockers`) still standing at `now`; the ended ones are dropped from the list.
+fn live(k: &Keys, of: &Gd<Object>, now: f64) -> Vec<Blocker> {
+    let mut list = read_array(of, &k.blockers);
+    let mut out = Vec::new();
+    let mut i = 0;
+    while let Some(value) = list.get(i) {
+        let row = value
+            .try_to::<AnyDictionary>()
+            .unwrap_or_else(|_| crate::any_dict::no_dict());
+        let until = real(&row, "until");
+        if now >= until {
+            list.remove(i);
+            continue;
+        }
+        let center: Vector3 = row
+            .get(&"center".to_variant())
+            .and_then(|at| at.try_to().ok())
+            .unwrap_or_default();
+        out.push(Blocker {
+            center: v3(center),
+            radius: real(&row, "radius"),
+            until,
+        });
+        i += 1;
+    }
+    out
+}
+
+fn real(row: &AnyDictionary, key: &str) -> f64 {
+    row.get(&key.to_variant())
+        .and_then(|value| value.try_to_relaxed().ok())
+        .unwrap_or(0.0)
 }
 
 /// What a look reads of one NPC, and its node; `None` for a dead one or one without a definition.
