@@ -494,7 +494,7 @@ impl GSSimDropClock {
     /// Where each drop in [param ids] lies, in order. Empty when one of them is not here. Reads the global transform, as
     /// a worker thread may, never the global position.
     #[func]
-    fn positions_of(&self, ids: PackedInt64Array) -> PackedVector3Array {
+    pub(crate) fn positions_of(&self, ids: PackedInt64Array) -> PackedVector3Array {
         crate::calls::hit("GSSimDropClock.positions_of");
         let ids = ids.as_slice();
         // A reader asks in the order the drops were added, so the search goes on from the last one found.

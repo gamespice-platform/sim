@@ -100,6 +100,17 @@ fn keep<T>(of: &OfTick<T>, tick: i64, answer: T) {
     *lock(of) = Some((tick, answer));
 }
 
+fn imported(map: &Gd<Object>, method: &StringName) -> bool {
+    static MAP: Stock = Stock::new("fc_map.gd", &["is_imported"]);
+    if MAP.extends(map) && MAP.own(map) == 0 {
+        return map
+            .get("manifest_path")
+            .try_to::<GString>()
+            .is_ok_and(|s| !s.is_empty());
+    }
+    yes(map, method)
+}
+
 fn yes(of: &Gd<Object>, method: &StringName) -> bool {
     of.clone().call(method, &[]).booleanize()
 }
@@ -409,7 +420,7 @@ impl GSSimFcBotNav {
         if let Some(nav) = kept(&self.nav_now, tick) {
             return Some(nav);
         }
-        let map = map_of(k, world).filter(|map| yes(map, &k.is_imported))?;
+        let map = map_of(k, world).filter(|map| imported(map, &k.is_imported))?;
         let nav = held::<Object>(world, &k.nav)
             .filter(|_| held::<Object>(world, &k.nav_map).as_ref() == Some(&map))
             .or_else(|| as_object(&world.clone().call(&k.load_nav, &[map.to_variant()])))?;
@@ -422,7 +433,7 @@ impl GSSimFcBotNav {
         if let Some(graph) = kept(&self.graph_now, tick) {
             return Some(graph);
         }
-        let map = map_of(k, world).filter(|map| !yes(map, &k.is_imported))?;
+        let map = map_of(k, world).filter(|map| !imported(map, &k.is_imported))?;
         let graph = held::<Object>(world, &k.graph)
             .filter(|_| held::<Object>(world, &k.graph_map).as_ref() == Some(&map))
             .or_else(|| as_object(&world.clone().call(&k.load_graph, &[map.to_variant()])))?;

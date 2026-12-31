@@ -111,7 +111,7 @@ impl GSSimBotDrops {
     /// answers `[slot, value, magazine + reserve_cap, infinite]` (empty or null: no such weapon,
     /// skipped) and is asked once per weapon id. Safe on a worker thread when `def_row` is.
     #[func]
-    fn pack(snapshot: AnyArray, def_row: Callable) -> VarArray {
+    pub(crate) fn pack(snapshot: AnyArray, def_row: Callable) -> VarArray {
         crate::calls::hit("GSSimBotDrops.pack");
         match pack_columns(&snapshot, &def_row) {
             Some((ids, at, rows)) => {

@@ -527,16 +527,36 @@ fn road_in_sync(k: &Names, brain: &Obj, mind: &Variant) -> bool {
 pub(crate) fn walk_ready(brain: &mut Obj, world: &Obj, team: Variant) -> bool {
     with(|k| {
         let mind = brain.get(&k.mind);
-        if BRAIN.own(brain) & WALK == 0
-            && mind.object_id().is_some()
-            && mind == brain.get(&k.ways_mind)
-            && world.instance_id().to_i64() == read::<i64>(brain, &k.ways_world)
-            && team == brain.get(&k.ways_team)
-            && road_in_sync(k, brain, &mind)
-        {
-            return true;
+        if BRAIN.own(brain) & WALK != 0 {
+            return yes(brain, &k.walk_ready, &[world.to_variant(), team]);
         }
-        yes(brain, &k.walk_ready, &[world.to_variant(), team])
+        let Some(mut native) = held::<crate::brain::GSSimBotMind>(brain, &k.mind) else {
+            return false;
+        };
+        let id = world.instance_id().to_i64();
+        if mind != brain.get(&k.ways_mind)
+            || id != read::<i64>(brain, &k.ways_world)
+            || team != brain.get(&k.ways_team)
+        {
+            native
+                .bind_mut()
+                .set_world(world, team.try_to().unwrap_or_default());
+            brain.set(&k.ways_mind, &mind);
+            write(brain, &k.ways_world, id);
+            brain.set(&k.ways_team, &team);
+        }
+        if !road_in_sync(k, brain, &mind) {
+            let goal = brain.get(&k.route_goal);
+            native.bind_mut().road_load(
+                goal.try_to().unwrap_or(Vector3::INF),
+                brain.get("_route").try_to().unwrap_or_default(),
+                brain.get("_route_rides").try_to().unwrap_or_default(),
+            );
+            brain.set(&k.road_mind, &mind);
+            brain.set(&k.road_goal, &goal);
+            write(brain, &k.road_dirty, false);
+        }
+        true
     })
 }
 
@@ -574,6 +594,8 @@ pub(crate) fn fetch_ready(brain: &mut Obj, me: &Obj, world: &mut Obj, p: &Obj) -
                 && version == read::<i64>(world, &k.drop_ready)
             {
                 world.get(&k.drop_table_kept)
+            } else if WORLD.own(world) & 2 == 0 {
+                super::drop_table::table(world).to_variant()
             } else {
                 world.call(&k.drop_table, &[])
             };

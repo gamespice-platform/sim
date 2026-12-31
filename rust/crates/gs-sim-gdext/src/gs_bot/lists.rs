@@ -119,7 +119,7 @@ impl GSSimBotLists {
 
     /// `GSBotWorld.drops` as `[ids, at, rows]` (rows: slot, value, ammo a drop).
     #[func]
-    fn drops(drops: AnyArray) -> VarArray {
+    pub(crate) fn drops(drops: AnyArray) -> VarArray {
         crate::calls::hit("GSSimBotLists.drops");
         let (mut ids, mut at, mut rows) = (Vec::new(), Vec::new(), Vec::new());
         for drop in drops.iter_shared() {

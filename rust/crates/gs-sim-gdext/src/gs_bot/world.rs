@@ -65,6 +65,16 @@ pub struct GSSimBotWorld {
 #[godot_api]
 impl GSSimBotWorld {
     #[func(gd_self)]
+    fn stock_drop_table(this: Gd<Self>) -> Option<Obj> {
+        super::drop_table::table(&mut this.upcast())
+    }
+
+    #[func(gd_self)]
+    fn stock_prepare_drops(this: Gd<Self>) {
+        super::drop_table::prepare(&mut this.upcast())
+    }
+
+    #[func(gd_self)]
     fn table(this: Gd<Self>) -> Option<Table> {
         stock_table(&this.upcast())
     }
@@ -404,4 +414,69 @@ pub(crate) fn projectile_speed(world: &mut Obj, me: Variant) -> f64 {
         .ok()
         .filter(Callable::is_valid)
         .map_or(0.0, |hook| crate::game_frame::float(&hook.call(&[me])))
+}
+
+pub(crate) fn route(world: &Obj, from: Vector3, to: Vector3, team: i64) -> Option<Variant> {
+    #[cfg(feature = "motor")]
+    {
+        use crate::fc_tick::bot_nav::GSSimFcBotNav;
+        static FC: Stock = Stock::new("fc_bots_world.gd", &["route_detail_as"]);
+        if world.get("_fc_drop_source").booleanize() && FC.own(world) == 0 {
+            let nav = world.get("_ways").try_to::<Gd<GSSimFcBotNav>>().ok()?;
+            return Some(nav.bind().route_detail_as(world.clone(), from, to, team));
+        }
+    }
+    static BASE: Stock = Stock::new(
+        "gs_bot_world.gd",
+        &["route_detail_as", "route_detail", "route"],
+    );
+    if !BASE.extends(world) || BASE.own(world) != 0 {
+        return None;
+    }
+    let ends = [from.to_variant(), to.to_variant()];
+    let detail = world.get("route_detail_fn").try_to::<Callable>().ok()?;
+    if detail.is_valid() {
+        return Some(detail.call(&ends));
+    }
+    let path = world.get("route_fn").try_to::<Callable>().ok()?;
+    let points = if path.is_valid() {
+        path.call(&ends).try_to::<PackedVector3Array>().ok()?
+    } else {
+        PackedVector3Array::new()
+    };
+    let mut rides = PackedInt32Array::new();
+    rides.resize(points.len());
+    rides.fill(-1);
+    Some(vdict! {"points": points, "rides": rides}.to_variant())
+}
+
+pub(crate) fn ladder(world: &Obj, ride: i32) -> Option<Variant> {
+    static BASE: Stock = Stock::new("gs_bot_world.gd", &["ladder"]);
+    static LINKS: Stock = Stock::new("gs_bot_links.gd", &["ladder_of"]);
+    if !BASE.extends(world) || BASE.own(world) != 0 {
+        return None;
+    }
+    let hook = world.get("ladder_fn").try_to::<Callable>().ok()?;
+    if !hook.is_valid() {
+        return Some(VarDictionary::new().to_variant());
+    }
+    let links = hook.object()?;
+    if !LINKS.extends(&links)
+        || LINKS.own(&links) != 0
+        || hook.method_name()? != StringName::from("ladder_of")
+    {
+        return None;
+    }
+    let rows = links.get("ladders").try_to::<Array<VarDictionary>>().ok()?;
+    let index = ride - 5_000_000;
+    Some(
+        if index >= 0
+            && (index as usize) < rows.len()
+            && rows.at(index as usize).contains_key("from")
+        {
+            rows.at(index as usize).to_variant()
+        } else {
+            VarDictionary::new().to_variant()
+        },
+    )
 }

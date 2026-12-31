@@ -52,7 +52,7 @@ fn owns(drops: &Obj, hook: u32) -> bool {
     !DROPS.extends(drops) || DROPS.own(drops) & hook != 0
 }
 
-pub(super) fn rows(drops: &Obj) -> Option<Gd<GSSimDropClock>> {
+pub(crate) fn rows(drops: &Obj) -> Option<Gd<GSSimDropClock>> {
     drops.get("_rows").try_to().ok()
 }
 

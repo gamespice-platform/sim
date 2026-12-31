@@ -3,6 +3,8 @@
 #[cfg(feature = "brain")]
 mod ask;
 #[cfg(feature = "brain")]
+pub(crate) mod drop_table;
+#[cfg(feature = "brain")]
 mod ends;
 #[cfg(feature = "brain")]
 mod finish;

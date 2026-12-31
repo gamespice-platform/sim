@@ -271,6 +271,8 @@ impl GSSimFcBotTick {
             empty(world, &k.players_by_id, k);
             world.set("contact_table", &Variant::nil());
         }
+        #[cfg(feature = "brain")]
+        crate::gs_bot::drop_table::prepare(world);
         self.keep_seen(k, world);
         let hand = self.lap_start();
         let rows = rows.unwrap_or_else(no_rows);

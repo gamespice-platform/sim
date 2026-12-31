@@ -27,6 +27,7 @@ pub(crate) mod event {
 
 /// The game's answers.
 struct World {
+    stock: Option<(InstanceId, i64)>,
     route: Callable,
     ladder: Callable,
     /// Whether the last route said `"short"`.
@@ -37,10 +38,28 @@ fn field<T: FromGodot>(d: &VarDictionary, key: &str) -> Option<T> {
     d.get(key).and_then(|v| v.try_to::<T>().ok())
 }
 
+impl GSSimBotMind {
+    pub(crate) fn set_world(&mut self, world: &Gd<Object>, team: i64) {
+        let route = Callable::from_object_method(world, "route_detail_as")
+            .bindv(&varray![team].upcast_any_array());
+        self.set_ways(route, Callable::from_object_method(world, "ladder"));
+        self.ways.world.stock = Some((world.instance_id(), team));
+    }
+}
+
 impl Guide for World {
     fn route(&mut self, from: Vec3, to: Vec3) -> Option<(Vec<Vec3>, Vec<i32>)> {
         let args = [gv(from).to_variant(), gv(to).to_variant()];
-        let answer = any_dict::element(&self.route.call(&args));
+        let answer = self
+            .stock
+            .and_then(|(id, team)| {
+                Gd::<Object>::try_from_instance_id(id)
+                    .ok()
+                    .map(|w| (w, team))
+            })
+            .and_then(|(w, team)| crate::gs_bot::world::route(&w, gv(from), gv(to), team))
+            .unwrap_or_else(|| self.route.call(&args));
+        let answer = any_dict::element(&answer);
         if field(&answer, "later").unwrap_or(false) {
             return None;
         }
@@ -56,7 +75,11 @@ impl Guide for World {
     }
 
     fn ladder(&mut self, ride: i32) -> Option<Ladder> {
-        let answer = self.ladder.call(&[ride.to_variant()]);
+        let answer = self
+            .stock
+            .and_then(|(id, _)| Gd::<Object>::try_from_instance_id(id).ok())
+            .and_then(|w| crate::gs_bot::world::ladder(&w, ride))
+            .unwrap_or_else(|| self.ladder.call(&[ride.to_variant()]));
         let answer = any_dict::read(answer.try_to::<AnyDictionary>().ok()?);
         let ladder: Aabb = field(&answer, "box")?;
         Some(Ladder {
@@ -89,6 +112,7 @@ impl Default for Ways {
     fn default() -> Self {
         Self {
             world: World {
+                stock: None,
                 route: Callable::invalid(),
                 ladder: Callable::invalid(),
                 short: false,
@@ -223,9 +247,10 @@ impl GSSimBotMind {
     /// The world's `route_detail(from, to) -> {points, rides}` and `ladder(ride) -> {box, to}`
     /// (empty for a ride the game takes itself). Call it when the world changed.
     #[func]
-    fn set_ways(&mut self, route: Callable, ladder: Callable) {
+    pub(crate) fn set_ways(&mut self, route: Callable, ladder: Callable) {
         crate::calls::hit("GSSimBotMind.set_ways");
         self.ways.world = World {
+            stock: None,
             route,
             ladder,
             short: false,
