@@ -786,6 +786,15 @@ impl GSSimNetPackets {
                 return;
             }
             #[cfg(all(
+                feature = "brain",
+                feature = "doors",
+                feature = "crowd",
+                feature = "net_bits"
+            ))]
+            if crate::murder::net::events::dispatch(&handler, &message) {
+                return;
+            }
+            #[cfg(all(
                 feature = "deathrun",
                 feature = "doors",
                 feature = "crowd",

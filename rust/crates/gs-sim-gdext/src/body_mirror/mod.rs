@@ -160,6 +160,18 @@ fn declared(script: &Gd<Script>) -> [usize; 4] {
 /// Whether a snapshot has to reach `behaviour` although its script has no `_net_state_applied`.
 pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
     #[cfg(all(
+        feature = "brain",
+        feature = "doors",
+        feature = "crowd",
+        feature = "net_bits",
+        feature = "motor",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::murder::net::events::listens(behaviour) {
+        return true;
+    }
+    #[cfg(all(
         feature = "deathrun",
         feature = "doors",
         feature = "crowd",
@@ -237,6 +249,18 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "weapon_net"
     ))]
     if crate::buses_port::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 1) {
+        return;
+    }
+    #[cfg(all(
+        feature = "brain",
+        feature = "doors",
+        feature = "crowd",
+        feature = "net_bits",
+        feature = "motor",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::murder::net::events::update(behaviour, tick.try_to().unwrap_or(-1), false) {
         return;
     }
     #[cfg(all(
@@ -371,6 +395,18 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "weapon_net"
     ))]
     if crate::buses_port::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 2) {
+        return;
+    }
+    #[cfg(all(
+        feature = "brain",
+        feature = "doors",
+        feature = "crowd",
+        feature = "net_bits",
+        feature = "motor",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::murder::net::events::update(behaviour, tick.try_to().unwrap_or(-1), true) {
         return;
     }
     #[cfg(all(

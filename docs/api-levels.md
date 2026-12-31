@@ -680,3 +680,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 675 | Run Buses from Hell client, HUD, wheels, hammer and blast frames in Rust. |
 | 676 | Handle Deathrun bridge ticks, voice, commands, clocks and snapshot dispatch in Rust. |
 | 677 | Start held and watched reloads with native positioning and audio cues. |
+| 678 | Deliver Murder Mystery private roles, room events and seat interpolation in Rust. |
