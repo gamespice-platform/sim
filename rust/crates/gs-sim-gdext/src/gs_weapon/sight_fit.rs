@@ -307,7 +307,7 @@ pub(super) fn cut(view: &mut Obj, art: &Obj, zee: bool) {
         && let Ok(mut holder) = view.get("_holder").try_to::<Model>()
     {
         holder.add_child(&sight);
-        view.call("_set_on_top", &vslice![sight]);
+        super::materials::on_top(view, sight.upcast(), true);
     }
 }
 

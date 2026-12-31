@@ -242,7 +242,7 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
     view.set("_art", &art.to_variant());
     if !zee {
         view.set("_worked", &art.get("cycle_node"));
-        view.call("_set_view_tints", &vslice![art]);
+        super::materials::tints(view, &art);
     }
     pose(view, &art, zee)?;
     let path = art.get("model_path");
@@ -287,7 +287,7 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
     }
     let mut holder = view.get("_holder").to::<Model>();
     holder.add_child(&weapon);
-    view.call("_set_on_top", &vslice![weapon]);
+    super::materials::on_top(view, weapon.upcast(), zee);
     success(weapon.to_variant())
 }
 
@@ -350,7 +350,7 @@ fn add_art(view: &mut Obj, art: &Obj, zee: bool, world: bool) {
         .iter_shared()
     {
         if !world {
-            view.call("_set_on_top", &vslice![part]);
+            super::materials::on_top(view, part.clone().upcast(), zee);
         }
         parts.push(&part);
     }

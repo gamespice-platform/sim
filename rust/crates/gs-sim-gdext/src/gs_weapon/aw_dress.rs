@@ -483,7 +483,9 @@ fn stock(model: &mut Obj, fit: Option<Obj>, world: bool) {
         model.set("_worn_key", &current.to_variant());
         model.call("_forget_mesh_walks", &[]);
         for part in state.at("parts").to::<VarArray>().iter_shared() {
-            model.call("_set_on_top", &[part]);
+            if let Ok(node) = part.try_to::<Gd<Node>>() {
+                super::materials::on_top(model, node, false);
+            }
         }
         model.call("_show_own_scope", &[]);
     }

@@ -314,7 +314,9 @@ fn stock_set(model: &mut Obj, fit: Option<Obj>, world: bool) {
         );
         if !world {
             for part in state.at("parts").to::<VarArray>().iter_shared() {
-                model.call("_set_on_top", &[part]);
+                if let Ok(node) = part.try_to::<Gd<Node>>() {
+                    crate::gs_weapon::materials::on_top(model, node, true);
+                }
             }
         }
         model.set("_dressed", &state.to_variant());

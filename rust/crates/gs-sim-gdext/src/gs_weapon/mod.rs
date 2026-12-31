@@ -35,6 +35,8 @@ pub(crate) mod keys;
 #[cfg(feature = "audio")]
 pub(crate) mod layered;
 mod loan;
+#[cfg(feature = "world_hold")]
+pub(crate) mod materials;
 pub(crate) mod muzzle;
 pub(crate) mod sounds;
 #[cfg(feature = "world_hold")]

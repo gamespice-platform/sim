@@ -1323,7 +1323,7 @@ impl GSSimViewModelFrame {
             let on = in_world && view.is_visible_in_tree();
             crate::weapon_fx::overlay::update_pass(&overlay, on, look.camera());
         } else if truth(&view.get("_reveal")) && truth(&view.get("_reveal_on")) != in_world {
-            view.clone().call("_set_reveal", &[in_world.to_variant()]);
+            crate::gs_weapon::materials::reveal(&mut view.clone(), in_world);
         }
         if look.own & PLACE_HANDS != 0 {
             look.ask("_place_hands");
