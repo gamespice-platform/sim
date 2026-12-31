@@ -204,6 +204,36 @@ fn plan(horde: &mut Obj, delta: f64, laps: &mut Laps) {
 }
 
 /// The director spawns only where a zombie can walk to a survivor; the ground as a whole when none reaches anybody.
+fn near_points(data: &mut Obj, here: Variant) -> Variant {
+    #[cfg(feature = "navbuild")]
+    {
+        use crate::navpoints::GSSimNavPoints;
+        static DATA: Stock = Stock::new("gs_npc_nav_data.gd", &["nearest_points", "_ensure_index"]);
+        if DATA.extends(data) && DATA.own(data) == 0 {
+            let points = data.get("points").to::<PackedVector3Array>();
+            if int(data, "_indexed_count") != points.len() as i64 {
+                let spacing = num(data, "grid_spacing");
+                let cell = if spacing > 0.0 {
+                    spacing
+                } else {
+                    num(data, "point_radius")
+                };
+                let mut native = GSSimNavPoints::new_gd();
+                native
+                    .bind_mut()
+                    .build(points.clone(), (cell * 2.0).max(1.0));
+                data.set("_native_points", &native.to_variant());
+                data.set("_indexed_count", &(points.len() as i64).to_variant());
+            }
+            if let Ok(native) = data.get("_native_points").try_to::<Gd<GSSimNavPoints>>() {
+                return native.bind().nearest_each(here.to(), 3.0).to_variant();
+            }
+            return PackedInt32Array::new().to_variant();
+        }
+    }
+    data.call("nearest_points", &[here, 3.0.to_variant()])
+}
+
 fn keep_reaching(horde: &mut Obj, now: f64) {
     if now < num(horde, "_reach_due") {
         return;
@@ -216,9 +246,19 @@ fn keep_reaching(horde: &mut Obj, now: f64) {
     let mut kept = Variant::nil();
     if let Some(mut data) = obj(&nav, "data") {
         let here = places(horde).to_variant();
-        let nodes = data.call("nearest_points", &[here, 3.0.to_variant()]);
+        let nodes = near_points(&mut data, here);
         if !is_empty(&nodes) {
-            let reaches = nav.call("reaching", &[horde.get("_spawn_ground_nodes"), nodes]);
+            let reaches = if Stock::new("gs_npc_nav_graph.gd", &["reaching"]).own(&nav) == 0 {
+                crate::gs_npc::reach::GSSimNavReach {}
+                    .reaching(
+                        nav.clone(),
+                        horde.get("_spawn_ground_nodes").to(),
+                        nodes.to(),
+                    )
+                    .to_variant()
+            } else {
+                nav.call("reaching", &[horde.get("_spawn_ground_nodes"), nodes])
+            };
             #[cfg(all(
                 feature = "zombie",
                 feature = "figure",
@@ -538,6 +578,50 @@ fn cull(horde: &Obj, of: &mut Obj, delta: &Variant) {
     else {
         return;
     };
+    #[cfg(feature = "spawn")]
+    if let (Ok(mut native), Ok(source), Some(spawner)) = (
+        watch
+            .get("_rows")
+            .try_to::<Gd<crate::spawn_watch::GSSimSpawnWatch>>(),
+        ids.clone()
+            .try_cast::<crate::spawn_watch::GSSimSpawnWatch>(),
+        obj(horde, "spawner"),
+    ) {
+        static WATCH_CALLS: Stock = Stock::new(
+            "gs_spawn_watch.gd",
+            &["set_players", "open", "gone", "judge"],
+        );
+        if WATCH.own(&watch) == 0 && WATCH_CALLS.own(&watch) == 0 {
+            let here = places(horde).to_variant();
+            watch.set("_players", &here);
+            let living = source.bind().living(spawner);
+            let due = native
+                .bind_mut()
+                .open_watch(watch.clone(), living.to(), float(delta));
+            for &id in native.bind().gone().as_slice() {
+                crate::spawn_watch::cull::forget(&mut cull, &id.to_variant());
+            }
+            if due.is_empty() {
+                return;
+            }
+            let seen = rows(&watched(horde, &due.to_variant(), &here));
+            let [at, goals, kinds] = seen.as_slice() else {
+                return;
+            };
+            let kinds = kinds
+                .to::<VarArray>()
+                .iter_shared()
+                .map(|v| v.to::<StringName>())
+                .collect::<Array<StringName>>();
+            let verdicts = native
+                .bind_mut()
+                .judge_watch(watch, at.to(), goals.to(), kinds);
+            if !is_empty(&verdicts) {
+                crate::spawn_watch::cull::run(&mut cull, verdicts)
+            }
+            return;
+        }
+    }
     let here = places(horde).to_variant();
     watch.call("set_players", std::slice::from_ref(&here));
     let living = ids.call("living", &[horde.get("spawner")]);

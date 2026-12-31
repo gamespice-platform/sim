@@ -30,7 +30,7 @@ impl GSSimNavPoints {
     /// Buckets [param points] in cells [param bucket_size] wide (`GSNpcNavData._bucket_size`). False, and
     /// nothing kept, for a size that is not positive.
     #[func]
-    fn build(&mut self, points: PackedVector3Array, bucket_size: f64) -> bool {
+    pub(crate) fn build(&mut self, points: PackedVector3Array, bucket_size: f64) -> bool {
         crate::calls::hit("GSSimNavPoints.build");
         self.index = None;
         if bucket_size.is_nan() || bucket_size <= 0.0 {
@@ -61,7 +61,7 @@ impl GSSimNavPoints {
 
     /// [method nearest] for each of [param places], keeping those with a point within [param limit].
     #[func]
-    fn nearest_each(&self, places: PackedVector3Array, limit: f64) -> PackedInt32Array {
+    pub(crate) fn nearest_each(&self, places: PackedVector3Array, limit: f64) -> PackedInt32Array {
         crate::calls::hit("GSSimNavPoints.nearest_each");
         let Some(index) = self.index.as_ref() else {
             return PackedInt32Array::new();

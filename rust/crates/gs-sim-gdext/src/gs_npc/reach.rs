@@ -194,7 +194,7 @@ impl GSSimNavReach {
 
     /// For each of [param froms], 1 when it reaches any of [param tos], else 0.
     #[func]
-    fn reaching(
+    pub(crate) fn reaching(
         &self,
         mut graph: Gd<Object>,
         froms: PackedInt32Array,

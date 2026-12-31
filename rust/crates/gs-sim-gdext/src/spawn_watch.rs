@@ -1,6 +1,7 @@
 //! `GSSimSpawnWatch`: gs-spawn's mover watch on rows that stay here (`gs_sim_spawn::watch`). Two
 //! calls a tick: `open` with every living id, `judge` with what the few rows it asked for are doing.
 
+pub(crate) mod cull;
 use godot::prelude::*;
 use gs_sim_spawn::watch::{Rules, Seen, Watch};
 
@@ -177,7 +178,7 @@ impl GSSimSpawnWatch {
     /// The ids of a `GSNpcSpawner`'s living NPCs in its own order (what `all_npcs()` gathers), without
     /// a script call per NPC; null when [param spawner] keeps no `_npcs` rows.
     #[func]
-    fn living(&self, spawner: Gd<Object>) -> Variant {
+    pub(crate) fn living(&self, spawner: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimSpawnWatch.living");
         let Ok(npcs) = spawner.get("_npcs").try_to::<VarDictionary>() else {
             return Variant::nil();
@@ -300,7 +301,7 @@ impl GSSimSpawnWatch {
 
     /// The movers the last [method open] forgot.
     #[func]
-    fn gone(&self) -> PackedInt64Array {
+    pub(crate) fn gone(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimSpawnWatch.gone");
         PackedInt64Array::from(self.watch.gone())
     }
@@ -539,7 +540,7 @@ impl GSSimSpawnWatch {
 
     /// `GSSpawnWatch.open`: the ids [method judge_watch] wants to hear about.
     #[func]
-    fn open_watch(
+    pub(crate) fn open_watch(
         &mut self,
         mut watch: Gd<Object>,
         ids: PackedInt64Array,
@@ -556,7 +557,7 @@ impl GSSimSpawnWatch {
 
     /// `GSSpawnWatch.judge`: an `Array[GSSpawnVerdict]` for the rows the last open wanted.
     #[func]
-    fn judge_watch(
+    pub(crate) fn judge_watch(
         &mut self,
         mut watch: Gd<Object>,
         at: PackedVector3Array,

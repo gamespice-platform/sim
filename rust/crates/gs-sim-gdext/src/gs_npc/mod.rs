@@ -8,7 +8,7 @@ pub(crate) mod director;
 mod drive;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod paths;
-mod reach;
+pub(crate) mod reach;
 mod sense;
 #[cfg(feature = "npc_ai_think")]
 mod steps;
