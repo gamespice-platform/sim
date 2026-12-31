@@ -557,7 +557,7 @@ impl GSSimCopterMinds {
     /// The showdown's ground: its middle and then each pad's, and half the ring's side, where a
     /// pad begins and where its mouth is.
     #[func]
-    fn ground(&mut self, corners: PackedVector3Array, ring: PackedFloat64Array) {
+    pub(crate) fn ground(&mut self, corners: PackedVector3Array, ring: PackedFloat64Array) {
         crate::calls::hit("GSSimCopterMinds.ground");
         self.pads = corners.as_slice().iter().copied().map(v3).collect();
         self.ring = [0, 1, 2].map(|at| ring.get(at).unwrap_or(0.0));
@@ -585,7 +585,7 @@ impl GSSimCopterMinds {
     /// spray and the distance beyond which it holds.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn drive(
+    pub(crate) fn drive(
         &mut self,
         roster: AnyDictionary,
         sides: AnyDictionary,

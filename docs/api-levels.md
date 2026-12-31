@@ -638,3 +638,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 633 | Run first-person charge, scoped lighting and lens updates in Rust. |
 | 634 | Apply Hungario field changes, scatter slots and refill in Rust. |
 | 635 | Handle Zee room probes, weapon audio layers and shot tails in Rust. |
+| 636 | Run Smash Copter server simulation, crews, flight, platform loads and bots in Rust. |

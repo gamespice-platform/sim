@@ -268,7 +268,7 @@ impl GSSimMurderTick {
 
     /// Whether anybody's flashlight still waits for its start state; everybody's does when [param anew].
     #[func]
-    fn unlit(&self, players: AnyDictionary, anew: bool) -> bool {
+    pub(crate) fn unlit(&self, players: AnyDictionary, anew: bool) -> bool {
         crate::calls::hit("GSSimMurderTick.unlit");
         let mut found = false;
         for (_, mut player) in everyone(&players) {
@@ -282,7 +282,7 @@ impl GSSimMurderTick {
 
     /// Gives every waiting flashlight its start state.
     #[func]
-    fn light(&self, players: AnyDictionary, on: bool) {
+    pub(crate) fn light(&self, players: AnyDictionary, on: bool) {
         crate::calls::hit("GSSimMurderTick.light");
         for (_, mut player) in everyone(&players) {
             if !self.n.on(&player, &self.n.flashlight_ready) {

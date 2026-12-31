@@ -8,5 +8,5 @@ mod hand;
 mod minds;
 mod minds_run;
 mod roles;
-mod tick;
+pub(crate) mod tick;
 mod walk;

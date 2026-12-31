@@ -119,7 +119,7 @@ impl GSSimSides {
 
     /// Takes `delta` off every time left in `until`. Returns the keys that ran out, which leave the table.
     #[func]
-    fn run_out(&self, until: AnyDictionary, delta: f64) -> VarArray {
+    pub(crate) fn run_out(&self, until: AnyDictionary, delta: f64) -> VarArray {
         crate::calls::hit("GSSimSides.run_out");
         let rows: Vec<(Variant, f64)> = until
             .iter_shared()
@@ -170,7 +170,7 @@ impl GSSimSides {
     /// The players whose weapon ticks: one in hand, standing, not watching, and [param also] true when it names a
     /// property. Somebody a shot of this same tick kills is still in it, so the caller asks `is_alive` before each.
     #[func]
-    fn armed(&self, players: AnyDictionary, also: StringName) -> VarArray {
+    pub(crate) fn armed(&self, players: AnyDictionary, also: StringName) -> VarArray {
         crate::calls::hit("GSSimSides.armed");
         roster(players)
             .filter(|(_, p)| {
@@ -284,7 +284,7 @@ impl GSSimSides {
     /// none when that is negative.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn fly(
+    pub(crate) fn fly(
         &self,
         players: AnyDictionary,
         seats: AnyDictionary,

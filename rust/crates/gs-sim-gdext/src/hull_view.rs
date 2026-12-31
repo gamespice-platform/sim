@@ -465,7 +465,7 @@ impl GSSimHullView {
 
     /// Counts `missed` ticks the ring did not hold on `owner`.
     #[func(gd_self)]
-    fn count_miss(this: Gd<Self>, mut owner: Gd<RefCounted>, missed: i64) {
+    pub(crate) fn count_miss(this: Gd<Self>, mut owner: Gd<RefCounted>, missed: i64) {
         crate::calls::hit("GSSimHullView.count_miss");
         count_missed(&this, &mut owner, missed);
     }

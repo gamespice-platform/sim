@@ -134,7 +134,7 @@ impl GSSimArmedTurn {
     /// A tick of the guns of `shooters`, in order; one a shot of this tick has killed fires nothing. A shot meets
     /// `toys` within `mask` first. `asks` is whether the game answers `weapon_command_for` itself.
     #[func]
-    fn run(
+    pub(crate) fn run(
         &self,
         game: Gd<Object>,
         shooters: AnyArray,

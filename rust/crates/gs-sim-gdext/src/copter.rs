@@ -236,7 +236,7 @@ impl GSSimCopter {
     /// A player after its move: `ScPlayer._on_simulated` with the lift of the deck under it, or the ride on a machine.
     /// [param by_body] and [param decks] are the field's own.
     #[func]
-    fn carry(
+    pub(crate) fn carry(
         &self,
         mut player: Gd<Node3D>,
         mut state: Gd<Object>,
@@ -281,7 +281,7 @@ impl GSSimCopter {
     /// platforms ([param platforms] null) a player is only put where it moved to. A class with an `after_tick` or
     /// `_on_simulated` of its own is asked instead.
     #[func]
-    fn carry_all(&self, seated: AnyArray, due: PackedInt64Array, platforms: Variant) {
+    pub(crate) fn carry_all(&self, seated: AnyArray, due: PackedInt64Array, platforms: Variant) {
         crate::calls::hit("GSSimCopter.carry_all");
         let k = &self.k;
         let platforms = platforms.try_to::<Gd<Object>>().ok();
@@ -320,7 +320,14 @@ impl GSSimCopter {
 
     /// `_apply_wind`: a push on every loose prop, and on whoever is in the air.
     #[func]
-    fn blow(&self, props: AnyArray, players: AnyDictionary, push: Vector3, delta: f64, air: i64) {
+    pub(crate) fn blow(
+        &self,
+        props: AnyArray,
+        players: AnyDictionary,
+        push: Vector3,
+        delta: f64,
+        air: i64,
+    ) {
         crate::calls::hit("GSSimCopter.blow");
         let all = self.everybody(&players);
         let force = vec3(push);
@@ -350,7 +357,7 @@ impl GSSimCopter {
     /// `_load_platforms`' rows, in the order `ScPlatforms.load_all` takes them: the decks stood on, where, kilos
     /// and speed for each, then where each prop is and its kilos.
     #[func]
-    fn gather_loads(&self, players: AnyDictionary, props: AnyArray) -> VarArray {
+    pub(crate) fn gather_loads(&self, players: AnyDictionary, props: AnyArray) -> VarArray {
         crate::calls::hit("GSSimCopter.gather_loads");
         let k = &self.k;
         let all = self.everybody(&players);
@@ -396,7 +403,7 @@ impl GSSimCopter {
     /// the last. The script lands it and asks again from the next, so a landing is felt by the props after it.
     /// [param velocities] is the script's own memory of the last tick, written here.
     #[func]
-    fn landing(
+    pub(crate) fn landing(
         &mut self,
         props: AnyArray,
         from: i64,
@@ -438,7 +445,7 @@ impl GSSimCopter {
 
     /// Whom `_watch_falls` has to look at: the ids of the living that ride, or are at or under [param floor].
     #[func]
-    fn fallen(&self, players: AnyDictionary, floor: f64) -> VarArray {
+    pub(crate) fn fallen(&self, players: AnyDictionary, floor: f64) -> VarArray {
         crate::calls::hit("GSSimCopter.fallen");
         let all = self.everybody(&players);
         let mut ids = VarArray::new();
@@ -456,7 +463,7 @@ impl GSSimCopter {
 
     /// `_advance_toys`' rows: the living's feet, velocities, radii and heights.
     #[func]
-    fn walkers(&self, players: AnyDictionary) -> VarArray {
+    pub(crate) fn walkers(&self, players: AnyDictionary) -> VarArray {
         crate::calls::hit("GSSimCopter.walkers");
         let k = &self.k;
         let all = self.everybody(&players);
@@ -483,7 +490,7 @@ impl GSSimCopter {
 
     /// `_age_props`: every age in [param ages] [param delta] older; answers the ids at or past [param limit].
     #[func]
-    fn age(&self, mut ages: VarDictionary, delta: f64, limit: f64) -> PackedInt64Array {
+    pub(crate) fn age(&self, mut ages: VarDictionary, delta: f64, limit: f64) -> PackedInt64Array {
         crate::calls::hit("GSSimCopter.age");
         let mut expired = PackedInt64Array::new();
         for key in ages.keys_array().iter_shared() {
@@ -505,7 +512,7 @@ impl GSSimCopter {
     /// `ScAudio.present`: the decks whose lean just reached [param at] of [param collapse] and creak now.
     /// [param creaking] is the script's own memory, written here.
     #[func]
-    fn creaks(
+    pub(crate) fn creaks(
         &self,
         decks: AnyArray,
         mut creaking: VarDictionary,
@@ -544,7 +551,7 @@ impl GSSimCopter {
     /// A frame of the chopper's rotors, wound toward what the machine is doing; answers their speed.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn spin(
+    pub(crate) fn spin(
         &self,
         body: Gd<RigidBody3D>,
         main: Option<Gd<Node3D>>,

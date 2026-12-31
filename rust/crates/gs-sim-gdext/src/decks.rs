@@ -290,7 +290,7 @@ impl GSSimDecks {
 
     /// `load_all` for the game's platform field, whose decks and config are read here.
     #[func]
-    fn load_field(&self, field_of: Gd<Object>, rows: AnyArray) {
+    pub(crate) fn load_field(&self, field_of: Gd<Object>, rows: AnyArray) {
         crate::calls::hit("GSSimDecks.load_field");
         let k = &self.k;
         let (Some(decks), Some(config)) = (
@@ -311,7 +311,7 @@ impl GSSimDecks {
 
     /// `step_all` for the game's platform field, whose decks and config are read here.
     #[func]
-    fn step_field(&mut self, field_of: Gd<Object>, delta: f64) -> PackedInt32Array {
+    pub(crate) fn step_field(&mut self, field_of: Gd<Object>, delta: f64) -> PackedInt32Array {
         crate::calls::hit("GSSimDecks.step_field");
         let k = &self.k;
         let (Some(decks), Some(config)) = (
@@ -386,7 +386,7 @@ impl GSSimDecks {
 
     /// Reads `decks` for the stand-ins of this tick.
     #[func]
-    fn pull(&mut self, decks: AnyArray) {
+    pub(crate) fn pull(&mut self, decks: AnyArray) {
         crate::calls::hit("GSSimDecks.pull");
         self.held = self.read(&decks).map(|(_, rows)| rows).unwrap_or_default();
     }

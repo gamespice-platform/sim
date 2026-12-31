@@ -98,6 +98,10 @@ fn pace(k: &Keys, player: &Obj) -> f64 {
         .clamp(SLOWEST, 1.0)
 }
 
+pub(crate) fn crew_pace(player: &Obj) -> f64 {
+    KEYS.with(|k| pace(k, player))
+}
+
 fn number(value: &Variant) -> f64 {
     value.try_to::<f64>().unwrap_or(1.0)
 }
@@ -225,7 +229,13 @@ impl GSSimRosterStep {
     /// themselves (nobody riding does), at the aimed gun's pace; everybody asks to be carried after. `views` is four
     /// numbers a row from `behaviours` (peer to player behaviour), empty when that is null.
     #[func]
-    fn crew(&self, seated: AnyArray, ids: AnyArray, delta: f64, behaviours: Variant) -> VarArray {
+    pub(crate) fn crew(
+        &self,
+        seated: AnyArray,
+        ids: AnyArray,
+        delta: f64,
+        behaviours: Variant,
+    ) -> VarArray {
         crate::calls::hit("GSSimRosterStep.crew");
         let behaviours = behaviours.try_to::<AnyDictionary>().ok();
         KEYS.with(|k| {
@@ -237,6 +247,45 @@ impl GSSimRosterStep {
                 let (mut moves, mut scale) = (false, 1.0);
                 if let Some(mut player) = object(&player) {
                     let own = CREW.own(&player);
+                    #[cfg(all(
+                        feature = "brain",
+                        feature = "decks",
+                        feature = "volumes",
+                        feature = "motor",
+                        feature = "players",
+                        feature = "weapon",
+                        feature = "killview",
+                        feature = "events",
+                        feature = "present",
+                        feature = "hull_view",
+                        feature = "rank",
+                        feature = "doors",
+                        feature = "crowd"
+                    ))]
+                    if own & BEFORE == 0
+                        && CREW.extends(&player)
+                        && held::<Object>(&player, &k.sampler).is_some()
+                    {
+                        moves = crate::smash::walk::before(&player, delta);
+                    } else {
+                        moves = goes(k, &mut player, own & BEFORE != 0, delta)
+                            .unwrap_or_else(|| runs(&player) && !read::<bool>(&player, &k.riding));
+                    }
+                    #[cfg(not(all(
+                        feature = "brain",
+                        feature = "decks",
+                        feature = "volumes",
+                        feature = "motor",
+                        feature = "players",
+                        feature = "weapon",
+                        feature = "killview",
+                        feature = "events",
+                        feature = "present",
+                        feature = "hull_view",
+                        feature = "rank",
+                        feature = "doors",
+                        feature = "crowd"
+                    )))]
                     moves = goes(k, &mut player, own & BEFORE != 0, delta)
                         .unwrap_or_else(|| runs(&player) && !read::<bool>(&player, &k.riding));
                     scale = if own & PACE != 0 {

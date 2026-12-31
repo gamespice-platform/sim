@@ -122,7 +122,7 @@ impl GSSimRosterLanes {
 
     /// The hull view of the runs that follow: the arguments are `GSSimHullView.rewind`'s.
     #[func]
-    fn set_view(
+    pub(crate) fn set_view(
         &mut self,
         native: Gd<GSSimHullView>,
         bodies: AnyDictionary,
