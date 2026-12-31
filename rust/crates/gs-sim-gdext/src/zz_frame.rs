@@ -3,6 +3,7 @@
 //! (`_make_*`), each called only when its node is missing.
 
 use std::cell::Cell;
+mod arms;
 pub(crate) mod camera;
 mod carry;
 mod chest;
@@ -1078,7 +1079,7 @@ impl GSSimZzFrame {
 
     fn view_arms(&self, c: &mut Obj, camera: &Gd<Camera3D>, delta: f64, yaw: f32) {
         if node3d(c, "view_arms").is_none() {
-            c.call("_make_view_arms", &[]);
+            arms::make(c, self.s.shared_fit);
         }
         let (Some(mut arms), Some(mut pivot), Some(mut player)) = (
             node3d(c, "view_arms"),

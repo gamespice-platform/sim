@@ -119,6 +119,30 @@ fn regular(
 #[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
+    fn model_ready(&self, id: StringName, weapon: Option<Gd<Node3D>>, mut client: Obj) {
+        client.set("_held_grip", &Variant::nil());
+        let Some(mut item) = obj(&client, "_held_medieval") else {
+            return;
+        };
+        static ITEM: Stock = Stock::new("zz_held_grips.gd", &["hold"]);
+        if !ITEM.extends(&item) || ITEM.own(&item) != 0 {
+            item.call("hold", vslice![id, weapon]);
+        } else {
+            hold(&mut item, &id, weapon);
+        }
+    }
+
+    #[func]
+    fn medieval_grip(mut item: Obj, anchor: Gd<Node3D>) -> Option<Obj> {
+        medieval(&mut item, &anchor)
+    }
+
+    #[func]
+    fn hold_grip(mut item: Obj, id: StringName, weapon: Option<Gd<Node3D>>) {
+        hold(&mut item, &id, weapon);
+    }
+
+    #[func]
     fn hands_reached(
         &self,
         anchor: Gd<Node3D>,
@@ -138,4 +162,61 @@ impl GSSimZzFrame {
             .or_else(|| regular(&client, &anchor, point, fore, &pose));
         client.set("_held_grip", &made.to_variant());
     }
+}
+
+fn hold(item: &mut Obj, id: &StringName, weapon: Option<Gd<Node3D>>) {
+    item.set("_kind", &StringName::default().to_variant());
+    item.set("_made", &Variant::nil());
+    item.set("_weapon", &weapon.to_variant());
+    if weapon.is_none() {
+        return;
+    }
+    let Some(arms) = crate::zz_tick::global("ZzMedievalSharedArms")
+        .and_then(|s| s.try_cast::<godot::classes::Script>().ok())
+    else {
+        return;
+    };
+    let Some(mut table) = crate::zz_tick::global("ZzMedievalArtTable") else {
+        return;
+    };
+    let constants = arms.get_script_constant_map();
+    let Some(kind) = constants
+        .get("KINDS")
+        .and_then(|v| v.to::<VarDictionary>().get(id))
+        .and_then(|v| v.try_to::<StringName>().ok())
+    else {
+        return;
+    };
+    let one = constants
+        .get("ONE_HAND")
+        .is_some_and(|v| v.to::<Array<StringName>>().contains(id));
+    let row = table.call("row", vslice![id]).to::<VarDictionary>();
+    let align = row
+        .get("align")
+        .map_or(Vector3::ZERO, |v| v.to::<Vector3>());
+    let basis = Basis::from_euler(
+        godot::builtin::EulerOrder::YXZ,
+        Vector3::new(
+            align.x.to_radians(),
+            align.y.to_radians(),
+            align.z.to_radians(),
+        ),
+    );
+    let origin = row.get("grip").map_or(Vector3::ZERO, |v| v.to::<Vector3>());
+    let upright = Transform3D::new(basis, -origin).affine_inverse();
+    let mut support = if kind == "bow" || kind == "shield" {
+        Vector3::ZERO
+    } else if one {
+        Vector3::INF
+    } else {
+        row.get("offhand")
+            .map_or(Vector3::INF, |v| v.to::<Vector3>())
+    };
+    if kind == "haft" && support.is_finite() {
+        support = support.limit_length(Some(0.22));
+    }
+    item.set("_kind", &kind.to_variant());
+    item.set("_to_upright", &upright.to_variant());
+    item.set("_grip_point", &Vector3::ZERO.to_variant());
+    item.set("_support_point", &support.to_variant());
 }

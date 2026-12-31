@@ -1031,3 +1031,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1026 | Draw inventory and handle item dragging and actions in Rust. |
 | 1027 | Share native toy and door queries, player use checks and door poses between Hide and Seek and Murder Mystery. |
 | 1028 | Validate weapon fittings and synchronize Zombie Zone inventory natively. |
+| 1029 | Construct and bind Zombie Zone view arms and grips natively. |
