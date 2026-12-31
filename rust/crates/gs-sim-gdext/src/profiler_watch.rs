@@ -1,13 +1,17 @@
 //! `GSSimFrameWatch`: what gs-profiler does with each frame its hitch log measured. The numbers stay the script's own
-//! fields; its methods run only for a frame over the budget, a frame to keep whole, a new path or a freed viewport.
+//! fields; its only method that runs is the warning a frame over the budget is due.
 
 use godot::builtin::AnyDictionary;
 use godot::classes::{RenderingDevice, RenderingServer, ResourceLoader, Time};
 use godot::prelude::*;
 
 use crate::game_frame::{float, num, obj};
+use crate::port_gs_profiler::keep;
+use crate::port_gs_profiler::spikes::GSSimSpikeTally;
 
 type Obj = Gd<Object>;
+/// `GSProfiler.CAUSE_SHARE`.
+const CAUSE_SHARE: f64 = 0.25;
 const COSTS: &str = "res://addons/gs_core/profile/gs_frame_cost.gd";
 
 fn flag(of: &Obj, name: &str) -> bool {
@@ -62,7 +66,10 @@ impl GSSimFrameWatch {
         }
         let ms = rec.get("ms").map_or(0.0, |v| float(&v));
         if ms >= num(&config, "budget_ms") {
-            profiler.call("_on_spike", &[rec.to_variant()]);
+            let tally = obj(&profiler, "_spikes");
+            if let Some(tally) = tally.and_then(|v| v.try_cast::<GSSimSpikeTally>().ok()) {
+                GSSimSpikeTally::note(tally, &mut profiler, &config, &rec, CAUSE_SHARE);
+            }
         }
         // Asked again: a listener above may have stopped the recording.
         if !flag(&profiler, "_recording") {
@@ -142,31 +149,27 @@ impl GSSimFrameWatch {
         }
     }
 
-    /// Adds the frame to a `GSProfilerSession`: its log, its tree, and the script's own lists when the log asks.
-    fn record(mut session: Obj, rec: &VarDictionary, ticks: PackedInt64Array) {
-        let Some(mut log) = obj(&session, "_log") else {
+    /// Adds the frame to a `GSProfilerSession`: its log, its tree, and the frames it keeps when the log asks.
+    fn record(session: Obj, rec: &VarDictionary, ticks: PackedInt64Array) {
+        let log = obj(&session, "_log");
+        let log = log.and_then(|v| {
+            v.try_cast::<crate::profiler_frames::GSSimFrameLog>()
+                .ok()
+        });
+        let Some(mut log) = log else {
             return;
         };
         let ran = (ticks.len() / 2) as i64;
-        let flags = if let Ok(mut native) = log
-            .clone()
-            .try_cast::<crate::profiler_frames::GSSimFrameLog>()
-        {
-            native.bind_mut().add(rec.clone(), ran)
-        } else {
-            log.call("add", vslice![rec, ran])
-                .try_to::<i64>()
-                .unwrap_or_default()
-        };
+        let flags = log.bind_mut().add(rec.clone(), ran);
         let flat = match obj(&session, "tree") {
-            Some(tree) => Self::grow(tree, rec, ticks).to_variant(),
-            None => PackedInt64Array::new().to_variant(),
+            Some(tree) => Self::grow(tree, rec, ticks),
+            None => PackedInt64Array::new(),
         };
         if flags & 1 != 0 {
-            session.call("_add_timeline", &[rec.to_variant(), flat.clone()]);
+            keep::timeline(&session, &log, rec, &flat);
         }
         if flags & 2 != 0 {
-            session.call("_keep_worst", &[rec.to_variant(), ran.to_variant(), flat]);
+            keep::worst(&session, &mut log, rec, ran, &flat);
         }
     }
 
@@ -195,9 +198,7 @@ impl GSSimFrameWatch {
         let frames = int(&tree, "frames") + 1;
         tree.set("frames", &frames.to_variant());
         tree.set("_stale", &true.to_variant());
-        for (parent, key) in links {
-            tree.call("_name_node", &[parent.to_variant(), key.to_variant()]);
-        }
+        keep::name_nodes(&mut tree, links);
         flat
     }
 
@@ -250,7 +251,7 @@ impl GSSimFrameWatch {
             );
         }
         if gone {
-            gpu.call("forget_freed", &[]);
+            keep::forget_freed(&gpu);
         }
         let device = obj(&gpu, "_rd").and_then(|d| d.try_cast::<RenderingDevice>().ok());
         if let Some(device) = device {

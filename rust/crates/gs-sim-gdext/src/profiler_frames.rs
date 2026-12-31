@@ -10,22 +10,22 @@ use std::collections::BTreeMap;
 
 use crate::game_frame::float;
 
-const PHASES: [&str; 4] = ["physics", "script", "render", "wait"];
+pub(crate) const PHASES: [&str; 4] = ["physics", "script", "render", "wait"];
 /// The weight of the new frame in the watched averages.
 const WEIGHT: f64 = 0.1;
 /// A system that stopped reporting is dropped once its average is this small.
 const DROP_BELOW_MS: f64 = 0.005;
 
-fn number(of: &AnyDictionary, key: &str) -> f64 {
+pub(crate) fn number(of: &AnyDictionary, key: &str) -> f64 {
     of.get(key).map_or(0.0, |v| float(&v))
 }
 
-fn inner(of: &AnyDictionary, key: &str) -> Option<AnyDictionary> {
+pub(crate) fn inner(of: &AnyDictionary, key: &str) -> Option<AnyDictionary> {
     of.get(key)?.try_to::<AnyDictionary>().ok()
 }
 
 /// The {name: {...}} entries of `of`.
-fn rows(of: &AnyDictionary) -> Vec<(String, AnyDictionary)> {
+pub(crate) fn rows(of: &AnyDictionary) -> Vec<(String, AnyDictionary)> {
     let mut out = Vec::new();
     for key in of.keys_array().iter_shared() {
         let row = of.get(&key).unwrap_or_default();
@@ -307,7 +307,7 @@ impl GSSimFrameLog {
 
     /// Asks for every frame longer than [param ms].
     #[func]
-    fn keep_above(&mut self, ms: f64) {
+    pub(crate) fn keep_above(&mut self, ms: f64) {
         crate::calls::hit("GSSimFrameLog.keep_above");
         self.keep_above = ms;
     }
@@ -374,9 +374,7 @@ impl GSSimFrameLog {
     }
 
     /// The running average the last frame was compared with.
-    #[func]
-    fn average_before(&self) -> f64 {
-        crate::calls::hit("GSSimFrameLog.average_before");
+    pub(crate) fn average_before(&self) -> f64 {
         self.average_before
     }
 
@@ -399,14 +397,9 @@ impl GSSimFrameLog {
     }
 
     /// The last frame's value of every column.
-    #[func]
-    fn last_columns(&self) -> PackedFloat32Array {
-        crate::calls::hit("GSSimFrameLog.last_columns");
-        let mut out = PackedFloat32Array::new();
-        for column in &self.columns {
-            out.push(column.last().copied().unwrap_or_default());
-        }
-        out
+    pub(crate) fn last_columns(&self) -> Vec<f32> {
+        let last = |column: &Vec<f32>| column.last().copied().unwrap_or_default();
+        self.columns.iter().map(last).collect()
     }
 
     /// What counter [param at] gave each frame.
