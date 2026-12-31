@@ -181,7 +181,7 @@ fn case(io: &mut Obj, node: &mut Obj, name: &str, param: &GString, actor: &Varia
         let mut hit = false;
         for n in 1..=16 {
             let value = text(n);
-            if !value.is_empty() && value.to_string().to_lowercase() == target {
+            if value.len() != 0 && value.to_string().to_lowercase() == target {
                 output(
                     io,
                     node,
@@ -208,7 +208,7 @@ fn case(io: &mut Obj, node: &mut Obj, name: &str, param: &GString, actor: &Varia
     };
     if bag.is_empty() {
         for n in 1..=16 {
-            if !text(n).is_empty() {
+            if text(n).len() != 0 {
                 bag.push(&(n as i64).to_variant());
             }
         }
@@ -296,7 +296,7 @@ fn global(io: &mut Obj, node: &Obj, name: &str, param: &GString, actor: &Variant
 fn blend(io: &mut Obj, node: &mut Obj, value: f64, actor: &Variant) {
     let lo = key(node, "inmin").to_float();
     let max = key(node, "inmax");
-    let hi = if max.is_empty() { 1.0 } else { max.to_float() };
+    let hi = if max.len() == 0 { 1.0 } else { max.to_float() };
     let t = if (lo - hi).abs() < (lo.abs() * 0.00001).max(0.00001) {
         0.0
     } else {

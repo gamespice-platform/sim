@@ -1,5 +1,6 @@
 //! The common HUD cover check with a native path for animated down markers.
 mod animation;
+pub(crate) mod touch;
 use godot::classes::{Control, Engine, IControl};
 use godot::prelude::*;
 
@@ -101,6 +102,16 @@ pub struct GSSimHudPiece {
 
 #[godot_api]
 impl IControl for GSSimHudPiece {
+    fn input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let Ok(touch) = event.try_cast::<godot::classes::InputEventScreenTouch>() else {
+            return;
+        };
+        let mut widget = self.to_gd().upcast::<Control>();
+        if touch::BUTTONS.extends(&widget) {
+            let _free = self.base_mut();
+            touch::input(&mut widget, touch);
+        }
+    }
     fn process(&mut self, delta: f64) {
         let mut piece = self.to_gd().upcast::<Control>();
         let _free = self.base_mut();

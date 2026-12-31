@@ -502,7 +502,7 @@ fn take_touch(k: &Keys, sampler: &mut Obj, touch: &Gd<InputEventScreenTouch>) {
         .get(&k.ignore_fn)
         .try_to::<Callable>()
         .unwrap_or_else(|_| Callable::invalid());
-    if ignore.is_valid() && ignore.call(&[at.to_variant()]).booleanize() {
+    if ignore.is_valid() && crate::hud_piece::touch::contains(&ignore, at) {
         return;
     }
     let edge = read::<f64>(sampler, &k.screen_width) * read::<f64>(sampler, &k.move_zone);

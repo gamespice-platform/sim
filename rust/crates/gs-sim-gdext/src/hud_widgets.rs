@@ -1,6 +1,9 @@
 //! HUD value polling, the stat bar's eased fill and native game HUD frames.
+mod ballot;
+mod chat;
 mod crosshair;
 mod feed;
+mod stack;
 use crate::game_frame::{num, obj};
 use crate::net_glue::flag;
 use crate::stock::Stock;
@@ -194,8 +197,43 @@ pub struct GSSimHudNode {
 }
 #[godot_api]
 impl IControl for GSSimHudNode {
+    fn input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let mut widget = self.to_gd().upcast::<Control>();
+        let _free = self.base_mut();
+        if ballot::BALLOT.extends(&widget) {
+            ballot::input(&mut widget, event);
+        } else if chat::CHAT.extends(&widget) {
+            chat::input(&mut widget, event);
+        } else if !Engine::singleton().is_editor_hint() && stack::STACK.extends(&widget) {
+            stack::input(&mut widget, event);
+        }
+    }
+
+    fn unhandled_input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        if Engine::singleton().is_editor_hint() {
+            return;
+        }
+        let mut widget = self.to_gd().upcast::<Control>();
+        let _free = self.base_mut();
+        if chat::CHAT.extends(&widget) {
+            chat::unhandled(&mut widget, event);
+        } else if stack::STACK.extends(&widget) {
+            stack::unhandled(&mut widget, event);
+        }
+    }
+
     fn process(&mut self, _delta: f64) {
         let mut widget = self.to_gd().upcast::<Control>();
+        if ballot::BALLOT.extends(&widget) {
+            let _free = self.base_mut();
+            ballot::frame(&mut widget, _delta);
+            return;
+        }
+        if chat::CHAT.extends(&widget) {
+            let _free = self.base_mut();
+            chat::frame(&mut widget);
+            return;
+        }
         if feed::FEED.extends(&widget) {
             let _free = self.base_mut();
             if !Engine::singleton().is_editor_hint() {
