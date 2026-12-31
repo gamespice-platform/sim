@@ -344,6 +344,9 @@ pub(in crate::zz_small_ticks) fn impact(
         };
         hazard_damage(&mut shot.game, &player, amount, by, &kind.to_variant());
         if !down && !large {
+            #[cfg(all(feature = "figure", feature = "present"))]
+            crate::zz::hazards::hits::knock(&mut shot.game, &player.get("player_id"), at, 0., by);
+            #[cfg(not(all(feature = "figure", feature = "present")))]
             shot.game.call(
                 "knock_survivor",
                 vslice![player.get("player_id"), at, 0., by],

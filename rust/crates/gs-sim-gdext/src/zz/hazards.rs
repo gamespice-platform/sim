@@ -2,6 +2,7 @@
 //! `zz_grenades.gd`). The script keeps the entries and says what a thing does when it lands or goes off; the loops, the
 //! rays and the tests against the survivors are here.
 
+pub(crate) mod hits;
 use godot::builtin::AnyArray;
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
@@ -197,7 +198,10 @@ pub(crate) fn grenade_damage(
 
 static PHYS: Stock = Stock::new("zz_phys_props.gd", &["reached", "blast_in", "blast"]);
 static ZONES: Stock = Stock::new("gs_utility_zones.gd", &["detonate"]);
-static PLAYER: Stock = Stock::new("zz_player.gd", &["is_up", "is_pinned", "feet", "heal_real"]);
+static PLAYER: Stock = Stock::new(
+    "zz_player.gd",
+    &["is_up", "is_pinned", "feet", "heal_real", "is_alive"],
+);
 
 fn heal(player: &mut Obj, amount: f64) {
     if !PLAYER.extends(player) || PLAYER.own(player) & 9 != 0 {
@@ -366,32 +370,7 @@ pub(crate) fn explode(
                 &vdict! {"why"=>StringName::from("hazard")}.to_variant(),
             );
             crate::gs_combat::direct::apply(&mut combat, hit);
-            let up = if custom & 1 != 0 {
-                player.call("is_up", &[]).booleanize()
-            } else {
-                crate::zz_survivor::is_up(&player)
-            };
-            let pinned = if custom & 2 != 0 {
-                player.call("is_pinned", &[]).booleanize()
-            } else {
-                crate::zz_survivor::is_pinned(&player)
-            };
-            if up
-                && !pinned
-                && let Some(mut controller) = object(player.get("controller"))
-            {
-                let away = crate::zz_survivor::feet(&player) - at;
-                let sector = (away.x.atan2(-away.z) / std::f32::consts::FRAC_PI_4).round() as i64;
-                let index = if Vector2::new(away.x, away.z).length() < 0.001 {
-                    0
-                } else {
-                    sector.rem_euclid(8)
-                };
-                controller.call(
-                    "add_modifier",
-                    vslice![StringName::from(&format!("zz_knock_{index}"))],
-                );
-            }
+            hits::push(&mut player, at);
         }
     }
     blast(game, &mut phys, at, radius, amount, owner, &kind);
@@ -990,11 +969,9 @@ fn fly(
         if let Some(victim) = body.and_then(|radius| world.struck(from, to, radius)) {
             flying.remove(&id);
             if name == "rock" {
-                world
-                    .game
-                    .call("rock_hit", &[victim, to.to_variant(), amount, owner]);
+                hits::rock(&mut world.game, &victim, to, amount.to(), owner.to());
             } else {
-                world.game.call("goo_hit", &[victim, amount, owner.clone()]);
+                hits::goo(&mut world.game, &victim, amount.to(), owner.to());
                 let own = (-1.0).to_variant();
                 hazards.call(
                     "add",
