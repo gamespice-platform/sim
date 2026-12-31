@@ -197,7 +197,24 @@ pub(super) fn stock_encode(catalogue: &mut Obj, def: &Obj, fit: &mut Obj) -> i64
     code
 }
 
-fn fitting(class: &mut Obj, id: &Variant) -> Obj {
+pub(super) fn key(fit: &Obj) -> GString {
+    if !FIT.extends(fit) || FIT.own(fit) & 6 != 0 {
+        return fit.clone().call("key", &[]).to();
+    }
+    let mounted = fit.get("_fitted").to::<VarDictionary>();
+    let mut pairs: Vec<_> = mounted
+        .iter_shared()
+        .map(|(m, id)| (m.stringify().to_string(), id.stringify().to_string()))
+        .collect();
+    pairs.sort_by(|a, b| a.0.cmp(&b.0));
+    let parts: Vec<_> = pairs
+        .into_iter()
+        .map(|(mount, id)| format!("{mount}={id}"))
+        .collect();
+    GString::from(parts.join(",").as_str())
+}
+
+pub(super) fn fitting(class: &mut Obj, id: &Variant) -> Obj {
     let mut fit = class.call("new", &[]).to::<Obj>();
     fit.set("weapon_id", id);
     fit

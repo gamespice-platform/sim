@@ -505,3 +505,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 500 | Move attachment codecs, refits, trades and weapon state replication into Rust. |
 | 501 | Use native network behaviour reads, peer views and extrapolation. |
 | 502 | Move Wipeout network ticks, prediction and seat updates into Rust. |
+| 503 | Move world weapon animation, fitting updates, wake and reload timing into Rust. |

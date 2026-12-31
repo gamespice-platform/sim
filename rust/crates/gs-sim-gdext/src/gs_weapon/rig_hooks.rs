@@ -13,8 +13,6 @@ names!(Keys {
     _shown,
     _shown_fit,
     _fx_origin_known,
-    _empty_hand_shown,
-    _empty_hand_art,
     ads_rules,
     set_def_row,
     set_kick_params,
@@ -25,7 +23,6 @@ names!(Keys {
     stop_spin,
     play_equip,
     with_overrides,
-    has,
     id,
     params,
     tags,
@@ -60,6 +57,37 @@ pub(super) fn tell_sprint(rig: &Gd<Object>, on: &Variant) {
     });
 }
 
+static EMPTY: crate::stock::Stock = crate::stock::Stock::new(
+    "aw_weapon_rig.gd",
+    &["_empty_hand_shown", "_empty_hand_art"],
+);
+pub(super) fn empty_hand(rig: &mut Gd<Object>) -> bool {
+    if !EMPTY.extends(rig) || EMPTY.own(rig) & 1 != 0 {
+        return rig.call("_empty_hand_shown", &[]).booleanize();
+    }
+    rig.get("empty_hand_view").booleanize()
+        && rig
+            .get("arsenal")
+            .try_to::<Gd<Object>>()
+            .is_ok_and(|arsenal| !arsenal.get("_slots").to::<VarDictionary>().is_empty())
+}
+
+fn empty_art(rig: &mut Gd<Object>) -> Option<Gd<Object>> {
+    if !EMPTY.extends(rig) || EMPTY.own(rig) & 2 != 0 {
+        return rig.call("_empty_hand_art", &[]).try_to().ok();
+    }
+    let mut script = godot::tools::try_load::<godot::classes::Script>(
+        "res://addons/fc_weapons/art/aw_weapon_visual.gd",
+    )
+    .ok()?;
+    let mut art = script.call("new", &[]).try_to::<Gd<Object>>().ok()?;
+    let fists = StringName::from("fists").to_variant();
+    art.set("id", &fists);
+    art.set("pose", &fists);
+    art.set("aim_enabled", &false.to_variant());
+    Some(art)
+}
+
 /// The sprint carry over the hip hold by pose: offset in metres, then rotation in degrees.
 pub(crate) fn sprint_carry(pose: &str) -> (Vector3, Vector3) {
     let (offset, turn) = match pose {
@@ -79,6 +107,11 @@ pub struct GSSimRigHooks {}
 
 #[godot_api]
 impl GSSimRigHooks {
+    #[func]
+    fn show_fitting(mut rig: Gd<Object>, arsenal: Gd<Object>) {
+        super::aw_view::stock_fitting(&mut rig, &arsenal);
+    }
+
     /// `AwWeaponRig._show_sprint`.
     #[func]
     fn show_sprint(rig: Gd<Object>) {
@@ -143,8 +176,8 @@ impl GSSimRigHooks {
                 art = found.call(&k.with_overrides, &[own]).try_to().ok();
             }
             let mut view_art = art.clone();
-            if view_art.is_none() && rig.call(&k._empty_hand_shown, &[]).booleanize() {
-                view_art = rig.call(&k._empty_hand_art, &[]).try_to().ok();
+            if view_art.is_none() && empty_hand(&mut rig) {
+                view_art = empty_art(&mut rig);
             }
             if let Some(def) = def.as_ref()
                 && let Some(mut rules) = held::<Object>(&rig, &k.ads_rules)
@@ -169,11 +202,9 @@ impl GSSimRigHooks {
                 return;
             }
             if let Some(mut fx) = held::<Object>(&rig, &k._fx) {
-                let thrown = def.as_ref().is_some_and(|d| {
-                    d.get(&k.tags)
-                        .call(&k.has, &[k.thrown.to_variant()])
-                        .booleanize()
-                });
+                let thrown = def
+                    .as_ref()
+                    .is_some_and(|d| d.get(&k.tags).to::<Array<StringName>>().contains(&k.thrown));
                 let at = super::aw_view::listen(&mut rig);
                 fx.call(&k.play_equip, &[at, thrown.to_variant(), id.to_variant()]);
             }
@@ -182,11 +213,18 @@ impl GSSimRigHooks {
 
     /// Stops the spinning barrels and their sound.
     #[func]
-    fn stop_spin(rig: Gd<Object>) {
+    pub(super) fn stop_spin(rig: Gd<Object>) {
         crate::calls::hit("GSSimRigHooks.stop_spin");
         KEYS.with(|k| {
             if let Some(mut picture) = held::<Object>(&rig, &k._picture) {
-                picture.call(&k.spin_stop, &[]);
+                if let Ok(native) = picture
+                    .clone()
+                    .try_cast::<super::picture::GSSimRigPicture>()
+                {
+                    native.bind().spin_stop();
+                } else {
+                    picture.call(&k.spin_stop, &[]);
+                }
             }
             if let Some(mut fx) = held::<Object>(&rig, &k._fx) {
                 fx.call(&k.stop_spin, &[]);

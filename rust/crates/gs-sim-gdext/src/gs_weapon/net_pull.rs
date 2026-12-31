@@ -64,7 +64,6 @@ names!(Keys {
     on_switching,
     on_reloading,
     on_held,
-    on_fitted,
     on_fired,
     // snapshots in a row that disagreed with the owner's own fire mode
     fm_mismatch,
@@ -227,6 +226,11 @@ pub struct GSSimWeaponPull {}
 #[godot_api]
 impl GSSimWeaponPull {
     #[func]
+    fn show_attachment(mut world: Gd<Object>, code: i64) {
+        super::aw_view::stock_model_fitting(&mut world, code)
+    }
+
+    #[func]
     fn attachment_bits(mut catalogue: Gd<Object>, def: Gd<Object>) -> i64 {
         super::fitting::stock_bits(&mut catalogue, &def)
     }
@@ -337,13 +341,7 @@ impl GSSimWeaponPull {
                 }
                 if declares(&source, &k.net_fitted) {
                     let fitted = read::<i64>(&source, &k.net_fitted);
-                    if super::aw_view::world_owns(&model, 16)
-                        || (model.get("_fit_code").to::<i64>() != fitted
-                            && !model.get("attachments").is_nil()
-                            && !model.get("_id").to::<StringName>().is_empty())
-                    {
-                        model.call(&k.on_fitted, &vslice![fitted]);
-                    }
+                    super::aw_view::model_fitting(&mut model, fitted);
                 }
                 // One kick however many shots arrived in the snapshot: one per shot would put a burst's recoil into a
                 // single frame.

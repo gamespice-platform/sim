@@ -42,6 +42,7 @@ static RIG: Stock = Stock::new(
         "_weapon_shown",
         "_show_fitting",
         "_class_preset",
+        "_stop_spin",
     ],
 );
 static ZEE_RIG: Stock = Stock::new("zee_weapon_rig.gd", &["drive_view", "view_punch"]);
@@ -309,6 +310,51 @@ pub(super) fn weapon_shown(rig: &mut Obj, id: StringName, def: Option<Obj>) {
     }
 }
 
+pub(super) fn show_fitting(rig: &mut Obj, arsenal: &Obj) {
+    if !RIG.extends(rig) || RIG.own(rig) & 16 != 0 {
+        rig.call("_show_fitting", &[]);
+        return;
+    }
+    stock_fitting(rig, arsenal);
+}
+
+pub(super) fn stock_fitting(rig: &mut Obj, arsenal: &Obj) {
+    let mut world = rig.get("_world").try_to::<Obj>().ok();
+    if let Some(model) = world.as_mut() {
+        model.set("attachments", &arsenal.get("attachments"))
+    }
+    let slot = super::inventory::front(arsenal, arsenal.get("_current").to());
+    let fit = slot
+        .as_ref()
+        .and_then(|s| s.get("fitting").try_to::<Obj>().ok());
+    let key = fit.as_ref().map_or_else(GString::new, super::fitting::key);
+    if rig.get("_shown_fit") == key.to_variant() {
+        return;
+    }
+    rig.set("_shown_fit", &key.to_variant());
+    let fit = fit.or_else(|| {
+        let id = slot
+            .as_ref()
+            .map_or_else(StringName::default, super::inventory::slot_id);
+        let mut class = arsenal.get("_fitting_type").to::<Obj>();
+        Some(super::fitting::fitting(&mut class, &id.to_variant()))
+    });
+    if let Ok(mut view) = rig.get("_view").try_to::<Obj>() {
+        view.call("set_fitting", &vslice![fit]);
+    }
+    if let Some(mut model) = world {
+        model.call("set_fitting", &vslice![fit]);
+    }
+}
+
+pub(super) fn stop_spin(rig: &mut Obj) {
+    if RIG.extends(rig) && RIG.own(rig) & 64 == 0 {
+        super::rig_hooks::GSSimRigHooks::stop_spin(rig.clone());
+    } else {
+        rig.call("_stop_spin", &[]);
+    }
+}
+
 pub(super) fn listen(rig: &mut Obj) -> Variant {
     if !RIG.extends(rig) || RIG.own(rig) & 4 != 0 {
         return rig.call("_listen_at", &[]);
@@ -424,12 +470,75 @@ pub(super) fn switching(world: &mut Obj, on: bool) {
 }
 
 #[cfg(feature = "world_hold")]
+fn cycle_seconds(world: &mut Obj) -> f64 {
+    static CYCLE: Stock = Stock::new("aw_world_model.gd", &["_cycle_seconds"]);
+    if CYCLE.own(world) != 0 {
+        return world.call("_cycle_seconds", &[]).to();
+    }
+    let Some(def) = model_definition(world) else {
+        return 1.5;
+    };
+    let ticks = def.get("reload_ticks").to::<i64>();
+    if ticks <= 0 {
+        return 1.5;
+    }
+    let rate = def.get("authored_tick_rate").to::<i64>();
+    (ticks as f64 / if rate > 0 { rate as f64 } else { 64.0 }).clamp(0.4, 6.0)
+}
+
+fn model_definition(world: &Obj) -> Option<Obj> {
+    let id = world.get("_id").to::<StringName>();
+    if id.is_empty() {
+        return None;
+    }
+    let mut class = godot::tools::try_load::<godot::classes::GDScript>(
+        "res://addons/fc_weapons/content/aw_weapon_catalogue.gd",
+    )
+    .ok()?;
+    let mut cat = if class.get("def_cache").booleanize() {
+        class.get("_shared").try_to::<Obj>().ok()
+    } else {
+        None
+    }
+    .or_else(|| class.call("shared", &[]).try_to().ok())?;
+    super::inventory::catalogue_def(&mut cat, &id)
+}
+
+pub(super) fn model_fitting(world: &mut Obj, code: i64) {
+    if world_owns(world, 16) {
+        world.call("on_fitted", &vslice![code]);
+        return;
+    }
+    stock_model_fitting(world, code);
+}
+
+pub(super) fn stock_model_fitting(world: &mut Obj, code: i64) {
+    if world.get("_fit_code").to::<i64>() == code || world.get("_id").to::<StringName>().is_empty()
+    {
+        return;
+    }
+    let Ok(mut attachments) = world.get("attachments").try_to::<Obj>() else {
+        return;
+    };
+    world.set("_fit_code", &code.to_variant());
+    if let Some(def) = model_definition(world)
+        && super::fitting::bits(&mut attachments, &def) <= 32
+        && let Some(fit) = super::fitting::decode(&mut attachments, &def, code)
+    {
+        world.call("set_fitting", &vslice![fit]);
+    }
+}
+
+#[cfg(feature = "world_hold")]
 pub(super) fn reloading(world: &mut Obj, on: bool) {
     use crate::world_awake::GSSimWorldAwake;
+    let Ok(mut model) = world.clone().try_cast::<Node3D>() else {
+        return;
+    };
     let was = world.get("_reloading").booleanize();
     let owner = world.get("_awake_by").try_to::<Obj>().ok();
     if was && !on && owner.is_some() {
-        world.call("_pull_awake", &[]);
+        crate::aw_world_ticks::pull_awake(&mut model);
     }
     if was != on {
         let elapsed = world.get("_reload_time").to::<f64>();
@@ -442,7 +551,7 @@ pub(super) fn reloading(world: &mut Obj, on: bool) {
         }
         if on {
             world.set("_reload_time", &0.0f64.to_variant());
-            let period = world.call("_cycle_seconds", &[]);
+            let period = cycle_seconds(world).to_variant();
             world.set("_reload_period", &period);
             world.call("_detach_magazine", &[]);
             world.call("_open_sequence", &[]);
@@ -462,15 +571,15 @@ pub(super) fn reloading(world: &mut Obj, on: bool) {
                 world.get("_reload_period").to(),
             );
         } else {
-            world.call("_wake", &[]);
+            crate::aw_world_ticks::lost(&mut model);
         }
     }
     world.set("_reloading", &on.to_variant());
     if !world.get("_tick_wanted").booleanize() {
-        world.call("_run_stopped", &[]);
+        crate::aw_world_ticks::run_stopped(&mut model);
     }
     if !world.get("_awake_by").is_nil() {
-        world.call("_tell_parts", &[]);
+        crate::aw_world_ticks::tell_parts(&mut model);
     }
     carry(world);
 }

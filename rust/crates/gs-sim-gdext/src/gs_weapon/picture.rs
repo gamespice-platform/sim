@@ -41,7 +41,6 @@ names!(Keys {
     _charge_started,
     _weapon_shown,
     _show_fitting,
-    _stop_spin,
     // the models
     rig_told,
     _seq_ran,
@@ -175,7 +174,7 @@ impl GSSimRigPicture {
 
     /// The barrels stop dead, with no wind-down. True when they were turning.
     #[func]
-    fn spin_stop(&self) -> bool {
+    pub(super) fn spin_stop(&self) -> bool {
         crate::calls::hit("GSSimRigPicture.spin_stop");
         let mut spin = self.spin.get();
         let was = spin.stop();
@@ -250,7 +249,11 @@ impl GSSimRigPicture {
             ],
         ));
         if fitted != told.fitted {
-            rig.call(&k._show_fitting, &[]);
+            if aw {
+                aw_view::show_fitting(&mut rig, arsenal);
+            } else {
+                rig.call(&k._show_fitting, &[]);
+            }
         }
         if !read::<bool>(&rig, &k._fx_origin_known) {
             write(&mut rig, &k._fx_origin_known, true);
@@ -383,7 +386,7 @@ impl GSSimRigPicture {
         k: &Keys,
     ) {
         if !ready && self.spin.get().active() {
-            rig.call(&k._stop_spin, &[]);
+            aw_view::stop_spin(rig);
             return;
         }
         if let Some(part) = self.turn_barrels(want, SPIN_DT, k) {

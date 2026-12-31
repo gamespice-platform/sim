@@ -20,6 +20,10 @@ static MODEL: Stock = Stock::new(
         "_awake_rest",
         "_wake",
         "_clear_magazine",
+        "_pull_awake",
+        "_tell_parts",
+        "_run_stopped",
+        "_unpark",
     ],
 );
 names!(Keys {
@@ -86,15 +90,7 @@ impl GSSimAwWorldModelNode {
 
     #[func(gd_self)]
     fn _tell_parts(this: Gd<Self>) {
-        let model = this.upcast::<Node3D>();
-        KEYS.with(|k| {
-            let Ok(ticks) = model.get(&k.awake_by).try_to::<Ticker>() else {
-                return;
-            };
-            if let Some(mut awake) = core(&ticks) {
-                parts(&mut awake, &model, read(&model, &k.slot), k);
-            }
-        });
+        tell_parts_stock(&this.upcast());
     }
 
     #[func(gd_self)]
@@ -608,6 +604,66 @@ fn unrest(ticks: &Ticker, model: &mut Gun, k: &Keys) {
     } else {
         write(model, &k.parked, true);
     }
+}
+
+pub(crate) fn pull_awake(model: &mut Gun) {
+    if MODEL.own(model) & 128 != 0 {
+        model.call("_pull_awake", &[]);
+        return;
+    }
+    KEYS.with(|k| {
+        if let Ok(ticks) = model.get(&k.awake_by).try_to::<Ticker>()
+            && let Some(awake) = core(&ticks)
+        {
+            let slot = read(model, &k.slot);
+            pull(&awake, model, slot, false, k);
+        }
+    })
+}
+
+pub(crate) fn tell_parts(model: &mut Gun) {
+    if MODEL.own(model) & 256 != 0 {
+        model.call("_tell_parts", &[]);
+        return;
+    }
+    tell_parts_stock(model);
+}
+
+fn tell_parts_stock(model: &Gun) {
+    KEYS.with(|k| {
+        if let Ok(ticks) = model.get(&k.awake_by).try_to::<Ticker>()
+            && let Some(mut awake) = core(&ticks)
+        {
+            parts(&mut awake, model, read(model, &k.slot), k);
+        }
+    })
+}
+
+pub(crate) fn run_stopped(model: &mut Gun) {
+    if MODEL.own(model) & 512 != 0 {
+        model.call("_run_stopped", &[]);
+        return;
+    }
+    KEYS.with(|k| {
+        if read::<bool>(model, &k.wanted) || !runs_stopped(model, k) {
+            return;
+        }
+        if !read::<bool>(model, &k.central) {
+            model.set_process(true);
+            return;
+        }
+        if !read::<bool>(model, &k.parked) {
+            return;
+        }
+        if MODEL.own(model) & 1024 != 0 {
+            model.call("_unpark", &[]);
+            return;
+        }
+        write(model, &k.parked, false);
+        if let Some(ticks) = ticker(model) {
+            queue(&ticks, model, k)
+        }
+    })
 }
 
 fn wake(model: &mut Gun, k: &Keys) {

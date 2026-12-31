@@ -52,7 +52,11 @@ pub(crate) fn slot_id(slot: &Obj) -> StringName {
 
 pub(crate) fn definition(arsenal: &Obj, weapon: &StringName) -> Option<Obj> {
     let mut cat = arsenal.get("catalogue").try_to::<Obj>().ok()?;
-    if CATALOGUE.extends(&cat) && CATALOGUE.own(&cat) & 3 == 0 && cat.get("_indexed").booleanize() {
+    catalogue_def(&mut cat, weapon)
+}
+
+pub(super) fn catalogue_def(cat: &mut Obj, weapon: &StringName) -> Option<Obj> {
+    if CATALOGUE.extends(cat) && CATALOGUE.own(cat) & 3 == 0 && cat.get("_indexed").booleanize() {
         return cat
             .get("_by_id")
             .to::<VarDictionary>()
