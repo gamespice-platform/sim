@@ -143,7 +143,7 @@ pub(crate) fn feed_ui(io: &mut Gd<Object>, mut entity: Gd<Object>, buttons: VarD
     if !MAP_UI.extends(io)
         || MAP_UI.own(io) & 6 != 0
         || !BUTTONS.extends(&entity)
-        || BUTTONS.own(&entity) != 0
+        || BUTTONS.own(&entity) & 1 != 0
     {
         io.call("feed_ui", vslice![index, buttons]);
         return;
@@ -151,15 +151,36 @@ pub(crate) fn feed_ui(io: &mut Gd<Object>, mut entity: Gd<Object>, buttons: VarD
     if !flag(io, "authoritative") || !flag(&entity, "active") {
         return;
     }
+    feed_buttons(io, &mut entity, &buttons);
+    settle(io);
+}
+
+/// The stock `GSMapGameUi.feed`: what the holder's buttons fire this tick.
+fn feed_buttons(io: &mut Gd<Object>, entity: &mut Gd<Object>, buttons: &VarDictionary) {
+    if !flag(entity, "active") {
+        return;
+    }
+    let own = BUTTONS.own(entity);
     let keys = entity.get("keys").to::<VarDictionary>();
     let flags = keys
         .get("spawnflags")
         .and_then(|v| v.to_string().parse::<f64>().ok())
         .unwrap_or_default() as i64;
+    let has = |entity: &mut Gd<Object>, bit: i64| {
+        if own & 4 != 0 {
+            entity.call("has_spawnflag", vslice![bit]).booleanize()
+        } else {
+            flags & bit != 0
+        }
+    };
     let held = |key: &str| buttons.get(key).is_some_and(|v| v.booleanize());
     let player = entity.get("player");
-    if held("use") && flags & 128 != 0 || held("jump") && flags & 256 != 0 {
-        crate::map_actions::release(io, &mut entity);
+    if held("use") && has(entity, 128) || held("jump") && has(entity, 256) {
+        if own & 2 != 0 {
+            entity.call("release", vslice![io]);
+        } else {
+            crate::map_actions::release(io, entity);
+        }
     } else {
         let mut previous = entity.get("_held").to::<VarDictionary>();
         for (key, name) in [
@@ -178,7 +199,7 @@ pub(crate) fn feed_ui(io: &mut Gd<Object>, mut entity: Gd<Object>, buttons: VarD
             let prefix = if down { "Pressed" } else { "Unpressed" };
             crate::map_entities::output(
                 io,
-                &entity,
+                entity,
                 &format!("{prefix}{name}"),
                 player.clone(),
                 GString::new(),
@@ -193,7 +214,7 @@ pub(crate) fn feed_ui(io: &mut Gd<Object>, mut entity: Gd<Object>, buttons: VarD
             if value != old {
                 crate::map_entities::output(
                     io,
-                    &entity,
+                    entity,
                     name,
                     player.clone(),
                     value.to_variant().stringify(),
@@ -202,7 +223,6 @@ pub(crate) fn feed_ui(io: &mut Gd<Object>, mut entity: Gd<Object>, buttons: VarD
         }
         entity.set("_axes", &axes.to_variant());
     }
-    settle(io);
 }
 
 #[derive(GodotClass)]
@@ -211,6 +231,11 @@ pub(crate) struct GSSimMapIo {}
 
 #[godot_api]
 impl GSSimMapIo {
+    #[func]
+    fn feed(&self, mut io: Gd<Object>, mut entity: Gd<Object>, held: VarDictionary) {
+        feed_buttons(&mut io, &mut entity, &held);
+    }
+
     #[func]
     fn resolve(
         &self,
