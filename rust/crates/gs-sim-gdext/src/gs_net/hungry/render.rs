@@ -287,6 +287,23 @@ impl INode2D for GSSimHungryRenderer {
 #[godot_api]
 impl GSSimHungryRenderer {
     #[func(gd_self)]
+    fn forget(this: Gd<Self>, player_id: i64) {
+        let renderer = this.upcast::<Object>();
+        renderer
+            .get("_beacons")
+            .to::<VarDictionary>()
+            .remove(player_id);
+        if let Some(rider) = renderer
+            .get("_riders")
+            .to::<VarDictionary>()
+            .remove(player_id)
+            .and_then(|v| v.try_to::<Gd<Node>>().ok())
+            .filter(Gd::is_instance_valid)
+        {
+            rider.clone().queue_free();
+        }
+    }
+    #[func(gd_self)]
     fn present_beacons(this: Gd<Self>, delta: f64) -> i64 {
         beacons(&mut this.upcast(), delta)
     }

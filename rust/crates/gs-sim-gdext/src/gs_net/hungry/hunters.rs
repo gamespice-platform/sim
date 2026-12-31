@@ -154,6 +154,15 @@ fn removed(hunters: &mut Obj, npc: &Obj) {
     }
     hunters.emit_signal("hunter_changed", &[wire]);
 }
+pub(super) fn index(owner: &Obj, kind: &GString) -> i64 {
+    owner
+        .get("_wire_ids")
+        .to::<PackedStringArray>()
+        .as_slice()
+        .iter()
+        .position(|item| item == kind)
+        .map_or(-1, |i| i as i64)
+}
 pub(super) fn name(owner: &Obj, index: i64) -> StringName {
     let ids = owner.get("_wire_ids").to::<PackedStringArray>();
     ids.get(index as usize)

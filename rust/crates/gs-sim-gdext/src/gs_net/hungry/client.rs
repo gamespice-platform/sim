@@ -267,9 +267,9 @@ fn mass(client: &mut Obj) {
     };
     let gained = mass - previous;
     if added && asked(client, 8) {
-        presentation.call("on_split", &[]);
+        super::cues::sound(&mut presentation, "on_split", "split");
     } else if !added && gained <= -19.2 && asked(client, 16) {
-        presentation.call("on_eject", &[]);
+        super::cues::sound(&mut presentation, "on_eject", "eject");
     }
     if !added && gained >= 0.5 {
         let at = centre(&monster);
@@ -284,7 +284,7 @@ fn mass(client: &mut Obj) {
         }
     }
     if pickup {
-        presentation.call("on_pickup", &[]);
+        super::cues::sound(&mut presentation, "on_pickup", "pickup");
     }
 }
 fn frame(client: &mut Obj, delta: f64) {

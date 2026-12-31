@@ -487,12 +487,7 @@ impl GSSimHungryNet {
         title: GString,
         value: i64,
     ) {
-        let mut w = Writer::new();
-        w.write_varint(player_id);
-        write_text(&mut w, &id.to_string(), 40);
-        write_text(&mut w, &title.to_string(), 96);
-        w.write_varint(value.max(0));
-        broadcast(&this.upcast(), 16, &PackedByteArray::from(w.bytes));
+        progress(&this.upcast(), player_id, &id, &title, value);
     }
     #[func(gd_self)]
     fn broadcast_vote_cue(this: Gd<Self>, cue: StringName, seconds_left: i64, runoff: bool) {
@@ -509,6 +504,14 @@ impl GSSimHungryNet {
     }
 }
 
+pub(super) fn progress(bridge: &Obj, player_id: i64, id: &StringName, title: &GString, value: i64) {
+    let mut w = Writer::new();
+    w.write_varint(player_id);
+    write_text(&mut w, &id.to_string(), 40);
+    write_text(&mut w, &title.to_string(), 96);
+    w.write_varint(value.max(0));
+    broadcast(bridge, 16, &PackedByteArray::from(w.bytes));
+}
 pub(crate) fn send_chat(bridge: &Obj, peer_id: i64, wire: &VarDictionary) {
     let mut w = Writer::new();
     let field = |key: &str| wire.get(key).unwrap_or_default();

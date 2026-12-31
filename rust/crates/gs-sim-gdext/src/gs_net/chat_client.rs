@@ -212,7 +212,7 @@ fn insert(client: &mut Obj, message: Obj, backlog: bool) -> bool {
     client.emit_signal("message_received", vslice![message, channel]);
     true
 }
-fn read(client: &mut Obj, wire: VarDictionary, backlog: bool) -> Option<(Obj, bool)> {
+pub(super) fn read(client: &mut Obj, wire: VarDictionary, backlog: bool) -> Option<(Obj, bool)> {
     if wire.contains_key("p") && !wire.contains_key("m") {
         if CLIENT.own(client) & 1 != 0 {
             client.call("apply_policy", vslice![wire]);
