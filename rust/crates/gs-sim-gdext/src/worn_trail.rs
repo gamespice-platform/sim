@@ -1,6 +1,7 @@
 //! `GSSimWornTrail`: the ribbon one player wears (`gs_sim_present::worn`), for gs-trail's 3D and 2D emitters. It owns
 //! the points, their times and the clock, and reads the emitter's trail, config, figure and camera itself.
 
+mod client;
 use crate::names::{held, names, read};
 use crate::ribbons::{Surface, rgba, v};
 use godot::classes::mesh::PrimitiveType;
@@ -35,10 +36,15 @@ fn capped(value: f64, most: f64) -> f64 {
 
 /// World units per metre of a 2D emitter: its figure's `trail_units()` when it has one, else its own `units`.
 fn units_of(k: &Keys, emitter: &Gd<Node2D>) -> f64 {
+    static RIDER: crate::stock::Stock =
+        crate::stock::Stock::new("hungry_rider.gd", &["trail_units"]);
     let figure = emitter
         .get_parent()
         .filter(|figure| figure.has_method(&k.trail_units));
     let units = match figure {
+        Some(figure) if RIDER.extends(&figure) && RIDER.own(&figure) == 0 => {
+            Some(crate::game_frame::num(figure.upcast_ref(), "scale_radius") * 2.)
+        }
         Some(mut figure) => figure.call(&k.trail_units, &[]).try_to_relaxed().ok(),
         None => emitter.get(&k.units).try_to_relaxed().ok(),
     };
@@ -287,6 +293,11 @@ pub struct GSSimTrail2DNode {
 }
 #[godot_api]
 impl INode2D for GSSimTrail2DNode {
+    fn draw(&mut self) {
+        let node = self.to_gd().upcast::<Node2D>();
+        let _free = self.base_mut();
+        client::draw(node);
+    }
     fn process(&mut self, delta: f64) {
         let node = self.to_gd().upcast::<Node2D>();
         let _free = self.base_mut();
