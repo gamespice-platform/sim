@@ -956,6 +956,11 @@ impl GSSimNetPackets {
             if crate::smash::net::events::dispatch(&handler, &message) {
                 return;
             }
+            if crate::gs_net::game_runtime::layers::dispatch(&handler, &message)
+                || crate::gs_net::game_runtime::workbench::dispatch(&handler, &message)
+            {
+                return;
+            }
             if crate::gs_net::game_runtime::avatar::dispatch(&handler, &message) {
                 return;
             }

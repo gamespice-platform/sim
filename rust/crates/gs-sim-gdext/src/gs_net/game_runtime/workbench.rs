@@ -427,6 +427,14 @@ pub struct GSSimWorkbenchClient {}
 #[godot_api]
 impl GSSimWorkbenchClient {
     #[func(gd_self)]
+    fn _on_message(this: Gd<Self>, message: Obj) {
+        client_message(&mut this.upcast(), &message);
+    }
+    #[func(gd_self)]
+    fn handle_message(this: Gd<Self>, m: Obj) {
+        client_message(&mut this.upcast(), &m);
+    }
+    #[func(gd_self)]
     fn request(this: Gd<Self>, req: VarDictionary) -> i64 {
         request(&mut this.upcast(), req)
     }
@@ -451,6 +459,14 @@ pub struct GSSimWorkbenchRemote {}
 #[godot_api]
 impl GSSimWorkbenchRemote {
     #[func(gd_self)]
+    fn _on_message(this: Gd<Self>, message: Obj) {
+        server_message(&mut this.upcast(), &message);
+    }
+    #[func(gd_self)]
+    fn handle_message(this: Gd<Self>, m: Obj) {
+        server_message(&mut this.upcast(), &m);
+    }
+    #[func(gd_self)]
     fn poll(this: Gd<Self>) {
         sweep(&mut this.upcast());
     }
@@ -464,4 +480,101 @@ impl GSSimWorkbenchRemote {
     fn _send(this: Gd<Self>, out: Obj, peer: i64) {
         issue(&mut this.upcast(), out, peer);
     }
+}
+
+fn client_message(host: &mut Obj, m: &Obj) {
+    let text = m.get("text").to::<GString>();
+    match number(m, "kind") {
+        3 => {
+            let was = host.get("allowed").booleanize();
+            let allowed = m.get("allowed").booleanize();
+            host.set("allowed", &allowed.to_variant());
+            host.set(
+                "owner",
+                &(allowed && text.to_string() == "owner").to_variant(),
+            );
+            if !allowed {
+                host.get("_queue").call("clear", &[]);
+            }
+            let flags = if allowed {
+                m.get("flags").call("split", vslice![",", false])
+            } else {
+                PackedStringArray::new().to_variant()
+            };
+            host.set("flags", &flags);
+            if was != allowed {
+                host.emit_signal("access_changed", &[allowed.to_variant()]);
+            }
+        }
+        2 => {
+            let parsed = godot::classes::Json::parse_string(&text);
+            let Ok(row) = parsed.try_to::<VarDictionary>() else {
+                return;
+            };
+            let seq = m.get("seq");
+            host.emit_signal("replied", &[seq.clone(), parsed]);
+            if !row.get("ok").is_some_and(|v| v.booleanize()) {
+                let why = row
+                    .get("error")
+                    .and_then(|v| v.try_to::<VarDictionary>().ok())
+                    .and_then(|d| d.get("message"))
+                    .unwrap_or_else(|| "refused".to_variant());
+                host.emit_signal("refused", &[seq, why.stringify().to_variant()]);
+            }
+        }
+        _ => {}
+    }
+}
+fn server_message(host: &mut Obj, m: &Obj) {
+    let peer = number(m, "sender_peer_id");
+    if peer <= 0 {
+        return;
+    }
+    let text = m.get("text");
+    match number(m, "kind") {
+        0 => {
+            if host.get("owner_proof").booleanize() && text.booleanize() {
+                host.call("_claim", vslice![peer, text]);
+            }
+            if REMOTE.own(host) & 2 != 0 {
+                host.call("_tell_access", vslice![peer]);
+            } else {
+                let flags = host.call("flags_text", vslice![peer]).to::<GString>();
+                access(host, peer, flags);
+            }
+        }
+        1 => {
+            let result = host.call("_serve_request", vslice![peer, text]);
+            host.call("_reply", vslice![peer, m.get("seq"), result]);
+        }
+        _ => {}
+    }
+}
+pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
+    static HOST: Stock = Stock::new(
+        "gs_game_workbench_remote.gd",
+        &["_on_message", "handle_message"],
+    );
+    static VIEW: Stock = Stock::new(
+        "gs_game_workbench_remote_client.gd",
+        &["_on_message", "handle_message"],
+    );
+    let (Some(mut host), Some(method), Ok(message)) = (
+        handler.object(),
+        handler.method_name(),
+        message.try_to::<Obj>(),
+    ) else {
+        return false;
+    };
+    if method != "_on_message" {
+        return false;
+    }
+    if stock(&HOST, &host, 3) {
+        server_message(&mut host, &message);
+    } else if stock(&VIEW, &host, 3) {
+        client_message(&mut host, &message);
+    } else {
+        return false;
+    }
+    true
 }

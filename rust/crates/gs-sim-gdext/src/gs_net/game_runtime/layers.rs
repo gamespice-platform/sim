@@ -10,7 +10,17 @@ static PIPE: Stock = Stock::new(
 );
 static LAYERS: Stock = Stock::new(
     "gs_game_map_layers.gd",
-    &["_flush", "_drop_gone", "_announce"],
+    &[
+        "_flush",
+        "_drop_gone",
+        "_announce",
+        "_on_message",
+        "_serve",
+        "_follow",
+        "_send",
+        "_forget",
+        "_want",
+    ],
 );
 static DOCUMENT: Stock = Stock::new("gs_game_map_layer.gd", &["to_dict"]);
 const DOC: i64 = 3;
@@ -286,11 +296,15 @@ fn flush(host: &mut Obj) {
     if net.get("is_server").booleanize() {
         let seq = number(host, "_rev") + 1;
         host.set("_rev", &seq.to_variant());
-        host.call("_drop_gone", &[]);
+        if LAYERS.own(host) & 2 != 0 {
+            host.call("_drop_gone", &[]);
+        } else {
+            drop_gone(host);
+        }
         let viewers = peers(host, "_viewers");
         if whole {
             for peer in viewers {
-                host.call("_announce", vslice![peer]);
+                announce(host, peer);
             }
         } else if !viewers.is_empty() {
             let payload = encode(vdict! {"ops"=>dirty.values_array()}, false);
@@ -377,7 +391,320 @@ impl INode for GSSimGameMapLayers {
 #[godot_api]
 impl GSSimGameMapLayers {
     #[func(gd_self)]
+    fn _send(this: Gd<Self>, peer: i64, m: Obj) {
+        push_stock(&mut this.upcast(), peer, m);
+    }
+    #[func(gd_self)]
+    fn _drop_gone(this: Gd<Self>) {
+        drop_gone(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _forget(this: Gd<Self>, peer: i64) {
+        forget_stock(&mut this.upcast(), peer);
+    }
+    #[func(gd_self)]
+    fn _announce(this: Gd<Self>, peer: i64) {
+        announce_stock(&mut this.upcast(), peer);
+    }
+    #[func(gd_self)]
+    fn _serve(this: Gd<Self>, m: Obj) {
+        serve(&mut this.upcast(), &m);
+    }
+    #[func(gd_self)]
+    fn _follow(this: Gd<Self>, m: Obj) {
+        follow(&mut this.upcast(), &m);
+    }
+    #[func(gd_self)]
+    fn _want(this: Gd<Self>) {
+        want_stock(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _on_message(this: Gd<Self>, message: Obj) {
+        receive(&mut this.upcast(), &message);
+    }
+    #[func(gd_self)]
     fn _flush(this: Gd<Self>) {
         flush(&mut this.upcast());
     }
+}
+
+fn push_stock(host: &mut Obj, peer: i64, message: Obj) {
+    if let Some(mut pipe) = field(host, "_pipe") {
+        if stock(&PIPE, &pipe, 1) {
+            push(&pipe, peer, message);
+        } else {
+            pipe.call("push", vslice![peer, message]);
+        }
+    }
+    host.clone().cast::<Node>().set_process(true);
+}
+fn transmit(host: &mut Obj, peer: i64, message: Obj) {
+    if LAYERS.own(host) & 64 != 0 {
+        host.call("_send", vslice![peer, message]);
+    } else {
+        push_stock(host, peer, message);
+    }
+}
+fn frame(host: &Obj, kind: i64) -> Option<Obj> {
+    let mut message = field(host, "_layer_type")?
+        .call("new", &[])
+        .try_to::<Obj>()
+        .ok()?;
+    message.set("kind", &kind.to_variant());
+    Some(message)
+}
+fn announce(host: &mut Obj, peer: i64) {
+    if LAYERS.own(host) & 4 != 0 {
+        host.call("_announce", vslice![peer]);
+    } else {
+        announce_stock(host, peer);
+    }
+}
+fn announce_stock(host: &mut Obj, peer: i64) {
+    let (Some(mut layer), Some(mut message)) = (field(host, "layer"), frame(host, 1)) else {
+        return;
+    };
+    let seq = number(host, "_rev");
+    if number(host, "_text_rev") != seq {
+        let text = if layer.call("is_empty", &[]).booleanize() {
+            GString::new()
+        } else {
+            Json::stringify(&doc(&mut layer).to_variant())
+        };
+        host.set("_text", &text.to_variant());
+        host.set("_text_rev", &seq.to_variant());
+    }
+    let text = host.get("_text").to::<GString>();
+    message.set("seq", &seq.to_variant());
+    message.set("map", &layer.get("map_id"));
+    message.set("size", &(text.to_string().len() as i64).to_variant());
+    let hash = if text.is_empty() {
+        GString::new().to_variant()
+    } else {
+        text.to_variant().call("sha256_text", &[])
+    };
+    message.set("hash", &hash);
+    transmit(host, peer, message);
+}
+fn forget(host: &mut Obj, peer: i64) {
+    if LAYERS.own(host) & 128 != 0 {
+        host.call("_forget", vslice![peer]);
+    } else {
+        forget_stock(host, peer);
+    }
+}
+fn forget_stock(host: &mut Obj, peer: i64) {
+    map(host, "_viewers").remove(peer);
+    map(host, "_owed").remove(peer);
+    let Some(mut pipe) = field(host, "_pipe") else {
+        return;
+    };
+    if stock(&PIPE, &pipe, 16) {
+        map(&pipe, "_out").remove(peer);
+        let mut incoming = map(&pipe, "_in");
+        for kind in [DOC, OPS, EDIT, PUT] {
+            incoming.remove(&key(peer, kind));
+        }
+    } else {
+        pipe.call("forget", vslice![peer]);
+    }
+}
+fn drop_gone(host: &mut Obj) {
+    let Some(net) = field(host, "_net") else {
+        return;
+    };
+    let live = net.get("_peers");
+    for peer in peers(host, "_viewers") {
+        if !live.call("has", &[peer.to_variant()]).booleanize() {
+            forget(host, peer);
+        }
+    }
+}
+fn want_stock(host: &mut Obj) {
+    host.set("_synced", &false.to_variant());
+    map(host, "_dirty").clear();
+    host.set("_whole", &false.to_variant());
+    if let Some(message) = frame(host, 2) {
+        transmit(host, 0, message);
+    }
+}
+fn want(host: &mut Obj) {
+    if LAYERS.own(host) & 256 != 0 {
+        host.call("_want", &[]);
+    } else {
+        want_stock(host);
+    }
+}
+fn incoming(host: &Obj, message: &Obj) -> PackedByteArray {
+    let Some(mut pipe) = field(host, "_pipe") else {
+        return PackedByteArray::new();
+    };
+    static READ: Stock = Stock::new("gs_game_map_layer_pipe.gd", &["take"]);
+    if stock(&READ, &pipe, 1) {
+        take(&pipe, message)
+    } else {
+        pipe.call("take", vslice![message]).to()
+    }
+}
+fn flush_now(host: &mut Obj) {
+    if LAYERS.own(host) & 1 != 0 {
+        host.call("_flush", &[]);
+    } else {
+        flush(host);
+    }
+}
+fn serve(host: &mut Obj, message: &Obj) {
+    let peer = number(message, "sender_peer_id");
+    let kind = number(message, "kind");
+    let seq = number(message, "seq");
+    match kind {
+        0 => {
+            forget(host, peer);
+            flush_now(host);
+            map(host, "_viewers").set(peer, true);
+            announce(host, peer);
+        }
+        2 if map(host, "_viewers").contains_key(peer) => {
+            flush_now(host);
+            map(host, "_owed").set(peer, true);
+            host.clone().cast::<Node>().set_process(true);
+        }
+        EDIT | PUT | 7 => {
+            let save = kind == 7;
+            let op = if save { "save" } else { "set" };
+            if !host.call("_may", vslice![peer, op]).booleanize() {
+                if save || number(message, "offset") == 0 {
+                    let Some(mut result) = field(host, "_layer_result") else {
+                        return;
+                    };
+                    let why = if save {
+                        "you may not save this map"
+                    } else {
+                        "you may not edit this map"
+                    };
+                    let denied = crate::net_glue::fail(&mut result, &"forbidden".to_variant(), why);
+                    host.call("_answer", vslice![peer, seq, denied]);
+                }
+                return;
+            }
+            if save {
+                let written = host.call("save", &[]);
+                host.call("_answer", vslice![peer, seq, written, "saved"]);
+            } else {
+                let body = incoming(host, message);
+                if !body.is_empty() {
+                    let edited = host.call("_edit_from", vslice![peer, message, body]);
+                    host.call("_answer", vslice![peer, seq, edited]);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+fn follow(host: &mut Obj, message: &Obj) {
+    let seq = number(message, "seq");
+    match number(message, "kind") {
+        1 => {
+            host.set("_announced", &message.to_variant());
+            map(host, "_unacked").clear();
+            host.call("_take_announced", &[]);
+        }
+        DOC => {
+            let body = incoming(host, message);
+            if body.is_empty() {
+                return;
+            }
+            host.set("_wanted", &(-1i64).to_variant());
+            let (Some(announced), Some(layer), Some(mut wire)) = (
+                field(host, "_announced"),
+                field(host, "layer"),
+                field(host, "_wire_doc"),
+            ) else {
+                return;
+            };
+            if announced.get("map") != message.get("map") {
+                return;
+            }
+            let decoded = wire.call(
+                "decode_text",
+                vslice![body, "map layer", layer.get("max_bytes")],
+            );
+            if !crate::net_glue::prop(&decoded, "ok").booleanize() {
+                return;
+            }
+            let text = crate::net_glue::prop(&decoded, "value");
+            if seq == number(&announced, "seq") {
+                let hash = announced.get("hash");
+                if text.call("sha256_text", &[]) != hash {
+                    return;
+                }
+                host.call("_cache_put", vslice![hash, text]);
+            }
+            host.call("_replace", vslice![message.get("map"), text, seq]);
+        }
+        OPS => {
+            let body = incoming(host, message);
+            if !body.is_empty() && host.get("_synced").booleanize() {
+                host.call("_follow_ops", vslice![message, body]);
+            }
+        }
+        8 => {
+            let mut pending = map(host, "_unacked");
+            for (key, value) in pending
+                .keys_array()
+                .iter_shared()
+                .map(|key| {
+                    let value = pending.at(&key);
+                    (key, value)
+                })
+                .collect::<Vec<_>>()
+            {
+                if value.to::<i64>() <= seq {
+                    pending.remove(&key);
+                }
+            }
+            let text = message.get("text");
+            if message.get("ok").booleanize() {
+                if text == "saved".to_variant()
+                    && let Some(layer) = field(host, "layer")
+                {
+                    host.emit_signal("saved", &[layer.get("map_id")]);
+                }
+            } else {
+                host.emit_signal("refused", &[text]);
+                want(host);
+            }
+        }
+        _ => {}
+    }
+}
+fn receive(host: &mut Obj, message: &Obj) {
+    let Some(net) = field(host, "_net") else {
+        return;
+    };
+    if net.get("is_server").booleanize() {
+        if LAYERS.own(host) & 16 != 0 {
+            host.call("_serve", vslice![message]);
+        } else {
+            serve(host, message);
+        }
+    } else if LAYERS.own(host) & 32 != 0 {
+        host.call("_follow", vslice![message]);
+    } else {
+        follow(host, message);
+    }
+}
+pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
+    let (Some(mut host), Some(method), Ok(message)) = (
+        handler.object(),
+        handler.method_name(),
+        message.try_to::<Obj>(),
+    ) else {
+        return false;
+    };
+    if method != "_on_message" || !stock(&LAYERS, &host, 8) {
+        return false;
+    }
+    receive(&mut host, &message);
+    true
 }
