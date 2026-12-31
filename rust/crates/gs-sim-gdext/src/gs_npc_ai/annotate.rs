@@ -5,6 +5,8 @@ use godot::{
     classes::{AStar3D, NavigationMesh, Time},
     prelude::*,
 };
+mod border;
+mod cover;
 type Obj = Gd<Object>;
 const PHASES: [&str; 10] = [
     "polygons",
@@ -23,6 +25,12 @@ static ANNOTATOR: Stock = Stock::new(
     &[
         "_step_polygons",
         "_step_edges",
+        "_step_border",
+        "_step_watchers",
+        "_step_spots",
+        "_step_pick",
+        "_step_routes",
+        "_step_chokepoints",
         "_add_triangle",
         "_add_border",
         "_cache_triangle",
@@ -314,6 +322,12 @@ fn slice(job: &mut Obj) -> bool {
     match int(job, "_phase") {
         0 => polygons(job),
         1 => edges(job),
+        2 => border::classify(job),
+        4 => cover::watchers(job),
+        5 => border::spots(job),
+        6 => cover::pick(job),
+        7 => cover::routes(job),
+        8 => cover::chokes(job),
         _ => return false,
     }
     true
@@ -330,7 +344,7 @@ pub(crate) fn step(job: &mut Obj) -> bool {
         || HOOKS.own(job) != 0
         || int(job, "state") != 1
         || job.get("cancel_requested").booleanize()
-        || int(job, "_phase") > 1
+        || !matches!(int(job, "_phase"), 0..=2 | 4..=8)
     {
         return job.call("step", &[]).booleanize();
     }
@@ -363,6 +377,34 @@ impl GSSimNpcAiAnnotator {
     #[func]
     fn polygons(mut job: Obj) {
         polygons(&mut job)
+    }
+    #[func]
+    fn border(mut job: Obj) {
+        border::classify(&mut job);
+    }
+    #[func]
+    fn keep_link(mut job: Obj, from: Vector3, to: Vector3) -> bool {
+        border::worthwhile(&mut job, from, to)
+    }
+    #[func]
+    fn watchers(mut job: Obj) {
+        cover::watchers(&mut job);
+    }
+    #[func]
+    fn pick(mut job: Obj) {
+        cover::pick(&mut job);
+    }
+    #[func]
+    fn routes(mut job: Obj) {
+        cover::routes(&mut job);
+    }
+    #[func]
+    fn chokes(mut job: Obj) {
+        cover::chokes(&mut job);
+    }
+    #[func]
+    fn spots(mut job: Obj) {
+        border::spots(&mut job);
     }
     #[func]
     fn edges(mut job: Obj) {
