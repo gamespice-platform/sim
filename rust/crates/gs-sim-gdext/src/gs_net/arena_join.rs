@@ -101,14 +101,18 @@ pub(super) fn register(bridge: &mut Obj, player: &Obj, owner: i64, id: i64) -> b
     let Some(identity) = build(bridge, player, owner) else {
         return false;
     };
+    register_body(bridge, identity, id)
+        .is_some_and(|r| r.try_to::<Obj>().is_ok_and(|v| flag(&v, "ok")))
+}
+pub(super) fn register_body(bridge: &Obj, identity: Obj, id: i64) -> Option<Variant> {
     let Some(net) = obj(bridge, "net") else {
-        return false;
+        return None;
     };
     let Some(mut registry) = obj(&net, "registry") else {
-        return false;
+        return None;
     };
     let Some(clock) = obj(&net, "clock") else {
-        return false;
+        return None;
     };
     let tick = whole(&clock, "tick");
     let config = net.get("config");
@@ -117,7 +121,7 @@ pub(super) fn register(bridge: &mut Obj, player: &Obj, owner: i64, id: i64) -> b
     } else {
         super::registry::register(&mut registry, Some(identity), id, tick, &config)
     };
-    result.try_to::<Obj>().is_ok_and(|v| flag(&v, "ok"))
+    Some(result)
 }
 pub(super) fn style(bridge: &mut Obj, index: i64) -> StringName {
     if stock(bridge).own(bridge) & 4 != 0 {

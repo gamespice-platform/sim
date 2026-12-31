@@ -94,8 +94,43 @@ pub(super) fn receive(kind: i64, r: &mut Reader, game: &Obj) {
     }
 }
 
+pub(super) fn snapshot(host: &Obj, peer: i64, layer: Option<Obj>) {
+    let Some(mut drops) = layer.and_then(|layer| obj(&layer, "drops")) else {
+        return;
+    };
+    let Some(bridge) = obj(host, "_bridge") else {
+        return;
+    };
+    static DROPS: crate::stock::Stock =
+        crate::stock::Stock::new("gs_weapon_drops.gd", &["snapshot"]);
+    let rows = if DROPS.extends(&drops) && DROPS.own(&drops) == 0 {
+        crate::weapon_ticks::mirror::snapshot(&mut drops)
+    } else {
+        drops.call("snapshot", &[]).to::<Array<VarDictionary>>()
+    };
+    for row in rows.iter_shared() {
+        super::tell(
+            &bridge,
+            peer,
+            26,
+            &body(
+                &row.at("state").to(),
+                row.at("id").to(),
+                row.at("at").to(),
+                Vector3::ZERO,
+                row.at("life").to(),
+                row.at("rest").booleanize(),
+            ),
+        );
+    }
+}
 #[godot_api]
 impl GSSimPlaylotWeaponNet {
+    #[func(gd_self)]
+    fn send_snapshot(this: Gd<Self>, peer_id: i64, layer: Option<Obj>) {
+        snapshot(&this.upcast(), peer_id, layer)
+    }
+
     #[func(gd_self)]
     fn _on_dropped(
         this: Gd<Self>,

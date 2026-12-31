@@ -357,7 +357,7 @@ pub(super) fn request(
             if let Some(avatar) = avatar(bridge, r)
                 && join::player(game, key).is_some()
             {
-                bridge.call("dress", vslice![id, avatar]);
+                super::scene::dress(bridge, id, &avatar);
             }
         }
         7 => {

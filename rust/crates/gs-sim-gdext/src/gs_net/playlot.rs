@@ -170,6 +170,7 @@ mod joins;
 mod props;
 #[path = "playlot/requests.rs"]
 mod requests;
+mod scene;
 pub(crate) fn drop_weapon(bridge: &Obj) {
     requests::arm(bridge, 7, StringName::new(), "");
 }

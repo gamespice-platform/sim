@@ -76,14 +76,12 @@ fn spawn(bridge: Obj, prop: Obj, npc: bool) {
     let (Some(mut registry), Some(clock)) = (obj(&net, "registry"), obj(&net, "clock")) else {
         return;
     };
-    let result = registry.call(
-        "register",
-        &[
-            identity.to_variant(),
-            0i64.to_variant(),
-            clock.get("tick"),
-            net.get("config"),
-        ],
+    let result = crate::gs_net::registry::register(
+        &mut registry,
+        Some(identity.clone()),
+        0,
+        whole(&clock, "tick"),
+        &net.get("config"),
     );
     if !crate::net_glue::prop(&result, "ok").booleanize() {
         godot_warn!(
@@ -161,7 +159,7 @@ pub(super) fn receive(bridge: &mut Obj, kind: i64, r: &mut Reader) {
         info.set("position", pos(r));
         info.set("ok", !r.exhausted);
         if !r.exhausted {
-            bridge.call("_apply_prop", &[info.to_variant()]);
+            super::scene::apply_prop(bridge, &info);
         }
         return;
     }

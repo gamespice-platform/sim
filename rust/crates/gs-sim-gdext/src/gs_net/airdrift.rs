@@ -556,6 +556,7 @@ impl GSSimAirdriftNet {
 #[path = "airdrift/events.rs"]
 pub(crate) mod events;
 mod joins;
+mod scene;
 mod timers;
 #[path = "airdrift/weapons.rs"]
 mod weapons;

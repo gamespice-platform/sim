@@ -39,6 +39,42 @@ pub(super) fn key(id: i64) -> Variant {
     StringName::from(format!("u{id}").as_str()).to_variant()
 }
 
+pub(super) fn launch(serial: i64, spawn: &Obj, owner: &Variant, sticks: bool) -> PackedByteArray {
+    let mut w = Writer::new();
+    w.write_bits(0, 2);
+    w.write_varint(serial);
+    write_text(&mut w, &spawn.get("id").stringify().to_string(), 64);
+    write_text(&mut w, &owner.stringify().to_string(), 64);
+    put(&mut w, spawn.get("origin").try_to().unwrap_or_default());
+    let velocity = spawn
+        .get("velocity")
+        .try_to::<Vector3>()
+        .unwrap_or_default();
+    for value in [velocity.x, velocity.y, velocity.z] {
+        w.write_float32(f64::from(value));
+    }
+    for field in ["gravity_scale", "radius", "splash_radius"] {
+        w.write_float32(crate::game_frame::num(spawn, field));
+    }
+    for field in ["fuse_ticks", "life_ticks"] {
+        w.write_varint(whole(spawn, field).max(0));
+    }
+    w.write_bits(i64::from(sticks), 1);
+    PackedByteArray::from(w.bytes)
+}
+pub(super) fn clock(state: &VarDictionary) -> PackedByteArray {
+    let mut w = Writer::new();
+    w.write_bits(
+        i64::from(state.get("has_clock").is_some_and(|v| v.booleanize())),
+        1,
+    );
+    w.write_varint(int(&state.get("seconds_left").unwrap_or_default()).max(0));
+    w.write_bits(
+        i64::from(state.get("running").is_some_and(|v| v.booleanize())),
+        1,
+    );
+    PackedByteArray::from(w.bytes)
+}
 fn projectile(bridge: &Obj, game: &Obj, r: &mut Reader) {
     let Some(mut shots) = obj(game, "projectiles") else {
         return;
@@ -327,27 +363,13 @@ impl GSSimPlaylotNet {
         let Some(spawn) = obj(&flying, "spawn") else {
             return;
         };
-        let mut w = Writer::new();
-        w.write_bits(0, 2);
-        w.write_varint(whole(&flying, "serial"));
-        write_text(&mut w, &spawn.get("id").stringify().to_string(), 64);
-        write_text(&mut w, &flying.get("owner_id").stringify().to_string(), 64);
-        put(&mut w, spawn.get("origin").try_to().unwrap_or_default());
-        let velocity = spawn
-            .get("velocity")
-            .try_to::<Vector3>()
-            .unwrap_or_default();
-        for value in [velocity.x, velocity.y, velocity.z] {
-            w.write_float32(f64::from(value));
-        }
-        for field in ["gravity_scale", "radius", "splash_radius"] {
-            w.write_float32(crate::game_frame::num(&spawn, field));
-        }
-        for field in ["fuse_ticks", "life_ticks"] {
-            w.write_varint(whole(&spawn, field).max(0));
-        }
-        w.write_bits(i64::from(flag(&flying, "sticks")), 1);
-        broadcast(&this.upcast(), 19, &PackedByteArray::from(w.bytes));
+        let body = launch(
+            whole(&flying, "serial"),
+            &spawn,
+            &flying.get("owner_id"),
+            flag(&flying, "sticks"),
+        );
+        broadcast(&this.upcast(), 19, &body);
     }
 
     #[func(gd_self)]
@@ -586,16 +608,6 @@ impl GSSimPlaylotNet {
 
     #[func(gd_self)]
     fn broadcast_clock(this: Gd<Self>, state: VarDictionary) {
-        let mut w = Writer::new();
-        w.write_bits(
-            i64::from(state.get("has_clock").is_some_and(|v| v.booleanize())),
-            1,
-        );
-        w.write_varint(int(&state.get("seconds_left").unwrap_or_default()).max(0));
-        w.write_bits(
-            i64::from(state.get("running").is_some_and(|v| v.booleanize())),
-            1,
-        );
-        broadcast(&this.upcast(), 17, &PackedByteArray::from(w.bytes));
+        broadcast(&this.upcast(), 17, &clock(&state));
     }
 }

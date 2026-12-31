@@ -1018,3 +1018,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1013 | Measure frame phases, sample network traffic and draw the net stat overlay in Rust. |
 | 1014 | Move Zombie Zone camera placement, spectator controls, hands and flinches into Rust. |
 | 1015 | Bind gloves, repair weights and fit arms to the grip in Rust. |
+| 1016 | Deliver arena world, hunter, prop and toy state through native network routes. |

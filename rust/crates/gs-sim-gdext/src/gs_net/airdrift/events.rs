@@ -124,13 +124,13 @@ pub(super) fn receive(mut bridge: Obj, kind: i64, r: &mut Reader) -> bool {
             info.set("position", Vector3::new(x, y, z));
             info.set("ok", !r.exhausted);
             if !r.exhausted {
-                bridge.call("_mirror_hunter", &[info.to_variant()]);
+                super::scene::hunter(&mut bridge, &info);
             }
         }
         12 => {
             let id = r.read_varint();
             if !r.exhausted {
-                bridge.call("_drop_hunter_mirror", &[id.to_variant()]);
+                super::scene::drop_hunter(&mut bridge, id);
             }
         }
         16 => {

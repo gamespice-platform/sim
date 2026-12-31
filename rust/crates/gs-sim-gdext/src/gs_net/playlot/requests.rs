@@ -10,7 +10,7 @@ use gs_sim_snapshot::{Reader, Writer};
 
 pub(super) fn receive(mut bridge: Obj, peer: i64, kind: i64, r: &mut Reader) {
     if kind == 0 {
-        bridge.call("_admit", &[peer.to_variant()]);
+        super::scene::admit(&mut bridge, peer);
         return;
     }
     let session = int(&bridge

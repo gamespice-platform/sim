@@ -42,7 +42,7 @@ fn claim(bridge: &mut Obj) {
     let peer = owner(bridge, whole(bridge, "local_player_id"));
     join::claim(bridge, peer);
 }
-fn speed(game: &Obj) -> Vector3 {
+pub(super) fn speed(game: &Obj) -> Vector3 {
     obj(game, "config").map_or(Vector3::new(7., 1.15, 20.), |c| {
         Vector3::new(
             c.get("move_speed").to::<f64>() as f32,
@@ -107,7 +107,7 @@ fn hello(bridge: &mut Obj, game: &mut Obj, r: &mut Reader) {
     claim(bridge);
     bridge.emit_signal("hello_received", vslice![id]);
 }
-fn join_body(bridge: &mut Obj, id: i64) -> PackedByteArray {
+pub(super) fn join_body(bridge: &mut Obj, id: i64) -> PackedByteArray {
     if BASE.own(bridge) != 0 {
         return bridge.call("_join_body", vslice![id]).to();
     }
@@ -278,10 +278,7 @@ pub(super) fn event(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reader)
                 ids.push(r.read_varint());
             }
             if !r.exhausted {
-                bridge.call(
-                    "_apply_toys",
-                    vslice![vdict! {"map_id"=>level,"ids"=>ids,"ok"=>true}],
-                );
+                super::scene::toys(bridge, level, ids);
             }
         }
         25 => {

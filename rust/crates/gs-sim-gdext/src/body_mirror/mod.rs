@@ -669,7 +669,7 @@ impl GSSimBodyMirror {
 
     /// The mirror of net id `id` is built: every rope of `nets` (id -> behaviour) tied to it finds its end.
     #[func]
-    fn peer_came(&self, nets: AnyDictionary, id: i64) {
+    pub(crate) fn peer_came(&self, nets: AnyDictionary, id: i64) {
         crate::calls::hit("GSSimBodyMirror.peer_came");
         for (_, net) in nets.iter_shared() {
             let Ok(net) = net.try_to::<Gd<Object>>() else {

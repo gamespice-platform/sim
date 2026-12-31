@@ -104,14 +104,12 @@ fn spawn(bridge: &Obj, npc: Obj) {
     let (Some(mut registry), Some(clock)) = (obj(&net, "registry"), obj(&net, "clock")) else {
         return;
     };
-    let registered = registry.call(
-        "register",
-        &[
-            identity.to_variant(),
-            0i64.to_variant(),
-            clock.get("tick"),
-            net.get("config"),
-        ],
+    let registered = crate::gs_net::registry::register(
+        &mut registry,
+        Some(identity.clone()),
+        0,
+        whole(&clock, "tick"),
+        &net.get("config"),
     );
     if !crate::net_glue::prop(&registered, "ok").booleanize() {
         godot_warn!(
