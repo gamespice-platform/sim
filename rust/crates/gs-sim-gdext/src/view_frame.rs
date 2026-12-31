@@ -51,6 +51,12 @@ static VIEW: Stock = Stock::new(
         "lens_move_share",
         "_wall_exclude",
         "_place_hands",
+        "_scope_ocular",
+        "scope_lens_scale",
+        "scope_clear",
+        "aim_fov_scale",
+        "scope_offset",
+        "scope_ocular_points",
     ],
 );
 const ADVANCE_WALL: u32 = 1;
@@ -75,6 +81,12 @@ const AIM_FRACTION: u32 = 1 << 18;
 const LENS_SHARE: u32 = 1 << 19;
 const EXCLUDE: u32 = 1 << 20;
 const PLACE_HANDS: u32 = 1 << 21;
+const OCULAR: u32 = 1 << 22;
+const LENS_SCALE: u32 = 1 << 23;
+const CLEAR: u32 = 1 << 24;
+const AIM_ZOOM: u32 = 1 << 25;
+const OFFSET: u32 = 1 << 26;
+const POINTS: u32 = 1 << 27;
 
 /// `AwViewModel.ScopeMode.LENS`: the scope is a lens in its ocular, not a full-screen picture.
 const LENS: f64 = 1.0;
@@ -377,7 +389,11 @@ impl Look {
     /// The view's ocular, described again by the script only when the style is another one.
     fn ocular(&self) -> AnyArray {
         if self.ocular_moved() {
-            self.ask("_scope_ocular");
+            if self.own & OCULAR != 0 {
+                self.ask("_scope_ocular");
+            } else {
+                crate::gs_weapon::view_hooks::ocular(&mut self.view.clone());
+            }
         }
         read_array(&self.view, &self.k.ocular_memo)
     }
@@ -1059,6 +1075,80 @@ fn look_at(view: &Obj) -> Option<Look> {
     let frame = native(view)?;
     let view = view.clone().try_cast::<Node3D>().ok()?;
     Some(Look::new(&frame, &view))
+}
+
+pub(crate) struct Scope {
+    pub(crate) shown: f64,
+    pub(crate) style: Variant,
+    pub(crate) zoom: f64,
+    pub(crate) scale: f64,
+    pub(crate) clear: f64,
+    pub(crate) points: Option<[Vector3; 2]>,
+    pub(crate) offset: Vector2,
+}
+
+pub(crate) fn scope(view: &Obj, arena: bool) -> Option<Scope> {
+    if !VIEW.extends(view) {
+        return None;
+    }
+    let look = look_at(view)?;
+    let shown = look.fraction();
+    let style = if look.own & STYLE != 0 {
+        look.ask("scope_style")
+    } else {
+        crate::gs_weapon::view_hooks::stock_style(&mut look.view.clone()).to_variant()
+    };
+    let zoom = if look.own & AIM_ZOOM != 0 {
+        float(&look.ask("aim_fov_scale"))
+    } else {
+        look.aim_zoom()
+    };
+    let scale = if look.own & LENS_SCALE != 0 {
+        float(&look.ask("scope_lens_scale"))
+    } else if !look.has_scope() {
+        1.0
+    } else {
+        lerp(look.numbers().lens_min, 1.0, ease(look.aim()))
+    };
+    let walk = num(view, "scope_walk_speed");
+    let clear = if look.own & CLEAR != 0 {
+        float(&look.ask("scope_clear"))
+    } else if !look.has_scope() || walk <= 0.0 {
+        0.0
+    } else {
+        num(view, "scope_walk_clear") * smoothstep(0.3, walk, num(view, "_speed"))
+    };
+    let points = if !arena {
+        None
+    } else if look.own & POINTS != 0 {
+        look.ask("scope_ocular_points")
+            .try_to::<AnyDictionary>()
+            .ok()
+            .and_then(|d| {
+                Some([
+                    d.get(&"centre".to_variant())?.to(),
+                    d.get(&"edge".to_variant())?.to(),
+                ])
+            })
+    } else {
+        ocular_points(&look, &look.view)
+    };
+    let offset = if !arena || points.is_some() {
+        Vector2::ZERO
+    } else if look.own & OFFSET != 0 {
+        look.ask("scope_offset").to()
+    } else {
+        obj(view, "_pose").map_or(Vector2::ZERO, crate::pose_frame::scope_offset)
+    };
+    Some(Scope {
+        shown,
+        style,
+        zoom,
+        scale,
+        clear,
+        points,
+        offset,
+    })
 }
 
 /// How a view model's sight changes the eye this frame.

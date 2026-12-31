@@ -41,6 +41,11 @@ impl GSSimScopeLens {
         }
     }
 
+    #[func]
+    fn follow_arena(overlay: Gd<Control>, view: Gd<Object>) {
+        arena(overlay, view)
+    }
+
     /// Takes the scope's look from [param view] for this frame. A weapon with its scope down, or none, costs three reads.
     #[func(gd_self)]
     fn follow(_this: Gd<Self>, overlay: Gd<Control>, view: Gd<Object>) {
@@ -49,9 +54,70 @@ impl GSSimScopeLens {
     }
 }
 
-fn follow(mut overlay: Gd<Object>, mut view: Gd<Object>) {
-    let shown = view.call("scope_fraction", &[]);
+struct Readings {
+    style: Variant,
+    shown: Variant,
+    clear: Variant,
+    scale: Variant,
+    zoom: Variant,
+    points: Option<[Vector3; 2]>,
+    offset: Vector2,
+}
+
+fn read(view: &mut Gd<Object>, arena: bool) -> Readings {
+    #[cfg(all(feature = "world_hold", feature = "net_history"))]
+    if let Some(scope) = crate::view_frame::scope(view, arena) {
+        return Readings {
+            style: scope.style,
+            shown: scope.shown.to_variant(),
+            clear: scope.clear.to_variant(),
+            scale: scope.scale.to_variant(),
+            zoom: scope.zoom.to_variant(),
+            points: scope.points,
+            offset: scope.offset,
+        };
+    }
     let style = view.call("scope_style", &[]);
+    let shown = view.call("scope_fraction", &[]);
+    let clear = if view.has_method("scope_clear") {
+        view.call("scope_clear", &[])
+    } else {
+        0.0.to_variant()
+    };
+    let scale = view.call("scope_lens_scale", &[]);
+    let zoom = view.call("aim_fov_scale", &[]);
+    let points = if arena && view.has_method("scope_ocular_points") {
+        let row = crate::any_dict::element(&view.call("scope_ocular_points", &[]));
+        row.get("centre")
+            .zip(row.get("edge"))
+            .map(|(centre, edge)| [centre.to(), edge.to()])
+    } else {
+        None
+    };
+    let offset = if arena && points.is_none() && view.has_method("scope_offset") {
+        view.call("scope_offset", &[]).to()
+    } else {
+        Vector2::ZERO
+    };
+    Readings {
+        style,
+        shown,
+        clear,
+        scale,
+        zoom,
+        points,
+        offset,
+    }
+}
+
+fn follow(mut overlay: Gd<Object>, mut view: Gd<Object>) {
+    let row = read(&mut view, false);
+    apply(&mut overlay, &view, &row)
+}
+
+fn apply(overlay: &mut Gd<Object>, view: &Gd<Object>, row: &Readings) {
+    let style = &row.style;
+    let shown = &row.shown;
     let id = view.instance_id().to_i64().to_variant();
     let every_frame = overlay.get("_style_every_frame").booleanize();
     // An older view model has no `scope_mode`: the overlay's own stands.
@@ -59,32 +125,27 @@ fn follow(mut overlay: Gd<Object>, mut view: Gd<Object>) {
     if !mode.is_nil() {
         overlay.set("mode", &mode);
     }
-    if float(&shown) <= 0.0
-        && num(&overlay, "fraction") <= 0.0
+    if float(shown) <= 0.0
+        && num(overlay, "fraction") <= 0.0
         && !every_frame
         && overlay.get("_rest_view") == id
-        && is_same(&style, &overlay.get("_rest_style"))
+        && is_same(style, &overlay.get("_rest_style"))
     {
         return;
     }
     overlay.set("_rest_view", &id);
-    overlay.set("_rest_style", &style);
-    overlay.set("fraction", &shown);
-    overlay.set("lens_scale", &view.call("scope_lens_scale", &[]));
-    let clear = if view.has_method("scope_clear") {
-        view.call("scope_clear", &[])
-    } else {
-        0.0.to_variant()
-    };
-    overlay.set("clear", &clear);
-    overlay.set("lens_zoom", &view.call("aim_fov_scale", &[]));
+    overlay.set("_rest_style", style);
+    overlay.set("fraction", shown);
+    overlay.set("lens_scale", &row.scale);
+    overlay.set("clear", &row.clear);
+    overlay.set("lens_zoom", &row.zoom);
     let hash = i64::from(style.hash_u32()).to_variant();
     if hash == overlay.get("_style_hash") && !every_frame {
         return;
     }
     overlay.set("_style_hash", &hash);
     let mut followed = false;
-    for (key, value) in crate::any_dict::element(&style).iter_shared() {
+    for (key, value) in crate::any_dict::element(style).iter_shared() {
         if key.get_type() != VariantType::STRING {
             continue;
         }
@@ -93,6 +154,105 @@ fn follow(mut overlay: Gd<Object>, mut view: Gd<Object>) {
         followed |= FOLLOWED.contains(&name.as_str());
     }
     overlay.set("_style_every_frame", &followed.to_variant());
+}
+
+fn arena(mut overlay: Gd<Control>, mut view: Gd<Object>) {
+    let row = read(&mut view, true);
+    let id = view.instance_id().to_i64().to_variant();
+    let style = crate::any_dict::element(&row.style);
+    if overlay.get("_down_view") == id
+        && is_same(&row.style, &overlay.get("_down_style"))
+        && !style.contains_key("mode")
+        && f(&overlay, "fraction") <= 0.0
+        && float(&row.shown) <= 0.0
+    {
+        let mode = view.get("scope_mode");
+        if !mode.is_nil() {
+            overlay.set("mode", &mode)
+        }
+        return;
+    }
+    overlay.set("_down_view", &id);
+    overlay.set("_down_style", &row.style);
+    let hash = i64::from(row.style.hash_u32()).to_variant();
+    if overlay.get("_own_style_hash") != hash {
+        overlay.set("_own_style_hash", &hash);
+        let mut own = overlay.get("_own_style").to::<VarDictionary>();
+        for key in style.keys_array().iter_shared() {
+            if let Ok(name) = key.try_to::<GString>()
+                && !own.contains_key(&key)
+            {
+                let value = overlay.get(&StringName::from(&name));
+                if !value.is_nil() {
+                    own.set(&key, value)
+                }
+            }
+        }
+        for (key, value) in own.iter_shared() {
+            overlay.set(&StringName::from(&key.stringify()), &value);
+        }
+    }
+    apply(&mut overlay.clone().upcast(), &view, &row);
+    overlay.set(
+        "_body_view",
+        &row.points.as_ref().map(|_| view.clone()).to_variant(),
+    );
+    let clear = overlay.get("clear");
+    overlay.set("_shade_clear", &clear);
+    if row.points.is_some() {
+        overlay.set("clear", &0.0f64.to_variant())
+    }
+    let size = overlay.get_size();
+    let fraction = f(&overlay, "fraction");
+    if let Ok(camera) = overlay.get("_source").try_to::<Gd<Camera3D>>()
+        && size.y > 0.0
+    {
+        let share = f64::from(size.x.min(size.y) / size.y)
+            * f(&overlay, "lens_circle")
+            * f(&overlay, "lens_scale");
+        let share = if fraction > 0.0 {
+            row.points
+                .and_then(|points| radius(&camera, &overlay, points))
+                .map_or(share, |r| 2.0 * r / f64::from(size.y))
+        } else {
+            share
+        };
+        let fov = f64::from(camera.get_fov());
+        let zoom = if fov <= 0.0 || fov >= 179.0 {
+            float(&row.zoom)
+        } else {
+            let half = (fov.to_radians() * 0.5).tan() * float(&row.zoom) * share;
+            (2.0 * half.atan()).to_degrees() / fov
+        };
+        overlay.set("lens_zoom", &zoom.to_variant())
+    }
+    if row.points.is_some() && fraction > 0.0 {
+        overlay.queue_redraw()
+    }
+    let old = overlay.get("motion").to::<Vector2>();
+    if !row.offset.is_equal_approx(old) {
+        overlay.set("motion", &row.offset.to_variant());
+        overlay.queue_redraw()
+    }
+}
+
+fn radius(camera: &Gd<Camera3D>, overlay: &Gd<Control>, points: [Vector3; 2]) -> Option<f64> {
+    if !camera.is_inside_tree() || camera.is_position_behind(points[0]) {
+        return None;
+    }
+    let viewport = camera.get_viewport()?.get_visible_rect().size;
+    let size = overlay.get_size();
+    let at = |point: Vector3| {
+        let xy = camera.unproject_position(point);
+        if viewport.x <= 0.0 || viewport.y <= 0.0 {
+            xy
+        } else {
+            xy / viewport * size
+        }
+    };
+    let pixels = f64::from(at(points[0]).distance_to(at(points[1])))
+        .max(f64::from(size.y) * f(overlay, "body_min_radius"));
+    (pixels > 0.5).then_some(pixels)
 }
 
 fn sync(overlay: &mut Gd<Control>) {

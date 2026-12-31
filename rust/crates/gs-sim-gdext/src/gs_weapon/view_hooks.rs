@@ -87,6 +87,66 @@ fn build_canted(view: &mut Gd<Node3D>, mut dressed: VarDictionary, on: bool) {
     }
 }
 
+pub(crate) fn stock_style(view: &mut Gd<Node3D>) -> VarDictionary {
+    let Ok(art) = view.get("_art").try_to::<Gd<Object>>() else {
+        return VarDictionary::new();
+    };
+    let mut style = art.get("scope_style").to::<VarDictionary>();
+    let Some(ocular) = view.get("_dressed").to::<VarDictionary>().get("ocular") else {
+        return style;
+    };
+    if ocular.try_to::<godot::builtin::AnyArray>().is_err()
+        || ocular.to::<godot::builtin::AnyArray>().is_empty()
+    {
+        return style;
+    }
+    if art.to_variant() != view.get("_style_art")
+        || !godot::global::is_same(&ocular, &view.get("_style_ocular"))
+    {
+        view.set("_style_art", &art.to_variant());
+        view.set("_style_ocular", &ocular);
+        style = style.duplicate_shallow();
+        style.set("ocular", &ocular);
+        view.set("_style", &style.to_variant());
+    }
+    view.get("_style").to()
+}
+
+pub(crate) fn ocular(view: &mut Gd<Node3D>) -> VarArray {
+    static STYLE: crate::stock::Stock =
+        crate::stock::Stock::new("aw_view_model.gd", &["scope_style"]);
+    let style = if STYLE.own(view) == 0 {
+        stock_style(view)
+    } else {
+        view.call("scope_style", &[]).to::<VarDictionary>()
+    };
+    if !godot::global::is_same(&style.to_variant(), &view.get("_ocular_style")) {
+        view.set("_ocular_style", &style.to_variant());
+        let mut memo = VarArray::new();
+        if let Some(row) = style
+            .get("ocular")
+            .and_then(|v| v.try_to::<godot::builtin::AnyArray>().ok())
+            && row.len() >= 4
+        {
+            let component = |i: usize| crate::game_frame::float(&row.at(i));
+            let radius = component(3);
+            if radius > 0.0 {
+                let centre = Vector3::new(
+                    component(0) as f32,
+                    component(1) as f32,
+                    component(2) as f32,
+                );
+                memo = varray![centre, radius];
+            }
+        }
+        view.set("_ocular_memo", &memo.to_variant());
+        let row = GSSimWeaponViewHooks::ocular_row(memo.clone(), style, 0.46);
+        view.set("_ocular_row", &row.to_variant());
+        return memo;
+    }
+    view.get("_ocular_memo").to()
+}
+
 fn float(of: &Gd<Object>, name: &str) -> f64 {
     of.get(name).try_to::<f64>().unwrap_or(0.0)
 }
@@ -182,9 +242,19 @@ impl GSSimWeaponViewHooks {
         super::ads::stock_scales(&view, &art, rules.as_ref())
     }
 
+    #[func]
+    fn scope_style(mut view: Gd<Node3D>) -> VarDictionary {
+        stock_style(&mut view)
+    }
+
+    #[func]
+    fn scope_ocular(mut view: Gd<Node3D>) -> VarArray {
+        ocular(&mut view)
+    }
+
     /// The ocular row `GSSimViewAim` reads: centre, radius and the lens circle's share; empty without an ocular.
     #[func]
-    fn ocular_row(memo: VarArray, style: VarDictionary, circle: f64) -> VarArray {
+    pub(crate) fn ocular_row(memo: VarArray, style: VarDictionary, circle: f64) -> VarArray {
         crate::calls::hit("GSSimWeaponViewHooks.ocular_row");
         let mut out = VarArray::new();
         if memo.is_empty() {

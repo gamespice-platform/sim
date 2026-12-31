@@ -274,18 +274,22 @@ impl GSSimPoseFrame {
 
     /// `AwWeaponPose.scope_offset`.
     #[func(gd_self)]
-    fn scope_offset(_this: Gd<Self>, mut pose: Obj) -> Vector2 {
+    fn scope_offset(_this: Gd<Self>, pose: Obj) -> Vector2 {
         crate::calls::hit("GSSimPoseFrame.scope_offset");
-        let Some(twin) = twin(&mut pose) else {
-            return Vector2::ZERO;
-        };
-        match from_row(&gather(&pose)) {
-            Some((state, posture)) => {
-                let (x, y) = twin.bind().pose.scope_offset(&state, &posture);
-                Vector2::new(x, y)
-            }
-            None => Vector2::ZERO,
+        scope_offset(pose)
+    }
+}
+
+pub(crate) fn scope_offset(mut pose: Obj) -> Vector2 {
+    let Some(twin) = twin(&mut pose) else {
+        return Vector2::ZERO;
+    };
+    match from_row(&gather(&pose)) {
+        Some((state, posture)) => {
+            let (x, y) = twin.bind().pose.scope_offset(&state, &posture);
+            Vector2::new(x, y)
         }
+        None => Vector2::ZERO,
     }
 }
 

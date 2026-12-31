@@ -525,3 +525,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 520 | Own Fatal Contact bridge input, snapshots, draws and events in native transport. |
 | 521 | Draw name tags and health bars, sweep team glow and cycle sights in native frames. |
 | 522 | Resolve command targets, interpolation and unsent players in Rust. |
+| 523 | Move scope overlays, ocular caching and camera projection into native frames. |
