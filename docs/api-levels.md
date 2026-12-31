@@ -583,3 +583,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 578 | Move Zee first-person, charge, shot and held-world frames to Rust. |
 | 579 | Move queued figure animation and health tag drawing into Rust. |
 | 580 | Move Zombie Zone projectile landings, drops, lures, bile and slams to Rust. |
+| 581 | Move Playlot packet events and shared player death records into Rust. |

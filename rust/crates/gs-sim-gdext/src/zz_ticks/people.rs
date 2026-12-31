@@ -2,6 +2,7 @@
 use super::items::{name, point, text, write_point};
 use super::signals::{broadcast, peer, session, tell};
 use super::{GSSimZzNetworkNode, Obj, at, int, num, obj, real};
+use crate::gs_net::death::{read_death, write_death};
 use crate::net_bits::stream::write_text;
 use godot::classes::Json;
 use godot::prelude::*;
@@ -13,49 +14,6 @@ fn key(id: i64) -> Variant {
 
 fn player(game: &Obj, id: i64) -> Option<Obj> {
     crate::zz_asks::player(game, &key(id))
-}
-
-fn write_death(w: &mut Writer, death: &Obj) {
-    write_text(w, &death.get("reaction").stringify().to_string(), 24);
-    w.write_varint(int(death, "roll_seed"));
-    w.write_varint((num(death, "damage").round() as i64).clamp(0, 10000));
-    let dir = death
-        .get("direction")
-        .try_to::<Vector3>()
-        .unwrap_or_default();
-    let has_dir = dir.length_squared() > 0.0001;
-    w.write_bits(i64::from(has_dir), 1);
-    if has_dir {
-        w.write_direction([dir.x, dir.y, dir.z], 10);
-    }
-    w.write_bits(i64::from(death.get("headshot").booleanize()), 1);
-}
-
-fn read_death(bridge: &Obj, r: &mut Reader) -> Variant {
-    let reaction = text(r, 24);
-    let seed = r.read_varint();
-    let damage = r.read_varint() as f64;
-    let dir = if r.read_bits(1) != 0 {
-        let [x, y, z] = r.read_direction(10);
-        Vector3::new(x, y, z)
-    } else {
-        Vector3::ZERO
-    };
-    let headshot = r.read_bits(1) != 0;
-    let Some(mut factory) = obj(bridge, "Death") else {
-        return Variant::nil();
-    };
-    let Ok(mut death) = factory.call("new", &[]).try_to::<Obj>() else {
-        return Variant::nil();
-    };
-    if !reaction.is_empty() {
-        death.set("reaction", &StringName::from(&reaction).to_variant());
-    }
-    death.set("roll_seed", &seed.to_variant());
-    death.set("damage", &damage.to_variant());
-    death.set("direction", &dir.to_variant());
-    death.set("headshot", &headshot.to_variant());
-    death.to_variant()
 }
 
 fn chat(bridge: &Obj, r: &mut Reader) -> VarDictionary {

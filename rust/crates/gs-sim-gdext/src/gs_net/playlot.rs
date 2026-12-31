@@ -212,6 +212,8 @@ fn watch(bridge: &Obj, game: &Obj) {
     }
 }
 
+#[path = "playlot/events.rs"]
+mod events;
 #[path = "playlot/inventory.rs"]
 mod inventory;
 
@@ -333,7 +335,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
         }
         return true;
     }
-    false
+    !request && events::receive(bridge, kind, &mut reader)
 }
 
 pub(crate) fn server_tick(bridge: &Obj, tick: i64) -> bool {
