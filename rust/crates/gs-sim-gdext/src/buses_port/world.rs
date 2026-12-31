@@ -414,8 +414,10 @@ fn step(game: &mut Obj, delta: f64) {
                 .try_to::<Gd<crate::spectate::GSSimSpectate>>()
         {
             crate::spectate::GSSimSpectate::advance(walk, manager, tick);
-        } else {
+        } else if HOST.own(&host) & 1 != 0 {
             host.call("tick", vslice![tick]);
+        } else {
+            host.call("advance", vslice![tick]);
         }
     }
     if playable(game)
