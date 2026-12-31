@@ -153,7 +153,15 @@ impl Probe {
             && spent >= int(&line.get("SLOW_SECTION_USEC"))
         {
             let said = format!("{kind} {section} {} ms", spent / 1000);
-            line.call("mark", &[said.to_variant()]);
+            if line
+                .clone()
+                .try_cast::<godot::classes::Script>()
+                .is_ok_and(|s| s.get_path().to_string().ends_with("/fc_load_timeline.gd"))
+            {
+                crate::load_frames::timeline::mark(line, &said, Variant::nil());
+            } else {
+                line.call("mark", &[said.to_variant()]);
+            }
         }
         if let Some(cost) = &mut self.cost {
             let system = StringName::from(format!("arena.{section}").as_str());
