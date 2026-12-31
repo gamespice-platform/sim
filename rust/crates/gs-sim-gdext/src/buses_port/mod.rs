@@ -6,6 +6,7 @@
 mod draw;
 mod game;
 pub(crate) mod net;
+mod route;
 mod seats;
 mod tick;
 
@@ -95,6 +96,9 @@ impl Asks for Game<'_> {
         let Some(arena) = &mut self.arena else {
             return Vec::new();
         };
+        if let Some(path) = route::street(arena, vector(from), vector(to)) {
+            return path.as_slice().iter().copied().map(spot).collect();
+        }
         arena
             .call(
                 &self.keys.street_route,
@@ -578,10 +582,15 @@ impl GSSimBusPilot {
         };
         let (forward, velocity) = (vector(stands.forward), vector(stands.velocity));
         brake_then_reverse(&mut pedals, f64::from(velocity.dot(forward)));
-        let crouched = pending
-            .call(&k.is_pressed, &[self.rules.crouch.to_variant()])
-            .try_to()
-            .unwrap_or(false);
+        static INPUT: crate::stock::Stock =
+            crate::stock::Stock::new("gs_fps_command.gd", &["is_pressed"]);
+        let crouched = if INPUT.extends(&pending) && INPUT.own(&pending) == 0 {
+            pending.get("buttons").to::<i64>() & self.rules.crouch != 0
+        } else {
+            pending
+                .call(&k.is_pressed, &[self.rules.crouch.to_variant()])
+                .booleanize()
+        };
         let aim = (read(&pending, &k.yaw), read(&pending, &k.pitch));
         (pedals, crouched, Some(aim))
     }
@@ -599,10 +608,7 @@ impl GSSimBusPilot {
             return;
         };
         if let Some(mut chassis) = held::<Object>(bus, &self.keys.chassis) {
-            chassis.call(
-                &self.keys.drive,
-                &[command.to_variant(), delta.to_variant()],
-            );
+            crate::vehicle::wheeled::drive(&mut chassis, command.to_variant(), delta);
         }
     }
 

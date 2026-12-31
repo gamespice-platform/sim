@@ -97,7 +97,7 @@ fn seated(
 impl GSSimBusPilot {
     /// Whether the game overrides whom the bots chase (`runners`), and one bot's own pick (`_nearest_runner`).
     #[func]
-    fn set_own_choices(&mut self, chase: bool, quarry: bool) {
+    pub(super) fn set_own_choices(&mut self, chase: bool, quarry: bool) {
         crate::calls::hit("GSSimBusPilot.set_own_choices");
         self.own = Own { chase, quarry };
     }
@@ -156,11 +156,18 @@ impl GSSimBusPilot {
                 &k.steer_clearance,
                 read::<f64>(&config, &k.bot_steer_clearance),
             );
-            write(
-                &mut arena,
-                &k.route_clearance,
-                read::<f64>(&config, &k.bot_route_clearance),
-            );
+            let clearance = read::<f64>(&config, &k.bot_route_clearance);
+            static ROUTE: crate::stock::Stock =
+                crate::stock::Stock::new("bfh_arena.gd", &["street_route"]);
+            if ROUTE.extends(&arena) && ROUTE.own(&arena) == 0 {
+                let old = arena.get("_route_clearance").to::<f64>();
+                if (old - clearance).abs() >= (old.abs() * 0.00001).max(0.00001) {
+                    arena.set("_route_clearance", &clearance.to_variant());
+                    arena.set("_route", &Variant::nil());
+                }
+            } else {
+                write(&mut arena, &k.route_clearance, clearance);
+            }
             this.bind_mut().roads = roads;
             this.bind_mut().hold_blocks(k, &game);
             this.bind_mut().turn_knobs(config, skill, medium);
@@ -239,7 +246,7 @@ impl GSSimBusPilot {
                     );
                     write(&mut bus, &k.command, command.clone());
                     if let Some(mut chassis) = held::<Object>(&bus, &k.chassis) {
-                        chassis.call(&k.drive, &[command, delta.to_variant()]);
+                        crate::vehicle::wheeled::drive(&mut chassis, command, delta);
                     }
                 }
             }

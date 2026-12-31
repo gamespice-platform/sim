@@ -48,7 +48,7 @@ impl GSSimBusRoads {
     /// Holds a bowl of `radius`: upright obstacles, and `boxes` as x from, x to, z from, z to each. Returns how many
     /// obstacles.
     #[func]
-    fn set_bowl(
+    pub(crate) fn set_bowl(
         &mut self,
         centres: PackedVector3Array,
         radii: PackedFloat32Array,
@@ -84,7 +84,14 @@ impl GSSimBusRoads {
     /// Holds the ramp: `up` the normal of its top, `on` a point on it, `foot` where it meets the floor. Without
     /// `standing` the bowl has no ramp.
     #[func]
-    fn set_ramp(&mut self, standing: bool, up: Vector3, on: Vector3, foot: Vector3, radius: f64) {
+    pub(crate) fn set_ramp(
+        &mut self,
+        standing: bool,
+        up: Vector3,
+        on: Vector3,
+        foot: Vector3,
+        radius: f64,
+    ) {
         crate::calls::hit("GSSimBusRoads.set_ramp");
         self.ramp = Ramp {
             slab: standing.then(|| Slab {
@@ -146,7 +153,7 @@ impl GSSimBusStreets {
     /// Lays the grid. Returns its solid cells as runs along the second axis: x, first z, how many.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn lay(
+    pub(crate) fn lay(
         &mut self,
         radius: f64,
         centres: PackedVector3Array,
@@ -179,7 +186,7 @@ impl GSSimBusStreets {
 
     /// The cells to search between, x and z of each; empty when the straight line is clear or an end is walled in.
     #[func]
-    fn ends(&self, from: Vector3, to: Vector3, search: i32) -> PackedInt32Array {
+    pub(crate) fn ends(&self, from: Vector3, to: Vector3, search: i32) -> PackedInt32Array {
         crate::calls::hit("GSSimBusStreets.ends");
         match self.streets.ends(flat(from), flat(to), search) {
             Some([a, b]) => PackedInt32Array::from([a[0], a[1], b[0], b[1]]),
@@ -189,7 +196,12 @@ impl GSSimBusStreets {
 
     /// The path through `cells` pulled straight, at `to`'s height.
     #[func]
-    fn pull(&self, from: Vector3, to: Vector3, cells: Array<Vector2i>) -> PackedVector3Array {
+    pub(crate) fn pull(
+        &self,
+        from: Vector3,
+        to: Vector3,
+        cells: Array<Vector2i>,
+    ) -> PackedVector3Array {
         crate::calls::hit("GSSimBusStreets.pull");
         let cells: Vec<[i32; 2]> = cells.iter_shared().map(|cell| [cell.x, cell.y]).collect();
         let stops: Vec<Vector3> = self

@@ -325,18 +325,9 @@ fn drive(game: &mut Obj, delta: f64) {
         return;
     };
     if !flag(game, "_lookout_asked") {
-        game.call("_setup_lookout", &[]);
+        super::route::setup(game, &pilot);
     }
-    let have_roads = flag(&arena, "_roads_asked")
-        && !arena.get("_roads").is_nil()
-        && int(&arena, "_roads_count") == arena.get("_obstacles").to::<AnyArray>().len() as i64
-        && flag(&arena, "_roads_ramp") != arena.get("_ramp").is_nil()
-        && num(&arena, "radius") == num(&arena, "_roads_radius");
-    let roads = if have_roads || arena.call("_has_roads", &[]).booleanize() {
-        arena.get("_roads").try_to().ok()
-    } else {
-        None
-    };
+    let roads = super::route::roads(&mut arena);
     let key = StringName::from("gs_bot_settings");
     let profile = if game.has_meta(&key) {
         game.get_meta(&key)
