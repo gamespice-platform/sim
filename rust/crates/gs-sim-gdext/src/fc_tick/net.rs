@@ -169,7 +169,7 @@ impl GSSimFcTickNet {
 }
 
 /// Sends every held hit to its attacker's peer and empties `_pending_hits`. `events` is the FcEvents script.
-pub(super) fn flush_hits(bridge: &mut Gd<Object>, events: &mut Gd<Object>, kind: i64) {
+pub(super) fn flush_hits(bridge: &mut Gd<Object>, _events: &mut Gd<Object>, kind: i64) {
     let Ok(mut pending) = bridge.get("_pending_hits").try_to::<AnyDictionary>() else {
         return;
     };
@@ -185,17 +185,31 @@ pub(super) fn flush_hits(bridge: &mut Gd<Object>, events: &mut Gd<Object>, kind:
             let Some(hit) = hit.try_to::<AnyArray>().ok().filter(|hit| hit.len() >= 5) else {
                 continue;
             };
-            let args = [
-                int(&victim).to_variant(),
-                hit.at(0),
-                hit.at(1),
-                hit.at(2).booleanize().to_variant(),
-                hit.at(3).booleanize().to_variant(),
-                hit.at(4),
-            ];
-            let body = events.call("write_hit", &args);
-            if let Ok(body) = body.try_to::<PackedByteArray>() {
+            #[cfg(all(feature = "present", feature = "net_core"))]
+            {
+                let body = crate::fatal_contact::event_wire::GSSimFcEventWire::write_hit(
+                    int(&victim),
+                    super::float(&hit.at(0)),
+                    hit.at(1).try_to().unwrap_or(Vector3::ZERO),
+                    hit.at(2).booleanize(),
+                    hit.at(3).booleanize(),
+                    int(&hit.at(4)),
+                );
                 crate::fatal_contact::send::event(bridge, peer, kind, body);
+            }
+            #[cfg(not(all(feature = "present", feature = "net_core")))]
+            {
+                let args = [
+                    int(&victim).to_variant(),
+                    hit.at(0),
+                    hit.at(1),
+                    hit.at(2).booleanize().to_variant(),
+                    hit.at(3).booleanize().to_variant(),
+                    hit.at(4),
+                ];
+                if let Ok(body) = _events.call("write_hit", &args).try_to::<PackedByteArray>() {
+                    crate::fatal_contact::send::event(bridge, peer, kind, body);
+                }
             }
         }
     }

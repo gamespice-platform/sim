@@ -478,3 +478,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 473 | Handle map carry, teleport, landing and damage transactions in Rust. |
 | 474 | Present Fatal Contact crowds, figure motion and weapon windup through native batches. |
 | 475 | Drive the main-thread job budget and worker completion queue from Rust. |
+| 476 | Encode Fatal Contact events, hits, match state and respawn requests in Rust. |

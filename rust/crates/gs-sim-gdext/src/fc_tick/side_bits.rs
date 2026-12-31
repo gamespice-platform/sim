@@ -234,7 +234,7 @@ impl GSSimFcSideBits {
         &self,
         mut bridge: Gd<Object>,
         peer: i64,
-        events: Variant,
+        _events: Variant,
         kind: i64,
     ) {
         crate::calls::hit("GSSimFcSideBits.send_match_state");
@@ -246,21 +246,35 @@ impl GSSimFcSideBits {
             .map_or(0.0, |c| float(&c.get("tick_rate")));
         let left = float(&node.call("seconds_remaining", &[]));
         let limit = object(&node, "rules").map_or(0, |r| int(&r.get("score_limit")));
-        let Some(mut events) = as_object(&events) else {
-            return;
-        };
-        let body = events.call(
-            "write_match",
-            &[
-                int(&node.get("state")).to_variant(),
-                ((left * rate).round() as i64).to_variant(),
-                node.get("round_number"),
-                limit.to_variant(),
-            ],
+        #[cfg(all(feature = "present", feature = "net_core"))]
+        let body = crate::fatal_contact::event_wire::GSSimFcEventWire::write_match(
+            int(&node.get("state")),
+            (left * rate).round() as i64,
+            int(&node.get("round_number")),
+            limit,
         );
-        if let Ok(body) = body.try_to::<PackedByteArray>() {
-            crate::fatal_contact::send::event(&mut bridge, peer, kind, body);
-        }
+        #[cfg(not(all(feature = "present", feature = "net_core")))]
+        let body = {
+            let Some(mut events) = as_object(&_events) else {
+                return;
+            };
+            let Ok(bytes) = events
+                .call(
+                    "write_match",
+                    &[
+                        int(&node.get("state")).to_variant(),
+                        ((left * rate).round() as i64).to_variant(),
+                        node.get("round_number"),
+                        limit.to_variant(),
+                    ],
+                )
+                .try_to::<PackedByteArray>()
+            else {
+                return;
+            };
+            bytes
+        };
+        crate::fatal_contact::send::event(&mut bridge, peer, kind, body);
     }
 
     /// fc_net_bridge_players.gd: the session a peer plays as, 0 for none.

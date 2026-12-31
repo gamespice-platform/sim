@@ -4,6 +4,8 @@
 mod audio_frame;
 #[cfg(all(feature = "motor", feature = "players"))]
 pub(crate) mod demo_stats;
+#[cfg(feature = "net_core")]
+pub(crate) mod event_wire;
 #[cfg(all(feature = "motor", feature = "players"))]
 pub(crate) mod gun_orders;
 #[cfg(all(feature = "motor", feature = "players"))]

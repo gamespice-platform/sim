@@ -678,8 +678,14 @@ impl GSSimNetPackets {
             return;
         }
         let handler = field(&known, "handler");
-        if handler.call("is_valid", &[]).booleanize() {
-            handler.call("call", &[message]);
+        if let Ok(handler) = handler.try_to::<Callable>()
+            && handler.is_valid()
+        {
+            #[cfg(feature = "present")]
+            if crate::fatal_contact::event_wire::dispatch(&handler, &message) {
+                return;
+            }
+            handler.call(&[message]);
         } else if !has(&registry.get("_warned_missing"), &kind) {
             registry.call("_warn_missing", &[kind]);
         }
