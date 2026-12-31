@@ -107,6 +107,12 @@ impl GSSimTreeWatch {
     fn tell(&self, to: &RefCell<Callable>, node: Gd<Node>) {
         let call = to.borrow().clone();
         if call.is_valid() && self.wants(&node) {
+            if call.method_name().is_some_and(|m| m == "_queue")
+                && let Some(owner) = call.object()
+                && crate::fx_graphics::queue(owner, &node)
+            {
+                return;
+            }
             call.call(&[node.to_variant()]);
         }
     }

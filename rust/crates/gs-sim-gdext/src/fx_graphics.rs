@@ -1,9 +1,11 @@
 //! `GSSimFxGraphics`: the frame of gs-fx's `GSFxGraphics`. The script hears of a new camera, and of a prop distance
 //! that dynamic resolution changed.
 
+mod quality;
 use godot::classes::display_server::VSyncMode;
 use godot::classes::{DisplayServer, Engine, Viewport};
 use godot::prelude::*;
+pub(crate) use quality::queue;
 
 /// `GSFxGraphics.DYN_PERIOD`.
 const DYN_PERIOD: f64 = 0.5;
@@ -80,7 +82,7 @@ fn step(mut node: Gd<Node>, fps: f64) {
     }
     if reach != share {
         node.set("dyn_prop_share", &reach.to_variant());
-        node.call("apply", &[]);
+        quality::refresh(&mut node);
     }
     if let Some(mut viewport) = viewport_of(&node) {
         viewport.set_scaling_3d_scale((top * next) as f32);
@@ -105,7 +107,7 @@ impl GSSimFxGraphics {
         let camera = viewport.get_camera_3d().map(|c| c.instance_id());
         let held = node.get("_camera").try_to::<Gd<Camera3D>>().ok();
         if camera != held.map(|c| c.instance_id()) {
-            node.call("_apply_camera", &[viewport.to_variant()]);
+            quality::camera(&mut node, &viewport);
         }
         let on = node
             .get("values")
