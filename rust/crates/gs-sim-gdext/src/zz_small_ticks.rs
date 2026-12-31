@@ -236,6 +236,13 @@ impl GSSimZzSmallTicks {
         crate::zz_tick::usec() as f64 / 1_000_000.
     }
 
+    fn recorder(call: &Callable, method: &str) -> Option<Gd<Self>> {
+        if call.method_name()? != StringName::from(method) {
+            return None;
+        }
+        call.object()?.try_cast::<Self>().ok()
+    }
+
     /// `ZzKillcam.frame`: records the frame that was just drawn, unless the replay itself is on screen.
     #[func]
     pub(crate) fn killcam(killcam: Obj) {
@@ -256,19 +263,39 @@ impl GSSimZzSmallTicks {
         let online = client
             .as_ref()
             .and_then(|c| obj(c, "net"))
-            .is_some_and(|mut net| net.call("is_running", &[]).booleanize());
+            .is_some_and(|net| {
+                #[cfg(feature = "net_core")]
+                return crate::net_frame::running(&net);
+                #[cfg(not(feature = "net_core"))]
+                net.clone().call("is_running", &[]).booleanize()
+            });
         let mut shot = VarDictionary::new();
-        for player in rows(&players.call(&[])).iter().filter_map(as_obj) {
+        let roster = match (Self::recorder(&players, "killcam_players"), client.as_ref()) {
+            (Some(ticks), Some(client)) => {
+                ticks.bind().killcam_players(client.clone()).to_variant()
+            }
+            _ => players.call(&[]),
+        };
+        for player in rows(&roster).iter().filter_map(as_obj) {
             let remote = online && own.as_ref() != Some(&player);
             if let Some(row) = recorded(&player, remote) {
                 shot.set(&player.get("player_id").stringify(), &row.to_variant());
             }
         }
         if let Some(zombies) = callable(&killcam, "zombies_fn") {
-            shot.set(ZOMBIES, &zombies.call(&[]));
+            let nearby = match (Self::recorder(&zombies, "killcam_zombies"), client.as_ref()) {
+                (Some(ticks), Some(client)) => {
+                    ticks.bind().killcam_zombies(client.clone()).to_variant()
+                }
+                _ => zombies.call(&[]),
+            };
+            shot.set(ZOMBIES, &nearby);
         }
         if let Some(mut buffer) = obj(&killcam, "buffer") {
-            let time = now.call(&[]);
+            let time = match Self::recorder(&now, "killcam_time") {
+                Some(ticks) => ticks.bind().killcam_time().to_variant(),
+                None => now.call(&[]),
+            };
             #[cfg(feature = "killview")]
             {
                 static BUFFER: crate::stock::Stock =

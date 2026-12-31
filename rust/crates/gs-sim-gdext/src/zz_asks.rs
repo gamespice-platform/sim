@@ -123,12 +123,42 @@ pub(crate) fn tick_seconds(game: &Obj) -> f64 {
     1.0 / int(game, "tick_rate").max(1) as f64
 }
 
-/// `ZzGame.world_mask`. The game keeps the answer for the layout it has; the script works it out for a new one.
+/// `ZzGame.world_mask`. The game keeps the answer for the layout it has.
+fn layer_mask(layout: &Obj, id: &str) -> i64 {
+    let layers = dict(layout, "_by_id");
+    layers
+        .get(&name(id))
+        .and_then(as_obj)
+        .and_then(|layer| 1_i64.checked_shl(int(&layer, "bit") as u32))
+        .unwrap_or_default()
+}
 pub(crate) fn world_mask(game: &Obj) -> i64 {
     if game.get("physics") == game.get("_world_mask_of") {
         return int(game, "_world_mask_bits");
     }
-    float(&game.clone().call("world_mask", &[])) as i64
+    static GAME: Stock = Stock::new("zz_game.gd", &["world_mask"]);
+    static LAYOUT: Stock = Stock::new("gs_physics_layout.gd", &["layer_mask"]);
+    let mut game = game.clone();
+    if !GAME.extends(&game) || GAME.own(&game) != 0 {
+        return float(&game.call("world_mask", &[])) as i64;
+    }
+    let bits = if let Some(layout) = obj(&game, "physics") {
+        if !LAYOUT.extends(&layout)
+            || LAYOUT.own(&layout) != 0
+            || !flag(&layout, "_built")
+            || dict(&layout, "_by_id").len() != list(&layout, "layers").len()
+        {
+            return float(&game.call("world_mask", &[])) as i64;
+        }
+        layer_mask(&layout, "world")
+            | layer_mask(&layout, "prop")
+            | layer_mask(&layout, "barricade")
+    } else {
+        1
+    };
+    game.set("_world_mask_of", &game.get("physics"));
+    game.set("_world_mask_bits", &bits.to_variant());
+    bits
 }
 
 /// `ZzGame.current_objective`: the first objective not done, -1 with none.

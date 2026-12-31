@@ -27,7 +27,11 @@ fn graph_ready(g: &mut Gd<Object>) -> bool {
     if GRAPH.own(g) != 0 {
         return g.call("is_ready", &[]).booleanize();
     }
-    !g.get("data").is_nil() && !g.get("_adjacency").call("is_empty", &[]).booleanize()
+    !g.get("data").is_nil()
+        && !g
+            .get("_adjacency")
+            .to::<godot::builtin::AnyDictionary>()
+            .is_empty()
 }
 
 #[derive(GodotClass)]
@@ -114,6 +118,34 @@ impl GSSimNavLine {
         self.graph
             .as_ref()
             .is_some_and(|g| g.can_walk_flanked(v3(a), v3(b), corridor, ratio, flank, min_length))
+    }
+
+    pub(crate) fn straight(nav: &Gd<Object>, a: Vector3, b: Vector3) -> Option<bool> {
+        static BASE: crate::stock::Stock = crate::stock::Stock::new(
+            "gs_npc_nav_graph.gd",
+            &["can_walk_straight", "can_walk_flanked"],
+        );
+        static ZZ: crate::stock::Stock =
+            crate::stock::Stock::new("zz_nav_graph.gd", &["can_walk_straight"]);
+        let flanks = ZZ.extends(nav);
+        if !BASE.extends(nav)
+            || (flanks && (ZZ.own(nav) != 0 || BASE.own(nav) & 2 != 0))
+            || (!flanks && BASE.own(nav) != 0)
+        {
+            return None;
+        }
+        let line = crate::game_frame::obj(nav, "_line")?;
+        if !Self::ready(line.clone(), nav.clone()) {
+            return Some(false);
+        }
+        let native = line.get("_native_line").try_to::<Gd<Self>>().ok()?;
+        let ratio = nav.get("straight_width_ratio").to::<f64>();
+        let walk = native.bind();
+        Some(if flanks {
+            walk.walk_flanked(a, b, -1., ratio, 0.35, 0.5)
+        } else {
+            walk.walk(a, b, -1., ratio)
+        })
     }
 
     /// `GSNpcNavLine._ready_for`: binds `line` to the walker of graph `g`'s filter when it holds none, another

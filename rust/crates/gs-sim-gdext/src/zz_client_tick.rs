@@ -239,7 +239,20 @@ fn physics(client: &mut Obj, delta: f64) {
         }
         #[cfg(not(feature = "motor"))]
         Some(mut sampler) => sampler.call("sample", &[delta.to_variant()]),
+        #[cfg(not(feature = "motor"))]
         None => client.call("_idle_move", &[]),
+        #[cfg(feature = "motor")]
+        None => {
+            static CLIENT: crate::stock::Stock =
+                crate::stock::Stock::new("zz_client.gd", &["_idle_move"]);
+            if CLIENT.extends(client) && CLIENT.own(client) == 0 {
+                crate::fc_tick::global("GSFpsCommand")
+                    .map(|mut class| class.call("new", &[]))
+                    .unwrap_or_default()
+            } else {
+                client.call("_idle_move", &[])
+            }
+        }
     };
     let Some(mut command) = crate::zz_tick::as_obj(&made) else {
         return;

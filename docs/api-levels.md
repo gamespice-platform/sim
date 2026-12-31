@@ -866,3 +866,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 861 | Give Fatal Contact weapons, armour, gear and bot kits in Rust. |
 | 862 | Port flag throws, drop interactions, trace geometry and floor models. |
 | 863 | Resolve remote hulls, shot views and crouch in Rust. |
+| 864 | Sample killcams, refresh layout masks and update horde routes in Rust. |

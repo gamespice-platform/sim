@@ -71,6 +71,10 @@ fn walkable(s: &Special, a: Vector3, b: Vector3) -> bool {
         .spawner()
         .and_then(|spawner| held::<Object>(&spawner, &s.z.k.nav));
     nav.is_none_or(|mut nav| {
+        #[cfg(feature = "navbuild")]
+        if let Some(straight) = crate::navline::GSSimNavLine::straight(&nav, a, b) {
+            return straight;
+        }
         nav.call("can_walk_straight", &[a.to_variant(), b.to_variant()])
             .booleanize()
     })

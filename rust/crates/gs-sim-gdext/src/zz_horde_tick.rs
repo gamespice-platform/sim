@@ -902,7 +902,23 @@ fn wade(horde: &Obj, table: &mut Gd<crate::horde_bodies::GSSimHordeBodies>) {
     };
     let same = godot::global::is_same(&lane.get("_boxes"), &held);
     if !same || int(&lane, "_box_count") != boxes.len() as i64 {
-        lane.call("reload_water", &[held]);
+        static LANE: Stock = Stock::new("zz_survivors_lane.gd", &["reload_water"]);
+        if LANE.extends(&lane)
+            && LANE.own(&lane) == 0
+            && let Some(mut after) = obj(&lane, "_after")
+            && let Ok(mut water) = lane
+                .get("_water")
+                .try_to::<Gd<crate::survivors::GSSimWaterBoxes>>()
+            && let Ok(areas) = held.try_to::<Array<Aabb>>()
+        {
+            lane.set("_boxes", &held);
+            lane.set("_box_count", &(boxes.len() as i64).to_variant());
+            after.set("_mechanics_id", &(-1i64).to_variant());
+            lane.set("loads", &(int(&lane, "loads") + 1).to_variant());
+            water.bind_mut().load(areas);
+        } else {
+            lane.call("reload_water", &[held]);
+        }
     }
     if let Ok(water) = lane.get("_water").try_to() {
         table.bind_mut().begin_water(
@@ -1086,8 +1102,7 @@ fn release(horde: &mut Obj, entry: &[Variant]) {
         return;
     };
     if maker >= 0 {
-        let with = [npc.get("instance_id"), maker.to_variant()];
-        horde.get("_maker_of").call("set", &with);
+        dict(horde, "_maker_of").set(&npc.get("instance_id"), maker);
     }
     if let Some(mut body) = obj(&npc, "node") {
         let bit = float(body_flag) as i64;
