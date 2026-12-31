@@ -706,6 +706,12 @@ mod frame_tree;
 mod map_bombs;
 mod map_clock;
 #[cfg(feature = "movers")]
+mod map_use;
+#[cfg(feature = "movers")]
+mod map_charges;
+#[cfg(all(feature = "movers", feature = "motor"))]
+mod fc_map_use;
+#[cfg(feature = "movers")]
 mod map_entities;
 mod map_prop_batch;
 #[cfg(feature = "movers")]

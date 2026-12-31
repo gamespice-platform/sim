@@ -300,17 +300,25 @@ impl GSSimFcSpectator {
         let camera = field::<Gd<Camera3D>>(player, &k.camera)?;
         let at = camera.get_global_transform();
         let id = field::<i64>(player, &k.player_id)?;
+        #[cfg(feature = "movers")]
+        let aimed = crate::fc_map_use::aim(io, at.origin, -at.basis.col_c(), id);
+        #[cfg(not(feature = "movers"))]
         let args = [
             at.origin.to_variant(),
             (-at.basis.col_c()).to_variant(),
             id.to_variant(),
         ];
+        #[cfg(not(feature = "movers"))]
         let aimed: VarDictionary = ask(io, &k.aim_from, &args)?;
         if aimed.is_empty() {
             return None;
         }
         let used = field::<Script>(io, &k.r#use)?;
-        if !yes(&used, &k.in_reach, &[aimed.to_variant()]) {
+        #[cfg(feature = "movers")]
+        let near = crate::map_use::in_reach(&used, &aimed);
+        #[cfg(not(feature = "movers"))]
+        let near = yes(&used, &k.in_reach, &[aimed.to_variant()]);
+        if !near {
             return None;
         }
         Some(aimed.get("label")?.stringify())

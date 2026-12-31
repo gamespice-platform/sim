@@ -166,6 +166,9 @@ impl GSSimMapBombs {
         let mut r#use = r#use;
         for p in presses {
             let id = p.id.to_variant();
+            #[cfg(feature = "movers")]
+            crate::map_use::press_entity(&mut r#use, p.index, id.clone(), id, p.at, p.team);
+            #[cfg(not(feature = "movers"))]
             r#use.call(
                 "press_entity",
                 &[

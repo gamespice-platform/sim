@@ -116,7 +116,7 @@ fn damage_stock(io: &mut Obj, body: Variant, amount: f64, kind: &Variant, by: &V
     }
 }
 
-fn missing(io: &mut Obj, what: &str) {
+pub(crate) fn missing(io: &mut Obj, what: &str) {
     if IO.own(io) & 128 != 0 {
         io.call("_missing", &[what.to_variant()]);
     } else {
@@ -167,7 +167,9 @@ pub(crate) fn report(io: &mut Obj, node: &Obj, key: &str, value: Variant) {
 
 fn report_stock(io: &mut Obj, node: &Obj, key: &str, value: Variant) {
     let hooks = ENTITY.own(node);
-    if hooks & 32 != 0 {
+    if crate::map_charges::target(node) && hooks & 32 == 0 {
+        crate::map_charges::view(node);
+    } else if hooks & 32 != 0 {
         node.clone().call("_view_changed", &vslice![key, value]);
     } else if key == "alive"
         && !value.booleanize()
@@ -439,7 +441,7 @@ fn add_output_stock(io: &mut Obj, node: &mut Obj, param: &GString) {
     }
 }
 
-fn enable(io: &mut Obj, node: &mut Obj, on: bool) {
+pub(crate) fn enable(io: &mut Obj, node: &mut Obj, on: bool) {
     if flag(node, "enabled") == on {
         return;
     }
@@ -546,6 +548,8 @@ fn accept_stock(
     } else if let Some(answer) = crate::map_timers::input(io, node, &name, &value, actor) {
         answer
     } else if let Some(answer) = crate::map_triggers::input(io, node, &name, &value, actor) {
+        answer
+    } else if let Some(answer) = crate::map_charges::input(io, node, &name, &value, actor) {
         answer
     } else if RELAY.extends(node) && RELAY.own(node) == 0 {
         relay(io, node, &name, actor)
