@@ -12,6 +12,7 @@ mod gear;
 mod overlays;
 #[cfg(feature = "radar")]
 mod radar;
+mod thermal;
 pub(crate) static HUD: Stock = Stock::new(
     "fc_hud.gd",
     &[
