@@ -292,11 +292,11 @@ fn hand_over(ticks: &Ticker, model: &mut Gun, k: &Keys) -> bool {
                 late.push(&*model);
             }
         } else {
-            model.call("_finish_late_mount", &[]);
+            crate::gs_weapon::aw_build::late(model);
         }
     }
     if read::<bool>(model, &k.deferred) {
-        model.call("_build_deferred", &[]);
+        crate::gs_weapon::aw_build::deferred(model);
         if read::<bool>(model, &k.deferred) {
             return false;
         }

@@ -192,6 +192,9 @@ impl GSSimRigHooks {
                 super::appearance::kick(&mut view, &kick);
             }
             if let Some(mut world) = held::<Object>(&rig, &k._world) {
+                #[cfg(feature = "world_hold")]
+                super::aw_build::equip(&mut world, art);
+                #[cfg(not(feature = "world_hold"))]
                 world.call(&k.equip, &[art.to_variant()]);
             }
             write(&mut rig, &k._shown_fit, GString::new());

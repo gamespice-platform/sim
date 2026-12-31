@@ -57,7 +57,7 @@ fn sockets(weapon: &Model) -> VarDictionary {
         .map_or_else(VarDictionary::new, |row| crate::any_dict::element(&row))
 }
 
-fn relative(node: &Model, root: &Model) -> Transform3D {
+pub(super) fn relative(node: &Model, root: &Model) -> Transform3D {
     let mut xf = Transform3D::IDENTITY;
     let mut at = Some(node.clone().upcast::<Node>());
     while let Some(node) = at {
@@ -417,7 +417,9 @@ fn stock(model: &mut Obj, fit: Option<Obj>, world: bool) {
         if let Ok(mut gun) = model.clone().try_cast::<Node3D>() {
             crate::aw_world_ticks::lost(&mut gun);
         }
-        model.call("_apply_shadows", &[]);
+        if let Ok(mut gun) = model.clone().try_cast::<Node3D>() {
+            super::aw_build::shadows(&mut gun);
+        }
         model.call("_show_scope_housing", &[]);
         model.call("_lift_attachments", &[]);
         let point = if fit.as_ref().is_some_and(|f| {
@@ -436,15 +438,15 @@ fn stock(model: &mut Obj, fit: Option<Obj>, world: bool) {
         } else {
             Vector3::INF
         };
-        let point = if point.is_finite() {
-            point
-        } else {
-            model.call("_support_point_for", &vslice![art]).to()
-        };
-        if model.get("_support_local") != point.to_variant() {
-            model.set("_support_local", &point.to_variant());
-            model.call("_place_fore_end", &[]);
-            model.call("_support_changed", &[]);
+        if let Ok(mut gun) = model.clone().try_cast::<Node3D>() {
+            let point = if point.is_finite() {
+                point
+            } else {
+                super::aw_build::support_point(&mut gun, &art)
+            };
+            if model.get("_support_local") != point.to_variant() {
+                super::aw_build::support(&mut gun, &art, point);
+            }
         }
         return;
     }
