@@ -267,12 +267,10 @@ fn bile_on(horde: &mut Obj, victim: &StringName, seconds: f64) {
         };
         let kind = def.get("id");
         let common = kind.to_string() == "common";
-        if HORDE.own(horde) & 4 != 0 && !horde.call("_heeds_lures", vslice![kind]).booleanize() {
+        if !landing::heeds(horde, &kind) {
             continue;
         }
-        if !forced(&mut brain, victim)
-            && (common || horde.call("_heeds_lures", vslice![kind]).booleanize())
-        {
+        if !forced(&mut brain, victim) {
             brain.call("force_target", vslice![victim]);
         }
         if common && let Some(mut body) = obj(&npc, "node") {

@@ -170,6 +170,33 @@ pub(crate) fn near(horde: &Obj, at: Vector3, radius: f64) -> Vec<Obj> {
         .collect()
 }
 
+pub(crate) fn heeds(horde: &mut Obj, kind: &Variant) -> bool {
+    if HORDE.own(horde) & 4 != 0 {
+        return horde.call("_heeds_lures", vslice![kind]).booleanize();
+    }
+    if kind.stringify() == "common" {
+        return true;
+    }
+    #[cfg(all(
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain",
+        feature = "crowd",
+        feature = "npc_director",
+        feature = "npc_ai_think"
+    ))]
+    return crate::zz_horde_tick::spawns::pack_kind(horde, kind);
+    #[cfg(not(all(
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain",
+        feature = "crowd",
+        feature = "npc_director",
+        feature = "npc_ai_think"
+    )))]
+    horde.call("_heeds_lures", vslice![kind]).booleanize()
+}
+
 pub(super) fn lure(horde: &mut Obj, at: Vector3, seconds: f64, radius: f64) {
     if !HORDE.extends(horde) || HORDE.own(horde) & 1 != 0 {
         horde.call("lure", vslice![at, seconds, radius]);
@@ -188,7 +215,7 @@ pub(super) fn lure(horde: &mut Obj, at: Vector3, seconds: f64, radius: f64) {
         let Some(mut brain) = obj(&npc, "brain") else {
             continue;
         };
-        if HORDE.own(horde) & 4 != 0 && !horde.call("_heeds_lures", vslice![kind]).booleanize() {
+        if !heeds(horde, &kind) {
             continue;
         }
         if kind.stringify() == "common" && COMMON.extends(&brain) && COMMON.own(&brain) == 0 {
@@ -201,10 +228,11 @@ pub(super) fn lure(horde: &mut Obj, at: Vector3, seconds: f64, radius: f64) {
             if super::super::brains_common::lure(&brain, at) {
                 continue;
             }
-            brain.call("lure_to", vslice![at]);
-        } else if kind.stringify() == "common"
-            || horde.call("_heeds_lures", vslice![kind]).booleanize()
-        {
+        }
+        static PACK: Stock = Stock::new("zz_pack_brains.gd", &["lure_to"]);
+        if PACK.extends(&brain) && PACK.own(&brain) == 0 {
+            brain.set("lure", &at.to_variant());
+        } else {
             brain.call("lure_to", vslice![at]);
         }
     }

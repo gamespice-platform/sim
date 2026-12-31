@@ -200,10 +200,12 @@ pub(super) fn screamer(s: &Special, victim: &StringName) {
         if !z.get::<bool>(&s.m.heard) && z.in_state_for() >= seconds * 0.5 {
             z.put(&s.m.heard, true);
             let mob = z.tune("scream_mob", 10.0) as i64;
-            z.ask(
-                &s.m.scream,
-                &[z.npc.to_variant(), victim.to_variant(), mob.to_variant()],
-            );
+            if let Some(mut horde) = z.horde.clone() {
+                #[cfg(all(feature = "npc_director", feature = "senses"))]
+                crate::zz_horde_tick::alerts::scream(&mut horde, &z.npc, victim, mob);
+                #[cfg(not(all(feature = "npc_director", feature = "senses")))]
+                horde.call(&s.m.scream, vslice![z.npc, victim, mob]);
+            }
             s.cool_down(z.tune("scream_cooldown", 20.0));
         }
         if z.in_state_for() >= seconds {

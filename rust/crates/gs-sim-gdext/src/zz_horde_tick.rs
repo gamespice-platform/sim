@@ -6,6 +6,18 @@
     feature = "figure",
     feature = "present",
     feature = "survivors",
+    feature = "threat",
+    feature = "brain",
+    feature = "crowd",
+    feature = "npc_director",
+    feature = "senses"
+))]
+pub(crate) mod alerts;
+#[cfg(all(
+    feature = "zombie",
+    feature = "figure",
+    feature = "present",
+    feature = "survivors",
     feature = "volumes"
 ))]
 mod events;

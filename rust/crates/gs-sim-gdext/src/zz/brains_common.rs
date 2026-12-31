@@ -297,10 +297,12 @@ pub(super) fn begin_alert(z: &Z, who: &StringName, noise: Vector3, extra: f64) {
     } else {
         noise
     };
-    z.ask(
-        &k.spread_alert,
-        &[z.npc.to_variant(), who.to_variant(), at.to_variant()],
-    );
+    if let Some(mut horde) = z.horde.clone() {
+        #[cfg(all(feature = "npc_director", feature = "senses"))]
+        crate::zz_horde_tick::alerts::spread(&mut horde, &z.npc, who, at);
+        #[cfg(not(all(feature = "npc_director", feature = "senses")))]
+        horde.call(&k.spread_alert, vslice![z.npc, who, at]);
+    }
 }
 
 fn chase_speed(z: &Z) -> f64 {
