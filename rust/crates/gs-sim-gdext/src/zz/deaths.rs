@@ -182,23 +182,33 @@ pub(super) fn player_reaction(game: &mut Obj, player: &Obj, damage: Option<&Obj>
     reaction(game, rules, int(player, "entity_id"), damage, dir)
 }
 
-fn mob(horde: &mut Obj, config: &Obj, victim: &StringName) {
-    static HORDE: Stock = Stock::new("zz_horde.gd", &["_mob_size", "_survivor_count"]);
-    let size = if HORDE.own(horde) != 0 {
-        horde.call("_mob_size", &[]).to::<i64>()
-    } else {
-        let count = crate::zz_asks::known_survivors(horde);
-        let mut size =
-            num(config, "mob_size") + num(config, "mob_size_per_survivor") * (count - 1) as f64;
-        if flag(horde, "survival") {
-            size *= num(horde, "intensity")
-        }
-        (size * num(horde, "mob_size_scale")).round().max(1.) as i64
-    };
-    horde.call(
-        "spawn_mob",
-        vslice![(size as f64 * 0.8).round() as i64, victim],
-    );
+fn mob(horde: &mut Obj, victim: &StringName) {
+    #[cfg(all(
+        feature = "threat",
+        feature = "brain",
+        feature = "crowd",
+        feature = "npc_director",
+        feature = "senses"
+    ))]
+    {
+        use crate::zz_horde_tick::ground;
+        let size = ground::mob_size(horde);
+        ground::mob(horde, (size as f64 * 0.8).round() as i64, victim);
+    }
+    #[cfg(not(all(
+        feature = "threat",
+        feature = "brain",
+        feature = "crowd",
+        feature = "npc_director",
+        feature = "senses"
+    )))]
+    {
+        let size = horde.call("_mob_size", &[]).to::<i64>();
+        horde.call(
+            "spawn_mob",
+            vslice![(size as f64 * 0.8).round() as i64, victim],
+        );
+    }
 }
 
 pub(crate) fn forced(brain: &mut Obj, victim: &StringName) -> bool {
@@ -274,7 +284,7 @@ fn bile_on(horde: &mut Obj, victim: &StringName, seconds: f64) {
         }
     }
     if fresh {
-        mob(horde, &cfg, victim);
+        mob(horde, victim);
     }
 }
 

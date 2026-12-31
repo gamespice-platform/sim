@@ -13,6 +13,18 @@ mod events;
     feature = "zombie",
     feature = "figure",
     feature = "present",
+    feature = "survivors",
+    feature = "threat",
+    feature = "brain",
+    feature = "crowd",
+    feature = "npc_director",
+    feature = "senses"
+))]
+pub(crate) mod ground;
+#[cfg(all(
+    feature = "zombie",
+    feature = "figure",
+    feature = "present",
     feature = "survivors"
 ))]
 mod monster;
@@ -465,6 +477,18 @@ fn land_alerts(horde: &mut Obj) {
             continue;
         };
         if let Some(mut brain) = obj(&npc, "brain").filter(|b| b.has_method("wake")) {
+            #[cfg(all(
+                feature = "zombie",
+                feature = "figure",
+                feature = "present",
+                feature = "survivors",
+                feature = "threat",
+                feature = "brain",
+                feature = "crowd"
+            ))]
+            if crate::zz::brains_common::wake(&brain, &at.to(), who.to()) {
+                continue;
+            }
             brain.call("wake", &[at.clone(), who.clone(), 0.0.to_variant()]);
         }
     }
@@ -517,7 +541,19 @@ fn lures(horde: &mut Obj) {
             }
             let brain = obj(&npc, "brain");
             if let Some(mut brain) = brain.filter(|b| b.has_method("lure_to")) {
-                brain.call("lure_to", &[Vector3::splat(f32::INFINITY).to_variant()]);
+                #[cfg(all(
+                    feature = "zombie",
+                    feature = "figure",
+                    feature = "present",
+                    feature = "survivors",
+                    feature = "threat",
+                    feature = "brain",
+                    feature = "crowd"
+                ))]
+                if crate::zz::brains_common::clear_lure(&mut brain) {
+                    continue;
+                }
+                brain.call("lure_to", &[Vector3::INF.to_variant()]);
             }
         }
     }
@@ -822,9 +858,13 @@ fn release_pending(horde: &mut Obj) {
     };
     let next = now + num(&config, "mob_burst_seconds");
     horde.set("_next_pending", &next.to_variant());
-    let waiting = float(&pending.call("size", &[])) as i64;
+    let mut pending = pending.to::<AnyArray>();
+    let waiting = pending.len() as i64;
     for _ in 0..int(&config, "mob_burst").min(waiting) {
-        let entry = rows(&pending.call("pop_front", &[]));
+        let Some(row) = pending.pop_front() else {
+            break;
+        };
+        let entry = rows(&row);
         release(horde, &entry);
     }
 }

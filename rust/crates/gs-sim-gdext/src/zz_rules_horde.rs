@@ -33,6 +33,49 @@ fn draw(horde: &Obj, range: &str, squeeze: Option<fn(f64) -> f64>) -> f64 {
     }
 }
 
+fn send_mob(horde: &mut Obj, panic: bool) {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain",
+        feature = "crowd",
+        feature = "npc_director",
+        feature = "senses"
+    ))]
+    {
+        use crate::zz_horde_tick::ground;
+        let size = ground::mob_size(horde);
+        let size = if panic {
+            (size as f64 * 0.7).max(4.) as i64
+        } else {
+            size
+        };
+        ground::mob(horde, size, &StringName::new());
+    }
+    #[cfg(not(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "threat",
+        feature = "brain",
+        feature = "crowd",
+        feature = "npc_director",
+        feature = "senses"
+    )))]
+    {
+        let size = if panic {
+            (real(&horde.call("_mob_size", &[])) * 0.7).max(4.) as i64
+        } else {
+            horde.call("_mob_size", &[]).to()
+        };
+        horde.call("spawn_mob", vslice![size]);
+    }
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimZzHordeRules {}
@@ -54,8 +97,7 @@ impl GSSimZzHordeRules {
         );
         let next = time + wait / num(&horde, "mob_rate_scale").max(0.05);
         horde.set("_next_mob", &next.to_variant());
-        let size = horde.call("_mob_size", &[]);
-        horde.call("spawn_mob", &[size]);
+        send_mob(&mut horde, false);
     }
 
     /// `ZzHorde._advance_specials`; `_send_special` picks one when the cap has room.
@@ -113,7 +155,6 @@ impl GSSimZzHordeRules {
         let wait = real(&rng.call("randf_range", &[10.0.to_variant(), 16.0.to_variant()]));
         let next = time + wait / num(&horde, "mob_rate_scale").max(0.05);
         horde.set("_next_panic_mob", &next.to_variant());
-        let size = (real(&horde.call("_mob_size", &[])) * 0.7) as i64;
-        horde.call("spawn_mob", &[size.max(4).to_variant()]);
+        send_mob(&mut horde, true);
     }
 }

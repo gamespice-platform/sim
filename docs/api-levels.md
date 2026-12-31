@@ -766,3 +766,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 761 | Move Zee arm reach, first-person posing and watched weapon fitting into Rust. |
 | 762 | Move shared client pointer events and scene prewarm callbacks into Rust. |
 | 763 | Dispatch third-person swings and throw release and resolve watched weapons in Rust. |
+| 764 | Move Zombie Zone wave selection, spawn placement and wake delivery into Rust. |

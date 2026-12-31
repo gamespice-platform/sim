@@ -42,6 +42,38 @@ fn enter(z: &Z, state: i64) {
     }
 }
 
+pub(crate) fn wake(brain: &Gd<Object>, who: &StringName, at: Vector3) -> bool {
+    static COMMON: crate::stock::Stock =
+        crate::stock::Stock::new("zz_common_brain.gd", &["wake", "now"]);
+    if !COMMON.extends(brain) || COMMON.own(brain) != 0 {
+        return false;
+    }
+    super::brains::KEYS.with(|keys| {
+        let Some(z) = Z::of(keys, brain) else {
+            return false;
+        };
+        if matches!(z.state().to_string().as_str(), "idle" | "investigate") {
+            z.put(&keys.alert_target, who.clone());
+            z.put(&keys.alert_noise, at);
+            z.put(&keys.woken_at, z.now());
+        }
+        true
+    })
+}
+
+pub(crate) fn clear_lure(brain: &mut Gd<Object>) -> bool {
+    static COMMON: crate::stock::Stock =
+        crate::stock::Stock::new("zz_common_brain.gd", &["lure_to"]);
+    static PACK: crate::stock::Stock = crate::stock::Stock::new("zz_pack_brains.gd", &["lure_to"]);
+    if (COMMON.extends(brain) && COMMON.own(brain) == 0)
+        || (PACK.extends(brain) && PACK.own(brain) == 0)
+    {
+        brain.set("lure", &Vector3::INF.to_variant());
+        return true;
+    }
+    false
+}
+
 pub(crate) fn force_target(brain: &Gd<Object>, id: &StringName) -> bool {
     super::brains::KEYS.with(|keys| {
         let Some(z) = Z::of(keys, brain) else {

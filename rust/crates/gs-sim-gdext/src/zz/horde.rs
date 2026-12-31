@@ -659,6 +659,9 @@ impl GSSimZzHorde {
     ) -> bool {
         crate::calls::hit("GSSimZzHorde.seen_by");
         let ray = object(horde.get("game")).and_then(|mut game| {
+            #[cfg(feature = "seek")]
+            return super::bots::wall_ray(&game);
+            #[cfg(not(feature = "seek"))]
             game.call("wall_ray", &[])
                 .try_to::<Gd<GSSimSightRay>>()
                 .ok()
