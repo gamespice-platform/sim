@@ -5,6 +5,10 @@ use godot::classes::{
     Time, WorkerThreadPool, audio_stream_wav::Format,
 };
 use godot::prelude::*;
+/// Decodes on the worker pool at once: the pool is shared with whatever else the game threads.
+const JOBS: usize = 2;
+/// Without threads: decodes waiting at most; a further sound plays compressed until one is done.
+const SLICE_QUEUE: usize = 48;
 type Stream = Gd<AudioStream>;
 type Wav = Gd<AudioStreamWav>;
 fn class() -> Option<Gd<Script>> {
@@ -105,7 +109,7 @@ fn tree() -> Option<Gd<SceneTree>> {
 }
 fn slice(script: &mut Gd<Script>, key: &GString, stream: &Stream, rate: i32, cost: i64) -> bool {
     let mut slices = script.get("_slices").to::<VarDictionary>();
-    if slices.len() >= 48 {
+    if slices.len() >= SLICE_QUEUE {
         return false;
     }
     let wanted = (stream.get_length() * rate as f64).ceil() as i64;
@@ -238,9 +242,9 @@ pub(super) fn copy(
             return None;
         }
     } else {
-        if jobs.len() >= 2 {
+        if jobs.len() >= JOBS {
             collect(script, false);
-            if jobs.len() >= 2 {
+            if jobs.len() >= JOBS {
                 return None;
             }
         }
@@ -256,8 +260,89 @@ pub(super) fn copy(
     script.set("_bytes", &bytes.to_variant());
     None
 }
+/// One round of the warm-up queue (`_warm` rows: key, stream or null, resolver, longest, budget), oldest
+/// first, for `usec` microseconds (0: all of it; at least one item).
+fn warm(script: &mut Gd<Script>, usec: i64) {
+    collect(script, false);
+    let clock = Time::singleton();
+    let until = clock.get_ticks_usec().saturating_add(usec.max(0) as u64);
+    let copies = script.get("_copies").to::<VarDictionary>();
+    let skipped = script.get("_skipped").to::<VarDictionary>();
+    let jobs = script.get("_jobs").to::<VarDictionary>();
+    let slices = script.get("_slices").to::<VarDictionary>();
+    let mut rows = script.get("_warm").to::<VarArray>();
+    let sliced = script.get("slice_always").booleanize() || !threaded();
+    let mut kept = 0;
+    let mut at = 0;
+    while at < rows.len() {
+        let mut row = rows.at(at).to::<VarArray>();
+        let key = row.at(0).to::<GString>();
+        let known = copies.contains_key(&key);
+        if known || skipped.contains_key(&key) {
+            rows.remove(at);
+            kept += i64::from(known);
+            continue;
+        }
+        if jobs.contains_key(&key) || slices.contains_key(&key) {
+            at += 1; // decoding; collected or pumped elsewhere
+            continue;
+        }
+        let mut stream = row.at(1).try_to::<Stream>().ok();
+        if stream.is_none() {
+            let resolver = row.at(2).to::<Callable>();
+            if resolver.is_valid() {
+                stream = resolver.call(vslice![key]).try_to().ok();
+            }
+            let Some(found) = &stream else {
+                rows.remove(at);
+                continue;
+            };
+            row.set(1, &found.to_variant());
+        }
+        let full = if sliced {
+            slices.len() >= SLICE_QUEUE
+        } else {
+            jobs.len() >= JOBS
+        };
+        if full {
+            at += 1; // no room yet: the next frame's turn
+        } else if let Some(stream) = &stream {
+            copy(script, &key, stream, row.at(3).to(), row.at(4).to());
+            if jobs.contains_key(&key) || slices.contains_key(&key) {
+                at += 1;
+            } else {
+                // Taken at once, or refused (too long, over budget).
+                rows.remove(at);
+                kept += i64::from(copies.contains_key(&key));
+            }
+        }
+        if usec > 0 && clock.get_ticks_usec() >= until {
+            break;
+        }
+    }
+    if kept > 0 {
+        let total = script.get("_warm_kept").to::<i64>() + kept;
+        script.set("_warm_kept", &total.to_variant());
+    }
+    if rows.is_empty() && script.get("_warm_connected").booleanize() {
+        script.set("_warm_connected", &false.to_variant());
+        let call = script.callable("_warm_tick");
+        if let Some(mut tree) = tree()
+            && tree.is_connected("process_frame", &call)
+        {
+            tree.disconnect("process_frame", &call);
+        }
+    }
+}
 #[godot_api(secondary)]
 impl GSSimShotFrame {
+    #[func]
+    fn pcm_warm_step(usec: i64) {
+        crate::calls::hit("GSSimShotFrame.pcm_warm_step");
+        if let Some(mut script) = class() {
+            warm(&mut script, usec)
+        }
+    }
     #[func]
     fn pcm_copy_for(key: GString, stream: Stream, max: f64, budget: i64) -> Stream {
         class()
