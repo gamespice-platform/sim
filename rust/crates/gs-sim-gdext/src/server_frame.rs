@@ -1,6 +1,7 @@
 //! `GSSimServerFrame`: what GameSpice Server's nodes do every frame, one call each. The state stays the scripts' fields,
 //! and a script method runs only when a client, a line of input or a timer is due.
 
+mod admission;
 mod boards;
 pub(crate) mod chat;
 mod client_packets;

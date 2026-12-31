@@ -16,10 +16,10 @@ static ENVELOPE: Stock = Stock::new("gs_envelope.gd", &["kinds", "required_kinds
 fn ms() -> i64 {
     Time::singleton().get_ticks_msec() as i64
 }
-fn unix() -> i64 {
+pub(super) fn unix() -> i64 {
     Time::singleton().get_unix_time_from_system() as i64
 }
-fn name(session: &Obj, key: &str) -> GString {
+pub(super) fn name(session: &Obj, key: &str) -> GString {
     obj(session, "identity")
         .map(|value| value.get(key))
         .filter(|v| !v.is_nil())
@@ -31,7 +31,7 @@ fn authenticated(session: &Obj) -> bool {
     };
     !identity.has_method("is_valid") || identity.call("is_valid", &[]).booleanize()
 }
-fn active(session: &Obj) -> bool {
+pub(super) fn active(session: &Obj) -> bool {
     if SESSION.own(session) & 1 != 0 {
         return session.clone().call("is_active", &[]).booleanize();
     }
@@ -231,13 +231,7 @@ impl GSSimServerFrameNode {
     }
     #[func(gd_self)]
     fn addresses_in_use(this: Gd<Self>) -> PackedStringArray {
-        let mut out = PackedStringArray::new();
-        for session in sessions::sessions(&mut this.upcast(), false) {
-            if active(&session) {
-                out.push(&session.get("address").stringify())
-            }
-        }
-        out
+        addresses(&mut this.upcast())
     }
     #[func(gd_self)]
     fn tickrate(this: Gd<Self>) -> i64 {
@@ -248,6 +242,16 @@ impl GSSimServerFrameNode {
         whole(&this.upcast(), "_pending_tickrate")
     }
 }
+pub(super) fn addresses(server: &mut Obj) -> PackedStringArray {
+    let mut out = PackedStringArray::new();
+    for session in sessions::sessions(server, false) {
+        if active(&session) {
+            out.push(&session.get("address").stringify())
+        }
+    }
+    out
+}
+
 fn kinds(envelope: &Obj, required: bool) -> PackedStringArray {
     let map = envelope.get("_kinds").to::<VarDictionary>();
     let mut keys = map

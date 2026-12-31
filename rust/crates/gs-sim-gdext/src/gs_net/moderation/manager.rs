@@ -268,7 +268,7 @@ fn refused(item: &Obj) -> Option<Obj> {
     error.set("context", &record::encode(item).to_variant());
     Some(result)
 }
-fn admission(manager: &mut Obj, uid: &GString, address: &GString) -> Option<Obj> {
+pub(crate) fn admission(manager: &mut Obj, uid: &GString, address: &GString) -> Option<Obj> {
     let mut keys = Vec::new();
     if !address.is_empty() {
         keys.push(subject::address(address))

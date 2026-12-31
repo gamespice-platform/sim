@@ -100,37 +100,40 @@ impl GSSimServerFrameNode {
     }
     #[func(gd_self)]
     fn _address_of(this: Gd<Self>, peer_id: i64) -> GString {
-        let Some(mut peer) = obj(&this.upcast(), "_peer") else {
-            return GString::new();
-        };
-        #[cfg(feature = "net_history")]
-        if let Ok(dual) = peer
-            .clone()
-            .try_cast::<crate::gs_core::net_dual::GSSimDualPeer>()
-        {
-            let address = dual.bind().get_peer_address(peer_id as i32);
-            return if address.is_empty() {
-                GString::from("unknown")
-            } else {
-                address
-            };
-        }
-        if peer.has_method("get_peer_address") {
-            let address = peer.call("get_peer_address", vslice![peer_id]);
-            if !address.is_nil() && !address.stringify().is_empty() {
-                return address.stringify();
-            }
-        }
-        if peer.has_method("get_peer")
-            && let Ok(mut packet) = peer.call("get_peer", vslice![peer_id]).try_to::<Obj>()
-            && packet.has_method("get_remote_address")
-        {
-            return packet.call("get_remote_address", &[]).stringify();
-        }
-        GString::from("unknown")
+        address(&this.upcast(), peer_id)
     }
 }
 
+pub(super) fn address(server: &Obj, peer_id: i64) -> GString {
+    let Some(mut peer) = obj(server, "_peer") else {
+        return GString::new();
+    };
+    #[cfg(feature = "net_history")]
+    if let Ok(dual) = peer
+        .clone()
+        .try_cast::<crate::gs_core::net_dual::GSSimDualPeer>()
+    {
+        let address = dual.bind().get_peer_address(peer_id as i32);
+        return if address.is_empty() {
+            GString::from("unknown")
+        } else {
+            address
+        };
+    }
+    if peer.has_method("get_peer_address") {
+        let address = peer.call("get_peer_address", vslice![peer_id]);
+        if !address.is_nil() && !address.stringify().is_empty() {
+            return address.stringify();
+        }
+    }
+    if peer.has_method("get_peer")
+        && let Ok(mut packet) = peer.call("get_peer", vslice![peer_id]).try_to::<Obj>()
+        && packet.has_method("get_remote_address")
+    {
+        return packet.call("get_remote_address", &[]).stringify();
+    }
+    GString::from("unknown")
+}
 pub(super) fn host(address: &GString) -> GString {
     #[cfg(feature = "net_history")]
     let host = crate::gs_core::transport::address(address, 0)

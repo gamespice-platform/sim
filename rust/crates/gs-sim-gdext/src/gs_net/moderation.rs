@@ -5,7 +5,7 @@ mod subject;
 use crate::{game_frame::obj, stock::Stock};
 use godot::classes::{Script, Time};
 use godot::prelude::*;
-pub(crate) use manager::{muted, subject_key};
+pub(crate) use manager::{admission, muted, subject_key};
 type Obj = Gd<Object>;
 fn field(o: &Obj, name: &str) -> i64 {
     o.get(name).try_to().unwrap_or_default()

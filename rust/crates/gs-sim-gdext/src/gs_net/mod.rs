@@ -18,6 +18,7 @@ pub(crate) mod chat_runtime;
 #[cfg(feature = "snapshot")]
 pub(crate) mod codec_state;
 mod content;
+pub(crate) use content::platform::service;
 #[cfg(feature = "net_bits")]
 pub(crate) mod death;
 pub(crate) mod drop_mirror;

@@ -115,15 +115,7 @@ impl GSSimServerEnvelope {
     }
     #[func(gd_self)]
     fn forget(this: Gd<Self>, peer_id: i64) {
-        let envelope = this.upcast::<Object>();
-        fields(&envelope, "_peers").remove(peer_id);
-        let prefix = format!("{peer_id}:");
-        let mut noted = fields(&envelope, "_noted");
-        for key in noted.keys_array().iter_shared() {
-            if key.stringify().to_string().starts_with(&prefix) {
-                noted.remove(key);
-            }
-        }
+        forget(&this.upcast(), peer_id);
     }
     #[func(gd_self)]
     fn should_send(this: Gd<Self>, peer_id: i64, kind: StringName) -> bool {
@@ -183,6 +175,16 @@ fn rpc(
         vslice![peer, StringName::from(method), GString::from(kind), payload],
     );
     true
+}
+pub(super) fn forget(envelope: &Obj, peer_id: i64) {
+    fields(envelope, "_peers").remove(peer_id);
+    let prefix = format!("{peer_id}:");
+    let mut noted = fields(envelope, "_noted");
+    for key in noted.keys_array().iter_shared() {
+        if key.stringify().to_string().starts_with(&prefix) {
+            noted.remove(key);
+        }
+    }
 }
 pub(crate) fn send(
     server: &mut Obj,

@@ -721,16 +721,22 @@ pub(crate) fn allow_peer(limiter: &mut Obj, key: i64) -> bool {
     if LIMITERS.own(limiter) != 0 || !LIMITERS.extends(limiter) {
         return limiter.call("allow", &[key.to_variant()]).booleanize();
     }
-    KEYS.with(|k| allow(k, limiter, key, 1.0))
+    KEYS.with(|k| allow(k, limiter, &key.to_variant(), 1.0))
 }
 
 pub(crate) fn charge(limiter: &mut Obj, key: i64, cost: f64) -> bool {
     if LIMITERS.own(limiter) != 0 || !LIMITERS.extends(limiter) {
         return limiter.call("allow", vslice![key, cost]).booleanize();
     }
-    KEYS.with(|k| allow(k, limiter, key, cost))
+    KEYS.with(|k| allow(k, limiter, &key.to_variant(), cost))
 }
-fn allow(k: &Keys, limiter: &mut Obj, key: i64, cost: f64) -> bool {
+pub(crate) fn allow_address(limiter: &mut Obj, key: &GString) -> bool {
+    if LIMITERS.own(limiter) != 0 || !LIMITERS.extends(limiter) {
+        return limiter.call("allow", &[key.to_variant()]).booleanize();
+    }
+    KEYS.with(|k| allow(k, limiter, &key.to_variant(), 1.0))
+}
+fn allow(k: &Keys, limiter: &mut Obj, key: &Variant, cost: f64) -> bool {
     let now = Time::singleton().get_ticks_msec() as i64;
     let rate: f64 = read(limiter, &k.rate);
     let burst: f64 = read(limiter, &k.burst);
@@ -854,7 +860,7 @@ impl Desk {
         }
         if let Some(mut limiter) = held::<Object>(&self.manager, &k.limiter) {
             let allowed = if LIMITERS.own(&limiter) == 0 {
-                allow(k, &mut limiter, attacker, 1.0)
+                allow(k, &mut limiter, &attacker.to_variant(), 1.0)
             } else {
                 limiter
                     .call(&k.allow, &[attacker.to_variant()])
