@@ -1,6 +1,7 @@
 //! A lethal damage event, including the unlag timestamp, match entry, medals and rewards.
 use super::{GSSimFcWho, living, player_of};
 mod reaction;
+mod delay;
 use crate::fc_tick::{awards::GSSimFcMedals, player_row::GSSimFcPlayerRow};
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
@@ -15,6 +16,7 @@ static GAME: Stock = Stock::new(
         "_kill_facts",
         "_reward_kill",
         "decide_death",
+        "_reward_streak",
     ],
 );
 static PLAYER: Stock = Stock::new("fc_player_build.gd", &["make_dead"]);
@@ -177,7 +179,7 @@ impl GSSimFcWho {
         };
         let authority = game.get("is_authority").booleanize();
         if authority {
-            game.call("_apply_respawn_delay", &vslice![entity]);
+            delay::queue(&mut game, entity);
         }
         let critical = damage.get("critical");
         entry.set_meta("critical", &critical);
@@ -202,10 +204,14 @@ impl GSSimFcWho {
             let streak = streaks.get(attacker).map_or(0, |value| value.to::<i64>()) + 1;
             streaks.set(attacker, streak);
             if let Some(reward) = game.get("streak_rewards").to::<VarDictionary>().get(streak) {
-                game.call(
-                    "_reward_streak",
-                    &vslice![attacker, streak, reward.stringify()],
-                );
+                if GAME.own(&game) & 32 != 0 {
+                    game.call(
+                        "_reward_streak",
+                        &vslice![attacker, streak, reward.stringify()],
+                    );
+                } else {
+                    Self::reward_streak(game.clone(), attacker, streak, reward.stringify());
+                }
             }
             if GAME.own(&game) & 8 != 0 {
                 game.call("_reward_kill", &vslice![attacker, headshot]);
@@ -247,6 +253,11 @@ impl GSSimFcWho {
                 &vslice![attacker, entity, medals, points, streak],
             );
         }
+    }
+
+    #[func]
+    fn respawn_delay(mut game: Obj, entity: i64, warmup: bool) {
+        delay::apply(&mut game,entity,warmup);
     }
 
     #[func]
@@ -335,6 +346,42 @@ impl GSSimFcWho {
     }
 
     #[func]
+    fn reward_streak(mut game: Obj, id: i64, streak: i64, reward: GString) {
+        let Some(mut player) = player_of(&mut game, id) else {
+            return;
+        };
+        if !living(&mut player) {
+            return;
+        }
+        match reward.to_string().as_str() {
+            "heal" => {
+                if let Some(mut health) = obj(&player, "health") {
+                    let max = num(&health, "max_health");
+                    crate::gs_combat::healths::heal(&mut health, max, 0);
+                }
+            }
+            "armour" => {
+                if let Some(mut health) = obj(&player, "health") {
+                    let max = num(&health, "max_armour");
+                    crate::gs_combat::healths::armour(&mut health, max);
+                }
+            }
+            "haste" | "empowered" => {
+                if let Some(mut effects) = obj(&game, "effects") {
+                    let effect = if reward == "haste" {
+                        "arena_haste"
+                    } else {
+                        "arena_empowered"
+                    };
+                    crate::effects::apply::reward(&mut effects, effect, id);
+                }
+            }
+            _ => return,
+        }
+        game.emit_signal("streak_reward", &vslice![id, streak, reward]);
+    }
+
+    #[func]
     fn reward_kill(mut game: Obj, id: i64, headshot: bool) {
         let Some(mut killer) = player_of(&mut game, id).filter(|p| p.is_instance_valid()) else {
             return;
@@ -362,7 +409,7 @@ impl GSSimFcWho {
         }
         let armour = num(&config, "kill_reward_armour");
         if armour > 0.0 {
-            health.call("add_armour", &vslice![armour]);
+            crate::gs_combat::healths::armour(&mut health, armour);
         }
         if let Some(mut effects) = obj(&game, "effects") {
             for (key, effect) in [
@@ -370,7 +417,7 @@ impl GSSimFcWho {
                 ("kill_reward_empowered", "arena_empowered"),
             ] {
                 if config.get(key).booleanize() {
-                    effects.call("apply", &vslice![StringName::from(effect), id]);
+                    crate::effects::apply::reward(&mut effects, effect, id);
                 }
             }
         }

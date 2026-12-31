@@ -206,3 +206,21 @@ pub(crate) fn heal(health: &mut Gd<Object>, amount: f64, source: i64) {
         health.emit_signal("healed", &[landed.to_variant(), source.to_variant()]);
     }
 }
+
+pub(crate) fn armour(health: &mut Gd<Object>, amount: f64) {
+    static HEALTH: Stock = Stock::new("gs_health.gd", &["add_armour"]);
+    if !HEALTH.extends(health) || HEALTH.own(health) != 0 {
+        health.call("add_armour", &vslice![amount]);
+        return;
+    }
+    if !health.get("alive").booleanize() || amount <= 0.0 {
+        return;
+    }
+    let current = health.get("armour").to::<f64>();
+    let landed = amount.min(health.get("max_armour").to::<f64>() - current);
+    if landed > 0.0 {
+        let next = (current + landed).to_variant();
+        health.set("armour", &next);
+        health.emit_signal("armour_changed", &[next]);
+    }
+}
