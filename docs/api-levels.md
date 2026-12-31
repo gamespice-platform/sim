@@ -889,3 +889,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 884 | Refresh Zombie Zone trading offers and inventory requirements in Rust. |
 | 885 | Drive Zombie Zone camera, flinch, input and damage gates in Rust. |
 | 886 | Route peer sessions, membership, host migration and loopback messages in Rust. |
+| 887 | Draw native HUD stat bars, ammunition, hit markers, damage numbers, mode indicators and scores. |

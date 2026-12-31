@@ -1,6 +1,8 @@
 //! The common HUD cover check with a native path for animated down markers.
 mod animation;
+pub(crate) mod ink;
 pub(crate) mod marker;
+mod paint;
 pub(crate) mod pips;
 pub(crate) mod touch;
 use godot::classes::{Control, Engine, IControl};
@@ -26,10 +28,8 @@ fn covered(piece: &mut Gd<Control>) -> bool {
         }
         if mine.is_none() {
             inverse = piece.get_global_transform_with_canvas().affine_inverse();
-            let footprint = piece
-                .call("footprint", &[])
-                .try_to::<Rect2>()
-                .unwrap_or_default();
+            let footprint = paint::paint(piece, false)
+                .unwrap_or_else(|| piece.call("footprint", &[]).try_to().unwrap_or_default());
             if !footprint.has_area() {
                 return false;
             }
@@ -116,9 +116,11 @@ impl IControl for GSSimHudPiece {
     }
     fn draw(&mut self) {
         let mut piece = self.to_gd().upcast::<Control>();
+        let _free = self.base_mut();
         if pips::DOWNS.extends(&piece) {
-            let _free = self.base_mut();
             pips::draw(&mut piece);
+        } else {
+            paint::paint(&mut piece, true);
         }
     }
     fn process(&mut self, delta: f64) {

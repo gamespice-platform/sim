@@ -1,7 +1,7 @@
 //! Zombie Zone's down indicator. The fill values come from the existing
 //! piece clock, and the same font measures and draws the chip.
 use crate::stock::Stock;
-use godot::classes::{Control, Font, FontVariation, Node, StyleBoxFlat, Theme, ThemeDb, Window};
+use godot::classes::{Control, Font, Node, Theme, ThemeDb, Window};
 use godot::prelude::*;
 
 pub(super) static DOWNS: Stock =
@@ -16,7 +16,7 @@ fn theme_font(theme: Option<Gd<Theme>>) -> Option<Gd<Font>> {
     theme.get_font_ex("font").theme_type(THEME).done()
 }
 
-fn font(piece: &Gd<Control>) -> Option<Gd<Font>> {
+pub(super) fn theme_font_walk(piece: &Gd<Control>) -> Option<Gd<Font>> {
     let mut node = Some(piece.clone().upcast::<Node>());
     while let Some(current) = node {
         let theme = if let Ok(control) = current.clone().try_cast::<Control>() {
@@ -37,19 +37,7 @@ fn font(piece: &Gd<Control>) -> Option<Gd<Font>> {
     if let Some(font) = theme_font(db.get_project_theme()) {
         return Some(font);
     }
-    thread_local! {static FALLBACK:std::cell::OnceCell<Gd<Font>>=const{std::cell::OnceCell::new()};}
-    Some(FALLBACK.with(|cache| {
-        cache
-            .get_or_init(|| {
-                let mut font = FontVariation::new_gd();
-                if let Some(base) = db.get_fallback_font() {
-                    font.set_base_font(&base);
-                }
-                font.set_variation_embolden(0.85);
-                font.upcast()
-            })
-            .clone()
-    }))
+    None
 }
 
 pub(crate) fn set(piece: &mut Gd<Object>, left: i64, total: i64) {
@@ -69,67 +57,14 @@ pub(crate) fn set(piece: &mut Gd<Object>, left: i64, total: i64) {
     }
 }
 
-fn number(piece: &Gd<Control>, key: &str, default: i32) -> i32 {
-    if piece.has_theme_constant_ex(key).theme_type(THEME).done() {
-        piece.get_theme_constant_ex(key).theme_type(THEME).done()
-    } else {
-        default
-    }
-}
-
-fn plate(piece: &mut Gd<Control>, width: f32) {
-    let mut plate = piece
-        .get("_plate_box")
-        .try_to::<Gd<StyleBoxFlat>>()
-        .unwrap_or_else(|_| {
-            let mut made = StyleBoxFlat::new_gd();
-            made.set_anti_aliased(true);
-            piece.set("_plate_box", &made.to_variant());
-            made
-        });
-    let edge = if piece
-        .has_theme_color_ex("plate_edge")
-        .theme_type(THEME)
-        .done()
-    {
-        piece
-            .get_theme_color_ex("plate_edge")
-            .theme_type(THEME)
-            .done()
-    } else {
-        Color::from_rgba(1., 1., 1., 0.12)
-    };
-    let radius = number(piece, "plate_radius", 12);
-    let radius = if radius < 0 { 12 } else { radius };
-    let border = if edge.a > 0. {
-        number(piece, "plate_border", 1)
-    } else {
-        0
-    };
-    let fill = Color::from_rgba(0.04, 0.05, 0.06, 0.62);
-    if piece.get("_plate_bg") != fill.to_variant()
-        || piece.get("_plate_line") != edge.to_variant()
-        || piece.get("_plate_radius") != radius.to_variant()
-        || piece.get("_plate_width") != border.to_variant()
-    {
-        piece.set("_plate_bg", &fill.to_variant());
-        piece.set("_plate_line", &edge.to_variant());
-        piece.set("_plate_radius", &radius.to_variant());
-        piece.set("_plate_width", &border.to_variant());
-        plate.set_bg_color(fill);
-        plate.set_corner_radius_all(radius);
-        plate.set_border_color(edge);
-        plate.set_border_width_all(border);
-    }
-    piece.draw_style_box(&plate, Rect2::new(Vector2::ZERO, Vector2::new(width, 24.)));
-}
-
 pub(super) fn draw(piece: &mut Gd<Control>) {
     let total = piece.get("_total").to::<i64>();
     if total <= 0 {
         return;
     }
-    let Some(font) = font(piece) else { return };
+    let Some(font) = super::ink::font(piece, false) else {
+        return;
+    };
     let left = piece.get("_left").to::<i64>();
     let label = font.get_string_size_ex("DOWNS").font_size(12).done().x;
     let text = if DOWNS.own(piece) & 4 != 0 {
@@ -147,7 +82,14 @@ pub(super) fn draw(piece: &mut Gd<Control>) {
     } else {
         28. + label + dots
     };
-    plate(piece, width);
+    super::ink::plate(
+        piece,
+        Rect2::new(Vector2::ZERO, Vector2::new(width, 24.)),
+        Color::from_rgba(0.04, 0.05, 0.06, 0.62),
+        12,
+        super::ink::DEFAULT,
+        1,
+    );
     piece
         .draw_string_ex(&font, Vector2::new(12., 16.), "DOWNS")
         .font_size(12)

@@ -129,6 +129,53 @@ fn poll(widget: &mut Gd<Control>, delta: f64) {
         commit(widget, read(&source));
     }
 }
+fn draw_bar(widget: &mut Gd<Control>) {
+    use crate::hud_piece::ink::themed;
+    use godot::builtin::VariantOperator;
+    let max = num(widget.upcast_ref(), "_max");
+    let target = num(widget.upcast_ref(), "_target");
+    let low = (target / max).clamp(0., 1.) <= num(widget.upcast_ref(), "low_fraction");
+    let size = widget.get_size();
+    if flag(widget.upcast_ref(), "show_bar") {
+        let height = num(widget.upcast_ref(), "bar_height") as f32;
+        let filled = (num(widget.upcast_ref(), "_shown") / max).clamp(0., 1.) as f32;
+        let colour = if low {
+            themed(widget, "low_colour", "low")
+        } else {
+            themed(widget, "fill_colour", "accent")
+        };
+        let bar = Rect2::new(
+            Vector2::new(0., size.y - height),
+            Vector2::new(size.x, height),
+        );
+        widget.draw_rect(bar, themed(widget, "track_colour", "track"));
+        widget.draw_rect(
+            Rect2::new(bar.position, Vector2::new(size.x * filled, height)),
+            colour,
+        );
+    }
+    if !flag(widget.upcast_ref(), "show_text") {
+        return;
+    }
+    let Some(font) = widget.get_theme_default_font() else {
+        return;
+    };
+    let font_size = widget.get_theme_default_font_size();
+    let text = widget
+        .get("format")
+        .evaluate(&target.to_variant(), VariantOperator::MODULE)
+        .unwrap_or_default()
+        .stringify();
+    let text = GString::from(&format!("{}{}", text, widget.get("suffix").stringify()));
+    let baseline = font.get_string_size_ex(&text).font_size(font_size).done().y;
+    widget
+        .draw_string_ex(&font, Vector2::new(0., baseline), &text)
+        .width(size.x)
+        .font_size(font_size)
+        .modulate(themed(widget, "text_colour", "text"))
+        .done();
+}
+
 fn bar(widget: &mut Gd<Control>, delta: f64) {
     let shown = num(widget.upcast_ref(), "_shown");
     let target = num(widget.upcast_ref(), "_target");
@@ -172,6 +219,8 @@ impl IControl for GSSimHudWidgetNode {
         let _free = self.base_mut();
         if crosshair::CROSS.extends(&widget) {
             crosshair::draw(&mut widget);
+        } else if BAR.extends(&widget) {
+            draw_bar(&mut widget);
         }
     }
 }
