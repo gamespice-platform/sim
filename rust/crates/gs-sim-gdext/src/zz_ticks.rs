@@ -870,7 +870,7 @@ impl GSSimZzTicks {
     /// Where the zombie keyed `id` at `from` should go on its way to `goal`: a choke it was given, the least used of
     /// those on the way, until it is through; the goal when none. `ready` is `ZzNavNotes.State.READY`.
     #[func]
-    fn choke_waypoint(
+    pub(crate) fn choke_waypoint(
         notes: Obj,
         id: Variant,
         from: Vector3,
@@ -986,6 +986,49 @@ impl GSSimZzTicks {
             }
         }
 
+        static HORDE: crate::stock::Stock =
+            crate::stock::Stock::new("zz_horde.gd", &["choke_counts"]);
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain"
+        ))]
+        let near = if HORDE.extends(&horde) && HORDE.own(&horde) == 0 {
+            let (Ok(mut tables), Ok(grid)) = (
+                horde
+                    .get("tables")
+                    .try_to::<Gd<crate::zz::horde::GSSimZzHorde>>(),
+                horde.get("crowd").try_to(),
+            ) else {
+                return;
+            };
+            tables.bind_mut().choke_counts(
+                grid,
+                chokes_value.to(),
+                4.5,
+                notes.get("_passed").to(),
+                notes.get("visited").to(),
+            )
+        } else {
+            horde
+                .call(
+                    "choke_counts",
+                    &[chokes_value, notes.get("_passed"), notes.get("visited")],
+                )
+                .try_to()
+                .unwrap_or_default()
+        };
+        #[cfg(not(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "survivors",
+            feature = "threat",
+            feature = "brain"
+        )))]
         let near: PackedInt32Array = horde
             .call(
                 "choke_counts",

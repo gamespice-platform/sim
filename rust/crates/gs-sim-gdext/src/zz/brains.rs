@@ -22,7 +22,6 @@ names!(Keys {
     alert_target = "_alert_target",
     alertness,
     anim,
-    assigned = "_assigned",
     barricade_centre,
     bashing,
     body_cheap_from,
@@ -32,7 +31,6 @@ names!(Keys {
     brains_native,
     character,
     cheap_step,
-    chokes,
     climb_speed,
     climb_top,
     clear_between,
@@ -213,7 +211,6 @@ const NEAREST_SECONDS: f64 = 0.3;
 /// How far above or below its victim a zombie still lands a hit (m).
 pub(super) const REACH_UP: f32 = 1.6;
 /// `ZzNavNotes`: a zombie this close to its choke point heads for its goal (m), and its state when it has its notes.
-const CHOKE_REACHED: f32 = 3.5;
 const NOTES_READY: i64 = 3;
 
 /// The brain is one of Zombie Zone's.
@@ -594,45 +591,23 @@ impl<'a> Z<'a> {
         }
         let here = self.here();
         let id = read::<i64>(&self.npc, &k.instance_id);
-        self.kept_waypoint(&notes, id, here, goal)
-            .unwrap_or_else(|| {
-                self.ask(
-                    &k.waypoint_for,
-                    &[id.to_variant(), here.to_variant(), goal.to_variant()],
-                )
+        static NOTES: crate::stock::Stock =
+            crate::stock::Stock::new("zz_nav_notes.gd", &["waypoint_for"]);
+        if NOTES.extends(&notes) && NOTES.own(&notes) == 0 {
+            crate::zz_ticks::GSSimZzTicks::choke_waypoint(
+                notes,
+                id.to_variant(),
+                here,
+                goal,
+                NOTES_READY,
+            )
+        } else {
+            notes
+                .clone()
+                .call(&k.waypoint_for, &vslice![id, here, goal])
                 .try_to()
                 .unwrap_or(goal)
-            })
-    }
-
-    /// The choke point it already has. `None` when it has none yet, or is done with it: the notes' own script counts
-    /// who heads where.
-    fn kept_waypoint(
-        &self,
-        notes: &Gd<Object>,
-        id: i64,
-        here: Vector3,
-        goal: Vector3,
-    ) -> Option<Vector3> {
-        let k = self.k;
-        let mut entry = notes
-            .get(&k.assigned)
-            .call("get", &[id.to_variant()])
-            .try_to::<VarDictionary>()
-            .ok()?;
-        entry.set("seen", read::<f64>(notes, &k.time));
-        let index = entry.get("at")?.try_to::<i64>().ok()?;
-        if index < 0 {
-            return Some(goal);
         }
-        let choke = notes.get(&k.chokes).call("get", &[index.to_variant()]);
-        let at = choke
-            .call("get", &["at".to_variant()])
-            .try_to::<Vector3>()
-            .ok()?;
-        let kept = flat(at - here).length() >= CHOKE_REACHED
-            && flat(here - goal).length() >= flat(at - goal).length();
-        kept.then_some(at)
     }
 
     fn take_ladder(&self) {

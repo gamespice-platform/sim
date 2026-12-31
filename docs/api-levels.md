@@ -623,3 +623,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 618 | Use native query records for immediate and deferred NPC paths. |
 | 619 | Move timer transitions, zones, player ticks and replay rows to Rust. |
 | 620 | Move Dangerous Delivery roster, voting, HUD and garage layout to Rust. |
+| 621 | Move zombie waypoint assignment, choke counts and annotation scheduling into Rust. |

@@ -419,7 +419,7 @@ impl GSSimZzHorde {
     /// How many living zombies are within [param radius] of each choke's `at`, noting who came by: `passed` is choke
     /// index -> the instance ids seen there, `visited` choke index -> how many of them.
     #[func]
-    fn choke_counts(
+    pub(crate) fn choke_counts(
         &mut self,
         grid: Gd<GSSimCrowdGrid>,
         chokes: AnyArray,

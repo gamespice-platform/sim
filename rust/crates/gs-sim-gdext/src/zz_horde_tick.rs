@@ -208,6 +208,66 @@ fn tick(horde: &mut Obj, step: f64, ticks: i64) {
 }
 
 /// The routes and chokes run the tick after the annotations arrive, not in it: together they were one 1.1 s tick.
+fn advance_notes(notes: &mut Obj) -> bool {
+    static NOTES: Stock = Stock::new("zz_nav_notes.gd", &["tick"]);
+    if NOTES.own(notes) != 0 {
+        return notes.call("tick", &[]).booleanize();
+    }
+    match int(notes, "state") {
+        1 => {
+            let frame = godot::classes::Engine::singleton().get_physics_frames() as i64;
+            if frame < int(notes, "_frame") + 2
+                || !obj(notes, "_root")
+                    .and_then(|n| n.try_cast::<godot::classes::Node>().ok())
+                    .is_some_and(|root| root.is_inside_tree())
+            {
+                return false;
+            }
+            notes.call("_bake", &[]).booleanize()
+        }
+        5 => notes.call("_bake_landed", &[]).booleanize(),
+        2 => {
+            let Some(mut annotator) = obj(notes, "_annotator") else {
+                return false;
+            };
+            let began = usec();
+            while annotator.call("step", &[]).booleanize() && usec() - began <= 1500 {}
+            annotator.call("is_settled", &[]).booleanize()
+                && notes.call("_annotated", &[]).booleanize()
+        }
+        _ => false,
+    }
+}
+
+fn land_plan(notes: &mut Obj) -> i64 {
+    static NOTES: Stock = Stock::new("zz_nav_notes.gd", &["land_plan"]);
+    if NOTES.own(notes) != 0 {
+        return notes.call("land_plan", &[]).to();
+    }
+    let mut dropped = list(notes, "_dropped");
+    for i in (0..dropped.len()).rev() {
+        if let Some(mut job) = as_obj(&dropped.at(i))
+            && job.call("done", &[]).booleanize()
+        {
+            job.call("release", &[]);
+            dropped.remove(i);
+        }
+    }
+    let Some(mut job) = obj(notes, "_planning") else {
+        return 0;
+    };
+    if !job.call("done", &[]).booleanize() {
+        return 0;
+    }
+    notes.set("_planning", &Variant::nil());
+    if !job.call("finish", &[]).booleanize() {
+        return -1;
+    }
+    notes.set("routes", &job.get("routes"));
+    notes.call("_choose_chokes", &[job.get("graph")]);
+    1
+}
+
 fn plan(horde: &mut Obj, delta: f64, laps: &mut Laps) {
     if flag(horde, "_plan_due") {
         horde.set("_plan_due", &false.to_variant());
@@ -218,9 +278,9 @@ fn plan(horde: &mut Obj, delta: f64, laps: &mut Laps) {
         return;
     };
     // A worker's plan lands; a graph changed meanwhile plans again.
-    let landed = NOTES_WORK.contains(&int(&notes, "state")) && notes.call("tick", &[]).booleanize();
+    let landed = NOTES_WORK.contains(&int(&notes, "state")) && advance_notes(&mut notes);
     let planned = obj(&notes, "_planning").is_some() || !list(&notes, "_dropped").is_empty();
-    if landed || (planned && float(&notes.call("land_plan", &[])) < 0.0) {
+    if landed || (planned && land_plan(&mut notes) < 0) {
         horde.set("_plan_due", &true.to_variant());
     }
     laps.lap("notes_tick");
