@@ -106,7 +106,7 @@ impl GSSimWeaponTicks {
     /// One server tick of [param spawner], a `GSWeaponSpawner`, at the game clock's [param now]: spawns what is due and
     /// expires what has lain too long. Nothing is walked before the next slot's time.
     #[func(gd_self)]
-    fn spawner(_this: Gd<Self>, mut spawner: Obj, now: f64) {
+    pub(crate) fn spawner(_this: Gd<Self>, mut spawner: Obj, now: f64) {
         crate::calls::hit("GSSimWeaponTicks.spawner");
         spawner.set("_now", &now.to_variant());
         SLOT.with(|k| {

@@ -63,7 +63,7 @@ fn value(row: &AnyDictionary, field: &str, fallback: f64) -> f64 {
     row.get(field).map_or(fallback, |v| float(&v))
 }
 
-pub(super) fn ray(game: &Obj, from: Vector3, to: Vector3) -> Vector3 {
+pub(crate) fn ray(game: &Obj, from: Vector3, to: Vector3) -> Vector3 {
     if !GAME.extends(game) || GAME.own(game) != 0 {
         return game.clone().call("ray_hit", vslice![from, to]).to();
     }

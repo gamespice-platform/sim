@@ -380,7 +380,7 @@ pub(super) fn schedule(spawner: &mut Obj, site: &Variant, slot: &VarDictionary) 
 #[godot_api(secondary)]
 impl GSSimWeaponTicks {
     #[func]
-    fn spawner_roll(mut spawner: Obj, id: StringName, index: i64) -> VarDictionary {
+    pub(crate) fn spawner_roll(mut spawner: Obj, id: StringName, index: i64) -> VarDictionary {
         let Some(site) = spawner
             .get("_sites")
             .to::<VarDictionary>()

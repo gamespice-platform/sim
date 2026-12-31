@@ -9,6 +9,7 @@ use godot::prelude::*;
 use crate::gs_net::input_path;
 #[path = "zz_ticks/net.rs"]
 pub(crate) mod net;
+mod shelves;
 
 type Obj = Gd<Object>;
 
@@ -744,12 +745,23 @@ impl GSSimZzTicks {
         let Some(mut game) = obj(&spawners, "game") else {
             return;
         };
-        let now = crate::zz_asks::now(&game).to_variant();
+        let now = crate::zz_asks::now(&game);
         if let Some(mut spawner) = obj(&spawners, "spawner") {
-            spawner.call("tick", std::slice::from_ref(&now));
+            static SPAWN: crate::stock::Stock =
+                crate::stock::Stock::new("gs_weapon_spawner.gd", &["tick"]);
+            if SPAWN.extends(&spawner)
+                && SPAWN.own(&spawner) == 0
+                && let Ok(native) = spawner
+                    .get("_ticks")
+                    .try_to::<Gd<crate::weapon_ticks::GSSimWeaponTicks>>()
+            {
+                crate::weapon_ticks::GSSimWeaponTicks::spawner(native, spawner, now);
+            } else {
+                spawner.call("tick", vslice![now]);
+            }
         }
 
-        let open = spawners.call("_window_open", &[]).booleanize()
+        let open = shelves::window(&mut spawners, &game)
             && crate::zz_asks::trader(&spawners, "trader_enabled", "enabled");
         if open != flag(&spawners, "_open") {
             spawners.set("_open", &open.to_variant());
@@ -770,47 +782,50 @@ impl GSSimZzTicks {
         if present != flag(&spawners, "_present") {
             spawners.set("_present", &present.to_variant());
             if present {
-                spawners.call("_stock_all", &[]);
+                shelves::stock_all(&mut spawners);
             } else {
-                spawners.get("_restock").call("clear", &[]);
+                crate::zz_asks::list(&spawners, "_restock").clear();
                 if let Some(mut loot) = obj(&game, "loot") {
                     for id in keys(&spawners.get("_shelf")) {
+                        #[cfg(all(
+                            feature = "survivors",
+                            feature = "zombie",
+                            feature = "present",
+                            feature = "figure",
+                            feature = "volumes"
+                        ))]
+                        crate::zz::loot::remove(&mut loot, id.to(), StringName::new());
+                        #[cfg(not(all(
+                            feature = "survivors",
+                            feature = "zombie",
+                            feature = "present",
+                            feature = "figure",
+                            feature = "volumes"
+                        )))]
                         loot.call("remove", &[id, key("")]);
                     }
                 }
             }
         }
 
-        let restock = spawners.get("_restock");
-        let rows = list(restock.clone());
-        if rows.is_empty() {
-            return;
+        let mut restock = crate::zz_asks::list(&spawners, "_restock");
+        let mut due = Vec::new();
+        for (index, row) in restock.iter_shared().enumerate() {
+            if let Ok(row) = row.try_to::<VarDictionary>()
+                && real(&row.at("at")) <= now
+            {
+                due.push((
+                    index,
+                    row.at("site").to::<StringName>(),
+                    row.at("slot").to::<i64>(),
+                ));
+            }
         }
-        let Some(mut timers) = obj(&spawners, "_timers") else {
-            return;
-        };
-        let now = crate::zz_asks::now(&game).to_variant();
-        let due: PackedInt32Array = timers
-            .call("rows_due", &[restock.clone(), text("at"), text(""), now])
-            .try_to()
-            .unwrap_or_default();
-        if due.is_empty() {
-            return;
+        for (index, _, _) in due.iter().rev() {
+            restock.remove(*index);
         }
-        let stocked: Vec<Variant> = due
-            .as_slice()
-            .iter()
-            .filter_map(|i| rows.get(*i as usize).cloned())
-            .collect();
-        for i in due.as_slice().iter().rev() {
-            restock.call("remove_at", &[i.to_variant()]);
-        }
-        for row in stocked {
-            let site = at(&row, &text("site")).unwrap_or_default();
-            let slot = at(&row, &text("slot"))
-                .map(|v| real(&v) as i64)
-                .unwrap_or(0);
-            spawners.call("_stock", &[site, slot.to_variant()]);
+        for (_, site, slot) in due {
+            shelves::stock(&mut spawners, &site, slot);
         }
     }
 
