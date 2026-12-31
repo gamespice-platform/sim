@@ -695,3 +695,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 690 | Build held and watched reload parts and magazine geometry in Rust. |
 | 691 | Move weapon belt, magazine and lens placement and mesh invalidation into Rust. |
 | 692 | Bind Buses and Smash Copter gameplay signals and feedback to native transport. |
+| 693 | Decode Deathrun gameplay messages and encode round, hit, trap and weapon signals in Rust. |

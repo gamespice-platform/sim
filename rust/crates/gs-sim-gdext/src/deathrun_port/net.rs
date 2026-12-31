@@ -24,6 +24,8 @@ pub(crate) static BRIDGE: Stock = Stock::new(
         "_ask",
         "_clock_body",
         "_apply_clock",
+        "_on_event",
+        "_on_request",
     ],
 );
 static CHANNEL: m::Channel = m::Channel {
@@ -151,24 +153,9 @@ fn adopt(bridge: &Gd<Object>, body: &PackedByteArray) {
 }
 
 pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
-    let Some(bridge) = handler.object().filter(|obj| BRIDGE.extends(obj)) else {
-        return false;
-    };
-    let Some(event) = m::object(message) else {
-        return false;
-    };
-    if m::int(&event, "kind") != 5
-        || handler.method_name().is_none_or(|name| name != "_on_event")
-        || BRIDGE.own(&bridge) & 8192 != 0
-    {
-        return false;
-    }
-    if m::held(&bridge, "net").is_some_and(|net| !net.get("is_server").booleanize()) {
-        adopt(&bridge, &event.get("body").to());
-    }
-    true
+    events::dispatch(handler, message)
 }
-
+mod events;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimDeathrunNet {
