@@ -13,7 +13,7 @@ mod gear;
 mod grips;
 mod hands;
 mod hazard;
-mod hud;
+pub(crate) mod hud;
 mod hurt;
 mod kit;
 mod notices;

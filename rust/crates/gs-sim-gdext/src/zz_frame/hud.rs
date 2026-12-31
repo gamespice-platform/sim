@@ -79,7 +79,7 @@ fn aim(hud: &mut Obj, fraction: f64, scoped: bool) {
     }
 }
 
-fn scope_view(scope: &mut Obj, view: &Obj, camera: Option<&Gd<Camera3D>>) {
+pub(crate) fn scope_view(scope: &mut Obj, view: &Obj, camera: Option<&Gd<Camera3D>>) {
     if !SCOPE.extends(scope) || SCOPE.own(scope) != 0 {
         scope.call("follow", vslice![view]);
         if let Some(camera) = camera

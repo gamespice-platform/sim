@@ -2,6 +2,7 @@
 //! then send every due tick and step the view weapon once.
 use super::{BRIDGE, Obj, flag, num, obj, whole};
 use crate::stock::Stock;
+mod weapon;
 use godot::classes::{Engine, INode, Node, Node3D};
 use godot::prelude::*;
 static CLIENT: Stock = Stock::new(
@@ -50,12 +51,12 @@ fn aim(host: &mut Obj) -> bool {
     if CLIENT.own(host) & 8 != 0 {
         return host.call("_aim_sent", &[]).booleanize();
     }
-    if !host.call("_aim_allowed", &[]).booleanize() {
+    if !weapon::allowed(host) {
         return false;
     }
     obj(host, "view_model").map_or_else(
         || flag(host, "_aiming"),
-        |mut hands| hands.call("is_aim_held", &[]).booleanize(),
+        |hands| crate::gs_weapon::zee::aim::is_aim_held(&hands),
     )
 }
 fn stamp(host: &mut Obj, mut command: Obj) {
@@ -109,7 +110,7 @@ fn drawn(host: &mut Obj, command: Option<Obj>) {
     };
     host.set("_drawn_quiet", &quiet.to_variant());
     if quiet >= 0.6 {
-        host.call("correct_drawn", &[]);
+        weapon::correct(host);
     }
 }
 
@@ -254,7 +255,11 @@ fn camera(host: &mut Obj, delta: f64) {
     let (Some(camera), Some(player)) = (obj(host, "camera"), obj(host, "player")) else {
         return;
     };
-    host.call("_present_aim", &[]);
+    if CLIENT.own(host) & 128 != 0 {
+        host.call("_present_aim", &[]);
+    } else {
+        weapon::aim(host);
+    }
     if super::camera::drive(host) {
         host.call("_present_effects", &[delta.to_variant()]);
         return;
@@ -269,7 +274,7 @@ fn camera(host: &mut Obj, delta: f64) {
     let mut yaw = num(&state, "yaw");
     let mut weapons = obj(host, "weapons");
     if let Some(weapons) = weapons.as_mut() {
-        let punch = weapons.call("view_punch", &[]).to::<Vector2>();
+        let punch = crate::gs_weapon::aw_view::punch(weapons);
         pitch += f64::from(punch.x);
         yaw += f64::from(punch.y);
     }
