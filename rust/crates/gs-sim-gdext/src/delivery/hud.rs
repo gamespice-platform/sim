@@ -309,7 +309,7 @@ fn room(garage: &mut Gd<Control>, delta: f64) {
 #[godot_api]
 impl GSSimDeliveryTick {
     #[func]
-    fn garage_frame(mut garage: Gd<Control>, delta: f64) {
+    pub(super) fn garage_frame(mut garage: Gd<Control>, delta: f64) {
         if !garage.is_visible() {
             return;
         }
@@ -336,7 +336,7 @@ impl GSSimDeliveryTick {
         prompt(&mut hud, &value.to_string());
     }
     #[func]
-    fn hud_frame(mut hud: Obj, delta: f64) {
+    pub(super) fn hud_frame(mut hud: Obj, delta: f64) {
         let left = num(&hud, "_message_left");
         if left <= 0. {
             return;

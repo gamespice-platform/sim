@@ -70,7 +70,15 @@ fn pointer(client: &mut Obj, me: &Option<Obj>, walking: bool) {
     }
     let web = Os::singleton().has_feature("web");
     let mut input = Input::singleton();
-    let want = if CLIENT.own(client) & 16 != 0 {
+    let want = pointer_mode(client, me, walking);
+    if input.get_mouse_mode() != want && !(web && want == MouseMode::CAPTURED) {
+        input.set_mouse_mode(want);
+    }
+}
+
+pub(super) fn pointer_mode(client: &mut Obj, me: &Option<Obj>, walking: bool) -> MouseMode {
+    let web = Os::singleton().has_feature("web");
+    if CLIENT.own(client) & 16 != 0 {
         match client.call("pointer_mode", &[]).to::<i64>() {
             1 => MouseMode::HIDDEN,
             2 => MouseMode::CAPTURED,
@@ -81,11 +89,23 @@ fn pointer(client: &mut Obj, me: &Option<Obj>, walking: bool) {
     } else {
         let menu = obj(client, "settings")
             .and_then(|settings| obj(&settings, "menu"))
-            .is_some_and(|mut menu| menu.call("any_open", &[]).booleanize());
-        let typing =
-            obj(client, "chat").is_some_and(|mut chat| chat.call("is_typing", &[]).booleanize());
-        let held = obj(client, "platform")
-            .is_some_and(|mut platform| platform.call("is_input_blocked", &[]).booleanize());
+            .is_some_and(|mut menu| {
+                static MENU: Stock = Stock::new("gs_screen_stack.gd", &["any_open"]);
+                if MENU.extends(&menu) && MENU.own(&menu) == 0 {
+                    !menu.get("_stack").to::<Array<StringName>>().is_empty()
+                } else {
+                    menu.call("any_open", &[]).booleanize()
+                }
+            });
+        let typing = super::nodes::typing(client);
+        let held = obj(client, "platform").is_some_and(|mut platform| {
+            static PLATFORM: Stock = Stock::new("gs_game_client.gd", &["is_input_blocked"]);
+            if PLATFORM.extends(&platform) && PLATFORM.own(&platform) == 0 {
+                crate::game_frame::GSSimGameFrame::blocks(&mut platform)
+            } else {
+                platform.call("is_input_blocked", &[]).booleanize()
+            }
+        });
         if me.is_none()
             || obj(client, "garage").is_none_or(|garage| garage.get("visible").booleanize())
             || menu
@@ -102,9 +122,6 @@ fn pointer(client: &mut Obj, me: &Option<Obj>, walking: bool) {
         } else {
             MouseMode::CAPTURED
         }
-    };
-    if input.get_mouse_mode() != want && !(web && want == MouseMode::CAPTURED) {
-        input.set_mouse_mode(want);
     }
 }
 
@@ -409,7 +426,34 @@ fn spray(client: &mut Obj, me: &Option<Obj>, sky: &VarDictionary) {
     }
 }
 
-fn present(client: &mut Obj, delta: f64) {
+fn effects(client: &mut Obj, camera: &mut Gd<Camera3D>, delta: f64) {
+    if CLIENT.own(client) & 1024 != 0 {
+        client.call("_present_effects", vslice![delta]);
+        return;
+    }
+    let Some(mut manager) = obj(client, "effects") else {
+        return;
+    };
+    let basis = camera.get_global_basis();
+    manager.set(
+        "viewer_position",
+        &camera.get_global_position().to_variant(),
+    );
+    manager.set("viewer_forward", &(-basis.col_c()).to_variant());
+    static FX: Stock = Stock::new("gs_fx_manager.gd", &["advance"]);
+    let offset = if FX.extends(&manager) && FX.own(&manager) == 0 {
+        crate::gs_fx::manager_frame(&manager, delta);
+        crate::gs_fx::shake_offset(&manager)
+    } else {
+        manager.call("advance", vslice![delta]);
+        obj(&manager, "shake").map_or(Vector3::ZERO, |mut shake| shake.call("offset", &[]).to())
+    };
+    let shaken = basis * offset;
+    client.set("_shaken", &shaken.to_variant());
+    camera.set_global_position(camera.get_global_position() + shaken);
+}
+
+pub(super) fn present(client: &mut Obj, delta: f64) {
     touch(client);
     #[cfg(feature = "net_core")]
     if let Some(mut net) = obj(client, "net")
@@ -482,25 +526,31 @@ fn present(client: &mut Obj, delta: f64) {
     };
     if facts.is_empty() {
         if let Some(mut shake) = obj(client, "effects").and_then(|effects| obj(&effects, "shake")) {
-            shake.call("reset", &[]);
+            static SHAKE: Stock = Stock::new("gs_fx_shake.gd", &["reset"]);
+            if SHAKE.extends(&shake) && SHAKE.own(&shake) == 0 {
+                if let Ok(mut native) = shake
+                    .get("_n")
+                    .try_to::<Gd<crate::gs_fx::shake::GSSimFxShake>>()
+                {
+                    native.bind_mut().still();
+                }
+            } else {
+                shake.call("reset", &[]);
+            }
         }
         client.set("_shaken", &Vector3::ZERO.to_variant());
         if walking && let Some(walker) = walker {
             camera::walk(client, &mut camera, &walker, delta);
-            let location = client.call("_where_on_foot", &[]);
-            super::hud::off_road(&mut hud, &location.stringify().to_string(), -1.);
+            let location = super::choice::location(client);
+            super::hud::off_road(&mut hud, &location, -1.);
         } else if let (Some(truck), Some(me)) = (truck, me) {
             camera::follow(client, &mut camera, &truck, &me, delta);
-            let location = client.call("_where_on_foot", &[]);
-            super::hud::off_road(
-                &mut hud,
-                &location.stringify().to_string(),
-                input::speed(client, &me),
-            );
-            client.call("_present_effects", vslice![delta]);
+            let location = super::choice::location(client);
+            super::hud::off_road(&mut hud, &location, input::speed(client, &me));
+            effects(client, &mut camera, delta);
         }
-        let prompt = client.call("use_prompt", &[]);
-        super::hud::prompt(&mut hud, &prompt.stringify().to_string());
+        let prompt = super::choice::prompt(client);
+        super::hud::prompt(&mut hud, &prompt.to_string());
         return;
     }
     facts.set("weather", &sky);
@@ -513,7 +563,7 @@ fn present(client: &mut Obj, delta: f64) {
         client.set("_shaken", &Vector3::ZERO.to_variant());
         camera::follow(client, &mut camera, &truck, &me, delta);
     }
-    client.call("_present_effects", vslice![delta]);
+    effects(client, &mut camera, delta);
 }
 
 #[godot_api]

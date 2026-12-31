@@ -2,6 +2,7 @@
 //! liquid in a tank.
 
 mod boulder;
+mod choice;
 pub(crate) mod drive;
 mod frame;
 pub(crate) mod game;
@@ -11,6 +12,7 @@ mod input;
 pub(crate) mod module;
 #[cfg(all(feature = "net_core", feature = "net_bits"))]
 pub(crate) mod net;
+mod nodes;
 mod skill;
 pub(crate) mod slosh;
 pub(crate) mod sound;

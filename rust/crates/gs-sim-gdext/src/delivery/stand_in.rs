@@ -786,7 +786,7 @@ impl GSSimDeliveryStandIns {
     }
 }
 
-fn unlocked(game: &mut Obj, key: &Variant, route: &StringName) -> bool {
+pub(super) fn unlocked(game: &mut Obj, key: &Variant, route: &StringName) -> bool {
     use crate::stock::Stock;
     static GAME: Stock = Stock::new("dd_game.gd", &["is_unlocked"]);
     static BANK: Stock = Stock::new("dd_bank.gd", &["has_delivered", "account"]);

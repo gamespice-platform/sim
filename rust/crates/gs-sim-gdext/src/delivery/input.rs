@@ -39,13 +39,27 @@ pub(super) fn driver(client: &mut Obj) -> Option<Obj> {
         .ok()
 }
 
-fn covered(client: &mut Obj) -> bool {
+pub(super) fn covered(client: &mut Obj) -> bool {
     if CLIENT.own(client) & 2 != 0 {
         return client.call("_covered", &[]).booleanize();
     }
-    obj(client, "gate").is_some_and(|mut gate| !gate.call("is_open", &[]).booleanize())
+    crate::game_input::covered(client)
 }
 
+pub(super) fn forward_speed(truck: &Obj) -> f64 {
+    if !TRUCK.extends(truck) || TRUCK.own(truck) != 0 {
+        return truck.clone().call("forward_speed", &[]).to();
+    }
+    let Ok(body) = truck.clone().try_cast::<RigidBody3D>() else {
+        return 0.;
+    };
+    f64::from(
+        -body
+            .get_global_basis()
+            .col_c()
+            .dot(body.get_linear_velocity()),
+    )
+}
 pub(super) fn speed(client: &mut Obj, me: &Obj) -> f64 {
     if CLIENT.own(client) & 8 != 0 {
         return client.call("_speed_of", vslice![me]).to();
@@ -54,18 +68,7 @@ pub(super) fn speed(client: &mut Obj, me: &Obj) -> f64 {
         return 0.;
     };
     if client.get("_offline").booleanize() {
-        if !TRUCK.extends(&truck) || TRUCK.own(&truck) != 0 {
-            return truck.call("forward_speed", &[]).to();
-        }
-        let Ok(body) = truck.try_cast::<RigidBody3D>() else {
-            return 0.;
-        };
-        return f64::from(
-            -body
-                .get_global_basis()
-                .col_c()
-                .dot(body.get_linear_velocity()),
-        );
+        return forward_speed(&truck);
     }
     let Some(mut net) = truck
         .try_cast::<Node3D>()
@@ -131,7 +134,7 @@ fn directions(client: &mut Obj) -> [f64; 4] {
 
 fn busy(client: &Obj) -> bool {
     obj(client, "garage").is_some_and(|garage| garage.get("visible").booleanize())
-        || obj(client, "chat").is_some_and(|mut chat| chat.call("is_typing", &[]).booleanize())
+        || super::nodes::typing(client)
 }
 
 fn fresh(client: &Obj, name: &str) -> Option<Obj> {
@@ -298,7 +301,7 @@ fn walk(client: &mut Obj, me: &Option<Obj>, covered: bool, delta: f64) {
     }
 }
 
-fn physics(client: &mut Obj, delta: f64) {
+pub(super) fn physics(client: &mut Obj, delta: f64) {
     let me = driver(client);
     let covered = covered(client);
     let command = sample(client, &me, covered);

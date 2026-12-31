@@ -299,7 +299,7 @@ impl GSSimDeliveryTick {
     }
 
     #[func]
-    fn physics(mut game: Obj, delta: f64) {
+    pub(super) fn physics(mut game: Obj, delta: f64) {
         let hold = game.get("hold_clock").to::<Callable>();
         if hold.is_valid() && hold.call(&[]).booleanize() {
             return;

@@ -237,7 +237,7 @@ pub struct GSSimDeliverySound {
 impl GSSimDeliverySound {
     /// One frame of `audio`'s mix. `bed` is the ambience's own level, which its drive is a multiple of.
     #[func(gd_self)]
-    fn frame(_this: Gd<Self>, mut audio: Obj, bed: f64, delta: f64) {
+    pub(super) fn frame(_this: Gd<Self>, mut audio: Obj, bed: f64, delta: f64) {
         crate::calls::hit("GSSimDeliverySound.frame");
         let Some(mut manager) = object(&audio, "manager") else {
             return;
