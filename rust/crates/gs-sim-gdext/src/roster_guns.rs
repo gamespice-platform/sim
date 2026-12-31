@@ -111,7 +111,7 @@ impl GSSimRosterGuns {
 
     /// Lets go of every player's objects.
     #[func]
-    fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         crate::calls::hit("GSSimRosterGuns.clear");
         self.players.clear();
         self.guarded.clear();

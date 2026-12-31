@@ -869,3 +869,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 864 | Sample killcams, refresh layout masks and update horde routes in Rust. |
 | 865 | Restore player classes, roster status, spectator state and local camera on spawn. |
 | 866 | Handle host console, weather and disaster packets in Rust. |
+| 867 | Handle effect expiry, protection revocation, horde noise and projectile launches in Rust. |

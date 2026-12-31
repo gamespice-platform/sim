@@ -1,6 +1,8 @@
 //! `GSSimEffects` and `GSSimHazardPool`: the ticks of GameSpice Effects' `GSEffectManager` and `GSHazardPool`. Each call
 //! walks everybody, writes the numbers that move every tick, and returns what happened for the script to announce.
 
+pub(crate) mod aggregate;
+
 use std::collections::HashSet;
 
 use godot::builtin::{AnyArray, AnyDictionary, VarArray};
@@ -334,7 +336,7 @@ impl GSSimEffects {
         for i in (1..due.len()).step_by(4) {
             let (entity, state, inst) = (due.at(i), due.at(i + 1), due.at(i + 2));
             if let Some(last) = dirty.take_if(|last| *last != state) {
-                manager.call("_recompute", &[last]);
+                aggregate::recompute(manager, last);
             }
             // A handler may have taken it off (on_death from a lethal pulse) or forgotten the entity.
             let (Ok(of), Ok(inst_of)) = (state.try_to::<Gd<Object>>(), inst.try_to::<Gd<Object>>())
@@ -352,14 +354,14 @@ impl GSSimEffects {
             if due.at(i + 3).booleanize() {
                 list.call("remove_at", &[at.to_variant()]);
                 dirty = Some(state);
-                let id = inst_of.clone().call("id", &[]);
+                let id = aggregate::id(&inst_of);
                 manager.emit_signal("removed", &[entity, id, sname("expired")]);
             } else {
                 self.pulse(manager, &entity, &inst_of);
             }
         }
         if let Some(last) = dirty {
-            manager.call("_recompute", &[last]);
+            aggregate::recompute(manager, last);
         }
     }
 

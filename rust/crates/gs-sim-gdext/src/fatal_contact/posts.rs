@@ -3,6 +3,8 @@
 //!
 //! Every method borrows this object shared: ending a protection or launching a rocket runs script that may post again.
 
+pub(crate) mod protection;
+
 use crate::gs_weapon::idle_step;
 use crate::names::{held, names, read, write};
 use crate::own_tick::clock;
@@ -33,8 +35,8 @@ const NOTE: u32 = 1;
 const POST: u32 = 2;
 
 names!(Keys {
-    _tick, _protect_anchor, _note_protected_action, _post_outcome, _debug_fire, end_spawn_protection, shot_debug,
-    config, spawn_protection_break, spawn_protection_move_feet, spawn_protection_bubble, horde, note_fire, projectiles, accept,
+    _tick, _protect_anchor, _note_protected_action, _post_outcome, _debug_fire, shot_debug,
+    config, spawn_protection_break, spawn_protection_move_feet, spawn_protection_bubble, horde, projectiles,
     health, invulnerable, invulnerable_until_tick, last_damage_tick, protected_view, invulnerable_view, global_position,
     controller, state, velocity, position, mode, crouch_fraction, slide_time, wall_run_time, sprinting,
     weapons, arsenal, tick_rate, _command, _posture_tick, _cool_now, _post_moved, tick_idle_row,
@@ -417,10 +419,10 @@ impl<'a> Ctx<'a> {
             && let (Some(mut horde), Some(state)) =
                 (held::<Object>(&game, &k.horde), state(player, k))
         {
-            horde.call(&k.note_fire, &[id.to_variant(), state.get(&k.position)]);
+            hear_shot(&mut horde, id, state.get(&k.position));
         }
         if launched && let Some(mut projectiles) = held::<Object>(&game, &k.projectiles) {
-            projectiles.call(&k.accept, &[out.to_variant()]);
+            crate::fc_tick::gun_turn::launches(&mut projectiles, out);
         }
     }
 
@@ -474,9 +476,7 @@ impl<'a> Ctx<'a> {
     }
 
     fn end(&self, id: i64) {
-        self.game
-            .clone()
-            .call(&self.k.end_spawn_protection, &[id.to_variant()]);
+        protection::end(&self.game, id);
     }
 
     fn clear(&self, id: i64, player: &Obj) {
@@ -543,4 +543,30 @@ fn input_row(player: &Obj, batch: Option<Obj>, row: i64, k: &Keys) -> [f64; ROW]
     at[9] =
         held::<Object>(player, &k.arsenal).map_or(0.0, |a| read::<i64>(&a, &k.tick_rate) as f64);
     at
+}
+
+fn hear_shot(horde: &mut Obj, id: i64, origin: Variant) {
+    static HORDE: Stock = Stock::new("fc_horde.gd", &["note_fire"]);
+    if !HORDE.extends(horde) || HORDE.own(horde) != 0 {
+        horde.call("note_fire", &vslice![id, origin]);
+        return;
+    }
+    let Ok(mut spawner) = horde.get("spawner").try_to::<Obj>() else {
+        return;
+    };
+    let Ok(mut sounds) = horde.get("sounds").try_to::<Obj>() else {
+        return;
+    };
+    static SPAWNER: Stock = Stock::new("gs_npc_spawner.gd", &["now"]);
+    let now = if SPAWNER.extends(&spawner) && SPAWNER.own(&spawner) == 0 {
+        spawner.get("_now").to::<f64>()
+    } else {
+        spawner.call("now", &[]).to()
+    };
+    let radius = horde.get("GUNFIRE_RADIUS").to::<f64>();
+    let owner = StringName::from(&id.to_string());
+    #[cfg(feature = "npc_ai_world")]
+    crate::npc_ai_world::sound(&mut sounds, 2, origin.to(), radius, now, 0.5, owner, -1.0);
+    #[cfg(not(feature = "npc_ai_world"))]
+    sounds.call("emit", &vslice![2i64, origin, radius, now, 0.5, owner]);
 }

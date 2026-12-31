@@ -63,7 +63,7 @@ pub(super) fn begin(game: &Obj, authority: bool) -> Option<()> {
             rust.call("tell_blockers", &[game.get("combat")]);
         }
     } else {
-        guns.call("stand_down", std::slice::from_ref(&tick));
+        stand_down(&mut guns, &tick);
         guns.set("turns_on", &false.to_variant());
     }
     let gen_now = game.get("_roster_gen");
@@ -139,11 +139,73 @@ fn seat(game: &Obj, rust: &Obj, guns: &mut Obj, tick: &Variant) -> Option<()> {
     Some(())
 }
 
-/// Hands every seated player back to the script, once.
+/// A paused or retired exporter must give the rig the last command and
+/// trigger edge before the player can take another turn.
 fn stand_down(guns: &mut Obj, tick: &Variant) {
     let seated = object(guns, "_state").is_some() || !empty(&guns.get("_players"));
-    if seated || !empty(&guns.get("_tried")) {
+    if !seated && empty(&guns.get("_tried")) {
+        return;
+    }
+    static GUNS: Stock = Stock::new("fc_rust_weapons.gd", &["stand_down", "_forget_orders"]);
+    if !GUNS.extends(guns) || GUNS.own(guns) != 0 {
         guns.call("stand_down", std::slice::from_ref(tick));
+        return;
+    }
+    if let Some(mut orders) = object(guns, "orders") {
+        #[cfg(all(feature = "world", feature = "present"))]
+        if let Ok(native) = orders
+            .clone()
+            .try_cast::<crate::fatal_contact::gun_orders::GSSimFcGunOrders>()
+        {
+            native.bind().clear();
+        } else {
+            orders.call("clear", &[]);
+        }
+        #[cfg(not(all(feature = "world", feature = "present")))]
+        orders.call("clear", &[]);
+    }
+    wipe(guns, &["_ordered", "_moves", "_tried"]);
+    guns.set("_state", &Variant::nil());
+    if let Some(mut readers) = readers(guns) {
+        readers.bind_mut().clear();
+    }
+    let players = guns.get("_players").to::<AnyDictionary>();
+    if players.is_empty() {
+        return;
+    }
+    for value in players.values_array().iter_shared() {
+        let Some(mut player) = super::as_object(&value) else {
+            continue;
+        };
+        player.set("rust_turn", &false.to_variant());
+        if let (Some(mut weapons), Some(arsenal), Some(command)) = (
+            object(&player, "weapons"),
+            object(&player, "arsenal"),
+            object(&player, "_command"),
+        ) {
+            weapons.set("_previous_command", &crate::command_copy::of(&command));
+            weapons.set("_charge_started", &arsenal.get("_charge_started"));
+            weapons.set(
+                "_trigger_down",
+                &(int(&command.get("buttons")) & 1 != 0).to_variant(),
+            );
+        }
+    }
+    wipe(guns, &["_players"]);
+    if let Some(mut host) = object(guns, "_guns") {
+        static HOST: Stock = Stock::new("gs_weapon_native_world.gd", &["clear"]);
+        if !HOST.extends(&host) || HOST.own(&host) != 0 {
+            host.call("clear", &[]);
+            return;
+        }
+        for id in host
+            .get("_arsenals")
+            .to::<AnyDictionary>()
+            .keys_array()
+            .iter_shared()
+        {
+            crate::gs_weapon::seat::unseat(&mut host, int(&id));
+        }
     }
 }
 
@@ -375,8 +437,7 @@ fn finish(game: &Obj, guns: &Obj, t: &mut Orders) -> Option<PackedInt32Array> {
     );
     let players = game.get("_players");
     for &id in over.as_slice() {
-        game.clone()
-            .call("end_spawn_protection", &[id.to_variant()]);
+        crate::fatal_contact::posts::protection::end(game, id);
         if let Some(mut player) = super::player(&players, id)
             && let Some(health) = object(&player, "health")
         {
@@ -663,4 +724,40 @@ fn take_turns(
         t.by_script.clone(),
     );
     Some(())
+}
+
+/// Projectiles emitted by one outcome. The Flying class is the layer's own.
+pub(crate) fn launches(layer: &mut Obj, outcome: &Obj) {
+    static PROJECTILES: Stock = Stock::new("fc_projectiles.gd", &["accept"]);
+    if !PROJECTILES.extends(layer) || PROJECTILES.own(layer) != 0 {
+        layer.call("accept", &vslice![outcome]);
+        return;
+    }
+    let Ok(spawns) = outcome.get("spawns").try_to::<AnyArray>() else {
+        return;
+    };
+    if spawns.is_empty() {
+        return;
+    }
+    let Some(mut script) = layer.get_script() else {
+        return;
+    };
+    let mut flying = loop {
+        if let Some(class) = script
+            .get_script_constant_map()
+            .get("Flying")
+            .and_then(|v| v.try_to::<Obj>().ok())
+        {
+            break class;
+        }
+        let Some(base) = script.get_base_script() else {
+            return;
+        };
+        script = base;
+    };
+    for mut spawn in spawns.iter_shared().filter_map(|v| super::as_object(&v)) {
+        if let Some(mut row) = super::as_object(&flying.call("new", &[])) {
+            super::launch::launch(layer, &mut spawn, &mut row);
+        }
+    }
 }
