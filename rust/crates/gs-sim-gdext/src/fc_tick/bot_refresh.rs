@@ -71,7 +71,6 @@ names!(Names {
     scan_budget,
     scan_every,
     set_flag,
-    set_rows,
     sight = "_sight",
     sight_far,
     sight_far_reuse,
@@ -86,7 +85,6 @@ names!(Names {
     tier_looks,
     tier_on = "_tier_on",
     tiers,
-    tunables = "_tunables",
     update,
     world_for,
 });
@@ -259,10 +257,7 @@ impl GSSimFcBotTick {
             sight.call(&k.begin, &[world.to_variant(), game.to_variant()]);
         }
         write(world, &k.contacts_version, tick);
-        for kept in [&k.contacts, &k.players_by_id, &k.rated] {
-            empty(world, kept, k);
-        }
-        world.set(&k.tunables, &Variant::nil());
+        empty(world, &k.rated, k);
         let lap = self.lap_start();
         let teams = team_mode(&game, k);
         let eye = who::eye_height();
@@ -272,12 +267,29 @@ impl GSSimFcBotTick {
         let rows = contacts.clone().and_then(|contacts| {
             self.build_contacts(world, contacts, &players, tick, (eye, aim), teams)
         });
+        if rows.is_none() {
+            empty(world, &k.contacts, k);
+            empty(world, &k.players_by_id, k);
+            world.set("contact_table", &Variant::nil());
+        }
         self.keep_seen(k, world);
         let hand = self.lap_start();
         let rows = rows.unwrap_or_else(no_rows);
-        let mut handed = vec![tick.to_variant()];
-        handed.extend(rows);
-        world.call(&k.set_rows, &handed);
+        world.set("_handed_version", &tick.to_variant());
+        for (key, value) in [
+            "_handed_sensed",
+            "_handed_ids",
+            "_handed_points",
+            "_handed_teams",
+            "_handed_alive",
+            "_handed_eyes",
+            "_handed_positions",
+        ]
+        .into_iter()
+        .zip(rows)
+        {
+            world.set(key, &value);
+        }
         self.lap("br_hand", hand);
         let since = self.lap_start();
         self.refresh_objective(k, world, &game, teams, tick);
@@ -439,7 +451,11 @@ impl GSSimFcBotTick {
     ) {
         let mut script = self.script("contacts");
         let applies = bot_world::table(world).is_some_and(|mut table| {
-            let rows = table.call("size", &[]);
+            let rows = table
+                .get("ids")
+                .try_to::<PackedInt64Array>()
+                .map_or(0, |ids| ids.len() as i64)
+                .to_variant();
             tiers.call(&k.applies, &[rows]).booleanize()
         });
         let got = if applies {

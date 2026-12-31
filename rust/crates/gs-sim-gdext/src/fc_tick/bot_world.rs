@@ -7,11 +7,11 @@ use crate::names::{held, names, write};
 use crate::stock::Stock;
 
 static WORLD: Stock = Stock::new("gs_bot_world.gd", &["table"]);
+static FC: Stock = Stock::new("fc_bots_world_nav.gd", &["surf_for_map"]);
 
 names!(Names {
     contact_table,
     contacts_version,
-    surf_for_map,
     table,
     version,
     every = "_every",
@@ -38,7 +38,7 @@ pub(crate) fn surf_at(world: &Gd<Object>, tick: i64) -> Option<Gd<Object>> {
         let mut world = world.clone();
         if tick < 0 || int(&world.get(&k.surf_tick)) != tick {
             write(&mut world, &k.surf_tick, tick);
-            let now = world.call(&k.surf_for_map, &[]);
+            let now = pilot(&mut world);
             world.set(&k.surf_now, &now);
         }
         held(&world, &k.surf_now)
@@ -71,4 +71,20 @@ pub(super) fn filled_table(contacts: &Gd<Object>, world: &Gd<Object>) -> Option<
 /// The native loops a roster script made (`_native`), or its `ready`'s answer while there are none yet.
 pub(super) fn made(roster: &mut Gd<Object>) -> Option<Gd<Object>> {
     object(roster, "_native").or_else(|| super::as_object(&roster.call("ready", &[])))
+}
+
+pub(super) fn pilot(world: &mut Gd<Object>) -> Variant {
+    if FC.own(world) != 0
+        && !world
+            .get_script()
+            .is_some_and(|s| s.get_path().to_string().ends_with("/fc_bots_world.gd"))
+    {
+        return world.call("surf_for_map", &[]);
+    }
+    let Some(ways) =
+        object(world, "_ways").and_then(|o| o.try_cast::<super::bot_nav::GSSimFcBotNav>().ok())
+    else {
+        return world.call("surf_for_map", &[]);
+    };
+    ways.bind().surf(world.clone()).to_variant()
 }

@@ -141,7 +141,7 @@ impl GSSimBotContacts {
     /// not match.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn gather(
+    pub(crate) fn gather(
         &mut self,
         players: VarArray,
         contacts: VarArray,
@@ -204,7 +204,7 @@ impl GSSimBotContacts {
 
     /// The weapon rows the last [method gather] with arms found moved, in order.
     #[func]
-    fn gather_arm_rows(&self) -> PackedInt32Array {
+    pub(crate) fn gather_arm_rows(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimBotContacts.gather_arm_rows");
         PackedInt32Array::from(self.gather.arms.changed())
     }

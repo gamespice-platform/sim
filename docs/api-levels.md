@@ -431,3 +431,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 426 | Native reload composition binding and direct frame sampling for hands, magazine, bolt, cover and drum. |
 | 427 | Fatal Contact process boundaries, launch commands and solo owner detection use native engine callbacks. |
 | 428 | Fatal Contact resident player row binding, health, team, weapon and gate updates run in Rust. |
+| 429 | Native bot contact tables, lazy view synchronization and direct contact gathering in Fatal Contact. |

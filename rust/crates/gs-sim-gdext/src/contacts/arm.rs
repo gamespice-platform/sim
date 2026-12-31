@@ -181,7 +181,7 @@ impl GSSimBotContacts {
     /// `reserve_cap()` is read from its members; one of another script is asked. False when the arrays do not match
     /// or hold something that is no object: nothing is kept then.
     #[func]
-    fn arm(
+    pub(crate) fn arm(
         &mut self,
         players: VarArray,
         contacts: VarArray,

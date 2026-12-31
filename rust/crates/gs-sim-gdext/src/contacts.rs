@@ -465,21 +465,21 @@ impl GSSimBotContacts {
 
     /// The last [method fill_table]'s velocities.
     #[func]
-    fn velocities(&self) -> PackedVector3Array {
+    pub(crate) fn velocities(&self) -> PackedVector3Array {
         crate::calls::hit("GSSimBotContacts.velocities");
         self.velocities.clone()
     }
 
     /// The last [method fill_table]'s floats, [method row_floats] per row.
     #[func]
-    fn floats(&self) -> PackedFloat64Array {
+    pub(crate) fn floats(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotContacts.floats");
         self.floats.clone()
     }
 
     /// The last [method fill_table]'s flag bits per row.
     #[func]
-    fn flags(&self) -> PackedInt32Array {
+    pub(crate) fn flags(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimBotContacts.flags");
         self.flags.clone()
     }
@@ -540,35 +540,35 @@ impl GSSimBotContacts {
 
     /// The last [method fill]'s aim points (`position + UP * aim`).
     #[func]
-    fn points(&self) -> PackedVector3Array {
+    pub(crate) fn points(&self) -> PackedVector3Array {
         crate::calls::hit("GSSimBotContacts.points");
         self.points.clone()
     }
 
     /// The last [method fill]'s eye points (`position + UP * eye`).
     #[func]
-    fn eyes(&self) -> PackedVector3Array {
+    pub(crate) fn eyes(&self) -> PackedVector3Array {
         crate::calls::hit("GSSimBotContacts.eyes");
         self.eyes.clone()
     }
 
     /// The last [method fill]'s positions.
     #[func]
-    fn positions(&self) -> PackedVector3Array {
+    pub(crate) fn positions(&self) -> PackedVector3Array {
         crate::calls::hit("GSSimBotContacts.positions");
         self.positions.clone()
     }
 
     /// The last [method fill]'s teams (`PackedInt32Array`, as the rows take them).
     #[func]
-    fn teams(&self) -> PackedInt32Array {
+    pub(crate) fn teams(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimBotContacts.teams");
         self.teams.clone()
     }
 
     /// The last [method fill]'s alive flags (1 or 0).
     #[func]
-    fn alive(&self) -> PackedByteArray {
+    pub(crate) fn alive(&self) -> PackedByteArray {
         crate::calls::hit("GSSimBotContacts.alive");
         self.alive.clone()
     }
@@ -582,7 +582,7 @@ impl GSSimBotContacts {
     /// one array, in that order (one call a tick instead of eight); empty when [param ids] is not
     /// one per row.
     #[func]
-    fn world_rows(
+    pub(crate) fn world_rows(
         &mut self,
         ids: PackedInt64Array,
         bots: PackedInt64Array,

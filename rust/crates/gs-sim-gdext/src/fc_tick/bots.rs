@@ -27,10 +27,25 @@ const MERGE: i64 = 2;
 const FINISH: i64 = 3;
 
 pub(super) fn size(of: &Variant) -> i64 {
+    if let Ok(items) = of.try_to::<godot::builtin::AnyArray>() {
+        return items.len() as i64;
+    }
+    if let Ok(items) = of.try_to::<godot::builtin::AnyDictionary>() {
+        return items.len() as i64;
+    }
+    if let Ok(items) = of.try_to::<PackedInt32Array>() {
+        return items.len() as i64;
+    }
+    if let Ok(items) = of.try_to::<PackedInt64Array>() {
+        return items.len() as i64;
+    }
     int(&of.call("size", &[]))
 }
 
 pub(super) fn at(of: &Variant, i: i64) -> Variant {
+    if let Ok(items) = of.try_to::<godot::builtin::AnyArray>() {
+        return items.get(i as usize).unwrap_or_default();
+    }
     of.call("get", &[i.to_variant()])
 }
 

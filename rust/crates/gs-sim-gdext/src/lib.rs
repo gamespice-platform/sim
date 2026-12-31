@@ -52,6 +52,7 @@ mod body_poses;
 mod body_sight;
 #[cfg(feature = "killview")]
 mod body_turns;
+mod bot_contact_table;
 #[cfg(feature = "brain")]
 mod bot_drops;
 #[cfg(feature = "brain")]

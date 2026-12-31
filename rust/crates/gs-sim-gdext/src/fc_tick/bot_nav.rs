@@ -25,8 +25,6 @@ names!(Names {
     budgets = "_budgets",
     by_id = "_by_id",
     closest,
-    contact_by_id,
-    contacts,
     demo_stats,
     drops_fn,
     find,
@@ -60,7 +58,6 @@ names!(Names {
     route_waits,
     searches_per_tick,
     surf = "_surf",
-    surf_for_map,
     surf_looked = "_surf_looked",
     tick = "_tick",
     walkable_fn,
@@ -137,7 +134,7 @@ impl GSSimFcBotNav {
 
     /// The map's ride edges linked into its mesh, or null; while the map loads each call steps the join.
     #[func]
-    fn surf(&self, world: Gd<Object>) -> Option<Gd<Object>> {
+    pub(super) fn surf(&self, world: Gd<Object>) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimFcBotNav.surf");
         NAMES.with(|k| {
             let nav = self.nav_of(k, &world)?;
@@ -164,7 +161,7 @@ impl GSSimFcBotNav {
             if !mesh_ready(&nav) && !loading(k, &world) {
                 return false;
             }
-            world.call(&k.surf_for_map, &[]);
+            self.surf(world.clone());
             read(&world, &k.surf_looked)
         })
     }
@@ -306,7 +303,14 @@ impl GSSimFcBotNav {
     fn contact(&self, world: Gd<Object>, id: i64) -> Variant {
         crate::calls::hit("GSSimFcBotNav.contact");
         NAMES.with(|k| match bot_world::table(&world) {
-            Some(mut table) => table.call(&k.contact_by_id, &[id.to_variant()]),
+            Some(table) => {
+                let Ok(table) = table.try_cast::<crate::bot_contact_table::GSSimBotContactTable>()
+                else {
+                    return Variant::nil();
+                };
+                crate::bot_contact_table::GSSimBotContactTable::contact_by_id(table, id)
+                    .to_variant()
+            }
             None => read_dict(&world, &k.by_id).get(id).unwrap_or_default(),
         })
     }
@@ -316,7 +320,13 @@ impl GSSimFcBotNav {
     fn contacts(&self, world: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcBotNav.contacts");
         NAMES.with(|k| match bot_world::table(&world) {
-            Some(mut table) => table.call(&k.contacts, &[]),
+            Some(table) => {
+                let Ok(table) = table.try_cast::<crate::bot_contact_table::GSSimBotContactTable>()
+                else {
+                    return VarArray::new().to_variant();
+                };
+                crate::bot_contact_table::GSSimBotContactTable::contacts(table).to_variant()
+            }
             None => world.get(&k.kept_contacts),
         })
     }
@@ -413,7 +423,7 @@ impl GSSimFcBotNav {
 
     fn detail(&self, k: &Names, world: &Gd<Object>, ends: [Variant; 2], team: i64) -> Variant {
         let mut hooks = world.clone();
-        if let Some(mut surf) = as_object(&hooks.call(&k.surf_for_map, &[])) {
+        if let Some(mut surf) = as_object(&bot_world::pilot(&mut hooks)) {
             return surf.call(&k.route_detail, &ends);
         }
         if held::<Object>(world, &k.links).is_some()
