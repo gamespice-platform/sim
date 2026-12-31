@@ -171,7 +171,7 @@ impl GSSimRigHooks {
                 .and_then(|p| p.get(&"art".to_variant()))
                 .filter(|v| v.get_type() == VariantType::DICTIONARY);
             if let (Some(found), Some(own)) = (art.as_mut(), own) {
-                art = found.call(&k.with_overrides, &[own]).try_to().ok();
+                art = super::appearance::overrides(found, own);
             }
             let mut view_art = art.clone();
             if view_art.is_none() && empty_hand(&mut rig) {
@@ -189,7 +189,7 @@ impl GSSimRigHooks {
             if let Some(mut view) = held::<Object>(&rig, &k._view) {
                 view.call(&k.equip, &[view_art.to_variant()]);
                 let kick = params.clone().unwrap_or_default();
-                view.call(&k.set_kick_params, &[kick.to_variant()]);
+                super::appearance::kick(&mut view, &kick);
             }
             if let Some(mut world) = held::<Object>(&rig, &k._world) {
                 world.call(&k.equip, &[art.to_variant()]);

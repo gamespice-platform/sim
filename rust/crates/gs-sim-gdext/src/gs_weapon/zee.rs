@@ -198,7 +198,7 @@ fn stock_shown(rig: &mut Obj, id: StringName, def: Option<Obj>) {
             .get("art")
             .filter(|v| v.get_type() == VariantType::DICTIONARY)
     {
-        art = found.call("with_overrides", &[extra]).try_to().ok()
+        art = super::appearance::overrides(found, extra)
     }
     if let Some(def) = def.as_ref()
         && let Ok(rules) = rig.get("ads_rules").try_to::<Obj>()
@@ -211,7 +211,7 @@ fn stock_shown(rig: &mut Obj, id: StringName, def: Option<Obj>) {
     }
     if let Ok(mut view) = rig.get("_view").try_to::<Obj>() {
         view.call("equip", &vslice![art]);
-        view.call("set_kick_params", &vslice![params]);
+        super::appearance::kick(&mut view, &params);
     }
     if let Ok(mut model) = rig.get("_world").try_to::<Obj>() {
         model.call("equip", &vslice![art]);

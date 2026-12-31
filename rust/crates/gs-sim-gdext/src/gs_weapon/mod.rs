@@ -2,6 +2,7 @@
 
 mod action;
 pub(crate) mod ads;
+mod appearance;
 mod arsenal;
 pub(crate) mod aw_effects;
 #[cfg(feature = "world_hold")]

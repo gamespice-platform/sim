@@ -640,3 +640,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 635 | Handle Zee room probes, weapon audio layers and shot tails in Rust. |
 | 636 | Run Smash Copter server simulation, crews, flight, platform loads and bots in Rust. |
 | 637 | Draw Playlot camera motion, flashlights, liquid crossings and effects in Rust. |
+| 638 | Share native weapon art profiles and recoil tuning across Arena and Zee. |
