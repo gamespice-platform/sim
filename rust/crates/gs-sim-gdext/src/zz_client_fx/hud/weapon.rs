@@ -51,11 +51,160 @@ fn signature(hud: &Obj, a: &Obj, me: &Obj) -> u64 {
     hash.finish()
 }
 
+fn icon(hud: &Obj, id: &StringName) -> Variant {
+    let Some(mut icons) = obj(hud, "_icons") else {
+        return Variant::nil();
+    };
+    static SHOP: crate::stock::Stock = crate::stock::Stock::new("zz_shop_icons.gd", &["icon_for"]);
+    if SHOP.extends(&icons)
+        && SHOP.own(&icons) == 0
+        && let Ok(script) =
+            godot::tools::try_load::<godot::classes::GDScript>("res://game/zz_weapon_pictures.gd")
+        && let Some(texture) = crate::zz_asks::dict(&script.upcast(), "_textures").get(id)
+    {
+        return texture;
+    }
+    icons.call("icon_for", vslice![id])
+}
+
+fn kit(hud: &Obj, items: Option<&Obj>, rows: &mut VarArray) {
+    let Some(me) = obj(hud, "player") else {
+        return;
+    };
+    let keys = crate::zz_asks::list(hud, "_kit_keys");
+    let assigned = items.map(|items| crate::zz_asks::dict(items, "assigned"));
+    let mut entries = Vec::new();
+    for (i, (id, field, name)) in [("medkit", "medkits", "MEDKIT"), ("pills", "pills", "PILLS")]
+        .into_iter()
+        .enumerate()
+    {
+        let count = int(&me, field);
+        if count <= 0 {
+            continue;
+        }
+        let id = StringName::from(id);
+        let slot = assigned
+            .as_ref()
+            .and_then(|map| {
+                map.iter_shared()
+                    .find_map(|(key, value)| (value == id.to_variant()).then(|| key.to::<i64>()))
+            })
+            .unwrap_or_default();
+        let key = if slot != 0 {
+            slot.to_string()
+        } else {
+            keys.at(i).stringify().to_string()
+        };
+        let mut row = vdict! {
+            "key" => key.clone(), "glyph" => id, "name" => name, "text" => format!("x{count}"),
+            "accent" => Color::from_rgb(0.35,0.9,0.5),
+            "selected" => items.is_some_and(|items| items.get("held") == id.to_variant())
+        };
+        if i == 0 {
+            row.set("fill", num(hud, "_heal_fraction"));
+        }
+        entries.push((key, row));
+    }
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    for (_, row) in entries {
+        rows.push(&row.to_variant());
+    }
+}
+
+pub(super) fn loadout(hud: &Obj, a: &Obj) -> VarArray {
+    let mut rows = VarArray::new();
+    let mut guns = std::collections::BTreeMap::new();
+    carry::visit(a, |key, slot| {
+        let (_, count) = guns.entry(key).or_insert((slot, 0));
+        *count += 1;
+    });
+    let items = obj(hud, "items");
+    let moved = items
+        .as_ref()
+        .map(|items| crate::zz_asks::dict(items, "moved"));
+    let current = held_slot::current_slot(a)
+        .try_to::<i64>()
+        .unwrap_or_default();
+    for (key, (slot, count)) in guns {
+        let Some(def) = obj(&slot, "def") else {
+            continue;
+        };
+        let id = def.get("id").to::<StringName>();
+        let mut title = def.get("display_name").stringify().to_string();
+        if title.is_empty() {
+            title = id
+                .to_variant()
+                .stringify()
+                .to_variant()
+                .call("capitalize", &[])
+                .stringify()
+                .to_string();
+        }
+        if count > 1 {
+            title.push_str(&format!(" +{}", count - 1));
+        }
+        let capacity = int(&def, "magazine");
+        let magazine = int(&slot, "magazine");
+        let line = if key == current || capacity <= 0 {
+            String::new()
+        } else if flag(&def, "infinite_reserve") {
+            format!("{magazine} / ∞")
+        } else {
+            format!("{magazine} / {}", reserve(a, &def))
+        };
+        let default = match key {
+            4 => 3,
+            5 => 4,
+            _ => key,
+        };
+        let number = moved
+            .as_ref()
+            .and_then(|map| map.get(&id))
+            .map_or(default, |v| v.to::<i64>());
+        let selected = key == current
+            && items
+                .as_ref()
+                .is_none_or(|items| items.get("held").stringify().is_empty());
+        rows.push(&vdict!{
+            "key" => number.to_string(), "icon" => icon(hud, &id), "name" => title, "text" => line,
+            "selected" => selected, "low" => capacity > 0 && magazine as f64 <= capacity as f64 * 0.25
+        }.to_variant());
+    }
+    kit(hud, items.as_ref(), &mut rows);
+    rows
+}
+
+static BAR: crate::stock::Stock = crate::stock::Stock::new(
+    "gs_loadout_bar.gd",
+    &["set_slots", "set_weight", "clear_weight"],
+);
+
+fn redraw(widget: &Obj) {
+    if let Ok(mut control) = widget.clone().try_cast::<godot::classes::Control>() {
+        control.queue_redraw();
+    }
+}
+
+fn set_slots(bar: &mut Obj, rows: VarArray) {
+    if !BAR.extends(bar) || BAR.own(bar) & 1 != 0 {
+        bar.call("set_slots", vslice![rows]);
+    } else if bar.get("_slots") != rows.to_variant() {
+        bar.get("_lift").to::<Array<f64>>().resize(rows.len(), 0.);
+        bar.set("_slots", &rows.to_variant());
+        redraw(bar);
+    }
+}
+
 fn weight(hud: &Obj, bar: &mut Obj, me: &Obj) {
     let state = crate::zz_asks::dict(hud, "_weight_state");
     if !state.get("on").is_some_and(|v| v.booleanize()) || !player::is_alive(me) {
         if flag(bar, "_weight_on") {
-            bar.call("clear_weight", &[]);
+            if BAR.extends(bar) && BAR.own(bar) & 4 == 0 {
+                bar.set("_weight_on", &false.to_variant());
+                redraw(bar);
+            } else {
+                bar.call("clear_weight", &[]);
+            }
         }
         return;
     }
@@ -75,8 +224,73 @@ fn weight(hud: &Obj, bar: &mut Obj, me: &Obj) {
         || int(bar, "_pack") != pack
         || int(bar, "_pack_max") != maximum
     {
-        bar.call("set_weight", &vslice![carried, limit, pack, maximum]);
+        if BAR.extends(bar) && BAR.own(bar) & 2 == 0 {
+            bar.set("_weight_on", &true.to_variant());
+            bar.set("_carried", &carried.to_variant());
+            bar.set("_limit", &limit.to_variant());
+            bar.set("_pack", &pack.to_variant());
+            bar.set("_pack_max", &maximum.to_variant());
+            redraw(bar);
+        } else {
+            bar.call("set_weight", &vslice![carried, limit, pack, maximum]);
+        }
     }
+}
+
+fn mode_rows(widget: &mut Obj, offered: Array<StringName>, selected: StringName) {
+    static MODES: crate::stock::Stock =
+        crate::stock::Stock::new("gs_fire_mode_indicator.gd", &["show_modes", "clear"]);
+    if !MODES.extends(widget) || MODES.own(widget) != 0 {
+        if offered.is_empty() {
+            widget.call("clear", &[]);
+        } else {
+            widget.call("show_modes", vslice![offered, selected]);
+        }
+        return;
+    }
+    let mut available = Array::<StringName>::new();
+    for id in [1, 0, 2] {
+        let name = mode(id);
+        if offered.contains(&name) {
+            available.push(&name);
+        }
+    }
+    if widget.get("available") != available.to_variant()
+        || widget.get("active") != selected.to_variant()
+    {
+        widget.set("available", &available.to_variant());
+        widget.set("active", &selected.to_variant());
+        redraw(widget);
+    }
+}
+
+fn ammo_row(
+    widget: &mut Obj,
+    title: GString,
+    magazine: i64,
+    reserve: i64,
+    low: bool,
+    infinite: bool,
+) {
+    static AMMO: crate::stock::Stock =
+        crate::stock::Stock::new("gs_ammo_counter.gd", &["show_ammo", "clear"]);
+    if !AMMO.extends(widget) || AMMO.own(widget) != 0 {
+        if title.is_empty() {
+            widget.call("clear", &[]);
+        } else {
+            widget.call(
+                "show_ammo",
+                vslice![title, magazine, reserve, low, infinite],
+            );
+        }
+        return;
+    }
+    widget.set("weapon_name", &title.to_variant());
+    widget.set("magazine", &magazine.to_variant());
+    widget.set("reserve", &reserve.to_variant());
+    widget.set("low", &low.to_variant());
+    widget.set("infinite", &infinite.to_variant());
+    redraw(widget);
 }
 
 pub(super) fn draw(hud: &mut Obj, me: &Obj) {
@@ -103,13 +317,13 @@ pub(super) fn draw(hud: &mut Obj, me: &Obj) {
         .and_then(|a| held_slot::current(a).try_to::<Obj>().ok());
     let (Some(a), Some(slot)) = (arsenal, current) else {
         if !ammo.get("weapon_name").stringify().is_empty() {
-            ammo.call("clear", &[]);
+            ammo_row(&mut ammo, GString::new(), -1, -1, false, false);
         }
         if !crate::zz_asks::list(&modes, "available").is_empty() {
-            modes.call("clear", &[]);
+            mode_rows(&mut modes, Array::new(), StringName::new());
         }
         if int(hud, "_loadout_sig") != 0 {
-            bar.call("set_slots", &vslice![VarArray::new()]);
+            set_slots(&mut bar, VarArray::new());
             hud.set("_loadout_sig", &0i64.to_variant());
         }
         return;
@@ -118,11 +332,13 @@ pub(super) fn draw(hud: &mut Obj, me: &Obj) {
     let sig = signature(hud, &a, me) as i64;
     if sig != int(hud, "_loadout_sig") {
         hud.set("_loadout_sig", &sig.to_variant());
-        let rows = hud
-            .get("_build_loadout_rows")
-            .to::<Callable>()
-            .call(&vslice![a]);
-        bar.call("set_slots", &[rows]);
+        let builder = hud.get("_build_loadout_rows").to::<Callable>();
+        let rows = if builder.method_name() == Some(StringName::from("_rows_for_loadout")) {
+            loadout(hud, &a)
+        } else {
+            builder.call(&vslice![a]).to::<VarArray>()
+        };
+        set_slots(&mut bar, rows);
     }
     let offered = turn::fire_modes_available(&a)
         .iter_shared()
@@ -131,7 +347,7 @@ pub(super) fn draw(hud: &mut Obj, me: &Obj) {
     let selected = mode(turn::fire_mode(&a));
     if modes.get("active") != selected.to_variant() || hud.get("_offered") != offered.to_variant() {
         hud.set("_offered", &offered.to_variant());
-        modes.call("show_modes", &vslice![offered, selected]);
+        mode_rows(&mut modes, offered, selected);
     }
     let mut title = def.get("display_name").stringify();
     if title.is_empty() {
@@ -153,9 +369,6 @@ pub(super) fn draw(hud: &mut Obj, me: &Obj) {
         || flag(&ammo, "low") != low
         || flag(&ammo, "infinite") != infinite
     {
-        ammo.call(
-            "show_ammo",
-            &vslice![title, magazine, reserve, low, infinite],
-        );
+        ammo_row(&mut ammo, title, magazine, reserve, low, infinite);
     }
 }

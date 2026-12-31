@@ -875,3 +875,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 870 | Build Zombie Zone status, kit, team and round clock text in Rust. |
 | 871 | Receive Fatal Contact rules, attachments, projectiles, objectives and map updates in Rust. |
 | 872 | Drive matchmaking search, friend presence and achievement reporting clocks in Rust. |
+| 873 | Update Zombie Zone weapon, health and stamina HUD in Rust. |

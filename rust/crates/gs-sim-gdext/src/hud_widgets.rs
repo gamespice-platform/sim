@@ -43,6 +43,14 @@ pub(crate) fn read(source: &Callable) -> Variant {
                 .to_variant();
         }
     }
+    if source.method_name() == Some(StringName::from("_stamina_value"))
+        && let Some(hud) = source.object()
+    {
+        static HUD: Stock = Stock::new("zz_hud.gd", &["_stamina_value"]);
+        if HUD.extends(&hud) && HUD.own(&hud) == 0 {
+            return hud.get("_stamina_pct");
+        }
+    }
     source.call(&[])
 }
 fn same(a: &Variant, b: &Variant) -> bool {

@@ -34,6 +34,11 @@ fn timer(hud: &mut Obj, clock: &str, labels: &[&str], delta: f64) {
     }
 }
 
+static VITALS: crate::stock::Stock = crate::stock::Stock::new(
+    "gs_vitals.gd",
+    &["show_streak", "show_vitals", "show_status"],
+);
+
 fn streak(hud: &mut Obj, game: &Obj, me: &Obj) {
     let now = zz_asks::now(game);
     let kills = int(me, "commons_killed") + int(me, "specials_killed");
@@ -56,7 +61,24 @@ fn streak(hud: &mut Obj, game: &Obj, me: &Obj) {
         if int(&vitals, "streak") == run && int(&vitals, "streak_full") == full {
             return;
         }
-        vitals.call("show_streak", &vslice![run, full]);
+        if VITALS.extends(&vitals) && VITALS.own(&vitals) & 1 == 0 {
+            if run > int(&vitals, "streak") {
+                vitals.set("_since_streak", &0f64.to_variant());
+            }
+            if int(&vitals, "streak_full") == 0 && full != 0 {
+                vitals.set(
+                    "_shown_streak",
+                    &(run as f64 / full as f64).clamp(0., 1.).to_variant(),
+                );
+            }
+            vitals.set("streak", &run.to_variant());
+            vitals.set("streak_full", &full.to_variant());
+            if let Ok(mut control) = vitals.try_cast::<godot::classes::Control>() {
+                control.queue_redraw();
+            }
+        } else {
+            vitals.call("show_streak", &vslice![run, full]);
+        }
     }
 }
 
@@ -481,6 +503,11 @@ impl crate::zz_frame::GSSimZzFrame {
     #[func]
     fn team_words(kind: i64, value: i64, other: Obj) -> GString {
         plate::team_words(kind, value, &other)
+    }
+
+    #[func]
+    fn loadout_rows(hud: Obj, arsenal: Obj) -> VarArray {
+        weapon::loadout(&hud, &arsenal)
     }
 
     #[func]

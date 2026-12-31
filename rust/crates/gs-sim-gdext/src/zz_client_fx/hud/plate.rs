@@ -158,10 +158,34 @@ pub(super) fn health(hud: &mut Obj, game: &Obj, me: &Obj) {
         || num(&vitals, "max_health") != maximum
         || num(&vitals, "bonus") != bonus
     {
-        vitals.call("show_vitals", &vslice![value, maximum, 0.0, 100.0, bonus]);
+        if super::VITALS.extends(&vitals) && super::VITALS.own(&vitals) & 2 == 0 {
+            let max = maximum.max(0.001);
+            vitals.set("health", &value.to_variant());
+            vitals.set("max_health", &max.to_variant());
+            vitals.set("armour", &0f64.to_variant());
+            vitals.set("max_armour", &100f64.to_variant());
+            vitals.set("bonus", &bonus.max(0.).to_variant());
+            if !flag(&vitals, "_primed") {
+                vitals.set("_shown", &(value / max).clamp(0., 1.).to_variant());
+                vitals.set("_shown_armour", &0f64.to_variant());
+                vitals.set("_primed", &true.to_variant());
+            }
+            if let Ok(mut widget) = vitals.clone().try_cast::<Control>() {
+                widget.queue_redraw();
+            }
+        } else {
+            vitals.call("show_vitals", &vslice![value, maximum, 0.0, 100.0, bonus]);
+        }
     }
     if vitals.get("status").stringify() != words {
-        vitals.call("show_status", &vslice![words]);
+        if super::VITALS.extends(&vitals) && super::VITALS.own(&vitals) & 4 == 0 {
+            vitals.set("status", &words.to_variant());
+            if let Ok(mut widget) = vitals.try_cast::<Control>() {
+                widget.queue_redraw();
+            }
+        } else {
+            vitals.call("show_status", &vslice![words]);
+        }
     }
     if status != int(hud, "_status_sig") {
         hud.set("_status_sig", &status.to_variant());
@@ -209,7 +233,13 @@ pub(super) fn stamina(hud: &mut Obj, me: &Obj) {
     if pct != num(hud, "_stamina_pct") || bar.get("fill_colour") != colour.to_variant() {
         bar.set("fill_colour", &colour.to_variant());
         hud.set("_stamina_pct", &pct.to_variant());
-        bar.call("refresh", &[]);
+        if !crate::zz_own::says_again(&bar, &["refresh"])
+            && let Ok(mut control) = bar.clone().try_cast::<Control>()
+        {
+            crate::hud_widgets::commit(&mut control, pct.to_variant());
+        } else {
+            bar.call("refresh", &[]);
+        }
     }
 }
 
