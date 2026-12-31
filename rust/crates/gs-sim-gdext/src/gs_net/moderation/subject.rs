@@ -6,7 +6,7 @@ pub(super) fn uid(uid: &GString) -> GString {
     if value.is_empty() || value.starts_with("uid:") || value.starts_with("ip:") {
         return GString::from(value);
     }
-    GString::from(format!("uid:{value}"))
+    GString::from(&format!("uid:{value}"))
 }
 fn host(raw: &GString) -> GString {
     let value = raw.to_string();
@@ -29,7 +29,7 @@ fn host(raw: &GString) -> GString {
             address.to_owned()
         }
     };
-    GString::from(if host.is_empty() {
+    GString::from(&if host.is_empty() {
         value.to_lowercase()
     } else {
         host.to_lowercase()
@@ -40,7 +40,7 @@ pub(super) fn address(address: &GString) -> GString {
     if host.is_empty() {
         GString::new()
     } else {
-        GString::from(format!("ip:{host}"))
+        GString::from(&format!("ip:{host}"))
     }
 }
 pub(super) fn bannable(raw: &GString) -> bool {
@@ -52,9 +52,9 @@ pub(super) fn bannable(raw: &GString) -> bool {
 pub(super) fn describe(subject: &GString) -> GString {
     let value = subject.to_string();
     if let Some(uid) = value.strip_prefix("uid:") {
-        GString::from(format!("account {uid}"))
+        GString::from(&format!("account {uid}"))
     } else if let Some(address) = value.strip_prefix("ip:") {
-        GString::from(format!("address {address}"))
+        GString::from(&format!("address {address}"))
     } else {
         subject.clone()
     }

@@ -131,7 +131,7 @@ fn mapped(manager: &mut Obj, peer: i64) -> GString {
         manager.set("_warned_about_mapping", &true.to_variant());
         manager.call("_warn_mapping", &[]);
     }
-    GString::from(peer.to_string())
+    GString::from(&peer.to_string())
 }
 pub(crate) fn subject_key(owner: &Obj, peer: i64) -> Option<GString> {
     static SERVICES: [Stock; 5] = [
@@ -168,7 +168,7 @@ pub(crate) fn subject_key(owner: &Obj, peer: i64) -> Option<GString> {
             .and_then(|v| v.try_to::<i64>().ok())
             .unwrap_or_default();
         if id != 0 {
-            return Some(GString::from(format!("uid:local:{id}")));
+            return Some(GString::from(&format!("uid:local:{id}")));
         }
     }
     Some(GString::new())

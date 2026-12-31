@@ -45,7 +45,7 @@ fn clipped(script: &mut Obj, key: &str, text: &str, limit: i64) -> GString {
     let chars = text.chars().count() as i64;
     if limit > 0 && chars > limit {
         script.call("_report", vslice![key, limit, chars]);
-        return GString::from(text.chars().take(limit as usize).collect::<String>());
+        return GString::from(&text.chars().take(limit as usize).collect::<String>());
     }
     GString::from(text)
 }

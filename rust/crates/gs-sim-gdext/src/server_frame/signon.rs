@@ -318,7 +318,7 @@ pub(super) fn timeout(server: &mut Obj, session: &mut Obj) {
     kick(
         server,
         session,
-        &GString::from(format!("Timed out while {stage}")),
+        &GString::from(&format!("Timed out while {stage}")),
         None,
     );
 }

@@ -97,7 +97,7 @@ impl GSSimFcRecoil {
             streaks.set(killer, streak);
             nemeses.remove(victim);
             let points = info.get("points").map_or(100, |v| v.to::<i64>());
-            let text = GString::from(format!("+{points}"));
+            let text = GString::from(&format!("+{points}"));
             #[cfg(feature = "world_hold")]
             let native = hud
                 .clone()
@@ -143,7 +143,7 @@ impl GSSimFcRecoil {
             if !text.contains(&line) {
                 text.push('\n');
                 text.push_str(&line);
-                hud.set("_death_text", &GString::from(text).to_variant());
+                hud.set("_death_text", &GString::from(&text).to_variant());
             }
         }
     }

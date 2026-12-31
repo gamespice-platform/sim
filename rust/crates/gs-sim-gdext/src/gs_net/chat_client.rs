@@ -106,7 +106,7 @@ impl GSSimChatMessage {
         let message = this.upcast::<Object>();
         let name = message.get("sender_name").stringify();
         let text = message.get("text").stringify();
-        GString::from(match message.get("kind").to::<i64>() {
+        GString::from(&match message.get("kind").to::<i64>() {
             1 => format!("* {name} {text}"),
             2 => format!("{name} whispers: {text}"),
             3 | 6 => text.to_string(),

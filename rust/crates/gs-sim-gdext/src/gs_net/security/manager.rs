@@ -114,7 +114,7 @@ fn evaluate(manager: &mut Obj, rule: Obj, event: Obj) {
     if count < (int(&rule, "threshold") as f64) {
         return;
     }
-    let id = GString::from(format!("{}|{subject}", key.stringify()));
+    let id = GString::from(&format!("{}|{subject}", key.stringify()));
     let time = now();
     let mut offences = table(manager, "_offences");
     let state = offences
@@ -254,7 +254,7 @@ fn act(manager: &mut Obj, mut rule: Obj, event: Obj, count: f64, offence: i64) {
             } else {
                 store(manager)
             };
-            let issuer = GString::from(format!("security:{}", id.stringify()));
+            let issuer = GString::from(&format!("security:{}", id.stringify()));
             let Some(result) = super::actions::apply(
                 action,
                 &subject,
@@ -325,7 +325,7 @@ fn notify(manager: &Obj, step: &Obj, entry: &Obj, event: &Obj, reason: &GString)
         return;
     }
     let what = super::actions::description(action, int(step, "duration_sec"));
-    let note = GString::from(format!(
+    let note = GString::from(&format!(
         "[guard] {}: {}{what}",
         subject::describe(&entry.get("subject").stringify()),
         if applied { "" } else { "would " }

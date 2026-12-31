@@ -28,7 +28,7 @@ fn draw(mut box_node: Obj, wire: &VarDictionary, system: Color, admin: Color) ->
         let text = if speaker.is_empty() {
             text
         } else {
-            GString::from(format!("{speaker} {text}"))
+            GString::from(&format!("{speaker} {text}"))
         };
         box_node.call("add_text", vslice![text, system]);
     } else {

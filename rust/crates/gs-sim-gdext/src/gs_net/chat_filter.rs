@@ -148,7 +148,7 @@ pub(super) fn name(text: &GString, limit: i64) -> GString {
         .take(limit.max(0) as usize)
         .collect::<String>();
     let text = escape(cut.trim_matches(|c: char| c <= ' '));
-    GString::from(if text.is_empty() {
+    GString::from(&if text.is_empty() {
         "player".to_owned()
     } else {
         text
@@ -189,7 +189,7 @@ pub(super) fn clean(text: &GString, rules: &Obj) -> Result<GString, String> {
     if text.trim_matches(|c: char| c <= ' ').is_empty() {
         return Err("The message is empty.".to_owned());
     }
-    Ok(GString::from(text))
+    Ok(GString::from(&text))
 }
 #[derive(GodotClass)]
 #[class(base=RefCounted,init,tool)]
@@ -207,11 +207,11 @@ impl GSSimChatFilter {
     }
     #[func]
     fn strip_controls(text: GString, allow_newlines: bool) -> GString {
-        GString::from(controls(&text.to_string(), allow_newlines))
+        GString::from(&controls(&text.to_string(), allow_newlines))
     }
     #[func]
     fn strip_invisible_chars(text: GString, #[opt(default = false)] keep_joiners: bool) -> GString {
-        GString::from(invisible(&text.to_string(), keep_joiners))
+        GString::from(&invisible(&text.to_string(), keep_joiners))
     }
     #[func]
     fn is_emoji(c: i64) -> bool {
@@ -223,23 +223,23 @@ impl GSSimChatFilter {
     }
     #[func]
     fn strip_emoji(text: GString) -> GString {
-        GString::from(strip_emoji(&text.to_string()))
+        GString::from(&strip_emoji(&text.to_string()))
     }
     #[func]
     fn collapse(text: GString, allow_newlines: bool) -> GString {
-        GString::from(collapse(&text.to_string(), allow_newlines))
+        GString::from(&collapse(&text.to_string(), allow_newlines))
     }
     #[func]
     fn escape_bbcode(text: GString) -> GString {
-        GString::from(escape(&text.to_string()))
+        GString::from(&escape(&text.to_string()))
     }
     #[func]
     fn censor(text: GString, rules: Obj) -> GString {
-        GString::from(censor(&text.to_string(), &rules))
+        GString::from(&censor(&text.to_string(), &rules))
     }
     #[func]
     fn normalise(text: GString) -> GString {
-        GString::from(normalised(&text.to_string()))
+        GString::from(&normalised(&text.to_string()))
     }
     #[func]
     fn clean_name(name_: GString, #[opt(default = 32)] max_length: i64) -> GString {

@@ -178,9 +178,9 @@ impl GSSimFcWho {
         let dealer = if attacker == 0 {
             GString::new()
         } else {
-            GString::from(attacker.to_string())
+            GString::from(&attacker.to_string())
         };
-        let target = GString::from(entity.to_string());
+        let target = GString::from(&entity.to_string());
         let mut cause = damage.get("weapon_id").to::<StringName>();
         if cause.is_empty()
             && let Some(kind) = obj(&damage, "type")

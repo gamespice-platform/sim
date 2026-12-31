@@ -90,7 +90,7 @@ pub(super) fn message(record: &Obj) -> GString {
     } else {
         reason.to_string()
     };
-    GString::from(format!(
+    GString::from(&format!(
         "You are {}{period}: {reason}",
         name(field(record, "kind"))
     ))
@@ -242,7 +242,7 @@ impl GSSimPunishment {
     }
     #[func]
     fn format_duration(seconds: i64) -> GString {
-        GString::from(duration(seconds))
+        GString::from(&duration(seconds))
     }
     #[func(gd_self)]
     fn validate(this: Gd<Self>) -> Option<Obj> {

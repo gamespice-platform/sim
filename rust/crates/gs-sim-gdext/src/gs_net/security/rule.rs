@@ -48,7 +48,7 @@ pub(super) fn exemption(rule: &mut Obj, session: Option<&Obj>) -> GString {
     let immune = int(rule, "exempt_immunity");
     let level = int(session, "immunity");
     if immune > 0 && level >= immune {
-        return GString::from(format!("immunity {level}"));
+        return GString::from(&format!("immunity {level}"));
     }
     let flags = session.get("permissions").to::<PackedStringArray>();
     for text in rule
@@ -58,7 +58,7 @@ pub(super) fn exemption(rule: &mut Obj, session: Option<&Obj>) -> GString {
     {
         let name = GString::from(text.to_string().trim());
         if !name.is_empty() && flags.as_slice().contains(&name) {
-            return GString::from(format!("holds '{name}'"));
+            return GString::from(&format!("holds '{name}'"));
         }
     }
     let grace = num(rule, "grace_sec");
@@ -69,7 +69,7 @@ pub(super) fn exemption(rule: &mut Obj, session: Option<&Obj>) -> GString {
             now() - int(session, "connected_at")
         };
         if (elapsed as f64) < grace {
-            return GString::from(format!("connected {elapsed}s, grace is {}s", grace as i64));
+            return GString::from(&format!("connected {elapsed}s, grace is {}s", grace as i64));
         }
     }
     GString::new()
@@ -89,7 +89,7 @@ pub(super) fn reason(rule: &mut Obj, count: f64, offence: i64) -> GString {
         .replace("{window}", &format!("{:.0}", num(rule, "window_sec")))
         .replace("{event}", &rule.get("event").stringify().to_string())
         .replace("{offence}", &offence.to_string());
-    GString::from(message)
+    GString::from(&message)
 }
 #[derive(GodotClass)]
 #[class(base=Resource,init,tool)]

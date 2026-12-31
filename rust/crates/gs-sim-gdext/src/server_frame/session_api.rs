@@ -154,7 +154,7 @@ impl GSSimServerSession {
             whole(&session, "userid"),
             session.get("display_name").stringify()
         );
-        GString::from(if user.is_empty() {
+        GString::from(&if user.is_empty() {
             text
         } else {
             format!("{text} <{user}>")

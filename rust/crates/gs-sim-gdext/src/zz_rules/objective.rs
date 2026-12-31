@@ -110,7 +110,7 @@ impl GSSimZzRules {
         let mut text = message(&row);
         if text.is_empty() {
             let seconds = holdout as i64;
-            text = GString::from(format!(
+            text = GString::from(&format!(
                 "Hold out for {}:{:02}!",
                 seconds / 60,
                 seconds % 60
@@ -253,7 +253,7 @@ impl GSSimZzRules {
         let label = row
             .get("label")
             .map_or_else(GString::new, |v| v.stringify());
-        let text = GString::from(format!(
+        let text = GString::from(&format!(
             "{label}: {}",
             if state == 1 { "HOLD OUT" } else { "DONE" }
         ));

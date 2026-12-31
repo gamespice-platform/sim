@@ -59,7 +59,7 @@ pub(super) fn key(desc: &Obj) -> GString {
     if version.is_empty() {
         version = GString::from("0.0.0");
     }
-    GString::from(format!("{name}@{version}"))
+    GString::from(&format!("{name}@{version}"))
 }
 pub(super) fn pending(game: &mut Obj) -> GString {
     if GAME.own(game) != 0 {

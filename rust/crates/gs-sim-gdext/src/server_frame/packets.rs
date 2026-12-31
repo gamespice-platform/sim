@@ -32,7 +32,7 @@ fn note(envelope: &mut Obj, peer: i64, kind: &StringName, what: &str) {
         envelope.call("_note", vslice![peer, kind, what]);
         return;
     }
-    let key = GString::from(format!("{peer}:{kind}"));
+    let key = GString::from(&format!("{peer}:{kind}"));
     let mut noted = fields(envelope, "_noted");
     if noted.contains_key(&key) {
         return;

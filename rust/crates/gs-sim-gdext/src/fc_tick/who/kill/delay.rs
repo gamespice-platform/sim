@@ -25,7 +25,7 @@ pub(super) fn apply(game: &mut Obj, entity: i64, warmup: bool) {
         && let Some(mut queue) = obj(&matched, "respawns")
     {
         let tick = game.get("_tick").to::<i64>();
-        let key = GString::from(entity.to_string());
+        let key = GString::from(&entity.to_string());
         if warmup
             && matched.get("state").to::<i64>() == 1
             && let (Some(config), Some(rules)) = (obj(&matched, "config"), obj(&matched, "rules"))

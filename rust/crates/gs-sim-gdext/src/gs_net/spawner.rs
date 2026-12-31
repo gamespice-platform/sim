@@ -125,7 +125,7 @@ fn prefabs(spawner: &Obj) -> PackedStringArray {
     for name in ["_prefabs", "_factories"] {
         if let Ok(table) = spawner.get(name).try_to::<VarDictionary>() {
             for (id, _) in table.iter_shared() {
-                list.push(&GString::from(id.stringify().to_string()));
+                list.push(&GString::from(&id.stringify().to_string()));
             }
         }
     }

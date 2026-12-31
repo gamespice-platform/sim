@@ -176,7 +176,7 @@ pub(super) fn statement(console: &mut Obj, line: &GString, template: Option<&Obj
             expansion.push_str(&arg.to_string());
         }
         active.set(&name, true);
-        let result = execute(console, &GString::from(expansion), template);
+        let result = execute(console, &GString::from(&expansion), template);
         active.remove(&name);
         return result;
     }

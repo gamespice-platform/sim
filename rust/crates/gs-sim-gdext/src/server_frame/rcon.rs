@@ -56,7 +56,7 @@ fn forms(address: &GString) -> PackedStringArray {
             values.push(bare)
         }
     } else if raw.matches('.').count() == 3 && !raw.contains(':') {
-        values.push(&GString::from(format!("::ffff:{raw}")))
+        values.push(&GString::from(&format!("::ffff:{raw}")))
     }
     values
 }
@@ -387,7 +387,7 @@ fn consume(rcon: &mut Obj, client: &VarDictionary, buffer: PackedByteArray) -> P
                 "_rcon_log",
                 vslice![
                     "warn",
-                    GString::from(format!(
+                    GString::from(&format!(
                         "malformed RCON packet size (sv_rcon_max_packet_bytes {max})"
                     )),
                     vdict! {"from"=>&client.at("address"),"size"=>size}

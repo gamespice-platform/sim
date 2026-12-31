@@ -323,7 +323,7 @@ fn blend(io: &mut Obj, node: &mut Obj, value: f64, actor: &Variant) {
     };
     let color = rgb("colormin", "0 0 0").lerp(rgb("colormax", "255 255 255"), t as f32);
     let component = |x: f32| (x * 255.0).round() as i32;
-    let text = GString::from(format!(
+    let text = GString::from(&format!(
         "{} {} {}",
         component(color.r),
         component(color.g),

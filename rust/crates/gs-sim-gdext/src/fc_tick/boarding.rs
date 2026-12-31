@@ -87,7 +87,7 @@ pub(crate) fn board(owner: &mut Obj, player: &Obj, vehicle: &mut Obj, id: &Strin
             .booleanize();
     }
     let number = whole(player, "player_id");
-    let rider = StringName::from(number.to_string());
+    let rider = StringName::from(&number.to_string());
     if !allow(owner, &rider, vehicle) {
         return false;
     }
@@ -242,7 +242,7 @@ pub(crate) fn toggle(owner: &mut Obj, player: &mut Obj) {
         if exit(
             &mut ride,
             &mut vehicle,
-            &StringName::from(id.to_string()),
+            &StringName::from(&id.to_string()),
             false,
         ) {
             unseat(owner, id, owner.get("_put_out"));
@@ -268,7 +268,7 @@ pub(crate) fn action(owner: &mut Obj, player: &mut Obj, verb: i64) {
     let Some(def) = obj(&vehicle, "def") else {
         return;
     };
-    let rider = StringName::from(id.to_string());
+    let rider = StringName::from(&id.to_string());
     let current = seat_name(&vehicle, &rider);
     let seats = def.get("seats").to::<AnyArray>();
     let index = seats

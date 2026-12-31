@@ -312,7 +312,7 @@ fn peer(node: &mut Obj, message: &Obj) {
             node,
             "_keys",
             actor,
-            &StringName::from(format!("u{userid}")).to_variant(),
+            &StringName::from(&format!("u{userid}")).to_variant(),
         );
     } else {
         for table in ["userids", "_waiting", "_worn_on", "_wearers"] {

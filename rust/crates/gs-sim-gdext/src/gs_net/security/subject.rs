@@ -16,10 +16,10 @@ pub(super) fn normalise(address: &GString) -> GString {
     GString::from(raw.strip_prefix("::ffff:").unwrap_or(&raw))
 }
 pub(super) fn address(raw: &GString) -> GString {
-    GString::from(format!("ip:{}", normalise(raw)))
+    GString::from(&format!("ip:{}", normalise(raw)))
 }
 fn account(raw: &GString) -> GString {
-    GString::from(format!("uid:{}", raw.to_string().trim()))
+    GString::from(&format!("uid:{}", raw.to_string().trim()))
 }
 fn value(raw: &str) -> &str {
     raw.strip_prefix("uid:")
@@ -36,9 +36,9 @@ pub(super) fn allowed(subject: &GString) -> bool {
 pub(super) fn describe(subject: &GString) -> GString {
     let raw = subject.to_string();
     if let Some(uid) = raw.strip_prefix("uid:") {
-        GString::from(format!("account {uid}"))
+        GString::from(&format!("account {uid}"))
     } else if let Some(ip) = raw.strip_prefix("ip:") {
-        GString::from(format!("address {ip}"))
+        GString::from(&format!("address {ip}"))
     } else {
         subject.clone()
     }

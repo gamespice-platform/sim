@@ -226,7 +226,7 @@ impl Paint {
                 plate(&mut self.o, rect, alpha(ACCENT, a), 6. * u, 2. * u);
             }
             let fitted = on(view, &mount);
-            let head = GString::from(format!("{}  {}", index + 1, name(&mount).to_upper()));
+            let head = GString::from(&format!("{}  {}", index + 1, name(&mount).to_upper()));
             let width = rect.size.x - 20. * u;
             self.text(
                 rect.position + Vector2::new(12., 20.) * u,
@@ -354,7 +354,7 @@ impl Paint {
         let count = mounts(view).len();
         self.text(
             col.position + Vector2::DOWN * 22. * u,
-            &GString::from(format!("{} / {count}", selected + 1)),
+            &GString::from(&format!("{} / {count}", selected + 1)),
             14.,
             alpha(DIM, a),
             false,
@@ -521,7 +521,7 @@ fn zoom(id: &StringName) -> Option<GString> {
         return None;
     }
     let times = 1. / zoom;
-    Some(GString::from(if (times - times.round()).abs() < 0.15 {
+    Some(GString::from(&if (times - times.round()).abs() < 0.15 {
         format!("{}x", times.round() as i64)
     } else {
         format!("{times:.1}x")

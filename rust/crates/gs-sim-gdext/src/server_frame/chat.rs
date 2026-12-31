@@ -63,7 +63,7 @@ pub(super) fn clean(raw: &GString, limit: i64) -> GString {
             continue;
         }
         if limit > 0 && count == limit {
-            return GString::from(text);
+            return GString::from(&text);
         }
         space = ch == ' ';
         text.push(ch);
@@ -72,7 +72,7 @@ pub(super) fn clean(raw: &GString, limit: i64) -> GString {
     if space {
         text.pop();
     }
-    GString::from(text)
+    GString::from(&text)
 }
 pub(crate) fn silenced(session: &mut Obj) -> bool {
     if SESSION.own(session) & 4 != 0 {
@@ -368,7 +368,7 @@ impl GSSimServerChat {
         if chat.get("announce_joins").booleanize() {
             all(
                 &mut chat,
-                &GString::from(format!(
+                &GString::from(&format!(
                     "{} joined the game.",
                     session.get("display_name").stringify()
                 )),
@@ -381,7 +381,7 @@ impl GSSimServerChat {
         if chat.get("announce_joins").booleanize() {
             all(
                 &mut chat,
-                &GString::from(format!(
+                &GString::from(&format!(
                     "{} left the game.",
                     session.get("display_name").stringify()
                 )),
@@ -415,7 +415,7 @@ impl GSSimServerChat {
         let Some(mut server) = obj(&chat, "server") else {
             return;
         };
-        let name = GString::from(format!("{} {from}", chat.get("admin_prefix").stringify()));
+        let name = GString::from(&format!("{} {from}", chat.get("admin_prefix").stringify()));
         let payload = vdict! {"kind"=>"admin","name"=>&name,"text"=>&text};
         let mut recipients = 0i64;
         for mut session in sessions::sessions(&mut server, true) {

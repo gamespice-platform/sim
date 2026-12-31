@@ -97,7 +97,7 @@ fn show(screen: &mut Obj) {
     let title = if game.is_empty() {
         GString::from("Loading…")
     } else {
-        GString::from(format!("Loading {game}…"))
+        GString::from(&format!("Loading {game}…"))
     };
     if let Some(mut status) = obj(screen, "_status") {
         status.set("text", &title.to_variant());

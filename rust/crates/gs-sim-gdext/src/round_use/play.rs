@@ -19,7 +19,7 @@ fn material(toy: &Obj, part: &str, index: usize, emit: f32) {
     } else {
         colours.at(index % colours.len()).to()
     };
-    let key = GString::from(format!("{}|0.30|{emit:.2}", colour.to_html()));
+    let key = GString::from(&format!("{}|0.30|{emit:.2}", colour.to_html()));
     let mut cache = LOOK
         .with(|s| {
             s.as_ref()

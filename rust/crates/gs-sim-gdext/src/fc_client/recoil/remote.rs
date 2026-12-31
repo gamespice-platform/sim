@@ -112,7 +112,7 @@ impl GSSimFcRecoil {
             let Some(class) = crate::shot_report::stock_class(&class) else {
                 return false;
             };
-            StringName::from(format!("shot_{class}"))
+            StringName::from(&format!("shot_{class}"))
         };
         let quiet = class == "suppressed";
         if !SHOTS.extends(&shots) || SHOTS.own(&shots) & 1 != 0 {
@@ -164,7 +164,7 @@ fn gun_id(gun: &StringName) -> StringName {
     if gun.is_empty() {
         StringName::default()
     } else {
-        StringName::from(format!("aw_gun_{gun}"))
+        StringName::from(&format!("aw_gun_{gun}"))
     }
 }
 

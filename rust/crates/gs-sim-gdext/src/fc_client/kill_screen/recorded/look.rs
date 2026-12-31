@@ -111,7 +111,7 @@ fn wear(id: i64, team: i64, avatar: Option<&Script>) -> Option<(StringName, Colo
 }
 
 pub(super) fn player(game: Option<Script>, id: i64) -> Option<(GString, Script)> {
-    let mut key = GString::from(format!("arena-player-{id:08}"));
+    let mut key = GString::from(&format!("arena-player-{id:08}"));
     #[cfg(feature = "motor")]
     let player = game
         .filter(|g| id != 0 && g.has_method("player_for"))
@@ -124,7 +124,7 @@ pub(super) fn player(game: Option<Script>, id: i64) -> Option<(GString, Script)>
         .map_or(-1, |player| player.get("team").to::<i64>());
     let mut look = look(&key, avatar.as_ref())?;
     if let Some((body, colour, wear)) = wear(id, team, avatar.as_ref()) {
-        key = GString::from(format!("{key}|{wear}"));
+        key = GString::from(&format!("{key}|{wear}"));
         if try_load::<Class>(LOOK).is_ok_and(|script| {
             script
                 .get("registered")

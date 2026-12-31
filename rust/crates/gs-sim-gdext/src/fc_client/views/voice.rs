@@ -63,7 +63,7 @@ fn stock(view: &Obj, id: i64, avatar: &Obj) -> Option<bool> {
 }
 
 pub(crate) fn stock_avatar(constants: &VarDictionary, id: i64, avatar: &Obj) -> Option<bool> {
-    let key = GString::from(format!("arena-player-{id:08}"));
+    let key = GString::from(&format!("arena-player-{id:08}"));
     let seed = godot::global::hash(&key.to_variant()).unsigned_abs() as u32;
     let parts = |name: &str, slot| {
         let items = constants.get(name)?.try_to::<AnyArray>().ok()?;

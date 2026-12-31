@@ -88,7 +88,7 @@ fn bounded(router: &mut Obj, raw: &GString) -> GString {
     let cap = obj(router, "rules").map_or(2048, |rules| {
         field(&rules, "max_length").saturating_mul(4).max(2048)
     }) as usize;
-    GString::from(raw.to_string().chars().take(cap).collect::<String>())
+    GString::from(&raw.to_string().chars().take(cap).collect::<String>())
 }
 fn refuse(router: &mut Obj, peer: i64, code: &str, reason: &str, detail: &str) -> Option<Obj> {
     if ROUTER.own(router) & 8 != 0 {

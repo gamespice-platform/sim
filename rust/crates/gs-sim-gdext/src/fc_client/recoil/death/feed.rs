@@ -175,5 +175,5 @@ fn note_stock(hud: &mut Obj, info: &VarDictionary, own: i64, name: GString) {
     {
         text.push_str(&format!("\n{name} is your NEMESIS"));
     }
-    hud.set("_death_text", &GString::from(text).to_variant());
+    hud.set("_death_text", &GString::from(&text).to_variant());
 }

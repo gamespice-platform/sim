@@ -32,12 +32,12 @@ impl GSSimFcRecoil {
             let key = if killer_id == 0 {
                 GString::new()
             } else {
-                GString::from(killer_id.to_string())
+                GString::from(&killer_id.to_string())
             };
             entry.set("killer_key", &key.to_variant());
             entry.set(
                 "victim_key",
-                &GString::from(victim_id.to_string()).to_variant(),
+                &GString::from(&victim_id.to_string()).to_variant(),
             );
             entry.set("cause", &StringName::from(&weapon).to_variant());
             entry.set("headshot", &headshot.to_variant());

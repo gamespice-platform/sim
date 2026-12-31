@@ -41,7 +41,7 @@ pub(super) fn name(host: &mut Obj, peer: i64) -> GString {
         return host.call("_name_of", vslice![peer]).stringify();
     }
     callable(host, "name_fn").map_or_else(
-        || GString::from(format!("player {peer}")),
+        || GString::from(&format!("player {peer}")),
         |cb| callback(&cb, vslice![peer]).stringify(),
     )
 }

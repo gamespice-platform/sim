@@ -61,7 +61,7 @@ fn defaults() -> PackedStringArray {
         })
     });
     if !given.is_empty() {
-        paths.push(&GString::from(given))
+        paths.push(&GString::from(&given))
     }
     paths
 }
@@ -209,7 +209,7 @@ fn legacy(set: &Obj, dir: &GString, path: &GString) -> bool {
     })
 }
 fn paths(dir: &GString, id: &GString) -> [GString; 3] {
-    let file = GString::from(format!("{id}.yml"));
+    let file = GString::from(&format!("{id}.yml"));
     let nested = dir.path_join(id);
     [
         dir.path_join(&file),
@@ -252,7 +252,7 @@ fn removed(set: &mut Obj, id: &GString) -> bool {
     {
         return true;
     }
-    let tomb = GString::from(format!("{id}.deleted"));
+    let tomb = GString::from(&format!("{id}.deleted"));
     arrays(set, GString::new())
         .at("server")
         .to::<VarArray>()

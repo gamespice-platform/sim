@@ -44,7 +44,7 @@ fn set_aside(store: &mut Obj) -> Option<Obj> {
         return success(true.to_variant());
     }
     let path = store.get("path").stringify();
-    let copy = GString::from(format!("{path}.unreadable-{}", now()));
+    let copy = GString::from(&format!("{path}.unreadable-{}", now()));
     let error = DirAccess::copy_absolute(&path, &copy);
     if error.ord() != 0 {
         return fail(
@@ -98,7 +98,7 @@ fn cache(store: &mut Obj) -> GString {
     if let Some(local) = obj(store, "local")
         && FILE.extends(&local)
     {
-        return GString::from(format!(
+        return GString::from(&format!(
             "{}.shared.json",
             local.get("path").stringify().get_basename()
         ));

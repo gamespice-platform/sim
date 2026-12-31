@@ -124,7 +124,7 @@ impl<'a> Layout<'a> {
                 }
                 if matches!(name.as_str(), "net_velocity" | "net_yaw" | "net_pitch") {
                     self.net.set(
-                        &StringName::from(format!("_{}_var", &name[4..])),
+                        &StringName::from(&format!("_{}_var", &name[4..])),
                         &decl.to_variant(),
                     );
                 }
@@ -384,7 +384,7 @@ impl<'a> Layout<'a> {
             .map_or(0, |def| len(&def.get("seats")));
         let riders = self.net.get("riders");
         for i in 0..count {
-            let name = StringName::from(format!("net_rider_{i}"));
+            let name = StringName::from(&format!("net_rider_{i}"));
             riders.call("append", &[name.to_variant()]);
             self.vehicle_field(name, "UINT", 32, false);
         }

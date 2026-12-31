@@ -64,11 +64,11 @@ impl GSSimFcWho {
             return;
         }
         let dealer = if player_of(&mut game, attacker).is_some() {
-            GString::from(attacker.to_string())
+            GString::from(&attacker.to_string())
         } else {
             GString::new()
         };
-        let target = GString::from(victim.to_string());
+        let target = GString::from(&victim.to_string());
         let Some(mut contest) = obj(&game, "match_node") else {
             return;
         };
@@ -328,8 +328,8 @@ fn protected(game: &Obj, attacker: i64, victim: i64, tick: i64) -> bool {
     let Some(mut stack) = obj(game, "player_stack") else {
         return false;
     };
-    let dealer = GString::from(attacker.to_string());
-    let target = GString::from(victim.to_string());
+    let dealer = GString::from(&attacker.to_string());
+    let target = GString::from(&victim.to_string());
     if !STACK.extends(&stack) || STACK.own(&stack) != 0 {
         return stack
             .call(

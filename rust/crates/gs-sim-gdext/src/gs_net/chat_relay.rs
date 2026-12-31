@@ -55,7 +55,7 @@ fn enqueue(relay: &mut Obj, mut row: VarDictionary) {
     }
 }
 fn plain(text: &GString) -> GString {
-    GString::from(text.to_string().replace("[lb]", "[").replace("[rb]", "]"))
+    GString::from(&text.to_string().replace("[lb]", "[").replace("[rb]", "]"))
 }
 #[derive(GodotClass)]
 #[class(base=Node,init,tool)]
@@ -161,7 +161,7 @@ impl GSSimChatRelay {
             }
             return;
         }
-        let label = GString::from(format!(
+        let label = GString::from(&format!(
             "[{}] {}",
             cfg.get("web_tag").stringify(),
             if author.is_empty() {

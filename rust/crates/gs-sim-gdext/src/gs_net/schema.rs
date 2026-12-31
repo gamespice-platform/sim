@@ -36,7 +36,7 @@ fn names(registry: &Obj, required: bool) -> PackedStringArray {
     };
     for (name, entry) in entries.iter_shared() {
         if !required || entry.call("get", &["required".to_variant()]).booleanize() {
-            list.push(&GString::from(name.to::<StringName>().to_string()));
+            list.push(&GString::from(&name.to::<StringName>().to_string()));
         }
     }
     list.sort();
@@ -207,7 +207,7 @@ fn compare(
         let known = ids.call("get", &[id.to_variant()]);
         if !known.is_nil() && known.to::<StringName>().to_string() != name.to_string() {
             blocked.set(id, true);
-            conflicts.push(&GString::from(format!(
+            conflicts.push(&GString::from(&format!(
                 "{name}/{}",
                 known.to::<StringName>()
             )));

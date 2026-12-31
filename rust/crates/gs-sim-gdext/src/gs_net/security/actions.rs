@@ -208,7 +208,7 @@ pub(super) fn apply(
     record
         .call(
             "wrap",
-            vslice![GString::from(format!(
+            vslice![GString::from(&format!(
                 "could not apply {} to {subject}",
                 name(kind)
             ))],
@@ -225,7 +225,7 @@ pub struct GSSimSecurityAction {
 impl GSSimSecurityAction {
     #[func]
     fn kind_name(kind: i64) -> GString {
-        GString::from(name(kind))
+        GString::from(&name(kind))
     }
     #[func]
     fn is_removal(kind: i64) -> bool {
@@ -237,7 +237,7 @@ impl GSSimSecurityAction {
     }
     #[func]
     fn format_duration(seconds: i64) -> GString {
-        GString::from(duration(seconds))
+        GString::from(&duration(seconds))
     }
     #[func]
     fn _to_mod_kind(kind: i64) -> i64 {
@@ -315,7 +315,7 @@ impl GSSimSecurityStep {
     #[func(gd_self)]
     fn describe(this: Gd<Self>) -> GString {
         let step = this.upcast::<Object>();
-        GString::from(description(
+        GString::from(&description(
             int(&step, "action"),
             int(&step, "duration_sec"),
         ))

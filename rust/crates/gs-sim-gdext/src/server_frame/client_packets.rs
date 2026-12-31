@@ -284,7 +284,7 @@ impl GSSimServerClientLink {
             let name = key.stringify();
             let label = name.to_string();
             if limit > 0 && next.len() as i64 >= limit && !next.contains_key(&name) {
-                skipped.push(&GString::from(format!(
+                skipped.push(&GString::from(&format!(
                     "{} (max_replicated_cvars {limit})",
                     label.chars().take(64).collect::<String>()
                 )));
@@ -294,7 +294,7 @@ impl GSSimServerClientLink {
                 continue;
             }
             if names > 0 && label.len() as i64 > names {
-                skipped.push(&GString::from(format!(
+                skipped.push(&GString::from(&format!(
                     "{}... (max_cvar_name_bytes {names})",
                     label.chars().take(32).collect::<String>()
                 )));
@@ -302,7 +302,7 @@ impl GSSimServerClientLink {
             }
             let value = raw.stringify();
             if bytes > 0 && value.to_string().len() as i64 > bytes {
-                skipped.push(&GString::from(format!(
+                skipped.push(&GString::from(&format!(
                     "{label} (max_cvar_value_bytes {bytes})"
                 )));
                 continue;

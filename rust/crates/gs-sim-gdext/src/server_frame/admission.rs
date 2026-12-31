@@ -548,15 +548,15 @@ fn disconnect(server: &mut Obj, peer: i64) {
 impl GSSimServerFrameNode {
     #[func]
     fn uid_key(uid: GString) -> GString {
-        GString::from(format!("uid:{uid}"))
+        GString::from(&format!("uid:{uid}"))
     }
     #[func]
     fn ip_key(address: GString) -> GString {
-        GString::from(format!("ip:{}", host(&address)))
+        GString::from(&format!("ip:{}", host(&address)))
     }
     #[func]
     fn guest_ip_key(address: GString) -> GString {
-        GString::from(format!("gip:{}", host(&address)))
+        GString::from(&format!("gip:{}", host(&address)))
     }
     #[func]
     fn normalise_address(address: GString) -> GString {
@@ -564,7 +564,7 @@ impl GSSimServerFrameNode {
     }
     #[func]
     fn format_duration(seconds: i64) -> GString {
-        GString::from(duration(seconds))
+        GString::from(&duration(seconds))
     }
     #[func(gd_self)]
     fn _check(this: Gd<Self>, key: GString) -> Option<Obj> {
@@ -588,7 +588,7 @@ impl GSSimServerFrameNode {
     }
     #[func(gd_self)]
     fn _player_message(_this: Gd<Self>, ban: VarDictionary) -> GString {
-        GString::from(message(&ban))
+        GString::from(&message(&ban))
     }
     #[func(gd_self)]
     fn check_address_admission(this: Gd<Self>, address: GString) -> Option<Obj> {

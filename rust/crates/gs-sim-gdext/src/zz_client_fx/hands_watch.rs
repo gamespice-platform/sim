@@ -229,7 +229,7 @@ fn layered(shots: &mut Obj, id: &StringName, kind: i64, at: Vector3) -> bool {
         }
         .into()
     }
-    let name = StringName::from(format!("shot_{named}"));
+    let name = StringName::from(&format!("shot_{named}"));
     let suppressed = id == "zz_vss";
     if !player.get("_native").is_nil() {
         return crate::shot_report::fire_layers(&player, &name, at, suppressed, 0.0);
@@ -446,7 +446,7 @@ impl GSSimZzHandsWatch {
         if session == client.get("_watch_id").to::<i64>() {
             return;
         }
-        let id = StringName::from(format!("u{session}"));
+        let id = StringName::from(&format!("u{session}"));
         if let Some(mut hands) = object(client.get("hands"))
             && let Some(who) = player(&client, &id)
         {
@@ -456,7 +456,7 @@ impl GSSimZzHandsWatch {
 
     #[func]
     fn mirror_heard(&self, session: i64, was_hit: bool, point: Vector3, client: Obj) {
-        let id = StringName::from(format!("u{session}"));
+        let id = StringName::from(&format!("u{session}"));
         if let Some(mut hands) = object(client.get("hands"))
             && let Some(who) = player(&client, &id)
         {

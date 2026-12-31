@@ -104,7 +104,7 @@ fn sync(stats: &mut Obj) {
         if mode == "hidden" {
             continue;
         }
-        let name = StringName::from(format!("lt_{}", key(&entry)));
+        let name = StringName::from(&format!("lt_{}", key(&entry)));
         let title = entry
             .get("title")
             .map_or_else(|| GString::from(&name), |v| v.stringify());

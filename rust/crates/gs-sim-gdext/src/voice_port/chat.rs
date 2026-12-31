@@ -95,7 +95,7 @@ fn name(host: &Obj, peer: i64, which: usize) -> GString {
     if which < 2 {
         GString::from("unnamed")
     } else {
-        GString::from(format!("player {peer}"))
+        GString::from(&format!("player {peer}"))
     }
 }
 fn key(host: &Obj, peer: i64, which: usize) -> GString {
@@ -104,7 +104,7 @@ fn key(host: &Obj, peer: i64, which: usize) -> GString {
         return if id == 0 {
             GString::new()
         } else {
-            GString::from(id.to_string())
+            GString::from(&id.to_string())
         };
     }
     session(host, peer).map_or_else(GString::new, |s| s.get("userid").stringify())
