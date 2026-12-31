@@ -40,7 +40,7 @@ static PROP: Stock = Stock::new("gs_prop_instance.gd", &["is_alive", "position",
 #[class(base=RefCounted,init)]
 pub struct GSSimPropsRuntime {}
 
-fn alive(prop: &Obj) -> bool {
+pub(crate) fn alive(prop: &Obj) -> bool {
     if PROP.own(prop) & 1 != 0 {
         return prop.clone().call("is_alive", &[]).booleanize();
     }

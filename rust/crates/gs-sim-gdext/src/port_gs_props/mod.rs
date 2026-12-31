@@ -2,4 +2,6 @@
 
 mod bodies;
 pub(crate) mod carry;
+mod guns;
+pub(crate) mod hunt;
 pub(crate) mod toys;
