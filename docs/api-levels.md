@@ -1123,3 +1123,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1118 | Draw native pack previews from the shared menu. |
 | 1119 | Render timer cards, split progress and zone guides natively. |
 | 1120 | Move inventory drag and drop and cell drawing to Rust. |
+| 1121 | Use native named random streams, sequential draws, weighted choices and geometry. |

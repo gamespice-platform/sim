@@ -129,19 +129,7 @@ fn draw(book: &Obj, key: &GString, mut rng: Obj, recordings: bool) -> VarDiction
                 .unwrap_or(0)
                 .max(0) as usize
         } else {
-            let mut roll = crate::random::next_unit(&mut rng) * total;
-            let mut last = 0;
-            for (i, weight) in weights.into_iter().enumerate() {
-                if weight <= 0.0 {
-                    continue;
-                }
-                last = i;
-                roll -= f64::from(weight);
-                if roll <= 0.0 {
-                    break;
-                }
-            }
-            last
+            crate::random::stream::weighted(&mut rng, &weights).max(0) as usize
         };
         rows.get(index)
             .filter(|row| !recordings || recorded(row, k))

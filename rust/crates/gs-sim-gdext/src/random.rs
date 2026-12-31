@@ -2,6 +2,7 @@
 //! call per mix and per shift. splitmix64's finaliser on the script's wrapping 64-bit ints, so bit-identical.
 
 use godot::prelude::*;
+pub(crate) mod stream;
 
 pub(crate) const GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;
 const MIX_A: u64 = 0xBF58_476D_1CE4_E5B9;
@@ -24,23 +25,29 @@ impl GSSimRandom {
     #[func]
     fn mix4(&self, a: i64, b: i64, c: i64, d: i64) -> i64 {
         crate::calls::hit("GSSimRandom.mix4");
-        let mut x = mix(a as u64);
-        for v in [b, c, d] {
-            x = mix(x ^ (v as u64).wrapping_add(GAMMA));
-        }
-        x as i64
+        mix4(a, b, c, d)
     }
 }
 
+fn mix4(a: i64, b: i64, c: i64, d: i64) -> i64 {
+    let mut x = mix(a as u64);
+    for v in [b, c, d] {
+        x = mix(x ^ (v as u64).wrapping_add(GAMMA));
+    }
+    x as i64
+}
+
+fn hash_name(name: &str) -> u64 {
+    if name.is_empty() {
+        return 0;
+    }
+    name.bytes().fold(0xcbf29ce484222325u64, |state, b| {
+        (state ^ u64::from(b)).wrapping_mul(1099511628211)
+    })
+}
+
 pub(crate) fn child(parent: u64, name: &str) -> u64 {
-    let hash = if name.is_empty() {
-        0
-    } else {
-        name.bytes().fold(0xcbf29ce484222325u64, |state, b| {
-            (state ^ u64::from(b)).wrapping_mul(1099511628211)
-        })
-    };
-    mix(parent ^ hash ^ GAMMA)
+    mix(parent ^ hash_name(name) ^ GAMMA)
 }
 
 pub(crate) fn unit_at(key: u64, index: i64) -> f64 {
