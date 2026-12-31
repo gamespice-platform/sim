@@ -575,3 +575,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 570 | Move Zombie Zone view motion, landing cues and slide callbacks into Rust. |
 | 571 | Move Playlot fixed-step simulation, client turns and projectile flight into Rust. |
 | 572 | Move Zombie Zone weapon audio subscriptions and presentation into Rust. |
+| 573 | Move fitting conformance, carry changes and swap callbacks to Rust. |

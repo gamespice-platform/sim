@@ -17,6 +17,8 @@ static CATALOGUE: Stock = Stock::new(
         "apply",
         "validate_fitting",
         "fit_fresh",
+        "conform",
+        "_clashes",
     ],
 );
 static ATTACHMENT: Stock = Stock::new(
@@ -31,9 +33,13 @@ static FIT: Stock = Stock::new(
         "key",
         "duplicate_fitting",
         "is_empty",
+        "fit",
     ],
 );
-static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["fit", "_apply_fitting"]);
+static ARSENAL: Stock = Stock::new(
+    "gs_weapon_arsenal.gd",
+    &["fit", "_apply_fitting", "fitting_at"],
+);
 static FACTORY: &str = "res://addons/gs_weapon/core/gs_weapon_fitting.gd";
 
 fn fits(att: &mut Obj, def: &Obj) -> bool {
@@ -423,6 +429,121 @@ fn numeric_field(target: &Obj, name: &StringName) -> bool {
     })
 }
 
+fn conform(catalogue: &mut Obj, def: &Obj, requested: &Obj) -> Option<Obj> {
+    if !CATALOGUE.extends(catalogue)
+        || CATALOGUE.own(catalogue) & 0x300 != 0
+        || !FIT.extends(requested)
+        || FIT.own(requested) != 0
+    {
+        return catalogue
+            .call("conform", &vslice![def, requested])
+            .try_to()
+            .ok();
+    }
+    let by_id = catalogue.get("_by_id").to::<VarDictionary>();
+    let raw = requested.get("_fitted").to::<VarDictionary>();
+    let mut mounts = raw
+        .keys_array()
+        .iter_shared()
+        .filter_map(|m| m.try_to::<StringName>().ok())
+        .collect::<Vec<_>>();
+    mounts.sort_by_key(|m| m.to_string());
+    let mut accepted: Vec<(StringName, Array<StringName>)> = Vec::new();
+    let mut mounted = VarDictionary::new();
+    for mount in mounts {
+        let id = raw.at(&mount);
+        let Some(mut att) = by_id.get(&id).and_then(|v| v.try_to::<Obj>().ok()) else {
+            continue;
+        };
+        if att.get("mount").to::<StringName>() != mount || !fits(&mut att, def) {
+            continue;
+        }
+        let blocks = att.get("blocks").to::<Array<StringName>>();
+        if accepted
+            .iter()
+            .any(|(other, blocked)| blocks.contains(other) || blocked.contains(&mount))
+        {
+            continue;
+        }
+        mounted.set(&mount, id);
+        accepted.push((mount, blocks));
+    }
+    let mut class = try_load::<Script>(FACTORY).ok()?.upcast::<Object>();
+    let mut result = fitting(&mut class, &def.get("id"));
+    result.set("_fitted", &mounted.to_variant());
+    Some(result)
+}
+
+pub(crate) fn apply_saved(arsenal: &mut Obj, saved: &VarDictionary) -> i64 {
+    if saved.is_empty() {
+        return 0;
+    }
+    let Ok(mut catalogue) = arsenal.get("attachments").try_to::<Obj>() else {
+        return 0;
+    };
+    let mut changed = 0;
+    let custom = !ARSENAL.extends(arsenal) || ARSENAL.own(arsenal) & 4 != 0;
+    for number in crate::held_slot::slots(arsenal) {
+        let (id, now) = if custom {
+            let Ok(now) = arsenal.call("fitting_at", &vslice![number]).try_to::<Obj>() else {
+                continue;
+            };
+            (now.get("weapon_id").to::<StringName>(), Some(now))
+        } else {
+            let Some(slot) = inventory::front(arsenal, number) else {
+                continue;
+            };
+            (
+                inventory::slot_id(&slot),
+                slot.get("fitting").try_to::<Obj>().ok(),
+            )
+        };
+        let Some(requested) = saved.get(&id).and_then(|v| v.try_to::<Obj>().ok()) else {
+            continue;
+        };
+        let Some(base) = inventory::definition(arsenal, &id) else {
+            continue;
+        };
+        let Some(legal) = conform(&mut catalogue, &base, &requested) else {
+            continue;
+        };
+        let present = now.as_ref().map_or_else(GString::new, key);
+        if key(&legal) != present && apply(arsenal, number, &legal) {
+            changed += 1
+        }
+    }
+    changed
+}
+
+#[godot_api(secondary)]
+impl super::arsenal::GSSimArsenalTurn {
+    #[func]
+    fn apply_saved_fittings(mut arsenal: Option<Obj>, saved: VarDictionary) -> i64 {
+        arsenal
+            .as_mut()
+            .map_or(0, |arsenal| apply_saved(arsenal, &saved))
+    }
+
+    #[func(gd_self)]
+    fn watch_fittings(this: Gd<Self>, mut arsenal: Obj, saved: VarDictionary) {
+        let bind = vslice![arsenal, saved];
+        arsenal.connect(
+            "carried_changed",
+            &this.callable("apply_fittings").bind(&bind),
+        );
+        arsenal.connect("switched", &this.callable("switched_fittings").bind(&bind));
+    }
+
+    #[func]
+    fn apply_fittings(&self, mut arsenal: Obj, saved: VarDictionary) {
+        apply_saved(&mut arsenal, &saved);
+    }
+    #[func]
+    fn switched_fittings(&self, _from: i64, _to: i64, mut arsenal: Obj, saved: VarDictionary) {
+        apply_saved(&mut arsenal, &saved);
+    }
+}
+
 pub(crate) fn apply(arsenal: &mut Obj, number: i64, fit: &Obj) -> bool {
     let fallback = |arsenal: &mut Obj| {
         arsenal
@@ -437,7 +558,7 @@ pub(crate) fn apply(arsenal: &mut Obj, number: i64, fit: &Obj) -> bool {
         return false;
     };
     if !ARSENAL.extends(arsenal)
-        || ARSENAL.own(arsenal) != 0
+        || ARSENAL.own(arsenal) & 3 != 0
         || !CATALOGUE.extends(&cat)
         || CATALOGUE.own(&cat) & 0xe0 != 0
         || !FIT.extends(fit)
