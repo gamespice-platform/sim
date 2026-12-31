@@ -783,3 +783,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 778 | Handle wave pacing, cull decisions and Zombie Zone motion nudges in Rust. |
 | 779 | Move projectile presentation, debris, weather and course introductions into Rust. |
 | 780 | Move spectator game rosters, camera poses and HUD lines into Rust. |
+| 781 | Move first-person arm, glove and mesh assembly into Rust. |

@@ -1,4 +1,5 @@
 //! Equip-time geometry and holder setup.
+mod arms;
 use super::{aw_build, hand_model, materials, prop, rig_hooks::GSSimRigHooks, zee};
 use crate::view_lights::GSSimViewLights;
 use crate::{stock::Stock, weapon_fx::pull::GSSimViewPull};
@@ -17,6 +18,7 @@ static AW: Stock = Stock::new(
         "_build_structure",
         "_build_light",
         "_keep_world_lights_off_view",
+        "_build_arms",
     ],
 );
 static ZEE: Stock = Stock::new(
@@ -27,6 +29,7 @@ static ZEE: Stock = Stock::new(
         "_magazine_at_rest",
         "_build_structure",
         "_build_light",
+        "_build_arms",
     ],
 );
 static ARENA_ARMS: Stock = Stock::new(
@@ -178,7 +181,16 @@ fn build(view: &mut Obj, zee: bool) {
     child(view, &mut aim, "_holder", "Holder");
     child(view, &mut root, "_hands_frame", "HandsFrame");
     if view.get("show_arms").booleanize() {
-        view.call("_build_arms", &[]);
+        let custom = if zee {
+            ZEE.own(view) & 32 != 0
+        } else {
+            AW.own(view) & 256 != 0
+        };
+        if custom {
+            view.call("_build_arms", &[]);
+        } else {
+            arms::attach(view, zee);
+        }
     }
     let custom_light = if zee {
         ZEE.own(view) & 16 != 0
