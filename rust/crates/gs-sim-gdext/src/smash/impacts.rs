@@ -99,49 +99,63 @@ fn report(field: &mut Obj, index: i64, kilos: f64, speed: f64, at: Vector3) -> i
     outcome
 }
 
-fn floor(field: &mut Obj, at: Vector3) -> Option<i64> {
-    let own = FIELD.own(field);
+/// The first deck still there whose footprint holds the point, and -1 for none.
+fn under(field: &mut Obj, x: f32, z: f32) -> i64 {
     let decks = field.get("decks").to::<AnyArray>();
-    let index = if own & 1 != 0 {
-        field.call("index_at", vslice![at.x, at.z]).to::<i64>()
-    } else {
-        decks.iter_shared().enumerate().find_map(|(i, d)| {
-            let deck = d.try_to::<Obj>().ok()?;
-            if int(&deck, "state") == 2 {
-                return None;
-            }
-            let centre = deck.get("centre").to::<Vector3>();
-            let mut size = deck.get("footprint").to::<Vector2>();
-            if size.x < 0.0 {
-                size = field.call("_footprint", vslice![deck]).to();
-            }
-            ((at.x - centre.x).abs() <= size.x && (at.z - centre.z).abs() <= size.y)
-                .then_some(i as i64)
-        })?
-    };
-    if index < 0 {
-        return None;
+    for (i, d) in decks.iter_shared().enumerate() {
+        let Ok(deck) = d.try_to::<Obj>() else {
+            continue;
+        };
+        if int(&deck, "state") == 2 {
+            continue;
+        }
+        let centre = deck.get("centre").to::<Vector3>();
+        let mut size = deck.get("footprint").to::<Vector2>();
+        if size.x < 0.0 {
+            size = field.call("_footprint", vslice![deck]).to();
+        }
+        if (x - centre.x).abs() <= size.x && (z - centre.z).abs() <= size.y {
+            return i as i64;
+        }
     }
-    Some(index)
+    -1
 }
 
-fn platform(field: &mut Obj, at: Vector3) -> Option<i64> {
-    let index = floor(field, at)?;
-    let own = FIELD.own(field);
-    let decks = field.get("decks").to::<AnyArray>();
-    if own & 2 != 0 {
-        return field
-            .call("is_on", vslice![index, at, 2.2])
-            .booleanize()
-            .then_some(index);
-    }
-    let deck = decks.get(index as usize)?.try_to::<Obj>().ok()?;
+fn floor(field: &mut Obj, at: Vector3) -> Option<i64> {
+    let index = if FIELD.own(field) & 1 != 0 {
+        field.call("index_at", vslice![at.x, at.z]).to::<i64>()
+    } else {
+        under(field, at.x, at.z)
+    };
+    (index >= 0).then_some(index)
+}
+
+/// Whether a point is just above (or a little into) a deck's leaning surface.
+fn on(field: &Obj, index: i64, at: Vector3, reach: f64) -> bool {
+    let Some(deck) = usize::try_from(index)
+        .ok()
+        .and_then(|i| field.get("decks").to::<AnyArray>().get(i))
+        .and_then(|d| d.try_to::<Obj>().ok())
+        .filter(|deck| int(deck, "state") != 2)
+    else {
+        return false;
+    };
     let centre = deck.get("centre").to::<Vector3>();
     let lean = deck.get("lean").to::<Vector2>();
     let surface = centre.y + num(&deck, "sink") as f32
         - lean.x.sin() * (at.x - centre.x)
         - lean.y.sin() * (at.z - centre.z);
-    (at.y >= surface - 0.6 && at.y <= surface + 2.2).then_some(index)
+    at.y >= surface - 0.6 && at.y <= surface + reach as f32
+}
+
+fn platform(field: &mut Obj, at: Vector3) -> Option<i64> {
+    let index = floor(field, at)?;
+    let standing = if FIELD.own(field) & 2 != 0 {
+        field.call("is_on", vslice![index, at, 2.2]).booleanize()
+    } else {
+        on(field, index, at, 2.2)
+    };
+    standing.then_some(index)
 }
 
 pub(super) fn land(game: &mut Obj, prop: &Obj, at: Vector3, speed: f64) {
@@ -335,6 +349,18 @@ impl GSSimCopter {
     #[func]
     fn collapse_deck(mut field: Obj, index: i64, deck: Obj, why: StringName) {
         collapse_native(&mut field, index, deck, why)
+    }
+    #[func]
+    fn adopt_deck(mut field: Obj, index: i64, lean: Vector2, sink: f64, state: i64) {
+        crate::body_mirror::platform::adopt(&mut field, index, lean, sink, state)
+    }
+    #[func]
+    fn deck_under(mut field: Obj, x: f64, z: f64) -> i64 {
+        under(&mut field, x as f32, z as f32)
+    }
+    #[func]
+    fn on_deck(field: Obj, index: i64, at: Vector3, reach: f64) -> bool {
+        on(&field, index, at, reach)
     }
     #[func]
     fn finish_deck(mut field: Obj, index: i64, deck: Obj) {

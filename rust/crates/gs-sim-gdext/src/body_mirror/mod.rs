@@ -8,7 +8,7 @@
 
 mod draw;
 mod plain;
-mod platform;
+pub(crate) mod platform;
 pub(crate) mod playlot_prop;
 mod pull;
 mod toy;

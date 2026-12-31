@@ -1,7 +1,6 @@
 //! A falling floor (`ScPlatformNet`): a lean, a sink and a state, into and out of `platforms.decks[index]`.
 //!
-//! Standing, coming loose and gone are events and stay the field's `adopt`; the lean and sink between them, which
-//! move every frame, are written here.
+//! A changed state swaps the collider and the body; the lean and sink between them move every frame. `ScPlatforms.adopt` answers with the same code.
 
 use godot::prelude::*;
 
@@ -35,7 +34,7 @@ thread_local! {
     static KEYS: Keys = Keys::default();
 }
 
-static FIELD: Stock = Stock::new("sc_platforms_physics.gd", &["adopt", "_draw", "deck_at"]);
+static FIELD: Stock = Stock::new("sc_platforms_physics.gd", &["adopt", "deck_at"]);
 
 fn deck(k: &Keys, platforms: &Gd<Object>, index: i64) -> Option<Gd<Object>> {
     read_array(platforms, &k.decks)
@@ -80,13 +79,34 @@ pub(super) fn draw(net: &mut Gd<Object>) {
         let sink = number(net, &k.net_sink);
         let state = read::<i64>(net, &k.net_state);
         if FIELD.own(&platforms) == 0 {
-            let Some(mut deck) = deck(k, &platforms, index) else {
-                return;
-            };
-            if read::<i64>(&deck, &k.state) == state {
-                pose(k, &mut deck, lean, sink);
-                return;
-            }
+            adopt(&mut platforms, index, lean, sink, state);
+            return;
+        }
+        platforms.call(
+            &k.adopt,
+            &[
+                index.to_variant(),
+                lean.to_variant(),
+                sink.to_variant(),
+                state.to_variant(),
+            ],
+        );
+    });
+}
+
+/// What `ScPlatforms.adopt` does: the state first, since it can take the body away, then the pose.
+pub(crate) fn adopt(
+    platforms: &mut Gd<Object>,
+    index: i64,
+    lean: Vector2,
+    sink: f64,
+    state: i64,
+) {
+    KEYS.with(|k| {
+        let Some(mut deck) = deck(k, platforms, index) else {
+            return;
+        };
+        if read::<i64>(&deck, &k.state) != state {
             #[cfg(all(
                 feature = "brain",
                 feature = "decks",
@@ -102,21 +122,9 @@ pub(super) fn draw(net: &mut Gd<Object>) {
                 feature = "doors",
                 feature = "crowd"
             ))]
-            {
-                crate::smash::impacts::transition(&mut platforms, &mut deck, state);
-                pose(k, &mut deck, lean, sink);
-                return;
-            }
+            crate::smash::impacts::transition(platforms, &mut deck, state);
         }
-        platforms.call(
-            &k.adopt,
-            &[
-                index.to_variant(),
-                lean.to_variant(),
-                sink.to_variant(),
-                state.to_variant(),
-            ],
-        );
+        pose(k, &mut deck, lean, sink);
     });
 }
 
