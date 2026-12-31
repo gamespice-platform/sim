@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use godot::classes::{Node3D, Script};
+use godot::obj::InstanceId;
 use godot::prelude::*;
 
 use super::probe::{Probe, TickProbe};
@@ -19,6 +20,9 @@ static CELL: Stock = Stock::new("gs_map_glass_sight.gd", &[]);
 
 /// The traces whose own sight is one plain engine ray.
 const PLAIN: [&str; 2] = ["fc_glass_trace.gd", "gs_trace_physics.gd"];
+
+/// Declarations of `line_of_sight` in the stock world's class chain: GSBotWorld's and SightWorld's.
+const STOCK_SIGHTS: usize = 2;
 
 /// Asks, pairs ruled out, ruled-out pairs whose ray was clear, native answers that differed from the script set's.
 static STATS: [AtomicI64; 4] = [const { AtomicI64::new(0) }; 4];
@@ -86,6 +90,8 @@ pub struct GSSimFcSight {
     pvs: Mutex<Pvs>,
     /// The PVS copy, kept while no map uses it.
     copy: Mutex<Option<Gd<GSSimPvs>>>,
+    /// The world [`GSSimFcSight::seen`] answers for, and whether a subclass of the game's world has its own `line_of_sight`.
+    asker: Mutex<Option<(InstanceId, bool)>>,
     probe: TickProbe,
 }
 
@@ -174,8 +180,18 @@ impl GSSimFcSight {
         })
     }
 
-    /// GSBotWorld.sight_callable: the ray's own `clear` when it answers what the game's trace would, else the world's
-    /// `line_of_sight`.
+    /// [`GSSimFcSight::look`] for the world last given to [`GSSimFcSight::callable`]: brains ask here, with no script between.
+    #[func]
+    fn seen(&self, from: Vector3, to: Vector3) -> bool {
+        crate::calls::hit("GSSimFcSight.seen");
+        let asker = *lock(&self.asker);
+        asker
+            .and_then(|(id, _)| Gd::<Object>::try_from_instance_id(id).ok())
+            .is_some_and(|world| self.look(world, from, to))
+    }
+
+    /// GSBotWorld.sight_callable: the ray's own `clear` when it answers what the game's trace would, else
+    /// [`GSSimFcSight::seen`]. A world whose subclass has its own `line_of_sight` is asked for that.
     #[func]
     pub(crate) fn callable(&self, world: Gd<Object>) -> Callable {
         crate::calls::hit("GSSimFcSight.callable");
@@ -183,7 +199,11 @@ impl GSSimFcSight {
             let bound = self.of(k, &world);
             match bound.ray {
                 Some(ray) if bound.plain => ray.callable("clear"),
-                _ => Callable::from_object_method(&world, &k.line_of_sight),
+                _ if self.overridden(k, &world) => {
+                    Callable::from_object_method(&world, &k.line_of_sight)
+                }
+                // the world holds this object, so the callable outlives no brain that keeps it
+                _ => Callable::from_object_method(&self.to_gd(), "seen"),
             }
         })
     }
@@ -232,6 +252,29 @@ impl GSSimFcSight {
 }
 
 impl GSSimFcSight {
+    /// Whether `world` has a `line_of_sight` past gs-bot's and fc_bots_world_sight.gd's. Looked up once a world.
+    fn overridden(&self, k: &Names, world: &Gd<Object>) -> bool {
+        let id = world.instance_id();
+        let mut asker = lock(&self.asker);
+        if let Some((known, own)) = *asker
+            && known == id
+        {
+            return own;
+        }
+        let name = k.line_of_sight.to_string();
+        let declared = world.get_script().map_or(0, |script: Gd<Script>| {
+            script
+                .clone()
+                .get_script_method_list()
+                .iter_shared()
+                .filter(|m| m.get("name").is_some_and(|n| n.stringify().to_string() == name))
+                .count()
+        });
+        let own = declared > STOCK_SIGHTS;
+        *asker = Some((id, own));
+        own
+    }
+
     /// This tick's binding; a smoke set off or gone since binds again.
     fn of(&self, k: &Names, world: &Gd<Object>) -> Bound {
         let tick = read::<i64>(world, &k.tick);

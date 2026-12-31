@@ -51,7 +51,6 @@ names!(Names {
     state,
     crouch_fraction,
     _fit_k,
-    fit_hitboxes_to_crouch,
     net,
     config,
     _behaviours,
@@ -348,7 +347,6 @@ impl GSSimFcRewind {
 
     /// Fitted to [param crouch], or to the present stance; a player whose script overrides the fit has its own called.
     fn fit(&self, player: &mut Obj, crouch: Option<f64>) {
-        let k = &self.k;
         if let Some(own) = self.own.as_ref().filter(|own| own.bind().stock(player)) {
             match crouch {
                 Some(crouch) => own.bind().turn.fit_crouch(player, crouch),
@@ -357,9 +355,7 @@ impl GSSimFcRewind {
             return;
         }
         match crouch {
-            Some(crouch) => {
-                player.call(&k.fit_hitboxes_to_crouch, &[crouch.to_variant()]);
-            }
+            Some(crouch) => super::player_turn::fit_to(player, crouch),
             None => super::player_turn::fit_present(player),
         }
     }

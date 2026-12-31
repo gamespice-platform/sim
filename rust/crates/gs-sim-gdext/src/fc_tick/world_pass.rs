@@ -299,24 +299,6 @@ pub(super) fn close_batch(
             );
             batch_loop::clear(&mut events);
         }
-        #[cfg(not(all(
-            feature = "killview",
-            feature = "players",
-            feature = "events",
-            feature = "weapon",
-            feature = "present"
-        )))]
-        {
-            events.call("derive", &[]);
-            let mut native = object(game, "FcNativeTick")?;
-            let mut dispatch = object(&native, "_rows_script")
-                .or_else(|| super::as_object(&native.call("rows_dispatch", &[])))?;
-            dispatch.call(
-                "dispatch",
-                &[events.to_variant(), ids, game.get("_players")],
-            );
-            events.call("clear", &[]);
-        }
         probe.lap("tb_events", since);
     }
     if probe.fine {

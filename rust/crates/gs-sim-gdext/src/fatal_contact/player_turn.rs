@@ -740,6 +740,15 @@ thread_local! {
     static LOOSE: Turn = Turn::default();
 }
 
+/// The zones of `p` fitted to `crouch`: by its script's `fit_hitboxes_to_crouch` when it overrides it.
+pub(crate) fn fit_to(p: &mut Obj, crouch: f64) {
+    if FITS.own(p) == 0 {
+        LOOSE.with(|turn| turn.fit_crouch(p, crouch));
+        return;
+    }
+    p.call("fit_hitboxes_to_crouch", &[crouch.to_variant()]);
+}
+
 /// The zones of `p` fitted to its present stance: by its script's `fit_hitboxes_to_crouch` when it overrides it.
 pub(crate) fn fit_present(p: &mut Obj) {
     if FITS.own(p) == 0 {
