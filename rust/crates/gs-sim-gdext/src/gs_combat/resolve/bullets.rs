@@ -147,6 +147,13 @@ pub(crate) fn knife(
     hit
 }
 
+pub(crate) fn blocked(manager: &Obj, from: Vector3, direction: Vector3, dist: f64) -> bool {
+    let Ok(trace) = manager.get("trace").try_to::<Obj>() else {
+        return false;
+    };
+    KEYS.with(|k| stock(k, manager, &trace, from, direction, dist, None, false).is_some())
+}
+
 pub(crate) fn cast(bridge: &mut Obj, from: Vector3, to: Vector3, owner: i64) -> VarDictionary {
     let mut result = VarDictionary::new();
     let offset = to - from;

@@ -11,7 +11,7 @@ static LEDGER: Stock = Stock::new(
 );
 static ZONES: Stock = Stock::new("gs_utility_zones.gd", &["tick", "_emit"]);
 #[cfg(feature = "motor")]
-static FC: Stock = Stock::new("fc_grenades.gd", &["_victims", "_damage"]);
+static FC: Stock = Stock::new("fc_grenades.gd", &["_victims", "_damage", "_blocked"]);
 
 fn number(v: Option<Variant>) -> f64 {
     v.and_then(|v| v.try_to_relaxed().ok()).unwrap_or_default()
@@ -223,6 +223,56 @@ impl GSSimGrenade {
         {
             self.see_again(ends, ledger.get("_strengths").to(), now);
         }
+    }
+
+    #[func]
+    fn line_of_sight(&self, from: Vector3, to: Vector3, blocked: Callable) -> bool {
+        let delta = to - from;
+        let dist = delta.length();
+        if dist <= 0.0 {
+            return true;
+        }
+        let direction = delta / dist;
+        if blocked.method_name() == Some("_blocked".into())
+            && let Some(owner) = blocked.object()
+        {
+            #[cfg(feature = "motor")]
+            if FC.extends(&owner)
+                && FC.own(&owner) & 4 == 0
+                && let Ok(game) = owner.get("game").try_to::<Obj>()
+                && let Ok(combat) = game.get("combat").try_to::<Obj>()
+            {
+                return !crate::gs_combat::resolve::bullets::blocked(
+                    &combat,
+                    from,
+                    direction,
+                    f64::from(dist),
+                );
+            }
+            #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+            {
+                static ZZ: Stock = Stock::new("zz_grenades.gd", &["_blocked"]);
+                static GAME: Stock = Stock::new("zz_game.gd", &["ray_hit"]);
+                if ZZ.extends(&owner)
+                    && ZZ.own(&owner) == 0
+                    && let Ok(game) = owner.get("game").try_to::<Gd<Node3D>>()
+                    && GAME.own(&game) == 0
+                {
+                    let Some(mut space) = game
+                        .get_world_3d()
+                        .and_then(|world| world.get_direct_space_state())
+                    else {
+                        return true;
+                    };
+                    let mut ray = godot::classes::PhysicsRayQueryParameters3D::new_gd();
+                    ray.set_from(from);
+                    ray.set_to(to);
+                    ray.set_collision_mask(crate::zz_asks::world_mask(game.upcast_ref()) as u32);
+                    return space.intersect_ray(&ray).is_empty();
+                }
+            }
+        }
+        !blocked.call(&vslice![from, direction, dist]).booleanize()
     }
 
     #[func]

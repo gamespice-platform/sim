@@ -113,6 +113,39 @@ impl GSSimFcRewind {
     /// [param own] fits the zones; [param sizes] is the body tunables script; [param is_stock] `(game, bridge or null) -> bool`
     /// says whether no script changed what is read here, asked once a bridge; [param is_plain] `(net, spec) -> bool` says it of a
     /// player's net and its position's `GSNetVar` (null: not sent); [param position_type] is `GSNetVar.Type.VECTOR3_POSITION`.
+    #[func(gd_self)]
+    fn connect_game(this: Gd<Self>, game: Obj, mut combat: Obj) {
+        static GAME: crate::stock::Stock = crate::stock::Stock::new(
+            "fc_game_unlag.gd",
+            &["_unlag_rewind", "_unlag_restore", "_unlag_ring"],
+        );
+        let hooks = GAME.own(&game);
+        let rewind = if hooks & 5 != 0 {
+            game.callable("_unlag_rewind")
+        } else {
+            this.callable("rewind_game").bind(&vslice![game])
+        };
+        let restore = if hooks & 2 != 0 {
+            game.callable("_unlag_restore")
+        } else {
+            this.callable("restore_game").bind(&vslice![game])
+        };
+        combat.set("rewind_fn", &rewind.to_variant());
+        combat.set("restore_fn", &restore.to_variant());
+    }
+
+    #[func]
+    fn rewind_game(&mut self, tick: f64, game: Obj) {
+        let ring = crate::fc_tick::unlag_ring(&game)
+            .and_then(|ring| ring.try_cast::<GSSimUnlagRing>().ok());
+        self.rewind(game, ring, tick);
+    }
+
+    #[func]
+    fn restore_game(&self, game: Obj) {
+        self.restore(game)
+    }
+
     #[func]
     fn setup(
         &mut self,
@@ -133,7 +166,12 @@ impl GSSimFcRewind {
     /// Every other living player of [param game] put where they were at [param view_tick], in the stance they had then. A
     /// hitscan shot traces a player who died no earlier than its view tick too.
     #[func]
-    fn rewind(&mut self, mut game: Obj, ring: Option<Gd<GSSimUnlagRing>>, view_tick: f64) {
+    pub(crate) fn rewind(
+        &mut self,
+        mut game: Obj,
+        ring: Option<Gd<GSSimUnlagRing>>,
+        view_tick: f64,
+    ) {
         crate::calls::hit("GSSimFcRewind.rewind");
         let shooter: i64 = read(&game, &self.k._unlag_shooter);
         let shot: bool = read(&game, &self.k._unlag_shot);
@@ -194,7 +232,7 @@ impl GSSimFcRewind {
 
     /// [method rewind] undone, after the trace.
     #[func]
-    fn restore(&self, game: Obj) {
+    pub(crate) fn restore(&self, game: Obj) {
         crate::calls::hit("GSSimFcRewind.restore");
         let k = &self.k;
         let players = dict(&game, &k._players);
