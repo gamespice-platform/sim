@@ -239,14 +239,16 @@ fn fitted_parts(fitting: &Gd<Object>, k: &Keys) -> Parts {
                     }
                     continue;
                 }
-                let Some(art) = source
+                #[cfg(feature = "world_hold")]
+                let art = super::aw_dress::art::registered(&source, &id);
+                #[cfg(not(feature = "world_hold"))]
+                let art = source
                     .call(&vslice![id])
                     .try_to::<VarDictionary>()
-                    .ok()
-                    .filter(|row| !row.is_empty())
-                else {
+                    .unwrap_or_default();
+                if art.is_empty() {
                     continue;
-                };
+                }
                 found.suppressed = art.get("suppressed").is_some_and(|v| v.booleanize());
                 break;
             }

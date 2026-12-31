@@ -201,7 +201,13 @@ fn layered(shots: &mut Obj, id: &StringName, kind: i64, at: Vector3) -> bool {
     };
     let mut rows = class.get("_classes").to::<VarDictionary>();
     if !class.get("_classes_read").booleanize() {
-        rows = class.call("_pack_classes", &[]).to()
+        rows = crate::zz_tick::global("ZzWeaponSound")
+            .and_then(|owner| owner.try_cast::<Script>().ok())
+            .and_then(|script| script.get_script_constant_map().get("CLASSES"))
+            .and_then(|v| v.try_to().ok())
+            .unwrap_or_default();
+        class.set("_classes", &rows.to_variant());
+        class.set("_classes_read", &true.to_variant());
     }
     let Ok(stock) =
         godot::tools::try_load::<Script>("res://addons/gs_audio/core/gs_audio_shot_stock.gd")
