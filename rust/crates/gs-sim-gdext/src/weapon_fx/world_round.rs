@@ -44,12 +44,9 @@ names!(RoundNames {
     model_forward,
     reload,
     drum_row = "drum",
-    carries_round = "_carries_round",
     ensure_round = "_ensure_round",
     set_seated = "_set_seated",
-    muzzle_local = "_muzzle_local",
-    person = "_person",
-    arm_reach = "_arm_reach",
+    muzzle_local = "_muzzle_native",
     set_support_grip,
 });
 
@@ -182,7 +179,7 @@ impl Gun {
     fn mouth(&self, model: &mut Gd<Node3D>, i: i64, k: &RoundNames) -> Vector3 {
         let at = self.weapon.get_global_transform();
         if self.style == Some(Style::Muzzle) {
-            let local = model.call(&k.muzzle_local, &[]);
+            let local = model.get(&k.muzzle_local);
             return at * local.try_to::<Vector3>().unwrap_or_default();
         }
         let mouths: PackedVector3Array = read(model, &k.mouths);
@@ -335,7 +332,7 @@ fn carries(model: &mut Gd<Node3D>, k: &RoundNames) -> bool {
     if alive::<Object>(model, &k.round_for) == art {
         return style_of(&read(model, &k.style)).is_some();
     }
-    model.call(&k.carries_round, &[]).booleanize()
+    model.get("_round_native").booleanize()
 }
 
 /// The round for the gun in hand is built; asks for it when it is not.
@@ -362,17 +359,9 @@ fn carry(model: &mut Gd<Node3D>, now: Clock, k: &RoundNames) {
     gun.blend = now.blend;
     let f = reload_at(model, now, k);
     let mut hand = gun.hand(model, f, k);
-    let person = model
-        .call(&k.person, &[])
-        .try_to::<Option<Gd<Object>>>()
-        .ok()
-        .flatten();
+    let person = crate::aw_world_ticks::person(model);
     if let Some(mut person) = person.clone() {
-        // Asked first: it is what finds the arm's skeleton and bones.
-        let reach = model
-            .call(&k.arm_reach, &[person.to_variant()])
-            .try_to::<f64>()
-            .unwrap_or(0.0);
+        let reach = crate::aw_world_ticks::arm_reach(model, &person);
         if reach > 0.0
             && let Some(arm) = alive::<Skeleton3D>(model, &k.arm)
         {

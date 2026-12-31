@@ -44,7 +44,12 @@ impl GSSimLaserSight {
 
     /// One frame. `camera` is the first-person camera, or null for a gun seen from outside.
     #[func]
-    fn step(&mut self, laser: Gd<Node3D>, camera: Option<Gd<Camera3D>>, first_person: bool) {
+    pub(crate) fn step(
+        &mut self,
+        laser: Gd<Node3D>,
+        camera: Option<Gd<Camera3D>>,
+        first_person: bool,
+    ) {
         crate::calls::hit("GSSimLaserSight.step");
         if !laser.is_visible_in_tree() {
             for mesh in [self.beam.as_mut(), self.dot.as_mut()]

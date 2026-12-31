@@ -423,7 +423,7 @@ impl GSSimShotCrowd {
     /// Ages every effect and mark by [param delta], a mark living [param mark_life]. Returns -1 with nothing left to
     /// step, else how many pieces ride a gun; those place themselves once the guns are posed.
     #[func]
-    fn advance(&mut self, delta: f64, mark_life: f64) -> i64 {
+    pub(crate) fn advance(&mut self, delta: f64, mark_life: f64) -> i64 {
         crate::calls::hit("GSSimShotCrowd.advance");
         let eye = self.eye();
         let mut riding = 0;
@@ -456,7 +456,7 @@ impl GSSimShotCrowd {
     /// Ages what the shooter of instance [param owner] has on screen by [param delta], and nobody else's: for a
     /// shooter stepped by hand between frames.
     #[func]
-    fn step(&mut self, owner: i64, delta: f64, mark_life: f64) {
+    pub(crate) fn step(&mut self, owner: i64, delta: f64, mark_life: f64) {
         crate::calls::hit("GSSimShotCrowd.step");
         let eye = self.eye();
         self.pass += 1;

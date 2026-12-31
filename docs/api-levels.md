@@ -427,3 +427,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 422 | Native engine callbacks for Fatal Contact, gs-net and the player controllers. The stock client, server, player prediction, snapshot application and input paths enter their Rust implementations directly. Additive |
 | 423 | Map I/O delivery, mover orders, train and spinner clocks, blocked bodies and volume binding in Rust. Adds `GSSimMapMotion`, `GSSimMapPress` and queue methods on `GSSimMapIo`. |
 | 424 | First-person weapon frames, grip placement, glove meshes and rigged arms in Rust. Adds `GSSimAwViewNode`, `GSSimAwArms` and `GSSimAwRig`. |
+| 425 | Weapon effect, sound, reload and world weapon ticker nodes. Rust owns frame callbacks, active and idle membership and state transfer. |

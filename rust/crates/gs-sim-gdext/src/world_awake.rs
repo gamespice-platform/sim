@@ -453,7 +453,11 @@ impl GSSimWorldAwake {
     /// The keys every gun shares: the support hand over a reload, and the look-over. Packed
     /// `t, pos.x, pos.y, pos.z, rot.x, rot.y, rot.z` per key.
     #[func]
-    fn set_shared_keys(&mut self, support: PackedFloat64Array, inspect: PackedFloat64Array) {
+    pub(crate) fn set_shared_keys(
+        &mut self,
+        support: PackedFloat64Array,
+        inspect: PackedFloat64Array,
+    ) {
         crate::calls::hit("GSSimWorldAwake.set_shared_keys");
         self.support_keys = keys_from_rows(support.as_slice());
         self.inspect_keys = keys_from_rows(inspect.as_slice());
@@ -463,7 +467,7 @@ impl GSSimWorldAwake {
     /// [param person] the support point ([param support_local] in the holder's space) every frame.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn open(
+    pub(crate) fn open(
         &mut self,
         model: Gd<Node3D>,
         holder: Gd<Node3D>,
@@ -515,7 +519,13 @@ impl GSSimWorldAwake {
 
     /// The support arm, as [method GSSimWorldSettled.set_arm].
     #[func]
-    fn set_arm(&mut self, slot: i64, skeleton: Gd<Skeleton3D>, shoulder: i64, rest: f64) {
+    pub(crate) fn set_arm(
+        &mut self,
+        slot: i64,
+        skeleton: Gd<Skeleton3D>,
+        shoulder: i64,
+        rest: f64,
+    ) {
         crate::calls::hit("GSSimWorldAwake.set_arm");
         if let Some(s) = self.slot(slot) {
             s.arm = Some(Arm {
@@ -528,7 +538,13 @@ impl GSSimWorldAwake {
 
     /// The art's rest transform in the holder and its sprint carry's offset and degrees.
     #[func]
-    fn set_art(&mut self, slot: i64, rest: Transform3D, offset: Vector3, degrees: Vector3) {
+    pub(crate) fn set_art(
+        &mut self,
+        slot: i64,
+        rest: Transform3D,
+        offset: Vector3,
+        degrees: Vector3,
+    ) {
         crate::calls::hit("GSSimWorldAwake.set_art");
         if let Some(s) = self.slot(slot) {
             s.gun.rest = xf(rest);
@@ -539,7 +555,12 @@ impl GSSimWorldAwake {
 
     /// The script's animation state as the gun joins, in [method state]'s order, with the playing action's keys.
     #[func]
-    fn set_state(&mut self, slot: i64, state: PackedFloat64Array, keys: PackedFloat64Array) {
+    pub(crate) fn set_state(
+        &mut self,
+        slot: i64,
+        state: PackedFloat64Array,
+        keys: PackedFloat64Array,
+    ) {
         crate::calls::hit("GSSimWorldAwake.set_state");
         let v = state.as_slice();
         if v.len() != STATE {
@@ -585,7 +606,7 @@ impl GSSimWorldAwake {
     /// reload's blend, time and period, inspect, its share, told, was on, sprint, was on, wall response, rate,
     /// clock, target, the carry's pull, and the throw's release, back and size (see [method set_throw]).
     #[func]
-    fn state(&self, slot: i64) -> PackedFloat64Array {
+    pub(crate) fn state(&self, slot: i64) -> PackedFloat64Array {
         crate::calls::hit("GSSimWorldAwake.state");
         let Some(Some(s)) = self.slots.get(slot as usize) else {
             return PackedFloat64Array::new();
@@ -633,7 +654,7 @@ impl GSSimWorldAwake {
 
     /// Whether [param slot]'s person has the support point (true) or was told to let go.
     #[func]
-    fn support_sent(&self, slot: i64) -> bool {
+    pub(crate) fn support_sent(&self, slot: i64) -> bool {
         crate::calls::hit("GSSimWorldAwake.support_sent");
         matches!(self.slots.get(slot as usize), Some(Some(s)) if s.support_sent)
     }
@@ -681,7 +702,7 @@ impl GSSimWorldAwake {
 
     /// How far a reload lowers this gun ([method open] gives the magazine guns' dip): a launcher's is smaller.
     #[func]
-    fn set_reload_dip(&mut self, slot: i64, dip: Vector3) {
+    pub(crate) fn set_reload_dip(&mut self, slot: i64, dip: Vector3) {
         crate::calls::hit("GSSimWorldAwake.set_reload_dip");
         if let Some(s) = self.slot(slot) {
             s.gun.reload_dip = v3(dip);
@@ -722,7 +743,7 @@ impl GSSimWorldAwake {
     /// [method begin] then names the gun only to wake it.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn set_wall_probe(
+    pub(crate) fn set_wall_probe(
         &mut self,
         slot: i64,
         facing: Gd<Node3D>,
@@ -752,7 +773,7 @@ impl GSSimWorldAwake {
 
     /// Whether [method finish] names [param slot] after each pose, for its magazine or round to move.
     #[func]
-    fn set_parts(&mut self, slot: i64, on: bool) {
+    pub(crate) fn set_parts(&mut self, slot: i64, on: bool) {
         crate::calls::hit("GSSimWorldAwake.set_parts");
         if let Some(s) = self.slot(slot) {
             s.parts = on;
@@ -762,7 +783,7 @@ impl GSSimWorldAwake {
     /// This gun hangs on no carry: it is pushed back off a wall itself, tilting `tilt` degrees per metre, from
     /// `amount` on. Say it before `set_wall_probe`.
     #[func]
-    fn set_free_hand(&mut self, slot: i64, tilt: f64, amount: f64, was: bool) {
+    pub(crate) fn set_free_hand(&mut self, slot: i64, tilt: f64, amount: f64, was: bool) {
         crate::calls::hit("GSSimWorldAwake.set_free_hand");
         if let Some(s) = self.slot(slot) {
             s.gun.carried = false;
@@ -774,7 +795,7 @@ impl GSSimWorldAwake {
 
     /// This person does not say when their sprint shows, so it is read every frame and the gun is never at rest.
     #[func]
-    fn set_polled(&mut self, slot: i64) {
+    pub(crate) fn set_polled(&mut self, slot: i64) {
         crate::calls::hit("GSSimWorldAwake.set_polled");
         if let Some(s) = self.slot(slot) {
             s.polled = true;
@@ -783,7 +804,7 @@ impl GSSimWorldAwake {
 
     /// Whether a composed reload ([GSSimWorldReload]) places the support hand: this class then leaves the grip alone.
     #[func]
-    fn set_reload_hand(&mut self, slot: i64, on: bool) {
+    pub(crate) fn set_reload_hand(&mut self, slot: i64, on: bool) {
         crate::calls::hit("GSSimWorldAwake.set_reload_hand");
         if let Some(s) = self.slot(slot) {
             s.reload_hand = on;
@@ -792,7 +813,13 @@ impl GSSimWorldAwake {
 
     /// The gun's folding bipod, as it stands open, and the hinge it turns about (not finite: it only hides).
     #[func]
-    fn set_bipod(&mut self, slot: i64, bipod: Gd<Node3D>, rest: Transform3D, hinge: Vector3) {
+    pub(crate) fn set_bipod(
+        &mut self,
+        slot: i64,
+        bipod: Gd<Node3D>,
+        rest: Transform3D,
+        hinge: Vector3,
+    ) {
         crate::calls::hit("GSSimWorldAwake.set_bipod");
         if let Some(s) = self.slot(slot) {
             s.moving.bipod = Some((bipod.instance_id(), rest, hinge));
@@ -843,7 +870,7 @@ impl GSSimWorldAwake {
     /// empties or fills the hand, `_tell_arm(this, slot)` twice a second while its arm is not measured, `_clear_magazine()`
     /// when the reload has eased out, `_awake_rest()` once nothing of it moves.
     #[func(gd_self)]
-    fn frame(mut this: Gd<Self>, delta: f64) {
+    pub(crate) fn frame(mut this: Gd<Self>, delta: f64) {
         crate::calls::hit("GSSimWorldAwake.frame");
         if !delta.is_finite() || delta < 0.0 {
             return;
@@ -860,7 +887,7 @@ impl GSSimWorldAwake {
             }
             let held = this.bind_mut().model(slot);
             if let Some(mut model) = held {
-                model.call("_wake", &[]);
+                crate::aw_world_ticks::lost(&mut model);
             }
         }
         let done = this.bind_mut().finish(delta);
@@ -869,19 +896,19 @@ impl GSSimWorldAwake {
             let held = this.bind_mut().model(slot);
             let Some(mut model) = held else { continue };
             if bits & (SHOW | HIDE) != 0 {
-                model.call("_show_in_hand", &[(bits & SHOW != 0).to_variant()]);
+                crate::aw_world_ticks::show(&mut model, bits & SHOW != 0);
             }
             if bits & PARTS != 0 {
                 Self::carry_round(&mut this, slot, &mut model);
             }
             if bits & ARM != 0 {
-                model.call("_tell_arm", &[this.to_variant(), slot.to_variant()]);
+                crate::aw_world_ticks::tell_arm(&mut this, &mut model, slot);
             }
             if bits & MAGAZINE != 0 {
-                model.call("_clear_magazine", &[]);
+                crate::aw_world_ticks::magazine(&mut model);
             }
             if bits & REST != 0 {
-                model.call("_awake_rest", &[]);
+                crate::aw_world_ticks::rest(&mut model, slot);
             }
         }
     }
@@ -897,7 +924,7 @@ impl GSSimWorldAwake {
 
     /// The magazine the support hand takes out in this reload, where it sits on the gun.
     #[func]
-    fn set_magazine(&mut self, slot: i64, magazine: Gd<Node3D>, local: Transform3D) {
+    pub(crate) fn set_magazine(&mut self, slot: i64, magazine: Gd<Node3D>, local: Transform3D) {
         crate::calls::hit("GSSimWorldAwake.set_magazine");
         if let Some(s) = self.slot(slot) {
             s.moving.magazine = Some((magazine.instance_id(), local));
@@ -915,7 +942,7 @@ impl GSSimWorldAwake {
 
     /// Frees [param slot]. Read [method state] first.
     #[func]
-    fn close(&mut self, slot: i64) {
+    pub(crate) fn close(&mut self, slot: i64) {
         crate::calls::hit("GSSimWorldAwake.close");
         if let Some(s) = self.slots.get_mut(slot as usize) {
             *s = None;

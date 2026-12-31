@@ -317,7 +317,7 @@ impl GSSimWorldReload {
 
     /// Every open reload, one frame on.
     #[func]
-    fn step(&mut self, delta: f64) {
+    pub(crate) fn step(&mut self, delta: f64) {
         crate::calls::hit("GSSimWorldReload.step");
         let Self { slots, grip } = self;
         for entry in slots.iter_mut() {

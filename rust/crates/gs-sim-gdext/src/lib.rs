@@ -549,6 +549,7 @@ mod net_pull_views;
 #[cfg(feature = "net_core")]
 mod net_rest;
 
+mod aw_effects;
 mod net_say;
 #[cfg(feature = "net_pack")]
 mod net_sync;
@@ -662,8 +663,9 @@ mod weather_roof;
 mod wipeout;
 mod zone_weather;
 // The same rules over the script's own objective objects.
-#[cfg(all(feature = "world_hold", feature = "net_history"))]
+#[cfg(feature = "world_hold")]
 mod aw_reach;
+#[cfg(feature = "world_hold")]
 mod aw_rig;
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod bot_guns;
@@ -1055,6 +1057,7 @@ mod vehicle_people;
 mod vehicle_port;
 #[cfg(feature = "vehicle")] // for vehicle_game's by-name reads
 mod view_follow;
+#[cfg(all(feature = "world_hold", feature = "net_history"))]
 mod view_frame;
 mod view_hand;
 #[cfg(feature = "world_hold")]
@@ -1103,6 +1106,8 @@ mod world;
 #[cfg(feature = "world_hold")]
 mod world_reload;
 
+#[cfg(feature = "world_hold")]
+mod aw_world_ticks;
 #[cfg(all(feature = "prey", feature = "npc_ai_think"))]
 mod pack_clock;
 #[cfg(any(feature = "creature", feature = "survivors"))]

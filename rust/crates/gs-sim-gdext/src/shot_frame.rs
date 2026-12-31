@@ -12,6 +12,7 @@ type Obj = Gd<Object>;
 
 /// `AwWeaponSound.RELOAD_IN`: the magazine going home.
 const RELOAD_IN: &str = "reload_in";
+pub(crate) const MARK_LIFE: f64 = 8.0;
 /// The least time between two shells of a by-the-round reload.
 const SHELL_LEAST: f64 = 0.05;
 
@@ -45,7 +46,7 @@ impl GSSimShotFrame {
     /// `AwShotFx.advance` by [param delta] seconds. With [param own_frame] it is the node's own frame: the shot crowd steps
     /// itself, and a shooter with nothing left to move goes to sleep.
     #[func(gd_self)]
-    fn effects(this: Gd<Self>, mut fx: Gd<Node3D>, delta: f64, own_frame: bool) {
+    pub(crate) fn effects(this: Gd<Self>, mut fx: Gd<Node3D>, delta: f64, own_frame: bool) {
         crate::calls::hit("GSSimShotFrame.effects");
         let mut script = fx.clone().upcast::<Object>();
         let shared = script.get("_layers_shared").booleanize();
@@ -57,8 +58,16 @@ impl GSSimShotFrame {
         if let Some(layers) = &layers {
             probe(layers, &fx, delta);
         }
-        if !own_frame && let Some(mut crowd) = obj(&script, "_shot_crowd") {
-            crowd.call("step", &[fx.to_variant(), delta.to_variant()]);
+        if !own_frame && let Some(crowd) = obj(&script, "_shot_crowd") {
+            #[cfg(feature = "present")]
+            if let Ok(mut batch) = crowd
+                .get("_crowd")
+                .try_to::<Gd<crate::shot_crowd::GSSimShotCrowd>>()
+            {
+                batch
+                    .bind_mut()
+                    .step(fx.instance_id().to_i64(), delta, MARK_LIFE);
+            }
         }
         if has_shells(&script) {
             crate::shell_flight::fly(&mut script, delta);
@@ -78,63 +87,13 @@ impl GSSimShotFrame {
     /// A frame of [param layers], an `AwShotLayers` that follows the camera: the room around it is measured for the tail.
     #[func(gd_self)]
     fn layers(_this: Gd<Self>, layers: Gd<Node>, delta: f64) {
-        crate::calls::hit("GSSimShotFrame.layers");
-        let script = layers.clone().upcast::<Object>();
-        if script.get("follow_camera").booleanize() {
-            probe(&script, &layers, delta);
-        }
+        layers_frame(layers, delta);
     }
 
     /// A frame of [param heard], the reload of somebody else's gun: its shells, cues and magazine as they fall due.
     #[func(gd_self)]
-    fn reload(_this: Gd<Self>, mut heard: Gd<Node>, delta: f64) {
-        crate::calls::hit("GSSimShotFrame.reload");
-        let script = heard.clone().upcast::<Object>();
-        let id = script.get("_id");
-        let gun = obj(&script, "_gun").and_then(|g| g.try_cast::<Node3D>().ok());
-        let Some(mut gun) = gun.filter(|g| still_reloading(g, &id)) else {
-            heard.set_process(false);
-            return;
-        };
-        KEYS.with(|k| {
-            let clock = read::<f64>(&script, &k.clock) + delta;
-            heard.set(&k.clock, &clock.to_variant());
-            let mut shell_at = read::<f64>(&script, &k.shell_at);
-            if clock >= shell_at {
-                let every = num(&script, "_shell_every").max(SHELL_LEAST);
-                while clock >= shell_at {
-                    let at = gun.get_global_position().to_variant();
-                    say(&mut gun, "play_reload_shell", &[at, id.clone()]);
-                    shell_at += every;
-                }
-                heard.set(&k.shell_at, &shell_at.to_variant());
-            }
-            if clock >= read::<f64>(&script, &k.in_at) {
-                heard.set(&k.in_at, &f64::INFINITY.to_variant());
-                let cue = StringName::from(RELOAD_IN).to_variant();
-                let at = gun.get_global_position().to_variant();
-                say(&mut gun, "play_reload", &[cue, at, id.clone()]);
-            }
-            let first = read::<i64>(&script, &k.next).max(0) as usize;
-            let plan = read_array(&script, &k.plan);
-            if first >= plan.len() {
-                return;
-            }
-            let share = clock / num(&script, "_seconds");
-            let mut next = first;
-            while next < plan.len() {
-                let cue = plan.at(next).try_to::<VarDictionary>().unwrap_or_default();
-                if cue.get("t").is_none_or(|t| float(&t) > share) {
-                    break;
-                }
-                next += 1;
-                heard.set(&k.next, &(next as i64).to_variant());
-                let part = |key: &str| cue.get(key).unwrap_or_default();
-                let at = gun.get_global_position().to_variant();
-                let args = [part("cue"), at, part("db"), id.clone()];
-                say(&mut gun, "play_cue", &args);
-            }
-        });
+    fn reload(_this: Gd<Self>, heard: Gd<Node>, delta: f64) {
+        reload_frame(heard, delta);
     }
 
     /// `AwReloadProps` for a sequence that places its parts itself: every row of [param rows], its `props_at`, stood in the
@@ -226,4 +185,62 @@ fn say(gun: &mut Gd<Node3D>, what: &str, args: &[Variant]) {
     if let Ok(mut fx) = gun.call("_shot_fx", &[]).try_to::<Obj>() {
         fx.call(what, args);
     }
+}
+
+pub(crate) fn layers_frame(layers: Gd<Node>, delta: f64) {
+    crate::calls::hit("GSSimShotFrame.layers");
+    let script = layers.clone().upcast::<Object>();
+    if script.get("follow_camera").booleanize() {
+        probe(&script, &layers, delta);
+    }
+}
+
+pub(crate) fn reload_frame(mut heard: Gd<Node>, delta: f64) {
+    crate::calls::hit("GSSimShotFrame.reload");
+    let script = heard.clone().upcast::<Object>();
+    let id = script.get("_id");
+    let gun = obj(&script, "_gun").and_then(|g| g.try_cast::<Node3D>().ok());
+    let Some(mut gun) = gun.filter(|g| still_reloading(g, &id)) else {
+        heard.set_process(false);
+        return;
+    };
+    KEYS.with(|k| {
+        let clock = read::<f64>(&script, &k.clock) + delta;
+        heard.set(&k.clock, &clock.to_variant());
+        let mut shell_at = read::<f64>(&script, &k.shell_at);
+        if clock >= shell_at {
+            let every = num(&script, "_shell_every").max(SHELL_LEAST);
+            while clock >= shell_at {
+                let at = gun.get_global_position().to_variant();
+                say(&mut gun, "play_reload_shell", &[at, id.clone()]);
+                shell_at += every;
+            }
+            heard.set(&k.shell_at, &shell_at.to_variant());
+        }
+        if clock >= read::<f64>(&script, &k.in_at) {
+            heard.set(&k.in_at, &f64::INFINITY.to_variant());
+            let cue = StringName::from(RELOAD_IN).to_variant();
+            let at = gun.get_global_position().to_variant();
+            say(&mut gun, "play_reload", &[cue, at, id.clone()]);
+        }
+        let first = read::<i64>(&script, &k.next).max(0) as usize;
+        let plan = read_array(&script, &k.plan);
+        if first >= plan.len() {
+            return;
+        }
+        let share = clock / num(&script, "_seconds");
+        let mut next = first;
+        while next < plan.len() {
+            let cue = plan.at(next).try_to::<VarDictionary>().unwrap_or_default();
+            if cue.get("t").is_none_or(|t| float(&t) > share) {
+                break;
+            }
+            next += 1;
+            heard.set(&k.next, &(next as i64).to_variant());
+            let part = |key: &str| cue.get(key).unwrap_or_default();
+            let at = gun.get_global_position().to_variant();
+            let args = [part("cue"), at, part("db"), id.clone()];
+            say(&mut gun, "play_cue", &args);
+        }
+    });
 }

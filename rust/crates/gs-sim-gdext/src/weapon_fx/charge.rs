@@ -133,7 +133,7 @@ impl GSSimChargeFx {
 
     /// One frame. The answer is bits: 1 the charge just became full, 2 nothing is left to draw.
     #[func]
-    fn step(
+    pub(crate) fn step(
         &mut self,
         mut node: Gd<Node3D>,
         delta: f64,

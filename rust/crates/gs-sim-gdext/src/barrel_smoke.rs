@@ -120,7 +120,7 @@ impl GSSimBarrelSmoke {
     /// Steps it all by [param delta] and draws it for [param camera]. Returns 0 once nothing smokes and every barrel is
     /// cold: no call is owed until the next shot.
     #[func]
-    fn frame(&mut self, delta: f64, camera: Option<Gd<Camera3D>>) -> i64 {
+    pub(crate) fn frame(&mut self, delta: f64, camera: Option<Gd<Camera3D>>) -> i64 {
         crate::calls::hit("GSSimBarrelSmoke.frame");
         let seats = &self.seats;
         let left = self

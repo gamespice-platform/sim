@@ -2,8 +2,8 @@
 //! the laser sight, a reload's magazine and its step, and the pass that draws the gun over a wall.
 
 pub(crate) mod aim;
-mod charge;
-mod laser;
+pub(crate) mod charge;
+pub(crate) mod laser;
 mod magazine;
 pub(crate) mod overlay;
 #[cfg(feature = "arms")]
