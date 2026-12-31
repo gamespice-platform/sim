@@ -108,7 +108,7 @@ impl GSSimRosterLeave {
     /// [param is_plain] answers whether a player (asked once per script) leaves its settled turns as the stock one does;
     /// [param aim] is the weapon command's aim button.
     #[func]
-    fn setup(&mut self, is_plain: Callable, aim: i64) {
+    pub(crate) fn setup(&mut self, is_plain: Callable, aim: i64) {
         crate::calls::hit("GSSimRosterLeave.setup");
         self.is_plain = is_plain;
         self.aim = aim;

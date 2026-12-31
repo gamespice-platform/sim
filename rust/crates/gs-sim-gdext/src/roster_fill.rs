@@ -97,7 +97,13 @@ impl GSSimRosterFill {
     /// start; [param command_script] is the stock movement command, [param ground] its walking mode, [param keys] the buttons
     /// that always run the input.
     #[func]
-    fn setup(&mut self, is_plain: Callable, command_script: Gd<Script>, ground: i64, keys: i64) {
+    pub(crate) fn setup(
+        &mut self,
+        is_plain: Callable,
+        command_script: Gd<Script>,
+        ground: i64,
+        keys: i64,
+    ) {
         crate::calls::hit("GSSimRosterFill.setup");
         self.is_plain = is_plain;
         self.command_script = Some(command_script.instance_id());

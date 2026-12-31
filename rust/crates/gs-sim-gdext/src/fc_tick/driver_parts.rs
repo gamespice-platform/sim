@@ -27,7 +27,7 @@ fn callable(of: &Gd<Object>, name: &str) -> Callable {
 /// The game's roster readers, made the first time.
 fn reads(game: &Gd<Object>) -> Option<Gd<Object>> {
     let mut reads = object(game, "_reads")?;
-    object(&reads, "_native").or_else(|| as_object(&reads.call("ready", &[])))
+    super::bot_world::made(&mut reads)
 }
 
 /// Starts gs-sim's hull world for the players' loop: where everybody stands, their hull sizes, who is alive and which

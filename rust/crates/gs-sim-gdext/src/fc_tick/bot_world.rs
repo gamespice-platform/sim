@@ -70,7 +70,31 @@ pub(super) fn filled_table(contacts: &Gd<Object>, world: &Gd<Object>) -> Option<
 
 /// The native loops a roster script made (`_native`), or its `ready`'s answer while there are none yet.
 pub(super) fn made(roster: &mut Gd<Object>) -> Option<Gd<Object>> {
-    object(roster, "_native").or_else(|| super::as_object(&roster.call("ready", &[])))
+    static READS: crate::stock::Stock = crate::stock::Stock::new("fc_roster_reads.gd", &["ready"]);
+    static WALK: crate::stock::Stock = crate::stock::Stock::new("fc_roster_walk.gd", &["ready"]);
+    if let Some(known) = object(roster, "_native") {
+        return Some(known);
+    }
+    if READS.extends(roster) && READS.own(roster) == 0 {
+        let mut port = roster
+            .get("_port_reads")
+            .try_to::<Gd<super::late::GSSimFcLate>>()
+            .ok()?;
+        return super::as_object(&port.bind_mut().roster_ready(roster.clone()));
+    }
+    if WALK.extends(roster) && WALK.own(roster) == 0 {
+        if roster.get("_missing").booleanize() {
+            return None;
+        }
+        let mut native = crate::roster_walk::GSSimRosterWalk::new_gd();
+        let mut rows = native.bind_mut();
+        rows.setup(Callable::invalid());
+        rows.rules(2, 1 << 8);
+        drop(rows);
+        roster.set("_native", &native.to_variant());
+        return Some(native.upcast());
+    }
+    super::as_object(&roster.call("ready", &[]))
 }
 
 pub(super) fn pilot(world: &mut Gd<Object>) -> Variant {

@@ -36,6 +36,23 @@ pub(super) fn bottom(map: &Gd<Object>) -> f64 {
         .map_or(f64::NEG_INFINITY, |bounds| f64::from(bounds.position.y))
 }
 
+fn make(turn: &mut Gd<Object>) -> Option<Gd<Object>> {
+    static TURN: crate::stock::Stock =
+        crate::stock::Stock::new("fc_roster_turn.gd", &["make_native"]);
+    if !TURN.extends(turn) || TURN.own(turn) != 0 {
+        return as_object(&turn.call("make_native", &[]));
+    }
+    let mut native = crate::roster_turn::GSSimRosterTurn::new_gd();
+    native
+        .bind_mut()
+        .setup(Callable::invalid(), 1 << 8, 1 << 9, 1.0);
+    if let Some(mut script) = turn.get_script() {
+        script.set("_newest", &native.instance_id().to_i64().to_variant());
+    }
+    turn.set("_native", &native.to_variant());
+    Some(native.upcast())
+}
+
 /// The native pass told about this tick, or `None` when it is off, gs-sim lacks it or the script has to look on.
 pub(super) fn begin(
     turn: &mut Gd<Object>,
@@ -51,7 +68,7 @@ pub(super) fn begin(
     }
     let native = match object(turn, "_native") {
         Some(native) => native,
-        None => as_object(&turn.call("make_native", &[]))?,
+        None => make(turn)?,
     };
     let map = as_object(map)?;
     let mut gates = HULLS + VITALS;

@@ -96,7 +96,7 @@ pub struct GSSimRosterWalk {
 impl GSSimRosterWalk {
     /// [param is_plain] answers whether a player (asked once per script) keeps the stock gate; any other refuses the pass.
     #[func]
-    fn setup(&mut self, is_plain: Callable) {
+    pub(crate) fn setup(&mut self, is_plain: Callable) {
         crate::calls::hit("GSSimRosterWalk.setup");
         self.is_plain = is_plain;
         self.plain.clear();
@@ -105,7 +105,7 @@ impl GSSimRosterWalk {
 
     /// The rig's role value of a server, and the button that aims down the sights.
     #[func]
-    fn rules(&mut self, server: i64, view_aim: i64) {
+    pub(crate) fn rules(&mut self, server: i64, view_aim: i64) {
         crate::calls::hit("GSSimRosterWalk.rules");
         self.server = server;
         self.view_aim = view_aim;

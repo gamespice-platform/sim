@@ -230,7 +230,7 @@ impl GSSimRosterTurn {
     /// and [param lamp] are the weapon command's aim and flashlight buttons; [param slack]: how far a turn may end from its
     /// start and still count as clear of the volumes.
     #[func]
-    fn setup(&mut self, is_plain: Callable, aim: i64, lamp: i64, slack: f64) {
+    pub(crate) fn setup(&mut self, is_plain: Callable, aim: i64, lamp: i64, slack: f64) {
         crate::calls::hit("GSSimRosterTurn.setup");
         self.is_plain = is_plain;
         self.aim = aim;

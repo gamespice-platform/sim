@@ -170,7 +170,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn roster_ready(&mut self, mut reads: Gd<Object>) -> Variant {
+    pub(super) fn roster_ready(&mut self, mut reads: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.roster_ready");
         if object(&reads, "_native").is_none() {
             let on = script_of(&reads);

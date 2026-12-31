@@ -27,6 +27,22 @@ fn button_box(jail: &mut Gd<Object>) -> Option<Aabb> {
     pit.get("box")?.try_to().ok()
 }
 
+fn press(jail: &mut Gd<Object>, tick: i64) -> bool {
+    static BUTTON: Stock = Stock::new("fc_jail.gd", &["press", "can_press"]);
+    if !BUTTON.extends(jail) || BUTTON.own(jail) != 0 {
+        return jail.call("press", &[tick.to_variant()]).booleanize();
+    }
+    let opened = int(&jail.get("opened_at"));
+    if !jail.get("enabled").booleanize()
+        || (opened >= 0
+            && tick < opened + int(&jail.get("open_ticks")) + int(&jail.get("cooldown_ticks")))
+    {
+        return false;
+    }
+    jail.set("opened_at", &tick.to_variant());
+    true
+}
+
 /// Fatal Contact's game tick.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -98,9 +114,7 @@ impl GSSimFcTickGame {
             let Some(state) = path(&who, &["controller", "state"]) else {
                 continue;
             };
-            if area.contains_point(vec3(&state.get("position")))
-                && jail.call("press", &[tick.to_variant()]).booleanize()
-            {
+            if area.contains_point(vec3(&state.get("position"))) && press(&mut jail, tick) {
                 return id;
             }
         }

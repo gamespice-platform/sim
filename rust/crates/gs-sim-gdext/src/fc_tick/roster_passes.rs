@@ -382,7 +382,29 @@ pub(super) fn heads(reads: Option<Obj>, native: Option<Obj>, on: &Roster) -> Opt
 pub(super) fn fill(fill: Option<Obj>, keys: impl FnOnce() -> Variant) -> Option<Obj> {
     let mut fill = fill?;
     let known = object(&fill, "_native");
-    known.or_else(|| as_object(&NAMES.with(|k| fill.call(&k.ready, &[keys()]))))
+    known.or_else(|| {
+        #[cfg(feature = "volumes")]
+        {
+            static FILL: crate::stock::Stock =
+                crate::stock::Stock::new("fc_roster_fill.gd", &["ready"]);
+            if FILL.extends(&fill) && FILL.own(&fill) == 0 {
+                let command = fill
+                    .get("COMMAND")
+                    .try_to::<Gd<godot::classes::Script>>()
+                    .ok()?;
+                let mut native = crate::roster_fill::GSSimRosterFill::new_gd();
+                native.bind_mut().setup(
+                    Callable::invalid(),
+                    command,
+                    crate::roster_tick::GROUND,
+                    super::int(&keys()),
+                );
+                fill.set("_native", &native.to_variant());
+                return Some(native.upcast());
+            }
+        }
+        as_object(&NAMES.with(|k| fill.call(&k.ready, &[keys()])))
+    })
 }
 
 /// The roster leave's loops for ticks of `delta`.
@@ -390,7 +412,17 @@ pub(super) fn leave(leave: Option<Obj>, delta: f64) -> Option<Obj> {
     let mut leave = leave?;
     NAMES.with(|k| {
         let Some(mut native) = held::<Object>(&leave, &k.native_now) else {
-            return as_object(&leave.call(&k.ready, &[delta.to_variant()]));
+            static LEAVE: crate::stock::Stock =
+                crate::stock::Stock::new("fc_roster_leave.gd", &["ready"]);
+            if !LEAVE.extends(&leave) || LEAVE.own(&leave) != 0 {
+                return as_object(&leave.call(&k.ready, &[delta.to_variant()]));
+            }
+            let mut made = crate::roster_leave::GSSimRosterLeave::new_gd();
+            made.bind_mut().setup(Callable::invalid(), 1 << 8);
+            leave.set("_native", &made.to_variant());
+            made.bind_mut().follow(delta, SLACK);
+            write(&mut leave, &k.delta, delta);
+            return Some(made.upcast());
         };
         if read::<f64>(&leave, &k.delta) != delta {
             write(&mut leave, &k.delta, delta);
