@@ -412,7 +412,7 @@ impl GSSimDropClock {
 
     /// The authority pushed a mirror from [param at]: it moves, its waits run on.
     #[func]
-    fn pushed(&mut self, id: i64, at: Vector3) {
+    pub(crate) fn pushed(&mut self, id: i64, at: Vector3) {
         crate::calls::hit("GSSimDropClock.pushed");
         if let Some(d) = self.find(id) {
             d.row.rest = false;

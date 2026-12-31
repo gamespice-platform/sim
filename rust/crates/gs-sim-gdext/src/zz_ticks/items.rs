@@ -258,7 +258,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
                 if kind == 21 {
                     bridge.emit_signal("loot_removed", &[id.to_variant(), by.to_variant()]);
                 } else if let Some(mut layer) = drops(game) {
-                    layer.call("mirror_removed", &[id.to_variant()]);
+                    crate::gs_net::drop_mirror::removed(&mut layer, id);
                 }
             }
         }
@@ -380,16 +380,14 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
             if !r.exhausted
                 && let Some(mut layer) = drops(game)
             {
-                layer.call(
-                    "mirror_drop",
-                    &[
-                        id.to_variant(),
-                        state.to_variant(),
-                        at.to_variant(),
-                        Vector3::new(x, y, z).to_variant(),
-                        seconds.to_variant(),
-                        rest.to_variant(),
-                    ],
+                crate::gs_net::drop_mirror::dropped(
+                    &mut layer,
+                    id,
+                    state,
+                    at,
+                    Vector3::new(x, y, z),
+                    seconds,
+                    rest,
                 );
             }
         }
@@ -399,7 +397,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
             if !r.exhausted
                 && let Some(mut layer) = drops(game)
             {
-                layer.call("mirror_settled", &[id.to_variant(), at.to_variant()]);
+                crate::gs_net::drop_mirror::settled(&mut layer, id, at);
             }
         }
         _ => return false,

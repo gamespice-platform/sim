@@ -729,3 +729,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 724 | Build iron sight mesh, normals, paint and UVs natively. |
 | 725 | Use native death, use cancellation, drop and spectator transitions in Zombie Zone. |
 | 726 | Drive Fatal Contact HUD frames, radar, scopes, abilities and damage feedback from Rust. |
+| 727 | Use native weapon drop mirrors and Prop Hunt weapon packet handling. |

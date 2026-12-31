@@ -12,6 +12,8 @@ type Obj = Gd<Object>;
 #[cfg(feature = "weapon")]
 pub(crate) mod drops;
 #[cfg(feature = "weapon")]
+pub(crate) mod mirror;
+#[cfg(feature = "weapon")]
 pub(crate) mod pickup;
 #[cfg(feature = "weapon")]
 pub(crate) mod spawn;

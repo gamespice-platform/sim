@@ -569,7 +569,7 @@ impl GSSimWeaponTicks {
         spawn(&mut drops, state, origin, velocity, owner, &rules, face)
     }
     #[func]
-    fn make_drop(
+    pub(super) fn make_drop(
         mut drops: Obj,
         id: i64,
         state: VarDictionary,

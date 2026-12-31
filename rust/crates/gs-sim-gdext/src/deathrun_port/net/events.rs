@@ -355,21 +355,20 @@ fn weapons(kind: i64, r: &mut Reader, game: &Obj) {
             let seconds = r.read_varint() as f64;
             let rest = r.read_bits(1) != 0;
             if !r.exhausted {
-                drops.call(
-                    "mirror_drop",
-                    vslice![id, state, at, velocity, seconds, rest],
+                crate::gs_net::drop_mirror::dropped(
+                    &mut drops, id, state, at, velocity, seconds, rest,
                 );
             }
         }
         18 => {
             let at = pose(r);
             if !r.exhausted {
-                drops.call("mirror_settled", vslice![id, at]);
+                crate::gs_net::drop_mirror::settled(&mut drops, id, at);
             }
         }
         _ => {
             if !r.exhausted {
-                drops.call("mirror_removed", vslice![id]);
+                crate::gs_net::drop_mirror::removed(&mut drops, id);
             }
         }
     }

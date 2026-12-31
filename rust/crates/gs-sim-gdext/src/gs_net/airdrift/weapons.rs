@@ -75,28 +75,26 @@ fn apply_drop(kind: i64, r: &mut Reader, drops: &mut Obj) {
             let seconds = r.read_varint() as f64;
             let rest = r.read_bits(1) != 0;
             if !r.exhausted {
-                drops.call(
-                    "mirror_drop",
-                    &[
-                        id.to_variant(),
-                        state.to_variant(),
-                        at.to_variant(),
-                        Vector3::new(x, y, z).to_variant(),
-                        seconds.to_variant(),
-                        rest.to_variant(),
-                    ],
+                crate::gs_net::drop_mirror::dropped(
+                    drops,
+                    id,
+                    state,
+                    at,
+                    Vector3::new(x, y, z),
+                    seconds,
+                    rest,
                 );
             }
         }
         27 => {
             let at = pose(r);
             if !r.exhausted {
-                drops.call("mirror_settled", &[id.to_variant(), at.to_variant()]);
+                crate::gs_net::drop_mirror::settled(drops, id, at);
             }
         }
         28 => {
             if !r.exhausted {
-                drops.call("mirror_removed", &[id.to_variant()]);
+                crate::gs_net::drop_mirror::removed(drops, id);
             }
         }
         _ => {}

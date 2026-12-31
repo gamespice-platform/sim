@@ -15,6 +15,7 @@ pub(crate) mod chat_runtime;
 pub(crate) mod codec_state;
 #[cfg(feature = "net_bits")]
 pub(crate) mod death;
+pub(crate) mod drop_mirror;
 #[cfg(feature = "net_core")]
 pub(crate) mod game_io;
 #[cfg(feature = "net_core")]

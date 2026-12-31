@@ -45,7 +45,7 @@ pub(crate) fn update(behaviour: &mut Obj, tick: i64, hook: u32) -> bool {
     }
     true
 }
-fn session(id: &StringName) -> i64 {
+pub(super) fn session(id: &StringName) -> i64 {
     let text = id.to_string();
     text.strip_prefix('u')
         .unwrap_or(&text)
@@ -239,6 +239,11 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
             }
         }
         19 => launch(&bridge, &game, &mut r),
+        20..=23 => {
+            if let Some(mut wire) = obj(&bridge, "weapon_net") {
+                super::weapons::receive(&mut wire, kind, &mut r, obj(&game, "weapon_layer"));
+            }
+        }
         _ => return false,
     }
     true
