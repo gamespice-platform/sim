@@ -89,7 +89,7 @@ impl GSSimShotCrowd {
     /// of one shooter, 1 where a recording is decoded as it starts. With them set, a shot's `rules` may be two numbers, 1
     /// for a watched shot and 1 for a heard one: the rest is read off the shooter.
     #[func]
-    fn set_limits(&mut self, rules: Gd<Object>, caps: PackedFloat64Array) {
+    pub(crate) fn set_limits(&mut self, rules: Gd<Object>, caps: PackedFloat64Array) {
         crate::calls::hit("GSSimShotCrowd.set_limits");
         let at = |i: usize| caps.get(i).unwrap_or_default();
         self.limits = Limits {

@@ -390,3 +390,35 @@ impl GSSimFxMeshPool {
         i64::try_from(self.free.len()).unwrap_or(0)
     }
 }
+
+pub(crate) fn stock_light(call: &Callable) -> bool {
+    use godot::classes::{Os, Script};
+    if call.method_name().is_some_and(|name| name == "try_take")
+        && let Some(script) = call
+            .object()
+            .and_then(|owner| owner.try_cast::<Script>().ok())
+        && script.get_path() == "res://addons/gs_fx/runtime/gs_fx_light_budget.gd"
+    {
+        let Ok(mut native) = script.get("native").try_to::<Gd<GSSimFxLightBudget>>() else {
+            return false;
+        };
+        let Ok(config) = script.get("config").try_to::<Gd<Object>>() else {
+            return false;
+        };
+        let cap = config.get("max_lights").to::<i64>();
+        let cap = if cap >= 0 {
+            cap
+        } else {
+            let os = Os::singleton();
+            if os.has_feature("web") {
+                2
+            } else if os.has_feature("android") || os.has_feature("ios") {
+                3
+            } else {
+                8
+            }
+        };
+        return native.bind_mut().take(0.06, cap);
+    }
+    call.call(&[]).booleanize()
+}

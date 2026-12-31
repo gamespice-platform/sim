@@ -414,7 +414,7 @@ impl GSSimShotCrowd {
         if rules.light_scale <= 0.0
             || self.rows.iter().filter(lit).count() >= rules.light_cap
             || too_far(eye, v(muzzle.origin), rules.light_distance)
-            || (self.light_ok.is_valid() && !self.light_ok.call(&[]).booleanize())
+            || (self.light_ok.is_valid() && !crate::gs_fx::lights::stock_light(&self.light_ok))
         {
             return;
         }

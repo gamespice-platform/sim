@@ -12,6 +12,7 @@ use godot::prelude::*;
 use crate::game_frame::{num, obj};
 use crate::shot_frame::GSSimShotFrame;
 mod pcm;
+pub(crate) use pcm::threaded;
 
 /// `AwShotFx.MAX_VOICES`, `CASING_GAP_MSEC` and `AwShotLayers.OWN_LIFT_DB`.
 const MAX_VOICES: i64 = 6;

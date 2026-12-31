@@ -267,7 +267,7 @@ impl GSSimShotCrowd {
     /// [param light_ok] is asked last before a flash light is lit. Idle quads over the last [param trim_secs]' need are
     /// freed; 0 keeps them.
     #[func]
-    fn set_looks(
+    pub(crate) fn set_looks(
         &mut self,
         host: Gd<Node>,
         quad: Gd<Mesh>,
@@ -293,7 +293,7 @@ impl GSSimShotCrowd {
     /// answers a recording's decoded copy, which plays [param headroom_db] louder.
     #[cfg(feature = "audio")]
     #[func]
-    fn set_impacts(
+    pub(crate) fn set_impacts(
         &mut self,
         variants: Callable,
         lookup: Callable,
@@ -308,7 +308,7 @@ impl GSSimShotCrowd {
     /// Builds idle quads up to [param quads] of each look and flash lights up to [param lights], so a crowd's first shots
     /// create nothing.
     #[func]
-    fn warm(&mut self, quads: i64, lights: i64) {
+    pub(crate) fn warm(&mut self, quads: i64, lights: i64) {
         crate::calls::hit("GSSimShotCrowd.warm");
         for look in ALL_LOOKS {
             let index = look as usize;
@@ -783,7 +783,7 @@ impl GSSimShotCrowd {
                 return;
             }
         }
-        if self.light_ok.is_valid() && !self.light_ok.call(&[]).booleanize() {
+        if self.light_ok.is_valid() && !crate::gs_fx::lights::stock_light(&self.light_ok) {
             return;
         }
         let energy = 1.4 * size * look[0] / look[1].max(0.01) * rules.light_scale;

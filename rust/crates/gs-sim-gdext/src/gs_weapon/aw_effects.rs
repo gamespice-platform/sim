@@ -1,5 +1,6 @@
 //! Shared viewport effects, with a local node when the active pool serves another viewport.
 use super::rig_hooks::GSSimRigHooks;
+mod assets;
 use crate::stock::Stock;
 use godot::classes::{Object, Script};
 use godot::prelude::*;
@@ -127,6 +128,13 @@ fn make_crowd(fx: &Fx) -> Option<Gd<Node>> {
             pool.get("shared_lights").to::<i64>(),
         )
     });
+    #[cfg(feature = "present")]
+    if HOST.extends(&node) && HOST.own(&node) == 0 {
+        dress(&node, fx, trim, quads, lights);
+    } else {
+        node.call("dress", &vslice![fx, trim, quads, lights]);
+    }
+    #[cfg(not(feature = "present"))]
     node.call("dress", &vslice![fx, trim, quads, lights]);
     if pool.is_some() {
         host.set("_shot_crowd", &node.to_variant());
@@ -300,5 +308,68 @@ impl GSSimRigHooks {
         shader: Option<Gd<godot::classes::Shader>>,
     ) -> Option<Gd<godot::classes::Shader>> {
         over(shader?)
+    }
+}
+
+static HOST: Stock = Stock::new("aw_shot_crowd.gd", &["dress"]);
+#[cfg(feature = "present")]
+fn dress(node: &Gd<Node>, fx: &Fx, trim: f64, quads: i64, lights: i64) {
+    use crate::shot_crowd::GSSimShotCrowd;
+    let Ok(mut crowd) = node.get("_crowd").try_to::<Gd<GSSimShotCrowd>>() else {
+        return;
+    };
+    let (Ok(quad), Ok(streak)) = (
+        assets::get("_quad").try_to(),
+        assets::get("_streak").try_to(),
+    ) else {
+        return;
+    };
+    let Some(budget) =
+        godot::tools::try_load::<Script>("res://addons/gs_fx/runtime/gs_fx_light_budget.gd").ok()
+    else {
+        return;
+    };
+    let light = budget.callable("try_take").bind(&vslice![0.06f64]);
+    let mut crowd = crowd.bind_mut();
+    crowd.set_looks(node.clone(), quad, streak, assets::looks(), light, trim);
+    crowd.warm(quads, lights);
+    let Ok(rules) = fx.get("rules").try_to::<Obj>() else {
+        return;
+    };
+    let pcm = godot::tools::try_load::<Script>("res://addons/gs_audio/sink/gs_audio_pcm.gd").ok();
+    let slow = pcm.is_none() || !crate::shot_play::threaded();
+    crowd.set_limits(
+        rules,
+        PackedFloat64Array::from(&[48., 32., 6., if slow { 1. } else { 0. }][..]),
+    );
+    #[cfg(feature = "audio")]
+    if let Some(host) = node.get_script()
+        && let Some(audio) = fx.get_script()
+    {
+        let lookup =
+            godot::tools::try_load::<Script>("res://addons/gs_audio/core/gs_audio_stock.gd")
+                .map_or_else(
+                    |_| Callable::invalid(),
+                    |script| script.callable("surface_of"),
+                );
+        let head = pcm.map_or(0., |s| {
+            s.get_script_constant_map()
+                .get("HEADROOM_DB")
+                .map_or(0., |v| v.to())
+        });
+        crowd.set_impacts(
+            host.callable("_load_impact_takes"),
+            lookup,
+            audio.callable("_pcm_of"),
+            head,
+        );
+    }
+}
+#[cfg(feature = "present")]
+#[godot_api(secondary)]
+impl GSSimRigHooks {
+    #[func]
+    fn aw_dress_crowd(node: Gd<Node>, fx: Fx, trim: f64, quads: i64, lights: i64) {
+        dress(&node, &fx, trim, quads, lights)
     }
 }
