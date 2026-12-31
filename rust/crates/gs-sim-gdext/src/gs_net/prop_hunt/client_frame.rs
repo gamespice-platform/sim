@@ -2,6 +2,7 @@
 //! then send every due tick and step the view weapon once.
 use super::{BRIDGE, Obj, flag, num, obj, whole};
 use crate::stock::Stock;
+mod effects;
 mod weapon;
 use godot::classes::{Engine, INode, Node, Node3D};
 use godot::prelude::*;
@@ -261,7 +262,7 @@ fn camera(host: &mut Obj, delta: f64) {
         weapon::aim(host);
     }
     if super::camera::drive(host) {
-        host.call("_present_effects", &[delta.to_variant()]);
+        effects::present(host, delta);
         return;
     }
     let Some(controller) = obj(&player, "controller") else {
@@ -331,7 +332,7 @@ fn camera(host: &mut Obj, delta: f64) {
             &[show.to_variant(), speed.to_variant(), delta.to_variant()],
         );
     }
-    host.call("_present_effects", &[delta.to_variant()]);
+    effects::present(host, delta);
 }
 #[godot_api]
 impl INode for GSSimPhClient {
@@ -354,7 +355,7 @@ impl INode for GSSimPhClient {
             touch.call("sync", &[blocked.to_variant(), hunter.to_variant()]);
         }
         present(&mut host, delta);
-        host.call("_present_hide", &[]);
+        effects::countdown(&mut host);
         host.call("_killcam_frame", &[]);
         if let (Some(mut ambient), Some(camera), Some(mut physics)) = (
             obj(&host, "audio").and_then(|audio| obj(&audio, "ambient")),
@@ -367,14 +368,12 @@ impl INode for GSSimPhClient {
                 "mask_of",
                 &[Array::from(&[StringName::from("world")][..]).to_variant()],
             );
-            ambient.call(
-                "follow_roof",
-                &[
-                    delta.to_variant(),
-                    camera.get_global_position().to_variant(),
-                    world.get_direct_space_state().to_variant(),
-                    mask,
-                ],
+            crate::audio_ear::follow_roof(
+                &ambient,
+                delta,
+                camera.get_global_position(),
+                &world.get_direct_space_state(),
+                mask.to(),
             );
         }
         camera(&mut host, delta);
