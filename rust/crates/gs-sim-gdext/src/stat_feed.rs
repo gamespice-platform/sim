@@ -46,16 +46,11 @@ names!(K {
     is_bot,
     _key,
     _open,
-    schema,
-    has,
     refused,
     record_later,
-    apply_pending,
     log_events,
     _tally,
     sim,
-    slot_of,
-    kind_of,
 });
 
 thread_local! {
@@ -247,38 +242,45 @@ impl Filing {
         self.host
             .call(&k(|k| k._open.clone()), &[key.clone(), self.id.clone()]);
         let tag = cell.tag().to_variant();
-        let filed = self.tracker.call(
-            &k(|k| k.record_later.clone()),
-            &[
-                key.clone(),
-                stat.to_variant(),
-                value.to_variant(),
-                cell.dims().to_variant(),
-                tag.clone(),
-            ],
-        );
-        self.keep(cell, stat, &key, tag);
+        let dims = cell.dims();
+        let filed = crate::stat_tally::tracker::later(
+            &mut self.tracker,
+            &self.who.key,
+            stat,
+            value,
+            &dims,
+            &tag.stringify(),
+        )
+        .unwrap_or_else(|| {
+            self.tracker
+                .call(
+                    &k(|k| k.record_later.clone()),
+                    vslice![key, stat, value, dims, tag],
+                )
+                .booleanize()
+        });
+        self.keep(cell, stat, tag);
         self.owe();
-        filed.booleanize()
+        filed
     }
 
     /// Remembers the tally's handles, unless the tracker holds nothing back (or not this counter).
-    fn keep(&mut self, cell: &Cell, stat: &StringName, key: &Variant, tag: Variant) {
+    fn keep(&mut self, cell: &Cell, stat: &StringName, tag: Variant) {
         self.who.slot = -1;
         let (tally, logs) = k(|k| (k._tally.clone(), k.log_events.clone()));
         if self.tracker.get(&logs).booleanize() {
             return;
         }
-        let Some(mut held) = object(&self.tracker.get(&tally)) else {
+        let Some(held) = object(&self.tracker.get(&tally)) else {
             return;
         };
-        let (sim, slot_of, kind_of) = k(|k| (k.sim.clone(), k.slot_of.clone(), k.kind_of.clone()));
+        let sim = k(|k| k.sim.clone());
         let Ok(sums) = held.get(&sim).try_to::<Gd<GSSimStatTally>>() else {
             return;
         };
-        let handle = |v: Variant| v.try_to::<i64>().unwrap_or(-1);
-        self.who.slot = handle(held.call(&slot_of, std::slice::from_ref(key)));
-        let kind = handle(held.call(&kind_of, &[stat.to_variant(), tag]));
+        let (slot, kind) =
+            crate::stat_tally::tracker::handles(&held, &self.who.key, stat, &tag.stringify());
+        self.who.slot = slot;
         let mut feed = self.this.bind_mut();
         feed.tally = Some(sums);
         if kind >= 0 {
@@ -419,10 +421,8 @@ impl GSSimStatFeed {
     fn file_outcome(this: &Gd<Self>, shooter: &Variant, by: &StringName, hit: bool) -> bool {
         if !this.bind().shots {
             let tracker = this.bind().host().as_ref().and_then(tracker_of);
-            let schema = tracker.and_then(|t| object(&t.get(&k(|k| k.schema.clone()))));
-            let declared = schema.is_some_and(|mut schema| {
-                let (has, shots) = k(|k| (k.has.clone(), k.shots.to_variant()));
-                schema.call(&has, &[shots]).booleanize()
+            let declared = tracker.is_some_and(|tracker| {
+                crate::stat_tally::tracker::declared(&tracker, &k(|k| k.shots.clone()))
             });
             if !declared {
                 return false;
@@ -651,7 +651,7 @@ impl GSSimStatFeed {
         this.clone().bind_mut().owed = false;
         let host = this.bind().host();
         if let Some(mut tracker) = host.as_ref().and_then(tracker_of) {
-            tracker.call(&k(|k| k.apply_pending.clone()), &[]);
+            crate::stat_tally::tracker::announce(&mut tracker);
         }
     }
 

@@ -2,6 +2,7 @@
 //! and cells once and pushes one call per reading; the totals come back changed-only per tick, or whole on a settle.
 
 use godot::prelude::*;
+pub(crate) mod tracker;
 use gs_sim_rank::stat_tally::{Fresh, Limit, Offer, Tally};
 
 /// `GSStatsDef.ValueType`: a whole number, a length of time.

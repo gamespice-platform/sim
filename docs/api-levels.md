@@ -1071,3 +1071,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1066 | Decode arena packets and register requests and movement rows through Rust. |
 | 1067 | Resolve vehicle gunfire, shell launches and wreck casualties in Rust. |
 | 1068 | Apply round protection, freeze modifiers and trace bindings directly in Rust. |
+| 1069 | Settle counter receipts, session holds, schema and tracker signals natively. |
