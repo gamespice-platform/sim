@@ -5,6 +5,8 @@ use godot::classes::{Camera3D, Engine, INode, Input, InputMap, Node, Time};
 use godot::global::Key;
 #[path = "gs_net/game_runtime/pointer.rs"]
 mod pointer;
+#[cfg(feature="audio")]
+mod slides;
 use godot::prelude::*;
 
 use crate::game_fit::GSSimScreenFit;
@@ -636,6 +638,9 @@ impl GSSimGameFrame {
             if let Some(now) = asked(&node, hook).and_then(|now| held(&now))
                 && obj(&node, bound).as_ref() != Some(&now)
             {
+                #[cfg(feature="audio")]
+                slides::bind(&mut node,now,bind=="_bind_link");
+                #[cfg(not(feature="audio"))]
                 node.call(bind, &[now.to_variant()]);
             }
         }
@@ -648,6 +653,9 @@ impl GSSimGameFrame {
             || obj(&node, "_kept_slide").as_ref() != Some(&slide)
             || obj(&node, "_kept_surf") != obj(&node, "surf")
         {
+            #[cfg(feature="audio")]
+            slides::keep(&mut node,&mut slide);
+            #[cfg(not(feature="audio"))]
             node.call("_keep_followed", &[]);
         }
     }

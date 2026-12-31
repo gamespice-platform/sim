@@ -302,7 +302,9 @@ impl Inner {
             && let Some(slides) = alive::<Object>(client, &k.platform)
                 .and_then(|p| alive::<Object>(&p, &k.slide_sounds))
         {
-            steps.set(&k.surf_rules, &slides.get(&k.surf_rules));
+            if steps.get(&k.surf_rules) != slides.get(&k.surf_rules) {
+                steps.set(&k.surf_rules, &slides.get(&k.surf_rules));
+            }
         }
         let started = usec();
         if let (Some(steps), Some(game)) = (steps, game) {

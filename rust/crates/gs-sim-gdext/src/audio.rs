@@ -196,7 +196,7 @@ pub struct GSSimAudioSteps {
     /// How a ground hit is named (see `ground_names`).
     pub(crate) ground: GroundNames,
     /// `Some` once `slide_voices` was called: the surface of a script that never asks the ground (a surf loop), or empty.
-    fixed: Option<StringName>,
+    pub(crate) fixed: Option<StringName>,
     /// The audio manager the bound voices came from.
     manager: Option<Gd<Object>>,
     /// What the steps remember between ticks: footprints and each body's gear beat.
@@ -225,6 +225,7 @@ pub(crate) struct SlideBody {
     last: Vec3,
     pub(crate) on: bool,
     sliding: Option<Callable>,
+    state: Option<Gd<Object>>,
     /// Its `sliding` is the stock `GSAudioSurf._is_surfer`: asked of the surf probe here.
     surfer: bool,
     voice: Option<SlideVoice>,
@@ -358,7 +359,7 @@ impl GSSimAudioSteps {
 
     /// The packed pass's states, `STEP_STRIDE` values per body in the loaded order (dropped bodies gone).
     #[func]
-    fn steps_state(&self) -> PackedFloat64Array {
+    pub(crate) fn steps_state(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimAudioSteps.steps_state");
         let mut out = Vec::with_capacity(self.steps.len() * STEP_STRIDE);
         for b in &self.steps {
@@ -390,7 +391,7 @@ impl GSSimAudioSteps {
 
     /// The loaded bodies' water states, coded as `splash_load` takes them.
     #[func]
-    fn splash_state(&self) -> PackedByteArray {
+    pub(crate) fn splash_state(&self) -> PackedByteArray {
         crate::calls::hit("GSSimAudioSteps.splash_state");
         let out: Vec<u8> = self
             .steps
@@ -630,6 +631,14 @@ impl GSSimAudioSteps {
         for (i, key) in bodies.iter_shared().enumerate() {
             let node = key.try_to::<Gd<Node3D>>().ok();
             let rid = node.as_ref().and_then(rid_of);
+            let ask = sliding.get(i).and_then(|v| v.try_to::<Callable>().ok());
+            static STATE: crate::stock::Stock =
+                crate::stock::Stock::new("gs_fps_state.gd", &["is_sliding"]);
+            let state = ask
+                .as_ref()
+                .filter(|c| c.method_name().is_some_and(|name| name == "is_sliding"))
+                .and_then(Callable::object)
+                .filter(|state| STATE.extends(state) && STATE.own(state) == 0);
             self.slides.push(SlideBody {
                 node,
                 rid,
@@ -639,7 +648,8 @@ impl GSSimAudioSteps {
                     .map(v3)
                     .unwrap_or(Vec3::new(0.0, 0.0, 0.0)),
                 on: on.get(i).is_some_and(|&b| b != 0),
-                sliding: sliding.get(i).and_then(|v| v.try_to::<Callable>().ok()),
+                sliding: ask,
+                state,
                 surfer: surfer.get(i).is_some_and(|&b| b != 0),
                 voice: None,
                 refused: 0,
@@ -925,6 +935,13 @@ impl GSSimAudioSteps {
                                 )
                             },
                         ),
+                        _ if b.state.is_some() => b.state.as_ref().map(|state| {
+                            state
+                                .get("_f")
+                                .to::<PackedFloat64Array>()
+                                .get(17)
+                                .is_some_and(|v| v >= 0.)
+                        }),
                         _ => b.sliding.as_ref().map(|c| c.callv(no_args).booleanize()),
                     };
                     match asked {

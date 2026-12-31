@@ -1,4 +1,5 @@
 //! Native engine entry points for ambience, positional body sounds and speech.
+pub(crate) mod follow;
 use crate::{
     ambience::GSSimAmbience,
     audio::GSSimAudioSteps,
@@ -160,8 +161,8 @@ fn slides(owner: &mut Gd<Node>, native: &mut Gd<GSSimAudioSteps>, bodies: &mut V
             if SLIDE.own(owner) & 2 != 0 {
                 owner.call("_drop_freed", std::slice::from_ref(&key));
             } else {
-                let row = bodies.at(&key).to::<VarDictionary>();
-                if let Some(handle) = row.get("handle").and_then(|v| v.try_to::<i64>().ok())
+                let row = bodies.at(&key);
+                if let Ok(handle) = row.call("get", vslice!["handle", 0i64]).try_to::<i64>()
                     && handle != 0
                     && let Some(mut audio) = obj(&owner.clone().upcast(), "manager")
                 {
@@ -171,8 +172,8 @@ fn slides(owner: &mut Gd<Node>, native: &mut Gd<GSSimAudioSteps>, bodies: &mut V
             }
             continue;
         };
-        let row = bodies.at(&key).to::<VarDictionary>();
-        let probe = row.at("sliding");
+        let row = bodies.at(&key);
+        let probe = row.call("get", vslice!["sliding"]);
         let surfer = if scripted {
             owner
                 .call("_native_surfer", vslice![body, probe])
@@ -184,8 +185,8 @@ fn slides(owner: &mut Gd<Node>, native: &mut Gd<GSSimAudioSteps>, bodies: &mut V
             false
         };
         keys.push(&key);
-        last.push(row.at("last").to::<Vector3>());
-        on.push(u8::from(row.get("on").is_some_and(|v| v.booleanize())));
+        last.push(row.call("get", vslice!["last"]).to::<Vector3>());
+        on.push(u8::from(row.call("get", vslice!["on", false]).booleanize()));
         sliding.push(&probe);
         surfers.push(u8::from(surfer));
     }
@@ -199,6 +200,21 @@ fn slides(owner: &mut Gd<Node>, native: &mut Gd<GSSimAudioSteps>, bodies: &mut V
 #[class(base=Node,init)]
 pub struct GSSimBodyAudioNode {
     base: Base<Node>,
+    #[var(set=set_surf_rules)]
+    surf_rules: Option<Gd<RefCounted>>,
+}
+#[godot_api]
+impl GSSimBodyAudioNode {
+    #[func]
+    fn set_surf_rules(&mut self, rules: Option<Gd<RefCounted>>) {
+        if self.surf_rules == rules {
+            return;
+        }
+        self.surf_rules = rules.clone();
+        let mut owner = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        follow::update_surf(&mut owner, rules.map(Gd::upcast::<Object>));
+    }
 }
 #[godot_api]
 impl INode for GSSimBodyAudioNode {

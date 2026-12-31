@@ -18,6 +18,7 @@ pub struct GroundNames {
     fresh: bool,
     metas: Vec<StringName>,
     lookup: Option<Callable>,
+    stock: bool,
     fallback: String,
     memo: HashMap<String, StringName>,
     collider: Variant,
@@ -34,6 +35,7 @@ impl GroundNames {
             fresh: false,
             metas: Vec::new(),
             lookup: None,
+            stock: false,
             fallback: String::new(),
             memo: HashMap::new(),
             collider: GString::from("collider").to_variant(),
@@ -43,7 +45,14 @@ impl GroundNames {
         }
     }
 
+    pub(crate) fn set_stock(&mut self, owner: Gd<Object>) {
+        self.lookup = None;
+        self.stock = true;
+        self.owner = Some(owner);
+        self.fresh = false;
+    }
     pub fn set(&mut self, owner: Gd<Object>, lookup: Callable) {
+        self.stock = false;
         self.lookup = lookup.is_valid().then_some(lookup);
         self.owner = Some(owner);
         self.fresh = false;
@@ -51,13 +60,14 @@ impl GroundNames {
 
     /// For a caller with no script to read settings from: only `metas` name a node, and nothing is the default.
     pub fn set_lookup(&mut self, lookup: Callable, metas: Vec<StringName>) {
+        self.stock = false;
         self.lookup = lookup.is_valid().then_some(lookup);
         self.metas = metas;
     }
 
     /// Whether the script handed over how a name is read.
     pub fn ready(&self) -> bool {
-        self.lookup.is_some()
+        self.stock || self.lookup.is_some()
     }
 
     /// The script this tick belongs to, while it lives.
@@ -91,6 +101,14 @@ impl GroundNames {
     fn name(&mut self, raw: String) -> StringName {
         if let Some(known) = self.memo.get(&raw) {
             return known.clone();
+        }
+        if self.stock {
+            let named = crate::audio_passes::stock::surface(&raw);
+            if self.memo.len() >= MEMO_CAP {
+                self.memo.clear();
+            }
+            self.memo.insert(raw, named.clone());
+            return named;
         }
         let Some(lookup) = &self.lookup else {
             return StringName::default();

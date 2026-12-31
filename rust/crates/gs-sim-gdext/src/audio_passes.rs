@@ -2,7 +2,7 @@
 //! `steps_pass` `GSAudioFootsteps`'. Each reads its settings from the node by name and calls the script only for what
 //! happened: a loop to start, move to another surface or stop, a dropped body, a step an override plays.
 
-mod slide;
+pub(crate) mod slide;
 pub(crate) mod stock;
 use crate::audio::{GSSimAudioSteps, SLIDE_ROW};
 use crate::audio_desk::GSSimAudioDesk;
@@ -67,7 +67,7 @@ impl GSSimAudioSteps {
     /// What the slide loops are asked with: the surf `rules` (null for a scrape) and their probe (null: each body's
     /// callable is asked), and whose curve shapes them (0 the script's `_shape`, 1 the slide's numbers, 2 the rules').
     #[func]
-    fn slide_setup(&mut self, rules: Option<Gd<Object>>, probe: Variant, curve: i64) {
+    pub(crate) fn slide_setup(&mut self, rules: Option<Gd<Object>>, probe: Variant, curve: i64) {
         crate::calls::hit("GSSimAudioSteps.slide_setup");
         self.passes.slide_surf = Surf { rules, ask: probe };
         self.passes.curve = curve;
@@ -75,7 +75,7 @@ impl GSSimAudioSteps {
 
     /// The surf rules that silence steps (null: none), and their probe or a `Callable(body) -> bool`.
     #[func]
-    fn steps_setup(&mut self, rules: Option<Gd<Object>>, ask: Variant) {
+    pub(crate) fn steps_setup(&mut self, rules: Option<Gd<Object>>, ask: Variant) {
         crate::calls::hit("GSSimAudioSteps.steps_setup");
         self.passes.step_surf = Surf { rules, ask };
     }

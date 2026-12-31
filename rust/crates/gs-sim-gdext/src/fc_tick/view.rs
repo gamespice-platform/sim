@@ -27,6 +27,9 @@ impl GSSimFcClientFrame {
         let Some(mut steps) = object(&presentation, "steps") else {
             return;
         };
+        #[cfg(feature = "audio")]
+        crate::audio_nodes::follow::walkers(&mut steps, &bodies);
+        #[cfg(not(feature = "audio"))]
         steps.call("keep", &[bodies.to_variant()]);
         if PRESENTATION.own(&presentation) & HEAR == 0 {
             let body = object(&presentation, "_camera_player");

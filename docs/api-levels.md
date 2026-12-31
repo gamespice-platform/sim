@@ -935,3 +935,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 930 | Route local damage, wall jumps, flinch and death feedback in Rust. |
 | 931 | Activate and expire Zombie Zone box effects and audio in Rust. |
 | 932 | Resolve moderation, voice mutes, admission and shared cache in Rust. |
+| 933 | Keep player footsteps, slide probes, surf bindings and controller changes in Rust. |

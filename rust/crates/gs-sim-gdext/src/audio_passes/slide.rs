@@ -83,7 +83,7 @@ pub(super) fn reach(owner: &mut Gd<Node>, manager: Option<&Obj>) -> f64 {
     }
 }
 
-pub(super) fn release(this: &Gd<GSSimAudioSteps>, owner: &mut Gd<Node>) {
+pub(crate) fn release(this: &Gd<GSSimAudioSteps>, owner: &mut Gd<Node>) {
     if !flag(owner, "_native_owns") {
         return;
     }
@@ -309,5 +309,15 @@ impl crate::audio_nodes::GSSimBodyAudioNode {
         if let Some(st) = owner.get("_bodies").to::<VarDictionary>().get(&key) {
             stopped(&mut owner, &key, &st, 0);
         }
+    }
+}
+
+pub(crate) fn stop_body(owner: &mut Obj, body: Gd<Node3D>) {
+    let key = body.to_variant();
+    if let Some(row) = owner.get("_bodies").to::<VarDictionary>().get(&key)
+        && let Ok(mut node) = owner.clone().try_cast::<Node>()
+    {
+        let custom = hooks(&node);
+        stopped(&mut node, &key, &row, custom);
     }
 }
