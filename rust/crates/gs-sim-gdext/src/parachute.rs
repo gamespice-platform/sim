@@ -1,5 +1,5 @@
 //! A game's parachute off the motor's own tick: opening the canopy, the wearer's hand rule ([`gs_sim_motor::chute`],
-//! also applied by the roster turns) and the client's canopies. The game's script is the specification and the fallback.
+//! also applied by the roster turns) and the client's canopies.
 //!
 //! A wearer carries `chute_worn` and `chute`; the chute carries `native_rule` (empty: its script is a subclass, so
 //! everything here leaves it alone), `held_before` and `mode_id`.
@@ -7,6 +7,7 @@
 use godot::prelude::*;
 use gs_sim_motor::chute::{self, HandRule, Hands};
 
+use crate::player_controller::queries::GSSimBodyQueries;
 use crate::roster_tick::{AIR, field, is, put};
 
 /// `GSFpsCommand.BUTTON_JUMP`.
@@ -132,9 +133,6 @@ struct ViewNames {
     brake: StringName,
     deploy_speed: StringName,
     deploy_height: StringName,
-    probe: StringName,
-    hit: StringName,
-    set_mode: StringName,
     slot: StringName,
     view: StringName,
     view_now: StringName,
@@ -157,9 +155,6 @@ impl Default for ViewNames {
             brake: "brake".into(),
             deploy_speed: "deploy_speed".into(),
             deploy_height: "deploy_height".into(),
-            probe: "probe".into(),
-            hit: "hit".into(),
-            set_mode: "set_mode".into(),
             slot: "slot".into(),
             view: "view".into(),
             view_now: "view_now".into(),
@@ -174,6 +169,8 @@ impl Default for ViewNames {
 pub struct GSSimParachute {
     k: Chute,
     v: ViewNames,
+    #[init(val = GSSimBodyQueries::new_gd())]
+    queries: Gd<GSSimBodyQueries>,
 }
 
 impl GSSimParachute {
@@ -203,18 +200,11 @@ impl GSSimParachute {
             field(worn, &v.deploy_height)?,
         );
         let from: Vector3 = field(state, &v.position)?;
-        let below = motor.call(
-            &v.probe,
-            &[
-                state.to_variant(),
-                from.to_variant(),
-                (Vector3::DOWN * room as f32).to_variant(),
-            ],
-        );
-        if field::<bool>(&below.try_to::<Gd<Object>>().ok()?, &v.hit)? {
+        let queries = self.queries.bind();
+        if queries.blocked(motor, state, from, Vector3::DOWN * room as f32) {
             return None;
         }
-        motor.call(&v.set_mode, &[state.to_variant(), mode_id.to_variant()]);
+        queries.set_mode(motor, &mut state.clone(), mode_id);
         Some(())
     }
 }
@@ -335,11 +325,12 @@ impl GSSimParachute {
     ) {
         crate::calls::hit("GSSimParachute.fly");
         let (k, v) = (&self.k, &self.v);
+        let queries = self.queries.bind();
         let number = |name: &str| chute.get(name).try_to::<f64>().unwrap_or_default();
         let buttons = field::<i64>(&command, &v.buttons).unwrap_or_default();
         if chute.get("require_hold").booleanize() && buttons & BUTTON_JUMP == 0 {
-            motor.call(&v.set_mode, &[state.to_variant(), AIR.to_variant()]);
-            motor.call("move_and_slide", &[state.to_variant(), delta.to_variant()]);
+            queries.set_mode(&mut motor, &mut state, AIR);
+            queries.slide(&mut motor, &state, delta);
             return;
         }
         let yaw = field::<f64>(&state, &v.yaw)
@@ -362,9 +353,9 @@ impl GSSimParachute {
             &v.velocity,
             &Vector3::new(flat.x, sink as f32, flat.z).to_variant(),
         );
-        motor.call("move_and_slide", &[state.to_variant(), delta.to_variant()]);
+        queries.slide(&mut motor, &state, delta);
         if field::<Vector3>(&state, &v.velocity).is_some_and(|moved| moved.y <= 0.0) {
-            motor.call("categorise_ground", &[state.to_variant()]);
+            queries.ground(&mut motor, &state);
             if !crate::script_answers::stance(&state).grounded {
                 state.set(&k.mode, &chute.get(&k.mode_id));
             }

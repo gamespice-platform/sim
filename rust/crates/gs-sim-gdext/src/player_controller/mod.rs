@@ -18,7 +18,7 @@ pub(crate) mod intent;
 #[cfg(feature = "volumes")]
 mod nodes;
 #[cfg(feature = "motor")]
-mod queries;
+pub(crate) mod queries;
 pub(crate) mod sampler;
 #[cfg(feature = "motor")]
 pub(crate) mod step;

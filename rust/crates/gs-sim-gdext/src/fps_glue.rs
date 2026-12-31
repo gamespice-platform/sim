@@ -300,7 +300,7 @@ impl GSSimFpsSettle {
     /// `GSFpsMotor.categorise_ground`: the body's native tick at the state's own spot, applied
     /// and its ground surface settled through the motor's methods.
     #[func]
-    fn categorise(&self, mut motor: Gd<Object>, mut state: Gd<Object>) {
+    pub(crate) fn categorise(&self, mut motor: Gd<Object>, mut state: Gd<Object>) {
         crate::calls::hit("GSSimFpsSettle.categorise");
         /// `GSFpsState.Mode.NOCLIP`.
         const NOCLIP: i64 = 2;

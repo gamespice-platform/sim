@@ -4,6 +4,7 @@
 
 use std::cell::{OnceCell, RefCell};
 
+use godot::builtin::AnyDictionary;
 use godot::classes::{ResourceLoader, Script, Time};
 use godot::prelude::*;
 use gs_sim_motor::slide::{Aabb, nearest_hull};
@@ -12,6 +13,7 @@ use super::bodies::{self, Kind, Obj};
 use crate::fps_rows::{height, slope, value};
 use crate::motor::{mv, packed};
 use crate::names::{held, names, read, write};
+use crate::stock::Stock;
 
 names!(Keys {
     inner,
@@ -51,6 +53,12 @@ names!(Keys {
 
 /// A long probe's margin, as a share of its length (`GSFpsMotor.SWEEP_TOLERANCE`).
 const SWEEP_TOLERANCE: f64 = 0.02;
+
+static MOTOR: Stock = Stock::new(
+    "gs_fps_motor.gd",
+    &["probe", "move_and_slide", "set_mode", "categorise_ground"],
+);
+static MODE: Stock = Stock::new("gs_fps_move_mode.gd", &["_enter", "_exit"]);
 
 /// The hull boxes of the sweep in progress, kept for their room.
 #[derive(Default)]
@@ -96,6 +104,106 @@ fn bump(of: &mut Obj, name: &StringName, by: i64) {
 }
 
 impl GSSimBodyQueries {
+    /// What `state`'s capsule meets on its way from `feet` along `motion`, in the layout [`packed`] writes; empty for
+    /// nothing.
+    fn probed(
+        &self,
+        motor: &Obj,
+        state: &Obj,
+        feet: Vector3,
+        motion: Vector3,
+    ) -> PackedFloat64Array {
+        let k = &self.keys;
+        let length = f64::from(motion.length());
+        let (Some(t), Some(mut body)) = (
+            held::<Object>(motor, &k.tunables),
+            held::<Object>(motor, &k.body),
+        ) else {
+            return PackedFloat64Array::new();
+        };
+        if length <= 0.0 {
+            return PackedFloat64Array::new();
+        }
+        let height = height(motor, state);
+        // Proportional to the sweep, never less than the skin: a fixed margin fits a short slide step and is far too small
+        // for a long probe.
+        let margin = value(&t, "skin_width").max(length * SWEEP_TOLERANCE);
+        let c = Capsule {
+            at: centre(feet, height),
+            height,
+            radius: value(&t, "radius"),
+        };
+        let along = motion + motion / length as f32 * margin as f32;
+        let mut a = self.sweep_at(&mut body, false, c, along);
+        if let Some(fraction) = a.as_mut_slice().first_mut() {
+            *fraction = (*fraction * (length + margin) - margin).clamp(0.0, length) / length;
+        }
+        a
+    }
+
+    /// Whether [`Self::probed`] meets anything; a motor with its own `probe` is asked.
+    pub(crate) fn blocked(
+        &self,
+        motor: &mut Obj,
+        state: &Obj,
+        feet: Vector3,
+        motion: Vector3,
+    ) -> bool {
+        if MOTOR.extends(motor) && MOTOR.own(motor) & 1 == 0 {
+            return self.probed(motor, state, feet, motion).len() >= 10;
+        }
+        motor
+            .call(
+                "probe",
+                &[state.to_variant(), feet.to_variant(), motion.to_variant()],
+            )
+            .try_to::<Obj>()
+            .is_ok_and(|hit| hit.get(&self.keys.hit).booleanize())
+    }
+
+    /// `move_and_slide` without the stairs; a motor with its own is asked.
+    pub(crate) fn slide(&self, motor: &mut Obj, state: &Obj, delta: f64) {
+        if MOTOR.extends(motor) && MOTOR.own(motor) & 2 == 0 {
+            self.move_and_slide(motor.clone(), state.clone(), delta, false);
+        } else {
+            motor.call("move_and_slide", &[state.to_variant(), delta.to_variant()]);
+        }
+    }
+
+    /// `GSFpsMotor.set_mode`; a motor with its own is asked, and so is a mode with its own `_enter` or `_exit`.
+    pub(crate) fn set_mode(&self, motor: &mut Obj, state: &mut Obj, id: i64) {
+        if !MOTOR.extends(motor) || MOTOR.own(motor) & 4 != 0 {
+            motor.call("set_mode", &[state.to_variant(), id.to_variant()]);
+            return;
+        }
+        let now = state.get("mode").try_to::<i64>().unwrap_or_default();
+        if now == id {
+            return;
+        }
+        let modes = motor.get("_modes").try_to::<AnyDictionary>().ok();
+        let mode = |id: i64| modes.as_ref()?.get(id)?.try_to::<Obj>().ok();
+        if let Some(mut leaving) = mode(now)
+            && (!MODE.extends(&leaving) || MODE.own(&leaving) & 2 != 0)
+        {
+            leaving.call("_exit", &[state.to_variant(), motor.to_variant()]);
+        }
+        state.set("mode", &id.to_variant());
+        if let Some(mut entering) = mode(id)
+            && (!MODE.extends(&entering) || MODE.own(&entering) & 1 != 0)
+        {
+            entering.call("_enter", &[state.to_variant(), motor.to_variant()]);
+        }
+    }
+
+    /// `GSFpsMotor.categorise_ground`; a motor with its own is asked.
+    pub(crate) fn ground(&self, motor: &mut Obj, state: &Obj) {
+        if MOTOR.extends(motor) && MOTOR.own(motor) & 8 == 0 {
+            crate::fps_glue::GSSimFpsSettle {}.categorise(motor.clone(), state.clone());
+        } else {
+            motor.call("categorise_ground", &[state.to_variant()]);
+        }
+    }
+
     /// When the query started; 0 while nothing is profiled.
     fn since(&self) -> i64 {
         let costs = self.costs.get_or_init(|| {
@@ -450,7 +558,7 @@ impl GSSimBodyQueries {
 
     /// `GSFpsMotor.move_and_slide`: moves `state` along its velocity for `delta`.
     #[func]
-    fn move_and_slide(&self, mut motor: Obj, mut state: Obj, delta: f64, step: bool) {
+    pub(crate) fn move_and_slide(&self, mut motor: Obj, mut state: Obj, delta: f64, step: bool) {
         crate::calls::hit("GSSimBodyQueries.move_and_slide");
         let k = &self.keys;
         let velocity: Vector3 = read(&state, &k.velocity);
@@ -503,31 +611,7 @@ impl GSSimBodyQueries {
     #[func]
     fn probe(&self, motor: Obj, hit: Obj, state: Obj, feet: Vector3, motion: Vector3) -> Obj {
         crate::calls::hit("GSSimBodyQueries.probe");
-        let k = &self.keys;
-        let length = f64::from(motion.length());
-        let (Some(t), Some(mut body)) = (
-            held::<Object>(&motor, &k.tunables),
-            held::<Object>(&motor, &k.body),
-        ) else {
-            return hit;
-        };
-        if length <= 0.0 {
-            return hit;
-        }
-        let height = height(&motor, &state);
-        // Proportional to the sweep, never less than the skin: a fixed margin fits a short slide step and is far too small
-        // for a long probe.
-        let margin = value(&t, "skin_width").max(length * SWEEP_TOLERANCE);
-        let c = Capsule {
-            at: centre(feet, height),
-            height,
-            radius: value(&t, "radius"),
-        };
-        let along = motion + motion / length as f32 * margin as f32;
-        let mut a = self.sweep_at(&mut body, false, c, along);
-        if let Some(fraction) = a.as_mut_slice().first_mut() {
-            *fraction = (*fraction * (length + margin) - margin).clamp(0.0, length) / length;
-        }
+        let a = self.probed(&motor, &state, feet, motion);
         self.fill(hit, &a)
     }
 
