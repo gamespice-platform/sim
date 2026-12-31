@@ -536,3 +536,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 531 | Drive Zombie Zone weapons, carry modifiers and ballistics from native rows. |
 | 532 | Drive Zombie Zone crowd, corpses, flying entities and fades from native world frames. |
 | 533 | Run Zombie Zone server entry, seat pulls and mirror updates through shared transport. |
+| 534 | Use native Zombie Zone seat pulls and server command dispatch. |

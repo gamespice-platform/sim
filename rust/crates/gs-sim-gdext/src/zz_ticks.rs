@@ -238,6 +238,18 @@ fn ticked(bridge: &mut Obj, tick: i64, seat_wire: &mut Obj, toy: &mut Obj) {
     };
     bridge.set("_game_ticked_for", &tick.to_variant());
     let behaviours = bridge.get("_behaviours");
+    #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
+    let wire = seat_wire
+        .clone()
+        .try_cast::<crate::seat::GSSimSeatWire>()
+        .ok();
+    #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
+    if let Some(wire) = &wire {
+        wire.bind().commands(behaviours.to());
+    } else {
+        seat_wire.call("commands", std::slice::from_ref(&behaviours));
+    }
+    #[cfg(not(all(feature = "motor", feature = "net_pack", feature = "weapon_net")))]
     seat_wire.call("commands", std::slice::from_ref(&behaviours));
     static GAME: crate::stock::Stock = crate::stock::Stock::new("zz_game.gd", &["tick_once"]);
     if GAME.extends(&game) && GAME.own(&game) == 0 {
@@ -246,9 +258,22 @@ fn ticked(bridge: &mut Obj, tick: i64, seat_wire: &mut Obj, toy: &mut Obj) {
         game.call("tick_once", &[tick.to_variant()]);
     }
     // Everything as the tick left it, before the snapshot: the toys, the zombies and the survivors.
-    if let Some(mut mirror) = as_obj(toy.call("mirror", &[])) {
+    if let Ok(mirror) = toy
+        .clone()
+        .try_cast::<crate::body_mirror::GSSimBodyMirror>()
+    {
+        let mirror = mirror.bind();
+        mirror.pull_list(bridge.get("_toy_nets").to());
+        mirror.pull_all(bridge.get("_zombie_nets").to());
+    } else if let Some(mut mirror) = as_obj(toy.call("mirror", &[])) {
         mirror.call("pull_list", &[bridge.get("_toy_nets")]);
         mirror.call("pull_all", &[bridge.get("_zombie_nets")]);
+    }
+    #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
+    if let Some(wire) = wire {
+        let scale = obj(bridge, "_seat_scale").map_or(1.0, |sync| num(&sync, "timer_scale"));
+        wire.bind().pull_all(behaviours.to(), scale);
+        return;
     }
     seat_wire.call("pull_all", &[behaviours]);
 }
