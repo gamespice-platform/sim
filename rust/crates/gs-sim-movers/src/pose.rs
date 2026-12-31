@@ -121,7 +121,7 @@ impl Path {
             .unwrap_or(last)
     }
 
-    fn point(&self, s: f64, m: &Mover) -> Vec3 {
+    pub fn point(&self, s: f64, m: &Mover) -> Vec3 {
         let n = self.corners.len();
         if n < 2 {
             return self.corners.first().copied().unwrap_or_default();
@@ -154,7 +154,7 @@ impl Path {
     }
 
     /// The heading `s` metres along, relative to the heading at the start.
-    fn yaw(&self, s: f64, m: &Mover) -> f64 {
+    pub fn yaw(&self, s: f64, m: &Mover) -> f64 {
         if self.corners.len() < 2 {
             return 0.0;
         }

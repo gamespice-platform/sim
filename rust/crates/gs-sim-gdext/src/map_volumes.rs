@@ -19,7 +19,46 @@ use crate::map_touch::{Carried, Rules, flag, key, text};
 use crate::stock::Stock;
 
 static WORLD: Stock = Stock::new("gs_map_world.gd", &["step"]);
-static VOLUMES: Stock = Stock::new("gs_map_volumes.gd", &["step"]);
+static VOLUMES: Stock = Stock::new(
+    "gs_map_volumes.gd",
+    &["step", "_native_ready", "_bind_movers"],
+);
+static SCAPE: Stock = Stock::new("gs_map_soundscape.gd", &[]);
+static MOVER: Stock = Stock::new("gs_map_mover_node.gd", &[]);
+
+/// Update the typed arrays in place. They are also visible to custom map entities.
+fn select(owner: &Gd<Object>, io: &Gd<Object>, field: &str, class: &Stock) -> Option<AnyArray> {
+    let entities = io.get("entities").try_to::<AnyArray>().ok()?;
+    let list = owner.get(field);
+    list.call("clear", &[]);
+    for entity in entities.iter_shared() {
+        if let Ok(node) = entity.try_to::<Gd<Object>>()
+            && class.extends(&node)
+        {
+            list.call("append", &[entity]);
+        }
+    }
+    list.try_to().ok()
+}
+
+fn bind_movers(owner: &mut Gd<Object>, io: &Gd<Object>) {
+    if VOLUMES.own(owner) & 4 != 0 || !VOLUMES.extends(owner) {
+        owner.call("_bind_movers", &[]);
+        return;
+    }
+    owner.set("_movers_checked", &true.to_variant());
+    let (Some(nodes), Ok(mut movers), Ok(entity), Ok(mover)) = (
+        select(owner, io, "_mover_nodes", &MOVER),
+        owner.get("_mover_push").try_to::<Gd<GSSimMapMovers>>(),
+        io.get("GSMapEntity").try_to::<Gd<Script>>(),
+        io.get("GSMapMoverNode").try_to::<Gd<Script>>(),
+    ) else {
+        return;
+    };
+    movers
+        .bind_mut()
+        .set_movers(nodes.to_variant(), entity, mover);
+}
 
 fn v3(v: Vector3) -> [f32; 3] {
     [v.x, v.y, v.z]
@@ -524,7 +563,16 @@ impl GSSimMapVolumes {
         let count = owner.get("nodes").try_to::<AnyArray>();
         let count = count.map_or(0, |n| n.len() as i64);
         if owner.get("_given").try_to::<i64>().ok() != Some(count) {
-            owner.call("_native_ready", &[]);
+            if VOLUMES.own(&owner) & 2 != 0 || !VOLUMES.extends(&owner) {
+                owner.call("_native_ready", &[]);
+            } else if let Ok(nodes) = owner.get("nodes").try_to::<AnyArray>()
+                && let Some(scapes) = select(&owner, &io, "_scapes", &SCAPE)
+            {
+                owner.set("_given", &count.to_variant());
+                let mut native = this.bind_mut();
+                native.set_nodes(nodes);
+                native.set_scapes(scapes);
+            }
         }
         let Some(mut all) = this.bind_mut().all.take() else {
             return;
@@ -547,7 +595,7 @@ impl GSSimMapVolumes {
             all.hear(&mut owner, &list);
         }
         if !flag(&owner, "_movers_checked") {
-            owner.call("_bind_movers", &[]);
+            bind_movers(&mut owner, &io);
         }
         let columns = (all.feet.clone(), all.heights.clone(), all.radii.clone());
         this.bind_mut().all = Some(all);
@@ -633,7 +681,7 @@ impl GSSimMapVolumes {
 
 /// One tick of `volumes`, a GSMapVolumes; a class with a step of its own is asked in script.
 pub(crate) fn step(volumes: &mut Gd<Object>, bodies: &Variant) {
-    if VOLUMES.own(volumes) != 0 {
+    if VOLUMES.own(volumes) & 1 != 0 || !VOLUMES.extends(volumes) {
         volumes.call("step", std::slice::from_ref(bodies));
     } else if let Ok(native) = volumes.get("_native").try_to::<Gd<GSSimMapVolumes>>() {
         GSSimMapVolumes::step(native, volumes.clone(), bodies.clone());
@@ -663,7 +711,8 @@ fn stock_world(world: &mut Gd<Object>, bodies: &Variant) {
         && let Ok(mut native) = doors.get("_native").try_to::<Gd<GSSimTouchDoors>>()
     {
         if !flag(&doors, "_read") {
-            doors.call("_read_doors", &[io.to_variant()]);
+            doors.set("_read", &true.to_variant());
+            native.bind_mut().read_doors(&io);
         }
         native
             .bind_mut()
@@ -691,6 +740,38 @@ pub struct GSSimTouchDoors {
     /// The step a body, by its row in `rows`, last touched a door.
     touched: HashMap<(usize, i64), i64>,
     rows: VarDictionary,
+}
+
+impl GSSimTouchDoors {
+    fn read_doors(&mut self, io: &Gd<Object>) {
+        let Ok(entities) = io.get("entities").try_to::<AnyArray>() else {
+            return;
+        };
+        for entity in entities
+            .iter_shared()
+            .filter_map(|item| item.try_to::<Gd<Object>>().ok())
+        {
+            if !MOVER.extends(&entity) {
+                continue;
+            }
+            let Ok(record) = entity.get("mover").try_to::<Gd<Object>>() else {
+                continue;
+            };
+            let half = entity
+                .get("hit_half")
+                .try_to::<Vector3>()
+                .unwrap_or_default();
+            if !flag(&record, "touch") || half == Vector3::ZERO {
+                continue;
+            }
+            let frame = entity
+                .get("hit_frame")
+                .try_to::<Transform3D>()
+                .unwrap_or_default();
+            let bounds = frame * Aabb::new(-half, half * 2.0);
+            self.add_door(crate::map_movers::whole(&entity, "index"), bounds.grow(0.1));
+        }
+    }
 }
 
 /// `AABB.intersects`: a shared face is no overlap.
@@ -738,7 +819,7 @@ impl GSSimTouchDoors {
                 }
                 self.touched.insert((n, row), now);
                 let body = info.get(&self.keys.body).unwrap_or_default();
-                io.call("touch", &[index.to_variant(), body]);
+                crate::map_orders::touch(&mut io, *index, body);
             }
         }
     }

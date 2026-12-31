@@ -52,7 +52,7 @@ fn point(o: &Gd<Object>, name: &str) -> Vec3 {
     v3(o.get(name).try_to().unwrap_or_default())
 }
 
-fn number(o: &Gd<Object>, name: &str) -> f64 {
+pub(crate) fn number(o: &Gd<Object>, name: &str) -> f64 {
     let v = o.get(name);
     v.try_to::<f64>()
         .ok()
@@ -60,11 +60,11 @@ fn number(o: &Gd<Object>, name: &str) -> f64 {
         .unwrap_or(0.0)
 }
 
-fn whole(o: &Gd<Object>, name: &str) -> i64 {
+pub(crate) fn whole(o: &Gd<Object>, name: &str) -> i64 {
     o.get(name).try_to().unwrap_or(0)
 }
 
-fn flag(o: &Gd<Object>, name: &str) -> bool {
+pub(crate) fn flag(o: &Gd<Object>, name: &str) -> bool {
     o.get(name).try_to().unwrap_or(false)
 }
 
@@ -117,24 +117,7 @@ fn read(node: &Gd<Object>) -> Option<(Track, bool)> {
     let kind = record.get("kind").to_string();
     let half = point(node, "hit_half");
     let mut track = Track {
-        mover: Mover {
-            kind: match kind.as_str() {
-                "spin" => Kind::Spin,
-                "path" => Kind::Path,
-                _ => Kind::Fraction,
-            },
-            from: number(node, "_from"),
-            to: number(node, "_to"),
-            start: whole(node, "_t0"),
-            seconds: number(node, "_tt"),
-            at: number(node, "_a0"),
-            speed: number(node, "_v"),
-            speed_from: number(node, "_vf"),
-            accel: number(node, "_acc"),
-            length: number(node, "_length"),
-            ring: flag(node, "_ring"),
-            ..Mover::default()
-        },
+        mover: motion(node, &kind),
         shape: shape(node, &record, &kind),
         side: number(node, "_side"),
         origin: point(&record, "origin"),
@@ -147,6 +130,160 @@ fn read(node: &Gd<Object>) -> Option<(Track, bool)> {
         track.mover.reach = -1.0;
     }
     Some((track, flag(&record, "solid")))
+}
+
+pub(crate) fn motion(node: &Gd<Object>, kind: &str) -> Mover {
+    Mover {
+        kind: match kind {
+            "spin" => Kind::Spin,
+            "path" => Kind::Path,
+            _ => Kind::Fraction,
+        },
+        from: number(node, "_from"),
+        to: number(node, "_to"),
+        start: whole(node, "_t0"),
+        seconds: number(node, "_tt"),
+        at: number(node, "_a0"),
+        speed: number(node, "_v"),
+        speed_from: number(node, "_vf"),
+        accel: number(node, "_acc"),
+        length: number(node, "_length"),
+        ring: flag(node, "_ring"),
+        ..Mover::default()
+    }
+}
+
+/// Change direction from the current fraction, invalidating the previous arrival.
+pub(crate) fn move_to(node: &mut Gd<Object>, io: &mut Gd<Object>, target: f64) {
+    let now = whole(io, "now");
+    let rate = whole(io, "rate");
+    let mover = motion(node, "slide");
+    let from = mover.travel(now, rate);
+    start_move(node, io, from, target);
+}
+
+pub(crate) fn start_move(node: &mut Gd<Object>, io: &mut Gd<Object>, from: f64, target: f64) {
+    let now = whole(io, "now");
+    let rate = whole(io, "rate");
+    let seconds = number(node, "_tt");
+    let generation = whole(node, "_gen") + 1;
+    node.set("_from", &from.to_variant());
+    node.set("_to", &target.to_variant());
+    node.set("_t0", &now.to_variant());
+    node.set("_gen", &generation.to_variant());
+    let ticks = if seconds > 0.0 {
+        ((target - from).abs() * seconds * rate as f64 - 1e-6).ceil()
+    } else {
+        0.0
+    };
+    crate::map_queue::schedule(
+        io,
+        node.clone(),
+        "__arrive".into(),
+        GString::from(&generation.to_string()),
+        ticks / rate as f64,
+    );
+    let state = varray![from, target, now, seconds];
+    crate::map_orders::report(io, node, "motion", state.to_variant());
+}
+
+pub(crate) fn spin_velocity(mover: &Mover, tick: i64, rate: i64) -> f64 {
+    if mover.accel <= 0.0 {
+        return mover.speed;
+    }
+    let step = mover.accel * (tick - mover.start) as f64 / rate as f64;
+    let difference = mover.speed - mover.speed_from;
+    if difference.abs() <= step {
+        mover.speed
+    } else {
+        mover.speed_from + difference.signum() * step
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimMapMotion {}
+
+#[godot_api]
+impl GSSimMapMotion {
+    #[func]
+    fn fraction(&self, node: Gd<Object>, tick: i64, rate: i64) -> f64 {
+        motion(&node, "slide").travel(tick, rate)
+    }
+
+    #[func]
+    fn angle(&self, node: Gd<Object>, tick: i64, rate: i64) -> f64 {
+        motion(&node, "spin").travel(tick, rate)
+    }
+
+    #[func]
+    fn velocity(&self, node: Gd<Object>, tick: i64, rate: i64) -> f64 {
+        spin_velocity(&motion(&node, "spin"), tick, rate)
+    }
+
+    #[func]
+    fn order(
+        &self,
+        mut node: Gd<Object>,
+        mut io: Gd<Object>,
+        name: GString,
+        param: GString,
+        actor: Variant,
+    ) -> bool {
+        crate::map_orders::input(&mut io, &mut node, &name.to_string(), &param, actor)
+    }
+
+    #[func]
+    fn press(&self, mut node: Gd<Object>, mut io: Gd<Object>, actor: Variant) {
+        if let Ok(record) = node.get("mover").try_to::<Gd<Object>>() {
+            crate::map_orders::press(&mut io, &mut node, &record, actor);
+        }
+    }
+
+    #[func]
+    fn drive(&self, mut node: Gd<Object>, mut io: Gd<Object>, direction: f64, speed: f64) {
+        crate::map_orders::drive(&mut io, &mut node, direction, speed);
+    }
+
+    #[func]
+    fn distance(&self, node: Gd<Object>, tick: i64, rate: i64) -> f64 {
+        motion(&node, "path").travel(tick, rate)
+    }
+
+    #[func]
+    fn point(&self, node: Gd<Object>, distance: f64) -> Vector3 {
+        vector(path(&node, false).point(distance, &motion(&node, "path")))
+    }
+
+    #[func]
+    fn yaw(&self, node: Gd<Object>, distance: f64) -> f64 {
+        path(&node, true).yaw(distance, &motion(&node, "path"))
+    }
+
+    #[func]
+    fn travel(&self, node: Gd<Object>, tick: i64, rate: i64) -> f64 {
+        let Ok(record) = node.get("mover").try_to::<Gd<Object>>() else {
+            return 0.0;
+        };
+        motion(&node, &record.get("kind").to_string()).travel(tick, rate)
+    }
+
+    #[func]
+    fn pose(&self, node: Gd<Object>, travel: f64) -> Transform3D {
+        read(&node).map_or(Transform3D::IDENTITY, |(track, _)| {
+            transform(&track.pose(travel))
+        })
+    }
+
+    #[func]
+    fn move_to(&self, mut node: Gd<Object>, mut io: Gd<Object>, target: f64) {
+        move_to(&mut node, &mut io, target);
+    }
+
+    #[func]
+    fn blocked(&self, mut node: Gd<Object>, mut io: Gd<Object>, info: AnyDictionary) {
+        crate::map_press::blocked_stock(&mut node, &mut io, info);
+    }
 }
 
 /// Puts the model of `node` where travel `f` has it; false when it is to be tried again next tick. A mover without a
@@ -165,6 +302,13 @@ fn draw(node: &Gd<Object>, track: &Track, f: f64) -> bool {
     true
 }
 
+pub(crate) fn show(io: &Gd<Object>, node: &Gd<Object>) {
+    if let Some((track, _)) = read(node) {
+        let now = Now::read(io.clone());
+        draw(node, &track, track.mover.travel(now.tick, now.rate));
+    }
+}
+
 /// The tick's numbers of the runtime.
 pub(crate) struct Now {
     io: Gd<Object>,
@@ -179,6 +323,10 @@ impl Now {
             rate: whole(&io, "rate"),
             io,
         }
+    }
+
+    pub(crate) fn runtime(&self) -> Gd<Object> {
+        self.io.clone()
     }
 
     /// The runtime, as an argument.
@@ -380,7 +528,7 @@ impl Row {
         let node = &mut self.node;
         self.inside.retain_mut(|b| {
             if !b.seen && b.blocked {
-                node.call("_freed", std::slice::from_ref(&b.id));
+                crate::map_press::freed(node, &b.id);
             }
             std::mem::take(&mut b.seen)
         });
@@ -511,7 +659,12 @@ impl GSSimMapMovers {
     /// [param entity_script] is GSMapEntity. A mover whose class overrides [code]pose_delta[/code] or
     /// [code]_travel_at[/code] is asked for them, one that overrides [code]tick_view[/code] for its view.
     #[func]
-    fn set_movers(&mut self, list: Variant, entity_script: Gd<Script>, _mover_script: Gd<Script>) {
+    pub(crate) fn set_movers(
+        &mut self,
+        list: Variant,
+        entity_script: Gd<Script>,
+        _mover_script: Gd<Script>,
+    ) {
         crate::calls::hit("GSSimMapMovers.set_movers");
         self.rev = moves_rev(&entity_script);
         self.entity = Some(entity_script);
@@ -609,7 +762,12 @@ impl GSSimMapMovers {
         crate::calls::hit("GSSimMapMovers.show");
         let mut mover = mover;
         if let Some((track, _)) = read(&mover) {
-            let f = Now::read(io).travel(&mut mover, 0);
+            let now = Now::read(io);
+            let f = if MOVER.own(&mover) == 0 && MOVER.extends(&mover) {
+                track.mover.travel(now.tick, now.rate)
+            } else {
+                now.travel(&mut mover, 0)
+            };
             draw(&mover, &track, f);
         }
     }
@@ -632,16 +790,14 @@ fn push_row(row: &mut Row, sweep: &Sweep, now: &mut Now, bodies: Bodies, infos: 
         called = true;
         let body = info.get("body").unwrap_or_default();
         let speed = vector(by) * now.rate as f32;
-        now.io
-            .call("carry_body", &[body, speed.to_variant(), mover.clone()]);
+        crate::map_press::carry(&mut now.io, body, speed, &mover);
         if !pushed {
             continue;
         }
         let id = info.get("id").unwrap_or_default();
         let steps = row.hold(&id, feet, by);
         if steps >= BLOCK_TICKS {
-            let args = [now.io.to_variant(), info.to_variant(), steps.to_variant()];
-            row.node.call("_blocked", &args);
+            crate::map_press::blocked(&mut row.node, &mut now.io, info, steps);
         }
     }
     called

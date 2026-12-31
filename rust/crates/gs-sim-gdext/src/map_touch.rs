@@ -2,6 +2,8 @@
 //! the frame of what carries it, whom its spawnflags and its filter admit, and who came in, left and stays. The script
 //! runs for an entry, an exit and an output that fires. `GSSimMapFilter` is the filter entities' answer (`GSMapFilter`).
 
+use std::collections::HashSet;
+
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_math::Xform;
@@ -60,11 +62,30 @@ pub(crate) fn key(entity: &Gd<Object>, name: &str) -> GString {
 }
 
 /// `GSMapIO.find(name)[0]`: the first living entity of that name, else of that class.
+fn movers_above(io: &mut Gd<Object>, parent: &GString) -> Variant {
+    let mut seen = HashSet::new();
+    let mut chain = VarArray::new();
+    let mut name = parent.to_string().trim().to_owned();
+    while let Some(first) = name.split(',').find(|s| !s.is_empty()) {
+        if !seen.insert(first.to_lowercase()) {
+            break;
+        }
+        let Some(node) = find_first(io, &GString::from(first)) else {
+            break;
+        };
+        if !node.get("motion_rev").is_nil() {
+            chain.push(&node.to_variant());
+        }
+        name = node.get("parentname").to_string();
+    }
+    chain.to_variant()
+}
+
 fn find_first(io: &mut Gd<Object>, name: &GString) -> Option<Gd<Object>> {
     let plain = name.to_string().to_lowercase();
     if plain.starts_with('!') || plain.contains('*') {
-        let found = io.call("find", &[name.to_variant()]);
-        return found.try_to::<AnyArray>().ok()?.get(0)?.try_to().ok();
+        let found = crate::map_queue::resolve(io, name.clone(), Variant::nil(), Variant::nil());
+        return found.get(0)?.try_to().ok();
     }
     let living = |e: Variant| {
         e.try_to::<Gd<Object>>()
@@ -298,10 +319,16 @@ impl Rules {
     pub(crate) fn follow(&mut self, node: &mut Gd<Object>, now: &Now) -> Option<Carried> {
         let parent = self.parent_now();
         if parent != self.parent {
-            let above = node.call("_movers_above", &[now.io(), parent.to_variant()]);
+            let above = movers_above(&mut now.runtime(), &parent);
             self.chain = carriers(&above);
             node.set("_parent_of", &parent.to_variant());
-            node.set("_chain", &above);
+            let chain = node.get("_chain");
+            chain.call("clear", &[]);
+            if let Ok(movers) = above.try_to::<AnyArray>() {
+                for mover in movers.iter_shared() {
+                    chain.call("append", &[mover]);
+                }
+            }
             let read = |o: &Option<Gd<Object>>| {
                 o.as_ref()
                     .and_then(|o| entry_text(o, "record", "parentname"))

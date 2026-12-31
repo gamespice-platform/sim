@@ -697,10 +697,16 @@ mod map_clock;
 mod map_io;
 #[cfg(feature = "movers")]
 mod map_movers;
+#[cfg(feature = "movers")]
+mod map_orders;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 #[cfg(feature = "motor")]
 mod map_places;
+#[cfg(feature = "movers")]
+mod map_press;
 mod map_pulses;
+#[cfg(feature = "movers")]
+mod map_queue;
 #[cfg(all(feature = "volumes", feature = "movers"))]
 mod map_touch;
 #[cfg(all(feature = "volumes", feature = "movers"))]

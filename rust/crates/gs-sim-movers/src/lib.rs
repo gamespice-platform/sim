@@ -164,7 +164,7 @@ impl Mover {
         self.at + self.speed_from * dt + signf(dv) * self.accel * dt * dt * 0.5
     }
 
-    fn wrap(&self, s: f64) -> f64 {
+    pub fn wrap(&self, s: f64) -> f64 {
         if self.length <= 0.0 {
             0.0
         } else if self.ring {
