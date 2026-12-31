@@ -61,6 +61,8 @@ pub(crate) mod probe;
 mod respawn;
 pub(crate) mod rides;
 mod roles;
+#[cfg(feature = "volumes")]
+pub(crate) mod places;
 pub(crate) mod roster_passes;
 mod side_bits;
 mod systems;

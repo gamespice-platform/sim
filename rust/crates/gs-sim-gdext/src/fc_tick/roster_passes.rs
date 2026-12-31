@@ -11,6 +11,9 @@ use super::{as_object, global, object};
 use crate::names::{held, names, read, write};
 
 type Obj = Gd<Object>;
+#[cfg(feature = "volumes")]
+static PREFILTER: crate::stock::Stock =
+    crate::stock::Stock::new("fc_volume_prefilter.gd", &["_build", "_tell_batch"]);
 
 /// Floats per row of the walk's answer: 0.0 for a turn to walk whole, else a quiet one, then what the turn needs.
 const OUT: usize = 5;
@@ -174,6 +177,10 @@ pub(crate) fn volumes_ready(pre: &mut Obj, map: Option<&Obj>) -> bool {
         if known {
             return read(pre, &k.usable);
         }
+        #[cfg(feature = "volumes")]
+        if PREFILTER.extends(pre) && PREFILTER.own(pre) & 1 == 0 {
+            return super::places::build(pre, map);
+        }
         pre.call(&k.build, &[map.to_variant()]).booleanize()
     })
 }
@@ -207,6 +214,19 @@ pub(super) fn mark(
     NAMES.with(|k| {
         let ready = volumes_ready(pre, held::<Object>(&first, &k.map).as_ref());
         if let Some(mut native) = held::<Object>(pre, &k.native_now) {
+            #[cfg(feature = "volumes")]
+            if let Ok(stock) = native.clone().try_cast::<crate::volumes::GSSimVolumes>() {
+                stock.bind().mark(
+                    tick,
+                    ids.to_variant(),
+                    players.clone(),
+                    rows,
+                    ready,
+                    read(pre, &k.below),
+                    read(pre, &k.above),
+                );
+                return;
+            }
             native.call(
                 &k.mark,
                 &[
@@ -237,6 +257,10 @@ fn on_batch(k: &Names, pre: &mut Obj, batch: &Obj, map: &Obj, gravity: f64) -> b
         && read::<f64>(pre, &k.told_gravity) == gravity
     {
         return read(pre, &k.told);
+    }
+    #[cfg(feature = "volumes")]
+    if PREFILTER.extends(pre) && PREFILTER.own(pre) & 2 == 0 {
+        return super::places::batch(pre, &native, map, gravity);
     }
     let args = [native.to_variant(), map.to_variant(), gravity.to_variant()];
     pre.call(&k.tell_batch, &args).booleanize()
@@ -270,6 +294,17 @@ pub(super) fn turn_places(
                 write(turn, &k.modes_build, builds);
                 write(turn, &k.modes_gravity, gravity);
                 let args = [map.to_variant(), any.to_variant(), gravity.to_variant()];
+                #[cfg(feature = "volumes")]
+                {
+                    static TURN: crate::stock::Stock =
+                        crate::stock::Stock::new("fc_roster_turn.gd", &["_tell_modes"]);
+                    if TURN.extends(turn) && TURN.own(turn) == 0 {
+                        super::places::modes(turns, map, any, gravity)?;
+                    } else {
+                        turn.call(&k.tell_modes, &args);
+                    }
+                }
+                #[cfg(not(feature = "volumes"))]
                 turn.call(&k.tell_modes, &args);
             }
         }

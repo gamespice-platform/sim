@@ -59,7 +59,7 @@ impl GSSimMapPlaces {
     /// `GSSimMotorBatch.set_places`' rows, in place of the last ones. False, and no volumes, when a list is not that.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn set_places(
+    pub(crate) fn set_places(
         &mut self,
         rules: PackedFloat64Array,
         pushes: PackedFloat64Array,

@@ -310,7 +310,7 @@ impl GSSimRosterTurn {
     /// reach, waist or float depth is the script's, and so is a teleport. Told once a map; empty tails take it back. False,
     /// with nothing kept, when either tail is empty or a row cannot be read.
     #[func]
-    fn modes(
+    pub(crate) fn modes(
         &mut self,
         rules: PackedFloat64Array,
         pushes: PackedFloat64Array,

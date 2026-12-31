@@ -43,7 +43,7 @@ impl GSSimVolumes {
 impl GSSimVolumes {
     /// Forgets every box (a new map).
     #[func]
-    fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         crate::calls::hit("GSSimVolumes.clear");
         self.set.clear();
     }
@@ -68,7 +68,7 @@ impl GSSimVolumes {
 
     /// Adds one volume with [param bits] for [method near_bits].
     #[func]
-    fn add_masked(&mut self, aabb: Aabb, bits: i64) {
+    pub(crate) fn add_masked(&mut self, aabb: Aabb, bits: i64) {
         crate::calls::hit("GSSimVolumes.add_masked");
         self.set.add_masked(
             Bounds::from_position_size(v3(aabb.position), v3(aabb.size)),
@@ -131,7 +131,7 @@ impl GSSimVolumes {
     /// [param tick] and, with [param ready] (the set is its map's), marked clear when its tick start is, as [method clear_of].
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn mark(
+    pub(crate) fn mark(
         &self,
         tick: i64,
         ids: Variant,

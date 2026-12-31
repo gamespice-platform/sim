@@ -12,6 +12,9 @@ use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
+#[cfg(feature = "volumes")]
+static PREFILTER: crate::stock::Stock =
+    crate::stock::Stock::new("fc_volume_prefilter.gd", &["_tell_visit", "send"]);
 
 /// Where the pit's index is in [method GSSimMapPlaces.visit]'s answer; below 0 in none.
 const PIT: usize = 1;
@@ -95,6 +98,13 @@ fn volumes(k: &Keys, p: &Obj, start: Vector3, delta: f64) -> Option<PackedFloat6
         write(&mut pre, &k._visit_rules, rules);
         write(&mut pre, &k._visit_stock, stock);
         let told = [&map, &motor, &state, &ladder, &swim].map(|o| o.to_variant());
+        #[cfg(feature = "volumes")]
+        if PREFILTER.extends(&pre) && PREFILTER.own(&pre) & 1 == 0 {
+            crate::fc_tick::places::visit(&pre, &map, &motor, &state, &ladder, &swim, stock)?;
+        } else {
+            pre.call(&k._tell_visit, &told);
+        }
+        #[cfg(not(feature = "volumes"))]
         pre.call(&k._tell_visit, &told);
     }
     let (motor_v, state_v) = (motor.to_variant(), state.to_variant());
@@ -203,6 +213,17 @@ impl GSSimOwnTick {
         }
         if !self.turn.imported(map) {
             return false;
+        }
+        #[cfg(feature = "volumes")]
+        if PREFILTER.extends(&pre) && PREFILTER.own(&pre) & 2 == 0 {
+            return crate::fc_tick::places::send(
+                &pre,
+                p,
+                map,
+                out.get(PIT).unwrap_or(-1.0) as i64,
+                feet,
+                read(p, &k._hull_tick),
+            );
         }
         // On the game tick, never the state's: a jail's gate opened on it.
         let args = [

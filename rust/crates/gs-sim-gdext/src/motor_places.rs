@@ -242,7 +242,7 @@ impl GSSimMotorBatch {
     /// False, and no volumes, when any of them is not that.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn set_places(
+    pub(crate) fn set_places(
         &mut self,
         rules: PackedFloat64Array,
         pushes: PackedFloat64Array,

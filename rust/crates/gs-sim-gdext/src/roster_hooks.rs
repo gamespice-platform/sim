@@ -3,7 +3,7 @@
 use crate::stock::Stock;
 use godot::prelude::*;
 
-static FILL: Stock = Stock::new("fc_player_body.gd", &["pre_head", "pre_apply"]);
+static FILL: Stock = Stock::new("fc_player_sim.gd", &["pre_head", "pre_apply"]);
 static CONTROLLER: Stock = Stock::new(
     "gs_fps_controller.gd",
     &[
@@ -13,7 +13,7 @@ static CONTROLLER: Stock = Stock::new(
     ],
 );
 static TURN: Stock = Stock::new(
-    "fc_player_body.gd",
+    "fc_player_sim.gd",
     &[
         "tick_post_head",
         "_post_tail",
@@ -25,7 +25,7 @@ static TURN: Stock = Stock::new(
     ],
 );
 static HEALTH: Stock = Stock::new("gs_health.gd", &["is_protected"]);
-static WALK: Stock = Stock::new("fc_player_body.gd", &["head_gate"]);
+static WALK: Stock = Stock::new("fc_player_sim.gd", &["head_gate"]);
 static READS: Stock = Stock::new("fc_player.gd", &["head_gate", "use_hull_world", "is_alive"]);
 
 fn plain(player: &Gd<Object>, field: &str, hooks: &Stock) -> bool {
