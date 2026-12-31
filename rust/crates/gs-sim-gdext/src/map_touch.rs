@@ -439,7 +439,7 @@ impl Rules {
         for (id, info) in &here {
             if !inside.contains_key(id) {
                 inside.set(id, info);
-                node.call("_enter", &[io_arg.clone(), info.clone()]);
+                crate::map_triggers::volume_edge(io, node, info, true);
             }
         }
         if inside.len() > here.len() || here.iter().any(|(id, _)| !inside.contains_key(id)) {
@@ -448,7 +448,7 @@ impl Rules {
                     continue;
                 }
                 if let Some(gone) = inside.remove(&id) {
-                    node.call("_leave", &[io_arg.clone(), gone]);
+                    crate::map_triggers::volume_edge(io, node, &gone, false);
                 }
             }
         }
@@ -481,7 +481,7 @@ impl Rules {
                 Stays::Fires => {
                     let waits = whole(&io.get("now")) < whole(&entity.get("_blocked_until"));
                     if !waits && self.active() {
-                        entity.call("_activate", &[io_arg.clone(), body()]);
+                        crate::map_triggers::activate(io, &mut entity, body());
                     }
                 }
                 Stays::Asks => {

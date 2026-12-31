@@ -724,6 +724,8 @@ mod map_pulses;
 mod map_queue;
 #[cfg(feature = "movers")]
 mod map_timers;
+#[cfg(feature = "movers")]
+mod map_triggers;
 #[cfg(all(feature = "volumes", feature = "movers"))]
 mod map_touch;
 #[cfg(all(feature = "volumes", feature = "movers"))]

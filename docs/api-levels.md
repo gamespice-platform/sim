@@ -457,3 +457,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 452 | Use native map entity inputs, reporting, timers and soundscape origins. |
 | 453 | Move game weapon view motion, camera punch, ADS and scope caching to Rust. |
 | 454 | Move network interpolation, snapshot batch admission, replay and input mirror dispatch into Rust. |
+| 455 | Handle trigger entry, exit, repeated damage and teleportation natively. |

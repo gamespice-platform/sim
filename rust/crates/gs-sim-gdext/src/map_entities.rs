@@ -455,7 +455,10 @@ fn enable_stock(io: &mut Obj, node: &mut Obj, on: bool) {
         return;
     }
     node.set("enabled", &on.to_variant());
-    if !crate::map_timers::enabled(io, node, on) && ENTITY.own(node) & 16 != 0 {
+    if !crate::map_timers::enabled(io, node, on)
+        && !crate::map_triggers::enabled(io, node, on)
+        && ENTITY.own(node) & 16 != 0
+    {
         node.call("_enabled_changed", &vslice![io, on]);
     }
     report(io, node, "enabled", on.to_variant());
@@ -541,6 +544,8 @@ fn accept_stock(
     let handled = if crate::map_orders::stock(node) {
         crate::map_orders::input(io, node, &name, &value, actor.clone())
     } else if let Some(answer) = crate::map_timers::input(io, node, &name, &value, actor) {
+        answer
+    } else if let Some(answer) = crate::map_triggers::input(io, node, &name, &value, actor) {
         answer
     } else if RELAY.extends(node) && RELAY.own(node) == 0 {
         relay(io, node, &name, actor)
