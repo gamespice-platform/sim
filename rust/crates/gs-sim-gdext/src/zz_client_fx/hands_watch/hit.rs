@@ -1,4 +1,5 @@
 //! Confirmation comes from the network or the local server. Only the confirmed hit shows a marker.
+#[cfg(not(feature = "npc_limbs"))]
 mod wound;
 use super::{GSSimZzHandsWatch, Obj, object, says_again};
 use crate::game_frame::obj;
@@ -149,6 +150,9 @@ impl GSSimZzHandsWatch {
             return;
         };
         if !view.get("kind").to::<StringName>().is_empty() {
+            #[cfg(feature = "npc_limbs")]
+            crate::npc_limbs::gibs::wounds::mark(skeleton, point, size);
+            #[cfg(not(feature = "npc_limbs"))]
             wound::mark(skeleton, point, size);
         }
     }

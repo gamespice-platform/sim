@@ -1,5 +1,7 @@
 //! The shared cut meshes and the instance-local stump and flying body.
+mod caps;
 mod mesh;
+pub(crate) mod wounds;
 use super::{GSSimNpcLimbs, gore, number};
 use godot::classes::{
     BoneAttachment3D, BoxShape3D, CapsuleMesh, CollisionShape3D, CpuParticles3D, DisplayServer,
@@ -63,12 +65,7 @@ fn streak() -> Option<Gd<CapsuleMesh>> {
     mesh.set_height(0.085);
     mesh.set_radial_segments(5);
     mesh.set_rings(1);
-    if let Ok(mat) = gibs
-        .call("flesh_material", &[])
-        .try_to::<Gd<godot::classes::Material>>()
-    {
-        mesh.set_material(&mat);
-    }
+    mesh.set_material(&caps::material("flesh"));
     gibs.set("_streak_mesh", &mesh.to_variant());
     Some(mesh)
 }
@@ -132,23 +129,15 @@ fn cut_face(r: f32, dir: Vector3) -> Gd<Node3D> {
         Vector3::ZERO,
     ));
     if let Some(mut gibs) = script() {
-        for (part, material, height) in [
-            ("collar", "flesh_material", 0.),
-            ("face", "flesh_material", 0.),
-            ("muscle", "muscle_material", 0.02),
-            ("bone", "bone_material", 0.06),
-            ("marrow", "marrow_material", 0.085),
+        for (part, height) in [
+            ("collar", 0.),
+            ("face", 0.),
+            ("muscle", 0.02),
+            ("bone", 0.06),
+            ("marrow", 0.085),
         ] {
-            let mat = gibs.call(material, &[]);
-            if let Ok(mesh) = gibs
-                .call(
-                    "_cap_part",
-                    vslice![variant as i64, part, mat, Vector3::new(0., height, 0.)],
-                )
-                .try_to::<Gd<MeshInstance3D>>()
-            {
-                cut.add_child(&mesh);
-            }
+            let piece = caps::piece(&mut gibs, variant as i64, part, Vector3::UP * height);
+            cut.add_child(&piece);
         }
     }
     cut

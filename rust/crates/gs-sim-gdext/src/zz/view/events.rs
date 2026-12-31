@@ -167,6 +167,7 @@ pub(crate) fn fall(
     view.clone().bind_mut().die(reaction, push, seed, from, yaw);
 }
 
+#[cfg(not(feature = "npc_limbs"))]
 fn pool_mesh(gibs: &mut Gd<Object>) -> Gd<CylinderMesh> {
     if let Ok(mesh) = gibs.get("_pool_mesh").try_to::<Gd<CylinderMesh>>() {
         return mesh;
@@ -191,59 +192,68 @@ pub(super) fn trail(stock: bool, owner: &mut Gd<Node3D>, at: Vector3) {
         owner.call("_trail", vslice![at]);
         return;
     }
-    if !owner.is_inside_tree() || DisplayServer::singleton().get_name() == "headless" {
-        return;
-    }
-    thread_local! {
-        static GORE:Option<Gd<Object>>=crate::zz_tick::global("GSNpcGore");
-        static GIBS:Option<Gd<Object>>=crate::zz_tick::global("GSNpcGibs");
-    }
-    let Some(gore) = GORE.with(Clone::clone) else {
-        return;
-    };
-    if gore
-        .get("level")
-        .to::<i64>()
-        .min(gore.get("view_cap").to::<i64>())
-        < 2
+    #[cfg(feature = "npc_limbs")]
     {
-        return;
-    }
-    let Some(mut gibs) = GIBS.with(Clone::clone) else {
-        return;
-    };
-    let mut tree = owner.get_tree();
-    let Some(mut parent) = tree
-        .get_current_scene()
-        .or_else(|| tree.get_root().map(|root| root.upcast()))
-    else {
-        return;
-    };
-    let limit = gore.get("max_wounds").to::<i64>();
-    if limit > 0 {
-        let live = tree.get_nodes_in_group("gs_npc_wounds");
-        let remove = live.len().saturating_sub(limit as usize - 1);
-        for mut old in live.iter_shared().take(remove) {
-            if let Some(mut host) = old.get_parent() {
-                host.remove_child(&old);
-            }
-            old.queue_free();
+        if let Some(tree) = owner.get_tree() {
+            crate::npc_limbs::gibs::wounds::pool(tree, at, 0.2);
         }
     }
-    let mut pool = MeshInstance3D::new_alloc();
-    pool.set_mesh(&pool_mesh(&mut gibs));
-    pool.add_to_group("gs_npc_wounds");
-    pool.set_scale(Vector3::new(0.2, 1., 0.16));
-    pool.set_rotation(Vector3::new(
-        0.,
-        godot::global::randf() as f32 * std::f32::consts::TAU,
-        0.,
-    ));
-    pool.set_position(at + Vector3::UP * 0.012);
-    pool.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-    parent.add_child(&pool);
-    tree.create_timer(25.)
-        .connect("timeout", &pool.callable("queue_free"));
+    #[cfg(not(feature = "npc_limbs"))]
+    {
+        if !owner.is_inside_tree() || DisplayServer::singleton().get_name() == "headless" {
+            return;
+        }
+        thread_local! {
+            static GORE:Option<Gd<Object>>=crate::zz_tick::global("GSNpcGore");
+            static GIBS:Option<Gd<Object>>=crate::zz_tick::global("GSNpcGibs");
+        }
+        let Some(gore) = GORE.with(Clone::clone) else {
+            return;
+        };
+        if gore
+            .get("level")
+            .to::<i64>()
+            .min(gore.get("view_cap").to::<i64>())
+            < 2
+        {
+            return;
+        }
+        let Some(mut gibs) = GIBS.with(Clone::clone) else {
+            return;
+        };
+        let mut tree = owner.get_tree();
+        let Some(mut parent) = tree
+            .get_current_scene()
+            .or_else(|| tree.get_root().map(|root| root.upcast()))
+        else {
+            return;
+        };
+        let limit = gore.get("max_wounds").to::<i64>();
+        if limit > 0 {
+            let live = tree.get_nodes_in_group("gs_npc_wounds");
+            let remove = live.len().saturating_sub(limit as usize - 1);
+            for mut old in live.iter_shared().take(remove) {
+                if let Some(mut host) = old.get_parent() {
+                    host.remove_child(&old);
+                }
+                old.queue_free();
+            }
+        }
+        let mut pool = MeshInstance3D::new_alloc();
+        pool.set_mesh(&pool_mesh(&mut gibs));
+        pool.add_to_group("gs_npc_wounds");
+        pool.set_scale(Vector3::new(0.2, 1., 0.16));
+        pool.set_rotation(Vector3::new(
+            0.,
+            godot::global::randf() as f32 * std::f32::consts::TAU,
+            0.,
+        ));
+        pool.set_position(at + Vector3::UP * 0.012);
+        pool.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        parent.add_child(&pool);
+        tree.create_timer(25.)
+            .connect("timeout", &pool.callable("queue_free"));
+    }
 }
 
 #[godot_api(secondary)]

@@ -1,6 +1,7 @@
 //! A sever keeps the source mesh intact. The flying limb uses the original
 //! skin weights and the body's copy drops only triangles stretched by collapse.
 use super::super::GSSimNpcLimbs;
+use godot::builtin::AnyArray;
 use godot::classes::{
     ArrayMesh, Mesh, MeshInstance3D, Node, Skeleton3D, Skin,
     mesh::{ArrayFormat, ArrayType, PrimitiveType},
@@ -428,8 +429,74 @@ pub(super) fn limb(
     result
 }
 
+pub(crate) fn restore(mut sk: Gd<Skeleton3D>, model: Option<Gd<Node>>) {
+    if sk.has_meta(COLLAPSED) {
+        let gone = sk.get_meta(COLLAPSED).to::<VarArray>();
+        for bone in gone.iter_shared() {
+            sk.set_bone_pose_scale(bone.to::<i64>() as i32, Vector3::ONE)
+        }
+        sk.remove_meta(COLLAPSED);
+    }
+    for mut child in sk.get_children().iter_shared() {
+        if child.is_class("BoneAttachment3D") {
+            let name = child.get_name().to_string();
+            if name.starts_with("Stump_") || name.starts_with("Wound_") {
+                sk.remove_child(&child);
+                child.queue_free();
+            }
+        }
+    }
+    if let Some(root) = model.or_else(|| sk.get_owner()).or_else(|| sk.get_parent()) {
+        for mut mesh in parts(&root) {
+            if mesh.has_meta(PRISTINE) {
+                let source = mesh.get_meta(PRISTINE);
+                mesh.set("mesh", &source);
+                mesh.remove_meta(PRISTINE);
+            }
+        }
+    }
+}
+
 #[godot_api(secondary)]
 impl GSSimNpcLimbs {
+    #[func]
+    fn restore_gibs(sk: Gd<Skeleton3D>, model: Option<Gd<Node>>) {
+        restore(sk, model)
+    }
+    #[func]
+    fn prebake_gibs(
+        mut sk: Gd<Skeleton3D>,
+        model: Gd<Node>,
+        prefix: GString,
+        defs: VarDictionary,
+        mut cache: VarDictionary,
+        mut collapse_cache: VarDictionary,
+    ) -> i64 {
+        if sk.has_meta(COLLAPSED) && !sk.get_meta(COLLAPSED).to::<VarArray>().is_empty() {
+            return 0;
+        }
+        let mut count = 0;
+        for (name, row) in defs.iter_shared() {
+            let def = crate::any_dict::element(&row);
+            let Some(bone) = def
+                .get("bones")
+                .and_then(|v| v.try_to::<AnyArray>().ok())
+                .and_then(|v| v.get(0))
+            else {
+                continue;
+            };
+            let root = sk.find_bone(&bone.stringify());
+            if root < 0 {
+                continue;
+            }
+            let key = GString::from(format!("{prefix}/{name}").as_str());
+            limb(&sk, &model, root, &key, &mut cache);
+            collapse(&mut sk, &model, root, 2., &mut collapse_cache);
+            restore(sk.clone(), Some(model.clone()));
+            count += 1;
+        }
+        count
+    }
     #[func]
     fn skinned(sk: Gd<Skeleton3D>, mi: Gd<MeshInstance3D>, arrays: VarArray) -> PackedVector3Array {
         mi.get_skin().map_or_else(
