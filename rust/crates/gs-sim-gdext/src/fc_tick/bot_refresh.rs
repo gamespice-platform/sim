@@ -348,6 +348,9 @@ impl GSSimFcBotTick {
                     );
                 }
             } else if let Some(mut objective) = held::<Object>(world, &k.objective) {
+                #[cfg(feature = "brain")]
+                crate::gs_bot::muster::clear(&mut objective);
+                #[cfg(not(feature = "brain"))]
                 objective.call(&k.clear_flags, &[]);
             }
             return;
@@ -385,6 +388,17 @@ impl GSSimFcBotTick {
             } else {
                 -1
             };
+            #[cfg(feature = "brain")]
+            crate::gs_bot::muster::flag(
+                &mut objective,
+                *team,
+                vec3(&area.get(&k.centre)),
+                vec3(&flag.clone().call(&k.position, &[])),
+                carrier,
+                state,
+                capture,
+            );
+            #[cfg(not(feature = "brain"))]
             objective.call(
                 &k.set_flag,
                 &[
@@ -403,6 +417,9 @@ impl GSSimFcBotTick {
         {
             let now =
                 tick as f64 / float(&world.get(&k.tick_rate)) + float(&world.get(&k.clock_shift));
+            #[cfg(feature = "brain")]
+            crate::gs_bot::muster::publish(&mut muster, &objective, world.get(&k.contacts), now);
+            #[cfg(not(feature = "brain"))]
             muster.call(
                 &k.update,
                 &[

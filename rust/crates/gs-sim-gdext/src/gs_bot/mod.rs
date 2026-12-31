@@ -11,7 +11,7 @@ pub(crate) mod life;
 #[cfg(feature = "brain")]
 mod lists;
 #[cfg(feature = "brain")]
-mod muster;
+pub(crate) mod muster;
 #[cfg(all(feature = "navjoin", feature = "navpoly"))]
 mod nav_edges;
 #[cfg(all(feature = "navjoin", feature = "navpoly"))]

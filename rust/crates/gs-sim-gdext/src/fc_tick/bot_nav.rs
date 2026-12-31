@@ -235,7 +235,7 @@ impl GSSimFcBotNav {
 
     /// GSBotWorld.walkable_near, through the world's `walkable_fn`.
     #[func]
-    fn walkable_near(&self, world: Gd<Object>, at: Vector3) -> Vector3 {
+    pub(crate) fn walkable_near(&self, world: Gd<Object>, at: Vector3) -> Vector3 {
         crate::calls::hit("GSSimFcBotNav.walkable_near");
         self.lapped("bot_walkable", &world, |k| {
             asked(&world, &k.walkable_fn)

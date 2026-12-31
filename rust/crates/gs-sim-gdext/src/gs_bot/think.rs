@@ -36,9 +36,6 @@ names!(Names {
     fov,
     free_until = "_free_until",
     goal,
-    goal_seen = "_goal_seen",
-    goal_stock = "_goal_stock",
-    goal_stock_is = "_goal_stock_is",
     goals_native,
     heard_seq = "_heard_seq",
     held_version = "_held_version",
@@ -72,7 +69,6 @@ names!(Names {
     point_radius,
     position,
     profile,
-    ready,
     respawned = "_respawned",
     rng = "_rng",
     role,
@@ -379,6 +375,52 @@ fn answered(
 }
 
 /// The sounds as rows of numbers; one that does not pack leaves nothing new to hear.
+fn clear_goal(goal: &mut Obj, now: f64) {
+    let delay = if goal.get("_next").to::<f64>() == f64::NEG_INFINITY {
+        goal.get("_offset").to()
+    } else {
+        REPLAN
+    };
+    goal.set("_next", &(now + delay).to_variant());
+    goal.set("kind", &StringName::default().to_variant());
+    goal.set("urgent", &false.to_variant());
+    goal.set("leash", &f64::INFINITY.to_variant());
+    for field in ["anchor", "face", "dest"] {
+        goal.set(field, &Vector3::INF.to_variant());
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimBotGoal {}
+
+#[godot_api]
+impl GSSimBotGoal {
+    #[func]
+    fn plan(
+        &self,
+        mut goal: Obj,
+        me: Obj,
+        objective: Option<Obj>,
+        world: Option<Obj>,
+        profile: Obj,
+        mut rng: Obj,
+        now: f64,
+    ) {
+        let Some(objective) = objective.filter(|o| o.get("active").booleanize()) else {
+            clear_goal(&mut goal, now);
+            return;
+        };
+        let mut mind = GSSimBotMind::new_gd();
+        mind.bind_mut().brain_key = rng.get("_key").to();
+        let mut world = world.unwrap_or_else(|| RefCounted::new_gd().upcast());
+        let keys = Names::default();
+        plan_native(
+            &keys, &mut mind, &mut rng, &me, &mut world, &profile, &objective, &mut goal, now,
+        );
+    }
+}
+
 /// Plans the goal when its time has come and the world has an objective.
 fn plan(k: &Names, brain: &mut Obj, me: &Obj, world: &mut Obj, p: &Obj, now: f64) {
     let Some(objective) = held::<Object>(world, &k.objective) else {
@@ -396,14 +438,20 @@ fn plan(k: &Names, brain: &mut Obj, me: &Obj, world: &mut Obj, p: &Obj, now: f64
         num(brain, &k.hurt_at).max(num(brain, &k.last_seen_at))
     };
     write(&mut goal, &k.threat_at, threat);
-    let stock = if held::<Object>(brain, &k.goal_seen).as_ref() == Some(&goal) {
-        read(brain, &k.goal_stock_is)
-    } else {
-        brain.call(&k.goal_stock, &[]).booleanize()
-    };
-    if stock && read::<bool>(&objective, &k.active) {
-        let done = plan_native(k, brain, me, world, p, &objective, &mut goal, now);
-        if done.is_some() {
+    if super::sync::stock_goal(brain, &goal) {
+        if !read::<bool>(&objective, &k.active) {
+            clear_goal(&mut goal, now);
+            return;
+        }
+        if let (Some(mut rng), Some(mut mind)) = (
+            held::<Object>(brain, &k.rng),
+            held::<GSSimBotMind>(brain, &k.mind),
+        ) && plan_native(
+            k, &mut mind, &mut rng, me, world, p, &objective, &mut goal, now,
+        )
+        .is_some()
+        {
+            add(brain, &k.goals_native);
             return;
         }
     }
@@ -423,7 +471,8 @@ fn plan(k: &Names, brain: &mut Obj, me: &Obj, world: &mut Obj, p: &Obj, now: f64
 #[allow(clippy::too_many_arguments)]
 fn plan_native(
     k: &Names,
-    brain: &mut Obj,
+    mind: &mut Gd<GSSimBotMind>,
+    rng: &mut Obj,
     me: &Obj,
     world: &Obj,
     p: &Obj,
@@ -431,8 +480,6 @@ fn plan_native(
     goal: &mut Obj,
     now: f64,
 ) -> Option<()> {
-    let mut mind: Gd<GSSimBotMind> = held(brain, &k.mind)?;
-    let mut rng: Obj = held(brain, &k.rng)?;
     let role = sync::role_of(&mut o.clone(), &me.get(&k.id));
     let kind = goal.get(&k.kind).stringify().to_string();
     let kind = KINDS
@@ -440,7 +487,7 @@ fn plan_native(
         .position(|x| *x == kind)
         .map_or(-1.0, |x| x as f64);
     let muster: Obj = held(o, &k.muster)?;
-    let ready = muster.clone().call(&k.ready, &[me.get(&k.team)]);
+    let ready = super::muster::ready(&muster, read(me, &k.team));
     let mut io = vec![
         now,
         num(goal, &k.free_until),
@@ -458,7 +505,7 @@ fn plan_native(
     push(&mut io, read(o, &k.point));
     io.push(num(o, &k.point_radius));
     io.push(num(o, &k.point_owner));
-    io.push(f64::from(u8::from(!ready.booleanize())));
+    io.push(f64::from(u8::from(!ready)));
     io.push(f64::from(u8::from(read::<bool>(goal, &k.urgent))));
     let r = mind.bind_mut().goal_plan(
         read(me, &k.id),
@@ -472,14 +519,21 @@ fn plan_native(
         read(o, &k.state),
         read(o, &k.carrier),
         PackedFloat64Array::from(io),
-        Callable::from_object_method(world, &k.waypoints),
-        Callable::from_object_method(world, &k.walkable_near),
+        if world.has_method(&k.waypoints) {
+            Callable::from_object_method(world, &k.waypoints)
+        } else {
+            Callable::invalid()
+        },
+        if world.has_method(&k.walkable_near) {
+            Callable::from_object_method(world, &k.walkable_near)
+        } else {
+            Callable::invalid()
+        },
     );
     let r = r.as_slice();
     if r.len() < 15 {
         return None;
     }
-    add(brain, &k.goals_native);
     let first = num(goal, &k.next) == f64::NEG_INFINITY;
     let next = now + if first { num(goal, &k.offset) } else { REPLAN };
     write(goal, &k.next, next);
@@ -493,7 +547,7 @@ fn plan_native(
     write(goal, &k.face, at(r, 9));
     write(goal, &k.free_until, r[12]);
     write(goal, &k.hold_until, r[13]);
-    write(&mut rng, &k.counter, r[14] as i64);
+    write(rng, &k.counter, r[14] as i64);
     Some(())
 }
 

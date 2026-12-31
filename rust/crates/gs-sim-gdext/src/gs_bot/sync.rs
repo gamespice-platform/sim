@@ -279,6 +279,24 @@ pub(crate) fn strays(goal: &mut Obj, at: Vector3) -> bool {
 }
 
 /// `GSBotBrain._job_rides`: whether the mind plans this bot's part of the objective.
+pub(crate) fn stock_goal(brain: &mut Obj, goal: &Obj) -> bool {
+    static PLAN: Stock = Stock::new(
+        "gs_bot_goal.gd",
+        &["plan", "due", "strays", "presses_on", "arrived"],
+    );
+    with(|k| {
+        if BRAIN.own(brain) & (1 << 14) != 0 {
+            return yes(brain, &k.goal_stock, &[]);
+        }
+        if brain.get(&k.goal_seen) != goal.to_variant() {
+            let stock = PLAN.extends(goal) && PLAN.own(goal) == 0;
+            brain.set(&k.goal_seen, &goal.to_variant());
+            write(brain, &k.goal_stock_is, stock);
+        }
+        read(brain, &k.goal_stock_is)
+    })
+}
+
 pub(crate) fn job_rides(brain: &mut Obj, per_world: &Variant) -> bool {
     with(|k| {
         let own = BRAIN.own(brain) & JOB;
@@ -292,7 +310,7 @@ pub(crate) fn job_rides(brain: &mut Obj, per_world: &Variant) -> bool {
         if own == 0 && brain.get(&k.goal) == brain.get(&k.goal_seen) {
             return read(brain, &k.goal_stock_is);
         }
-        yes(brain, &k.goal_stock, &[])
+        held::<Object>(brain, &k.goal).is_some_and(|goal| stock_goal(brain, &goal))
     })
 }
 

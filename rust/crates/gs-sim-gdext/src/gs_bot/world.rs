@@ -29,6 +29,7 @@ static WORLD: Stock = Stock::new(
         "line_of_sight",
         "waypoints",
         "projectile_speed",
+        "walkable_near",
     ],
 );
 const TABLE: u32 = 1;
@@ -328,6 +329,31 @@ fn fc_stock(world: &Obj) -> bool {
     world
         .get_script()
         .is_some_and(|script| script.get_path().to_string().ends_with("/fc_bots_world.gd"))
+}
+
+pub(crate) fn walkable(world: &mut Obj, at: Vector3) -> Vector3 {
+    #[cfg(feature = "motor")]
+    if fc_stock(world)
+        && let Ok(nav) = world
+            .get("_ways")
+            .try_to::<Gd<crate::fc_tick::bot_nav::GSSimFcBotNav>>()
+    {
+        return nav.bind().walkable_near(world.clone(), at);
+    }
+    if WORLD.own(world) & (1 << 12) != 0 {
+        return world
+            .call("walkable_near", &[at.to_variant()])
+            .try_to()
+            .unwrap_or(Vector3::INF);
+    }
+    let hook = world.get("walkable_fn").to::<Callable>();
+    if hook.is_valid() {
+        hook.call(&[at.to_variant()])
+            .try_to()
+            .unwrap_or(Vector3::INF)
+    } else {
+        Vector3::INF
+    }
 }
 
 pub(crate) fn waypoints(world: &mut Obj) -> PackedVector3Array {

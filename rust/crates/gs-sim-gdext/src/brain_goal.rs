@@ -30,7 +30,11 @@ impl World {
 
 impl Ground for World {
     fn count(&mut self) -> usize {
-        self.held = if self.points.is_valid() {
+        self.held = if self.points.method_name() == Some(StringName::from("waypoints"))
+            && let Some(mut world) = self.points.object()
+        {
+            crate::gs_bot::world::waypoints(&mut world)
+        } else if self.points.is_valid() {
             self.points.call(&[]).try_to().unwrap_or_default()
         } else {
             PackedVector3Array::new()
@@ -51,6 +55,14 @@ impl Ground for World {
 pub(crate) fn walkable_near(world: &Callable, at: Vec3) -> Vec3 {
     if !world.is_valid() {
         return NOWHERE;
+    }
+    if world.method_name() == Some(StringName::from("walkable_near"))
+        && let Some(mut owner) = world.object()
+    {
+        return v3(crate::gs_bot::world::walkable(
+            &mut owner,
+            Vector3::new(at.x, at.y, at.z),
+        ));
     }
     world
         .call(&[Vector3::new(at.x, at.y, at.z).to_variant()])

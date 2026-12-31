@@ -1,6 +1,199 @@
 //! `GSSimBotMuster`: `GSBotMuster.update`, one call for every contact.
 
+use crate::stock::Stock;
 use godot::prelude::*;
+
+type Obj = Gd<Object>;
+static MUSTER: Stock = Stock::new(
+    "gs_bot_muster.gd",
+    &["ready", "stage_of", "before_stage", "_flat", "update"],
+);
+static OBJECTIVE: Stock = Stock::new(
+    "gs_bot_objective.gd",
+    &[
+        "flag_teams",
+        "home_of",
+        "enemy_of",
+        "state_of",
+        "has_flag",
+        "cap_scale",
+        "role_of",
+        "carrying",
+        "set_flag",
+        "clear_flags",
+    ],
+);
+
+pub(crate) fn ready(m: &Obj, team: i64) -> bool {
+    if MUSTER.own(m) & 1 != 0 {
+        return m.clone().call("ready", &[team.to_variant()]).booleanize();
+    }
+    !m.get("enabled").booleanize()
+        || m.get("_ready")
+            .to::<VarDictionary>()
+            .get(team)
+            .is_none_or(|v| v.booleanize())
+}
+
+pub(crate) fn publish(muster: &mut Obj, objective: &Obj, contacts: Variant, now: f64) {
+    let hooks = MUSTER.own(muster);
+    if hooks & 16 != 0 {
+        muster.call("update", &vslice![objective, contacts, now]);
+        return;
+    }
+    if !muster.get("enabled").booleanize() {
+        for field in ["_ready", "_since", "_launched"] {
+            muster.get(field).to::<VarDictionary>().clear();
+        }
+        return;
+    }
+    let Some(contacts) = contacts.try_to::<godot::builtin::AnyArray>().ok() else {
+        return;
+    };
+    let mut native = GSSimBotMuster::new_gd();
+    native.bind_mut().update(
+        muster.clone(),
+        objective.clone(),
+        crate::any_dict::array(contacts),
+        now,
+        OBJECTIVE.own(objective) & 192 != 0,
+        hooks & 12 != 0,
+    );
+}
+
+pub(crate) fn flag(
+    o: &mut Obj,
+    team: i64,
+    home: Vector3,
+    at: Vector3,
+    carrier: i64,
+    state: i64,
+    capture: Vector3,
+) {
+    if team < 0 {
+        return;
+    }
+    if OBJECTIVE.own(o) & 256 != 0 {
+        o.call(
+            "set_flag",
+            &vslice![team, home, at, carrier, state, capture],
+        );
+        return;
+    }
+    let i = team as usize;
+    let mut known = o.get("_known").to::<PackedByteArray>();
+    let mut homes = o.get("_home").to::<PackedVector3Array>();
+    let mut flags = o.get("_flag").to::<PackedVector3Array>();
+    let mut captures = o.get("_capture").to::<PackedVector3Array>();
+    let mut states = o.get("_state").to::<PackedInt32Array>();
+    let mut carriers = o.get("_carrier").to::<PackedInt64Array>();
+    if known.len() <= i {
+        known.resize(i + 1);
+        homes.resize(i + 1);
+        flags.resize(i + 1);
+        captures.resize(i + 1);
+        states.resize(i + 1);
+        carriers.resize(i + 1);
+    }
+    known[i] = 1;
+    homes[i] = home;
+    flags[i] = at;
+    captures[i] = capture;
+    states[i] = state as i32;
+    carriers[i] = carrier;
+    o.set("_known", &known.to_variant());
+    o.set("_home", &homes.to_variant());
+    o.set("_flag", &flags.to_variant());
+    o.set("_capture", &captures.to_variant());
+    o.set("_state", &states.to_variant());
+    o.set("_carrier", &carriers.to_variant());
+    o.set("active", &true.to_variant());
+}
+
+pub(crate) fn clear(o: &mut Obj) {
+    if OBJECTIVE.own(o) & 512 != 0 {
+        o.call("clear_flags", &[]);
+        return;
+    }
+    let mut known = o.get("_known").to::<PackedByteArray>();
+    known.as_mut_slice().fill(0);
+    o.set("_known", &known.to_variant());
+    o.set("point", &Vector3::INF.to_variant());
+    o.set("active", &false.to_variant());
+}
+
+fn stages(muster: &mut Obj, objective: &mut Obj) -> Vec<(i32, Vector3, Vector3, bool)> {
+    let known = objective.get("_known").to::<PackedByteArray>();
+    let homes = objective.get("_home").to::<PackedVector3Array>();
+    let flags = objective.get("_flag").to::<PackedVector3Array>();
+    let states = objective.get("_state").to::<PackedInt32Array>();
+    let own = OBJECTIVE.own(objective);
+    let teams: Vec<i32> = if own & 1 != 0 {
+        objective
+            .call("flag_teams", &[])
+            .to::<PackedInt32Array>()
+            .to_vec()
+    } else {
+        known
+            .as_slice()
+            .iter()
+            .enumerate()
+            .filter(|(_, known)| **known == 1)
+            .map(|(i, _)| i as i32)
+            .collect()
+    };
+    let stock_stage = MUSTER.own(muster) & 2 == 0 && own & 0x30 == 0;
+    let long =
+        known.get(1) == Some(1) && known.get(2) == Some(1) && homes[1].distance_to(homes[2]) > 60.0;
+    let mut rows = Vec::with_capacity(teams.len());
+    for &team in &teams {
+        let home = |o: &mut Obj, t: i32| {
+            if own & 2 != 0 {
+                o.call("home_of", &[t.to_variant()]).to()
+            } else {
+                homes.get(t as usize).unwrap_or(Vector3::INF)
+            }
+        };
+        let here = home(objective, team);
+        let enemy = if own & 4 != 0 {
+            objective.call("enemy_of", &vslice![team, here]).to::<i32>()
+        } else {
+            let mut best = f32::INFINITY;
+            let mut other = -1;
+            for &t in &teams {
+                if t == team {
+                    continue;
+                }
+                let d = here.distance_squared_to(flags[t as usize]);
+                if d < best {
+                    best = d;
+                    other = t;
+                }
+            }
+            other
+        };
+        let foe = home(objective, enemy);
+        let stage = if stock_stage {
+            if long && enemy >= 0 {
+                here.lerp(foe, 0.3)
+            } else {
+                Vector3::INF
+            }
+        } else {
+            muster.call("stage_of", &vslice![objective, team]).to()
+        };
+        let away = if own & 8 != 0 {
+            objective
+                .call("state_of", &[enemy.to_variant()])
+                .to::<i32>()
+                != HOME
+        } else {
+            states.get(enemy as usize).unwrap_or(HOME) != HOME
+        };
+        rows.push((team, stage, foe, away));
+    }
+    rows
+}
 
 /// `GSBotMuster`'s constants (a subclass cannot redeclare them).
 const RADIUS: f64 = 14.0;
@@ -87,37 +280,14 @@ impl GSSimBotMuster {
             };
             Some(jobs)
         };
-        let Ok(teams) = objective
-            .call("flag_teams", &[])
-            .try_to::<PackedInt32Array>()
-        else {
-            return;
-        };
-        for &team in teams.as_slice() {
+        for (team, stage, foe, away) in stages(&mut muster, &mut objective) {
             let key = (team as i64).to_variant();
             let obj = objective.to_variant();
-            let Ok(stage) = muster
-                .call("stage_of", &[obj.clone(), key.clone()])
-                .try_to::<Vector3>()
-            else {
-                continue;
-            };
-            let home_of =
-                |o: &mut Gd<Object>, t: &Variant| o.call("home_of", std::slice::from_ref(t));
-            let own = home_of(&mut objective, &key);
-            let enemy = objective.call("enemy_of", &[key.clone(), own]);
-            let away = objective
-                .call("state_of", std::slice::from_ref(&enemy))
-                .try_to::<i32>()
-                .is_ok_and(|s| s != HOME);
             if !stage.x.is_finite() || away {
                 ready.set(&key, true);
                 since.remove(&key);
                 continue;
             }
-            let Ok(foe) = home_of(&mut objective, &enemy).try_to::<Vector3>() else {
-                continue;
-            };
             let line = flat(stage, foe);
             let (mut total, mut near) = (0_u32, 0_u32);
             for contact in contacts.iter_shared() {
