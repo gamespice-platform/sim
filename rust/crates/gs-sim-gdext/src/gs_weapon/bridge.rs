@@ -231,6 +231,83 @@ fn body_transform(player: &mut Gd<Object>, k: &Keys) -> Transform3D {
         .map_or(Transform3D::IDENTITY, |n| n.get_global_transform())
 }
 
+fn height(character: &mut Gd<Object>) -> f64 {
+    static VISUAL: Stock = Stock::new("gs_player_char_visual.gd", &["eye_offset"]);
+    static MODEL: Stock = Stock::new("gs_player_model_visual.gd", &["eye_offset"]);
+    static RIG: Stock = Stock::new("gs_player_model_rig.gd", &["eye_height", "mount"]);
+    static DEF: Stock = Stock::new("gs_player_char_def.gd", &["eye_for"]);
+    if let Ok(node) = character.clone().try_cast::<Node>() {
+        for mut visual in node.get_children().iter_shared() {
+            if !VISUAL.extends(&visual) || !visual.get("visual_enabled").booleanize() {
+                continue;
+            }
+            let offered = if MODEL.extends(&visual) && MODEL.own(&visual) == 0 {
+                let Some(mut rig) = visual.get("rig").try_to::<Gd<Node3D>>().ok() else {
+                    continue;
+                };
+                if RIG.own(&rig) != 0 {
+                    rig.call("eye_height", &[]).to()
+                } else {
+                    let Some(def) = rig.get("def").try_to::<Gd<Object>>().ok() else {
+                        continue;
+                    };
+                    let slot = def.get("eye_mount").to::<StringName>();
+                    if slot.is_empty() {
+                        continue;
+                    }
+                    let mut mounts = rig.get("_mounts").to::<VarDictionary>();
+                    let mount = if let Some(cached) = mounts.get(&slot) {
+                        cached.try_to::<Gd<Node3D>>().ok()
+                    } else {
+                        let path = def
+                            .get("mounts")
+                            .to::<VarDictionary>()
+                            .get(GString::from(&slot))
+                            .map(|v| v.stringify())
+                            .unwrap_or_default();
+                        if path.is_empty() {
+                            continue;
+                        }
+                        let root = rig
+                            .get("instance")
+                            .try_to::<Gd<Node>>()
+                            .unwrap_or_else(|_| rig.clone().upcast());
+                        let mount = root
+                            .get_node_or_null(&NodePath::from(&path.to_string()))
+                            .and_then(|n| n.try_cast::<Node3D>().ok());
+                        mounts.set(&slot, &mount);
+                        mount
+                    };
+                    let Some(mount) = mount.filter(Gd::is_instance_valid) else {
+                        continue;
+                    };
+                    f64::from((mount.get_global_position().y - rig.get_global_position().y).max(0.))
+                }
+            } else if VISUAL.own(&visual) != 0 {
+                visual.call("eye_offset", &[]).to()
+            } else {
+                continue;
+            };
+            if offered >= 0. {
+                return offered;
+            }
+        }
+    }
+    let Some(mut def) = character.get("_def").try_to::<Gd<Object>>().ok() else {
+        return 1.65;
+    };
+    let crouched = character.get("_crouched").booleanize();
+    if DEF.own(&def) != 0 {
+        return def.call("eye_for", &vslice![crouched]).to();
+    }
+    def.get(if crouched {
+        "crouch_eye_height"
+    } else {
+        "eye_height"
+    })
+    .to()
+}
+
 /// The controller's eye, else the character's eye height over the body, else `None`.
 fn eye(
     player: &mut Gd<Object>,
@@ -287,10 +364,14 @@ fn eye(
     if !character.has_method(&k.eye_height) {
         return None;
     }
-    let height = character
-        .call(&k.eye_height, &[])
-        .try_to::<f64>()
-        .unwrap_or(0.0);
+    let height = if CHARACTER.extends(&character) && CHARACTER.own(&character) == 0 {
+        height(&mut character)
+    } else {
+        character
+            .call(&k.eye_height, &[])
+            .try_to::<f64>()
+            .unwrap_or(0.)
+    };
     let mut feet = body_transform(player, k);
     feet.origin += Vector3::UP * height as real;
     Some(feet)

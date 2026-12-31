@@ -455,15 +455,80 @@ fn keep_reaching(horde: &mut Obj, now: f64) {
     }
 }
 
-/// The crowd's grid; the script makes the tables it misses.
+/// Attach the same native tables used by senses, the scheduler and the bots.
+fn pick_crowd(horde: &mut Obj) {
+    static HORDE: Stock = Stock::new("zz_horde_crowd.gd", &["_pick_crowd"]);
+    if !HORDE.extends(horde) || HORDE.own(horde) != 0 {
+        horde.call("_pick_crowd", &[]);
+        return;
+    }
+    if let Some(mut senses) = obj(horde, "senses") {
+        senses.set("native_enabled", &true.to_variant());
+    }
+    let spawner = obj(horde, "spawner");
+    if let Some(mut spawner) = spawner.clone() {
+        spawner.set("pacing", &true.to_variant());
+    }
+    #[cfg(feature = "zombie")]
+    if obj(horde, "brains_native").is_none() {
+        horde.set(
+            "brains_native",
+            &crate::zombie::GSSimZombieBrains::new_gd().to_variant(),
+        );
+    }
+    #[cfg(feature = "threat")]
+    {
+        let threat = flag(horde, "crowd_native");
+        if threat != obj(horde, "threat_native").is_some() {
+            if threat {
+                horde.set(
+                    "threat_native",
+                    &crate::threat::GSSimBotThreat::new_gd().to_variant(),
+                );
+                if let Some(spawner) = spawner {
+                    for npc in npc::living(&spawner) {
+                        #[cfg(all(
+                            feature = "zombie",
+                            feature = "figure",
+                            feature = "present",
+                            feature = "survivors",
+                            feature = "brain",
+                            feature = "crowd",
+                            feature = "npc_director",
+                            feature = "npc_ai_think",
+                            feature = "volumes"
+                        ))]
+                        birth::threat(horde, &npc);
+                        #[cfg(not(all(
+                            feature = "zombie",
+                            feature = "figure",
+                            feature = "present",
+                            feature = "survivors",
+                            feature = "brain",
+                            feature = "crowd",
+                            feature = "npc_director",
+                            feature = "npc_ai_think",
+                            feature = "volumes"
+                        )))]
+                        horde.call("_register_threat", vslice![npc]);
+                    }
+                }
+            } else {
+                horde.set("threat_native", &Variant::nil());
+            }
+        }
+    }
+}
+
+/// Refill the crowd grid from the current spawner.
 fn grid(horde: &mut Obj) {
     let threat = obj(horde, "threat_native").is_some();
     if obj(horde, "brains_native").is_none() || threat != flag(horde, "crowd_native") {
-        horde.call("_pick_crowd", &[]);
+        pick_crowd(horde);
     }
-    let floor = horde
-        .get("_doc")
-        .call("get", &[name("kill_y"), KILL_Y.to_variant()]);
+    let floor = dict(horde, "_doc")
+        .get(&name("kill_y"))
+        .unwrap_or_else(|| KILL_Y.to_variant());
     #[cfg(all(
         feature = "zombie",
         feature = "figure",
@@ -617,8 +682,9 @@ fn lures(horde: &mut Obj) {
     };
     horde.set("_lures", left);
     for lure in rows(over) {
-        let radius = float(&lure.call("get", &[name("radius")])) + LURE_SLACK;
-        let at = lure.call("get", &[name("at")]).try_to::<Vector3>();
+        let row = crate::any_dict::element(&lure);
+        let radius = float(&row.at("radius")) + LURE_SLACK;
+        let at = row.at("at").try_to::<Vector3>();
         let at = at.unwrap_or_default();
         for npc in npc::living(&spawner) {
             if f64::from(npc::position(&npc).distance_squared_to(at)) > radius * radius {
@@ -1126,6 +1192,11 @@ impl GSSimZzHordeTick {
     fn horde(mut horde: Obj, delta: f64, ticks: i64) {
         crate::calls::hit("GSSimZzHordeTick.horde");
         tick(&mut horde, delta, ticks);
+    }
+
+    #[func]
+    fn pick_crowd(mut horde: Obj) {
+        pick_crowd(&mut horde);
     }
 
     /// The crowd's grid alone, for a tool.

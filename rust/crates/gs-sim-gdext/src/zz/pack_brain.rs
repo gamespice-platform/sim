@@ -120,9 +120,7 @@ fn now(k: &PackKeys, brain: &Gd<Object>) -> Option<f64> {
 fn luring(k: &PackKeys, brain: &Gd<Object>, npc: Option<&Gd<Object>>) -> bool {
     let lure: Vector3 = brain.get(&k.lure).try_to().unwrap_or(Vector3::INF);
     let forced: StringName = read(brain, &k.forced);
-    lure != Vector3::INF
-        && forced.is_empty()
-        && npc.is_some_and(|npc| !npc.clone().call(&k.has_target, &[]).booleanize())
+    lure != Vector3::INF && forced.is_empty() && npc.is_some_and(|npc| !npc::has_target(npc))
 }
 
 /// The survivor it was told to hunt stays its target while they live; once they are gone it forgets.
@@ -131,10 +129,18 @@ fn keep_forced(k: &PackKeys, z: &Z) {
     if forced.is_empty() {
         return;
     }
-    if !z
-        .ask(&k.survivor_alive, &[forced.to_variant()])
-        .booleanize()
+    static HORDE: crate::stock::Stock =
+        crate::stock::Stock::new("zz_horde.gd", &["survivor_alive"]);
+    let alive = if z
+        .horde
+        .as_ref()
+        .is_some_and(|horde| HORDE.extends(horde) && HORDE.own(horde) == 0)
     {
+        z.survivor_is(&forced, "alive")
+    } else {
+        z.ask(&k.survivor_alive, vslice![forced]).booleanize()
+    };
+    if !alive {
         write(&mut z.b.clone(), &k.forced, StringName::default());
         return;
     }
@@ -230,15 +236,25 @@ fn apply_gait(k: &PackKeys, z: &Z) {
     });
 }
 
-/// Pressed against a barricade it was walking into on the hunt (or to a lure): stops, faces it and tears at it.
+fn state(k: &PackKeys, mut machine: Gd<Object>) -> StringName {
+    static MACHINE: crate::stock::Stock =
+        crate::stock::Stock::new("gs_npc_ai_machine.gd", &["current"]);
+    if MACHINE.extends(&machine) && MACHINE.own(&machine) == 0 {
+        machine.get("_current").to()
+    } else {
+        machine.call(&k.current, &[]).try_to().unwrap_or_default()
+    }
+}
+
+/// Pressed against a barricade, stop, face it and tear at it.
 fn bash_if_barred(k: &PackKeys, z: &Z, delta: f64) {
     let brain = &z.b;
     if brain.has_method(&k.bash_if_barred) {
         brain.clone().call(&k.bash_if_barred, &[delta.to_variant()]);
         return;
     }
-    let hunting = held::<Object>(brain, &k.machine).is_some_and(|mut machine| {
-        let state: StringName = machine.call(&k.current, &[]).try_to().unwrap_or_default();
+    let hunting = held::<Object>(brain, &k.machine).is_some_and(|machine| {
+        let state = state(k, machine);
         state == "hunt" || state == "idle"
     });
     if hunting {
@@ -479,7 +495,7 @@ impl GSSimZzPackBrain {
                 return StringName::from("lure");
             }
             let state: StringName = held::<Object>(&brain, &k.machine)
-                .and_then(|mut machine| machine.call(&k.current, &[]).try_to().ok())
+                .map(|machine| state(k, machine))
                 .unwrap_or_default();
             if state == "hunt" {
                 StringName::from("chase")
@@ -580,9 +596,18 @@ impl GSSimZzPackBrain {
             write(&mut b, &k.locked_dir, dir);
             let time = (length / number(&pounce, "speed", 17.0).max(1.0)).max(0.25);
             let up = ((f64::from(to.y - here.y) + 10.0 * time * time) / time).clamp(3.0, 14.0);
-            b.call(&k.set_action, &[LEAP_POSE.to_variant()]);
+            static POSE: crate::stock::Stock =
+                crate::stock::Stock::new("zhm_brain.gd", &["_set_action"]);
+            if POSE.extends(&b)
+                && POSE.own(&b) == 0
+                && let Some(mut adapter) = held::<Object>(&b, &k.pack_body)
+            {
+                write(&mut adapter, &k.action, LEAP_POSE);
+            } else {
+                b.call(&k.set_action, &[LEAP_POSE.to_variant()]);
+            }
             let velocity = dir * (length / time) as f32 + Vector3::new(0.0, up as f32, 0.0);
-            body.call(&k.leap, &[velocity.to_variant()]);
+            super::brains_common::launch(&mut body.upcast::<Object>(), velocity);
         });
     }
 }

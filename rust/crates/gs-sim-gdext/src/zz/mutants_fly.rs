@@ -163,9 +163,16 @@ fn watch_parts(s: &Special) -> i64 {
         .and_then(|body| held::<Object>(body, &s.m.limbs));
     let mut severed = |part: &str| {
         limbs.as_mut().is_some_and(|limbs| {
-            limbs
-                .call(&s.m.is_severed, &[StringName::from(part).to_variant()])
-                .booleanize()
+            static LIMBS: crate::stock::Stock =
+                crate::stock::Stock::new("gs_npc_limbs.gd", &["is_severed"]);
+            let key = StringName::from(part);
+            if LIMBS.extends(limbs) && LIMBS.own(limbs) == 0 {
+                return limbs
+                    .get("_gone")
+                    .to::<godot::builtin::AnyDictionary>()
+                    .contains_key(&key.to_variant());
+            }
+            limbs.call(&s.m.is_severed, vslice![key]).booleanize()
         })
     };
     let mut gone = 0;

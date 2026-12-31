@@ -65,7 +65,8 @@ pub(crate) fn clear_lure(brain: &mut Gd<Object>) -> bool {
     static COMMON: crate::stock::Stock =
         crate::stock::Stock::new("zz_common_brain.gd", &["lure_to"]);
     static PACK: crate::stock::Stock = crate::stock::Stock::new("zz_pack_brains.gd", &["lure_to"]);
-    if (COMMON.extends(brain) && COMMON.own(brain) == 0)
+    if super::pack_brain::wrapper(brain).is_some()
+        || (COMMON.extends(brain) && COMMON.own(brain) == 0)
         || (PACK.extends(brain) && PACK.own(brain) == 0)
     {
         brain.set("lure", &Vector3::INF.to_variant());
@@ -430,17 +431,21 @@ fn unstick(z: &Z, toward: Vector3) {
     z.note_unstick(&format!("hop {hops}"));
     let leap =
         forward.try_normalized().unwrap_or(Vector3::ZERO) * 3.0 + Vector3::new(0.0, 7.0, 0.0);
-    static BODY: crate::stock::Stock = crate::stock::Stock::new("zz_zombie_body.gd", &["leap"]);
-    if BODY.own(&body) != 0 {
-        body.call(&k.leap, vslice![leap]);
-    } else {
-        body.set("climb_top", &f64::NEG_INFINITY.to_variant());
-        body.set("ticks_since_leap", &0i64.to_variant());
-        body.set("flying", &true.to_variant());
-        body.set("velocity", &leap.to_variant());
-        body.set("wish", &Vector3::ZERO.to_variant());
-    }
+    launch(&mut body, leap);
     z.anim(anim::LEAP);
+}
+
+pub(crate) fn launch(body: &mut Gd<Object>, leap: Vector3) {
+    static BODY: crate::stock::Stock = crate::stock::Stock::new("zz_zombie_body.gd", &["leap"]);
+    if !BODY.extends(body) || BODY.own(body) != 0 {
+        body.call("leap", vslice![leap]);
+        return;
+    }
+    body.set("climb_top", &f64::NEG_INFINITY.to_variant());
+    body.set("ticks_since_leap", &0i64.to_variant());
+    body.set("flying", &true.to_variant());
+    body.set("velocity", &leap.to_variant());
+    body.set("wish", &Vector3::ZERO.to_variant());
 }
 
 fn idle(z: &Z) {

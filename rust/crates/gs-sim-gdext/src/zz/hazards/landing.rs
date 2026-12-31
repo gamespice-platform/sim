@@ -197,7 +197,7 @@ pub(crate) fn heeds(horde: &mut Obj, kind: &Variant) -> bool {
     horde.call("_heeds_lures", vslice![kind]).booleanize()
 }
 
-pub(super) fn lure(horde: &mut Obj, at: Vector3, seconds: f64, radius: f64) {
+pub(crate) fn lure(horde: &mut Obj, at: Vector3, seconds: f64, radius: f64) {
     if !HORDE.extends(horde) || HORDE.own(horde) & 1 != 0 {
         horde.call("lure", vslice![at, seconds, radius]);
         return;
@@ -229,6 +229,16 @@ pub(super) fn lure(horde: &mut Obj, at: Vector3, seconds: f64, radius: f64) {
                 continue;
             }
         }
+        #[cfg(all(
+            feature = "survivors",
+            feature = "brain",
+            feature = "threat",
+            feature = "crowd"
+        ))]
+        if crate::zz::pack_brain::wrapper(&brain).is_some() {
+            brain.set("lure", &at.to_variant());
+            continue;
+        }
         static PACK: Stock = Stock::new("zz_pack_brains.gd", &["lure_to"]);
         if PACK.extends(&brain) && PACK.own(&brain) == 0 {
             brain.set("lure", &at.to_variant());
@@ -238,7 +248,7 @@ pub(super) fn lure(horde: &mut Obj, at: Vector3, seconds: f64, radius: f64) {
     }
 }
 
-fn bile(horde: &mut Obj, at: Vector3, seconds: f64, radius: f64) {
+pub(crate) fn bile(horde: &mut Obj, at: Vector3, seconds: f64, radius: f64) {
     if !HORDE.extends(horde) || HORDE.own(horde) & 2 != 0 {
         horde.call("bile_at", vslice![at, seconds, radius]);
         return;
@@ -382,6 +392,14 @@ pub(super) fn land(
 
 #[godot_api]
 impl GSSimZombieHazards {
+    #[func]
+    fn lure_at(mut horde: Obj, at: Vector3, seconds: f64, radius: f64) {
+        lure(&mut horde, at, seconds, radius);
+    }
+    #[func]
+    fn bile_at(mut horde: Obj, at: Vector3, seconds: f64, radius: f64) {
+        bile(&mut horde, at, seconds, radius);
+    }
     #[func]
     fn add_area(
         mut hazards: Obj,

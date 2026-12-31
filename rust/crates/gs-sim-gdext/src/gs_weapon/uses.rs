@@ -357,10 +357,32 @@ pub(super) fn definition_rows(
 pub(crate) fn strike(behaviour: &mut Obj) -> Variant {
     let mut strike = behaviour.get("strike_type");
     if strike.is_nil() {
-        strike = behaviour
-            .get("_damage_type")
-            .to::<Obj>()
-            .call("strike", &[]);
+        let mut class = behaviour.get("_damage_type").to::<Obj>();
+        let stock = class
+            .clone()
+            .try_cast::<godot::classes::Script>()
+            .is_ok_and(|script| {
+                matches!(
+                    script.get_path().to_string().as_str(),
+                    "res://addons/fc_weapons/content/aw_weapon_damage.gd"
+                        | "res://addons/zee_weapons/content/zee_weapon_damage.gd"
+                )
+            });
+        if stock
+            && let Ok(mut script) = godot::tools::try_load::<godot::classes::Script>(
+                "res://addons/gs_combat/core/gs_damage_type.gd",
+            )
+            && let Ok(mut kind) = script.call("new", &[]).try_to::<Obj>()
+        {
+            kind.set("id", &StringName::from("strike").to_variant());
+            kind.set("display_name", &GString::from("Strike").to_variant());
+            kind.set("armour_share", &0.15.to_variant());
+            kind.set("armour_wear", &0.5.to_variant());
+            kind.set("self_scale", &0.0.to_variant());
+            strike = kind.to_variant();
+        } else {
+            strike = class.call("strike", &[]);
+        }
         behaviour.set("strike_type", &strike);
     }
     strike

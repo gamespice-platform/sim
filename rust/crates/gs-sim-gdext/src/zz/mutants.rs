@@ -380,17 +380,7 @@ impl Special<'_> {
 
     pub(super) fn leap(&self, velocity: Vector3) {
         if let Some(mut body) = self.z.body.clone() {
-            static BODY: crate::stock::Stock =
-                crate::stock::Stock::new("zz_zombie_body.gd", &["leap"]);
-            if BODY.own(&body) != 0 {
-                body.call("leap", vslice![velocity]);
-                return;
-            }
-            body.set("climb_top", &f64::NEG_INFINITY.to_variant());
-            body.set("ticks_since_leap", &0i64.to_variant());
-            body.set("flying", &true.to_variant());
-            body.set("velocity", &velocity.to_variant());
-            body.set("wish", &Vector3::ZERO.to_variant());
+            brains_common::launch(&mut body, velocity);
         }
     }
 
@@ -410,15 +400,25 @@ impl Special<'_> {
 
     pub(super) fn flag(&self, flag: i64, on: bool) {
         if let Some(mut body) = self.z.body.clone() {
-            body.call("set_flag", &[flag.to_variant(), on.to_variant()]);
+            static BODY: crate::stock::Stock =
+                crate::stock::Stock::new("zz_zombie_body.gd", &["set_flag"]);
+            if BODY.extends(&body) && BODY.own(&body) == 0 {
+                let old = body.get("flags").to::<i64>();
+                let value = if on { old | flag } else { old & !flag };
+                body.set("flags", &value.to_variant());
+            } else {
+                body.call("set_flag", vslice![flag, on]);
+            }
         }
     }
 
     pub(super) fn on_floor(&self) -> bool {
-        self.z
-            .body
-            .clone()
-            .is_some_and(|mut body| body.call("is_on_floor", &[]).booleanize())
+        self.z.body.clone().is_some_and(|mut body| {
+            if let Ok(character) = body.clone().try_cast::<godot::classes::CharacterBody3D>() {
+                return character.is_on_floor();
+            }
+            body.call("is_on_floor", &[]).booleanize()
+        })
     }
 
     fn yaw(&self) -> f32 {
