@@ -152,7 +152,7 @@ impl GSSimZzOnlookers {
     /// Which of `listed` (a map document's barricades) is the nearest to `eye` within `reach` and not whole, or -1.
     /// `strengths` is the game's (id -> {health, max}), `standing` the map's (id -> {bounds}).
     #[func]
-    fn to_mend(
+    pub(crate) fn to_mend(
         listed: AnyArray,
         strengths: AnyDictionary,
         standing: AnyDictionary,

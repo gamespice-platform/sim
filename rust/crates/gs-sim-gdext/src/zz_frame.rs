@@ -1,8 +1,9 @@
 //! game-zombie-zone's client frame (`ZzClient._process`): the survivors' figures, the camera rig and its motion, the
-//! view arms and hands, water, daylight, spectating and the ending camera. HUD wording stays in script
-//! (`_present_prompt`), as do the builders of the nodes (`_make_*`), each called only when its node is missing.
+//! view arms and hands, water, daylight, spectating and the ending camera. Node builders stay in script
+//! (`_make_*`), each called only when its node is missing.
 
 use std::cell::Cell;
+pub(crate) mod prompt;
 pub(crate) mod slide;
 
 use godot::builtin::{AnyArray, AnyDictionary, EulerOrder};
@@ -209,9 +210,7 @@ impl GSSimZzFrame {
             delta,
             (yaw.to_radians() + f64::from(punch.y).to_radians()) as f32,
         );
-        if obj(&c, "hud").is_some() {
-            c.call("_present_prompt", &[]);
-        }
+        self.present_prompt(&mut c);
         self.effects(&mut c, &camera, delta);
     }
 

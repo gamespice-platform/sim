@@ -44,7 +44,7 @@ impl GSSimZzPrompt {
     /// one within `defib_range` (negative: no defibrillator), else empty.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn hand(
+    pub(crate) fn hand(
         &self,
         survivors: AnyArray,
         player: Gd<Object>,
@@ -92,7 +92,13 @@ impl GSSimZzPrompt {
 
     /// The key of `loot` (id to node) within `reach` that lies nearest the aim, or null.
     #[func]
-    fn loot(&self, loot: AnyDictionary, eye: Vector3, aim: Vector3, reach: f64) -> Variant {
+    pub(crate) fn loot(
+        &self,
+        loot: AnyDictionary,
+        eye: Vector3,
+        aim: Vector3,
+        reach: f64,
+    ) -> Variant {
         crate::calls::hit("GSSimZzPrompt.loot");
         let mut best = Variant::nil();
         let mut best_off = OFF_AIM;

@@ -207,7 +207,7 @@ fn trader(c: &mut Obj) -> bool {
     if !open && !frame.bind().near_trader(node, false) {
         return false;
     }
-    if !c.call("_prompt", &[]).stringify().is_empty() {
+    if !crate::zz_frame::prompt::prompt(c).is_empty() {
         return false;
     }
     if open {

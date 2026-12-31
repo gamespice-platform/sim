@@ -95,7 +95,7 @@ impl GSSimZzPropCarry {
 
     /// Whether one of [param toys] of a kind in [param kinds] is held (frozen) at [param spot].
     #[func]
-    fn at_hold(&self, toys: AnyArray, spot: Vector3, kinds: Array<StringName>) -> bool {
+    pub(crate) fn at_hold(&self, toys: AnyArray, spot: Vector3, kinds: Array<StringName>) -> bool {
         crate::calls::hit("GSSimZzPropCarry.at_hold");
         KEYS.with(|k| {
             toys.iter_shared().any(|toy| {
