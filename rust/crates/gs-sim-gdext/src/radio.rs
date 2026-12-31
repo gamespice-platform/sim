@@ -34,6 +34,10 @@ fn clock(client: &mut Obj) -> f64 {
     if CLIENT.own(client) & 4 != 0 {
         return client.call("_clock", &[]).to();
     }
+    steady(client)
+}
+/// `clock` if the host set one, else seconds since the engine started.
+fn steady(client: &Obj) -> f64 {
     let clock = client.get("clock").to::<Callable>();
     if clock.is_valid() {
         float(&clock.callv(&varray![]))
@@ -80,6 +84,26 @@ fn play(client: &Obj, sink: &mut Obj, at: f64) {
 fn online(client: &Obj) -> bool {
     client.get("poll_schedule").booleanize() && !client.get("base_url").stringify().is_empty()
 }
+/// Starts or stops listening; a repeat does nothing.
+fn tune(client: &mut Obj, on: bool) {
+    if client.get("tuned").booleanize() == on {
+        return;
+    }
+    client.set("tuned", &on.to_variant());
+    if on {
+        client.call("_apply_volume", &[]);
+    } else {
+        halt(client);
+        client.set("_ready_id", &"".to_variant());
+        client.set("_stream", &Variant::nil());
+    }
+    client.emit_signal("tuned_changed", vslice![on]);
+    if on && online(client) {
+        // What was known before tuning out is stale; wait for the station's answer.
+        client.set("_now", &VarDictionary::new().to_variant());
+        client.call("_poll", &[]);
+    }
+}
 fn input(client: &mut Obj, event: &Gd<InputEvent>) -> bool {
     let hooks = CLIENT.own(client);
     if hooks & 2 != 0 {
@@ -104,19 +128,7 @@ fn input(client: &mut Obj, event: &Gd<InputEvent>) -> bool {
                     client.call(if tuned { "tune_in" } else { "tune_out" }, &[]);
                     return true;
                 }
-                client.set("tuned", &tuned.to_variant());
-                if tuned {
-                    client.call("_apply_volume", &[]);
-                } else {
-                    halt(client);
-                    client.set("_ready_id", &"".to_variant());
-                    client.set("_stream", &Variant::nil());
-                }
-                client.emit_signal("tuned_changed", vslice![tuned]);
-                if tuned && online(client) {
-                    client.set("_now", &VarDictionary::new().to_variant());
-                    client.call("_poll", &[]);
-                }
+                tune(client, tuned);
             }
             "action_mute" => {
                 let muted = !client.get("muted").booleanize();
@@ -252,6 +264,19 @@ impl GSSimRadioNode {
     #[func(gd_self)]
     fn handle_input(this: Gd<Self>, event: Gd<InputEvent>) -> bool {
         input(&mut this.upcast(), &event)
+    }
+    #[func(gd_self)]
+    fn _clock(this: Gd<Self>) -> f64 {
+        steady(&this.upcast())
+    }
+    /// Starts listening. Call it from a user gesture.
+    #[func(gd_self)]
+    fn tune_in(this: Gd<Self>) {
+        tune(&mut this.upcast(), true);
+    }
+    #[func(gd_self)]
+    fn tune_out(this: Gd<Self>) {
+        tune(&mut this.upcast(), false);
     }
     #[func(gd_self)]
     fn tick(this: Gd<Self>) {
