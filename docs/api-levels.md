@@ -1035,3 +1035,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1030 | Handle Playlot tool requests, spending, weapon and ride switches natively. |
 | 1031 | Drive HUD crosshairs, meters, feeds, damage numbers and minimap in Rust. |
 | 1032 | Build view arms and select skeletons through Rust. |
+| 1033 | Handle binding capture, keypad, slider and toggle input and painting in Rust. |

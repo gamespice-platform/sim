@@ -303,6 +303,7 @@ mod score_screen;
 mod winner_reveal;
 mod gait;
 mod game_fit;
+mod form_input;
 mod game_frame;
 mod game_hud;
 mod game_input;
