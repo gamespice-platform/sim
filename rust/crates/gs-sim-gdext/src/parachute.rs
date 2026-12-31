@@ -237,7 +237,11 @@ impl GSSimParachute {
     /// [method open] for every living wearer of `wearers` (by id) with a command in `commands` (`[movement, fire]` by
     /// id). Answers the ids whose chute is the script's ([method scripted]).
     #[func]
-    fn open_all(&self, wearers: AnyDictionary, commands: AnyDictionary) -> PackedInt64Array {
+    pub(crate) fn open_all(
+        &self,
+        wearers: AnyDictionary,
+        commands: AnyDictionary,
+    ) -> PackedInt64Array {
         crate::calls::hit("GSSimParachute.open_all");
         let (k, v) = (&self.k, &self.v);
         let mut owed = PackedInt64Array::new();
@@ -291,7 +295,12 @@ impl GSSimParachute {
     /// Takes back a scripted wearer's weapon turn once gs-sim armed them, while the canopy is open or a weapon is still
     /// to be taken back out. Hands `armed` back.
     #[func]
-    fn keep_hands(&self, wearers: AnyDictionary, armed: bool, mut guns: Gd<Object>) -> bool {
+    pub(crate) fn keep_hands(
+        &self,
+        wearers: AnyDictionary,
+        armed: bool,
+        mut guns: Gd<Object>,
+    ) -> bool {
         crate::calls::hit("GSSimParachute.keep_hands");
         let k = &self.k;
         for id in self.scripted(wearers.clone()).as_slice() {

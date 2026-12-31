@@ -63,7 +63,7 @@ pub(crate) struct GSSimFcGunOrders {
 impl GSSimFcGunOrders {
     /// The tick's `GSSimRosterTurn`: what it ordered goes before every order that comes after. Null for none.
     #[func]
-    fn set_roster(&self, roster: Option<Obj>) {
+    pub(crate) fn set_roster(&self, roster: Option<Obj>) {
         crate::calls::hit("GSSimFcGunOrders.set_roster");
         *self.roster.borrow_mut() = roster;
     }
@@ -85,7 +85,7 @@ impl GSSimFcGunOrders {
 
     /// The rows of every order so far, those of the roster included.
     #[func]
-    fn rows(&self) -> PackedFloat64Array {
+    pub(crate) fn rows(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimFcGunOrders.rows");
         self.drain();
         PackedFloat64Array::from(&self.queue.borrow().rows[..])
@@ -93,14 +93,14 @@ impl GSSimFcGunOrders {
 
     /// Who ordered, a player for each row.
     #[func]
-    fn ids(&self) -> PackedInt64Array {
+    pub(crate) fn ids(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimFcGunOrders.ids");
         PackedInt64Array::from(&self.queue.borrow().ids[..])
     }
 
     /// Appends the players and their movement commands to the script's typed arrays, then forgets every order.
     #[func]
-    fn hand_over(&self, players: Variant, moves: Variant) {
+    pub(crate) fn hand_over(&self, players: Variant, moves: Variant) {
         crate::calls::hit("GSSimFcGunOrders.hand_over");
         let queue = self.queue.take();
         KEYS.with(|k| {
@@ -111,7 +111,7 @@ impl GSSimFcGunOrders {
 
     /// Forgets every order.
     #[func]
-    fn clear(&self) {
+    pub(crate) fn clear(&self) {
         crate::calls::hit("GSSimFcGunOrders.clear");
         self.queue.take();
     }

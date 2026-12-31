@@ -96,3 +96,20 @@ fn replaced(hidden: &VarDictionary, id: StringName) -> StringName {
         .and_then(|v| v.try_to::<StringName>().ok())
         .unwrap_or(id)
 }
+
+#[cfg(all(feature = "world", feature = "present"))]
+pub(super) fn wire_ids(roles: &Gd<Object>) -> Option<AnyArray> {
+    let stale = roles
+        .get("Packs")
+        .try_to::<Gd<Object>>()
+        .is_ok_and(|p| p.get("stale").booleanize());
+    if stale || !roles.get("_scanned").booleanize() {
+        roles.clone().call("ensure", &[]);
+    }
+    let mut native = roles.get("_native").try_to::<Gd<GSSimFcRoles>>().ok()?;
+    let ids = native.bind_mut().wire_ids(
+        roles.get("pack_ids").try_to().ok()?,
+        roles.get("_all_ids").try_to().ok()?,
+    );
+    Some(ids.upcast_any_array())
+}

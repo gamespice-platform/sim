@@ -302,7 +302,7 @@ impl GSSimWorld {
 
     /// How a player's turn goes (`world_read::turn_rules`).
     #[func]
-    fn set_turn_rules(&mut self, rules: AnyDictionary) -> bool {
+    pub(crate) fn set_turn_rules(&mut self, rules: AnyDictionary) -> bool {
         crate::calls::hit("GSSimWorld.set_turn_rules");
         let rules = any_dict::read(rules);
         read::turn_rules(&rules)
@@ -494,7 +494,7 @@ impl GSSimWorld {
     /// the late aim is behind, claimed tick or -1, claimed lag or -1]`. A player without a row keeps the last one.
     /// Returns the ids nobody here is known by.
     #[func]
-    fn set_orders(&mut self, rows: PackedFloat64Array) -> PackedInt64Array {
+    pub(crate) fn set_orders(&mut self, rows: PackedFloat64Array) -> PackedInt64Array {
         crate::calls::hit("GSSimWorld.set_orders");
         let mut unknown = PackedInt64Array::new();
         for r in rows.as_slice().as_chunks::<10>().0 {
@@ -524,7 +524,7 @@ impl GSSimWorld {
     /// Every player's weapon turn of tick [param tick], after everybody has moved. Returns the players with a weapon
     /// whose body has no row for this tick: they had no turn, and the script owes them one.
     #[func]
-    fn turns(&mut self, tick: i64, delta: f64) -> PackedInt64Array {
+    pub(crate) fn turns(&mut self, tick: i64, delta: f64) -> PackedInt64Array {
         crate::calls::hit("GSSimWorld.turns");
         let mut owed = PackedInt64Array::new();
         self.tick = tick;
@@ -694,7 +694,7 @@ impl GSSimWorld {
     /// quickscope, ticks behind, projectile, spawn origin 3, spawn velocity 3, gravity scale, radius, life ticks, fuse
     /// ticks, cooked ticks, cooked off, charge]`.
     #[func]
-    fn fired(&self) -> PackedFloat64Array {
+    pub(crate) fn fired(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimWorld.fired");
         let mut out: Vec<f64> = Vec::with_capacity(self.world.fired.len() * 44);
         for f in &self.world.fired {
@@ -752,7 +752,7 @@ impl GSSimWorld {
 
     /// The pellets' directions, which [method fired] rows point into.
     #[func]
-    fn rays(&self) -> PackedVector3Array {
+    pub(crate) fn rays(&self) -> PackedVector3Array {
         crate::calls::hit("GSSimWorld.rays");
         self.world
             .rays
@@ -810,7 +810,7 @@ impl GSSimWorld {
 
     /// The players whose weapon in hand is a script's to run this tick, and which weapon: `[player, weapon, ...]`.
     #[func]
-    fn scripted(&self) -> PackedInt64Array {
+    pub(crate) fn scripted(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimWorld.scripted");
         let turns = self.world.scripted.iter();
         turns

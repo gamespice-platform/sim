@@ -40,7 +40,7 @@ impl GSSimPlayerState {
 
     /// `GSHealth.tick` on the player's health column; returns the health after it (0 when there is no such row).
     #[func]
-    fn step_regen(&mut self, slot: i64, tick: i64, delta: f64) -> f64 {
+    pub(crate) fn step_regen(&mut self, slot: i64, tick: i64, delta: f64) -> f64 {
         crate::calls::hit("GSSimPlayerState.step_regen");
         usize::try_from(slot).map_or(0.0, |s| self.states.step_regen(s, tick, delta))
     }

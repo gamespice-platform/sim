@@ -179,7 +179,7 @@ impl GSSimFcPosts {
     /// The outcomes of the tick's weapon turns, in order. Answers fast posts, full posts and shots.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn post_all(
+    pub(crate) fn post_all(
         &self,
         game: Obj,
         ids: PackedInt64Array,

@@ -6,8 +6,17 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node, Node3D};
 use godot::prelude::*;
 
-use super::{float, global, int, object, path};
+use super::{float, global, int, object, path, thrown_slot};
+use crate::roster_guns::GSSimRosterGuns;
 use crate::stock::Stock;
+#[cfg(all(feature = "world", feature = "present"))]
+use crate::{
+    fatal_contact::{
+        gun_orders::GSSimFcGunOrders, gun_turns::GSSimFcGunTurns, shots::GSSimFcShots,
+    },
+    gs_weapon::{fired::GSSimWeaponFired, seat::GSSimWeaponSeat},
+    world::GSSimWorld,
+};
 
 type Obj = Gd<Object>;
 
@@ -65,7 +74,12 @@ pub(super) fn begin(game: &Obj, authority: bool) -> Option<()> {
     }
     let mut shots = object(&guns, "shots")?;
     shots.set("_game", &game.to_variant());
-    object(&shots, "rust")?.call("begin", &[game.to_variant(), tick.clone()]);
+    #[cfg(all(feature = "world", feature = "present"))]
+    object(&shots, "rust")?
+        .try_cast::<GSSimFcShots>()
+        .ok()?
+        .bind()
+        .begin(game.clone(), int(&tick));
     seat(game, &rust, &mut guns, &tick)
 }
 
@@ -99,11 +113,11 @@ fn seat(game: &Obj, rust: &Obj, guns: &mut Obj, tick: &Variant) -> Option<()> {
     }
     let ids = game.get("_roster_ids");
     let roster = game.get("_roster").try_to::<AnyArray>().ok()?;
-    let fresh = readers(guns)?.call(
-        "begin",
-        &[ids.clone(), roster.to_variant(), guns.get("_tried")],
+    let fresh = readers(guns)?.bind().begin(
+        ids.try_to().ok()?,
+        roster.clone(),
+        guns.get("_tried").try_to().ok()?,
     );
-    let fresh = fresh.try_to::<PackedInt32Array>().unwrap_or_default();
     if !fresh.is_empty() {
         let known = ids.try_to::<PackedInt64Array>().ok()?;
         for &row in fresh.as_slice() {
@@ -128,8 +142,8 @@ fn stand_down(guns: &mut Obj, tick: &Variant) {
 }
 
 /// The `GSSimRosterGuns` of these guns.
-fn readers(guns: &Obj) -> Option<Obj> {
-    path(guns, &["_roster", "_native"])
+fn readers(guns: &Obj) -> Option<Gd<GSSimRosterGuns>> {
+    path(guns, &["_roster", "_native"])?.try_cast().ok()
 }
 
 /// Whether the numbers every seated player shares changed (a tuning console, a new tick rate): all go over again.
@@ -155,15 +169,18 @@ pub(super) fn arm(guns: &mut Obj) -> bool {
     let verify = object(guns, "FcPlayerBody").is_some_and(|body| yes(&body.get("lane_verify")));
     let armed = yes(&guns.get("turns_on")) && !verify;
     guns.set("armed", &armed.to_variant());
-    if armed && let Some(mut readers) = readers(guns) {
-        readers.call("arm", &[guns.get("_players")]);
+    if armed
+        && let Some(readers) = readers(guns)
+        && let Ok(players) = guns.get("_players").try_to()
+    {
+        readers.bind().arm(players);
     }
     armed
 }
 
-fn stock_arsenal(guns: &Obj) -> Option<Variant> {
+fn stock_arsenal(guns: &Obj) -> Option<Callable> {
     let script = object(guns, "FcRosterGuns")?;
-    Some(Callable::from_object_method(&script, "is_stock_arsenal").to_variant())
+    Some(Callable::from_object_method(&script, "is_stock_arsenal"))
 }
 
 /// `held` and the rows of the players who hold a throwable or whose throw is still latched.
@@ -173,11 +190,13 @@ pub(super) fn with_throwers(
     ids: Variant,
     players: Variant,
 ) -> Option<PackedInt32Array> {
-    let args = [held, ids, players, thrown_slot()?, stock_arsenal(guns)?];
-    readers(guns)?
-        .call("join_throwers", &args)
-        .try_to::<PackedInt32Array>()
-        .ok()
+    Some(readers(guns)?.bind_mut().join_throwers(
+        held.try_to().ok()?,
+        ids.try_to().ok()?,
+        players.try_to().ok()?,
+        int(&thrown_slot()?),
+        stock_arsenal(guns)?,
+    ))
 }
 
 /// After every player has moved: all weapon turns in one call, then one step for every flashlight due.
@@ -186,195 +205,199 @@ pub(super) fn flush(game: &Obj, commands: &Variant, delta: f64) -> Option<()> {
     if !yes(&rust.get("_on")) {
         return Some(());
     }
-    let mut guns = object(&rust, "guns")?;
-    let mut world = object(&rust, "_world")?;
-    if run(game, &mut guns, &mut world, commands, delta).is_none() {
-        godot_error!("GSSimFcDriver: the weapon turns lack a part");
+    #[cfg(all(feature = "world", feature = "present"))]
+    {
+        let mut guns = object(&rust, "guns")?;
+        let mut world = object(&rust, "_world")?.try_cast::<GSSimWorld>().ok()?;
+        let queue = object(&guns, "orders")?
+            .try_cast::<GSSimFcGunOrders>()
+            .ok()?;
+        if run(game, &mut guns, &mut world, &queue, commands, delta).is_none() {
+            godot_error!("GSSimFcDriver: the weapon turns lack a part");
+        }
+        queue.bind().clear();
+        wipe(&guns, &["_ordered", "_moves"]);
+        let done = world.bind_mut().step_roster_lamps(
+            game.get("_roster_ids").try_to().ok()?,
+            game.get("_roster").try_to().ok()?,
+            delta,
+        );
+        let stepped = int(&rust.get("stepped")) + done.max(0);
+        rust.set("stepped", &stepped.to_variant());
     }
-    object(&guns, "orders")?.call("clear", &[]);
-    wipe(&guns, &["_ordered", "_moves"]);
-    let done = world.call(
-        "step_roster_lamps",
-        &[
-            game.get("_roster_ids"),
-            game.get("_roster"),
-            delta.to_variant(),
-        ],
-    );
-    let stepped = int(&rust.get("stepped")) + int(&done).max(0);
-    rust.set("stepped", &stepped.to_variant());
     Some(())
 }
 
+#[cfg(all(feature = "world", feature = "present"))]
 /// This tick's orders, by order and by the exporter that knows the weapons.
 struct Orders {
-    rows: Variant,
-    ids: Variant,
-    ordered: Variant,
-    moves: Variant,
-    flags: Variant,
-    players: Variant,
-    by_script: Variant,
-    outcomes: Variant,
-    at: Variant,
-    tick: Variant,
-    exporter: Variant,
-    turned: Obj,
+    rows: PackedFloat64Array,
+    ids: PackedInt64Array,
+    ordered: AnyArray,
+    moves: AnyArray,
+    flags: PackedInt32Array,
+    players: AnyDictionary,
+    by_script: AnyDictionary,
+    outcomes: AnyDictionary,
+    at: AnyDictionary,
+    tick: i64,
+    exporter: Obj,
+    turned: Gd<GSSimFcGunTurns>,
+    claims: Gd<GSSimFcShots>,
+    readers: Gd<GSSimRosterGuns>,
 }
 
-fn run(game: &Obj, guns: &mut Obj, world: &mut Obj, commands: &Variant, delta: f64) -> Option<()> {
-    let mut queue = object(guns, "orders")?;
+#[cfg(all(feature = "world", feature = "present"))]
+fn run(
+    game: &Obj,
+    guns: &mut Obj,
+    world: &mut Gd<GSSimWorld>,
+    queue: &Gd<GSSimFcGunOrders>,
+    commands: &Variant,
+    delta: f64,
+) -> Option<()> {
     let shots = object(guns, "shots")?;
     wipe(guns, &["_ordered", "_moves", "post_moves", "post_outcomes"]);
-    let mut t = Orders {
-        rows: queue.call("rows", &[]),
-        ids: queue.call("ids", &[]),
-        ordered: guns.get("_ordered"),
-        moves: guns.get("_moves"),
-        flags: PackedInt32Array::new().to_variant(),
-        players: guns.get("_players"),
-        by_script: guns.get("_by_script"),
-        outcomes: guns.get("_outcomes"),
-        at: guns.get("_at"),
-        tick: game.get("_tick"),
-        exporter: guns.get("_guns"),
-        turned: object(guns, "_turned")?,
-    };
-    queue.call("hand_over", &[t.ordered.clone(), t.moves.clone()]);
-    queue.call("set_roster", &[Variant::nil()]);
-    object(&shots, "rust")?.call("forget", &[]);
+    let ordered = guns.get("_ordered");
+    let moves = guns.get("_moves");
+    let rows = queue.bind().rows();
+    let ids = queue.bind().ids();
+    queue.bind().hand_over(ordered.clone(), moves.clone());
+    queue.bind().set_roster(None);
+    let claims = object(&shots, "rust")?.try_cast::<GSSimFcShots>().ok()?;
+    claims.bind().forget();
     guns.set("post_ids", &PackedInt64Array::new().to_variant());
+    let turned = object(guns, "_turned")?
+        .try_cast::<GSSimFcGunTurns>()
+        .ok()?;
+    let players = guns.get("_players").try_to::<AnyDictionary>().ok()?;
+    let exporter = object(guns, "_guns");
     if !yes(&guns.get("armed")) {
-        // The loop ran unbatched, so the script took every turn.
         if yes(&guns.get("turns_on")) {
-            t.turned
-                .call("all_stale", &[t.players.clone(), t.exporter.clone()]);
+            turned.bind().all_stale(players, exporter?)
         }
         return Some(());
     }
     guns.set("armed", &false.to_variant());
-    if empty(&t.ids) && empty(&t.players) {
+    if ids.is_empty() && players.is_empty() {
         return Some(());
     }
     wipe(guns, &["_by_script", "_outcomes", "_at"]);
+    let mut t = Orders {
+        rows,
+        ids,
+        ordered: ordered.try_to().ok()?,
+        moves: moves.try_to().ok()?,
+        flags: PackedInt32Array::new(),
+        players,
+        by_script: guns.get("_by_script").try_to().ok()?,
+        outcomes: guns.get("_outcomes").try_to().ok()?,
+        at: guns.get("_at").try_to().ok()?,
+        tick: int(&game.get("_tick")),
+        exporter: exporter?,
+        turned,
+        claims,
+        readers: readers(guns)?,
+    };
     if send(guns, &shots, world, &mut t)? {
-        take_turns(guns, &shots, world, &mut t, commands, delta)?;
+        take_turns(guns, world, &mut t, commands, delta)?;
     } else {
-        let none = PackedInt64Array::new().to_variant();
         t.turned
-            .call("owe", &[t.ids.clone(), none, t.by_script.clone()]);
+            .bind()
+            .owe(t.ids.clone(), PackedInt64Array::new(), t.by_script.clone());
     }
-    end_turns(game, guns, world, &mut t)?;
-    Some(())
+    end_turns(game, guns, world, &mut t)
 }
 
-/// Ends the unused turns and lists what is left for the game to post.
-fn end_turns(game: &Obj, guns: &mut Obj, world: &mut Obj, t: &mut Orders) -> Option<()> {
+#[cfg(all(feature = "world", feature = "present"))]
+fn end_turns(game: &Obj, guns: &mut Obj, world: &Gd<GSSimWorld>, t: &mut Orders) -> Option<()> {
     let left = finish(game, guns, t)?;
-    let ended = int(&t.ids.call("size", &[])) - left.len() as i64;
+    let ended = t.ids.len() as i64 - left.len() as i64;
     let mut roster = object(guns, "_roster")?;
     let total = int(&roster.get("ended")) + ended;
     roster.set("ended", &total.to_variant());
     let posted = varray![&guns.get("post_moves"), &guns.get("post_outcomes")];
-    let post_ids = t.turned.call(
-        "finish",
-        &[
-            left.to_variant(),
-            t.ids.clone(),
-            varray![&t.ordered, &t.moves].to_variant(),
-            t.tick.clone(),
-            t.by_script.clone(),
-            t.outcomes.clone(),
-            t.at.clone(),
-            world.call("fired", &[]),
-            t.exporter.clone(),
-            global("GSWeaponOutcome")?.to_variant(),
-            posted.to_variant(),
-        ],
+    let lists = varray![&t.ordered.to_variant(), &t.moves.to_variant()];
+    let post_ids = t.turned.bind().finish(
+        left,
+        t.ids.clone(),
+        lists.upcast_any_array(),
+        t.tick,
+        t.by_script.clone(),
+        t.outcomes.clone(),
+        t.at.clone(),
+        world.bind().fired(),
+        t.exporter.clone(),
+        global("GSWeaponOutcome")?,
+        posted.upcast_any_array(),
     );
-    guns.set("post_ids", &post_ids);
-    let turns = int(&guns.get("turns")) + ended + int(&t.turned.call("take_ended", &[]));
+    guns.set("post_ids", &post_ids.to_variant());
+    let turns = int(&guns.get("turns")) + ended + t.turned.bind().take_ended();
     guns.set("turns", &turns.to_variant());
     Some(())
 }
 
-/// Ends the unused turns and answers the rows a script has to end. With the stock game rules the spawn protected are
-/// among them and their protection is noted, as the game's own two hooks do.
-fn finish(game: &Obj, guns: &Obj, t: &Orders) -> Option<PackedInt32Array> {
-    let mut native = readers(guns)?;
+#[cfg(all(feature = "world", feature = "present"))]
+fn finish(game: &Obj, guns: &Obj, t: &mut Orders) -> Option<PackedInt32Array> {
     let guarded = GAME.extends(game) && !yes(&game.get("shot_debug")) && GAME.own(game) == 0;
     if !guarded {
-        let args = [
+        return Some(t.readers.bind_mut().finish(
             t.ids.clone(),
             t.ordered.clone(),
-            t.tick.clone(),
+            t.tick,
             t.by_script.clone(),
             t.outcomes.clone(),
-        ];
-        return native.call("finish", &args).try_to().ok();
+        ));
     }
-    let args = [
+    let left = t.readers.bind_mut().finish_guarded(
         t.ids.clone(),
         t.ordered.clone(),
         t.moves.clone(),
-        t.tick.clone(),
+        t.tick,
         t.by_script.clone(),
         t.outcomes.clone(),
-    ];
-    let left = native.call("finish_guarded", &args).try_to().ok()?;
+    );
     let config = object(game, "config")?;
     let reach =
         float(&config.get("spawn_protection_move_feet")) * float(&game.get("FEET_TO_METRES"));
-    let over = native.call(
-        "note_guarded",
-        &[
-            game.get("_protect_anchor"),
-            t.tick.clone(),
-            config.get("spawn_protection_break"),
-            reach.to_variant(),
-            config.get("spawn_protection_bubble"),
-        ],
+    let over = t.readers.bind_mut().note_guarded(
+        game.get("_protect_anchor").try_to().ok()?,
+        t.tick,
+        int(&config.get("spawn_protection_break")),
+        reach,
+        yes(&config.get("spawn_protection_bubble")),
     );
     let players = game.get("_players");
-    for &id in over.try_to::<PackedInt64Array>().ok()?.as_slice() {
+    for &id in over.as_slice() {
         game.clone()
             .call("end_spawn_protection", &[id.to_variant()]);
         if let Some(mut player) = super::player(&players, id)
-            && let Some(mut health) = object(&player, "health")
+            && let Some(health) = object(&player, "health")
         {
-            let safe = health.call("is_protected", std::slice::from_ref(&t.tick));
-            player.set("invulnerable_view", &safe);
+            let safe = int(&health.get("invulnerable_until_tick")) >= t.tick;
+            player.set("invulnerable_view", &safe.to_variant());
         }
     }
     Some(left)
 }
 
-/// Everything the turns read that changed since the last tick. False: `GSSimWorld` refused the rules.
-fn send(guns: &mut Obj, shots: &Obj, world: &mut Obj, t: &mut Orders) -> Option<bool> {
-    let mut native = readers(guns)?;
-    t.flags = native.call("look", std::slice::from_ref(&t.ordered));
-    t.turned
-        .call("begin", &[t.ordered.clone(), t.flags.clone()]);
-    let mut exporter = super::as_object(&t.exporter)?;
-    let first = t
-        .ordered
-        .try_to::<AnyArray>()
-        .ok()?
-        .get(0)
-        .and_then(|first| super::as_object(&first));
+#[cfg(all(feature = "world", feature = "present"))]
+fn send(guns: &mut Obj, shots: &Obj, world: &mut Gd<GSSimWorld>, t: &mut Orders) -> Option<bool> {
+    t.flags = t.readers.bind_mut().look(t.ordered.clone());
+    t.turned.bind().begin(t.ordered.clone(), t.flags.clone());
+    let first = t.ordered.get(0).and_then(|v| super::as_object(&v));
     if let Some(first) = &first {
-        // The exporter has to know the strike's damage type before it sends its tables.
         if int(&guns.get("_strike")) < 0
             && let Some(mut bash) = path(first, &["weapons", "_bash"])
         {
             let kind = bash.call("_strike_type", &[]);
-            let strike = object(&exporter, "defs")?.call("type_of", &[kind]);
+            let strike = object(&t.exporter, "defs")?.call("type_of", &[kind]);
             guns.set("_strike", &strike);
         }
         tell_walls(guns, first);
     }
     prepare_shots(shots)?;
-    exporter.call("refresh", &[]);
+    refresh(&mut t.exporter)?;
     seat_shots(guns, shots, first.as_ref())?;
     if let Some(ads) = object(guns, "_ads") {
         guns.set("_ads_revision", &ads.get("revision"));
@@ -382,18 +405,55 @@ fn send(guns: &mut Obj, shots: &Obj, world: &mut Obj, t: &mut Orders) -> Option<
     if first.is_none() {
         return Some(true);
     }
-    screen(guns, &mut native, t)?;
+    screen(guns, t)?;
     if !yes(&guns.get("_rules_owed")) {
         return Some(true);
     }
     guns.set("_rules_owed", &false.to_variant());
-    let strike = guns.get("_strike");
-    let rules = guns.call("_turn_rules", &[strike]);
-    if yes(&world.call("set_turn_rules", &[rules])) {
+    let rules = guns.get("_rules").try_to::<Vector3>().ok()?;
+    let mut table = VarDictionary::new();
+    table.set("settle_slack", rules.x as i64);
+    table.set("sprint_blocks_aim", false);
+    table.set("sprint_blocks_fire", rules.y != 0.0);
+    table.set("sprint_shot_follows_barrel", rules.z != 0.0);
+    let bash = guns.get("_bash_row").try_to::<PackedFloat64Array>().ok()?;
+    if let Some([a, b, c]) = bash.as_slice().first_chunk::<3>() {
+        table.set(
+            "bash",
+            PackedFloat64Array::from(
+                &[*a, *b, *c, float(&guns.get("_strike")), 22.0, 3.0, 0.8, 0.0][..],
+            ),
+        );
+    }
+    if world
+        .bind_mut()
+        .set_turn_rules(table.upcast_any_dictionary())
+    {
         return Some(true);
     }
     guns.call("rules_refused", &[]);
     Some(false)
+}
+
+#[cfg(all(feature = "world", feature = "present"))]
+fn refresh(exporter: &mut Obj) -> Option<()> {
+    let seat = object(exporter, "_seat")?
+        .try_cast::<GSSimWeaponSeat>()
+        .ok()?;
+    let epoch = object(exporter, "_Epoch")?.get("value");
+    if exporter.get("_epoch") != epoch {
+        exporter.set("_epoch", &epoch);
+        seat.bind().resend_tuned(exporter.clone());
+    }
+    if !exporter
+        .get("_stale")
+        .try_to::<AnyDictionary>()
+        .ok()?
+        .is_empty()
+    {
+        seat.bind().refresh(exporter.clone());
+    }
+    Some(())
 }
 
 /// Where walls are looked for: `fc_rust_walls.gd` tells the world when the space or a switch changed.
@@ -462,84 +522,114 @@ fn seat_shots(guns: &Obj, shots: &Obj, first: Option<&Obj>) -> Option<()> {
 
 /// Leaves the turns gs-sim cannot take to script: unseated players, those with other sprint rules than the first, and a
 /// grenade in hand (`FcGrenadeCook` cooks it, its freeze included, so script keeps the arsenal).
-fn screen(guns: &mut Obj, native: &mut Obj, t: &mut Orders) -> Option<()> {
-    let rules = native.call("rules", &[]);
+#[cfg(all(feature = "world", feature = "present"))]
+fn screen(guns: &mut Obj, t: &mut Orders) -> Option<()> {
+    let rules = t.readers.bind().rules().to_variant();
     if rules != guns.get("_rules") {
         guns.set("_rules", &rules);
         guns.set("_rules_owed", &true.to_variant());
     }
-    let gone = native.call("unseated", &[t.ids.clone(), guns.get("_seated")]);
-    let held = native.call(
-        "throwers",
-        &[t.ordered.clone(), thrown_slot()?, stock_arsenal(guns)?],
+    let gone = t
+        .readers
+        .bind()
+        .unseated(t.ids.clone(), guns.get("_seated").try_to().ok()?);
+    let held = t.readers.bind_mut().throwers(
+        t.ordered.clone(),
+        int(&thrown_slot()?),
+        stock_arsenal(guns)?,
     );
-    let args = [
+    if t.turned.bind().screen(
         t.ids.clone(),
         t.flags.clone(),
         gone,
         held,
         t.by_script.clone(),
-    ];
-    if yes(&t.turned.call("screen", &args)) && !yes(&guns.get("_told_sprint")) {
+    ) && !yes(&guns.get("_told_sprint"))
+    {
         guns.call("say_sprint", &[]);
     }
     Some(())
 }
 
+#[cfg(all(feature = "world", feature = "present"))]
 fn take_turns(
     guns: &Obj,
-    shots: &Obj,
-    world: &mut Obj,
+    world: &mut Gd<GSSimWorld>,
     t: &mut Orders,
     commands: &Variant,
     delta: f64,
 ) -> Option<()> {
-    let mut native = readers(guns)?;
-    let mut exporter = super::as_object(&t.exporter)?;
-    let mut claims = object(shots, "rust")?;
-    let rows = claims.call(
-        "claims",
-        &[
-            t.rows.clone(),
-            ORDER.to_variant(),
-            commands.clone(),
-            t.tick.clone(),
-        ],
+    let rows = t.claims.bind().claims(
+        std::mem::take(&mut t.rows),
+        ORDER,
+        commands.try_to().ok()?,
+        t.tick,
     );
-    world.call("set_orders", &[rows]);
-    let out = native.call(
-        "left_out",
-        &[t.players.clone(), t.ids.clone(), t.by_script.clone()],
-    );
-    if !empty(&out) {
-        world.call("sit_out", &[out]);
+    world.bind_mut().set_orders(rows);
+    let out = t
+        .readers
+        .bind()
+        .left_out(t.players.clone(), t.ids.clone(), t.by_script.clone());
+    if !out.is_empty() {
+        world.bind_mut().sit_out(out);
     }
-    let wire = object(guns, "FcWeaponRoles")?.call("wire_ids", &[]);
-    t.turned.call(
-        "settle",
-        &[
-            world.to_variant(),
-            t.ids.clone(),
-            t.ordered.clone(),
-            t.flags.clone(),
-            guns.get("_numbers"),
-            wire,
-        ],
+    let roles = object(guns, "FcWeaponRoles")?;
+    let wire = super::roles::wire_ids(&roles)?;
+    t.turned.bind().settle(
+        world.clone().upcast::<Object>(),
+        t.ids.clone(),
+        t.ordered.clone(),
+        t.flags.clone(),
+        guns.get("_numbers").try_to().ok()?,
+        wire,
     );
-    let owed = world.call("turns", &[t.tick.clone(), delta.to_variant()]);
-    let healed = world.call("healed", &[]);
-    t.turned.call("undo_regen", &[healed, t.players.clone()]);
-    exporter.call("read_back", &[]);
-    exporter.call("raise_events", &[]);
-    let fired = world.call("fired", &[]);
-    exporter.call("outcomes", &[fired, t.outcomes.clone(), t.at.clone()]);
-    let scripted = world.call("scripted", &[]);
-    t.turned.call("owe", &[owed, scripted, t.by_script.clone()]);
-    claims.call(
-        "fired",
-        &[t.outcomes.clone(), t.at.clone(), t.by_script.clone()],
+    let owed = world.bind_mut().turns(t.tick, delta);
+    let healed = world.bind().healed();
+    t.turned.bind().undo_regen(healed, t.players.clone());
+    let seat = object(&t.exporter, "_seat")?
+        .try_cast::<GSSimWeaponSeat>()
+        .ok()?;
+    seat.bind().read_back(t.exporter.clone());
+    let arsenals = t.exporter.get("_arsenals").try_to::<AnyDictionary>().ok()?;
+    let defs = object(&t.exporter, "defs")?;
+    GSSimWorld::raise_events(
+        world.clone(),
+        arsenals.clone(),
+        defs.get("pools").try_to().ok()?,
     );
-    let sights = world.call("sights", &[]);
-    native.call("sights", &[sights, t.players.clone(), t.by_script.clone()]);
+    let fired = world.bind().fired();
+    let native = if let Some(fired) = object(&t.exporter, "_fired") {
+        fired.try_cast::<GSSimWeaponFired>().ok()?
+    } else {
+        let mut native = GSSimWeaponFired::new_gd();
+        native.bind_mut().setup(
+            global("GSWeaponOutcome")?,
+            global("GSShot")?,
+            global("GSWeaponSpawn")?,
+        );
+        t.exporter.set("_fired", &native.to_variant());
+        native
+    };
+    native.bind().outcomes(
+        fired,
+        world.bind().rays(),
+        world.bind().stopped(),
+        arsenals,
+        defs.get("defs").try_to().ok()?,
+        defs.get("types").try_to().ok()?,
+        defs.get("projectiles").try_to().ok()?,
+        t.outcomes.clone(),
+        t.at.clone(),
+    );
+    let scripted = world.bind().scripted();
+    t.turned.bind().owe(owed, scripted, t.by_script.clone());
+    t.claims
+        .bind()
+        .fired(t.outcomes.clone(), t.at.clone(), t.by_script.clone());
+    t.readers.bind().sights(
+        world.bind().sights(),
+        t.players.clone(),
+        t.by_script.clone(),
+    );
     Some(())
 }

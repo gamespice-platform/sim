@@ -9,7 +9,7 @@ pub(crate) mod event_wire;
 #[cfg(all(feature = "motor", feature = "players"))]
 pub(crate) mod gun_orders;
 #[cfg(all(feature = "motor", feature = "players"))]
-mod gun_turns;
+pub(crate) mod gun_turns;
 #[cfg(feature = "motor")]
 mod inbox;
 mod late_fires;
@@ -22,7 +22,7 @@ pub(crate) mod net_input;
 pub(crate) mod own_command;
 pub(crate) mod player_turn;
 #[cfg(all(feature = "motor", feature = "players"))]
-mod posts;
+pub(crate) mod posts;
 pub(crate) mod receive;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
 mod rewind;
@@ -31,9 +31,9 @@ pub(crate) mod ride_watch;
 #[cfg(feature = "motor")]
 pub(crate) mod send;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
-mod shot_turn;
+pub(crate) mod shot_turn;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
-mod shots;
+pub(crate) mod shots;
 pub(crate) mod surf_legs;
 pub(crate) mod surf_turns;
 mod toy_shots;

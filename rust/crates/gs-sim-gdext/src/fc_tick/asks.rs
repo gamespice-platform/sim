@@ -1,10 +1,11 @@
 //! What the tick asks of the match, the net, an arsenal and a player's row: one place for every walk that needs it.
 
-use godot::builtin::AnyArray;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 
 use super::{as_object, float, global, int, object};
 use crate::net_tables::ticks_per_snapshot;
+use crate::stock::Stock;
 
 /// `GSMatch.State`.
 const COUNTDOWN: i64 = 2;
@@ -68,6 +69,32 @@ pub(super) fn needs_ammo(player: &Gd<Object>) -> bool {
     let Some(mut arsenal) = object(player, "arsenal") else {
         return false;
     };
+    static ARSENAL: Stock = Stock::new("gs_weapon_arsenal_state.gd", &["ammo", "slots", "slot_at"]);
+    static AMMO: Stock = Stock::new("gs_weapon_ammo.gd", &["count"]);
+    if ARSENAL.extends(&arsenal)
+        && ARSENAL.own(&arsenal) == 0
+        && let Some(ammo) = object(&arsenal, "_ammo")
+        && AMMO.own(&ammo) == 0
+        && let Ok(slots) = arsenal.get("_slots").try_to::<AnyDictionary>()
+        && let Ok(pools) = ammo.get("_pools").try_to::<AnyDictionary>()
+    {
+        return slots.iter_shared().any(|(_, value)| {
+            let Some(def) = as_object(&value).and_then(|held| object(&held, "def")) else {
+                return false;
+            };
+            let kind = def.get("ammo_type");
+            let most = float(&def.get("reserve_max"));
+            let cap = if most > 0.0 {
+                most
+            } else {
+                float(&def.get("reserve"))
+            };
+            int(&def.get("cost_per_use")) > 0
+                && !kind.stringify().is_empty()
+                && !def.get("infinite_reserve").booleanize()
+                && pools.get(&kind).map_or(0.0, |v| float(&v)) < cap
+        });
+    }
     let Some(mut ammo) = as_object(&arsenal.call("ammo", &[])) else {
         return false;
     };
@@ -105,7 +132,22 @@ pub(crate) fn step_regen(row: &mut Gd<Object>, tick: i64, delta: f64) {
         super::bot_commands::count(&mut vitals, "steps", 1);
     }
     let slot = row.get("slot");
+    #[cfg(all(feature = "players", feature = "events"))]
+    let mut native = table
+        .clone()
+        .try_cast::<crate::player_state::GSSimPlayerState>()
+        .ok();
     let args = [slot.clone(), tick.to_variant(), delta.to_variant()];
+    #[cfg(all(feature = "players", feature = "events"))]
+    let level = if let Some(native) = native.as_mut() {
+        native
+            .bind_mut()
+            .step_regen(int(&slot), tick, delta)
+            .to_variant()
+    } else {
+        table.call("step_regen", &args)
+    };
+    #[cfg(not(all(feature = "players", feature = "events")))]
     let level = table.call("step_regen", &args);
     let before = float(&health.get("health"));
     if float(&level) > before {
@@ -116,6 +158,13 @@ pub(crate) fn step_regen(row: &mut Gd<Object>, tick: i64, delta: f64) {
             health.emit_signal("healed", &[healed, 0.to_variant()]);
         }
     } else {
+        #[cfg(all(feature = "players", feature = "events"))]
+        let next = if let Some(native) = native {
+            native.bind().regen_at(int(&slot)).to_variant()
+        } else {
+            table.call("regen_at", &[slot])
+        };
+        #[cfg(not(all(feature = "players", feature = "events")))]
         let next = table.call("regen_at", &[slot]);
         row.set("regen_at", &next);
     }

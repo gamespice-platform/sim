@@ -62,7 +62,12 @@ impl GSSimWorld {
     /// rules for all: its `flashlight_cfg` on its `flashlight_map`. Returns how many were stepped; -1 changed nothing, as
     /// it has no such rules.
     #[func]
-    fn step_roster_lamps(&mut self, ids: PackedInt64Array, players: AnyArray, delta: f64) -> i64 {
+    pub(crate) fn step_roster_lamps(
+        &mut self,
+        ids: PackedInt64Array,
+        players: AnyArray,
+        delta: f64,
+    ) -> i64 {
         crate::calls::hit("GSSimWorld.step_roster_lamps");
         let k = Names::new();
         let mut asked = false;

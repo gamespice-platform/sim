@@ -31,7 +31,7 @@ pub struct GSSimFcShotTurn {
     k: Names,
 }
 
-fn number(row: &VarArray, at: usize) -> Option<f64> {
+fn number(row: &AnyArray, at: usize) -> Option<f64> {
     let v = row.get(at)?;
     v.try_to::<f64>()
         .or_else(|_| v.try_to::<i64>().map(|i| i as f64))
@@ -42,7 +42,19 @@ fn resolve_shot(game: &Obj, shot: &Variant, view_tick: f64) {
     let view = view_tick.to_variant();
     let Ok(mut bridge) = game.get("bullet_bridge").try_to::<Obj>() else {
         if let Ok(mut combat) = game.get("combat").try_to::<Obj>() {
-            combat.call("resolve_shot", &[shot.clone(), view]);
+            static COMBAT: crate::stock::Stock =
+                crate::stock::Stock::new("gs_combat_manager.gd", &["resolve_shot"]);
+            if COMBAT.extends(&combat)
+                && COMBAT.own(&combat) == 0
+                && let Ok(native) = combat
+                    .get("_shots")
+                    .try_to::<Gd<crate::gs_combat::resolve::GSSimCombatShots>>()
+                && let Ok(shot) = shot.try_to::<Obj>()
+            {
+                native.bind().resolve(combat, shot, view_tick);
+            } else {
+                combat.call("resolve_shot", &[shot.clone(), view]);
+            }
         }
         return;
     };
@@ -52,6 +64,16 @@ fn resolve_shot(game: &Obj, shot: &Variant, view_tick: f64) {
         .and_then(|s| crate::fc_tick::weapon_def(&s.get("weapon_id")))
         .map(|def| def.get("tuning"))
         .unwrap_or_default();
+    #[cfg(feature = "weapon")]
+    if let Ok(shot) = shot.try_to::<Obj>() {
+        crate::gs_weapon::bullet_bridge::resolve_shot(
+            &mut bridge,
+            shot,
+            tuning.try_to().ok(),
+            view_tick,
+        );
+    }
+    #[cfg(not(feature = "weapon"))]
     bridge.call("resolve_shot", &[shot.clone(), tuning, view]);
 }
 
@@ -67,7 +89,7 @@ impl GSSimFcShotTurn {
     /// [param commands] is `{player id: [move, fire, view lag, base tick, ...]}`. [`GSSimFcShots::take`] has the combat
     /// world resolve a shot; the script resolves the ones it refuses.
     #[func]
-    fn run(&self, mut game: Obj, shots: AnyArray, commands: AnyDictionary) {
+    pub(crate) fn run(&self, mut game: Obj, shots: AnyArray, commands: AnyDictionary) {
         crate::calls::hit("GSSimFcShotTurn.run");
         if shots.is_empty() {
             return;
@@ -79,17 +101,16 @@ impl GSSimFcShotTurn {
             .and_then(|s| held::<GSSimFcShots>(&s, &k.rust));
         let tick: i64 = field(&game, &k._tick).unwrap_or(0);
         let fired_ticks = game.get(&k._fired_tick);
-        let commands = commands.to_variant();
         for shot in shots.iter_shared() {
             let Ok(shot_obj) = shot.try_to::<Obj>() else {
                 continue;
             };
             let shooter = shot_obj.get(&k.attacker);
             fired_ticks.call("set", &[shooter.clone(), tick.to_variant()]);
-            let pair: VarArray = commands
-                .call("get", std::slice::from_ref(&shooter))
-                .try_to()
-                .unwrap_or_default();
+            let pair = commands
+                .get(&shooter)
+                .and_then(|pair| pair.try_to::<AnyArray>().ok())
+                .unwrap_or_else(crate::any_dict::no_array);
             let lag = number(&pair, 2).unwrap_or(-1.0);
             // The tick the client measured that lag from: a command applied late (or a late tap) is still traced at the
             // frame the shooter drew, never one tick on per tick of delay (fc-native-jumpy-hitreg-1).

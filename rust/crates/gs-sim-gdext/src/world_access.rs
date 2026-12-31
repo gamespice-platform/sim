@@ -114,7 +114,7 @@ impl GSSimWorld {
 
     /// Ids of the players who let go of a beam in the last [method turns].
     #[func]
-    fn stopped(&self) -> PackedInt64Array {
+    pub(crate) fn stopped(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimWorld.stopped");
         let ids = self.world.stopped.iter().map(|s| self.id_of(*s));
         PackedInt64Array::from(ids.collect::<Vec<i64>>())
@@ -123,7 +123,7 @@ impl GSSimWorld {
     /// The sights that moved in the last [method turns], rows of four: `[player, ticks aimed, how far up from 0 to 1,
     /// share of the walking speed they leave]`. Sights at rest are not listed.
     #[func]
-    fn sights(&self) -> PackedFloat64Array {
+    pub(crate) fn sights(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimWorld.sights");
         let mut rows = Vec::with_capacity(self.world.sighted.len() * 4);
         for &slot in &self.world.sighted {
@@ -142,7 +142,7 @@ impl GSSimWorld {
     /// Who healed on their own in the last [method turns], rows of two: `[player, health now]`. The bound state already
     /// has it; a script health node has to be told.
     #[func]
-    fn healed(&self) -> PackedFloat64Array {
+    pub(crate) fn healed(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimWorld.healed");
         let mut rows = Vec::with_capacity(self.world.healed.len() * 2);
         for &(slot, health) in &self.world.healed {
@@ -253,7 +253,7 @@ impl GSSimWorld {
     /// Players who sent no command: they take no part in the next [method turns] (no repeat of their last order, no late
     /// shot, nothing owed) and only that one. Returns how many are known here.
     #[func]
-    fn sit_out(&mut self, ids: PackedInt64Array) -> i64 {
+    pub(crate) fn sit_out(&mut self, ids: PackedInt64Array) -> i64 {
         crate::calls::hit("GSSimWorld.sit_out");
         let mut known = 0;
         for &id in ids.as_slice() {

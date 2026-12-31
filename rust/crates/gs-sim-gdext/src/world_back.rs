@@ -147,7 +147,7 @@ impl GSSimWorld {
     /// GSWeaponArsenal}`), in the order things happened. [param pools] names the pools. A listener may write to any
     /// arsenal, seat or unseat one, or ask this world anything.
     #[func(gd_self)]
-    fn raise_events(this: Gd<Self>, arsenals: AnyDictionary, pools: AnyArray) {
+    pub(crate) fn raise_events(this: Gd<Self>, arsenals: AnyDictionary, pools: AnyArray) {
         crate::calls::hit("GSSimWorld.raise_events");
         // Copied out first: nothing here may be borrowed while a listener runs.
         let told: Vec<(i64, [f64; 4])> = {

@@ -209,7 +209,7 @@ impl GSSimFcShots {
     }
 
     #[func]
-    fn begin(&self, game: Obj, tick: i64) {
+    pub(crate) fn begin(&self, game: Obj, tick: i64) {
         crate::calls::hit("GSSimFcShots.begin");
         self.game.replace(Some(game));
         self.tick.set(tick);
@@ -218,7 +218,7 @@ impl GSSimFcShots {
     /// Each order's claim: the tick its client measured from, and how far behind it drew the others. Returns [param rows]
     /// with both written.
     #[func]
-    fn claims(
+    pub(crate) fn claims(
         &self,
         mut rows: PackedFloat64Array,
         stride: i64,
@@ -265,7 +265,12 @@ impl GSSimFcShots {
 
     /// The turns are taken: [param outcomes] and where in `fired` each came from ([param at]).
     #[func]
-    fn fired(&self, outcomes: AnyDictionary, at: AnyDictionary, by_script: AnyDictionary) {
+    pub(crate) fn fired(
+        &self,
+        outcomes: AnyDictionary,
+        at: AnyDictionary,
+        by_script: AnyDictionary,
+    ) {
         crate::calls::hit("GSSimFcShots.fired");
         if self.native.borrow().is_none() {
             return;
@@ -292,7 +297,7 @@ impl GSSimFcShots {
     }
 
     #[func]
-    fn forget(&self) {
+    pub(crate) fn forget(&self) {
         crate::calls::hit("GSSimFcShots.forget");
         self.by_row.borrow().call("clear", &[]);
         self.rows.borrow_mut().clear();
@@ -301,7 +306,7 @@ impl GSSimFcShots {
 
     /// Every outcome is posted: these are the tick's shots.
     #[func]
-    fn offer(&self, shots: AnyArray) {
+    pub(crate) fn offer(&self, shots: AnyArray) {
         crate::calls::hit("GSSimFcShots.offer");
         let ids: Vec<_> = shots
             .iter_shared()

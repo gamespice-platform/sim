@@ -120,7 +120,7 @@ impl GSSimRosterGuns {
     /// Takes the weapon turns of [param roster] back to script; the rows whose arsenal is not the one [param tried] holds
     /// for their id.
     #[func]
-    fn begin(
+    pub(crate) fn begin(
         &self,
         ids: PackedInt64Array,
         roster: AnyArray,
@@ -145,7 +145,7 @@ impl GSSimRosterGuns {
 
     /// Leaves the weapon turns of the seated [param players] to the world.
     #[func]
-    fn arm(&self, players: AnyDictionary) {
+    pub(crate) fn arm(&self, players: AnyDictionary) {
         crate::calls::hit("GSSimRosterGuns.arm");
         for p in players.values_array().iter_shared() {
             if let Ok(mut p) = p.try_to::<Gd<Object>>() {
@@ -157,7 +157,7 @@ impl GSSimRosterGuns {
     /// What the turns of [param ordered] need from script first, as pairs of index and flags (1 a state a script wrote, 2
     /// other sprint rules than [method rules], 4 a weapon its client fired). Other rows need nothing.
     #[func]
-    fn look(&mut self, ordered: AnyArray) -> PackedInt32Array {
+    pub(crate) fn look(&mut self, ordered: AnyArray) -> PackedInt32Array {
         crate::calls::hit("GSSimRosterGuns.look");
         let k = &self.k;
         let mut out = Vec::new();
@@ -198,7 +198,12 @@ impl GSSimRosterGuns {
     /// latched). [param slot] is the throwables' slot; [param is_stock] answers, once per script of an arsenal, whether its
     /// `current_slot` is the stock one. Any other arsenal is asked itself.
     #[func]
-    fn throwers(&mut self, ordered: AnyArray, slot: i64, is_stock: Callable) -> PackedInt32Array {
+    pub(crate) fn throwers(
+        &mut self,
+        ordered: AnyArray,
+        slot: i64,
+        is_stock: Callable,
+    ) -> PackedInt32Array {
         crate::calls::hit("GSSimRosterGuns.throwers");
         let mut out = Vec::new();
         for i in 0..ordered.len() {
@@ -228,7 +233,7 @@ impl GSSimRosterGuns {
 
     /// [param readers] and every index of [method throwers_of] it does not hold yet.
     #[func]
-    fn join_throwers(
+    pub(crate) fn join_throwers(
         &mut self,
         readers: PackedInt32Array,
         ids: AnyArray,
@@ -273,14 +278,18 @@ impl GSSimRosterGuns {
 
     /// The first player's settle slack, whether a sprint blocks fire, and whether a sprint's shot follows the barrel.
     #[func]
-    fn rules(&self) -> Vector3 {
+    pub(crate) fn rules(&self) -> Vector3 {
         crate::calls::hit("GSSimRosterGuns.rules");
         self.rules
     }
 
     /// The ids of [param ids] that [param seated] does not hold.
     #[func]
-    fn unseated(&self, ids: PackedInt64Array, seated: AnyDictionary) -> PackedInt64Array {
+    pub(crate) fn unseated(
+        &self,
+        ids: PackedInt64Array,
+        seated: AnyDictionary,
+    ) -> PackedInt64Array {
         crate::calls::hit("GSSimRosterGuns.unseated");
         let gone = |id: &&i64| !seated.contains_key(&id.to_variant());
         ids.as_slice().iter().filter(gone).copied().collect()
@@ -288,7 +297,7 @@ impl GSSimRosterGuns {
 
     /// The seated [param players] without a native turn: in [param by_script], or not in [param ids].
     #[func]
-    fn left_out(
+    pub(crate) fn left_out(
         &self,
         players: AnyDictionary,
         ids: PackedInt64Array,
@@ -306,7 +315,12 @@ impl GSSimRosterGuns {
 
     /// Hands the rigs what `GSSimWorld.sights` says of the players a script did not take.
     #[func]
-    fn sights(&self, rows: PackedFloat64Array, players: AnyDictionary, by_script: AnyDictionary) {
+    pub(crate) fn sights(
+        &self,
+        rows: PackedFloat64Array,
+        players: AnyDictionary,
+        by_script: AnyDictionary,
+    ) {
         crate::calls::hit("GSSimRosterGuns.sights");
         let k = &self.k;
         for row in rows.as_slice().as_chunks::<SIGHT>().0 {
@@ -329,7 +343,7 @@ impl GSSimRosterGuns {
     /// Ends the turns that used nothing. Returns the indices a script has to end, untouched: those in [param by_script] or
     /// [param outcomes], the protected, and a rig's first.
     #[func]
-    fn finish(
+    pub(crate) fn finish(
         &mut self,
         ids: PackedInt64Array,
         ordered: AnyArray,
@@ -355,7 +369,7 @@ impl GSSimRosterGuns {
     /// [param moves], for [method note_guarded]. The indices returned are those in [param by_script] or
     /// [param outcomes], a health with its own `is_protected`, and a rig's first turn.
     #[func]
-    fn finish_guarded(
+    pub(crate) fn finish_guarded(
         &mut self,
         ids: PackedInt64Array,
         ordered: AnyArray,
@@ -397,7 +411,7 @@ impl GSSimRosterGuns {
     /// `spawn_protection_break`, [param reach] how far from the anchor they may go in metres (0: any), [param bubble]
     /// whether a protected player is shown as one. Returns the ids whose protection the game has to end now.
     #[func]
-    fn note_guarded(
+    pub(crate) fn note_guarded(
         &mut self,
         mut anchors: Dictionary<i64, Vector3>,
         tick: i64,

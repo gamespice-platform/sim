@@ -272,23 +272,30 @@ impl Turn {
         let game = &self.game;
         gun_turn::flush(game, &self.commands, self.delta)?;
         let mut guns = path(game, &["_rust_tick", "guns"])?;
-        let posted = object(game, "_posts")?.call(
-            "post_all",
-            &[
-                game.to_variant(),
-                guns.get("post_ids"),
-                game.get("_players"),
-                guns.get("post_moves"),
-                guns.get("post_outcomes"),
-                self.shots.clone(),
-                outcome_fast(game),
-            ],
-        );
-        if let Ok(sums) = posted.try_to::<PackedInt64Array>() {
+        #[cfg(all(feature = "present", feature = "players"))]
+        {
+            let posts = object(game, "_posts")?
+                .try_cast::<crate::fatal_contact::posts::GSSimFcPosts>()
+                .ok()?;
+            let sums = posts.bind().post_all(
+                game.clone(),
+                guns.get("post_ids").try_to().ok()?,
+                game.get("_players").try_to().ok()?,
+                guns.get("post_moves").try_to().ok()?,
+                guns.get("post_outcomes").try_to().ok()?,
+                self.shots.try_to().ok()?,
+                outcome_fast(game).booleanize(),
+            );
             GSSimFcClientBits {}.count_posts(game.clone(), sums);
         }
         guns.set("post_ids", &PackedInt64Array::new().to_variant());
-        path(&guns, &["shots", "rust"])?.call("offer", std::slice::from_ref(&self.shots));
+        #[cfg(all(feature = "present", feature = "players", feature = "unlag"))]
+        if let Some(native) = path(&guns, &["shots", "rust"]).and_then(|v| {
+            v.try_cast::<crate::fatal_contact::shots::GSSimFcShots>()
+                .ok()
+        }) {
+            native.bind().offer(self.shots.try_to().ok()?);
+        }
         Some(())
     }
 
@@ -300,20 +307,22 @@ impl Turn {
             falls_air::record(&mut self.game);
             falls_air::step_air(&self.game);
             let lap = self.probe.lap("s_unlag", lap);
-            if let Some(mut turn) = object(&self.game, "_shot_turn") {
-                turn.call(
-                    "run",
-                    &[
-                        self.game.to_variant(),
-                        self.shots.clone(),
-                        self.commands.clone(),
-                    ],
-                );
+            #[cfg(all(feature = "present", feature = "players", feature = "unlag"))]
+            if let Some(turn) = object(&self.game, "_shot_turn").and_then(|v| {
+                v.try_cast::<crate::fatal_contact::shot_turn::GSSimFcShotTurn>()
+                    .ok()
+            }) && let Ok(shots) = self.shots.try_to::<AnyArray>()
+                && let Ok(commands) = self.commands.try_to::<AnyDictionary>()
+            {
+                turn.bind().run(self.game.clone(), shots, commands);
             }
             let lap = self.probe.lap("s_resolve", lap);
             if let Some(mut bridge) = object(&self.game, "bullet_bridge") {
-                let tick = int(&self.game.get("_tick")) as f64;
-                bridge.call("tick", &[tick.to_variant()]);
+                let tick = int(&self.game.get("_tick"));
+                #[cfg(feature = "weapon")]
+                crate::gs_weapon::bullet_bridge::tick(&mut bridge, tick);
+                #[cfg(not(feature = "weapon"))]
+                bridge.call("tick", &[(tick as f64).to_variant()]);
                 self.probe.lap("s_bullets", lap);
             }
         }

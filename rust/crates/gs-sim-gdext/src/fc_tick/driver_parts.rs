@@ -334,25 +334,21 @@ pub(super) fn bind_mirror(game: &Gd<Object>, players: &Variant) -> Option<()> {
 }
 
 /// The canopy rule's native half, when somebody wears one.
-fn canopies(game: &Gd<Object>) -> Option<(Gd<Object>, Variant)> {
-    let wearers = game.get("chute_wearers");
-    if wearers.call("is_empty", &[]).booleanize() {
+fn canopies(game: &Gd<Object>) -> Option<(Gd<crate::parachute::GSSimParachute>, AnyDictionary)> {
+    let wearers = game.get("chute_wearers").try_to::<AnyDictionary>().ok()?;
+    if wearers.is_empty() {
         return None;
     }
     let mut mode = object(game, "FcParachuteMode")?;
     let native = object(&mode, "_native").or_else(|| as_object(&mode.call("native", &[])))?;
-    Some((native, wearers))
+    Some((native.try_cast().ok()?, wearers))
 }
 
 /// Opens the wearers' canopies before they move. A chute a subclass changed is asked itself.
 pub(super) fn open_chutes(game: &Gd<Object>, commands: &Variant) -> Option<()> {
-    let (mut native, wearers) = canopies(game)?;
-    let owed = native
-        .call("open_all", &[wearers.clone(), commands.clone()])
-        .try_to::<PackedInt64Array>()
-        .ok()?;
-    let wearers = wearers.try_to::<AnyDictionary>().ok()?;
+    let (native, wearers) = canopies(game)?;
     let commands = commands.try_to::<AnyDictionary>().ok()?;
+    let owed = native.bind().open_all(wearers.clone(), commands.clone());
     for id in owed.as_slice() {
         let command = commands
             .get(*id)
@@ -379,7 +375,9 @@ pub(super) fn open_chutes(game: &Gd<Object>, commands: &Variant) -> Option<()> {
 
 /// Takes the armed weapon turns back from the wearers whose chute is a subclass.
 pub(super) fn keep_hands(game: &Gd<Object>, armed: Variant, guns: &Gd<Object>) {
-    if let Some((mut native, wearers)) = canopies(game) {
-        native.call("keep_hands", &[wearers, armed, guns.to_variant()]);
+    if let Some((native, wearers)) = canopies(game) {
+        native
+            .bind()
+            .keep_hands(wearers, armed.booleanize(), guns.clone());
     }
 }

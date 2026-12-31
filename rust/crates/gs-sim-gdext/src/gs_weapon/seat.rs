@@ -247,7 +247,7 @@ impl GSSimWeaponSeat {
 
     /// Sends the rows of the weapons a tuning edit changed.
     #[func]
-    fn resend_tuned(&self, mut host: Gd<Object>) {
+    pub(crate) fn resend_tuned(&self, mut host: Gd<Object>) {
         crate::calls::hit("GSSimWeaponSeat.resend_tuned");
         super::tuned::resend_tuned(&mut host);
     }
@@ -255,7 +255,7 @@ impl GSSimWeaponSeat {
     /// `GSWeaponNativeWorld.read_back`: the world writes what its turns changed into the arsenals; a player it could
     /// not, and one whose weapon runs its own script, is marked stale.
     #[func]
-    fn read_back(&self, mut host: Gd<Object>) {
+    pub(crate) fn read_back(&self, mut host: Gd<Object>) {
         crate::calls::hit("GSSimWeaponSeat.read_back");
         KEYS.with(|k| {
             let Some(mut world) = object(host.get(&k.world)) else {
@@ -294,7 +294,7 @@ impl GSSimWeaponSeat {
 
     /// Sends over every arsenal marked stale; one gs-sim refuses goes back to the script.
     #[func]
-    fn refresh(&self, mut host: Gd<Object>) {
+    pub(crate) fn refresh(&self, mut host: Gd<Object>) {
         crate::calls::hit("GSSimWeaponSeat.refresh");
         KEYS.with(|k| {
             let ids: Vec<i64> = match dictionary(&host, &k.stale) {

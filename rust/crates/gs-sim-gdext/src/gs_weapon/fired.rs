@@ -329,7 +329,7 @@ impl GSSimWeaponFired {
 impl GSSimWeaponFired {
     /// The classes outcomes are made of: `GSWeaponOutcome`, `GSShot` and `GSWeaponSpawn`.
     #[func]
-    fn setup(&mut self, outcome: Gd<Object>, shot: Gd<Object>, spawn: Gd<Object>) {
+    pub(crate) fn setup(&mut self, outcome: Gd<Object>, shot: Gd<Object>, spawn: Gd<Object>) {
         crate::calls::hit("GSSimWeaponFired.setup");
         (self.outcome, self.shot, self.spawn) = (Some(outcome), Some(shot), Some(spawn));
     }
@@ -341,7 +341,7 @@ impl GSSimWeaponFired {
         clippy::too_many_arguments,
         reason = "the world's lists and the catalogue's, handed over once a tick"
     )]
-    fn outcomes(
+    pub(crate) fn outcomes(
         &self,
         fired: PackedFloat64Array,
         rays: PackedVector3Array,

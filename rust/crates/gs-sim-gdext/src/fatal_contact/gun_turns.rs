@@ -94,7 +94,7 @@ thread_local! {
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-struct GSSimFcGunTurns {
+pub(crate) struct GSSimFcGunTurns {
     /// Who struck in this tick's turns ([method rig_in]).
     struck: RefCell<HashSet<i64>>,
     /// Native turns [method finish] has ended.
@@ -106,7 +106,7 @@ impl GSSimFcGunTurns {
     /// Before the turns: forgets the last strikes and writes the motor's row of every state a script wrote.
     /// [param flags] are `GSSimRosterGuns.look`'s pairs over [param ordered].
     #[func]
-    fn begin(&self, ordered: AnyArray, flags: PackedInt32Array) {
+    pub(crate) fn begin(&self, ordered: AnyArray, flags: PackedInt32Array) {
         crate::calls::hit("GSSimFcGunTurns.begin");
         self.struck.borrow_mut().clear();
         KEYS.with(|k| {
@@ -124,7 +124,7 @@ impl GSSimFcGunTurns {
     /// [param gone] (`GSSimRosterGuns.unseated`) and a grenade in hand ([param throwers], its pairs). Returns whether
     /// anybody has other rules.
     #[func]
-    fn screen(
+    pub(crate) fn screen(
         &self,
         ids: PackedInt64Array,
         flags: PackedInt32Array,
@@ -156,7 +156,7 @@ impl GSSimFcGunTurns {
     /// Tells [param world] which weapon each shooter's client fired, only where the arsenal can settle one in hand.
     /// [param numbers] holds the definitions' numbers by weapon id, [param wire] the ids a client's index counts from 1.
     #[func]
-    fn settle(
+    pub(crate) fn settle(
         &self,
         mut world: Obj,
         ids: PackedInt64Array,
@@ -202,7 +202,7 @@ impl GSSimFcGunTurns {
     /// goes back to the health node's value before a shot reads it, or everyone would heal twice a tick. [param healed]
     /// is `GSSimWorld.healed`: id and health.
     #[func]
-    fn undo_regen(&self, healed: PackedFloat64Array, players: AnyDictionary) {
+    pub(crate) fn undo_regen(&self, healed: PackedFloat64Array, players: AnyDictionary) {
         crate::calls::hit("GSSimFcGunTurns.undo_regen");
         KEYS.with(|k| {
             for pair in healed.as_slice().as_chunks::<2>().0 {
@@ -219,7 +219,12 @@ impl GSSimFcGunTurns {
 
     /// Marks the players of [param owed] and of [param scripted] (pairs, the id first) in [param by_script].
     #[func]
-    fn owe(&self, owed: PackedInt64Array, scripted: PackedInt64Array, by_script: AnyDictionary) {
+    pub(crate) fn owe(
+        &self,
+        owed: PackedInt64Array,
+        scripted: PackedInt64Array,
+        by_script: AnyDictionary,
+    ) {
         crate::calls::hit("GSSimFcGunTurns.owe");
         KEYS.with(|k| {
             mark(k, &by_script, owed.as_slice().iter().copied());
@@ -277,7 +282,7 @@ impl GSSimFcGunTurns {
     /// script, for a protected player who used nothing.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn finish(
+    pub(crate) fn finish(
         &self,
         left: PackedInt32Array,
         ids: PackedInt64Array,
@@ -350,14 +355,14 @@ impl GSSimFcGunTurns {
 
     /// Native turns [method finish] has ended since the last call.
     #[func]
-    fn take_ended(&self) -> i64 {
+    pub(crate) fn take_ended(&self) -> i64 {
         crate::calls::hit("GSSimFcGunTurns.take_ended");
         self.ended.take()
     }
 
     /// The exporter's copies of all of [param players] are out of date: an unbatched tick, whose turns the script took.
     #[func]
-    fn all_stale(&self, players: AnyDictionary, mut guns: Obj) {
+    pub(crate) fn all_stale(&self, players: AnyDictionary, mut guns: Obj) {
         crate::calls::hit("GSSimFcGunTurns.all_stale");
         KEYS.with(|k| {
             for id in players.keys_array().iter_shared() {
