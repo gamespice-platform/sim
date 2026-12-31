@@ -29,7 +29,7 @@ impl IRefCounted for GSSimUnlagRing {
 impl GSSimUnlagRing {
     /// The slots a ring made from now on gets (at least 1); existing rings keep theirs.
     #[func]
-    fn set_history(&mut self, slots: i64) {
+    pub(crate) fn set_history(&mut self, slots: i64) {
         crate::calls::hit("GSSimUnlagRing.set_history");
         self.rings.set_len(slots.max(1) as usize);
     }
@@ -86,7 +86,7 @@ impl GSSimUnlagRing {
     /// {id: player}) for those out of date there, or for all of them while it is null (the roster is changing).
     #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
     #[func]
-    fn record_all(
+    pub(crate) fn record_all(
         &mut self,
         tick: i64,
         state: Option<Gd<crate::player_state::GSSimPlayerState>>,

@@ -83,7 +83,7 @@ impl GSSimFalls {
     /// Starts a tick: how fast every living player falls. [param state] is the resident table, or null while the roster
     /// changes; [param players] is the game's {id: player}, read only for whom the table cannot answer.
     #[func]
-    fn note_all(&mut self, state: Option<Gd<GSSimPlayerState>>, players: AnyDictionary) {
+    pub(crate) fn note_all(&mut self, state: Option<Gd<GSSimPlayerState>>, players: AnyDictionary) {
         crate::calls::hit("GSSimFalls.note_all");
         self.falls.clear();
         let rows = rows(state.as_ref(), &players);
@@ -106,7 +106,7 @@ impl GSSimFalls {
     /// The rules [method land] judges by: the head gap allowed, the wait in ticks, whether a team mate counts, and the
     /// hull everybody shares.
     #[func]
-    fn set_stomps(
+    pub(crate) fn set_stomps(
         &mut self,
         tolerance: f64,
         wait: i64,
@@ -127,7 +127,7 @@ impl GSSimFalls {
     /// Calls [param landed] with (the faller, the one landed on, the speed) for everybody noted falling at [param least]
     /// or faster who came down on a living player's head. [param sides] is whether the match has teams.
     #[func(gd_self)]
-    fn land(
+    pub(crate) fn land(
         mut this: Gd<Self>,
         state: Option<Gd<GSSimPlayerState>>,
         players: AnyDictionary,

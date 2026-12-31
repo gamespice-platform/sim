@@ -1,5 +1,7 @@
 //! The tick's falls and stomps, the rewind ring's rows and the flying bullets' clock, once a tick over every player.
 
+#[cfg(all(feature = "players", feature = "events"))]
+use crate::falls::GSSimFalls;
 use godot::prelude::*;
 
 use super::{float, int, object, path, table, unlag_ring};
@@ -11,13 +13,19 @@ pub(super) fn note_falls(game: &mut Gd<Object>) {
     {
         return;
     }
-    if !game.get("_falls_asked").booleanize() {
-        game.set("_falls_asked", &true.to_variant());
-        let made = godot::classes::ClassDb::singleton().instantiate("GSSimFalls");
-        game.set("_falls", &made);
-    }
-    if let Some(mut falls) = object(game, "_falls") {
-        falls.call("note_all", &[table(game), game.get("_players")]);
+    #[cfg(all(feature = "players", feature = "events"))]
+    {
+        if !game.get("_falls_asked").booleanize() {
+            game.set("_falls_asked", &true.to_variant());
+            game.set("_falls", &GSSimFalls::new_gd().to_variant());
+        }
+        if let Ok(mut falls) = game.get("_falls").try_to::<Gd<GSSimFalls>>()
+            && let Ok(players) = game.get("_players").try_to()
+        {
+            falls
+                .bind_mut()
+                .note_all(table(game).try_to().ok(), players);
+        }
     }
 }
 
@@ -29,26 +37,31 @@ pub(super) fn resolve_stomps(game: &mut Gd<Object>) {
     if !config.get("stomp_enabled").booleanize() || object(game, "combat").is_none() {
         return;
     }
-    let Some(mut falls) = object(game, "_falls") else {
-        return;
-    };
-    tell_rules(game, &config, &mut falls);
-    let sides = super::who::has_sides(game);
-    falls.call(
-        "land",
-        &[
-            table(game),
-            game.get("_players"),
-            config.get("stomp_min_speed"),
-            sides.to_variant(),
-            game.get("_tick"),
-            Callable::from_object_method(game, "_stomp").to_variant(),
-        ],
-    );
+    #[cfg(all(feature = "players", feature = "events"))]
+    {
+        let Ok(mut falls) = game.get("_falls").try_to::<Gd<GSSimFalls>>() else {
+            return;
+        };
+        tell_rules(game, &config, &mut falls);
+        let sides = super::who::has_sides(game);
+        let Ok(players) = game.get("_players").try_to() else {
+            return;
+        };
+        GSSimFalls::land(
+            falls,
+            table(game).try_to().ok(),
+            players,
+            float(&config.get("stomp_min_speed")),
+            sides,
+            int(&game.get("_tick")),
+            Callable::from_object_method(game, "_stomp"),
+        );
+    }
 }
 
+#[cfg(all(feature = "players", feature = "events"))]
 /// The server's stomp settings, told again only when one changed.
-fn tell_rules(game: &mut Gd<Object>, config: &Gd<Object>, falls: &mut Gd<Object>) {
+fn tell_rules(game: &mut Gd<Object>, config: &Gd<Object>, falls: &mut Gd<GSSimFalls>) {
     let tolerance = float(&config.get("stomp_head_tolerance"));
     let cooldown = float(&config.get("stomp_cooldown_sec"));
     let wait = (cooldown * float(&game.get("tick_rate"))) as i64;
@@ -63,36 +76,33 @@ fn tell_rules(game: &mut Gd<Object>, config: &Gd<Object>, falls: &mut Gd<Object>
     game.set("_told_tolerance", &tolerance.to_variant());
     game.set("_told_wait", &wait.to_variant());
     game.set("_told_same_team", &same.to_variant());
-    falls.call(
-        "set_stomps",
-        &[
-            tolerance.to_variant(),
-            wait.to_variant(),
-            same.to_variant(),
-            radius.to_variant(),
-            stand.to_variant(),
-            crouch.to_variant(),
-        ],
-    );
+    falls
+        .bind_mut()
+        .set_stomps(tolerance, wait, same, radius, stand, crouch);
 }
 
 /// This tick's feet into the rewind ring.
 pub(super) fn record(game: &mut Gd<Object>) {
-    let Some(mut ring) = unlag_ring(game) else {
-        return;
-    };
-    let seconds = float(&game.get("UNLAG_SECONDS")) * float(&game.get("tick_rate"));
-    let slots = int(&game.get("UNLAG_HISTORY")).max(seconds.ceil() as i64 + 2);
-    ring.call("set_history", &[slots.to_variant()]);
-    ring.call(
-        "record_all",
-        &[
-            game.get("_tick"),
-            table(game),
-            game.get("_players"),
-            game.get("TELEPORT_CUT"),
-        ],
-    );
+    #[cfg(all(feature = "players", feature = "events", feature = "unlag"))]
+    {
+        let Some(mut ring) =
+            unlag_ring(game).and_then(|r| r.try_cast::<crate::unlag::GSSimUnlagRing>().ok())
+        else {
+            return;
+        };
+        let seconds = float(&game.get("UNLAG_SECONDS")) * float(&game.get("tick_rate"));
+        let slots = int(&game.get("UNLAG_HISTORY")).max(seconds.ceil() as i64 + 2);
+        let mut ring = ring.bind_mut();
+        ring.set_history(slots);
+        if let Ok(players) = game.get("_players").try_to() {
+            ring.record_all(
+                int(&game.get("_tick")),
+                table(game).try_to().ok(),
+                players,
+                float(&game.get("TELEPORT_CUT")),
+            );
+        }
+    }
 }
 
 /// The bullets in the air move on by the tick.
@@ -100,6 +110,11 @@ pub(super) fn step_air(game: &Gd<Object>) {
     if let Some(mut clock) = path(game, &["air", "clock"]) {
         let bullets = path(game, &["bullet_bridge", "bullets"]);
         let tick = int(&game.get("_tick")) as f64;
+        #[cfg(feature = "weather")]
+        if let Ok(native) = clock.clone().try_cast::<crate::match_air::GSSimMatchAir>() {
+            crate::match_air::GSSimMatchAir::step(native, tick, bullets);
+            return;
+        }
         clock.call("step", &[tick.to_variant(), bullets.to_variant()]);
     }
 }

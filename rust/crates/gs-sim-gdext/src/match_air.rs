@@ -161,7 +161,7 @@ impl GSSimMatchAir {
     /// One tick: the clock, the wind (written to `bullets.wind` when it changed), a due reroll, the disasters.
     /// Nothing is borrowed while a script runs: rolling and disaster damage both call back into this object.
     #[func(gd_self)]
-    fn step(mut this: Gd<Self>, now_tick: f64, bullets: Option<Gd<Object>>) {
+    pub(crate) fn step(mut this: Gd<Self>, now_tick: f64, bullets: Option<Gd<Object>>) {
         crate::calls::hit("GSSimMatchAir.step");
         if this.bind_mut().advance(now_tick) {
             this.emit_signal("reroll_due", &[]);
