@@ -3,7 +3,7 @@
 use super::{GSSimModernWorld, World, pose};
 use crate::stock::Stock;
 use crate::zz_modern::equip::art;
-use godot::classes::{Mesh, Script};
+use godot::classes::Script;
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
@@ -80,17 +80,6 @@ fn strap(world: &mut World) {
     world.set("_strap", &strap.to_variant());
 }
 
-fn loose(id: &StringName) -> Option<Gd<Mesh>> {
-    let mut class =
-        godot::tools::try_load::<Script>("res://addons/zz_modern_weapons/zz_magazine_cut.gd")
-            .ok()?;
-    let cache = class.get("_loose_mags").to::<VarDictionary>();
-    if let Some(mesh) = cache.get(id) {
-        return mesh.try_to().ok();
-    }
-    class.call("loose_magazine", &vslice![id]).try_to().ok()
-}
-
 fn set_weapon(world: &mut World, id: &StringName) {
     if MODEL.own(world) & 1 != 0 {
         world.call("set_weapon", &vslice![id]);
@@ -134,7 +123,7 @@ fn set_weapon(world: &mut World, id: &StringName) {
     world.set("_swivels", &swivels.to_variant());
     let boxed = !art::magazine(&mut source, id).is_empty();
     world.set("_boxed", &boxed.to_variant());
-    let mag = boxed.then(|| loose(id)).flatten();
+    let mag = boxed.then(|| art::cut::loose(id)).flatten();
     world.set("_mag_look", &mag.to_variant());
     let foot = points.get("magazine").map_or(Vector3::ZERO, |v| v.to());
     world.set("_mag_well", &foot.to_variant());

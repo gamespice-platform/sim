@@ -4,7 +4,6 @@ use godot::classes::{MeshInstance3D, Script};
 use godot::prelude::*;
 use godot::tools::try_load;
 
-const ROOT: &str = "res://addons/zz_modern_weapons/";
 static VIEW: Stock = Stock::new("zz_view_model.gd", &["show_weapon", "_dress", "_apply"]);
 static ARMS: Stock = Stock::new("zz_view_arms.gd", &["hold", "reload", "forget_reload"]);
 
@@ -173,13 +172,7 @@ pub(in crate::zz_modern) fn show(mut view: View, id: StringName, draw: bool) {
     view.set("_model", &model.to_variant());
     holder.add_child(&model);
     view.set("_parts", &art::parts(&model, &entry).to_variant());
-    let mag = try_load::<Script>(&format!("{ROOT}zz_magazine_cut.gd"))
-        .ok()
-        .and_then(|mut s| {
-            s.call("split_magazine", &vslice![model, id])
-                .try_to::<Gd<MeshInstance3D>>()
-                .ok()
-        });
+    let mag = art::cut::split(&model, &id);
     view.set("_mag_part", &mag.to_variant());
     if ARMS.own(&arms) & 1 != 0 {
         arms.call("hold", &vslice![anchor, id, palm, support]);
@@ -202,10 +195,8 @@ pub(in crate::zz_modern) fn show(mut view: View, id: StringName, draw: bool) {
         .get("aim")
         .and_then(|v| v.try_to::<Vector3>().ok())
         .unwrap_or(Vector3::INF);
-    if aim.is_finite()
-        && let Ok(mut glass) = try_load::<Script>(&format!("{ROOT}view/zz_optic_glass.gd"))
-    {
-        glass.call("dress", &vslice![model, Vector3::new(-aim.x, -aim.y, 0.)]);
+    if aim.is_finite() {
+        art::glass::dress(&model, Vector3::new(-aim.x, -aim.y, 0.));
     }
     if draw {
         let seconds = super::shot::current(&view).map_or(0.4, |(arsenal, _, def)| {

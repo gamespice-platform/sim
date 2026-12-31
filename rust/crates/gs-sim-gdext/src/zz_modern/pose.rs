@@ -317,6 +317,10 @@ pub struct GSSimModernPose {}
 #[godot_api]
 impl GSSimModernPose {
     #[func]
+    fn optic_glass(model: Option<Gd<Node3D>>, sight: Vector3) -> Option<Gd<Node3D>> {
+        super::equip::art::glass::dress(&model?, sight)
+    }
+    #[func]
     fn model(id: StringName) -> Option<Gd<Node3D>> {
         let source = super::equip::art::source()?;
         super::equip::art::models::instantiate(&source, &id)
@@ -345,6 +349,17 @@ impl GSSimModernPose {
         super::equip::art::source().map_or_else(VarDictionary::new, |mut source| {
             super::equip::art::profile(&mut source, &id)
         })
+    }
+    #[func]
+    fn split_magazine(
+        model: Option<Gd<Node3D>>,
+        id: StringName,
+    ) -> Option<Gd<godot::classes::MeshInstance3D>> {
+        super::equip::art::cut::split(&model?, &id)
+    }
+    #[func]
+    fn loose_magazine(id: StringName) -> Option<Gd<godot::classes::Mesh>> {
+        super::equip::art::cut::loose(&id)
     }
     #[func]
     fn magazine(id: StringName) -> VarDictionary {

@@ -1,5 +1,7 @@
 //! Model-space numbers in the modern pack. The baked rows are valid only
 //! for the exact model they were measured from. Preserve custom pack data.
+pub(in crate::zz_modern) mod cut;
+pub(in crate::zz_modern) mod glass;
 pub(in crate::zz_modern) mod models;
 use super::View;
 use godot::classes::{
@@ -238,7 +240,7 @@ fn local(model: &View, mesh: &Gd<MeshInstance3D>) -> Basis {
     basis.inverse()
 }
 
-fn cut(
+fn slide_mesh(
     mut arrays: VarArray,
     indices: PackedInt32Array,
     material: Option<Gd<godot::classes::Material>>,
@@ -298,8 +300,8 @@ fn split(model: &View, entry: &VarDictionary) -> Option<VarDictionary> {
         return None;
     }
     let material = mesh.surface_get_material(0);
-    let frame = cut(arrays.duplicate_shallow(), rest, material.clone())?;
-    let slide = cut(arrays, top, material)?;
+    let frame = slide_mesh(arrays.duplicate_shallow(), rest, material.clone())?;
+    let slide = slide_mesh(arrays, top, material)?;
     let mut parent = inst.get_parent()?;
     inst.set_mesh(&frame);
     let mut node = MeshInstance3D::new_alloc();
