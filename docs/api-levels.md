@@ -613,3 +613,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 608 | Move Airdrift hunter replication and spectator roster updates into Rust. |
 | 609 | Move humanoid carry state, pose and finger easing into Rust. |
 | 610 | Move horde reachability, stuck mover sampling and spawn culling into Rust. |
+| 611 | Move Dangerous Delivery physics, walker and bridge inputs into Rust. |

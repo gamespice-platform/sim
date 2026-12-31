@@ -435,7 +435,7 @@ impl GSSimDeliveryTick {
 
     /// The keys of the drivers on a trip that somebody plays: `peers` is driver key -> peer id.
     #[func]
-    fn trips_due(&self, drivers: AnyDictionary, peers: AnyDictionary) -> VarArray {
+    pub(crate) fn trips_due(&self, drivers: AnyDictionary, peers: AnyDictionary) -> VarArray {
         crate::calls::hit("GSSimDeliveryTick.trips_due");
         let k = &self.n;
         let mut out = VarArray::new();

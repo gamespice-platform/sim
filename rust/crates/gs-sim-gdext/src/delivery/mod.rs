@@ -5,6 +5,9 @@ mod boulder;
 pub(crate) mod drive;
 pub(crate) mod game;
 pub(crate) mod hazards;
+mod input;
+#[cfg(all(feature = "net_core", feature = "net_bits"))]
+pub(crate) mod net;
 mod skill;
 pub(crate) mod slosh;
 pub(crate) mod sound;

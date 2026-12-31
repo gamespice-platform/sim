@@ -10,6 +10,45 @@ static CONTROLLER: Stock = Stock::new(
 );
 static RIG: Stock = Stock::new("gs_tps_camera_rig.gd", &["follow"]);
 
+/// A walker driven by the game's frame, with the same button edges as
+/// GSPlayerController.simulate, including a released intent while frozen.
+pub(crate) fn simulate(
+    controller: &mut Gd<Object>,
+    body: &Gd<Object>,
+    mut intent: Gd<Object>,
+    delta: f64,
+) {
+    use crate::stock::Stock;
+    static BASE: Stock = Stock::new("gs_player_controller.gd", &["simulate"]);
+    static TPS: Stock = Stock::new("gs_tps_controller.gd", &["_apply_intent", "character_body"]);
+    static INTENT: Stock = Stock::new("gs_player_intent.gd", &["diff_from"]);
+    if !BASE.extends(controller)
+        || BASE.own(controller) != 0
+        || !TPS.extends(controller)
+        || TPS.own(controller) != 0
+        || !INTENT.extends(&intent)
+        || INTENT.own(&intent) != 0
+    {
+        controller.call("simulate", vslice![intent, delta]);
+        return;
+    }
+    if !controller.get("active").booleanize() {
+        return;
+    }
+    let previous = controller.get("_last_buttons").to::<i64>();
+    let buttons = intent.get("buttons").to::<i64>();
+    intent.set("pressed", &(buttons & !previous).to_variant());
+    intent.set("released", &(previous & !buttons).to_variant());
+    controller.set("_last_buttons", &buttons.to_variant());
+    controller.set("_last_intent", &intent.to_variant());
+    let input = controller
+        .get("input_enabled")
+        .booleanize()
+        .then_some(intent);
+    let body = body.clone().try_cast::<CharacterBody3D>().ok();
+    GSSimTps {}.apply(controller.clone(), body, input, delta);
+}
+
 pub(super) fn draw(mut controller: Gd<Object>, delta: f64) {
     if !controller.get("active").booleanize() {
         return;
@@ -331,7 +370,7 @@ fn lerp(a: f64, b: f64, t: f64) -> f64 {
 
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-struct GSSimTps {}
+pub(crate) struct GSSimTps {}
 
 #[godot_api]
 impl GSSimTps {
@@ -401,7 +440,7 @@ impl GSSimTps {
 
     /// `GSTpsController._apply_intent`: the shoulder, the tick, and `grounded_changed` on an edge.
     #[func]
-    fn apply(
+    pub(crate) fn apply(
         &self,
         mut controller: Gd<Object>,
         body: Option<Gd<CharacterBody3D>>,

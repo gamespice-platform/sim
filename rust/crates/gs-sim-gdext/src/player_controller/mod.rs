@@ -20,7 +20,7 @@ mod nodes;
 pub(crate) mod sampler;
 #[cfg(feature = "motor")]
 pub(crate) mod step;
-mod tps;
+pub(crate) mod tps;
 pub(crate) mod view;
 pub(crate) mod view_motion;
 pub(crate) mod wall_probe;
