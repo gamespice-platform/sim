@@ -150,11 +150,16 @@ fn takers(k: &Keys, layer: &Gd<Object>, lift: f64) -> Vec<Variant> {
         return Vec::new();
     };
     let players = read_dict(&game, &k.players);
-    let radius = rules.call(&k.pickup_radius_for, &[Variant::nil()]);
-    let with = [players.to_variant(), lift.to_variant(), radius];
-    let near = drops.call(&k.players_in_reach, &with);
-    let Ok(near) = near.try_to::<AnyArray>() else {
-        return Vec::new();
+    #[cfg(feature = "weapon")]
+    let near = crate::drop_reach::players_in_reach(&mut drops, &rules, players.clone(), lift);
+    #[cfg(not(feature = "weapon"))]
+    let near = {
+        let radius = rules.call(&k.pickup_radius_for, &[Variant::nil()]);
+        let with = [players.to_variant(), lift.to_variant(), radius];
+        let Ok(near) = drops.call(&k.players_in_reach, &with).try_to::<AnyArray>() else {
+            return Vec::new();
+        };
+        near
     };
     let unarmed = |id: &Variant| {
         let player = players.get(id).and_then(|player| object(&player));

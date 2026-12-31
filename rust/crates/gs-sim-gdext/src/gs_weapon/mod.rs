@@ -8,7 +8,7 @@ mod bridge;
 pub(crate) mod carry;
 mod fired;
 mod grenade;
-mod keys;
+pub(crate) mod keys;
 mod loan;
 pub(crate) use fired::load_round;
 pub(crate) use tuned::rebuild;
@@ -25,7 +25,6 @@ pub(crate) use rig::idle_step;
 #[cfg(feature = "present")]
 pub(crate) use rig::{keep_command, record_use};
 mod idle_for;
-pub(crate) mod lanes;
 pub(crate) mod lanes;
 mod rig_hooks;
 mod rig_turn;

@@ -10,8 +10,6 @@ use crate::stock::Stock;
 names!(Keys {
     rules,
     allow_pickup,
-    any_within,
-    active,
     _rows,
     _entries,
     _revision,
@@ -28,7 +26,14 @@ thread_local! {
 
 static DROPS: Stock = Stock::new(
     "gs_weapon_drops.gd",
-    &["take_for", "prompt_for", "any_in_reach", "revision"],
+    &[
+        "take_for",
+        "prompt_for",
+        "any_in_reach",
+        "revision",
+        "active_count",
+        "players_in_reach",
+    ],
 );
 
 static RULES: Stock = Stock::new(
@@ -62,12 +67,13 @@ fn radius(rules: &Gd<Object>, class: &Variant, walk: bool, k: &Keys) -> Option<f
 }
 
 /// `GSWeaponDropsClock.revision`: counts up once a physics frame while any drop moves.
-fn revision(drops: &mut Gd<Object>, rows: &mut Gd<Object>, k: &Keys) -> i64 {
+#[cfg(feature = "weapon")]
+fn revision(drops: &mut Gd<Object>, rows: &Gd<crate::drop_clock::GSSimDropClock>, k: &Keys) -> i64 {
     let frame = Engine::singleton().get_physics_frames() as i64;
     let mut now: i64 = read(drops, &k._revision);
     if read::<i64>(drops, &k._revision_frame) != frame {
         write(drops, &k._revision_frame, frame);
-        if rows.call(&k.active, &[]).try_to::<i64>().unwrap_or(0) > 0 {
+        if rows.bind().active() > 0 {
             now += 1;
             write(drops, &k._revision, now);
         }
@@ -91,18 +97,61 @@ pub(crate) fn may_reach(drops: &Gd<Object>, at: Vector3, class: &Variant, walk: 
         if !read::<bool>(&rules, &k.allow_pickup) || read_dict(drops, &k._entries).is_empty() {
             return false;
         }
+        #[cfg(feature = "weapon")]
         let (Some(radius), Some(mut rows)) = (
             radius(&rules, class, walk, k),
-            alive::<Object>(drops, &k._rows),
+            alive::<crate::drop_clock::GSSimDropClock>(drops, &k._rows),
         ) else {
             return true;
         };
-        let revision = revision(&mut drops.clone(), &mut rows, k);
-        let args = [
-            at.to_variant(),
-            (radius + REACH_PAD).to_variant(),
-            revision.to_variant(),
-        ];
-        rows.call(&k.any_within, &args).booleanize()
+        #[cfg(feature = "weapon")]
+        {
+            let revision = revision(&mut drops.clone(), &rows, k);
+            return rows.bind_mut().any_within(at, radius + REACH_PAD, revision);
+        }
+        #[cfg(not(feature = "weapon"))]
+        true
+    })
+}
+
+#[cfg(feature = "weapon")]
+pub(crate) fn radius_for(rules: &Gd<Object>, class: &Variant, walk: bool) -> f64 {
+    if RULES.extends(rules)
+        && RULES.own(rules) == 0
+        && let Some(radius) = KEYS.with(|k| radius(rules, class, walk, k))
+    {
+        return radius;
+    }
+    let method = if walk {
+        "pickup_radius_for"
+    } else {
+        "use_radius_for"
+    };
+    rules.clone().call(method, std::slice::from_ref(class)).to()
+}
+
+#[cfg(feature = "weapon")]
+pub(crate) fn players_in_reach(
+    drops: &mut Gd<Object>,
+    rules: &Gd<Object>,
+    players: godot::builtin::AnyDictionary,
+    lift: f64,
+) -> godot::builtin::AnyArray {
+    let radius = radius_for(rules, &Variant::nil(), true);
+    KEYS.with(|k| {
+        if DROPS.extends(drops)
+            && DROPS.own(drops) == 0
+            && let Some(mut rows) = alive::<crate::drop_clock::GSSimDropClock>(drops, &k._rows)
+        {
+            let rev = revision(drops, &rows, k);
+            return rows
+                .bind_mut()
+                .players_within(players, lift, radius + REACH_PAD, rev)
+                .to_variant()
+                .to();
+        }
+        drops
+            .call(&k.players_in_reach, &vslice![players, lift, radius])
+            .to()
     })
 }

@@ -533,7 +533,7 @@ impl GSSimDropClock {
     /// The keys of [param players] (key to a player with a `controller.state.position`) that have a drop within
     /// [param radius] of a point [param lift] over their feet. One call a tick for the whole table.
     #[func]
-    fn players_within(
+    pub(crate) fn players_within(
         &mut self,
         players: AnyDictionary,
         lift: f64,

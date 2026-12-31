@@ -461,3 +461,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 456 | Move drop recovery, settling, cleanup, shot and blast impulses to Rust. |
 | 457 | Run controller batches, motor row setup, player dispatch and event derivation natively. |
 | 458 | Dispatch ledger reloads, acknowledgements and roster history in Rust. |
+| 459 | Move weapon prompts, pickup, ammunition transfer and hold-to-swap into Rust. |

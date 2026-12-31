@@ -12,6 +12,8 @@ type Obj = Gd<Object>;
 
 #[cfg(feature = "weapon")]
 pub(crate) mod drops;
+#[cfg(feature = "weapon")]
+pub(crate) mod pickup;
 
 /// Seconds between two looks at what the resting drops lie on.
 const SUPPORT_EVERY: f64 = 0.5;

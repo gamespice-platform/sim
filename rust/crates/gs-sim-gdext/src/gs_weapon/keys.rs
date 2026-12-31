@@ -1,7 +1,6 @@
-//! A player's use and drop keys over dropped weapons (GameSpice Weapon's `GSWeaponUseKey`, `GSWeaponDropKey` and
-//! `GSWeaponUseHold`): one call per player and tick. What a prompt says, and what a take or a throw does, stay the
-//! drops' own methods; an idle key asks for none of them.
+//! A player’s use and drop keys over weapons on the floor.
 
+#[cfg(not(feature = "weapon"))]
 use crate::drop_reach::may_reach;
 use crate::names::{names, read, write};
 use godot::prelude::*;
@@ -66,6 +65,8 @@ fn wait_for(rules: &Gd<Object>, source: Option<&Gd<Object>>, k: &Keys) -> f64 {
         .unwrap_or_else(|| read(rules, &k.key_hold))
 }
 
+static SLOT: crate::stock::Stock = crate::stock::Stock::new("gs_weapon_slot.gd", &["id"]);
+
 fn current_id(arsenal: &mut Gd<Object>, k: &Keys) -> StringName {
     if !arsenal.has_method(&k.current) {
         return StringName::default();
@@ -74,6 +75,12 @@ fn current_id(arsenal: &mut Gd<Object>, k: &Keys) -> StringName {
     let Some(mut slot) = slot.ok().flatten() else {
         return StringName::default();
     };
+    if SLOT.extends(&slot) && SLOT.own(&slot) == 0 {
+        return slot
+            .get("def")
+            .try_to::<Gd<Object>>()
+            .map_or_else(|_| StringName::default(), |def| def.get(&k.id).to());
+    }
     slot.call(&k.id, &[]).try_to().unwrap_or_default()
 }
 
@@ -93,7 +100,7 @@ impl GSSimWeaponKeys {
     /// `GSWeaponUseKey.step`. [param who] is `[taker_id, taker_team]`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn use_key(
+    pub(crate) fn use_key(
         &self,
         mut key: Gd<Object>,
         mut drops: Gd<Object>,
@@ -116,6 +123,16 @@ impl GSSimWeaponKeys {
             }
             write(&mut key, &k._was_down, pressed);
             let class = source.to_variant();
+            #[cfg(feature = "weapon")]
+            let info = crate::weapon_ticks::pickup::prompt(
+                &mut drops,
+                arsenal.clone(),
+                position,
+                direction,
+                &class,
+                i64::from(who.y),
+            );
+            #[cfg(not(feature = "weapon"))]
             let info = if may_reach(&drops, position, &class, false) {
                 let args = [
                     arsenal.to_variant(),
@@ -140,6 +157,19 @@ impl GSSimWeaponKeys {
                 write(&mut hold, &k.hold_time, time);
             }
             let mut take = |held: bool| {
+                #[cfg(feature = "weapon")]
+                {
+                    crate::weapon_ticks::pickup::use_key(
+                        &mut drops,
+                        arsenal.clone(),
+                        position,
+                        direction,
+                        i64::from(who.x),
+                        &source.to_variant(),
+                        held,
+                    );
+                }
+                #[cfg(not(feature = "weapon"))]
                 drops.call(
                     &k.take,
                     &[
@@ -173,7 +203,7 @@ impl GSSimWeaponKeys {
     /// `GSWeaponDropKey.step`: the id of what was thrown this tick, or 0.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn drop_key(
+    pub(crate) fn drop_key(
         &self,
         mut key: Gd<Object>,
         mut drops: Gd<Object>,

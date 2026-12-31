@@ -52,15 +52,15 @@ fn owns(drops: &Obj, hook: u32) -> bool {
     !DROPS.extends(drops) || DROPS.own(drops) & hook != 0
 }
 
-fn rows(drops: &Obj) -> Option<Gd<GSSimDropClock>> {
+pub(super) fn rows(drops: &Obj) -> Option<Gd<GSSimDropClock>> {
     drops.get("_rows").try_to().ok()
 }
 
-fn entries(drops: &Obj) -> VarDictionary {
+pub(super) fn entries(drops: &Obj) -> VarDictionary {
     drops.get("_entries").to()
 }
 
-fn entry(drops: &Obj, id: i64) -> Option<(VarDictionary, Body)> {
+pub(super) fn entry(drops: &Obj, id: i64) -> Option<(VarDictionary, Body)> {
     let data = entries(drops).get(id)?.try_to::<VarDictionary>().ok()?;
     let body = data.get("body")?.try_to::<Body>().ok()?;
     Some((data, body))
@@ -73,7 +73,7 @@ fn inside(drops: &Obj) -> bool {
         .is_ok_and(|node| node.is_inside_tree())
 }
 
-fn bump(drops: &mut Obj, key: &str) {
+pub(super) fn bump(drops: &mut Obj, key: &str) {
     let rev = drops.get(key).to::<i64>() + 1;
     drops.set(key, &rev.to_variant());
 }

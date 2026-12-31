@@ -91,7 +91,7 @@ impl Limit {
     }
 }
 
-fn visit(arsenal: &Obj, mut each: impl FnMut(i64, Obj)) {
+pub(crate) fn visit(arsenal: &Obj, mut each: impl FnMut(i64, Obj)) {
     let slots = arsenal.get("_slots").to::<VarDictionary>();
     if ARSENAL.own(arsenal) & 8 != 0 {
         for key in slots.keys_array().iter_shared() {
@@ -329,5 +329,76 @@ impl GSSimArsenalTurn {
     #[func]
     fn cancel_transient(mut arsenal: Obj) {
         cancel(&mut arsenal);
+    }
+}
+
+pub(crate) fn modes_count(arsenal: &Obj, def: &Obj) -> usize {
+    super::turn::with(arsenal.clone(), |turn| turn.modes(def).len())
+}
+
+static AMMO: Stock = Stock::new("gs_weapon_ammo.gd", &["count", "cap", "add", "_bump"]);
+static RESERVE: Stock = Stock::new("gs_weapon_arsenal.gd", &["ammo", "add_ammo"]);
+
+pub(crate) fn counts(arsenal: &Obj, pool: &StringName) -> (i64, i64) {
+    let ammo = if RESERVE.own(arsenal) & 1 != 0 || !RESERVE.extends(arsenal) {
+        arsenal.clone().call("ammo", &[])
+    } else {
+        arsenal.get("_ammo")
+    };
+    let Ok(mut ammo) = ammo.try_to::<Obj>() else {
+        return (0, 0);
+    };
+    if AMMO.own(&ammo) != 0 || !AMMO.extends(&ammo) {
+        return (
+            ammo.call("count", &vslice![pool]).to(),
+            ammo.call("cap", &vslice![pool]).to(),
+        );
+    }
+    let get = |key: &str| {
+        ammo.get(key)
+            .to::<VarDictionary>()
+            .get(pool)
+            .map_or(0, |v| v.to())
+    };
+    (get("_pools"), get("_caps"))
+}
+
+pub(crate) fn add_ammo(arsenal: &mut Obj, pool: &StringName, amount: i64) -> i64 {
+    if RESERVE.own(arsenal) & 2 != 0 || !RESERVE.extends(arsenal) {
+        return arsenal.call("add_ammo", &vslice![pool, amount]).to();
+    }
+    if pool.is_empty() || amount <= 0 {
+        return 0;
+    }
+    let mut ammo = arsenal.get("_ammo").to::<Obj>();
+    if AMMO.own(&ammo) != 0 || !AMMO.extends(&ammo) {
+        let added = ammo.call("add", &vslice![pool, amount]).to::<i64>();
+        if added > 0 {
+            let count = ammo.call("count", &vslice![pool]);
+            arsenal.emit_signal("ammo_changed", &vslice![pool, count]);
+        }
+        return added;
+    }
+    let (have, cap) = counts(arsenal, pool);
+    let added = if cap > 0 {
+        amount.min((cap - have).max(0))
+    } else {
+        amount
+    };
+    if added > 0 {
+        ammo.get("_pools")
+            .to::<VarDictionary>()
+            .set(pool, have + added);
+        super::lanes::bump(ammo.get("revision_box").to());
+        arsenal.emit_signal("ammo_changed", &vslice![pool, have + added]);
+    }
+    added
+}
+
+#[godot_api(secondary)]
+impl GSSimArsenalTurn {
+    #[func]
+    fn add_ammo(mut arsenal: Obj, pool: StringName, amount: i64) -> i64 {
+        add_ammo(&mut arsenal, &pool, amount)
     }
 }

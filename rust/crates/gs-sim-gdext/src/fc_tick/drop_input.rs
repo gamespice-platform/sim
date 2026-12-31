@@ -9,6 +9,13 @@ use super::{as_object, float, int, object, path, vec3};
 use crate::drop_reach::may_reach;
 use crate::stock::Stock;
 
+#[cfg(feature = "weapon")]
+use crate::gs_weapon::keys::GSSimWeaponKeys;
+#[cfg(feature = "weapon")]
+static USE_KEY: Stock = Stock::new("gs_weapon_use_key.gd", &["step"]);
+#[cfg(feature = "weapon")]
+static DROP_KEY: Stock = Stock::new("gs_weapon_drop_key.gd", &["step"]);
+
 static USE_HOLD: Stock = Stock::new("gs_weapon_use_hold.gd", &["is_holding"]);
 
 /// `GSWeaponUseHold.is_holding`: the key is down and its hold has not fired yet.
@@ -126,6 +133,9 @@ impl Hand<'_> {
     }
 
     fn count(&mut self) -> i64 {
+        #[cfg(feature = "weapon")]
+        return crate::weapon_ticks::drops::count(&mut self.drops);
+        #[cfg(not(feature = "weapon"))]
         int(&self.drops.call("count", &[]))
     }
 
@@ -161,12 +171,26 @@ impl Hand<'_> {
         if !may_reach(&self.drops, at, &self.def, true) {
             return;
         }
+        #[cfg(feature = "weapon")]
+        {
+            let arsenal = as_object(&self.arsenal());
+            crate::weapon_ticks::pickup::take_for(
+                &mut self.drops,
+                arsenal,
+                at,
+                int(self.id),
+                &self.def,
+            );
+            return;
+        }
+        #[cfg(not(feature = "weapon"))]
         let args = [
             self.arsenal(),
             at.to_variant(),
             self.id.clone(),
             self.def.clone(),
         ];
+        #[cfg(not(feature = "weapon"))]
         self.drops.call("take_for", &args);
     }
 
@@ -175,6 +199,22 @@ impl Hand<'_> {
         if !may_reach(&self.drops, vec3(&at), &self.def, false) {
             return crate::any_dict::no_dict();
         }
+        #[cfg(feature = "weapon")]
+        {
+            let arsenal = as_object(&self.arsenal());
+            let team = int(&self.team());
+            return crate::weapon_ticks::pickup::prompt(
+                &mut self.drops,
+                arsenal,
+                vec3(&at),
+                vec3(&self.aim),
+                &self.def,
+                team,
+            )
+            .to_variant()
+            .to();
+        }
+        #[cfg(not(feature = "weapon"))]
         let args = [
             self.arsenal(),
             at,
@@ -182,11 +222,29 @@ impl Hand<'_> {
             self.def.clone(),
             self.team(),
         ];
-        let info = self.drops.call("prompt_for", &args);
-        info.try_to().unwrap_or_else(|_| crate::any_dict::no_dict())
+        #[cfg(not(feature = "weapon"))]
+        {
+            let info = self.drops.call("prompt_for", &args);
+            info.try_to().unwrap_or_else(|_| crate::any_dict::no_dict())
+        }
     }
 
     fn take(&mut self, replace: bool) {
+        #[cfg(feature = "weapon")]
+        {
+            let arsenal = as_object(&self.arsenal());
+            let at = vec3(&self.muzzle());
+            crate::weapon_ticks::pickup::use_key(
+                &mut self.drops,
+                arsenal,
+                at,
+                vec3(&self.aim),
+                int(self.id),
+                &self.def,
+                replace,
+            );
+        }
+        #[cfg(not(feature = "weapon"))]
         let args = [
             self.arsenal(),
             self.muzzle(),
@@ -195,6 +253,7 @@ impl Hand<'_> {
             self.def.clone(),
             replace.to_variant(),
         ];
+        #[cfg(not(feature = "weapon"))]
         self.drops.call("use", &args);
     }
 
@@ -203,6 +262,21 @@ impl Hand<'_> {
         let Some(mut key) = self.key("use_keys", "_use_key") else {
             return false;
         };
+        #[cfg(feature = "weapon")]
+        if USE_KEY.extends(&key) && USE_KEY.own(&key) == 0 {
+            let who = Vector2i::new(int(self.id) as i32, int(&self.team()) as i32);
+            return GSSimWeaponKeys {}.use_key(
+                key,
+                self.drops.clone(),
+                as_object(&self.arsenal()),
+                vec3(&self.muzzle()),
+                vec3(&self.aim),
+                who,
+                pressed,
+                self.step_time(),
+                as_object(&self.def),
+            );
+        }
         let args = [
             self.drops.to_variant(),
             self.arsenal(),
@@ -261,6 +335,14 @@ impl Hand<'_> {
     }
 }
 
+fn press_map(io: &mut Gd<Object>, player: &Gd<Object>, id: &Variant) -> bool {
+    #[cfg(feature = "movers")]
+    return crate::fc_map_use::press(io, player, int(id));
+    #[cfg(not(feature = "movers"))]
+    io.call("press_for", &[player.to_variant(), id.clone()])
+        .booleanize()
+}
+
 /// Player `id`'s drop and use keys for the tick, `buttons` its command's.
 pub(super) fn input(
     game: &mut Gd<Object>,
@@ -283,6 +365,9 @@ pub(super) fn input(
         && !use_now
         && let Some(io) = &mut map_io
     {
+        #[cfg(feature = "movers")]
+        crate::fc_map_use::release(io, int(id));
+        #[cfg(not(feature = "movers"))]
         io.call("release_for", std::slice::from_ref(id));
     }
     let Some(wiring) = object(game, "FcWeaponDropWiring") else {
@@ -310,9 +395,7 @@ pub(super) fn input(
     if use_now
         && !used
         && let Some(io) = &mut map_io
-        && io
-            .call("press_for", &[player.to_variant(), id.clone()])
-            .booleanize()
+        && press_map(io, player, id)
     {
         return;
     }
@@ -371,6 +454,22 @@ fn drop_step(hand: &mut Hand, down: bool) {
     let Some(mut key) = hand.key("drop_keys", "_drop_key") else {
         return;
     };
+    #[cfg(feature = "weapon")]
+    if DROP_KEY.extends(&key) && DROP_KEY.own(&key) == 0 {
+        GSSimWeaponKeys {}.drop_key(
+            key,
+            hand.drops.clone(),
+            as_object(&hand.arsenal()),
+            vec3(&hand.muzzle()),
+            super::who::player_aim(&hand.player),
+            int(hand.id),
+            down,
+            hand.step_time(),
+            as_object(&hand.def),
+            velocity,
+        );
+        return;
+    }
     let args = [
         hand.drops.to_variant(),
         hand.arsenal(),

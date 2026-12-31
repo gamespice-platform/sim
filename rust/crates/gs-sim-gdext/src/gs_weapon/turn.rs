@@ -271,7 +271,7 @@ impl Turn<'_> {
         modes[(index.max(0) as usize).min(modes.len() - 1)]
     }
 
-    fn modes(&self, def: &Gd<Object>) -> Array<i64> {
+    pub(super) fn modes(&self, def: &Gd<Object>) -> Array<i64> {
         if DEFINITION.own(def) & 2 != 0 {
             return def.clone().call("allowed_fire_modes", &[]).to();
         }
