@@ -21,7 +21,7 @@ thread_local! {
     static KEYS: Keys = Keys::default();
 }
 
-pub(super) fn place(grid: &Gd<Object>, id: i64, at: Vector2, radius: f64) {
+pub(crate) fn place(grid: &Gd<Object>, id: i64, at: Vector2, radius: f64) {
     if GRID.own(grid) & 1 != 0 {
         grid.clone().call(
             "place",
@@ -32,6 +32,13 @@ pub(super) fn place(grid: &Gd<Object>, id: i64, at: Vector2, radius: f64) {
     }
 }
 
+pub(crate) fn remove(grid: &Gd<Object>, id: i64) {
+    if GRID.own(grid) & 2 != 0 {
+        grid.clone().call("remove", vslice![id]);
+    } else if let Some(mut native) = KEYS.with(|k| held::<GSSimGrid2D>(grid, &k.native)) {
+        native.bind_mut().remove(id);
+    }
+}
 pub(crate) fn sync(grid: &Gd<Object>, states: AnyDictionary) {
     let own = GRID.own(grid);
     KEYS.with(|keys| {

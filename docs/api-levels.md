@@ -1040,3 +1040,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1035 | Move arm mesh stripping, sleeve taper and girth into native build logic. |
 | 1036 | Resolve movement modifiers, bot routes and match activity directly in Rust. |
 | 1037 | Mirror arm geometry and cache palm and sleeve measurements in Rust. |
+| 1038 | Move Hungario world adoption, spawn, removal and growth events into Rust. |

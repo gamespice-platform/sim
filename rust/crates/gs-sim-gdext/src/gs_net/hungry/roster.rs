@@ -86,10 +86,7 @@ pub(super) fn ensure(bridge: &mut Obj, world: &mut Obj, id: i64, mut name: GStri
     if name.is_empty() {
         name = GString::from(format!("Player {id}").as_str())
     }
-    let added = world
-        .call("add_player", vslice![id, name])
-        .try_to::<Obj>()
-        .ok()?;
+    let added = super::pieces::add(world, id, name)?;
     if !flag(&added, "ok") {
         return None;
     }
@@ -159,10 +156,7 @@ fn add(bridge: &mut Obj, peer: i64, id: i64, name: GString, avatar: Option<Obj>)
         return moderation::fail("forbidden", "Only the server adds players.", "");
     }
     let mut world = obj(bridge, "world")?;
-    let added = world
-        .call("add_player", vslice![id, name])
-        .try_to::<Obj>()
-        .ok()?;
+    let added = super::pieces::add(&mut world, id, name)?;
     if !flag(&added, "ok") {
         return Some(added);
     }
@@ -175,7 +169,7 @@ fn add(bridge: &mut Obj, peer: i64, id: i64, name: GString, avatar: Option<Obj>)
         table(bridge, "_peer_of_player").set(id, peer);
     }
     announce(bridge, &monster);
-    world.call("spawn", vslice![id]);
+    super::pieces::spawn(&mut world, id, Vector2::INF);
     bridge.emit_signal("roster_changed", vslice![id]);
     if peer > 0 && table(bridge, "_ready_unseated").remove(peer).is_some() {
         wires::admit(bridge, peer, id);
@@ -194,7 +188,7 @@ fn remove(bridge: &mut Obj, peer: i64) {
     table(bridge, "_ready_peers").remove(peer);
     table(bridge, "_commands").remove(id);
     if let Some(mut world) = obj(bridge, "world") {
-        world.call("remove_player", vslice![id]);
+        super::pieces::remove(&mut world, id);
     }
     if let Some(mut net) = obj(bridge, "net") {
         let hooks = NET.own(&net);

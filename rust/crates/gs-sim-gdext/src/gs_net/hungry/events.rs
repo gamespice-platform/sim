@@ -66,7 +66,7 @@ fn event(mut bridge: Obj, message: &Obj) {
         0 | 1 | 3 | 4 => super::wires::event(&mut bridge, &world, kind, &mut r),
         2 => {
             let id = r.read_varint();
-            world.clone().call("remove_player", &[id.to_variant()]);
+            super::pieces::remove(&mut world.clone(), id);
             bridge.emit_signal("roster_changed", &[id.to_variant()]);
         }
         13 => {
@@ -187,7 +187,7 @@ fn world_event(bridge: &mut Obj, mut world: Obj, kind: i64, r: &mut Reader) {
             return;
         }
         6 => {
-            world.call("adopt_field_seed", &[r.read_varint().to_variant()]);
+            super::adopt::seed(&mut world, r.read_varint());
             return;
         }
         7 => {
@@ -217,7 +217,7 @@ fn world_event(bridge: &mut Obj, mut world: Obj, kind: i64, r: &mut Reader) {
                     tick.to_variant(),
                 ],
             );
-            world.call("adopt_projectile", std::slice::from_ref(&shot));
+            super::adopt::shot(&mut world, &shot);
             data.set("shot", shot);
         }
         8 => {
@@ -228,7 +228,7 @@ fn world_event(bridge: &mut Obj, mut world: Obj, kind: i64, r: &mut Reader) {
             if r.exhausted {
                 return;
             }
-            world.call("drop_projectile", &[id.to_variant()]);
+            super::adopt::drop_shot(&mut world, id);
             data.set("ok", true);
         }
         9 | 10 => {

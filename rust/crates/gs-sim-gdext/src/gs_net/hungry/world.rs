@@ -184,16 +184,10 @@ fn merge(world: &mut Obj, monster: &Obj, tick: i64) -> bool {
             } else {
                 (&second, &first, &b)
             };
-            world.call(
-                "_grow",
-                &[
-                    keeper.to_variant(),
-                    (num(&a, "mass") + num(&b, "mass")).to_variant(),
-                ],
-            );
+            super::pieces::grow(world, keeper, num(&a, "mass") + num(&b, "mass"));
             let flags = whole(state, "flags") & !(1 << 7);
             state.clone().set("flags", &flags.to_variant());
-            world.call("_destroy_piece", &[absorbed.to_variant()]);
+            super::pieces::destroy(world, absorbed);
             return true;
         }
     }
@@ -215,7 +209,7 @@ fn shots(world: &mut Obj) {
     if shots.is_empty() {
         return;
     }
-    let (Some((_, mut native)), Some(grid), Some(mut arena)) =
+    let (Some((_, mut native)), Some(grid), Some(arena)) =
         (body(world), grid(world), obj(world, "arena"))
     else {
         return;
@@ -246,12 +240,12 @@ fn shots(world: &mut Obj) {
         EDIBLE,
     );
     for &[at, hit, player] in landed.as_slice().as_chunks::<3>().0 {
-        let mut shot = rows.at(at as usize).to::<Obj>();
-        let mut point = shot.call("position_at", &[tick.to_variant(), rate.to_variant()]);
+        let shot = rows.at(at as usize).to::<Obj>();
+        let mut point = super::adopt::position(&shot, tick, rate);
         if hit == 0 {
-            point = arena.call("clamp_position", &[point, 13.0f64.to_variant()]);
+            point = super::pieces::clamp(&arena, point, 13.);
         }
-        world.call("_land", &[shot.to_variant(), point, player.to_variant()]);
+        world.call("_land", vslice![shot, point, player]);
     }
 }
 

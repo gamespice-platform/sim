@@ -221,10 +221,7 @@ fn spawn(bridge: &mut Obj, world: &mut Obj, r: &mut Reader) {
     let Some(monster) = super::roster::ensure(bridge, world, owner, GString::new()) else {
         return;
     };
-    let Ok(body) = world
-        .call("attach_piece", vslice![monster, at, mass, piece])
-        .try_to::<Obj>()
-    else {
+    let Some(body) = super::pieces::attach(world, &monster, at, mass, piece) else {
         return;
     };
     let Some(identity) = build(bridge, &body, peer) else {
@@ -233,7 +230,7 @@ fn spawn(bridge: &mut Obj, world: &mut Obj, r: &mut Reader) {
     if !registration(bridge, identity, id)
         .is_some_and(|reply| reply.try_to::<Obj>().is_ok_and(|v| flag(&v, "ok")))
     {
-        world.call("forget_piece", vslice![piece]);
+        super::pieces::forget(world, piece);
         return;
     }
     bridge
@@ -255,7 +252,7 @@ fn despawn(bridge: &mut Obj, world: &mut Obj, r: &mut Reader) {
         .remove(&piece)
         .and_then(|v| v.try_to::<Obj>().ok());
     remove(bridge, id, behaviour);
-    world.call("forget_piece", vslice![piece]);
+    super::pieces::forget(world, piece.to());
 }
 fn hello(bridge: &mut Obj, world: &mut Obj, r: &mut Reader) {
     let seed = r.read_varint();
@@ -284,11 +281,7 @@ fn hello(bridge: &mut Obj, world: &mut Obj, r: &mut Reader) {
     bridge.set("local_player_id", &player.to_variant());
     bridge.set("avatar_pack_url", &url.to_variant());
     world.set("tick_rate", &rate.to_variant());
-    world.call("set_tick", vslice![tick]);
-    world.call("adopt_world_size", vslice![size]);
-    world.call("adopt_layout", vslice![layout]);
-    world.call("adopt_field_seed", vslice![seed]);
-    world.call("adopt_predicted", vslice![predicted]);
+    super::adopt::hello(world, tick, size, layout, predicted, seed);
     bridge.emit_signal("hello_received", vslice![player]);
 }
 pub(super) fn event(bridge: &mut Obj, world: &Obj, kind: i64, r: &mut Reader) {
