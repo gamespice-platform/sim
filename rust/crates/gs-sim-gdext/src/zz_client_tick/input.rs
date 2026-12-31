@@ -378,9 +378,7 @@ pub(super) fn unhandled(c: &mut Obj, event: Gd<InputEvent>) {
         crate::zz_frame::camera::spectate_step(c, 1);
         return;
     }
-    if obj(c, "_touch")
-        .is_some_and(|mut touch| touch.call("takes", &[event.to_variant()]).booleanize())
-    {
+    if obj(c, "_touch").is_some_and(|mut touch| super::touch::takes(&mut touch, &event)) {
         return;
     }
     if let Some(button) = button {

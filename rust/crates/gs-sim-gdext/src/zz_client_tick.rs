@@ -14,6 +14,7 @@ use godot::classes::{Engine, INode, Node};
     feature = "survivors"
 ))]
 mod input;
+pub(crate) mod touch;
 use godot::prelude::*;
 
 use crate::game_frame::{float, num, obj};
@@ -62,10 +63,8 @@ fn fire_held(client: &mut Obj, any: bool) -> bool {
         return false;
     }
     flag(client, "_firing")
-        || obj(client, "_touch").is_some_and(|mut touch| {
-            let fire = StringName::from("fire").to_variant();
-            touch.call("is_held", &[fire]).booleanize()
-        })
+        || obj(client, "_touch")
+            .is_some_and(|mut touch| touch::held(&mut touch, &StringName::from("fire")))
 }
 
 /// What the command says of the sights: the view model's own state, so a toggle reaches the server too.

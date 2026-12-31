@@ -2,6 +2,7 @@
 //!
 //! The settings are the `GSMobileAimAssist`'s own, read each call. Angles are the sampler's degrees.
 
+pub(crate) mod controls;
 use godot::prelude::*;
 
 use crate::names::{names, read, write};
@@ -47,7 +48,7 @@ impl GSSimAimAssist {
     /// The (yaw, pitch) after `delta` seconds of pull; `last_target` says what pulled.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn step(
+    pub(crate) fn step(
         &self,
         mut assist: Gd<Object>,
         eye: Vector3,

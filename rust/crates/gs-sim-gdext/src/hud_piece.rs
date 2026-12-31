@@ -108,10 +108,15 @@ pub struct GSSimHudPiece {
 #[godot_api]
 impl IControl for GSSimHudPiece {
     fn input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let mut widget = self.to_gd().upcast::<Control>();
+        if crate::gs_mobile::controls::stock(&widget, 1) {
+            let _free = self.base_mut();
+            crate::gs_mobile::controls::input(&mut widget, event);
+            return;
+        }
         let Ok(touch) = event.try_cast::<godot::classes::InputEventScreenTouch>() else {
             return;
         };
-        let mut widget = self.to_gd().upcast::<Control>();
         if touch::BUTTONS.extends(&widget) {
             let _free = self.base_mut();
             touch::input(&mut widget, touch);
@@ -120,7 +125,9 @@ impl IControl for GSSimHudPiece {
     fn draw(&mut self) {
         let mut piece = self.to_gd().upcast::<Control>();
         let _free = self.base_mut();
-        if pips::DOWNS.extends(&piece) {
+        if crate::gs_mobile::controls::stock(&piece, 2) {
+            crate::gs_mobile::controls::draw(&mut piece);
+        } else if pips::DOWNS.extends(&piece) {
             pips::draw(&mut piece);
         } else {
             paint::paint(&mut piece, true);
@@ -134,6 +141,9 @@ impl IControl for GSSimHudPiece {
             refresh(&mut piece)
         }
         animation::frame(&mut piece, delta, editor);
+        if !editor && crate::gs_mobile::controls::stock(&piece, 4) {
+            crate::gs_mobile::controls::process(&mut piece, delta);
+        }
         if pips::DOWNS.extends(&piece) {
             downs(&mut piece, delta)
         }
