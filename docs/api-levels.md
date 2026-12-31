@@ -485,3 +485,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 480 | Move network manager frame, snapshot and cleanup entry points into Rust. |
 | 481 | Resolve and advance ballistic shots through the native weapon bridge. |
 | 482 | Run roster weapon turns, shot resolution, parachutes and regeneration natively. |
+| 483 | Move prop physics, field updates, transport and impact handling into Rust. |

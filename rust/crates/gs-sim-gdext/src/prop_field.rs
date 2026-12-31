@@ -7,6 +7,7 @@
 #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
 mod crowd;
 mod space;
+pub(crate) mod transport;
 
 use self::space::Look;
 use crate::ribbons::v;
@@ -741,7 +742,7 @@ impl INode for GSSimPropFieldTicker {
         };
         let waiting = field.bind_mut().play(delta);
         if waiting > 0 {
-            node.call("_tell", &[]);
+            transport::tell(&mut node.clone().upcast::<Object>());
         }
     }
 }

@@ -160,7 +160,7 @@ impl GSSimFcBridge {
 
     /// The physics props that moved, to every peer that is ready.
     #[func]
-    fn send_props(bridge: Gd<Object>, bytes: PackedByteArray) {
+    pub(crate) fn send_props(bridge: Gd<Object>, bytes: PackedByteArray) {
         crate::calls::hit("GSSimFcBridge.send_props");
         let Some(mut link) = object(&bridge, "link") else {
             return;

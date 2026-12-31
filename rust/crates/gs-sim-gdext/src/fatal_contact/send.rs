@@ -23,6 +23,61 @@ pub(crate) fn event(bridge: &mut Obj, peer: i64, kind: i64, body: PackedByteArra
     }
 }
 
+#[cfg(all(feature = "motor", feature = "net_core"))]
+pub(crate) fn props(transport: &Callable, bytes: &PackedByteArray, reliable: bool) -> bool {
+    static SIDE: crate::stock::Stock =
+        crate::stock::Stock::new("fc_net_props.gd", &["_send", "_tell"]);
+    let Some(mut side) = transport.object() else {
+        return false;
+    };
+    if transport.method_name().is_none_or(|name| name != "_send")
+        || !SIDE.extends(&side)
+        || SIDE.own(&side) & 1 != 0
+    {
+        return false;
+    }
+    let Some(mut bridge) = crate::game_frame::obj(&side, "bridge") else {
+        return true;
+    };
+    let epoch = crate::net_glue::whole(&side, "_epoch");
+    if !reliable {
+        let mut packet = bytes.clone();
+        packet.push(epoch as u8);
+        crate::fc_tick::bridge::GSSimFcBridge::send_props(bridge, packet);
+        return true;
+    }
+    crate::net_glue::add(&mut side, "_news", 1);
+    if SIDE.own(&side) & 2 != 0 {
+        side.call(
+            "_tell",
+            &[0.to_variant(), 0.to_variant(), bytes.to_variant()],
+        );
+    } else if let Some(map) = crate::game_frame::obj(&bridge, "game")
+        .and_then(|game| crate::game_frame::obj(&game, "map"))
+    {
+        let mut writer = gs_sim_snapshot::Writer::new();
+        writer.write_varint(10);
+        writer.write_varint(0);
+        writer.write_varint(epoch);
+        crate::net_bits::stream::write_text(
+            &mut writer,
+            &map.get("id").stringify().to_string(),
+            1024,
+        );
+        writer.write_varint(bytes.len() as i64);
+        writer.write_bytes(bytes.as_slice());
+        if writer.bytes.len() <= MAX_BODY {
+            event(&mut bridge, 0, 31, PackedByteArray::from(writer.bytes));
+        } else {
+            godot_error!("[arena.map_props] physics props too large for one event, dropped");
+        }
+    }
+    if crate::net_glue::whole(&side, "_news") == 64 {
+        side.call_deferred("_refresh", &[]);
+    }
+    true
+}
+
 /// `GSNetMessage.Delivery.UNRELIABLE`.
 const UNRELIABLE: i64 = 1;
 /// `FcEvent.NAME`, `KIND_BITS`, and the largest body a client reads.

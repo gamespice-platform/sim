@@ -112,6 +112,9 @@ fn props_moved(side: &Obj, bytes: PackedByteArray) {
         return;
     }
     let data = bytes.subarray(..bytes.len() - 1);
+    #[cfg(feature = "prop_field")]
+    crate::prop_field::transport::receive(&mut field, data);
+    #[cfg(not(feature = "prop_field"))]
     field.call("receive", &[data.to_variant()]);
 }
 

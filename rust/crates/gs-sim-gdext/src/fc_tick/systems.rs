@@ -144,39 +144,45 @@ pub(super) fn map_props(props: &mut Gd<Object>, delta: f64) {
     {
         field.set("wind", &air.get("wind"));
     }
-    let mut feet = PackedVector3Array::new().to_variant();
-    let mut going = feet.clone();
+    let mut feet = PackedVector3Array::new();
+    let mut going = PackedVector3Array::new();
+    #[cfg(feature = "contacts")]
     if let (Some(mut gather), Ok(players)) = (
-        object(props, "_gather"),
+        object(props, "_gather")
+            .and_then(|node| node.try_cast::<crate::contacts::GSSimBotContacts>().ok()),
         props.get("_players").try_to::<AnyArray>(),
     ) && !players.is_empty()
     {
-        let off = false.to_variant();
-        let none = 0.0.to_variant();
         let size = players.len() as i64;
-        let args = [
-            players.to_variant(),
-            VarArray::new().to_variant(),
-            off.clone(),
-            none.clone(),
-            none,
-            off.clone(),
-            off.clone(),
-            off,
-        ];
-        if int(&gather.call("gather", &args)) == size {
-            feet = gather.call("positions", &[]);
-            going = gather.call("velocities", &[]);
+        let players = crate::any_dict::array(players);
+        let mut gather = gather.bind_mut();
+        if gather.gather(
+            players,
+            VarArray::new(),
+            false,
+            0.0,
+            0.0,
+            false,
+            false,
+            false,
+        ) == size
+        {
+            feet = gather.positions();
+            going = gather.velocities();
         }
     }
-    let args = [
-        delta.to_variant(),
-        feet,
-        going,
-        props.get("_radii"),
-        props.get("_heights"),
-    ];
-    field.call("step", &args);
+    let radii = props
+        .get("_radii")
+        .try_to::<PackedFloat64Array>()
+        .unwrap_or_default();
+    let heights = props
+        .get("_heights")
+        .try_to::<PackedFloat64Array>()
+        .unwrap_or_default();
+    #[cfg(feature = "prop_field")]
+    crate::prop_field::transport::step(&mut field, delta, feet, going, radii, heights);
+    #[cfg(not(feature = "prop_field"))]
+    field.call("step", &vslice![delta, feet, going, radii, heights]);
     if let Some(mut side) = object(props, "net_side") {
         publish_props(&mut side, &mut field, &game);
     }
@@ -189,6 +195,9 @@ fn publish_props(side: &mut Gd<Object>, field: &mut Gd<Object>, game: &Gd<Object
         let config = path(side, &["bridge", "net", "config"]);
         let rate = config.map_or(1, |config| int(&config.get("snapshot_rate")).max(1));
         wait = ((float(&game.get("tick_rate")) / rate as f64).round() as i64).max(1);
+        #[cfg(feature = "prop_field")]
+        crate::prop_field::transport::publish(field);
+        #[cfg(not(feature = "prop_field"))]
         field.call("publish", &[]);
     }
     side.set("_wait", &wait.to_variant());
