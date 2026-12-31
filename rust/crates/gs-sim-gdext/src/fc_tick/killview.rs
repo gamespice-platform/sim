@@ -31,6 +31,74 @@ pub struct GSSimFcKillviewRows {}
 
 #[godot_api]
 impl GSSimFcKillviewRows {
+    #[func]
+    fn kick(&self, outcome: Gd<Object>, mut marks: Gd<Object>) {
+        if let Ok(recoil) = outcome.get("recoil").try_to::<Vector2>()
+            && recoil.is_finite()
+        {
+            let signed = if outcome.get("recoil_signed").booleanize() {
+                1.0
+            } else {
+                0.0
+            };
+            marks.set(
+                "kick",
+                &Vector3::new(recoil.x, recoil.y, signed).to_variant(),
+            );
+            bump(&mut marks);
+        }
+    }
+
+    #[func]
+    fn hit(
+        &self,
+        attacker: i64,
+        _victim: i64,
+        _amount: f64,
+        _point: Vector3,
+        _head: bool,
+        _lethal: bool,
+        mut game: Gd<Object>,
+        mut pov: Gd<Object>,
+    ) {
+        if let Some(player) = super::who::player_of(&mut game, attacker)
+            && let Some(mut marks) = marks(&mut pov, &player, "marks_of")
+        {
+            let hits = int(&marks.get("hits")) + 1;
+            marks.set("hits", &hits.to_variant());
+            bump(&mut marks);
+        }
+    }
+
+    #[func]
+    fn watch_hits(&self, mut game: Gd<Object>, pov: Gd<Object>) {
+        if !game.has_meta("kill_pov_hits") {
+            game.set_meta("kill_pov_hits", &true.to_variant());
+            let callback = self.to_gd().callable("hit").bindv(&varray![game, pov]);
+            game.connect("hit_confirmed", &callback);
+        }
+    }
+
+    #[func]
+    fn watch_recoil(mut pov: Gd<Object>, rig: Gd<Object>) -> Option<Gd<Object>> {
+        marks(&mut pov, &rig, "watch_recoil")
+    }
+
+    #[func]
+    fn tick_aux(
+        mut pov: Gd<Object>,
+        p: Option<Gd<Object>>,
+        size: i64,
+        fresh: bool,
+    ) -> PackedFloat32Array {
+        if p.is_none() || size != SIZE as i64 {
+            let mut aux = aux_of(&mut pov, p);
+            aux.resize(size.max(0) as usize);
+            return aux;
+        };
+        cached(&mut pov, p.unwrap(), fresh)
+    }
+
     /// The aux floats of `p`; all zero when there is nobody.
     #[func]
     fn aux(&self, kill_pov: Gd<Object>, p: Variant) -> PackedFloat32Array {
@@ -112,11 +180,48 @@ fn roll(kill_pov: &mut Gd<Object>) {
 }
 
 /// The [code]Marks[/code] meta of a player or a rig, made by `maker` (the script's own) the first time.
-fn marks(kill_pov: &mut Gd<Object>, of: &Gd<Object>, maker: &str) -> Option<Gd<Object>> {
+fn bump(marks: &mut Gd<Object>) {
+    let rev = int(&marks.get("rev")) + 1;
+    marks.set("rev", &rev.to_variant());
+}
+
+pub(crate) fn cached(pov: &mut Gd<Object>, player: Gd<Object>, fresh: bool) -> PackedFloat32Array {
+    roll(pov);
+    let key = player.instance_id().to_i64();
+    let mut cache = pov.get("_tick_aux").to::<VarDictionary>();
+    if !fresh && let Some(value) = cache.get(key) {
+        return value.to();
+    }
+    let aux = aux_of(pov, Some(player));
+    cache.set(key, &aux);
+    aux
+}
+
+pub(super) fn marks(kill_pov: &mut Gd<Object>, of: &Gd<Object>, maker: &str) -> Option<Gd<Object>> {
     if of.has_meta("kill_pov_marks") {
         return as_object(&of.get_meta("kill_pov_marks"));
     }
-    as_object(&kill_pov.call(maker, &[of.to_variant()]))
+    let script = kill_pov.clone().try_cast::<godot::classes::Script>().ok()?;
+    let mut class = script
+        .get_script_constant_map()
+        .get("Marks")?
+        .try_to::<Gd<Object>>()
+        .ok()?;
+    let marks = as_object(&class.call("new", &[]))?;
+    let mut of = of.clone();
+    of.set_meta("kill_pov_marks", &marks.to_variant());
+    if maker == "watch_recoil" && of.has_signal("used") {
+        let listener = if let Ok(rows) = kill_pov.get("_rows").try_to::<Gd<GSSimFcKillviewRows>>() {
+            rows
+        } else {
+            let rows = GSSimFcKillviewRows::new_gd();
+            kill_pov.set("_rows", &rows.to_variant());
+            rows
+        };
+        let callback = listener.callable("kick").bindv(&varray![marks]);
+        of.connect("used", &callback);
+    }
+    Some(marks)
 }
 
 fn fov_of(kill_pov: &mut Gd<Object>, p: &Gd<Object>) -> f64 {

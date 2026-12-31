@@ -296,8 +296,8 @@ fn made_row(
     of: [Gd<Object>; 4],
 ) -> Option<Row> {
     let mut pov = pov.clone();
-    let mine = as_object(&pov.call("marks_of", &[p.to_variant()]))?;
-    let rig = as_object(&pov.call("watch_recoil", &[of[1].to_variant()]))?;
+    let mine = super::killview::marks(&mut pov, p, "marks_of")?;
+    let rig = super::killview::marks(&mut pov, &of[1], "watch_recoil")?;
     let mut batch = batch.clone();
     let handle = {
         let mut on = batch.bind_mut();

@@ -102,6 +102,16 @@ impl GSSimFcKillcamLog {
         if !self.state_fn.is_valid() {
             return None;
         }
+        #[cfg(all(feature = "remote_render", feature = "world_hold", feature = "pose"))]
+        let row = if self.state_fn.method_name().is_some_and(|m| m == "state_of") {
+            Self::body_state(player.clone())
+        } else {
+            self.state_fn
+                .call(&[player.to_variant()])
+                .try_to::<VarArray>()
+                .ok()?
+        };
+        #[cfg(not(all(feature = "remote_render", feature = "world_hold", feature = "pose")))]
         let row = self
             .state_fn
             .call(&[player.to_variant()])

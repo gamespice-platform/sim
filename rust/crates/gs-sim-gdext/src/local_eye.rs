@@ -111,7 +111,7 @@ impl GSSimLocalEye {
 
     /// Where [param player] is drawn between two ticks; where it stands when that cannot be read.
     #[func]
-    fn drawn_position(&self, player: Gd<Object>) -> Vector3 {
+    pub(crate) fn drawn_position(&self, player: Gd<Object>) -> Vector3 {
         crate::calls::hit("GSSimLocalEye.drawn_position");
         let at = || {
             let controller: Gd<Object> = field(&player, &self.k.controller)?;

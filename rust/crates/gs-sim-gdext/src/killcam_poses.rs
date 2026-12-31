@@ -172,7 +172,7 @@ impl GSSimKillcamPoses {
     }
 
     /// `GSHumanoidFigure.pose_record`.
-    fn read(&self, figure: &Gd<Object>) -> Option<PackedFloat32Array> {
+    pub(crate) fn read(&self, figure: &Gd<Object>) -> Option<PackedFloat32Array> {
         let k = &self.k;
         let skeleton = field::<Gd<Skeleton3D>>(figure, &k._skeleton)?;
         let model = field::<Gd<Node3D>>(figure, &k._model)?;

@@ -1,5 +1,6 @@
 //! FC's three batch hooks for the replay recorder. The same native objects serve stock and scripted hosts.
 use super::GSSimFcKillcamLog;
+mod fallback;
 use crate::fc_tick::{global, weapon_names::GSSimFcWeaponNames};
 use crate::killcam_poses::GSSimKillcamPoses;
 use crate::killcam_rows::GSSimKillcamRows;

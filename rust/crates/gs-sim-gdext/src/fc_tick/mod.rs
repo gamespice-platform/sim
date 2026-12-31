@@ -38,7 +38,7 @@ pub(crate) mod gun_turn;
 mod horde;
 pub(crate) mod hulls;
 mod input;
-mod killview;
+pub(crate) mod killview;
 pub(crate) mod killview_clips;
 pub(crate) mod killview_solo;
 mod killview_tick;

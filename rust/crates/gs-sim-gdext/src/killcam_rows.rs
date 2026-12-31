@@ -334,7 +334,7 @@ fn object(of: &Gd<Object>, name: &StringName) -> Option<Gd<Object>> {
 }
 
 /// `motor.eye_position(state).y - state.position.y`: the sum is rounded as a `Vector3` holds it, the difference is not.
-fn eye_height(y: f32, stand: f64, crouch: f64, radius: f64, fraction: f64) -> f64 {
+pub(crate) fn eye_height(y: f32, stand: f64, crouch: f64, radius: f64, fraction: f64) -> f64 {
     let height = stand + (crouch - stand) * fraction.clamp(0.0, 1.0);
     f64::from(y + (height - radius * 0.5) as f32) - f64::from(y)
 }
