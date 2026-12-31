@@ -34,7 +34,6 @@ names!(ViewNames {
     release_seconds = "reload_release_seconds",
     seq = "_seq",
     seq_ran = "_seq_ran",
-    end_sequence = "_end_sequence",
     strafe = "_strafe_now",
     sprinting = "_sprinting",
     sprint_pose,
@@ -453,7 +452,7 @@ fn release(view: &mut Gd<Node3D>, delta: f64, k: &ViewNames) {
         && !view.get(&k.seq).is_nil()
         && read::<bool>(view, &k.seq_ran)
     {
-        view.call(&k.end_sequence, &[]);
+        crate::gs_weapon::zee::end_sequence(&mut view.clone().upcast());
     }
 }
 

@@ -73,6 +73,35 @@ pub(super) fn art(rig: &Obj, definition: Option<&Obj>) -> Option<Obj> {
     table()?.get(&definition?.get("id"))?.try_to().ok()
 }
 
+fn distance_for(art: &Obj) -> f64 {
+    let Ok(mut cache) =
+        godot::tools::try_load::<Script>("res://addons/zee_weapons/art/zee_model_cache.gd")
+    else {
+        return 0.0;
+    };
+    let path = art.get("model_path");
+    let bounds = cache.get("_bounds").to::<VarDictionary>();
+    let box_ = if let Some(value) = bounds.get(&path) {
+        value.to::<Aabb>()
+    } else {
+        cache.call("bounds", &[path]).to()
+    };
+    if box_.size.length_squared() <= 0.0 {
+        return 0.0;
+    }
+    let axis = art
+        .get("model_forward")
+        .to::<Vector3>()
+        .normalized_or_zero();
+    let point = box_.position
+        + Vector3::new(
+            if axis.x > 0.0 { box_.size.x } else { 0.0 },
+            if axis.y > 0.0 { box_.size.y } else { 0.0 },
+            if axis.z > 0.0 { box_.size.z } else { 0.0 },
+        );
+    f64::from(point.dot(axis).max(0.0))
+}
+
 pub(super) fn sprint(pose: &str) -> (Vector3, Vector3) {
     if pose == "melee" {
         (
@@ -98,12 +127,7 @@ pub(super) fn hip(art: &Obj, fitted: Option<Obj>) -> Option<Vector3> {
     if !muzzle.is_finite() {
         let mut distance = art.get("muzzle_distance").to::<f64>();
         if distance <= 0.0 {
-            let mut cache =
-                godot::tools::try_load::<Script>("res://addons/zee_weapons/art/zee_model_cache.gd")
-                    .ok()?;
-            distance = cache
-                .call("muzzle_distance", &vslice![art.get("model_path"), forward])
-                .to();
+            distance = distance_for(art);
         }
         if let Some(fit) = fitted
             && fit
@@ -289,7 +313,7 @@ pub(super) fn reload(model: &mut Obj, fraction: f64) {
         && sequence
         && model.get("_seq_ran").booleanize()
     {
-        model.call("_end_sequence", &[]);
+        end_sequence(model);
     }
     if let Ok(mut pose) = model.get("_pose").try_to::<Obj>() {
         pose.set("_reload", &now.to_variant());
@@ -330,7 +354,14 @@ fn magazine(model: &mut Obj, now: f64) {
     let Ok(mut art) = model.get("_art").try_to::<Obj>() else {
         return;
     };
-    let rest = if ART.extends(&art) && ART.own(&art) == 0 {
+    let rest = magazine_transform(&mut art);
+    let own = own_magazine(model, &art);
+    crate::zee_weapons::magazine::GSSimZeeMagazine::place(node, now, rest, own)
+}
+
+#[cfg(feature = "world_hold")]
+fn magazine_transform(art: &mut Obj) -> Transform3D {
+    if ART.extends(&art) && ART.own(&art) == 0 {
         use crate::weapon_fx::aim::{degrees, orientation, scaled};
         let basis =
             orientation(art.get("model_forward").to()) * degrees(art.get("magazine_rotation").to());
@@ -340,9 +371,13 @@ fn magazine(model: &mut Obj, now: f64) {
         )
     } else {
         art.call("magazine_transform", &[]).to()
-    };
+    }
+}
+
+#[cfg(feature = "world_hold")]
+fn own_magazine(model: &Obj, art: &Obj) -> Option<Gd<Node3D>> {
     let own = art.get("hide_during_reload").to::<StringName>();
-    let own = if own.is_empty() {
+    if own.is_empty() {
         None
     } else {
         model
@@ -356,8 +391,51 @@ fn magazine(model: &mut Obj, now: f64) {
                     .done()
             })
             .and_then(|child| child.try_cast::<Node3D>().ok())
-    };
-    crate::zee_weapons::magazine::GSSimZeeMagazine::place(node, now, rest, own)
+    }
+}
+
+pub(crate) fn end_sequence(model: &mut Obj) {
+    if !view(model, 64) {
+        model.call("_end_sequence", &[]);
+        return;
+    }
+    stock_end(model)
+}
+
+fn stock_end(model: &mut Obj) {
+    model.set("_seq", &Variant::nil());
+    model.set("_seq_ran", &false.to_variant());
+    model.set("_release", &0.0f64.to_variant());
+    let mut pose = model.get("_pose").try_to::<Obj>().ok();
+    if let Some(pose) = pose.as_mut() {
+        release(pose, 0.0, 0.0)
+    }
+    if let Ok(mut props) = model.get("_props").try_to::<Gd<Node>>() {
+        props.queue_free();
+        model.set("_props", &Variant::nil());
+    }
+    #[cfg(feature = "world_hold")]
+    if let Ok(mut art) = model.get("_art").try_to::<Obj>() {
+        if let Some(pose) = pose
+            && let Ok(mut tunables) = pose.get("tunables").try_to::<Obj>()
+        {
+            let keys = art.get("reload_keys");
+            let keys = if keys.to::<VarArray>().is_empty() {
+                model.call("_default_reload_keys", &[])
+            } else {
+                keys
+            };
+            tunables.set("reload_keys", &keys);
+        }
+        let own = own_magazine(model, &art);
+        if let Ok(mut magazine) = model.get("_magazine").try_to::<Gd<Node3D>>() {
+            magazine.set_visible(own.is_none() && !art.get("magazine_loose").booleanize());
+            magazine.set_transform(magazine_transform(&mut art));
+        }
+        if let Some(mut own) = own {
+            own.set_visible(true)
+        }
+    }
 }
 
 pub(super) fn charge(model: &mut Obj, fraction: f64, world: bool) {
@@ -564,6 +642,10 @@ fn reset(model: &mut Obj, again: bool) {
 
 #[godot_api(secondary)]
 impl GSSimRigHooks {
+    #[func]
+    fn zee_end_sequence(mut model: Obj) {
+        stock_end(&mut model)
+    }
     #[func]
     fn zee_deploy(mut model: Obj, fraction: f64) {
         deploy(&mut model, fraction)

@@ -25,6 +25,7 @@ static WORLD: Stock = Stock::new(
         "_person",
         "_carrier_draws_its_own",
         "_shot_fx",
+        "_carrier_body",
     ],
 );
 static RIG: Stock = Stock::new("zee_weapon_rig.gd", &["muzzle_transform", "shot_fx"]);
@@ -157,9 +158,14 @@ fn muzzle(model: &Gd<Node3D>, world: bool) -> Transform3D {
     if distance <= 0.0
         && let Ok(mut provider) = model.get("art_provider").try_to::<Obj>()
     {
-        distance = provider
-            .call("muzzle_distance", &vslice![art.get("model_path"), forward])
-            .to();
+        static PROVIDER: Stock = Stock::new("zee_art_provider.gd", &["muzzle_distance"]);
+        if PROVIDER.extends(&provider) && PROVIDER.own(&provider) == 0 {
+            distance = super::distance_for(&art)
+        } else {
+            distance = provider
+                .call("muzzle_distance", &vslice![art.get("model_path"), forward])
+                .to();
+        }
     }
     let dressed = model.get("_dressed").to::<VarDictionary>();
     let reach = dressed.get("reach").map_or(0.0, |v| v.to::<f64>());
@@ -303,6 +309,87 @@ fn carrier(model: &mut Gd<Node3D>) -> bool {
     false
 }
 
+fn person(model: &mut Gd<Node3D>) -> Option<Obj> {
+    if WORLD.own(model) & 32 != 0 {
+        return model.call("_person", &[]).try_to().ok();
+    }
+    if let Ok(person) = model.get("_owner_cache").try_to::<Gd<Node>>()
+        && person.is_instance_valid()
+        && person.is_ancestor_of(model)
+    {
+        return Some(person.upcast());
+    }
+    model.set("_owner_cache", &Variant::nil());
+    let mut node = model.get_parent();
+    for _ in 0..10 {
+        let parent = node?;
+        if parent.has_method("swing") && parent.has_method("set_hold") {
+            model.set("_owner_cache", &parent.to_variant());
+            return Some(parent.upcast());
+        }
+        node = parent.get_parent();
+    }
+    None
+}
+
+fn body(model: &mut Gd<Node3D>) -> Option<Gd<Node>> {
+    if WORLD.own(model) & 256 != 0 {
+        return model.call("_carrier_body", &[]).try_to().ok();
+    }
+    let mut node = model.get_parent();
+    for _ in 0..8 {
+        let parent = node?;
+        if parent.is_class("CollisionObject3D") {
+            return Some(parent);
+        }
+        node = parent.get_parent();
+    }
+    None
+}
+
+fn collect(node: Gd<Node>, depth: usize, exclude: &mut Array<Rid>) {
+    if let Ok(collider) = node.clone().try_cast::<godot::classes::CollisionObject3D>() {
+        exclude.push(collider.get_rid())
+    }
+    if depth < 4 {
+        for child in node.get_children().iter_shared() {
+            collect(child, depth + 1, exclude)
+        }
+    }
+}
+
+fn effects(model: &mut Gd<Node3D>) -> Option<Gd<Node3D>> {
+    if WORLD.own(model) & 128 != 0 {
+        return model.call("_shot_fx", &[]).try_to().ok();
+    }
+    let sounds = model.get("sounds");
+    if let Ok(mut fx) = model.get("_fx").try_to::<Gd<Node3D>>()
+        && fx.is_instance_valid()
+    {
+        fx.set("sounds", &sounds);
+        return Some(fx);
+    }
+    let mut script = godot::tools::try_load::<godot::classes::Script>(
+        "res://addons/zee_weapons/view/zee_shot_fx.gd",
+    )
+    .ok()?;
+    let mut fx = script.call("new", &[]).try_to::<Gd<Node3D>>().ok()?;
+    fx.set_name("ShotFx");
+    fx.set("sounds", &sounds);
+    model.set("_fx", &fx.to_variant());
+    model.add_child(&fx);
+    let carrier = body(model);
+    static EXCLUDE: Stock = Stock::new("zee_shot_fx.gd", &["exclude_carrier", "_collect_bodies"]);
+    if EXCLUDE.own(&fx) != 0 {
+        fx.call("exclude_carrier", &vslice![carrier]);
+    } else if let Some(carrier) = carrier {
+        let mut exclude = fx.get("exclude").to::<Array<Rid>>();
+        exclude.clear();
+        collect(carrier, 0, &mut exclude);
+    }
+    Some(fx)
+}
+
 fn action(model: &mut Gd<Node3D>, throwing: bool) {
     let own = WORLD.own(model);
     let method = if throwing { "throw" } else { "swing" };
@@ -334,7 +421,7 @@ fn action(model: &mut Gd<Node3D>, throwing: bool) {
         model.set("_action", &0.0f64.to_variant());
         model.set("_kick", &0.0f64.to_variant());
     }
-    if throwing && let Ok(mut person) = model.call("_person", &[]).try_to::<Obj>() {
+    if throwing && let Some(mut person) = person(model) {
         person.call("swing", &vslice![StringName::from("slash")]);
     }
 }
@@ -365,7 +452,7 @@ pub(in crate::gs_weapon) fn fired(model: &mut Gd<Node3D>, recoil: Vector2, kind:
         return;
     }
     note(model);
-    let Ok(mut fx) = model.call("_shot_fx", &[]).try_to::<Gd<Node3D>>() else {
+    let Some(mut fx) = effects(model) else {
         return;
     };
     let at = follow(model.upcast_ref()).unwrap_or_else(|| model.call("muzzle_transform", &[]).to());
