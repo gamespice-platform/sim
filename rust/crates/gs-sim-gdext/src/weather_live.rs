@@ -419,3 +419,39 @@ fn entry(strike: &Strike, sounds: &Array<StringName>) -> VarDictionary {
     d.set("sound", &sound_of(strike, sounds));
     d
 }
+
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimMapWeatherNode {
+    base: Base<Node>,
+}
+
+#[godot_api]
+impl INode for GSSimMapWeatherNode {
+    fn process(&mut self, delta: f64) {
+        static WEATHER: crate::stock::Stock =
+            crate::stock::Stock::new("gs_weather.gd", &["advance_with_camera", "advance"]);
+        let Some(mut weather) = self
+            .base()
+            .get_parent()
+            .and_then(|n| n.try_cast::<Node3D>().ok())
+        else {
+            return;
+        };
+        let _free = self.base_mut();
+        if !WEATHER.extends(&weather)
+            || WEATHER.own(&weather) != 0
+            || !weather.get("camera_ref").is_nil()
+        {
+            weather.call("advance_with_camera", &[delta.to_variant()]);
+            return;
+        }
+        let Some(camera) = weather.get_viewport().and_then(|view| view.get_camera_3d()) else {
+            return;
+        };
+        if let Ok(sim) = weather.get("_native").try_to::<Gd<GSSimWeather>>() {
+            sim.bind()
+                .advance(weather, delta, camera.get_global_position(), -1.0);
+        }
+    }
+}

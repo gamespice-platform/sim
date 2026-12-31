@@ -223,7 +223,7 @@ impl GSSimPropFlight {
     /// Puts every drawn node of `drawn` (row to node) where its row of `live` is, and frees and forgets the nodes of rows
     /// that are gone. Answers the rows with no node yet, which are the script's to make.
     #[func]
-    fn present(&self, live: AnyArray, drawn: AnyDictionary) -> PackedInt32Array {
+    pub(crate) fn present(&self, live: AnyArray, drawn: AnyDictionary) -> PackedInt32Array {
         crate::calls::hit("GSSimPropFlight.present");
         let mut missing = PackedInt32Array::new();
         let mut shown: Vec<InstanceId> = Vec::with_capacity(live.len());
@@ -267,7 +267,7 @@ impl GSSimPropFlight {
 
     /// Shrinks a burst's pieces to `left` of their life squared, and hides them at none.
     #[func]
-    fn shrink(&self, pieces: AnyArray, left: f64) {
+    pub(crate) fn shrink(&self, pieces: AnyArray, left: f64) {
         crate::calls::hit("GSSimPropFlight.shrink");
         for item in pieces.iter_shared() {
             let Some(mut piece) = item.try_to::<Option<Gd<Node3D>>>().ok().flatten() else {

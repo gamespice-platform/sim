@@ -1,6 +1,6 @@
 use super::*;
 use godot::builtin::AnyArray;
-use godot::classes::Time;
+use godot::classes::{ILabel, Label, Time};
 
 pub(super) fn remaining(game: &Obj, config: &Obj, phase: i64) -> f64 {
     let elapsed = num(game, "phase_elapsed");
@@ -293,4 +293,30 @@ pub(super) fn present(f: &mut Frame, delta: f64) {
         }
     }
     progress(f, stage.as_ref());
+}
+
+#[derive(GodotClass)]
+#[class(base=Label,init)]
+pub struct GSSimWipeoutBlurb {
+    base: Base<Label>,
+}
+
+#[godot_api]
+impl ILabel for GSSimWipeoutBlurb {
+    fn process(&mut self, delta: f64) {
+        let mut label = self.to_gd().upcast::<Label>();
+        let _free = self.base_mut();
+        let left = num(label.upcast_ref(), "_left");
+        if left <= 0.0 {
+            return;
+        }
+        let next = left - delta;
+        label.set("_left", &next.to_variant());
+        let mut tint = label.get_modulate();
+        tint.a = next.clamp(0.0, 1.0) as f32;
+        label.set_modulate(tint);
+        if next <= 0.0 {
+            label.set_visible(false);
+        }
+    }
 }

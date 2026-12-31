@@ -781,3 +781,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 776 | Route replicated Zombie Zone map copies through native event handling. |
 | 777 | Route Zombie Zone weapon reports and provide cached projectile models in Rust. |
 | 778 | Handle wave pacing, cull decisions and Zombie Zone motion nudges in Rust. |
+| 779 | Move projectile presentation, debris, weather and course introductions into Rust. |
