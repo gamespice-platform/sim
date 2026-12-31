@@ -229,6 +229,10 @@ impl GSSimWeather {
             write(&mut frame.node, &k._fx_density, density);
             write(&mut fx, &k.density_scale, density);
         }
+        static FX: crate::stock::Stock =
+            crate::stock::Stock::new("gs_fx_weather.gd", &["set_gust", "advance"]);
+        let stock = FX.extends(&fx);
+        let hooks = FX.own(&fx);
         if read(&frame.node, &k._fx_has_gust) {
             let steady: Vector3 = if read(&frame.doc, &k.has_wind) {
                 read(&frame.doc, &k.wind_vector)
@@ -236,13 +240,30 @@ impl GSSimWeather {
                 Vector3::ZERO
             };
             let gust = wind - steady;
-            fx.call(
-                &k.set_gust,
-                &[Vector3::new(gust.x, 0.0, gust.z).to_variant()],
-            );
+            let gust = Vector3::new(gust.x, 0., gust.z);
+            if stock && hooks & 1 == 0 {
+                write(&mut fx, &StringName::from("_gust"), gust);
+                if let Ok(mut material) = fx
+                    .get("_material")
+                    .try_to::<Gd<godot::classes::ShaderMaterial>>()
+                {
+                    material.set_shader_parameter("gust", &gust.to_variant());
+                }
+            } else {
+                fx.call(&k.set_gust, vslice![gust]);
+            }
         }
-        // The node's own entry point, so a subclass of it still runs; the stock one goes straight to native.
-        fx.call(&k.advance, &[delta.to_variant(), frame.camera.to_variant()]);
+        if stock && hooks & 2 == 0 {
+            if let Ok(native) = fx
+                .get("_native")
+                .try_to::<Gd<crate::fx_weather::GSSimFxWeather>>()
+                && let Ok(node) = fx.try_cast::<Node3D>()
+            {
+                native.bind_mut().advance(node, delta, frame.camera);
+            }
+        } else {
+            fx.call(&k.advance, vslice![delta, frame.camera]);
+        }
     }
 
     /// `GSWeather._events`: what struck, and what was heard, since the last frame.

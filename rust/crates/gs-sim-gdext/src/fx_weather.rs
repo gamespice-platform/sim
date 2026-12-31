@@ -70,7 +70,7 @@ impl GSSimFxWeather {
 
     /// `GSFxWeather.advance` for `node`.
     #[func]
-    fn advance(&mut self, node: Gd<Node3D>, delta: f64, viewer: Vector3) {
+    pub(crate) fn advance(&mut self, node: Gd<Node3D>, delta: f64, viewer: Vector3) {
         crate::calls::hit("GSSimFxWeather.advance");
         let mut node = node;
         let Some(def) = held::<Object>(&node, &self.k.definition) else {

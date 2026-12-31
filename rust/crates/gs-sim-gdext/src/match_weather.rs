@@ -389,7 +389,7 @@ impl GSSimMatchWeather {
 
     /// What a client needs to have the same sky; empty before the first roll.
     #[func]
-    fn snapshot(&self) -> PackedByteArray {
+    pub(crate) fn snapshot(&self) -> PackedByteArray {
         crate::calls::hit("GSSimMatchWeather.snapshot");
         let Some(mut state) = self.state else {
             return PackedByteArray::new();
@@ -403,7 +403,7 @@ impl GSSimMatchWeather {
 
     /// A client hears the authority's `snapshot`.
     #[func]
-    fn hear(&mut self, raw: PackedByteArray) {
+    pub(crate) fn hear(&mut self, raw: PackedByteArray) {
         crate::calls::hit("GSSimMatchWeather.hear");
         if self.authoritative() || raw.len() != FIELDS * 8 {
             return;
@@ -646,8 +646,7 @@ impl GSSimMatchWeather {
         let k = &self.k;
         if let Some(view) = &mut self.view {
             let seen: Vector3 = read(&view.weather, &k._wind);
-            view.sound
-                .call(&k.set_speed, &[f64::from(seen.length()).to_variant()]);
+            crate::snow_live::set_speed(&mut view.sound, f64::from(seen.length()));
         }
         let Some(flight) = self
             .game

@@ -332,7 +332,7 @@ impl INode for GSSimMatchAirView {
         if self.heard != Some(wind) {
             self.heard = Some(wind);
             if let Some(mut sound) = self.sound.clone().filter(Gd::is_instance_valid) {
-                sound.call(&self.k.set_speed, &[wind.length().to_variant()]);
+                crate::snow_live::set_speed(&mut sound, f64::from(wind.length()));
             }
         }
         self.shake(delta, eye, manager);

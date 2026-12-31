@@ -38,6 +38,17 @@ fn object(of: &Gd<Object>, name: &str) -> Option<Gd<Object>> {
     of.get(name).try_to().ok()
 }
 
+fn snapshot(mut weather: Gd<Object>) -> Option<PackedByteArray> {
+    #[cfg(feature = "weather")]
+    if let Ok(native) = weather
+        .clone()
+        .try_cast::<crate::match_weather::GSSimMatchWeather>()
+    {
+        return Some(native.bind().snapshot());
+    }
+    weather.call("snapshot", &[]).try_to().ok()
+}
+
 fn link(source: &mut Gd<Object>, signal: &str, to: &Callable) {
     if !source.is_connected(signal, to) {
         source.connect(signal, to);
@@ -131,8 +142,7 @@ impl GSSimZzBallistics {
         let Some(game) = net.get("game").try_to::<Gd<Object>>().ok() else {
             return;
         };
-        if let Some(mut weather) = object(&game, "weather")
-            && let Ok(snapshot) = weather.call("snapshot", &[]).try_to::<PackedByteArray>()
+        if let Some(snapshot) = object(&game, "weather").and_then(snapshot)
             && let Some(body) = write_part(WEATHER, snapshot.as_slice())
         {
             send(&mut net, Some(peer), kind, &body);
@@ -145,7 +155,7 @@ impl GSSimZzBallistics {
 
     /// Client: one world event's body.
     #[func]
-    fn hear_world(&self, body: PackedByteArray, extent: f64) {
+    pub(crate) fn hear_world(&self, body: PackedByteArray, extent: f64) {
         crate::calls::hit("GSSimZzBallistics.hear_world");
         match zz_bullet_wire::read(body.as_slice(), extent) {
             Some(Heard::Spawned(b)) => self.mirror(
@@ -176,6 +186,14 @@ impl GSSimZzBallistics {
         let raw = PackedByteArray::from(raw.as_slice());
         if part == WEATHER {
             if let Some(mut weather) = object(&game, "weather") {
+                #[cfg(feature = "weather")]
+                if let Ok(native) = weather
+                    .clone()
+                    .try_cast::<crate::match_weather::GSSimMatchWeather>()
+                {
+                    native.bind_mut().hear(raw);
+                    return;
+                }
                 weather.call("hear", &[raw.to_variant()]);
             }
         } else if let Some(mut manager) =

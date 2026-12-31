@@ -553,3 +553,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 548 | Keep Zee shot, port, muzzle, recoil, swing and belt motion native. |
 | 549 | Animate Zombie Zone LOD, tracked voices and tongue transforms in native frames. |
 | 550 | Route Zee weapon signals, handling sounds and rig callbacks natively. |
+| 551 | Run wind, gusts, snow, precipitation and Zombie Zone weather snapshots natively. |

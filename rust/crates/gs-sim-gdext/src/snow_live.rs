@@ -17,7 +17,70 @@ use godot::obj::NewAlloc;
 use godot::prelude::*;
 
 use crate::names::{held, names, read, write};
+use crate::stock::Stock;
 use crate::weather::{GSSimSnowBake, GSSimWindLoop};
+
+static SNOW: Stock = Stock::new("gs_snow_cover.gd", &["_process"]);
+static WIND: Stock = Stock::new(
+    "gs_wind_sound.gd",
+    &["_process", "set_speed", "_wake", "_route"],
+);
+
+/// A native node at the weather node's place in the scene tree. Only the
+/// active cover or wind loop needs a draw callback.
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimWeatherTicker {
+    target: Option<Gd<Node>>,
+    snow: bool,
+}
+
+#[godot_api]
+impl INode for GSSimWeatherTicker {
+    fn process(&mut self, delta: f64) {
+        let Some(node) = self.target.as_ref().filter(|node| node.is_instance_valid()) else {
+            return;
+        };
+        if self.snow {
+            let Ok(native) = node.get("_native").try_to::<Gd<GSSimSnowCover>>() else {
+                return;
+            };
+            let Ok(shader) = node.get("cover_shader").try_to::<Gd<Shader>>() else {
+                return;
+            };
+            native
+                .bind_mut()
+                .step(node.clone().cast::<Node3D>(), delta, shader);
+        } else if let Ok(native) = node.get("_native").try_to::<Gd<GSSimWindSound>>() {
+            native.bind().step(node.clone(), delta);
+        }
+    }
+}
+
+fn attach(mut node: Gd<Node>, snow: bool) -> Gd<Node> {
+    let mut ticker = GSSimWeatherTicker::new_alloc();
+    ticker.bind_mut().target = Some(node.clone());
+    ticker.bind_mut().snow = snow;
+    node.add_child(&ticker);
+    ticker.set_process(false);
+    ticker.upcast()
+}
+
+fn wake(node: &mut Gd<Node>, on: bool) {
+    if let Ok(mut ticker) = node.get("_ticker").try_to::<Gd<Node>>() {
+        ticker.set_process(on);
+    } else {
+        node.set_process(on);
+    }
+}
+
+pub(crate) fn set_speed(node: &mut Gd<Node>, speed: f64) {
+    if !WIND.extends(node) || WIND.own(node) & 6 != 0 {
+        node.call("set_speed", vslice![speed]);
+        return;
+    }
+    GSSimWindSound::set_speed(node.clone(), speed);
+}
 
 const CLEARANCE: f64 = 0.4;
 const UP_MIN: f64 = 0.5;
@@ -93,6 +156,14 @@ impl GSSimSnowCover {
     #[constant]
     const API: i64 = 1;
 
+    #[func]
+    fn attach_ticker(&self, node: Gd<Node3D>) -> Option<Gd<Node>> {
+        if SNOW.own(&node) != 0 {
+            return None;
+        }
+        Some(attach(node.upcast(), true))
+    }
+
     /// `GSSnowCover._process` for `node`, whose snow is drawn with `shader`.
     #[func]
     fn step(&mut self, node: Gd<Node3D>, delta: f64, shader: Gd<Shader>) {
@@ -137,7 +208,7 @@ impl GSSimSnowCover {
     fn wake(&self, node: &mut Gd<Node3D>) {
         let on = node.is_inside_tree()
             && (read::<i64>(node, &self.k._phase) != IDLE || self.changing(node));
-        node.set_process(on);
+        wake(node, on);
     }
 
     fn phase(&self, node: &mut Gd<Node3D>, to: i64) {
@@ -651,6 +722,34 @@ impl GSSimWindSound {
     #[constant]
     const API: i64 = 1;
 
+    #[func]
+    fn attach_ticker(&self, node: Gd<Node>) -> Option<Gd<Node>> {
+        if WIND.own(&node) & 1 != 0 {
+            return None;
+        }
+        Some(attach(node, false))
+    }
+
+    #[func]
+    fn set_speed(mut node: Gd<Node>, speed: f64) {
+        let next = if speed.is_finite() { speed.max(0.) } else { 0. };
+        if node.get("_speed").try_to::<f64>().ok() == Some(next) {
+            return;
+        }
+        node.set("_speed", &next.to_variant());
+        let running = node
+            .get("_ticker")
+            .try_to::<Gd<Node>>()
+            .map_or_else(|_| node.is_processing(), |ticker| ticker.is_processing());
+        if !running {
+            let heard = node.get("_heard").try_to::<f64>().unwrap_or_default();
+            let on = node.is_inside_tree()
+                && (next > CALM || heard > 0.)
+                && godot::classes::DisplayServer::singleton().get_name() != "headless";
+            wake(&mut node, on);
+        }
+    }
+
     /// `GSWindSound._process` for `node`.
     #[func]
     fn step(&self, node: Gd<Node>, delta: f64) {
@@ -703,7 +802,7 @@ impl GSSimWindSound {
 /// Settled: nothing changes until the next `set_speed`.
 fn rest(node: &mut Gd<Node>, heard: f64, speed: f64) {
     if heard == speed {
-        node.set_process(false);
+        wake(node, false);
     }
 }
 
@@ -735,6 +834,18 @@ impl GSSimWindSound {
             node.add_child(&player);
             write(node, name, player);
         }
-        node.call(&k._route, &[]);
+        if WIND.own(node) & 8 != 0 {
+            node.call(&k._route, &[]);
+            return;
+        }
+        let mut bus = node.get("bus").to::<StringName>();
+        if godot::classes::AudioServer::singleton().get_bus_index(&bus) < 0 {
+            bus = StringName::from("Master");
+        }
+        for name in [&k._low, &k._high] {
+            if let Some(mut player) = held::<AudioStreamPlayer>(node, name) {
+                player.set_bus(&bus);
+            }
+        }
     }
 }
