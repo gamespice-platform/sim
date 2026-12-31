@@ -191,7 +191,7 @@ pub(crate) fn push_row(
 }
 
 #[cfg(feature = "weapon")]
-fn rules(arsenal: &Obj) -> lanes::Rules {
+pub(crate) fn rules(arsenal: &Obj) -> lanes::Rules {
     let wide = arsenal
         .get("_lane_config")
         .try_to::<Obj>()

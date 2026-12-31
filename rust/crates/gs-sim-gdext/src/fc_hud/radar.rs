@@ -450,6 +450,11 @@ impl GSSimFcRadarNode {
     fn restyle(this: Gd<Self>) {
         restyle(&mut this.upcast());
     }
+    /// Builds `mesh`'s floor and lines from `map` and its imported `root`.
+    #[func]
+    fn build_map(mut mesh: Obj, map: Obj, root: Option<Obj>) {
+        build(&mut mesh, &map, root);
+    }
 }
 #[godot_api(secondary)]
 impl GSSimHudNode {

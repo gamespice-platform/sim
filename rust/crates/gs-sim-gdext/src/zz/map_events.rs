@@ -534,11 +534,11 @@ impl GSSimZzTick {
             props.connect("exploded", &this.callable("map_exploded").bindv(&bound));
         }
     }
-    #[func(gd_self)]
+    #[func]
     fn spawn_map_object(mut objects: Obj, object: i64, at: Vector3) -> i64 {
         spawn_object(&mut objects, object, at)
     }
-    #[func]
+    #[func(gd_self)]
     fn connect_toy_blast(this: Gd<Self>, mut game: Obj) {
         let bound = varray![&game];
         game.connect("exploded", &this.callable("toy_blast").bindv(&bound));

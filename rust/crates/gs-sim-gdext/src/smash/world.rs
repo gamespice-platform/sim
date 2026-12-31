@@ -53,7 +53,7 @@ pub(super) fn toys(game: &Obj, delta: f64) {
     let (Some(sim), Some(mut toys)) = (sim(game), obj(game, "toys")) else {
         return;
     };
-    static TOYS: Stock = Stock::new("gs_prop_body_box.gd", &["count"]);
+    static TOYS: Stock = Stock::new("gs_prop_toy_box.gd", &["count"]);
     if (TOYS.extends(&toys) && TOYS.own(&toys) == 0 && toys.get("toys").to::<AnyArray>().is_empty())
         || ((!TOYS.extends(&toys) || TOYS.own(&toys) != 0)
             && toys.call("count", &[]).to::<i64>() == 0)

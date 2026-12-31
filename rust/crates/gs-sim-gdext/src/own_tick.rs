@@ -646,7 +646,11 @@ impl GSSimOwnTick {
                 now
             };
             if tick - seen + slack >= self.switch_owed(&mut arsenal, s, &def, left)? {
-                arsenal.call(&k.settle_in_hand, &[s.to_variant()]);
+                if arsenal.has_method(&k.settle_in_hand) {
+                    arsenal.call(&k.settle_in_hand, &[s.to_variant()]);
+                } else {
+                    crate::gs_weapon::carry::settle_in_hand(&mut arsenal, s);
+                }
             }
             return None;
         }

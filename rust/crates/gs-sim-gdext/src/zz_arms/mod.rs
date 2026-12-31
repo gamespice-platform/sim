@@ -98,7 +98,6 @@ use godot::prelude::*;
 
 use crate::gs_weapon::GSSimRigIdle;
 use crate::names::{alive, held, names, read, read_dict, write};
-use crate::weapon_lanes::GSSimWeaponLanes;
 use crate::zz_ballistics::GSSimZzBallistics;
 use crate::zz_hands::GSSimZzHands;
 use crate::zz_own::says_again;
@@ -185,7 +184,6 @@ const QUIET: f64 = 0.35;
 #[derive(Clone)]
 struct Parts {
     turn: Gd<GSSimZzTurn>,
-    lanes: Gd<GSSimWeaponLanes>,
     rigs: Gd<GSSimRigIdle>,
     /// `GSWeaponPlayerBridge.posture_for`, bound to a bot the first time it is seen.
     posture: Callable,
@@ -205,13 +203,12 @@ pub struct GSSimZzArms {
 
 #[godot_api]
 impl GSSimZzArms {
-    /// `turn` is the game's `GSSimZzTurn`, `lanes` the arsenals' `GSSimWeaponLanes`, `posture` the bridge's
+    /// `turn` is the game's `GSSimZzTurn`, `posture` the bridge's
     /// `posture_for`, `sound` the class of one noise and `aim` the weapon command's aim bit.
     #[func]
     fn configure(
         &mut self,
         turn: Gd<GSSimZzTurn>,
-        lanes: Gd<GSSimWeaponLanes>,
         posture: Callable,
         sound: Gd<Object>,
         aim: i64,
@@ -220,7 +217,6 @@ impl GSSimZzArms {
         let rigs = GSSimRigIdle::new_gd();
         self.parts = Some(Parts {
             turn,
-            lanes,
             rigs,
             posture,
             sound,
@@ -313,7 +309,7 @@ impl GSSimZzArms {
                 };
                 stand_in(&player, &rig, &parts.posture, k);
                 walk.knife(&player, &command, parts.aim, k);
-                if idle::would_idle(&mut rig, &command, &parts.lanes, gate) {
+                if idle::would_idle(&mut rig, &command, gate) {
                     idle_players.push(&player.to_variant());
                     idle_commands.push(&command.to_variant());
                     continue;
@@ -342,7 +338,7 @@ impl GSSimZzArms {
         let Some(mut rig) = KEYS.with(|k| alive::<Object>(&player, &k.weapons)) else {
             return false;
         };
-        if !idle::would_idle(&mut rig, &command, &parts.lanes, gate) {
+        if !idle::would_idle(&mut rig, &command, gate) {
             return false;
         }
         let (players, commands) = (varray![&player], varray![&command]);

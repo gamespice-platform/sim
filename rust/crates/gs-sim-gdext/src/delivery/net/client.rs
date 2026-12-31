@@ -32,6 +32,10 @@ fn say(hud: &mut Obj, text: &GString, colour: Color) {
 #[godot_api(secondary)]
 impl GSSimDeliveryClientNode {
     #[func(gd_self)]
+    fn frame_garage_camera(this: Gd<Self>) {
+        view(&mut this.upcast());
+    }
+    #[func(gd_self)]
     fn wire_client(this: Gd<Self>) {
         let client = this.upcast::<Object>();
         let Some(mut bridge) = obj(&client, "bridge") else {

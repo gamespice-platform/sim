@@ -305,6 +305,12 @@ pub(super) fn read_any(a: &Gd<Object>, name: &StringName) -> godot::builtin::Any
 
 #[godot_api]
 impl GSSimArsenalTurn {
+    /// Whether the weapon in hand can pay for one use.
+    #[func]
+    fn can_pay(arsenal: Gd<Object>) -> bool {
+        turn::with(arsenal, |t| t.hand().is_some_and(|hand| t.can_pay(&hand)))
+    }
+
     /// One tick of one command (`GSWeaponArsenal.simulate_tick`). `gate` is `GSWeaponBehaviour.idle_gate` not being 0.
     #[func]
     fn tick(

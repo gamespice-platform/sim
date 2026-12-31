@@ -11,7 +11,6 @@ use crate::stock::Stock;
 
 names!(Keys {
     action = "_action",
-    advance_action = "_advance_action",
     advance_to,
     air_grace,
     air_time = "_air_time",
@@ -124,8 +123,7 @@ fn step(k: &Keys, driver: &mut Gd<Node>, states: &mut Gd<Object>, m: &Moving, de
         driver.emit_signal(&k.state_changed, &[before.to_variant(), after.to_variant()]);
     }
     if read::<StringName>(driver, &k.action) != StringName::default() {
-        // A one-shot: started and heard by script, a few ticks long.
-        driver.call(&k.advance_action, &[delta.to_variant()]);
+        crate::anim_driver::step_action(&mut driver.clone().upcast(), delta);
     }
     let wanted = wanted_clip(k, &mut set, &after);
     let playing = held::<Object>(driver, &k.clip_now);

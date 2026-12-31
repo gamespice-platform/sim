@@ -880,7 +880,7 @@ pub(crate) fn apply_door(game: &mut Obj, index: i64, open: bool, flip: bool, tic
         return false;
     }
     static HS: Stock = Stock::new("hs_game_play.gd", &["apply_door"]);
-    static MM: Stock = Stock::new("mm_game_play.gd", &["apply_door"]);
+    static MM: Stock = Stock::new("mm_game_use.gd", &["apply_door"]);
     if !(HS.extends(game) && HS.own(game) == 0 || MM.extends(game) && MM.own(game) == 0) {
         game.call("apply_door", vslice![index, open, flip, tick]);
         return true;

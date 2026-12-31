@@ -64,7 +64,6 @@ names!(Keys {
     arsenal,
     weapons,
     health,
-    settle_in_hand,
     set_fired_with,
     fire_weapon,
     state_row,
@@ -168,7 +167,7 @@ impl GSSimFcGunTurns {
         !other.is_empty()
     }
 
-    /// Tells [param world] which weapon each shooter's client fired, only where the arsenal can settle one in hand.
+    /// Tells [param world] which weapon each shooter's client fired, only for a player with an arsenal.
     /// [param numbers] holds the definitions' numbers by weapon id, [param wire] the ids a client's index counts from 1.
     #[func]
     pub(crate) fn settle(
@@ -195,8 +194,7 @@ impl GSSimFcGunTurns {
                 let pressed = held::<Object>(&player, &k._command)
                     .is_some_and(|c| read::<i64>(&c, &k.buttons) & ATTACK != 0);
                 let settles = pressed
-                    && held::<Object>(&player, &k.arsenal)
-                        .is_some_and(|a| a.has_method(&k.settle_in_hand));
+                    && held::<Object>(&player, &k.arsenal).is_some();
                 let index = read::<i64>(&player, &k.fire_weapon);
                 if !settles || index < 1 {
                     continue;

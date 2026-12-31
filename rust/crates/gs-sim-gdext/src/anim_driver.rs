@@ -145,6 +145,13 @@ fn run_on(
     line.finished(now)
 }
 
+/// Moves the one-shot under way on by `delta`, and ends it.
+#[cfg(feature = "playlot")]
+pub(crate) fn step_action(driver: &mut Script, delta: f64) {
+    let k = KEYS.with(Rc::clone);
+    advance_action(driver, &k, delta);
+}
+
 fn advance_action(driver: &mut Script, k: &Keys, delta: f64) {
     let Some(clip) = held::<Object>(driver, &k.action_clip) else {
         write(driver, &k.action, StringName::default());

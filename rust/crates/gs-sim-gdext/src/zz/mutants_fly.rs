@@ -189,7 +189,10 @@ fn watch_parts(s: &Special) -> i64 {
         if let Some(mut pack) = pack_of(s)
             && pack_state(Some(&pack)) != hover::DISABLED
         {
-            pack.call("disable", &[]);
+            HOVER.with(|h| {
+                write(&mut pack, &h.state, hover::DISABLED);
+                write(&mut pack, &h.velocity, Vector3::ZERO);
+            });
             s.set_body(&s.m.hovering, false);
             s.set_body(&s.m.hover_velocity, Vector3::ZERO);
             let state = z.state();

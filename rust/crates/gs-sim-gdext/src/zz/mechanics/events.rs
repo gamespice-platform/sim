@@ -471,6 +471,10 @@ pub(crate) fn map_copy(
 #[godot_api(secondary)]
 impl GSSimZzMechanics {
     #[func]
+    fn show_copy(mut owner: Obj, mut copy: VarDictionary) {
+        show(&mut owner, &mut copy);
+    }
+    #[func]
     fn logic_event(mut owner: Obj, kind: GString, data: VarDictionary) {
         logic(&mut owner, &kind.to_string(), &data);
     }

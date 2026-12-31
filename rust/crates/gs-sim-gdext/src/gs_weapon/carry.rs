@@ -237,6 +237,28 @@ pub(crate) fn force(arsenal: &mut Obj, number: i64) {
     arsenal.emit_signal("switched", &vslice![from, number]);
 }
 
+/// Puts `number` in hand ready to use now, ending the switch still pending on it. The use clock is kept. True when it
+/// changed something.
+pub(crate) fn settle_in_hand(arsenal: &mut Obj, number: i64) -> bool {
+    if !arsenal
+        .get("_slots")
+        .to::<VarDictionary>()
+        .contains_key(number)
+    {
+        return false;
+    }
+    if arsenal.get("_current").to::<i64>() != number {
+        force(arsenal, number);
+        return true;
+    }
+    if arsenal.get("_switch_done_tick").to::<i64>() < 0 {
+        return false;
+    }
+    arsenal.set("_switch_done_tick", &(-1i64).to_variant());
+    arsenal.set("_holstering", &false.to_variant());
+    true
+}
+
 pub(crate) fn remove(arsenal: &mut Obj, number: i64) -> bool {
     let mut slots = arsenal.get("_slots").to::<VarDictionary>();
     if !slots.contains_key(number) {

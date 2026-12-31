@@ -7,7 +7,6 @@ use gs_sim_weapon::lanes::{self, Ask};
 use super::{KEYS, Keys};
 use crate::names::{alive, read};
 use crate::stock::Stock;
-use crate::weapon_lanes::GSSimWeaponLanes;
 
 /// `GSWeaponArsenal.LANE_SLOT_REV` and `LANE_IDLE`.
 const SLOT_REV: usize = 10;
@@ -29,7 +28,6 @@ pub(super) fn slot_of(arsenal: &Gd<Object>, k: &Keys) -> Option<Gd<Object>> {
 pub(super) fn would_idle(
     rig: &mut Gd<Object>,
     command: &Gd<Object>,
-    lanes: &Gd<GSSimWeaponLanes>,
     gate: bool,
 ) -> bool {
     KEYS.with(|k| {
@@ -77,7 +75,8 @@ pub(super) fn would_idle(
             blocks_fire: false,
             cool_ok: false,
         };
-        if lanes::lane(lanes.bind().rules(), row.as_slice(), &ask) != IDLE {
+        let rules = crate::gs_weapon::lanes::rules(&arsenal);
+        if lanes::lane(&rules, row.as_slice(), &ask) != IDLE {
             return false;
         }
         read_posture(&arsenal, k).is_valid() || !needs_context(&arsenal, k)
