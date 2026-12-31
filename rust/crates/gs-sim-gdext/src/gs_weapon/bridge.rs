@@ -19,6 +19,7 @@ static PLAYER: Stock = Stock::new(
     "gs_player.gd",
     &["component", "components", "_gather_components", "body"],
 );
+static ZZ: Stock = Stock::new("zz_player.gd", &["component"]);
 static WIPEOUT: Stock = Stock::new("wo_player.gd", &["component"]);
 static SWITCH: Stock = Stock::new("gs_player_controller_switch.gd", &["active_controller"]);
 static CONTROLLER: Stock = Stock::new("gs_player_controller.gd", &[]);
@@ -52,7 +53,9 @@ fn find(node: &Gd<Node>, stock: &Stock) -> Option<Gd<Object>> {
 }
 
 fn component(player: &mut Gd<Object>, type_name: &StringName, k: &Keys) -> Option<Gd<Object>> {
-    if WIPEOUT.extends(player) && WIPEOUT.own(player) == 0 {
+    if WIPEOUT.extends(player) && WIPEOUT.own(player) == 0
+        || ZZ.extends(player) && ZZ.own(player) == 0
+    {
         return if type_name == &k.controller_type {
             player.get("controller").try_to().ok()
         } else {
@@ -323,6 +326,7 @@ pub(super) fn carrier(mut ctx: Gd<Object>, mut player: Gd<Object>) -> bool {
     })
 }
 
+static ZEE_POSTURE: Stock = Stock::new("zee_weapon_rig.gd", &["_posture_now"]);
 static POSTURE: Stock = Stock::new("aw_weapon_rig.gd", &["_posture_now"]);
 
 fn bridge(call: &Callable, method: &str) -> Option<(Gd<Object>, i64)> {
@@ -365,8 +369,8 @@ pub(super) fn posture(call: &Callable, unless_still: bool) -> Option<Gd<Object>>
     } else if !unless_still
         && call.method_name() == Some(StringName::from("_posture_now"))
         && let Some(rig) = call.object()
-        && POSTURE.extends(&rig)
-        && POSTURE.own(&rig) == 0
+        && (POSTURE.extends(&rig) && POSTURE.own(&rig) == 0
+            || ZEE_POSTURE.extends(&rig) && ZEE_POSTURE.own(&rig) == 0)
     {
         rig.get("_player")
             .try_to::<Gd<Object>>()

@@ -747,19 +747,19 @@ impl GSSimStatFeed {
 
     /// The walls a shot crossed; how many were filed.
     #[func(gd_self)]
-    fn walls_of(this: Gd<Self>, shot: Variant) -> i64 {
+    pub(crate) fn walls_of(this: Gd<Self>, shot: Variant) -> i64 {
         crate::calls::hit("GSSimStatFeed.walls_of");
         object(&shot).map_or(0, |shot| Self::read_walls(&this, &shot))
     }
 
     #[func(gd_self)]
-    fn penetration_of(this: Gd<Self>, damage: Variant) -> bool {
+    pub(crate) fn penetration_of(this: Gd<Self>, damage: Variant) -> bool {
         crate::calls::hit("GSSimStatFeed.penetration_of");
         object(&damage).is_some_and(|d| Self::read_penetration(&this, &Hit::read(&d)))
     }
 
     #[func(gd_self)]
-    fn zone_of(this: Gd<Self>, damage: Variant) -> bool {
+    pub(crate) fn zone_of(this: Gd<Self>, damage: Variant) -> bool {
         crate::calls::hit("GSSimStatFeed.zone_of");
         object(&damage).is_some_and(|d| Self::read_zone(&this, &d, &Hit::read(&d)))
     }

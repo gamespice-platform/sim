@@ -591,3 +591,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 586 | Move Zee shot-side model, release and muzzle bounds handling into Rust. |
 | 587 | Move Zombie Zone prop carrying, use priority and explosion impulses into Rust. |
 | 588 | Move Playlot prop and NPC publication, mirror lookups and motion timing into Rust. |
+| 589 | Move wall and damage filing, Zee posture and controller lookups into Rust. |

@@ -232,6 +232,25 @@ impl GSSimZzArms {
 
     /// Idle weapon ticks taken off the full tick so far.
     #[func]
+    fn report_shot(progress: Gd<Object>, shot: Variant) {
+        report_shot(&progress, &shot)
+    }
+    #[func]
+    fn report_damage(progress: Gd<Object>, damage: Variant) {
+        if !damage
+            .try_to::<Gd<Object>>()
+            .is_ok_and(|damage| damage.get("health_lost").to::<f64>() > 0.0)
+        {
+            return;
+        }
+        #[cfg(feature = "rank")]
+        if let Some(native) = feed(&progress) {
+            crate::stat_feed::GSSimStatFeed::penetration_of(native.clone(), damage.clone());
+            crate::stat_feed::GSSimStatFeed::zone_of(native, damage);
+        }
+    }
+
+    #[func]
     fn taken(&self) -> i64 {
         crate::calls::hit("GSSimZzArms.taken");
         self.taken
@@ -357,6 +376,27 @@ fn stand_in(player: &Gd<Object>, rig: &Gd<Object>, posture: &Callable, k: &Keys)
 }
 
 /// The game's side of one walk, read once.
+#[cfg(feature = "rank")]
+fn feed(progress: &Gd<Object>) -> Option<Gd<crate::stat_feed::GSSimStatFeed>> {
+    progress
+        .get("feed")
+        .try_to::<Gd<Object>>()
+        .ok()?
+        .get("native")
+        .try_to()
+        .ok()
+}
+
+fn report_shot(progress: &Gd<Object>, shot: &Variant) {
+    if progress.get("stats").is_nil() || shot.is_nil() {
+        return;
+    }
+    #[cfg(feature = "rank")]
+    if let Some(native) = feed(progress) {
+        crate::stat_feed::GSSimStatFeed::walls_of(native, shot.clone());
+    }
+}
+
 struct Walk {
     game: Gd<Node>,
     tick: i64,
@@ -483,16 +523,19 @@ impl Walk {
         let Some(progress) = &mut self.progress else {
             return;
         };
-        let files = says_again(progress, &["report_shot"])
-            || (shot
-                .try_to::<Gd<Object>>()
-                .ok()
-                .and_then(|shot| shot.get(&k.penetrations).try_to::<AnyArray>().ok())
-                .is_some_and(|walls| !walls.is_empty())
-                && alive::<Object>(progress, &k.feed).is_some()
-                && alive::<Object>(progress, &k.stats).is_some());
-        if files {
+        if says_again(progress, &["report_shot"]) {
             progress.call(&k.report_shot, std::slice::from_ref(shot));
+            return;
+        }
+        let files = (shot
+            .try_to::<Gd<Object>>()
+            .ok()
+            .and_then(|shot| shot.get(&k.penetrations).try_to::<AnyArray>().ok())
+            .is_some_and(|walls| !walls.is_empty())
+            && alive::<Object>(progress, &k.feed).is_some()
+            && alive::<Object>(progress, &k.stats).is_some());
+        if files {
+            report_shot(progress, shot)
         }
     }
 
