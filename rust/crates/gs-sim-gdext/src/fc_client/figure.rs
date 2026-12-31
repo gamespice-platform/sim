@@ -111,6 +111,37 @@ pub(crate) fn step(
     stock::single(figure, speed, delta, k);
 }
 
+pub(crate) fn replay(figure: &mut Gd<Object>, motion: &VarDictionary, speed: f64) {
+    let k = Names::new();
+    let kind = figure.get("hold").try_to::<i64>().unwrap_or_default();
+    stock::motion(figure, motion, kind, &k);
+    static FRAME: crate::stock::Stock =
+        crate::stock::Stock::new("gs_humanoid_figure.gd", &["frame_delta"]);
+    let delta = if FRAME.extends(figure) && FRAME.own(figure) == 0 {
+        let now = godot::classes::Engine::singleton().get_process_frames() as i64;
+        let last = figure.get("_posed_frame").to::<i64>();
+        figure.set("_posed_frame", &now.to_variant());
+        if last < 0 {
+            0.0
+        } else {
+            figure
+                .clone()
+                .try_cast::<godot::classes::Node>()
+                .ok()
+                .filter(|n| n.is_inside_tree())
+                .map_or(0.0, |n| {
+                    (n.get_process_delta_time() * (now - last) as f64).clamp(0.0, 0.1)
+                })
+        }
+    } else {
+        figure
+            .call("frame_delta", &[])
+            .try_to::<f64>()
+            .unwrap_or_default()
+    };
+    stock::single(figure, speed, delta, &k);
+}
+
 /// A move the body made: its pose, counted in `move_poses_drawn` when the figure drew it. [param made] is a
 /// `gs_sim_present::rows` move, 0 for none.
 pub(crate) fn play_move(

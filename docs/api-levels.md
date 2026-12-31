@@ -961,3 +961,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 956 | Route game chat, moderation, history and rate-limited commands in Rust. |
 | 957 | Apply Zombie Zone world loot mirrors, labels and pickup sounds in Rust. |
 | 958 | Resolve replay eye and sample fallbacks, history sizing and solo clips in Rust. |
+| 959 | Move replay fallback body placement and animation timing to Rust. |
