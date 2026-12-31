@@ -46,7 +46,7 @@ pub(crate) fn muzzle(held: &Callable) -> Option<Transform3D> {
     if !held.is_valid() {
         return None;
     }
-    held.call(&[]).try_to::<Transform3D>().ok()
+    crate::gs_weapon::follow(held)
 }
 
 /// A unit ribbon stretched along Y between the two ends, or None when they meet.
@@ -337,7 +337,11 @@ impl GSSimShotEffects {
         crate::calls::hit("GSSimShotEffects.retire_marks");
         for _ in 0..self.age_marks(delta, life) {
             let done = marks.call("pop_front", &[]);
-            pool.call("retire_fx", &[done, pooled.clone(), max_idle.clone()]);
+            if let Ok(row) = done.try_to::<VarDictionary>() {
+                crate::gs_weapon::zee::fx::retire(&mut pool, row, &pooled, &max_idle);
+            } else {
+                pool.call("retire_fx", &[done, pooled.clone(), max_idle.clone()]);
+            }
         }
     }
 }

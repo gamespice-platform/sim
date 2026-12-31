@@ -453,7 +453,7 @@ pub(crate) fn advance(fx: &mut Gd<Node3D>, delta: f64) {
 }
 
 #[cfg(feature = "present")]
-fn retire(pool: &mut Obj, row: VarDictionary, pooled: &Variant, max: &Variant) {
+pub(crate) fn retire(pool: &mut Obj, row: VarDictionary, pooled: &Variant, max: &Variant) {
     if !POOL.extends(pool) || POOL.own(pool) != 0 {
         pool.call("retire_fx", &vslice![row, pooled, max]);
         return;
@@ -476,10 +476,10 @@ fn retire(pool: &mut Obj, row: VarDictionary, pooled: &Variant, max: &Variant) {
                 ""
             };
             if !key.is_empty() {
-                let mut idle = pool.get(key);
-                if max.to::<i64>() <= 0 || idle.call("size", &[]).to::<i64>() < max.to::<i64>() {
+                let mut idle = pool.get(key).to::<godot::builtin::AnyArray>();
+                if max.to::<i64>() <= 0 || (idle.len() as i64) < max.to::<i64>() {
                     part.set_visible(false);
-                    idle.call("append", &vslice![part]);
+                    idle.push(&part.to_variant());
                     continue;
                 }
             }
