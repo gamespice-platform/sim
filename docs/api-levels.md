@@ -498,3 +498,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 493 | Read bot contacts, cover sight, walkable ground and surf routes through native queries. |
 | 494 | Move Wipeout tick, player outcomes, pickups, bot steering and match clock into Rust. |
 | 495 | Move fallback weapon turns, rig state, protection and vital writes to native dispatch. |
+| 496 | Handle registry dispatch, latency endpoints and network stats natively. |

@@ -30,7 +30,14 @@ pub struct GSSimNetPackets {}
 
 static REGISTRY: Stock = Stock::new(
     "gs_net_message_registry.gd",
-    &["encode", "decode", "dispatch", "id_of"],
+    &[
+        "encode",
+        "decode",
+        "dispatch",
+        "id_of",
+        "_note_skipped",
+        "_warn_missing",
+    ],
 );
 static MANAGER: Stock = Stock::new(
     "gs_net_manager.gd",
@@ -525,7 +532,7 @@ impl GSSimNetPackets {
             ) else {
                 return Variant::nil();
             };
-            GSSimNetGlue::new_gd().bind().encode(
+            GSSimNetGlue::default().encode(
                 messages.clone(),
                 message,
                 writer.clone(),
@@ -604,7 +611,11 @@ impl GSSimNetPackets {
             add(&mut registry, "skipped", 1);
             let noted = entry(&registry.get("_skipped_noted"), &peer);
             if noted.is_nil() || !has(&noted, &id) {
-                registry.call("_note_skipped", &[peer, id, bits.to_variant()]);
+                if REGISTRY.own(&registry) & 16 != 0 {
+                    registry.call("_note_skipped", &[peer, id, bits.to_variant()]);
+                } else {
+                    skipped(&registry, peer, id, bits);
+                }
             }
             return success(&mut result, &nothing);
         }
@@ -687,7 +698,11 @@ impl GSSimNetPackets {
             }
             handler.call(&[message]);
         } else if !has(&registry.get("_warned_missing"), &kind) {
-            registry.call("_warn_missing", &[kind]);
+            if REGISTRY.own(&registry) & 32 != 0 {
+                registry.call("_warn_missing", &[kind]);
+            } else {
+                missing(&registry, kind);
+            }
         }
     }
 }
@@ -817,5 +832,222 @@ impl GSSimNetManagerNode {
             result,
             probe,
         )
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimNetMessageRegistry {}
+
+fn skipped(registry: &Gd<Object>, peer: Variant, id: Variant, bits: i64) {
+    let peers = registry.get("_skipped_noted");
+    let noted = peers.call(
+        "get_or_add",
+        &[peer.clone(), VarDictionary::new().to_variant()],
+    );
+    if crate::net_glue::len(&noted) >= 64 || has(&noted, &id) {
+        return;
+    }
+    noted.call("set", &[id.clone(), true.to_variant()]);
+    if let Some(mut log) = object(registry, "_registry_log") {
+        let mut detail = VarDictionary::new();
+        detail.set("peer", &peer);
+        detail.set("id", &id);
+        detail.set("bits", bits);
+        log.call(
+            "debug",
+            &vslice![
+                "net.msg",
+                "skipped a message type this end does not have",
+                detail
+            ],
+        );
+    }
+}
+
+fn missing(registry: &Gd<Object>, kind: Variant) {
+    registry
+        .get("_warned_missing")
+        .call("set", &[kind.clone(), true.to_variant()]);
+    if let Some(mut log) = object(registry, "_registry_log") {
+        let mut detail = VarDictionary::new();
+        detail.set("type", &kind.to_string().to_variant());
+        log.call(
+            "warn",
+            &vslice!["net.msg", "no handler for message type", detail],
+        );
+    }
+}
+
+#[godot_api]
+impl GSSimNetMessageRegistry {
+    #[func(gd_self)]
+    fn knows_peer(this: Gd<Self>, peer_id: i64) -> bool {
+        has(
+            &this.upcast::<Object>().get("_peers"),
+            &peer_id.to_variant(),
+        )
+    }
+
+    #[func(gd_self)]
+    fn peer_has(this: Gd<Self>, peer_id: i64, type_name: StringName) -> bool {
+        let row = entry(
+            &this.upcast::<Object>().get("_peers"),
+            &peer_id.to_variant(),
+        );
+        row.is_nil()
+            || has(
+                &field(&row, "names"),
+                &GString::from(&type_name).to_variant(),
+            )
+    }
+
+    #[func(gd_self)]
+    fn peer_supports(this: Gd<Self>, peer_id: i64, feature: i64) -> bool {
+        crate::net_tables::peer_supports(&this.upcast(), &peer_id.to_variant(), feature)
+    }
+
+    #[func(gd_self)]
+    fn is_refused(this: Gd<Self>, peer_id: i64) -> bool {
+        has(
+            &this.upcast::<Object>().get("_refused"),
+            &peer_id.to_variant(),
+        )
+    }
+
+    #[func(gd_self)]
+    fn id_of(this: Gd<Self>, type_name: StringName) -> i64 {
+        crate::net_glue::id_in(&mut this.upcast(), &type_name.to_variant())
+    }
+
+    #[func(gd_self)]
+    fn delivery_of(this: Gd<Self>, type_name: StringName) -> i64 {
+        let known = entry(
+            &this.upcast::<Object>().get("_by_name"),
+            &type_name.to_variant(),
+        );
+        if known.is_nil() {
+            RELIABLE
+        } else {
+            int(&field(&known, "delivery"))
+        }
+    }
+
+    #[func(gd_self)]
+    fn count(this: Gd<Self>) -> i64 {
+        crate::net_glue::len(&this.upcast::<Object>().get("_by_name"))
+    }
+
+    #[func(gd_self)]
+    fn encode(this: Gd<Self>, message: Gd<Object>, writer: Gd<Object>) -> Variant {
+        let registry = this.upcast::<Object>();
+        let (Some(factory), Some(result)) = (
+            object(&registry, "_registry_writer"),
+            object(&registry, "_registry_result"),
+        ) else {
+            return Variant::nil();
+        };
+        GSSimNetGlue::default().encode(
+            registry,
+            message,
+            writer,
+            factory,
+            result,
+            "invalid".to_variant(),
+        )
+    }
+
+    #[func(gd_self)]
+    fn decode(this: Gd<Self>, reader: Gd<Object>, from_peer_id: i64, is_server: bool) -> Variant {
+        let registry = this.upcast::<Object>();
+        let Some(result) = object(&registry, "_registry_result") else {
+            return Variant::nil();
+        };
+        GSSimNetPackets {}.decode(registry, reader, from_peer_id, is_server, result)
+    }
+
+    #[func(gd_self)]
+    fn dispatch(this: Gd<Self>, message: Variant) {
+        GSSimNetPackets {}.dispatch(this.upcast(), message);
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+pub struct GSSimNetStats {}
+
+#[godot_api]
+impl GSSimNetStats {
+    #[func(gd_self)]
+    fn note_sent(this: Gd<Self>, bytes: i64, #[opt(default = 1)] message_count: i64) {
+        sent(&mut this.upcast(), bytes, 1, message_count);
+    }
+
+    #[func(gd_self)]
+    fn note_sent_many(this: Gd<Self>, bytes: i64, packets: i64, message_count: i64) {
+        sent(&mut this.upcast(), bytes, packets, message_count);
+    }
+
+    #[func(gd_self)]
+    fn note_received(this: Gd<Self>, bytes: i64, #[opt(default = 1)] message_count: i64) {
+        received(&mut this.upcast(), bytes, message_count);
+    }
+
+    #[func(gd_self)]
+    fn note_decode_failure(this: Gd<Self>) {
+        add(&mut this.upcast(), "decode_failures", 1);
+    }
+
+    #[func(gd_self)]
+    fn note_direction_violation(this: Gd<Self>) {
+        add(&mut this.upcast(), "direction_violations", 1);
+    }
+
+    #[func(gd_self)]
+    fn note_rate_limited(this: Gd<Self>) {
+        add(&mut this.upcast(), "rate_limited", 1);
+    }
+
+    #[func(gd_self)]
+    fn note_rtt(this: Gd<Self>, rtt_ms: f64) {
+        net_say::note_rtt(&this.upcast(), rtt_ms);
+    }
+
+    #[func(gd_self)]
+    fn note_snapshot(this: Gd<Self>, tick: i64) {
+        net_say::note_snapshot(&mut this.upcast(), tick);
+    }
+
+    #[func(gd_self)]
+    fn roll(this: Gd<Self>) {
+        roll(&mut this.upcast());
+    }
+
+    #[func(gd_self)]
+    fn rtt_percentile(this: Gd<Self>, #[opt(default = 0.5)] percentile: f64) -> f64 {
+        net_say::rtt_percentile(&this.upcast(), percentile)
+    }
+
+    #[func(gd_self)]
+    fn loss_rate(this: Gd<Self>) -> f64 {
+        let stats = this.upcast::<Object>();
+        let lost = whole(&stats, "snapshots_lost");
+        let expected = lost + whole(&stats, "snapshots_received");
+        if expected <= 0 {
+            0.0
+        } else {
+            lost as f64 / expected as f64
+        }
+    }
+
+    #[func(gd_self)]
+    fn average_packet_bytes(this: Gd<Self>) -> f64 {
+        let stats = this.upcast::<Object>();
+        let packets = whole(&stats, "packets_sent");
+        if packets == 0 {
+            0.0
+        } else {
+            whole(&stats, "bytes_sent") as f64 / packets as f64
+        }
     }
 }
