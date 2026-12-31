@@ -864,3 +864,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 859 | Update Zombie Zone scope, crosshair and underwater effects in Rust. |
 | 860 | Declare native movement, health, weapon, NPC, toy and vehicle replication layouts. |
 | 861 | Give Fatal Contact weapons, armour, gear and bot kits in Rust. |
+| 862 | Port flag throws, drop interactions, trace geometry and floor models. |

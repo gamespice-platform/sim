@@ -70,6 +70,44 @@ fn list(of: &Gd<Object>, property: &str) -> AnyArray {
         .unwrap_or_else(|_| VarArray::new().upcast_any_array())
 }
 
+/// Keep the set's typed list and its length stamp together. A fresh list is
+/// needed after a rebuild because the previous one can still be held by a caller.
+fn set_flags(set: &Gd<Object>) -> Option<AnyArray> {
+    static SET: Stock = Stock::new("gs_objective_set.gd", &["flags"]);
+    if !SET.extends(set) || SET.own(set) != 0 {
+        return set.clone().call("flags", &[]).try_to().ok();
+    }
+    let all = list(set, "objectives");
+    let cached = list(set, "_flags");
+    if int(set, "_flags_of") == all.len() as i64 {
+        return Some(cached);
+    }
+    static FLAG_CLASS: Stock = Stock::new("gs_objective_flag.gd", &[]);
+    let next = cached.duplicate_shallow();
+    let mut selected = VarArray::new();
+    for value in all.iter_shared() {
+        if let Ok(obj) = value.try_to::<Gd<Object>>()
+            && FLAG_CLASS.extends(&obj)
+        {
+            selected.push(&value);
+        }
+    }
+    let mut set = set.clone();
+    let mut typed = next.to_variant();
+    typed.call("assign", &vslice![selected]);
+    set.set("_flags", &typed);
+    set.set("_flags_of", &(all.len() as i64).to_variant());
+    Some(next)
+}
+
+pub(crate) fn flags_of(ctf: &mut Gd<Object>) -> Option<AnyArray> {
+    static CTF_FLAGS: Stock = Stock::new("gs_objective_ctf.gd", &["flags"]);
+    if !CTF_FLAGS.extends(ctf) || CTF_FLAGS.own(ctf) != 0 {
+        return ctf.call("flags", &[]).try_to().ok();
+    }
+    set_flags(&object(&object(ctf, "manager")?, "objectives")?)
+}
+
 fn int(of: &Gd<Object>, property: &str) -> i64 {
     whole(of.get(property))
 }
@@ -250,7 +288,7 @@ fn script_step(obj: &Variant, phase: usize, turn: &Turn) {
         return;
     }
     if phase == 0 {
-        if let Ok(flags) = turn.set.clone().call("flags", &[]).try_to::<AnyArray>() {
+        if let Some(flags) = set_flags(&turn.set) {
             own::offer(obj, turn.presence.clone(), &flags);
         }
     } else {

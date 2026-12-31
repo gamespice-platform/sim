@@ -13,26 +13,102 @@ use crate::stock::Stock;
 /// `GSObjectiveFlag.State.DROPPED`.
 const DROPPED: i64 = 2;
 
-static CTF: Stock = Stock::new("gs_objective_ctf.gd", &["flags"]);
-static SET: Stock = Stock::new("gs_objective_set.gd", &["flags"]);
 static GLASS_TRACE: Stock = Stock::new("fc_glass_trace.gd", &["flag_flight"]);
 /// The one glass rule the flight knows; a game's own keeps the flag where it was let go.
 const GLASS_SIGHT: &str = "/gs_map_glass_sight.gd";
 static FLAG: Stock = Stock::new("gs_objective_flag.gd", &["home_team"]);
 
-/// The flags in play: the set's own list while it is current.
-fn flags_of(ctf: &mut Gd<Object>) -> Variant {
-    if CTF.extends(ctf)
-        && CTF.own(ctf) == 0
-        && let Some(set) = path(ctf, &["manager", "objectives"])
-        && SET.extends(&set)
-        && SET.own(&set) == 0
-        && let Ok(all) = set.get("objectives").try_to::<AnyArray>()
-        && int(&set.get("_flags_of")) == all.len() as i64
+/// The drop key gets first refusal while a player carries a flag.
+pub(super) fn try_drop(
+    carry: &Gd<Object>,
+    game: &Gd<Object>,
+    id: i64,
+    player: &Gd<Object>,
+) -> bool {
+    static CARRY: Stock = Stock::new("fc_flag_carry.gd", &["try_drop", "carried"]);
+    if !carry
+        .clone()
+        .try_cast::<godot::classes::Script>()
+        .is_ok_and(|script| {
+            script.get_path().to_string().ends_with("/fc_flag_carry.gd")
+                && CARRY.own_script(script) == 0
+        })
     {
-        return set.get("_flags");
+        return carry
+            .clone()
+            .call("try_drop", &vslice![game, id, player])
+            .booleanize();
     }
-    ctf.call("flags", &[])
+    if !carry.get("drop_key").booleanize() || !game.get("is_authority").booleanize() {
+        return false;
+    }
+    let Some(objectives) = path(game, &["objectives"]) else {
+        return false;
+    };
+    let Some(mut ctf) = path(&objectives, &["ctf"]) else {
+        return false;
+    };
+    let key = GString::from(&id.to_string());
+    static CTF: Stock = Stock::new("gs_objective_ctf.gd", &["carried_by"]);
+    let held = if CTF.extends(&ctf) && CTF.own(&ctf) == 0 {
+        crate::gs_objective::drive::flags_of(&mut ctf).and_then(|flags| {
+            flags
+                .iter_shared()
+                .filter_map(|v| as_object(&v))
+                .find(|flag| {
+                    int(&flag.get("state")) == 1 && flag.get("carrier").to::<GString>() == key
+                })
+        })
+    } else {
+        as_object(&ctf.call("carried_by", &vslice![key]))
+    };
+    let Some(mut flag) = held else { return false };
+    let eye = super::who::muzzle(&mut player.clone());
+    let aim = super::who::player_aim(player);
+    let trace = path(game, &["combat", "trace"]);
+    let ray = |from: Vector3, dir: Vector3, limit: f64| {
+        let trace = trace.as_ref()?;
+        #[cfg(feature = "weapon")]
+        return crate::gs_combat::resolve::bullets::world_hit(trace, from, dir, limit);
+        #[cfg(not(feature = "weapon"))]
+        {
+            let hit = as_object(&trace.clone().call("_world_ray", &vslice![from, dir, limit]))?;
+            (float(&hit.get("distance")) >= 0.0).then(|| vec3(&hit.get("point")))
+        }
+    };
+    let reach = float(&carry.get("REACH")) as f32;
+    let radius = float(&carry.get("RADIUS")) as f32;
+    let up = Vector3::UP * float(&carry.get("BODY_UP")) as f32;
+    let distance = ray(eye, aim, f64::from(reach + radius))
+        .map_or(reach, |point| (eye.distance_to(point) - radius).max(0.0));
+    let mut at = eye + aim * distance - up;
+    let physics = carry.get("physics").booleanize();
+    if !physics && let Some(floor) = ray(at + up, Vector3::DOWN, 50.0) {
+        at.y = floor.y;
+    }
+    static DROP: Stock = Stock::new("gs_objective_flag.gd", &["drop"]);
+    if DROP.extends(&flag) && DROP.own(&flag) == 0 {
+        if int(&flag.get("state")) != 1 || path(&flag, &["def"]).is_none() {
+            return false;
+        }
+        crate::gs_objective::drive::drop_flag(&mut flag, at);
+    } else if !as_object(&flag.call("drop", &vslice![at]))
+        .is_some_and(|result| result.get("ok").booleanize())
+    {
+        return false;
+    }
+    let velocity = if physics {
+        let speed = path(player, &["controller", "state"])
+            .map_or(Vector3::ZERO, |state| vec3(&state.get("velocity")));
+        aim * float(&carry.get("drop_speed")) as f32 + speed
+    } else {
+        Vector3::INF
+    };
+    let team = home_team(&mut flag);
+    objectives
+        .get("flag_motion")
+        .call("set", &vslice![team, velocity]);
+    true
 }
 
 /// The side a flag belongs to.
@@ -126,7 +202,7 @@ pub(super) fn fly(
     }
     let mut flight: Option<Option<Gd<Object>>> = None;
     let mut flown = 0;
-    let flags = flags_of(ctf).try_to::<AnyArray>().ok()?;
+    let flags = crate::gs_objective::drive::flags_of(ctf)?;
     for mut flag in flags.iter_shared().filter_map(|flag| as_object(&flag)) {
         let team = home_team(&mut flag);
         if int(&flag.get("state")) != DROPPED {

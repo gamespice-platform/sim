@@ -401,7 +401,7 @@ fn assign(model: &mut Model, art: Option<&Obj>) {
     }
 }
 
-pub(super) fn equip(model: &mut Obj, art: Option<Obj>) {
+pub(crate) fn equip(model: &mut Obj, art: Option<Obj>) {
     if !MODEL.extends(model) || MODEL.own(model) & 1 != 0 {
         model.call("equip", &vslice![art]);
         return;

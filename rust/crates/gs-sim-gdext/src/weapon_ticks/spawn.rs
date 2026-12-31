@@ -1,5 +1,6 @@
 //! Build or reuse the physical weapon a drop puts on the floor.
 use super::{GSSimWeaponTicks, Obj, drops, pickup};
+mod hooks;
 use crate::drop_rays::GSSimDropRays;
 use crate::gs_weapon::inventory;
 use crate::stock::Stock;

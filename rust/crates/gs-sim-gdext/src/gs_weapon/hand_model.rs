@@ -669,7 +669,7 @@ fn watched(view: &mut Obj, art: Option<Obj>) -> Option<Obj> {
     success(Variant::nil())
 }
 
-pub(super) fn zee_world(view: &mut Obj, art: Option<Obj>) {
+pub(crate) fn zee_world(view: &mut Obj, art: Option<Obj>) {
     if WORLD.extends(view) && WORLD.own(view) & 1 == 0 {
         watched(view, art);
     } else {

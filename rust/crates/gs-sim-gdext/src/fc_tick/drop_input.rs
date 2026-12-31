@@ -156,11 +156,32 @@ impl Hand<'_> {
                 return Some(key);
             }
         }
-        as_object(
-            &self
-                .wiring
-                .call(maker, &[self.game.to_variant(), self.id.clone()]),
-        )
+        if !self
+            .wiring
+            .clone()
+            .try_cast::<godot::classes::Script>()
+            .is_ok_and(|script| {
+                script
+                    .get_path()
+                    .to_string()
+                    .ends_with("/fc_weapon_drop_wiring.gd")
+            })
+        {
+            return as_object(
+                &self
+                    .wiring
+                    .call(maker, &[self.game.to_variant(), self.id.clone()]),
+            );
+        }
+        let source = if name == "drop_keys" {
+            "res://addons/gs_weapon/drops/gs_weapon_drop_key.gd"
+        } else {
+            "res://addons/gs_weapon/drops/gs_weapon_use_key.gd"
+        };
+        let mut script = godot::tools::try_load::<godot::classes::Script>(source).ok()?;
+        let key = as_object(&script.call("new", &[]))?;
+        meta(self.game, name, true).call("set", &[self.id.clone(), key.to_variant()]);
+        Some(key)
     }
 
     /// The nearest floor weapon to whoever walks over it.
@@ -381,13 +402,8 @@ pub(super) fn input(
             }
         }
     } else if !was
-        && let Some(mut flags) = object(&wiring, "FcFlagCarry")
-        && flags
-            .call(
-                "try_drop",
-                &[game.to_variant(), id.clone(), player.to_variant()],
-            )
-            .booleanize()
+        && let Some(flags) = object(&wiring, "FcFlagCarry")
+        && super::flags::try_drop(&flags, game, int(id), player)
     {
         swallow(game, id);
         return;
@@ -442,9 +458,39 @@ pub(super) fn input(
 
 /// The class a player plays, whose rules say which guns it may take.
 fn class_def(game: &Gd<Object>, id: &Variant) -> Variant {
-    path(game, &["player_stack", "classes"]).map_or_else(Variant::nil, |mut classes| {
-        classes.call("def_of", &[id.stringify().to_variant()])
-    })
+    static MANAGER: Stock = Stock::new("gs_player_class_manager.gd", &["def_of", "class_of"]);
+    static CATALOGUE: Stock = Stock::new(
+        "gs_player_class_catalogue.gd",
+        &["get_class_def", "_ensure_built"],
+    );
+    let Some(mut classes) = path(game, &["player_stack", "classes"]) else {
+        return Variant::nil();
+    };
+    let key = id.stringify();
+    if !MANAGER.extends(&classes)
+        || MANAGER.own(&classes) != 0
+        || object(&classes, "catalogue")
+            .is_some_and(|cat| !CATALOGUE.extends(&cat) || CATALOGUE.own(&cat) != 0)
+    {
+        return classes.call("def_of", &vslice![key]);
+    }
+    let Some(mut catalogue) = object(&classes, "catalogue") else {
+        return Variant::nil();
+    };
+    let current = dict(&classes, "_current")
+        .get(&key)
+        .unwrap_or_else(|| StringName::default().to_variant());
+    let rows = dict(&catalogue, "_by_id");
+    if !catalogue.get("_built").booleanize()
+        || catalogue
+            .get("classes")
+            .to::<godot::builtin::AnyArray>()
+            .len()
+            != rows.len()
+    {
+        return catalogue.call("get_class_def", &vslice![current]);
+    }
+    rows.get(&current).unwrap_or_default()
 }
 
 /// The drop key's tick: a tap drops, a hold throws.

@@ -137,18 +137,18 @@ fn carried(k: &Keys, game: &Obj) -> (Vec<i64>, f64) {
         return (Vec::new(), 1.0);
     };
     let carry = held::<Object>(&ctf, &k.rules).map_or(1.0, |r| read(&r, &k.carrier_speed));
-    let flags = ctf.call(&k.flags, &[]).try_to::<AnyArray>();
-    let carriers = flags.map_or_else(
-        |_| Vec::new(),
-        |flags| {
-            flags
-                .iter_shared()
-                .filter_map(|f| f.try_to::<Obj>().ok())
-                .filter(|f| read::<i64>(f, &k.state) == CARRIED)
-                .map(|f| f.get(&k.carrier).stringify().to_int())
-                .collect()
-        },
-    );
+    #[cfg(feature = "objective")]
+    let flags = crate::gs_objective::drive::flags_of(&mut ctf);
+    #[cfg(not(feature = "objective"))]
+    let flags = ctf.call(&k.flags, &[]).try_to::<AnyArray>().ok();
+    let carriers = flags.map_or_else(Vec::new, |flags| {
+        flags
+            .iter_shared()
+            .filter_map(|f| f.try_to::<Obj>().ok())
+            .filter(|f| read::<i64>(f, &k.state) == CARRIED)
+            .map(|f| f.get(&k.carrier).stringify().to_int())
+            .collect()
+    });
     (carriers, carry)
 }
 

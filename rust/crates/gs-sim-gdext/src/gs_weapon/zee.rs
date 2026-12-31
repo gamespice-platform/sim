@@ -64,7 +64,7 @@ static ART: Stock = Stock::new(
 );
 const TABLE: &str = "res://addons/zee_weapons/art/zee_weapon_art_table.gd";
 
-pub(super) fn table() -> Option<VarDictionary> {
+pub(crate) fn table() -> Option<VarDictionary> {
     let mut class = godot::tools::try_load::<Script>(TABLE).ok()?;
     let rows = class.get("_table").to::<VarDictionary>();
     if rows.is_empty() {
