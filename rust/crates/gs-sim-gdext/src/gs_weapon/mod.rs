@@ -45,6 +45,8 @@ mod hand_setup;
 mod hip;
 #[cfg(feature = "world_hold")]
 mod housing;
+#[cfg(feature = "world_hold")]
+mod iron;
 pub(crate) mod keys;
 #[cfg(feature = "audio")]
 pub(crate) mod layered;
