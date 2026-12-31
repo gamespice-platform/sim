@@ -245,7 +245,7 @@ pub(in crate::gs_weapon) fn draw(
     }
     let at = follow(model.upcast_ref())
         .unwrap_or_else(|| model.clone().call("muzzle_transform", &[]).to());
-    fx.call("play_use", &vslice![outcome, at, id]);
+    super::fx::local(fx, outcome, at, id);
     if kind != 1 {
         return;
     }
@@ -277,7 +277,7 @@ pub(in crate::gs_weapon) fn draw(
     } else {
         1.0
     };
-    fx.call("play_eject", &vslice![at, id, speed]);
+    super::fx::eject(fx, at, id, speed);
 }
 
 fn carrier(model: &mut Gd<Node3D>) -> bool {
@@ -379,15 +379,13 @@ pub(in crate::gs_weapon) fn fired(model: &mut Gd<Node3D>, recoil: Vector2, kind:
     } else {
         -model.get_global_basis().col_c().normalized_or_zero()
     };
-    fx.call(
-        "play_remote",
-        &vslice![
-            kind,
-            at,
-            direction,
-            model.get("_id"),
-            model.get("_last_charge")
-        ],
+    super::fx::remote(
+        &mut fx,
+        kind,
+        at,
+        direction,
+        model.get("_id").to(),
+        model.get("_last_charge").to(),
     );
 }
 

@@ -25,7 +25,7 @@ impl GSSimShells {
     /// A case drawn by [param node], newest last.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn push(
+    pub(crate) fn push(
         &mut self,
         node: Gd<Node3D>,
         pos: Vector3,
@@ -54,7 +54,7 @@ impl GSSimShells {
 
     /// Drops the oldest case.
     #[func]
-    fn pop_front(&mut self) {
+    pub(crate) fn pop_front(&mut self) {
         crate::calls::hit("GSSimShells.pop_front");
         if !self.rows.is_empty() {
             self.rows.remove(0);
@@ -70,7 +70,7 @@ impl GSSimShells {
     /// Flies every case by [param delta] and draws it. Returns the indices (ascending, as before this call) of the
     /// rows that ended, by age or because their node is gone; they are dropped here.
     #[func]
-    fn advance(
+    pub(crate) fn advance(
         &mut self,
         delta: f64,
         life: f64,

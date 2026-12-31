@@ -162,7 +162,13 @@ fn watched_from(fx: &Gd<Node3D>, at: Vector3) -> Option<f64> {
 
 /// Fires `id` on the layered shot player, waking it. True when a layer sounded.
 #[cfg(feature = "audio")]
-fn fire_layers(player: &Obj, id: &StringName, at: Vector3, suppressed: bool, volume: f64) -> bool {
+pub(crate) fn fire_layers(
+    player: &Obj,
+    id: &StringName,
+    at: Vector3,
+    suppressed: bool,
+    volume: f64,
+) -> bool {
     let layered = obj(player, "rules").is_some_and(|rules| flag(&rules, "layers"));
     if !layered {
         return false;
@@ -186,7 +192,7 @@ fn fire_layers(player: &Obj, id: &StringName, at: Vector3, suppressed: bool, vol
 }
 
 #[cfg(not(feature = "audio"))]
-fn fire_layers(_: &Obj, _: &StringName, _: Vector3, _: bool, _: f64) -> bool {
+pub(crate) fn fire_layers(_: &Obj, _: &StringName, _: Vector3, _: bool, _: f64) -> bool {
     false
 }
 

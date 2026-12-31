@@ -169,7 +169,7 @@ impl GSSimShotEffects {
     /// length, a beam's hold or a light's energy, [param q] a tracer's width.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn push(
+    pub(crate) fn push(
         &mut self,
         node: Gd<Node3D>,
         kind: i64,
@@ -264,7 +264,7 @@ impl GSSimShotEffects {
 
     /// Drops the oldest effect.
     #[func]
-    fn pop_front(&mut self) {
+    pub(crate) fn pop_front(&mut self) {
         crate::calls::hit("GSSimShotEffects.pop_front");
         if !self.rows.is_empty() {
             self.rows.remove(0);
@@ -282,7 +282,7 @@ impl GSSimShotEffects {
     /// Ages every effect by [param delta] and draws it, seen from [param eye] when [param has_eye]. Returns the indices
     /// of those that ended (ascending, as before this call; by age or because their node is gone), dropped here.
     #[func]
-    fn advance(&mut self, delta: f64, has_eye: bool, eye: Vector3) -> PackedInt32Array {
+    pub(crate) fn advance(&mut self, delta: f64, has_eye: bool, eye: Vector3) -> PackedInt32Array {
         crate::calls::hit("GSSimShotEffects.advance");
         let eye = has_eye.then(|| v(eye));
         let mut over: Vec<i32> = Vec::new();
@@ -325,7 +325,7 @@ impl GSSimShotEffects {
     /// [`Self::advance_marks`] that also retires the done ones: each leaves the front of the script's [param marks] and
     /// goes to [param pool]'s `retire_fx`.
     #[func]
-    fn retire_marks(
+    pub(crate) fn retire_marks(
         &mut self,
         delta: f64,
         life: f64,

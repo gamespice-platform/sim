@@ -558,3 +558,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 553 | Handle Zombie Zone voice, deaths, chat, shop and NPC packets in Rust. |
 | 554 | Handle Zee aim input, scope preferences, zoom and lens state natively. |
 | 555 | Publish Zombie Zone spawns, removals, survival snapshots and dry cues natively. |
+| 556 | Move Zee shot effects, shell flight, ejection and report audio into Rust. |
