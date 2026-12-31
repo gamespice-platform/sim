@@ -320,6 +320,7 @@ mod gs_core;
 mod gs_fx;
 mod gs_mobile;
 mod gs_net;
+mod gs_props;
 #[cfg(feature = "senses")]
 mod gs_npc;
 mod gs_npc_ai;

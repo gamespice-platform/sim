@@ -84,46 +84,6 @@ fn shove(carry: &mut Obj, prop: &Obj, id: i64, at: Vector3, impulse: Vector3) {
     }
 }
 
-fn damage(damage: &mut Obj, prop: &Obj, id: i64, amount: f64, by: &StringName) -> bool {
-    static DAMAGE: Stock = Stock::new("gs_prop_damage.gd", &["is_breakable", "hurt", "_break"]);
-    if !DAMAGE.extends(damage) || DAMAGE.own(damage) != 0 {
-        if !damage.call("is_breakable", vslice![id]).booleanize() {
-            return false;
-        }
-        return damage
-            .call("hurt", vslice![id, amount, by])
-            .try_to::<Obj>()
-            .is_ok_and(|result| flag(&result, "ok") && num(&result, "value").abs() < 0.00001);
-    }
-    if amount <= 0.0 || !flag(damage, "authoritative") || !flag(prop, "alive") {
-        return false;
-    }
-    let Some(spawner) = obj(damage, "_spawner") else {
-        return false;
-    };
-    let owner = prop.get("owner_id");
-    if owner != by.to_variant()
-        && spawner
-            .get("_protected")
-            .to::<AnyDictionary>()
-            .contains_key(&owner)
-    {
-        return false;
-    }
-    let mut health = damage.get("_health").to::<AnyDictionary>();
-    let Some(old) = health.get(id) else {
-        return false;
-    };
-    let left = (old.to::<f64>() - amount).max(0.0);
-    health.set(id, left);
-    if left > 0.0 {
-        damage.emit_signal("damaged", vslice![prop, amount, left, by]);
-    } else {
-        damage.call("_break", vslice![prop, by]);
-    }
-    left < 0.00001
-}
-
 fn swing(
     hammer: &mut Obj,
     world: &Obj,
@@ -191,7 +151,7 @@ fn swing(
     }
     let broke = prop_damage
         .as_mut()
-        .is_some_and(|d| damage(d, &prop, id, num(hammer, "damage"), &by));
+        .is_some_and(|d| crate::gs_props::hurt(d, id, num(hammer, "damage"), &by));
     if broke {
         hammer.set("breaks", &(int(hammer, "breaks") + 1).to_variant());
     }

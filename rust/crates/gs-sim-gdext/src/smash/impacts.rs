@@ -145,17 +145,12 @@ pub(super) fn land(game: &mut Obj, prop: &Obj, at: Vector3, speed: f64) {
         }
     }
     if let Some(mut damage) = obj(game, "prop_damage") {
-        let threshold = num(&def, "break_impact_speed");
-        static DAMAGE: Stock = Stock::new("gs_prop_damage.gd", &["impact"]);
-        if !DAMAGE.extends(&damage)
-            || DAMAGE.own(&damage) != 0
-            || threshold > 0.0 && speed >= threshold
-        {
-            damage.call(
-                "impact",
-                vslice![int(prop, "instance_id"), speed, StringName::from("world")],
-            );
-        }
+        crate::gs_props::impact(
+            &mut damage,
+            int(prop, "instance_id"),
+            Some(speed),
+            &StringName::from("world"),
+        );
     }
     if GAME.own(game) & (1 << 17) != 0 {
         game.call("_crush_nearby", vslice![at, mass * speed]);

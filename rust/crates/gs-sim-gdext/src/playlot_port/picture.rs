@@ -145,17 +145,7 @@ pub(super) fn lights(client: &mut Obj) {
 }
 
 fn live_props(mut spawner: Obj) -> AnyArray {
-    static PROPS: Stock = Stock::new("gs_prop_spawner.gd", &["live_props"]);
-    if PROPS.extends(&spawner)
-        && PROPS.own(&spawner) == 0
-        && let Some(mut cache) = child(&spawner, "_live")
-    {
-        if flag(&cache, "_stale") {
-            cache.call("_rebuild_live", &[spawner.get("_props")]);
-        }
-        return cache.get("_list").to();
-    }
-    spawner.call("live_props", &[]).to()
+    crate::gs_props::live(&mut spawner).to()
 }
 
 pub(super) fn splashes(client: &mut Obj) {

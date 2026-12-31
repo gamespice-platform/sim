@@ -441,36 +441,7 @@ fn strike(
     ) else {
         return;
     };
-    #[cfg(all(
-        feature = "buses",
-        feature = "vehicle",
-        feature = "playlot",
-        feature = "motor",
-        feature = "volumes",
-        feature = "events",
-        feature = "players",
-        feature = "weapon",
-        feature = "present",
-        feature = "killview",
-        feature = "hull_view",
-        feature = "rank"
-    ))]
-    let live = crate::buses_port::hazards::live(&mut spawner);
-    #[cfg(not(all(
-        feature = "buses",
-        feature = "vehicle",
-        feature = "playlot",
-        feature = "motor",
-        feature = "volumes",
-        feature = "events",
-        feature = "players",
-        feature = "weapon",
-        feature = "present",
-        feature = "killview",
-        feature = "hull_view",
-        feature = "rank"
-    )))]
-    let live = spawner.call(&k.live_props, &[]);
+    let live = crate::gs_props::live(&mut spawner);
     let Ok(props) = live.try_to::<AnyArray>() else {
         return;
     };
@@ -493,9 +464,6 @@ fn strike(
         let id = prop.get(&k.instance_id);
         // Before the impact, which may break it: whoever put it here is credited with the bus finding it.
         game.emit_signal(&k.bus_struck, &[id.clone(), by.to_variant()]);
-        match speed {
-            Some(speed) => damage.call(&k.impact, &[id, speed.to_variant(), by.to_variant()]),
-            None => damage.call(&k.break_now, &[id, by.to_variant()]),
-        };
+        crate::gs_props::impact(&mut damage, id.to(), speed, by);
     }
 }

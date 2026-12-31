@@ -589,7 +589,7 @@ impl GSSimPlaylotTick {
             return;
         };
         self.read_liquids(&liquids, &surface);
-        let Ok(live) = props.call("live_props", &[]).try_to::<AnyArray>() else {
+        let Ok(live) = crate::gs_props::live(&mut props).try_to::<AnyArray>() else {
             return;
         };
         self.float_props(&live, step, gravity);

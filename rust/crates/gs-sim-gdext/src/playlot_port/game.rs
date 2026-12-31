@@ -337,7 +337,7 @@ fn panes(game: &mut Obj, host: &Obj, ticks: &GSSimPlaylotTick, players: &AnyDict
     let Some(mut props) = child(game, "props") else {
         return;
     };
-    let live = props.call("live_props", &[]);
+    let live = crate::gs_props::live(&mut props);
     if HITS.own(&hits) != 0 {
         host.clone().call(
             "note_movers",

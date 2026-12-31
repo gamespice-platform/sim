@@ -12,20 +12,6 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node3D, RigidBody3D};
 use godot::prelude::*;
 
-pub(crate) fn live(spawner: &mut Obj) -> Variant {
-    static LIST: Stock = Stock::new("gs_prop_spawner.gd", &["live_props"]);
-    if LIST.extends(spawner)
-        && LIST.own(spawner) == 0
-        && let Some(mut cache) = obj(spawner, "_live")
-    {
-        if flag(&cache, "_stale") {
-            cache.call("_rebuild_live", &[spawner.get("_props")]);
-        }
-        return cache.get("_list");
-    }
-    spawner.call("live_props", &[])
-}
-
 pub(super) fn freed(game: &mut Obj, bus: Obj, event: i64) -> bool {
     static GAME: Stock = Stock::new("bfh_game.gd", &["_on_bus_freed"]);
     if !GAME.extends(game) || GAME.own(game) != 0 {

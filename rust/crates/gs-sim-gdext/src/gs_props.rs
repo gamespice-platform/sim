@@ -1,0 +1,334 @@
+//! gs-props world state shared by the games. Props remain visible to listeners until
+//! their removal signal returns, and every rebuild publishes a fresh typed array.
+use crate::{
+    game_frame::{num, obj},
+    stock::Stock,
+};
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::classes::{Node, Node3D, RigidBody3D};
+use godot::prelude::*;
+type Obj = Gd<Object>;
+
+static LIST: Stock = Stock::new(
+    "gs_prop_live_list.gd",
+    &["of", "_rebuild_live", "mark_stale"],
+);
+static SPAWNER: Stock = Stock::new(
+    "gs_prop_spawner.gd",
+    &[
+        "live_props",
+        "get_prop",
+        "may_act_for",
+        "remove",
+        "all_props",
+    ],
+);
+static DAMAGE: Stock = Stock::new(
+    "gs_prop_damage.gd",
+    &[
+        "impact",
+        "break_now",
+        "is_breakable",
+        "hurt",
+        "_break",
+        "_shove_nearby",
+    ],
+);
+static PROP: Stock = Stock::new("gs_prop_instance.gd", &["is_alive", "position", "body"]);
+
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimPropsRuntime {}
+
+fn alive(prop: &Obj) -> bool {
+    if PROP.own(prop) & 1 != 0 {
+        return prop.clone().call("is_alive", &[]).booleanize();
+    }
+    prop.get("alive").booleanize() && obj(prop, "node").is_some_and(|node| node.is_instance_valid())
+}
+
+fn rebuild(cache: &mut Obj, props: AnyDictionary) {
+    let list = cache
+        .get("_empty")
+        .to::<AnyArray>()
+        .duplicate_shallow()
+        .to_variant();
+    let mut counts = cache.get("_counts").to::<AnyDictionary>();
+    counts.clear();
+    for value in props.values_array().iter_shared() {
+        let Ok(prop) = value.try_to::<Obj>() else {
+            continue;
+        };
+        if !alive(&prop) {
+            continue;
+        }
+        list.call("append", std::slice::from_ref(&value));
+        if let Some(def) = obj(&prop, "def") {
+            let id = def.get("id");
+            let count = counts.get(&id).map_or(0, |v| v.to::<i64>()) + 1;
+            counts.to_variant().call("set", &[id, count.to_variant()]);
+        }
+    }
+    list.call("make_read_only", &[]);
+    cache.set("_list", &list);
+    cache.set("_stale", &false.to_variant());
+}
+
+pub(crate) fn live(spawner: &mut Obj) -> Variant {
+    if !SPAWNER.extends(spawner) || SPAWNER.own(spawner) & 1 != 0 {
+        return spawner.call("live_props", &[]);
+    }
+    let Some(mut cache) = obj(spawner, "_live") else {
+        return spawner.call("live_props", &[]);
+    };
+    if LIST.own(&cache) & 1 != 0 {
+        return cache.call("of", &[spawner.get("_props")]);
+    }
+    if cache.get("_stale").booleanize() {
+        if LIST.own(&cache) & 2 != 0 {
+            cache.call("_rebuild_live", &[spawner.get("_props")]);
+        } else {
+            rebuild(&mut cache, spawner.get("_props").to());
+        }
+    }
+    cache.get("_list")
+}
+
+fn remove(spawner: &mut Obj, id: i64, reason: StringName) -> bool {
+    if !spawner.get("authoritative").booleanize() {
+        return false;
+    }
+    let mut props = spawner.get("_props").to::<AnyDictionary>();
+    let Some(mut prop) = props.remove(id).and_then(|v| v.try_to::<Obj>().ok()) else {
+        return false;
+    };
+    if let Some(mut list) = obj(spawner, "_live") {
+        if LIST.own(&list) & 4 != 0 {
+            list.call("mark_stale", &[]);
+        } else {
+            list.set("_stale", &true.to_variant());
+        }
+    }
+    let owner = prop.get("owner_id");
+    for field in ["_by_player", "_undo"] {
+        if let Some(mut stack) = spawner
+            .get(field)
+            .to::<AnyDictionary>()
+            .get(&owner)
+            .and_then(|v| v.try_to::<AnyArray>().ok())
+        {
+            stack.erase(&id.to_variant());
+        }
+    }
+    spawner.emit_signal("removed", vslice![prop, reason]);
+    prop.set("alive", &false.to_variant());
+    if let Ok(mut node) = prop.get("node").try_to::<Gd<Node>>()
+        && node.is_instance_valid()
+    {
+        node.queue_free();
+    }
+    true
+}
+
+fn target(damage: &Obj, id: i64, by: &StringName) -> Option<Obj> {
+    if !damage.get("authoritative").booleanize() {
+        return None;
+    }
+    let mut spawner = obj(damage, "_spawner")?;
+    let own = SPAWNER.own(&spawner);
+    let prop = if own & 2 != 0 {
+        spawner.call("get_prop", vslice![id]).try_to::<Obj>().ok()?
+    } else {
+        spawner
+            .get("_props")
+            .to::<AnyDictionary>()
+            .get(id)?
+            .try_to::<Obj>()
+            .ok()?
+    };
+    if !alive(&prop) {
+        return None;
+    }
+    let owner = prop.get("owner_id");
+    let allowed = if own & 4 != 0 {
+        spawner.call("may_act_for", vslice![prop, by]).booleanize()
+    } else {
+        owner == by.to_variant()
+            || !spawner
+                .get("_protected")
+                .to::<AnyDictionary>()
+                .contains_key(&owner)
+    };
+    allowed.then_some(prop)
+}
+
+fn body(prop: &Obj) -> Option<Gd<RigidBody3D>> {
+    if PROP.own(prop) & 4 != 0 {
+        prop.clone().call("body", &[]).try_to().ok()
+    } else {
+        prop.get("node").try_to().ok()
+    }
+}
+
+fn shove(spawner: &mut Obj, id: i64, at: Vector3, radius: f64, force: f64) {
+    if force <= 0.0 {
+        return;
+    }
+    let props = if SPAWNER.own(spawner) & 16 != 0 {
+        spawner.call("all_props", &[])
+    } else {
+        live(spawner)
+    };
+    for item in props.to::<AnyArray>().iter_shared() {
+        let Ok(prop) = item.try_to::<Obj>() else {
+            continue;
+        };
+        if prop.get("instance_id").to::<i64>() == id || !alive(&prop) {
+            continue;
+        }
+        let Some(mut body) = body(&prop) else {
+            continue;
+        };
+        if body.is_freeze_enabled() {
+            continue;
+        }
+        let offset = body.get_global_position() - at;
+        let distance = f64::from(offset.length());
+        if distance > radius {
+            continue;
+        }
+        let dir = if distance > 0.001 {
+            offset / distance as f32
+        } else {
+            Vector3::UP
+        };
+        body.apply_central_impulse(dir * (force * (1.0 - distance / radius)) as f32);
+    }
+}
+
+fn broken(damage: &mut Obj, prop: &Obj, by: &StringName) {
+    let id = prop.get("instance_id").to::<i64>();
+    let at = if PROP.own(prop) & 2 != 0 {
+        prop.clone().call("position", &[]).to()
+    } else {
+        prop.get("node")
+            .try_to::<Gd<Node3D>>()
+            .ok()
+            .map_or(Vector3::ZERO, |n| n.get_global_position())
+    };
+    damage.emit_signal("broken", vslice![prop, at, by]);
+    let Some(mut spawner) = obj(damage, "_spawner") else {
+        return;
+    };
+    if let Some(def) = obj(prop, "def") {
+        let radius = num(&def, "explode_radius");
+        if radius > 0.0 {
+            let amount = num(&def, "explode_damage");
+            let force = num(&def, "explode_force");
+            damage.emit_signal("exploded", vslice![at, radius, amount, force, by]);
+            if DAMAGE.own(damage) & 32 != 0 {
+                damage.call("_shove_nearby", vslice![prop, at, radius, force]);
+            } else {
+                shove(&mut spawner, id, at, radius, force)
+            }
+        }
+    }
+    damage.get("_health").to::<AnyDictionary>().remove(id);
+    let reason = StringName::from("broken");
+    if SPAWNER.own(&spawner) & 8 != 0 {
+        spawner.call("remove", vslice![id, reason]);
+    } else {
+        remove(&mut spawner, id, reason);
+    }
+}
+
+fn finish(damage: &mut Obj, prop: &Obj, by: &StringName) {
+    if DAMAGE.own(damage) & 16 != 0 {
+        damage.call("_break", vslice![prop, by]);
+    } else {
+        broken(damage, prop, by)
+    }
+}
+
+pub(crate) fn impact(damage: &mut Obj, id: i64, speed: Option<f64>, by: &StringName) -> bool {
+    let own = DAMAGE.own(damage);
+    let hook = if speed.is_some() { 1 } else { 2 };
+    if !DAMAGE.extends(damage) || own & hook != 0 {
+        return if let Some(speed) = speed {
+            damage.call("impact", vslice![id, speed, by]).booleanize()
+        } else {
+            damage
+                .call("break_now", vslice![id, by])
+                .try_to::<Obj>()
+                .is_ok_and(|result| result.get("ok").booleanize())
+        };
+    }
+    let Some(prop) = target(damage, id, by) else {
+        return false;
+    };
+    if let Some(speed) = speed {
+        let Some(def) = obj(&prop, "def") else {
+            return false;
+        };
+        let threshold = num(&def, "break_impact_speed");
+        if threshold <= 0.0 || speed < threshold {
+            return false;
+        }
+    } else if !damage.get("_health").to::<AnyDictionary>().contains_key(id) {
+        return false;
+    }
+    finish(damage, &prop, by);
+    true
+}
+
+pub(crate) fn hurt(damage: &mut Obj, id: i64, amount: f64, by: &StringName) -> bool {
+    if !DAMAGE.extends(damage) || DAMAGE.own(damage) & 12 != 0 {
+        if !damage.call("is_breakable", vslice![id]).booleanize() {
+            return false;
+        }
+        return damage
+            .call("hurt", vslice![id, amount, by])
+            .try_to::<Obj>()
+            .is_ok_and(|result| {
+                result.get("ok").booleanize() && num(&result, "value").abs() < 0.00001
+            });
+    }
+    if amount <= 0.0 {
+        return false;
+    }
+    let Some(prop) = target(damage, id, by) else {
+        return false;
+    };
+    let mut health = damage.get("_health").to::<VarDictionary>();
+    let Some(old) = health.get(id) else {
+        return false;
+    };
+    let left = (old.to::<f64>() - amount).max(0.0);
+    health.set(id, left);
+    if left > 0.0 {
+        damage.emit_signal("damaged", vslice![prop, amount, left, by]);
+    } else {
+        finish(damage, &prop, by);
+    }
+    left < 0.00001
+}
+
+#[godot_api]
+impl GSSimPropsRuntime {
+    #[func]
+    fn rebuild(&self, mut cache: Obj, props: AnyDictionary) {
+        rebuild(&mut cache, props)
+    }
+    #[func]
+    fn remove_prop(&self, mut spawner: Obj, id: i64, reason: StringName) -> bool {
+        remove(&mut spawner, id, reason)
+    }
+    #[func]
+    fn impact(&self, mut damage: Obj, id: i64, speed: f64, by: StringName) -> bool {
+        impact(&mut damage, id, Some(speed), &by)
+    }
+    #[func]
+    fn break_prop(&self, mut damage: Obj, prop: Obj, by: StringName) {
+        broken(&mut damage, &prop, &by)
+    }
+}

@@ -312,36 +312,7 @@ impl GSSimBusPilot {
         else {
             return;
         };
-        #[cfg(all(
-            feature = "buses",
-            feature = "vehicle",
-            feature = "playlot",
-            feature = "motor",
-            feature = "volumes",
-            feature = "events",
-            feature = "players",
-            feature = "weapon",
-            feature = "present",
-            feature = "killview",
-            feature = "hull_view",
-            feature = "rank"
-        ))]
-        let live = super::hazards::live(&mut props);
-        #[cfg(not(all(
-            feature = "buses",
-            feature = "vehicle",
-            feature = "playlot",
-            feature = "motor",
-            feature = "volumes",
-            feature = "events",
-            feature = "players",
-            feature = "weapon",
-            feature = "present",
-            feature = "killview",
-            feature = "hull_view",
-            feature = "rank"
-        )))]
-        let live = props.call(&k.live_props, &[]);
+        let live = crate::gs_props::live(&mut props);
         if is_same(&live, &self.live) {
             return;
         }

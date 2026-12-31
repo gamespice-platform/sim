@@ -701,3 +701,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 696 | Run template frames and networking in Rust and share native hull sampling with Deathrun. |
 | 697 | Move weapon equip stages and glove texture sampling to Rust. |
 | 698 | Move shared game module, client and solo server callbacks into Rust. |
+| 699 | Run prop lifetime, breakage, hammer impacts and live lists natively. |
