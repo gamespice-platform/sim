@@ -326,7 +326,7 @@ pub(crate) fn named(map: &mut Obj, name: &GString) -> Option<Gd<Node3D>> {
         .ok()
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzTick {
     #[func]
     fn map_start(mut map: Obj, side: GString, seat: i64) -> VarArray {

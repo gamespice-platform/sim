@@ -1,6 +1,7 @@
 //! Fatal Contact's use key and spectator prompt. The ray and the press agree
 //! on the Source side even when Day of Defeat swaps red and blue.
 
+use crate::map_io::GSSimMapIo;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
@@ -191,7 +192,7 @@ pub(crate) fn near(fc: &Obj, id: i64, node: &Obj) -> bool {
 }
 
 #[godot_api(secondary)]
-impl crate::map_io::GSSimMapIo {
+impl GSSimMapIo {
     #[func]
     fn fc_aim(&self, fc: Obj, from: Vector3, dir: Vector3, id: i64) -> VarDictionary {
         aimed(&fc, from, dir, id)

@@ -286,7 +286,7 @@ fn brute(client: &mut Obj, kind: &StringName, appeared: bool) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
     fn zombie_enter(

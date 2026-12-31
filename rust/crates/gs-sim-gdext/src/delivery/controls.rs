@@ -1,4 +1,5 @@
 //! Local action dispatch and the shared client/server use path.
+use nodes::GSSimDeliveryClientNode;
 use super::{
     frame,
     game::{dict, int},
@@ -221,8 +222,8 @@ pub(super) fn flash(client: &mut Obj, me: &Option<Obj>) {
         switch(client, true);
     }
 }
-#[godot_api]
-impl nodes::GSSimDeliveryClientNode {
+#[godot_api(secondary)]
+impl GSSimDeliveryClientNode {
     #[func(gd_self)]
     fn client_action(this: Gd<Self>, action: GString, args: VarDictionary) {
         act(&mut this.upcast(), &action.to_string(), args);

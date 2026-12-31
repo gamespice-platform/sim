@@ -16,12 +16,12 @@ thread_local! { static KEYS: Keys = Keys::default(); }
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimRideBook {
+pub struct GSSimBotRideBook {
     base: Base<RefCounted>,
 }
 
 #[godot_api]
-impl GSSimRideBook {
+impl GSSimBotRideBook {
     #[func(gd_self)]
     fn recorded_count(this: Gd<Self>, key: GString) -> i64 {
         let book = this.upcast::<Object>();

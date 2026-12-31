@@ -362,7 +362,7 @@ pub(super) fn physics(client: &mut Obj, delta: f64) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimDeliveryTick {
     #[func]
     fn client_input(mut client: Obj, delta: f64) {

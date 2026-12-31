@@ -88,7 +88,7 @@ fn hud(client: &Obj, state: &VarDictionary) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
     fn local_carry(id: StringName, client: Obj) {

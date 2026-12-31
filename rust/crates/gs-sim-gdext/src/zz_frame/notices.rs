@@ -134,7 +134,7 @@ fn killer(client: &Obj, by: &StringName) -> (i64, StringName) {
     (0, by.clone())
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
     fn notice_death(

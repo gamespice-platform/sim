@@ -195,7 +195,7 @@ pub(super) fn bind(host: &mut Obj, mut source: Obj, link: bool) {
     }
     connect(host, &mut source, "replicated_cvar_changed", "_on_cvar");
 }
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimGameFrameNode {
     #[func(gd_self)]
     fn _on_cvar(this: Gd<Self>, name: GString, value: GString) {

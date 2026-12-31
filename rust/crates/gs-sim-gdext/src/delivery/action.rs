@@ -1,4 +1,5 @@
 //! The garage, use key and reliable requests all enter these same world rules.
+use super::nodes::GSSimDeliveryNode;
 use super::{
     choice,
     game::{dict, int},
@@ -274,8 +275,8 @@ pub(crate) fn act(game: &mut Obj, key: &StringName, mut args: VarDictionary) -> 
         _ => failure("invalid", &format!("Nothing called '{action}'.")),
     }
 }
-#[godot_api]
-impl super::nodes::GSSimDeliveryNode {
+#[godot_api(secondary)]
+impl GSSimDeliveryNode {
     #[func(gd_self)]
     fn reset_trip(this: Gd<Self>, mut trip: Obj, hold: f64) {
         reset(&mut trip, hold);

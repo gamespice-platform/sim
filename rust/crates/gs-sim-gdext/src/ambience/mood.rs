@@ -1,4 +1,5 @@
 //! Mood transitions and timed one-shots use the same clock and random stream as the layer.
+use crate::audio_nodes::GSSimAmbienceNode;
 use super::*;
 use crate::audio_nodes::{play, playing};
 use crate::game_frame::{float, obj};
@@ -470,8 +471,8 @@ pub(super) fn choose(native: &GSSimAmbience, layer: &mut Obj, manager: &Gd<Node>
         bed_start(layer, &want, time);
     }
 }
-#[godot_api]
-impl crate::audio_nodes::GSSimAmbienceNode {
+#[godot_api(secondary)]
+impl GSSimAmbienceNode {
     #[func(gd_self)]
     fn _choose(this: Gd<Self>) {
         let mut layer = this.upcast::<Object>();

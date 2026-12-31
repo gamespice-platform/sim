@@ -1,5 +1,6 @@
 //! `AwWeaponRig._record_use`: a use counted, announced and shown on the gun in the hands, once per shot or strike.
 
+use super::rig_hooks::GSSimRigHooks;
 use super::view_shot::{self, Seat};
 use super::world_shot;
 use crate::held_slot;
@@ -344,7 +345,7 @@ pub(crate) fn replay(screen: &Gd<Object>, id: StringName, outcome: Gd<Object>, c
     });
 }
 #[godot_api(secondary)]
-impl super::rig_hooks::GSSimRigHooks {
+impl GSSimRigHooks {
     #[func]
     fn replay_shot(screen: Gd<Object>, id: StringName, outcome: Gd<Object>, cam: Gd<Camera3D>) {
         replay(&screen, id, outcome, cam)

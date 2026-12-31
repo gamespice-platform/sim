@@ -80,7 +80,7 @@ impl INode for GSSimNetManagerNode {
     }
 }
 
-#[godot_api(secondary)]
+#[godot_api]
 impl GSSimNetManagerNode {
     #[func]
     fn get_send_fn(&self) -> Callable {

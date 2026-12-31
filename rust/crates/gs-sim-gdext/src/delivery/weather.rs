@@ -140,7 +140,7 @@ pub(super) fn refresh(game: &mut Obj, force: bool) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimDeliveryTick {
     #[func]
     fn refresh_weather(mut game: Obj, force: bool) {

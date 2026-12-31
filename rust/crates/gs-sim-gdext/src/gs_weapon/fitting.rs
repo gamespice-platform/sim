@@ -1,4 +1,5 @@
 //! Attachment wire order and the definition a weapon keeps after a refit.
+use super::arsenal::GSSimArsenalTurn;
 use super::inventory;
 mod choices;
 use crate::stock::Stock;
@@ -519,7 +520,7 @@ pub(crate) fn apply_saved(arsenal: &mut Obj, saved: &VarDictionary) -> i64 {
 }
 
 #[godot_api(secondary)]
-impl super::arsenal::GSSimArsenalTurn {
+impl GSSimArsenalTurn {
     #[func]
     fn apply_saved_fittings(mut arsenal: Option<Obj>, saved: VarDictionary) -> i64 {
         arsenal

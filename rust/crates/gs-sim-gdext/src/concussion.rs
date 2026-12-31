@@ -1,5 +1,7 @@
 //! `GSSimConcussion`: the local player's shake from a blast close by, stepped once a frame while it lasts.
 
+#[cfg(feature = "figure")]
+use crate::fc_client::views::GSSimFcHurtSwayNode;
 use godot::prelude::*;
 use gs_sim_present::concussion::{self, Concussion};
 
@@ -112,7 +114,7 @@ impl GSSimConcussion {
 }
 #[cfg(feature = "figure")]
 #[godot_api(secondary)]
-impl crate::fc_client::views::GSSimFcHurtSwayNode {
+impl GSSimFcHurtSwayNode {
     #[func(gd_self)]
     fn concuss(this: Gd<Self>, at: Vector3, mask: i64) -> f64 {
         let mut node = this.upcast::<Node>();

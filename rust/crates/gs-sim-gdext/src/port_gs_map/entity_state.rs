@@ -1,5 +1,6 @@
 //! A map entity takes a state key from the authority and shows it: no logic runs, nothing is fired.
 
+use crate::map_io::GSSimMapIo;
 use godot::builtin::{AnyArray, Basis, Quaternion};
 use godot::classes::{Node, Node3D};
 use godot::prelude::*;
@@ -244,7 +245,7 @@ fn show(model: Option<Gd<Node>>, on: bool, firm: bool) {
 }
 
 #[godot_api(secondary)]
-impl crate::map_io::GSSimMapIo {
+impl GSSimMapIo {
     /// Makes the entities of the map's records, in order.
     #[func]
     fn make_entities(&self, mut io: Obj, records: AnyArray) {

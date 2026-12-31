@@ -333,7 +333,7 @@ pub(crate) fn take(loot: &mut Obj, id: i64, player: &mut Obj) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzTick {
     #[func]
     fn take_loot(mut loot: Obj, id: i64, mut player: Obj) {

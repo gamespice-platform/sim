@@ -1,6 +1,7 @@
 //! Crew steps. A roster owns the carry while batched, and the controller's
 //! simulated signal owns it when a custom hull view or the load gate takes over.
 
+use crate::copter::GSSimCopter;
 use super::game::{GAME, Obj, flag, int, players, sim};
 use crate::game_frame::obj;
 use crate::roster_step::GSSimRosterStep;
@@ -385,7 +386,7 @@ pub(super) fn run(game: &mut Obj, delta: f64, covered: bool) {
 }
 
 #[godot_api(secondary)]
-impl crate::copter::GSSimCopter {
+impl GSSimCopter {
     #[func]
     fn before_player(player: Obj, delta: f64) -> bool {
         before(&player, delta)

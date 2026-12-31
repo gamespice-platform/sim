@@ -203,7 +203,7 @@ pub(crate) fn action(boxes: &mut Obj, game: &mut Obj, action: &VarDictionary, ct
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzTurrets {
     #[func]
     fn place(mut turrets: Obj, player: Obj, params: VarDictionary) -> VarDictionary {

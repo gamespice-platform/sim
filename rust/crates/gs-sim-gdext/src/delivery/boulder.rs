@@ -133,7 +133,7 @@ pub(super) fn drop(game: &mut Obj, route: &Variant, road: &mut Obj, site: &Varia
     game.emit_signal("boulder_dropped", vslice![route, at]);
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimDeliveryTick {
     #[func]
     fn drop_boulder(

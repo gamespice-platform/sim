@@ -371,7 +371,7 @@ fn own(owner: &mut Obj, node: &Obj, input: &Variant, param: &Variant, actor: &Va
     true
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzMechanics {
     #[func]
     fn own_input(

@@ -1,4 +1,5 @@
 //! Start a swing or launch a throw from the hand's current pose.
+use super::rig_hooks::GSSimRigHooks;
 use crate::stock::Stock;
 use godot::prelude::*;
 type Obj = Gd<Object>;
@@ -183,7 +184,7 @@ fn throw_stock(pose: &mut Obj) {
 }
 
 #[godot_api(secondary)]
-impl super::rig_hooks::GSSimRigHooks {
+impl GSSimRigHooks {
     #[func]
     fn swing_action(mut pose: Obj) {
         swing_stock(&mut pose)

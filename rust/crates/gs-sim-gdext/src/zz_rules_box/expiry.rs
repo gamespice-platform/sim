@@ -1,5 +1,6 @@
 //! Remove all expired effects before notifying any handler. A second
 //! invulnerability effect can still be active when the first one ends.
+use super::GSSimZzBoxRules;
 use super::{Obj, Stock};
 use crate::{
     zz_asks,
@@ -267,7 +268,7 @@ pub(crate) fn round(boxes: &mut Obj) {
 }
 
 #[godot_api(secondary)]
-impl super::GSSimZzBoxRules {
+impl GSSimZzBoxRules {
     #[func]
     fn end_effects(mut boxes: Obj, gone: VarArray) {
         end(&mut boxes, gone)

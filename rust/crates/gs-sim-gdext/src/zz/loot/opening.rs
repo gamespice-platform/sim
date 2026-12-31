@@ -303,7 +303,7 @@ fn run(boxes: &mut Obj, actions: &VarArray, ctx: &VarDictionary) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzTick {
     #[func]
     fn open_box(mut boxes: Obj, id: StringName, player: Obj, at: Vector3, bonus: bool) {

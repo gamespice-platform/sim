@@ -1,4 +1,5 @@
 //! Fit the hand around the weapon's measured handle and the grenade's curved body.
+use super::GSSimViewFollow;
 use super::{dict, float, object};
 use crate::stock::Stock;
 use godot::classes::{Geometry2D, Node3D};
@@ -217,7 +218,7 @@ pub(super) fn fit(curl: &Obj, rig: &Obj, kind: &StringName, radius: f64) -> Opti
     Some(twin)
 }
 #[godot_api(secondary)]
-impl super::GSSimViewFollow {
+impl GSSimViewFollow {
     /// `AwViewModelCore.art_hand_grip`.
     #[func]
     fn grip_art(model: Obj) -> VarDictionary {

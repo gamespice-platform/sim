@@ -1,4 +1,5 @@
 //! HUD control point and flag status. Read the mirrored objective state directly.
+use crate::hud_piece::GSSimHudPiece;
 use super::*;
 use godot::classes::{ColorRect, Label, Label3D, Script, ShaderMaterial};
 static POINTS: Stock = Stock::new(
@@ -334,8 +335,8 @@ pub(super) fn follow(game: &Obj, items: &[Obj]) {
             .set_shader_parameter("tint", &colour.to_variant());
     }
 }
-#[godot_api]
-impl crate::hud_piece::GSSimHudPiece {
+#[godot_api(secondary)]
+impl GSSimHudPiece {
     #[func(gd_self)]
     fn _show_rows(this: Gd<Self>) {
         paint_points(&mut this.upcast());

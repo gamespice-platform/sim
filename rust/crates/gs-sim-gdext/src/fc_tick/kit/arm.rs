@@ -1,5 +1,6 @@
 //! The mode may replace a player's kit with the gun at their score, a
 //! fixed list, or one seeded pick. Stock catalogues use text order for tags.
+use who::GSSimFcWho;
 use super::{Obj, empty, flag, hold, inventory, obj, whole};
 use crate::fc_tick::{global, path, roles, thrown_slot, who};
 use crate::stock::Stock;
@@ -244,7 +245,7 @@ pub(in crate::fc_tick) fn gun_game(game: &mut Obj, damage: &Obj, killer: &mut Ob
 }
 
 #[godot_api(secondary)]
-impl who::GSSimFcWho {
+impl GSSimFcWho {
     #[func]
     fn arm_for_mode(mut game: Obj, player: Option<Obj>) {
         if let Some(mut player) = player {

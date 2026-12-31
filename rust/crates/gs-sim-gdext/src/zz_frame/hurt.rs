@@ -178,7 +178,7 @@ fn splash(hud: &Obj, amount: f64) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
     fn blood_hit(mut layer: Gd<CanvasLayer>, amount: f64) {

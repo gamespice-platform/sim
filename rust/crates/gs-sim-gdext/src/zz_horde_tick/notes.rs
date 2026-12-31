@@ -1,5 +1,6 @@
 //! Poll the mesh and annotation jobs, land each once, and mark the graph
 //! with the current brute's dimensions before building the plan.
+use super::GSSimZzHordeTick;
 use super::{Obj, Stock, flag, int, obj, zz_asks};
 use godot::prelude::*;
 
@@ -170,7 +171,7 @@ pub(super) fn narrow(horde: &mut Obj, budget: i64) -> bool {
 }
 
 #[godot_api(secondary)]
-impl super::GSSimZzHordeTick {
+impl GSSimZzHordeTick {
     #[func]
     fn mark_narrow(mut horde: Obj, budget: i64) -> bool {
         narrow(&mut horde, budget)

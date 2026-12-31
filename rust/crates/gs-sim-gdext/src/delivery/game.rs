@@ -286,7 +286,7 @@ fn event(game: &mut Obj, row: &VarArray) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimDeliveryTick {
     #[cfg(feature = "vehicle")]
     #[func]

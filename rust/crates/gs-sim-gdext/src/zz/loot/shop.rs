@@ -665,7 +665,7 @@ pub(crate) fn buy(shop: &mut Obj, player: &mut Obj, id: &GString) -> bool {
     true
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzTick {
     #[func]
     fn shop_items(mut shop: Obj) -> VarArray {

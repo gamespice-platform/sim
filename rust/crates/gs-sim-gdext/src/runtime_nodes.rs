@@ -11,6 +11,10 @@ pub struct GSSimWeaponDropsNode {
 
 #[cfg(feature = "weapon")]
 #[godot_api]
+impl GSSimWeaponDropsNode {}
+
+#[cfg(feature = "weapon")]
+#[godot_api]
 impl INode3D for GSSimWeaponDropsNode {
     fn physics_process(&mut self, delta: f64) {
         let node = self.to_gd().upcast::<Node3D>();
@@ -62,6 +66,10 @@ impl IMeshInstance3D for GSSimWeaponTracersNode {
 pub struct GSSimWeaponKnivesNode {
     base: Base<Node3D>,
 }
+
+#[cfg(all(feature = "weapon", feature = "present"))]
+#[godot_api]
+impl GSSimWeaponKnivesNode {}
 
 #[cfg(all(feature = "weapon", feature = "present"))]
 #[godot_api]

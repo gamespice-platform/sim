@@ -1,5 +1,6 @@
 //! Vertical sight and hand probes. A spatial grid keeps each ray's candidate triangles in mesh order.
 pub(crate) mod job;
+use super::rig_hooks::GSSimRigHooks;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::{ArrayMesh, Material, MeshInstance3D};
 use godot::prelude::*;
@@ -273,7 +274,7 @@ pub(super) fn spans(
     out
 }
 #[godot_api(secondary)]
-impl super::rig_hooks::GSSimRigHooks {
+impl GSSimRigHooks {
     #[func]
     fn iron_measure(weapon: Gd<Node>, space: Model, forward: Vector3) -> VarDictionary {
         Grid::new(gather(weapon, &space), forward)

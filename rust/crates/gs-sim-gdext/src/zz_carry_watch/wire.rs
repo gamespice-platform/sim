@@ -156,7 +156,7 @@ pub(crate) fn drop_overweight(game: &mut Obj, player: &Obj, id: &StringName) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzCarryWatch {
     #[func]
     fn dirty(mut player: Obj) {

@@ -1,5 +1,6 @@
 //! Catalogue selection, fitting validation and mutually exclusive mounts.
 //! The wire layout and the visible choices share the same order.
+use super::super::arsenal::GSSimArsenalTurn;
 use super::{CATALOGUE, Obj, duplicate, fits, layout};
 use godot::classes::Script;
 use godot::prelude::*;
@@ -186,7 +187,7 @@ pub(crate) fn toggle(
 }
 
 #[godot_api(secondary)]
-impl super::super::arsenal::GSSimArsenalTurn {
+impl GSSimArsenalTurn {
     #[func]
     fn attachment_choices(mut cat: Obj, def: Obj) -> VarDictionary {
         choices(&mut cat, &def)

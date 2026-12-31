@@ -1,6 +1,7 @@
 //! A change of ambience. Store the new listener first, then fire OnPlay and
 //! resolve the proxy's own numbered positions for the sound event.
 
+use crate::map_volumes::GSSimMapVolumes;
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
@@ -96,7 +97,7 @@ pub(crate) fn hear(owner: &mut Obj, info: &AnyDictionary, best: Option<Obj>) {
 }
 
 #[godot_api(secondary)]
-impl crate::map_volumes::GSSimMapVolumes {
+impl GSSimMapVolumes {
     #[func]
     fn sound_name(mut io: Obj, node: Obj) -> GString {
         name(&mut io, &node)

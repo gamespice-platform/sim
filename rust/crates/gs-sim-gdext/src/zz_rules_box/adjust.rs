@@ -238,7 +238,7 @@ pub(crate) fn dispatch(callback: &Callable, damage: &mut Obj) -> bool {
     true
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzBoxRules {
     #[func]
     fn adjust_damage(mut game: Obj, mut damage: Obj) {

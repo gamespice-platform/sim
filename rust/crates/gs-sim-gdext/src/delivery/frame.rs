@@ -584,7 +584,7 @@ pub(super) fn present(client: &mut Obj, delta: f64) {
     effects(client, &mut camera, delta);
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimDeliveryTick {
     #[func]
     fn client_frame(mut client: Obj, delta: f64) {

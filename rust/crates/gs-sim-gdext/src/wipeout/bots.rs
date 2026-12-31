@@ -2,6 +2,7 @@
 //! On a tick the racing profile is refreshed at its own interval and any
 //! remaining walkers are handed to the map's navigation.
 
+use super::watch::GSSimWipeoutWatch;
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
@@ -290,7 +291,7 @@ pub(super) fn sent(game: &Obj, player: &Obj, at: Vector3) {
 }
 
 #[godot_api(secondary)]
-impl super::watch::GSSimWipeoutWatch {
+impl GSSimWipeoutWatch {
     #[func]
     fn game_bots(mut game: Obj) {
         drive(&mut game);

@@ -588,7 +588,7 @@ impl INode for GSSimZzNetworkNode {
     }
 }
 
-#[godot_api(secondary)]
+#[godot_api]
 impl GSSimZzNetworkNode {
     #[func(gd_self)]
     fn server_tick(this: Gd<Self>, tick: i64) {

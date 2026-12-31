@@ -288,14 +288,14 @@ impl GSSimTrailClient {
         }
     }
 }
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimTrailNode {
     #[func(gd_self)]
     fn set_trail(this: Gd<Self>, def: Option<Obj>) {
         set(&mut this.upcast(), def, false);
     }
 }
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimTrail2DNode {
     #[func(gd_self)]
     fn set_trail(this: Gd<Self>, def: Option<Obj>) {

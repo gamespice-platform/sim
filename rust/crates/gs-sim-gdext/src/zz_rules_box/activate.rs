@@ -643,7 +643,7 @@ pub(crate) fn activate(
     first
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzTick {
     #[func]
     fn find_effect(mut boxes: Obj, effect: StringName, who: StringName) -> VarDictionary {

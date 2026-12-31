@@ -612,7 +612,7 @@ pub(crate) fn client_tick(bridge: &mut Obj, tick: i64, command: Option<Obj>) {
     );
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimDeliveryTick {
     #[func]
     fn send_trip(mut bridge: Obj, key: StringName) {

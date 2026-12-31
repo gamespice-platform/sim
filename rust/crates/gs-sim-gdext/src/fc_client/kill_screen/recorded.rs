@@ -381,6 +381,9 @@ fn outcome(
 pub struct GSSimFcKillViewNode {
     base: Base<CanvasLayer>,
 }
+
+#[godot_api]
+impl GSSimFcKillViewNode {}
 #[godot_api]
 impl ICanvasLayer for GSSimFcKillViewNode {
     fn process(&mut self, _delta: f64) {

@@ -1,4 +1,5 @@
 //! Match countdown, score plates and the team's current flag.
+use crate::hud_widgets::GSSimHudNode;
 use super::*;
 use godot::classes::Engine;
 static SLOW: Stock = Stock::new(
@@ -344,8 +345,8 @@ fn present(hud: &mut Obj, only_scores: bool) {
     crate::game_hud::label(hud, "carry_label", &carried);
     show(hud, "carry_label", !carried.is_empty());
 }
-#[godot_api]
-impl crate::hud_widgets::GSSimHudNode {
+#[godot_api(secondary)]
+impl GSSimHudNode {
     #[func(gd_self)]
     fn _present_slow(this: Gd<Self>) {
         let mut hud = this.upcast::<Object>();

@@ -1,5 +1,13 @@
 //! The local HUD clock, health cues and screen overlays.
 use super::object;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon"
+))]
+use crate::zz_frame::GSSimZzFrame;
 mod plate;
 mod title;
 mod weapon;
@@ -481,8 +489,8 @@ fn clock(hud: &mut Obj, game: &Obj, force: bool) {
     feature = "events",
     feature = "weapon"
 ))]
-#[godot_api]
-impl crate::zz_frame::GSSimZzFrame {
+#[godot_api(secondary)]
+impl GSSimZzFrame {
     #[func]
     fn hud_effects(mut hud: Obj, since: f64) {
         effect_lines(&mut hud, since);

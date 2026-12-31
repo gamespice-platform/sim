@@ -1,5 +1,6 @@
 //! Main-thread slices for the map graph, the pruning worker, warm searches
 //! and choke plans. A worker's data is handed over only after completion.
+use super::GSSimZzHordeTick;
 use super::{Obj, Stock, flag, int, num, obj, rows, zz_asks};
 use godot::{
     classes::{Script, WorkerThreadPool},
@@ -309,7 +310,7 @@ pub(super) fn plan(horde: &mut Obj) {
 }
 
 #[godot_api(secondary)]
-impl super::GSSimZzHordeTick {
+impl GSSimZzHordeTick {
     #[func]
     fn poll_nav(mut horde: Obj) {
         poll(&mut horde);

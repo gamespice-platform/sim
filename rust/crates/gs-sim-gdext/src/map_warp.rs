@@ -2,6 +2,7 @@
 //! and smoothing in a single operation. A borrowed roster row is invalidated
 //! before another tick can read its old coordinates.
 
+use crate::motor::GSSimFpsBody;
 use crate::stock::Stock;
 use godot::prelude::*;
 
@@ -225,7 +226,7 @@ pub(crate) fn landing(player: &mut Obj, at: Vector3, yaw: f64) {
 }
 
 #[godot_api(secondary)]
-impl crate::motor::GSSimFpsBody {
+impl GSSimFpsBody {
     #[func]
     fn teleport_controller(mut controller: Obj, at: Vector3, yaw: f64, pitch: f64) {
         stock(&mut controller, at, yaw, pitch);

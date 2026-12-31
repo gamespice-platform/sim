@@ -113,7 +113,7 @@ pub(crate) fn equip(game: &mut Obj, player: &mut Obj, fresh: bool) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzTick {
     #[func]
     fn equip_player(mut game: Obj, mut player: Obj, fresh: bool) {

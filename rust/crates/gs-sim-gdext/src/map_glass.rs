@@ -1,6 +1,7 @@
 //! A pane may belong to a breakable entity or have its own health. Both paths
 //! hide its visual and keep the collision layers needed for a later repair.
 
+use crate::map_io::GSSimMapIo;
 use godot::classes::{
     AudioStream, AudioStreamPlayer, AudioStreamPlayer3D, CpuParticles3D, Material, QuadMesh,
     cpu_particles_3d::Parameter,
@@ -265,7 +266,7 @@ pub(crate) fn bullet(body: &Gd<Node>, amount: f64, point: Vector3, attacker: i64
 }
 
 #[godot_api(secondary)]
-impl crate::map_io::GSSimMapIo {
+impl GSSimMapIo {
     #[func]
     fn glass_hurt(
         mut pane: Gd<Node3D>,

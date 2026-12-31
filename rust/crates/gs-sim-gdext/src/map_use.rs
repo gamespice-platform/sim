@@ -1,6 +1,7 @@
 //! The map's use key. Aim and press share the entity lookup and the same state
 //! predicate, including a second ray behind a static copy of a moving brush.
 
+use crate::map_io::GSSimMapIo;
 use godot::builtin::AnyArray;
 use godot::classes::{CollisionObject3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
@@ -433,7 +434,7 @@ fn release_stock(rules: &Obj, user: Variant) {
 }
 
 #[godot_api(secondary)]
-impl crate::map_io::GSSimMapIo {
+impl GSSimMapIo {
     #[func]
     fn aim_use(
         &self,

@@ -1,4 +1,5 @@
 //! What a timer does when a turn crosses a line: starts, splits, finishes, stops and requests to the host.
+use super::turn::GSSimTimerStateHost;
 use super::turn::{RUN, TIMER, active, flag, set, take_back, whole};
 use crate::game_frame::{float, num, obj};
 use godot::builtin::{AnyArray, AnyDictionary};
@@ -381,7 +382,7 @@ pub(super) fn request_effects(timer: &mut Obj) {
 }
 
 #[godot_api(secondary)]
-impl super::turn::GSSimTimerStateHost {
+impl GSSimTimerStateHost {
     /// Abandons any run in progress. Idempotent.
     #[func(gd_self)]
     fn stop(this: Gd<Self>, #[opt(default = "reset")] reason: StringName) {

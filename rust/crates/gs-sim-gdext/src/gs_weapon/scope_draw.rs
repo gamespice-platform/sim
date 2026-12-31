@@ -1,5 +1,6 @@
 //! Shared scope artwork. The lens and the thermal effect use the same projected
 //! ocular, including the camera-to-canvas conversion on a stretched viewport.
+use crate::runtime_nodes::GSSimWeaponScopeNode;
 use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;
@@ -426,8 +427,8 @@ pub(crate) fn draw(p: &mut Overlay) {
     reticle(p, centre, r, unit, fade, arena);
 }
 
-#[godot_api]
-impl crate::runtime_nodes::GSSimWeaponScopeNode {
+#[godot_api(secondary)]
+impl GSSimWeaponScopeNode {
     #[func(gd_self)]
     fn glass_circle(this: Gd<Self>) -> Vector3 {
         stock_circle(&this.upcast())

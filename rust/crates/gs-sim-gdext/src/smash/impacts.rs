@@ -405,7 +405,7 @@ impl GSSimCopter {
             damage.connect("broken", &this.callable("prop_broken").bindv(&bound));
         }
         if let Some(mut props) = obj(&game, "props") {
-            props.connect("removed", &this.callable("prop_removed").bindv(&bound));
+            props.connect("removed", &this.callable("impact_prop_removed").bindv(&bound));
         }
         if let Some(mut field) = obj(&game, "platforms") {
             field.connect(
@@ -416,7 +416,7 @@ impl GSSimCopter {
         }
     }
     #[func]
-    fn prop_removed(&self, prop: Obj, _reason: StringName, game: Obj) {
+    fn impact_prop_removed(&self, prop: Obj, _reason: StringName, game: Obj) {
         let id = int(&prop, "instance_id");
         game.get("_prop_velocity")
             .to::<godot::builtin::AnyDictionary>()

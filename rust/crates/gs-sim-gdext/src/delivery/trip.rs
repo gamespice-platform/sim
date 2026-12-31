@@ -326,7 +326,7 @@ pub(super) fn put_at(game: &mut Obj, driver: &Obj, stage: i64) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimDeliveryTick {
     #[func]
     fn pay_now(mut trip: Obj, config: Obj) -> i64 {

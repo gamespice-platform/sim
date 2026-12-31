@@ -430,7 +430,7 @@ fn keeps(
             < cap
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzTicks {
     #[func]
     fn spawned(

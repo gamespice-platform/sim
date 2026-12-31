@@ -390,7 +390,7 @@ pub(super) fn land(
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZombieHazards {
     #[func]
     fn lure_at(mut horde: Obj, at: Vector3, seconds: f64, radius: f64) {

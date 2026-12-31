@@ -1,5 +1,6 @@
 //! Input edges for the Deathrun client. Touch goes to the sampler before GUI handling,
 //! while a spectator's tap or click steps exactly once, ignoring the emulated mouse press.
+use super::draw::GSSimDeathrunDraw;
 use super::{Obj, client};
 use crate::game_frame::obj;
 use crate::net_glue::{flag, whole};
@@ -235,7 +236,7 @@ fn follow(touch: &mut Obj, sampler: Option<Obj>, busy: bool) {
 }
 
 #[godot_api(secondary)]
-impl super::draw::GSSimDeathrunDraw {
+impl GSSimDeathrunDraw {
     /// One frame of `DrTouch`, for a caller with no client around it.
     #[func]
     fn follow_touch(mut touch: Obj, sampler: Option<Obj>, busy: bool) {

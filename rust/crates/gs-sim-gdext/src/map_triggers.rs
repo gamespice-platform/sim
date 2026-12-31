@@ -1,6 +1,7 @@
 //! Trigger inputs and contact edges. The volume sweep has already chosen the
 //! bodies; each entry, departure and repeated output preserves the queue order.
 
+use crate::map_io::GSSimMapIo;
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
@@ -514,7 +515,7 @@ fn volume_edge_stock(io: &mut Obj, node: &mut Obj, info: &Variant, entering: boo
 }
 
 #[godot_api(secondary)]
-impl crate::map_io::GSSimMapIo {
+impl GSSimMapIo {
     #[func]
     fn trigger_input(
         &self,

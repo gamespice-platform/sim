@@ -315,6 +315,9 @@ pub struct GSSimDeliveryNode {
 }
 
 #[godot_api]
+impl GSSimDeliveryNode {}
+
+#[godot_api]
 impl INode3D for GSSimDeliveryNode {
     fn physics_process(&mut self, delta: f64) {
         let host = self.to_gd().upcast::<Object>();

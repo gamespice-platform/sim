@@ -1,6 +1,7 @@
 //! Dated map clocks. Timers, round clocks and beats use the same ordered queue,
 //! with generation numbers invalidating a scheduled input when a clock changes.
 
+use crate::map_io::GSSimMapIo;
 use godot::prelude::*;
 
 use crate::map_entities::{event, output, report};
@@ -448,7 +449,7 @@ pub(crate) fn enabled(io: &mut Obj, node: &mut Obj, on: bool) -> bool {
 }
 
 #[godot_api(secondary)]
-impl crate::map_io::GSSimMapIo {
+impl GSSimMapIo {
     #[func]
     fn timer_input(
         &self,

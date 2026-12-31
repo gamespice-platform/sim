@@ -1,6 +1,7 @@
 //! Fatal Contact takes carries in m/s as a position offset this tick. Only
 //! teleports go through the landing callback: arena pushes stay predicted.
 
+use crate::map_io::GSSimMapIo;
 use godot::prelude::*;
 
 use crate::fc_tick::who;
@@ -87,7 +88,7 @@ pub(crate) fn callback(fc: &Obj, method: &StringName, args: &[Variant]) -> bool 
 }
 
 #[godot_api(secondary)]
-impl crate::map_io::GSSimMapIo {
+impl GSSimMapIo {
     #[func]
     fn fc_carry(&self, fc: Obj, id: i64, speed: Vector3) {
         carry(&fc, id, speed);

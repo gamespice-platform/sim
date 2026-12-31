@@ -1,5 +1,6 @@
 //! Hooks for the shared AI brain. A brain's own damage and death hooks
 //! still run where it supplies them, with its context and body intact.
+use super::leaves::GSSimNpcAiLeaves;
 use crate::{game_frame::obj, stock::Stock};
 use godot::prelude::*;
 type Obj = Gd<Object>;
@@ -176,7 +177,7 @@ pub(crate) fn unbind(brain: &mut Obj) {
 }
 
 #[godot_api(secondary)]
-impl super::leaves::GSSimNpcAiLeaves {
+impl GSSimNpcAiLeaves {
     #[func]
     fn damaged(mut brain: Obj, amount: f64, by: StringName) {
         damaged_ai(&mut brain, amount, &by);

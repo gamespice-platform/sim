@@ -1,6 +1,7 @@
 //! Bomb targets share the map clock. A held key and a lit fuse have independent serial numbers.
 //! A stale queued input must never act on a later charge.
 
+use crate::map_io::GSSimMapIo;
 use godot::classes::GeometryInstance3D;
 use godot::prelude::*;
 
@@ -289,7 +290,7 @@ pub(crate) fn view(node: &Obj) {
 }
 
 #[godot_api(secondary)]
-impl crate::map_io::GSSimMapIo {
+impl GSSimMapIo {
     #[func]
     fn charge_state(&self, node: Obj, team: i64) -> StringName {
         stock_state(&node, team)

@@ -262,7 +262,7 @@ pub(super) fn tick(crates: &mut Obj, game: &mut Obj, delta: f64, epsilon: f64, l
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzTicks {
     #[func]
     fn crate_bomb(

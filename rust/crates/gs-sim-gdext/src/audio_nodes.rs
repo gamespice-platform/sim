@@ -80,6 +80,9 @@ fn charge(system: &str, run: impl FnOnce()) {
 pub struct GSSimAmbienceNode {
     base: Base<Node>,
 }
+
+#[godot_api]
+impl GSSimAmbienceNode {}
 #[godot_api]
 impl INode for GSSimAmbienceNode {
     fn process(&mut self, delta: f64) {

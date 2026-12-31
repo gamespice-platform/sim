@@ -140,6 +140,9 @@ impl GSSimFxGraphics {
 pub struct GSSimFxGraphicsNode {
     base: Base<Node>,
 }
+
+#[godot_api]
+impl GSSimFxGraphicsNode {}
 #[godot_api]
 impl INode for GSSimFxGraphicsNode {
     fn process(&mut self, delta: f64) {

@@ -1,6 +1,7 @@
 //! A shot's first model on the map, what it breaks, and what a moving brush
 //! hears about it. A direct hit and an I/O input share the same damage state.
 
+use crate::map_io::GSSimMapIo;
 use godot::builtin::AnyArray;
 use godot::classes::{
     PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, RigidBody3D, rigid_body_3d::FreezeMode,
@@ -377,7 +378,7 @@ pub(crate) fn stock_effect(io: &mut Obj, name: &str, node: &Obj, on: bool) {
 }
 
 #[godot_api(secondary)]
-impl crate::map_io::GSSimMapIo {
+impl GSSimMapIo {
     #[func]
     fn shoot_map(
         &self,

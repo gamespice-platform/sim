@@ -198,7 +198,7 @@ pub(super) fn take(worker: &mut Gd<Node>) {
     finish(worker, true);
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzPicturesNode {
     #[func]
     fn picture(script: Gd<Script>, id: StringName) -> Option<Gd<ImageTexture>> {

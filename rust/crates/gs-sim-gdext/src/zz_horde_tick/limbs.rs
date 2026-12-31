@@ -238,7 +238,7 @@ fn hit(horde: &mut Obj, shot: &Obj) {
     horde.set("_in_limb_hit", &false.to_variant());
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzHordeTick {
     #[func]
     fn limb_hit(mut horde: Obj, shot: Obj) {

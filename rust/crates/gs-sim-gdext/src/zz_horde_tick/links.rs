@@ -1,5 +1,6 @@
 //! Snap directed jumps to the closest point on the same level, then build
 //! the unfiltered, complete routes from spawn sites to posts.
+use super::GSSimZzHordeTick;
 use super::{Obj, Stock, flag, obj};
 use godot::prelude::*;
 static GRAPH: Stock = Stock::new(
@@ -165,7 +166,7 @@ fn routes(
 }
 
 #[godot_api(secondary)]
-impl super::GSSimZzHordeTick {
+impl GSSimZzHordeTick {
     #[func]
     fn collect_links(notes: Obj) {
         collect(&notes)

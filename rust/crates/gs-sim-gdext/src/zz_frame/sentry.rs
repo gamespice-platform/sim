@@ -38,7 +38,7 @@ fn tracer(view: &mut Obj, from: Vector3, to: Vector3) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
     fn sentry_placed(id: i64, at: Vector3, yaw: f64, seconds: f64, mut view: Obj) {

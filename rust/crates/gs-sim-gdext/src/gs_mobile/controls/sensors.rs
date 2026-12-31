@@ -53,7 +53,7 @@ fn feed(gyro: &mut Obj, value: Vector2, seconds: f64) {
     gyro.set("_pending", &pending.to_variant());
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimMobileControls {
     #[func]
     fn map_rates(beta: f64, gamma: f64, angle: i64) -> Vector2 {

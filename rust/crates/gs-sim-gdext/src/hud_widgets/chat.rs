@@ -1,3 +1,4 @@
+use super::GSSimHudNode;
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
 use godot::classes::{
@@ -421,7 +422,7 @@ fn recall(panel: &mut Panel, entry: &mut Gd<LineEdit>, direction: i64) {
 }
 
 #[godot_api(secondary)]
-impl super::GSSimHudNode {
+impl GSSimHudNode {
     #[func(gd_self)]
     fn _draw_backdrop(this: Gd<Self>) {
         let mut window = this.upcast::<Control>();

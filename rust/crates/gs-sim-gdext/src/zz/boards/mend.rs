@@ -276,7 +276,7 @@ pub(crate) fn repair(game: &mut Obj, index: i64, mut by: Option<Obj>) -> bool {
     true
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzTick {
     #[func]
     fn mend_barricade(mut game: Obj, index: i64, by: Option<Obj>) -> bool {

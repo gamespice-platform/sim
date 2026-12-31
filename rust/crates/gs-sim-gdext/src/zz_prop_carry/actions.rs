@@ -476,7 +476,7 @@ pub(crate) fn begin_use(game: &mut Obj, player: &mut Obj) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzPropCarry {
     #[func]
     fn throw_from_game(mut game: Obj, player: Obj) {

@@ -1,4 +1,5 @@
 //! Server-side ground interactions. Each body keeps its own held and released key state.
+use super::super::GSSimZzRoster;
 use crate::{
     game_frame::obj,
     stock::Stock,
@@ -258,8 +259,8 @@ pub(crate) fn command(layer: &mut Obj, player: &mut Obj, id: &StringName, drop: 
     }
 }
 
-#[godot_api]
-impl super::super::GSSimZzRoster {
+#[godot_api(secondary)]
+impl GSSimZzRoster {
     #[func]
     fn gear(layer: Obj, mut player: Obj, id: StringName, drop: bool) -> bool {
         gear(&layer, &mut player, &id, drop)

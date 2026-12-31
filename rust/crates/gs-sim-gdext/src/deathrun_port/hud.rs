@@ -1,5 +1,6 @@
 //! Round HUD. Trap names and button positions come from the course document. The server
 //! clock and the user's weapon prediction are separate sources of truth.
+use super::draw::GSSimDeathrunDraw;
 use super::Obj;
 use crate::game_frame::{float, num, obj};
 use crate::game_hud::label;
@@ -301,7 +302,7 @@ fn bar(hud: &Obj, doc: &AnyDictionary, player: Option<&Obj>) {
 }
 
 #[godot_api(secondary)]
-impl super::draw::GSSimDeathrunDraw {
+impl GSSimDeathrunDraw {
     /// The crosshair's `alive_source`, asked every frame: whether the player this HUD follows lives.
     #[func]
     fn viewer_alive(hud: Obj) -> bool {

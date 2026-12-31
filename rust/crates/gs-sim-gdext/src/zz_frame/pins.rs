@@ -210,7 +210,7 @@ fn released(client: &mut Obj, session: i64) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
     fn view_pin(

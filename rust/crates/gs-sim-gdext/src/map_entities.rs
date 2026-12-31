@@ -1,6 +1,7 @@
 //! The common input contract of a GSMapEntity and the native event paths.
 //! Only a class's own rules and explicit overrides go back to the game.
 
+use crate::map_io::GSSimMapIo;
 use godot::builtin::AnyArray;
 use godot::classes::CollisionObject3D;
 use godot::prelude::*;
@@ -680,7 +681,7 @@ fn accept_stock(
 }
 
 #[godot_api(secondary)]
-impl crate::map_io::GSSimMapIo {
+impl GSSimMapIo {
     #[func]
     fn accept_entity(
         &self,

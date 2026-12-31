@@ -93,7 +93,7 @@ pub(super) fn traffic(road: &mut Obj, tick: i64, rate: i64, trucks: PackedVector
     road.set("_car_at", &at.to_variant());
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl super::tick::GSSimDeliveryTick {
     #[func]
     fn road_samples(mut road: Obj) -> Variant {

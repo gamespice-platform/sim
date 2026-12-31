@@ -1,6 +1,7 @@
 //! Course time, including a replayed tick's map movers. A draw between
 //! ticks invalidates the last simulated pose, even at the same timestamp.
 
+use super::after::GSSimWipeoutAfter;
 use godot::prelude::*;
 
 use super::map::{child, flag, num};
@@ -168,7 +169,7 @@ pub(crate) fn pose(stage: &mut Obj, tick: i64) {
 }
 
 #[godot_api(secondary)]
-impl super::after::GSSimWipeoutAfter {
+impl GSSimWipeoutAfter {
     #[func]
     fn pose_stage(mut stage: Obj, tick: i64) {
         stock_pose(&mut stage, tick);

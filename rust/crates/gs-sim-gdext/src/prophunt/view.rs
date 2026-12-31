@@ -125,6 +125,9 @@ pub struct GSSimPropDebrisNode {
 }
 
 #[godot_api]
+impl GSSimPropDebrisNode {}
+
+#[godot_api]
 impl INode3D for GSSimPropDebrisNode {
     fn process(&mut self, delta: f64) {
         let mut node = self.to_gd().upcast::<Node3D>();

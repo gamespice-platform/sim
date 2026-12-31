@@ -306,7 +306,7 @@ fn room(garage: &mut Gd<Control>, delta: f64) {
     frame.set_offset(Side::BOTTOM, at.y);
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimDeliveryTick {
     #[func]
     pub(super) fn garage_frame(mut garage: Gd<Control>, delta: f64) {

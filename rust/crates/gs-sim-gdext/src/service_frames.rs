@@ -141,6 +141,9 @@ impl GSSimFriendsClientNode {
 pub struct GSSimAchievementTrackerNode {
     base: Base<Node>,
 }
+
+#[godot_api]
+impl GSSimAchievementTrackerNode {}
 #[godot_api]
 impl INode for GSSimAchievementTrackerNode {
     fn process(&mut self, delta: f64) {

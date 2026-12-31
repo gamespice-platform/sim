@@ -869,6 +869,9 @@ pub struct GSSimGameModuleNode {
     frame: Gd<GSSimGameFrame>,
     base: Base<Node>,
 }
+
+#[godot_api]
+impl GSSimGameModuleNode {}
 #[godot_api]
 impl INode for GSSimGameModuleNode {
     fn physics_process(&mut self, delta: f64) {

@@ -1,5 +1,6 @@
 //! Dirty weapon rows, ability buttons and the ballot-aware stack.
 mod thumbnail;
+use crate::hud_piece::GSSimHudPiece;
 use super::*;
 use crate::held_slot as held;
 use godot::classes::{Engine, SubViewport};
@@ -254,8 +255,8 @@ pub(super) fn buttons(bar: &mut Gd<Control>, buffer: Variant) {
     }
     set(bar, slots);
 }
-#[godot_api]
-impl crate::hud_piece::GSSimHudPiece {
+#[godot_api(secondary)]
+impl GSSimHudPiece {
     #[func(gd_self)]
     fn sync_weapon_slots(this: Gd<Self>) {
         sync(&mut this.upcast());

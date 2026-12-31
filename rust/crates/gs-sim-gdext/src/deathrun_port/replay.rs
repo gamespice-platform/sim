@@ -1,6 +1,7 @@
 //! The round's killcam (`DrKillcam`): every drawn frame recorded, and a replayed frame posed over what the
 //! presentation drew. The buffer and the clock keep their own time: waiting for the frames after the moment still
 //! records, playing them does not.
+use super::draw::GSSimDeathrunDraw;
 use super::Obj;
 use crate::game_frame::{num, obj};
 use crate::killcam_stage::{GSSimKillcamRing, GSSimKillcamStage};
@@ -148,7 +149,7 @@ fn apply(host: &mut Obj, sample: VarDictionary) {
 }
 
 #[godot_api(secondary)]
-impl super::draw::GSSimDeathrunDraw {
+impl GSSimDeathrunDraw {
     /// One replayed frame: `GSKillcam.frame_drawn`, with the `DrKillcam` bound.
     #[func]
     fn apply_replay(&self, sample: VarDictionary, mut host: Gd<Object>) {

@@ -431,7 +431,7 @@ fn assign(game: &mut Obj, player: &mut Obj, script: &mut Obj) {
     );
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzTick {
     #[func]
     fn class_assign(mut game: Obj, mut player: Obj, mut script: Obj) {

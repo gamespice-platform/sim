@@ -214,7 +214,7 @@ pub(crate) fn held(game: &Obj, player: &mut Obj, shove_pressed: bool, fire_press
     false
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzTick {
     #[func]
     fn shove(mut game: Obj, mut player: Obj) {

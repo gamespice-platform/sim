@@ -250,7 +250,7 @@ impl GSSimZzFrame {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
     fn area_added(

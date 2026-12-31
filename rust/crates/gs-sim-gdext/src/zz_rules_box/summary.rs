@@ -129,7 +129,7 @@ pub(crate) fn damage(
     amount
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzBoxRules {
     #[func]
     fn effects_summary(mut boxes: Obj) -> VarArray {

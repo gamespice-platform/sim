@@ -1,4 +1,6 @@
 //! The prompt, client use key and server use action share the same proximity rules.
+use super::nodes::GSSimDeliveryClientNode;
+use super::nodes::GSSimDeliveryNode;
 use super::{
     game::{dict, int},
     input, stand_in,
@@ -368,8 +370,8 @@ pub(super) fn location(host: &mut Obj) -> String {
         title.to_uppercase()
     }
 }
-#[godot_api]
-impl super::nodes::GSSimDeliveryNode {
+#[godot_api(secondary)]
+impl GSSimDeliveryNode {
     #[func(gd_self)]
     fn choice_for(
         this: Gd<Self>,
@@ -387,8 +389,8 @@ impl super::nodes::GSSimDeliveryNode {
         account(&mut this.upcast(), &key.to_variant(), Vector3::INF)
     }
 }
-#[godot_api]
-impl super::nodes::GSSimDeliveryClientNode {
+#[godot_api(secondary)]
+impl GSSimDeliveryClientNode {
     #[func(gd_self)]
     fn use_choice(this: Gd<Self>) -> VarDictionary {
         client(&mut this.upcast())

@@ -1,6 +1,7 @@
 //! What a first-person weapon model does and says for one shot: its kick, belt and bolt, and where the flash and the
 //! spent case leave it. A view model that replaces one of these answers for itself.
 
+use super::rig_hooks::GSSimRigHooks;
 use crate::names::{alive, held, names, read, write};
 use crate::stock::Stock;
 use godot::classes::{Geometry3D, MeshInstance3D, RandomNumberGenerator};
@@ -695,7 +696,7 @@ fn port(_view: &Gd<Node3D>, weapon: &Gd<Node3D>, art: &Gd<Object>, _k: &Keys) ->
 }
 
 #[godot_api(secondary)]
-impl super::rig_hooks::GSSimRigHooks {
+impl GSSimRigHooks {
     #[func]
     fn eject_local(weapon: Gd<Node3D>, art: Option<Gd<Object>>) -> Vector3 {
         port_local(&weapon, art.as_ref())

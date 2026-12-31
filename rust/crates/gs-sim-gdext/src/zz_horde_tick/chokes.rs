@@ -1,5 +1,6 @@
 //! Count every choke a route crosses, keep the busiest ones, and link each
 //! hold to the next selected choke on the way to a post.
+use super::GSSimZzHordeTick;
 use super::{Obj, Stock, obj, rows};
 use godot::prelude::*;
 
@@ -169,7 +170,7 @@ fn stock(notes: &Obj, graph: &Variant) {
 }
 
 #[godot_api(secondary)]
-impl super::GSSimZzHordeTick {
+impl GSSimZzHordeTick {
     #[func]
     fn choose_chokes(notes: Obj, graph: Variant) {
         stock(&notes, &graph);

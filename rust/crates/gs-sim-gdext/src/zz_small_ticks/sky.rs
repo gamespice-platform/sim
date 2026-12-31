@@ -428,7 +428,7 @@ fn detect(field: &mut Obj, game: &Obj) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzSmallTicks {
     #[func]
     fn warm_sky(mut field: Obj) {

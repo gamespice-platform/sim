@@ -184,7 +184,7 @@ impl INode for GSSimHsClient {
     }
 }
 
-#[godot_api(secondary)]
+#[godot_api]
 impl GSSimHsClient {
     #[func(gd_self)]
     fn is_spectating(this: Gd<Self>) -> bool {

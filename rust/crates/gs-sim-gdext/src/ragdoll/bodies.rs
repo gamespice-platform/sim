@@ -17,6 +17,9 @@ use godot::prelude::*;
 #[class(base = RefCounted,init)]
 pub struct GSSimRagdollBodies {}
 
+#[godot_api]
+impl GSSimRagdollBodies {}
+
 pub(crate) fn drop_weapon(yard: &mut Gd<Object>, model: &Gd<Object>, velocity: Vector3) {
     static YARD: Stock = Stock::new("gs_player_ragdolls.gd", &["drop_prop"]);
     if YARD.extends(yard)

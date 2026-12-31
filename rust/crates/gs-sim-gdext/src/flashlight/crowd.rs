@@ -1,4 +1,5 @@
 //! Remote beams, transforms and switch sounds.
+use super::nodes::GSSimFlashCrowdNode;
 use crate::{
     flash_crowd::GSSimFlashCrowd,
     game_frame::{num, obj},
@@ -194,7 +195,7 @@ pub(crate) fn beam_ids(crowd: &mut Obj, keys: &VarArray) -> PackedInt64Array {
     out
 }
 #[godot_api(secondary)]
-impl super::nodes::GSSimFlashCrowdNode {
+impl GSSimFlashCrowdNode {
     /// `place` for many beams in one call, by `beam_ids`.
     #[func(gd_self)]
     fn place_beams(

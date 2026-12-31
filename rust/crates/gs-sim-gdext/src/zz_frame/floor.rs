@@ -404,7 +404,7 @@ pub(super) fn sound(client: &Obj, kind: &StringName, item: &StringName, own: boo
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
     fn floor_item(

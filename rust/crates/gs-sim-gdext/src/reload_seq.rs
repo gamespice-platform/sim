@@ -2,6 +2,7 @@
 //! tables over once; a frame then asks for the hands and the bolt (`frame`) and has a view model's magazine, carried parts and bolt stood where
 //! they are (`show`, `show_plain`).
 
+use crate::gs_weapon::rig_hooks::GSSimRigHooks;
 use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_hold::reload_seq::{Rows, Sequence};
@@ -393,7 +394,7 @@ pub(crate) fn animate(view: &mut Gd<Node3D>, f: f64) {
 }
 
 #[godot_api(secondary)]
-impl crate::gs_weapon::rig_hooks::GSSimRigHooks {
+impl GSSimRigHooks {
     /// `AwViewModel._own_magazine`, for a class that extends it.
     #[func]
     fn own_magazine_of(view: Gd<Node3D>) -> Option<Gd<Node3D>> {

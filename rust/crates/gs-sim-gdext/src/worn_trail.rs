@@ -285,6 +285,9 @@ impl GSSimWornTrail {
 pub struct GSSimTrailNode {
     base: Base<Node3D>,
 }
+
+#[godot_api]
+impl GSSimTrailNode {}
 #[godot_api]
 impl INode3D for GSSimTrailNode {
     fn physics_process(&mut self, delta: f64) {
@@ -301,6 +304,9 @@ impl INode3D for GSSimTrailNode {
 pub struct GSSimTrail2DNode {
     base: Base<Node2D>,
 }
+
+#[godot_api]
+impl GSSimTrail2DNode {}
 #[godot_api]
 impl INode2D for GSSimTrail2DNode {
     fn draw(&mut self) {

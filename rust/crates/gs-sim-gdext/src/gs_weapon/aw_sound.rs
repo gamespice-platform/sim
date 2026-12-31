@@ -1,4 +1,5 @@
 //! The arena pack's authored report and barrel tables, shared by the carry and shot paths.
+use super::rig_hooks::GSSimRigHooks;
 use godot::classes::{Object, Script};
 use godot::prelude::*;
 use godot::tools::try_load;
@@ -255,7 +256,7 @@ pub(super) fn kick(def: Option<Gd<Object>>) -> [f64; 3] {
 }
 
 #[godot_api(secondary)]
-impl super::rig_hooks::GSSimRigHooks {
+impl GSSimRigHooks {
     #[func]
     fn aw_sound_class(id: StringName, kind: StringName) -> StringName {
         try_load::<Script>(SOUND).map_or_else(

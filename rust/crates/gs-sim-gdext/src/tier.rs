@@ -247,7 +247,7 @@ pub(crate) fn begin_stock(
     let pinned = native.begin(players, eyes, looks, ids, positions);
     tiers.set("_native_pinned", &pinned.to_variant());
 }
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimThinkTier {
     #[func]
     fn begin_tier(

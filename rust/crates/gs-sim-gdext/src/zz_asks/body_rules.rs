@@ -377,7 +377,7 @@ fn set_water(player: &mut Obj, boxes: &Array<Aabb>, rules: &Obj) {
     player.set("air", &rules.get("drown_seconds"));
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzTick {
     #[func]
     fn set_body_mask(mut game: Obj, mut player: Obj) {

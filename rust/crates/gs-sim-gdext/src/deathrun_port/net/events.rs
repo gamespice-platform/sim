@@ -375,7 +375,7 @@ pub(super) fn armed(bridge: &Obj, kind: i64, id: StringName, weapon: StringName)
 fn peer(bridge: &Obj, id: &StringName) -> i64 {
     lookup(bridge, "_peer_of_player", session(id))
 }
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimDeathrunNet {
     #[func]
     fn event(&self, bridge: Obj, mut packet: Obj) {

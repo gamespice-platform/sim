@@ -127,7 +127,7 @@ pub(crate) fn tick(module: &mut Obj, delta: f64) -> bool {
     true
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimDeliveryTick {
     #[func]
     fn module_tick(mut module: Obj, delta: f64) {

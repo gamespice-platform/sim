@@ -1,5 +1,6 @@
 //! A possessed zombie keeps the same swing and pin rules as its AI.
 //! Pressed edges are consumed even when the body is staggered.
+use super::GSSimZzBrains;
 use super::{KEYS, Z, anim, brains_special, mutants, npc, resolve_swing};
 use crate::{
     game_frame::{num, obj},
@@ -186,7 +187,7 @@ pub(crate) fn run(brain: &Obj, delta: f64) -> bool {
 }
 
 #[godot_api(secondary)]
-impl super::GSSimZzBrains {
+impl GSSimZzBrains {
     #[func]
     fn driven(brain: Obj, delta: f64) {
         KEYS.with(|k| {

@@ -1,5 +1,6 @@
 //! The map's volume callbacks. A survivor predicts its own push. A zombie needs
 //! the horizontal shove or leap applied here, and must drop its path on a warp.
+use super::mechanics::GSSimZzMechanics;
 use crate::game_frame::{float, num, obj};
 use crate::stock::Stock;
 use crate::zz_survivor;
@@ -305,7 +306,7 @@ pub(crate) fn move_body(game: &Obj, body: &Variant, motion: &Variant) {
 }
 
 #[godot_api(secondary)]
-impl super::mechanics::GSSimZzMechanics {
+impl GSSimZzMechanics {
     #[func]
     fn volume_damage(mut game: Obj, body: Variant, amount: f64, kind: GString, entity: i64) {
         damage(&mut game, &body, amount, &kind.to_string(), entity);

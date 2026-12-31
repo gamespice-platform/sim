@@ -61,7 +61,7 @@ fn thrown(kind: &str) -> (Color, f32) {
     (Color::from_rgb(r, g, b), size)
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
     fn hazard_throw(id: i64, kind: StringName, from: Vector3, velocity: Vector3, mut view: Obj) {

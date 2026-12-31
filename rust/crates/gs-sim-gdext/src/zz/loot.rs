@@ -1,5 +1,6 @@
 //! Floor loot and the random draws a kill makes. Draws use each layer's own
 //! generator, including the common chance draw before a special overrides it.
+use crate::zz_tick::GSSimZzTick;
 use crate::{
     game_frame::{float, num, obj},
     stock::Stock,
@@ -820,7 +821,7 @@ pub(crate) fn on_kill(drops: &mut Obj, kind: &StringName, at: Vector3) -> Array<
 }
 
 #[godot_api(secondary)]
-impl crate::zz_tick::GSSimZzTick {
+impl GSSimZzTick {
     #[func]
     fn add_loot(
         mut loot: Obj,

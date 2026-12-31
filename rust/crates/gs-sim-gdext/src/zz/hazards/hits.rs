@@ -341,7 +341,7 @@ pub(super) fn goo(game: &mut Obj, victim: &Variant, amount: f64, owner: i64) {
     player.set("goo_until", &until.to_variant());
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZombieHazards {
     #[func]
     fn zombie_hit(

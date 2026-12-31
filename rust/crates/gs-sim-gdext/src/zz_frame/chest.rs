@@ -23,7 +23,7 @@ fn child(chest: &mut Gd<Node3D>, name: &str) -> Gd<Node3D> {
         })
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
     pub(super) fn open_chest(view: Option<Gd<Node3D>>, who: Option<Gd<Node3D>>, colour: Color) {

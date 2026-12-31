@@ -1,5 +1,6 @@
 //! Snapshot the mesh before it is put away, then build the sight grid in
 //! slices. The synchronous and deferred paths share the same face order.
+use super::super::rig_hooks::GSSimRigHooks;
 use super::{Face, Grid, Model, cell, gather};
 use godot::classes::Time;
 use godot::prelude::*;
@@ -170,7 +171,7 @@ impl GSSimSightJob {
 }
 
 #[godot_api(secondary)]
-impl super::super::rig_hooks::GSSimRigHooks {
+impl GSSimRigHooks {
     #[func]
     fn sight_job(weapon: Gd<Node>, holder: Model, forward: Vector3) -> Gd<GSSimSightJob> {
         GSSimSightJob::start(weapon, &holder, forward)

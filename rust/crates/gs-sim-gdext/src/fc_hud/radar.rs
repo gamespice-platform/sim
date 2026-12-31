@@ -1,5 +1,7 @@
 //! Radar map uniforms follow the eye every frame. Dot positions are sampled
 //! at 65 Hz, with the last buffer rotated between samples.
+use crate::hud_widgets::GSSimHudNode;
+use super::glance::radar::GSSimFcRadarNode;
 use super::*;
 use crate::radar::GSSimRadar;
 use godot::classes::{MultiMeshInstance2D, Node2D, ShaderMaterial, Time};
@@ -442,15 +444,15 @@ fn build(mesh: &mut Obj, map: &Obj, root: Option<Obj>) {
         part.set("mesh", &surface.to_variant());
     }
 }
-#[godot_api]
-impl super::glance::radar::GSSimFcRadarNode {
+#[godot_api(secondary)]
+impl GSSimFcRadarNode {
     #[func(gd_self)]
     fn restyle(this: Gd<Self>) {
         restyle(&mut this.upcast());
     }
 }
-#[godot_api]
-impl crate::hud_widgets::GSSimHudNode {
+#[godot_api(secondary)]
+impl GSSimHudNode {
     #[func(gd_self)]
     fn arrange_around_radar(this: Gd<Self>) {
         let mut hud = this.upcast::<Object>();

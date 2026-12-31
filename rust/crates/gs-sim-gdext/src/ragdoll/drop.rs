@@ -55,7 +55,7 @@ fn frame(model: &Gd<Node3D>) -> Transform3D {
     Transform3D::new(basis, at.origin)
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimRagdollBodies {
     #[func(gd_self)]
     pub(crate) fn drop_prop(

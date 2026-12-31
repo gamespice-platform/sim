@@ -14,6 +14,9 @@ pub struct GSSimZzPicturesNode {
 }
 
 #[godot_api]
+impl GSSimZzPicturesNode {}
+
+#[godot_api]
 impl INode for GSSimZzPicturesNode {
     fn process(&mut self, _delta: f64) {
         let mut worker = self.to_gd().upcast::<Node>();
@@ -179,7 +182,7 @@ fn dress(owner: &mut Gd<Object>) {
 }
 
 #[cfg(feature = "world_hold")]
-#[godot_api(secondary)]
+#[godot_api]
 impl GSSimZzInventoryPreviewNode {
     #[cfg(all(feature = "weapon", feature = "zombie"))]
     #[func(gd_self)]

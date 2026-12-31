@@ -1,6 +1,7 @@
 //! A fighter takes a floor gun only in the finale. Record the difference
 //! between the arsenal's hands and shelves before and after the pickup.
 
+use super::watch::GSSimWipeoutWatch;
 use super::map::{child, flag, num};
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
@@ -178,7 +179,7 @@ fn stock_floor(layer: &mut Obj, game: &Obj) {
 }
 
 #[godot_api(secondary)]
-impl super::watch::GSSimWipeoutWatch {
+impl GSSimWipeoutWatch {
     #[func]
     fn floor_weapons(mut layer: Obj, game: Obj) {
         stock_floor(&mut layer, &game);

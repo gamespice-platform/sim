@@ -1,4 +1,6 @@
 //! Effective arena ADS rows. Their source dictionaries and revision are the host's.
+use super::rig_hooks::GSSimRigHooks;
+use super::view_hooks::GSSimWeaponViewHooks;
 use crate::stock::Stock;
 use godot::prelude::*;
 
@@ -202,7 +204,7 @@ fn seed(rules: &Obj, id: &StringName) {
 }
 
 #[godot_api(secondary)]
-impl super::view_hooks::GSSimWeaponViewHooks {
+impl GSSimWeaponViewHooks {
     #[func]
     fn aw_seed_def(rules: Obj, id: StringName) {
         seed(&rules, &id)
@@ -362,7 +364,7 @@ fn stock_key(rules: &mut Obj, id: &StringName) -> GString {
 }
 
 #[godot_api(secondary)]
-impl super::rig_hooks::GSSimRigHooks {
+impl GSSimRigHooks {
     #[func]
     fn ads_build_key(mut rules: Obj, id: StringName) -> GString {
         stock_key(&mut rules, &id)

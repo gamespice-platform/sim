@@ -379,7 +379,7 @@ fn hide(client: &mut Obj) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
     fn show_bestiary(mut client: Obj, open: bool) {

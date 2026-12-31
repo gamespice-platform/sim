@@ -190,7 +190,7 @@ fn ammo(client: &mut Obj) {
     }
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
     fn gear_requested(id: StringName, mut client: Obj, drop: bool) {
