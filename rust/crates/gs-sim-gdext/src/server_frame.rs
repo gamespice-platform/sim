@@ -5,6 +5,7 @@ mod admission;
 mod boards;
 pub(crate) mod chat;
 mod client_packets;
+mod console;
 mod descriptor;
 mod events;
 pub(crate) mod nodes;
@@ -15,6 +16,7 @@ mod replicated;
 mod services;
 mod session_api;
 pub(crate) mod sessions;
+mod signon;
 mod transport;
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
@@ -118,8 +120,7 @@ impl GSSimServerFrame {
         while ran < budget && waiting(&console) > 0 {
             let statement = console.get("_buffer").call("pop_front", &[]);
             ran += 1;
-            let tokens = console.call("tokenize", std::slice::from_ref(&statement));
-            let tokens = tokens.try_to::<PackedStringArray>().unwrap_or_default();
+            let tokens = console::tokens(&console, &statement.stringify());
             let first = tokens.get(0).map(|t| t.to_string().to_lowercase());
             if first.as_deref() == Some("wait") {
                 let frames = tokens.get(1).map_or(1, |t| {
@@ -129,7 +130,7 @@ impl GSSimServerFrame {
                 console.set("_wait_frames", &frames.max(1).to_variant());
                 return;
             }
-            console.call("_execute_one", &[statement, Variant::nil()]);
+            console::statement(&mut console, &statement.stringify(), None);
         }
     }
 
@@ -139,14 +140,14 @@ impl GSSimServerFrame {
         crate::calls::hit("GSSimServerFrame.stdin");
         if whole(&stdin, "_tap_pid") > 0 {
             if due(&mut stdin, "_tap_clock", delta, TAP_POLL_SEC) {
-                stdin.call("_read_tap", &[]);
+                console::tap(&mut stdin);
             }
             return;
         }
         if let Some(mut reader) = obj(&stdin, "_thread")
             && !reader.call("is_alive", &[]).booleanize()
         {
-            stdin.call("_collect", &[]);
+            console::collect(&mut stdin);
         }
     }
 

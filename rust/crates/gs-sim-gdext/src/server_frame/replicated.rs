@@ -69,21 +69,23 @@ fn change(server: &mut Obj, c: Obj) {
         publish(server, c)
     }
 }
+pub(super) fn send(server: &mut Obj, session: Option<Obj>) -> bool {
+    let (Some(session), Some(mut console)) = (session, obj(server, "console")) else {
+        return false;
+    };
+    packets::send(
+        server,
+        whole(&session, "peer_id"),
+        &StringName::from("cvars"),
+        vdict! {"full"=>true,"values"=>values(&mut console)},
+        0,
+    )
+}
 #[godot_api(secondary)]
 impl GSSimServerFrameNode {
     #[func(gd_self)]
     fn _send_replicated_cvars(this: Gd<Self>, session: Option<Obj>) -> bool {
-        let mut server = this.upcast::<Object>();
-        let (Some(session), Some(mut console)) = (session, obj(&server, "console")) else {
-            return false;
-        };
-        packets::send(
-            &mut server,
-            whole(&session, "peer_id"),
-            &StringName::from("cvars"),
-            vdict! {"full"=>true,"values"=>values(&mut console)},
-            0,
-        )
+        send(&mut this.upcast(), session)
     }
     #[func(gd_self)]
     fn _on_replicated_cvar_changed(this: Gd<Self>, c: Obj, _old_value: GString) {

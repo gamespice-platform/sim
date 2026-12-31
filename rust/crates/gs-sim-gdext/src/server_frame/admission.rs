@@ -49,7 +49,7 @@ static BAN: Stock = Stock::new(
 static GUARD: Stock = Stock::new("gs_address_guard.gd", &["check", "is_exempt", "count_for"]);
 static MODERATION: Stock = Stock::new("gs_moderation_manager.gd", &["check_admission"]);
 static ENVELOPE: Stock = Stock::new("gs_envelope.gd", &["forget"]);
-fn log(level: &str, channel: &str, text: &str, data: VarDictionary) {
+pub(super) fn log(level: &str, channel: &str, text: &str, data: VarDictionary) {
     if let Some(mut logger) = LOG.with(|l| l.clone()) {
         logger.call(level, vslice![channel, text, data]);
     }
@@ -70,7 +70,7 @@ fn can_move(from: i64, to: i64) -> bool {
         _ => false,
     }
 }
-fn transition(session: &mut Obj, to: i64) -> bool {
+pub(super) fn transition(session: &mut Obj, to: i64) -> bool {
     if SESSION_API.own(session) & 1 != 0 {
         return session.call("transition_to", vslice![to]).booleanize();
     }
@@ -418,7 +418,7 @@ fn register(server: &mut Obj, session: &Obj) {
         .to::<VarDictionary>()
         .set(user, peer);
 }
-fn remove(server: &mut Obj, peer: i64) -> Option<Obj> {
+pub(super) fn remove(server: &mut Obj, peer: i64) -> Option<Obj> {
     let session = server
         .get("_sessions")
         .to::<VarDictionary>()
@@ -454,7 +454,7 @@ fn connect(server: &mut Obj, peer: i64) {
             "connection refused: too many attempts",
             vdict! {"from"=>address},
         );
-        server.call("_disconnect_peer", vslice![peer]);
+        super::signon::close(server, peer);
         return;
     }
     let admitted = if hooks & 2 != 0 {
@@ -476,7 +476,7 @@ fn connect(server: &mut Obj, peer: i64) {
                 "connection refused",
                 vdict! {"from"=>address,"why"=>error.get("detail")},
             );
-            server.call("_reject_peer", vslice![peer, error.get("message")]);
+            super::signon::reject_peer(server, peer, &error.get("message").stringify());
         }
         return;
     }
@@ -505,16 +505,7 @@ fn connect(server: &mut Obj, peer: i64) {
             vdict! {"userid"=>id,"address"=>address},
         );
     }
-    let challenge = server
-        .call("_handshake_challenge", vslice![session])
-        .to::<VarDictionary>();
-    packets::send(
-        server,
-        peer,
-        &StringName::from("signon.challenge"),
-        challenge,
-        0,
-    );
+    super::signon::challenge(server, &session);
 }
 fn disconnect(server: &mut Obj, peer: i64) {
     if let Some(mut envelope) = obj(server, "envelope") {

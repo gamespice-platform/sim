@@ -100,7 +100,7 @@ fn elapsed(session: &mut Obj, idle: bool) -> f64 {
     (Time::singleton().get_ticks_msec() as i64 - start) as f64 / 1000.0
 }
 
-fn swapping(server: &mut Obj, session: &Obj) -> bool {
+pub(super) fn swapping(server: &mut Obj, session: &Obj) -> bool {
     if SIGNON.own(server) != 0 {
         return server
             .call("_awaits_swap", &[session.to_variant()])
@@ -130,7 +130,7 @@ pub(super) fn sweep(server: &mut Obj) {
                     && retries <= 3
                     && elapsed(&mut session, false) >= 3.0 * retries as f64
                 {
-                    server.call("_resend_challenge", &[session.to_variant()]);
+                    super::signon::resend(server, &mut session);
                 }
                 "auth_timeout_sec"
             }
@@ -144,7 +144,7 @@ pub(super) fn sweep(server: &mut Obj) {
                     } else {
                         "Timed out"
                     };
-                    server.call("kick", &vslice![session, reason]);
+                    super::signon::kick(server, &mut session, &GString::from(reason), None);
                 }
                 continue;
             }
@@ -152,7 +152,7 @@ pub(super) fn sweep(server: &mut Obj) {
         };
         let limit = num(&config, field);
         if limit > 0.0 && elapsed(&mut session, false) > limit {
-            server.call("_join_timeout", &[session.to_variant()]);
+            super::signon::timeout(server, &mut session);
         }
     }
 }

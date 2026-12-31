@@ -26,7 +26,7 @@ pub(super) fn flag(payload: &VarDictionary, key: &str, fallback: bool) -> bool {
         .and_then(|v| v.try_to::<bool>().ok())
         .unwrap_or(fallback)
 }
-fn session(server: &Obj, peer: i64, touch: bool) -> Option<Obj> {
+pub(super) fn session(server: &Obj, peer: i64, touch: bool) -> Option<Obj> {
     let mut session = server
         .get("_sessions")
         .to::<VarDictionary>()

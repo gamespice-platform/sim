@@ -42,7 +42,7 @@ fn needs(desc: &Obj) -> bool {
         !path.is_empty() && !path.contains("://")
     })
 }
-fn key(desc: &Obj) -> GString {
+pub(super) fn key(desc: &Obj) -> GString {
     let hooks = DESC.own(desc);
     if hooks & 8 != 0 {
         return desc.clone().call("content_key", &[]).stringify();

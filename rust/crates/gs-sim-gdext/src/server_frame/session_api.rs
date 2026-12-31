@@ -252,6 +252,23 @@ pub(super) fn addresses(server: &mut Obj) -> PackedStringArray {
     out
 }
 
+pub(super) fn advert(envelope: &mut Obj) -> VarDictionary {
+    let hooks = ENVELOPE.own(envelope);
+    let mut out = VarDictionary::new();
+    for (mask, key, method) in [(1, "kinds", "kinds"), (2, "required", "required_kinds")] {
+        let rows = if hooks & mask != 0 {
+            envelope.call(method, &[]).to::<PackedStringArray>()
+        } else {
+            kinds(envelope, mask == 2)
+        };
+        let mut list = VarArray::new();
+        for row in rows.as_slice() {
+            list.push(&row.to_variant())
+        }
+        out.set(key, list);
+    }
+    out
+}
 fn kinds(envelope: &Obj, required: bool) -> PackedStringArray {
     let map = envelope.get("_kinds").to::<VarDictionary>();
     let mut keys = map
@@ -295,22 +312,7 @@ impl GSSimServerEnvelope {
     }
     #[func(gd_self)]
     fn advert(this: Gd<Self>) -> VarDictionary {
-        let mut envelope = this.upcast::<Object>();
-        let hooks = ENVELOPE.own(&envelope);
-        let mut out = VarDictionary::new();
-        for (mask, key, method) in [(1, "kinds", "kinds"), (2, "required", "required_kinds")] {
-            let rows = if hooks & mask != 0 {
-                envelope.call(method, &[]).to::<PackedStringArray>()
-            } else {
-                kinds(&envelope, mask == 2)
-            };
-            let mut list = VarArray::new();
-            for row in rows.as_slice() {
-                list.push(&row.to_variant())
-            }
-            out.set(key, list);
-        }
-        out
+        advert(&mut this.upcast())
     }
 }
 #[godot_api(secondary)]
