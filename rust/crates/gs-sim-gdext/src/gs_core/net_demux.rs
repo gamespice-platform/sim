@@ -76,20 +76,20 @@ impl GSSimUdpDemux {
     }
 
     #[func]
-    fn public_port(&self) -> i32 {
+    pub(crate) fn public_port(&self) -> i32 {
         crate::calls::hit("GSSimUdpDemux.public_port");
         self.port()
     }
 
     /// A connectionless protocol on this port: `claim(data) -> bool`, `handle(data, ip, port) -> Array` of replies.
     #[func]
-    fn add_handler(&mut self, claim: Callable, handle: Callable) {
+    pub(crate) fn add_handler(&mut self, claim: Callable, handle: Callable) {
         crate::calls::hit("GSSimUdpDemux.add_handler");
         self.handlers.push((claim, handle));
     }
 
     #[func]
-    fn remove_handler(&mut self, handle: Callable) {
+    pub(crate) fn remove_handler(&mut self, handle: Callable) {
         crate::calls::hit("GSSimUdpDemux.remove_handler");
         self.handlers.retain(|(_, held)| *held != handle);
     }
@@ -189,6 +189,18 @@ impl GSSimUdpDemux {
             let replies = {
                 // A handler is script and may ask this object something.
                 let _reentrant = self.base_mut();
+                if let Some(reply) =
+                    crate::gs_net::query::shared(&claim, &handle, data, ip, i64::from(port))
+                {
+                    let Some(packets) = reply else { continue };
+                    for packet in packets.iter_shared() {
+                        socket.set_dest_address(ip, port);
+                        socket.put_packet(&packet);
+                    }
+                    drop(_reentrant);
+                    self.handled += 1;
+                    return true;
+                }
                 if !claim.call(&[data.to_variant()]).booleanize() {
                     continue;
                 }
@@ -316,5 +328,63 @@ impl GSSimUdpDemux {
         out.set("handled", self.handled);
         out.set("dropped", self.dropped);
         out
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimUdpDemuxHost {}
+
+fn core(host: &Gd<Object>) -> Option<Gd<GSSimUdpDemux>> {
+    host.get("native").try_to().ok()
+}
+
+#[godot_api]
+impl GSSimUdpDemuxHost {
+    #[func(gd_self)]
+    fn is_open(this: Gd<Self>) -> bool {
+        core(&this.upcast()).is_some_and(|core| core.bind().is_open())
+    }
+    #[func(gd_self)]
+    fn public_port(this: Gd<Self>) -> i32 {
+        core(&this.upcast()).map_or(0, |core| core.bind().port())
+    }
+    #[func(gd_self)]
+    fn add_handler(this: Gd<Self>, claim: Callable, handle: Callable) {
+        if let Some(mut core) = core(&this.upcast()) {
+            core.bind_mut().add_handler(claim, handle);
+        }
+    }
+    #[func(gd_self)]
+    fn remove_handler(this: Gd<Self>, handle: Callable) {
+        if let Some(mut core) = core(&this.upcast()) {
+            core.bind_mut().remove_handler(handle);
+        }
+    }
+    #[func(gd_self)]
+    fn remote_for_relay_port(this: Gd<Self>, relay_port: i32) -> VarDictionary {
+        core(&this.upcast()).map_or_else(VarDictionary::new, |core| {
+            core.bind().remote_for_relay_port(relay_port)
+        })
+    }
+    #[func(gd_self)]
+    fn release_relay_port(this: Gd<Self>, relay_port: i32) {
+        if let Some(mut core) = core(&this.upcast()) {
+            core.bind_mut().release(relay_port);
+        }
+    }
+    #[func(gd_self)]
+    fn relay_count(this: Gd<Self>) -> i64 {
+        core(&this.upcast()).map_or(0, |core| core.bind().relay_count())
+    }
+    #[func(gd_self)]
+    fn close(this: Gd<Self>) {
+        if let Some(mut core) = core(&this.upcast()) {
+            core.bind_mut().close();
+        }
+    }
+    #[func(gd_self)]
+    fn describe(this: Gd<Self>) -> VarDictionary {
+        core(&this.upcast()).map_or_else(VarDictionary::new, |core| core.bind().describe())
     }
 }

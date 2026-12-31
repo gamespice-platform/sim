@@ -49,7 +49,7 @@ fn credits(host: &mut Obj, address: &GString) -> bool {
     let Some(mut limiter) = obj(host, "_limiter") else {
         return false;
     };
-    if admission::allow(&mut limiter, address.to_variant(), 1.) {
+    if admission::allow(&mut limiter, normalise(address).to_variant(), 1.) {
         return true;
     }
     bump(host, "_refused");
@@ -78,8 +78,8 @@ impl GSSimQueryServer {
     fn is_answering(this: Gd<Self>) -> bool {
         answering(&this.upcast(), "sv_query")
     }
-    #[func]
-    fn _claims(data: PackedByteArray) -> bool {
+    #[func(gd_self)]
+    fn _claims(_this: Gd<Self>, data: PackedByteArray) -> bool {
         dqp::claims(&data) || a2s::claims(&data)
     }
     #[func(gd_self)]
@@ -148,4 +148,69 @@ impl GSSimA2sServer {
     ) -> Packets {
         a2s::handle(&mut this.upcast(), data, address, port)
     }
+}
+
+pub(crate) fn normalise(raw: &GString) -> GString {
+    let address = raw.to_string();
+    let mut host = address.trim();
+    if let Some((scheme, rest)) = host.split_once("://")
+        && !scheme.is_empty()
+    {
+        host = rest;
+    }
+    if let Some((name, _)) = host.split_once('/') {
+        host = name;
+    }
+    if host.starts_with('[') {
+        if let Some((name, _)) = host[1..].split_once(']') {
+            host = name;
+        }
+    } else if host.matches(':').count() == 1
+        && let Some((name, _)) = host.split_once(':')
+    {
+        host = name;
+    }
+    if host.is_empty() {
+        raw.clone()
+    } else {
+        GString::from(host)
+    }
+}
+
+/// None is an extension handler. Some(None) is a stock protocol that declined the packet.
+pub(crate) fn shared(
+    claim: &Callable,
+    handle: &Callable,
+    data: &PackedByteArray,
+    ip: &GString,
+    port: i64,
+) -> Option<Option<Packets>> {
+    static DQP: Stock = Stock::new("gs_query_server.gd", &["_claims"]);
+    static A2S: Stock = Stock::new("gs_a2s_server.gd", &["looks_like_a2s"]);
+    let mut host = handle.object()?;
+    if claim.get_bound_arguments_count() != 0
+        || handle.get_bound_arguments_count() != 0
+        || handle
+            .method_name()
+            .is_none_or(|name| name != "handle_datagram")
+    {
+        return None;
+    }
+    let method = claim.method_name()?;
+    if DQP.extends(&host)
+        && DQP.own(&host) == 0
+        && method == "_claims"
+        && claim.object().is_some_and(|owner| owner == host)
+    {
+        return Some(
+            (dqp::claims(data) || a2s::claims(data))
+                .then(|| dqp::handle(&mut host, data.clone(), ip.clone(), port)),
+        );
+    }
+    if A2S.extends(&host) && A2S.own(&host) == 0 && method == "looks_like_a2s" {
+        return Some(
+            a2s::claims(data).then(|| a2s::handle(&mut host, data.clone(), ip.clone(), port)),
+        );
+    }
+    None
 }

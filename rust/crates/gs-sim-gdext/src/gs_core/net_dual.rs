@@ -156,14 +156,14 @@ impl GSSimDualPeer {
 
     /// "websocket", "enet" or "" for an unknown id.
     #[func]
-    fn backend_name(&self, peer_id: i32) -> GString {
+    pub(crate) fn backend_name(&self, peer_id: i32) -> GString {
         crate::calls::hit("GSSimDualPeer.backend_name");
         GString::from(self.backend_of(peer_id).map_or("", Backend::name))
     }
 
     /// The remote address of a peer, whichever backend it is on.
     #[func]
-    fn get_peer_address(&self, peer_id: i32) -> GString {
+    pub(crate) fn get_peer_address(&self, peer_id: i32) -> GString {
         crate::calls::hit("GSSimDualPeer.get_peer_address");
         self.remote(peer_id).0
     }

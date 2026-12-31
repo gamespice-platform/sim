@@ -1,7 +1,7 @@
 //! GameSpice Core's per-frame code: the network peers and what they stand on.
 
-mod net_demux;
-mod net_dual;
+pub(crate) mod net_demux;
+pub(crate) mod net_dual;
 mod net_handshake;
 mod net_meter;
 mod net_screen;
@@ -70,3 +70,5 @@ fn tell(log: &Callable, channel: &str, message: &str, fields: &VarDictionary) {
         ]);
     }
 }
+
+pub(crate) mod transport;

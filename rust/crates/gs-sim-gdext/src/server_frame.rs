@@ -2,8 +2,12 @@
 //! and a script method runs only when a client, a line of input or a timer is due.
 
 mod boards;
+mod client_packets;
 mod nodes;
+mod packets;
+mod services;
 mod sessions;
+mod transport;
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
 use godot::classes::{TcpServer, Time};

@@ -94,7 +94,7 @@ fn cookie(
     width: usize,
 ) -> PackedByteArray {
     let secret = host.get("_secret").to::<PackedByteArray>();
-    let message = format!("{address}|{port}|{bucket}|{width}");
+    let message = format!("{}|{port}|{bucket}|{width}", normalise(address));
     let raw = mac(crypto, &secret, &message);
     if raw.len() < width {
         return PackedByteArray::new();

@@ -292,43 +292,53 @@ pub(super) fn pages(server: &mut Obj, viewer: Option<&Obj>, seq: i64) -> Array<V
     out
 }
 
+pub(super) fn publish(server: &mut Obj, session: &Obj, bump: bool) {
+    let seq = whole(server, "_scoreboard_seq") + i64::from(bump);
+    if bump {
+        server.set("_scoreboard_seq", &seq.to_variant())
+    }
+    let hooks = WIRE.own(server);
+    let peer = whole(session, "peer_id");
+    let kind = StringName::from("scoreboard");
+    if session.get("scoreboard_paged").booleanize() {
+        if hooks & 64 != 0 {
+            server.call("_send_scoreboard_pages", vslice![session]);
+            return;
+        }
+        let packets = if hooks & 4 != 0 {
+            server
+                .call("scoreboard_pages", vslice![session, seq])
+                .to::<Array<VarDictionary>>()
+        } else {
+            pages(server, Some(session), seq)
+        };
+        for packet in packets.iter_shared() {
+            super::packets::send(server, peer, &kind, packet, 1);
+        }
+    } else {
+        let mut data = if hooks & 2 != 0 {
+            server
+                .call("scoreboard_snapshot", vslice![session])
+                .to::<VarDictionary>()
+        } else {
+            snapshot(server, Some(session), true)
+        };
+        data.set("seq", seq);
+        super::packets::send(server, peer, &kind, data, 1);
+    }
+}
 pub(super) fn broadcast(server: &mut Obj) {
     let seq = whole(server, "_scoreboard_seq") + 1;
     server.set("_scoreboard_seq", &seq.to_variant());
     let hooks = WIRE.own(server);
-    let kind = StringName::from("scoreboard");
     for session in sessions::sessions(server, true) {
         if !session.get("wants_scoreboard").booleanize() || session.get("local").booleanize() {
             continue;
         }
-        let peer = session.get("peer_id");
         if hooks & 1 != 0 {
-            server.call("_send_scoreboard", &vslice![session, false]);
-        } else if session.get("scoreboard_paged").booleanize() {
-            if hooks & 64 != 0 {
-                server.call("_send_scoreboard_pages", &[session.to_variant()]);
-                continue;
-            }
-            let packets = if hooks & 4 != 0 {
-                server
-                    .call("scoreboard_pages", &vslice![session, seq])
-                    .to::<Array<VarDictionary>>()
-            } else {
-                pages(server, Some(&session), seq)
-            };
-            for packet in packets.iter_shared() {
-                server.call("send_kind", &vslice![peer, kind, packet, 1i64]);
-            }
+            server.call("_send_scoreboard", vslice![session, false]);
         } else {
-            let mut data = if hooks & 2 != 0 {
-                server
-                    .call("scoreboard_snapshot", &[session.to_variant()])
-                    .to::<VarDictionary>()
-            } else {
-                snapshot(server, Some(&session), true)
-            };
-            data.set("seq", seq);
-            server.call("send_kind", &vslice![peer, kind, data, 1i64]);
+            publish(server, &session, false)
         }
     }
 }

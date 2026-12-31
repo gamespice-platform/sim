@@ -89,6 +89,6 @@ mod behaviour;
 #[cfg(feature = "net_core")]
 mod declarations;
 
-mod query;
+pub(crate) mod query;
 
 mod p2p;
