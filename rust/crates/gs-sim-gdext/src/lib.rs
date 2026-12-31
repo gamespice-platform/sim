@@ -294,7 +294,7 @@ mod fx_weather;
 mod gait;
 mod game_fit;
 mod game_frame;
-#[cfg(any(feature = "airdrift", feature = "playlot", feature = "deathrun"))]
+#[cfg(any(feature = "airdrift", feature = "playlot", feature = "deathrun", feature = "hunger"))]
 mod game_hud;
 #[cfg(feature = "rank")]
 mod goals;
@@ -336,6 +336,7 @@ mod gun_wall;
 mod hazards;
 mod health_tag;
 mod hud_piece;
+mod hud_widgets;
 #[cfg(feature = "present")]
 mod held_light;
 mod held_slot;

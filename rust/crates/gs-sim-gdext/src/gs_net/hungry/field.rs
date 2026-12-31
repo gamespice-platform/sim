@@ -49,7 +49,7 @@ fn planted(field: &Obj, id: i64) -> VarDictionary {
         .get(id % SPAN)
         .map_or_else(VarDictionary::new, |v| crate::any_dict::element(&v))
 }
-fn variety(field: &Obj, id: i64) -> f64 {
+pub(super) fn variety(field: &Obj, id: i64) -> f64 {
     let Some(mut slot) = slots(field, id) else {
         return 0.;
     };
@@ -71,7 +71,7 @@ fn grade(field: &Obj, id: i64) -> usize {
         0
     }
 }
-fn position(field: &Obj, id: i64) -> Vector2 {
+pub(super) fn position(field: &Obj, id: i64) -> Vector2 {
     if id >= 4 * SPAN {
         return planted(field, id)
             .get("position")

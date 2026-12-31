@@ -17,6 +17,7 @@ pub(crate) mod camera;
 mod client;
 pub(crate) mod events;
 mod field;
+pub(crate) mod hud;
 mod input;
 pub(crate) mod interest;
 pub(crate) mod module;

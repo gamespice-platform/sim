@@ -1,0 +1,165 @@
+//! HUD value polling, the stat bar's eased fill and native game HUD frames.
+use crate::game_frame::{num, obj};
+use crate::net_glue::flag;
+use crate::stock::Stock;
+use godot::classes::{Control, Engine, IControl};
+use godot::prelude::*;
+type Obj = Gd<Object>;
+static BAR: Stock = Stock::new("gs_stat_bar.gd", &["_on_value"]);
+static WIDGET: Stock = Stock::new("gs_hud_widget.gd", &["_commit", "refresh"]);
+#[cfg(all(feature = "hunger", feature = "net_bits", feature = "motor2d"))]
+static HUNGRY: Stock = Stock::new("hungry_hud.gd", &["_mass_value", "_mass_limit"]);
+
+fn read(source: &Callable) -> Variant {
+    #[cfg(all(feature = "hunger", feature = "net_bits", feature = "motor2d"))]
+    if let Some(hud) = source.object().filter(|host| HUNGRY.extends(host))
+        && let Some(method) = source.method_name()
+    {
+        let own = HUNGRY.own(&hud);
+        if method == "_mass_value" && own & 1 == 0 {
+            return crate::gs_net::hungry::hud::mass_value(&hud).to_variant();
+        }
+        if method == "_mass_limit" && own & 2 == 0 {
+            return obj(&hud, "world")
+                .and_then(|world| obj(&world, "preset"))
+                .map_or(2400., |preset| num(&preset, "win_mass"))
+                .to_variant();
+        }
+    }
+    source.call(&[])
+}
+fn same(a: &Variant, b: &Variant) -> bool {
+    if a.get_type() != b.get_type() {
+        return false;
+    }
+    if a.get_type() == godot::builtin::VariantType::FLOAT
+        && let (Ok(a), Ok(b)) = (a.try_to::<f64>(), b.try_to::<f64>())
+    {
+        return godot::global::is_equal_approx(a, b);
+    }
+    a == b
+}
+fn commit(widget: &mut Gd<Control>, value: Variant) {
+    if WIDGET.own(widget) & 1 != 0 {
+        widget.call("_commit", &[value]);
+        return;
+    }
+    widget.set("value", &value);
+    widget.set("_has_value", &true.to_variant());
+    widget.set("_accumulator", &0.0f64.to_variant());
+    if BAR.extends(widget) && BAR.own(widget) == 0 {
+        let target = crate::game_frame::float(&value);
+        let limit = widget
+            .get("max_source")
+            .try_to::<Callable>()
+            .ok()
+            .filter(Callable::is_valid)
+            .map_or_else(
+                || num(widget.upcast_ref(), "max_value"),
+                |source| crate::game_frame::float(&read(&source)),
+            );
+        widget.set("_target", &target.to_variant());
+        widget.set("_max", &limit.max(0.0001).to_variant());
+        if num(widget.upcast_ref(), "ease_sec") <= 0. {
+            widget.set("_shown", &target.to_variant());
+        }
+        widget.queue_redraw();
+    } else {
+        widget.call("_on_value", std::slice::from_ref(&value));
+    }
+    widget.emit_signal("refreshed", &[value]);
+}
+fn poll(widget: &mut Gd<Control>, delta: f64) {
+    if Engine::singleton().is_editor_hint() {
+        return;
+    }
+    let Ok(source) = widget.get("source").try_to::<Callable>() else {
+        return;
+    };
+    if !source.is_valid() {
+        return;
+    }
+    if flag(widget.upcast_ref(), "refresh_on_change") {
+        let value = read(&source);
+        if !flag(widget.upcast_ref(), "_has_value") || !same(&value, &widget.get("value")) {
+            commit(widget, value);
+            return;
+        }
+    }
+    let rate = num(widget.upcast_ref(), "refresh_rate");
+    if rate <= 0. {
+        return;
+    }
+    let elapsed = num(widget.upcast_ref(), "_accumulator") + delta;
+    if elapsed < 1. / rate {
+        widget.set("_accumulator", &elapsed.to_variant());
+        return;
+    }
+    if WIDGET.own(widget) & 2 != 0 {
+        widget.set("_accumulator", &0.0f64.to_variant());
+        widget.call("refresh", &[]);
+    } else {
+        commit(widget, read(&source));
+    }
+}
+fn bar(widget: &mut Gd<Control>, delta: f64) {
+    let shown = num(widget.upcast_ref(), "_shown");
+    let target = num(widget.upcast_ref(), "_target");
+    if godot::global::is_equal_approx(shown, target) {
+        return;
+    }
+    let ease = num(widget.upcast_ref(), "ease_sec");
+    let next = if ease <= 0. {
+        target
+    } else {
+        shown + (target - shown) * (delta / ease).clamp(0., 1.)
+    };
+    let value = if (target - next).abs() < 0.01 {
+        target
+    } else {
+        next
+    };
+    widget.set("_shown", &value.to_variant());
+    widget.queue_redraw();
+}
+#[derive(GodotClass)]
+#[class(base=Control,init,tool)]
+pub struct GSSimHudWidgetNode {
+    base: Base<Control>,
+}
+#[godot_api]
+impl IControl for GSSimHudWidgetNode {
+    fn process(&mut self, delta: f64) {
+        let mut widget = self.to_gd().upcast::<Control>();
+        let _free = self.base_mut();
+        poll(&mut widget, delta);
+        if BAR.extends(&widget) {
+            bar(&mut widget, delta);
+        }
+    }
+}
+#[godot_api]
+impl GSSimHudWidgetNode {
+    #[func(gd_self)]
+    fn _advance_widget(this: Gd<Self>, delta: f64) {
+        poll(&mut this.upcast(), delta);
+    }
+}
+#[derive(GodotClass)]
+#[class(base=Control,init,tool)]
+pub struct GSSimHudNode {
+    base: Base<Control>,
+}
+#[godot_api]
+impl IControl for GSSimHudNode {
+    fn process(&mut self, _delta: f64) {
+        #[cfg(all(feature = "hunger", feature = "net_bits", feature = "motor2d"))]
+        {
+            let hud = self.to_gd().upcast::<Control>();
+            let _free = self.base_mut();
+            if !Engine::singleton().is_editor_hint() && HUNGRY.extends(&hud) {
+                crate::gs_net::hungry::hud::frame(hud, _delta);
+            }
+        }
+    }
+}
