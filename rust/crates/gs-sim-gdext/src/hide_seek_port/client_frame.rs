@@ -1,0 +1,172 @@
+//! Input, local camera, interpolation and drawing for a Hide and Seek client.
+use crate::game_frame::{num, obj};
+use godot::classes::{INode, Node, Node3D};
+use godot::prelude::*;
+type Obj = Gd<Object>;
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimHsClient {
+    base: Base<Node>,
+}
+
+#[cfg(any(
+    feature = "interp",
+    feature = "net_history",
+    feature = "predict",
+    feature = "snapshot"
+))]
+fn frame(host: &Obj) -> Option<Gd<crate::gs_client::GSSimClientFrame>> {
+    host.get("_client_frame").try_to().ok()
+}
+
+fn present(host: &mut Obj, delta: f64) {
+    let net = obj(host, "net").filter(crate::net_frame::running);
+    let networked = net.is_some();
+    if let Some(mut net) = net.clone() {
+        crate::net_frame::interpolate_frame(&mut net);
+    }
+    let player = obj(host, "player");
+    if let Some(mut controller) = player.as_ref().and_then(|p| obj(p, "controller")) {
+        controller.set(
+            "render_clock",
+            &net.and_then(|net| obj(&net, "clock")).to_variant(),
+        );
+    }
+    let Some(game) = obj(host, "game") else {
+        return;
+    };
+    let Ok(draw) = host.get("_draw").try_to::<Gd<super::draw::GSSimHideDraw>>() else {
+        return;
+    };
+    let watched = host.call("_watched_through_eyes", &[]).try_to::<Obj>().ok();
+    let period = obj(&game, "config").map_or(2., |config| num(&config, "beacon_period"));
+    let players = game.get("players").to::<godot::builtin::AnyDictionary>();
+    let figures = host.get("_figures");
+    let drawn = draw.bind().present(
+        game,
+        players,
+        player,
+        watched,
+        figures.clone(),
+        host.get("_colours").to::<PackedColorArray>(),
+        !host.get("third_person").booleanize(),
+        networked,
+        delta,
+        period,
+    );
+    if let Ok(mut script) = figures.try_to::<Obj>() {
+        if let Some(mut factory) = script.get_script() {
+            factory.call("animate_all", &[drawn.at(1), drawn.at(2), drawn.at(3)]);
+        }
+        script.call("flush", &[]);
+    }
+}
+fn camera(host: &mut Obj) {
+    let (Some(mut player), Some(camera)) = (obj(host, "player"), obj(host, "camera")) else {
+        return;
+    };
+    let Some(controller) = obj(&player, "controller") else {
+        return;
+    };
+    let Some(state) = obj(&controller, "state") else {
+        return;
+    };
+    let height = if host.get("third_person").booleanize() {
+        num(host, "_rig_height")
+    } else {
+        let eye = player.call("eye_position", &[]).to::<Vector3>();
+        f64::from(eye.y - state.get("position").to::<Vector3>().y)
+    };
+    let Ok(rig) = obj(host, "_arm").unwrap_or(camera).try_cast::<Node3D>() else {
+        return;
+    };
+    let eyes = host
+        .get("_eyes")
+        .try_to::<Gd<crate::player_present::eye::GSSimEyeRig>>()
+        .unwrap_or_else(|_| {
+            let eyes = crate::player_present::eye::GSSimEyeRig::new_gd();
+            host.set("_eyes", &eyes.to_variant());
+            eyes
+        });
+    eyes.bind().place(player, rig, height, Vector2::ZERO, true);
+}
+#[godot_api]
+impl INode for GSSimHsClient {
+    fn physics_process(&mut self, delta: f64) {
+        #[cfg(any(
+            feature = "interp",
+            feature = "net_history",
+            feature = "predict",
+            feature = "snapshot"
+        ))]
+        {
+            let host = self.to_gd().upcast::<Object>();
+            if let Some(frame) = frame(&host) {
+                frame
+                    .bind()
+                    .input_hide_seek(host, delta, StringName::from("hs_use"), 32);
+            }
+        }
+    }
+    fn process(&mut self, delta: f64) {
+        let mut host = self.to_gd().upcast::<Object>();
+        if let Some(mut touch) = obj(&host, "touch") {
+            let sampler = if host.get("_offline").booleanize() {
+                obj(&host, "player").and_then(|p| obj(&p, "sampler"))
+            } else {
+                None
+            }
+            .or_else(|| obj(&host, "_sampler"));
+            let blocked = obj(&host, "platform")
+                .is_some_and(|mut platform| platform.call("is_input_blocked", &[]).booleanize());
+            touch.call("sync", &[sampler.to_variant(), blocked.to_variant()]);
+        }
+        present(&mut host, delta);
+        host.call("_present_hide", &[]);
+        if let (Some(mut ambient), Some(camera), Some(mut physics)) = (
+            obj(&host, "audio").and_then(|audio| obj(&audio, "ambient")),
+            obj(&host, "camera").and_then(|camera| camera.try_cast::<Node3D>().ok()),
+            obj(&host, "game").and_then(|game| obj(&game, "physics")),
+        ) && camera.is_inside_tree()
+            && let Some(mut world) = camera.get_world_3d()
+        {
+            let mut names = Array::<StringName>::new();
+            names.push(&StringName::from("world"));
+            let mask = physics.call("mask_of", &[names.to_variant()]);
+            ambient.call(
+                "follow_roof",
+                &[
+                    delta.to_variant(),
+                    camera.get_global_position().to_variant(),
+                    world.get_direct_space_state().to_variant(),
+                    mask,
+                ],
+            );
+        }
+        if obj(&host, "camera").is_none() || obj(&host, "player").is_none() {
+            return;
+        }
+        #[cfg(any(
+            feature = "interp",
+            feature = "net_history",
+            feature = "predict",
+            feature = "snapshot"
+        ))]
+        let watching = frame(&host).is_some_and(|frame| {
+            frame
+                .bind()
+                .spectator_camera(self.to_gd().upcast(), StringName::from("hs_roam"))
+        });
+        #[cfg(not(any(
+            feature = "interp",
+            feature = "net_history",
+            feature = "predict",
+            feature = "snapshot"
+        )))]
+        let watching = false;
+        if !watching {
+            camera(&mut host);
+        }
+        host.call("_present_effects", &[delta.to_variant()]);
+    }
+}

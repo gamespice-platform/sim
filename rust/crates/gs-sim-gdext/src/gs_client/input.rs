@@ -21,16 +21,31 @@ pub(super) fn pressed(action: &StringName) -> bool {
 
 /// `net` and `bridge`, on a connected client only.
 fn connected(host: &Gd<Object>) -> Option<(Gd<Object>, Gd<Object>)> {
-    let mut net = held(host, "net")?;
+    let net = held(host, "net")?;
     let bridge = held(host, "bridge")?;
-    net.call("is_running", &[])
-        .booleanize()
-        .then_some((net, bridge))
+    crate::net_frame::running(&net).then_some((net, bridge))
 }
 
 /// The host's sampled command, or an empty one.
 fn sample(frame: &GSSimClientFrame, host: &Gd<Object>, delta: f64) -> Option<Gd<Object>> {
     match held(host, "_sampler") {
+        #[cfg(all(
+            feature = "killview",
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        ))]
+        Some(sampler) => crate::player_controller::sampler::sample_command(sampler, delta),
+        #[cfg(not(all(
+            feature = "killview",
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        )))]
         Some(mut sampler) => object(&sampler.call("sample", &[delta.to_variant()])),
         None => new_of(&frame.command, &[]),
     }
@@ -38,9 +53,7 @@ fn sample(frame: &GSSimClientFrame, host: &Gd<Object>, delta: f64) -> Option<Gd<
 
 /// The clock moved by `delta`: how many ticks that was.
 fn advance(net: &Gd<Object>, delta: f64) -> i64 {
-    held(net, "clock")
-        .and_then(|mut clock| clock.call("advance", &[delta.to_variant()]).try_to().ok())
-        .unwrap_or(0)
+    held(net, "clock").map_or(0, |clock| crate::net_clock_frame::advance(&clock, delta))
 }
 
 /// One `bridge.client_tick(tick, move, ..extra)` a tick. Each pass is its own tick: the clock has already moved by all
@@ -60,6 +73,18 @@ fn send(
             continue;
         }
         let tick = input_tick(&clock) - (ticks - 1 - i);
+        #[cfg(all(
+            feature = "deathrun",
+            feature = "doors",
+            feature = "crowd",
+            feature = "net_bits"
+        ))]
+        if crate::hide_seek_port::net::BRIDGE.extends(bridge)
+            && crate::hide_seek_port::net::BRIDGE.own(bridge) & 256 == 0
+        {
+            crate::hide_seek_port::net::client(bridge.clone(), tick, Some(command.clone()));
+            continue;
+        }
         let mut args = vec![tick.to_variant(), command.to_variant()];
         args.extend_from_slice(extra);
         bridge.call("client_tick", &args);
@@ -95,7 +120,13 @@ pub(super) fn hide_seek(
     let Some(mut command) = sample(frame, &host, delta) else {
         return;
     };
-    command.call("set_button", &[use_button.to_variant(), using.to_variant()]);
+    let buttons = command.get("buttons").to::<i64>();
+    let buttons = if using {
+        buttons | use_button
+    } else {
+        buttons & !use_button
+    };
+    command.set("buttons", &buttons.to_variant());
     if truth(&mut host, "is_roaming") {
         // The roaming spectator flies a camera and does not walk the dead body about.
         command.set("move", &Vector2::ZERO.to_variant());

@@ -45,7 +45,7 @@ impl GSSimHideDraw {
     /// with its own `present_body`. Returns `[shown, figures, speeds, deltas]`.
     #[func]
     #[allow(clippy::too_many_arguments)] // the frame's own state, one call
-    fn present(
+    pub(crate) fn present(
         &self,
         mut game: Gd<Object>,
         players: AnyDictionary,

@@ -17,7 +17,7 @@ impl GSSimEyeRig {
     /// Turns `rig` as `player`'s controller looks plus `punch` (pitch, yaw in degrees: the recoil), and unless `moves` is
     /// false (a player carried by something else) puts it `height` above the player's feet. Returns the ground speed.
     #[func]
-    fn place(
+    pub(crate) fn place(
         &self,
         player: Gd<Object>,
         rig: Gd<Node3D>,
