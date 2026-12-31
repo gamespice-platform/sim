@@ -44,7 +44,7 @@ fn shape_of(mode: &str) -> (f64, f64) {
 }
 
 /// A transform at `at` whose -Z is `direction`.
-fn facing(at: Vector3, direction: Vector3) -> Transform3D {
+pub(super) fn facing(at: Vector3, direction: Vector3) -> Transform3D {
     let forward = direction.try_normalized().unwrap_or(Vector3::FORWARD);
     let up = if forward.dot(Vector3::UP).abs() > 0.99 {
         Vector3::RIGHT

@@ -6,13 +6,16 @@ use godot::global::Key;
 use godot::prelude::*;
 
 use super::object;
+use super::view::GSSimPlaylotView;
 use crate::names::{alive, held, names, read, read_dict, write};
+use crate::stock::Stock;
 
 /// The field of view a player who never changed the setting has.
 const FIELD_OF_VIEW: i64 = 100;
 
 names!(Keys {
     _aiming,
+    _drawn_view,
     _fit_selection_box,
     _input_busy,
     _menu_is_open,
@@ -78,6 +81,32 @@ names!(Keys {
     zee_view,
 });
 
+/// The view's steps a game or a module may replace. A stock client's run in [`GSSimPlaylotView`] without the script.
+static CLIENT: Stock = Stock::new(
+    "playlot_client.gd",
+    &[
+        "_multi_tick",
+        "_multi_present",
+        "_fit_selection_box",
+        "_present_tool_beam",
+        "_present_view_arms",
+    ],
+);
+const MULTI_TICK: u32 = 1;
+const MULTI_PRESENT: u32 = 1 << 1;
+const SELECTION_BOX: u32 = 1 << 2;
+const TOOL_BEAM: u32 = 1 << 3;
+const VIEW_ARMS: u32 = 1 << 4;
+
+/// The client's view when its own class leaves `step` alone.
+fn stock(k: &Keys, client: &Gd<Object>, step: u32) -> Option<Gd<GSSimPlaylotView>> {
+    if CLIENT.own(client) & step == 0 {
+        held(client, &k._drawn_view)
+    } else {
+        None
+    }
+}
+
 thread_local! {
     static KEYS: Keys = Keys::default();
 }
@@ -113,8 +142,16 @@ fn frame(k: &Keys, mut client: Gd<Object>, delta: f64) {
         pointer_let_go(k, &mut client);
     }
     write(&mut client, &k._was_driving, driving);
-    client.call(&k._multi_tick, &[delta.to_variant()]);
-    client.call(&k._multi_present, &[]);
+    if let Some(view) = stock(k, &client, MULTI_TICK) {
+        view.bind().multi_tick(client.clone(), delta);
+    } else {
+        client.call(&k._multi_tick, &[delta.to_variant()]);
+    }
+    if let Some(view) = stock(k, &client, MULTI_PRESENT) {
+        view.bind().multi_present(client.clone(), delta);
+    } else {
+        client.call(&k._multi_present, &[]);
+    }
     if let Some(mut touch) = held::<Object>(&client, &k._touch) {
         let busy = asked(&mut client, &k._menu_is_open) || asked(&mut client, &k._input_busy);
         touch.call(&k.sync, &[busy.to_variant()]);
@@ -130,7 +167,11 @@ fn frame(k: &Keys, mut client: Gd<Object>, delta: f64) {
     ];
     client.call(&k.present_frame, &with);
     client.call(&k._present_splashes, &[]);
-    client.call(&k._fit_selection_box, &[]);
+    if let Some(view) = stock(k, &client, SELECTION_BOX) {
+        view.bind().selection_box(client.clone());
+    } else {
+        client.call(&k._fit_selection_box, &[]);
+    }
     // After the interpolation, so a remote player's marker is placed where this frame draws them.
     client.call(&k._present_beacons, &[delta.to_variant()]);
     client.call(&k._present_flashlights, &[]);
@@ -177,8 +218,12 @@ fn effects(k: &Keys, client: &mut Gd<Object>, presentation: &mut Gd<Object>, del
         presentation.call(&k.keep_walkers, &[bodies.to_variant()]);
         roof(k, client, &game, presentation, eye, delta);
     }
-    let with = [eye.to_variant(), forward.to_variant()];
-    client.call(&k._present_tool_beam, &with);
+    if let Some(view) = stock(k, client, TOOL_BEAM) {
+        view.bind().tool_beam(client.clone(), eye, forward);
+    } else {
+        let with = [eye.to_variant(), forward.to_variant()];
+        client.call(&k._present_tool_beam, &with);
+    }
 }
 
 /// What is overhead, for the shots' echo. The gun in hand hears the same roof.
@@ -285,7 +330,11 @@ fn eyes(
         zoom.to_variant(),
     ];
     player.call(&k.present_camera, &with);
-    client.call(&k._present_view_arms, &[delta.to_variant()]);
+    if let Some(view) = stock(k, client, VIEW_ARMS) {
+        view.bind().view_arms(client.clone(), delta);
+    } else {
+        client.call(&k._present_view_arms, &[delta.to_variant()]);
+    }
     if let Some(mut hud) = alive::<Object>(client, &k.hud) {
         let hands = sights.map_or(Variant::nil(), |sights| sights.to_variant());
         hud.call(&k.follow_hands, &[hands]);

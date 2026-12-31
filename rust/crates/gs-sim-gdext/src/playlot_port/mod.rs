@@ -37,7 +37,9 @@ mod seat;
 mod shots;
 mod soldier;
 mod tick;
+mod view;
 mod walk_anim;
+mod wrist;
 
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;

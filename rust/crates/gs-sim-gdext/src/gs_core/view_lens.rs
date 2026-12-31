@@ -9,7 +9,7 @@ const REFERENCE_FOV: f64 = 90.0;
 const REFERENCE_DEPTH: f64 = 0.55;
 const MAX_PULL_IN: f64 = 0.1;
 
-fn lens_scale(camera: f64, hands: f64) -> f64 {
+pub(crate) fn lens_scale(camera: f64, hands: f64) -> f64 {
     if hands <= 1.0 || hands >= 179.0 || camera <= 1.0 || camera >= 179.0 {
         return 1.0;
     }
