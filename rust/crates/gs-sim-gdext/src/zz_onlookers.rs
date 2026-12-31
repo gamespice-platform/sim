@@ -90,7 +90,12 @@ impl GSSimZzOnlookers {
     /// Everybody's flashlight beam in `crowd` (`GSFlashlightCrowd`): placed at their eyes along their aim, `own` unlit.
     /// The crowd's script hears of a switch and of somebody gone, nothing else.
     #[func]
-    fn beams(&self, players: AnyDictionary, own: Option<Gd<Object>>, mut crowd: Gd<Object>) {
+    pub(crate) fn beams(
+        &self,
+        players: AnyDictionary,
+        own: Option<Gd<Object>>,
+        mut crowd: Gd<Object>,
+    ) {
         crate::calls::hit("GSSimZzOnlookers.beams");
         let k = &self.k;
         let lit_now: VarDictionary = read(&crowd, &k.lit);

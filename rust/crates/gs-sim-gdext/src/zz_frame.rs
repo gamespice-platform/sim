@@ -154,14 +154,19 @@ impl GSSimZzFrame {
         let player = obj(&c, "player");
         let spectating = crate::zz_asks::is_spectating(&c);
 
-        if let Some(mut touch) = obj(&c, "_touch") {
+        if let Some(mut controls) = obj(&c, "_touch").and_then(|t| obj(&t, "controls")) {
             let busy = spectating
-                || asks(&mut c, "is_shop_open")
-                || obj(&c, "platform").is_some_and(|mut p| asks(&mut p, "is_input_blocked"));
-            let gun = obj(&c, "weapons")
-                .and_then(|w| obj(&w, "arsenal"))
-                .map_or_else(Variant::nil, |a| crate::held_slot::current_def(&a));
-            touch.call("sync", &[busy.to_variant(), gun]);
+                || obj(&c, "_shop_menu").is_some_and(|m| flag(&m, "visible"))
+                || obj(&c, "platform")
+                    .is_some_and(|mut p| crate::game_frame::GSSimGameFrame::blocks(&mut p));
+            controls.set("paused", &busy.to_variant());
+            if let Some(mut fire) = obj(&controls, "autofire") {
+                let automatic = obj(&c, "weapons")
+                    .and_then(|w| obj(&w, "arsenal"))
+                    .and_then(|a| crate::held_slot::current_def(&a).try_to::<Obj>().ok())
+                    .is_none_or(|gun| matches!(int(&gun, "fire_mode"), 1 | 4));
+                fire.set("automatic", &automatic.to_variant());
+            }
         }
 
         let started = self.cost_start();
@@ -169,8 +174,8 @@ impl GSSimZzFrame {
         self.cost_end("zz.client.survivors", started);
         // After the frame's poses, so the position the server just applied is the one judged.
         self.guard_placed(client.clone());
-        if let Some(mut killcam) = obj(&c, "killcam").filter(|_| game.is_some()) {
-            killcam.call("frame", &[]);
+        if let Some(killcam) = obj(&c, "killcam").filter(|_| game.is_some()) {
+            crate::zz_small_ticks::GSSimZzSmallTicks::killcam(killcam);
         }
 
         let (Some(camera), Some(player)) = (
@@ -480,21 +485,22 @@ impl GSSimZzFrame {
     }
 
     fn flashlights(&self, c: &mut Obj, camera: &Gd<Camera3D>, player: &Obj) {
-        if node3d(c, "flash").is_none() {
+        if obj(c, "flash").is_none() {
             c.call("_make_flash", &[]);
         }
-        let Some(mut flash) = node3d(c, "flash") else {
+        let Some(mut flash) = obj(c, "flash").and_then(|n| n.try_cast::<Node>().ok()) else {
             return;
         };
         let under: Gd<Node> = camera.clone().upcast();
         if flash.get_parent().as_ref() != Some(&under) {
-            flash.call("reparent", &[under.to_variant(), false.to_variant()]);
+            flash
+                .reparent_ex(&under)
+                .keep_global_transform(false)
+                .done();
         }
         if Time::singleton().get_ticks_msec() as i64 - int(c, "_flash_msec") > 400 {
-            let mut state = VarDictionary::new();
             let on = flag(player, "flashlight") && crate::zz_survivor::is_alive(player);
-            state.set("on", on);
-            flash.call("apply_state", &[state.to_variant()]);
+            crate::flashlight::nodes::apply(&mut flash.upcast(), on, false);
         }
         if obj(c, "flash_crowd").is_none() {
             c.call("_make_flash_crowd", &[]);
@@ -502,12 +508,15 @@ impl GSSimZzFrame {
         let Some(mut crowd) = obj(c, "flash_crowd") else {
             return;
         };
-        crowd.call("set_viewer", &[camera.get_global_position().to_variant()]);
-        if let (Some(mut onlookers), Some(game)) = (obj(c, "_onlookers"), obj(c, "game")) {
-            onlookers.call(
-                "beams",
-                &[game.get("players"), player.to_variant(), crowd.to_variant()],
-            );
+        crowd.set("_viewer", &camera.get_global_position().to_variant());
+        if let (Ok(onlookers), Some(game)) = (
+            c.get("_onlookers")
+                .try_to::<Gd<crate::zz_onlookers::GSSimZzOnlookers>>(),
+            obj(c, "game"),
+        ) {
+            onlookers
+                .bind()
+                .beams(game.get("players").to(), Some(player.clone()), crowd);
         }
     }
 

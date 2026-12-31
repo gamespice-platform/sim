@@ -122,7 +122,7 @@ impl GSSimFlashlightWalk {
     fn run_out(&mut self, dead: Vec<Gd<Node>>) {
         for mut node in dead {
             let _free = self.base_mut();
-            node.call("_apply", &[false.to_variant(), true.to_variant()]);
+            super::nodes::apply(&mut node.clone().upcast(), false, true);
             node.emit_signal("depleted", &[]);
         }
     }

@@ -90,7 +90,13 @@ impl GSSimFlashCrowd {
     /// Shows the nearest [param remote] lit beams within [param range] of [param viewer], the nearest
     /// [param shadows] of them with shadows, and hides the rest. Returns (drawn, shadowed).
     #[func]
-    fn rank(&mut self, viewer: Vector3, range: f64, remote: i64, shadows: i64) -> Vector2i {
+    pub(crate) fn rank(
+        &mut self,
+        viewer: Vector3,
+        range: f64,
+        remote: i64,
+        shadows: i64,
+    ) -> Vector2i {
         crate::calls::hit("GSSimFlashCrowd.rank");
         let count = |n: i64| usize::try_from(n).unwrap_or(0);
         let (looks, drawn, shadowed) =

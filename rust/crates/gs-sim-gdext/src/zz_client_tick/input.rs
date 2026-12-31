@@ -274,7 +274,7 @@ fn key(c: &mut Obj, event: &Gd<InputEvent>) -> bool {
         }
     } else if down("zz_flashlight") {
         if let Some(mut flash) = obj(c, "flash") {
-            flash.call("toggle", &[]);
+            crate::flashlight::nodes::toggle(&mut flash);
         }
     } else if down("zz_drop_weapon") {
         c.set("_drop_ticks", &3i64.to_variant());

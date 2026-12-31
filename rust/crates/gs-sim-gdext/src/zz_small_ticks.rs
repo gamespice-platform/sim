@@ -184,7 +184,7 @@ pub struct GSSimZzSmallTicks {}
 impl GSSimZzSmallTicks {
     /// `ZzKillcam.frame`: records the frame that was just drawn, unless the replay itself is on screen.
     #[func]
-    fn killcam(killcam: Obj) {
+    pub(crate) fn killcam(killcam: Obj) {
         crate::calls::hit("GSSimZzSmallTicks.killcam");
         if let Some(mut replay) = obj(&killcam, "killcam")
             && replay.call("is_active", &[]).booleanize()
