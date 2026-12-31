@@ -73,8 +73,6 @@ names!(Names {
     spread_rules,
     tags,
     value,
-    resolve,
-    preset,
     _pre_recoil_aim,
     _pre_recoil_crouch,
     _pre_recoil_move,
@@ -157,6 +155,68 @@ fn ticks_at(ticks: i64, authored: i64, rate: i64) -> i64 {
 const EPOCH: &str = "res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd";
 const ACCURACY: &str = "res://addons/gs_weapon/tuning/gs_weapon_accuracy_class.gd";
 
+thread_local! {
+    static CLASSES: VarDictionary = godot::tools::try_load::<GDScript>(ACCURACY)
+        .map_or_else(|_| VarDictionary::new(), |script| script.get_script_constant_map());
+}
+
+fn table(key: &str) -> VarDictionary {
+    CLASSES.with(|classes| {
+        classes
+            .get(key)
+            .and_then(|v| v.try_to().ok())
+            .unwrap_or_default()
+    })
+}
+
+pub(super) fn accuracy_class(explicit: &GString, tags: &Variant, id: &StringName) -> GString {
+    if !explicit.is_empty() {
+        return if table("PRESETS").contains_key(explicit) {
+            explicit.clone()
+        } else {
+            GString::new()
+        };
+    }
+    let names = table("TAGS");
+    if let Ok(tags) = tags.try_to::<godot::builtin::AnyArray>() {
+        for tag in tags.iter_shared() {
+            if let Some(class) = names.get(StringName::from(&tag.stringify())) {
+                return class.to();
+            }
+        }
+    }
+    let text = id.to_string().to_lowercase();
+    let words = CLASSES.with(|classes| {
+        classes
+            .get("WORDS")
+            .and_then(|v| v.try_to::<VarArray>().ok())
+            .unwrap_or_default()
+    });
+    for pair in words.iter_shared() {
+        let pair = pair.to::<VarArray>();
+        if text.contains(&pair.at(0).stringify().to_string()) {
+            return pair.at(1).to();
+        }
+    }
+    GString::new()
+}
+
+pub(super) fn accuracy_row(class: &GString) -> VarDictionary {
+    let presets = table("PRESETS");
+    presets
+        .get(class)
+        .or_else(|| presets.get(""))
+        .and_then(|v| v.try_to().ok())
+        .unwrap_or_default()
+}
+
+pub(super) fn accuracy_preset(class: &GString, key: &GString) -> f64 {
+    accuracy_row(class)
+        .get(key)
+        .or_else(|| accuracy_row(&GString::new()).get(key))
+        .map_or(0.0, |v| v.to())
+}
+
 /// Brings the behaviour's class presets up to date for [param def] and [param b] (either may be missing): the class is
 /// resolved, and every preset read, only when the ballistics' `accuracy_class` or the definition's id moved.
 fn sync_class(k: &Names, h: &mut Obj, def: Option<&Obj>, b: Option<&Obj>) {
@@ -177,12 +237,10 @@ fn sync_class(k: &Names, h: &mut Obj, def: Option<&Obj>, b: Option<&Obj>) {
     }
     write(h, &k._class_key, explicit.clone());
     write(h, &k._class_id, id.clone());
-    let Ok(mut accuracy) = godot::tools::try_load::<GDScript>(ACCURACY) else {
-        return;
-    };
     let tags = def.map_or_else(|| VarArray::new().to_variant(), |d| d.get(&k.tags));
-    let class = accuracy.call(&k.resolve, &[explicit.to_variant(), tags, id.to_variant()]);
+    let class = accuracy_class(&explicit, &tags, &id);
     write(h, &k._class, class.clone());
+    let row = accuracy_row(&class);
     for (member, key) in [
         (&k._pre_hip, "spread_hip"),
         (&k._pre_slide, "spread_slide"),
@@ -196,7 +254,7 @@ fn sync_class(k: &Names, h: &mut Obj, def: Option<&Obj>, b: Option<&Obj>) {
         (&k._pre_recoil_crouch, "recoil_crouch"),
         (&k._pre_recoil_move, "recoil_move"),
     ] {
-        let value = accuracy.call(&k.preset, &[class.clone(), GString::from(key).to_variant()]);
+        let value = row.get(key).unwrap_or_else(|| 0.0f64.to_variant());
         h.set(member, &value);
     }
 }

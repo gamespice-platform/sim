@@ -28,6 +28,17 @@ static ROW_HOOKS: Stock = Stock::new(
     "gs_weapon_arsenal.gd",
     &["idle_tick_row", "cooling_tick_row"],
 );
+static BASH: Stock = Stock::new(
+    "aw_weapon_bash.gd",
+    &[
+        "for_def",
+        "use",
+        "_use",
+        "_strike_type",
+        "_shot_id",
+        "cooldown_for",
+    ],
+);
 static BALLISTICS: Stock = Stock::new("gs_weapon_ballistics.gd", &[]);
 
 names!(Keys {
@@ -563,13 +574,21 @@ fn bash(
     if damage <= 0.0 {
         return None;
     }
-    bash.call(&k.for_def, &[def.to_variant()]);
-    rig.a.call(&k.cancel_reload, &[]);
+    let native = BASH.extends(&bash) && BASH.own(&bash) == 0;
+    if native {
+        bash.set("def", &def.to_variant());
+    } else {
+        bash.call(&k.for_def, &vslice![def]);
+    }
+    turn::cancel_reload(&mut rig.a);
     write(&mut rig.me, &k._reload_started, -1_i64);
-    let out = bash
-        .call(&k.use_it, &[ctx.to_variant()])
-        .try_to::<Gd<Object>>()
-        .ok()?;
+    let out = if native {
+        super::uses::GSSimWeaponUse {}.bash(bash, ctx.clone())?
+    } else {
+        bash.call(&k.use_it, &vslice![ctx])
+            .try_to::<Gd<Object>>()
+            .ok()?
+    };
     if read::<bool>(&out, &k.used) {
         let wait = turn::with(rig.a.clone(), |t| {
             t.ticks(&def, read::<i64>(&out, &k.cooldown_ticks))

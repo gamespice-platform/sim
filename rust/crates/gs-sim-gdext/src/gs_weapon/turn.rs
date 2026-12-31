@@ -185,6 +185,14 @@ pub(super) struct Turn<'a> {
 type Out = Option<Gd<Object>>;
 
 /// Whether the arsenal's class has a `simulate_tick` of its own.
+pub(super) fn cancel_reload(arsenal: &mut Gd<Object>) {
+    if ARSENAL.own(arsenal) & OWN_CANCEL != 0 {
+        arsenal.call("cancel_reload", &[]);
+    } else {
+        with(arsenal.clone(), |turn| turn.stop_reload())
+    }
+}
+
 pub(super) fn ticks_itself(arsenal: &Gd<Object>) -> bool {
     ARSENAL.own(arsenal) & OWN_TICK != 0
 }

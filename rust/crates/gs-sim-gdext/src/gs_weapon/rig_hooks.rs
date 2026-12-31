@@ -2,10 +2,7 @@
 
 use super::bridge;
 use crate::names::{held, names, read, write};
-use godot::classes::GDScript;
 use godot::prelude::*;
-
-const ACCURACY: &str = "res://addons/gs_weapon/tuning/gs_weapon_accuracy_class.gd";
 
 names!(Keys {
     _player,
@@ -34,8 +31,6 @@ names!(Keys {
     tags,
     thrown,
     accuracy_class,
-    resolve,
-    preset,
     spread_aim,
     spread_hip,
     recoil_aim,
@@ -107,19 +102,13 @@ impl GSSimRigHooks {
     pub(super) fn class_preset(b: Gd<Object>, def: Gd<Object>) -> Vector3 {
         crate::calls::hit("GSSimRigHooks.class_preset");
         KEYS.with(|k| {
-            let Ok(mut accuracy) = godot::tools::try_load::<GDScript>(ACCURACY) else {
-                return Vector3::ONE;
-            };
-            let klass = accuracy.call(
-                &k.resolve,
-                &[b.get(&k.accuracy_class), def.get(&k.tags), def.get(&k.id)],
+            let class = super::spread::accuracy_class(
+                &b.get(&k.accuracy_class).to(),
+                &def.get(&k.tags),
+                &def.get(&k.id).to(),
             );
-            let mut read = |key: &StringName| {
-                accuracy
-                    .call(&k.preset, &[klass.clone(), GString::from(key).to_variant()])
-                    .try_to::<f64>()
-                    .unwrap_or(0.0) as real
-            };
+            let row = super::spread::accuracy_row(&class);
+            let read = |key: &StringName| row.get(key).map_or(0.0, |v| v.to::<f64>() as real);
             Vector3::new(
                 read(&k.spread_aim),
                 read(&k.spread_hip),

@@ -14,8 +14,6 @@ use gs_sim_weapon::shot::{
 use gs_sim_weapon::{Posture, Tuning, lerpf};
 
 names!(Keys {
-    append,
-    set,
     // a behaviour
     def,
     state,
@@ -435,12 +433,12 @@ impl Use {
     }
 }
 
-fn push(of: &Obj, list: &StringName, value: &Variant, k: &Keys) {
-    of.get(list).call(&k.append, std::slice::from_ref(value));
+fn push(of: &Obj, list: &StringName, value: &Variant, _k: &Keys) {
+    of.get(list).call("append", std::slice::from_ref(value));
 }
 
 fn note(spawn: &Obj, key: &str, value: Variant, k: &Keys) {
-    spawn.get(&k.meta).call(&k.set, &[key.to_variant(), value]);
+    spawn.get(&k.meta).to::<VarDictionary>().set(key, value);
 }
 
 /// `GSWeaponRecoilRules.apply` for a launched round: advances the burst in `state`, sets the view kick on `out` and
@@ -531,6 +529,80 @@ impl GSSimWeaponUse {
             u.scatter(&shot, 1, spread, false, k);
             push(&out, &k.shots, &shot.to_variant(), k);
         });
+    }
+
+    #[func]
+    fn accuracy_class(
+        explicit: GString,
+        tags: godot::builtin::AnyArray,
+        id: StringName,
+    ) -> GString {
+        super::spread::accuracy_class(&explicit, &tags.to_variant(), &id)
+    }
+
+    #[func]
+    fn accuracy_preset(class: GString, key: GString) -> f64 {
+        super::spread::accuracy_preset(&class, &key)
+    }
+
+    /// AwWeaponBash: a fixed three-ray shove with its own cadence.
+    #[func]
+    pub(super) fn bash(&self, mut behaviour: Obj, ctx: Obj) -> Option<Obj> {
+        KEYS.with(|k| {
+            let w = Weapon::new(behaviour.clone(), None, k)?;
+            let params = w.def.get("params").to::<VarDictionary>();
+            let param = |key: &str, fallback: f64| {
+                params
+                    .get(key)
+                    .as_ref()
+                    .and_then(number)
+                    .unwrap_or(fallback)
+            };
+            let mut out = super::outcome::nothing(&behaviour.get("_outcome_type").to(), "")?;
+            out.set("kind", &StringName::from("swing").to_variant());
+            out.set("used", &true.to_variant());
+            let mut shot = behaviour
+                .get("_payload_type")
+                .to::<Obj>()
+                .call("new", &[])
+                .to::<Obj>();
+            let u = Use::new(&ctx, k);
+            u.aim(
+                &mut shot,
+                &w,
+                param("bash_damage", 40.0),
+                param("bash_reach", 1.9),
+                3,
+                11.0,
+                true,
+            );
+            let mut strike = behaviour.get("strike_type");
+            if strike.is_nil() {
+                strike = behaviour
+                    .get("_damage_type")
+                    .to::<Obj>()
+                    .call("strike", &[]);
+                behaviour.set("strike_type", &strike);
+            }
+            if !strike.is_nil() {
+                shot.set("damage_type", &strike)
+            }
+            u.scatter(&shot, 3, 11.0, true, k);
+            push(&out, &k.shots, &shot.to_variant(), k);
+            out.set(
+                "cooldown_ticks",
+                &(param("bash_cooldown_ticks", 51.0) as i64)
+                    .max(1)
+                    .to_variant(),
+            );
+            out.set("ammo_used", &0i64.to_variant());
+            out.set("recoil", &Vector2::new(0.8, 0.0).to_variant());
+            let mut event = VarDictionary::new();
+            event.set("event", "bash");
+            event.set("weapon", GString::from(&w.id));
+            out.get("events").to::<Array<VarDictionary>>().push(&event);
+            Some(out)
+        })
     }
 
     /// `GSWeaponMelee._use`: a fan of rays, the same one every swing.
