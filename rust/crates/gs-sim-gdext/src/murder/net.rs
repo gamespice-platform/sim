@@ -70,7 +70,7 @@ pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByt
     }
     true
 }
-fn counts(game: &mut Obj) -> (i64, i64) {
+pub(crate) fn counts(game: &mut Obj) -> (i64, i64) {
     let own = GAME.own(game);
     let mut n = [0, 0];
     for side in [1i64, 2] {

@@ -1054,7 +1054,7 @@ impl GSSimWipeoutRunners {
     /// Everybody still racing or home, in race order: the finished by place, then by checkpoint,
     /// then by how far along the route they are.
     #[func]
-    fn race_order(&self, players: AnyDictionary) -> Array<StringName> {
+    pub(crate) fn race_order(&self, players: AnyDictionary) -> Array<StringName> {
         crate::calls::hit("GSSimWipeoutRunners.race_order");
         let k = &self.k;
         let mut order: Vec<(f64, String, StringName)> = players

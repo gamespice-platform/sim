@@ -35,7 +35,7 @@ mod race;
 #[cfg(all(feature = "survivors", feature = "killview"))]
 mod replay;
 #[cfg(feature = "brain")]
-mod runners;
+pub(crate) mod runners;
 mod stage;
 mod ticker;
 mod view;

@@ -263,7 +263,7 @@ impl GSSimWipeoutWatch {
 
     /// How many of [param players] are alive and not in the gallery.
     #[func]
-    pub(super) fn up(&self, players: AnyArray) -> i64 {
+    pub(crate) fn up(&self, players: AnyArray) -> i64 {
         crate::calls::hit("GSSimWipeoutWatch.up");
         players
             .iter_shared()

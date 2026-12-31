@@ -202,7 +202,7 @@ fn ask(bridge: &Obj, kind: i64, body: &PackedByteArray) {
     };
     crate::net_packets::send_body(&mut net, &mut factory, "ph.request", 1, kind, body, 4);
 }
-fn alive(game: &mut Obj, side: i64) -> i64 {
+pub(crate) fn alive(game: &mut Obj, side: i64) -> i64 {
     if GAME.own(game) & 2 != 0 {
         return int(&game.call("alive_on", &[side.to_variant()]));
     }

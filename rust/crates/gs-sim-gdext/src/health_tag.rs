@@ -564,6 +564,9 @@ pub struct GSSimGameHudNode {
 #[godot_api]
 impl ICanvasLayer for GSSimGameHudNode {
     fn process(&mut self, delta: f64) {
+        let hud = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        crate::game_hud::round::frame(hud, delta);
         #[cfg(all(
             feature = "deathrun",
             feature = "course",
@@ -577,7 +580,6 @@ impl ICanvasLayer for GSSimGameHudNode {
             static HUD: crate::stock::Stock = crate::stock::Stock::new("dr_hud.gd", &[]);
             let hud = self.to_gd().upcast::<Object>();
             if HUD.extends(&hud) {
-                let _free = self.base_mut();
                 crate::deathrun_port::hud::process(hud, delta);
                 return;
             }
@@ -587,7 +589,6 @@ impl ICanvasLayer for GSSimGameHudNode {
             let hud = self.to_gd().upcast::<Object>();
             static HUD: crate::stock::Stock = crate::stock::Stock::new("zz_hud.gd", &[]);
             if HUD.extends(&hud) {
-                let _free = self.base_mut();
                 crate::zz_client_fx::hud::process(hud, delta);
             }
         }

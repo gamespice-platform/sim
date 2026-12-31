@@ -1,4 +1,5 @@
 //! Shared HUD timing and movement state for the sandbox and surf games.
+pub(crate) mod round;
 use crate::game_frame::obj as child;
 use godot::classes::{ColorRect, Control, Label};
 use godot::prelude::*;
@@ -128,13 +129,20 @@ pub(crate) fn weapon(hud: &Obj, rig: Option<Obj>, capitalize: bool) {
     let (Some(arsenal), Some(slot), Some(def)) =
         (arsenal, slot.clone(), slot.and_then(|s| child(&s, "def")))
     else {
-        if !ammo.get("weapon_name").to::<GString>().is_empty() {
-            ammo.call("clear", &[]);
+        if ammo.get("weapon_name").to::<GString>().len() != 0 {
+            ammo.set("weapon_name", &GString::new().to_variant());
+            ammo.set("magazine", &(-1i64).to_variant());
+            ammo.set("reserve", &(-1i64).to_variant());
+            ammo.set("low", &false.to_variant());
+            ammo.set("infinite", &false.to_variant());
+            ammo.queue_redraw();
         }
         if let Some(mut icon) = icon
-            && !icon.get("weapon_id").to::<StringName>().is_empty()
+            && icon.get("weapon_id").to::<StringName>().len() != 0
         {
-            icon.call("clear", &[]);
+            icon.set("texture", &Variant::nil());
+            icon.set("weapon_id", &StringName::default().to_variant());
+            icon.queue_redraw();
         }
         return;
     };
@@ -150,9 +158,9 @@ pub(crate) fn weapon(hud: &Obj, rig: Option<Obj>, capitalize: bool) {
         icon.queue_redraw();
     }
     let title = def.get("display_name").to::<GString>();
-    let title = if title.is_empty() && !capitalize {
+    let title = if title.len() == 0 && !capitalize {
         id.to_variant().stringify()
-    } else if title.is_empty() {
+    } else if title.len() == 0 {
         id.to_variant()
             .stringify()
             .to_variant()
@@ -163,7 +171,7 @@ pub(crate) fn weapon(hud: &Obj, rig: Option<Obj>, capitalize: bool) {
     };
     let kind = def.get("ammo_type");
     let capacity = def.get("magazine").to::<i64>();
-    let (magazine, reserve, low, infinite) = if kind.to::<StringName>().is_empty() {
+    let (magazine, reserve, low, infinite) = if kind.to::<StringName>().len() == 0 {
         (-1, -1, false, false)
     } else {
         let reserve = crate::held_slot::reserve(&arsenal, &kind).unwrap_or(0);

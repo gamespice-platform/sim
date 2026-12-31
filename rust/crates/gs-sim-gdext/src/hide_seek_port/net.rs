@@ -370,7 +370,7 @@ fn broadcast(bridge: &Obj, kind: i64, body: &PackedByteArray) {
         CHANNEL.broadcast(bridge, kind, body);
     }
 }
-fn alive(game: &mut Obj, side: i64) -> i64 {
+pub(crate) fn alive(game: &mut Obj, side: i64) -> i64 {
     if GAME.own(game) & 2 != 0 {
         return game.call("alive_on", &[side.to_variant()]).to::<i64>();
     }
