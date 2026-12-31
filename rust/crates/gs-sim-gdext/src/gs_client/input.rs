@@ -85,6 +85,28 @@ fn send(
             crate::hide_seek_port::net::client(bridge.clone(), tick, Some(command.clone()));
             continue;
         }
+        #[cfg(all(
+            feature = "buses",
+            feature = "vehicle",
+            feature = "playlot",
+            feature = "motor",
+            feature = "volumes",
+            feature = "events",
+            feature = "players",
+            feature = "weapon",
+            feature = "present",
+            feature = "killview",
+            feature = "hull_view",
+            feature = "rank",
+            feature = "net_bits",
+            feature = "net_core",
+            feature = "snapshot",
+            feature = "net_pack",
+            feature = "weapon_net"
+        ))]
+        if crate::buses_port::net::client_tick(bridge, tick, command) {
+            continue;
+        }
         let mut args = vec![tick.to_variant(), command.to_variant()];
         args.extend_from_slice(extra);
         bridge.call("client_tick", &args);
@@ -217,11 +239,92 @@ pub(super) fn buses(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f64, 
         return;
     };
     let ticks = advance(&net, delta);
+    #[cfg(all(
+        feature = "buses",
+        feature = "vehicle",
+        feature = "playlot",
+        feature = "motor",
+        feature = "volumes",
+        feature = "events",
+        feature = "players",
+        feature = "weapon",
+        feature = "present",
+        feature = "killview",
+        feature = "hull_view",
+        feature = "rank",
+        feature = "net_bits",
+        feature = "net_core",
+        feature = "snapshot",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::buses_port::net::covered(&mut host) {
+        return;
+    }
+    #[cfg(not(all(
+        feature = "buses",
+        feature = "vehicle",
+        feature = "playlot",
+        feature = "motor",
+        feature = "volumes",
+        feature = "events",
+        feature = "players",
+        feature = "weapon",
+        feature = "present",
+        feature = "killview",
+        feature = "hull_view",
+        feature = "rank",
+        feature = "net_bits",
+        feature = "net_core",
+        feature = "snapshot",
+        feature = "net_pack",
+        feature = "weapon_net"
+    )))]
     if truth(&mut host, "_covered") {
         return;
     }
     // The keys that fly the free camera must not also walk the body that fell.
-    let command = if truth(&mut host, "is_roaming") {
+    #[cfg(all(
+        feature = "buses",
+        feature = "vehicle",
+        feature = "playlot",
+        feature = "motor",
+        feature = "volumes",
+        feature = "events",
+        feature = "players",
+        feature = "weapon",
+        feature = "present",
+        feature = "killview",
+        feature = "hull_view",
+        feature = "rank",
+        feature = "net_bits",
+        feature = "net_core",
+        feature = "snapshot",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    let roaming = crate::buses_port::net::roaming(&mut host);
+    #[cfg(not(all(
+        feature = "buses",
+        feature = "vehicle",
+        feature = "playlot",
+        feature = "motor",
+        feature = "volumes",
+        feature = "events",
+        feature = "players",
+        feature = "weapon",
+        feature = "present",
+        feature = "killview",
+        feature = "hull_view",
+        feature = "rank",
+        feature = "net_bits",
+        feature = "net_core",
+        feature = "snapshot",
+        feature = "net_pack",
+        feature = "weapon_net"
+    )))]
+    let roaming = truth(&mut host, "is_roaming");
+    let command = if roaming {
         host.set("_swinging", &false.to_variant());
         new_of(&frame.command, &[])
     } else {

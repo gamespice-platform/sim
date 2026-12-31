@@ -252,6 +252,26 @@ impl GSSimGameFrame {
                 feature = "net_bits"
             ))]
             let handled = handled || crate::murder::net::server_tick(&bridge, tick.to::<i64>());
+            #[cfg(all(
+                feature = "buses",
+                feature = "vehicle",
+                feature = "playlot",
+                feature = "motor",
+                feature = "volumes",
+                feature = "events",
+                feature = "players",
+                feature = "weapon",
+                feature = "present",
+                feature = "killview",
+                feature = "hull_view",
+                feature = "rank",
+                feature = "net_bits",
+                feature = "net_core",
+                feature = "snapshot",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            let handled = handled || crate::buses_port::net::server_tick(&bridge, tick.to::<i64>());
             if !handled {
                 bridge.call("server_tick", std::slice::from_ref(&tick));
             }

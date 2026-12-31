@@ -125,6 +125,10 @@ fn settle(k: &Keys, player: &mut Gd<Object>, state: &mut Gd<Object>) -> bool {
     false
 }
 
+pub(super) fn cool_hammer(hammer: &mut Gd<Object>, delta: f64) {
+    KEYS.with(|keys| cool(keys, hammer, delta));
+}
+
 /// `BfhHammer.advance`.
 fn cool(k: &Keys, hammer: &mut Gd<Object>, delta: f64) {
     if HAMMERS.own(hammer) != 0 {

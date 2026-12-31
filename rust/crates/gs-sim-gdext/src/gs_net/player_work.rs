@@ -285,6 +285,37 @@ impl GSSimNetPlayerWork {
     /// One behaviour's tick. `driven` lists the bridges that ticked their game already in this pass.
     fn run(&self, behaviour: &Gd<Object>, tick: i64, delta: f64, driven: &mut Vec<InstanceId>) {
         if let Some((native, method, scale)) = self.step_by.as_ref() {
+            #[cfg(all(
+                feature = "buses",
+                feature = "vehicle",
+                feature = "playlot",
+                feature = "motor",
+                feature = "volumes",
+                feature = "events",
+                feature = "players",
+                feature = "weapon",
+                feature = "present",
+                feature = "killview",
+                feature = "hull_view",
+                feature = "rank",
+                feature = "net_bits",
+                feature = "net_core",
+                feature = "snapshot",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            if let Ok(step) = native
+                .clone()
+                .try_cast::<crate::buses_port::net::GSSimBusesNet>()
+            {
+                step.bind().simulate(
+                    behaviour.clone(),
+                    tick,
+                    delta,
+                    scale.get("timer_scale").to(),
+                );
+                return;
+            }
             #[cfg(all(feature = "motor", any(feature = "snapshot", feature = "predict")))]
             if let Ok(step) = native
                 .clone()
@@ -449,6 +480,32 @@ impl GSSimNetPlayerWork {
             }
         }
         if let Some((native, method, with_tick)) = self.input_by.as_ref() {
+            #[cfg(all(
+                feature = "buses",
+                feature = "vehicle",
+                feature = "playlot",
+                feature = "motor",
+                feature = "volumes",
+                feature = "events",
+                feature = "players",
+                feature = "weapon",
+                feature = "present",
+                feature = "killview",
+                feature = "hull_view",
+                feature = "rank",
+                feature = "net_bits",
+                feature = "net_core",
+                feature = "snapshot",
+                feature = "net_pack",
+                feature = "weapon_net"
+            ))]
+            if let Ok(work) = native
+                .clone()
+                .try_cast::<crate::buses_port::net::GSSimBusesNet>()
+            {
+                work.bind().apply_input(behaviour, input);
+                return;
+            }
             #[cfg(all(feature = "motor", feature = "present"))]
             if let Ok(work) = native
                 .clone()

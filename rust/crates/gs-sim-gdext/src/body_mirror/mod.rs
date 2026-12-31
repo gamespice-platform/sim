@@ -218,6 +218,28 @@ pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
 /// `behaviour._net_state_applied(tick)`, done here for a bound one.
 pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
     #[cfg(all(
+        feature = "buses",
+        feature = "vehicle",
+        feature = "playlot",
+        feature = "motor",
+        feature = "volumes",
+        feature = "events",
+        feature = "players",
+        feature = "weapon",
+        feature = "present",
+        feature = "killview",
+        feature = "hull_view",
+        feature = "rank",
+        feature = "net_bits",
+        feature = "net_core",
+        feature = "snapshot",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::buses_port::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 1) {
+        return;
+    }
+    #[cfg(all(
         feature = "deathrun",
         feature = "doors",
         feature = "crowd",
@@ -329,6 +351,28 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
 
 /// `behaviour._net_interpolated(tick)`, done here for a bound one.
 pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
+    #[cfg(all(
+        feature = "buses",
+        feature = "vehicle",
+        feature = "playlot",
+        feature = "motor",
+        feature = "volumes",
+        feature = "events",
+        feature = "players",
+        feature = "weapon",
+        feature = "present",
+        feature = "killview",
+        feature = "hull_view",
+        feature = "rank",
+        feature = "net_bits",
+        feature = "net_core",
+        feature = "snapshot",
+        feature = "net_pack",
+        feature = "weapon_net"
+    ))]
+    if crate::buses_port::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 2) {
+        return;
+    }
     #[cfg(all(
         feature = "deathrun",
         feature = "doors",
