@@ -35,7 +35,7 @@ impl GSSimRadar {
     /// where the fire counts wrap.
     /// [param silent] names the weapons whose use gives nobody away. [method count] says how many dots it holds.
     #[func]
-    fn frame(
+    pub(crate) fn frame(
         &mut self,
         players: AnyArray,
         view: PackedFloat64Array,
@@ -84,14 +84,14 @@ impl GSSimRadar {
 
     /// The dots in the last [method frame]'s buffer.
     #[func]
-    fn count(&self) -> i64 {
+    pub(crate) fn count(&self) -> i64 {
         crate::calls::hit("GSSimRadar.count");
         self.count
     }
 
     /// Forgets every shot, for a new match.
     #[func]
-    fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         crate::calls::hit("GSSimRadar.clear");
         self.radar.clear();
         self.count = 0;

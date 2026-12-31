@@ -193,3 +193,33 @@ pub(crate) fn weapon(hud: &Obj, rig: Option<Obj>, capitalize: bool) {
         ammo.queue_redraw();
     }
 }
+
+pub(crate) fn covered_rect(hud: &Gd<Control>) -> Rect2 {
+    let Some(tree) = hud.get_tree() else {
+        return Rect2::default();
+    };
+    if !tree.has_group("gs_hud_cover") {
+        return Rect2::default();
+    }
+    let inverse = hud.get_global_transform_with_canvas().affine_inverse();
+    let mut cover = Rect2::default();
+    for item in tree.get_nodes_in_group("gs_hud_cover").iter_shared() {
+        let Ok(other) = item.try_cast::<Control>() else {
+            continue;
+        };
+        if &other == hud || !other.is_visible_in_tree() || hud.is_ancestor_of(&other) {
+            continue;
+        }
+        let rect = inverse
+            * (other.get_global_transform_with_canvas()
+                * Rect2::new(Vector2::ZERO, other.get_size()));
+        if rect.has_area() {
+            cover = if cover.has_area() {
+                cover.merge(rect)
+            } else {
+                rect
+            };
+        }
+    }
+    cover
+}

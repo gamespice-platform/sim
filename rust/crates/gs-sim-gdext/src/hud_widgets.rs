@@ -10,7 +10,19 @@ static WIDGET: Stock = Stock::new("gs_hud_widget.gd", &["_commit", "refresh"]);
 #[cfg(all(feature = "hunger", feature = "net_bits", feature = "motor2d"))]
 static HUNGRY: Stock = Stock::new("hungry_hud.gd", &["_mass_value", "_mass_limit"]);
 
-fn read(source: &Callable) -> Variant {
+pub(crate) fn read(source: &Callable) -> Variant {
+    #[cfg(all(
+        feature = "figure",
+        feature = "motor",
+        feature = "present",
+        feature = "world_hold"
+    ))]
+    if let Some(hud) = source.object()
+        && let Some(method) = source.method_name()
+        && let Some(value) = crate::fc_hud::source(&hud, &method)
+    {
+        return value;
+    }
     #[cfg(all(feature = "hunger", feature = "net_bits", feature = "motor2d"))]
     if let Some(hud) = source.object().filter(|host| HUNGRY.extends(host))
         && let Some(method) = source.method_name()
@@ -39,7 +51,7 @@ fn same(a: &Variant, b: &Variant) -> bool {
     }
     a == b
 }
-fn commit(widget: &mut Gd<Control>, value: Variant) {
+pub(crate) fn commit(widget: &mut Gd<Control>, value: Variant) {
     if WIDGET.own(widget) & 1 != 0 {
         widget.call("_commit", &[value]);
         return;
@@ -140,6 +152,10 @@ impl IControl for GSSimHudWidgetNode {
 }
 #[godot_api]
 impl GSSimHudWidgetNode {
+    #[func]
+    fn _source_alive(&self, source: Callable) -> bool {
+        read(&source).booleanize()
+    }
     #[func(gd_self)]
     fn _advance_widget(this: Gd<Self>, delta: f64) {
         poll(&mut this.upcast(), delta);
@@ -153,6 +169,20 @@ pub struct GSSimHudNode {
 #[godot_api]
 impl IControl for GSSimHudNode {
     fn process(&mut self, _delta: f64) {
+        #[cfg(all(
+            feature = "figure",
+            feature = "motor",
+            feature = "present",
+            feature = "world_hold"
+        ))]
+        {
+            let hud = self.to_gd().upcast::<Control>();
+            if !Engine::singleton().is_editor_hint() && crate::fc_hud::HUD.extends(&hud) {
+                let _free = self.base_mut();
+                crate::fc_hud::frame(hud, _delta);
+                return;
+            }
+        }
         #[cfg(all(feature = "hunger", feature = "net_bits", feature = "motor2d"))]
         {
             let hud = self.to_gd().upcast::<Control>();

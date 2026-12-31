@@ -207,6 +207,8 @@ mod falls;
 mod fatal_contact;
 #[cfg(feature = "figure")]
 mod fc_client;
+#[cfg(all(feature="figure",feature="motor",feature="present",feature="world_hold"))]
+mod fc_hud;
 #[cfg(any(
     feature = "net_bits",
     feature = "interp",
@@ -294,7 +296,6 @@ mod fx_weather;
 mod gait;
 mod game_fit;
 mod game_frame;
-#[cfg(any(feature = "airdrift", feature = "playlot", feature = "deathrun", feature = "hunger"))]
 mod game_hud;
 #[cfg(feature = "rank")]
 mod goals;

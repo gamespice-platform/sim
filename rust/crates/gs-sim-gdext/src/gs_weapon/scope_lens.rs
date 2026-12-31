@@ -42,7 +42,7 @@ impl GSSimScopeLens {
     }
 
     #[func]
-    fn follow_arena(overlay: Gd<Control>, view: Gd<Object>) {
+    pub(crate) fn follow_arena(overlay: Gd<Control>, view: Gd<Object>) {
         arena(overlay, view)
     }
 
