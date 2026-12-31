@@ -2,6 +2,8 @@
 //! `GSProcGenDoc` and `GSProcGenValidate`). Cells are bytes, row-major; whole numbers only, so a seed
 //! gives the script's own grid.
 
+pub mod steps;
+
 pub const SOLID: u8 = 0;
 pub const FLOOR: u8 = 1;
 pub const DOOR: u8 = 2;
