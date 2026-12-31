@@ -554,3 +554,8 @@ impl GSSimAirdriftNet {
         }
     }
 }
+
+#[path = "airdrift/events.rs"]
+pub(crate) mod events;
+#[path = "airdrift/weapons.rs"]
+mod weapons;

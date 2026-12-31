@@ -769,6 +769,10 @@ impl GSSimNetPackets {
             if crate::gs_net::playlot::dispatch(&handler, &message) {
                 return;
             }
+            #[cfg(all(feature = "airdrift", feature = "net_bits"))]
+            if crate::gs_net::airdrift::events::dispatch(&handler, &message) {
+                return;
+            }
             handler.call(&[message]);
         } else if !has(&registry.get("_warned_missing"), &kind) {
             if REGISTRY.own(&registry) & 32 != 0 {
