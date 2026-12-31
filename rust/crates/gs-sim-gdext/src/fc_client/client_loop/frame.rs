@@ -212,12 +212,10 @@ impl Inner {
             return;
         }
         put(&mut player, &k.own_body_mode, mode);
-        if let Some(own) = alive::<Object>(&self.parts.player, &k._own_view) {
-            tell(
-                &own,
-                &k.show_body,
-                &[player.to_variant(), mode.to_variant()],
-            );
+        if let Some(own) =
+            alive::<crate::fc_client::own_view::GSSimFcOwnView>(&self.parts.player, &k._own_view)
+        {
+            crate::fc_client::own_view::GSSimFcOwnView::show_body(own, player, mode);
         }
     }
 

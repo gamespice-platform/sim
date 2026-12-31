@@ -942,3 +942,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 937 | Resolve sprite sheets, profile overrides, atlas crops and flat icons in Rust. |
 | 938 | Apply Zombie Zone bomb timing, fire patches and rescue scatter in Rust. |
 | 939 | Resolve network cluster visibility and command layouts in Rust. |
+| 940 | Read typed settings, clamps and first-person body preferences in Rust. |

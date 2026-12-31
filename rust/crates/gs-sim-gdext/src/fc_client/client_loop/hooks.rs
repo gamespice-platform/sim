@@ -102,10 +102,7 @@ impl Inner {
         }
         let settings =
             alive::<Object>(client, &k.presentation).and_then(|p| alive::<Object>(&p, &k.settings));
-        settings.is_none_or(|mut s| {
-            s.call(&k.get_value, &[k.right_mouse_aims.to_variant()])
-                .booleanize()
-        })
+        settings.is_none_or(|s| crate::settings::value(&s, &k.right_mouse_aims).booleanize())
     }
 
     pub(super) fn props(&self, client: &Script) -> bool {
@@ -158,23 +155,24 @@ impl Inner {
             alive::<Object>(client, &k.presentation).and_then(|p| alive::<Object>(&p, &k.settings));
         let mut picked = "auto".to_string();
         if let Some(settings) = settings {
-            let on = ask::<bool>(
+            let key = StringName::from(&self.parts.own_body_key.stringify());
+            if !crate::settings::read(
                 &settings,
-                &k.get_bool,
-                &[
-                    self.parts.own_body_key.clone(),
-                    self.parts.own_body_default.clone(),
-                ],
-            );
-            if on == Some(false) {
+                &key,
+                self.parts.own_body_default.clone(),
+                "get_bool",
+            )
+            .booleanize()
+            {
                 return BODY_OFF;
             }
-            let args = [k.first_person_body.to_variant(), "auto".to_variant()];
-            picked = settings
-                .clone()
-                .call(&k.get_string, &args)
-                .stringify()
-                .to_string();
+            picked = crate::settings::read(
+                &settings,
+                &k.first_person_body,
+                "auto".to_variant(),
+                "get_string",
+            )
+            .to_string();
         }
         let Some(game) = alive::<Object>(client, &k.game) else {
             return BODY_OFF;
@@ -184,7 +182,18 @@ impl Inner {
             .position(|c| *c == picked)
             .map_or(-1, |at| at as i64);
         let mode = alive::<Object>(&game, &k.view_rules)
-            .and_then(|r| ask::<i64>(&r, &k.own_body, &[(choice - 1).to_variant()]))
+            .map(|r| {
+                static VIEW: Stock = Stock::new("gs_player_view_rules.gd", &["own_body"]);
+                if !VIEW.extends(&r) || VIEW.own(&r) != 0 {
+                    return ask::<i64>(&r, &k.own_body, &[(choice - 1).to_variant()])
+                        .unwrap_or(BODY_OFF);
+                }
+                if choice > 0 {
+                    (choice - 1).clamp(0, 2)
+                } else {
+                    r.get("first_person_body").to::<i64>()
+                }
+            })
             .unwrap_or(BODY_OFF);
         let legs = mode == BODY_OFF
             && picked == "auto"

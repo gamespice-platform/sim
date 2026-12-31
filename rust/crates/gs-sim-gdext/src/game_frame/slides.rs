@@ -155,7 +155,12 @@ pub(super) fn bind(host: &mut Obj, mut source: Obj, link: bool) {
         if source.has_method("get_float")
             && let Some(mut slide) = obj(host, "slide")
         {
-            let level = source.call("get_float", vslice![StringName::from("slide_volume"), 1f64]);
+            let level = crate::settings::read(
+                &source,
+                &StringName::from("slide_volume"),
+                1f64.to_variant(),
+                "get_float",
+            );
             slide.set("volume", &level);
         }
         return;

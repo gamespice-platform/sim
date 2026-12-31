@@ -380,11 +380,11 @@ impl GSSimFcOwnView {
     /// third person or a vehicle's chase view whole with its gun; in first person never while dead, on a wall run (the legs against the wall fill
     /// the view over the gun) or in a reload that brings the tube past the chest. Placed by [method aim].
     #[func(gd_self)]
-    fn show_body(this: Gd<Self>, player: Gd<Object>, mode: i64) {
+    pub(crate) fn show_body(this: Gd<Self>, player: Gd<Object>, mode: i64) {
         crate::calls::hit("GSSimFcOwnView.show_body");
         let k = names_of(&mut { this });
         let camera = field::<Gd<Camera3D>>(&player, &k.camera).filter(|c| c.is_current());
-        let alive = ask::<bool>(&player, &k.is_alive, &[]).unwrap_or(false);
+        let alive = crate::fc_tick::who::living(&mut player.clone());
         if alive
             && camera.is_some()
             && (yes(&player, &k.third_person) || yes(&player, &k.chase_view))
