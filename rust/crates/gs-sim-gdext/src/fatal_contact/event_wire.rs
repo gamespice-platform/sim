@@ -776,6 +776,12 @@ pub(crate) use dispatch::dispatch;
 #[cfg(feature = "motor")]
 #[path = "aim.rs"]
 pub(crate) mod aim;
+#[cfg(feature = "motor")]
+#[path = "air_wire.rs"]
+pub(crate) mod air_wire;
+#[cfg(feature = "motor")]
+#[path = "host_wire.rs"]
+pub(crate) mod host_wire;
 #[cfg(all(feature = "motor", feature = "weapon"))]
 #[path = "knife_wire.rs"]
 pub(crate) mod knife_wire;

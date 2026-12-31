@@ -187,14 +187,14 @@ impl GSSimMatchAir {
 
     /// Seconds of the current sky, the clock its gusts and thunder run on.
     #[func]
-    fn age(&self) -> f64 {
+    pub(crate) fn age(&self) -> f64 {
         crate::calls::hit("GSSimMatchAir.age");
         self.seconds()
     }
 
     /// Snow cover now, 0 to 1.
     #[func]
-    fn snow_depth(&self) -> f64 {
+    pub(crate) fn snow_depth(&self) -> f64 {
         crate::calls::hit("GSSimMatchAir.snow_depth");
         self.depth()
     }

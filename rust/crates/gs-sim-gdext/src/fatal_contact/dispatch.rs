@@ -376,6 +376,9 @@ fn request(mut bridge: Obj, message: Obj) {
         return;
     }
     if kind == 5 {
+        #[cfg(feature = "motor")]
+        super::host_wire::asked(&mut bridge, peer, reader(&message));
+        #[cfg(not(feature = "motor"))]
         bridge.call(
             "_on_host_ask",
             &[peer.to_variant(), script_reader(&message)],
@@ -566,6 +569,16 @@ fn more(bridge: &mut Obj, message: &Obj) -> bool {
     let mut reader = reader(message);
     let code = reader.bind_mut().cursor(|r| r.read_varint());
     match code {
+        #[cfg(feature = "motor")]
+        1 => {
+            super::host_wire::reply(bridge, reader);
+            true
+        }
+        #[cfg(feature = "motor")]
+        5 | 6 => {
+            super::air_wire::receive(bridge, code, reader);
+            true
+        }
         #[cfg(all(feature = "motor", feature = "weapon"))]
         0 | 4 => {
             super::knife_wire::receive(bridge, code, reader);
