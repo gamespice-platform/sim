@@ -6,28 +6,26 @@ use crate::stock::Stock;
 use godot::classes::Engine;
 use gs_sim_vehicle::fleet::sanitise;
 type Obj = Gd<Object>;
-thread_local! {static NAMES:Names=Names::default();}
+thread_local! {pub(super) static NAMES:Names=Names::default();}
 
-static CHASSIS: Stock = Stock::new("gs_vehicle_chassis.gd", &["drive", "_advance_steering"]);
-static WHEELS: Stock = Stock::new(
+pub(super) static CHASSIS: Stock = Stock::new("gs_vehicle_chassis.gd", &["drive", "_advance_steering"]);
+pub(super) static WHEELS: Stock = Stock::new(
     "gs_vehicle_wheeled.gd",
     &[
         "_drive",
         "engine_force_for",
         "_set_rear_grip",
         "_apply_wheel_tunables",
-        "_push_rig",
         "_make_rig",
         "step_seconds",
-        "_add_inputs",
     ],
 );
 static TRUCK: Stock = Stock::new("dd_drivetrain.gd", &["_drive", "engine_force_for"]);
-static VEHICLE: Stock = Stock::new(
+pub(super) static VEHICLE: Stock = Stock::new(
     "gs_vehicle_instance.gd",
     &["is_alive", "forward_speed", "velocity"],
 );
-static SETTINGS: Stock = Stock::new(
+pub(super) static SETTINGS: Stock = Stock::new(
     "gs_vehicle_tunables.gd",
     &[
         "steering_limit_at",
@@ -49,7 +47,7 @@ const AXES: [&str; 8] = [
     "yaw",
 ];
 
-fn command(mut cmd: Option<Obj>) -> Command {
+pub(super) fn command(mut cmd: Option<Obj>) -> Command {
     let Some(cmd) = cmd.as_mut() else {
         return Command {
             throttle: 0.,
@@ -141,6 +139,22 @@ pub(crate) fn apply(chassis: &mut Obj) {
     chassis.set("_rear_grip_held", &false.to_variant());
 }
 
+/// The length of one physics step, in seconds, which is what turns a force into the impulse Godot's wheel wants. The
+/// body's own figure rather than the delta a drive was handed: a game may tick its vehicles at its own rate, and the
+/// brake is applied once per PHYSICS step whatever that rate is (and with `Engine.time_scale`).
+pub(super) fn step_seconds(body: &Gd<Node>) -> f64 {
+    let measured = if body.is_inside_tree() {
+        body.get_physics_process_delta_time()
+    } else {
+        0.
+    };
+    if measured > 0. {
+        measured
+    } else {
+        1.0 / Engine::singleton().get_physics_ticks_per_second().max(1) as f64
+    }
+}
+
 fn stock(chassis: &Obj, vehicle: &Obj, tunables: &Obj) -> bool {
     if !WHEELS.extends(chassis)
         || !CHASSIS.extends(chassis)
@@ -153,9 +167,9 @@ fn stock(chassis: &Obj, vehicle: &Obj, tunables: &Obj) -> bool {
         return false;
     }
     if TRUCK.extends(chassis) {
-        TRUCK.own(chassis) == 0 && WHEELS.own(chassis) & 0xf0 == 0
+        TRUCK.own(chassis) == 0 && WHEELS.own(chassis) & 0x30 == 0
     } else {
-        WHEELS.own(chassis) & 0xf3 == 0
+        WHEELS.own(chassis) & 0x33 == 0
     }
 }
 
@@ -209,16 +223,7 @@ pub(crate) fn drive(chassis: &mut Obj, command_value: Variant, delta: f64) {
         driven,
         body,
     };
-    let measured = if wheeled.body.is_inside_tree() {
-        wheeled.body.get_physics_process_delta_time()
-    } else {
-        0.
-    };
-    let step = if measured > 0. {
-        measured
-    } else {
-        1.0 / Engine::singleton().get_physics_ticks_per_second().max(1) as f64
-    };
+    let step = step_seconds(&wheeled.body.clone().upcast());
     wheeled.push(&handling, &cmd, steering, force, step);
     rear(
         chassis,
@@ -227,7 +232,7 @@ pub(crate) fn drive(chassis: &mut Obj, command_value: Variant, delta: f64) {
     );
 }
 
-#[godot_api]
+#[godot_api(secondary)]
 impl GSSimVehicleRig {
     #[func]
     fn rear_grip(mut chassis: Obj, hand: bool) {
