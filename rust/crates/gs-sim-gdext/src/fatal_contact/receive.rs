@@ -49,9 +49,9 @@ pub(crate) fn incoming(
         };
         if voice.is_valid() {
             if is_voice {
-                voice.call(&[payload.to_variant()]);
+                crate::voice_port::route::listen(&voice, payload.clone());
             } else {
-                voice.call(&[peer.to_variant(), payload.to_variant()]);
+                crate::voice_port::route::incoming(&voice, peer, payload.clone());
             }
         }
         return true;

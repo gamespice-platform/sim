@@ -65,9 +65,9 @@ fn voice(bridge: &Obj, peer: i64, payload: PackedByteArray, relay: bool) -> Vari
         );
     };
     if relay {
-        callback.call(&[peer.to_variant(), payload.to_variant()]);
+        crate::voice_port::route::incoming(&callback, peer, payload.clone());
     } else {
-        callback.call(&[payload.to_variant()]);
+        crate::voice_port::route::listen(&callback, payload.clone());
     }
     success(&mut result, &(payload.len() as i64).to_variant())
 }

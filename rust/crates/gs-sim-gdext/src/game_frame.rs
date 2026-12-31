@@ -33,7 +33,10 @@ const TYPING: u32 = 8;
 const BUSY: u32 = 16;
 const LIVE: u32 = 32;
 static GATE: Stock = Stock::new("gs_load_gate.gd", &["is_open"]);
-static CHAT: Stock = Stock::new("gs_game_chat_client.gd", &["is_typing"]);
+static CHAT: Stock = Stock::new(
+    "gs_game_chat_client.gd",
+    &["is_typing", "_talk", "_send_voice_frame", "_on_voice"],
+);
 static LINK: Stock = Stock::new("gs_client_link_state.gd", &["is_connected_to_server"]);
 static SEALED: Stock = Stock::new("gs_net_message_registry.gd", &["is_sealed"]);
 fn shown(client: &Obj) -> bool {
@@ -46,7 +49,7 @@ fn shown(client: &Obj) -> bool {
     })
 }
 fn chat_typing(chat: &Obj) -> bool {
-    if CHAT.own(chat) != 0 {
+    if CHAT.own(chat) & 1 != 0 {
         return told(&mut chat.clone(), "is_typing");
     }
     let Some(mut window) = obj(chat, "window") else {
@@ -593,7 +596,11 @@ impl GSSimGameFrame {
         };
         let wanted = held && !chat_typing(&chat);
         if wanted != flag(&chat, "_talking") {
-            chat.call("_talk", &[wanted.to_variant()]);
+            if CHAT.own(&chat) & 2 != 0 {
+                chat.call("_talk", &[wanted.to_variant()]);
+            } else {
+                crate::voice_port::route::talk(&mut chat, wanted);
+            }
         }
     }
 
@@ -947,6 +954,20 @@ impl INode for GSSimGameFrameNode {
 }
 #[godot_api]
 impl GSSimGameFrameNode {
+    #[func(gd_self)]
+    fn _talk(this: Gd<Self>, wanted: bool) {
+        crate::voice_port::route::talk(&mut this.upcast(), wanted);
+    }
+    #[func(gd_self)]
+    fn _send_voice_frame(this: Gd<Self>, bytes: PackedByteArray) {
+        crate::voice_port::route::capture_frame(&this.upcast(), bytes);
+    }
+    #[func(gd_self)]
+    fn _on_voice(this: Gd<Self>, payload: PackedByteArray) {
+        if let Some(mut voice) = obj(&this.upcast(), "voice") {
+            crate::voice_port::manager::receive(&mut voice, payload);
+        }
+    }
     #[func(gd_self)]
     fn is_typing(this: Gd<Self>) -> bool {
         let node = this.upcast::<Object>();

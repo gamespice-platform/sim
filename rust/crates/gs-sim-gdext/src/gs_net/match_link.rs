@@ -221,7 +221,7 @@ pub(crate) fn voice(bridge: &Gd<Object>, peer: i64, payload: PackedByteArray) ->
         if let Ok(relay) = bridge.get("voice_relay_fn").try_to::<Callable>()
             && relay.is_valid()
         {
-            relay.call(&args);
+            crate::voice_port::route::incoming(&relay, peer, payload.clone());
         } else {
             bridge.emit_signal("voice_requested", &args);
         }

@@ -66,7 +66,7 @@ fn voice(bridge: &Obj, peer: i64, payload: PackedByteArray) -> Variant {
         if let Ok(relay) = bridge.get("voice_relay_fn").try_to::<Callable>()
             && relay.is_valid()
         {
-            relay.call(&[peer.to_variant(), payload.to_variant()]);
+            crate::voice_port::route::incoming(&relay, peer, payload.clone());
         }
     } else {
         bridge.emit_signal("voice_arrived", &[payload.to_variant()]);

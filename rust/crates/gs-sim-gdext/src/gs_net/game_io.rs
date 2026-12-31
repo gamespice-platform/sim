@@ -35,7 +35,12 @@ pub(crate) fn outgoing(bridge: &Obj, peer: i64, payload: PackedByteArray, delive
         Route::Request
     };
 
-    #[cfg(all(feature="net_core",feature="net_bits",feature="snapshot",feature="coin_grab"))]
+    #[cfg(all(
+        feature = "net_core",
+        feature = "net_bits",
+        feature = "snapshot",
+        feature = "coin_grab"
+    ))]
     if super::template::send(&mut link, route, peer, &payload) {
         return;
     }
@@ -43,7 +48,12 @@ pub(crate) fn outgoing(bridge: &Obj, peer: i64, payload: PackedByteArray, delive
 }
 
 fn hooks(bridge: &Obj) -> Option<u32> {
-    #[cfg(all(feature="net_core",feature="net_bits",feature="snapshot",feature="coin_grab"))]
+    #[cfg(all(
+        feature = "net_core",
+        feature = "net_bits",
+        feature = "snapshot",
+        feature = "coin_grab"
+    ))]
     if super::template::BRIDGE.extends(bridge) {
         return Some(super::template::BRIDGE.own(bridge));
     }
@@ -202,6 +212,40 @@ pub(crate) fn snapshot(bridge: &Obj, payload: PackedByteArray) -> Variant {
         );
     }
     crate::net_packets::snapshot(net, payload, result)
+}
+
+pub(crate) fn voice_frame(bridge: &Obj, method: &StringName, bytes: &PackedByteArray) -> bool {
+    static GAMES: [Stock; 9] = [
+        Stock::new("hs_net_bridge.gd", &["send_voice"]),
+        Stock::new("mm_net_bridge.gd", &["send_voice"]),
+        Stock::new("ph_net_bridge.gd", &["send_voice"]),
+        Stock::new("dr_net_bridge.gd", &["send_voice"]),
+        Stock::new("wo_net_bridge.gd", &["send_voice"]),
+        Stock::new("bfh_net_bridge.gd", &["send_voice"]),
+        Stock::new("sc_net_bridge.gd", &["send_voice"]),
+        Stock::new("dd_net_bridge.gd", &["send_voice_up"]),
+        Stock::new("lm_net_bridge.gd", &["send_voice_up"]),
+    ];
+    let Some(index) = GAMES.iter().position(|game| game.extends(bridge)) else {
+        return false;
+    };
+    if GAMES[index].own(bridge) != 0 {
+        return false;
+    }
+    if index < 7 {
+        if method.to_string() != "send_voice" {
+            return false;
+        }
+        if obj(bridge, "net").is_none_or(|net| flag(&net, "is_server")) {
+            return true;
+        }
+    } else if method.to_string() != "send_voice_up" {
+        return false;
+    }
+    if let Some(mut link) = obj(bridge, "link") {
+        send(&mut link, Route::Voice, 1, bytes.clone());
+    }
+    true
 }
 
 pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByteArray) -> bool {

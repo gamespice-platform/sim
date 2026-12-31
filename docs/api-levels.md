@@ -725,3 +725,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 720 | Move voice capture, playback, jitter, mutes and packet admission to Rust. |
 | 721 | Synthesize arena and Zee shot sounds natively. |
 | 722 | Cache own-sight mesh geometry, fitted optic sizing and dot placement. |
+| 723 | Route game voice controls, speaker mutes, server relay and capture natively. |

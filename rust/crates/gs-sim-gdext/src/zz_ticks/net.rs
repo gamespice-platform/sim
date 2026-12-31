@@ -415,7 +415,7 @@ fn voice(mut bridge: Obj, peer_id: i64, payload: PackedByteArray) -> Variant {
         if let Ok(voice) = bridge.get("voice_relay_fn").try_to::<Callable>()
             && voice.is_valid()
         {
-            voice.call(&args);
+            crate::voice_port::route::incoming(&voice, peer_id, payload.clone());
         } else {
             bridge.emit_signal("voice_requested", &args);
         }

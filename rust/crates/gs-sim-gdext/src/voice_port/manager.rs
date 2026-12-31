@@ -23,7 +23,7 @@ static PLAYER: Stock = Stock::new("gs_voice_sink_player.gd", &["write_frame", "s
 static RECORD: Stock = Stock::new("gs_voice_sink_buffer.gd", &["write_frame"]);
 static ADPCM: Stock = Stock::new("gs_voice_codec_adpcm.gd", &["encode", "reset"]);
 static PCM: Stock = Stock::new("gs_voice_codec_pcm16.gd", &["encode", "reset"]);
-static MANAGER: Stock = Stock::new(
+pub(super) static MANAGER: Stock = Stock::new(
     "gs_voice_manager.gd",
     &[
         "_pump_capture",
@@ -32,6 +32,8 @@ static MANAGER: Stock = Stock::new(
         "is_gagged",
         "receive",
         "set_talking",
+        "update_talk",
+        "start_capture",
     ],
 );
 fn stock(hook: &Stock, actor: &Obj, mask: u32) -> bool {
@@ -204,12 +206,12 @@ fn entry(manager: &Obj, speaker: i64) -> VarDictionary {
 fn buffer(row: &VarDictionary) -> Option<Gd<GSSimVoiceJitter>> {
     row.get("buffer")?.try_to().ok()
 }
-fn discard(manager: &Obj, peer: i64) {
+pub(super) fn discard(manager: &Obj, peer: i64) {
     if let Some(mut jitter) = buffer(&entry(manager, peer)) {
         jitter.bind_mut().reset();
     }
 }
-fn mark(manager: &Obj, key: &str, peer: i64, on: bool) {
+pub(super) fn mark(manager: &Obj, key: &str, peer: i64, on: bool) {
     let mut set = manager.get(key);
     if on {
         set.call("set", &[peer.to_variant(), true.to_variant()]);
@@ -217,7 +219,7 @@ fn mark(manager: &Obj, key: &str, peer: i64, on: bool) {
         set.call("erase", &[peer.to_variant()]);
     }
 }
-fn has(manager: &Obj, key: &str, peer: i64) -> bool {
+pub(super) fn has(manager: &Obj, key: &str, peer: i64) -> bool {
     manager
         .get(key)
         .try_to::<godot::builtin::AnyDictionary>()
@@ -229,7 +231,14 @@ pub(crate) fn mute(manager: &Obj, peer: i64, on: bool) {
         discard(manager, peer);
     }
 }
-fn gagged(manager: &Obj, peer: i64) -> bool {
+pub(super) fn gag(manager: &Obj, peer: i64, on: bool) {
+    mark(manager, "gagged", peer, on);
+    mark(manager, "ungagged", peer, !on);
+    if on {
+        discard(manager, peer);
+    }
+}
+pub(super) fn gagged(manager: &Obj, peer: i64) -> bool {
     has(manager, "gagged", peer)
         || (manager.get("gag_default").booleanize() && !has(manager, "ungagged", peer))
 }
@@ -243,6 +252,9 @@ pub(crate) fn receive(manager: &mut Obj, bytes: PackedByteArray) -> bool {
     if !stock(&MANAGER, manager, 16) {
         return manager.call("receive", &[bytes.to_variant()]).booleanize();
     }
+    admit(manager, bytes)
+}
+fn admit(manager: &mut Obj, bytes: PackedByteArray) -> bool {
     let Some(config) = object(&manager.get("config")) else {
         return false;
     };
@@ -362,13 +374,51 @@ fn playback(manager: &mut Obj, delta: f64) {
 pub(crate) fn talk(manager: &mut Obj, pressed: bool) {
     if !stock(&MANAGER, manager, 32) {
         manager.call("set_talking", &[pressed.to_variant()]);
-    } else if let Some(mut gate) = object(&manager.get("gate")) {
+    } else {
+        pressed_key(manager, pressed);
+    }
+}
+fn pressed_key(manager: &Obj, pressed: bool) {
+    if let Some(mut gate) = object(&manager.get("gate")) {
         let held = pressed && manager.get("server_enabled").booleanize();
         gate.set("_pressed", &held.to_variant());
     }
 }
+pub(crate) fn update(manager: &mut Obj, held: bool) -> Variant {
+    if !stock(&MANAGER, manager, 64) {
+        return manager.call("update_talk", &[held.to_variant()]);
+    }
+    update_talk(manager, held)
+}
+fn update_talk(manager: &mut Obj, held: bool) -> Variant {
+    let Some(mut result) = object(&manager.get("_result_script")) else {
+        return Variant::nil();
+    };
+    if !manager.get("server_enabled").booleanize() {
+        if object(&manager.get("gate")).is_some_and(|gate| gate.get("_open").booleanize()) {
+            talk(manager, false);
+        }
+        return result.call("success", &[false.to_variant()]);
+    }
+    if held
+        && !manager.get("_capturing").booleanize()
+        && !manager.get("_capture_refused").booleanize()
+    {
+        // Opening the microphone is a consent and device setup event.
+        let started = manager.call("start_capture", &[]);
+        if object(&started).is_some_and(|status| !status.get("ok").booleanize()) {
+            manager.set("_capture_refused", &true.to_variant());
+            return started;
+        }
+    }
+    if !held {
+        manager.set("_capture_refused", &false.to_variant());
+    }
+    talk(manager, held);
+    result.call("success", &[held.to_variant()])
+}
 #[derive(GodotClass)]
-#[class(base=Node,init)]
+#[class(base=Node,init,tool)]
 pub struct GSSimVoiceManager {
     base: Base<Node>,
 }
@@ -408,7 +458,7 @@ impl GSSimVoiceManager {
     }
     #[func(gd_self)]
     fn receive(this: Gd<Self>, bytes: PackedByteArray) -> bool {
-        receive(&mut this.upcast(), bytes)
+        admit(&mut this.upcast(), bytes)
     }
     #[func(gd_self)]
     fn set_local_mute(this: Gd<Self>, speaker: i64, muted: bool) {
@@ -416,12 +466,7 @@ impl GSSimVoiceManager {
     }
     #[func(gd_self)]
     fn set_gag(this: Gd<Self>, speaker: i64, on: bool) {
-        let manager = this.upcast::<Object>();
-        mark(&manager, "gagged", speaker, on);
-        mark(&manager, "ungagged", speaker, !on);
-        if on {
-            discard(&manager, speaker);
-        }
+        gag(&this.upcast(), speaker, on);
     }
     #[func(gd_self)]
     fn is_gagged(this: Gd<Self>, speaker: i64) -> bool {
@@ -462,7 +507,11 @@ impl GSSimVoiceManager {
         object(&this.upcast::<Object>().get("gate")).map_or(0.0, |gate| real(&gate, "last_rms"))
     }
     #[func(gd_self)]
+    fn update_talk(this: Gd<Self>, held: bool) -> Variant {
+        update_talk(&mut this.upcast(), held)
+    }
+    #[func(gd_self)]
     fn set_talking(this: Gd<Self>, pressed: bool) {
-        talk(&mut this.upcast(), pressed);
+        pressed_key(&this.upcast(), pressed);
     }
 }

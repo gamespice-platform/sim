@@ -1,7 +1,9 @@
 //! GameSpice Voice's jitter buffer (`GSVoiceJitter`), playback pump (`GSVoiceManager._pump_playback`) and the
 //! router's relay (`GSVoiceRouter.relay`) and the capture pump (`GSVoiceManager._pump_capture`).
 
+mod look;
 pub(crate) mod manager;
+pub(crate) mod route;
 use std::collections::HashMap;
 
 use godot::prelude::*;
@@ -687,10 +689,7 @@ impl GSSimVoiceRouter {
         if frame_samples >= 0 && head.samples != frame_samples {
             return varray![2, head.samples, 0];
         }
-        if router
-            .call("is_muted", &[from_peer.to_variant()])
-            .booleanize()
-        {
+        if route::muted(&mut router, from_peer) {
             return varray![3, 0, 0];
         }
         if !within_rate(&router, from_peer, bytes.len() as i64) {
@@ -784,7 +783,7 @@ impl GSSimVoiceRouter {
                 let Some(position) = hook("position_fn") else {
                     return out;
                 };
-                let origin = position.call(&[speaker.to_variant()]);
+                let origin = route::position(&position, speaker);
                 let Ok(from) = origin.try_to::<Vector3>() else {
                     return out;
                 };
@@ -804,7 +803,7 @@ impl GSSimVoiceRouter {
                     if peer == speaker {
                         continue;
                     }
-                    let at = position.call(&[peer.to_variant()]);
+                    let at = route::position(&position, peer);
                     let Ok(to) = at.try_to::<Vector3>() else {
                         continue;
                     };
@@ -819,7 +818,7 @@ impl GSSimVoiceRouter {
                             at.clone(),
                             origin.clone(),
                         ];
-                        if !hears.call(&asked).booleanize() {
+                        if !route::can_hear(&hears, &asked) {
                             continue;
                         }
                     }
@@ -867,7 +866,7 @@ fn send(
         if gain < 1.0 && out.len() > OFFSET_FLAGS {
             out[OFFSET_FLAGS] |= gain_bits(gain);
         }
-        send_fn.call(&[listener.to_variant(), out.to_variant()]);
+        route::send(send_fn, listener, out);
     }
 }
 
@@ -1026,7 +1025,7 @@ impl GSSimVoiceCapture {
             if let Ok(send_fn) = manager.get("send_fn").try_to::<Callable>()
                 && send_fn.is_valid()
             {
-                send_fn.call(&[bytes.to_variant()]);
+                route::capture(&send_fn, bytes.clone());
             }
             bump(&mut manager, "frames_sent", 1);
             bump(&mut manager, "bytes_sent", bytes.len() as i64);
