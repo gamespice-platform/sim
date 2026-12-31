@@ -1,10 +1,18 @@
-//! `GSSimFcRecoil`: the camera's kick settling (`game/fc_recoil_view.gd`), for the own view and the killer's screen. A
-//! shot's kick is the script's (`kick`), an event.
+//! Camera recoil for the local player and the killer's screen.
+use crate::game_frame::num;
+use crate::stock::Stock;
 
+mod used;
+
+static KICK: Stock = Stock::new("gs_weapon_recoil.gd", &["kick_outcome", "kick"]);
+
+#[cfg(feature = "remote_render")]
 use crate::names::names;
+#[cfg(feature = "remote_render")]
 use crate::roster_tick::{field, put};
 use godot::prelude::*;
 
+#[cfg(feature = "remote_render")]
 names!(Names {
     _recoil,
     _offset,
@@ -13,18 +21,53 @@ names!(Names {
     scale,
 });
 
+#[cfg(feature = "remote_render")]
 thread_local! {
     static NAMES: Names = Names::default();
 }
 
 /// Under this many degrees the kick is over.
+#[cfg(feature = "remote_render")]
 const SETTLED: f32 = 0.001;
 /// `GSWeaponRecoil`'s recovery before its first kick, per second.
+#[cfg(feature = "remote_render")]
 const RECOVERY: f64 = 6.0;
 /// Most of `cl_recoil_view`.
+#[cfg(feature = "remote_render")]
 const SCALE_MOST: f64 = 5.0;
 
+pub(crate) fn kick_spring(spring: &mut Gd<Object>, shot: &Gd<Object>) {
+    let own = KICK.own(spring);
+    if !KICK.extends(spring) || own & 1 != 0 {
+        spring.call("kick_outcome", vslice![shot]);
+        return;
+    }
+    let kick = shot.get("recoil").to::<Vector2>();
+    if kick == Vector2::ZERO {
+        return;
+    }
+    let recovery = num(shot, "recoil_recovery");
+    let signed = shot.get("recoil_signed").booleanize();
+    if !signed && own & 2 != 0 {
+        spring.call("kick", vslice![kick.x, kick.y, recovery]);
+        return;
+    }
+    let mut offset = spring.get("_offset").to::<Vector2>();
+    offset.x = (offset.x + kick.x).min(num(spring, "max_pitch") as f32);
+    if signed {
+        offset.y += kick.y;
+    } else {
+        let sign = num(spring, "_yaw_sign");
+        offset.y += kick.y * sign as f32;
+        spring.set("_yaw_sign", &(-sign).to_variant());
+    }
+    spring.set("_offset", &offset.to_variant());
+    if recovery >= 0.0 {
+        spring.set("_recovery", &recovery.to_variant());
+    }
+}
 /// Settles the recoil view by `delta` seconds; the offset to add to its camera, in degrees.
+#[cfg(feature = "remote_render")]
 pub(crate) fn settle(recoil: &Gd<Object>, delta: f64) -> Vector2 {
     NAMES.with(|n| {
         let Some(mut state) = field::<Gd<Object>>(recoil, &n._recoil) else {
@@ -50,6 +93,7 @@ pub(crate) fn settle(recoil: &Gd<Object>, delta: f64) -> Vector2 {
 }
 
 /// [`settle`] for a living player; a dead one's kick is dropped.
+#[cfg(feature = "remote_render")]
 pub(crate) fn step(recoil: &Gd<Object>, delta: f64, alive: bool) -> Vector2 {
     if alive {
         return settle(recoil, delta);
@@ -77,6 +121,7 @@ pub struct GSSimFcRecoil {}
 impl GSSimFcRecoil {
     /// Settles [param recoil] by [param delta] seconds and returns the offset to add to the camera (x pitch up, y yaw,
     /// degrees). A dead player's kick is dropped.
+    #[cfg(feature = "remote_render")]
     #[func]
     fn step(&self, recoil: Gd<Object>, delta: f64, alive: bool) -> Vector2 {
         crate::calls::hit("GSSimFcRecoil.step");

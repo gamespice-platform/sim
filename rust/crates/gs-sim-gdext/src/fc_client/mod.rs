@@ -19,7 +19,6 @@ pub(crate) mod killcam;
 pub(crate) mod offline_bots;
 #[cfg(feature = "remote_render")]
 pub(crate) mod own_view;
-#[cfg(feature = "remote_render")]
 pub(crate) mod recoil;
 #[cfg(feature = "remote_render")]
 pub(crate) mod spectator;

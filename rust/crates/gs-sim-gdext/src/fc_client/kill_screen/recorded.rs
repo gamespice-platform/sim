@@ -19,7 +19,7 @@ static RECOIL: Stock = Stock::new(
     "fc_kill_pov_recoil.gd",
     &["shots", "_one", "kick", "_new_weapon"],
 );
-static KICK: Stock = Stock::new("gs_weapon_recoil.gd", &["kick_outcome", "kick"]);
+use crate::fc_client::recoil::kick_spring;
 static RULES: Stock = Stock::new("gs_weapon_recoil_rules.gd", &["apply", "posture"]);
 static CROSS: Stock = Stock::new("gs_crosshair.gd", &["set_aim", "set_spread", "flash_hit"]);
 static HANDS: Stock = Stock::new(
@@ -283,36 +283,6 @@ pub(super) fn fire(screen: &Script, aux: &PackedFloat32Array, cam: &Gd<Camera3D>
                 crate::gs_weapon::record::replay(screen, gun.to(), outcome, cam.clone());
             }
         }
-    }
-}
-fn kick_spring(spring: &mut Script, shot: &Script) {
-    let own = KICK.own(spring);
-    if !KICK.extends(spring) || own & 1 != 0 {
-        spring.call("kick_outcome", vslice![shot]);
-        return;
-    }
-    let kick = shot.get("recoil").to::<Vector2>();
-    if kick == Vector2::ZERO {
-        return;
-    }
-    let recovery = num(shot, "recoil_recovery");
-    let signed = flag(shot, "recoil_signed");
-    if !signed && own & 2 != 0 {
-        spring.call("kick", vslice![kick.x, kick.y, recovery]);
-        return;
-    }
-    let mut offset = spring.get("_offset").to::<Vector2>();
-    offset.x = (offset.x + kick.x).min(num(spring, "max_pitch") as f32);
-    if signed {
-        offset.y += kick.y;
-    } else {
-        let sign = num(spring, "_yaw_sign");
-        offset.y += kick.y * sign as f32;
-        spring.set("_yaw_sign", &(-sign).to_variant());
-    }
-    spring.set("_offset", &offset.to_variant());
-    if recovery >= 0.0 {
-        spring.set("_recovery", &recovery.to_variant());
     }
 }
 fn outcome(

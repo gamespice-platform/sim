@@ -870,7 +870,7 @@ impl GSSimFxDesk {
     }
 
     #[func(gd_self)]
-    fn spawn_on(
+    pub(crate) fn spawn_on(
         mut this: Gd<Self>,
         id: StringName,
         at: Transform3D,
@@ -888,7 +888,7 @@ impl GSSimFxDesk {
     }
 
     #[func(gd_self)]
-    fn penetrations(mut this: Gd<Self>, rows: AnyArray, id: StringName) -> i64 {
+    pub(crate) fn penetrations(mut this: Gd<Self>, rows: AnyArray, id: StringName) -> i64 {
         crate::calls::hit("GSSimFxDesk.penetrations");
         Self::marks(
             &mut this,
@@ -899,7 +899,7 @@ impl GSSimFxDesk {
     }
 
     #[func(gd_self)]
-    fn ricochets(mut this: Gd<Self>, rows: AnyArray, id: StringName) -> i64 {
+    pub(crate) fn ricochets(mut this: Gd<Self>, rows: AnyArray, id: StringName) -> i64 {
         crate::calls::hit("GSSimFxDesk.ricochets");
         Self::marks(&mut this, &array(rows), &id, &[("point", "normal")])
     }

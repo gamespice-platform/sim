@@ -770,3 +770,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 765 | Run Prop Hunt, Hide and Seek, Murder Mystery and Wipeout HUD frames in Rust. |
 | 766 | Route Zombie Zone specials, brute encounters and survival waves through Rust. |
 | 767 | Route Zombie Zone horde alerts, screams, lures and bile targeting through Rust. |
+| 768 | Move Fatal Contact weapon signals, recoil and shot effects into Rust. |

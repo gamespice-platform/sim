@@ -166,16 +166,28 @@ pub(crate) fn fire_layers(
     suppressed: bool,
     volume: f64,
 ) -> bool {
+    play_layers(player, id, at, suppressed, volume).is_some_and(|n| n > 0)
+}
+
+/// Some callers distinguish a known report with zero voices from an unavailable report.
+#[cfg(feature = "audio")]
+pub(crate) fn play_layers(
+    player: &Obj,
+    id: &StringName,
+    at: Vector3,
+    suppressed: bool,
+    volume: f64,
+) -> Option<i64> {
     let layered = obj(player, "rules").is_some_and(|rules| flag(&rules, "layers"));
     if !layered {
-        return false;
+        return None;
     }
     let native = player
         .get("_native")
-        .try_to::<Gd<crate::shot_player::GSSimShotPlayer>>();
-    let Ok(native) = native else { return false };
+        .try_to::<Gd<crate::shot_player::GSSimShotPlayer>>()
+        .ok()?;
     if !native.bind().has(id) {
-        return false;
+        return None;
     }
     if flag(player, "_asleep") {
         let mut player = player.clone();
@@ -185,7 +197,7 @@ pub(crate) fn fire_layers(
         }
     }
     let played = native.bind().shoot(id, at, suppressed, volume);
-    played.is_some_and(|n| n > 0)
+    Some(played.unwrap_or_default())
 }
 
 #[cfg(not(feature = "audio"))]

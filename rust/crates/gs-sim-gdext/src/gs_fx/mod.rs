@@ -4,11 +4,11 @@ mod beacon;
 mod beam;
 mod blood;
 mod decal_idle;
-mod desk;
+pub(crate) mod desk;
 pub(crate) mod goo;
 pub(crate) mod lights;
 pub(crate) mod muzzle;
-mod shake;
+pub(crate) mod shake;
 
 use godot::prelude::*;
 
