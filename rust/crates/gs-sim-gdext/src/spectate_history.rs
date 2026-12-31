@@ -57,7 +57,8 @@ impl GSSimSpectateHistory {
             .as_slice()
             .iter()
             .filter_map(|key| {
-                let at = pose.call(&[key.to_variant()]).try_to().ok()?;
+                let at = crate::spectate_camera::host::pose(&pose, key)
+                    .or_else(|| pose.call(&[key.to_variant()]).try_to().ok())?;
                 Some((key.clone(), at))
             })
             .collect();

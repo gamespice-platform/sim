@@ -296,45 +296,8 @@ impl Poses {
         if !self.hook.is_valid() {
             return None;
         }
-        #[cfg(all(
-            feature = "zombie",
-            feature = "survivors",
-            feature = "motor",
-            feature = "players",
-            feature = "killview",
-            feature = "events",
-            feature = "weapon",
-            feature = "present"
-        ))]
-        if let Some(host) = self.hook.object() {
-            static ZZ: crate::stock::Stock =
-                crate::stock::Stock::new("zz_spectate.gd", &["_pose_of"]);
-            if ZZ.extends(&host) && ZZ.own(&host) == 0 {
-                return Some(host::zz_pose(&host, key));
-            }
-        }
-        #[cfg(all(
-            feature = "buses",
-            feature = "vehicle",
-            feature = "playlot",
-            feature = "motor",
-            feature = "volumes",
-            feature = "events",
-            feature = "players",
-            feature = "weapon",
-            feature = "present",
-            feature = "killview",
-            feature = "hull_view",
-            feature = "rank"
-        ))]
-        if let Some(host) = self.hook.object() {
-            static BFH: crate::stock::Stock = crate::stock::Stock::new(
-                "bfh_spectate.gd",
-                &["_pose_of", "pose_of", "_players", "eye_pose"],
-            );
-            if BFH.extends(&host) && BFH.own(&host) == 0 {
-                return Some(crate::buses_port::world::pose(&host, key));
-            }
+        if let Some(pose) = host::pose(&self.hook, key) {
+            return Some(pose);
         }
         self.hook.call(&[key.to_variant()]).try_to().ok()
     }

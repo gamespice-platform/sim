@@ -19,7 +19,247 @@ fn view(host: &Obj, key: &GString) -> Option<(Obj, Obj)> {
 
 fn call(owner: &Obj, name: &str, key: &GString) -> Option<Variant> {
     let hook = owner.get(name).try_to::<Callable>().ok()?;
+    if let Some(answer) = answer(&hook, key) {
+        return Some(answer);
+    }
     hook.is_valid().then(|| hook.call(&vslice![key]))
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Game {
+    Buses,
+    Smash,
+    Wipeout,
+    Zombie,
+}
+
+fn roster(hook: &Callable, method: &str) -> Option<(Game, Obj)> {
+    use crate::stock::Stock;
+    static BFH: Stock = Stock::new(
+        "bfh_spectate.gd",
+        &[
+            "_participants",
+            "_is_alive",
+            "_team_of",
+            "_players",
+            "_pose_of",
+            "pose_of",
+            "eye_pose",
+        ],
+    );
+    static SC: Stock = Stock::new(
+        "sc_spectate.gd",
+        &[
+            "_participants",
+            "_is_alive",
+            "_team_of",
+            "_display_name",
+            "_pose_of",
+            "eye_pose",
+        ],
+    );
+    static WO: Stock = Stock::new(
+        "wo_spectate.gd",
+        &[
+            "_participants",
+            "_is_alive",
+            "_team_of",
+            "_name_of",
+            "_pose_of",
+            "eye_pose",
+        ],
+    );
+    static ZZ: Stock = Stock::new(
+        "zz_spectate.gd",
+        &[
+            "_participants",
+            "_is_alive",
+            "_team_of",
+            "_display_name",
+            "_pose_of",
+            "eye_pose",
+        ],
+    );
+    if !hook.is_valid() || hook.method_name().is_none_or(|name| name != method) {
+        return None;
+    }
+    let host = hook.object()?;
+    for (game, stock) in [
+        (Game::Buses, &BFH),
+        (Game::Smash, &SC),
+        (Game::Wipeout, &WO),
+        (Game::Zombie, &ZZ),
+    ] {
+        if stock.extends(&host) && stock.own(&host) == 0 {
+            return Some((game, host));
+        }
+    }
+    None
+}
+
+fn world(game: Game, host: &Obj) -> Option<Obj> {
+    if game == Game::Buses {
+        crate::game_frame::obj(host, "_world")
+    } else {
+        Some(host.clone())
+    }
+}
+
+pub(crate) fn participants(hook: &Callable) -> Option<PackedStringArray> {
+    let (game, host) = roster(hook, "_participants")?;
+    let players = world(game, &host)?
+        .get("players")
+        .to::<godot::builtin::AnyDictionary>();
+    let mut keys = PackedStringArray::new();
+    for key in players.keys_shared() {
+        keys.push(&key.stringify());
+    }
+    if game == Game::Buses {
+        keys.sort();
+    }
+    Some(keys)
+}
+
+pub(crate) fn answer(hook: &Callable, key: &GString) -> Option<Variant> {
+    let method = hook.method_name()?.to_string();
+    if !matches!(
+        method.as_str(),
+        "_team_of" | "_is_alive" | "_display_name" | "_name_of"
+    ) {
+        return None;
+    }
+    let (game, host) = roster(hook, &method)?;
+    let owner = world(game, &host)?;
+    let id = StringName::from(key);
+    if method == "_team_of" {
+        return Some(
+            owner
+                .get("sides")
+                .to::<godot::builtin::AnyDictionary>()
+                .get(id)
+                .unwrap_or_else(|| 0i64.to_variant()),
+        );
+    }
+    let player = owner
+        .get("players")
+        .to::<godot::builtin::AnyDictionary>()
+        .get(id)
+        .and_then(|v| v.try_to::<Obj>().ok())
+        .filter(Gd::is_instance_valid);
+    if method != "_is_alive" {
+        return Some(player.map_or_else(|| key.to_variant(), |p| p.get("display_name")));
+    }
+    let Some(player) = player else {
+        return Some(false.to_variant());
+    };
+    if game != Game::Buses {
+        use crate::stock::Stock;
+        static SC: Stock = Stock::new("sc_player.gd", &["is_alive"]);
+        static WO: Stock = Stock::new("wo_player.gd", &["is_alive"]);
+        static ZZ: Stock = Stock::new("zz_player.gd", &["is_alive"]);
+        let stock = match game {
+            Game::Smash => &SC,
+            Game::Wipeout => &WO,
+            _ => &ZZ,
+        };
+        if !stock.extends(&player) || stock.own(&player) != 0 {
+            return None;
+        }
+    }
+    let alive =
+        crate::game_frame::obj(&player, "health").is_none_or(|h| h.get("alive").booleanize());
+    let playing = match game {
+        Game::Wipeout => !player.get("watching").booleanize(),
+        Game::Zombie => !player.get("watching").booleanize() && player.get("life").to::<i64>() != 2,
+        _ => true,
+    };
+    Some((playing && alive).to_variant())
+}
+
+pub(crate) fn pose(hook: &Callable, key: &GString) -> Option<Transform3D> {
+    let (game, host) = roster(hook, "_pose_of")?;
+    #[cfg(all(
+        feature = "zombie",
+        feature = "survivors",
+        feature = "motor",
+        feature = "players",
+        feature = "killview",
+        feature = "events",
+        feature = "weapon",
+        feature = "present"
+    ))]
+    if game == Game::Zombie {
+        return Some(zz_pose(&host, key));
+    }
+    #[cfg(all(
+        feature = "buses",
+        feature = "vehicle",
+        feature = "playlot",
+        feature = "motor",
+        feature = "volumes",
+        feature = "events",
+        feature = "players",
+        feature = "weapon",
+        feature = "present",
+        feature = "killview",
+        feature = "hull_view",
+        feature = "rank"
+    ))]
+    if game == Game::Buses {
+        return Some(crate::buses_port::world::pose(&host, key));
+    }
+    if !matches!(game, Game::Smash | Game::Wipeout) {
+        return None;
+    }
+    let Some(player) = host
+        .get("players")
+        .to::<godot::builtin::AnyDictionary>()
+        .get(StringName::from(key))
+        .and_then(|v| v.try_to::<Obj>().ok())
+        .filter(Gd::is_instance_valid)
+    else {
+        return Some(Transform3D::IDENTITY);
+    };
+    let Some(controller) = crate::game_frame::obj(&player, "controller") else {
+        return Some(Transform3D::IDENTITY);
+    };
+    let state = crate::game_frame::obj(&controller, "state")?;
+    let mut at = player.get("global_position").to::<Vector3>();
+    if host.get("authoritative").booleanize()
+        && (game == Game::Wipeout || !player.get("riding").booleanize())
+    {
+        #[cfg(all(
+            feature = "killview",
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        ))]
+        {
+            at = crate::player_controller::controller_draw::render_position(controller);
+        }
+        #[cfg(not(all(
+            feature = "killview",
+            feature = "motor",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        )))]
+        {
+            return None;
+        }
+    }
+    let angle = |name: &str| crate::game_frame::num(&state, name).to_radians() as f32;
+    let basis = Basis::from_euler(
+        godot::builtin::EulerOrder::YXZ,
+        Vector3::new(angle("pitch"), angle("yaw"), 0.),
+    );
+    Some(Transform3D::new(
+        basis,
+        at + Vector3::UP * crate::game_frame::num(&host, "eye_height") as f32,
+    ))
 }
 
 pub(crate) fn watching(host: &Obj, key: &GString) -> (i64, GString) {

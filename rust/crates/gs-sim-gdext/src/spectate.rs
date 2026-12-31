@@ -249,7 +249,8 @@ fn present(manager: &Gd<Object>, k: &Names) -> PackedStringArray {
     if !ask.is_valid() {
         return PackedStringArray::new();
     }
-    ask.call(&[]).try_to().unwrap_or_default()
+    crate::spectate_camera::host::participants(&ask)
+        .unwrap_or_else(|| ask.call(&[]).try_to().unwrap_or_default())
 }
 
 impl GSSimSpectate {
@@ -374,7 +375,10 @@ impl GSSimSpectate {
 
     fn ask_alive(&self, key: &GString) -> bool {
         let [alive, _] = &self.ask;
-        alive.is_valid() && alive.call(&[key.to_variant()]).booleanize()
+        alive.is_valid()
+            && crate::spectate_camera::host::answer(alive, key)
+                .unwrap_or_else(|| alive.call(&[key.to_variant()]))
+                .booleanize()
     }
 
     fn plain(&self, player: &Gd<Object>) -> bool {
@@ -398,6 +402,9 @@ impl GSSimSpectate {
         if !side.is_valid() {
             return 0;
         }
-        side.call(&[key.to_variant()]).try_to().unwrap_or(0)
+        crate::spectate_camera::host::answer(side, key)
+            .unwrap_or_else(|| side.call(&[key.to_variant()]))
+            .try_to()
+            .unwrap_or(0)
     }
 }
