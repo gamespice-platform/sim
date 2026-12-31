@@ -333,8 +333,9 @@ impl GSSimDeliveryHazards {
         }
     }
 
-    #[func]
-    fn setup_sites(mut this: Gd<Self>, mut owner: Obj) {
+    #[func(gd_self)]
+    fn setup_sites(this: Gd<Self>, mut owner: Obj) {
+        let mut this = this;
         let Some(game) = obj(&owner, "_game") else {
             return;
         };

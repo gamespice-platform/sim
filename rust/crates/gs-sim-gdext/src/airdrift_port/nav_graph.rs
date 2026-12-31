@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 
+use godot::builtin::AnyArray;
 use godot::classes::{AStar3D, NavigationMesh};
 use godot::prelude::*;
 
@@ -227,7 +228,7 @@ impl GSSimAirdriftNav {
     fn build(
         &mut self,
         blocked: PackedByteArray,
-        links: VarArray,
+        links: AnyArray,
         link_blocked: PackedByteArray,
         weights: VarDictionary,
         settings: VarDictionary,

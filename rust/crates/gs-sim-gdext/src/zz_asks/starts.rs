@@ -366,7 +366,7 @@ impl GSSimZzTick {
         feature = "volumes",
         feature = "survivors"
     ))]
-    #[func]
+    #[func(gd_self)]
     fn seat_on_start(this: Gd<Self>, game: Obj, mut player: Obj, seat: i64) {
         let Some(mut map) = obj(&game, "map") else {
             return;

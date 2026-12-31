@@ -544,7 +544,12 @@ impl INode for GSSimFcPortraitCache {
 #[godot_api(secondary)]
 impl GSSimHudNode {
     #[func(gd_self)]
-    pub(crate) fn popup(this: Gd<Self>, text: GString, tail: GString, life: f64) {
+    pub(crate) fn popup(
+        this: Gd<Self>,
+        text: GString,
+        #[opt(default=GString::new())] tail: GString,
+        #[opt(default = 1.3)] life: f64,
+    ) {
         super::glance::popup(&mut this.upcast(), text, tail, life);
     }
 }

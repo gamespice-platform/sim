@@ -516,6 +516,13 @@ impl GSSimDeathrunDrive {
         self.activators.forget_seen();
     }
 
+    /// Drops one stand-in's aim, so the next one starts fresh.
+    #[func]
+    fn forget_aim(&mut self, entity: i64) {
+        crate::calls::hit("GSSimDeathrunDrive.forget_aim");
+        self.hands.held.remove(&entity);
+    }
+
     /// Forgets one stand-in, who left.
     #[func]
     fn forget(&mut self, entity: i64) {

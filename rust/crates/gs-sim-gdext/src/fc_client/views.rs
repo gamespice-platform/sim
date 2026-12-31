@@ -168,7 +168,7 @@ pub struct GSSimFcProjectileNode {
 impl GSSimFcProjectileNode {
     /// The round signals may add a new projectile in this very frame.
     #[func]
-    fn present(&mut self, delta: f64) {
+    fn present(&mut self, #[opt(default = 0.0)] delta: f64) {
         let mut view = self.to_gd().upcast::<Object>();
         let Ok(rounds) = view.get("_rounds").try_to::<Gd<GSSimRounds>>() else {
             return;
