@@ -33,9 +33,8 @@ fn tracer(view: &mut Obj, from: Vector3, to: Vector3) {
         line.look_at(to);
     }
     let mut tween = line.create_tween();
-    if let Some(mut done) = tween.tween_callback(&line.callable("queue_free")) {
-        done.set_delay(0.05);
-    }
+    let mut done = tween.tween_callback(&line.callable("queue_free"));
+    done.set_delay(0.05);
 }
 
 #[godot_api(secondary)]

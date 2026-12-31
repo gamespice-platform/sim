@@ -106,7 +106,7 @@ fn advance(node: &mut Gd<Node>) {
     } else if flag(&owner, "_seen_closed") {
         owner.set("_done", &true.to_variant());
         if flag(&owner, "_trace_load")
-            && let Some(mut tree) = node.get_tree()
+            && let Some(mut tree) = node.get_tree_or_null()
         {
             let callback = owner.callable("_on_node_added");
             if tree.is_connected("node_added", &callback) {
@@ -172,7 +172,7 @@ impl GSSimFcTimelineNode {
         owner.set("_tick_usec", &0i64.to_variant());
         bump(&mut owner, "_trace_left", -1);
         if whole(&owner, "_trace_left") <= 0 {
-            if let Some(mut tree) = owner.clone().cast::<Node>().get_tree() {
+            if let Some(mut tree) = owner.clone().cast::<Node>().get_tree_or_null() {
                 tree.disconnect("physics_frame", &owner.callable("_on_tick"));
                 tree.disconnect("process_frame", &owner.callable("_on_frame"));
                 godot::classes::RenderingServer::singleton()

@@ -94,10 +94,9 @@ fn sound(driver: &mut Obj, kind: &str, data: &VarDictionary) {
         player.set(property, &to.to_variant());
         return;
     }
-    if let Some(mut tween) = player.create_tween() {
-        tween.tween_property(&player, property, &to.to_variant(), seconds);
-        tweens.set(key, tween);
-    }
+    let mut tween = player.create_tween();
+    tween.tween_property(&player, property, &to.to_variant(), seconds);
+    tweens.set(key, tween);
 }
 
 #[godot_api(secondary)]

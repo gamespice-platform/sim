@@ -35,7 +35,7 @@ fn show(node: &mut Gd<Node>, opening: bool, toggle: bool) {
     if own & 8 != 0 {
         node.call("_apply_pause", vslice![opening]);
     } else if obj(node.upcast_ref(), "config").is_some_and(|c| !flag(&c, "runs_while_open"))
-        && let Some(mut tree) = node.get_tree()
+        && let Some(mut tree) = node.get_tree_or_null()
     {
         if opening && !tree.is_paused() {
             tree.set_paused(true);

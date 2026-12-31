@@ -508,9 +508,8 @@ fn poll(mut host: Obj) {
     } else {
         refresh(&host);
     }
-    if let Some(mut timer) = tree.create_timer(every) {
-        timer.connect("timeout", &Callable::from_object_method(&host, "_tick"));
-    }
+    let mut timer = tree.create_timer(every);
+    timer.connect("timeout", &Callable::from_object_method(&host, "_tick"));
 }
 #[derive(GodotClass)]
 #[class(base=RefCounted,init)]

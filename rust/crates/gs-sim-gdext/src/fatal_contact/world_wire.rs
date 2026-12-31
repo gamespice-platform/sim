@@ -223,7 +223,7 @@ pub(crate) fn toys(bridge: &mut Obj, told: VarDictionary) {
     }
 }
 fn tree(bridge: &Obj) -> Option<Gd<SceneTree>> {
-    bridge.clone().try_cast::<Node>().ok()?.get_tree()
+    bridge.clone().try_cast::<Node>().ok()?.get_tree_or_null()
 }
 fn burst(bridge: &Obj, material: GString, at: Vector3) {
     if let Some(mut fx) = tree(bridge).and_then(|tree| tree.get_first_node_in_group("fc_break_fx"))

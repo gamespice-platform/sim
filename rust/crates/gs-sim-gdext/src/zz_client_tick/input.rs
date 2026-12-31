@@ -307,8 +307,8 @@ fn key(c: &mut Obj, event: &Gd<InputEvent>) -> bool {
             if let Some(mut timer) = c
                 .clone()
                 .cast::<Node>()
-                .get_tree()
-                .and_then(|mut tree| tree.create_timer(0.1))
+                .get_tree_or_null()
+                .map(|mut tree| tree.create_timer(0.1))
             {
                 timer.connect("timeout", &c.callable("_release_shove"));
             }

@@ -26,11 +26,11 @@ fn shell(
 }
 
 fn material(colour: Color, through: bool) -> Option<Overlay> {
-    let mut root = Engine::singleton()
+    let tree = Engine::singleton()
         .get_main_loop()?
         .try_cast::<SceneTree>()
-        .ok()?
-        .get_root()?;
+        .ok()?;
+    let mut root = crate::tree_root::of(&tree)?;
     if !root.has_meta(CACHE) {
         root.set_meta(CACHE, &VarDictionary::new().to_variant());
     }

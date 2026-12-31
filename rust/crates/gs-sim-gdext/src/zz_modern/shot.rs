@@ -95,10 +95,10 @@ pub(super) fn local(mut view: View, strength: f64, yaw: f64) {
         hit.map_or(far, |h| h.0),
     );
     if let Some((at, normal)) = hit
-        && let Some(tree) = view.get_tree()
+        && let Some(tree) = view.get_tree_or_null()
         && let Some(parent) = tree
             .get_current_scene()
-            .or_else(|| tree.get_root().map(|root| root.upcast::<Node>()))
+            .or_else(|| crate::tree_root::of(&tree).map(|root| root.upcast::<Node>()))
     {
         effects::impact(parent, at, normal);
     }

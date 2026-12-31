@@ -133,8 +133,8 @@ impl GSSimRagdollBodies {
         }
         props.push(&body.to_variant());
         if let Some(mut timer) = yard
-            .get_tree()
-            .and_then(|mut t| t.create_timer(rules.get("weapon_lifetime").to()))
+            .get_tree_or_null()
+            .map(|mut t| t.create_timer(rules.get("weapon_lifetime").to()))
         {
             timer.connect(
                 "timeout",

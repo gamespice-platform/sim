@@ -142,7 +142,7 @@ impl GSSimFcRecoil {
         else {
             return;
         };
-        if let Some(mut timer) = node.get_tree().and_then(|mut tree| tree.create_timer(0.25)) {
+        if let Some(mut timer) = node.get_tree_or_null().map(|mut tree| tree.create_timer(0.25)) {
             let callback = screen
                 .callable("prepare_killer_arms")
                 .bindv(&varray![killer]);

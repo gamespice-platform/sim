@@ -181,7 +181,7 @@ impl GSSimAwWorldTicks {
 
 fn ticker(model: &Gun) -> Option<Ticker> {
     use godot::classes::node::ProcessMode;
-    let mut tree = model.get_tree()?;
+    let mut tree = model.get_tree_or_null()?;
     let key = "fc_weapons_world_ticks";
     if tree.has_meta(key)
         && let Ok(ticks) = tree.get_meta(key).try_to::<Ticker>()
@@ -192,7 +192,7 @@ fn ticker(model: &Gun) -> Option<Ticker> {
     let mut ticks = script.call("new", &[]).try_to::<Ticker>().ok()?;
     ticks.set_name("AwWorldTicks");
     ticks.set_process_mode(ProcessMode::ALWAYS);
-    tree.get_root()?
+    crate::tree_root::of(&tree)?
         .call_deferred("add_child", &[ticks.to_variant()]);
     tree.set_meta(key, &ticks.to_variant());
     Some(ticks)

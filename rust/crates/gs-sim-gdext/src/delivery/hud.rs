@@ -188,7 +188,7 @@ fn covered(garage: &Gd<Control>) -> Rect2 {
     if !garage.is_inside_tree() {
         return Rect2::default();
     }
-    let Some(tree) = garage.get_tree() else {
+    let Some(tree) = garage.get_tree_or_null() else {
         return Rect2::default();
     };
     let local = garage.get_global_transform_with_canvas().affine_inverse();

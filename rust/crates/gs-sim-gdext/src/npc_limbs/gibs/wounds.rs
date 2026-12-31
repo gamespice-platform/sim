@@ -67,7 +67,7 @@ pub(crate) fn mark(mut skeleton: Gd<Skeleton3D>, point: Vector3, size: f64) -> O
     }
     let (bone, pose) = best?;
     let mesh = blob()?;
-    trim(&skeleton.get_tree()?);
+    trim(&skeleton.get_tree_or_null()?);
     let mut mount = BoneAttachment3D::new_alloc();
     mount.set_name(format!("Wound_{bone}").as_str());
     mount.add_to_group(GROUP);
@@ -119,7 +119,7 @@ pub(crate) fn pool(mut tree: Gd<SceneTree>, at: Vector3, radius: f32) -> Option<
     }
     let mut parent = tree
         .get_current_scene()
-        .or_else(|| tree.get_root().map(|root| root.upcast()))?;
+        .or_else(|| crate::tree_root::of(&tree).map(|root| root.upcast()))?;
     trim(&tree);
     let mut pool = MeshInstance3D::new_alloc();
     pool.set_mesh(&pool_mesh()?);

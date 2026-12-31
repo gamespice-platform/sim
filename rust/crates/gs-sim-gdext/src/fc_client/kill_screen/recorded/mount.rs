@@ -179,8 +179,8 @@ pub(crate) fn start(screen: &mut Script, mut camera: Gd<Camera3D>, weapon: Strin
     if let Some(mut timer) = screen
         .clone()
         .cast::<Node>()
-        .get_tree()
-        .and_then(|mut tree| tree.create_timer(0.5))
+        .get_tree_or_null()
+        .map(|mut tree| tree.create_timer(0.5))
     {
         timer.connect("timeout", &screen.callable("prepare_spare"));
     }

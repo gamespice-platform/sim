@@ -14,7 +14,7 @@ use godot::prelude::*;
 const COVER: &str = "gs_hud_cover";
 
 fn covered(piece: &mut Gd<Control>) -> bool {
-    let Some(tree) = piece.get_tree() else {
+    let Some(tree) = piece.get_tree_or_null() else {
         return false;
     };
     if !tree.has_group(COVER) {

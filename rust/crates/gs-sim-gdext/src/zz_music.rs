@@ -161,24 +161,23 @@ fn duck(audio: &mut Obj, holder: &StringName, seconds: f64) {
         .clone()
         .try_cast::<godot::classes::Node>()
         .ok()
-        .and_then(|node| node.get_tree())
+        .and_then(|node| node.get_tree_or_null())
     else {
         return;
     };
     music::duck(&mut manager, holder, true);
     let id = manager.instance_id();
     let key = holder.clone();
-    if let Some(mut timer) = tree.clone().create_timer(seconds) {
-        timer.connect(
-            "timeout",
-            &Callable::from_fn("release_music", move |_| {
-                if let Ok(mut manager) = Gd::<Object>::try_from_instance_id(id) {
-                    music::duck(&mut manager, &key, false);
-                }
-                Ok(Variant::nil())
-            }),
-        );
-    }
+    let mut timer = tree.clone().create_timer(seconds);
+    timer.connect(
+        "timeout",
+        &Callable::from_fn("release_music", move |_| {
+            if let Ok(mut manager) = Gd::<Object>::try_from_instance_id(id) {
+                music::duck(&mut manager, &key, false);
+            }
+            Ok(Variant::nil())
+        }),
+    );
 }
 
 pub(crate) fn defib(audio: &mut Obj, id: &StringName, point: Vector3) -> i64 {

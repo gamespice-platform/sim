@@ -74,7 +74,7 @@ fn find(reference: &mut Obj, context: &Target) -> Option<Target> {
             if reference.get("mode").to::<i64>() == 0 {
                 context.get_node_or_null(&path)
             } else {
-                context.get_tree()?.get_root()?.get_node_or_null(&path)
+                crate::tree_root::of(&context.get_tree_or_null()?)?.get_node_or_null(&path)
             }
         }
         2 => Some(context.clone()),
@@ -84,7 +84,7 @@ fn find(reference: &mut Obj, context: &Target) -> Option<Target> {
             if group.is_empty() {
                 return None;
             }
-            context.get_tree()?.get_first_node_in_group(&group)
+            context.get_tree_or_null()?.get_first_node_in_group(&group)
         }
         5 => {
             let name = reference.get("service").to::<StringName>();
@@ -132,7 +132,7 @@ fn find(reference: &mut Obj, context: &Target) -> Option<Target> {
             }
             None
         }
-        8 => context.get_tree()?.get_current_scene(),
+        8 => context.get_tree_or_null()?.get_current_scene(),
         _ => None,
     }
 }

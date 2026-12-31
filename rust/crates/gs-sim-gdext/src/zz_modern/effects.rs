@@ -62,9 +62,8 @@ pub(super) fn eject(id: &StringName) -> Option<Vector3> {
 }
 
 pub(super) fn expire(node: &Gd<Node>, seconds: f64) {
-    if let Some(mut tree) = node.get_tree()
-        && let Some(mut timer) = tree.create_timer(seconds)
-    {
+    if let Some(mut tree) = node.get_tree_or_null() {
+        let mut timer = tree.create_timer(seconds);
         timer.connect("timeout", &node.callable("queue_free"));
     }
 }
@@ -166,9 +165,8 @@ pub(super) fn flash(
     muzzle.add_child(&root);
     expire(burst.upcast_ref(), 0.05);
     expire(root.upcast_ref(), 0.25);
-    if let Some(mut tween) = smoke.create_tween() {
-        tween.tween_property(&smoke, "scale", &(Vector3::ONE * 3.).to_variant(), 0.25);
-    }
+    let mut tween = smoke.create_tween();
+    tween.tween_property(&smoke, "scale", &(Vector3::ONE * 3.).to_variant(), 0.25);
     Some(root)
 }
 
@@ -213,15 +211,14 @@ pub(super) fn shell(
         4.9,
         f64::NEG_INFINITY,
     );
-    if let Some(mut tween) = case.create_tween() {
-        tween.tween_method(&fall, &0.0.to_variant(), &0.5.to_variant(), 0.5);
-        tween.parallel().tween_property(
-            &case,
-            "rotation",
-            &Vector3::new(FRAC_PI_2 + 9., 4., 0.).to_variant(),
-            0.5,
-        );
-    }
+    let mut tween = case.create_tween();
+    tween.tween_method(&fall, &0.0.to_variant(), &0.5.to_variant(), 0.5);
+    tween.parallel().tween_property(
+        &case,
+        "rotation",
+        &Vector3::new(FRAC_PI_2 + 9., 4., 0.).to_variant(),
+        0.5,
+    );
     expire(case.upcast_ref(), 0.5);
     Some(case.upcast())
 }
@@ -248,9 +245,8 @@ pub(super) fn tracer(mut world: Gd<Node>, from: Vector3, to: Vector3) -> Option<
     let fly = GSSimModernFlight::streak(trail.clone().upcast(), look, from, dist as f64, 1.5);
     let start = (1.5 / dist).min(1.) as f64;
     fly.callv(&varray![start]);
-    if let Some(mut tween) = trail.create_tween() {
-        tween.tween_method(&fly, &start.to_variant(), &1.0.to_variant(), seconds);
-    }
+    let mut tween = trail.create_tween();
+    tween.tween_method(&fly, &start.to_variant(), &1.0.to_variant(), seconds);
     expire(trail.upcast_ref(), seconds);
     Some(trail.upcast())
 }
@@ -265,9 +261,8 @@ pub(super) fn impact(mut world: Gd<Node>, point: Vector3, normal: Vector3) -> Op
     root.add_child(&smoke);
     world.add_child(&root);
     root.set_global_position(point + normal * 0.02);
-    if let Some(mut tween) = root.create_tween() {
-        tween.tween_property(&smoke, "scale", &(Vector3::ONE * 2.5).to_variant(), 0.25);
-    }
+    let mut tween = root.create_tween();
+    tween.tween_property(&smoke, "scale", &(Vector3::ONE * 2.5).to_variant(), 0.25);
     expire(root.upcast_ref(), 0.25);
     Some(root)
 }

@@ -99,13 +99,11 @@ fn reset(view: &mut Gd<Node3D>) {
     }
 }
 fn release(screen: &Gd<Node>, rig: &Gd<Node3D>, due: i64) {
-    let Some(mut tree) = screen.get_tree() else {
+    let Some(mut tree) = screen.get_tree_or_null() else {
         return;
     };
     let rest = ((due - Time::singleton().get_ticks_msec() as i64) as f64 / 1000.0).max(0.01);
-    let Some(mut timer) = tree.create_timer_ex(rest).ignore_time_scale(true).done() else {
-        return;
-    };
+    let mut timer = tree.create_timer_ex(rest).ignore_time_scale(true).done();
     let view_id = screen.instance_id();
     let rig_id = rig.instance_id();
     timer.connect(

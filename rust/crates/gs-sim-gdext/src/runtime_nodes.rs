@@ -325,7 +325,7 @@ impl INode for GSSimHumanoidFigureTicksNode {
 fn join_figure(mut figure: Gd<Node3D>, mut config: Gd<Object>) {
     use crate::figure_ticks::GSSimFigureTicks;
     use godot::classes::node::ProcessMode;
-    let Some(mut tree) = figure.get_tree() else {
+    let Some(mut tree) = figure.get_tree_or_null() else {
         return;
     };
     let key = "gs_player_char_figure_ticks";
@@ -341,7 +341,7 @@ fn join_figure(mut figure: Gd<Node3D>, mut config: Gd<Object>) {
             };
             ticker.set_name("GSHumanoidFigureTicks");
             ticker.set_process_mode(ProcessMode::ALWAYS);
-            let Some(mut root) = tree.get_root() else {
+            let Some(mut root) = crate::tree_root::of(&tree) else {
                 return;
             };
             root.call_deferred("add_child", &[ticker.to_variant()]);

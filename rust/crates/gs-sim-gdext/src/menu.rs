@@ -104,7 +104,7 @@ fn modal(menu: &Obj, escape: bool) -> bool {
         .clone()
         .try_cast::<Node>()
         .ok()
-        .and_then(|node| node.get_tree())
+        .and_then(|node| node.get_tree_or_null())
     else {
         return false;
     };

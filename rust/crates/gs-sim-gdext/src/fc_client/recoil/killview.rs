@@ -70,7 +70,7 @@ impl GSSimFcRecoil {
         if left > 0.0
             && let Ok(node) = client.clone().try_cast::<Node>()
             && node.is_inside_tree()
-            && let Some(mut timer) = node.get_tree().and_then(|mut tree| tree.create_timer(left))
+            && let Some(mut timer) = node.get_tree_or_null().map(|mut tree| tree.create_timer(left))
         {
             let id = player.map_or(0, |p| p.get("player_id").to::<i64>());
             let callback = self

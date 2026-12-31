@@ -70,7 +70,7 @@ pub(super) fn mark(mut skeleton: Gd<Skeleton3D>, point: Vector3, size: f64) {
     let Some((bone, pose)) = best else { return };
     let cap = gore.get("max_wounds").to::<i64>();
     if cap > 0
-        && let Some(tree) = skeleton.get_tree()
+        && let Some(tree) = skeleton.get_tree_or_null()
     {
         let live = tree.get_nodes_in_group(GROUP);
         let excess = (live.len() + 1).saturating_sub(cap as usize);

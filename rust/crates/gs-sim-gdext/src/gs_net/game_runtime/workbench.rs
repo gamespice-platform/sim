@@ -160,10 +160,9 @@ fn pump(host: &mut Obj) {
     else {
         return;
     };
-    if let Some(mut timer) = tree.create_timer_ex(0.1).ignore_time_scale(true).done() {
-        host.set("_pumping", &true.to_variant());
-        timer.connect("timeout", &host.callable("_pump_again"));
-    }
+    let mut timer = tree.create_timer_ex(0.1).ignore_time_scale(true).done();
+    host.set("_pumping", &true.to_variant());
+    timer.connect("timeout", &host.callable("_pump_again"));
 }
 fn request(host: &mut Obj, req: VarDictionary) -> i64 {
     let seq = number(host, "_seq") + 1;

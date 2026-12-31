@@ -70,7 +70,7 @@ impl GSSimFcRecoil {
     #[func]
     fn grenade_effect(view: Obj, info: VarDictionary, own: i64) {
         let Some(fx) = obj(&view, "fx") else { return };
-        let tree = view.try_cast::<Node>().ok().and_then(|n| n.get_tree());
+        let tree = view.try_cast::<Node>().ok().and_then(|n| n.get_tree_or_null());
         let sound = crate::fc_tick::global("AwGrenadeSound");
         crate::gs_weapon::aw_effects::grenade::show(fx, tree, &info, own, sound);
     }

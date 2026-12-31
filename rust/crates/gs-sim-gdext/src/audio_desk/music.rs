@@ -63,8 +63,8 @@ fn fade(manager: &mut Obj, handle: i64, seconds: f64, incoming: bool) {
         .clone()
         .try_cast::<Node>()
         .ok()
-        .and_then(|node| node.get_tree())
-        .and_then(|mut tree| tree.create_timer(seconds))
+        .and_then(|node| node.get_tree_or_null())
+        .map(|mut tree| tree.create_timer(seconds))
     else {
         return;
     };
@@ -144,7 +144,7 @@ fn tween(manager: &mut Obj, index: i32, target: f64, seconds: f64) {
         .clone()
         .try_cast::<Node>()
         .ok()
-        .and_then(|mut n| n.create_tween())
+        .map(|mut n| n.create_tween())
     else {
         return;
     };

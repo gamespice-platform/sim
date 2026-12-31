@@ -93,7 +93,8 @@ pub(crate) fn show(
                 .map_or_else(StringName::new, |v| StringName::from(&v.stringify()));
             burn(parent, tree, sound, weapon, at, seconds);
         }
-        if !pooled && let Some(mut timer) = tree.create_timer(seconds) {
+        if !pooled {
+            let mut timer = tree.create_timer(seconds);
             timer.connect("timeout", &cloud.callable("queue_free"));
         }
     }
@@ -125,7 +126,6 @@ fn burn(
     parent.add_child(&voice);
     voice.set_global_position(at);
     voice.play();
-    if let Some(mut timer) = tree.create_timer(seconds) {
-        timer.connect("timeout", &voice.callable("queue_free"));
-    }
+    let mut timer = tree.create_timer(seconds);
+    timer.connect("timeout", &voice.callable("queue_free"));
 }

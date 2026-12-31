@@ -177,7 +177,7 @@ fn stump(
         att.add_child(&p);
         p.set_emitting(true);
         let id = p.instance_id();
-        if let Some(mut timer) = sk.get_tree().and_then(|mut t| t.create_timer(4.)) {
+        if let Some(mut timer) = sk.get_tree_or_null().map(|mut t| t.create_timer(4.)) {
             timer.connect(
                 "timeout",
                 &Callable::from_fn("stop_gib_drip", move |_| {
@@ -193,10 +193,10 @@ fn stump(
 }
 
 fn body(sk: &Gd<Skeleton3D>, cap: usize) -> Option<Gd<RigidBody3D>> {
-    let tree = sk.get_tree()?;
+    let tree = sk.get_tree_or_null()?;
     let mut world = tree
         .get_current_scene()
-        .or_else(|| tree.get_root().map(|root| root.upcast()))?;
+        .or_else(|| crate::tree_root::of(&tree).map(|root| root.upcast()))?;
     let mut reuse = None;
     if cap > 0 {
         let live: Vec<_> = tree
@@ -235,7 +235,7 @@ fn expire(gib: &mut Gd<RigidBody3D>, life: f64) {
     let until = Time::singleton().get_ticks_msec() as i64 + (life * 1000.) as i64;
     gib.set_meta(UNTIL, &until.to_variant());
     let id = gib.instance_id();
-    if let Some(mut timer) = gib.get_tree().and_then(|mut t| t.create_timer(life)) {
+    if let Some(mut timer) = gib.get_tree_or_null().map(|mut t| t.create_timer(life)) {
         timer.connect(
             "timeout",
             &Callable::from_fn("expire_gib", move |_| {

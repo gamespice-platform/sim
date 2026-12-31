@@ -1117,6 +1117,7 @@ mod trace_mirror;
 #[cfg(feature = "traps")]
 mod traps;
 mod traverse;
+mod tree_root;
 mod tree_watch;
 #[cfg(feature = "unlag")]
 mod unlag;

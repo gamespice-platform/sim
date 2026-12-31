@@ -321,7 +321,7 @@ pub(super) fn stow(view: &mut Obj) {
     let mut cache = view.get("_equip_cache").to::<Obj>();
     if let Some(store) = shared() {
         cache.set("spill", &store.to_variant());
-        if let Some(tree) = holder.get_tree()
+        if let Some(tree) = holder.get_tree_or_null()
             && let Some(mut script) = script(CACHE)
         {
             script.call("free_at_exit", &vslice![tree, store]);

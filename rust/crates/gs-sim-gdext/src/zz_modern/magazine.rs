@@ -54,12 +54,11 @@ pub(super) fn drop(
         )
     };
     let fall = GSSimModernFlight::fall(mag.clone().upcast(), from, velocity, pull, rest);
-    if let Some(mut tween) = mag.create_tween() {
-        tween.tween_method(&fall, &0.0.to_variant(), &1.2.to_variant(), 1.2);
-        tween
-            .parallel()
-            .tween_property(&mag, "rotation", &turn.to_variant(), time);
-    }
+    let mut tween = mag.create_tween();
+    tween.tween_method(&fall, &0.0.to_variant(), &1.2.to_variant(), 1.2);
+    tween
+        .parallel()
+        .tween_property(&mag, "rotation", &turn.to_variant(), time);
     effects::expire(mag.upcast_ref(), if local { 1.2 } else { 8. });
     Some(mag.upcast())
 }
@@ -78,9 +77,8 @@ pub(super) fn insert(
     mag.set_name("InsertMag");
     holder.add_child(&mag);
     mag.set_position(well + Vector3::DOWN * rise as f32);
-    if let Some(mut tween) = mag.create_tween() {
-        tween.tween_property(&mag, "position", &well.to_variant(), 0.3);
-    }
+    let mut tween = mag.create_tween();
+    tween.tween_property(&mag, "position", &well.to_variant(), 0.3);
     effects::expire(mag.upcast_ref(), 0.3);
     Some(mag.upcast())
 }

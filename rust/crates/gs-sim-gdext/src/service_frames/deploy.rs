@@ -110,8 +110,8 @@ fn scan(host: &mut Obj) {
         .clone()
         .try_cast::<Node>()
         .ok()
-        .and_then(|node| node.get_tree())
-        .and_then(|tree| tree.get_root())
+        .and_then(|node| node.get_tree_or_null())
+        .and_then(|tree| crate::tree_root::of(&tree))
     else {
         return;
     };

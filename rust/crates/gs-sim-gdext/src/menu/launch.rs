@@ -52,7 +52,7 @@ impl INode for GSSimNativeHostNode {
         let age = Time::singleton().get_unix_time_from_system()
             - FileAccess::get_modified_time(&beat) as f64;
         if age > 30.0
-            && let Some(mut tree) = node.get_tree()
+            && let Some(mut tree) = node.get_tree_or_null()
         {
             godot_print!("The hosting game stopped answering; the server is stopping.");
             tree.quit();
@@ -78,7 +78,7 @@ impl ICanvasLayer for GSSimNativeCoverNode {
         if flag(&cover, "_held") {
             return;
         }
-        let Some(scene) = layer.get_tree().and_then(|tree| tree.get_current_scene()) else {
+        let Some(scene) = layer.get_tree_or_null().and_then(|tree| tree.get_current_scene()) else {
             return;
         };
         if scene.to_variant() == cover.get("_from") || !scene.is_node_ready() {

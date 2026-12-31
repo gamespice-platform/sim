@@ -194,7 +194,7 @@ pub(super) fn trail(stock: bool, owner: &mut Gd<Node3D>, at: Vector3) {
     }
     #[cfg(feature = "npc_limbs")]
     {
-        if let Some(tree) = owner.get_tree() {
+        if let Some(tree) = owner.get_tree_or_null() {
             crate::npc_limbs::gibs::wounds::pool(tree, at, 0.2);
         }
     }
@@ -224,7 +224,7 @@ pub(super) fn trail(stock: bool, owner: &mut Gd<Node3D>, at: Vector3) {
         let mut tree = owner.get_tree();
         let Some(mut parent) = tree
             .get_current_scene()
-            .or_else(|| tree.get_root().map(|root| root.upcast()))
+            .or_else(|| crate::tree_root::of(&tree).map(|root| root.upcast()))
         else {
             return;
         };

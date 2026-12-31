@@ -203,7 +203,7 @@ pub(crate) fn weapon(hud: &Obj, rig: Option<Obj>, capitalize: bool) {
 }
 
 pub(crate) fn covered_rect(hud: &Gd<Control>) -> Rect2 {
-    let Some(tree) = hud.get_tree() else {
+    let Some(tree) = hud.get_tree_or_null() else {
         return Rect2::default();
     };
     if !tree.has_group("gs_hud_cover") {

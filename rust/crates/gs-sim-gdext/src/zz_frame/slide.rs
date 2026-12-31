@@ -57,13 +57,11 @@ impl GSSimZzSlideView {
             watch.kill()
         }
         if let Some(mut gun) = model.filter(|_| sliding) {
-            if let Some(mut watch) = gun.create_tween() {
-                watch.set_loops();
-                if let Some(mut callback) = watch.tween_callback(&self.to_gd().callable("check")) {
-                    callback.set_delay(0.2);
-                }
-                self.watch = Some(watch);
-            }
+            let mut watch = gun.create_tween();
+            watch.set_loops();
+            let mut callback = watch.tween_callback(&self.to_gd().callable("check"));
+            callback.set_delay(0.2);
+            self.watch = Some(watch);
         }
     }
 
@@ -83,12 +81,10 @@ impl GSSimZzSlideView {
         let Some(mut gun) = model.filter(|_| self.sliding) else {
             return;
         };
-        if let Some(mut tween) = gun.create_tween() {
-            let apply = self.to_gd().callable("apply").bind(&vslice![gun]);
-            if let Some(mut callback) = tween.tween_callback(&apply) {
-                callback.set_delay(0.05);
-            }
-        }
+        let mut tween = gun.create_tween();
+        let apply = self.to_gd().callable("apply").bind(&vslice![gun]);
+        let mut callback = tween.tween_callback(&apply);
+        callback.set_delay(0.05);
     }
 
     #[func]
@@ -104,9 +100,7 @@ impl GSSimZzSlideView {
         if let Some(mut old) = self.tween.take() {
             old.kill()
         }
-        let Some(mut tween) = gun.create_tween() else {
-            return;
-        };
+        let mut tween = gun.create_tween();
         tween.set_parallel();
         tween.set_trans(TransitionType::SINE);
         let (position, rotation, seconds) = if on {

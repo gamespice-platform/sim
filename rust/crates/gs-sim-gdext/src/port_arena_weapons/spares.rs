@@ -74,7 +74,7 @@ fn free_at_quit(shelf: &mut Shelf) {
     let tree = Engine::singleton()
         .get_main_loop()
         .and_then(|tree| tree.try_cast::<SceneTree>().ok());
-    let Some(mut root) = tree.and_then(|tree| tree.get_root()) else {
+    let Some(mut root) = tree.and_then(|tree| crate::tree_root::of(&tree)) else {
         return;
     };
     shelf.set("_hooked", &true.to_variant());

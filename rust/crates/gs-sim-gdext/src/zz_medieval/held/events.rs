@@ -88,7 +88,7 @@ pub(super) fn loosed(mut view: Gd<Node3D>, charge: f64) {
         .get("flight_parent")
         .try_to::<Gd<Node>>()
         .ok()
-        .or_else(|| view.get_tree()?.get_current_scene())
+        .or_else(|| view.get_tree_or_null()?.get_current_scene())
     else {
         return;
     };

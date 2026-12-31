@@ -33,7 +33,7 @@ fn wake(script: &mut Gd<Script>) -> Option<()> {
             .get_main_loop()?
             .try_cast::<SceneTree>()
             .ok()?;
-        let mut root = tree.get_root()?;
+        let mut root = crate::tree_root::of(&tree)?;
         root.call_deferred("add_child", vslice![made]);
         script.set("_worker", &made.to_variant());
         worker = Some(made);

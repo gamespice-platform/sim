@@ -35,7 +35,7 @@ fn modal(panel: &mut Panel) -> bool {
     if STACK.own(panel) & 2 != 0 {
         return panel.call("_pointer_modal_open", &[]).booleanize();
     }
-    let Some(tree) = panel.get_tree() else {
+    let Some(tree) = panel.get_tree_or_null() else {
         return false;
     };
     crate::input_gates::modal(&tree)

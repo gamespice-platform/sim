@@ -138,7 +138,7 @@ pub(super) fn fade_parts(view: &mut Gd<Node3D>, limb: &StringName, joint: Vector
     if !joint.is_finite() || view.get("_material").is_nil() {
         return;
     }
-    let Some(tree) = view.get_tree() else { return };
+    let Some(tree) = view.get_tree_or_null() else { return };
     let wanted = StringName::from(format!("Gib_{limb}").as_str());
     let nearest = tree
         .get_nodes_in_group("gs_npc_gibs")

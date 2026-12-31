@@ -87,7 +87,7 @@ impl INode for GSSimFcProcessSpans {
     fn enter_tree(&mut self) {
         let node = self.to_gd();
         self.cost = obj(node.upcast_ref(), "_cost");
-        let Some(mut tree) = node.get_tree() else {
+        let Some(mut tree) = node.get_tree_or_null() else {
             return;
         };
         tree.connect("process_frame", &node.callable("_on_process_frame"));
@@ -96,7 +96,7 @@ impl INode for GSSimFcProcessSpans {
 
     fn exit_tree(&mut self) {
         let node = self.to_gd();
-        if let Some(mut tree) = node.get_tree() {
+        if let Some(mut tree) = node.get_tree_or_null() {
             tree.disconnect("process_frame", &node.callable("_on_process_frame"));
             if self.connected {
                 tree.disconnect("process_frame", &node.callable("_on_process_frame_late"));
@@ -117,7 +117,7 @@ impl INode for GSSimFcProcessSpans {
         };
         let at = now();
         if !self.connected
-            && let Some(mut tree) = node.get_tree()
+            && let Some(mut tree) = node.get_tree_or_null()
         {
             tree.connect("process_frame", &node.callable("_on_process_frame_late"));
             self.connected = true;
@@ -247,9 +247,8 @@ impl GSSimFcProcessSpans {
             return;
         }
         node.call_deferred("_tail_msgq", &[]);
-        if let Some(mut tree) = node.get_tree()
-            && let Some(mut timer) = tree.create_timer(0.0)
-        {
+        if let Some(mut tree) = node.get_tree_or_null() {
+            let mut timer = tree.create_timer(0.0);
             timer.connect("timeout", &node.callable("_tail_timers"));
         }
     }

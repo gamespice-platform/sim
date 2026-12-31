@@ -184,7 +184,7 @@ fn tick(preview: &mut Preview, callback: &Callable) {
     if !queue.is_empty() {
         return;
     }
-    if let Some(mut tree) = preview.get_tree()
+    if let Some(mut tree) = preview.get_tree_or_null()
         && tree.is_connected("process_frame", callback)
     {
         tree.disconnect("process_frame", callback);
@@ -225,7 +225,7 @@ impl GSSimRigHooks {
             return;
         }
         let callback = this.callable("aw_preview_tick").bindv(&varray![&preview]);
-        if let Some(mut tree) = preview.get_tree()
+        if let Some(mut tree) = preview.get_tree_or_null()
             && !tree.is_connected("process_frame", &callback)
         {
             tree.connect("process_frame", &callback);

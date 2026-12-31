@@ -55,9 +55,7 @@ fn tracer(game: &Obj, from: Vector3, to: Vector3, hit: bool) {
     line.look_at_from_position_ex((from + to) * 0.5, to)
         .up(up)
         .done();
-    let Some(mut fade) = line.create_tween() else {
-        return;
-    };
+    let mut fade = line.create_tween();
     fade.tween_property(&material, "albedo_color:a", &0.0.to_variant(), FADE);
     fade.tween_callback(&line.callable("queue_free"));
 }
