@@ -90,7 +90,6 @@ names!(Keys {
     tree,
     tree_walker = "_tree_walker",
     walk = "_walk",
-    walked_tree = "_tree",
     is_enemy = "_is_enemy",
     holds_attack_slot,
     in_danger,
@@ -135,7 +134,7 @@ static BRAIN: Stock = Stock::new(
 );
 
 static SCHED: Stock = Stock::new("gs_npc_ai_scheduler.gd", &["admit", "finish"]);
-static WALKER: Stock = Stock::new("gs_npc_ai_tree_walker.gd", &["tick"]);
+pub(super) static WALKER: Stock = Stock::new("gs_npc_ai_tree_walker.gd", &["tick", "release"]);
 static MACHINE: Stock = Stock::new("gs_npc_ai_machine.gd", &["tick"]);
 static NPCS: Stock = Stock::new("gs_npc_instance.gd", &["health_fraction"]);
 
@@ -196,6 +195,7 @@ fn run_with(k: &Keys, b: &Gd<Object>, delta: f64) {
     }
     motion::stop_cruise(b);
     advance(k, &mut context, delta);
+    let now: f64 = read(&context, &k.now);
 
     let own = BRAIN.own(b);
     refresh_character(k, b, own);
@@ -370,14 +370,11 @@ fn walk(k: &Keys, b: &Gd<Object>, tree: &Gd<Object>, context: &Gd<Object>) -> i6
     let Some(mut walker) = held::<Object>(b, &k.tree_walker) else {
         return 0;
     };
-    if WALKER.own(&walker) == 0
-        && held::<Object>(&walker, &k.walked_tree).as_ref() == Some(tree)
+    if WALKER.own(&walker) & 1 == 0
         && let Some(native) = held::<GSSimNpcAiTree>(&walker, &k.walk)
+        && let Ok(tree) = tree.clone().try_cast::<RefCounted>()
     {
-        let status = native.bind().tick(context.to_variant());
-        if status >= 0 {
-            return status;
-        }
+        return native.bind().run(tree, context.to_variant());
     }
     walker
         .call(&k.tick, &[tree.to_variant(), context.to_variant()])

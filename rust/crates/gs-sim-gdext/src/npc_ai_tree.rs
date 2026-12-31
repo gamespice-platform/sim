@@ -9,6 +9,7 @@
 //! [`GSSimNpcAiTree::hand_over`], which a script `tick` or `abort` of a planned node calls first; the walk then reads
 //! all three back before it goes on. Every method takes `&self`, so a callable may call back in during a walk.
 
+mod plan;
 mod rules;
 
 use std::cell::{Cell, RefCell};
@@ -280,6 +281,11 @@ fn alone(node: Gd<RefCounted>, kind: i32) -> Plan {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNpcAiTree {
+    base: Base<RefCounted>,
+    /// The last tree run, planned or not.
+    root: RefCell<Option<Gd<RefCounted>>>,
+    /// The nodes that carry this walk's id.
+    claimed: RefCell<Vec<Gd<RefCounted>>>,
     plan: RefCell<Option<Rc<Plan>>>,
     /// A callable, a child or `reactive` was changed on a script node: plan again before the next tick.
     stale: Cell<bool>,
@@ -291,11 +297,21 @@ impl GSSimNpcAiTree {
     fn current(&self) -> Option<Rc<Plan>> {
         self.plan.borrow().clone()
     }
+
+    /// Whether the plan no longer matches its script nodes.
+    fn outdated(&self, plan: &Plan) -> bool {
+        self.stale.get()
+            || plan.tree.nodes.iter().zip(&plan.bound).any(|(step, b)| {
+                b.children
+                    .as_ref()
+                    .is_some_and(|c| c.len() != step.kids.len())
+            })
+    }
 }
 
 #[godot_api]
 impl GSSimNpcAiTree {
-    /// A node kind of [method load].
+    /// A node kind, as `GSNpcAiNode.Kind` has it.
     #[constant]
     const SELECTOR: i32 = 0;
     #[constant]
@@ -311,7 +327,7 @@ impl GSSimNpcAiTree {
     #[constant]
     const NATIVE: i32 = 19;
 
-    /// The stock `_tick` of one script node, a [param kind] of [method load], with its children ticked in script. For a
+    /// The stock `_tick` of one script node, a [param kind] of `GSNpcAiNode.Kind`, with its children ticked in script. For a
     /// class that calls it from a `_tick` of its own; the caller's `tick` keeps `is_running` and `last_status`.
     #[func]
     fn step(&self, node: Gd<RefCounted>, kind: i32, ctx: Variant) -> i64 {
@@ -341,55 +357,33 @@ impl GSSimNpcAiTree {
         rules::enter(&walk, &plan.tree, 0);
     }
 
-    /// Plans a tree: its nodes, the root first and every parent before its children in their order, each one's kind
-    /// and the index of its parent (-1 for the root). The state the nodes are in is taken over. False, and no plan,
-    /// for lists that do not fit together.
+    /// The script of every stock node class, at the index of its kind in `GSNpcAiNode.Kind`; null for `OPAQUE`.
     #[func]
-    fn load(&self, nodes: AnyArray, kinds: PackedInt32Array, parents: PackedInt32Array) -> bool {
-        crate::calls::hit("GSSimNpcAiTree.load");
-        self.plan.replace(None);
-        self.stale.set(false);
-        if nodes.is_empty() || nodes.len() != kinds.len() || nodes.len() != parents.len() {
-            return false;
-        }
-        let mut tree = Tree::default();
-        let mut bound = Vec::with_capacity(nodes.len());
-        for at in 0..nodes.len() {
-            let Ok(node) = nodes.at(at).try_to::<Gd<RefCounted>>() else {
-                return false;
-            };
-            let parent = parents.as_slice()[at];
-            if at > 0 {
-                match usize::try_from(parent) {
-                    Ok(parent) if parent < at => tree.nodes[parent].kids.push(at),
-                    _ => return false,
-                }
-            }
-            let (step, held) = Bound::new(node, kinds.as_slice()[at]);
-            tree.nodes.push(step);
-            bound.push(held);
-        }
-        let plan = Plan::new(tree, bound);
-        self.plan.replace(Some(Rc::new(plan)));
-        true
+    fn stock(&self, classes: AnyArray) {
+        plan::set_stock(&classes);
     }
 
-    /// `GSNpcAiNode.tick` of the root with [param ctx]. -1, and nothing run, when there is no plan or it is out of
-    /// date: [method load] again.
+    /// `GSNpcAiNode.tick` of [param root] with [param ctx]. A tree not seen last time is planned first, and one that was
+    /// changed is planned again. One that cannot be planned (a root of a game's own, a node in two places or one another
+    /// walk has) runs whole in script.
     #[func]
-    pub(crate) fn tick(&self, ctx: Variant) -> i64 {
-        crate::calls::hit("GSSimNpcAiTree.tick");
-        let Some(plan) = self.current() else {
-            return -1;
-        };
-        let grown = plan.tree.nodes.iter().zip(&plan.bound).any(|(step, b)| {
-            b.children
-                .as_ref()
-                .is_some_and(|c| c.len() != step.kids.len())
-        });
-        if self.stale.get() || grown {
-            return -1;
+    pub(crate) fn run(&self, root: Gd<RefCounted>, ctx: Variant) -> i64 {
+        crate::calls::hit("GSSimNpcAiTree.run");
+        let known = self.root.borrow().as_ref() == Some(&root);
+        if !known {
+            self.release();
+            self.root.replace(Some(root.clone()));
+            self.adopt(&root);
         }
+        let mut plan = self.current();
+        if plan.as_ref().is_some_and(|p| self.outdated(p)) {
+            self.adopt(&root);
+            plan = self.current();
+        }
+        let Some(plan) = plan else {
+            let mut root = root;
+            return status_of(&root.call("tick", &[ctx])) as i64;
+        };
         if plan.dirty.get() {
             plan.pull();
         }
@@ -410,6 +404,20 @@ impl GSSimNpcAiTree {
         status as i64
     }
 
+    /// Whether the last tree run is walked here.
+    #[func]
+    fn is_walking(&self) -> bool {
+        self.plan.borrow().is_some()
+    }
+
+    /// Gives the tree back to script with its state, and forgets it.
+    #[func]
+    pub(crate) fn release(&self) {
+        crate::calls::hit("GSSimNpcAiTree.release");
+        self.let_go();
+        self.root.replace(None);
+    }
+
     /// Script is about to tick or abort a planned node itself: gives it the whole state, and the walk reads it back.
     #[func]
     fn hand_over(&self) {
@@ -420,19 +428,11 @@ impl GSSimNpcAiTree {
         }
     }
 
-    /// Something [method load] read from a script node has changed.
+    /// Something planned from a script node has changed.
     #[func]
     fn touch(&self) {
         crate::calls::hit("GSSimNpcAiTree.touch");
         self.stale.set(true);
-    }
-
-    /// Hands the state over and lets go of every node.
-    #[func]
-    fn clear(&self) {
-        crate::calls::hit("GSSimNpcAiTree.clear");
-        self.hand_over();
-        self.plan.replace(None);
     }
 
     /// Ticks walked here and calls made into script since the last call of this, then counted from zero.

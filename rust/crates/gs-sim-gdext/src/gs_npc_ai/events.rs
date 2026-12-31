@@ -135,7 +135,14 @@ fn unbound_ai(brain: &mut Obj) {
     }
     brain.set("context", &Variant::nil());
     if let Some(mut walker) = obj(brain, "_tree_walker") {
-        walker.call("release", &[]);
+        let native = obj(&walker, "_walk")
+            .and_then(|w| w.try_cast::<crate::npc_ai_tree::GSSimNpcAiTree>().ok());
+        match native.filter(|_| super::think::WALKER.own(&walker) & 2 == 0) {
+            Some(native) => native.bind().release(),
+            None => {
+                walker.call("release", &[]);
+            }
+        }
     }
     for field in [
         "tree",
