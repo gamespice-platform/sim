@@ -389,7 +389,12 @@ fn unstick(z: &Z, toward: Vector3) {
         return;
     };
     let wish = z.wish();
-    if wish.length() < 1.0 || !body.call(&k.is_on_floor, &[]).booleanize() {
+    if wish.length() < 1.0
+        || !body
+            .clone()
+            .try_cast::<godot::classes::CharacterBody3D>()
+            .is_ok_and(|body| body.is_on_floor())
+    {
         z.put(&k.stuck_at, Vector3::INF);
         return;
     }
@@ -425,7 +430,16 @@ fn unstick(z: &Z, toward: Vector3) {
     z.note_unstick(&format!("hop {hops}"));
     let leap =
         forward.try_normalized().unwrap_or(Vector3::ZERO) * 3.0 + Vector3::new(0.0, 7.0, 0.0);
-    body.call(&k.leap, &[leap.to_variant()]);
+    static BODY: crate::stock::Stock = crate::stock::Stock::new("zz_zombie_body.gd", &["leap"]);
+    if BODY.own(&body) != 0 {
+        body.call(&k.leap, vslice![leap]);
+    } else {
+        body.set("climb_top", &f64::NEG_INFINITY.to_variant());
+        body.set("ticks_since_leap", &0i64.to_variant());
+        body.set("flying", &true.to_variant());
+        body.set("velocity", &leap.to_variant());
+        body.set("wish", &Vector3::ZERO.to_variant());
+    }
     z.anim(anim::LEAP);
 }
 

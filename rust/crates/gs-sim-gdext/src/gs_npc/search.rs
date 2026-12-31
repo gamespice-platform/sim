@@ -394,7 +394,7 @@ pub struct GSSimNavPathQuery {
     partial: bool,
 }
 
-pub(super) fn single(
+pub(crate) fn single(
     nav: &mut Obj,
     from: Vector3,
     to: Vector3,

@@ -326,6 +326,83 @@ pub struct GSSimNetMessage {
 #[godot_api]
 impl GSSimNetMessage {
     #[func(gd_self)]
+    fn type_name(this: Gd<Self>) -> StringName {
+        let mut message = this.upcast::<Object>();
+        if let Some(name) = crate::net_packets::stock_name(&message) {
+            return name.to();
+        }
+        message.call("_type_name", &[]).try_to().unwrap_or_default()
+    }
+    #[func(gd_self)]
+    fn _type_name(this: Gd<Self>) -> StringName {
+        crate::net_packets::stock_name(&this.upcast())
+            .and_then(|v| v.try_to().ok())
+            .unwrap_or_default()
+    }
+    #[func(gd_self)]
+    fn _validate(this: Gd<Self>) -> Variant {
+        let message = this.upcast::<Object>();
+        let Some(mut result) = crate::game_frame::obj(&message, "_message_result") else {
+            return Variant::nil();
+        };
+        if let Some(valid) = validate(&message, &mut result) {
+            return valid;
+        }
+        success(&mut result, &true.to_variant())
+    }
+    #[func(gd_self)]
+    fn validate(this: Gd<Self>) -> Variant {
+        let mut message = this.upcast::<Object>();
+        if let Some(mut result) = crate::game_frame::obj(&message, "_message_result")
+            && let Some(valid) = validate(&message, &mut result)
+        {
+            return valid;
+        }
+        message.call("_validate", &[])
+    }
+    #[func(gd_self)]
+    fn write(this: Gd<Self>, mut writer: Gd<GSSimNetWriter>) {
+        let mut message = this.upcast::<Object>();
+        if let Some((_, _, width)) = crate::net_packets::arena(&message, 4) {
+            crate::net_packets::write_arena(&message, &mut writer.bind_mut(), width);
+        } else if !write(&message, &mut writer.bind_mut().bits, false) {
+            message.call("_write", vslice![writer]);
+        }
+    }
+    #[func(gd_self)]
+    fn read(this: Gd<Self>, mut reader: Gd<GSSimNetReader>) {
+        let mut message = this.upcast::<Object>();
+        let done = reader.bind_mut().cursor(|r| {
+            if let Some((_, limit, width)) = crate::net_packets::arena(&message, 16) {
+                crate::net_packets::read_arena(&mut message, r, limit, width);
+                true
+            } else {
+                read(&mut message, r, false)
+            }
+        });
+        if !done {
+            message.call("_read", vslice![reader]);
+        }
+    }
+    #[func(gd_self)]
+    fn to_bytes(this: Gd<Self>) -> PackedByteArray {
+        let mut message = this.upcast::<Object>();
+        let mut writer = GSSimNetWriter::new_gd();
+        if let Some((_, _, width)) = crate::net_packets::arena(&message, 4) {
+            crate::net_packets::write_arena(&message, &mut writer.bind_mut(), width);
+        } else if !write(&message, &mut writer.bind_mut().bits, false) {
+            let Some(mut factory) = crate::game_frame::obj(&message, "_message_writer") else {
+                return PackedByteArray::new();
+            };
+            let Ok(mut body) = factory.call("new", &[]).try_to::<Obj>() else {
+                return PackedByteArray::new();
+            };
+            message.call("_write", vslice![body]);
+            return crate::net_say::to_bytes(&mut body);
+        }
+        PackedByteArray::from(writer.bind().bits.bytes.as_slice())
+    }
+    #[func(gd_self)]
     fn _write(this: Gd<Self>, mut writer: Gd<GSSimNetWriter>) {
         let message = this.upcast::<Object>();
         if let Some((_, _, width)) = crate::net_packets::arena(&message, 4) {

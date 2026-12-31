@@ -69,12 +69,22 @@ pub(super) fn decide(z: &Z, act: Option<Act>, delta: f64) {
         }
         return;
     }
-    let health: f64 = z
-        .npc
-        .clone()
-        .call(&k.health_fraction, &[])
-        .try_to_relaxed()
-        .unwrap_or(1.0);
+    static INSTANCE: Stock = Stock::new("gs_npc_instance.gd", &["health_fraction"]);
+    let health = if INSTANCE.own(&z.npc) != 0 {
+        z.npc
+            .clone()
+            .call(&k.health_fraction, &[])
+            .try_to_relaxed()
+            .unwrap_or(1.)
+    } else {
+        let max = crate::game_frame::obj(&z.npc, "def")
+            .map_or(0., |d| crate::game_frame::num(&d, "max_health"));
+        if max > 0. {
+            (crate::game_frame::num(&z.npc, "health") / max).clamp(0., 1.)
+        } else {
+            0.
+        }
+    };
     if health < RETREAT_HEALTH
         && health < z.get::<f64>(&k.retreated_at_health) - 0.05
         && z.state() != "claw"
@@ -329,7 +339,22 @@ fn find_spot(z: &Z, at: Vector3, near: f64, far: f64, need_line: bool) -> Option
             .try_to::<Gd<Object>>()
             .ok()?;
     let points = data.get("points").try_to::<PackedVector3Array>().ok()?;
-    let within = data.call("points_within", &[at.to_variant(), far.to_variant()]);
+    static DATA: Stock = Stock::new("gs_npc_nav_data.gd", &["points_within", "_ensure_index"]);
+    #[cfg(feature = "navbuild")]
+    let native = if DATA.extends(&data) && DATA.own(&data) == 0 {
+        crate::navpoints::ensure(&mut data);
+        let table = data
+            .get("_native_points")
+            .try_to::<Gd<crate::navpoints::GSSimNavPoints>>()
+            .ok()?;
+        let values = table.bind().ranked(at, far.min(1e9));
+        Some(values.to_variant())
+    } else {
+        None
+    };
+    #[cfg(not(feature = "navbuild"))]
+    let native: Option<Variant> = None;
+    let within = native.unwrap_or_else(|| data.call("points_within", vslice![at, far]));
     let within: Vec<i64> = within
         .try_to::<PackedInt32Array>()
         .map(|found| {

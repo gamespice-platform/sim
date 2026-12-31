@@ -224,7 +224,12 @@ pub(crate) fn encode_body(
         }
     }
     let body = writer_type.call("new", &[]).try_to::<Gd<Object>>().ok()?;
-    message.clone().call("write", &[body.to_variant()]);
+    static MESSAGE: Stock = Stock::new("gs_net_message.gd", &["write"]);
+    if MESSAGE.extends(message) && MESSAGE.own(message) == 0 {
+        message.clone().call("_write", vslice![body]);
+    } else {
+        message.clone().call("write", vslice![body]);
+    }
     Some(body)
 }
 
@@ -771,7 +776,12 @@ impl GSSimNetPackets {
             let Some(body) = body_reader(&registry, &body, bits) else {
                 return fail(&mut result, &parse, "No reader for the message.");
             };
-            obj.call("read", &[body.to_variant()]);
+            static MESSAGE: Stock = Stock::new("gs_net_message.gd", &["read"]);
+            if MESSAGE.extends(&obj) && MESSAGE.own(&obj) == 0 {
+                obj.call("_read", vslice![body]);
+            } else {
+                obj.call("read", vslice![body]);
+            }
         }
         // A short body may come from an older sender. Validate the message as it stands.
         if arena(&obj, 192).is_some() {
@@ -784,8 +794,17 @@ impl GSSimNetPackets {
                 );
             }
         } else {
-            let valid = crate::gs_net::game_wire::validate(&obj, &mut result)
-                .unwrap_or_else(|| obj.call("validate", &[]));
+            static MESSAGE: Stock = Stock::new("gs_net_message.gd", &["_validate", "validate"]);
+            let valid =
+                crate::gs_net::game_wire::validate(&obj, &mut result).unwrap_or_else(|| {
+                    if MESSAGE.extends(&obj) && MESSAGE.own(&obj) == 0 {
+                        success(&mut result, &true.to_variant())
+                    } else if MESSAGE.own(&obj) & 2 == 0 {
+                        obj.call("_validate", &[])
+                    } else {
+                        obj.call("validate", &[])
+                    }
+                });
             if !field(&valid, "ok").booleanize() {
                 let said = format!("Message '{kind}' failed validation.");
                 return valid.call("wrap", &[said.to_variant()]);

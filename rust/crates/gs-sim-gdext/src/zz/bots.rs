@@ -3,6 +3,7 @@
 //! One call runs the whole team: the roster is read once, every decision, walk and shot is worked out here,
 //! and each command is written back once. The scripts keep the memory, the personas and the override hooks.
 
+pub(super) mod paths;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Engine, Script};
 use godot::obj::Singleton;
@@ -292,9 +293,9 @@ impl Drive {
 
     /// How many infected the wave has left, 0 without a horde.
     fn infected_left(&self) -> i64 {
-        self.horde.clone().map_or(0, |mut horde| {
-            number(&horde.call("infected_left", &[])).unwrap_or(0.0) as i64
-        })
+        self.horde
+            .clone()
+            .map_or(0, |mut horde| paths::remaining(&mut horde))
     }
 
     /// With infected left and nothing in sight, acts by the persona's mix: hunt the rest, loot, hold a
@@ -314,7 +315,7 @@ impl Drive {
             };
             let roll = rng.call("randf", &[]);
             let last = StringName::from(behave.as_str());
-            let pick = persona.call("pick", &[roll, last.to_variant()]);
+            let pick = paths::pick(&mut persona, roll.to(), &last).to_variant();
             let span = [
                 self.conf("bot_behave_min").to_variant(),
                 self.conf("bot_behave_max").to_variant(),
@@ -330,7 +331,7 @@ impl Drive {
                 pick,
                 left.to_variant(),
             ];
-            self.ask("_log_behaviour", &with);
+            paths::log(&mut self.owner, &with);
         }
         if self.behave(&behave, bot) {
             return true;
@@ -372,7 +373,7 @@ impl Drive {
         let mut npc = bot.memory.get("hunt_target").and_then(object).filter(alive);
         if npc.is_none() || self.now >= bot.time("hunt_until", 0.0) {
             let found = self.horde.clone().map_or(Variant::nil(), |mut horde| {
-                horde.call("nearest_zombie", &[bot.feet.to_variant()])
+                paths::nearest(&mut horde, bot.feet)
             });
             bot.note("hunt_target", found.clone());
             bot.note("hunt_until", self.now + 1.5);
@@ -528,10 +529,9 @@ impl Drive {
                 .horde
                 .as_ref()
                 .and_then(|horde| object(horde.get("notes")))
-            && notes.call("is_ready", &[]).booleanize()
         {
             let seat = self.seat(bot) as i64;
-            let at = read_point(notes.call("hold_for", &[seat.to_variant()]));
+            let at = paths::hold(&mut notes, seat);
             if at != FAR {
                 return at;
             }
@@ -579,8 +579,8 @@ impl Drive {
             return false;
         }
         let around = self.barricade_box(&id);
-        let mendable = self.game.call("barricade_to_mend", &[bot.who.to_variant()]);
-        if number(&mendable) == Some(best as f64) {
+        let mendable = paths::mend(&mut self.game, &bot.who, bot.eye);
+        if mendable == best {
             bot.aim(around.center());
             // Held through a mend, let go for a tick between: a mend starts on the press, and a key held
             // from the last one is no press.
@@ -630,10 +630,7 @@ impl Drive {
         if let Some(found) = self.kept.boxes.get(id) {
             return *found;
         }
-        let found = self
-            .ask("_barricade_box", &[id.to_variant()])
-            .try_to::<Aabb>()
-            .unwrap_or_default();
+        let found = paths::bounds(&mut self.owner, &self.game, id);
         self.kept.boxes.insert(id.to_owned(), found);
         found
     }
@@ -711,7 +708,26 @@ impl Drive {
             .as_ref()
             .and_then(|horde| object(horde.get("director")))
             .and_then(|director| object(director.get("flow")))
-            .filter(|flow| flow.clone().call("has_route", &[]).booleanize());
+            .filter(|flow| {
+                static FLOW: crate::stock::Stock =
+                    crate::stock::Stock::new("gs_npc_director_flow.gd", &["has_route"]);
+                if FLOW.extends(flow) && FLOW.own(flow) == 0 {
+                    return flow.get("points").to::<PackedVector3Array>().len() >= 2;
+                }
+                flow.clone().call("has_route", &[]).booleanize()
+            });
+        #[cfg(feature = "npc_director")]
+        let along = flow
+            .as_ref()
+            .filter(|flow| {
+                static FLOW: crate::stock::Stock =
+                    crate::stock::Stock::new("gs_npc_director_flow.gd", &["flow_of"]);
+                FLOW.extends(*flow) && FLOW.own(*flow) == 0
+            })
+            .map(|flow| {
+                let points = self.rows.iter().map(|row| row.feet).collect::<Vec<_>>();
+                crate::npc_director::route_flow(&flow.get("points").to(), &points)
+            });
         let humans = self.rows.iter().any(|row| row.standing && !row.bot);
         let mut best = None;
         let mut furthest = f64::NEG_INFINITY;
@@ -719,12 +735,16 @@ impl Drive {
             if !row.standing || (humans && row.bot) {
                 continue;
             }
-            let along = match &mut flow {
+            #[cfg(feature = "npc_director")]
+            let native = along.as_ref().and_then(|values| values.get(index));
+            #[cfg(not(feature = "npc_director"))]
+            let native: Option<f64> = None;
+            let along = native.unwrap_or_else(|| match &mut flow {
                 Some(flow) => {
                     number(&flow.call("flow_of", &[row.feet.to_variant()])).unwrap_or(0.0)
                 }
                 None => -gap(row.feet, bot.feet),
-            };
+            });
             if best.is_none() || along > furthest {
                 best = Some(index);
                 furthest = along;

@@ -77,7 +77,7 @@ impl GSSimNavPoints {
     /// Every point `nearest_point_where` could answer, nearest first, ties by the lower index: the first one
     /// the predicate accepts is its answer. Empty with none built.
     #[func]
-    fn ranked(&self, p: Vector3, limit: f64) -> PackedInt32Array {
+    pub(crate) fn ranked(&self, p: Vector3, limit: f64) -> PackedInt32Array {
         crate::calls::hit("GSSimNavPoints.ranked");
         let Some(index) = self.index.as_ref() else {
             return PackedInt32Array::new();

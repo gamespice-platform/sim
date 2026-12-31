@@ -100,8 +100,7 @@ impl Drive {
         if crate::zz_asks::count_of(&spawner, SLEEPER) == 0 {
             return None;
         }
-        let near = horde.call("zombies_near", &[bot.feet.to_variant(), QUIET.to_variant()]);
-        let near: godot::builtin::AnyArray = near.try_to().ok()?;
+        let near = crate::zz_asks::zombies_near(horde, bot.feet, f64::from(QUIET));
         near.iter_shared()
             .filter_map(object)
             .find(|npc| {
@@ -116,7 +115,7 @@ impl Drive {
         let owner = &mut self.owner;
         *self
             .nav
-            .get_or_insert_with(|| owner.call("_nav_ready", &[]).booleanize())
+            .get_or_insert_with(|| super::bots::paths::ready(owner))
     }
 
     /// A way over the graph, and whether it ends short of where it was asked to go.
@@ -127,16 +126,7 @@ impl Drive {
         partial: bool,
         horizon: i64,
     ) -> (PackedVector3Array, bool) {
-        let with = [
-            from.to_variant(),
-            to.to_variant(),
-            partial.to_variant(),
-            horizon.to_variant(),
-        ];
-        let found: VarArray = self.ask("_route", &with).try_to().unwrap_or_default();
-        let path = found.get(0).and_then(|path| path.try_to().ok());
-        let short = found.get(1).is_some_and(|short| short.booleanize());
-        (path.unwrap_or_default(), short)
+        super::bots::paths::route(&mut self.owner, from, to, partial, horizon)
     }
 
     /// Whether there is a whole way there; true when there is no graph to ask.
@@ -364,13 +354,14 @@ impl Drive {
         bot.note("hops", hops);
         if hops as f64 > self.conf("bot_hops_before_nudge") {
             let heading = bot.cmd.right() * bot.cmd.walk.x + bot.cmd.forward() * bot.cmd.walk.y;
-            let with = [
-                bot.who.to_variant(),
-                heading.to_variant(),
-                bot.cmd.yaw.to_variant(),
-            ];
             bot.note("hops", 0i64);
-            if self.ask("_nudge", &with).booleanize() {
+            if super::bots::paths::escape(
+                &mut self.owner,
+                &bot.who,
+                heading,
+                bot.cmd.yaw as f64,
+                false,
+            ) {
                 bot.note("nudges", bot.number("nudges", 0) + 1);
             }
         }
@@ -384,12 +375,7 @@ impl Drive {
     }
 
     pub fn relocate(&mut self, bot: &Bot, goal: Vector3) -> bool {
-        let with = [
-            bot.who.to_variant(),
-            goal.to_variant(),
-            bot.cmd.yaw.to_variant(),
-        ];
-        self.ask("_relocate", &with).booleanize()
+        super::bots::paths::escape(&mut self.owner, &bot.who, goal, bot.cmd.yaw as f64, true)
     }
 
     /// Whether a stand-in moves faster than a stroll.

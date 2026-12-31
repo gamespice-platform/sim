@@ -809,3 +809,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 804 | Own replay playback, killcam input, avatar actions, trail emitters and disaster callbacks in Rust. |
 | 805 | Move network admission, ownership and behaviour codec setup into Rust. |
 | 806 | Route objective scoring, flag returns and capture events to native match handlers. |
+| 807 | Move zombie navigation and horde queries, message serialization and validation into Rust. |

@@ -514,7 +514,7 @@ impl GSSimZzHorde {
 
     /// The living zombie nearest [param point] of [param horde], a sleeper still sitting left alone; null with none.
     #[func]
-    fn nearest_zombie(&self, horde: Gd<Object>, point: Vector3) -> Option<Gd<Object>> {
+    pub(crate) fn nearest_zombie(&self, horde: Gd<Object>, point: Vector3) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimZzHorde.nearest_zombie");
         let mut best = None;
         let mut gap = f32::INFINITY;
