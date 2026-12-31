@@ -274,10 +274,25 @@ pub(crate) fn ladders(horde: &Obj) -> Variant {
     let Some(mut mechanics) = mechanics else {
         return Array::<Aabb>::new().to_variant();
     };
+    static MECHANICS: crate::stock::Stock =
+        crate::stock::Stock::new("zz_mechanics.gd", &["ladder_boxes"]);
+    if MECHANICS.own(&mechanics) != 0 {
+        return mechanics.call("ladder_boxes", &[]);
+    }
     if flag(&mechanics, "_ladders_built") || obj(&mechanics, "_ents").is_none() {
         mechanics.get("_ladders")
     } else {
-        mechanics.call("ladder_boxes", &[])
+        mechanics.set("_ladders_built", &true.to_variant());
+        let mut ladders = mechanics.get("_ladders").to::<Array<Aabb>>();
+        if let Some(ents) = obj(&mechanics, "_ents") {
+            for volume in list(&ents, "volumes").iter_shared().filter_map(as_obj) {
+                if volume.get("kind").to_string() == "ladder" {
+                    let boxes = volume.clone().call("brush_boxes", &[]).to::<Array<Aabb>>();
+                    ladders.extend_array(&boxes);
+                }
+            }
+        }
+        ladders.to_variant()
     }
 }
 

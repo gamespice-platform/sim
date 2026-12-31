@@ -16,6 +16,20 @@ use gs_sim_volumes::brushes::{Plane, touches_column};
 use super::hazards::{number, point, put, real, whole};
 use crate::zz_survivor::{is_alive, object, read, stand};
 
+static MECHANICS: crate::stock::Stock = crate::stock::Stock::new(
+    "zz_mechanics.gd",
+    &[
+        "step",
+        "_logic_to",
+        "_fire",
+        "_set_dir",
+        "_occupied",
+        "ladder_boxes",
+        "_swing_away",
+    ],
+);
+static LOGIC: crate::stock::Stock = crate::stock::Stock::new("gs_map_io.gd", &["raise", "_settle"]);
+
 /// Ticks between two looks at who is near an automatic door, and between two looks at the volumes.
 const NEAR_EVERY: i64 = 4;
 const VOLUME_EVERY: i64 = 2;
@@ -602,22 +616,128 @@ fn rate_of(owner: &Gd<Object>) -> f64 {
     number(&owner.get("tick_rate")).unwrap_or(64.0)
 }
 
+pub(crate) fn tick(owner: &mut Gd<Object>, tick: i64) {
+    if !MECHANICS.extends(owner) || MECHANICS.own(owner) & 1 != 0 {
+        owner.call("step", vslice![tick]);
+    } else if let Ok(native) = owner.get("native").try_to::<Gd<GSSimZzMechanics>>() {
+        GSSimZzMechanics::step(native, owner.clone(), tick);
+    }
+}
+
+fn clock(owner: &mut Gd<Object>, tick: i64) {
+    if MECHANICS.own(owner) & 2 != 0 {
+        owner.call("_logic_to", vslice![tick]);
+        return;
+    }
+    let Some(mut io) = object(owner.get("_logic")) else {
+        return;
+    };
+    if read::<i64>(owner, "_logic_busy") > 0 {
+        return;
+    }
+    let now = read::<i64>(&io, "now");
+    if !read::<bool>(owner, "_logic_synced") {
+        owner.set("_logic_synced", &true.to_variant());
+        owner.set("_logic_base", &(tick - now).to_variant());
+    }
+    let behind = tick - read::<i64>(owner, "_logic_base") - now;
+    if behind > 0 {
+        #[cfg(feature = "movers")]
+        crate::map_io::advance(&mut io, behind.min(4096));
+        #[cfg(not(feature = "movers"))]
+        io.call("advance", vslice![behind.min(4096)]);
+    }
+}
+
 fn fire(owner: &mut Gd<Object>, entity: i64, output: &str, tick: i64) {
-    owner.call(
-        "_fire",
-        &[entity.to_variant(), output.to_variant(), tick.to_variant()],
-    );
+    if MECHANICS.own(owner) & 4 != 0 {
+        owner.call("_fire", vslice![entity, output, tick]);
+        return;
+    }
+    let Some(mut io) = object(owner.get("_logic")) else {
+        return;
+    };
+    if read::<i64>(owner, "_logic_busy") == 0 {
+        clock(owner, tick)
+    }
+    let actor = owner.get("_activator");
+    #[cfg(feature = "movers")]
+    if LOGIC.extends(&io) && LOGIC.own(&io) == 0 {
+        if !io.get("authoritative").booleanize() {
+            return;
+        }
+        let Some(node) = io
+            .get("_by_index")
+            .to::<VarDictionary>()
+            .get(entity)
+            .and_then(object)
+        else {
+            return;
+        };
+        crate::map_entities::output(&mut io, &node, output, actor, GString::new());
+        crate::map_io::settle(&mut io);
+        return;
+    }
+    io.call("raise", vslice![entity, output, actor]);
 }
 
 fn turn(owner: &mut Gd<Object>, mover: &Mover, dir: i64, tick: i64) {
-    owner.call(
-        "_set_dir",
-        &[mover.live.to_variant(), dir.to_variant(), tick.to_variant()],
-    );
+    if MECHANICS.own(owner) & 8 != 0 {
+        owner.call("_set_dir", vslice![mover.live, dir, tick]);
+        return;
+    }
+    let mut live = mover.live.clone();
+    let fraction = mover.fraction(tick, rate_of(owner));
+    let previous = whole(&live, "dir");
+    if dir > 0
+        && mover.base.is_some()
+        && fraction <= 0.
+        && live
+            .get("mv")
+            .and_then(object)
+            .is_some_and(|mv| read::<i64>(&mv, "open_dir") == 0)
+    {
+        owner.call("_swing_away", vslice![live]);
+    }
+    put(&mut live, "from", fraction.to_variant());
+    put(&mut live, "start", tick.to_variant());
+    put(&mut live, "dir", dir.to_variant());
+    let index = whole(&live, "idx");
+    owner.get("_told").to::<VarDictionary>().set(index, true);
+    owner.emit_signal("state_changed", vslice![index]);
+    if dir > 0 && previous <= 0 {
+        fire(owner, mover.entity, "OnOpen", tick);
+    } else if dir < 0 && previous >= 0 {
+        fire(owner, mover.entity, "OnClose", tick);
+    }
+}
+
+fn players(game: &Gd<Object>) -> PackedVector3Array {
+    game.get("players")
+        .to::<AnyDictionary>()
+        .values_array()
+        .iter_shared()
+        .filter_map(object)
+        .filter(|player| is_alive(player) && !player.get("watching").booleanize())
+        .filter_map(|player| stand(&player).map(|(feet, _)| feet + Vector3::UP * 0.9))
+        .collect()
+}
+fn points(owner: &Gd<Object>) -> Option<PackedVector3Array> {
+    if let Some(game) = behind(owner, &[("points_fn", "points_for")]) {
+        return Some(players(&game));
+    }
+    callable(owner, "points_fn")?.call(&[]).try_to().ok()
 }
 
 fn occupied(owner: &mut Gd<Object>, zone: Aabb) -> bool {
-    owner.call("_occupied", &[zone.to_variant()]).booleanize()
+    if MECHANICS.own(owner) & 16 != 0 {
+        return owner.call("_occupied", vslice![zone]).booleanize();
+    }
+    if let Some(game) = behind(owner, &[("occupants_fn", "occupants_for")]) {
+        return players(&game).as_slice().iter().any(|at| holds(&zone, *at))
+            || zombies_of(&game).iter().any(|(_, at)| holds(&zone, *at));
+    }
+    callable(owner, "occupants_fn").is_some_and(|ask| ask.call(vslice![zone]).booleanize())
 }
 
 /// Ends a move that has arrived, and closes a door whose wait is over once nobody stands in it.
@@ -744,16 +864,12 @@ impl GSSimZzMechanics {
             let zone = grown(mover.zone, DOOR_PAD);
             let near = match &game {
                 Some(game) if i < built.movers.len() => {
-                    let (survivors, zombies) = stood.get_or_insert_with(|| {
-                        let points = callable(owner, "points_fn").map(|ask| ask.call(&[]));
-                        (
-                            points.and_then(|p| p.try_to().ok()).unwrap_or_default(),
-                            zombies_of(game),
-                        )
-                    });
+                    let (survivors, zombies) =
+                        stood.get_or_insert_with(|| (players(game), zombies_of(game)));
                     let wide = grown(zone, PAD);
                     if survivors.as_slice().iter().any(|at| holds(&wide, *at)) {
-                        occupied(owner, zone)
+                        survivors.as_slice().iter().any(|at| holds(&zone, *at))
+                            || zombies.iter().any(|(_, at)| holds(&zone, *at))
                     } else {
                         more(&this.bind().doors_skipped, 1);
                         zombies.iter().any(|(_, at)| holds(&zone, *at))
@@ -792,10 +908,7 @@ impl GSSimZzMechanics {
         if built.triggers.is_empty() {
             return;
         }
-        let Some(ask) = callable(owner, "points_fn") else {
-            return;
-        };
-        let points: PackedVector3Array = ask.call(&[]).try_to().unwrap_or_default();
+        let Some(points) = points(owner) else { return };
         let points = points.as_slice();
         for trigger in &built.triggers {
             let maybe = trigger.maybe(points);
@@ -897,14 +1010,14 @@ impl GSSimZzMechanics {
 impl GSSimZzMechanics {
     /// Says that a mover, a copy or a volume came, went or got another shape: they are read again on the next use.
     #[func]
-    fn changed(&mut self) {
+    pub(crate) fn changed(&mut self) {
         crate::calls::hit("GSSimZzMechanics.changed");
         self.built = None;
     }
 
     /// Puts every mover's body where the mover rests, once after a build.
     #[func(gd_self)]
-    fn rest(mut this: Gd<Self>, owner: Gd<Object>) {
+    pub(crate) fn rest(mut this: Gd<Self>, owner: Gd<Object>) {
         crate::calls::hit("GSSimZzMechanics.rest");
         let built = Self::built(&mut this, &owner);
         for mover in built.all() {
@@ -917,7 +1030,7 @@ impl GSSimZzMechanics {
 
     /// One tick: the map's logic, the doors, the triggers and the volumes on the server, and the bodies on both ends.
     #[func(gd_self)]
-    fn step(mut this: Gd<Self>, mut owner: Gd<Object>, tick: i64) {
+    pub(crate) fn step(mut this: Gd<Self>, mut owner: Gd<Object>, tick: i64) {
         crate::calls::hit("GSSimZzMechanics.step");
         more(&this.bind().calls, 1);
         owner.set("_last_tick", &tick.to_variant());
@@ -926,7 +1039,7 @@ impl GSSimZzMechanics {
                 owner.set("_started", &true.to_variant());
                 owner.call("_start", &[tick.to_variant()]);
             }
-            owner.call("_logic_to", &[tick.to_variant()]);
+            clock(&mut owner, tick);
             let rate = rate_of(&owner);
             let built = Self::built(&mut this, &owner);
             for mover in built.all() {
@@ -948,7 +1061,7 @@ impl GSSimZzMechanics {
 
     /// Puts every mover's body and node where it is at [param tick].
     #[func(gd_self)]
-    fn pose(mut this: Gd<Self>, mut owner: Gd<Object>, tick: i64) {
+    pub(crate) fn pose(mut this: Gd<Self>, mut owner: Gd<Object>, tick: i64) {
         crate::calls::hit("GSSimZzMechanics.pose");
         let built = Self::built(&mut this, &owner);
         Self::pose_all(&mut owner, &built, tick);
@@ -956,7 +1069,7 @@ impl GSSimZzMechanics {
 
     /// How far open the mover at [param index] is at [param tick]; 0 for one that is not there.
     #[func(gd_self)]
-    fn fraction(mut this: Gd<Self>, owner: Gd<Object>, index: i64, tick: i64) -> f64 {
+    pub(crate) fn fraction(mut this: Gd<Self>, owner: Gd<Object>, index: i64, tick: i64) -> f64 {
         crate::calls::hit("GSSimZzMechanics.fraction");
         let built = Self::built(&mut this, &owner);
         built
@@ -966,7 +1079,12 @@ impl GSSimZzMechanics {
 
     /// Where the mover at [param index] is, [param fraction] open.
     #[func(gd_self)]
-    fn transform(mut this: Gd<Self>, owner: Gd<Object>, index: i64, fraction: f64) -> Transform3D {
+    pub(crate) fn transform(
+        mut this: Gd<Self>,
+        owner: Gd<Object>,
+        index: i64,
+        fraction: f64,
+    ) -> Transform3D {
         crate::calls::hit("GSSimZzMechanics.transform");
         let built = Self::built(&mut this, &owner);
         built
@@ -977,7 +1095,7 @@ impl GSSimZzMechanics {
     /// How far the mover with the body [param ground] takes somebody standing at [param at] in the tick after
     /// [param tick].
     #[func(gd_self)]
-    fn carry(
+    pub(crate) fn carry(
         mut this: Gd<Self>,
         owner: Gd<Object>,
         ground: i64,
@@ -1009,7 +1127,12 @@ impl GSSimZzMechanics {
 
     /// The speed the push volumes round a body give it.
     #[func(gd_self)]
-    fn push_at(mut this: Gd<Self>, owner: Gd<Object>, feet: Vector3, height: f64) -> Vector3 {
+    pub(crate) fn push_at(
+        mut this: Gd<Self>,
+        owner: Gd<Object>,
+        feet: Vector3,
+        height: f64,
+    ) -> Vector3 {
         crate::calls::hit("GSSimZzMechanics.push_at");
         let built = Self::built(&mut this, &owner);
         let mut sum = Vector3::ZERO;
@@ -1025,7 +1148,12 @@ impl GSSimZzMechanics {
 
     /// The share of gravity a body feels: the first gravity volume it touches, or 1.
     #[func(gd_self)]
-    fn gravity_at(mut this: Gd<Self>, owner: Gd<Object>, feet: Vector3, height: f64) -> f64 {
+    pub(crate) fn gravity_at(
+        mut this: Gd<Self>,
+        owner: Gd<Object>,
+        feet: Vector3,
+        height: f64,
+    ) -> f64 {
         crate::calls::hit("GSSimZzMechanics.gravity_at");
         let built = Self::built(&mut this, &owner);
         let touched = built
@@ -1045,7 +1173,7 @@ impl GSSimZzMechanics {
 
     /// The row of every living body of [param game], survivors first, as gs-map's volumes read them.
     #[func]
-    fn bodies(game: Gd<Object>) -> VarArray {
+    pub(crate) fn bodies(game: Gd<Object>) -> VarArray {
         crate::calls::hit("GSSimZzMechanics.bodies");
         bodies_of(&game)
             .iter()

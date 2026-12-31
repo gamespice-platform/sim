@@ -48,7 +48,7 @@ impl GSSimPropField {
     /// Tells the next [method step] of Zombie Zone's `players` (the game's own dictionary): each one alive pushes the way
     /// they walk, held up by the prop or not.
     #[func]
-    fn walkers(&mut self, players: VarDictionary) {
+    pub(crate) fn walkers(&mut self, players: VarDictionary) {
         crate::calls::hit("GSSimPropField.walkers");
         if self.client || self.rows.is_empty() {
             return;
@@ -66,7 +66,13 @@ impl GSSimPropField {
     /// second times the body's `bash_scale`, and with each blow a shove that moves a prop of the push mass at `shove` m/s.
     /// The body's `at_prop` says that it does; [method GSSimHordeBodies.begin] then stands it there, swinging.
     #[func]
-    fn crowd(&mut self, mut horde: Gd<GSSimHordeBodies>, delta: f64, bash: f64, shove: f64) {
+    pub(crate) fn crowd(
+        &mut self,
+        mut horde: Gd<GSSimHordeBodies>,
+        delta: f64,
+        bash: f64,
+        shove: f64,
+    ) {
         crate::calls::hit("GSSimPropField.crowd");
         if self.client {
             return;

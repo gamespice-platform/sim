@@ -541,3 +541,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 536 | Drive Zombie Zone survivor lanes, bot decisions, gait and sight in native roster passes. |
 | 537 | Receive Zombie Zone clocks, survival, objectives, navigation and props via Rust. |
 | 538 | Resolve Zee ADS, wall cache and weapon rig state in Rust. |
+| 539 | Run Zombie Zone map mechanics, doors, prop physics, wind and knives natively. |

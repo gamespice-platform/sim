@@ -129,15 +129,37 @@ fn step(game: &mut Obj, delta: f64) {
         costs.add("zz.weapons", began);
     }
     if let Some(mut flights) = obj(game, "ballistics").and_then(|b| obj(&b, "native")) {
-        flights.call("step", &[float(&tick).to_variant()]);
+        #[cfg(feature = "zombie")]
+        if let Ok(native) = flights
+            .clone()
+            .try_cast::<crate::zz_ballistics::GSSimZzBallistics>()
+        {
+            native.bind().step(float(&tick));
+        } else {
+            flights.call("step", &vslice![float(&tick)]);
+        }
+        #[cfg(not(feature = "zombie"))]
+        flights.call("step", &vslice![float(&tick)]);
     }
     if let Some(mut mechanics) = obj(game, "map").and_then(|map| obj(&map, "mechanics")) {
         began = costs.now();
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "volumes"
+        ))]
+        crate::zz::mechanics::tick(&mut mechanics, tick.try_to().unwrap_or_default());
+        #[cfg(not(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "volumes"
+        )))]
         mechanics.call("step", std::slice::from_ref(&tick));
         costs.add("zz.mechanics", began);
         if authoritative {
-            let with = [game.to_variant(), game.get("_ui_bits")];
-            part(game, "_ticks", "feed_map_uis", &with);
+            crate::zz_ticks::GSSimZzTicks::feed_map_uis(game.clone(), game.get("_ui_bits").to());
         }
     }
     if authoritative {
@@ -168,23 +190,54 @@ fn world(game: &mut Obj, delta: f64, costs: &mut Costs) {
         began = costs.now();
         let bodies = obj(game, "horde").map_or_else(Variant::nil, |h| h.get("bodies_native"));
         let bash = obj(game, "config").map_or_else(Variant::nil, |c| c.get("barricade_bash"));
-        props.call(
-            "step",
-            &[
-                delta.to_variant(),
-                game.get("players"),
-                bodies,
-                bash,
-                game.get("weather"),
-            ],
-        );
+        static PROPS: crate::stock::Stock = crate::stock::Stock::new("zz_phys_props.gd", &["step"]);
+        if PROPS.extends(&props) && PROPS.own(&props) == 0 {
+            GSSimZzTick::step_phys_props(
+                props,
+                delta,
+                game.get("players").to(),
+                as_obj(&bodies),
+                float(&bash),
+                obj(game, "weather"),
+            );
+        } else {
+            props.call(
+                "step",
+                vslice![
+                    delta,
+                    game.get("players"),
+                    bodies,
+                    bash,
+                    game.get("weather")
+                ],
+            );
+        }
         costs.add("zz.phys_props", began);
     }
     horde(game, delta);
     began = costs.now();
     part(game, "pins", "advance", &seconds);
-    let with = [game.get("_tick"), delta.to_variant()];
-    part(game, "weapon_layer", "knife_tick", &with);
+    #[cfg(all(
+        feature = "npc_ai_world",
+        feature = "survivors",
+        feature = "weapon",
+        feature = "zombie",
+        feature = "present"
+    ))]
+    crate::zz_arms::knives(game, int(game, "_tick"), delta);
+    #[cfg(not(all(
+        feature = "npc_ai_world",
+        feature = "survivors",
+        feature = "weapon",
+        feature = "zombie",
+        feature = "present"
+    )))]
+    part(
+        game,
+        "weapon_layer",
+        "knife_tick",
+        vslice![game.get("_tick"), delta],
+    );
     costs.add("zz.pins", began);
     if obj(game, "hazards").is_some() {
         began = costs.now();
@@ -411,6 +464,43 @@ fn weapons(game: &mut Obj) -> bool {
     }
     carry(game);
     let held = game.get("ui_holders").call("values", &[]);
+    #[cfg(all(
+        feature = "npc_ai_world",
+        feature = "survivors",
+        feature = "weapon",
+        feature = "zombie"
+    ))]
+    if let Some(arms) = obj(game, "arms")
+        && let Ok(walk) = arms
+            .get("_walk")
+            .try_to::<Gd<crate::zz_arms::GSSimZzArms>>()
+    {
+        static ARMS: crate::stock::Stock = crate::stock::Stock::new("zz_arms.gd", &["step"]);
+        if ARMS.extends(&arms)
+            && ARMS.own(&arms) == 0
+            && let Ok(node) = game.clone().try_cast::<Node>()
+        {
+            let gate = godot::tools::try_load::<godot::classes::GDScript>(
+                "res://addons/gs_weapon/behaviour/gs_weapon_behaviour.gd",
+            )
+            .is_ok_and(|class| class.get("idle_gate").to::<i64>() != 0);
+            let ui = held
+                .try_to::<AnyArray>()
+                .map(crate::any_dict::array)
+                .unwrap_or_default();
+            let resolving =
+                crate::zz_arms::GSSimZzArms::step(walk, node, ui, int(game, "_tick"), gate);
+            if resolving > 0
+                && let Some(mut costs) = kept(&COSTS, "GSFrameCost")
+            {
+                costs.call(
+                    "add_usec",
+                    &vslice![StringName::from("zz.weapons.resolve"), resolving],
+                );
+            }
+            return true;
+        }
+    }
     let with = [game.to_variant(), held, game.get("_tick")];
     part(game, "arms", "step", &with);
     true
@@ -421,11 +511,24 @@ fn carry(game: &mut Obj) {
     let Some(mut carry) = obj(game, "carry") else {
         return;
     };
-    let rules = carry.call("sync", &[game.get("config"), game.get("boxes")]);
     let Some(mut watch) = obj(&carry, "watch") else {
         return;
     };
-    let due = rows(&watch.call("due", &[game.get("players"), rules]));
+    #[cfg(feature = "survivors")]
+    let due = if let Ok(mut native) = watch
+        .clone()
+        .try_cast::<crate::zz_carry_watch::GSSimZzCarryWatch>()
+    {
+        crate::zz_carry_watch::due(&mut native, &mut carry, game)
+    } else {
+        let rules = carry.call("sync", &[game.get("config"), game.get("boxes")]);
+        rows(&watch.call("due", &[game.get("players"), rules]))
+    };
+    #[cfg(not(feature = "survivors"))]
+    let due = {
+        let rules = carry.call("sync", &[game.get("config"), game.get("boxes")]);
+        rows(&watch.call("due", &[game.get("players"), rules]))
+    };
     if due.is_empty() {
         return;
     }
@@ -442,6 +545,9 @@ fn carry(game: &mut Obj) {
                 game.call("_too_heavy", &[player.clone(), dropped.to_variant()]);
             }
         }
+        #[cfg(feature = "survivors")]
+        crate::zz_carry_watch::weigh(game, &carry, &player, &arsenal);
+        #[cfg(not(feature = "survivors"))]
         game.call("_weigh", &[player, arsenal.to_variant()]);
     }
 }
@@ -493,6 +599,90 @@ impl GSSimZzTick {
         game.set("_tick", &tick.to_variant());
         let rate = int(&game, "tick_rate").max(1);
         step(&mut game, 1.0 / rate as f64);
+    }
+
+    /// The server's props, with walkers and zombies gathered before the field advances.
+    #[func]
+    fn step_phys_props(
+        mut props: Obj,
+        delta: f64,
+        players: VarDictionary,
+        zombies: Option<Obj>,
+        bash: f64,
+        weather: Option<Obj>,
+    ) {
+        let Some(mut field) = obj(&props, "field") else {
+            return;
+        };
+        #[cfg(all(
+            feature = "prop_field",
+            feature = "zombie",
+            feature = "survivors",
+            feature = "motor"
+        ))]
+        if let Ok(native) = field
+            .get("_native")
+            .try_to::<Gd<crate::prop_field::GSSimPropField>>()
+        {
+            let mut native = native.bind_mut();
+            native.walkers(players);
+            if let Some(horde) =
+                zombies.and_then(|h| h.try_cast::<crate::horde_bodies::GSSimHordeBodies>().ok())
+            {
+                native.crowd(horde, delta, bash, 1.5);
+            }
+        }
+        let wind = weather.map_or(Vector3::ZERO, |mut weather| {
+            if let Ok(native) = weather
+                .clone()
+                .try_cast::<crate::match_weather::GSSimMatchWeather>()
+            {
+                let native = native.bind();
+                return native.wind_at(native.time());
+            }
+            let time = weather.call("time", &[]);
+            weather
+                .call("wind_at", &[time])
+                .try_to()
+                .unwrap_or_default()
+        });
+        field.set("wind", &wind.to_variant());
+        #[cfg(feature = "prop_field")]
+        crate::prop_field::transport::step(
+            &mut field,
+            delta,
+            PackedVector3Array::new(),
+            PackedVector3Array::new(),
+            PackedFloat64Array::new(),
+            PackedFloat64Array::new(),
+        );
+        #[cfg(not(feature = "prop_field"))]
+        field.call(
+            "step",
+            vslice![
+                delta,
+                PackedVector3Array::new(),
+                PackedVector3Array::new(),
+                PackedFloat64Array::new(),
+                PackedFloat64Array::new()
+            ],
+        );
+        let mut elapsed = num(&props, "_unsent") + delta;
+        let send = elapsed >= 1. / 30.
+            && props
+                .get("send")
+                .try_to::<Callable>()
+                .is_ok_and(|send| send.is_valid());
+        if send {
+            elapsed %= 1. / 30.;
+        }
+        props.set("_unsent", &elapsed.to_variant());
+        if send {
+            #[cfg(feature = "prop_field")]
+            crate::prop_field::transport::publish(&mut field);
+            #[cfg(not(feature = "prop_field"))]
+            field.call("publish", &[]);
+        }
     }
 
     /// The map's toys alone, for a tool.

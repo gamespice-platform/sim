@@ -804,10 +804,14 @@ impl GSSimZzTicks {
     fn feed_uis(mut logic: Obj, mut game: Obj, bits: PackedInt32Array) {
         crate::calls::hit("GSSimZzTicks.feed_uis");
         let [fire, aim, using, jump] = [0, 1, 2, 3].map(|i| bits.get(i).unwrap_or_default() as i64);
-        for entity in list(logic.call("active_uis", &[])) {
-            let Some(entity) = as_obj(entity) else {
-                continue;
-            };
+        #[cfg(feature = "movers")]
+        let entities = crate::map_io::active_uis(&mut logic);
+        #[cfg(not(feature = "movers"))]
+        let entities = list(logic.call("active_uis", &[]))
+            .into_iter()
+            .filter_map(as_obj)
+            .collect::<Vec<_>>();
+        for entity in entities {
             let index = entity.get("index");
             let holder = at(&game.get("ui_holders"), &index).unwrap_or_else(|| key(""));
             let player = crate::zz_asks::player(&game, &holder);
@@ -827,29 +831,30 @@ impl GSSimZzTicks {
                 held.set("right", stick.x > 0.3);
                 held.set("left", stick.x < -0.3);
                 // The attack key throws a held prop, it does not fire the gun.
-                held.set(
-                    "attack",
-                    command
-                        .call("is_pressed", &[fire.to_variant()])
-                        .booleanize()
-                        && !carrying,
-                );
+                static COMMAND: crate::stock::Stock =
+                    crate::stock::Stock::new("gs_fps_command.gd", &["is_pressed"]);
+                let mut pressed = |bits: i64| {
+                    if COMMAND.extends(&command) && COMMAND.own(&command) == 0 {
+                        int(&command, "buttons") & bits != 0
+                    } else {
+                        command.call("is_pressed", vslice![bits]).booleanize()
+                    }
+                };
+                held.set("attack", pressed(fire) && !carrying);
                 held.set("attack2", actions & aim != 0);
-                held.set(
-                    "jump",
-                    command
-                        .call("is_pressed", &[jump.to_variant()])
-                        .booleanize(),
-                );
+                held.set("jump", pressed(jump));
                 held.set("use", actions & using != 0);
             }
+            #[cfg(feature = "movers")]
+            crate::map_io::feed_ui(&mut logic, entity, held);
+            #[cfg(not(feature = "movers"))]
             logic.call("feed_ui", &[index, held.to_variant()]);
         }
     }
 
     /// The held map UIs of `game`'s map, when there are any.
     #[func]
-    fn feed_map_uis(game: Obj, bits: PackedInt32Array) {
+    pub(crate) fn feed_map_uis(game: Obj, bits: PackedInt32Array) {
         crate::calls::hit("GSSimZzTicks.feed_map_uis");
         if empty(&game.get("ui_holders")) {
             return;

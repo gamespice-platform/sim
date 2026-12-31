@@ -114,6 +114,104 @@ pub(crate) fn advance(io: &mut Gd<Object>, ticks: i64) {
     stock_advance(io, ticks);
 }
 
+static BUTTONS: Stock = Stock::new("gs_map_game_ui.gd", &["feed", "release", "has_spawnflag"]);
+static MAP_UI: Stock = Stock::new("gs_map_io.gd", &["active_uis", "feed_ui", "_settle"]);
+
+pub(crate) fn active_uis(io: &mut Gd<Object>) -> Vec<Gd<Object>> {
+    let stock = MAP_UI.extends(io) && MAP_UI.own(io) & 1 == 0;
+    let entities = if stock {
+        io.get("entities")
+    } else {
+        io.call("active_uis", &[])
+    };
+    entities
+        .try_to::<AnyArray>()
+        .ok()
+        .into_iter()
+        .flat_map(|entities| {
+            entities
+                .iter_shared()
+                .filter_map(|entity| entity.try_to::<Gd<Object>>().ok())
+                .filter(|entity| !stock || BUTTONS.extends(entity) && flag(entity, "active"))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+pub(crate) fn feed_ui(io: &mut Gd<Object>, mut entity: Gd<Object>, buttons: VarDictionary) {
+    let index = entity.get("index");
+    if !MAP_UI.extends(io)
+        || MAP_UI.own(io) & 6 != 0
+        || !BUTTONS.extends(&entity)
+        || BUTTONS.own(&entity) != 0
+    {
+        io.call("feed_ui", vslice![index, buttons]);
+        return;
+    }
+    if !flag(io, "authoritative") || !flag(&entity, "active") {
+        return;
+    }
+    let keys = entity.get("keys").to::<VarDictionary>();
+    let flags = keys
+        .get("spawnflags")
+        .and_then(|v| v.to_string().parse::<f64>().ok())
+        .unwrap_or_default() as i64;
+    let held = |key: &str| buttons.get(key).is_some_and(|v| v.booleanize());
+    let player = entity.get("player");
+    if held("use") && flags & 128 != 0 || held("jump") && flags & 256 != 0 {
+        entity.set("active", &false.to_variant());
+        crate::map_entities::event(
+            io,
+            "ui_active",
+            vdict! {"entity"=>index,"on"=>false,"player"=>player.clone(),"freeze"=>false,"hide_weapon"=>false},
+        );
+        crate::map_entities::output(io, &entity, "PlayerOff", player, GString::new());
+        entity.set("player", &Variant::nil());
+    } else {
+        let mut previous = entity.get("_held").to::<VarDictionary>();
+        for (key, name) in [
+            ("forward", "Forward"),
+            ("back", "Back"),
+            ("left", "MoveLeft"),
+            ("right", "MoveRight"),
+            ("attack", "Attack"),
+            ("attack2", "Attack2"),
+        ] {
+            let down = held(key);
+            if down == previous.get(key).is_some_and(|v| v.booleanize()) {
+                continue;
+            }
+            previous.set(key, down);
+            let prefix = if down { "Pressed" } else { "Unpressed" };
+            crate::map_entities::output(
+                io,
+                &entity,
+                &format!("{prefix}{name}"),
+                player.clone(),
+                GString::new(),
+            );
+        }
+        let axis = |positive: &str, negative: &str| {
+            i32::from(held(positive)) as f32 - i32::from(held(negative)) as f32
+        };
+        let axes = Vector2::new(axis("right", "left"), axis("forward", "back"));
+        let last = entity.get("_axes").to::<Vector2>();
+        for (name, value, old) in [("XAxis", axes.x, last.x), ("YAxis", axes.y, last.y)] {
+            if value != old {
+                crate::map_entities::output(
+                    io,
+                    &entity,
+                    name,
+                    player.clone(),
+                    value.to_variant().stringify(),
+                );
+            }
+        }
+        entity.set("_axes", &axes.to_variant());
+    }
+    settle(io);
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub(crate) struct GSSimMapIo {}

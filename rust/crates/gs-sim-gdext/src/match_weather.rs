@@ -305,7 +305,7 @@ impl GSSimMatchWeather {
 
     /// Seconds of the current weather, the clock its gusts and thunder run on.
     #[func]
-    fn time(&self) -> f64 {
+    pub(crate) fn time(&self) -> f64 {
         crate::calls::hit("GSSimMatchWeather.time");
         if self.authoritative() {
             self.clock
@@ -316,7 +316,7 @@ impl GSSimMatchWeather {
 
     /// The wind at `at` seconds of this weather, gusts included.
     #[func]
-    fn wind_at(&self, at: f64) -> Vector3 {
+    pub(crate) fn wind_at(&self, at: f64) -> Vector3 {
         crate::calls::hit("GSSimMatchWeather.wind_at");
         self.sky
             .as_ref()
