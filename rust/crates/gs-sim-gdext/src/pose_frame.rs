@@ -1,9 +1,9 @@
 //! `GSSimPoseFrame`: fc-weapons' `AwWeaponPose` as a whole call. It reads the pose's fields, runs `GSSimWeaponPose`'s
-//! maths and writes the state back; the script is called only to make the twin and to hand over a changed key table.
+//! maths and writes the state back, and makes the twin and hands it the tuning and key tables that changed.
 
 use std::rc::Rc;
 
-use godot::builtin::{AnyArray, AnyDictionary};
+use godot::builtin::{AnyArray, AnyDictionary, VarArray};
 use godot::global::{is_same, is_zero_approx};
 use godot::prelude::*;
 use gs_sim_hold::weapon_pose::Motion;
@@ -82,6 +82,60 @@ const RULES: [&str; 10] = [
     "scope_shake",
     "kick",
 ];
+/// The pose's own key tables, in `GSSimWeaponPose::set_keys`' order; the action's comes after them.
+const TABLES: [&str; ACTION_TABLE] = [
+    "draw_keys",
+    "holster_keys",
+    "inspect_keys",
+    "reload_keys",
+    "windup_keys",
+];
+/// `gs_sim_hold::weapon_pose_row::Tunables`' order: the tunables' numbers, then their vectors.
+const TUNING: [&str; 36] = [
+    "sway_amount",
+    "sway_reference",
+    "sway_response",
+    "sway_roll",
+    "strafe_reference",
+    "strafe_response",
+    "strafe_roll",
+    "strafe_yaw",
+    "strafe_slide",
+    "bob_amount",
+    "bob_lateral",
+    "bob_reference",
+    "bob_walk_curve",
+    "bob_pitch",
+    "bob_roll",
+    "bob_per_metre",
+    "bob_max_rate",
+    "bob_response",
+    "kick_max",
+    "kick_response",
+    "kick_rate_ref",
+    "kick_rate_max",
+    "inspect_seconds",
+    "inspect_cancel_seconds",
+    "sprint_bob",
+    "sprint_bob_roll",
+    "ready_breath",
+    "windup_start",
+    "windup_in_seconds",
+    "windup_hold_seconds",
+    "windup_out_seconds",
+    "charge_pull",
+    "strain_shake",
+    "strain_shake_degrees",
+    "charge_release",
+    "landing_response",
+];
+const TUNING_VECTORS: [&str; 5] = [
+    "sprint_offset",
+    "sprint_rotation",
+    "ready_offset",
+    "ready_rotation",
+    "sprint_pump",
+];
 const ROW: usize = 65;
 /// The action's place among the key tables.
 const ACTION_TABLE: usize = 5;
@@ -157,20 +211,75 @@ fn scatter(pose: &mut Obj, row: &[f64]) {
     }
 }
 
-/// The pose's `GSSimWeaponPose` with its tables up to date; the script is called when there is none yet or a table moved.
+/// The pose's `GSSimWeaponPose` with its tables up to date; made on the first ask.
 fn twin(pose: &mut Obj) -> Option<Gd<GSSimWeaponPose>> {
     let kept = pose.get("_native").try_to::<Option<Gd<GSSimWeaponPose>>>();
     let kept = kept.ok().flatten();
-    if kept.is_some() && !tables_moved(pose) {
-        return kept;
+    let mut twin = match kept {
+        Some(twin) if !tables_moved(pose) => return Some(twin),
+        Some(twin) => twin,
+        None => {
+            let made = GSSimWeaponPose::new_gd();
+            pose.set("_native", &made.to_variant());
+            made
+        }
+    };
+    send_tables(pose, &mut twin);
+    Some(twin)
+}
+
+/// Hands over the tunables and key tables that changed. A table edited in place is not seen: assign it again.
+fn send_tables(pose: &mut Obj, twin: &mut Gd<GSSimWeaponPose>) {
+    let Ok(mut sent) = pose.get("_sent_keys").try_to::<VarArray>() else {
+        return;
+    };
+    if let Some(tunables) = obj(pose, "tunables") {
+        let revision = tunables.get("revision");
+        if !is_same(&tunables.to_variant(), &pose.get("_sent_tunables"))
+            || float(&revision) != num(pose, "_sent_revision")
+        {
+            pose.set("_sent_tunables", &tunables.to_variant());
+            pose.set("_sent_revision", &revision);
+            let mut row: Vec<f64> = TUNING.iter().map(|name| num(&tunables, name)).collect();
+            for name in TUNING_VECTORS {
+                push(&mut row, &tunables.get(name), 3);
+            }
+            twin.bind_mut().set_tunables(PackedFloat64Array::from(row.as_slice()));
+            for (table, name) in TABLES.iter().enumerate() {
+                send_keys(twin, &mut sent, table, &tunables.get(*name));
+            }
+        }
     }
-    if kept.is_none() && pose.get("_native_asked").booleanize() {
-        return None;
+    send_keys(twin, &mut sent, ACTION_TABLE, &pose.get("_action_keys"));
+}
+
+fn send_keys(twin: &mut Gd<GSSimWeaponPose>, sent: &mut VarArray, table: usize, keys: &Variant) {
+    if sent.get(table).is_none_or(|kept| is_same(&kept, keys)) {
+        return;
     }
-    pose.call("_twin", &[])
-        .try_to::<Option<Gd<GSSimWeaponPose>>>()
-        .ok()
-        .flatten()
+    sent.set(table, keys);
+    let rows = key_rows(keys).unwrap_or_default();
+    twin.bind_mut()
+        .set_keys(table as i64, PackedFloat64Array::from(rows.as_slice()));
+}
+
+/// Seven numbers a key; none when a row is not `[time, Vector3, Vector3]`, so the table moves nothing.
+fn key_rows(keys: &Variant) -> Option<Vec<f64>> {
+    let keys = keys.try_to::<AnyArray>().ok()?;
+    let mut rows = Vec::with_capacity(keys.len() * 7);
+    for key in keys.iter_shared() {
+        let key = key.try_to::<AnyArray>().ok()?;
+        let mut parts = key.iter_shared();
+        let (at, pos, turn) = (parts.next()?, parts.next()?, parts.next()?);
+        if !matches!(at.get_type(), VariantType::FLOAT | VariantType::INT) {
+            return None;
+        }
+        rows.push(float(&at));
+        for part in [pos, turn] {
+            push(&mut rows, &part.try_to::<Vector3>().ok()?.to_variant(), 3);
+        }
+    }
+    Some(rows)
 }
 
 fn tables_moved(pose: &Obj) -> bool {

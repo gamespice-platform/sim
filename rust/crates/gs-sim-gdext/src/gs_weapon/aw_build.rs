@@ -92,7 +92,7 @@ fn charge(start: u64) {
     }
 }
 
-pub(super) fn cache(path: &Variant) -> Option<Model> {
+pub(crate) fn cache(path: &Variant) -> Option<Model> {
     super::model_cache::instance(path, false)
 }
 

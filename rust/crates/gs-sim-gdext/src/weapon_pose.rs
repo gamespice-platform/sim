@@ -18,7 +18,7 @@ pub struct GSSimWeaponPose {
 impl GSSimWeaponPose {
     /// The tuning, 51 floats in the order of `gs_sim_hold::weapon_pose_row::Tunables`; false when the row is another length.
     #[func]
-    fn set_tunables(&mut self, row: PackedFloat64Array) -> bool {
+    pub(crate) fn set_tunables(&mut self, row: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimWeaponPose.set_tunables");
         match Tunables::from_row(row.as_slice()) {
             Some(tunables) => {
@@ -31,7 +31,7 @@ impl GSSimWeaponPose {
 
     /// One key table, 7 floats a key; [param table] is 0 draw, 1 holster, 2 inspect, 3 reload, 4 windup, 5 action.
     #[func]
-    fn set_keys(&mut self, table: i64, rows: PackedFloat64Array) {
+    pub(crate) fn set_keys(&mut self, table: i64, rows: PackedFloat64Array) {
         crate::calls::hit("GSSimWeaponPose.set_keys");
         let keys = keys_from_rows(rows.as_slice());
         match table {

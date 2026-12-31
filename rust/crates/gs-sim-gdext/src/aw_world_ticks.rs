@@ -131,10 +131,10 @@ impl INode for GSSimAwWorldTicks {
             }
             step_resting(&ticks, frame, k);
             let Some(awake) = core(&ticks) else { return };
-            if let Ok(mut spares) = ticks.get("_spares").try_to::<Gd<Object>>() {
-                if spares.get("wanted").booleanize() && num(&spares, "built_frame") as i64 != frame
+            if let Ok(mut spares) = ticks.get("_spares").try_to::<Gd<godot::classes::Script>>() {
+                if spares.get("wanted").booleanize() && num(spares.upcast_ref(), "built_frame") as i64 != frame
                 {
-                    spares.call("pump", &[]);
+                    crate::port_arena_weapons::spares::pump(&mut spares);
                 }
             }
             GSSimWorldAwake::frame(awake, delta);
