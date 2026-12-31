@@ -880,3 +880,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 875 | Route console input, panel motion, profiler windows and tick stamps natively. |
 | 876 | Queue and capture Zombie Zone weapon thumbnails natively. |
 | 877 | Handle sky arrivals, meteor audio and spark effects in Rust. |
+| 878 | Resolve mounted Zombie Zone weapon preview scripts. |

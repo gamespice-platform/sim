@@ -57,7 +57,15 @@ fn icon(hud: &Obj, id: &StringName) -> Variant {
     };
     static SHOP: crate::stock::Stock = crate::stock::Stock::new("zz_shop_icons.gd", &["icon_for"]);
     if SHOP.extends(&icons) && SHOP.own(&icons) == 0 {
-        return crate::zz_client_fx::menus::pictures::texture(id).to_variant();
+        let mut script = icons.get_script();
+        while let Some(class) = script {
+            if let Some(value) = class.get_script_constant_map().get("ZzWeaponPictures")
+                && let Ok(pictures) = value.try_to::<Gd<godot::classes::Script>>()
+            {
+                return crate::zz_client_fx::menus::pictures::texture(pictures, id).to_variant();
+            }
+            script = class.get_base_script();
+        }
     }
     icons.call("icon_for", vslice![id])
 }

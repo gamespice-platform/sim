@@ -16,7 +16,6 @@ use godot::classes::{
 use godot::prelude::*;
 
 const SIZE: Vector2i = Vector2i::new(640, 360);
-const PICTURES: &str = "res://game/zz_weapon_pictures.gd";
 
 fn art(id: &StringName) -> Option<Gd<Object>> {
     zee::table()?.get(id)?.try_to().ok()
@@ -43,11 +42,10 @@ fn wake(script: &mut Gd<Script>) -> Option<()> {
     Some(())
 }
 
-pub(crate) fn texture(id: &StringName) -> Option<Gd<ImageTexture>> {
+pub(crate) fn texture(mut script: Gd<Script>, id: &StringName) -> Option<Gd<ImageTexture>> {
     if id.is_empty() || DisplayServer::singleton().get_name() == "headless" {
         return None;
     }
-    let mut script = godot::tools::try_load::<Script>(PICTURES).ok()?;
     let mut textures = script.get("_textures").to::<VarDictionary>();
     let texture = if let Some(made) = textures.get(id) {
         made.try_to::<Gd<ImageTexture>>().ok()?
@@ -203,7 +201,7 @@ pub(super) fn take(worker: &mut Gd<Node>) {
 #[godot_api]
 impl GSSimZzPicturesNode {
     #[func]
-    fn picture(id: StringName) -> Option<Gd<ImageTexture>> {
-        texture(&id)
+    fn picture(script: Gd<Script>, id: StringName) -> Option<Gd<ImageTexture>> {
+        texture(script, &id)
     }
 }
