@@ -22,7 +22,7 @@ static FIT: Stock = Stock::new("gs_weapon_fitting.gd", &["key", "duplicate_fitti
 fn script(path: &str) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(path).ok()
 }
-fn entry(id: &StringName) -> VarDictionary {
+pub(crate) fn entry(id: &StringName) -> VarDictionary {
     let Some(art) = script(ART) else {
         return VarDictionary::new();
     };

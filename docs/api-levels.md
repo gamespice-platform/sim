@@ -1052,3 +1052,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1047 | Filter starts, re-place players and resolve object loot and ladders in Rust. |
 | 1048 | Warm killcam weapons and replace staged rigs in Rust. |
 | 1049 | Move Hungario hunters, hazards, monsters, pieces and projectiles to Rust. |
+| 1050 | Handle attachment input, camera framing, model tracking and studio drawing in Rust. |
