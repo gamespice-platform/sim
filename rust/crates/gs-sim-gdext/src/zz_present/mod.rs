@@ -121,7 +121,7 @@ impl GSSimZzPresent {
 
     /// `ZzPlayer.present_body` of one survivor.
     #[func]
-    fn body(
+    pub(crate) fn body(
         &self,
         mut player: Gd<Object>,
         hidden: bool,

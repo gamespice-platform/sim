@@ -65,8 +65,15 @@ pub(crate) fn apply(killcam: Obj, sample: &VarDictionary) {
     let a = table(sample.get("a"));
     let b = table(sample.get("b"));
     let alpha = sample.get("alpha").map_or(0.0, |v| float(&v));
+    static REPLAY: crate::stock::Stock = crate::stock::Stock::new("gs_killcam.gd", &["kill"]);
     let subject = obj(&killcam, "killcam")
-        .map(|mut replay| replay.call("kill", &[]))
+        .map(|mut replay| {
+            if REPLAY.extends(&replay) && REPLAY.own(&replay) == 0 {
+                replay.get("_kill")
+            } else {
+                replay.call("kill", &[])
+            }
+        })
         .and_then(|kill| table(Some(kill)).get("data"))
         .and_then(|data| table(Some(data)).get("subject"))
         .map(|subject| subject.stringify())
@@ -158,6 +165,26 @@ fn film(killcam: &Obj, mut camera: Gd<Camera3D>, eye: Transform3D, mode: i64) {
         .clone()
         .try_cast::<Node>()
         .map_or(0.0, |node| node.get_process_delta_time());
+    static FRAME: crate::stock::Stock =
+        crate::stock::Stock::new("gs_killcam_framing.gd", &["place"]);
+    if FRAME.extends(&framing) && FRAME.own(&framing) == 0 {
+        let fov = num(killcam, "_base_fov");
+        if mode != BEHIND {
+            camera.set_global_transform(eye);
+            camera.set_fov(fov as f32);
+            return;
+        }
+        #[cfg(feature = "killview")]
+        {
+            let stage = crate::killcam_stage::GSSimKillcamStage::new_gd();
+            let view = stage
+                .bind()
+                .behind(framing, eye, fov, Variant::nil(), delta);
+            camera.set_global_transform(view.at("transform").to());
+            camera.set_fov(float(&view.at("fov")) as f32);
+            return;
+        }
+    }
     let view = framing.call(
         "place",
         &[
@@ -175,6 +202,32 @@ fn film(killcam: &Obj, mut camera: Gd<Camera3D>, eye: Transform3D, mode: i64) {
     if let Some(fov) = view.get("fov") {
         camera.set_fov(float(&fov) as f32);
     }
+}
+
+fn present_ghost(view: &mut Obj, delta: f64, anim: i64, flags: i64) {
+    #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+    {
+        static VIEW: crate::stock::Stock =
+            crate::stock::Stock::new("zz_zombie_view.gd", &["present"]);
+        if VIEW.extends(view)
+            && VIEW.own(view) == 0
+            && let Ok(core) = view
+                .get("_core")
+                .try_to::<Gd<crate::zz::view::GSSimZombieView>>()
+        {
+            let every = obj(view, "lod").map_or(1, |lod| lod.get("offscreen_every").to());
+            crate::zz::view::present_one(
+                &core,
+                delta,
+                anim,
+                flags,
+                view.get("lod_code").to(),
+                every,
+            );
+            return;
+        }
+    }
+    view.call("present", vslice![delta, anim, flags]);
 }
 
 /// Zombies are drawn as ghosts of the recorded rows: the live bodies are where the map ended.
@@ -207,10 +260,7 @@ fn ghosts(killcam: &Obj, a: &Variant, b: &Variant, alpha: f64) {
             root.set_global_rotation(Vector3::new(0.0, turned as f32, 0.0));
         }
         if let Some(mut view) = ghost.get("view").as_ref().and_then(as_obj) {
-            view.call(
-                "present",
-                &[delta.to_variant(), field(&to, 5), field(&to, 6)],
-            );
+            present_ghost(&mut view, delta, field(&to, 5).to(), field(&to, 6).to());
         }
     }
     // Gone from the frame: it died, so it falls where it stood and stays down.
@@ -219,10 +269,7 @@ fn ghosts(killcam: &Obj, a: &Variant, b: &Variant, alpha: f64) {
             continue;
         }
         if let Some(mut view) = table(Some(ghost)).get("view").as_ref().and_then(as_obj) {
-            view.call(
-                "present",
-                &[delta.to_variant(), DEAD.to_variant(), 0_i64.to_variant()],
-            );
+            present_ghost(&mut view, delta, DEAD, 0);
         }
     }
 }
@@ -234,10 +281,28 @@ fn body(killcam: &Obj, mut player: Obj, pose: &Pose) {
         let colour = callable(killcam, "colour_fn")
             .map(|colour| colour.call(&[player.to_variant()]))
             .unwrap_or_default();
-        player.call(
-            "present_body",
-            &[false.to_variant(), pose.feet.to_variant(), colour],
-        );
+        let presenter = player.get_script().and_then(|script| {
+            script
+                .get("_presenter")
+                .try_to::<Gd<crate::zz_present::GSSimZzPresent>>()
+                .ok()
+        });
+        static PLAYER: crate::stock::Stock =
+            crate::stock::Stock::new("zz_player.gd", &["present_body"]);
+        if let Some(presenter) =
+            presenter.filter(|_| PLAYER.extends(&player) && PLAYER.own(&player) == 0)
+        {
+            presenter.bind().body(
+                player.clone(),
+                false,
+                pose.feet,
+                colour.to(),
+                false,
+                Variant::nil(),
+            );
+        } else {
+            player.call("present_body", vslice![false, pose.feet, colour]);
+        }
         figure = node(&player.get("figure"));
     }
     let Some(mut figure) = figure else {
@@ -261,17 +326,24 @@ fn body(killcam: &Obj, mut player: Obj, pose: &Pose) {
     if !pose.shown {
         return;
     }
-    let mut motion = VarDictionary::new();
-    motion.set("on_floor", true);
-    motion.set("downed", pose.downed);
-    motion.set("aim", pose.pitch.to_radians());
-    figure.call("set_motion", &[motion.to_variant()]);
-    figure.call(
-        "pose",
-        &[
-            pose.feet.to_variant(),
-            pose.yaw.to_radians().to_variant(),
-            pose.speed.to_variant(),
-        ],
-    );
+    let mut motion = Dictionary::<GString, Variant>::new();
+    motion.set("on_floor", &true.to_variant());
+    motion.set("downed", &pose.downed.to_variant());
+    motion.set("aim", &pose.pitch.to_radians().to_variant());
+    let mut figure = figure.upcast::<Object>();
+    thread_local! {
+        static PRESENTER:Gd<crate::zz_present::GSSimZzPresent>=crate::zz_present::GSSimZzPresent::new_gd();
+    }
+    PRESENTER.with(|presenter| {
+        let presenter = presenter.bind();
+        presenter.set_motion(&mut figure, &motion);
+        presenter.pose(
+            &mut figure,
+            pose.feet,
+            pose.yaw.to_radians(),
+            pose.speed,
+            &Variant::nil(),
+            None,
+        );
+    });
 }

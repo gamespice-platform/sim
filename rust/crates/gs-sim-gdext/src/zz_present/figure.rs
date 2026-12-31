@@ -124,7 +124,7 @@ impl GSSimZzPresent {
     }
 
     /// `GSPlayerFigure.set_motion`.
-    pub(super) fn set_motion(
+    pub(crate) fn set_motion(
         &self,
         figure: &mut Gd<Object>,
         motion: &Dictionary<GString, Variant>,

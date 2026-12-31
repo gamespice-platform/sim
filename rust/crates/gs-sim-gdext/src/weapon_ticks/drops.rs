@@ -623,7 +623,7 @@ fn blast_stock(drops: &mut Obj, centre: Vector3, radius: f64, strength: f64) -> 
         let at = body.get_global_position();
         let offset = at - centre;
         let d = offset.length();
-        if d as f64 > radius || see.is_valid() && !see.call(&vslice![centre, at]).booleanize() {
+        if d as f64 > radius || !crate::gs_combat::resolve::bullets::visible(&see, centre, at) {
             continue;
         }
         let fall = 1.0 - d as f64 / radius;

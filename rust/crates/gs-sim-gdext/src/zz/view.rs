@@ -307,7 +307,7 @@ impl GSSimZombieView {
 }
 
 /// Draws one frame of `view`. `owner` is its node; its script answers what only it can do.
-pub(super) fn present_one(
+pub(crate) fn present_one(
     view: &Gd<GSSimZombieView>,
     delta: f64,
     a: i64,

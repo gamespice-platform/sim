@@ -155,6 +155,84 @@ pub(crate) fn health_hit(health: &mut Obj, damage: &mut Obj, victim: i64) {
     }
 }
 
+/// A drop's visibility test uses the shot trace's sight mask, including the FC
+/// aquarium's separate sight rule. A game-specific trace can replace the query.
+pub(crate) fn visible(see: &Callable, from: Vector3, to: Vector3) -> bool {
+    if !see.is_valid() {
+        return true;
+    }
+    if see.method_name() != Some("line_of_sight".into()) || see.get_bound_arguments_count() != 0 {
+        return see.call(&vslice![from, to]).booleanize();
+    }
+    let Some(trace) = see.object() else {
+        return true;
+    };
+    let offset = to - from;
+    let dist = offset.length();
+    if dist <= 0.0001 {
+        return true;
+    }
+    let dir = offset / dist;
+    #[cfg(feature = "trace")]
+    {
+        static FLAT: Stock =
+            Stock::new("gs_trace_flat.gd", &["line_of_sight", "prepare", "repack"]);
+        if FLAT.extends(&trace) && FLAT.own(&trace) == 0 {
+            let floor = trace.get("floor_y").to::<f64>();
+            if floor.is_finite() && dir.y < -0.000001 {
+                let reach = (floor - f64::from(from.y)) / f64::from(dir.y);
+                if reach >= 0. && reach <= f64::from(dist) {
+                    return false;
+                }
+            }
+            let boxes = trace.get("boxes").to::<Array<Aabb>>();
+            let xyz = |v: Vector3| [v.x, v.y, v.z];
+            if !trace.get("_bvh_stale").booleanize()
+                && let Ok(bvh) = trace
+                    .get("_bvh")
+                    .try_to::<Gd<crate::flat_trace::GSSimFlatBvh>>()
+            {
+                return bvh.bind().nearest(from, dir, dist as f64) < 0;
+            }
+            return gs_sim_trace::nearest_by(
+                boxes.len(),
+                |i| {
+                    let box_ = boxes.at(i);
+                    (xyz(box_.position), xyz(box_.position + box_.size))
+                },
+                xyz(from),
+                xyz(dir),
+                dist as f64,
+            )
+            .is_none();
+        }
+    }
+    static PHYSICS: Stock = Stock::new("gs_trace_physics.gd", &["line_of_sight", "_world_ray"]);
+    static GLASS: Stock = Stock::new("fc_glass_trace.gd", &["line_of_sight", "_world_ray"]);
+    let glass = GLASS.extends(&trace) && GLASS.own(&trace) == 0;
+    if glass || PHYSICS.extends(&trace) && PHYSICS.own(&trace) == 0 {
+        let Some(mut space) = trace
+            .get("_world")
+            .try_to::<World3D>()
+            .ok()
+            .and_then(|w| w.get_direct_space_state())
+        else {
+            return true;
+        };
+        let mut mask = trace.get("collision_mask").to::<i64>();
+        if glass && let Ok(rule) = trace.get("glass").try_to::<Obj>() {
+            mask &= !rule.get("glass_mask").to::<i64>();
+        }
+        let mut ray = PhysicsRayQueryParameters3D::new_gd();
+        ray.set_from(from);
+        ray.set_to(to);
+        ray.set_collision_mask(mask as u32);
+        ray.set_exclude(&trace.get("exclude_rids").to::<Array<Rid>>());
+        return space.intersect_ray(&ray).is_empty();
+    }
+    see.call(&vslice![from, to]).booleanize()
+}
+
 pub(crate) fn blocked(manager: &Obj, from: Vector3, direction: Vector3, dist: f64) -> bool {
     let Ok(trace) = manager.get("trace").try_to::<Obj>() else {
         return false;

@@ -144,7 +144,7 @@ mod progress;
 mod scene;
 mod shield;
 pub(crate) mod turrets;
-mod view;
+pub(crate) mod view;
 mod view_clips;
 mod view_motion;
 mod view_pose;

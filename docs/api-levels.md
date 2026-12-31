@@ -849,3 +849,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 844 | Drain match respawns and select spawn points in Rust. |
 | 845 | Route stock attachment art and pack equip callbacks in Rust. |
 | 846 | Route Zombie Zone possession and killcam views and Fatal Contact signon in Rust. |
+| 847 | Use native drop blast traces and Zombie Zone replay poses. |

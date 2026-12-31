@@ -81,7 +81,7 @@ impl GSSimFlatBvh {
 
     /// The index of the box the ray enters first within [param limit], or -1.
     #[func]
-    fn nearest(&self, from: Vector3, direction: Vector3, limit: f64) -> i64 {
+    pub(crate) fn nearest(&self, from: Vector3, direction: Vector3, limit: f64) -> i64 {
         crate::calls::hit("GSSimFlatBvh.nearest");
         self.bvh
             .as_ref()
