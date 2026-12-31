@@ -148,6 +148,7 @@ mod gear;
 #[path = "playlot/inventory.rs"]
 mod inventory;
 mod joins;
+mod wire;
 mod players;
 #[path = "playlot/props.rs"]
 mod props;

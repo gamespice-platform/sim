@@ -1,9 +1,10 @@
 //! The event stream of the sandbox, including per-player notices, hit confirmations,
 //! projectiles and the match clock. Dynamic scene creation stays with the receiving game.
-use super::{GSSimPlaylotNet, Obj, broadcast, flag, obj, tell, whole};
-use crate::gs_net::death::{read_death, write_death};
+use super::{GSSimPlaylotNet, Obj, broadcast, flag, obj, tell, whole, wire};
+use crate::gs_net::death::read_death;
 use crate::net_bits::stream::write_text;
 use crate::net_glue::int;
+use godot::builtin::AnyArray;
 use godot::classes::Time;
 use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
@@ -381,35 +382,18 @@ impl GSSimPlaylotNet {
         };
         let told = shots.call("take_told", &[serial.to_variant()]);
         let fx = int(&told.call("get", &["fx".to_variant()]));
-        let mut w = Writer::new();
-        w.write_bits(1, 2);
-        w.write_varint(serial);
-        put(&mut w, at);
-        w.write_float32(radius);
-        w.write_bits(fx, 2);
-        if fx > 0 {
-            w.write_float32(
-                told.call("get", &["seconds".to_variant()])
-                    .try_to()
-                    .unwrap_or_default(),
-            );
-        }
-        broadcast(&bridge, 19, &PackedByteArray::from(w.bytes));
+        let seconds = told
+            .call("get", &["seconds".to_variant()])
+            .try_to()
+            .unwrap_or_default();
+        broadcast(&bridge, 19, &wire::detonate(serial, at, radius, fx, seconds));
     }
 
     #[func(gd_self)]
     fn _on_flash_blinded(this: Gd<Self>, player_id: StringName, seconds: f64, strength: f64) {
         let bridge = this.upcast::<Object>();
-        let mut w = Writer::new();
-        w.write_bits(2, 2);
-        w.write_float32(seconds);
-        w.write_float_range(strength, 0., 1., 5);
-        tell(
-            &bridge,
-            peer(&bridge, session(&player_id)),
-            19,
-            &PackedByteArray::from(w.bytes),
-        );
+        let peer = peer(&bridge, session(&player_id));
+        tell(&bridge, peer, 19, &wire::blind(seconds, strength));
     }
 
     #[func(gd_self)]
@@ -423,18 +407,9 @@ impl GSSimPlaylotNet {
         headshot: bool,
     ) {
         let bridge = this.upcast::<Object>();
-        let mut w = Writer::new();
-        w.write_bits((victim / 1_000_000_000_000).clamp(0, 15), 4);
-        w.write_bits(victim.rem_euclid(1_000_000_000_000) & 0xffff_ffff, 32);
-        w.write_float_range(amount.clamp(0., 1000.), 0., 1000., 14);
-        put(&mut w, point);
-        w.write_bits(i64::from(killed) | i64::from(headshot) << 1, 2);
-        tell(
-            &bridge,
-            peer(&bridge, session(&id)),
-            23,
-            &PackedByteArray::from(w.bytes),
-        );
+        let peer = peer(&bridge, session(&id));
+        let body = wire::hit(victim, amount, point, killed, headshot);
+        tell(&bridge, peer, 23, &body);
     }
 
     #[func(gd_self)]
@@ -446,10 +421,7 @@ impl GSSimPlaylotNet {
 
     #[func(gd_self)]
     fn _on_shattered(this: Gd<Self>, at: Vector3, material: i64) {
-        let mut w = Writer::new();
-        put(&mut w, at);
-        w.write_bits(material.clamp(0, 7), 3);
-        broadcast(&this.upcast(), 29, &PackedByteArray::from(w.bytes));
+        broadcast(&this.upcast(), 29, &wire::shatter(at, material));
     }
 
     #[func(gd_self)]
@@ -551,10 +523,7 @@ impl GSSimPlaylotNet {
         let id = int(&bridge
             .get("_player_of_peer")
             .call("get", &[peer_id.to_variant()]));
-        let mut w = Writer::new();
-        w.write_varint(id);
-        write_text(&mut w, &text.to_string(), 256);
-        tell(&bridge, peer_id, 10, &PackedByteArray::from(w.bytes));
+        tell(&bridge, peer_id, 10, &wire::notice(id, &text.to_string()));
     }
 
     #[func(gd_self)]
@@ -567,16 +536,9 @@ impl GSSimPlaylotNet {
         died: bool,
         #[opt(default=Variant::nil())] death: Variant,
     ) {
-        let mut w = Writer::new();
-        w.write_varint(player_id);
-        w.write_bits(health.clamp(0, 255), 8);
-        w.write_bits(armour.clamp(0, 255), 8);
-        w.write_varint(attacker_id.max(0));
-        w.write_bits(i64::from(died), 1);
-        if died && let Ok(death) = death.try_to::<Obj>() {
-            write_death(&mut w, &death);
-        }
-        broadcast(&this.upcast(), 13, &PackedByteArray::from(w.bytes));
+        let death = death.try_to::<Obj>().ok();
+        let body = wire::combat(player_id, health, armour, attacker_id, died, death);
+        broadcast(&this.upcast(), 13, &body);
     }
 
     #[func(gd_self)]
@@ -587,12 +549,8 @@ impl GSSimPlaylotNet {
         round_number: i64,
         label: GString,
     ) {
-        let mut w = Writer::new();
-        w.write_bits(state.clamp(0, 15), 4);
-        w.write_bits((seconds_left as i64).clamp(0, 65535), 16);
-        w.write_bits(round_number.clamp(0, 255), 8);
-        write_text(&mut w, &label.to_string(), 48);
-        broadcast(&this.upcast(), 14, &PackedByteArray::from(w.bytes));
+        let body = wire::round(state, seconds_left, round_number, &label.to_string());
+        broadcast(&this.upcast(), 14, &body);
     }
 
     #[func(gd_self)]
@@ -603,21 +561,27 @@ impl GSSimPlaylotNet {
         title: GString,
         value: i64,
     ) {
-        let mut w = Writer::new();
-        w.write_varint(player_id);
-        write_text(&mut w, &id.to_string(), 40);
-        write_text(&mut w, &title.to_string(), 96);
-        w.write_varint(value.max(0));
-        broadcast(&this.upcast(), 15, &PackedByteArray::from(w.bytes));
+        let body = wire::progress(player_id, &id.to_string(), &title.to_string(), value);
+        broadcast(&this.upcast(), 15, &body);
     }
 
     #[func(gd_self)]
     fn broadcast_vote_cue(this: Gd<Self>, cue: StringName, seconds_left: i64, runoff: bool) {
-        let mut w = Writer::new();
-        write_text(&mut w, &cue.to_string(), 32);
-        w.write_bits(seconds_left.clamp(0, 255), 8);
-        w.write_bits(i64::from(runoff), 1);
-        broadcast(&this.upcast(), 16, &PackedByteArray::from(w.bytes));
+        let body = wire::vote_cue(&cue.to_string(), seconds_left, runoff);
+        broadcast(&this.upcast(), 16, &body);
+    }
+
+    /// The builds a player could load, to that player's peer.
+    #[func(gd_self)]
+    fn send_builds(this: Gd<Self>, peer_id: i64, list: AnyArray) {
+        tell(&this.upcast(), peer_id, 20, &wire::builds(&list));
+    }
+
+    /// A server addon's message, to every ready peer.
+    #[func(gd_self)]
+    fn _on_addon_message(this: Gd<Self>, addon: GString, body: VarDictionary) {
+        let body = wire::addon(&addon.to_string(), &body);
+        broadcast(&this.upcast(), 25, &body);
     }
 
     #[func(gd_self)]

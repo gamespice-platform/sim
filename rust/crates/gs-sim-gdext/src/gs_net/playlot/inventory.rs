@@ -77,17 +77,13 @@ fn document(inventory: &mut Obj, peer: i64, key: StringName, through: i64) {
     let Some(mut manager) = bags::player(&mut bags, &key) else {
         return;
     };
-    let text =
-        Json::stringify(&crate::inventory_runtime::document(&mut manager).to_variant()).to_string();
-    if text.len() > 12000 {
+    let document = crate::inventory_runtime::document(&mut manager).to_variant();
+    let body = super::wire::bag(through, &document);
+    if body.is_empty() {
         godot_error!("A bag is too big to send: {}", key);
         return;
     }
-    let mut w = Writer::new();
-    w.write_bits(1, 2);
-    w.write_varint(through.max(0));
-    write_text(&mut w, &text, 12000);
-    send(inventory, peer, PackedByteArray::from(w.bytes));
+    send(inventory, peer, body);
     add(inventory, "docs_sent", 1);
 }
 
@@ -133,10 +129,8 @@ fn resync(inventory: &mut Obj) {
     let now = inventory.get("now_fn").call("call", &[]);
     inventory.set("_last_resync_at", &now);
     add(inventory, "resyncs_asked", 1);
-    let mut w = Writer::new();
-    w.write_bits(1, 2);
-    w.write_varint(whole(inventory, "_seq").max(0));
-    ask(inventory, PackedByteArray::from(w.bytes));
+    let seq = whole(inventory, "_seq");
+    ask(inventory, super::wire::resync(seq));
 }
 
 pub(super) fn poll(mut inventory: Obj) {
@@ -160,7 +154,7 @@ pub(super) fn poll(mut inventory: Obj) {
     }
 }
 
-fn operation(seq: i64, op: &VarDictionary) -> PackedByteArray {
+pub(super) fn operation(seq: i64, op: &VarDictionary) -> PackedByteArray {
     let number = |field: &str, default: i64| op.get(field).map_or(default, |value| int(&value));
     let name = |field: &str| {
         op.get(field)
@@ -195,7 +189,7 @@ fn operation(seq: i64, op: &VarDictionary) -> PackedByteArray {
     PackedByteArray::from(w.bytes)
 }
 
-fn read_op(r: &mut Reader) -> VarDictionary {
+pub(super) fn read_op(r: &mut Reader) -> VarDictionary {
     let mut op = VarDictionary::new();
     op.set("kind", r.read_bits(3));
     op.set("from", text(r, 48));
@@ -433,12 +427,8 @@ fn answer(inventory: &mut Obj, peer_id: i64, seq: i64, accepted: bool, reason: &
     if !inventory.get("tell_fn").call("is_valid", &[]).booleanize() {
         return;
     }
-    let mut w = Writer::new();
-    w.write_bits(0, 2);
-    w.write_varint(seq.max(0));
-    w.write_bits(i64::from(accepted), 1);
-    write_text(&mut w, &reason.to_string(), 120);
-    send(&inventory, peer_id, PackedByteArray::from(w.bytes));
+    let body = super::wire::ack(seq, accepted, &reason.to_string());
+    send(&inventory, peer_id, body);
     add(inventory, "acks_sent", 1);
 }
 

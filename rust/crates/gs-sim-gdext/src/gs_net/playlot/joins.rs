@@ -205,7 +205,7 @@ fn weapon(bridge: &mut Obj, game: &mut Obj, r: &mut Reader) {
     }
     bridge.emit_signal("weapon_changed", vslice![id, item]);
 }
-fn json(text: &GString) -> Option<VarDictionary> {
+pub(super) fn json(text: &GString) -> Option<VarDictionary> {
     let mut parser = Json::new_gd();
     if parser.parse(text) != godot::global::Error::OK {
         return None;

@@ -188,6 +188,18 @@ impl GSSimPlaylotNet {
     fn ask_arm(this: Gd<Self>, prop_id: StringName) {
         item(&this.upcast(), 15, prop_id)
     }
+    /// Puts one of this player's saved builds down in front of them.
+    #[func(gd_self)]
+    fn ask_load_build(this: Gd<Self>, build_name: GString) {
+        arm(&this.upcast(), 5, StringName::from(&build_name), "")
+    }
+    /// Starts an addon's menu entry, `key` being `addon/item`, at the point looked at.
+    #[func(gd_self)]
+    fn ask_addon_item(this: Gd<Self>, key: GString, at: Vector3) {
+        let point = varray![f64::from(at.x), f64::from(at.y), f64::from(at.z)];
+        let payload = Json::stringify(&point.to_variant()).to_string();
+        arm(&this.upcast(), 6, StringName::from(&key), &payload)
+    }
     #[func(gd_self)]
     fn ask_undo(this: Gd<Self>) {
         ask(&this.upcast(), 4, &PackedByteArray::new())

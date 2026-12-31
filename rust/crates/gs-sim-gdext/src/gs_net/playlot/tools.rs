@@ -376,7 +376,7 @@ fn mode(
         gear::give(bridge, game, id, player_id, &item)
     }
 }
-fn point(text: &GString) -> Vector3 {
+pub(super) fn point(text: &GString) -> Vector3 {
     if text.is_empty() {
         return Vector3::ZERO;
     }
