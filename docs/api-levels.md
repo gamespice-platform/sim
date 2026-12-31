@@ -621,3 +621,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 616 | Move Dangerous Delivery camera, wheel audio and driver frame to Rust. |
 | 617 | Move NPC path batches, parallel searches, filtered retries and smoothing into Rust. |
 | 618 | Use native query records for immediate and deferred NPC paths. |
+| 619 | Move timer transitions, zones, player ticks and replay rows to Rust. |

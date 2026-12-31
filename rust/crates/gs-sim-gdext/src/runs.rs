@@ -1,9 +1,11 @@
 //! Timed runs for every player at once (`gs_sim_runs`): `GSSimRunBook` takes the tick,
 //! `GSSimRunFeed` is one player's recorder and `GSSimRunTape` a replay's frames. gs-timer's
-//! `gs_timer_book.gd` drives them; `GSTimer` itself still runs every tick that announces something.
+//! The manager dispatches the quiet batch and the individual turns that cross a boundary.
 
 #[path = "timer_port/book.rs"]
 pub(crate) mod manager;
+#[path = "timer_port/turn.rs"]
+mod turn;
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -169,7 +171,14 @@ impl GSSimRunFeed {
 
     /// One tick's frame. Bit 0: the run-out is complete. Bit 1: the first frame past the cap.
     #[func]
-    fn feed(&self, position: Vector3, yaw: f64, pitch: f64, flags: i64, buttons: i64) -> i64 {
+    pub(crate) fn feed(
+        &self,
+        position: Vector3,
+        yaw: f64,
+        pitch: f64,
+        flags: i64,
+        buttons: i64,
+    ) -> i64 {
         crate::calls::hit("GSSimRunFeed.feed");
         let frame = frame(position, yaw, pitch, flags, buttons);
         told(self.with(|feed| feed.feed(frame)))
@@ -374,7 +383,7 @@ impl GSSimRunBook {
 
     /// Lets go of a row. Its numbers stay readable until it is attached again.
     #[func]
-    fn detach(&mut self, slot: i64) {
+    pub(crate) fn detach(&mut self, slot: i64) {
         crate::calls::hit("GSSimRunBook.detach");
         if let Some(row) = self.row_mut(slot) {
             row.attached = false;
@@ -384,7 +393,7 @@ impl GSSimRunBook {
     /// Ticks, paused ticks, ticks of this pause, ground ticks, last ground streak,
     /// expected-teleport ticks, ticks processed, grounded, alive, buttons.
     #[func]
-    fn counts(&self, slot: i64) -> PackedInt64Array {
+    pub(crate) fn counts(&self, slot: i64) -> PackedInt64Array {
         crate::calls::hit("GSSimRunBook.counts");
         self.row(slot).map_or_else(PackedInt64Array::new, |row| {
             PackedInt64Array::from([
@@ -404,7 +413,7 @@ impl GSSimRunBook {
 
     /// The highest speed and the sum of all of them.
     #[func]
-    fn speeds(&self, slot: i64) -> PackedFloat64Array {
+    pub(crate) fn speeds(&self, slot: i64) -> PackedFloat64Array {
         crate::calls::hit("GSSimRunBook.speeds");
         self.row(slot).map_or_else(PackedFloat64Array::new, |row| {
             PackedFloat64Array::from([row.max_speed, row.speed_sum])
@@ -413,7 +422,7 @@ impl GSSimRunBook {
 
     /// The last tick's position and velocity.
     #[func]
-    fn motion(&self, slot: i64) -> PackedVector3Array {
+    pub(crate) fn motion(&self, slot: i64) -> PackedVector3Array {
         crate::calls::hit("GSSimRunBook.motion");
         self.row(slot).map_or_else(PackedVector3Array::new, |row| {
             [row.position, row.velocity]

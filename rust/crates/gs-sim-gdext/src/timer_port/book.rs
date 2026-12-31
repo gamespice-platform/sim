@@ -214,22 +214,7 @@ fn run(book: &mut Obj, manager: &mut Obj, batch: Batch) -> bool {
             continue;
         };
         let mut recorder = player.get("recorder").to::<Obj>();
-        let done = if RECORDER.extends(&recorder) && RECORDER.own(&recorder) == 0 {
-            if flags & FED_TRAIL_DONE != 0 {
-                recorder.set("_trail_done", &true.to_variant());
-            }
-            if flags & FED_OVERFLOWED != 0 {
-                recorder.call("_warn_full", &[]);
-            }
-            let done = recorder.get("_trail_done").booleanize();
-            if done {
-                recorder.set("_trail_done", &false.to_variant());
-            }
-            done
-        } else {
-            recorder.call("note_fed", &[flags.to_variant()]);
-            recorder.call("take_trail_done", &[]).booleanize()
-        };
+        let done = fed_result(&mut recorder, flags);
         if done {
             manager.call("write_pending_replay", &[player.to_variant()]);
         }
@@ -238,24 +223,58 @@ fn run(book: &mut Obj, manager: &mut Obj, batch: Batch) -> bool {
         let at = index as usize;
         let id = batch.ids.at(at);
         let state = batch.states.as_slice()[at];
-        manager.call(
-            "tick_player",
-            &[
-                id.to_variant(),
-                batch.positions.as_slice()[at].to_variant(),
-                batch.velocities.as_slice()[at].to_variant(),
-                (state & 1 != 0).to_variant(),
-                (state & 2 != 0).to_variant(),
-                batch.angles.as_slice()[at * 2].to_variant(),
-                batch.angles.as_slice()[at * 2 + 1].to_variant(),
-                batch.buttons.as_slice()[at].to_variant(),
-                batch.replay_flags.as_slice()[at].to_variant(),
-            ],
-        );
+        if MANAGER.own(manager) & 2 == 0 {
+            super::turn::tick_player(
+                manager,
+                id.clone(),
+                batch.positions.as_slice()[at],
+                batch.velocities.as_slice()[at],
+                state & 1 != 0,
+                state & 2 != 0,
+                batch.angles.as_slice()[at * 2],
+                batch.angles.as_slice()[at * 2 + 1],
+                batch.buttons.as_slice()[at],
+                batch.replay_flags.as_slice()[at],
+            );
+        } else {
+            manager.call(
+                "tick_player",
+                &[
+                    id.to_variant(),
+                    batch.positions.as_slice()[at].to_variant(),
+                    batch.velocities.as_slice()[at].to_variant(),
+                    (state & 1 != 0).to_variant(),
+                    (state & 2 != 0).to_variant(),
+                    batch.angles.as_slice()[at * 2].to_variant(),
+                    batch.angles.as_slice()[at * 2 + 1].to_variant(),
+                    batch.buttons.as_slice()[at].to_variant(),
+                    batch.replay_flags.as_slice()[at].to_variant(),
+                ],
+            );
+        }
         book.call(
             "_attach",
             &[manager.to_variant(), id.to_variant(), index.to_variant()],
         );
     }
     true
+}
+
+pub(super) fn fed_result(recorder: &mut Obj, flags: i64) -> bool {
+    if RECORDER.extends(recorder) && RECORDER.own(recorder) == 0 {
+        if flags & FED_TRAIL_DONE != 0 {
+            recorder.set("_trail_done", &true.to_variant());
+        }
+        if flags & FED_OVERFLOWED != 0 {
+            recorder.call("_warn_full", &[]);
+        }
+        let done = recorder.get("_trail_done").booleanize();
+        if done {
+            recorder.set("_trail_done", &false.to_variant());
+        }
+        done
+    } else {
+        recorder.call("note_fed", &[flags.to_variant()]);
+        recorder.call("take_trail_done", &[]).booleanize()
+    }
 }

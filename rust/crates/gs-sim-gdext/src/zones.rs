@@ -616,7 +616,7 @@ impl GSSimZoneIndex {
 
     /// The indices of the zones holding [param point], in the order they were added.
     #[func]
-    fn zones_at(&self, point: Vector3) -> PackedInt32Array {
+    pub(crate) fn zones_at(&self, point: Vector3) -> PackedInt32Array {
         crate::calls::hit("GSSimZoneIndex.zones_at");
         let p = v3(point);
         let held = self.zones.iter().enumerate();
