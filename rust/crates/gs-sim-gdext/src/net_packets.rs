@@ -688,9 +688,7 @@ impl GSSimNetPackets {
         mut result: Gd<Object>,
     ) -> Variant {
         crate::calls::hit("GSSimNetPackets.decode");
-        if !flag(&registry, "_sealed") {
-            registry.call("seal", &[]);
-        }
+        crate::gs_net::schema::ensure_sealed(&mut registry);
         let parse = "parse".to_variant();
         let head = net_say::read(&mut reader, |r| (r.read_bits(ID_BITS), r.read_varint()));
         let Some((id, bits)) = head else {

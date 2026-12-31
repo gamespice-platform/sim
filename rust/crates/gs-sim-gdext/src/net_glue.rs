@@ -308,9 +308,7 @@ pub(crate) fn snapshot_core(manager: &mut Gd<Object>) -> Variant {
 }
 
 pub(crate) fn id_in(registry: &mut Gd<Object>, name: &Variant) -> i64 {
-    if !registry.get("_sealed").booleanize() {
-        registry.call("seal", &[]);
-    }
+    crate::gs_net::schema::ensure_sealed(registry);
     let by_name = registry.get("_by_name");
     if !by_name.call("has", std::slice::from_ref(name)).booleanize() {
         return -1;

@@ -16,6 +16,9 @@ static SCHEMA: Stock = Stock::new(
         "schema_payload",
         "type_names",
         "required_names",
+        "seal",
+        "_compute_schema_hash",
+        "explain",
     ],
 );
 const MAX_NAME: i64 = 128;
@@ -48,9 +51,7 @@ pub(crate) fn payload(registry: &mut Obj) -> PackedByteArray {
 }
 
 fn encode(registry: &mut Obj) -> PackedByteArray {
-    if !flag(registry, "_sealed") {
-        registry.call("seal", &[]);
-    }
+    ensure_sealed(registry);
     let list = if SCHEMA.own(registry) & 4 != 0 {
         registry.call("type_names", &[]).to::<PackedStringArray>()
     } else {
@@ -79,6 +80,106 @@ fn encode(registry: &mut Obj) -> PackedByteArray {
     PackedByteArray::from(packet.bytes)
 }
 
+fn required(registry: &mut Obj) -> PackedStringArray {
+    if SCHEMA.own(registry) & 8 != 0 {
+        return registry.call("required_names", &[]).to();
+    }
+    names(registry, true)
+}
+fn hash(registry: &mut Obj) -> GString {
+    if SCHEMA.own(registry) & 32 != 0 {
+        return registry.call("_compute_schema_hash", &[]).stringify();
+    }
+    let list = required(registry);
+    let text = list
+        .as_slice()
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join("|");
+    GString::from(text)
+        .to_variant()
+        .call("sha256_text", &[])
+        .stringify()
+}
+pub(crate) fn ensure_sealed(registry: &mut Obj) {
+    if flag(registry, "_sealed") {
+        return;
+    }
+    if SCHEMA.own(registry) & 16 != 0 {
+        registry.call("seal", &[]);
+        return;
+    }
+    registry.set("_sealed", &true.to_variant());
+    let value = hash(registry);
+    registry.set("_schema_hash", &value.to_variant());
+    if let Some(mut logger) = obj(registry, "_registry_log") {
+        let count = crate::net_glue::len(&registry.get("_by_name"));
+        let needed = required(registry).len() as i64;
+        let short = value.to_string().chars().take(12).collect::<String>();
+        logger.call(
+            "info",
+            vslice![
+                "net.msg",
+                "message schema sealed",
+                vdict! {"types"=>count,"required"=>needed,"hash"=>short}
+            ],
+        );
+    }
+}
+fn explain(
+    there: &PackedStringArray,
+    here: &PackedStringArray,
+    conflicts: &PackedStringArray,
+    server: bool,
+) -> Option<Obj> {
+    let join = |list: &PackedStringArray| {
+        list.as_slice()
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let mut parts = Vec::new();
+    let mut message = "";
+    if !there.is_empty() {
+        message = if server {
+            "This server's game needs a newer game client."
+        } else {
+            "This server is running an older version of this game."
+        };
+        let other = if server { "client" } else { "server" };
+        parts.push(format!(
+            "the {other} does not know the required message types: {}",
+            join(there)
+        ));
+    }
+    if !here.is_empty() {
+        if message.is_empty() {
+            message = if server {
+                "This game client is newer than the server's game."
+            } else {
+                "This server's game needs a newer game client."
+            };
+        }
+        let local = if server { "server" } else { "client" };
+        parts.push(format!(
+            "this {local} does not know the required message types: {}",
+            join(here)
+        ));
+    }
+    if !conflicts.is_empty() {
+        if message.is_empty() {
+            message = "This server and this game client cannot tell two of their messages apart.";
+        }
+        parts.push(format!("these types share a wire id: {}", join(conflicts)));
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    let result = crate::gs_net::moderation::fail("version", message, &parts.join("; "))?;
+    obj(&result, "error")
+}
 fn wire_id(name: &GString) -> i64 {
     let hex = name.to_variant().call("sha256_text", &[]);
     int(&hex
@@ -139,15 +240,11 @@ fn compare(
     add(registry, "peers_version", 1);
     let refused = registry.get("_refused");
     if !here.is_empty() || !there.is_empty() || !conflicts.is_empty() {
-        let error = registry.call(
-            "explain",
-            &[
-                there.to_variant(),
-                here.to_variant(),
-                conflicts.to_variant(),
-                server.to_variant(),
-            ],
-        );
+        let error = if SCHEMA.own(registry) & 64 != 0 {
+            registry.call("explain", vslice![there, here, conflicts, server])
+        } else {
+            explain(&there, &here, &conflicts, server).to_variant()
+        };
         if !error.is_nil() {
             refused.call("set", &[peer.to_variant(), error.clone()]);
             registry.emit_signal("peer_refused", &[peer.to_variant(), error.clone()]);
@@ -210,6 +307,73 @@ pub(crate) fn forget(registry: &mut Obj, id: i64) {
 
 #[godot_api(secondary)]
 impl GSSimNetMessageRegistry {
+    #[func]
+    fn wire_id_for(type_name: StringName) -> i64 {
+        wire_id(&GString::from(&type_name))
+    }
+    #[func(gd_self)]
+    fn on(this: Gd<Self>, type_name: StringName, handler: Callable) -> Option<Obj> {
+        let registry = this.upcast::<Object>();
+        let table = registry.get("_by_name").to::<VarDictionary>();
+        let Some(mut row) = table
+            .get(&type_name)
+            .and_then(|v| v.try_to::<VarDictionary>().ok())
+        else {
+            return crate::gs_net::moderation::fail(
+                "invalid",
+                &format!("Unknown message type '{type_name}'."),
+                "",
+            );
+        };
+        row.set("handler", handler);
+        crate::gs_net::moderation::success(type_name.to_variant())
+    }
+    #[func(gd_self)]
+    fn seal(this: Gd<Self>) {
+        ensure_sealed(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn is_sealed(this: Gd<Self>) -> bool {
+        flag(&this.upcast(), "_sealed")
+    }
+    #[func(gd_self)]
+    fn schema_hash(this: Gd<Self>) -> GString {
+        let mut registry = this.upcast::<Object>();
+        ensure_sealed(&mut registry);
+        let digest = registry.get("_schema_hash").stringify();
+        if !digest.is_empty() {
+            return digest;
+        }
+        let digest = hash(&mut registry);
+        registry.set("_schema_hash", &digest.to_variant());
+        digest
+    }
+    #[func(gd_self)]
+    fn _compute_schema_hash(this: Gd<Self>) -> GString {
+        hash(&mut this.upcast())
+    }
+    #[func]
+    fn explain(
+        missing_there: PackedStringArray,
+        missing_here: PackedStringArray,
+        conflicts: PackedStringArray,
+        is_server: bool,
+    ) -> Option<Obj> {
+        explain(&missing_there, &missing_here, &conflicts, is_server)
+    }
+    #[func(gd_self)]
+    fn refusal_of(this: Gd<Self>, peer_id: i64) -> Option<Obj> {
+        this.upcast::<Object>()
+            .get("_refused")
+            .to::<VarDictionary>()
+            .get(peer_id)?
+            .try_to()
+            .ok()
+    }
+    #[func]
+    fn _frame(mut writer: Obj, id: i64, mut body: Obj) {
+        crate::net_say::frame(&mut writer, id, ID_BITS, &mut body);
+    }
     #[func(gd_self)]
     fn type_names(this: Gd<Self>) -> PackedStringArray {
         names(&this.upcast(), false)

@@ -23,6 +23,7 @@ pub(crate) mod interest;
 pub(crate) mod module;
 mod render;
 mod snapshots;
+mod wires;
 mod world;
 pub(crate) use snapshots::{listens, match_tick, pull_piece, update};
 
@@ -197,6 +198,9 @@ fn field(bridge: &mut Obj) {
     gone.sort_unstable();
     added.clear();
     removed.clear();
+    send_field(bridge, &field, &ids, &gone, None);
+}
+fn send_field(bridge: &Obj, field: &Obj, ids: &[i64], gone: &[i64], peer: Option<i64>) {
     let planted = field.get("_planted").to::<AnyDictionary>();
     for chunk in 0..ids.len().div_ceil(300).max(1) {
         let start = chunk * 300;
@@ -221,11 +225,16 @@ fn field(bridge: &mut Obj) {
         }
         w.write_varint(if chunk == 0 { gone.len() as i64 } else { 0 });
         if chunk == 0 {
-            for &id in &gone {
+            for &id in gone {
                 w.write_varint(id);
             }
         }
-        broadcast(bridge, 5, &PackedByteArray::from(w.bytes));
+        let data = PackedByteArray::from(w.bytes);
+        if let Some(peer) = peer {
+            tell(bridge, peer, 5, &data);
+        } else {
+            broadcast(bridge, 5, &data);
+        }
     }
 }
 

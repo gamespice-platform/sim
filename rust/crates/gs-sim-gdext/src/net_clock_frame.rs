@@ -485,6 +485,58 @@ fn margin(clock: &Gd<Object>) -> i64 {
 
 #[godot_api]
 impl GSSimNetClockHost {
+    #[func]
+    fn server_in_process() -> bool {
+        thread_local! {
+            static CLOCK_CLASS:Option<Gd<godot::classes::Script>>=try_load::<godot::classes::Script>("res://addons/gs_net/core/gs_net_clock.gd").ok();
+        }
+        CLOCK_CLASS.with(|script| {
+            script
+                .as_ref()
+                .is_some_and(|s| int(&s.get("_servers_in_process")) > 0)
+        })
+    }
+    #[func]
+    fn adopt_tick_rate(rate: i64) {
+        if rate <= 0 {
+            return;
+        }
+        let mut engine = Engine::singleton();
+        let steps = rate.saturating_add(3) / 4;
+        let raised = i64::from(engine.get_max_physics_steps_per_frame()) < steps;
+        if raised {
+            engine.set_max_physics_steps_per_frame(steps as i32);
+        }
+        engine.set_physics_ticks_per_second(rate as i32);
+    }
+    #[func(gd_self)]
+    fn lost_seconds(this: Gd<Self>) -> f64 {
+        number(&this.upcast(), "_lost_seconds")
+    }
+    #[func(gd_self)]
+    fn lost_count(this: Gd<Self>) -> i64 {
+        int(&this.upcast::<Object>().get("_lost_count"))
+    }
+    #[func(gd_self)]
+    fn floor_count(this: Gd<Self>) -> i64 {
+        int(&this.upcast::<Object>().get("_floor_count"))
+    }
+    #[func(gd_self)]
+    fn is_lead_reported(this: Gd<Self>) -> bool {
+        this.upcast::<Object>().get("_lead_live").booleanize()
+    }
+    #[func(gd_self)]
+    fn reported_lead(this: Gd<Self>) -> f64 {
+        number(&this.upcast(), "_lead_target")
+    }
+    #[func(gd_self)]
+    fn lead_reports(this: Gd<Self>) -> i64 {
+        int(&this.upcast::<Object>().get("_lead_reports"))
+    }
+    #[func(gd_self)]
+    fn late_lead_reports(this: Gd<Self>) -> i64 {
+        int(&this.upcast::<Object>().get("_lead_late_reports"))
+    }
     #[func(gd_self)]
     fn catch_up_threshold_ticks(this: Gd<Self>) -> i64 {
         margin(&this.upcast()).max(1)

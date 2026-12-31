@@ -31,6 +31,9 @@ fn cue(bridge: &mut Obj, kind: i64, data: VarDictionary) {
 }
 
 pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
+    if super::wires::dispatch(handler, message) {
+        return true;
+    }
     static BRIDGE: Stock = Stock::new("hungry_net_bridge_client.gd", &["_on_event"]);
     let Some(bridge) = handler.object() else {
         return false;
@@ -60,19 +63,7 @@ fn event(mut bridge: Obj, message: &Obj) {
     let bytes = message.get("body").to::<PackedByteArray>();
     let mut r = Reader::new(bytes.as_slice());
     match kind {
-        0 | 1 | 3 | 4 => {
-            let Some(mut reader) = obj(&bridge, "Reader") else {
-                return;
-            };
-            let reader = reader.call("new", &[bytes.to_variant()]);
-            let method = match kind {
-                0 => "_apply_hello",
-                1 => "_apply_join",
-                3 => "_apply_spawn",
-                _ => "_apply_despawn",
-            };
-            bridge.call(method, &[reader]);
-        }
+        0 | 1 | 3 | 4 => super::wires::event(&mut bridge, &world, kind, &mut r),
         2 => {
             let id = r.read_varint();
             world.clone().call("remove_player", &[id.to_variant()]);
@@ -289,7 +280,7 @@ fn world_event(bridge: &mut Obj, mut world: Obj, kind: i64, r: &mut Reader) {
     cue(bridge, kind, data);
 }
 
-fn carry(bridge: &Obj, id: i64) {
+pub(super) fn carry(bridge: &Obj, id: i64) {
     let Some(monster) = obj(bridge, "world").and_then(|world| monster(&world, id)) else {
         return;
     };
