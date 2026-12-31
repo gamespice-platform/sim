@@ -13,9 +13,16 @@ use super::{io_bot::GSSimWipeoutIoBot, runners::GSSimWipeoutRunners};
 type Obj = Gd<Object>;
 static RUNNERS: Stock = Stock::new(
     "wo_runners.gd",
-    &["run", "_ready_for", "_on_due", "tune", "sent"],
+    &[
+        "run",
+        "_ready_for",
+        "_on_due",
+        "tune",
+        "sent",
+        "race_order",
+    ],
 );
-static GAME: Stock = Stock::new("wo_game_runners.gd", &["_drive_io"]);
+static GAME: Stock = Stock::new("wo_game_runners.gd", &["_drive_io", "race_order"]);
 static IO: Stock = Stock::new("wo_io_bot.gd", &["run", "_on_asks"]);
 
 #[cfg(feature = "brain")]
@@ -135,7 +142,7 @@ fn local(game: &mut Obj, walkers: AnyArray) {
     if walkers.is_empty() {
         return;
     }
-    if GAME.own(game) != 0 {
+    if GAME.own(game) & 1 != 0 {
         game.call("_drive_io", &[walkers.to_variant()]);
         return;
     }
@@ -203,6 +210,45 @@ fn local(game: &mut Obj, walkers: AnyArray) {
         #[cfg(not(feature = "movers"))]
         clock.call(&name.stringify().to_string(), &[index.to_variant()]);
     }
+}
+
+/// `WoGame.race_order`: everybody still racing or home, in race order; nobody on an arena.
+pub(super) fn order(game: &mut Obj) -> Array<StringName> {
+    #[cfg(feature = "brain")]
+    if GAME.own(game) & 2 == 0 && GAME.extends(game) {
+        let (Some(mut stage), Some(mut runners)) = (child(game, "stage"), child(game, "runners"))
+        else {
+            return Array::new();
+        };
+        static STAGE: Stock = Stock::new("wo_course_base.gd", &["is_course"]);
+        let course = if STAGE.own(&stage) != 0 {
+            stage.call("is_course", &[]).booleanize()
+        } else {
+            flag(&stage, "_course")
+        };
+        if !course {
+            return Array::new();
+        }
+        if RUNNERS.own(&runners) & 32 == 0 && RUNNERS.extends(&runners) {
+            return ready(game, &mut runners).map_or_else(Array::new, |native| {
+                native.bind().race_order(game.get("players").to())
+            });
+        }
+        return names(&runners.call("race_order", vslice![game]));
+    }
+    names(&game.call("race_order", &[]))
+}
+
+/// The ids of a script's own order, whatever its array is typed as.
+fn names(order: &Variant) -> Array<StringName> {
+    order.try_to::<AnyArray>().map_or_else(
+        |_| Array::new(),
+        |ids| {
+            ids.iter_shared()
+                .map(|id| StringName::from(&id.stringify()))
+                .collect()
+        },
+    )
 }
 
 pub(super) fn drive(game: &mut Obj) {

@@ -8,6 +8,7 @@ mod client;
 mod damage;
 mod draw;
 mod game;
+mod gear;
 mod hands;
 #[cfg(feature = "brain")]
 mod io_bot;
@@ -38,6 +39,7 @@ mod replay;
 pub(crate) mod runners;
 mod stage;
 mod ticker;
+mod touch;
 mod view;
 pub(crate) mod walk;
 pub(crate) mod watch;

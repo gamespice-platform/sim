@@ -37,9 +37,11 @@ pub(super) fn mask(mut physics: Obj, props: bool) -> i64 {
         .fold(0, |mask, bit| mask | 1i64 << bit)
 }
 
-fn machinery(audio: &mut Obj, stage: &mut Obj, at: Vector3, seconds: f64) {
+/// Plays what the machines did between the last frame and `seconds`; the count that started. A jump in time (a new stage,
+/// a reconnect, a pause) is not a sweep: that frame only remembers the time.
+fn machinery(audio: &mut Obj, stage: &mut Obj, at: Vector3, seconds: f64) -> i64 {
     let Ok(native) = audio.get("_machines").try_to::<Gd<GSSimWipeoutMachines>>() else {
-        return;
+        return 0;
     };
     let manager = child(audio, "manager");
     let deck = manager.as_ref().and_then(|_| super::stage::deck(stage));
@@ -51,17 +53,19 @@ fn machinery(audio: &mut Obj, stage: &mut Obj, at: Vector3, seconds: f64) {
         "machine_tile",
         "machine_fall",
     ];
+    let mut started = 0;
     for event in heard.as_slice() {
         let Some(sound) = names.get(event.w as usize) else {
             continue;
         };
         let id = StringName::from(*sound);
         let position = Vector3::new(event.x, event.y, event.z);
-        play_at(audio, manager.as_ref(), &id, position);
+        started += i64::from(play_at(audio, manager.as_ref(), &id, position));
     }
+    started
 }
 
-fn play_at(audio: &mut Obj, manager: Option<&Obj>, id: &StringName, at: Vector3) {
+fn play_at(audio: &mut Obj, manager: Option<&Obj>, id: &StringName, at: Vector3) -> bool {
     #[cfg(feature = "audio")]
     if AUDIO.own(audio) & 8 == 0
         && let Some(desk) = manager.and_then(|manager| {
@@ -71,10 +75,9 @@ fn play_at(audio: &mut Obj, manager: Option<&Obj>, id: &StringName, at: Vector3)
                 .ok()
         })
     {
-        desk.bind().play_at(id, at, 1., 1.);
-        return;
+        return desk.bind().play_at(id, at, 1., 1.) > 0;
     }
-    audio.call("play_at_point", vslice![id, at]);
+    audio.call("play_at_point", vslice![id, at]).booleanize()
 }
 
 /// One weapon use at `at`, by `ZeeWeaponNet`'s kind number.
@@ -112,6 +115,12 @@ fn kind_number(outcome: &Obj) -> i64 {
 
 #[godot_api(secondary)]
 impl GSSimWipeoutView {
+    /// The machines of `stage` heard once, for a suite that steps the course by hand; the count that started.
+    #[func]
+    fn play_machines(mut audio: Obj, mut stage: Obj, seconds: f64, listener: Vector3) -> i64 {
+        machinery(&mut audio, &mut stage, listener, seconds)
+    }
+
     /// The player's own shot, from the drawn rig: a predicted use, heard at the camera the tick it happens.
     #[func]
     fn own_shot(outcome: Obj, client: Obj) {
@@ -184,7 +193,7 @@ pub(super) fn frame(client: &Obj, game: &Obj, camera: &Gd<Camera3D>, delta: f64)
         return;
     }
     if hooks & 4 == 0 {
-        machinery(&mut audio, &mut stage, at, seconds)
+        machinery(&mut audio, &mut stage, at, seconds);
     } else {
         audio.call("present_machinery", vslice![stage, seconds, at]);
     }
