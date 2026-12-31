@@ -159,6 +159,10 @@ fn declared(script: &Gd<Script>) -> [usize; 4] {
 
 /// Whether a snapshot has to reach `behaviour` although its script has no `_net_state_applied`.
 pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
+    #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
+    if crate::gs_net::prop_hunt::events::listens(behaviour) {
+        return true;
+    }
     #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
     if crate::gs_net::hungry::listens(behaviour) {
         return true;
@@ -201,6 +205,34 @@ pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
 
 /// `behaviour._net_state_applied(tick)`, done here for a bound one.
 pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
+    #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
+    if crate::gs_net::prop_hunt::events::update(behaviour, tick.try_to().unwrap_or(-1), 1) {
+        return;
+    }
+    #[cfg(all(
+        feature = "brain",
+        feature = "decks",
+        feature = "motor",
+        feature = "volumes",
+        feature = "players",
+        feature = "weapon",
+        feature = "killview",
+        feature = "events",
+        feature = "present",
+        feature = "hull_view",
+        feature = "rank",
+        feature = "doors",
+        feature = "crowd",
+        feature = "net_core",
+        feature = "net_bits",
+        feature = "snapshot",
+        feature = "net_pack",
+        feature = "weapon_net",
+        feature = "interp"
+    ))]
+    if crate::smash::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 1) {
+        return;
+    }
     #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
     if crate::gs_net::hungry::update(behaviour, tick.try_to().unwrap_or(-1), false) {
         return;
@@ -273,6 +305,34 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
 
 /// `behaviour._net_interpolated(tick)`, done here for a bound one.
 pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
+    #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
+    if crate::gs_net::prop_hunt::events::update(behaviour, tick.try_to().unwrap_or(-1), 2) {
+        return;
+    }
+    #[cfg(all(
+        feature = "brain",
+        feature = "decks",
+        feature = "motor",
+        feature = "volumes",
+        feature = "players",
+        feature = "weapon",
+        feature = "killview",
+        feature = "events",
+        feature = "present",
+        feature = "hull_view",
+        feature = "rank",
+        feature = "doors",
+        feature = "crowd",
+        feature = "net_core",
+        feature = "net_bits",
+        feature = "snapshot",
+        feature = "net_pack",
+        feature = "weapon_net",
+        feature = "interp"
+    ))]
+    if crate::smash::net::player_update(behaviour, tick.try_to().unwrap_or(-1), 2) {
+        return;
+    }
     #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
     if crate::gs_net::hungry::update(behaviour, tick.try_to().unwrap_or(-1), true) {
         return;

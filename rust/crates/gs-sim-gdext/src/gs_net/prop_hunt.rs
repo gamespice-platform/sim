@@ -14,6 +14,7 @@ use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 type Obj = Gd<Object>;
 mod client_frame;
+pub(crate) mod events;
 pub(crate) static BRIDGE: Stock = Stock::new(
     "ph_net_bridge.gd",
     &[

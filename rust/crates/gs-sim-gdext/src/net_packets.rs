@@ -773,6 +773,10 @@ impl GSSimNetPackets {
             if crate::zz_ticks::net::events::dispatch(&handler, &message) {
                 return;
             }
+            #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
+            if crate::gs_net::prop_hunt::events::dispatch(&handler, &message) {
+                return;
+            }
             #[cfg(all(feature = "playlot", feature = "net_bits"))]
             if crate::gs_net::playlot::dispatch(&handler, &message) {
                 return;
