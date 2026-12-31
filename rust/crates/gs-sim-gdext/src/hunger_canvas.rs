@@ -333,7 +333,7 @@ pub struct GSSimHungerCanvas {
 impl GSSimHungerCanvas {
     /// The void, the floor, its clouds and grid, and the wall. `colours`: void, floor, grid line, wall.
     #[func]
-    fn ground(
+    pub(crate) fn ground(
         &self,
         mut canvas: Gd<CanvasItem>,
         view: Rect2,
@@ -399,7 +399,7 @@ impl GSSimHungerCanvas {
 
     /// The rocks in view, `blocks` as x, y and radius.
     #[func]
-    fn layout(
+    pub(crate) fn layout(
         &self,
         mut canvas: Gd<CanvasItem>,
         view: Rect2,
@@ -421,7 +421,12 @@ impl GSSimHungerCanvas {
 
     /// `HungryHazards.placements()` in view, each by its definition's effect, radius and colour.
     #[func]
-    fn hazards(&self, mut canvas: Gd<CanvasItem>, view: Rect2, placements: AnyDictionary) {
+    pub(crate) fn hazards(
+        &self,
+        mut canvas: Gd<CanvasItem>,
+        view: Rect2,
+        placements: AnyDictionary,
+    ) {
         crate::calls::hit("GSSimHungerCanvas.hazards");
         let canvas = &mut canvas;
         for placement in placements.values_shared() {
@@ -479,7 +484,7 @@ impl GSSimHungerCanvas {
     /// Everything in the field among the grid `ids` but its crumbs: planted food, fruit and item drops. `radii` is the
     /// fruit's, the item's, then a planted piece's by tier; `colours` the planted one, the fruits, then the items.
     #[func]
-    fn field_items(
+    pub(crate) fn field_items(
         &self,
         mut canvas: Gd<CanvasItem>,
         field: Obj,
@@ -540,7 +545,7 @@ impl GSSimHungerCanvas {
 
     /// `HungryWorld`'s shots in flight, oldest id first. `tints` is an item's colour by its id.
     #[func]
-    fn projectiles(
+    pub(crate) fn projectiles(
         &self,
         mut canvas: Gd<CanvasItem>,
         world: Obj,
@@ -579,7 +584,7 @@ impl GSSimHungerCanvas {
     /// Moves every beacon's ripple on in `beacons` (player id to seconds into it), starting one for a monster just
     /// beaconed and dropping one whose monster is not, or is dead. Answers the ids that rippled.
     #[func]
-    fn beacons_advance(
+    pub(crate) fn beacons_advance(
         &self,
         monsters: AnyArray,
         mut beacons: VarDictionary,
@@ -629,7 +634,7 @@ impl GSSimHungerCanvas {
     /// is not, except on `me`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn beacons(
+    pub(crate) fn beacons(
         &self,
         mut canvas: Gd<CanvasItem>,
         view: Rect2,
@@ -702,7 +707,7 @@ impl GSSimHungerCanvas {
     /// `riders` is the renderer's node per player. Answers the offsets into `places` of those the script has to
     /// build, dress or resize.
     #[func]
-    fn riders(
+    pub(crate) fn riders(
         &self,
         monsters: AnyArray,
         places: PackedFloat64Array,
@@ -787,7 +792,7 @@ impl GSSimHungerCanvas {
     /// kind's mass by its id.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn hunters(
+    pub(crate) fn hunters(
         &self,
         mut canvas: Gd<CanvasItem>,
         view: Rect2,
@@ -852,7 +857,7 @@ impl GSSimHungerCanvas {
     /// radius of the piece it sits on.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn monsters(
+    pub(crate) fn monsters(
         &self,
         mut canvas: Gd<CanvasItem>,
         view: Rect2,

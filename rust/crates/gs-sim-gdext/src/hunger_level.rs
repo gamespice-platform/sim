@@ -276,7 +276,7 @@ impl GSSimHungerLevel {
     /// hold one entry a step of `cutoffs`. For a `_draw`, in place of a `draw_circle` a crumb.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn draw_scatter(
+    pub(crate) fn draw_scatter(
         &self,
         item: Rid,
         ids: PackedInt64Array,

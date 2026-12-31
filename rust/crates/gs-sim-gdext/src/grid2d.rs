@@ -274,7 +274,7 @@ impl GSSimGrid2D {
 
     /// `GS2DGrid.query_rect`: the same ids in the same order.
     #[func]
-    fn query_rect(&mut self, rect: Rect2, exclude: i64) -> PackedInt64Array {
+    pub(crate) fn query_rect(&mut self, rect: Rect2, exclude: i64) -> PackedInt64Array {
         crate::calls::hit("GSSimGrid2D.query_rect");
         let r = Rect {
             x: rect.position.x,

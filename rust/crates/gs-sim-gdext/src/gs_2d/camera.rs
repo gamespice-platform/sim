@@ -1,6 +1,6 @@
 //! `GS2DCameraRig`'s frame. The zoom and clamp are `GSCameraZoom2D`'s arithmetic.
 
-use godot::classes::{Camera2D, Node2D};
+use godot::classes::{Camera2D, Engine, ICamera2D, Node2D};
 use godot::prelude::*;
 
 use crate::names::{held, names, read, write};
@@ -48,6 +48,14 @@ fn share(delta: f64, whole: f64) -> f64 {
 
 pub(super) fn step(mut rig: Gd<Camera2D>, delta: f64) {
     let at = rig.clone().upcast::<Object>();
+    #[cfg(all(feature = "net_bits", feature = "hunger", feature = "motor2d"))]
+    let radius = if HUNGRY.extends(&at) {
+        Some(crate::gs_net::hungry::camera::step(&rig))
+    } else {
+        None
+    };
+    #[cfg(not(all(feature = "net_bits", feature = "hunger", feature = "motor2d")))]
+    let radius = None;
     let (follows, zooms, clamps) = KEYS.with(|keys| {
         (
             held::<Node2D>(&at, &keys.target).is_some(),
@@ -68,7 +76,7 @@ pub(super) fn step(mut rig: Gd<Camera2D>, delta: f64) {
         if own & ZOOM != 0 {
             rig.call("_zoom", &[delta.to_variant()]);
         } else {
-            zoom(rig.clone(), delta);
+            zoom_with_radius(rig.clone(), delta, radius);
         }
     }
     if clamps {
@@ -98,9 +106,14 @@ pub(super) fn follow(mut rig: Gd<Camera2D>, delta: f64) {
     });
 }
 
-pub(super) fn zoom(mut rig: Gd<Camera2D>, delta: f64) {
+pub(super) fn zoom(rig: Gd<Camera2D>, delta: f64) {
+    zoom_with_radius(rig, delta, None)
+}
+fn zoom_with_radius(mut rig: Gd<Camera2D>, delta: f64, radius: Option<f64>) {
     let mut at = rig.clone().upcast::<Object>();
-    let radius = if RIG.own(&at) & RADIUS != 0 {
+    let radius = if let Some(radius) = radius {
+        radius
+    } else if RIG.own(&at) & RADIUS != 0 {
         rig.call("_target_radius", &[])
             .try_to_relaxed()
             .unwrap_or(0.0)
@@ -171,4 +184,23 @@ pub(super) fn clamp(mut rig: Gd<Camera2D>) {
             axis(view.y, zoom.y, bounds.position.y, end.y, now.y),
         ));
     });
+}
+
+#[cfg(all(feature = "net_bits", feature = "hunger", feature = "motor2d"))]
+static HUNGRY: Stock = Stock::new("hungry_camera.gd", &[]);
+#[derive(GodotClass)]
+#[class(base=Camera2D,init,tool)]
+pub struct GSSim2DCameraNode {
+    base: Base<Camera2D>,
+}
+#[godot_api]
+impl ICamera2D for GSSim2DCameraNode {
+    fn process(&mut self, delta: f64) {
+        if Engine::singleton().is_editor_hint() {
+            return;
+        }
+        let rig = self.to_gd().upcast::<Camera2D>();
+        let _free = self.base_mut();
+        step(rig, delta);
+    }
 }
