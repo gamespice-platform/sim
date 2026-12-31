@@ -876,3 +876,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 871 | Receive Fatal Contact rules, attachments, projectiles, objectives and map updates in Rust. |
 | 872 | Drive matchmaking search, friend presence and achievement reporting clocks in Rust. |
 | 873 | Update Zombie Zone weapon, health and stamina HUD in Rust. |
+| 874 | Share the native model cache with Zombie Zone weapon previews. |

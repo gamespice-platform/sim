@@ -12,7 +12,7 @@ type Model = Gd<Node3D>;
 const AW: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
 const ZEE: &str = "res://addons/zee_weapons/art/zee_model_cache.gd";
 const ASSETS: &str = "res://addons/fc_weapons/assets/";
-fn class(zee: bool) -> Option<Gd<Script>> {
+pub(crate) fn class(zee: bool) -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(if zee { ZEE } else { AW }).ok()
 }
 fn imported(path: &str, zee: bool) -> bool {
@@ -31,7 +31,7 @@ fn imported(path: &str, zee: bool) -> bool {
         .stringify();
     !zee && out.is_empty() || FileAccess::file_exists(&out)
 }
-fn locate(cache: &Gd<Script>, path: &str, zee: bool) -> String {
+pub(crate) fn locate(cache: &Gd<Script>, path: &str, zee: bool) -> String {
     let root = cache.get("_asset_root").stringify().to_string();
     let mut real = path.to_owned();
     if root != "res://" && path.starts_with("res://assets/") {
@@ -128,7 +128,7 @@ fn scene(cache: &mut Gd<Script>, path: &GString, zee: bool) -> Option<Gd<PackedS
     }
     Some(scene)
 }
-pub(super) fn instance(path: &Variant, zee: bool) -> Option<Model> {
+pub(crate) fn instance(path: &Variant, zee: bool) -> Option<Model> {
     let mut cache = class(zee)?;
     let path = path.stringify();
     let scene = scene(&mut cache, &path, zee)?;
@@ -174,7 +174,7 @@ fn boxes(root: &Model, vertices: bool) -> Vec<(Transform3D, Gd<godot::classes::M
     }
     parts
 }
-pub(super) fn bounds(path: &Variant, zee: bool) -> Aabb {
+pub(crate) fn bounds(path: &Variant, zee: bool) -> Aabb {
     let Some(cache) = class(zee) else {
         return Aabb::default();
     };

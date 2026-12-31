@@ -58,7 +58,7 @@ pub(crate) mod materials;
 #[cfg(feature = "world_hold")]
 mod matte;
 #[cfg(feature = "world_hold")]
-mod model_cache;
+pub(crate) mod model_cache;
 #[cfg(feature = "world_hold")]
 mod mount;
 pub(crate) mod muzzle;
