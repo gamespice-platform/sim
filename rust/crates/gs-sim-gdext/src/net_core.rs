@@ -348,7 +348,12 @@ fn native_enc(d: &NetDecl, v: &Variant) -> Option<Enc> {
     }
 }
 
-fn encode_custom(var: &Gd<Object>, value: &Variant, pads: usize, overridden: bool) -> Pre {
+pub(crate) fn encode_custom(
+    var: &Gd<Object>,
+    value: &Variant,
+    pads: usize,
+    overridden: bool,
+) -> Pre {
     let mut pre = Pre {
         pads,
         data: vec![Vec::new(); pads],

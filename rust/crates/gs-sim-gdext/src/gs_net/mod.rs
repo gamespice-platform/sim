@@ -79,3 +79,9 @@ pub(crate) mod template;
 pub(crate) mod peers;
 #[cfg(feature = "net_core")]
 pub(crate) mod schema;
+
+#[cfg(feature = "net_core")]
+mod spawner;
+
+#[cfg(feature = "net_core")]
+mod behaviour;

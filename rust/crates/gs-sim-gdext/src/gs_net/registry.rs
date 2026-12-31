@@ -270,7 +270,7 @@ impl GSSimNetRegistry {
     }
 }
 
-fn owned_by(registry: &mut Obj, peer_id: i64) -> Variant {
+pub(crate) fn owned_by(registry: &mut Obj, peer_id: i64) -> Variant {
     let out = crate::net_glue::empty_like(&registry.get("_all"));
     let ids = registry
         .get("_by_owner")
