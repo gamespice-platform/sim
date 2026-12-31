@@ -576,7 +576,7 @@ fn early(c: &mut Object3, k: &Keys) {
         let gained = f64::from(read::<Vector3>(&state, &k.position).y) - single(was[Y]);
         let step = held::<Object>(c, &k.tunables).map_or(0.0, |t| read::<f64>(&t, &k.step_height));
         if gained > 0.001 && gained <= step + 0.01 {
-            let _ = c.call(&k.step_up, &[gained.to_variant()]);
+            super::batch_loop::step_up(c, gained);
         }
     }
 }
@@ -609,7 +609,7 @@ fn late(c: &mut Object3, k: &Keys) {
     }
     let turn: f64 = read(&motor, &k.view_turn);
     if turn != 0.0 {
-        let _ = c.call(&k.turn, &[turn.to_variant()]);
+        super::batch_loop::turn(c, turn);
     }
 }
 
@@ -878,7 +878,7 @@ impl GSSimFpsControllerTick {
         if let Some(rows) = &mut rows {
             self.fill_row(k, c, &state, &motor, rows, own & RECORD != 0);
             let side: i64 = read(c, &k.ev_side);
-            let _ = rows.call(&k.mark_side, &[(side | SIDE_SIMULATED).to_variant()]);
+            super::batch_loop::mark(rows, side | SIDE_SIMULATED);
         } else if !replaying {
             if own & LATE != 0 {
                 let _ = c.call(&k.late, &[]);
@@ -920,7 +920,7 @@ impl GSSimFpsControllerTick {
         let resident = read::<bool>(motor, &k.batch_before)
             && read::<i64>(motor, &k.tick_events) & EVENTS_KNOWN != 0
             && !read::<bool>(state, &k.batch_dirty)
-            && rows.call(&k.slots_ready, &[]).booleanize();
+            && super::batch_loop::slots(rows);
         if resident {
             let step =
                 held::<Object>(c, &k.tunables).map_or(0.0, |t| read::<f64>(&t, &k.step_height));
@@ -932,7 +932,23 @@ impl GSSimFpsControllerTick {
                 step.to_variant(),
                 motor.get(&k.batch_slot),
             ];
-            let _ = rows.call(&k.record_slot, &args);
+            if let Ok(driver) = rows
+                .get("_native")
+                .try_to::<Gd<crate::server_tick::GSSimServerTick>>()
+            {
+                let _ = driver;
+                let row = [
+                    args[0].to::<i64>() as f64,
+                    replaying as f64,
+                    step,
+                    args[3].to::<i64>() as f64,
+                ];
+                crate::roster_tick::GSSimRosterTick::new_gd()
+                    .bind()
+                    .record(rows, &[row]);
+            } else {
+                rows.call(&k.record_slot, &args);
+            }
         } else if own {
             let _ = c.call(&k.record_row, &[rows.to_variant()]);
         } else {

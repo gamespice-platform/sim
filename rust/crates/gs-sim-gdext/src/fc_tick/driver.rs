@@ -247,19 +247,19 @@ impl Turn {
         let game = &self.game;
         pair_up(&self.commands, &ids, &game.get("_NO_PAIR"), &pairs)?;
         let knives = object(game, "knives").is_some() && game.get("_knife_charges").booleanize();
-        object(game, "_players_call")?.call(
-            "tick",
-            &[
-                game.to_variant(),
-                self.delta.to_variant(),
-                world.to_variant(),
-                self.shots.clone(),
-                ids.clone(),
-                knives.to_variant(),
-                surfing.to_variant(),
-                game.get("_tick_events"),
-                self.probe.fine.to_variant(),
-            ],
+        let players = object(game, "_players_call")?
+            .try_cast::<super::players_call::GSSimFcPlayersCall>()
+            .ok()?;
+        players.bind().tick(
+            game.clone(),
+            self.delta,
+            world.to_variant(),
+            self.shots.clone(),
+            ids.clone(),
+            knives,
+            surfing,
+            game.get("_tick_events"),
+            self.probe.fine,
         );
         let since = self.probe.lap("tb_players", since);
         flush_posts(game, self.shots.clone());

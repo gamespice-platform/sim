@@ -521,6 +521,17 @@ pub(crate) fn resume(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64) {
     stock_resume(m, s, c, delta);
 }
 
+pub(crate) fn cancel(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64) {
+    if number(m, "batch_clocks") != 0 || on(m, "_crouch_pending") {
+        crouch_now(m, s, c, delta);
+        settle_clocks(m, s, c, delta);
+    }
+    set(m, "batch_clocks", 0i64);
+    set(m, "_crouch_pending", false);
+    set(m, "_body_waits", false);
+    bodies::end(&mut m.get("body").to());
+}
+
 fn stock_resume(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64) {
     crouch_now(m, s, c, delta);
     settle_clocks(m, s, c, delta);

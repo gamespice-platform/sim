@@ -64,7 +64,6 @@ crate::names::names!(Keys {
     batch_sink,
     batch_sink_slot,
     _delta,
-    _grow,
     _loop_flags,
     _before_slots,
     _crouch_ok,
@@ -118,6 +117,104 @@ fn at(rows: &Variant, r: usize) -> Option<Obj> {
     rows.try_to::<AnyArray>().ok()?.get(r)?.try_to().ok()
 }
 
+pub(crate) fn grow(batch: &mut Obj, n: usize) {
+    for key in [
+        "_motors",
+        "_states",
+        "_commands",
+        "_bodies",
+        "_tuns",
+        "_cols",
+        "_cols_new",
+    ] {
+        batch.get(key).call("resize", &[(n as i64).to_variant()]);
+    }
+    let width = batch.get("_meta_len").to::<i64>() as usize;
+    for (key, size) in [("_meta", n * width), ("_slots", n)] {
+        let mut data = batch.get(key).to::<PackedInt64Array>();
+        data.resize(size);
+        batch.set(key, &data.to_variant());
+    }
+    for (key, size) in [("_deltas", n), ("_extra", n * EXTRA)] {
+        let mut data = batch.get(key).to::<PackedFloat64Array>();
+        data.resize(size);
+        batch.set(key, &data.to_variant());
+    }
+    for key in ["_sent_position", "_sent_velocity"] {
+        let mut data = batch.get(key).to::<PackedVector3Array>();
+        data.resize(n);
+        batch.set(key, &data.to_variant());
+    }
+    let mut stage = batch.get("_stage").to::<PackedByteArray>();
+    stage.resize(n);
+    batch.set("_stage", &stage.to_variant());
+}
+
+pub(crate) fn reserve(batch: &mut Obj, n: usize) {
+    let count = batch.get("_count").to::<i64>() as usize + n;
+    if batch.get("_stage").to::<PackedByteArray>().len() < count {
+        grow(batch, count);
+    }
+}
+
+pub(crate) fn start(batch: &mut Obj, delta: f64, slots: bool) -> bool {
+    let Ok(rows) = batch.get("_native_rows").try_to::<Gd<GSSimMotorRows>>() else {
+        return false;
+    };
+    if batch.get("_native").is_nil() {
+        if delta <= 0.0 {
+            return false;
+        }
+        batch.set("_native", &GSSimMotorBatch::new_gd().to_variant());
+        capabilities(batch);
+    }
+    crate::fps_glue::GSSimFpsSettle::new_gd()
+        .bind()
+        .batch_flags(batch.clone());
+    rows.bind()
+        .begin(batch.clone(), delta, slots, Vector2i::new(77, 45));
+    true
+}
+
+pub(crate) fn capabilities(batch: &mut Obj) {
+    batch.set("_meta_len", &4i64.to_variant());
+    for field in [
+        "_cols_ok",
+        "_states_ok",
+        "_crouch_ok",
+        "_before_ok",
+        "_fill_ok",
+        "_body_ok",
+        "_stale_ok",
+        "_finish_ok",
+    ] {
+        batch.set(field, &true.to_variant());
+    }
+}
+
+pub(crate) fn skip(batch: &mut Obj, row: i64) {
+    let Ok(driver) = batch.get("_native_rows").try_to::<Gd<GSSimMotorRows>>() else {
+        return;
+    };
+    let index = row as usize;
+    let mut stage = batch.get("_stage").to::<PackedByteArray>();
+    if stage.get(index) == Some(0) {
+        return;
+    }
+    driver.bind().back(batch, row);
+    stage[index] = 0;
+    batch.set("_stage", &stage.to_variant());
+    let (Some(mut motor), Some(mut state), Some(command)) = (
+        at(&batch.get("_motors"), index),
+        at(&batch.get("_states"), index),
+        at(&batch.get("_commands"), index),
+    ) else {
+        return;
+    };
+    let delta = batch.get("_deltas").to::<PackedFloat64Array>()[index];
+    super::step::cancel(&mut motor, &mut state, &command, delta);
+}
+
 /// `GSFpsMotorBatch.moved_after`, for the loops here: the rows after `row` run again.
 pub(crate) fn moved_after(batch: &mut Obj, row: i64) {
     match batch.get("_native_rows").try_to::<Gd<GSSimMotorRows>>() {
@@ -130,6 +227,21 @@ pub(crate) fn moved_after(batch: &mut Obj, row: i64) {
 
 #[godot_api]
 impl GSSimMotorRows {
+    #[func(gd_self)]
+    fn start_batch(_this: Gd<Self>, mut batch: Obj, delta: f64, slots: bool) -> bool {
+        start(&mut batch, delta, slots)
+    }
+
+    #[func]
+    fn grow_batch(&self, mut batch: Obj, size: i64) {
+        grow(&mut batch, size.max(0) as usize);
+    }
+
+    #[func(gd_self)]
+    fn skip_row(_this: Gd<Self>, mut batch: Obj, row: i64) {
+        skip(&mut batch, row);
+    }
+
     /// `motor`: the script `GSFpsMotor`, for its stage numbers; `cols`: the state's column numbers.
     #[func]
     fn setup(&mut self, motor: Gd<Script>, cols: Gd<Script>) {
@@ -159,7 +271,7 @@ impl GSSimMotorRows {
     /// event may read a resident row (`GSFpsTickEvents.native_slots`); `strides`: a row's answer with its state and
     /// without.
     #[func]
-    fn begin(&self, mut batch: Obj, delta: f64, event_slots: bool, strides: Vector2i) {
+    pub(crate) fn begin(&self, mut batch: Obj, delta: f64, event_slots: bool, strides: Vector2i) {
         crate::calls::hit("GSSimMotorRows.begin");
         let (k, n) = (&self.k, &self.n);
         let on = |name: &StringName| field::<bool>(&batch, name).unwrap_or(false);
@@ -203,7 +315,7 @@ impl GSSimMotorRows {
 
     /// `add`: a new row for `motor`'s tick of `state`, with its start run; the row.
     #[func]
-    fn add(
+    pub(crate) fn add(
         &self,
         mut batch: Obj,
         mut motor: Obj,
@@ -217,7 +329,7 @@ impl GSSimMotorRows {
         let r = row.max(0) as usize;
         put(&mut batch, &n._count, row + 1);
         if field::<PackedByteArray>(&batch, &n._stage).is_none_or(|s| s.len() <= r) {
-            batch.call(&k._grow, &[(row + 1).to_variant()]);
+            grow(&mut batch, r + 1);
         }
         let held = [
             (&n._motors, motor.to_variant()),
@@ -251,7 +363,7 @@ impl GSSimMotorRows {
 
     /// `answered`: whether `row`'s answer is in hand, running it when it waits unmoved.
     #[func]
-    fn answered(&self, mut batch: Obj, row: i64) -> bool {
+    pub(crate) fn answered(&self, mut batch: Obj, row: i64) -> bool {
         crate::calls::hit("GSSimMotorRows.answered");
         let r = row.max(0) as usize;
         if self.stage(&batch, r) != self.ready {
@@ -271,7 +383,7 @@ impl GSSimMotorRows {
 
     /// `ready_to`: how far from `row` the answers are in hand and the hull world was told of them.
     #[func]
-    fn ready_to(&self, batch: Obj, row: i64, limit: i64) -> i64 {
+    pub(crate) fn ready_to(&self, batch: Obj, row: i64, limit: i64) -> i64 {
         crate::calls::hit("GSSimMotorRows.ready_to");
         if !self.flag(&batch, &self.k._use_states) || row < self.whole(&batch, &self.n._out_from) {
             return row;
@@ -307,7 +419,7 @@ impl GSSimMotorRows {
 
     /// `finish`: ends `row`'s motor tick; whether the hull world holds where its player came to rest.
     #[func]
-    fn finish(&self, mut batch: Obj, row: i64) -> bool {
+    pub(crate) fn finish(&self, mut batch: Obj, row: i64) -> bool {
         crate::calls::hit("GSSimMotorRows.finish");
         let (k, n) = (&self.k, &self.n);
         let r = row.max(0) as usize;

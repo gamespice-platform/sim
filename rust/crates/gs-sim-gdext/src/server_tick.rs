@@ -149,7 +149,7 @@ impl GSSimServerTick {
     /// Sets `GSFpsState.Mode.GROUND` and `GSWeaponAccuracyClass.FLINCH_SEC` for the posture lane
     /// (as `GSSimPlayerPost.configure`).
     #[func]
-    fn configure(&mut self, ground_mode: i64, flinch_sec: f64) {
+    pub(crate) fn configure(&mut self, ground_mode: i64, flinch_sec: f64) {
         crate::calls::hit("GSSimServerTick.configure");
         self.cfg = Config {
             ground_mode,
@@ -160,7 +160,7 @@ impl GSSimServerTick {
     /// The players' loop's resident motor batch, made on first call: hand it to
     /// `GSFpsMotorBatch.use_native` so the loop's motor rows live where [`Self::step`] reads them.
     #[func]
-    fn motor(&mut self) -> Gd<GSSimMotorBatch> {
+    pub(crate) fn motor(&mut self) -> Gd<GSSimMotorBatch> {
         crate::calls::hit("GSSimServerTick.motor");
         self.motor
             .get_or_insert_with(GSSimMotorBatch::new_gd)
@@ -170,7 +170,7 @@ impl GSSimServerTick {
     /// The players' resident state table, made on first call and reading its players' motor rows
     /// from [method motor]: the script writes a value there when it changes.
     #[func]
-    fn state(&mut self) -> Gd<GSSimPlayerState> {
+    pub(crate) fn state(&mut self) -> Gd<GSSimPlayerState> {
         crate::calls::hit("GSSimServerTick.state");
         let motor = self
             .motor
@@ -222,7 +222,7 @@ impl GSSimServerTick {
     /// (`GSFpsTickEvents`' 18 `IN_*` floats each, in roster order); answers how many there are.
     /// The same derive as `GSSimTickEvents.derive`.
     #[func]
-    fn derive(&mut self, rows: PackedFloat64Array, count: i64) -> i64 {
+    pub(crate) fn derive(&mut self, rows: PackedFloat64Array, count: i64) -> i64 {
         crate::calls::hit("GSSimServerTick.derive");
         self.events.clear();
         let n = (usize::try_from(count).unwrap_or(0) * IN).min(rows.len());
@@ -239,7 +239,7 @@ impl GSSimServerTick {
     /// controller would have recorded; a marker whose slot did not run gives no events and counts
     /// a miss ([`Self::counters`]' sixth value).
     #[func]
-    fn derive_slots(&mut self, rows: PackedFloat64Array, count: i64) -> i64 {
+    pub(crate) fn derive_slots(&mut self, rows: PackedFloat64Array, count: i64) -> i64 {
         crate::calls::hit("GSSimServerTick.derive_slots");
         self.events.clear();
         let n = (usize::try_from(count).unwrap_or(0) * IN).min(rows.len());
@@ -391,14 +391,14 @@ impl GSSimServerTick {
 
     /// This tick's events, `[entity, kind, i0, i1]` each (`GSSimTickEvents.ints`).
     #[func]
-    fn ints(&self) -> PackedInt32Array {
+    pub(crate) fn ints(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimServerTick.ints");
         PackedInt32Array::from(&self.events.ints[..])
     }
 
     /// This tick's events' `[f0, f1]` each (`GSSimTickEvents.floats`).
     #[func]
-    fn floats(&self) -> PackedFloat64Array {
+    pub(crate) fn floats(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimServerTick.floats");
         PackedFloat64Array::from(&self.events.floats[..])
     }

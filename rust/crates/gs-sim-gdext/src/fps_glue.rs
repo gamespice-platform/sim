@@ -317,7 +317,7 @@ impl GSSimFpsSettle {
     /// `GSFpsMotorBatch.start`: which row paths this loop takes, from the batch's switches
     /// (`native_*`, `steady_rows`) and what the library offers (`_*_ok`).
     #[func]
-    fn batch_flags(&self, mut batch: Gd<Object>) {
+    pub(crate) fn batch_flags(&self, mut batch: Gd<Object>) {
         crate::calls::hit("GSSimFpsSettle.batch_flags");
         let on = |batch: &Gd<Object>, name: &str| batch.get(name).booleanize();
         let states =

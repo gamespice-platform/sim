@@ -8,11 +8,13 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Script as EngineScript;
 use godot::prelude::*;
 
+use super::batch_rows::{self, GSSimMotorRows};
 use crate::batch::GSSimMotorBatch;
 use crate::names::{held, names, read, write};
 use crate::player_controller::controller_row;
 use crate::roster_tick::{GSSimRosterTick, add};
 use crate::roster_tick_end::EVENT_IN;
+use crate::stock::Stock;
 
 /// A row left out, and a row without a motor tick (`GSFpsControllerBatch.ABSENT`, `NO_MOTOR`).
 const ABSENT: i32 = -1;
@@ -125,6 +127,224 @@ struct Pass<'a> {
     n: Counts,
 }
 
+static MOTORS: Stock = Stock::new(
+    "gs_fps_motor_batch.gd",
+    &[
+        "add",
+        "finish",
+        "answered",
+        "ready_to",
+        "roster_flags",
+        "reserve",
+        "skip",
+    ],
+);
+static EVENTS: Stock = Stock::new(
+    "gs_fps_tick_events.gd",
+    &["slots_ready", "derive", "clear", "mark_side"],
+);
+static CONTROLLER: Stock = Stock::new(
+    "gs_fps_controller.gd",
+    &["dispatch_events", "_step_up", "_view_turn"],
+);
+static VIEW: Stock = Stock::new("gs_fps_view.gd", &["note_step_up"]);
+
+pub(crate) fn resize(roster: &mut Object3, n: usize) {
+    let controllers = roster.get("controllers").to::<AnyArray>();
+    if controllers.len() == n {
+        return;
+    }
+    controllers
+        .to_variant()
+        .call("resize", &[(n as i64).to_variant()]);
+    let mut rows = roster.get("rows").to::<PackedInt32Array>();
+    rows.resize(n);
+    write(roster, &StringName::from("rows"), rows);
+    let mut deltas = roster.get("deltas").to::<PackedFloat64Array>();
+    deltas.resize(n);
+    write(roster, &StringName::from("deltas"), deltas);
+    for name in ["_plain", "span_rows"] {
+        let mut flags = roster.get(name).to::<PackedByteArray>();
+        flags.resize(n);
+        roster.set(name, &flags.to_variant());
+    }
+}
+
+pub(crate) fn slots(events: &mut Object3) -> bool {
+    if EVENTS.own(events) & 1 != 0 {
+        return events.call("slots_ready", &[]).booleanize();
+    }
+    events.get("_slots_ok").booleanize() && events.get("native_slots").booleanize()
+}
+
+pub(crate) fn mark(events: &mut Object3, side: i64) {
+    if EVENTS.own(events) & 8 != 0 {
+        events.call("mark_side", &[side.to_variant()]);
+        return;
+    }
+    let mut sides = events.get("side").to::<PackedInt32Array>();
+    let count = events.get("row_count").to::<i64>() as usize;
+    if count == 0 || count > sides.len() {
+        return;
+    }
+    sides[count - 1] |= side as i32;
+    events.set("side", &sides.to_variant());
+}
+
+pub(crate) fn derive(events: &mut Object3) -> i64 {
+    if EVENTS.own(events) & 2 != 0 {
+        return events.call("derive", &[]).to();
+    }
+    let rows = events.get("rows").to::<PackedFloat64Array>();
+    let n = events.get("row_count").to::<i64>();
+    let mut native = events.get("_native");
+    if native.is_nil() && !events.get("_native_checked").booleanize() {
+        native = crate::events::GSSimTickEvents::new_gd().to_variant();
+        events.set("_native", &native);
+        events.set("_native_checked", &true.to_variant());
+    }
+    let (count, ints, floats): (i64, PackedInt32Array, PackedFloat64Array) = if let Ok(mut server) =
+        native.try_to::<Gd<crate::server_tick::GSSimServerTick>>()
+    {
+        let mut server = server.bind_mut();
+        let count =
+            if events.get("slot_rows").to::<i64>() > 0 && events.get("_slots_ok").booleanize() {
+                server.derive_slots(rows, n)
+            } else {
+                server.derive(rows, n)
+            };
+        (count, server.ints(), server.floats())
+    } else if let Ok(mut table) = native.try_to::<Gd<crate::events::GSSimTickEvents>>() {
+        let mut table = table.bind_mut();
+        (table.derive(rows, n), table.ints(), table.floats())
+    } else if let Ok(mut other) = native.try_to::<Object3>() {
+        let method =
+            if events.get("slot_rows").to::<i64>() > 0 && events.get("_slots_ok").booleanize() {
+                "derive_slots"
+            } else {
+                "derive"
+            };
+        (
+            other.call(method, &vslice![rows, n]).to(),
+            other.call("ints", &[]).to(),
+            other.call("floats", &[]).to(),
+        )
+    } else {
+        return 0;
+    };
+    events.set("count", &count.to_variant());
+    events.set("ints", &ints.to_variant());
+    events.set("floats", &floats.to_variant());
+    let runs = events.get("native_runs").to::<i64>();
+    events.set("native_runs", &(runs + 1).to_variant());
+    count
+}
+
+pub(crate) fn clear(events: &mut Object3) {
+    if EVENTS.own(events) & 4 != 0 {
+        events.call("clear", &[]);
+        return;
+    }
+    for key in ["row_count", "count", "slot_rows"] {
+        events.set(key, &0i64.to_variant());
+    }
+}
+
+pub(crate) fn step_up(c: &mut Object3, height: f64) {
+    if CONTROLLER.own(c) & 2 != 0 {
+        c.call("_step_up", &[height.to_variant()]);
+        return;
+    }
+    if let Ok(mut view) = c.get("view").try_to::<Object3>() {
+        if !VIEW.extends(&view) || VIEW.own(&view) != 0 {
+            view.call("note_step_up", &[height.to_variant()]);
+        } else if view.get("smooth_step_up").booleanize()
+            && height > 0.0
+            && let Ok(mut native) = view
+                .get("_native")
+                .try_to::<Gd<super::view::GSSimFpsView>>()
+        {
+            native.bind_mut().note_step_up(height);
+        }
+    }
+    c.emit_signal("stepped_up", &[height.to_variant()]);
+}
+
+pub(crate) fn turn(c: &mut Object3, degrees: f64) {
+    if CONTROLLER.own(c) & 4 != 0 {
+        c.call("_view_turn", &[degrees.to_variant()]);
+        return;
+    }
+    c.emit_signal("view_turned", &[degrees.to_variant()]);
+    if let Ok(mut sampler) = c.get("sampler").try_to::<Object3>() {
+        let yaw = sampler.get("yaw").to::<f64>();
+        let pitch = sampler.get("pitch").to::<f64>();
+        crate::script_answers::look_at(&mut sampler, yaw + degrees, pitch);
+    }
+}
+
+pub(crate) fn dispatch_events(c: &mut Object3, events: &Object3, cursor: usize) -> usize {
+    if CONTROLLER.own(c) & 1 != 0 {
+        return c
+            .call("dispatch_events", &vslice![events, cursor as i64])
+            .try_to::<i64>()
+            .unwrap_or(cursor as i64) as usize;
+    }
+    stock_dispatch(c, events, cursor)
+}
+
+fn stock_dispatch(c: &mut Object3, events: &Object3, mut cursor: usize) -> usize {
+    use gs_sim_events::kind;
+    let ints = events.get("ints").to::<PackedInt32Array>();
+    let floats = events.get("floats").to::<PackedFloat64Array>();
+    let count = (events.get("count").to::<i64>() as usize)
+        .min(ints.len() / 4)
+        .min(floats.len() / 2);
+    if cursor >= count {
+        return cursor;
+    }
+    let entity = ints[cursor * 4];
+    while cursor < count && ints[cursor * 4] == entity {
+        let i = cursor * 4;
+        let f = floats[cursor * 2];
+        let a = ints[i + 2];
+        match ints[i + 1] {
+            kind::MODE_CHANGED => {
+                c.emit_signal("mode_changed", &vslice![a, ints[i + 3]]);
+            }
+            kind::LANDED => {
+                c.emit_signal("landed", &[f.to_variant()]);
+            }
+            kind::JUMPED => {
+                c.emit_signal("jumped", &[]);
+            }
+            kind::STEPPED_UP => step_up(c, f),
+            kind::CROUCH_CHANGED => {
+                c.emit_signal("crouch_changed", &[(a != 0).to_variant()]);
+            }
+            kind::SLIDE_CHANGED => {
+                c.emit_signal("slide_changed", &[(a != 0).to_variant()]);
+            }
+            kind::LAUNCHED => {
+                c.emit_signal("launched", &[]);
+            }
+            kind::DASHED => {
+                c.emit_signal("dashed", &[]);
+            }
+            kind::WALL_JUMPED => {
+                c.emit_signal("wall_jumped", &[]);
+            }
+            kind::WALL_RUN_CHANGED => {
+                c.emit_signal("wall_run_changed", &[(a != 0).to_variant()]);
+            }
+            kind::VIEW_TURNED => turn(c, f),
+            _ => {}
+        }
+        cursor += 1;
+    }
+    cursor
+}
+
 impl Pass<'_> {
     /// Hands the script the rows as they stand: `GSSimRosterTick` and the game's hooks read them there.
     fn show(&mut self) {
@@ -155,6 +375,23 @@ impl Pass<'_> {
 
     fn add_row(&mut self, c: &Object3, d: f64) -> i32 {
         let k = self.k;
+        if MOTORS.own(&self.batch) & 1 == 0
+            && let (Ok(driver), Some(motor), Some(state)) = (
+                self.batch
+                    .get("_native_rows")
+                    .try_to::<Gd<GSSimMotorRows>>(),
+                held::<Object>(c, &k.motor),
+                held::<Object>(c, &k.state),
+            )
+        {
+            return driver.bind().add(
+                self.batch.clone(),
+                motor,
+                state,
+                c.get(&k.current_command),
+                d,
+            ) as i32;
+        }
         let row = whole(
             &mut self.batch,
             &k.add,
@@ -170,6 +407,9 @@ impl Pass<'_> {
 
     /// Whether GameSpice Sim may start and end this batch's rows itself.
     fn roster_flags(&mut self) -> i64 {
+        if MOTORS.own(&self.batch) & 16 == 0 {
+            return self.batch.get("_loop_flags").to();
+        }
         self.batch
             .call(&self.k.roster_flags, &[])
             .try_to()
@@ -217,7 +457,11 @@ impl Pass<'_> {
             -1
         };
         let native = if flags >= 0 {
-            let _ = self.batch.call(&k.reserve, &[(n as i64).to_variant()]);
+            if MOTORS.own(&self.batch) & 32 != 0 {
+                self.batch.call(&k.reserve, &[(n as i64).to_variant()]);
+            } else {
+                batch_rows::reserve(&mut self.batch, n);
+            }
             self.native.clone()
         } else {
             None
@@ -357,9 +601,7 @@ impl Pass<'_> {
         } else {
             controller_row::record(c, &mut self.events);
         }
-        let _ = self
-            .events
-            .call(&k.mark_side, &[(side | SIDE_SIMULATED).to_variant()]);
+        mark(&mut self.events, side | SIDE_SIMULATED);
         if replaying {
             return Some(());
         }
@@ -458,7 +700,27 @@ impl Pass<'_> {
     }
 
     fn answered(&mut self, row: i32) -> bool {
+        if MOTORS.own(&self.batch) & 4 == 0
+            && let Ok(driver) = self
+                .batch
+                .get("_native_rows")
+                .try_to::<Gd<GSSimMotorRows>>()
+        {
+            return driver.bind().answered(self.batch.clone(), row as i64);
+        }
         yes(&mut self.batch, &self.k.answered, &[row.to_variant()])
+    }
+
+    fn finish_motor(&mut self, row: i32) -> bool {
+        if MOTORS.own(&self.batch) & 2 == 0
+            && let Ok(driver) = self
+                .batch
+                .get("_native_rows")
+                .try_to::<Gd<GSSimMotorRows>>()
+        {
+            return driver.bind().finish(self.batch.clone(), row as i64);
+        }
+        yes(&mut self.batch, &self.k.finish, &[row.to_variant()])
     }
 
     fn pushed(&self, c: &Object3) -> bool {
@@ -469,9 +731,15 @@ impl Pass<'_> {
     fn end_row(&mut self, i: usize, c: &mut Object3) -> bool {
         let row = self.rows[i];
         if self.ends && self.plain[i] != 0 && self.answered(row) && self.end_native(i, i + 1) > i {
-            return yes(&mut self.batch, &self.k.told, &[row.to_variant()]);
+            let width = self.batch.get("_meta_len").to::<i64>() as usize;
+            return self
+                .batch
+                .get("_meta")
+                .to::<PackedInt64Array>()
+                .get(row as usize * width)
+                == Some(3);
         }
-        let told = yes(&mut self.batch, &self.k.finish, &[row.to_variant()]);
+        let told = self.finish_motor(row);
         self.end_controller(i, c, false);
         told
     }
@@ -537,7 +805,11 @@ impl Pass<'_> {
             {
                 faults += 1;
                 if row >= 0 {
-                    let _ = self.batch.call(&k.skip, &[row.to_variant()]);
+                    if MOTORS.own(&self.batch) & 64 != 0 {
+                        self.batch.call(&k.skip, &[row.to_variant()]);
+                    } else {
+                        batch_rows::skip(&mut self.batch, row as i64);
+                    }
                 }
                 i += 1;
                 continue;
@@ -606,11 +878,22 @@ impl Pass<'_> {
             limit += 1;
         }
         if first >= 0 {
-            let ready = whole(
-                &mut self.batch,
-                &k.ready_to,
-                &[first.to_variant(), next.to_variant()],
-            );
+            let ready = if MOTORS.own(&self.batch) & 8 == 0
+                && let Ok(driver) = self
+                    .batch
+                    .get("_native_rows")
+                    .try_to::<Gd<GSSimMotorRows>>()
+            {
+                driver
+                    .bind()
+                    .ready_to(self.batch.clone(), first as i64, next as i64)
+            } else {
+                whole(
+                    &mut self.batch,
+                    &k.ready_to,
+                    &[first.to_variant(), next.to_variant()],
+                )
+            };
             if ready < i64::from(next) {
                 limit = from;
                 while i64::from(self.rows[limit]) < ready {
@@ -637,7 +920,7 @@ impl Pass<'_> {
                 }
                 if let Some(mut c) = self.controllers[i].clone() {
                     self.open_events(&mut c, i);
-                    let _ = self.batch.call(&k.finish, &[self.rows[i].to_variant()]);
+                    self.finish_motor(self.rows[i]);
                     self.end_controller(i, &mut c, true);
                     self.shut_events(&mut c);
                 }
@@ -662,7 +945,7 @@ impl Pass<'_> {
         if flags < 0 || flags & LANE_NEEDS != LANE_NEEDS {
             return None;
         }
-        let server = self.events.call(&k.native_table, &[]).try_to().ok()?;
+        let server = self.events.get("_native").try_to().ok()?;
         let mut c = self.controllers.first()?.clone()?;
         self.open_events(&mut c, 0);
         let at = self.clock();
@@ -684,9 +967,17 @@ impl Pass<'_> {
         self.n.native_begins += 1;
         let opened = took & LANE_OPENED != 0;
         let ran = took & LANE_RAN != 0;
-        let _ = self
-            .batch
-            .call(&k.count_lane, &[opened.to_variant(), ran.to_variant()]);
+        add(&mut self.batch, &StringName::from("steady"), 1);
+        add(
+            &mut self.batch,
+            &StringName::from("opened"),
+            i64::from(opened),
+        );
+        if ran {
+            for field in ["runs", "rows", "cols_runs", "state_runs", "finish_runs"] {
+                add(&mut self.batch, &StringName::from(field), 1);
+            }
+        }
         if took & LANE_ENDED != 0 {
             let placed = i64::from(took & LANE_PLACED != 0);
             self.n.ends += 1;
@@ -771,8 +1062,7 @@ fn emit_rows(k: &Keys, events: &mut Object3, find: impl Fn(i64) -> Option<Object
             continue;
         };
         if entity_of(cursor) == Some(entity) {
-            let args = [events.to_variant(), (cursor as i64).to_variant()];
-            cursor = usize::try_from(whole(&mut c, &k.dispatch_events, &args)).unwrap_or(cursor);
+            cursor = dispatch_events(&mut c, events, cursor);
         }
         emit_side(k, &mut c, sides.get(r).map_or(0, i64::from));
     }
@@ -830,15 +1120,15 @@ impl GSSimControllerBatch {
         deltas.resize(n, -1.0);
         rows.resize(n, ABSENT);
         plain.resize(n, 0);
-        let slots = yes(&mut events, &k.slots_ready, &[]);
-        let ends = slots && batch.call(&k.roster_flags, &[]).try_to().unwrap_or(-1i64) >= 0;
+        let slots = slots(&mut events);
+        let ends = slots && batch.get("_loop_flags").try_to::<i64>().unwrap_or(-1) >= 0;
         let profile = self
             .motor
             .as_ref()
             .is_some_and(|m| read::<bool>(m, &k.profile));
         Some(Pass {
             ticks: held(&roster, &k.ticks)?,
-            native: batch.call(&k.native, &[]).try_to().ok(),
+            native: batch.get("_native").try_to().ok(),
             base: self.base.clone(),
             hooked: read(&roster, &k.hooked),
             timed: read(&roster, &k.native_timers),
@@ -862,6 +1152,11 @@ impl GSSimControllerBatch {
 
 #[godot_api]
 impl GSSimControllerBatch {
+    #[func]
+    fn emit_events(&self, mut controller: Object3, events: Object3, cursor: i64) -> i64 {
+        stock_dispatch(&mut controller, &events, cursor as usize) as i64
+    }
+
     /// [param base] is GSFpsController's own script, [param motor] GSFpsMotor's.
     #[func]
     fn setup(&mut self, base: Gd<EngineScript>, motor: Gd<EngineScript>) {
@@ -896,7 +1191,7 @@ impl GSSimControllerBatch {
 
     /// `GSFpsControllerBatch.tick_filled`: [method tick] with every row's delta filled beforehand.
     #[func]
-    fn filled(
+    pub(crate) fn filled(
         &self,
         roster: Gd<Object>,
         batch: Gd<Object>,
@@ -962,7 +1257,12 @@ impl GSSimControllerBatch {
     /// [method dispatch] for a table the caller derived and clears: a row's entity is an index into [param ids], and
     /// [param players] has each id's player, whose `controller` is told.
     #[func]
-    fn dispatch_players(&self, mut events: Gd<Object>, ids: AnyArray, players: AnyDictionary) {
+    pub(crate) fn dispatch_players(
+        &self,
+        mut events: Gd<Object>,
+        ids: AnyArray,
+        players: AnyDictionary,
+    ) {
         crate::calls::hit("GSSimControllerBatch.dispatch_players");
         let k = &self.k;
         let players = crate::any_dict::read(players);
@@ -982,12 +1282,12 @@ impl GSSimControllerBatch {
     fn dispatch(&self, controllers: AnyArray, mut events: Gd<Object>) -> i64 {
         crate::calls::hit("GSSimControllerBatch.dispatch");
         let k = &self.k;
-        let derived = whole(&mut events, &k.derive, &[]);
+        let derived = derive(&mut events);
         emit_rows(k, &mut events, |entity| {
             let c = controllers.get(usize::try_from(entity).ok()?)?;
             c.try_to::<Option<Gd<Object>>>().ok().flatten()
         });
-        let _ = events.call(&k.clear, &[]);
+        clear(&mut events);
         derived
     }
 }

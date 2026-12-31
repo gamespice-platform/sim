@@ -119,6 +119,19 @@ pub(super) fn waits(rows: &PackedInt32Array, i: i64, motor: &Obj) -> bool {
     let Some(next) = next_row(rows, i) else {
         return false;
     };
+    #[cfg(all(
+        feature = "killview",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present"
+    ))]
+    if let Ok(rows) = motor
+        .get("_native_rows")
+        .try_to::<Gd<crate::player_controller::batch_rows::GSSimMotorRows>>()
+    {
+        return rows.bind().ready_to(motor.clone(), next, next + 1) == next;
+    }
     let args = [next.to_variant(), (next + 1).to_variant()];
     let to = NAMES.with(|k| motor.clone().call(&k.ready_to, &args));
     to.try_to::<i64>().is_ok_and(|to| to == next)

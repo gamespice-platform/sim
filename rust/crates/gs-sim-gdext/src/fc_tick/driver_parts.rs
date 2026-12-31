@@ -119,6 +119,52 @@ fn records(side_fn: &Callable) -> Option<Variant> {
     Some(board.get("_records"))
 }
 
+fn bind_server(tick: &mut Gd<Object>, batch: &mut Gd<Object>, events: Variant) -> bool {
+    #[cfg(all(
+        feature = "killview",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present"
+    ))]
+    {
+        use crate::server_tick::GSSimServerTick;
+        let mut native = if let Ok(native) = tick.get("native").try_to::<Gd<GSSimServerTick>>() {
+            native
+        } else {
+            let mut native = GSSimServerTick::new_gd();
+            let flinch = crate::fc_tick::float(&tick.get("_flinch_sec"));
+            native.bind_mut().configure(0, flinch);
+            tick.set("native", &native.to_variant());
+            tick.set("_native_derives", &true.to_variant());
+            native
+        };
+        let motor = native.bind_mut().motor();
+        let state = native.bind_mut().state();
+        tick.set("_motor", &motor.to_variant());
+        tick.set("state", &state.to_variant());
+        batch.set("_native", &motor.to_variant());
+        crate::player_controller::batch_rows::capabilities(batch);
+        if let Ok(mut table) = events.try_to::<Gd<Object>>() {
+            table.set("_native", &native.to_variant());
+            table.set("_native_checked", &true.to_variant());
+            table.set("_slots_ok", &true.to_variant());
+        }
+        tick.set("_wired_batch", &batch.to_variant());
+        tick.set("_wired_events", &events);
+        true
+    }
+    #[cfg(not(all(
+        feature = "killview",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present"
+    )))]
+    tick.call("start", &[batch.to_variant(), events])
+        .booleanize()
+}
+
 /// Readies the native tick and the motor batch; whether the batch runs this tick.
 pub(super) fn start_motors(game: &mut Gd<Object>, delta: f64) -> bool {
     let Some(mut batch) = object(game, "_motor_batch") else {
@@ -131,10 +177,7 @@ pub(super) fn start_motors(game: &mut Gd<Object>, delta: f64) -> bool {
             && native.get("_wired_events") == events
             && !native.get("_motor").is_nil()
             && batch.get("_native") == native.get("_motor");
-        let on = wired
-            || native
-                .call("start", &[batch.to_variant(), events])
-                .booleanize();
+        let on = wired || bind_server(&mut native, &mut batch, events);
         if on != was_on {
             game.set("_native_tick_on", &on.to_variant());
             // The posture rows go to whichever object runs them this tick (the same answer either way).
@@ -146,6 +189,25 @@ pub(super) fn start_motors(game: &mut Gd<Object>, delta: f64) -> bool {
             game.set("_post_native", &post);
         }
     }
+    #[cfg(all(
+        feature = "killview",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present"
+    ))]
+    {
+        let slots =
+            object(game, "_tick_events").is_some_and(|e| e.get("native_slots").booleanize());
+        crate::player_controller::batch_rows::start(&mut batch, delta, slots)
+    }
+    #[cfg(not(all(
+        feature = "killview",
+        feature = "players",
+        feature = "events",
+        feature = "weapon",
+        feature = "present"
+    )))]
     batch.call("start", &[delta.to_variant()]).booleanize()
 }
 

@@ -179,7 +179,7 @@ impl GSSimFpsView {
 
     /// Holds the eye back by a step up of [param height] metres, paid back by [method apply].
     #[func]
-    fn note_step_up(&mut self, height: f64) {
+    pub(crate) fn note_step_up(&mut self, height: f64) {
         crate::calls::hit("GSSimFpsView.note_step_up");
         self.step_offset = (self.step_offset + height as f32).min(1.0);
     }

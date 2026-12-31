@@ -162,7 +162,7 @@ fn part(game: &Obj, part: &StringName, method: &StringName, args: &[Variant]) ->
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-struct GSSimFcPlayersCall {
+pub(crate) struct GSSimFcPlayersCall {
     state: RefCell<State>,
     passes: Passes,
     _base: Base<RefCounted>,
@@ -174,7 +174,7 @@ impl GSSimFcPlayersCall {
     /// `live` before a row finishes, `post` after it.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn tick(
+    pub(crate) fn tick(
         &self,
         game: Obj,
         delta: f64,
@@ -480,6 +480,21 @@ impl GSSimFcPlayersCall {
         let motor: Obj = held(&game, &k._motor_batch)?;
         let rust: Obj = held(&game, &k._rust_tick)?;
         let guns: Obj = held(&rust, &k.guns)?;
+        #[cfg(all(
+            feature = "killview",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        ))]
+        crate::player_controller::batch_loop::resize(&mut batch, n as usize);
+        #[cfg(not(all(
+            feature = "killview",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        )))]
         batch.call(&k.resize, &[n.to_variant()]);
         let mut fill = passes::fill(held(&game, &k._roster_fill), || {
             let script = as_object(&game.get_script().to_variant());
@@ -590,6 +605,33 @@ impl GSSimFcPlayersCall {
             hook("live").to_variant(),
             hook("post").to_variant(),
         ];
+        #[cfg(all(
+            feature = "killview",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        ))]
+        if let Ok(driver) = batch
+            .get("_loop")
+            .try_to::<Gd<crate::player_controller::batch_loop::GSSimControllerBatch>>()
+        {
+            driver.bind().filled(
+                batch.clone(),
+                motor.clone(),
+                tick,
+                args[2].to(),
+                args[3].to(),
+                args[4].to(),
+            );
+        }
+        #[cfg(not(all(
+            feature = "killview",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        )))]
         batch.call(&k.tick_filled, &args);
         // The roster's activity in one call: the fill marked every row that reached the note with 0.
         if let (Some(mut lane), Ok(rows)) = (

@@ -255,15 +255,45 @@ pub(super) fn close_batch(
     let mut batch = object(game, "_motor_batch")?;
     let mut grid = object(game, "FcHullGrid")?;
     if int(&events.get("row_count")) != 0 {
-        events.call("derive", &[]);
-        let mut native = object(game, "FcNativeTick")?;
-        let mut dispatch = object(&native, "_rows_script")
-            .or_else(|| super::as_object(&native.call("rows_dispatch", &[])))?;
-        dispatch.call(
-            "dispatch",
-            &[events.to_variant(), ids, game.get("_players")],
-        );
-        events.call("clear", &[]);
+        #[cfg(all(
+            feature = "killview",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        ))]
+        {
+            use crate::player_controller::batch_loop;
+            batch_loop::derive(&mut events);
+            let driver = object(game, "_ctl_batch")?
+                .get("_loop")
+                .try_to::<Gd<batch_loop::GSSimControllerBatch>>()
+                .ok()?;
+            driver.bind().dispatch_players(
+                events.clone(),
+                ids.try_to().ok()?,
+                game.get("_players").try_to().ok()?,
+            );
+            batch_loop::clear(&mut events);
+        }
+        #[cfg(not(all(
+            feature = "killview",
+            feature = "players",
+            feature = "events",
+            feature = "weapon",
+            feature = "present"
+        )))]
+        {
+            events.call("derive", &[]);
+            let mut native = object(game, "FcNativeTick")?;
+            let mut dispatch = object(&native, "_rows_script")
+                .or_else(|| super::as_object(&native.call("rows_dispatch", &[])))?;
+            dispatch.call(
+                "dispatch",
+                &[events.to_variant(), ids, game.get("_players")],
+            );
+            events.call("clear", &[]);
+        }
         probe.lap("tb_events", since);
     }
     if probe.fine {
