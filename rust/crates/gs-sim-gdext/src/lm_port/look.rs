@@ -179,7 +179,7 @@ impl GSSimLookAtMeLook {
     /// Before `player`'s move of `tick`: poses the cars of `level` for it and takes them along with the one they stand
     /// on. The motor does not carry riders.
     #[func(gd_self)]
-    fn lift(this: Gd<Self>, player: Obj, level: Gd<Node3D>, tick: i64, tick_rate: i64) {
+    pub(super) fn lift(this: Gd<Self>, player: Obj, level: Gd<Node3D>, tick: i64, tick_rate: i64) {
         crate::calls::hit("GSSimLookAtMeLook.lift");
         let me = this.bind();
         let rate = tick_rate.max(1) as f64;

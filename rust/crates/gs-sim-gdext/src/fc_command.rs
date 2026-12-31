@@ -21,6 +21,17 @@ static PACKED: Stock = Stock::new(
         "_neutralise",
     ],
 );
+static LM: Stock = Stock::new(
+    "lm_net_command.gd",
+    &[
+        "_write",
+        "_read",
+        "_wire_layout",
+        "_wire_names",
+        "_neutralise",
+        "_sanitise",
+    ],
+);
 static MM: Stock = Stock::new(
     "mm_net_command.gd",
     &[
@@ -166,6 +177,13 @@ pub(crate) fn packs(input: &Obj) -> bool {
 /// The movement command followed by the weapon, lag bracket and target tuples.
 #[cfg(feature = "net_bits")]
 pub(crate) fn layout(input: &Obj) -> Option<(PackedFloat64Array, PackedStringArray)> {
+    if LM.extends(input) && LM.own(input) & 14 == 0 {
+        let rows = PackedFloat64Array::from([
+            15., 10., -1., 1., 9., 12., 0., 0., 4., 9., -90., 90., 0., 8., 0., 0.,
+        ]);
+        let names = ["move:move", "move:yaw", "move:pitch", "move:buttons"];
+        return Some((rows, names.into_iter().map(GString::from).collect()));
+    }
     if PH.extends(input) && PH.own(input) & 14 == 0 {
         let rows = PackedFloat64Array::from([
             15., 10., -1., 1., 9., 12., 0., 0., 4., 9., -90., 90., 0., 8., 0., 0., 0., 3., 0., 0.,
@@ -320,7 +338,9 @@ pub(crate) fn neutralise(input: &mut Obj) -> bool {
         crate::gs_2d::command::neutral(&mut command);
         return true;
     }
-    if PH.extends(input) && PH.own(input) & 16 == 0 {
+    if (PH.extends(input) && PH.own(input) & 16 == 0)
+        || (LM.extends(input) && LM.own(input) & 16 == 0)
+    {
         let Ok(mut steps) = input.get("move").try_to::<Obj>() else {
             return false;
         };
@@ -467,6 +487,17 @@ pub(crate) fn sanitise(input: &mut Obj, rate: i64) -> bool {
         input.set("delta", &delta.to_variant());
         crate::gs_2d::command::sanitise(&mut command, 1200.);
         return true;
+    }
+    if LM.extends(input) && LM.own(input) & 32 == 0 {
+        return KEYS.with(|k| {
+            let Some(mut steps) = held::<Object>(input, &k.move_) else {
+                return false;
+            };
+            let dt = read::<f64>(input, &k.delta).clamp(0., 2. / rate.max(1) as f64);
+            write(input, &k.delta, dt);
+            movement(k, &mut steps);
+            true
+        });
     }
     if PH.extends(input) && PH.own(input) & 32 == 0 {
         return KEYS.with(|k| {

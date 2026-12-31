@@ -174,7 +174,7 @@ impl GSSimLookAtMeTick {
     /// everybody's walk, the witches' watch, and whoever an event, a warp or the way out is due for. Under the cover
     /// (`hold_clock`) bodies only settle.
     #[func]
-    fn step(&self, mut game: Gd<Object>, delta: f64) {
+    pub(super) fn step(&self, mut game: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimLookAtMeTick.step");
         let k = &self.k;
         let seconds = clock(&game, k);

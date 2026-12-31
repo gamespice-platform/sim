@@ -252,6 +252,8 @@ impl GSSimGameFrame {
                 feature = "net_bits"
             ))]
             let handled = handled || crate::murder::net::server_tick(&bridge, tick.to::<i64>());
+            #[cfg(all(feature = "witches", feature = "net_bits", feature = "net_core"))]
+            let handled = handled || crate::lm_port::net::server(&bridge, tick.to::<i64>());
             #[cfg(all(
                 feature = "buses",
                 feature = "vehicle",

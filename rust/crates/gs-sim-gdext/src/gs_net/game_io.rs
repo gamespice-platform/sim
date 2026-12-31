@@ -48,6 +48,10 @@ fn hooks(bridge: &Obj) -> Option<u32> {
     if crate::deathrun_port::net::BRIDGE.extends(bridge) {
         return Some(crate::deathrun_port::net::BRIDGE.own(bridge));
     }
+    #[cfg(all(feature = "witches", feature = "net_bits"))]
+    if crate::lm_port::net::BRIDGE.extends(bridge) {
+        return Some(crate::lm_port::net::BRIDGE.own(bridge));
+    }
     if IO.extends(bridge) {
         return Some(IO.own(bridge));
     }
@@ -159,6 +163,13 @@ pub(crate) fn incoming(bridge: &Obj, route: Route, peer: i64, payload: PackedByt
         Route::Input | Route::Voice
             if crate::deathrun_port::net::BRIDGE.extends(bridge)
                 && crate::deathrun_port::net::incoming(bridge, route, peer, payload.clone()) =>
+        {
+            return true;
+        }
+        #[cfg(all(feature = "witches", feature = "net_bits"))]
+        Route::Input | Route::Voice
+            if crate::lm_port::net::BRIDGE.extends(bridge)
+                && crate::lm_port::net::incoming(bridge, route, peer, payload.clone()) =>
         {
             return true;
         }

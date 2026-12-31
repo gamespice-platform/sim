@@ -379,6 +379,19 @@ impl GSSimNetPlayerWork {
                     .simulate(behaviour.clone(), tick, delta, Variant::nil());
                 return;
             }
+            #[cfg(all(feature = "witches", feature = "net_bits", feature = "net_core"))]
+            if let Ok(work) = native
+                .clone()
+                .try_cast::<crate::lm_port::net::GSSimLookAtMeNet>()
+            {
+                work.bind().simulate(
+                    behaviour.clone(),
+                    tick,
+                    delta,
+                    scale.get("timer_scale").to::<f64>(),
+                );
+                return;
+            }
             #[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]
             if let Ok(work) = native
                 .clone()
@@ -562,6 +575,14 @@ impl GSSimNetPlayerWork {
             if let Ok(work) = native
                 .clone()
                 .try_cast::<super::game_player_work::GSSimHungryPieceWork>()
+            {
+                work.bind().apply_input(behaviour, input);
+                return;
+            }
+            #[cfg(all(feature = "witches", feature = "net_bits", feature = "net_core"))]
+            if let Ok(work) = native
+                .clone()
+                .try_cast::<crate::lm_port::net::GSSimLookAtMeNet>()
             {
                 work.bind().apply_input(behaviour, input);
                 return;

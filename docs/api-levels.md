@@ -682,3 +682,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 677 | Start held and watched reloads with native positioning and audio cues. |
 | 678 | Deliver Murder Mystery private roles, room events and seat interpolation in Rust. |
 | 679 | Build weapon reload timelines, hand keys, anchor weights and tracks in Rust. |
+| 680 | Run Look At Me bridge, lift prediction and wire dispatch in Rust. |

@@ -2,6 +2,7 @@
 
 mod housed;
 mod look;
-mod net;
+#[cfg(all(feature = "net_core", feature = "net_bits"))]
+pub(crate) mod net;
 mod play;
 mod tick;

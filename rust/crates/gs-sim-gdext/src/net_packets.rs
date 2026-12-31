@@ -66,6 +66,8 @@ static AIRDRIFT_EVENT: Stock = Stock::new("airdrift_event.gd", MESSAGE_HOOKS);
 static AIRDRIFT_REQUEST: Stock = Stock::new("airdrift_request.gd", MESSAGE_HOOKS);
 static HUNGRY_EVENT: Stock = Stock::new("hungry_event.gd", MESSAGE_HOOKS);
 static HUNGRY_REQUEST: Stock = Stock::new("hungry_request.gd", MESSAGE_HOOKS);
+static LM_EVENT: Stock = Stock::new("lm_event.gd", MESSAGE_HOOKS);
+static LM_REQUEST: Stock = Stock::new("lm_request.gd", MESSAGE_HOOKS);
 static MM_EVENT: Stock = Stock::new("mm_event.gd", MESSAGE_HOOKS);
 static MM_REQUEST: Stock = Stock::new("mm_request.gd", MESSAGE_HOOKS);
 static HS_EVENT: Stock = Stock::new("hs_event.gd", MESSAGE_HOOKS);
@@ -88,6 +90,8 @@ fn arena(message: &Gd<Object>, mask: u32) -> Option<(&'static str, i64, i64)> {
         (&AIRDRIFT_REQUEST, "g2g.request", 2048, 4),
         (&HUNGRY_EVENT, "hungry.event", 8192, 5),
         (&HUNGRY_REQUEST, "hungry.request", 1024, 4),
+        (&LM_EVENT, "lookatme.event", 60000, 5),
+        (&LM_REQUEST, "lookatme.request", 2048, 4),
         (&MM_EVENT, "mm.event", 65536 + 16 + 8, 5),
         (&MM_REQUEST, "mm.request", 256, 4),
         (&HS_EVENT, "hs.event", 65536 + 16 + 8, 5),
