@@ -340,7 +340,7 @@ fn origin_stock(node: &mut Obj, io: &Obj) -> Vector3 {
     at
 }
 
-fn reparent(io: &mut Obj, node: &mut Obj) {
+pub(crate) fn reparent(io: &mut Obj, node: &mut Obj) {
     if ENTITY.own(node) & 256 != 0 {
         node.call("_reparent_node", &[io.to_variant()]);
         return;
@@ -495,6 +495,12 @@ fn enable_stock(io: &mut Obj, node: &mut Obj, on: bool) {
         return;
     }
     node.set("enabled", &on.to_variant());
+    enabled_hooks(io, node, on);
+    report(io, node, "enabled", on.to_variant());
+}
+
+/// What a class does once it is turned on or off, here or by the authority.
+pub(crate) fn enabled_hooks(io: &mut Obj, node: &mut Obj, on: bool) {
     if !crate::map_timers::enabled(io, node, on)
         && !crate::map_triggers::enabled(io, node, on)
         && !crate::map_actions::enabled(io, node, on)
@@ -508,14 +514,12 @@ fn enable_stock(io: &mut Obj, node: &mut Obj, on: bool) {
         ))]
         if crate::zz::maker::manages(node) {
             crate::zz::maker::enable(node, io, on);
-            report(io, node, "enabled", on.to_variant());
             return;
         }
         if ENTITY.own(node) & 16 != 0 {
             node.call("_enabled_changed", &vslice![io, on]);
         }
     }
-    report(io, node, "enabled", on.to_variant());
 }
 
 fn relay(io: &mut Obj, node: &mut Obj, name: &str, actor: &Variant) -> bool {

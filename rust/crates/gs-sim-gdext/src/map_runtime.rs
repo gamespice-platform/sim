@@ -203,12 +203,18 @@ fn spawn(io: &mut Obj, node: &mut Obj, names: Vec<GString>, actor: &Variant, mak
     output(io, node, "OnEntitySpawned", actor.clone(), GString::new());
 }
 
-fn spawn_record(io: &mut Obj, mut record: VarDictionary) -> Obj {
+fn spawn_record(io: &mut Obj, record: VarDictionary) -> Obj {
     if IO.own(io) & 30 != 0 {
         return io.call("spawn_record", &[record.to_variant()]).to();
     }
-    let mut indices = io.get("_by_index").to::<VarDictionary>();
-    let index = indices
+    spawn_stock(io, record)
+}
+
+/// A template's copy: the next free index, its entity made and told that the map spawned it.
+pub(crate) fn spawn_stock(io: &mut Obj, mut record: VarDictionary) -> Obj {
+    let index = io
+        .get("_by_index")
+        .to::<VarDictionary>()
         .keys_array()
         .iter_shared()
         .filter_map(|v| v.try_to::<i64>().ok())
@@ -216,18 +222,37 @@ fn spawn_record(io: &mut Obj, mut record: VarDictionary) -> Obj {
         .unwrap_or(-1)
         + 1;
     record.set("index", index);
+    let mut entity = make(io, &record);
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "volumes"
+    ))]
+    if crate::zz::maker::start(&mut entity, io) {
+        return entity;
+    }
+    entity.call("on_map_spawn", &[io.to_variant()]);
+    entity
+}
+
+/// The entity of one record, of its classname's script, listed on the runtime by index and by name.
+pub(crate) fn make(io: &mut Obj, record: &VarDictionary) -> Obj {
     let class = record.at("classname").to_string().to_lowercase();
     let mut script = io
         .get("_classes")
         .to::<VarDictionary>()
         .get(class.as_str())
-        .unwrap_or_else(|| io.get("GSMapEntity"))
+        .unwrap_or_else(|| io.get("_entity_type"))
         .to::<Obj>();
     let mut entity = script.call("new", &[]).to::<Obj>();
     // Construction and the class-specific configuration run once per new entity.
     entity.call("load_record", &[record.to_variant()]);
     io.get("entities").call("append", &[entity.to_variant()]);
-    indices.set(index, &entity);
+    io.get("_by_index")
+        .to::<VarDictionary>()
+        .set(whole(&entity, "index"), &entity);
     let target = entity.get("targetname").to_string().to_lowercase();
     if !target.is_empty() {
         let mut by_name = io.get("_by_name").to::<VarDictionary>();
@@ -241,17 +266,6 @@ fn spawn_record(io: &mut Obj, mut record: VarDictionary) -> Obj {
     if flag(&entity, "animated") {
         io.get("_animated").call("append", &[entity.to_variant()]);
     }
-    #[cfg(all(
-        feature = "zombie",
-        feature = "figure",
-        feature = "present",
-        feature = "survivors",
-        feature = "volumes"
-    ))]
-    if crate::zz::maker::start(&mut entity, io) {
-        return entity;
-    }
-    entity.call("on_map_spawn", &[io.to_variant()]);
     entity
 }
 
@@ -411,7 +425,7 @@ fn judge(
     ("cvar", "")
 }
 
-fn commands(io: &mut Obj, node: &Obj, param: &GString, client: bool) {
+pub(crate) fn commands(io: &mut Obj, node: &Obj, param: &GString, client: bool) {
     let allow = io.get("command_allow").to::<PackedStringArray>();
     let mut log = io.get("commands").to::<VarArray>();
     for text in param

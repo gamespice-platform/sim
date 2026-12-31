@@ -133,6 +133,10 @@ fn column_box(volume: &Obj) -> Aabb {
             .try_to()
             .unwrap_or_default();
     }
+    stock_column_box(volume)
+}
+
+fn stock_column_box(volume: &Obj) -> Aabb {
     if flag(volume, "_column_box_cached") {
         return volume.get("_column_box").to::<Aabb>();
     }
@@ -141,6 +145,12 @@ fn column_box(volume: &Obj) -> Aabb {
     volume.set("_column_box", &room.to_variant());
     volume.set("_column_box_cached", &true.to_variant());
     room
+}
+
+/// Whether every brush of `volume` has corners to box.
+fn culls(volume: &Obj) -> bool {
+    let count = volume.get("_brushes").to::<AnyArray>().len();
+    count > 0 && boxes(volume).len() == count
 }
 
 pub(crate) fn cull(node: &mut Obj) -> Aabb {
@@ -154,8 +164,7 @@ pub(crate) fn cull(node: &mut Obj) -> Aabb {
         let valid = if VOLUME.own(&volume) & 8 != 0 {
             volume.clone().call("culls_columns", &[]).booleanize()
         } else {
-            let count = volume.get("_brushes").to::<AnyArray>().len();
-            count > 0 && boxes(&volume).len() == count
+            culls(&volume)
         };
         node.set("_culls", &i64::from(valid).to_variant());
     }
@@ -169,6 +178,10 @@ pub(crate) fn touches(volume: &Obj, feet: Vector3, height: f64) -> bool {
             .call("touches_column", &vslice![feet, height])
             .booleanize();
     }
+    stock_touches(volume, feet, height)
+}
+
+fn stock_touches(volume: &Obj, feet: Vector3, height: f64) -> bool {
     let from = feet - Vector3::UP * COLUMN_SLACK as f32;
     segment(volume, from, Vector3::UP * (height + COLUMN_SLACK) as f32)
 }
@@ -281,6 +294,26 @@ impl crate::map_volumes::GSSimMapVolumes {
     fn brush_bounds(volume: Obj) -> Aabb {
         stock_bounds(&volume)
     }
+    #[func]
+    fn column_box(volume: Obj) -> Aabb {
+        stock_column_box(&volume)
+    }
+
+    #[func]
+    fn culls_columns(volume: Obj) -> bool {
+        culls(&volume)
+    }
+
+    #[func]
+    fn contains(volume: Obj, point: Vector3) -> bool {
+        planes(&volume).any(|set| set.iter().all(|p| p.normal.dot(point) <= p.d + 0.0001))
+    }
+
+    #[func]
+    fn touches_column(volume: Obj, feet: Vector3, height: f64) -> bool {
+        stock_touches(&volume, feet, height)
+    }
+
     #[func]
     fn touches_segment(volume: Obj, from: Vector3, span: Vector3) -> bool {
         segment(&volume, from, span)

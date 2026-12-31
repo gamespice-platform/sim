@@ -899,6 +899,8 @@ mod players;
 mod pool;
 mod port_arena_weapons;
 mod port_game_zombie_zone;
+#[cfg(feature = "movers")]
+mod port_gs_map;
 mod port_gs_weapon;
 #[cfg(feature = "pose")]
 mod pose;

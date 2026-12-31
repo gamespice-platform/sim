@@ -167,7 +167,13 @@ fn missing(io: &Obj, name: &str) {
 pub(crate) fn carry(io: &mut Obj, body: Variant, speed: Vector3, mover: &Variant) {
     if IO.own(io) & 1 != 0 || !IO.extends(io) {
         io.call("carry_body", &[body, speed.to_variant(), mover.clone()]);
-    } else if let Some(carry) = callback(io, "carry_fn") {
+    } else {
+        stock_carry(io, body, speed, mover);
+    }
+}
+
+pub(crate) fn stock_carry(io: &mut Obj, body: Variant, speed: Vector3, mover: &Variant) {
+    if let Some(carry) = callback(io, "carry_fn") {
         crate::map_entities::send(&carry, &[body, speed.to_variant(), mover.clone()]);
     } else if IO.own(io) & 2 != 0 {
         io.call("move_body", &[body, speed.to_variant()]);

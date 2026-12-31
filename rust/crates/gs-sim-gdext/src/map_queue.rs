@@ -75,6 +75,10 @@ pub(crate) fn ticks_for(io: &mut Obj, delay: f64) -> i64 {
     if IO.own(io) & 16 != 0 {
         return number(&io.call("ticks_for", &[delay.to_variant()]));
     }
+    stock_ticks(io, delay)
+}
+
+pub(crate) fn stock_ticks(io: &Obj, delay: f64) -> i64 {
     ((delay * whole(io, "rate") as f64).round() as i64).max(0)
 }
 

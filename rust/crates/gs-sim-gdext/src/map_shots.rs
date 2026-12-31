@@ -359,7 +359,13 @@ fn view_stock(node: &Obj, key: &str, value: &Variant) {
 pub(crate) fn effect(io: &mut Obj, name: &str, node: &Obj, on: bool) {
     if IO.own(io) & 2 != 0 {
         io.call("effect", &vslice![name, node, on]);
-    } else if let Ok(send) = io.get("effect_fn").try_to::<Callable>()
+    } else {
+        stock_effect(io, name, node, on);
+    }
+}
+
+pub(crate) fn stock_effect(io: &mut Obj, name: &str, node: &Obj, on: bool) {
+    if let Ok(send) = io.get("effect_fn").try_to::<Callable>()
         && send.is_valid()
     {
         if !crate::map_glass::effect(&send, name, node, on) {
