@@ -19,6 +19,7 @@ pub(crate) mod course;
 mod crew;
 mod drops;
 mod keys;
+pub(crate) mod kits;
 #[cfg(all(
     feature = "killview",
     feature = "motor",

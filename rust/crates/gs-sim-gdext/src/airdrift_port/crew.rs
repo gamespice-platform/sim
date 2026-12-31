@@ -109,6 +109,23 @@ impl GSSimAirdriftCrew {
         ]
     }
 
+    /// Who may vote: every player but the record ghost and the bots, whose keys look like a session's.
+    #[func]
+    pub(crate) fn voters(&self, players: AnyDictionary, ghost: StringName) -> Array<StringName> {
+        crate::calls::hit("GSSimAirdriftCrew.voters");
+        let mut out = Array::new();
+        for (id, player) in players.iter_shared() {
+            let Ok(id) = id.try_to::<StringName>() else {
+                continue;
+            };
+            if id == ghost || object(&player).is_some_and(|p| p.get("is_bot").booleanize()) {
+                continue;
+            }
+            out.push(&id);
+        }
+        out
+    }
+
     /// Every player's top speed: their own (`base_tunables`) times what the live effects of `manager` make of it. An
     /// effect is keyed by the entity `entities` gives the player (null with no combat layer), or the hash of the id.
     #[func]

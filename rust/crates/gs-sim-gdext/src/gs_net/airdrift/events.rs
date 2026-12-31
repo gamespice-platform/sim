@@ -322,9 +322,10 @@ impl GSSimAirdriftNet {
     #[func(gd_self)]
     fn broadcast_kill(this: Gd<Self>, entry: Obj) {
         let bridge = this.upcast::<Object>();
-        let Some(mut combat) = obj(&bridge, "game").and_then(|game| obj(&game, "combat")) else {
+        let Some(combat) = obj(&bridge, "game").and_then(|game| obj(&game, "combat")) else {
             return;
         };
+        let mut kits = crate::airdrift_port::kits::Kits::of(combat);
         let mut w = Writer::new();
         for field in ["killer_key", "victim_key"] {
             let entity = entry
@@ -333,10 +334,7 @@ impl GSSimAirdriftNet {
                 .to_string()
                 .parse::<i64>()
                 .unwrap_or_default();
-            let id = combat
-                .call("player_id_for", &[entity.to_variant()])
-                .stringify();
-            w.write_varint(session(&StringName::from(&id)).max(0));
+            w.write_varint(session(&kits.player(entity)).max(0));
         }
         write_text(&mut w, &entry.get("cause").stringify().to_string(), 32);
         w.write_bits(i64::from(flag(&entry, "headshot")), 1);

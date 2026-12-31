@@ -1,6 +1,7 @@
 //! Capture living players' eyes before checking whether a pending kill has enough
 //! samples to make a clip. A held respawn is released by the server's collect call.
 use super::{Obj, flag, obj, whole};
+use crate::airdrift_port::kits::Kits;
 use crate::game_frame::num;
 use crate::killview::{AUX, GSSimKillViewEyes};
 use crate::stock::Stock;
@@ -16,7 +17,7 @@ fn eyes(host: &Obj) -> VarArray {
     let Some(game) = obj(host, "_game") else {
         return eyes;
     };
-    let Some(mut combat) = obj(&game, "combat") else {
+    let Some(mut kits) = obj(&game, "combat").map(Kits::of) else {
         return eyes;
     };
     let Ok(players) = game.get("players").try_to::<AnyDictionary>() else {
@@ -29,10 +30,7 @@ fn eyes(host: &Obj) -> VarArray {
         let Some(controller) = obj(&player, "controller") else {
             continue;
         };
-        let Ok(health) = combat
-            .call("health_of", std::slice::from_ref(&id))
-            .try_to::<Obj>()
-        else {
+        let Some(health) = kits.health(&id) else {
             continue;
         };
         if !flag(&health, "alive") {
@@ -71,7 +69,7 @@ fn eyes(host: &Obj) -> VarArray {
             aux[0] = (godot::global::hash(&held.to_variant()) & 0xff_ffff) as f32;
         }
         let mut row = VarDictionary::new();
-        row.set("id", combat.call("entity_for", &[id]));
+        row.set("id", kits.entity(&id));
         row.set("transform", Transform3D::new(basis, origin));
         row.set("aux", aux);
         eyes.push(&row.to_variant());
@@ -138,20 +136,21 @@ pub(super) fn turn(host: Obj, tick: i64) -> VarArray {
     let Some(game) = obj(&host, "_game") else {
         return out;
     };
-    let (Some(mut combat), Some(mut packer)) = (obj(&game, "combat"), obj(&host, "Clip")) else {
+    let (Some(combat), Some(mut packer)) = (obj(&game, "combat"), obj(&host, "Clip")) else {
         return out;
     };
+    let mut kits = Kits::of(combat);
     for ready in clips.iter_shared() {
         let Some(clip) = ready.try_to::<AnyDictionary>().ok() else {
             continue;
         };
         let field = |name: &str| clip.get(name).unwrap_or_default();
-        let victim = combat.call("player_id_for", &[field("victim")]);
-        if victim.stringify().is_empty() {
+        let victim = kits.player(field("victim").try_to().unwrap_or_default());
+        if victim.is_empty() {
             continue;
         }
         let mut row = VarDictionary::new();
-        row.set("player", victim);
+        row.set("player", &victim);
         row.set(
             "body",
             packer.call(

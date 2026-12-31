@@ -39,6 +39,16 @@ impl GSSimAirdriftHudNode {
     fn timer_rect(this: Gd<Self>) -> Rect2 {
         timer_rect(&this.upcast())
     }
+    /// The crosshair's `alive_source`, asked every frame: whether the local player lives. A client with no combat layer
+    /// cannot tell, so it is drawn.
+    #[func(gd_self)]
+    fn viewer_alive(this: Gd<Self>) -> bool {
+        let hud = this.upcast::<Object>();
+        let combat = obj(&hud, "game").and_then(|game| obj(&game, "combat"));
+        combat
+            .and_then(|combat| super::kits::Kits::of(combat).health(&hud.get("player_id")))
+            .is_none_or(|health| flag(&health, "alive"))
+    }
     #[func(gd_self)]
     fn show_weapon(this: Gd<Self>, player: Option<Obj>) {
         weapon(&this.upcast(), player.as_ref());
