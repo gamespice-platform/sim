@@ -36,9 +36,50 @@ impl GSSimAirdriftHudNode {
         blind(&hud, player.as_ref(), delta);
     }
     #[func(gd_self)]
+    fn timer_rect(this: Gd<Self>) -> Rect2 {
+        timer_rect(&this.upcast())
+    }
+    #[func(gd_self)]
     fn show_weapon(this: Gd<Self>, player: Option<Obj>) {
         weapon(&this.upcast(), player.as_ref());
     }
+}
+
+/// Where the timer's plate is drawn on the screen, empty while nothing is: `GSTimerHud`'s own corner rule.
+pub(super) fn timer_rect(hud: &Obj) -> Rect2 {
+    let Some(mut timer) = hud
+        .get("timer_hud")
+        .try_to::<Gd<Control>>()
+        .ok()
+        .filter(|timer| timer.is_visible_in_tree())
+    else {
+        return Rect2::default();
+    };
+    let plate: Vector2 = timer
+        .call("block_size", &[])
+        .try_to()
+        .unwrap_or(Vector2::ZERO);
+    if plate == Vector2::ZERO {
+        return Rect2::default();
+    }
+    let as_object = timer.clone().upcast::<Object>();
+    let corner = whole(&as_object, "corner");
+    let margin: Vector2 = timer.get("margin").to();
+    let space = timer.get_size() - plate;
+    let origin = Vector2::new(
+        match corner % 3 {
+            1 => space.x * 0.5,
+            2 => space.x - margin.x,
+            _ => margin.x,
+        },
+        if corner >= 3 {
+            space.y - margin.y
+        } else {
+            margin.y
+        },
+    );
+    let on_screen = timer.get_global_transform_with_canvas();
+    Rect2::new(on_screen * origin, on_screen.basis_xform(plate))
 }
 
 fn local(hud: &Obj) -> Option<Obj> {

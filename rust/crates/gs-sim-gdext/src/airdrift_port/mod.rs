@@ -17,6 +17,16 @@
 mod client;
 mod crew;
 mod keys;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "figure"
+))]
+mod killcam_body;
 pub(crate) mod feet;
 #[cfg(all(
     feature = "killview",

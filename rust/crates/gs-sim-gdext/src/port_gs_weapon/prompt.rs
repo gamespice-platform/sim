@@ -192,7 +192,7 @@ impl GSSimWeaponPrompt {
     #[cfg(feature = "weapon")]
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn frame(
+    pub(crate) fn frame(
         mut view: Gd<Node3D>,
         key: Obj,
         mut drops: Obj,

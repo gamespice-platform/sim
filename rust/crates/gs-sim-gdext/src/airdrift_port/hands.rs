@@ -221,7 +221,7 @@ fn weapon(k: &Keys, slot: Option<&Obj>) -> StringName {
 
 /// `GSWeaponCommand.aim_direction`, as `GSWeaponContext.make` keeps it.
 #[allow(clippy::cast_possible_truncation)] // the engine's own vectors
-fn aim(yaw: f64, pitch: f64) -> Vector3 {
+pub(super) fn aim(yaw: f64, pitch: f64) -> Vector3 {
     let (yaw, pitch) = (yaw.to_radians(), pitch.to_radians());
     let flat = pitch.cos();
     Vector3::new(

@@ -279,7 +279,7 @@ fn frame(
     let game = obj(&client, "game");
     if let Some(game) = game.as_ref() {
         draw(&client, game, delta, present, crew);
-        if let (Some(mut layer), Some(player), Some(bridge), Some(mut hud)) = (
+        if let (Some(layer), Some(player), Some(bridge), Some(mut hud)) = (
             obj(game, "weapon_layer"),
             player.as_ref(),
             bridge.as_ref(),
@@ -295,8 +295,8 @@ fn frame(
             let arsenal = obj(game, "combat")
                 .map(|mut c| c.call("arsenal_of", &[key.to_variant()]))
                 .unwrap_or_default();
-            let fill = layer.call("update_prompt", &vslice![player, arsenal, down, delta]);
-            hud.call("set_hold_progress", &[fill]);
+            let fill = prompt(&layer, player, &arsenal, down, delta);
+            hud.call("set_hold_progress", &[fill.to_variant()]);
         }
     }
     if let Some(mut bridge) = bridge {
@@ -327,6 +327,44 @@ fn frame(
         );
         killcam.call("frame", &[]);
     }
+}
+
+/// The panel over the weapon looked at; returns the crosshair ring's fill, 0..1. The panel's own circle stays off.
+fn prompt(layer: &Obj, player: &Obj, arsenal: &Variant, down: bool, delta: f64) -> f64 {
+    let (Some(drops), Some(rules), Some(key)) = (
+        obj(layer, "drops"),
+        obj(layer, "rules"),
+        obj(layer, "_client_key"),
+    ) else {
+        return 0.0;
+    };
+    if layer.get("_view").is_nil() {
+        layer.clone().call("_make_view", &[]);
+    }
+    let Ok(view) = layer.get("_view").try_to::<Gd<Node3D>>() else {
+        return 0.0;
+    };
+    let Some(controller) = obj(player, "controller") else {
+        return 0.0;
+    };
+    let (Some(motor), Some(state)) = (obj(&controller, "motor"), obj(&controller, "state")) else {
+        return 0.0;
+    };
+    let Some(eye) = crate::script_answers::eye(&motor, &state) else {
+        return 0.0;
+    };
+    let aim = super::hands::aim(num(&state, "yaw"), num(&state, "pitch"));
+    crate::port_gs_weapon::prompt::GSSimWeaponPrompt::frame(
+        view,
+        key,
+        drops,
+        rules,
+        arsenal.try_to::<Obj>().ok(),
+        eye,
+        aim,
+        down,
+        delta,
+    )
 }
 
 fn light(client: &Obj, player: &Obj, delta: f64) {
@@ -418,20 +456,27 @@ fn effects(
                 .and_then(|mut world| world.get_direct_space_state());
             let world: Array<StringName> = array![StringName::from("world")];
             let mask = layout.call("mask_of", &[world.to_variant()]);
-            p.call("follow_roof", &vslice![delta, eye, space, mask]);
+            super::tails::roof(
+                &p,
+                delta,
+                eye,
+                &space,
+                mask.try_to::<i64>().unwrap_or_default(),
+            );
         }
-        if let Some(mut hud) = obj(client, "hud") {
-            let bounds = hud.call("timer_rect", &[]);
-            p.call("fit_chat_beside", &[bounds]);
+        if let Some(hud) = obj(client, "hud") {
+            super::tails::GSSimAirdriftTails::fit_chat(p.clone(), super::hud::timer_rect(&hud));
         }
         if let Some(state) = player
             .and_then(|p| obj(p, "controller"))
             .and_then(|c| obj(&c, "state"))
         {
             let stance = crate::script_answers::stance(&state);
-            p.call(
-                "watch_movement",
-                &vslice![stance.grounded, stance.speed, state.get("position")],
+            super::tails::GSSimAirdriftTails::movement(
+                p.clone(),
+                stance.grounded,
+                stance.speed,
+                state.get("position").to(),
             );
         }
         let players = game.get("players").to::<AnyDictionary>().values_array();
@@ -469,8 +514,7 @@ fn spectator(client: &mut Obj, game: &Obj, player: &Obj, mut camera: Gd<Camera3D
         let basis = Basis::from_euler(EulerOrder::YXZ, angles);
         let mut at = previous.origin;
         if !client.call("overlay_open", &[]).booleanize()
-            && !obj(client, "presentation")
-                .is_some_and(|mut p| p.call("swallows_input", &[]).booleanize())
+            && !obj(client, "presentation").is_some_and(|p| crate::input_gates::busy(&p))
             && let Some(rules) = obj(&host, "manager").and_then(|m| obj(&m, "rules"))
         {
             let input = Input::singleton();
