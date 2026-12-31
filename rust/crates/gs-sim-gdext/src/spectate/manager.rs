@@ -214,7 +214,7 @@ fn permitted(host: &mut Obj, mode: i64) -> i64 {
         mode
     }
 }
-fn watch(host: &mut Obj, key: &GString, target: &GString, mode: i64) -> Variant {
+pub(crate) fn watch(host: &mut Obj, key: &GString, target: &GString, mode: i64) -> Variant {
     if !flag(host, "authoritative") {
         return fail(
             host,
@@ -279,6 +279,17 @@ pub(crate) fn set_mode(host: &mut Obj, key: &GString, mode_id: i64) -> Variant {
     } else {
         mode(host, key, mode_id)
     }
+}
+pub(crate) fn toggle(host:&mut Obj,key:&GString)->Variant{
+        if view(host,key, true).is_none_or(|v| number(&v, "mode") != 6) {
+            return set_mode(host,key, 6);
+        }
+        let back = cycle(host,key, 1);
+        if back.try_to::<Obj>().is_ok_and(|r| flag(&r, "ok")) {
+            let state = view(host,key, true).map_or(0, |v| number(&v, "mode"));
+            return result(host, state.to_variant());
+        }
+        set_mode(host,key, 3)
 }
 pub(crate) fn cycle(host: &mut Obj, key: &GString, step: i64) -> Variant {
     let list = if MANAGER.own(host) & 128 != 0 {
@@ -357,7 +368,7 @@ fn forget(host: &Obj, key: &GString) {
         camera.bind_mut().forget(key.clone());
     }
 }
-fn leave(host: &mut Obj, key: &GString) {
+pub(crate) fn leave(host: &mut Obj, key: &GString) {
     wake(host);
     if HOOKS.own(host) & 64 != 0 {
         host.call("forget", vslice![key]);
@@ -452,15 +463,7 @@ impl GSSimSpectatorManager {
     #[func(gd_self)]
     fn toggle_roam(this: Gd<Self>, key: GString) -> Variant {
         let mut host = this.upcast::<Object>();
-        if view(&mut host, &key, true).is_none_or(|v| number(&v, "mode") != 6) {
-            return set_mode(&mut host, &key, 6);
-        }
-        let back = cycle(&mut host, &key, 1);
-        if back.try_to::<Obj>().is_ok_and(|r| flag(&r, "ok")) {
-            let state = view(&mut host, &key, true).map_or(0, |v| number(&v, "mode"));
-            return result(&host, state.to_variant());
-        }
-        set_mode(&mut host, &key, 3)
+        toggle(&mut host,&key)
     }
     #[func(gd_self)]
     fn stop(this: Gd<Self>, key: GString) {

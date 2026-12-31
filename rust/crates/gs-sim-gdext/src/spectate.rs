@@ -519,7 +519,7 @@ fn show(manager: &mut Gd<Object>, view: &Gd<Object>, mode: i64, target: GString,
     manager.emit_signal("view_changed", vslice![view.get("key"), mode, target]);
 }
 
-fn stop(manager: &mut Gd<Object>, key: &GString, spawning: bool) {
+pub(crate) fn stop(manager: &mut Gd<Object>, key: &GString, spawning: bool) {
     if !MANAGER.extends(manager) || MANAGER.own(manager) & 6 != 0 {
         manager.call(if spawning { "on_spawn" } else { "stop" }, vslice![key]);
         return;

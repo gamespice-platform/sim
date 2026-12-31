@@ -70,10 +70,11 @@ pub(crate) fn tick_once(mut game: Obj, tick: i64) {
     if flag(&game, "authoritative")
         && let Some(stack) = obj(&game, "player_stack")
     {
-        for field in ["roster", "spectate"] {
-            if let Some(mut layer) = obj(&stack, field) {
-                layer.call("advance", &[tick.to_variant()]);
-            }
+        if let Some(mut roster) = obj(&stack, "roster") {
+            roster.call("advance", &[tick.to_variant()]);
+        }
+        if let Some(mut spectate) = obj(&stack, "spectate") {
+            crate::spectate_camera::host::controls::step_host(&mut spectate, tick);
         }
     }
 }
@@ -369,7 +370,7 @@ fn simulate(mut game: Obj, delta: f64) {
     props(&game, &players, delta);
     effects(&game, &course, &players, tick);
     if let Some(mut spectate) = obj(&game, "spectate") {
-        spectate.call("advance_live", &[]);
+        crate::spectate_camera::host::controls::live(&mut spectate);
     }
     feed(&mut game);
 }

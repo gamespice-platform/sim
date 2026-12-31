@@ -72,7 +72,7 @@ fn players(game: Game, host: &Obj) -> Option<AnyDictionary> {
         .try_to()
         .ok()
 }
-fn player(game: Game, host: &Obj, key: &GString) -> Option<Obj> {
+pub(super) fn player(game: Game, host: &Obj, key: &GString) -> Option<Obj> {
     let roster = players(game, host)?;
     let value = if game == Game::Fc {
         roster.get(key.to_int())?
@@ -355,6 +355,9 @@ fn clock(game: Game, host: &Obj) -> i64 {
     }
 }
 pub(super) fn tick(host: &mut Obj) -> i64 {
+    if MM.extends(host) && MM.own(host) & 32 == 0 {
+        return host.get("_tick").to();
+    }
     if let Some(game) = game(host, "_current_tick") {
         return clock(game, host);
     }

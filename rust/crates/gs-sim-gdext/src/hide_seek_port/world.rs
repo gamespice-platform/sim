@@ -349,7 +349,7 @@ fn step(game: &mut Obj, delta: f64) {
         combat.call("tick", &[tick.to_variant(), delta.to_variant()]);
     }
     if let Some(mut spectate) = obj(game, "spectate") {
-        spectate.call("advance", &[tick.to_variant()]);
+        crate::spectate_camera::host::controls::step_host(&mut spectate, tick);
     }
     let playable = if own & 16384 != 0 {
         game.call("sides_are_playable", &[]).booleanize()

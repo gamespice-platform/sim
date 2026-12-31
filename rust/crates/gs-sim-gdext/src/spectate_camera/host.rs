@@ -4,7 +4,8 @@ use godot::classes::{DisplayServer, Node, Os};
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
-mod controls;
+pub(crate) mod controls;
+pub(crate) mod events;
 pub(crate) mod games;
 pub(crate) use controls::{allowed, free_pose, roaming};
 

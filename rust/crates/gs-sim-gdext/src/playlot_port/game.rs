@@ -85,10 +85,11 @@ pub(crate) fn tick_once(mut game: Obj, tick: i64) {
     if flag(&game, "authoritative")
         && let Some(stack) = child(&game, "player_stack")
     {
-        for field in ["roster", "spectate"] {
-            if let Some(mut layer) = child(&stack, field) {
-                layer.call("advance", &[tick.to_variant()]);
-            }
+        if let Some(mut roster) = child(&stack, "roster") {
+            roster.call("advance", &[tick.to_variant()]);
+        }
+        if let Some(mut spectate) = child(&stack, "spectate") {
+            crate::spectate_camera::host::controls::step_host(&mut spectate, tick);
         }
     }
 }

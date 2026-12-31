@@ -5,7 +5,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use godot::classes::Script as GdScriptRes;
 use godot::prelude::*;
 
 use super::{NAMES, Names, Probe, Script, ask, number, tell, usec, yes};
@@ -17,7 +16,6 @@ use crate::gs_net::server_roster::inputs_of;
 use crate::input_batch::GSSimInputBatch;
 use crate::names::{alive, read, read_array, read_dict};
 use crate::roster_tick::{field, put};
-use crate::spectate::GSSimSpectate;
 use crate::stock::Stock;
 
 static BRIDGE: Stock = Stock::new("fc_net_bridge.gd", &["client_tick", "send_input"]);
@@ -186,24 +184,9 @@ pub(super) fn release(bridge: &Script, delta: f64, k: &Names) {
 }
 
 /// The spectator's tick (`FcSpectate.client_tick`): whole here for the game's own script, asked of a developer's.
-fn watch(spectate: &Script, tick: i64, k: &Names) {
-    let own = spectate.get_script().is_some_and(|s| {
-        s.upcast::<GdScriptRes>()
-            .get_path()
-            .to_string()
-            .ends_with("/fc_spectate.gd")
-    });
-    let manager = alive::<Object>(spectate, &k.manager).filter(|_| own);
-    let walk = manager
-        .as_ref()
-        .and_then(|m| alive::<Object>(m, &k.native))
-        .and_then(|native| alive::<GSSimSpectate>(&native, &k._walk));
-    match (manager, walk) {
-        (Some(manager), Some(walk)) => {
-            GSSimSpectate::client_step(walk, manager, tick, read_dict(spectate, &k._seen_dead));
-        }
-        _ => tell(spectate, &k.client_tick, &[tick.to_variant()]),
-    }
+fn watch(spectate: &Script, tick: i64, _k: &Names) {
+    let mut host = spectate.clone().upcast::<Object>();
+    crate::spectate_camera::host::events::client_tick(&mut host, tick);
 }
 
 impl Inner {

@@ -18,7 +18,7 @@ static PROJECTILES: Stock = Stock::new("fc_projectiles.gd", &["tick"]);
 /// The prop spawner's `advance` is a clock and nothing else.
 static SPECTATE: Stock = Stock::new(
     "fc_spectate.gd",
-    &["advance_live", "advance", "_current_tick"],
+    &["advance_live", "advance", "_current_tick", "tick"],
 );
 static SPECTATORS: Stock = Stock::new("gs_spectator_manager.gd", &["advance"]);
 static SPAWNER: Stock = Stock::new("gs_prop_spawner.gd", &["advance"]);
@@ -314,7 +314,7 @@ pub(super) fn effects(effects: &mut Gd<Object>, delta: f64, probe: &mut Probe) {
 
 /// Who watches whom. The script's `setup` says how often gs-spectate looks for a better target.
 pub(super) fn spectate(spectate: &mut Gd<Object>, delta: f64) {
-    if own_tick(spectate, &[delta.to_variant()]) {
+    if SPECTATE.own(spectate) & 8 != 0 && own_tick(spectate, &[delta.to_variant()]) {
         return;
     }
     let walk = object(spectate, "manager").and_then(|manager| {
@@ -330,7 +330,7 @@ pub(super) fn spectate(spectate: &mut Gd<Object>, delta: f64) {
             GSSimSpectate::advance(walk, manager, tick);
         }
         _ => {
-            spectate.call("advance_live", &[]);
+            crate::spectate_camera::host::controls::live(spectate);
         }
     }
 }
@@ -350,7 +350,7 @@ pub(super) fn player_stack(stack: &mut Gd<Object>, game: &Gd<Object>, tick: &Var
         crate::gs_player::roster_tick(&mut roster, int(tick));
     }
     if let Some(mut spectate) = object(stack, "spectate") {
-        spectate.call("advance", std::slice::from_ref(tick));
+        crate::spectate_camera::host::controls::step_host(&mut spectate, int(tick));
     }
 }
 

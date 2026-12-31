@@ -118,7 +118,7 @@ fn event(mut bridge: Obj, message: Obj) {
             let kill = Wire::read_kill(reader(&message));
             if ok(&kill) {
                 if let Some(mut spectate) = obj(&game, "spectate") {
-                    spectate.call("on_kill_event", &[kill.to_variant()]);
+                    crate::spectate_camera::host::events::kill(&mut spectate, &kill.to_variant());
                 }
                 bridge.emit_signal("kill_received", &[kill.to_variant()]);
             }

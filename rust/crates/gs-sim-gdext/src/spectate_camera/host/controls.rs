@@ -115,6 +115,22 @@ fn targets(manager: &mut Obj, key: &GString) -> PackedStringArray {
         .unwrap_or_default()
 }
 fn cycle(host: &Obj, key: &GString) -> Variant {
+    static FC: Stock = Stock::new("fc_spectate.gd", &["cycle_mode"]);
+    if FC.extends(host) && FC.own(host) == 0 {
+        let Some(mut manager) = field(host, "manager") else {
+            return unset(host);
+        };
+        let mode = make_view(host, key).map_or(0, |v| v.get("mode").to::<i64>());
+        let wanted = match mode {
+            5 => 6,
+            6 => 4,
+            _ => 5,
+        };
+        #[cfg(all(feature = "motor", feature = "players"))]
+        return crate::spectate::manager::set_mode(&mut manager, key, wanted);
+        #[cfg(not(all(feature = "motor", feature = "players")))]
+        return manager.call("set_mode", vslice![key, wanted]);
+    }
     let Some(mut manager) = field(host, "manager") else {
         return unset(host);
     };
@@ -155,7 +171,37 @@ fn direction(host: &Obj, key: &GString, dir: i64) -> Variant {
     }
     manager.call(method, vslice![key])
 }
-fn step(host: &mut Obj, key: &GString, dir: i64) -> Variant {
+pub(crate) fn apply(host:&mut Obj,key:&GString,mode:i64,target:&GString,killer:&GString,death_at:Vector3){
+    static APPLY:Stock=Stock::new("gs_spectator_host.gd",&["apply_view"]);
+    if APPLY.own(host)!=0{host.call("apply_view",vslice![key,mode,target,killer,death_at]);return;}
+    let Some(mut view) = make_view(host,key) else {
+            return;
+        };
+        view.set("mode", &mode.clamp(0, 6).to_variant());
+        view.set("target", &target.to_variant());
+        view.set("killer", &killer.to_variant());
+        view.set("death_position", &death_at.to_variant());
+        view.set("until_tick", &(-1i64).to_variant());
+        host.emit_signal("view_changed", vslice![key]);
+}
+pub(crate) fn toggle(host:&mut Obj,key:&GString)->Variant{
+    static TOGGLE:Stock=Stock::new("gs_spectator_host.gd",&["toggle_roam"]);
+    if TOGGLE.own(host)!=0{return host.call("toggle_roam",vslice![key]);}
+    let Some(mut manager)=field(host,"manager") else{return unset(host);};
+    if host.get("guard_roam").booleanize(){
+        if !host.get("authoritative").booleanize(){return failure(host,"state","A mirror is told, not asked.");}
+        if !active(host,key){return failure(host,"state","You are playing, not watching.");}
+    }
+    if !can_roam(host,key){return failure(host,"state","Free roam is off on this server.");}
+    #[cfg(all(feature="motor",feature="players"))]
+    {
+        static ROAM:Stock=Stock::new("gs_spectator_manager.gd",&["toggle_roam"]);
+        if ROAM.own(&manager)==0{return crate::spectate::manager::toggle(&mut manager,key);}
+    }
+    manager.call("toggle_roam",vslice![key])
+}
+pub(crate) fn step(host: &mut Obj, key: &GString, dir: i64) -> Variant {
+    if HOST.own(host)&1!=0{return host.call("step",vslice![key,dir]);}
     if field(host, "manager").is_none() {
         return unset(host);
     }
@@ -220,6 +266,99 @@ fn changed(host: &mut Obj, key: &GString, mode: i64, target: &GString) {
     }
     host.emit_signal("view_changed", vslice![key]);
 }
+pub(crate) fn step_host(host: &mut Obj, tick: i64) {
+    static MM: Stock = Stock::new("mm_spectate.gd", &["advance"]);
+    if MM.extends(host) && MM.own(host) == 0 {
+        host.set("_tick", &tick.to_variant());
+    } else if HOST.own(host) & 64 != 0 {
+        host.call("advance", vslice![tick]);
+        return;
+    }
+    advance(host, tick);
+}
+pub(crate) fn live(host: &mut Obj) {
+    static LIVE: Stock = Stock::new("gs_spectator_host.gd", &["advance_live"]);
+    if LIVE.own(host) != 0 {
+        host.call("advance_live", &[]);
+        return;
+    }
+    let tick = super::games::tick(host);
+    step_host(host, tick);
+}
+pub(crate) fn client(host: &mut Obj, tick: i64) {
+    static CLIENT: Stock = Stock::new("gs_spectator_host.gd", &["advance_client"]);
+    if CLIENT.own(host) != 0 {
+        host.call("advance_client", vslice![tick]);
+        return;
+    }
+    let Some(manager) = field(host, "manager") else {
+        return;
+    };
+    #[cfg(all(feature = "motor", feature = "players"))]
+    if let Some(walk) = crate::spectate::manager::walk(&manager) {
+        crate::spectate::GSSimSpectate::client_step(
+            walk,
+            manager,
+            tick,
+            host.get("_seen_dead").to(),
+        );
+    }
+}
+pub(super) fn ended(host: &mut Obj, key: &GString, at: Vector3, by: &GString, tick: i64) {
+    static DEATH: Stock = Stock::new("gs_spectator_host.gd", &["death"]);
+    if DEATH.own(host) != 0 {
+        host.call("death", vslice![key, at, by, tick]);
+        return;
+    }
+    let Some(mut manager) = field(host, "manager") else {
+        return;
+    };
+    let tick = if tick >= 0 {
+        tick
+    } else {
+        super::games::tick(host)
+    };
+    #[cfg(all(feature = "motor", feature = "players"))]
+    if crate::spectate::manager::death(&mut manager, key, at, by, tick) {
+        return;
+    }
+    manager.call("on_death", vslice![key, at, by, tick]);
+}
+pub(super) fn spawned(host: &mut Obj, key: &GString) {
+    static SPAWN: Stock = Stock::new("gs_spectator_host.gd", &["spawned"]);
+    if SPAWN.own(host) != 0 {
+        host.call("spawned", vslice![key]);
+        return;
+    }
+    if let Some(mut manager) = field(host, "manager") {
+        #[cfg(all(feature = "motor", feature = "players"))]
+        crate::spectate::stop(&mut manager, key, true);
+        #[cfg(not(all(feature = "motor", feature = "players")))]
+        manager.call("on_spawn", vslice![key]);
+        host.get("_seen_dead").call("erase", vslice![key]);
+    }
+}
+pub(super) fn left(host: &mut Obj, key: &GString) {
+    static LEFT: Stock = Stock::new("gs_spectator_host.gd", &["left"]);
+    if LEFT.own(host) != 0 {
+        host.call("left", vslice![key]);
+        return;
+    }
+    if let Some(mut manager) = field(host, "manager") {
+        #[cfg(all(feature = "motor", feature = "players"))]
+        {
+            static LEAVE: Stock = Stock::new("gs_spectator_manager.gd", &["on_leave"]);
+            if LEAVE.own(&manager) == 0 {
+                crate::spectate::manager::leave(&mut manager, key);
+            } else {
+                manager.call("on_leave", vslice![key]);
+            }
+        }
+        #[cfg(not(all(feature = "motor", feature = "players")))]
+        manager.call("on_leave", vslice![key]);
+        host.get("_seen_dead").call("erase", vslice![key]);
+    }
+}
 fn advance(host: &Obj, tick: i64) {
     let Some(mut manager) = field(host, "manager") else {
         return;
@@ -231,7 +370,7 @@ fn advance(host: &Obj, tick: i64) {
     }
     manager.call("advance", vslice![tick]);
 }
-fn make_view(host: &Obj, key: &GString) -> Option<Obj> {
+pub(crate) fn make_view(host: &Obj, key: &GString) -> Option<Obj> {
     let mut manager = field(host, "manager")?;
     #[cfg(all(feature = "motor", feature = "players"))]
     if MANAGER.extends(&manager) && MANAGER.own(&manager) & 2 == 0 {
@@ -276,34 +415,18 @@ impl GSSimSpectatorHost {
     }
     #[func(gd_self)]
     fn advance_live(this: Gd<Self>) {
-        let mut host = this.upcast::<Object>();
-        let tick = super::games::tick(&mut host);
-        if HOST.own(&host) & 64 != 0 {
-            host.call("advance", vslice![tick]);
-        } else {
-            advance(&host, tick);
-        }
+        live(&mut this.upcast());
     }
     #[func(gd_self)]
     fn advance_client(this: Gd<Self>, tick: i64) {
-        let host = this.upcast::<Object>();
-        let Some(manager) = field(&host, "manager") else {
-            return;
-        };
-        #[cfg(all(feature = "motor", feature = "players"))]
-        if let Some(walk) = crate::spectate::manager::walk(&manager) {
-            crate::spectate::GSSimSpectate::client_step(
-                walk,
-                manager,
-                tick,
-                host.get("_seen_dead").to(),
-            );
-        }
+        client(&mut this.upcast(), tick);
     }
     #[func(gd_self)]
     fn is_roaming(this: Gd<Self>, key: GString) -> bool {
         watching(&this.upcast(), &key).0 == 6
     }
+    #[func(gd_self)]
+    fn toggle_roam(this:Gd<Self>,key:GString)->Variant{toggle(&mut this.upcast(),&key)}
     #[func(gd_self)]
     fn can_roam(this: Gd<Self>, key: GString) -> bool {
         can_roam(&this.upcast(), &key)
@@ -354,15 +477,7 @@ impl GSSimSpectatorHost {
         death_at: Vector3,
     ) {
         let mut host = this.upcast::<Object>();
-        let Some(mut view) = make_view(&host, &key) else {
-            return;
-        };
-        view.set("mode", &mode.clamp(0, 6).to_variant());
-        view.set("target", &target.to_variant());
-        view.set("killer", &killer.to_variant());
-        view.set("death_position", &death_at.to_variant());
-        view.set("until_tick", &(-1i64).to_variant());
-        host.emit_signal("view_changed", vslice![key]);
+            apply(&mut host,&key,mode,&target,&killer,death_at);
     }
     #[func(gd_self)]
     fn death(
@@ -372,48 +487,36 @@ impl GSSimSpectatorHost {
         #[opt(default=GString::new())] by: GString,
         #[opt(default=-1)] tick: i64,
     ) {
-        let mut host = this.upcast::<Object>();
-        let Some(mut manager) = field(&host, "manager") else {
-            return;
-        };
-        let tick = if tick >= 0 {
-            tick
-        } else {
-            super::games::tick(&mut host)
-        };
-        #[cfg(all(feature = "motor", feature = "players"))]
-        if crate::spectate::manager::death(&mut manager, &key, at, &by, tick) {
-            return;
-        }
-        manager.call("on_death", vslice![key, at, by, tick]);
+        ended(&mut this.upcast(), &key, at, &by, tick);
     }
     #[func(gd_self)]
     fn spawned(this: Gd<Self>, key: GString) {
-        let host = this.upcast::<Object>();
-        if let Some(mut manager) = field(&host, "manager") {
-            manager.call("on_spawn", vslice![key]);
-            host.get("_seen_dead").call("erase", vslice![key]);
-        }
+        spawned(&mut this.upcast(), &key);
     }
     #[func(gd_self)]
     fn left(this: Gd<Self>, key: GString) {
-        let host = this.upcast::<Object>();
-        if let Some(mut manager) = field(&host, "manager") {
-            manager.call("on_leave", vslice![key]);
-            host.get("_seen_dead").call("erase", vslice![key]);
-        }
+        left(&mut this.upcast(), &key);
     }
     #[func(gd_self)]
     fn watch(this: Gd<Self>, key: GString, target: GString) -> Variant {
         let host = this.upcast::<Object>();
         field(&host, "manager").map_or_else(
             || unset(&host),
-            |mut manager| manager.call("watch", vslice![key, target]),
+            |mut manager| {
+                #[cfg(all(feature = "motor", feature = "players"))]
+                if MANAGER.extends(&manager) && MANAGER.own(&manager) & 128 == 0 {
+                    return crate::spectate::manager::watch(&mut manager, &key, &target, 4);
+                }
+                manager.call("watch", vslice![key, target])
+            },
         )
     }
     #[func(gd_self)]
     fn stop(this: Gd<Self>, key: GString) {
         if let Some(mut manager) = field(&this.upcast(), "manager") {
+            #[cfg(all(feature = "motor", feature = "players"))]
+            crate::spectate::stop(&mut manager, &key, false);
+            #[cfg(not(all(feature = "motor", feature = "players")))]
             manager.call("stop", vslice![key]);
         }
     }

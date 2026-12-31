@@ -544,18 +544,8 @@ fn step(mut game: Obj, delta: f64) {
     if let Some(combat) = obj(&game, "combat") {
         crate::gs_combat::healths::tick_all(combat.get("_healths").to(), tick, delta);
     }
-    if let Some(host) = obj(&game, "spectate")
-        && let Some(manager) = obj(&host, "manager")
-        && let Some(mut native) = obj(&manager, "native")
-    {
-        let walk = if native.get("_walk").is_nil() {
-            native.call("ready", &[])
-        } else {
-            native.get("_walk")
-        };
-        if let Ok(walk) = walk.try_to::<Gd<crate::spectate::GSSimSpectate>>() {
-            crate::spectate::GSSimSpectate::advance(walk, manager, tick);
-        }
+    if let Some(mut host) = obj(&game, "spectate") {
+        crate::spectate_camera::host::controls::step_host(&mut host, tick);
     }
     let playable = if authority {
         players.len() >= 2
