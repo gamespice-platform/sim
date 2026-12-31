@@ -33,6 +33,10 @@ fn selected(layer: &mut Obj, config: &Obj) -> StringName {
     if MOOD.own(layer) & 2 != 0 {
         return layer.call("effective_mood", &[]).to();
     }
+    pick(layer, config)
+}
+/// The stock `effective_mood`: the forced mood, else the indoor, asked and default ones the config allows.
+fn pick(layer: &Obj, config: &Obj) -> StringName {
     let moods = layer.get("_moods").to::<VarDictionary>();
     let forced = StringName::from(&config.get("mood").stringify());
     if !forced.is_empty() && moods.contains_key(&forced) {
@@ -101,7 +105,6 @@ fn register(layer: &mut Obj, mood: &mut Obj, id: &StringName, manager: &Obj) {
         return;
     };
     known.set(id, true);
-    mood.set("_ids_key", &key.to_variant());
     for (field, rows, bed) in [("bed_ids", beds, true), ("shot_ids", shots, false)] {
         let mut ids = Array::<StringName>::new();
         for (i, row) in rows.iter_shared().enumerate() {
@@ -362,6 +365,34 @@ fn listener(layer: &Obj, manager: &Obj) -> Vector3 {
         )
 }
 
+/// The stock `_gain`: what a full bed plays at.
+fn stock_gain(layer: &Obj) -> f64 {
+    let own = num(layer, "_map_level");
+    let map = if own >= 0. {
+        own
+    } else {
+        num(layer, "_profile_level")
+    };
+    num(layer, "level") * num(layer, "drive") * map
+}
+/// What a full bed plays at, from a game's own `_gain` when it has one.
+pub(super) fn gain(layer: &mut Obj) -> f64 {
+    if BED.own(layer) & 16 != 0 {
+        layer.call("_gain", &[]).to()
+    } else {
+        stock_gain(layer)
+    }
+}
+/// The bed for where the listener is, from a game's own `bed_at` when it has one.
+pub(super) fn wanted(native: &GSSimAmbience, layer: &mut Obj, manager: &Gd<Node>) -> StringName {
+    let at = listener(layer, &manager.clone().upcast());
+    if BED.own(layer) & 32 != 0 {
+        layer.call("bed_at", vslice![at]).to()
+    } else {
+        native.bed_for(layer, at)
+    }
+}
+
 fn bed_start(layer: &mut Obj, id: &StringName, fade: f64) {
     let custom = BED.own(layer);
     if custom & 4 != 0 {
@@ -393,18 +424,7 @@ fn bed_start(layer: &mut Obj, id: &StringName, fade: f64) {
         }
         return;
     }
-    let gain = if custom & 16 != 0 {
-        layer.call("_gain", &[]).to::<f64>()
-    } else {
-        let own = num(layer, "_map_level");
-        num(layer, "level")
-            * num(layer, "drive")
-            * if own >= 0. {
-                own
-            } else {
-                num(layer, "_profile_level")
-            }
-    };
+    let gain = gain(layer);
     let begin = if fade > 0. { 0f64 } else { 1. };
     let handle = play(&mut manager, id.clone(), begin.max(0.001) * gain);
     if handle != 0 {
@@ -442,12 +462,7 @@ pub(super) fn choose(native: &GSSimAmbience, layer: &mut Obj, manager: &Gd<Node>
     if flag(layer, "_stopped") {
         return;
     }
-    let want = if BED.own(layer) & 32 != 0 {
-        let at = listener(layer, manager.upcast_ref());
-        layer.call("bed_at", vslice![at]).to()
-    } else {
-        native.bed_at(layer, manager)
-    };
+    let want = wanted(native, layer, manager);
     let time = num(layer, "fade_seconds");
     if layer.get("_current") != want.to_variant() {
         switch(layer, want, time);
@@ -480,5 +495,28 @@ impl crate::audio_nodes::GSSimAmbienceNode {
     #[func(gd_self)]
     fn _start_mood(this: Gd<Self>, id: StringName, #[opt(default = false)] retry: bool) {
         start(&mut this.upcast(), id, retry);
+    }
+    /// The stock `effective_mood`.
+    #[func(gd_self)]
+    fn _pick_mood(this: Gd<Self>) -> StringName {
+        let layer = this.upcast::<Object>();
+        obj(&layer, "config").map_or_else(StringName::default, |config| pick(&layer, &config))
+    }
+    /// The stock `bed_at`.
+    #[func(gd_self)]
+    fn _bed_for(this: Gd<Self>, point: Vector3) -> StringName {
+        let layer = this.upcast::<Object>();
+        layer
+            .get("_native")
+            .try_to::<Gd<GSSimAmbience>>()
+            .map_or_else(
+                |_| StringName::default(),
+                |native| native.bind().bed_for(&layer, point),
+            )
+    }
+    /// The stock `_gain`.
+    #[func(gd_self)]
+    fn _bed_gain(this: Gd<Self>) -> f64 {
+        stock_gain(&this.upcast())
     }
 }

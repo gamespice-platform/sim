@@ -44,8 +44,6 @@ struct Names {
     beds: StringName,
     manager: StringName,
     shape_desk: StringName,
-    listener: StringName,
-    listener_position: StringName,
     since_check: StringName,
     check_seconds: StringName,
     fade_seconds: StringName,
@@ -56,10 +54,6 @@ struct Names {
     birds: StringName,
     map_lively: StringName,
     profile_lively: StringName,
-    bed_level: StringName,
-    drive: StringName,
-    map_level: StringName,
-    profile_level: StringName,
     bird_bed: StringName,
     calm_bed: StringName,
     key_gain: Variant,
@@ -101,8 +95,6 @@ impl Default for Names {
             beds: "beds".into(),
             manager: "manager".into(),
             shape_desk: "shape_desk".into(),
-            listener: "listener".into(),
-            listener_position: "listener_position".into(),
             since_check: "_since_check".into(),
             check_seconds: "check_seconds".into(),
             fade_seconds: "fade_seconds".into(),
@@ -113,10 +105,6 @@ impl Default for Names {
             birds: "birds".into(),
             map_lively: "_map_lively".into(),
             profile_lively: "_profile_lively".into(),
-            bed_level: "level".into(),
-            drive: "drive".into(),
-            map_level: "_map_level".into(),
-            profile_level: "_profile_level".into(),
             bird_bed: "amb_outdoor".into(),
             calm_bed: "amb_wind".into(),
             key_gain: key("gain"),
@@ -287,7 +275,7 @@ impl GSSimAmbience {
         node.set(&n.since_check, &since.to_variant());
         if check && !read::<bool>(&layer, &n.stopped) {
             let current: StringName = read(&layer, &n.current);
-            if self.bed_at(&layer, &sound.manager) != current
+            if mood::wanted(self, &mut layer, &sound.manager) != current
                 || (!current.is_empty() && !self.sounding(&mut sound, &voices, &current))
             {
                 mood::choose(self, &mut layer, &sound.manager);
@@ -296,13 +284,7 @@ impl GSSimAmbience {
         if voices.is_empty() {
             return;
         }
-        let own = num(&layer, &n.map_level);
-        let map = if own >= 0.0 {
-            own
-        } else {
-            num(&layer, &n.profile_level)
-        };
-        let level = num(&layer, &n.bed_level) * num(&layer, &n.drive) * map;
+        let level = mood::gain(&mut layer);
         let step = delta / num(&layer, &n.fade_seconds).max(0.01);
         sound.ease(n, &mut voices, step, |gain, _| rule::bed_scale(gain, level));
     }
@@ -353,18 +335,11 @@ impl GSSimAmbience {
         timers.iter_shared().any(|t| clock >= real(&t, &n.key_next))
     }
 
-    /// `GSAudioAmbience.bed_at` where the listener is.
-    fn bed_at(&self, layer: &Gd<Object>, manager: &Gd<Node>) -> StringName {
+    /// The stock `GSAudioAmbience.bed_at`.
+    fn bed_for(&self, layer: &Gd<Object>, at: Vector3) -> StringName {
         let n = &self.names;
         let zones: Array<VarDictionary> = read(layer, &n.zones);
         if !zones.is_empty() {
-            let at = match layer.get(&n.listener).try_to::<Gd<Node3D>>() {
-                Ok(node) if node.is_inside_tree() => node.get_global_position(),
-                _ => manager
-                    .get(&n.listener_position)
-                    .try_to()
-                    .unwrap_or_default(),
-            };
             let mut best: Option<(i64, VarDictionary)> = None;
             for zone in zones.iter_shared() {
                 let area: Aabb = zone
