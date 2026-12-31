@@ -2,6 +2,7 @@
 //! counters it moves. The registry's and the manager's scripts keep the state, `GSNetMessage`
 //! subclasses still read, validate and handle in script.
 
+mod batch;
 use crate::game_frame::obj as object;
 use crate::gs_net::receive::GSSimNetReceive;
 use crate::net_bits::stream::{GSSimNetReader, GSSimNetWriter};

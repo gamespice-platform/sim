@@ -989,3 +989,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 984 | Move Zombie Zone carry serialization, loadouts, overweight drops and dirty signals into Rust. |
 | 985 | Resolve nearest knife body part and ragdoll role groups in Rust. |
 | 986 | Trace bot wall probes, glass and flat-world rays and dropped weapon impulses directly in Rust. |
+| 987 | Move packet batch assembly, custom registry readers and typed decoded arrays into Rust. |
