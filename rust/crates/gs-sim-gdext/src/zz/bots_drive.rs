@@ -501,7 +501,7 @@ fn clear_world(game: &mut Gd<Object>, from: Vector3, to: Vector3) -> bool {
     #[cfg(all(feature = "volumes", feature = "survivors"))]
     return super::boards::clear(game, from, to);
     #[cfg(not(all(feature = "volumes", feature = "survivors")))]
-    game.call("clear_between", vslice![from, to]).booleanize()
+    crate::zz_asks::clear(game, from, to)
 }
 
 pub(super) fn visible(

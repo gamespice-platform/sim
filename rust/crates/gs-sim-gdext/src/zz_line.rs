@@ -168,7 +168,11 @@ impl GSSimZzLine {
         let mut query = std::mem::take(&mut this.bind_mut().query);
         let mut sees = |to: Vector3| {
             if clear.is_valid() {
+                #[cfg(feature = "zombie")]
+                return crate::zz_asks::clear_hook(&clear, eye, to);
+                #[cfg(not(feature = "zombie"))]
                 let args = [eye.to_variant(), to.to_variant()];
+                #[cfg(not(feature = "zombie"))]
                 return clear.call(&args).try_to().unwrap_or(false);
             }
             conf.as_ref()

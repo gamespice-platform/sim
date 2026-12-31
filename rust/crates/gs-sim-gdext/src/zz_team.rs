@@ -372,10 +372,16 @@ impl GSSimZzTeam {
             }
             let sees = match &conf {
                 Some(conf) => conf.clear_to(&mut query, eye, middle),
-                None => clear
-                    .call(&[eye.to_variant(), middle.to_variant()])
-                    .try_to()
-                    .unwrap_or(false),
+                None => {
+                    #[cfg(feature = "zombie")]
+                    {
+                        crate::zz_asks::clear_hook(&clear, eye, middle)
+                    }
+                    #[cfg(not(feature = "zombie"))]
+                    {
+                        clear.call(vslice![eye, middle]).booleanize()
+                    }
+                }
             };
             if !sees {
                 blocked = true;

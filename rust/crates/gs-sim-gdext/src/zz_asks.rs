@@ -185,6 +185,40 @@ pub(crate) fn world_mask(game: &Obj) -> i64 {
     bits
 }
 
+pub(crate) fn clear_hook(hook: &Callable, from: Vector3, to: Vector3) -> bool {
+    if hook
+        .method_name()
+        .is_some_and(|method| method == "clear_between")
+        && hook.get_bound_arguments_count() == 0
+        && let Some(mut game) = hook.object()
+    {
+        return clear(&mut game, from, to);
+    }
+    hook.call(vslice![from, to]).booleanize()
+}
+
+/// Stock sight queries can be made even before a wall ray has been bound.
+pub(crate) fn clear(game: &mut Obj, from: Vector3, to: Vector3) -> bool {
+    static WORLD: Stock = Stock::new("zz_game.gd", &["clear_between"]);
+    if !WORLD.extends(game) || WORLD.own(game) != 0 {
+        return game.call("clear_between", vslice![from, to]).booleanize();
+    }
+    let Some(mut space) = game
+        .clone()
+        .try_cast::<godot::classes::Node3D>()
+        .ok()
+        .and_then(|node| node.get_world_3d())
+        .and_then(|world| world.get_direct_space_state())
+    else {
+        return true;
+    };
+    let mut ray = godot::classes::PhysicsRayQueryParameters3D::new_gd();
+    ray.set_collision_mask(world_mask(game) as u32);
+    ray.set_from(from);
+    ray.set_to(to);
+    space.intersect_ray(&ray).is_empty()
+}
+
 /// `ZzGame.current_objective`: the first objective not done, -1 with none.
 pub(crate) fn current_objective(game: &Obj) -> i64 {
     list(game, "objective_states")

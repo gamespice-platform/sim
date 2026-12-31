@@ -232,8 +232,7 @@ impl GSSimZzTurrets {
         ray: Option<&Gd<GSSimSightRay>>,
     ) -> bool {
         let Some(ray) = ray else {
-            let with = [from.to_variant(), to.to_variant()];
-            return game.call("clear_between", &with).booleanize();
+            return crate::zz_asks::clear(game, from, to);
         };
         let conf = ray.bind().conf();
         conf.clear_to(&mut self.query, from, to)

@@ -80,11 +80,7 @@ fn heal_ok(
         Vector3::ZERO
     };
     f64::from(to.dot(aim)) >= scene.setting("heal_hold_dot")
-        && scene
-            .game
-            .call("clear_between", &[eye.to_variant(), middle.to_variant()])
-            .try_to()
-            .unwrap_or(false)
+        && crate::zz_asks::clear(&mut scene.game, eye, middle)
 }
 
 /// Whether a held action can continue.

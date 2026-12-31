@@ -1067,3 +1067,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1062 | Drive spectator and respawn death camera pose and head restoration natively. |
 | 1063 | Move hull damage, deferred removal, evacuation and wreck cleanup into Rust. |
 | 1064 | Read floor weapon counts and apply Zee clip depth directly. |
+| 1065 | Resolve held uses, friendly fire, turret and prop sight natively. |

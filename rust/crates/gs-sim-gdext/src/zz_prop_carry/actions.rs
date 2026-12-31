@@ -69,7 +69,7 @@ fn seen(game: &mut Obj, from: Vector3, to: Vector3) -> bool {
     if let Some(ray) = ray(game) {
         return ray.bind().line(from, to);
     }
-    game.call("clear_between", vslice![from, to]).booleanize()
+    crate::zz_asks::clear(game, from, to)
 }
 
 fn looked_at(game: &mut Obj, loot: &mut Obj, eye: Vector3, aim: Vector3, reach: f64) -> i64 {
