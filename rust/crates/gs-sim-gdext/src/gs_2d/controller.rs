@@ -171,3 +171,21 @@ pub(super) fn publish(controller: &Gd<Node2D>) {
         }
     });
 }
+
+#[derive(GodotClass)]
+#[class(base=Node2D,init,tool)]
+pub struct GSSim2DControllerNode {
+    base: Base<Node2D>,
+}
+
+#[godot_api]
+impl INode2D for GSSim2DControllerNode {
+    fn physics_process(&mut self, delta: f64) {
+        if godot::classes::Engine::singleton().is_editor_hint() {
+            return;
+        }
+        let controller = self.to_gd().upcast::<Node2D>();
+        let _free = self.base_mut();
+        step(&controller, delta);
+    }
+}

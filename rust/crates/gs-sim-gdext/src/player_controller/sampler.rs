@@ -14,6 +14,35 @@ use godot::prelude::*;
 static FPS: Stock = Stock::new("gs_fps_sampler.gd", &["sample", "look_now", "handle_event"]);
 static TOUCH_INPUT: Stock = Stock::new("gs_fps_touch_sampler.gd", &["handle_event"]);
 
+pub(super) fn touch(sampler: &Obj) -> bool {
+    TOUCH_INPUT.extends(sampler)
+}
+
+pub(super) fn screen_width(sampler: &Obj, width: f64) {
+    static TOUCH: Stock = Stock::new("gs_fps_touch_sampler.gd", &["set_screen_width"]);
+    let mut sampler = sampler.clone();
+    if TOUCH.own(&sampler) != 0 {
+        sampler.call("set_screen_width", &[width.to_variant()]);
+    } else {
+        sampler.set("_screen_width", &width.to_variant());
+    }
+}
+
+fn touch_event(sampler: &mut Obj, event: &Gd<InputEvent>, can_stick: bool) {
+    KEYS.with(|k| {
+        if read::<bool>(sampler, &k.suspended) {
+            return;
+        }
+        if let Ok(touch) = event.clone().try_cast::<InputEventScreenTouch>() {
+            take_touch(k, sampler, &touch);
+        } else if let Ok(drag) = event.clone().try_cast::<InputEventScreenDrag>() {
+            take_drag(k, sampler, &drag);
+        } else {
+            take_event(k, sampler, event, can_stick);
+        }
+    });
+}
+
 pub(crate) fn mouse_motion(mut sampler: Obj, event: Gd<InputEvent>) {
     let overridden = if TOUCH_INPUT.extends(&sampler) {
         TOUCH_INPUT.own(&sampler) != 0
@@ -25,7 +54,11 @@ pub(crate) fn mouse_motion(mut sampler: Obj, event: Gd<InputEvent>) {
         return;
     }
     let can_stick = sampler.get("shift_can_stick").booleanize();
-    KEYS.with(|k| take_event(k, &mut sampler, &event, can_stick));
+    if touch(&sampler) {
+        touch_event(&mut sampler, &event, can_stick);
+    } else {
+        KEYS.with(|k| take_event(k, &mut sampler, &event, can_stick));
+    }
 }
 static TOUCH: Stock = Stock::new("gs_fps_touch_sampler.gd", &["sample"]);
 
@@ -541,18 +574,7 @@ impl GSSimSampler {
         let Some(event) = event else {
             return;
         };
-        KEYS.with(|k| {
-            if read::<bool>(&sampler, &k.suspended) {
-                return;
-            }
-            if let Ok(touch) = event.clone().try_cast::<InputEventScreenTouch>() {
-                take_touch(k, &mut sampler, &touch);
-            } else if let Ok(drag) = event.clone().try_cast::<InputEventScreenDrag>() {
-                take_drag(k, &mut sampler, &drag);
-            } else {
-                take_event(k, &mut sampler, &event, can_stick);
-            }
-        });
+        touch_event(&mut sampler, &event, can_stick);
     }
 
     /// `GSFpsSampler.release_stuck_shift` for one action of the game's own.
@@ -709,8 +731,40 @@ impl GSSimSampler {
             };
             missing.retain(|name| !noted.contains_key(name));
             for name in missing {
-                sampler.call(&k.note_missing, &[name.to_variant()]);
+                static TPS: Stock = Stock::new("gs_tps_sampler.gd", &["_note_missing"]);
+                if TPS.own(&sampler) != 0 {
+                    sampler.call(&k.note_missing, &[name.to_variant()]);
+                } else {
+                    sampler
+                        .get(&k.missing)
+                        .to::<VarDictionary>()
+                        .set(&name, true);
+                }
             }
+        });
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+pub struct GSSimTpsSamplerNode {
+    base: Base<Node>,
+}
+
+#[godot_api]
+impl INode for GSSimTpsSamplerNode {
+    fn unhandled_input(&mut self, event: Gd<InputEvent>) {
+        let Ok(motion) = event.try_cast::<InputEventMouseMotion>() else {
+            return;
+        };
+        if Input::singleton().get_mouse_mode() != godot::classes::input::MouseMode::CAPTURED {
+            return;
+        }
+        let mut sampler = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        KEYS.with(|k| {
+            let mouse = read::<Vector2>(&sampler, &k.mouse);
+            write(&mut sampler, &k.mouse, mouse + motion.get_relative());
         });
     }
 }

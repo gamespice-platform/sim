@@ -1,6 +1,7 @@
 //! The controllers share GSPlayerComponent's script base. Their internal clocks inherit
 //! the parent's pause mode and use the controller's original process priority.
 
+use godot::classes::InputEvent;
 use godot::prelude::*;
 
 use super::drive::GSSimFpsDrive;
@@ -29,6 +30,26 @@ impl INode for GSSimFpsControllerClock {
             self.base_mut()
                 .set_physics_process_priority(parent.get_physics_process_priority());
         }
+    }
+
+    fn input(&mut self, event: Gd<InputEvent>) {
+        let Some(controller) = self.base().get_parent() else {
+            return;
+        };
+        if controller.get("drive").try_to::<i64>().ok() != Some(0) {
+            return;
+        }
+        let Ok(sampler) = controller.get("sampler").try_to::<Gd<Object>>() else {
+            return;
+        };
+        let _free = self.base_mut();
+        if super::sampler::touch(&sampler)
+            && let Some(viewport) = controller.get_viewport()
+        {
+            let width = viewport.get_visible_rect().size.x.max(1.0) as f64;
+            super::sampler::screen_width(&sampler, width);
+        }
+        super::sampler::mouse_motion(sampler, event);
     }
 
     fn process(&mut self, delta: f64) {

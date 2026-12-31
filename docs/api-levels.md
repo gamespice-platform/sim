@@ -744,3 +744,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 739 | Deliver map events, effects, filters, game controls and brush state natively. |
 | 740 | Move sprint bob, ready hold, grenade pins and weapon art transforms into Rust. |
 | 741 | Handle map commands, translated operations, template spawning and camera controls in Rust. |
+| 742 | Own local FPS input, TPS mouse capture and 2D physics frames in Rust. |
