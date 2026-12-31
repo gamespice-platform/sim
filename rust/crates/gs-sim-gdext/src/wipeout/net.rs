@@ -147,6 +147,15 @@ fn clock(game: &mut Obj) -> PackedByteArray {
     PackedByteArray::from(writer.bytes.as_slice())
 }
 
+/// The CLOCK body, or the one a bridge's own `_clock_body` writes.
+fn clock_of(bridge: &mut Obj, game: &mut Obj) -> PackedByteArray {
+    if BRIDGE.own(bridge) & 4 == 0 {
+        clock(game)
+    } else {
+        bridge.call("_clock_body", &[]).to::<PackedByteArray>()
+    }
+}
+
 pub(crate) fn server_tick(bridge: &mut Obj, tick: i64) -> bool {
     if !BRIDGE.extends(bridge) || BRIDGE.own(bridge) & 8 != 0 {
         return false;
@@ -206,11 +215,7 @@ fn server(bridge: &mut Obj, tick: i64) {
         let Some(mut game) = child(bridge, "game") else {
             return;
         };
-        let body = if BRIDGE.own(bridge) & 4 == 0 {
-            clock(&mut game)
-        } else {
-            bridge.call("_clock_body", &[]).to::<PackedByteArray>()
-        };
+        let body = clock_of(bridge, &mut game);
         broadcast(bridge, 7, body);
     }
 }
@@ -329,6 +334,14 @@ impl GSSimWipeoutWatch {
             19,
             &PackedByteArray::from(writer.bytes.as_slice()),
         );
+    }
+    /// CLOCK for a joiner, the same bytes the periodic one carries.
+    #[func]
+    fn clock_body(mut bridge: Obj) -> PackedByteArray {
+        let Some(mut game) = child(&bridge, "game") else {
+            return PackedByteArray::new();
+        };
+        clock_of(&mut bridge, &mut game)
     }
     #[func]
     fn tick_server(mut bridge: Obj, tick: i64) {
