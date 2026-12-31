@@ -151,7 +151,7 @@ impl GSSimPlayerScore {
     }
 
     #[func]
-    fn note_extra(&mut self) {
+    pub(crate) fn note_extra(&mut self) {
         self.put(table::OBJECTIVES, self.objectives());
     }
 

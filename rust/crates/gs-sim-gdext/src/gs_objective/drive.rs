@@ -497,6 +497,58 @@ impl GSSimObjectiveTick {
     }
 }
 
+pub(crate) fn drop_flag(flag: &mut Gd<Object>, at: Vector3) {
+    static FLAG: Stock = Stock::new("gs_objective_flag.gd", &["drop"]);
+    if !FLAG.extends(flag) || FLAG.own(flag) != 0 {
+        flag.call("drop", &vslice![at]);
+        return;
+    }
+    if int(flag, "state") != CARRIED {
+        return;
+    }
+    let Some(def) = object(flag, "def") else {
+        return;
+    };
+    let was = flag.get("carrier");
+    let team = flag.get("_carrier_team");
+    let left = def.get("flag_return_ticks");
+    flag.set("state", &2i64.to_variant());
+    flag.set("carrier", &GString::new().to_variant());
+    flag.set("_carrier_team", &0i64.to_variant());
+    flag.set("at", &at.to_variant());
+    flag.set("return_left", &left);
+    flag.set("dropper", &was);
+    flag.set("pickup_delay_left", &def.get("flag_pickup_delay_ticks"));
+    flag.set("phase", &1i64.to_variant());
+    flag.set("_last_fraction", &(-1.0f64).to_variant());
+    flag.emit_signal("interrupted", &vslice![team, StringName::from("dropped")]);
+    let data = vdict! {"by" => was, "at" => at, "returns_in" => left};
+    flag.emit_signal("event", &vslice![StringName::from("dropped"), data]);
+}
+
+pub(crate) fn return_flag(flag: &mut Gd<Object>, by: GString) {
+    static FLAG: Stock = Stock::new("gs_objective_flag.gd", &["send_home", "_send_home"]);
+    if !FLAG.extends(flag) || FLAG.own(flag) != 0 {
+        flag.call("send_home", &vslice![by]);
+        return;
+    }
+    if int(flag, "state") == 0 {
+        return;
+    }
+    let was = flag.get("carrier");
+    flag.set("state", &0i64.to_variant());
+    flag.set("carrier", &GString::new().to_variant());
+    flag.set("_carrier_team", &0i64.to_variant());
+    let home = flag.get("_home");
+    flag.set("at", &home);
+    flag.set("return_left", &0i64.to_variant());
+    flag.set("dropper", &GString::new().to_variant());
+    flag.set("pickup_delay_left", &0i64.to_variant());
+    flag.set("phase", &1i64.to_variant());
+    let data = vdict! {"by" => by, "from" => was};
+    flag.emit_signal("event", &vslice![StringName::from("returned"), data]);
+}
+
 fn set_live(manager: &mut Gd<Object>, live: bool) {
     if MANAGER.own(manager) & LIVE != 0 {
         manager.call("set_live", &[live.to_variant()]);

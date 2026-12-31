@@ -384,6 +384,13 @@ pub(super) fn objectives(objectives: &mut Gd<Object>, delta: &Variant) {
         return;
     }
     if let Some(mut native) = object(objectives, "_native") {
-        native.call("tick", &[objectives.to_variant(), delta.clone()]);
+        if let Ok(driver) = native
+            .clone()
+            .try_cast::<super::objectives::GSSimFcObjectives>()
+        {
+            driver.bind().tick(objectives.clone(), delta.to::<f64>());
+        } else {
+            native.call("tick", &[objectives.to_variant(), delta.clone()]);
+        }
     }
 }

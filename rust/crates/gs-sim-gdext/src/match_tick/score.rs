@@ -9,7 +9,10 @@ use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
-static MATCH: Stock = Stock::new("gs_match.gd", &["report_kill", "is_scoring", "is_live"]);
+static MATCH: Stock = Stock::new(
+    "gs_match.gd",
+    &["report_kill", "is_scoring", "is_live", "report_objective"],
+);
 static RULES: Stock = Stock::new(
     "gs_match_rules.gd",
     &[
@@ -19,7 +22,10 @@ static RULES: Stock = Stock::new(
         "_respawn_delay",
     ],
 );
-static BOARD: Stock = Stock::new("gs_scoreboard.gd", &["record_for", "note_kill"]);
+static BOARD: Stock = Stock::new(
+    "gs_scoreboard.gd",
+    &["record_for", "note_kill", "note_objective"],
+);
 static FEED: Stock = Stock::new("gs_kill_feed.gd", &["add_kill", "add"]);
 static QUEUE: Stock = Stock::new("gs_respawn_queue.gd", &["enqueue"]);
 
@@ -196,6 +202,68 @@ fn enqueue(matched: &Obj, config: &Obj, rules: &mut Obj, victim: &Obj, key: &GSt
     queue.get("_waiting").to::<VarDictionary>().set(key, target);
 }
 
+pub(crate) fn objective(
+    matched: &mut Obj,
+    key: GString,
+    counter: StringName,
+    tick: i64,
+    points: i64,
+) {
+    if !MATCH.extends(matched) || MATCH.own(matched) & 8 != 0 {
+        matched.call("report_objective", &vslice![key, counter, tick, points]);
+        return;
+    }
+    stock_objective(matched, key, counter, tick, points);
+}
+
+fn stock_objective(matched: &mut Obj, key: GString, counter: StringName, tick: i64, points: i64) {
+    let hooks = MATCH.own(matched);
+    let live = number(matched, "state") == 3;
+    let scoring = if hooks & 2 != 0 {
+        matched.call("is_scoring", &[]).booleanize()
+    } else {
+        live
+    };
+    if !scoring {
+        return;
+    }
+    let Some(mut board) = obj(matched, "scoreboard") else {
+        return;
+    };
+    if BOARD.own(&board) & 4 != 0 {
+        board.call("note_objective", &vslice![key, counter, tick, points]);
+    } else {
+        note_objective(&mut board, key, counter, tick, points);
+    }
+    let live = if hooks & 4 != 0 {
+        matched.call("is_live", &[]).booleanize()
+    } else {
+        number(matched, "state") == 3
+    };
+    if live {
+        GSSimMatchTick::check_live(matched.clone(), tick);
+    }
+}
+
+fn note_objective(board: &mut Obj, key: GString, counter: StringName, tick: i64, points: i64) {
+    let Some(mut score) = record(board, &key) else {
+        return;
+    };
+    let mut extra = score.get("extra").to::<VarDictionary>();
+    let previous = extra.get(&counter).map_or(0, |value| value.to::<i64>());
+    extra.set(&counter, previous + 1);
+    if let Ok(mut native) = score.clone().try_cast::<GSSimPlayerScore>() {
+        native.bind_mut().note_extra();
+    } else {
+        score.call("note_extra", &[]);
+    }
+    let total = number(&score, "score") + points;
+    score.set("score", &total.to_variant());
+    score.set("last_active_tick", &tick.to_variant());
+    add_team_score(board, number(&score, "team"), points);
+    board.emit_signal("score_changed", &vslice![score]);
+}
+
 pub(crate) fn report(
     matched: &mut Obj,
     killer_key: GString,
@@ -282,6 +350,22 @@ fn apply(
 
 #[godot_api(secondary)]
 impl GSSimMatchTick {
+    #[func]
+    fn report_objective(
+        mut matched: Obj,
+        key: GString,
+        counter: StringName,
+        tick: i64,
+        points: i64,
+    ) {
+        stock_objective(&mut matched, key, counter, tick, points);
+    }
+
+    #[func]
+    fn note_objective(mut board: Obj, key: GString, counter: StringName, tick: i64, points: i64) {
+        note_objective(&mut board, key, counter, tick, points);
+    }
+
     #[func]
     fn report_kill(
         mut matched: Obj,

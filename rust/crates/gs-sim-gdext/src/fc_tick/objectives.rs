@@ -3,6 +3,7 @@
 //! runs a tick in which no flag changes hands in one call; the rules a game may replace (its teams, who may capture)
 //! are still asked by name.
 
+mod events;
 use std::cell::{Cell, RefCell};
 
 use godot::builtin::AnyArray;
@@ -59,7 +60,7 @@ impl GSSimFcObjectives {
     /// One tick of the mode's objectives, live exactly while the match is being played: a capture made in the warm-up
     /// is one nobody was allowed to make.
     #[func]
-    fn tick(&self, mut objectives: Gd<Object>, delta: f64) {
+    pub(crate) fn tick(&self, mut objectives: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimFcObjectives.tick");
         let (Some(mut manager), Some(game)) =
             (object(&objectives, "manager"), object(&objectives, "game"))
@@ -68,9 +69,7 @@ impl GSSimFcObjectives {
         };
         let tick = int(&game.get("_tick"));
         let matched = object(&game, "match_node");
-        let live = matched
-            .clone()
-            .is_some_and(|mut m| m.call("is_live", &[]).booleanize())
+        let live = matched.clone().is_some_and(|mut m| events::live(&mut m))
             && tick >= int(&game.get("setup_until"));
         if let Some(mut ctf) = object(&objectives, "ctf") {
             self.bits.set(-1);
@@ -131,7 +130,7 @@ impl GSSimFcObjectives {
         let id = key.to_string().parse::<i64>().unwrap_or(0);
         self.game()
             .and_then(|game| object(&game, "effects"))
-            .is_none_or(|mut effects| effects.call("may_capture", &[id.to_variant()]).booleanize())
+            .is_none_or(|mut effects| events::may_capture(&mut effects, id))
     }
 
     /// gs-objective's `living_fn`: `[keys, positions]` of every living player with a body.

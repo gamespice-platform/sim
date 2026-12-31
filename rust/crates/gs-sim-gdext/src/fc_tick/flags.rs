@@ -166,7 +166,7 @@ pub(super) fn fly(
         };
         motion.call("set", &[team.clone(), kept.to_variant()]);
         if f64::from(velocity.y) < -float(&carry.get("LOST_SPEED")) {
-            flag.call("send_home", &["".to_variant()]);
+            crate::gs_objective::drive::return_flag(&mut flag, GString::new());
             motion.call("erase", std::slice::from_ref(&team));
         }
     }
