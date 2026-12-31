@@ -10,6 +10,9 @@ use crate::stock::Stock;
 
 type Obj = Gd<Object>;
 
+#[cfg(feature = "weapon")]
+pub(crate) mod drops;
+
 /// Seconds between two looks at what the resting drops lie on.
 const SUPPORT_EVERY: f64 = 0.5;
 /// Seconds before a slot whose group is full asks again; a removed item asks at once.
@@ -37,6 +40,7 @@ pub struct GSSimWeaponTicks {
 #[godot_api]
 impl GSSimWeaponTicks {
     /// One physics frame of [param drops], a `GSWeaponDrops`: ages, settles and expires what lies there.
+    #[cfg(feature = "weapon")]
     #[func(gd_self)]
     pub(crate) fn drops(_this: Gd<Self>, mut drops: Obj, delta: f64) {
         crate::calls::hit("GSSimWeaponTicks.drops");
@@ -52,27 +56,23 @@ impl GSSimWeaponTicks {
             return;
         }
         let authority = drops.get("is_authority").booleanize();
-        if let Some(mut rows) = obj(&drops, "_rows") {
-            let acts = rows.call(
-                "tick",
-                &[
-                    delta.to_variant(),
-                    clock.to_variant(),
-                    num(&rules, "sleep_time").to_variant(),
-                    settle_max.to_variant(),
-                    rules.get("rescue"),
-                    authority.to_variant(),
-                    drops.get("collision_mask"),
-                ],
+        if let Ok(mut rows) = drops
+            .get("_rows")
+            .try_to::<Gd<crate::drop_clock::GSSimDropClock>>()
+        {
+            let acts = rows.bind_mut().tick(
+                delta,
+                clock,
+                num(&rules, "sleep_time"),
+                settle_max,
+                rules.get("rescue").booleanize(),
+                authority,
+                drops.get("collision_mask").to(),
             );
-            if acts
-                .try_to::<PackedInt64Array>()
-                .is_ok_and(|a| !a.is_empty())
-            {
-                drops.call("_act_on", &[acts]);
+            if !acts.is_empty() {
+                drops::acts(&mut drops, acts);
             }
-            // A moving drop's pose changes in the physics step after this tick.
-            if float(&rows.call("active", &[])) > 0.0 {
+            if rows.bind().active() > 0 {
                 let next = num(&drops, "_revision") as i64 + 1;
                 drops.set("_revision", &next.to_variant());
             }
@@ -83,7 +83,7 @@ impl GSSimWeaponTicks {
         let left = num(&drops, "_support_left") - delta;
         if left <= 0.0 {
             drops.set("_support_left", &SUPPORT_EVERY.to_variant());
-            drops.call("check_support", &[]);
+            drops::check(&mut drops);
         } else {
             drops.set("_support_left", &left.to_variant());
         }
@@ -91,7 +91,7 @@ impl GSSimWeaponTicks {
         let left = num(&drops, "_scan_left").min(every) - delta;
         if left <= 0.0 {
             drops.set("_scan_left", &every.to_variant());
-            drops.call("scan", &[]);
+            drops::scan(&mut drops);
         } else {
             drops.set("_scan_left", &left.to_variant());
         }

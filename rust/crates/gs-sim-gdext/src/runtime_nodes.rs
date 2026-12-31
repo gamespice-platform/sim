@@ -2,12 +2,14 @@
 use godot::classes::{Control, Engine, IControl, IMeshInstance3D, MeshInstance3D};
 use godot::prelude::*;
 
+#[cfg(feature = "weapon")]
 #[derive(GodotClass)]
 #[class(base = Node3D, init)]
 pub struct GSSimWeaponDropsNode {
     base: Base<Node3D>,
 }
 
+#[cfg(feature = "weapon")]
 #[godot_api]
 impl INode3D for GSSimWeaponDropsNode {
     fn physics_process(&mut self, delta: f64) {

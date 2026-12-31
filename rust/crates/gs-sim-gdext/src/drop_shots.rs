@@ -49,8 +49,10 @@ impl GSSimDropShots {
     fn splash(&self, centre: Vector3, radius: f64) {
         crate::calls::hit("GSSimDropShots.splash");
         if let Some(mut drops) = self.lying() {
-            let with = [centre.to_variant(), radius.to_variant(), BLAST.to_variant()];
-            drops.call("blast", &with);
+            #[cfg(feature = "weapon")]
+            crate::weapon_ticks::drops::blast(&mut drops, centre, radius, BLAST);
+            #[cfg(not(feature = "weapon"))]
+            drops.call("blast", &vslice![centre, radius, BLAST]);
         }
     }
 }
@@ -59,6 +61,9 @@ impl GSSimDropShots {
     /// The layer, while a weapon lies about.
     fn lying(&self) -> Option<Gd<Object>> {
         let mut drops = Gd::<Object>::try_from_instance_id(self.drops).ok()?;
+        #[cfg(feature = "weapon")]
+        let count = crate::weapon_ticks::drops::count(&mut drops);
+        #[cfg(not(feature = "weapon"))]
         let count = drops.call("count", &[]).try_to::<i64>().unwrap_or(0);
         (count > 0).then_some(drops)
     }

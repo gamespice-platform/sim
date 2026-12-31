@@ -125,7 +125,7 @@ fn moves(collider: &Variant) -> bool {
 }
 
 /// Half the box measured along `n` in the pose `b` (`_support`).
-fn support(b: Basis, half: Vector3, n: Vector3) -> f64 {
+pub(crate) fn support(b: Basis, half: Vector3, n: Vector3) -> f64 {
     let along =
         |axis: Vector3, h: f32| f64::from(axis.normalized_or_zero().dot(n)).abs() * f64::from(h);
     along(b.col_a(), half.x) + along(b.col_b(), half.y) + along(b.col_c(), half.z)
@@ -146,6 +146,17 @@ pub struct GSSimDropClock {
 }
 
 impl GSSimDropClock {
+    pub(crate) fn floor_at(
+        &mut self,
+        body: &Gd<RigidBody3D>,
+        from: Vector3,
+        to: Vector3,
+        mask: i64,
+    ) -> Option<(Vector3, Vector3)> {
+        let mut space = body.get_world_3d()?.get_direct_space_state()?;
+        self.floor.cast(&mut space, from, to, mask as u32)
+    }
+
     pub(crate) fn tests(&mut self) -> &mut Tests {
         let drops = &self.drops;
         self.tests.get_or_insert_with(|| {
@@ -263,7 +274,7 @@ impl GSSimDropClock {
     }
 
     #[func]
-    fn remove(&mut self, id: i64) {
+    pub(crate) fn remove(&mut self, id: i64) {
         crate::calls::hit("GSSimDropClock.remove");
         self.drops.retain(|d| d.id != id);
         self.tests = None;
@@ -280,7 +291,7 @@ impl GSSimDropClock {
     /// One physics frame. Returns [id, what] pairs in the order added: 1 rescue, 2 settle, 3 ground, 4 land, 5 lost.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn tick(
+    pub(crate) fn tick(
         &mut self,
         delta: f64,
         clock: f64,
@@ -332,14 +343,14 @@ impl GSSimDropClock {
 
     /// Drops that are moving right now.
     #[func]
-    fn active(&self) -> i64 {
+    pub(crate) fn active(&self) -> i64 {
         crate::calls::hit("GSSimDropClock.active");
         self.drops.iter().filter(|d| !d.row.rest).count() as i64
     }
 
     /// The drops past their lifetime, in the order added.
     #[func]
-    fn expired(&self) -> PackedInt64Array {
+    pub(crate) fn expired(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimDropClock.expired");
         self.drops
             .iter()
@@ -358,7 +369,7 @@ impl GSSimDropClock {
     /// Age, life, delay, still, moving, touched, rest (0 or 1) and the ticks until it is grounded (-1 for none);
     /// empty for an unknown drop.
     #[func]
-    fn times_of(&mut self, id: i64) -> PackedFloat64Array {
+    pub(crate) fn times_of(&mut self, id: i64) -> PackedFloat64Array {
         crate::calls::hit("GSSimDropClock.times_of");
         let Some(d) = self.find(id) else {
             return PackedFloat64Array::new();
@@ -378,14 +389,14 @@ impl GSSimDropClock {
 
     /// Where drop [param id] last was above every floor.
     #[func]
-    fn last_of(&mut self, id: i64) -> Vector3 {
+    pub(crate) fn last_of(&mut self, id: i64) -> Vector3 {
         crate::calls::hit("GSSimDropClock.last_of");
         self.find(id).map_or(Vector3::ZERO, |d| d.last)
     }
 
     /// It was woken at [param at]: it moves, and every wait starts over.
     #[func]
-    fn woken(&mut self, id: i64, clock: f64, at: Vector3) {
+    pub(crate) fn woken(&mut self, id: i64, clock: f64, at: Vector3) {
         crate::calls::hit("GSSimDropClock.woken");
         if let Some(d) = self.find(id) {
             d.row.touched = clock;
@@ -412,7 +423,7 @@ impl GSSimDropClock {
 
     /// It was put at [param at], still.
     #[func]
-    fn placed(&mut self, id: i64, at: Vector3) {
+    pub(crate) fn placed(&mut self, id: i64, at: Vector3) {
         crate::calls::hit("GSSimDropClock.placed");
         if let Some(d) = self.find(id) {
             d.last = at;
@@ -422,7 +433,7 @@ impl GSSimDropClock {
     }
 
     #[func]
-    fn rested(&mut self, id: i64) {
+    pub(crate) fn rested(&mut self, id: i64) {
         crate::calls::hit("GSSimDropClock.rested");
         if let Some(d) = self.find(id) {
             d.row.rest = true;
@@ -431,7 +442,7 @@ impl GSSimDropClock {
 
     /// It is swept onto the floor in [param ticks] ticks.
     #[func]
-    fn ground_in(&mut self, id: i64, ticks: i64) {
+    pub(crate) fn ground_in(&mut self, id: i64, ticks: i64) {
         crate::calls::hit("GSSimDropClock.ground_in");
         if let Some(d) = self.find(id) {
             d.row.ground_in = ticks;
@@ -440,7 +451,7 @@ impl GSSimDropClock {
 
     /// It was nudged: it has to lie still from the start again.
     #[func]
-    fn nudged(&mut self, id: i64) {
+    pub(crate) fn nudged(&mut self, id: i64) {
         crate::calls::hit("GSSimDropClock.nudged");
         if let Some(d) = self.find(id) {
             d.row.still = 0.0;
@@ -448,7 +459,7 @@ impl GSSimDropClock {
     }
 
     #[func]
-    fn touched(&mut self, id: i64, clock: f64) {
+    pub(crate) fn touched(&mut self, id: i64, clock: f64) {
         crate::calls::hit("GSSimDropClock.touched");
         if let Some(d) = self.find(id) {
             d.row.touched = clock;
@@ -458,7 +469,7 @@ impl GSSimDropClock {
     /// The drops within [param radius] of [param at] that may be taken now, best first for a taker who looks along
     /// [param direction]: near ones, and of two as near the one ahead. Equal ones keep the order they were added in.
     #[func]
-    fn nearest(&self, at: Vector3, direction: Vector3, radius: f64) -> PackedInt64Array {
+    pub(crate) fn nearest(&self, at: Vector3, direction: Vector3, radius: f64) -> PackedInt64Array {
         crate::calls::hit("GSSimDropClock.nearest");
         let v3 = |v: Vector3| Vec3::new(v.x, v.y, v.z);
         let (at, dir) = (v3(at), v3(direction).normalized());

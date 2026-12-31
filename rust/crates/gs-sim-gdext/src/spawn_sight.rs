@@ -188,7 +188,11 @@ impl GSSimSpawnSight {
             return;
         };
         let native = drops.get("_rays").try_to::<Gd<Object>>();
-        if rays.is_empty() || drops.call("count", &[]).to::<i64>() == 0 {
+        #[cfg(feature = "weapon")]
+        let count = crate::weapon_ticks::drops::count(&mut drops);
+        #[cfg(not(feature = "weapon"))]
+        let count = drops.call("count", &[]).to::<i64>();
+        if rays.is_empty() || count == 0 {
             return;
         }
         let Ok(mut native) = native else { return };
@@ -217,19 +221,23 @@ pub(crate) fn shove(
     if length < 0.0001 {
         return;
     }
+    #[cfg(feature = "weapon")]
+    let row = if let Ok(mut rays) = boxes.clone().try_cast::<crate::drop_rays::GSSimDropRays>() {
+        rays.bind().raycast(from, from + seg)
+    } else {
+        return;
+    };
+    #[cfg(not(feature = "weapon"))]
     let row = boxes
-        .call("raycast", &[from.to_variant(), (from + seg).to_variant()])
+        .call("raycast", &vslice![from, from + seg])
         .try_to::<PackedFloat64Array>()
         .unwrap_or_default();
     if let [id, along, ..] = *row.as_slice() {
         let point = from + seg / length * along as real;
-        let with = [
-            (id as i64).to_variant(),
-            point.to_variant(),
-            dir.to_variant(),
-            3.0f64.to_variant(),
-        ];
-        drops.call("hit", &with);
+        #[cfg(feature = "weapon")]
+        crate::weapon_ticks::drops::hit(drops, id as i64, point, dir, 3.0);
+        #[cfg(not(feature = "weapon"))]
+        drops.call("hit", &vslice![id as i64, point, dir, 3.0f64]);
     }
 }
 

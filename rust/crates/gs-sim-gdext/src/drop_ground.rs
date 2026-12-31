@@ -91,7 +91,7 @@ impl GSSimDropClock {
     /// The resting drops with nothing within [param gap] under them, in the order added; one waiting to be grounded or
     /// marked [method floorless] is not asked.
     #[func]
-    fn unsupported(&mut self, gap: f64) -> PackedInt64Array {
+    pub(crate) fn unsupported(&mut self, gap: f64) -> PackedInt64Array {
         crate::calls::hit("GSSimDropClock.unsupported");
         let (drops, tests) = self.resting();
         let under = Vector3::new(0.0, -(gap as f32), 0.0);
@@ -115,7 +115,7 @@ impl GSSimDropClock {
     /// world), up until clear, then down at most [param depth]. Returns [what, pose, metres down]: 0 it lies well,
     /// 1 no floor within the depth, 2 move it to the pose.
     #[func]
-    fn ground(
+    pub(crate) fn ground(
         &mut self,
         body: Gd<RigidBody3D>,
         flat: Transform3D,

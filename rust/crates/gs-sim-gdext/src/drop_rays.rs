@@ -52,7 +52,7 @@ impl GSSimDropRays {
     }
 
     #[func]
-    fn remove(&mut self, id: i64) {
+    pub(crate) fn remove(&mut self, id: i64) {
         crate::calls::hit("GSSimDropRays.remove");
         self.drops.retain(|d| d.id != id);
     }
@@ -85,7 +85,7 @@ impl GSSimDropRays {
 
     /// The first box the segment from [param from] to [param to] enters, as [id, distance]; empty for none.
     #[func]
-    fn raycast(&self, from: Vector3, to: Vector3) -> PackedFloat64Array {
+    pub(crate) fn raycast(&self, from: Vector3, to: Vector3) -> PackedFloat64Array {
         crate::calls::hit("GSSimDropRays.raycast");
         let mut out = PackedFloat64Array::new();
         let seg = to - from;
