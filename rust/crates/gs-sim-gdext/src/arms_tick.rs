@@ -5,6 +5,7 @@
 mod bind;
 pub(crate) mod build;
 mod debug;
+pub(crate) mod held_view;
 use crate::arms::{GSSimViewArms, pxf, v3};
 use crate::arms_hands::hold;
 use crate::arms_pass::engine_v;

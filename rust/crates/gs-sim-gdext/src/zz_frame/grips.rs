@@ -84,6 +84,18 @@ fn depth(anchor: &Gd<Node3D>) -> f32 {
     if scale.is_finite() { scale.max(1.) } else { 1. }
 }
 
+#[cfg(feature = "arms")]
+fn regular(
+    client: &Obj,
+    anchor: &Gd<Node3D>,
+    point: Vector3,
+    fore: Vector3,
+    pose: &StringName,
+) -> Option<Obj> {
+    crate::arms_tick::held_view::grip(obj(client, "_held_grip"), anchor, point, fore, pose)
+}
+
+#[cfg(not(feature = "arms"))]
 fn regular(
     client: &Obj,
     anchor: &Gd<Node3D>,

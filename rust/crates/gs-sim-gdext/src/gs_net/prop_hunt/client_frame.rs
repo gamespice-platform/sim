@@ -291,6 +291,16 @@ fn camera(host: &mut Obj, delta: f64) {
         let velocity = state.get("velocity").to::<Vector3>();
         let speed = Vector2::new(velocity.x, velocity.z).length();
         let angles = Vector2::new(num(&state, "yaw") as f32, num(&state, "pitch") as f32);
+        #[cfg(feature = "world_hold")]
+        crate::gs_weapon::aw_view::drive_rig(
+            weapons,
+            angles,
+            f64::from(speed),
+            whole(&state, "mode") != 1,
+            num(&state, "crouch_fraction") > 0.5,
+            f64::NAN,
+        );
+        #[cfg(not(feature = "world_hold"))]
         weapons.call(
             "drive_view",
             &[
@@ -304,6 +314,13 @@ fn camera(host: &mut Obj, delta: f64) {
             && hunter(host)
             && !flag(host, "third_person")
             && !spectating(host);
+        #[cfg(feature = "arms")]
+        if let Some(mut arms) =
+            obj(host, "_held_arms").and_then(|node| node.try_cast::<Node3D>().ok())
+        {
+            crate::arms_tick::held_view::present(&mut arms, show, f64::from(speed), delta);
+        }
+        #[cfg(not(feature = "arms"))]
         host.call(
             "_present_held_arms",
             &[show.to_variant(), speed.to_variant(), delta.to_variant()],
