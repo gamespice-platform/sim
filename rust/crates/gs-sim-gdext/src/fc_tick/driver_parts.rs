@@ -74,12 +74,10 @@ fn file_sides(world: &mut Gd<GSSimHullWorld>, game: &Gd<Object>, pair_fn: &Varia
         let path = script.get_path().to_string();
         path.ends_with("/gs_team_block_rules.gd")
     });
+    let Ok(overrides) = rules.get("_overrides").try_to::<AnyDictionary>() else {
+        return;
+    };
     if !stock
-        || !rules.get("team_set").is_nil()
-        || !rules
-            .get("_overrides")
-            .try_to::<AnyDictionary>()
-            .is_ok_and(|d| d.is_empty())
         || pair_fn.try_to::<Callable>().ok() != Some(Callable::from_object_method(&rules, "blocks"))
     {
         return;
@@ -90,12 +88,66 @@ fn file_sides(world: &mut Gd<GSSimHullWorld>, game: &Gd<Object>, pair_fn: &Varia
     let same = config.get("team_block").booleanize();
     let other = config.get("enemy_block").booleanize();
     let side_fn = callable(&rules, "side_fn");
+    let set = object(&rules, "team_set");
+    if set.is_some() || !overrides.is_empty() {
+        let scope = int(&config.get("scope"));
+        file_wishes(world, &overrides, set, &side_fn, scope, same, other);
+        return;
+    }
     if let Some(records) = records(&side_fn).and_then(|d| d.try_to::<AnyDictionary>().ok())
         && world.bind_mut().sides_from(records, same, other)
     {
         return;
     }
     GSSimHullWorld::sides_asked(world.clone(), side_fn, same, other);
+}
+
+/// [`file_sides`] while somebody asked to pass through or block, or the team set says which sides count.
+fn file_wishes(
+    world: &mut Gd<GSSimHullWorld>,
+    overrides: &AnyDictionary,
+    set: Option<Gd<Object>>,
+    side_fn: &Callable,
+    scope: i64,
+    same: bool,
+    other: bool,
+) {
+    let Some(ids) = world.bind().slot_ids() else {
+        return;
+    };
+    let records = records(side_fn).and_then(|d| d.try_to::<AnyDictionary>().ok());
+    let mut sides: Vec<String> = if let Some(records) = records {
+        let team = |id: &i64| {
+            let record = records.get(&id.to_variant().stringify())?;
+            let team = record.try_to::<Gd<Object>>().ok()?.get("team");
+            team.try_to::<i64>().ok().filter(|team| *team > 0)
+        };
+        ids.iter()
+            .map(|id| team(id).map_or_else(String::new, |team| team.to_string()))
+            .collect()
+    } else {
+        crate::hulls::side_texts(side_fn, &ids)
+    };
+    let wishes = if overrides.is_empty() {
+        Vec::new()
+    } else {
+        crate::port_gs_team::wishes(overrides, &ids, &sides, scope)
+    };
+    // A side that does not play holds no teammates, though its request still counts.
+    if let Some(set) = set {
+        let two = crate::port_gs_team::two_playing(&set);
+        for side in &mut sides {
+            let plays = two
+                && !side.is_empty()
+                && crate::port_gs_team::is_playing(&set, &StringName::from(side.as_str()));
+            if !plays {
+                side.clear();
+            }
+        }
+    }
+    world
+        .bind_mut()
+        .file_sides(&ids, sides, wishes, same, other);
 }
 
 /// The scoreboard's records when they alone say who is on which side; `None` when a rule replaces that.

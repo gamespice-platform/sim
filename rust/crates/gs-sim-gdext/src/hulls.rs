@@ -68,6 +68,8 @@ pub struct GSSimHullWorld {
     /// The answers for a pair on one side and for any other pair, with `side` filed.
     same_blocks: bool,
     other_blocks: bool,
+    /// Per slot what its player (or side) asked for, teammates then enemies: -1 nothing, 0 pass, 1 block. Empty: nobody did.
+    wishes: Vec<[i64; 2]>,
     gathers: i64,
     pair_calls: i64,
     /// Per slot the hull grid cell it is filed in ([`hull_grid::UNFILED`]: not present).
@@ -198,12 +200,64 @@ impl GSSimHullWorld {
         }
     }
 
+    /// The roster of the loop under way, for a caller about to [`Self::file_sides`].
+    pub(crate) fn slot_ids(&self) -> Option<Vec<i64>> {
+        self.live.then(|| self.ids.clone())
+    }
+
+    /// Files each slot's side by its text (empty: none) and what it asked for (`wishes`, empty when nobody did), so
+    /// the loop's pairs are answered here. False when the loop is not the one `ids` came from.
+    pub(crate) fn file_sides(
+        &mut self,
+        ids: &[i64],
+        texts: Vec<String>,
+        wishes: Vec<[i64; 2]>,
+        same: bool,
+        other: bool,
+    ) -> bool {
+        self.side.clear();
+        self.wishes.clear();
+        if !self.live || self.ids != ids || texts.len() != ids.len() {
+            return false;
+        }
+        for text in texts {
+            let at = if text.is_empty() {
+                0
+            } else {
+                let next = self.side_ids.len() as i64 + 1;
+                *self.side_ids.entry(text).or_insert(next)
+            };
+            self.side.push(at);
+        }
+        self.wishes = wishes;
+        self.same_blocks = same;
+        self.other_blocks = other;
+        true
+    }
+
     /// Where slot `slot` stands now (the begin feet, or its last [`Self::moved`]), widened from f32.
     pub(crate) fn feet_at(&self, slot: usize) -> Option<[f64; 3]> {
         self.feet
             .get(slot)
             .map(|f| [f64::from(f.x), f64::from(f.y), f64::from(f.z)])
     }
+}
+
+/// Each player's side by a game's own rule, asked once per player: empty for none.
+pub(crate) fn side_texts(side_fn: &Callable, ids: &[i64]) -> Vec<String> {
+    if !side_fn.is_valid() {
+        return vec![String::new(); ids.len()];
+    }
+    ids.iter()
+        .map(|id| {
+            let side = side_fn.call(&[id.to_variant()]);
+            if side.is_nil() {
+                String::new()
+            } else {
+                side.stringify().to_string()
+            }
+        })
+        .collect()
 }
 
 #[godot_api]
@@ -249,6 +303,7 @@ impl GSSimHullWorld {
         self.memo.resize(n * n, 0);
         self.pair = pair.is_valid().then_some(pair);
         self.side.clear();
+        self.wishes.clear();
         self.reach_sq = reach_sq;
         self.live = true;
     }
@@ -300,46 +355,12 @@ impl GSSimHullWorld {
         other: bool,
     ) -> bool {
         crate::calls::hit("GSSimHullWorld.sides_asked");
-        let ids = {
-            let mut world = this.bind_mut();
-            world.side.clear();
-            if !world.live {
-                return false;
-            }
-            world.ids.clone()
-        };
-        let asks = side_fn.is_valid();
-        let mut texts = Vec::with_capacity(ids.len());
-        for &id in &ids {
-            let side = if asks {
-                side_fn.call(&[id.to_variant()])
-            } else {
-                Variant::nil()
-            };
-            texts.push(if side.is_nil() {
-                String::new()
-            } else {
-                side.stringify().to_string()
-            });
-        }
-        let mut world = this.bind_mut();
-        let world = &mut *world;
-        if !world.live || world.ids != ids {
+        let Some(ids) = this.bind_mut().slot_ids() else {
             return false;
-        }
-        world.side.clear();
-        for text in texts {
-            let at = if text.is_empty() {
-                0
-            } else {
-                let next = world.side_ids.len() as i64 + 1;
-                *world.side_ids.entry(text).or_insert(next)
-            };
-            world.side.push(at);
-        }
-        world.same_blocks = same;
-        world.other_blocks = other;
-        true
+        };
+        let texts = side_texts(&side_fn, &ids);
+        this.bind_mut()
+            .file_sides(&ids, texts, Vec::new(), same, other)
     }
 
     /// Slot `slot` has ticked: it now stands at `x, y, z`.
@@ -543,11 +564,16 @@ impl GSSimHullWorld {
     fn blocks(&mut self, me: usize, other: usize) -> bool {
         if !self.side.is_empty() {
             let one_side = self.side[me] > 0 && self.side[me] == self.side[other];
-            return if one_side {
+            let base = if one_side {
                 self.same_blocks
             } else {
                 self.other_blocks
             };
+            let (Some(a), Some(b)) = (self.wishes.get(me), self.wishes.get(other)) else {
+                return base;
+            };
+            let rel = usize::from(!one_side);
+            return crate::port_gs_team::settle(base, a[rel], b[rel]);
         }
         let Some(pair) = &self.pair else {
             return true;
