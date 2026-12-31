@@ -513,3 +513,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 508 | Resolve vehicle shots, sky exclusions, friendly fire and hull damage in Rust. |
 | 509 | Drive Wipeout client, camera, crowd, weather and world frames from Rust. |
 | 510 | Keep scoreboard counters, team totals and score queries native. |
+| 511 | Run grenade blasts, blindness and utility effects through native damage paths. |

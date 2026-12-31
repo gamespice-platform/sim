@@ -111,7 +111,7 @@ pub(super) fn grenades(grenades: &mut Gd<Object>, delta: f64) {
     if !own_tick(grenades, &[delta.to_variant()])
         && let Some(mut zones) = object(grenades, "zones")
     {
-        zones.call("tick", &[delta.to_variant()]);
+        crate::gs_weapon::grenade_effects::tick(&mut zones, delta);
     }
 }
 

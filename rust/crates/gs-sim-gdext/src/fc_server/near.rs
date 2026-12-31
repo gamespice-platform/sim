@@ -133,7 +133,7 @@ fn add_monsters(out: &mut VarArray, game: &Gd<Object>, grenades: &Gd<Object>) ->
 impl GSSimFcNear {
     /// The living players who may be within [param reach] of one of the lying [param knives], lowest id first.
     #[func]
-    fn near_knives(
+    pub(crate) fn near_knives(
         &self,
         table: Variant,
         knives: PackedVector3Array,
@@ -152,7 +152,7 @@ impl GSSimFcNear {
     /// The [code]GSUtilityZones[/code] victim rows [param grenades] offers: living players near its fires and its last
     /// blast, then the monsters near that blast.
     #[func]
-    fn victims(&self, grenades: Gd<Object>) -> VarArray {
+    pub(crate) fn victims(&self, grenades: Gd<Object>) -> VarArray {
         crate::calls::hit("GSSimFcNear.victims");
         let mut out = VarArray::new();
         let Some(mut game) = object(&grenades, "game") else {

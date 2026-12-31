@@ -3,7 +3,7 @@
 //! callables.
 
 use crate::names::{names, read, write};
-use godot::builtin::{AnyArray, AnyDictionary};
+use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
 names!(Keys {
@@ -147,7 +147,14 @@ impl GSSimGrenade {
     /// [param pulse] seconds, up to [param height] above or below it. The damage is called once every zone is written,
     /// so the host may clear them from it.
     #[func]
-    fn zones(&self, zones: Gd<Object>, delta: f64, pulse: f64, height: f64, kind: StringName) {
+    pub(super) fn zones(
+        &self,
+        zones: Gd<Object>,
+        delta: f64,
+        pulse: f64,
+        height: f64,
+        kind: StringName,
+    ) {
         crate::calls::hit("GSSimGrenade.zones");
         KEYS.with(|k| {
             if let Ok(mut smokes) = zones.get(&k._smokes).try_to::<Array<VarDictionary>>() {
@@ -190,23 +197,22 @@ impl GSSimGrenade {
                 let at = vector(zone, &k.position);
                 let radius = float(zone, &k.radius);
                 let amount = float(zone, &k.dps) * pulse;
-                let Ok(near) = victims.call(&[]).try_to::<AnyArray>() else {
-                    return;
-                };
-                for v in crate::any_dict::array(near).iter_shared() {
+                let near = super::grenade_effects::victims(&victims);
+                for v in near.iter_shared() {
                     let v = crate::any_dict::element(&v);
                     let feet = vector(&v, &k.position);
                     let away = Vector2::new(feet.x - at.x, feet.z - at.z).length() as f64;
                     if away >= radius || (feet.y as f64 - at.y as f64).abs() > height {
                         continue;
                     }
-                    damage.call(&[
-                        int(zone, &k.owner).to_variant(),
-                        int(&v, &k.id).to_variant(),
-                        amount.to_variant(),
-                        kind.to_variant(),
-                        StringName::default().to_variant(),
-                    ]);
+                    super::grenade_effects::damage(
+                        &damage,
+                        int(zone, &k.owner),
+                        int(&v, &k.id),
+                        amount,
+                        &kind.to_variant(),
+                        &StringName::default(),
+                    );
                 }
             }
         });
@@ -214,7 +220,7 @@ impl GSSimGrenade {
 
     /// `GSBlindLedger.tick`: drops who sees again at [param now] from both dictionaries.
     #[func]
-    fn see_again(&self, ends: AnyDictionary, strengths: AnyDictionary, now: f64) {
+    pub(super) fn see_again(&self, ends: AnyDictionary, strengths: AnyDictionary, now: f64) {
         crate::calls::hit("GSSimGrenade.see_again");
         let over: Vec<Variant> = crate::any_dict::read(ends.clone())
             .iter_shared()
