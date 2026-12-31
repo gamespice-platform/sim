@@ -273,6 +273,9 @@ pub(super) fn request(bridge: &mut Obj, message: &Obj) {
         }
         8 => {
             if let Some(mut layer) = obj(&game, "weapon_layer") {
+                #[cfg(feature = "weapon")]
+                crate::weapon_ticks::arena::throw(&mut layer, &id);
+                #[cfg(not(feature = "weapon"))]
                 layer.call("throw_for", vslice![id]);
             }
         }

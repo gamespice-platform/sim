@@ -1103,3 +1103,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1098 | Animate map picker and matchmaking indicators natively. |
 | 1099 | Move Prop Hunt furniture hits, collision, visibility and debris to native code. |
 | 1100 | Route zombie sight, limb setup, survivor view and equipment mirrors natively. |
+| 1101 | Run arena weapon drops, throws and pickups natively for Deathrun and Prop Hunt. |

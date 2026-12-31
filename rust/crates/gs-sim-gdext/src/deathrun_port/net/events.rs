@@ -122,6 +122,9 @@ pub(super) fn request(mut bridge: Obj, packet: &Obj) {
             if kind == 4 {
                 crate::round_use::controls::light(&mut game, &id);
             } else if let Some(mut layer) = m::held(&game, "weapon_layer") {
+                #[cfg(feature = "weapon")]
+                crate::weapon_ticks::arena::throw(&mut layer, &id);
+                #[cfg(not(feature = "weapon"))]
                 layer.call("throw_for", vslice![id]);
             }
         }
@@ -141,47 +144,6 @@ pub(super) fn receive(mut bridge: Obj, packet: &mut Obj) {
     let kind = m::int(packet, "kind");
     match kind {
         0..=2 | 16 => super::roster::receive(&mut bridge, &mut game, kind, &mut r),
-        3 => {
-            if let Some(body) = views::step(&mut bridge, peer, 0, true) {
-                CHANNEL.tell(&bridge, peer, 10, &body);
-            }
-        }
-        kind @ (4 | 5) => {
-            let Some(mut game) = m::held(&bridge, "game") else {
-                return;
-            };
-            let id = key(lookup(&bridge, "_player_of_peer", peer));
-            if kind == 4 {
-                crate::round_use::controls::light(&mut game, &id);
-            } else if let Some(mut layer) = m::held(&game, "weapon_layer") {
-                layer.call("throw_for", vslice![id]);
-            }
-        }
-        _ => {}
-    }
-}
-
-pub(super) fn receive(mut bridge: Obj, packet: &mut Obj) {
-    if !m::held(&bridge, "net").is_some_and(|net| !net.get("is_server").booleanize()) {
-        return;
-    }
-    let Some(mut game) = m::held(&bridge, "game") else {
-        return;
-    };
-    let body: PackedByteArray = packet.get("body").to();
-    let mut r = Reader::new(body.as_slice());
-    let kind = m::int(packet, "kind");
-    match kind {
-        0..=2 | 16 => {
-            let reader = packet.call("reader", &[]);
-            let method = match kind {
-                0 => "_apply_hello",
-                1 => "_apply_stage",
-                2 => "_apply_join",
-                _ => "_read_toys",
-            };
-            bridge.call(method, &[reader]);
-        }
         3 => {
             let id = r.read_varint();
             if !r.exhausted {
@@ -577,12 +539,7 @@ pub(super) fn snapshot(host: &Obj, peer: i64, layer: Option<Obj>) {
     let Some(bridge) = m::held(host, "_bridge") else {
         return;
     };
-    static DROPS: Stock = Stock::new("gs_weapon_drops.gd", &["snapshot"]);
-    let rows = if DROPS.extends(&drops) && DROPS.own(&drops) == 0 {
-        crate::weapon_ticks::mirror::snapshot(&mut drops)
-    } else {
-        drops.call("snapshot", &[]).to::<Array<VarDictionary>>()
-    };
+    let rows = crate::gs_net::drop_mirror::snapshot(&mut drops);
     let Some(wire) = host.clone().try_cast::<GSSimDeathrunWeapons>().ok() else {
         return;
     };

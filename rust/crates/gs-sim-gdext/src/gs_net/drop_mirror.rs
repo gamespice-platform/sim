@@ -25,3 +25,15 @@ pub(crate) fn settled(drops: &mut Gd<Object>, id: i64, at: Transform3D) {
 pub(crate) fn removed(drops: &mut Gd<Object>, id: i64) {
     drops.call("mirror_removed", vslice![id]);
 }
+
+pub(crate) fn snapshot(drops: &mut Gd<Object>) -> Array<VarDictionary> {
+    #[cfg(feature = "weapon")]
+    {
+        static DROPS: crate::stock::Stock =
+            crate::stock::Stock::new("gs_weapon_drops.gd", &["snapshot"]);
+        if DROPS.extends(drops) && DROPS.own(drops) == 0 {
+            return crate::weapon_ticks::mirror::snapshot(drops);
+        }
+    }
+    drops.call("snapshot", &[]).to()
+}

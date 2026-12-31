@@ -132,13 +132,7 @@ pub(super) fn snapshot(host: &Obj, peer: i64, layer: Option<Obj>) {
     let Some(bridge) = obj(host, "_bridge") else {
         return;
     };
-    static DROPS: crate::stock::Stock =
-        crate::stock::Stock::new("gs_weapon_drops.gd", &["snapshot"]);
-    let rows = if DROPS.extends(&drops) && DROPS.own(&drops) == 0 {
-        crate::weapon_ticks::mirror::snapshot(&mut drops)
-    } else {
-        drops.call("snapshot", &[]).to::<Array<VarDictionary>>()
-    };
+    let rows = crate::gs_net::drop_mirror::snapshot(&mut drops);
     for row in rows.iter_shared() {
         super::tell(
             &bridge,

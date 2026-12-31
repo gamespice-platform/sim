@@ -434,7 +434,10 @@ fn weapons(game: &mut Obj, stage: Option<&Obj>, players: &AnyDictionary) {
         return;
     }
     if let Some(mut layer) = obj(game, "weapon_layer") {
-        layer.call("tick", &[]);
+        #[cfg(feature="weapon")]
+        crate::weapon_ticks::arena::tick(&mut layer);
+        #[cfg(not(feature="weapon"))]
+        layer.call("tick",&[]);
     }
     let Some(mut physics) = obj(game, "physics") else {
         return;
