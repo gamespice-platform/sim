@@ -921,6 +921,7 @@ mod pvs;
 #[cfg(feature = "ragdoll")]
 mod ragdoll;
 mod bounded_buffer;
+mod node_ref;
 mod random;
 #[cfg(feature = "rank")]
 mod rank;

@@ -16,8 +16,6 @@ static VIEW: Stock = Stock::new(
     "gs_map_visibility.gd",
     &["_look_native", "_all_lights", "_set_shown", "_show_all"],
 );
-static REFERENCE: Stock = Stock::new("gs_node_ref.gd", &["resolve_or_null", "resolve"]);
-
 /// The drawn set of one converted map.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -274,19 +272,8 @@ fn camera(view: &Gd<Node>) -> Option<Gd<Camera3D>> {
             .get_viewport()
             .and_then(|viewport| viewport.get_camera_3d());
     };
-    if REFERENCE.extends(&reference)
-        && REFERENCE.own(&reference) == 0
-        && let Ok(cache) = reference.get("_cache").try_to::<VarDictionary>()
-        && let Some(node) = cache
-            .get(view.instance_id().to_i64())
-            .and_then(|v| v.try_to::<Gd<Node>>().ok())
-        && node.is_inside_tree()
-    {
-        return node.try_cast().ok();
-    }
-    reference
-        .call("resolve_or_null", &vslice![view, "gs_map.visibility"])
-        .try_to()
+    crate::node_ref::resolve_or_null(&mut reference, view, "gs_map.visibility")?
+        .try_cast()
         .ok()
 }
 
