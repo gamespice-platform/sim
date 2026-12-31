@@ -194,7 +194,7 @@ pub(super) fn write(sink: &mut Obj, frame: PackedFloat32Array) {
         sink.call("write_frame", &[frame.to_variant()]);
     }
 }
-fn speakers(manager: &Obj) -> VarDictionary {
+pub(super) fn speakers(manager: &Obj) -> VarDictionary {
     manager.get("_speakers").try_to().unwrap_or_default()
 }
 fn entry(manager: &Obj, speaker: i64) -> VarDictionary {

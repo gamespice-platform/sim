@@ -64,7 +64,9 @@ fn relay_service(services: &Obj, peer: i64, payload: PackedByteArray) {
     }
 }
 pub(crate) fn incoming(callback: &Callable, peer: i64, payload: PackedByteArray) {
-    if let Some(service) = handler(callback, "relay_voice", &SERVICES, 2) {
+    if let Some(service) = handler(callback, "relay_voice", &SERVICES, 2)
+        .or_else(|| game::service(callback, "relay_voice"))
+    {
         relay_service(&service, peer, payload);
     } else if let Some(router) = handler(callback, "relay", &ROUTER, 1) {
         relay_packet(&router, peer, payload);
@@ -73,13 +75,20 @@ pub(crate) fn incoming(callback: &Callable, peer: i64, payload: PackedByteArray)
     }
 }
 pub(crate) fn listen(callback: &Callable, payload: PackedByteArray) {
-    if let Some(mut voice) = handler(callback, "receive", &manager::MANAGER, 16) {
+    if let Some(client) = game::client(callback, "receive") {
+        game::receive(&client, payload);
+    } else if let Some(mut voice) = handler(callback, "receive", &manager::MANAGER, 16) {
         manager::receive(&mut voice, payload);
     } else {
         callback.call(&[payload.to_variant()]);
     }
 }
 pub(super) fn position(callback: &Callable, peer: i64) -> Variant {
+    if let Some(host) = game::service(callback, "_position_of")
+        .or_else(|| game::service(callback, "_voice_position"))
+    {
+        return game::position(&host, peer).to_variant();
+    }
     if handler(callback, "_position_of", &SERVICES, 4).is_some() {
         return Vector3::ZERO.to_variant();
     }
@@ -88,7 +97,7 @@ pub(super) fn position(callback: &Callable, peer: i64) -> Variant {
 pub(super) fn can_hear(callback: &Callable, args: &[Variant]) -> bool {
     handler(callback, "_can_hear", &SERVICES, 8).is_some() || callback.call(args).booleanize()
 }
-fn deliver(services: &Obj, peer: i64, payload: PackedByteArray) {
+pub(super) fn deliver(services: &Obj, peer: i64, payload: PackedByteArray) {
     if let Some(mut link) = field(services, "link")
         && link.has_method("send_voice")
     {
@@ -108,7 +117,9 @@ fn deliver(services: &Obj, peer: i64, payload: PackedByteArray) {
     }
 }
 pub(super) fn send(callback: &Callable, peer: i64, payload: PackedByteArray) {
-    if let Some(service) = handler(callback, "_send_voice", &SERVICES, 1) {
+    if let Some(service) = game::service(callback, "_send_voice") {
+        game::deliver(&service, peer, payload);
+    } else if let Some(service) = handler(callback, "_send_voice", &SERVICES, 1) {
         deliver(&service, peer, payload);
     } else {
         callback.call(&[peer.to_variant(), payload.to_variant()]);
@@ -157,7 +168,11 @@ pub(crate) fn capture_frame(chat: &Obj, bytes: PackedByteArray) {
     bridge.call(&method, &[bytes.to_variant()]);
 }
 pub(super) fn capture(callback: &Callable, bytes: PackedByteArray) {
-    if let Some(chat) = handler(callback, "_send_voice_frame", &CHAT, 1) {
+    if let Some(client) = game::client(callback, "_send_frame") {
+        game::send(&client, bytes);
+    } else if let Some(client) = game::client(callback, "_send") {
+        game::forward(&client, bytes);
+    } else if let Some(chat) = handler(callback, "_send_voice_frame", &CHAT, 1) {
         capture_frame(&chat, bytes);
     } else {
         callback.call(&[bytes.to_variant()]);
@@ -188,7 +203,7 @@ pub struct GSSimGameServices {
 impl GSSimGameServices {
     #[func(gd_self)]
     fn _send_voice(this: Gd<Self>, peer_id: i64, payload: PackedByteArray) {
-        deliver(&this.upcast(), peer_id, payload);
+        game::deliver(&this.upcast(), peer_id, payload);
     }
     #[func(gd_self)]
     fn relay_voice(this: Gd<Self>, speaker_peer: i64, bytes: PackedByteArray) {

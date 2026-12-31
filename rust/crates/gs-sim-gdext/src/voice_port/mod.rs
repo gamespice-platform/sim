@@ -1,6 +1,7 @@
 //! GameSpice Voice's jitter buffer (`GSVoiceJitter`), playback pump (`GSVoiceManager._pump_playback`) and the
 //! router's relay (`GSVoiceRouter.relay`) and the capture pump (`GSVoiceManager._pump_capture`).
 
+pub(crate) mod game;
 mod look;
 pub(crate) mod manager;
 pub(crate) mod route;
@@ -288,7 +289,7 @@ impl GSSimVoicePlayback {
                 if !flag(entry, "placed") {
                     continue;
                 }
-                let at = position_fn.call(&[speaker.to_variant()]);
+                let at = game::speaker(&position_fn, *speaker);
                 if at.get_type() == VariantType::VECTOR3
                     && let Some(Ok(mut sink)) = entry.get("sink").map(|s| s.try_to::<Gd<Object>>())
                 {
@@ -772,9 +773,9 @@ impl GSSimVoiceRouter {
                 let Some(team) = hook("team_fn") else {
                     return out;
                 };
-                let own = team.call(&[speaker.to_variant()]);
+                let own = game::team(&team, speaker);
                 for &peer in peers.as_slice() {
-                    if peer != speaker && team.call(&[peer.to_variant()]) == own {
+                    if peer != speaker && game::team(&team, peer) == own {
                         out.push(peer);
                     }
                 }

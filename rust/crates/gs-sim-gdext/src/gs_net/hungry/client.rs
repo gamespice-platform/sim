@@ -369,7 +369,7 @@ impl INode2D for GSSimHungryClientNode {
             {
                 return;
             }
-            voice.call("set_talking", vslice![event.is_pressed()]);
+            crate::voice_port::game::talking(&mut voice, event.is_pressed());
             true
         } else {
             voice.call("handle_event", vslice![event]).booleanize()

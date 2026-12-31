@@ -42,7 +42,7 @@ fn notice(client: &Script, text: &str) {
 
 fn talking(client: &Script, held: bool) {
     if let Some(mut extras) = object(client, "extras") {
-        extras.call("set_talking", &[held.to_variant()]);
+        crate::voice_port::game::talking(&mut extras, held);
     }
 }
 

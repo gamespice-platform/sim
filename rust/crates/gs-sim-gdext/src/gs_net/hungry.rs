@@ -76,6 +76,13 @@ fn monster(world: &Obj, id: i64) -> Option<Obj> {
         .try_to()
         .ok()
 }
+pub(crate) fn voice_position(world: &Obj, id: i64) -> Vector3 {
+    let Some(monster) = monster(world, id).filter(|m| flag(m, "alive")) else {
+        return Vector3::ZERO;
+    };
+    let point = client::centre(&monster);
+    Vector3::new(point.x, point.y, 0.)
+}
 fn local(bridge: &Obj) -> Option<Obj> {
     monster(&obj(bridge, "world")?, whole(bridge, "local_player_id"))
 }
