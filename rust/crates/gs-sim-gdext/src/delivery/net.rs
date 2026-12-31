@@ -1,10 +1,12 @@
 //! The bridge owns the wire. Drive and walking are byte-aligned records
 //! following the acknowledgement, just as the DD decoder expects.
 use super::game::dict;
+mod admission;
 mod bodies;
 mod drivers;
 mod garage;
 mod signals;
+mod toys;
 mod walk;
 use super::tick::GSSimDeliveryTick;
 use crate::game_frame::{float, num, obj};
@@ -257,7 +259,7 @@ fn request(bridge: &mut Obj, packet: &Obj) {
     let peer = packet.get("sender_peer_id").to::<i64>();
     match packet.get("kind").to::<i64>() {
         0 => {
-            bridge.call("_admit", vslice![peer]);
+            admission::admit(bridge, peer);
         }
         1 => {
             let Some(key) = dict(bridge, "_player_of_peer")
@@ -333,7 +335,7 @@ fn event(bridge: &mut Obj, packet: &Obj) {
     let text = |name: &str| data.get(name).map_or_else(GString::new, |v| v.stringify());
     match kind {
         0 => {
-            bridge.call("_apply_hello", vslice![data]);
+            admission::hello(bridge, &data);
         }
         1 | 2 | 11 | 14 | 15 => drivers::apply(bridge, kind, &data),
         7 | 8 => bodies::apply(bridge, kind, &data),
@@ -359,20 +361,7 @@ fn event(bridge: &mut Obj, packet: &Obj) {
                 bridge.emit_signal("notice_received", vslice![message]);
             }
         }
-        6 => {
-            let weather = value("weather")
-                .try_to::<VarDictionary>()
-                .unwrap_or_default();
-            game.set("forced_weather", &weather.to_variant());
-            game.call(
-                "apply_weather_config",
-                vslice![
-                    value("config")
-                        .try_to::<VarDictionary>()
-                        .unwrap_or_default()
-                ],
-            );
-        }
+        6 => admission::apply_weather(&mut game, &data),
         9 => {
             if let Ok(at) = value("at").try_to::<AnyArray>()
                 && at.len() == 3
@@ -401,10 +390,7 @@ fn event(bridge: &mut Obj, packet: &Obj) {
                     ids.push(float(&raw) as i64);
                 }
             }
-            bridge.call(
-                "_apply_toys",
-                vslice![vdict! {"map_id"=>StringName::from(&text("map")),"ids"=>ids}],
-            );
+            toys::apply(bridge, StringName::from(&text("map")), ids);
         }
         13 => {
             if let Some(mut disasters) = obj(&game, "disasters")

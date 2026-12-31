@@ -236,14 +236,54 @@ fn death(frame: &mut Frame) {
         label.set("text", &text.to_variant());
     }
 }
+fn prepare_points(hud: &mut Obj) {
+    static PREPARE: Stock = Stock::new("fc_hud.gd", &["_prepare_points", "_place_points"]);
+    let hooks = PREPARE.own(hud);
+    if hooks & 1 != 0 {
+        hud.call("_prepare_points", &[]);
+        return;
+    }
+    let shift = hud.get("_points_shift").to::<Vector2>();
+    for (key, name, offset, tint) in [
+        (
+            "points_label",
+            "Points",
+            8.,
+            Color::from_rgb(1., 0.82, 0.25),
+        ),
+        (
+            "app_points_label",
+            "AppPoints",
+            34.,
+            Color::from_rgb(0.55, 0.85, 1.),
+        ),
+    ] {
+        if obj(hud, key).is_some() {
+            continue;
+        }
+        let Ok(mut label) = hud
+            .call("_make_label", vslice![name, 0i64, Vector2::new(0., offset)])
+            .try_to::<Gd<godot::classes::Label>>()
+        else {
+            continue;
+        };
+        label.set("grow_horizontal", &1i64.to_variant());
+        label.set("horizontal_alignment", &0i64.to_variant());
+        label.set("offset_left", &(8. + shift.x).to_variant());
+        label.set("offset_top", &(offset + shift.y).to_variant());
+        label.add_theme_color_override("font_color", tint);
+        hud.set(key, &label.to_variant());
+        if hooks & 2 != 0 {
+            hud.call("_place_points", &[]);
+        }
+    }
+}
 fn points(frame: &mut Frame) {
     if frame.own & 256 != 0 {
         frame.hud.call("_present_points", vslice![frame.live()]);
         return;
     }
-    if obj(&frame.hud, "points_label").is_none() || obj(&frame.hud, "app_points_label").is_none() {
-        frame.hud.call("_prepare_points", &[]);
-    }
+    prepare_points(&mut frame.hud);
     let count = frame
         .game
         .as_ref()

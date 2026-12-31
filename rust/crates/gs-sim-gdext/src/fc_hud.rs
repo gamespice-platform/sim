@@ -10,9 +10,11 @@ type Obj = Gd<Object>;
 mod feedback;
 mod gear;
 pub(crate) mod loadout;
+mod objectives;
 mod overlays;
 #[cfg(feature = "radar")]
 mod radar;
+mod strip;
 mod thermal;
 pub(crate) static HUD: Stock = Stock::new(
     "fc_hud.gd",

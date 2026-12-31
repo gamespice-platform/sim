@@ -24,7 +24,7 @@ static WIRE: Stock = Stock::new(
         "_replicate_walker",
     ],
 );
-fn factory(bridge: &Obj, field: &str) -> Option<Obj> {
+pub(super) fn factory(bridge: &Obj, field: &str) -> Option<Obj> {
     let mut script = obj(bridge, field)?;
     script.call("new", &[]).try_to().ok()
 }
@@ -80,7 +80,7 @@ fn replicate(bridge: &mut Obj, mut behaviour: Obj, body: &Obj, peer: i64, net_id
     }
     id
 }
-fn unregister(bridge: &Obj, id: i64) {
+pub(super) fn unregister(bridge: &Obj, id: i64) {
     let Some(mut registry) = obj(bridge, "net").and_then(|net| obj(&net, "registry")) else {
         return;
     };

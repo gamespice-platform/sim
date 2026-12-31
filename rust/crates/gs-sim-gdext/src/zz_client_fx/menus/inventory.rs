@@ -307,10 +307,44 @@ fn refresh(menu: &mut Obj) {
     menu.call("_rebuild", &[]);
 }
 
+pub(super) fn input(mut menu: Gd<godot::classes::Control>, event: Gd<godot::classes::InputEvent>) {
+    if !menu.is_visible_in_tree() || !event.is_pressed() || event.is_echo() {
+        return;
+    }
+    let close =
+        event.is_action_pressed("ui_cancel") || event.is_action_pressed("gs_menu_weapon_attach");
+    if close {
+        menu.emit_signal("close_requested", &[]);
+    } else {
+        let Ok(key) = event.try_cast::<godot::classes::InputEventKey>() else {
+            return;
+        };
+        let number = key.get_physical_keycode().ord() as i64 - 48;
+        let selected = menu.get("_selected").to::<StringName>();
+        if !(5..=9).contains(&number)
+            || !matches!(selected.to_string().as_str(), "medkit" | "pills")
+        {
+            return;
+        }
+        static BIND: Stock = Stock::new("zz_inventory_menu.gd", &["_assign"]);
+        if BIND.own(&menu) != 0 {
+            menu.call("_assign", vslice![selected, number]);
+        } else {
+            menu.emit_signal("assign_requested", vslice![selected, number]);
+            menu.set("_signature", &0i64.to_variant());
+            refresh(menu.upcast_mut());
+        }
+    }
+    if let Some(mut viewport) = menu.get_viewport() {
+        viewport.set_input_as_handled();
+    }
+}
+
 #[godot_api(secondary)]
 impl GSSimZzInventoryPreviewNode {
     #[func(gd_self)]
-    fn bind_refresh(this: Gd<Self>, mut timer: Gd<Timer>, menu: Obj) {
+    fn bind_refresh(mut this: Gd<Self>, mut timer: Gd<Timer>, menu: Obj) {
+        this.bind_mut().menu = menu.clone().try_cast().ok();
         timer.connect(
             "timeout",
             &this.callable("refresh_menu").bindv(&varray![menu]),

@@ -25,7 +25,7 @@ pub struct GSSimScoreRank {}
 impl GSSimScoreRank {
     /// The records best first: score, kills (high first), deaths (low first), key (code points).
     #[func]
-    fn ranked(&self, records: AnyArray) -> Array<Gd<Object>> {
+    pub(crate) fn ranked(&self, records: AnyArray) -> Array<Gd<Object>> {
         crate::calls::hit("GSSimScoreRank.ranked");
         let records: Vec<Gd<Object>> = records
             .iter_shared()

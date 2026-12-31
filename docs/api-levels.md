@@ -803,3 +803,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 798 | Move weapon slot, ability and key hint updates and damage events into Rust. |
 | 799 | Move inventory updates, delivery driver signals, damage and body mirrors into Rust. |
 | 800 | Move kill, death, awards and health event callbacks to native combat handlers. |
+| 801 | Move score strip, objective presentation, delivery admission and inventory input into Rust. |

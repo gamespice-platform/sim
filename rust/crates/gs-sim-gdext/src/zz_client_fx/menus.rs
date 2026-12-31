@@ -54,6 +54,7 @@ impl INode for GSSimZzPicturesNode {
 #[class(base=HBoxContainer,init)]
 pub struct GSSimZzInventoryPreviewNode {
     base: Base<HBoxContainer>,
+    menu: Option<Gd<godot::classes::Control>>,
     presenter: Option<Gd<crate::zz_present::GSSimZzPresent>>,
 }
 
@@ -139,6 +140,15 @@ impl GSSimZzInventoryPreviewNode {
 
 #[godot_api]
 impl IHBoxContainer for GSSimZzInventoryPreviewNode {
+    #[cfg(all(feature = "weapon", feature = "zombie"))]
+    fn input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let Some(menu) = self.menu.clone().filter(|menu| menu.is_instance_valid()) else {
+            return;
+        };
+        let _free = self.base_mut();
+        inventory::input(menu, event);
+    }
+
     fn process(&mut self, _delta: f64) {
         let mut owner = self.to_gd().upcast::<Object>();
         let presenter = self

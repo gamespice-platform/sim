@@ -1,6 +1,7 @@
 //! The common HUD cover check with a native path for animated down markers.
 mod animation;
 pub(crate) mod marker;
+pub(crate) mod pips;
 pub(crate) mod touch;
 use godot::classes::{Control, Engine, IControl};
 use godot::prelude::*;
@@ -113,6 +114,13 @@ impl IControl for GSSimHudPiece {
             touch::input(&mut widget, touch);
         }
     }
+    fn draw(&mut self) {
+        let mut piece = self.to_gd().upcast::<Control>();
+        if pips::DOWNS.extends(&piece) {
+            let _free = self.base_mut();
+            pips::draw(&mut piece);
+        }
+    }
     fn process(&mut self, delta: f64) {
         let mut piece = self.to_gd().upcast::<Control>();
         let _free = self.base_mut();
@@ -121,8 +129,7 @@ impl IControl for GSSimHudPiece {
             refresh(&mut piece)
         }
         animation::frame(&mut piece, delta, editor);
-        static DOWNS: crate::stock::Stock = crate::stock::Stock::new("zz_downs_pips.gd", &[]);
-        if DOWNS.extends(&piece) {
+        if pips::DOWNS.extends(&piece) {
             downs(&mut piece, delta)
         }
     }
