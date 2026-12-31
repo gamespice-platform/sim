@@ -274,7 +274,7 @@ fn offline(client: &mut Obj, delta: f64) {
     drawn(client, pending);
 }
 
-fn physics(client: &mut Obj, delta: f64) {
+pub(super) fn physics(client: &mut Obj, delta: f64) {
     if flag(client, "_offline") {
         offline(client, delta);
         return;

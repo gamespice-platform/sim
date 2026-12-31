@@ -264,7 +264,7 @@ fn sights(client: &mut Obj, camera: &mut Gd<Camera3D>, mode: i64) {
     let zoom = hands.as_ref().map_or(1.0, aim::aim_fov_scale);
     camera.set_fov((num(client, "base_fov") * zoom) as f32);
     if let Some(mut hud) = obj(client, "hud") {
-        hud.call("follow_hands", vslice![hands]);
+        super::hud::hands(&mut hud, hands);
     }
 }
 

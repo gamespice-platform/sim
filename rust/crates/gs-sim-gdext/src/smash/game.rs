@@ -288,7 +288,7 @@ pub(crate) fn tick_once(game: &mut Obj, tick: i64) {
 #[godot_api(secondary)]
 impl GSSimCopter {
     #[func]
-    fn physics(mut game: Obj, delta: f64) {
+    pub(super) fn physics(mut game: Obj, delta: f64) {
         if !flag(&game, "authoritative")
             || game.get("match_node").is_nil()
             || flag(&game, "external_tick")

@@ -206,3 +206,48 @@ mod impacts;
     feature = "crowd"
 ))]
 mod specials;
+
+#[cfg(all(
+    feature = "brain",
+    feature = "decks",
+    feature = "motor",
+    feature = "volumes",
+    feature = "players",
+    feature = "weapon",
+    feature = "killview",
+    feature = "events",
+    feature = "present",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "doors",
+    feature = "crowd",
+    feature = "net_core",
+    feature = "net_bits",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net",
+    feature = "interp"
+))]
+mod hud;
+#[cfg(all(
+    feature = "brain",
+    feature = "decks",
+    feature = "motor",
+    feature = "volumes",
+    feature = "players",
+    feature = "weapon",
+    feature = "killview",
+    feature = "events",
+    feature = "present",
+    feature = "hull_view",
+    feature = "rank",
+    feature = "doors",
+    feature = "crowd",
+    feature = "net_core",
+    feature = "net_bits",
+    feature = "snapshot",
+    feature = "net_pack",
+    feature = "weapon_net",
+    feature = "interp"
+))]
+mod ticker;

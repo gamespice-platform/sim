@@ -50,12 +50,7 @@ fn touch(client: &mut Obj) {
     }
 }
 
-fn record(
-    client: &Obj,
-    frame: &Gd<GSSimRoundFrame>,
-    networked: bool,
-    bodies: &AnyArray,
-) {
+fn record(client: &Obj, frame: &Gd<GSSimRoundFrame>, networked: bool, bodies: &AnyArray) {
     let Some(mut killcam) = obj(client, "killcam") else {
         return;
     };
@@ -192,7 +187,7 @@ fn audio(game: &Obj, mut audio: Obj, at: Vector3) {
     }
 }
 
-fn frame(client: &mut Obj, delta: f64) {
+pub(super) fn frame(client: &mut Obj, delta: f64) {
     touch(client);
     let mut net = obj(client, "net").filter(crate::net_frame::running);
     if let Some(net) = net.as_mut() {
