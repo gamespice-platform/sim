@@ -8,6 +8,8 @@ use godot::prelude::*;
 use super::draw::turned;
 use crate::names::{held, names, read, read_array, write};
 use crate::rope_view::GSSimRopeView;
+use crate::stock::Stock;
+static NPC: Stock = Stock::new("playlot_npc_net.gd", &["_on_weapon_state", "_show_weapon"]);
 
 names!(Keys {
     prop,
@@ -391,7 +393,97 @@ pub(super) fn weapon_arrived(net: &mut Gd<Object>) {
             || read::<GString>(net, &k.net_weapon) != read::<GString>(net, &k.shown_weapon)
         {
             write(net, &k.shown_busy, busy);
-            net.call(&k.show_weapon_state, &[]);
+            if NPC.own(net) & 1 != 0 || !NPC.extends(net) {
+                net.call(&k.show_weapon_state, &[]);
+            } else {
+                weapon_state(net);
+            }
         }
     });
+}
+
+#[cfg(all(feature = "playlot", feature = "weapon_net"))]
+fn show_weapon(net: &mut Gd<Object>) {
+    use crate::game_frame::obj;
+    use godot::classes::Script;
+    thread_local! {
+        static ZEE:Option<Gd<Script>>=try_load::<Script>("res://game/playlot_zee.gd").ok();
+        static ART:Option<Gd<Script>>=try_load::<Script>("res://game/playlot_zee_art.gd").ok();
+        static HANDS:Option<Gd<Script>>=try_load::<Script>("res://game/entities/npc_hands.gd").ok();
+    }
+    let id = net.get("net_weapon").stringify();
+    if id == net.get("_shown_weapon").stringify() {
+        return;
+    }
+    let Some(mut prop) = obj(net, "prop").and_then(|p| p.try_cast::<Node3D>().ok()) else {
+        return;
+    };
+    net.set("_shown_weapon", &id.to_variant());
+    if let Some(mut model) = obj(net, "_model").and_then(|p| p.try_cast::<Node3D>().ok()) {
+        model.queue_free();
+        net.set("_model", &Variant::nil());
+    }
+    if id.is_empty() {
+        return;
+    }
+    let hands = if let Some(hands) = obj(net, "_hands") {
+        hands
+    } else {
+        let Some(mut factory) = HANDS.with(|s| s.clone()) else {
+            return;
+        };
+        let Ok(mut hands) = factory.call("new", &[]).try_to::<Gd<Node3D>>() else {
+            return;
+        };
+        hands.set_name("Hands");
+        prop.add_child(&hands);
+        hands.set_position(Vector3::new(0.35, 0.25, -0.35));
+        net.set("_hands", &hands.to_variant());
+        hands.upcast()
+    };
+    let Some(mut zee) = ZEE.with(|s| s.clone()) else {
+        return;
+    };
+    let Some(mut art) = ART.with(|s| s.clone()) else {
+        return;
+    };
+    let definition = zee.call("find_def", vslice![StringName::from(&id)]);
+    let key = zee.call("zee_id", vslice![definition]);
+    let weapon = art.call("art_for", vslice![key]);
+    if weapon.is_nil() {
+        return;
+    }
+    let Ok(mut model) = art.call("new_world_model", &[]).try_to::<Gd<Node3D>>() else {
+        return;
+    };
+    if !model.call("attach_to", vslice![hands]).booleanize() {
+        model.free();
+        return;
+    }
+    net.set("_model", &model.to_variant());
+    model.call("equip", vslice![weapon]);
+}
+pub(crate) fn weapon_state(net: &mut Gd<Object>) {
+    #[cfg(all(feature = "playlot", feature = "weapon_net"))]
+    {
+        if NPC.own(net) & 2 != 0 {
+            net.call("_show_weapon", &[]);
+        } else {
+            show_weapon(net);
+        }
+        if let Some(model) = crate::game_frame::obj(net, "_model") {
+            let seen = net.get("_seen_fire_seq").to::<i64>();
+            let answer = crate::gs_weapon::GSSimWeaponPull::new_gd().bind().watch(
+                Some(net.clone()),
+                Some(model),
+                seen,
+                false,
+                15.,
+                15.,
+            );
+            net.set("_seen_fire_seq", &answer.at("seq"));
+            return;
+        }
+    }
+    net.set("_seen_fire_seq", &net.get("net_fire_seq"));
 }

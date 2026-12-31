@@ -997,3 +997,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 992 | Move demo admission, sampling, episode queues and Fatal Contact hit and ride recording into Rust. |
 | 993 | Move Zombie Zone trader redraw, selection, sale and input events into Rust. |
 | 994 | Assemble ragdoll sample clouds, body masses, bounds and offsets in Rust. |
+| 995 | Share native body and NPC layouts, mirror registration and weapon watching. |

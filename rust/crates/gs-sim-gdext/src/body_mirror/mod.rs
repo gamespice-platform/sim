@@ -9,7 +9,7 @@
 mod draw;
 mod plain;
 mod platform;
-mod playlot_prop;
+pub(crate) mod playlot_prop;
 mod pull;
 mod toy;
 mod zz_npc;

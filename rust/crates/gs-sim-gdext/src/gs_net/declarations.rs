@@ -30,6 +30,25 @@ static TOYS: [Stock; 10] = [
     Stock::new("sc_toy_net.gd", &[]),
     Stock::new("wo_toy_net.gd", &[]),
 ];
+static NPCS: [Stock; 2] = [
+    Stock::new("zz_npc_net.gd", &[]),
+    Stock::new("airdrift_npc_net.gd", &[]),
+];
+static PROPS: [Stock; 6] = [
+    Stock::new("playlot_npc_net.gd", &["_setup_mirror"]),
+    Stock::new("playlot_prop_net.gd", &["_setup_mirror"]),
+    Stock::new("sc_prop_net.gd", &["_setup_mirror"]),
+    Stock::new("sc_platform_net.gd", &[]),
+    Stock::new("wo_prop_net.gd", &[]),
+    Stock::new("bfh_prop_net.gd", &["_setup_mirror"]),
+];
+static VEHICLES: [Stock; 5] = [
+    Stock::new("dd_truck_net.gd", &[]),
+    Stock::new("dd_body_net.gd", &[]),
+    Stock::new("playlot_vehicle_net.gd", &["_setup_mirror"]),
+    Stock::new("sc_copter_net.gd", &["_setup_mirror"]),
+    Stock::new("bfh_bus_net.gd", &["_setup_mirror"]),
+];
 static NPC: Stock = Stock::new("fc_npc_net.gd", &[]);
 static VEHICLE: Stock = Stock::new("fc_vehicle_net.gd", &["_declare"]);
 
@@ -175,32 +194,145 @@ impl<'a> Layout<'a> {
             shape.into(),
         );
     }
+    fn body_field(
+        &mut self,
+        name: &str,
+        kind: i64,
+        bits: i64,
+        interpolated: bool,
+        range: Option<(f64, f64)>,
+        server: bool,
+    ) {
+        let Ok(mut row) = replicate(self.net, name.into(), kind).try_to::<Obj>() else {
+            return;
+        };
+        if bits > 0 {
+            row.set("bit_width", &bits.to_variant());
+        }
+        if interpolated {
+            row.set("interpolate", &true.to_variant());
+        }
+        if server {
+            row.set("client_predicts", &false.to_variant());
+        }
+        if let Some((min, max)) = range {
+            row.set("min_value", &min.to_variant());
+            row.set("max_value", &max.to_variant());
+        }
+    }
+    fn pose(&mut self, server: bool) {
+        self.body_field("net_position", 6, 0, true, None, server);
+        self.body_field("net_rotation", 10, 9, true, None, server);
+    }
     fn toy(&mut self, stock: &Stock) {
         if stock.own(self.net) & 1 != 0 {
             self.net.call("_setup_mirror", &[]);
         } else {
             self.mirror(stock.file(), "toy");
         }
-        for (name, kind, bits, interpolated) in [
-            ("net_position", 6, 0, true),
-            ("net_rotation", 10, 9, true),
-            ("net_on", 0, 0, false),
-            ("net_count", 1, 8, false),
-        ] {
-            let bits: i64 = bits;
-            let Ok(mut row) = replicate(self.net, name.into(), kind).try_to::<Obj>() else {
-                continue;
-            };
-            if bits > 0 {
-                row.set("bit_width", &bits.to_variant());
-            }
-            if interpolated {
-                row.set("interpolate", &true.to_variant());
-            }
-            if stock.file() == "dd_toy_net.gd" {
-                row.set("client_predicts", &false.to_variant());
+        let server = stock.file() == "dd_toy_net.gd";
+        self.pose(server);
+        self.body_field("net_on", 0, 0, false, None, server);
+        self.body_field("net_count", 1, 8, false, None, server);
+    }
+    fn npc(&mut self, stock: &Stock) {
+        let zz = stock.file() == "zz_npc_net.gd";
+        self.mirror(stock.file(), if zz { "zz_npc" } else { "npc" });
+        for name in ["net_x", "net_y", "net_z"] {
+            self.body_field(name, 4, 0, true, None, false);
+        }
+        self.body_field("net_yaw", 1, 9, true, None, false);
+        self.body_field("net_health", 1, 7, false, None, false);
+        self.body_field("net_state", 1, 4, false, None, false);
+        if zz {
+            self.body_field("net_limbs", 1, 8, false, None, false);
+            for name in ["net_anim", "net_flags", "net_hit"] {
+                self.body_field(name, 1, 5, false, None, false);
             }
         }
+    }
+    fn prop(&mut self, stock: &Stock) {
+        let file = stock.file();
+        let shape = match file {
+            "playlot_prop_net.gd" => "playlot_prop",
+            "playlot_npc_net.gd" => "playlot_npc",
+            "sc_platform_net.gd" => "platform",
+            _ => "prop",
+        };
+        if stock.own(self.net) & 1 != 0 {
+            self.net
+                .call("_setup_mirror", vslice![StringName::from(shape), file]);
+        } else {
+            self.mirror(file, shape);
+        }
+        if shape == "platform" {
+            for name in ["net_lean_x", "net_lean_y"] {
+                self.body_field(name, 5, 11, true, Some((-0.5, 0.5)), false);
+            }
+            self.body_field("net_sink", 5, 14, true, Some((-64., 4.)), false);
+            self.body_field("net_state", 1, 2, false, None, false);
+            return;
+        }
+        self.pose(false);
+        if shape == "prop" {
+            return;
+        }
+        self.body_field("net_frozen", 0, 0, false, None, false);
+        self.body_field("net_scale", 5, 10, false, Some((0.25, 4.)), false);
+        self.body_field("net_tint", 1, 32, false, None, false);
+        for slot in ["net_rope", "net_rope1", "net_rope2"] {
+            self.body_field(&format!("{slot}_peer"), 2, 32, false, None, false);
+            self.body_field(&format!("{slot}_a"), 8, 12, false, Some((-16., 16.)), false);
+            self.body_field(&format!("{slot}_b"), 6, 0, false, None, false);
+            self.body_field(
+                &format!("{slot}_length"),
+                5,
+                10,
+                false,
+                Some((0., 64.)),
+                false,
+            );
+        }
+        if shape == "playlot_npc" {
+            self.body_field("net_weapon", 12, 0, false, None, false);
+            self.body_field("net_fire_seq", 1, 4, false, None, false);
+            self.body_field("net_fire_kind", 1, 3, false, None, false);
+            self.body_field("net_reloading", 0, 1, false, None, false);
+            self.body_field("net_switching", 0, 1, false, None, false);
+        }
+    }
+    fn transport(&mut self, stock: &Stock) {
+        let file = stock.file();
+        let shape = match file {
+            "dd_truck_net.gd" => "truck",
+            "dd_body_net.gd" => "body",
+            "playlot_vehicle_net.gd" => "wheeled",
+            "bfh_bus_net.gd" => "bus",
+            _ => "vehicle",
+        };
+        if stock.own(self.net) & 1 != 0 {
+            self.net
+                .call("_setup_mirror", vslice![StringName::from(shape), file]);
+        } else {
+            self.mirror(file, shape);
+        }
+        if matches!(shape, "truck" | "body") {
+            self.body_field("net_position", 6, 0, true, None, true);
+            self.body_field("net_rotation", 10, 10, true, None, true);
+            if shape == "truck" {
+                self.body_field("net_steering", 2, 8, false, None, true);
+                self.body_field("net_speed", 2, 10, false, None, true);
+            }
+            return;
+        }
+        for name in ["net_x", "net_y", "net_z"] {
+            self.body_field(name, 4, 0, true, None, false);
+        }
+        self.body_field("net_orientation", 10, 0, true, None, false);
+        self.body_field("net_speed", 1, 12, true, None, false);
+        self.body_field("net_steering", 2, 8, true, None, false);
+        self.body_field("net_health", 1, 7, false, None, false);
+        self.body_field("net_occupancy", 1, 16, false, None, false);
     }
     fn vehicle_field(&mut self, name: StringName, kind: &str, bits: i64, interpolated: bool) {
         if VEHICLE.own(self.net) != 0 {
@@ -266,6 +398,12 @@ pub(super) fn register(behaviour: &mut Obj) {
         Layout::new(behaviour).player();
     } else if let Some(stock) = TOYS.iter().find(|s| s.extends(behaviour)) {
         Layout::new(behaviour).toy(stock);
+    } else if let Some(stock) = NPCS.iter().find(|s| s.extends(behaviour)) {
+        Layout::new(behaviour).npc(stock);
+    } else if let Some(stock) = VEHICLES.iter().find(|s| s.extends(behaviour)) {
+        Layout::new(behaviour).transport(stock);
+    } else if let Some(stock) = PROPS.iter().find(|s| s.extends(behaviour)) {
+        Layout::new(behaviour).prop(stock);
     } else if NPC.extends(behaviour) {
         let mut layout = Layout::new(behaviour);
         layout.mirror("fc_npc_net.gd", "npc");
@@ -282,6 +420,32 @@ impl GSSimNetBehaviourNode {
         crate::body_mirror::GSSimBodyMirror::new_gd()
             .bind()
             .pull_list(nets);
+    }
+    #[func(gd_self)]
+    fn replicated_position(this: Gd<Self>) -> Vector3 {
+        let net = this.upcast::<Object>();
+        if VEHICLES[3].extends(&net) || VEHICLES[4].extends(&net) {
+            return Vector3::new(
+                net.get("net_x").to::<f64>() as f32,
+                net.get("net_y").to::<f64>() as f32,
+                net.get("net_z").to::<f64>() as f32,
+            );
+        }
+        net.get("net_position").to()
+    }
+    #[func(gd_self)]
+    fn _on_weapon_state(this: Gd<Self>) {
+        crate::body_mirror::playlot_prop::weapon_state(&mut this.upcast());
+    }
+    #[func(gd_self)]
+    fn _drawable(this: Gd<Self>) -> bool {
+        obj(&this.upcast(), "prop")
+            .and_then(|prop| prop.try_cast::<godot::classes::Node3D>().ok())
+            .is_some_and(|prop| prop.is_inside_tree())
+    }
+    #[func(gd_self)]
+    fn _on_weapon_state(this: Gd<Self>) {
+        crate::body_mirror::playlot_prop::weapon_state(&mut this.upcast());
     }
     #[func(gd_self)]
     fn _draw(this: Gd<Self>) {
