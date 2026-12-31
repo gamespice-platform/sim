@@ -1338,7 +1338,7 @@ impl GSSimNetCore {
     }
 
     #[func]
-    fn forget_peer(&mut self, peer_id: i64) {
+    pub(crate) fn forget_peer(&mut self, peer_id: i64) {
         crate::calls::hit("GSSimNetCore.forget_peer");
         if self.open {
             godot_error!("GSSimNetCore.forget_peer inside a snapshot.");

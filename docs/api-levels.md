@@ -832,3 +832,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 827 | Handle unbatched bot decisions, bot clocks and arsenal revisions in Rust. |
 | 828 | Move navigation island probes, directed traversal and link filtering into Rust. |
 | 829 | Move muzzle tracking and impact retirement into native effects. |
+| 830 | Move peer admission, snapshot binding, schema and navigation completion into Rust. |

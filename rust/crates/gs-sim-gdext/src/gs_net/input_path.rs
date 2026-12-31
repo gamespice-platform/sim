@@ -556,7 +556,7 @@ pub(crate) fn buffer_of(net: &mut Obj, peer: &Variant) -> Option<Obj> {
     let held = net
         .get("_input_buffers")
         .call("get", std::slice::from_ref(peer));
-    object(&held).or_else(|| object(&net.call("input_buffer_for", std::slice::from_ref(peer))))
+    object(&held).or_else(|| object(&super::peers::buffer(net, peer)))
 }
 
 /// The server's half of a packet: the ack in its first `ack` bytes. What was wrong with it is not the commands' affair.

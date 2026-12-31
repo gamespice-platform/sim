@@ -234,20 +234,11 @@ impl GSSimNetRegistry {
 
     #[func(gd_self)]
     fn owned_by(this: Gd<Self>, peer_id: i64) -> Variant {
-        let mut registry = this.upcast::<Object>();
-        let out = crate::net_glue::empty_like(&registry.get("_all"));
-        let ids = registry
-            .get("_by_owner")
-            .call("get", &[peer_id.to_variant()]);
-        if let Ok(ids) = ids.try_to::<AnyArray>() {
-            for id in ids.iter_shared() {
-                let value = net_tables::identity(&mut registry, &id);
-                if !value.is_nil() {
-                    out.call("append", &[value]);
-                }
-            }
-        }
-        out
+        owned_by(&mut this.upcast(), peer_id)
+    }
+    #[func(gd_self)]
+    fn take_owned_by(this: Gd<Self>, peer_id: i64) -> Variant {
+        take(&mut this.upcast(), peer_id)
     }
 
     #[func(gd_self)]
@@ -277,4 +268,34 @@ impl GSSimNetRegistry {
             .call("has", &[net_id.to_variant()])
             .booleanize()
     }
+}
+
+fn owned_by(registry: &mut Obj, peer_id: i64) -> Variant {
+    let out = crate::net_glue::empty_like(&registry.get("_all"));
+    let ids = registry
+        .get("_by_owner")
+        .call("get", &[peer_id.to_variant()]);
+    if let Ok(ids) = ids.try_to::<AnyArray>() {
+        for id in ids.iter_shared() {
+            let value = net_tables::identity(registry, &id);
+            if !value.is_nil() {
+                out.call("append", &[value]);
+            }
+        }
+    }
+    out
+}
+
+pub(crate) fn take(registry: &mut Obj, peer_id: i64) -> Variant {
+    let taken = owned_by(registry, peer_id);
+    for i in 0..crate::net_glue::len(&taken) {
+        let identity = crate::net_glue::at(&taken, i);
+        let id = crate::net_glue::int(&crate::net_glue::prop(&identity, "net_id"));
+        unregister(registry, id);
+    }
+    registry
+        .get("_by_owner")
+        .call("erase", &[peer_id.to_variant()]);
+    add(registry, "owners_version", 1);
+    taken
 }

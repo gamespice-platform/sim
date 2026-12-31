@@ -7,6 +7,7 @@ use godot::{
 };
 mod border;
 mod cover;
+mod finish;
 mod islands;
 type Obj = Gd<Object>;
 const PHASES: [&str; 10] = [
@@ -33,6 +34,8 @@ static ANNOTATOR: Stock = Stock::new(
         "_step_pick",
         "_step_routes",
         "_step_chokepoints",
+        "_step_finish",
+        "_complete",
         "_add_triangle",
         "_add_border",
         "_cache_triangle",
@@ -331,6 +334,7 @@ fn slice(job: &mut Obj) -> bool {
         6 => cover::pick(job),
         7 => cover::routes(job),
         8 => cover::chokes(job),
+        9 => finish::slice(job),
         _ => return false,
     }
     true
@@ -347,7 +351,7 @@ pub(crate) fn step(job: &mut Obj) -> bool {
         || HOOKS.own(job) != 0
         || int(job, "state") != 1
         || job.get("cancel_requested").booleanize()
-        || !matches!(int(job, "_phase"), 0..=8)
+        || !matches!(int(job, "_phase"), 0..=9)
     {
         return job.call("step", &[]).booleanize();
     }
@@ -366,8 +370,25 @@ pub(crate) fn step(job: &mut Obj) -> bool {
         set(job, "_slowest_ms", elapsed);
         set(job, "_slowest_phase", PHASES[phase as usize]);
     }
+    let complete = ran && int(job, "_phase") == 10;
+    if complete {
+        finish::complete(job);
+    }
     set(job, "_held", held);
+    let result = if held == 0 {
+        let result = job.get("_unsent");
+        job.set("_unsent", &Variant::nil());
+        result
+    } else {
+        Variant::nil()
+    };
     lock.call("unlock", &[]);
+    if !result.is_nil() {
+        job.emit_signal("finished", &[result]);
+    }
+    if complete {
+        return false;
+    }
     ran || job.call("step", &[]).booleanize()
 }
 
@@ -412,6 +433,14 @@ impl GSSimNpcAiAnnotator {
     #[func]
     fn spots(mut job: Obj) {
         border::spots(&mut job);
+    }
+    #[func]
+    fn finish_slice(mut job: Obj) {
+        finish::slice(&mut job);
+    }
+    #[func]
+    fn complete(mut job: Obj) {
+        finish::complete(&mut job);
     }
     #[func]
     fn edges(mut job: Obj) {

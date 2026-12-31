@@ -708,13 +708,18 @@ impl GSSimNetPackets {
         let nothing = Variant::nil();
         let peer = from.to_variant();
         if int(&id) == 0 {
-            let Some(body) = body_reader(&registry, &body, bits) else {
-                return fail(&mut result, &parse, "No reader for the peer schema.");
+            let adopted = if crate::gs_net::schema::custom(&registry) {
+                let Some(body) = body_reader(&registry, &body, bits) else {
+                    return fail(&mut result, &parse, "No reader for the peer schema.");
+                };
+                registry.call(
+                    "adopt_peer_schema",
+                    &[peer, body.to_variant(), server.to_variant()],
+                )
+            } else {
+                let mut reader = gs_sim_snapshot::Reader::at(body.as_slice(), 0, bits);
+                crate::gs_net::schema::adopt(&mut registry, from, &mut reader, server)
             };
-            let adopted = registry.call(
-                "adopt_peer_schema",
-                &[peer, body.to_variant(), server.to_variant()],
-            );
             if field(&adopted, "ok").booleanize() {
                 return success(&mut result, &nothing);
             }

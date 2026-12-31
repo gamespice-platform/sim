@@ -74,3 +74,8 @@ pub(crate) mod vehicle;
     feature = "coin_grab"
 ))]
 pub(crate) mod template;
+
+#[cfg(feature = "net_core")]
+pub(crate) mod peers;
+#[cfg(feature = "net_core")]
+pub(crate) mod schema;

@@ -381,3 +381,99 @@ impl GSSimSnapshotBatch {
         hold_stock(&mut batch, &interpolator, &identity);
     }
 }
+
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimNetSnapshotBatchHost {}
+
+fn batch_core(batch: &Gd<Object>) -> Option<Gd<GSSimSnapshotBatch>> {
+    batch.get("_native").try_to().ok()
+}
+
+pub(crate) fn forget(batch: &Gd<Object>, id: i64) {
+    if let Some(native) = batch_core(batch) {
+        native.bind().forget(id);
+    }
+    batch.get("_never").call("erase", &[id.to_variant()]);
+}
+
+#[godot_api]
+impl GSSimNetSnapshotBatchHost {
+    #[func(gd_self)]
+    fn hold(this: Gd<Self>, interpolator: Gd<Object>, identity: Gd<Object>) {
+        hold_stock(&mut this.upcast(), &interpolator, &identity);
+    }
+    #[func(gd_self)]
+    fn last_changed(this: Gd<Self>) -> PackedInt64Array {
+        batch_core(&this.upcast())
+            .map(|n| n.bind().last_changed())
+            .unwrap_or_default()
+    }
+    #[func(gd_self)]
+    fn hooks_skipped(this: Gd<Self>) -> i64 {
+        batch_core(&this.upcast()).map_or(0, |n| n.bind().hooks_skipped())
+    }
+    #[func(gd_self)]
+    fn hooks_mirrored(this: Gd<Self>) -> i64 {
+        batch_core(&this.upcast()).map_or(0, |n| n.bind().hooks_mirrored())
+    }
+    #[func(gd_self)]
+    fn size(this: Gd<Self>) -> i64 {
+        batch_core(&this.upcast()).map_or(0, |n| n.bind().size())
+    }
+    #[func(gd_self)]
+    fn has(this: Gd<Self>, net_id: i64) -> bool {
+        batch_core(&this.upcast()).is_some_and(|n| n.bind().has(net_id))
+    }
+    #[func(gd_self)]
+    fn bind_state_mirror(
+        this: Gd<Self>,
+        behaviour: Gd<Object>,
+        state: Gd<Object>,
+        node: Gd<godot::classes::Node3D>,
+        tick_prop: StringName,
+        guards: AnyArray,
+        timer_scale: f64,
+    ) -> bool {
+        let Some(identity) = crate::game_frame::obj(&behaviour, "identity") else {
+            return false;
+        };
+        batch_core(&this.upcast()).is_some_and(|n| {
+            n.bind().bind_state_mirror(
+                int(&identity, "net_id"),
+                behaviour,
+                state,
+                node,
+                tick_prop,
+                guards,
+                timer_scale,
+            )
+        })
+    }
+    #[func(gd_self)]
+    fn bind_state_copies(this: Gd<Self>, behaviour: Gd<Object>, rows: AnyArray) -> bool {
+        let Some(identity) = crate::game_frame::obj(&behaviour, "identity") else {
+            return false;
+        };
+        batch_core(&this.upcast()).is_some_and(|n| {
+            n.bind()
+                .bind_state_copies(int(&identity, "net_id"), behaviour, rows)
+        })
+    }
+    #[func(gd_self)]
+    fn forget(this: Gd<Self>, net_id: i64) {
+        forget(&this.upcast(), net_id);
+    }
+    #[func(gd_self)]
+    fn clear(this: Gd<Self>) {
+        let batch = this.upcast::<Object>();
+        if let Some(native) = batch_core(&batch) {
+            native.bind().clear();
+        }
+        batch.get("_never").call("clear", &[]);
+    }
+    #[func(gd_self)]
+    fn _on_owner_changed(this: Gd<Self>, _old: i64, _new: i64, net_id: i64) {
+        forget(&this.upcast(), net_id);
+    }
+}

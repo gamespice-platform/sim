@@ -69,7 +69,7 @@ fn load_peer(manager: &Gd<Object>, core: &Gd<Object>, loads: &mut VarArray, id: 
     row.set("_ledger_at", &version.to_variant());
 }
 
-fn stop_ledger(manager: &mut Gd<Object>) {
+pub(crate) fn stop_ledger(manager: &mut Gd<Object>) {
     if !flag(manager, "_ledger_live") {
         return;
     }
@@ -77,6 +77,10 @@ fn stop_ledger(manager: &mut Gd<Object>) {
         manager.call("_ledger_off", &[]);
         return;
     }
+    clear_ledger(manager);
+}
+
+pub(crate) fn clear_ledger(manager: &mut Gd<Object>) {
     manager.set("_ledger_live", &false.to_variant());
     manager.set("_ledger_acks", &PackedInt64Array::new().to_variant());
     let Some(mut budget) = obj(manager, "budget") else {

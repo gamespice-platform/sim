@@ -318,11 +318,8 @@ fn forget_entity(manager: &Gd<Object>, id: i64) {
                 static BATCH: Stock = Stock::new("gs_net_snapshot_batch.gd", &["forget"]);
                 if BATCH.own(&batch) != 0 {
                     batch.call("forget", &[id.to_variant()]);
-                } else if let Ok(native) = batch
-                    .get("_native")
-                    .try_to::<Gd<crate::snapshot_batch::GSSimSnapshotBatch>>()
-                {
-                    native.bind().forget(id);
+                } else {
+                    crate::gs_net::batch_calls::forget(&batch, id);
                 }
             }
         }

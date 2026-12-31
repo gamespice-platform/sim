@@ -416,7 +416,7 @@ impl GSSimSnapshotBatch {
     }
 
     #[func]
-    fn size(&self) -> i64 {
+    pub(crate) fn size(&self) -> i64 {
         crate::calls::hit("GSSimSnapshotBatch.size");
         self.entries.borrow().len() as i64
     }
@@ -431,14 +431,14 @@ impl GSSimSnapshotBatch {
 
     /// The net ids of the last `apply` whose decoded values changed anything, in wire order.
     #[func]
-    fn last_changed(&self) -> PackedInt64Array {
+    pub(crate) fn last_changed(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimSnapshotBatch.last_changed");
         PackedInt64Array::from(self.changed.borrow().as_slice())
     }
 
     /// How many hook calls `set_skip_unchanged_hooks` has saved since the batch was made.
     #[func]
-    fn hooks_skipped(&self) -> i64 {
+    pub(crate) fn hooks_skipped(&self) -> i64 {
         crate::calls::hit("GSSimSnapshotBatch.hooks_skipped");
         self.hooks_skipped.get()
     }
@@ -518,7 +518,7 @@ impl GSSimSnapshotBatch {
 
     /// How many hooks the state mirrors did the work of since the batch was made.
     #[func]
-    fn hooks_mirrored(&self) -> i64 {
+    pub(crate) fn hooks_mirrored(&self) -> i64 {
         crate::calls::hit("GSSimSnapshotBatch.hooks_mirrored");
         self.hooks_mirrored.get()
     }
