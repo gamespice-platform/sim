@@ -124,7 +124,6 @@ struct Driver {
     frames: Gd<Object>,
     settle: Gd<Object>,
     clips: Gd<Object>,
-    rigs: Gd<Object>,
     states: godot::builtin::AnyArray,
     hit: StringName,
     blend: f64,
@@ -141,7 +140,7 @@ impl GSSimFigureBatch {
         frames: Gd<Object>,
         settle: Gd<Object>,
         clips: Gd<Object>,
-        rigs: Gd<Object>,
+        _rigs: Gd<Object>,
         states: godot::builtin::AnyArray,
         hit: StringName,
         blend: f64,
@@ -153,7 +152,6 @@ impl GSSimFigureBatch {
             frames,
             settle,
             clips,
-            rigs,
             states,
             hit,
             blend,
@@ -193,28 +191,8 @@ impl GSSimFigureBatch {
             return;
         }
         let live = live.upcast_any_array();
-        if GSSimFigureSteps::upper_all(driver.steps.clone(), live.clone(), driver.states.clone()) {
-            Self::flush_rigs(&this, &mut driver.rigs);
-        }
+        GSSimFigureSteps::upper_all(driver.steps.clone(), live.clone(), driver.states.clone());
         GSSimFigureSteps::lower_all(driver.steps, live, driver.states);
-    }
-    fn flush_rigs(this: &Gd<Self>, rigs: &mut Gd<Object>) {
-        let mut figures = rigs.get("_figures").to::<godot::builtin::AnyArray>();
-        if figures.is_empty() {
-            return;
-        }
-        let mut calls = rigs.get("_calls").to::<VarArray>();
-        let out = this.bind().rigs(calls.clone(), rigs.get("_rows").to());
-        for (index, figure) in figures.iter_shared().enumerate() {
-            if let Ok(figure) = figure.try_to::<Gd<Object>>()
-                && let Some(row) = out.as_slice().get(index * OUT..(index + 1) * OUT)
-            {
-                crate::figure_crowd::staged::upper::finish_rig(&figure, row);
-            }
-        }
-        calls.clear();
-        figures.clear();
-        rigs.set("_rows", &PackedFloat64Array::new().to_variant());
     }
 
     /// `GSSimFigureMind.step` for each figure in [param calls], three entries a figure (the mind, the
@@ -413,28 +391,61 @@ impl GSSimFigureBatch {
     }
 }
 
-/// The game's pose queue shares the driver with individually posed figures.
+/// The figures a game poses one at a time this frame, kept for one [method GSSimFigureBatch.animate]. The script class
+/// `GSHumanoidFigureBatch` extends it and names the driver.
 #[derive(GodotClass)]
 #[class(base=RefCounted,init)]
-pub struct GSSimFigureQueue {}
+pub struct GSSimFigureQueue {
+    figures: VarArray,
+    speeds: Vec<f64>,
+    deltas: Vec<f64>,
+}
 
 #[godot_api]
 impl GSSimFigureQueue {
+    /// Adds [param figure] to this frame's call.
+    #[func]
+    pub(crate) fn add(&mut self, figure: Variant, speed: f64, delta: f64) {
+        self.figures.push(&figure);
+        self.speeds.push(speed);
+        self.deltas.push(delta);
+    }
+
+    /// How many figures wait for [method flush].
+    #[func]
+    fn queued(&self) -> i64 {
+        self.speeds.len() as i64
+    }
+
+    /// Animates every figure added since the last call and returns how many there were.
     #[func(gd_self)]
-    pub(crate) fn flush(this: Gd<Self>) -> i64 {
-        let mut batch = this.upcast::<Object>();
-        let count = batch.get("_count").to::<i64>();
+    pub(crate) fn flush(mut this: Gd<Self>) -> i64 {
+        // Taken out first: a figure's own script may add to the queue again while it is drawn.
+        let (figures, speeds, deltas) = {
+            let mut queue = this.bind_mut();
+            (
+                std::mem::replace(&mut queue.figures, VarArray::new()),
+                std::mem::take(&mut queue.speeds),
+                std::mem::take(&mut queue.deltas),
+            )
+        };
+        let count = speeds.len() as i64;
         if count == 0 {
             return 0;
         }
-        batch.set("_count", &0i64.to_variant());
-        let figures = batch.get("_figures").to::<godot::builtin::AnyArray>();
-        let speeds = batch.get("_speeds").to();
-        let deltas = batch.get("_deltas").to();
-        if let Ok(driver) = batch.get("_queue_driver").try_to::<Gd<GSSimFigureBatch>>() {
-            GSSimFigureBatch::animate(driver, figures.clone(), speeds, deltas, count);
+        if let Ok(driver) = this
+            .upcast::<Object>()
+            .get("_queue_driver")
+            .try_to::<Gd<GSSimFigureBatch>>()
+        {
+            GSSimFigureBatch::animate(
+                driver,
+                figures.upcast_any_array(),
+                PackedFloat64Array::from(speeds.as_slice()),
+                PackedFloat64Array::from(deltas.as_slice()),
+                count,
+            );
         }
-        figures.to_variant().call("fill", &[Variant::nil()]);
         count
     }
 }
