@@ -158,7 +158,7 @@ impl GSSimZzHands {
         if !attack && !cooking {
             return out;
         }
-        let now = self.charged_since(&mut arsenal).is_some() && self.fused(&mut arsenal).is_some();
+        let now = self.cooking(&mut arsenal);
         if now != cooking {
             player.set("cooking", &now.to_variant());
             let mut game = game;
@@ -335,6 +335,10 @@ impl GSSimZzHands {
             command.set("buttons", &(buttons & !ATTACK).to_variant());
         }
         attack
+    }
+
+    pub(crate) fn cooking(&self, arsenal: &mut Gd<Object>) -> bool {
+        self.charged_since(arsenal).is_some() && self.fused(arsenal).is_some()
     }
 
     fn charged_since(&self, arsenal: &mut Gd<Object>) -> Option<i64> {

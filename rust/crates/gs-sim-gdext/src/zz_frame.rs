@@ -267,7 +267,7 @@ impl GSSimZzFrame {
 
     /// Whether the local survivor stands within reach of a trader, an open one with `only_open`.
     #[func]
-    fn near_trader(&self, client: Gd<Node>, only_open: bool) -> bool {
+    pub(crate) fn near_trader(&self, client: Gd<Node>, only_open: bool) -> bool {
         crate::calls::hit("GSSimZzFrame.near_trader");
         let c: Obj = client.upcast();
         let Some(player) = obj(&c, "player") else {

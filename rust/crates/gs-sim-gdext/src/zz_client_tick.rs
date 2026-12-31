@@ -2,6 +2,15 @@
 //! `zz_client.gd`'s and `zz_player.gd`'s; the state stays the scripts' fields.
 
 use godot::classes::{Engine, INode, Node};
+
+#[cfg(all(
+    feature = "zombie",
+    feature = "weapon",
+    feature = "motor",
+    feature = "present",
+    feature = "survivors"
+))]
+mod input;
 use godot::prelude::*;
 
 use crate::game_frame::{float, num, obj};
@@ -518,6 +527,18 @@ pub struct GSSimZzClientNode {
 
 #[godot_api]
 impl INode for GSSimZzClientNode {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "weapon",
+        feature = "motor",
+        feature = "present",
+        feature = "survivors"
+    ))]
+    fn unhandled_input(&mut self, event: Gd<godot::classes::InputEvent>) {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        input::unhandled(&mut client, event);
+    }
     fn physics_process(&mut self, delta: f64) {
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
@@ -539,6 +560,24 @@ impl INode for GSSimZzClientNode {
 
 #[godot_api]
 impl GSSimZzClientNode {
+    #[func]
+    fn _release_shove(&mut self) {
+        self.to_gd().set("_shoving", &false.to_variant());
+    }
+
+    #[cfg(all(
+        feature = "zombie",
+        feature = "weapon",
+        feature = "motor",
+        feature = "present",
+        feature = "survivors"
+    ))]
+    #[func]
+    fn _step_slot(&mut self, step: i64) {
+        let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        input::step_slot(&mut client, step, true);
+    }
     #[func]
     fn _stamp(&mut self, mut command: Gd<Object>) {
         let mut client = self.to_gd().upcast::<Object>();
