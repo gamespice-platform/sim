@@ -392,6 +392,10 @@ impl GSSimFxMeshPool {
 }
 
 pub(crate) fn stock_light(call: &Callable) -> bool {
+    stock_light_for(call, 0.06)
+}
+
+pub(super) fn stock_light_for(call: &Callable, seconds: f64) -> bool {
     use godot::classes::{Os, Script};
     if call.method_name().is_some_and(|name| name == "try_take")
         && let Some(script) = call
@@ -418,7 +422,7 @@ pub(crate) fn stock_light(call: &Callable) -> bool {
                 8
             }
         };
-        return native.bind_mut().take(0.06, cap);
+        return native.bind_mut().take(seconds, cap);
     }
     call.call(&[]).booleanize()
 }
