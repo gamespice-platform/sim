@@ -141,7 +141,7 @@ impl GSSimNavRoute {
 
     /// [method route_for] for a body anywhere: it begins at the point of the mesh nearest to [param from].
     #[func]
-    fn way_from(&self, from: Vector3, to: Vector3, side: i32) -> VarDictionary {
+    pub(crate) fn way_from(&self, from: Vector3, to: Vector3, side: i32) -> VarDictionary {
         crate::calls::hit("GSSimNavRoute.way_from");
         let on = self
             .mesh

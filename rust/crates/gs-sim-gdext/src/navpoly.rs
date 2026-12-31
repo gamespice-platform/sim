@@ -89,7 +89,7 @@ impl GSSimNavPoly {
 
     /// The polygon under [param at], within [param reach] metres up or down, or -1.
     #[func]
-    fn polygon_at(&self, at: Vector3, reach: f64) -> i64 {
+    pub(crate) fn polygon_at(&self, at: Vector3, reach: f64) -> i64 {
         crate::calls::hit("GSSimNavPoly.polygon_at");
         self.index
             .as_ref()

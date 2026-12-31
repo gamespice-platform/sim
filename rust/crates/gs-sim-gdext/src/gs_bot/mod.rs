@@ -16,6 +16,8 @@ pub(crate) mod muster;
 mod nav_edges;
 #[cfg(all(feature = "navjoin", feature = "navpoly"))]
 mod nav_prep;
+#[cfg(all(feature = "navpoly", feature = "navroute"))]
+pub(crate) mod navigation;
 #[cfg(feature = "crowd")]
 mod spacing;
 #[cfg(feature = "brain")]

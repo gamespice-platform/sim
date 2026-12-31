@@ -8,6 +8,8 @@ use godot::prelude::*;
 use super::probe::{Probe, TickProbe};
 use super::rides::mesh_ready;
 use super::{as_object, bot_world, vec3};
+#[cfg(all(feature = "navpoly", feature = "navroute"))]
+use crate::gs_bot::navigation;
 use crate::names::{held, names, read, read_array, read_dict, write};
 use crate::stock::Stock;
 
@@ -228,7 +230,14 @@ impl GSSimFcBotNav {
             self.nav_of(k, &world)
                 .filter(mesh_ready)
                 .map_or(Vector3::INF, |mut nav| {
-                    vec3(&nav.call(&k.closest, &[at.to_variant()]))
+                    #[cfg(all(feature = "navpoly", feature = "navroute"))]
+                    {
+                        navigation::closest(&nav, at)
+                    }
+                    #[cfg(not(all(feature = "navpoly", feature = "navroute")))]
+                    {
+                        vec3(&nav.call(&k.closest, &[at.to_variant()]))
+                    }
                 })
         })
     }
@@ -411,11 +420,18 @@ impl GSSimFcBotNav {
     ) -> Option<PackedVector3Array> {
         let ends = [from.to_variant(), to.to_variant()];
         let found = if let Some(mut nav) = self.nav_of(k, world) {
-            // the server logs an error per query between islands; `joined` answers from the mesh
-            if !nav.call(&k.joined, &ends).booleanize() {
-                return None;
+            #[cfg(all(feature = "navpoly", feature = "navroute"))]
+            {
+                return navigation::joined(&nav, from, to)
+                    .then(|| navigation::path(&nav, from, to));
             }
-            nav.call(&k.path, &ends)
+            #[cfg(not(all(feature = "navpoly", feature = "navroute")))]
+            {
+                if !nav.call(&k.joined, &ends).booleanize() {
+                    return None;
+                }
+                nav.call(&k.path, &ends)
+            }
         } else {
             let [from, to] = ends;
             let asked = [from, to, (-1.0).to_variant(), true.to_variant()];
@@ -433,22 +449,49 @@ impl GSSimFcBotNav {
             && let Some(mut nav) = held::<Object>(world, &k.nav)
             && mesh_ready(&nav)
         {
-            if !nav.call(&k.joined, &ends).booleanize() {
-                return no_way(false).to_variant();
+            #[cfg(all(feature = "navpoly", feature = "navroute"))]
+            {
+                let from = vec3(&ends[0]);
+                let to = vec3(&ends[1]);
+                if !navigation::joined(&nav, from, to) {
+                    return no_way(false).to_variant();
+                }
+                if search_waits(k, world, &mut nav) {
+                    return no_way(true).to_variant();
+                }
+                return navigation::route(
+                    &nav,
+                    from,
+                    to,
+                    read::<bool>(world, &k.guarded).then_some(team),
+                )
+                .to_variant();
             }
-            if search_waits(k, world, &mut nav) {
-                return no_way(true).to_variant();
+            #[cfg(not(all(feature = "navpoly", feature = "navroute")))]
+            {
+                if !nav.call(&k.joined, &ends).booleanize() {
+                    return no_way(false).to_variant();
+                }
+                if search_waits(k, world, &mut nav) {
+                    return no_way(true).to_variant();
+                }
+                if read::<bool>(world, &k.guarded) {
+                    let [from, to] = ends;
+                    return nav.call(&k.route_as, &[from, to, team.to_variant()]);
+                }
+                return nav.call(&k.route, &ends);
             }
-            if read::<bool>(world, &k.guarded) {
-                let [from, to] = ends;
-                return nav.call(&k.route_as, &[from, to, team.to_variant()]);
-            }
-            return nav.call(&k.route, &ends);
         }
-        let points = hooks
-            .call(&k.route, &ends)
-            .try_to::<PackedVector3Array>()
-            .unwrap_or_default();
+        static WORLD: Stock = Stock::new("fc_bots_world_nav.gd", &["route"]);
+        let points = if WORLD.extends(world) && WORLD.own(world) == 0 {
+            self.corners(k, world, vec3(&ends[0]), vec3(&ends[1]))
+                .unwrap_or_default()
+        } else {
+            hooks
+                .call(&k.route, &ends)
+                .try_to::<PackedVector3Array>()
+                .unwrap_or_default()
+        };
         let rides: PackedInt32Array = std::iter::repeat_n(-1, points.len()).collect();
         let mut out = VarDictionary::new();
         out.set("points", &points);
@@ -488,5 +531,12 @@ fn search_waits(k: &Names, world: &Gd<Object>, nav: &mut Gd<Object>) -> bool {
     };
     let budget = config.get(&k.bot_path_searches);
     write(nav, &k.searches_per_tick, budget);
-    nav.call(&k.route_waits, &[]).booleanize()
+    #[cfg(all(feature = "navpoly", feature = "navroute"))]
+    {
+        navigation::waits(nav)
+    }
+    #[cfg(not(all(feature = "navpoly", feature = "navroute")))]
+    {
+        nav.call(&k.route_waits, &[]).booleanize()
+    }
 }

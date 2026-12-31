@@ -204,6 +204,11 @@ fn is_on(rides: &Gd<Object>) -> bool {
 
 /// `GSBotNav.is_ready`: the mesh is not held back, not settling and on the server, which it is asked until it is.
 pub(super) fn mesh_ready(nav: &Gd<Object>) -> bool {
+    #[cfg(all(feature = "navpoly", feature = "navroute"))]
+    {
+        crate::gs_bot::navigation::ready(nav)
+    }
+    #[cfg(not(all(feature = "navpoly", feature = "navroute")))]
     !nav.get("held").booleanize()
         && !nav.get("_settling").booleanize()
         && (nav.get("_synced").booleanize() || nav.clone().call("is_ready", &[]).booleanize())

@@ -494,3 +494,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 489 | Use native interpolation buffers, view targets and counters. |
 | 490 | Drive network prediction and correction reporting from Rust. |
 | 491 | Run native weapon definitions, world seat updates, rig clocks and wall handling. |
+| 492 | Move bot route queries, island connectivity and search budgets into Rust. |
