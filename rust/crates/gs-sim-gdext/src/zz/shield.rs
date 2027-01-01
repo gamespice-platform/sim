@@ -130,13 +130,16 @@ impl Shield {
     }
 
     fn arm_gone(&self) -> bool {
-        self.skeleton
-            .get_meta(super::view_pose::COLLAPSED)
-            .try_to::<VarArray>()
-            .is_ok_and(|gone| {
-                gone.iter_shared()
-                    .any(|bone| bone.try_to::<i64>().ok() == Some(i64::from(self.lower)))
-            })
+        // Asking for a meta that is not there logs an error, and most bearers still have the arm.
+        self.skeleton.has_meta(super::view_pose::COLLAPSED)
+            && self
+                .skeleton
+                .get_meta(super::view_pose::COLLAPSED)
+                .try_to::<VarArray>()
+                .is_ok_and(|gone| {
+                    gone.iter_shared()
+                        .any(|bone| bone.try_to::<i64>().ok() == Some(i64::from(self.lower)))
+                })
     }
 
     /// How far the foremost finger joint is past the bowed panel at [param panel], in metres: negative is behind.
