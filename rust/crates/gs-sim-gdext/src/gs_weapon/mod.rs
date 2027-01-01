@@ -85,7 +85,7 @@ pub(crate) use fired::load_round;
 pub(crate) use tuned::rebuild;
 pub(crate) mod net_pull;
 pub(crate) use net_pull::GSSimWeaponPull;
-mod outcome;
+pub(crate) mod outcome;
 mod picture;
 #[cfg(feature = "world_hold")]
 pub(crate) mod prop;

@@ -96,8 +96,8 @@ pub struct GSSimOwnTick {
     pub(crate) stick: StringName,
     #[init(val = Callable::invalid())]
     is_plain: Callable,
-    #[init(val = Callable::invalid())]
-    dead: Callable,
+    /// `GSWeaponOutcome`, which a dead player's tick answers with.
+    outcome: Option<Gd<Object>>,
     /// The game's weapon roles (`FcWeaponRoles`): a shot fired into a switch names its weapon by wire index.
     roles: Option<Gd<Object>>,
     pub(crate) probe: Option<Gd<Object>>,
@@ -122,8 +122,8 @@ pub struct GSSimOwnTick {
 #[godot_api]
 impl GSSimOwnTick {
     /// [param is_plain] is asked once per script whether a player ticks as the stock one does (else its own functions
-    /// are called); [param dead] answers a dead player's tick; [param roles] is the weapon roles
-    /// script; [param probe], [param vitals] and [param ids] are the
+    /// are called); [param dead] is asked once, here, for the class of a dead player's outcome; [param roles] is the
+    /// weapon roles script; [param probe], [param vitals] and [param ids] are the
     /// game's frame probe, native vitals and weapon id scripts.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -139,7 +139,12 @@ impl GSSimOwnTick {
     ) {
         crate::calls::hit("GSSimOwnTick.setup");
         self.is_plain = is_plain;
-        self.dead = dead;
+        self.outcome = dead
+            .call(&[])
+            .try_to::<Gd<Object>>()
+            .ok()
+            .and_then(|made| made.get_script())
+            .map(|script| script.upcast());
         self.roles = Some(roles);
         self.probe = Some(probe);
         self.vitals = Some(vitals);
@@ -328,7 +333,8 @@ impl GSSimOwnTick {
     ) -> Option<Variant> {
         let k = &self.k;
         if !field::<bool>(&field::<Gd<Object>>(&p, &k.health)?, &k.alive)? {
-            return Some(self.dead.call(&[]));
+            let class = self.outcome.as_ref()?;
+            return crate::gs_weapon::outcome::nothing(class, "Dead.").map(|out| out.to_variant());
         }
         let controller: Gd<Object> = field(&p, &k.controller)?;
         if field(&p, &k.chute_worn) == Some(true) {
