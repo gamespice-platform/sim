@@ -94,7 +94,7 @@ pub(crate) fn count(toys: &mut Obj) -> i64 {
     if says_again(toys, &["count"]) {
         return toys.call("count", &[]).to();
     }
-    toys.get("toys").to::<Array<Obj>>().len() as i64
+    toys.get("toys").to::<VarArray>().len() as i64
 }
 
 pub(crate) fn kept(toys: &mut Obj, index: i64, toy: &Obj) -> bool {
@@ -107,8 +107,9 @@ pub(crate) fn kept(toys: &mut Obj, index: i64, toy: &Obj) -> bool {
     index >= 0
         && toys
             .get("toys")
-            .to::<Array<Obj>>()
+            .to::<VarArray>()
             .get(index as usize)
+            .and_then(|held| held.try_to::<Obj>().ok())
             .is_some_and(|held| held.is_instance_valid() && held == *toy)
 }
 
@@ -249,7 +250,7 @@ fn ray(box_: Aabb, from: Vector3, direction: Vector3) -> Option<f32> {
 }
 
 pub(super) fn support(
-    supports: Array<Obj>,
+    supports: VarArray,
     from: Vector3,
     direction: Vector3,
     reach: f64,
@@ -257,7 +258,10 @@ pub(super) fn support(
 ) {
     let mut best = None;
     let mut distance = reach as f32;
-    for s in supports.iter_shared() {
+    for s in supports
+        .iter_shared()
+        .filter_map(|s| s.try_to::<Obj>().ok())
+    {
         if s.get("_broken").booleanize() {
             continue;
         }

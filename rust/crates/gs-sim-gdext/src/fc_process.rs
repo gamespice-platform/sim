@@ -7,7 +7,7 @@ use crate::game_frame::obj;
 use crate::names::{names, read, write};
 
 names!(Keys {
-    trace, ids = "_ids", names = "_names", events = "_events",
+    trace,
     head = "arena.pf_head", head_signals = "arena.pf_head_signals", nodes = "arena.pf_nodes",
     tail = "arena.pf_tail", tail_msgq = "arena.pf_tail_msgq", tail_timers = "arena.pf_tail_timers",
     mq_head = "arena.mq.head", split_depth, msgq_split, first, span_name, mq_name
@@ -26,7 +26,7 @@ pub(crate) fn charge(cost: &mut Gd<Object>, system: &str, start: i64) {
     let end = now();
     let name = StringName::from(system);
     if tracing(cost) {
-        span(cost, &name, start, end);
+        span(&name, start, end);
     }
     let rows_key = StringName::from("_rows");
     let mut rows: VarDictionary = read(cost, &rows_key);
@@ -42,28 +42,11 @@ pub(crate) fn charge(cost: &mut Gd<Object>, system: &str, start: i64) {
     write(cost, &rows_key, rows);
 }
 
-fn span(cost: &mut Gd<Object>, name: &StringName, start: i64, end: i64) {
+fn span(name: &StringName, start: i64, end: i64) {
     if start <= 0 || end < start {
         return;
     }
-    KEYS.with(|k| {
-        let mut ids: VarDictionary = read(cost, &k.ids);
-        let id = ids
-            .get(name)
-            .and_then(|v| v.try_to::<i64>().ok())
-            .unwrap_or_else(|| {
-                let mut names: Array<StringName> = read(cost, &k.names);
-                let id = names.len() as i64;
-                names.push(name);
-                ids.set(name, id);
-                id
-            });
-        let mut events: PackedInt64Array = read(cost, &k.events);
-        events.push(start);
-        events.push(end);
-        events.push(id);
-        write(cost, &k.events, events);
-    });
+    crate::gs_core::frame_cost::trace(name.to_string(), start, end - start);
 }
 
 #[derive(GodotClass)]
@@ -109,12 +92,12 @@ impl INode for GSSimFcProcessSpans {
 
     fn process(&mut self, _delta: f64) {
         let mut node = self.to_gd();
-        let Some(cost) = self.cost.as_mut().filter(|cost| tracing(cost)) else {
+        if !self.tracing() {
             self.first = 0;
             self.open = None;
             self.queue = None;
             return;
-        };
+        }
         let at = now();
         if !self.connected
             && let Some(mut tree) = node.get_tree_or_null()
@@ -125,9 +108,9 @@ impl INode for GSSimFcProcessSpans {
         let frame = self.frame;
         let late = self.late;
         KEYS.with(|k| {
-            span(cost, &k.head, frame, at);
+            span(&k.head, frame, at);
             if late > frame {
-                span(cost, &k.head_signals, frame, late);
+                span(&k.head_signals, frame, late);
             }
             self.first = at;
             if read::<bool>(&node, &k.msgq_split) {
@@ -168,8 +151,8 @@ impl GSSimFcProcessSpans {
         if last <= 0 {
             return;
         }
-        if let Some(cost) = self.cost.as_mut().filter(|cost| tracing(cost)) {
-            KEYS.with(|k| span(cost, &k.tail, last, now() - 1));
+        if self.tracing() {
+            KEYS.with(|k| span(&k.tail, last, now() - 1));
         }
     }
 
@@ -179,12 +162,12 @@ impl GSSimFcProcessSpans {
             self.queue = None;
             return;
         }
-        let Some(cost) = self.cost.as_mut().filter(|cost| tracing(cost)) else {
+        if !self.tracing() {
             return;
-        };
+        }
         let at = now();
         if let Some((name, start)) = self.queue.replace((name, at)) {
-            span(cost, &name, start, at);
+            span(&name, start, at);
         }
     }
 
@@ -193,14 +176,14 @@ impl GSSimFcProcessSpans {
         if self.last == 0 {
             return;
         }
-        let Some(cost) = self.cost.as_mut().filter(|cost| tracing(cost)) else {
+        if !self.tracing() {
             return;
-        };
+        }
         let at = now();
         if let Some((name, start)) = self.queue.take() {
-            span(cost, &name, start, at);
+            span(&name, start, at);
         }
-        KEYS.with(|k| span(cost, &k.tail_msgq, self.last, at));
+        KEYS.with(|k| span(&k.tail_msgq, self.last, at));
         self.msgq = at;
     }
 
@@ -210,20 +193,24 @@ impl GSSimFcProcessSpans {
         if at <= 0 {
             return;
         }
-        if let Some(cost) = self.cost.as_mut().filter(|cost| tracing(cost)) {
-            KEYS.with(|k| span(cost, &k.tail_timers, at, now()));
+        if self.tracing() {
+            KEYS.with(|k| span(&k.tail_timers, at, now()));
         }
     }
 }
 
 impl GSSimFcProcessSpans {
+    fn tracing(&self) -> bool {
+        self.cost.as_ref().is_some_and(tracing)
+    }
+
     fn split(&mut self, name: StringName, queue: StringName) {
-        let Some(cost) = self.cost.as_mut().filter(|cost| tracing(cost)) else {
+        if !self.tracing() {
             return;
-        };
+        }
         let at = now();
         if let Some((name, start)) = self.open.replace((name, at)) {
-            span(cost, &name, start, at);
+            span(&name, start, at);
         }
         if !queue.is_empty() {
             self.to_gd().call_deferred("mq_mark", &[queue.to_variant()]);
@@ -231,15 +218,15 @@ impl GSSimFcProcessSpans {
     }
 
     fn finish(&mut self) {
-        let Some(cost) = self.cost.as_mut().filter(|cost| tracing(cost)) else {
+        if !self.tracing() {
             self.last = 0;
             return;
-        };
+        }
         let at = now();
         if let Some((name, start)) = self.open.take() {
-            span(cost, &name, start, at);
+            span(&name, start, at);
         }
-        KEYS.with(|k| span(cost, &k.nodes, self.first, at));
+        KEYS.with(|k| span(&k.nodes, self.first, at));
         self.last = at;
         self.msgq = 0;
         let mut node = self.to_gd();

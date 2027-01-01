@@ -41,7 +41,7 @@ pub(in crate::fatal_contact) fn mark(game: &mut Obj, key: StringName) {
         game.call("count_shot_rewind", &[key.to_variant()]);
         return;
     }
-    // The script's dictionary is typed, so it does not convert to a `VarDictionary`.
+    // `Dictionary[StringName, int]` in the script.
     let Ok(mut counts) = game
         .get("shot_rewind_counts")
         .try_to::<Dictionary<StringName, i64>>()

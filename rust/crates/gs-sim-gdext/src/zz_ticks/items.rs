@@ -136,9 +136,10 @@ fn support(map: &mut Obj, index: i64) {
     }
     let Some(mut support) = map
         .get("supports")
-        .try_to::<Array<Obj>>()
+        .try_to::<VarArray>()
         .ok()
         .and_then(|all| all.get(index as usize))
+        .and_then(|support| support.try_to::<Obj>().ok())
     else {
         return;
     };

@@ -81,7 +81,10 @@ fn use_shot(fx: &mut Gd<Node3D>, outcome: &Obj, at: Transform3D, id: &StringName
     }
     let rail = fx.get("rail_charge").to::<f64>() >= 0.98 && class == "charge";
     let mut drawn = 0;
-    for shot in outcome.get("shots").to::<Array<Obj>>().iter_shared() {
+    for shot in outcome.get("shots").to::<VarArray>().iter_shared() {
+        let Ok(shot) = shot.try_to::<Obj>() else {
+            continue;
+        };
         let eye = shot.get("origin").to::<Vector3>();
         let reach = shot.get("max_range").to::<f64>();
         let mut directions = shot.get("pellets").to::<Array<Vector3>>();

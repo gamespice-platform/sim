@@ -292,10 +292,11 @@ fn shoot_supports(
     direction: Vector3,
     reach: f64,
 ) {
-    let Ok(supports) = map.get("supports").try_to::<Array<Gd<Object>>>() else {
+    let Ok(supports) = map.get("supports").try_to::<VarArray>() else {
         return;
     };
-    let Some(first) = supports.get(0) else { return };
+    let first = supports.get(0).and_then(|s| s.try_to::<Gd<Object>>().ok());
+    let Some(first) = first else { return };
     let mut wall = f64::INFINITY;
     if let Some(mut space) = game
         .clone()

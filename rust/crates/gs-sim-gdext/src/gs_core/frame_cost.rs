@@ -25,7 +25,8 @@ fn spans() -> MutexGuard<'static, Option<Spans>> {
     SPANS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn trace(name: String, start: i64, usec: i64) {
+/// Keeps one span for the profiler's trace; the script holds no span list of its own.
+pub(crate) fn trace(name: String, start: i64, usec: i64) {
     let mut held = spans();
     let kept = held.get_or_insert_with(Spans::default);
     let id = match kept.ids.get(&name) {

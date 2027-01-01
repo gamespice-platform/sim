@@ -673,9 +673,9 @@ impl GSSimAudioDesk {
         let (roll_a, roll_b) = rolls(n, &mut manager);
         let own_pitch = desk::pick_pitch(num(&def, &n.pitch_min), num(&def, &n.pitch_max), roll_b);
         let gain_db = num(&def, &n.gain_db) + num(&manager.clone().upcast(), &n.loudness_trim_db);
-        let variants: Array<GString> = def.get(&n.variants).try_to().unwrap_or_default();
+        let variants: PackedStringArray = def.get(&n.variants).try_to().unwrap_or_default();
         let path = match desk::pick_variant(variants.len(), roll_a) {
-            Some(i) => variants.at(i),
+            Some(i) => variants.get(i).unwrap_or_default(),
             None => def.get(&n.path).try_to_relaxed().unwrap_or_default(),
         };
         let voice = Voice {

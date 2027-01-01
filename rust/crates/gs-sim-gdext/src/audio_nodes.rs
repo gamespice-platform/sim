@@ -41,7 +41,7 @@ fn charge(system: &str, run: impl FnOnce()) {
             .filter(|s| s.get("enabled").booleanize())
             .cloned()
     });
-    let Some(mut cost) = cost else {
+    let Some(cost) = cost else {
         run();
         return;
     };
@@ -58,20 +58,7 @@ fn charge(system: &str, run: impl FnOnce()) {
     row[2] = row[2].max(elapsed);
     rows.set(&key, &row);
     if cost.get("trace").booleanize() {
-        let mut ids = cost.get("_ids").to::<VarDictionary>();
-        let id = ids.get(&key).map_or_else(
-            || {
-                let mut names = cost.get("_names").to::<Array<StringName>>();
-                let index = names.len() as i64;
-                names.push(&key);
-                ids.set(&key, index);
-                index
-            },
-            |v| v.to(),
-        );
-        let mut events = cost.get("_events").to::<PackedInt64Array>();
-        events.extend_array(&PackedInt64Array::from([start, start + elapsed, id]));
-        cost.set("_events", &events.to_variant());
+        crate::gs_core::frame_cost::trace(key.to_string(), start, elapsed);
     }
 }
 
