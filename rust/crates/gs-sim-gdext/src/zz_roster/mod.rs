@@ -547,8 +547,8 @@ impl GSSimZzRoster {
 }
 
 thread_local! {
-    /// `GSLoadGate` and `GSFpsCommand`, looked up once.
-    static CLASSES: [Option<Gd<Object>>; 2] = [global("GSLoadGate"), global("GSFpsCommand")];
+    /// `GSFpsCommand`, looked up once.
+    static COMMAND: Option<Gd<Object>> = global("GSFpsCommand");
 }
 
 /// `GSLoadGate.State.OPEN`.
@@ -566,12 +566,9 @@ fn gated(node: &Gd<Node>) -> bool {
         }
         at = here.get_parent();
     }
-    CLASSES.with(|[gate, _]| {
-        let registered = gate
-            .clone()
-            .and_then(|mut gate| as_obj(&gate.call("of", &[node.to_variant()])));
-        registered.is_some_and(|gate| int(&gate, "_state") != GATE_OPEN)
-    })
+    crate::gs_net::service("gs_load_gate")
+        .filter(|gate| gate.has_method("is_open"))
+        .is_some_and(|gate| int(&gate, "_state") != GATE_OPEN)
 }
 
 /// `ZzPlayer.sample_input`: the command this machine's own input makes for `delta` seconds, given to the motor. Under
@@ -582,7 +579,7 @@ pub(crate) fn sample_input(player: &Gd<Object>, delta: f64) {
     };
     let node = player.clone().try_cast::<Node>().ok();
     let command = if node.is_some_and(|node| node.is_inside_tree() && gated(&node)) {
-        CLASSES.with(|[_, command]| {
+        COMMAND.with(|command| {
             let made = command.clone().map(|mut class| class.call("new", &[]));
             made.unwrap_or_default()
         })

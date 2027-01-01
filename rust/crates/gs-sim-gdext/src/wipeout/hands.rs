@@ -8,7 +8,6 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::physics_server_3d::BodyState;
 use godot::classes::{
     CollisionObject3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, PhysicsServer3D,
-    RigidBody3D,
 };
 use godot::obj::InstanceId;
 use godot::prelude::*;
@@ -67,8 +66,6 @@ struct Names {
     stiffness: StringName,
     max_speed: StringName,
     player_id: StringName,
-    is_alive: StringName,
-    body: StringName,
     volume: StringName,
     #[cfg(not(all(feature = "volumes", feature = "movers")))]
     touches_column: StringName,
@@ -106,8 +103,6 @@ impl Names {
             stiffness: n("stiffness"),
             max_speed: n("max_speed"),
             player_id: n("player_id"),
-            is_alive: n("is_alive"),
-            body: n("body"),
             volume: n("volume"),
             #[cfg(not(all(feature = "volumes", feature = "movers")))]
             touches_column: n("touches_column"),
@@ -221,13 +216,13 @@ impl GSSimWipeoutHands {
 
     /// `GSGravGun.carry`: the prop pulled to a point in front of the eyes. False when there is no prop left to pull.
     fn carry(&self, grab: &Obj, eyes: Vector3, aim: Vector3, delta: f64) -> bool {
-        let Some(mut prop) = held(grab, &self.n.carried) else {
+        let Some(prop) = held(grab, &self.n.carried) else {
             return false;
         };
-        if !prop.call(&self.n.is_alive, &[]).booleanize() {
+        if !crate::gs_props::alive(&prop) {
             return false;
         }
-        let Ok(mut body) = prop.call(&self.n.body, &[]).try_to::<Gd<RigidBody3D>>() else {
+        let Some(mut body) = crate::gs_props::body(&prop) else {
             return false;
         };
         let far: f64 = field(grab, &self.n.carry_distance).unwrap_or(3.0);
