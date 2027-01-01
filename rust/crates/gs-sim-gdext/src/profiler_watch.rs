@@ -120,6 +120,14 @@ impl GSSimFrameWatch {
         Self::grow(tree, &rec, ticks)
     }
 
+    /// Adds one frame to [param session] (a `GSProfilerSession`) as [method frame] does while recording: its log, its
+    /// tree and the frames it keeps. For a caller with its own records, such as a suite.
+    #[func]
+    fn add_frame(&self, session: Obj, rec: VarDictionary, ticks: PackedInt64Array) {
+        crate::calls::hit("GSSimFrameWatch.add_frame");
+        Self::record(session, &rec, ticks);
+    }
+
     /// This frame's measured times of [param gpu] (a `GSProfilerGpuTime`): its viewports and the renderer's passes.
     #[func]
     fn sample_gpu(&self, gpu: Obj) {

@@ -526,6 +526,16 @@ impl GSSimZombieView {
         self.m.legs_gone = gone;
     }
 
+    /// The pose overrides of [param anim] over the bones as they stand, no clip advance; for a suite.
+    #[func]
+    fn pose_over(&mut self, anim: i64) {
+        crate::calls::hit("GSSimZombieView.pose_over");
+        let Some(rig) = self.rig.as_mut().filter(|r| r.alive()) else {
+            return;
+        };
+        rig.pose(&mut self.m, anim);
+    }
+
     /// What an outside tool or a suite asks about the frame, by name; nil for a name it has not.
     #[func]
     fn read(&self, what: StringName) -> Variant {

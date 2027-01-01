@@ -55,6 +55,13 @@ impl GSSimFcSystems {
         horde::advance(&horde, delta);
     }
 
+    /// One tick of [param stack] (fc_player_stack.gd): spawn protection, the held seats' windows and spectators.
+    #[func]
+    fn player_stack(&self, stack: Gd<Object>, game: Gd<Object>, tick: Variant) {
+        crate::calls::hit("GSSimFcSystems.player_stack");
+        player_stack(&mut stack.clone(), &game, &tick);
+    }
+
     /// Reads the living players of [param horde]'s game into its `_living`; false while their rows are not of this tick.
     #[func]
     fn note_living(&self, horde: Gd<Object>) -> bool {

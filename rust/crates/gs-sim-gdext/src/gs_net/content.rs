@@ -305,11 +305,11 @@ impl GSSimProfileSet {
     fn default_roots() -> PackedStringArray {
         defaults()
     }
-    #[func(gd_self)]
+    #[func(gd_self, rename = stock_list_ids)]
     fn list_ids(this: Gd<Self>) -> PackedStringArray {
         listing(&mut this.upcast())
     }
-    #[func(gd_self)]
+    #[func(gd_self, rename = stock_has_id)]
     fn has_id(this: Gd<Self>, id: GString) -> bool {
         let mut set = this.upcast::<Object>();
         let ok = if SET.own(&set) & 4 != 0 {
@@ -338,7 +338,7 @@ impl GSSimProfileSet {
         let _entered = crate::stock::entered(&this, "is_removed");
         removed(&mut this.upcast(), &id)
     }
-    #[func(gd_self)]
+    #[func(gd_self, rename = stock_clear_cache)]
     fn clear_cache(this: Gd<Self>) {
         this.upcast::<Object>()
             .get("_cache")
