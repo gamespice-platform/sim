@@ -359,7 +359,7 @@ fn turn(timer: &mut Obj, mut sample: Obj) {
         set(timer, "_pause_ticks", pause);
         if let Some(style) = obj(timer, "style") {
             let limit = num(&style, "maximum_pause");
-            if limit > 0. && pause as f64 / whole(timer, "tick_rate") as f64 > limit {
+            if limit > 0. && pause as f64 * (1. / whole(timer, "tick_rate") as f64) > limit {
                 stop(timer, "pause_expired");
             }
         }

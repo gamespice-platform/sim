@@ -164,7 +164,7 @@ impl Cells {
             values.push(&value);
             colours.push(ink);
         };
-        let reference = number(view, "comparison_total") as f64;
+        let reference = crate::game_frame::float(&view.get("comparison_total"));
         if flag(view, "show_comparison") {
             add(
                 view.get("comparison_name").to(),

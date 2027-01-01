@@ -53,6 +53,10 @@ fn number(value: i64) -> String {
     }
     out
 }
+/// A count from a catalogue, an account or the wire: JSON hands whole numbers over as floats.
+fn whole(value: &Variant) -> i64 {
+    crate::game_frame::float(value) as i64
+}
 fn record(table: &Obj, key: &str, id: &Variant) -> VarDictionary {
     dict(table, key)
         .get(id)
@@ -112,7 +116,7 @@ fn at_gate(game: &mut Obj, key: &Variant, gate: &Obj) -> VarDictionary {
     let route = gate.get("route_id").to::<StringName>();
     let doc = record(game, "documents", &route.to_variant());
     let title = name(&doc, &route.to_string());
-    let level = doc.get("level").map_or(1, |v| v.to::<i64>());
+    let level = doc.get("level").map_or(1, |v| whole(&v));
     if !stand_in::unlocked(game, key, &route) {
         return offer(
             "",
@@ -231,7 +235,7 @@ fn choose(
     } else {
         name(&doc, &id.to_string())
     };
-    let price = doc.get("price").map_or(0, |v| v.to::<i64>());
+    let price = doc.get("price").map_or(0, |v| whole(&v));
     let mut choice = if parked.is_some() {
         offer("get_in", &format!("E  Get in your {label}"))
     } else if owns(&id) {
@@ -268,7 +272,7 @@ pub(super) fn account(game: &mut Obj, key: &Variant, at: Vector3) -> VarDictiona
         return game.call("use_choice", vslice![*key, owner, money, at]).to();
     }
     let trucks = data.at("trucks").to::<AnyArray>();
-    choose(game, key, at, data.at("money").to(), |id| {
+    choose(game, key, at, whole(&data.at("money")), |id| {
         trucks.contains(&id.to_string().to_variant())
     })
 }
@@ -293,7 +297,7 @@ pub(super) fn client(host: &mut Obj) -> VarDictionary {
     let view = obj(host, "bridge")
         .and_then(|b| b.get("garage_view").try_to::<VarDictionary>().ok())
         .unwrap_or_default();
-    let money = view.get("money").map_or(0, |v| v.to::<i64>());
+    let money = view.get("money").map_or(0, |v| whole(&v));
     let trucks = view
         .get("trucks")
         .and_then(|v| v.try_to::<AnyArray>().ok())
