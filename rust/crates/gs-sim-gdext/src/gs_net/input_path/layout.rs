@@ -1,8 +1,86 @@
 //! A command's layout and override checks are made once per script. A derived
 //! reader or writer keeps control of the corresponding side of the wire.
-use super::{GSSimInputRead, GSSimInputWire, GSSimNetReader, Kind, Obj};
-use godot::classes::{RefCounted, Script};
+use std::cell::Cell;
+
+use super::{GSSimInputRead, GSSimInputWire, GSSimNetReader, GSSimNetWriter, Kind, Obj};
+use godot::classes::{RandomNumberGenerator, RefCounted, Script};
 use godot::prelude::*;
+use gs_sim_snapshot::Writer;
+
+thread_local! {
+    static PROVING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether a writer is being compared with its script's `_write` now.
+pub(super) fn proving() -> bool {
+    PROVING.get()
+}
+
+/// The command's own properties [param names] sets, or sets a member of.
+pub(super) fn heads(names: &PackedStringArray) -> Vec<StringName> {
+    let mut heads = Vec::new();
+    for name in names.as_slice().iter().filter(|n| !n.is_empty()) {
+        let name = name.to_string();
+        let head = StringName::from(name.split(':').next().unwrap_or_default());
+        if !heads.contains(&head) {
+            heads.push(head);
+        }
+    }
+    heads
+}
+
+/// A script with a `_write` of its own is written by its layout only where both give the same bits, over [param input]
+/// and over commands read from random bytes: a `_write` may clamp or skip what a layout cannot say.
+fn proves(
+    input: &Obj,
+    script: &Gd<Script>,
+    reader: &Gd<GSSimInputRead>,
+    writer: &Gd<GSSimInputWire>,
+) -> bool {
+    // An override's `super` comes back here; the command it is proving is not proved inside itself.
+    if PROVING.replace(true) {
+        return false;
+    }
+    let same = compare(input, script, reader, writer).is_some();
+    PROVING.set(false);
+    same
+}
+
+fn compare(
+    input: &Obj,
+    script: &Gd<Script>,
+    reader: &Gd<GSSimInputRead>,
+    writer: &Gd<GSSimInputWire>,
+) -> Option<()> {
+    let made = super::script(super::WRITER)?;
+    let mut random = RandomNumberGenerator::new_gd();
+    random.set_seed(2);
+    for sample in 0..17 {
+        let mut command = if sample == 0 {
+            input.clone()
+        } else {
+            let command = super::object(&script.clone().upcast::<Object>().call("new", &[]))?;
+            let bytes: Vec<u8> = (0..96).map(|_| (random.randi() & 0xff) as u8).collect();
+            reader
+                .bind()
+                .read_into(&PackedByteArray::from(bytes.as_slice()), command.clone());
+            command
+        };
+        let mut native = Writer::new();
+        if !writer.bind().write_into(&mut command, &mut native) {
+            return None;
+        }
+        let own = super::object(&made.clone().call("new", &[]))?
+            .try_cast::<GSSimNetWriter>()
+            .ok()?;
+        command.call("_write", &[own.to_variant()]);
+        let own = own.bind();
+        if own.bits.bit_pos != native.bit_pos || own.bits.bytes != native.bytes {
+            return None;
+        }
+    }
+    Some(())
+}
 fn declared(script: &Gd<Script>, name: &str) -> usize {
     script
         .clone()
@@ -75,15 +153,18 @@ pub(super) fn describe(input: &Obj, script: &Gd<Script>, mut report: Option<&mut
     while let Some(base) = owner.get_base_script() {
         owner = base
     }
-    let writer = if writes && (by_row || !custom(script, &owner, &["_write"])) {
-        let writer = GSSimInputWire::new_gd();
-        writer
-            .bind()
-            .configure(layout, names, script.to_variant(), by_row)
-            .then_some(writer.clone())
-    } else {
-        None
-    };
+    let heads = heads(&names);
+    let candidate = GSSimInputWire::new_gd();
+    let plain = candidate
+        .bind()
+        .configure(layout, names, script.to_variant(), by_row)
+        .then_some(candidate.clone());
+    let writer = plain.clone().filter(|writer| {
+        writes
+            && (by_row
+                || !custom(script, &owner, &["_write"])
+                || proves(input, script, &reader, writer))
+    });
     if let Some(report) = report {
         report.set("_reader", &reader.to_variant());
         report.set("_writer", &writer.to_variant());
@@ -91,6 +172,8 @@ pub(super) fn describe(input: &Obj, script: &Gd<Script>, mut report: Option<&mut
     Kind {
         reader: Some(reader),
         writer,
+        plain,
+        heads,
     }
 }
 fn writer(owner: &Obj) -> Option<Gd<GSSimInputWire>> {

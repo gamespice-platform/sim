@@ -131,8 +131,15 @@ impl GSSimInputRead {
 
     /// `GSNetInput.read` of one command, tick in full, into [param input]. True when it was whole.
     #[func]
-    pub(crate) fn read_one(&self, bytes: PackedByteArray, mut input: Gd<Object>) -> bool {
+    pub(crate) fn read_one(&self, bytes: PackedByteArray, input: Gd<Object>) -> bool {
         crate::calls::hit("GSSimInputRead.read_one");
+        self.read_into(&bytes, input)
+    }
+}
+
+impl GSSimInputRead {
+    /// [`GSSimInputRead::read_one`], uncounted.
+    pub(crate) fn read_into(&self, bytes: &PackedByteArray, mut input: Gd<Object>) -> bool {
         let command = self.command.borrow();
         let mut r = Reader::at(bytes.as_slice(), 0, -1);
         let tick = r.read_bits(32);

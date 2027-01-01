@@ -40,6 +40,10 @@ fn script(path: &str) -> Option<Obj> {
 struct Kind {
     reader: Option<Gd<GSSimInputRead>>,
     writer: Option<Gd<GSSimInputWire>>,
+    /// The layout's writer whatever the script overrides: what an override's `super._write` runs.
+    plain: Option<Gd<GSSimInputWire>>,
+    /// The command's own properties the layout sets, or sets a member of.
+    heads: Vec<StringName>,
 }
 
 /// The command scripts met so far, each asked about once.
@@ -69,21 +73,32 @@ impl Kinds {
         if let Some((layout, names)) = crate::fc_command::layout(input) {
             let reader = GSSimInputRead::new_gd();
             let writer = GSSimInputWire::new_gd();
+            let heads = layout::heads(&names);
             let reader = reader
                 .bind()
                 .configure(layout.clone(), names.clone())
                 .then_some(reader.clone());
-            let writer = ((crate::fc_command::packs(input) || INPUT.own(input) & WRITE_BODY == 0)
-                && writer
-                    .bind()
-                    .configure(layout, names, own.to_variant(), false))
-            .then_some(writer.clone());
-            let kind = Kind { reader, writer };
+            let plain = writer
+                .bind()
+                .configure(layout, names, own.to_variant(), false)
+                .then_some(writer.clone());
+            let writer = (crate::fc_command::packs(input) || INPUT.own(input) & WRITE_BODY == 0)
+                .then(|| plain.clone())
+                .flatten();
+            let kind = Kind {
+                reader,
+                writer,
+                plain,
+                heads,
+            };
             self.known.borrow_mut().insert(id, kind.clone());
             return kind;
         }
         let kind = layout::describe(input, &own, None);
-        self.known.borrow_mut().insert(id, kind.clone());
+        // What is met while a writer is being proved has no writer yet.
+        if !layout::proving() {
+            self.known.borrow_mut().insert(id, kind.clone());
+        }
         kind
     }
 
@@ -99,22 +114,31 @@ impl Kinds {
     }
 
     fn write_body(&self, input: &mut Obj, writer: &mut Gd<GSSimNetWriter>) {
-        if let Some(native) = self.of(input).writer {
-            let mut body = Writer::new();
-            if native.bind().write_into(input, &mut body) {
-                writer
-                    .bind_mut()
-                    .bits
-                    .write_run(&body.bytes, 0, body.bit_pos as i64);
-                return;
-            }
+        let kind = self.of(input);
+        let scripted = INPUT.own(input) & WRITE_BODY != 0;
+        let native = kind.writer.or(if scripted { None } else { kind.plain });
+        if let Some(native) = native
+            && write_by(&native, input, writer)
+        {
+            return;
         }
-        if INPUT.own(input) & WRITE_BODY != 0 {
+        if scripted {
             input.call("_write", &[writer.to_variant()]);
         } else {
             godot_error!("GSNetInput requires a layout or a custom writer");
             writer.bind_mut().bits.overflowed = true;
         }
+    }
+
+    /// The default `_write`, reached by name or by an override's `super`: the layout, never the script again.
+    fn write_layout(&self, input: &mut Obj, writer: &mut Gd<GSSimNetWriter>) {
+        if let Some(native) = self.of(input).plain
+            && write_by(&native, input, writer)
+        {
+            return;
+        }
+        godot_error!("GSNetInput requires a layout or a custom writer");
+        writer.bind_mut().bits.overflowed = true;
     }
 
     fn read_body(&self, input: &mut Obj, reader: &mut Gd<GSSimNetReader>) {
@@ -259,6 +283,18 @@ impl Kinds {
     }
 }
 
+fn write_by(native: &Gd<GSSimInputWire>, input: &mut Obj, writer: &mut Gd<GSSimNetWriter>) -> bool {
+    let mut body = Writer::new();
+    if !native.bind().write_into(input, &mut body) {
+        return false;
+    }
+    writer
+        .bind_mut()
+        .bits
+        .write_run(&body.bytes, 0, body.bit_pos as i64);
+    true
+}
+
 static INPUT: Stock = Stock::new(
     "gs_net_input.gd",
     &[
@@ -353,7 +389,8 @@ fn fresh(input: &Obj) -> Option<Obj> {
     object(&input.get_script()?.call("new", &[]))
 }
 
-fn through(kinds: &Kinds, input: &mut Obj, target: &mut Obj) -> Option<()> {
+/// `input` as `GSNetInput.write` writes it.
+fn written(kinds: &Kinds, input: &mut Obj) -> Option<PackedByteArray> {
     let mut writer = kinds.script_writer()?.try_cast::<GSSimNetWriter>().ok()?;
     let hooks = INPUT.own(input);
     if hooks & WRITE != 0 {
@@ -361,7 +398,12 @@ fn through(kinds: &Kinds, input: &mut Obj, target: &mut Obj) -> Option<()> {
     } else {
         kinds.write_one(input, &mut writer);
     }
-    let bytes = PackedByteArray::from(writer.bind().bits.bytes.as_slice());
+    Some(PackedByteArray::from(writer.bind().bits.bytes.as_slice()))
+}
+
+fn through(kinds: &Kinds, input: &mut Obj, target: &mut Obj) -> Option<()> {
+    let hooks = INPUT.own(input);
+    let bytes = written(kinds, input)?;
     let mut reader = kinds
         .script_reader(&bytes)?
         .try_cast::<GSSimNetReader>()
@@ -393,6 +435,20 @@ pub(crate) fn round_trip(input: &mut Obj) {
                 return;
             }
         }
+        // By a layout it is read into a new command, as the server reads it; the members held are the caller's.
+        if kind.reader.is_some()
+            && let Some(mut target) = fresh(input)
+        {
+            if through(kinds, input, &mut target).is_some() {
+                for name in ["tick", "delta"] {
+                    input.set(name, &target.get(name));
+                }
+                for head in &kind.heads {
+                    input.set(head, &target.get(head));
+                }
+            }
+            return;
+        }
         let mut target = input.clone();
         let _ = through(kinds, input, &mut target);
     });
@@ -405,7 +461,13 @@ pub(crate) fn neutralised(input: &mut Obj, tick: i64) -> Option<Obj> {
     let mut new = fresh(input)?;
     KINDS.with(|kinds| {
         if !kinds.copy(input, &new) {
-            through(kinds, input, &mut new)?;
+            match kinds.of(input).reader {
+                Some(reader) if INPUT.own(input) & READ == 0 => {
+                    let bytes = written(kinds, input)?;
+                    reader.bind().read_one(bytes, new.clone());
+                }
+                _ => through(kinds, input, &mut new)?,
+            }
         }
         Some(())
     })?;
@@ -448,7 +510,7 @@ impl GSSimNetInput {
 
     #[func(gd_self)]
     fn write_body(this: Gd<Self>, mut writer: Gd<GSSimNetWriter>) {
-        KINDS.with(|k| k.write_body(&mut this.upcast(), &mut writer));
+        KINDS.with(|k| k.write_layout(&mut this.upcast(), &mut writer));
     }
 
     #[func(gd_self)]

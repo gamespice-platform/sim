@@ -641,6 +641,9 @@ fn send_now(
     let sent_to = if ranks {
         send_ledger(manager, core, phase, period, context)
     } else {
+        // A peer's first entity registered during this tick is found as its observer but is
+        // not in `identities`: frozen here too, or a worker reads its live position.
+        let late = freeze_late_observers(manager);
         let sent = if MANAGER.own(manager) & OWN_RANKED == 0
             && let (Ok(core), Some(probe)) = (
                 core.try_to::<Gd<Object>>(),
@@ -677,6 +680,7 @@ fn send_now(
         let thaw_at = usec();
         net_interest::strategy::index(&mut interest, &empty_like(identities));
         freeze(identities, false);
+        freeze(&late.to_variant(), false);
         add(manager, "_ph_thaw_usec", usec() - thaw_at);
         sent
     };
@@ -823,6 +827,23 @@ fn freeze(identities: &Variant, on: bool) {
             identity.set("_position_frozen", &true.to_variant());
         }
     }
+}
+
+/// Freezes each peer's observer that [`freeze`] did not reach, and answers them.
+fn freeze_late_observers(manager: &Gd<Object>) -> VarArray {
+    let peers = manager.get("_peers");
+    let mut late = VarArray::new();
+    for i in 0..len(&peers) {
+        let found = net_tables::observer(manager, &at(&peers, i));
+        let frozen = found
+            .try_to::<Gd<Object>>()
+            .map_or(true, |observer| flag(&observer, "_position_frozen"));
+        if !frozen {
+            late.push(&found);
+        }
+    }
+    freeze(&late.to_variant(), true);
+    late
 }
 
 #[godot_api]
