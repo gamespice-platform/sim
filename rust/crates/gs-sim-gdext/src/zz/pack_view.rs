@@ -234,16 +234,9 @@ impl GSSimPackView {
         });
     }
 
-    /// Draws one frame outside the crowd, as a killcam does.
-    #[func]
-    fn present(&mut self, delta: f64, anim: i64) {
-        crate::calls::hit("GSSimPackView.present");
-        self.draw(delta, anim);
-    }
-
     /// A hit it shows.
     #[func]
-    fn flinch(&mut self) {
+    pub(super) fn flinch(&mut self) {
         crate::calls::hit("GSSimPackView.flinch");
         match self.rig.as_ref().map(|rig| rig.style) {
             Some(Style::Mutant) => {

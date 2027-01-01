@@ -612,6 +612,11 @@ impl GSSimZzPackBrain {
     }
 }
 
+/// What a hit leaves in a pack special's own mind; nothing for any other brain.
+pub(crate) fn hurt(brain: &Gd<Object>, amount: f64, by: &StringName) {
+    super::mutants::hurt(brain, amount, by);
+}
+
 pub(crate) fn stagger_stock(
     brain: &mut Gd<Object>,
     direction: Vector3,

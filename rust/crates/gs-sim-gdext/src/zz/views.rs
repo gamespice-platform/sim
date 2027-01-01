@@ -165,12 +165,53 @@ fn codes_of(rows: &[Row], lod: &mut Gd<Object>, camera: Option<&Gd<Camera3D>>) -
     (codes, every)
 }
 
-/// The native half a pack's view keeps in `native_pose`; None for the game's own view, or a pack that draws in script.
+static PRESENT: Stock = Stock::new("zz_zombie_view.gd", &["present"]);
+
+/// The native half a pack's view keeps in `native_pose`, whoever asks for its frames.
+fn native_pose(view: &Gd<Node3D>) -> Option<Gd<GSSimPackView>> {
+    view.get("native_pose").try_to::<Gd<GSSimPackView>>().ok()
+}
+
+/// [`native_pose`] for the crowd; None for the game's own view, or a class that draws in its own `present`.
 fn pose_of(view: &Gd<Node3D>, core: Option<&Gd<GSSimZombieView>>) -> Option<Gd<GSSimPackView>> {
-    if core.is_some() {
+    if core.is_some() || PRESENT.own(view) != 0 {
         return None;
     }
-    view.get("native_pose").try_to::<Gd<GSSimPackView>>().ok()
+    native_pose(view)
+}
+
+/// One frame of a view outside the crowd, as the game's `present` draws it; the view's script is not asked.
+fn draw_stock(view: &Gd<Node3D>, delta: f64, anim: i64, flags: i64) {
+    if let Some(mut pose) = native_pose(view) {
+        pose.bind_mut().draw(delta, anim);
+    } else if let Ok(core) = view.get("_core").try_to::<Gd<GSSimZombieView>>() {
+        let every = view
+            .get("lod")
+            .try_to::<Gd<Object>>()
+            .map_or(1, |lod| lod.get("offscreen_every").try_to().unwrap_or(1));
+        present_one(&core, delta, anim, flags, int(view, "lod_code"), every);
+    }
+}
+
+/// [`draw_stock`] for a killcam's ghost; false for a class that draws in its own `present`.
+pub(crate) fn draw_ghost(view: &Gd<Object>, delta: f64, anim: i64, flags: i64) -> bool {
+    let Ok(view) = view.clone().try_cast::<Node3D>() else {
+        return false;
+    };
+    if !PRESENT.extends(&view) || PRESENT.own(&view) != 0 {
+        return false;
+    }
+    draw_stock(&view, delta, anim, flags);
+    true
+}
+
+/// A flinch as the game's `flinch` shows it; the view's script is not asked.
+fn flinch_stock(view: &Gd<Node3D>, side: f64, head: bool, region: i64) {
+    if let Some(mut pose) = native_pose(view) {
+        pose.bind_mut().flinch();
+    } else if let Ok(mut core) = view.get("_core").try_to::<Gd<GSSimZombieView>>() {
+        core.bind_mut().flinch(side, head, region);
+    }
 }
 
 fn draw(
@@ -336,10 +377,8 @@ fn flinch(view: &mut Gd<Node3D>, code: i64, health: i64, stock: bool) {
         };
         (side, health & 2 != 0, 2)
     };
-    if VIEW.own(view) & 2 == 0
-        && let Ok(mut core) = view.get("_core").try_to::<Gd<GSSimZombieView>>()
-    {
-        core.bind_mut().flinch(side, head, region);
+    if VIEW.extends(view) && VIEW.own(view) & 2 == 0 {
+        flinch_stock(view, side, head, region);
     } else {
         view.call("flinch", vslice![side, head, region]);
     }
@@ -359,6 +398,18 @@ impl GSSimZombieViews {
     #[func]
     fn flinch_from(mut view: Gd<Node3D>, code: i64, health: i64) {
         flinch(&mut view, code, health, true)
+    }
+
+    /// The game's `flinch`: a pack view's own pose shows the hit, else the zombie's.
+    #[func]
+    fn flinch_view(view: Gd<Node3D>, side: f64, head: bool, region: i64) {
+        flinch_stock(&view, side, head, region);
+    }
+
+    /// The game's `present`: one frame of a view outside the crowd.
+    #[func]
+    fn present_view(view: Gd<Node3D>, delta: f64, anim: i64, flags: i64) {
+        draw_stock(&view, delta, anim, flags);
     }
 
     #[constant]

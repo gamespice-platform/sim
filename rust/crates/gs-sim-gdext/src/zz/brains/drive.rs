@@ -71,12 +71,12 @@ fn ability(z: &Z, act: Option<mutants::Act>, delta: f64, pressed: i64) -> bool {
     if brains_special::holding(z, act, delta) {
         return true;
     }
-    if let Some(act) = act {
-        return mutants::driven_ability(z, act, delta, pressed);
+    if own & 2 != 0 {
+        return z
+            .call("_driven_special", vslice![delta, pressed])
+            .booleanize();
     }
-    own & 2 != 0
-        && z.call("_driven_special", vslice![delta, pressed])
-            .booleanize()
+    act.is_some_and(|act| mutants::driven_ability(z, act, delta, pressed))
 }
 
 fn step(z: &Z, delta: f64) {

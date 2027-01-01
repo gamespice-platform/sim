@@ -207,23 +207,7 @@ fn film(killcam: &Obj, mut camera: Gd<Camera3D>, eye: Transform3D, mode: i64) {
 fn present_ghost(view: &mut Obj, delta: f64, anim: i64, flags: i64) {
     #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
     {
-        static VIEW: crate::stock::Stock =
-            crate::stock::Stock::new("zz_zombie_view.gd", &["present"]);
-        if VIEW.extends(view)
-            && VIEW.own(view) == 0
-            && let Ok(core) = view
-                .get("_core")
-                .try_to::<Gd<crate::zz::view::GSSimZombieView>>()
-        {
-            let every = obj(view, "lod").map_or(1, |lod| lod.get("offscreen_every").to());
-            crate::zz::view::present_one(
-                &core,
-                delta,
-                anim,
-                flags,
-                view.get("lod_code").to(),
-                every,
-            );
+        if crate::zz::views::draw_ghost(view, delta, anim, flags) {
             return;
         }
     }

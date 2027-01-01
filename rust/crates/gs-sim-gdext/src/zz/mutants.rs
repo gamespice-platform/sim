@@ -234,9 +234,41 @@ fn driven(s: &Special, act: Act, delta: f64, pressed: i64) -> bool {
     }
 }
 
+/// What a hit leaves in the special's mind, after the shared brain has dealt with it: whom the brute is angry at, who
+/// shot the riot zombie, whom the sleeper blames, and what breaks off the oil monster's meal.
+pub(super) fn hurt(brain: &Gd<Object>, amount: f64, by: &StringName) {
+    let Some(act) = Act::of(brain) else {
+        return;
+    };
+    if !matches!(
+        act,
+        Act::Brute | Act::Riot | Act::Sleeper | Act::OilMonster
+    ) {
+        return;
+    }
+    with(brain, (), |z| {
+        on(z, |s| match act {
+            Act::Brute if !by.is_empty() => s.add(&s.m.grudge, by, amount),
+            Act::Riot if !by.is_empty() => {
+                z.put(&s.m.shooter, by.clone());
+                z.put(&s.m.shot_at, z.now());
+            }
+            Act::Sleeper if z.state() == "sitting" || z.state() == "rising" => {
+                s.add(&s.m.blame, by, 1000.0);
+                z.put(&s.m.meter, z.tune("startle_seconds", 3.0));
+            }
+            Act::OilMonster if z.state() == "eat" => {
+                z.put(&s.m.eat_taken, z.get::<f64>(&s.m.eat_taken) + amount);
+            }
+            _ => {}
+        });
+    });
+}
+
 #[godot_api(secondary)]
 impl GSSimZzBrains {
-    /// The special's move for the player who holds it; true while the move owns the body.
+    /// The special's move for the player who holds it; true while the move owns the body. The game's own
+    /// `_driven_special` is this, for a class that overrides it and calls super.
     #[func]
     fn mutant_driven(&self, brain: Gd<Object>, delta: f64, pressed: i64) -> bool {
         crate::calls::hit("GSSimZzBrains.mutant_driven");
@@ -266,6 +298,16 @@ pub(super) fn launch_to(from: Vector3, to: Vector3, speed: f64, gravity: f64) ->
 }
 
 impl Special<'_> {
+    /// Adds `amount` to what the brain's dictionary `name` holds for `id`.
+    fn add(&self, name: &StringName, id: &StringName, amount: f64) {
+        let mut held: VarDictionary = self.z.get(name);
+        let before = held
+            .get(id)
+            .and_then(|value| value.try_to_relaxed::<f64>().ok())
+            .unwrap_or(0.0);
+        held.set(id, before + amount);
+    }
+
     pub(super) fn cooled(&self) -> bool {
         self.z.now() >= self.z.get::<f64>(&self.m.cooldown_until)
     }

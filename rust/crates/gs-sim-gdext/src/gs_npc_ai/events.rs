@@ -87,6 +87,16 @@ fn damaged_ai(brain: &mut Obj, amount: f64, by: &StringName) {
     if AI.own(brain) & 4 != 0 {
         brain.call("_npc_damaged", vslice![amount, *by]);
     }
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "survivors",
+        feature = "crowd",
+        feature = "threat",
+        feature = "brain"
+    ))]
+    crate::zz::pack_brain::hurt(brain, amount, by);
 }
 
 pub(crate) fn damaged(brain: &mut Obj, amount: f64, by: &StringName) {
