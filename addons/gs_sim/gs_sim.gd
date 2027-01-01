@@ -422,6 +422,7 @@ const MODULES := {
 
 
 ## Whether module [param module] (a key of [constant MODULES]) is loaded.
+# hot-script: rules runs once at load or setup: class check, callers keep their instance. Per-tick work here: WRITE IT IN RUST.
 static func has(module: StringName) -> bool:
 	var cls: StringName = MODULES.get(module, &"")
 	return cls != &"" and ClassDB.class_exists(cls)
