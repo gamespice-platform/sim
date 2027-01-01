@@ -2,7 +2,6 @@
 //! specials (`brains_special`). What a pack's brain overrides is still called on its script.
 
 pub(crate) mod drive;
-use crate::any_dict::AnyPush as _;
 use std::sync::atomic::Ordering;
 
 use godot::prelude::*;
@@ -854,12 +853,14 @@ impl<'a> Z<'a> {
             self.b.clone().call(&self.k.note_unstick, vslice![what]);
             return;
         }
-        let mut log = self.b.get("unstick_log").to::<godot::builtin::AnyArray>();
+        // A packed array is read as a copy, so it is set back.
+        let mut log = self.b.get("unstick_log").to::<PackedStringArray>();
         let at = self.here().snapped(Vector3::ONE * 0.1);
-        log.push(&format!("{:.1} {what} at {at}", self.now()).to_variant());
+        log.push(format!("{:.1} {what} at {at}", self.now()).as_str());
         if log.len() > 6 {
-            log.pop_front();
+            log.remove(0);
         }
+        self.b.clone().set("unstick_log", &log.to_variant());
     }
 
     /// `ZzUnstick.nudge` on its body.

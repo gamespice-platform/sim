@@ -199,9 +199,10 @@ fn fallen(horde: &mut Obj, npc: &Obj) {
         );
     }
     let mut places = horde.get("fallen_from").to::<AnyArray>();
-    let mut reasons = horde.get("fallen_how").to::<AnyArray>();
+    // A packed array is read as a copy, so it is set back.
+    let mut reasons = horde.get("fallen_how").to::<PackedStringArray>();
     places.push(&from.to_variant());
-    reasons.push(&how.to_variant());
+    reasons.push(how.as_str());
     let fallen_count = (int(horde, "fallen_count") + 1).to_variant();
     horde.set(
         "fallen_count",
@@ -209,8 +210,11 @@ fn fallen(horde: &mut Obj, npc: &Obj) {
     );
     if places.len() > 16 {
         places.pop_front();
-        reasons.pop_front();
+        if !reasons.is_empty() {
+            reasons.remove(0);
+        }
     }
+    horde.set("fallen_how", &reasons.to_variant());
 }
 
 fn despawn(watch: &Obj, id: i64, verdict: &Obj) {
