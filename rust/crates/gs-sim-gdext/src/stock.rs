@@ -101,7 +101,7 @@ impl Stock {
             return 0;
         }
         match ENTERED.get() {
-            Some((id, hook)) if id == of.upcast_ref().instance_id().to_i64() => self
+            Some((id, hook)) if id == of.instance_id().to_i64() => self
                 .hooks
                 .iter()
                 .position(|name| *name == hook)

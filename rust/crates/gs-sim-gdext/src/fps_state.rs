@@ -11,7 +11,7 @@ thread_local! {
 }
 
 /// [param state]'s [param name] as its getter answers: from the row of a [GSFpsState], or the property of any other state.
-pub(crate) fn get(state: &Gd<Object>, name: &str) -> Variant {
+pub(crate) fn get(state: &Object, name: &str) -> Variant {
     if let Ok(row) = ROW.with(|row| state.get(row)).try_to::<PackedFloat64Array>()
         && let Some(value) = column(row.as_slice(), name)
     {
@@ -21,12 +21,12 @@ pub(crate) fn get(state: &Gd<Object>, name: &str) -> Variant {
 }
 
 /// [method get] as a [param T]; `None` when it is of another type.
-pub(crate) fn field<T: FromGodot>(state: &Gd<Object>, name: &str) -> Option<T> {
+pub(crate) fn field<T: FromGodot>(state: &Object, name: &str) -> Option<T> {
     get(state, name).try_to_relaxed().ok()
 }
 
 /// [method get] as a [param T]; the default when it is of another type.
-pub(crate) fn value<T: FromGodot + Default>(state: &Gd<Object>, name: &str) -> T {
+pub(crate) fn value<T: FromGodot + Default>(state: &Object, name: &str) -> T {
     field(state, name).unwrap_or_default()
 }
 
