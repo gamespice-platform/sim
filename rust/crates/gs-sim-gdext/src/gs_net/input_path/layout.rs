@@ -163,7 +163,7 @@ pub(super) fn describe(input: &Obj, script: &Gd<Script>, mut report: Option<&mut
         writes
             && (by_row
                 || !custom(script, &owner, &["_write"])
-                || proves(input, script, &reader, writer))
+                || proves(&input, script, &reader, writer))
     });
     if let Some(report) = report {
         report.set("_reader", &reader.to_variant());
