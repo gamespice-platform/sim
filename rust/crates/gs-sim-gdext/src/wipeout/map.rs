@@ -180,7 +180,7 @@ fn step(hands: &GSSimWipeoutHands, game: &mut Obj) {
     advance(&mut io, num(game, "_tick"), &bodies.to_variant());
 }
 
-fn uses(hands: &mut GSSimWipeoutHands, game: &Obj) {
+fn uses(hands: &mut Gd<GSSimWipeoutHands>, game: &Obj) {
     let Some(mut io) = map(game) else {
         return;
     };
@@ -197,7 +197,7 @@ fn uses(hands: &mut GSSimWipeoutHands, game: &Obj) {
         return;
     };
     let members = game.get("players").to::<VarDictionary>().values_array();
-    let presses = hands.uses(members.clone().upcast_any_array(), Some(space), 2.6);
+    let presses = hands.bind_mut().uses(members.clone().upcast_any_array(), Some(space), 2.6);
     let Some(mut clock) = child(&io, "world").and_then(|world| child(&world, "io")) else {
         return;
     };
@@ -508,9 +508,10 @@ impl GSSimWipeoutHands {
     pub(super) fn map_step(&self, mut game: Obj) {
         step(self, &mut game);
     }
-    #[func]
-    pub(super) fn map_use(&mut self, game: Obj) {
-        uses(self, &game);
+    /// Takes the handle, not `&mut self`: what a use sets off calls back into this object (`_fell` asks `protect`).
+    #[func(gd_self)]
+    pub(super) fn map_use(mut this: Gd<Self>, game: Obj) {
+        uses(&mut this, &game);
     }
     #[func]
     fn protect(&self, game: Obj, player: Obj) {
