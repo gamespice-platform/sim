@@ -76,6 +76,7 @@ names!(Keys {
     sounds,
     squad,
     squad_pull_interval,
+    pull,
     step_delta = "_step_delta",
     tactics,
     target_id,
@@ -135,6 +136,7 @@ static BRAIN: Stock = Stock::new(
 static SCHED: Stock = Stock::new("gs_npc_ai_scheduler.gd", &["admit", "finish"]);
 pub(super) static WALKER: Stock = Stock::new("gs_npc_ai_tree_walker.gd", &["tick", "release"]);
 static MACHINE: Stock = Stock::new("gs_npc_ai_machine.gd", &["tick"]);
+static SQUAD_PULL: Stock = Stock::new("gs_npc_ai_squad.gd", &["pull"]);
 static NPCS: Stock = Stock::new("gs_npc_instance.gd", &["health_fraction"]);
 
 const SEE_ENEMY: i64 = 1;
@@ -528,7 +530,14 @@ fn sense_with(k: &Keys, b: &Gd<Object>) {
         if every <= 0.0 || now - read::<f64>(b, &k.pulled_at) >= every {
             write(&mut me, &k.pulled_at, now);
             let since: i64 = read(b, &k.report_seq);
-            let upto = GSSimNpcAiSquad::pull(radio.clone(), Some(b.clone()), since);
+            let upto = if SQUAD_PULL.own(squad) != 0 {
+                let said = squad
+                    .clone()
+                    .call(&k.pull, &[b.to_variant(), since.to_variant()]);
+                said.try_to::<i64>().unwrap_or(since)
+            } else {
+                GSSimNpcAiSquad::pull(radio.clone(), Some(b.clone()), since)
+            };
             write(&mut me, &k.report_seq, upto);
         }
     }

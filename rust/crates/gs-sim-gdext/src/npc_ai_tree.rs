@@ -334,6 +334,15 @@ impl GSSimNpcAiTree {
         crate::calls::hit("GSSimNpcAiTree.step");
         let plan = alone(node, kind);
         plan.pull();
+        // A composite forgets its running child before it runs the children, as the walk here does: a child that
+        // aborts it from inside its own tick must not be aborted back through it.
+        let own = &plan.bound[0];
+        let resumes = matches!(plan.tree.nodes[0].kind, Kind::Selector | Kind::Sequence)
+            || own.rule == Some(Rule::RandomSelector);
+        if resumes {
+            let mut node = own.node.clone();
+            node.set(&plan.names.running_child, &(-1_i64).to_variant());
+        }
         let walk = Walk {
             plan: &plan,
             ctx,
