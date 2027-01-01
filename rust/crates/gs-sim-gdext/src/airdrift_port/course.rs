@@ -46,7 +46,7 @@ fn zones(k: &Keys, course: &mut Obj, count: usize) -> Option<Gd<GSSimCourseZones
 
 /// Whether a goal or a zone of the course is a script's own.
 fn asks_script(k: &Keys, course: &Obj) -> bool {
-    read::<Callable>(course, &k.goal_fn).is_valid()
+    course.get(&k.goal_fn).try_to::<Callable>().is_ok_and(|c| c.is_valid())
         || !read_array(course, &k._own_goals).is_empty()
         || !read_array(course, &k._own_pits).is_empty()
 }

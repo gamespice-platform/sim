@@ -607,7 +607,7 @@ impl GSSimMapPropBatch {
         collect(node, xf, &mut collected);
         collected
             .into_iter()
-            .map(|part| vdict! {"mi":part.mi,"xf":part.xf}.to_variant())
+            .map(|part| vdict! {"mi":&part.mi,"xf":part.xf}.to_variant())
             .collect()
     }
 

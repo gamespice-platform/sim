@@ -74,11 +74,11 @@ fn box_at(
     if style.get_border_color() != edge {
         style.set_border_color(edge);
     }
-    if style.get_border_width(godot::global::Side::LEFT) != border {
+    if style.get_border_width(godot::builtin::Side::LEFT) != border {
         style.set_border_width_all(border);
     }
     let radius = radius.min(rect.size.x.min(rect.size.y) * 0.5).round() as i32;
-    if style.get_corner_radius(godot::global::Corner::TOP_LEFT) != radius {
+    if style.get_corner_radius(godot::builtin::Corner::TOP_LEFT) != radius {
         style.set_corner_radius_all(radius);
     }
     view.draw_style_box(&style, rect);
@@ -123,7 +123,7 @@ impl GSSimTimerHudNode {
     /// Where a block of `block_size` is drawn.
     #[func(gd_self)]
     fn plate_origin(this: Gd<Self>, block: Vector2) -> Vector2 {
-        clock::plate_origin(&this.upcast(), block)
+        clock::plate_origin(&this.upcast::<Control>(), block)
     }
 }
 #[derive(GodotClass)]
@@ -161,6 +161,6 @@ impl GSSimTimerSplitsNode {
 
     #[func(gd_self)]
     fn block_size(this: Gd<Self>) -> Vector2 {
-        splits::layout(&mut this.upcast(), false)
+        splits::layout(&mut this.upcast::<Control>(), false)
     }
 }

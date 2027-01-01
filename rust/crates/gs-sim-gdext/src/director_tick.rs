@@ -743,7 +743,7 @@ impl GSSimNpcDirector {
     #[func]
     fn choice(director: Gd<Object>) -> i64 {
         crate::calls::hit("GSSimNpcDirector.choice");
-        asked(&director, Run::choice).unwrap_or(-1)
+        asked(&director, |run| run.choice()).unwrap_or(-1)
     }
 
     /// `GSNpcDirector._spawn_score`, for an override that calls super: one point's score, minus infinity when refused.
@@ -785,6 +785,6 @@ impl GSSimNpcDirector {
     #[func]
     fn count_threats(director: Gd<Object>) {
         crate::calls::hit("GSSimNpcDirector.count_threats");
-        asked(&director, Run::count_threats);
+        asked(&director, |run| run.count_threats());
     }
 }

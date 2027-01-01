@@ -68,7 +68,7 @@ fn on_opened(menu: &mut Obj) {
     }
     menu.set(
         "_opened_msec",
-        &Time::singleton().get_ticks_msec().to_variant(),
+        &(Time::singleton().get_ticks_msec() as i64).to_variant(),
     );
     menu.set("_lock_seen", &false.to_variant());
     menu.set("_capture_at_msec", &0i64.to_variant());

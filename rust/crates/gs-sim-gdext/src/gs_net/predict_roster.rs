@@ -380,7 +380,7 @@ impl GSSimNetPredictorHost {
         identities: AnyArray,
         tick: i64,
         delta: f64,
-        #[opt(default=Variant::nil())] input: Variant,
+        #[opt(default=crate::any_dict::Opt(Variant::nil()))] input: crate::any_dict::Opt<Variant>,
     ) {
         let host = this.upcast::<Object>();
         let (Some(native), Some(config)) =
@@ -396,7 +396,7 @@ impl GSSimNetPredictorHost {
                 layout(&host),
                 tick,
                 delta,
-                input,
+                input.0,
             );
         }
     }

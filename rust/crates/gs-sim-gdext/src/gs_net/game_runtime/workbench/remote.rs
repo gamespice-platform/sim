@@ -269,7 +269,7 @@ fn refuse(
     let mut fields = vdict! {"uid"=>uid,"peer"=>peer,"why"=>tag};
     for (key, value) in extra.iter_shared() {
         if !fields.contains_key(&key) {
-            fields.set(key, value);
+            fields.set(&key, &value);
         }
     }
     log(host, "warn", "workbench request refused", fields);
@@ -756,7 +756,7 @@ impl GSSimWorkbenchRemote {
         uid: GString,
         why: GString,
         tag: GString,
-        #[opt(default=VarDictionary::new())] extra: VarDictionary,
+        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] extra: crate::any_dict::Opt<VarDictionary>,
     ) -> Option<Obj> {
         let _entered = crate::stock::entered(&this, "_refuse");
         refuse(
@@ -765,7 +765,7 @@ impl GSSimWorkbenchRemote {
             &uid,
             &why.to_string(),
             &tag.to_string(),
-            extra,
+            extra.0,
         )
     }
     #[func(gd_self)]

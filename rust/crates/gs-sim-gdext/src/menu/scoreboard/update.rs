@@ -311,9 +311,9 @@ fn shape(
     ];
     for col in cols.iter_shared() {
         let entry = varray![
-            col.get("title").unwrap_or_else(|| "".to_variant()),
-            col.get("width").unwrap_or_else(|| 1f64.to_variant()),
-            col.get("align").unwrap_or_else(|| (-1i64).to_variant())
+            &col.get("title").unwrap_or_else(|| "".to_variant()),
+            &col.get("width").unwrap_or_else(|| 1f64.to_variant()),
+            &col.get("align").unwrap_or_else(|| (-1i64).to_variant())
         ];
         parts.push(&entry.to_variant());
     }

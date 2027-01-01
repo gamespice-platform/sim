@@ -680,12 +680,12 @@ fn rays_of(outcome: &Obj) -> (PackedVector3Array, f64) {
         if pellets.is_empty() {
             if left > 0 {
                 rays.push(origin);
-                rays.push(read(&shot, &"direction".into()));
+                rays.push(read::<Vector3>(&shot, &"direction".into()));
             }
         } else {
             for way in pellets.iter_shared().take(left) {
                 rays.push(origin);
-                rays.push(way.try_to().unwrap_or_default());
+                rays.push(way.try_to::<Vector3>().unwrap_or_default());
             }
         }
         reach = reach.max(float(&shot.get("max_range")));

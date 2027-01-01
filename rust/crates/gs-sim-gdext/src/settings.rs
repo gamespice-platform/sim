@@ -140,7 +140,7 @@ impl GSSimSettingsNode {
     fn get_string(
         this: Gd<Self>,
         key: StringName,
-        #[opt(default=GString::default())] fallback: GString,
+        #[opt(default=&GString::default())] fallback: GString,
     ) -> GString {
         let v = value(&this.clone().upcast(), &key);
         if v.is_nil() { fallback } else { v.stringify() }

@@ -534,9 +534,9 @@ impl GSSimPlaylotNet {
         armour: i64,
         attacker_id: i64,
         died: bool,
-        #[opt(default=Variant::nil())] death: Variant,
+        #[opt(default=crate::any_dict::Opt(Variant::nil()))] death: crate::any_dict::Opt<Variant>,
     ) {
-        let death = death.try_to::<Obj>().ok();
+        let death = death.0.try_to::<Obj>().ok();
         let body = wire::combat(player_id, health, armour, attacker_id, died, death);
         broadcast(&this.upcast(), 13, &body);
     }

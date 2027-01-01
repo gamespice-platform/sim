@@ -515,7 +515,7 @@ impl GSSimSpectatorHost {
         this: Gd<Self>,
         key: GString,
         at: Vector3,
-        #[opt(default=GString::new())] by: GString,
+        #[opt(default=&GString::new())] by: GString,
         #[opt(default=-1)] tick: i64,
     ) {
         let _entered = crate::stock::entered(&this, "death");

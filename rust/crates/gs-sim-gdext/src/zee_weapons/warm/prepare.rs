@@ -205,7 +205,8 @@ pub(super) fn build(warm: &mut Warm, art: Obj) {
         !warm.get("_holding").booleanize() && warm.get("_camera").try_to::<Gd<Camera3D>>().is_ok();
     let collect_items = play || warm.get("_gate_warms").booleanize();
     let mut items = VarArray::new();
-    fit.set("defer_measure", &fit.get("sight_job"));
+    let job = fit.get("sight_job");
+    fit.set("defer_measure", &job);
     hand_model::equip(&mut spare, Some(art.clone()), true);
     if collect_items {
         collect(spare.clone().cast::<Node>(), &mut items);

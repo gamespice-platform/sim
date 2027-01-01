@@ -184,7 +184,7 @@ pub(crate) fn attach(
                 if owner.is_instance_valid() && args.len() == 2 {
                     body_severed(&mut owner.clone(), &args[0].to(), &args[1].to());
                 }
-                Ok(Variant::nil())
+                Variant::nil()
             }),
         );
     } else {

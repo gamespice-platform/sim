@@ -176,7 +176,7 @@ impl GSSimPlaylotNet {
         peer_id: i64,
         session_id: i64,
         display_name: GString,
-        #[opt(default=StringName::default())] record_key: StringName,
+        #[opt(default=&StringName::default())] record_key: StringName,
     ) -> Option<Obj> {
         let _entered = crate::stock::entered(&this, "add_player");
         add(

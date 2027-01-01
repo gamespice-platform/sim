@@ -160,7 +160,7 @@ pub(super) fn admit(bridge: &mut Obj, peer: i64) {
                 bridge,
                 peer,
                 15,
-                &vdict! {"route"=>route.stringify(),"decks"=>&decks}.to_variant(),
+                &vdict! {"route"=>&route.stringify(),"decks"=>&decks}.to_variant(),
             );
         }
     }
@@ -183,7 +183,7 @@ pub(super) fn admit(bridge: &mut Obj, peer: i64) {
                 bridge,
                 peer,
                 7,
-                &vdict! {"net_id"=>id,"kind"=>"boulder","radius"=>&config.get("boulder_radius")}
+                &vdict! {"net_id"=>&id,"kind"=>"boulder","radius"=>&config.get("boulder_radius")}
                     .to_variant(),
             );
         }

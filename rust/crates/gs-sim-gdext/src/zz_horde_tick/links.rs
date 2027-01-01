@@ -58,7 +58,7 @@ fn collect(notes: &Obj) {
             1 => &mut climbs,
             _ => continue,
         };
-        rows.push(&varray![link.at("from"), link.at("to")].to_variant());
+        rows.push(&varray![&link.at("from"), &link.at("to")].to_variant());
     }
 }
 
@@ -109,7 +109,7 @@ fn append(graph: &mut Obj, pairs: &PackedInt32Array, field: &str, count: &str) {
         let mut list = rows.get(a).map_or_else(PackedInt32Array::new, |v| v.to());
         if !list.as_slice().contains(&b) {
             list.push(b);
-            rows.set(a, list);
+            rows.set(a, &list);
         }
         linked.set(a, true);
         linked.set(b, true);

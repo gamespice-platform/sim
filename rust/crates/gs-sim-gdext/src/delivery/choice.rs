@@ -301,7 +301,7 @@ pub(super) fn client(host: &mut Obj) -> VarDictionary {
     let trucks = view
         .get("trucks")
         .and_then(|v| v.try_to::<AnyArray>().ok())
-        .unwrap_or_default();
+        .unwrap_or_else(crate::any_dict::no_array);
     choose(&mut game, &key, at, money, |id| {
         trucks.iter_shared().any(|v| {
             let row = v.to::<VarDictionary>();

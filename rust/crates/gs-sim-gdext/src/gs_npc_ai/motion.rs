@@ -700,7 +700,7 @@ fn refilled(k: &Keys, crowd: &Gd<Object>) -> Option<Gd<GSSimCrowdGrid>> {
         None => {
             let mut made = GSSimCrowdGrid::new_gd();
             made.bind_mut().setup(CROWD_CELL);
-            write(&mut me, &k.grid, &made);
+            write(&mut me, &k.grid, made.clone());
             made
         }
     };

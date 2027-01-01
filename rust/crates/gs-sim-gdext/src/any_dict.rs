@@ -3,7 +3,48 @@
 //! written to it lands there, through the engine's setter when it is typed.
 
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary, Variant};
-use godot::meta::{AsArg, ToGodot};
+use godot::meta::error::ConvertError;
+use godot::meta::shape::GodotShape;
+use godot::meta::{AsArg, ByValue, FromGodot, GodotConvert, GodotImmutable, ToGodot};
+
+/// A `#[func]` parameter whose type `#[opt]` refuses a default for: a dictionary, a Variant or an object. The script sees
+/// the plain type.
+#[derive(Clone, Debug)]
+pub(crate) struct Opt<T>(pub(crate) T);
+
+impl<T: GodotConvert> GodotConvert for Opt<T> {
+    type Via = T::Via;
+
+    fn godot_shape() -> GodotShape {
+        T::godot_shape()
+    }
+}
+
+impl<T: ToGodot> ToGodot for Opt<T> {
+    type Pass = ByValue;
+
+    fn to_godot(&self) -> Self::Via {
+        self.0.to_godot_owned()
+    }
+
+    fn to_variant(&self) -> Variant {
+        self.0.to_variant()
+    }
+}
+
+impl<T: FromGodot> FromGodot for Opt<T> {
+    fn try_from_godot(via: Self::Via) -> Result<Self, ConvertError> {
+        T::try_from_godot(via).map(Self)
+    }
+
+    fn try_from_variant(variant: &Variant) -> Result<Self, ConvertError> {
+        T::try_from_variant(variant).map(Self)
+    }
+}
+
+// SAFETY: `#[func]` evaluates the default anew in every call that leaves the argument out, on the calling thread, so no
+// two calls ever share one.
+unsafe impl<T: GodotConvert> GodotImmutable for Opt<T> {}
 
 /// Writes to an [`AnyDictionary`] or [`AnyArray`], which have no `set` or `push` of their own. They land in the script's
 /// own container, through the engine's setter when it is typed.

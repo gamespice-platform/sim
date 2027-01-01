@@ -324,7 +324,7 @@ fn flush(host: &mut Obj) {
         } else {
             let mut pending = map(host, "_unacked");
             for (key, _) in dirty.iter_shared() {
-                pending.set(key, seq);
+                pending.set(&key, seq);
             }
             queue(
                 &mut pipe,
@@ -419,7 +419,7 @@ impl GSSimGameMapLayers {
         peer: i64,
         seq: i64,
         res: Obj,
-        #[opt(default=GString::new())] done: GString,
+        #[opt(default=&GString::new())] done: GString,
     ) {
         let _entered = crate::stock::entered(&this, "_answer");
         answer(&mut this.upcast(), peer, seq, res.to_variant(), &done)

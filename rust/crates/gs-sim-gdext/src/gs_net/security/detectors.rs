@@ -354,7 +354,7 @@ impl GSSimAntiCheatWatch {
         if interval < allowed {
             let detail = vdict! {
                 "interval_sec" => interval,
-                "weapon" => GString::from(&weapon_id),
+                "weapon" => &GString::from(&weapon_id),
                 "allowed_sec" => allowed,
             };
             report(&mut owner, &told, &session, FIRE_RATE, 1.0, detail);

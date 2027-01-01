@@ -175,7 +175,7 @@ pub(crate) fn pin(
         return false;
     }
     let mut rows = read::<VarDictionary>(pins, "pins");
-    rows.set(victim,vdict!{"npc"=>npc,"entity"=>entity,"kind"=>kind,"since"=>crate::zz_asks::now(&game),"dealt"=>0.0f64});
+    rows.set(victim,&vdict!{"npc"=>npc,"entity"=>entity,"kind"=>kind,"since"=>crate::zz_asks::now(&game),"dealt"=>0.0f64});
     player.set("pinned_by", &entity.to_variant());
     player.set("pin_kind", &kind.to_variant());
     if let Some(controller) = object(player.get("controller")) {

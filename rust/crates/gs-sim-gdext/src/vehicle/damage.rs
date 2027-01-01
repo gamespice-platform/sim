@@ -67,7 +67,7 @@ fn impact(model: &Obj, at: Vector3, dv: f64) -> Events {
         part.set("health", &next.max(0.0).to_variant());
         if next <= 0.0 {
             part.set("lost", &true.to_variant());
-            out.push(&vdict! {"kind"=>"part","id"=>id});
+            out.push(&vdict! {"kind"=>"part","id"=>&id});
         }
     }
     for (i, entry) in wheels(model).iter_shared().enumerate() {
@@ -248,7 +248,7 @@ pub(super) fn apply(model: &mut Obj, data: VarDictionary) -> Events {
         let mut part = entry.to::<Obj>();
         let missing = lost.contains_key(&id);
         if missing && !part.get("lost").booleanize() {
-            out.push(&vdict! {"kind"=>"part","id"=>id});
+            out.push(&vdict! {"kind"=>"part","id"=>&id});
         }
         part.set("lost", &missing.to_variant());
         part.set("health", &(if missing { 0.0f64 } else { 1.0 }).to_variant());

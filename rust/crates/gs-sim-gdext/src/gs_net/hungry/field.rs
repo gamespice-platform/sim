@@ -415,9 +415,9 @@ impl GSSimHungryField {
         this: Gd<Self>,
         added: AnyArray,
         removed: AnyArray,
-        #[opt(default=crate::any_dict::no_dict())] planted: AnyDictionary,
+        #[opt(default=crate::any_dict::Opt(crate::any_dict::no_dict()))] planted: crate::any_dict::Opt<AnyDictionary>,
     ) {
-        delta(&mut this.upcast(), &added, &removed, &planted);
+        delta(&mut this.upcast(), &added, &removed, &planted.0);
     }
 }
 #[godot_api(secondary)]
@@ -427,9 +427,9 @@ impl GSSimHungryWorldNode {
         this: Gd<Self>,
         added: AnyArray,
         removed: AnyArray,
-        #[opt(default=crate::any_dict::no_dict())] planted: AnyDictionary,
+        #[opt(default=crate::any_dict::Opt(crate::any_dict::no_dict()))] planted: crate::any_dict::Opt<AnyDictionary>,
     ) {
-        apply_stock(&mut this.upcast(), added, removed, planted);
+        apply_stock(&mut this.upcast(), added, removed, planted.0);
     }
     #[func(gd_self)]
     fn _refill_field(this: Gd<Self>) {

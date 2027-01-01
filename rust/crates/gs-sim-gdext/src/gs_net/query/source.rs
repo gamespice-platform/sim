@@ -225,7 +225,7 @@ impl GSSimQuerySnapshot {
     #[func(gd_self)]
     fn to_dict(
         this: Gd<Self>,
-        #[opt(default=PackedStringArray::new())] sections: PackedStringArray,
+        #[opt(default=&PackedStringArray::new())] sections: PackedStringArray,
     ) -> VarDictionary {
         requested(&mut this.upcast(), sections)
     }

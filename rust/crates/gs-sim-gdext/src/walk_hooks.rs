@@ -195,7 +195,7 @@ fn stock_after(controller: &Obj, delta: f64) {
 /// Zombie Zone's `_on_pre_simulate`: the map poses its movers. False when `before_fn` is not gs-sim's own, so the script
 /// calls whatever a game of a developer's own put there.
 fn pose_movers(controller: &Obj, tick: i64) -> bool {
-    let before = KEYS.with(|k| read(controller, &k.before_fn));
+    let before = KEYS.with(|k| controller.get(&k.before_fn));
     let Ok(before) = before.try_to::<Callable>() else {
         return true;
     };

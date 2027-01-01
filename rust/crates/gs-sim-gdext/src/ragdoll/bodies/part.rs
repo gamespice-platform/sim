@@ -11,7 +11,7 @@ type Body = Gd<Node3D>;
 type Mesh = Gd<MeshInstance3D>;
 
 pub(super) fn copy(source: &Mesh) -> Mesh {
-    let mut out = Mesh::new_alloc();
+    let mut out = MeshInstance3D::new_alloc();
     out.set_name(&source.get_name());
     out.set_mesh(source.get_mesh().as_ref());
     out.set_material_override(source.get_material_override().as_ref());

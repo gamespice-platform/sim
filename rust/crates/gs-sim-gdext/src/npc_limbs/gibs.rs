@@ -184,7 +184,7 @@ fn stump(
                     if let Ok(mut p) = Gd::<CpuParticles3D>::try_from_instance_id(id) {
                         p.set_emitting(false);
                     }
-                    Ok(Variant::nil())
+                    Variant::nil()
                 }),
             );
         }
@@ -245,7 +245,7 @@ fn expire(gib: &mut Gd<RigidBody3D>, life: f64) {
                 {
                     gib.queue_free();
                 }
-                Ok(Variant::nil())
+                Variant::nil()
             }),
         );
     }

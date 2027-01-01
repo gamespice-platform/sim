@@ -57,7 +57,7 @@ pub(super) fn player(bags: &mut Obj, key: &StringName) -> Option<Obj> {
             if owner.is_instance_valid() {
                 owner.clone().emit_signal("changed", vslice![id]);
             }
-            Ok(Variant::nil())
+            Variant::nil()
         }),
     );
     managers.set(key, &manager);
@@ -116,7 +116,7 @@ pub(in crate::gs_net::playlot) fn take(
             .is_some_and(|v| StringName::from(&v.stringify()) == *item)
         {
             let Some(mut op) = inventory_runtime::operation(
-                &vdict! {"kind"=>5i64,"from"=>&backpack,"from_uid"=>uid,"count"=>1i64},
+                &vdict! {"kind"=>5i64,"from"=>&backpack,"from_uid"=>&uid,"count"=>1i64},
             ) else {
                 return Variant::nil();
             };
@@ -167,7 +167,7 @@ pub(super) fn local(inventory: &mut Obj) -> Option<Obj> {
             if owner.is_instance_valid() {
                 owner.clone().emit_signal("changed", &[]);
             }
-            Ok(Variant::nil())
+            Variant::nil()
         });
         m.connect("applied", &callback);
         m.connect("reloaded", &callback);

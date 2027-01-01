@@ -548,7 +548,7 @@ impl GSSimNetBehaviourNode {
 
 #[cfg(feature = "net_core")]
 mod behaviour {
-    use super::GSSimNetBehaviourNode;
+    use super::{GSSimNetBehaviourNode, __godot_GSSimNetBehaviourNode_Funcs};
     use crate::game_frame::{num, obj};
     use crate::gs_net::batch_calls;
     use crate::net_bits::var;
@@ -565,7 +565,7 @@ mod behaviour {
     );
     static VAR: Stock = Stock::new("gs_net_var.gd", &["visible_to", "estimated_bits"]);
 
-    fn declarations(behaviour: &Obj) -> impl Iterator<Item = Obj> {
+    fn declarations(behaviour: &Obj) -> impl Iterator<Item = Obj> + use<> {
         let vars = behaviour
             .get("net_vars")
             .try_to::<AnyArray>()

@@ -414,7 +414,7 @@ impl GSSimPlaylotEvents {
         net_id: i64,
         display_name: GString,
         style_index: i64,
-        #[opt(default = PackedInt32Array::new())] skins: PackedInt32Array,
+        #[opt(default = &PackedInt32Array::new())] skins: PackedInt32Array,
     ) -> PackedByteArray {
         let mut w = Writer::new();
         w.write_varint(player_id);
@@ -491,12 +491,12 @@ impl GSSimPlaylotEvents {
     fn write_prop_gone(
         net_id: i64,
         reason: StringName,
-        #[opt(default = None)] death: Option<Obj>,
+        #[opt(default=crate::any_dict::Opt(None::<Obj>))] death: crate::any_dict::Opt<Option<Obj>>,
     ) -> PackedByteArray {
         let mut w = Writer::new();
         w.write_varint(net_id);
         write_text(&mut w, &reason.to_string(), 64);
-        if let Some(death) = death {
+        if let Some(death) = death.0 {
             write_death(&mut w, &death);
         }
         packed(w)
@@ -566,9 +566,9 @@ impl GSSimPlaylotEvents {
         armour: i64,
         attacker_id: i64,
         died: bool,
-        #[opt(default = None)] death: Option<Obj>,
+        #[opt(default=crate::any_dict::Opt(None::<Obj>))] death: crate::any_dict::Opt<Option<Obj>>,
     ) -> PackedByteArray {
-        combat(player_id, health, armour, attacker_id, died, death)
+        combat(player_id, health, armour, attacker_id, died, death.0)
     }
 
     #[func]

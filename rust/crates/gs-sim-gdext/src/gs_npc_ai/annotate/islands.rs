@@ -25,7 +25,7 @@ fn sky(job: &mut Obj) {
             roots.set(root(&mut parents, i) as i64, true);
         }
         let list = roots.keys_array();
-        set(job, "_island_roots", &list);
+        set(job, "_island_roots", list.clone());
         list
     } else {
         job.get("_island_roots").to::<VarArray>()
@@ -159,7 +159,7 @@ fn links(job: &mut Obj, filter: bool) {
         {
             let mut exits = outgoing.get(a).map_or_else(VarArray::new, |v| v.to());
             exits.push(&b.to_variant());
-            outgoing.set(a, exits);
+            outgoing.set(a, &exits);
         }
     }
     set(job, "_island_parent", mesh.parents);

@@ -650,7 +650,7 @@ fn sound(io: &mut Obj, node: &mut Obj, name: &str, param: &GString) -> bool {
 fn release_joint(node: &mut Obj) {
     if let Ok(mut joint) = node.get("node").try_to::<Gd<Joint3D>>() {
         if node.get("_ends").to::<AnyArray>().is_empty() {
-            let ends = array![joint.get_node_a(), joint.get_node_b()];
+            let ends: Array<NodePath> = array![&joint.get_node_a(), &joint.get_node_b()];
             node.set("_ends", &ends.to_variant());
         }
         joint.set_node_a(&NodePath::default());

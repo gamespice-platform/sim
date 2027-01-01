@@ -174,7 +174,7 @@ impl GSSimAirdriftNet {
         index(&this.upcast(), 6, action)
     }
     #[func(gd_self)]
-    fn ask_maps(this: Gd<Self>, #[opt(default=GString::new())] id: GString) {
+    fn ask_maps(this: Gd<Self>, #[opt(default=&GString::new())] id: GString) {
         let mut w = Writer::new();
         write_text(&mut w, &id.to_string(), 64);
         ask(&this.upcast(), 8, &PackedByteArray::from(w.bytes));

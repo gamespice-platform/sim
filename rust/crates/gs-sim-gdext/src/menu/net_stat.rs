@@ -229,8 +229,8 @@ fn push(panel: &mut Gd<Control>, mut meter: Option<Obj>) {
                 .map_or(-1., |row| float(&row.get_or_nil("rtt")));
             fresh = rtt >= 0. && (rtt - previous).abs() > 0.00001f64.max(rtt.abs() * 0.00001);
         }
-        set(&mut o, "_base_in", &incoming);
-        set(&mut o, "_base_out", &outgoing);
+        set(&mut o, "_base_in", incoming.clone());
+        set(&mut o, "_base_out", outgoing.clone());
         set(&mut o, "_base_pin", p);
         set(&mut o, "_base_pout", q);
     }

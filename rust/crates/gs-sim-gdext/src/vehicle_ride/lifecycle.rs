@@ -164,7 +164,7 @@ impl GSSimVehicleSpawnerNode {
         this: Gd<Self>,
         instance_id: i64,
         amount: f64,
-        #[opt(default=StringName::default())] by: StringName,
+        #[opt(default=&StringName::default())] by: StringName,
     ) -> f64 {
         let _entered = crate::stock::entered(&this, "damage");
         damage(&mut this.upcast(), instance_id, amount, &by)
@@ -173,7 +173,7 @@ impl GSSimVehicleSpawnerNode {
     fn destroy(
         this: Gd<Self>,
         instance_id: i64,
-        #[opt(default=StringName::default())] by: StringName,
+        #[opt(default=&StringName::default())] by: StringName,
     ) -> bool {
         remove(&mut this.upcast(), instance_id, &by, true)
     }
@@ -181,7 +181,7 @@ impl GSSimVehicleSpawnerNode {
     fn remove(
         this: Gd<Self>,
         instance_id: i64,
-        #[opt(default=StringName::from("admin"))] reason: StringName,
+        #[opt(default=&StringName::from("admin"))] reason: StringName,
     ) -> bool {
         remove(&mut this.upcast(), instance_id, &reason, false)
     }

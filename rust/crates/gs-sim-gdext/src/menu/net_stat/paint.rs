@@ -99,7 +99,7 @@ pub(super) fn draw(panel: &mut Gd<Control>) {
             style.set_shadow_color(Color::from_rgba(0., 0., 0., 0.45));
             style.set_shadow_size(12);
         }
-        set(&mut o, "_plate", &style);
+        set(&mut o, "_plate", style.clone());
         style
     };
     let bounds = panel.get_size();
@@ -273,9 +273,10 @@ impl Paint<'_> {
             y += line + GAP;
         }
         if flag(&self.o, "graph_shown") && self.level >= 2 {
-            let gx = PAD + self.gutter;
+            let gutter = self.gutter;
+            let gx = PAD + gutter;
             let height = num(&self.o, "graph_height") as f32;
-            let rect = |y, h| Rect2::new(Vector2::new(gx, y), Vector2::new(width - self.gutter, h));
+            let rect = |y, h| Rect2::new(Vector2::new(gx, y), Vector2::new(width - gutter, h));
             self.arrivals(rect(y, height));
             y += height + GAP;
             if self.level >= 3 {

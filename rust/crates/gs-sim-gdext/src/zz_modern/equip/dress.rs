@@ -27,7 +27,7 @@ pub(in crate::zz_modern) fn models(
     let mounts = MOUNTS
         .with(|table| table.get(id))
         .and_then(|v| v.try_to::<godot::builtin::AnyArray>().ok())
-        .unwrap_or_default();
+        .unwrap_or_else(crate::any_dict::no_array);
     let inverse = model.get_transform().affine_inverse();
     for mount in mounts.iter_shared() {
         let key = mount.stringify();

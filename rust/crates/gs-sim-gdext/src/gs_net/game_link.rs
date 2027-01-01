@@ -205,7 +205,7 @@ fn live(link: &mut Obj, looped: bool) -> bool {
 fn cost(link: &Obj, kind: StringName, direction: i64, payload: &PackedByteArray) {
     if LINK.own(link) & 64 != 0 {
         link.clone()
-            .call("_cost", vslice![kind, direction, payload]);
+            .call("_cost", vslice![kind, direction, *payload]);
         return;
     }
     let Some(mut profiler) = obj(link, "_transport_profiler") else {

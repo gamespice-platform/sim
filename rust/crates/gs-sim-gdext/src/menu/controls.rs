@@ -167,7 +167,7 @@ fn changes(screen: &mut Obj) -> VarDictionary {
             .unwrap_or_default()
             != item.stringify()
         {
-            changed.set(slot, item);
+            changed.set(&slot, &item);
         }
     }
     changed

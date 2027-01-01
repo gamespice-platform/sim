@@ -59,7 +59,7 @@ impl GSSimZzMonsterHost {
                 continue;
             };
             if at != Vector3::INF {
-                out.push(&vdict! {"id":id,"position":at}.to_variant())
+                out.push(&vdict! {"id":&id,"position":at}.to_variant())
             }
         }
         out

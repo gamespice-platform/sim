@@ -200,8 +200,8 @@ impl IControl for GSSimStartPackNode {
         let mut rng = RandomNumberGenerator::new_gd();
         rng.set_seed(seed as u64);
         let hsv = self.accent.to_hsv();
-        let hue = (hsv.hue + f64::from(rng.randf_range(-0.09, 0.09))).rem_euclid(1.);
-        let colour = Color::from_hsv(hue, hsv.saturation, hsv.value);
+        let hue = (f64::from(hsv.h) + f64::from(rng.randf_range(-0.09, 0.09))).rem_euclid(1.);
+        let colour = Color::from_hsv(hue, f64::from(hsv.s), f64::from(hsv.v));
         let base = tint(self.surface.lerp(colour, 0.1), 1.);
         let mut box_ = StyleBoxFlat::new_gd();
         box_.set_bg_color(base);

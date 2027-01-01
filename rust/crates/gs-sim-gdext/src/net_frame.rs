@@ -217,8 +217,8 @@ impl GSSimNetManagerNode {
     }
 
     #[func(gd_self)]
-    fn predict_tick(this: Gd<Self>, tick: i64, #[opt(default=Variant::nil())] input: Variant) {
-        predict_now(&mut this.upcast(), tick, &input);
+    fn predict_tick(this: Gd<Self>, tick: i64, #[opt(default=crate::any_dict::Opt(Variant::nil()))] input: crate::any_dict::Opt<Variant>) {
+        predict_now(&mut this.upcast(), tick, &input.0);
     }
 
     #[func(gd_self)]

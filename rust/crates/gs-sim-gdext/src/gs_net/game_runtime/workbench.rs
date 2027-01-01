@@ -392,9 +392,9 @@ impl GSSimGameWorkbench {
     fn handle_key(
         this: Gd<Self>,
         event: Gd<InputEvent>,
-        #[opt(default=None)] focus_owner: Option<Gd<Control>>,
+        #[opt(default=crate::any_dict::Opt(None::<Gd<Control>>))] focus_owner: crate::any_dict::Opt<Option<Gd<Control>>>,
     ) -> bool {
-        handle(&mut this.upcast(), event, focus_owner)
+        handle(&mut this.upcast(), event, focus_owner.0)
     }
 }
 #[derive(GodotClass)]

@@ -52,7 +52,7 @@ impl Rays {
             let mut query = PhysicsRayQueryParameters3D::new_gd();
             query.set_collision_mask(int(job, "collision_mask") as u32);
             query.set_exclude(&job.get("exclude").to::<Array<Rid>>());
-            set(job, "_query", &query);
+            set(job, "_query", query.clone());
             query
         };
         Some(Self {
@@ -238,7 +238,7 @@ impl Links {
                 .get(cell)
                 .map_or_else(PackedInt32Array::new, |v| v.to());
             bucket.push(i as i32);
-            self.cells.set(cell, bucket);
+            self.cells.set(cell, &bucket);
         }
         self.indexed = self.rows.len();
         let centre = self.cell_at(from);

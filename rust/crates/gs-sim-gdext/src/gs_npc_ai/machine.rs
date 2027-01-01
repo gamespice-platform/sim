@@ -124,7 +124,7 @@ fn transition(machine: &mut Gd<RefCounted>, ctx: &Gd<RefCounted>, to: &StringNam
     }
     let from = read::<StringName>(machine, &k.current);
     let invoke = |state: Gd<RefCounted>, hook: &StringName| {
-        let call = read::<Callable>(&state, hook);
+        let call = state.get(hook).try_to::<Callable>().unwrap_or_else(|_| Callable::invalid());
         if call.is_valid() {
             call.call(vslice![*ctx]);
         }

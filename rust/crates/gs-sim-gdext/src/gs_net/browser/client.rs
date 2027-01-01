@@ -190,7 +190,7 @@ fn finish(client: &mut Obj, res: Option<Obj>) -> Option<Obj> {
     {
         // Asked of the script: a client of your own names itself.
         let name = client.call("query_name", &[]).stringify();
-        let fields = vdict! {"protocol"=>name,"address"=>&address(client),"port"=>obj(client,"target").map_or(0,|t|target::port(&t)),"error"=>&res.get("error").stringify()};
+        let fields = vdict! {"protocol"=>&name,"address"=>&address(client),"port"=>obj(client,"target").map_or(0,|t|target::port(&t)),"error"=>&res.get("error").stringify()};
         if matches!(
             super::code(&res).to_string().as_str(),
             "unsupported" | "invalid"

@@ -163,7 +163,7 @@ impl GSSimHungryMonster {
             .to::<AnyArray>()
             .iter_shared()
         {
-            names.push(item.stringify());
+            names.push(&item.stringify());
         }
         names
     }

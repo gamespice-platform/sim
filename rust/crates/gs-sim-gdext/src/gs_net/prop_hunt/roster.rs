@@ -643,7 +643,7 @@ impl GSSimPhNet {
         ask(&this.upcast(), 5, &PackedByteArray::from(w.bytes));
     }
     #[func(gd_self)]
-    fn ask_taunt(this: Gd<Self>, #[opt(default=StringName::default())] taunt_id: StringName) {
+    fn ask_taunt(this: Gd<Self>, #[opt(default=&StringName::default())] taunt_id: StringName) {
         let mut w = Writer::new();
         write_text(&mut w, &taunt_id.to_string(), 64);
         ask(&this.upcast(), 6, &PackedByteArray::from(w.bytes));

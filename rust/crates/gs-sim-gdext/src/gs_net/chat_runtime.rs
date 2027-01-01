@@ -532,7 +532,7 @@ impl GSSimChatSelfMute {
     fn is_muted(
         this: Gd<Self>,
         name: GString,
-        #[opt(default=GString::new())] sender: GString,
+        #[opt(default=&GString::new())] sender: GString,
     ) -> bool {
         is_muted(&this.upcast(), &name, &sender)
     }

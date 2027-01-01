@@ -95,7 +95,7 @@ pub(crate) fn process(mut hud: Obj, delta: f64) {
     let doc = stage
         .as_ref()
         .map(|s| s.get("doc").to::<AnyDictionary>())
-        .unwrap_or_default();
+        .unwrap_or_else(crate::any_dict::no_dict);
     let name = doc
         .get("name")
         .map(|v| v.stringify().to_string())
@@ -223,7 +223,7 @@ fn traps(hud: &Obj, game: &Obj, stage: Option<Obj>, player: Option<&Obj>, key: G
         let timing = spec
             .get("timing")
             .map(|v| v.to::<AnyDictionary>())
-            .unwrap_or_default();
+            .unwrap_or_else(crate::any_dict::no_dict);
         let seconds = |key: &str| timing.get(key).map_or(0.0, |v| float(&v));
         let duration = if seconds("hold") < 0.0 {
             f64::INFINITY

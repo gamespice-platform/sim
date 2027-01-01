@@ -18,7 +18,7 @@ fn hashing(job: &mut Obj) {
         let _ = ctx.start(HashType::SHA256);
         let _ = ctx.update(&PackedByteArray::from(&b"gs_npc_ai_nav_annotations/1|"[..]));
         let _ = ctx.update(&mesh.get_vertices().to_byte_array());
-        set(job, "_key_ctx", &ctx);
+        set(job, "_key_ctx", ctx.clone());
         ctx
     } else {
         job.get("_key_ctx").to::<Gd<HashingContext>>()
@@ -137,6 +137,6 @@ pub(super) fn complete(job: &mut Obj) {
         return;
     }
     set(job, "state", 2i64);
-    set(job, "result", &result);
+    set(job, "result", result.clone());
     set(job, "_unsent", result);
 }

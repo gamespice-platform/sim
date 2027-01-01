@@ -240,7 +240,7 @@ fn start(
             let old = scales.get(key).map_or(1., |v| real(&v));
             scales.set(key, old * number(boxes, &id, param, lo, hi));
         }
-        data.set("scales", scales);
+        data.set("scales", &scales);
         if let Some(mut horde) = obj(game, "horde") {
             let extra =
                 int(&horde.get("box_special_extra")) + count(boxes, &id, "extra_mutants", 0, 1);
@@ -335,7 +335,7 @@ fn simple(
         data.set("contagion", draw("contagion", 0., -1.));
         data.set(
             "carriers",
-            &array![StringName::from(&at(fx, "who").stringify())],
+            &Array::<StringName>::from_iter([StringName::from(&at(fx, "who").stringify())]),
         );
     } else if builtin(&BOMBS) {
         let left = count(boxes, id, "bombs", 6, 14).max(0);
@@ -464,7 +464,7 @@ fn area(
             if previous.contains_key("spots") {
                 for (key, value) in previous.iter_shared() {
                     if !data.contains_key(&key) {
-                        data.set(key, value);
+                        data.set(&key, &value);
                     }
                 }
                 return true;
@@ -619,9 +619,9 @@ pub(crate) fn activate(
                 let polarity = row
                     .get("polarity")
                     .map_or_else(|| GString::from("mixed"), |v| v.stringify());
-                fx = vdict! {"id"=>next,"what"=>&GString::from(effect),"scale"=>1.,"until"=>until,"title"=>title,
+                fx = vdict! {"id"=>next,"what"=>&GString::from(effect),"scale"=>1.,"until"=>until,"title"=>&title,
                 "who"=>&GString::from(who),"box"=>&GString::from(id),"stacks"=>1,"max_stacks"=>cap,"impact"=>&impact,
-                "polarity"=>polarity,"radius"=>reach,"survives_round"=>at(&row,"survives_round").booleanize(),
+                "polarity"=>&polarity,"radius"=>reach,"survives_round"=>at(&row,"survives_round").booleanize(),
                 "params"=>&params,"data"=>&VarDictionary::new(),"handler"=>&handler,"started"=>time,"at"=>&point};
                 if seconds != 0. {
                     list(boxes, "effects").push(&fx.to_variant());

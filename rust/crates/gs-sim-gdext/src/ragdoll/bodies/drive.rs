@@ -32,7 +32,7 @@ pub(in crate::ragdoll) fn offer(body: &mut Body, poser: &Pose) {
         let part = entry.to::<Obj>();
         let size = part.get("size").to::<Vector3>();
         sizes.push(size);
-        centres.push(part.get("local_centre").to());
+        centres.push(part.get("local_centre").to::<Vector3>());
         let across = size.x + size.y + size.z
             - size.x.max(size.y).max(size.z)
             - size.x.min(size.y).min(size.z);
@@ -45,11 +45,11 @@ pub(in crate::ragdoll) fn offer(body: &mut Body, poser: &Pose) {
         };
         parents.push(&cone.get("parent").to::<Rigid>());
         children.push(&cone.get("child").to::<Rigid>());
-        axes.push(cone.get("axis").to());
-        alongs.push(cone.get("along").to());
-        rests.push(cone.get("rest").to());
-        spans.push(cone.get("swing").to());
-        spans.push(cone.get("twist").to());
+        axes.push(cone.get("axis").to::<Vector3>());
+        alongs.push(cone.get("along").to::<Vector3>());
+        rests.push(cone.get("rest").to::<Basis>());
+        spans.push(cone.get("swing").to::<f64>());
+        spans.push(cone.get("twist").to::<f64>());
     }
     let mask = body
         .get("rules")
@@ -74,8 +74,8 @@ pub(in crate::ragdoll) fn links(body: &mut Body, poser: &Pose) {
         let link = entry.to::<Obj>();
         parents.push(&link.get("parent").to::<Rigid>());
         children.push(&link.get("child").to::<Rigid>());
-        upper.push(link.get("in_parent").to());
-        lower.push(link.get("in_child").to());
+        upper.push(link.get("in_parent").to::<Vector3>());
+        lower.push(link.get("in_child").to::<Vector3>());
     }
     let taken = poser
         .clone()
@@ -95,10 +95,10 @@ pub(in crate::ragdoll) fn bends(body: &Body, poser: &Pose) -> bool {
         let bend = entry.to::<Obj>();
         upper.push(&bend.get("upper").to::<Rigid>());
         lower.push(&bend.get("lower").to::<Rigid>());
-        axes.push(bend.get("axis").to());
-        rests.push(bend.get("rest").to());
+        axes.push(bend.get("axis").to::<Vector3>());
+        rests.push(bend.get("rest").to::<Basis>());
         for key in ["start", "least", "most"] {
-            stops.push(bend.get(key).to());
+            stops.push(bend.get(key).to::<f64>());
         }
     }
     poser
@@ -120,10 +120,10 @@ pub(in crate::ragdoll) fn hand_driven(body: &mut Body, poser: &Pose) {
         let joint = entry.to::<Obj>();
         parents.push(&joint.get("parent").to::<Rigid>());
         children.push(&joint.get("child").to::<Rigid>());
-        hinges.push(joint.get("hinge").to());
-        pivots.push(joint.get("pivot").to());
-        centres.push(joint.get("centre").to());
-        shares.push(joint.get("share").to());
+        hinges.push(joint.get("hinge").to::<Vector3>());
+        pivots.push(joint.get("pivot").to::<Vector3>());
+        centres.push(joint.get("centre").to::<Vector3>());
+        shares.push(joint.get("share").to::<f64>());
         let samples = joint.get("poses").to::<Array<Quaternion>>();
         counts.push(samples.len() as i32);
         for turn in samples.iter_shared() {

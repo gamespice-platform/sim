@@ -287,7 +287,7 @@ fn listing(set: &mut Obj) -> PackedStringArray {
     }
     let mut out = PackedStringArray::new();
     for id in found {
-        let id = GString::from(id);
+        let id = GString::from(&id);
         if !removed(set, &id) {
             out.push(&id)
         }
@@ -354,7 +354,7 @@ impl GSSimProfileSet {
         roots(&this.upcast())
     }
     #[func(gd_self)]
-    fn _tier_dirs(this: Gd<Self>, #[opt(default=GString::new())] rel: GString) -> VarDictionary {
+    fn _tier_dirs(this: Gd<Self>, #[opt(default=&GString::new())] rel: GString) -> VarDictionary {
         dirs(&mut this.upcast(), rel)
     }
     #[func(gd_self)]

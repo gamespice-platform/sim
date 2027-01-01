@@ -133,13 +133,13 @@ impl GSSimGameFrameNode {
         }
     }
     #[func(gd_self)]
-    fn say_locally(this: Gd<Self>, text: GString, #[opt(default=Variant::nil())] colour: Variant) {
+    fn say_locally(this: Gd<Self>, text: GString, #[opt(default=crate::any_dict::Opt(Variant::nil()))] colour: crate::any_dict::Opt<Variant>) {
         let client = this.upcast::<Object>();
         if let Some(mut window) = obj(&client, "window") {
-            let paint = if colour.is_nil() {
+            let paint = if colour.0.is_nil() {
                 client.get("local_colour")
             } else {
-                colour
+                colour.0
             };
             window.call("add_text", vslice![text, paint]);
         }

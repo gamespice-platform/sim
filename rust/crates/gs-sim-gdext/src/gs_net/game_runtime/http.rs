@@ -724,6 +724,6 @@ fn route(host: &mut Obj, req: &mut Obj) -> Option<Obj> {
         .join(", ");
     res.get("headers")
         .to::<VarDictionary>()
-        .set("Allow", &names);
+        .set("Allow", names.as_str());
     Some(res)
 }

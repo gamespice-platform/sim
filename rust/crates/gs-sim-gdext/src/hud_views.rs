@@ -471,7 +471,7 @@ fn blips(set: &mut Obj, team: i64, time: f64) -> VarArray {
         .get("_blips")
         .to::<Dictionary<StringName, VarDictionary>>();
     let mut ids = data.keys_array().iter_shared().collect::<Vec<_>>();
-    ids.sort();
+    ids.sort_by_cached_key(ToString::to_string);
     let mut out = VarArray::new();
     for id in ids {
         let b = data.at(&id);
@@ -488,7 +488,7 @@ fn blips(set: &mut Obj, team: i64, time: f64) -> VarArray {
         } else {
             ((ttl - age) / fade).clamp(0., 1.)
         };
-        out.push(&vdict! {"id":id,"team":owner,"pos":&b.at("pos"),"alpha":alpha}.to_variant());
+        out.push(&vdict! {"id":&id,"team":owner,"pos":&b.at("pos"),"alpha":alpha}.to_variant());
     }
     out
 }

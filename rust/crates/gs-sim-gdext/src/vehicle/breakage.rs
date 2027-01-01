@@ -391,7 +391,7 @@ impl GSSimVehicleBreakageNode {
     pub(crate) fn apply_state(
         this: Gd<Self>,
         state: VarDictionary,
-        #[opt(default=VarDictionary::new())] velocities: VarDictionary,
+        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] velocities: crate::any_dict::Opt<VarDictionary>,
     ) -> Events {
         let mut host = this.upcast::<Object>();
         let Some(mut model) = obj(&host, "damage") else {
@@ -403,8 +403,8 @@ impl GSSimVehicleBreakageNode {
                 || format!("wheel{}", event.at("wheel").to::<i64>()),
                 |id| id.to_string(),
             );
-            if let Some(speed) = velocities.get(key.as_str()) {
-                event.set("velocity", speed);
+            if let Some(speed) = velocities.0.get(key.as_str()) {
+                event.set("velocity", &speed);
             }
         }
         show(&mut host, &events, Vector3::ZERO, 0.0);

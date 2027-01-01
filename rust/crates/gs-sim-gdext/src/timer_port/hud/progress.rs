@@ -75,14 +75,11 @@ impl Cells {
     fn live(&mut self, run: &Run, k: usize) {
         let cmp = self.comparison.as_slice()[k];
         let late = run.status == 1 && cmp > 0. && run.elapsed > cmp;
-        self.delta.set(
-            k,
-            &if late {
-                delta(run.elapsed - cmp)
-            } else {
-                GString::new()
-            },
-        );
+        self.delta[k] = if late {
+            delta(run.elapsed - cmp)
+        } else {
+            GString::new()
+        };
         self.delta_col
             .set(k, if late { self.behind } else { self.dim });
     }

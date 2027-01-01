@@ -143,7 +143,7 @@ impl GSSimDeliveryTick {
         broadcast(&mut bridge, 10, &data);
         for peer in dict(&bridge, "_ready_peers").keys_array().iter_shared() {
             let key = dict(&bridge, "_player_of_peer")
-                .get(peer)
+                .get(&peer)
                 .and_then(|v| v.try_to_relaxed::<StringName>().ok())
                 .unwrap_or_default();
             garage(&mut bridge, &key);

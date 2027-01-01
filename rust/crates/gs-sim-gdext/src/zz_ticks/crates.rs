@@ -234,7 +234,8 @@ pub(super) fn tick(crates: &mut Obj, game: &mut Obj, delta: f64, epsilon: f64, l
             crate::gs_npc_ai::npc::living(&spawner)
                 .into_iter()
                 .map(|npc| npc.to_variant())
-                .collect()
+                .collect::<VarArray>()
+                .upcast_any_array()
         };
         walkers.bind().push_zombies(npcs, body_box.clone());
     }

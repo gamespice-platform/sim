@@ -186,7 +186,7 @@ impl GSSimGameScenePrewarm {
     fn collect_scene(
         scene: Gd<PackedScene>,
         mut into: Array<Gd<Resource>>,
-        #[opt(default=PackedStringArray::new())] mut paths: PackedStringArray,
+        #[opt(default=&PackedStringArray::new())] mut paths: PackedStringArray,
     ) {
         collect(scene, &mut into, &mut paths);
     }

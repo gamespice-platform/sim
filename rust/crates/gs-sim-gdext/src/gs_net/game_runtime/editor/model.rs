@@ -344,7 +344,7 @@ impl GSSimMapEditModel {
         this: Gd<Self>,
         from: Vector3,
         dir: Vector3,
-        #[opt(default=GString::new())] after: GString,
+        #[opt(default=&GString::new())] after: GString,
     ) -> GString {
         pick(&mut this.upcast(), from, dir, &after)
     }

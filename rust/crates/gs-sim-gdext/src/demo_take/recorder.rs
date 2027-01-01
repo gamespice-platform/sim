@@ -220,13 +220,13 @@ fn close(o: &mut Obj, subject: Variant, outcome: &str, key: &str) -> i64 {
     let Ok(mut episode) = class.call("new", &[]).try_to::<Obj>() else {
         return 8;
     };
-    set(&mut active, "frames", &frames);
+    set(&mut active, "frames", frames.clone());
     for name in ["map_id", "map_version"] {
         episode.set(name, &o.get(name));
     }
     episode.set("schema_id", &dict(o, "_ids").get_or_nil(&kind));
-    set(&mut episode, "kind", &kind);
-    set(&mut episode, "key", &final_key);
+    set(&mut episode, "kind", kind.clone());
+    set(&mut episode, "key", final_key.clone());
     episode.set("start", &active.get("start"));
     set(
         &mut episode,

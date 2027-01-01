@@ -373,7 +373,7 @@ fn command(
             return refuse(router, peer, "invalid", "Say what you are doing.", "");
         }
         let text = GString::from(
-            args.as_slice()
+            &args.as_slice()
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
@@ -522,7 +522,7 @@ impl GSSimChatRouter {
         peer: i64,
         target_peer: i64,
         text: GString,
-        #[opt(default=StringName::from("whisper"))] channel_id: StringName,
+        #[opt(default=&StringName::from("whisper"))] channel_id: StringName,
     ) -> Option<Obj> {
         let mut router = this.upcast::<Object>();
         let Some(chan) = channel(&mut router, &channel_id).filter(|chan| field(chan, "scope") == 3)
@@ -601,7 +601,7 @@ impl GSSimChatRouter {
         peer: i64,
         code: GString,
         reason: GString,
-        #[opt(default=GString::new())] detail: GString,
+        #[opt(default=&GString::new())] detail: GString,
     ) -> Option<Obj> {
         let _entered = crate::stock::entered(&this, "_refuse");
         refuse(

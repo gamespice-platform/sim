@@ -2,7 +2,7 @@
 use super::{GSSimRagdollBodies, Mesh, Skeleton3D};
 use crate::skin_mesh::GSSimSkinMesh;
 use godot::classes::{
-    ArrayMesh, BoneAttachment3D, ResourceLoader, StandardMaterial3D,
+    ArrayMesh, BoneAttachment3D, MeshInstance3D, ResourceLoader, StandardMaterial3D,
     mesh::{ArrayType, PrimitiveType},
 };
 use godot::prelude::*;
@@ -61,7 +61,7 @@ pub(super) fn bake(
         return None;
     }
     let mut baked = ArrayMesh::new_gd();
-    let mut piece = Mesh::new_alloc();
+    let mut piece = MeshInstance3D::new_alloc();
     piece.set_position(found.at(0).to());
     let override_mat = mesh.get_material_override();
     let capped = found
@@ -156,7 +156,7 @@ pub(super) fn stump(skeleton: &mut Gd<Skeleton3D>, bones: &PackedInt32Array, bak
     holder.set_meta("gs_stump", &true.to_variant());
     skeleton.add_child(&holder);
     holder.set("bone_name", &skeleton.get_bone_name(at).to_variant());
-    let mut cut = Mesh::new_alloc();
+    let mut cut = MeshInstance3D::new_alloc();
     cut.set_name("Stump");
     cut.set_mesh(&mesh);
     let world = skeleton.get_global_transform() * skeleton.get_bone_global_pose(at);

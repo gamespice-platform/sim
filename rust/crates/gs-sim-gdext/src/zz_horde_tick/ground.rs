@@ -107,7 +107,7 @@ fn ranked(
         } else {
             rng.randi_range(0, points.len() as i32 - 1) as usize
         };
-        let point = points.at(index);
+        let point = points[index];
         let distance = gap(point, team);
         if distance < near || distance > far {
             continue;

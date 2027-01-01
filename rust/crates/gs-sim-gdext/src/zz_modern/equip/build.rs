@@ -139,7 +139,7 @@ pub(in crate::zz_modern) fn show(mut view: View, id: StringName, draw: bool) {
     clear(&mut arms);
     view.set("_mag_part", &Variant::nil());
     view.set("weapon_id", &id.to_variant());
-    let Ok(mut art) = try_load::<Script>(&format!("{ROOT}zz_weapon_art.gd")) else {
+    let Ok(mut art) = try_load::<Script>("res://addons/zz_modern_weapons/zz_weapon_art.gd") else {
         return;
     };
     let entry = art::row(&art, &id);

@@ -200,7 +200,7 @@ impl GSSimP2PLobby {
     #[func(gd_self)]
     fn elect_host(
         this: Gd<Self>,
-        #[opt(default=StringName::default())] exclude: StringName,
+        #[opt(default=&StringName::default())] exclude: StringName,
     ) -> StringName {
         choose(&mut this.upcast(), &exclude)
     }

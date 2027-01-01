@@ -74,7 +74,7 @@ fn gather(node: &Gd<Node>, parts: &mut VarArray, bounds: &mut Option<Aabb>) {
             let transform = mesh.get_global_transform();
             let box_ = transform * mesh.get_aabb();
             *bounds = Some(bounds.map_or(box_, |old| old.merge(box_)));
-            parts.push(&varray![resource, transform].to_variant());
+            parts.push(&varray![&resource, transform].to_variant());
         }
         gather(&child, parts, bounds);
     }
@@ -100,7 +100,7 @@ fn burst(game: &Obj, who: &Obj, death: &Obj, mut model: Gd<Node3D>) -> Option<Gd
     crate::prophunt::view::debris::burst(
         &mut node,
         parts.upcast_any_array(),
-        bounds.get_center(),
+        bounds.center(),
         bounds.size,
         dir,
         mask(game, "world"),

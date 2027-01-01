@@ -86,7 +86,7 @@ fn sweep(manager: &mut Obj, time: i64) {
         let memory =
             rule::find(&mut policy, &id).map_or(86400., |rule| num(&rule, "offence_memory_sec"));
         if memory > 0. && (time - state.at(1).to::<i64>()) as f64 > memory {
-            entries.remove(key);
+            entries.remove(&key);
         }
     }
 }
@@ -396,7 +396,7 @@ impl GSSimSecurityManager {
         event_name: StringName,
         session: Option<Obj>,
         #[opt(default = 1.0)] weight: f64,
-        #[opt(default=VarDictionary::new())] detail: VarDictionary,
+        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] detail: crate::any_dict::Opt<VarDictionary>,
     ) {
         let mut manager = this.upcast::<Object>();
         let Some(session) = session else { return };
@@ -408,7 +408,7 @@ impl GSSimSecurityManager {
             .filter_map(|r| r.try_to::<Obj>().ok())
         {
             for subject in subject::all(&session, int(&rule, "scope")).as_slice() {
-                let Some(mut event) = make(&event_name, subject, weight, &detail) else {
+                let Some(mut event) = make(&event_name, subject, weight, &detail.0) else {
                     return;
                 };
                 event.set("session", &session.to_variant());
@@ -424,10 +424,10 @@ impl GSSimSecurityManager {
         event_name: StringName,
         address: GString,
         #[opt(default = 1.0)] weight: f64,
-        #[opt(default=VarDictionary::new())] detail: VarDictionary,
+        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] detail: crate::any_dict::Opt<VarDictionary>,
     ) {
         let mut manager = this.upcast::<Object>();
-        let Some(mut event) = make(&event_name, &subject::address(&address), weight, &detail)
+        let Some(mut event) = make(&event_name, &subject::address(&address), weight, &detail.0)
         else {
             return;
         };

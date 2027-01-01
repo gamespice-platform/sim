@@ -54,7 +54,7 @@ fn finish(node: &mut Obj, skipped: bool) {
         }
         if let Ok(mut figure) = place.at("figure").try_to::<Gd<Node3D>>() {
             figure.queue_free();
-            place.set("figure", Variant::nil());
+            place.set("figure", &Variant::nil());
         }
         if let Ok(mut stage) = place.at("stage").try_to::<Gd<SubViewport>>() {
             stage.set_update_mode(UpdateMode::DISABLED);

@@ -91,7 +91,7 @@ fn grid(table: &mut VarDictionary, lo: Vector2, hi: Vector2, index: i32) {
                 .get(point)
                 .map_or_else(PackedInt32Array::new, |v| v.to());
             bucket.push(index);
-            table.set(point, bucket);
+            table.set(point, &bucket);
         }
     }
 }
@@ -186,7 +186,7 @@ fn polygons(job: &mut Obj) {
     let vertices = if cursor == 0 {
         let vertices = mesh.get_vertices();
         parents.resize(count);
-        set(job, "_vertices", &vertices);
+        set(job, "_vertices", vertices.clone());
         vertices
     } else {
         job.get("_vertices").to::<PackedVector3Array>()

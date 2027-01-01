@@ -438,7 +438,8 @@ pub(super) fn admit(bridge: &mut Obj, peer: i64) {
         let body = super::events::clock(&clock.call(&[]).to::<VarDictionary>());
         tell(bridge, peer, 10, &body);
     }
-    tell(bridge, peer, 14, &rules_body(bridge));
+    let rules = rules_body(bridge);
+    tell(bridge, peer, 14, &rules);
     for (method, kind) in [("standing_of", 13), ("stage_reference", 21)] {
         let rows = game
             .call(method, vslice![key(id)])

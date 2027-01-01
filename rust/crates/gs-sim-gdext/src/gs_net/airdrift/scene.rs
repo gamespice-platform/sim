@@ -292,8 +292,8 @@ impl GSSimAirdriftNet {
         peer_id: i64,
         session_id: i64,
         display_name: GString,
-        #[opt(default=None)] avatar: Option<Obj>,
-        #[opt(default=StringName::default())] record_key: StringName,
+        #[opt(default=crate::any_dict::Opt(None::<Obj>))] avatar: crate::any_dict::Opt<Option<Obj>>,
+        #[opt(default=&StringName::default())] record_key: StringName,
     ) -> Option<Obj> {
         let _entered = crate::stock::entered(&this, "add_player");
         add(
@@ -301,7 +301,7 @@ impl GSSimAirdriftNet {
             peer_id,
             session_id,
             display_name,
-            avatar,
+            avatar.0,
             record_key,
         )
     }

@@ -97,7 +97,7 @@ fn hash(registry: &mut Obj) -> GString {
         .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join("|");
-    GString::from(text)
+    GString::from(&text)
         .to_variant()
         .call("sha256_text", &[])
         .stringify()

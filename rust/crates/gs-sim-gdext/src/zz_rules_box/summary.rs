@@ -50,7 +50,7 @@ pub(crate) fn summary(boxes: &mut Obj) -> VarArray {
         let holder = effect.at("who").stringify();
         let key = format!("{kind}|{holder}");
         let mut row = rows.get(key.as_str()).map_or_else(|| {
-            let made = vdict!{"id"=>kind, "title"=>effect.at("title"), "stacks"=>0i64, "seconds"=>0f64,
+            let made = vdict!{"id"=>&kind, "title"=>&effect.at("title"), "stacks"=>0i64, "seconds"=>0f64,
                 "who"=>&who(&game, boxes, &holder), "scale"=>1f64};
             rows.set(key.as_str(), &made);
             made

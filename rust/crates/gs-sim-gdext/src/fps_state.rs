@@ -79,7 +79,8 @@ pub(crate) fn previous_position(controller: &Gd<Object>) -> Option<Vector3> {
     } else {
         "_previous_state"
     };
-    field(&controller.get(of).try_to::<Gd<Object>>().ok()?, "position")
+    let state = controller.get(of).try_to::<Gd<Object>>().ok()?;
+    field(&state, "position")
 }
 
 /// `GSFpsState.duplicate_state`: a state of its own. A state class that copies itself another way is asked.

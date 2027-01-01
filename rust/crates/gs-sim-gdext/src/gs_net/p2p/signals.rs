@@ -67,7 +67,7 @@ fn present(host: &mut Obj, body: &Variant) {
     };
     for id in peers.iter_shared() {
         let message =
-            vdict! {"from"=>id.stringify(),"kind"=>"present","payload"=>&VarDictionary::new()};
+            vdict! {"from"=>&id.stringify(),"kind"=>"present","payload"=>&VarDictionary::new()};
         host.emit_signal("received", &[message.to_variant()]);
     }
 }

@@ -74,7 +74,7 @@ pub(super) fn body(bridge: &mut Obj, key: &StringName) -> VarDictionary {
             data.set("damage", &damage(&mut hurt));
         }
         for (k, v) in trailer(bridge, &driver).iter_shared() {
-            data.set(k, v);
+            data.set(&k, &v);
         }
     }
     data
@@ -200,7 +200,7 @@ fn apply_state(breakage: &mut Obj, state: VarDictionary, velocities: VarDictiona
         static BREAK: Stock = Stock::new("gs_vehicle_breakage.gd", &["apply_state"]);
         if BREAK.own(breakage) == 0 {
             crate::vehicle::breakage::GSSimVehicleBreakageNode::apply_state(
-                node, state, velocities,
+                node, state, crate::any_dict::Opt(velocities),
             );
             return;
         }
@@ -268,7 +268,7 @@ fn apply_damage(bridge: &mut Obj, data: &VarDictionary) {
                 if let Ok(row) = v.try_to::<AnyArray>()
                     && row.len() == 3
                 {
-                    velocities.set(piece, at(&row, 0));
+                    velocities.set(&piece, at(&row, 0));
                 }
             }
         }

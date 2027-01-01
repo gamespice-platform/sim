@@ -122,7 +122,7 @@ pub(super) fn watchers(job: &mut Obj) {
         kept.push(&raw);
         let mut bucket = grid.get(origin).map_or_else(VarArray::new, |v| v.to());
         bucket.push(&at.to_variant());
-        grid.set(origin, bucket);
+        grid.set(origin, &bucket);
     }
     set(job, "_island_parent", parents);
     set(job, "_cursor", end as i64);
