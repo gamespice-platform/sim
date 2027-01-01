@@ -125,21 +125,12 @@ pub(super) fn texture(p: &Piece, path: &str) -> Option<Gd<Texture2D>> {
     if let Some(v) = cache.get(path) {
         return v.try_to().ok();
     }
-    let src = art
-        .clone()
-        .try_cast::<godot::classes::Script>()
-        .ok()?
-        .get_path()
-        .to_string();
-    let dir = src
-        .strip_suffix("game/fc_hud_glance.gd")
-        .unwrap_or("res://");
-    let file = if path.starts_with(dir) {
-        path.to_owned()
-    } else {
-        format!("{}{}", dir, path.trim_start_matches("res://"))
-    };
-    let tex = try_load::<Texture2D>(&file).ok();
+    // `Ink` is an inner class and has no path of its own, so the mount comes from `FcPaths`.
+    let file = crate::fc_tick::paths::rebase(path);
+    let tex = godot::classes::ResourceLoader::singleton()
+        .exists(&file)
+        .then(|| try_load::<Texture2D>(&file).ok())
+        .flatten();
     let pending = godot::classes::ProjectSettings::singleton()
         .get_setting("gs_cloud/late_groups/pending")
         .booleanize();
