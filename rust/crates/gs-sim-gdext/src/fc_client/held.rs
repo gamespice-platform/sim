@@ -88,7 +88,7 @@ names!(Names {
     state, _mesh, set_support_node, sprites,
     // The end of its present.
     position, _crest_level, _crest, _respawn_hidden, respawn_at, _respawn_since_ms, _hold_for_respawn, beacon,
-    beacon_marker, _new_beacon, local_view, global_position, advance, beacon_pulsed, queue_free, camera,
+    beacon_marker, _new_beacon, local_view, global_position, advance, beacon_pulsed, queue_free, camera, visible,
     replay_on_screen, _severed, _broken, _mend_body, _down_seen_dead, _down_at_ms, protected_view,
     protection_bubble, _new_bubble, sync,
 });
