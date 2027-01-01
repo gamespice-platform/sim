@@ -2,8 +2,9 @@
 //! where the sight rays run, the tallies written back and the old taunts dropped. The script keeps the survey and the
 //! settings, each called by name only when it is due.
 
-use super::gather::{Names, Obj, v3, val};
+use super::gather::{Obj, v3, val};
 use super::minds::GSSimPropMinds;
+use crate::gs_npc_ai::annotate::survey::Survey;
 use crate::roster_tick::{field, put};
 use crate::sight::{GSSimSightRay, SightQuery};
 use crate::stock::Stock;
@@ -13,24 +14,18 @@ use godot::prelude::*;
 
 /// The layers that stop a stand-in's sight.
 const SOLID: [&str; 2] = ["world", "prop"];
-static SURVEY: Stock = Stock::new("ph_bots_survey.gd", &["_prepare"]);
+/// A route or choke point slice costs several times the rest, so it takes the whole tick's share.
+static SURVEY: Survey = Survey {
+    script: Stock::new("ph_bots_survey.gd", &["_prepare"]),
+    begun: "_first_survey",
+    ms: "_annotate_ms",
+    steps: None,
+    slices: 8,
+    heavy: 8,
+    ahead: true,
+};
 /// Seconds a taunt is worth remembering.
 const TAUNT_KEPT: f64 = 12.0;
-
-/// Whether `script` has nothing left to survey: no map is up, or the one that is has been gone over.
-fn surveyed(k: &Names, script: &Obj, game: &Obj) -> bool {
-    if !SURVEY.extends(script) || SURVEY.own(script) != 0 {
-        return false;
-    }
-    let Some(map) = field::<Obj>(game, &k.map) else {
-        return true;
-    };
-    let id = field::<AnyDictionary>(game, &k.map_doc)
-        .and_then(|doc| doc.get(&"id".to_variant()))
-        .map_or_else(String::new, |id| id.stringify().to_string());
-    let key = format!("{id}|{}", map.instance_id().to_i64());
-    field::<GString>(script, &k._surveyed).is_some_and(|done| done.to_string() == key)
-}
 
 impl GSSimPropMinds {
     /// Points `ray` at the game's world, stopped by walls and furniture.
@@ -141,7 +136,7 @@ impl GSSimPropMinds {
         out
     }
 
-    /// One tick of every stand-in of `script.game`. In a round `script._prepare()` surveys the map first; every `every` ticks
+    /// One tick of every stand-in of `script.game`. In a round the map is surveyed first ([`Survey`]); every `every` ticks
     /// `script._on_due()` hands the settings over again.
     #[func(gd_self)]
     pub(crate) fn run(this: Gd<Self>, script: Gd<Object>, ray: Gd<GSSimSightRay>, every: i64) {
@@ -155,8 +150,8 @@ impl GSSimPropMinds {
             return;
         }
         let phase: i64 = field(&game, &k.phase).unwrap_or(0);
-        if phase != 0 && !surveyed(&k, &script, &game) {
-            script.call(&k._prepare, &[]);
+        if phase != 0 {
+            SURVEY.run(&game, &mut script);
         }
         let tick: i64 = field(&game, &k._tick).unwrap_or(0);
         let tuned = this.bind().tuned_at;

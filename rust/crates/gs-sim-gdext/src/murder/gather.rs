@@ -71,7 +71,6 @@ names!(
     _los,
     _on_due,
     _on_lines,
-    _prepare,
     _reach,
     _tick,
     alive,

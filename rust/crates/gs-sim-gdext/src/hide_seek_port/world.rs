@@ -3,6 +3,7 @@
 use super::{brain::GSSimHideBrain, rounds::GSSimHideRound};
 use crate::catching::GSSimCatching;
 use crate::game_frame::{num, obj};
+use crate::gs_npc_ai::annotate::survey::Survey;
 use crate::port_gs_props::toys as toy_rules;
 use crate::sight::GSSimSightRay;
 use crate::stock::Stock;
@@ -32,7 +33,16 @@ static GAME: Stock = Stock::new(
         "round_limit",
     ],
 );
-static BOTS: Stock = Stock::new("hs_bots.gd", &["drive", "_prepare"]);
+static BOTS: Stock = Stock::new("hs_bots.gd", &["drive"]);
+static SURVEY: Survey = Survey {
+    script: Stock::new("hs_bots.gd", &["_prepare"]),
+    begun: "_baked",
+    ms: "annotate_ms",
+    steps: Some("_job_steps"),
+    slices: 6,
+    heavy: 1,
+    ahead: false,
+};
 static STEP: Stock = Stock::new("hs_game.gd", &["step_against_view"]);
 static CATCH: Stock = Stock::new("hs_game.gd", &["_toucher", "_watcher"]);
 static PLAYER: Stock = Stock::new("hs_player.gd", &["is_alive"]);
@@ -73,21 +83,6 @@ fn holds(game: &Obj) {
         );
     }
 }
-/// Whether the map still wants its bake or its survey: false for good once both are done, and between two
-/// looks at a survey still under way.
-fn unprepared(game: &Obj, bots: &Obj) -> bool {
-    let Some(map) = obj(game, "map") else {
-        return false;
-    };
-    let id = game
-        .get("map_doc")
-        .to::<VarDictionary>()
-        .get("id")
-        .map_or_else(GString::new, |id| id.stringify());
-    let key = format!("{id}|{}", map.instance_id().to_i64());
-    let is = |field: &str| bots.get(field).stringify().to_string() == key;
-    !is("_surveyed") && !(is("_baked") && whole(game, "_tick") < whole(bots, "_survey_at"))
-}
 fn bots(game: &mut Obj) {
     let Some(mut bots) = obj(game, "bots") else {
         return;
@@ -104,8 +99,8 @@ fn bots(game: &mut Obj) {
     }) {
         return;
     }
-    if whole(game, "phase") != 0 && (own & 2 != 0 || unprepared(game, &bots)) {
-        bots.call("_prepare", &[]);
+    if whole(game, "phase") != 0 {
+        SURVEY.run(game, &mut bots);
     }
     if bots.get("_brain").is_nil() && !bots.call("_setup_brain", &[]).booleanize() {
         return;

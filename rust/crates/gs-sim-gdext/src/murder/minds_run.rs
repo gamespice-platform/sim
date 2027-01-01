@@ -4,8 +4,10 @@
 
 use super::gather::Obj;
 use super::minds::GSSimMurderMinds;
+use crate::gs_npc_ai::annotate::survey::Survey;
 use crate::roster_tick::{field, put};
 use crate::sight::GSSimSightRay;
+use crate::stock::Stock;
 use godot::builtin::{AnyDictionary, VarDictionary};
 use godot::classes::Node3D;
 use godot::prelude::*;
@@ -14,6 +16,15 @@ use godot::prelude::*;
 const SOLID: [&str; 3] = ["world", "prop", "toy"];
 /// What a script calls the tallies of [`GSSimMurderMinds::counts`], in their order.
 const TALLIES: [&str; 4] = ["shots", "stabs", "draws", "fetched"];
+static SURVEY: Survey = Survey {
+    script: Stock::new("mm_bots_state.gd", &["_prepare"]),
+    begun: "_baked",
+    ms: "annotate_ms",
+    steps: Some("_job_steps"),
+    slices: 6,
+    heavy: 1,
+    ahead: false,
+};
 
 impl GSSimMurderMinds {
     /// Tick, seconds a tick, phase and seconds left, as [`Self::drive`] reads them.
@@ -84,7 +95,7 @@ impl GSSimMurderMinds {
 
 #[godot_api(secondary)]
 impl GSSimMurderMinds {
-    /// One tick of every stand-in of `script.game`. In a round `script._prepare()` surveys the map first; every `every` ticks
+    /// One tick of every stand-in of `script.game`. In a round the map is surveyed first ([`Survey`]); every `every` ticks
     /// `script._on_due()` hands the settings over again; `script._on_lines(lines)` gets what they would say, if anything.
     #[func(gd_self)]
     pub(crate) fn run(this: Gd<Self>, script: Gd<Object>, ray: Gd<GSSimSightRay>, every: i64) {
@@ -98,7 +109,7 @@ impl GSSimMurderMinds {
             return;
         }
         if field::<i64>(&game, &k.phase).unwrap_or(0) != 0 {
-            script.call(&k._prepare, &[]);
+            SURVEY.run(&game, &mut script);
         }
         let tick: i64 = field(&game, &k._tick).unwrap_or(0);
         let tuned = this.bind().tuned_at;

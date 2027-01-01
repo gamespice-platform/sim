@@ -545,7 +545,12 @@ impl Round {
     }
 
     fn harmed(&self, id: &Variant) -> bool {
-        self.harmed.call(std::slice::from_ref(id)).booleanize()
+        match (self.harmed.object(), self.harmed.method_name()) {
+            (Some(mut game), Some(method)) if method == "can_be_harmed" => {
+                crate::damage_gates::harmed(&mut game, id)
+            }
+            _ => self.harmed.call(std::slice::from_ref(id)).booleanize(),
+        }
     }
 
     fn clear(&self, from: Vector3, to: Vector3) -> bool {

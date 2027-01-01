@@ -9,6 +9,7 @@ mod border;
 mod cover;
 mod finish;
 mod islands;
+pub(crate) mod survey;
 type Obj = Gd<Object>;
 const PHASES: [&str; 10] = [
     "polygons",

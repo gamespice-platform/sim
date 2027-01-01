@@ -148,7 +148,7 @@ fn key_of(game: &Obj, field: &str, entity: i64) -> StringName {
 }
 
 /// A game's `can_be_harmed`.
-fn harmed(game: &mut Obj, id: &Variant) -> bool {
+pub(crate) fn harmed(game: &mut Obj, id: &Variant) -> bool {
     if !stock(&HARMED, game) {
         return game
             .call("can_be_harmed", std::slice::from_ref(id))
