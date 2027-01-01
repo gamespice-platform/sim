@@ -197,8 +197,8 @@ pub(crate) fn collect(server: &mut Obj, now: f64, tick: i64) -> VarArray {
         }
         let info = death.at("info");
         let victim = death.at("victim");
-        let span = flat[flat.len() - 23] - flat[0];
-        let hold = num(&rules, "seconds").min(span as f64 + num(server, "slowmo_margin"));
+        let span = f64::from(flat[flat.len() - 23]) - f64::from(flat[0]);
+        let hold = num(&rules, "seconds").min(span + num(server, "slowmo_margin"));
         clips.push((victim, tick+(hold*num(server,"tick_rate")).ceil() as i64,
             vdict!{"v":3i64,"killer":killer,"cursor":flag(&rules,"include_cursor"),"f":&flat,"info":info.clone()},info));
     }
