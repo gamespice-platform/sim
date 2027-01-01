@@ -118,7 +118,7 @@ impl GSSimFcSideBits {
     fn push(&self, player: Gd<Object>, dv: Vector3, _event: Variant) {
         crate::calls::hit("GSSimFcSideBits.push");
         if let Some(mut controller) = object(&player, "controller") {
-            controller.call("apply_external_velocity", vslice![dv]);
+            super::rocket_jump::thrown(&mut controller, dv);
         }
     }
 

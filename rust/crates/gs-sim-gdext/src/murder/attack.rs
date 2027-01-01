@@ -6,7 +6,7 @@ use super::world::{GSSimMmGame, flag, native, now, players, sides, whole};
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
 use crate::unlag::GSSimUnlagRing;
-use godot::builtin::AnyDictionary;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 type Obj = Gd<Object>;
@@ -335,8 +335,73 @@ fn tally(game: &Obj, what: usize, id: &Variant) {
     if PROGRESS.own(&progress) & (1 << what) != 0 {
         progress.call(method, std::slice::from_ref(id));
     } else if PROGRESS.extends(&progress) {
+        #[cfg(feature = "rank")]
+        if filed(&progress, id, &StringName::from(stat)) {
+            return;
+        }
         progress.call("record", vslice![*id, StringName::from(stat)]);
     }
+}
+
+/// `GSStatsPlayerProgress.record` and `MmProgress._after_record` for a player whose session is open. False leaves it to
+/// the script: an override, or the player's first number, which opens the session.
+#[cfg(feature = "rank")]
+fn filed(progress: &Obj, id: &Variant, stat: &StringName) -> bool {
+    static FILED: Stock = Stock::new(
+        "mm_progress.gd",
+        &["record", "_body", "_key", "_begin", "_after_record"],
+    );
+    if FILED.own(progress) != 0 {
+        return false;
+    }
+    let Some(mut stats) = obj(progress, "stats") else {
+        return true;
+    };
+    let player = crate::zz_asks::dict(progress, "players")
+        .get(id)
+        .and_then(|p| p.try_to::<Obj>().ok());
+    if player.is_none_or(|p| flag(&p, "is_bot")) {
+        return true;
+    }
+    let Some(key) = crate::zz_asks::dict(progress, "_keys")
+        .get(id)
+        .map(|k| k.to::<StringName>())
+    else {
+        return false;
+    };
+    if !crate::zz_asks::dict(&stats, "_players").contains_key(&key) {
+        return false;
+    }
+    let none = VarDictionary::new();
+    let Some(said) = crate::stat_tally::tracker::record(&mut stats, &key, stat, 1., &none) else {
+        return false;
+    };
+    if let Err(why) = said {
+        godot_warn!("murder: the reading {stat} of {id} was refused: {why}");
+        return true;
+    }
+    let Some(mut rank) = obj(progress, "rank") else {
+        return true;
+    };
+    let term = rank
+        .get("terms")
+        .try_to::<AnyArray>()
+        .is_ok_and(|terms| {
+            terms.iter_shared().any(|t| {
+                t.try_to::<AnyDictionary>()
+                    .ok()
+                    .and_then(|t| t.get("stat"))
+                    .is_some_and(|s| s.to_string() == stat.to_string())
+            })
+        });
+    if term && let Some(session) = crate::stat_tally::tracker::session(&mut stats, &key) {
+        let schema = obj(&stats, "schema");
+        if crate::stat_tally::rank::publish(&mut rank, id, &session, schema).is_none() {
+            let values = stats.call("session_values", vslice![key]);
+            rank.call("publish_lifetime", vslice![*id, values, stats.get("schema")]);
+        }
+    }
+    true
 }
 
 /// One gun shot for Accuracy: the gun is a hitscan of this game's own, so no gs-combat `shot_resolved` carries it.

@@ -83,11 +83,16 @@ pub(super) fn throw(
         return Some(false);
     }
     let push = after - velocity;
-    if CONTROLLER.extends(&controller) && CONTROLLER.own(&controller) == 0 {
+    thrown(&mut controller, push);
+    Some(true)
+}
+
+/// `GSFpsController.apply_external_velocity`: `push` waits for the controller's next tick. A controller with its own is asked.
+pub(super) fn thrown(controller: &mut Gd<Object>, push: Vector3) {
+    if CONTROLLER.extends(controller) && CONTROLLER.own(controller) == 0 {
         let sum = vec3(&controller.get("_external_velocity")) + push;
         controller.set("_external_velocity", &sum.to_variant());
     } else {
         controller.call("apply_external_velocity", vslice![push]);
     }
-    Some(true)
 }
