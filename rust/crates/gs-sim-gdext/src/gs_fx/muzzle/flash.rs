@@ -296,7 +296,10 @@ pub(crate) fn stop(flash: &mut Obj) {
 
 pub(crate) fn aim(flash: &mut Flash, on: bool) {
     if !FLASH.extends(flash) || FLASH.own(flash) & 4 != 0 {
-        flash.call("set_aimed", vslice![on]);
+        // A plain node (no GameSpice FX) has no dimming to do.
+        if flash.has_method("set_aimed") {
+            flash.call("set_aimed", vslice![on]);
+        }
         return;
     }
     if flash.get("_aimed").booleanize() == on {

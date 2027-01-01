@@ -155,6 +155,10 @@ fn split(arrays: &mut VarArray) {
     ] {
         let slot = kind.ord() as usize;
         let src = arrays.at(slot);
+        // A missing channel converts to an empty packed array instead of failing.
+        if src.is_nil() {
+            continue;
+        }
         if let Ok(mut uv) = src.try_to::<PackedVector2Array>() {
             for &(a, b) in &edges {
                 uv.push((uv[a] + uv[b]) * 0.5);
