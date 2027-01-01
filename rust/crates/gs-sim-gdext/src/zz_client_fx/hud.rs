@@ -220,8 +220,11 @@ fn hurt(hud: &Obj, delta: f64) {
         let mut color = rect.get_color();
         color.a = (left / 1.2).clamp(0.0, 1.0) as f32 * 0.7;
         rect.set_color(color);
-        rect.set_position(Vector2::new(x, y));
-        rect.set_size(Vector2::new(w, h));
+        // Offsets, not a position: the marks are anchored to the middle of the screen.
+        rect.set_offset(godot::global::Side::LEFT, x);
+        rect.set_offset(godot::global::Side::TOP, y);
+        rect.set_offset(godot::global::Side::RIGHT, x + w);
+        rect.set_offset(godot::global::Side::BOTTOM, y + h);
     }
 }
 
