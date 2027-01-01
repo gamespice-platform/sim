@@ -688,7 +688,7 @@ mod behaviour {
             let Some(velocity) = baseline.get(&velocity_property) else {
                 return heard;
             };
-            let seconds = ((tick - at) as f64 / rate).clamp(0.0, cap) as f32;
+            let seconds = (((tick - at) as f64).clamp(0.0, cap * rate) / rate) as f32;
             if let (Ok(point), Ok(speed)) =
                 (heard.try_to::<Vector3>(), velocity.try_to::<Vector3>())
             {
