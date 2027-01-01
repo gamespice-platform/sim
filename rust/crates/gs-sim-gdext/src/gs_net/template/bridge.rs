@@ -63,10 +63,10 @@ fn input(mut bridge: Obj, peer: i64, payload: PackedByteArray) {
     };
     if payload.len() <= 4
         || !net.get("is_server").booleanize()
-        || !bridge
-            .get("_player_of_peer")
-            .to::<AnyDictionary>()
-            .contains_key(peer)
+        || !net
+            .get("_peers")
+            .try_to::<Array<i64>>()
+            .is_ok_and(|peers| peers.contains(peer))
     {
         return;
     }
@@ -440,18 +440,22 @@ impl GSSimTplLink {
     }
     #[func(gd_self)]
     fn send_snapshot(this: Gd<Self>, peer_id: i64, payload: PackedByteArray) {
+        let _entered = crate::stock::entered(&this, "send_snapshot");
         send(&mut this.upcast(), Route::Snapshot, peer_id, &payload);
     }
     #[func(gd_self)]
     fn send_event(this: Gd<Self>, peer_id: i64, payload: PackedByteArray) {
+        let _entered = crate::stock::entered(&this, "send_event");
         send(&mut this.upcast(), Route::Event, peer_id, &payload);
     }
     #[func(gd_self)]
     fn send_input(this: Gd<Self>, payload: PackedByteArray) {
+        let _entered = crate::stock::entered(&this, "send_input");
         send(&mut this.upcast(), Route::Input, 1, &payload);
     }
     #[func(gd_self)]
     fn send_request(this: Gd<Self>, payload: PackedByteArray) {
+        let _entered = crate::stock::entered(&this, "send_request");
         send(&mut this.upcast(), Route::Request, 1, &payload);
     }
     #[func(gd_self)]
