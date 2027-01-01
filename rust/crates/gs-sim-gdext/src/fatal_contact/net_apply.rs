@@ -393,7 +393,7 @@ impl GSSimFcNetApply {
         if slot == current {
             copy(net, &k.net_magazine, &mut held, &k.magazine);
             let kind = field::<Obj>(&held, &k.def)?.get(&k.ammo_type);
-            if !kind.try_to::<StringName>().ok()?.is_empty() {
+            if !kind.try_to_relaxed::<StringName>().ok()?.is_empty() {
                 let mut pools: Obj = field(&arsenal, &k._ammo)?;
                 let reserve = int(net, &k.net_reserve);
                 if carry::pool_count(&mut pools, &kind) != reserve {

@@ -365,7 +365,7 @@ impl GSSimRoundFrame {
             .and_then(|dealt| {
                 dealt
                     .iter_shared()
-                    .filter_map(|id| id.try_to::<StringName>().ok())
+                    .filter_map(|id| id.try_to_relaxed::<StringName>().ok())
                     .find(|id| self.slots.get(id) == Some(&slot))
             })
             .unwrap_or_default()
@@ -383,7 +383,7 @@ impl GSSimRoundFrame {
         }
         body.clone()
             .call(&self.n.held_id, &[])
-            .try_to::<StringName>()
+            .try_to_relaxed::<StringName>()
             .unwrap_or_default()
     }
 

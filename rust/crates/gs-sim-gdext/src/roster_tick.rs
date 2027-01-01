@@ -89,7 +89,7 @@ names! {
 
 /// Reads `name` of `obj` as `T`; `None` when it holds anything else.
 pub(crate) fn field<T: FromGodot>(obj: &Gd<Object>, name: &StringName) -> Option<T> {
-    obj.get(name).try_to::<T>().ok()
+    obj.get(name).try_to_relaxed::<T>().ok()
 }
 
 pub(crate) fn put<T: ToGodot>(obj: &mut Gd<Object>, name: &StringName, value: T) {
