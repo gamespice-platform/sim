@@ -617,6 +617,10 @@ pub(super) fn stock_pass(host: &mut Obj) -> VarArray {
         budget(host, &queue, &playlist);
         for made in matches {
             found.push(&made.to_variant());
+            if let Some(mut log) = crate::zz_tick::global("GSLog") {
+                let told = made.clone().call("describe", &[]);
+                log.call("info", vslice!["matchmaking", "match found", told]);
+            }
             let timeout = num(&playlist, "accept_timeout_sec");
             if timeout <= 0.0 {
                 if MAKER.own(host) & 4 != 0
