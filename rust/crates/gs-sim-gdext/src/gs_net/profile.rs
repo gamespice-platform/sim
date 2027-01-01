@@ -193,11 +193,31 @@ fn submit(link: &Obj, request: &VarDictionary) -> Variant {
         sent
     }
 }
+fn log(level: &str, text: &str, fields: VarDictionary) {
+    if let Some(mut log) = crate::zz_tick::global("GSLog") {
+        log.call(level, vslice!["profile", text, fields]);
+    }
+}
+fn bad_row(result: &Variant) {
+    let why = result
+        .try_to::<Obj>()
+        .ok()
+        .and_then(|result| obj(&result, "error"))
+        .map_or_else(Variant::nil, |error| error.get("message"));
+    log("warn", "bad profile row", vdict! { "why" => &why });
+}
 fn send_row(link: &Obj, peer: i64, data: &VarDictionary) {
     let body = encode(data);
-    if body.to_string().len() as i64 <= bound(link, 2) {
-        send(link, peer, "RowMessage", &body, true);
+    let size = body.to_string().len() as i64;
+    if size > bound(link, 2) {
+        log(
+            "error",
+            "profile row not sent: too large (raise max_row_bytes, 0 = unlimited)",
+            vdict! { "bytes" => size, "max_row_bytes" => &link.get("max_row_bytes"), "peer" => peer },
+        );
+        return;
     }
+    send(link, peer, "RowMessage", &body, true);
 }
 fn from_peer(link: &Obj, peer: i64, body: &GString) -> Variant {
     let Some(mut result) = obj(link, "_profile_result") else {
@@ -242,10 +262,15 @@ fn receive(link: &mut Obj, packet: &Obj, tag: i64) {
                 return;
             };
             let outcome = decode(&mut result, &packet.get("body").stringify());
-            if let Some(value) = outcome.try_to::<Obj>().ok().filter(|v| flag(v, "ok"))
-                && let Some(mut runtime) = obj(link, "runtime")
-            {
-                runtime.call("apply_row", vslice![value.get("value")]);
+            let Some(value) = outcome.try_to::<Obj>().ok().filter(|v| flag(v, "ok")) else {
+                bad_row(&outcome);
+                return;
+            };
+            if let Some(mut runtime) = obj(link, "runtime") {
+                let applied = runtime.call("apply_row", vslice![value.get("value")]);
+                if applied.try_to::<Obj>().is_ok_and(|a| !flag(&a, "ok")) {
+                    bad_row(&applied);
+                }
             }
         }
         3 => {
