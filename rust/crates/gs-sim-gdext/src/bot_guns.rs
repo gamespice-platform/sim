@@ -128,9 +128,7 @@ impl GunRules {
             return Some(-1.0);
         }
         #[cfg(feature = "motor")]
-        let seen = if world
-            .get_script()
-            .is_some_and(|s| s.get_path().to_string().ends_with("/fc_bots_world.gd"))
+        let seen = if crate::fc_tick::bot_nav::FC_WORLD.keeps(world, "contact")
             && let Ok(nav) = world
                 .get("_ways")
                 .try_to::<Gd<crate::fc_tick::bot_nav::GSSimFcBotNav>>()

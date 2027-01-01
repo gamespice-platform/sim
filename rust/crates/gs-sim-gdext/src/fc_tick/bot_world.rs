@@ -7,7 +7,6 @@ use crate::names::{held, names, write};
 use crate::stock::Stock;
 
 static WORLD: Stock = Stock::new("gs_bot_world.gd", &["table"]);
-static FC: Stock = Stock::new("fc_bots_world_nav.gd", &["surf_for_map"]);
 
 names!(Names {
     contact_table,
@@ -98,11 +97,7 @@ pub(super) fn made(roster: &mut Gd<Object>) -> Option<Gd<Object>> {
 }
 
 pub(super) fn pilot(world: &mut Gd<Object>) -> Variant {
-    if FC.own(world) != 0
-        && !world
-            .get_script()
-            .is_some_and(|s| s.get_path().to_string().ends_with("/fc_bots_world.gd"))
-    {
+    if !super::bot_nav::FC_WORLD.keeps(world, "surf_for_map") {
         return world.call("surf_for_map", &[]);
     }
     let Some(ways) =

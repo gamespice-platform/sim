@@ -76,6 +76,10 @@ pub(crate) fn is_entered(id: i64, hook: &str) -> bool {
 /// The hooks of one stock script. `file` is its file name: a class that extends it further is compared with it.
 pub(crate) struct Stock {
     file: &'static str,
+    /// A class inside [`Stock::source`], empty for the file's own class. Godot gives an inner class no path.
+    class: &'static str,
+    #[cfg_attr(not(feature = "motor"), allow(dead_code))]
+    source: &'static str,
     hooks: &'static [&'static str],
     /// Script instance id to the hooks it overrides. Shared: a hosted server's tick may run on another thread.
     known: LazyLock<Mutex<HashMap<i64, u32>>>,
@@ -87,10 +91,81 @@ impl Stock {
     pub(crate) const fn new(file: &'static str, hooks: &'static [&'static str]) -> Self {
         Self {
             file,
+            class: "",
+            source: "",
             hooks,
             known: LazyLock::new(Mutex::default),
             chain: LazyLock::new(Mutex::default),
         }
+    }
+
+    /// The stock class `class` declared inside the game script `source`, a `res://game/` path as it was authored.
+    #[allow(dead_code)]
+    pub(crate) const fn inner(
+        source: &'static str,
+        class: &'static str,
+        hooks: &'static [&'static str],
+    ) -> Self {
+        Self {
+            file: class,
+            class,
+            source,
+            hooks,
+            known: LazyLock::new(Mutex::default),
+            chain: LazyLock::new(Mutex::default),
+        }
+    }
+
+    /// The instance id of the inner stock class: `Ok(None)` for a file's own class, an error while its file does not
+    /// load, when nothing may be remembered.
+    fn inner_id(&self) -> Result<Option<i64>, ()> {
+        if self.class.is_empty() {
+            return Ok(None);
+        }
+        #[cfg(feature = "motor")]
+        if !godot::classes::ResourceLoader::singleton()
+            .exists(&crate::fc_tick::paths::rebase(self.source))
+        {
+            // Another game: no script has this id.
+            return Ok(Some(0));
+        }
+        #[cfg(feature = "motor")]
+        if let Some(outer) = crate::fc_tick::global(self.source)
+            .and_then(|outer| outer.try_cast::<Script>().ok())
+            && let Some(inner) = script_constant(&outer, self.class)
+                .and_then(|inner| inner.try_to::<Gd<Script>>().ok())
+        {
+            return Ok(Some(inner.instance_id().to_i64()));
+        }
+        Err(())
+    }
+
+    /// The stock script in `script`'s base chain, itself included.
+    fn stock_of(&self, script: &Gd<Script>) -> Result<Option<Gd<Script>>, ()> {
+        let inner = self.inner_id()?;
+        let mut at = Some(script.clone());
+        while let Some(s) = &at {
+            let found = match inner {
+                Some(id) => s.instance_id().to_i64() == id,
+                None => s.get_path().to_string().rsplit('/').next() == Some(self.file),
+            };
+            if found {
+                break;
+            }
+            at = s.get_base_script();
+        }
+        Ok(at)
+    }
+
+    /// Whether `of` is of the stock class and runs its `hook`, which is one of this stock's hooks.
+    #[allow(dead_code)]
+    pub(crate) fn keeps(&self, of: &Gd<impl Inherits<Object>>, hook: &str) -> bool {
+        self.extends(of)
+            && self
+                .hooks
+                .iter()
+                .position(|name| *name == hook)
+                .is_some_and(|i| self.own(of) & (1 << i) == 0)
     }
 
     /// The stock script's file name.
@@ -129,18 +204,19 @@ impl Stock {
         {
             return *bits;
         }
-        let mut at = Some(script.clone());
-        while let Some(s) = &at {
-            if s.get_path().to_string().rsplit('/').next() == Some(self.file) {
-                break;
-            }
-            at = s.get_base_script();
-        }
+        let stock = self.stock_of(&script);
         let mine = self.declared(&script);
-        let theirs = at.map_or_else(|| vec![0; self.hooks.len()], |s| self.declared(&s));
+        let theirs = stock
+            .as_ref()
+            .ok()
+            .and_then(Option::as_ref)
+            .map_or_else(|| vec![0; self.hooks.len()], |s| self.declared(s));
         let bits = (0..self.hooks.len())
             .filter(|&i| mine[i] > theirs[i])
             .fold(0, |bits, i| bits | 1 << i);
+        if stock.is_err() {
+            return bits;
+        }
         self.known
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -162,14 +238,10 @@ impl Stock {
         {
             return *known;
         }
-        let mut at = Some(script);
-        while let Some(s) = &at {
-            if s.get_path().to_string().rsplit('/').next() == Some(self.file) {
-                break;
-            }
-            at = s.get_base_script();
-        }
-        let found = at.is_some();
+        let Ok(stock) = self.stock_of(&script) else {
+            return false;
+        };
+        let found = stock.is_some();
         self.chain
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

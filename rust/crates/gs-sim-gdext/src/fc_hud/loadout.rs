@@ -4,8 +4,9 @@ use crate::hud_piece::GSSimHudPiece;
 use super::*;
 use crate::held_slot as held;
 use godot::classes::{Engine, SubViewport};
-static GLANCE: Stock = Stock::new(
-    "fc_hud_glance.gd",
+static GLANCE: Stock = Stock::inner(
+    "res://game/fc_hud_glance.gd",
+    "WeaponSlots",
     &[
         "show_slots",
         "show_buttons",

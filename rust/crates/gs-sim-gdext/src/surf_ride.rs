@@ -160,7 +160,11 @@ pub(crate) fn event_of(course: &mut Obj, state: &Obj) -> i64 {
 }
 
 fn event(k: &Keys, course: &mut Obj, state: &Obj, p: Vector3) -> i64 {
-    static REPLAY: Stock = Stock::new("fc_surf_rides.gd", &["event_at"]);
+    static REPLAY: Stock = Stock::inner(
+        "res://game/fc_surf_rides.gd",
+        "ReplayCourse",
+        &["event_at"],
+    );
     if REPLAY.extends(course)
         && REPLAY.own(course) == 0
         && course.get("current").try_to::<Gd<Object>>().is_ok()

@@ -16,7 +16,7 @@ pub(super) fn mounts() -> u64 {
 }
 
 /// `FcPaths.rebase` of a game file's path; an addon stays where it is.
-pub(super) fn rebase(path: &str) -> String {
+pub(crate) fn rebase(path: &str) -> String {
     let root = ROOT.lock().unwrap_or_else(PoisonError::into_inner);
     match path.strip_prefix("res://") {
         Some(file)

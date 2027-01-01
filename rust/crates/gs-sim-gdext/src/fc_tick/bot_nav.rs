@@ -16,6 +16,29 @@ use crate::names::{held, names, read, read_array, read_dict, write};
 use crate::stock::Stock;
 
 static CONFIG: Stock = Stock::new("gs_config.gd", &[]);
+/// The bots' world of a Fatal Contact game.
+pub(crate) static FC_WORLD: Stock = Stock::inner(
+    "res://game/fc_bots_world.gd",
+    "World",
+    &[
+        "walkable_near",
+        "_walkable_near",
+        "waypoints",
+        "projectile_speed",
+        "contact",
+        "contacts",
+        "drops",
+        "route",
+        "route_detail",
+        "route_detail_as",
+        "surf_for_map",
+        "_load_links",
+        "wall_ahead",
+        "line_of_sight",
+        "sight_callable",
+        "now",
+    ],
+);
 
 /// Spawns closer than this, metres, are one place to roam to.
 const SPAWN_THINNING: f64 = 25.0;
@@ -160,8 +183,7 @@ impl GSSimFcBotNav {
             }
             #[cfg(all(feature = "navjoin", feature = "navpoly", feature = "navroute"))]
             {
-                static LINKS: Stock = Stock::new("fc_bots_world_nav.gd", &["_load_links"]);
-                if LINKS.own(&world) == 0 && world.get("_fc_drop_source").booleanize() {
+                if FC_WORLD.keeps(&world, "_load_links") && world.get("_fc_drop_source").booleanize() {
                     return self.links(world, nav);
                 }
             }
@@ -288,12 +310,10 @@ impl GSSimFcBotNav {
     pub(crate) fn walkable_near(&self, world: Gd<Object>, at: Vector3) -> Vector3 {
         crate::calls::hit("GSSimFcBotNav.walkable_near");
         self.lapped("bot_walkable", &world, |k| {
-            static WORLD: Stock = Stock::new("fc_bots_world.gd", &["_walkable_near"]);
             let Some(hook) = asked(&world, &k.walkable_fn) else {
                 return Vector3::INF;
             };
-            if WORLD.extends(&world)
-                && WORLD.own(&world) == 0
+            if FC_WORLD.keeps(&world, "_walkable_near")
                 && hook.method_name() == Some(StringName::from("_walkable_near"))
             {
                 return self.closest(world.clone(), at);
@@ -382,7 +402,7 @@ impl GSSimFcBotNav {
 
     /// GSBotWorld.contacts.
     #[func]
-    fn contacts(&self, world: Gd<Object>) -> Variant {
+    pub(crate) fn contacts(&self, world: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcBotNav.contacts");
         NAMES.with(|k| match bot_world::table(&world) {
             Some(table) => {
@@ -556,8 +576,7 @@ impl GSSimFcBotNav {
                 return nav.call(&k.route, &ends);
             }
         }
-        static WORLD: Stock = Stock::new("fc_bots_world_nav.gd", &["route"]);
-        let points = if WORLD.extends(world) && WORLD.own(world) == 0 {
+        let points = if FC_WORLD.keeps(world, "route") {
             self.corners(k, world, vec3(&ends[0]), vec3(&ends[1]))
                 .unwrap_or_default()
         } else {

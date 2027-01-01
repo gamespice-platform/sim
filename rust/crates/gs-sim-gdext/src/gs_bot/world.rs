@@ -166,7 +166,7 @@ pub(crate) fn senses(world: &mut Obj) -> Option<Senses> {
         let all = if table(world).is_some() {
             VarArray::new().to_variant()
         } else {
-            world.call("contacts", &[])
+            contacts(world)
         };
         return world.call("senses", &[all]).try_to().ok();
     }
@@ -219,8 +219,7 @@ fn prepare(world: &mut Obj, supplied: Option<AnyArray>) -> Option<Senses> {
                 // A game's own `contacts` may ask these senses.
                 drop(scan);
                 let all = supplied.unwrap_or_else(|| {
-                    world
-                        .call("contacts", &[])
+                    contacts(world)
                         .try_to()
                         .unwrap_or_else(|_| crate::any_dict::no_array())
                 });
@@ -323,7 +322,8 @@ pub(crate) fn last_sound(world: &mut Obj) -> i64 {
 pub(crate) fn sight(world: &mut Obj) -> Callable {
     let own = WORLD.own(world);
     #[cfg(all(feature = "motor", feature = "pvs"))]
-    if fc_stock(world)
+    if fc_stock(world, "sight_callable")
+        && fc_stock(world, "line_of_sight")
         && let Ok(sight) = world
             .get("_sight")
             .try_to::<Gd<crate::fc_tick::bot_sight::GSSimFcSight>>()
@@ -342,16 +342,15 @@ pub(crate) fn sight(world: &mut Obj) -> Callable {
     }
 }
 
+/// Whether `world` is Fatal Contact's own and runs its `hook` as the game declares it.
 #[cfg(feature = "motor")]
-fn fc_stock(world: &Obj) -> bool {
-    world
-        .get_script()
-        .is_some_and(|script| script.get_path().to_string().ends_with("/fc_bots_world.gd"))
+fn fc_stock(world: &Obj, hook: &str) -> bool {
+    crate::fc_tick::bot_nav::FC_WORLD.keeps(world, hook)
 }
 
 pub(crate) fn walkable(world: &mut Obj, at: Vector3) -> Vector3 {
     #[cfg(feature = "motor")]
-    if fc_stock(world)
+    if fc_stock(world, "walkable_near")
         && let Ok(nav) = world
             .get("_ways")
             .try_to::<Gd<crate::fc_tick::bot_nav::GSSimFcBotNav>>()
@@ -376,7 +375,7 @@ pub(crate) fn walkable(world: &mut Obj, at: Vector3) -> Vector3 {
 
 pub(crate) fn waypoints(world: &mut Obj) -> PackedVector3Array {
     #[cfg(feature = "motor")]
-    if fc_stock(world)
+    if fc_stock(world, "waypoints")
         && let Ok(nav) = world
             .get("_ways")
             .try_to::<Gd<crate::fc_tick::bot_nav::GSSimFcBotNav>>()
@@ -404,9 +403,50 @@ pub(crate) fn waypoints(world: &mut Obj) -> PackedVector3Array {
     points
 }
 
+/// The world's contacts, null when its script has to be asked.
+#[cfg(feature = "motor")]
+pub(crate) fn fc_contacts(world: &Obj) -> Option<Variant> {
+    if !fc_stock(world, "contacts") {
+        return None;
+    }
+    let nav = world
+        .get("_ways")
+        .try_to::<Gd<crate::fc_tick::bot_nav::GSSimFcBotNav>>()
+        .ok()?;
+    Some(nav.bind().contacts(world.clone()))
+}
+
+#[cfg(not(feature = "motor"))]
+pub(crate) fn fc_contacts(_world: &Obj) -> Option<Variant> {
+    None
+}
+
+/// The pickups lying about, null when the world's script has to be asked.
+#[cfg(feature = "motor")]
+pub(crate) fn fc_drops(world: &Obj) -> Option<Variant> {
+    if !fc_stock(world, "drops") {
+        return None;
+    }
+    let nav = world
+        .get("_ways")
+        .try_to::<Gd<crate::fc_tick::bot_nav::GSSimFcBotNav>>()
+        .ok()?;
+    Some(nav.bind().drops(world.clone()))
+}
+
+#[cfg(not(feature = "motor"))]
+pub(crate) fn fc_drops(_world: &Obj) -> Option<Variant> {
+    None
+}
+
+/// `world.contacts()`.
+fn contacts(world: &mut Obj) -> Variant {
+    fc_contacts(world).unwrap_or_else(|| world.call("contacts", &[]))
+}
+
 pub(crate) fn projectile_speed(world: &mut Obj, me: Variant) -> f64 {
     #[cfg(feature = "motor")]
-    if fc_stock(world)
+    if fc_stock(world, "projectile_speed")
         && let Ok(nav) = world
             .get("_ways")
             .try_to::<Gd<crate::fc_tick::bot_nav::GSSimFcBotNav>>()
@@ -428,8 +468,7 @@ pub(crate) fn route(world: &Obj, from: Vector3, to: Vector3, team: i64) -> Optio
     #[cfg(feature = "motor")]
     {
         use crate::fc_tick::bot_nav::GSSimFcBotNav;
-        static FC: Stock = Stock::new("fc_bots_world.gd", &["route_detail_as"]);
-        if world.get("_fc_drop_source").booleanize() && FC.own(world) == 0 {
+        if world.get("_fc_drop_source").booleanize() && fc_stock(world, "route_detail_as") {
             let nav = world.get("_ways").try_to::<Gd<GSSimFcBotNav>>().ok()?;
             return Some(nav.bind().route_detail_as(world.clone(), from, to, team));
         }
@@ -491,7 +530,7 @@ pub(crate) fn ladder(world: &Obj, ride: i32) -> Option<Variant> {
 
 pub(crate) fn wall(world: &mut Obj, from: Vector3, dir: Vector3, reach: f64) -> VarDictionary {
     #[cfg(all(feature = "motor", feature = "pvs"))]
-    if fc_stock(world)
+    if fc_stock(world, "wall_ahead")
         && let Ok(sight) = world
             .get("_sight")
             .try_to::<Gd<crate::fc_tick::bot_sight::GSSimFcSight>>()

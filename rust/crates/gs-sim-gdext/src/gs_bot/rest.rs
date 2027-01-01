@@ -505,7 +505,9 @@ fn stock_nearest(k: &Names, t: &Think, here: Vector3) -> Vector3 {
     }
     static WORLD: Stock = Stock::new("gs_bot_world.gd", &["contacts"]);
     static CONTACT: Stock = Stock::new("gs_bot_contact.gd", &["is_enemy"]);
-    let contacts = if WORLD.own(&world) != 0 {
+    let contacts = if let Some(all) = super::world::fc_contacts(&world) {
+        all
+    } else if WORLD.own(&world) != 0 {
         world.call("contacts", &[])
     } else {
         let ask = world.get("contacts_fn").to::<Callable>();

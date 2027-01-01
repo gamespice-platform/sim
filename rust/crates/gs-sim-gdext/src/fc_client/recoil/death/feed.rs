@@ -6,7 +6,11 @@ use godot::prelude::*;
 
 static HUD: Stock = Stock::new("fc_hud.gd", &["show_kill", "_on_kill"]);
 static BASE: Stock = Stock::new("fc_hud_base.gd", &["note_kill", "cause_label"]);
-static ROW: Stock = Stock::new("fc_hud_glance.gd", &["add_kill"]);
+static ROW: Stock = Stock::inner(
+    "res://game/fc_hud_glance.gd",
+    "KillFeed",
+    &["add_kill"],
+);
 
 #[godot_api(secondary)]
 impl GSSimFcRecoil {

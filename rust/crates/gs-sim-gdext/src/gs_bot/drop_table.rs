@@ -81,7 +81,9 @@ fn load(world: &mut Obj, version: i64) -> Option<Obj> {
         }
         columns
     } else {
-        let drops = if WORLD.own(world) & 2 != 0 {
+        let drops = if let Some(drops) = super::world::fc_drops(world) {
+            drops
+        } else if WORLD.own(world) & 2 != 0 {
             world.call("drops", &[])
         } else {
             let ask = hook(world, "drops_fn");

@@ -36,7 +36,11 @@ fn stat(piece: &mut Piece, mid: Vector2, tex: Option<&Gd<Texture2D>>, value: i64
 }
 
 fn shown(p: &mut Piece) -> Vec<VarDictionary> {
-    static LOOK: Stock = Stock::new("fc_hud_glance.gd", &["shown", "fits"]);
+    static LOOK: Stock = Stock::inner(
+        "res://game/fc_hud_glance.gd",
+        "Portraits",
+        &["shown", "fits"],
+    );
     let rows = if LOOK.own(p) & 1 != 0 {
         p.call("shown", &[])
     } else {

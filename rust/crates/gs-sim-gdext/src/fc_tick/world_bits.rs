@@ -308,9 +308,10 @@ impl GSSimFcWorldBits {
         if !brains.contains_key(attacker) {
             world.get("woken").call("set", vslice![victim, true]);
         }
-        let contact = if let Ok(nav) = world
-            .get("_ways")
-            .try_to::<Gd<super::bot_nav::GSSimFcBotNav>>()
+        let contact = if super::bot_nav::FC_WORLD.keeps(&world, "contact")
+            && let Ok(nav) = world
+                .get("_ways")
+                .try_to::<Gd<super::bot_nav::GSSimFcBotNav>>()
         {
             nav.bind().contact(world.clone(), attacker)
         } else {
@@ -329,8 +330,7 @@ impl GSSimFcWorldBits {
 }
 
 fn world_now(world: &mut Gd<Object>) -> f64 {
-    static NOW: crate::stock::Stock = crate::stock::Stock::new("fc_bots_world.gd", &["now"]);
-    if NOW.own(world) != 0 {
+    if !super::bot_nav::FC_WORLD.keeps(world, "now") {
         return super::float(&world.call("now", &[]));
     }
     int(&world.get("_tick")).max(0) as f64 / super::float(&world.get("tick_rate"))

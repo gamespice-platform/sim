@@ -264,9 +264,7 @@ impl GSSimFcTickVehicles {
         let detail = if let Ok(ways) = world
             .get("_ways")
             .try_to::<Gd<super::bot_nav::GSSimFcBotNav>>()
-            && world
-                .get_script()
-                .is_some_and(|s| s.get_path().to_string().ends_with("/fc_bots_world.gd"))
+            && super::bot_nav::FC_WORLD.keeps(&world, "route_detail")
         {
             ways.bind().route_detail_as(world.clone(), from, to, 0)
         } else {

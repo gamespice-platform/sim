@@ -416,7 +416,11 @@ fn score(p: &mut Piece, draw: bool) -> Rect2 {
     let sides = on(p, "sides");
     let under = under(p);
     let visible = sides || !clock.is_empty();
-    static TEAM: Stock = Stock::new("fc_hud_glance.gd", &["plate_width", "plate_rect"]);
+    static TEAM: Stock = Stock::inner(
+        "res://game/fc_hud_glance.gd",
+        "TeamStrip",
+        &["plate_width", "plate_rect"],
+    );
     let teams = if TEAM.extends(p) && p.has_method("plate_width") {
         p.get("teams").to::<Array<VarDictionary>>()
     } else {

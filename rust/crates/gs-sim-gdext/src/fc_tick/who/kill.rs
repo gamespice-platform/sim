@@ -20,7 +20,11 @@ static GAME: Stock = Stock::new(
     ],
 );
 static PLAYER: Stock = Stock::new("fc_player_build.gd", &["make_dead"]);
-static MEDALS: Stock = Stock::new("fc_awards.gd", &["note_death", "judge"]);
+static MEDALS: Stock = Stock::inner(
+    "res://game/fc_awards.gd",
+    "MedalBook",
+    &["note_death", "judge"],
+);
 static DAMAGE: Stock = Stock::new("gs_damage.gd", &["is_headshot"]);
 
 fn head(damage: &mut Obj) -> bool {
