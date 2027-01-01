@@ -200,6 +200,10 @@ impl Layout<'_> {
             self.field("net_bus".into(), "VARINT", 0, false, false, true, 0);
             self.unsigned("net_watch", 3, true, true);
             self.field("net_watch_target".into(), "VARINT", 0, false, true, true, 0);
+            // The bus may not have spawned when `net_bus` arrives, so it is looked up each snapshot.
+            self.net
+                .clone()
+                .set("state_applied_every_snapshot", &true.to_variant());
         } else {
             self.unsigned("net_warp", 4, false, true);
         }
