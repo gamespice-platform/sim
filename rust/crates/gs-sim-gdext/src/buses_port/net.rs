@@ -103,15 +103,21 @@ impl GSSimBusesNet {
                 feature = "net_pack",
                 feature = "weapon_net"
             ))]
-            if let Some(mut game) = m::held(&bridge, "game")
-                && BRIDGE.own(&bridge) & 28 == 0
             {
-                let body = clock(&mut game);
-                CHANNEL.broadcast(&bridge, clock_kind, &body);
-                return;
+                let own = BRIDGE.own(&bridge);
+                let body: PackedByteArray = if own & 4 != 0 {
+                    bridge.call("_clock_bytes", &[]).to()
+                } else if let Some(mut game) = m::held(&bridge, "game") {
+                    clock(&mut game)
+                } else {
+                    return;
+                };
+                if own & 24 != 0 {
+                    bridge.call("_broadcast", &[clock_kind.to_variant(), body.to_variant()]);
+                } else {
+                    CHANNEL.broadcast(&bridge, clock_kind, &body);
+                }
             }
-            let body = bridge.call("_clock_bytes", &[]);
-            bridge.call("_broadcast", &[clock_kind.to_variant(), body]);
         }
     }
 
