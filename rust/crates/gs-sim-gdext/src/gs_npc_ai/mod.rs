@@ -17,6 +17,8 @@ pub(crate) mod leaves;
 #[cfg(feature = "npc_ai_tree")]
 pub(crate) mod machine;
 #[cfg(feature = "npc_ai_think")]
+mod melee_leaf;
+#[cfg(feature = "npc_ai_think")]
 pub(crate) mod motion;
 pub(crate) mod npc;
 #[cfg(feature = "npc_ai_sched")]

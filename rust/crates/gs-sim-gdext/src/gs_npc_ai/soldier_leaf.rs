@@ -1,6 +1,6 @@
 //! The armed NPC's leaves (`GSNpcAiNativeLeaf.Op` from `FLEE` on): fight with what is in its hands, else follow, walk a
 //! waypoint route or hold. A brain says `body`, `armed`, `melee`, `wants_fire` and `aim_at`; an override of a helper or of
-//! a stock brain method is still the one called.
+//! a stock brain method is still the one called. A brain with a `_last_shot` clock shoots on its own interval instead.
 
 use std::f64::consts::{PI, TAU};
 
@@ -9,7 +9,7 @@ use gs_sim_npcai::chance;
 
 use super::game_leaf::{Leaf, Said};
 use super::tactics::{self, FAILURE, NOWHERE, RUNNING, SUCCESS, flat};
-use super::{leaves, motion, npc, think};
+use super::{leaves, melee_leaf, motion, npc, think};
 use crate::gs_npc::director;
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
@@ -34,6 +34,7 @@ names!(Keys {
     hold_range,
     instance,
     is_melee = "_is_melee",
+    last_shot = "_last_shot",
     links,
     melee,
     meta,
@@ -114,13 +115,23 @@ const HOLD: i64 = 19;
 
 const DEFAULT_SPEED: f64 = 4.5;
 const SPACING: f64 = 1.6;
+/// The leaf's own spacing, or the soldier's.
+fn spacing_of(leaf: &Leaf) -> f64 {
+    if leaf.spacing > 0.0 { leaf.spacing } else { SPACING }
+}
 /// The squad tactics from which an NPC goes round a side.
 const FLANK_TACTICS: f64 = 0.5;
 /// `GSNpcAiConditions.HEAVY_DAMAGE`.
 const HEAVY_DAMAGE: i64 = 1 << 5;
+/// `GSNpcAiConditions.LOW_HEALTH`.
+const LOW_HEALTH: i64 = 1 << 6;
 const COVER_HELD: f64 = 3.0;
 /// How far off the aim the trigger still opens, in degrees.
 const TRIGGER_DEG: f64 = 14.0;
+/// The same for a brain that shoots on its own clock (`ready_to_fire`'s default).
+const CLOCKED_DEG: f64 = 12.0;
+/// Where that brain's muzzle is above its feet, in metres.
+const CLOCKED_MUZZLE: f32 = 1.4;
 /// How near, horizontally, counts as at a waypoint.
 const WAYPOINT_ARRIVE: f32 = 1.4;
 /// How far away the route is looked for when none is being walked.
@@ -145,6 +156,11 @@ fn tune(k: &Keys, b: &Gd<Object>, key: &str, fallback: f64) -> f64 {
         .filter(|v| matches!(v.get_type(), VariantType::INT | VariantType::FLOAT))
         .and_then(|v| v.try_to_relaxed().ok())
         .unwrap_or(fallback)
+}
+
+/// [`tune`] for the other leaves.
+pub(super) fn tuned(b: &Gd<Object>, key: &str, fallback: f64) -> f64 {
+    KEYS.with(|k| tune(k, b, key, fallback))
 }
 
 /// The brain's speed: its `_speed()`, else its `speed` property, else the definition's.
@@ -177,22 +193,22 @@ pub(crate) fn run(leaf: &Leaf, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> 
             HAS_TARGET => Said::Yes(held::<Object>(b, &k.npc).is_some_and(|n| npc::has_target(&n))),
             MELEE_SLOT => Said::Yes(is_melee(k, b) && tactics::claim_attack_slot(b)),
             CLOSE_IN => status(close_in(k, b, ctx, speed)),
-            BADLY_HURT => Said::Yes(badly_hurt(k, b, ctx)),
+            BADLY_HURT => Said::Yes(badly_hurt(k, leaf, b, ctx)),
             TO_COVER => status(to_cover(k, b, ctx, speed)),
             FLANK_ROLE => Said::Yes(
                 !is_melee(k, b)
                     && think::tactics(b) >= FLANK_TACTICS
                     && tactics::claim_role_of(b, "flank", 1),
             ),
-            FLANK => status(flank(k, b, ctx, speed)),
-            SUPPRESS => status(suppress(k, b, ctx, speed)),
+            FLANK => status(flank(k, leaf, b, ctx, speed)),
+            SUPPRESS => status(suppress(k, leaf, b, ctx, speed)),
             FOLLOW => status(follow(k, b, ctx, speed)),
             ROUTE => status(route(k, b, ctx, speed)),
             HOLD => {
                 motion::halt(b);
                 status(RUNNING)
             }
-            _ => status(FAILURE),
+            _ => melee_leaf::run(leaf, b, ctx, speed),
         }
     })
 }
@@ -225,38 +241,77 @@ fn muzzle(k: &Keys, b: &Gd<Object>, body: &Gd<Node3D>) -> Vector3 {
     }
 }
 
+/// `ready_to_fire`.
+fn ready(k: &Keys, b: &Gd<Object>, from: Vector3, tolerance_deg: f64) -> bool {
+    if BRAIN.own(b) & READY_OWN != 0 {
+        return b
+            .clone()
+            .call(
+                &k.ready_to_fire,
+                &[from.to_variant(), tolerance_deg.to_variant()],
+            )
+            .booleanize();
+    }
+    leaves::trigger(b, from, tolerance_deg)
+}
+
+/// `aim_solution` for a hitscan.
+fn aimed(k: &Keys, b: &Gd<Object>, from: Vector3) -> Vector3 {
+    if BRAIN.own(b) & AIM_OWN != 0 {
+        return b
+            .clone()
+            .call(&k.aim_solution, &[from.to_variant(), 0.0.to_variant()])
+            .try_to()
+            .unwrap_or_default();
+    }
+    leaves::aim(b, from, 0.0)
+}
+
+/// A shot straight from the game's horde, once per `fire_interval`.
+fn shoot_clocked(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, last: f64) {
+    let now: f64 = read(ctx, &k.now);
+    if now - last < tune(k, b, "fire_interval", 0.35) {
+        return;
+    }
+    let Some(npc) = held::<Object>(b, &k.npc) else {
+        return;
+    };
+    let from = npc::position(&npc) + Vector3::UP * CLOCKED_MUZZLE;
+    if !ready(k, b, from, CLOCKED_DEG) {
+        return;
+    }
+    write(&mut b.clone(), &k.last_shot, now);
+    #[cfg(all(feature = "present", feature = "motor"))]
+    {
+        use crate::fatal_contact::npc_shot;
+        if let Ok(mut horde) =
+            think::service(npc_shot::SERVICE, &npc_shot::HORDE).try_to::<Gd<Object>>()
+        {
+            let damage = tune(k, b, "range_damage", 6.0);
+            npc_shot::fire(&mut horde, &npc, from, aimed(k, b, from), damage);
+        }
+    }
+}
+
 /// Opens the trigger for this tick if every gate in `ready_to_fire` is open.
-fn consider_firing(k: &Keys, b: &Gd<Object>) {
+fn consider_firing(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>) {
     let own = BRAIN.own(b);
     if own & FIRING_OWN != 0 {
         b.clone().call(&k.consider_firing, &[]);
+        return;
+    }
+    if let Ok(last) = b.get(&k.last_shot).try_to::<f64>() {
+        shoot_clocked(k, b, ctx, last);
         return;
     }
     let Some(body) = held::<Node3D>(b, &k.body).filter(|_| read::<bool>(b, &k.armed)) else {
         return;
     };
     let from = muzzle(k, b, &body);
-    let ready = if own & READY_OWN != 0 {
-        b.clone()
-            .call(
-                &k.ready_to_fire,
-                &[from.to_variant(), TRIGGER_DEG.to_variant()],
-            )
-            .booleanize()
-    } else {
-        leaves::trigger(b, from, TRIGGER_DEG)
-    };
-    if !ready {
+    if !ready(k, b, from, TRIGGER_DEG) {
         return;
     }
-    let at: Vector3 = if own & AIM_OWN != 0 {
-        b.clone()
-            .call(&k.aim_solution, &[from.to_variant(), 0.0.to_variant()])
-            .try_to()
-            .unwrap_or_default()
-    } else {
-        leaves::aim(b, from, 0.0)
-    };
+    let at = aimed(k, b, from);
     let mut brain = b.clone();
     write(&mut brain, &k.wants_fire, true);
     write(&mut brain, &k.aim_at, at);
@@ -277,19 +332,21 @@ fn close_in(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
     }
     motion::face(b, at - npc::position(&npc));
     if distance <= reach + 0.4 {
-        consider_firing(k, b);
+        consider_firing(k, b, ctx);
     }
     RUNNING
 }
 
-/// A careful NPC breaks off for a while after a heavy hit.
-fn badly_hurt(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>) -> bool {
+/// A careful NPC breaks off for a while after a heavy hit; on low health too from a self-preservation of `radius`, when
+/// the leaf gives one.
+fn badly_hurt(k: &Keys, leaf: &Leaf, b: &Gd<Object>, ctx: &Gd<Object>) -> bool {
     let careful =
         held::<Object>(b, &k.character).map_or(0.5, |c| read::<f64>(&c, &k.self_preservation));
-    let heavy = held::<Object>(ctx, &k.conditions)
-        .is_some_and(|c| read::<i64>(&c, &k.bits) & HEAVY_DAMAGE != 0);
+    let bits = held::<Object>(ctx, &k.conditions).map_or(0, |c| read::<i64>(&c, &k.bits));
+    let heavy = bits & HEAVY_DAMAGE != 0;
+    let low = leaf.radius > 0.0 && bits & LOW_HEALTH != 0 && careful >= leaf.radius;
     let now: f64 = read(ctx, &k.now);
-    if heavy && careful >= 0.3 {
+    if (heavy && careful >= 0.3) || low {
         write(&mut b.clone(), &k.cover_until, now + COVER_HELD);
     }
     now < b
@@ -307,12 +364,12 @@ fn to_cover(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
     } else {
         tactics::cover(b, ctx, speed)
     };
-    consider_firing(k, b);
+    consider_firing(k, b, ctx);
     if status == SUCCESS { RUNNING } else { status }
 }
 
 /// Round the ring toward the side the target is not looking at.
-fn flank(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
+fn flank(k: &Keys, leaf: &Leaf, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
     let center = think::target_position(b, NOWHERE);
     let Some(npc) = held::<Object>(b, &k.npc).filter(|_| center != NOWHERE) else {
         return FAILURE;
@@ -322,12 +379,12 @@ fn flank(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
     let facing = leaves::facing_of(b, center);
     let point = ring_point(center, here, radius, facing, read(b, &k.flank_lead));
     if flat(point - here).length() > 1.0 {
-        motion::steer_with_spacing(b, point, speed, read(ctx, &k.delta), SPACING);
+        motion::steer_with_spacing(b, point, speed, read(ctx, &k.delta), spacing_of(leaf));
     } else {
         motion::halt(b);
     }
     motion::face(b, center - here);
-    consider_firing(k, b);
+    consider_firing(k, b, ctx);
     RUNNING
 }
 
@@ -358,7 +415,7 @@ fn ring_point(
 }
 
 /// Holds the range band, shooting.
-fn suppress(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
+fn suppress(k: &Keys, leaf: &Leaf, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
     let (near, far) = (tune(k, b, "near", 8.0), tune(k, b, "far", 16.0));
     let status = if BRAIN.own(b) & HOLD_OWN != 0 {
         let with = [
@@ -366,16 +423,16 @@ fn suppress(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
             speed.to_variant(),
             near.to_variant(),
             far.to_variant(),
-            SPACING.to_variant(),
+            spacing_of(leaf).to_variant(),
         ];
         b.clone()
             .call(&k.hold_range, &with)
             .try_to_relaxed()
             .unwrap_or(FAILURE)
     } else {
-        leaves::hold(b, ctx, speed, near, far, SPACING)
+        leaves::hold(b, ctx, speed, near, far, spacing_of(leaf))
     };
-    consider_firing(k, b);
+    consider_firing(k, b, ctx);
     status
 }
 

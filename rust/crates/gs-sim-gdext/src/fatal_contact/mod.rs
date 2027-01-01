@@ -18,6 +18,8 @@ pub(crate) mod link_in;
 pub(crate) mod move_speed;
 pub(crate) mod net_apply;
 pub(crate) mod net_input;
+#[cfg(all(feature = "motor", feature = "npc_ai_world"))]
+pub(crate) mod npc_shot;
 #[cfg(feature = "interp")]
 pub(crate) mod own_command;
 pub(crate) mod player_turn;

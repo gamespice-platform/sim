@@ -67,6 +67,7 @@ pub(crate) struct Leaf {
     /// Times the brain's speed ([`soldier_leaf::base_speed`]), read each think.
     pub(crate) speed_scale: f64,
     /// Metres: the surround ring, the patrol's search, how far ahead a wander aims.
+    /// Not metres for `BADLY_HURT`, `CLOSE_ON` and `STRIKE`: see `GSNpcAiNativeLeaf.Op`.
     pub(crate) radius: f64,
     pub(crate) spacing: f64,
 }
