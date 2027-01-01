@@ -55,7 +55,10 @@ fn refresh(piece: &mut Gd<Control>) {
         piece.call("refresh_cover", &[]);
         return;
     }
-    let mode = piece.get("cover_mode").to::<i64>();
+    // A piece that does not declare a cover mode is never covered.
+    let Ok(mode) = piece.get("cover_mode").try_to::<i64>() else {
+        return;
+    };
     let hidden = mode != 0 && covered(piece);
     if piece.get("covered").booleanize() != hidden {
         piece.set("covered", &hidden.to_variant())
