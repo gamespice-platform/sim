@@ -361,6 +361,8 @@ impl GSSimShotPlayerNode {
 
     #[func(gd_self)]
     fn register_layers(this: Gd<Self>, shot: Obj) -> bool {
+        // The script's own `register` is running: a game's override that calls super must not be asked again.
+        let _entered = crate::stock::entered(&this, "register");
         register(&mut this.upcast(), shot)
     }
 }
