@@ -47,7 +47,7 @@ fn fail(code: &str, message: &str) -> Variant {
     result.to_variant()
 }
 fn refused(code: i64) -> bool {
-    matches!(code,..=31|127..=159|0x00ad|0x061c|0x180e|0x200b..=0x200f|0x202a..=0x202e|0x2060..=0x2064|0x2066..=0x206f|0xfeff)
+    matches!(code,0..=31|127..=159|0x00ad|0x061c|0x180e|0x200b..=0x200f|0x202a..=0x202e|0x2060..=0x2064|0x2066..=0x206f|0xfeff)
 }
 pub(super) fn clean(raw: &GString, limit: i64) -> GString {
     let mut text = String::new();

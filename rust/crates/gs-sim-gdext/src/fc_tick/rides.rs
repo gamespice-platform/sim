@@ -240,9 +240,11 @@ pub(super) fn mesh_ready(nav: &Gd<Object>) -> bool {
         crate::gs_bot::navigation::ready(nav)
     }
     #[cfg(not(all(feature = "navpoly", feature = "navroute")))]
-    !nav.get("held").booleanize()
-        && !nav.get("_settling").booleanize()
-        && (nav.get("_synced").booleanize() || nav.clone().call("is_ready", &[]).booleanize())
+    {
+        !nav.get("held").booleanize()
+            && !nav.get("_settling").booleanize()
+            && (nav.get("_synced").booleanize() || nav.clone().call("is_ready", &[]).booleanize())
+    }
 }
 
 /// Whether a `GSResult` succeeded.

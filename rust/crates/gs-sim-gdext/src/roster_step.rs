@@ -300,8 +300,10 @@ impl GSSimRosterStep {
                         feature = "doors",
                         feature = "crowd"
                     )))]
-                    moves = goes(k, &mut player, own & BEFORE != 0, delta)
-                        .unwrap_or_else(|| runs(&player) && !read::<bool>(&player, &k.riding));
+                    {
+                        moves = goes(k, &mut player, own & BEFORE != 0, delta)
+                            .unwrap_or_else(|| runs(&player) && !read::<bool>(&player, &k.riding));
+                    }
                     scale = if own & PACE != 0 {
                         number(&player.call(&k.pace_scale, &[]))
                     } else {

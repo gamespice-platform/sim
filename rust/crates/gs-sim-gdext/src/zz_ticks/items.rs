@@ -720,7 +720,9 @@ impl GSSimZzNetworkNode {
                     feature = "volumes",
                     feature = "movers"
                 )))]
-                real(&mechanics.call("copy_mover_index", &[id.to_variant()])) as i64
+                {
+                    real(&mechanics.call("copy_mover_index", &[id.to_variant()])) as i64
+                }
             });
         let mut w = Writer::new();
         w.write_varint(id);
