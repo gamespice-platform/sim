@@ -152,7 +152,6 @@ names!(Names {
     shoot_toys = "_shoot_toys",
     shot_along,
     shots,
-    simulate_tick,
     slot,
     spawns,
     stage,
@@ -359,7 +358,7 @@ impl GSSimArmedTurn {
     #[func]
     pub(crate) fn drawn(
         &self,
-        mut weapons: Gd<Object>,
+        weapons: Gd<Object>,
         command: Option<Gd<Object>>,
         mut gun: Gd<Object>,
         slot: i64,
@@ -369,7 +368,7 @@ impl GSSimArmedTurn {
         crate::calls::hit("GSSimArmedTurn.drawn");
         NAMES.with(|k| {
             let buttons = write_gun(k, &mut gun, command.as_ref(), slot, aim);
-            weapons.call(&k.simulate_tick, &[gun.to_variant(), tick.to_variant()]);
+            simulate(&weapons.clone(), weapons.clone(), gun, tick);
             buttons & (ATTACK | RELOAD) != 0
                 || alive::<Object>(&weapons, &k.arsenal).is_some_and(|arsenal| {
                     held_slot::is_reloading(&arsenal) || held_slot::is_switching(&arsenal)
@@ -493,21 +492,12 @@ pub(crate) fn simulate(owner: &Obj, mut rig: Obj, command: Obj, tick: i64) -> Op
 
 /// A tick of one player's gun: its outcome, and the shots, signed.
 fn fire(k: &Names, game: &Obj, player: &Obj, command: &Obj) -> (Option<Obj>, Vec<Obj>) {
-    let Some(mut weapons) = alive::<Object>(player, &k.weapons) else {
+    let Some(weapons) = alive::<Object>(player, &k.weapons) else {
         return (None, Vec::new());
     };
     let tick = game.get(&k._tick);
-    let outcome = if GAMES[2].extends(game) || GAMES[3].extends(game) {
-        simulate(
-            game,
-            weapons,
-            command.clone(),
-            tick.try_to().unwrap_or_default(),
-        )
-    } else {
-        object(&weapons.call(&k.simulate_tick, &[command.to_variant(), tick.clone()]))
-    };
-    let Some(outcome) = outcome else {
+    let now = tick.try_to().unwrap_or_default();
+    let Some(outcome) = simulate(game, weapons, command.clone(), now) else {
         return (None, Vec::new());
     };
     let mut shots = Vec::new();
