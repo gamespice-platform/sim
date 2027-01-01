@@ -563,6 +563,12 @@ impl<T: PackedElement> meta::GodotFfiVariant for PackedArray<T> {
     }
 
     fn ffi_from_variant(variant: &Variant) -> Result<Self, meta::error::ConvertError> {
+        // gs-sim patch: another packed array type is not this one. The engine's converter takes any and makes up the values, so
+        // `try_to` could not tell a tangent array from a UV array. Nil and Array still convert, as before.
+        let (actual, own) = (variant.get_type(), <Self as sys::GodotFfi>::VARIANT_TYPE.variant_as_nil());
+        if actual != own && actual.ord >= crate::builtin::VariantType::PACKED_BYTE_ARRAY.ord {
+            return Err(meta::error::FromVariantError::BadType { expected: own, actual }.into_error(variant.clone()));
+        }
         let array = unsafe {
             Self::new_with_uninit(|ptr| {
                 T::ffi_from_variant(variant.var_sys(), SysPtr::force_init(ptr));
