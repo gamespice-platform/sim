@@ -132,10 +132,15 @@ impl INode for GSSimTplClient {
     }
 
     fn physics_process(&mut self, delta: f64) {
-        physics(self.to_gd().upcast(), delta, &self.frame.bind());
+        let (host, frame) = (self.to_gd().upcast(), self.frame.clone());
+        // An overridden `_intent` may call the stock one, which binds this object again.
+        let _free = self.base_mut();
+        physics(host, delta, &frame.bind());
     }
     fn process(&mut self, _delta: f64) {
-        present(self.to_gd().upcast());
+        let host = self.to_gd().upcast();
+        let _free = self.base_mut();
+        present(host);
     }
 }
 #[godot_api]
