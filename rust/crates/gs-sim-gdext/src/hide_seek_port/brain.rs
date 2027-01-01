@@ -30,6 +30,7 @@ use crate::crowd_step::GSSimCrowdStep;
 use crate::deathrun_port::{Names, Obj, VELOCITY, vec_of};
 use crate::door_state::GSSimDoorState;
 use crate::doors::GSSimDoorReach;
+use crate::gs_bot::navigation;
 use crate::names::{held, names, read};
 use crate::navpoly::GSSimNavPoly;
 use crate::navroute::GSSimNavRoute;
@@ -83,10 +84,6 @@ names!(Keys {
     grid_snap,
     poly_index = "_poly_index",
     poly_grid_for = "_poly_grid_for",
-    route_search = "_route_search",
-    is_ready,
-    is_baked,
-    preparing = "_preparing",
     joined,
     areas = "_areas",
     total_area = "_total_area",
@@ -935,16 +932,12 @@ impl GSSimHideBrain {
 
     fn read_nav(&mut self, nav: Option<Obj>) {
         let k = &self.keys;
-        let Some(mut nav) = nav else {
+        let Some(nav) = nav else {
             self.paths = Paths::default();
             return;
         };
         let mesh: Option<Gd<NavigationMesh>> = held(&nav, &k.mesh);
-        let routes = nav
-            .call(&k.route_search, &[])
-            .try_to::<Option<Gd<GSSimNavRoute>>>()
-            .ok()
-            .flatten();
+        let routes = navigation::route_mesh(&nav);
         let polygons = mesh
             .as_ref()
             .map_or(0, |mesh| i64::from(mesh.get_polygon_count()));
@@ -957,9 +950,9 @@ impl GSSimHideBrain {
                 .flatten()
         });
         self.paths = Paths {
-            ready: nav.call(&k.is_ready, &[]).booleanize(),
-            baked: nav.call(&k.is_baked, &[]).booleanize(),
-            preparing: nav.call(&k.preparing, &[]).booleanize(),
+            ready: navigation::ready(&nav),
+            baked: navigation::baked(&nav),
+            preparing: navigation::preparing(&nav),
             map: nav
                 .get(&k.map)
                 .try_to::<Rid>()

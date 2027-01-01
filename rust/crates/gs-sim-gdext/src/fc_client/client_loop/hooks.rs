@@ -242,11 +242,10 @@ impl Inner {
 
     /// Whether the replay's or the killcam's view is on.
     pub(super) fn watching_a_kill(&self, client: &Script) -> bool {
+        use crate::killcam_clock::client::host;
         let k = &*self.k;
-        alive::<Object>(client, &k.killview)
-            .is_some_and(|v| ask(&v, &k.is_active, &[]).unwrap_or(false))
-            || alive::<Object>(client, &k.killcam)
-                .is_some_and(|c| ask(&c, &k.is_playing, &[]).unwrap_or(false))
+        alive::<Object>(client, &k.killview).is_some_and(|v| host::view_active(&v))
+            || alive::<Object>(client, &k.killcam).is_some_and(|c| host::playing(&c))
     }
 
     pub(super) fn living(&self, player: &Script) -> bool {

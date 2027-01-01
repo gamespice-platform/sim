@@ -640,8 +640,7 @@ impl GSSimPropMinds {
         let names: &Names = &shared;
         let skill = self.skill.clone();
         let furniture = std::mem::take(&mut self.furniture);
-        let nav = field::<Obj>(&script, &names.nav)
-            .filter(|n| n.clone().call(&names.is_ready, &[]).booleanize());
+        let nav = field::<Obj>(&script, &names.nav).filter(crate::gs_bot::nav_ready);
         let mut scene = Scene {
             k: names,
             nav,

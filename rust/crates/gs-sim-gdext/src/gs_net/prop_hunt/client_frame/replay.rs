@@ -226,7 +226,7 @@ impl GSSimPhKillcam {
     #[func(gd_self)]
     fn is_playing(this: Gd<Self>) -> bool {
         obj(&this.upcast(), "killcam")
-            .is_some_and(|mut killcam| killcam.call("is_active", &[]).booleanize())
+            .is_some_and(|cam| crate::killcam_clock::client::host::cam_active(&cam))
     }
     #[func(gd_self)]
     fn frame(this: Gd<Self>) {

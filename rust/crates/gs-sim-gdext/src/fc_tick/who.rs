@@ -114,6 +114,11 @@ pub(crate) fn living(player: &mut Gd<Object>) -> bool {
     super::alive(player)
 }
 
+/// Whether `game` is Fatal Contact's own game class.
+pub(crate) fn is_fc(game: &Gd<Object>) -> bool {
+    GAME.extends(game)
+}
+
 /// The side of player `id`, 0 without one.
 pub(crate) fn side(game: &mut Gd<Object>, id: i64) -> i64 {
     if GAME.own(game) & TEAM_OF != 0 {

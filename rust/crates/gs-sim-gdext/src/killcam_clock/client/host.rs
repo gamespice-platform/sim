@@ -11,11 +11,37 @@ static HOST: Stock = Stock::new(
     &["frame", "repose", "_record", "pose", "is_playing"],
 );
 
+static CAM: Stock = Stock::new("gs_killcam.gd", &["is_active"]);
+static VIEW: Stock = Stock::new("gs_killview_client.gd", &["is_active"]);
+static SHOWN: Stock = Stock::new("gs_killview_player.gd", &["is_active"]);
+
 pub(crate) fn playing(host: &Obj) -> bool {
     if !HOST.extends(host) || HOST.own(host) & 16 != 0 {
         return host.clone().call("is_playing", &[]).booleanize();
     }
-    child(host, "killcam").is_some_and(|c| c.get("state").to::<i64>() != IDLE)
+    child(host, "killcam").is_some_and(|c| cam_active(&c))
+}
+
+/// `GSKillcam.is_active`.
+pub(crate) fn cam_active(cam: &Obj) -> bool {
+    if !CAM.extends(cam) || CAM.own(cam) != 0 {
+        return cam.clone().call("is_active", &[]).booleanize();
+    }
+    cam.get("state").to::<i64>() != IDLE
+}
+
+/// `GSKillViewClient.is_active`: whether a kill view's replay is on screen.
+pub(crate) fn view_active(view: &Obj) -> bool {
+    if !VIEW.extends(view) || VIEW.own(view) != 0 {
+        return view.clone().call("is_active", &[]).booleanize();
+    }
+    let Some(shown) = child(view, "kv") else {
+        return false;
+    };
+    if !SHOWN.extends(&shown) || SHOWN.own(&shown) != 0 {
+        return shown.clone().call("is_active", &[]).booleanize();
+    }
+    child(&shown, "killcam").is_some_and(|c| cam_active(&c))
 }
 
 pub(crate) fn frame(host: &mut Obj) {

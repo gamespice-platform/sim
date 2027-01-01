@@ -35,6 +35,9 @@ static ROUTES: Stock = Stock::new(
     &["route_waits", "_count_search", "_route_search"],
 );
 
+static BAKED: Stock = Stock::new("gs_bot_nav_core.gd", &["is_baked"]);
+static PREPARING: Stock = Stock::new("gs_bot_nav.gd", &["_preparing"]);
+
 fn custom(nav: &Nav, mask: u32) -> bool {
     !CORE.extends(nav) || CORE.own(nav) & mask != 0
 }
@@ -54,6 +57,36 @@ pub(crate) fn ready(nav: &Nav) -> bool {
         return false;
     }
     live(nav)
+}
+
+/// `GSBotNav.is_baked`: a mesh with ground on it, on a map.
+pub(crate) fn baked(nav: &Nav) -> bool {
+    if !BAKED.extends(nav) || BAKED.own(nav) != 0 {
+        return nav.clone().call("is_baked", &[]).booleanize();
+    }
+    map(nav).is_some_and(|map| map.is_valid())
+        && mesh(nav).is_some()
+        && read::<f64>(nav, &"_total_area".into()) > 0.0
+}
+
+/// `GSBotNav._preparing`: this bake's islands and polygon grid are still being worked out.
+pub(crate) fn preparing(nav: &Nav) -> bool {
+    if !PREPARING.extends(nav) || PREPARING.own(nav) != 0 {
+        return nav.clone().call("_preparing", &[]).booleanize();
+    }
+    let Some(prep) = held::<Object>(nav, &"_prep".into()) else {
+        return false;
+    };
+    if prep.get("_done").booleanize() {
+        return false;
+    }
+    let Some(mesh) = mesh(nav) else {
+        return false;
+    };
+    let size = Vector2i::new(mesh.get_vertices().len() as i32, mesh.get_polygon_count());
+    prep.get("mesh") == mesh.to_variant()
+        && prep.get("generation") == nav.get("_generation")
+        && read::<Vector2i>(&prep, &"_size".into()) == size
 }
 
 pub(super) fn live(nav: &Nav) -> bool {
@@ -83,7 +116,7 @@ pub(super) fn live(nav: &Nav) -> bool {
     synced
 }
 
-fn route_mesh(nav: &Nav) -> Option<Gd<GSSimNavRoute>> {
+pub(crate) fn route_mesh(nav: &Nav) -> Option<Gd<GSSimNavRoute>> {
     if ROUTES.own(nav) & 4 != 0 {
         return nav.clone().call("_route_search", &[]).try_to().ok();
     }

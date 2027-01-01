@@ -90,7 +90,6 @@ names!(
     has_gun,
     health,
     is_bot,
-    is_ready,
     layer_mask,
     longest_stuck,
     longest_stuck_at,

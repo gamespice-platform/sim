@@ -71,7 +71,7 @@ const REBAKE: [i64; 2] = [48, 64 * 5];
 
 names!(Keys {
     alive, apply_command, at, avoid, bounds, buttons, controller, current_command, destinations, disabled,
-    enabled, ent, entity, from, hit_frame, id, index, io, is_ready, jump, kind, ladders, mesh,
+    enabled, ent, entity, from, hit_frame, id, index, io, jump, kind, ladders, mesh,
     nodes, now, platform, platform_links, platforms, player_id, rate,
     rides, speed, state, stop_from, stop_to, stops, teleports, to, volume, volumes, wait, yaw,
     use_ = "use", box_ = "box", way = "move",
@@ -330,11 +330,11 @@ struct Mind {
 
 impl Mind {
     /// Whether there is a mesh to walk; a mesh that has just landed is joined to the map's teleports and ladders first.
-    fn is_ready(&mut self, k: &Keys) -> bool {
+    fn is_ready(&mut self) -> bool {
         let Some(course) = self.course.as_mut().filter(|_| !self.baking) else {
             return false;
         };
-        let ready = course.nav.call(&k.is_ready, &[]).booleanize();
+        let ready = crate::gs_bot::nav_ready(&course.nav);
         if ready && !self.joined {
             self.joined = true;
             self.stale = true;
@@ -988,7 +988,7 @@ impl GSSimWipeoutIoBot {
     #[func]
     fn is_ready(&mut self) -> bool {
         crate::calls::hit("GSSimWipeoutIoBot.is_ready");
-        self.mind.is_ready(&self.k)
+        self.mind.is_ready()
     }
 
     /// Whether [param path] ends in the finish.
@@ -1068,7 +1068,7 @@ impl GSSimWipeoutIoBot {
         let mind = &mut self.mind;
         mind.clock = tick;
         mind.baking = false;
-        if mind.rebakes.front().is_some_and(|due| tick >= *due) && mind.is_ready(&self.k) {
+        if mind.rebakes.front().is_some_and(|due| tick >= *due) && mind.is_ready() {
             mind.rebakes.pop_front();
             mind.joined = false;
             mind.baking = true;
@@ -1085,7 +1085,7 @@ impl GSSimWipeoutIoBot {
         asks: &mut VarArray,
     ) {
         let k = &self.k;
-        if !self.mind.is_ready(k) {
+        if !self.mind.is_ready() {
             return;
         }
         let press = self.mind.steer(k, feet, grounded, id, asks);

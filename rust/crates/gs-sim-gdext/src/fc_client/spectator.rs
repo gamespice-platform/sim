@@ -20,15 +20,15 @@ names! {
     _eye_view_body, _killview_eye_killer, _view_reads_only, _muzzle_of_entity, _on_launched, _on_knocked,
     _on_detonated, _on_thrown, _stop_death_eyes, _new_free_cam, mouse_drives_view,
     // The game and gs-spectate.
-    projectiles, spectate, manager, map_io, player_for, is_spectating, is_roaming, can_roam, camera_for, view, mode,
+    projectiles, spectate, manager, map_io, is_spectating, is_roaming, can_roam, camera_for, view, mode,
     target, move_free, camera_world, camera_mask, position, look, step, transform,
     // The projectile layer.
     muzzle_of, launched, knocked, detonated,
     // The player.
-    player_id, is_alive, camera, body_mesh, controller, tunables, mouse_sensitivity, weapons, view_model,
+    player_id, camera, body_mesh, controller, tunables, mouse_sensitivity, weapons, view_model,
     // The HUD, the death eyes, the prompt and the helpers.
     drop_click_notice, roam_hint, use_hint, blood_dead, running, pose, headshot, aim_from, r#use, in_reach,
-    is_active, is_playing, clip, pickup_view, fc_replay_camera,
+    clip, pickup_view, fc_replay_camera,
 }
 
 thread_local! {
@@ -154,14 +154,14 @@ fn eye_watched(client: &Script, replay_over: bool, k: &Names) -> Option<Script> 
     let spectate = field::<Script>(&game, &k.spectate)?;
     let manager = field::<Script>(&spectate, &k.manager)?;
     let player = field::<Script>(client, &k.player)?;
-    if yes(&player, &k.is_alive, &[]) {
+    if who::living(&mut player.clone()) {
         return None;
     }
     if !replay_over {
-        let showing = |name: &StringName, asked: &StringName| {
-            field::<Script>(client, name).is_some_and(|s| yes(&s, asked, &[]))
-        };
-        if showing(&k.killview, &k.is_active) || showing(&k.killcam, &k.is_playing) {
+        use crate::killcam_clock::client::host;
+        if field::<Script>(client, &k.killview).is_some_and(|v| host::view_active(&v))
+            || field::<Script>(client, &k.killcam).is_some_and(|c| host::playing(&c))
+        {
             return None;
         }
     }
@@ -181,7 +181,7 @@ fn eye_watched(client: &Script, replay_over: bool, k: &Names) -> Option<Script> 
         return None;
     }
     let target: i64 = target.to_string().parse().unwrap_or(0);
-    let watched: Script = ask(&game, &k.player_for, &[target.to_variant()])?;
+    let watched = who::player_of(&mut game.clone(), target)?;
     (watched != player).then_some(watched)
 }
 
@@ -199,7 +199,7 @@ fn eye_body(client: &mut Script, replay_over: bool, k: &Names) {
         let killer = field::<Script>(client, &k._killview_eye_killer);
         if let Some(was) = was
             && killer.map(|w| w.instance_id()) != Some(was.instance_id())
-            && yes(&was, &k.is_alive, &[])
+            && who::living(&mut was.clone())
             && let Some(mut mesh) = body(&was)
         {
             mesh.set_visible(true);
@@ -345,7 +345,7 @@ impl GSSimFcSpectator {
         let key = self.key.to_variant();
         let dead = field::<Script>(&me, &k._death_eyes).is_none()
             && yes(spectate, &k.is_spectating, std::slice::from_ref(&key))
-            && !yes(player, &k.is_alive, &[]);
+            && !who::living(&mut player.clone());
         let mode = if dead {
             field::<Script>(spectate, &k.manager)
                 .and_then(|m| ask::<Script>(&m, &k.view, &[key, false.to_variant()]))
@@ -424,7 +424,7 @@ impl GSSimFcSpectator {
     /// The prompt for the dropped weapon or map entity in front of the player, which the use key takes.
     fn pickup_hint(&mut self, game: &Script, player: &Script, k: &Names) -> GString {
         let io = field::<Script>(game, &k.map_io);
-        let Some(io) = io.filter(|_| yes(player, &k.is_alive, &[])) else {
+        let Some(io) = io.filter(|_| who::living(&mut player.clone())) else {
             self.hint_msec = None;
             return GString::new();
         };
@@ -586,7 +586,7 @@ impl GSSimFcSpectator {
 
         // A living body owns the view: the kill event lands up to a snapshot before the health that says dead.
         if !yes(&spectate, &k.is_spectating, std::slice::from_ref(&key))
-            || yes(&player, &k.is_alive, &[])
+            || who::living(&mut player.clone())
         {
             set(&hud, &k.roam_hint, GString::new());
             super::pickup_panel::show(

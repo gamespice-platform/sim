@@ -267,7 +267,7 @@ impl GSSimBotSpacing {
                 state,
             });
         }
-        // Asking a side runs the game's script, so only those near somebody are asked: a push needs a neighbour.
+        // Only those near somebody are asked their side: a push needs a neighbour.
         let mut asked = self.asked.clone();
         // A mod's own spacing may look further than the radius: it is given everybody.
         if asked.is_none() {
@@ -283,7 +283,11 @@ impl GSSimBotSpacing {
         let ids: Vec<i64> = bodies.iter().map(|b| b.id).collect();
         let mut groups = Vec::with_capacity(ids.len());
         for id in &ids {
-            let team: i64 = game.call(&k.team_of, &[id.to_variant()]).try_to().ok()?;
+            let team: i64 = if crate::fc_tick::who::is_fc(&game) {
+                crate::fc_tick::who::side(&mut game, *id)
+            } else {
+                game.call(&k.team_of, &[id.to_variant()]).try_to().ok()?
+            };
             groups.push(if team > 0 { team as i32 } else { -1 });
         }
         let pushes = match &mut asked {

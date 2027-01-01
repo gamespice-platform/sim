@@ -14,6 +14,8 @@ pub struct GSSimClientFrame {
     command: Option<Gd<Object>>,
     free_cam: Option<Gd<Object>>,
     probe: Option<Gd<Object>>,
+    /// The `game.spectate` told the free camera's key since this view opened.
+    key_told: std::cell::Cell<Option<godot::obj::InstanceId>>,
     _base: Base<RefCounted>,
 }
 

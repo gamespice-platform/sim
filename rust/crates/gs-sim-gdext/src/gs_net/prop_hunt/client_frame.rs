@@ -71,17 +71,24 @@ fn aim(host: &mut Obj) -> bool {
         |hands| crate::gs_weapon::zee::aim::is_aim_held(&hands),
     )
 }
+/// `PhTouch.is_held` for the fire button: a thumb on it, or auto-fire.
+fn fire_held(mut touch: Obj) -> bool {
+    static TOUCH: Stock = Stock::new("ph_touch.gd", &["is_held"]);
+    let fire = StringName::from("fire");
+    if !TOUCH.extends(&touch) || TOUCH.own(&touch) != 0 {
+        return touch.call("is_held", vslice![fire]).booleanize();
+    }
+    obj(&touch, "controls")
+        .is_some_and(|mut controls| crate::gs_mobile::controls::held(&mut controls, &fire))
+}
 fn stamp(host: &mut Obj, mut command: Obj) {
     if CLIENT.own(host) & 2 != 0 {
         host.call("_stamp", &[command.to_variant()]);
         return;
     }
     let fire = flag(host, "_firing")
-        || obj(host, "touch").is_some_and(|mut touch| {
-            touch
-                .call("is_held", &[StringName::from("fire").to_variant()])
-                .booleanize()
-        }) && hunter(host)
+        || obj(host, "touch").is_some_and(fire_held)
+            && hunter(host)
             && !spectating(host);
     let mut buttons = whole(&command, "buttons") & !224;
     buttons |= i64::from(fire) << 5;

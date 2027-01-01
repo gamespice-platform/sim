@@ -615,8 +615,7 @@ impl GSSimMurderMinds {
                 look: 1.6,
             }),
             panels: reach.map_or_else(Vec::new, |reach| reach.bind().panels().to_vec()),
-            nav: field::<Obj>(script, &names.nav)
-                .filter(|nav| nav.clone().call(&names.is_ready, &[]).booleanize()),
+            nav: field::<Obj>(script, &names.nav).filter(crate::gs_bot::nav_ready),
             places: &self.places,
             feet: &self.feet,
             guns: field::<AnyDictionary>(&game, &names.gun_drops)

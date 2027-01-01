@@ -66,3 +66,11 @@ mod walked;
 
 pub(crate) mod goal;
 pub(crate) mod quota;
+
+/// `GSBotNav.is_ready` for a game's own bots: the script is asked only where it overrides it.
+pub(crate) fn nav_ready(nav: &godot::obj::Gd<godot::classes::Object>) -> bool {
+    #[cfg(all(feature = "navpoly", feature = "navroute"))]
+    return navigation::ready(nav);
+    #[cfg(not(all(feature = "navpoly", feature = "navroute")))]
+    nav.clone().call("is_ready", &[]).booleanize()
+}

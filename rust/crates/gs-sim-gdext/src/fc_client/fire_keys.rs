@@ -33,7 +33,7 @@ names!(Keys {
     player, _map_edit, _touch, _aim_break, _sampler, _hurt_sway, _fire, _flash_ticks, _use_ticks, _held_slot,
     _last_slot, _wanted_slot,
     // What it holds.
-    is_active, active, is_held, _until, look_scale, stun, look, aim_held, _aim_fov_scale, arsenal,
+    _until, look_scale, stun, look, aim_held, _aim_fov_scale, arsenal,
     // The commands.
     buttons, slot, move_ = "move",
     // The arsenal, its slots, the weapon and the ammunition.
@@ -52,6 +52,38 @@ thread_local! {
 
 fn ask<T: FromGodot + Default>(of: &mut Obj, method: &StringName, args: &[Variant]) -> T {
     of.call(method, args).try_to_relaxed().unwrap_or_default()
+}
+
+/// `GSGameMapEditMode.is_active`: the map editor is open on the game's points or on other addons' objects.
+fn map_editing(edit: &Obj) -> bool {
+    use crate::game_frame::obj;
+    static EDIT: crate::stock::Stock =
+        crate::stock::Stock::new("gs_game_map_edit_mode.gd", &["is_active"]);
+    if !EDIT.extends(edit) || EDIT.own(edit) != 0 {
+        return ask(&mut edit.clone(), &"is_active".into(), &[]);
+    }
+    obj(edit, "editor").is_some()
+        || (obj(edit, "shell").is_some() && obj(edit, "world_editor").is_none())
+}
+
+static TOUCH: crate::stock::Stock =
+    crate::stock::Stock::new("fc_touch.gd", &["active", "is_held"]);
+
+/// `FcTouch.active`: the touch overlay is up.
+fn touch_active(touch: &Obj) -> bool {
+    if !TOUCH.extends(touch) || TOUCH.own(touch) & 1 != 0 {
+        return ask(&mut touch.clone(), &"active".into(), &[]);
+    }
+    crate::game_frame::obj(touch, "controls").is_some_and(|c| c.get("touch").booleanize())
+}
+
+/// `FcTouch.is_held`: a declared button held by a thumb, or Fire held by auto-fire.
+fn touch_held(touch: &Obj, id: &StringName) -> bool {
+    if !TOUCH.extends(touch) || TOUCH.own(touch) & 2 != 0 {
+        return ask(&mut touch.clone(), &"is_held".into(), &[id.to_variant()]);
+    }
+    crate::game_frame::obj(touch, "controls")
+        .is_some_and(|mut c| crate::gs_mobile::controls::held(&mut c, id))
 }
 
 /// Whether an action is held; false for one the `InputMap` does not have (a suite's client, built with no
@@ -291,20 +323,16 @@ impl GSSimFcFireKeys {
             return;
         };
         let mut player = held::<Object>(client, &k.player);
-        let mut touch = held::<Object>(client, &k._touch);
+        let touch = held::<Object>(client, &k._touch);
         let editing = held::<Object>(client, &k._map_edit)
-            .is_some_and(|mut e| ask::<bool>(&mut e, &k.is_active, &[]));
+            .is_some_and(|e| map_editing(&e));
         let driven = rules.driven;
         // With the touch overlay up Godot turns every touch into a left click too, which must not read as the Fire key.
         let firing = !editing
             && driven
             && ((down(&k.arena_fire)
-                && !touch
-                    .as_mut()
-                    .is_some_and(|t| ask::<bool>(t, &k.active, &[])))
-                || touch
-                    .as_mut()
-                    .is_some_and(|t| ask::<bool>(t, &k.is_held, &[k.fire.to_variant()])));
+                && !touch.as_ref().is_some_and(touch_active))
+                || touch.as_ref().is_some_and(|t| touch_held(t, &k.fire)));
         let now = Time::singleton().get_ticks_msec() as f64 * 0.001;
         let right = driven
             && down(&k.arena_aim)
@@ -342,9 +370,7 @@ impl GSSimFcFireKeys {
         // For the server's No Scope medal; nothing simulated reads it.
         buttons = bit(buttons, AIM, right && aims);
         let reload = down(&k.arena_reload)
-            || touch
-                .as_mut()
-                .is_some_and(|t| ask::<bool>(t, &k.is_held, &[k.reload.to_variant()]));
+            || touch.as_ref().is_some_and(|t| touch_held(t, &k.reload));
         buttons = bit(buttons, RELOAD, driven && reload);
         buttons = bit(buttons, FIRE_MODE, driven && down(&k.arena_fire_mode));
         buttons = bit(buttons, DROP, driven && down(&k.arena_weapon_drop));

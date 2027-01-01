@@ -42,7 +42,7 @@ names!(Names {
     overlay_open, swallows_input, controls, paused, autofire, automatic, is_continuous, arsenal, knives,
     bind_view, blood, probe_replays_before, probe_replays_after, voice, link,
     look, shake, roof, flashlights, controller, _own_view, show_body, present_own_body, camera, face_a_respawn,
-    listener_position, fx, viewer_position, viewer_forward, slide_sounds, steps, surf_rules, keep_walkers, unsent, _replay, is_active, is_playing,
+    listener_position, fx, viewer_position, viewer_forward, slide_sounds, steps, surf_rules, keep_walkers, unsent, _replay,
     frame, replaying, cover_shell_hud, walkers_on_change, shared, sprites, visible, show_weapon,
     set_alive, texture, id, make,
     // Settings and rules.

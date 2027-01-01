@@ -2,6 +2,7 @@
 
 use crate::spectate_camera::free;
 use godot::builtin::EulerOrder;
+use godot::classes::input::MouseMode;
 use godot::classes::{Camera3D, Input, Marker3D, Node, Node3D};
 use godot::global::Key;
 use godot::prelude::*;
@@ -44,6 +45,7 @@ pub(super) fn spectator(frame: &GSSimClientFrame, host: Gd<Node>, roam_action: S
     let ours = parent.as_ref() == Some(&host);
     let mut view_model = held(&host_object, "view_model").and_then(|v| v.try_cast::<Node3D>().ok());
     if !truth(&mut host_object, "is_spectating") {
+        frame.key_told.set(None);
         if ours {
             host_object.call("_place_camera", &[]);
             if let Some(model) = view_model.as_mut() {
@@ -109,8 +111,16 @@ pub(super) fn spectator(frame: &GSSimClientFrame, host: Gd<Node>, roam_action: S
         camera.set_global_transform(pose);
     }
     if let Some(mut hud) = held(&host_object, "hud") {
-        let key = host_object.call("_key", &[roam_action.to_variant()]);
-        spectate.set("roam_key", &key);
+        // A key is only rebound under a menu, so its name is asked for when the view opens and
+        // while the pointer is free, never on an ordinary watched frame.
+        let told = Some(spectate.instance_id());
+        if frame.key_told.get() != told
+            || Input::singleton().get_mouse_mode() != MouseMode::CAPTURED
+        {
+            frame.key_told.set(told);
+            let key = host_object.call("_key", &[roam_action.to_variant()]);
+            spectate.set("roam_key", &key);
+        }
         let line = crate::spectate_camera::host::line_for(&mut spectate, &id);
         hud.call("set_watching", &[line]);
     }

@@ -42,7 +42,6 @@ names!(Keys {
     current = "_current",
     def,
     id,
-    lane_refresh,
     lane_row,
     revision_box = "_revision_box",
     simulate_tick,
@@ -392,7 +391,7 @@ impl GSSimAirdriftHands {
         if row(k, &arsenal)
             .is_some_and(|(row, revision)| row.get(lanes::SLOT_REV) != Some(revision))
         {
-            arsenal.call(&k.lane_refresh, &[]);
+            crate::gs_weapon::lanes::current(&arsenal);
         }
         Some(false)
     }

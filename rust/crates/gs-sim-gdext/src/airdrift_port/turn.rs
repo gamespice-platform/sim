@@ -35,7 +35,6 @@ names!(Keys {
     fire_buffer_seconds,
     held_ticks = "_held_ticks",
     holstering = "_holstering",
-    idle_recall,
     lent = "_lent",
     max_slots,
     next_use_tick = "_next_use_tick",
@@ -214,7 +213,7 @@ impl Turns {
             }
             // A weapon that rested on loan takes its numbers back first.
             if held::<Object>(arsenal, &k.lent).is_some() {
-                arsenal.call(&k.idle_recall, &[]);
+                crate::gs_weapon::loan::back(arsenal);
             }
             let ctx = Context {
                 entity,

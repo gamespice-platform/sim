@@ -73,7 +73,6 @@ names!(
     game,
     health,
     is_bot,
-    is_ready,
     layer_mask,
     map,
     marked,
