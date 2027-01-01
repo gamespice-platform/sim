@@ -356,7 +356,13 @@ pub(crate) fn view_from(aim: &mut Obj, yaw: Variant, pitch: Variant) {
 
 /// The style of the weapon in hand, its factors in the aim, the world's sight levels, the rules and the memory:
 /// what a think reads before the body, each handed over where it changed.
-pub(crate) fn rules(brain: &mut Obj, me: &Obj, world: &Obj, p: &Obj, settings: &Obj) -> Option<()> {
+pub(crate) fn rules(
+    brain: &mut Obj,
+    me: &Obj,
+    world: Option<&Obj>,
+    p: &Obj,
+    settings: &Obj,
+) -> Option<()> {
     with(|k| {
         let own = BRAIN.own(brain);
         let mut style: Obj = held(brain, &k.style)?;
@@ -378,14 +384,15 @@ pub(crate) fn rules(brain: &mut Obj, me: &Obj, world: &Obj, p: &Obj, settings: &
                 super::receive::aim(brain, &style);
             }
         }
-        let lod = [
-            (&k.sight_far, &k.lod_far),
-            (&k.sight_far_reuse, &k.lod_reuse),
-        ];
-        if own & LOD != 0 || !same(world, brain, &lod) {
+        // Only the sight levels are the world's: a think without one still plays the weapon's style.
+        if let Some(world) = world {
+            let lod = [
+                (&k.sight_far, &k.lod_far),
+                (&k.sight_far_reuse, &k.lod_reuse),
+            ];
             if own & LOD != 0 {
                 brain.call(&k.lod_sync, &[world.to_variant()]);
-            } else {
+            } else if !same(world, brain, &lod) {
                 super::receive::lod(brain, world);
             }
         }

@@ -182,7 +182,7 @@ fn write_with(
     let p: Obj = held(&settings, &k.profile)?;
     sync::view_from(&mut aim, me.get(&k.view_yaw), me.get(&k.view_pitch));
     let style: Obj = held(brain, &k.style)?;
-    sync::rules(brain, me, world, &p, &settings)?;
+    sync::rules(brain, me, Some(world), &p, &settings)?;
     if read::<bool>(brain, &k.mem_dirty) {
         sensed::push(brain); // script wrote the memory
     }

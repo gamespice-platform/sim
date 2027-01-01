@@ -165,8 +165,8 @@ fn run(
     sync::view_from(&mut aim, me.get(&k.view_yaw), me.get(&k.view_pitch));
     let mut seen = Variant::nil();
     let (mut looks, mut ways) = (false, false);
+    sync::rules(brain, &me, world.as_ref(), &p, &settings)?;
     if let Some(mut world) = world.clone() {
-        sync::rules(brain, &me, &world, &p, &settings)?;
         super::world::prune(&mut world, now);
         lap(k, &mut clock, 0);
         seen = sense(k, brain, &mut me, &mut world, &p, now);

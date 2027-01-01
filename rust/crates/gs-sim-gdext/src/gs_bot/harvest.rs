@@ -292,9 +292,10 @@ fn command(sim: &Obj, yaw: f64, stick: Vector2, jump: bool) -> Option<Obj> {
     Some(idle)
 }
 
-fn run_tick(host: &Obj, sim: &Obj, ep: &Obj, state: &Obj, input: &Obj) -> i64 {
+/// `input` is whatever the host or simulator calls a command; only `GSFpsSimulator`'s is an object.
+fn run_tick(host: &Obj, sim: &Obj, ep: &Obj, state: &Obj, input: &Variant) -> i64 {
     let event =
-        crate::surf_sim::single(&sim.to_variant(), &state.to_variant(), &input.to_variant())
+        crate::surf_sim::single(&sim.to_variant(), &state.to_variant(), input)
             .try_to_relaxed::<i64>()
             .unwrap_or_default();
     let landed = landing(host, state, ep, event);
@@ -333,7 +334,7 @@ fn open_loop(harvest: &Obj, ep: &Obj, state: &Obj, hold: i64, count: i64) -> i64
         .get("ticks")
         .try_to::<PackedFloat32Array>()
         .unwrap_or_default();
-    if count == 0 || frame < obs + 4 {
+    if count <= 0 || frame < obs {
         return -1;
     }
     let settle = (int(&cfg, "settle_ticks") + hold - 1) / hold;
@@ -343,20 +344,21 @@ fn open_loop(harvest: &Obj, ep: &Obj, state: &Obj, hold: i64, count: i64) -> i64
         let action = &ticks.as_slice()[base + obs..base + frame];
         for _ in 0..hold {
             let input = if stock(&host, &HOST) {
+                if action.len() < 4 {
+                    return -1;
+                }
                 command(
                     &sim,
                     action[0] as f64,
                     Vector2::new(action[1], action[2]),
                     action[3] > 0.5,
                 )
+                .map(|c| c.to_variant())
             } else {
-                host.clone()
-                    .call(
-                        "replay_command",
-                        vslice![sim, PackedFloat32Array::from(action), *state],
-                    )
-                    .try_to()
-                    .ok()
+                Some(host.clone().call(
+                    "replay_command",
+                    vslice![sim, PackedFloat32Array::from(action), *state],
+                ))
             };
             let Some(input) = input else {
                 return -1;
@@ -432,7 +434,7 @@ fn advance(run: &mut Obj, deadline: i64, limit: i64) -> i64 {
             verdict = -1;
             break;
         };
-        let landed = run_tick(&host, &sim, &ep, &state, &input);
+        let landed = run_tick(&host, &sim, &ep, &state, &input.to_variant());
         if landed != 0 {
             verdict = landed;
         }
