@@ -11,6 +11,7 @@ use godot::prelude::*;
 
 use super::scares::lerp;
 use crate::names::{held, names, read, write};
+use crate::stock::Stock;
 
 names!(Keys {
     manager, ambient, meter, house_sounds, listener_position, rng = "_rng", until_beat = "_until_beat",
@@ -105,13 +106,35 @@ pub(super) fn keep(audio: &Gd<Object>, heard: &VarDictionary) {
     });
 }
 
+/// Whether a stock director's set names a mood; `None` for a script with its own answer.
+fn moods_of(director: &Gd<Object>) -> Option<bool> {
+    static DIRECTOR: Stock = Stock::new("gs_ambience_director.gd", &["has_moods"]);
+    static BED: Stock = Stock::new("gs_ambience.gd", &["mood_names"]);
+    if !DIRECTOR.extends(director) || DIRECTOR.own(director) != 0 {
+        return None;
+    }
+    let Ok(bed) = director.get("ambient").try_to::<Gd<Object>>() else {
+        return Some(false);
+    };
+    if !BED.extends(&bed) || BED.own(&bed) != 0 {
+        return None;
+    }
+    Some(
+        bed.get("_moods")
+            .try_to::<AnyDictionary>()
+            .is_ok_and(|moods| !moods.is_empty()),
+    )
+}
+
 /// The bed under everything, and now and then a board somewhere near.
 fn house(audio: &mut Gd<Object>, manager: &mut Gd<Object>, delta: f64, k: &Keys) {
     let bed: i64 = read(audio, &k.ambience);
     let wanted = read::<bool>(audio, &k.house_sounds);
     let moods = wanted
         && held::<Object>(audio, &k.ambient)
-            .is_some_and(|mut a| a.call(&k.has_moods, &[]).booleanize());
+            .is_some_and(|mut a| {
+            moods_of(&a).unwrap_or_else(|| a.call(&k.has_moods, &[]).booleanize())
+        });
     if !wanted || moods {
         if bed != 0 {
             manager.call(&k.stop, &[bed.to_variant()]);

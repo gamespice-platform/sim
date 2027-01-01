@@ -46,7 +46,7 @@ macro_rules! names {
 
 names! {
     entity_id, controller, state, health, alive, riding, is_bot, team, standing_on,
-    weapons, arsenal, _slots, _current, def, tuning, fire_mode, charge_ticks, ticks_for, max_range,
+    weapons, arsenal, _slots, _current, def, tuning, fire_mode, charge_ticks, max_range,
     position, velocity, yaw, pitch, buttons, apply_command, profile,
     revision, gs_bot_settings,
 }
@@ -380,14 +380,13 @@ impl Scene<'_> {
                     if wants && !was {
                         m.charging_since = self.clock.tick;
                     } else if was && m.charging_since >= 0 {
-                        let mut arsenal = gun.arsenal.clone();
-                        let full = arsenal
-                            .call(
-                                &self.k.ticks_for,
-                                &[gun.def.to_variant(), gun.def.get(&self.k.charge_ticks)],
-                            )
-                            .try_to_relaxed::<i64>()
+                        let charge: i64 = gun
+                            .def
+                            .get(&self.k.charge_ticks)
+                            .try_to_relaxed()
                             .unwrap_or(0);
+                        let full =
+                            crate::gs_weapon::carry::ticks_for(&gun.arsenal, &gun.def, charge);
                         if self.clock.tick - m.charging_since >= full {
                             down = false;
                         }

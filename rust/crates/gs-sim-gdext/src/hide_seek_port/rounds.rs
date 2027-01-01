@@ -622,11 +622,46 @@ impl GSSimHideRound {
 }
 
 impl GSSimHideRound {
-    /// The first half of a player's tick: false while the load gate holds the body; its own keys
-    /// are read by `before_tick`, which a player without a sampler has nothing to do in.
+    /// The first half of a player's tick: false while the load gate holds the body, whose own keys
+    /// are read here unless its class has its own `before_tick`.
     fn sampled(&self, player: Obj, delta: f64) -> bool {
-        if !player.get(&self.keys.sampler).is_nil() {
+        let sampler = player.get(&self.keys.sampler);
+        if !sampler.is_nil() {
             let mut player = player;
+            #[cfg(all(
+                feature = "killview",
+                feature = "motor",
+                feature = "players",
+                feature = "events",
+                feature = "weapon",
+                feature = "present",
+                feature = "volumes"
+            ))]
+            {
+                static PLAYER: crate::stock::Stock =
+                    crate::stock::Stock::new("hs_player.gd", &["before_tick"]);
+                if PLAYER.extends(&player)
+                    && PLAYER.own(&player) == 0
+                    && let Ok(sampler) = sampler.try_to::<Obj>()
+                    && let Some(controller) = held::<Object>(&player, &self.names.controller)
+                    && let Ok(node) = player.clone().try_cast::<Node>()
+                {
+                    let inside = node.is_inside_tree();
+                    if inside && !node.can_process() {
+                        return false;
+                    }
+                    // Settling under the cover runs the body with its input off.
+                    let command = if inside && gated(&node) {
+                        crate::player_controller::drive::new_command()
+                    } else {
+                        crate::player_controller::sampler::sample_command(sampler, delta)
+                    };
+                    if let Some(command) = command {
+                        crate::controller_turn::give(&controller, &command.to_variant());
+                    }
+                    return true;
+                }
+            }
             return truth(&player.call(&self.keys.before_tick, &[delta.to_variant()]));
         }
         player
@@ -686,6 +721,26 @@ fn people(players: &AnyDictionary) -> impl Iterator<Item = (Variant, Obj)> + use
         .filter_map(|(id, player)| Some((id, player.try_to::<Obj>().ok()?)))
         .collect();
     all.into_iter()
+}
+
+/// Whether the load gate over `node` is still closed: the nearest an ancestor holds, else the registered one.
+#[cfg(feature = "motor")]
+fn gated(node: &Gd<Node>) -> bool {
+    /// `GSLoadGate.State.OPEN`.
+    const OPEN: i64 = 2;
+    let meta = StringName::from("gs_load_gate");
+    let mut at = Some(node.clone());
+    while let Some(here) = at {
+        if here.has_meta(&meta)
+            && let Ok(gate) = here.get_meta(&meta).try_to::<Obj>()
+        {
+            return gate.get("_state").try_to::<i64>().is_ok_and(|s| s != OPEN);
+        }
+        at = here.get_parent();
+    }
+    crate::gs_net::service("gs_load_gate")
+        .filter(|gate| gate.has_method("is_open"))
+        .is_some_and(|gate| gate.get("_state").try_to::<i64>().is_ok_and(|s| s != OPEN))
 }
 
 fn truth(answer: &Variant) -> bool {
