@@ -7,6 +7,7 @@
 
 pub(crate) mod body;
 pub(crate) mod feast;
+mod figures;
 mod hunters;
 mod orders;
 mod strikes;
