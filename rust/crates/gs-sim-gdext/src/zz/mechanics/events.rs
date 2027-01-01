@@ -100,9 +100,9 @@ fn pair(owner: &mut Obj, data: &VarDictionary) {
         return;
     };
     if flag(data, "collide") {
-        a.add_collision_exception_with(&b)
-    } else {
         a.remove_collision_exception_with(&b)
+    } else {
+        a.add_collision_exception_with(&b)
     }
 }
 
@@ -235,6 +235,9 @@ fn slot(owner: &Obj, index: i64) -> Option<VarDictionary> {
 fn show(owner: &mut Obj, copy: &mut VarDictionary) {
     if MECH.own(owner) & 128 != 0 {
         owner.call("_show_copy", vslice![*copy]);
+        return;
+    }
+    if !copy.at("node").is_nil() {
         return;
     }
     let Some(from) = table(owner, "_model_nodes")
