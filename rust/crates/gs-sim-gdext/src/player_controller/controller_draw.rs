@@ -11,15 +11,21 @@ use crate::stock::Stock;
 static CONTROLLER: Stock = Stock::new("gs_fps_controller.gd", &["render_state", "render_position"]);
 static CLOCK: Stock = Stock::new("gs_net_clock.gd", &["render_alpha"]);
 
-pub(crate) fn render_state(mut controller: Gd<Object>) -> Variant {
+pub(crate) fn render_state(controller: Gd<Object>) -> Variant {
+    render_state_at(controller, None)
+}
+
+/// [fn render_state] at `alpha` of the last tick, or by the controller's own clock.
+pub(crate) fn render_state_at(mut controller: Gd<Object>, alpha: Option<f64>) -> Variant {
     if CONTROLLER.own(&controller) & 1 != 0 || !CONTROLLER.extends(&controller) {
-        return controller.call("render_state", &[]);
+        let asked: Vec<Variant> = alpha.iter().map(ToGodot::to_variant).collect();
+        return controller.call("render_state", &asked);
     }
     let Ok(draw) = controller.get("_native_draw").try_to::<Gd<GSSimFpsDraw>>() else {
         return Variant::nil();
     };
     let reuse = controller.get("render_reuse").booleanize();
-    draw.bind().state(controller, -1.0, reuse).to_variant()
+    draw.bind().state(controller, alpha.unwrap_or(-1.0), reuse).to_variant()
 }
 
 pub(crate) fn render_position(mut controller: Gd<Object>) -> Vector3 {

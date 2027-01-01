@@ -4,6 +4,7 @@
 
 use crate::killcam_rows;
 use crate::killview_roster::names;
+use crate::player_controller::controller_draw::render_state_at;
 use crate::roster_tick::{field, put, vec3};
 use godot::classes::{Engine, Node3D};
 use godot::prelude::*;
@@ -17,7 +18,7 @@ names! {
     // Its controller, motor and states.
     state, motor, tunables, _f, tick, position, yaw, pitch, max_slope_angle, step_height,
     // What stays a script's own.
-    render_state, eye_height, note_landing,
+    eye_height, note_landing,
 }
 
 #[derive(GodotClass)]
@@ -38,11 +39,11 @@ impl GSSimLocalEye {
     pub(crate) fn frame(&mut self, player: Gd<Object>, delta: f64) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimLocalEye.frame");
         let k = &self.k;
-        let mut controller: Gd<Object> = field(&player, &k.controller)?;
+        let controller: Gd<Object> = field(&player, &k.controller)?;
         let state: Gd<Object> = field(&controller, &k.state)?;
         let alpha: f64 = field(&player, &k.drawn_alpha)?;
         let before: Vector3 = crate::fps_state::previous_position(&controller)?;
-        let mut drawn = self.drawn_state(&player, &mut controller, &state, alpha, before)?;
+        let mut drawn = self.drawn_state(&player, &controller, &state, alpha, before)?;
 
         let look = player.get(&k.view_now).try_to::<Vector2>().ok();
         let offset: Vector3 = field(&player, &k.drawn_offset)?;
@@ -131,20 +132,17 @@ impl GSSimLocalEye {
     fn drawn_state(
         &self,
         player: &Gd<Object>,
-        controller: &mut Gd<Object>,
+        controller: &Gd<Object>,
         state: &Gd<Object>,
         alpha: f64,
         before: Vector3,
     ) -> Option<Gd<Object>> {
         let k = &self.k;
         if alpha.is_nan() {
-            return ask(controller, &k.render_state, &[]);
+            return render_state_at(controller.clone(), None).try_to().ok();
         }
-        let mut drawn: Gd<Object> = ask(
-            controller,
-            &k.render_state,
-            &[alpha.clamp(0.0, 1.0).to_variant()],
-        )?;
+        let within = Some(alpha.clamp(0.0, 1.0));
+        let mut drawn: Gd<Object> = render_state_at(controller.clone(), within).try_to().ok()?;
         // A controller that does not blend hands back its state itself; never move that.
         if (0.0..=1.0).contains(&alpha) || drawn == *state {
             return Some(drawn);
