@@ -217,9 +217,8 @@ pub(super) fn attach(
         }
     }
     if let Some((_, mut native)) = body(world) {
-        let one = world.get("_one");
-        one.call("set", vslice![0i64, monster]);
-        native.bind_mut().sweep(one.to(), tick);
+        let one = varray![&monster].upcast_any_array();
+        native.bind_mut().sweep(one, tick);
     }
     world.emit_signal("piece_created", vslice![piece]);
     Some(piece)

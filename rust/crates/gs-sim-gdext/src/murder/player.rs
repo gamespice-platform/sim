@@ -160,14 +160,12 @@ fn controller_tick(player: &Obj, tick: i64, delta: f64) {
                 .ends_with("/mm_controller.gd")
         });
     if walking
-        && let Some(mut walk) = walker()
+        && let Some(walk) = walker()
         && !crate::walk_hooks::thrown(&mut controller, tick)
     {
-        if walked(walk.clone(), &controller, tick, delta) {
+        if walked(walk, &controller, tick, delta) {
             return;
         }
-        let own = walk.get("own_ticks").to::<i64>() + 1;
-        walk.set("own_ticks", &own.to_variant());
     }
     crate::controller_turn::tick(&controller, tick, delta);
 }

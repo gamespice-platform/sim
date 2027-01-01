@@ -569,7 +569,9 @@ fn hear_shot(horde: &mut Obj, id: i64, origin: Variant) {
     } else {
         spawner.call("now", &[]).to()
     };
-    let radius = horde.get("GUNFIRE_RADIUS").to::<f64>();
+    // `FcHorde.GUNFIRE_RADIUS`, metres.
+    const HEARD: f64 = 32.0;
+    let radius = HEARD;
     let owner = StringName::from(&id.to_string());
     #[cfg(feature = "npc_ai_world")]
     crate::npc_ai_world::sound(&mut sounds, 2, origin.to(), radius, now, 0.5, owner, -1.0);
