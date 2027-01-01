@@ -553,9 +553,10 @@ impl GSSimBullets {
     fn bridge_cast(mut bridge: Obj, from: Vector3, to: Vector3, owner: i64) -> VarDictionary {
         resolve::bullets::cast(&mut bridge, from, to, owner)
     }
-    #[func]
+    // Not bound: a listener may fire or remove a bullet while the hit is dealt.
+    #[func(gd_self)]
     fn bridge_hit(
-        &self,
+        _this: Gd<Self>,
         id: i64,
         owner: i64,
         info: AnyDictionary,
@@ -571,8 +572,8 @@ impl GSSimBullets {
         take(&bridge, "_shots", id);
         take(&bridge, "_ammo", id);
     }
-    #[func]
-    fn bridge_rewinding(&self, owner: i64, mut bridge: Obj) {
+    #[func(gd_self)]
+    fn bridge_rewinding(_this: Gd<Self>, owner: i64, mut bridge: Obj) {
         bridge.emit_signal("rewinding", vslice![owner]);
     }
 }
