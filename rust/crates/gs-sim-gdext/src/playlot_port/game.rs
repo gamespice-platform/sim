@@ -110,7 +110,7 @@ pub(crate) fn tick_once(mut game: Obj, tick: i64) {
         && let Some(stack) = child(&game, "player_stack")
     {
         if let Some(mut roster) = child(&stack, "roster") {
-            roster.call("advance", &[tick.to_variant()]);
+            crate::gs_player::roster_tick(&mut roster, tick);
         }
         if let Some(mut spectate) = child(&stack, "spectate") {
             crate::spectate_camera::host::controls::step_host(&mut spectate, tick);
@@ -598,6 +598,9 @@ fn simulate(mut game: Obj, delta: f64) {
         && let Some(mut toys) = child(&game, "toys")
     {
         ticks.walk_into(toys.clone(), players.clone(), 70.0);
+        #[cfg(feature = "present")]
+        crate::toy_box::advance(&mut toys, delta);
+        #[cfg(not(feature = "present"))]
         toys.call("advance", &[delta.to_variant()]);
     }
     if let Some(pickup) = child(&game, "pickup")

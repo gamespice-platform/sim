@@ -10,6 +10,16 @@ use crate::stock::Stock;
 
 type Obj = Gd<Object>;
 
+/// One tick of a ballot's feed: what changed since the last send goes out. A feed of a game's own class is asked in script.
+pub(crate) fn send_ballot(mut feed: Obj) {
+    static FEED: Stock = Stock::new("gs_vote_ballot_feed.gd", &["poll"]);
+    if !FEED.extends(&feed) || FEED.own(&feed) != 0 {
+        feed.call("poll", &[]);
+    } else if let Ok(watch) = feed.get("_watch").try_to::<Gd<GSSimVoteTick>>() {
+        GSSimVoteTick::poll(watch, feed);
+    }
+}
+
 /// A stock director or game wrapper, with the native state kept by that director.
 pub(crate) fn drive(mut vote: Obj, delta: f64) {
     static DIRECTOR: Stock = Stock::new("gs_vote_director.gd", &["advance"]);

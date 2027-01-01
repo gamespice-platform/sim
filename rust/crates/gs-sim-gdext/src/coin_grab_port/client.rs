@@ -185,15 +185,12 @@ impl GSSimCoinClient {
                 game.call("tick", &[delta.to_variant()]);
                 return;
             };
-            let Some(mut clock) = alive::<Object>(&net, &keys.clock) else {
+            let Some(clock) = alive::<Object>(&net, &keys.clock) else {
                 return;
             };
             // The clock decides how many ticks this frame is worth and which tick an input is for, a little
             // ahead of the server; earlier passes count back from `input_tick`.
-            let ticks: i64 = clock
-                .call("advance", &[delta.to_variant()])
-                .try_to_relaxed()
-                .unwrap_or(0);
+            let ticks = crate::net_clock_frame::advance(&clock, delta);
             let local_id: i64 = local.try_to_relaxed().unwrap_or(0);
             for pass in 0..ticks {
                 if !synced(&clock) || local_id == 0 {

@@ -46,6 +46,9 @@ impl GSSimNpcLodDials {
             && lod.get("_lod_on").booleanize()
             && let Some(mut scheduler) = object(lod.get("scheduler"))
         {
+            #[cfg(feature = "npc_ai_sched")]
+            crate::gs_npc_ai::scheduler_tick(&mut scheduler, delta);
+            #[cfg(not(feature = "npc_ai_sched"))]
             scheduler.call("advance", &[delta.to_variant()]);
         }
     }

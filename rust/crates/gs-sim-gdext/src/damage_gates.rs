@@ -296,3 +296,24 @@ impl GSSimDamageGates {
         }
     }
 }
+
+/// One tick of a game's `GSEffectManager`. A manager of a game's own class is asked in script.
+#[cfg(any(feature = "playlot", feature = "airdrift"))]
+pub(crate) fn effects_tick(manager: &mut Obj, tick: i64) {
+    #[cfg(any(feature = "motor", feature = "players"))]
+    {
+        static EFFECTS: Stock = Stock::new("gs_effect_manager.gd", &["advance"]);
+        if EFFECTS.extends(manager) && EFFECTS.own(manager) == 0 {
+            manager.set("_tick", &tick.to_variant());
+            if manager.get("authoritative").booleanize()
+                && let Ok(native) = manager
+                    .get("_native")
+                    .try_to::<Gd<crate::effects::GSSimEffects>>()
+            {
+                native.bind().advance(manager.clone(), tick);
+            }
+            return;
+        }
+    }
+    manager.call("advance", &[tick.to_variant()]);
+}

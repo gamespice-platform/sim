@@ -37,14 +37,14 @@ pub(super) fn advance(vote: &mut Gd<Object>, delta: f64) {
     if node != object(vote, "_match") {
         vote.call("_bind_match", &[]);
     }
-    director.call("advance", &[delta.to_variant()]);
+    crate::vote_tick::drive(director.clone(), delta);
     // Against the clock's own memory: it zeroes that on every restart.
     let top = leading(vote);
     if object(&director, "clock").is_some_and(|clock| int(&clock.get("top_score")) != top) {
         director.call("note_score", &[top.to_variant()]);
     }
-    if let Some(mut feed) = object(vote, "feed") {
-        feed.call("poll", &[]);
+    if let Some(feed) = object(vote, "feed") {
+        crate::vote_tick::send_ballot(feed);
     }
 }
 

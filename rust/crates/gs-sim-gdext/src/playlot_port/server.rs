@@ -197,7 +197,7 @@ fn down_turn(mut downs: Obj, game: &Obj, step: f64) {
     let Some(mut effects) = child(&downs, "effects") else {
         return;
     };
-    effects.call("advance", &[game.get("_tick")]);
+    crate::damage_gates::effects_tick(&mut effects, game.get("_tick").to());
     let players: AnyDictionary = game.get("players").to();
     let ids = super::crowd::GSSimPlaylotCrowd {}.mark_downed(
         players.clone(),

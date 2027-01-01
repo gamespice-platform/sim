@@ -33,3 +33,22 @@ pub(crate) mod tactics;
 pub(crate) mod think;
 #[cfg(feature = "npc_ai_tree")]
 mod utility;
+
+/// One tick of a `GSNpcAiScheduler` a game drives itself. A scheduler of a game's own class is asked in script.
+#[cfg(feature = "npc_ai_sched")]
+pub(crate) fn scheduler_tick(
+    scheduler: &mut godot::prelude::Gd<godot::prelude::Object>,
+    delta: f64,
+) {
+    use godot::prelude::*;
+    static SCHED: crate::stock::Stock =
+        crate::stock::Stock::new("gs_npc_ai_scheduler.gd", &["advance"]);
+    if !SCHED.extends(scheduler) || SCHED.own(scheduler) != 0 {
+        scheduler.call("advance", &[delta.to_variant()]);
+    } else if let Ok(gate) = scheduler
+        .get("_walk")
+        .try_to::<Gd<sched::GSSimNpcAiSched>>()
+    {
+        gate.bind().advance(delta);
+    }
+}

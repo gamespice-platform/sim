@@ -71,7 +71,7 @@ pub(crate) fn tick_once(mut game: Obj, tick: i64) {
         && let Some(stack) = obj(&game, "player_stack")
     {
         if let Some(mut roster) = obj(&stack, "roster") {
-            roster.call("advance", &[tick.to_variant()]);
+            crate::gs_player::roster_tick(&mut roster, tick);
         }
         if let Some(mut spectate) = obj(&stack, "spectate") {
             crate::spectate_camera::host::controls::step_host(&mut spectate, tick);
@@ -314,7 +314,7 @@ fn effects(game: &Obj, course: &Gd<GSSimCourseTick>, players: &AnyDictionary, ti
     let Some(mut manager) = obj(&effects, "manager") else {
         return;
     };
-    manager.call("advance", &[tick.to_variant()]);
+    crate::damage_gates::effects_tick(&mut manager, tick);
     if !flag(&effects, "_any_scale") {
         course.bind().base_speeds(players.clone());
     } else if let Ok(crew) = effects

@@ -328,7 +328,12 @@ impl INode for GSSimMmClient {
             }
         }
         if let Some(mut blood) = obj(&host, "blood") {
-            blood.call("advance", &[delta.to_variant()]);
+            static BLOOD: Stock = Stock::new("gs_fx_blood.gd", &["advance"]);
+            if BLOOD.extends(&blood) && BLOOD.own(&blood) == 0 {
+                crate::gs_fx::blood_frame(&blood, delta);
+            } else {
+                blood.call("advance", &[delta.to_variant()]);
+            }
         }
         present(&mut host, delta);
         if let (Some(ambient), Some(camera), Some(physics)) = (
