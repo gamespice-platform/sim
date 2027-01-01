@@ -38,7 +38,7 @@ fn support(deck: &mut Obj, arm: Vector2, impulse: f64, config: &Obj) {
 fn report(field: &mut Obj, index: i64, kilos: f64, speed: f64, at: Vector3) -> i64 {
     let decks = field.get("decks").to::<AnyArray>();
     let Some(mut deck) = decks
-        .get(index as usize)
+        .get(usize::try_from(index).unwrap_or(i32::MAX as usize))
         .and_then(|d| d.try_to::<Obj>().ok())
     else {
         return 0;

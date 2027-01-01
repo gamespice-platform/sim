@@ -89,7 +89,7 @@ fn tilt(hud: &Obj, blind: bool) {
             field
                 .get("decks")
                 .to::<AnyArray>()
-                .get(index as usize)?
+                .get(usize::try_from(index).ok()?)?
                 .try_to::<Obj>()
                 .ok()
         })
