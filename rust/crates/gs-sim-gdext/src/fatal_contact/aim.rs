@@ -40,10 +40,14 @@ pub(in crate::fatal_contact) fn mark(game: &mut Obj, key: StringName) {
         game.call("count_shot_rewind", &[key.to_variant()]);
         return;
     }
-    let Ok(mut counts) = game.get("shot_rewind_counts").try_to::<VarDictionary>() else {
+    // The script's dictionary is typed, so it does not convert to a `VarDictionary`.
+    let Ok(mut counts) = game
+        .get("shot_rewind_counts")
+        .try_to::<Dictionary<StringName, i64>>()
+    else {
         return;
     };
-    let previous = counts.get(&key).map_or(0, |v| int(&v));
+    let previous = counts.get(&key).unwrap_or(0);
     counts.set(&key, previous + 1);
     game.set("_last_rewind_key", &key.to_variant());
 }
